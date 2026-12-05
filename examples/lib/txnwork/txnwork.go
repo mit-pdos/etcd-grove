@@ -1,19 +1,19 @@
-// Package txnwork is the KV workload over the API etcd's robustness tester drives (notes/linkv-txn-plan.md,
-// stage D), as a library: gets, lists, ranges (sorted, limited, keys only), puts (also with
-// IgnoreValue and IgnoreLease), deletes (also of a range or from a key on), transactions (nested,
-// with several writes of one key, which etcd refuses) and compare-and-sets of a few keys (Gen, Call,
-// Apply), and a model of etcd's KV for porcupine (Model, the Go form of the Lean model
-// Proof/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/TxnModel.lean: robustness's EtcdState, a
-// key's value, mod revision, version and create revision, the store's revision). Moved verbatim out
-// of the single-process driver examples/etcd/txnlin (2026-11-27), which runs it against one
-// in-process member, so that the multi-machine example (examples/etcd/dist) imports no driver.
+// Package txnwork is the KV workload over etcd's KV API, as a library: gets, lists, ranges (sorted,
+// limited, keys only), puts (also with IgnoreValue and IgnoreLease), deletes (of a key, a range, or
+// from a key on) and transactions (comparisons of any kind and result; up to MaxOps operations per
+// branch, nested to any depth) over NKeys keys, every choice uniform (Gen, Call, Apply), and a model
+// of etcd's KV for porcupine (Model, the Go form of the Lean model
+// Proof/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/TxnModel.lean: robustness's EtcdState,
+// a key's value, mod revision, version and create revision, the store's revision), with etcd's
+// deterministic refusals (Output.Fail). Moved out of the single-process driver examples/etcd/txnlin
+// (2026-11-27), so that the multi-machine example (examples/etcd/dist) imports no driver.
 //
 // Apply resolves a prophecy with whether the call returned no error (as the retired examples/linkv did), and,
 // for a read (a get, a list, a range, a transaction with no write), another with the revision the
 // reply was read at. A prophecy has no effect when the program runs.
 //
-// Requests that trigger a bug still in the etcd fork at the pin are not generated (Gen's comment
-// names them, with their issues/ file).
+// The requests that trigger the three KV bugs live at the etcd fork's pin are not generated
+// (liveBugShape, the one exclusion, removed when the fork pin includes the fixes: #84 work item).
 package txnwork
 
 import (
@@ -40,13 +40,21 @@ const (
 	KRange = 5
 )
 
-// The kinds of a transaction's comparison (Cmp.Kind): a key's value, version, mod revision or
-// create revision, for equality.
+// The targets of a transaction's comparison (Cmp.Kind): a key's value, version, mod revision or
+// create revision.
 const (
 	CValue   = 0
 	CVersion = 1
 	CMod     = 2
 	CCreate  = 3
+)
+
+// The results a comparison asks for (Cmp.Result).
+const (
+	REqual    = 0
+	RNotEqual = 1
+	RGreater  = 2
+	RLess     = 3
 )
 
 // The kinds of a transaction's operation (TOp.Kind).
@@ -65,13 +73,17 @@ const (
 	IgnLease = 2
 )
 
-// The deterministic refusals (Output.Fail): a put with IgnValue or IgnLease of a missing key
-// (etcd's ErrKeyNotFound, from the apply, the store unchanged), and a transaction writing a key
-// twice in one branch (ErrDuplicateKey, from the gRPC handler, before it is proposed).
+// The deterministic refusals (Output.Fail), each leaving the store unchanged:
+//   - FKeyNotFound: a put with IgnValue or IgnLease of a missing key (ErrKeyNotFound, from the apply);
+//   - FDupKey: a transaction writing a key twice in one branch (ErrDuplicateKey, from the gRPC
+//     handler's checkIntervals, before it is proposed);
+//   - FTooManyOps: a transaction over the deployment's --max-txn-ops (ErrTooManyOps, from the gRPC
+//     handler's checkTxnRequest, before checkIntervals): tooManyOps.
 const (
 	FNone        = 0
 	FKeyNotFound = 1
 	FDupKey      = 2
+	FTooManyOps  = 3
 )
 
 // A range's sort targets and orders (ROpt), as etcd's (clientv3.SortTarget, clientv3.SortOrder).
@@ -91,13 +103,42 @@ const (
 // (clientv3.WithFromKey); the empty end is the key alone.
 const FromKey = "\x00"
 
-// A Cmp is a comparison of a transaction: the key's value is Val (CValue), or its version, mod
-// revision or create revision is Num (0 for a missing key).
+// The workload's sizes (Gen's: Full). NKeys keys (keyName); values one of NVals; a transaction's
+// branches up to MaxOps operations each and up to MaxCmps comparisons, its nested transactions'
+// operations up to MaxOps in all; comparisons' numbers up to MaxNum; limits up to NKeys. MaxTxnOps
+// is the deployment's --max-txn-ops (etcd's default; etcdstart and examples/etcd/dist/server).
+const (
+	NKeys     = 1024
+	NVals     = 8
+	MaxOps    = 1024
+	MaxCmps   = 8
+	MaxNum    = 64
+	MaxTxnOps = 128
+)
+
+// Sizes are the generator's bounds: Gen's are Full; the tests may draw with smaller ones (a key
+// space of Keys keys, Keys <= NKeys; ...), the same distributions over fewer choices.
+type Sizes struct {
+	Keys int
+	Vals int
+	Ops  int
+	Cmps int
+	Num  int
+}
+
+// Full are Gen's sizes.
+func Full() Sizes {
+	return Sizes{Keys: NKeys, Vals: NVals, Ops: MaxOps, Cmps: MaxCmps, Num: MaxNum}
+}
+
+// A Cmp is a comparison of a transaction: the key's value (CValue: Val), version, mod revision or
+// create revision (Num; 0 for a missing key) compared by Result.
 type Cmp struct {
-	Kind int
-	Key  string
-	Val  string
-	Num  int64
+	Kind   int
+	Result int
+	Key    string
+	Val    string
+	Num    int64
 }
 
 // An ROpt is a range's options: sorted by Target in Order, at most Limit key-values (none if 0),
@@ -111,7 +152,7 @@ type ROpt struct {
 
 // A TOp is an operation of a transaction: a get of Key; a put of Key with Val and the flags Ign; a
 // delete of Key, or of the range [Key, End) (End FromKey: from Key on); a range [Key, End) with the
-// options Opt; or the nested transaction Sub (0: Input.Sub0, 1: Input.Sub1).
+// options Opt; or the nested transaction Input.Subs[Sub].
 type TOp struct {
 	Kind int
 	Key  string
@@ -122,55 +163,32 @@ type TOp struct {
 	Sub  int
 }
 
-// A Node is a nested transaction: its comparisons, then- and else-operations the first NCmps,
-// NThen and NElse of Cmp0, Then0..Then1 and Else0.
+// A Node is a nested transaction: its comparisons, then- and else-operations.
 type Node struct {
-	NCmps int
-	Cmp0  Cmp
-	NThen int
-	Then0 TOp
-	Then1 TOp
-	NElse int
-	Else0 TOp
+	Cmps []Cmp
+	Then []TOp
+	Else []TOp
 }
 
 // An Input is an operation: a get of Key, a list of the keys, a put of Key with Val (and the flags
 // Ign), a delete of Key (or of [Key, End)), a range [Key, End) with the options Opt, or a
-// transaction (If(Cmps).Then(Then).Else(Else): its comparisons, then- and else-operations the
-// first NCmps, NThen and NElse of Cmp0, Then0..Then2 and Else0; its nested transactions Sub0 and
-// Sub1, Sub0 reached from the top only, Sub1 from Sub0 or the top: nodeTx). An Input is a plain
-// value (no slice: porcupine's model decodes it purely, Proof/.../linkvtxn).
+// transaction (If(Cmps).Then(Then).Else(Else)) whose nested transactions are Subs, an operation of
+// Subs[i] referring only to Subs[j], j > i (nodeTx: nesting ends). Its slices are its own: the
+// model never changes them, and a decoded Input shares nothing (kvremote.DecInput).
 type Input struct {
-	Kind  int
-	Key   string
-	Val   string
-	NCmps int
-	Cmp0  Cmp
-	NThen int
-	Then0 TOp
-	Then1 TOp
-	Then2 TOp
-	NElse int
-	Else0 TOp
-	End   string
-	Ign   int
-	Opt   ROpt
-	Sub0  Node
-	Sub1  Node
+	Kind int
+	Key  string
+	Val  string
+	End  string
+	Ign  int
+	Opt  ROpt
+	Cmps []Cmp
+	Then []TOp
+	Else []TOp
+	Subs []Node
 }
 
-// The most comparisons, then- and else-operations a transaction has (Input's fields), a nested
-// one (Node's), and the most results a transaction's output holds (Output's).
-const (
-	MaxCmps    = 1
-	MaxThen    = 3
-	MaxElse    = 1
-	MaxSubThen = 2
-	MaxSubElse = 1
-	MaxRes     = 7
-)
-
-// A tx is a transaction's comparisons and branches, and its place: -1 the top, i Input's Sub<i>.
+// A tx is a transaction's comparisons and branches, and its place: -1 the top, i Input.Subs[i].
 type tx struct {
 	cmps []Cmp
 	then []TOp
@@ -180,63 +198,18 @@ type tx struct {
 
 // topTx is an input's transaction.
 func topTx(in Input) tx {
-	cmps := []Cmp{}
-	if in.NCmps > 0 {
-		cmps = append(cmps, in.Cmp0)
-	}
-	then := []TOp{}
-	if in.NThen > 0 {
-		then = append(then, in.Then0)
-	}
-	if in.NThen > 1 {
-		then = append(then, in.Then1)
-	}
-	if in.NThen > 2 {
-		then = append(then, in.Then2)
-	}
-	els := []TOp{}
-	if in.NElse > 0 {
-		els = append(els, in.Else0)
-	}
-	return tx{cmps: cmps, then: then, els: els, idx: -1}
+	return tx{cmps: in.Cmps, then: in.Then, els: in.Else, idx: -1}
 }
 
-// nodeOf is node n's transaction at place idx.
-func nodeOf(n Node, idx int) tx {
-	cmps := []Cmp{}
-	if n.NCmps > 0 {
-		cmps = append(cmps, n.Cmp0)
-	}
-	then := []TOp{}
-	if n.NThen > 0 {
-		then = append(then, n.Then0)
-	}
-	if n.NThen > 1 {
-		then = append(then, n.Then1)
-	}
-	els := []TOp{}
-	if n.NElse > 0 {
-		els = append(els, n.Else0)
-	}
-	return tx{cmps: cmps, then: then, els: els, idx: idx}
-}
-
-// nodeTx is the nested transaction sub of an operation of the transaction at place from: Sub0 or
-// Sub1, only below from (so that nesting ends); any other reference is an empty transaction.
+// nodeTx is the nested transaction sub of an operation of the transaction at place from: Subs[sub]
+// if sub is below from; any other reference is an empty transaction (below every node).
 func nodeTx(in Input, from int, sub int) tx {
-	if sub == 0 && from < 0 {
-		return nodeOf(in.Sub0, 0)
+	if from < sub && sub < len(in.Subs) {
+		n := in.Subs[sub]
+		return tx{cmps: n.Cmps, then: n.Then, els: n.Else, idx: sub}
 	}
-	if sub == 1 && from < 1 {
-		return nodeOf(in.Sub1, 1)
-	}
-	return tx{cmps: []Cmp{}, then: []TOp{}, els: []TOp{}, idx: 1}
+	return tx{cmps: []Cmp{}, then: []TOp{}, els: []TOp{}, idx: len(in.Subs)}
 }
-
-// cmpsOf, thenOf and elseOf are an input's top-level comparisons and branches (new slices).
-func cmpsOf(in Input) []Cmp { return topTx(in).cmps }
-func thenOf(in Input) []TOp { return topTx(in).then }
-func elseOf(in Input) []TOp { return topTx(in).els }
 
 // A VR is a key's value, mod revision, version and create revision.
 type VR struct {
@@ -253,29 +226,24 @@ type KV struct {
 }
 
 // A TRes is a transaction operation's result: a get's (Found, R), a put's, a delete's count N, a
-// range's key-values (the first NKVs of KV0..KV2), Count and More, a nested transaction's verdict
-// Ok (its operations' results follow it in the output).
+// range's KVs, Count and More, a nested transaction's verdict Ok (its operations' results follow
+// it in the output).
 type TRes struct {
 	Kind  int
 	Found bool
 	R     VR
 	N     int64
 	Ok    bool
-	NKVs  int
-	KV0   KV
-	KV1   KV
-	KV2   KV
+	KVs   []KV
 	Count int64
 	More  bool
 }
 
 // An Output is an operation's result: Err if the call returned an error with an unknown outcome;
 // Fail if it returned one of the deterministic refusals; otherwise the reply's revision and, by the
-// input's kind, a get's (Found, R), a list's or a range's key-values (the first NKVs of KV0..KV2;
-// a range's Count and More), a delete's count N, a transaction's verdict Ok and its operations'
-// results (the first NRes of Res0..Res6), in order, each nested transaction's result followed by
-// its operations' results. More results than the fields hold leave the count above them, which the
-// model rejects. A plain value, as Input.
+// input's kind, a get's (Found, R), a list's or a range's KVs (a range's Count and More), a delete's
+// count N, a transaction's verdict Ok and its operations' results Res, in order, each nested
+// transaction's result followed by its operations' results.
 type Output struct {
 	Err   bool
 	Fail  int
@@ -284,125 +252,38 @@ type Output struct {
 	R     VR
 	N     int64
 	Ok    bool
-	NRes  int
-	Res0  TRes
-	Res1  TRes
-	Res2  TRes
-	Res3  TRes
-	Res4  TRes
-	Res5  TRes
-	Res6  TRes
-	NKVs  int
-	KV0   KV
-	KV1   KV
-	KV2   KV
+	Res   []TRes
+	KVs   []KV
 	Count int64
 	More  bool
 }
 
-// resOf is a transaction output's results (a new slice; at most MaxRes).
-func resOf(o Output) []TRes {
-	all := []TRes{o.Res0, o.Res1, o.Res2, o.Res3, o.Res4, o.Res5, o.Res6}
-	n := o.NRes
-	if n > MaxRes {
-		n = MaxRes
+// The workload's keys and what List lists: the range [listFrom, listTo), which holds them.
+const listFrom = "k"
+const listTo = "l"
+
+// keyName is the i-th key, k0000 to k1023: in key order.
+func keyName(i uint64) string {
+	d := []byte{'k', '0', '0', '0', '0'}
+	for j := 4; j >= 1; j-- {
+		d[j] = byte('0' + i%10)
+		i = i / 10
 	}
-	if n < 0 {
-		n = 0
-	}
-	return append([]TRes{}, all[:n]...)
+	return string(d)
 }
 
-// kvsOf is a list's or range's key-values (a new slice; at most 3).
-func kvsOf(o Output) []KV {
-	return kvs3(o.NKVs, o.KV0, o.KV1, o.KV2)
-}
-
-// tkvsOf is a transaction range's key-values (a new slice; at most 3).
-func tkvsOf(r TRes) []KV {
-	return kvs3(r.NKVs, r.KV0, r.KV1, r.KV2)
-}
-
-func kvs3(n int, a, b, c KV) []KV {
-	out := []KV{}
-	if n > 0 {
-		out = append(out, a)
-	}
-	if n > 1 {
-		out = append(out, b)
-	}
-	if n > 2 {
-		out = append(out, c)
+// workloadKeys are the keys Gen picks from (sorted).
+func workloadKeys() []string {
+	out := make([]string, 0, NKeys)
+	for i := uint64(0); i < NKeys; i++ {
+		out = append(out, keyName(i))
 	}
 	return out
 }
 
-// withRes is o with the results rs (their count; the first MaxRes).
-func withRes(o Output, rs []TRes) Output {
-	o.NRes = len(rs)
-	if len(rs) > 0 {
-		o.Res0 = rs[0]
-	}
-	if len(rs) > 1 {
-		o.Res1 = rs[1]
-	}
-	if len(rs) > 2 {
-		o.Res2 = rs[2]
-	}
-	if len(rs) > 3 {
-		o.Res3 = rs[3]
-	}
-	if len(rs) > 4 {
-		o.Res4 = rs[4]
-	}
-	if len(rs) > 5 {
-		o.Res5 = rs[5]
-	}
-	if len(rs) > 6 {
-		o.Res6 = rs[6]
-	}
-	return o
-}
-
-// withKVs is o with the key-values kvs (their count; the first 3).
-func withKVs(o Output, kvs []KV) Output {
-	o.NKVs = len(kvs)
-	if len(kvs) > 0 {
-		o.KV0 = kvs[0]
-	}
-	if len(kvs) > 1 {
-		o.KV1 = kvs[1]
-	}
-	if len(kvs) > 2 {
-		o.KV2 = kvs[2]
-	}
-	return o
-}
-
-// withTKVs is r with the key-values kvs (their count; the first 3).
-func withTKVs(r TRes, kvs []KV) TRes {
-	r.NKVs = len(kvs)
-	if len(kvs) > 0 {
-		r.KV0 = kvs[0]
-	}
-	if len(kvs) > 1 {
-		r.KV1 = kvs[1]
-	}
-	if len(kvs) > 2 {
-		r.KV2 = kvs[2]
-	}
-	return r
-}
-
-// The workload's keys, in order, and what List lists: the range [listFrom, listTo), which holds
-// them.
-const listFrom = "k"
-const listTo = "l"
-
-// workloadKeys are the keys Gen picks from (sorted), as a function so that the package's
-// initializer runs no code.
-func workloadKeys() []string {
-	return []string{"k0", "k1", "k2"}
+// valName is the i-th value, v0 to v7.
+func valName(i uint64) string {
+	return string([]byte{'v', byte('0' + i)})
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -430,33 +311,39 @@ type mcfg struct {
 // duplicates.
 type state []mcfg
 
-func lookup(kvs []entry, k string) (VR, bool) {
-	for _, e := range kvs {
-		if e.key == k {
-			return e.r, true
+// find is the place of k in kvs (sorted): the first entry not below it.
+func find(kvs []entry, k string) int {
+	lo := 0
+	hi := len(kvs)
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if kvs[mid].key < k {
+			lo = mid + 1
+		} else {
+			hi = mid
 		}
+	}
+	return lo
+}
+
+func lookup(kvs []entry, k string) (VR, bool) {
+	i := find(kvs, k)
+	if i < len(kvs) && kvs[i].key == k {
+		return kvs[i].r, true
 	}
 	return VR{}, false
 }
 
 // setKey returns kvs with k's value r (a new slice, sorted).
 func setKey(kvs []entry, k string, r VR) []entry {
+	i := find(kvs, k)
 	out := make([]entry, 0, len(kvs)+1)
-	done := false
-	for _, e := range kvs {
-		if !done && k <= e.key {
-			out = append(out, entry{key: k, r: r})
-			done = true
-			if e.key == k {
-				continue
-			}
-		}
-		out = append(out, e)
+	out = append(out, kvs[:i]...)
+	out = append(out, entry{key: k, r: r})
+	if i < len(kvs) && kvs[i].key == k {
+		i++
 	}
-	if !done {
-		out = append(out, entry{key: k, r: r})
-	}
-	return out
+	return append(out, kvs[i:]...)
 }
 
 // inRange reports whether the key k is in the range of key and end: k itself if end is empty,
@@ -510,19 +397,33 @@ func putIgn(kvs []entry, r int64, k string, v string, ign int) []entry {
 	return put(kvs, r, k, v)
 }
 
-// holds is a comparison's verdict on the store (TxnModel.lean's MCmp.holds).
+// holds is a comparison's verdict on the store (etcd's applyCompare): a value comparison of a
+// missing key fails whatever the result asked; another target of a missing key is 0.
 func holds(kvs []entry, c Cmp) bool {
 	r, ok := lookup(kvs, c.Key)
+	var d int
 	if c.Kind == CValue {
-		return ok && r.Val == c.Val
+		if !ok {
+			return false
+		}
+		d = cmpStr(r.Val, c.Val)
+	} else if c.Kind == CVersion {
+		d = cmpInt(r.Ver, c.Num)
+	} else if c.Kind == CCreate {
+		d = cmpInt(r.Create, c.Num)
+	} else {
+		d = cmpInt(r.Mod, c.Num)
 	}
-	if c.Kind == CVersion {
-		return r.Ver == c.Num
+	if c.Result == RNotEqual {
+		return d != 0
 	}
-	if c.Kind == CCreate {
-		return r.Create == c.Num
+	if c.Result == RGreater {
+		return d > 0
 	}
-	return r.Mod == c.Num
+	if c.Result == RLess {
+		return d < 0
+	}
+	return d == 0
 }
 
 // holdsAll is a transaction's verdict: all its comparisons hold.
@@ -567,6 +468,33 @@ func tgtCmp(a, b KV, target int) int {
 	return cmpStr(a.Key, b.Key)
 }
 
+// sortKVs sorts kvs (in key order) by the target in the order ord, stably (a merge sort).
+func sortKVs(kvs []KV, target int, ord int) []KV {
+	if len(kvs) <= 1 {
+		return kvs
+	}
+	m := len(kvs) / 2
+	a := sortKVs(append([]KV{}, kvs[:m]...), target, ord)
+	b := sortKVs(append([]KV{}, kvs[m:]...), target, ord)
+	out := make([]KV, 0, len(kvs))
+	i, j := 0, 0
+	for i < len(a) && j < len(b) {
+		c := tgtCmp(b[j], a[i], target)
+		if ord == OrderDescend {
+			c = -c
+		}
+		if c < 0 {
+			out = append(out, b[j])
+			j++
+		} else {
+			out = append(out, a[i])
+			i++
+		}
+	}
+	out = append(out, a[i:]...)
+	return append(out, b[j:]...)
+}
+
 // rangeAll is a range's key-values on the store, sorted as etcd sorts them (ties in key order;
 // etcd's own order of ties is unspecified, which rangeMatch allows), without values if KeysOnly,
 // before the limit; and the range's count.
@@ -579,19 +507,7 @@ func rangeAll(kvs []entry, key string, end string, o ROpt) ([]KV, int64) {
 	}
 	ord := effOrder(o)
 	if ord != OrderNone {
-		// insertion sort: stable
-		for i := 1; i < len(out); i++ {
-			for j := i; j > 0; j-- {
-				c := tgtCmp(out[j], out[j-1], o.Target)
-				if ord == OrderDescend {
-					c = -c
-				}
-				if c >= 0 {
-					break
-				}
-				out[j], out[j-1] = out[j-1], out[j]
-			}
-		}
+		out = sortKVs(out, o.Target, ord)
 	}
 	if o.KeysOnly {
 		for i := range out {
@@ -606,6 +522,31 @@ func more(o ROpt, count int64) bool {
 	return o.Limit > 0 && count > o.Limit
 }
 
+// tooManyOps is etcd's checkTxnRequest's count against --max-txn-ops (budget): a transaction's
+// count is the most of its comparisons, then- and else-operations (not their sum), which must not
+// pass the budget; each nested transaction, at any depth, gets the budget its parent leaves
+// (budget less the parent's count), in either branch.
+func tooManyOps(in Input, t tx, budget int) bool {
+	opc := len(t.cmps)
+	if opc < len(t.then) {
+		opc = len(t.then)
+	}
+	if opc < len(t.els) {
+		opc = len(t.els)
+	}
+	if opc > budget {
+		return true
+	}
+	for _, ops := range [][]TOp{t.then, t.els} {
+		for _, op := range ops {
+			if op.Kind == TTxn && tooManyOps(in, nodeTx(in, t.idx, op.Sub), budget-opc) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // A wset is the writes of a transaction's branch, nested transactions' included: the keys put and
 // the ranges deleted (key, end).
 type wset struct {
@@ -614,11 +555,18 @@ type wset struct {
 	delEnds []string
 }
 
-func (w wset) covers(k string) bool {
-	for _, p := range w.puts {
+func hasKey(ks []string, k string) bool {
+	for _, p := range ks {
 		if p == k {
 			return true
 		}
+	}
+	return false
+}
+
+func (w wset) covers(k string) bool {
+	if hasKey(w.puts, k) {
+		return true
 	}
 	for i := range w.delKeys {
 		if inRange(k, w.delKeys[i], w.delEnds[i]) {
@@ -632,7 +580,7 @@ func union(a, b wset) wset {
 	out := wset{puts: append([]string{}, a.puts...), delKeys: append([]string{}, a.delKeys...),
 		delEnds: append([]string{}, a.delEnds...)}
 	for _, p := range b.puts {
-		if !(wset{puts: out.puts}).covers(p) {
+		if !hasKey(out.puts, p) {
 			out.puts = append(out.puts, p)
 		}
 	}
@@ -648,9 +596,9 @@ func union(a, b wset) wset {
 // same key (only one runs); each nested branch obeys the rule itself. Deletes may overlap. Its
 // writes.
 //
-// The rule is symmetric: etcd's checkIntervals misses a put in a nested transaction followed by a
-// delete of the key in a later sibling nested transaction (issues/etcd-txn-check-intervals-sibling,
-// live at the pin), which Gen does not generate (a branch holds at most one nested transaction).
+// The rule is symmetric; etcd's checkIntervals at the pin misses a put in a nested transaction
+// followed by a delete of the key in a later sibling one (issues/etcd-txn-check-intervals-sibling),
+// which liveBugShape excludes.
 func branchOk(in Input, from int, ops []TOp) (wset, bool) {
 	items := []wset{}
 	for _, op := range ops {
@@ -740,7 +688,7 @@ func runTx(in Input, pre []entry, kvs []entry, r int64, t tx) ([]entry, []TRes, 
 			}
 		} else if op.Kind == TRange {
 			all, count := rangeAll(kvs, op.Key, op.End, op.Opt)
-			res = append(res, withTKVs(TRes{Kind: TRange, Count: count, More: more(op.Opt, count)}, all))
+			res = append(res, TRes{Kind: TRange, KVs: all, Count: count, More: more(op.Opt, count)})
 			rops = append(rops, op)
 		} else if op.Kind == TTxn {
 			sub := nodeTx(in, t.idx, op.Sub)
@@ -760,7 +708,8 @@ func runTx(in Input, pre []entry, kvs []entry, r int64, t tx) ([]entry, []TRes, 
 
 // mrun is an operation's effect on the store, its output (a range's key-values all of the
 // range's, before the limit: rangeMatch applies it) and, for a transaction, the operations of its
-// results (TxnModel.lean's mStep).
+// results (TxnModel.lean's mStep). A transaction's refusals in etcd's order: too many operations,
+// a key written twice (both before it is proposed), a flagged put of a missing key (at the apply).
 func mrun(in Input, st store) (store, Output, []TOp) {
 	if in.Kind == KGet {
 		v, ok := lookup(st.kvs, in.Key)
@@ -771,11 +720,11 @@ func mrun(in Input, st store) (store, Output, []TOp) {
 		for _, e := range st.kvs {
 			kvs = append(kvs, KV{Key: e.key, R: e.r})
 		}
-		return st, withKVs(Output{Rev: st.rev}, kvs), nil
+		return st, Output{Rev: st.rev, KVs: kvs}, nil
 	}
 	if in.Kind == KRange {
 		all, count := rangeAll(st.kvs, in.Key, in.End, in.Opt)
-		return st, withKVs(Output{Rev: st.rev, Count: count, More: more(in.Opt, count)}, all), nil
+		return st, Output{Rev: st.rev, KVs: all, Count: count, More: more(in.Opt, count)}, nil
 	}
 	if in.Kind == KPut {
 		if in.Ign != 0 {
@@ -795,6 +744,9 @@ func mrun(in Input, st store) (store, Output, []TOp) {
 		return st, Output{Rev: st.rev, N: 0}, nil
 	}
 	t := topTx(in)
+	if tooManyOps(in, t, MaxTxnOps) {
+		return st, Output{Fail: FTooManyOps}, nil
+	}
 	_, ok1 := branchOk(in, t.idx, t.then)
 	_, ok2 := branchOk(in, t.idx, t.els)
 	if !ok1 || !ok2 {
@@ -808,7 +760,7 @@ func mrun(in Input, st store) (store, Output, []TOp) {
 	if changed {
 		rev = st.rev + 1
 	}
-	return store{kvs: kvs, rev: rev}, withRes(Output{Rev: rev, Ok: ok}, res), ops
+	return store{kvs: kvs, rev: rev}, Output{Rev: rev, Ok: ok, Res: res}, ops
 }
 
 // mstep is an operation's effect on the store and its output.
@@ -817,27 +769,16 @@ func mstep(in Input, st store) (store, Output) {
 	return st2, o
 }
 
-// opWrites reports whether a transaction's operation may write.
-func opWrites(in Input, from int, op TOp) bool {
-	if op.Kind == TPut || op.Kind == TDel {
-		return true
-	}
-	if op.Kind != TTxn {
-		return false
-	}
-	t := nodeTx(in, from, op.Sub)
-	return txWrites(in, t)
-}
-
+// txWrites reports whether a transaction has a put or a delete, at any depth.
 func txWrites(in Input, t tx) bool {
-	for _, op := range t.then {
-		if opWrites(in, t.idx, op) {
-			return true
-		}
-	}
-	for _, op := range t.els {
-		if opWrites(in, t.idx, op) {
-			return true
+	for _, ops := range [][]TOp{t.then, t.els} {
+		for _, op := range ops {
+			if op.Kind == TPut || op.Kind == TDel {
+				return true
+			}
+			if op.Kind == TTxn && txWrites(in, nodeTx(in, t.idx, op.Sub)) {
+				return true
+			}
 		}
 	}
 	return false
@@ -879,10 +820,17 @@ func rangeMatch(o ROpt, got []KV, gc int64, gm bool, all []KV, mc int64, mm bool
 		if tgtCmp(got[i], all[i], o.Target) != 0 {
 			return false
 		}
+		if o.Target == SortKey {
+			if !kvEqual(got[i], all[i]) {
+				return false
+			}
+			continue
+		}
 		in := false
 		for _, kv := range all {
 			if kvEqual(kv, got[i]) {
 				in = true
+				break
 			}
 		}
 		if !in {
@@ -914,21 +862,18 @@ func outEqual(in Input, ops []TOp, a, b Output) bool {
 		return a.Found == b.Found && (!a.Found || vrEqual(a.R, b.R))
 	}
 	if kind == KList {
-		if a.NKVs != b.NKVs || a.NKVs > 3 {
+		if len(a.KVs) != len(b.KVs) {
 			return false
 		}
-		ak := kvsOf(a)
-		bk := kvsOf(b)
-		for i := range ak {
-			if !kvEqual(ak[i], bk[i]) {
+		for i := range a.KVs {
+			if !kvEqual(a.KVs[i], b.KVs[i]) {
 				return false
 			}
 		}
 		return true
 	}
 	if kind == KRange {
-		return a.NKVs <= 3 && b.NKVs <= 3 &&
-			rangeMatch(in.Opt, kvsOf(a), a.Count, a.More, kvsOf(b), b.Count, b.More)
+		return rangeMatch(in.Opt, a.KVs, a.Count, a.More, b.KVs, b.Count, b.More)
 	}
 	if kind == KPut {
 		return true
@@ -936,13 +881,11 @@ func outEqual(in Input, ops []TOp, a, b Output) bool {
 	if kind == KDel {
 		return a.N == b.N
 	}
-	if a.Ok != b.Ok || a.NRes != b.NRes || a.NRes > MaxRes || len(ops) != b.NRes {
+	if a.Ok != b.Ok || len(a.Res) != len(b.Res) || len(ops) != len(b.Res) {
 		return false
 	}
-	ar := resOf(a)
-	br := resOf(b)
-	for i := range ar {
-		if !resEqual(ops[i], ar[i], br[i]) {
+	for i := range a.Res {
+		if !resEqual(ops[i], a.Res[i], b.Res[i]) {
 			return false
 		}
 	}
@@ -963,8 +906,7 @@ func resEqual(op TOp, x, y TRes) bool {
 		return x.N == y.N
 	}
 	if x.Kind == TRange {
-		return x.NKVs <= 3 && y.NKVs <= 3 &&
-			rangeMatch(op.Opt, tkvsOf(x), x.Count, x.More, tkvsOf(y), y.Count, y.More)
+		return rangeMatch(op.Opt, x.KVs, x.Count, x.More, y.KVs, y.Count, y.More)
 	}
 	if x.Kind == TTxn {
 		return x.Ok == y.Ok
@@ -973,7 +915,7 @@ func resEqual(op TOp, x, y TRes) bool {
 }
 
 func inputEqual(a, b Input) bool {
-	return a == b
+	return cmpInput(a, b) == 0
 }
 
 func storeEqual(a, b store) bool {
@@ -1071,6 +1013,9 @@ func cmpCmp(a, b Cmp) int {
 	if c := cmpInt(int64(a.Kind), int64(b.Kind)); c != 0 {
 		return c
 	}
+	if c := cmpInt(int64(a.Result), int64(b.Result)); c != 0 {
+		return c
+	}
 	if c := cmpStr(a.Key, b.Key); c != 0 {
 		return c
 	}
@@ -1080,29 +1025,42 @@ func cmpCmp(a, b Cmp) int {
 	return cmpInt(a.Num, b.Num)
 }
 
-func cmpNode(a, b Node) int {
-	if c := cmpInt(int64(a.NCmps), int64(b.NCmps)); c != 0 {
+func cmpCmps(a, b []Cmp) int {
+	if c := cmpInt(int64(len(a)), int64(len(b))); c != 0 {
 		return c
 	}
-	if c := cmpCmp(a.Cmp0, b.Cmp0); c != 0 {
-		return c
+	for i := range a {
+		if c := cmpCmp(a[i], b[i]); c != 0 {
+			return c
+		}
 	}
-	if c := cmpInt(int64(a.NThen), int64(b.NThen)); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Then0, b.Then0); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Then1, b.Then1); c != 0 {
-		return c
-	}
-	if c := cmpInt(int64(a.NElse), int64(b.NElse)); c != 0 {
-		return c
-	}
-	return cmpTOp(a.Else0, b.Else0)
+	return 0
 }
 
-// cmpInput is a total order on inputs (field by field; 0 exactly when inputEqual).
+func cmpTOps(a, b []TOp) int {
+	if c := cmpInt(int64(len(a)), int64(len(b))); c != 0 {
+		return c
+	}
+	for i := range a {
+		if c := cmpTOp(a[i], b[i]); c != 0 {
+			return c
+		}
+	}
+	return 0
+}
+
+func cmpNode(a, b Node) int {
+	if c := cmpCmps(a.Cmps, b.Cmps); c != 0 {
+		return c
+	}
+	if c := cmpTOps(a.Then, b.Then); c != 0 {
+		return c
+	}
+	return cmpTOps(a.Else, b.Else)
+}
+
+// cmpInput is a total order on inputs (field by field, slices by length then element by element;
+// 0 exactly when the inputs are equal).
 func cmpInput(a, b Input) int {
 	if c := cmpInt(int64(a.Kind), int64(b.Kind)); c != 0 {
 		return c
@@ -1111,30 +1069,6 @@ func cmpInput(a, b Input) int {
 		return c
 	}
 	if c := cmpStr(a.Val, b.Val); c != 0 {
-		return c
-	}
-	if c := cmpInt(int64(a.NCmps), int64(b.NCmps)); c != 0 {
-		return c
-	}
-	if c := cmpCmp(a.Cmp0, b.Cmp0); c != 0 {
-		return c
-	}
-	if c := cmpInt(int64(a.NThen), int64(b.NThen)); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Then0, b.Then0); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Then1, b.Then1); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Then2, b.Then2); c != 0 {
-		return c
-	}
-	if c := cmpInt(int64(a.NElse), int64(b.NElse)); c != 0 {
-		return c
-	}
-	if c := cmpTOp(a.Else0, b.Else0); c != 0 {
 		return c
 	}
 	if c := cmpStr(a.End, b.End); c != 0 {
@@ -1146,10 +1080,24 @@ func cmpInput(a, b Input) int {
 	if c := cmpROpt(a.Opt, b.Opt); c != 0 {
 		return c
 	}
-	if c := cmpNode(a.Sub0, b.Sub0); c != 0 {
+	if c := cmpCmps(a.Cmps, b.Cmps); c != 0 {
 		return c
 	}
-	return cmpNode(a.Sub1, b.Sub1)
+	if c := cmpTOps(a.Then, b.Then); c != 0 {
+		return c
+	}
+	if c := cmpTOps(a.Else, b.Else); c != 0 {
+		return c
+	}
+	if c := cmpInt(int64(len(a.Subs)), int64(len(b.Subs))); c != 0 {
+		return c
+	}
+	for i := range a.Subs {
+		if c := cmpNode(a.Subs[i], b.Subs[i]); c != 0 {
+			return c
+		}
+	}
+	return 0
 }
 
 func cmpVR(a, b VR) int {
@@ -1310,207 +1258,331 @@ func Model() porcupine.Model {
 }
 
 // ---------------------------------------------------------------------------------------------
-// The workload (robustness's EtcdPutDeleteLease traffic, without leases and stale reads, and with
-// the rest of the KV API's requests: ranges with options, flagged puts, ranged deletes, nested
-// transactions, several writes of one key in a transaction)
+// The workload: every choice uniform
 
-// genFrom is the operation Gen picks with the random numbers rnd gives, by weight (out of 100):
-// a get (13), a list (6), a put (17), a put with IgnoreValue, IgnoreLease or both (4), a delete
-// (5), a delete of a range or from a key on (4), a range with options (9), a transaction of up to
-// three operations on distinct keys (10), a compare-and-set (5): if the key's value, version or
-// mod revision is as guessed, put a new value, else get it; or a mixed transaction (27): genMixed.
-//
-// Not generated, as they trigger bugs live at the etcd fork's pin (the workload would fail on them):
-// a top-level transaction with no operation (issues/etcd-txn-empty-serializable: answered without
-// the read index), a range sorted by a target other than the key with no order and a limit
-// (issues/etcd-range-sort-none-limit: genOpt), two nested transactions in one branch
-// (issues/etcd-txn-check-intervals-sibling: genMixed).
-func genFrom(rnd func() uint64) Input {
-	pick := func(m uint64) uint64 { return rnd() % m }
-	keys := workloadKeys()
-	vals := []string{"a", "b", "c", "d"}
-	w := pick(100)
-	ki := pick(uint64(len(keys)))
-	vi := pick(uint64(len(vals)))
-	k := keys[ki]
-	v := vals[vi]
-	if w < 13 {
-		return Input{Kind: KGet, Key: k}
-	}
-	if w < 19 {
-		return Input{Kind: KList}
-	}
-	if w < 36 {
-		return Input{Kind: KPut, Key: k, Val: v}
-	}
-	if w < 40 {
-		ign := int(1 + pick(3))
-		return Input{Kind: KPut, Key: k, Val: ignVal(ign, v), Ign: ign}
-	}
-	if w < 45 {
-		return Input{Kind: KDel, Key: k}
-	}
-	if w < 49 {
-		return Input{Kind: KDel, Key: k, End: genEnd(pick)}
-	}
-	if w < 58 {
-		return Input{Kind: KRange, Key: genStart(pick), End: genRangeEnd(pick), Opt: genOpt(pick)}
-	}
-	if w < 68 {
-		// one to three operations, on the keys from ki on (distinct)
-		cnt := pick(3)
-		k0 := pick(3)
-		k1 := pick(3)
-		k2 := pick(3)
-		return Input{Kind: KTxn, NThen: int(cnt) + 1,
-			Then0: TOp{Kind: int(k0), Key: keys[ki], Val: v},
-			Then1: TOp{Kind: int(k1), Key: keys[(ki+1)%uint64(len(keys))], Val: v},
-			Then2: TOp{Kind: int(k2), Key: keys[(ki+2)%uint64(len(keys))], Val: v}}
-	}
-	if w < 73 {
-		ck := pick(3)
-		guess := pick(4)
-		nv := vals[(vi+1)%uint64(len(vals))]
-		return Input{Kind: KTxn, NCmps: 1, Cmp0: Cmp{Kind: int(ck), Key: k, Val: v, Num: int64(guess)},
-			NThen: 1, Then0: TOp{Kind: TPut, Key: k, Val: nv}, NElse: 1, Else0: TOp{Kind: TGet, Key: k}}
-	}
-	return genMixed(pick)
+// A gen draws an operation: pick(m) is uniform in [0, m); budget is what the nested transactions'
+// operations may still number (MaxOps in all); subs the nested transactions so far.
+type gen struct {
+	sz     Sizes
+	pick   func(m uint64) uint64
+	budget int
+	subs   []Node
 }
 
-// ignVal is a flagged put's value: none with IgnoreValue (etcd refuses a value with it).
-func ignVal(ign int, v string) string {
-	if ign&IgnValue != 0 {
+func (g *gen) upTo(n int) int {
+	return int(g.pick(uint64(n) + 1))
+}
+
+func (g *gen) key() string {
+	return keyName(g.pick(uint64(g.sz.Keys)))
+}
+
+func (g *gen) val() string {
+	return valName(g.pick(uint64(g.sz.Vals)))
+}
+
+// end is a range end: the key alone, from the key on, or a key (uniform among the three forms;
+// the key uniform).
+func (g *gen) end() string {
+	f := g.pick(3)
+	if f == 0 {
 		return ""
 	}
-	return v
-}
-
-// genStart is a range's first key: the list's (every key) or a workload key.
-func genStart(pick func(uint64) uint64) string {
-	return []string{listFrom, "k0", "k1", "k2"}[pick(4)]
-}
-
-// genEnd is a ranged delete's end: from the key on, or below k1, k2 or the list's end.
-func genEnd(pick func(uint64) uint64) string {
-	return []string{FromKey, "k1", "k2", listTo}[pick(4)]
-}
-
-// genRangeEnd is a range's end: the key alone, or genEnd's.
-func genRangeEnd(pick func(uint64) uint64) string {
-	return []string{"", FromKey, "k1", "k2", listTo}[pick(5)]
-}
-
-// genOpt is a range's options: any target and order, a limit of 0 (none) to 2, keys only or not;
-// but no limit with OrderNone and a target other than the key (issues/etcd-range-sort-none-limit,
-// live at the pin: etcd reads only limit+1 keys in key order before sorting them).
-func genOpt(pick func(uint64) uint64) ROpt {
-	o := ROpt{Target: int(pick(5)), Order: int(pick(3)), Limit: int64(pick(3)), KeysOnly: pick(2) == 1}
-	if o.Order == OrderNone && o.Target != SortKey {
-		o.Limit = 0
+	if f == 1 {
+		return FromKey
 	}
-	return o
+	return g.key()
 }
 
-// genCmp is a comparison of any kind of a random key.
-func genCmp(pick func(uint64) uint64) Cmp {
-	keys := workloadKeys()
-	vals := []string{"a", "b", "c", "d"}
-	return Cmp{Kind: int(pick(4)), Key: keys[pick(3)], Val: vals[pick(4)], Num: int64(pick(4))}
-}
-
-// genTOp is a transaction's operation, not a nested transaction: a get, a put (a third of them
-// flagged), a delete (half of them of a range) or a range, of a random key.
-func genTOp(pick func(uint64) uint64) TOp {
-	keys := workloadKeys()
-	vals := []string{"a", "b", "c", "d"}
-	kind := int(pick(4))
-	k := keys[pick(3)]
-	v := vals[pick(4)]
-	if kind == TPut {
-		ign := 0
-		if pick(3) == 0 {
-			ign = int(1 + pick(3))
+// opt is a range's options: target, order, limit (0 to NKeys) and keys-only, each uniform.
+func (g *gen) opt() ROpt {
+	for {
+		o := ROpt{Target: int(g.pick(5)), Order: int(g.pick(3)), Limit: int64(g.upTo(g.sz.Keys)),
+			KeysOnly: g.pick(2) == 1}
+		if !sortNoneLimit(o) { // the exclusion (liveBugShape): drawn again
+			return o
 		}
-		return TOp{Kind: TPut, Key: k, Val: ignVal(ign, v), Ign: ign}
+	}
+}
+
+// ign is a put's flags (uniform among none, IgnoreValue, IgnoreLease, both) and its value: none
+// with IgnoreValue (the value is ignored; etcd refuses one with it).
+func (g *gen) ign() (int, string) {
+	ign := int(g.pick(4))
+	v := g.val()
+	if ign&IgnValue != 0 {
+		return ign, ""
+	}
+	return ign, v
+}
+
+func (g *gen) cmp() Cmp {
+	return Cmp{Kind: int(g.pick(4)), Result: int(g.pick(4)), Key: g.key(), Val: g.val(),
+		Num: int64(g.upTo(g.sz.Num))}
+}
+
+func (g *gen) cmps() []Cmp {
+	n := g.upTo(g.sz.Cmps)
+	out := make([]Cmp, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, g.cmp())
+	}
+	return out
+}
+
+// op is a transaction's operation, its kind uniform among get, put, delete, range and nested
+// transaction; a nested transaction's sizes are drawn with the budget nb that etcd leaves it
+// (--max-txn-ops less its parent's count, tooManyOps).
+func (g *gen) op(nb int) TOp {
+	kind := int(g.pick(5))
+	if kind == TPut {
+		k := g.key()
+		ign, v := g.ign()
+		return TOp{Kind: TPut, Key: k, Val: v, Ign: ign}
 	}
 	if kind == TDel {
-		end := ""
-		if pick(2) == 0 {
-			end = genEnd(pick)
-		}
-		return TOp{Kind: TDel, Key: k, End: end}
+		return TOp{Kind: TDel, Key: g.key(), End: g.end()}
 	}
 	if kind == TRange {
-		return TOp{Kind: TRange, Key: genStart(pick), End: genRangeEnd(pick), Opt: genOpt(pick)}
+		return TOp{Kind: TRange, Key: g.key(), End: g.end(), Opt: g.opt()}
 	}
-	return TOp{Kind: TGet, Key: k}
+	if kind == TTxn {
+		return TOp{Kind: TTxn, Sub: g.node(nb)}
+	}
+	return TOp{Kind: TGet, Key: g.key()}
 }
 
-// genNested puts, with probability 1/3, the nested transaction sub in place of one operation of
-// one of the branches then and els (their first nt and ne): at most one nested transaction per
-// branch (issues/etcd-txn-check-intervals-sibling). Whether it did.
-func genNested(pick func(uint64) uint64, then []TOp, nt int, els []TOp, ne int, sub int) bool {
-	if nt+ne == 0 || pick(3) != 0 {
-		return false
+func (g *gen) ops(n int, nb int) []TOp {
+	out := make([]TOp, 0, n)
+	for i := 0; i < n; i++ {
+		out = append(out, g.op(nb))
 	}
-	i := int(pick(uint64(nt + ne)))
-	if i < nt {
-		then[i] = TOp{Kind: TTxn, Sub: sub}
-	} else {
-		els[i-nt] = TOp{Kind: TTxn, Sub: sub}
-	}
-	return true
+	return out
 }
 
-// genNode is a nested transaction: at most one comparison, two then- and one else-operation (any
-// of them none: a nested transaction with no operation is linearizable, as its parent is), with
-// the nested transaction sub in one place if nest (genNested).
-func genNode(pick func(uint64) uint64, nest bool, sub int) (Node, bool) {
-	n := Node{NCmps: int(pick(2)), Cmp0: genCmp(pick), NThen: int(pick(MaxSubThen + 1)),
-		NElse: int(pick(MaxSubElse + 1))}
-	then := []TOp{genTOp(pick), genTOp(pick)}
-	els := []TOp{genTOp(pick)}
-	nested := false
-	if nest {
-		nested = genNested(pick, then, n.NThen, els, n.NElse, sub)
+func opCount(cmps []Cmp, then []TOp, els []TOp) int {
+	n := len(cmps)
+	if n < len(then) {
+		n = len(then)
 	}
-	n.Then0 = then[0]
-	n.Then1 = then[1]
-	n.Else0 = els[0]
-	return n, nested
+	if n < len(els) {
+		n = len(els)
+	}
+	return n
 }
 
-// genMixed is a transaction of any operations of random keys (so that some write a key twice,
-// which etcd refuses, and some put with a flag a key a ranged delete deleted): at most one
-// comparison, three then- and one else-operation, at least one operation; with probability 1/3 a
-// nested transaction Sub0 in one place, which holds Sub1 with probability 1/3 (three levels).
-func genMixed(pick func(uint64) uint64) Input {
-	in := Input{Kind: KTxn, NCmps: int(pick(2)), Cmp0: genCmp(pick), NThen: int(pick(MaxThen + 1)),
-		NElse: int(pick(MaxElse + 1))}
-	if in.NThen+in.NElse == 0 {
-		// no compare-only transaction (issues/etcd-txn-empty-serializable)
-		in.NThen = 1
+// node adds a nested transaction with etcd's budget b (>= 0) and returns its index: its sizes
+// uniform within that budget, so that etcd never refuses it for too many operations (only the
+// top-level transaction may be over --max-txn-ops): comparisons in [0, min(MaxCmps, b)], each
+// branch's operations in [0, b], and at most the nested operations left (gen.budget, MaxOps in all
+// the request's nested transactions).
+func (g *gen) node(b int) int {
+	i := len(g.subs)
+	g.subs = append(g.subs, Node{})
+	nc := g.sz.Cmps
+	if nc > b {
+		nc = b
 	}
-	then := []TOp{genTOp(pick), genTOp(pick), genTOp(pick)}
-	els := []TOp{genTOp(pick)}
-	if genNested(pick, then, in.NThen, els, in.NElse, 0) {
-		n0, deeper := genNode(pick, true, 1)
-		in.Sub0 = n0
-		if deeper {
-			n1, _ := genNode(pick, false, 0)
-			in.Sub1 = n1
+	cmps := make([]Cmp, 0, nc)
+	for n := g.upTo(nc); n > 0; n-- {
+		cmps = append(cmps, g.cmp())
+	}
+	c := b
+	if c > g.budget {
+		c = g.budget
+	}
+	nt := g.upTo(c)
+	g.budget -= nt
+	c = b
+	if c > g.budget {
+		c = g.budget
+	}
+	ne := g.upTo(c)
+	g.budget -= ne
+	nb := b - opCount(cmps, make([]TOp, nt), make([]TOp, ne))
+	then := g.ops(nt, nb)
+	els := g.ops(ne, nb)
+	g.subs[i] = Node{Cmps: cmps, Then: then, Else: els}
+	return i
+}
+
+// genAny is an operation, every choice uniform: the kind among get, list, range, put, delete and
+// transaction; a key among the NKeys; a value among the NVals; a range end (gen.end); a range's
+// options (gen.opt); a put's flags; a transaction's comparisons (0 to MaxCmps; each's target and
+// result uniform, its number 0 to MaxNum), then- and else-operations (0 to MaxOps each; gen.op),
+// its nested transactions' sizes within the budget etcd leaves them (gen.node).
+func genAny(pick func(uint64) uint64, sz Sizes) Input {
+	g := &gen{sz: sz, pick: pick, budget: sz.Ops, subs: []Node{}}
+	kind := g.pick(6)
+	if kind == 0 {
+		return Input{Kind: KGet, Key: g.key()}
+	}
+	if kind == 1 {
+		return Input{Kind: KList}
+	}
+	if kind == 2 {
+		return Input{Kind: KRange, Key: g.key(), End: g.end(), Opt: g.opt()}
+	}
+	if kind == 3 {
+		k := g.key()
+		ign, v := g.ign()
+		return Input{Kind: KPut, Key: k, Val: v, Ign: ign}
+	}
+	if kind == 4 {
+		return Input{Kind: KDel, Key: g.key(), End: g.end()}
+	}
+	cmps := g.cmps()
+	nt := g.upTo(sz.Ops)
+	ne := g.upTo(sz.Ops)
+	for nt+ne == 0 { // the exclusion (liveBugShape): no operation, drawn again
+		nt = g.upTo(sz.Ops)
+		ne = g.upTo(sz.Ops)
+	}
+	nb := MaxTxnOps - opCount(cmps, make([]TOp, nt), make([]TOp, ne))
+	if nb < 0 {
+		nb = 0
+	}
+	then := g.ops(nt, nb)
+	els := g.ops(ne, nb)
+	return Input{Kind: KTxn, Cmps: cmps, Then: then, Else: els, Subs: g.subs}
+}
+
+// genFrom is the operation Gen picks with the random numbers rnd gives: genAny's, drawn again
+// while liveBugShape excludes it. (genAny draws a range's options, and a transaction's operation
+// counts, again where they are an excluded shape, so that a transaction of many ranges is not
+// almost always drawn again: liveBugShape then holds only of the sibling shape.)
+func genFrom(rnd func() uint64, sz Sizes) Input {
+	pick := func(m uint64) uint64 { return rnd() % m }
+	for {
+		in := genAny(pick, sz)
+		if !liveBugShape(in) {
+			return in
 		}
 	}
-	in.Then0 = then[0]
-	in.Then1 = then[1]
-	in.Then2 = then[2]
-	in.Else0 = els[0]
-	return in
 }
 
-// Gen picks an operation at random (genFrom of random numbers).
+// Gen picks an operation at random (genFrom of random numbers, with the Full sizes).
 func Gen(id int) any {
-	return genFrom(primitive.RandomUint64)
+	return genFrom(primitive.RandomUint64, Full())
+}
+
+// ---------------------------------------------------------------------------------------------
+// The one exclusion: the triggers of the three KV bugs live at the etcd fork's pin, removed when
+// the fork pin includes the fixes (the #84 work item fixing them in the fork). Then this section
+// goes, with its three uses (genFrom's loop, and the two marked "the exclusion" in gen.opt and
+// genAny), and TestExcludedTriggers checks the triggers pass at the pin.
+
+// liveBugShape reports whether an input triggers a KV bug live at the etcd fork's pin, unless etcd
+// refuses it first for too many operations:
+//   - a range sorted by a target other than the key with no order and a limit, anywhere in the
+//     request (issues/etcd-range-sort-none-limit: etcd reads only limit+1 keys in key order before
+//     sorting them);
+//   - a top-level transaction with no operation (issues/etcd-txn-empty-serializable: answered
+//     without the read index);
+//   - a transaction etcd's checkIntervals accepts that writes a key twice (branchOk refuses it:
+//     issues/etcd-txn-check-intervals-sibling, a put in a nested transaction and a delete of the
+//     key in a later sibling).
+func liveBugShape(in Input) bool {
+	if in.Kind == KRange {
+		return sortNoneLimit(in.Opt)
+	}
+	if in.Kind != KTxn {
+		return false
+	}
+	t := topTx(in)
+	if tooManyOps(in, t, MaxTxnOps) {
+		return false
+	}
+	if len(t.then)+len(t.els) == 0 {
+		return true
+	}
+	if txHasRange(in, t, sortNoneLimit) {
+		return true
+	}
+	for _, ops := range [][]TOp{t.then, t.els} {
+		_, sym := branchOk(in, t.idx, ops)
+		_, _, real := etcdIntervals(in, t.idx, ops)
+		if real && !sym {
+			return true
+		}
+	}
+	return false
+}
+
+// sortNoneLimit: a target other than the key, no order, a limit.
+func sortNoneLimit(o ROpt) bool {
+	return o.Order == OrderNone && o.Target != SortKey && o.Limit > 0
+}
+
+// txHasRange reports whether a range of the transaction, at any depth, has options f holds of.
+func txHasRange(in Input, t tx, f func(ROpt) bool) bool {
+	for _, ops := range [][]TOp{t.then, t.els} {
+		for _, op := range ops {
+			if op.Kind == TRange && f(op.Opt) {
+				return true
+			}
+			if op.Kind == TTxn && txHasRange(in, nodeTx(in, t.idx, op.Sub), f) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// etcdIntervals is etcd's checkIntervals at the pin (server/etcdserver/api/v3rpc/key.go) on a
+// branch: this level's deletes first; each nested transaction's puts checked against the puts and
+// deletes so far (its else-puts may repeat its then-puts), then its deletes added; then this
+// level's puts. The puts and deletes, and whether it accepts.
+func etcdIntervals(in Input, from int, ops []TOp) ([]string, wset, bool) {
+	dels := wset{}
+	for _, op := range ops {
+		if op.Kind == TDel {
+			dels.delKeys = append(dels.delKeys, op.Key)
+			dels.delEnds = append(dels.delEnds, op.End)
+		}
+	}
+	puts := []string{}
+	for _, op := range ops {
+		if op.Kind != TTxn {
+			continue
+		}
+		t := nodeTx(in, from, op.Sub)
+		pt, dt, ok1 := etcdIntervals(in, t.idx, t.then)
+		if !ok1 {
+			return nil, dels, false
+		}
+		pe, de, ok2 := etcdIntervals(in, t.idx, t.els)
+		if !ok2 {
+			return nil, dels, false
+		}
+		for _, k := range pt {
+			if hasKey(puts, k) || dels.covers(k) {
+				return nil, dels, false
+			}
+			puts = append(puts, k)
+		}
+		for _, k := range pe {
+			if hasKey(puts, k) && !hasKey(pt, k) {
+				return nil, dels, false
+			}
+			if dels.covers(k) {
+				return nil, dels, false
+			}
+			puts = append(puts, k)
+		}
+		dels = union(dels, wset{delKeys: dt.delKeys, delEnds: dt.delEnds})
+		dels = union(dels, wset{delKeys: de.delKeys, delEnds: de.delEnds})
+	}
+	for _, op := range ops {
+		if op.Kind != TPut {
+			continue
+		}
+		if hasKey(puts, op.Key) || dels.covers(op.Key) {
+			return nil, dels, false
+		}
+		puts = append(puts, op.Key)
+	}
+	return puts, dels, true
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1520,17 +1592,31 @@ func vrOf(kv *mvccpb.KeyValue) VR {
 	return VR{Val: string(kv.Value), Mod: kv.ModRevision, Ver: kv.Version, Create: kv.CreateRevision}
 }
 
+func resultOp(r int) string {
+	if r == RNotEqual {
+		return "!="
+	}
+	if r == RGreater {
+		return ">"
+	}
+	if r == RLess {
+		return "<"
+	}
+	return "="
+}
+
 func cmpOf(c Cmp) clientv3.Cmp {
+	op := resultOp(c.Result)
 	if c.Kind == CValue {
-		return clientv3.Compare(clientv3.Value(c.Key), "=", c.Val)
+		return clientv3.Compare(clientv3.Value(c.Key), op, c.Val)
 	}
 	if c.Kind == CVersion {
-		return clientv3.Compare(clientv3.Version(c.Key), "=", c.Num)
+		return clientv3.Compare(clientv3.Version(c.Key), op, c.Num)
 	}
 	if c.Kind == CCreate {
-		return clientv3.Compare(clientv3.CreateRevision(c.Key), "=", c.Num)
+		return clientv3.Compare(clientv3.CreateRevision(c.Key), op, c.Num)
 	}
-	return clientv3.Compare(clientv3.ModRevision(c.Key), "=", c.Num)
+	return clientv3.Compare(clientv3.ModRevision(c.Key), op, c.Num)
 }
 
 func cmpsFor(cmps []Cmp) []clientv3.Cmp {
@@ -1616,6 +1702,9 @@ func failOf(err error) Output {
 	if err == rpctypes.ErrDuplicateKey {
 		return Output{Fail: FDupKey}
 	}
+	if err == rpctypes.ErrTooManyOps {
+		return Output{Fail: FTooManyOps}
+	}
 	return Output{Err: true}
 }
 
@@ -1656,7 +1745,7 @@ func callList(cli *clientv3.Client) Output {
 	if err != nil {
 		return Output{Err: true}
 	}
-	return withKVs(Output{Rev: resp.Header.Revision}, kvsFrom(resp.Kvs))
+	return Output{Rev: resp.Header.Revision, KVs: kvsFrom(resp.Kvs)}
 }
 
 // callRange runs a range [key, end) with the options o through the client cli: its output.
@@ -1667,7 +1756,7 @@ func callRange(cli *clientv3.Client, key string, end string, o ROpt) Output {
 	if err != nil {
 		return Output{Err: true}
 	}
-	return withKVs(Output{Rev: resp.Header.Revision, Count: resp.Count, More: resp.More}, kvsFrom(resp.Kvs))
+	return Output{Rev: resp.Header.Revision, KVs: kvsFrom(resp.Kvs), Count: resp.Count, More: resp.More}
 }
 
 // callPut runs a put of key with val and the flags ign through the client cli: its output.
@@ -1723,9 +1812,9 @@ func txnRes(in Input, t tx, ok bool, resps []*etcdserverpb.ResponseOp) []TRes {
 			}
 			res = append(res, x)
 		} else if op.Kind == TRange {
-			x := TRes{Kind: TRange}
+			x := TRes{Kind: TRange, KVs: []KV{}}
 			if rr := r.GetResponseRange(); rr != nil {
-				x = withTKVs(TRes{Kind: TRange, Count: rr.Count, More: rr.More}, kvsFrom(rr.Kvs))
+				x = TRes{Kind: TRange, KVs: kvsFrom(rr.Kvs), Count: rr.Count, More: rr.More}
 			}
 			res = append(res, x)
 		} else {
@@ -1753,8 +1842,7 @@ func callTxn(cli *clientv3.Client, in Input) Output {
 	if err != nil {
 		return failOf(err)
 	}
-	return withRes(Output{Rev: resp.Header.Revision, Ok: resp.Succeeded},
-		txnRes(in, t, resp.Succeeded, resp.Responses))
+	return Output{Rev: resp.Header.Revision, Ok: resp.Succeeded, Res: txnRes(in, t, resp.Succeeded, resp.Responses)}
 }
 
 // call runs one operation through the client cli: its output.
@@ -1803,4 +1891,9 @@ func Apply(cli *clientv3.Client, input any) any {
 	p.ResolveBool(!out.Err)
 	rp.ResolveU64(rev)
 	return out
+}
+
+// GenSized is Gen with the sizes sz: the tests' workload at smaller sizes.
+func GenSized(sz Sizes) func(int) any {
+	return func(int) any { return genFrom(primitive.RandomUint64, sz) }
 }

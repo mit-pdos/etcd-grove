@@ -114,32 +114,13 @@ func TestModel(t *testing.T) {
 	})
 }
 
-// mkTxn is the transaction of at most MaxCmps comparisons, MaxThen then- and MaxElse
-// else-operations (any beyond are dropped).
+// mkTxn is the transaction of the comparisons and branches.
 func mkTxn(cmps []Cmp, then []TOp, els []TOp) Input {
-	in := Input{Kind: KTxn}
-	if len(cmps) > 0 {
-		in.NCmps = 1
-		in.Cmp0 = cmps[0]
-	}
-	if len(then) > 0 {
-		in.Then0 = then[0]
-		in.NThen = 1
-	}
-	if len(then) > 1 {
-		in.Then1 = then[1]
-		in.NThen = 2
-	}
-	if len(then) > 2 {
-		in.Then2 = then[2]
-		in.NThen = 3
-	}
-	if len(els) > 0 {
-		in.Else0 = els[0]
-		in.NElse = 1
-	}
-	return in
+	return Input{Kind: KTxn, Cmps: cmps, Then: then, Else: els}
 }
+
+func withRes(o Output, rs []TRes) Output { o.Res = rs; return o }
+func withKVs(o Output, kvs []KV) Output  { o.KVs = kvs; return o }
 
 // TestModelExt checks the model on the requests beyond robustness's: flagged puts, ranged deletes,
 // ranges with options, writing a key twice, nested transactions.
@@ -218,17 +199,58 @@ func TestModelExt(t *testing.T) {
 	accepts(t, "a put in each top branch is not", seq(
 		mkTxn(nil, []TOp{{Kind: TPut, Key: "k0", Val: "a"}}, []TOp{{Kind: TPut, Key: "k0", Val: "b"}}),
 		withRes(Output{Rev: 2, Ok: true}, []TRes{{Kind: TPut}})))
-	// nested: a put of k0 in each branch of Sub0 (allowed), its parent deleting k1
-	nested := Input{Kind: KTxn, NThen: 2, Then0: TOp{Kind: TDel, Key: "k1"}, Then1: TOp{Kind: TTxn, Sub: 0},
-		Sub0: Node{NCmps: 1, Cmp0: Cmp{Kind: CCreate, Key: "k1", Num: 2}, NThen: 2,
-			Then0: TOp{Kind: TPut, Key: "k0", Val: "x"}, Then1: TOp{Kind: TTxn, Sub: 1},
-			NElse: 1, Else0: TOp{Kind: TPut, Key: "k0", Val: "y"}}}
+	// nested: a put of k0 in each branch of Subs[0] (allowed), its parent deleting k1
+	nested := Input{Kind: KTxn, Then: []TOp{{Kind: TDel, Key: "k1"}, {Kind: TTxn, Sub: 0}},
+		Subs: []Node{{Cmps: []Cmp{{Kind: CCreate, Key: "k1", Num: 2}},
+			Then: []TOp{{Kind: TPut, Key: "k0", Val: "x"}, {Kind: TTxn, Sub: 1}},
+			Else: []TOp{{Kind: TPut, Key: "k0", Val: "y"}}}, {}}}
 	accepts(t, "a nested transaction: comparisons on the store before, results in order", seq(
 		putI("k1", "a"), Output{Rev: 2},
 		nested, withRes(Output{Rev: 3, Ok: true}, []TRes{{Kind: TDel, N: 1}, {Kind: TTxn, Ok: true},
 			{Kind: TPut}, {Kind: TTxn, Ok: true}}),
 		get("k0"), Output{Rev: 3, Found: true, R: vr("x", 3, 1, 3)}))
 	nestedDup := nested
-	nestedDup.Sub0.Else0 = TOp{Kind: TPut, Key: "k1", Val: "y"}
+	nestedDup.Subs = []Node{{Cmps: nested.Subs[0].Cmps, Then: nested.Subs[0].Then,
+		Else: []TOp{{Kind: TPut, Key: "k1", Val: "y"}}}, {}}
 	accepts(t, "a nested put of a key its parent deletes is refused", seq(nestedDup, dup))
+}
+
+// TestModelRefusals checks the comparisons' results and the too-many-operations refusal: etcd
+// counts a transaction's most of comparisons, then- and else-operations, a nested one against the
+// budget its parent leaves.
+func TestModelRefusals(t *testing.T) {
+	gets := func(n int) []TOp {
+		out := []TOp{}
+		for i := 0; i < n; i++ {
+			out = append(out, TOp{Kind: TGet, Key: "k0"})
+		}
+		return out
+	}
+	many := Output{Fail: FTooManyOps}
+	accepts(t, "128 then- and 128 else-operations", seq(
+		mkTxn(nil, gets(MaxTxnOps), gets(MaxTxnOps)), withRes(Output{Rev: 1, Ok: true}, make([]TRes, MaxTxnOps))))
+	accepts(t, "129 else-operations", seq(mkTxn(nil, gets(1), gets(MaxTxnOps+1)), many))
+	nest := Input{Kind: KTxn, Then: append(gets(100), TOp{Kind: TTxn, Sub: 0}),
+		Subs: []Node{{Then: gets(28)}}}
+	accepts(t, "a nested transaction over the budget its parent leaves", seq(nest, many))
+	nest.Subs = []Node{{Then: gets(27)}}
+	rs := make([]TRes, 0, 128)
+	rs = append(rs, make([]TRes, 100)...)
+	rs = append(rs, TRes{Kind: TTxn, Ok: true})
+	rs = append(rs, make([]TRes, 27)...)
+	accepts(t, "a nested transaction within it", seq(nest, withRes(Output{Rev: 1, Ok: true}, rs)))
+	cmp := func(kind, res int, num int64) Input {
+		return mkTxn([]Cmp{{Kind: kind, Result: res, Key: "k0", Num: num, Val: "b"}}, gets(1), nil)
+	}
+	ok := func(b bool) Output {
+		if b {
+			return withRes(Output{Rev: 2, Ok: true}, []TRes{{Kind: TGet, Found: true, R: VR{"a", 2, 1, 2}}})
+		}
+		return Output{Rev: 2}
+	}
+	accepts(t, "version > 0", seq(putI("k0", "a"), Output{Rev: 2}, cmp(CVersion, RGreater, 0), ok(true)))
+	accepts(t, "mod < 2 fails", seq(putI("k0", "a"), Output{Rev: 2}, cmp(CMod, RLess, 2), ok(false)))
+	accepts(t, "value != b", seq(putI("k0", "a"), Output{Rev: 2}, cmp(CValue, RNotEqual, 0), ok(true)))
+	accepts(t, "value < b", seq(putI("k0", "a"), Output{Rev: 2}, cmp(CValue, RLess, 0), ok(true)))
+	accepts(t, "a missing key's value != b fails", seq(cmp(CValue, RNotEqual, 0), Output{Rev: 1}))
 }

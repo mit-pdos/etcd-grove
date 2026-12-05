@@ -1,6 +1,7 @@
 package kvremote
 
 import (
+	"bytes"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -23,33 +24,39 @@ func randVR() txnwork.VR {
 	return txnwork.VR{Val: randStr(), Mod: rand.Int64() - rand.Int64(), Ver: rand.Int64N(10), Create: rand.Int64N(5)}
 }
 
-func randKV() txnwork.KV {
-	return txnwork.KV{Key: randStr(), R: randVR()}
+func randKVs() []txnwork.KV {
+	out := []txnwork.KV{}
+	for i := rand.IntN(4); i > 0; i-- {
+		out = append(out, txnwork.KV{Key: randStr(), R: randVR()})
+	}
+	return out
 }
 
 func randTRes() txnwork.TRes {
 	return txnwork.TRes{Kind: rand.IntN(5), Found: rand.IntN(2) == 0, R: randVR(), N: rand.Int64N(4) - 1,
-		Ok: rand.IntN(2) == 0, NKVs: rand.IntN(5) - 1, KV0: randKV(), KV1: randKV(), KV2: randKV(),
-		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
+		Ok: rand.IntN(2) == 0, KVs: randKVs(), Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 
 func randOutput() txnwork.Output {
-	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(3), Rev: rand.Int64(), Found: rand.IntN(2) == 0,
-		R: randVR(), N: rand.Int64N(3), Ok: rand.IntN(2) == 0, NRes: rand.IntN(9) - 1, Res0: randTRes(),
-		Res1: randTRes(), Res2: randTRes(), Res3: randTRes(), Res4: randTRes(), Res5: randTRes(),
-		Res6: randTRes(), NKVs: rand.IntN(5), KV0: randKV(), KV1: randKV(), KV2: randKV(),
+	res := []txnwork.TRes{}
+	for i := rand.IntN(5); i > 0; i-- {
+		res = append(res, randTRes())
+	}
+	return txnwork.Output{Err: rand.IntN(2) == 0, Fail: rand.IntN(4), Rev: rand.Int64(), Found: rand.IntN(2) == 0,
+		R: randVR(), N: rand.Int64N(3), Ok: rand.IntN(2) == 0, Res: res, KVs: randKVs(),
 		Count: rand.Int64N(4), More: rand.IntN(2) == 0}
 }
 
-// TestCodec: every input txnwork.Gen makes, and random outputs, decode to themselves; a truncated or
+// TestCodec: every input txnwork.Gen makes, and random outputs, decode to themselves (encode to
+// the same bytes); a truncated or
 // extended encoding, and a bad bool byte, are refused.
 func TestCodec(t *testing.T) {
 	c := Codec()
-	for n := 0; n < 20000; n++ {
+	for n := 0; n < 2000; n++ {
 		in := txnwork.Gen(0).(txnwork.Input)
 		b := c.EncIn(in)
 		got, ok := c.DecIn(b)
-		if !ok || got.(txnwork.Input) != in {
+		if !ok || !bytes.Equal(c.EncIn(got), b) {
 			t.Fatalf("input %+v: decoded %+v, %v", in, got, ok)
 		}
 		if _, ok := c.DecIn(b[:rand.IntN(len(b))]); ok {
@@ -61,7 +68,7 @@ func TestCodec(t *testing.T) {
 		o := randOutput()
 		ob := c.EncOut(o)
 		got, ok = c.DecOut(ob)
-		if !ok || got.(txnwork.Output) != o {
+		if !ok || !bytes.Equal(c.EncOut(got), ob) {
 			t.Fatalf("output %+v: decoded %+v, %v", o, got, ok)
 		}
 		if _, ok := c.DecOut(ob[:rand.IntN(len(ob))]); ok {

@@ -37,6 +37,7 @@ const Attempt = etcdstart.RequestTimeout + 5*time.Second
 
 func encCmp(e *enc.Enc, c txnwork.Cmp) {
 	e.Int(c.Kind)
+	e.Int(c.Result)
 	e.Str(c.Key)
 	e.Str(c.Val)
 	e.I64(c.Num)
@@ -45,6 +46,7 @@ func encCmp(e *enc.Enc, c txnwork.Cmp) {
 func decCmp(d *enc.Dec) txnwork.Cmp {
 	var c txnwork.Cmp
 	c.Kind = d.Int()
+	c.Result = d.Int()
 	c.Key = d.Str()
 	c.Val = d.Str()
 	c.Num = d.I64()
@@ -89,25 +91,60 @@ func decTOp(d *enc.Dec) txnwork.TOp {
 	return o
 }
 
+// decLen reads a slice's length: at most the bytes left (every element takes at least one), so
+// that a bad length fails instead of allocating.
+func decLen(d *enc.Dec) int {
+	n := d.Int()
+	if n < 0 || n > len(d.B) {
+		d.Ok = false
+		return 0
+	}
+	return n
+}
+
+func encCmps(e *enc.Enc, cs []txnwork.Cmp) {
+	e.Int(len(cs))
+	for _, c := range cs {
+		encCmp(e, c)
+	}
+}
+
+func decCmps(d *enc.Dec) []txnwork.Cmp {
+	n := decLen(d)
+	out := make([]txnwork.Cmp, 0, n)
+	for i := 0; i < n && d.Ok; i++ {
+		out = append(out, decCmp(d))
+	}
+	return out
+}
+
+func encTOps(e *enc.Enc, os []txnwork.TOp) {
+	e.Int(len(os))
+	for _, o := range os {
+		encTOp(e, o)
+	}
+}
+
+func decTOps(d *enc.Dec) []txnwork.TOp {
+	n := decLen(d)
+	out := make([]txnwork.TOp, 0, n)
+	for i := 0; i < n && d.Ok; i++ {
+		out = append(out, decTOp(d))
+	}
+	return out
+}
+
 func encNode(e *enc.Enc, n txnwork.Node) {
-	e.Int(n.NCmps)
-	encCmp(e, n.Cmp0)
-	e.Int(n.NThen)
-	encTOp(e, n.Then0)
-	encTOp(e, n.Then1)
-	e.Int(n.NElse)
-	encTOp(e, n.Else0)
+	encCmps(e, n.Cmps)
+	encTOps(e, n.Then)
+	encTOps(e, n.Else)
 }
 
 func decNode(d *enc.Dec) txnwork.Node {
 	var n txnwork.Node
-	n.NCmps = d.Int()
-	n.Cmp0 = decCmp(d)
-	n.NThen = d.Int()
-	n.Then0 = decTOp(d)
-	n.Then1 = decTOp(d)
-	n.NElse = d.Int()
-	n.Else0 = decTOp(d)
+	n.Cmps = decCmps(d)
+	n.Then = decTOps(d)
+	n.Else = decTOps(d)
 	return n
 }
 
@@ -127,16 +164,24 @@ func decVR(d *enc.Dec) txnwork.VR {
 	return r
 }
 
-func encKV(e *enc.Enc, kv txnwork.KV) {
-	e.Str(kv.Key)
-	encVR(e, kv.R)
+func encKVs(e *enc.Enc, kvs []txnwork.KV) {
+	e.Int(len(kvs))
+	for _, kv := range kvs {
+		e.Str(kv.Key)
+		encVR(e, kv.R)
+	}
 }
 
-func decKV(d *enc.Dec) txnwork.KV {
-	var kv txnwork.KV
-	kv.Key = d.Str()
-	kv.R = decVR(d)
-	return kv
+func decKVs(d *enc.Dec) []txnwork.KV {
+	n := decLen(d)
+	out := make([]txnwork.KV, 0, n)
+	for i := 0; i < n && d.Ok; i++ {
+		var kv txnwork.KV
+		kv.Key = d.Str()
+		kv.R = decVR(d)
+		out = append(out, kv)
+	}
+	return out
 }
 
 func encTRes(e *enc.Enc, r txnwork.TRes) {
@@ -145,10 +190,7 @@ func encTRes(e *enc.Enc, r txnwork.TRes) {
 	encVR(e, r.R)
 	e.I64(r.N)
 	e.Bool(r.Ok)
-	e.Int(r.NKVs)
-	encKV(e, r.KV0)
-	encKV(e, r.KV1)
-	encKV(e, r.KV2)
+	encKVs(e, r.KVs)
 	e.I64(r.Count)
 	e.Bool(r.More)
 }
@@ -160,57 +202,49 @@ func decTRes(d *enc.Dec) txnwork.TRes {
 	r.R = decVR(d)
 	r.N = d.I64()
 	r.Ok = d.Bool()
-	r.NKVs = d.Int()
-	r.KV0 = decKV(d)
-	r.KV1 = decKV(d)
-	r.KV2 = decKV(d)
+	r.KVs = decKVs(d)
 	r.Count = d.I64()
 	r.More = d.Bool()
 	return r
 }
 
-// EncInput is in's encoding: every field, in order.
+// EncInput is in's encoding: every field, in order (a slice as its length, then its elements).
 func EncInput(in txnwork.Input) []byte {
 	e := &enc.Enc{}
 	e.Int(in.Kind)
 	e.Str(in.Key)
 	e.Str(in.Val)
-	e.Int(in.NCmps)
-	encCmp(e, in.Cmp0)
-	e.Int(in.NThen)
-	encTOp(e, in.Then0)
-	encTOp(e, in.Then1)
-	encTOp(e, in.Then2)
-	e.Int(in.NElse)
-	encTOp(e, in.Else0)
 	e.Str(in.End)
 	e.Int(in.Ign)
 	encROpt(e, in.Opt)
-	encNode(e, in.Sub0)
-	encNode(e, in.Sub1)
+	encCmps(e, in.Cmps)
+	encTOps(e, in.Then)
+	encTOps(e, in.Else)
+	e.Int(len(in.Subs))
+	for _, n := range in.Subs {
+		encNode(e, n)
+	}
 	return e.B
 }
 
-// DecInput decodes EncInput's encoding.
+// DecInput decodes EncInput's encoding (into new slices).
 func DecInput(b []byte) (txnwork.Input, bool) {
 	d := enc.NewDec(b)
 	var in txnwork.Input
 	in.Kind = d.Int()
 	in.Key = d.Str()
 	in.Val = d.Str()
-	in.NCmps = d.Int()
-	in.Cmp0 = decCmp(d)
-	in.NThen = d.Int()
-	in.Then0 = decTOp(d)
-	in.Then1 = decTOp(d)
-	in.Then2 = decTOp(d)
-	in.NElse = d.Int()
-	in.Else0 = decTOp(d)
 	in.End = d.Str()
 	in.Ign = d.Int()
 	in.Opt = decROpt(d)
-	in.Sub0 = decNode(d)
-	in.Sub1 = decNode(d)
+	in.Cmps = decCmps(d)
+	in.Then = decTOps(d)
+	in.Else = decTOps(d)
+	n := decLen(d)
+	in.Subs = make([]txnwork.Node, 0, n)
+	for i := 0; i < n && d.Ok; i++ {
+		in.Subs = append(in.Subs, decNode(d))
+	}
 	return in, d.Done()
 }
 
@@ -224,24 +258,17 @@ func EncOutput(o txnwork.Output) []byte {
 	encVR(e, o.R)
 	e.I64(o.N)
 	e.Bool(o.Ok)
-	e.Int(o.NRes)
-	encTRes(e, o.Res0)
-	encTRes(e, o.Res1)
-	encTRes(e, o.Res2)
-	encTRes(e, o.Res3)
-	encTRes(e, o.Res4)
-	encTRes(e, o.Res5)
-	encTRes(e, o.Res6)
-	e.Int(o.NKVs)
-	encKV(e, o.KV0)
-	encKV(e, o.KV1)
-	encKV(e, o.KV2)
+	e.Int(len(o.Res))
+	for _, r := range o.Res {
+		encTRes(e, r)
+	}
+	encKVs(e, o.KVs)
 	e.I64(o.Count)
 	e.Bool(o.More)
 	return e.B
 }
 
-// DecOutput decodes EncOutput's encoding.
+// DecOutput decodes EncOutput's encoding (into new slices).
 func DecOutput(b []byte) (txnwork.Output, bool) {
 	d := enc.NewDec(b)
 	var o txnwork.Output
@@ -252,18 +279,12 @@ func DecOutput(b []byte) (txnwork.Output, bool) {
 	o.R = decVR(d)
 	o.N = d.I64()
 	o.Ok = d.Bool()
-	o.NRes = d.Int()
-	o.Res0 = decTRes(d)
-	o.Res1 = decTRes(d)
-	o.Res2 = decTRes(d)
-	o.Res3 = decTRes(d)
-	o.Res4 = decTRes(d)
-	o.Res5 = decTRes(d)
-	o.Res6 = decTRes(d)
-	o.NKVs = d.Int()
-	o.KV0 = decKV(d)
-	o.KV1 = decKV(d)
-	o.KV2 = decKV(d)
+	n := decLen(d)
+	o.Res = make([]txnwork.TRes, 0, n)
+	for i := 0; i < n && d.Ok; i++ {
+		o.Res = append(o.Res, decTRes(d))
+	}
+	o.KVs = decKVs(d)
 	o.Count = d.I64()
 	o.More = d.Bool()
 	return o, d.Done()
