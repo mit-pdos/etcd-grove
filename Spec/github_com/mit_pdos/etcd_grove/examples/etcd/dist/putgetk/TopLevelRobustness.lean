@@ -53,7 +53,8 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   under `fips140=only`.
 
 **The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **The environment assumptions**
-(`etcdEnvAssumption`) and what the semantics assumes: `putget_safe`'s.
+(`etcdEnvAssumption`; among them, no file reaches ext4's 16 TiB limit, so the covered executions exclude a
+WAL or bbolt file reaching it) and what the semantics assumes: `putget_safe`'s.
 
 **Trusted gap**: the binaries (`cmd/{member,client}`) parse their arguments; the parsing is not translated,
 so member `i`'s boot program is `Member` applied to `i` and the two address lists as Go slice literals

@@ -2,7 +2,7 @@
 upstream: none
 checked: 2026-12-05
 links: issues/etcd-wal-flush-error-drops-buffered-state.md
-blocks-proof: yes
+blocks-proof: no
 ---
 # etcd: the apply goroutine panics, not exits, when its snapshot's WAL write fails
 
@@ -25,15 +25,21 @@ of `etc/goose.py`.
 
 ## Proof
 
-yes: the robustness theorem counts an exit (`Fatal`) as safe and a panic as a failure. Under the
-no-I/O-error environment assumption (`NoIoErr`, `walCov`) `EFBIG` stays reachable (the reopened tail can be
-arbitrarily long, `notes/wal-units/noioerr.md`), so this panic is reachable in the model, and no WAL
-specification refutes it: the apply goroutine's `SaveSnapshot` really can fail. The WAL unit `wal-stuck`'s
-writer-token design (only the raft loop writes) rests on a false premise
-(branch `wal-stuck/2026-12-04`, `notes/wal-units/stuck.md`, "Second blocker found 2026-12-05").
+no, since 2026-12-05: the robustness theorem counts an exit (`Fatal`) as safe and a panic as a failure, and
+under the no-I/O-error environment assumption alone (`NoIoErr`, `walCov`) `EFBIG` stays reachable (the
+reopened tail can be arbitrarily long, `notes/wal-units/noioerr.md`), so this panic was reachable in the
+model and no WAL specification refutes it: the apply goroutine's `SaveSnapshot` really can fail there. The
+WAL unit `wal-stuck`'s writer-token design (only the raft loop writes) rested on a false premise (branch
+`wal-stuck/2026-12-04`, `notes/wal-units/stuck.md`, "Second blocker found 2026-12-05"). Upamanyu chose (a)
+(#50 7436803699): the statements over `etcdEnvAssumption` (and the WAL tester's) now assume that no file
+reaches ext4's largest file size (`NoFileMax`, `GooseLang/Ext/Fs/Premises.lean`: no `pwrite` starts at or
+past `maxBytes`, no resize targets past it). The panic needs the WAL tail at that size, so it is outside the
+executions those theorems cover: a precondition the environment, not etcd, meets. The proofs see it through
+the restricted semantics with a proof-only stall at `maxBytes` (`Robustness/FsStall.lean`).
 
 ## Notes
 
-Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). With Upamanyu (via coordinator-E) to decide:
-(a) an environment assumption excluding `EFBIG` at the maximum file size (etcd-grove-03 and the worker
-support it, #50 7430282682), (b) a fork change bounding the WAL tail, or (c) a named known limitation.
+Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). Options were (a) an environment assumption
+excluding `EFBIG` at the maximum file size (etcd-grove-03 and the worker supported it, #50 7430282682), (b) a
+fork change bounding the WAL tail, or (c) a named known limitation; Upamanyu chose (a) (#50 7436803699,
+branch `robust-assume/2026-12-04`).

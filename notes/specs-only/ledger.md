@@ -8,6 +8,34 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `NewPeerHandler_dist.spec` and the dist top-level statements lack the launch condition `godebugHttpmuxgo121 ≠ "1"` the peer mux needs (#85 S4; approved by Upamanyu, coordinator-E #85 7436961410)
+
+- **Spec.** The interim trusted `axiom etcd_dist.NewPeerHandler_dist.wp_proof`'s statement `NewPeerHandler_dist.spec`
+  (`Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`, its marked line, #85 S2); the specs between it and the top
+  level, `MainLogger.spec`, `MainDeploymentLogger.spec`, `MainDeployment.spec` (`Spec/.../etcd/dist/server/`); the top-level
+  statements `etcd_robust.spec`, `etcd_robust_nocrash.spec` (`etcd/dist`), and, since they run the same member boot
+  (`member_boot_dist`), `etcd_kv_safe_nocrash.spec` (`etcd/dist/kvremote`) and `k8s_robust_nocrash.spec` (`k8s/dist`).
+  No SpecPlan counterpart.
+- **Defect.** `NewPeerHandler_dist.spec` claims the peer handler for every run, but the mux's axioms and
+  `RaftHandler.spec` (which its proof `wp_proofG` applies) hold only when `GODEBUG` does not set `httpmuxgo121=1`
+  (under `1` net/http's `ServeMux` routes by Go 1.21's rules and redirects with `301`,
+  `notes/axiom-review/http-handlefunc.md`); S2 left the premise out (marked) because the dist line's callers could not
+  discharge it (#85 7430678351).
+- **Evidence.** `NewPeerHandler_dist.specG` (`Proof/.../dist/NewPeerHandlerDistProof.lean`) needed exactly this one
+  premise more; etcd/all's and k8s/all's statements already carry the line (`Hmux`, #85 7401319480).
+- **Change (before → after).** `NewPeerHandler_dist.spec`: `… dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
+  {{…}}` → `… go!"http://" ++ pa ∈ γn.dir id → net.http.godebugHttpmuxgo121 ≠ go!"1" → {{…}}` (an axiom narrowed: one more
+  premise); `specG` becomes `NewPeerHandler_dist.spec` itself. `MainLogger.spec`, `MainDeploymentLogger.spec`,
+  `MainDeployment.spec`: `net.http.godebugHttpmuxgo121 ≠ go!"1" →` after `crypto.fips140.GodebugFips140Off →`. The four
+  statements: the binder `(Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")` after `Hfips`, described in their headers as
+  a condition on the machines' initial state (how they are launched). The proofs pass `Hmux` down (`EtcdBootNC`,
+  `EtcdBootNCAt`, `EtcdBootC`, `EtcdBootCAt`, `EtcdKvBootNC`, `K8sBootNC`, `K8sBootNCBad` (whose well-formed cluster boots its members) take it after `Hfips`; `member_boot_dist`,
+  `member_crash_boot`, `clusterStartDCC`, `etcdBootCOff_holds`, `kvMemberBoot`, `MainLogger.wp_runC` take it).
+- **Decision.** S4 approved by Upamanyu (#85 7436961410) for `etcd_robust`/`etcd_robust_nocrash` and the axiom; carried on
+  `robust-assume/2026-12-04` (one branch for both statement changes). `etcd_kv_safe_nocrash` and `k8s_robust_nocrash`
+  need the same line (their proofs reach `NewPeerHandler_dist` through `member_boot_dist`): asked on #50/#85 with the
+  diffs. `NewPeerHandler_dist.wp_proofG` stays unlinked (the lease route's `sorry`s).
+
 ## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
 
 - **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the

@@ -241,7 +241,7 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
 etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestrators and client machines started
 in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
-  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
       ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
@@ -268,7 +268,7 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
           rcases hσ with (hσ | hσ) | hσ
           · exact Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))
           · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0
-          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0⟩ Hfips hb
+          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0⟩ Hfips Hmux hb
     have e1 : etcd_dist.machines d.cluster σs σc σn' =
         etcd_dist.servers d.cluster σs ++ (etcd_dist.clients d.cluster σc ++ etcd_dist.nodeMachines d.cluster σn') := by
       simp only [etcd_dist.machines, List.append_assoc]

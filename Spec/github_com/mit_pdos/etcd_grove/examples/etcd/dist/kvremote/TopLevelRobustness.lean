@@ -17,7 +17,8 @@ machine of its own, and per workload (all of kind `kv`) an orchestrator machine 
 execution** of Perennial's distributed semantics over `etcdNetExts` (each extension's own semantics,
 `etcdNetExtsReal`) with fewer than `etcdSteps` steps, along which every machine keeps fewer than
 `etcdThreads` live threads and every step satisfies etcd's environment assumptions (`etcdEnvAssumption`,
-the full statement's), **no thread of any machine is stuck
+the full statement's: among them, no file reaches ext4's 16 TiB limit, so the covered executions exclude a
+WAL or bbolt file reaching it), **no thread of any machine is stuck
 or has an unrecovered panic**. The orchestrator panics if its linearizability check fails, so the check
 never fails.
 
@@ -27,7 +28,8 @@ never fails.
 - `d.cfg.auth = false`: the members run with auth off (`deployment.ServerCfg.Auth`). The kv calls rest
   on etcd's table's KV entries (`etcdSvc`) and `Serve_dist`, which are for members with auth off.
 
-No other premise is added. The deployment is still checked by the programs, not by a premise: a
+No other premise is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
+statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by a premise: a
 malformed deployment of the scope is covered too, with every machine returning after its check.
 -/
 module
@@ -69,7 +71,12 @@ def etcd_kv_safe_nocrash.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
       (bound := etcdSteps)
 

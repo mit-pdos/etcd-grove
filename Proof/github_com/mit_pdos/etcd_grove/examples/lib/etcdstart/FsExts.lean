@@ -121,13 +121,17 @@ theorem etcdCQ_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs
 statements' `RobustWithAssumption etcdEnvAssumption`, over each extension's own semantics:
 `etcdNetExtsReal`, `etcdFsExtsReal`; since 2026-12-04, #50): no file operation returns an I/O error
 where it could succeed (`NoIoErr allIo`), no `flock`, `mmap` or `munmap` fails (`NoMapLockErr allIo`),
-both on every file and path (`etcdSQ`), and every crash keeps a validating meta page of bbolt's `db`
-files whole and the WAL's accepted frames as of one moment (`etcdCQ`: `bbolt.BoltCrashDb`,
-`WalFs.W1 walCodec`). Until then the statements were over the file extension's semantics restricted
-by them (`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
+both on every file and path (`etcdSQ`); **no file reaches ext4's largest file size** (`NoFileMax allIo`,
+2026-12-05, Upamanyu's choice (a) on #50, 7436803699: a `pwrite` never starts at or past `maxBytes`,
+16 TiB, and an `ftruncate` or `fallocate` never targets past it, on any file, the WAL's and bbolt's among
+them: an execution in which a file reaches that size is covered up to the step that would fail there
+with `EFBIG`, not after); and every crash keeps a validating meta page of bbolt's `db` files whole and
+the WAL's accepted frames as of one moment (`etcdCQ`: `bbolt.BoltCrashDb`, `WalFs.W1 walCodec`). Until
+then the statements were over the file extension's semantics restricted by `etcdSQ` and `etcdCQ`
+(`etcdFsSem`), now a proof device (`etcdstart/EnvTransfer.lean`). -/
 abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt Fs.fsExt] :
     List Expr → DistCfg → DistCfg → Prop :=
-  Robustness.FsEnvAssumption etcdSQ etcdCQ
+  Robustness.FsEnvAssumption (Fs.StepPrem.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
 /-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
 2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/

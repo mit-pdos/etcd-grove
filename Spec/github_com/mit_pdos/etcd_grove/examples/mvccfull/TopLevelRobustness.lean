@@ -71,9 +71,11 @@ are the etcd examples' (`etcdFsExts`), each with its own semantics (`etcdFsExtsR
 **The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
 every step of the execution; an execution that takes a step they exclude is covered up to that step;
 until 2026-12-04 the file extension's semantics restricted by them, `etcdFsSem`, #50): no file operation
-returns an I/O error where it could succeed (`NoIoErr`; a write at ext4's largest file size may still fail
-with `EFBIG`, which the proof shows is never reached) and no `flock`/`mmap`/`munmap` error
-(`NoMapLockErr`); the crash conditions (`etcdCQ`) are vacuous: the machine does not crash. And the initial-state assumptions, plain conditions on the
+returns an I/O error where it could succeed (`NoIoErr`), **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after), and no `flock`/`mmap`/`munmap`
+error (`NoMapLockErr`); the crash conditions (`etcdCQ`) are vacuous: the machine does not crash. And the initial-state assumptions, plain conditions on the
 machine's initial state written in the statement: `ETCD_VERIFY` unset or empty (`HEnv`), gRPC's binary
 logging off (`Hbinlog`, `GRPC_BINARY_LOG_FILTER` unset or empty), and, the line before the conclusion, the process is launched with `GODEBUG`'s
 `fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the

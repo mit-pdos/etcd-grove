@@ -11,7 +11,7 @@ machine. The witness is built from the shared per-premise lemmas of `dist/Premis
 value (`kvDeployment_scope`).
 
 **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`): `Henv` (`EtcdEnv`'s opaque environment
-propositions), `HEnv` (`EtcdVerifyOff`) and `Hfips` (`GodebugFips140Off`). `putget_safe`'s witness leaves
+propositions), `HEnv` (`EtcdVerifyOff`), `Hfips` (`GodebugFips140Off`) and `Hmux` (#85 S4). `putget_safe`'s witness leaves
 out the same propositions. Checked by `etc/premise-witness.py`.
 -/
 module
@@ -54,7 +54,7 @@ theorem kvDeployment_scope : KvOnly kvDeployment ∧ kvDeployment.cfg.auth = fal
   rfl
 
 theorem etcd_kv_safe_nocrash.premisesSat :
-    premise_sat% etcd_kv_safe_nocrash.spec without [Henv, Hfips] := by
+    premise_sat% etcd_kv_safe_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   refine ⟨kvDeployment, kvDeployment_scope, etcd_putget_dist.pgBoot, bootFacts_witness kvDeployment rfl rfl,
     [witnessMemberσ], [witnessClientσ], [witnessClientσ],

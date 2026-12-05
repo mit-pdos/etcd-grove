@@ -10,7 +10,9 @@ every step of a file operation satisfies `SQ` (an assumption on the extension's 
 `GooseLang/Ext/Fs/Premises.lean`: `NoIoErr`, `NoMapLockErr`, ...), read on the file extension's state
 before and after the step, and every crash satisfies `Q`, read on the file extension's state before
 and after the crash. The conditions are today's (`fsSemWithS SQ Q`, the semantics they restrict, is a
-proof device: a covered execution is one of its executions, `Robustness/Transfer.lean`).
+proof device: a covered execution is one of its executions, `Robustness/Transfer.lean`; so is
+`fsSemStall SQ Q`, the same with a step of a call to itself where `SQ` leaves it none,
+`Robustness/FsStall.lean`).
 -/
 module
 

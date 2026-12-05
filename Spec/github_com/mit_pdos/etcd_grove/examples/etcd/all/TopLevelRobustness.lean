@@ -41,8 +41,11 @@ cover it), (b) the program's own connections to them are its verified or trust-b
 every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
 an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
 extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
-it could succeed (no `ENOSPC`, no `EIO`: `NoIoErr`; a write at ext4's largest file size may still fail with
-`EFBIG`, which the proof shows is never reached), no `flock`/`mmap`/`munmap` error (`NoMapLockErr`), and at
+it could succeed (no `ENOSPC`, no `EIO`: `NoIoErr`), **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after), no `flock`/`mmap`/`munmap` error
+(`NoMapLockErr`), and at
 every `open(2)` the process holds fewer descriptors than its `RLIMIT_NOFILE` (the crash conditions,
 `etcdCQ`, are vacuous: the machine does not crash). At the bound the process
 runs up to 301 members in one process, so a deployment the theorem describes has room for every

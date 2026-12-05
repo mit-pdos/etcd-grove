@@ -50,7 +50,7 @@ def EtcdBootNCAt (P : Deployment → Prop) : Prop :=
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment) (_Hd : d.WellFormed) (_HP : P d) (σs σc σn : List state)
     (_Hp : BootPremises d σs σc σn)
-    (_Hfips : crypto.fips140.GodebugFips140Off),
+    (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp etcdDistGF,
@@ -72,12 +72,12 @@ abbrev EtcdAuthLeaseBootNC : Prop :=
 `auth` or `authLease` (`auth_class`), from `Ha` or `Hal`. -/
 theorem etcdBootNC_of_split (Hoff : EtcdBootNCAt (fun d => d.cfg.auth = false))
     (Ha : EtcdAuthBootNC) (Hal : EtcdAuthLeaseBootNC) : EtcdBootNC := by
-  intro gctx lctx sem srvA clA d Hd σs σc σn Hp Hfips G hb
+  intro gctx lctx sem srvA clA d Hd σs σc σn Hp Hfips Hmux G hb
   cases h : d.cfg.auth
-  · exact Hoff d Hd h σs σc σn Hp Hfips hb
+  · exact Hoff d Hd h σs σc σn Hp Hfips Hmux hb
   · rcases auth_class Hd h with h5 | h6
-    · exact Ha d Hd h5 σs σc σn Hp Hfips hb
-    · exact Hal d Hd h6 σs σc σn Hp Hfips hb
+    · exact Ha d Hd h5 σs σc σn Hp Hfips Hmux hb
+    · exact Hal d Hd h6 σs σc σn Hp Hfips Hmux hb
 
 /-- **The well-formed deployments boot**, by class (§27.2-27.4): the net extension's registry (`netProto_alloc`),
 then the full start (`etcd_start` with auth off, `etcd_startAuth` for `[auth]`, F7 S14, `etcd_startAuthLease` for
@@ -89,7 +89,7 @@ from its share: a member's by `server.member_boot_dist` at the lease mode `lmOf 
 theorem etcdBootNCOffAuth_holds :
     EtcdBootNCAt (fun d => d.cfg.auth = false ∨ d.workloads.map (·.kind) = [W64 5] ∨
       d.workloads.map (·.kind) = [W64 6]) := by
-  intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips G hb
+  intro gctx lctx sem srvA clA d Hd HP σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
@@ -122,7 +122,7 @@ theorem etcdBootNCOffAuth_holds :
       obtain ⟨hiσ, rfl⟩ := List.getElem?_eq_some_iff.1 hσ
       have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-      exact server.member_boot_dist d Hd boot Hbf Henv Hfips (lmOf d) (lmOf_mono_noExpiry Henv.noExpiry)
+      exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux (lmOf d) (lmOf_mono_noExpiry Henv.noExpiry)
         (lmOf_auth_revocable Hd Henv.noExpiry) i d.members[i] (List.getElem?_eq_getElem hi) σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (d.members.length + d.workloads.length) with hi2 | hi2
@@ -170,21 +170,21 @@ theorem etcdBootNCOffAuth_holds :
 /-- **The well-formed auth-off deployments boot** (every class but A and AL): `etcdBootNCOffAuth_holds`'s left
 case. -/
 theorem etcdBootNCOff_holds : EtcdBootNCAt (fun d => d.cfg.auth = false) := by
-  intro gctx lctx sem srvA clA d Hd ha σs σc σn Hp Hfips G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inl ha) σs σc σn Hp Hfips hb
+  intro gctx lctx sem srvA clA d Hd ha σs σc σn Hp Hfips Hmux G hb
+  exact etcdBootNCOffAuth_holds d Hd (Or.inl ha) σs σc σn Hp Hfips Hmux hb
 
 /-- **`EtcdAuthBootNC` holds** (F7 S14): the `auth` class's deployments boot, `etcdBootNCOffAuth_holds`'s right
 case (the start `etcd_startAuth`; the orchestrator's arm `MainReadyAuth`, the principal machines' `NodeMainAuth`). -/
 theorem etcdAuthBootNC_holds : EtcdAuthBootNC := by
-  intro gctx lctx sem srvA clA d Hd h5 σs σc σn Hp Hfips G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inl h5)) σs σc σn Hp Hfips hb
+  intro gctx lctx sem srvA clA d Hd h5 σs σc σn Hp Hfips Hmux G hb
+  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inl h5)) σs σc σn Hp Hfips Hmux hb
 
 /-- **`EtcdAuthLeaseBootNC` holds** (F7, option "(fork)"): the `authLease` class's deployments boot,
 `etcdBootNCOffAuth_holds`'s third case (the start `etcd_startAuthLease`; the orchestrator's arm `RunAuthLease`,
 `client/RunAuthLeaseLinked.lean`). -/
 theorem etcdAuthLeaseBootNC_holds : EtcdAuthLeaseBootNC := by
-  intro gctx lctx sem srvA clA d Hd h6 σs σc σn Hp Hfips G hb
-  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr h6)) σs σc σn Hp Hfips hb
+  intro gctx lctx sem srvA clA d Hd h6 σs σc σn Hp Hfips Hmux G hb
+  exact etcdBootNCOffAuth_holds d Hd (Or.inr (Or.inr h6)) σs σc σn Hp Hfips Hmux hb
 
 /-- **`etcd_safe_nocrash` from the auth-off boot and the two auth classes' boots** (`etcdBootNC_of_split`, the
 skeleton's bridge and malformed case). -/

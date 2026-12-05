@@ -82,7 +82,7 @@ def K8sBootNC : Prop :=
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
     (d : Deployment) (_Hd : d.WellFormed) (σs σo σn : List state)
     (_Hp : BootPremises d σs σo σn)
-    (_Hfips : crypto.fips140.GodebugFips140Off),
+    (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     ∀ [GooseGlobalGS .hasLC etcd_dist.etcdDistGF], receiptBound etcd_dist.etcdDistGF ≤ etcd_dist.etcdSteps →
       ⊢ ([∗list] a ∈ d.memberAddrs ++ d.storeAddrs ++ d.compAddrs, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp etcd_dist.etcdDistGF,
@@ -114,7 +114,7 @@ def K8sBootNCBad : Prop :=
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
     (d : Deployment) (_Hd : ¬ d.WellFormed) (σs σo σn : List state)
     (_Hp : BootPremises d σs σo σn)
-    (_Hfips : crypto.fips140.GodebugFips140Off),
+    (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     ∀ [GooseGlobalGS .hasLC etcd_dist.etcdDistGF], receiptBound etcd_dist.etcdDistGF ≤ etcd_dist.etcdSteps →
       ⊢ ([∗list] a ∈ badAddrs d, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp etcd_dist.etcdDistGF,
@@ -129,7 +129,7 @@ is well-formed: D7, the members boot as in etcd-dist); each machine's `FsInit`
 from the statement's `ServerStart`/`ClientStart`, the network's start from `Robust`'s own initial states. -/
 theorem k8s_safe_nocrash_of_boot (HS : K8sBootNC) (HB : K8sBootNCBad) :
     k8s_robust_nocrash.spec := by
-  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips
+  intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips Hmux
   refine etcdNetExts_robust ?_
   have HI := etcdNetExts_initP g (machines d σs σo σn)
     (fun m hm => machines_fsInit Hσs.2 Hσo.2 Hσn.2 Hσs.1 hm)
@@ -141,11 +141,11 @@ theorem k8s_safe_nocrash_of_boot (HS : K8sBootNC) (HB : K8sBootNCBad) :
   by_cases Hd : d.WellFormed
   · exact Net.robust_of_distBootILT (GF := etcd_dist.etcdDistGF) _ (machines d σs σo σn) g
       etcd_dist.etcdThreads etcd_dist.etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HS d Hd σs σo σn Hp Hfips hb)
+      (fun _ hb => HS d Hd σs σo σn Hp Hfips Hmux hb)
       ⟨Hd.addrs.1, Hd.addrs.2, Hnet.1, Hnet.2⟩ hfresh hg hl
   · exact Net.robust_of_distBootILT (GF := etcd_dist.etcdDistGF) (badAddrs d) (machines d σs σo σn) g
       etcd_dist.etcdThreads etcd_dist.etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HB d Hd σs σo σn Hp Hfips hb)
+      (fun _ hb => HB d Hd σs σo σn Hp Hfips Hmux hb)
       ⟨(badAddrs_ok d).1, (badAddrs_ok d).2, Hnet.1, Hnet.2⟩ hfresh hg hl
 
 end k8s_dist

@@ -61,9 +61,11 @@ with its write-back budget at `2 ^ 48 - 1`. (Until 2026-11-24 the bound was `2 ^
 **The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on both machines;
 an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
 extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
-it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like; a write at ext4's largest file
-size may still fail with `EFBIG`, which the proof shows is never reached); no `flock`, `mmap` or `munmap`
-error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
+it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like); **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after); no `flock`,
+`mmap` or `munmap` error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
 frames as of one moment (`BoltCrashDb`, `W1`; vacuous here: no machine crashes). **What the semantics
 assumes**: the request ids' issue record keyed by heap address (sound here: no machine crashes).
 

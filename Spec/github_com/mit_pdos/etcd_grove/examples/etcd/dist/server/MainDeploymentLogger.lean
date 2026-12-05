@@ -49,6 +49,8 @@ abbrev MainDeploymentLogger.spec : Prop :=
   -- lease expires (`NewServer_dist`'s `lease.bootCfg` auth row)
   (d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry) →
   crypto.fips140.GodebugFips140Off →
+  -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, 7436961410; `NewPeerHandler_dist`'s mux)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   -- `bootstrap`'s results as Go computes them (`BootCore`, `BootGoD`)
   BootCore ps ctxs boot → BootGoD d ps ctxs →
   -- the lease mode `lm` the start chose, with the running server's lease premise at it

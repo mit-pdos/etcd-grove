@@ -5,7 +5,8 @@
 **One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
 fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics,
 `etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
-(`RobustWithAssumption etcdEnvAssumption`, below).
+(`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
+file, reaching ext4's 16 TiB limit).
 
 **For every deployment** of one etcd cluster and the two Kubernetes workloads over it (Go's
 `dist.Deployment`, `examples/k8s/dist`) -- `k ≥ 1` members, each running etcd-dist's
@@ -61,7 +62,10 @@ deployments, refuses malformed ones, and the real path runs.
   machines' initial state, written plainly (Go reads it once, at `crypto/internal/fips140`'s `init`,
   which raft's `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode,
   which the models do not describe; and `crypto/sha1`, with which the deployment checks compute the
-  member ids, panics in `fips140=only` mode);
+  member ids, panics in `fips140=only` mode); *`GODEBUG` `httpmuxgo121` not `1`*, `Hmux` (#85 S4, as
+  `etcd_robust_nocrash`'s; the members' peer handler `NewPeerHandler_dist`), a condition on the machines' initial
+  state, how they are launched: under `1`, net/http's `ServeMux` routes by Go 1.21's rules and redirects with
+  `301`, which the models of the members' peer mux do not describe;
 - the instance binders: the Goose translations' `Assumptions` classes of the two programs' packages
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
@@ -72,9 +76,11 @@ theorem.
 **The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on every machine;
 an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
 extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
-it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like; a write at ext4's largest file
-size may still fail with `EFBIG`, which the proof shows is never reached); no `flock`, `mmap` or `munmap`
-error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
+it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like); **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after); no `flock`,
+`mmap` or `munmap` error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
 frames as of one moment (`BoltCrashDb`, `W1`; vacuous here:
 no machine crashes). **What the semantics assumes**: the request ids' issue record of `idIssueExt` (no machine
 crashes here, so no restart's generator is in question); the feature gates' environment assumption
@@ -142,7 +148,12 @@ def k8s_robust_nocrash.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
     -- deployment compute the member ids, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     RobustWithAssumption etcdEnvAssumption [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads)
       (bound := etcd_dist.etcdSteps)
 

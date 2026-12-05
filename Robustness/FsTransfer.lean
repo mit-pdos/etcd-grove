@@ -16,6 +16,7 @@ module
 public import Robustness.Transfer
 public import Robustness.FsEnv
 public import GooseLang.Ext.Fs.AdequacyS
+public import GooseLang.Ext.Fs.NoMapLockErr
 
 @[expose] public section
 
@@ -95,6 +96,22 @@ theorem fsExts_robust (SQ : StepPrem) (Q : OsState → OsState → Prop) [lctx :
       (fun _ _ _ _ _ _ _ _ hx hA => fsExts_extStep_env SQ Q hx hA)
       (fun _ _ hc hq => fsExts_crash_env SQ Q hc hq) hs ha)
     (fun _ _ _ _ _ _ hx => fsExts_extStep_sub SQ Q hx) (fun h => h) (fun _ h => h) h
+
+/-- **`fsExts_robust` under a narrower assumption**: a statement under `FsEnvAssumption SQ Q` gives it
+under `FsEnvAssumption (StepPrem.and SQ SQ') Q`, which covers fewer executions (the WAL tester's
+`NoFileMax`, #50 7436803699). -/
+theorem fsExts_robust_and (SQ SQ' : StepPrem) (Q : OsState → OsState → Prop) [lctx : GoLocalContext]
+    [hfs : ElemExt fsExt] {crashing stable : List (Expr × state)} {g : GlobalState}
+    {threads bound : Nat}
+    (h : @Robust _ (fsExtsSemanticsWithS SQ Q) _ lctx crashing stable g threads bound) :
+    @RobustWithAssumption _ fsExtsSemantics _ lctx
+      (@FsEnvAssumption _ fsExtsSemantics _ hfs (StepPrem.and SQ SQ') Q)
+      crashing stable g threads bound := by
+  letI := fsExtsSemantics
+  exact RobustWithAssumption.mono
+    (fun _ _ _ ha => EnvAssumption.mono (fun _ _ _ _ _ _ hx hn => And.left (hx hn))
+      (fun _ _ hc => hc) ha)
+    (fsExts_robust SQ Q h)
 
 end fs
 

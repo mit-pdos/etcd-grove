@@ -196,7 +196,7 @@ read (`getdents64`, a step of `Readdirnames`) of a covered directory ending with
 `ENOENT` (`EIO`, `EINTR`, ...) while the directory has a name to return or is at its end.
 
 What it does **not** exclude, because the semantics then has no success: `EFBIG` at `maxBytes`
-(ext4's `s_maxbytes`), the failures of a path call that cannot succeed
+(ext4's `s_maxbytes`; `NoFileMax` excludes it, where a theorem takes that premise too), the failures of a path call that cannot succeed
 in that state (`ENOENT`, `EEXIST`, `ENOTEMPTY`, `EISDIR`, ...); `ENOENT` from a read of
 a directory (the semantics gives it only for a removed one); and nothing about a call `IoCovers`
 does not name (`mmap`, `flock`, `lstat`, ...), a non-blocking OFD lock request (which may fail with `EAGAIN` while
@@ -240,6 +240,25 @@ def NoIoErr (S : IoSet) : StepPrem := fun o v st e' _ =>
   IoCovers S o v st →
     let succ := ∃ e'' st'', IsFsStep o v st e'' st'' ∧ ErrnoZero o e''
     (succ → ErrnoZero o e') ∧ (¬ succ → PathErrno o v st e')
+
+/-- **No file `S` covers reaches ext4's largest file size**, a premise on steps (2026-12-05,
+Upamanyu's choice (a) on #50, 7436803699): the second step of a `pwrite`, `ftruncate` or `fallocate` on
+a file `S` covers (`IoCovers`, by inode at the step) is never one at `maxBytes`, where the semantics has
+no success (`EFBIG`, `data_maxbytes.go`): a `pwrite` (`PWriteFinish`) starts below `maxBytes`, and a
+resize (`FtruncateFinish`, `FallocFinish`) targets a size of at most `maxBytes`. It is exactly the case
+`NoIoErr` leaves open on these calls (a write crossing `maxBytes` is still cut there, a success with a
+short count, which `NoIoErr` asks of it; the retry of its rest is the write this premise excludes).
+
+An environment assumption, not a property of Linux (evidence: assumed): no covered call asks for an
+offset at or past, or a size past, `maxBytes` (16 TiB, `2^44 - 4096` bytes). For a program whose sizes and
+offsets all come from data it wrote (etcd's WAL and bbolt), that is: no covered file grows to that limit;
+a theorem that takes it covers no execution in which a covered file reaches it, up to the call that can
+only fail there. (It also excludes such a call on a small file, a program's own error: the theorem then
+says nothing of it.) -/
+def NoFileMax (S : IoSet) : StepPrem := fun o v st _ _ =>
+  IoCovers S o v st → ∀ (t : Nat) (c : OsChange), v = osTokV t → st.proc.inflight !! t = some c →
+    (o = "PWriteFinish" → ∀ off data, c.kind = .write off data → off < maxBytes) ∧
+    (o = "FtruncateFinish" ∨ o = "FallocFinish" → c.target ≤ maxBytes)
 
 /-! ## No errors of `flock`, `mmap`, `munmap` on chosen files, and `open` with no free fd (pending the user's review) -/
 

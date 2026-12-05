@@ -50,8 +50,10 @@ semantics the net extension; the network's initial state is `Robust`'s own premi
 every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
 an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
 extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
-it could succeed (`NoIoErr`; a write at ext4's largest file size may still fail with `EFBIG`, which the
-proof shows is never reached) and no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); the crash conditions
+it could succeed (`NoIoErr`), **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after), and no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); the crash conditions
 (`etcdCQ`) are vacuous: the machine does not crash. **The Iris assumptions `Hprem₁`/`Hprem₂`** (the
 clusters' `bootstrap` contracts) are triples of the program logic, and stay stated over the semantics
 the triples are proved in, the file extension restricted by the same conditions (`etcdNetExtsSemantics`,

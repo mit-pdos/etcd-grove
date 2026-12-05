@@ -16,7 +16,8 @@ state (`robustStart_nocrash`, `robustStart_crash`).
   (`etcdEnv_iff`, `witnessDeployment_noExpiry`), which no Lean proof can establish;
 - `HEnv` (`EtcdVerifyOff`) and `Hfips` (`GodebugFips140Off`): over the opaque run values `etcdVerifyEnv`,
   `godebugFips140`; each holds when its variable is unset (`etcdVerifyOff_unset`,
-  `godebugFips140Off_unset`).
+  `godebugFips140Off_unset`);
+- `Hmux` (#85 S4): over the opaque run value `net.http.godebugHttpmuxgo121`, as etcd/all's.
 
 Checked by `etc/premise-witness.py`.
 -/
@@ -41,7 +42,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
 
 theorem etcd_robust_nocrash.premisesSat :
-    premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips] := by
+    premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
@@ -50,7 +51,7 @@ theorem etcd_robust_nocrash.premisesSat :
     robustStart_nocrash _ witnessDeployment_names⟩
 
 theorem etcd_robust.premisesSat :
-    premise_sat% etcd_robust.spec without [Henv, Hfips] := by
+    premise_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
