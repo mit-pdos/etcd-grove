@@ -17698,3 +17698,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - **(3) `peerAddrsOk γn`:** etcd-grove-03 (#89 7439141306) placed it beside `netHttpOk` in `NewServer`'s premise, to fold into
     `rafthttp.memberNet` with the one-triple migration. Proposed (7439166577) to add it only at T5, its one consumer: now it would be
     a premise on about 30 `NewServer` variants that one-spec-v2 rewrites, and `netHttpOk_single` has no fact of the own address.
+
+## 2026-12-05 — no names-only request reaches `/leases/internal`: `namesOnlyReq` excludes the path, `raftProto`'s `req` asks a `ttlReq`, the names-only senders' URLs are pathless (option 1 of #85 7439174663; decided in shape, coordinator-E #89 7439197748; this exact text PROPOSED)
+
+- **Specs.**
+  - `http.namesOnlyReq` (`Proof/net/http/Boundary.lean`), hence `Proto.namesOnlyOk`;
+  - `raftProto`'s `req` field (`api/rafthttp/Stream.lean:617`);
+  - `promoteHTTPOk` (`etcdserver/MemberContracts.lean`);
+  - `leasehttp.RenewHTTP.spec` (an axiom until `ttlhttp`'s step 2 proves it).
+
+  SpecPlan: none.
+- **Defect** (worker-b57933be, #85 7439174663; `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`).
+  - `Proto.namesOnlyOk` makes every protocol's `req` hold, with no premise, of every `POST`/`GET` whose header keys are among `namesOnlyHdrKeys`, at any path and with any body.
+  - The lease handler checks no cluster id, so a clause "`POST /leases/internal` ⇒ `ttlReq` set" in `raftProto`'s `req` contradicts `namesOnlyOk`.
+  - Two names-only senders whose trusted specs allow any URL send bodies that decode with `ttlReq = none`: `RenewHTTP` (any `ID`) and `promoteMemberHTTP` (an empty body). Measured with protobuf-go.
+  - The handler's `sorry` (`leaseHandler__ServeHTTP.lean:600`) is that case.
+- **Evidence.** The senders' URLs are pathless peer URLs plus a fixed suffix:
+  - `RenewHTTP`: `peerURL + "/leases"` (`EtcdServer.LeaseRenew`);
+  - `promoteMemberHTTP`: `peerURL + "/members/promote/<id>"`;
+  - `TimeToLiveHTTP`: `peerURL + "/leases/internal"`.
+
+  `netDirOk` gives `types.plainPeerURL` of every directory URL (`"http://" ++ hostport`, no path), and T4's `U` (the cluster's peer URLs, `notes/ttlhttp-plan.md`) is the directory's.
+- **Change** (exact, before → after).
+  1. `http.namesOnlyReq`:
+     - before: `(R.meth = go!"POST" ∨ R.meth = go!"GET" ∨ R.meth = go!"PRI") ∧ ∀ kv ∈ R.hdr, kv.1 ∈ namesOnlyHdrKeys`
+     - after: the same `∧ R.path ≠ go!"/leases/internal"`.
+     - Generic: no lease codec in `Proof/net/http`.
+     - This is a narrowing: `namesOnlyOk` asks less of every protocol, so the registration theorems (`reserveAddr`, `reserveAddr_at`, `http_set_proto`'s users) ask less.
+  2. `raftProto`'s `req` gains the conjunct `R.meth = go!"POST" ∧ R.path = leaseInternalPath → leaseTTLReqOk R.body`, with `leaseTTLReqOk b := ∃ c : LeaseIntReqC, b = leaseIntReqEnc c ∧ c.ttlReq.isSome`.
+     - The handler's proof takes it and its `sorry` closes, through the codec's decode of `leaseIntReqEnc c`.
+     - `TimeToLiveHTTP` (T3/T5) proves it of its body (`proto.Marshal` of a `LeaseInternalRequest` with `LeaseTimeToLiveRequest` set) and uses `ClientDo`'s protocol form, whose `httpProtoAt` it needs anyway for the response's `leaseTTLBodyOk`.
+  3. `promoteHTTPOk id Qfw`'s triple gains the precondition `⌜types.plainPeerURL url⌝`. `PromoteMember`'s proof discharges it from the leader's URLs: `U` is the directory's, and `netDirOk`.
+  4. `leasehttp.RenewHTTP.spec`, while still an axiom, gains `⌜∃ u, url = u ++ go!"/leases" ∧ types.plainPeerURL u⌝`. `LeaseRenew` discharges it the same way. Once proved (step 2), this premise is what puts its request outside `/leases/internal`.
+  - **The internal fact both discharges need:** `srvPeersOk` (`InvProposer.lean`) holds the cluster at its URLs with their agreement with the directory, `∃ U dir, isRaftClusterU cl U ∗ ⌜netDirOk dir ∧ ∀ k us, U k = some us → us = dir k⌝`. It is proved where `srvPeersOk` is made: boot (`memBoot`'s URLs are `dir`'s, `BootRestartCore.lean:96`) and restart (`committed_peerURLs`). It is not trusted-visible.
+- **Reach.**
+  - Axioms whose statements mention `namesOnlyReq`/`namesOnlyOk`/`raftProto`'s `req`: listed at landing (`etc/tcb-report.py`).
+  - `NewServer_dist`'s and the start laws' `httpProtoAtG … (raftProto …)` now carry the new `req` clause, which constrains what may be sent to a peer's `/leases/internal`: a narrowing of what a client may assume it can send.
+- **Decision.** Pending: coordinator-E.
+
