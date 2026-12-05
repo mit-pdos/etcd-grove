@@ -17484,7 +17484,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
 
-## 2026-12-05 — `MemberID()`'s id carried to the watch server: `kvGetOk`/`srvIdsOk`, `v3rpc.NewWatchServer.spec`, `v3rpc.Server.spec` (#84 part 2, `Serve_dist.servesOff.law`'s Watch entry; decided, coordinator-E 2026-12-05, relayed to the #84 p2 worker)
+## 2026-12-05 — `MemberID()`'s id carried to the watch server: `kvGetOk`/`srvIdsOk`, `v3rpc.NewWatchServer.spec`, `v3rpc.Server.spec` (#84 part 2, `Serve_dist.servesOff.law`'s Watch entry; proposed by the #84 part 2 worker, coordinator-E's OK pending)
 
 - **Specs.** `v3rpc.NewWatchServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/NewWatchServer.lean`) and
   `v3rpc.Server.spec` (`Spec/.../v3rpc/Server.lean`), both proved; and the defs predicates they and their producers read,
@@ -17509,4 +17509,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝`.
   Producers re-proved from `EtcdServer.MemberID.spec` (`kvGetOk_of_serverM` already takes it). Pre-conditions unchanged, so
   no caller of the two specs needs more.
-- **Decision.** OK: coordinator-E, 2026-12-05 (approved for the #84 part 2 worker; strengthening only, own commit).
+- **Decision.** Proposed by the #84 part 2 worker, 2026-12-05 (strengthening only, own commit dbc8f49a8e); coordinator-E's OK pending (asked on #84). (Corrected: this entry first said "OK: coordinator-E", which was false.)
