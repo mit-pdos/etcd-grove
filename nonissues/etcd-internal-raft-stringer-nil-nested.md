@@ -41,9 +41,27 @@ go.etcd.io/etcd/server/v3/etcdserver/txn.WarnOfFailedRequest(...)
 	server/etcdserver/txn/util.go:49 +0x154
 ```
 
+## The same class: malformed unknown fields (#81 F7, 2026-12-05)
+
+`String()` formats the request (default branch, `as.Request.String()`), its header (`as.Request.Header.String()`, every
+redacted branch) and nested `Compare`s/`RequestOp`s (`c.String()`, `as.Op.String()`) with protobuf's
+`prototext.MarshalOptions{}.Format`, which sets `EmitUnknown`; prototext's `marshalUnknown` (protobuf-go v1.36.12,
+`encoding/prototext/encode.go:305-342`) panics on malformed unknown-field bytes (`b[n:]` with `n < 0`, or its explicit
+panic on wire types 6/7). So a request whose hidden unknown fields (at any level the stringer formats) were set to
+malformed bytes, `p.ProtoReflect().SetUnknown(protoreflect.RawFields{0x80})`, panics in `WarnOfFailedRequest` /
+`WarnOfExpensiveRequest`. **Why not an issue:** the same precondition: `proto.Unmarshal` rejects malformed unknown bytes
+and keeps only well-formed ones (`TestUnmarshalRejects`), and `dispatch` only stringifies decoded requests.
+Reproduction (found by the non-author final-text check of the warnings' axioms, grpc lead 10 s10c):
+[`etcd-internal-raft-stringer-nil-nested/unknown_test.go`](etcd-internal-raft-stringer-nil-nested/unknown_test.go),
+copied into `server/etcdserver/txn` at the same pin, go1.27.3, each test run alone: `TestUnknownTop`,
+`TestUnknownTopExpensive`, `TestUnknownRange`, `TestUnknownHeaderLeaseGrant`, `TestUnknownCompareInTxn` panic
+(`slice bounds out of range [-1:]`, `prototext/encode.go:310`), `TestUnknownWireType6` panics (`prototext: error parsing
+unknown field wire type: 6`); the controls `TestUnmarshalRejects` and `TestSizeMalformedUnknownReply` pass.
+
 ## Proof
 
 no: the warnings' trust-boundary specs (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`)
 take the request decoded and read-only (`∃ rq, apply.internalRaftRequestIs p rq`), which `dispatch` holds of its
 request (`irrWrapperIs`); until 2026-12-05 they asked only `p ≠ null`, which made both false
-(`notes/axiom-review/warn-fix-review.md`, `notes/axiom-review/warn-request-size-frame.md`, F5).
+(`notes/axiom-review/warn-fix-review.md`, `notes/axiom-review/warn-request-size-frame.md`, F5). The view says nothing
+of the unknown fields, so both are still false through them (F7, open: `warn-request-size-frame.md`).

@@ -113,3 +113,20 @@ witnesses (R-W's vocabulary) closes both.
 
 Not tried: a Lean build of the counterexample; `etc/tcb-report.py --roots` (needs a build) for the results that rest on
 the two axioms (they are `uberApplier.dispatch`'s callees, so every apply-path result).
+
+## Final-text check (s10c, 2026-12-05)
+
+Against the final text (`ed1177b056`: F5's `∃ rq, apply.internalRaftRequestIs p rq`, F1's `P`/`txn.sizeOk`): the
+nil-nesting counterexamples above are closed (every set request, `Compare` and `RequestOp` is non-nil with a typed,
+non-nil payload, recursively), and the reply side still survives (re-checked, plus malformed unknown fields on the
+reply: `proto.Size` does not panic). **The request side is still false, by a different hole:** no conjunct constrains
+the messages' hidden `unknownFields`, and `InternalRaftStringer.String()` formats the request, its header and nested
+`Compare`/`RequestOp`s with prototext's `Format` (`EmitUnknown = true`), whose `marshalUnknown` panics on malformed
+bytes. `p := &InternalRaftRequest{}; p.ProtoReflect().SetUnknown(protoreflect.RawFields{0x80});
+txn.WarnOfFailedRequest(zap.NewNop(), time.Now(), &InternalRaftStringer{Request: p}, nil, nil)` panics
+(`slice bounds out of range [-1:]`, `prototext/encode.go:310`), as do the same with the header's (LeaseGrant branch),
+a `RangeRequest`'s or a `Compare`'s unknown fields, and `WarnOfExpensiveRequest` with a negative duration
+(`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`); every premise holds. A Go-side refutation: the Lean triple needs a spec of
+`SetUnknown`, which nothing has today. Not an etcd bug (`proto.Unmarshal` validates unknown fields; `dispatch` only
+stringifies decoded requests). Fix: take the request as decoded (the decoder's content, unknown fields included, or a
+well-formedness conjunct on every reachable `unknownFields`, read-only), via the `txn.stringerOk` route proposed above. Recorded as F7 (`warn-request-size-frame.md`).

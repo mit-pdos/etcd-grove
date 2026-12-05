@@ -179,3 +179,23 @@ in the view, as R-W did for the replies), and then the two functions proved over
 `WarnOfExpensiveReadOnly{Range,Txn}Request` (the spec would take `txn.stringerOk req` like those): the two axioms
 retire.
 
+## F7: the request's unknown fields (found by s10c's final-text check, `warn-fix-review.md`; **false, open**)
+
+**False as stated, on `lean` and in the F1/F5 text (Go-side refutation; Lean triple not built).** The pre's request
+view `apply.internalRaftRequestIs p rq` (F5) constrains no message's hidden `unknownFields`, and `String()` formats the
+request, its header and nested `Compare`s/`RequestOp`s with prototext's `Format` (`EmitUnknown`), whose
+`marshalUnknown` panics on malformed bytes. `p := &InternalRaftRequest{}; p.ProtoReflect().SetUnknown(RawFields{0x80})`
+meets every premise and panics in both functions (Go tests:
+`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`). The pre also grants no read access to any
+level's `unknownFields` (a concurrent `SetUnknown` is a race the axioms allow). Building the Lean triple needs a spec of
+`SetUnknown`, which nothing has; the claim is false of a real Go program all the same. Not an etcd bug: `proto.Unmarshal`
+keeps only well-formed unknown fields and `dispatch` stringifies decoded requests
+(`nonissues/etcd-internal-raft-stringer-nil-nested.md`).
+
+**Fix direction (to decide, coordinator-E #81).** The decoder's post (`irrDecSt p c`) holds every level's unknown
+fields `↦* c.uf`, and the apply thread already establishes `irrUfValid c` (each level's unknown fields parse as protowire
+fields) when it converts the decoded message (`apply.irrDecSt_is`, `IrrDecoded.lean`): the Warn pre would also take the
+decoded content's unknown fields, read-only and well-formed (`∃ c, <every level's uf ↦*□> ∗ ⌜irrUfValid c ∧ irrOfC c =
+rq⌝`), carried by `dispatch` from the decode; or the retirement path above (`txn.stringerOk req` from a proved
+`InternalRaftStringer.String` spec over the decoded content).
+
