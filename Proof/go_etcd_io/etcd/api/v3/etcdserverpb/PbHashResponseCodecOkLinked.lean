@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse__PbModelUnm
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -80,11 +81,20 @@ theorem pbHashRespC_ownedOk_linked : PbOwnedOk (pbHashRespC (GF := GF)) pbHashRe
     HashResponse.PbModelIsInit.wp_proof HashResponse.PbModelIsNil.wp_proof HashResponse.wp_PbModelUnmarshal
     HashResponse.PbModelReset.wp_proof
 
+/-- **`pbHashRespC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbHashRespC_marshalFailOk_linked :
+    PbMarshalFailOk (pbHashRespC (GF := GF)) pbHashRespO :=
+  pbMarshalFailOk_of_total _ _ pbHashRespC_codecOk_linked
+    pbHashRespC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbHashRespC_codecOk_linked
 #print axioms pbHashRespC_ownedOk_linked
+#print axioms pbHashRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

@@ -1117,6 +1117,14 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/StatusResponse__PbModelSize.lean S
 spec Proof/google_golang_org/protobuf/proto/PbMarshalFailOk.lean PbMarshalFailOk 4
 # its StringValue method spec: StringValue has no message field, so the method reads no size cache at all
 spec Spec/google_golang_org/protobuf/types/known/wrapperspb/StringValue__PbModelAppend.lean StringValue.PbModelAppend.specFail 1
+# (pb37-h-failok3) the same for the single-string types shaped as StringValue (no message field: no size cache read)
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleAddRequest__PbModelAppend.lean AuthRoleAddRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleDeleteRequest__PbModelAppend.lean AuthRoleDeleteRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthRoleGetRequest__PbModelAppend.lean AuthRoleGetRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserDeleteRequest__PbModelAppend.lean AuthUserDeleteRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserGetRequest__PbModelAppend.lean AuthUserGetRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/DowngradeVersionTestRequest__PbModelAppend.lean DowngradeVersionTestRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/membershippb/ClusterVersionSetRequest__PbModelAppend.lean ClusterVersionSetRequest.PbModelAppend.specFail 1
 # (#37 PbMarshalFailOk, 2026-12-04, pb37-h-failok2) the failing marshal specs and their witness: the cached ones
 # (frozen) require the root's pbFailFresh, a witness only PbMarshalFailOk's PbModelSize(false) clause produces (through
 # proto.SizePbFail, an uncached proto.Size), the shape of a default marshal; the owned ones run on ownCFresh, as

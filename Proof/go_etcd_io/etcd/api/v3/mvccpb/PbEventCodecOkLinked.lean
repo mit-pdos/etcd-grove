@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelUnmarshal
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Event__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -102,11 +103,20 @@ theorem pbEventC_ownedOk_linked : PbOwnedOk (pbEventC (GF := GF)) pbEventO :=
     mvccpb.Event.PbModelIsInit.wp_proof mvccpb.Event.PbModelIsNil.wp_proof Event.wp_PbModelUnmarshal
     mvccpb.Event.PbModelReset.wp_proof
 
+/-- **`pbEventC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbEventC_marshalFailOk_linked :
+    PbMarshalFailOk (pbEventC (GF := GF)) pbEventO :=
+  pbMarshalFailOk_of_total _ _ pbEventC_codecOk_linked
+    pbEventC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbEventC_codecOk_linked
 #print axioms pbEventC_ownedOk_linked
+#print axioms pbEventC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial
