@@ -90,7 +90,11 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- cores' form"), and the server `Link`'s `wp_bootstrapRestartContract : bootstrap.specRestartContract` (this axiom's
 -- statement, `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT`/`RecoverT`) proves it over the
 -- `links_pending` entries (`notes/bootstrap-restart-s5.md`, "Remaining: B1"): once they are proved, the axiom goes and
--- `etcd_restart_safe_single_process` takes the linked theorem.
+-- `etcd_restart_safe_single_process` takes the linked theorem. **Nothing purged** (B4-R gap 3(a), 2026-12-05;
+-- coordinator-E #50 7437778064): the pre's files and the post's reopened WAL (`walReopened`, `walHistH`) also say
+-- `d.pur = 0`, the post's from the pre's. This is true with `MaxWALFiles = 0`, which every covered deployment sets
+-- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`
+-- (`PurgeDefs.lean`), and a crash keeps it at `0`. If a deployment enables purging, these rows must be revisited.
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof
