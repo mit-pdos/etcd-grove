@@ -15674,3 +15674,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `peerNil := v.isNull` with `strsOf .null = some []`, `withAttrs` keeping both fields). No consumer reads the
     clause's conjuncts by position.
 - **Decision.** OK: coordinator-E, #50 7424510827 (posted #50 7423479027; landing first as a soundness fix, 7423521438).
+
+## 2026-12-04 — the encoding/json model's marshal route for a slice of `*T` (#85 M1; worker-b57933be)
+
+- **Spec** (trusted text: the model `models/encoding/json/model.go`, `marshalAny` and the new `marshalElems`;
+  and `marshalVia`'s last case, `Proof/encoding/json/Registry.lean`, with the new `MarshalElemsNone`,
+  `marshalElemsNone`, `marshalElemsAt`).
+- **Defect.** The model's `Marshal`/`Encoder.Encode` sent every value without a `JSONModelMarshal*` method to the
+  registered codec, which knows no etcd type: `json.NewEncoder(w).Encode(cluster.Members())` (etcd's peer
+  members handler, a `[]*membership.Member`) could not be proved, though each `*Member` has jsongen's
+  `JSONModelMarshalPtr` (`peerMembersHandler.ServeHTTP`'s `Encode` step).
+- **Evidence.** Real encoding/json encodes a `[]*T` as `null` (nil slice) or `[` + the elements' encodings joined
+  by `,` + `]`, a nil element as `null` (go1.27.3 `encoding/json/v2/arshal_default.go`, `makeSliceArshaler`;
+  `arshal_methods.go` for a nil pointer with methods). Go test against the real library:
+  `models/internal/jsonpkgtest/dispatch_marshal_elems_test.go` (424 cases, golden written by the real build;
+  nil vs empty, nil elements, escapes; and the model is not stuck), `models/internal/jsonstreamtest/run.sh`
+  in both builds. Review: `notes/axiom-review/json-marshal-elems.md`.
+- **Change (before → after).**
+  - `model.go`: `marshalAny` tries `marshalElems(v)` before the codec. `marshalElems` returns `false` (no route)
+    unless `v` is a non-nil value with no `MarshalJSON`/`MarshalText` whose type has kind slice, its element kind
+    pointer, and that pointer's method set `JSONModelMarshalPtr`; on the route it writes the bytes above, each
+    non-nil element through its method (an element's error is returned).
+  - `marshalVia J F (.ok ii)`'s last case: before `codecRoute J F`; after
+    `(⌜marshalElemsNone (.ok ii)⌝ ∗ codecRoute J F) ∨ marshalElemsAt J (.ok ii)`. `marshalAny.spec`'s statement is
+    unchanged; a caller on the codec route proves `marshalElemsNone` (vr's `marshalVia_codec` takes it,
+    `log.logs_marshalElemsNone`), one on the slice route `marshalElemsAt` (`Proof/encoding/json/SliceMarshal.lean`,
+    `marshalElemsAt_slice`).
+  - `marshalAny.wp`, `Marshal.wp` (and the server's results over them) take `[HasExt reflectExt]`: `marshalElems`
+    asks `reflect` for the type.
+  - After the review (`notes/axiom-review/json-marshal-elems.md`, refuted as first written: CX1, CX2): an element
+    whose encoding nests 10000 deep is stuck (Go errors: it sits one level down), so `elemPre`'s non-null case
+    carries `elemShallow bs`; a slice type with `AppendText` takes no route.
+- **Decision.** coordinator-E, #85 7426660907 item 4 (M1: OK, worker-b57933be writes the route and its proof; a Go
+  test against real encoding/json and the review note before it lands), 2026-12-04.

@@ -30,6 +30,12 @@ func (s msMarshalJSON) MarshalJSON() ([]byte, error) { return []byte(`"own"`), n
 
 type msMarshalText []*Member
 
+// msAppendText has encoding.TextAppender (which encoding/json/v2 calls before MarshalText): the
+// dispatch does not take it (the review's CX2).
+type msAppendText []*Member
+
+func (s msAppendText) AppendText(b []byte) ([]byte, error) { return append(b, "own"...), nil }
+
 func (s msMarshalText) MarshalText() ([]byte, error) { return []byte("own"), nil }
 
 // A named pointer type has no methods: a slice of it is not taken.
@@ -43,6 +49,11 @@ var marshalStrs = []string{
 	`"`, `\`, `a"b\c`, "\x00", "\x01\x1f", "\n\r\t\b\f", "\x7f",
 	"<script>", "a&b", ">", "\u2028", "\u2029", "é", "日本", "😀",
 	"\xff", "a\xc0b", "\xed\xa0\x80", "/", "\u00a0",
+}
+
+// rawNest is a Raw whose RawMessage nests k arrays.
+func rawNest(k int) *Raw {
+	return &Raw{R: json.RawMessage(strings.Repeat("[", k) + strings.Repeat("]", k))}
 }
 
 func randStr(r *rand.Rand) string {
@@ -125,6 +136,10 @@ func marshalElemsTranscript(t *testing.T) []string {
 	add("nil []*Wrap", []*Wrap(nil))
 	add("empty []*Wrap", []*Wrap{})
 	add("[]*Wrap{nil}", []*Wrap{nil})
+	// an element nesting maxNesting-1 deep: 1 + 9998 inside the struct, and the slice's `[` makes
+	// 10000, Go's limit (one deeper is TestDispatchMarshalElemsStuck's)
+	add("[]*Raw depth 9999", []*Raw{rawNest(9998)})
+	add("[]*Raw shallow", []*Raw{{R: json.RawMessage(`[{"a":"[["}]`)}, nil})
 
 	// seeded random slices of members, the same in both builds
 	r := rand.New(rand.NewSource(85))
@@ -202,6 +217,10 @@ func TestDispatchMarshalElemsStuck(t *testing.T) {
 		{"[1]*Member", [1]*Member{m}, false},
 		{"msMarshalJSON", msMarshalJSON{m}, false},
 		{"msMarshalText", msMarshalText{m}, false},
+		{"msAppendText", msAppendText{m}, false},
+		{"nil msAppendText", msAppendText(nil), false},
+		// an element nesting 10000 deep (1 + 9999): Go's depth error inside the slice
+		{"[]*Raw depth 10000", []*Raw{rawNest(9999)}, true},
 		{"[]*Wrap", []*Wrap{{Rec: Rec{ID: 1}, Extra: 2}}, false},
 	}
 	for _, c := range cases {
