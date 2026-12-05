@@ -59,88 +59,83 @@ theorem Op.toRequestOp.wp_proof (wp_toRangeRequest : Op.toRangeRequest.spec (GF 
       iapply wp_fupd
       wp_apply wp_toRangeRequest opv o $$ [] as %r ⟨%req, Hr, #Hk, #He, %Hreq⟩
       · iframe #; ipureintro; exact h1
-      obtain ⟨Hreq, -⟩ := Hreq
+      obtain ⟨Hreq, Hruf⟩ := Hreq
       irename «$r0» => Hp
-      ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-      ihave %Hrn := typedPointsto_not_null _ _ _ $$ Hr
-      iStructNamed Hp
-      iStructNamed «$v0»
-      iStructNamed Hr
-      ipersist Request; ipersist RequestRange; ipersist Key; ipersist RangeEnd; ipersist Limit
-      ipersist Revision; ipersist SortOrder; ipersist SortTarget; ipersist Serializable
-      ipersist KeysOnly; ipersist CountOnly; ipersist MinModRevision; ipersist MaxModRevision
-      ipersist MinCreateRevision; ipersist MaxCreateRevision
+      irename «$v0» => Hw
+      imod (reqOpFrozenAt_range (GF := GF) _ _ r _ _ req o.key o.base.rangeEnd _ _ ⊤) $$ [Hp Hw Hr] with #Hfz
+      · isplitl [Hp]
+        · iexact Hp
+        isplitl [Hw]
+        · iexact Hw
+        isplitl [Hr]
+        · iexact Hr
+        isplitl []
+        · iexact Hk
+        isplitl []
+        · iexact He
+        ipureintro; exact ⟨rfl, rfl, Hruf, rfl⟩
       imodintro
       iapply HΦ
       have hlw : leafWire o = .get (rangeWireOf o) := by simp [leafWire, h1]
-      rw [hlw]
-      unfold reqOpAt rangeReqAt
-      isplitl []
-      · ipureintro; exact Hpn
-      iexists _, r
-      iframe #
-      isplitl []
-      · ipureintro; exact Hrn
-      ipureintro
-      rw [← Hreq]; rfl
+      rw [hlw, ← Hreq]
+      iexact Hfz
     · rw [h2]
       iapply wp_fupd
       wp_auto
       rename_i rp
       irename «$r0» => Hp
-      irename : (rp ↦ (_ : etcdserverpb.PutRequest)) => «$r0»
-      ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-      ihave %Hrn := typedPointsto_not_null _ _ _ $$ «$r0»
-      iStructNamed Hp
-      iStructNamed «$v0»
-      iStructNamed «$r0»
-      ipersist Request; ipersist RequestPut; ipersist Key; ipersist Value; ipersist Lease
-      ipersist PrevKv; ipersist IgnoreValue; ipersist IgnoreLease
+      irename : (rp ↦ (_ : etcdserverpb.PutRequest)) => Hr
+      irename «$v0» => Hw
+      imod (reqOpFrozenAt_put (GF := GF) _ _ rp _ _ _ o.key o.val (putWireOf o) _ _ ⊤) $$ [Hp Hw Hr] with #Hfz
+      · isplitl [Hp]
+        · iexact Hp
+        isplitl [Hw]
+        · iexact Hw
+        isplitl [Hr]
+        · iexact Hr
+        isplitl []
+        · iexact Hkey
+        isplitl []
+        · iexact Hval
+        ipureintro
+        obtain ⟨-, hpk, -⟩ := Hf
+        refine ⟨rfl, rfl, rfl, rfl, by simp only [putWireOf, hlease, hpk, hiv, hil], ?_⟩
+        simpa [putWireOf, txn.putOpOf] using Hpv h2
       imodintro
       iapply HΦ
       have hlw : leafWire o = txn.putTxnOp (putWireOf o) := by
         simp [leafWire, h2, show (W64 2 = W64 1) = False by decide]
       rw [hlw]
-      iapply reqOpAt_put _ _ _ _ (by simpa [putWireOf, txn.putOpOf] using Hpv h2)
-      iframe #
-      isplitl []
-      · ipureintro; exact Hpn
-      unfold putReqAt
-      isplitl []
-      · ipureintro; exact Hrn
-      iframe #
-      ipureintro
-      obtain ⟨-, hpk, -⟩ := Hf
-      simp only [putWireOf, hlease, hpk, hiv, hil]
+      iexact Hfz
     · rw [h3]
       iapply wp_fupd
       wp_auto
       rename_i rp
       irename «$r0» => Hp
-      irename : (rp ↦ (_ : etcdserverpb.DeleteRangeRequest)) => «$r0»
-      ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-      ihave %Hrn := typedPointsto_not_null _ _ _ $$ «$r0»
-      iStructNamed Hp
-      iStructNamed «$v0»
-      iStructNamed «$r0»
-      ipersist Request; ipersist RequestDeleteRange; ipersist Key; ipersist RangeEnd; ipersist PrevKv
+      irename : (rp ↦ (_ : etcdserverpb.DeleteRangeRequest)) => Hr
+      irename «$v0» => Hw
+      imod (reqOpFrozenAt_delete (GF := GF) _ _ rp _ _ _ o.key o.base.rangeEnd (deleteWireOf o) _ _ ⊤)
+        $$ [Hp Hw Hr] with #Hfz
+      · isplitl [Hp]
+        · iexact Hp
+        isplitl [Hw]
+        · iexact Hw
+        isplitl [Hr]
+        · iexact Hr
+        isplitl []
+        · iexact Hkey
+        isplitl []
+        · iexact Hend
+        ipureintro
+        obtain ⟨-, hpk, -⟩ := Hf
+        exact ⟨rfl, rfl, rfl, rfl, by simp only [deleteWireOf, hpk]⟩
       imodintro
       iapply HΦ
       have hlw : leafWire o = .delete (deleteWireOf o) := by
         simp [leafWire, h3, show (W64 3 = W64 1) = False by decide,
           show (W64 3 = W64 2) = False by decide]
       rw [hlw]
-      unfold reqOpAt deleteReqAt
-      isplitl []
-      · ipureintro; exact Hpn
-      iexists _, _
-      iframe #
-      isplitl []
-      · ipureintro; exact Hrn
-      iframe #
-      ipureintro
-      obtain ⟨-, hpk, -⟩ := Hf
-      simp only [deleteWireOf, hpk]
+      iexact Hfz
   | txn o cs ts es =>
     wp_start as ⟨#Hat, HlvI⟩
     icases HlvI with %Hlv
@@ -167,19 +162,19 @@ theorem Op.toRequestOp.wp_proof (wp_toRangeRequest : Op.toRangeRequest.spec (GF 
     wp_apply (toTxnRequest_core wp_Clone wp_GetCompare opv o cs ts es hrec) $$ [] as %r ⟨%Hrn, #Hr⟩
     · iframe #; ipureintro; exact Hlv
     irename «$r0» => Hp
-    ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-    iStructNamed Hp
-    iStructNamed «$v0»
-    ipersist Request; ipersist RequestTxn
+    irename «$v0» => Hw
+    imod (reqOpFrozenAt_txn (GF := GF) _ _ r _ _ cs (OpT.wireL ts) (OpT.wireL es) ⊤) $$ [Hp Hw] with #Hfz
+    · isplitl [Hp]
+      · iexact Hp
+      isplitl [Hw]
+      · iexact Hw
+      isplitl []
+      · iexact Hr
+      ipureintro; exact ⟨rfl, rfl, rfl⟩
     imodintro
     iapply HΦ
     simp only [OpT.wire]
-    iapply (reqOpAt_txn _ _ _ _).2
-    isplitl []
-    · ipureintro; exact Hpn
-    iexists _, r
-    iframe #
-    ipureintro; exact Hrn
+    iexact Hfz
 
 end proof
 

@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/OpTxn.lean`. Lean-first (no Rocq counte
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.OpTxn
+public import Proof.go_etcd_io.etcd.client.v3.InvCmpFrozen
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__Clone
 
 @[expose] public section
@@ -69,17 +70,12 @@ theorem OpTxn.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG)) :
     ihave #Hcm := Hall $$ %(sint.nat n) %c %m %Hci %Hmi
     icases ownSlice_elem_acc (sint.Z n) c csl DFrac.discard cs Hn.1 Hci $$ Hsl with ⟨Hel, -⟩
     wp_apply wp_Clone $$ [$Hpkg $Hel $Hcm] as %c' ⟨-, %Hnn, Hown⟩
-    unfold compareOwn
-    icases Hown with ⟨%ksl, %esl', %u, Hres, #Htgt, #Hkey, #Hks, Hend, #Hes, Hu, #Hua⟩
-    ipersist Hres
-    ipersist Hend
-    ipersist Hu
+    imod (compareOwnFresh_freeze (GF := GF) c'.c' m ⊤) $$ Hown with #Hf
     ihave #Hc' : cmpAt (GF := GF) c' m $$ []
-    · unfold cmpAt compareAt
+    · unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl', u
-      iframe #
+      iexact Hf
     (try wp_auto)
     rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl0.len from ⟨Hn.1, by word⟩)]
     wp_apply wp_store_slice_index $$ [$Hs0] as Hs0
