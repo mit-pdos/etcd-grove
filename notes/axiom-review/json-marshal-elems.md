@@ -210,7 +210,9 @@ Every line below was measured in both builds, the bytes compared exactly.
   model's claim (it names `encoding/json/jsontext`'s `Encoder`, which no program of the model can import).
 - **CX4, not fixed here (pre-existing, every marshal route).** Raised on #85 as its own item: the fix
   (`Encode` stuck when `!escapeHTML`, the `Encoder`'s doc comment corrected) changes `Encoder.Encode`, so
-  `Encode_conn`'s and `Encode_resp`'s proofs.
+  `Encode_conn`'s and `Encode_resp`'s proofs. Done on the follow-up branch `json-escapehtml/2026-12-05` (coordinator-E's OK,
+  #85 7428732763): `Encode` is stuck when `!enc.escapeHTML`, after a successful marshal; the doc comment
+  says so; `encOkModel` asks `escapeHTML' = true`; test `TestEncodeEscapeHTMLOff`.
 - **Doc (item 5), fixed.** The comment says a named slice type is taken and a promoted method is taken
   and stuck.
 
