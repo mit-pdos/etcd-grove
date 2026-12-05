@@ -198,8 +198,8 @@ theorem pbCmpC_ownedOk
     pbCmpO_ownCFresh, pbCmpO_anyC, pbEncC_pbCmpC]
   dsimp only [pbCmpO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : CmpC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : CmpC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.Compare) : IProp GF) ⊢ cmpAny l

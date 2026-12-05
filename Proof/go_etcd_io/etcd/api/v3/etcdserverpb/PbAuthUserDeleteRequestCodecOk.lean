@@ -197,8 +197,8 @@ theorem pbAuthUserDeleteReqC_ownedOk
     pbAuthUserDeleteReqO_ownCFresh, pbAuthUserDeleteReqO_anyC, pbEncC_pbAuthUserDeleteReqC]
   dsimp only [pbAuthUserDeleteReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserDeleteReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserDeleteReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserDeleteRequest) : IProp GF) ⊢ authUserDeleteReqAny l
