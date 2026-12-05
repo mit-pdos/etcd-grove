@@ -17075,3 +17075,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   through `RecoverSnapshotBackend.spec_plain hRSB`. The crash instance (`bootstrap`'s restart) is the wiring's.
 - **Decision.** Q3 decided by etcd-grove-03 (#50 7435969234): generalize both storage specs in place, inode-level
   binders, a caller-built `osAUnc`, the open's mode a binder, `applySnapshot` passing an update that commits unchanged.
+## 2026-12-05 — `bootOkR` from one source with the open's mode tag: `bootOkRK`, `bootNewPoolM` (B4-R R4 point 3, Q4; decided, etcd-grove-03 #50 7435969234; coordinator-E's sign-off pending before landing)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRestart.lean` (`bootOkR`, reached by `axiom
+  bootstrap.wp_proofRestart`), `BootBackend.lean` (`bootNewPool`, its `Hnew`).
+- **Defect.** The old backend's crash-mode open leaves `newPostKM … (some i0)` (its stop channels `isStopChansM … (some
+  i0)`), which `bootOkR`'s `Hnew` (`bootNewPool`, at `isStopChans`, the tag `none`) cannot take.
+- **Change** (meaning unchanged at the plain tag). `bootNewPoolM γ P W Pk K b D t` is `bootNewPool`'s body with
+  `isStopChansM … t` in place of `isStopChans`; `bootNewPool … := bootNewPoolM … none` (`abbrev`; `isStopChans` is the
+  `abbrev` `isStopChansM … none`). `bootOkRK cfg γ id N dir σ Hs i L D M b t Rw` is `bootOkR`'s body with
+  `"Hnew" ∷ bootNewPoolM … t`; `bootOkR cfg γ id N dir σ Hs i L D M b Rw := bootOkRK … none Rw`, and
+  `bootOkR_eq : bootOkR … = bootOkRK … none … := rfl` (checked). Proof edits: an extra `iunfold` at the three sites
+  that unfolded `bootNewPool` and the one that unfolded `bootOkR`.
+- **Decision.** Q4 decided by etcd-grove-03 (#50 7435969234): one source, the `rfl` check, then the `nomention` reach
+  scan, then coordinator-E's sign-off before landing. Scan: see the notes (`notes/etcd-crash-b4r-r4.md`, "Point 3").

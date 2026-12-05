@@ -150,19 +150,28 @@ theorem bootBackend_of_bootLeft
   · unfold backend.bView; iexists true; iexact HnV
   ipureintro; exact hD
 
-/-- (B2, bootstrap restart S5, 2026-12-03, the coordinator's decision, #50 7367082983) **`newPostK` with its reader
+/-- (B2, bootstrap restart S5, 2026-12-03, the coordinator's decision, #50 7367082983; at the mode tag `t`, B4-R R4
+point 3, Q4) **`newPostKM` with its reader
 slots split for the boot**: the constructor's `rdSlotsN` slots as the backend's pool (`rdPool`, made from
 `rdPoolN - 1` of them), one spare slot (the storage-version monitor's read token, `boot_storageR`'s), the auth
 store's share (`rdAuth`) and the counted stock (`rdStock`): what a restart's `bootstrap` leaves (`bootOkR`'s `Hnew`),
 having built the pool itself for `buildConfStateFromV3store`'s read (`bootstrap.go`, the `haveWAL` branch), where
 `NewServer` built it after `bootstrap` until then (`bootRdToks_split`, a pool absorbing its slots for good). -/
-def bootNewPool [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
-    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) : IProp GF :=
-  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
+def bootNewPoolM [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (t : Option Fs.Ino) :
+    IProp GF :=
+  iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
     backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
+
+/-- (B4-R R4 point 3, Q4, 2026-12-05, decided by etcd-grove-03 #50 7435969234: one source) **`bootNewPoolM` at the
+plain constructor's tag** (`none`: `isStopChansM … none` is `isStopChans`). Before Q4 its own body, the same text at
+`isStopChans`. The crash-mode open's tag is `some i0` (`newPostKM … md.tagOf`). -/
+abbrev bootNewPool [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) : IProp GF :=
+  bootNewPoolM γ P W Pk K b D none
 
 end boot
 

@@ -704,9 +704,9 @@ static cluster, the plan's scope: the restart contract's premise). (2026-11-03, 
 review: the write-back stock `bootLeft N`, the hooks stated once, as `bootOk`.) (Restart S6 B2, 2026-11-14,
 decided by etcd-grove-81: three rows copied from `bootOk`, which `NewServer.wp_proofR` needs: the
 wrapper's logger the configuration's, the backend file `bFile`, the registration as `mvccWReg`.) -/
-def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
-    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
@@ -925,8 +925,9 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- for the boot (`bootNewPool`: the pool, a spare slot, the auth share, the stock): `bootstrap` builds the
     -- backend's reader pool itself, for `buildConfStateFromV3store`'s read; until then the raw slots
     -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
-    "Hnew" ∷ bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
+    -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
+    "Hnew" ∷ bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D t ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
@@ -958,6 +959,19 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
     -- `"#Hclose" ∷ □ {{ True }} b.Close() {{ True }}`, false (a second call panics)
 
+/-- (B4-R R4 point 3, Q4, 2026-12-05, decided by etcd-grove-03 #50 7435969234: one source) **The restart's bootstrapped
+record at the plain open's tag**: `bootOkRK … none`, the text it had before Q4 (`bootOkR_eq`, `rfl`); the crash
+contract's is `bootOkRK … (some i0)`. -/
+def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
+    (Rw : TRow GF := TRow.triv) : IProp GF :=
+  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw
+
+theorem bootOkR_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (Rw : TRow GF) :
+    bootOkR (GF := GF) cfg γ id N dir σ Hs i L D M b Rw = bootOkRK cfg γ id N dir σ Hs i L D M b none Rw := rfl
 
 /-- **`bootstrap`'s contract on a stopped member's data directory** (DRAFT, R2c; L3; a premise, as
 `bootstrapContract`): with the configuration's URLs, the storage registry's authority, and the

@@ -82,6 +82,7 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
   · iExactEq Hcs
     rfl
   iunfold bootNewPool
+  iunfold bootNewPoolM
   iframe HB HSC HV HH HRB HPool HrT HrA HrS HDl HFk HSr HCl
   iunfold bootLeft
   iframe Hwb HO
