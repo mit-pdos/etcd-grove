@@ -95,6 +95,39 @@ theorem snapRowB2_ofK (L L' : GooseLocalGS GF) (γ : SrvRaft) (dd : GoString) (�
       have hle := hle.2
       ileft; ipureintro; omega
 
+/-- **The restart's facts at the new generation, at a fresh storage registry** (step 8; as `MemberBoot`'s restart
+arm): the old generation's facts (`srvKeepRF`'s) give raft's names at the start (`ρo.rd.raft = ⟨γ, [], 0⟩`, `c0 = 0`)
+and the cluster, and, with the id issuer's crash start (consumed: `idPfxInv_crash`), the facts at `L'` at a fresh
+registry `r`, whose empty authority is allocated here. -/
+theorem restartFactsK (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (id : w64) :
+    ⊢ etcdstart.memberRestartFacts (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo id -∗
+      idIssueCrashStart (gooseIdIssueGS (L := etcd_dist.atCtx L)) (gooseIdIssueGS (L := etcd_dist.atCtx L')) ={⊤}=∗
+      ∃ r : GName, ⌜ρo.rd.raft = ⟨γ, [], W64 0⟩ ∧ ρo.rd.kv.c0 = W64 0⌝ ∗
+        isCluster (GF := GF) γ.cl srvClusterN ∗
+        etcdstart.memberRestartFacts (hG := ⟨G, etcd_dist.atCtx L'⟩) { γ with reg := r }
+          { ρo with rd := { ρo.rd with raft := ⟨{ γ with reg := r }, [], W64 0⟩ } } id ∗
+        ghostMapAuth (GF := GF) r 1 (∅ : GMap Loc MemStorNamesRec) := by
+  iintro #Hrf Hic
+  ihave ⟨%hρ, #Hcl⟩ := memberCrash.memberRestartFacts_cluster (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo id $$ Hrf
+  imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := MemStorNamesRec) with ⟨%r, Hreg⟩
+  ihave #Hpfo : idPfxInv (hG := ⟨G, etcd_dist.atCtx L⟩) ρo.ids.gen ρo.ids.pfx $$ []
+  · iunfold etcdstart.memberRestartFacts at Hrf
+    icases Hrf with ⟨-, -, -, -, #Hp, -⟩
+    iexact Hp
+  imod (idPfxInv_crash (Gg := G) (etcd_dist.atCtx L) (etcd_dist.atCtx L')
+      (semL := sem) (semL' := sem) ρo.ids.gen ρo.ids.pfx) $$ Hpfo Hic with Hpfx
+  ihave Hrf' := memberCrash.memberRestartFacts_gen (G := G) L L' γ ρo id $$ [Hpfx]
+  · isplitr
+    · iexact Hrf
+    · iexact Hpfx
+  ihave Hrf'' := memberCrash.memberRestartFacts_reg (hG := ⟨G, etcd_dist.atCtx L'⟩) γ ρo id r hρ.1 $$ Hrf'
+  imodintro
+  iexists r
+  isplitr; · ipureintro; exact hρ
+  isplitr; · iexact Hcl
+  isplitl [Hrf'']; · iexact Hrf''
+  iexact Hreg
+
 end law
 
 end crashK
