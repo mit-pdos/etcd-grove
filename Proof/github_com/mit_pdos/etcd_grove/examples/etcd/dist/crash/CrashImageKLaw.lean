@@ -66,12 +66,23 @@ def bkRowNext.law : Prop :=
         osSharedInv (L := etcd_dist.atCtx L) R ∗
         ∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N (DFrac.own 1) h
 
+/-- `bkImgAny` is ghost state only: the same at every generation (mvcc's sealed image by `mvccImage_gen`,
+the rest by its global instances). -/
+theorem bkImgAny_ctx (L1 L2 : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (D : Data) :
+    bkImgAny (GF := GF) (hG := ⟨G, etcd_dist.atCtx L1⟩) γ ρo D ⊢
+      bkImgAny (GF := GF) (hG := ⟨G, etcd_dist.atCtx L2⟩) γ ρo D := by
+  unfold bkImgAny bkImg
+  exact exists_mono fun _ => exists_mono fun _ => exists_mono fun _ =>
+    sep_mono .rfl <| sep_mono .rfl <|
+      sep_mono (exists_mono fun _ => (mvcc.api.mvccImage_gen G L1 L2 ..).1) .rfl
+
 /-- `srvKBW` is ghost state only: the same at every generation's local state. -/
 theorem srvKBW_ctx (L1 L2 : GooseLocalGS GF) (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (Dl Dn : Data) :
-    srvKBW (GF := GF) (hG := ⟨G, L1⟩) γ ρo γm γf Dl Dn ⊢ srvKBW (GF := GF) (hG := ⟨G, L2⟩) γ ρo γm γf Dl Dn := by
-  unfold srvKBW bkPayload bkImgAny bkImg
-  iintro H
-  iexact H
+    srvKBW (GF := GF) (hG := ⟨G, etcd_dist.atCtx L1⟩) γ ρo γm γf Dl Dn ⊢
+      srvKBW (GF := GF) (hG := ⟨G, etcd_dist.atCtx L2⟩) γ ρo γm γf Dl Dn := by
+  unfold srvKBW bkPayload
+  exact sep_mono (sep_mono (intuitionistically_mono (bkImgAny_ctx L1 L2 γ ρo Dl))
+    (intuitionistically_mono (bkImgAny_ctx L1 L2 γ ρo Dn))) .rfl
 
 /-- **`bkRowNext.law` holds** (B4-R R5, B4R-10): the closed phase by the name's crash promise (`nameCrash_crash`)
 and the settled file's crash (`fileHoldsMDurC_crash`), the open phase by `bkOpenRow_crash`, the renamed by
@@ -108,7 +119,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       · iexact Hf'
       iexact Hnm
     isplitl [HK]
-    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D D)
+    · iapply (srvKBW_ctx L L' γ ρo γm γf D D)
       iexact HK
     iframe Hrest Hsh
     iexists _, h; iexact Hn
@@ -139,7 +150,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       · iexact Hf'
       iexact Hnm
     isplitl [HK]
-    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D' D')
+    · iapply (srvKBW_ctx L L' γ ρo γm γf D' D')
       iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
       iexact HK
     iframe Hrest Hsh
@@ -172,7 +183,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
       · iexact Hf'
       iexact Hnm
     isplitl [HK]
-    · iapply (srvKBW_ctx (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ ρo γm γf D' D')
+    · iapply (srvKBW_ctx L L' γ ρo γm γf D' D')
       iapply (srvKBW_at (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf Dl Dn D' hD')
       iexact HK
     iframe Hrest Hsh
