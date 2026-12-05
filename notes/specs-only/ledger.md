@@ -17928,3 +17928,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the snapshot directory's crash law (`fileOldF`'s pending arm at `fileAtCrashFS`, `step_index`'s pending case: new
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
+
+## 2026-12-05 — mvccfull's `checkKV.spec` takes the key-value's six visible fields, not its whole struct (#81 D-W, helper s11w of grpc lead 11; decided: grpc lead 11, proof-internal, example helper)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/checkKV.lean` (`checkKV.spec`, the example's test
+  helper `checkKV`; callers `checkRangeAt.wp_proof`, `stream.receive.wp_proof`). Not in the spec plan.
+- **Defect.** The precondition took the whole `p ↦{dq} v` (`mvccpb.KeyValue`, its `state`, `unknownFields`, `sizeCache`
+  included) and the post gave nothing of it back, though `checkKV` reads only the six visible fields. After D-W
+  (`mvcc.kvPtrFixed` = protobuf's frozen `KeyValue`, `EtcdPb.kvRoC`, its runtime cells in protobuf's invariant, F3) a
+  watch event's key-value has no whole-struct points-to, so `stream.receive` (which checks the events it receives
+  with `checkKV`) cannot meet the old precondition.
+- **Evidence.** `examples/mvccfull/mvccfull.go`'s `checkKV` reads `kv.Key`, `CreateRevision`, `ModRevision`,
+  `Version`, `Value`, `Lease` only; `checkKV.wp_proof` uses only those points-tos.
+- **Change (done, commit "D-W C1b").** Before: pre `p ↦{dq} v ∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`, post
+  `v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`. After: pre and post both `p.[KeyValue, F] ↦{dq} v.F'` for the six fields
+  `F` ∈ {`Key`, `CreateRevision`, `ModRevision`, `Version`, `Value`, `Lease`} `∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`
+  (`kvMatches` unchanged). Weaker pre, stronger post. `checkRangeAt` splits its owned struct (`iStructNamed`) and
+  passes the fields (it dropped the struct after the call before, and still does); `stream.receive` passes
+  `mvcc.kvPtrFixed_fields`' fields.
+- **Decision.** grpc lead 11 (#81, D-W scope; proof-internal, an example's helper: no axiom, no trust change).

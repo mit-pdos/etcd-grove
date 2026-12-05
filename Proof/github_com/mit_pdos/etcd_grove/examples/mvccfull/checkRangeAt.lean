@@ -496,9 +496,15 @@ theorem checkRangeAt.wp_proof (wp_check : check.spec (GF := GF) (hG := hG))
           cases hfo : q.ro'.FastKeysOnly'
           · simp only [hfo, Bool.not_false, ↓reduceIte] at *
             icases Hkv with ⟨%vs0, #Hvs0, Hp⟩
-            wp_apply (wp_checkKV _ _ (DFrac.own 1) DFrac.discard DFrac.discard _ _
+            iStructNamed Hp
+            wp_apply (wp_checkKV _
+              { state' := st0, Key' := ks0, CreateRevision' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).createRev,
+                 ModRevision' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).modRev, Version' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).version, Value' := vs0,
+                 Lease' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).lease, unknownFields' := slice.nil, sizeCache' := sc0 }
+              (DFrac.own 1) DFrac.discard DFrac.discard _ _
               (TK[sint.nat i0]'hi0).1 r false (by
-                refine ⟨rfl, rfl, rfl, rfl, ?_⟩; simp [kvOfRec])) $$ [$Hp $Hks0 $Hvs0] as -
+                refine ⟨rfl, rfl, rfl, rfl, ?_⟩; simp [kvOfRec]))
+              $$ [$Key $CreateRevision $ModRevision $Version $Value $Lease $Hks0 $Hvs0] as -
             wp_for_post
             iframe
             iexists i0 + W64 1
@@ -508,9 +514,15 @@ theorem checkRangeAt.wp_proof (wp_check : check.spec (GF := GF) (hG := hG))
           · simp only [hfo, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at *
             ihave Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
             · iapply ownSlice_nil
-            wp_apply (wp_checkKV _ _ (DFrac.own 1) DFrac.discard DFrac.discard _ []
+            iStructNamed Hkv
+            wp_apply (wp_checkKV _
+              { state' := st0, Key' := ks0, CreateRevision' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).createRev,
+                 ModRevision' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).modRev, Version' := (kvOfRec (TK[sint.nat i0]'hi0).1 r).version, Value' := slice.nil,
+                 Lease' := W64 0, unknownFields' := slice.nil, sizeCache' := sc0 }
+              (DFrac.own 1) DFrac.discard DFrac.discard _ []
               (TK[sint.nat i0]'hi0).1 r true (by
-                refine ⟨rfl, rfl, rfl, rfl, ?_⟩; simp)) $$ [$Hkv $Hks0 $Hnil] as -
+                refine ⟨rfl, rfl, rfl, rfl, ?_⟩; simp))
+              $$ [$Key $CreateRevision $ModRevision $Version $Value $Lease $Hks0 $Hnil] as -
             wp_for_post
             iframe
             iexists i0 + W64 1
