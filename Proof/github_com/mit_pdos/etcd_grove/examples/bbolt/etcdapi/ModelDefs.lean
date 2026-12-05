@@ -370,6 +370,190 @@ def etcdapiS (dec : Decoder) (start : Data) : ModelSpec GF Data where
   ioOk i o := iprop(∃ a, ⌜dec (i, o) = some a⌝ ∗ ioRep i o a)
   ioOk_pers _ _ := by infer_instance
 
+
+/-! ## Agreement: a finished history has a decoder -/
+
+/-- Two values with a field's deterministic projection have equal projections. -/
+theorem projEq {t : Tag} {f : GoInstruction} {a b : val} {ea eb : Expr}
+    (ha : go.IsGoStepPureDetTagged t f a ea) (hb : go.IsGoStepPureDetTagged t f b eb)
+    (h : a = b) : ea = eb := by
+  have h1 := ha.isGoStep_det_internal.isGoStep_pure_det
+  have h2 := hb.isGoStep_det_internal.isGoStep_pure_det
+  subst h
+  rw [h2] at h1
+  exact cast (congrFun h1 eb) rfl
+
+include sem package_sem in
+theorem Txn_intoVal_inj : Function.Injective (intoVal (V := ETxn)) := by
+  intro x y h
+  have h : (#x : val) = #y := h
+  have e1 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Writable x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Writable y) h))
+  have e2 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Ops x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Ops y) h))
+  have e3 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Commit x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_Commit y) h))
+  have e4 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_How x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Txn.TypeAssumptions.get_How y) h))
+  cases x; cases y; simp_all
+
+include sem package_sem in
+theorem Outcome_intoVal_inj : Function.Injective (intoVal (V := EOutcome)) := by
+  intro x y h
+  have h : (#x : val) = #y := h
+  have e1 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Outcome.TypeAssumptions.get_Known x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Outcome.TypeAssumptions.get_Known y) h))
+  have e2 := go.intoVal_inj (Expr.Val.inj (projEq
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Outcome.TypeAssumptions.get_Results x)
+    (github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Outcome.TypeAssumptions.get_Results y) h))
+  cases x; cases y; simp_all
+
+/-- Two `[∗list]`s over the same list, of a predicate determining its second argument, agree. -/
+theorem bigSepL2_agree {A B : Type} {Φ : A → B → IProp GF}
+    (hΦ : ∀ a b b', Φ a b ∗ Φ a b' ⊢ ⌜b = b'⌝) (xs : List A) (bs bs' : List B) :
+    ([∗list] x;b ∈ xs;bs, Φ x b) ∗ ([∗list] x;b ∈ xs;bs', Φ x b) ⊢ ⌜bs = bs'⌝ := by
+  induction xs generalizing bs bs' with
+  | nil =>
+    iintro ⟨H1, H2⟩
+    ihave %h1 := BigSepL2.bigSepL2_length $$ H1
+    ihave %h2 := BigSepL2.bigSepL2_length $$ H2
+    ipureintro
+    rw [List.eq_nil_of_length_eq_zero h1.symm, List.eq_nil_of_length_eq_zero h2.symm]
+  | cons x t ih =>
+    iintro ⟨H1, H2⟩
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H1 with ⟨%b, %bt, %hb, Hx, Ht⟩
+    icases BigSepL2.bigSepL2_cons_inv_left.1 $$ H2 with ⟨%b', %bt', %hb', Hx', Ht'⟩
+    ihave %e1 := hΦ x b b' $$ [Hx Hx']
+    · isplitl [Hx]
+      · iexact Hx
+      · iexact Hx'
+    ihave %e2 := ih bt bt' $$ [Ht Ht']
+    · isplitl [Ht]
+      · iexact Ht
+      · iexact Ht'
+    ipureintro
+    rw [hb, hb', e1, e2]
+
+theorem pairsOwn_agree (dq dq' : DFrac) (sl : GoSlice) (es es' : List BoltEnt) :
+    pairsOwn (GF := GF) dq sl es ∗ pairsOwn dq' sl es' ⊢ ⌜es = es'⌝ := by
+  unfold pairsOwn
+  iintro ⟨⟨%ps, Hp, %he⟩, ⟨%ps', Hp', %he'⟩⟩
+  ihave %h := ownSlice_agree _ _ _ _ _ $$ Hp Hp'
+  ipureintro
+  rw [← he, ← he', h]
+
+theorem bktOwn_agree (b : EBkt) (e e' : GoString × List BoltEnt) :
+    bktOwn (GF := GF) DFrac.discard b e ∗ bktOwn DFrac.discard b e' ⊢ ⌜e = e'⌝ := by
+  unfold bktOwn
+  iintro ⟨⟨%hn, Hp⟩, ⟨%hn', Hp'⟩⟩
+  ihave %h := pairsOwn_agree _ _ _ _ _ $$ [Hp Hp']
+  · isplitl [Hp]
+    · iexact Hp
+    · iexact Hp'
+  ipureintro
+  exact Prod.ext (hn.symm.trans hn') h
+
+theorem dumpOwn_agree (sl : GoSlice) (d d' : List (GoString × List BoltEnt)) :
+    dumpOwn (GF := GF) DFrac.discard sl d ∗ dumpOwn DFrac.discard sl d' ⊢ ⌜d = d'⌝ := by
+  unfold dumpOwn
+  iintro ⟨⟨%bs, Hs, Hb⟩, ⟨%bs', Hs', Hb'⟩⟩
+  ihave %h := ownSlice_agree _ _ _ _ _ $$ Hs Hs'
+  subst h
+  iapply bigSepL2_agree (Φ := fun b e => bktOwn (GF := GF) DFrac.discard b e) bktOwn_agree
+  isplitl [Hb]
+  · iexact Hb
+  · iexact Hb'
+
+theorem resOwn_agree (r : EResult) (ra ra' : ResA) :
+    resOwn (GF := GF) DFrac.discard r ra ∗ resOwn DFrac.discard r ra' ⊢ ⌜ra = ra'⌝ := by
+  unfold resOwn
+  iintro ⟨⟨%hf, Hp, Hd⟩, ⟨%hf', Hp', Hd'⟩⟩
+  ihave %h1 := pairsOwn_agree _ _ _ _ _ $$ [Hp Hp']
+  · isplitl [Hp]
+    · iexact Hp
+    · iexact Hp'
+  ihave %h2 := dumpOwn_agree _ _ _ $$ [Hd Hd']
+  · isplitl [Hd]
+    · iexact Hd
+    · iexact Hd'
+  ipureintro
+  obtain ⟨c1, f1, v1⟩ := hf
+  obtain ⟨c2, f2, v2⟩ := hf'
+  cases ra; cases ra'
+  simp only at *
+  subst_vars
+  rfl
+
+theorem resultsOwn_agree (sl : GoSlice) (rs rs' : List ResA) :
+    resultsOwn (GF := GF) DFrac.discard sl rs ∗ resultsOwn DFrac.discard sl rs' ⊢ ⌜rs = rs'⌝ := by
+  unfold resultsOwn
+  iintro ⟨⟨%xs, Hs, Hr⟩, ⟨%xs', Hs', Hr'⟩⟩
+  ihave %h := ownSlice_agree _ _ _ _ _ $$ Hs Hs'
+  subst h
+  iapply bigSepL2_agree (Φ := fun r ra => resOwn (GF := GF) DFrac.discard r ra) resOwn_agree
+  isplitl [Hr]
+  · iexact Hr
+  · iexact Hr'
+
+/-- **A recorded operation's contents are determined by its Go values.** -/
+theorem ioRep_agree (i o : GoInterface) (a a' : TxnA × OutA) :
+    ioRep (GF := GF) i o a ∗ ioRep i o a' ⊢ ⌜a = a'⌝ := by
+  unfold ioRep txnOwn outOwn
+  iintro ⟨⟨%x, %y, %hxy, ⟨Ho, %hf⟩, ⟨%hk, Hr⟩⟩, ⟨%x', %y', %hxy', ⟨Ho', %hf'⟩, ⟨%hk', Hr'⟩⟩⟩
+  have ex : x = x' := Txn_intoVal_inj (sem := sem) (package_sem := package_sem)
+    (GoInterfaceOk.mk.inj (GoInterface.ok.inj (hxy.1.symm.trans hxy'.1))).2
+  have ey : y = y' := Outcome_intoVal_inj (sem := sem) (package_sem := package_sem)
+    (GoInterfaceOk.mk.inj (GoInterface.ok.inj (hxy.2.symm.trans hxy'.2))).2
+  subst ex ey
+  ihave %h1 := ownSlice_agree _ _ _ _ _ $$ Ho Ho'
+  ihave %h2 := resultsOwn_agree _ _ _ $$ [Hr Hr']
+  · isplitl [Hr]
+    · iexact Hr
+    · iexact Hr'
+  ipureintro
+  obtain ⟨t, out⟩ := a
+  obtain ⟨t', out'⟩ := a'
+  obtain ⟨tw, tops, tc⟩ := t
+  obtain ⟨tw', tops', tc'⟩ := t'
+  obtain ⟨ok, ors⟩ := out
+  obtain ⟨ok', ors'⟩ := out'
+  simp only at *
+  obtain ⟨w1, c1⟩ := hf
+  obtain ⟨w2, c2⟩ := hf'
+  subst_vars
+  rfl
+
+/-- **The decoder of a finished history agrees with it** (`decOfHist_agree`, the consistency from
+`ioRep_agree`). -/
+theorem decOfHist_ok (ops : List Operation) (abs : List (TxnA × OutA)) :
+    ([∗list] o;a ∈ ops;abs, ioRep (GF := GF) o.Input' o.Output' a) ⊢
+      ⌜∀ (k : Nat) (o : Operation) (a : TxnA × OutA), ops[k]? = some o → abs[k]? = some a →
+        decOfHist ops abs (opvOf o) = some a⌝ := by
+  by_cases hc : ∀ (j k : Nat) (o o' : Operation) (a a' : TxnA × OutA), ops[j]? = some o →
+      ops[k]? = some o' → abs[j]? = some a → abs[k]? = some a' → opvOf o = opvOf o' → a = a'
+  · iintro _
+    ipureintro
+    exact decOfHist_agree ops abs hc
+  · simp only [Classical.not_forall] at hc
+    obtain ⟨j, k, o, o', a, a', h1, h2, h3, h4, he, hne⟩ := hc
+    have hi : o.Input' = o'.Input' := congrArg Prod.fst he
+    have ho : o.Output' = o'.Output' := congrArg Prod.snd he
+    iintro #H
+    ihave Ha := BigSepL2.bigSepL2_lookup (Φ := fun _ o a => ioRep (GF := GF) o.Input' o.Output' a)
+      h1 h3 $$ H
+    ihave Hb := BigSepL2.bigSepL2_lookup (Φ := fun _ o a => ioRep (GF := GF) o.Input' o.Output' a)
+      h2 h4 $$ H
+    ihave %e := ioRep_agree o.Input' o.Output' a a' $$ [Ha Hb]
+    · isplitl [Ha]
+      · iexact Ha
+      · rw [hi, ho]; iexact Hb
+    exact absurd e hne
+
 end defs
 
 end bbolt_etcdapi
