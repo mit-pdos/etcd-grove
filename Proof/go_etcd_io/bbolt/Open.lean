@@ -1965,11 +1965,11 @@ private theorem openFileDb_shared
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
     (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
-    (crOut j b h (DFrac.own (1 : Qp).half)) $$ Hr
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
   wp_apply hCS d b (W64 0x42) perm R j dq h (1 : Qp).half (1 : Qp).half qc
-    (crOut j b h (DFrac.own (1 : Qp).half)) hfl hcr htr hb hnd (Qp.half_add_half 1)
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd (Qp.half_add_half 1)
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
-    as %f %err ⟨Hp, Hperm, %oc, Ho1, Ho2, Hm, Hr⟩
+    as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩
   ihave Ho := os.crOut_join j b h oc $$ [$Ho1 $Ho2]
   iapply HΦ
   iexists oc
@@ -2181,11 +2181,11 @@ private theorem openFileDbC_shared
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
   ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
     (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
-    (crOut j b h (DFrac.own (1 : Qp).half)) $$ Hr
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
   wp_apply hCS d b (W64 0x42) perm R j dq h (1 : Qp).half (1 : Qp).half qc
-    (crOut j b h (DFrac.own (1 : Qp).half)) hfl hcr htr hb hnd (Qp.half_add_half 1)
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd (Qp.half_add_half 1)
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
-    as %f %err ⟨Hp, Hperm, %oc, Ho1, Ho2, -, Hr⟩
+    as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, -⟩, Ho2, Hr⟩
   ihave Ho := os.crOut_join j b h oc $$ [$Ho1 $Ho2]
   cases oc with
   | some xsi =>
