@@ -199,7 +199,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
         "dbuf" ∷ dbuf_ptr ↦ db' ∗ "j" ∷ j_ptr ↦ j' ∗ "nsi" ∷ nsi_ptr ↦ zero_val w64 ∗
         "n" ∷ n_ptr ↦ zero_val w64 ∗ "Hdst" ∷ dst ↦* d ∗ "Hsrc" ∷ src ↦*{dq} s ∗
         "enc" ∷ enc_ptr ↦ e ∗ "src" ∷ src_ptr ↦ src ∗ "dst" ∷ dst_ptr ↦ dst ∗
-        "%Hex" ∷ ⌜v = executeVal ∧ (dl = W64 2 ∨ dl = W64 3 ∨ dl = W64 4) ∧
+        "%Hex" ∷ ⌜v = executeVal ∧ base64.corruptOrNil err'' ∧ (dl = W64 2 ∨ dl = W64 3 ∨ dl = W64 4) ∧
           sint.Z si ≤ sint.Z si'' ∧ sint.Z si'' ≤ s.length ∧
           sint.nat dl - 1 ≤ base64.decLen enc.padChar' (sint.nat si'' - sint.nat si) ∧
           ∃ pre : List w8, pre.length = sint.nat dl ∧ (∀ x ∈ pre, x ∈ enc.encode'.arr) ∧
@@ -214,7 +214,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
       (∃ (si' ninc : w64) (err : GoInterface) (d' : List w8),
         "He" ∷ e ↦{dqe} enc ∗ "nsi" ∷ nsi_ptr ↦ si' ∗ "n" ∷ n_ptr ↦ ninc ∗ "err" ∷ err_ptr ↦ err ∗
         "Hdst" ∷ dst ↦* d' ∗ "Hsrc" ∷ src ↦*{dq} s ∗
-        "%Hret" ∷ ⌜v = returnVal #() ∧ d'.length = d.length ∧ sint.Z si ≤ sint.Z si' ∧
+        "%Hret" ∷ ⌜v = returnVal #() ∧ base64.corruptOrNil err ∧ d'.length = d.length ∧ sint.Z si ≤ sint.Z si' ∧
           sint.Z si' ≤ s.length ∧ 0 ≤ sint.Z ninc ∧
           sint.nat ninc ≤ base64.decLen enc.padChar' (sint.nat si' - sint.nat si) ∧
           (err = GoInterface.nil →
@@ -250,7 +250,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
           subst hj0e
           have hpn : pre = [] := List.eq_nil_of_length_eq_zero (by rw [hpl]; rfl)
           subst hpn
-          refine ⟨rfl, rfl, by word, by word, by word, by simp, fun _ => ?_, fun hne => (hne rfl).elim⟩
+          refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun _ => ?_, fun hne => (hne rfl).elim⟩
           rw [show sint.nat (W64 0) = 0 from rfl, List.take_zero, base64.map_nil_append, hpe, List.nil_append]
         · have hj0' : j ≠ W64 0 := fun h => Hif (by rw [h]; rfl)
           have hjn0 : 1 ≤ pre.length := by rw [hpl]; have : sint.Z j ≠ 0 := fun h => hj0' (by word); word
@@ -265,7 +265,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
             isplitl [Henc Hdm Hpad Hstrict]
             · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
             iframe; ipureintro
-            refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+            refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
               fun _ => ?_⟩
             rw [hend]
             exact base64.b64Dec_short _ _ pre hjn0 hpl4' (.inl (base64.padded_of_61 hpad))
@@ -281,7 +281,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
               isplitl [Henc Hdm Hpad Hstrict]
               · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
               iframe; ipureintro
-              refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+              refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                 fun _ => ?_⟩
               rw [hend]
               have hj1 : j = W64 1 := by
@@ -302,7 +302,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
               isplitl [Henc Hdm Hpad Hstrict]
               · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
               iframe; ipureintro
-              refine ⟨rfl, hdlj,
+              refine ⟨rfl, (by corrupt_tac), hdlj,
                 by word, by word, base64.quant_bound _ _ _ (by word) (.inr ⟨by first | rfl | exact hpad, by word⟩) (by word),
                 pre, by rw [hpl], hpre, hdb, fun _ => .inr ⟨base64.dropNL_drop_end s _ hle, ?_⟩,
                 fun hne => (hne rfl).elim⟩
@@ -381,7 +381,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                     isplitl [Henc Hdm Hpad Hstrict]
                     · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                     iframe; ipureintro
-                    refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                    refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                       fun _ => ?_⟩
                     rw [hkeep]
                     exact base64.b64Dec_bad _ _ h61 pre _ _ hpre hpl4 hnsym (.inr (.inr (by rw [hpl]; word)))
@@ -394,7 +394,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                       isplitl [Henc Hdm Hpad Hstrict]
                       · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                       iframe; ipureintro
-                      refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                      refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                         fun _ => ?_⟩
                       rw [hkeep]
                       exact base64.b64Dec_bad _ _ h61 pre _ _ hpre hpl4 hnsym (.inr (.inr (by rw [hpl]; word)))
@@ -519,7 +519,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                                           isplitl [Henc Hdm Hpad Hstrict]
                                           · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                                           iframe; ipureintro
-                                          refine ⟨rfl, .inl rfl, by word, Hw.2.1,
+                                          refine ⟨rfl, (by corrupt_tac), .inl rfl, by word, Hw.2.1,
                                             base64.quant_bound _ _ _ (by word) (.inl (by word)) (by word),
                                             pre, by rw [hl2]; rfl, hpre, hdb, fun h => absurd h (by intro h'; cases h'), fun _ => ?_⟩
                                           rw [hP2, hW, base64.dropNL_drop_keep s _ _ hy2' hn10z hy13]
@@ -539,7 +539,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                                       isplitl [Henc Hdm Hpad Hstrict]
                                       · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                                       iframe; ipureintro
-                                      refine ⟨rfl, .inl rfl, by word, Hw.2.1,
+                                      refine ⟨rfl, (by corrupt_tac), .inl rfl, by word, Hw.2.1,
                                         base64.quant_bound _ _ _ (by word) (.inl (by word)) (by word),
                                         pre, by rw [hl2]; rfl, hpre, hdb, fun _ => .inr ⟨base64.dropNL_drop_end s _ hwe, ?_⟩,
                                         fun hne => (hne rfl).elim⟩
@@ -553,7 +553,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                                   isplitl [Henc Hdm Hpad Hstrict]
                                   · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                                   iframe; ipureintro
-                                  refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                                  refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                                     fun _ => ?_⟩
                                   rw [hkeep, hX, base64.dropNL_drop_keep s _ _ hy' hn10y hy13]
                                   exact base64.b64Dec_pad2_bad _ _ h61 pre _ hpre hl2
@@ -573,7 +573,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                             isplitl [Henc Hdm Hpad Hstrict]
                             · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                             iframe; ipureintro
-                            refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                            refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                               fun _ => ?_⟩
                             rw [hkeep, Hx.2.2, base64.dropNL_drop_end s _ hxe]
                             exact base64.b64Dec_pad2_bad _ _ h61 pre _ hpre hl2 (by simp)
@@ -638,7 +638,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                                 isplitl [Henc Hdm Hpad Hstrict]
                                 · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                                 iframe; ipureintro
-                                refine ⟨rfl, .inr (.inl rfl), by word, Hw.2.1,
+                                refine ⟨rfl, (by corrupt_tac), .inr (.inl rfl), by word, Hw.2.1,
                                   base64.quant_bound _ _ _ (by word) (.inl (by word)) (by word),
                                   pre, by rw [hl3]; rfl, hpre, hdb, fun h => absurd h (by intro h'; cases h'), fun _ => ?_⟩
                                 rw [hkeep, hW, base64.dropNL_drop_keep s _ _ hy2' hn10z hy13]
@@ -658,7 +658,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                             isplitl [Henc Hdm Hpad Hstrict]
                             · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                             iframe; ipureintro
-                            refine ⟨rfl, .inr (.inl rfl), by word, Hw.2.1,
+                            refine ⟨rfl, (by corrupt_tac), .inr (.inl rfl), by word, Hw.2.1,
                               base64.quant_bound _ _ _ (by word) (.inl (by word)) (by word),
                               pre, by rw [hl3]; rfl, hpre, hdb, fun _ => .inr ⟨base64.dropNL_drop_end s _ hwe, ?_⟩,
                               fun hne => (hne rfl).elim⟩
@@ -673,7 +673,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                   isplitl [Henc Hdm Hpad Hstrict]
                   · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                   iframe; ipureintro
-                  refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                  refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                     fun _ => ?_⟩
                   rw [hkeep]
                   exact base64.b64Dec_bad _ _ h61 pre _ _ hpre hpl4 hnsym (.inl hc61)
@@ -686,7 +686,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
                 isplitl [Henc Hdm Hpad Hstrict]
                 · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; (try rw [hpad]); iframe
                 iframe; ipureintro
-                refine ⟨rfl, rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
+                refine ⟨rfl, (by corrupt_tac), rfl, by word, by word, by word, by simp, fun h => absurd h (by intro h'; cases h'),
                   fun _ => ?_⟩
                 rw [hkeep]
                 exact base64.b64Dec_bad _ _ h61 pre _ _ hpre hpl4 hnsym (.inr (.inl (base64.padded_of_m1 hpad)))
@@ -718,13 +718,13 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
       isplitl [Henc Hdm Hpad Hstrict]
       · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; iframe
       iframe; ipureintro
-      refine ⟨trivial, .inr (.inr rfl), by word, hsiL',
+      refine ⟨trivial, (by corrupt_tac), .inr (.inr rfl), by word, hsiL',
         base64.quant_bound _ _ _ (by word) (.inl (by word)) (by word),
         pre, by rw [hpl]; try word, hpre, hdb, fun _ => .inl ⟨rfl, hpe⟩, fun hne => (hne rfl).elim⟩
   · iintro HQ
     icases HQ with (⟨%si'', %dl, %err'', %db', %j', He, si, dlen, err, dbuf, j, nsi, n, Hdst, Hsrc, enc, src, dst, %Hex⟩ |
       ⟨%si', %ninc, %err', %d', He, nsi, n, err, Hdst, Hsrc, %Hret⟩)
-    · obtain ⟨rfl, hdl3, hsi1, hsi2, hbound, pre, hpl, hpre, hdb, herr, hbad⟩ := Hex
+    · obtain ⟨rfl, hce, hdl3, hsi1, hsi2, hbound, pre, hpl, hpre, hdb, herr, hbad⟩ := Hex
       icases base64.enc_open e enc dqe $$ He with ⟨%Hnn', Hf⟩
       icases Hf with ⟨Henc, Hdm, Hpad, Hstrict⟩
       rw [hstrict]
@@ -781,7 +781,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
         isplitl [Henc Hdm Hpad Hstrict]
         · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; rw [hstrict]; iframe
         iframe; ipureintro
-        refine ⟨by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
+        refine ⟨hce, by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
         · exact hfin.1
         · rw [hfin.2 h]
           obtain ⟨x0, x1, x2, x3, hx⟩ := base64.len4 db'.arr
@@ -817,7 +817,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
         isplitl [Henc Hdm Hpad Hstrict]
         · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; rw [hstrict]; iframe
         iframe; ipureintro
-        refine ⟨by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
+        refine ⟨hce, by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
         · exact hfin.1
         · rw [hfin.2 h]
           obtain ⟨x0, x1, x2, x3, hx⟩ := base64.len4 db'.arr
@@ -863,7 +863,7 @@ theorem base64.Encoding.decodeQuantum.wp_proof_dec :
         isplitl [Henc Hdm Hpad Hstrict]
         · iapply base64.enc_close e enc dqe Hnn; unfold base64.encFields; rw [hstrict]; iframe
         iframe; ipureintro
-        refine ⟨by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
+        refine ⟨hce, by simp only [List.length_set], hsi1, hsi2, by word, ?_, fun h => ?_, hbad⟩
         · exact hfin.1
         · rw [hfin.2 h]
           obtain ⟨x0, x1, x2, x3, hx⟩ := base64.len4 db'.arr

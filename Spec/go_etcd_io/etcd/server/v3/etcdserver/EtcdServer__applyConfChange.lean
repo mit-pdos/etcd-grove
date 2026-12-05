@@ -112,7 +112,8 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   -- members' buckets
   (v3 = true → E.BkTie = srvBkTie d ∧ d.γB = γB ∧ dv ≠ none ∧
     (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m') ∧
-    (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome) →
+    (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome ∧
+    d.P.has mvcc.membersBI) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (if v3 then iprop(
         srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗

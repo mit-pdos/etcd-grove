@@ -234,6 +234,7 @@ theorem bootstrapRaftFromCluster.wp_proof
       rw [bootGo.memberJSON_eq mvl _ _ Hpunn (fun h => absurd hshape.2 h)]
       obtain ⟨h1, h2, h3⟩ := Hmvl
       rw [h1, h2, h3]
+      rfl
     ihave #Hcj : (csl ↦*□ bootGo.memberJSON mm : IProp GF) $$ []
     · rw [← hjson]; iexact Hcsl
     -- `peers[i] = raft.Peer{ID: uint64(id), Context: ctx}`

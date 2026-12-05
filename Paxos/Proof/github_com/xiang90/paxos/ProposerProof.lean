@@ -329,9 +329,6 @@ theorem M0_entries (Γ : Names) : ⊢ [∗map] a ↦ x ∈ M0, entryOK (GF := GF
   · ipureintro; rfl
   ileft; ipureintro; rfl
 
-theorem pInv_set_ls (Γ : Names) (c : w64) (v : GoString) (σ : PState) (x : w64) :
-    pInv (GF := GF) Γ c v { σ with ls := x } = pInv Γ c v σ := rfl
-
 theorem pInv_ls_intro (Γ : Names) (c : w64) (v : GoString) (σ : PState) (x : w64) :
     pInv (GF := GF) Γ c v σ ⊢ pInv Γ c v { σ with ls := x } := by
   unfold pInv; exact .rfl

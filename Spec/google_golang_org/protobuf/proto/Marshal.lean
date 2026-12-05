@@ -24,8 +24,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- `proto.Marshal(kv)` of the `*mvccpb.KeyValue` at `p` holding the model's key-value `kv`
-(its key and value slices read at any fraction) returns a fresh slice of the encoding of
-`kv` and `nil`; the message keeps its fields (its size cache as it likes). **The encoding's
+(its key and value slices read at any fraction) and no unknown fields (`unknownFields' = nil`)
+returns a fresh slice of the encoding of `kv` and `nil`; the message keeps its program fields (its
+size cache and its `state`, which `ProtoReflect` stores the message info in, as it likes). **No
+unknown fields** (2026-12-05, `notes/axiom-review/warn-request-size-frame.md`, F2; the ledger's entry
+of that date): protobuf-go appends the unknown bytes after the known fields
+(`internal/impl/encode.go`, `marshalAppendPointer`), so with any the output is not `kvEncode kv`;
+until then the spec admitted any `unknownFields'`, and kept `state'` unchanged though the
+generated `ProtoReflect` stores the message info in a fresh message's `state`. Both callers
+marshal a fresh literal. **The encoding's
 length** (stage S1b of `notes/bbolt-integration-plan.md`, 2026-11-17; the ledger's entry of that
 date; a fact of protobuf's wire format, true): at most the key's and the value's bytes and `128`
 more. `KeyValue` has six fields (`key` 1, `create_revision` 2, `mod_revision` 3, `version` 4,
@@ -37,11 +44,12 @@ abbrev proto.Marshal.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
       p ↦ x ∗ x.Key' ↦*{dqk} kv.key ∗ x.Value' ↦*{dqv} kv.value ∗
       ⌜x.CreateRevision' = kv.createRev ∧ x.ModRevision' = kv.modRev ∧
-        x.Version' = kv.version ∧ x.Lease' = kv.lease⌝ }}
+        x.Version' = kv.version ∧ x.Lease' = kv.lease ∧ x.unknownFields' = slice.nil⌝ }}
     (App (Val (@! proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType mvccpb.KeyValue.ty) #p)))
   {{ (d : GoSlice), RET (PairV #d #(GoInterface.nil));
-      (∃ sc : w32, p ↦ ({ x with sizeCache' := sc } : mvccpb.KeyValue)) ∗
+      (∃ (st : google_golang_org.protobuf.internal.impl.MessageState) (sc : w32),
+        p ↦ ({ x with state' := st, sizeCache' := sc } : mvccpb.KeyValue)) ∗
       x.Key' ↦*{dqk} kv.key ∗ x.Value' ↦*{dqv} kv.value ∗
       d ↦* mvcc.kvEncode kv ∗ ownSliceCap w8 d (DFrac.own 1) ∗
       ⌜(mvcc.kvEncode kv).length ≤ kv.key.length + kv.value.length + 128⌝ }}

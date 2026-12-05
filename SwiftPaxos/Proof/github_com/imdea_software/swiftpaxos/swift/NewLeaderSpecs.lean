@@ -142,20 +142,6 @@ theorem swift.epStoppedXc_forget (γ : sp.Names) (x : swift.RunX) (rp : Loc) (c 
   iexists bw, st, stp, stpX, bc
   iframe
 
-/-- `epStoppedX` at its `cballot` (round 51). -/
-theorem swift.epStoppedX_at (γ : sp.Names) (x : swift.RunX) (rp : Loc) :
-    swift.epStoppedX γ x rp ⊢ ∃ c : Nat, swift.epStoppedXc γ x rp c := by
-  iintro H
-  iunfold swift.epStoppedX at H
-  iunfold swift.epStopped at H
-  icases H with ⟨%bw, %st, %stp, %stpX, %bc, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12,
-    H13⟩
-  iexists bc.2
-  iunfold swift.epStoppedXc
-  iexists bw, st, stp, stpX, bc
-  iframe
-  ipureintro; rfl
-
 end defs
 
 section specs

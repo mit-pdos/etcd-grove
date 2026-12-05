@@ -824,7 +824,8 @@ theorem wp_Step_MsgTimeoutNow {nc : Bool} (_P : raft.Step.Postulates (GF := GF) 
       StepCD.trans_frame (stepdown_rest c id s m pvs Hgt) (by rframe) HCD
         (fun _ g hd => ⟨hd.1, fun h => by simp [becomeFollower] at h, hd.2.2.1,
           fun h => absurd (Hty.symm.trans h) (by w32_ne),
-          fun h => absurd (Hty.symm.trans h) (by w32_ne)⟩)⟩, rfl,
+          fun h => absurd (Hty.symm.trans h) (by w32_ne)⟩)
+        (fun hb => ⟨by simp [becomeFollower], by simpa [becomeFollower, resetTo, resetTo0] using hb.2⟩)⟩, rfl,
       Hfr.1.trans (NetFrame.of_logst Hl1 Hpv1 Hg1), ?_⟩
     refine ⟨Int.le_trans (Int.le_of_lt Hgt) Ht1, fun h => absurd h (by rw [Hty]; w32_ne),
       fun _ _ h => absurd Hty h, fun _ => ?_, fun _ => ?_,

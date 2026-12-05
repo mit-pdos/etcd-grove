@@ -35,7 +35,7 @@ file. -/
 def fsOneRoot (r : GoString) : OsState :=
   { fs := { roots := [(r, 0)], treeDur := <[0 := (∅ : Dir)]> ∅, metaLog := [],
             committed := fun _ => False, files := ∅, nextIno := 1, stamp := 0 }
-    proc := ProcState.empty }
+    proc := ProcState.empty, env := fun _ => go!"" }
 
 /-- The root's directory has no entry, and no other directory exists. -/
 theorem fsOneRoot_entry (r : GoString) (j : Ino) (b : GoString) :
@@ -213,7 +213,7 @@ no file. -/
 def fsRoots (rs : List GoString) : OsState :=
   { fs := { roots := rootsFrom rs 0, treeDur := emptyDirs rs.length, metaLog := [],
             committed := fun _ => False, files := ∅, nextIno := rs.length, stamp := 0 }
-    proc := ProcState.empty }
+    proc := ProcState.empty, env := fun _ => go!"" }
 
 /-- No directory of `fsRoots rs` has an entry. -/
 theorem fsRoots_entry (rs : List GoString) (j : Ino) (b : GoString) :

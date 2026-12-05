@@ -217,15 +217,29 @@ apply_Apply: @
 apply_uberApplier__Apply: @
 # The apply thread's trust boundary (`axiom … .wp_proof`), see InvApplier.lean: names-only
 # callees (zap, the alarm store, ...).
-pbutil_MustUnmarshalMessage:
+# (#37 IRR step 2a, 2026-12-04) the `ConfChange` case proved over raft's `proto.Unmarshal` (raft's Link);
+# the `InternalRaftRequest` case the trust boundary (`wp_proofIRR`; proved since IRR step 2a-ii, below)
+proto_UnmarshalConfChange: @
+pbutil_MustUnmarshalMessage: proto_UnmarshalConfChange proto_UnmarshalIRR
+# (#37 IRR step 2a-ii, 2026-12-05) the `InternalRaftRequest` case, over the instance's linked decoder
+proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
+proto_modelOfTyped: @
 # (D43 M5e, 2026-10-26) `applyConfChange`, with its body (it was the trust boundary until
 # then); the membership backend's three writers and reader are the trust boundary (their
 # contracts over the rest model, storage/schema/membershipBackend__*.lean).
-schema_membershipBackend__MustSaveMemberToBackend:
+# (msm-noax, 2026-12-04) the member save, proved from its body (json.Marshal over the model)
+schema_membershipBackend__MustSaveMemberToBackend: schema_BackendMemberKey json_MarshalMemberPtr backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 # (prove-ps2-members, 2026-11-22) the member delete, proved from its body over the backend's specs
 schema_BackendMemberKey: types_ID__String_ptr
 schema_membershipBackend__MustDeleteMemberFromBackend: schema_BackendMemberKey backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafeDelete batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-schema_membershipBackend__MustReadMembersFromBackend:
+# (mrm-noax, 2026-12-05) the member read, proved from its body: the walk of `members` (`snapshotmeta.ReadMembers`,
+# each value decoded by the encoding/json model's `**Member` route) and of `members_removed`
+snapshotmeta_MustParseMemberID: types_IDFromString
+schema_mustParseMemberIDFromBytes: snapshotmeta_MustParseMemberID
+snapshotmeta_ReadMembers: readTx__UnsafeForEach snapshotmeta_MustParseMemberID json_UnmarshalMemberPtrPtr
+schema_UnsafeReadMembers: snapshotmeta_ReadMembers schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__readMembersFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeForEach schema_UnsafeReadMembers schema_mustParseMemberIDFromBytes schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_membershipBackend__MustReadMembersFromBackend: schema_membershipBackend__readMembersFromBackend
 EtcdServer__applyConfChange: EtcdServer__Logger EtcdServer__MemberID RaftCluster__ValidateConfigurationChange RaftCluster__AddMember RaftCluster__PromoteMember RaftCluster__RemoveMember schema_membershipBackend__MustSaveMemberToBackend schema_membershipBackend__MustDeleteMemberFromBackend schema_membershipBackend__MustReadMembersFromBackend storage_BackendHooks__SetConfState consistentIndex__ConsistentApplyingIndex rafthttp_Transport__RemovePeer raftpb_ConfChange__GetType raftpb_ConfChange__GetNodeId json_Unmarshal zap_Logger__Error zap_Bool zap_Error
 # The apply thread's small callees, with bodies (proved): the server's leader test and
 # logger (server.go), the notifier (pkg/notify), the election timeout (server/config), the
@@ -246,9 +260,32 @@ AlarmStore__Get:
 schema_alarmBackend__CreateAlarmBucket: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_alarmBackend__unsafeGetAllAlarms: readTx__UnsafeForEach schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 schema_alarmBackend__GetAllAlarms: backend__ReadTx readTx__RLock readTx__RUnlock schema_alarmBackend__unsafeGetAllAlarms
+# (recover-b5, 2026-12-04) the cluster version's and the downgrade record's reads (`RaftCluster.UnsafeLoad`), with
+# their bodies, over the idle-read law (the downgrade record's only when absent); their caller `Recover` is still an
+# axiom (notes/recover-proof.md)
+schema_membershipBackend__ClusterVersionFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket v3_MustParse
+schema_membershipBackend__DowngradeInfoFromBackend: backend__ReadTx readTx__RLock readTx__RUnlock readTx__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+# (recover-b7l, 2026-12-04) `Recover`'s two other callees with bodies, `version.MustDetectDowngrade` and
+# `api.UpdateCapability` (onSet), and the latter's version checks, proved since recover-proof's first and second
+# sessions (notes/recover-proof.md), linked ahead of `Recover`'s proof
+version_allowedDowngradeVersion: v3_Version__Major v3_Version__Minor semver_v3_New
+version_isValidDowngrade: version_allowedDowngradeVersion v3_Version__Equal
+version_IsValidClusterVersionChange: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan version_isValidDowngrade
+version_MustDetectDowngrade: v3_Version__Major v3_Version__Minor semver_v3_New v3_Version__LessThan
+api_UpdateCapability: version_IsValidClusterVersionChange Version__String version_Cluster zap_String zap_Logger__Info
 schema_alarmBackend__ForceCommit: backend__ForceCommit
 AlarmStore__restore: schema_alarmBackend__CreateAlarmBucket schema_alarmBackend__GetAllAlarms schema_alarmBackend__ForceCommit
 AlarmStore__Recover: AlarmStore__restore
+# (alarm-noax, 2026-12-05) the alarm store's writes with their bodies (`Activate`, `Deactivate`, `addToMap`), over
+# schema's alarm backend's put and delete, with their bodies, over the backend's specs and `proto.Marshal` at
+# `AlarmMember`'s proved codec (`NewAlarmStore`, which would give them to the apply layer, is still an axiom)
+schema_alarmBackend__mustUnsafePutAlarm: proto_MarshalPb =pbAlarmMemC_codecOk_linked
+schema_alarmBackend__mustUnsafeDeleteAlarm: proto_MarshalPb =pbAlarmMemC_codecOk_linked
+schema_alarmBackend__MustPutAlarm: backend__BatchTx batchTxBuffered__LockInsideApply schema_alarmBackend__mustUnsafePutAlarm batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+schema_alarmBackend__MustDeleteAlarm: backend__BatchTx batchTxBuffered__LockInsideApply schema_alarmBackend__mustUnsafeDeleteAlarm batchTxBuffered__UnsafeDelete batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+AlarmStore__addToMap:
+AlarmStore__Activate: AlarmStore__addToMap schema_alarmBackend__MustPutAlarm
+AlarmStore__Deactivate: schema_alarmBackend__MustDeleteAlarm
 # (the trust boundary, continued)
 RaftCluster__Members: Member__Clone sort_Sort MembersByID__Len MembersByID__Less MembersByID__Swap
 errors_Is:
@@ -442,6 +479,9 @@ EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
 leasehttp_RenewHTTP:
+# (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
+# (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
+leasehttp_NewHandler:
 EtcdServer__LeaseRenew: EtcdServer__ensureLeadership EtcdServer__waitAppliedIndex EtcdServer__waitLeader EtcdServer__checkLeaseRenew lease_lessor__Renew lease_lessor__Lookup leasehttp_RenewHTTP EtcdServer__isLeader EtcdServer__FeatureEnabled config_ServerConfig__ReqTimeout traceutil_Tracer__Start trace_WithAttributes attribute_Int64 errors_Is errors_IsCtxErr errors_IsStatusErr EtcdServer__Logger zap_Error zap_Logger__Warn
 # auth-mediation M2 (2026-11-20): the promotion's entry point (local, or forwarded to the leader as
 # `LeaseRenew` forwards; `promoteMemberHTTP`, names only, is the spec's contract `promoteHTTPOk`)
@@ -634,6 +674,28 @@ membership_RaftCluster__DowngradeInfo:
 EtcdServer__DowngradeInfo: membership_RaftCluster__DowngradeInfo
 downgradeEnabledHandler__ServeHTTP: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok =http.respWrite_ok membership_RaftCluster__ID types_ID__String config_ServerConfig__ReqTimeout EtcdServer__DowngradeInfo strconv_FormatBool fmt_SprintfArgs
 EtcdServer__DowngradeEnabledHandler: EtcdServer__Logger downgradeEnabledHandler__ServeHTTP
+# (#85, 2026-12-04) the /version handler's pieces: version.Versions' jsongen codec (jenc_Versions,
+# JSONModelMarshalPtr), json.Marshal(&Versions), allowMethod, serveVersion. Not linked: versionHandler
+# (proved over EtcdServer.StorageVersion's spec, unproved: the schema read is another session's).
+version_jenc_Versions: =_root_.Perennial.models_lab.jsoncodec.AppendString.wp =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp
+Versions__JSONModelMarshalPtr: version_jenc_Versions
+json_MarshalVersionsPtr: =_root_.Perennial.encoding.json.Marshal.wp Versions__JSONModelMarshalPtr
+etcdhttp_allowMethod: =http.RespHeader_ok =http.HeaderSet_ok =http.Error_ok
+etcdhttp_serveVersion: =http.RespHeader_ok =http.HeaderSet_ok =http.respWrite_ok etcdhttp_allowMethod json_MarshalVersionsPtr
+# (#85, 2026-12-04) etcdserverpb.HashKVResponse's jsongen codec and json.Marshal(resp) (the hashKV
+# handler's response)
+etcdserverpb_jencA_ResponseHeader: =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+etcdserverpb_jenc_P_ResponseHeader: etcdserverpb_jencA_ResponseHeader
+etcdserverpb_jencA_HashKVResponse: etcdserverpb_jenc_P_ResponseHeader =_root_.Perennial.models_lab.jsoncodec.AppendRaw.wp =_root_.Perennial.models_lab.jsoncodec.AppendUint.wp =_root_.Perennial.models_lab.jsoncodec.AppendInt.wp
+HashKVResponse__JSONModelMarshalPtr: etcdserverpb_jencA_HashKVResponse
+json_MarshalHashKVResponsePtr: =_root_.Perennial.encoding.json.Marshal.wp HashKVResponse__JSONModelMarshalPtr
+# (#85 hashkv2, 2026-12-04) json.Unmarshal into a *HashKVRequest, total: etcdserverpb's generated decoder
+# (jdec_HashKVRequest, over jsoncodec's Int, any bytes) never stuck on valid bytes (hkvRun_some)
+etcdserverpb_jsonSetErr:
+etcdserverpb_jdecMember_HashKVRequest: =_root_.Perennial.models_lab.jsoncodec.Int.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp etcdserverpb_jsonSetErr
+etcdserverpb_jdec_HashKVRequest: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp etcdserverpb_jsonSetErr etcdserverpb_jdecMember_HashKVRequest
+HashKVRequest__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp etcdserverpb_jdec_HashKVRequest
+json_UnmarshalHashKVRequestPtr: =_root_.Perennial.encoding.json.Unmarshal.wp HashKVRequest__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 read_NewRead: @
 read_Read__LinearizableReadLoop: @
 EtcdServer__start: EtcdServer__Logger zap_Logger__Info zap_String zap_Uint64 wait_New wait_NewTimeList wait_timeList__Wait wait_timeList__Trigger read_NewRead NewNotifier EtcdServer__MemberID EtcdServer__Cluster membership_RaftCluster__ID types_ID__String Version__String version_Cluster prometheus_GaugeVec__With EtcdServer__run EtcdServer__ApplyWait EtcdServer__Done EtcdServer__Stopping EtcdServer__LeaderChanged EtcdServer__FirstCommitInTermNotify EtcdServer__NextRequestID EtcdServer__RequestTimeout EtcdServer__AppliedIndex raftNode__ReadState raftNode__ReadIndex =srvApi_wp_Status
@@ -857,7 +919,8 @@ v3compactor_Revision__Run: zap_Int64 zap_Duration zap_Logger__Info zap_Logger__W
 v3compactor_Revision__Stop:
 v3compactor_Revision__Pause:
 v3compactor_Revision__Resume:
-v3alarm_NewAlarmStore:
+# (alarm-noax, 2026-12-05) proved from its body: `restore` and the store's methods (its apply contract)
+v3alarm_NewAlarmStore: AlarmStore__restore AlarmStore__Get AlarmStore__Activate AlarmStore__Deactivate
 # (D22 receiver epochs, S8c, 2026-10-24) the cluster's `SetBackend` (an axiom until 2026-11-22, below).
 # (The lease-expiry plan's S1, 2026-11-04) `applySnapshot`'s lessor
 # `Recover`, an axiom until then, proved from its body over `initAndRecover`; the trust boundary:
@@ -888,9 +951,6 @@ lease_lessor__Stop:
 # (prove-ps2-members, 2026-11-22) the cluster's `SetBackend`, proved from its body (an axiom until then)
 schema_membershipBackend__MustCreateBackendBuckets: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend: schema_membershipBackend__MustCreateBackendBuckets
-# (D22 receiver epochs, S8d, W6, 2026-10-25) `applySnapshot`'s cluster `Recover`, an axiom true of
-# the Go code over an image good for the cluster (its spec's docstring).
-membership_RaftCluster__Recover:
 apply_NewUberApplier: @
 # (D21 M2, 2026-10-19) the inbound path from the transport (`rafthttp.Raft`, NetBridge.lean):
 # `Process` and the reports with their bodies, the node API's methods (`NodeApiLink.lean`, `=`),
@@ -923,12 +983,25 @@ raftpb_ConfChange__GetType: @
 # (#24 J2 batch 2b, 2026-11-24) membership's generated `JSONModelUnmarshal` of a `*ConfigChangeContext`
 # (jsongen, `json_model_gen.go`), over jsoncodec's decoders (dsverify-lab's, `Net/Proof/models_lab/jsoncodec/`),
 # and `json.Unmarshal` over the model's proved `Unmarshal` (a trust boundary, D43 M4, until then).
-membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp
+membership_jsonSetErr:
+membership_jdec_S_string: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr
 membership_jdecMember_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp membership_jdec_S_string
 membership_jdec_ConfigChangeContext: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp membership_jdecMember_ConfigChangeContext
 ConfigChangeContext__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_ConfigChangeContext
 json_Unmarshal: =_root_.Perennial.encoding.json.Unmarshal.wp ConfigChangeContext__JSONModelUnmarshal =_root_.Perennial.models_lab.jsoncodec.scanOk_scanF
 RaftCluster__ValidateConfigurationChange: json_Unmarshal raftpb_ConfChange__GetNodeId raftpb_ConfChange__GetType
+# (json-routes, 2026-12-04) membership's generated scanner method (`JSONModelScan`, `json_model_gen.go`),
+# which the encoding/json model's element dispatch calls for a `**Member` or a slice of `*Member`
+Member__JSONModelScan: =_root_.Perennial.models_lab.jsoncodec.Scan.wp
+# and its `JSONModelUnmarshal` (the decoder of a `Member`'s JSON, as a `ConfigChangeContext`'s above)
+membership_jdecMember_Member: =_root_.Perennial.models_lab.jsoncodec.Uint.wp =_root_.Perennial.models_lab.jsoncodec.String.wp =_root_.Perennial.models_lab.jsoncodec.Bool.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp =_root_.Perennial.models_lab.jsoncodec.SkipSpace.wp =_root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership_jsonSetErr membership_jdec_S_string
+membership_jdec_Member: =_root_.Perennial.models_lab.jsoncodec.At.wp =_root_.Perennial.models_lab.jsoncodec.Empty.wp =_root_.Perennial.models_lab.jsoncodec.Member.wp =_root_.Perennial.models_lab.jsoncodec.Next.wp =_root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership_jsonSetErr membership_jdecMember_Member
+Member__JSONModelUnmarshal: =_root_.Perennial.models_lab.jsoncodec.Valid.wp membership_jdec_Member
+# `json.Unmarshal` into a `**Member` (`snapshotmeta.ReadMembers`), over the model's element dispatch
+json_UnmarshalMemberPtrPtr: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
+# (#85 imb leg, h18, 2026-12-04) `json.Unmarshal` into a nil `*[]*Member` (`getClusterFromRemotePeers`), the slice
+# route, of bytes whose elements do not get the decoder stuck (`membersElemsOk`)
+json_UnmarshalMembers: =_root_.Perennial.encoding.json.Unmarshal.wp Member__JSONModelUnmarshal Member__JSONModelScan
 # (2026-10-26) the interceptors' membership checks (the trust boundary of unit P3b until then),
 # over the cluster's lock invariant (`rcLockInv`; D43 M4: `IsLocalMemberLearner` at any side
 # condition, `rcLockInvG`, the fork's: no panic for a removed local member)
@@ -984,6 +1057,12 @@ membership_NewMember: membership_computeMemberID membership_newMember
 membership_RaftCluster__MemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 membership_RaftCluster__genID: membership_RaftCluster__MemberIDs binary_bigEndian__PutUint64 binary_bigEndian__Uint64 =_root_.Perennial.crypto.sha1.wp_Sum
 membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember membership_RaftCluster__genID
+# (#85, 2026-12-04) the cluster built from the remote peers' members (`getClusterFromRemotePeers`'s
+# `NewClusterFromMembers(lg, id, membs)`), over `NewCluster` of no option
+membership_ClusterOptions__applyOpts+None:
+membership_newClusterOpts+None: membership_ClusterOptions__applyOpts+None
+membership_NewCluster+None: membership_newClusterOpts+None
+membership_NewClusterFromMembers: membership_NewCluster+None
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?
 etcdserver_bootstrapNewClusterNoWAL: config_ServerConfig__VerifyBootstrap membership_WithMaxLearners membership_NewClusterFromURLsMap membership_RaftCluster__MemberByName config_ServerConfig__BootstrapTimeoutEffective etcdserver_isMemberBootstrapped config_ServerConfig__ShouldDiscover types_ID__String fmt_Errorf
@@ -995,6 +1074,10 @@ etcdserver_bootstrapCluster: etcdserver_bootstrapNewClusterNoWAL etcdserver_boot
 membership_RaftCluster__ID+O:
 membership_RaftCluster__buildMembershipMetric: types_ID__String_ptr prometheus_GaugeVec__WithLabelValues prometheus_gauge__Set
 membership_RaftCluster__SetID: membership_RaftCluster__buildMembershipMetric
+# (D22 receiver epochs, S8d, W6, 2026-10-25) `applySnapshot`'s cluster `Recover`: an axiom until
+# recover-proof (2026-12-04), now proved from its body, with `UnsafeLoad`'s.
+membership_RaftCluster__UnsafeLoad: schema_membershipBackend__ClusterVersionFromBackend schema_membershipBackend__MustReadMembersFromBackend schema_membershipBackend__DowngradeInfoFromBackend
+membership_RaftCluster__Recover: membership_RaftCluster__UnsafeLoad membership_RaftCluster__buildMembershipMetric v3_MustParse version_MustDetectDowngrade api_UpdateCapability setIsLearnerMetric types_ID__String_ptr zap_Logger__Info zap_String zap_Strings zap_Bool Version__String version_Cluster prometheus_GaugeVec__With
 membership_ValidateMaxLearnerConfig:
 schema_membershipBackend__MustCreateBackendBuckets+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 membership_RaftCluster__SetBackend+Fresh: schema_membershipBackend__MustCreateBackendBuckets+Fresh
@@ -1006,7 +1089,7 @@ bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__Apply
 # (`notes/bootstrap-proof-plan.md` §7.4): `bootstrapStorage` over `bootstrapNewWAL`, over the WAL
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not
 # registered; `Create`'s no-error spec, its fresh room and the area's paths are #15's, the WAL plan's
-# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (stage 2's, a hypothesis)
+# L5: their spec files say what each needs); `bootstrapRaft` over `MemberIDs` (proved, #85 2026-12-05)
 # and `bootstrapRaftFromCluster` (hypotheses until #85, 2026-12-04: `MemberByName`, `Member`'s value and its peer URLs'
 # nil-ness, `notes/STATUS.md`); `raftConfig` over zap's `Named` and `NewRaftLoggerZap` (hypotheses,
 # names-only)
@@ -1051,11 +1134,25 @@ bootstrappedWAL__catchUpWithBackend: schema_ReadConsistentIndex HardState__GetCo
 # `ConsistentIndex`): S5 links it with `bootstrapBackend`'s restart arm (notes/bootstrap-restart-s4a.md)
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
-membership_RaftCluster__MemberIDs+Mem: ?
+# (#85, 2026-12-05) under the shared cluster's lock, over `memIdsOk` (ledger 2026-12-04)
+membership_RaftCluster__MemberIDs+Mem: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
 # (#85, 2026-12-04) proved over the shared cluster's lock; `Member`'s over `Clone`'s values (`specVals`)
 Member__Clone+Vals:
 membership_RaftCluster__MemberByName+Mem: Member__Clone
 membership_RaftCluster__Member+Mem: Member__Clone+Vals
+# (#85 imb leg, 2026-12-04, notes/bootstrap-imb-leg.md P1) the owned cluster's `Members()` with its clones'
+# values (over `Clone.specVals` and `Less.specVals`), and `getRemotePeerURLs` over it (`isMemberBootstrapped`'s
+# first callee; not linked into `bootstrap`: `isMemberBootstrapped` stays a pending hypothesis)
+MembersByID__Less+Vals:
+membership_RaftCluster__Members+OwnedVals: Member__Clone+Vals sort_Sort MembersByID__Len MembersByID__Less+Vals MembersByID__Swap
+getRemotePeerURLs: membership_RaftCluster__Members+OwnedVals =_root_.Perennial.sort.wp_Strings
+# (#85 imb leg P2, 2026-12-04) the owned cluster's `Member(id)` (`isMemberBootstrapped`'s `rcl.Member(id)`)
+membership_RaftCluster__Member+Owned: Member__Clone
+# (#85 imb leg, h18, 2026-12-04) `getClusterFromRemotePeers` (a `GET /members` to each peer over the approved T1
+# `ClientGet`, the body read with D1's `ReadAll_resp_spec`, decoded by the slice route) and `isMemberBootstrapped`
+# over a network contract (`specNet`); `bootstrap` still takes `isMemberBootstrapped.spec` (`?` above)
+getClusterFromRemotePeers: =http.ClientGet_ok =http.ReadAll_resp_ok =http.RespClose_ok json_UnmarshalMembers =http.HeaderGetPtr_ok types_IDFromString membership_NewClusterFromMembers fmt_Errorf
+etcdserver_isMemberBootstrapped+Net: getRemotePeerURLs getClusterFromRemotePeers membership_RaftCluster__MemberByName membership_RaftCluster__Member+Owned
 bootstrappedWAL__MemoryStorage+Fresh: =srvApi_wp_NewMemoryStorage
 bootstrapRaftFromCluster: membership_RaftCluster__MemberByName+Mem membership_RaftCluster__Member+Mem json_MarshalMemberPtr types_ID__String_ptr types_ID__String membership_RaftCluster__ID zap_String zap_Logger__Info zap_Logger__Panic zap_Error bootstrappedWAL__MemoryStorage+Fresh raftConfig
 bootstrapRaft: membership_RaftCluster__MemberIDs+Mem bootstrapRaftFromCluster bootstrapRaftFromWAL
@@ -1098,6 +1195,9 @@ schema_newMigrationStep: semver_v3_New v3_Version__Major v3_Version__Minor schem
 schema_newPlan: schema_trimToMinor v3_Version__Major v3_Version__Minor v3_Version__Equal schema_schemaChangesForVersion schema_newMigrationStep Version__String zap_String zap_Logger__Error fmt_Errorf
 schema_unsafeValidate: schema_UnsafeDetectSchemaVersion schema_localBinaryVersion schema_newPlan zap_Logger__Warn
 schema_Validate: schema_unsafeValidate
+# (#85, 2026-12-04) `DetectSchemaVersion`, `UnsafeDetectSchemaVersion` under the reader's `RLock` (`EtcdServer.StorageVersion`'s
+# call; StorageVersion itself not proved: the running server has no meta view of its current backend, notes/STATUS.md)
+schema_DetectSchemaVersion: schema_UnsafeDetectSchemaVersion
 etcdserver_bootstrapBackend: config_ServerConfig__BackendPath etcdserver_bootstrapBackendExistFree NewConsistentIndex storage_NewBackendHooks storage_OpenBackend consistentIndex__SetBackend backend__BatchTx schema_CreateMetaBucket consistentIndex__ConsistentIndex zap_Logger__Info zap_Uint64 storage_BackendHooks__OnPreCommitUnsafe consistentIndex__UnsafeSave batchTxBuffered__UnsafePut batchTxBuffered__UnsafeRange schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket =mvcc.api.mvccApi_mvccW_alloc_law_holds etcdserver_bootstrapBackendMetaSnap etcdserver_bootstrapBackendExistHolds etcdserver_recoverSnapshot backend__Size backend__SizeInUse go_humanize_Bytes zap_Int64 zap_String schema_Validate zap_Logger__Error zap_Error backend__Close
 # (bootstrap restart S6, 2026-12-03, P1/P2) `bootstrapBackend`'s restart arm on the crash contract's files, maybe
 # torn (`bootstrapBackend.specRestartT`), over `recoverSnapshot.specT` (pending, as `recoverSnapshot`: proved,

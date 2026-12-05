@@ -244,6 +244,9 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
       -- authority only; the directory itself is `bootOk`'s `Hsfree` (its snapshot names, free) and
       -- `Hsdo` (`snap.snapDirOwn`, restart S6a M1; claim #34, 2026-11-23: the claim on its other names),
       -- which the directory's invariant keeps with this map (`snapDir_init`); `snapDir_alloc` is deleted.
+      -- (F1, 2026-12-04, coordinator-E's OK on #50 7402337024) It carries the no-directory fact (no name of the claim
+      -- but `.touch` a directory, in every crash keeping its committed entries), which the constructor keeps: it makes
+      -- no directory under `member/snap` (`snap.New` and the invariant take the claim as it is).
       -- (CS-8) the map's authority `ghostMapAuth γd 1 ∅` is one of the rows `Pre`
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗
       -- the named premises of the constructors' axioms (D14e, unit N4): the auth store's record
@@ -547,7 +550,10 @@ def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) 
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
-    (∃ (γd : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗ monoNatAuthOwn γm 1 c))
+    (∃ (γd : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
+      -- (F1 option 2, 2026-12-04) the restart prefix's handle (`srvCrashImageAt`'s row; not the slot's)
+      snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      monoNatAuthOwn γm 1 c))
 
 /-- **The keep row's facts over the keep slot**: `srvKeepRow`'s pure facts tying the run's raft node names `γrn` to
 the member, its pieces (`srvDurKeep`, `srvWalKeep`, the snapshot directory's keep, the spine) being in the slot. -/

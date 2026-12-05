@@ -64,19 +64,6 @@ theorem ProphId.wp_ResolveU64_ptr (l : Loc) (dq : DFrac) (p : ProphId) (pvs : Li
   iframe
   ipureintro; exact Hr
 
-/-- `l.ResolveBool(b)` for `l` a pointer to a `ProphId`. -/
-theorem ProphId.wp_ResolveBool_ptr (l : Loc) (dq : DFrac) (p : ProphId) (pvs : List val)
-    (b : Bool) :
-    {{ (l ↦{dq} p ∗ proph p pvs : IProp GF) }}
-      (App (Val (l @!! go.PointerType ProphId.ty @!! go!"ResolveBool")) (Val #b))
-    {{ (pvs' : List val), RET #(); l ↦{dq} p ∗ ⌜pvs = #b :: pvs'⌝ ∗ proph p pvs' }} := by
-  wp_start as ⟨Hl, Hp⟩
-  wp_auto
-  wp_apply github_com.goose_lang.primitive.ProphId.wp_ResolveBool $$ Hp as %pvs' ⟨%Hr, Hp⟩
-  iapply HΦ
-  iframe
-  ipureintro; exact Hr
-
 end spec
 
 end gryff.lib

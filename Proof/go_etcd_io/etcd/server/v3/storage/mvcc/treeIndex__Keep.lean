@@ -56,12 +56,9 @@ theorem mvcc.treeIndex.Keep.wp_proof
   iunfold mvcc.idxLockInv at HP
   icases HP with ⟨%ilog, %pend, %L, %cmax, HP⟩
   iNamedSuffix HP "L"
-  ihave %Hcle := mvcc.crevUB_lb γ q c cmax Hcb.1 HLL.2 $$ Hcu HcrevL
+  ihave %Hcle := mvcc.crevUB_lb γ q c cmax Hcb HLL.2 $$ Hcu HcrevL
   have HbL := HwfL.logB
   have Hsrt := HLL.1.1
-  have Hcm : cmax < 2 ^ 63 := by
-    have hr : sint.Z rev < 2 ^ 63 := by word
-    omega
   (try wp_auto)
   iunfold mvcc.ownTree at HtreeL
   icases HtreeL with ⟨%Hsorted, Ht, Hkis⟩
@@ -127,8 +124,12 @@ theorem mvcc.treeIndex.Keep.wp_proof
   icases mvcc.idxKnows_facts γ kn kn.log rfl ilog pend sync.rfrac $$ Hkn HhistL HnevL
     with ⟨%Hfacts, Hkn, HnevL⟩
   obtain ⟨Hcmp, Hcnt', Hwf0, Hlen0, Hcs0⟩ := Hfacts
-  have Hkeep : mvcc.keepOfIs (mvcc.keepFold ∅ rev L) kn.log rev := by
-    intro r
+  have Hkeep : c ≤ sint.Z rev ∧ 0 ≤ sint.Z rev ∧ sint.Z rev < kn.log.length →
+      mvcc.keepOfIs (mvcc.keepFold ∅ rev L) kn.log rev := by
+    intro Hcb' r
+    have Hcm : cmax < 2 ^ 63 := by
+      have hr : sint.Z rev < 2 ^ 63 := by word
+      omega
     rw [mvcc.keepFold_spec (ilog ++ [pend]) HbL HLL.1 rev (by omega) r]
     constructor
     · rintro ⟨k, hk⟩

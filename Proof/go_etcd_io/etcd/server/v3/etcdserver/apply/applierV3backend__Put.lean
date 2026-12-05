@@ -223,7 +223,7 @@ theorem apply.applierV3backend.Put.wp_proof
           log ++ [[txn.putChangeOf o (mvcc.findKey o.key (mvcc.stateAfter log))]] := by
         rw [hp]; unfold mvcc.commitLog; simp
       rw [hcl]
-      icases Hcase with (⟨⟨%Hnp, %Hfk, -⟩, -⟩ | ⟨⟨%Herr, -⟩, #Hresp, Hhdr, #Hlok', Hu⟩)
+      icases Hcase with (⟨⟨%Hnp, %Hfk, -⟩, -⟩ | ⟨⟨%Herr, -⟩, #Hresp, Hhdr, #Hrt, #Hlok', Hu⟩)
       · exfalso
         have := hn Hnp
         simp only [srvApi.stAt] at Hfk
@@ -248,7 +248,7 @@ theorem apply.applierV3backend.Put.wp_proof
         exact ⟨⟨o, hput, Or.inr (Or.inr ⟨hn, rfl⟩)⟩, fun _ _ _ => HFl⟩
       simp only [apply.putAnswerIs, apply.putOutcomeIs, apply.noSpaceErrIs, apply.Outcome.logAfter,
         Bool.false_eq_true, ↓reduceIte, apply.appliedHdr, srvApi.stAt]
-      iframe Hres Hresp Hhdr
+      iframe Hres Hresp Hhdr Hrt
       isplitl []
       · ipureintro; exact ⟨Herr, h2, by omega⟩
       isplitl [Hw' Hbk Hhk Htie Hu Hard HltL]

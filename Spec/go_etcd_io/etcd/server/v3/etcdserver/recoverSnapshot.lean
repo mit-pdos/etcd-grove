@@ -281,7 +281,7 @@ directory of names `γd`: the torn input the directory's handle (at the data dir
 abbrev recoverSnapshot.specT : Prop :=
   ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
     recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
-      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec
 

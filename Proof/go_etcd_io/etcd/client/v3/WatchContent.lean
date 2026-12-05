@@ -261,16 +261,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- A key-value, read-only, as the contract reads it. -/
-theorem kvPtrFixed_facts (p : Loc) (kv : EtcdKv) :
-    mvcc.kvPtrFixed (GF := GF) p kv ⊢
+/-- A received key-value (`v3rpc.watchKvRd`, the reply model's view), read-only, as the contract reads
+it. -/
+theorem watchKvRd_facts (p : Loc) (kv : EtcdKv) :
+    v3rpc.watchKvRd (GF := GF) p kv ⊢
       kvValAt p kv ∗ delKvAt p ∗
       ∃ ks : GoSlice, structFieldRef mvccpb.KeyValue go!"Key" p ↦□ ks ∗ ks ↦*□ kv.key ∗
         structFieldRef mvccpb.KeyValue go!"ModRevision" p ↦□ kv.modRev := by
   iintro H
-  unfold mvcc.kvPtrFixed
-  icases H with ⟨%ks, %vs, %st, %uf, %sc, #Hks, #Hvs, #Hp⟩
-  iStructNamed Hp
+  unfold v3rpc.watchKvRd
+  icases H with ⟨%ks, %vs, #Hk, #Hks, #Hcr, #Hmr, #Hv, #Hval, #Hvs, #Hl⟩
   unfold kvValAt delKvAt
   isplitl []
   · iexists ks, vs
@@ -281,14 +281,30 @@ theorem kvPtrFixed_facts (p : Loc) (kv : EtcdKv) :
   iexists ks
   iframe #
 
-/-- An mvcc event's fields but `PrevKv`, read-only, as the contract reads them (k8s 7f-3b: the
-send loop may have written `PrevKv`). -/
+/-- **A received event's fields but `PrevKv`, read-only** (k8s 7f-3b: the send loop may have written
+`PrevKv` of mvcc's copy; the client reads it on its own, `watchEvRd_pk`). -/
+def evRdK (e : Loc) (ev : mvcc.EvM) : IProp GF :=
+  iprop(∃ k : Loc, ⌜e ≠ null ∧ k ≠ null⌝ ∗ structFieldRef mvccpb.Event go!"Type" e ↦□ mvcc.evType ev ∗
+    structFieldRef mvccpb.Event go!"Kv" e ↦□ k ∗ v3rpc.watchKvRd k ev.kv)
+
+instance evRdK_persistent (e : Loc) (ev : mvcc.EvM) : Persistent (evRdK (GF := GF) e ev) := by
+  unfold evRdK; infer_instance
+
+/-- A received event, as its fields but `PrevKv`. -/
+theorem watchEvRd_evRdK (e : Loc) (ev : mvcc.EvM) : v3rpc.watchEvRd (GF := GF) e ev ⊢ evRdK e ev := by
+  unfold v3rpc.watchEvRd evRdK
+  iintro ⟨%k, %q, %Hn, #Ht, #Hk, -, #Hkv, -⟩
+  iexists k
+  iframe #
+  ipureintro; exact Hn
+
+/-- A received event's fields but `PrevKv`, read-only, as the contract reads them. -/
 theorem evIs_facts (e : Loc) (ev : mvcc.EvM) :
-    mvcc.evRd (GF := GF) e ev ⊢ ∃ kv : Loc, eventAt e (evModelOf ev kv) ∗ mvcc.kvPtrFixed kv ev.kv := by
+    evRdK (GF := GF) e ev ⊢ ∃ kv : Loc, eventAt e (evModelOf ev kv) ∗ v3rpc.watchKvRd kv ev.kv := by
   iintro #H
-  unfold mvcc.evRd
-  icases H with ⟨%p, %st, %uf, %sc, %Hn, -, #Type', #Kv, -, -, #Hkv⟩
-  ihave ⟨-, -, %ks, #Hk, #Hks, #Hmr⟩ := kvPtrFixed_facts p ev.kv $$ Hkv
+  unfold evRdK
+  icases H with ⟨%p, %Hn, #Type', #Kv, #Hkv⟩
+  ihave ⟨-, -, %ks, #Hk, #Hks, #Hmr⟩ := watchKvRd_facts p ev.kv $$ Hkv
   iexists p
   iframe Hkv
   unfold eventAt evModelOf
@@ -296,19 +312,19 @@ theorem evIs_facts (e : Loc) (ev : mvcc.EvM) :
   iframe #
   ipureintro; exact Hn
 
-/-- mvcc events, as their fields but `PrevKv`. -/
+/-- Received events, as their fields but `PrevKv`. -/
 theorem evIss_evRds (ps : List Loc) (evs : List mvcc.EvM) :
-    ([∗list] y ∈ ps.zip evs, mvcc.evIs (GF := GF) y.1 y.2) ⊢
-      [∗list] y ∈ ps.zip evs, mvcc.evRd y.1 y.2 :=
-  BigSepL.bigSepL_mono fun _ => mvcc.evIs_evRd _ _
+    ([∗list] y ∈ ps.zip evs, v3rpc.watchEvRd (GF := GF) y.1 y.2) ⊢
+      [∗list] y ∈ ps.zip evs, evRdK y.1 y.2 :=
+  BigSepL.bigSepL_mono fun _ => watchEvRd_evRdK _ _
 
 /-- **The events of a sent response, as mvcc's** (k8s 7f-3b): events that agree with `evs0` but for
 their previous key-values (`v3rpc.evsSentOk_rd`) read as `evs0`'s fields but `PrevKv`. -/
 theorem evIs_evRd_transfer : ∀ (ps : List Loc) (evs evs0 : List mvcc.EvM),
     (□ ∀ (k : Nat) (ev ev0 : mvcc.EvM), ⌜evs[k]? = some ev⌝ -∗ ⌜evs0[k]? = some ev0⌝ -∗
         ⌜ev.del = ev0.del ∧ ev.kv = ev0.kv⌝) ∗ ⌜evs.length = evs0.length⌝ ∗
-      ([∗list] y ∈ ps.zip evs, mvcc.evIs (GF := GF) y.1 y.2) ⊢
-      [∗list] y ∈ ps.zip evs0, mvcc.evRd y.1 y.2
+      ([∗list] y ∈ ps.zip evs, v3rpc.watchEvRd (GF := GF) y.1 y.2) ⊢
+      [∗list] y ∈ ps.zip evs0, evRdK y.1 y.2
   | [], _, _ => by iintro -; simp only [List.zip_nil_left]; iapply BigSepL.bigSepL_nil.2; iempintro
   | _ :: _, [], [] => by iintro -; simp only [List.zip_nil_right]; iapply BigSepL.bigSepL_nil.2; iempintro
   | _ :: _, [], _ :: _ => by iintro ⟨-, %h, -⟩; simp at h
@@ -320,9 +336,9 @@ theorem evIs_evRd_transfer : ∀ (ps : List Loc) (evs evs0 : List mvcc.EvM),
     ihave %h0 := H $$ %0 %ev %ev0 %rfl %rfl
     iapply (BigSepL.bigSepL_cons).2
     isplitr
-    · ihave #Hr := mvcc.evIs_evRd p ev $$ Hev
-      have hrd : mvcc.evRd (GF := GF) p ev ⊢ mvcc.evRd p ev0 := by
-        unfold mvcc.evRd mvcc.evType; rw [h0.1, h0.2]
+    · ihave #Hr := watchEvRd_evRdK p ev $$ Hev
+      have hrd : evRdK (GF := GF) p ev ⊢ evRdK p ev0 := by
+        unfold evRdK mvcc.evType; rw [h0.1, h0.2]
       iapply hrd $$ Hr
     iapply evIs_evRd_transfer ps evs evs0
     iframe Hl
@@ -332,10 +348,10 @@ theorem evIs_evRd_transfer : ∀ (ps : List Loc) (evs evs0 : List mvcc.EvM),
     ipureintro; simpa using hl
 
 theorem evs_facts_aux : ∀ (ps : List Loc) (evs : List mvcc.EvM), ps.length = evs.length →
-    ([∗list] x ∈ ps.zip evs, mvcc.evRd (GF := GF) x.1 x.2) ⊢
+    ([∗list] x ∈ ps.zip evs, evRdK (GF := GF) x.1 x.2) ⊢
       ∃ kvs : List Loc, ⌜kvs.length = evs.length⌝ ∗
         □ (∀ (k : Nat) (p : Loc) (ev : mvcc.EvM) (kv : Loc), ⌜ps[k]? = some p⌝ → ⌜evs[k]? = some ev⌝ →
-          ⌜kvs[k]? = some kv⌝ → eventAt p (evModelOf ev kv) ∗ mvcc.kvPtrFixed kv ev.kv)
+          ⌜kvs[k]? = some kv⌝ → eventAt p (evModelOf ev kv) ∗ v3rpc.watchKvRd kv ev.kv)
   | [], [], _ => by
     iintro -
     iexists []
@@ -369,11 +385,11 @@ theorem evs_facts_aux : ∀ (ps : List Loc) (evs : List mvcc.EvM), ps.length = e
 /-- **The events of a received response**, as the contract reads them. -/
 theorem evs_eventsAt (sl : GoSlice) (ps : List Loc) (evs : List mvcc.EvM)
     (h : ps.length = evs.length) :
-    sl ↦*□ ps ∗ ([∗list] x ∈ ps.zip evs, mvcc.evRd (GF := GF) x.1 x.2) ⊢
+    sl ↦*□ ps ∗ ([∗list] x ∈ ps.zip evs, evRdK (GF := GF) x.1 x.2) ⊢
       ∃ kvs : List Loc, ⌜kvs.length = evs.length⌝ ∗
         eventsAt sl (List.zipWith evModelOf evs kvs) ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
-          mvcc.kvPtrFixed kv ev.kv) := by
+          v3rpc.watchKvRd kv ev.kv) := by
   iintro ⟨#Hsl, H⟩
   ihave ⟨%kvs, %Hl, #Hr⟩ := evs_facts_aux ps evs h $$ H
   iexists kvs
@@ -441,9 +457,9 @@ theorem getD_prefix {A B : mvcc.Log} (h : A <+: B) (i : Nat) (hi : i < A.length)
 
 /-- **A sent event's `PrevKv` pointer `q`, at the server's level** (persistent; k8s 7f-3c): for
 mvcc's event `ev0` of the watcher `id`, the send loop sent `ev0`, or `ev0` with a previous
-key-value written (`v3rpc.pkWritten`), and `q` is the sent event's (`mvcc.prevKvIs`). -/
+key-value written (`v3rpc.pkWritten`), and `q` is the sent event's (`v3rpc.watchPkRd`). -/
 def pkSent (r : v3rpc.WRun GF) (id : w64) (ev0 : mvcc.EvM) (q : Loc) : IProp GF :=
-  iprop(∃ ev : mvcc.EvM, v3rpc.pkWritten r id ev0 ev ∗ mvcc.prevKvIs q ev.prevKv)
+  iprop(∃ ev : mvcc.EvM, v3rpc.pkWritten r id ev0 ev ∗ v3rpc.watchPkRd q ev.prevKv)
 
 instance pkSent_persistent (r : v3rpc.WRun GF) (id : w64) (ev0 : mvcc.EvM) (q : Loc) :
     Persistent (pkSent (GF := GF) r id ev0 q) := by
@@ -467,7 +483,7 @@ theorem pkSent_logOk (r : v3rpc.WRun GF) (X : w64) (o : OpFull) (L : mvcc.Log) (
   icases Hw with (%Heq | ⟨%kv, %L', %H, #HL', #Hpk'⟩)
   · subst Heq
     rw [hp]
-    iunfold mvcc.prevKvIs at Hq
+    iunfold v3rpc.watchPkRd at Hq
     icases Hq with %Hq
     unfold prevKvLogOk
     split
@@ -496,7 +512,7 @@ theorem pkSent_logOk (r : v3rpc.WRun GF) (X : w64) (o : OpFull) (L : mvcc.Log) (
     · exact v3rpc.stateAt_prefix hc (by omega)
     · exact (v3rpc.stateAt_prefix hc (by omega)).symm
   rw [hev]
-  iunfold mvcc.prevKvIs at Hq
+  iunfold v3rpc.watchPkRd at Hq
   unfold prevKvLogOk
   rw [if_pos Hb]
   iright
@@ -507,20 +523,15 @@ theorem pkSent_logOk (r : v3rpc.WRun GF) (X : w64) (o : OpFull) (L : mvcc.Log) (
   rw [hjn, hst, ← hjn]
   exact hfind (by omega)
 
-/-- An mvcc event's `PrevKv` field, read-only, and its pointer the event's previous key-value. -/
+/-- A received event's `PrevKv` field, read-only, and its pointer the event's previous key-value. -/
 theorem evIs_pk (e : Loc) (ev : mvcc.EvM) :
-    mvcc.evIs (GF := GF) e ev ⊢
-      ∃ q : Loc, structFieldRef mvccpb.Event go!"PrevKv" e ↦□ q ∗ mvcc.prevKvIs q ev.prevKv := by
+    v3rpc.watchEvRd (GF := GF) e ev ⊢
+      ∃ q : Loc, structFieldRef mvccpb.Event go!"PrevKv" e ↦□ q ∗ v3rpc.watchPkRd q ev.prevKv := by
   iintro #H
-  iunfold mvcc.evIs at H
-  icases H with ⟨%p, %q, %st, %uf, %sc, -, #Hev, -, #Hq⟩
-  icases typedPointsto_split _ _ _ $$ Hev with Hev
-  simp only [TypedPointsto.typedPointstoDef]
-  iNamed Hev
+  iunfold v3rpc.watchEvRd at H
+  icases H with ⟨%p, %q, -, -, -, #HPk, -, #Hq⟩
   iexists q
-  iframe PrevKv
-  unfold mvcc.prevKvIs
-  iexact Hq
+  iframe #
 
 /-- The slice `sl` of `*mvccpb.Event` (read-only) holds events whose `PrevKv` fields are `qs`. -/
 def pkQAt (sl : GoSlice) (qs : List Loc) : IProp GF :=
@@ -556,11 +567,11 @@ theorem pkQAt_at (sl : GoSlice) (qs : List Loc) (es : List EvModel) (h : qs.leng
       iapply H $$ %i %p %q %hp %hqs
 
 theorem evs_pk_aux : ∀ (ps : List Loc) (evs : List mvcc.EvM), ps.length = evs.length →
-    ([∗list] x ∈ ps.zip evs, mvcc.evIs (GF := GF) x.1 x.2) ⊢
+    ([∗list] x ∈ ps.zip evs, v3rpc.watchEvRd (GF := GF) x.1 x.2) ⊢
       ∃ qs : List Loc, ⌜qs.length = evs.length⌝ ∗
         □ (∀ (k : Nat) (p : Loc) (ev : mvcc.EvM) (q : Loc), ⌜ps[k]? = some p⌝ → ⌜evs[k]? = some ev⌝ →
           ⌜qs[k]? = some q⌝ →
-          structFieldRef mvccpb.Event go!"PrevKv" p ↦□ q ∗ mvcc.prevKvIs q ev.prevKv)
+          structFieldRef mvccpb.Event go!"PrevKv" p ↦□ q ∗ v3rpc.watchPkRd q ev.prevKv)
   | [], [], _ => by
     iintro -
     iexists []
@@ -594,7 +605,7 @@ sent for mvcc's response `x` (`v3rpc.evsSentOk`), read through their `PrevKv` fi
 `qs`, one per event of `x`, each `pkSent`. -/
 theorem evs_pkSent (r : v3rpc.WRun GF) (x : mvcc.api.WResp) (evs : List mvcc.EvM) (sl : GoSlice)
     (ps : List Loc) (h : ps.length = evs.length) :
-    sl ↦*□ ps ∗ ([∗list] y ∈ ps.zip evs, mvcc.evIs (GF := GF) y.1 y.2) ∗ v3rpc.evsSentOk r x evs ⊢
+    sl ↦*□ ps ∗ ([∗list] y ∈ ps.zip evs, v3rpc.watchEvRd (GF := GF) y.1 y.2) ∗ v3rpc.evsSentOk r x evs ⊢
       ∃ qs : List Loc, ⌜qs.length = x.evs.length⌝ ∗ pkQAt sl qs ∗
         □ (∀ (k : Nat) (ev0 : mvcc.EvM) (q : Loc), ⌜x.evs[k]? = some ev0⌝ → ⌜qs[k]? = some q⌝ →
           pkSent r x.id ev0 q) := by
@@ -756,7 +767,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
     srvWLaws V.W ∗ (⌜x.evs ≠ []⌝ -∗ □ V.W.histLb L) ∗
       (⌜evsOf Dm X = []⌝ ∨ ∃ (L1 : mvcc.Log) (d1 : Nat), □ V.W.histLb L1 ∗
         ⌜evsOf Dm X = mvcc.watchEvents L1 rg lo d1 ∧ lo ≤ d1 ∧ d1 ≤ L1.length⌝) ∗
-      sl ↦*□ ps ∗ ([∗list] y ∈ ps.zip x.evs, mvcc.evRd (GF := GF) y.1 y.2) ⊢
+      sl ↦*□ ps ∗ ([∗list] y ∈ ps.zip x.evs, evRdK (GF := GF) y.1 y.2) ⊢
     |={⊤}=> ∃ es : List EvModel, eventsAt sl es ∗ ⌜es.length = x.evs.length⌝ ∗
       ⌜dispOk P.rev hi ((es.getLast?.map EvModel.rev).getD hi) ⟨es, W64 0, false, false, hdr⟩⌝ ∗
       ⌜(evsOf (Dm ++ [m]) X = [] ∧ (es.getLast?.map EvModel.rev).getD hi = hb) ∨
@@ -767,7 +778,7 @@ theorem dispatch_content (V : WEnv GF) (P : WsPrm GF) (rr : w64) (srr : Bool) (h
       (∃ kvs : List Loc, ⌜es.map EvModel.erasePk = List.zipWith evModelOf x.evs kvs ∧
           kvs.length = x.evs.length⌝ ∗
         □ (∀ (k : Nat) (ev : mvcc.EvM) (kv : Loc), ⌜x.evs[k]? = some ev⌝ → ⌜kvs[k]? = some kv⌝ →
-          mvcc.kvPtrFixed kv ev.kv)) ∗
+          v3rpc.watchKvRd kv ev.kv)) ∗
       eventsPkAt sl es ∗
       □ (∀ (k : Nat) (ev0 : mvcc.EvM) (e : EvModel), ⌜x.evs[k]? = some ev0⌝ → ⌜es[k]? = some e⌝ →
         pkSent r x.id ev0 e.prevKv) := by

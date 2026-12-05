@@ -185,10 +185,16 @@ instance roleGrantPermissionReqIs_persistent (r : Loc) (name : GoString) (w : Op
 
 /-- A response of type `T` returned by an admin method: `nil` if it refused, else a fresh one
 whose `Header` the applier sets (the apply package's `respHdrOk`, whose shape this is); not
-`nil` when it did not refuse (per-type models: a registered reply's `send` needs it). -/
+`nil` when it did not refuse (per-type models: a registered reply's `send` needs it). (#81 R-W D8,
+2026-12-05, ledger of that date) And the fresh literal's three hidden cells, its unknown fields nil
+(`&pb.Auth*Response{}`), so that the applier can put them in protobuf's invariant (`pbMsg`) and
+freeze the reply, which `dispatch`'s deferred `proto.Size` writes (F1). -/
 def respOk (T : Type) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜(err ≠ GoInterface.nil → resp = null) ∧ (err = GoInterface.nil → resp ≠ null)⌝ ∗
-    (⌜resp = null⌝ ∨ ∃ h : Loc, structFieldRef T go!"Header" resp ↦ h))
+    (⌜resp = null⌝ ∨ ∃ (h : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32), structFieldRef T go!"Header" resp ↦ h ∗ structFieldRef T go!"state" resp ↦ st ∗
+      structFieldRef T go!"sizeCache" resp ↦ sc ∗
+      structFieldRef T go!"unknownFields" resp ↦ (slice.nil : GoSlice)))
 
 end defs
 

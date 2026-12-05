@@ -127,7 +127,7 @@ deleted) in both cases of the crash contract's core. Proved: `bootstrapBackend.w
 abbrev bootstrapBackend.specRestartT : Prop :=
   ∀ (γd : GName) (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF),
     bootstrapBackend.specRestartAt (GF := GF) (hG := hG) false walFilesRT
-      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec
 

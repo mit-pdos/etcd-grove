@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.RangeResponse).PbModelUnmarshal(b)` (#37 S4.3, by the S4.1 recipe; `proto.Unmarshal`): on an owned message in any
 state, the reset and the decode at depth 10000; the decoded content (`rangeRespDecodeC`), owned with its
-sub-messages frozen (`rangeRespOwnC`), or a parse error, the message owned in some state. Lean-first.
+sub-messages frozen and its `Kvs` slice whole (`rangeRespDecC`), or a parse error, the message owned in some state. Lean-first.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev RangeResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           rangeRespAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ rangeRespOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ rangeRespDecC l c }}
 
 end spec
 

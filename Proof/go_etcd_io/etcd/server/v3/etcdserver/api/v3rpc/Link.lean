@@ -226,7 +226,7 @@ namespace v3rpc
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3 _root_.Perennial.go_etcd_io.etcd.pkg.v3
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -449,7 +449,7 @@ end links
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -539,7 +539,7 @@ theorem wp_membersToProtoMembers :
     EtcdGrove.v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.membersToProtoMembers.wp_proof
 
-theorem ClusterServer.wp_MemberAdd :
+theorem ClusterServer.wp_MemberAdd [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberAdd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberAdd.wp_proof EtcdServer.wp_AddMember types.wp_NewURLs ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -547,7 +547,7 @@ theorem ClusterServer.wp_MemberList :
     EtcdGrove.v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberList.wp_proof EtcdServer.wp_MemberList ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberPromote :
+theorem ClusterServer.wp_MemberPromote [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberPromote.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberPromote.wp_proof EtcdServer.wp_PromoteMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
@@ -555,7 +555,7 @@ theorem ClusterServer.wp_MemberRemove :
     EtcdGrove.v3rpc.ClusterServer.MemberRemove.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberRemove.wp_proof EtcdServer.wp_RemoveMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 
-theorem ClusterServer.wp_MemberUpdate :
+theorem ClusterServer.wp_MemberUpdate [HasExt reflectExt] :
     EtcdGrove.v3rpc.ClusterServer.MemberUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.ClusterServer.MemberUpdate.wp_proof EtcdServer.wp_UpdateMember ClusterServer.wp_header wp_membersToProtoMembers wp_togRPCError
 

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest__PbMo
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGetRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthUserGetReqC_ownedOk_linked : PbOwnedOk (pbAuthUserGetReqC (GF := G
     AuthUserGetRequest.PbModelIsInit.wp_proof AuthUserGetRequest.PbModelIsNil.wp_proof AuthUserGetRequest.wp_PbModelUnmarshal
     AuthUserGetRequest.PbModelReset.wp_proof
 
+theorem AuthUserGetRequest.wp_PbModelAppendFail : AuthUserGetRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthUserGetRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthUserGetRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthUserGetReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthUserGetReqC (GF := GF)) pbAuthUserGetReqO :=
+  pbAuthUserGetReqC_marshalFailOk AuthUserGetRequest.wp_PbModelSize AuthUserGetRequest.wp_PbModelAppendFail
+    AuthUserGetRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserGetReqC_codecOk_linked
 #print axioms pbAuthUserGetReqC_ownedOk_linked
+#print axioms pbAuthUserGetReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

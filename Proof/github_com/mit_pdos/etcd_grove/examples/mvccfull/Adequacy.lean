@@ -73,6 +73,7 @@ public import Proof.runtime.Threads
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.TopLevelDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.InitLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.FileNames
+public import Net.Statement.DistCrashAdequacy
 
 @[expose] public section
 
@@ -119,11 +120,12 @@ instance mvccfullGF_gooseGpreS : GooseGpreS mvccfullGF where
 
 /-! ## The closed theorem -/
 
-/-- The IDs the program's packages register (auth's, the lessor's, the backend's and mvcc's metric
+/-- The IDs the program's packages register (auth's, membership's (since msm-noax: schema imports it), the lessor's, the backend's and mvcc's metric
 names' label-free descriptor IDs, in `regQs`' order; computed with cespare/xxhash v2.3.0, and checked by
 the kernel in `mvccfull_regQsOk`). -/
 def mvccfullRegKeys : List w64 :=
-  [0x12ecdedc778f3f77, 0x79b607416929bc6b, 0xb617c6d2d636f8d3, 0x8cdefdfd7fbe0f89,
+  [0x12ecdedc778f3f77, 0x6ac118629bed5903, 0x4aa04489ac2b734b, 0x4ab58b8498228b63,
+   0x79b607416929bc6b, 0xb617c6d2d636f8d3, 0x8cdefdfd7fbe0f89,
    0x4d5dbff2abdff296, 0x7d293418f489e89, 0x1cf0310f1f3cbc4d, 0xaf13cf18762e0410,
    0xab20cb33e635a4d3, 0x4ea7aecf35604fe8, 0xdfccb0d5dbf98fee, 0x1329a594e50076ed,
    0xe21d9196734675f, 0x4f14727af435217b, 0x93f9374046090575, 0x1f18f72ac56b959b,
@@ -156,7 +158,8 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
     (Hthreads : σ.threads = 1)
@@ -171,16 +174,17 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
     (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) ⟨trivial, trivial, trivial, trivial⟩
     ⟨trivial, Hfs, trivial, trivial⟩
     ?_ n κs t2 σ2 Hsteps (Nat.lt_succ_self n) Hthreads
-  intro hG HN HT HL HE
-  obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG HN HT HL
+  obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   subst Hlctx
   subst HL
-  letI : HeapGS .hasLC mvccfullGF := ⟨G, ⟨fl, σ.goState.goLctx, ev, nh, gs, th, cr⟩⟩
+  letI : HeapGS .hasLC mvccfullGF := ⟨G, ⟨fl, σ.goState.goLctx, nh, gs, th, cr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   haveI : ThreadBoundLe mvccfullGF (2 ^ 28) := ⟨by rw [HT]; omega⟩
   haveI : ReceiptBoundLe mvccfullGF (2 ^ 48) := ⟨by rw [HN]; omega⟩
   iintro - Hl Hgs Htok
+  icases Net.localStart_fsEnv σ.world $$ Hl with ⟨%HE, Hl⟩
   ihave #Hvoff : ⌜EtcdVerifyOff⌝ $$ []
   · ipureintro; exact etcdVerifyOff_of_env ((congrFun HE _).trans HEnv)
   -- (prom-registry, route (b)) the run's registration rights: a fresh ghost map of its packages' IDs,
@@ -191,7 +195,7 @@ theorem mvccfull_adequate_below [lctx : GoLocalContext] [sem : go.Semantics]
   have Hst : extsLocalStart (GF := mvccfullGF) σ.world ⊢
       Fs.osStart (Fs.gooseOsGS (L := (inferInstance : HeapGS .hasLC mvccfullGF).goose_localGS))
         (extLocal Fs.fsExt σ.world) :=
-    sep_elim_right.trans sep_elim_left
+    sep_elim_right.trans (sep_elim_left.trans sep_elim_right)
   ihave Hown := (ownInitializing_of_empty
     (github_com.mit_pdos.etcd_grove.examples.mvccfull.getIsPkgInit (GF := mvccfullGF))) $$ Hgs
   iapply start_rootClaim (extLocal Fs.fsExt σ.world) Hfs r j0 Hr _ _ $$ [Hl]
@@ -219,7 +223,8 @@ theorem mvccfull_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
     (Hfs : Fs.FsInit (extLocal Fs.fsExt σ.world))
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"") (Hbinlog : σ.env go!"GRPC_BINARY_LOG_FILTER" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
+    (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots)
     (Hthreads : σ.threads = 1)

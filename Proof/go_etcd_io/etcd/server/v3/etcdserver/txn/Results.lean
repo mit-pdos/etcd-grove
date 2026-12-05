@@ -60,7 +60,7 @@ Every function of `put.go` and `delete.go` has a `Spec`/`Proof` pair and a linke
 -/
 
 section unit1
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -100,7 +100,7 @@ Every function of `range.go` has a `Spec`/`Proof` pair and a linked result (`Lin
 -/
 
 section unit2
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -176,7 +176,7 @@ pair and a linked result (`Link.lean`).
 -/
 
 section unit3
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -255,7 +255,7 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
   iexists σr
   isplitr
   · ipureintro; exact Hσr
-  icases Hout with (⟨%Hn, Herr, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, Hknown, Hu, HPP⟩)
+  icases Hout with (⟨%Hn, Herr, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, -, Hknown, Hu, HPP⟩)
   · ileft; iframe Herr HPre HQr Hu; ipureintro; exact ⟨Hn.1, Hn.2.1, Hn.2.2.1⟩
   · iright
     obtain ⟨h1, h2, h3⟩ := srvRunTxn_runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t hst

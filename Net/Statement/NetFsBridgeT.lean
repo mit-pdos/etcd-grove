@@ -92,7 +92,7 @@ theorem nodeWp_of_stableBootT [lctx : GoLocalContext] [G : GooseGlobalGS .hasLC 
   iintro HP %L
   unfold nodeWpBody
   rw [hf.2.1]
-  iintro %hTb %hL %_ Hls Hgs Htok
+  iintro %hTb %hL Hls Hgs Htok
   imod fsStartRes_of_localStart L σ.world hfs $$ Hls with Hr
   iapply H L (hL.trans hf.1) (Nat.le_of_eq hTb) $$ HP Hr Hgs Htok
 
@@ -108,7 +108,7 @@ theorem nodeStart_of_crashBootT [lctx : GoLocalContext] [G : GooseGlobalGS .hasL
       nodeStart T' m.2 (crashPreT T crashing i) := by
   unfold nodeStart
   rw [hf.2.1]
-  iintro H %L %_ %hL %_ Hls Hgs
+  iintro H %L %_ %hL Hls Hgs
   imod fsStartRes_of_localStart L m.2.world hfs $$ Hls with Hr
   imod H $$ %hfs %L %(hL.trans hf.1) Hr Hgs with HQL
   imodintro
@@ -176,7 +176,7 @@ theorem robust_of_netFsBootT [lctx : GoLocalContext] (addrs : List GoString)
       exact nodeWp_of_stableBootT threads m.1 m.2 (Ps k) (hfresh m (hfst k m hm))
         (hfs m (hfst k m hm)) (HPs k m hm)
   · -- every generation of a crashing machine: its WP, and its next precondition
-    intro hG _ hT k e' σ' Hes Hlctx _
+    intro hG _ hT k e' σ' Hes Hlctx
     obtain ⟨G, L⟩ := hG
     have hL : L.goose_go_local_context = lctx :=
       Hlctx.trans (hfresh (e', σ') (hfc k _ Hes)).1

@@ -86,25 +86,27 @@ def codecPart (J : models_lab.jsoncodec.JsonCodec GF) : models_lab.jsoncodec.Jso
   enc v Ψ := iprop(⌜marshalsByCodec v⌝ ∗ J.enc v Ψ)
   dec bs ptr Ψ := iprop(⌜unmarshalsByCodec ptr⌝ ∗ J.dec bs ptr Ψ)
 
-/-- A value the dispatch sends to the codec: `marshalVia` is the codec's route. -/
+/-- A value the dispatch sends to the codec (no `JSONModelMarshal*`, and no slice route:
+`marshalElemsNone`): `marshalVia` is the codec's route. -/
 theorem marshalVia_codec (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
-    (v : GoInterface) (h : marshalsByCodec v) :
+    (v : GoInterface) (h : marshalsByCodec v) (hn : marshalElemsNone (GF := GF) v) :
     codecRoute J F ⊢ marshalVia J F v := by
   rcases v with ii | _
   · obtain ⟨h1, h2⟩ := h
     simp only [marshalVia, h1, h2, Bool.false_eq_true, ↓reduceIte]
-    iintro H; iexact H
+    iintro H; ileft; iframe H; ipureintro; exact hn
   · simp only [marshalVia]
     iintro H; iexact H
 
-/-- A pointer the dispatch sends to the codec: `unmarshalVia` is the codec's route. -/
+/-- A pointer the dispatch sends to the codec (no `JSONModelUnmarshal`, and no element route:
+`elemsNone`): `unmarshalVia` is the codec's route. -/
 theorem unmarshalVia_codec (J : models_lab.jsoncodec.JsonCodec GF) (F : List w8 → Bool → w64 × w64)
-    (ptr : GoInterface) (h : unmarshalsByCodec ptr) :
+    (ptr : GoInterface) (h : unmarshalsByCodec ptr) (hn : elemsNone (GF := GF) ptr) :
     codecRoute J F ⊢ unmarshalVia J F ptr := by
   rcases ptr with ii | _
   · simp only [unmarshalsByCodec] at h
     simp only [unmarshalVia, h, Bool.false_eq_true, ↓reduceIte]
-    iintro H; iexact H
+    iintro H; iframe H; ipureintro; exact hn
   · simp only [unmarshalVia]
     iintro H; iexact H
 
@@ -218,17 +220,6 @@ theorem kitCodecOk_scan (F : List w8 → Bool → w64 × w64) :
   iintro #H
   icases H with ⟨-, ⟨-, -, Hs⟩, -⟩
   iexact Hs
-
-/-- The codec's route at `codecPart jc`, from the driver's facts and the codec registered. -/
-theorem kitCodecOk_route (F : List w8 → Bool → w64 × w64) :
-    codecSet (GF := GF) ∗ kitCodecOk F ⊢ codecRoute (codecPart jc) F := by
-  unfold kitCodecOk codecRoute codecSet
-  iintro ⟨#Hset, #Hk⟩
-  icases Hk with ⟨-, Hc, -⟩
-  iexists (kitFn go!"jsonMarshal"), (kitFn go!"jsonUnmarshal")
-  isplitr
-  · iexact Hset
-  iexact Hc
 
 /-- `Unmarshal` into a `*T`, `T` a driver type with `JSONModelUnmarshal`, from the driver's facts. -/
 theorem kitCodecOk_unmarshalVia (F : List w8 → Bool → w64 × w64) (T : go.GoType) (l : Loc)

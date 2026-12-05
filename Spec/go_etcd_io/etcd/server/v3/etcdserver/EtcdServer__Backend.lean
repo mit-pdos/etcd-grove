@@ -26,11 +26,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 its persistent facts (`srvBeRO`; D22 receiver epochs, S7b: nothing about which backend is current
 once `RUnlock` returns, `applySnapshot` may swap it then). -/
 abbrev EtcdServer.Backend.spec : Prop :=
-  ∀ (s : Loc) (γbe : GName),
+  ∀ (s : Loc) (γbe γlv : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvBemuReaderAt s γbe }}
+      srvBemuReaderAt s γbe γlv }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Backend")) (Val #()))
-  {{ (b : GoInterface), RET #b; srvBemuReaderAt s γbe ∗
+  {{ (b : GoInterface), RET #b; srvBemuReaderAt s γbe γlv ∗
       ∃ d : mvcc.KBReal, ⌜b = srvBeIface d.be⌝ ∗ srvBeRO d }}
 
 end spec

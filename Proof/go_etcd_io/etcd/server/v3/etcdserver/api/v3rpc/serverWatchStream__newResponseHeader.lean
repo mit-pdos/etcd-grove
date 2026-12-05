@@ -4,6 +4,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__newResponseHeader
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 
 @[expose] public section
 
@@ -45,19 +46,12 @@ theorem v3rpc.serverWatchStream.newResponseHeader.wp_proof :
   wp_apply HL as %l _
   irename «$r0» => Hh
   generalize «$r0_ptr» = h at *
-  ihave %Hhn := typedPointsto_not_null _ _ _ $$ Hh
-  iStructNamed Hh
-  ipersist ClusterId
-  ipersist MemberId
-  ipersist Revision
-  ipersist RaftTerm
-  ipersist LeaderId
+  imod EtcdPb.hdrRoC_intro h _ rfl ⊤ $$ Hh with #Hh
   imodintro
   iapply HΦ
-  iexists t, l
-  iunfold hdrFull
-  iframe #
-  ipureintro; exact Hhn
+  iexists t, l, _
+  iframe Hh
+  ipureintro; exact ⟨rfl, rfl⟩
 
 end proof
 

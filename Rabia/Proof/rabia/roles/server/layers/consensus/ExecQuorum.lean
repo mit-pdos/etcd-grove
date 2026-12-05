@@ -29,16 +29,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable {cf : RCfg}
 variable [package_sem : rabia.roles.server.layers.consensus.Assumptions] [π : NetProtoGS]
 
-instance factJust_persistent (γ : Names) (key : FKey) (val : FVal) :
-    Persistent (factJust (GF := GF) γ key val) := by
-  unfold factJust; infer_instance
-
-instance nextJust_persistent (γ : Names) (k t : Nat) (pv : PrivSt) :
-    Persistent (nextJust (GF := GF) γ k t pv) := by
-  unfold nextJust; split
-  · infer_instance
-  · split <;> infer_instance
-
 instance frozenVals_persistent (γl : SrvNames) (γc : ConsNames) (t ρ : Nat) (vs : List Nat) :
     Persistent (frozenVals (GF := GF) cf γl γc t ρ vs) := by
   unfold frozenVals; infer_instance

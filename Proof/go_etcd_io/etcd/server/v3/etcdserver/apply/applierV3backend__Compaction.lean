@@ -162,7 +162,24 @@ theorem apply.applierV3backend.Compaction.wp_proof
       as %rr %rerr ⟨Hmr, %Hrrn, %σr, ⟨-, Hw⟩, Hrout, -⟩
     · iframe #
     ihave ⟨%rv0, Hrr⟩ := rangeOutcomeC_res rr rerr σr.log _ σr.crev _ _ _ _ rfl (Hrrn rfl) $$ Hrout
+    iapply wp_fupd
     wp_auto
+    -- both literals' hidden cells into protobuf's invariant (#81 R-W D7, F1)
+    ihave %Hhdrn := typedPointsto_not_null _ _ _ $$ «$r0»
+    iStructNamedPrefix Hresp0 "R"
+    iStructNamedPrefix «$r0» "H"
+    ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.CompactionResponse _ _ _ _ [] _ (ufWire_nil _)
+      $$ [Rstate RsizeCache RunknownFields Hu1] with #Hpb1
+    · iframe
+    imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+      $$ [Hstate HsizeCache HunknownFields Hu2] with #Hpb2
+    · iframe
+    ipersist RHeader
+    imodintro
     iapply HΦ
     iunfold apply.applyTok
     iframe Hmr
@@ -174,7 +191,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
     · ileft; iexact HPost
     isplitl [Hopen Hcro]
     · iunfold apply.cmpOwn; iframe
-    isplitl [Hresp0 «$r0» Htrc]
+    isplitl [HClusterId HMemberId HRaftTerm HLeaderId HRevision Htrc]
     · simp only [apply.cmpAnswerIs, apply.chainCompacts, ↓reduceIte]
       ileft
       isplitr
@@ -184,9 +201,14 @@ theorem apply.applierV3backend.Compaction.wp_proof
         isplitr
         · ipureintro; exact Hrespn
         iexists _
-        iframe Hresp0
-        iexists _
-        iframe «$r0»
+        iframe RHeader Hpb1 Hpb2
+        isplitr
+        · ipureintro; exact Hhdrn
+        isplitl [HClusterId HMemberId HRaftTerm HLeaderId]
+        · iunfold apply.hdrFields
+          iexists _, _, _, _
+          iframe
+        iexists _; iexact HRevision
       · iunfold apply.traceRes; iright; iexists false; iexact Htrc
     · iunfold apply.cmpChan; iintro -; iexact Hch
   · -- `ErrCompacted`: no response, no trace

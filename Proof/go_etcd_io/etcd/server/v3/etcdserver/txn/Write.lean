@@ -191,7 +191,7 @@ def prevKvIs (r : Loc) (st : List EtcdKv) (k : GoString) : IProp GF :=
 theorem kvPtrIs_kvIs (p : Loc) (kv : EtcdKv) : kvPtrIs (GF := GF) true p kv ⊢ |==> kvIs p kv := by
   unfold kvPtrIs kvIs
   simp only [↓reduceIte]
-  iintro ⟨%ks, %st, %uf, %sc, #Hk, %vs, #Hv, Hp⟩
+  iintro ⟨%ks, %st, %sc, #Hk, %vs, #Hv, Hp⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hp with ⟨Hp, %Hnn⟩
   ipersist Hp
   iStructNamed Hp
@@ -204,7 +204,7 @@ theorem kvPtrIs_kvIs (p : Loc) (kv : EtcdKv) : kvPtrIs (GF := GF) true p kv ⊢ 
 theorem kvPtrIs_not_null (full : Bool) (p : Loc) (kv : EtcdKv) :
     kvPtrIs (GF := GF) full p kv ⊢ ⌜p ≠ null⌝ := by
   unfold kvPtrIs
-  iintro ⟨%ks, %st, %uf, %sc, -, H⟩
+  iintro ⟨%ks, %st, %sc, -, H⟩
   cases full
   · simp only [Bool.false_eq_true, ↓reduceIte]
     iapply typedPointsto_not_null $$ H

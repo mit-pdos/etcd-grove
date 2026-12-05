@@ -29,6 +29,7 @@ without a file has its removal fact `Rm`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootSnapCarve
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CrashTakeNamed
 import all Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 
 @[expose] public section
@@ -646,9 +647,17 @@ coordinator's option (a), 2026-11-25); T7's obligation that the crash kept the d
 same directory `J` in the crashed tree, `lookupH R V' sd = some (.dir J)`, which Go provides by
 `TouchDirAll`'s syncs of the parents of `member` and `snap`, F-N2); the old generation's view of the roots
 and the file system's restart resources (`crashRest`, whose taken files `D` are not named at `J`'s
-snapshot names); and the new generation's right on the directory (`snap.snapDirOwn`) and its fresh claim
-on every index's name (`snapSlot`, nothing logged). Gives the new generation's invariant with its crash
-token, at `img'` and `Rm'`, and the restart resources with the kept files `D'` taken. -/
+snapshot names); and the new generation's right on the directory at its fresh claim (`snap.snapDirOwnRaw`,
+nothing logged; F1, 2026-12-04, etcd-grove-03's OK on #50 7402458574: the law gives `snap.snapDirOwn`'s
+no-directory fact itself, from the old generation's claim and the crash) and its fresh claim on every index's
+name (`snapSlot`, nothing logged). Gives the new generation's invariant with its crash
+token, at `img'` and `Rm'`, and the restart resources with the kept files `D'` taken. (F1 option 2, 2026-12-04, #50
+7422122844, approved by coordinator-E 7420468359 and etcd-grove-03 7422252074) The new invariant is allocated pinned
+(its arm the pin's half at the fresh claim's history), and the law also gives the restart's prefix handle
+(`snapDirPre`: the pin's other half and the prefix's token), for `bootstrapSnapshot`'s restart arm to clean the
+directory with; the old invariant's arm is ignored (a crash during a prefix is a crash). (F1 option 2, phase B,
+2026-12-04, ledger) The prefix's handle holds the leftover probe file (`snapTouchOwn`): a file the crashed tree names
+at `J`'s `.touch` (none of the taken files `D`) is taken from `crashRest` whole (`trFile`). -/
 abbrev snapDir_crash.law : Prop :=
   ∀ (L L' : GooseLocalGS GF) (c : FsCtx GF) (c' : FsCtx GF)
     (Q : OsState → OsState → Prop) (tt : Bool) (V' : Hist)
@@ -657,6 +666,7 @@ abbrev snapDir_crash.law : Prop :=
     theFs GF = some c → theFs GF = some c' →
     V'.2 = [] → lookupH R V' sd = some (.dir J) →
     (∀ x ∈ D, ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x)) →
+    (∀ x ∈ D, V'.now.entry J go!".touch" ≠ some (.file x)) →
     ⊢ £ 1 -∗ snapDirKeep (hG := ⟨G, atC L⟩) sd γd img Rm -∗ crashed (hC := (atC L).goose_crashGS) -∗
       □ (∀ j, Rm j -∗ Rm' j) -∗ □ (∀ j Dt, img j Dt -∗ img' j Dt) -∗
       snapDirKept (hG := ⟨G, atC L⟩) R V' sd -∗
@@ -664,21 +674,58 @@ abbrev snapDir_crash.law : Prop :=
        letI := FsCtx.has c
        iprop(osSharedInv (L := atC L) R ∗
         crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) D tt V')) -∗
-      snap.snapDirOwn (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) -∗
+      snap.snapDirOwnRaw (hG := ⟨G, atC L'⟩) sd J V' -∗
       ([∗list] i ∈ snap.allW64, snapSlot (hG := ⟨G, atC L'⟩) sd J V' i) ={⊤}=∗
       ∃ D' : List Ino, snapDirKeep (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
+        snapDirPre (hG := ⟨G, atC L'⟩) sd γd img' Rm' ∗
         (letI := FsCtx.S c; letI := FsCtx.ok c
          letI := FsCtx.has c
          crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) (D' ++ D) tt V')
+
+/-- **A file a crash kept is held whole once taken** (`storage/wal/Crash.lean`'s `osFileStart_trFile`, restated here
+to keep the WAL's crash module out of this one's imports). -/
+theorem osFileStart_trFile' [S : ExtSemantics fsExt] [ok : FsSemOk] [has : HasExt fsExt]
+    (L : GooseLocalGS GF) (i : Ino) (f : Fs.OsFile) :
+    osFileStart (L := L) i f ⊢ trFile (hG := ⟨G, L⟩) i False := by
+  unfold osFileStart trFile
+  iintro ⟨Hm, Hb⟩
+  iexists initMeta f, f.contents.map durB
+  iframe Hm Hb
+  isplitl []
+  · unfold mcellsAny
+    exact BigSepM.bigSepM_empty.2
+  ipureintro
+  refine ⟨by simp [initMeta, contents_length], fun h => h.elim, rfl, rfl, Nat.le_refl _,
+    ⟨pageEnd f.size, rfl, le_pageEnd _⟩, fun h => h.elim⟩
 
 /-- `snapSaved` is a ghost-map element of the global names: the same at every generation. -/
 theorem snapSaved_gen (L L' : GooseLocalGS GF) (γd : GName) (i : w64) :
     snapSaved (hG := ⟨G, L⟩) γd i ⊢ snapSaved (hG := ⟨G, L'⟩) γd i := by
   unfold snapSaved; exact .rfl
 
+/-- A generation's claim on the names `N` (nothing logged): every crash leaves each of them as the tree has it. -/
+theorem namesOf_nil_valAfterN (V : Hist) (hV : V.2 = []) (j : Ino) (N : NameSet) (b : GoString) (hb : N.Mem b)
+    (K : Nat → Prop) : (namesOf V j N).valAfter j K b = V.now.entry j b := by
+  obtain ⟨m, l⟩ := V
+  simp only at hV
+  subst hV
+  unfold NamesH.valAfter namesOf
+  simp only [List.length_nil, List.range_zero, List.filterMap_nil, List.filter_nil,
+    List.getLast?_nil]
+  rw [restrictN_lookup _ _ _ hb, entsOf_lookup]
+  rfl
+
+/-- The file system's shared invariant is outside the snapshot directory's: its steps can be taken with the
+latter open. -/
+theorem osShN_snapDirN : (↑osShN : CoPset) ⊆ ⊤ \ ↑snapDirN := by
+  unfold osShN snapDirN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot (by decide : "osfsShared" ≠ "rafthttp_snap_dir") p ⟨hp, h'⟩⟩
+
 theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   classical
-  intro L L' c c' Q tt V' D R J sd γd img img' Rm Rm' hfs hfs' hV hJ hD
+  intro L L' c c' Q tt V' D R J sd γd img img' Rm Rm' hfs hfs' hV hJ hD hDt
   obtain ⟨S, ok, has, ne⟩ := c
   obtain ⟨S', ok', has', ne'⟩ := c'
   have hS : S' = S := has'.sem_eq.symm.trans has.sem_eq
@@ -715,20 +762,97 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   iintro Hlc Hkeep #Hcrd #Hrm #Himg #Hk ⟨#Hsh, Hcr⟩ Hown Hslots
   -- the crashed tree's names are unique (a file is named once)
   imod crashRest_treeWf' Q (atC L) (atC L') D tt V' R ⊤ CoPset.subseteq_top $$ Hsh Hcr with ⟨%hwf, Hcr⟩
+  -- (F1) the new generation's right, its parts out
+  irevert Hown
+  unfold snap.snapDirOwnRaw
+  rw [onFs_some hfs']
+  iintro ⟨%R1, %q1, %qc1, #Hosi1, #Hsh1, Hp1, Hc1, Hn1⟩
   -- the old invariant: its contents out, closed with the crash token
   unfold snapDirKeep
-  icases Hkeep with ⟨%γk, #Hinv, Htok⟩
+  icases Hkeep with ⟨%γk, %γl, %γh, #Hinv, Htok⟩
   iinv Hinv with Hi Hclose
-  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, atC L⟩) sd γd γk img Rm)) $$ Hlc Hi with Hi
+  imod (lc_fupd_elim_later (P := snapDirInvK (hG := ⟨G, atC L⟩) sd γd γk γl γh img Rm)) $$ Hlc Hi with Hi
   iunfold snapDirInvK at Hi
-  icases Hi with ⟨Hown0, Hb⟩
+  icases Hi with ⟨⟨%J0, %h0, Hown0, Harm0⟩, Hb⟩
+  -- (F1) the old generation's right: the crash leaves no name of its claim but `.touch` a directory
+  irevert Hown0
+  unfold snap.snapDirOwnAt
+  rw [onFs_some hfs]
+  iintro ⟨%sd0, %R0, %q0, %qc0, %n0, %hp0, #Hosi0, #Hsh0, Hp0, Hc0, Hn0, #Hlb0, %hnd0, %hsh0⟩
+  have hsd0 : sd0 = sd := by
+    have h0' := congrFun hp0 0
+    unfold snap.snapDBPath at h0'
+    exact (List.append_cancel_right h0').symm
+  subst sd0
+  imod crashRest_roots Q (atC L) (atC L') D tt V' R R0 (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hsh0 Hcr
+    with ⟨%hR0, Hcr⟩
+  subst R0
+  irevert Hp0
+  rw [← Qp.half_add_half q0]
+  iintro Hp0
+  icases (osPathS_frac (L := atC L) R sd q0.half q0.half J0).1 $$ Hp0 with ⟨Hp0, Hp0'⟩
+  ihave #Hk' := Hk
+  iunfold snapDirKeptF at Hk'
+  ihave %hJ0 := Hk' $$ Hp0'
+  have hJJ : J0 = J := by rw [hJ] at hJ0; injection hJ0 with h; injection h with h; exact h.symm
+  subst J0
+  imod crashRest_region' Q (atC L) (atC L') D tt V' R [((J, .except snap.snapDirNames, h0), DFrac.own 1)] n0
+    (⊤ \ ↑snapDirN) osShN_snapDirN $$ Hsh Hcr [Hn0] Hlb0 with ⟨%hrc, Hcr, Hcl⟩
+  · unfold osClaims; iapply BigSepL.bigSepL_singleton.2; iexact Hn0
+  unfold osClaims
+  icases BigSepL.bigSepL_singleton.1 $$ Hcl with Hn0
+  have hnodir : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → b ≠ go!".touch" →
+      ∀ J' : Ino, V'.now.entry J b ≠ some (.dir J') := by
+    intro b hb ht J'
+    obtain ⟨K, -, hK, hv⟩ := hrc
+    have hmem : ((J, .except snap.snapDirNames, h0) : Claim) ∈ [((J, .except snap.snapDirNames, h0), DFrac.own 1)].map (·.1) := by
+      simp
+    rw [hv _ hmem b hb]
+    exact hnd0 b hb ht K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) J'
+  -- (F1, the name-length fact) the crash leaves no name of the claim longer than 255 bytes holding anything
+  have hshort : ∀ (b : GoString), (NameSet.except snap.snapDirNames).Mem b → V'.now.entry J b ≠ none →
+      b.length ≤ 255 := by
+    intro b hb hne
+    obtain ⟨K, -, hK, hv⟩ := hrc
+    have hmem : ((J, .except snap.snapDirNames, h0) : Claim) ∈ [((J, .except snap.snapDirNames, h0), DFrac.own 1)].map (·.1) := by
+      simp
+    rw [hv _ hmem b hb] at hne
+    exact hsh0 b hb K (fun xe hxe hlt => hK _ hmem xe.1 xe.2.1 xe.2.2 hxe hlt) hne
+  ihave Hown0 : snap.snapDirOwnAt (hG := ⟨G, atC L⟩) (snap.snapDBPath sd) J h0 $$ [Hp0 Hc0 Hn0]
+  · iunfold snap.snapDirOwnAt
+    rw [onFs_some hfs]
+    iexists sd, R, q0.half, qc0, n0
+    isplitr; · ipureintro; rfl
+    isplitr; · iexact Hosi0
+    isplitr; · iexact Hsh0
+    iframe Hp0 Hc0 Hn0 Hlb0
+    ipureintro; exact ⟨hnd0, hsh0⟩
+  -- (F1) the new generation's right, with the fact at `n = 0` (its claim has nothing logged)
+  imod osCommitLb_zero (L := atC L') with #H0
+  ihave Hown : snap.snapDirOwnAt (hG := ⟨G, atC L'⟩) (snap.snapDBPath sd) J
+      (namesOf V' J (.except snap.snapDirNames)) $$ [Hp1 Hc1 Hn1]
+  · iunfold snap.snapDirOwnAt
+    rw [onFs_some hfs']
+    iexists sd, R1, q1, qc1, 0
+    isplitr; · ipureintro; rfl
+    isplitr; · iexact Hosi1
+    isplitr; · iexact Hsh1
+    iframe Hp1 Hc1 Hn1 H0
+    ipureintro
+    refine ⟨fun b hb ht K _ J' h => ?_, fun b hb K _ hne => ?_⟩
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at h
+      exact hnodir b hb ht J' h
+    · rw [namesOf_nil_valAfterN V' hV J _ b hb K] at hne
+      exact hshort b hb hne
   icases Hb with (Hb | ⟨-, Ht⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htok Ht
-  imod Hclose $$ [Hown0 Htok] with -
+  imod Hclose $$ [Hown0 Harm0 Htok] with -
   · inext
     iunfold snapDirInvK
-    iframe Hown0
+    isplitl [Hown0 Harm0]
+    · iexists J, h0
+      iframe Hown0 Harm0
     iright
     iframe Hcrd Htok
   iunfold snapDirBody at Hb
@@ -744,8 +868,58 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
   · iframe HM HF
   ihave Hall := BigSepL.bigSepL_sep_eqv_symm.1 $$ [Hold Hslots]
   · iframe Hold Hslots
-  imod loop Q (atC L) (atC L') tt V' hV R J sd img E M F hMF hJ hwf.2.2.2.2 snap.allW64 D
-    bootSnap.allW64_nodup (fun x hx i _ => hD x hx i) $$ Hk Hsh Hcr [Hall] with ⟨%D', Hcr, Hnew⟩
+  -- (phase B) the leftover probe file: taken from `crashRest`, whole
+  have hcurT : (namesOf V' J (.except snap.snapDirNames)).cur !! go!".touch" = V'.now.entry J go!".touch" := by
+    unfold namesOf
+    simp only
+    rw [restrictN_lookup _ _ _ (show (NameSet.except snap.snapDirNames).Mem go!".touch" from
+      fun hm => bootSnap.touch_not_snapName _ hm rfl), entsOf_lookup]
+  have htouchName : ∀ i, snap.snapDBName i ≠ go!".touch" := by
+    intro i h
+    have hl := congrArg List.length h
+    rw [bootSnap.snapDBName_length] at hl
+    simp at hl
+  ihave Htk : iprop(∃ Dt : List Ino, ⌜∀ x ∈ Dt, V'.now.entry J go!".touch" = some (.file x)⌝ ∗
+      crashRest Q (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) (Dt ++ D) tt V' ∗
+      snapTouchOwn (hG := ⟨G, atC L'⟩) (namesOf V' J (.except snap.snapDirNames))) $$ [Hcr]
+  · unfold snapTouchOwn
+    rw [onFs_some hfs']
+    by_cases hT : ∃ x, V'.now.entry J go!".touch" = some (.file x)
+    · obtain ⟨x, hx⟩ := hT
+      icases crashRest_take_named (gooseOsGS (L := atC L)) (gooseOsGS (L := atC L')) Q D tt V' [x]
+        (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact fun hm => hDt _ hm hx)
+        (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩) (by intro i hi; simp only [List.mem_singleton] at hi; subst hi; exact ⟨J, _, hx⟩)
+        $$ Hcr with ⟨Hx, Hcr⟩
+      icases BigSepL.bigSepL_singleton.1 $$ Hx with ⟨%f, Hf⟩
+      iexists [x]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; simp only [List.mem_singleton] at hy; subst hy; exact hx
+      iright
+      iexists x
+      isplitr
+      · ipureintro; rw [hcurT]; exact hx
+      iapply osFileStart_trFile' (atC L') x f
+      iapply (fileStart_eq (L := atC L') x f).1 $$ Hf
+    · iexists []
+      rw [List.nil_append]
+      iframe Hcr
+      isplitr
+      · ipureintro; intro y hy; cases hy
+      ileft
+      ipureintro
+      intro i hi
+      rw [hcurT] at hi
+      exact hT ⟨i, hi⟩
+  icases Htk with ⟨%Dt, %hDtT, Hcr, HtouchO⟩
+  have hDl : ∀ x ∈ Dt ++ D, ∀ i ∈ snap.allW64, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
+    intro x hx i _ hxi
+    rcases List.mem_append.1 hx with hx | hx
+    · obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi (hDtT x hx)
+      exact htouchName i hn
+    · exact hD x hx i hxi
+  imod loop Q (atC L) (atC L') tt V' hV R J sd img E M F hMF hJ hwf.2.2.2.2 snap.allW64 (Dt ++ D)
+    bootSnap.allW64_nodup hDl $$ Hk Hsh Hcr [Hall] with ⟨%D', Hcr, Hnew⟩
   · unfold oldAt; iexact Hall
   -- the new generation's maps
   unfold newAt
@@ -766,13 +940,20 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iframe Hf
     iintro !>
     iapply Himg $$ Hi
-  -- the new invariant and its crash token
+  -- the new invariant and its crash token; (F1 option 2) pinned at the fresh claim's history, the prefix's token
   imod token_alloc (GF := GF) with ⟨%γk', Htok'⟩
-  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' img' Rm')) $$ [Hown Ha HM' HF']
+  imod dghostVar_alloc (GF := GF) () with ⟨%γl', Hl'⟩
+  imod ghostVar_alloc (GF := GF) ((J, namesOf V' J (.except snap.snapDirNames)) : Ino × NamesH) with ⟨%γh', Hh'⟩
+  icases (ghostVar_split_half γh' 1 _).1 $$ Hh' with ⟨Hh1, Hh2⟩
+  imod (inv_alloc snapDirN ⊤ (snapDirInvK (hG := ⟨G, atC L'⟩) sd γd γk' γl' γh' img' Rm')) $$ [Hown Hh1 Ha HM' HF']
     with #Hinv'
   · inext
     iunfold snapDirInvK
-    iframe Hown
+    isplitl [Hown Hh1]
+    · iexists J, namesOf V' J (.except snap.snapDirNames)
+      iframe Hown
+      ileft
+      iexact Hh1
     ileft
     iunfold snapDirBody
     iexists M', E, F'
@@ -817,10 +998,15 @@ theorem snapDir_crash_law_holds : snapDir_crash.law (GF := GF) := by
     iapply Hrm
     iapply HRm $$ %i %(And.intro hEi hMi)
   imodintro
-  iexists D'
+  iexists D' ++ Dt
+  rw [List.append_assoc]
   iframe Hcr
-  iexists γk'
-  iframe Hinv' Htok'
+  isplitl [Htok']
+  · iexists γk', γl', γh'
+    iframe Hinv' Htok'
+  iunfold snapDirPre
+  iexists γk', γl', γh', J, namesOf V' J (.except snap.snapDirNames)
+  iframe Hinv' Hh2 Hl' HtouchO
 
 end law
 

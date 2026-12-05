@@ -2,14 +2,18 @@
 Package initialization of `net.http`
 (item 8, 2026-10-17): its `wp_initialize'`.
 
-Its fact is `True`. Its initializer initializes its imports and runs its untranslated
-`init` functions, which the trust-boundary axiom `initFuncsOk` says return (it has no
-initialized variable).
+Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
+(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
+which the trust-boundary axiom `initFuncsOk` says return.
 -/
 module
 
 public import Proof.net.http.Base
+public import Perennial.Proof.time.Link
 public import Proof.net.textproto.Init
+public import Proof.net.url.Init
+public import Perennial.Proof.errors.NewVar
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -68,11 +72,30 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   iframe Hown
   iintro Hown
   wp_auto
-  wp_apply (_root_.Perennial.net.textproto.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  iapply wp_fupd
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrUseLastResponse _ as HErrUseLastResponse
+  wp_apply (_root_.Perennial.net.textproto.wp_initialize'_lb _ Hinit.2.2.2.1) _ $$ Hown as ⟨Hown, #Hd3⟩
+  wp_apply (EtcdGrove.initLb_of_spec pkg_id.time _root_.Perennial.time.initialize'
+      EtcdGrove.ExternalInit.time _root_.Perennial.time.wp_initialize' _ Hinit.2.2.1) _ $$ Hown as ⟨Hown, #Hd2⟩
+  wp_apply (_root_.Perennial.net.url.wp_initialize'_lb _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
+  -- translated initializer of ErrUseLastResponse))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xErrUseLastResponse ⟨#_, #MErrUseLastResponse⟩
   wp_apply (initFuncsOk init.«0» (by mem_tac))
   wp_apply (initFuncsOk init.«1» (by mem_tac))
+  ipersist HErrUseLastResponse
   iframe Hown
+  imodintro
+  isplitr
+  · ipureintro
+    exact isPanic_intoVal _
   is_pkg_init_finish
+  try (isplitl []; · (imodintro; itrivial))
+  imodintro
+  unfold net.http.httpInit EtcdGrove.errorsNewVar
+  iexists _
+  iframe HErrUseLastResponse
+  iexact MErrUseLastResponse
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
 theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)

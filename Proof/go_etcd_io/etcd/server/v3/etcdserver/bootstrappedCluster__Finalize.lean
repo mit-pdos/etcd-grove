@@ -219,6 +219,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iexact Hbk
     isplitl [Hbw]
     · iexact Hbw
+    -- (mrm-noax, 2026-12-05) the members buckets' claim tokens apart (`Finalize`'s post: the first start's kept)
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+      (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
     · iunfold bootNewPostIn
       isplitr
@@ -248,6 +254,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HSr]
       · iexact HSr
       iexact HTok
+    isplitl [HTokM]
+    · iexact HTokM
     by_cases herr : err = GoInterface.nil
     · iright
       isplitr
@@ -294,7 +302,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg⟩ := Hr Hhw
+    obtain ⟨Hbx, Himg, Hloc⟩ := Hr Hhw
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
@@ -355,11 +363,36 @@ theorem bootstrappedCluster.Finalize.wp_proof
     try wp_auto
     icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
     icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg)
+    -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after;
+    -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`),
+    -- for `Recover`'s read and the restart's `buildConfStateFromV3store`, the `cluster` bucket's lent
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+      (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
+    imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HTokM with #HnNC
+    have hcl : ∀ n, n = go!"cluster" → ¬ membership.memberBkts n := by
+      intro n h; subst h; unfold membership.memberBkts; decide
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
+      with ⟨HTokC, HTokO⟩
+    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
       $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
-        $HRBc]
-      as ⟨HclBe, HRBc, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
+        $HRBc $HTokC $HnNC]
+      as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
         Hdg⟩
+    ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
+    · iframe HTokC HTokO
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).2 $$ HTok
     ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
     · iframe HRd Hslot
     ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]
@@ -477,6 +510,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HSr]
       · iexact HSr
       iexact HTok
+    isplitr
+    · iexact HnNC
     by_cases herr : err = GoInterface.nil
     · iright
       isplitr

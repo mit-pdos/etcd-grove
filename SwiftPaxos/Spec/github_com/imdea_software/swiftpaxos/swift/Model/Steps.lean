@@ -49,26 +49,6 @@ theorem RState.locAt_cons (s : RState) (b b' : Nat) (l : List CmdId) :
   · subst h; simp
   · simp [List.find?_cons, Ne.symm h, h]
 
-theorem RState.preAt_cons (s : RState) (b b' : Nat) (y x : CmdId) (D : List CmdId) :
-    ({ s with preR := ((b, y), D) :: s.preR } : RState).preAt b' x =
-      if b' = b ∧ x = y then some D else s.preAt b' x := by
-  unfold RState.preAt; by_cases h : b' = b ∧ x = y
-  · obtain ⟨rfl, rfl⟩ := h; simp
-  · simp only [List.find?_cons]
-    have : (((b, y), D).1 == (b', x)) = false := by
-      simp only [beq_eq_false_iff_ne, ne_eq, Prod.mk.injEq]; intro ⟨h1, h2⟩; exact h ⟨h1.symm, h2.symm⟩
-    simp [this, h]
-
-theorem RState.pathAt_cons (s : RState) (b b' : Nat) (y x : CmdId) (P : List CmdId) :
-    ({ s with pathR := ((b, y), P) :: s.pathR } : RState).pathAt b' x =
-      if b' = b ∧ x = y then some P else s.pathAt b' x := by
-  unfold RState.pathAt; by_cases h : b' = b ∧ x = y
-  · obtain ⟨rfl, rfl⟩ := h; simp
-  · simp only [List.find?_cons]
-    have : (((b, y), P).1 == (b', x)) = false := by
-      simp only [beq_eq_false_iff_ne, ne_eq, Prod.mk.injEq]; intro ⟨h1, h2⟩; exact h ⟨h1.symm, h2.symm⟩
-    simp [this, h]
-
 theorem RState.repAt_cons (s : RState) (b b' : Nat) (R : Report) :
     ({ s with repR := (b, R) :: s.repR } : RState).repAt b' = if b' = b then some R else s.repAt b' := by
   unfold RState.repAt; by_cases h : b' = b

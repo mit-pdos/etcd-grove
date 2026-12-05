@@ -102,7 +102,7 @@ theorem EtcdServer.newHeader.wp_proof
   iexists _, σ.log
   iframe Hh Hc Hnx Hrc
   ipureintro
-  refine ⟨hwf, by intro h; rw [h] at hlen; simp at hlen, rfl, rfl, ?_⟩
+  refine ⟨hwf, by intro h; rw [h] at hlen; simp at hlen, rfl, rfl, ?_, rfl⟩
   rw [Hrev, mvcc.api.MvccState.rev]
   show W64 ((σ.log.length - 1 : Nat) : Int) = W64 ((σ.log.length : Int) - 1)
   congr 1

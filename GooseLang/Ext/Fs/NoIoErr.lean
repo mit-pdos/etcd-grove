@@ -223,6 +223,7 @@ theorem noIoErr_keeps (S : IoSet) : StepKeeps (NoIoErr S) := by
   intro _ _ o v h st e' h' st' huniq hs
   by_cases hc : IoCovers S o v st
   · have hs := fsStepV_of_ne (by rintro rfl; simp [IoCovers] at hc) hs
+      (by rintro rfl; simp [IoCovers] at hc)
     obtain ⟨e'', st'', hs'', hz, hp⟩ := noIoErr_good (S := S) hs.1
     have h1 := isFsStep_maps hc hs.1
     have h2 := isFsStep_maps hc hs''

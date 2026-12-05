@@ -19,7 +19,7 @@ is vacuous. No axiom, no premise.
   (`peerRegInv_alloc`), the `γn.reg` of every member's `γn`;
 * `memberNet gr dir γ`: a member's network names, `⟨srvNet γ, gr, dir, gr⟩` (the slots' name unused by
   `netHttpOk`);
-* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `goEnv k = ""`), which the program checks
+* `noProxyEnv`: the member's process has no HTTP proxy variable set (four `Fs.fsEnv k = ""`), which the program checks
   first (`examples/etcd/dist/server`'s `proxyEnvSet`); `noProxyEnv_http`: it is net/http's `http.noProxyEnv`;
 * `bootRTOk`: the round-tripper contract of the interim `bootstrap.wp_proof_dist`.
 Defined here: no axiom, no opaque (the peer handler's `peerHandlerRaw`/`peerHandlerOf` deleted by #84 S4 track B).
@@ -162,11 +162,13 @@ def proxyEnvKeys : List GoString :=
   [go!"HTTP_PROXY", go!"http_proxy", go!"HTTPS_PROXY", go!"https_proxy"]
 
 /-- **This process uses no HTTP proxy** (persistent): each proxy variable is unset or empty in the process's
-environment (`goEnv k = ""`, from the program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until
-then four `osEnvIs k ""`, over the opaque `osEnvRaw`). Go evidence:
+environment (`Fs.fsEnv k = ""`, the Linux extension's, under every registration of it, `Fs.EnvAll`, #80; from the
+program's own check through `os.Getenv`'s spec; env80, 2026-12-02: until then four `osEnvIs k ""`, over the opaque
+`osEnvRaw`). Go evidence:
 `examples/etcd/dist/server`'s `TestProxyEnvSet` (with the four empty, `httpproxy.FromEnvironment` proxies no peer
 URL; with each one set, it proxies the peer URL of its scheme). -/
-def noProxyEnv : IProp GF := iprop(⌜∀ k ∈ proxyEnvKeys, goEnv (GF := GF) k = go!""⌝)
+def noProxyEnv : IProp GF :=
+  iprop(⌜Fs.EnvAll (L := hG.goose_localGS) (fun e => ∀ k ∈ proxyEnvKeys, e k = go!"")⌝)
 
 instance noProxyEnv_persistent : Persistent (noProxyEnv (hG := hG)) := by
   unfold noProxyEnv; infer_instance

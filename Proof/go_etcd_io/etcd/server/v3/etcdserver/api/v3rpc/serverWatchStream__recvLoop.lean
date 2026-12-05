@@ -17,7 +17,8 @@ public import Spec.go_opentelemetry_io.otel.attribute.Bool
 public import Spec.errors.Is
 public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.go_uber_org.zap.Error
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 public import Proof.go_etcd_io.raft.v3.FrameH
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.StartLaws
 
@@ -118,17 +119,14 @@ response), the watcher's creation refused and permission denied (`msg` the reaso
 local macro "create_refused" msg:term:max : tactic => `(tactic| (
     wp_auto_lc 3
     irename «$r0» => Hwr
-    ihave %Hwrn := typedPointsto_not_null _ _ _ $$ Hwr
-    ipersist Hwr
     let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, W64 (-1), true, true, 0,
       $msg, false, [], none⟩
-    ihave #Hmsg : v3rpc.watchRespMsg «$r0_ptr» m $$ []
-    · iapply v3rpc.ctrlMsg_intro
-      isplitr
-      · ipureintro; exact Hwrn
-      isplitl
-      · iexact Hwr
-      iexact Hh
+    ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+    · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+        (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+        rfl rfl rfl rfl rfl rfl)
+      iframe Hwr Hh
+    imod Hmsg with #Hmsg
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2
     isplit
@@ -271,6 +269,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
       · ileft; ipureintro; rfl
       iframe Hrdr HRD
       iexists sent; iexact Hprod
+    imod v3rpc.pbWatchRequest_recv_view req m $$ Hreq with Hreq
     iunfold v3rpc.watchReqRecv at Hreq
     icases Hreq with ⟨%u, #Hu, Hm⟩
     rcases m with c | cid | _ | _
@@ -315,7 +314,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
       wp_if_destruct
       · -- a negative start revision: the compacted response
         ws_rev
-        wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
+        wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
         · iframe #
         err_msg eC HeCm
         create_refused msg
@@ -570,21 +569,18 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             iframe #
             ipureintro; exact HVF
           ws_rev
-          wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
+          wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
           · iframe #
           wp_auto_lc 3
           irename «$r0» => Hwr
-          ihave %Hwrn := typedPointsto_not_null _ _ _ $$ Hwr
-          ipersist Hwr
           let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, id', true, false, 0,
             [], false, [], none⟩
-          ihave #Hmsg : v3rpc.watchRespMsg «$r0_ptr» m $$ []
-          · iapply v3rpc.ctrlMsg_intro
-            isplitr
-            · ipureintro; exact Hwrn
-            isplitl
-            · iexact Hwr
-            iexact Hh
+          ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+          · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+              (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+              rfl rfl rfl rfl rfl rfl)
+            iframe Hwr Hh
+          imod Hmsg with #Hmsg
           wp_apply_core chan.wp_select_blocking
           iapply BigAndL.bigAndL_cons.2
           isplit
@@ -668,7 +664,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           ihave #Heim := errMsgOk_errorStringSpec _ $$ Heim
           wp_auto
           ws_rev
-          wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
+          wp_apply (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
           · iframe #
           (try wp_auto)
           err_msg ei Heim
@@ -715,7 +711,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           wp_auto
           wp_join_done
       ws_rev
-      wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
+      wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
       · iframe #
       create_refused reason
     · -- cancel
@@ -740,21 +736,18 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
       · -- `err == nil`: the canceled response (whichever of `Cancel`'s outcomes)
         wp_auto
         ws_rev
-        wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
+        wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, %hc, #Hh, %Hhc⟩
         · iframe #
         wp_auto_lc 3
         irename «$r0» => Hwr
-        ihave %Hwrn := typedPointsto_not_null _ _ _ $$ Hwr
-        ipersist Hwr
         let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, cid, false, true, 0,
           [], false, [], none⟩
-        ihave #Hmsg : v3rpc.watchRespMsg «$r0_ptr» m $$ []
-        · iapply v3rpc.ctrlMsg_intro
-          isplitr
-          · ipureintro; exact Hwrn
-          isplitl
-          · iexact Hwr
-          iexact Hh
+        ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
+        · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
+            (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+            rfl rfl rfl rfl rfl rfl)
+          iframe Hwr Hh
+        imod Hmsg with #Hmsg
         wp_apply_core chan.wp_select_blocking
         iapply BigAndL.bigAndL_cons.2
         isplit

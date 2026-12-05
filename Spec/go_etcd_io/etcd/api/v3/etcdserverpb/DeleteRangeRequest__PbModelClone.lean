@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.DeleteRangeRequest).PbModelClone()` (#37 S4.3, by the S4.1 recipe; `proto.Clone`): a nil receiver returned as is;
 a frozen one (`delRangeReqRoC`) merged into a new `DeleteRangeRequest{}`, which then holds exactly its content, owned
-(`delRangeReqOwnC`). Lean-first.
+(`delRangeReqDecC`: owned, its empty `bytes` fields nil). Lean-first.
 -/
 module
 
@@ -30,7 +30,7 @@ abbrev DeleteRangeRequest.PbModelClone.spec : Prop :=
   {{ (i : GoInterface), RET #i;
       if l = null then ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l⌝
       else ∃ l' : Loc, ⌜i = interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l'⌝ ∗
-        delRangeReqOwnC l' c }}
+        delRangeReqDecC l' c }}
 
 end spec
 

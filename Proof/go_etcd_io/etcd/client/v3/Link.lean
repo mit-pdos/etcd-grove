@@ -510,7 +510,7 @@ theorem v3.Client.wp_autoSync :
 
 theorem endpoint.wp_RequiresCredentials :
     EtcdGrove.endpoint.RequiresCredentials.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.endpoint.RequiresCredentials.wp_proof
+  EtcdGrove.endpoint.RequiresCredentials.wp_proof _root_.Perennial.strings.wp_HasPrefix _root_.Perennial.strings.wp_Contains
 
 theorem v3.Client.wp_credentialsForEndpoint :
     EtcdGrove.Client.credentialsForEndpoint.spec (GF := GF) (hG := hG) :=

@@ -216,7 +216,7 @@ theorem txn.Txn_sole
       ipureintro
       exact ⟨⟨Hreachr, (by simp), hoks, Or.inl trivial, fun _ => hro, fun h => absurd h (by simp),
         txn.putsLe_branch t Hpre.2 _⟩, trivial⟩
-    icases Hres with (⟨⟨%Herr, %Hch⟩, Hro, #Hresp, Hhdr, -, -⟩ | ⟨%Hc, -⟩)
+    icases Hres with (⟨⟨%Herr, %Hch⟩, Hro, #Hresp, Hhdr, #Hrrt, -, -⟩ | ⟨%Hc, -⟩)
     rotate_left
     · cases Hc
     subst Herr
@@ -251,7 +251,7 @@ theorem txn.Txn_sole
     rw [hch]
     simp only [mvcc.commitLog, ↓reduceIte]
     simp only [srvRunTxn]
-    iframe Hu Hresp Hhdr Hknown
+    iframe Hu Hresp Hhdr Hrrt Hknown
     isplitl []
     · ipureintro; refine ⟨?_, Htr, ?_, Hign, Hlok⟩ <;> simp
     isplitl [Htrc]
@@ -292,7 +292,7 @@ theorem txn.Txn_sole
       ipureintro
       exact ⟨⟨Hreachw.1, fun _ => Hreachw.2, hoks, Or.inr Hwinp, fun h => h.elim, fun h => absurd h (by simp),
         txn.putsLe_branch t Hpre.2 _⟩, trivial⟩
-    icases Hres with (⟨⟨%Herr, -⟩, Htw, #Hresp, Hhdr, #Hk2, Hown⟩ | ⟨%Hc, -⟩)
+    icases Hres with (⟨⟨%Herr, -⟩, Htw, #Hresp, Hhdr, #Hrrt, #Hk2, Hown⟩ | ⟨%Hc, -⟩)
     rotate_left
     · cases Hc
     subst Herr
@@ -344,7 +344,7 @@ theorem txn.Txn_sole
     · ipureintro; exact Hteq
     rw [stateAfter_commitLog]
     simp only [srvRunTxn]
-    iframe Hresp Hk2 Hhdr
+    iframe Hresp Hk2 Hhdr Hrrt
     isplitl [Hown Hrdo Hrvk]
     · iunfold EtcdGrove.lease.lessorUserW; iframe Hown Hrdo Hrvk
     try simp only [hro, Bool.false_eq_true, ↓reduceIte]

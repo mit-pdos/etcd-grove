@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 
 @[expose] public section
 
@@ -32,7 +33,8 @@ local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. Auth-lease S4 item 7b, 2026-11-17: in the
-lessor window `w`, the put moving the items toward its target.) -/
+lessor window `w`, the put moving the items toward its target. #81 R-W D5', 2026-12-05, ledger of that date:
+and the reply's runtime cells, `txn.putRespRt`, for `dispatch`'s deferred `proto.Size`.) -/
 abbrev txn.put.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (tw : GoInterface) (γ : MvccName)
     (trace : Loc) (te : Bool) (σ : MvccState) (pend : List mvcc.Change) (p : Loc) (o : OpFull)
@@ -57,6 +59,8 @@ abbrev txn.put.spec : Prop :=
       txn.putResponseIs resp (W64 (σ.log.length : Int))
         (if o.base.prevKV then mvcc.findKey o.key (txn.pendState σ.log pend) else none) ∗
       txn.respHdrOwn (structFieldRef go_etcd_io.etcd.api.v3.etcdserverpb.PutResponse go!"Header" resp) ∗
+      txn.putRespRt resp
+        (if o.base.prevKV then mvcc.findKey o.key (txn.pendState σ.log pend) else none) ∗
       lease.leaseOwnW (mvccLeases γ) L (mvcc.pendItems σ.log
         (pend ++ [txn.putChangeOf o (mvcc.findKey o.key (txn.pendState σ.log pend))])) w }}
 

@@ -30,12 +30,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- What `Compact` returns: `nil` and a response whose header holds a revision the store has reached
 (`s.kv.Rev()`, the call's last line; past the store's start, so not `0`: since the client's
 `kv.Compact`, 2026-11-01, which needs the header's revision set, `v3rpc.hdrRevIn`), or an error the server's request path can report
-(`applyErrIs`, which `errors.Is` can test: the compactor's `ErrCompacted` check). -/
+(`applyErrIs`, which `errors.Is` can test: the compactor's `ErrCompacted` check). (#81 R-W D7,
+2026-12-05, ledger of that date; F1) The response's `Header` read-only and the header's five fields owned
+(the ids `apply.hdrFields`, the revision), both levels' hidden cells in protobuf's invariant (`pbMsg`,
+allocated by the applier), in place of the two whole structs owned. -/
 def compactOutIs (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (v : etcdserverpb.ResponseHeader)
-      (log : mvcc.Log), structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦ h ∗ h ↦ v ∗
-      srvApi.kvLogLb E.γs log ∗
-      ⌜log ≠ [] ∧ 2 ≤ log.length ∧ v.Revision' = W64 ((log.length : Int) - 1)⌝) ∨
+  iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (log : mvcc.Log),
+      structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ∗ ⌜h ≠ null⌝ ∗
+      apply.hdrFields h ∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ W64 ((log.length : Int) - 1) ∗
+      pbMsg etcdserverpb.CompactionResponse resp [] ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
+      srvApi.kvLogLb E.γs log ∗ ⌜log ≠ [] ∧ 2 ≤ log.length⌝) ∨
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err))
 
 /-- `s.Compact(ctx, r)` for a non-physical compaction request (the pilot's scope: the compactor never

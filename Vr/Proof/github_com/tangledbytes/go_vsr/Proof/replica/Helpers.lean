@@ -169,17 +169,6 @@ theorem replica.covers_recReq [GooseExts] (tbl : GMap w64 replica.ClientTableDat
       · rename_i hlt; exact ⟨d, hcc, by word⟩
       · exact ⟨_, GMap.lookup_insert _ _ _, by simp only; word⟩
 
-/-- A map with at least two entries has two distinct keys. -/
-theorem replica.two_keys {V : Type} (m : GMap w64 V) (h : 2 ≤ GMap.size m) :
-    ∃ a b va vb, a ≠ b ∧ m !! a = some va ∧ m !! b = some vb := by
-  obtain ⟨a, va, ha⟩ := (GMap.map_size_ne_0_lookup m).mp (by omega)
-  have hs := GMap.map_size_delete_Some m a va ha
-  obtain ⟨b, vb, hb⟩ := (GMap.map_size_ne_0_lookup (GMap.delete a m)).mp (by omega)
-  have hab : a ≠ b := by
-    intro e; subst e; rw [GMap.lookup_delete] at hb; cases hb
-  rw [GMap.lookup_delete_ne _ hab] at hb
-  exact ⟨a, b, va, vb, hab, ha, hb⟩
-
 /-- A map's keys (distinct), as replica ids. -/
 noncomputable def replica.keyIds {V : Type} (m : GMap w64 V) : List Nat :=
   (m.toList.map Prod.fst).map uint.nat

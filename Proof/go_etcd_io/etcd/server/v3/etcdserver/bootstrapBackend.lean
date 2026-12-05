@@ -224,7 +224,7 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
   icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨-, Hwb2⟩
   -- `schema.CreateMetaBucket(be.BatchTx())`
   wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ b) $$ [$Hbpkg $HnB] as %t #Ht
-  wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2)
+  wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2.1)
     $$ [$Hschpkg $HnB $Ht $HoA Hwb1] as HoA
   · iunfold backend.wbTok; iexact Hwb1
   (try wp_auto)
@@ -1300,7 +1300,7 @@ theorem bootstrapBackend.wp_proof
     icases toks_take γB.wb _ 1 (by omega) $$ Hnwb with ⟨-, Hwb2⟩
     -- `schema.CreateMetaBucket(be.BatchTx())`
     wp_apply (hBT γB (bootP (storage.openLimit cfg)) _ _ b) $$ [$Hbpkg $HnB] as %t #Ht
-    wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2)
+    wp_apply (hCMB γB (bootP (storage.openLimit cfg)) _ _ b t (1 : Qp).half hciK.1 hciK.2.2.2.2.2.2.1)
       $$ [$Hschpkg $HnB $Ht $HoA Hwb1] as HoA
     · iunfold backend.wbTok; iexact Hwb1
     (try wp_auto)
@@ -1479,7 +1479,7 @@ theorem bootstrapBackend.wp_proofRestartT
     bootstrapBackend.specRestartT (GF := GF) (hG := hG) := by
   intro γd img Rm
   exact bootstrapBackend.wp_proofRestartAt false walFilesRT
-    (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
     hBP hExF hNCI hNBH hOB hSB hBT hCMB hCIg hInfo hU64 hOn hSave hPut hUR hID hName hSafe hWA hMS hExH
     (hRS γd img Rm) hSize hSIU hHB hI64 hStr hVal hErr hZE hClose
 

@@ -12,6 +12,7 @@ public import Spec.google_golang_org.grpc.status.Error
 public import Perennial.Spec.strings.HasPrefix
 public import Perennial.Proof.errors.NewVar
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -40,8 +41,7 @@ theorem server.Fail.wp_proof (wp_HasPrefix : strings.HasPrefix.spec (GF := GF) (
   · iPkgInit
   ihave #Hgs : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.status $$ []
   · iPkgInit
-  isimp only [pbStringValueT, pbStringValue] at Hrecv
-  icases Hrecv with ⟨%Hnn, %Hlen, #Hval⟩
+  icases pbStringValueT_recv_view _ _ $$ Hrecv with ⟨%Hnn, %Hlen, #Hval⟩
   isimp only [failSpec] at HΨ
   try wp_auto
   wp_apply wp_HasPrefix v go!"p" $$ [$Hstr]

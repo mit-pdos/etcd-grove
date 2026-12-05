@@ -53,7 +53,7 @@ log's authority (a watchable store's) and the old pool's readers but the writer'
 finish, `restoreOnQ`'s.) -/
 def mvcc.restoreOnRest (γ : mvcc.StoreNames) (R : mvcc.Log) : IProp GF :=
   iprop((if γ.watchQ then mvcc.logQ γ ([[], []] ++ R) else iprop(True)) ∗
-    ([∗list] _x ∈ List.replicate (mvcc.nReaders - 3) (), mvcc.storeRT γ))
+    ([∗list] _x ∈ List.replicate (mvcc.nReaders - 3) (), mvcc.storeOpen γ))
 
 /-- What the switch leaves (`restore_switch`'s post but `s.revMu`'s resource, with the kept quarter
 of `compactMainRev`, the lag's rest, the new index and the restored log's certificate). -/

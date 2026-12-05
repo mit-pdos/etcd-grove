@@ -31,6 +31,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WalAre
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 public import Proof.runtime.PkgInitRes
 public import Robustness.Statement
+public import Net.Statement.DistCrashAdequacy
 
 @[expose] public section
 
@@ -110,8 +111,8 @@ listen at each address of `As` (distinct numeric loopback literals valid for the
 `netAddrFree`, program start's `addrClaim` with the extension's token), each address's HTTP protocol
 dialed directly (`http.proxyOk`, from `hAsLit`; until #84 S3, 2026-12-04, its HTTP protocol unregistered,
 `httpProtoFree`), the data directories `Ds` fresh, `ETCD_VERIFY` off (from the premise
-`HEnv : σ.env go!"ETCD_VERIFY" = go!""`, the process's `EtcdVerifyOff` through the adequacy theorem's
-`goose_env = σ.env`), `T x` (ghost state
+`HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!""`, the process's `EtcdVerifyOff` through
+the Linux extension's start resources, `Net.localStart_fsEnv`, #80), `T x` (ghost state
 allocated first, at some `x`) and the extensions' local start resources. The WP proof at the thread
 bound `max TB srvLevelK` (`srvLevels`: a serving member's gRPC runs that many levels). -/
 theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem : go.Semantics]
@@ -124,11 +125,12 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (TB n : Nat) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      threadBound GF = max TB srvLevelK →
+      (Fs.gooseOsGS (L := hG.goose_localGS)).env = (extLocal Fs.fsExt σ.world).env →
       ∀ [prometheus.PromRegGS GF],
       ∃ (X : Type) (T : X → IProp GF),
         (⊢ (|==> ∃ x, T x : IProp GF)) ∧
@@ -143,15 +145,16 @@ theorem etcd_adequate_alloc_below [hPre : GooseGpreS GF] [lctx : GoLocalContext]
     Hinitw
     As Ds hAs hDs hAsLit HAs HDs ?_
     n κs t2 σ2 (Hsteps.mono (Nat.le_max_left _ _)) (Nat.lt_succ_self n) Hthreads
-  intro hG HN HT HL HE
-  have Hp0 := @Hprog hG HN HT HE
-  obtain ⟨G, ⟨fl, lc, ev, nh, gs, th, cr⟩⟩ := hG
+  intro hG HN HT HL
+  obtain ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   subst Hlctx
   subst HL
-  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, ev, nh, gs, th, cr⟩⟩
+  letI : HeapGS .hasLC GF := ⟨G, ⟨fl, σ.goState.goLctx, nh, gs, th, cr⟩⟩
   unfold IsInit at Hinit
   rw [Hinit]
   iintro Hg Hl Hgs Htok Hrights
+  icases Net.localStart_fsEnv σ.world $$ Hl with ⟨%HE, Hl⟩
+  have Hp0 := @Hprog this HN HT HE
   iunfold startRights at Hrights
   icases Hrights with ⟨Hcl, Hds⟩
   ihave Has := netAddrFrees_start g.globalWorld As hAs hAsOk $$ [Hg Hcl]
@@ -182,11 +185,12 @@ theorem etcd_adequate_below [hPre : GooseGpreS GF] [lctx : GoLocalContext] [sem 
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (TB n : Nat) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      threadBound GF = max TB srvLevelK →
+      (Fs.gooseOsGS (L := hG.goose_localGS)).env = (extLocal Fs.fsExt σ.world).env →
       ∀ [prometheus.PromRegGS GF],
       progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
         iprop(([∗list] a ∈ As, netAddrFree (hG := heapWith hG lctx) a) ∗
@@ -223,12 +227,13 @@ theorem etcd_adequate_members_below [hPre : GooseGpreS GF] [lctx : GoLocalContex
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) Ds)
     (TB n : Nat) (hn : n + 1 ≤ 2 ^ 62) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      threadBound GF = max TB srvLevelK →
+      (Fs.gooseOsGS (L := hG.goose_localGS)).env = (extLocal Fs.fsExt σ.world).env →
       ∀ [prometheus.PromRegGS GF],
       progOk (hG := heapWith hG lctx) (prometheus.regsFree (GF := GF) qs)
         iprop(([∗list] m ∈ ms, etcdstart.memberStartRes (hG := heapWith hG lctx) m.1 m.2) ∗ [∗list] b ∈ Bs, netAddrFree (hG := heapWith hG lctx) b)
@@ -261,12 +266,13 @@ theorem etcd_adequate_alloc_members_below [hPre : GooseGpreS GF] [lctx : GoLocal
     (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ) (Hthreads : σ.threads = 1)
     (qs : List (GoString × List GoString × List w64)) (hqs : prometheus.regQsOk qs)
     (HAs : addrsUnclaimed (init #() ;; body) As) (HDs : dataDirsAbsent (init #() ;; body) Ds)
-    (HEnv : σ.env go!"ETCD_VERIFY" = go!"")
+    (HEnv : (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) Ds)
     (TB n : Nat) (hn : n + 1 ≤ 2 ^ 62) (κs : List Observation) (t2 : List Expr) (σ2 : CfgState)
     (Hsteps : RealNstepsBelow TB n ([init #() ;; body], ((σ, g) : CfgState)) κs (t2, σ2))
     (Hprog : ∀ hG : HeapGS .hasLC GF, receiptBound GF = n + 1 →
-      threadBound GF = max TB srvLevelK → hG.goose_localGS.goose_env = σ.env →
+      threadBound GF = max TB srvLevelK →
+      (Fs.gooseOsGS (L := hG.goose_localGS)).env = (extLocal Fs.fsExt σ.world).env →
       ∀ [prometheus.PromRegGS GF],
       ∃ (X : Type) (T : X → IProp GF),
         (⊢ (|==> ∃ x, T x : IProp GF)) ∧

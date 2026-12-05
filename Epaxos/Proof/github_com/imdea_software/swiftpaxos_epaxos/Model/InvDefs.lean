@@ -127,9 +127,6 @@ def OpCmdOk (c : WCmd) : Prop :=
 
 namespace Sys
 
-/-- Replica `r` sent (or is sending) `m` (to anyone). -/
-def sentBy (S : Sys) (r : Nat) (m : Msg) : Prop := ∃ to, m ∈ S.msgs r to
-
 /-- Event `e` of replica `r` happened. -/
 def ev (S : Sys) (r : Nat) (e : Event) : Prop := (r, e) ∈ S.hist
 

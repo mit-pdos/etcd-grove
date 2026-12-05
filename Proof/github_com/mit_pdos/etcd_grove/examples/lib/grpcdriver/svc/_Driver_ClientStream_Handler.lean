@@ -8,6 +8,7 @@ As `_Watch_Watch_Handler`'s: the wrapped end (`srvStreamIs_of_raw`) and its `Sen
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._Driver_ClientStream_Handler
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -48,8 +49,7 @@ theorem _Driver_ClientStream_Handler.wp_proof
   ihave #Hst := hw $$ [ServerStream]
   · iframe #
     iintro !> %l Hl
-    simp only [strmT, pbStringValueS]
-    iexists _
+    iapply pbStringValueS_own_intro
     iexact Hl
   ihave #Hsac := hs $$ [ServerStream]
   · iframe #

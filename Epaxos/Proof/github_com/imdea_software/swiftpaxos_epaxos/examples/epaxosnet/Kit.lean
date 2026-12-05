@@ -121,10 +121,6 @@ def epR (γ : EpNames) : RBase GF KvS EIn EIn BStr where
 instance epR_timeless (γ : EpNames) (σ : KvS) : Timeless ((epR (GF := GF) γ).sysState σ) := by
   unfold epR; simp only; infer_instance
 
-/-- An unknown outcome is `outUnk`. -/
-theorem epR_unk (γ : EpNames) (i : EIn) :
-    (epR (GF := GF) γ).unk i = interface.mkOk Out.ty #outUnk := rfl
-
 /-- An answer `o` is `outOk` of any store output whose bytes are `o`'s. -/
 theorem epR_ov (γ : EpNames) (o : KvO) (h : (outBytes o).length < 2 ^ 63 - 1) :
     (epR (GF := GF) γ).ov (bnd (outBytes o)) = interface.mkOk Out.ty #(outOk o) := by

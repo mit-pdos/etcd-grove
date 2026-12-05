@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthnStore
 public import Proof.context.LibKeys
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
 
 @[expose] public section
 
@@ -41,8 +42,10 @@ the server's reader resource `E.RD`; with the server's views in the mode `on` (`
 `isServerReadM`), an id per round of the retry loop (`□ |==> idCred`), a certificate of the index
 log, and the run's reader slots (of `s.leadTimeMu`, `s.lgMu`, the read loop's lock, and `E.RD`),
 which come back. The password field owned, cleared on success; the error one the gRPC layer can
-take (`applyErrIs`); on `nil` an `*AuthenticateResponse` whose token was issued to `name`
-(`auth.tokIssued`). The premise `E.authMode = .on γa` is a scope restriction, not one the code
+take (`applyErrIs`); on `nil` an `*AuthenticateResponse`, frozen (`EtcdPb.authenticateRespRoC`: its
+`Header`, the header's fields and its `Token` read-only, both levels' hidden cells in protobuf's
+invariant; no unknown fields: the backend wrote its last field, and the handler sends it as it is),
+whose token was issued to `name` (`auth.tokIssued`). The premise `E.authMode = .on γa` is a scope restriction, not one the code
 needs (with auth off `CheckPassword` returns `ErrAuthNotEnabled`): the store's contract
 `authnStoreOk` is had only with auth on (`notes/decisions.md`, "C1's A4"). -/
 abbrev EtcdServer.Authenticate.spec : Prop :=
@@ -66,8 +69,8 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw' ∗
         ⌜err = GoInterface.nil → pw' = []⌝) ∗
       applyErrIs err ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ∃ v : etcdserverpb.AuthenticateResponse,
-          resp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name) ∨
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
        ⌜resp = null ∧ err ≠ GoInterface.nil⌝) }}
 
 end spec

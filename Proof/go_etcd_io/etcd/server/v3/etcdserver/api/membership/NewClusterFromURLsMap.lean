@@ -85,7 +85,7 @@ theorem membership.NewClusterFromURLsMap.wp_proof
     iunfold membership.memAt at Hmem
     icases Hmem with ⟨%mpm, Hmf, Hmap, %Hdom, Hmems⟩
     iunfold membership.memberAt at Hmm
-    icases Hmm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus⟩
+    icases Hmm with ⟨%Hmnn, %pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, #Hcus, %Hpn⟩
     (try wp_auto)
     -- the lookup of the new id: absent (the ids are distinct)
     have hfresh : (fm key).id ∉ ((keys.take i.toNat).map fm).map (·.id) := by
@@ -147,7 +147,10 @@ theorem membership.NewClusterFromURLsMap.wp_proof
     · ipureintro; exact Hmnn
     iexists pu, cu
     iframe
-    try iexact Hcus
+    first
+    | (isplitr; iexact Hcus; ipureintro; exact Hpn)
+    | iexact Hcus
+    | (ipureintro; exact Hpn)
   iintro HP Hmap
   iNamed HP
   obtain ⟨Hi0, Hil, Hszi⟩ := Hi

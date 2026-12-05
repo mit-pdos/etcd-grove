@@ -658,7 +658,11 @@ def txnRespTree (m : TxnRespC) : VTree :=
        (m.responses.map fun c => .ptr etcdserverpb.ResponseOp.ty (respOpTree c))]
 
 /-- **`ResponseOp` at its wire content: the data** (no axiom). Its model is its content; it marshals within
-protobuf-go's recursion limit. -/
+protobuf-go's recursion limit.
+`marshals` here means "encodes and round-trips": its depth part is decode-only (protobuf-go's
+recursion limit is checked by `Unmarshal` alone; protobuf-go marshals a 10001-deep `TxnRequest`
+without error, `examples/axiomcx/txn-depth-marshal/`), so this instance has no `PbMarshalFailOk`
+(#37, 2026-12-04). -/
 def pbRespOpM : PbModelC GF where
   ty := etcdserverpb.ResponseOp.ty
   M := RespOpC
@@ -701,7 +705,11 @@ def pbRespOpO : PbOwned (pbRespOpC (GF := GF)) where
   ownCFresh := respOpOwnFresh
   anyC := respOpAny
 
-/-- **`TxnResponse` at its wire content: the data** (no axiom). -/
+/-- **`TxnResponse` at its wire content: the data** (no axiom).
+`marshals` here means "encodes and round-trips": its depth part is decode-only (protobuf-go's
+recursion limit is checked by `Unmarshal` alone; protobuf-go marshals a 10001-deep `TxnRequest`
+without error, `examples/axiomcx/txn-depth-marshal/`), so this instance has no `PbMarshalFailOk`
+(#37, 2026-12-04). -/
 def pbTxnRespM : PbModelC GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespC
