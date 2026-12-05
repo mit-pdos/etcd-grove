@@ -772,7 +772,6 @@ public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
 public import Proof.strings.TrimSuffix
 public import Proof.syscall.Exit
-public import Proof.time.Duration__Seconds
 public import Proof.time.Duration__Seconds_ptr
 public import Proof.time.Duration__String_ptr
 public import Proof.time.Time__After
@@ -1126,10 +1125,6 @@ theorem wp_isConnectedToQuorumSince :
 theorem strconv.wp_FormatBool :
     strconv.FormatBool.spec (GF := GF) (hG := hG) :=
   strconv.FormatBool.wp_proof
-
-theorem time.Duration.wp_Seconds :
-    time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
-  time.Duration.Seconds.wp_proof
 
 theorem prometheus.HistogramVec.wp_WithLabelValues :
     prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG) :=
