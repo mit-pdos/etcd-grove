@@ -124,14 +124,7 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
       iexists rp
       isplitr
       · ipureintro; exact Hrp
-      iright
-      iunfold apply.cmpRespOk at Hok
-      icases Hok with ⟨-, %cv, Hcv, %hv, Hh⟩
-      iexists cv
-      iframe Hcv
-      iright
-      iexists hv
-      iexact Hh
+      iexact Hok
     · obtain ⟨-, hne, ht⟩ := Hrr
       rw [ht]
       isplitr
@@ -141,7 +134,7 @@ theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply
       ipureintro; exact hne
 
 set_option hygiene false in
-/-- A compaction's response `Hrsp` with its header `Hhdr` (both owned): the store's revision
+/-- A compaction's response (`apply.cmpRespOk`: the header's `Revision` owned, `HRev`): the store's revision
 (`s.kv.Rev()`) into the header, the trace's field (`Hown0`), up to the deferred calls. -/
 local macro "compact_ok_tail" : tactic => `(tactic| (
   -- `s.kv.Rev()`: `KV.Rev.contract` at the handle's dynamic type, at the store invariant's read
@@ -184,20 +177,20 @@ any): the span's `End`, then the postcondition. -/
 local macro "compact_ok_post" : tactic => `(tactic| (
   wp_apply HEnd
   (try wp_auto)
-  ihave ⟨Hrsp, %Hrplnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hrsp
-  iStructNamed Hrsp
   iapply HΦ
   iframe Hlt Hlr Hrd Hmr
   iunfold compactOutIs
   ileft
   isplitr
-  · ipureintro; exact ⟨rfl, Hrplnn⟩
-  iexists _, _, σ.log
-  iframe Hhdr Hlc
-  isplitl
-  · iexact Header
+  · ipureintro; exact ⟨rfl, Hrpnn⟩
+  iexists hh, σ.log
+  iframe HH Hids Hpb1 Hpb2 Hlc
+  isplitr
+  · ipureintro; exact Hhnn
+  isplitl [HRev]
+  · rw [← Hrevv]; iexact HRev
   ipureintro
-  exact ⟨by intro h; rw [h] at Hlen2; simp at Hlen2, Hlen2, by simp [Hrevv]⟩))
+  exact ⟨by intro h; rw [h] at Hlen2; simp at Hlen2, Hlen2⟩))
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
@@ -408,33 +401,14 @@ theorem EtcdServer.Compact.wp_proof
         icases Hresp with ⟨%rp, %Hrp, Hresp⟩
         rw [Haerr, Hrp]
         (try wp_auto)
-        icases Hresp with (%Hrpn | ⟨%cv, Hcv, Hhd⟩)
-        · subst Hrpn
-          (try wp_auto)
-          rename_i rpl
-          irename : (rpl ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-          irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-          compact_ok_tail
-          compact_ok_post
-        · ihave ⟨Hcv, %Hrpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcv
-          simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
-          (try wp_auto)
-          icases Hhd with (%Hhn | ⟨%hv, Hhv⟩)
-          · -- no header: a new one
-            rw [Hhn]
-            (try wp_auto)
-            irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-            irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-            compact_ok_tail
-            compact_ok_post
-          · -- its header
-            ihave ⟨Hhv, %Hhnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hhv
-            simp only [show decide (cv.Header' = null) = false from decide_eq_false Hhnn]
-            (try wp_auto)
-            irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-            irename : (cv.Header' ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-            compact_ok_tail
-            compact_ok_post
+        iunfold apply.cmpRespOk at Hresp
+        icases Hresp with ⟨%Hrpnn, %hh, #HH, %Hhnn, Hids, ⟨%rv0, HRev⟩, #Hpb1, #Hpb2⟩
+        simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
+        (try wp_auto)
+        simp only [show decide (hh = null) = false from decide_eq_false Hhnn]
+        (try wp_auto)
+        compact_ok_tail
+        compact_ok_post
       · -- the compaction's error (the store's `ErrCompacted` or `ErrFutureRev`)
         rcases hae : av.Err' with ei | _
         · ihave #HaEi : applyErrIs (GoInterface.ok ei) $$ []
@@ -472,39 +446,16 @@ theorem EtcdServer.Compact.wp_proof
         icases Hresp with ⟨%rp, %Hrp, Hresp⟩
         rw [Haerr, Hrp]
         (try wp_auto)
-        icases Hresp with (%Hrpn | ⟨%cv, Hcv, Hhd⟩)
-        · subst Hrpn
-          (try wp_auto)
-          rename_i rpl
-          irename : (rpl ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-          irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-          compact_ok_tail
-          wp_apply hLogIfLong _ _ _ $$ [$Hown0]
-          (try wp_auto)
-          compact_ok_post
-        · ihave ⟨Hcv, %Hrpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcv
-          simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
-          (try wp_auto)
-          icases Hhd with (%Hhn | ⟨%hv, Hhv⟩)
-          · -- no header: a new one
-            rw [Hhn]
-            (try wp_auto)
-            irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-            irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-            compact_ok_tail
-            wp_apply hLogIfLong _ _ _ $$ [$Hown0]
-            (try wp_auto)
-            compact_ok_post
-          · -- its header
-            ihave ⟨Hhv, %Hhnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hhv
-            simp only [show decide (cv.Header' = null) = false from decide_eq_false Hhnn]
-            (try wp_auto)
-            irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
-            irename : (cv.Header' ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
-            compact_ok_tail
-            wp_apply hLogIfLong _ _ _ $$ [$Hown0]
-            (try wp_auto)
-            compact_ok_post
+        iunfold apply.cmpRespOk at Hresp
+        icases Hresp with ⟨%Hrpnn, %hh, #HH, %Hhnn, Hids, ⟨%rv0, HRev⟩, #Hpb1, #Hpb2⟩
+        simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
+        (try wp_auto)
+        simp only [show decide (hh = null) = false from decide_eq_false Hhnn]
+        (try wp_auto)
+        compact_ok_tail
+        wp_apply hLogIfLong _ _ _ $$ [$Hown0]
+        (try wp_auto)
+        compact_ok_post
       · -- the compaction's error (the store's `ErrCompacted` or `ErrFutureRev`)
         rcases hae : av.Err' with ei | _
         · ihave #HaEi : applyErrIs (GoInterface.ok ei) $$ []

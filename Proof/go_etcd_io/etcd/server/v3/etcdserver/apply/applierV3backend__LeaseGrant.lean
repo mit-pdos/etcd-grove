@@ -134,12 +134,18 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     wp_auto
     wp_apply HTTL as %tt -
     iapply wp_fupd
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, -⟩
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, #Hhpb⟩
     ipersist ID
     ipersist TTL
     ipersist Error
     ipersist Header
     ipersist Hrev
+    -- the literal's hidden cells into protobuf's invariant (#81 R-W D7)
+    ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.LeaseGrantResponse _ _ _ _ [] _ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hu] with #Hrpb
+    · iframe
     imodintro
     iapply HΦ
     iframe Htt
@@ -184,6 +190,9 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       · iexists _; iexact TTL
       isplitr
       · iexists _; iexact Error
+      isplitl [Hhf Hnx Hlbh]
+      rotate_left
+      · iexact Hrpb
       iexists log
       iunfold apply.grantHdr
       isplitl [Hhf]
@@ -195,7 +204,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
         iunfold apply.hdrFields at Hhf
         iexact Hhf
       iexists h, _
-      iframe Header Hrev Hnx Hlbh
+      iframe Header Hrev Hnx Hlbh Hhpb
       ipureintro
       refine ⟨?_, Hlen.1, Hlen.2⟩
       word

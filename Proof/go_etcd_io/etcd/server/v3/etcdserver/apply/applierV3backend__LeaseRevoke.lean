@@ -228,11 +228,17 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     (try wp_auto)
     iapply wp_fupd
     wp_apply (hHdr E p (apply.revokeLog log id) c) $$ [$Hb $Htt $Hw]
-      as %h ⟨Htt, Hw, %Hh, Hhf, Hrv, Hnxh, Hlbh, %Hlen, -⟩
+      as %h ⟨Htt, Hw, %Hh, Hhf, Hrv, Hnxh, Hlbh, %Hlen, #Hhpb⟩
     icases (typedPointsto_not_null_dup _ _ _) $$ «$r0» with ⟨Hr0, %Hnn⟩
     iStructNamed Hr0
     ipersist Header
     ipersist Hrv
+    -- the literal's hidden cells into protobuf's invariant (#81 R-W D7)
+    ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.LeaseRevokeResponse _ _ _ _ [] _ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hu] with #Hrpb
+    · iframe
     iapply HΦ
     iframe Htt
     iapply apply.kvPost_backend
@@ -265,6 +271,9 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
       iunfold apply.revokeRespIs
       isplitr
       · ipureintro; exact Hnn
+      isplitl [Hhf Hnxh Hlbh]
+      rotate_left
+      · iexact Hrpb
       iexists (apply.revokeLog log id)
       iunfold apply.grantHdr
       isplitl [Hhf]
@@ -276,7 +285,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
         iunfold apply.hdrFields at Hhf
         iexact Hhf
       iexists h, _
-      iframe Header Hrv Hnxh Hlbh
+      iframe Header Hrv Hnxh Hlbh Hhpb
       ipureintro
       refine ⟨?_, Hlen.1, Hlen.2⟩
       word

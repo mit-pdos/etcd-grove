@@ -16441,3 +16441,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   post; the axiom's users (`storeTxnCommon.rangeKeys`, `restoreChunk`, `kvsToEvents`) prove it with the field read as `slice.nil` (a pattern each). Retirement path
   (a defined `kvEncode` and the proved `KeyValue` decoder): in the review.
 - **Decision.** OK: coordinator-E, #81 7431144090 (the form), 7431743772 (the review), 2026-12-05.
+
+## 2026-12-05 — R-W D7: the compaction, lease-grant and lease-revoke replies carry protobuf's hidden-cell witnesses (`apply.cmpRespOk`, `grantHdr`, `grantRespIs`, `revokeRespIs`, `compactResultIs`, `EtcdServer.Compact`'s `compactOutIs`) (#81 route R-W, helper s8r3 of grpc lead 9; decided, coordinator-E #81 7429556514)
+
+- **Spec.** Definitions in `Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Chain.lean` (`cmpRespOk`, `grantHdr`,
+  `grantRespIs`, `revokeRespIs`: the apply layer's answers, in `dispatchAnswer`/`grantAnswer`/`revokeAnswer`),
+  `CompactMode.lean` (`compactResultIs`) and the post of the proved `EtcdServer.Compact.spec` (`compactOutIs`,
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Compact.lean`). No axiom names any of them (checked: the
+  only trusted statement naming an R-W definition is `proto.Size.wp_proof`, which names `respHdrOwn`,
+  `rangeResponseIs`, `roTxnRespRd`). SpecPlan: no counterpart.
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `cmpRespOk` owns the two whole structs
+  (`rp ↦ cv ∗ cv.Header' ↦ hv`), which `dispatch` frames across `txn.WarnOfExpensiveRequest`, whose `proto.Size` writes
+  their `sizeCache`/`state`; the grant and revoke replies dropped their hidden cells at allocation, so no `Size` triple
+  of them can be lent to the true Warn spec.
+- **Evidence.** Go: `apply/backend.go:67-79` (Compaction's two literals, `Header.Revision` its last write there),
+  `:85-97` (grant, revoke: literals, `newHeader()`), `v3_server.go:425-430` (`Compact` writes `Header.Revision`; its
+  `resp == nil`/`Header == nil` fallbacks are never taken after the applier's success). The lent `Size` variants
+  (`compactRespLent`, `leaseGrantRespLent`, `leaseRevokeRespLent`, `PbReplyLent.lean`) take exactly these pieces.
+- **Change.**
+  - `cmpRespOk rp`: before `⌜rp ≠ null⌝ ∗ ∃ cv, rp ↦ cv ∗ ∃ hv, cv.Header' ↦ hv`; after `⌜rp ≠ null⌝ ∗ ∃ h,
+    rp.Header ↦□ h ∗ ⌜h ≠ null⌝ ∗ hdrFields h ∗ (∃ rv, h.Revision ↦ rv) ∗ pbMsg CompactionResponse rp [] ∗
+    pbMsg ResponseHeader h []`.
+  - `grantHdr E log hf`: gains `∗ pbMsg ResponseHeader h []` inside its `∃ h rv` (from `newHeader`'s post, D3).
+  - `grantRespIs E r g`: gains `∗ pbMsg LeaseGrantResponse r []` (last conjunct; the `∃ log, grantHdr …` parenthesized).
+  - `revokeRespIs E r`: gains `∗ pbMsg LeaseRevokeResponse r []` likewise.
+  - `compactResultIs res`, success arm: before `∃ rp, ⌜Resp = rp⌝ ∗ (⌜rp = null⌝ ∨ ∃ cv, rp ↦ cv ∗ (⌜cv.Header' = null⌝ ∨
+    ∃ hv, cv.Header' ↦ hv))`; after `∃ rp, ⌜Resp = rp⌝ ∗ apply.cmpRespOk rp`.
+  - `compactOutIs E resp err` (`EtcdServer.Compact`'s post), success arm: before `∃ h v log, resp.Header ↦ h ∗ h ↦ v ∗
+    kvLogLb log ∗ ⌜log ≠ [] ∧ 2 ≤ |log| ∧ v.Revision' = W64 (|log| - 1)⌝`; after `∃ h log, resp.Header ↦□ h ∗ ⌜h ≠ null⌝ ∗
+    hdrFields h ∗ h.Revision ↦ W64 (|log| - 1) ∗ pbMsg CompactionResponse resp [] ∗ pbMsg ResponseHeader h [] ∗
+    kvLogLb log ∗ ⌜log ≠ [] ∧ 2 ≤ |log|⌝`. Its one consumer (`client/v3/Results.lean`, the compaction handler) reads
+    the same fields. Stronger answers, weaker `Compact` post only in no longer owning the hidden cells, which no caller
+    read; the allocation proofs (`applierV3backend.{Compaction,LeaseGrant,LeaseRevoke}`) run `pbMsg_alloc` on the literals.
+- **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 2026-12-05.

@@ -59,6 +59,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.RangeModel
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
 
 @[expose] public section
 
@@ -1500,12 +1503,15 @@ committed log `log`, which is witnessed (`E.Nx`, the server's `kvNx`; the merge 
 2026-11-06: in place of mvcc's `idxCert`, `certOk`, as `certPre`): what `newHeader` gives at the
 writer (2.11a). Not `appliedHdr` (`+ 4`), which no grant callee gives. (R8, 2026-11-07, the
 coordinator's decision on R6's blocker 3) Also the log a floor of the store's (`kvLogLb E.γs
-log`, `newHeader`'s): the server's lease responses' `srvRevLb` needs it. -/
+log`, `newHeader`'s): the server's lease responses' `srvRevLb` needs it. (#81 R-W D7, 2026-12-05, ledger
+of that date) And the header's hidden cells in protobuf's invariant (`pbMsg`, `newHeader`'s post), so that
+`dispatch`'s deferred `proto.Size` of the reply can write them (F1). -/
 def grantHdr (E : AEnv GF) (log : mvcc.Log) (hf : Loc) : IProp GF :=
   iprop(txn.respHdrOwn hf ∗ ∃ (h : Loc) (rv : w64), hf ↦□ h ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rv ∗
     □ E.Nx log ∗ kvLogLb E.γs log ∗
-    ⌜sint.Z rv = (log.length : Int) - 1 ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63⌝)
+    ⌜sint.Z rv = (log.length : Int) - 1 ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63⌝ ∗
+    pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **A granted lease's `*pb.LeaseGrantResponse` `r`** (2.6): its `ID` the grant's, its `TTL` and
 `Error` read-only (any values), its header `grantHdr` at some certified log; not `null` (amendment
@@ -1514,7 +1520,8 @@ def grantRespIs (E : AEnv GF) (r : Loc) (g : LeaseGrantModel) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" r ↦□ g.id ∗
     (∃ t : w64, structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" r ↦□ t) ∗
     (∃ e : GoString, structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" r ↦□ e) ∗
-    ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r))
+    (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseGrantResponse r [])
 
 /-- **A grant's answer** (2.6, the `authnAnsM` pattern beside `dispatchAnswer`, Q2): for a grant
 `g`, the response a `*pb.LeaseGrantResponse`; without error, its fields (`grantRespIs`) and the
@@ -1539,7 +1546,8 @@ mirroring the grant's `grantRespIs`): not `null`, its header `grantHdr` at some 
 (`newHeader`'s, after the revocation). -/
 def revokeRespIs (E : AEnv GF) (r : Loc) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗
-    ∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" r))
+    (∃ log : mvcc.Log, grantHdr E log (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" r)) ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse r [])
 
 /-- **A revocation's answer** (X6, the user's (a): the lease-grant plan's 2.6 mirrored): for a
 revocation, the response a `*pb.LeaseRevokeResponse`; without error, its header (`revokeRespIs`);
@@ -2134,10 +2142,16 @@ def cmpChan (crev : Int) (rev : w64) (ch : GoChan) : IProp GF :=
 header, owned (`Compaction`'s last lines, `rr.Rev` of `KV.Range(context.TODO(), "compaction", …)`).
 (2026-10-31, the switch: the draft's header revision `|log| - 1` dropped: no caller reads it,
 `compactResultIs` only owns the header, and `readView.Range` takes no lower bound of the log it
-reads, so the revision is that of some certified log, not provably the apply thread's.) -/
+reads, so the revision is that of some certified log, not provably the apply thread's.) (#81 R-W D7,
+2026-12-05, ledger of that date; F1) Not the two whole structs: their program fields (the reply's
+`Header` read-only, the header's five fields owned: `EtcdServer.Compact` writes `Revision`, the gRPC
+layer's `header.fill` the ids) and both levels' hidden cells in protobuf's invariant (`pbMsg`, allocated
+with the literals), which `dispatch`'s deferred `proto.Size` writes. -/
 def cmpRespOk (rp : Loc) : IProp GF :=
-  iprop(⌜rp ≠ null⌝ ∗ ∃ cv : etcdserverpb.CompactionResponse, rp ↦ cv ∗
-    ∃ hv : etcdserverpb.ResponseHeader, cv.Header' ↦ hv)
+  iprop(⌜rp ≠ null⌝ ∗ ∃ h : Loc, structFieldRef etcdserverpb.CompactionResponse go!"Header" rp ↦□ h ∗
+    ⌜h ≠ null⌝ ∗ hdrFields h ∗
+    (∃ rv : w64, structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦ rv) ∗
+    pbMsg etcdserverpb.CompactionResponse rp [] ∗ pbMsg etcdserverpb.ResponseHeader h [])
 
 /-- **The answer of the chain `c`'s `Compaction(rev)`** at the compaction revision
 `crev`: through a chain that reaches the backend, a response at the current revision with its trace

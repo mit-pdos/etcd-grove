@@ -268,9 +268,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.grantRespIs at Hri
-      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -352,9 +352,9 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.grantRespIs at Hri
-      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
       -- the client's result: a grant is always granted
       iunfold grantQhOn at HQq
