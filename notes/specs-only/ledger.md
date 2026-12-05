@@ -18736,3 +18736,126 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     mutex guard's antecedent) and `New_user_dist` (post); the client only receives replies, so for them too the change
     is on the senders' side. `watchRespSendU`, `watchRespNoUf`: no axiom reaches them.
 - **Decision.** coordinator-E #81 7445198853 (C2b OK).
+## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
+
+- **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `StreamMsg.wireLen` (`InvGrpcStream.lean`), which every registered model's bound and `grpcInvokerOk`'s/the stream
+  `SendMsg`/`Send`'s size premise `⌜Req.wireLen m < grpcMsgMax⌝` are read against. No definition, statement or axiom
+  text changes. SpecPlan: none.
+- **Defect.** The docstring scoped the bound to "messages without" unknown fields and listed the sends leaving them
+  free (`txnReqAt` nested, `createReqSend`, `userOptsAt`, `ownPermW`, the Lease replies' headers and `LeaseStatus`, the
+  watch stream's outer, cancel and progress). The scope is in no axiom's text: `grpcInvokerOk` takes any `Req.send l m`
+  with `Req.wireLen m < grpcMsgMax`. And the list was wrong: it omitted the five KV replies and the replies' outer
+  levels (harmless for the bound: no reply model sets one, so the default `grpcMsgMax` claims nothing), and named the
+  `ufWire` `userOptsAt`/`ownPermW` without saying their bytes are uncounted. Evidence (F10 sweep,
+  `notes/axiom-review/f10-sweep.md`, Go `f10-sweep-gotest/TestTxnSizeAmplifiedByUnknownFields`): 2^20 `RequestOp`s
+  sharing one put whose nested unknown fields hold a 2^28-byte record meet every premise of `kVClient.Txn.spec`
+  (`txnWireLen` ≈ 2.7·10^8, within `txnSizeOk`) while `proto.Size` ≈ 2^48: grpc's proto codec panics
+  (`makeslice: len out of range`). So `grpc.ClientConn.Invoke.wp_proof` is false again (Go-side; `SetUnknown` is not
+  translated) at the registered `TxnRequest` model. The other three free request levels (`userOptsAt`, `ownPermW`, the
+  watch request's) cannot amplify (one slice, in a message not repeated): grpc's size error past `2^32`, which the
+  axioms admit; the bound is still false of them as a claim.
+- **Change.** The two docstrings state the bound's scope as it is: an upper bound for messages whose free levels hold
+  no unknown fields; the bounded request models whose `send` leaves a level free (`txnReqAt`'s nested levels,
+  `userOptsAt`, `ownPermW`, `createReqSend` and the watch request's cancel and progress) named, with the consequence
+  (false of a message with unknown fields there; at Txn a panic through sharing, Go-side; recorded in `notes/audit.md`,
+  fixed by the switch S6's `…U` models, which pin `uf = []` at every level and prove the bound from the content,
+  `txnReqSize_le_wire`); reply models set no bound.
+- **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
+  row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
+  `TestTxnSizeAmplifiedByUnknownFields`.
+
+## 2026-12-05 — D11g: the lease grant's answers keep the reply's and the header's runtime cells (`pbMsg`) (#81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7444666161, the plan `grpc/s11b/LU-PLAN.md` §3.1)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `leaseGrantedResp`
+  (`Proof/…/etcdserver/LeaseGrant.lean`, in `EtcdServer.LeaseGrant.spec`'s post) and its twin `leaseGrantedRespAt`
+  (`LeaseReqOn.lean`); `leaseRevokedResp` (`LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `v3rpc.leaseHdrAns`,
+  `v3rpc.leaseGrantAns`, `v3rpc.leaseHdrOut`, `v3rpc.leaseGrantOut` (`Proof/…/api/v3rpc/InvLease.lean`; in the contract
+  `lessorGrantOkGM`/`lessorRevokeOkM` (`LeaseOn.lean`) and the posts of `LeaseServer.LeaseGrant.spec`/`LeaseRevoke.spec`).
+  Spec texts unchanged. SpecPlan: no counterpart (its lease specs are over opaque predicates).
+- **Defect.** Too weak for the producer of the frozen `LeaseGrantResponse` send of (b) (next entry): the grant's answers
+  forget the reply's and its header's hidden cells (`state`, `sizeCache`, `unknownFields`), which the applier's answer
+  has (`apply.grantRespIs`: `pbMsg LeaseGrantResponse r []`; `apply.grantHdr`: `pbMsg ResponseHeader h []`, R-W D7). The
+  header's `pbMsg` goes in the shared `leaseHdrAns`/`leaseHdrOut`: the revocation's producer has it at no cost
+  (`apply.revokeRespIs`'s `grantHdr`), and the revocation reply's own switch will need it.
+- **Evidence.** Go: `backend.go`'s `LeaseGrant` (`resp := &pb.LeaseGrantResponse{}`, `resp.Header = a.newHeader()`: both
+  literals, unknown fields `nil`); nothing between the applier and the handler's return writes either message's hidden
+  cells (`EtcdServer.LeaseGrant` returns the applier's reply; `LeaseServer.LeaseGrant` only `fill`s the header's ids;
+  no `proto.Size` on the lease path before the handler returns but `dispatch`'s Warn, which is before the applier's answer
+  is handed out and is already accounted for by `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `leaseGrantedResp E resp reqTTL` and `leaseGrantedRespAt E resp reqTTL id`: `… ∗ Error ↦□ e ∗ ∃ l, …` → `… ∗ Error ↦□ e
+    ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗ pbMsg etcdserverpb.LeaseGrantResponse resp [] ∗ ∃ l, …`.
+  - `leaseRevokedResp E resp`: `… ∗ txn.respHdrOwn (…Header resp)` → `… ∗ txn.respHdrOwn (…Header resp) ∗ pbMsg
+    etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseHdrAns E hf`, `v3rpc.leaseHdrOut E cid mid hf`: `… ∗ srvRevLb E (sint.Z r)` → `… ∗ srvRevLb E (sint.Z r) ∗
+    pbMsg etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseGrantAns`, `v3rpc.leaseGrantOut`, success arm: `… ∗ leaseGrantFields resp` → `… ∗ leaseGrantFields resp ∗
+    pbMsg etcdserverpb.LeaseGrantResponse resp []`.
+  Every change gives more; the producers (`EtcdServer.LeaseGrant`/`LeaseRevoke`, `lessorGrantOkLive_of_server`,
+  `lessorRevokeOk_of_server`, the two handlers) pass on what they already held; the consumers (`client/v3/Results.lean`,
+  `LeaseGrantServed.lean`) drop it until the next entry.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; outputs
+  `grpc/s11b/reach-grant-producer.txt`, `reach-grant-chain.txt`): none.
+- **Decision.** OK: coordinator-E, #81 7444666161 (the plan's D11g; the header's `pbMsg` in the shared answer, the
+  helper's check that Revoke's producer has it).
+
+## 2026-12-05 — (b): the three lease reply models' `send` frozen (the instance's `roC`), the TimeToLive keys in the model (trusted; #81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7443754981 item 2, 7444666161; #84 7441792289 (1): one trusted edit)
+
+- **Spec.** Trusted: the models `pbLeaseGrantResponse` (`Proof/go_etcd_io/etcd/client/v3/InvLease.lean`),
+  `pbLeaseTimeToLiveResponse`, `pbLeaseLeasesResponse` (`InvLeaseRead.lean`), read by the registrations
+  `pbLeaseGrantResponseT_reg`, `pbLeaseTimeToLiveResponseT_reg`, `pbLeaseLeasesResponseT_reg` (`PerTypeLease.lean`; their
+  texts unchanged), and the TimeToLive model's `M` (`LeaseTTLRespM`), `recv` (`leaseTTLRespMsg`) and `tree`
+  (`leaseTTLRespTree`), which the dist service table `etcd_dist.etcdLeaseSvc` also reads (`leaseTTLRespWire`). New
+  definitions in those files: `leaseGrantRespToM`, `leaseTTLRespToM`, `leaseLeasesRespToM` (moved from K-a2's
+  `LeaseRespCodec.lean`/`LeaseLeasesRespCodec.lean`; TTL's gains the keys), `leaseGrantRespSend`, `leaseTTLRespSend`,
+  `leaseLeasesRespSend`. SpecPlan: none (its lease replies are opaque).
+- **Defect.** F10 (`notes/axiom-review/lease-reply-models.md`; F10 sweep `f10-sweep.md`): the three `send`s held the reply
+  field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of a
+  declared field (`SetUnknown`, Go-side) is decoded by the client as another message (Go: Grant `ID 7 → 0`, TimeToLive
+  `ID 7 → 8`, Leases `[1] → [1 1]`, `TestGrantUnknownOverridesRecv`, `TestTTLUnknownOverridesRecv`,
+  `TestLeasesUnknownDuplicates`). F9 (fixed by the previous entry) is subsumed. And (#84 7441759406) the TimeToLive
+  model did not carry the keys (the store wrote `Keys` `nil`).
+- **Evidence.** The `…U` models (`LeaseRespCodec.lean`, `LeaseLeasesRespCodec.lean`, `CodecAtE` proved) hold exactly
+  the instance's frozen message; `ufWire` is all the receiver needs (a record of an undeclared number, or a declared
+  number with a wire type the decoder refuses, stays unknown: `internal/impl/decode.go` `errUnknown`;
+  `notes/axiom-review/leasettl-uf.md`'s Go test); `uf = []` would be unprovable for TimeToLive (a follower forwards the
+  leader's decoded reply: T2, `v3rpc.leaseTTLOut`'s `ufWire u`). The client decodes each key by copy
+  (`consumeBytesSlice`, `f9-ttl-keys-review.md` Q1), so the decoded keys are the sender's frozen `c.keys`.
+- **Change (before → after).**
+  - `pbLeaseGrantResponse`: `send := leaseGrantRespMsg` → `send := leaseGrantRespSend`, where
+    `leaseGrantRespSend l m := ∃ c : EtcdPb.LeaseGrantRespC, EtcdPb.leaseGrantRespRoC l c ∗ ⌜leaseGrantRespToM c = m ∧
+    c.header.isSome = true⌝` and `leaseGrantRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.error⟩`; `recv :=
+    leaseGrantRespMsg` (unchanged); `M`, `tree`, `blank`, `own`, `recvOwn`, `wireLen` unchanged.
+  - `pbLeaseTimeToLiveResponse`: `send := leaseTTLRespMsg` → `send := leaseTTLRespSend`, `leaseTTLRespSend l m := ∃ c :
+    EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC l c ∗ ⌜leaseTTLRespToM c = m ∧ c.header.isSome = true⌝`,
+    `leaseTTLRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.grantedTtl, c.keys⟩`; `recv := leaseTTLRespMsg`.
+  - `LeaseTTLRespM`: `{hdr, id, ttl, grantedTtl}` → `{hdr, id, ttl, grantedTtl, keys : List (List w8)}` (its
+    `Pos.Countable` encoding gains `r.keys`).
+  - `leaseTTLRespMsg l m` (now the `recv` only): `⌜l ≠ null⌝ ∗ ∃ h ks ss kb, Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗
+    TTL ↦□ m.ttl ∗ GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks ∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` → the same without
+    `kb`, `[∗list] s;k ∈ ss;m.keys, s ↦*□ k`.
+  - `leaseTTLRespTree m`: its `Keys` leaf `.leaf #slice.nil` → `sliceTree (go.GoType.SliceType go.byte) (m.keys.map fun
+    k => bytesTree go.byte k)` (as the instance's `EtcdPb.leaseTTLRespTreeC`).
+  - `pbLeaseLeasesResponse`: `send := leaseLeasesRespMsg` → `send := leaseLeasesRespSend`, `leaseLeasesRespSend l m :=
+    ∃ c : EtcdPb.LeaseLeasesRespC, EtcdPb.leaseLeasesRespRoC l c ∗ ⌜leaseLeasesRespToM c = m ∧ c.header.isSome =
+    true⌝`, `leaseLeasesRespToM c := ⟨optHdrM c.header, c.leases.map (·.id)⟩`; `recv := leaseLeasesRespMsg`.
+  Proved obligations re-proved: the three `RepSat` (send framed; TTL's store writes the keys, `treeWp_sliceMap` over
+  `treeWp_bytes`); the producers (`etcd_leaseGrantHandlerOk`, the two `LeaseGrantServed` grant handlers: `roC` from
+  D11g's `pbMsg`s, `leaseGrantRespSend_of_cells`, `hdrRoC_of_cells`; the TimeToLive and Leases handlers: `leaseTTLOut_send`,
+  `leaseLeasesOut_send` over `leaseTTLRespMsgU_of_lit`/`leaseLeasesRespMsgU_of_lit` at #37's freeze laws); the client's
+  `lessor.TimeToLive` (destructuring), `LeaseIface`/`LeaseIfaceU` (`recv_view`), the `…U` codec bridges (keys).
+- **Axioms reaching the changed definitions** (`reach4.py`; outputs `grpc/s11b/reach-final-*.txt`): through `send`, the
+  three `_reg` (a stronger `send` in the handler's obligation of `grpc.Server.Serve.wp_proof` and in the served run of
+  `grpcInvokerOk`: the transport **claims less**); through TTL's `recv`, `pbLeaseTimeToLiveResponseT_reg` (a stronger
+  `recv` in `grpcInvokerOk`'s success post: **claims more**, the decoded keys are the model's: true by the copying decode
+  of a frozen send); through `LeaseTTLRespM`/`leaseTTLRespTree` (the dist table's TimeToLive entry, via `etcdLeaseSvc` →
+  `etcdSvc` → `etcdAddrAt`): `etcd_dist.Serve_dist`, `Watch_dist`, `RequestProgress_dist`, and the 15 `etcd_dist.authd.*_dist`
+  axioms (18; the plan's "19" was a miscount); both sides read the same table, the entry's spec `etcdLeaseTTLSpecV` claims nothing of keys, the client's
+  store of the reply now holds the server's keys (claims more, true as above); only `LeaseTimeToLive` calls use the
+  entry. False positives of the textual tool: `DescribeConfChange`, `proto.UnmarshalConfChange(V2)` (an Iris hypothesis
+  named `"#cN"`). `etc/tcb-baseline.txt` unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7443754981 item 2 ((b) after D-W; one trusted edit with #84's keys) and 7444666161
+  (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
+  on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
+  `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
