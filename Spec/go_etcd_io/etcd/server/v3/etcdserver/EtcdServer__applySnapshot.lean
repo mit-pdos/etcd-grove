@@ -201,7 +201,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        rnWalTokA γw (srvRAddr s) q ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
-       srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
+       srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
        -- the apply thread's token, given back
        threadTok ∗
        -- (premise-fixes-6, until then the pure premise `cfg.Logger' ≠ null`) the configuration's

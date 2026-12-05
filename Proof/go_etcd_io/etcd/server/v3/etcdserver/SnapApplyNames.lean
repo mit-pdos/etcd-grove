@@ -105,6 +105,7 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 @[simp] theorem snapE_lg : (snapE E γ' TM' ci d' g γB al ast lp cl be).lg = E.lg := rfl
 @[simp] theorem snapE_lm : (snapE E γ' TM' ci d' g γB al ast lp cl be).lm = E.lm := rfl
 @[simp] theorem snapE_γbe : (snapE E γ' TM' ci d' g γB al ast lp cl be).γbe = E.γbe := rfl
+@[simp] theorem snapE_γlv : (snapE E γ' TM' ci d' g γB al ast lp cl be).γlv = E.γlv := rfl
 @[simp] theorem snapE_cmp : (snapE E γ' TM' ci d' g γB al ast lp cl be).cmp = E.cmp := rfl
 @[simp] theorem snapE_cret : (snapE E γ' TM' ci d' g γB al ast lp cl be).cret = E.cret := rfl
 

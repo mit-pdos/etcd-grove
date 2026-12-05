@@ -89,7 +89,10 @@ strengthened by what the proved reads of the `cluster` bucket need, `ClusterVers
 `DowngradeInfoFromBackend`: the three buckets' claim tokens `rbClaimToks d.γB d.P membership.clusterBkts`,
 given back, and the table entry `d.P.has mvcc.clusterBI`. With the tokens the buckets are unclaimed, so a
 read transaction sees the idle part's contents, `backend.rtHeld_rbOwnIn_idle`: the Go basis above, as a
-law. Both callers hold them.) Still an axiom: its post `clusterMem c mem'` needs every member's whole
+law. Both callers hold them.) (mrm-noax, 2026-12-05, coordinator-E #50 7433436655: the
+members buckets' claim tokens replaced by the persistent `rbNoClaim d.γB d.P membership.memberBkts` with their
+table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which the proved
+`MustReadMembersFromBackend` takes; the `cluster` bucket's token stays, given back.) Still an axiom: its post `clusterMem c mem'` needs every member's whole
 record, which `MustReadMembersFromBackend`'s spec (`membersRead`: the IDs, peer URLs and learner flags
 only) does not give (B3); the two reads of the `cluster` bucket are proved (the downgrade record's only
 when absent, as `clusterImageOk` says), and the proof itself is not written. (recover-proof, 2026-12-04, coordinator-E #50 7424945860: the
@@ -105,6 +108,8 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
   (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table (its reads' `UnsafeRange`)
   d.P.has mvcc.clusterBI →
+  -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`
+  d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
       -- (recover-proof, 2026-12-04, ledger: pending coordinator-E) `schema`'s, for `UnsafeLoad`'s reads
@@ -115,14 +120,14 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
       (∃ cid : w64, membership.clusterCid c cid) ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       membership.clusterMem c mem }}
     (App (Val (c @!! go.GoType.PointerType
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeOn c d.be ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       membership.clusterMem c mem' }}
 
 

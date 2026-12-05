@@ -100,6 +100,51 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `EtcdServer.StorageVersion.spec`'s reader has no open share of the backend, and nothing excludes a call after `Cleanup` closed it (`/version`'s item 1; decided)
+
+- **Specs.** `EtcdServer.StorageVersion.spec`, `EtcdServer.Cleanup.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `s.bemu`'s lock invariant `bemuP` and `srvBemuReaderAt`/`srvBemuReader` (`InvApplyAll.lean`); the apply thread's
+  `srvBeOwn` (`InvApplier.lean`); the apply environment `apply.AEnv` (new field `γlv`); the backend's
+  `bkRPool` (`storage/backend/RdPool.lean`), whose count drops by one. No SpecPlan counterpart.
+- **Defect.** Unprovable as stated, for two reasons:
+  - `StorageVersion` runs `s.be.ReadTx().RLock()` under `s.bemu.RLock()`. The real `RLock` takes an open share of
+    the backend (`bOpen`), and `bemuP` held none: every share of `bOpen 1` is held elsewhere (`bOpen_one_pool`).
+  - Once `Cleanup` has closed the backend (`bemu.Lock(); be.Close(); bemu.Unlock()`), a `StorageVersion` call
+    dereferences a nil read transaction (etcd-io/etcd#22189, the root of `issues/etcd-read-after-backend-close-panic.md`).
+    The spec has no premise excluding such a call.
+- **Evidence.** `notes/version-handler-bemu.md`, "Item (1)". `readTx.RLock.spec` takes `bOpen γ qo`. `backend.Close.spec`
+  takes `bOpen γ 1`.
+- **Change (before → after).**
+  - **`bkRPool`:** `rdPoolN + authRdN - 1` → `rdPoolN + authRdN - 2` open shares. `bkRPool_intro` yields the freed
+    share, which goes to `bemuP`, and `bkRPool_shares` takes it back.
+  - **`bemuP s γbe q` → `bemuP s γbe γlv q`.** It gains one of two cases:
+    - open: `bOpen d.γB (QpMul q rdOpen)`;
+    - closed: `dghostVar γlv □ true` (as built: `backend.Close`'s post gives no `bStopped`, and the flag alone
+      refutes the case; a closed part joined with an open one is closed).
+  - **`srvBemuReaderAt`** gains `γlv`, and `srvBemuReader s := ∃ γbe γlv, …`.
+  - **`AEnv`** gains a field `γlv` (default `0`), the server's live flag, allocated at `false` by `NewServer`/`NewServerR`.
+  - **`srvBeOwn`** (the apply thread's) holds the whole flag at `false` (option B; first planned in the serve stock
+    and `srvStopReaders`, moved: see the decision).
+  - **`Cleanup.spec`:**
+    - its pre gains the whole flag at `false`;
+    - its census update gains `bOpen d.γB rdOpen` as an input, `bemuP 1`'s share, which `Cleanup` takes under
+      `bemu.Lock`;
+    - it flips the flag to `true` (persistent) and leaves the closed case in `bemuP`.
+  - **`StorageVersion.spec`** (the follow-up stage C, not this change): pre `srvBemuReader s` → `∃ γbe γlv, srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (own r)
+    false ∗ threadTok`, all given back. Under `RLock` the closed case contradicts the caller's share, and the open case
+    lends `bOpen (QpMul rfrac rdOpen)` to the read. A reader slot comes from `srvBeRO`'s `rdPool` with the thread
+    token.
+- **Decision.** Accepted (coordinator-E: #85 7428312886, the `bkRPool` share and route (i); #85 7434353006, the live
+  flag; condition: list the axioms whose meaning moves, with polarity, and bring any moving post to coordinator-E
+  before landing). **Option B** (#85 7434609142, 7434633745): this change lands the mechanism only (`bemuP`'s two
+  cases, `Cleanup`'s flip, the `bkRPool` share), with the flag in `srvBeOwn`. `StorageVersion.spec`,
+  `versionHandler.spec`, `RouteAxCheck` and the route axiom `versionHandler.wp_proofRaft` are unchanged. The new
+  `StorageVersion.spec` reaches the proved `versionHandler.spec`, whose lend `▷ srvBemuReader sp` yields neither a
+  flag part nor a thread token. So that `RouteAxCheck`'s "implied by the proved spec" survives, the route axiom is
+  to be narrowed with it (stage C: the route lends a named `bemu` slot, a flag part and the call's `threadTok`). That
+  needs the gRPC run pool's item to hold a named slot `srvBemuReaderAt s E.γbe E.γlv` and a flag part, and the flag's
+  parts to follow the store tokens (stock → pool → `G` → `srvStopReaders` → `Cleanup`). Both are C's design.
+
 ## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
 
 - **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'
@@ -16921,3 +16966,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   defs tier), and the axiom is deleted; the four callers (`snapRecv_image`, `snapRecv_imageR`, `snapRecv_imageOnR`, the
   `SnapRecvOn` one) pass the invariant they already hold (`HrI`).
 - **Decision.** OK: coordinator-E, #50 7426861090, 2026-12-05.
+## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
+
+- **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/membershipBackend__MustReadMembersFromBackend.lean`), until now the
+  trust-boundary axiom `.wp_proof`. SpecPlan: `SpecPlan/Spec/.../schema/membershipBackend__MustReadMembersFromBackend.lean`.
+- **Defect.** Unprovable from the body: the read of the two buckets through `be.ReadTx()` sees `bk` only by the idle-read
+  law (`backend.rtHeld_rbOwnIn_idle`), which needs the bucket's claim token and its table entry (`P.has`); the pre has only
+  `rbOwnIn d.γB memberBkts bk`. True of Go (only one client quarter of a bucket exists, so no one claims it while the
+  caller holds `rbOwnIn`), but the claim invariant's claimed branch (5/8 of the bucket's element) and the caller's quarter
+  make 7/8: no contradiction without the batch lock's quarter, which is inside the lock. And `rtForEach_mem` needs
+  `P.has` of each bucket, which `mvcc.KBReal` does not give.
+- **Evidence.** `rtHeldF_rbOwnIn_idle`'s claimed branch (`Proof/.../storage/backend/IdleRead.lean`), the same class as
+  B5/B8 of `notes/recover-proof.md` (the cluster reads' tokens and `P.has mvcc.clusterBI`).
+- **Change (before → after).** Before: `membersDecode bk → {{ … ∗ bkRPool ∗ threadTok ∗ rbOwnIn d.γB memberBkts bk }} …
+  {{ mp rp, …; bkRPool ∗ threadTok ∗ rbOwnIn … bk ∗ membersReadT mp bk ∗ rp ↦$ (membersOfBk bk).2 }}`. After:
+  `membersDecode bk → d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → {{ … ∗ backend.rbNoClaim d.γB d.P
+  memberBkts ∗ rbOwnIn d.γB memberBkts bk }} … {{ (post unchanged) }}`, `rbNoClaim` persistent. Option (B): a proved
+  backend law turns a bucket set's claim tokens into the permanent `rbNoClaim` (an invariant holding them: the buckets
+  are never claimed afterwards, which no Go code needs, every write going through the batch tx), with an idle-read law
+  over it; both in the backend's API (`IdleRead`). The places that dropped the members' tokens (`NewServer`,
+  `applySnapshot` after `Recover`, the boot) convert them; the fact sits beside `isBackend` in the server's persistent
+  facts (`srvBeRO`: `isBackend ∗ rbNoClaim d.γB d.P memberBkts ∗ ⌜P.has membersBI ∧ P.has membersRemovedBI⌝`).
+  Callers: `RaftCluster.UnsafeLoad`/`Recover`/`RecoverFolded` take `rbClaimToks (· = "cluster")` (was `clusterBkts`, given
+  back), `rbNoClaim memberBkts` and the two `P.has`; `buildConfStateFromV3store` takes `rbNoClaim` and the two `P.has`;
+  `applyConfChange` gets them from `srvBeRO`. `bootstrappedCluster.Finalize.spec`'s post gives the members buckets'
+  tokens apart from `bootNewPostIn` (whose tokens are the rest): `if haveWAL then rbNoClaim memberBkts else rbClaimToks
+  memberBkts` (a restart's made permanent for `Recover` and `buildConfStateFromV3store`; `spec_fresh`'s statement
+  unchanged); `bootNewPool` likewise holds the rest and `rbNoClaim`. The four functions
+  (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
+  with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
+- **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).

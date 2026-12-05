@@ -84,10 +84,16 @@ and a quarter of `γbe` are the apply thread's, `srvBeOwn`, a quarter of `γbe` 
 `srvWTPool`; `applySnapshot` holds all of them to swap the backend. Until then (D19i part 2) the
 other half of `s.be` was `↦□`, `NewServer`'s, so the backend was known for good, which
 `applySnapshot`'s store refutes.) (Strict M1, 2026-11-06: the backend a `mvcc.KBReal`, the ghost
-variable at its key `bkKey d`, as `srvBeOwn`.) -/
-def bemuP (s : Loc) (γbe : GName) (q : Qp) : IProp GF :=
+variable at its key `bkKey d`, as `srvBeOwn`.) (2026-12-05, `/version`'s item 1, coordinator-E #85 7428312886 and
+7434353006) And `d`'s open share at the fraction (`bOpen d.γB (QpMul q rdOpen)`, one of the backend's pool's shares,
+`bkRPool_intro`'s), for a reader's read transaction (`StorageVersion`'s, stage C); or, once `Cleanup` closed `d`
+under the write side, the closed case: the live flag `γlv` at `true` (persistent), which a part of the flag at
+`false` refutes (the apply thread holds it whole until the stop, `srvBeOwn`; stage C lends parts to `StorageVersion`'s
+callers). The option B of coordinator-E's #85 7434609142. -/
+def bemuP (s : Loc) (γbe γlv : GName) (q : Qp) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
-    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d)
+    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d ∗
+    (backend.bOpen d.γB (QpMul q backend.rdOpen) ∨ dghostVar γlv DFrac.discard true))
 
 /-- **What the server's messages carry over the network** (D21 M2, 2026-10-19; the network's
 payload, `NetPayload`; 2026-10-27: the node API's): persistently, the protocol facts
@@ -123,16 +129,20 @@ def srvInflight (s : Loc) : IProp GF :=
 instance srvInflight_persistent (s : Loc) : Persistent (srvInflight (GF := GF) s) := by
   unfold srvInflight; infer_instance
 
+/-- `bemuP 1`'s open share is one whole pool share (`QpMul 1 rdOpen = rdOpen`). -/
+theorem bemuP_QpMul_one (q : Qp) : QpMul 1 q = q :=
+  Subtype.ext (by simp only [QpMul]; show (1 : Qp).val * q.val = q.val; grind)
+
 /-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
 `γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
-lock's write side; the storage-version monitor's, `srvSVRes`). -/
-def srvBemuReaderAt (s : Loc) (γbe : GName) : IProp GF :=
-  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe)
+lock's write side; the storage-version monitor's, `srvSVRes`). (2026-12-05) And the live flag `γlv`. -/
+def srvBemuReaderAt (s : Loc) (γbe γlv : GName) : IProp GF :=
+  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe γlv)
 
 /-- **A reader slot of `s.bemu`** (for `Backend`: the quota checks' and `v3rpc.Server`'s), at
 some current backend's ghost variable. -/
 def srvBemuReader (s : Loc) : IProp GF :=
-  iprop(∃ γbe : GName, srvBemuReaderAt s γbe)
+  iprop(∃ γbe γlv : GName, srvBemuReaderAt s γbe γlv)
 
 /-- The outgoing snapshot channel and storage certificate of the node whose
 Ready batch the apply worker received. -/
@@ -303,6 +313,11 @@ theorem beSucc_trans {γ γ' γ'' : ApplyNames} {E E' E'' : apply.AEnv GF}
 /-- The environment's logical fields, kept by `beSucc`. -/
 theorem beSucc_γbe {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
     E'.γbe = E.γbe := by
+  obtain ⟨-, b, P, f, c, RO, RW, rfl⟩ := h; rfl
+
+/-- (2026-12-05, `/version`'s item 1) A backend step keeps the live flag's name. -/
+theorem beSucc_γlv {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (h : beSucc γ E γ' E') :
+    E'.γlv = E.γlv := by
   obtain ⟨-, b, P, f, c, RO, RW, rfl⟩ := h; rfl
 
 /-- The batch's claims do not depend on the environment's backend. -/

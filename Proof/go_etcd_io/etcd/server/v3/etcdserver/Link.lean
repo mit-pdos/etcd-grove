@@ -683,6 +683,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBu
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDetectSchemaVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadMembers
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeReadStorageVersion
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeUpdateConsistentIndexForce
@@ -733,6 +734,8 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustDeleteMemberFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustReadMembersFromBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__MustSaveMemberToBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.membershipBackend__readMembersFromBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.mustParseMemberIDFromBytes
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newMigrationStep
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.newPlan
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.schemaChangesForVersion
@@ -757,6 +760,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.NewMessage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.MustParseMemberID
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.ReadMembers
 public import Proof.sort.Sort
 public import Proof.sort.StringSlice__Sort
 public import Proof.go_etcd_io.etcd.server.v3.storage.BackendHooks__OnPreCommitUnsafe
@@ -1634,6 +1639,26 @@ theorem schema.wp_NewMembershipBackend :
     schema.NewMembershipBackend.spec (GF := GF) (hG := hG) :=
   schema.NewMembershipBackend.wp_proof
 
+theorem membership.wp_jdecMember_Member :
+    membership.jdecMember_Member.spec (GF := GF) (hG := hG) :=
+  membership.jdecMember_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.Bool.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership.wp_jsonSetErr membership.wp_jdec_S_string
+
+theorem membership.wp_jdec_Member :
+    membership.jdec_Member.spec (GF := GF) (hG := hG) :=
+  membership.jdec_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership.wp_jsonSetErr membership.wp_jdecMember_Member
+
+theorem membership.Member.wp_JSONModelUnmarshal :
+    membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
+  membership.Member.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp membership.wp_jdec_Member
+
+theorem membership.Member.wp_JSONModelScan :
+    membership.Member.JSONModelScan.spec (GF := GF) (hG := hG) :=
+  membership.Member.JSONModelScan.wp_proof _root_.Perennial.models_lab.jsoncodec.Scan.wp
+
+theorem encoding.json.wp_UnmarshalMemberPtrPtr [HasExt reflectExt] :
+    encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) :=
+  encoding.json.UnmarshalMemberPtrPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
+
 theorem prometheus.gauge.wp_Set :
     prometheus.gauge.Set.spec (GF := GF) (hG := hG) :=
   prometheus.gauge.Set.wp_proof
@@ -1917,22 +1942,6 @@ theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
 theorem membership.Member.wp_CloneVals :
     membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
   membership.Member.Clone.wp_proofVals
-
-theorem membership.Member.wp_JSONModelScan :
-    membership.Member.JSONModelScan.spec (GF := GF) (hG := hG) :=
-  membership.Member.JSONModelScan.wp_proof _root_.Perennial.models_lab.jsoncodec.Scan.wp
-
-theorem membership.wp_jdecMember_Member :
-    membership.jdecMember_Member.spec (GF := GF) (hG := hG) :=
-  membership.jdecMember_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.Uint.wp _root_.Perennial.models_lab.jsoncodec.String.wp _root_.Perennial.models_lab.jsoncodec.Bool.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp _root_.Perennial.models_lab.jsoncodec.SkipSpace.wp _root_.Perennial.models_lab.jsoncodec.FoldEq.wp membership.wp_jsonSetErr membership.wp_jdec_S_string
-
-theorem membership.wp_jdec_Member :
-    membership.jdec_Member.spec (GF := GF) (hG := hG) :=
-  membership.jdec_Member.wp_proof _root_.Perennial.models_lab.jsoncodec.At.wp _root_.Perennial.models_lab.jsoncodec.Empty.wp _root_.Perennial.models_lab.jsoncodec.Member.wp _root_.Perennial.models_lab.jsoncodec.Next.wp _root_.Perennial.models_lab.jsoncodec.ValueEnd.wp membership.wp_jsonSetErr membership.wp_jdecMember_Member
-
-theorem membership.Member.wp_JSONModelUnmarshal :
-    membership.Member.JSONModelUnmarshal.spec (GF := GF) (hG := hG) :=
-  membership.Member.JSONModelUnmarshal.wp_proof _root_.Perennial.models_lab.jsoncodec.Valid.wp membership.wp_jdec_Member
 
 theorem membership.MembersByID.wp_LessVals :
     membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=
@@ -2265,10 +2274,6 @@ theorem membership.RaftCluster.wp_MemberOwned :
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalHashKVRequestPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVRequest.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
-
-theorem encoding.json.wp_UnmarshalMemberPtrPtr [HasExt reflectExt] :
-    encoding.json.UnmarshalMemberPtrPtr.spec (GF := GF) (hG := hG) :=
-  encoding.json.UnmarshalMemberPtrPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp membership.Member.wp_JSONModelUnmarshal membership.Member.wp_JSONModelScan
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -3253,15 +3258,35 @@ theorem schema.membershipBackend.wp_ClusterVersionFromBackend :
     schema.membershipBackend.ClusterVersionFromBackend.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.ClusterVersionFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket semver.wp_MustParse
 
-theorem schema.membershipBackend.wp_MustReadMembersFromBackend :
+theorem snapshotmeta.wp_MustParseMemberID :
+    snapshotmeta.MustParseMemberID.spec (GF := GF) (hG := hG) :=
+  snapshotmeta.MustParseMemberID.wp_proof types.wp_IDFromString
+
+theorem snapshotmeta.wp_ReadMembers [HasExt reflectExt] :
+    snapshotmeta.ReadMembers.spec (GF := GF) (hG := hG) :=
+  snapshotmeta.ReadMembers.wp_proof backend.readTx.wp_UnsafeForEach snapshotmeta.wp_MustParseMemberID encoding.json.wp_UnmarshalMemberPtrPtr
+
+theorem schema.wp_UnsafeReadMembers [HasExt reflectExt] :
+    schema.UnsafeReadMembers.spec (GF := GF) (hG := hG) :=
+  schema.UnsafeReadMembers.wp_proof snapshotmeta.wp_ReadMembers schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem schema.wp_mustParseMemberIDFromBytes :
+    schema.mustParseMemberIDFromBytes.spec (GF := GF) (hG := hG) :=
+  schema.mustParseMemberIDFromBytes.wp_proof snapshotmeta.wp_MustParseMemberID
+
+theorem schema.membershipBackend.wp_readMembersFromBackend [HasExt reflectExt] :
+    schema.membershipBackend.readMembersFromBackend.spec (GF := GF) (hG := hG) :=
+  schema.membershipBackend.readMembersFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeForEach schema.wp_UnsafeReadMembers schema.wp_mustParseMemberIDFromBytes schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem schema.membershipBackend.wp_MustReadMembersFromBackend [HasExt reflectExt] :
     schema.membershipBackend.MustReadMembersFromBackend.spec (GF := GF) (hG := hG) :=
-  schema.membershipBackend.MustReadMembersFromBackend.wp_proof
+  schema.membershipBackend.MustReadMembersFromBackend.wp_proof schema.membershipBackend.wp_readMembersFromBackend
 
 theorem schema.membershipBackend.wp_DowngradeInfoFromBackend :
     schema.membershipBackend.DowngradeInfoFromBackend.spec (GF := GF) (hG := hG) :=
   schema.membershipBackend.DowngradeInfoFromBackend.wp_proof backend.backend.wp_ReadTx backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
-theorem membership.RaftCluster.wp_UnsafeLoad :
+theorem membership.RaftCluster.wp_UnsafeLoad [HasExt reflectExt] :
     membership.RaftCluster.UnsafeLoad.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.UnsafeLoad.wp_proof schema.membershipBackend.wp_ClusterVersionFromBackend schema.membershipBackend.wp_MustReadMembersFromBackend schema.membershipBackend.wp_DowngradeInfoFromBackend
 
@@ -3285,7 +3310,7 @@ theorem api.wp_UpdateCapability :
     api.UpdateCapability.spec (GF := GF) (hG := hG) :=
   api.UpdateCapability.wp_proof version.wp_IsValidClusterVersionChange semver.Version.wp_String version.wp_Cluster zap.wp_String zap.Logger.wp_Info
 
-theorem membership.RaftCluster.wp_Recover :
+theorem membership.RaftCluster.wp_Recover [HasExt reflectExt] :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) :=
   membership.RaftCluster.Recover.wp_proof membership.RaftCluster.wp_UnsafeLoad membership.RaftCluster.wp_buildMembershipMetric semver.wp_MustParse version.wp_MustDetectDowngrade api.wp_UpdateCapability membership.wp_setIsLearnerMetric types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings zap.wp_Bool semver.Version.wp_String version.wp_Cluster prometheus.GaugeVec.wp_With
 
@@ -3961,7 +3986,7 @@ theorem bootstrappedWAL.wp_catchUpWithBackend :
     bootstrappedWAL.catchUpWithBackend.spec (GF := GF) (hG := hG) :=
   bootstrappedWAL.catchUpWithBackend.wp_proof schema.wp_ReadConsistentIndex raftpb.HardState.wp_GetCommit
 
-theorem wp_buildConfStateFromV3store :
+theorem wp_buildConfStateFromV3store [HasExt reflectExt] :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
   buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
 

@@ -888,10 +888,15 @@ the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field
 backend-model predicate stage, part 2, 2026-12-05) And its hook values' bit at `true` (`hvV`: every
 open is of data holding the protocol's meta keys, `KBReal_hvWfD_of_metaIs`), what `StorageVersion`'s
 read of the consistent index and term needs; and the backend's pool of reader slots (`rdPool`,
-persistent), from which a reader of `s.bemu` checks out its slot with its thread token. -/
+persistent), from which a reader of `s.bemu` checks out its slot with its thread token. (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) With the members buckets never claimed (`backend.rbNoClaim`, persistent:
+every write to them goes through the batch transaction, so no Go code needs their claim) and in its table: what
+`MustReadMembersFromBackend`'s read takes (`ValidateConfigurationChange`'s, `Recover`'s). -/
 def srvBeRO (d : mvcc.KBReal) : IProp GF :=
   iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be ∗
-    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be)
+    backend.hvV d.γB true ∗ backend.rdPool d.γB d.P d.be ∗
+    backend.rbNoClaim d.γB d.P membership.memberBkts ∗
+    ⌜d.P.has mvcc.membersBI ∧ d.P.has mvcc.membersRemovedBI⌝)
 
 /-- The apply thread's reader pool holds the backend's (persistent) pool of reader slots. -/
 theorem bkRPool_rdPool (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
@@ -930,12 +935,14 @@ backend's to the goroutine closing it, with its other open shares, and holds the
 (`apply.bkRT d`: one slot of the backend's counted stock, `backend.rdStock`, taken at `NewServer`,
 the new backend's at `applySnapshot`), lent to each entry's `Apply`/`dispatch` (`kvOwnPre`) and to
 `applyConfChange`, given back through `apply.bkRTOf E` (`bkRTOf_srv`). Until then mvcc's
-`storeRT` was in the sole writer's `writerOwn`. -/
+`storeRT` was in the sole writer's `writerOwn`. (2026-12-05, `/version`'s item 1, option B, coordinator-E #85
+7434609142) And the server's whole live flag `E.γlv` at `false` (`bemuP`'s closed case), which the stop hands to
+`Cleanup`, the one to flip it. -/
 def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d)
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ dghostVar E.γlv (DFrac.own 1) false)
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -1548,7 +1555,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
       (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1556,7 +1563,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
   iintro Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hlv
   ipureintro; exact Hd
 
 /-- **The apply thread's backend facts and pool of readers, lent from its part of `s.be`**
@@ -1568,7 +1575,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, Hlv⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1576,7 +1583,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hlv
   ipureintro; exact Hd
 
 omit package_sem in
