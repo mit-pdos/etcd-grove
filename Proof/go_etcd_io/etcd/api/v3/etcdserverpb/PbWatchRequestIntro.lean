@@ -236,6 +236,131 @@ theorem watchReqRoC_intro (l : Loc) (v : etcdserverpb.WatchRequest) (c : WatchRe
 
 end intro
 
+/-! ## Eliminations: what the server reads of a decoded request (#37 E5, E6, for grpc's Watch S-B, #81 7432493365) -/
+
+section elim
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+open Iris.ProofMode in
+/-- **A decoded request holding a create request** (#37 E5): not nil, its `RequestUnion` read-only at a non-nil
+`*WatchRequest_CreateRequest` wrapper, whose field is read-only at the owned create request
+(`watchCreateReqOwnC`, opened by `watchCreateReqOwnC_elim`). -/
+theorem watchReqSrv_create_elim (l : Loc) (c : WatchReqC) (r : WatchCreateReqC) (h : c.req = some (.create r)) :
+    watchReqSrv (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ ∃ (iv : GoInterface) (w q : Loc),
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦□ iv ∗ ⌜iv = interface.mkOk watchReqTyC #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CreateRequest, go!"CreateRequest"] ↦□ q ∗ watchCreateReqOwnC q r := by
+  have e1 : (pbWatchCreateReqO (GF := GF)).ownC = watchCreateReqOwnC := rfl
+  unfold watchReqSrv
+  rw [h]
+  simp only [watchReqUSrv, e1]
+  iintro ⟨%Hl, %iv, HR, %w, %q, %hw, HW, HQ⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexists iv, w, q
+  iframe HR HW HQ
+  ipureintro; exact hw
+
+open Iris.ProofMode in
+/-- **A decoded request holding a cancel request** (#37 E5): its member frozen (`watchCancelReqRoC`, read by
+`watchCancelReqRoC_fields`). -/
+theorem watchReqSrv_cancel_elim (l : Loc) (c : WatchReqC) (r : WatchCancelReqC) (h : c.req = some (.cancel r)) :
+    watchReqSrv (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ ∃ (iv : GoInterface) (w q : Loc),
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦□ iv ∗ ⌜iv = interface.mkOk watchReqTyX #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CancelRequest, go!"CancelRequest"] ↦□ q ∗ watchCancelReqRoC q r := by
+  have e2 : (pbWatchCancelReqC (GF := GF)).data.roC = watchCancelReqRoC := rfl
+  unfold watchReqSrv
+  rw [h]
+  simp only [watchReqUSrv, e2]
+  iintro ⟨%Hl, %iv, HR, %w, %q, %hw, HW, HQ⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexists iv, w, q
+  iframe HR HW HQ
+  ipureintro; exact hw
+
+open Iris.ProofMode in
+/-- **A decoded request holding a progress request** (#37 E5): its member frozen (`watchProgressReqRoC`, read by
+`watchProgressReqRoC_nn`). -/
+theorem watchReqSrv_progress_elim (l : Loc) (c : WatchReqC) (r : WatchProgressReqC)
+    (h : c.req = some (.progress r)) :
+    watchReqSrv (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ ∃ (iv : GoInterface) (w q : Loc),
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦□ iv ∗ ⌜iv = interface.mkOk watchReqTyP #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_ProgressRequest, go!"ProgressRequest"] ↦□ q ∗ watchProgressReqRoC q r := by
+  have e3 : (pbWatchProgressReqC (GF := GF)).data.roC = watchProgressReqRoC := rfl
+  unfold watchReqSrv
+  rw [h]
+  simp only [watchReqUSrv, e3]
+  iintro ⟨%Hl, %iv, HR, %w, %q, %hw, HW, HQ⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexists iv, w, q
+  iframe HR HW HQ
+  ipureintro; exact hw
+
+open Iris.ProofMode in
+/-- **A decoded request with no member** (#37 E5): its `RequestUnion` read-only at `nil`. -/
+theorem watchReqSrv_none_elim (l : Loc) (c : WatchReqC) (h : c.req = none) :
+    watchReqSrv (GF := GF) l c ⊢ ⌜l ≠ null⌝ ∗ ∃ iv : GoInterface,
+      l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦□ iv ∗ ⌜iv = interface.nil⌝ := by
+  unfold watchReqSrv
+  rw [h]
+  simp only [watchReqUSrv]
+  iintro ⟨%Hl, %iv, HR, %hv⟩
+  isplitr
+  · ipureintro; exact Hl
+  iexists iv
+  iframe HR
+  ipureintro; exact hv
+
+open Iris.ProofMode in
+/-- **An owned `WatchCreateRequest`, opened** (#37 E6; the converse of `watchCreateReqOwnC_intro`): the struct
+owned, its bytes fields' and unknown fields' bytes at some fractions, its scalars `r`'s, its unknown fields valid.
+The server rewrites `Key`/`RangeEnd` (`watch.go`'s `creq.Key = []byte{0}`) through it. -/
+theorem watchCreateReqOwnC_elim (q : Loc) (r : WatchCreateReqC) :
+    watchCreateReqOwnC (GF := GF) q r ⊢ ∃ (v : etcdserverpb.WatchCreateRequest) (d1 d2 d3 du : DFrac),
+      q ↦ v ∗ v.Key' ↦*{d1} r.key ∗ v.RangeEnd' ↦*{d2} r.rangeEnd ∗ v.Filters' ↦*{d3} r.filters ∗
+      v.unknownFields' ↦*{du} r.uf ∗
+      ⌜v.StartRevision' = r.startRevision ∧ v.ProgressNotify' = r.progressNotify ∧ v.PrevKv' = r.prevKv ∧
+        v.WatchId' = r.watchId ∧ v.Fragment' = r.fragment ∧ ufWire watchCreateReqSchema r.uf⌝ := by
+  unfold watchCreateReqOwnC watchCreateReqOwnAt watchCreateReqOwnV
+  iintro ⟨%sc, %v, Hl, ⟨⟨%d1, H1⟩, ⟨%d2, H2⟩, ⟨%d3, H3⟩, ⟨%du, Hu⟩, %Hs⟩, -⟩
+  iexists v, d1, d2, d3, du
+  isplitl [Hl]
+  · iexact Hl
+  isplitl [H1]
+  · iexact H1
+  isplitl [H2]
+  · iexact H2
+  isplitl [H3]
+  · iexact H3
+  isplitl [Hu]
+  · iexact Hu
+  ipureintro; exact Hs
+
+open Iris.ProofMode in
+/-- **A frozen `WatchCancelRequest`'s field**: not nil, its `WatchId` read-only at `r`'s (what the server reads,
+with `watchReqSrv_cancel_elim`). -/
+theorem watchCancelReqRoC_fields (q : Loc) (r : WatchCancelReqC) :
+    watchCancelReqRoC (GF := GF) q r ⊢ ⌜q ≠ null⌝ ∗ q.[etcdserverpb.WatchCancelRequest, go!"WatchId"] ↦□ r.watchId := by
+  unfold watchCancelReqRoC watchCancelReqCells watchCancelReqFields
+  iintro ⟨%Hq, H, -, -⟩
+  isplitr
+  · ipureintro; exact Hq
+  iexact H
+
+open Iris.ProofMode in
+/-- **A frozen `WatchProgressRequest` is not nil** (it has no visible field). -/
+theorem watchProgressReqRoC_nn (q : Loc) (r : WatchProgressReqC) :
+    watchProgressReqRoC (GF := GF) q r ⊢ ⌜q ≠ null⌝ := by
+  unfold watchProgressReqRoC
+  iintro ⟨%Hq, -, -, -⟩
+  ipureintro; exact Hq
+
+end elim
+
 end EtcdPb
 end EtcdGrove
 end Perennial
