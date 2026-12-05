@@ -699,3 +699,20 @@ Lease is split. **4a**: the lease check at the view and the read-only `LeaseLeas
 * **C2's law for the lease writes**, `Serve_dist.leaseWriteC2.law` (`AuthOnKVLaws.lean`): the two handlers' run
   contracts (`grpcRunOkMd`, as `ServeOffLinked`'s lease entries consume) at the C2-form specs, under
   `etcd_lease_auth_served_on`'s premises. It waits on the same edit as `kvWriteC2.law` (C2, the N3 lead).
+
+## AO2 group 6: `Authenticate` (2026-12-05)
+
+`dist/AuthOnAuthn.lean`. `etcdSvc` is unchanged; no `Spec/`, axiom or `sorry` change. (Group 5, `Watch`, comes next:
+it is a stream entry, with its `up`/`dn`/`spec` checked against the standing `histLb` caution.)
+* **The member's spec, strengthened**: `etcdAuthenticateSpecWL γa`, `client.etcdAuthenticateSpecW`'s text with the
+  continuation also told `tokIdxPos t`, since R1 (`R1At`) binds only tokens at a positive index (`WithRoot`'s
+  internal index-0 token is in the provider's table with no log entry, `notes/p2-AO-C1.md` fix 4).
+  `etcdAuthenticateSpecWL_W` weakens it back to the member's spec.
+* **The entry** `etcdAuthenticateSpecV Γ m Φ := ∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t`: a reply's token is bound
+  through the requested log to the requested user (what `New_user_dist`'s `userTokAt` reads).
+* **`_M`** (`etcdAuthenticateSpecV_M`): under `memberWV`'s `R1At`, a caller of the entry meets the strengthened spec.
+  **`_D`** (`etcdAuthenticateSpecV_D`): the entry at `fun t => tokLogD … t u`, `New_user_dist`'s continuation.
+* **The named law** `Serve_dist.authnPos.law` (`AuthOnKVLaws.lean`): `client.etcd_authenticateHandlerOk`'s
+  statement at `GrpcSpec.md (authon.etcdAuthenticateSpecL γa)` (the strengthened spec). It waits with R1 on the N3
+  lead (#84 7439464209): the apply-state fact that every token `Authenticate` assigns is at a positive index
+  (`<simpleToken>.<ci>`, `ci ≥ 1` at the apply of its entry). A hypothesis of AO3, not an axiom.
