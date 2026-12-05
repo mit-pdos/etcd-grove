@@ -18679,3 +18679,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   reader and `.kept`'s rows; (P3), a sub-phase whose crash case tolerates the payload's absence, still needs the
   payload's data at a crash. 03 chose (P1), conditional on the check above.
 - **Decision.** (P1), etcd-grove-03 #50 7442867425.
+- **Build and reach (2026-12-05, the branch at `262c05b3c4`, (P1) on the `lean` merge `9c177ff257`).** Full VM build 73961
+  jobs, exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 61 opaques); tier ok (202); bounds ok (379). Fresh
+  scan, all 10196 roots, `nomention newFileM kvGlue_OpenC New.spec newBackend.spec OpenBackend.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec recInv bkRecAt Open.specC open_commit specCreateSnc openFileDbC`: the only hits are
+  `reflect.New.wp_proof` and `bridge.New.wp_proof`, through the name suffix `New.spec` of their own packages' specs; no
+  axiom mentions any changed name.
