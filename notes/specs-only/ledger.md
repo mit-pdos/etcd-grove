@@ -8,6 +8,43 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+
+## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
+
+- **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
+  `Spec/` text changes, but two mvcc-internal specs return the old pool's readers as whole `storeRT`s.)
+  `Spec/.../mvcc/store__Restore.lean` and `watchableStore__Restore.lean` change their posts' old readers,
+  `replicate (nReaders - 1 - nJobRd γ.kb) (storeRT γ)` → `(storeOpen γ)`, the open shares alone (`storeOpen γ =
+  kbOpen γ.kb`, `kbRT`'s second half). So does `watchableStore.Restore.specOff` (`RestoreOff.lean`). Their one
+  consumer, `RestoreApi`'s `storageRest`, keeps only the open shares. Internal statements change too:
+  `restore_switch` (`RestoreMoves.lean`), `restoreOnRest`, the readers' pool `poolBody` (`InvStore.lean`), and
+  `StoreNames`, which gains the epochs' map `rc`. No SpecPlan counterpart.
+- **Defect.** `store.hashByRev` calls `s.mu.RUnlock()` with its read transaction still held (`kvstore.go:186-191`).
+  Its pool slot is out under `s.mu`, which `restore_switch` refutes (`j = 0`). And a reader that leaves before
+  `Restore` cannot give its `rdTok` back to the switch, whose post returns `nReaders - rt` whole `storeRT`s.
+- **Evidence.** Review 3e's F8. `backend.Close.spec` needs only `bOpen γ 1` (no `rdTok`). The switch's one consumer
+  path, `storeRTs_shares` → `storageRest`, uses open shares only.
+- **Change.** The switch returns `nReaders - rt` old open shares (`storeOpen γ`) instead of `storeRT`s. The pool gains
+  late slots (`notes/late-reader-plan.md`; per epoch, amendment (2) below), `readerPool_detach`/`readerPool_lateIn`,
+  and the switch's stale conversion.
+- **Decision.** Accepted (coordinator-E, #85 7434069829; to confirm in the land request that `KV.Restore.contract`
+  and the server's close assembly keep their text).
+- **Amended while building (2), 2026-12-05.** What the stage needed beyond the entry above:
+  - **Epochs, not receipts.** The pool's late slots are per epoch, not per reader. `lateBody` (`InvStore.lean`) keeps
+    the epochs' map `rc` (an epoch's ticket set `g` and its physical names). A late reader's ticket is
+    `lateTicket γ e g` (`ReaderLate.lean`). A past epoch's returning tickets are its stash's (`lateStash`).
+  - **`keyWalkTx` returns the open share at `RLock`.** `isKeyBackendG`/`isKeyBackendGR` gain a last parameter `RO`
+    (default `True`). `keyWalkTx rt RT RO`'s `RLock` now returns `∃ Tok RD, Tok ∗ RO ∗ □ (RD ∗ RO -∗ RT) ∗ walk ∗
+    {{Tok}} RUnlock {{RD}}` instead of `∃ Tok, … {{Tok}} RUnlock {{RT}}`. The store's instances pass
+    `storeOpen γ`; the real backend's bridge passes `bOpen γ rdOpen`, with `RD := rdTok` (`BackendBridge.lean`,
+    `Results.lean`'s `mvcc_backend_bridge`). Generic lemmas take an implicit `RO`. Two internal specs gain a binder
+    `RO` beside `SR SRh`, passed as `(RO := RO)`: `Spec/.../mvcc/rangeEvents.lean` and `store__restore.lean`.
+  - **`unsafeHashByRev`'s post states `err = nil`** (`Spec/.../mvcc/unsafeHashByRev.lean`): its visitor never fails.
+    This gives `store.hashByRev`'s `hashErrOk`. A strengthening; the spec had no caller.
+  - **`mvccInit` gains `hashRevSec`'s histogram** (`∃ h, globalAddr hashRevSec ↦□ ok h ∗ histSpec h`, in its last
+    conjunct; `etc/gen-init.py` keeps it). It was already initialized but not exported.
+  - **Result.** `store.hashByRev.wp_proof` is proved (`store__hashByRev.lean`), and its interim axiom (#85 S6 (B))
+    is deleted.
 ## 2026-12-05: `srvPeerServeOk` lacks the `/version` route's server facts `etcdhttp.verSrvOk`, which no started-member predicate carries (#85, helper h36; pre-approved "when derivable", coordinator-E #85 7431467374)
 
 - **Spec.** `srvPeerServeOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/PeerServeOk.lean`, in the precondition of the
