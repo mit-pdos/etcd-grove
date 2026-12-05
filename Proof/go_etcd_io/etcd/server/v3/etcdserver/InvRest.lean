@@ -642,11 +642,10 @@ rest buckets present** (what the stores' writers the workload does not reach wou
 `MustPutAlarm` in `alarm`, the auth store's writers in theirs, each fatal on a missing bucket;
 2026-11-02, the cluster-rows stage, until then any value; the lessor's put right, drawn from it
 without the presence fact, is a separate follow-up; the apply thread holds the half at its model
-in `srvRestOwn` and never lends it), and **the auth buckets well formed** (`authRecsOk`, #89 step 1c,
-2026-12-05: what the auth store's readers of a record need, `NewAuthStore`'s clauses lending this
-right; until then any contents, `notes/axiom-review/newauthstore-reqclause.md`, A). -/
+in `srvRestOwn` and never lends it). (#89 step 1c-A, to come: the auth buckets lent idle and
+well formed, `authRecsOk`; `notes/axiom-review/newauthstore-1c.md`.) -/
 def srvRestRW (γB : backend.BNames) : IProp GF :=
-  iprop(∃ r, backend.rbOwn γB r ∗ ⌜restPresent r ∧ authRecsOk r⌝)
+  iprop(∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝)
 
 /-- **The server's `AEnv.RO` with its objects' backend parts `H`** (D22 receiver epochs, S7c,
 2026-10-23): `srvRestOwn` and `H`, the halves of the backend fields of the objects that write the

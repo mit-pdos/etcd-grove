@@ -100,6 +100,14 @@ One entry per defect, newest first, in this format:
   (`authRecsOk_insert_ne`). No statement of a top-level result changes; no axiom, `sorry` or opaque added.
 - **Decision.** OK: coordinator-E, #89 7437255471, 2026-12-05 (B/C/D, A's interim lens); 1d (the off-mode clauses
   derived from the proved method specs, the trusted clauses retired) follows.
+- **Amended 2026-12-05 (A dropped from 1c).** The fresh review of 1c (`notes/axiom-review/newauthstore-1c.md`, Go test
+  `examples/axiomcx/newauthstore1c/`, `TestReadViewGarbageUnderHeldLock`) refutes A's form (`authRecsOk` in `srvRestRW`, the
+  writer's view, which allows pending writes; the readers' `ReadTx` sees the read buffer). B/C and D survive. 1c lands B/C and D;
+  `srvRestRW` is back to its 1b text, `authRecsOk` stays defined (unused) for **1c-A**: the server's right itself lends the auth
+  buckets idle (`rbOwnIn γB auth.authBkts r ∗ rbPart γB (¬ auth.authBkts ·) r ∗ ⌜restPresent r ∧ authRecsOk r⌝`), with
+  `clusterApplyOk`'s (and if needed `alarmApplyOk`'s) lens targets narrowed to their own buckets (coordinator-E #89 7442619791;
+  its own entry, before/after and review first). A stays **false on `lean`** until then (vacuous in the server's results: no
+  proof constructs `srvRestRW`).
 
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 
