@@ -1133,6 +1133,13 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserRevokeRoleRequest__PbModel
 # XSubFresh`, a level a size pass refreshed), the UTF-8 premise dropped: the same global argument as their spec
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthenticateResponse__PbModelAppend.lean AuthenticateResponse.PbModelAppend.specFail 1
 spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/LeaseGrantResponse__PbModelAppend.lean LeaseGrantResponse.PbModelAppend.specFail 1
+# (pb37-h-failok4) AuthUserAddRequest (Options sub-message, three strings) and WatchResponse (Header, events, string
+# CancelReason): specFail has spec's pre (the sub-messages' witness `if cached then XSubFresh`, levels a size pass
+# refreshed), the UTF-8 premise dropped: the same global argument as their spec
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/AuthUserAddRequest__PbModelAppend.lean AuthUserAddRequest.PbModelAppend.specFail 1
+spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean WatchResponse.PbModelAppend.specFail 1
+# (pb37-h-failok4) QuePaxa's DecideRequest (repeated string Ids, no message field: no size cache read)
+spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelAppend.lean QpxDecideRequest.PbModelAppend.specFail 1
 # (#37 PbMarshalFailOk, 2026-12-04, pb37-h-failok2) the failing marshal specs and their witness: the cached ones
 # (frozen) require the root's pbFailFresh, a witness only PbMarshalFailOk's PbModelSize(false) clause produces (through
 # proto.SizePbFail, an uncached proto.Size), the shape of a default marshal; the owned ones run on ownCFresh, as
