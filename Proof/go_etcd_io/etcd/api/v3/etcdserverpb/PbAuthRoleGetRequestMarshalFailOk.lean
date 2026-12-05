@@ -77,10 +77,12 @@ theorem pbAuthRoleGetReqC_marshalFailOk
     iunfold pbMsg at Hpb
     icases Hpb with ⟨-, ⟨%us, #HU, #HUs⟩, -⟩
     wp_apply (wp_AppendFail l DFrac.discard DFrac.discard us c b bs true Hl)
-      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hbuf, %Herr⟩
+      $$ [$Hf $HU $HUs $Hb $Hcap] as %b' %err ⟨-, -, -, Hbuf, Hkp, %Herr⟩
     iapply HΦ
     isplitl [Hbuf]
     · iexact Hbuf
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; exact Herr
   -- PbModelAppend(b, true), owned and fresh: its struct split into its fields, then put back
   · intro l (c : AuthRoleGetReqC) b bs _
@@ -99,11 +101,11 @@ theorem pbAuthRoleGetReqC_marshalFailOk
     ihave Hf : authRoleGetReqFields (GF := GF) l (DFrac.own 1) c $$ [Role]
     · unfold authRoleGetReqFields; iframe
     wp_apply (wp_AppendFail l (DFrac.own 1) du us c b bs true Hl0)
-      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, Hbuf, %Herr⟩
+      $$ [$Hf $unknownFields $HUs $Hb $Hcap] as %b' %err ⟨Hf, HU, HUs, Hbuf, Hkp, %Herr⟩
     iapply HΦ
     iunfold authRoleGetReqFields at Hf
     icases Hf with Role
-    isplitr [Hbuf]
+    isplitr [Hbuf Hkp]
     · unfold authRoleGetReqOwnAt authRoleGetReqOwnV
       iexists (etcdserverpb.AuthRoleGetRequest.mk st c.role us (cacheStore (authRoleGetReqSize c)))
       isplitl [state Role HU sizeCache]
@@ -117,6 +119,8 @@ theorem pbAuthRoleGetReqC_marshalFailOk
       ipureintro; rfl
     isplitl [Hbuf]
     · iexact Hbuf
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; exact Herr
   -- PbModelIsInit(), frozen: the constant `true`
   · intro l (c : AuthRoleGetReqC)
