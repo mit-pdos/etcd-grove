@@ -18,15 +18,14 @@ in the stream's queue.
 codec's `marshals` asks, the shape).
 
 **What does not go through** (the compat lemmas; neither is stated):
-- *old `send` ⊢ new `send`*: false (frozen; the old `watchRespMsg` has no protobuf runtime). The route
-  `watchRespSendU_of_lit` needs each event as protobuf's frozen `Event` (`eventRoC`: its `Kv`/`PrevKv` as
-  frozen `KeyValue`s, `pbMsg` holding the size cache), while the server's events are mvcc's (`mvcc.evIs`,
-  `evRd`: the whole `Event` and `KeyValue` structs `↦□`, size cache included, shared with the store). So the
-  send loop cannot produce `watchRespSendU` until mvcc's events are protobuf's frozen ones (`evIs` restated
-  over `eventRoC`; `KeyValue` has no `PbOwned` instance yet): a change upstream of the watch, in mvcc's
-  `InvWatchBatch`, not an instance law.
-- *new `recv` ⊢ old `recv`* (`watchRespRecv`): false for the events (the old model holds each as `mvcc.evIs`,
-  the whole struct `↦□`; the decoded ones are `eventRoC`). Not needed: since Watch's S-B the client reads a
+- *old `send` ⊢ new `send`*: false (frozen; the old `watchRespMsg` holds the reply's own fields `↦□`, with no
+  protobuf runtime). Not needed: since D-W (2026-12-05) mvcc's events are protobuf's frozen ones (`mvcc.evIs`
+  is `eventRoC` at `mvcc.evCOf`, `mvcc.evIs_roC`; `watchEvToM_evCOf`), so the send loop's producer law W1 holds
+  of the restated model too (`WatchIfaceU.lean`'s `pbWatchResponseU_send_intro`, through
+  `watchRespSendU_of_lit`).
+- *new `recv` ⊢ old `recv`* (`watchRespRecv`): false for the events in general (the old model's events are
+  `mvcc.evIs`, protobuf's frozen events with no unknown fields; the decoded ones are `eventRoC` with any valid
+  unknown fields). Not needed: since Watch's S-B the client reads a
   received reply through the view `watchRespRd` (`WatchIface.lean`'s W5), which the restated `recv` gives
   (`WatchIfaceU.lean`), its header owned (`watchRespHdrOwn`) and its events through `eventRoC_fields`.
 -/
@@ -60,6 +59,21 @@ def watchKvToM (k : EtcdPb.KvC) : EtcdKv :=
 def watchEvToM (e : EtcdPb.EventC) : mvcc.EvM :=
   { del := decide (e.type = W32 1), kv := (e.kv.map watchKvToM).getD ⟨[], 0, 0, 0, [], 0⟩,
     prevKv := e.prevKv.map watchKvToM }
+
+/-- mvcc's key-values read back from their protobuf content. -/
+theorem watchKvToM_kvCOf (kv : EtcdKv) : watchKvToM (mvcc.kvCOf kv) = kv := rfl
+
+/-- **mvcc's events read back from their protobuf content** (D-W: a reply's events are `eventRoC` at
+`mvcc.evCOf`). -/
+theorem watchEvToM_evCOf (ev : mvcc.EvM) : watchEvToM (mvcc.evCOf ev) = ev := by
+  rcases ev with ⟨del, kv, pk⟩
+  cases del <;> cases pk <;> simp [watchEvToM, mvcc.evCOf, mvcc.evType, watchKvToM_kvCOf] <;> decide
+
+/-- **mvcc's events have the old model's shape** (a key-value, a put or a delete). -/
+theorem evCOf_shape (ev : mvcc.EvM) :
+    (mvcc.evCOf ev).kv.isSome ∧ ((mvcc.evCOf ev).type = W32 0 ∨ (mvcc.evCOf ev).type = W32 1) := by
+  unfold mvcc.evCOf mvcc.evType
+  cases ev.del <;> simp
 
 /-- **A `*pb.WatchResponse`'s wire part, read off its content** (no header: the zero one; no source). -/
 def watchRespToW (c : EtcdPb.WatchRespC) : WatchRespM :=

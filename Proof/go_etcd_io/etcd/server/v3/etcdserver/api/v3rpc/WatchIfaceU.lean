@@ -11,9 +11,10 @@ unfolds an instance's frozen predicate (`roC`): it reads them through #37's laws
 What is here, and what is not yet:
 - the requests: R1 `pbWatchRequestU_send_intro`, R1p, R2 `pbWatchRequestU_recv_view` (over the restated
   `watchReqRecvU`, the server's decode view `watchReqSrv`), all proved;
-- the replies: W1c `pbWatchResponseU_send_ctrl`, W2, W3 `pbWatchResponseU_send_fz`, W4, proved; W1 over
-  protobuf's frozen events (`pbWatchResponseU_send_introRoC`), proved, the route of W1 proper
-  (`pbWatchResponse_send_intro`, events `mvcc.evIs`) once mvcc's events are protobuf's (stage D-W: `mvcc.evIs_roC`);
+- the replies: W1 `pbWatchResponseU_send_intro` (events `mvcc.evIs`, protobuf's frozen events since stage D-W:
+  `mvcc.evIs_roC`, `watchEvToM_evCOf`), through W1 over protobuf's frozen events
+  (`pbWatchResponseU_send_introRoC`); W1c `pbWatchResponseU_send_ctrl`, W2, W3 `pbWatchResponseU_send_fz`, W4;
+  all proved;
 - W5 `pbWatchResponseU_recv_view` (over the restated `watchRespRecvU`, the header owned), proved from the
   decoded header's owned fields, #37's E9 law `EtcdPb.hdrDecSt_fields` (`PbRespHeaderIntro.lean`).
 -/
@@ -134,8 +135,8 @@ theorem eventsRoC_watchEvRd : ∀ (ps : List Loc) (es : List EtcdPb.EventC),
 
 /-- **(W1, over protobuf's events) Producer**: a reply literal, owned, its header frozen, its events
 protobuf's frozen ones of the reply's shape, is the model's message (the literal consumed: owned by the
-instance's intro law, frozen by its freeze law, `watchRespSendU_of_lit`). W1 proper (`mvcc.evIs` events)
-follows once mvcc's events are protobuf's (stage D-W's `mvcc.evIs_roC`). -/
+instance's intro law, frozen by its freeze law, `watchRespSendU_of_lit`). W1 proper (`mvcc.evIs` events) is
+`pbWatchResponseU_send_intro`, below. -/
 theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (ps : List Loc) (es : List EtcdPb.EventC) (ds : DFrac) (m : WatchRespM)
     (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr)
@@ -161,6 +162,49 @@ theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse
   rw [show EtcdPb.optHdr (GF := GF) v.Header' (some hc) = EtcdPb.hdrRoC v.Header' hc from rfl]
   iframe Hl Hs Hes Hu
   iexact Hh
+
+/-- mvcc's events of a reply, as protobuf's frozen events at their contents (`mvcc.evIs_roC`). -/
+theorem evIs_zip_eventRoC : ∀ (ps : List Loc) (evs : List mvcc.EvM), ps.length = evs.length →
+    ([∗list] x ∈ ps.zip evs, mvcc.evIs (GF := GF) x.1 x.2) ⊢
+      [∗list] p;e ∈ ps;(evs.map mvcc.evCOf), EtcdPb.eventRoC p e
+  | [], [], _ => by
+    simp only [List.map_nil]
+    iintro -
+    iapply BigSepL2.bigSepL2_nil.2
+    iempintro
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | p :: ps, ev :: evs, h => by
+    simp only [List.length_cons, Nat.add_right_cancel_iff] at h
+    rw [List.map_cons]
+    refine (BigSepL.bigSepL_cons (PROP := IProp GF)
+      (Φ := fun _ (x : Loc × mvcc.EvM) => mvcc.evIs x.1 x.2) (x := (p, ev)) (xs := ps.zip evs)).1.trans ?_
+    refine (sep_mono (mvcc.evIs_roC p ev).1 (evIs_zip_eventRoC ps evs h)).trans ?_
+    exact (BigSepL2.bigSepL2_cons (PROP := IProp GF)
+      (Φ := fun _ (p : Loc) (e : EtcdPb.EventC) => EtcdPb.eventRoC p e)).2
+
+/-- **(W1) Producer**: a reply literal, owned, its header frozen, its events mvcc's (protobuf's frozen events
+since D-W), is the restated model's message: `WatchIface.lean`'s `pbWatchResponse_send_intro`, at
+`pbWatchResponseU` (by W1 over protobuf's events, at `m.evs.map mvcc.evCOf`). -/
+theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
+    (ps : List Loc) (ds : DFrac) (m : WatchRespM)
+    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr)
+    (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
+    (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
+    (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
+    l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
+      ([∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2) ⊢
+      |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
+  iintro ⟨Hl, Hh, Hs, Hevs⟩
+  iapply (pbWatchResponseU_send_introRoC l v hc ps (m.evs.map mvcc.evCOf) ds m hu hh h1 h2 h3 h4 h5 h6
+    (by simp only [List.map_map, Function.comp_def, watchEvToM_evCOf, List.map_id'])
+    (by
+      intro e he
+      obtain ⟨ev, -, rfl⟩ := List.mem_map.1 he
+      exact evCOf_shape ev))
+  iframe Hl Hh Hs
+  iapply (evIs_zip_eventRoC ps m.evs hlen)
+  iexact Hevs
 
 /-- **(W1c) A control reply** (no events). -/
 theorem pbWatchResponseU_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)

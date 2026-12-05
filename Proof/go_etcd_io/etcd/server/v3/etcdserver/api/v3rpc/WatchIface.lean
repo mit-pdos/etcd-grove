@@ -17,7 +17,7 @@ what the server's loops (`serverWatchStream.{recv,send}Loop`) and the client's (
   requests that need no premise.
 
 Proved here for the old texts (each unfolds the model it is about: the one place that does). Proved again for
-the restated `pbWatch*U` in `WatchIfaceU.lean` (step D, after mvcc's events are protobuf's: D-W, and #37's
+the restated `pbWatch*U` in `WatchIfaceU.lean` (step D, and W1 since mvcc's events are protobuf's, D-W; #37's
 E1-E8); at the switch those proofs replace these and no consumer changes.
 -/
 module
