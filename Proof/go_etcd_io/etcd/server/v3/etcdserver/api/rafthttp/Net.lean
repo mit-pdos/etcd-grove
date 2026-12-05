@@ -208,11 +208,15 @@ def snapFreeAll (p : w64 → GoString) : IProp GF :=
   iprop(∃ F : GMap w64 Unit, ⌜∀ i, F.lookup i ≠ none⌝ ∗ [∗map] i ↦ _x ∈ F, backend.fileFreeDur (p i))
 
 /-- **A file of the snapshot directory `sd` at index `i`, holding `D`** (D6-T6, 2026-11-25): durable
-(`backend.fileAtDur`: its bytes and its name survive every crash) when its index is saved (`E`), linked
+(`backend.fileAtDurS`: its bytes and its name survive every crash) when its index is saved (`E`), linked
 but not yet durable (`backend.fileAtPend`: its bytes durable, its name maybe not, `SaveDBFrom` between its
-`os.Link` and its directory sync) otherwise. -/
+`os.Link` and its directory sync) otherwise; settled in both arms since (iii′)'s pending arm (coordinator-E #50
+7439731848, 2026-12-05: `fileAtPend` over `bbolt.fileHoldsMDurS`). ((iii′), B4-R R4, 2026-12-05; etcd-grove-03 #50 7439081520, coordinator-E
+7439045295) A saved file is settled too (`fileAtDurS`, `bbolt.fileHoldsMDurS`: no sync cut, its crash sizes known):
+`SaveDBFrom` creates it (`os.CreateTemp`, so `cut = none`) and syncs it with its bytes (`Fsync`, `xs := some [size]`)
+before its link, and a crash leaves a durable file so (`backend.fileHoldsMDurS_crash`); until then `fileAtDur`. -/
 def snapFileAt (sd : GoString) (E : GMap w64 Unit) (i : w64) (D : backend.Data) : IProp GF :=
-  iprop((⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDur (snap.snapDBPath sd i) D) ∨
+  iprop((⌜E.lookup i ≠ none⌝ ∗ backend.fileAtDurS (snap.snapDBPath sd i) D) ∨
     (⌜E.lookup i = none⌝ ∗ backend.fileAtPend (snap.snapDBPath sd i) D))
 
 /-- **The snapshot directory `sd`'s contents** (see the file header; D6-T6 rounds 2-4, 2026-11-24/25,
@@ -876,8 +880,7 @@ theorem snapDir_takeQ (sd : GoString) (γd : GName) (img : w64 → backend.Data 
     iexists D
     iframe Himg
     iapply storage.snapHeld_intro
-    iframe HR'
-    iapply backend.fileAtDur_fileAt $$ Hf
+    iframe HR' Hf
 
 /-- **The snapshot's file taken from the directory, sealed**: `snapDir_takeQ` at `Q := True` (its docstring). -/
 theorem snapDir_take (sd : GoString) (γd : GName) (img : w64 → backend.Data → IProp GF)
