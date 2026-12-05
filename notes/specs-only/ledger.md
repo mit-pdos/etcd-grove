@@ -17669,7 +17669,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
   `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
 
-## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed**, not decided)
+## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied**)
 
 - **Spec.** mvcc's `KV.Write.contract`, `mvccDeleter` (and its restatement `mvccDeleter_intro`), `Txn.End.contract`
   (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, `ApiLaws.lean`), `mvccTxn_leaseDelete.law`
@@ -17759,6 +17759,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
       `watchableStoreTxnWrite__End.lean`;
     - `Api/LeaseDelApi.lean`, `Api/DeleterApi.lean`, `Api/WriteViewApi.lean`, `writeView__Put/DeleteRange.lean`;
     - the new law's proof and `ApiResults`.
-- **Decision.** Open:
-  - fd2397cc to review the texts (mvcc's API);
-  - coordinator-E on the scope: re-proving the clients needs the server row and mvccfull's invariant.
+- **Decision.** Superseded, not applied: coordinator-E, #50 7439694983, ruled the §9 (d) placement instead (the
+  ticket in mvcc's `Write` triple's post and `End`'s pre, not in the begin and bump updates). The texts above are kept
+  as the record of the earlier proposal; nothing in this entry is in the code. The restructured texts get their own
+  entry (branch `mvccopen/2026-12-05`).

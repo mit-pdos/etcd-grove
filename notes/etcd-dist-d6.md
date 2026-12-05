@@ -4649,6 +4649,10 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
 ### 10. (2a) part 1: the variant built; (T)'s texts ledgered, stopped on the fallout (2026-12-05, same branch)
 
 **START HERE.** Assignment: (2a) part 1, mvcc only (#50 7439256040, coordinator-E's OK of 7439235468).
+- **Superseded (later the same day):** the (T) placement below (begin and bump updates) was not adopted.
+  coordinator-E (#50 7439694983) ruled the §9 (d) placement: the ticket in mvcc's `Write` triple's post and `End`'s
+  pre. The ledger entry is marked "proposed, superseded; not applied"; the restructured texts are on branch
+  `mvccopen/2026-12-05`.
 - **Done: the variant (V).** `mvccImage_commitE.law` replaces `mvccImage_commitSt.law` in place
   (`Spec/…/mvcc/EtcdBackend.lean`, section `commit`). It is proved by `mvccImage_commitE.law_holds`
   (`storage/mvcc/Api/SnapLaws.lean`) and exported as `mvccApi_mvccImage_commitE_law_holds` (`ApiResults`). Its axioms
