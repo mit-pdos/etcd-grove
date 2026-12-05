@@ -81,20 +81,22 @@ def etcdhttp.promotePat : GoString := go!"/members/promote/"
 
 /-- **The promote route's obligation** (persistent; #85 7398355843: the promote handler is out of #85's scope): every
 promote handler `newPeerHandler` builds (`newPeerMemberPromoteHandler(lg, s)`, read-only, its `lg` and `server` the
-mux's) handles what the mux routes to `/members/promote/`, lending `Rs`. Met by `promoteRouteOk_of_excluded` when
+mux's, its `cluster` `s.Cluster()`, the server's cluster `cl`: h33, 2026-12-05, ledger) handles what the mux routes to `/members/promote/`, lending `Rs`. Met by `promoteRouteOk_of_excluded` when
 the address's protocol admits no request under that pattern (#84's proposed `raftProto.req` clause, which needs the
 peer URLs' shape invariant: `notes/newpeerhandler-assembly.md`), or by `peerMemberPromoteHandler.ServeHTTP`'s proof
 (membership M7). -/
-def etcdhttp.promoteRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg : Loc) (si : GoInterface) :
-    IProp GF :=
+def etcdhttp.promoteRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg : Loc) (si : GoInterface)
+    (cl : Loc) : IProp GF :=
   iprop(□ ∀ (hl : Loc) (hv : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler),
-    hl ↦□ hv -∗ ⌜hv.lg' = lg ∧ hv.server' = si⌝ -∗ ∀ pats : List GoString,
+    hl ↦□ hv -∗ ⌜hv.lg' = lg ∧ hv.server' = si ∧ hv.cluster' = interface.mkOk
+      (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty) #cl⌝ -∗
+    ∀ pats : List GoString,
       http.handlerFor H a Rs pats etcdhttp.promotePat
         (interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler.ty) #hl))
 
 instance etcdhttp.promoteRouteOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg : Loc)
-    (si : GoInterface) : Persistent (etcdhttp.promoteRouteOk H a Rs lg si) := by
+    (si : GoInterface) (cl : Loc) : Persistent (etcdhttp.promoteRouteOk H a Rs lg si cl) := by
   unfold etcdhttp.promoteRouteOk; infer_instance
 
 end defs
@@ -259,10 +261,10 @@ theorem http.handlerFor_excluded (H : http.HttpNet GF) (a : GoString) (Rs : IPro
 
 /-- **The promote route, from a protocol that admits no promote request**. -/
 theorem etcdhttp.promoteRouteOk_of_excluded (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg : Loc)
-    (si : GoInterface)
+    (si : GoInterface) (cl : Loc)
     (hx : ∀ (R : http.HReq) (γk : GName), R.host = a → http.patMatches etcdhttp.promotePat R.path = true →
       (H.proto a).req R γk ⊢ False) :
-    ⊢ etcdhttp.promoteRouteOk H a Rs lg si := by
+    ⊢ etcdhttp.promoteRouteOk H a Rs lg si cl := by
   unfold etcdhttp.promoteRouteOk
   iintro !> %hl %hv - - %pats
   iapply (http.handlerFor_excluded H a Rs pats etcdhttp.promotePat _ hx)

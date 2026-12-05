@@ -51,7 +51,7 @@ abbrev etcdhttp.newPeerHandler.spec (clusterOk : GoInterface → IProp GF) : Pro
         go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty) #cl) ∗
       □ etcdhttp.verSrvOk sp ∗ http.rsLends Rs (srvBemuReader sp) ∗
       etcdhttp.promoteRouteOk H a Rs lg
-        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #sp) ∗
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) #sp) cl ∗
       http.handlerOk H a Rs raftH ∗
       etcdhttp.routeOk H a Rs [go!"/leases", go!"/leases/internal"] leaseH ∗
       etcdhttp.routeOk H a Rs [hkvPath] hashH ∗ etcdhttp.routeOk H a Rs [dgPath] dgH }}
