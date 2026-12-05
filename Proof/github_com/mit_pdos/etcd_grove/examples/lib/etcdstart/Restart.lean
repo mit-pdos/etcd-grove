@@ -222,13 +222,14 @@ sees them (`restartNames`; `restartReqNames`): raft's names, the KV names but th
 new incarnation key (`idIncarnation_alloc`, its number above every key's) with new slot and pending
 maps; new read names' rows (`srvReadNamesFreshNK`); and a new stand-in environment `E₀` over a fresh
 store's names (`newServerNames_alloc`), the key's facts at its store index. The persistent facts
-carry over (`srvPropMint_congr`, `kvInv_congr`). At any mask `E` holding the identifier cluster's invariant
+carry over (`srvPropMint_congr`, `kvInv_congr`). (B4 S8, 2026-12-04) The new names keep the prefixes' map `gen`
+(the generation slot's `idPfxInv` at the cluster's). At any mask `E` holding the identifier cluster's invariant
 (P4-20; `idKeyFact_pfxOk` and `idIncarnation_alloc` open it). -/
 theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRaft) (ρ : ReqNames)
     (id : w64) (E : CoPset := ⊤) (HE : ↑idClusterN ⊆ E := by simp) :
     ⊢ memberRestartFacts (GF := GF) γ ρ id ={E}=∗
       ∃ (ρ' : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF),
-        ⌜restartNames ρ ρ'⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id := by
+        ⌜restartNames ρ ρ' ∧ ρ'.ids.gen = ρ.ids.gen⌝ ∗ memberRestartBoot γ ρ' E₀ Φs id := by
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
@@ -253,7 +254,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
     env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false) false,
     (fun _ => srvFloorFacts γs.slog)
   isplitr
-  · ipureintro; exact hR
+  · ipureintro; exact ⟨hR, rfl⟩
   iunfold memberRestartBoot
   rw [kvInv_congr _ _ _ hR.2.1.symm, hR.1,
     srvPropMint_congr _ (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).ids ρ.ids rfl]

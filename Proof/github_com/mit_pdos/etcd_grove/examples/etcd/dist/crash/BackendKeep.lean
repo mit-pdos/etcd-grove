@@ -360,6 +360,100 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
   iapply memberBackend_phase2 cfg id L L' V' k D' hfs hdb $$ Hf' HKB
 
+/-- (B4 S24) **The first-phase law at the closed backend keep**: `memberBackend_law_KeepBc`'s first phase, at
+`D' = k.Dn`, the name's claim kept. -/
+theorem memberBackendF_law_KeepBc : memberBackendF.law (KeepBc (G := G)) := by
+  intro L L' V' k Q _hQ
+  iintro Hk #Hcr Hrest
+  iunfold KeepBc at Hk
+  icases Hk with ⟨Hf, HKB, Hdn⟩
+  iunfold srvDbName at Hdn
+  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
+  unfold durNamed at hdb
+  icases fileHoldsMDur_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      ⟨k.J, go!"db", hdb⟩ k.Dn $$ Hrest Hf with ⟨Hf, Hrest⟩
+  imodintro
+  iexists k.i0, k.Dn
+  isplitr; · ipureintro; exact hdb
+  iframe Hrest Hf Hsh
+  iexists h; iexact Hn
+
+/-- (B4 S24) **The first-phase law at the open backend keep**: `memberBackend_law_KeepB`'s first phase (the commit
+invariant opened and closed on its crashed side, bbolt's crash or the settled file's), the name's claim kept. -/
+theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
+  intro L L' V' k Q hQ
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
+  iintro Hk #Hcr Hrest
+  iunfold KeepB at Hk
+  icases Hk with ⟨%γ, %P, %W, %Pk, %IC, %gic, %γt, %hγ, #Hinv, Htok, Hlc, Hdn⟩
+  iunfold srvDbName at Hdn
+  icases Hdn with ⟨%hfs, #Hsh, %h, Hn, #Hnc⟩
+  imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.h.R k.J go!"db" (DFrac.own 1) h
+      (durNamed k.i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
+  unfold durNamed at hdb
+  ihave Hbody : iprop(|={⊤}=> ((∃ Dl Dn : Data, dbCrashKeep γ.db k.i0 Dl Dn ∗ srvKB k Dl Dn) ∨
+      (∃ Dl Dn : Data, dbFileDurC k.i0 Dn ∗ srvKB k Dl Dn))) $$ [Htok Hlc]
+  · iunfold cmtInvKc at Hinv
+    icases Hinv with ⟨-, -, -, -, #Hinv⟩
+    iinv Hinv with Hb Hclose
+    imod lc_fupd_elim_later $$ Hlc Hb with Hb
+    icases Hb with (Hb | ⟨-, Ht⟩)
+    rotate_left
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
+    iunfold cmtBodyK at Hb
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dc
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      ileft
+      iexists Dl, Dn
+      iframe Hrec HK
+    · imod Hclose $$ [Htok] with -
+      · inext; iright; iframe Hcr Htok
+      imodintro
+      iright
+      iexists Dl, Dn
+      iframe Hfd HK
+  imod Hbody with Hbody
+  ihave Hfile : iprop(|={⊤}=> ∃ D' : Data, bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' ∗ srvKB k D' D' ∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [k.i0] false V')
+      $$ [Hbody Hrest]
+  · obtain ⟨⟨Sc, okc, hasc, nec⟩, hfc⟩ := hfs
+    have hSc : Sf = Sc := Hf.sem_eq.symm.trans hasc.sem_eq
+    subst hSc
+    have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
+    icases Hbody with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨%Dl, %Dn, Hfd, HK⟩)
+    · rw [hγ]
+      imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
+          Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
+      imodintro
+      iexists D'
+      iframe Hf' Hrest
+      iapply srvKB_at k Dl Dn D' hD' $$ HK
+    · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
+      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+          ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
+      imodintro
+      iexists Dn
+      iframe Hf' Hrest
+      iapply srvKB_at k Dl Dn Dn (Or.inr rfl) $$ HK
+  imod Hfile with ⟨%D', Hf', HKB, Hrest⟩
+  ihave Hf' := bbolt.fileHoldsMDurC_dur (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' $$ Hf'
+  imodintro
+  iexists k.i0, D'
+  isplitr; · ipureintro; exact hdb
+  iframe Hrest Hf' Hsh
+  iexists h; iexact Hn
+
 end keepBc
 
 end bkImage
