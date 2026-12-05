@@ -18440,6 +18440,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
 
+## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
+
+- **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
+  (`dist/MemberLessor.lean`), `memberBuiltL` (same file), `memberBuiltLK` (`dist/server/MemberBuiltK.lean`). They appear in
+  the preconditions of the axioms `Serve_dist`, `ServeK`, `ServeDistR` (and `Serve_dist.specCanon`'s `memberUpLK` row, text
+  unchanged) and in the posts of proved specs (`StartMemberDist`, `etcdstart.newServer`/`newServerMode`, `Start`'s
+  wrappers). The laws `Serve_dist.kvNR.law`, `Serve_dist.servesOff.law` (`dist/ServeOffLaws.lean`) are hypotheses of the
+  unlinked `Serve_dist.wp_proofOff`, not axioms.
+- **Defect.** (ii)'s no-refusal proof of the KV entries (`kvNR.law`, `notes/p2-serve-nr-interface.md`) needs, at the
+  member: no TLS identity (the auth check's TLS fallback, `ClientCertAuthEnabled`, off: `srvTLSId_false`), and etcd's unary
+  interceptor's own errors carrying no refusal's description (`srvInterceptorNR`, #84 7442885421: the learner branch dead
+  under the static cluster, the other own errors `rpctypes` variables). `memberUpL` holds neither: `isServerReq`'s
+  `srvReqFieldsAt` has the field at an unknown value, and `grpcUpMAt` has `srvInterceptorOk iu` only.
+- **Evidence.** Every auth-off member program's configuration leaves `ClientCertAuthEnabled` false (`memberCfg`, the
+  deployments' configs; `NewServer*_dist`'s posts give `srvCfgFieldAddr srv "ClientCertAuthEnabled" ↦□
+  cfg.ClientCertAuthEnabled'`). `newUnaryInterceptor`'s own errors: (ii) lead's S9 statement, #84 7442885421.
+- **Change (before → after); the axioms' preconditions strengthen (they weaken), the proved posts strengthen.**
+  - `memberUpL`, `memberUpLK`, `memberBuiltL`, `memberBuiltLK`: `… ∗ srvLeaseRd s E m ∗ …` → the same `∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`.
+  - `Serve_dist.kvNR.law`'s premise: `… ∗ srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ …` → `… ∗
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+    srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗ …`.
+  - New named law `Serve_dist.unaryNR.law` (an auth-off member's `isServerReq s E ρ` and `v3rpc.isUnaryIc iu s` give
+    `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law` and `wp_proofOff`;
+    `servesOff.law`'s premise gains `srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`. Discharged by
+    `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands (#84 7442943734).
+  - `srvInterceptorNR` is a copy of #84 7442885421's statement in the temporary defs module
+    `dist/SrvInterceptorNRTmp.lean`, replaced by `InvGrpcBase`'s when (ii) lands.
+  Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
+- **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
+  lead's 7442943734 and the coordinator's B brief.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
