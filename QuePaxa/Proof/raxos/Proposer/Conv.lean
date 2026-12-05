@@ -115,7 +115,7 @@ theorem wp_convertToClientBtchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
 theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     (ms : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
-        repList repDRSingle ps .discard ms }}
+        repList repDRSingleF ps .discard ms }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBatchMessages"))
         (Val #sl))
     {{ (r : GoSlice), RET #r; ∃ qs, r ↦*□ qs ∗ repList repCSingle qs .discard ms }} := by
@@ -149,7 +149,7 @@ theorem wp_convertToClientBatchMessages (p : Loc) (sl : GoSlice) (ps : List Loc)
     rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hi.1, Hlt⟩)]
     wp_apply wp_load_slice_index sl (sint.Z i) ps _ q Hi.1 $$ [Hsl] as -
     · iframe #; ipureintro; exact Hq_lookup
-    unfold repDRSingle
+    unfold repDRSingleF
     icases Hqm with ⟨%x, #Hx, %Hxm⟩
     wp_auto
     imod ptCSingle_share ⊤ _ _ ?st $$ «$sl0» with #«$sl0»
@@ -494,7 +494,7 @@ theorem wp_extractDecisionSlots (γ : QNames) (p : Loc) (isl dsl psl : GoSlice) 
 /-- `convertToClientBatches(batches)`: the batches as `client.ClientBatch` values. -/
 theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs : List Batch) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ sl ↦*□ ps ∗
-        repList repDRBatch ps .discard bs }}
+        repList repDRBatchF ps .discard bs }}
       (App (Val (p @!! go.GoType.PointerType Proposer.ty @!! go!"convertToClientBatches"))
         (Val #sl))
     {{ (r : GoSlice), RET #r; ∃ vs : List raxos.proto.client.ClientBatch, r ↦*□ vs ∗
@@ -527,7 +527,7 @@ theorem wp_convertToClientBatches (p : Loc) (sl : GoSlice) (ps : List Loc) (bs :
       first | done | (intro h'; cases h')
     list_elem ps (sint.nat i) as q
     ihave ⟨%b, %Hb, #Hqb⟩ := repList_lookup _ _ _ _ _ _ Hq_lookup $$ Hbs
-    unfold repDRBatch
+    unfold repDRBatchF
     icases Hqb with ⟨%x, %mps, #Hx, %Hxu, %Hxf, #Hmps, #Hmr⟩
     have hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z sl.len := ⟨Hi.1, Hlt⟩
     repeat (first | rw [ite_eq_left_of_eq_true _ _ (eq_true hb)] |

@@ -251,12 +251,12 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        dReqSend ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
+        (pbDecideRequestT (GF := GF)).send ml ids ∗ ⌜(encDReq ids).length < grpcMsgMax⌝ ∗ ⌜∀ s ∈ ids, strOk s⌝ ∗
         ⌜ids.length ≤ 50⌝ }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"FetchBatches"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ bs, repDResp out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
+        (⌜err = interface.nil⌝ ∗ ∃ bs, repDRespF out .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
           [∗list] b ∈ bs, batchReg γ b.id b) ∨
         ⌜err ≠ interface.nil⌝ }} := by
   wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, %Hidl⟩
@@ -266,8 +266,6 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbDecideRequestT (GF := GF)).send ml ids $$ []
-  · simp only [pbDecideRequestT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] fetchName (fetchSpecH γ) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -290,7 +288,7 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
     pbDecideRequestT_reqReg pbDecideResponseT_repReg (fetchSpecH γ) ids
     (fun (bs : List Batch) => iprop(⌜∀ b ∈ bs, batchFit b⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b))
     (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    DecideRequest.ty DecideResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres
@@ -303,7 +301,8 @@ theorem wp_FetchBatches (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceO
     · ipureintro; rfl
     iexists bs
     isplitr
-    · simp only [pbDecideResponseT]; iexact Hbs
+    · ihave Hv := pbDecideResponseT_recv_view (GF := GF) «$r0_ptr» bs $$ Hbs
+      iexact Hv
     iexact Hpost
   · rcases err with e | _
     · wp_auto

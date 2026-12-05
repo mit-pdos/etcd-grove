@@ -42,7 +42,7 @@ theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice)
         repList repCSingle ps .discard cmds }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!!
         go!"convertToDecideResponseClientBatchMessages")) (Val #msl))
-    {{ (rt : GoSlice), RET #rt; ∃ qs, rt ↦* qs ∗ repList repDRSingle qs .discard cmds }} := by
+    {{ (rt : GoSlice), RET #rt; ∃ qs, rt ↦* qs ∗ repListS drSingleS qs cmds }} := by
   wp_start as ⟨#Hms, #Hrep⟩
   ihave %Hlen := ownSlice_len $$ Hms
   ihave %Hlc : ⌜ps.length = cmds.length⌝ $$ []
@@ -53,7 +53,7 @@ theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice)
   ihave HI : (∃ (i : w64) (sl : GoSlice) (zs : List Loc), "i" ∷ i_ptr ↦ i ∗
       "rt" ∷ rt_ptr ↦ sl ∗ "Hsl" ∷ sl ↦* zs ∗ "Hcap" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z msl.len ∧ zs.length = sint.nat i⌝ ∗
-      "#Hpre" ∷ repList repDRSingle zs .discard (cmds.take (sint.nat i)) :
+      "#Hpre" ∷ repListS drSingleS zs (cmds.take (sint.nat i)) :
       IProp GF) $$ [i rt Hsl Hcap]
   · iexists _, _, _
     iframe
@@ -80,8 +80,8 @@ theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice)
     · iframe #; ipureintro; exact Hq_lookup
     irename «$sl0» => Hnq
     generalize «$sl0_ptr» = nq at *
-    imod ptDRSingle_share ⊤ _ _ ?st $$ Hnq with #Hnq
-    case st => exact stateOk_zero _
+    imod drSingleS_intro _ _ ?lit $$ [$Hnq] with #Hnq
+    case lit => exact ⟨rfl, rfl⟩
     wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType
       (go.GoType.PointerType DecideResponse_ClientBatch_SingleMessage.ty))))) (Val (LiteralValueV _)))
     iapply wp_slice_literal (V := Loc)
@@ -101,29 +101,28 @@ theorem wp_convertToDecideResponseClientBatchMessages (re : Loc) (msl : GoSlice)
     · rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word, List.take_add_one, Hc_lookup]
       simp only [Option.toList_some]
       iapply repList_snoc $$ [$Hpre]
-      unfold repDRSingle
-      iexists _; iframe #; ipureintro; exact ⟨rfl, Hxm.2⟩
+      rw [← Hxm.2]; iexact Hnq
   · iapply HΦ
     iexists zs; iframe
     have e2 : cmds.take (sint.nat i) = cmds := List.take_of_length_le (by word)
-    have e3 : repList (GF := GF) repDRSingle zs .discard cmds =
-        repList repDRSingle zs .discard (cmds.take (sint.nat i)) := by rw [e2]
+    have e3 : repListS (GF := GF) drSingleS zs cmds =
+        repListS drSingleS zs (cmds.take (sint.nat i)) := by rw [e2]
     rw [e3]
     iexact Hpre
 
 theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ isRecorder γ k re ∗
-        repDReq req .discard ids }}
+        repDReqF req .discard ids }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"HandleFetch")) (Val #req))
     {{ (resp : Loc), RET #resp; ∃ (x : DecideResponse) (qs : List Loc) (bs : List Batch),
-        resp ↦ x ∗ x.ClientBatches' ↦* qs ∗ repList repDRBatch qs .discard bs ∗
-        ⌜(∀ b ∈ bs, batchFit b) ∧ x.unknownFields'.len = W64 0 ∧ stateOk (replicaMI 3) x.state'⌝ ∗
+        resp ↦ x ∗ x.ClientBatches' ↦* qs ∗ repListS drBatchS qs bs ∗
+        ⌜(∀ b ∈ bs, batchFit b) ∧ pbLit x.state' x.unknownFields'⌝ ∗
         ⌜bs.length ≤ ids.length⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b }} := by
   wp_start as ⟨#Hre, #Hreq⟩
   ihave #Hre' := Hre
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, #Hcb, #Hst, -⟩
-  iunfold repDReq at Hreq
+  iunfold repDReqF at Hreq
   icases Hreq with ⟨%x, #Hx, %Hxu, #Hids⟩
   ihave %Hlen := ownSlice_len $$ Hids
   wp_auto
@@ -132,10 +131,10 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
   ihave HI : (∃ (i : w64) (xr : DecideResponse) (qs : List Loc) (bs : List Batch),
       "i" ∷ i_ptr ↦ i ∗ "response" ∷ response_ptr ↦ xr ∗
       "Hsl" ∷ xr.ClientBatches' ↦* qs ∗ "Hcap" ∷ ownSliceCap Loc xr.ClientBatches' (DFrac.own 1) ∗
-      "#Hbs" ∷ repList repDRBatch qs .discard bs ∗ "%Hbok" ∷ ⌜∀ b ∈ bs, batchFit b⌝ ∗
+      "#Hbs" ∷ repListS drBatchS qs bs ∗ "%Hbok" ∷ ⌜∀ b ∈ bs, batchFit b⌝ ∗
       "#Hreg" ∷ ([∗list] b ∈ bs, batchReg γ b.id b) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z x.Ids'.len ∧ bs.length ≤ sint.nat i⌝ ∗
-      "%Hxru" ∷ ⌜xr.unknownFields'.len = W64 0 ∧ stateOk (replicaMI 3) xr.state'⌝ : IProp GF)
+      "%Hxru" ∷ ⌜pbLit xr.state' xr.unknownFields'⌝ : IProp GF)
       $$ [i response Hsl Hcap]
   · rw [show List.replicate 0 (zero_val Loc) = ([] : List Loc) from rfl]
     iexists _, _, [], []
@@ -146,7 +145,7 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
     · ipureintro; simp
     isplitl []
     · iapply BigSepL.bigSepL_nil.2; iempintro
-    · ipureintro; exact ⟨⟨by word, by word, by simp⟩, rfl, stateOk_zero _⟩
+    · ipureintro; exact ⟨⟨by word, by word, by simp⟩, rfl, rfl⟩
   wp_for HI
   wp_if_destruct
   · have Hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z x.Ids'.len := ⟨Hi.1, by simpa [goose_wp_simp_extra] using Hif⟩
@@ -171,8 +170,8 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
       ipersist Hrt
       irename «$sl0» => Hnq
       generalize «$sl0_ptr» = nq at *
-      imod ptDRBatch_share ⊤ _ _ ?st $$ Hnq with #Hnq
-      case st => exact stateOk_zero _
+      imod drBatchS_intro _ _ rqs b.cmds ?lit $$ [$Hnq $Hrt $Hrqs] with #Hnq
+      case lit => exact ⟨rfl, rfl⟩
       wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType
         (go.GoType.PointerType DecideResponse_ClientBatch.ty))))) (Val (LiteralValueV _)))
       iapply wp_slice_literal (V := Loc) (t := go.GoType.PointerType DecideResponse_ClientBatch.ty) [nq]
@@ -187,10 +186,8 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
       iframe
       isplitl []
       · iapply repList_snoc $$ [$Hbs]
-        unfold repDRBatch
-        iexists _, rqs
-        iframe #
-        ipureintro; exact ⟨rfl, Hvf.1, Hvf.2.1⟩
+        have hb : b = ⟨v.Id', sint.Z v.Sender', b.cmds⟩ := by rw [Hvf.2.1, Hvf.1]
+        rw [hb]; iexact Hnq
       isplitr
       · ipureintro; intro b' hb'
         rcases List.mem_append.1 hb' with h | h
@@ -215,26 +212,27 @@ theorem wp_HandleFetch (γ : QNames) (k : Nat) (re req : Loc) (ids : List GoStri
 theorem wp_GRPCConnection_FetchBatches (γ : QNames) (k : Nat) (gc re lin : Loc)
     (ids : List GoString) (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
-        gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDReq lin .discard ids }}
+        gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗ repDReqF lin .discard ids }}
       (App (App (Val (gc @!! go.GoType.PointerType GRPCConnection.ty @!! go!"FetchBatches"))
         (Val #ctx)) (Val #lin))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ⌜err = interface.nil⌝ ∗
-        ∃ bs, repDResp resp .discard bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗ ⌜bs.length ≤ ids.length⌝ ∗
-          [∗list] b ∈ bs, batchReg γ b.id b }} := by
+        ∃ (x : DecideResponse) (qs : List Loc) (bs : List Batch), resp ↦ x ∗ ⌜pbLit x.state' x.unknownFields'⌝ ∗
+          x.ClientBatches' ↦*□ qs ∗ repListS drBatchS qs bs ∗ ⌜∀ b ∈ bs, batchFit b⌝ ∗
+          ⌜bs.length ≤ ids.length⌝ ∗ [∗list] b ∈ bs, batchReg γ b.id b }} := by
   wp_start as ⟨#Hgc, #Hre, #Hreq⟩
   wp_auto
   wp_apply +noauto wp_HandleFetch γ k re lin ids $$ [$Hre $Hreq]
     as %resp ⟨%x, %qs, %bs, Hx, Hqs, #Hbs, %Hbok, %Hbl, #Hreg⟩
-  imod ptDResp_share ⊤ _ _ Hbok.2.2 $$ Hx with #Hx
   ipersist Hqs
   wp_auto
   iapply HΦ
   isplitr
   · ipureintro; rfl
-  iexists bs
+  iexists x, qs, bs
+  iframe Hx
   iframe #
-  isplitl []
-  · unfold repDResp; iexists x, qs; iframe #; ipureintro; exact Hbok.2.1
+  isplitr
+  · ipureintro; exact Hbok.2
   isplitr
   · ipureintro; exact Hbok.1
   ipureintro; exact Hbl

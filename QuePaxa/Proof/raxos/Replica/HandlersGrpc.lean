@@ -107,21 +107,22 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold fetchSpecH at HSpec
   iunfold fetchSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hidl, HΦ⟩
-  ihave Hr' := (show (pbDecideRequestT (GF := GF)).recv r m ⊢ repDReq r .discard m from .rfl) $$ Hr
+  ihave Hr' := pbDecideRequestT_recv_view r m $$ Hr
+  iapply wp_fupd
   iapply wp_GRPCConnection_FetchBatches γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
   inext
-  iintro %resp %err ⟨%Herr, %bs, #Hbs, %Hfit, %Hbl, #Hregs⟩
+  iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
   ihave %Hsz := fetchReply_wire γ bs (by omega) $$ Hregs
+  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
+  imodintro
   iapply HΨ
   iframe HS
   isplitl [HΦ]
   · iintro -
     iexists bs
     isplitr
-    · simp only [pbDecideResponseT, dRespSend]
-      iframe #
-      ipureintro; exact ⟨fun b hb => (Hfit b hb).1.1, Hsz⟩
+    · iexact Hsend
     iapply HΦ
     iframe #
     ipureintro; exact Hfit
