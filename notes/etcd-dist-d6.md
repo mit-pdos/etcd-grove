@@ -4451,3 +4451,196 @@ order is now:
 agreement fragment that mvcc would export (`mvccStLb` against `mvccState`). It still needs `kvStoreInv` and `consInv`
 read at the commit point, so it still needs an update, and it saves nothing over 1′. (B′) with 1′ remains the
 proposal.
+
+### 9. The mvcc law variant (design; 2026-12-05, read-only, same session)
+
+Asked in #50 7438858101 item 2 (fd2397cc handed it over, 7438873884). Paths under
+`Proof/go_etcd_io/etcd/server/v3/storage/mvcc/` unless they start with `Spec/`. **Design only: no Lean changed.**
+
+**Summary.** The variant itself is small, but it does not replace the share. Four findings move the cost to the windows
+around it:
+- (a) mvcc's writes take any fraction of the share, so step 0's blocker goes;
+- (b) the batch-lock witness fails, because the frozen writer really commits;
+- (c) the restoring writer really commits too;
+- (d) the gap's marker `σ.pending ≠ none` misses half the gap.
+
+A fifth finding is outside mvcc: (e) a retired backend's last commit is not an image.
+
+**(a) A fraction of the share can sit in an invariant.** Step 0 (check 2) said no invariant can hold a fraction. That
+was wrong:
+- Only `Restore` (`KV.Restore.contract`, `Spec/…/mvcc/Api.lean:651`), `mvccImage_snapshot.law` and `mvccImage_stop.law`
+  take `mvccBackend γ 1`.
+- `Write`, `End`, `Compact`, `Commit` and the store's own writes take `mvccBackend γ q` at any `q` (`Api.lean:77-80`;
+  `Txn.End.contract`, `Api.lean:783-796`).
+
+So the server can keep half the share in `kvStoreInv` and lend the apply thread's half to each write
+(`apply/Chain.lean:980`'s `kvBk` moves from `1` to `½`). The share then keeps doing what it does in
+`mvccImage_commitSt.law_holds`:
+- it pins the backend to the current one (`curAt_pin`);
+- it excludes the frozen and restoring writer (`shareTok_excl` against `slotF`/`slotFr`).
+
+The apply thread needs the whole share back in three windows: the merged snapshot's freeze
+(`SnapSendBranch.lean`), `applySnapshot`'s `Restore`, and `Cleanup`'s stop. `kvStoreInv`'s half is lent out in those
+windows, and only there.
+
+**The variant.** It is `mvccImage_commitSt.law` restated in place: the law has no client yet (B3 is not built), and
+`ApiResults` only re-exports it. Three changes:
+- it runs at any mask `E ⊇ ↑mvccN`;
+- `⌜σ.pending = none⌝` moves from premise to conclusion;
+- it also gives the registration `□ mvccRegd bk`.
+```lean
+abbrev mvccImage_commitE.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+    (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+  ↑mvccN ⊆ E →
+  isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
+  mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ∗
+    ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+```
+- **Witness for the exclusions:** the share fraction `q`, as today. No `mvccRegdAt` is needed, and nothing is minted:
+  - `□ mvccRegd bk` comes out of the law, as `lateW_regd` already gives it;
+  - `mvccRegd_open.law` stays, with no user.
+- **The proof** is `mvccImage_commitSt.law_holds` (`Api/SnapLaws.lean:700`) with three changes:
+  - `inv_acc (E := E) (N := writerN)` in place of `⊤`;
+  - `lateW_regd` at `={E}=∗`, its `storeW_open` at `E ∖ ↑writerN`. `regN` and `writerN` are disjoint children of
+    `mvccN`, and no other invariant is opened;
+  - the pending fact: the checked-in slot `slotY`'s `pndPart (pndW γ) none` combined with `mvccStateI`'s
+    `pndPart ½ σ.pending`.
+- **What it excludes:**
+  - the frozen and restoring states, by `shareTok_excl`, as today;
+  - another backend, by `curAt_pin`;
+  - an open writer (the checked-out arm), by the writer's key in `mvccW`'s `writerRes`.
+- **Size:** about 40-80 lines (statement, proof, `ApiResults`, `#print axioms`).
+- **Masks:**
+  - at `cmtK_commitAU`'s `certK_get` the mask is `⊤ ∖ ↑γ.db.ns ∖ ↑cmtN` (§8 check 4);
+  - the server's law opens `kvStoreInv` (`kvsN`) and `consInv` (`applyN`), then applies the variant at
+    `⊤ ∖ ↑γ.db.ns ∖ ↑cmtN ∖ ↑kvsN ∖ ↑applyN`, which still contains `mvccN`.
+
+**(b) The batch-lock candidate fails: the frozen writer commits, so frozen must be handled, not excluded.**
+- `mvccImage_snapshot.law` freezes with the share alone (`writerInv_freezeR`, `Api/SnapFreeze.lean:308`). It does not
+  take the batch lock.
+- It then calls `backend.Snapshot`, whose first act is `b.batchTx.Commit()`
+  (`Spec/…/backend/backend__Snapshot.lean`). That commit's holder is the backend, with `W = mvccW bk.gx`, and the
+  writer is frozen throughout.
+- `snapObs` (`SnapFreeze.lean:509`) is exactly the freezer's observation of that commit, through the snapshot spec's
+  `R`.
+- In crash mode the same commit runs `certK_get`, so the server's certificate law must give `IC S` there, while
+  `kvStoreInv`'s half of the share is lent to the freezer. No witness held at the commit excludes the frozen state.
+- Also, a freeze with a pending registration lends the batch lock's writer's resource to the freezer (`regLent`,
+  `regTaken ∗ writerRes`). At that commit `W` is unregistered, and the writer's resource sits in the freezer's `R`
+  (`snapObs` is pure, so it cannot be anywhere else).
+- **Proposed (F):** the freeze hands the caller a frozen ticket.
+  - `mvccImage_snapshot.law`'s update gives the client `mvccFrz γ bk σ` at its commit. The ticket holds:
+    - slivers of the frozen writer's pins (`γ.wv`, `absPart`, `rcvW`);
+    - its registration `storeRegd`;
+    - `⌜p.kb = some bk⌝`.
+  - A second update at the thaw takes the ticket back.
+  - A companion law `mvccImage_commitF.law : mvccFrz γ bk σ ∗ mvccState γ σ ∗ mvccW bk.gx ∗ obs S X ={E}=∗ … ∗
+    ⌜σ.pending = none⌝ ∗ ∃ u, □ mvccImage S σ.log σ.crev u` holds the pins against `writerRes`'s, as in
+    `snapObs_writerRes`.
+  - The server's update keeps the ticket in `kvStoreInv`'s freeze arm.
+  - The lent case is excluded by a new premise `□ mvccRegd bk` of `mvccImage_snapshot.law`. The server gets it from
+    `commitE`'s output at any earlier commit (`createMergedSnapshotMessage` calls `s.KV().Commit()` →
+    `ForceCommit` before `be.Snapshot()`; still to check: that `ForceCommit`'s crash-mode spec guarantees a commit,
+    and hence a run of the law).
+- (F) needs no change to the writer invariant's arms (`snapFrozen` gives the slivers). The alternative is to put the
+  pins in the frozen arm (F′), which touches every `writerInvBody` opener (28 sites in 6 files).
+- **Size of (F):** mvcc 150-300 lines; server 50-120 lines.
+
+**(c) The restoring writer commits too: a restore-window arm is needed, and the new backend's window needs mvcc.**
+- In `applySnapshot` (`server.go`), `consistIndex.SetBackend(newbe)` and `lessor.Recover(newbe, …)` come before
+  `kv.Restore(newbe)`, and the `oldbe.Close()` goroutine comes after. While `Restore` runs (the restoring arm,
+  `slotFr`):
+  - the old backend's timer commits go on;
+  - the new backend has timer commits, and, if its image records an unfinished compaction (`u`), the resumed
+    compaction's own commit (`KV.Restore.contract`'s `storageReq B' Pk' X Y`), which deletes `Key` entries.
+- The restorer holds neither batch lock. So no witness at a commit excludes the restoring writer, and `kvStoreInv`'s
+  half of the share is lent to `Restore`.
+- **The arm** (in `kvStoreInv`, beside the home arm):
+  ```lean
+  -- home: mvccBackend γ ½ (etcdStorage bk) (Pk bk) ∗ (the B2 link)
+  -- restore window (between `Restore`'s call and its return; `bk'` the new backend, `σ'` its restored state):
+  restoreWin γ bk bk' σ' :=
+    ⌜the old backend `bk` is retired for IC⌝ ∗          -- (e): its commits take IC's retired disjunct
+    (□ mvccRestoreImg γ bk' σ')                         -- the new backend's commits: from mvcc (below)
+  ```
+- **The old backend:** its file has already been renamed over (`RecoverSnapshotBackend` runs before `Restore`), so
+  its commits need only (e)'s retired disjunct.
+- **The new backend:** its data in the window is the restored image with partial compaction progress. Only mvcc knows
+  that, from the restoring state, and there is no law today for a commit in that state.
+- **Proposed (R),** the restore counterpart of (F):
+  - `KV.Restore.contract`'s update, at its commit, gives the client a restoring ticket for `bk'` at `σ'`;
+  - a companion law gives the image of `(σ'.log, σ'.crev)` at a commit on `bk'` while the writer is restoring;
+  - this needs the restoring arm, or the restorer, to keep slivers of the new names' `γ.wv`/`rcvW` from the takeover
+    on (`RestoreMoves.lean`'s `restore_takeover`).
+  - **The catch:** the timer commits on `bk'` before `Restore`'s update fires. Their `Key` bucket is untouched but
+    still unknown to the server, whose storage token `mvccStorageFor` is with `Restore`. So the update must fire
+    before any change to `bk'`'s `Key` bucket, or `mvccStorageFor` must keep its `Key` view in an invariant from the
+    storage's open.
+- **Size of (R):** 300-600 lines in mvcc (`RestoreMoves`, `KV.Restore.contract`, one law), plus 80-150 lines in the
+  server. **This is the blocker.**
+- **The smallest alternative** I see: split on the image's compaction flag `u`.
+  - For `u = false`, nothing changes `bk'`'s `Key` bucket during `Restore`. It would suffice for mvcc to export a
+    persistent pin of the storage's `Key` view at `(σ'.log, σ'.crev)` that holds until the first write, about
+    100-200 lines.
+  - For `u = true`, (R) is still needed.
+
+**(d) B2's gap marker is wrong for half the gap.**
+- `writes_done` runs in the server's wand, before `End` is called, and sets `eff = p = k = i`.
+- `watchableStoreTxnWrite.End` computes the changes, then `notify`s (the contract's first update, `σ.notify pend`:
+  pending becomes `some`), then the inner `End` bumps (`currentRev++`, the second update, `commitPending`: pending
+  becomes `none`), then `Unlock` commits.
+- So from `writes_done` to `notify`, `σ.pending = none` and `ix + 1 = p`. That state is in neither disjunct of §8's
+  `ix ∈ [eff, p] ∨ (ix + 1 = p ∧ σ.pending ≠ none)`, so the invariant itself is false there.
+- No commit happens in the gap (the writer holds the batch lock). The variant shows this internally: `mvccW`'s writer
+  key excludes the checked-out arm. But nothing the server holds says it.
+- **Proposed (T), an open-write ticket** `mvccWOpen γ`:
+  - a half of a new ghost variable `γ.wo` (checked-in arm `½ false`, checked-out arm `½ true`);
+  - `Write`'s post gives the client `½ true`;
+  - `End`'s second update (the bump, whose builder `au_end_tie` already opens `kvStoreInv`) takes it back, and
+    `End`'s check-in flips it back;
+  - the gap disjunct becomes `ix + 1 = p ∗ mvccWOpen γ`, deposited at `writes_done`;
+  - a law `mvccWOpen_excl.law : isMvcc kv γ ∗ mvccBackend γ q … ∗ mvccW bk.gx ∗ mvccWOpen γ ={E}=∗ False` (the writer
+    key, as in the variant) refutes it at a commit.
+- (T) changes `KV.Write`/`Txn.End.contract` (mvcc API; ledger, etcd-grove-03).
+- **Size of (T):** mvcc 150-300 lines; server 80-200 lines (`apply/WriteLemmas.lean`, `writes_done`, `au_end_tie`).
+- `commitE`'s `σ.pending = none` is still true and still given, but it is not what excludes the gap.
+
+**(e) A retired backend's last commit is not an image (outside mvcc).**
+- `retiredInv`'s docstring (`etcdserver/InvApply.lean:295`): "an old backend's batch lock … stores whatever `ci`
+  holds". `oldbe.Close()` runs after `Restore`, and its stopping commit stores the current consistent index, at or
+  above the snapshot's.
+- The old backend's `Key` bucket is the old history's image, at an index below the snapshot's. So `bkImg`'s
+  `i = ai0 + |A|` against the stored index fails, and `srvICF … S` is false for that commit.
+- The share-based plan (§3) had the same hole, because the share moves to the new backend at the restore.
+- **Proposed:** IC gets a retired disjunct, `srvICF γ ρo D0 S ∨ □ bkRetired γb`, for a backend whose file was renamed
+  over (`RecoverSnapshotBackend`). Its crash payload must then be dead: `KB` is not read at recovery once the file is
+  replaced.
+- This is B4-R's and B1's to decide (etcd-grove-03): it changes what theorem A's `hR` asks of a retired bootstrap
+  backend.
+
+**Re-estimate of step 1′** (§8: 150-350):
+
+| part | lines | needs |
+|---|---|---|
+| (V) `mvccImage_commitE.law` in place of `_commitSt` | 40-80 | ledger (mvcc API) |
+| server: half the share in `kvStoreInv`, its three windows | 100-200 | internal |
+| (F) the freeze ticket and `mvccImage_commitF.law` | 200-420 | ledger (`mvccImage_snapshot.law`) |
+| (T) the open-write ticket | 230-500 | ledger (`KV.Write`, `Txn.End.contract`) |
+| (R) the restore window | 380-750 (or 100-200 for `u = false` only) | ledger (`KV.Restore.contract`); **blocker** |
+| (e) IC's retired disjunct | (B1/B4-R) | decision, etcd-grove-03 |
+| **total** | **950-1950** | |
+
+So (B′)'s total grows from 1400-2900 to about 2200-4500.
+
+**Decisions asked (etcd-grove-03, coordinator-E; fd2397cc to review the mvcc texts):**
+1. (V) with half the share in `kvStoreInv` in place of a registration witness.
+2. (F), (T) and (R) as the windows' mechanism, or another way to give the certificate in the freeze and restore
+   windows.
+3. (e): IC's retired disjunct, and whether a renamed-over backend's crash payload may be dropped.
+4. Whether the size now argues for revisiting (A) with an exact `Pk` mirror written by every unlocker. §2's finding 1
+   still rules that out, because the unlockers are generic in `Pk`.

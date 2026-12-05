@@ -17621,3 +17621,44 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+
+## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **proposed**, not decided)
+
+- **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section
+  `commit`; proof `Api/SnapLaws.lean`, exported in `ApiResults`). Consumer: route (B′)'s certificate law
+  `kbIcLaw_srvICF` (`notes/etcd-dist-d6.md`, "The batch lock's image row", §3, §8, §9).
+- **Defect.**
+  1. The law is `={⊤}=∗`. The certificate's update runs inside `cmtK_commitAU`'s accessor, at mask
+     `⊤ ∖ ↑γ.db.ns ∖ ↑cmtN` (`storage/backend/CommitK.lean:114`, `:269`).
+  2. It takes `⌜σ.pending = none⌝` as a premise. The server needs it as a conclusion, but it is not enough to exclude
+     B2's gap (d6 §9 (d)).
+- **Evidence.**
+  - The proof opens only `writerN` (at `⊤`) and, through `lateW_regd`/`storeW_open`, `regN`. Both are children of
+    `mvccN`.
+  - The checked-in slot `slotY` holds `pndPart (pndW γ) none`, which agrees with `mvccStateI`'s `pndPart ½ σ.pending`.
+  - The share's fraction stays the witness. mvcc's writes take any fraction (`Spec/…/mvcc/Api.lean:77-80`,
+    `Txn.End.contract`), so the server can keep half of it in `kvStoreInv`, contrary to §8 check 2.
+  - The batch lock's held state cannot replace the share. The freeze does not take the batch lock, and
+    `backend.Snapshot`'s own commit runs with the writer frozen (`Api/SnapFreeze.lean`, `snapObs`).
+- **Proposed change** (in place; the law has no client yet):
+  ```lean
+  abbrev mvccImage_commitE.law : Prop :=
+    ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+      (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+    ↑mvccN ⊆ E →
+    isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+      backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
+    mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+      backend.fkdOwn bk.γB (backend.fkVals S) ∗
+      ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+  ```
+  - `mvccImage_commitSt.law` is replaced by it.
+  - No axiom. About 40-80 lines.
+- **Not covered by this entry** (each needs its own entry once decided; d6 §9):
+  - (F) a freeze ticket from `mvccImage_snapshot.law` for the commit inside `backend.Snapshot`;
+  - (T) an open-write ticket from `KV.Write`/`Txn.End.contract` for B2's gap;
+  - (R) a restore ticket from `KV.Restore.contract` for the new backend's commits during `Restore` (the blocker);
+  - (e) IC's retired disjunct (B1/B4-R).
+- **Decision.** Open: etcd-grove-03 (mvcc's API); fd2397cc to review the text.
