@@ -1,9 +1,12 @@
 /-
 `(*store).hashByRev(rev)` (`kvstore.go:167-195`): the hash of the store's `Key` bucket up to `rev`.
 Lean-first (no Rocq counterpart); #85 (2026-12-04), for the peer handler `/members/hashkv`
-(`hashStorage.HashByRev`'s callee). Not proved yet (`notes/STATUS.md`, #85 hashkv: the store's read
-transactions have no walk of the bucket, `keyForEach`, and `treeIndex.Keep`'s spec no negative
-revision).
+(`hashStorage.HashByRev`'s callee). Not proved: assumed by the interim axiom
+`mvcc.store.hashByRev.wp_proof` (`Proof/.../mvcc/store__hashByRev.lean`, #85 S6 (B), approved #85
+7431609045). What a proof lacks is the read side: the store's read transactions have no walk of the
+`Key` bucket (`keyForEach`) yielding the store's view, and `treeIndex.Keep`'s spec no negative revision.
+(The store's view does pin every `Key`-bucket key to a well-formed revision key:
+`notes/axiom-review/peer-routes-s6.md`, A1.)
 -/
 module
 

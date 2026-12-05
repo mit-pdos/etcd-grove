@@ -1,5 +1,6 @@
 /-
-**DRAFT interim trust boundary (#85 S6, h33, 2026-12-05; not linked)**: the peer mux's `/version` route at the raft
+**Interim trust boundary (#85 S6, h33, 2026-12-05; reviewed `notes/axiom-review/peer-routes-s6.md`, approved #85
+7431609045; not linked)**: the peer mux's `/version` route at the raft
 network's protocol. `versionHandler(s, serveVersion)` (`server/etcdserver/api/etcdhttp/version.go:34-47`) at `s` the
 server `sp` returns a function that handles what the mux routes to `/version` on the member's peer address `pa`
 (`http.handlerFnFor (raftHttpNet (netRh γn)) pa`), each request borrowing a reader slot of `sp.bemu` and **a reader

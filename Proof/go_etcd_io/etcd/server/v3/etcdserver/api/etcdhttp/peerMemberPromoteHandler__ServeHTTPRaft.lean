@@ -1,6 +1,6 @@
 /-
-The promote handler's `ServeHTTP` at the raft network's protocol: a DRAFT interim trust-boundary axiom (#85 S5, h33,
-2026-12-05; coordinator-E's ruling (c), #85 7429507165). Not linked: no `Link` or result reaches it.
+The promote handler's `ServeHTTP` at the raft network's protocol: an interim trust-boundary axiom (#85 S5, h33,
+2026-12-05; coordinator-E's ruling (c), #85 7429507165; approved #85 7431609045). Not linked: no `Link` or result reaches it.
 -/
 module
 
@@ -22,7 +22,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
-/-- **The promote handler on a started member's peer address** (DRAFT interim trust boundary, #85 S5).
+/-- **The promote handler on a started member's peer address** (interim trust boundary, #85 S5; reviewed:
+`notes/axiom-review/peer-promote-s5.md`, survives beyond the recorded gap; approved #85 7431609045).
 
 *What it asserts of the Go code* (etcd fork `upamanyus/etcd` at `d60ae05`, `server/`):
 `(*peerMemberPromoteHandler).ServeHTTP(w, r)` (`etcdserver/api/etcdhttp/peer.go:125-174`), of a handler whose
@@ -30,19 +31,22 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assump
 `cluster` is `sp`'s cluster `cl` and whose `lg` is a zap logger (as `newPeerMemberPromoteHandler(lg, s)` builds it,
 `peer.go:94-100`), for every request to the member's peer address `pa` that the peer mux routes to
 `/members/promote/`, on the raft network's protocol (`raftProto (netRh γn)`, its request admitted, `□ req`), with
-`peerReqRes γn τ` lent: returns (no panic, no stuck thread), gives `peerReqRes γn τ` back, commits the writer with an
+`peerReqRes γn τ` lent: does not get stuck, and when it returns (normally, or with a panic value: the post's
+`http.handlerDone` admits a panic, which `http.Serve` recovers, so the axiom does **not** claim the absence of a panic)
+it gives `peerReqRes γn τ` back and gives the writer back, either uncommitted (only on a panic) or committed with an
 answer `raftProto` admits (the handler's `405`, `400`, `404`, `412`, `500` (`writeError`'s default) or `200`, with
 `Allow`, `X-Etcd-Cluster-Id`, `Content-Type`: none of `raftProto`'s `403`/`410`, no `X-Server-Version`, not at
 `/members` or a raft path), and keeps the member's invariants, which `srvNetMember` and `isServerReqM` hold, while it
 proposes the promotion (`s.PromoteMember(ctx, id)`: on the leader `isLearnerReady`, `mayPromoteMember` and
 `configure` of an `AddNode` with `IsPromote`; on a follower the forward to the leader's peer URLs).
 
-**Known gap: not claimed true of Go for a promotion of a voter reaching the leader** (#85 7397578144,
-`notes/axiom-review/peerserve-promote-confid.md`). On the leader, for a voter's id, `configure` proposes the
+**Known gap: not claimed true of Go for a promotion of an id the leader's raft tracks reaching the leader** (#85 7397578144,
+`notes/axiom-review/peerserve-promote-confid.md`). On the leader, for an id its raft tracks (equivalently, while membership is
+all-voter, a voter's), `configure` proposes the
 conf change with a nonzero id (`cc.Id = s.reqIDGen.Next()`, `server.go:1794`) and registers a waiter at it
 (`server.go:1795`), but the KV invariant held by `isServerReqM` admits a committed conf change only at id `0`
 (`entryShape`, `WorkloadDefs.lean`) with no waiter (`entryWaitOk`'s `reqWaitNone`, `InvRequest.lean`): so a
-`POST /members/promote/<voter id>` (which any program may send to a peer URL: `promoteHTTPOk`, `RenewHTTP`'s URLs)
+`POST /members/promote/<id>` of such an id (which any program may send to a peer URL: `promoteHTTPOk`, `RenewHTTP`'s URLs)
 reaching the leader commits an entry the invariant excludes. No Go panic follows (the review's "Effect"). This is the
 gap `etcd_dist.NewPeerHandler_dist.wp_proof` documents today; Upamanyu chose to keep promotions off peer addresses
 and record it (#85 7398355843). Nothing beyond the whole-handler axiom's claim for this route is claimed: the same

@@ -27,7 +27,7 @@ premise discharged at `raftProto`.
 | `/members` | `etcdhttp.peerMembersHandler.ServeHTTP.spec clusterOk` (branch `peermembers/2026-12-04` @ `b2d1ebd6b9`; `clusterOk = rcClusterOk`) | none (any `Rs`) | `peerMembersProtoOk` | **missing; not dischargeable as stated** (below) | draft, one `sorry` at `Encode` (waits on M1, `json-marshal-elems`) |
 | `/members/promote/` | `peerMemberPromoteHandler.ServeHTTP.spec` (draft, no proof) | — | — | — | **dropped from #85** (#85 7398355843); see §4 S5 |
 | `/leases`, `/leases/internal` | `leasehttp.leaseHandler.ServeHTTP.spec` (proved, **not linked**: only `NewHandler`, `RenewHTTP` are) | `levelTok 0` | `leaseProtoOk` (with `leasePath R`, `¬streamed`) | `raftProto_leaseProtoOk` | proved; constructor `EtcdServer.LeaseHandler` has **no spec** (translated) |
-| `/members/hashkv` | `EtcdServer.HashKVHandler.spec` → `handlerFor … iprop(levelTok 0 ∗ mvccReaders γ 1) pats hkvPath` (this branch, `i85-hkvh`) | `levelTok 0 ∗ mvccReaders γ 1` | `hkvProtoOk` | `hkvProtoOk_raft` | proved, unlinked: rests on unproved `store.hashByRev` (another helper) |
+| `/members/hashkv` | `EtcdServer.HashKVHandler.spec` → `handlerFor … iprop(levelTok 0 ∗ mvccReaders γ 1) pats hkvPath` (this branch, `i85-hkvh`) | `levelTok 0 ∗ mvccReaders γ 1` | `hkvProtoOk` | `hkvProtoOk_raft` | proved, unlinked: rests on the interim axiom `mvcc.store.hashByRev.wp_proof` (S6 (B)) |
 | `/downgrade/enabled` | `EtcdServer.DowngradeEnabledHandler.spec` → `handlerFor … (srvReadReader s γr) pats dgPath` | `srvReadReader s γr` | `dgProtoOk` | `dgProtoOk_raft` | proved, linked |
 | `/version` | `etcdhttp.versionHandler.spec` → `handlerFnFor … (srvBemuReader sp) pats verPath f` | `srvBemuReader sp` (item (1) adds a level of a thread token, `version-handler-bemu.md`) | `verProtoOk` | `verProtoOk_raft` **(new, proved)** | proved over `EtcdServer.StorageVersion.spec` (unproved; **deferred**, coordinator-E 7426660907) |
 
@@ -220,12 +220,18 @@ coordinator-E's rulings (#85 7429507165): S5 (c), S6 (ii). Each route axiom is a
 |---|---|---|---|
 | `/members/promote/` (S5) | `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` | `peerReqRes γn τ` (the whole-handler axiom's) | `promoteRouteOk_of_specRaft` (`promoteRouteOk` now names the cluster: ledger) |
 | `/version` | `etcdhttp.versionHandler.wp_proofRaft` | `srvBemuReader sp ∗ mvccReaders γ 1` (`verStoreOk sp γ`) | `verRouteOk_of_specRaft` |
-| `/members/hashkv` | `EtcdServer.HashKVHandler.wp_proofRaft` | `levelTok 0 ∗ mvccReaders γ 1` (as proved) | the constructor's post, as `HashKVHandler.spec`'s |
+| `/members/hashkv` | none at the route (S6 option (B), #85 7431609045): the proved route over the axiom `mvcc.store.hashByRev.wp_proof` (`Proof/.../mvcc/store__hashByRev.lean`) | `levelTok 0 ∗ mvccReaders γ 1` (as proved) | `HashKVHandler.spec`'s post at `hkvProtoOk_raft` |
 | `/members` | none: the proved route (`peerMembersHandler.ServeHTTP.wp_proof`, landed `503489c428`, with `peerMembersProtoOk_raft`) | any `Rs` | `membersRouteOk` |
 
 `/version`'s store token is the witness that `Cleanup` has not run (it takes all `mvccReaderN` tokens and returns
-none); the run pool's item carries it. `versionHandler.specRaft_of_spec` and `HashKVHandler.specRaft_of_spec` show
-the two S6 axioms are implied by the proved specs (with their unproved callees). Vocabulary `etcdhttp/RouteAxDefs.lean`,
+none); the run pool's item carries it. `versionHandler.specRaft_of_spec` shows the `/version` axiom is implied by the
+proved spec (with its unproved callee). For `/members/hashkv`, coordinator-E chose (#85 7431609045, option (B)) the
+smaller trust base the review recommended: the draft route axiom `EtcdServer.HashKVHandler.wp_proofRaft` is deleted
+and `store.hashByRev.spec` is assumed (`mvcc.store.hashByRev.wp_proof`), so the proved route can be linked. The
+review's correction (`notes/axiom-review/peer-routes-s6.md`, A1): the backend model does track that every
+`Key`-bucket key is well formed (the store's view, `restoreImageM`/`imageOk` through `keyView`, is the whole bucket);
+what a proof of `hashByRev` lacks is the read side, a spec of the bucket walk (`keyForEach`) yielding that view.
+Reviews: `notes/axiom-review/peer-routes-s6.md`, `peer-promote-s5.md`; all three axioms approved #85 7431609045. Vocabulary `etcdhttp/RouteAxDefs.lean`,
 lemmas `etcdhttp/RouteAxCheck.lean`. To use them, `newPeerHandler.spec` replaces its `/version` premises
 (`verSrvOk`, `verProtoOk`, `rsLends Rs (srvBemuReader sp)`) by `verRouteOk H a Rs sp`, and its `/members` ones
 (`clusterOk`, `peerMembersProtoOk`) by `membersRouteOk H a Rs lg cl` (the lead's call). Go evidence:
