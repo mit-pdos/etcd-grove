@@ -255,6 +255,16 @@ theorem memMap_some [GooseExts] (U : BootURLs) (t : GoString) (k : w64) (mm : ap
   · simp at h1
   · exact h1
 
+/-- (#84 (ii), 2026-12-05) **The members of a new cluster are voters** (`memberOf`'s `IsLearner` is
+`false`): what the cluster's lock invariant (`rcLockInv_boot`'s `allVoters`) takes at `Finalize`. -/
+theorem memMap_voters [GooseExts] (U : BootURLs) (t : GoString) :
+    membership.allVoters (memMap U t) := by
+  intro k mm h
+  obtain ⟨hm, -⟩ := memMap_some U t k mm h
+  unfold members at hm
+  obtain ⟨n, -, rfl⟩ := List.mem_map.1 ((List.mem_mergeSort).1 hm)
+  rfl
+
 /-- The members' names are distinct (each is its entry's key). -/
 theorem memMap_names [GooseExts] (U : BootURLs) (t : GoString) (k1 k2 : w64) (m1 m2 : apply.MemberM)
     (h1 : memMap U t !! k1 = some m1) (h2 : memMap U t !! k2 = some m2) (hn : m1.name = m2.name) :

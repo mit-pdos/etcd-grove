@@ -46,7 +46,7 @@ abbrev startMember.spec : Prop :=
   N + 7 + bootWB ≤ backend.wbInit →
   γ.vs = [id] → γ.rule = srvRule (W64 0) bootLog → γ.boot = bootLog → bootLog.length ≤ 2 ^ 60 →
   γn.N = srvNet γ → γn.dir = dir id → netDirOk (dir id) →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
       zapLoggerOk lg ∗ threadTok ∗
       etcdstart.bootPremise N [id] bootLog ctxs (dir id) name name urlsOk id ∗
@@ -67,7 +67,7 @@ abbrev startMember.specRestart : Prop :=
   N + 7 + bootWB ≤ backend.wbInit →
   γ.vs = [id] → γ.rule = srvRule (W64 0) bootLog → γ.boot = bootLog → bootLog.length ≤ 2 ^ 60 →
   γn.N = srvNet γ → γn.dir = dir id → netDirOk (dir id) →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
       zapLoggerOk lg ∗ threadTok ∗
       etcdstart.bootPremiseR N [id] bootLog ctxs (dir id) name name urlsOk id ∗

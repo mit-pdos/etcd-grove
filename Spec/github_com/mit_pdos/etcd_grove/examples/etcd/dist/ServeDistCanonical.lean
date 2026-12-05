@@ -41,9 +41,11 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 **Condition L** (the lessor tie's gate, AR-2's option (3); AR-6's S1): no axiom may read `Γ.ls`/`Γ.au` at auth off and
 lease mode `.none`, so the tie `γl = Γ.ls mid` is required only at `Γ.auth = true ∨ Γ.kv.lm ≠ .none`. It rests on:
 `kvCongr` keeps `lm` (the view's lease mode is the member's, `kvCongr ρ.rd.kv Γ.kv`); `lease.bootCfg` forces
-`lm = m` (the construction's lease mode is the view's); `etcdSvcRest` has no law; and no client view or share that
+`lm = m` (the construction's lease mode is the view's); `etcdSvcRest` (since #84 part 2 AO3 only an auth-on view's
+`LeaseTimeToLive` and `Authenticate`) has no law, and the defined auth-on entries (`etcdSvcOn`) read `Γ.ls mid`/
+`Γ.au mid` only at `Γ.auth = true`, where the tie is required; and no client view or share that
 reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.none`, mode-agnostic lease axioms,
-`kvCongr` dropping `lm`, a law for `etcdSvcRest`, an ungated reader of `Γ.ls`) re-reviews this gate.
+`kvCongr` dropping `lm`, a law for `etcdSvcRest`, an auth-on entry read at `Γ.auth = false`, an ungated reader of `Γ.ls`) re-reviews this gate.
 
 **Condition C**: auth-on serving needs `memberUpOnL … (Γ.au mid)`, whose names need `authNamesFreshD` at
 `[bootState]`, so restarted auth-on members remain outside this spec (a scope edge, not a soundness issue).
@@ -80,8 +82,10 @@ abbrev Serve_dist.specCanon : Prop :=
       -- committed: about 32 GiB in all), and a Watch reply batches up to 1000 revisions with `prevKv`; so a
       -- reply is below about 2^44 to 2^46 bytes (128 · 32 GiB = 2^42 for a transaction, 1000 · 2 · 32 GiB for
       -- a watch batch), still below `grpcReplyMax` = 2^48. C3: soundness also rests on grpc's `grpcCliPI`
-      -- staying opaque (no client sends raw bytes to the address) and on `etcdSvcRest` having no law; a law
-      -- for an auth-off Maintenance or Auth method must be re-checked against this bound.
+      -- staying opaque (no client sends raw bytes to the address) and on every defined entry's replies being
+      -- covered: the auth-on entries (`etcdSvcOn`, AO3) are served at `Γ.auth = true`, where `grpcRepliesFit` is
+      -- premised; `etcdSvcRest`'s methods have no law, and a law for an auth-off Maintenance or Auth method must be
+      -- re-checked against this bound.
       -- (AR-6's S2, 2026-12-02) The guard also covers the incarnations this spec serves beyond `Serve_dist.spec`'s:
       -- auth-off restarts and later first starts (at their own `γl`). The argument is the same: the quota is checked
       -- when an entry is proposed and replay re-applies the same entries, so the store stays under the quota across a

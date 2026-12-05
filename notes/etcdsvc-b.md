@@ -170,6 +170,22 @@ call with a non-refusal error). The remaining dist axioms read the table only th
 which such a server answers with `Unimplemented`: their error arms. This is the coordinator's review item (i); the
 independent axiom review is still to run.
 
+### Standing caution: `none` entries and defined entries admit fake servers (2026-12-05)
+
+Since #84 part 2 W (`notes/axiom-review/p2-watch-c.md`), `etcdSvc`'s auth-off arm has no `etcdSvcRest`: every
+name it does not define is `none`. `grpcServes` asks nothing of a `none` name, so any server holding
+`grpcAddrAt a (etcdSvc Γ mid)` may register anything under it, and every defined entry is met by whatever its
+predicates allow. **Any future auth-off client axiom on a name, and any new defined entry, needs the same
+scrutiny:**
+- **For a `none` name:** the axiom may promise nothing about the server's answer. Define the entry first, then
+  state the axiom over it.
+- **For a defined entry:** its predicates must bind the handler to `Γ` with laws that cannot hold vacuously.
+  The Watch entry's first version took `□ W.histLb L` in its fire law without a persistence law for `histLb`. A
+  fake server with an exclusive `histLb` met the law vacuously and sent invented events, and the independent
+  review refuted it (fixed in `933117b195`).
+
+Run an independent `axiom` review that sees the code, not the author's conclusion (coordinator-E, #84 7438022611).
+
 ## Build and gates
 
 The table is an `if` over `Option`'s `<|>`, not a `match`: the model-param gate walks the table's definition, and a

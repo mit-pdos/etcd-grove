@@ -38,7 +38,7 @@ abbrev Run.spec : Prop :=
   BootFacts id ctxs boot →
   srvLevels (GF := GF) →
   N + 7 + bootWB ≤ backend.wbInit →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
       zapLoggerOk lg ∗ etcdstart.memberStartRes (GF := GF) name {} ∗ threadTok ∗
       premises N id ctxs boot }}

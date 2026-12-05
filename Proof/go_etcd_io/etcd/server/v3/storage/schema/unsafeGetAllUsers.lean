@@ -158,7 +158,7 @@ theorem schema.unsafeGetAllUsers.wp_proof
     have Hz : (ss.zip es)[(sint.Z n).toNat]? = some (sv, e) := by
       rw [List.getElem?_zip_eq_some]; exact ⟨Hsv, He⟩
     ihave #Hrc := BigSepL.bigSepL_lookup (Φ := fun _ x => schema.rdCap H x.1 x.2.2) Hz $$ Hss
-    have Hur := hwf e.1 e.2
+    obtain ⟨Hur, Hu8⟩ := hwf e.1 e.2
       (bktEnts_lookup' (Hes.mem_iff.1 (List.mem_of_getElem? He)))
     simp only [show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len from ⟨Hn.1, Hif⟩]
     wp_apply wp_load_slice_index sl (sint.Z n) ss (DFrac.own 1) sv Hn.1 $$ [Hsl] as Hsl
@@ -166,7 +166,7 @@ theorem schema.unsafeGetAllUsers.wp_proof
     iunfold schema.rdCap at Hrc
     icases Hrc $$ HH with ⟨%dq, Hs, Hback⟩
     rw [Hur]
-    wp_apply (hUnm sv (dU e.1) _ _ dq) $$ [$Hs $«$r0»] as ⟨Hs, Hu⟩
+    wp_apply (hUnm sv (dU e.1) _ _ dq Hu8) $$ [$Hs $«$r0»] as ⟨Hs, Hu⟩
     ihave HH := Hback $$ Hs
     imod (auth.ownUserX_persist _ _) $$ Hu with Hu
     ihave %Husll := ownSlice_len $$ Husl

@@ -86,30 +86,21 @@ def revisionOf (D : AuthData) : w64 :=
 /-- **`dU` names the record of each user of the users bucket `m`**: the value at a name `n` is the
 encoding of `dU n` (auth-schema-srv A6, F-enc, decided by etcd-grove-03: the encodings are opaque and
 not known injective, so a read returns the record its caller names, never one recovered from the bytes;
-no injectivity of `auth.userEncode` is assumed, ever). Implies `usersWf`, and follows from it by choice
-(`usersWf_dec`). -/
+no injectivity of `auth.userEncode` is assumed, ever). Every role of each record is valid UTF-8: a
+record with another role has no encoding protobuf-go decodes (`proto.UnmarshalUser.spec`'s premise,
+2026-12-05; `notes/specs-only/ledger.md`). Implies `usersWf`. -/
 def usersDec (m : backend.BktData) (dU : GoString → auth.UserRec) : Prop :=
-  ∀ n v, m.lookup n = some v → v = auth.userEncode (dU n)
+  ∀ n v, m.lookup n = some v → v = auth.userEncode (dU n) ∧ ∀ r ∈ (dU n).roles, utf8Valid r
 
 /-- **`dR` names the record of each role of the roles bucket `m`** (as `usersDec`). -/
 def rolesDec (m : backend.BktData) (dR : GoString → auth.RoleRec) : Prop :=
   ∀ n v, m.lookup n = some v → v = auth.roleEncode (dR n)
 
 theorem usersDec_wf {m : backend.BktData} {dU : GoString → auth.UserRec} (h : usersDec m dU) :
-    usersWf m := fun n v hl => ⟨dU n, h n v hl⟩
+    usersWf m := fun n v hl => ⟨dU n, (h n v hl).1⟩
 
 theorem rolesDec_wf {m : backend.BktData} {dR : GoString → auth.RoleRec} (h : rolesDec m dR) :
     rolesWf m := fun n v hl => ⟨dR n, h n v hl⟩
-
-theorem usersWf_dec {m : backend.BktData} (h : usersWf m) : ∃ d, usersDec m d := by
-  have H : ∀ n, ∃ x : auth.UserRec, ∀ v, m.lookup n = some v → v = auth.userEncode x := by
-    intro n
-    cases hl : m.lookup n with
-    | none => exact ⟨default, fun v hv => by cases hv⟩
-    | some v0 =>
-      obtain ⟨x, hx⟩ := h n v0 hl
-      exact ⟨x, fun v hv => by cases hv; exact hx⟩
-  exact ⟨fun n => Classical.choose (H n), fun n v hl => Classical.choose_spec (H n) v hl⟩
 
 theorem rolesWf_dec {m : backend.BktData} (h : rolesWf m) : ∃ d, rolesDec m d := by
   have H : ∀ n, ∃ x : auth.RoleRec, ∀ v, m.lookup n = some v → v = auth.roleEncode x := by
@@ -177,7 +168,7 @@ theorem roleOutDX_persist (E : CoPset) (r : Loc) (m : backend.BktData) (name : G
 
 /-- **The auth buckets `D` hold the state `st`**: well formed; the enabled flag `st.enabled`; the
 revision `st.revision`, big-endian; a user's value, for each user of `st` and no other, the
-encoding of a record of its name whose roles are the state's, sorted; a role's value likewise,
+encoding of a record of its name whose roles are the state's, sorted, each valid UTF-8 (`usersDec`); a role's value likewise,
 its permissions of a known type the state's, which are sorted by (key, range end) (`auth.permLt`: Go's
 `RoleGrantPermission` sorts by `permSlice.Less`, the model's `grantPerms` inserts in that order; nomode X-a1,
 2026-11-27; from auth-schema-srv A6's O-a until then, up to order). -/
@@ -187,19 +178,19 @@ def authBucketsAre (st : auth.AuthState) (D : AuthData) : Prop :=
   (∀ n, (D.users.lookup n).isSome ↔ (st.users.lookup n).isSome) ∧
   (∀ n v, D.users.lookup n = some v → ∃ ur : auth.UserRec, v = auth.userEncode ur ∧
     ur.name = n ∧ st.users.lookup n = some ur.roles ∧ ur.roles.Pairwise go.GoStringLt ∧
-    ur.noPassword = st.noPw n) ∧
+    ur.noPassword = st.noPw n ∧ ∀ r ∈ ur.roles, utf8Valid r) ∧
   (∀ n, (D.roles.lookup n).isSome ↔ (st.roles.lookup n).isSome) ∧
   (∀ n v, D.roles.lookup n = some v → ∃ rr : auth.RoleRec, v = auth.roleEncode rr ∧
     rr.name = n ∧ ∃ ps, st.roles.lookup n = some ps ∧ rr.toRole = ps ∧ ps.Pairwise auth.permLt)
 
 /-- **The users bucket `m` holds the state `st`'s users with the records `dU`** (F-enc): a name
 is in `m` iff a user of `st`; its value is `dU n`'s encoding, a record of that name whose roles are
-the state's, sorted, and whose `NoPassword` is the state's (`noPw`). -/
+the state's, sorted, each valid UTF-8 (`usersDec`), and whose `NoPassword` is the state's (`noPw`). -/
 def usersAt (st : auth.AuthState) (m : backend.BktData) (dU : GoString → auth.UserRec) : Prop :=
   (∀ n, (m.lookup n).isSome ↔ (st.users.lookup n).isSome) ∧
   ∀ n v, m.lookup n = some v → v = auth.userEncode (dU n) ∧ (dU n).name = n ∧
     st.users.lookup n = some (dU n).roles ∧ (dU n).roles.Pairwise go.GoStringLt ∧
-    (dU n).noPassword = st.noPw n
+    (dU n).noPassword = st.noPw n ∧ ∀ r ∈ (dU n).roles, utf8Valid r
 
 /-- **The roles bucket `m` holds the state `st`'s roles with the records `dR`** (F-enc): a name is in `m`
 iff a role of `st`; its value is `dR n`'s encoding, a record of that name whose permissions of a known type are
@@ -210,7 +201,8 @@ def rolesAt (st : auth.AuthState) (m : backend.BktData) (dR : GoString → auth.
     ∃ ps, st.roles.lookup n = some ps ∧ (dR n).toRole = ps ∧ ps.Pairwise auth.permLt
 
 theorem usersAt_dec {st : auth.AuthState} {m : backend.BktData} {dU : GoString → auth.UserRec}
-    (h : usersAt st m dU) : usersDec m dU := fun n v hl => (h.2 n v hl).1
+    (h : usersAt st m dU) : usersDec m dU := fun n v hl =>
+  ⟨(h.2 n v hl).1, (h.2 n v hl).2.2.2.2.2⟩
 
 theorem rolesAt_dec {st : auth.AuthState} {m : backend.BktData} {dR : GoString → auth.RoleRec}
     (h : rolesAt st m dR) : rolesDec m dR := fun n v hl => (h.2 n v hl).1
@@ -221,7 +213,7 @@ theorem authBucketsAre_usersAt {st : auth.AuthState} {D : AuthData} (h : authBuc
   obtain ⟨-, -, -, hu1, hu2, -, -⟩ := h
   have H : ∀ n, ∃ x : auth.UserRec, ∀ v, D.users.lookup n = some v →
       v = auth.userEncode x ∧ x.name = n ∧ st.users.lookup n = some x.roles ∧ x.roles.Pairwise go.GoStringLt ∧
-        x.noPassword = st.noPw n := by
+        x.noPassword = st.noPw n ∧ ∀ r ∈ x.roles, utf8Valid r := by
     intro n
     cases hl : D.users.lookup n with
     | none => exact ⟨default, fun v hv => by cases hv⟩
@@ -258,7 +250,7 @@ theorem userOutD_are (st : auth.AuthState) (m : backend.BktData) (u : Loc) (name
       have := hu1 name; rw [hl] at this; simpa using this
     rw [this]
   | some v =>
-    obtain ⟨-, hn, hs, hsort, hnp⟩ := hu2 name v hl
+    obtain ⟨-, hn, hs, hsort, hnp, -⟩ := hu2 name v hl
     rw [hs]
     iintro H
     iexists dU name
@@ -277,7 +269,7 @@ theorem userOutDX_are (st : auth.AuthState) (m : backend.BktData) (u : Loc) (nam
       have := hu1 name; rw [hl] at this; simpa using this
     rw [this]
   | some v =>
-    obtain ⟨-, hn, hs, hsort, hnp⟩ := hu2 name v hl
+    obtain ⟨-, hn, hs, hsort, hnp, -⟩ := hu2 name v hl
     rw [hs]
     iintro H
     iexists dU name

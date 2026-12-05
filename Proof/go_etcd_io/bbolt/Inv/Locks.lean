@@ -244,16 +244,37 @@ many counted steps were taken, so the txid is below `receiptBound GF ≤ 2 ^ 62`
 and `boltImage` ask of a file's txid when `Close` and `Tx.WriteTo` give one out; `Commit`'s meta
 write raises it), and, while open, the committed state's well-formedness (session S4: with the
 high-water mark's pages inside `maxMapSize`, what a reader's `Tx.WriteTo` image asks); the txids are at least 1
-(U3 finding 6: `ReleasePendingPages` computes `t - 1` of each, which wraps at 0). -/
-def metaR (B : BNs) (db : Loc) (p : BFile) : IProp GF :=
+(U3 finding 6: `ReleasePendingPages` computes `t - 1` of each, which wraps at 0).
+**The synced mark** (B9 of `notes/bbolt-durability-core.md`): `S C.txid`, by default `syncedB B C.txid`, the
+committed version finished its commit's second `fdatasync`. It holds whenever `metalock` is free because the
+fork's F1 fix (`upamanyus/bbolt@9084601`) has `writeMeta` hold `metalock` from the meta's `pwrite` through its
+`fdatasync`: between the two, the commit step's closer gives the resource back with `S` weakened to
+`syncedB B ν ∨ ⌜ν = C'.txid⌝` (`commitStep`), and `writeMeta` restores the mark after the sync
+(`metaR_synced`) before it unlocks. A reader (`beginTx`) copies the mark out with the meta. -/
+def metaR (B : BNs) (db : Loc) (p : BFile) (S : Nat → IProp GF := syncedB B) : IProp GF :=
   iprop(∃ (C : CommitSt) (F : GMap Nat w64) (cl : Bool) (fli : GoInterface) (wa : GoFunc),
     ghostVar B.cur (1 : Qp).half C ∗ ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗
     ghostVar B.cls (1 : Qp).half.half cl ∗
     db.[DB, go!"opened"] ↦{DFrac.own (1 : Qp).half} (!cl) ∗
     db.[DB, go!"freelist"] ↦{DFrac.own (1 : Qp).half} fli ∗
     (db.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦{DFrac.own (1 : Qp).half} wa ∗
-    ghostVar B.mlk 1 () ∗ fltxAuth B F ∗ flRoOpt fli F ∗ ⧖ C.txid ∗
+    ghostVar B.mlk 1 () ∗ fltxAuth B F ∗ flRoOpt fli F ∗ ⧖ C.txid ∗ S C.txid ∗
     ⌜cl = false → C.metaOk ∧ treeOK C ∧ 1 ≤ C.txid ∧ C.hwm * 4096 ≤ 0xFFFFFFFFFFFF⌝ ∗ ⌜∀ k t, F !! k = some t → 1 ≤ t.toNat ∧ t.toNat ≤ C.txid⌝)
+
+/-- **`metalock`'s synced mark restored** (B9): the commit step's closer gives `metaR` back with the mark
+weakened to `syncedB B ν ∨ ⌜ν = ν'⌝` (the new version `ν'` not yet synced); the mark of `ν'` restores it. -/
+theorem metaR_synced (B : BNs) (db : Loc) (p : BFile) (ν' : Nat) :
+    syncedB (GF := GF) B ν' ∗ metaR B db p (fun ν => iprop(syncedB B ν ∨ ⌜ν = ν'⌝)) ⊢ metaR B db p := by
+  iintro ⟨#Hs, HR⟩
+  unfold metaR
+  icases HR with ⟨%C, %F, %cl, %fli, %wa, H1, H2, H3, H4, H5, H6, H7, H8, H9, #H10, Hor, %h1, %h2⟩
+  iexists C, F, cl, fli, wa
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10
+  isplitl [Hor]
+  · icases Hor with (#H | %h)
+    · iexact H
+    · subst h; iexact Hs
+  ipureintro; exact ⟨h1, h2⟩
 
 /-! ## `mmaplock` and `statlock` -/
 

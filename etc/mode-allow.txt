@@ -138,3 +138,12 @@ lit-mode unmoved ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/authN/run\.
 match-mode model ::(srvRestM|srvRestRM|srvRestRpM|appliedTableM|imageLeasesAtM)::
 lit-mode model ::(appliedTableM|srvRestM|srvRestRM|srvRestRpM|imageLeasesAtM|kvModelM|kvStM)(\s*\(GF := GF\))? (true|false)$  # the KV model and its lease table at a case's mode (auth-lease S3a §4-§6)
 match-mode unmoved ^Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot\.lean::EtcdServer\.applySnapshot\.specSnapM::  # (auth-lease S3a rev 5 §5, frozen) `hnl`'s auth-on/off text
+
+# (#84 part 2, AO3, 2026-12-05) the distributed Serve split by auth mode (`Serve_dist.spec` =
+# `specOff` ∧ `specOn`, `notes/p2-serve.md` T3/T4) and the auth-on arm's views
+twin pair ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist\.lean::Serve_dist\.specOn::  # the split of Serve_dist by auth mode: `Serve_dist.spec`'s text at `Γ.auth = true`, beside `specOff` (at `false`); `Serve_dist.spec` is their conjunction, as D4's Serve pair
+lit-mode unmoved ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthOn(Floor|Range|Txn|Watch)\.lean::(etcdTxnSpecVOn_M'|etcdRangeSpecVOn_M|etcdRangeSpecVOn_M'|authFloorV_M\.law|etcdTxnSpecVOn_M|watchSrvAtVOn_of_member)::isServerReadM(\s*\(GF := GF\))? true$  # 6: the auth-on member's read view (`isServerReadM true`, as `memberUpOn`'s and `srvWOk_of_readOn`'s) under the auth-on entries of `etcdSvcOn`; moves with the read views in stage 3
+lit-mode unmoved ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthOnKVLaws\.lean::Serve_dist\.(leaseWriteC2|authnPos)\.law::isServer(ReqM|ReadM) true$  # 4: the auth-on laws of `Serve_dist.specOn`, over the member's request and read views at `true` (`isServerReqM`/`isServerReadM`, as `memberUpOn`'s); move with the views in stage 3
+lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/AuthOnView\.lean::adminDoneM_transfer::adminDoneM true$  # 2: the admin model row (`adminDoneM`, a model row) at the auth-on arm's mode, transferred between two auth-on views
+lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/SvcOnDefs\.lean::adminRepliedV::adminDoneM true$  # 1: the admin model row (`adminDoneM`) the auth-on admin entries' replies are stated over
+lit-mode model ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffWatch\.lean::watchSrvAtV_of_member::srvKVCoreM false$  # 1: the KV model row (`srvKVCoreM`) of an auth-off member, for the auth-off watch entry of `Serve_dist.specOff`

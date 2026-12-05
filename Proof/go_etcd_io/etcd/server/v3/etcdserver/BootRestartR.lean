@@ -205,11 +205,11 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
     walFilesRT a id cid σ Hs ⊢ walFilesSnapT a id cid σ Hs (basePair σ) := by
   unfold walFilesRT walFilesSnapT
   iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
-  obtain ⟨hfc, hcut⟩ := hf
+  obtain ⟨hfc, hcut, hpur⟩ := hf
   iexists i, d
   iframe Hd Hn Hu Hc
   isplitr
-  · ipureintro; exact ⟨hfc, hcut⟩
+  · ipureintro; exact ⟨hfc, hcut, hpur⟩
   ileft
   ipureintro
   cases hs : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with

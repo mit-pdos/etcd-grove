@@ -109,7 +109,7 @@ purged (`d.cut = 0`, `walHistH`'s), so that the graceful image's files are `walF
     WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
     ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs) ∧ d.cut = 0⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs) ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 /-- **What a restart reads from closed files** (`walRead_readShape`). -/
 theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :

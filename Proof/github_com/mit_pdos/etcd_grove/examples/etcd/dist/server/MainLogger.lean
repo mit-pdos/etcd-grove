@@ -92,7 +92,7 @@ theorem MainLogger.wp_proof
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Haf Hbuq Hrf Hdbo Hms
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -172,10 +172,9 @@ theorem MainLogger.wp_proof
     iexact Hpaf
   ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
       ⌜pid ∈ ({ c.γ with reg := c.reg idm } : SrvRaft).vs ∧ pid ≠ idm ∧ go!"http://" ++ a ∈ dirD d pid⌝ -∗
-      ∃ γn' : NetNames GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn)) $$ []
   · imodintro
     iintro %pid %a %ha
-    iexists γn
     rw [hγn]
     iapply (peerFactAt c.net c.γ d pid a ha.2.2)
     iexact Hpaf
@@ -319,6 +318,7 @@ theorem MainLogger.wp_proof
           · ipureintro
             exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, hvs, hrule, hboot⟩
           · iunfold bootRTOk
+            iexists γn
             isplitr
             · iexact Hpeers
             · iexact Hnp
@@ -343,8 +343,6 @@ theorem MainLogger.wp_proof
         isplitr
         · ipureintro; exact Hsloc
         isplitr
-        · ipureintro; exact Haf
-        isplitr
         · ipureintro; exact Hbuq
         isplitr
         · ipureintro; exact Hdbo
@@ -354,7 +352,7 @@ theorem MainLogger.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
-        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
         imodintro
@@ -385,6 +383,9 @@ theorem MainLogger.wp_proof
         iExactEq Hmw; rfl
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+      -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
+      ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+      · iExactEq Hcca0 <;> rfl
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
@@ -416,7 +417,9 @@ theorem MainLogger.wp_proof
           iexact HServeR
         isplitr
         · iexact Hlr
-        iexact Hkeep
+        isplitl [Hkeep]
+        · iexact Hkeep
+        iexact Hcca0'
         ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
@@ -570,6 +573,7 @@ theorem MainLogger.wp_proof
         · ipureintro
           exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, hvs, hrule, hboot⟩
         · iunfold bootRTOk
+          iexists γn
           isplitr
           · iexact Hpeers
           · iexact Hnp
@@ -593,8 +597,6 @@ theorem MainLogger.wp_proof
         iExactEq Hwa; rfl
       isplitr
       · ipureintro; exact Hsloc
-      isplitr
-      · ipureintro; exact Haf
       isplitr
       · ipureintro; exact Hbuq
       isplitr

@@ -13,6 +13,7 @@ handle's history), `walLenLb` at the new length, the cuts' facts (`cut.spec`'s p
 -/
 module
 
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.AuFrame
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Handle
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Append
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutHdrStream
@@ -199,8 +200,9 @@ theorem walHandleIn_append (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr : 
   imod walTail_append walCodec Mr R jr r w dir h.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) o sized Q hfit' hox
     h.ino m rfl rfl (htm m bs hm.2.1)
-    $$ Hinv Hnc Hk [Hv] Hw Hm Hau Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp, Hm⟩
+    $$ Hinv Hnc Hk [Hv] Hw Hm [Hau] Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp, Hm⟩
   · unfold tailVar; iexact Hv
+  · iapply au_frameComm; iexact Hau
   have hc : ∀ b ∈ h.cuts, b ≤ h.H.length := fun b hb => by
     simpa using walCutPos_le (hcp.1 b hb)
   have eh : ({ h with H := h.H ++ [o], rest := (opDs Mr (wop h.H o)).length } : WalHS) =

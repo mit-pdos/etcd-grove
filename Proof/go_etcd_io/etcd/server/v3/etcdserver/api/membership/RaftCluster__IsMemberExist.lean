@@ -27,40 +27,42 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem membership.RaftCluster.IsMemberExist.wp_proof :
     membership.RaftCluster.IsMemberExist.spec (GF := GF) (hG := hG) := by
-  intro c id
+  intro c RM P id hP
   wp_start as #Hrc
-  iunfold membership.isRaftCluster at Hrc
-  iunfold membership.isRaftClusterU at Hrc
+  iunfold membership.isRaftClusterG at Hrc
+  iunfold membership.isRaftClusterGU at Hrc
   icases Hrc with ⟨%U, %γcv, #Hrc⟩
-  iunfold membership.isRaftClusterV at Hrc
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   (try wp_auto)
   wp_method_call
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
-  iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, #Hloc, %rp, Hrf, Hrm⟩
+  iunfold membership.rcLockInvG at Hinv
+  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRM, Hver, Hdg⟩
+  icases hP lid mm mem rm $$ HRM with ⟨%HP, HRM⟩
+  icases membership.memAt_dom c _ mm mem $$ Hmem with ⟨%Hdom, Hmem⟩
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   (try wp_auto)
   wp_apply wp_map_lookup2 _ _ mp mm id (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap
   (try wp_auto)
   wp_method_call
   wp_call
-  wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrf Hrm]
+  wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hmf Hfl Hmap Hmems Hrf Hrm HRM Hver Hdg]
   · inext
-    iunfold membership.rcLockInv
+    iunfold membership.rcLockInvG
     iexists mm, mem
     isplitl [Hmf Hfl Hmap Hmems]
     · iapply Hmf $$ Hfl Hmap Hmems
-    iframe Hloc
     isplitr
     · ipureintro; exact Hsz
-    iexists rp
+    iexists lid, rp, rm
     iframe
+    iexact Hlid
   (try wp_auto)
   iapply HΦ
-  itrivial
+  ipureintro
+  exact ⟨lid, mm, mem, HP, Hdom.1 id⟩
 
 end proof
 

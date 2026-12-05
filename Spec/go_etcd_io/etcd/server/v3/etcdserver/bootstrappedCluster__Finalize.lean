@@ -60,7 +60,8 @@ error or the cluster's rows. The records are read and given back.
 * **`s.wal.haveWAL`, a restart**: the cluster as `bootstrapClusterWithWAL` built it (`clusterBuiltR`: no
   members, the local id `id` and cluster id `cid` of the WAL's metadata), the backend's file having
   existed (`beExist`), and the membership buckets (as `SetBackend` leaves them) a good image of the
-  members `mem'` (`clusterImageOk`), the local id `id` among them and at most `2^62` of them (B9); its rows of `bootOkR` that `Finalize` makes (`bootClusterDoneR`:
+  members `mem'` (`clusterImageOk`), the local id `id` among them and at most `2^62` of them (B9), and
+  (#84 (ii), 2026-12-05) all voters (the lock invariant's `allVoters`); its rows of `bootOkR` that `Finalize` makes (`bootClusterDoneR`:
   `Hcl Hrc Hcid Hclg Hvcn HclBe Hmem`, the members `mem'`; not `Hmembers`/`Hisc`).
   Why it is true of Go: no `SetID`; `SetBackend` as above; `c.cl.Recover(api.UpdateCapability)` loads
   the members `mem'`, no removed member, the version and the downgrade record from the three buckets
@@ -79,9 +80,11 @@ abbrev bootstrappedCluster.Finalize.spec : Prop :=
     bc.nodeID' = bootGo.id cfg U) →
   -- (B9, 2026-12-04, coordinator-E #50 7402647883) and the local id among the image's members, at most
   -- `2^62` of them (`Recover.specFolded`'s owned case; until then from the opaque `memBucketsOk` of the cluster)
+  -- (#84 (ii), 2026-12-05) and voters (the lock invariant's `allVoters`: the rest model's members at a
+  -- committed log, `committed_voters`)
   (bw.haveWAL' = true → bk.beExist' = true ∧
     membership.clusterImageOk (schema.withMemBkts (backend.rbData d.P D)) mem' ∧
-    (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62) →
+    (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 ∧ membership.allVoters mem') →
   bk.be' = interface.mkOk
     (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be →
   d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI → d.P.has mvcc.clusterBI →

@@ -262,13 +262,10 @@ instance memberRO_persistent (dir : w64 → List GoString) (m : Loc) :
 -- takes the `LeaseCheckpoint` feature off, `lessorInv` records `cp = nil`), so the loop never
 -- proposes and `Renew` never calls `cp`: it covered no call (`notes/decisions.md`, D14g superseded).
 
-/-- **The auth store's records fit bbolt's value bound** (opaque, a workload premise; unit N4,
-2026-10-17): a user's record grows with its roles and a role's with its permissions, each grant
-within the request size bound; a record above bbolt's `MaxValueSize` (`2 ^ 31 - 2` bytes) makes
-the backend's put fatal (`nonissues/etcd-backend-put-value-too-large-fatal.md`). The model does not
-keep the auth store's contents, so the bound is named, a premise of `auth.NewAuthStore`'s axiom
-and of `NewServer.spec`. -/
-opaque authRecordsFit : Prop
+-- (#89, 2026-12-04) The opaque `authRecordsFit` (the auth store's records fit bbolt's value bound, a
+-- premise of `auth.NewAuthStore`'s axiom and `NewServer.spec` since unit N4, 2026-10-17) is deleted: no
+-- proof used it (a record above the bound makes the backend's put an `lg.Fatal` exit, which the proved
+-- realization `real_batchTxLkR` covers; `nonissues/etcd-auth-record-too-large-fatal.md`).
 
 /-- **The configurations `bootstrap`'s contracts cover, at either start** (2026-11-03, the
 whole-`bootOk` review, C): a quota bbolt can map (`storage.openMmapOk`: `newBackend` panics
