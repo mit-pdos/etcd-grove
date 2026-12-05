@@ -201,6 +201,7 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP

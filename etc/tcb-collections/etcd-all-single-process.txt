@@ -119,6 +119,7 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP
