@@ -18478,3 +18478,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Why.** The restart's `.recover` row takes the snapshot file at the rename's commit (where `db` starts naming it), and
   the crash-mode open of the snapshot backend borrows it back from the row at `renamed → open1`.
 - **Decision.** (a), etcd-grove-03 #50 7440876005 (R2 accepted as built).
+- **Build and reach (merge `c9dca0bc79`, with `origin/lean` and `b4r-item5` @ `e0d7515121`).** Full VM build 73961 jobs,
+  exit 0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (379). Fresh scan,
+  all 10196 roots, `nomention renStep fileAtQ fileAtI os.Rename.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre renStep_plain srvBkRow_renameStepS bkImg_fileHoldsMDurS_C bootNewPoolM
+  bootNewPool`: one axiom, `bootstrap.wp_proofRestart`, through `bootNewPoolM` (post only, as at Q4); its body changed
+  only by the `lean` merge (lean's `rbNoClaim` conjunct, which lean's `bootNewPool` already had: mrm-noax, coordinator-E
+  #50 7433436655). None of (a)'s names reaches an axiom.
