@@ -105,12 +105,6 @@ def parInstS (w : InstRec) (lb : LbRec) (m : PreAcceptReply) : InstRec :=
   { w with status := stACCEPTED, bal := (parLbS lb m).ballot, cmds := (parLbS lb m).cmds,
            deps := (parLbS lb m).deps, seq := (parLbS lb m).seq, lb := some (parLbS lb m) }
 
-theorem parLb2_ltb (lb : LbRec) (m : PreAcceptReply) :
-    (parLb2 lb m).lastTriedBallot = lb.lastTriedBallot := by unfold parLb2; split <;> rfl
-theorem parLb4_ltb (lb : LbRec) (m : PreAcceptReply) :
-    (parLb4 lb m).lastTriedBallot = lb.lastTriedBallot := by
-  unfold parLb4 parLb3; split <;> simp [parLb2_ltb]
-
 section
 variable (σ : RState) (m : PreAcceptReply) (w : InstRec) (lb : LbRec)
 variable (hw : σ.inst ⟨toN m.replica, toN m.inst⟩ = some w) (hlb : w.lb = some lb)

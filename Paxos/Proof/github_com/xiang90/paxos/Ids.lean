@@ -78,10 +78,6 @@ theorem idRange_succ (b k : Nat) :
     idRange b (k + 1) = idRange b k ++ [W64 ((b + k : Nat) : Int)] := by
   simp [idRange, List.range_succ]
 
-theorem idRange_getElem? (b n i : Nat) (h : i < n) :
-    (idRange b n)[i]? = some (W64 ((b + i : Nat) : Int)) := by
-  simp [idRange, List.getElem?_range h]
-
 variable [PaxosNs]
 
 /-- The number of acceptors, learners, clients (the instance's). -/
@@ -127,12 +123,6 @@ theorem mem_boxIds (x : w64) : x ∈ boxIds ↔ 3001 ≤ uint.nat x ∧ uint.nat
 
 theorem accIds_nodup : (accIds : List w64).Nodup := by
   have := nA_bounds; exact idRange_nodup (by omega)
-theorem propIds_nodup : (propIds : List w64).Nodup := by
-  have := nC_bounds; exact idRange_nodup (by omega)
-theorem lrnIds_nodup : (lrnIds : List w64).Nodup := by
-  have := nL_bound; exact idRange_nodup (by omega)
-theorem boxIds_nodup : (boxIds : List w64).Nodup := by
-  have := nC_bounds; exact idRange_nodup (by omega)
 
 theorem accIds_length : (accIds : List w64).length = nA := idRange_length _ _
 theorem lrnIds_length : (lrnIds : List w64).length = nL := idRange_length _ _
@@ -165,10 +155,6 @@ theorem lrn_id_mem (j : w64) (hj : uint.nat j < nL) : W64 2001 + j ∈ lrnIds :=
 /-- The clients' indices `0 .. nC - 1` (Go's `c uint64`): client `c` holds proposer `1001 + c`
 and box `3001 + c`. -/
 def cliIds : List w64 := idRange 0 nC
-
-theorem mem_cliIds (c : w64) : c ∈ cliIds ↔ uint.nat c < nC := by
-  have := nC_bounds
-  rw [cliIds, mem_idRange (by omega)]; omega
 
 theorem cliIds_nodup : (cliIds : List w64).Nodup := by
   have := nC_bounds; exact idRange_nodup (by omega)

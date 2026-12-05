@@ -170,11 +170,6 @@ theorem HS.rep_other (h : HS S S' i σ' E snd pend) {r : Nat} (hr : r ≠ i) :
 
 theorem HS.rep_self (h : HS S S' i σ' E snd pend) : S'.rep i = σ' := by rw [h.rep, upd_same]
 
-/-- The messages' positions: old positions keep their message. -/
-theorem HS.getElem_old (h : HS S S' i σ' E snd pend) {fr to n : Nat} {m : Msg}
-    (hm : (S.msgs fr to)[n]? = some m) : (S'.msgs fr to)[n]? = some m := by
-  rw [h.msgs, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hm).1, hm]
-
 /-- A count grows by the new messages' count. -/
 theorem HS.cnt_eq (h : HS S S' i σ' E snd pend) (fr to : Nat) (p : Msg → Bool) :
     S'.cnt fr to p = S.cnt fr to p +

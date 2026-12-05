@@ -56,11 +56,6 @@ theorem updP_instAtP_irrel (γ : EpNames) (i : Nat) (inst : InstId → Option In
     updP (instAtP γ i inst) x Q = updP (instAtP γ i (upd inst x o)) x Q := by
   funext y pt; unfold updP upd instAtP; split <;> simp_all
 
-/-- A slot known to hold `ptr` (`updateCommittedP` keeps the slot predicate). -/
-def ptrSlot (γ : EpNames) (i : Nat) (x : InstId) (ptr : Loc) (w : InstRec) :
-    Loc → IProp GF :=
-  fun pt => iprop(⌜pt = ptr⌝ ∗ instAt γ i x pt (some w))
-
 /-- `sync()`: nothing without a durable log (`Durable` is false). -/
 theorem wp_sync_e (r rr : Loc) :
     {{ pkgInit_epaxos (GF := GF) ∗ efld r go!"Replica" ↦□ rr ∗ fld rr go!"Durable" ↦□ false }}
