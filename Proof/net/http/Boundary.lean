@@ -1375,17 +1375,31 @@ def ReadFull_stream_spec : Prop :=
           p ↦* (ys ++ xs.drop ys.length) ∗ bodyStream rd Pre Φ (r ++ ys) ∗ errStrOk err }}
 
 /-- A response body's `Read(p)`: some bytes, still a prefix of some `w` the handler wrote with
-`□ resp R st w`. -/
+`□ resp R st w`. (T1 (B) of `notes/ttlhttp-plan.md`, 2026-12-05; coordinator-E #89 7439197748) With
+`io.Reader`'s contract (`0 ≤ n ≤ len(p)`, `sint.Z n = ys.length ≤ xs.length`), an error whose `Error()`
+returns (`errStrOk`, net/http's, `io`'s or the transport's) and a pointer if its type is one
+(`io.ptrTyped`: Go's typing, what `err == io.EOF` needs to step), and **a read that returns `io.EOF`
+has delivered the whole body** (for any method but `HEAD`): `□ resp R γk st (r ++ ys)`. Go's client
+returns `io.EOF` only at the message body's end (RFC 9112 §6: at the `Content-Length`th byte, after a
+chunked body's last chunk, or for HTTP/2 at the stream's end), `ErrUnexpectedEOF` or a stream error on
+a truncated one; and what the handler's writes had reported written then is the writer's last state,
+of which every `Write` asked `resp` (`respWrite_spec`, `respWriteHeader_spec` at `[]`), committed even
+if the handler then panics (`handlerDone`'s first arm: a flushed `Content-Length` body is delivered
+whole). `HEAD`: Go's server drops the body its `Write`s report written. Go check:
+`examples/axiomcx/readallresp`'s `TestReadAllEOFWhole` (every case of its matrix on HTTP/1, etcd's
+timeout transport and HTTP/2, and three commit-then-panic cases). -/
 def respRead_spec (H : HttpNet GF) : Prop :=
   ∀ (rd : GoInterface) (ri : GoInterfaceOk) (R : HReq) (γk : GName) (st : w64) (r : List w8)
-    (p : GoSlice) (xs : List w8),
+    (p : GoSlice) (xs : List w8) (eof : GoInterface),
     rd = GoInterface.ok ri →
-    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs }}
+    ⊢ {{ respReader H rd R γk st r ∗ p ↦* xs ∗ globalAddr _root_.Perennial.io.EOF ↦□ eof }}
         (App (Val #(methods ri.ty go!"Read" ri.v)) (Val #p))
       {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-          ∃ ys : List w8, ⌜ys.length = sint.nat n⌝ ∗
+          ∃ ys : List w8, ⌜sint.Z n = ys.length ∧ ys.length ≤ xs.length⌝ ∗
           (□ ∃ w, ⌜r ++ ys <+: w⌝ ∗ (H.proto R.host).resp R γk st w) ∗
-          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) }}
+          p ↦* (ys ++ xs.drop ys.length) ∗ respReader H rd R γk st (r ++ ys) ∗
+          errStrOk err ∗ ⌜io.ptrTyped err⌝ ∗
+          (⌜err = eof ∧ R.meth ≠ go!"HEAD"⌝ → □ (H.proto R.host).resp R γk st (r ++ ys)) }}
 
 /-- `ResponseWriter.Write(b)`: needs the protocol of what has then been written; writes the first
 `n` bytes, all of them unless it fails (`io.Writer`'s contract: an error if `n < len(b)`; 2026-10-23,
