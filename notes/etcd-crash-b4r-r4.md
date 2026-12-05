@@ -131,3 +131,25 @@ which is false once the rename is logged. So this alternative is unsound for B4-
 Also for 03 (from the review, still open): the old backend's crash-mode open changes `bootstrapBackend`'s post mode tag
 (`bootNewPoolM … (some i0)`), which `bootOkR` (reached by `axiom bootstrap.wp_proofRestart`) cannot take. Proposal:
 a `bootOkRK` beside `bootOkR`, over `restartOkL` and the tag, used only by the crash contract.
+
+## Point 4: the payload's step law (2026-12-05; `KBStep.lean` in `dist/crash/`, VM build exit 0)
+
+- **v2's `IC0 := ⌜S = D⌝` does not give `kbStepI`.** `kbStepI KB IC` quantifies over every `Dl Dn`. At `Dn ≠ D` the
+  step must make `srvKBW Dn D` from `srvKBW Dl Dn`, and that needs `□ bkImgAny D` and `c ≤ metaIdxOf D + 1`, which
+  `KB Dl Dn` does not give. No `IC` of the committed data alone works for `srvKBW`: its counter bounds are relative to
+  `Dl`/`Dn`.
+- **Proved:** the payload pinned at a floor `D0`:
+  - `srvKBWF γ ρo γm γf D0 Dl Dn` holds `srvKBW`'s contents, with the counters bounded by `D0`'s meta index, and
+    `metaIdxOf D0 ≤` the index of `Dl` and of `Dn`;
+  - its certificate is `srvICF γ ρo D0 S := □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝`;
+  - `srvKBWF_step : ⊢ kbStepI (srvKBWF … D0) (srvICF … D0)`;
+  - `srvKBWF_srvKBW`: it gives `srvKBW` (what the crash lemma reads);
+  - `srvKBWF_open`: `srvKBW D0 D0` gives it at the opening data.
+- **One payload, three backends.** The old backend, the new one and `.kept`'s are its instances, at their opening data.
+  The review's "`.kept`'s IC for the old backend" is `srvICF` at the old `D`. No `metaIs_writes_id` and no `W0` are needed.
+- **For 03:** `srvKeepRF`'s open row passes `srvKBW γ ρo γm γf` as `bkOpenRow`'s `KB`. With this law it passes
+  `srvKBWF … Dn` instead (the closed row's `srvKBW Dn Dn` converts by `srvKBWF_open`). That is part of point 1's
+  `srvKeepRF` before/after.
+- **Open: the certificate law** `kbIcLaw γ P W Pk (srvICF … D0)`, i.e. `obsIn`/`obsInW` at `S` give an image at an index
+  at least `D0`'s. It needs `W`'s instance for the bootstrap backend (the meta writes of `CreateMetaBucket`/`UnsafeSave`
+  keep the image; R1-c1) and the index's monotonicity. Not started.
