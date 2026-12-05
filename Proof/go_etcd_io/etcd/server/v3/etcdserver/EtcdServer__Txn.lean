@@ -370,6 +370,8 @@ local macro "txn_tail" : tactic => `(tactic| (
             iapply txnClassFrom_off n infoc tw (apply.readonlyW_of_txnReadonly tw hro)
           isplitr
           · iunfold infoBoundM; ipureintro; trivial
+          isplitr
+          · unfold auth.authPubLbM; ipureintro; trivial
           rw [authFloorAt_off]; split <;> (ipureintro; trivial)
         iunfold txnReadOk
         iexists log
@@ -626,7 +628,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           isplitr
           · ipureintro; exact HnA
           rw [hM]
-          iframe Hcl1
+          iframe Hcl1 HnAlb
           isplitr
           · iexact Hib
           iexact Hfl

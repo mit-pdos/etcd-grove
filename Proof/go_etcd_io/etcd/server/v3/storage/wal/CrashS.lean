@@ -49,16 +49,17 @@ variable (W W' : WalGS GF)
 
 /-- **A named WAL across the crash, with whole operations** (`walDiskAt_crash_keep`, with
 the crash's whole-operation image): its new state is the old one with the history a prefix `walImgS` at the synced mark
-`n`, its synced mark and name kept in the new generation. -/
+`n`, its name kept in the new generation, and the whole new history synced there (the new generation's marks are
+raised, `raiseM`: B4-R gap 3(b), 2026-12-05; `n` is below, `walImgS`). -/
 theorem walDiskAt_crash_keepS (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) :
     ⊢@{IProp GF} walCrashWal W W' -∗
       walDiskAtI (W := W) dir i d -∗ walSyncedLb (W := W) dir i n -∗ walNamed (W := W) dir i -∗
       walDiskAtI (W := W) dir i d ∗ ∃ (I : List (WalOpG WalEnt)) (k : Nat),
         ⌜walImgS d.H n I ∧ k ≤ min d.pur I.length⌝ ∗
         walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
-        walSyncedLb (W := W') dir 0 n ∗ walNamed (W := W') dir 0 := by
+        walSyncedLb (W := W') dir 0 I.length ∗ walNamed (W := W') dir 0 := by
   unfold walCrashWal walDiskAtI walDirIsI walSyncedLb walNamed
-  iintro ⟨%s, %s', %hcS, HG, HM', HI', #Hp'⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%p, %Ip, Hp, %Hdp⟩
+  iintro ⟨%s, %s', %hcS, HG, HM', HI', #Hp', -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%p, %Ip, Hp, %Hdp⟩
     ⟨%q, %Iq, Hq, %Hdq⟩
   subst hi
   icases walOwn_agree (W := W) s M $$ HG HM with %HMs
@@ -86,11 +87,14 @@ theorem walDiskAt_crash_keepS (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) 
     · rw [hle.1]; exact hIS
     · rw [hle.2.2.1]; exact hk
   isplitl [HM' HI']
-  · iexists s'.wal, ∅; iframe HM' HI'; ipureintro
-    exact ⟨by rw [hs']; exact walDurLe_crash hle, incOf_empty dir⟩
+  · iexists (raiseM s').wal, ∅; iframe HM' HI'; ipureintro
+    exact ⟨by rw [raiseM_lookup, hs']; exact walDurLe_trans (walDurLe_crash hle) (walDurLe_raise _),
+      incOf_empty dir⟩
   isplitr
-  · iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hn⟩
-  · iexists s', ∅; iframe Hp'; ipureintro; exact Or.inl ⟨incOf_empty dir, _, hs', hnamed⟩
+  · iexists raiseM s', ∅; iframe Hp'; ipureintro
+    exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, Nat.le_max_right _ _⟩
+  · iexists raiseM s', ∅; iframe Hp'; ipureintro
+    exact Or.inl ⟨incOf_empty dir, _, by rw [raiseM_lookup, hs']; rfl, by exact hnamed⟩
 
 end crash
 

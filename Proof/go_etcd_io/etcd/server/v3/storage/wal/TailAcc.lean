@@ -368,7 +368,7 @@ theorem walInvBody_tail (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
   icases Htl with ⟨%T, HTa, %HTo, %HTi, HTm, HL⟩
   icases walTailKey_lookup T dir γ $$ HTa Hk with %HT
   icases walLentRes_zeros T Ls dir γ $$ Hk HL with ⟨%HZk, Hk, HL⟩
-  icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
+  icases walLentRes_tt_key (W := W) dir γ (by rw [HT]; simp) (tcOff dir (tornClean C Mr s Ls))
     (fun d e h => ⟨e, h⟩) $$ Hk HL with ⟨Hk, HL⟩
   ihave ⟨Hent, HTm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (γ : GName) =>
     iprop(∃ (d : WalDur) (lay : WalLay) (g : SegG),
@@ -446,8 +446,9 @@ theorem walInvBody_tail (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
   · iexists T
     ihave HL := walLentRes_insert_same (W := W) T Ls dir lay (tailLay lay pre g wr') hl rfl id
       (fun _ _ => Or.inl hZ) (fun h => absurd h (by rw [HT]; simp)) (fun _ _ => Or.inl hZ) $$ HL
-    ihave HL := walLentRes_tt (W := W) _ (tornIn_off (fun _ _ => rfl)
-      (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) $$ HL
+    ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := tailLay lay pre g wr']> Ls))
+      (tornIn_off (fun _ _ => rfl)
+      (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) (cleanZ_lay (lay' := tailLay lay pre g wr') hl rfl rfl) $$ HL
     iframe HTa HL
     isplitr
     · ipureintro

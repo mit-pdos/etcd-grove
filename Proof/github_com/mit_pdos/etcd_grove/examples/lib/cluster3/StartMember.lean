@@ -215,7 +215,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   · -- (lease-mono3) a mode that grants leases: `Server`'s and `Listen`'s results as `grpcUp` (as
     -- `etcdstart.Serve` packs them), then the lease reads, the mode's registrations, the `Watch`
     -- stream and the address refusal-free (`kv_lease_served_watch`)
-    obtain ⟨hRs, hRE, hRw, hRγ⟩ := HR
+    obtain ⟨hRs, hRE, hRw, hRγ, -⟩ := HR
     ihave #Hlu : etcdstart.grpcLeaseUp srv C.A regs $$ []
     · iunfold etcdstart.grpcLeaseUp
       iexists ql, pl, lcid, lmid
@@ -284,7 +284,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- the run pools, from `memberUp`'s stocks
   imod (etcdstart.kvServeStocks_pools srv E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
   -- (W2) the watch server's environment is the server's
-  obtain ⟨hRs, hRE, hRw, hRγ⟩ := HR
+  obtain ⟨hRs, hRE, hRw, hRγ, -⟩ := HR
   rw [HC.2] at hRE
   ihave #Hkva := EtcdGrove.client.kvServerAt_of_is p srv C.A cid mid C.n $$ Hkvs
   rw [HC.1]

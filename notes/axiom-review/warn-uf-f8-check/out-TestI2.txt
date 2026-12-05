@@ -1,0 +1,82 @@
+=== RUN   TestI2DeepTxnStack
+    i_test.go:169: depth 524288 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x14adc6360468 stack=[0x14adc6360000, 0x14adc6b60000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runt
+    i_test.go:169: depth 262144 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x2d41a7260468 stack=[0x2d41a7260000, 0x2d41a7a60000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runt
+    i_test.go:169: depth 131072 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0xbdbe7b60468 stack=[0xbdbe7b60000, 0xbdbe8360000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime
+    i_test.go:169: depth 65536 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x2b74c8000468 stack=[0x2b74c8000000, 0x2b74c8800000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x424445?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime
+    i_test.go:169: depth 32768 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x2bc7f2360468 stack=[0x2bc7f2360000, 0x2bc7f2b60000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000001?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runt
+    i_test.go:169: depth 16384 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x1d81660468 stack=[0x1d81660000, 0x1d81e60000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime/pa
+    i_test.go:171: depth 8192 maxstack 8388608: ok
+    i_test.go:171: depth 12288 maxstack 8388608: ok
+    i_test.go:171: depth 14336 maxstack 8388608: ok
+    i_test.go:171: depth 15360 maxstack 8388608: ok
+    i_test.go:171: depth 15872 maxstack 8388608: ok
+    i_test.go:169: depth 16128 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x317f26290468 stack=[0x317f26290000, 0x317f26a90000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runt
+    i_test.go:169: depth 16000 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x18f005860468 stack=[0x18f005860000, 0x18f006060000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000008?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runt
+    i_test.go:169: depth 15936 maxstack 8388608: FAILED: === RUN   TestI2Child
+        runtime: goroutine stack exceeds 8388608-byte limit
+        runtime: sp=0x561288e0468 stack=[0x561288e0000, 0x561290e0000]
+        fatal error: stack overflow
+        
+        runtime stack:
+        runtime.throw({0xa63b8c?, 0x200000001?})
+        	/root/go/pkg/mod/golang.org/toolchain@v0.0.1-go1.27.3.linux-amd64/src/runtime
+    i_test.go:185: 8 MiB stack overflows between depth 15872 and 15936: ~526 bytes/level; default 1 GB limit ~ depth 1901140
+--- PASS: TestI2DeepTxnStack (70.53s)
+PASS
+ok  	s10g.example/cx	70.545s

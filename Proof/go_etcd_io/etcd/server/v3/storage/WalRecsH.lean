@@ -50,11 +50,13 @@ invariant's, over `walRead`). -/
 /-- **The WAL `h`'s history (as the server reads it) is `Hs`** (sealed; exclusive, timeless). (AR-10 graceful rows,
 2026-12-03) Nothing purged (`d.cut = 0`, the read position at the first record): `walDurFresh` has it, `Save`,
 `SaveSnapshot` and `ReleaseLockTo` keep it, only a purge (`walPurgeW`) moves it, and the etcd server never purges
-(`MaxWALFiles = 0`). What makes `Close`'s files `walFilesRT` (`walFilesAt_walFilesRT`). -/
+(`MaxWALFiles = 0`). What makes `Close`'s files `walFilesRT` (`walFilesAt_walFilesRT`). (B4-R gap 3(a), (A), 2026-12-05, etcd-grove-03 #50 7435169240) Nor ever purged (`d.pur = 0`): only a purge raises
+`pur`, a crash keeps `min 0 _ = 0`, and the server never purges (`MaxWALFiles = 0`, `srvMonitorsOff`); so a
+crash's read position is `0` too (`walFilesRT_crash`). Kept out of the generic WAL's rows (`storage/wal/`). -/
 @[no_expose] def walHistH (h : WalH GF) (Hs : WalHist) (sized : Bool := false) : IProp GF :=
   letI := h.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
-    ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs ∧ d.cut = 0⌝)
+    ⌜d.metadata = h.md ∧ d.sized = true ∧ (sized = true → walEntsSized d.H) ∧ walSrvHist d.H = Hs ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 instance walHistH_timeless (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     Timeless (walHistH (GF := GF) h Hs sized) := by

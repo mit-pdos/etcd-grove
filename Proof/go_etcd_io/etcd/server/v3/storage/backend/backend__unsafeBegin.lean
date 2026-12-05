@@ -52,17 +52,18 @@ private theorem bbolt.kvGlue_DB__Begin_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.F
     cases w <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
       iintro %Φ ⟨-, ⟨#Hdb, Hs, Hrest⟩, Htok⟩ HΦ
     · ihave Hau := backend.boltState_read_au_q γ (1 : Qp).half D $$ Hs
-      have h' := h false db γ false (fun D' => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜D' = D⌝))
+      ihave Hau := bbolt.readAU_of_unversioned γ _ $$ Hau
+      have h' := h false db γ false (fun p => iprop(bbolt.boltState γ (1 : Qp).half D ∗ ⌜p.1 = D⌝))
       simp only [bbolt.ncAUd, Bool.false_eq_true, ↓reduceIte] at h'
       iapply wp_fupd
       wp_apply h' $$ [$Hdb $Htok $Hau] as %tx %err Hr
-      icases Hr with (⟨%He, #Htd, %D', Htx, Hs, %HD⟩ | ⟨%He, -, Htok, Hau⟩)
+      icases Hr with (⟨%He, #Htd, %D', Htx, %ν, ⟨Hs, %HD⟩, -⟩ | ⟨%He, -, Htok, Hau⟩)
       · subst HD
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         iright; isplitr; · ipureintro; exact He
         iframe Htd Htx
-      · imod (backend.boltState_au_back_q γ (1 : Qp).half D) $$ Hau with Hs
+      · imod (backend.boltStateV_au_back_q γ (1 : Qp).half D) $$ Hau with Hs
         imodintro
         iapply HΦ; iframe Hs Hdb Hrest
         ileft; iframe Htok; ipureintro; exact He.1

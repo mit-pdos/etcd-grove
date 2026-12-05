@@ -322,8 +322,9 @@ snapshot is at or below the backend's index `i`, with the removal counter `c` at
 is above it (index `j`), its `.snap.db` was saved (durably) in the member's snapshot directory
 (`snapSaved`), and either the install has not taken it (`c ≤ j`: the directory's invariant still holds
 it) or the install took it and the crash undid the rename (`c = j + 1`; the rename onto `db` and its
-directory sync not durable): the file, back under its name, is an image at `j` (`fileAt`, with its
-certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
+directory sync not durable): the file, back under its name, is an image at `j` (`fileAtDurS`, durable and settled,
+what a crash leaves of it and what the sealed take `storage.snapHeld` holds: the durable take, 2026-12-05, until then
+`fileAt`; with its certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
 to the snapshot's file in that window.)
 
 The `.snap.db` case of `bootstrapCrashContract` needs, beside this row (review
@@ -340,7 +341,7 @@ def snapRowB2 (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64) (γd 
   iprop(⌜σ.b ≤ uint.nat i ∧ c ≤ uint.nat i + 1⌝ ∨
     ∃ j : w64, ⌜uint.nat j = σ.b ∧ uint.nat i < σ.b⌝ ∗ snapSaved γd j ∗
       (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds : backend.Data,
-        backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
+        backend.fileAtDurS (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
 
 /-- **Member `id`'s data directory as its last stop left it, at that incarnation's request names
 `ρ`** (DRAFT, R2c; see the file header and `notes/restart-plan.md`, "R2c: the image's content"):
@@ -1056,6 +1057,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
@@ -1112,6 +1115,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists

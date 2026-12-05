@@ -35,7 +35,9 @@ thread token (`backend.bkRPool`, `threadTok`) and **the idle part of the cluster
 (`rbOwnIn d.γB membership.clusterBkts r`: `members`, `members_removed`, `cluster`), whose three
 buckets are an image of the members `mem'` (`clusterImageOk r mem'`), the cluster's in-memory members
 at `mem` (`clusterMem`), and (B6′, 2026-12-04) the image's members the in-memory ones by id with their peer
-URLs (`(mem' !! k).map peerURLs = (mem !! k).map peerURLs`): it returns, the in-memory members `mem'`,
+URLs (`(mem' !! k).map peerURLs = (mem !! k).map peerURLs`), and (#84 (ii), 2026-12-05) the image's members
+voters (`allVoters mem'`: the image is the rest model's at a committed log, whose members are voters,
+`RestConf.memOk`; the lock's `rcLockInv` holds it of its members): it returns, the in-memory members `mem'`,
 everything else given back. (2026-10-25, the user's decision: until then the axiom did not take
 `clusterMem`, which `Recover` changes. 2026-11-01, the backend-auth-split stage: until then the
 writer's half `rbOwn`, false inside a batch with a pending write to the members, and the reader
@@ -106,6 +108,8 @@ abbrev membership.RaftCluster.Recover.spec : Prop :=
   -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory ones, by id and
   -- peer URLs (the named limit above: static membership)
   (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) →
+  -- (#84 (ii), 2026-12-05) the image's members voters (the rest model's at a committed log, `RestConf.memOk`)
+  membership.allVoters mem' →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table (its reads' `UnsafeRange`)
   d.P.has mvcc.clusterBI →
   -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`

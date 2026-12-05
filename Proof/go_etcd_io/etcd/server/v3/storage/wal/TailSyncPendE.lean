@@ -41,7 +41,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : GoString → Prop}
+variable {tt : Bool → GoString → Prop}
 
 /-- **A lent tail's layout replaced, F-Z or `TailPend`, the token's `|old|` with it** (the fdatasync of a
 tail `ZeroToEnd` left partway: `syncLayP` changes `old`'s length). -/
@@ -116,7 +116,7 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
             (∀ i, F' !! i ≠ none → i = g.ino ∨ (F !! i ≠ none ∧ i ≠ g0.ino)) ∧
             tailG d lay' g.ino (F' !! g.ino) = tg ∧
             (p = true → TailTorn C Mr d lay → TornHandle C Mr d lay →
-              TailTorn C Mr d lay' ∧ TornHandle C Mr d lay')⌝ ==∗
+              TailTorn C Mr d lay' ∧ TornHandle C Mr d lay') ∧ (TailZeros lay → TailZeros lay')⌝ ==∗
           walLentTokB (W := W) dir γ lay'.old.length p ∗
             walTailsRes (W := W) C Mr s (<[dir := lay']> Ls) F') ∧
          (walTailsRes (W := W) C Mr s Ls F ∗ walLentTokB (W := W) dir γ k p)) := by
@@ -143,19 +143,19 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
   iframe Hv
   isplit
   · iintro %lay' %g %F' %hp'
-    obtain ⟨hg', hZ, hB', hF, hFo, he, hTT⟩ := hp'
+    obtain ⟨hg', hZ, hB', hF, hFo, he, hTT, hCZ⟩ := hp'
     -- `dir` is not torn by the kind-`false` token (`TornReg`); by a kind-`true` one (Repair) it stays
     -- torn (`hTT`)
     ihave ⟨Hk, HL⟩ : walLentTokB (W := W) dir γ k p ∗
-        walLentRes (W := W) T Ls (fun d => (d ≠ dir ∨ p = true) ∧ tornIn C Mr s Ls d) $$ [Hk HL]
+        walLentRes (W := W) T Ls (tcIf (fun d => d ≠ dir ∨ p = true) (tornClean C Mr s Ls)) $$ [Hk HL]
     · cases p
       · iapply walLentRes_tt_lent (W := W) dir γ k (by rw [HT]; simp) _
           (fun d h1 h2 => ⟨Or.inl h1, h2⟩) $$ Hk HL
       · iframe Hk
-        iapply walLentRes_tt (W := W) (fun d => (d ≠ dir ∨ true = true) ∧ tornIn C Mr s Ls d)
+        iapply walLentRes_tt (W := W) (tcIf (fun d => d ≠ dir ∨ true = true) (tornClean C Mr s Ls))
           (fun d h => ⟨Or.inr rfl, h⟩) $$ HL
     imod walLentRes_relend T Ls dir γ k p lay' hZ $$ Hk HL with ⟨Hk, HL⟩
-    ihave HL := walLentRes_tt (W := W) (tornIn C Mr s (<[dir := lay']> Ls))
+    ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := lay']> Ls))
       (fun d' ⟨hor, ht⟩ => by
         by_cases e : d' = dir
         · subst e
@@ -165,7 +165,10 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
           rw [hd] at h1; cases h1
           obtain ⟨h5, h6⟩ := hTT hp h3 h4
           exact ⟨_, lay', hd, GMap.lookup_insert _ _ _, h5, h6⟩
-        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht) $$ HL
+        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht)
+      (cleanZ_ne (fun d e => GMap.lookup_insert_ne _ _ (Ne.symm e)) (fun h => by
+        obtain ⟨la, hla, hz⟩ := h; rw [hl] at hla; cases hla
+        exact ⟨lay', GMap.lookup_insert _ _ _, hCZ hz⟩)) $$ HL
     imodintro
     iframe Hk
     iexists T
@@ -290,7 +293,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
   icases Htlc with ⟨Htlc, -⟩
   have hmH : d.m ≤ d.H.length := habs.synced.1
   -- the synced layout: `syncLay_any`'s (F-Z), or `syncLayP` (`TailPend`)
-  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, hLT⟩ :=
+  obtain ⟨Lw, hLs, hLj, hLnm, hLc, hLw, hLpg, hLZ, hLB, hLW, hLK, hLT, hLCZ⟩ :=
     syncLay_anyE hC HW hd hl hs htail hZP hpv hzf Hdko habs
   have e : tailG d Lw (syncTail g0).ino (F !! (syncTail g0).ino) = tg := by
     rw [htg]; unfold tailG; rw [hLc, hLw]; rfl
@@ -299,7 +302,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
     exact ⟨by rw [hLs]; simp, hLZ,
       TailBound.congr (d := { d with m := d.H.length }) rfl rfl hLB,
       fun _ _ _ _ _ _ => rfl, fun i hi => if e : i = g0.ino then Or.inl e else Or.inr ⟨hi, e⟩, e,
-      fun _ => hLT⟩
+      fun _ => hLT, hLCZ⟩
   -- the ghost state at the synced state
   iunfold walGhost at Hg
   icases Hg with ⟨%Ig, Hg⟩
