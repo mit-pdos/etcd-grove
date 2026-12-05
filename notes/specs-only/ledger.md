@@ -17186,6 +17186,44 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7436185886 (F7 next: the Warn pre also takes every level's unknown fields read-only
   and well-formed, `irrUfValid`, carried by `dispatch` from the decode; ledger, reach gate, non-author check by the lead),
   2026-12-05.
+## 2026-12-05 — `EtcdPb.optUfRo`, `EtcdPb.reqOpUUfRo` (in `apply.irrUfIs`, the Warn specs' pre): an absent level pins its pointer nil (F8; #81, helper s10h of grpc lead 10; decided, coordinator-E #81 7436969403)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`, through
+  their pre's `apply.irrUfIs p rq`; text of both specs unchanged); the definitions `EtcdPb.optUfRo` and
+  `EtcdPb.reqOpUUfRo` (`Proof/go_etcd_io/etcd/api/v3/etcdserverpb/PbIrrUf.lean`), which every `irrUfRo` level of an
+  optional sub-message and of a `RequestOp`'s oneof member is written in. SpecPlan: not changed (no unknown-field view).
+- **Defect.** F8 (`notes/axiom-review/warn-request-size-frame.md`, found by s10g's non-author check of F7's fix,
+  `/shared/tmp/zeldovich-proving-3/grpc/s10g/CHECK.md`): `irrUfIs p rq := ∃ c, irrUfRo p c ∗ ⌜irrUfValid c ∧ irrOfC c =
+  rq⌝` ties `c` to the request only through `irrOfC c = rq`, which forgets whether a `ClusterMemberAttrSetRequest` has
+  its `MemberAttributes` (`getD []`), and `optUfRo U p none = True` says nothing of an absent level's pointer. So `c` may
+  say "no attributes" of a request whose `MemberAttributes` is a non-nil empty `Attributes` (as `memberAttrSetIs`
+  requires): that level's unknown fields are unconstrained, and `String()`'s default branch formats it with prototext.
+  Likewise `reqOpUUfRo none = True` let `c` say "no member" of a `RequestOp` holding an empty `RequestTxn` (harmless:
+  `txnRequestStringer` formats nothing of it).
+- **Evidence.** Go: `a := &membershippb.Attributes{}; a.ProtoReflect().SetUnknown(RawFields{0x80})`, the request
+  `{ClusterMemberAttrSet: {Member_ID: 1, MemberAttributes: a}}`, `txn.WarnOfFailedRequest(zap.NewNop(), …,
+  &InternalRaftStringer{Request: r}, nil, nil)` panics (`slice bounds out of range [-1:]`, `prototext/encode.go:310`;
+  wire type 6: `encode.go:337`; `WarnOfExpensiveRequest` the same), every premise met
+  (`nonissues/etcd-internal-raft-stringer-nil-nested/unknown_test.go`, `TestF8*`). The decoder leaves an absent level's
+  pointer nil (`optDecO`'s, `optUaoDec`'s, `optGrPermDec`'s and `optAttributes`' none are `⌜p = null⌝`; a decoded
+  `RequestOp` always has a member, `reqOpCOk`).
+- **Change.**
+  - `EtcdPb.optUfRo U p none`: before `True`; after `⌜p = null⌝`.
+  - `EtcdPb.reqOpUUfRo iv none`: before `True`; after `⌜iv = interface.nil⌝`.
+  So `c`'s shape is the memory's at every level `irrOfC` might forget (more pre of the two axioms: a weaker claim).
+  Producers: `apply.optDecO_req`/`optDecO_present` (`IrrDecoded.lean`), `authUserAddDecSt_is`, `grantPermDecSt_is`,
+  `EtcdPb.clusterMemberAttrSetReqRoC_ufRo` (`PbIrrElim.lean`) give the decoder's `⌜p = null⌝`; `reqOpUDec_isW`'s none
+  case is excluded by `reqOpCOk`. Statements of lemmas, specs and `irrUfIs` unchanged. Not chosen: (ii)
+  `⌜irrRepr c⌝` in `irrUfIs` (the decoder's proof has it), kept as the fallback had the decoder not given `null`.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s10h/reach.txt`): as F7's. `optUfRo`/`reqOpUUfRo` reach only `irrUfRo`'s parts
+  and `irrUfRo`, whose one user is `apply.irrUfIs` (`InvRequest.lean`, by grep: reach4 loses the edge, the namespace after
+  a `mutual … end`); through it `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (via `srvUberOn` ← `apply.uberKVC`/`uberAdmC`
+  ← `apply.irrWrapperIs`: the `Apply` triple in their pre is weaker, so they claim more) and the two Warn axioms (more
+  pre).
+- **Decision.** OK: coordinator-E, #81 7436969403 (option (i): an absent level pins its pointer; fall back to (ii) only if
+  the decoder does not give `null`), 2026-12-05.
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,

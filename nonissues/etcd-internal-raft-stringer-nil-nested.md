@@ -58,11 +58,23 @@ copied into `server/etcdserver/txn` at the same pin, go1.27.3, each test run alo
 (`slice bounds out of range [-1:]`, `prototext/encode.go:310`), `TestUnknownWireType6` panics (`prototext: error parsing
 unknown field wire type: 6`); the controls `TestUnmarshalRejects` and `TestSizeMalformedUnknownReply` pass.
 
+The same, at a level a request's spec content says is absent (#81 F8, found by the non-author check of F7's fix, grpc
+lead 10 s10g, 2026-12-05): a `ClusterMemberAttrSetRequest` with a non-nil, empty `MemberAttributes` whose unknown fields
+are malformed. Reproduction:
+[`etcd-internal-raft-stringer-nil-nested/f8_test.go`](etcd-internal-raft-stringer-nil-nested/f8_test.go), copied into
+`server/etcdserver/txn` at the same pin, go1.27.3, each test run alone: `TestF8MemberAttrsFailed`,
+`TestF8MemberAttrsExpensive` panic (`slice bounds out of range [-1:]`, `prototext/encode.go:310`, the `Attributes`
+level), `TestF8MemberAttrsWT6` panics (`prototext: error parsing unknown field wire type: 6`, `encode.go:337`); the control
+`TestF8Control` passes. **Why not an issue:** the same precondition (a decoded request; protobuf's decoder sets a
+sub-message's pointer exactly when the field is present, with well-formed unknown bytes). The defect was the spec's
+(`apply.irrUfIs` left an absent level unconstrained), fixed 2026-12-05.
+
 ## Proof
 
 no: the warnings' trust-boundary specs (`Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean`)
 take the request decoded and read-only (`∃ rq, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq`: its decoded view,
 and every level's unknown fields read-only at the decoded content's bytes, which parse as protowire fields), which
 `dispatch` holds of its request (`irrWrapperIs`, filled from the decoder by `pbutil.MustUnmarshalMessage.specIRR`); until
-2026-12-05 they asked only `p ≠ null`, which made both false (F5), and then said nothing of the unknown fields (F7)
+2026-12-05 they asked only `p ≠ null`, which made both false (F5), then said nothing of the unknown fields (F7), then
+left an absent level's pointer unconstrained (F8; an absent level is now nil)
 (`notes/axiom-review/warn-fix-review.md`, `notes/axiom-review/warn-request-size-frame.md`).

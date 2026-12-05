@@ -1024,7 +1024,8 @@ theorem clusterMemberAttrSetReqRoC_ufRo (l : Loc) (c : ClusterMemberAttrSetReqC)
   iexists po
   iframe HP
   rcases hm : c.memberAttributes with _ | m
-  · simp only [optUfRo]; itrivial
+  · rw [hm, optAttributes_none] at *
+    simp only [optUfRo]; iexact HO
   · rw [hm, optAttributes_some] at *
     simp only [optUfRo]
     iapply attrsRoC_ufRo; iexact HO

@@ -3,7 +3,8 @@
 the request at `l` whose content is `c`, each of its messages' hidden `unknownFields` (the request's own, each present
 sub-message's, and their nested messages': a transaction's comparisons and operations, recursively, a lease
 checkpoint request's checkpoints, a user's options, a role's permission, a member's attributes) persisted at that
-level's bytes in `c`, following the pointers from `l`.
+level's bytes in `c`, following the pointers from `l`; an absent level's pointer is nil (#81 F8), so `c`'s shape is
+the memory's.
 
 What it is for: `InternalRaftStringer.String()`, which the server's warnings `txn.WarnOfExpensiveRequest` and
 `WarnOfFailedRequest` evaluate, formats the request and its nested messages with prototext (`EmitUnknown`), which reads
@@ -48,9 +49,10 @@ def pbUfRo (T : Type) (l : Loc) (uf : List w8) : IProp GF :=
 instance pbUfRo_persistent (T : Type) (l : Loc) (uf : List w8) : Persistent (pbUfRo (GF := GF) T l uf) := by
   unfold pbUfRo; infer_instance
 
-/-- An optional sub-message's tree `U`: nothing if absent. -/
+/-- An optional sub-message's tree `U`; if absent, its pointer nil (#81 F8: so the content's shape is the memory's,
+including where `irrOfC` forgets a level's presence). -/
 def optUfRo {C : Type} (U : Loc → C → IProp GF) (p : Loc) : Option C → IProp GF
-  | none => iprop(True)
+  | none => iprop(⌜p = null⌝)
   | some x => U p x
 
 theorem optUfRo_pers {C : Type} (U : Loc → C → IProp GF) (hU : ∀ p x, Persistent (U p x)) (p : Loc)
@@ -70,9 +72,9 @@ mutual
 def reqOpUfRo (l : Loc) : ReqOpC → IProp GF
   | ⟨o, uf⟩ => iprop(pbUfRo etcdserverpb.RequestOp l uf ∗
       ∃ iv : GoInterface, l.[etcdserverpb.RequestOp, go!"Request"] ↦□ iv ∗ reqOpUUfRo iv o)
-/-- A `RequestOp`'s member, in its oneof wrapper. -/
+/-- A `RequestOp`'s member, in its oneof wrapper; if none, the interface nil (#81 F8). -/
 def reqOpUUfRo (iv : GoInterface) : Option ReqOpU → IProp GF
-  | none => iprop(True)
+  | none => iprop(⌜iv = interface.nil⌝)
   | some (.range r) => iprop(∃ w q : Loc,
       ⌜iv = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestRange.ty) #w⌝ ∗
       w.[etcdserverpb.RequestOp_RequestRange, go!"RequestRange"] ↦□ q ∗ pbUfRo etcdserverpb.RangeRequest q r.uf)

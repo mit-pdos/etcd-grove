@@ -414,7 +414,7 @@ theorem optDecO_req {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C
     isplitl
     · iapply optReqIs_none_intro
       ipureintro; exact hp
-    · simp only [optUfRo]; itrivial
+    · simp only [optUfRo]; ipureintro; exact hp
   · subst e
     imod (h x rfl hp) $$ H with ⟨H, HU⟩
     imodintro
@@ -450,7 +450,7 @@ theorem optDecO_present {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option
     isplitl
     · iapply presentIs_intro
       ipureintro; simp [hp]
-    · simp only [optUfRo]; itrivial
+    · simp only [optUfRo]; ipureintro; exact hp
   · subst e
     imod (S.freeze p x E (hv x rfl)) $$ H with #H
     imodintro
@@ -710,7 +710,7 @@ theorem authUserAddDecSt_is (p : Loc) (x : AuthUserAddReqC) (hu : authUserAddReq
       iframe HUf
       iexists op
       iframe Options
-      rw [ho]; simp only [optUfRo]; itrivial
+      rw [ho]; simp only [optUfRo]; ipureintro; exact hop
     iapply authUserAddIs_intro
     simp only [Option.map_none, Option.getD_none]
     isplitr
@@ -770,7 +770,7 @@ theorem grantPermDecSt_is (p : Loc) (x : AuthRoleGrantPermissionReqC) (hu : auth
       iframe HUf
       iexists pq
       iframe Perm
-      rw [ho]; simp only [optUfRo]; itrivial
+      rw [ho]; simp only [optUfRo]; ipureintro; exact hop
     iapply authRoleGrantPermissionIs_intro
     simp only [Option.map_none]
     iapply auth.roleGrantPermissionReqIs_none_intro

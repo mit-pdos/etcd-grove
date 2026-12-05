@@ -214,4 +214,43 @@ Reach: `irrWrapperIs` reaches only four of the seven axioms of the R-W correctio
 `rangeStream`, `NewPeerHandler_dist`, `Serve_dist`, through `apply.uberKVC`'s `Apply` triple in their pre: they claim
 more), the Warn specs only themselves. It also closes the read-permission gap on the unknown fields (a concurrent
 `SetUnknown` is no longer allowed: the cells are `↦□`). Still left (as F5 said): the `state` stores of the generated
-`String()`s at the levels whose hidden-field invariant the view does not carry.
+`String()`s at the levels whose hidden-field invariant the view does not carry. **False again (F8, below; fixed
+2026-12-05):** `irrUfRo` said nothing of an absent level, so the content `c` could disagree with memory on a level's presence
+where `irrOfC` forgets it.
+
+## F8: an absent level of `irrUfIs`'s content (found by s10g's non-author check of F7's fix; **false; fixed 2026-12-05**)
+
+**False with F7's fix (Go-side refutation; Lean triple not built).** Found by grpc lead 10 s10g's check
+(`warn-uf-final-check.md`). `apply.irrUfIs p rq := ∃ c, irrUfRo p c ∗ ⌜irrUfValid c ∧ irrOfC c = rq⌝` ties its content
+`c` to the request only through `irrOfC c = rq`, and `irrOfC` forgets whether a `ClusterMemberAttrSetRequest` has its
+`MemberAttributes` (`name := (m.memberAttributes.map AttrsC.name).getD []`, the same for `clientURLs`), while `irrUfRo`
+constrained an absent level not at all (`optUfRo U p none := True`). So `c` may say "no attributes" of a request whose
+`MemberAttributes` is a non-nil empty `Attributes` (`memberAttrSetIs` even requires it non-nil): that level's unknown
+fields are then unconstrained, and `String()`'s default branch formats it with prototext. `a :=
+&membershippb.Attributes{}; a.ProtoReflect().SetUnknown(RawFields{0x80})`, the request `{ClusterMemberAttrSet:
+{Member_ID: 1, MemberAttributes: a}}` meets every premise and panics in both functions (`slice bounds out of range
+[-1:]`, `prototext/encode.go:310`; wire type 6: `:337`; Go tests `TestF8*` in
+`nonissues/etcd-internal-raft-stringer-nil-nested/f8_test.go`, at the pin, go1.27.3). The same gap, harmless, at a
+`RequestOp`: `reqOpUUfRo iv none := True` let `c` say "no member" of a `RequestOp` holding an empty `RequestTxn`
+(`reqOpOfC ⟨none, _⟩ = .txn [] [] []`; `txnRequestStringer` formats nothing of it). Not an etcd bug: the decoder's
+content has a level exactly when its pointer is non-nil. The defect was the definition (this repository's).
+
+**Fixed (grpc lead 10 s10h, 2026-12-05; coordinator-E #81 7436969403, option (i); ledger 2026-12-05, "an absent level pins
+its pointer nil").** An absent level pins its pointer: `EtcdPb.optUfRo U p none := ⌜p = null⌝` and the oneof's
+`EtcdPb.reqOpUUfRo iv none := ⌜iv = interface.nil⌝`, so `c`'s shape is the memory's at every level, wherever `irrOfC`
+forgets it; the Warn specs' text and `irrUfIs` are unchanged. The decoder gives it: an absent level's pointer is nil in
+its decoding state (`optDecO`, `optUaoDec`, `optGrPermDec`, `optAttributes`: `⌜p = null⌝` at `none`), and a decoded
+`RequestOp` always has a member (`reqOpCOk`). Not chosen: the fallback (ii), `⌜irrRepr c⌝` in `irrUfIs` (it pins only the
+presences `irrRepr` names). Reach: as F7's (the ledger entry).
+
+**Known not covered (race class and the `state` stores).** Two classes stay outside the axioms' claim, as for F1/F5:
+- *Reads with no permission.* `String()`'s default branch reads fields no conjunct gives read access to, which a caller
+  may own fully and write concurrently: `CompactionRequest.Physical`, `DowngradeVersionTestRequest.Ver` (both requests are
+  only `presentIs`), `AuthEnableRequest`'s and the other unread-request kinds' fields, the `RangeRequest` fields
+  `txn.rangeRequestIs` omits (s10g's attack 5). A torn read of a string header could fault; s10g's `TestF9RaceVer`
+  (2 000 000 calls against a writer alternating `Ver` between `""` and a 1 MiB string) did not crash. A data race the
+  axioms do not exclude; F1's route R-W (read-only views of every formatted
+  field) would close it.
+- *Writes with no permission.* `ProtoReflect()` on every formatted message stores its `MessageInfo` into the hidden
+  `state` (atomic), and the legacy wrappers of `loggablePutRequest`/`loggableValueCompare` cache in a global `sync.Map`;
+  no conjunct gives those cells. Only protobuf's runtime reads them (F1's class): not accounted for.
