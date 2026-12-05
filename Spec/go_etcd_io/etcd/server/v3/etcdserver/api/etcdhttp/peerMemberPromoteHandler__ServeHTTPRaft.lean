@@ -1,11 +1,13 @@
 /-
-**DRAFT interim trust boundary (#85 S5, h33, 2026-12-05; coordinator-E's ruling (c), #85 7429507165; not linked)**:
+**Interim trust boundary (#85 S5, h33, 2026-12-05; coordinator-E's ruling (c), #85 7429507165; reviewed
+`notes/axiom-review/peer-promote-s5.md`, approved #85 7431609045; not linked)**:
 `(*peerMemberPromoteHandler).ServeHTTP(w, r)` (`server/etcdserver/api/etcdhttp/peer.go:125-174`) of the promote
 handler a started member `sp` builds (`newPeerMemberPromoteHandler(lg, s)`, `peer.go:94-100`: its `server` the
 `*EtcdServer` `sp`, its `cluster` `sp`'s cluster `cl`, its `lg` a zap logger), on a request to the member's peer
 address `pa` (`"http://" ++ pa ∈ γn.dir id`) that the mux routes to `/members/promote/`, at the raft network's
-protocol (`raftHttpNet (netRh γn)`), lending the request `peerReqRes γn τ`: it answers and returns, giving the
-resource and the writer back (`http.handlerDone`). The promote route's part of the whole-handler axiom
+protocol (`raftHttpNet (netRh γn)`), lending the request `peerReqRes γn τ`: it does not get stuck and, when it returns, gives the resource and
+the writer back (`http.handlerDone`: committed with an answer the protocol admits, or uncommitted on a panic, which
+the post admits and `http.Serve` recovers; no absence of a panic is claimed). The promote route's part of the whole-handler axiom
 `etcd_dist.NewPeerHandler_dist.wp_proof`, at the same member facts (`srvNetMember`, `isServerReqM`) and the same
 per-request resource, **with the same known gap** (the axiom's docstring,
 `Proof/.../etcdhttp/peerMemberPromoteHandler__ServeHTTPRaft.lean`). Consumed by the composed `newPeerHandler.spec`

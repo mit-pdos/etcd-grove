@@ -1,6 +1,6 @@
 /-
-`etcdhttp.versionHandler`'s `/version` route at the raft network's protocol: a DRAFT interim trust-boundary axiom
-(#85 S6, h33, 2026-12-05; coordinator-E's ruling (ii), #85 7429507165). Not linked: no `Link` or result reaches it.
+`etcdhttp.versionHandler`'s `/version` route at the raft network's protocol: an interim trust-boundary axiom
+(#85 S6, h33, 2026-12-05; coordinator-E's ruling (ii), #85 7429507165; approved #85 7431609045). Not linked: no `Link` or result reaches it.
 -/
 module
 
@@ -22,7 +22,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Assumptions]
 
-/-- **The peer mux's `/version` route on a member's peer address** (DRAFT interim trust boundary, #85 S6).
+/-- **The peer mux's `/version` route on a member's peer address** (interim trust boundary, #85 S6; reviewed:
+`notes/axiom-review/peer-routes-s6.md`, T1, survives; approved #85 7431609045).
 
 *What it asserts of the Go code* (etcd fork `upamanyus/etcd` at `d60ae05`, `server/`): `versionHandler(s,
 serveVersion)` (`etcdserver/api/etcdhttp/version.go:34-47`), at `s` the `*EtcdServer` `sp` whose `cluster` field
@@ -59,7 +60,10 @@ gRPC run pool's item (`srvRunPool`, `mvccReaders E.γ 1 ∗ srvReadReader ∗ sr
 request: the pool has no reclaim, so a served member's store tokens never reach its stop (`GracefulStop_dist.spec`'s
 header; ledger 2026-12-05, S3). Concurrent `RLock`s of `s.bemu` and of the backend's read transaction's lock stay
 below Go's `rwmutexMaxReaders` (`2^30`): each is held by a goroutine, and the deployment's goroutines are its threads
-(`threadBound ≤ 2^28`) and `http.Serve`'s handler goroutines (at most `httpProcSlots = 2^29` at once).
+(`threadBound ≤ 2^28`) and `http.Serve`'s handler goroutines (at most `httpProcSlots = 2^29` at once). This bound is
+the docstring's count, not a premise: unlike the `/members/hashkv` route's proofs, which take `ThreadBoundLe GF
+(2 ^ 30)`, this axiom names no `ThreadBoundLe` (a low-priority note of its review, A5); not a soundness issue, since
+exceeding it would need about `2^30` live goroutines.
 
 *What it replaces.* The callee hypothesis `EtcdServer.StorageVersion.spec` of the proved `versionHandler.spec`, which
 is false after `Cleanup` and is not to be assumed; implied by `versionHandler.spec`

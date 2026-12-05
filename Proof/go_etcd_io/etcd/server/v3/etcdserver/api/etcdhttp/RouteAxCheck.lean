@@ -2,12 +2,13 @@
 **The interim route axioms, consumed** (#85 S5/S6, h33, 2026-12-05; not linked): each draft route axiom's `.specRaft`,
 taken as a hypothesis (as a proof takes its callees' specs; nothing here imports the axioms), gives the form the
 peer mux's assembly consumes at the raft network's protocol, lending the mux's common per-request resource `Rs`
-(`http.rsLends`, `notes/newpeerhandler-assembly.md` §2); and each S6 route axiom is implied by the proved spec of the
-same function, so it claims no more than that spec with its unproved callee (`StorageVersion.spec`,
-`store.hashByRev.spec`) did. No trusted text. Lean-first.
+(`http.rsLends`, `notes/newpeerhandler-assembly.md` §2); and the S6 route axiom (`/version`) is implied by the proved
+spec of the same function, so it claims no more than that spec with its unproved callee (`StorageVersion.spec`) did.
+(`/members/hashkv` has no route axiom: its proved route rests on the axiom `mvcc.store.hashByRev.wp_proof`, #85 S6
+option (B).) No trusted text. Lean-first.
 
-* `etcdhttp.versionHandler.specRaft_of_spec`, `EtcdServer.HashKVHandler.specRaft_of_spec`: the route axioms from
-  the proved specs (at `verProtoOk_raft`, `hkvProtoOk_raft`; the version route's extra store token framed).
+* `etcdhttp.versionHandler.specRaft_of_spec`: the route axiom from the proved spec (at `verProtoOk_raft`; the extra
+  store token framed).
 * `etcdhttp.verRouteOk_of_specRaft`, `etcdhttp.verRouteOk_of_spec`: the `/version` obligation from the route axiom
   (at `raftProto`) or from `versionHandler.spec` (any network whose protocol admits the answers).
 * `etcdhttp.promoteRouteOk_of_specRaft`: the promote obligation from S5.
@@ -16,8 +17,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandlerRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHandler
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandlerRaft
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler__ServeHTTPRaft
 
 @[expose] public section
@@ -60,25 +59,6 @@ theorem etcdhttp.versionHandler.specRaft_of_spec
     iprop(srvBemuReader sp ∗ mvcc.api.mvccReaders γ 1) (srvBemuReader sp) pats etcdhttp.verPath f) $$ HL
   iapply Hlend
   iexact Hh
-
-/-- **The `/members/hashkv` route axiom is implied by `EtcdServer.HashKVHandler.spec`** (proved over
-`store.hashByRev.spec`): its post at the raft network's protocol (`hkvProtoOk_raft`). -/
-theorem EtcdServer.HashKVHandler.specRaft_of_spec
-    (hH : EtcdServer.HashKVHandler.spec (GF := GF) (hG := hG)) :
-    EtcdServer.HashKVHandler.specRaft (GF := GF) (hG := hG) := by
-  intro _ γn pa s lg γ
-  iintro %Φ Hpre HΦ
-  iapply (hH s lg γ) $$ [Hpre] [HΦ]
-  · iexact Hpre
-  iintro %h
-  inext
-  iintro ⟨Hlgr, %Hreg, #Hh⟩
-  iapply HΦ
-  iframe Hlgr
-  isplitr
-  · ipureintro; exact Hreg
-  iintro !> %pats
-  iapply Hh $$ %(raftHttpNet (netRh γn)) %pa %pats %(hkvProtoOk_raft (netRh γn))
 
 /-- **The `/version` obligation from the route axiom**, at the raft network's protocol, for an `Rs` that lends the
 route's need. -/
