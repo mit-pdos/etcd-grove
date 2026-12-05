@@ -195,8 +195,8 @@ theorem pbWatchCancelReqC_ownedOk
     pbWatchCancelReqO_ownCFresh, pbWatchCancelReqO_anyC, pbEncC_pbWatchCancelReqC]
   dsimp only [pbWatchCancelReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : WatchCancelReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : WatchCancelReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.WatchCancelRequest) : IProp GF) ⊢ watchCancelReqAny l

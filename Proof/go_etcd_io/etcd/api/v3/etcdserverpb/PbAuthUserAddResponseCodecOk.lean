@@ -216,8 +216,8 @@ theorem pbAuthUserAddRespC_ownedOk
     pbAuthUserAddRespO_ownCFresh, pbAuthUserAddRespO_anyC, pbEncC_pbAuthUserAddRespC]
   try dsimp only [pbAuthUserAddRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserAddRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserAddRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserAddResponse) : IProp GF) ⊢ authUserAddRespAny l

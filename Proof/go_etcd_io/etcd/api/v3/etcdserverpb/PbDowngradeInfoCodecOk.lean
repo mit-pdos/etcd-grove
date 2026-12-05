@@ -197,8 +197,8 @@ theorem pbDowngradeInfoC_ownedOk
     pbDowngradeInfoO_ownCFresh, pbDowngradeInfoO_anyC, pbEncC_pbDowngradeInfoC]
   dsimp only [pbDowngradeInfoO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DowngradeInfoC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DowngradeInfoC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DowngradeInfo) : IProp GF) ⊢ downgradeInfoAny l

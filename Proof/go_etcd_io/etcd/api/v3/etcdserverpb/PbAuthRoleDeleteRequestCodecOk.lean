@@ -197,8 +197,8 @@ theorem pbAuthRoleDeleteReqC_ownedOk
     pbAuthRoleDeleteReqO_ownCFresh, pbAuthRoleDeleteReqO_anyC, pbEncC_pbAuthRoleDeleteReqC]
   dsimp only [pbAuthRoleDeleteReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthRoleDeleteReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthRoleDeleteReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthRoleDeleteRequest) : IProp GF) ⊢ authRoleDeleteReqAny l

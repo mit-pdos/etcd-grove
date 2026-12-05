@@ -197,8 +197,8 @@ theorem pbDowngradeInfoSetReqC_ownedOk
     pbDowngradeInfoSetReqO_ownCFresh, pbDowngradeInfoSetReqO_anyC, pbEncC_pbDowngradeInfoSetReqC]
   dsimp only [pbDowngradeInfoSetReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DowngradeInfoSetReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DowngradeInfoSetReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val membershippb.DowngradeInfoSetRequest) : IProp GF) ⊢ downgradeInfoSetReqAny l

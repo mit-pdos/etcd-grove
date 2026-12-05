@@ -197,8 +197,8 @@ theorem pbReqHeaderC_ownedOk
     pbReqHeaderO_ownCFresh, pbReqHeaderO_anyC, pbEncC_pbReqHeaderC]
   dsimp only [pbReqHeaderO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : ReqHeaderC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : ReqHeaderC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RequestHeader) : IProp GF) ⊢ reqHeaderAny l

@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchRequest__PbModelClone.lean`: a new
-`WatchRequest{}` (the empty content), `PbModelMergeFrom` of the receiver into it (`watchReqMergeC_empty`), then frozen (`watchReqDecSt_freeze`).
+`WatchRequest{}` (the empty content), `PbModelMergeFrom` of the receiver into it (`watchReqMergeC_empty`), then its cancel or progress member frozen (`watchReqDecSt_dec`).
 -/
 module
 
@@ -45,7 +45,7 @@ theorem WatchRequest.PbModelClone.wp_proof
   wp_apply +noauto (wp_MergeFrom «$r0_ptr» watchReqEmpty l c) $$ [Hst] as Hst
   · iframe; iright; iexact Hro
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif), watchReqMergeC_empty]
-  imod (watchReqDecSt_freeze _ c Huf ⊤) $$ Hst with Hst
+  imod (watchReqDecSt_dec _ c Huf ⊤) $$ Hst with Hst
   wp_auto
   iapply HΦ
   rw [ite_eq_right_of_eq_false _ _ (eq_false Hif)]

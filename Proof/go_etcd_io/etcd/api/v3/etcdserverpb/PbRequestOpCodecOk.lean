@@ -194,8 +194,8 @@ theorem pbReqOpC_ownedOk
     pbReqOpO_ownCFresh, pbReqOpO_anyC, pbEncC_pbReqOpC]
   try dsimp only [pbReqOpO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : ReqOpC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : ReqOpC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.RequestOp) : IProp GF) ⊢ reqOpAny l
