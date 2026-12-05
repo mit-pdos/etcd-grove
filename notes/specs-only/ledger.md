@@ -26,8 +26,16 @@ One entry per defect, newest first, in this format:
 - **Evidence.** `cluster.go`'s `IsLocalMemberLearner`/`IsMemberExist` read `c.members` under the mutex; the
   model's conf changes are `ccApplyOk`'s (voter `AddNode`s, promotions); `RestConf.memOk` proves every
   in-memory member of a committed log's rest model a voter; `bootGo.memberOf` is a voter.
-- **Change.** As in #84 7437173969.
-- **Decision.** Pending coordinator-E (#84 7437173969).
+- **Change.** As in #84 7437173969, and, to discharge `Recover`'s new premise at its callers (found while proving):
+  `EtcdServer.applySnapshot.spec` (and `SnapApplyWalk`) gain `(hvoters : allVoters memI)` beside B6′;
+  `snapRecv_imageR`/`snapRecv_imageOnR` posts gain the voters fact (`committed_voters`);
+  `bootstrappedCluster.Finalize.spec`'s B9 restart conjunct gains `allVoters mem'` (its restart arm rebuilds
+  `rcLockInv` at the recovered members); and beside each clause (G) peer-URL conjunct of the restart chain,
+  `allVoters (restModel (W64 0) γ.boot L).mem` (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`,
+  `bootstrapRestartContract` and its `kept_of_core`/`recover_of_core`, `bootstrapCrashContract.kept`/`recover`,
+  `bootstrapAtR`), produced by `NewServerR`'s `restart_voters`. New lemmas `committed_voters`, `restart_voters`,
+  `bootGo.memMap_voters`.
+- **Decision.** Pending coordinator-E (#84 7437173969; the restart-chain additions in the land request).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
