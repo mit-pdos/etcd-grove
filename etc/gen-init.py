@@ -2771,6 +2771,8 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCCompacted', 'ipersist HerrStringToError',
             'ipersist HErrUserEmpty', 'ipersist HErrInvalidAuthToken', 'ipersist HErrAuthOldRevision',
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
+            # (kvscw, #84, 2026-12-05) the client-side KV refusals
+            'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
             'ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗',
             '    go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []',
             '· iintro !> %e He',
@@ -3906,6 +3908,9 @@ _FR = 'go_etcd_io.etcd.cache.v3.futureRevDesc'
 _CP = 'go_etcd_io.etcd.cache.v3.compactedDesc'
 _UNFF = f'unfold {_FR}; decide'
 _UNFC = f'unfold {_CP}; decide'
+_UNFK = 'unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc; decide'
+_UNFD = 'unfold go_etcd_io.etcd.cache.v3.dupKeyDesc; decide'
+_UNFT = 'unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide'
 def _key_steps(i, g):
     """`ihave #KV<i> : errMapKeyVar g m`, from `g`'s package's fact; its message."""
     pkg, x = g.rsplit('.', 1)
@@ -3974,7 +3979,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         'ihave Hrmv : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []',
         '· ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
         '  · iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
-        '  icases Hri with ⟨' + '-, ' * 45 + '#R⟩',
+        '  icases Hri with ⟨' + '-, ' * 45 + '#R, -⟩',
         '  iexact R',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
@@ -3995,8 +4000,17 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     else:
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
+    # (kvscw, #84, 2026-12-05) the KV refusals' descriptions: none is a duplicate-key or too-many-ops
+    # one, and the key-not-found one is `errors.ErrKeyNotFound`'s (its key's message and its value's)
+    _knf = 'etcdserver: key not found'
+    if _kmsg[_i] == _knf or _mv == _knf:
+        assert _g == f'{_ER}.ErrKeyNotFound' and _kmsg[_i] == _knf and _mv == _knf, (_g, _kmsg[_i], _mv)
+        _hkk = _hkv = 'fun _ => rfl'
+    else:
+        _hkk = _hkv = f'fun h => absurd h (by {_UNFK})'
     _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} k{_i} v{_j}',
-            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv})',
+            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}))',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',

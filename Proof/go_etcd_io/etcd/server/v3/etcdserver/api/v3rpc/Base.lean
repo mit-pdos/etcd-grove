@@ -127,7 +127,10 @@ description); no key has one of the two descriptions itself (the keys are the se
 errors, `mvcc: …`, `etcdserver: …`, `lease: …`, `auth: …`: `togRPCError` may return a key unchanged
 when its context-error checks say yes, `grpcErrOut`); and `kf`, `kc` have their own descriptions
 (`kvstore.go:38-39`, `errors.New`; k8s etcd3 7c-2 part 2, G2-a: what tells them from the store's
-other errors). -/
+other errors); and (kvscw, #84, 2026-12-05) no key or value has the duplicate-key or too-many-ops
+description (`dupKeyDesc`, `tooManyOpsDesc`: `kvServer.Txn`'s checks return those), and one with the
+key-not-found description (`keyNotFoundDesc`) is at the key `etcdserver/errors.ErrKeyNotFound`
+(`util.go:61`; that key's own message is that description too). -/
 def grpcErrMapKeys (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : Prop :=
   (∀ k v, M !! k = some v → v ≠ GoInterface.nil) ∧ (M !! kf).isSome ∧ (M !! kc).isSome
 
@@ -135,9 +138,13 @@ def grpcErrMapOk (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : IPro
   iprop(⌜grpcErrMapKeys M kf kc⌝ ∗
     □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
       (∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
-        ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝) ∗
+        ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝ ∗
+        ⌜mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k)) ∗
       (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
-        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝)))
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k))))
 
 instance grpcErrMapOk_persistent (M : GMap GoInterface GoInterface) (kf kc : GoInterface) :
     Persistent (grpcErrMapOk (GF := GF) M kf kc) := by
@@ -177,8 +184,8 @@ theorem grpcErrMapOk_key {M : GMap GoInterface GoInterface} {kf kc k v : GoInter
         ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ := by
   unfold grpcErrMapOk
   iintro ⟨-, #H⟩ %hk
-  ihave ⟨-, H2⟩ := H $$ %k %v %hk
-  iexact H2
+  ihave ⟨-, %mk, #D, %h, -⟩ := H $$ %k %v %hk
+  iexists mk; iframe D; ipureintro; exact h
 
 /-- A value of the gRPC error map has a description that is a read error's only at the matching key. -/
 theorem grpcErrMapOk_val {M : GMap GoInterface GoInterface} {kf kc k v : GoInterface} :
@@ -188,8 +195,33 @@ theorem grpcErrMapOk_val {M : GMap GoInterface GoInterface} {kf kc k v : GoInter
           (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc)⌝ := by
   unfold grpcErrMapOk
   iintro ⟨-, #H⟩ %hk
-  ihave ⟨H1, -⟩ := H $$ %k %v %hk
-  iexact H1
+  ihave ⟨⟨%mv, #D, %h, -⟩, -⟩ := H $$ %k %v %hk
+  iexists mv; iframe D; ipureintro; exact h
+
+/-- **The KV refusals in the gRPC error map** (kvscw, #84): a value's description is neither
+`dupKeyDesc` nor `tooManyOpsDesc`, and `keyNotFoundDesc` only at the key `errors.ErrKeyNotFound`. -/
+theorem grpcErrMapOk_valKV {M : GMap GoInterface GoInterface} {kf kc k v : GoInterface} :
+    grpcErrMapOk (GF := GF) M kf kc ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        ⌜mv ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mv ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mv = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k) := by
+  unfold grpcErrMapOk
+  iintro ⟨-, #H⟩ %hk
+  ihave ⟨⟨%mv, #D, -, %h, #G⟩, -⟩ := H $$ %k %v %hk
+  iexists mv; iframe D G; ipureintro; exact h
+
+/-- **The KV refusals among the gRPC error map's keys** (kvscw, #84): a key's description is
+neither `dupKeyDesc` nor `tooManyOpsDesc`, and `keyNotFoundDesc` only for `errors.ErrKeyNotFound`. -/
+theorem grpcErrMapOk_keyKV {M : GMap GoInterface GoInterface} {kf kc k v : GoInterface} :
+    grpcErrMapOk (GF := GF) M kf kc ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+        (⌜mk = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ → globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ k) := by
+  unfold grpcErrMapOk
+  iintro ⟨-, #H⟩ %hk
+  ihave ⟨-, H2⟩ := H $$ %k %v %hk
+  iexact H2
 
 /-- **The `rpctypes` errors the checks return** (`checkRangeRequest`, ..., `checkIntervals`,
 `checkRequestOp`), each a fixed non-nil error. -/
