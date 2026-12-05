@@ -5,8 +5,8 @@
 `memberGen_boot_law_holds` proves P3's law `memberGen_boot.law` (`MemberBoot.lean`) for any cluster names, server
 configuration and id: `member_crash_boot`'s `hboot` is `fun L => memberGen_boot_law_holds ..`.
 
-* a first start (`memberFirst`): `memberBoot_of_slice` (`etcdstart/AllocN.lean`) at the slice's names, its store
-  index the store's log name (`memberFirst`'s `x = γs.slog`), lease mode `.none`, no compaction, `Φs` the store's
+* a first start (`memberFirstL`): `memberBoot_of_sliceK` (`etcdstart/AllocN.lean`) at the slice's key and names, its store
+  index the store's log name (`memberFirstL`'s `x = γs.slog`), lease mode `.none`, no compaction, `Φs` the store's
   floor facts, at the law's mask;
 * a restart (`memberRestart`): `memberRestartFacts_alloc` (`etcdstart/Restart.lean`) at the law's mask (which holds
   `idClusterN`), the restarted KV names `kvCongr` to the cluster's through the stopped incarnation's
@@ -31,15 +31,6 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcdstart
 
-/-- The identifier cluster's namespace is inside the boot law's mask. -/
-theorem idClusterN_sub_bootMask :
-    (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberCrash.memberGenN := by
-  unfold idClusterN memberCrash.memberGenN
-  intro p hp
-  rw [Iris.Std.LawfulSet.mem_diff]
-  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
-    (by decide : "idutil_cluster" ≠ "memberGenSlot") p ⟨hp, h'⟩⟩
-
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
@@ -58,11 +49,11 @@ theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3
   iunfold memberGen at Hg
   icases Hg with ⟨#Hcf, Hfirst | Hrest⟩
   · -- a first start: the slice's `memberBoot`
-    iunfold memberFirst at Hfirst
-    icases Hfirst with ⟨%x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwal⟩
-    imod (memberBoot_of_slice C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
+    iunfold memberFirstL at Hfirst
+    icases Hfirst with ⟨%n, %x, %γs, %cok, %rev, %reg, %Hx, Hsl, Hwal⟩
+    imod (memberBoot_of_sliceK C.γ C.ps C.ctxs C.bl reg C.issued C.cnt C.wn C.fs C.gen C.γk
         (fun _ => srvFloorFacts (GF := GF) γs.slog) id γm γs cok rev x Hx hiss hwn hfs hgen hc0 hch hlog hvs
-        false hkc .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns
+        false hkc .none lease.runCfg_none hklg (fun h => nomatch h) hpo rfl hns n
         (⊤ \ ↑memberCrash.memberGenN)) $$ Hm Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     imodintro
     ileft
@@ -74,12 +65,12 @@ theorem memberGen_boot_law_holds (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3
     iunfold memberRestart at Hrest
     icases Hrest with ⟨%ρo, %γ', ⟨%Hγ', %Hkc⟩, #Hrf, Himg⟩
     imod (memberRestartFacts_alloc mvcc.api.mvccApi_names_nonempty_law_holds γ' ρo id
-        (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, %Hrn, Hrb⟩
+        (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask) $$ Hrf with ⟨%ρ, %E₀, %Φs, ⟨%Hrn, %Hgn⟩, Hrb⟩
     imodintro
     iright
     iexists ρo, ρ, E₀, Φs, γ'
     isplitr [Hrb Himg]
-    · ipureintro; exact ⟨Hγ', Hrn, kvCongr_trans Hrn.2.1.symm Hkc⟩
+    · ipureintro; exact ⟨Hγ', Hrn, ⟨kvCongr_trans Hrn.2.1.symm Hkc.1, Hgn.trans Hkc.2⟩, Hgn.symm⟩
     iframe Hrb Himg
 
 end boot
