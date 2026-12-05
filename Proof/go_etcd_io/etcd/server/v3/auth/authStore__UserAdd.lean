@@ -185,7 +185,7 @@ theorem auth.authStore.UserAdd.wp_tie
   (try wp_auto)
   ihave #Hom := Hopts'
   iunfold userOptsIs at Hom
-  icases Hom with (%Hn | ⟨-, %uf, %u, -, #NoPassword, -, -, -⟩)
+  icases Hom with (%Hn | ⟨-, %uf, %u, %Hsome, #NoPassword, -, -, -⟩)
   · exact absurd Hn.1 Ho'nn.1
   (try wp_auto)
   cases b
@@ -231,7 +231,7 @@ theorem auth.authStore.UserAdd.wp_tie
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2⟩
+      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2, nofun⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -331,7 +331,7 @@ theorem auth.authStore.UserAdd.wp_tie
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2⟩
+    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2, fun _ => by rw [Hsome]; exact Option.some_ne_none _⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
