@@ -21,8 +21,6 @@ theorem upd_self {α β : Type} [DecidableEq α] (f : α → β) (a : α) (b : �
 
 namespace model
 
-theorem RState.eta_inst (σ : RState) : { σ with inst := σ.inst } = σ := by cases σ; rfl
-
 theorem getOrDefault_fst (σ : RState) (x : InstId) :
     (getOrDefault σ x).1 = { σ with inst := upd σ.inst x (some (getOrDefault σ x).2) } := by
   unfold getOrDefault
@@ -34,14 +32,6 @@ theorem getOrDefault_fst (σ : RState) (x : InstId) :
 theorem getOrDefault_snd_inst (σ σ' : RState) (x : InstId) (h : σ.inst = σ'.inst) :
     (getOrDefault σ x).2 = (getOrDefault σ' x).2 := by
   unfold getOrDefault; rw [h]; split <;> rfl
-
-theorem bumpCrt_eq (σ : RState) (q : Nat) (n : w32) :
-    bumpCrt σ q n = { σ with crtInstance := (bumpCrt σ q n).crtInstance } := by
-  unfold bumpCrt; split <;> rfl
-
-theorem bumpRecvBallot_eq (σ : RState) (b : w32) :
-    bumpRecvBallot σ b = { σ with maxRecvBallot := (bumpRecvBallot σ b).maxRecvBallot } := by
-  unfold bumpRecvBallot; split <;> rfl
 
 /-- The commit's instance record before the NOOP re-proposal test. -/
 def commitW0 (σ : RState) (m : Commit) : InstRec :=
@@ -174,32 +164,6 @@ theorem updateConflicts_maps (σ σ' : RState) (cmds : List WCmd) (q : Nat) (n s
     apply ih
     · simp only [h1, h2]
     · simp only [h2]
-
-theorem updateConflicts_take_succ (σ : RState) (cmds : List WCmd) (q : Nat) (n seq : w32)
-    (k : Nat) (c : WCmd) (h : cmds[k]? = some c) :
-    updateConflicts σ (cmds.take (k + 1)) q n seq =
-      updateConflicts (updateConflicts σ (cmds.take k) q n seq) [c] q n seq := by
-  unfold updateConflicts
-  rw [List.take_succ, h]
-  simp [List.foldl_append]
-
-/-- `updateConflicts` on one command. -/
-theorem updateConflicts_one (σ : RState) (c : WCmd) (q : Nat) (n seq : w32) :
-    updateConflicts σ [c] q n seq =
-      { σ with
-        conflicts := upd σ.conflicts q (upd (σ.conflicts q) c.key (some
-          (match σ.conflicts q c.key with
-           | some p => ⟨if p.last.slt n then n else p.last,
-                        if p.lastWrite.slt n ∧ c.op ≠ opGET then n else p.lastWrite⟩
-           | none => ⟨n, if c.op ≠ opGET then n else W32 (-1)⟩))),
-        lastScan := if c.op = opSCAN ∧ (σ.lastScan q).slt n then upd σ.lastScan q n
-          else σ.lastScan,
-        lastPut := if c.op = opPUT ∧ (σ.lastPut q).slt n then upd σ.lastPut q n
-          else σ.lastPut,
-        maxSeqPerKey := upd σ.maxSeqPerKey c.key (some
-          (match σ.maxSeqPerKey c.key with
-           | some s => if s.slt seq then seq else s
-           | none => seq)) } := rfl
 
 /-- `updateConflicts` touches only row `q` of the conflicts. -/
 theorem updateConflicts_other_row (σ : RState) (cmds : List WCmd) (q q' : Nat) (n seq : w32)

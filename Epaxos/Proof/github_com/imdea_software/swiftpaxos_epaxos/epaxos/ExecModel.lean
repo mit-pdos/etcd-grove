@@ -253,31 +253,6 @@ theorem filterMap_flatten_len (st : w64 → Option (List w8)) (l : List w64)
       rw [Nat.add_comm (l.length * 32767)]
       exact Nat.add_le_add h1 ih
 
-/-- (stage 2, review T1-3, S5) A command's `Execute` result fits `Value.Marshal`'s 16-bit length:
-a GET's value, or a SCAN's concatenation of at most two stored values (keys 0 and 1), each below
-`2^15` bytes. -/
-theorem ExecWf.execCmd_reply_lt {σ : RState} (h : ExecWf σ) {x : InstId} {w : InstRec}
-    (hw : σ.inst x = some w) (hc : isCommitted w.status) (c : WCmd)
-    (hcm : c ∈ w.cmds.getD []) (hn : c.op ≠ opNONE) :
-    (execCmd σ.store c).2.length < 2 ^ 16 := by
-  have hok := h.cmdsOk x w hw hc c hcm hn
-  unfold execCmd
-  split
-  · simp
-  · split
-    · rcases hv : σ.store c.key with _ | v
-      · simp
-      · simp only [Option.getD_some]; have := (h.store _ _ hv).2; omega
-    · split
-      · rename_i hp hg hs
-        have hlen := rangeKeys_length_le c hok hs
-        have hb := filterMap_flatten_len σ.store (rangeKeys c) (fun k v hk => (h.store k v hk).2)
-        simp only at hb ⊢
-        have : (rangeKeys c).length * 32767 ≤ 2 * 32767 :=
-          Nat.mul_le_mul_right _ hlen
-        omega
-      · simp
-
 /-! ## The sort -/
 
 /-- `nodeArray.Less` on ids: `(Seq, replica, instance)`, strictly, lexicographically. -/

@@ -35,10 +35,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable [vsrCfg : VsrWire.Cfg]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
-theorem fact_plain' (γ : Names) (m : Msg) :
-    sysInv γ -∗ fact γ (.msg m) -∗ (|={⊤}=> ⌜PlainMsg m⌝ : IProp GF) :=
-  VsrGhost.fact_plain γ ⊤ sysN_top m
-
 /-- What a writer needs of a valid message it sends (with its numbers bounded, from its Go
 `uint64`s): plain strings and a short line (`VsrWire.line_bound`). -/
 theorem fact_send' (γ : Names) (m : Msg) (hb : MsgBound m) :
