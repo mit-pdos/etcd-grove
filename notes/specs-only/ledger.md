@@ -21,6 +21,45 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; proposed)
+
+- **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
+  `mvcc.unsafeHashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/unsafeHashByRev.lean`) through `mvcc.keyForEach`
+  (`Proof/.../mvcc/HashByRevDefs.lean`); the storage contract `isKeyBackendG`'s viewless `ReadTx` clause, `metaReadTx`
+  (`Proof/.../mvcc/InvStore.lean`); the backend's parameters `BParams` and invariant (`Model2.lean`, `InvBackend.lean`).
+  No SpecPlan counterpart for any of them.
+- **Defect.** Two facts true of Go are not in the backend model, so no reader can have them:
+  1. Every `Key`-bucket key is one `BytesToBucketKey` accepts (`bucketKeyOk`). `store.hashByRev` walks the bucket holding
+     only `s.mu`, which carries no share of mvcc's bucket view, and decodes every key (a malformed one panics). Today
+     `hashByRev.law` (`Spec/.../mvcc/Api.lean`) is a callee hypothesis, standing under `NewPeerHandler_dist`'s axiom.
+  2. The `Meta` bucket's `consistent_index`/`term` values are absent or 8 bytes. `UnsafeDetectSchemaVersion`, under
+     `StorageVersion`, decodes them with `binary.BigEndian.Uint64` on a v3.5 backend. The backend model promises readers
+     nothing of the hook's buckets (`CindexBackend.lean`), so `/version` is deferred ((2c), coordinator-E #85 7426660907).
+- **Evidence.** The only `Key`-bucket writer is mvcc's store (`UnsafeSeqPut(schema.Key, revBytes …)`,
+  `storeTxnWrite.put`/`delete`). The only writer of the hook's keys is `UnsafeUpdateConsistentIndex` (`PutUint64`,
+  `hookTM_put_ci`/`_term`). Every open the server makes is over data with `metaIs D m` (`encMeta`: none or `u64Be x`), and
+  mvcc's image's `Key` bucket is `bucketOfEnts ents` (`snap.imageOk`). #85 7429265828 (the `hashByRev` gap), #85 7425669222 (2b).
+- **Change (before → after).** The pattern of `Meta`'s compaction values (`FV`, question 4, 2026-10-29):
+  - `BParams` gains `KV : GoString → Prop := fun _ => True` (the keys of a safe-range bucket) and
+    `HV : GoString → GoString → Prop := fun _ _ => True` (a hook's own key's value). `KBReal.P` sets `KV := bucketKeyOk` and
+    `HV k v := (k = ciKeyBytes ∨ k = termKeyBytes) → ∃ x, v = u64Be x`.
+  - The invariant: `KV` holds of every safe-range key under the existing bit `fkV γ true`, which the constructor computes
+    (`fkWInit`) and mvcc proves true from its image as today. `HV` holds of every hook key's value under a second bit
+    `hvV γ true`, also computed at the constructor (`hvWInit`), which the server proves true from `metaIs` at its opens.
+    The bit is separate because mvcc's image says nothing of the hook's keys, so `mvccImage` is unchanged.
+  - `UnsafePut.spec`: the safe-range premise `(P.SB bi.name = true → … ∧ st.dl.lookup (bi.name, kb) = none)` gains
+    `∧ P.KV kb`, and the premise `(P.hk bi.name kb = true → P.HV kb vb)` is new. `UnsafeSeqPut.spec`: the safe-range
+    premise gains `∧ P.KV kb` (it already excludes hook keys). These are stronger preconditions. A caller off the `Key`
+    bucket discharges the first as it does today; a caller off the hook's keys discharges the second by `P.hk … = false`,
+    which it already has for `hkPut`. `keyPutOk` gains `bucketKeyOk k`, from the store's `revBytes` keys.
+  - `keyForEach tx es` → `keyForEach tx Tok es`: the read transaction's token `Tok` in the walk's pre and post (the real
+    `UnsafeForEach` runs only under a held reader). `unsafeHashByRev.spec` takes and returns `Tok`.
+  - `metaReadTx rt RT`'s `RLock` post gains `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗ □ keyForEach rt Tok es`: a stronger
+    clause of the storage contract, met by the real backend (`isKeyBackendG_of_backendC`) from `fkV γ true` and the
+    proved `readTx.UnsafeForEach.spec`. mvcc's assumed instance has `Cmp` false, so the clause is vacuous there.
+  - A new law over the real backend: with `hvV γ true`, `ReadTx` gives `metaReadTxAny rt RT`, for `StorageVersion`.
+- **Decision.** Pending (coordinator-E, #85 lead).
+
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 
 - **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
