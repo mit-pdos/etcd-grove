@@ -18539,3 +18539,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** The retranslation; `NodeMainWatch.lean:101` failed against the new code.
 - **Proposed change.** As above; `NodeMain.wp_proof` takes `kvremote.Node`'s spec at every `G` (used at `kvAll` and `isPut`).
 - **Decision.** Follows the approved Go change and coordinator-E's OK of the cache's store at `isPut` (#84 7445634471); reported in the land request.
+
+## 2026-12-05 — the cache's watch helpers over the adapter's sources (cachelin step 3)
+
+- **Specs.** `cacheCollect.spec`, `awaitProgress.spec` (`Spec/.../dist/client/`, internal helpers of `RunCache`).
+  Their premise `γk.W = etcd_watch.wkW P` and their pre's `client.kmInv γk` become `kmSrc γk P`
+  (`dist/client/KmSrc.lean`: the read update from a lower bound, and every log the client saw a prefix of a
+  watchkv log of `P`). They now quantify the watch's prefix `pfx` instead of naming `etcd_cache.ckPfx`.
+- **Defect (too strong, not false).** In the cache workload the KV state lives in the pending-writes invariant
+  (`PendH.lean`), not in `kmInv`, so no `kmInv` exists to pass. Also, Go's `cachePrefix` is now
+  `txnwork.KeyPrefix` (`"k"`, 1488aea276), not `"ck/"`.
+- **Evidence.** `kmInv γ` is used only through `kmLog_W` and `km_read_au`, and `kmSrc_of_kmInv` gives
+  `kmSrc` from them. The pending-writes invariant gives it too (`kmSrc_of_pendH`, for a `P` holding every
+  attempted Put).
+- **Change.** As above. This is a weaker pre: the old statement is an instance of the new one. The
+  `CacheFacts`/`CacheGetFacts` lemmas get `_src` versions over the sources at any prefix, and the old names
+  are their instances, so the single-process cache example is unchanged.
+- **Decision.** Proof-internal (cachelin helper C); reported to the lead.

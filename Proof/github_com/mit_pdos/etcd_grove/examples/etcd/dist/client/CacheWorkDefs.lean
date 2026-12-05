@@ -156,7 +156,7 @@ theorem kv_get_km_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetPro
     (Hlin : (opGetModel key gs).base.serializable = false) (Hsz : opSizeOk (opGetModel key gs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗
-        kmInv γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
+        kmReadSrc γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
         ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗ etcdReached (EM := etcdModelOfKV γ) lo }}
       (App (App (App (Val #(methods (kvIfaceOf api).ty go!"Get" (kvIfaceOf api).v))
         (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
@@ -168,7 +168,7 @@ theorem kv_get_km_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetPro
     rw [(wire_fields _).2.2.2.2.2.2.1]; exact Hlin
   -- the floor: changes the client saw, `lo` of them or more, and the read update after them
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
-  ihave #Hau := km_read_au γ l0 $$ [$Hinv $Hl0]
+  ihave #Hau := kmReadSrc_au γ l0 $$ [$Hinv $Hl0]
   ihave #Hik := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkv
   iapply (wp_Get api Γ.kv false ci cd key sl gs R (kmSeenQ γ l0)) $$ [Hlt HR]
   · iframe #
@@ -297,7 +297,7 @@ theorem isEtcdKVE_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : Net
     (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (pfx : GoString) (hpfx : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ kvClientAt cl api eps V Γ ∗
-        kmInv γ ∗ ctxErrClientAllW ⊢
+        kmReadSrc γ ∗ ctxErrClientAllW ⊢
       isEtcdKVE (EM := etcdModelOfKV γ) (kvIfaceOf api) pfx := by
   iintro ⟨#Pc, #Hkv, #Hinv, #Hall⟩
   unfold isEtcdKVE
@@ -353,7 +353,7 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ ctxErrClientAllW ∗
-      kvClientAt cl api eps V Γ ∗ watchClientAt cl w eps V Γ ∗ kmInv γ ⊢
+      kvClientAt cl api eps V Γ ∗ watchClientAt cl w eps V Γ ∗ kmReadSrc γ ⊢
     isEtcdClient (EM := etcdModelOfKV γ) cl pfx := by
   iintro ⟨#P1, #P2, #P3, #Hall, #Hkv, #Hwc, #Hinv⟩
   ihave #Hkw0 := kvWatcherW_of_dist wp_Watch cl w eps V Γ $$ [P1 P2 P3 Hwc]
@@ -373,7 +373,7 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   · iapply isEtcdKVE_of_dist wp_Get cl api eps V Γ hauth γ hγ pfx hp
     iframe #
   isplitr
-  · iapply isEtcdWatcher_of_kmW w γ pfx hp
+  · iapply isEtcdWatcher_of_kmR w γ pfx hp
     iframe #
   iapply isEtcdProgressNotifier_of_dist wp_RP cl w eps V Γ
   iframe #
