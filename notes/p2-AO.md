@@ -716,3 +716,55 @@ it is a stream entry, with its `up`/`dn`/`spec` checked against the standing `hi
   statement at `GrpcSpec.md (authon.etcdAuthenticateSpecL γa)` (the strengthened spec). It waits with R1 on the N3
   lead (#84 7439464209): the apply-state fact that every token `Authenticate` assigns is at a positive index
   (`<simpleToken>.<ci>`, `ci ≥ 1` at the apply of its entry). A hypothesis of AO3, not an axiom.
+
+## AO2 group 5: `Watch` (2026-12-05)
+
+`dist/AuthOnWatch.lean`, a stream entry (`GrpcStreamEntry`: `up`, `dn`, `spec`, no single pre/post), the auth-off
+entry's (`etcdWatchSvc`, `S2Interim.lean`) with the auth-on binding. `etcdSvc` is unchanged (the table is AO3); no
+`Spec/`, axiom or `sorry` change.
+* **The binding `watchSrvAtVOn Γ mid R W`**: `watchSrvAtV Γ.kv mid R W`'s five conjuncts, the mode ones at
+  `.on (Γ.au mid)`. **The standing caution is met as for auth off**: the persistence law
+  (`□ ∀ L, W.histLb L -∗ □ W.histLb L`) stays, so every `W.histLb` a response carries can be boxed and the fire law
+  binds (`notes/axiom-review/p2-watch-c.md` §2a).
+* **Requests `watchUpVOn Γ mid`**: `⌜watchReqOk m⌝`, and for a create `□ authPubLbM (.on (Γ.au mid)) c.bound`, what
+  `v3rpc.watchUp` asks at an auth-on member. A client has it from its floor (`authFloorD`'s first conjunct; the
+  create's bound is the floor's index) or at bound `0` (`authPubLbM_zero`).
+* **Responses `etcdWatchDnVOn Γ mid md γs j m`**: `∃ R W tls, watchSrvAtVOn Γ mid R W ∗ memberWV (tls R.s) Γ mid ∗
+  watchDnT tls γs R W (mdTokenOf md) j m`. The auth-off `True` TLS fact cannot stay: at `.on`, `infoBoundT`'s TLS
+  disjunct would be `True` and the user unbound. The new existentials against the caution: `tls` appears only under
+  `□ (tls R.s -∗ False)` (a fake's choice `fun _ => False` only strengthens), `R.tag` agrees on the mode
+  (`modeTag`) and its `authStateAt (Γ.au mid)` is the member's fragment, and R1 (`R1At`) is persistent and pure
+  over the log with a lower bound, as in the unary entries.
+* **Server side** (`watchUpOn_M`, `watchDnOn_M`, `watchSrvAtVOn_of_member`): `grpcServesEnt .stream`'s two
+  implications, `up₀ → Up` and `Dns → dn₀` (`watchDn` is `watchDnT srvTLSId`, so `tls := srvTLSId`), and the binding
+  from `isServerReadM true` and `isWatchServer` at `srvWOf E γr true` (what `srvWOk_of_readOn` certifies).
+  `memberWV (srvTLSId s) Γ mid` is a hypothesis, as for the unary entries (R1 waits on the N3 lead). The serving
+  lemma itself (`etcd_watch_served_chain` at these pieces, the auth-on `watchEnt_served`) is linking: AO3.
+* **Client side** (`watchCheckV_D`, `watchCreatedV_D`): only a created response carries the create's check
+  (`ctrlWatcherT`'s `watchAuthedT`); an events response's `mvccOk` does not, the client relating it to its create
+  through the stream as the in-process `watchCheckOk` does. From that check, the member's binding, the client's
+  floor (`authFloorD` at a bound `≤ c.bound`) and its token fact (`tokAttV`, `outTokOk`): a user `userOk` allows,
+  permitted to read `watchKey c.key`..`c.rangeEnd` at `kvAuth Γ.kv L`, `L ⊒ L₀` committed (`srvReqLogLb γR L`):
+  `watchCheckedD`'s content but `servedBy`, which the endpoint gives. Deriving `WatchOn_dist`'s post itself (the
+  per-element `watchCheckedD`) needs the client's stream proof over this entry, as for auth off: O4.
+
+### O4 recheck plan: `Watch_dist` and `RequestProgress_dist` at auth-on views
+
+When AO3 puts `etcdWatchSvcOn Γ mid` in `etcdSvc`'s auth-on branch, `WatchDist.lean`'s trigger (2) fires for auth-on
+views (today they are covered by `etcdSvcRest`'s opacity, the encapsulation argument). To recheck, at that commit:
+1. **The binding argument carries over.** A program proving `grpcServes` for its server at an address of
+   `membersAt eps Γ` must serve the Watch entry with a handler bound to `Γ` (`watchSrvAtVOn`: the same fire,
+   compaction and persistence laws at `Γ.kv` as `watchSrvAtV`), so the streams these axioms open are answered by
+   that server's own `Watch` handler, whose registration `watchSrvFacts V` holds (`grpcAddrIs_agree`): a guard
+   an axiom inserted describes responses that really are `watchDn` at `V`'s member values. Check that nothing
+   in the argument used `R.E.authMode = .off` (the auth-off text does not; the mode only enters `watchAuthedT`).
+2. **The requests the axioms' clients send meet `watchUpVOn`.** Neither axiom has a floor premise; a create at
+   bound `0` meets it (`authPubLbM_zero`), and progress/cancel requests carry nothing. Check that the client code
+   path the axioms stand for sends no create whose ghost bound the client cannot publish.
+3. **Posts.** `Watch_dist`'s post (`watchStateElemP Γ.kv … Q True`) and `RequestProgress_dist`'s (`statusErrOk`)
+   claim nothing about auth; an auth-on member refusing a create answers a canceled created response, which the
+   posts allow. Check the posts against an auth-on server's refusals (`ErrPermissionDenied` as a canceled
+   response, and a stream closed with an auth error) once the entry is in the table.
+4. **`WatchOn_dist`** (auth-on only) is then the one whose post has auth content: its per-element `watchCheckedD`
+   comes from `watchCreatedV_D` at the create the element's watch joined. Record the outcome in
+   `notes/axiom-review/p2-watch-c.md` and `WatchDist.lean`'s header, as for W (c).
