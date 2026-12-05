@@ -202,7 +202,58 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, items 2 and 3 session; branch `b4r-r4/2026-12-05`; (O2′) and (T3a) provisionally OK'd by
+**START HERE (2026-12-05, task 4 session; branch `b4r-r4/2026-12-05`; STOPPED on two design questions, for 03).**
+- **Setup change:** `notes/etcd-crash-b4r-r4-krf.patch` is folded in (commit `c621731206`, OK worker-b57933be #50
+  7447202762: the three proof-internal lines of `CrashImageKRFHolds.lean`); the branch builds without applying it. The
+  patch file stays for reference; delete it once b57933be's branch has merged this.
+- **Where task 4 wires:** no crash-mode restart proof exists. `bootstrap`'s restart is the axiom
+  `bootstrap.wp_proofRestart` over `bootstrapRestartContract`, whose pre hands code the whole backend file
+  (`srvFilesRTA`'s `backend.fileHolds`); the proved `bootstrapBackend.specRestartAt`/`recoverSnapshot.specAt` open the
+  backend in plain mode (`OpenBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`). The crash-mode site is a new
+  `bootstrapBackend` restart arm (and `recoverSnapshot`'s) over `srvFilesLent`: `OpenBackend` at `.crash B.i0` with
+  `srvOpen0Lent` (`settled → open0`, both cases), on `.recover` `srvStopLent` after `Close`, then
+  `RecoverSnapshotBackend`'s wand from `srvRecLent`; post tag `bootOkRK … (some _)`.
+- **Done (`KBStep.lean`, proved, no statement or definition changed):**
+  - `srvRecIdx`: `metaIdxOf B.Dn = c`, `metaIdxOf Ds = jx`, `uint.Z c < uint.Z jx` give `srvRenStepLent`'s
+    `uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf Ds)` (`word`).
+  - `srvStopLent`: the `open0 → stopped` ghost step through `srvFilesLent` (`notCrashed` in and out; the two phases'
+    rows are the same text).
+  - `srvRecLent`: `rsbRecPreM`'s two lent parts in crash mode, from `srvFilesLent`, the old backend's `cmtInvKc γo …
+    B.i0`, `□ bkImgAny γ B.ρo Ds`, `Wt ⟨w, .stopped⟩`, `token B.γt1` and `savedPredOwn gic □ (srvICF γ B.ρo B.γr1 B.Dn)`,
+    the index premise by `srvRecIdx`: `(recClosed γo -∗ renStep …)` (`srvRenStepLent`) and `∀ is, fileAtID … is B.J Qr
+    -∗ renamedDur … -∗ newFileM … (.crash is (srvKBWF … B.γr1 B.Dn) (srvICF …) gic B.γt1 …)` (`srvOpen1Lent`, its
+    `kbStepI` by `srvKBWF_step`, the shot read off the renamed name's file part).
+  - (T3a)'s code half: `bkNameH_split` (`onFs (nameDirF dst J db) ∗ onFs (bkNameH J i0) ⊢ |={E}=> onFs (bkNameHQ J i0
+    srvRowShare) ∗ onFs (nameAtFQJ dst srvRowShare i0 J)`, `osShN ⊆ E`; `h.cur !! db = some (.file i0)` from the
+    promise at `K := True` and `osNames_histCoh`) and `srvBkRow_init` (the image's `bkImgRow`, code's `nameDirF` and
+    the row's other contents give `srvBkRowT … .settled`, the shared mode and code's half).
+- **STOPPED, design question 1 (for 03): the snapshot backend's mode names an inode code learns only at the rename.**
+  `BMode.crash i0 …` carries the file's inode, and `OpenSnapshotBackend.spec`, `rsbRecPreM` and
+  `RecoverSnapshotBackend.spec` fix `bm` before the call; the continuation is `∀ is, fileAtID … is … -∗ … -∗ newFileM
+  … bm`. The `.recover` open's inode is the renamed `is` (`os.Rename.spec`'s `∃ is`, `snapHeld` hides the inode), so
+  `srvRecLent`'s continuation is at `.crash is …`, which no fixed `bm` matches. Candidates: **(M1)** a mode family: the
+  three specs take `bm : Fs.Ino → BMode` (continuation `newFileM … (bm is)`, success post `∃ is, newPostKM … (bm
+  is).tagOf ∗ openOutM … (bm is)`), plain corollaries at `fun _ => .plain` (texts unchanged); `bootstrapBackend`'s crash
+  post then has the tag `some is` under an `∃` (`bootOkRK`'s `t` chosen by the caller, no change to `bootOkRK`'s
+  text). Proved specs only, ledger-first. **(M2)** code learns `is` first: `snapHeld` exposes the inode (trusted text:
+  `snapHeld` is in `bootstrap.wp_proofRestart`'s pre) and `os.Rename.spec` ties the renamed inode to `src`'s. (M1)
+  looks least invasive.
+- **STOPPED, design question 2 (for 03 / b57933be): where code's directory side of the backend path comes from.**
+  `srvOpen0Lent` takes `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)`; `srvBkRow_init` makes it from the
+  image's whole claim and `onFs (nameDirF (backendPathOf dd) B.J db)` (the snapshot directory's `osPathS` at `J` and a
+  share of its call permission). Today the crash contract's pre hands code the whole `backend.fileHolds` (path, claim and
+  file), while the keep-form image (`srvCrashImageAtK`) holds the claim in `bkImgRow`; neither holds `nameDirF` alone.
+  The crash-mode contract's pre (beside `srvFilesLent`, `walFilesH`) must carry it, and the image-to-rows split site
+  (where `srvKeepRF`'s rows are formed at `RowPh.init`) does not exist on the branch yet.
+- **Left after the decisions:** the crash-mode restart arms of `recoverSnapshot` and `bootstrapBackend` (the plain proofs
+  are 951 and 1512 lines; the crash-mode ones go through `OpenBackend.spec`/`RecoverSnapshotBackend.spec` at the crash
+  bundles above), the `.kept` open's call, the old backend's crash-mode `Close` (`recClosed γo` for `srvRecLent`'s
+  update), the contract and the image-to-rows split.
+- **Build and gates:** full VM build 74013 jobs, exit 0; `tcb-report --check` matches (309 axioms, 0 `sorry`s, 61
+  opaques); tier ok (202); bounds ok (379). Reach: no definition or statement changed (only new theorems, which no
+  axiom can mention), so no new `nomention` scan was needed; the last one (items 2 and 3) stands.
+
+**Earlier START HERE (2026-12-05, items 2 and 3 session; branch `b4r-r4/2026-12-05`; (O2′) and (T3a) provisionally OK'd by
 coordinator-E #50 7446561541, etcd-grove-03 may still redirect; nothing lands before review).**
 - **Merged `origin/lean`** (the bootstrap restatement): `bootOkRK` takes `Lk`/`Ir` after `Rw` (its `Hcons` and `Hnew`
   rows lean's, `Hnew` at the mode tag `t`); `bootOkR … Rw Lk Ir := bootOkRK … none Rw Lk Ir`, `bootOkR_eq` by `rfl`.

@@ -622,6 +622,174 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     imodintro
     iexact HW
 
+/-! ### Task 4's wiring pieces (B4-R R4, 2026-12-05): the `.recover` bundle's lent parts and (T3a)'s code half -/
+
+/-- **The `.recover` index premise** (item 3): `srvRenStepLent`'s `metaIdxOf B.Dn ≤ metaIdxOf Ds`, from the caller's
+`View` (`metaIdxOf Dn = c`, the old backend's stored index), the snapshot file's meta keys (`metaIdxOf Ds = jx`, the
+snapshot's index) and `RecoverSnapshotBackend.spec`'s recovery branch (`uint.Z c < uint.Z jx`). -/
+theorem srvRecIdx (Dn Ds : Data) (c jx : w64) (hc : metaIdxOf Dn = c) (hj : metaIdxOf Ds = jx)
+    (hlt : uint.Z c < uint.Z jx) : uint.nat (metaIdxOf Dn) ≤ uint.nat (metaIdxOf Ds) := by
+  subst hc hj; word
+
+/-- **The `.recover` case's `open0 → stopped` step** (task 4): a ghost step through `srvFilesLent` (code's witness at
+`⟨w, .open0⟩` and the generation's `notCrashed`, e.g. by `wp_notCrashed_acc` after the old backend's crash-mode
+`Close`) that moves the rows' phase, their contents unchanged (the two phases' rows are the same text: the file and
+payload stay in the old record's commit invariant, whose stopped side `Close` reaches, `srvBkRow_stopped`). -/
+theorem srvStopLent (Nk : Namespace) (Wt : RowPh → IProp GF) (id : w64) (dd : GoString) (B : SrvRowsB GF)
+    (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (w : WalPh) (E : CoPset) (hE : (↑Nk : CoPset) ⊆ E) :
+    srvFilesLent Nk Wt (srvRowsT id B KT KB) (srvRowsP dd B KP KB) ∗ Wt ⟨w, .open0⟩ ∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ⊢
+    |={E}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Wt ⟨w, .stopped⟩ := by
+  iintro ⟨#Hlent, HW, Hnc⟩
+  iunfold srvFilesLent at Hlent
+  imod Hlent $$ %E %(⟨w, .open0⟩ : RowPh) %hE HW Hnc with ⟨Hnc, HT, #HP, Hcl⟩
+  have hle : (⟨w, .open0⟩ : RowPh) ≤ ⟨w, .stopped⟩ :=
+    ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 _ => by simp [BkPh.idx] at h1⟩
+  imod Hcl $$ %(⟨w, .stopped⟩ : RowPh) %hle [HT] [] with HW
+  · isimp only [srvRowsT, srvBkRowT] at HT
+    isimp only [srvRowsT, srvBkRowT]
+    iexact HT
+  · inext
+    imodintro
+    isimp only [srvRowsP, srvBkRowP] at HP
+    isimp only [srvRowsP, srvBkRowP]
+    iexact HP
+  imodintro
+  iframe Hnc HW
+
+open Classical in
+/-- **The `.recover` bundle's lent parts** (task 4): what code passes `RecoverSnapshotBackend`'s recovery wand
+(`rsbRecPreM`'s update and continuation) in crash mode, from the slot's rows (`srvFilesLent`), the old backend's commit
+invariant (`cmtInvKc γo … B.i0`, from its crash-mode open), the snapshot's certificate, code's witness at
+`⟨w, .stopped⟩`, the snapshot backend's crashed-side token `token B.γt1` and its certificate predicate's name `gic`
+(`srvICF … B.γr1 B.Dn`), with the index premise discharged by `srvRecIdx` from the recovery branch's facts:
+* the update at the rename (`srvRenStepLent`), given `Close`'s `recClosed γo` (`recClosedM γo (some B.i0)`);
+* the continuation at the renamed inode `is` (`srvOpen1Lent`, its `kbStepI` by `srvKBWF_step`, the shot
+  `srvSnapShot B.γs is Ds` read from the renamed name's file part): the crash-mode open's file input **at the mode of
+  `is`** (`.crash is …`). `rsbRecPreM`/`OpenSnapshotBackend.spec` fix the mode before the call, when code does not know
+  `is` (`snapHeld` hides it): the design question this leaves (`notes/etcd-crash-b4r-r4.md`, START HERE). -/
+theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
+    (hcmt : (↑cmtN : CoPset) ⊆ osAuMask \ ↑Nk)
+    (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString) (B : SrvRowsB GF) (KT KP : IProp GF)
+    (w : WalPh) (j : w64) (γo : BNames) (P0 : BParams) (W0 Pk0 : IProp GF) (IC0 : Data → IProp GF) (gic0 : GName)
+    (γd : DBNames) (src dst dsn : GoString) (Ds : Data) (c jx : w64) (nf : Bool)
+    (P : BParams) (W Pk : BNames → IProp GF) (gic : GName)
+    (hdst : dst = child dsn go!"db")
+    (hNk1 : (↑Nk : CoPset) ⊆ (((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
+    (hnf : nf = false) (hc : metaIdxOf B.Dn = c) (hj : metaIdxOf Ds = jx) (hlt : uint.Z c < uint.Z jx) :
+    srvFilesLent Nk Wt (srvRowsT id B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn))
+        (srvRowsP dd B KP (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
+      cmtInvKc γo P0 W0 Pk0 B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC0 gic0 B.γt ∗
+      □ bkImgAny γ B.ρo Ds ∗ Wt ⟨w, .stopped⟩ ∗ token B.γt1 ∗
+      savedPredOwn gic DFrac.discard (srvICF γ B.ρo B.γr1 B.Dn) ⊢
+    (recClosed γo -∗
+      renStep src dst γd none (some srvRowShare) B.J (fun i => onFs (bbolt.fileHoldsMDurS i Ds))
+        (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds))) ∗
+    (∀ is : Fs.Ino, fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) -∗
+      renamedDur src dst -∗
+      newFileM dst nf Ds (Wt ⟨w, .open1 j⟩) P W Pk
+        (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (srvICF γ B.ρo B.γr1 B.Dn) gic B.γt1 rfl
+          (fun _ _ => inferInstance))) := by
+  subst hnf
+  have hI := srvRecIdx B.Dn Ds c jx hc hj hlt
+  iintro ⟨#Hlent, #Hinv, #HI, HW, Htok, #Hsv⟩
+  isplitl [HW]
+  · iintro #Hrc
+    iapply srvRenStepLent Nk hNk hcmt Wt γ id dd B KT KP w j γo P0 W0 Pk0 IC0 gic0 γd src dst dsn Ds hdst
+    iframe Hlent Hinv Hrc HI HW
+    ipureintro; exact hI
+  iintro %is Hf -
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [fileAtID, onFs_none hfs]
+    iexfalso; iexact Hf
+  letI := S; letI := ok; letI := has
+  ihave #Hstep := srvKBWF_step (GF := GF) γ B.ρo B.γm B.γf B.γr1 B.Dn
+  have hF : fileAtID (GF := GF) dst srvRowShare is B.J
+      (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ⊢
+      fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ∗
+        srvSnapShot B.γs is Ds := by
+    simp only [fileAtID, onFs_some hfs]
+    iintro ⟨Hn, HW, #Hs⟩
+    iframe Hn HW Hs
+  ihave ⟨Hf, #Hs⟩ := hF $$ Hf
+  iapply srvOpen1Lent Nk Wt γ id dd B KT KP w j P W Pk (srvICF γ B.ρo B.γr1 B.Dn) gic dst dsn is Ds hdst hNk1
+  iframe Hlent Hs Htok Hstep Hsv Hf
+
+open Classical in
+/-- **Code's half of `db`'s claim, minted** ((T3a), task 4): where the slot's rows are formed at `RowPh.init`, the
+image's whole claim on `db` with its crash promise (`bkNameH J i0`, `bkImgRow`'s) and code's directory side of the
+backend path (`nameDirF dst J db`: the snapshot directory's path and a share of its call permission) give the settled
+row's share (`bkNameHQ … srvRowShare`) and code's half `nameAtFQJ dst srvRowShare i0 J`, which `srvOpen0Lent` takes.
+That the claim names `i0` now (`nameAtFQJ`'s `h.cur !! db`) is the promise read at a crash keeping every entry
+(`CrashLeaves` at `K := True`) through the claim's coherence (`osNames_histCoh`). -/
+theorem bkNameH_split (dst : GoString) (J i0 : Fs.Ino) (E : CoPset) (hE : (↑osShN : CoPset) ⊆ E) :
+    onFs (GF := GF) (nameDirF dst J go!"db") ∗ onFs (bkNameH J i0) ⊢
+      |={E}=> onFs (bkNameHQ J i0 srvRowShare) ∗ onFs (nameAtFQJ dst srvRowShare i0 J) := by
+  rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+  · simp only [onFs_none hfs]
+    iintro ⟨H, -⟩
+    iexfalso; iexact H
+  letI := S; letI := ok; letI := has
+  have hsplit : ∀ hh : NamesH, osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own 1) hh ⊣⊢
+      osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own srvRowShare) hh ∗
+        osNames (L := hG.goose_localGS) J (.only [go!"db"]) (DFrac.own srvRowShare) hh := by
+    intro hh
+    have hf := osNames_frac (L := hG.goose_localGS) J (.only [go!"db"]) srvRowShare srvRowShare hh
+    unfold srvRowShare at hf ⊢
+    rwa [Qp.half_add_half] at hf
+  simp only [onFs_some hfs]
+  iintro ⟨Hd, Hn⟩
+  iunfold nameDirF at Hd
+  icases Hd with ⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hc⟩
+  iunfold bkNameH at Hn
+  icases Hn with ⟨%h, Hn, #Hnc⟩
+  imod osNames_histCoh R J (.only [go!"db"]) (DFrac.own 1) h hE $$ Hsh Hn with ⟨Hn, %hcoh⟩
+  ihave #Hnc' := Hnc
+  iunfold nameCrash at Hnc'
+  icases Hnc' with ⟨%n, -, %hcl⟩
+  have hcur : h.cur !! go!"db" = some (.file i0) := by
+    have h1 := hcl (fun _ => True) (fun _ _ _ => trivial)
+    rw [hcoh.2 (fun _ => True) (fun _ _ => trivial) go!"db" (by simp [NameSet.Mem])] at h1
+    exact h1
+  icases (hsplit h).1 $$ Hn with ⟨Hn1, Hn2⟩
+  imodintro
+  isplitl [Hn1]
+  · iunfold bkNameHQ
+    iexists h
+    iframe Hn1 Hnc
+  · iunfold nameAtFQJ
+    iexists R, d, go!"db", dq, qc, h
+    iframe Hinv Hsh Hp Hc Hn2
+    ipureintro
+    obtain ⟨h1, h2, h3⟩ := hp
+    exact ⟨h1, h2, hcur, h3⟩
+
+open Classical in
+/-- **The settled row and code's half, from the image's backend row** ((T3a), task 4): at the rows' forming
+(`RowPh.init`), the image's `bkImgRow` (the whole claim on `db`), code's directory side of the backend path, and the
+row's other contents give the settled row (`srvBkRowT … .settled`, the claim at the rows' share), the shared mode for
+its persistent part (`srvBkRowP … .settled`'s), and code's half (`bkNameH_split`). -/
+theorem srvBkRow_init (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) (dst : GoString)
+    (E : CoPset) (hE : (↑osShN : CoPset) ⊆ E) :
+    bkImgRow B.a.R B.J B.i0 B.Dn ∗ onFs (nameDirF dst B.J go!"db") ∗ KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
+      srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs ⊢
+    |={E}=> srvBkRowT B KT KB .settled ∗ onFs (osSharedInv B.a.R) ∗
+      onFs (nameAtFQJ dst srvRowShare B.i0 B.J) := by
+  iintro ⟨Hrow, Hd, HT, Hl1, Hl2, Ht, Hv, Hv1, Hp⟩
+  iunfold bkImgRow at Hrow
+  icases Hrow with ⟨%hfs, Hf, Hn⟩
+  obtain ⟨c, hc⟩ := hfs
+  have hn : onFs (GF := GF) (bkNameF B.a.R B.J B.i0) ⊣⊢ onFs (osSharedInv B.a.R) ∗ onFs (bkNameH B.J B.i0) := by
+    simp only [onFs_some hc, bkNameF, bkNameH]
+    exact .rfl
+  icases hn.1 $$ Hn with ⟨Hsh, Hn⟩
+  imod bkNameH_split dst B.J B.i0 E hE $$ [$Hd $Hn] with ⟨Hn, Hc⟩
+  imodintro
+  iframe Hsh Hc
+  simp only [srvBkRowT]
+  iframe Hf Hn HT Hl1 Hl2 Ht Hv Hv1 Hp
+  ipureintro; exact ⟨c, hc⟩
+
 end renStepLent
 
 end crashK
