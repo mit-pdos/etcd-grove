@@ -5,6 +5,52 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
+
+Branch `b4r-split/2026-12-05` (`f7ea666822`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's
+keep-form image at `L'`.
+- **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
+  `memberFirstCrash.law`'s inputs with the restart arm's `srvKeepRF`; out `srvKeyAt kr (.restart false o) ρo γm Dn`,
+  `memberRestartFacts@L'` and `srvCrashImageK@L'` at a fresh registry (as T7's `crashImage_ofR`). The theorem takes the
+  WAL row's crash as an explicit hypothesis until point 1's `walFilesK` and 3(b) are in (03's ruling).
+- **Proved steps** (same module): `snapRowB2_ofK` (7: `snapRowB2` from `walSnapDur` and the floor), `restartFactsK`
+  (8: `memberRestartFacts_cluster`, `idPfxInv_crash`, `_gen`, `_reg`, the fresh registry), `imageRowsK` (6: the image
+  rows from `bkImg` at the fresh registry). Step 5 is `nodeCrash` with `restartFactsK`'s `isCluster`; steps 2–4 are
+  `treeSplitKW`, `bkRowNext.law` at `tt = true`, `snapDir_crash_law_holds`. **Not yet assembled**: `srvKeepRF`'s arms
+  are being reshaped by 94365971's point 1 (`walFilesK`, `srvArmLends`' witness).
+- **`srvKeepRF` gained** (gaps 1, 2, 5): `memberRestartFacts γ ρo id`, `walSnapDur (srvSnapSd γd' γf) σ`, the snapshot
+  directory's geometry.
+- **Gap 3(a), decided (A)** (#50 7435169240): the server's WAL rows carry `d.pur = 0` (only a purge raises it; the
+  server never purges, `MaxWALFiles = 0`). Ledgered; `walFilesRT_crash`/`walHistH_crashRT` (`OpenWalDefs.lean`): a
+  crash then reads from 0 and leaves `walFilesRT`'s files. The bound `pur ≤ snapPos` was wrong (the read is not
+  invariant under cuts below the snapshot record: #50 7435121153). **This ties the restart route to `MaxWALFiles = 0`:
+  enabling WAL purging bites here.**
+- **Gap 3(b), open** (#50 7435310575): the closed arm needs its files' mark at `|Hs|` (a second crash before `Open`
+  must give back the same `σ`: raft holds `Sr` as durable, so T7's re-choice through `rnDurK` does not apply). `walCrash`
+  (trusted) keeps `m`, so the raise is a ghost step at `walInv`'s start (`notes/wal-p8-handoff.md` proposal 1: `CrashOk`
+  re-proved at `m = |H|`). Asked fd2397cc (the WAL's owner) who takes it.
+
+## START HERE (worker-b57933be, B4-R item 2, 2026-12-05; B4R-11's below)
+
+- **The tree split for `bkRowNext.law`'s wand, GREEN locally** (`lake build …crash.TreeSplitK`, `…MemberBoot`,
+  `…BackendImage`; full build on the VM pending). Per etcd-grove-03's OK (#50 7434524183), generalized in place over
+  the files already taken and the tree switch: `boltCrashRec_crash{,_one}` (`Spec/go_etcd_io/bbolt/ApiCrash.lean`,
+  proved, implicit `{tt}`), `backend.dbCrash` (`CrashLaws.lean`, `{tt}`), `bkOpenRow_crash`/`bkRenRow_crash`
+  (`CrashImageK.lean`: `Dx tt`, with `Dx` disjoint from the file the crashed tree names `db`) and `bkRowNext.law`
+  (`CrashImageKLaw.lean`: binders `tt Dx hDx`, `crashRest … Dx tt V'` in, `(i' :: Dx) tt` out). No trusted change.
+- **New `P/TreeSplitK.lean`** (defs): `crashLeaves_fresh` (pure: a claim taken from a history logging nothing has no
+  entries, so its crash promise holds at bound 0), `bkNameF_fresh` (the wand from `osSharedInv`, `osCommitLb 0` and
+  `snapDir_split`'s `db` claim), and `treeSplitK`: `MemberBoot`'s steps after the WAL files are taken
+  (`crashRest_treeS'` → `snapClaims_new` → `osCallPerms_two` → `snapDir_split`), giving `V'.2 = []`, `osSharedInv@L'`,
+  the WAL directory's call permission, the slots, the snapshot directory's path/permission/other-names pieces, the
+  `bkNameF@L'` wand, and `crashRest … Dw true V'`. Use: WAL files first (`Dw`), then `treeSplitK`, then
+  `bkRowNext.law` at `tt = true`, `Dx = Dw`.
+- **v2, `treeSplitKW`** (same module; for the keep-form WAL row at `L'`): `treeSplitK` takes every directory's claim
+  for the snapshot directory, which `walBootCrash` (the area rebuilt at `L'`, `walImgRow`'s `walAreaHeld`) also needs.
+  `treeSplitKW` runs `walInv_crash` → `crashRest_treeS'` → `walBootCrash` → `snapClaims_newIn` over `bootRest`
+  (`spine_bootRest`: the spine is under `dd`'s root, not the area's; roots do not nest) → `snapDir_split`, from the
+  row's `walAreaOk@L` and `walCrashTok`: `memberWal_crashBoot`'s outputs at a `WalA`, plus v1's.
+
 ## START HERE (agent B4R-11, 2026-12-05; B4R-10's below)
 
 - **`bkRowNext_law_holds` GREEN** (b86b9a9442; fk-lean1 targeted `…crash.CrashImageKLaw`, exit 0, no warnings on it).

@@ -177,12 +177,12 @@ theorem openWALFromSnapshot.wp_proof
   have hwd : cfg.DedicatedWALDir' ≠ [] := hdir ▸ hdne
   -- the loop: `Open`, `ReadAll`, and on a failed read `Close`, `Repair` once
   ihave Hinv : (∃ (rp : Bool) (d0 : WalDur), "repaired" ∷ repaired_ptr ↦ rp ∗
-      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFactsC id cid σ Hs d0 ∧ d0.H = d.H ∧ d0.cut = d.cut⌝ ∗
+      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFactsC id cid σ Hs d0 ∧ d0.H = d.H ∧ d0.cut = d.cut ∧ d0.pur = d.pur⌝ ∗
       "Htok" ∷ WalFs.walUnlockedTok ∗ "Hcp" ∷ Fs.osCallPerm (Fs.callKey a.R a.r) 1 : IProp GF)
     $$ [repaired Hdisk Htok Hcp]
   · iexists false, d
     iframe
-    ipureintro; exact ⟨hf, rfl, rfl⟩
+    ipureintro; exact ⟨hf, rfl, rfl, rfl⟩
   wp_for Hinv
   wp_apply hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' hwd $$ [] as -
   · iframe #
@@ -224,7 +224,8 @@ theorem openWALFromSnapshot.wp_proof
   rw [hfo]
   ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
   · iunfold WalFs.walDiskAtI; iexact Hdisk
-  have hHc : d1.H = d.H ∧ d1.cut = d.cut := ⟨hf0.2.1, hf0.2.2⟩
+  have hHc : d1.H = d.H ∧ d1.cut = d.cut := ⟨hf0.2.1, hf0.2.2.1⟩
+  have hHp : d1.pur = d.pur := hf0.2.2.2
   ihave #Hor1 : (⌜some (snapPairOf (so.map SnapC.model)) = walNewestPair (walValidSnaps (d1.H.map WalOpG.toM) d1.cut)⌝ ∨
       WalFs.walTornI a.dir i : IProp GF) $$ []
   · rw [hHc.1, hHc.2]; iexact Hor
@@ -413,7 +414,7 @@ theorem openWALFromSnapshot.wp_proof
     · iexact Harea
     isplitr
     · ipureintro
-      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd, hHc.2.trans hcut0⟩
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, trivial, hrd, hHc.2.trans hcut0.1, hHp.trans hcut0.2⟩
     iexact Hor1
   | some hs =>
     simp only [walDropOps, List.length_append, List.length_singleton]
@@ -423,7 +424,7 @@ theorem openWALFromSnapshot.wp_proof
     · iexact Harea
     isplitr
     · ipureintro
-      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, hrd, hHc.2.trans hcut0⟩
+      exact ⟨hf0.1, by simp [hpd], trivial, trivial, trivial, trivial, hrd, hHc.2.trans hcut0.1, hHp.trans hcut0.2⟩
     iexact Hor1
 
 end proof
