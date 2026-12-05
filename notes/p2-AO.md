@@ -262,3 +262,117 @@ Dependencies:
 * AO0 → AO1 → AO2 → AO3 → {A, O1, O2, O3} (in parallel) → S.
 * O4 after O3.
 * None of them waits for nomode N4. N4 later deletes the `if`.
+
+## AO0 findings (spike, 2026-12-05)
+
+`notes/p2-spike/SpikeAO.lean` was checked on the VM with `lake env lean` against this branch's build. It
+compiles with no `sorry`. It is not part of the build, and nothing in `auth/`, `Spec/` or any trusted
+file was edited.
+
+### (a) R1: `tokIssued (Γ.au mid) t u ⊢ tokLogD Γ.kv.rlog t u`. **Does not hold from today's invariants.**
+
+**Proved:**
+* `tokLogD γl t u`: a requested prefix `L` (`monoListLbOwn γl L`, with strictly increasing indices) has
+  an `Authenticate` of `u` at some position, with `t = simpleTok pre (index − 1)` and `t` of the simple
+  shape.
+* `tokLogD_agree`: `tokLogD γl t u ∗ tokLogD γl t u' ⊢ ⌜u = u'⌝`. Two lower bounds of the same log are
+  comparable; `simpleTok_idx_inj` gives the same index, hence the same entry, and decoding is a
+  function.
+* So the cross-member agreement the entries need is a pure fact about the log, once tokens are bound
+  there.
+
+**Two facts are missing.** `R1goal` states the target.
+* **M2, the token's provenance.**
+  * `auth.tokAuth` keeps three things per issued token: its `tokIssued` element, its spent right and
+    its shape. Nothing records which log entry issued it.
+  * The right is minted at the `Authenticate` apply (`srvTokRights_next`,
+    `EtcdServer__applyEntryNormal.lean:1884` and 2535–2541, for `simpleTok am.simpleToken (ciEff γ
+    st.k)`) and spent in `tokenSimple_assignToUser` (`TokenSimple.lean:337`). `tokIssued` carries no
+    trace of the entry.
+  * Needed: the spent right, or `tokIssued` itself, carries a persistent provenance fact (the entry and
+    its committed prefix). This edits `auth/Tokens.lean` (`tokAuth`, `tokIssue`), `TokenSimple.lean`
+    (`simpleLk`, `assignToUser`'s spec) and the apply's `Authenticate` branch. It is proof work in
+    `auth/` and `etcdserver/`, with no new trust, but it changes `tokIssued`'s meaning, which reaches
+    spec text (ledger).
+* **M1, the token's index as a function of the log.**
+  * The index a member gives an entry's token is `ciEff γ st.k`. The apply state only bounds it
+    (`InvApply.lean:184`, `stOk`: `eff ≤ ciEff ≤ p`), so in the model two members may give the same
+    entry different indices.
+  * Prefixes are random, and nothing in etcd checks them for uniqueness: `genTokenPrefix` compares a
+    prefix with whole tokens, which never match. So the model alone admits member A's `pre.x` for entry
+    e₁ and member B's `pre.x` for e₂ ≠ e₁, issued to different users. A client presenting A's token to
+    B would then be served as the other user.
+  * The current `*On_dist` posts (`userOk (principalOf cfg)`) therefore claim more than the model
+    justifies.
+  * In Go the index is deterministic. `applyEntryNormal`'s deferred `SetConsistentIndex`
+    (`server.go:1975-1983`) and the hook `getTxPostLockInsideApplyHook` (`server.go:2483-2489`) leave
+    the consistent index at the previous entry's index when the next entry's `Authenticate` reads it
+    (`apply/backend.go:158`). So the axioms are true of etcd, but proving M1 means pinning `ciEff` to
+    `p` at an `Authenticate`, in the apply-state invariant.
+  * Not yet checked: whether every path (conf-change success, v2-only entries, snapshot restore) moves
+    `ci` as `applyEntryNormal` does.
+  * The alternative is a named assumption (the model of `genTokenPrefix` recording prefixes, as
+    `idIssueExt` does for request ids: no prefix is proposed twice in the cluster). That adds trust.
+* **Decision for coordinator-E:** prove M1, which touches the apply state's invariant (the files nomode
+  m3–m6 and the keepfix integration rewrite), or name an assumption.
+
+### (b) The auth-on `Put` entry
+
+**Server side: proved, modulo R1 and a name lemma.** `etcdPutSpecVOn_M`: a caller of the draft entry
+`etcdPutSpecVOn B Γ` meets the member's `etcdPutSpecOnW T E ρ cid mid` (after an update), given:
+* `E.authMode = .on (Γ.au mid)`;
+* `ρ.raft.raft.log = Γ.kv.rlog`;
+* `□ (T -∗ False)`, which is `memberUpOn`'s;
+* the member fact `□ ∀ t u, tokIssued (Γ.au mid) t u -∗ B t u`, which is R1 at `B := tokLogD`;
+* `ρ.kv = Γ.kv`, assumed only for the spike. The real tie is `kvCongr` plus `hist`, and `kvCongr` leaves
+  out `cok`, `hi` and `hist`. Missing: `kvAu1G`/`writeGrantG` congruence lemmas under `kvCongr` plus
+  `hist` (`kvOpAu1_names`'s analogue), about 0.5 day.
+
+Pieces proved along the way:
+* `hdrBoundV_of_T`: the member's `hdrBoundT T (.on γa)` gives the view's binding.
+* `putReplied_stOn`: the member's reply gives the dist post's state facts (`putAns_st`'s argument
+  without the revision bound).
+* The update is converted with `kvAu1G_mono_with` and `writeGrantG_mono_with`.
+
+**Client side: the principal step is proved.** `userOk_of_attempt`: a header bound at the view, on an
+attempt whose token is one of the client's (`attemptTokOk conn (B · user)`'s first case), or with no
+outgoing metadata, gives `userOk (some user) hm.username`. It uses `B`'s agreement and shape, which
+`tokLogD` has. Two gaps keep `KV_PutOn_dist` from being provable **as stated**:
+* **C1 (statement change):** `userClientAt` carries no token fact.
+  * It is `kvClientAt ∗ cfg ↦□ ∗ Token' = []`, and `New_user_dist`'s post dropped `clientTokAt` on
+    purpose ("the contracts read the principal from `cfg`", its docstring). `isNewClient` has no token
+    predicate either (`InvClientNewResult.lean:170`).
+  * So nothing ties the connection's attempts to `cfg`'s user, and no proof can derive `userOk
+    (principalOf cfg)` from the premises.
+  * Proposed fix: `New_user_dist`'s post regains `clientTokAt cl eps (fun t => tokLogD Γ.kv.rlog t
+    cfg.Username')`, and `userClientAt`/`authClientAt`/`leaseUserAt` (and the watch client's) carry it.
+    For `New_user_dist` this strengthens the post; it is provable once the Authenticate entry's success
+    gives `tokLogD`, which needs R1. For the 14 users it adds a premise (weakening), which their callers
+    (`dist/client/*`, `WorkDist`) get from `New`.
+* **C2:** `writeCheckedD` wants one prefix `L` with `srvReqLogLb γR L`, `authHistLb`, `L₀ <+: L`, `userOk`
+  and `grantedAt`. The two in-process sources split these:
+  * the grant told to the update (`writeGrantG … L₀`) has `L₀ <+: L`, `authHistLb` and `grantedAt`, but
+    no lower bound of the requested log at `L`;
+  * the reply's grant (`writeGrantOn`) has a raft-log bound `srvRLogLb (L' ++ [e])` (`pubAfterM`), whose
+    conversion to `srvReqLogLb` needs `srvRaftLogInv` under a fancy update (`srvReqLogLb_of_rlogLb`), and
+    no `L₀`.
+  * Options:
+    * (i) `writeGrantG` gains `monoListLbOwn γk.rlog L`, supplied by the apply at commit. This changes the
+      member spec's vocabulary (ledger) plus proof work in the grant's producers. The client then
+      stashes the told grant in its update's `Q`.
+    * (ii) Drop `srvReqLogLb γR L` from `writeCheckedD` for writes. That is a statement change
+      (weakening), if `grantPut`/`foreign`/`WorkDist` do not use it. Not yet checked.
+  * I'd take (i).
+
+### Revised estimate
+
+| Step | Was | Now | Why |
+|---|---|---|---|
+| AO0 | 1 | done | |
+| AO1 (R1) | 1–1.5 | **M2 1.5–2.5, plus M1 2–4** (or 0.5 with a named assumption) | provenance in `auth/`; `ciEff` pinned in the apply state (nomode/keepfix collision) |
+| C1 (new) | — | 1 (plus the `New` entry) | statement change, plus `New_user_dist` re-proved at `P := tokLogD` |
+| C2 (new) | — | 1–1.5 | `writeGrantG` with the log bound (option (i)) |
+| AO2 | 2–3 | 2.5–3.5 | plus the `kvCongr` name lemmas |
+| rest (AO3, A, O1–O4, S) | 9.5–12 | unchanged | |
+
+**Total about 18–25 session-days** (was 13–16), or about 15–20 with a named assumption in place of M1.
