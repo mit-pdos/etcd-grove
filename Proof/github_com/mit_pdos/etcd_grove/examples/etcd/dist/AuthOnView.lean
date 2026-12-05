@@ -10,8 +10,9 @@ what the auth-on entries of `etcdSvcOn Γ mid` are written in, at the view's nam
   identity (`T := False`): nothing of a member's names.
 - `histAuV`, `adminRepliedV`: `histAu` and `v3rpc.adminReplied` at the view (the requested log `γl` in place of
   the member's `ServerRaftNames`; the member's publication `pubAfterM` dropped).
-- `tokAttV γl u om tok`: what a client knows of an attempt's token (`attemptTokOk_elim` at C1's
-  `tokLogD γl · u`): one bound to `u` by the log, or the context's own (`om`).
+- `userTokP γl P t`, `tokAttV γl P om tok`: C1's token binding in its corrected form (bound to the principal
+  `P = principalOf cfg`'s user; `notes/p2-AO-C1.md` §2, pending OK #84 7440309631), and what a client knows of an
+  attempt's token (`attemptTokOk_elim` at it): one the log binds to `P`'s user, or the context's own (`om`).
 
 The bridges, each taking the member fact it needs as a NAMED hypothesis (never a law over an existentially
 chosen name):
@@ -21,9 +22,9 @@ chosen name):
   `srvRaftLogInv`: the member's committed log converted to the requested one, `srvReqLogLb_of_rlogLb`, so an
   update; and the start's index bound `hc`).
 - **Client side** (view ⊢ `authd`'s posts): `userOk_of_bindV` (from `tokAttV` and `outTokOk`), `histAuV_of_D`,
-  `adminRepliedD_of_V`. They take `userOk P u` for the user `u` the client's tokens are bound to: C1's
-  `userTokAt` binds them to `cfg.Username'`, which is `userOk (principalOf cfg)` unless the client has a user
-  name and an empty password (`notes/p2-AO.md`, "AO2 group 1").
+  `adminRepliedD_of_V`. C1's draft bound a client's tokens to `cfg.Username'`, which is not `principalOf cfg`'s
+  user when the password is empty (`notes/p2-AO.md`, "AO2 group 1"); `tokAttV` is stated at the corrected
+  binding.
 -/
 module
 
@@ -171,15 +172,25 @@ instance userAddRepliedV_persistent (γl : GName) (γk : KVNames) (tok : Option 
     (Q : List auth.AuthState → IProp GF) : Persistent (userAddRepliedV (GF := GF) γl γk tok name Q) := by
   unfold userAddRepliedV; infer_instance
 
-/-- **What a client knows of an attempt's token** (persistent; `attemptTokOk_elim`'s two cases at C1's binding
-`tokLogD γl · u`): one the log binds to `u` (sent with an optional `"Bearer "` prefix), or the context's own
-(of the outgoing metadata `om`, as grpc delivers it). -/
-def tokAttV (γl : GName) (u : GoString) (om : GrpcMd) (tok : Option GoString) : IProp GF :=
-  iprop((∃ t : GoString, ⌜tok = some (strings.trimPrefix t go!"Bearer ")⌝ ∗ □ tokLogD γl t u) ∨
+/-- **C1's token binding, corrected** (`notes/p2-AO-C1.md` §2, pending OK #84 7440309631; persistent): the token
+`t` is bound by the log to the principal `P`'s user (`P = principalOf cfg`: a client with no principal binds no
+token, as it sends none, `client.go:409-413`: no token bundle without both a user name and a password). -/
+def userTokP (γl : GName) (P : Option GoString) (t : GoString) : IProp GF :=
+  iprop(∃ u : GoString, ⌜P = some u⌝ ∗ tokLogD γl t u)
+
+instance userTokP_persistent (γl : GName) (P : Option GoString) (t : GoString) :
+    Persistent (userTokP (GF := GF) γl P t) := by
+  unfold userTokP; infer_instance
+
+/-- **What a client knows of an attempt's token** (persistent; `attemptTokOk_elim`'s two cases at the corrected
+binding `userTokP γl P`): one the log binds to the principal's user (sent with an optional `"Bearer "` prefix),
+or the context's own (of the outgoing metadata `om`, as grpc delivers it). -/
+def tokAttV (γl : GName) (P : Option GoString) (om : GrpcMd) (tok : Option GoString) : IProp GF :=
+  iprop((∃ t : GoString, ⌜tok = some (strings.trimPrefix t go!"Bearer ")⌝ ∗ □ userTokP γl P t) ∨
     ⌜tok = auth.mdTokenOf (metadata.mdNorm om)⌝)
 
-instance tokAttV_persistent (γl : GName) (u : GoString) (om : GrpcMd) (tok : Option GoString) :
-    Persistent (tokAttV (GF := GF) γl u om tok) := by
+instance tokAttV_persistent (γl : GName) (P : Option GoString) (om : GrpcMd) (tok : Option GoString) :
+    Persistent (tokAttV (GF := GF) γl P om tok) := by
   unfold tokAttV; infer_instance
 
 /-! ## Lemmas on the vocabulary -/
@@ -309,15 +320,15 @@ theorem adminReplied_V (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
 /-! ## Client side: the view's facts give `authd`'s -/
 
 /-- **A header bound at the view is the principal's user or the empty one**, for an attempt whose token the
-client knows (`tokAttV`, at a user `u` the principal `P` may be bound to) and a context sending no issued
+client knows (`tokAttV`: bound to the principal `P`'s user) and a context sending no issued
 token (`outTokOk`). -/
-theorem userOk_of_bindV (γl : GName) (P : Option GoString) (u : GoString) (hu : userOk P u)
+theorem userOk_of_bindV (γl : GName) (P : Option GoString)
     (om : GrpcMd) (ho : outTokOk P om) (tok : Option GoString) (hm : apply.HeaderModel) :
-    tokAttV (GF := GF) γl u om tok ∗ hdrBindV γl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
-  unfold tokAttV hdrBindV
+    tokAttV (GF := GF) γl P om tok ∗ hdrBindV γl tok hm ⊢ (⌜userOk P hm.username⌝ : IProp GF) := by
+  unfold tokAttV hdrBindV userTokP
   iintro ⟨Ha, (%h | ⟨%tk, %htk, Hb⟩)⟩
   · ipureintro; exact Or.inl h
-  icases Ha with (⟨%t, %ht, #HL⟩ | %ht)
+  icases Ha with (⟨%t, %ht, %u, %hPu, #HL⟩ | %ht)
   · ihave %Hs := tokShape_of_tokLogD γl t u $$ HL
     rw [auth.tokShape_trimBearer t Hs, htk] at ht
     obtain rfl := Option.some.inj ht
@@ -326,7 +337,7 @@ theorem userOk_of_bindV (γl : GName) (P : Option GoString) (u : GoString) (hu :
       exact absurd Hp Hn.2
     · ihave %Heq := tokLogD_agree γl tk hm.username u $$ [Hb HL]
       · iframe Hb HL
-      ipureintro; rw [Heq]; exact hu
+      ipureintro; right; rw [Heq]; exact hPu
   · rw [htk] at ht
     obtain ⟨-, hns⟩ := mdTokenOf_outTokOk P om ho tk ht.symm
     icases Hb with (%Hn | #Hb)
@@ -337,24 +348,24 @@ theorem userOk_of_bindV (γl : GName) (P : Option GoString) (u : GoString) (hu :
 /-- **The client's history update meets the view's**, at an attempt whose token the client knows: the
 client's update (`authd`'s premise, told `userOk P`) is one told the view's binding. -/
 theorem histAuV_of_D (γR : ServerRaftNames) (γk : KVNames) (hr : γR.raft.log = γk.rlog)
-    (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd) (ho : outTokOk P om)
+    (P : Option GoString) (om : GrpcMd) (ho : outTokOk P om)
     (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    tokAttV γk.rlog u om tok ∗ histAu γR γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
+    tokAttV γk.rlog P om tok ∗ histAu γR γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
       histAuV γk.rlog γk (hdrBindV γk.rlog tok) rq Q := by
   rw [histAu_eq_V, hr]
-  exact histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV γk.rlog P u hu om ho tok hm)
+  exact histAuV_mono_with γk.rlog γk _ _ rq Q _ (fun hm => userOk_of_bindV γk.rlog P om ho tok hm)
 
 /-- **The view's admin reply gives `authd`'s** (`adminRepliedD`), at the member `mid` that served the call. -/
 theorem adminRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (mid : w64) (tok : Option GoString) (rq : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) :
-    servedBy eps Γ mid ∗ tokAttV Γ.kv.rlog u om tok ∗ adminRepliedV Γ.kv.rlog Γ.kv tok rq Q ⊢
+    servedBy eps Γ mid ∗ tokAttV Γ.kv.rlog P om tok ∗ adminRepliedV Γ.kv.rlog Γ.kv tok rq Q ⊢
       adminRepliedD eps Γ γR P rq Q := by
   rw [adminRepliedD_eq eps Γ γR P rq Q true rfl]
   unfold adminRepliedV
   iintro ⟨Hs, #Ha, %hm, %L, %Hd, #HL, #Hq, #Hb⟩
-  ihave %Hu := userOk_of_bindV Γ.kv.rlog P u hu om ho tok hm $$ [Ha Hb]
+  ihave %Hu := userOk_of_bindV Γ.kv.rlog P om ho tok hm $$ [Ha Hb]
   · iframe Ha Hb
   iexists mid, hm, apply.withHeader rq hm, L
   iframe Hs Hq
@@ -364,10 +375,10 @@ theorem adminRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
 
 /-- `adminRepliedD_of_V` for `UserAdd`'s reply. -/
 theorem userAddRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (mid : w64) (tok : Option GoString) (name : GoString)
     (Q : List auth.AuthState → IProp GF) :
-    servedBy eps Γ mid ∗ tokAttV Γ.kv.rlog u om tok ∗ userAddRepliedV Γ.kv.rlog Γ.kv tok name Q ⊢
+    servedBy eps Γ mid ∗ tokAttV Γ.kv.rlog P om tok ∗ userAddRepliedV Γ.kv.rlog Γ.kv tok name Q ⊢
       ∃ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false ∧ um.pwSure⌝ ∗
         adminRepliedD eps Γ γR P (irrUserAdd um) Q := by
   unfold userAddRepliedV
@@ -375,7 +386,7 @@ theorem userAddRepliedD_of_V [NetProtoGS] (eps : List GoString) (Γ : DistView) 
   iexists um
   isplitr
   · ipureintro; exact Hum
-  iapply (adminRepliedD_of_V eps Γ γR hr P u hu om ho mid tok (irrUserAdd um) Q) $$ [Hs Ha Hr]
+  iapply (adminRepliedD_of_V eps Γ γR hr P om ho mid tok (irrUserAdd um) Q) $$ [Hs Ha Hr]
   iframe Hs Ha Hr
 
 end defs

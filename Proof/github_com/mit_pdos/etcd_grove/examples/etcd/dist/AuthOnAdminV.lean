@@ -13,10 +13,9 @@ AuthEnable}` (not yet in `etcdSvc`: AO3), each the member's `v3rpc.etcd…SpecW`
   `R1At` (R1 restated, a member fact owed by M1/M2) and `srvRaftLogInv`. AO3 discharges the update in the
   continuation through the run's post.
 - `…_D` (client): the `authd` axiom's premises (its `histAu` at `userOk P`, `outTokOk P om`, `γR.raft.log =
-  Γ.kv.rlog`) and an attempt's token fact (`tokAttV`, from `attemptTokOk_elim` at C1's `userTokAt`) give the
+  Γ.kv.rlog`) and an attempt's token fact (`tokAttV`, from `attemptTokOk_elim` at C1's corrected `userTokAt`) give the
   entry's precondition, with the continuation that turns the entry's reply, at the member that served it, into
-  the axiom's post (`adminRepliedD`). The user `u` the client's tokens are bound to must be one `P` may be
-  bound to (`hu : userOk P u`; see `AuthOnView`'s header).
+  the axiom's post (`adminRepliedD`).
 -/
 module
 
@@ -241,20 +240,20 @@ def adminPostD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerR
 
 /-- The client's continuation: the view's reply gives the `authd` post at the member that served it. -/
 theorem adminCont_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    tokAttV Γ.kv.rlog u om tok ⊢
+    tokAttV Γ.kv.rlog P om tok ⊢
       (adminRepliedV Γ.kv.rlog Γ.kv tok rq Q -∗ adminPostD eps Γ γR P rq Q) := by
   unfold adminPostD
   iintro #Ha #Hr %mid Hs
-  iapply (adminRepliedD_of_V eps Γ γR hr P u hu om ho mid tok rq Q)
+  iapply (adminRepliedD_of_V eps Γ γR hr P om ho mid tok rq Q)
   iframe Hs Ha Hr
 
 theorem etcdUserAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (md : GrpcMd) (m : UserAddW) (Q : List auth.AuthState → IProp GF)
     (Ψe : GoString → IProp GF) (hl : m.name.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog u om (auth.mdTokenOf md) ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗
         □ (∀ um : apply.UserAddModel, ⌜um.name = m.name ∧ um.noPassword = false⌝ →
           histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserAdd um) Q) ⊢
       etcdUserAddSpecV Γ md m
@@ -270,32 +269,32 @@ theorem etcdUserAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
   · ipureintro; exact hl
   isplitr
   · iintro !> %um %hum
-    iapply (histAuV_of_D γR Γ.kv hr P u hu om ho _ _ Q)
+    iapply (histAuV_of_D γR Γ.kv hr P om ho _ _ Q)
     iframe Ha
     iapply Hau; ipureintro; exact ⟨hum.1, hum.2.1⟩
   iintro #Hr %mid Hs
-  iapply (userAddRepliedD_of_V eps Γ γR hr P u hu om ho mid _ m.name Q)
+  iapply (userAddRepliedD_of_V eps Γ γR hr P om ho mid _ m.name Q)
   iframe Hs Ha Hr
 
 /-- The four admin entries of one request: their client step. -/
 theorem adminSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
-    tokAttV Γ.kv.rlog u om tok ∗ histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
+    tokAttV Γ.kv.rlog P om tok ∗ histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) rq Q ⊢
       histAuV Γ.kv.rlog Γ.kv (hdrBindV Γ.kv.rlog tok) rq Q ∗
         (adminRepliedV Γ.kv.rlog Γ.kv tok rq Q -∗ adminPostD eps Γ γR P rq Q) := by
   iintro ⟨#Ha, #Hau⟩
   isplitl []
-  · iapply (histAuV_of_D γR Γ.kv hr P u hu om ho tok rq Q)
+  · iapply (histAuV_of_D γR Γ.kv hr P om ho tok rq Q)
     iframe Ha Hau
-  iapply (adminCont_D eps Γ γR hr P u hu om ho tok rq Q)
+  iapply (adminCont_D eps Γ γR hr P om ho tok rq Q)
   iexact Ha
 
 theorem etcdUserGrantRoleSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (md : GrpcMd) (ur : GoString × GoString) (Q : List auth.AuthState → IProp GF)
     (Ψe : GoString → IProp GF) (hl : ur.1.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog u om (auth.mdTokenOf md) ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗
         histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrUserGrantRole ur.1 ur.2) Q ⊢
       etcdUserGrantRoleSpecV Γ md ur
         (fun _ => adminPostD eps Γ γR P (irrUserGrantRole ur.1 ur.2) Q) Ψe := by
@@ -306,14 +305,14 @@ theorem etcdUserGrantRoleSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistVi
   iexists Q
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_D eps Γ γR hr P u hu om ho _ _ Q)
+  iapply (adminSpecV_D eps Γ γR hr P om ho _ _ Q)
   iframe Ha Hau
 
 theorem etcdRoleAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (md : GrpcMd) (name : GoString) (Q : List auth.AuthState → IProp GF)
     (Ψe : GoString → IProp GF) (hl : name.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog u om (auth.mdTokenOf md) ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗
         histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) (irrRoleAdd name) Q ⊢
       etcdRoleAddSpecV Γ md name (fun _ => adminPostD eps Γ γR P (irrRoleAdd name) Q) Ψe := by
   unfold etcdRoleAddSpecV
@@ -323,14 +322,14 @@ theorem etcdRoleAddSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (�
   iexists Q
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_D eps Γ γR hr P u hu om ho _ _ Q)
+  iapply (adminSpecV_D eps Γ γR hr P om ho _ _ Q)
   iframe Ha Hau
 
 theorem etcdRoleGrantPermissionSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView)
-    (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString)
-    (hu : userOk P u) (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd) (nw : GoString × auth.PermW)
+    (γR : ServerRaftNames) (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString)
+    (om : GrpcMd) (ho : outTokOk P om) (md : GrpcMd) (nw : GoString × auth.PermW)
     (Q : List auth.AuthState → IProp GF) (Ψe : GoString → IProp GF) (hl : nw.1.length ≤ backend.maxKeySize) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog u om (auth.mdTokenOf md) ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗
         histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝))
           (irrRoleGrantPermission nw.1 (some nw.2)) Q ⊢
       etcdRoleGrantPermissionSpecV Γ md nw
@@ -342,13 +341,13 @@ theorem etcdRoleGrantPermissionSpecV_D [NetProtoGS] (eps : List GoString) (Γ : 
   iexists Q
   isplitr
   · ipureintro; exact hl
-  iapply (adminSpecV_D eps Γ γR hr P u hu om ho _ _ Q)
+  iapply (adminSpecV_D eps Γ γR hr P om ho _ _ Q)
   iframe Ha Hau
 
 theorem etcdAuthEnableSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
-    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (u : GoString) (hu : userOk P u) (om : GrpcMd)
+    (hr : γR.raft.log = Γ.kv.rlog) (P : Option GoString) (om : GrpcMd)
     (ho : outTokOk P om) (md : GrpcMd) (Q : List auth.AuthState → IProp GF) (Ψe : GoString → IProp GF) :
-    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog u om (auth.mdTokenOf md) ∗
+    (□ ∀ d, Ψe d) ∗ tokAttV Γ.kv.rlog P om (auth.mdTokenOf md) ∗
         histAu γR Γ.kv (fun hm => iprop(⌜userOk P hm.username⌝)) irrAuthEnable Q ⊢
       etcdAuthEnableSpecV Γ md () (fun _ => adminPostD eps Γ γR P irrAuthEnable Q) Ψe := by
   unfold etcdAuthEnableSpecV
@@ -356,7 +355,7 @@ theorem etcdAuthEnableSpecV_D [NetProtoGS] (eps : List GoString) (Γ : DistView)
   isplitr
   · iexact HΨe
   iexists Q
-  iapply (adminSpecV_D eps Γ γR hr P u hu om ho _ _ Q)
+  iapply (adminSpecV_D eps Γ γR hr P om ho _ _ Q)
   iframe Ha Hau
 
 end entries

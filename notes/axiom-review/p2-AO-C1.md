@@ -57,6 +57,10 @@
    * Survives through that tie, with no premise. **Fix 2:** the docstring states it.
 7. **The anonymous client** (`P := False`). With no user or password there is no bundle and no token, so
    `False` holds of every token it sends: there is none. True.
+   * (AO2 group 1, 2026-12-05) The no-principal arm of the corrected `userTokAt` (`principalOf cfg = none`:
+     an empty user name *or* an empty password) rests on this attack's fact. There is no bundle without both
+     a user name and a password (`client/v3/client.go:409-413`), so such a client sends no token
+     (`notes/p2-AO-C1.md` §2, "Correction", pending OK 7440309631).
 8. **Proving a panicking program safe.**
    * The token never reaches program values.
    * `tokLogD` needs a `monoListLbOwn` of the committed log, which a client cannot forge.

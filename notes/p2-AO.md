@@ -459,7 +459,8 @@ No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
   * `histAuV`: `histAu`'s text at a log name (`histAu_eq_V` by `rfl`);
   * `adminRepliedV`, `userAddRepliedV`: the member's reply at the view, with `pubAfterM` dropped;
   * `R1At γa γl`: R1 restated, as a persistent proposition;
-  * `tokAttV γl u om tok`: `attemptTokOk_elim`'s two cases at C1's binding.
+  * `userTokP`, `tokAttV γl P om tok`: C1's binding in its corrected form, and `attemptTokOk_elim`'s two
+    cases at it.
 
   Its bridges:
   * server side: `hdrBindV_of_T`, `authHistAuT_of_V`, `adminReplied_V`. The last needs an update, because
@@ -485,8 +486,8 @@ No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
     * `R1At (Γ.au mid) Γ.kv.rlog`: M1 + M2, waiting on the N3 lead.
     * `srvRaftLogInv ρ.raft`: the member's.
 * **Client side:**
-  * `tokAttV` comes from C1's `userTokAt` through `attemptTokOk_elim`; C1 is not in Lean yet.
-  * `hu : userOk P u`, for the user `u` the client's tokens are bound to. See the finding below.
+  * `tokAttV` comes from C1's `userTokAt` (corrected form, below) through `attemptTokOk_elim`; C1 is not in
+    Lean yet.
 * **The update in the member's continuation** (`Φ ↦ |={⊤}=> Φ`). AO3 needs a `grpcRunOkMd` lemma that
   absorbs a `|={⊤}=>` in the method's post. The alternative is to state the entries' replies over a lower
   bound of raft's committed log. That would put a member's name in the entry, so it was rejected.
@@ -505,4 +506,10 @@ No `Spec/` or trusted text was edited, and no `sorry` or axiom was added.
 * Such a client sends no token in Go: `New` authenticates only when both are non-empty. So the fix is to
   strengthen the predicate, which keeps `New_user_dist`'s post true:
   `userTokAt := clientTokAt cl eps (fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)`.
-* This changes C1's OK'd text (`notes/p2-AO-C1.md` §1, §2), so it is reported for a decision, not applied.
+* This changes C1's OK'd text (`notes/p2-AO-C1.md` §1, §2), so it was reported for a decision, not applied.
+  It was asked of coordinator-E (#84 7440309631). The corrected text is recorded in `notes/p2-AO-C1.md` §2,
+  "Correction", pending that OK.
+* In the meantime the `_D` lemmas are stated at the corrected form, so they need no redoing:
+  * `userTokP γl P t := ∃ u, ⌜P = some u⌝ ∗ tokLogD γl t u`;
+  * `tokAttV γl P om tok`, at `userTokP`;
+  * `u` and `hu` are gone.

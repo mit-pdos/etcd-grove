@@ -184,6 +184,32 @@ becomes (review fixes 1 and 2):
 The proof of this post (replacing the axiom) needs R1 at every member, so it waits on M1/M2. Until
 then `New_user_dist` stays an interim axiom with the stronger post.
 
+### Correction: bind to the principal (pending OK 7440309631)
+
+AO2 group 1 found that §1's `userTokAt` is too weak for the readers by one case (`notes/p2-AO.md`, "AO2 group 1").
+* It binds a client's tokens to `cfg.Username'`, but the readers need `userOk (principalOf cfg) hm.username`.
+* `principalOf cfg` is `none` when the password is empty. So a client with a user name and an empty password
+  could, by `userTokAt`, carry a token bound to that name, and `userOk none Username'` is false.
+
+Corrected text (asked of coordinator-E, #84 7440309631; **pending OK 7440309631**):
+
+```lean
+def userTokAt (cl : Loc) (eps : List GoString) (Γ : DistView)
+    (cfg : go_etcd_io.etcd.client.v3.Config) : IProp GF :=
+  clientTokAt cl eps (fun t => ∃ u, ⌜principalOf cfg = some u⌝ ∗ tokLogD Γ.kv.rlog t u)
+```
+
+* **Still true of etcd.**
+  * A client with a principal (both user name and password non-empty) has `principalOf cfg = some
+    cfg.Username'`, the user `getToken` authenticates. Its tokens are bound as before.
+  * A client without one sends no token: `New` creates the token bundle only when both are non-empty
+    (`client/v3/client.go:409-413`). That is the review's attack 7 (`notes/axiom-review/p2-AO-C1.md`). So the
+    predicate holds of every token it sends, because there is none (`clientTokAt_mono` from `False`, as
+    before).
+* **`New_user_dist`'s post above** is unchanged in text: it names `userTokAt`, whose definition this corrects.
+* **In Lean:** the `_D` lemmas are already stated at this form. In `dist/AuthOnView.lean`, `userTokP γl P t`
+  is the predicate at `P := principalOf cfg`, and `tokAttV` is `attemptTokOk_elim`'s two cases at it.
+
 ## 3. The client predicates (weakenings for the readers: they gain a premise)
 
 `AuthViewDist.lean`, before:
