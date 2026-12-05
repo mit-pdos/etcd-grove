@@ -183,6 +183,117 @@ theorem ResponseHeader.PbModelSize.wp_proof
       iapply Hrf
       ipureintro; exact Hc.2
 
+
+set_option maxHeartbeats 40000000 in
+/-- `specLent`: the uncached walk of `wp_proof`, over the lent fields; the store keeps the invariant by
+`pbCacheSt_store_lent` (the flag, if set, froze cells that agree with the lent ones: `hdrFieldsQ_cells`). -/
+theorem ResponseHeader.PbModelSize.wp_proofLent
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG)) :
+    ResponseHeader.PbModelSize.specLent (GF := GF) (hG := hG) := by
+  intro l c dqI dqR
+  wp_start as Hlent
+  iunfold hdrLent at Hlent
+  icases Hlent with ⟨%Hl, Hf, #Hpb, %Huf⟩
+  iunfold hdrFieldsQ at Hf
+  icases Hf with ⟨H1, H2, H3, H4, H5⟩
+  ihave #Hpb' := Hpb
+  iunfold pbMsg at Hpb'
+  icases Hpb' with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  wp_auto; simp only [decide_eq_false Hl]; wp_auto
+  -- the size, field by field
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨x1, x2, x3, x4, x5, u⟩
+  simp only at Huf Hul ⊢
+  wp_if_destruct
+  all_goals (try wp_apply wp_SizeVarint)
+  all_goals (try wp_auto)
+  all_goals wp_if_destruct
+  all_goals (try wp_apply wp_SizeVarint)
+  all_goals (try wp_auto)
+  all_goals wp_if_destruct
+  all_goals (try wp_apply wp_SizeVarint)
+  all_goals (try wp_auto)
+  all_goals wp_if_destruct
+  all_goals (try wp_apply wp_SizeVarint)
+  all_goals (try wp_auto)
+  all_goals wp_if_destruct
+  all_goals (try wp_apply wp_SizeVarint)
+  all_goals (try wp_auto)
+  all_goals
+    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    have key : hdrSize rc < 2 ^ 63 → sint.Z M = hdrSize rc := by
+      intro hsz
+      subst hM hrc
+      try clear Hif
+      have hw0 : (W64 0 : w64) = 0 := rfl
+      simp only [hdrSize, varSize] at hsz ⊢
+      try simp only [hw0] at *
+      try simp only [ite_true, ite_false, ↓reduceIte] at hsz ⊢
+      all_goals first
+        | (by_cases hx1 : x1 = 0 <;> simp only [hx1, ite_true, ite_false] at hsz ⊢)
+        | skip
+      all_goals first
+        | (by_cases hx2 : x2 = 0 <;> simp only [hx2, ite_true, ite_false] at hsz ⊢)
+        | skip
+      all_goals first
+        | (by_cases hx3 : x3 = 0 <;> simp only [hx3, ite_true, ite_false] at hsz ⊢)
+        | skip
+      all_goals first
+        | (by_cases hx4 : x4 = 0 <;> simp only [hx4, ite_true, ite_false] at hsz ⊢)
+        | skip
+      all_goals first
+        | (by_cases hx5 : x5 = 0 <;> simp only [hx5, ite_true, ite_false] at hsz ⊢)
+        | skip
+      all_goals (try (exfalso; contradiction))
+      all_goals
+        rw [models_lab.pbcodec.w64OfNat us.len u.length hul]
+        try generalize varintSize (uint.nat x1) = C1 at hsz ⊢
+        try generalize varintSize (uint.nat x2) = C2 at hsz ⊢
+        try generalize varintSize (uint.nat x3) = C3 at hsz ⊢
+        try generalize varintSize (uint.nat x4) = C4 at hsz ⊢
+        try generalize varintSize (uint.nat x5) = C5 at hsz ⊢
+        try rw [show (0 : w64) = W64 0 from rfl]
+        simp only [W64, ← BitVec.ofInt_add]
+        rw [← W64, models_lab.pbcodec.sintW64 _ (by omega) (by omega)]
+        omega
+    subst hrc
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iinv Hinv with >Hi Hclose
+    icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Ho⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+    iintro Hclose2
+    inext
+    iexists sc'
+    iframe Hsc
+    iintro Hsc
+    imod Hclose2 with -
+    imod pbCacheSt_store_lent etcdserverpb.ResponseHeader l _ γ sc' o' _ _
+        (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+          (key hsz)) _ _ (hdrFieldsQ_cells l dqI dqR _)
+        $$ Ho [H1 H2 H3 H4 H5] with ⟨Hf, %o'', Ho⟩
+    · iunfold hdrFieldsQ; iframe H1 H2 H3 H4 H5
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st', _, o''; iframe
+    imodintro
+    wp_auto
+    iapply HΦ
+    isplitr
+    · ipureintro
+      exact key
+    · iunfold hdrLent
+      iframe Hf Hpb
+      isplitr
+      · ipureintro; exact Hl
+      · ipureintro; exact Huf
+
 end proof
 
 end EtcdGrove

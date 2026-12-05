@@ -14,6 +14,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbDeleteRangeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbReplyLent
 
 @[expose] public section
 
@@ -51,6 +52,16 @@ abbrev DeleteRangeResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, delRangeRespOwnP l c sc' ph ss ps ∗
       ⌜delRangeRespSize c < 2 ^ 63 → sint.Z n = delRangeRespSize c ∧ sc' = cacheStore (delRangeRespSize c)⌝ ∗
       (⌜delRangeRespSize c < 2 ^ 63⌝ -∗ delRangeRespSubFresh ph ps c) }}
+
+/-- **On a reply whose header is lent** (`delRangeRespLent`; #81 s8r, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen). -/
+abbrev DeleteRangeResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (c : DelRangeRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ delRangeRespLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.DeleteRangeResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜delRangeRespSize c < 2 ^ 63 → sint.Z n = delRangeRespSize c⌝ ∗ delRangeRespLent l dqI dqR c }}
 
 end spec
 

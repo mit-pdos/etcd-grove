@@ -134,7 +134,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     wp_auto
     wp_apply HTTL as %tt -
     iapply wp_fupd
-    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen⟩
+    wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hh, Hhf, Hrev, Hnx, Hlbh, %Hlen, -⟩
     ipersist ID
     ipersist TTL
     ipersist Error

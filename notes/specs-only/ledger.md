@@ -16302,6 +16302,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
+
+## 2026-12-05 — `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg` (R-W D3, F1's fix; #81 s8r2)
+
+- **Spec** (proved, `Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__newHeader.lean`). Callers: the
+  backend applier's methods that set `resp.Header = a.newHeader()` (the admin and auth methods, `Authenticate`,
+  `LeaseGrant`, `LeaseRevoke`, `LeaseCheckpoint`, `AuthStatus`, `AuthSteps`). No axiom names it. SpecPlan: no counterpart.
+- **Defect.** Too weak a post for F1's fix: `newHeader` returns a fresh `&pb.ResponseHeader{…}` literal, but its post
+  keeps only the four ids (`apply.hdrFields h`) and `Revision`, dropping the literal's `state`, `sizeCache` and
+  `unknownFields` cells. Without them no reply carrying this header can lend `proto.Size` what it writes
+  (`txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`'s new `sizeOk`, coordinator-E #81 7430111726): neither the
+  lent view (`hdrLent`) nor the frozen one (`hdrRoC`) can be built.
+- **Evidence.** `apply/apply.go`'s `newHeader` (a composite literal, `unknownFields` nil);
+  `notes/axiom-review/warn-request-size-frame.md` (F1, the Authenticate and lease rows); PRODUCERS.md §3 D3.
+- **Change.** The post gains `∗ pbMsg etcdserverpb.ResponseHeader h []` (the literal's hidden cells in protobuf's
+  invariant, allocated by `pbMsg_alloc`; unknown fields nil, `ufWire_nil`), as its last conjunct. A stronger post of a
+  proved spec: no caller loses anything (the callers' patterns end in `-`, but `LeaseGrant`'s and `LeaseRevoke`'s, which
+  drop it explicitly until D7 uses it). **Placement differs from D3's text** (which put it inside `apply.hdrFields`):
+  `hdrFields` is also `txn.respHdrOwn`'s body (named by the trusted `proto.Size.spec`) and is unfolded at 13 sites;
+  the witness is the header's, not the ids', and its consumers (`hdrLent`, `hdrRoC`) hold it beside the ids. Same
+  meaning for `newHeader`'s callers; `hdrFields` and `respHdrOwn` unchanged (so no axiom's meaning changes here).
+- **Decision.** Within D1-D11 (coordinator-E #81 7429556514); the placement is a proof-internal choice, reported to the lead.
 ## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
 
 - **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc

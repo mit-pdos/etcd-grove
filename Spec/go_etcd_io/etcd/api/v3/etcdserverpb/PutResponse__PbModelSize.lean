@@ -14,6 +14,7 @@ Lean-first.
 module
 
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbPutResponseLent
 
 @[expose] public section
 
@@ -50,6 +51,16 @@ abbrev PutResponse.PbModelSize.specOwned : Prop :=
   {{ (n : w64), RET #n; ∃ sc' : w32, putRespOwnP l c sc' ph pk ∗
       ⌜putRespSize c < 2 ^ 63 → sint.Z n = putRespSize c ∧ sc' = cacheStore (putRespSize c)⌝ ∗
       (⌜putRespSize c < 2 ^ 63⌝ -∗ putRespSubFresh ph pk c) }}
+
+/-- **On a reply whose header is lent** (`putRespLent`; #81 s8r, W-b, coordinator-E #81 7430111726):
+the uncached call (`proto.Size`'s) returns the size when it fits an `int`, the reply given back. It stores
+the caches without setting their flags (the header is not frozen), so it gives no `putRespFresh`. -/
+abbrev PutResponse.PbModelSize.specHdrLent : Prop :=
+  ∀ (l : Loc) (c : PutRespC) (dqI dqR : DFrac),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ putRespLent (GF := GF) l dqI dqR c }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.PutResponse.ty @!! go!"PbModelSize"))
+      (Val #false))
+  {{ (n : w64), RET #n; ⌜putRespSize c < 2 ^ 63 → sint.Z n = putRespSize c⌝ ∗ putRespLent l dqI dqR c }}
 
 end spec
 
