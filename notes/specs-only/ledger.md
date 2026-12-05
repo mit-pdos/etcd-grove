@@ -16606,3 +16606,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the callers' statements are unchanged, their proofs drop the new pure fact). `NewPeerHandler_dist.wp_proofG` takes
   `RaftHandler.spec` in place of `specReg`, which is deleted.
 - **Decision.** Proof-internal (the #85 lead, brief of h38), 2026-12-05.
+## 2026-12-05 — items (1) and (3) of the h37 entry, applied: `NewPeerHandler_dist.spec`'s premises; the downgrade and `/version` routes at their need under a later (#85 h39; coordinator-E #85 7432141209)
+
+- **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (statement of the interim axiom `NewPeerHandler_dist.wp_proof`);
+  `EtcdServer.DowngradeEnabledHandler.spec`, `downgradeEnabledHandler.ServeHTTP.spec` (proved, linked);
+  `etcdhttp.versionHandler.specRaft` (statement of the approved interim axiom `versionHandler.wp_proofRaft`);
+  `etcdhttp.versionHandler.spec` (proved over `StorageVersion.spec`, not linked). SpecPlan: no counterpart.
+- **Defect.** Items (1) and (3) of the h37 entry above (`NewPeerHandler_dist.wp_proofG`): the statement lacks the
+  thread bound, `srvLevels` and `dirHostsDistinct γn.dir`; the downgrade and version routes' needs can only be lent
+  under a later. For `versionHandler.spec` (not in the h37 entry): `versionHandler.specRaft_of_spec`, the check that
+  the axiom claims no more than the proved spec, needs the proved spec at the same need under a later (a handler
+  triple at `X` does not give one at `▷ X` without a step lemma no library has).
+- **Evidence.** As the h37 entry; the addendum of `notes/axiom-review/peer-routes-s6.md` (2026-12-05, branch
+  `axiom/peer-routes-s6-later` `3d6aafdf1c`): T1 with the per-request resource under a later survives.
+- **Change.** (1) `NewPeerHandler_dist.spec` gains, in front, `∀ [ThreadBoundLe GF (2 ^ 29)]`, `srvLevels (GF := GF) →`,
+  and after the quantifiers `dirHostsDistinct γn.dir →` (not the GODEBUG premise: still S4). `specG` becomes
+  `net.http.godebugHttpmuxgo121 ≠ go!"1" → NewPeerHandler_dist.spec`. Callers (`MainLogger.wp_proof`,
+  `MainLogger.wp_runC`, which gains `[ThreadBoundLe GF (2 ^ 28)]` and `srvLevels`, and through it `member_crash_boot`)
+  supply the dist line's `ThreadBoundLe GF (2 ^ 28)` (`ThreadBoundLe.pow_succ`), `srvLevels` (`Serve_dist`'s) and
+  `(dirD_ok Hwf).2.1`. (3) `DowngradeEnabledHandler.spec`'s handler and `downgradeEnabledHandler.ServeHTTP.spec`'s
+  precondition at `▷ srvReadReader s γr` (the latter's post keeps `srvReadReader s γr`); `versionHandler.specRaft` at
+  `iprop(▷ (srvBemuReader sp ∗ mvccReaders γ 1))`; `versionHandler.spec` at `▷ srvBemuReader sp` (its proof strips
+  the later at the call's first step, by a later credit). `DowngradeEnabledHandler.specLater` and
+  `versionHandler.specRaftLater` (`PeerLend.lean`) deleted; `verRouteOk_of_spec` takes `rsLends Rs (▷ srvBemuReader sp)`.
+- **Decision.** OK: coordinator-E, #85 7432141209 ((1), the axiom statement in (3) exactly as above), 2026-12-05; the
+  proved specs' restatement proof-internal (the #85 lead's brief of h39).
