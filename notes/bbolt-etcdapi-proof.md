@@ -80,6 +80,44 @@ unknown outcomes, and the model takes any unknown outcome. This is lintest's `Li
 operations and to operations that never took effect. The lemma `linearizable_dec` carries it to `histOf ops`
 through `dec`.
 
+## W1 as built (2026-12-05, helper H1)
+
+Files: `Proof/.../examples/bbolt/etcdapi/{LinTheory,ModelDefs}.lean` (defs tier, both fully proved, no
+`sorry`), and the twenty spec texts `Spec/.../examples/bbolt/etcdapi/<fn>.lean` (no proofs yet: they go to
+review first). What changed from the plan above, and why:
+
+- **`LinTheory.lean` is generic and imports only porcupine's `Theory`**: `LinWitness M known h L` over any
+  model and any test `known`, with `LinWitness.linearizable` (given that the model allows every operation
+  whose outcome is unknown); `viaDec dec M` (a model read through a decoder), `DecAgrees`,
+  `linearizable_viaDec`; `decOfList`/`decOfList_spec`. `ModelDefs.lean` imports it and specializes:
+  `bboltM dec start := viaDec dec (bboltM' start)`, `bboltM'_unknown`, `bboltM'_linearizable`. The witness
+  conditions are the note's, with `never` stated of every operation with an unknown outcome, logged or not
+  (an unknown one that is logged still needs its return after every later call).
+- **The decoder is proved to exist, not left**: `ioRep_agree` (two recorded operations with equal Go values
+  have equal contents: `Txn`/`Outcome` values are injective, from the translation's field projections, and
+  the discarded slice points-to agree, recursively through `Result`, `Bkt`, `Pair`) and
+  `decOfHist_ok ops abs : ([∗list] o;a ∈ ops;abs, ioRep o.Input' o.Output' a) ⊢ ⌜∀ k o a, ops[k]? = some o →
+  abs[k]? = some a → decOfHist ops abs (opvOf o) = some a⌝`. `ioOk i o` of `etcdapiS dec start` is
+  `∃ a, ⌜dec (i, o) = some a⌝ ∗ ioRep i o a`.
+- **Fractions**: the result and transaction predicates (`pairsOwn`, `dumpOwn`, `resOwn`, `resultsOwn`,
+  `txnOwn`, `outOwn`) take a `DFrac` (fresh results `DFrac.own 1`, recorded ones `DFrac.discard`; the
+  comparisons take any). The state predicate is `stateOwn dq l D` (the outer map at `dq`, every bucket map
+  `↦$□`), `stateRep := stateOwn DFrac.discard`: `copyState`'s and `stateOf`'s fresh maps are `stateOwn (own 1)`
+  until persisted, with no second predicate. `bktRep` is not a separate definition (a bucket is `l ↦$□ m`).
+- **No size bound**: Perennial's `append` takes no length premise (`wp_slice_append`), and `len` of a map
+  gives `size < 2^63` itself (`wp_map_len_lt`); no state, `rep` or `ioOk` carries a bound.
+- **The pure functions are stated as what they compute**: `rangeA` (no `End`: the entry of `Key`; else the
+  sorted entries in `[Key, End)`, the first `Limit` if not 0) and `upToA` (the entries up to `Key` if it is a
+  key, else all) are filters of `bktEnts`, not Go's loops; `dumpA` sorts `D.toList` by name as `bktEnts` sorts
+  a bucket; `stateOfA` folds (a later name or key wins, as Go's map stores); `fnv1a` is FNV-1a over bytes;
+  `runTxnA` runs `runOpsA` (structural recursion).
+- **The specs' posts** (all functional): `writes`: `writesA k`; `copyState`/`copyBucket`: an owned copy
+  (`c ↦$ M`); `sortStrings`: a sorted (`Pairwise ¬ b < a`) permutation, in place; `pairs`: `bktEnts b`;
+  `dump`: `dumpA D`; `stateOf`: `stateOwn (own 1) l (stateOfA d)`; `rangeOf`/`upTo`: `rangeA`/`upToA`;
+  `apply`/`runTxn`: `stateRep` of the new state and fresh results; `samePairs`/`sameDump`/`sameResult`/
+  `sameResults`: `r = decide (x = y)`; `sameBucket`/`sameState`: `r = true ↔ x = y`; `hashString`:
+  `fnv1a s`; `hashState`: any `w64`; `modelFrom`: `∀ dec, isModel (etcdapiS dec D) m`.
+
 ## Later stages
 
 W2 to W4 follow `notes/bbolt-netscw-proof-plan.md` §2:
