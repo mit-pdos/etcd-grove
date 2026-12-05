@@ -90,7 +90,13 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- cores' form"), and the server `Link`'s `wp_bootstrapRestartContract : bootstrap.specRestartContract` (this axiom's
 -- statement, `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT`/`RecoverT`) proves it over the
 -- `links_pending` entries (`notes/bootstrap-restart-s5.md`, "Remaining: B1"): once they are proved, the axiom goes and
--- `etcd_restart_safe_single_process` takes the linked theorem. **Nothing purged** (B4-R gap 3(a), 2026-12-05;
+-- `etcd_restart_safe_single_process` takes the linked theorem.
+-- (#88 B9, 2026-12-05, coordinator-E's OK #88 7437441933) The backend's `isBolt` in the post now holds, under
+-- `metalock`, the committed version's synced mark (`metaR`'s `syncedB B C.txid`): exactly what the proved `bolt.Open`
+-- mints, and true of the translated bbolt fork only by its F1 fix (`upamanyus/bbolt@9084601`: `writeMeta` holds
+-- `metalock` across the meta's `fdatasync`) and `Open`'s sync of the whole file before mapping it (c5a6065/2f6fcff:
+-- a restart after a kill between a meta write and its sync). A pin bump that drops either breaks a bbolt proof, not
+-- this axiom silently. Review: `notes/axiom-review/bootstrap-synced.md` (survives) **Nothing purged** (B4-R gap 3(a), 2026-12-05;
 -- coordinator-E #50 7437778064): the pre's files and the post's reopened WAL (`walReopened`, `walHistH`) also say
 -- `d.pur = 0`, the post's from the pre's. This is true with `MaxWALFiles = 0`, which every covered deployment sets
 -- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`

@@ -1,0 +1,28 @@
+regIs            body identical
+idTok            body identical
+pkIs             body identical
+rcvLb            body identical
+rcvSnapG         body identical
+wsSentLb         body identical
+classResFrom     body identical
+watchClassFrom   body identical
+streamAuxIs      body identical
+ansTok           body identical
+upAtW            body identical
+cancelQ          body identical
+watchUp          body identical
+rcvSnap          body identical
+pkWritten        body identical
+evsSentOk        body identical
+mvccOk           body identical
+createdAfter     body identical
+watchAuthed      body identical
+ctrlWatcher      body identical
+ctrlOk           body identical
+watchDn          body identical
+watchStreamSpec  body identical
+watchAuthedT     body identical up to the TLS parameter
+ctrlWatcherT     body identical up to the TLS parameter
+ctrlOkT          body identical up to the TLS parameter
+watchDnT         body identical up to the TLS parameter
+watchStreamSpecT body identical up to the TLS parameter
