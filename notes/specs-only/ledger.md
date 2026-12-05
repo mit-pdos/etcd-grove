@@ -73,7 +73,8 @@ One entry per defect, newest first, in this format:
     (`isKeyBackendG_of_backend`, `storeBackendT_of_backend`, `storeBackend_of_backend`, Results'
     `mvcc_backend_bridge`, `mvcc_storeBackend_of_backend`) take it too.
 - **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in the first form; withdrawn for the redesign
-  (#85 7432896581), pending the repost and an independent `axiom` review.
+  (#85 7432896581); OK in this form, #85 7433277688, after the repost (7433258848) and an independent `axiom`
+  review (SOUND on its four questions: no axiom produces an `isKeyBackendG` or states a bit `true`).
 
 ## 2026-12-05: `treeIndex.Keep.spec` requires `c ≤ rev`, `0 ≤ rev` and `rev < len`, which `store.hashByRev` cannot give at a peer's revision (backend-model predicate stage)
 
