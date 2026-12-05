@@ -18542,3 +18542,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `bkRowK_next_ren` read `(is, Ds)` from `srvBkRow_renamed`/`_open1`'s existential; the rows' creator allocates `γs` by
   `srvSnapPending_alloc` (with `srvLive_alloc`).
 - **Decision.** (A), etcd-grove-03 #50 7441459898.
+
+## 2026-12-05 — the take at the lent update's opening: `cmtKc_take` returns `bStopped`, `cmtKc_untake` for the abort (B4-R R4 step 4, item 4's groundwork; no spec, no trusted text)
+
+- **Spec.** `cmtKc_take` (`Proof/.../storage/backend/InvNew.lean`, defs; no users before). New: `cmtKc_untake`,
+  `dbFileDurC_excl` (same file). SpecPlan: none. Trusted text: none.
+- **Defect.** Item 4's plan took the old backend's file and payload at the rename's *commit*; but `osAUnc`'s accessor
+  (`osAUncPre`) hands `notCrashed` back at the opening, so the commit branch holds no `notCrashed`, which `cmtKc_take`
+  needs (it refutes the commit invariant's crashed side). So the lent update takes at the opening and, on an abort,
+  puts the file and payload back to recover `token B.γt` for the `.stopped` row.
+- **Change (before → after).**
+  - `cmtKc_take`'s post: `|={E}=> notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` → `|={E}=> notCrashed ∗ bStopped γ ∗
+    ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (the stopped side's persistent mark, for the untake).
+  - New `cmtKc_untake γ P W Pk i0 KB IC gic γt E Dl Dn (hE : ↑cmtN ⊆ E) (hfs : ∃ c, theFs GF = some c) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢ |={E}=> token γt`
+    (no `notCrashed`: on the crashed side the content goes back on the stopped side).
+  - New `dbFileDurC_excl i0 D1 D2 (hfs : ∃ c, theFs GF = some c) : dbFileDurC i0 D1 ∗ dbFileDurC i0 D2 ⊢ False`.
+- **Decision.** Within (A)'s and step 4's scope (etcd-grove-03 #50 7441459898, 7440876005); for 03's review with the
+  stop below.
+- **Build and reach ((A) and the take, 2026-12-05).** Full VM build: exit 1, failing only in `CrashImageKRFHolds.lean`
+  (worker-b57933be's; lines 338, 352: `B.is`/`B.Ds` gone; 418, 424: `srvBkRow_renamed`/`_open1`'s new existential).
+  With a trial patch of those lines (not committed; texts in `notes/etcd-crash-b4r-r4.md` START HERE) the full build is
+  green, 73961 jobs, exit 0, and `tcb-report --check` matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202);
+  bounds ok (379). Fresh scan, all 10196 roots, `nomention SrvRowsB srvBkRowT srvBkRowP srvRowsT srvRowsP
+  srvSnapPending srvSnapShot srvBkRow_renamed srvBkRow_open1 srvBkRow_renameStep srvBkRow_renameStepS cmtKc_take
+  cmtKc_untake dbFileDurC_excl srvKeepRF`: no axiom mentions any of them (no polarity to report).

@@ -202,7 +202,46 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, step 4 (a) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7440876005).**
+**START HERE (2026-12-05, step 4 (A) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7441459898).**
+- **Done (ledger "(A): the snapshot file's identity as a one-shot agreement …"):** `SrvRowsB`'s `is`/`Ds` replaced by
+  `γs`; `srvSnapPending γs` (whole `dghostVar` at `none : Option (Ino × Data)`) and `srvSnapShot γs is Ds` (discarded
+  `some (is, Ds)`), with `srvSnapPending_alloc`, `srvSnap_shoot`, `srvSnapShot_agree`, `srvSnapPending_shot`
+  (`InvCrashImage.lean`). The `.settled`/`.open0`/`.stopped` T arms hold `srvSnapPending B.γs` (no law reads it:
+  `srvBkRow_settled`/`_open0`/`_stopped` unchanged); `.renamed j`'s T arm and `.open1 j`'s T and P arms read
+  `∃ is Ds, srvSnapShot B.γs is Ds ∗ …`; `srvBkRow_renamed`/`_open1` return `∃ is Ds, srvSnapShot B.γs is Ds ∗ <row at is
+  Ds> ∗ …`; `srvBkRow_renameStep(S)` take `srvSnapPending B.γs` and explicit `is Ds`, and give `srvSnapShot B.γs is Ds`.
+- **Done (ledger "the take at the lent update's opening …"):** `osAUncPre` hands `notCrashed` back at the opening, so
+  the commit branch has none and cannot run `cmtKc_take`: the lent update must take at the opening and, on an abort, put
+  back. `cmtKc_take` now also returns `bStopped γ`; new `cmtKc_untake` (file and payload back, `token γt` out, no
+  `notCrashed`) and `dbFileDurC_excl` (`InvNew.lean`).
+- **For worker-b57933be (`CrashImageKRFHolds.lean`):** `bkRowK_next`'s `.renamed`/`.open1` cases and `bkRowK_next_ren`
+  read `(is, Ds)` from the laws' existential; `srvBkRow_shared` is unaffected (the arms keep their conjunct counts). The
+  rows' creator allocates `γs` (`srvSnapPending_alloc`). Tested (full build green with it, not committed):
+  `bkRowK_next_ren` gains `(is : Ino) (Ds : Data)` after `(j : w64)`, and `B.is j B.Ds` becomes `is j Ds` in its
+  `bkRenRow …` premise and its `bkRenRow_crash …` call; in `bkRowK_next`, `.renamed j`: `icases Hrow with ⟨%is, %Ds, -,
+  Hrow, -, Hv⟩` and `bkRowK_next_ren L L' V' Q γ B B.γr1 j is Ds R' tt Dx hDx`; `.open1 j`: `icases Hrow with ⟨%is, %Ds,
+  -, Hrow, Hv⟩` and `bkRowK_next_rec L L' V' Q hQ γ B B.γr1 is Ds R' tt Dx hDx`.
+- **STOPPED on a design question (for 03): which directory the lent update's `db` claim is in.** `renStep`'s update
+  receives `osNames j' (.only [bt]) l2 h'` with `j'` universally quantified (it is `nameAtFQ`'s existential inside code's
+  `bPathQ γ dst c2`, which `os.Rename`'s proof unfolds), while the `.stopped` row holds `osNames B.J (.only [db]) ½ h`.
+  To join the two halves (the AU's `α` needs `fracPlus l2 (some ½)` of one claim) the update must know `j' = B.J`, and
+  nothing it receives says so (`osNames_agree` needs the same `j`; the update gets no path fact about `j'`; the rows'
+  `srvSpineRow` is a durable spine, with no agreement law against `osPathS`). The same holds at `renamed → open1`
+  (`newFileM`'s crash update over `db`'s claim). Candidates: (J1) name the destination directory: `bPathQ`/`nameAtFQ` gain
+  the directory inode (`bPathQJ γ dst c2 J`, `bPathQ = ∃ J, bPathQJ … J`), `renStep`'s update gets `⌜j' = J⌝`;
+  `os.Rename.spec`, `OpenSnapshotBackend.spec`, `rsbRecPreM` generalized in place (plain callers destructure); code
+  instantiates `J := B.J`, known when the claim was split at `.open0`. (J2) The update receives a persistent path fact of
+  `j'` from `os.Rename`'s proof, with a new file-extension law tying it to the rows' durable spine. (J3) a ghost tie
+  minted at the `.open0` split between code's half and the rows' half. (J1) looks least invasive (no new
+  file-extension law, the same shape as (a)).
+- **Then (after the decision):** item 3 (`metaIdxOf B.Dn = c` from the caller's `View` at the old backend's data,
+  `metaIdxOf Ds = j` by `metaIdxOf_encMeta`: both part of the `.recover` wiring, no standalone statement), item 4 (the
+  lent `renStep` instance: at the opening, open `srvFilesLent` at `.stopped` (`notCrashed` in and out), `cmtKc_take` with
+  code's `cmtInvKc γo`/`recClosed γo` and the row's `token B.γt`; abort: `cmtKc_untake`, close at `.stopped`; commit:
+  `nameCrash_rename`, `srvBkRow_renameStepS` (shooting `γs`, retiring `B.γr`), close at `.renamed j`; `Qr is` the
+  code-held witness at `.renamed j` with `srvSnapShot B.γs is Ds`), the `renamed → open1` step, then `.kept`/`.recover`.
+
+**Earlier START HERE (2026-12-05, step 4 (a) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7440876005).**
 - **Done (ledger "(a): the moved file through `renStep`'s update …"):** `os.Rename.wp_proof` is a proof (not an axiom);
   no axiom mentions `renStep`, `os.Rename.spec`, `fileAtQ`, `fileAtI`, `OpenSnapshotBackend.spec`, `rsbRecPreM`
   (`DBFilePath`'s axiom is over `nameAtFQH`, untouched). `renStep src dst γ s1 s2 F Qr` (the update gets `F is`),

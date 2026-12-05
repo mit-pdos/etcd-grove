@@ -286,7 +286,7 @@ theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (
     (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
     (hE : (↑cmtN : CoPset) ⊆ E) :
     cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
-      |={E}=> notCrashed ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn := by
+      |={E}=> notCrashed ∗ bStopped γ ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn := by
   iintro ⟨#Hinv, #Hrc, Htok, Hnc⟩
   iunfold cmtInvKc at Hinv
   icases Hinv with ⟨-, -, -, -, #Hinv⟩
@@ -318,9 +318,82 @@ theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (
     iright
     iexact Htok
   imodintro
-  iframe Hnc
+  iframe Hnc Hst
   iexists Dl, Dn
   iframe Hfd HK
+
+/-- (B4-R R4 step 4, 2026-12-05) Two settled crash-mode files at one inode: impossible, the file system present (each
+holds the inode's whole meta). -/
+theorem dbFileDurC_excl (i0 : Fs.Ino) (D1 D2 : Data) (hfs : ∃ c, theFs GF = some c) :
+    dbFileDurC (GF := GF) i0 D1 ∗ dbFileDurC i0 D2 ⊢ False := by
+  obtain ⟨⟨S, ok, has, ne⟩, hc⟩ := hfs
+  letI := S; letI := ok; letI := has
+  unfold dbFileDurC
+  simp only [onFs_some hc]
+  unfold bbolt.fileHoldsMDurC
+  iintro ⟨⟨%m1, %bs1, H1, -⟩, ⟨%m2, %bs2, H2, -⟩⟩
+  unfold Fs.osMeta
+  icases Fs.gElem_valid_2 _ _ _ _ _ _ _ $$ H1 H2 with %hv
+  exfalso
+  have := DFrac.valid_own_op hv.1
+  simp at this
+
+/-- (B4-R R4 step 4, 2026-12-05) **The take undone** (the lent rename's abort): `notCrashed` reaches the lent update only at
+its opening (`osAUncPre` hands it back there), so the update takes at the opening (`cmtKc_take`) and, on an abort, puts
+the file and payload back, recovering the token. The witness refutes the running side and the stopped side before
+`Close`, the file system present (the row's `⌜∃ c, theFs GF = some c⌝`) the closed side still holding the file
+(`dbFileDurC_excl`); on the crashed side (`crashed ∗ token γt`), the content goes back on the stopped side (`bStopped γ`,
+`cmtKc_take`'s output). No `notCrashed` needed. -/
+theorem cmtKc_untake (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (Dl Dn : Data)
+    (hE : (↑cmtN : CoPset) ⊆ E) (hfs : ∃ c, theFs GF = some c) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bStopped γ ∗ recClosed γ ∗ dbFileDurC i0 Dn ∗ KB Dl Dn ⊢
+      |={E}=> token γt := by
+  iintro ⟨#Hinv, #Hst, #Hrc, Hfd, HK⟩
+  iunfold cmtInvKc at Hinv
+  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  iinv Hinv with Hb Hclose <;> try exact hE
+  icases Hb with (Hb | ⟨-, >Ht⟩)
+  rotate_left
+  · imod Hclose $$ [Hfd HK] with -
+    · inext
+      ileft
+      iunfold cmtBodyK
+      iright
+      iframe Hst
+      iright
+      iframe Hrc
+      ileft
+      iexists Dl, Dn
+      iframe Hfd HK
+    imodintro
+    iexact Ht
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl', -, -, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTokF_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl', %Dn', -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTok_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl', %Dn', >Hfd', -⟩ | >Ht)
+  · iexfalso
+    iapply dbFileDurC_excl i0 Dn Dn' hfs
+    iframe Hfd Hfd'
+  imod Hclose $$ [Hfd HK] with -
+  · inext
+    ileft
+    iunfold cmtBodyK
+    iright
+    iframe Hst
+    iright
+    iframe Hrc
+    ileft
+    iexists Dl, Dn
+    iframe Hfd HK
+  imodintro
+  iexact Ht
 
 open Fs in
 /-- (B4-R N1, 2026-12-05) **The directory's side of the claim on the name `path` = `d/b`** (`nameAtF` without
