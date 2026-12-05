@@ -68,7 +68,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **The storage-version monitor's resources but its write budget** (see the file header): a
 reader slot of `s.bemu` at the current backend's ghost variable `E.γbe`, and one of `s.lgMu`. -/
 def srvSVRes (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvBemuReaderAt s E.γbe ∗ srvLgReader s)
+  iprop(srvBemuReaderAt s E.γbe E.γlv ∗ srvLgReader s)
 
 end defs
 

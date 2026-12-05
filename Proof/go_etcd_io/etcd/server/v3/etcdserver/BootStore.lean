@@ -89,7 +89,8 @@ ghost variable `γbe`, over fresh data: the budget (`srvWTPool` at every environ
 `γbe`, its counter at `0`, its register empty, its stock of `bk`'s `N` write-back tokens), the store's
 storage at the empty history (`mvccStorageFor`), and the client's rest: the backend and its stop
 channels, its hook at `nil`, the tracked buckets' half, the reader pool with its shares, the auth
-store's share of the slots, the constructors' half of the open token, the apply thread's read token
+store's share of the slots, (2026-12-05, `bemu`'s live share) a second pool share for `s.bemu`'s
+readers (`bemuP`), the constructors' half of the open token, the apply thread's read token
 (a counted slot the open gave back, with its share), and five write-back tokens for the
 construction's own writes; (2026-11-29, the meta-read fix) and the apply thread's meta reader's
 slot: the second counted slot the open gives back (until then dropped) with the pool's share that
@@ -114,7 +115,7 @@ theorem boot_storage
       backend.isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
       backend.isStopChans bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
-      backend.bkRPool bk.γB bk.P bk.be ∗
+      backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
@@ -165,10 +166,10 @@ theorem boot_storage
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D $$ Hrest
-  ihave ⟨HbkP, HoX⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  ihave ⟨HbkP, HoX, HoB⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
   iexists γp
-  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok Ho Hw5
+  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HoB HnRA HnTok Ho Hw5
   isplitr
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
@@ -199,7 +200,7 @@ theorem boot_storageR
       backend.isBackend bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
       backend.isStopChans bk.γB bk.P (mvcc.api.mvccW bk.gx) (Pk bk.γB) bk.be ∗
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
-      backend.bkRPool bk.γB bk.P bk.be ∗
+      backend.bkRPool bk.γB bk.P bk.be ∗ backend.bOpen bk.γB backend.rdOpen ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
@@ -247,10 +248,10 @@ theorem boot_storageR
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D $$ Hrest
-  ihave ⟨HbkP, HoX⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  ihave ⟨HbkP, HoX, HoB⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
   iexists γp
-  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok Ho Hw5
+  iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HoB HnRA HnTok Ho Hw5
   isplitr
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]

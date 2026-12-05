@@ -171,7 +171,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        rnWalTokA γw (srvRAddr s) q ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
-       srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
+       srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
        srvCfgAddr s ↦□ cfg ∗ zapLoggerOk cfg.Logger' ∗ structFieldRef EtcdServer go!"snapshotter" s ↦□ ss ∗
        structFieldRef EtcdServer go!"beHooks" s ↦□ hk ∗
        snap.isSnapshotter ss (config.snapDirOf cfg.DataDir') ∗
@@ -428,7 +428,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave Hnop1 : backend.bOpen (GF := GF) d'.γB 1 $$ [Hnop HnCls]
   · iunfold backend.bOpen; iframe Hnop HnCls
   icases (backend.bOpen_one_pool d'.γB).1 $$ Hnop1 with ⟨HnOh, HnOp, HnOs⟩
-  ihave ⟨HnPl, HnOX⟩ := backend.bkRPool_intro d'.γB d.P d'.be $$ [$HnPool $HnOp]
+  ihave ⟨HnPl, HnOX, HnOB⟩ := backend.bkRPool_intro d'.γB d.P d'.be $$ [$HnPool $HnOp]
   -- (strict M1) the counted stock's open shares: the store's `rdStockN - 2`, and two for the
   -- server's long-lived readers (the apply thread's, the storage-version monitor's)
   icases (rdStock_split2 (backend.bOpen (GF := GF) d'.γB backend.rdOpen)).1 $$ HnOs
@@ -809,7 +809,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   wp_apply (lc := 2) hInfo $$ []
   · iexact Hlgz
   -- `oldbe := s.be; s.be = newbe` under `bemu`'s write side (`srv_be_swap`)
-  imod (lc_fupd_elim_later (E := ⊤) (P := bemuP s E.γbe 1)) $$ Hlc1 Hbm with Hbm
+  imod (lc_fupd_elim_later (E := ⊤) (P := bemuP s E.γbe E.γlv 1)) $$ Hlc1 Hbm with Hbm
   ihave #HnRO : srvBeRO (GF := GF) d' $$ []
   · iunfold srvBeRO; iexists d'.gx, _; rw [hP']
     isplitr
@@ -817,8 +817,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     isplitr
     · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
     iexact HnPool
-  imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM Hlc2
-    with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, Hbeback⟩
+  imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM HnOB Hlc2
+    with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, HoOB, HlvF, Hbeback⟩
   (try wp_auto)
   icases Hbeback $$ Hbefull with ⟨Hbm, HbeA, HγbeA⟩
   wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbm] as Hbr
@@ -984,8 +984,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
   subst Bo
   ihave HoMeta := applyMeta_share γ _ d.γB hBo1 hBo2 $$ Hmo
-  ihave HoPl := backend.bkRPool_shares d.γB d.P d.be $$ [HoPl HoMeta]
-  · iframe HoPl HoMeta
+  ihave HoPl := backend.bkRPool_shares d.γB d.P d.be $$ [HoPl HoMeta HoOB]
+  · iframe HoPl HoMeta HoOB
   icases HoPl with ⟨-, HoPs⟩
   ihave HoO1 : backend.bOpen (GF := GF) d.γB 1 $$ [HoOh HoPs HoRest HoS1 HoS2]
   · iapply (backend.bOpen_one_pool d.γB).2
