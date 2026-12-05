@@ -17523,6 +17523,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Addendum (same day).** The first start's no-save row too: `walNoSaveD` (`etcdserver/SrvKeep.lean`) gains `d.pur = 0`
   (a blank WAL `Create` wrote; a crash gives `min _ 0 = 0`, `walHistH_crash_blank`), so that `walAreaBlankA_intro`
   finds `walFilesR`'s `pur = 0` (the VM build of `f7ea666822` reached it only after `BootLeft`).
+- **Reach into axioms** (land self-check, #8, 2026-12-05). `walHistH` is in the posts of the bootstrap axioms (`bootstrap.wp_proof_dist`, `wp_proofOne`, `wp_proofUnserved`, `wp_proofRestart`, through `bootOk`/`bootOkR`): their posts now also say `d.pur = 0`, so they claim more. Why it is true of Go is the evidence above (only a purge raises `pur`; the server never purges, `MaxWALFiles = 0`). `walFilesRC`/`walAreaUnnamedA` are in `bootResLeftD`, the precondition of `bootstrap.wp_proof_dist`, which this narrows. Recorded in that axiom's docstring and `notes/audit.md`.
 
 ## 2026-12-05 — a new generation's WAL marks start raised: `walCrashWal`/`walInv_crash` at `raiseM s'` (B4-R gap 3(b); OK'd, etcd-grove-03 #50 7435433612, the invariant's owner fd2397cc #50 7435437060)
 
@@ -17594,6 +17595,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `memberFirstCrashF0_law_holds` and theorem A (`etcdBootCOff_holds`): one premise fewer.
 - **Decision.** OK: etcd-grove-03 (#50 7436806235: "a stronger post of a proved spec, generalized in place"; (b): "OK.
   That's our row"; (c): (i)). The leftover forms' change is posted to 03 (#50 7436932394).
+- **Also `wal.Create.specFresh`** (`Spec/.../wal/CreateFresh.lean`): the same post, `walCleanI dir i` in both committed arms (proved by `wal.Create.wp_specFresh`).
+- **Reach into an axiom.** `walAreaBlankA`/`walAreaUnnamedA` are in `wal.bootResLeftD`, the precondition of the axiom `bootstrap.wp_proof_dist`: the token in place of the wand narrows its precondition (the trusted claim is weaker); recorded in its docstring and `notes/audit.md` (land self-check, #8, 2026-12-05).
 ## 2026-12-05 — `schema.membershipBackend.MustReadMembersFromBackend.spec` takes the members buckets' table entries and `rbNoClaim` (mrm-noax; decided, coordinator-E #50 7433436655)
 
 - **Spec.** `schema.membershipBackend.MustReadMembersFromBackend.spec`
@@ -17625,3 +17628,66 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
+
+## 2026-12-05 — B4's spec changes, recorded retroactively: the first start over leftovers (B4, 2026-12-04; land self-check, #8 7437529031)
+
+- **Spec.**
+  - `bootstrap.specDist` (`Spec/.../etcdserver/bootstrapDist.lean`, the axiom `bootstrap.wp_proof_dist`'s): pre
+    `wal.bootRes cfg` → `wal.bootResLeftD cfg`.
+  - `NewServer.crashAware_dist.law` (`Spec/.../dist/NewServerDistCanonical.lean`, theorem A's hypothesis `hNS`, not an
+    axiom): the fresh arm's pre `wal.bootResK cfg` → `wal.bootResLeftK cfg` (fresh, blank or unnamed WAL, with
+    `dataAreaLeftK`); `walAreaFreshK` drops `walAbsent a.dir` (the slot's `walNoSaveF` holds it); new
+    `wal.bootResK_bootResLeftK`.
+  - `bbolt.initLeft` (`Spec/go_etcd_io/bbolt/ApiInitLeft.lean`, new, `@[no_expose]`): the vocabulary of `dbLeft`.
+  - `boltCrashRec_crash_one`, `boltCrashRec_crash` (`Spec/go_etcd_io/bbolt/ApiCrash.lean`, proved theorems): at any
+    `tt` of `crashRest` (was `false`).
+
+  SpecPlan: no counterpart.
+- **Defect.** `bootstrap`'s precondition asked for fresh areas, which a crash inside a first start does not leave. So
+  the first start's crash law had no next boot (B4, `notes/etcd-crash-b4.md`).
+- **Evidence.**
+  - `notes/etcd-crash-b4-trusted.md` §2-§4: the Go reading.
+  - `notes/axiom-review/b4-bootstrap-dist-three-case.md`: a fresh axiom review.
+  - `examples/osfs/semantics/walcrash`, measured on configuration C (`notes/axiom-review/b4-walcrash/results.md`).
+- **Change.**
+  - `bootstrap.specDist`: the pre widens (`wal.bootRes ⊢ wal.bootResLeftD`, `wal.bootRes_bootResLeftD`), so the
+    trusted claim is stronger. It is interim until #85 proves the first-start path. `bootstrap.specDist_of_spec` is
+    dropped.
+  - `hNS`: its pre covers more states, so theorem A rests on a stronger hypothesis.
+  - `ApiCrash`: generalized; `tt = false` is the old statement.
+- **Decision.**
+  - The widening: Frans (2026-12-04, as stated by etcd-grove-03, #50 7399175165) and Upamanyu via coordinator-E (#50
+    7400862173).
+  - The third case (`walAreaUnnamedA`, S17): Frans, and coordinator-E on conditions (#50 7416967665). The conditions
+    are met: Go tests, a fresh review, and the docstring and audit row.
+  - `snapLeft`'s no-directory conjunct (S7): coordinator-E (#50 7410146978).
+
+  All are recorded in `notes/audit.md` and the axiom's docstring.
+
+## 2026-12-05 — the crash-mode backend open's name claim goes through the update (B4-R route R / N1; land self-check, #8 7437529031)
+
+- **Spec.**
+  - `bbolt.Open.specC` (`Spec/go_etcd_io/bbolt/Open.lean`, proved by `Open.wp_proofC`).
+  - The backend chain: `storage.OpenBackend.spec`, `backend.New.spec`, `backend.newBackend.spec`,
+    `storage.newBackend.spec` (all proved).
+  - `os.OpenFile.specCreateS`/`specCreateSnc` (`Spec/os/OpenFileS.lean`, proved; the model in `TrustedCode/os.lean` is
+    unchanged).
+
+  SpecPlan: no counterpart.
+- **Defect.** Between the caller's lending and bbolt's commit, the crash-mode open held the name's claim
+  `osNames j (.only [b]) 1 h` in its own frame. A crash there found neither the claim nor the record (B4-R §R3', N1).
+- **Change.**
+  - `Open.specC`: the claim moves into the atomic update,
+    `AU <{ osNames … ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅ <{ ∀∀ γ, … ∗ boltCrashRec γ i D D ∗ osNames …, COMM Q γ }>`,
+    at the smaller mask `⊤ \ N \ osN \ osShN`. The post no longer returns the claim; it comes back through the commit.
+  - The backend chain: `newFileM … Qc md` becomes `newFileM … Qc P W Pk md`.
+    - In crash mode, the update holds the claim and commits with `bkRecAt`, the record's handoff invariant. The open
+      gives back only the directory's side, `nameDirF`.
+    - In plain mode, `bPath` moves into `openOutM`/`newOutM`, which is equivalent.
+  - `os.OpenFile.specCreateS`/`Snc`: `(q r qc : Qp)` becomes `(qo : Option Qp) (r qc : Qp)`. `qo = some q` is the old
+    spec; `qo = none` creates over an existing file with only `osLogLb h.next`. This is a generalization.
+
+  All are proved specs, restructured or generalized; no trusted text changes.
+- **Decision.** No separate decision is recorded: these changes are part of B4-R's route R design
+  (`notes/etcd-crash-b4r.md` §R3', agent B4R-3). etcd-grove-03 OK'd landing them with B4-R's base (#50 7437563977).
+  This entry was written at landing, for the land self-check.
