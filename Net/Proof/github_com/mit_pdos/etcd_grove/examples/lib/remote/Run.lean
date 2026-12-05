@@ -88,60 +88,68 @@ theorem Run.wp_proof
       (budUnits (Gg := hG.goose_globalGS) (addrL.getD c default) readTries) (sint.nat ops))
     (fun _ => budUnits_calls _ readTries _)) $$ Hbud
   rw [Hal.1]
-  wp_apply wp_perclientRun (EtcdGrove.linkv.PSet St J) S m _ gen clock (fun x => iprop(∃ i, ⌜x = R.iv i⌝))
+  -- the generator's fact, the same for every client
+  ihave #HgenId : EtcdGrove.perclient.genSpecId gen (fun _ x => iprop(∃ i, ⌜x = R.iv i⌝)) $$ [Hgen]
+  · iunfold EtcdGrove.perclient.genSpecId
+    iunfold genSpec at Hgen
+    iexact Hgen
+  wp_apply wp_perclientRun (EtcdGrove.linkv.PSet St J) S m _ gen clock
+    (fun _ x => iprop(∃ i, ⌜x = R.iv i⌝))
     (pendLib S γ) (fun c => budUnits (Gg := hG.goose_globalGS) (addrL.getD c default) readTries)
-    clockVal (W64 0) (R.Eop ∪ ↑pendN) ↑(nroot.@"remoteClock") addrs.len ops tmo
-    HlE (mask_ndot_ne' nroot "lintest" "remoteClock" (by decide)) Hal.2 H31 Hops Hmul $$ [Hlib Ht0 Hbud]
+    clockVal (W64 0) (R.Eop ∪ ↑pendN) ↑(nroot.@"remoteClock") addrs.len ops tmo $$ [Hlib Ht0 Hbud]
   · iframe
     iframe #
-    unfold EtcdGrove.perclient.applySpecId
-    iintro %id %x
-    imodintro
-    iintro %Φ' ⟨%Hid, ⟨%i, %Hx⟩, Htt, HP⟩ HAU
-    subst Hx
-    wp_auto_lc 1
-    simp only [Hid, and_self, ↓reduceIte]
-    have hlt : (sint.Z id).toNat < addrL.length := by
-      have e : sint.nat addrs.len = (sint.Z addrs.len).toNat := rfl
-      omega
-    obtain ⟨a, ha⟩ : ∃ a, addrL[(sint.Z id).toNat]? = some a := ⟨_, List.getElem?_eq_getElem hlt⟩
-    ihave #Ha := BigSepL.bigSepL_lookup
-      (Φ := fun _ a => remoteAddr (Gg := hG.goose_globalGS) R a) ha $$ Hra
-    wp_apply wp_load_slice_index addrs (sint.Z id) addrL DFrac.discard a Hid.1 $$ [Haddrs] as -
-    · iframe Haddrs
-      ipureintro
-      exact ha
-    ihave Hch := pend_choice (Gg := hG.goose_globalGS) R HpE S HS Hinj γ i
-      (fun o => iprop(∀ o', (⌜∀ s, S.M.step s (R.iv i, o') = S.M.step s (R.iv i, o)⌝ ∗
-        S.ioOk (R.iv i) o' ∗ threadTok) -∗ Φ' #o')) $$ Hpend Hlc1 [HAU]
-    · inext
-      unfold linAU
-      iexact HAU
-    have hga : addrL.getD (sint.nat id) default = a := by
-      simp only [List.getD_eq_getElem?_getD]
-      rw [show sint.nat id = (sint.Z id).toNat from rfl, ha]
-      rfl
-    rw [hga]
-    wp_apply wp_Do R a i _ _ cd d $$ [Hch HP] as %v Hv
-    · iframe #
-      iframe Hch HP
-      cases hw : R.B.isWrite (R.mi i)
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        iapply readNoop (Gg := hG.goose_globalGS) R HpE S γ i hw
-        iexact Hpend
-      · simp only [↓reduceIte]
-        itrivial
-    icases Hv with (⟨%o, %Hvo, HK⟩ | ⟨%Hvu, HK⟩)
-    · iapply HK
-      iframe Htt
-      isplit
-      · ipureintro; intro s; rw [Hvo]
-      · rw [Hvo]; iapply HS.ioOk_ok
-    · iapply HK
-      iframe Htt
-      isplit
-      · ipureintro; intro s; rw [Hvu]
-      · rw [Hvu]; iapply HS.ioOk_err
+    isplitr
+    · unfold EtcdGrove.perclient.applySpecId
+      iintro %id %x
+      imodintro
+      iintro %Φ' ⟨%Hid, ⟨%i, %Hx⟩, Htt, HP⟩ HAU
+      subst Hx
+      wp_auto_lc 1
+      simp only [Hid, and_self, ↓reduceIte]
+      have hlt : (sint.Z id).toNat < addrL.length := by
+        have e : sint.nat addrs.len = (sint.Z addrs.len).toNat := rfl
+        omega
+      obtain ⟨a, ha⟩ : ∃ a, addrL[(sint.Z id).toNat]? = some a := ⟨_, List.getElem?_eq_getElem hlt⟩
+      ihave #Ha := BigSepL.bigSepL_lookup
+        (Φ := fun _ a => remoteAddr (Gg := hG.goose_globalGS) R a) ha $$ Hra
+      wp_apply wp_load_slice_index addrs (sint.Z id) addrL DFrac.discard a Hid.1 $$ [Haddrs] as -
+      · iframe Haddrs
+        ipureintro
+        exact ha
+      ihave Hch := pend_choice (Gg := hG.goose_globalGS) R HpE S HS Hinj γ i
+        (fun o => iprop(∀ o', (⌜∀ s, S.M.step s (R.iv i, o') = S.M.step s (R.iv i, o)⌝ ∗
+          S.ioOk (R.iv i) o' ∗ threadTok) -∗ Φ' #o')) $$ Hpend Hlc1 [HAU]
+      · inext
+        unfold linAU
+        iexact HAU
+      have hga : addrL.getD (sint.nat id) default = a := by
+        simp only [List.getD_eq_getElem?_getD]
+        rw [show sint.nat id = (sint.Z id).toNat from rfl, ha]
+        rfl
+      rw [hga]
+      wp_apply wp_Do R a i _ _ cd d $$ [Hch HP] as %v Hv
+      · iframe #
+        iframe Hch HP
+        cases hw : R.B.isWrite (R.mi i)
+        · simp only [Bool.false_eq_true, ↓reduceIte]
+          iapply readNoop (Gg := hG.goose_globalGS) R HpE S γ i hw
+          iexact Hpend
+        · simp only [↓reduceIte]
+          itrivial
+      icases Hv with (⟨%o, %Hvo, HK⟩ | ⟨%Hvu, HK⟩)
+      · iapply HK
+        iframe Htt
+        isplit
+        · ipureintro; intro s; rw [Hvo]
+        · rw [Hvo]; iapply HS.ioOk_ok
+      · iapply HK
+        iframe Htt
+        isplit
+        · ipureintro; intro s; rw [Hvu]
+        · rw [Hvu]; iapply HS.ioOk_err
+    ipureintro
+    exact ⟨HlE, mask_ndot_ne' nroot "lintest" "remoteClock" (by decide), Hal.2, H31, Hops, Hmul⟩
   iintro %r %Hr
   wp_auto
   iapply HΦ

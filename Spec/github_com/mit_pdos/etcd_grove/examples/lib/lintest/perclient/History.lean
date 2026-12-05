@@ -1,0 +1,53 @@
+/- Lean-first (no Rocq counterpart).
+
+`perclient.History(apply, gen, clock, clients, ops)` (perclient.go): `perclient.Run`'s clients
+(`Spec/.../lib/lintest/perclient/Run.lean`, whose premises these are), without porcupine's check:
+it returns their trace, every operation of a client `0 ≤ id < clients`, with the generator's fact
+`inOk id` on its input (`genSpecId`), what porcupine's check needs of it (`opsIoOk`, `HistOk`), and
+`clients * ops` operations in all, whose history is linearizable against the model.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Defs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace perclient
+
+open Iris Iris.BI github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory lintest
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions]
+
+/-- See the file header. -/
+abbrev History.spec : Prop :=
+  ∀ (σ : Type) (S : ModelSpec GF σ) (apply gen clock : GoFunc)
+    (inOk : w64 → GoInterface → IProp GF) (libState : σ → IProp GF) (P : Nat → IProp GF)
+    (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset) (clients ops : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
+      applySpecId S inOk libState Eapp clients P apply ∗ genSpecId gen inOk ∗
+      clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 ∗
+      ([∗list] c ∈ List.range (sint.nat clients), calls (P c) (sint.nat ops)) ∗
+      ⌜(↑lintestN : CoPset) ⊆ ⊤ \ Eapp ∧ (↑lintestN : CoPset) ⊆ ⊤ \ Eclk ∧ 0 ≤ sint.Z clients ∧
+        sint.Z clients < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧ sint.Z clients * sint.Z ops < 2 ^ 60⌝ }}
+    (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.History))
+      (Val #apply)) (Val #gen)) (Val #clock)) (Val #clients)) (Val #ops))
+  {{ (sl : GoSlice) (hs : List Operation), RET #sl;
+      sl ↦* hs ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ opsIoOk S hs ∗
+      ([∗list] o ∈ hs, □ inOk o.ClientId' o.Input') ∗
+      ⌜HistOk hs ∧ Linearizable S.M (histOf hs) ∧ (hs.length : Int) = sint.Z clients * sint.Z ops ∧
+        ∀ o ∈ hs, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < sint.Z clients⌝ }}
+
+end spec
+
+end perclient
+end EtcdGrove
+end Perennial

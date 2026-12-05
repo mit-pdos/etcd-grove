@@ -46,7 +46,7 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       "%Hok" ∷ ⌜ClientOk id hc Lc⌝ ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ (Lc.length : Int) = sint.Z i ∧
         (sint.Z i = 0 ∨ sint.Z i ≤ sint.Z ops)⌝ ∗
-      "#Hio" ∷ opsIoOk S hc : IProp GF) $$ [i history Hnil Hcap Htok Htt Hcalls]
+      "#Hio" ∷ opsIoOk S hc ∗ "#Hins" ∷ ([∗list] o ∈ hc, □ inOk id o.Input') : IProp GF) $$ [i history Hnil Hcap Htok Htt Hcalls]
   · iexists W64 0, slice.nil, [], [], lr
     rw [show sint.nat ops - sint.nat (W64 0) = sint.nat ops by
       rw [show sint.nat (W64 0) = 0 from rfl, Nat.sub_zero]]
@@ -60,6 +60,9 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     · ipureintro; exact ⟨rfl, fun j o p h => by simp at h⟩
     isplitr
     · ipureintro; simp
+    isplitr
+    · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+      iempintro
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
     iempintro
   wp_for HI
@@ -68,7 +71,7 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     rw [show sint.nat ops - sint.nat i = (sint.nat ops - sint.nat (i + W64 1)) + 1 by
       have := Hi.1; word, calls_succ]
     icases Hcalls with ⟨HP, Hcalls⟩
-    iunfold genSpec at Hgen
+    iunfold genSpecId at Hgen
     wp_apply (lc := 1) Hgen as %input #Hin
     · ipureintro; exact Hid
     wp_apply (lc := 2) wp_clock_read S.M libState clockVal Eclk n γ clock (sint.nat id) (Lc, lr')
@@ -100,6 +103,9 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       simp only [List.length_append, List.length_singleton, Hi1]
       omega
     unfold opsIoOk
+    isplitr
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe # ∗
     iapply BigSepL.bigSepL_snoc.2
     iframe # ∗
   · have Hge : ¬ sint.Z i < sint.Z ops := by simpa [intoVal_eq_iff] using Hif

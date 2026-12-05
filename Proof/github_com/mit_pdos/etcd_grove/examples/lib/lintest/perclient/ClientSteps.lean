@@ -37,12 +37,12 @@ variable [sem : go.Semantics]
 variable {σ : Type}
 
 /-- Client `id`'s library operation under the invariant (see the file header). -/
-theorem wp_apply_commit_id (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+theorem wp_apply_commit_id (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF)
     (libState : σ → IProp GF) (P : Nat → IProp GF)
     (clockVal : w64 → IProp GF) (Eapp : CoPset) (n : Nat) (γ : GName) (apply : GoFunc)
     (clients id : w64) (c : Nat) (v : ClientV) (i : GoInterface)
     (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eapp) (Hid : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z clients) :
-    {{ applySpecId S inOk libState Eapp clients P apply ∗ inOk i ∗ threadTok ∗ P (sint.nat id) ∗
+    {{ applySpecId S inOk libState Eapp clients P apply ∗ inOk id i ∗ threadTok ∗ P (sint.nat id) ∗
         inv lintestN (linInv S.M libState clockVal n γ) ∗ £ 1 ∗ £ 1 ∗ clientTok γ c v }}
       (App (App (Val #apply) (Val #id)) (Val #i))
     {{ (o : GoInterface) (t : w64), RET #o; clientTok γ c (v.1 ++ [((i, o), t)], v.2) ∗

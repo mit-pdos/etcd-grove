@@ -3,7 +3,8 @@
 `perclient.runClient(id, ops, gen, apply, clock)` (perclient.go): lintest's `runClient`
 (`Spec/.../lib/lintest/runClient.lean`) for a client `id < clients`, whose calls are
 `apply(id, i)` (`applySpecId`), each given one of the client's per-call resources `P id`: it
-starts with `ops` of them (`calls`).
+starts with `ops` of them (`calls`); its inputs come from `gen(id)` (`genSpecId`), and the post
+keeps the generator's fact `inOk id` on each of its operations' inputs.
 -/
 module
 
@@ -28,12 +29,12 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.perc
 
 /-- See the file header. -/
 abbrev runClient.spec : Prop :=
-  ∀ (σ : Type) (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
+  ∀ (σ : Type) (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF) (libState : σ → IProp GF)
     (P : Nat → IProp GF) (clockVal : w64 → IProp GF)
     (Eapp Eclk : CoPset) (n : Nat) (γ : GName) (apply gen clock : GoFunc) (id ops lr clients : w64),
   (↑lintestN : CoPset) ⊆ ⊤ \ Eapp → (↑lintestN : CoPset) ⊆ ⊤ \ Eclk → 0 ≤ sint.Z id → sint.Z id < sint.Z clients →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
-      applySpecId S inOk libState Eapp clients P apply ∗ genSpec gen inOk ∗ clockSpec clockVal Eclk clock ∗
+      applySpecId S inOk libState Eapp clients P apply ∗ genSpecId gen inOk ∗ clockSpec clockVal Eclk clock ∗
       inv lintestN (linInv S.M libState clockVal n γ) ∗ clientTok γ (sint.nat id) ([], lr) ∗
       calls (P (sint.nat id)) (sint.nat ops) ∗ threadTok }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.runClient))
@@ -41,7 +42,8 @@ abbrev runClient.spec : Prop :=
   {{ (sl : GoSlice), RET #sl;
       ∃ (hc : List Operation) (Lc : List (OpV × w64)) (lr' : w64),
         sl ↦* hc ∗ clientTok γ (sint.nat id) (Lc, lr') ∗
-        ⌜ClientOk id hc Lc ∧ Lc.length = sint.nat ops⌝ ∗ opsIoOk S hc ∗ threadTok }}
+        ⌜ClientOk id hc Lc ∧ Lc.length = sint.nat ops⌝ ∗ opsIoOk S hc ∗
+        ([∗list] o ∈ hc, □ inOk id o.Input') ∗ threadTok }}
 
 end spec
 
