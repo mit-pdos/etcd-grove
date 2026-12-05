@@ -14,6 +14,12 @@
 // server, which is what made the df11a127bb form unsound. The fix gives the entry's success the
 // member's passwordChecked at Γ.au mid and the ErrAuthNotEnabled error enabledVerdict at Γ.au mid
 // (names a fake cannot choose; notes/axiom-review/p2-AO3.md, "The fix").
+//
+// The form applied since (interim (b), notes/axiom-review/p2-AO3.md §3.1) is not refutable by this test:
+// etcdSvcOn routes Auth/Authenticate to etcdSvcRest, which has no law, so New's ErrAuthNotEnabled path is
+// again over a lawless entry. A program cannot prove grpcServes for a server registering Authenticate under
+// it, so it cannot set the address fact this fake server needs; New_user_dist is again an axiom over an
+// undefined entry.
 package authnotenabled
 
 import (

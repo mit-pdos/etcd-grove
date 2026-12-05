@@ -14,8 +14,10 @@ every axiom that reads the table at an auth-on view:
 The checks against the pin and against the member specs (§2, §3) and the counterexample's copy
 (`examples/axiomcx/authnotenabled`) were done by the AO3 worker on 2026-12-05.
 
-**Verdict: REFUTED** (the `Auth/Authenticate` entry; every other part survives). The fix needs a `Spec/`
-change (§3) and is not applied.
+**Verdict: REFUTED** (the `Auth/Authenticate` entry; every other part survives). The fix the coordinator
+first asked for needs a `Spec/` change (§3). **Interim (b) is applied instead** (§3.1): `Authenticate` at auth on
+is routed back to `etcdSvcRest`, so `etcdSvcOn` defines 14 entries. (a), the entry that carries
+`CheckPassword`'s verdict, is the proposed follow-up (§3.2); its ledger entries are not yet written.
 
 ## 1. The refutation
 
@@ -154,10 +156,135 @@ So both facts hold of the real member: a successful `Authenticate` passed `Check
    error-carrying (`Ψe`/description) form, as the other auth-on entries' contracts did in AO2, with the
    re-proofs of the `Authenticate` chain and its registration.
 
-**Interim alternative**: route `Auth/Authenticate` to `etcdSvcRest` at auth on, as `LeaseTimeToLive` is.
-With no law there, a fake cannot meet a defined entry, and `New_user_dist` stays an axiom over an
-undefined table (its reviewed status before AO3). This change is outside `Spec/`, in `S2Interim.lean`'s
-`etcdSvcOn` (one arm). It removes the refutation without waiting for (1)–(3).
+### 3.1 Interim (b), applied (2026-12-05, coordinator's choice)
+
+`S2Interim.lean`'s `etcdSvcOn` routes `/etcdserverpb.Auth/Authenticate` to `etcdSvcRest Γ mid name`, as
+`Lease/LeaseTimeToLive` is. The table now has 14 defined entries (13 unary, `Watch`) and 2 names on
+`etcdSvcRest`. Why this removes the refutation:
+
+- `etcdSvcRest` has no law, so no proof learns the entry. A program can prove `grpcServes` for its server
+  only by registering nothing under the name, and no client proof can call it.
+- So `New_user_dist` is again an axiom over an undefined entry, its reviewed status before AO3
+  (`f7-rerev-a.md`). The counterexample program can no longer establish the address fact for its fake
+  server.
+
+What else changed:
+
+- `etcdSvcOn`'s, `etcdSvc`'s and `etcdSvcRest`'s docstrings and the file header now say 14 entries plus 2
+  routed.
+- The entry `authon.etcdAuthenticateSpecV` and its lemmas stay, unused by the table:
+  - `_M` and `_D` in `AuthOnAuthn.lean`, the definition in `SvcOnDefs.lean` (its docstring says why);
+  - `Serve_dist.authnPos.law`;
+  - the Authenticate wire parts.
+
+The full VM build, heapfree and gates-p2 pass.
+
+### 3.2 Follow-up (a): the three changes, drafted (ledger entries not yet written)
+
+The draft wording follows the coordinator's brief. `authNotEnabledDesc` is a new name for the gRPC status
+message clientv3 matches: `rpctypes.ErrGRPCAuthNotEnabled`'s, `"etcdserver: authentication is not
+enabled"`, at `api/v3rpc/rpctypes/error.go:72`.
+
+**(a1) `passwordChecked`'s error arm** (`Proof/go_etcd_io/etcd/server/v3/auth/Reads.lean:73`). This is
+`authStore.CheckPassword.spec`'s vocabulary, so its meaning is the spec's.
+
+Before:
+
+```lean
+def passwordChecked (M : AuthMode) (username : GoString) (rev : w64) (err : GoInterface) :
+    IProp GF :=
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) ∨
+    (⌜err = GoInterface.nil⌝ ∗ enabledVerdict M true ∗
+    ∃ v : BkView, authViewSnap M v ∗
+      ⌜uint.nat rev = v.atAuth.revision ∧ (v.atUsers.users.lookup username).isSome⌝))
+```
+
+After (only the error arm changes):
+
+```lean
+  iprop((⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err ∗
+      (⌜e = .authNotEnabled⌝ -∗ enabledVerdict M false)) ∨
+    …)
+```
+
+`store.go:365-367` returns `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`, read under the same
+lock as `enabledRd`. `CheckPassword`'s proof gets the verdict from the same read that gives `enabledVerdict
+M true` on the nil arm. Every other proof that reads `passwordChecked`'s error arm only drops the new
+conjunct.
+
+**(a2) `EtcdServer.Authenticate.spec`** (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`).
+
+Before, the post's last conjunct:
+
+```lean
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
+       ⌜resp = null ∧ err ≠ GoInterface.nil⌝) }}
+```
+
+After:
+
+```lean
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
+          ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
+          (auth.authErrOf .authNotEnabled err -∗ auth.enabledVerdict (.on γa) false))) }}
+```
+
+`v3_server.go:886-895` calls `CheckPassword` before proposing and returns its error unchanged, so both
+arms come from (a1)'s post at that call. `applyErrIs err` stays as it is.
+
+**(a3) The handler contract and the entry** (`client/v3/AuthnSpec.lean:49`, `AuthnServedOn.lean`'s
+`etcd_authenticateHandlerOk`, `SvcOnDefs.lean`'s `etcdAuthenticateSpecV`).
+
+Before:
+
+```lean
+def etcdAuthenticateSpecW (γa : auth.AuthNames) :
+    GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun m Φ => iprop(∀ t, auth.tokIssued γa t m.1 -∗ Φ t)
+-- registered as GrpcSpec.md (etcdAuthenticateSpec γa): every error allowed, □ ∀ d, Ψe d
+def etcdAuthenticateSpecV (Γ : DistView) := fun m Φ => iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+-- table arm: fun _ m Φ Ψe => iprop(etcdAuthenticateSpecV Γ m Φ ∗ □ ∀ d, Ψe d)
+```
+
+After (the member's contract in the metadata form, as the AO2 entries are):
+
+```lean
+def etcdAuthenticateSpecWMd (γa : auth.AuthNames) : GrpcMd → GoString × GoString →
+    (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ m Φ Ψe => iprop(
+    (∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗ Φ t) ∗
+    □ (∀ d, ⌜d ≠ authNotEnabledDesc⌝ -∗ Ψe d) ∗
+    □ (auth.enabledVerdict (.on γa) false -∗ Ψe authNotEnabledDesc))
+def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) := fun _ m Φ Ψe => iprop(
+    (∀ t, tokLogD Γ.kv.rlog t m.1 -∗ (∃ rev, auth.passwordChecked (.on (Γ.au mid)) m.1 rev GoInterface.nil) -∗ Φ t) ∗
+    □ (∀ d, ⌜d ≠ authNotEnabledDesc⌝ -∗ Ψe d) ∗
+    □ (auth.enabledVerdict (.on (Γ.au mid)) false -∗ Ψe authNotEnabledDesc))
+-- table arm: authon.etcdAuthenticateSpecV Γ mid
+```
+
+What (a3) costs in proofs:
+
+- `etcd_authenticateHandlerOk` is re-proved at `etcdAuthenticateSpecWMd`. It needs `v3rpc`'s `togRPCError`
+  to map `auth.ErrAuthNotEnabled` to the status with `authNotEnabledDesc` (`auth.go:59-63`), and any other
+  error to some description.
+- `etcdAuthenticateSpecV_M` is re-proved at `Γ.au mid = γa`, and `Serve_dist.authnPos.law` is restated at
+  the new contract.
+- A new `_D` gives `New_user_dist`'s post:
+  - success: `tokLogD` and `passwordChecked … nil`, the left disjunct;
+  - `ErrAuthNotEnabled`'s description: `enabledVerdict … false`, the right disjunct, which `getToken` turns
+    into a success.
+
+  The client axiom's statement is unchanged.
+
+The fake server of §1 then fails: its error is at `authNotEnabledDesc`, whose `Ψe` needs `enabledVerdict
+(.on (Γ.au mid)) false`, a recorded state of a name the program does not choose.
+
+Open for (a)'s review: whether a member at `Γ.au mid` can answer `ErrAuthNotEnabled` at an auth-on view
+(an `AuthDisable` was applied). This is true of etcd, and (a2) then gives the verdict honestly.
+`New_user_dist`'s right disjunct exists for exactly this case.
 
 ## 4. Stale docstrings (trusted text; proposed, not edited)
 
@@ -176,15 +303,15 @@ undefined table (its reviewed status before AO3). This change is outside `Spec/`
    > axiom's post from it (`notes/p2-AO.md`); what is missing is the client side's proof over the transport
    > (`Invoke` over the net extension, reading the entry off the address's table).
 
-   For `NewUserDist`, after §3's fix:
+   For `NewUserDist`, after §3.2's follow-up (a) (under interim (b) its current text is true again, and it
+   stays):
 
    > … Since #84 part 2 AO3 the auth-on `Authenticate` entry is defined (`etcdAuthenticateSpecV`): a
    > success gives the token's `tokLogD` and the member's `passwordChecked` at `Γ.au mid`, and
    > `ErrAuthNotEnabled` (which `getToken` turns into a success) gives `enabledVerdict … false` at
    > `Γ.au mid`; `etcdAuthenticateSpecV_D` derives this axiom's post (`notes/axiom-review/p2-AO3.md`).
 
-   With the interim alternative instead, `NewUserDist`'s text stays as it is. `LeaseTimeToLiveOnDist`'s
-   text (line 38) stays true.
+   `LeaseTimeToLiveOnDist`'s text (line 38) stays true.
 
 2. **`WatchDist.lean` line 54.** Current:
 
@@ -214,7 +341,7 @@ undefined table (its reviewed status before AO3). This change is outside `Spec/`
 
    Proposed:
 
-   > `etcdSvcRest` has no law, and the defined auth-on entries (`etcdSvcOn`, #84 part 2 AO3) read
+   > `etcdSvcRest` (since AO3 only an auth-on view's `LeaseTimeToLive` and `Authenticate`) has no law, and the defined auth-on entries (`etcdSvcOn`, #84 part 2 AO3) read
    > `Γ.ls mid`/`Γ.au mid` only at `Γ.auth = true`, where the tie is required … a law for `etcdSvcRest`
    > at auth off, an auth-on entry read at `Γ.auth = false`
 

@@ -368,7 +368,9 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
 /-! ### From `AuthOnAuthn` -/
 
 /-- **The auth-on `Auth/Authenticate` entry of `Γ`**: a reply's token is bound by the requested log to the user
-named in the request. -/
+named in the request. Not in `etcdSvcOn` (`Authenticate` is `etcdSvcRest`'s there): as a table entry, with every
+error allowed and no content, it was refuted (`notes/axiom-review/p2-AO3.md`); kept, with its lemmas, for the entry
+that also carries `CheckPassword`'s verdict once the member's spec does. -/
 def etcdAuthenticateSpecV (Γ : DistView) :
     GoString × GoString → (GoString → IProp GF) → IProp GF :=
   fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>

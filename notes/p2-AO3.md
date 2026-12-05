@@ -4,6 +4,21 @@ Branch `p2-AO3/2026-12-05`, off `p2-serve/2026-12-04` at f0338d5adb (AO2 done bu
 an independent axiom review of the switch comes first. Prepared at coordinator's request (AO3 brief); `notes/p2-AO.md`
 has AO2 (the entries, both directions per entry).
 
+**Interim (b), 2026-12-05** (after the review refuted `df11a127bb`, `notes/axiom-review/p2-AO3.md`; coordinator's
+choice): `/etcdserverpb.Auth/Authenticate` at auth on is routed to `etcdSvcRest`, as `LeaseTimeToLive` is, so
+`etcdSvcOn` defines **14 entries** (13 unary, `Watch`) and **2 names go to `etcdSvcRest`** (no law):
+* `Lease/LeaseTimeToLive`: its reply's keys await coordinator-E (#84 7441759406);
+* `Auth/Authenticate`: AO2's entry allowed every error with no content, and clientv3's `getToken` turns
+  `ErrAuthNotEnabled` into a successful `New`, so a fake server answering it met the entry while `New_user_dist`'s
+  post (`passwordChecked`/`enabledVerdict` at `Γ.au mid`) was false (`examples/axiomcx/authnotenabled`). An entry
+  that carries `CheckPassword`'s verdict needs the member's `Authenticate` spec to carry it first: three `Spec/`
+  changes, drafted in the review note as the follow-up (a). Over the lawless `etcdSvcRest` no program can meet an
+  `Authenticate` entry, so `New_user_dist` is again an axiom over an undefined entry, its status before AO3.
+
+The entry `authon.etcdAuthenticateSpecV` and its lemmas (`_M`, `_D`, `Serve_dist.authnPos.law`) stay in
+`SvcOnDefs.lean`/`AuthOnAuthn.lean`, unused by the table, for (a). The text below describes `df11a127bb`; where it
+says fifteen entries, read fourteen with `Authenticate` routed as above.
+
 ## What changed (the trusted text a reviewer must read)
 
 1. **`etcdSvc`'s auth-on arm**: `etcdSvcRest Γ mid name` → `etcdSvcOn Γ mid name` (`S2Interim.lean`). The auth-off
@@ -71,8 +86,8 @@ def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
 
 ```lean
 /-- **The entries of etcd's table that no law describes** (interim, axiomatized; heap-free, the same on
-every machine). `etcdSvc` takes one entry of an auth-on view from it, `Lease/LeaseTimeToLive` (`etcdSvcOn`; since
-#84 part 2 AO3, 2026-12-05, an auth-on view's other entries are defined, until then all were this axiom's; since W (c),
+every machine). `etcdSvc` takes two entries of an auth-on view from it, `Lease/LeaseTimeToLive` and
+`Auth/Authenticate` (`etcdSvcOn`; since #84 part 2 AO3, 2026-12-05, an auth-on view's other entries are defined, until then all were this axiom's; since W (c),
 2026-12-05, an auth-off view's are defined: KV, lease, `Watch`, and no other method). It has no law: no proof learns an entry of it, so nothing calls such a method through grpc's
 `Invoke` (`isGrpcRpcMd` needs the entry) or opens such a stream, and a server serves it through
 `Server.Serve` only by registering no method under its names (`grpcServes`: every call there gets
@@ -94,7 +109,7 @@ def authon.etcdWatchSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =
   else none
 
 /-- **etcd's table at the member `mid` of an auth-on view `Γ`** (#84 part 2 AO3; heap-free; `notes/p2-AO3.md`): the
-fifteen entries written in AO2 (`SvcOnDefs.lean`, each proved both ways in `AuthOn*.lean`), every unary one flagged
+fourteen of the fifteen entries written in AO2 (`SvcOnDefs.lean`, each proved both ways in `AuthOn*.lean`), every unary one flagged
 as possibly refusing (`nr = false`: an auth-on member refuses a call its check rejects), at its messages' wire parts:
 
 * `KV`: `Put`, `Range`, `DeleteRange`, `Txn` (`authon.etcdPutSpecVOn Γ`, `etcdRangeSpecVOn Γ mid`,
@@ -102,13 +117,19 @@ as possibly refusing (`nr = false`: an auth-on member refuses a call its check r
 * `Lease`: `LeaseGrant`, `LeaseRevoke`, `LeaseLeases` (`etcdLeaseGrantSpecVOn Γ mid`, `etcdLeaseRevokeSpecVOn Γ mid`,
   `etcdLeaseLeasesSpecVOn Γ mid`);
 * `Watch` (`etcdWatchSvcOn Γ mid`, a stream);
-* `Auth`: `Authenticate` (`etcdAuthenticateSpecV Γ`, registered without metadata: its spec at any metadata, every
-  error allowed, `GrpcSpec.md`'s text), `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`,
-  `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
+* `Auth`: `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` (`etcdUserAddSpecV Γ`, ...).
 
-`Lease/LeaseTimeToLive` stays `etcdSvcRest Γ mid`'s (no law) until the decision on its reply's keys (#84
-7441759406): `Lease_TimeToLiveOn_dist` promises an answer, and a `none` name may carry no promise. Every other name
-has no entry. -/
+Two methods stay `etcdSvcRest Γ mid`'s (no law), since their axioms promise an answer and a `none` name may carry no
+promise:
+* `Lease/LeaseTimeToLive`, until the decision on its reply's keys (#84 7441759406; `Lease_TimeToLiveOn_dist`);
+* `Auth/Authenticate` (`New_user_dist`), until its member spec carries `CheckPassword`'s verdict. AO2's entry
+  (`authon.etcdAuthenticateSpecV`, every error allowed with no content) was refuted
+  (`notes/axiom-review/p2-AO3.md`): clientv3's `getToken` turns `ErrAuthNotEnabled` into a successful `New`, so a
+  fake server answering it met the entry while `New_user_dist`'s post (`passwordChecked`/`enabledVerdict` at
+  `Γ.au mid`) was false. The entry and its lemmas stay in `SvcOnDefs.lean`/`AuthOnAuthn.lean`, unused, for the
+  `Spec/` change that would let it carry that verdict.
+
+Every other name has no entry. -/
 def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
     some (.unary ⟨client.putReqWire, client.putRespWire, authon.etcdPutSpecVOn Γ, false⟩)
@@ -129,8 +150,7 @@ def etcdSvcOn (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
   else if name = go!"/etcdserverpb.Watch/Watch" then
     authon.etcdWatchSvcOn Γ mid name
   else if name = go!"/etcdserverpb.Auth/Authenticate" then
-    some (.unary ⟨authenticateReqWire, authenticateRespWire,
-      fun _ m Φ Ψe => iprop(authon.etcdAuthenticateSpecV Γ m Φ ∗ □ ∀ d, Ψe d), false⟩)
+    etcdSvcRest Γ mid name
   else if name = go!"/etcdserverpb.Auth/UserAdd" then
     some (.unary ⟨userAddReqWire, authEmptyRespWire go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty,
       authon.etcdUserAddSpecV Γ, false⟩)
@@ -155,8 +175,8 @@ view specs at the cluster's KV names, flagged as never refusing; its lease metho
 the member's lessor (#84 part 2, L); its `Watch` stream `etcdWatchSvc Γ.kv mid`'s (#84 part 2, W (c),
 2026-12-05); and every other method has no entry (`none`: a server serves it by registering nothing
 under its name, every call gets `Unimplemented`, and no client spec can call it). With auth on (#84 part 2
-AO3, 2026-12-05) its entries are `etcdSvcOn Γ mid`'s: the fifteen auth-on entries, possibly refusing, `LeaseTimeToLive`
-still `etcdSvcRest Γ mid`'s (no law), every other method none. Until AO3 every auth-on entry was `etcdSvcRest`'s.
+AO3, 2026-12-05) its entries are `etcdSvcOn Γ mid`'s: fourteen auth-on entries, possibly refusing, `LeaseTimeToLive`
+and `Authenticate` still `etcdSvcRest Γ mid`'s (no law), every other method none. Until AO3 every auth-on entry was `etcdSvcRest`'s.
 
 What serving it claims (`Serve_dist`, `grpcServesEnt`): an auth-off member's KV handlers, through its
 interceptors, meet the view specs (its in-process specs at names `kvCongr` to `Γ.kv`, `etcdPutSpecV_M`,
@@ -186,7 +206,8 @@ section authwire
 variable [GooseExts] [go_gctx : GoGlobalContext]
 open go_etcd_io.etcd.api.v3
 
-/-- An `AuthenticateRequest`'s wire part (`pbAuthenticateRequest.wire`). -/
+/-- An `AuthenticateRequest`'s wire part (`pbAuthenticateRequest.wire`; with the response's, unused by `etcdSvcOn` while
+`Authenticate` is `etcdSvcRest`'s, kept for its entry). -/
 abbrev authenticateReqWire : ProtoWire :=
   ⟨etcdserverpb.AuthenticateRequest.ty, GoString × GoString, EtcdGrove.authenticateReqTree, inferInstance⟩
 /-- An `AuthenticateResponse`'s wire part (`pbAuthenticateResponse.wire`). -/
@@ -459,7 +480,9 @@ def etcdLeaseRevokeSpecVOn (Γ : DistView) (mid : w64) :
         Φ m)
 
 /-- **The auth-on `Auth/Authenticate` entry of `Γ`**: a reply's token is bound by the requested log to the user
-named in the request. -/
+named in the request. Not in `etcdSvcOn` (`Authenticate` is `etcdSvcRest`'s there): as a table entry, with every
+error allowed and no content, it was refuted (`notes/axiom-review/p2-AO3.md`); kept, with its lemmas, for the entry
+that also carries `CheckPassword`'s verdict once the member's spec does. -/
 def etcdAuthenticateSpecV (Γ : DistView) :
     GoString × GoString → (GoString → IProp GF) → IProp GF :=
   fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
@@ -559,7 +582,7 @@ lemmas prove each entry's server side **from the member's specs plus these membe
 | `Lease/LeaseGrant`, `Lease/LeaseRevoke` | `memberWV`, names tied, lessor `γl = Γ.ls mid` (Grant) | `Serve_dist.leaseWriteC2.law` (C2) |
 | `Lease/LeaseLeases` | `memberWV`, lessor tie | none |
 | `Watch/Watch` | `memberWV (srvTLSId s)`; `watchSrvAtVOn_of_member` from `isServerReadM true`, `isWatchServer` (proved) | the serving lemma is linking (`etcd_watch_served_chain`) |
-| `Auth/Authenticate` | `memberWV` (R1) | `Serve_dist.authnPos.law` (the reply's token at a positive index) |
+| `Auth/Authenticate` (not in the table since interim (b): `etcdSvcRest`'s) | `memberWV` (R1) | `Serve_dist.authnPos.law` (the reply's token at a positive index) |
 | `Auth/UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission`, `AuthEnable` | `memberAdmV` (TLS refuted, R1, `srvRaftLogInv ρ.raft`) | none beyond R1 |
 
 The facts every row shares: **`□ (srvTLSId s -∗ False)`** (no TLS identity: `ClientCertAuthEnabled` false in
@@ -584,8 +607,9 @@ claim is true of the real member exactly when those facts are; the review should
   `∃ mid rev, … passwordChecked (.on (Γ.au mid)) … rev nil ∨ enabledVerdict (.on (Γ.au mid)) false`, and the entry
   allows every error with no content, while `getToken` turns `ErrAuthNotEnabled` into a successful `New`. The
   review refuted the entry this way (a fake server answering `ErrAuthNotEnabled`, `examples/axiomcx/authnotenabled`).
-  The other twelve unary entries' `_D` lemmas do give their axioms' posts (their error arms are pure). Left
-  unedited here (trusted docstrings; the replacement texts are proposed in the review).
+  The other twelve unary entries' `_D` lemmas do give their axioms' posts (their error arms are pure). Since
+  interim (b) `NewUserDist.lean`'s text is true again (its entry is `etcdSvcRest`'s); the twelve others' stay
+  stale. Left unedited here (trusted docstrings; the replacement texts are proposed in the review).
 - **`Spec/.../ServeDistCanonical.lean`**: condition L rests on "`etcdSvcRest` has no law" (a law for it re-reviews the
   gate) and C3 on "`etcdSvcRest` having no law; a law for an auth-off Maintenance or Auth method must be re-checked
   against this bound". The auth-on entries now read `Γ.ls mid` (the lease entries) and `Γ.au mid` (all) at
