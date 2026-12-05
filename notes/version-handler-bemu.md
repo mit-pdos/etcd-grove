@@ -75,3 +75,43 @@ Do (1) and the weakened `DetectSchemaVersion` reader only once (2) is decided. W
 `StorageVersion`'s proof would stop at the term read. (2a) is the small route but trusted. (2b) is the
 untrusted one, a backend-model stage of its own. No Go bug: etcd writes the two keys only as 8-byte
 big-endian values.
+
+## Item (1), the reader slot: stopped after the design (h25, 2026-12-04)
+
+Brief: coordinator-E #85 7426660907, item (1) (`rdPool` into `srvBeRO`, a `bOpen` share in `bemuP`, a `threadTok` in
+`StorageVersion.spec`'s and `versionHandler.spec`'s per-request resource). The `rdPool` and `threadTok` parts are
+small. Two things are not proof-internal and small, so nothing of (1) was edited:
+
+**(a) No open share is free.** `bOpen γ 1` is split exactly (`bOpen_one_pool`): the constructors' half (held as
+`srvOpenQ E.authMode` with the stop channels, the auth kit holding the rest in mode `on`), the pool's and auth's
+`rdPoolN + authRdN` shares (the apply thread's `bkRPool`, `rdPoolN + authRdN - 1` of them, and the meta reader's
+`metaSlot`), and the stock's `rdStockN` (the store's `rdStockN - 2` through mvcc's API, `etcdStorage_rest`, the
+apply thread's `bkRT` and the write budget's `bkRTx`). Every `Close` reassembles exactly these
+(`StopCensus.stop_census_open`, `NewServer`'s error paths, `SnapApplyWalk`'s close goroutine). A share for `bemuP`
+must be taken from one of them, and every choice changes a predicate shared beyond the ~8 files:
+
+- a third stock share: the store gets `rdStockN - 3`, a change of mvcc's API laws (`Spec/.../mvcc/Api.lean`,
+  `EtcdBackend.lean`: statements) and 15 files;
+- one of `bkRPool`'s shares: its count, `bkRPool_intro`'s five callers (three on the boot path, which would carry the
+  extra share through the boot specs into `NewServer`), the apply thread's `srvBeOwn` (in `applyConfChange.spec`);
+- half of the meta reader's share: `metaSlot` (29 files, 27 unfolds, the boot path again);
+- a part of the constructors' half: `srvOpenQ`'s value (`applySnapshot.spec`, `AuthSrv`'s reassemblies, both modes).
+
+**(b) The final `Close` consumes the share, and the Go code then panics.** `Cleanup` (fork `server.go:961-963`)
+runs `s.bemu.Lock(); s.be.Close(); s.bemu.Unlock()`: `Close` takes the whole open token, `bemuP`'s share with it,
+so `Unlock` cannot give `bemuP 1` back. `bemuP` needs a closed case (`bOpen d.γB (q · rdOpen) ∨ bStopped d.γB`,
+fractional since `bStopped` is persistent). A reader that finds the closed case has no share for `RLock`, and
+that is Go's behaviour: after `Cleanup` the read transaction is `nil` (`unsafeCommit(stop)`'s `readTx.reset()`),
+and `StorageVersion` reaches `bbolt.(*Tx).Bucket` on it, a nil dereference. This is etcd-io/etcd#22189 (known; the
+root cause of `issues/etcd-read-after-backend-close-panic.md`). Its fix, etcd-io/etcd#22190, has two parts; the
+fork has the first (`Cleanup` under `bemu.Lock`) but not the second (`StorageVersion` returns nil when `s.stopping`
+is closed, checked under `bemu.RLock`). So `EtcdServer.StorageVersion.spec` (no premise) is **false of the fork**
+for a call after `Cleanup`; it is only a callee hypothesis today (the `/version` route is deferred), not an axiom.
+In the model the stop gathers the request path's `srvBemuReader` slots (`StopReaders.lean`, the drain premise, the
+fix plan's E10), so a request holding one cannot run after the stop; a proof would have to tie that to `bemuP`'s
+closed case (an exclusive witness in the closed branch), more design again.
+
+**What would make (1) provable.** Take #22190's second part into the fork (a behaviour-changing fork change:
+Upamanyu), and give `bemuP` the closed case `bStopped d.γB ∗ ` (the persistent fact that `s.stopping` is closed),
+which `StorageVersion`'s `select` refutes in its read branch; the open share from one of (a)'s sources. Then
+`StorageVersion.spec` stands without a premise. Decision for coordinator-E: (a)'s source, and the fork change.
