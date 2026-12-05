@@ -197,6 +197,15 @@ serving stocks `memberUpL` holds (`srvServeStock`'s `srvRevokePoolN` store reade
 `GracefulStop_dist` gives back. `memberUpOnL` holds no `srvStopRight` and has auth on, so the auth arm gives no
 stop right."
 
+(Update 2026-12-05, #85 S3, coordinator-E 7429684748.) `memberUpL` no longer holds the serving stocks: it holds the
+gRPC run pool built from them at `Start` (`srvRunPool_init`; `srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E`), so that
+the peer server's routes borrow from the same pool. The contract's text becomes: `grpcServing gs E` is made from the
+gRPC run pool `memberUpL` holds (its `srvRevokePoolN` store readers, which the pool holds while no run is active).
+The pool is full only when no client run and no peer request is active, so the restart design's stop must drain
+the peer server too (`GracefulStop` stops only `gs`; a peer request holds a pool loan and reads the backend; a read
+after `Cleanup` is `issues/etcd-read-after-backend-close-panic.md`), and the plain pool has no reclaim, so the
+design needs one. Not caused by S3: any proof of the hashKV route brings it, whichever pool it borrows from.
+
 **F4, the axiom's docstring: the grpc-go argument, made precise.** Replace "No `Add` can follow the wait: once
 the connections are gone no transport delivers a stream." with:
 
