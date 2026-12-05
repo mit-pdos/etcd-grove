@@ -411,7 +411,9 @@ A18. **Decided inside W0 (not the coordinator):** `Cluster` stays an opaque clie
    or should the boundary model address resolution? 2f Q2, Q6, `batch-2f.md`.
 5.5 **The HTTP/gRPC handler pool**: `Serve` takes `handlerPool p n` of the caller's thread tokens; the
    physical premise "at most `n` concurrent handlers" is assumed. Alt.: the old client-supplied
-   `httpProcSlots`. 2f Q4/Q7, 2a D3/round 1 F2.
+   `httpProcSlots`. 2f Q4/Q7, 2a D3/round 1 F2. **net/http: decided** (#85 S1, 2026-12-05, coordinator-E
+   #85 7430189322, `ledger.md`): `Serve` takes no pool; each run is lent its forked goroutine's token. grpc's
+   `start` still takes the pool.
 5.6 **Request-id freshness across one member's runs** is a trusted assumption of `idutil.Next`'s model
    (`nonissues/etcd-request-id-restart-reuse.md`; the true condition: 256 ids per ms). Across members:
    an allocation premise (`idSpace_alloc`). 2c D5, `batch-2c.md`.
