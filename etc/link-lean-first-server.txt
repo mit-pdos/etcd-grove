@@ -706,7 +706,7 @@ EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger Etc
 # traceutil-log, 2026-11-23).
 Member__Clone:
 # (prove-srvloops, 2026-11-21) the leader lookup of the server's `waitLeader`
-membership_RaftCluster__Member: Member__Clone
+membership_RaftCluster__Member: Member__Clone+Vals
 MembersByID__Len:
 MembersByID__Less:
 MembersByID__Swap:

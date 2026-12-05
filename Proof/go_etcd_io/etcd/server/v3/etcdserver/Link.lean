@@ -1267,9 +1267,13 @@ theorem zap.wp_Uint64 :
     zap.Uint64.spec (GF := GF) (hG := hG) :=
   zap.Uint64.wp_proof
 
+theorem membership.Member.wp_CloneVals :
+    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
+  membership.Member.Clone.wp_proofVals
+
 theorem membership.RaftCluster.wp_Member :
     membership.RaftCluster.Member.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.Member.wp_proof membership.Member.wp_Clone
+  membership.RaftCluster.Member.wp_proof membership.Member.wp_CloneVals
 
 theorem lease.lessor.wp_Lookup :
     lease.lessor.Lookup.spec (GF := GF) (hG := hG) :=
@@ -1938,10 +1942,6 @@ theorem etcdserverpb.wp_jencA_HashKVResponse :
 theorem etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr :
     etcdserverpb.HashKVResponse.JSONModelMarshalPtr.spec (GF := GF) (hG := hG) :=
   etcdserverpb.HashKVResponse.JSONModelMarshalPtr.wp_proof etcdserverpb.wp_jencA_HashKVResponse
-
-theorem membership.Member.wp_CloneVals :
-    membership.Member.Clone.specVals (GF := GF) (hG := hG) :=
-  membership.Member.Clone.wp_proofVals
 
 theorem membership.MembersByID.wp_LessVals :
     membership.MembersByID.Less.specVals (GF := GF) (hG := hG) :=

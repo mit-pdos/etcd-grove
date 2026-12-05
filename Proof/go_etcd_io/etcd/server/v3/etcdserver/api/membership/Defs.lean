@@ -769,6 +769,16 @@ theorem membership.memberAt_isLearner_acc (m : Loc) (q : Qp) (mm : apply.MemberM
   isplitr; (ipureintro; exact Hnn)
   iexists pu, cu; iframe; try (ipureintro; exact Hpn)
 
+/-- The members map's domain fact, kept (T4). -/
+theorem membership.memAt_dom (c : Loc) (q : Qp) (ms : GMap w64 Loc)
+    (mem : GMap w64 apply.MemberM) :
+    membership.memAt (GF := GF) c q ms mem ⊢ membership.memAt c q ms mem ∗ ⌜membership.memDom ms mem⌝ := by
+  unfold membership.memAt
+  iintro ⟨%mp, Hf, Hm, %Hd, Hb⟩
+  isplitl
+  · iexists mp; iframe; ipureintro; exact Hd
+  · ipureintro; exact Hd
+
 /-- The members map's half, opened: its map and members, and the way back. -/
 theorem membership.memAt_open (c : Loc) (q : Qp) (ms : GMap w64 Loc)
     (mem : GMap w64 apply.MemberM) :

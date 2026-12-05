@@ -17671,3 +17671,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - (1)–(2) as proposed in 7438590955, with `rcDirIs c dir` refined to `rcUrlsIs c U`: `Finalize` has no `dir` in
     scope, and `U` is what `Recover`'s B6′ and `committed_peerURLs` speak in.
   - (3) narrows `NewServer_dist`'s interim axiom: coordinator-E's to OK, OK'd, and listed in the land request.
+- **As built (2026-12-05, `ttlhttp/2026-12-05`; amends (1)–(2) above, no change of intent).**
+  - **No ghost slot.** `rcUrlsIs c U` is realized as a parameter of the mutex's invariant: `rcLockInv c γcv U`,
+    `rcLockInvG c RM γcv U` hold `⌜memSzOk U ms mem⌝` (`GMap.size ms ≤ 2^62 ∧ memUrlsOk U mem`,
+    `memUrlsOk U mem := ∀ k mm, mem !! k = some mm → U k = some mm.peerURLs`). The persistent agreement
+    is then `isRaftClusterU c U := ∃ γcv, isRaftClusterV c γcv U` (the mutex at `U`), and
+    `isRaftClusterGU c RM U` likewise; `isRaftCluster c := ∃ U, isRaftClusterU c U` and
+    `isRaftClusterG c RM := ∃ U, isRaftClusterGU c RM U` keep their signatures. `Finalize` makes the mutex
+    at `memUrls mem` (`(mem !! k).map peerURLs`) of its first members.
+  - **`Member`'s post is key-based.** It reads `… ∗ ⌜U id = some pus⌝` (`id` the argument; its clone's
+    `ID'` is `id`), its precondition `isRaftClusterGU c RM U`; `spec_static` is over `isRaftClusterU c U`.
+    `waitLeader` takes the cluster's `U` from `srvPeersOk`'s `isRaftCluster` and its loop keeps
+    `⌜∃ k, U k = some pus⌝`; its post's form waits on (3).
+  - **`AddMember`'s premise is `U`-free:** `v3 = true → (mem !! mm.id).map peerURLs = some mm.peerURLs`
+    (a re-add keeps the present member's URLs, so `memUrlsOk` is kept; `memUrlsOk_insert_same`).
+  - **`applyConfChange` gains the premise** `v3 = true → m.type = W32 0 → ccValidOn rs.bk m = true →
+    (rs.mem !! m.nodeId).map peerURLs = some (ccMemberAt m).peerURLs`. `EtcdServer.apply` discharges it with
+    `committed_peerURLs_eq` at the log before and after the entry plus `restModel_append`/`ccRest`'s
+    insert. That needs `c0 = 0`: for an arbitrary `c0` it is false in the model (a boot id's `AddNode`
+    validates on the model's empty `members` bucket, where Go's backend rejects it, `ErrIDExists`).
+  - **`dvOk` gains `kc0 = W64 0`** (etcd-grove-03, #89 7439004985, option (a)). Its producers: only
+    `EtcdServer__run.lean`'s `run_job_body` (`hdv`); `applyAll`/`applyEntries` pass it on. There `kc0 = 0`
+    is `γr.kv.c0 = c₀` (`kvRunM_split`'s `Hkc`) with `c₀ ≤ ai₀` (`hdvs`) and `ai₀ = 0` (`ha00`, the
+    fresh start); no snapshot path re-bases `c0`.
+  - `membership.memAt_dom` (the domain fact kept across `memAt_open`) is new, for `Member`'s proof.
