@@ -39,6 +39,13 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # tokens (`NewStoreR`), and `s.mu`'s lock is made from its write-locked memory with every slot
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
+# The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
+# notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
+# epoch's `lateBody`, `readerPool_lateIn` takes them back for a thread token.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/ReaderLate\.lean$
+# The readers' pool's restore (coordinator-E, #8 7436630433, 2026-12-05): `restore`'s switch empties
+# the old pool (idle and late slots) and refills it at the new names.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RestoreMoves\.lean$
 # The auth store's readers, by their owner, auth (R-D2, 2026-11-04): the currency's invariant
 # (`curInv`) counts the readers' deposited tickets, and `authRd_abandon` takes every reader the
 # constructor made (`authRdTotal`'s count) to abandon the store, for `NewServer`'s error path.

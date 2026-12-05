@@ -199,6 +199,19 @@ private theorem restore_of_storage
   iframe Hb Hsup
 
 /-- Reader tokens of a real backend give back its open shares. -/
+theorem rep_kbOpen_bOpen (d : KBReal) (n : Nat) :
+    ([∗list] _x ∈ List.replicate n (), kbOpen (GF := GF) (some d)) ⊢
+      [∗list] _x ∈ List.replicate n (), backend.bOpen d.γB backend.rdOpen := by
+  apply BigSepL.bigSepL_mono
+  intro _ _ _
+  unfold kbOpen
+  exact .rfl
+
+theorem rep_storeOpen_bOpen (γ' : StoreNames) (d : KBReal) (h : γ'.kb = some d) (n : Nat) :
+    ([∗list] _x ∈ List.replicate n (), storeOpen (GF := GF) γ') ⊢
+      [∗list] _x ∈ List.replicate n (), backend.bOpen d.γB backend.rdOpen := by
+  unfold storeOpen; rw [h]; exact rep_kbOpen_bOpen d n
+
 theorem rep_kbRT_bOpen (d : KBReal) (n : Nat) :
     ([∗list] _x ∈ List.replicate n (), kbRT (GF := GF) (some d)) ⊢
       [∗list] _x ∈ List.replicate n (), backend.bOpen d.γB backend.rdOpen := by
@@ -499,7 +512,7 @@ theorem watchableStore.Restore.wp_api
     isplitl [Hjrt]
     · unfold kbRT; icases Hjrt with ⟨-, H⟩; iexact H
     rw [show nReaders - 1 - 1 + 1 + 1 - 1 - 1 = nReaders - 1 - 1 by omega]
-    iapply rep_kbRT_bOpen
+    iapply rep_storeOpen_bOpen ((γ : StoreNames).withPhys p) d hpk
     iexact Hold
   iunfold mvccLeases
   iframe HLo
@@ -817,7 +830,7 @@ theorem store.Restore.wp_api
     isplitl [Hjrt]
     · unfold kbRT; icases Hjrt with ⟨-, H⟩; iexact H
     rw [show nReaders - 1 - 1 + 1 + 1 - 1 - 1 = nReaders - 1 - 1 by omega]
-    iapply rep_kbRT_bOpen
+    iapply rep_storeOpen_bOpen ((γ : StoreNames).withPhys p) d hpk
     iexact Hold
   iunfold mvccLeases
   iframe HLo
