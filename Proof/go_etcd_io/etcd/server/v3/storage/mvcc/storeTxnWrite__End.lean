@@ -84,7 +84,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       simp only [named]
       iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk
       iframe #
-      ipureintro; exact ⟨Hbudget, Hne⟩
+      ipureintro; exact ⟨Hbudget, Hne, Hsh⟩
     icases mvcc.muHeld_cur s γ crev ti $$ Hmu with ⟨%o, %Ho, Hpin, Hmub⟩
     imod mvcc.writerInv_checkinG s γ iprop(G ∗ □ (mvcc.slotF γ ∗ G -∗ False))
         (mvcc.slotF_excl_of γ G) ilog _ o $$ Hlc2 HwiS [HG] Hpin HL HwvW
@@ -96,7 +96,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       simp only [named]
       iframe Hwk HwvW Hbv Hcres HwPin
       iframe #
-      ipureintro; exact Hne
+      ipureintro; exact ⟨Hne, Hsh⟩
     ihave HW := mvcc.storeW_put s γ $$ [$Hreg $HW]
     rw [mvcc.pendPuts_nil]
     wp_apply HUnlock0 $$ [$Hlocked $HW $HP]
@@ -214,7 +214,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       iframe Htoks Hw Hclog Hwv Hcur Hlrd HY Hrtk
       iframe #
       ipureintro
-      exact ⟨by simp; omega, by simp⟩
+      exact ⟨by simp; omega, by simp, Hsh.append hne'⟩
     icases mvcc.muHeld_cur s γ crev ti $$ Hmu with ⟨%o, %Ho, Hpin, Hmub⟩
     imod mvcc.writerInv_checkinG s γ iprop(G ∗ □ (mvcc.slotF γ ∗ G -∗ False))
         (mvcc.slotF_excl_of γ G) (ilog ++ [pend]) _ o $$ Hlc2 HwiS [HG] Hpin HL HwvW
@@ -250,6 +250,8 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       iframe #
       isplitr
       · ipureintro; simp
+      isplitr
+      · ipureintro; exact Hsh.append hne'
       iunfold mvcc.compactRes
       iexists sched, fin, nf, _
       iframe Hmeta Hfin Hmk HvC HtrC

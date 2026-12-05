@@ -39,6 +39,8 @@ abbrev leaseReadCheck.spec : Prop :=
   Nonempty (WEnv GF) →
   threadBound GF ≤ 2 ^ 30 →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
+  -- (#84 part 2, group L, 2026-12-04) an auth-off view (the lease calls' theorems need it)
+  Γ.auth = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       levelTok 0 ∗ leaseMember (Gg := hG.goose_globalGS) Γ addr }}
     (App (Val (@! client.leaseReadCheck)) (Val #addr))

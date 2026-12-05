@@ -32,7 +32,7 @@ theorem apply.applierV3backend.RoleDelete.wp_proof
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.RoleDelete.spec (GF := GF) (hG := hG) := by
   intro E p r log Pre Q Post info
-  wp_start as ⟨#Hb, ⟨HRW, %Hadm⟩, Htt, Hpre⟩
+  wp_start as ⟨#Hb, ⟨⟨#Hr, HRW⟩, %Hadm⟩, Htt, Hpre⟩
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   ihave #Hb' := Hb
   iunfold apply.backendIs at Hb'
@@ -46,7 +46,7 @@ theorem apply.applierV3backend.RoleDelete.wp_proof
   wp_auto
   rw [Hai]
   wp_apply HM $$ %r %B %Pre %Q %Post [$Hcs $HRW $Hwt $Hrt $Htie] as %resp %err ⟨HPP, Hrt, Htie, Hhdr, #HeI, HRW⟩
-  · ipureintro; exact Hadm
+  · iframe Hr; ipureintro; exact Hadm
   wp_if_destruct
   · -- no response
     iapply HΦ

@@ -59,6 +59,39 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
+
+- **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
+  `Is : Loc → IProp GF` in its pre; `apply.isAuthStore`'s instances pass the apply package's request models
+  (`authUserDeleteIs`, `authUserChangePasswordIs`, `authUserGetIs`, `authUserRevokeRoleIs`,
+  `authRoleGrantPermissionIs`, `authRoleGetIs`, `authRoleRevokePermissionIs`, `authRoleDeleteIs`: `r ≠ null`, fields
+  `↦□`), and `UserGrantRole`'s `∃ ur, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝`; `UserList`/`RoleList` keep
+  `True` (they read nothing of `r`); `UserAdd`/`RoleAdd` (`authReqContractN`) unchanged. So the triple of the
+  trusted `auth.NewAuthStore.wp_proof` (its post's `authApplyOk`) claims less. The appliers that call these
+  (`applierV3backend.{UserDelete,UserChangePassword,UserGrantRole,UserGet,UserRevokeRole,RoleGrantPermission,
+  RoleGet,RoleRevokePermission,RoleDelete}`) take the request fact in their specs, which `apply.reqFacts`
+  (`apply/Chain.lean`) supplies from the decoded `InternalRaftRequest` (`irrUtf8` for the role). No statement
+  of a top-level result changes. No SpecPlan counterpart to change: SpecPlan's `authStore.*.spec` already take
+  the request model `authReqAt r rq c`.
+- **Defect.** The clauses claimed no panic for any request. Go panics on `UserGrantRole(nil)`, `UserDelete(nil)`,
+  `RoleGrantPermission(nil)`, `RoleGet(nil)`, ... (nil dereference, `auth/store.go:549`, `:820`), and on
+  `RoleAdd{"\xff"}`, `UserAdd{"u"}`, `UserGrantRole{"u", "\xff"}`: the role is appended to `User.roles`, a proto3
+  `string`, and `UnsafePutUser`'s `Marshal` fails, `lg.Panic` (`storage/schema/auth_users.go:40-45`). Present on
+  `lean` before #89. Not an etcd bug: the apply layer passes only decoded, non-nil requests.
+- **Evidence.** `notes/axiom-review/newauthstore-nofit.md` (the `axiom` skill, 2026-12-04; Go tests
+  `examples/axiomcx/newauthstorenofit/`: `TestNilRequestPanics`, `TestInvalidUTF8RolePanics`). The UTF-8 fact
+  goes on `UserGrantRole`, not on `RoleAdd` as first proposed: `apply.irrUtf8` (`apply/InvRequest.lean`) states
+  UTF-8 only for a decoded `AuthUserGrantRole`'s role, and a role reaches `User.roles` only through a grant
+  (`Role.name` is `bytes`), as the on-mode `AdminReq.nameOk` already has it. Fresh review of the fixed text
+  (`notes/axiom-review/newauthstore-reqclause.md`, 2026-12-05): the narrowing holds (the request models complete, no
+  non-UTF-8 string reaches `User.roles` through the store's methods, both regressions pass), but the axiom stays
+  **false** through four gaps on `lean` before 1b: (A) `RW`'s lens leaves the auth buckets' contents free, (B, C)
+  `HasRole`'s clause has no hook contract and no open share, (D) the token provider is only `≠ nil`. 1b lands as
+  a narrowing with A–D open (coordinator-E #89 7437255471); 1c (B, C, D, and A's interim lens) and 1d (the
+  off-mode clauses derived from the proved method specs) follow, each with its own entry.
+- **Change.** As in **Specs**; branch `i89-authclause`.
+- **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
+
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
@@ -17691,3 +17724,57 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** No separate decision is recorded: these changes are part of B4-R's route R design
   (`notes/etcd-crash-b4r.md` §R3', agent B4R-3). etcd-grove-03 OK'd landing them with B4-R's base (#50 7437563977).
   This entry was written at landing, for the land self-check.
+## 2026-12-05 — mvcc's `mvccImage_commit.law`: the image of the batch lock's data at an `Unlock`, with `mvccRegd`, `mvccStLb` and `mvccStLb_state.law` (assignment (1), coordinator-E #50 7436522641; decided, etcd-grove-03 #50 7436683203, consumer 94365971 #50 7436706156)
+
+- **Spec.** New laws of mvcc's API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), the consumer's
+  entry being "the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law`" (branch
+  `b4r-r4/2026-12-05`, B4-R R4 point 4; its item (1)).
+- **Defect** (of the consumer's proposed text, `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage
+  S σ.log σ.crev u ∗ mvccStLb gx σ`). Not provable as written, for four reasons:
+  1. `mvccW gx = lateW gx` is unset (`dghostVar gx ½ none`) from `backend.New` until `NewStore`'s first `Unlock`
+     registers the store, and there is no image then: no store, no receipt;
+  2. the image is read by agreement with the registered store's backend names, so `gx` alone does not fix `γB`/`P`,
+     and `snapObs` needs a compacting store (`d.cm = true`);
+  3. the compaction revision and `u` are read off the compaction keys' values (`snapObs_writerRes`), which the premises
+     lacked;
+  4. an `MvccState` needs reachability, which lives only in the client's `mvccState`, out of reach of a wand with no
+     update.
+- **Evidence.** `InvStore.lean` `lateW`/`writerRes`; `Api/SnapFreeze.lean` `snapObs_writerRes`, `snapObs`,
+  `imageOk_of_snapObsOk` (whose only use of reachability is `reach_shape`, the log's shape, and `reach_logWf`, given
+  by `idxCert`); `Api/SnapLaws.lean` `mvccImage_stop.law_holds`.
+- **Change** (no axiom; mvcc's API gains laws, nothing restated):
+  ```
+  @[no_expose] def mvccRegd (bk : KBReal) : IProp GF      -- persistent: the store registered at bk.gx, its kb = some bk, bk.cm
+  @[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF   -- persistent: the registered store's certificate of L at c
+  abbrev mvccRegd_open.law : Prop :=      -- the lock holder registers a pending store (`storeW_open`)
+    ∀ kv γ q bk Pk, isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ={⊤}=∗
+      mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ □ mvccRegd bk
+  abbrev mvccImage_commit.law : Prop :=
+    ∀ (bk : KBReal) (S : backend.Data) (X : backend.VData),
+    □ mvccRegd bk ∗ mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗
+      backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ⊢
+    ∃ (L : Log) (c : Int) (u : Bool), □ mvccImage S L c u ∗ mvccStLb bk L c
+  abbrev mvccStLb_prefix.law : Prop :=
+    ∀ bk L c L' c', mvccStLb bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
+  abbrev mvccImage_commitSt.law : Prop :=  -- at the apply thread's state: no transaction open while mvccW is held
+    ∀ kv γ σ q bk Pk S X, isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+      backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+    (the same) ∗ ∃ u, □ mvccImage S σ.log σ.crev u
+  ```
+  - Internally, `writerRes`, `writerL` and the write transaction's core gain `⌜LogShape L⌝` (`[[], []] ++ R`, each
+    change of `R` non-empty: `storeTxnWrite.End` commits a revision only with a change).
+  - The consumer (2) applies `mvccImage_commit.law` at each `Unlock`, as the unlocker, and records its output in the
+    batch lock's image row. At the free point the certificate law only reads the row: the data does not move while the
+    lock is free. So no exact fragment of the writer's log is needed (94365971 withdrew that ask, #50 7436706156).
+  - `mvccImage_commitSt.law` gives the image at the apply thread's client state at an `Unlock`: holding `mvccW` means
+    no write transaction is open, so the writer's state is in its invariant, agreeing with `mvccState`. Plain form
+    (`mvccState γ σ` held) for now; an atomic-update form if (2)'s call sites hold the state only through one.
+- **Decision.** OK: etcd-grove-03, #50 7436683203 (amendments 1–4 and the texts); 94365971, #50 7436706156 (no exact
+  fragment, `mvccStLb_state.law` plain form). Corrected while building (#50 7436741761): `mvccBackend_regd.law` (false
+  after `store.Restore`, whose new backend's lock holds an unregistered `lateW` until its first holder registers it,
+  `writerReg`) replaced by the update law `mvccRegd_open.law`; and `mvccStLb_state.law` (false: `mvccStLb` is a persistent lower
+  bound, so it cannot give `L = σ.log` after a later commit) replaced by `mvccImage_commitSt.law` (#50 7436809999).
+  Amended while proving (#50 7437025670): `mvccRegd_open.law` and `mvccImage_commitSt.law` take `isMvcc kv γ`
+  (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
+  and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
+  down excludes the loan), which `mvccBackend` does not carry.
