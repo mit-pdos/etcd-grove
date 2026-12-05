@@ -17669,7 +17669,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
   `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
 
-## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied**)
+## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied; withdrawn, superseded by (O5)**)
 
 - **Spec.** mvcc's `KV.Write.contract`, `mvccDeleter` (and its restatement `mvccDeleter_intro`), `Txn.End.contract`
   (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, `ApiLaws.lean`), `mvccTxn_leaseDelete.law`
@@ -17763,3 +17763,90 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ticket in mvcc's `Write` triple's post and `End`'s pre, not in the begin and bump updates). The texts above are kept
   as the record of the earlier proposal; nothing in this entry is in the code. The restructured texts get their own
   entry (branch `mvccopen/2026-12-05`).
+- **Withdrawn** (2026-12-05), superseded by (O5), unused by the steady-state row (coordinator-E 7442466358); branch
+  `mvccopen/2026-12-05` kept as a record. (The restructured (T), applied on that branch, is withdrawn with it: entry
+  "the batch lock's steady-state image row (2a part 2)" below.)
+
+## 2026-12-05 — the batch lock's steady-state image row (2a part 2): `Txn.End.contract` closes `Pk` after the bump (O5), the window commit applies the caller's wand for real (W-real), B1's certificate law with an update, B2's link and B3's row (**proposed**; branch `imgrow3/2026-12-05`; design `notes/etcd-dist-d6.md` §13; decisions #50: coordinator-E 7442466358, etcd-grove-03 7442452873)
+
+- **Spec.**
+  - mvcc's `Txn.End.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean:782-796`) and
+    `mvccTxn_leaseDelete.law` (`Spec/…/mvcc/EtcdBackend.lean:253-274`): (O5).
+  - The backend's window commit: `batchTxBuffered.commit.spec`, `batchTxBuffered.unsafeCommit.spec` (their posts),
+    `obsInW` deleted (`storage/backend/InvBackend.lean:1971`): (W-real). `batchTxBuffered.Unlock.spec`'s text is
+    unchanged.
+  - The backend's `kbIcLaw`, `certK`, `certK_get` (`InvBackend.lean:1982`, `:2049`, `:2054`), new `obsInX`,
+    `obsIn_eq`: B1.
+  - Server-internal: `consInv` gains a link parameter (`TLink`, `ixLink`; `etcdserver/InvApply.lean:455`), the server's
+    `AEnv.stq` from `¼` to `⅛`: B2. `metaTMR` gains a row parameter (`CindexBackend.lean:343`), new `srvImgIr`,
+    `srvRowBody`, `srvShare`, `kvBk`'s share from `1` to `½` with a lend token: B3. (`Spec/` texts that name `metaTMR`
+    change by one argument.)
+- **Defect.**
+  1. **Nothing a committer holds refutes B2's gap.** `writes_done` (`EtcdServer__applyEntryNormal.lean:330-343`,
+     `InvApply.lean:986`) sets `eff = p = i` and closes `Pk` before `End`'s bump extends `σ.log` to `i`, so from
+     `writes_done` to the bump `σ.log` is one entry behind `eff`. In Go no commit runs there (the writer holds the
+     batch lock), but the certificate law cannot see that. (The open-write ticket (T), the earlier fix, cannot reach a
+     commit: d6 §13 of `52cec4e736`; withdrawn.)
+  2. **A window commit has no `W`.** At a writer's own `Unlock` commit, `obsInW` holds `W` only behind the caller's
+     wand `bView γ 1 L' -∗ W ∗ Qw` (applied hypothetically, `RegWindow.lean:40`), and `mvccImage_commitE.law` needs
+     `mvccW bk.gx`. So `kbIcLaw` cannot be proved at the server's instance (K-18's W2 assumed the server's `IC`
+     follows from `Pk` and persistent facts; under (B′) it does not).
+  3. **(Q3, internal)** An entry whose locked writes touch no KV has no bump, so at `writes_done` the link's prefix is
+     one entry behind `eff = p`.
+  4. **(new, for (W-real)'s placement)** Applying the wand at the write-back (`batch_tx.go:330-334`) is unsound when
+     the session has a pending delete of an entry readers see: between `readTx.Unlock()` (`:334`) and the commit's
+     `readTx.Lock()` (`:376`) a new reader reads the old bbolt transaction and sees the entry, which `relog` lacks;
+     `sbKept` excludes this only in safe-range buckets, and the lessor's and auth's deletes are elsewhere.
+- **Evidence.** Go (etcd `server/storage`, at the pin): `mvcc/kvstore_txn.go:209-221`, `mvcc/watchable_store_txn.go:22-47`,
+  `mvcc/metrics_txn.go:56-57`, `backend/batch_tx.go:102-134`, `:262-307`, `:328-404`, `backend/backend.go:377-382`,
+  `:460-478`, `:635`, `:673`, `:747`, `:765`. Specs and proofs: `InvApply.lean:196-199` (`flightInv`),
+  `storage/mvcc/storeTxnWrite__End.lean:75-102`, `:149-230`, `storage/backend/batchTxBuffered__Unlock.lean:252-266`,
+  `:345-448`, `ReadSide.lean:347-357` (`rtRes_wb_close`, R11-2), `InvBackend.lean:241` (`relog`), `:274` (`sbKept`),
+  `:1157` (`thinV`), `InvBatch.lean:801-804` (`batchLockedW`), `CommitK.lean:57`, `:112-114`, `:269`.
+- **Proposed change** (exact before/after texts in d6 §13.2-13.6; summarized here):
+  - **(O5), for defect 1.** `Txn.End.contract`'s write arm: `mvccBackend γ q B P ∗ P ∗ AU …` becomes
+    `mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗ AU …` (new binder `Z`), and the post's `mvccBackend γ q B P ∗ Q` becomes
+    `mvccBackend γ q B P ∗ Q ∗ Z`. `mvccTxn_leaseDelete.law`'s restated `End`: `∀ (Q Z : IProp GF) (Ψ …)`,
+    `mvccBackend γ q (etcdStorage bk) Pk ∗ (|={⊤}=> Pk ∗ Z) ∗ AU …`, `… ∗ Q ∗ Z -∗ Ψ #()`.
+    - Monotone: the new contract implies the old at `Z := True`. mvcc's `End` runs the update after `currentRev++`
+      (`kvstore_txn.go:214`) and before `tw.tx.Unlock()` (`:216`), at `⊤`.
+    - The server's wand (`writes_done`, the close of `batchLockInv`) is passed as the update, so it fires after the
+      bump. From the bump to the close, `consInv` is at `pending = true` with `token γ.pend` (`flightInv`), which every
+      committer's `Pk` also holds: the certificate law refutes the state by the token's exclusivity.
+  - **(W-real), for defect 2, at the commit point (defect 4).** The wand is applied for real inside the commit accessor,
+    before `certK_get`: the frame's three view fractions (the readers' quarter in `rtCm`, the batch lock's quarter,
+    the clients' half from `cacheInv`) move to `L'` and the wand gives `W ∗ Qw` (what `obsIn_win` does hypothetically).
+    Readers are excluded there (`readTx.Lock()` from `batch_tx.go:376`, `readTx.reset()` at `:391`, bbolt's commit at
+    `:291`), and the next reader begins on the new data `st.S`, thin of `L'`. `commit.spec`/`unsafeCommit.spec`'s
+    posts return `(if win then W ∗ Qw else W)` in place of the wand and drop `(if win then bView γ 1 L' else True)`;
+    `obsInW` and the window disjuncts of `kbIcLaw`/`certK` go. If the write-back placement is required instead, it is
+    unsound (defect 4), and (W1′) is the fallback.
+  - **B1.** `obsInX γ P W Pk S X := W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗ hkOwn γ (hkData P S) ∗
+    rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S)` (`obsIn_eq : obsIn ⊣⊢ ∃ X, obsInX`);
+    `kbIcLaw γ P W Pk IC := □ ∀ S X, obsInX γ P W Pk S X -∗ |={⊤ \ ↑γ.db.ns \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S`;
+    `certK`'s left disjunct `∃ X R, ⌜(F ⊢ obsInX … S X ∗ R) ∧ (obsInX … S X ∗ R ⊢ F)⌝`; `certK_get` an update at
+    `⊤ \ ↑γ.db.ns \ ↑cmtN`. Weaker than the old law (old implies new). Per-axiom polarity: d6 §13.7.
+  - **B2.** `consInv γ Rw Lk` with `Lk : TLink GF := TLink.triv` and the conjunct `Lk.IL s`; the server's
+    `ixLink γr γs s := ∃ pd A, ghostVar γs.st ⅛ (kvModel γr.kv A, pd) ∗ srvRLogLb γr.raft A ∗
+    ⌜(eff ≤ ai0 + |A| ≤ p) ∨ (pending ∧ ai0 + |A| = p + 1)⌝`; the server's `stq` `¼ → ⅛`. `kvStoreInvG` unchanged.
+    Every update of `γs.st` (`au_end_tie`'s two steps, the lessor tie's end, the restore) opens `consInv` too.
+  - **Q3 (internal).** The close of a no-KV entry uses the entry's "KV step is the identity" fact,
+    `kvModel γr.kv (A ++ [m]) = kvModel γr.kv A`, to extend the link's prefix to `i`.
+  - **B3.** `metaTMR cl π γ P Ir m := (… unchanged …) ∗ □ Ir m` (`Ir` explicit, before `m`); the server's
+    `Ir := srvImgIr γA Rw γr γs γw kv γm on bk Pk γl := fun _ => inv applyN (consInv γA Rw (ixLink γr γs)) ∗
+    inv srvRowN (srvRowBody …)`, `srvRowBody := dghostVar γw (own ½) false ∨ (dghostVar γw discard true ∗
+    kvStoreInv kv γm γr on γs ∗ inv shareN (srvShare γm bk Pk γl))`, `srvShare γm bk Pk γl := mvccBackend γm ½
+    (etcdStorage bk) Pk ∨ token γl`. `kvBk`: `mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl` (new `AEnv` field `γl`).
+    `batchLockInv`'s text unchanged.
+- **Reach** (fresh scan on the VM, full build of this branch at `907a40825d`): d6 §13.7. (O5) and (W-real) reach no
+  axiom (none mentions `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `certK` or the three backend specs). B1 reaches
+  the 27 axioms that mention `kbIcLaw`/`obsIn`/`obsInW`/`isBackend`/`kbStepI`, always through `isBackend` (whose mode
+  is existential): none gets weaker, `auth.NewAuthStore.wp_proof` gets stronger (`isBackend` in its pre), the other 26
+  are non-monotone (`isBackend` inside mvcc's `muInv` or `bemuP`, or in `mvccDeleter`'s/`clusterApplyRest`'s
+  contracts). `kvBk`: `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (the appliers' pre and
+  post: non-monotone). `consInv`/`metaTMR`/`batchLockInv`: the four `bootstrap.wp_proof*` (posts, inside invariants).
+- **Decision.** Open:
+  - etcd-grove-03: (W-real) at the commit point instead of the write-back (defect 4);
+  - fd2397cc: (O5)'s `Txn.End.contract` text and its Go order (d6 §13.2);
+  - coordinator-E: B1's polarity listing (d6 §13.7) and the `axiom` reviews it calls for; B3's reach through `metaTMR`
+    and `kvBk`.
