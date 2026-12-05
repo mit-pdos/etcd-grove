@@ -9,6 +9,34 @@ One entry per defect, newest first, in this format:
 
 ```
 
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
+
+- **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
+  `Is : Loc → IProp GF` in its pre; `apply.isAuthStore`'s instances pass the apply package's request models
+  (`authUserDeleteIs`, `authUserChangePasswordIs`, `authUserGetIs`, `authUserRevokeRoleIs`,
+  `authRoleGrantPermissionIs`, `authRoleGetIs`, `authRoleRevokePermissionIs`, `authRoleDeleteIs`: `r ≠ null`, fields
+  `↦□`), and `UserGrantRole`'s `∃ ur, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝`; `UserList`/`RoleList` keep
+  `True` (they read nothing of `r`); `UserAdd`/`RoleAdd` (`authReqContractN`) unchanged. So the triple of the
+  trusted `auth.NewAuthStore.wp_proof` (its post's `authApplyOk`) claims less. The appliers that call these
+  (`applierV3backend.{UserDelete,UserChangePassword,UserGrantRole,UserGet,UserRevokeRole,RoleGrantPermission,
+  RoleGet,RoleRevokePermission,RoleDelete}`) take the request fact in their specs, which `apply.reqFacts`
+  (`apply/Chain.lean`) supplies from the decoded `InternalRaftRequest` (`irrUtf8` for the role). No statement
+  of a top-level result changes. No SpecPlan counterpart to change: SpecPlan's `authStore.*.spec` already take
+  the request model `authReqAt r rq c`.
+- **Defect.** The clauses claimed no panic for any request. Go panics on `UserGrantRole(nil)`, `UserDelete(nil)`,
+  `RoleGrantPermission(nil)`, `RoleGet(nil)`, ... (nil dereference, `auth/store.go:549`, `:820`), and on
+  `RoleAdd{"\xff"}`, `UserAdd{"u"}`, `UserGrantRole{"u", "\xff"}`: the role is appended to `User.roles`, a proto3
+  `string`, and `UnsafePutUser`'s `Marshal` fails, `lg.Panic` (`storage/schema/auth_users.go:40-45`). Present on
+  `lean` before #89. Not an etcd bug: the apply layer passes only decoded, non-nil requests.
+- **Evidence.** `notes/axiom-review/newauthstore-nofit.md` (the `axiom` skill, 2026-12-04; Go tests
+  `examples/axiomcx/newauthstorenofit/`: `TestNilRequestPanics`, `TestInvalidUTF8RolePanics`). The UTF-8 fact
+  goes on `UserGrantRole`, not on `RoleAdd` as first proposed: `apply.irrUtf8` (`apply/InvRequest.lean`) states
+  UTF-8 only for a decoded `AuthUserGrantRole`'s role, and a role reaches `User.roles` only through a grant
+  (`Role.name` is `bytes`), as the on-mode `AdminReq.nameOk` already has it. Fresh review of the fixed text:
+  `notes/axiom-review/newauthstore-reqclause.md`.
+- **Change.** As in **Specs**; branch `i89-authclause`.
+- **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
+
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
