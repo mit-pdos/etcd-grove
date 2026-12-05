@@ -1127,7 +1127,7 @@ local macro "watch_resp" : tactic => `(tactic| (
   · iapply (v3rpc.pbWatchResponse_send_intro «$r0_ptr»
       (etcdserverpb.WatchResponse.mk _ hh wv.WatchID' false (!decide (wv.CompactRevision' = W64 0))
         wv.CompactRevision' [] false esl slice.nil 0) hc ps DFrac.discard
-      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) rfl Hhc.2
+      (v3rpc.mvccResp rcv.length x ⟨r.srv.cid, r.srv.mid, wv.Revision', tt, ll⟩ evs1) rfl Hhc.2 Hhc.1
       (by simp [v3rpc.mvccResp, HwvI.1]) rfl (by simp [v3rpc.mvccResp, hCR])
       (by simp [v3rpc.mvccResp, hCR]) rfl rfl (by simp [v3rpc.mvccResp, He1]))
     iframe Hwr Hhdr Hesl

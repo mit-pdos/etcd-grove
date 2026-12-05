@@ -22,7 +22,7 @@ E1-E8); at the switch those proofs replace these and no consumer changes.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatchStream
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 
 @[expose] public section
@@ -93,7 +93,7 @@ theorem evIs_watchEvRd_old (e : Loc) (ev : mvcc.EvM) :
 message (the literal consumed). -/
 theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (ps : List Loc) (ds : DFrac) (m : WatchRespM)
-    (_hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr)
+    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
@@ -103,29 +103,29 @@ theorem pbWatchResponse_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (h
   iintro ⟨Hl, #Hh, Hs, #Hevs⟩
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
   ipersist Hs
-  ihave #Hhf := hdrRoC_hdrFull_old v.Header' hc m.hdr hh $$ Hh
   iStructNamed Hl
   ipersist Header; ipersist WatchId; ipersist Created; ipersist Canceled; ipersist CompactRevision
-  ipersist CancelReason; ipersist Fragment; ipersist Events
+  ipersist CancelReason; ipersist Fragment; ipersist Events; ipersist unknownFields
   imodintro
   unfold watchRespMsg
   isplitr
   · ipureintro; exact Hln
-  iexists v.Header', v.Events', ps
-  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6]
+  iexists v.Header', v.Events', ps, hc
+  rw [← h1, ← h2, ← h3, ← h4, ← h5, ← h6, ← hu]
   iframe #
-  ipureintro; exact hlen
+  ipureintro; exact ⟨⟨hhu, hh⟩, hlen⟩
 
 /-- **(W1c) A control reply** (no events): W1 with `Events = nil`. -/
 theorem pbWatchResponse_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (m : WatchRespM) (hu : v.unknownFields' = slice.nil) (he : v.Events' = slice.nil) (hev : m.evs = [])
-    (hh : watchHdrToM hc = m.hdr)
+    (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ⊢ |={⊤}=> (pbWatchResponse (GF := GF)).send l m := by
   iintro ⟨Hl, #Hh⟩
-  iapply (pbWatchResponse_send_intro l v hc [] DFrac.discard m hu hh h1 h2 h3 h4 h5 h6 (by rw [hev]; rfl))
+  iapply (pbWatchResponse_send_intro l v hc [] DFrac.discard m hu hh hhu h1 h2 h3 h4 h5 h6
+    (by rw [hev]; rfl))
   iframe Hl Hh
   rw [he, hev]
   isplitl
@@ -144,7 +144,7 @@ theorem pbWatchResponse_send_fz (l : Loc) (m : WatchRespM) :
     (pbWatchResponse (GF := GF)).send l m ⊢ watchRespFz l m := by
   simp only [pbWatchResponse]
   unfold watchRespMsg watchRespFz
-  iintro ⟨%Hn, %h, %sl, %ps, #H0, -, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hlen, -⟩
+  iintro ⟨%Hn, %h, %sl, %ps, %hc, #H0, -, -, -, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8, %Hlen, -⟩
   isplitr
   · ipureintro; exact Hn
   iexists h, sl, ps

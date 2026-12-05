@@ -9,7 +9,7 @@ in the stream's queue.
 
 - `send` (`watchRespSendU`): the instance's **frozen** message (`roC`) at a content reading as the model's
   wire part, with the shape the old model has (`watchRespShape`: a header; every event a put or a delete,
-  with a key-value). The producer's route: `watchRespSendU_of_lit` (a struct literal with a frozen or nil
+  with a key-value) and no unknown fields at any level (`watchRespNoUf`, C2b). The producer's route: `watchRespSendU_of_lit` (a struct literal with a frozen or nil
   header and frozen events is owned, `watchRespOwnC_intro`, then frozen, `watchRespOwnC_freeze`, #37's).
 - `recv` (`watchRespRecvU`): the decoded object split as the client takes it (`watchRespDecC_split`: the
   rest frozen, the header **owned**), with the shape (step D, 2026-12-05; it was the instance's `ownC`).
@@ -85,6 +85,27 @@ def watchRespToW (c : EtcdPb.WatchRespC) : WatchRespM :=
 def watchRespShape (c : EtcdPb.WatchRespC) : Prop :=
   c.header.isSome ∧ ∀ e ∈ c.events, e.kv.isSome ∧ (e.type = W32 0 ∨ e.type = W32 1)
 
+/-- **An event with no unknown fields at its three levels** (itself, its key-value, its previous one). -/
+def evNoUf (e : EtcdPb.EventC) : Prop :=
+  e.uf = [] ∧ (∀ k, e.kv = some k → k.uf = []) ∧ (∀ k, e.prevKv = some k → k.uf = [])
+
+/-- **A watch response with no unknown fields at any of its five levels** (itself, its header, each event,
+each event's key-value and previous key-value; C2b, coordinator-E #81 7445198853): what the sender's message
+claims (`watchRespSendU`), so that no unknown bytes of the sender override what the client decodes (F10 class).
+`[]`, not merely `ufWire`, only because watch replies are built locally and never relayed; if a relaying path
+(e.g. grpcproxy's watch) is ever served, this must become `ufWire`. -/
+def watchRespNoUf (c : EtcdPb.WatchRespC) : Prop :=
+  c.uf = [] ∧ (∀ h, c.header = some h → h.uf = []) ∧ ∀ e ∈ c.events, evNoUf e
+
+/-- mvcc's events have no unknown fields. -/
+theorem evCOf_noUf (ev : mvcc.EvM) : evNoUf (mvcc.evCOf ev) := by
+  unfold evNoUf mvcc.evCOf mvcc.kvCOf
+  refine ⟨rfl, ?_, ?_⟩
+  · intro k hk; simp only [Option.some.injEq] at hk; subst hk; rfl
+  · intro k hk
+    obtain ⟨k0, -, rfl⟩ := Option.map_eq_some_iff.1 hk
+    rfl
+
 /-- **The encodings of a watch response whose wire part is `w`** (heap-free): `watchRespEnc` of a content
 reading as `w`, with valid unknown fields, a UTF-8 reason, the old model's shape. -/
 def watchRespEnc : WatchRespM → List w8 → Prop :=
@@ -100,10 +121,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **A sender's watch response holding `m`** (S6's restated `send`): the instance's frozen message, of the
-old model's shape, reading as `m`'s wire part. -/
+old model's shape, reading as `m`'s wire part, with no unknown fields at any level (`watchRespNoUf`, C2b). -/
 def watchRespSendU (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(∃ c : EtcdPb.WatchRespC, (EtcdPb.pbWatchRespC (GF := GF)).data.roC l c ∗
-    ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c⌝)
+    ⌜watchRespToW c = watchRespWire m ∧ watchRespShape c ∧ watchRespNoUf c⌝)
 
 /-- **A received watch response holding `m`** (S6's restated `recv`; step D of Watch's S-B, 2026-12-05): the
 decoded object split as the client takes it (the instance's `watchRespDecC_split`): its fields and events
@@ -136,6 +157,8 @@ theorem watchRespSendU_of_lit (l : Loc) (v : etcdserverpb.WatchResponse) (oh : O
     (hm : watchRespToW ⟨oh, v.WatchId', v.Created', v.Canceled', v.CompactRevision', v.CancelReason',
       v.Fragment', es, uf⟩ = watchRespWire m)
     (hs : watchRespShape ⟨oh, v.WatchId', v.Created', v.Canceled', v.CompactRevision', v.CancelReason',
+      v.Fragment', es, uf⟩)
+    (hnu : watchRespNoUf ⟨oh, v.WatchId', v.Created', v.Canceled', v.CompactRevision', v.CancelReason',
       v.Fragment', es, uf⟩) :
     l ↦ v ∗ EtcdPb.optHdr v.Header' oh ∗ v.Events' ↦*{ds} ps ∗
       ([∗list] p;e ∈ ps;es, EtcdPb.eventRoC p e) ∗ v.unknownFields' ↦*{du} uf ⊢
@@ -152,7 +175,7 @@ theorem watchRespSendU_of_lit (l : Loc) (v : etcdserverpb.WatchResponse) (oh : O
   rw [EtcdPb.pbWatchRespC_roC]
   iexists _
   iframe Hr
-  ipureintro; exact ⟨hm, hs⟩
+  ipureintro; exact ⟨hm, hs, hnu⟩
 
 open Iris.ProofMode in
 /-- **The restated watch response model is protobuf's codec at `pbWatchRespC` on its wire part** (no
@@ -170,7 +193,7 @@ theorem pbWatchResponseU_codecAtW :
     unfold watchRespSendU
     rw [EtcdPb.pbWatchRespC_roC]
     iintro ⟨%c, #Hc, %Hm⟩
-    obtain ⟨hw, hs⟩ := Hm
+    obtain ⟨hw, hs, hnu⟩ := Hm
     ihave %Hu := EtcdPb.watchRespRoC_valid l c $$ Hc
     iexists PbHold.frozen, c
     simp only [pbHeld, EtcdPb.pbWatchRespC_roC]
@@ -184,7 +207,7 @@ theorem pbWatchResponseU_codecAtW :
       iexists c
       isplitr
       · iexact Hc
-      · ipureintro; exact ⟨hw, hs⟩
+      · ipureintro; exact ⟨hw, hs, hnu⟩
   · -- an owned message is any owned message
     intro l
     exact .rfl

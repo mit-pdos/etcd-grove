@@ -42,6 +42,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchMsgModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.google_golang_org.grpc.InvGrpcStream
@@ -244,12 +246,18 @@ def watchReqRecv (l : Loc) (m : WatchReqM) : IProp GF :=
     | .other => ⌜u = GoInterface.nil⌝ ∨ oneofCreate u null ∨ oneofCancel u null ∨
         oneofProgress u null)
 
-/-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only): its header (`hdrFull`, the five
-fields), the flags, the reason, and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen
-`Event`, its runtime cells in protobuf's invariant, since D-W). -/
+/-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only), as its sender gives it up: its header
+frozen (protobuf's `EtcdPb.hdrRoC`, reading as `m.hdr`, no unknown fields), the flags, the reason, its own
+unknown fields nil, and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen `Event`, its runtime
+cells in protobuf's invariant, no unknown fields, since D-W). The unknown fields are pinned to `[]` (C2b,
+coordinator-E #81 7445198853; the F10 class: a sender's unknown bytes would override what the client decodes),
+not merely to protobuf-valid ones (`ufWire`), only because watch replies are built locally by the server and
+never relayed: if a relaying path (e.g. grpcproxy's watch) is ever served, the pin must become `ufWire`. -/
 def watchRespMsg (l : Loc) (m : WatchRespM) : IProp GF :=
-  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc) (hc : EtcdPb.HdrC),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ EtcdPb.hdrRoC h hc ∗
+    ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗
+    structFieldRef etcdserverpb.WatchResponse go!"unknownFields" l ↦□ slice.nil ∗
     structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦□ m.watchId ∗
     structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦□ m.created ∗
     structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦□ m.canceled ∗

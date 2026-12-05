@@ -18579,3 +18579,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+
+## 2026-12-05 — C2b: the Watch reply models' `send` pins the unknown fields to `[]` at every level (`v3rpc.watchRespMsg`, `v3rpc.watchRespSendU`) (#81 D-W, helper s11w of grpc lead 11; decided, coordinator-E #81 7445198853)
+
+- **Spec.** `v3rpc.watchRespMsg` (`v3rpc/InvWatchStream.lean`, the old trusted Watch reply model's `send`, registered
+  by the axiom `v3rpc.pbWatchResponseT_reg`); `v3rpc.watchRespSendU` (`v3rpc/WatchRespCodec.lean`, the restated,
+  untrusted model's `send`). The models' `recv` (`watchRespRecv`, `watchRespRecvU`) are separate definitions and do
+  not change. The producer laws W1/W1c (`WatchIface.lean`, `WatchIfaceU.lean`) gain the premise `hc.uf = []`.
+- **Defect.** F10 class (coordinator-E #81 7443754981 item 3): after D-W the old model's `send` pinned the events',
+  key-values' and previous key-values' unknown fields (`eventRoC`/`kvRoC` at `uf = []`) but not the reply's own nor
+  its header's (`hdrFull`: five fields); the restated `send` pinned none (`watchRespToW` ignores them). A sender's
+  unknown bytes would then be free, and they override what the client decodes.
+- **Evidence.** Every producer meets the pin: the reply literals of `sendLoop`/`recvLoop` (`unknownFields: nil`, W1's
+  `hu`), their headers from `newResponseHeader` (its post gives `c.uf = []`), the events from mvcc (`evCOf`'s `uf =
+  []`, `evCOf_noUf`). grpc's marshal never writes `unknownFields`, so `↦□ slice.nil` of the reply's own cell stays true.
+- **Change (done, commit "D-W C2b").**
+  - `watchRespMsg l m`: before `⌜l ≠ null⌝ ∗ ∃ h sl ps, Header ↦□ h ∗ hdrFull h m.hdr ∗ WatchId ↦□ … ∗ … ∗ Fragment ↦□
+    … ∗ Events ↦□ sl ∗ sl ↦*□ ps ∗ ⌜ps.length = m.evs.length⌝ ∗ [∗list] mvcc.evIs`; after `⌜l ≠ null⌝ ∗ ∃ h sl ps hc,
+    Header ↦□ h ∗ EtcdPb.hdrRoC h hc ∗ ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗ unknownFields ↦□ slice.nil ∗ WatchId ↦□
+    … ∗ … (the rest unchanged)`. (`watchHdrToM`'s module `WatchWire` now imports `WatchMsgModel` instead of
+    `InvWatchStream`, which imports it: no definition moved.)
+  - `watchRespSendU l m`: the pure part gains `watchRespNoUf c` (new: `c.uf = []`, the header's `uf = []`, every event
+    `evNoUf`: its `uf`, its key-value's and its previous key-value's `= []`).
+  - Both docstrings: `[]`, not `ufWire`, only because watch replies are built locally and never relayed; if a relaying
+    path (e.g. grpcproxy's watch) is ever served, the pin must become `ufWire`.
+  - Direction: `send` is what a sender gives up (a pre of the stream contract's `Send`), so the old model's
+    registration claims less. Reach (`reach4.py v3rpc.watchRespMsg`): `pbWatchResponseT_reg` (send) and, through
+    `watchConnFacts`' `isGrpcStreamsMd (Rep := pbWatchResponse)`, the 16 client-op dist axioms (pres, inside the watcher
+    mutex guard's antecedent) and `New_user_dist` (post); the client only receives replies, so for them too the change
+    is on the senders' side. `watchRespSendU`, `watchRespNoUf`: no axiom reaches them.
+- **Decision.** coordinator-E #81 7445198853 (C2b OK).

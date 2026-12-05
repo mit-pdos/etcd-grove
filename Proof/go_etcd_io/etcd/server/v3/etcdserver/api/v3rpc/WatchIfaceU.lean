@@ -143,7 +143,8 @@ theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) (hev : es.map watchEvToM = m.evs)
-    (hes : ∀ e ∈ es, e.kv.isSome ∧ (e.type = W32 0 ∨ e.type = W32 1)) :
+    (hes : ∀ e ∈ es, e.kv.isSome ∧ (e.type = W32 0 ∨ e.type = W32 1)) (hhu : hc.uf = [])
+    (hesu : ∀ e ∈ es, evNoUf e) :
     l ↦ v ∗ EtcdPb.hdrRoC v.Header' hc ∗ v.Events' ↦*{ds} ps ∗
       ([∗list] p;e ∈ ps;es, EtcdPb.eventRoC p e) ⊢
       |={⊤}=> (pbWatchResponseU (GF := GF)).send l m := by
@@ -158,7 +159,7 @@ theorem pbWatchResponseU_send_introRoC (l : Loc) (v : etcdserverpb.WatchResponse
   ihave Hu : v.unknownFields' ↦*{DFrac.own 1} ([] : List w8) $$ []
   · rw [hu]; iapply ownSlice_nil
   iapply (watchRespSendU_of_lit l v (some hc) ps es ds (DFrac.own 1) [] (ufWire_nil _) m hm
-    ⟨rfl, hes⟩)
+    ⟨rfl, hes⟩ ⟨rfl, fun h e => by simp only [Option.some.injEq] at e; subst e; exact hhu, hesu⟩)
   rw [show EtcdPb.optHdr (GF := GF) v.Header' (some hc) = EtcdPb.hdrRoC v.Header' hc from rfl]
   iframe Hl Hs Hes Hu
   iexact Hh
@@ -188,7 +189,7 @@ since D-W), is the restated model's message: `WatchIface.lean`'s `pbWatchRespons
 `pbWatchResponseU` (by W1 over protobuf's events, at `m.evs.map mvcc.evCOf`). -/
 theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (ps : List Loc) (ds : DFrac) (m : WatchRespM)
-    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr)
+    (hu : v.unknownFields' = slice.nil) (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) (hlen : ps.length = m.evs.length) :
@@ -201,7 +202,11 @@ theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (
     (by
       intro e he
       obtain ⟨ev, -, rfl⟩ := List.mem_map.1 he
-      exact evCOf_shape ev))
+      exact evCOf_shape ev) hhu
+    (by
+      intro e he
+      obtain ⟨ev, -, rfl⟩ := List.mem_map.1 he
+      exact evCOf_noUf ev))
   iframe Hl Hh Hs
   iapply (evIs_zip_eventRoC ps m.evs hlen)
   iexact Hevs
@@ -209,7 +214,7 @@ theorem pbWatchResponseU_send_intro (l : Loc) (v : etcdserverpb.WatchResponse) (
 /-- **(W1c) A control reply** (no events). -/
 theorem pbWatchResponseU_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (hc : EtcdPb.HdrC)
     (m : WatchRespM) (hu : v.unknownFields' = slice.nil) (he : v.Events' = slice.nil) (hev : m.evs = [])
-    (hh : watchHdrToM hc = m.hdr)
+    (hh : watchHdrToM hc = m.hdr) (hhu : hc.uf = [])
     (h1 : v.WatchId' = m.watchId) (h2 : v.Created' = m.created) (h3 : v.Canceled' = m.canceled)
     (h4 : v.CompactRevision' = m.compactRev) (h5 : v.CancelReason' = m.cancelReason)
     (h6 : v.Fragment' = m.fragment) :
@@ -218,7 +223,7 @@ theorem pbWatchResponseU_send_ctrl (l : Loc) (v : etcdserverpb.WatchResponse) (h
   ihave Hs : v.Events' ↦*{DFrac.discard} ([] : List Loc) $$ []
   · rw [he]; iapply ownSlice_nil
   iapply (pbWatchResponseU_send_introRoC l v hc [] [] DFrac.discard m hu hh h1 h2 h3 h4 h5 h6
-    (by rw [hev]; rfl) (by simp))
+    (by rw [hev]; rfl) (by simp) hhu (by simp))
   iframe Hl Hh Hs
   iapply BigSepL2.bigSepL2_nil.2
   iempintro
