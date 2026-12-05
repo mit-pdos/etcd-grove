@@ -21,6 +21,9 @@ translate = ["!*",
   "headerFillingRangeStream.Context",
   "checkRangeRequest", "checkRangeStreamRequest", "checkPutRequest", "checkDeleteRequest",
   "checkTxnRequest", "checkIntervals", "checkRequestOp",
+  # (kvfixes, 2026-12-05) checkIntervals' record of a nested txn's puts and deletes, for its reverse
+  # pass (issues/etcd-txn-check-intervals-sibling.md)
+  "nestedIntervals",
   # header.go
   "header", "newHeader", "header.fill", "header.fillWithoutRevision",
   # util.go
