@@ -848,6 +848,52 @@ instance srvInterceptorOk_persistent (ic : GoFunc) (R : IProp GF) (Q : GoInterfa
     Persistent (srvInterceptorOk (GF := GF) ic R Q) := by
   unfold srvInterceptorOk; infer_instance
 
+/-- **The interceptor `ic` is transparent and refuses nothing** (persistent; #84 (ii) S9,
+2026-12-05): `srvInterceptorOk`, and an error it answers without calling the handler has no
+refusal's description (`notDescIn refusalDescs`: not one after which the client's retry
+interceptor sends a write again). -/
+def srvInterceptorNR (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) : IProp GF :=
+  iprop(□ ∀ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (req : GoInterface)
+      (info : Loc) (h : GoFunc) (Ψ : val → IProp GF),
+    R -∗ context.isContext ci cd -∗ grpcRunCtx ci -∗ srvInfoIs info -∗ □ Q req -∗
+    ((R -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+        {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
+          go_etcd_io.etcd.cache.v3.srvErrOk err ∗ R ∗ (R -∗ Ψ v) }}) ∧
+      (R -∗ ∀ err : GoInterface,
+        notHandlerErr err -∗
+        go_etcd_io.etcd.cache.v3.srvErrOk err -∗
+        go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs err -∗
+        Ψ (PairV #GoInterface.nil #err))) -∗
+    WP (srvInterceptorCall ic #(GoInterface.ok ci) #req #info h) {{ Ψ }})
+
+instance srvInterceptorNR_persistent (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) :
+    Persistent (srvInterceptorNR (GF := GF) ic R Q) := by
+  unfold srvInterceptorNR; infer_instance
+
+/-- An interceptor that refuses nothing is transparent (the caller's error continuation ignores
+the extra fact). -/
+theorem srvInterceptorNR_ok (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF) :
+    srvInterceptorNR (GF := GF) ic R Q ⊢ srvInterceptorOk ic R Q := by
+  unfold srvInterceptorNR srvInterceptorOk
+  iintro #H !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
+  iapply H $$ HR Hctx Hrc Hinfo HQ
+  isplit
+  · icases Hk with ⟨Hk, -⟩
+    iexact Hk
+  · icases Hk with ⟨-, Hk⟩
+    iintro HR %err #Hn #Hs #-
+    iapply Hk $$ HR %err Hn Hs
+
+/-- `srvInterceptorNR_ok`, keeping the interceptor's fact: for a spec posting both. -/
+theorem srvInterceptorNR_ok_sep (ic : GoFunc) (R : IProp GF) (Q : GoInterface → IProp GF)
+    (P : IProp GF) :
+    srvInterceptorNR (GF := GF) ic R Q ∗ P ⊢ srvInterceptorOk ic R Q ∗ srvInterceptorNR ic R Q ∗ P := by
+  iintro ⟨#H, HP⟩
+  iframe HP
+  isplitl []
+  · iapply srvInterceptorNR_ok $$ H
+  · iexact H
+
 /-- **Each interceptor of `ics` is transparent, with its resource in `Rs`, for requests with
 `Q`** (persistent). -/
 def srvInterceptorsOk (Q : GoInterface → IProp GF) : List GoFunc → List (IProp GF) → IProp GF

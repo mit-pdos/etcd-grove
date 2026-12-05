@@ -194,7 +194,7 @@ theorem v3rpc.Server.wp_proof
   · iframe #
   (try wp_auto)
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Htb30⟩
-  wp_apply (hUIc s C.c C.mid) as %iu ⟨#Hiu, #Hiuid⟩
+  wp_apply (hUIc s C.c C.mid) as %iu ⟨#Hiu, -, #Hiuid⟩
   · iframe #
   (try wp_auto)
   wp_apply wp_slice_literal (V := GoFunc) (l := [il, im, iu])

@@ -9,6 +9,20 @@ One entry per defect, newest first, in this format:
 
 ```
 
+## 2026-12-05: etcd's unary interceptor's own errors may be refusals (#84 (ii) step 2b, S9; pending)
+
+- **Specs.** `v3rpc.newUnaryInterceptor.spec`'s post gains `srvInterceptorNR ic (levelTok 0) v3rpc.learnerReqOk`
+  (`InvGrpcBase.lean`, new: `srvInterceptorOk` whose own-error continuation also takes
+  `notDescIn refusalDescs err`; `srvInterceptorNR_ok` derives `srvInterceptorOk`), keeping `srvInterceptorOk`.
+- **Defect.** `srvInterceptorOk` says nothing of an interceptor's own errors' descriptions: the client cannot tell a
+  refusal (after which its retry interceptor resends a write) from `ErrGRPCNotCapable`,
+  `ErrGRPCInvalidClientAPIVersion` or `ErrGRPCNoLeader`.
+- **Evidence.** `v3rpc/interceptor.go` `newUnaryInterceptor`: its early returns are those three variables (S8's
+  `errVarDescs` gives their descriptions, none in `refusalDescs`) and `ErrGRPCNotSupportedForLearner`, unreachable
+  since step 1 (`EtcdServer.IsLearner.spec_static`: `false`, the members being voters).
+- **Change.** As above; no SpecPlan counterpart (`icEtcdOk`'s would gain the same fact).
+- **Decision.** pending coordinator-E, #84 7442885421.
+
 ## 2026-12-05: the proposal's failure errors are free (#84 (ii) step 2b, S1; decided)
 
 - **Specs.** `EtcdServer.processInternalRaftRequestOnce.spec`'s failure arm gains `propFailIs err` (no mode parameter:
