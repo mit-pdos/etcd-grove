@@ -21,6 +21,22 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
+
+- **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'
+  eighth conjunct (`Proof/.../etcdserver/CindexBackend.lean`), which the four `bootstrap` axioms' posts mention. No
+  SpecPlan counterpart.
+- **Defect.** `kbHV k v` said only that `v` is 8 bytes (`∃ x, v = u64Be x`). `metaRangeAny` returns `metaValsA Tok vs x`,
+  which reads `x = 0` as "no value" (an empty `vs`). So a stored `u64Be 0` could not be returned as the one value, and
+  the real-backend law `bk_metaReadTxAny` was unprovable.
+- **Evidence.** Go never stores `0` at either key: `unsafeUpdateConsistentIndex` (`cindex.go`) stores the index only if it
+  is above `0` and the term only if it is above `0`. `metaPutSpec` already takes `x ≠ 0`, and the hook's two puts
+  discharge it.
+- **Change (before → after).** `kbHV k v := (k = ci ∨ k = term) → ∃ x, v = u64Be x` →
+  `… → ∃ x, x ≠ W64 0 ∧ v = u64Be x`. `ciKeys`' conjunct `∀ k v, kbHV k v → P.HV k v` is weaker, so the four `bootstrap`
+  axioms' posts claim less.
+- **Decision.** Accepted (coordinator-E, #85 7433639979: "`kbHV`'s nonzero weakening … list them").
+
 ## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; decided, coordinator-E #85 7431846769)
 
 - **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
