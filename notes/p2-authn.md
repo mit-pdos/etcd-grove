@@ -13,7 +13,38 @@ Two deviations from the OK'd wording, both forced by the floor: (a1) adds a conj
 changing `passwordChecked` (whose nil arm is in `New_user_dist`'s statement), and (a5)'s tie is model-level
 (`kvRaftOfOn … L`'s state), as `adminTieM` is.
 
-## 1. The floored verdict: where `n` comes from
+## 0. Decision: (P), the plain verdict, without (a7) (coordinator-E, #84 7447546812)
+
+The texts are §3's (a1)-(a6) **minus the floor**; (a7) is not taken. §1-§4 below are the floored design, kept as history
+(SUPERSEDED). Why (P) suffices (7447546812, from §2): the refutation worked because the entry demanded nothing; demanding
+`enabledVerdict (.on (Γ.au mid)) false` excludes a fake handler over an always-enabled or empty history, and a handler that
+can produce it (from the initial disabled state, say) says something true of the history; `New`'s right disjunct only says
+"some recorded state had auth off", and nothing reads it as more. A floor goes in later, as a strengthening of the entry,
+if a client ever holds `n > 0`.
+
+What differs from §3:
+
+- **Helper** `notEnabled M err := □ (authErrOf .authNotEnabled err -∗ enabledVerdict M false)` (beside `passwordChecked`,
+  `auth/Reads.lean`), in place of `notEnabledFrom M n err`.
+- **(a1)** `CheckPassword.spec`: no binder `n`, no `authPubLbM` premise; the post gains `∗ notEnabled M err`. Its proof
+  takes the verdict from the plain `IsAuthEnabled` read it already makes.
+- **(a2)** `EtcdServer.Authenticate.spec`: no binder `n`, no premise; success `∗ ∃ rev, auth.passwordChecked (.on γa) name
+  rev GoInterface.nil`; error `∗ auth.notEnabled (.on γa) err`.
+- **(a3)** the contract and the entry: no `∃ n, authPubLbM …`; the error obligation `□ (∀ d, ⌜d ≠ authNotEnabledDesc⌝ -∗
+  Ψe d) ∗ □ (auth.enabledVerdict (.on γa) false -∗ Ψe authNotEnabledDesc)`; the entry the same at `Γ.au mid`, with
+  `tokLogD Γ.kv.rlog` for the token.
+- **(a4)** as §3.
+- **(a5)** `authnOut`'s error arm gains the plain verdict `□ (auth.authErrOf .authNotEnabled err -∗ auth.enabledVerdict
+  (.on γa) false)`, from the apply's authority fragment of its latest state (`authOwn`'s history: its last state is
+  recorded, `authStateAt γa (|hs|-1) sta`); no `hs` parameter, no model tie needed; `appliedErrM` carries it through the
+  result's `authnArM`-shaped tie.
+- **(a6)** as §3.
+- **(a7)** not taken.
+
+The exact texts as implemented are in the commits that make them (`git log` of this branch); §5 below records what changed
+from these drafts during the edit.
+
+## 1. (SUPERSEDED by §0) The floored verdict: where `n` comes from
 
 **`n` is the client's floor**, as in AO2's lease entries (`etcdLeaseLeasesSpecVOn`, `etcdLeaseGrantSpecVOn`,
 `SvcOnDefs.lean:330-360`): the entry's precondition is `∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ …`, a lower bound of
@@ -40,7 +71,7 @@ member `mid`'s published auth index the client holds; the handler receives it. T
   `authFloorAt`), and (a7) gives `L₀ <+: L`; the history's cap (`authOwn_capped`: the member's history is the states after
   each admin entry of its applied log, in order) then puts the state at `L` at an index `≥` the state at `L₀`'s, so `≥ n`.
 
-## 2. The open question for the fresh review
+## 2. (history) The open question for the fresh review
 
 *Can a floored verdict be produced from the initial state for a view whose floor is past `AuthEnable`?*
 
@@ -62,7 +93,7 @@ member `mid`'s published auth index the client holds; the handler receives it. T
   more than "some recorded state of `Γ.au mid` had auth off" (with `n = 0` that is all it says), and that no client path
   supplies a floor it does not hold.
 
-## 3. The texts
+## 3. (SUPERSEDED by §0 where they differ) The texts, floored
 
 Each: before, after, Go evidence (the local checkout `.lake/go-src/etcd`; the review note cites the pin's lines, which differ
 by about 33 in `v3_server.go`), proof cost. `authNotEnabledDesc` is a new name for `rpctypes.ErrGRPCAuthNotEnabled`'s
@@ -359,7 +390,7 @@ Callers with no such prefix pass `L₀ := []`.
   is too costly, the alternative is to keep `Authenticate`'s apply-path `ErrAuthNotEnabled` at the plain verdict and the
   entry's floor only on `CheckPassword`'s path: not possible, both paths return the same description (§1).
 
-## 4. Order and total cost
+## 4. (SUPERSEDED) Order and total cost
 
 Ledger entries first (drafted, `notes/specs-only/ledger.md`, "pending coordinator-E"). Then: (a4) → (a5) → (a6)/(a7)
 (`raftRequest`, `processInternalRaftRequestOnce`) → (a1) → (a2) with the helper lemma → (a3), the table arm, `_M`/`_D` →
