@@ -135,6 +135,10 @@ abbrev NewServer.spec : Prop :=
   specs as callees and the crash contract is already proved from code (`bootstrapCrashContract_of_core`). So `R`
   is now the network's: `rafthttp.memberNet … R` says what `bootstrap` may read of it. Open: whether it folds
   into `memberNet` (§1.5).
+- **To fold into `rafthttp.memberNet` at the migration** (deferred there so they're not added twice): `peerAddrsOk γn
+  := □ ∀ id h, ⌜"http://" ++ h ∈ γn.dir id⌝ -∗ http.httpProtoAt h (raftProto (netRh γn))`, every listed member's peer
+  URL answers the peer protocol (#89 T5, worker fd2397cc; agreed 2026-12-05, #89 7440654482). Until then
+  `RenewHTTP.wp_proof` stays an axiom and `TimeToLiveHTTP`'s follower arm is unwired.
 
 ### 1.3 Each current use as an instance
 
