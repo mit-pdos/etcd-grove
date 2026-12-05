@@ -578,9 +578,14 @@ claim is true of the real member exactly when those facts are; the review should
   `NewUserDist.lean`, `AuthUserAddDist.lean`, `AuthUserGrantRoleDist.lean`, `AuthRoleAddDist.lean`,
   `AuthRoleGrantPermissionDist.lean`, `AuthAuthEnableDist.lean`, line 38: "`etcdSvc`'s entry is `etcdSvcRest`'s,
   with no law"). Now stale for every one but `LeaseTimeToLiveOnDist.lean`: their entries are defined. Their
-  statements are unchanged; what the review should check is that each axiom's post follows from its entry (AO2's
-  `_D` lemmas: proved for all fifteen, `notes/p2-AO.md`), so the axiom becomes derivable once the client's call is
-  proved over the entry. Left unedited here (trusted docstrings; for the review to word).
+  statements are unchanged. **Corrected 2026-12-05** (the AO3 review, `notes/axiom-review/p2-AO3.md`): this note
+  first said each axiom's post follows from its entry by AO2's `_D` lemmas, "proved for all fifteen". That is false
+  for `New_user_dist`: `etcdAuthenticateSpecV_D` gives only the success token's `tokLogD`, not the post's
+  `∃ mid rev, … passwordChecked (.on (Γ.au mid)) … rev nil ∨ enabledVerdict (.on (Γ.au mid)) false`, and the entry
+  allows every error with no content, while `getToken` turns `ErrAuthNotEnabled` into a successful `New`. The
+  review refuted the entry this way (a fake server answering `ErrAuthNotEnabled`, `examples/axiomcx/authnotenabled`).
+  The other twelve unary entries' `_D` lemmas do give their axioms' posts (their error arms are pure). Left
+  unedited here (trusted docstrings; the replacement texts are proposed in the review).
 - **`Spec/.../ServeDistCanonical.lean`**: condition L rests on "`etcdSvcRest` has no law" (a law for it re-reviews the
   gate) and C3 on "`etcdSvcRest` having no law; a law for an auth-off Maintenance or Auth method must be re-checked
   against this bound". The auth-on entries now read `Γ.ls mid` (the lease entries) and `Γ.au mid` (all) at
