@@ -179,6 +179,18 @@ theorem log.logs_marshalsByCodec (sl : GoSlice) :
   simp only [encoding.json.marshalsByCodec, interface.mkOk]
   constructor <;> go_type_set
 
+omit [models_lab.jsoncodec.JsonCodec GF] in
+/-- A `[]log.Log` takes no slice route (its elements are structs, not pointers: `marshalElems`), so
+the dispatch goes on to the registered codec. -/
+theorem log.logs_marshalElemsNone (sl : GoSlice) :
+    encoding.json.marshalElemsNone (GF := GF)
+      (interface.mkOk (go.GoType.SliceType log.Log.ty) #sl) := by
+  haveI : go.NotLayoutModelled log.Log.ty :=
+    ⟨by simp [log.Log.ty, go.layoutModelled, go.layoutModelledNames]⟩
+  simp only [encoding.json.marshalElemsNone, interface.mkOk]
+  exact encoding.json.MarshalElemsNone.slice (go.GoType.SliceType log.Log.ty) log.Log.ty
+    log.Log.underlying 25 (by simp [go.kindOf, log.Log.underlying]) (by omega)
+
 /-- `l.MarshalJSON()` (`json.Marshal([]Log(l))`), with the registered codec's route at contract
 `J` (`codecRoute J F`: `Marshal` of a `[]log.Log` goes to the codec) and `J`'s deposit for the
 slice (`henc`; for the kit: `encP`'s `[]Log` case at `codecPart vsrnet.jsonCodec`): the codec's

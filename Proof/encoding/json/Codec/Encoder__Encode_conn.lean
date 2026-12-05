@@ -43,7 +43,7 @@ theorem Encoder.Encode_conn.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF)
   ihave ⟨%ed, #Hed⟩ := ed_of_net $$ Hpkg2
   rw [encRepModel_encOk]
   unfold encOkModel
-  icases Henc with ⟨%e, He, %Hw, %Herr, %Hip, %Hiv⟩
+  icases Henc with ⟨%e, He, %Hw, %Herr, %Hip, %Hiv, %Hesc⟩
   unfold net.isConn
   icases Hc with ⟨%t, %la, %ra, %Hct, #Hca⟩
   wp_auto
@@ -67,6 +67,9 @@ theorem Encoder.Encode_conn.wp_proof (wp_marshalAny : marshalAny.spec (GF := GF)
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %h1
   rw [Hiv]
   wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %h2
+  try wp_auto
+  try rw [Hesc]
+  try wp_auto
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.SliceType go.byte))))
     (Val (LiteralValueV _)))
   iapply wp_slice_literal (V := w8) (t := go.byte) [W8 10]
