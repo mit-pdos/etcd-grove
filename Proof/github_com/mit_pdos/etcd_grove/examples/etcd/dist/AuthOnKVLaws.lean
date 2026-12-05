@@ -13,11 +13,16 @@ handlers, for AO3 to take as a hypothesis, as `Serve_dist.kvNR.law` for the auth
 * Since group 2b also `Txn`, at `authon.etcdTxnSpecOnL` (`AuthOnTxn.lean`): its write arm in C2's form, its
   read-only reply the member's own (`client.txnAuthOn`, whose `v3rpc.txnAuthed` gives the published bound at the
   check's index since the ledger's 2026-12-05 strengthening). Once C2 lands, the law is `etcd_kvRunOksM` itself.
+* `Serve_dist.leaseWriteC2.law` (group 4b): the same for the lease writes, `LeaseGrant` and `LeaseRevoke` at their
+  C2-form specs (`authon.etcdLease{Grant,Revoke}SpecOnL`, `AuthOnLeaseW.lean`), under `etcd_lease_auth_served_on`'s
+  premises, as run contracts (`grpcRunOkMd`, the shape `ServeOffLinked`'s lease entries consume). It waits on the
+  same edit (the permits' `writeGrantG`).
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnTxn
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AuthOnLeaseW
 
 @[expose] public section
 
@@ -68,6 +73,34 @@ abbrev Serve_dist.kvWriteC2.law : Prop :=
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (authon.etcdTxnSpecOnL (srvTLSId s) E ρ γr cid mid)))
+
+/-- **C2's law for the lease writes** (group 4b; see the file header): an auth-on member's `LeaseGrant` and
+`LeaseRevoke` handlers, through etcd's unary chain, meet the C2-form specs (`etcd_lease_auth_served_on`'s premises;
+the grant at the lessor `mvccLeases E.γ`), at the run contracts `ServeOffLinked`'s lease entries consume. -/
+abbrev Serve_dist.leaseWriteC2.law : Prop :=
+  ∀ (ql pl s : Loc) (A : v3rpc.KVAns GF) (lcid lmid : w64) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (il im iu : GoFunc) (γa : auth.AuthNames),
+    E.authMode = .on γa → ρ.rd.kv.lm = .revocable → ρ.rd = γr → srvLevels (GF := GF) →
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗ □ (|==> idCred ρ.ids 1) ∗
+        v3rpc.quotaLeaseServerAt ql
+          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩ s ∗
+        v3rpc.leaseServerAt pl s A lcid lmid ∗
+        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
+        srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
+        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+        srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
+      □ (grpcRunOkMd (Req := pbLeaseGrantRequest) (Rep := pbLeaseGrantResponse)
+          (@! etcdserverpb._Lease_LeaseGrant_Handler)
+          (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) [il, im, iu]
+          (authon.etcdLeaseGrantSpecOnL (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ∗
+        grpcRunOkMd (Req := pbLeaseRevokeRequest) (Rep := pbLeaseRevokeResponse)
+          (@! etcdserverpb._Lease_LeaseRevoke_Handler)
+          (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer.ty) #ql) [il, im, iu]
+          (authon.etcdLeaseRevokeSpecOnL (srvTLSId s) E ρ)))
 
 end laws
 

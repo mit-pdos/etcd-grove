@@ -678,3 +678,24 @@ Lease is split. **4a**: the lease check at the view and the read-only `LeaseLeas
 * So no entry built from the member's spec gives the conjunct. The fix changes the wire model (`LeaseTTLRespM` gains
   `keys`), the member spec, and the handler and client proofs. It touches the trusted `ProtoMsg` instance, and
   overlaps #81 K-a2. It waits for coordinator-E.
+
+## AO2 group 4b: `LeaseGrant` and `LeaseRevoke` (2026-12-05)
+
+`dist/AuthOnLeaseW.lean`, as `Put`'s (group 2a). `etcdSvc` is unchanged; no `Spec/`, axiom or `sorry` change.
+* **The member's specs in C2's form.** `etcdLeaseGrantSpecOnWL`/`etcdLeaseRevokeSpecOnWL` are `client.etcdLease…SpecOnW`'s
+  text with the permits at auth on with C2's bound (`leaseGrantPermitML`/`leaseRevokePermitML`: `writeGrantGL`);
+  `…SpecOnL` at the message types.
+* **The entries**, at `.on (Γ.au mid)`, `Γ.ls mid` and `Γ.kv`:
+  * the update is told C2's grant at `hdrBindV` (`LeaseGrant`'s for every id the member may fix);
+  * the reply gives the caller's result `∃ σ, Q σ` (the member's `leaseGrantResT`/`leaseRevokeResT` give it at the
+    model's state after the write), `LeaseGrant`'s lease facts at `Γ.ls mid`, and the lease check `leaseCheckV`.
+* **`_M`** (`etcdLeaseGrantSpecVOn_M`, `etcdLeaseRevokeSpecVOn_M`): proved, into the C2-form specs, under `memberWV`,
+  `hM`, `hk`, `hh`, `hr`, and for `LeaseGrant` the lessor tie `γl = Γ.ls mid` (the member's lessor is
+  `mvccLeases E.γ`).
+* **`_D`** (`etcdLeaseGrantSpecVOn_D`, `etcdLeaseRevokeSpecVOn_D`): proved, from `Lease_{GrantOn,RevokeOn}_dist`'s
+  premises (`writeAuD`, `srvReqLogLb γR L₀`, `authPubLbM n₀`) and `tokAttV` to the axioms' posts at the reply's model
+  (`grantPostD`, `revokePostD`). The update stashes the told grant (`kvAu1G_of_D`); `LeaseRevoke`'s `writeCheckedD`
+  comes from it (`writeCheckedD_of_GL`).
+* **C2's law for the lease writes**, `Serve_dist.leaseWriteC2.law` (`AuthOnKVLaws.lean`): the two handlers' run
+  contracts (`grpcRunOkMd`, as `ServeOffLinked`'s lease entries consume) at the C2-form specs, under
+  `etcd_lease_auth_served_on`'s premises. It waits on the same edit as `kvWriteC2.law` (C2, the N3 lead).
