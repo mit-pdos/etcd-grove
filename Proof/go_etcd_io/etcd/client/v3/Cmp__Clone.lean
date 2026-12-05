@@ -35,7 +35,6 @@ theorem Cmp.Clone.wp_proof (wp_cloneCompare : cloneCompare.spec (GF := GF) (hG :
   simp only [Hnn, decide_false]
   wp_auto
   wp_apply wp_cloneCompare $$ [$Hp] as %p' ⟨%Hnn', Hown⟩
-  · iframe %
   iapply HΦ
   iframe Hown
   isplitl [c]
