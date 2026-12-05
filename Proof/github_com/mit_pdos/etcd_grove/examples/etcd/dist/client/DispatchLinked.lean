@@ -90,7 +90,7 @@ theorem wp_NodeDeploymentFull [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : 
     (NodeMain.wp_proof wp_NodeCount
       (by
         intro π ρ
-        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_Node (ρ := ρ)))
+        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_Node (ρ := ρ) kvAll))
       wp_NodeMainWatch wp_NodeMainAuth)
 
 end links

@@ -52,10 +52,10 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Call_dist : Call_dist.spec (GF := GF) (hG := hG))
-    (wp_ServeClient : github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
-      (GF := GF) (hG := hG) (I := VIn) (O := VOut)) :
+    (wp_ServeClient : ∀ G : InPred, github_com.mit_pdos.etcd_grove.examples.lib.remote.ServeClient.spec
+      (GF := GF) (hG := hG) (I := VIn G) (O := VOut)) :
     Node.spec (GF := GF) (hG := hG) := by
-  intro c addr eps epsL
+  intro G c addr eps epsL
   wp_start as ⟨Heps, Hpre⟩
   iunfold kvNodePreL at Hpre
   icases Hpre with ⟨Hlt, %htb, Hpre⟩
@@ -100,8 +100,8 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
   icases Hkv with ⟨#Hk1, #Hk2, #Hk3, #Hk4⟩
   wp_auto
   ipersist cli
-  wp_apply (wp_Codec Γ.kv γc) as %cd #Hcd
-  wp_apply wp_ServeClient (RBase.svc (Gg := hG.goose_globalGS) (kvR Γ.kv γc)) c addr _ _ cd _
+  wp_apply (wp_Codec G Γ.kv γc) as %cd #Hcd
+  wp_apply wp_ServeClient G (RBase.svc (Gg := hG.goose_globalGS) (kvR G Γ.kv γc)) c addr _ _ cd _
     (fun sys => iprop(⌜sys = interface.mkOk
       (go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty) #cl⌝ ∗ levelTok 0)) $$ [Hlt]
     as ⟨⟩
@@ -115,12 +115,12 @@ theorem Node.wp_proof (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     iintro %sys %x %Ψ
     iintro !> %Φr ⟨⟨%Hsys, Hlt⟩, Hupd, -⟩ HΦr
     subst Hsys
-    rw [show ((kvR (GF := GF) Γ.kv γc).iv x : GoInterface) = boxIn x.1 from rfl]
+    rw [show ((kvR (GF := GF) G Γ.kv γc).iv x : GoInterface) = boxIn x.1 from rfl]
     wp_auto_lc 1
     imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
     ihave HU := slotUpd_callUpd Γ.kv γc γt x Ψ $$ Hupd
     wp_apply_core (wp_Call_dist cl api epsL (Classical.choice hV) Γ hauth hAs x.1 (kvMi x)
-      (if (kvMi x).isWrite then nodeQ x Ψ else nodeRQ γt x Ψ) (kvMi_dec x) x.2) $$ [Hlt HU]
+      (if (kvMi x).isWrite then nodeQ x Ψ else nodeRQ γt x Ψ) (kvMi_dec x) x.gen) $$ [Hlt HU]
     · iframe #
       iframe
       iunfold kvClientAt

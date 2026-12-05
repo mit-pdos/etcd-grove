@@ -65,8 +65,8 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 /-- `pendCtx` at `linkvtxnSG` (the orchestrator's share, global) is `pendCtx` at `linkvtxnS`: it reads only
 the model. -/
 theorem pendCtx_linkvtxnSG (γk : KVNames) (γc : GName) (γ : PendNames) :
-    pendCtx (Gg := hG.goose_globalGS) (kvR (GF := GF) γk γc) (linkvtxnSG (GF := GF)) γ ⊢
-      pendCtx (Gg := hG.goose_globalGS) (kvR (GF := GF) γk γc) (linkvtxnS (GF := GF)) γ := .rfl
+    pendCtx (Gg := hG.goose_globalGS) (kvR (GF := GF) kvAll γk γc) (linkvtxnSG (GF := GF)) γ ⊢
+      pendCtx (Gg := hG.goose_globalGS) (kvR (GF := GF) kvAll γk γc) (linkvtxnS (GF := GF)) γ := .rfl
 
 /-- `pendLib` at `linkvtxnSG`'s start is `pendLib` at `linkvtxnS`'s: it reads only the model. -/
 theorem pendLib_linkvtxnSG (γ : PendNames) :
@@ -77,7 +77,7 @@ theorem Orch.wp_proof
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Gen : Gen.spec (GF := GF) (hG := hG))
-    (wp_Run : github_com.mit_pdos.etcd_grove.examples.lib.remote.Run.spec (GF := GF) (hG := hG) (St := MS) (I := VIn) (O := VOut)) :
+    (wp_Run : github_com.mit_pdos.etcd_grove.examples.lib.remote.Run.spec (GF := GF) (hG := hG) (St := MS) (I := VIn kvAll) (O := VOut)) :
     Orch.spec (GF := GF) (hG := hG) := by
   intro nodes ns ops tmo
   wp_start as ⟨#Hnodes, Hpre⟩
@@ -97,10 +97,10 @@ theorem Orch.wp_proof
     isplitr
     · ipureintro; exact Hp
     ipureintro; exact Hsc
-  wp_apply (wp_Codec γk γc) as %cd #Hcd
+  wp_apply (wp_Codec kvAll γk γc) as %cd #Hcd
   ihave #Hgen : lintest.genSpec (GF := GF)
       (functions github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen [])
-      (fun x => iprop(∃ i, ⌜x = (kvR (GF := GF) γk γc).iv i⌝)) $$ []
+      (fun x => iprop(∃ i, ⌜x = (kvR (GF := GF) kvAll γk γc).iv i⌝)) $$ []
   · ihave #Hg := (show ⊢ lintest.genSpec (GF := GF)
         (functions github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen []) linkvInOk from wp_Gen)
     iunfold lintest.genSpec at Hg
@@ -117,12 +117,12 @@ theorem Orch.wp_proof
     ipure Hx
     obtain ⟨y, rfl, hy⟩ := Hx
     ipureintro
-    exact ⟨⟨y, hy⟩, rfl⟩
+    exact ⟨⟨y, hy, trivial⟩, rfl⟩
   ihave %Hal := ownSlice_len _ _ _ $$ Hnodes
   have hlen' : sint.Z nodes.len = ns.length := by
     have := Hal.1; word
-  wp_apply wp_Run (kvR γk γc) linkvtxnS γ m nodes ns cd _ ops _ tmo pendN_kvEop lintestN_kvEop
-    (kvPendDec γk γc) (kvR_hinj γk γc) (fun st => kvR_timeless γk γc st) hrb (by rw [hlen']; omega) hops
+  wp_apply wp_Run (kvR kvAll γk γc) linkvtxnS γ m nodes ns cd _ ops _ tmo pendN_kvEop lintestN_kvEop
+    (kvPendDec kvAll γk γc) (kvR_hinj kvAll γk γc) (fun st => kvR_timeless kvAll γk γc st) hrb (by rw [hlen']; omega) hops
     (by rw [hlen']; exact hprod) (sint.nat ops * readTries) (Nat.le_refl _) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud

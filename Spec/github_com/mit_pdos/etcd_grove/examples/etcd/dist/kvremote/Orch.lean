@@ -4,7 +4,7 @@
 txnlin's model (`Model()`, `isModel linkvtxnS`), the client machines at `nodes`, `Codec()`, txnlin's
 `Gen`, `ops` operations per client and `Attempt`. It returns a verdict that is not porcupine's
 `Illegal`, from `kvOrchPre ns ops`: for some cluster KV names `γk`, change-list name `γc` and pending-map
-names `γ`, every address in `ns` serves the store `kvR γk γc`'s calls (`remoteAddr`), the slot map (`mapCtx`), node 0's
+names `γ`, every address in `ns` serves the store `kvR kvAll γk γc`'s calls (every input) (`remoteAddr`), the slot map (`mapCtx`), node 0's
 invariant at the model's start (`pendCtx`, `pendLib`), and each address's call budget (`ops`
 operations of `readTries` attempts); the bounds `remote.Run` takes (the time receipts', the number of
 clients and of operations).
@@ -53,9 +53,9 @@ def kvOrchPre (ns : List GoString) (ops : w64) : IProp GF :=
   iprop(∃ (γk : KVNames) (γc : GName) (γ : PendNames),
     ⌜receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
       (ns.length : Int) * sint.Z ops < 2 ^ 60⌝ ∗
-    ([∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) γk γc) a) ∗
-    mapCtx (Gg := Gg) (I := VIn) ∗
-    pendCtx (Gg := Gg) (kvR (GF := GF) γk γc) (linkvtxnSG (GF := GF)) γ ∗
+    ([∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll γk γc) a) ∗
+    mapCtx (Gg := Gg) (I := VIn kvAll) ∗
+    pendCtx (Gg := Gg) (kvR (GF := GF) kvAll γk γc) (linkvtxnSG (GF := GF)) γ ∗
     pendLib (Gg := Gg) (linkvtxnSG (GF := GF)) γ (linkvtxnSG (GF := GF)).M.init ∗
     [∗list] a ∈ ns, budUnits (Gg := Gg) a (sint.nat ops * readTries))
 

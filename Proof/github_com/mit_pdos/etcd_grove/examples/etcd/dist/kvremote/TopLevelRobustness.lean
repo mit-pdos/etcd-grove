@@ -286,7 +286,7 @@ def kvShares (d : Deployment) (boot : List LogEntry) (w : Workload) (ns : List G
   else if i = d.members.length then kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops
   else match d.nodeList[i - (d.members.length + 1)]? with
     | some (_, c, a) =>
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c)
+      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)
     | none => iprop(True)
 
 theorem kvShares_member {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
@@ -302,7 +302,7 @@ theorem kvShares_orch {d : Deployment} {boot : List LogEntry} {w : Workload} {ns
 theorem kvShares_node {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
     {ρ : RemoteGS} {k : Nat} {w' : Workload} {c : Nat} {a : GoString} (hk : d.nodeList[k]? = some (w', c, a)) :
     kvShares d boot w ns ρ (k + (d.members.length + 1)) =
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c) := by
+      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c) := by
   unfold kvShares
   rw [if_neg (show ¬ (k + (d.members.length + 1) < d.members.length) by omega),
     if_neg (show ¬ (k + (d.members.length + 1) = d.members.length) by omega),
@@ -372,7 +372,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     have Hnodes : (iprop(□ membersAt (GF := etcdDistGF) (d.members.map Member.client) Γ ∗
-        □ [∗list] a ∈ ns, remoteAddr (kvR (GF := etcdDistGF) Γ.kv γc) a) : IProp etcdDistGF) ⊢
+        □ [∗list] a ∈ ns, remoteAddr (kvR (GF := etcdDistGF) kvAll Γ.kv γc) a) : IProp etcdDistGF) ⊢
         [∗list] k ↦ _x ∈ nodeMachines d σn, kvShares d boot w ns ρ (k + (servers d σs ++ clients d [σo]).length) :=
       bigSepL_of_box _ _ (fun k x hk => by
         try dsimp only

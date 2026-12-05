@@ -210,7 +210,7 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
 their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `NodeMain` hands `principalOp`;
 `NodeMainAuth`, linked in `DispatchLinked`). -/
 def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
-  if w.kind = W64 0 then kvNodePre (Gg := Gg) c addr (rotateL eps (sint.nat c))
+  if w.kind = W64 0 then kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c))
   else if w.kind = W64 1 ∨ w.kind = W64 2 then writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c))
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
   else iprop(True)
@@ -266,7 +266,7 @@ theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = 
 variable {c : w64} {addr : GoString}
 
 theorem wlNodeShare_kv (h : w.kind = W64 0) :
-    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) c addr (rotateL eps (sint.nat c)) := by
+    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare; rw [if_pos h]
 
 theorem wlNodeShare_writer (h : w.kind = W64 1 ∨ w.kind = W64 2) :

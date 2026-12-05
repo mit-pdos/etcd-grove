@@ -85,7 +85,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
     (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS],
-      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ)))
+      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ) kvAll))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG)) :
     NodeMain.spec (GF := GF) (hG := hG) := by
