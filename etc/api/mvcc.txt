@@ -86,6 +86,7 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Defs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ErrLaws
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Errorf
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
+importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashByRevDefs
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.IdxPriv
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 importable Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Init

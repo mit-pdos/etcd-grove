@@ -57,7 +57,7 @@ theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp
       SRh MW HN := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H
-  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HCmp⟩
+  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp⟩
   have hb' : bi' = bi := by injection hb with h; exact h.symm
   subst hb'
   iunfold isKeyBackendGR
@@ -65,7 +65,7 @@ theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp
   iexists bi'
   isplitr
   · ipureintro; rfl
-  iframe HC HR HB HFC HS HSU HCmp
+  iframe HC HR HB HFC HS HSU HWk HCmp
 
 /-- **The held read transaction at the records, of a snapshot** (`rt_lockedR` without the clean
 buffer: the records' meta clause, `rt_metaRecs`, does not need it). -/
@@ -178,6 +178,7 @@ theorem kbRecs_some (d : KBReal) (γb : GName) (r : CmpRecs) :
 compaction mode, `storeBackendTR`, its `restoreFixM` being the registration `storeDlReg`). -/
 theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -214,7 +215,7 @@ theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.stor
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk r := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HT := storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #HT := storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
     $$ [$Hpkg $Hsch $Hb $Hsz $Hreg $Hfv] %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ

@@ -124,9 +124,16 @@ def mvcc.kvHasherOk (h : kvHasher) : IProp GF :=
 end defs
 
 /-- **A key of the `key` bucket** (`BytesToBucketKey` accepts it; see the file header). -/
-def mvcc.bucketKeyOk [GooseExts] (k : GoString) : Prop :=
+def mvcc.bucketKeyOk (k : GoString) : Prop :=
   ∃ (r : mvcc.Rev) (rest : List w8), k = mvcc.revBytes r false ++ rest ∧ rest.length ≤ 1 ∧
     0 ≤ sint.Z r.main ∧ 0 ≤ sint.Z r.sub
+
+/-- A revision key of a nonnegative revision, tombstoned or not, is a key of the `key` bucket. -/
+theorem mvcc.bucketKeyOk_revBytes (r : mvcc.Rev) (t : Bool) (h0 : 0 ≤ sint.Z r.main)
+    (h1 : 0 ≤ sint.Z r.sub) : mvcc.bucketKeyOk (mvcc.revBytes r t) := by
+  refine ⟨r, if t then [W8 116] else [], ?_, by cases t <;> simp, h0, h1⟩
+  unfold mvcc.revBytes
+  cases t <;> simp
 
 end EtcdGrove
 end Perennial

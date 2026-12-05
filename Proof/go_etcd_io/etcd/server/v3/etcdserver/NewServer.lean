@@ -808,6 +808,11 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   have Hkey0 : ∀ k, backend.dget D mvcc.keyName k = none := fun k => by
     have h := mvcc.dget_of_keyView HbP HD k
     simpa using h
+  -- (the backend-model predicate stage, part 2) the hook values' bit at the open, `true`: the boot
+  -- data's meta keys are the protocol's (`Hm0`)
+  icases backend.newPostK_hvV _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, #Hhv0⟩
+  ihave #Hhv : backend.hvV d.γB true $$ [Hhv0]
+  · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d Hm0.1)]
   imod (boot_storage hfresh hopen hrest Hbnd N HrbN ({ d with cm := true } : mvcc.KBReal)
       (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) D E₀ γbe HbP HlP rfl Hkey0 HnoCmp)
     $$ [Hnew Hlate HγbW]
@@ -833,6 +838,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · iExactEq Hrbo; rfl
   ihave HbkP : backend.bkRPool d.γB d.P d.be $$ [HbkP]
   · iExactEq HbkP; rfl
+  icases bkRPool_rdPool _ _ _ $$ HbkP with ⟨HbkP, #Hrdp⟩
   ihave HrdA : iprop(backend.rdAuth d.γB d.P d.be ∗ backend.rbClaimToks d.γB d.P (fun _ => True)) $$ [HrdA]
   · iExactEq HrdA; rfl
   ihave Hopen : backend.bOpen d.γB (1 : Qp).half $$ [Hopen]
@@ -1799,6 +1805,10 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     isplitr
     · iexact HBs
     isplitr
+    · iexact Hhv
+    isplitr
+    · iExactEq Hrdp; rfl
+    isplitr
     · iExactEq HnoC; rfl
     ipureintro; exact ⟨HmB, HmrB⟩
   icases replicate_take1 _ _ hM1 $$ Hbmslots with ⟨Hbmr, Hbmslots⟩
@@ -2670,6 +2680,10 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
         iexists d.gx, batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)
         isplitr
         · iexact HBs
+        isplitr
+        · iexact Hhv
+        isplitr
+        · iExactEq Hrdp; rfl
         isplitr
         · iExactEq HnoC; rfl
         ipureintro; exact ⟨HmB, HmrB⟩

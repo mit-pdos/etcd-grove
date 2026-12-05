@@ -63,6 +63,91 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
+
+- **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'
+  eighth conjunct (`Proof/.../etcdserver/CindexBackend.lean`), which the four `bootstrap` axioms' posts mention. No
+  SpecPlan counterpart.
+- **Defect.** `kbHV k v` said only that `v` is 8 bytes (`∃ x, v = u64Be x`). `metaRangeAny` returns `metaValsA Tok vs x`,
+  which reads `x = 0` as "no value" (an empty `vs`). So a stored `u64Be 0` could not be returned as the one value, and
+  the real-backend law `bk_metaReadTxAny` was unprovable.
+- **Evidence.** Go never stores `0` at either key: `unsafeUpdateConsistentIndex` (`cindex.go`) stores the index only if it
+  is above `0` and the term only if it is above `0`. `metaPutSpec` already takes `x ≠ 0`, and the hook's two puts
+  discharge it.
+- **Change (before → after).** `kbHV k v := (k = ci ∨ k = term) → ∃ x, v = u64Be x` →
+  `… → ∃ x, x ≠ W64 0 ∧ v = u64Be x`. `ciKeys`' conjunct `∀ k v, kbHV k v → P.HV k v` is weaker, so the four `bootstrap`
+  axioms' posts claim less.
+- **Decision.** Accepted (coordinator-E, #85 7433639979: "`kbHV`'s nonzero weakening … list them").
+
+## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; decided, coordinator-E #85 7431846769)
+
+- **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
+  `mvcc.unsafeHashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/unsafeHashByRev.lean`) through `mvcc.keyForEach`
+  (`Proof/.../mvcc/HashByRevDefs.lean`); the storage contract `isKeyBackendG`'s viewless `ReadTx` clause, `metaReadTx`
+  (`Proof/.../mvcc/InvStore.lean`); the backend's parameters `BParams` and invariant (`Model2.lean`, `InvBackend.lean`).
+  No SpecPlan counterpart for any of them.
+- **Defect.** Two facts true of Go are not in the backend model, so no reader can have them:
+  1. Every `Key`-bucket key is one `BytesToBucketKey` accepts (`bucketKeyOk`). `store.hashByRev` walks the bucket holding
+     only `s.mu`, which carries no share of mvcc's bucket view, and decodes every key (a malformed one panics). Today
+     `hashByRev.law` (`Spec/.../mvcc/Api.lean`) is a callee hypothesis, standing under `NewPeerHandler_dist`'s axiom.
+  2. The `Meta` bucket's `consistent_index`/`term` values are absent or 8 bytes. `UnsafeDetectSchemaVersion`, under
+     `StorageVersion`, decodes them with `binary.BigEndian.Uint64` on a v3.5 backend. The backend model promises readers
+     nothing of the hook's buckets (`CindexBackend.lean`), so `/version` is deferred ((2c), coordinator-E #85 7426660907).
+- **Evidence.** The only `Key`-bucket writer is mvcc's store (`UnsafeSeqPut(schema.Key, revBytes …)`,
+  `storeTxnWrite.put`/`delete`). The only writer of the hook's keys is `UnsafeUpdateConsistentIndex` (`PutUint64`,
+  `hookTM_put_ci`/`_term`). Every open the server makes is over data with `metaIs D m` (`encMeta`: none or `u64Be x`), and
+  mvcc's image's `Key` bucket is `bucketOfEnts ents` (`snap.imageOk`). #85 7429265828 (the `hashByRev` gap), #85 7425669222 (2b).
+- **Change (before → after).** The pattern of `Meta`'s compaction values (`FV`, question 4, 2026-10-29):
+  - `BParams` gains `KV : GoString → Prop := fun _ => True` (the keys of a safe-range bucket) and
+    `HV : GoString → GoString → Prop := fun _ _ => True` (a hook's own key's value). `KBReal.P` sets `KV := bucketKeyOk` and
+    `HV k v := (k = ciKeyBytes ∨ k = termKeyBytes) → ∃ x, v = u64Be x`.
+  - The invariant: `KV` holds of every safe-range key under the existing bit `fkV γ true`, which the constructor computes
+    (`fkWInit`) and mvcc proves true from its image as today. `HV` holds of every hook key's value under a second bit
+    `hvV γ true`, also computed at the constructor (`hvWInit`), which the server proves true from `metaIs` at its opens.
+    The bit is separate because mvcc's image says nothing of the hook's keys, so `mvccImage` is unchanged.
+  - `UnsafePut.spec`: the safe-range premise `(P.SB bi.name = true → … ∧ st.dl.lookup (bi.name, kb) = none)` gains
+    `∧ P.KV kb`, and the premise `(P.hk bi.name kb = true → P.HV kb vb)` is new. `UnsafeSeqPut.spec`: the safe-range
+    premise gains `∧ P.KV kb` (it already excludes hook keys). These are stronger preconditions. A caller off the `Key`
+    bucket discharges the first as it does today; a caller off the hook's keys discharges the second by `P.hk … = false`,
+    which it already has for `hkPut`. `keyPutOk` gains `bucketKeyOk k`, from the store's `revBytes` keys.
+  - `keyForEach tx es` → `keyForEach tx Tok es`: the read transaction's token `Tok` in the walk's pre and post (the real
+    `UnsafeForEach` runs only under a held reader). `unsafeHashByRev.spec` takes and returns `Tok`.
+  - (Superseded, see "Redesign" below.) `metaReadTx rt RT`'s `RLock` post gains `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    □ keyForEach rt Tok es`.
+  - A new law over the real backend: with `hvV γ true`, `ReadTx` gives `metaReadTxAny rt RT`, for `StorageVersion`.
+  - (As built.) The server's backend parameters `ciKeys P` gain `∀ k v, kbHV k v → P.HV k v` (`bootKB_P`: by
+    definition), from which the hook's three puts (`hookTM_put_ci`/`_term`, `hookTM_rtWriter`) discharge the new
+    premise. `isKeyBackendG_of_backendC` and the theorems above it up to `New`/`NewStore.wp_proof` and
+    `Restore.wp_api` take the proved `readTx.UnsafeForEach.spec` (a callee more, linked in `ApiResults.lean`).
+    `restoreImageM_of_openOn` takes the open's `fkWfD` (both callers had it) instead of proving it again.
+- **Redesign (2026-12-05, before landing).** `metaReadTx` sits under `isKeyBackendG`'s `⌜Cmp⌝` clause, and D22's
+  received backends do not compact (`cm = false`), so a store after a snapshot would have no walk. (The assumed backend
+  does not make the clause vacuous either: `kbCmpM none = True`; the earlier claim was wrong, #85 7432872915.) Instead:
+  - `metaReadTx` is unchanged from `lean`.
+  - `isKeyBackendG` and `isKeyBackendGR` gain a clause outside `Cmp`, before it: `ReadTx` gives `keyWalkTx rt RT`
+    (`InvStore.lean`): `RLock` from `RT` gives a token `Tok`, the walk `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    keyForEach rt Tok es`, and `RUnlock` back to `RT`. The real backend meets it in either mode (`rt_keyWalk`).
+  - The bridges' premise `□ (⌜Cmp⌝ -∗ fkV γ true)` becomes `fkV γ true`; the non-compacting bridges
+    (`isKeyBackendG_of_backend`, `storeBackendT_of_backend`, `storeBackend_of_backend`, Results'
+    `mvcc_backend_bridge`, `mvcc_storeBackend_of_backend`) take it too.
+- **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in the first form; withdrawn for the redesign
+  (#85 7432896581); OK in this form, #85 7433277688, after the repost (7433258848) and an independent `axiom`
+  review (SOUND on its four questions: no axiom produces an `isKeyBackendG` or states a bit `true`).
+
+## 2026-12-05: `treeIndex.Keep.spec` requires `c ≤ rev`, `0 ≤ rev` and `rev < len`, which `store.hashByRev` cannot give at a peer's revision (backend-model predicate stage)
+
+- **Spec.** `mvcc.treeIndex.Keep.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/treeIndex__Keep.lean`). SpecPlan:
+  `SpecPlan/Spec/.../mvcc/treeIndex__Keep.lean` (atomic, also `c ≤ rev`).
+- **Defect.** `store.hashByRev(rev)` calls `s.kvindex.Keep(rev)` at any `rev` the guards let through, and a peer's
+  negative `rev` passes both (`rev > 0 && …`), so the premises are false there; Go does nothing wrong (the walk keeps
+  per key whatever `keyIndex.keep` does, whose spec already takes any `atRev`).
+- **Evidence.** `kvstore.go:167-195`; `treeIndex__Keep.lean`'s proof uses the three premises only for the post's
+  `keepOfIs` (and `-1 ≤ c` for `crevUB_lb`).
+- **Change.** The precondition keeps `-1 ≤ c`; the post's `keepOfIs A kn.log rev` becomes conditional on
+  `c ≤ rev ∧ 0 ≤ rev ∧ rev < kn.log.length`. A caller with the old premises gets the old post (its one linked use is
+  `store.hashByRev`'s proof). SpecPlan's `c ≤ rev` should drop the same way when its spec is proved.
+- **Decision.** OK: coordinator-E, #85 7432871096, 2026-12-05.
+
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 
 - **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
@@ -16694,6 +16779,92 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   shape of `endpoint.Interpret.spec`); the caller passes its `plainEndpoint ep`. `RequiresCredentials` is translated
   with its body and proved as `Interpret` is (`HasPrefix` twice, `Contains`, the last case); the axiom is retired.
 - **Decision.** OK: coordinator-E, #50 7431549156, 2026-12-05 (option A).
+
+## 2026-12-05 — `serverWatchStream.newResponseHeader.spec` returns the header frozen (`EtcdPb.hdrRoC`) (#81 switch S-B for Watch, step A, L3; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `v3rpc.serverWatchStream.newResponseHeader.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/serverWatchStream__newResponseHeader.lean`); callers
+  `serverWatchStream.{recvLoop,sendLoop}.wp_proof`. SpecPlan: `V3rpc.serverWatchStream.newResponseHeader.spec` (an
+  owned header, `respHeaderOwn h (DFrac.own 1) m`, revision only); this one stays read-only, as before.
+- **Defect.** The post gives the header as its five fields `↦□` (`hdrFull`), the old reply model's vocabulary: the
+  header's literal (`&pb.ResponseHeader{…}`) is owned with its runtime cells (`state`, `sizeCache`, `unknownFields`),
+  and the proof dropped them. The restated reply model (`watchRespSendU`, SWITCH §2.5(f)) holds the header as protobuf's
+  frozen message (`EtcdPb.hdrRoC`, its runtime in `pbMsg`), which the dropped cells can no longer give; the reply's
+  producer law `pbWatchResponse_send_intro` (`WatchIface.lean`, W1) therefore takes `hdrRoC`.
+- **Evidence.** `watch.go` `newResponseHeader` (the literal, no unknown fields); `EtcdPb.hdrRoC_intro`
+  (`etcdserverpb/PbRespHeaderIntro.lean`, landed) freezes such a literal; `WATCH-SB.md` §2.2, §5 row A (L3).
+- **Change (before → after).** Post `∃ t l : w64, hdrFull h ⟨r.srv.cid, r.srv.mid, rev, t, l⟩` →
+  `∃ (t l : w64) (c : EtcdPb.HdrC), EtcdPb.hdrRoC h c ∗ ⌜c.uf = [] ∧ v3rpc.watchHdrToM c = ⟨r.srv.cid, r.srv.mid, rev,
+  t, l⟩⌝` (stronger: `hdrRoC` gives `hdrFull`'s fields). The proof freezes the literal (`hdrRoC_intro`); the callers
+  pass `hdrRoC` to W1/W1c. `watchHdrToM` (and `watchRespWire`) move, unchanged, from `WatchRespCodec.lean` to the
+  heap-free `v3rpc/WatchWire.lean`.
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `v3rpc.ctrlP` names the reply model's message, not its text `watchRespMsg` (#81 switch S-B for Watch, step A, L4; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Definition.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), inside
+  `swsIs`, which `serverWatchStream.recvLoop.spec` and `serverWatchStream.newResponseHeader.spec` name.
+- **Defect.** It holds a control reply as `watchRespMsg l m`, the old trusted model's `send` text, so its producers
+  (`recvLoop`) and consumer (`sendLoop`) had to unfold the model to build or read it; at the switch the model's
+  `send` is `watchRespSendU`, and `ctrlP` would describe a message the stream no longer takes.
+- **Evidence.** `serverWatchStream__recvLoop.lean` (`ctrlMsg_intro`, `ipersist Hwr` of the whole reply struct, three
+  sites), `serverWatchStream__sendLoop.lean` (`iunfold watchRespMsg`); `WATCH-SB.md` §1.1, §5 row A (L4).
+- **Change (before → after).** `∃ m : WatchRespM, watchRespMsg l m ∗ …` → `∃ m : WatchRespM, (pbWatchResponse (GF
+  := GF)).send l m ∗ …` (equal by `rfl` before the switch: `pbWatchResponse.send := watchRespMsg`). The producers use
+  `pbWatchResponse_send_ctrl` (W1c), the consumer `pbWatchResponse_send_fz` (W3); `pendSl` (in no `Spec/` file) holds
+  the model's `send` too.
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `watchRequest.toPB.spec` returns the request the client owns (`watchReqLit`), not the model's message text (#81 switch S-B for Watch, step A, L1; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `watchRequest.toPB.spec` (`Spec/go_etcd_io/etcd/client/v3/watchRequest__toPB.lean`); its caller
+  `watchGRPCStream.run.wp_proof` (three create `Send`s). SpecPlan: no counterpart.
+- **Defect.** The post names the old trusted request model's `send` text `v3rpc.watchReqSend` (its fields persisted, the
+  runtime cells dropped), so the proof unfolded the model, and the post cannot hold of the restated model
+  (`watchReqSendU`, protobuf's frozen message, with the request's bound `watchReqWireLen m < grpcMsgMax`), which `toPB`
+  cannot prove: the key is the user's.
+- **Evidence.** `watchRequest__toPB.lean` (`unfold v3rpc.watchReqSend v3rpc.oneofCreate v3rpc.createReqSend`);
+  `run`'s `Send`s already prove the bound (`wsReqOk_wire`, `wsIs_wire`); `WATCH-SB.md` §2.3, §5 row A (L1).
+- **Change (before → after).** Post `wrF wr "rev" ↦{dq} rv ∗ v3rpc.watchReqSend p (.create (createOf key ed rv pn sr
+  bd pk))` → `wrF wr "rev" ↦{dq} rv ∗ v3rpc.watchReqLit p (.create (createOf key ed rv pn sr bd pk))` (`watchReqLit`,
+  new in `InvWatchStream.lean`: the three literals owned, no unknown fields, the create's fields `createOf …`'s, its
+  key and range end at any fraction). `run` turns it into the model's message by `pbWatchRequest_send_intro` (R1) with
+  the bound before each `Send`. `sr` kept (WATCH-G §1's dropping it is not part of this change).
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `progressRequest.toPB.spec` returns the request model's message (#81 switch S-B for Watch, step A, L2; helper s9a of grpc lead 9; decided, coordinator-E #81 7432509805)
+
+- **Spec.** `progressRequest.toPB.spec` (`Spec/go_etcd_io/etcd/client/v3/progressRequest__toPB.lean`); its caller
+  `watchGRPCStream.run.wp_proof`. SpecPlan: no counterpart.
+- **Defect.** The post names the old model's `send` text `v3rpc.watchReqSend p .progress`, so the proof unfolded the
+  model, and the post would not name the restated model's message at the switch.
+- **Evidence.** `progressRequest__toPB.lean` (`unfold v3rpc.watchReqSend v3rpc.oneofProgress`); `WATCH-SB.md` §2.3,
+  §5 row A (L2).
+- **Change (before → after).** Post `v3rpc.watchReqSend p .progress` → `(v3rpc.pbWatchRequest (GF := GF)).send p
+  .progress` (equal by `rfl` before the switch: `pbWatchRequest.send := watchReqSend`). The proof builds `watchReqLit p
+  .progress` and applies `pbWatchRequest_send_progress` (R1p: a progress request needs no bound).
+- **Decision.** OK: coordinator-E, #81 7432509805, 2026-12-05 (step A with L1-L4).
+
+## 2026-12-05 — `client.respcElem` holds the reply model's reader view `watchRespRd` (#81 switch S-B for Watch, step A; helper s9a of grpc lead 9; part of step A as designed, `WATCH-SB.md` §2.2, coordinator-E #81 7432509805)
+
+- **Definition.** `client.respcElem` (`Proof/go_etcd_io/etcd/client/v3/InvWatch.lean`), the element of the `respc`
+  channel between `serveWatchClient` (producer) and `run` (consumer); reached by `watchGRPCStream.serveWatchClient.spec`
+  and `watchGRPCStream.run.spec` through `respcE` (`isSspsc G.γr G.respc (respcE …)`), not named in a `Spec/` file.
+- **Defect.** It held the received reply as `v3rpc.watchRespRecv p m`, the old trusted model's `recv` text (fields and
+  header owned, events as mvcc's `evIs`, server vocabulary on the client), which the restated model's `recv` does not give
+  (WATCH-SB §0: new `recv` ⊢ old `recv` is false for the header and the events).
+- **Change (before → after).** `v3rpc.watchRespRecv p m ∗ Dn k.toNat m ∗ …` → `v3rpc.watchRespRd p m ∗ Dn k.toNat m ∗ …`
+  (weaker: read-only top-level fields and events, `watchEvRd`/`watchKvRd`; the header still owned, `hdrOwn`, since the
+  client's API promises its users the event responses' `Revision` field owned, `watchHdrOwn`, and `Election.observe`
+  writes it: `hdr.Revision = kv.ModRevision`; WATCH-SB §2.1 drafted the header read-only, `hdrFull`, which the client
+  cannot use). `serveWatchClient`
+  converts with `pbWatchResponse_recv_view` (W5); `run` reads the fields at `DFrac.discard` (`dispatchEvent.spec`,
+  `addSubstream.spec` are fraction-generic), and the client's event lemmas (`WatchContent`, `WatchFire`, `WatchCompl`,
+  `WatchStateDefs`' `prevKvLogOk`/`rawRespOk`, `WatchRun`) read decoded events through `v3rpc.watchEvRd`/`watchKvRd`/
+  `watchPkRd` and the client's `evRdK` instead of mvcc's `evIs`/`evRd`/`kvPtrFixed`/`prevKvIs`. The two specs' texts are
+  unchanged; both proofs are in this change.
+- **Decision.** Part of step A (coordinator-E, #81 7432509805, 2026-12-05); recorded because the definition is reachable
+  from two specs.
 ## 2026-12-05 — `membership.clusterImageOk_restModel.spec` takes `srvRaftLogInv γ` (crk-noax; decided, coordinator-E #50 7426861090)
 
 - **Spec.** `membership.clusterImageOk_restModel.spec` (`Spec/.../api/membership/clusterImageOk_restModel.lean`), until

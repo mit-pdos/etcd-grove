@@ -393,11 +393,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- `K := True` (`etcdStorage_open.law`'s `newPostKP`)
   iunfold backend.newPostKP at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, #HnPool, HnRT, HnDl, HnFk, HnSr⟩
+  -- (the backend-model predicate stage, part 2) the new backend's hook values' bit, `true`: the
+  -- snapshot's data holds the protocol's meta keys (`hmeta`)
+  icases HnSr with ⟨HnFc, HnSr⟩
+  icases backend.fkCl_hvV_keep _ _ _ $$ HnFc with ⟨HnFc, #Hhv0⟩
   ihave Hnew : backend.newPostKP (GF := GF) d'.γB d.P (fun _ => mvcc.api.mvccW d'.gx)
       (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P)) (fun _ => iprop(True))
-      d'.be D $$ [HnV HnH HnRB HnRT HnDl HnFk HnSr]
+      d'.be D $$ [HnV HnH HnRB HnRT HnDl HnFk HnFc HnSr]
   · iunfold backend.newPostKP
-    iframe HnB HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnSr
+    iframe HnB HnSC HnV HnH HnRB HnPool HnRT HnDl HnFk HnFc HnSr
   ihave #HhkAtN : backend.hooksAt d'.be (storage.hooksIface hk) $$ []
   · iexact HhkAt
   iunfold snapOpenK at HnK
@@ -815,7 +819,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (fun _ h1 h2 => h2 h1)).1 $$ HnTok with ⟨HnTokM, HnTok⟩
   imod backend.rbClaimToks_noClaim d'.γB d.P membership.memberBkts _ $$ HnTokM with #HnNC
   ihave #HnRO : srvBeRO (GF := GF) d' $$ []
-  · iunfold srvBeRO; iexists d'.gx, _; rw [hP']; iframe HnB HnNC
+  · iunfold srvBeRO; iexists d'.gx, _; rw [hP']
+    isplitr
+    · iexact HnB
+    isplitr
+    · iExactEq Hhv0; rw [backend.hvWInit_of_wf (KBReal_hvWfD_of_metaIs d hmeta)]
+    isplitr
+    · iexact HnPool
+    isplitr
+    · iexact HnNC
     ipureintro; exact ⟨hmbP.1, hmbP.2.1⟩
   imod srv_be_swap s E γp d' $$ HWP Hbm Hbo HnRO HnS HrtM Hlc2
     with ⟨%dold, %Hdold, Hbefull, ⟨%d2, %Hd2, HoMon⟩, HoAT, #HoRO, HoPl, Hbeback⟩
@@ -997,7 +1009,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iapply (rdStock_split2 _).2
     iframe
   iunfold srvBeRO at HoRO
-  icases HoRO with ⟨%gxo, %Pko, #HoB, -, -⟩
+  icases HoRO with ⟨%gxo, %Pko, #HoB, -⟩
   wp_apply wp_fork $$ [oldbe HoO1]
   · wp_apply wp_with_defer as %defer2 defer2
     (try wp_auto)

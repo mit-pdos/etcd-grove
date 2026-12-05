@@ -32,8 +32,8 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
     (hWKV : mvcc.kvHasher.WriteKeyValue.spec (GF := GF) (hG := hG))
     (hHash : mvcc.kvHasher.Hash.spec (GF := GF) (hG := hG)) :
     mvcc.unsafeHashByRev.spec (GF := GF) (hG := hG) := by
-  intro tx es prev rev keep dq K
-  wp_start as ⟨#Hfe, %Hks, Hkeep⟩
+  intro tx Tok es prev rev keep dq K
+  wp_start as ⟨#Hfe, %Hks, Htok, Hkeep⟩
   iunfold mvcc.keyForEach at Hfe
   icases Hfe with ⟨%ti, %Htx, #Hfe⟩
   subst Htx
@@ -48,7 +48,7 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   wp_auto
   ihave #Hfe2 := Hfe $$ %bK %(fun (_ : Nat) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
     %(fun (_ : Nat) (_ : GoInterface) => iprop(h_ptr ↦ hv ∗ mvcc.kvHasherOk hv ∗ ownMap keep dq K))
-  wp_apply Hfe2 $$ [$HKeyG h Hok Hkeep] as %err Hr
+  wp_apply Hfe2 $$ [$HKeyG $Htok h Hok Hkeep] as %err ⟨Htok, Hr⟩
   · simp only
     iframe
     iintro !> %i %k %v %ks %vs %dk %dv %Hi
@@ -71,7 +71,7 @@ theorem mvcc.unsafeHashByRev.wp_proof (hNew : mvcc.newKVHasher.spec (GF := GF) (
   wp_apply (hHash h_ptr hv) $$ [$Hh $Hok] as %r ⟨Hh, Hok⟩
   (try wp_auto)
   iapply HΦ
-  iexact Hkeep
+  iframe Htok Hkeep
 
 end proof
 

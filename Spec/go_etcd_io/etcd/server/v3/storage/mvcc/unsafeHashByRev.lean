@@ -24,17 +24,18 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- `unsafeHashByRev(tx, prev, rev, keep)`, over a read transaction that walks the `Key` bucket's
-entries `es` (`keyForEach`), every key one `BytesToBucketKey` accepts (`bucketKeyOk`: the hasher
+entries `es` under its token `Tok` (`keyForEach`; the token since the backend-model predicate stage,
+2026-12-05: the real backend walks only a held reader), every key one `BytesToBucketKey` accepts (`bucketKeyOk`: the hasher
 decodes each), and the map `keep` at any fraction (given back): it returns (some hash, the walk's
 error). The hash's value is not stated (no client of the spec reads it yet). -/
 abbrev mvcc.unsafeHashByRev.spec : Prop :=
-  ∀ (tx : GoInterface) (es : List (GoString × GoString)) (prev rev : w64) (keep : GoMap)
-    (dq : DFrac) (K : GMap Revision Unit),
+  ∀ (tx : GoInterface) (Tok : IProp GF) (es : List (GoString × GoString)) (prev rev : w64)
+    (keep : GoMap) (dq : DFrac) (K : GMap Revision Unit),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.keyForEach tx es ∗ ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗ ownMap keep dq K }}
+      mvcc.keyForEach tx Tok es ∗ ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗ Tok ∗ ownMap keep dq K }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.unsafeHashByRev))
       (Val #tx)) (Val #prev)) (Val #rev)) (Val #keep))
-  {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); ownMap keep dq K }}
+  {{ (r : KeyValueHash) (err : GoInterface), RET (PairV #r #err); Tok ∗ ownMap keep dq K }}
 
 end spec
 

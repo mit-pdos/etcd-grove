@@ -199,7 +199,8 @@ theorem schema.membershipBackend.MustSaveMemberToBackend.wp_proof
     unfold backend.maxKeySize; omega
   wp_apply (hUP d.γB d.P W P d.be t st bm mvcc.membersBI ks vs (types.idStr mm.id)
       (apply.memberEnc mm) hm hlen0 hlen1 (by omega) (fun h => absurd h (by rw [hSBm]; decide))
-      (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide)) false false
+      (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
+      (mvcc.KBReal.P_hv_of_ne d (by decide)) false false
       (_hkc := by decide))
     $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hvs' $Hhkp $Hr $Hfkp] as ⟨Hl, -, Hr, -⟩
   -- the part of `members`, at the entry put
