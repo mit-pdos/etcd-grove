@@ -142,13 +142,59 @@ in a linking module):
 3. **`leasePeersOk` at each caller** (`spec_of_split` takes it; the axiom did not):
    - `server/AdequacyMember.lean:147` (`member_boot_dist`, with `Henv : EtcdEnv d`): `Serve_dist.wp_proof Henv.leasePeers`.
      This reaches etcd-dist's, k8s-dist's and kvremote's results; their statements already take `EtcdEnv`.
-   - `putget/AdequacyMember.lean:160` (`member_boot`) and `putgetk/AdequacyMember.lean:213` (`member_bootK`): **no
-     source today.** Neither takes `EtcdEnv` or `leasePeersOk`, nor do their callers. A decision for coordinator-E:
-     either their statements take `leasePeersOk` (as etcd-dist's `EtcdEnv.leasePeers`, a premise each top-level
-     statement then carries; the conventions want assumptions as named axioms, not premises, so this is a
-     regression for putget), or they keep a `Serve_dist`-shaped axiom of their own, or `leasePeersOk` is proved for
-     their deployments (their peer listeners serve only raft, so `/leases/internal` answers `404`, which is the
-     case `leasePeersOk`'s docstring allows).
+   - `putget/AdequacyMember.lean:160` (`member_boot`) and `putgetk/AdequacyMember.lean:213` (`member_bootK`): neither
+     takes `EtcdEnv` or `leasePeersOk`, nor do their callers.
+     - **Decided** (coordinator-E, #84 7439166494, option 1): each gets an interim named axiom, in its own example's
+       trust base only, passed as `hlp`: `Serve_dist.wp_proof putget.leasePeersOk_holds` in `member_boot`, and
+       `Serve_dist.wp_proof putgetk.leasePeersOk_holds` in `member_bootK`.
+     - `leasePeersOk` is opaque with no laws, so it cannot be proved for them today (§8's earlier stop). The axioms
+       enter Lean **in the swap commit**, not before, so the trust base never carries an unused axiom.
+     - Their text (drafts below; each in a defs module of its example, e.g. `putget/LeasePeers.lean` and
+       `putgetk/LeasePeers.lean`, namespaces `etcd_putget_dist`/`etcd_putgetk_dist`).
+   - **Draft, putget:**
+     ```lean
+     /-- **putget's deployment meets `leasePeersOk`** (interim, a named assumption about the deployment; coordinator-E,
+     #84 7439166494, option 1). `leasePeersOk` (`etcdserver/LeaseRead.lean`) asks that every address a member uses as a
+     peer URL answer a `POST` to `/leases/internal` with `200` only with a `LeaseInternalResponse` whose
+     `LeaseTimeToLiveResponse` and its header are set, or not with `200`. putget's one member serves nothing at its
+     peer address (`putget.Member` → `etcdstart.StartServer`: the peer URL is not served, and with one member no one
+     dials it), so such a request gets no answer at all.
+     Evidence: `examples/etcd/dist/putget/leasepeers_test.go` (`TestLeasePeers`) runs the real deployment (the member
+     machine in a network namespace, `Member` at the deployment's addresses) and `POST`s a malformed body to
+     `http://PEER/leases/internal` from the member's machine. The connection is refused (`ECONNREFUSED`), while the
+     client address on the same IP accepts.
+     Retired with `leasePeersOk` itself by #89 step 2 (`TimeToLiveHTTP` and the peer-protocol cluster law), which
+     replaces the opaque premise. -/
+     axiom leasePeersOk_holds : leasePeersOk
+     ```
+   - **Draft, putgetk:**
+     ```lean
+     /-- **putgetk's deployment meets `leasePeersOk`** (interim, a named assumption about the deployment; coordinator-E,
+     #84 7439166494, option 1). `leasePeersOk` (`etcdserver/LeaseRead.lean`) asks that every address a member uses as a
+     peer URL answer a `POST` to `/leases/internal` with `200` only with a `LeaseInternalResponse` whose
+     `LeaseTimeToLiveResponse` and its header are set, or not with `200`. Every putgetk member serves only the raft
+     handler at its peer address (`putgetk.Member` → `etcdstart.StartMember`: `http.Serve(l, s.RaftHandler())`), whose
+     mux has no `/leases/internal` route, so such a request is answered `404`, never `200`.
+     Evidence: `examples/etcd/dist/putgetk/leasepeers_test.go` (`TestLeasePeers`) runs the real deployment (three
+     member machines in network namespaces, `Member` at the deployment's lists). From each member's machine it `POST`s a
+     malformed body to every member's `http://PEER/leases/internal`, and gets `404 page not found` each time. In the
+     same run `GET /raft/probing` at the same address gets the raft handler's `200`, so the request reached the peer
+     listener.
+     Retired with `leasePeersOk` itself by #89 step 2 (`TimeToLiveHTTP` and the peer-protocol cluster law), which
+     replaces the opaque premise. -/
+     axiom leasePeersOk_holds : leasePeersOk
+     ```
+   - **With the swap commit:**
+     - a short `axiom` review of both (the `axiom` skill: a program in which the deployment answers `200` with a
+       malformed body would refute them; the tests show the deployments do not);
+     - `axiom etcd_putget_dist.leasePeersOk_holds` added to `etc/tcb-baseline.txt` and `etc/tcb-collections/putget-dist.txt`;
+     - `axiom etcd_putgetk_dist.leasePeersOk_holds` added to `etc/tcb-baseline.txt` and to a putgetk collection.
+       putgetk has none today: add `etc/tcb-collections/putgetk-dist.txt` (roots: its `TopLevelRobustness`), or
+       record it in the baseline only.
+   - **#89 cross-reference.** #89's plan file is not on `origin/lean` (2026-12-05: no file there names #89's step 2
+     or the `TimeToLiveHTTP` cluster law), so it is not edited here. Whoever writes #89 step 2 retires these two axioms
+     together with `leasePeersOk`, and also `EtcdEnv.leasePeers` (`server/TopLevelDefs.lean:288`), the premise
+     etcd-dist and k8s-dist pass.
 4. **Collections and baselines** (`etc/tcb-report.py --check --update`, after a full build; review each diff):
    - `etc/tcb-baseline.txt:102`, `etc/tcb-collections/etcd-dist.txt:45`, `k8s-dist.txt:46`, `putget-dist.txt:35`
      (if putget is swapped): `axiom etcd_dist.Serve_dist.wp_proof` becomes `axiom etcd_dist.Serve_dist.wp_proofOn`.
