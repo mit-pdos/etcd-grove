@@ -87,11 +87,14 @@ the tracked buckets' half of `d` and the store's user's half of `a.be` at an ala
 half, with the lock's (`alarmLockInv`), is what pins the store's writes to `d`, so the contract
 stays true when `Recover` moves the store to another backend (the old user's half is gone, the new
 one names the new backend; until S7c the contract was for `NewAlarmStore`'s backend only, false
-once `Recover` runs). -/
+once `Recover` runs). (alarm-noax, 2026-12-05, coordinator-E's OK on #50 7430006769) At a backend
+whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4), which the writes'
+puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
+(`bootOk`'s, `applySnapshot`'s `halbi`). -/
 def alarmApplyOk (a : Loc) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
-    ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
+    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)
 
 instance alarmApplyOk_persistent (a : Loc) : Persistent (alarmApplyOk (GF := GF) a) := by

@@ -8,6 +8,66 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-05: `NewAlarmStore.spec` does not say the schema backend's pointer is not nil, which `restore`'s `ForceCommit` loads (alarm-noax; decided)
+
+- **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`). No
+  SpecPlan counterpart.
+- **Defect.** Unprovable as stated: `restore` calls `a.be.ForceCommit()`, a value method of `alarmBackend` that loads
+  `*abl` (a nil `*alarmBackend` panics), and the proved `restore.spec` takes `⌜abl ≠ null⌝`; `NewAlarmStore.spec` holds
+  only the read-only field points-tos `structFieldRef alarmBackend "be"/"lg" abl ↦□ …`, from which `abl ≠ null` does not
+  follow (`structFieldRef` is the semantics' opaque address function).
+- **Evidence.** `Spec/.../v3alarm/AlarmStore__restore.lean` (premise `⌜abl ≠ null⌝`); `schema.NewAlarmBackend.spec`'s post
+  gives it (`⌜l ≠ null⌝`), which `restoreAlarms`' proof dropped.
+- **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
+  (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
+- **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
+
+- **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
+  `v3alarm.NewAlarmStore.spec` (an axiom until this branch) and of `EtcdServer.restoreAlarms.spec`, and in
+  `EtcdServer.applySnapshot.spec`'s environment. No SpecPlan counterpart.
+- **Defect.** Unprovable as stated from the proved writes: `alarmApplyOk a` gives `apply.isAlarmStore a …` at **any**
+  `d : mvcc.KBReal` with `isBackend d.γB d.P W Pk d.be`, but `Activate`/`Deactivate` put into and delete from the
+  bucket `schema.Alarm` (`bucket{id: 4, name: "alarm"}`) through `UnsafePut`/`UnsafeDelete`, whose proved specs
+  (`schema.rbPut_tracked`, `alarmBackend.MustPutAlarm.spec`, `MustDeleteAlarm.spec`) take `d.P.has mvcc.alarmBI` (the
+  ghost table maps `alarm` to `4`, so the write lands in the bucket the model tracks). Nothing in `isBackend`,
+  `plHookRO`, `srvRestRW` or `alarmBeOn` gives it (the backend's invariant ties the table to the ghost buckets
+  `γ.rbD` in one direction only, `P.BT.lookup n = some i → γ.rbD.lookup n ≠ none`).
+- **Evidence.** `Spec/.../v3alarm/AlarmStore__Activate.lean`, `AlarmStore__Deactivate.lean` (premise
+  `d.P.has mvcc.alarmBI`); `Spec/.../schema/alarmBackend__MustPutAlarm.lean` (the same); `InvBackend.lean:846`.
+  Every backend the server builds has it (`bootOk`'s `d.P.has mvcc.alarmBI`, `BootKB.lean:86`; `applySnapshot`'s
+  `halbi` and `srvSnapRO`'s, `SnapRO.lean:430`, for the snapshot's backend).
+- **Change (before → after).** `alarmApplyOk a := □ ∀ d W Pk f RW, isBackend … -∗ plHookRO d.γB f -∗ ⌜f ≠ nil⌝ -∗
+  rwLens RW (srvRestRW d.γB ∗ alarmBeOn a d.be) -∗ apply.isAlarmStore a …` → the same with `⌜d.P.has mvcc.alarmBI⌝ -∗`
+  after `⌜f ≠ nil⌝` (a weaker claim: the contract only at backends whose table has the alarm bucket). Consumers:
+  `snap_isAlarmStore` (`SnapApplyOptsLemmas.lean`) takes the fact (from `srvSnapRO`'s `d.P.has mvcc.alarmBI`, its
+  callers pass it), the boot's use at the server's backend (`HalB`). Then `NewAlarmStore.wp_proof` is proved
+  (`apply.isAlarmStore`'s clauses from `Get.spec`, `Activate.spec`, `Deactivate.spec`, the write right's alarm part as
+  `srvRestRWH_lessorLens` takes the lease's).
+- **Decision.** Accepted (coordinator-E, #50 7430006769): the premise after `⌜f ≠ nil⌝`; to land with the proof
+  that retires `NewAlarmStore`'s axiom.
+## 2026-12-05: `NewAlarmStore.spec` gives one write-back token and no claim tokens; the proved `restore.spec` needs two and the alarm bucket's claim (alarm-noax; decided)
+
+- **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`,
+  a trust-boundary axiom, `axiom v3alarm.NewAlarmStore.wp_proof`) and its caller's `EtcdServer.restoreAlarms.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__restoreAlarms.lean`). No SpecPlan counterpart.
+- **Defect.** Unprovable as stated from the proved specs of its callees: `NewAlarmStore` calls `restore`, whose proved
+  spec (prove-ps2-v3alarm, 2026-11-24) takes `backend.wbTok γB ∗ backend.wbTok γB` (one spent by
+  `CreateAlarmBucket`'s `Unlock`, one by `alarmBackend.ForceCommit`, whose proved spec takes a write-back token) and
+  `backend.rbClaimToks γB P (· = go!"alarm")` (`GetAllAlarms`' read); `NewAlarmStore.spec` gives one `wbTok d.γB` and no
+  claim tokens, and neither can be minted from what it holds. The axiom's docstring says `ForceCommit` needs no
+  write-back token, which the proved `ForceCommit.spec` contradicts.
+- **Evidence.** `Spec/.../v3alarm/AlarmStore__restore.lean` (pre: two `wbTok`, `rbClaimToks γB P (· = "alarm")`; post:
+  the claim tokens back), `Spec/.../schema/alarmBackend__ForceCommit.lean`, `alarmBackend__GetAllAlarms.lean`.
+- **Change (before → after).** Both specs: pre `… ∗ backend.wbTok d.γB ∗ …` → `… ∗ backend.wbTok d.γB ∗
+  backend.wbTok d.γB ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗ …`; post adds
+  `backend.rbClaimToks d.γB d.P (· = go!"alarm")`. Callers: `NewServerR`'s three variants take one more `wbTok` from
+  the stock (`wbSupply_of_stock`, as `NewLessor`'s call does) and split the boot's `rbClaimToks d.γB d.P (fun _ => True)`
+  into the auth buckets' and `(· = "alarm")` (`rbClaimToks_split`/`_set`) where `rbClaimToks_sub` now drops the rest;
+  `restoreAlarms`' proof passes them through. Then `NewAlarmStore` is proved over `restore.spec` and the store's
+  proved writes (`Activate`, `Deactivate`, `addToMap`, alarm-noax), and its axiom retires.
+- **Decision.** Accepted (coordinator-E, #50 7429197472): both specs as above, the docstring's claim that
+  `ForceCommit` needs no write-back token corrected; to land with the proof that retires the axiom.
 ## 2026-12-05: `proto.Marshal.spec` (`KeyValue`) admits unknown fields and keeps `state'` (grpc lead 8 s8w, #81; F2)
 
 - **Spec** (trusted: the axiom `proto.Marshal.wp_proof`). `proto.Marshal.spec`
