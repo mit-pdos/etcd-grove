@@ -17816,3 +17816,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** Go 1.27's `io.go`: `copyBuffer` returns `ew` (the writer's error) or `er` (the reader's, unless `io.EOF`), and `ErrShortWrite`/`errInvalidWrite` only when the writer breaks its contract (`0 ≤ nw ≤ nr`, `nw = nr` when `ew == nil`); a `LimitedReader` returns its source's error or `io.EOF`; a `SectionReader` within its section returns `ReadAt`'s; `CopyN` returns `nil`, or `io.EOF` in place of a `nil` error. Proved over the translation.
 - **Reach.** `CopyN`'s one caller, `bbolt.Tx.WriteTo`, takes `E` as `True` until its post changes at F2b-2's end.
 - **Decision.** Step (b) of F2b-2 (coordinator-E 7440891435).
+
+## 2026-12-05 — F2b-2 step (d): `os.File.ReadAt`'s `*PathError` states its tree (`osErrKnown`), and an error with `fmtErrorOk` and `osErrKnown` is `http.errStrOk` (F2b-2 of `notes/audit.md`; plan OK'd, coordinator-E #89 7440891435)
+
+- **Specs.** `os.File.ReadAt.specRacyLt` (`Spec/os/File__ReadAt.lean`, proved) and `wp_proofRacyLtQ`'s post; new: `os.wp_wrapErrno_okKP` (`Proof/os/WrapErrnoKnown.lean`), `errStrOk_of_osErrKnown` (`Proof/errors/ErrStrKnown.lean`).
+- **Defect.** `specRacyLt`'s failure arm says the error is a `*PathError` that `fmt` formats, but not its tree, so `io.readerAtOk`'s error predicate (F2b-2 (b)) cannot be `errStrOk` at bbolt's file (F2b-2's chain).
+- **Change.**
+  - The arm `∃ pe, ⌜err = *PathError pe⌝ ∗ fmtErrorOk err ∗ ⌜¬ FsNoErr⌝` gains `osErrKnown err` (a `*PathError` of a nonzero errno: `WAL.ReadAll`'s path states the same of its `os` errors, `readall-errterm`, 2026-12-02).
+  - Proved by `wp_wrapErrno_okKP`, `wp_wrapErrno_okK` with the pointer exposed.
+  - `errStrOk_of_osErrKnown`: from `syscall`'s initialization, `fmtErrorOk err ∗ osErrKnown err ⊢ http.errStrOk err` (the tree from `errTreeTerm_osErrKnown`).
+- **Evidence.** The model's failed `pread` returns `f.wrapErr("read", Errno(e))` for `e ≠ 0` (`os.modelWrapErrno`, `wp_wrapErrno_errno`), a `*PathError` whose `Err` is the errno; proved over it.
+- **Reach.** Strengthens a proved post; its users destructure the arm with a trailing `-` and are unchanged.
+- **Decision.** Step (d) of F2b-2 (coordinator-E 7440891435: "exposing the errno in `ReadAt`'s proved spec is fine"); exposed as `osErrKnown`, the errno inside it.
