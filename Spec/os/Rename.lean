@@ -51,7 +51,7 @@ gets them back at the same fractions; the caller's update adds its shares `s1`, 
 `c = 1` with no share: the plain caller), so that a caller whose row keeps a fraction of each claim across the call
 (the restart's keep slot) can read the names at a crash. The two names distinct (`src ≠ dst`: the claims' validity
 no longer separates them). ((a), 2026-12-05, etcd-grove-03 #50 7440876005; ledger) Generalized in place over the
-moved file's predicate `F` (`fileAtQ src c1 F`; until then the plain `bbolt.fileHoldsM · D`): `os.Rename` passes the
+moved file's predicate `F` (`fileAtQ src c1 F`; until then the plain `bbolt.fileHoldsM i D`): `os.Rename` passes the
 file part to the caller's update at the commit (`renStep … F Qr`), and the renamed name comes back with what the update
 leaves (`fileAtI dst c2 is Qr`); the plain caller passes the file through (`renStep_plain`, `Qr := F`). -/
 abbrev os.Rename.spec : Prop :=

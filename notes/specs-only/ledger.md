@@ -18446,9 +18446,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     update leaves of the file (and whatever else it gives code).
   - `fileAtQ path q D := onFs (∃ i, nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtQ path q F := onFs (∃ i,
     nameAtFQ path q i ∗ F i)`; `fileAtI path q i D := onFs (nameAtFQ path q i ∗ bbolt.fileHoldsM i D)` → `fileAtI path q i
-    F := onFs (nameAtFQ path q i ∗ F i)` (generalized in place: today's at `F := (bbolt.fileHoldsM · D)`);
-    `fileAtQ_one : fileAtQ path 1 (bbolt.fileHoldsM · D) = fileAt path D`, `fileAtI_fileAt : fileAtI path 1 i
-    (bbolt.fileHoldsM · D) ⊢ fileAt path D`.
+    F := onFs (nameAtFQ path q i ∗ F i)` (generalized in place: today's at `F := fun i => onFs (bbolt.fileHoldsM i D)`,
+    `F` carrying its own `onFs`, since the file predicates need the extension's instances);
+    `fileAtI_fileAt : fileAtI path 1 i (fun i => onFs (bbolt.fileHoldsM i D)) ⊢ fileAt path D`; `fileAtQ_one` removed (its
+    one use, `OpenSnapshotBackend`'s, gone). New: `fileAtDurS_fileAtQ : fileAtDurS path D ⊢ fileAtQ path 1 (fun i => onFs
+    (bbolt.fileHoldsMDurS i D))`, `fileAtI_durS_fileAt : fileAtI path 1 i (fun i => onFs (bbolt.fileHoldsMDurS i D)) ⊢
+    fileAt path D`; `KBStep.lean`: `bkImg_fileHoldsMDurS_C`, `srvBkRow_renameStepS` (`srvBkRow_renameStep` from the
+    settled `fileHoldsMDurS B.is B.Ds`).
   - `renStep_plain src dst γ : ⊢ renStep src dst γ none none (fun _ => True)` → `renStep_plain src dst γ F : ⊢ renStep src
     dst γ none none F F` (the plain update passes the file through).
   - `os.Rename.spec`, before:
@@ -18463,7 +18467,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }} os.Rename #src #dst
     {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
     ```
-    (`os.Rename` passes the file part to the update at the commit; today's is `F := (bbolt.fileHoldsM · D)` with
+    (`os.Rename` passes the file part to the update at the commit; today's is `F := fun i => onFs (bbolt.fileHoldsM i D)` with
     `renStep_plain`, `Qr := F`.)
   - `storage.OpenSnapshotBackend.spec` and `rsbRecPreM`: the update `renStep (snapDBPath …) (backendPathOf …) γ none s2 Qr`
     → `renStep … γ none s2 (fun i => bbolt.fileHoldsMDurS i D) Qr` (the snapshot file as `snapHeld` keeps it: settled,

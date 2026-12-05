@@ -123,6 +123,40 @@ theorem srvBkRow_renameStep (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j 
     iframe Hf0 Hfs Hn HK
   · iapply (lc_split (n := 1) (m := 1)).2; iframe Hl1 Hl2
 
+/-- **An image's settled file is the crash-mode open's settled file** (step 4, item 2): a settled file
+(`fileHoldsMDurS`, what the snapshot directory keeps and `os.Rename` hands the lent update, (a)) of an image's data is
+`fileHoldsMDurC`, the data being non-empty (`bkImgAny_not_fresh`, `fileHoldsMDurS_C`). -/
+theorem bkImg_fileHoldsMDurS_C (γ : SrvRaft) (ρ : ReqNames) (i : Ino) (D : Data) :
+    □ bkImgAny (GF := GF) γ ρ D ∗ onFs (bbolt.fileHoldsMDurS i D) ⊢ onFs (bbolt.fileHoldsMDurC i D) := by
+  by_cases hD : D = ∅
+  · iintro ⟨#HI, -⟩
+    iexfalso
+    iapply bkImgAny_not_fresh γ ρ D (Or.inl hD) $$ HI
+  · rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+    · simp only [onFs_none hfs]
+      iintro ⟨-, H⟩; iexact H
+    · letI := S; letI := ok; letI := has
+      simp only [onFs_some hfs]
+      iintro ⟨-, H⟩
+      iapply bbolt.fileHoldsMDurS_C i D hD $$ H
+
+open Classical in
+/-- **`srvBkRow_renameStep` from the settled file `os.Rename` hands the update** ((a), step 4, item 2): the snapshot
+file as the snapshot directory keeps it (`fileHoldsMDurS`), upgraded by `bkImg_fileHoldsMDurS_C` with `B.Ds`'s image. -/
+theorem srvBkRow_renameStepS (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j : w64) (Dl Dn : Data)
+    (E : CoPset) :
+    ⌜∃ c, theFs GF = some c⌝ ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ £ 1 ∗ £ 1 ∗
+      onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn Dl Dn ∗
+      onFs (bbolt.fileHoldsMDurS B.is B.Ds) ∗ □ bkImgAny γ B.ρo B.Ds ∗
+      ⌜uint.nat (metaIdxOf B.Dn) ≤ uint.nat (metaIdxOf B.Ds)⌝ ∗
+      onFs (bkRenNameHQ B.J B.i0 B.is srvRowShare) ⊢
+    |={E}=> srvBkRowT B KT (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) (.renamed j) ∗ srvRetired B.γr := by
+  iintro ⟨%hfs, Hv, Hv1, Hl1, Hl2, Hf0, HK, Hfs, #HI, %hI, Hn⟩
+  ihave Hfs := bkImg_fileHoldsMDurS_C γ B.ρo B.is B.Ds $$ [$HI $Hfs]
+  iapply srvBkRow_renameStep γ B KT j Dl Dn E
+  iframe Hv Hv1 Hl1 Hl2 Hf0 HK Hfs HI Hn
+  ipureintro; exact ⟨hfs, hI⟩
+
 end renStepRow
 
 end crashK

@@ -202,7 +202,37 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, R2 session; branch `b4r-r4/2026-12-05`; decisions etcd-grove-03 #50 7440349588).**
+**START HERE (2026-12-05, step 4 (a) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7440876005).**
+- **Done (ledger "(a): the moved file through `renStep`'s update …"):** `os.Rename.wp_proof` is a proof (not an axiom);
+  no axiom mentions `renStep`, `os.Rename.spec`, `fileAtQ`, `fileAtI`, `OpenSnapshotBackend.spec`, `rsbRecPreM`
+  (`DBFilePath`'s axiom is over `nameAtFQH`, untouched). `renStep src dst γ s1 s2 F Qr` (the update gets `F is`),
+  `fileAtQ path q F`/`fileAtI path q i F` over a file predicate (`F` wraps its instances in `onFs`), `os.Rename.spec`
+  generalized in place (pre `fileAtQ src c1 F ∗ … ∗ renStep … F Qr`, post `fileAtI dst c2 is Qr ∗ fileFreeQ ∗ renamed`),
+  `renStep_plain … F : renStep … none none F F`. `OpenSnapshotBackend.spec`/`rsbRecPreM` pass the snapshot file settled
+  (`F := fun i => onFs (bbolt.fileHoldsMDurS i D)`, from `snapHeld`'s `fileAtDurS` by `fileAtDurS_fileAtQ`); the
+  continuation takes `fileAtI (backendPathOf …) c2 is Qr`. Plain callers unchanged (`fileAtI_durS_fileAt`). Item 2's
+  pure part: `bkImg_fileHoldsMDurS_C`, `srvBkRow_renameStepS` (`KBStep.lean`: the rename's row step from the settled
+  `fileHoldsMDurS B.is B.Ds`, upgraded with `B.Ds`'s image).
+- **STOPPED on a design question (for 03): the snapshot file's identity in the rows.** `SrvRowsB`'s `is` and `Ds` are
+  fixed when the slot's rows are formed (the restart's start, `srvKeepRF … B`), but the restart learns them only later:
+  `Ds` at the directory's take (`snapDir_take` → `snapHeld p D R'`, sealed) and `is` at the rename (the update's `is`,
+  from `os.Rename`; `snapHeld` hides the inode). So the lent update cannot show `is = B.is` (nor, without the take's
+  data being tied to the rows, `D = B.Ds`), which `srvBkRow_renameStepS`'s `.renamed j` row needs. Candidates:
+  (A) `SrvRowsB` gets a ghost name `γs` in place of `is`/`Ds`: a one-shot agreement set to `(is, Ds)` at the rename's
+  commit (by the update), and `.renamed j`/`.open1 j` (T and P) read `∃ is Ds, □ agree γs (is, Ds) ∗ …`; the crash law's
+  readers destructure it. (B) The phase carries them: `BkPh.renamed j is`, `.open1 j is` (an `Ino` encodes into
+  `RowPh.enc`), `Ds` still needs (A) or a tie from the directory's keep. (C) The rows' creator picks `is`/`Ds` from the
+  snapshot directory's keep (`snapDirKeep`'s file at the WAL's snapshot index), which needs `snapHeld` to expose the
+  inode and the take to agree with it: a change to the sealed take. (A) looks least invasive; it changes `SrvRowsB`,
+  `srvBkRowT/P`'s two phases, `srvBkRow_renamed/_open1`, `bkRenRow_crash`/`bkRowNext.law`'s readers and
+  `CrashImageKRFHolds.lean`'s (b57933be).
+- **Then (after the decision):** item 3 (`metaIdxOf B.Dn = c` from the caller's `View` at the old backend's data, and
+  `metaIdxOf B.Ds = j` by `metaIdxOf_encMeta`), item 4 (the lent `renStep` instance: open `srvFilesLent` at `.stopped`
+  inside the update's `osAUncPre`, join the row's `½` of `db`'s claim with code's lent `l2`, abort back at `.stopped`;
+  commit: `nameCrash_rename`, `cmtKc_take` with the `recClosedM` witness, `srvBkRow_renameStepS`, close at `.renamed j`;
+  `Qr is` the code-held witness at `.renamed j`), the `renamed → open1` step, then `.kept`/`.recover`.
+
+**Earlier START HERE (2026-12-05, R2 session; branch `b4r-r4/2026-12-05`; decisions etcd-grove-03 #50 7440349588).**
 - **Done (ledger "R2: the retired disjunct …"):** `srvLive γr`/`srvRetired γr` (`InvCrashImage.lean`, a `Bool`
   `dghostVar`: whole at `false` / discarded `true`; `srvLive_retired`, `srvLive_retire`, `srvLive_alloc`); `srvICF γ ρo γr D0 S
   := srvRetired γr ∨ □ bkImgAny S ∗ ⌜floor⌝`; `srvKBWF γ ρo γm γf γr D0 Dl Dn := (srvRetired γr ∨ bkPayload Dl Dn ∗ ⌜floors⌝)
