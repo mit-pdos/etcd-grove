@@ -17617,3 +17617,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - (R3) keep the image everywhere and handle `applySnapshot`'s late commits otherwise (the old backend's commit
     invariant at a frozen certificate once its file is unlinked).
 - **Nothing applied.**
+- **Build and reach (the rows' entry above, at `351c7e9f50`).** Full VM build: 45436 jobs reached, the one failure
+  `CrashImageKRFHolds.lean` (lines 152, 153, 227, 328: the new `srvBkRowT` parameter and its `False` cases; nothing
+  imports it). `tcb-report --check`: matches (316 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds 384. Fresh
+  scan, all 10189 roots, `nomention bkRenRow srvBkRowT srvBkRowP srvRowsT SrvRowsB bkRenNameHQ bkPhaseRow fileAtPend
+  fileAtCrashFS`: no axiom mentions the rows' definitions; `fileAtPend`/`fileAtCrashFS` (the pending arm, split off)
+  are mentioned by the five axioms of the (iii′) scan through the snapshot directory's invariant handle
+  (`SaveDBFrom`, `ReleaseSnapDBs`, `bootstrap.wp_proofRestart`, `Serve_dist`, `NewPeerHandler_dist`).
