@@ -124,7 +124,7 @@ theorem wire_not_cutEarly (o : OpFull) (hx : o.getExact) : ¬ txn.cutEarly (rang
       · rw [if_pos (Or.inl (by simp; exact ⟨a, fun _ => c⟩))]; simp
     · rw [if_pos (Or.inl (by simp; exact ⟨a, fun h => absurd h b⟩))]; simp
   have := rangeLimit_nonpos _ key
-  unfold txn.rangeLimitOf at hlim
+  unfold txn.rangeLimitOfOld at hlim
   exact absurd hlim (by simp only [] at this ⊢; omega)
 
 theorem wire_fastKeysOnly (o : OpFull) (hx : o.getExact) : txn.fastKeysOnly (rangeWireOf o) = false := by
