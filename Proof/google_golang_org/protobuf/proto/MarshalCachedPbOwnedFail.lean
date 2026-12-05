@@ -40,7 +40,7 @@ theorem proto.MarshalCachedPbOwnedFail.wp_proof : proto.MarshalCachedPbOwnedFail
   wp_call
   wp_auto
   wp_apply (wp_modelMarshalCachedFail_owned I O hown hfo _ rfl rfl l c slice.nil [] hm (by simpa using hs))
-    $$ [$Hown $Hnil $Hnilc] as %out %err ⟨Hown, -, %Herr⟩
+    $$ [$Hown $Hnil $Hnilc] as %out %err ⟨Hown, -, -, %Herr⟩
   obtain ⟨i, rfl⟩ : ∃ i, err = GoInterface.ok i := by
     cases err with
     | nil => exact absurd rfl Herr

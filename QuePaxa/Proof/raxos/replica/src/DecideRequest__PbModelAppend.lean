@@ -119,6 +119,112 @@ theorem QpxDecideRequest.PbModelAppend.wp_proof
     simp only [List.append_assoc]
     iframe
 
+set_option maxHeartbeats 40000000 in
+/-- `specFail`: at any content, `nil` only if every `Ids` element is valid UTF-8 (`wp_proof`'s code
+path, the loop invariant also saying the elements done are valid, a failing check returning from the loop at
+once). -/
+theorem QpxDecideRequest.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG)) :
+    QpxDecideRequest.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq d1 du s1 us c b bs cached Hl
+  wp_start as ⟨Hf, HS, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  iunfold qpDecReqFields at Hf
+  ihave %Hsl := ownSlice_len _ _ _ $$ HS
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨kl, u⟩
+  simp only at Hsl ⊢
+  -- `Ids`
+  ihave HI : (∃ (j : Nat) (bc : GoSlice) (ev : GoString), "i" ∷ i_ptr ↦ W64 j ∗ "b" ∷ b_ptr ↦ bc ∗
+      "e" ∷ e_ptr ↦ ev ∗ "HS" ∷ s1 ↦*{d1} kl ∗ "%Hj" ∷ ⌜j ≤ kl.length⌝ ∗
+      "%Hok" ∷ ⌜∀ s ∈ kl.take j, models_lab.pbcodec.utf8Valid s = true⌝ ∗
+      "Hb" ∷ bc ↦* (bs ++ (kl.take j).flatMap (bytesRec 1)) ∗
+      "Hcap" ∷ ownSliceCap w8 bc (DFrac.own 1) ∗ "Hk" ∷ sliceKeep w8 b bc : IProp GF)
+      $$ [i b e HS Hb Hcap Hkp]
+  · iexists 0, _, _
+    simp only [List.take_zero, List.flatMap_nil, List.append_nil]
+    iframe
+    try iframe Hkp
+    ipureintro
+    simp
+  wp_for HI
+  by_cases hj : j < kl.length
+  · obtain ⟨hc, h0, hsj, hw⟩ := rangeIdx_lt j s1.len Hsl.2 (by omega)
+    try simp only [decide_eq_true hc, ↓reduceIte]
+    try simp only [_root_.decide_true, ↓reduceIte]
+    wp_auto
+    simp only [h0, hc, _root_.and_self, ↓reduceIte]
+    obtain ⟨en, hen⟩ : ∃ en, kl[j]? = some en := ⟨_, List.getElem?_eq_getElem hj⟩
+    wp_apply (wp_load_slice_index (V := GoString) s1 (sint.Z (W64 (j : Int))) kl d1 en h0) $$ [HS] as HS
+    · iframe; ipureintro; rw [hsj]; exact hen
+    try wp_auto
+    wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1⟩
+    ihave Hk := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hk $Hk1]
+    wp_apply wp_AppendString $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1⟩
+    ihave Hk := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hk $Hk1]
+    wp_apply wp_ValidString
+    cases hv : models_lab.pbcodec.utf8Valid en
+    · -- a failing check: the error, from inside the loop at once
+      try rw [hv]
+      try wp_auto
+      wp_alloc pe as Hpe
+      try wp_auto
+      wp_for_post
+      iapply HΦ
+      iunfold qpDecReqFields
+      iframe
+      ipureintro
+      intro h
+      simp [interface.mkOk] at h
+    try rw [hv]
+    try wp_auto
+    wp_for_post
+    iframe
+    iexists (j + 1), _, en
+    rw [hw]
+    have hlist : bs ++ (kl.take (j + 1)).flatMap (bytesRec 1) =
+        bs ++ (kl.take j).flatMap (bytesRec 1) ++ Wire.tag 1 2 ++ Wire.FVal.payload (.len en) := by
+      rw [flatMap_bytesRec_take_succ 1 kl j en hen]
+      simp only [bytesRec, Wire.FVal.payload, List.append_assoc]
+    rw [hlist]
+    try simp only [show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 2) = 2 from rfl]
+    iframe
+    ipureintro
+    refine ⟨hj, ?_⟩
+    rw [List.take_succ, hen]
+    intro s hs
+    simp only [Option.toList_some, List.mem_append, List.mem_singleton] at hs
+    rcases hs with hs | rfl
+    · exact Hok s hs
+    · exact hv
+  · have hc := rangeIdx_end j s1.len Hsl.2 (by omega) (by omega)
+    simp only [decide_eq_false hc, Bool.false_eq_true, ↓reduceIte]
+    have hft : (#false : val) ≠ #true := fun h => absurd (GoGlobalContext.intoVal_inj_bool h) (by decide)
+    try simp only [hft, _root_.decide_false, Bool.false_eq_true, ↓reduceIte, _root_.decide_true]
+    have hjl : j = kl.length := by omega
+    subst hjl
+    rw [List.take_length]
+    try wp_auto
+    -- the unknown fields, then the result
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    ihave Hk := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hk $Hk1']
+    try wp_auto
+    rw [List.take_length] at Hok
+    iapply HΦ
+    iunfold qpDecReqFields
+    iframe
+    try (ipureintro
+         intro _
+         trivial)
+
 end proof
 
 end EtcdGrove

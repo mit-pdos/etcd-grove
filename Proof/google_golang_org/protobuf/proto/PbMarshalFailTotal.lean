@@ -41,21 +41,25 @@ theorem pbMarshalFailOk_of_total (I : PbTypeC GF) (O : PbOwned I) (hI : PbCodecO
     wp_start_folded as ⟨Hro, Hfr, Hb, Hcap⟩
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
-    wp_apply (wp_Append l c b bs (htot c) hs) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' ⟨Hb, Hcap, -⟩
+    wp_apply (wp_Append l c b bs (htot c) hs) $$ [$Hat $Hro $Hfr $Hb $Hcap] as %b' ⟨Hb, Hcap, Hkp⟩
     iapply HΦ
     isplitl [Hb Hcap]
     · iexists _; iframe
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; intro _; trivial
   -- the same, owned: `PbOwnedOk`'s
   · intro l c b bs hs
     wp_start_folded as ⟨Hown, Hb, Hcap⟩
     ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
     · iPkgInit
-    wp_apply (wp_AppendO l c b bs (htot c) hs) $$ [$Hat $Hown $Hb $Hcap] as %b' ⟨Hown, Hb, Hcap, -⟩
+    wp_apply (wp_AppendO l c b bs (htot c) hs) $$ [$Hat $Hown $Hb $Hcap] as %b' ⟨Hown, Hb, Hcap, Hkp⟩
     iapply HΦ
     iframe Hown
     isplitl [Hb Hcap]
     · iexists _; iframe
+    isplitl [Hkp]
+    · iexact Hkp
     ipureintro; intro _; trivial
   -- PbModelIsInit(), frozen: `true`, the content marshalling
   · intro l c
