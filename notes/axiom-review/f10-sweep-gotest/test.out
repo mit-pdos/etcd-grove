@@ -1,0 +1,90 @@
+=== RUN   TestUnknownKnownField
+    f10_test.go:334: PutRequest                       .                                                unknown key            -> decoded "injected"
+    f10_test.go:334: RangeRequest                     .                                                unknown key            -> decoded "injected"
+    f10_test.go:334: DeleteRangeRequest               .                                                unknown key            -> decoded "injected"
+    f10_test.go:334: CompactionRequest                .                                                unknown revision       -> decoded 5
+    f10_test.go:334: TxnRequest                       .                                                unknown compare        -> decoded 2 elements
+    f10_test.go:334: TxnRequest                       .compare[0].                                     unknown result         -> decoded 2
+    f10_test.go:334: TxnRequest                       .success[0].                                     unknown request_range  -> decoded {}
+    f10_test.go:334: TxnRequest                       .success[0].request_put.                         unknown key            -> decoded "injected"
+    f10_test.go:334: TxnRequest                       .success[1].                                     unknown request_range  -> decoded {}
+    f10_test.go:334: TxnRequest                       .success[1].request_txn.                         unknown failure        -> decoded 1 elements
+    f10_test.go:334: TxnRequest                       .success[1].request_txn.compare[0].              unknown key            -> decoded "injected"
+    f10_test.go:334: TxnRequest                       .success[1].request_txn.success[0].              unknown request_put    -> decoded {}
+    f10_test.go:334: TxnRequest                       .success[1].request_txn.success[0].request_range. unknown key            -> decoded "injected"
+    f10_test.go:334: TxnRequest                       .failure[0].                                     unknown request_range  -> decoded {}
+    f10_test.go:334: TxnRequest                       .failure[0].request_delete_range.                unknown key            -> decoded "injected"
+    f10_test.go:334: LeaseGrantRequest                .                                                unknown TTL            -> decoded 11
+    f10_test.go:334: LeaseRevokeRequest               .                                                unknown ID             -> decoded 8
+    f10_test.go:334: LeaseTimeToLiveRequest           .                                                unknown ID             -> decoded 8
+    f10_test.go:322: LeaseLeasesRequest               .                                        empty message: no declared field to inject
+    f10_test.go:334: LeaseKeepAliveRequest            .                                                unknown ID             -> decoded 8
+    f10_test.go:322: AuthEnableRequest                .                                        empty message: no declared field to inject
+    f10_test.go:334: AuthenticateRequest              .                                                unknown name           -> decoded injected
+    f10_test.go:334: AuthUserAddRequest               .                                                unknown name           -> decoded injected
+    f10_test.go:334: AuthUserAddRequest               .options.                                        unknown no_password    -> decoded true
+    f10_test.go:334: AuthUserGrantRoleRequest         .                                                unknown user           -> decoded injected
+    f10_test.go:334: AuthRoleAddRequest               .                                                unknown name           -> decoded injected
+    f10_test.go:334: AuthRoleGrantPermissionRequest   .                                                unknown name           -> decoded injected
+    f10_test.go:334: AuthRoleGrantPermissionRequest   .perm.                                           unknown key            -> decoded "injected"
+    f10_test.go:334: WatchRequest/create              .                                                unknown cancel_request -> decoded {}
+    f10_test.go:334: WatchRequest/create              .create_request.                                 unknown key            -> decoded "injected"
+    f10_test.go:334: WatchRequest/cancel              .                                                unknown create_request -> decoded {}
+    f10_test.go:334: WatchRequest/cancel              .cancel_request.                                 unknown watch_id       -> decoded 2
+    f10_test.go:334: WatchRequest/progress            .                                                unknown create_request -> decoded {}
+    f10_test.go:322: WatchRequest/progress            .progress_request.                       empty message: no declared field to inject
+    f10_test.go:334: PutResponse                      .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: PutResponse                      .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: PutResponse                      .prev_kv.                                        unknown key            -> decoded "injected"
+    f10_test.go:334: RangeResponse                    .                                                unknown count          -> decoded 2
+    f10_test.go:334: RangeResponse                    .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: RangeResponse                    .kvs[0].                                         unknown key            -> decoded "injected"
+    f10_test.go:334: DeleteRangeResponse              .                                                unknown deleted        -> decoded 2
+    f10_test.go:334: DeleteRangeResponse              .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: DeleteRangeResponse              .prev_kvs[0].                                    unknown key            -> decoded "injected"
+    f10_test.go:334: CompactionResponse               .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: CompactionResponse               .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: TxnResponse                      .                                                unknown succeeded      -> decoded false
+    f10_test.go:334: TxnResponse                      .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: TxnResponse                      .responses[0].                                   unknown response_put   -> decoded {}
+    f10_test.go:334: TxnResponse                      .responses[0].response_range.                    unknown count          -> decoded 2
+    f10_test.go:334: TxnResponse                      .responses[0].response_range.header.             unknown cluster_id     -> decoded 2
+    f10_test.go:334: TxnResponse                      .responses[0].response_range.kvs[0].             unknown key            -> decoded "injected"
+    f10_test.go:334: TxnResponse                      .responses[1].                                   unknown response_range -> decoded {}
+    f10_test.go:334: TxnResponse                      .responses[1].response_txn.                      unknown succeeded      -> decoded true
+    f10_test.go:334: TxnResponse                      .responses[1].response_txn.header.               unknown cluster_id     -> decoded 2
+    f10_test.go:334: LeaseGrantResponse               .                                                unknown ID             -> decoded 8
+    f10_test.go:334: LeaseGrantResponse               .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: LeaseRevokeResponse              .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: LeaseRevokeResponse              .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: LeaseTimeToLiveResponse          .                                                unknown ID             -> decoded 8
+    f10_test.go:334: LeaseTimeToLiveResponse          .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: LeaseLeasesResponse              .                                                unknown leases         -> decoded 3 elements
+    f10_test.go:334: LeaseLeasesResponse              .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: LeaseLeasesResponse              .leases[0].                                      unknown ID             -> decoded 2
+    f10_test.go:334: LeaseLeasesResponse              .leases[1].                                      unknown ID             -> decoded 3
+    f10_test.go:334: LeaseKeepAliveResponse           .                                                unknown ID             -> decoded 8
+    f10_test.go:334: LeaseKeepAliveResponse           .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthEnableResponse               .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: AuthEnableResponse               .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthenticateResponse             .                                                unknown token          -> decoded injected
+    f10_test.go:334: AuthenticateResponse             .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthUserAddResponse              .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: AuthUserAddResponse              .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthUserGrantRoleResponse        .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: AuthUserGrantRoleResponse        .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthRoleAddResponse              .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: AuthRoleAddResponse              .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: AuthRoleGrantPermissionResponse  .                                                unknown header         -> decoded {cluster_id:2 member_id:2 revision:5 raft_term:3}
+    f10_test.go:334: AuthRoleGrantPermissionResponse  .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: WatchResponse                    .                                                unknown watch_id       -> decoded 2
+    f10_test.go:334: WatchResponse                    .header.                                         unknown cluster_id     -> decoded 2
+    f10_test.go:334: WatchResponse                    .events[0].                                      unknown type           -> decoded 1
+    f10_test.go:334: WatchResponse                    .events[0].kv.                                   unknown key            -> decoded "injected"
+    f10_test.go:334: WatchResponse                    .events[0].prev_kv.                              unknown key            -> decoded "injected"
+--- PASS: TestUnknownKnownField (0.01s)
+=== RUN   TestTxnEndToEnd
+    f10_test.go:375: sent inner compare version 1 (model), server decoded 9
+--- PASS: TestTxnEndToEnd (0.00s)
+PASS
+ok  	f10sweep.test/gotest	0.021s
