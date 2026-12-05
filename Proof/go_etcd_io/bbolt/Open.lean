@@ -2164,11 +2164,11 @@ end canon
 section canonC
 variable [go.BasicIntoValInj] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
 
-/-- `Open.specC`'s update reaches `os.OpenFile`'s mask (`osAuMask`): it leaves out OsFs's namespaces. -/
 /-- `Open.specC`'s update's mask is inside `⊤ \ ↑N` (`open_commit`'s). -/
 private theorem boltAuMaskC_sub_N (N : Namespace) : boltAuMaskC N ⊆ (⊤ : CoPset) \ ↑N :=
   fun x hx => (CoPset.in_diff.1 (CoPset.in_diff.1 hx).1).1
 
+/-- `Open.specC`'s update reaches `os.OpenFile`'s mask (`osAuMask`): it leaves out OsFs's namespaces. -/
 private theorem boltAuMaskC_sub_au (N : Namespace) : boltAuMaskC N ⊆ osAuMask := by
   intro x hx
   obtain ⟨hx1, hsh⟩ := CoPset.in_diff.1 hx
@@ -2222,7 +2222,8 @@ private theorem openFileDbC_shared
     · iframe
     imod (fupd_close_maskE (boltAuMaskC N) _) $$ Hab with Hau
     imodintro
-    iframe Hau Hlb
+    iframe Hlb
+    iexact Hau
   imod Hlb with ⟨#Hlb, Hau⟩
   -- `os.OpenFile`'s update: the claim lent by `A` for the one step, `A` back (aborted) at the outcome
   ihave Hoau' : AU <{ osNames (GF := GF) j (.only [b]) (DFrac.own 1) h }> @ osAuMask, ∅
