@@ -65,3 +65,47 @@ Either way, `InvWatch.lean` (client v3) needs a refactor. That is untrusted but 
 about `etcdSvc` at the `Watch` name". An entry added to `etcdLeaseSvc`-style tables would fire it, for:
 - `Client.Close.wp_proof`;
 - any remaining axiom that locks `w.mu`.
+
+## Decision and outcome (2026-12-04 / 2026-12-05)
+
+Upamanyu chose (c), via coordinator-E: define the entry per stream, keep both axioms, review. It went in two
+steps on `p2-serve/2026-12-04`.
+
+**Step A** (`4e349a0809`): the watch vocabulary over `[Gg : GooseGlobalGS]` (option (i) of the heap-free
+gate, approved 7401372240):
+- 18 definitions re-declared in v3rpc `InvWatch`, `InvWatchStream`, `WatchApi`; apply `AuthClass`; grpc
+  `InvGrpcStream`; and `Spec/.../storage/mvcc/Api.lean`'s `wsSentLb`;
+- `ctrlWatcherT`, `ctrlOkT`, `watchDnT`, `watchStreamSpecT`, `watchAuthedT` take the TLS fact as a parameter;
+  the old names are them at `srvTLSId`, by `rfl`;
+- the bodies are identical (`notes/p2-W-bodycheck/`: `bodycheck.py`, `output.txt`).
+
+**Step B** (this commit): the entry, and `etcdSvc`'s auth-off arm.
+
+Trusted before/after of `etcdSvc`'s auth-off arm:
+- before: `etcdKvSvc Γ.kv <|> etcdLeaseSvc (Γ.ls mid) Γ.kv.lm <|> etcdSvcRest Γ mid`;
+- after: `etcdKvSvc Γ.kv <|> etcdLeaseSvc (Γ.ls mid) Γ.kv.lm <|> etcdWatchSvc Γ.kv mid`;
+- every other method has no entry (`none`); the auth-on arm is unchanged.
+
+The definitions (`S2Interim.lean`, section `watchsvc`):
+- **`etcdWatchSvc γk mid`:** one stream entry, `/etcdserverpb.Watch/Watch`, at `watchReqWire`/`watchRespWire`,
+  with `watchUpV` (`⌜watchReqOk m⌝`), `etcdWatchDnV γk mid` and `etcdWatchSpecV γk mid`.
+- **`etcdWatchDnV γk mid md γs j m`:** `∃ R W, watchSrvAtV γk mid R W ∗ watchDnT (fun _ => True) γs R W (mdTokenOf md) j m`.
+- **`etcdWatchSpecV`:** `□ ∀ j m, Dn j m -∗ etcdWatchDnV …`, the one-way form. `etcdWatchSpecV_own` proves
+  `grpcStreamSvcAt`'s first condition.
+- **`watchSrvAtV γk mid R W`:** `R.mid = mid`, `R.E.authMode = .off`, `modeTag R.tag .off`, and two laws:
+  - `srvKVFacts_fire`'s statement at `γk`: a certified log is a prefix of a state any read update at `γk` fires at;
+  - `srvKVFacts_cmp`'s: a permitted compaction revision is `-1` or `γk`'s permit.
+
+  These two laws are what binds the handler to `Γ` (`WatchDist.lean`'s trigger (2)). No raft or member ghost
+  state is named.
+
+**Trusted text the entry newly reaches from `etcdSvc`:** step A's re-declared vocabulary, mvcc's
+`wsSentLb` among it (heap-free, meaning unchanged); `watchAuthedT`'s new signature (TLS fact `T : IProp GF`
+for the old `s : Loc`, and `watchAuthed tag s = watchAuthedT tag (srvTLSId s)`).
+
+**Review:** `notes/axiom-review/p2-watch-c.md` found that `Watch_dist`, `RequestProgress_dist` and `Serve_dist`
+survive. Trigger (2) fired; the argument now rests on truth, not on encapsulation, at auth-off views.
+
+**What is left:**
+- `Watch_dist`/`RequestProgress_dist` stay axioms until route (a), the client proof over the entry.
+- `Serve_dist.specOff`, step C, discharges the entry from the member's `srvKVFacts`.
