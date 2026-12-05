@@ -68,7 +68,7 @@ theorem storage.RecoverSnapshotBackend.spec_plain
   intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh hdd hmo
   have h' := hRSB cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh
     1 none .plain iprop(True) (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl
-  simp only [openOutM, BMode.tagOf, bPathQ_one] at h'
+  simp only [openOutM, BMode.tagOf] at h'
   iintro %Φ ⟨Hpkg, Hlg, Hmdp, Hsm, Hbe, HRh, Hw⟩ HΦ
   iapply h' $$ [$Hpkg $Hlg $Hmdp $Hsm $Hbe $HRh Hw]
   · iintro %hlt HRT HRh
@@ -93,7 +93,14 @@ theorem storage.RecoverSnapshotBackend.spec_plain
     rw [newPostK_eq]
     iframe Hnew Hhka Hpo HR' Hbf Hdur
     ipureintro; exact hb
-  · iright; iexact Herr
+  · iright
+    icases Herr with ⟨%he, Hhd, %J, Hpo⟩
+    iframe Hhd
+    isplitr
+    · ipureintro; exact he
+    iapply (bPath_bPathQ _ _).2
+    iexists J
+    iexact Hpo
 
 end spec
 

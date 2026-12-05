@@ -202,7 +202,52 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, step 4 (A) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7441459898).**
+**START HERE (2026-12-05, step 4 (J1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442029890).**
+- **Done (ledger "(J1): the destination's directory named …"):** `nameAtFQJ path q i J` (`nameAtFQ` with the directory a
+  parameter; `nameAtFQ_J`), `bPathQ γ path q J` and `fileAtI path q i J F` generalized in place (`bPath_bPathQ` replaces
+  `bPathQ_one`), `renStep src dst γ s1 s2 j' F Qr` (the update's `j'` binder now the parameter, and its pure facts gain
+  `NameOk bs ∧ NameOk bt`, found by the instance's proof: `child` is injective only on valid names), `renStep_plain …
+  J F`. `os.Rename.spec` (binder `J`, pre `bPathQ γ dst c2 J ∗ renStep … J F Qr`, post `fileAtI dst c2 is J Qr`),
+  `OpenSnapshotBackend.spec` (binder `J`, error post at `J`), `rsbRecPreM` (`∃ J, bPathQ … J ∗ (… renStep … J …) ∗ (∀ is,
+  fileAtI … J Qr -∗ …)`: the bundle's maker picks `J`, since `RecoverSnapshotBackend`'s binders are fixed before the wand
+  gives the claim) and `RecoverSnapshotBackend.spec`'s error post (`∃ J, bPathQ … J`) generalized in place; the plain
+  statements unchanged (proofs through `bPath_bPathQ`).
+- **Done, item 2 (`KBStep.lean`, `srvRenStepLent`, proved):** from `srvFilesLent Nk Wt (srvRowsT id B KT KB)
+  (srvRowsP dd B KP KB)` (`KB := fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn`), code's `cmtInvKc γo … B.i0 (KB B.γr) IC gic
+  B.γt`, `recClosed γo`, `□ bkImgAny γ B.ρo Ds`, `⌜metaIdxOf B.Dn ≤ metaIdxOf Ds⌝` and `Wt ⟨w, .stopped⟩`, with `↑Nk ⊆
+  osAuMask`, `↑cmtN ⊆ osAuMask \ ↑Nk` and `dst = dsn/db`: `renStep src dst γd none (some srvRowShare) B.J (fun i => onFs
+  (fileHoldsMDurS i Ds)) (fun is => Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)`. The opening opens the rows at
+  `.stopped`, takes (`cmtKc_take`), joins the row's `½` of `db`'s claim with code's lent half (`osNames_agree` at `B.J`);
+  an abort, or a commit with no effect, untakes (`cmtKc_untake`) and closes at `.stopped`; a commit that renamed mints
+  `durOldNew` (`nameCrash_rename`), runs `srvBkRow_renameStepS` and closes at `⟨w, .renamed j⟩`. Code passes it to
+  `OpenSnapshotBackend` with `c2 := ½`, `s2 := some srvRowShare`, `J := B.J`.
+- **Item 3** (the index facts) has no standalone statement: they are `srvRenStepLent`'s `⌜metaIdxOf B.Dn ≤ metaIdxOf
+  Ds⌝` premise, discharged in the `.recover` wiring (`metaIdxOf B.Dn = c` from the caller's `View`, `metaIdxOf Ds = j` by
+  `metaIdxOf_encMeta`, `c < j` from the branch).
+- **STOPPED on a design question (for 03), item 4 (`renamed → open1`):** `newFileM`'s crash arm (`InvNew.lean`) is
+  `⌜noFsync = false⌝ ∗ onFs (∃ j b h, … ∗ nameDirF path j b ∗ AU <{osNames j {b} 1 h ∗ fileHoldsMDurC i0 D}> … <{bkRecAt
+  … ∗ osNames j {b} 1 h, COMM Qc}>) ∗ KB D D ∗ kbStepI KB IC ∗ savedPredOwn gic □ IC`: the payload `KB D D` is handed
+  over **outside** the update, when the continuation builds `newFileM` (before `OpenBackend` runs). At `.renamed j` the
+  payload is in the row (`KB B.γr1 (if Ds = Dn then Dl else Dn) Ds`, with `srvKBWF`'s exclusive counters
+  `monoNatAuthOwn γm 1 _`, `γf 1 _`), and the row's crash law (`bkRenRow_crash`) reads it. Taking it out before the
+  open's commit leaves a window where a crash finds the `.renamed` row without its payload. Also the row's payload is
+  at `(if Ds = Dn then Dl else Dn, Ds)`, `newFileM` wants `(Ds, Ds)` (the counters' bounds are at the floor `B.Dn`, so
+  `srvKBWF … Ds Ds` follows from the row's by `bkPayload`'s persistence and `□ bkImgAny Ds` twice; that part is fine).
+  The (J1) tie for the claim itself works: the continuation gets `fileAtI … ½ is B.J Qr`, and the update's opening can
+  join it with the row's `½` at `B.J`. Candidates: (P1) `newFileM`'s crash arm takes `KB D D` inside its update's `α`
+  (`AU <{osNames … ∗ fileHoldsMDurC i0 D ∗ KB D D}>`): a change to `newFileM` and to the crash-mode `New`'s proof, which
+  must then put the payload into its commit invariant at the commit (how it uses `KB D D` today not checked); (P2) the counters move out of the payload
+  into the rows (the payload keeps only `bkPayload`, persistent), so `KB D D` is persistent-plus-nothing and can be
+  copied out; changes `srvKBWF`, the crash law's reader (b57933be's `CrashImageKRFHolds`) and `.kept`'s rows; (P3) a
+  crash law for `.renamed` that tolerates the payload's absence once the continuation has started (a sub-phase): more
+  ghost state. (P1) looks least invasive. The same question meets `.kept`'s `settled → open0` (no crash-dir user of
+  `newFileM` exists yet).
+- **For worker-b57933be:** nothing in this session touches `CrashImageKRF*.lean`; the full build is green with it as is.
+- **Then (after the decision):** item 4 (the `renamed → open1` update: open the rows at `.renamed j`, join `fileAtI`'s
+  `½` with the row's at `B.J`, upgrade the promise to `durNamed is` with `syncDir`'s `osCommitLb (x+1)`, close at
+  `.open1 j` with `bkRecAt`), then item 5 (`.kept`/`.recover` over `srvFilesLent`, with item 3's facts in the wiring).
+
+**Earlier START HERE (2026-12-05, step 4 (A) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7441459898).**
 - **Done (ledger "(A): the snapshot file's identity as a one-shot agreement …"):** `SrvRowsB`'s `is`/`Ds` replaced by
   `γs`; `srvSnapPending γs` (whole `dghostVar` at `none : Option (Ino × Data)`) and `srvSnapShot γs is Ds` (discarded
   `some (is, Ds)`), with `srvSnapPending_alloc`, `srvSnap_shoot`, `srvSnapShot_agree`, `srvSnapPending_shot`

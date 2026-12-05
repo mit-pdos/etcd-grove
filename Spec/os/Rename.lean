@@ -53,14 +53,18 @@ gets them back at the same fractions; the caller's update adds its shares `s1`, 
 no longer separates them). ((a), 2026-12-05, etcd-grove-03 #50 7440876005; ledger) Generalized in place over the
 moved file's predicate `F` (`fileAtQ src c1 F`; until then the plain `bbolt.fileHoldsM i D`): `os.Rename` passes the
 file part to the caller's update at the commit (`renStep … F Qr`), and the renamed name comes back with what the update
-leaves (`fileAtI dst c2 is Qr`); the plain caller passes the file through (`renStep_plain`, `Qr := F`). -/
+leaves (`fileAtI dst c2 is Qr`); the plain caller passes the file through (`renStep_plain`, `Qr := F`). ((J1),
+2026-12-05, etcd-grove-03 #50 7442029890; ledger) Generalized in place with the destination's directory `J` named: code's
+claim on `dst` is in the directory `J` (`bPathQ γ dst c2 J`), the caller's update receives its lent claim at `J`
+(`renStep … J F Qr`) and the renamed name comes back at `J` (`fileAtI dst c2 is J Qr`), so that a caller whose row keeps
+a share of the claim in a directory it knows can join the two; a plain caller takes `J` from `bPath_bPathQ`. -/
 abbrev os.Rename.spec : Prop :=
-  ∀ (src dst : GoString) (F : Fs.Ino → IProp GF) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp)
+  ∀ (src dst : GoString) (F : Fs.Ino → IProp GF) (γ : DBNames) (c1 c2 : Qp) (s1 s2 : Option Qp) (J : Fs.Ino)
     (Qr : Fs.Ino → IProp GF),
   parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
-  {{ fileAtQ (GF := GF) src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }}
+  {{ fileAtQ (GF := GF) src c1 F ∗ bPathQ γ dst c2 J ∗ renStep src dst γ s1 s2 J F Qr }}
     (App (App (Val (@! _root_.Perennial.os.Rename)) (Val #src)) (Val #dst))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst c2 is Qr ∗
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ ∃ is : Fs.Ino, fileAtI dst c2 is J Qr ∗
       fileFreeQ src c1 ∗ renamed src dst }}
 
 end spec

@@ -77,7 +77,10 @@ adding the caller's share `s2` (`OpenSnapshotBackend.spec`'s). (T1, 2026-12-05, 
 update receives the old backend's `Close` commit witness (`recClosedM γo t`: `recClosed γo` in crash mode), so that a
 caller can take the old record out of its commit invariant (`cmtKc_take`) at the rename's commit. ((a), 2026-12-05,
 etcd-grove-03 #50 7440876005) With `OpenSnapshotBackend.spec`: the update receives the snapshot file (`fun i => onFs
-(bbolt.fileHoldsMDurS i D)`), the continuation the renamed name with what the update leaves (`fileAtI … c2 is Qr`). -/
+(bbolt.fileHoldsMDurS i D)`), the continuation the renamed name with what the update leaves (`fileAtI … c2 is Qr`).
+((J1), 2026-12-05, etcd-grove-03 #50 7442029890, ledger) With `OpenSnapshotBackend.spec`: the backend path's directory
+named, `J`, chosen by the bundle's maker (`∃ J`): the claim `bPathQ γd … c2 J`, the update at `J`, the continuation over
+the renamed name at `J`. -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
@@ -85,13 +88,13 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
   iprop(isBackend γo P0 W0 Pk0 bo ∗ isStopChansM γo P0 W0 Pk0 bo t ∗ bOpen γo 1 ∗ X ∗
     commitReq γo P0 Pk0 bo X Y ∗
     snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
-    bPathQ γd (config.backendPathOf cfg.DataDir') c2 ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K bm ∗
+    ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J ∗
     (recClosedM γo t -∗
-      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 J
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) Qr) ∗
-    (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is Qr -∗
+    (∀ is : Fs.Ino, fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
 
@@ -103,9 +106,11 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
       rsbRecPreM cfg bo hk md γo P0 W0 Pk0 X Y t P D W Pk K γd R' 1 none .plain iprop(True)
         (fun i => onFs (bbolt.fileHoldsMDurS i D)) := by
   unfold rsbRecPre rsbRecPreM
-  rw [bPathQ_one]
   iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
-  iframe HB HSC Hopen HX Hreq Hheld Hpath Hopre
+  iframe HB HSC Hopen HX Hreq Hheld Hopre
+  icases (bPath_bPathQ _ _).1 $$ Hpath with ⟨%J, Hpath⟩
+  iexists J
+  iframe Hpath
   isplitr
   · iintro -
     iapply renStep_plain
@@ -182,7 +187,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
               ¬ (snap.dirReadOk ss ∧ renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
                 (config.backendPathOf cfg.DataDir'))⌝ ∗
               snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗
-              bPathQ γd (config.backendPathOf cfg.DataDir') c2)))) }}
+              ∃ J : Fs.Ino, bPathQ γd (config.backendPathOf cfg.DataDir') c2 J)))) }}
 
 end spec
 

@@ -18567,3 +18567,74 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   bounds ok (379). Fresh scan, all 10196 roots, `nomention SrvRowsB srvBkRowT srvBkRowP srvRowsT srvRowsP
   srvSnapPending srvSnapShot srvBkRow_renamed srvBkRow_open1 srvBkRow_renameStep srvBkRow_renameStepS cmtKc_take
   cmtKc_untake dbFileDurC_excl srvKeepRF`: no axiom mentions any of them (no polarity to report).
+
+## 2026-12-05 — (J1): the destination's directory named in `os.Rename.spec`, `bPathQ`, `fileAtI`, `renStep` (B4-R R4 step 4; decided, etcd-grove-03 #50 7442029890)
+
+- **Spec.** `os.Rename.spec` (`Spec/os/Rename.lean`; its `wp_proof` a proof, not an axiom); `storage.OpenSnapshotBackend.spec`;
+  `storage.rsbRecPreM` (`RecoverSnapshotBackend.spec`'s bundle) and `storage.RecoverSnapshotBackend.spec`'s error post;
+  `backend.bPathQ`, `backend.fileAtI`, `backend.renStep`, `renStep_plain`, `fileAtI_fileAt`, `fileAtI_durS_fileAt`
+  (`Proof/.../storage/backend/RenStep.lean`, defs). New: `backend.nameAtFQJ`, `nameAtFQ_J`, `bPath_bPathQ`; removed:
+  `bPathQ_one` (replaced by `bPath_bPathQ`). SpecPlan: none (no counterpart of the lent rename). Trusted text: none.
+- **Defect.** `renStep`'s update received its lent claim on `dst` as `osNames j' (.only [bt]) l2 h'` with `j'` its own
+  binder (`nameAtFQ`'s existential directory inside code's `bPathQ γ dst c2`), while the restart's `.stopped` row keeps
+  its share of the same claim at the directory it knows, `osNames B.J (.only [db]) ½ h`. The update must join the two
+  (its `osAUnc`'s `α` is `fracPlus l2 (some ½)` of one claim), and nothing it received said `j' = B.J`. The same at
+  `renamed → open1`: the continuation's `fileAtI dst c2 is Qr` named no directory, so `newFileM`'s crash update could not
+  join code's `c2` with the row's share.
+- **Change (before → after).**
+  - New `nameAtFQJ path q i J`: `nameAtFQ`'s body with the directory `J` a parameter (`∃ R d b dq qc h, ⌜…⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq J ∗ osCallPerm … ∗ osNames J (.only [b]) (DFrac.own q) h`); `nameAtFQ_J : nameAtFQ path q
+    i ⊣⊢ ∃ J, nameAtFQJ path q i J`. `nameAtFQ` itself unchanged.
+  - `bPathQ γ path q := onFs (∃ i, boltIno γ i ∗ nameAtFQ path q i)` → `bPathQ γ path q J := onFs (∃ i, boltIno γ i ∗
+    nameAtFQJ path q i J)` (generalized in place); `bPathQ_one : bPathQ γ path 1 = bPath γ path` (rfl) → `bPath_bPathQ :
+    bPath γ path ⊣⊢ ∃ J, bPathQ γ path 1 J`.
+  - `fileAtI path q i F := onFs (nameAtFQ path q i ∗ F i)` → `fileAtI path q i J F := onFs (nameAtFQJ path q i J ∗ F i)`;
+    `fileAtI_fileAt`, `fileAtI_durS_fileAt` gain `J` (statements otherwise unchanged).
+  - `renStep src dst γ s1 s2 F Qr` → `renStep src dst γ s1 s2 j' F Qr`: the update's binder `j'` becomes the parameter
+    (`∀ R d bs bt j j' is i0 h h' l1 l2, …` → `∀ R d bs bt j is i0 h h' l1 l2, …`, the body unchanged, its `j'` now the
+    parameter): the update's claim on `dst` is at the directory code's `bPathQ` names. (Equivalent to the decision's
+    `⌜j' = J⌝` over the old binder, without the equation.) And the update's pure facts gain the two names' validity:
+    `⌜src = child d bs ∧ dst = child d bt ∧ h.cur !! bs = … ∧ h'.cur !! bt = …⌝` → `⌜src = child d bs ∧ dst = child d bt ∧
+    NameOk bs ∧ NameOk bt ∧ h.cur !! bs = … ∧ h'.cur !! bt = …⌝` (found by the instance's proof: without `NameOk bt` the
+    update cannot learn `bt = db` from `dst = dsn/db`, `child` being injective only on valid names; `os.Rename`'s proof
+    has both, from the claims' `nameAtFQ`). `renStep_plain src dst γ F` → `renStep_plain src dst γ J F : ⊢ renStep … none
+    none J F F`.
+  - `os.Rename.spec`, before:
+    ```
+    ∀ src dst F γ c1 c2 s1 s2 Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 ∗ renStep src dst γ s1 s2 F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+    after:
+    ```
+    ∀ src dst F γ c1 c2 s1 s2 (J : Ino) Qr, parentOf src = parentOf dst → src ≠ dst → fracRest c1 s1 → fracRest c2 s2 →
+    {{ fileAtQ src c1 F ∗ bPathQ γ dst c2 J ∗ renStep src dst γ s1 s2 J F Qr }} os.Rename #src #dst
+    {{ err, ⌜err = nil⌝ ∗ ∃ is, fileAtI dst c2 is J Qr ∗ fileFreeQ src c1 ∗ renamed src dst }}
+    ```
+  - `storage.OpenSnapshotBackend.spec`: new binder `(J : Fs.Ino)` after `s2`; pre `bPathQ γo (backendPathOf …) c2` →
+    `bPathQ γo (backendPathOf …) c2 J`, `renStep … γo none s2 (fun i => …) Qr` → `renStep … γo none s2 J (fun i => …) Qr`,
+    the continuation `∀ is, fileAtI (backendPathOf …) c2 is Qr -∗ …` → `∀ is, fileAtI (backendPathOf …) c2 is J Qr -∗ …`;
+    error post `bPathQ γo (backendPathOf …) c2` → `bPathQ γo (backendPathOf …) c2 J`. Everything else unchanged.
+  - `storage.rsbRecPreM`: no new parameter (its maker, the caller's recovery wand, picks the directory once it holds the
+    claim, after the call's binders are fixed): `… ∗ snapHeld … ∗ bPathQ γd (backendPathOf …) c2 ∗ openPre … bm ∗
+    (recClosedM γo t -∗ renStep … γd none s2 (fun i => …) Qr) ∗ (∀ is, fileAtI … c2 is Qr -∗ …)` → `… ∗ snapHeld … ∗ openPre
+    … bm ∗ ∃ J, bPathQ γd (backendPathOf …) c2 J ∗ (recClosedM γo t -∗ renStep … γd none s2 J (fun i => …) Qr) ∗ (∀ is,
+    fileAtI … c2 is J Qr -∗ …)` (`openPre` moved before the existential).
+  - `storage.RecoverSnapshotBackend.spec`: error post `bPathQ γd (backendPathOf …) c2` → `∃ J, bPathQ γd (backendPathOf
+    …) c2 J` (the same assertion as before, `nameAtFQ`'s directory existential); nothing else.
+  - The plain statements (`OpenSnapshotBackend.spec_plain`, `RecoverSnapshotBackend.spec_plain`, `rsbRecPre_M`)
+    unchanged: their proofs take `J` from `bPath_bPathQ` and give `bPath` back by it.
+- **Why.** The restart's lent `renStep` instance joins the `.stopped` row's `½` of `db`'s claim at `B.J` with code's lent
+  half (`osNames_agree`, same directory); code passes `J := B.J`, known since the claim was split at `.open0`. The same tie
+  serves `renamed → open1`: the continuation's `fileAtI … c2 is B.J Qr` lets `newFileM`'s crash update join code's `c2`
+  with the row's share. (J2), a file-extension law tying a path fact to the rows' durable spine, and (J3), a ghost tie at
+  the `.open0` split, rejected by 03 (trusted law for one proof; ghost state for a fact the path already knows).
+- **Decision.** (J1), etcd-grove-03 #50 7442029890.
+- **The instance (item 2).** New `srvRenStepLent` (`KBStep.lean`, defs; proved): the `.recover` rename's `renStep … none
+  (some srvRowShare) B.J (fun i => onFs (fileHoldsMDurS i Ds)) (fun is => Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds)`
+  from `srvFilesLent` over the slot's rows, code's `cmtInvKc γo …`/`recClosed γo`, `□ bkImgAny γ B.ρo Ds`, the index
+  fact and `Wt ⟨w, .stopped⟩` (`notes/etcd-crash-b4r-r4.md` START HERE). No statement of anything else changes.
+- **Build and reach (2026-12-05, the branch at `9a0444221e` plus (J1) and the instance).** Full VM build 73961 jobs, exit
+  0. `tcb-report --check`: matches (309 axioms, 0 `sorry`s, 62 opaques); tier ok (202); bounds ok (379). Fresh scan, all
+  10196 roots, `nomention bPathQ nameAtFQJ fileAtI renStep renStep_plain os.Rename.spec OpenSnapshotBackend.spec
+  RecoverSnapshotBackend.spec rsbRecPreM rsbRecPre bPath_bPathQ nameAtFQ_J srvRenStepLent`: no axiom mentions any of them.

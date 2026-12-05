@@ -55,10 +55,12 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
             renameOk (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir'))⌝ ∗
           snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') D R' ∗ bPath γo (config.backendPathOf cfg.DataDir'))) }} := by
   intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' hdd hmo
-  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none .plain iprop(True)
-    (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl
-  simp only [newFileM, openOutM, BMode.tagOf, bPathQ_one] at h'
   iintro %Φ ⟨Hpkg, Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩ HΦ
+  -- ((J1)) the claim's directory named
+  icases (bPath_bPathQ _ _).1 $$ Hpo with ⟨%J, Hpo⟩
+  have h' := hOSB cfg ss sn mp hk dq dq' md o P D W Pk K γo R' 1 none J .plain iprop(True)
+    (fun i => onFs (bbolt.fileHoldsMDurS i D)) hdd hmo rfl
+  simp only [newFileM, openOutM, BMode.tagOf] at h'
   iapply h' $$ [$Hpkg $Hss $Hmdp $Hsm $Hhd $Hpo $Hpre]
   · isplitr
     · iapply renStep_plain
@@ -77,7 +79,14 @@ theorem storage.OpenSnapshotBackend.spec_plain (hOSB : storage.OpenSnapshotBacke
     rw [newPostK_eq]
     iframe Hnew Hhka Hpo HR' Hbf Hdur
     ipureintro; exact hb
-  · iright; iexact Herr
+  · iright
+    icases Herr with ⟨%he, Hhd, Hpo⟩
+    iframe Hhd
+    isplitr
+    · ipureintro; exact he
+    iapply (bPath_bPathQ _ _).2
+    iexists J
+    iexact Hpo
 
 end spec
 

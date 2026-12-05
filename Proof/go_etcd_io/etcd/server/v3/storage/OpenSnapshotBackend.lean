@@ -58,7 +58,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_syncDir : storage.syncDir.spec (GF := GF) (hG := hG))
     (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 bm Qc Qr hdd hmo hc2
+  intro _ _ cfg ss sn mp hk dq dq' md o P D W Pk K γo R' c2 s2 J bm Qc Qr hdd hmo hc2
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre, Hst, Hkn⟩
   iunfold snapHeld at Hhd
   icases Hhd with ⟨Hf, HR'⟩
@@ -90,7 +90,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
     -- ((F)) the snapshot file's claim whole in code (`1`, no share; since (α) `DBFilePath` takes the name at any fraction), the backend
     -- path's at code's `c2` with the caller's share `s2`
-    have hRn := wp_Rename _ _ (fun i => onFs (bbolt.fileHoldsMDurS i D)) γo 1 c2 none s2 Qr hpar
+    have hRn := wp_Rename _ _ (fun i => onFs (bbolt.fileHoldsMDurS i D)) γo 1 c2 none s2 J Qr hpar
       (snap.snapDBPath_ne_backendPath cfg.DataDir' md.Index') rfl hc2
     wp_apply hRn $$ [$Hf $Hpo $Hst] as %err2 ⟨%Hr, %is, Hf, -, Hrn⟩
     subst Hr
@@ -105,9 +105,9 @@ theorem storage.OpenSnapshotBackend.wp_proof
     rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
     · isimp only [backend.fileAtI, onFs_none hfs] at Hf
       iexfalso; iexact Hf
-    isimp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQ] at Hf
+    isimp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQJ] at Hf
     isimp only [backend.renamed, onFs_some hfs] at Hrn
-    icases Hf with ⟨⟨%R, %d, %b, %dq0, %j, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
+    icases Hf with ⟨⟨%R, %d, %b, %dq0, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hcp, Hn⟩, Hfh⟩
     icases Hrn with ⟨%x, #Hent, #Hlb⟩
     obtain ⟨hpath, hb, hi, hfit⟩ := hp
     have hd := snap.backendPath_dir hb hpath
@@ -116,7 +116,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
       Fs.pathFits_of_child (by rw [← hpath]; exact hfit)
     obtain ⟨Sio, hino, hpS, h1, h2⟩ := nex.ok
     have hne : Fs.FsNoErrOn (· = config.snapDirOf cfg.DataDir') := ⟨Sio, hino, h1, h2, fun p _ => hpS p⟩
-    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R j dq0 qc (x + 1) hne hfd)
+    wp_apply (wp_syncDir (config.snapDirOf cfg.DataDir') R J dq0 qc (x + 1) hne hfd)
       $$ [$Hpkg $Hinv $Hsh $Hp $Hcp $Hlb] as ⟨Hp, Hcp, #Hcm⟩
     (try wp_auto)
     ihave Hdur : backend.renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index')
@@ -129,10 +129,10 @@ theorem storage.OpenSnapshotBackend.wp_proof
     · simp only [backend.renamedDur, onFs_some hfs]
       iexists x
       iframe Hent Hcm
-    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is Qr $$ [Hp Hcp Hn Hfh]
-    · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQ]
+    ihave Hf : backend.fileAtI (config.backendPathOf cfg.DataDir') c2 is J Qr $$ [Hp Hcp Hn Hfh]
+    · simp only [backend.fileAtI, onFs_some hfs, backend.nameAtFQJ]
       iframe Hfh
-      iexists R, config.snapDirOf cfg.DataDir', b, dq0, j, qc, h
+      iexists R, config.snapDirOf cfg.DataDir', b, dq0, qc, h
       iframe Hinv Hsh Hp Hcp Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     -- (B4-R R4 point 3) the caller's continuation makes the open's file input
