@@ -1574,7 +1574,7 @@ theorem kvGetOk_of_serverM (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
     wp_apply hMID s v.memberID $$ []
     · iframe #
     iapply HΦ
-    itrivial
+    iexact Hmid
   iunfold raftStatusOk
   isplitr
   · iintro !> %Φ - HΦ

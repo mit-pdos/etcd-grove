@@ -97,7 +97,7 @@ theorem Serve.wp_proofAt
     iapply HΦ; ileft; ipureintro; simp
   subst Hlerr
   wp_auto
-  obtain ⟨hRs, hRE, hRw, hRγ⟩ := HR
+  obtain ⟨hRs, hRE, hRw, hRγ, -⟩ := HR
   ihave #Hlu : grpcLeaseUp s C.A regs $$ []
   · iunfold grpcLeaseUp
     iexists ql, pl, lcid, lmid

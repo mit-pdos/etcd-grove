@@ -17483,3 +17483,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`MustReadMembersFromBackend`, `readMembersFromBackend`, `UnsafeReadMembers`, `mustParseMemberIDFromBytes`) translated
   with bodies and proved; the axiom retired. (Option (A), the tokens through `srvRestOwn`, not taken.)
 - **Decision.** OK: coordinator-E, #50 7433436655, 2026-12-05 (option (B)).
+
+## 2026-12-05 — `MemberID()`'s id carried to the watch server: `kvGetOk`/`srvIdsOk`, `v3rpc.NewWatchServer.spec`, `v3rpc.Server.spec` (#84 part 2, `Serve_dist.servesOff.law`'s Watch entry; decided, coordinator-E 2026-12-05, relayed to the #84 p2 worker)
+
+- **Specs.** `v3rpc.NewWatchServer.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/NewWatchServer.lean`) and
+  `v3rpc.Server.spec` (`Spec/.../v3rpc/Server.lean`), both proved; and the defs predicates they and their producers read,
+  `v3rpc.kvGetOk` (`InvKV.lean`) and `v3rpc.srvIdsOk` (`InvWatch.lean`). SpecPlan: `EtcdServer.MemberID.spec` already returns
+  the member's id (`srvFields s γ id ⊢ … RET #(W64 id)`), as does the main tree's `EtcdServer.MemberID.spec`
+  (`srvMemberIDAddr s ↦□ id ⊢ … RET #id`). SpecPlan's `NewWatchServer.spec`/`Server.spec` keep the ids inside the abstract
+  `watchServerAt p γ`/`watchMemberAt s γ` (over the cluster `γ`, whose member is `s`), so they carry them by construction;
+  the change converges toward that.
+- **Defect.** The posts drop the member id the Go code returns. `kvGetOk`'s and `srvIdsOk`'s `MemberID()` triple ends
+  `{{ id; True }}` (any id), `NewWatchServer.spec`'s post is `∃ p lg cid mid, isWatchServer p ⟨…, cid, mid, …⟩` with `mid` free,
+  and `Server.spec`'s post ties the watch server `R` to the configuration `C` in `s`, `E`, `wsl` and `tag` but not `mid`.
+- **Evidence.** v3rpc's `watch.go` (`NewWatchServer`) writes `memberID: int64(s.MemberID())`, and every watch response's header
+  carries it (`newResponseHeader`). `Serve_dist.servesOff.law`'s Watch entry must prove `watchSrvAtV`'s `R.mid = mid` (the
+  view's member, whose `srvPeerCtl` holds `srvMemberIDAddr s ↦□ mid`; `grpcCfgOk` holds `srvMemberIDAddr s ↦□ C.mid`), which
+  nothing gives today.
+- **Change (before → after); strengthening only.**
+  - `kvGetOk s A`, `srvIdsOk s`: `{{ True }} MemberID() {{ (id : w64), RET #id; True }}` →
+    `{{ True }} MemberID() {{ (id : w64), RET #id; srvMemberIDAddr s ↦□ id }}`.
+  - `NewWatchServer.spec`'s post: `∃ p lg cid mid, ⌜ws = …⌝ ∗ isWatchServer p ⟨s, E, wsl, tag, cid, mid, lg, …⟩` →
+    the same `∗ srvMemberIDAddr s ↦□ mid`.
+  - `Server.spec`'s post: `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag⌝` →
+    `⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid⌝`.
+  Producers re-proved from `EtcdServer.MemberID.spec` (`kvGetOk_of_serverM` already takes it). Pre-conditions unchanged, so
+  no caller of the two specs needs more.
+- **Decision.** OK: coordinator-E, 2026-12-05 (approved for the #84 part 2 worker; strengthening only, own commit).
