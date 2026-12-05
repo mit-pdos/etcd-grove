@@ -225,7 +225,7 @@ theorem DB.loadFreelist.wp_proof_open
         (by rw [hysl]; exact hxm) (by rw [hysl]; omega) hL rfl rfl
         (fun _ _ x hx => by simp [FLPg.empty] at hx)
       have hhwmM : C.hwm * 4096 ≤ 0xFFFFFFFFFFFF := by have := hszw.1; omega
-      imod open_core_fl ⊤ N db sp f fd p C b L m
+      imod open_core_fl N db sp f fd p C b L m
         (fun s => bytesAt (xs.map Prod.fst) (4096 * s) 4096)
         FLPg.empty interface.nil rfl hok' hfx.1 hfx.2 hhwmM ⟨htx1, htx2⟩ hN hdb B $$
         [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps Hmo1 HSo
@@ -250,7 +250,7 @@ theorem DB.loadFreelist.wp_proof_open
       wp_apply sync.Mutex.wp_Lock $$ [$Hsync $Hmlk] as ⟨Hlk, HR⟩
       iunfold metaR at HR
       icases HR with ⟨%C', %F, %cl, %fli', %wa, Hcur', Hst', Hcls', Hop', Hfl', Hwa', Hmlk',
-        Hfa, Hro', #Hrcm, %Hok, %HF⟩
+        Hfa, Hro', #Hrcm, #Hsyn, %Hok, %HF⟩
       icombine Hcur Hcur' gives % ⟨_, hC⟩
       subst hC
       icombine Hcls Hcls' gives % ⟨_, hcl⟩
@@ -306,7 +306,7 @@ theorem DB.loadFreelist.wp_proof_open
         [$Hsync $Hmlk $Hlk Hcur' Hst' Hcls' Hop' Hfl' Hwa' Hmlk' Hfa Hro]
       · iunfold metaR
         iexists C, ∅, false, fli, wa
-        iframe Hrcm
+        iframe Hrcm Hsyn
         simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
         iframe
         isplitl [Hro]
@@ -436,7 +436,7 @@ theorem DB.loadFreelist.wp_proof_open
         rw [hfp] at hf'; cases hf'
         rw [← hpg]; exact (mem_sortPgids_lf _ x).1 hx)
     have hhwmM : C.hwm * 4096 ≤ 0xFFFFFFFFFFFF := by have := hszw.1; omega
-    imod open_core_fl ⊤ N db sp f fd p C b L m (fun s => bytesAt (xs.map Prod.fst) (4096 * s) 4096)
+    imod open_core_fl N db sp f fd p C b L m (fun s => bytesAt (xs.map Prod.fst) (4096 * s) 4096)
       (FLPg.ofInit (flIds pg)) fli rfl hok' hfx.1 hfx.2 hhwmM ⟨htx1, htx2⟩ hN hdb B $$
       [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrop Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hps Hmo1 HSo
         HWo Hq1 Hq2 HSc HWc] with ⟨#Hcore, Hw, Hst, Hcls, Hsp, #Hpool, Hopn, Hclo⟩

@@ -311,6 +311,36 @@ theorem commitAU_versioned (B : BNs) (N : Namespace) (Db Dn : Data) (Q : IProp G
     · ipureintro; exact hD
     iexists (ν + 1); iexact Hx
 
+/-- **A read update over the data is one over the versioned data** (B9: what a caller holding the
+unversioned read update gives `DB.Begin`, whose update is a family over `(D, ν)`). -/
+theorem readAU_versioned (B : BNs) (N : Namespace) (Q : Data → IProp GF) :
+    AU <{ ∃∃ (q : Qp) (D : Data), boltStateDef B q D }> @ ⊤ \ ↑N, ∅
+        <{ boltStateDef B q D, COMM Q D }> ⊢
+      AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef B q D ν }> @ ⊤ \ ↑N, ∅
+        <{ boltStateVDef B q D ν, COMM Q D }> := by
+  iintro Hau
+  iauintro
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%q, %D, Hx, Hcl⟩
+  unfold boltStateDef
+  icases Hx with ⟨%ν, Hx⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists q, D, ν
+  iframe Hx
+  isplit
+  · iintro Hx
+    icases Hcl with ⟨Hab, -⟩
+    iapply Hab
+    iexists ν; iexact Hx
+  · iintro Hx
+    icases Hcl with ⟨-, Hco⟩
+    iapply Hco
+    iexists ν; iexact Hx
+
 end state
 
 end bbolt
