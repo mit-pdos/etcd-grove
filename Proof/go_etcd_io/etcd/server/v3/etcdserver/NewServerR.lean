@@ -402,10 +402,14 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
       · rw [HρRaft]; iexact HA0
       rw [HρRaft] at Hpurl
+      -- (#84 (ii), 2026-12-05) and its members voters (`restart_voters`)
+      imod restart_voters ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hvot
+      · rw [HρRaft]; iexact HA0
+      rw [HρRaft] at Hvot
       ihave Hc1 := Hboot1 $$ %Hs %aw %γd %γt %ct₀ [] [] []
       · ipureintro
         exact ⟨Hsb, Hsw.2, Hwrf, Nat.le_trans Hbl Hsw.2, HB4, Hbl, Hbp', HbLen', Hbco, Hfnc, Hdwd, Hdisk.1, Hdisk.2,
-          Hbwb, Hpurl, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
+          Hbwb, Hpurl, Hvot, Hcvl, Hterm i₀ Hsw.2, Hbnd⟩
       · iexists ρo.rd.kv, A₀, u₀
         iframe Hmvi
         ipureintro; exact ⟨Himr.2, Himg, Hist⟩
@@ -520,11 +524,14 @@ theorem NewServer.wp_proofRG
       imod restart_peerURLs ρ.rd.raft ρ.rd.kv A' (by rw [HρRaft]) $$ HkvI Hsrl [] with %HpurlJ
       · rw [HρRaft]; iexact HA'
       rw [HρRaft] at HpurlJ
+      imod restart_voters ρ.rd.raft ρ.rd.kv A' (by rw [HρRaft]) $$ HkvI Hsrl [] with %HvotJ
+      · rw [HρRaft]; iexact HA'
+      rw [HρRaft] at HvotJ
       have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
       ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds %(iprop(True) : IProp GF) %aw %γd %γt %(uint.nat j + 1) [] [] [] []
       · ipureintro
         exact ⟨Hj.2, Hj.1, imageRestAt_metaIs Himg, Hwrf, by omega, HbLen', by have := Hj.2; omega, HB4, Hbco, Hfnc,
-          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
+          Hdwd, Hdisk.1, Hdisk.2, Hbwb, HpurlJ, HvotJ, HcvlJ, Hterm j Hjc, imageRestAt_ne_empty Himg, Hbnd⟩
       · iexact Hpair
       · iexists ρo.rd.kv, A', u'
         iframe HmviS
@@ -1256,7 +1263,7 @@ theorem NewServer.wp_proofRG
     isplitr
     · iPkgInit
     ipureintro
-    refine ⟨by omega, Htpnn, Haufit, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
+    refine ⟨by omega, Htpnn, Hab, ⟨?_, ?_, ?_⟩, HauB, HauUB, HauRB⟩
     · rw [GMap.lookup_insert_ne _ _ (by decide), backend.rbData_lookup]
       split
       · exact Or.inr ⟨hMo, (imageRestAt_auth _ _ _ _ _ Himg).1⟩

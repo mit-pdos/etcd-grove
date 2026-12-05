@@ -71,11 +71,11 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ osCallPerm (callKey R r) qc ∗
       walOpeningF w dir s i ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
           ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ ∗
           (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>
         @ walAuMask, ∅
-        <{ WalFs.walDiskAtI dir i d, COMM Q d }> }}
+        <{ WalFs.walDiskAtI dir i d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
       (Val #()))
   {{ (mdp : GoSlice) (hp : Loc) (sl : GoSlice) (err : GoInterface),

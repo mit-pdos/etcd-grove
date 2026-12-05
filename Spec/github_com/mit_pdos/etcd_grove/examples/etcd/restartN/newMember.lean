@@ -75,7 +75,7 @@ abbrev restartMember.spec : Prop :=
   Uok ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, iu⟩ →
   -- (fmt stage 1, 2026-11-24) the addresses within etcd's URL bounds (`NewServer`'s `etcdURLsFit`)
   etcdstart.addrFits peerAddr → etcdstart.addrFits client →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗

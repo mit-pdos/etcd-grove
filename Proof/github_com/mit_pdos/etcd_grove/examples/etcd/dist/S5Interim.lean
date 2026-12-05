@@ -182,16 +182,21 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : G
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 
 /-- **What `bootstrap`'s round tripper needs of the other members' peer URLs** (persistent; the round-tripper
-contract of the interim `bootstrap.wp_proof_dist`): every other peer `pid` of the cluster `γ` (not `id`) whose
-directory entry is `http://a` has its address `a` set to the raft protocol of a raft network
-(`httpProtoAtG a (raftProto (netRh γn))`, the start's `peerAddrG`), and this process uses no HTTP proxy
+contract of the interim `bootstrap.wp_proof_dist`): for one network names `γn` of the cluster (the deployment's
+`memberNet gr dir γ`), every other peer `pid` of the cluster `γ` (not `id`) whose directory entry is `http://a` has its
+address `a` set to the raft protocol of that network (`httpProtoAtG a (raftProto (netRh γn))`, the start's
+`peerAddrG`), and this process uses no HTTP proxy
 (`noProxyEnv`). `bootstrap` (`bootstrap.go:72`, `rafthttp.NewRoundTripper`) makes the round tripper with which
 `isMemberBootstrapped` (`cluster_util.go:41`) sends `GET <url>/members` to each other member's peer URL. (#84 S4,
 2026-12-04: until then `httpAddrAt γ pid a`, the opaque `httpPeerSvc γ.cl pid`, which only etcd's peer handler served;
-`notes/net-http-multimachine-axioms.md` §1.8: open point O-2, `raftProto`'s `/members` clause, track A's.) -/
+`notes/net-http-multimachine-axioms.md` §1.8: open point O-2, `raftProto`'s `/members` clause, track A's.)
+(#89 step 2, 2026-12-05, the ledger's entry of that date; coordinator-E #85 7423295951, #89 7437599709: narrowed,
+one `γn` outside the `□ ∀`; until then one `∃ γn` per peer, inside, which gave `bootstrap`'s proof no single
+`HttpNet` to pass to `NewRoundTripper` and `isMemberBootstrapped.specNet`.) -/
 def bootRTOk (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) : IProp GF :=
-  iprop((□ ∀ (pid : w64) (a : GoString), ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
-      ∃ γn : NetNames GF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn))) ∗
+  iprop(∃ γn : NetNames GF, (□ ∀ (pid : w64) (a : GoString),
+      ⌜pid ∈ γ.vs ∧ pid ≠ id ∧ go!"http://" ++ a ∈ dir pid⌝ -∗
+      http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn))) ∗
     noProxyEnv (hG := hG))
 
 /-- `noProxyEnv` is net/http's `http.noProxyEnv` (#84 S3 made a copy of it there). -/

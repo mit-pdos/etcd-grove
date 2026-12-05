@@ -645,7 +645,7 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
   iunfold v3rpc.leaseTTLOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, -, -, -, -, Harm⟩ | %Herr)
+  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, -, ⟨%kbs, %kss, Hkbs, Hkss⟩, -, -, Harm⟩ | %Herr)
   · ihave #Hf : □ (leaseTTLRow s γl -∗
         (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
         lease.leaseAbsentFrom γl m v.ID') $$ [Harm]
@@ -670,6 +670,9 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
     ipersist TTL_f
     ipersist GrantedTTL_f
     ipersist Keys_f
+    icombine Hkbs Hkss as Hk
+    ihave Hk := leaseTTLKeys_persist _ w.Keys' kbs kss $$ Hk
+    imod Hk with ⟨#Hkbs, #Hkss⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
@@ -680,7 +683,7 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
       unfold leaseTTLRespMsg hdrFull
       isplitl []
       · ipureintro; exact Hnn
-      iexists w.Header', w.Keys'
+      iexists w.Header', w.Keys', kbs, kss
       iframe #
       ipureintro; exact Hhn
     · have hid' : (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL').id =

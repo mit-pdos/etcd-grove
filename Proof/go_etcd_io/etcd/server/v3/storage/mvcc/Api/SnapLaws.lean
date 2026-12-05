@@ -558,21 +558,30 @@ private theorem slotFl_regLentC (γ : StoreNames) : slotFl (GF := GF) γ 1 false
     ihave %Hv := ghostVar_valid_2 γ.api.frz false 1 true (1 : Qp).half.half $$ H1 H2
     exact absurd Hv.1 (Qp_one_add_not_le _)
 
+/-- **mvcc's namespace holds the writer's and the registration's invariants**, disjoint
+(`mvccImage_commitE.law`'s mask). -/
+theorem mvccN_writer_reg {E : CoPset} (hE : (↑mvccN : CoPset) ⊆ E) :
+    (↑writerN : CoPset) ⊆ E ∧ (↑regN : CoPset) ⊆ E \ ↑writerN :=
+  ⟨nclose_subseteq' "writer" hE, fun x hx => CoPset.in_diff.2 ⟨nclose_subseteq' "reg" hE x hx,
+    fun hp => ndot_ne_disjoint mvccN (show "reg" ≠ "writer" by decide) x ⟨hx, hp⟩⟩⟩
+
 /-- **The batch lock's holder registers the store** (2026-12-05, `mvccRegd_open.law`): with a share
 of the backend token (excluding the frozen and the restoring writer, whose deposits are the whole
 token), the writer's invariant is checked in, its frozen flag down excludes a freezer's loan of the
 registration, and the registration's invariant registers the store (`storeW_open`): the lock's
-resource is the registered store's writer's resource. No later credit. -/
-theorem lateW_regd (s s' : Loc) (γ : StoreNames) (a : AbsNames) (h : γ.api = a)
+resource is the registered store's writer's resource. No later credit. At any mask holding
+`mvccN` (`mvccN_writer_reg`). -/
+theorem lateW_regd (E : CoPset) (hE : (↑mvccN : CoPset) ⊆ E) (s s' : Loc) (γ : StoreNames)
+    (a : AbsNames) (h : γ.api = a)
     (d : KBReal) (hk : γ.kb = some d) (q : Qp) (dq : DFrac) (o : StoreObjs) :
     ⊢ writerInv (GF := GF) s γ -∗ writerReg s' γ -∗ shareTok a q -∗ curAt γ dq o -∗
-      lateW d.gx ={⊤}=∗ shareTok a q ∗ curAt γ dq o ∗ storeRegd s' γ ∗ writerRes s' γ := by
+      lateW d.gx ={E}=∗ shareTok a q ∗ curAt γ dq o ∗ storeRegd s' γ ∗ writerRes s' γ := by
   have : Inhabited PhysNames := ⟨γ.phys⟩
   have : Inhabited StoreObjs := ⟨o⟩
   iintro #Hi #Hrg HF Hpin HW
   iunfold writerInv at Hi
-  imod inv_acc (E := ⊤) (N := writerN) (P := writerInvBody (GF := GF) s γ)
-    (by exact CoPset.subseteq_top) $$ Hi with ⟨HP, Hclose⟩
+  imod inv_acc (E := E) (N := writerN) (P := writerInvBody (GF := GF) s γ)
+    (mvccN_writer_reg hE).1 $$ Hi with ⟨HP, Hclose⟩
   iunfold writerInvBody at HP
   icases HP with (⟨%p, %o', >Hc, HP⟩ | ⟨-, -, >HFr, -⟩)
   rotate_left 1
@@ -592,7 +601,7 @@ theorem lateW_regd (s s' : Loc) (γ : StoreNames) (a : AbsNames) (h : γ.api = a
     iframe HF' HF
   ihave HW : storeW (GF := GF) s' γ $$ [HW]
   · unfold storeW; rw [hk]; iexact HW
-  imod storeW_open s' γ (⊤ \ ↑writerN) (by solve_ndisj) (slotFl γ 1 false) (slotFl_regLentC γ)
+  imod storeW_open s' γ (E \ ↑writerN) (mvccN_writer_reg hE).2 (slotFl γ 1 false) (slotFl_regLentC γ)
     $$ Hrg Hfz HW with ⟨HWr, #Hreg, Hfz⟩
   imod Hclose $$ [Hc Hfz HT] with -
   · inext; iunfold writerInvBody; ileft; iexists γ.phys, o'; rw [StoreNames.withPhys_self]
@@ -620,7 +629,8 @@ theorem mvccRegd_open.law_holds : mvccRegd_open.law (GF := GF) := by
   · rw [show writerInv (GF := GF) s ((γ : StoreNames).withPhys p) = writerInv s γ from rfl]
     iexact Hwi
   unfold mvccW
-  imod lateW_regd s s' ((γ : StoreNames).withPhys p) (γ : StoreNames).api rfl d hk q _ o $$
+  imod lateW_regd ⊤ (by exact CoPset.subseteq_top) s s' ((γ : StoreNames).withPhys p)
+    (γ : StoreNames).api rfl d hk q _ o $$
     Hwp Hrg HF Hcur HW with ⟨HF, Hcur, #Hreg, HWr⟩
   ihave #Hr := (storeRegd_some ((γ : StoreNames).withPhys p) d hk s').1 $$ Hreg
   imodintro
@@ -691,17 +701,17 @@ theorem mvccStLb_prefix.law_holds : mvccStLb_prefix.law (GF := GF) := by
   iapply idxCert_prefix γ.idx L L'
   iframe Hc Hc'
 
-/-- **`mvccImage_commitSt.law`** (2026-12-05; see its statement): the store registered
-(`lateW_regd`); the writer's invariant opened again, checked in (the frozen and restoring writer
-excluded by the share, the open one by the writer's key, the lock's resource's), its slot agreeing
-with the client's state; the lock's writer's resource observed at the state's history and
+/-- **`mvccImage_commitE.law`** (2026-12-05; see its statement): the store registered
+(`lateW_regd`, at `E`); the writer's invariant opened again at `E`, checked in (the frozen and
+restoring writer excluded by the share, the open one by the writer's key, the lock's resource's),
+its slot agreeing with the client's state (its pending part at `none`: nothing pending); the lock's writer's resource observed at the state's history and
 compaction (`snapObs_writerRes`, kept), the image from the reachable state (`imageOk_of_snapObsOk`)
 with the certificate's receipt. -/
-theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
-  intro kv
+theorem mvccImage_commitE.law_holds : mvccImage_commitE.law (GF := GF) := by
+  intro E kv
   intro (γ : StoreNames)
-  intro σ q bk Pk S X
-  iintro ⟨Hmv, Hσ, %Hpn, HB, HW, Hva, Hdl, Hfk⟩
+  intro σ q bk Pk S X hE
+  iintro ⟨Hmv, Hσ, HB, HW, Hva, Hdl, Hfk⟩
   ihave ⟨%s, #Hs⟩ := isMvcc_store kv γ $$ Hmv
   iunfold mvccBackend at HB
   icases HB with ⟨HF, %p, %o, %d, Hcur, %Hd, #Hbk, #⟨%s', #Hrg⟩, #Hhp, #Hwt⟩
@@ -716,17 +726,22 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   · rw [show writerInv (GF := GF) s ((γ : StoreNames).withPhys p) = writerInv s γ from rfl]
     iexact Hwi
   unfold mvccW
-  imod lateW_regd s s' ((γ : StoreNames).withPhys p) (γ : StoreNames).api rfl d hk q _ o $$
+  imod lateW_regd E hE s s' ((γ : StoreNames).withPhys p) (γ : StoreNames).api rfl d hk q _ o $$
     Hwp Hrg HF Hcur HW with ⟨HF, Hcur, #Hreg, HWr⟩
   ihave #Hr := (storeRegd_some ((γ : StoreNames).withPhys p) d hk s').1 $$ Hreg
+  ihave #Hrd : mvccRegd (GF := GF) d $$ []
+  · iunfold mvccRegd
+    iexists s', ((γ : StoreNames).withPhys p)
+    iframe Hr
+    ipureintro; exact ⟨hk, hcm⟩
   -- the writer's invariant again: checked in, its slot at the client's state
   have : Inhabited PhysNames := ⟨γ.phys⟩
   have : Inhabited StoreObjs := ⟨o⟩
   ihave #Hwp' := Hwp
   iunfold writerInv at Hwp'
-  imod inv_acc (E := ⊤) (N := writerN)
+  imod inv_acc (E := E) (N := writerN)
     (P := writerInvBody (GF := GF) s ((γ : StoreNames).withPhys p))
-    (by exact CoPset.subseteq_top) $$ Hwp' with ⟨HP, Hclose⟩
+    (mvccN_writer_reg hE).1 $$ Hwp' with ⟨HP, Hclose⟩
   iunfold writerInvBody at HP
   icases HP with (⟨%p', %o', >Hc, HP⟩ | ⟨-, -, >HFr, -⟩)
   rotate_left 1
@@ -766,6 +781,9 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   have hL : L = σ.log := (Prod.mk.inj Hag).1.symm
   have hc : c = σ.crev := (Prod.mk.inj Hag).2.symm
   subst hL hc
+  iunfold pndPart at Hp Hpw
+  icombine Hp Hpw gives %Hpe
+  obtain ⟨-, Hpe⟩ := Hpe
   -- the lock's writer's resource observed at the state, kept
   icases keep_pure (snapObs_writerRes s' ((γ : StoreNames).withPhys p) d hk hcm σ.log σ.crev
     (backend.sData d.P S) X (backend.fkVals S)) $$ [HWr Hwv Hrc Hva Hdl Hfk]
@@ -795,7 +813,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
     isplitl [Hac]
     · iunfold absPart; iexact Hac
     isplitl [Hpw]
-    · iexact Hpw
+    · iunfold pndPart; iexact Hpw
     isplitl [Hrc]
     · iexact Hrc
     iexact Hwc
@@ -804,6 +822,7 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
   · iunfold mvccState
     iunfold mvccStateI
     iunfold absPart
+    iunfold pndPart
     iframe
     iframe Hrcm; ipureintro; exact Hreach
   isplitl [HF Hcur]
@@ -821,6 +840,9 @@ theorem mvccImage_commitSt.law_holds : mvccImage_commitSt.law (GF := GF) := by
     iexists s', ((γ : StoreNames).withPhys p)
     iframe Hr HWr
   iframe Hva Hdl Hfk
+  isplitr
+  · ipureintro; exact Hpe
+  iframe Hrd
   iexists u
   imodintro
   iunfold mvccImage
@@ -835,7 +857,7 @@ end commit
 #print axioms mvccRegd_open.law_holds
 #print axioms mvccImage_commit.law_holds
 #print axioms mvccStLb_prefix.law_holds
-#print axioms mvccImage_commitSt.law_holds
+#print axioms mvccImage_commitE.law_holds
 #print axioms mvccBackend_agree.law_holds
 #print axioms mvccBackend_fractional
 #print axioms mvccBackend_isBackend.law_holds

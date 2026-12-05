@@ -51,7 +51,7 @@ abbrev StartMembersAuth.spec : Prop :=
   -- each member's names the cluster's, its peer URL its directory entry
   (∀ x ∈ xs, x.2.γ.vs = ps ∧ x.2.γ.rule = srvRule (W64 0) bootLog ∧ x.2.γ.boot = bootLog ∧
     γn.N = srvNet x.2.γ ∧ go!"http://" ++ x.1.Peer' ∈ dir x.2.id) →
-  authRecordsFit → apply.backendUnderQuota → storage.diskOk →
+  apply.backendUnderQuota → storage.diskOk →
   -- (#85) the run's `httpmuxgo121` GODEBUG setting not `"1"` (`http.mux_handlerOk_spec`'s hypothesis)
   net.http.godebugHttpmuxgo121 ≠ go!"1" →
   -- (auth-lease S4, 2026-11-16) in raft's no-snapshot mode, the catch-up at least `2^48`

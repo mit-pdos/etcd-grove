@@ -188,7 +188,8 @@ axiom zap.Stack.wp_proof
 opaque Perennial.encoding.json.tokJson
 opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
-opaque authRecordsFit
+opaque auth.roleEncode
+opaque auth.userEncode
 opaque backend.readerStreams
 opaque grpcCliPI
 opaque grpcRepModelOf

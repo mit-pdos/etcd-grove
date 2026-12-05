@@ -226,13 +226,13 @@ theorem leaseTTLRespMsgU_msg (l : Loc) (m : LeaseTTLRespM) :
     leaseTTLRespMsgU (GF := GF) l m ⊢ leaseTTLRespMsg l m := by
   unfold leaseTTLRespMsgU
   rw [pbLeaseTTLRespC_roC]
-  unfold leaseTTLRespRoC leaseTTLRespSubs leaseTTLRespMsg
-  iintro ⟨%c, ⟨%Hn, ⟨%ph, %ks, %ss, #H1, #H2, #H3, #H4, #H5, -, -, #Hh⟩, -, -⟩, %Hm⟩
+  unfold leaseTTLRespRoC leaseTTLRespSubs leaseTTLRespMsg keysFz
+  iintro ⟨%c, ⟨%Hn, ⟨%ph, %ks, %ss, #H1, #H2, #H3, #H4, #H5, #Hss, #Hkf, #Hh⟩, -, -⟩, %Hm⟩
   obtain ⟨rfl, hs⟩ := Hm
   simp only [leaseTTLRespToM]
   isplitr
   · ipureintro; exact Hn
-  iexists ph, ks
+  iexists ph, ks, ss, c.keys
   isplitr
   · iexact H1
   isplitr
@@ -244,7 +244,11 @@ theorem leaseTTLRespMsgU_msg (l : Loc) (m : LeaseTTLRespM) :
   · iexact H3
   isplitr
   · iexact H4
-  iexact H5
+  isplitr
+  · iexact H5
+  isplitr
+  · iexact Hss
+  iexact Hkf
 
 open Iris.ProofMode in
 /-- **The producer's route to the restated message**: a struct literal with a frozen header and frozen keys

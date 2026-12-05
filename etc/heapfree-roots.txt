@@ -115,5 +115,8 @@ module Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
 Perennial.EtcdGrove.etcd_dist.etcdSvc
 Perennial.EtcdGrove.etcd_dist.etcdKvSvc
 Perennial.EtcdGrove.etcd_dist.etcdSvcRest
+# (#84 part 2 AO3, 2026-12-05) the auth-on arm: `etcdSvcOn`'s fifteen entries (`SvcOnDefs.lean`) and its stream
+Perennial.EtcdGrove.etcd_dist.etcdSvcOn
+Perennial.EtcdGrove.etcd_dist.authon.etcdWatchSvcOn
 Perennial.EtcdGrove.etcd_dist.etcdAddrAt
 Perennial.EtcdGrove.etcd_dist.membersAt

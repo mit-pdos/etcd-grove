@@ -26,16 +26,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.IsLearner.wp_proof
     (wp_IsLocalMemberLearner : membership.RaftCluster.IsLocalMemberLearner.spec (GF := GF) (hG := hG)) :
     EtcdServer.IsLearner.spec (GF := GF) (hG := hG) := by
-  intro s c RM
+  intro s c RM P hP
   wp_start as ⟨#Hcl, #Hrc⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_IsLocalMemberLearner c RM as %b -
+  wp_apply wp_IsLocalMemberLearner c RM P hP as %b %Hb
   · iframe #
   iapply HΦ
-  itrivial
+  ipureintro; exact Hb
 
 end proof
 

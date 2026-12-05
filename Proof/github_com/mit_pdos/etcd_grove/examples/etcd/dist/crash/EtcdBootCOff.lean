@@ -14,6 +14,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.ClusterStartCC
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstF0
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberBootHolds
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberFirstShare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.Start
@@ -44,12 +45,19 @@ deployment `d` of the first class (auth off, lease mode `.none`, no compaction m
 `bkImage.KeepB`/`bkImage.KeepBc` (`BackendKeep.lean`; A-2, 2026-12-03: until then binders), over the laws still open,
 quantified over the protocol registry `π` and the bootstrap log `boot` the proof chooses (and, as in
 `clusterStartDCC`, the names `c` and the member `i`):
-* `hB4`: B4, `memberFirstCrash.law` at the first generation's keep (named law, unproved);
+* `hF0e`: B4-F's `n = false` case with the backend open (`e = true`), `memberFirstCrashF0e.law` (named law, unproved,
+  deferred to the crash-aware first `NewServer`; B4 S26, 2026-12-04: until then `hF0`, the whole `n = false` case, whose
+  `e = false` case is now proved, `memberFirstCrashF0_law_holds`; B4 S6: `hB4`, B4 at the first generation's keep,
+  split into B4-F, whose `n = true` case is proved, `memberFirstCrashF_law_holds`, and B4-R);
+* (`hNT`, 2026-12-05: the WAL's never-torn wand at a first start's crash before any `Save`, `walNotTornBoot.law`, is
+  no longer a hypothesis: WT-1's route (1), the clean incarnation, proves it inside `memberFirst_walCrash`);
+* `hR`: B4-R, `memberFirstCrashR.law` (a restart before `newRaftNode`, and the pre-boot case; named law, unproved);
 * `hNS`: `NewServer.crashAware_dist.law` at the concrete keeps (law now, crash-aware later: the user's decision);
 * `hServe`: `Serve_dist.specCanon` (a draft definition: no axiom or proof asserts it yet);
 * `hCrashC`: `bootstrap.specCrashContract` (proved by S5, the server Link's `wp_bootstrapCrashContract`).
 T7's crash law with the stopped case (`clusterStartDCC`'s `hcrash`) is P6 (`memberGenS_crash_law_holds`) from the
-WAL's W1 (`hQ`, `etcdCQ`'s second conjunct since 2026-12-03; until then a hypothesis of A, false), `hB4`, bbolt's
+WAL's W1 (`hQ`, `etcdCQ`'s second conjunct since 2026-12-03; until then a hypothesis of A, false), B4 (from `hF0`
+and `hR`, `memberFirstCrash_split`), bbolt's
 `hA1` (`etcdCQ`'s first conjunct) and T10's law at both keeps (proved: `memberBackend_law_KeepB`/`_KeepBc`).
 P3's laws are proved (`memberGen_boot_law_holds`, `memberFirst_of_share_law_holds`); `proto.MarshalBootConfChange` is
 lean's linked `wp_MarshalBootConfChange` and `bootstrap`'s dist contract the existing axiom `bootstrap.wp_proof_dist`
@@ -64,10 +72,11 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
-      memberCrash.memberFirstCrash.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-        (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
-          (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
-        etcdCQ) →
+      memberCrash.memberFirstCrashF0e.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+        (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
+    (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
+      memberCrash.memberFirstCrashR.law (memberClD c d boot) (memberCfgD d i) (memberIdD d i)
+        (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)) etcdCQ) →
     (∀ [π : NetProtoGS] (i : Nat) (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
       NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
         (memberCrash.memberKbOf (memberIdD d i) (bkImage.KeepB (G := G)))
@@ -89,7 +98,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             Net.fsStartResG L (extLocal Fs.fsExt m.2.world) -∗
             ownGoState (hG := L.goose_go_stateGS) ∅ ={⊤}=∗ Pc i L) ∗
           [∗list] j ↦ _m ∈ clients d σc ++ nodeMachines d σn, Ps j := by
-  intro G hb hB4 hNS hServe hCrashC
+  intro G hb hF0e hR hNS hServe hCrashC
+  have hrb62 : ReceiptBoundLe etcdDistGF (2 ^ 62) := ⟨by unfold etcdSteps at hb; omega⟩
   -- P6 at the concrete keeps: `hB`/`hBc` are proved (`memberBackend_law_KeepB`/`_KeepBc`); bbolt's `hA1` and the
   -- WAL's `hQ` are `etcdCQ`'s two conjuncts
   have hcrash : ∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
@@ -99,9 +109,14 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
             (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
           (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G)))
         etcdCQ := fun boot c i =>
-    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) (hB4 boot c i)
+    have hS := memberCrash.memberFirstCrash_split _ _ _ _ _ etcdCQ
+      (memberCrash.memberFirstCrashF_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1)
+        (bkImage.memberBackend_law_KeepB _ _) bkImage.memberBackendF_law_KeepB
+        (memberCrash.memberFirstCrashF0_law_holds _ _ _ _ _ etcdCQ (fun _ _ h => h.2) rfl hrb62
+          (hF0e boot c i))) (hR boot c i)
+    memberCrash.memberGenS_crash_law_holds _ _ _ _ _ _ etcdCQ (fun _ _ h => h.2) (fun _ _ h => h.1) hS.1 hS.2
       (bkImage.memberBackend_law_KeepB _ _) (bkImage.memberBackend_law_KeepBc _ _)
-  obtain ⟨boot, Hbf, Henv, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
+  obtain ⟨boot, Hbf, Henv, Hexp, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   obtain ⟨ha, hlm, hcmp⟩ := Hcls
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds

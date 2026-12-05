@@ -8,6 +8,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBoot
 public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.server.v3.auth.TokenOff
 
 @[expose] public section
 
@@ -73,6 +74,17 @@ at the etcd pin):
   `authBoot`/`∅`/`∅`: the post is the same. Not covered (excluded by the premise): an
   `authEnabled` key (the premise is equality to `authBoot`, which has none: an enabled store would
   call the token provider's `enable`), a revision other than `0` or `1`, any user or role.
+* (#89 step 1c, 2026-12-05; `notes/axiom-review/newauthstore-reqclause.md`, D) **The token provider**
+  (`auth.tokenProviderOff tp`, until then only `tp ≠ nil`, false: `struct{ auth.TokenProvider }{}`
+  is a non-nil provider whose methods dereference a nil interface): one of the package's three
+  providers, which `NewTokenProvider` returns. `NewAuthStore` does not call it while disabled
+  (`enable` only on an enabled bucket); the disabled store calls only `invalidateUser`
+  (`UserDelete`, `UserChangePassword` of an existing user, `store.go:492`, `:534`, under the batch
+  lock, so one at a time): `tokenNop`'s and `tokenJWT`'s are empty (`nop.go:25`, `jwt.go:39`, the
+  receiver not dereferenced), `tokenSimple`'s (`simple_token.go:146-158`) reads the keeper field,
+  whose admin half the store holds (so no `enable`/`disable` writes it meanwhile), returns on `nil`,
+  else takes `simpleTokensMu` (`simpleOk`) and deletes the user's tokens. `Close`, `Recover`,
+  `Authenticate`, `AuthInfoFromCtx`, `WithRoot` return before touching the provider while disabled.
 * Auth disabled: the permission checks return `nil` (`IsPutPermitted` etc. return early when
   `!isAuthEnabled()`), `IsAdminPermitted` too; only `AuthEnable` enables it, which the contract
   takes only at `on = true`: with `on = false` it stays disabled.
@@ -85,12 +97,23 @@ at the etcd pin):
   write method takes and gives back the tracked buckets' client half (`srvRestRW d.γB`, the
   contract's `RW`), which the server's apply thread never lends (no auth request is admitted). Its
   keys: a new user's or role's name, bounded by the contract (`authReqContractN`,
-  `issues/etcd-auth-useradd-long-name-fatal.md`); its values: within bbolt's value bound
-  (`authRecordsFit`, a named workload premise). Its requests: each admin request clause takes the
+  `issues/etcd-auth-useradd-long-name-fatal.md`); its values: any size (a record above bbolt's value bound
+  makes the backend's put fatal, `lg.Fatal`, an exit: the call does not return,
+  `nonissues/etcd-auth-record-too-large-fatal.md`; #89, 2026-12-04: until then the opaque premise
+  `authRecordsFit` excluded it, which no proof used). Its requests: each admin request clause takes the
   request `r` read-only and not nil (`apply.authReqContract`'s `Is`), and `UserGrantRole`'s a
   valid-UTF-8 role, which the user record's `Roles` (a proto3 `string`) needs at `UnsafePutUser`'s
   `Marshal` (#89 step 1b, 2026-12-04; `notes/axiom-review/newauthstore-nofit.md`: until then any
-  `r`, and `UserGrantRole(nil)` or a grant of a role named `"\xff"` panics).
+  `r`, and `UserGrantRole(nil)` or a grant of a role named `"\xff"` panics). (#89 step 1c,
+  2026-12-05; `notes/axiom-review/newauthstore-reqclause.md`, A-D, Go tests
+  `examples/axiomcx/newauthstorereqclause/`) (#89 step 1c-A, 2026-12-05) The write right `RW`
+  lends the auth buckets idle and decodable (`srvRestRW`: `rbOwnIn` of `auth.authBkts`, `authRecsOk`), so
+  what the store's read transactions see decodes; until then any contents with any write pending, which a
+  holder of the client half could make undecodable between two calls, or in the read view only under a held
+  batch session (every reader of a record `lg.Panic`s; `newauthstore-reqclause.md`, A; `newauthstore-1c.md`). The contract has no `HasRole` clause (until then
+  `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, false: `HasRole` takes the batch lock, which runs the frozen
+  post-lock hook, B, and reads the backend, a nil dereference once it is closed, C); its one user,
+  `authApplierV3.RoleGet`, does not reach it in the mode `off`.
 * The reader resource `RD` is a reader slot of the store's `enabledMu` (a `sync.RWMutex`, made by
   `NewAuthStore`): the lock's slots, one per reader (D14i, 2026-10-17: the request path's and the
   apply thread's each hold one; the Go `RWMutex` panics only beyond `2 ^ 30` readers); likewise of
@@ -147,7 +170,7 @@ abbrev auth.NewAuthStore.spec : Prop :=
   (∀ n, auth.authBkts n → S n) →
   d.P.has mvcc.authBI → d.P.has mvcc.authUsersBI → d.P.has mvcc.authRolesBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOrNil lg ∗
-      ⌜tp ≠ GoInterface.nil⌝ ∗ ⌜authRecordsFit⌝ ∗
+      auth.tokenProviderOff tp ∗
       ⌜ab = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.authBackend.ty) #abl⌝ ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.authBackend go!"be" abl ↦□

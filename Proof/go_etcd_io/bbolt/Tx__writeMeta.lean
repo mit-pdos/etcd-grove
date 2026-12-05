@@ -27,6 +27,7 @@ public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
 public import Spec.go_etcd_io.bbolt.fdatasync
 public import Spec.os.CrashStIL
 public import Proof.go_etcd_io.bbolt.Inv.BFileCommit
+public import Proof.go_etcd_io.bbolt.Inv.BFileSynced
 public import Spec.go_etcd_io.bbolt.TxStats__IncWrite
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Write
 public import Spec.go_etcd_io.bbolt.internal.common.Page__Id
@@ -68,7 +69,9 @@ the mapping's base `b`), committing `C` to `C'` (the writer's share of the file'
 * given back the cells as the write left them (`j` bytes written, all or nothing; all when the
   file system does not fail, `FsNoErr`) and a time receipt (of a step under `metalock`, for the
   writer side's receipts), `metalock`'s resource and, for the slot's bytes as the write left them
-  (as the sync leaves them: the same values), `Ψ j`. -/
+  (as the sync leaves them: the same values), `Ψ j`. The resource comes back with its synced mark
+  weakened to `syncedB ν ∨ ⌜ν = C'.txid⌝` (B9: `C'` is not synced yet); `writeMeta` restores it after
+  the meta's `fdatasync`, before it unlocks (`metaR_synced`). -/
 def commitStep (K : BC) (s : Nat) (b : Loc) (buf : List w8) (C C' : CommitSt) (om : OsMeta)
     (Ψ : Nat → IProp GF) : IProp GF :=
   iprop(metaR K.B K.db K.p ={⊤}=∗ ∃ m : Nat, ⧖ m ∗
@@ -82,7 +85,7 @@ def commitStep (K : BC) (s : Nat) (b : Loc) (buf : List w8) (C C' : CommitSt) (o
         ⌜(j = 0 ∨ j = 4096) ∧ (FsNoErr → j = 4096) ∧
           ys.map Prod.fst = (if j = 0 then xs.map Prod.fst else buf)⌝ -∗
         bytesPointsto (b +ₗ ((4096 * s : Nat) : Int)) (DFrac.own (1 : Qp).half) (ys.map Prod.fst) -∗
-        receipt 1 -∗ |NC={⊤}=> metaR K.B K.db K.p ∗
+        receipt 1 -∗ |NC={⊤}=> metaR K.B K.db K.p (fun ν => iprop(syncedB K.B ν ∨ ⌜ν = C'.txid⌝)) ∗
           ∀ ys' : List ByteG, ⌜ys'.map Prod.fst = ys.map Prod.fst⌝ -∗
             bBytes K.p (4096 * s) (DFrac.own 1) ys' -∗ Ψ j))
 
@@ -312,6 +315,11 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     · iframe; iframe #
     subst He
     ihave HΨ := HΨ $$ %ys' %hm2.2.2 Hys
+    -- the meta synced (still under `metalock`): `metalock`'s synced mark of `C'` (B9)
+    ihave #Hmd := BC.core_mode K $$ Hcore
+    imod bMeta_syncedB K.B K.N K.db K.p C' [] m' $$ Hmd Hm with ⟨Hm, #Hsy'⟩
+    ihave HR := metaR_synced K.B K.db K.p C'.txid $$ [HR]
+    · iframe HR Hsy'
     wp_auto
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk HR]
     · iexact HR
@@ -393,6 +401,15 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
   imodintro
   iframe Hnc
   ihave HΨ := HΨ $$ %ys %rfl Hys
+  -- outside crash mode every version's synced mark holds (`syncedM none`): `metalock`'s back (B9)
+  ihave #Hmd := BC.core_mode K $$ Hcore
+  ihave #Hreg := bMode_none K.B K.N K.db K.p hc $$ Hmd
+  ihave HR := metaR_synced K.B K.db K.p C'.txid $$ [HR]
+  · iframe HR
+    unfold syncedB
+    iexists none
+    iframe Hreg
+    unfold syncedM; itrivial
   cases lg with
   | nil => unfold boltLogger; iexfalso; iexact Hlgok
   | ok li =>

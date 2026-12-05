@@ -57,7 +57,7 @@ theorem v3rpc.NewWatchServer.wp_proof
   (try wp_auto)
   wp_apply HID as %cid _
   (try wp_auto)
-  wp_apply HMid as %mid _
+  wp_apply HMid as %mid #Hmf
   (try wp_auto)
   wp_apply (hMRB _ m)
   · iframe #

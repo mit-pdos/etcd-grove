@@ -5,7 +5,8 @@ bytes (whole) and cells (its quarter), the new tree's slots and the client's upd
 write; given back with `j` bytes written,
 - `j = 4096` (the page whole, whatever `WriteAt` returned): the store publishes `C'`
   (`store_publish`), the update has fired (`au_commit_fire`), the meta cells and bytes are `C'`'s
-  (`meta_put`), and `metalock`'s resource holds `C'` (`metaOk_parity_write`);
+  (`meta_put`), and `metalock`'s resource holds `C'` (`metaOk_parity_write`), its synced mark the
+  weakened one, `ν = C'.txid` (B9: `writeMeta` restores it after the sync);
 - `j = 0`: everything as it was, the update unfired.
 
 **Where the update fires** (`cpFired`). When the file system does not fail (`FsNoErr`, which the
@@ -62,16 +63,16 @@ def cpRes (K : BC) (C : CommitSt) (fl : FLPg) (b : Loc) (l : Nat) (v : View) (w 
     ghostVar K.B.st (1 : Qp).half.half (D, C.txid))
 
 /-- The client's update of a commit from `Db` to `Dn` (versioned: the version moves by one). -/
-def commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : IProp GF) : IProp GF :=
+def commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : Nat → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef K.B 1 D' ν }> @ ⊤ \ ↑N', ∅
-    <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q }>)
+    <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q (ν + 1) }>)
 
 omit package_sem in
-/-- `commitAU` under `ncAU`, unfolded (the shape `au_commit_fire_nc` takes). -/
-theorem ncAU_commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : IProp GF) (nc : Bool) :
-    ncAU nc (commitAU K N' Db Dn) Q ⊢
-      ncAU nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef K.B 1 D' ν }> @ ⊤ \ ↑N', ∅
-        <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q' }>)) Q := by
+/-- `commitAU` under `ncAUd`, unfolded (the shape `au_commit_fire_nc` takes). -/
+theorem ncAU_commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : Nat → IProp GF) (nc : Bool) :
+    ncAUd nc (commitAU K N' Db Dn) Q ⊢
+      ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef K.B 1 D' ν }> @ ⊤ \ ↑N', ∅
+        <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q' (ν + 1) }>)) Q := by
   cases nc <;> exact .rfl
 
 /-- **After the commit point**: published at `C'` with the update fired (`j = 4096`), or unchanged
@@ -79,8 +80,8 @@ with the update's carrier `A` (U11i: the caller's resource that gives the update
 `P`) and the new slots back (`j = 0`). -/
 def cpPost (K : BC) (C C' : CommitSt) (fl : FLPg) (b : Loc) (l : Nat)
     (v : View) (wl : Bool) (S : List Nat) (bs : Nat → List w8) (Fb : GMap Nat (List w8))
-    (Dn : Data) (Q A : IProp GF) (j : Nat) : IProp GF :=
-  iprop((⌜j = 4096⌝ ∗ cpRes K C' fl b l v (C.txid + 1) true wl Dn ∗ receipt 1 ∗ Q) ∨
+    (Dn : Data) (Q : Nat → IProp GF) (A : IProp GF) (j : Nat) : IProp GF :=
+  iprop((⌜j = 4096⌝ ∗ cpRes K C' fl b l v (C.txid + 1) true wl Dn ∗ receipt 1 ∗ Q (C.txid + 1)) ∨
     (⌜j = 0⌝ ∗ cpRes K C fl b l v (C.txid + 1) false wl (treeData C) ∗
       slotsOwn (some (b, l)) K.p S bs ∗
       fbTok K.B C fl ((some v, some (C.txid + 1), false, wl) : WSt) Fb ∗ A))
@@ -88,9 +89,9 @@ def cpPost (K : BC) (C C' : CommitSt) (fl : FLPg) (b : Loc) (l : Nat)
 /-- **The commit point, from `writeMeta`'s first half to the write's landing** (see the file
 header): under `FsNoErr` the update has fired (the data's two quarters at `(Dn, ν + 1)`, the
 client's `Q`); otherwise not yet (at `(D, ν)`, with the update's carrier `A`). -/
-def cpFired (K : BC) (D Dn : Data) (ν : Nat) (Q A : IProp GF) : IProp GF :=
+def cpFired (K : BC) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF) (A : IProp GF) : IProp GF :=
   iprop((⌜FsNoErr⌝ ∗ ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗
-      ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q) ∨
+      ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q (ν + 1)) ∨
     (⌜¬ FsNoErr⌝ ∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗
       ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗ A))
 
@@ -98,8 +99,8 @@ omit package_sem in
 /-- **The early commit point** (`writeMeta`'s first half, under `metalock`, before the meta
 page's `pwrite`), outside crash mode (no crash part to move, `cnReg K.B none`): under `FsNoErr` the
 update fires now. -/
-theorem cpFired_intro (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q A : IProp GF)
-    {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' D Dn) Q) :
+theorem cpFired_intro (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF)
+    (A : IProp GF) {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q) :
     cnReg K.B none ∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗
       ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗ A ⊢
       |NC={⊤}=> cpFired K D Dn ν Q A := by
@@ -127,11 +128,11 @@ theorem cpFired_intro (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q A : 
 omit package_sem in
 /-- **The commit point at the landing** (the meta page written whole): the update has fired, in
 the first half (`FsNoErr`) or now (then outside crash mode, which records `FsNoErr`: `Hn`). -/
-theorem cpFired_land (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q A : IProp GF)
-    {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' D Dn) Q) :
+theorem cpFired_land (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF)
+    (A : IProp GF) {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q) :
     (⌜FsNoErr⌝ ∨ cnReg K.B none) ∗ cpFired K D Dn ν Q A ⊢
       |NC={⊤}=> ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗
-        ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q := by
+        ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q (ν + 1) := by
   unfold cpFired
   iintro ⟨Hn, Hf⟩ Hnc
   icases Hf with (⟨-, H1, H2, HQ⟩ | ⟨%hne, H1, H2, Hau⟩)
@@ -153,7 +154,8 @@ to the new one `C'` (data `Dn`, txid `ν + 1`, previous `C`) as the update fires
 two halves (the invariant's and the committed data's crash part) move together, the history gains
 `ν + 1 ↦ Dn` (a fresh key: the history stops at `ν`), and `C'`'s receipt is `ν + 1`'s. -/
 theorem cp_fire_crash (K : BC) (N' : Namespace) (c : CsN) (hcN : (↑c.N : CoPset) ⊆ ↑N')
-    (D Dn : Data) (ν : Nat) (Q A : IProp GF) {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' D Dn) Q)
+    (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF) (A : IProp GF) {nc : Bool}
+    (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q)
     (hfs : FsNoErr)
     (C C' : CommitSt) (hC : treeData C = D ∧ C.txid = ν) (hC' : treeData C' = Dn ∧ C'.txid = ν + 1) :
     ⊢ cnReg K.B (some c.cg) -∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) -∗
@@ -233,8 +235,8 @@ omit package_sem in
 `commitFreelist`'s posts), the meta's validity, and the new data `Dn = treeData C'`. -/
 theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (b : Loc) (l : Nat)
     (v : View) (wl : Bool) (S : List Nat) (bs : Nat → List w8) (Fb : GMap Nat (List w8))
-    (mv : Meta) (pages : Pages) (Dn : Data) (Q A : IProp GF)
-    {nc : Bool} (hA : A ⊢ ncAU nc (commitAU K N' (treeData C) Dn) Q)
+    (mv : Meta) (pages : Pages) (Dn : Data) (Q : Nat → IProp GF) (A : IProp GF)
+    {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' (treeData C) Dn) Q)
     (htx : mv.txid'.toNat = C.txid + 1) (hval : metaValid (metaSummed mv))
     (hps : (metaSummed mv).pageSize'.toNat = 4096)
     (hDn : treeData (C.publish (metaBuf mv) (metaSummed mv) pages) = Dn)
@@ -292,7 +294,7 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
   iintro HR
   iunfold metaR at HR
   icases HR with ⟨%C0, %F, %cl, %fli, %wa, Hcur, Hst, Hcls, Hop, Hfli, Hwa, Hmlk, Hfa, Hro, #Hrcm,
-    %Hok, %HF⟩
+    #Hsyn, %Hok, %HF⟩
   icombine Hcur Hcurq gives % ⟨_, hC0⟩
   subst C0
   icombine Hop Hopw gives %hop
@@ -385,10 +387,13 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
     imodintro
     iframe Hnc
     isplitl [Hcur Hst Hcls Hop Hfli Hwa Hmlk Hfa Hro]
-    · iunfold metaR
+    · ihave #Hsyn' : iprop(syncedB K.B C.txid ∨
+          ⌜C.txid = (C.publish (metaBuf mv) (metaSummed mv) pages).txid⌝) $$ []
+      · ileft; iexact Hsyn
+      iunfold metaR
       iexists C, F, false, fli, wa
       simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false]
-      iframe Hrcm
+      iframe Hrcm Hsyn'
       iframe
       ipureintro; exact ⟨fun _ => ⟨hmok, htok, htx1, hhwm0⟩, HF⟩
     iintro %ys' %hys' Hys
@@ -437,7 +442,9 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
       iexists (C.publish (metaBuf mv) (metaSummed mv) pages), F, false, fli, wa
       simp only [Bool.false_eq_true, ↓reduceIte, Bool.not_false]
       rw [hDn, htx']
-      iframe Hrc1
+      ihave #Hsyn' : iprop(syncedB K.B (C.txid + 1) ∨ True) $$ []
+      · iright; itrivial
+      iframe Hrc1 Hsyn'
       iframe
       ipureintro
       refine ⟨fun _ => ⟨hmeta, htree, by omega, hhwmb⟩, fun k t h => ?_⟩

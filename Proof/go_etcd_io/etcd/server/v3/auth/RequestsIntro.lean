@@ -102,6 +102,48 @@ theorem roleGrantPermissionReqIs_some_intro (r : Loc) (name : GoString) (w : Per
       roleGrantPermissionReqIs (GF := GF) r name (some w) := by
   unfold roleGrantPermissionReqIs; exact .rfl
 
+/-! ### The unknown fields of a request's nested messages, read-only (#81 F7, 2026-12-05) -/
+
+open Iris.ProofMode in
+/-- A frozen `Options` message's unknown fields, read-only. -/
+theorem userOptsIs_ufRo (o : Loc) (b : Bool) (u : GoString) :
+    userOptsIs (GF := GF) o b (some u) ⊢
+      ∃ uf : GoSlice, structFieldRef authpb.UserAddOptions go!"unknownFields" o ↦□ uf ∗ uf ↦*□ u := by
+  unfold userOptsIs
+  iintro (%h | ⟨-, %uf, %u', %e, -, #HF, #HB, -⟩)
+  · exact absurd h.2.2 (by simp)
+  · cases e
+    iexists uf
+    iframe HF HB
+
+open Iris.ProofMode in
+/-- `ownPermW_freeze`, which also gives the permission's unknown-field cell, at the slice it was frozen with. -/
+theorem ownPermW_freeze_uf (E : CoPset) (p : Loc) (w : PermW)
+    (st : google_golang_org.protobuf.internal.impl.MessageState) (k re uf : GoSlice) (ub : GoString)
+    (sc : w32) :
+    ⌜p ≠ null ∧ w.key.length < 2 ^ 63 - 1⌝ ∗
+    p ↦ ({
+      state' := st, PermType' := w.ty, Key' := k, RangeEnd' := re, unknownFields' := uf,
+      sizeCache' := sc } : authpb.Permission) ∗
+    uf ↦*□ ub ∗ k ↦*□ w.key ∗ re ↦*□ w.rangeEnd ∗ ⌜ufWire permSchema ub⌝ ⊢
+      |={E}=> ownPermW (GF := GF) p w ∗ structFieldRef authpb.Permission go!"unknownFields" p ↦□ uf := by
+  unfold ownPermW
+  iintro ⟨%Hp, Hm, #Hub, #Hk, #Hre, %Hw⟩
+  iStructNamed Hm
+  ipersist PermType
+  ipersist Key
+  ipersist RangeEnd
+  ipersist unknownFields
+  imod permSizeCache_alloc E p sc $$ sizeCache with #Hi
+  imodintro
+  isplitr
+  · isplitr
+    · ipureintro; exact Hp
+    iexists k, re, uf, ub
+    iframe PermType Key RangeEnd unknownFields Hub Hi Hk Hre
+    ipureintro; exact Hw
+  · iexact unknownFields
+
 end laws
 
 end auth
