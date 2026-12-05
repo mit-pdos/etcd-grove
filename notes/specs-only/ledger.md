@@ -17514,4 +17514,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     nonexistent `fileHoldsMDur_crashC` corrected (`ApiCrash.lean`, `InvCrashImage.lean`, `notes/etcd-crash-b4r.md`).
 - **Decision.** Applied under the approvals above; one non-author `axiom` review of the three axioms by name
   (`DBFilePath`, `SaveDBFrom`, `bootstrap.wp_proofRestart`) before landing (coordinator-E 7439080696). The exact
-  texts: `notes/etcd-crash-b4r-r4.md`, "Trusted diff (α)+(iii′)". Build and reach scan: below in that section.
+  texts: `notes/etcd-crash-b4r-r4.md`, "Trusted diff (α)+(iii′)". Full VM build 73921 jobs exit 0; tcb, the 77
+  collections, tier and bounds checks unchanged; reach scan (67 pairs; also `ReleaseSnapDBs`, `Serve_dist`,
+  `NewPeerHandler_dist` through the snapshot directory's invariant handle): in that section.

@@ -501,3 +501,30 @@ After:
 ```
 A stronger pre: the axiom claims less. (The `.recover` error post that hands `snapHeld` back is the proved
 `bootstrap.specRestartRecoverAt`, not the axiom.)
+
+### Build, gates and the reach scan (2026-12-05, at `f8eec65e17`)
+
+- Full VM build (`vmlake -j 40 build`): 73921 jobs, exit 0. `etc/tcb-report.py --check`: matches the baseline (316
+  axioms, 0 `sorry`s, 62 opaques). All 77 collections `--check`: exit 0, no update needed (their baselines list axiom
+  names, unchanged). `etc/tier-check.py --check`: ok (202 known). `etc/bounds-check.py --check`: ok (384).
+- **Reach scan** (fresh, every root; `nomention` of `nameAtFQ nameAtFQH snapHeld snapFileAt fileAtCrashF fileAtCrashFS
+  fileAtDurS snapDirBody fileHoldsMDurS fileHoldsMDurC snapRowB2`): 67 (axiom, name) pairs.
+  - `snap.Snapshotter.DBFilePath.wp_proof`: `nameAtFQH`, pre and post (the claim framed through). No axiom mentions
+    `nameAtFQ`.
+  - `snap.Snapshotter.SaveDBFrom.wp_proof`: `snapDirBody`, `snapFileAt`, `fileAtDurS`, `fileAtCrashFS`,
+    `fileHoldsMDurS` (and `fileAtCrashF`, the pending arm), through its pre's `snapDirInvH` (an invariant: the axiom's
+    ghost steps put files in the saved arm, so it claims the settled facts: the approved (iii′) item).
+  - `bootstrap.wp_proofRestart`: `snapHeld` (pre only, the `.snap.db` conjunct: claims less), and the snapshot
+    directory's names (`snapDirBody`, `snapFileAt`, `fileAtDurS`, `fileAtCrashFS`, `fileHoldsMDurS`) through the
+    handle `snapDirPre ∨ snapDirInvH` of its pre and the `snapDirInvH` of its success post; `fileHoldsMDurC` through
+    `isBackend`'s crash mode (the T1 route, text unchanged).
+  - **Not in the approved list, reached through the same invariant handle:** `snap.Snapshotter.ReleaseSnapDBs.wp_proof`
+    (pre `snapDirInvH`; its ghost steps only remove files from `M`, never put one in the saved arm, so the stronger arm
+    only gives it more), `etcd_dist.Serve_dist.wp_proof` (pre only, inside `memberUpL`/`memberUpOnL`; post `True`;
+    also `snapRowB2` there) and `etcd_dist.NewPeerHandler_dist.wp_proof` (inside `srvPeerServeOk`/the handler's
+    resources). None of the three makes a snapshot file: the invariant's body changes only by `SaveDBFrom`'s and
+    `ReleaseSnapDBs`'s steps and the proved laws (`snapDir_init`, `snapDir_takeQ`, the crash law). An invariant's body
+    is neither a pure pre nor a pure post, so the reviewer should confirm this reading; the same route carried T1's
+    `cmtBodyK` change.
+  - `fileHoldsMDurC`: the 34 axioms of T1's route (`cmtInvKc` under `isBackend`'s `∃ md`), definition unchanged (only
+    its docstring).
