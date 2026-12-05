@@ -1,0 +1,367 @@
+# #84 part 2, follow-up (a): the defined auth-on `Authenticate` entry, with a floored verdict
+
+Branch `p2-a/2026-12-05` (notes only; no Lean edit yet). Scope: coordinator-E #84 7443064801 (OK of (a1)-(a3)), 7444878029
+(extended with (a4)-(a6), the floored verdict required); the N3 lead's yes to (a4)-(a6) by this worker (#84 7444875799).
+The refutation this fixes: `notes/axiom-review/p2-AO3.md` §1 (`examples/axiomcx/authnotenabled`); interim (b), on `lean`:
+`Auth/Authenticate` routed to `etcdSvcRest`.
+
+**Summary.** Seven texts, not six. (a1)-(a6) as OK'd, each carrying the floored verdict `enabledVerdictFrom (.on γa) n
+false`. One more, **(a7)**, is needed for the apply path to carry the floor: `raftRequest.spec`'s error arm must say the
+entry came after a committed prefix the caller held before proposing (§3). Without (a7), an honest member answering
+`ErrAuthNotEnabled` from its apply thread cannot be proved to meet the entry (its verdict is at some index, not one `≥ n`).
+Two deviations from the OK'd wording, both forced by the floor: (a1) adds a conjunct to `CheckPassword.spec` instead of
+changing `passwordChecked` (whose nil arm is in `New_user_dist`'s statement), and (a5)'s tie is model-level
+(`kvRaftOfOn … L`'s state), as `adminTieM` is.
+
+## 1. The floored verdict: where `n` comes from
+
+**`n` is the client's floor**, as in AO2's lease entries (`etcdLeaseLeasesSpecVOn`, `etcdLeaseGrantSpecVOn`,
+`SvcOnDefs.lean:330-360`): the entry's precondition is `∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗ …`, a lower bound of
+member `mid`'s published auth index the client holds; the handler receives it. The error obligation is then
+`□ (auth.enabledVerdictFrom (.on (Γ.au mid)) n false -∗ Ψe authNotEnabledDesc)`.
+
+- **`New`'s call has no floor.** `New_user_dist`'s precondition holds no auth fact (`membersAt eps Γ` only), so `New`'s proof
+  supplies `n := 0` (`authPubLbM_zero`, `WhyDefs.lean:145`). At `n = 0` the floored verdict is the plain one
+  (`enabledVerdictFrom_verdict`, `Fresh.lean:69`, and back: `i ≤ j` is `0 ≤ j`), so `New_user_dist`'s statement keeps
+  `enabledVerdict (.on (Γ.au mid)) false`, derived from the floored one. The floor matters for a client that already holds
+  `n > 0` (a token refresh after `AuthEnable`; the stream interceptor's `getToken`, review §5 item 2).
+- **Server side, `CheckPassword`'s read** (`store.go:365-367`, `if !as.IsAuthEnabled() { return 0, ErrAuthNotEnabled }`):
+  the handler passes the client's `authPubLbM M n` to `CheckPassword`, whose proof reads the flag with
+  `authStore.IsAuthEnabled.specLb` (`Fresh.lean:326`, proved, `wp_lb`): `enabledVerdictFrom M n b`. On `!b` it returns
+  `ErrAuthNotEnabled` with `enabledVerdictFrom M n false`. Cheap: the spec exists and is proved.
+- **Server side, the apply's read** (`store.go:337-340`, `authStore.Authenticate`: `if !as.IsAuthEnabled() { return nil,
+  ErrAuthNotEnabled }`, run by the apply thread after `CheckPassword` passed and the request was proposed). The apply thread
+  holds the history's authority `hs` (`authOwn M hs`) and reads the flag of `hs`'s last state; the model's state at the
+  committed prefix `L` before the entry is that state (the apply invariant). So the apply thread knows "the state at `L` is
+  disabled", at index `|hs| - 1`, but not the client's `n`: `n` is a lower bound taken before the proposal, and an index
+  comparison with a lower bound taken earlier needs an ordering of the two moments. **(a7) supplies it through the log**
+  (§3): the handler, before proposing, turns `authPubLbM n` into a committed prefix `L₀` whose state is recorded at an index
+  `≥ n` (the member's read invariant: the published state is the history's after a committed prefix, `isServerReadM_tie`,
+  `authFloorAt`), and (a7) gives `L₀ <+: L`; the history's cap (`authOwn_capped`: the member's history is the states after
+  each admin entry of its applied log, in order) then puts the state at `L` at an index `≥` the state at `L₀`'s, so `≥ n`.
+
+## 2. The open question for the fresh review
+
+*Can a floored verdict be produced from the initial state for a view whose floor is past `AuthEnable`?*
+
+- **From the initial state: no, for `n ≥ 1`.** `enabledVerdictFrom (.on γa) n false` needs `authStateAt γa j st` with
+  `n ≤ j` and `¬ st.enabled`. The initial state (`bootState`) is index 0. A disabled state at `j ≥ n` is a recorded state;
+  under the cap it is the state after `j` admin entries of the member's applied log.
+- **"Past `AuthEnable`" is not "`n ≥ 1`".** etcd requires the root user (`UserAdd`, `UserGrantRole`, `RoleAdd`) before
+  `AuthEnable` succeeds, and each records a disabled state (indices `1..k`). A floor is past `AuthEnable` only if `n` is at
+  least the index of `AuthEnable`'s state. For such `n`, a disabled state at `j ≥ n` exists only after an `AuthDisable`
+  (the honest case, which `New_user_dist`'s right disjunct is for).
+- **Who can hold a fragment `authStateAt (Γ.au mid) j _`.** It is persistent, so any proof that received one from a post
+  (`authFloorD`, `readCheckedD`, `authViewSnap`) can reuse it; each is a real recorded state, so a verdict built from one is
+  true of the history. Only the authority's holder can add states. A program that allocates its own history and sets
+  `Γ.au mid` to it can produce any verdict for those names, but `New`'s post is then true of them: no `False` follows. (§1 of
+  the AO3 review needed the empty history, where no verdict exists; any recorded-state requirement removes it.)
+- **So for `New` (`n = 0`) the floor adds nothing over the plain form**; what excludes `authnotenabled` is the requirement
+  of a recorded state at `Γ.au mid`. The floor is what makes the entry's `ErrAuthNotEnabled` mean "disabled at or after the
+  caller's floor" for any other caller. **For the review:** check that no axiom reads `New_user_dist`'s right disjunct as
+  more than "some recorded state of `Γ.au mid` had auth off" (with `n = 0` that is all it says), and that no client path
+  supplies a floor it does not hold.
+
+## 3. The texts
+
+Each: before, after, Go evidence (the local checkout `.lake/go-src/etcd`; the review note cites the pin's lines, which differ
+by about 33 in `v3_server.go`), proof cost. `authNotEnabledDesc` is a new name for `rpctypes.ErrGRPCAuthNotEnabled`'s
+description, `"etcdserver: authentication is not enabled"` (`api/v3rpc/rpctypes/error.go:72`).
+
+### Helper: `notEnabledFrom` (new, `Proof/go_etcd_io/etcd/server/v3/auth/Fresh.lean`, beside `enabledVerdictFrom`)
+
+```lean
+/-- **`err` is `ErrAuthNotEnabled` only with auth disabled at a state no older than `n`** (persistent). -/
+def notEnabledFrom (M : AuthMode) (n : Nat) (err : GoInterface) : IProp GF :=
+  iprop(□ (authErrOf .authNotEnabled err -∗ enabledVerdictFrom M n false))
+```
+
+### (a1) `authStore.CheckPassword.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/authStore__CheckPassword.lean`)
+
+Before:
+
+```lean
+abbrev auth.authStore.CheckPassword.spec : Prop :=
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (username password : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      enabledRd st M ∗ beRd st R M ∗ R }}
+    (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"CheckPassword"))
+      (Val #username)) (Val #password))
+  {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); enabledRd st M ∗ beRd st R M ∗ R ∗
+      passwordChecked M username rev err }}
+```
+
+After (a floor `n` and its verdict; `passwordChecked` unchanged):
+
+```lean
+abbrev auth.authStore.CheckPassword.spec : Prop :=
+  ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (n : Nat) (username password : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      enabledRd st M ∗ beRd st R M ∗ R ∗ authPubLbM M n }}
+    (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"CheckPassword"))
+      (Val #username)) (Val #password))
+  {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); enabledRd st M ∗ beRd st R M ∗ R ∗
+      passwordChecked M username rev err ∗ notEnabledFrom M n err }}
+```
+
+- **Go:** `store.go:365-367`: `CheckPassword` returns `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`; no other
+  path of it returns that error (`ErrAuthNotEnabled` occurs in `server/auth` only at `store.go:339` and `:367`).
+- **Why not `passwordChecked`'s error arm (as OK'd):** the floor `n` would become a parameter of `passwordChecked`, whose
+  nil arm is in `New_user_dist`'s statement; a separate conjunct leaves that statement's vocabulary as it is.
+- **Cost:** `CheckPassword.wp_proof`: the first read goes through `IsAuthEnabled.specLb` instead of the plain spec (both
+  proved); the `ErrAuthNotEnabled` return discharges `notEnabledFrom` (`authErrOf` of that variable is the returned value);
+  every other return discharges it from distinct error variables (`AuthErr.var` injective on the package's globals:
+  `ErrAuthFailed` vs `ErrAuthNotEnabled`, the init facts). Callers (`EtcdServer.Authenticate`, any other) pass `n := 0`
+  unless they hold a floor. Small.
+
+### (a2) `EtcdServer.Authenticate.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`)
+
+Before (binders, the precondition's first line, the post's last conjunct):
+
+```lean
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ast : GoInterfaceOk)
+    (r : Loc) (name pw : GoString) (F : mvcc.Log),
+  …
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
+       ⌜resp = null ∧ err ≠ GoInterface.nil⌝) }}
+```
+
+After (a floor `n : Nat` binder after `F`, `auth.authPubLbM (.on γa) n` added to the precondition after
+`srvApi.kvLogLb E.γs F`):
+
+```lean
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames)
+    (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ast : GoInterfaceOk)
+    (r : Loc) (name pw : GoString) (F : mvcc.Log) (n : Nat),
+  …  srvApi.kvLogLb E.γs F ∗ auth.authPubLbM (.on γa) n ∗ …
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name ∗
+          ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabledFrom (.on γa) n err)) }}
+```
+
+- **Go:** `v3_server.go:837-888` (local; the pin's 870-): `LinearizableReadNotify` (838), then the loop: `CheckPassword`
+  (853), its error returned as is (854-863); `GenTokenPrefix` (865); `raftRequest` of the internal `Authenticate` (877), its
+  error returned as is (878-880); `checkedRevision == Revision()` breaks (881), else the loop repeats. So an
+  `ErrAuthNotEnabled` comes from `CheckPassword` (a1) or from `raftRequest`, whose only source of it is the apply's
+  `authStore.Authenticate` (a4)-(a6). A success passed a `CheckPassword` with `err = nil` in the last iteration.
+- **Cost:** re-prove `EtcdServer.Authenticate.wp_proof`: the success arm keeps the last iteration's `passwordChecked … nil`
+  (the loop invariant gains it); the `CheckPassword` error arm is (a1)'s at `n`; the `raftRequest` error arm splits as
+  `raftRequest.spec` does: `srvMaybeDeposited`, refuted for this error by (a6); `appliedErrM`, (a5)'s tie gives the model's
+  state at `L` disabled and (a7) gives `L₀ <+: L` for the `L₀` the proof took from `authPubLbM n` before the loop's
+  proposal, and the member lemma `notEnabledFrom_of_model` (below) gives `enabledVerdictFrom (.on γa) n false`. Medium, the
+  lemma included. Callers: the gRPC handler (a3) passes the client's `n`; nothing else calls it.
+- **Helper lemma (to state with the edit, member-side, `ReadOn.lean`/`ServerOnDefs.lean`):** from the member's read view
+  and `authPubLbM (.on γa) n`, a committed prefix `L₀` (`srvRLogLb ρ.raft L₀`) such that for every committed `L ⊒ L₀` this
+  member applied, `(kvRaftOfOn … L).1.enabled = false → enabledVerdictFrom (.on γa) n false`. Ingredients: the published
+  state is the history's after a committed prefix (`isServerReadM_tie`), the cap (`authOwn_capped`), the state at `L`
+  recorded (the apply thread applied the entry after `L`). This is the one new proof obligation of the floor; its risk is
+  the cap's index arithmetic.
+
+### (a3) The handler contract, the entry and the table arm
+
+Before (`client/v3/AuthnSpec.lean:49`, `dist/SvcOnDefs.lean` `etcdAuthenticateSpecV`, `S2Interim.lean`'s arm):
+
+```lean
+def etcdAuthenticateSpecW (γa : auth.AuthNames) :
+    GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
+    iprop(∀ t, auth.tokIssued γa t m.1 -∗ Φ t)
+-- registered as GrpcSpec.md (etcdAuthenticateSpec γa): every error allowed, □ ∀ d, Ψe d
+def etcdAuthenticateSpecV (Γ : DistView) :
+    GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
+    iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+-- table: | "/etcdserverpb.Auth/Authenticate" => etcdSvcRest Γ mid name   (interim (b))
+```
+
+After (the metadata form of the AO2 entries, the client's floor in the precondition):
+
+```lean
+/-- **etcd's `Auth.Authenticate` with auth on, at the member's names `γa`, in the metadata form**: the
+caller's floor `n` (a lower bound of the member's published auth index); a reply's token issued to the
+user, who passed `CheckPassword`; `ErrAuthNotEnabled`'s description only with auth disabled at a
+state no older than `n`; any other error. -/
+def etcdAuthenticateSpecWMd (γa : auth.AuthNames) : GrpcMd → GoString × GoString →
+    (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ m Φ Ψe => iprop(∃ n : Nat, auth.authPubLbM (.on γa) n ∗
+    (∀ t, auth.tokIssued γa t m.1 -∗
+      (∃ rev, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗ Φ t) ∗
+    □ (∀ d, ⌜d ≠ authNotEnabledDesc⌝ -∗ Ψe d) ∗
+    □ (auth.enabledVerdictFrom (.on γa) n false -∗ Ψe authNotEnabledDesc))
+
+/-- **The auth-on `Auth/Authenticate` entry of `Γ` at member `mid`.** -/
+def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) : GrpcMd → GoString × GoString →
+    (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _ m Φ Ψe => iprop(∃ n : Nat, auth.authPubLbM (.on (Γ.au mid)) n ∗
+    (∀ t, tokLogD Γ.kv.rlog t m.1 -∗
+      (∃ rev, auth.passwordChecked (.on (Γ.au mid)) m.1 rev GoInterface.nil) -∗ Φ t) ∗
+    □ (∀ d, ⌜d ≠ authNotEnabledDesc⌝ -∗ Ψe d) ∗
+    □ (auth.enabledVerdictFrom (.on (Γ.au mid)) n false -∗ Ψe authNotEnabledDesc))
+
+-- table: | "/etcdserverpb.Auth/Authenticate" => authon.etcdAuthenticateSpecV Γ mid
+```
+
+- **Go:** `v3rpc/util.go:88,98`: `togRPCError` (98) maps, by its table (88), `auth.ErrAuthNotEnabled` to `rpctypes.ErrGRPCAuthNotEnabled`
+  (`FailedPrecondition`, `rpctypes/error.go:72`); clientv3's `getToken` turns that description into a success with no token
+  (`client/v3/client.go:299`, `getToken`'s `errors.Is(err, rpctypes.ErrAuthNotEnabled)`; review §1).
+- **Cost:** `etcd_authenticateHandlerOk` re-proved at `etcdAuthenticateSpecWMd` (passes `n` to (a2); maps (a2)'s
+  `notEnabledFrom` through `togRPCError`'s table: `ErrAuthNotEnabled`'s description, every other error a description
+  `≠ authNotEnabledDesc` (the table is injective on descriptions; an error outside it keeps its own message, which needs a
+  fact that no other error's message is that string: the risk of this item)); `etcdAuthenticateSpecV_M` at `Γ.au mid = γa`;
+  `Serve_dist.authnPos.law` restated at `etcdAuthenticateSpecWMd`; a new `_D` giving `New_user_dist`'s post (`n := 0`,
+  `enabledVerdictFrom_verdict`); `S2Interim.lean`'s arm and docstrings (15 entries, `LeaseTimeToLive` the only
+  `etcdSvcRest` name). The client axioms are unchanged. Medium.
+
+### (a4) `auth.authenticated`'s error arm (`Proof/go_etcd_io/etcd/server/v3/auth/InvAuth.lean:2971`)
+
+Before:
+
+```lean
+def authenticated (M : AuthMode) (hs : List AuthState) (username : GoString) (resp : Loc)
+    (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨
+    (⌜err = GoInterface.nil⌝ ∗ …))
+```
+
+After (only the error arm):
+
+```lean
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗
+      □ (authErrOf .authNotEnabled err -∗ ⌜∃ sta : AuthState, histLast M hs sta ∧ sta.enabled = false⌝)) ∨
+    (⌜err = GoInterface.nil⌝ ∗ …))
+```
+
+- **Go:** `store.go:337-340`: `Authenticate` returns `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`; the apply
+  thread holds the authority `hs` (`authOwn M hs`, `authStore.Authenticate.spec`'s precondition), and the flag it reads
+  is the latest state's (`enG` agrees with `authCurHalf`, the last of `hs`). The other errors (`ErrAuthFailed`, the token
+  provider's) are distinct variables.
+- **Why `histLast` and not `enabledVerdict M false`:** the apply's verdict is about the state at the entry's prefix, which
+  the tie (a5) states model-level; `histLast M hs` is what the apply invariant relates to that model state. The plain
+  `enabledVerdict` would lose the index.
+- **Cost:** `authStore.Authenticate.wp_proof` (its first read gives the flag of `hs`'s last; small); readers drop the
+  conjunct.
+
+### (a5) `apply.authnOut`'s error arm and the `authenticate` tie (`apply/AuthStepsX.lean:1450`, `etcdserver/ReqOn.lean`)
+
+`authnOut` before:
+
+```lean
+def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ ∃ e : auth.AuthErr, auth.authErrOf e err) ∨
+    ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+      EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name)
+```
+
+After (the latest state `sta` of the apply's history, as (a4) gives it):
+
+```lean
+def authnOut (γa : auth.AuthNames) (hs : List auth.AuthState) (name : GoString) (resp : Loc)
+    (err : GoInterface) : IProp GF :=
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, auth.authErrOf e err) ∗
+      □ (auth.authErrOf .authNotEnabled err -∗
+        ⌜∃ sta : auth.AuthState, hs.getLast? = some sta ∧ sta.enabled = false⌝)) ∨
+    ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
+      EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name)
+```
+
+The tie, new in `ReqOn.lean` beside `adminTieM` (its shape: off `True`, on the model's state at `L`):
+
+```lean
+/-- **An `Authenticate` refused at apply as not enabled, as the proposer learns it, in the auth mode
+`on`**: `True` off; on, unless the entry is not a dispatched `Authenticate`, its result `ar` is
+read-only and its error is `ErrAuthNotEnabled` only with auth disabled at the auth state the mode-`on`
+model of the committed prefix `L` reaches. -/
+def authnTieM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) (ar : Loc)
+    (out : apply.ApplyOut) : IProp GF :=
+  match on with
+  | false => iprop(True)
+  | true =>
+    let st := (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
+    iprop(⌜apply.dispatchKind rq ≠ .authenticate ∨ ∀ o b, out ≠ .dispatched o b⌝ ∨
+      ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, ar ↦□ v ∗
+        □ (auth.authErrOf .authNotEnabled v.Err' -∗ ⌜st.enabled = false⌝))
+```
+
+`resultIsM` (and so `appliedErrM`, which holds it) gains it; `resPostM`, which `resultIsM` is read from, too:
+
+```lean
+-- resultIsM, before:
+      srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out)
+-- after:
+      srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out ∗
+      authnTieM on ρ.kv rq L ar out)
+-- resPostM: `adminTieM on ρ.kv rq L ar out ∗` → `adminTieM on ρ.kv rq L ar out ∗ authnTieM on ρ.kv rq L ar out ∗`
+```
+
+- **Go:** `apply/backend.go:157-161`: `applierV3backend.Authenticate` calls `a.options.AuthStore.Authenticate(ctx, r.Name,
+  r.Password)` and returns its error, which the apply puts in the result (`result.Err`) and `raftRequest` returns
+  (`v3_server.go:1019-1021`).
+- **Cost:** `applierV3backend.Authenticate.specX`'s post passes `hs` to `authnOut` (its proof forwards (a4)); the apply
+  thread's `Authenticate` dispatch proves `authnTieM` from `authnOut`'s arm and the apply invariant's tie of `hs`'s last
+  state to the model's state at `L` (the same fact `adminTieM` is proved from); `appliedErrM_intro` and the readers of
+  `resultIsM`/`resPostM` carry or drop it. `adminAuthnAr`'s `apply.authnOut γa am.name resp v.Err'` gains the `hs` it is
+  read at (existential in `adminAuthnAr`, the tie states the model fact). Medium; the apply-thread proof is the bulk.
+
+### (a6) `raftRequest.spec`'s `srvMaybeDeposited` arm (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean`)
+
+Before:
+
+```lean
+          srvMaybeDeposited ρ rq))) }}
+```
+
+After:
+
+```lean
+          (srvMaybeDeposited ρ rq ∗ (auth.authErrOf .authNotEnabled err -∗ False))))) }}
+```
+
+- **Go:** `processInternalRaftRequestOnce` (`v3_server.go:1059-`) returns `ErrTooManyRequests`, `AuthInfoFromCtx`'s error
+  (skipped for an `Authenticate`, `r.Authenticate == nil` guard; `AuthInfoFromCtx` never returns `ErrAuthNotEnabled`),
+  `proto.Marshal`'s error, `ErrRequestTooLarge`, `Propose`'s error, `parseProposeCtxErr`'s, `ErrStopped`. `ErrAuthNotEnabled`
+  is returned only at `store.go:339` and `:367`, never by these. `processInternalRaftRequestOnce.spec`'s
+  `srvMaybeDeposited` arm (line 89) gains the same conjunct.
+- **Cost:** both proofs: each return refutes `authErrOf .authNotEnabled err` by distinct values (the error globals' init
+  facts, raft's and context's errors). **Risk:** `proto.Marshal`'s error: if its spec gives an arbitrary error, the
+  distinctness needs a fact (either `irrDepthOk` makes the marshal total, or the marshal's errors are protobuf's own
+  values). To check before the edit.
+
+### (a7) `raftRequest.spec`: the entry is after a committed prefix held before the call (new; needed by the floor)
+
+Before: the binders end `(F : mvcc.Log)`; the precondition ends `srvApi.kvLogLb E.γs F }}`; the `appliedErrM` arm is
+`appliedErrM E.authOn E ρ rq' F err`, whose `L` is existential inside it (`ReqOn.lean:389`).
+
+After: a binder `(L₀ : List EntryModel)`, the precondition gains `∗ srvRLogLb ρ.raft L₀`, and `appliedErrM` takes it:
+
+```lean
+def appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
+    (L₀ : List EntryModel) (err : GoInterface) : IProp GF :=
+  iprop(∃ (ar : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel),
+    ar ↦□ v ∗ ⌜v.Err' = err ∧ L₀ <+: L⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L)
+-- raftRequest.spec's success arm: `srvRLogLb ρ.raft L ∗` → `⌜L₀ <+: L⌝ ∗ srvRLogLb ρ.raft L ∗`
+```
+
+Callers with no such prefix pass `L₀ := []`.
+
+- **Go / why true:** the entry is proposed after `L₀` was committed (`L₀` is a lower bound the caller held before the
+  call); raft appends a proposal after its log's last index, which is at least the commit index (raft's
+  `raft.go:830-837`, `appendEntry`: `li := r.raftLog.lastIndex()`, `cloned[i].Index = li + 1 + i`), and the entry's data carry a fresh request id
+  (`reqIDGen.Next()`), so no entry of `L₀` is it. In the proof: at the deposit, the committed log's authority extends `L₀`
+  and holds no entry with the data (the id's credential, `idCred ρ.ids 1`, is the only one); the update fires at the data's
+  first commit, at `L ++ [e]`, so `L₀ <+: L`.
+- **Cost:** `processInternalRaftRequestOnce.wp_proof` (the deposit step records the fact), `raftRequest.wp_proof`
+  (forwards it), `appliedErrM_intro`/`appliedErr_of_M`, and every caller of `raftRequest` (pass `[]`). The deposit-time
+  fact "no committed entry has these data" is the risk: it needs the raft layer's tie of committed entries to deposited
+  data, which exists for the update's firing (`srvDeposited`) but has not been stated as an absence. Medium to large; if it
+  is too costly, the alternative is to keep `Authenticate`'s apply-path `ErrAuthNotEnabled` at the plain verdict and the
+  entry's floor only on `CheckPassword`'s path: not possible, both paths return the same description (§1).
+
+## 4. Order and total cost
+
+Ledger entries first (drafted, `notes/specs-only/ledger.md`, "pending coordinator-E"). Then: (a4) → (a5) → (a6)/(a7)
+(`raftRequest`, `processInternalRaftRequestOnce`) → (a1) → (a2) with the helper lemma → (a3), the table arm, `_M`/`_D` →
+VM build, gates → the fresh non-author `axiom` review (scope: 7444878029 and §2 above). Estimate: two days, (a7) and the
+helper lemma the uncertain part. `etcdSvcRest` then holds only `LeaseTimeToLive` (#81's (b) with the keys).

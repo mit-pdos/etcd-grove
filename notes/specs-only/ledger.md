@@ -19063,3 +19063,80 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — (a1) `authStore.CheckPassword.spec`: a floor `n` and `ErrAuthNotEnabled`'s floored verdict (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__CheckPassword.lean`.
+- **Defect:** the post's error arm (`passwordChecked`'s, `auth/Reads.lean:73`) says nothing of `ErrAuthNotEnabled`, so the
+  member's specs drop "auth was off" and the auth-on `Authenticate` entry cannot carry it (refutation
+  `notes/axiom-review/p2-AO3.md` §1).
+- **Evidence:** `server/auth/store.go:365-367`: `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`.
+- **Proposed change:** a binder `n : Nat`, the premise `authPubLbM M n`, the post's `∗ notEnabledFrom M n err` (new helper,
+  `Fresh.lean`: `□ (authErrOf .authNotEnabled err -∗ enabledVerdictFrom M n false)`); `passwordChecked` unchanged (its nil
+  arm is in `New_user_dist`'s statement). Text: `notes/p2-authn.md` §3 (a1).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-05 — (a2) `EtcdServer.Authenticate.spec`: the success's password check, the error's floored verdict (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`.
+- **Defect:** the success arm lacks `passwordChecked … nil` and the error arm any verdict, so a served `Authenticate` cannot
+  back `New_user_dist`'s post.
+- **Evidence:** `v3_server.go:837-888` (local checkout): `CheckPassword` before the proposal, its error and `raftRequest`'s
+  returned as they are; `ErrAuthNotEnabled` only from `CheckPassword` or the apply's `authStore.Authenticate`.
+- **Proposed change:** a binder `n`, the premise `auth.authPubLbM (.on γa) n`; success `∗ ∃ rev, auth.passwordChecked (.on γa)
+  name rev GoInterface.nil`; error `∗ auth.notEnabledFrom (.on γa) n err`. Needs (a4)-(a7). Text: `notes/p2-authn.md` §3 (a2).
+- **Decision:** pending coordinator-E (the OK'd (a2) of 7443064801, floored per 7444878029).
+
+## 2026-12-05 — (a3) the auth-on `Authenticate` contract and entry, in the metadata form with the client's floor (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `client/v3/AuthnSpec.lean`'s `etcdAuthenticateSpecW` → `etcdAuthenticateSpecWMd`; `dist/SvcOnDefs.lean`'s
+  `etcdAuthenticateSpecV Γ mid`; `S2Interim.lean`'s `Authenticate` arm (interim (b)'s `etcdSvcRest` → the entry).
+- **Defect:** interim (b) left the name undefined; the refuted entry allowed every error with no content.
+- **Evidence:** `v3rpc/util.go:88,98` (`togRPCError` → `rpctypes.ErrGRPCAuthNotEnabled`, `rpctypes/error.go:72`);
+  `client/v3/client.go:299` (`getToken` turns it into a success).
+- **Proposed change:** the precondition `∃ n, auth.authPubLbM (.on γa) n`; success with `passwordChecked … nil`; the
+  description `authNotEnabledDesc` only under `enabledVerdictFrom (.on γa) n false`; other descriptions free.
+  `New_user_dist` unchanged (`n := 0`). Text: `notes/p2-authn.md` §3 (a3).
+- **Decision:** pending coordinator-E (OK'd in direction, 7443064801; floored per 7444878029).
+
+## 2026-12-05 — (a4) `auth.authenticated`'s error arm: `ErrAuthNotEnabled` with the latest state disabled (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `Proof/go_etcd_io/etcd/server/v3/auth/InvAuth.lean:2971` (`authStore.Authenticate.spec`'s post).
+- **Defect:** the error arm is `⌜err ≠ nil ∧ resp = null⌝` only; the apply path's `ErrAuthNotEnabled` carries no verdict.
+- **Evidence:** `server/auth/store.go:337-340`.
+- **Proposed change:** the error arm `∗ □ (authErrOf .authNotEnabled err -∗ ⌜∃ sta, histLast M hs sta ∧ sta.enabled =
+  false⌝)`. Text: `notes/p2-authn.md` §3 (a4).
+- **Decision:** pending coordinator-E (OK as text, 7444878029; the N3 lead's yes to this worker, 7444875799).
+
+## 2026-12-05 — (a5) `apply.authnOut`'s error arm and the tie `authnTieM` in `resultIsM`/`resPostM` (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `etcdserver/apply/AuthStepsX.lean:1450` (`authnOut`, gains `hs`); `etcdserver/ReqOn.lean` (`authnTieM`, new, in
+  `adminTieM`'s shape; `resultIsM` and `resPostM` gain it, so `appliedErrM` carries it).
+- **Defect:** `raftRequest`'s `appliedErrM` arm has no tie for an `Authenticate` refused at apply.
+- **Evidence:** `apply/backend.go:157-161`; `v3_server.go:1019-1021` (`result.Err` returned).
+- **Proposed change:** `authnOut`'s error arm as (a4)'s at `hs`; `authnTieM on γk rq L ar out`: on, a dispatched
+  `Authenticate`'s `ErrAuthNotEnabled` only with `(kvRaftOfOn … L).1.enabled = false`. Text: `notes/p2-authn.md` §3 (a5).
+- **Decision:** pending coordinator-E (OK as text, 7444878029).
+
+## 2026-12-05 — (a6) `raftRequest.spec`'s `srvMaybeDeposited` arm: not `ErrAuthNotEnabled` (#84 part 2 follow-up (a); DRAFT)
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean`, and
+  `EtcdServer__processInternalRaftRequestOnce.lean`'s same arm.
+- **Defect:** the arm says nothing of `err`, so (a2) cannot exclude an `ErrAuthNotEnabled` with no verdict there.
+- **Evidence:** `v3_server.go:1059-` (its returns: `ErrTooManyRequests`, `AuthInfoFromCtx`'s (skipped for `Authenticate`),
+  marshal, `ErrRequestTooLarge`, `Propose`, the context's, `ErrStopped`); `ErrAuthNotEnabled` only at `store.go:339,367`.
+- **Proposed change:** `srvMaybeDeposited ρ rq` → `srvMaybeDeposited ρ rq ∗ (auth.authErrOf .authNotEnabled err -∗ False)`.
+  Risk: `proto.Marshal`'s error's distinctness. Text: `notes/p2-authn.md` §3 (a6).
+- **Decision:** pending coordinator-E (OK as text, 7444878029).
+
+## 2026-12-05 — (a7) `raftRequest.spec`: the entry after a committed prefix the caller held (`appliedErrM` gains `L₀`) (#84 part 2 follow-up (a); DRAFT, NEW)
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean`; `ReqOn.lean`'s `appliedErrM`;
+  `processInternalRaftRequestOnce.spec` (where the deposit is).
+- **Defect:** not in the OK'd list. The floored verdict on the apply path needs the entry's prefix `L` to extend a
+  committed prefix `L₀` the handler took (from `authPubLbM n`) before proposing; nothing orders them today.
+- **Evidence:** raft's `raft.go:830-837` (`appendEntry` at `lastIndex + 1`); `v3_server.go` (`reqIDGen.Next()`, a fresh
+  request id in the entry's data).
+- **Proposed change:** a binder `L₀`, the premise `srvRLogLb ρ.raft L₀`; `appliedErrM … L₀ err` with `⌜L₀ <+: L⌝`; the
+  success arm `⌜L₀ <+: L⌝`; callers without one pass `[]`. Text: `notes/p2-authn.md` §3 (a7).
+- **Decision:** pending coordinator-E.
