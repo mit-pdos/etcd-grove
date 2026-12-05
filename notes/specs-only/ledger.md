@@ -17622,7 +17622,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
 
-## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **proposed**, not decided)
+## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
 - **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section
   `commit`; proof `Api/SnapLaws.lean`, exported in `ApiResults`). Consumer: route (B′)'s certificate law
@@ -17640,7 +17640,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `Txn.End.contract`), so the server can keep half of it in `kvStoreInv`, contrary to §8 check 2.
   - The batch lock's held state cannot replace the share. The freeze does not take the batch lock, and
     `backend.Snapshot`'s own commit runs with the writer frozen (`Api/SnapFreeze.lean`, `snapObs`).
-- **Proposed change** (in place; the law has no client yet):
+- **Change** (in place; the law had no client):
   ```lean
   abbrev mvccImage_commitE.law : Prop :=
     ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
@@ -17661,4 +17661,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - (T) an open-write ticket from `KV.Write`/`Txn.End.contract` for B2's gap;
   - (R) a restore ticket from `KV.Restore.contract` for the new backend's commits during `Restore` (the blocker);
   - (e) IC's retired disjunct (B1/B4-R).
-- **Decision.** Open: etcd-grove-03 (mvcc's API); fd2397cc to review the text.
+- **Decision.** OK: coordinator-E, #50 7439256040 (scope (2a): the variant, (T), the steady-state row; on
+  94365971's summary 7439235468); fd2397cc to review the text as the mvcc API's owner.
+- **Applied** (2026-12-05, `imgrow/2026-12-05`): the statement as above, in `EtcdBackend.lean`'s section `commit`;
+  proved by `mvccImage_commitE.law_holds` (`Api/SnapLaws.lean`; axioms: Lean's three), exported as
+  `mvccApi_mvccImage_commitE_law_holds` (`ApiResults`). `lateW_regd` now runs at any `E ⊇ ↑mvccN`
+  (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
+  `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
