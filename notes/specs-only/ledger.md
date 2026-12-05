@@ -18630,3 +18630,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+
+## 2026-12-05 — #89 1d.2: `auth.authInv st R .off` becomes the small off invariant, through its components' off arms (decided: coordinator-E #89 7444500563 items 2/5, 7445746014)
+- **Spec.** `auth.authInv` (`Proof/.../auth/InvAuth.lean`), the store's invariant every `authStore.*` spec and the axioms
+  `auth.NewAuthStore.wp_proof` and `AuthInfoFromTLS` are stated over. Its text is unchanged; its components get off arms.
+- **Defect.** At `.off`, `authInv` asked for a backend read contract over a real reader `R`, a token-provider contract
+  (`tokenProviderOk`, unprovable for JWT) and half-field guards whose other halves only the admin side holds: no off-mode
+  store could establish it, so the generic method specs were unusable at `.off` and the off constructor stayed an axiom.
+- **Evidence.** Survey `issue89/1d2-design.md` (§0–§2): the constructor at `.off` cannot build `beP`'s `authBackendOk`
+  without `R`, nor `tokenProviderOk` for every provider the pre allows.
+- **Change.** New `guardQ M q` (`.off`: `q`, else `q.half`): `enabledP`/`cacheP` hold `guardQ M q` of the field, so at
+  `.off` `enabledMu` holds `enabled ↦ false` whole and `rangePermCacheMu` the cache whole; `flagAt .off b := ⌜b = false⌝`;
+  `cacheAt .off`, `tpAdmin .off`, `tokenProviderOk .off` := `True` (old bodies elsewhere); `beP`'s contract becomes
+  `beOkM be R M γc` (`.off`: `True`, else `authBackendOk be R M γc`), so `R` is unused at `.off`. Other modes unchanged.
+- **Reach.** Weaker `authInv .off`: specs over it as a pre claim more at `.off`. Axioms: `auth.NewAuthStore.wp_proof`
+  (target) and `AuthInfoFromTLS` (fresh non-author review, incl. `isReqAuth`'s use); `nomention` over all roots at the
+  implementing head.
+- **Decision.** coordinator-E 7444500563 (no `specOff` variants; redefine the off arm) and 7445746014 (components' arms).
+
+## 2026-12-05 — #89 1d.2 (B2, R19): `recoverFit`'s off arm was false; the non-on read contract promises the fit (decided: coordinator-E #89 7445746014 item 2)
+- **Spec.** `auth.recoverFit` (`InvAuth.lean`, premise of `authStore.Recover.spec`) and `auth.authReadTxOk`'s non-on
+  authority clause.
+- **Defect (FALSE, unreachable).** `recoverFit .off` was `⌜N = []⌝ ∗ □ (∀ s, authSnap .off s -∗ ⌜permsFit s⌝)`, and
+  `authSnap .off s` is only `s.enabled = false`: it claims every disabled state fits. Unreachable: no non-on realizer of
+  `authReadTxOk` exists, and `Recover.spec` was unusable at `.off`.
+- **Change.** `authReadTxOk`'s non-on clause `⌜histLast M hs st⌝` → `⌜histLast M hs st ∧ (M = .off → permsFit st)⌝`;
+  `recoverFit .off := ⌜N = []⌝`; `.any` unchanged. Consumers re-proved (`authReadTxOk_latest`/`_rd`/`_recover`,
+  `Recover`'s off case). Audit row added.
+- **Decision.** coordinator-E 7445746014 item 2 (R19, not R1).
+
+## 2026-12-05 — #89 1d.2 (N1–N3): `lockedReadTx.spec`, `authInfoFromToken.spec`, `GenTokenPrefix.spec` take `⌜M ≠ .off⌝` (decided: coordinator-E #89 7445746014 item 3)
+- **Specs.** `Spec/.../auth/authStore__lockedReadTx.lean`, `…authInfoFromToken.lean`, `…GenTokenPrefix.lean`, and the
+  proof-internal `lockedReadTx.specL`/`.specLb`, `isRangeOpPermitted.specL`.
+- **Defect.** Over the new off arm (no backend read contract, no provider contract; JWT's `info`/`genTokenPrefix`
+  untranslated) they cannot be proved at `.off`.
+- **Change.** Pre gains `⌜M ≠ .off⌝` (a narrowing). Every caller reaches them only after `IsAuthEnabled` returned true
+  and discharges it with `enabledVerdict_true_ne_off`; Go: `isOpPermitted`, `IsAdminPermitted`, `AuthInfoFromCtx`,
+  `CheckPassword` return early when auth is disabled. `authnStoreOk_of_authInv` gains `M ≠ .off` (used at `.on` only).
+- **Decision.** coordinator-E 7445746014 item 3.
