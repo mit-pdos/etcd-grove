@@ -109,6 +109,8 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
           iframe
           isplitl []
           · iempintro
+          isplitl []
+          · iempintro
           iright
           isplitr
           · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
@@ -183,6 +185,8 @@ private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm
         iframe
         dsimp only [crOutO, crMeta]
         iframe
+        isplitl []
+        · iempintro
         isplitl []
         · iempintro
         iright
