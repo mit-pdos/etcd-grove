@@ -65,3 +65,36 @@
   - full: a voter fact in the server invariants plus error descriptions through the chain, 3–5, uncertain;
   - interim: a narrow axiom `etcd_kvRunNR` (KV `grpcRunOkMd` ⇒ `grpcRunNRMd`, auth off, voter), 0.5.
 - **Total:** about 4–5 session-days with the interim axiom, 7–10 without.
+
+## 6. Step C (2026-12-05): the split and the unlinked theorem
+
+What is in (branch `p2-serve/2026-12-04`):
+- **The split** (`Spec/.../etcd/dist/ServeDist.lean`):
+  - `Serve_dist.specOff` is the statement at `Γ.auth = false`, plus `leasePeersOk`.
+  - `Serve_dist.specOn` is the statement at `Γ.auth = true`.
+  - `Serve_dist.spec_of_split` (`ServeDistSplit.lean`): `leasePeersOk → specOn → specOff → Serve_dist.spec`.
+  - `Serve_dist.spec`, its axiom and etcd-grove-03's `Serve_dist.specCanon` (`ServeDistCanonical.lean`) are unchanged.
+- **`etcdstart.Serve.specAt`** (`Spec/.../etcdstart/ServeAt.lean`, untrusted, proved as `Serve.wp_proofAt`): `Serve.spec`
+  with `net.Listen.specProto` at a set address (`addrProto addr P P'`). The ghost step takes `grpcUpMAt`, which is
+  `grpcUpM` with `netListenerOpen` in place of `netListenerAt ∗ netAddrLeft`.
+- **`grpcAddrAt_proto`** (`InvGrpcWire.lean`): a new law of the sealed `grpcAddrAt`,
+  `grpcAddrAt a Svc ⊢ ∃ P P', addrProto a P P'`. It is existential, so grpc's opaque protocols stay unnamed.
+- **`Serve_dist.wp_proofOff`** (`ServeDistOff.lean`, unlinked): proves `specOff` from `Serve.specAt` and two named
+  laws (`ServeOffLaws.lean`). It does these steps:
+  - unpacks `memberUpL`;
+  - applies `serveViews_off`;
+  - gets the address's protocols;
+  - calls `Serve.specAt`;
+  - at its ghost step, builds `grpcServeTokAt`: the config and the open listener, Nodup, `grpcRepliesFit` and the
+    address fact.
+- **The two laws:**
+  - `Serve_dist.kvNR.law` is the KV entries' `grpcRunNRMd` interface for part (ii)
+    (`notes/p2-serve-nr-interface.md`).
+  - `Serve_dist.servesOff.law` (premise `kvNR.law`) is the rest of the `grpcServes` step, this lane's next item:
+    - the KV entries through the registry, `grpc_regs_unique` and the `kvServerIs`→`kvServerAt` bridge, plus `idCred`;
+    - the Lease entries;
+    - the Watch entry, from `etcd_watch_served_chain` with `srvKVFacts` and `srvWOk`'s persistence law (since
+      933117b195, `watchSrvAtV` asks for it).
+
+The trusted text is unchanged by step C: no axiom, statement or `sorry` is added or removed. The swap (axiom → `specOn`,
+`Serve_dist.spec` from `spec_of_split`) waits until both laws are proved.

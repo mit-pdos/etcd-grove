@@ -103,8 +103,12 @@ The definitions (`S2Interim.lean`, section `watchsvc`):
 `wsSentLb` among it (heap-free, meaning unchanged); `watchAuthedT`'s new signature (TLS fact `T : IProp GF`
 for the old `s : Loc`, and `watchAuthed tag s = watchAuthedT tag (srvTLSId s)`).
 
-**Review:** `notes/axiom-review/p2-watch-c.md` found that `Watch_dist`, `RequestProgress_dist` and `Serve_dist`
-survive. Trigger (2) fired; the argument now rests on truth, not on encapsulation, at auth-off views.
+**Review:** the self-review `notes/axiom-review/p2-watch-c.md` first found that `Watch_dist`,
+`RequestProgress_dist` and `Serve_dist` survive. That was wrong: an independent review refuted trigger (2) at
+`c600619af9` (on paper, its §2a). The fire law takes `□ W.histLb L`, and nothing made `W.histLb` persistent, so a
+fake server with an exclusive `histLb` met it vacuously. Fixed in `933117b195`: `watchSrvAtV` now asks for
+`srvWOk`'s persistence law. After the fix, the review found no further attack: the three survive. Trigger (2) fired;
+the argument now rests on truth, not on encapsulation, at auth-off views.
 
 **What is left:**
 - `Watch_dist`/`RequestProgress_dist` stay axioms until route (a), the client proof over the entry.
