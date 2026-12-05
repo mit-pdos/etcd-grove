@@ -416,9 +416,9 @@ private theorem bbolt.kvGlue_OpenC
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       (onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF path j b ∗
-          AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
-              @ bbolt.boltAuMaskC (dbNs path), ∅
-            <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
+          osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D)
+            (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) hn))
+            (fun _ => Qc) (bbolt.boltAuMaskC (dbNs path))) ∗
         Z) ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
@@ -454,23 +454,25 @@ private theorem bbolt.kvGlue_OpenC
       · iright
         rw [show (o.toBolt false f).logger = o.logger from rfl]
         iexact Hl
-    -- the handoff's token, then the update bbolt's `Open` takes
+    -- the handoff's token, then the update bbolt's `Open` takes (B4-R (C1′): by coinduction from the
+    -- caller's, each opening passing the generation's token through)
     imod ghostVar_alloc (GF := GF) () with ⟨%gh, Hgh⟩
-    ihave Hau' : AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }> @
-          bbolt.boltAuMaskC (dbNs (child d b)), ∅
-        <{ ∀∀ (γ : bbolt.BoltName), ⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D ∗
-             osNames j (.only [b]) (DFrac.own 1) hn,
-           COMM iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc) }>
+    ihave Hau' : osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D)
+        (fun γ : bbolt.BoltName => iprop(⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D ∗
+             osNames j (.only [b]) (DFrac.own 1) hn))
+        (fun γ => iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc))
+        (bbolt.boltAuMaskC (dbNs (child d b)))
         $$ [Hau]
-    · iauintro
-      ihave Hacc := aupd_aacc $$ Hau
-      unfold atomic_acc
-      imod Hacc with Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-      icases Hacc with ⟨⟨Hn, Hf, HKB⟩, Hcl⟩
+    · iapply osAUnc_coiter _ _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ [] Hau
+      iintro !> Hau
+      unfold osAUncPre
+      iintro Hnc
+      ihave Hacc := osAUnc_unfold _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ Hau
+      unfold osAUncPre
+      try dsimp only
+      imod Hacc $$ Hnc with ⟨⟨Hn, Hf, HKB⟩, Hnc, Hcl⟩
       imodintro
-      iframe Hn Hf
+      iframe Hn Hf Hnc
       isplit
       · -- abort: the caller's update back, with the payload
         iintro ⟨Hn, Hf⟩
@@ -492,7 +494,7 @@ private theorem bbolt.kvGlue_OpenC
           iframe HKB
           isimp only [dbCrashKeep, onFs_some hfs]
           iexact Hrec
-        imod Hcommit $$ [Hnm] with HQc
+        imod Hcommit $$ %() [Hnm] with HQc
         · iframe Hnm
           unfold bkRecAt
           iexists γ, gh
@@ -585,9 +587,9 @@ theorem backend.newBackend.wp_proof
       (BMode.crash i0 KB IC gic γt hh hKBt)
       iprop(onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF cfg.Path' j b ∗
-          AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
-              @ bbolt.boltAuMaskC (dbNs cfg.Path'), ∅
-            <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
+          Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D)
+            (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) hn))
+            (fun _ => Qc) (bbolt.boltAuMaskC (dbNs cfg.Path'))) ∗
         (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
       (fun _ => iprop(Qc ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF cfg.Path' j b))) (fun γd => iprop((∃ gh : GName, recInv γd i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗
         (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)))

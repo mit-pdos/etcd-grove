@@ -202,7 +202,52 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, step 4 (P1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442867425).**
+**START HERE (2026-12-05, step 4 (C1′) session; branch `b4r-r4/2026-12-05`; (C1′) pending etcd-grove-03's confirmation).**
+- **Done, (C1′) with placement (i) (ledger "(C1′): …"):** `Fs.osAUnc` (`Proof/os/SharedAu.lean`) takes its outer mask
+  as a last explicit argument with default `osAuMask` (`osAUncPre α β Q M Ψ u`, `osAUnc α β Q (M := osAuMask)`,
+  `osAUnc_unfold`/`osAUnc_coiter` the same), so every existing use is the same term; new `osAUnc_mask_weaken` and
+  `osAUnc_au` (`notCrashed ∗ osAUnc α β Q M ⊢ AU <{α}> @ M, ∅ <{∀∀ o, β o, COMM notCrashed ∗ Q o}>`). `bbolt.Open.specC`'s
+  update is `osAUnc iprop(osNames … ∗ fileHoldsMDurC i D) (fun γ => ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames …) Q
+  (boltAuMaskC N)`, `newFileM`'s crash update `Fs.osAUnc iprop(osNames … ∗ fileHoldsMDurC i0 D ∗ KB D D) (fun _ : Unit =>
+  bkRecAt … ∗ osNames …) (fun _ => Qc) (…)`. `Open`'s proof: the peek under `wp_ncfupd`; `os.OpenFile`'s `osAUnc` built
+  from bbolt's by coinduction (token passed through), mask widened; the commit under `wp_ncfupd` with `osAUnc_au` into
+  `open_commit` (unchanged). `kvGlue_OpenC` rebuilds bbolt's update from `newFileM`'s by coinduction. One more spec change
+  was needed: `os.OpenFile.specCreateSnc`'s error arm had lost `specCreateS`'s `¬ FsNoErr ∨ ¬ PathFits (child d b)`
+  (which `Open.specC`'s error post needs); now the same as `specCreateS`'s (proof: `specCreateS`'s case split, the
+  no-error triple generalized to `osAUnc`; `specCreateS` from it by `osAU_osAUnc`). bbolt's `Link` regenerated
+  (`gen-link.py --bbolt`, on the VM: it reads Perennial's sources), `Open.wp_proofC`'s `hCS` is `specCreateSnc`.
+  (ii), a `boltAUnc` in bbolt's `Api.lean`, was not needed.
+- **STOPPED on two design questions (for 03), items 2 and 3.**
+  - **Item 2 (`renamed → open1`): the promise upgrade has no commit bound tied to the row's history.** The `.open1`
+    row holds `bkNameHQ B.J is srvRowShare` (`nameCrash h J db (durNamed is)`); the `.renamed` row has `bkRenNameHQ B.J
+    B.i0 is srvRowShare` (`durOldNew`, minted at the rename's entry `x`, the row's `h = h0.log x e cd`, existential in
+    the row). Upgrading needs every entry of `h` committed (`osNames_histCoh` + `crashLeaves_of_coh`): a commit bound
+    `≥ h.next = x + 1` for the row's `x`. The continuation of `OpenSnapshotBackend`/`RecoverSnapshotBackend` gets
+    `renamedDur src dst = ∃ x', renameEntF src dst x' ∗ osCommitLb (x' + 1)`, whose `x'` is not tied to the row's `x`
+    (nor to code's half's history from `fileAtI`). Candidates: **(O2′)** the continuation's renamed name comes back
+    durable: `fileAtI dst c2 is J Qr` → a `fileAtI` whose `nameAtFQJ` also holds `nameCrash h J b (durNamed is)` for its
+    own `h` (proof inside `OpenSnapshotBackend`: before `syncDir`, `osNames_next` on code's half gives `osLogLb h.next`;
+    pass `max (x+1) h.next` to `syncDir`, `osCommitLb` past every entry, `osNames_histCoh`, `crashLeaves_of_coh`); the
+    accessor then gives the row's half code's promise (`osNames_agree`: the same `h`). Changes `OpenSnapshotBackend.spec`,
+    `RecoverSnapshotBackend.spec`, `rsbRecPreM` (the continuation's hypothesis; plain corollaries unchanged), no
+    trusted text. **(O1)** the rename's log index through `renStep`'s `Qr` (indexed by the outcome) and `os.Rename.spec`/
+    `renamedDur` tied to it: changes `renStep`, `os.Rename.spec` and its proof, both storage specs. (O2′) looks least
+    invasive.
+  - **Item 3 (`.kept`'s `settled → open0`): code cannot pin the claim's history.** `newFileM`'s crash arm fixes `h`
+    outside the update (`∃ j b h, … ∗ osAUnc iprop(osNames j {b} 1 h ∗ …)`, as `Open.specC`, `os.OpenFile`'s specs:
+    `∀ h`). At `.renamed` code holds `½` of `db`'s claim (from `fileAtI`), so the row's `h` agrees with code's
+    (`osNames_agree`). At `.settled` the row holds the whole claim (`bkNameH`), code none: the `h` code names when
+    building `newFileM` cannot be shown equal to the one the update's opening finds (a peek returns it, but the row is
+    re-quantified at the next opening; there is no persistent witness of a claim's history). Candidates: **(T3a)** code
+    holds `½` of `db`'s claim from the restart's start (the `.settled` row at the rows' share, `bkNameHQ`, as `.open0`
+    on), so the `h` agrees as at `.renamed`: changes `srvBkRowT .settled` (b57933be's `CrashImageKRF*` read it; the
+    exact texts to send); **(T3b)** a persistent lower bound of a claim's history in the file extension (a Perennial-
+    side / `GooseLang/Ext/Fs` change, trusted text): no. (T3a) looks right.
+- **Not started:** items 2–4 (item 4 wires them; its index premise discharge as planned).
+- **For worker-b57933be:** nothing in this session touches `CrashImageKRF*.lean` or the `.renamed` row's inputs to
+  `bkRowK_next_ren`; (T3a), if chosen, changes the `.settled` row.
+
+**Earlier START HERE (2026-12-05, step 4 (P1) session; branch `b4r-r4/2026-12-05`; decision etcd-grove-03 #50 7442867425).**
 - **Done (ledger "(P1): the payload inside `newFileM`'s crash update"):** the check held: the crash-mode `New`
   (`newBackend.wp_proof` → `wp_core` over the private `bbolt.kvGlue_OpenC`) uses `KB D D` only at bbolt's commit point
   (into `recInv` with the record; the abort hands it back). `newFileM`'s crash arm now has `KB D D` in its update's `α`

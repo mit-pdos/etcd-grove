@@ -124,16 +124,19 @@ theorem wp_au_step {A : Type} (op : String) [FsRetOp op] (v : val) (α : IProp G
 `osAUnc α β Q` is `osAU α β Q` whose opening (the accessor, before the step) receives the
 generation's `notCrashed` and gives it back: a client's update can then open an invariant whose
 crash branch only `notCrashed` excludes (the WAL's `walInv`, `walInv_open`) for the whole step, and
-commit or abort with it open. A spec taking `osAUnc` gives every `osAU` spec (`osAU_osAUnc`). -/
+commit or abort with it open. A spec taking `osAUnc` gives every `osAU` spec (`osAU_osAUnc`).
+Its outer mask `M` is a parameter, `osAuMask` by default (B4-R (C1′), 2026-12-05: bbolt's crash-mode
+`Open.specC` takes one at `boltAuMaskC N`; `osAUnc_mask_weaken` widens it, `osAUnc_au` turns one
+opened with the token into a plain `AU`). -/
 
 /-- The accessor of `osAUnc`, with `Ψ` the update itself (for the abort). -/
-def osAUncPre {A : Type} (α : IProp GF) (β Q : A → IProp GF) (Ψ : Unit → IProp GF) (_ : Unit) :
-    IProp GF :=
-  iprop(notCrashed -∗ |={osAuMask, ∅}=> α ∗ notCrashed ∗
-    ((α ={∅, osAuMask}=∗ Ψ ()) ∧ (∀ o, β o ={∅, osAuMask}=∗ Q o)))
+def osAUncPre {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : CoPset) (Ψ : Unit → IProp GF)
+    (_ : Unit) : IProp GF :=
+  iprop(notCrashed -∗ |={M, ∅}=> α ∗ notCrashed ∗
+    ((α ={∅, M}=∗ Ψ ()) ∧ (∀ o, β o ={∅, M}=∗ Q o)))
 
-instance osAUncPre_mono {A : Type} (α : IProp GF) (β Q : A → IProp GF) :
-    BIMonoPred (osAUncPre (L := L) α β Q) where
+instance osAUncPre_mono {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : CoPset) :
+    BIMonoPred (osAUncPre (L := L) α β Q M) where
   mono_pred := by
     intro _ _ _ _
     unfold osAUncPre
@@ -152,23 +155,79 @@ instance osAUncPre_mono {A : Type} (α : IProp GF) (β Q : A → IProp GF) :
   mono_pred_ne := ⟨fun _ _ _ _ => .rfl⟩
 
 /-- The shared `os` specs' atomic updates whose opening gets `notCrashed`: precondition `α`,
-outcome `o` with `β o`, `Q o`. -/
-def osAUnc {A : Type} (α : IProp GF) (β Q : A → IProp GF) : IProp GF :=
-  bi_greatest_fixpoint (osAUncPre (L := L) α β Q) ()
+outcome `o` with `β o`, `Q o`, outer mask `M` (`osAuMask` unless given). -/
+def osAUnc {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : CoPset := osAuMask) : IProp GF :=
+  bi_greatest_fixpoint (osAUncPre (L := L) α β Q M) ()
 
-theorem osAUnc_unfold {A : Type} (α : IProp GF) (β Q : A → IProp GF) :
-    osAUnc (L := L) α β Q ⊢ osAUncPre (L := L) α β Q (fun _ => osAUnc (L := L) α β Q) () :=
+theorem osAUnc_unfold {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : CoPset := osAuMask) :
+    osAUnc (L := L) α β Q M ⊢ osAUncPre (L := L) α β Q M (fun _ => osAUnc (L := L) α β Q M) () :=
   greatest_fixpoint_unfold_mp _
 
 /-- **Introducing `osAUnc`** (coinduction): a resource `P` that opens as `osAUnc`'s accessor, with
 `P` back on an abort. -/
-theorem osAUnc_coiter {A : Type} (α : IProp GF) (β Q : A → IProp GF) (P : IProp GF) :
-    ⊢ □ (P -∗ osAUncPre (L := L) α β Q (fun _ => P) ()) -∗ P -∗ osAUnc (L := L) α β Q := by
+theorem osAUnc_coiter {A : Type} (α : IProp GF) (β Q : A → IProp GF) (P : IProp GF)
+    (M : CoPset := osAuMask) :
+    ⊢ □ (P -∗ osAUncPre (L := L) α β Q M (fun _ => P) ()) -∗ P -∗ osAUnc (L := L) α β Q M := by
   iintro #H HP
   unfold osAUnc
-  iapply greatest_fixpoint_coiter (osAUncPre (L := L) α β Q) (fun _ => P) $$ [] %() HP
+  iapply greatest_fixpoint_coiter (osAUncPre (L := L) α β Q M) (fun _ => P) $$ [] %() HP
   iintro !> %_ HP
   iapply H $$ HP
+
+/-- **Widening `osAUnc`'s outer mask** (as `atomic_acc_mask_weaken`). -/
+theorem osAUnc_mask_weaken {A : Type} (α : IProp GF) (β Q : A → IProp GF) {M1 M2 : CoPset}
+    (hM : M1 ⊆ M2) :
+    osAUnc (L := L) α β Q M1 ⊢ osAUnc (L := L) α β Q M2 := by
+  iintro Hau
+  iapply osAUnc_coiter α β Q (osAUnc (L := L) α β Q M1) M2 $$ [] Hau
+  iintro !> Hau
+  ihave Hacc := osAUnc_unfold α β Q M1 $$ Hau
+  unfold osAUncPre
+  iintro Hnc
+  imod (fupd_mask_subseteq hM) with Hclose
+  imod Hacc $$ Hnc with ⟨Hα, Hnc, Hcl⟩
+  imodintro
+  iframe Hα Hnc
+  isplit
+  · iintro Hα
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hau
+    imod Hclose
+    imodintro
+    iexact Hau
+  · iintro %o Hβ
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ %o Hβ with HQ
+    imod Hclose
+    imodintro
+    iexact HQ
+
+/-- **An `osAUnc` with the token is a plain `AU`** whose commit gives the token back: the opening
+passes the token held here to `osAUnc`'s, and keeps the one it returns until the abort or the commit
+(for a client whose commit lemma takes a plain `AU`, under `wp_ncfupd`). -/
+theorem osAUnc_au {A : Type} (α : IProp GF) (β Q : A → IProp GF) (M : CoPset) :
+    notCrashed (GF := GF) ∗ osAUnc (L := L) α β Q M ⊢
+      AU <{ α }> @ M, ∅ <{ ∀∀ (o : A), β o, COMM notCrashed (GF := GF) ∗ Q o }> := by
+  iintro ⟨Hnc, Hau⟩
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := osAUnc_unfold α β Q M $$ Hau
+  unfold osAUncPre
+  imod Hacc $$ Hnc with ⟨Hα, Hnc, Hcl⟩
+  try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  imodintro
+  iframe Hα
+  isplit
+  · iintro Hα
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hau
+    imodintro
+    iframe Hnc Hau
+  · iintro %o Hβ
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ %o Hβ with HQ
+    imodintro
+    iframe Hnc HQ
 
 /-- An `osAU` is an `osAUnc` (its opening ignores the token). -/
 theorem osAU_osAUnc {A : Type} (α : IProp GF) (β Q : A → IProp GF) :

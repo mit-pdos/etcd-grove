@@ -19,6 +19,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvStop
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DelKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
+public import Proof.os.SharedAu
 
 @[expose] public section
 
@@ -441,7 +442,9 @@ theorem newPostK_hvV (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) 
   without OsFs's namespaces (B4-R N1: bbolt's `Open.specC` lends the name's claim from its update to `os.OpenFile`'s);
   and, inside the same update (B4-R (P1), 2026-12-05: the caller's invariant keeps it until the commit takes it), the
   client's crash payload at `(D, D)`, which goes beside bbolt's crash record in the record's handoff and then the
-  backend's commit invariant. (B4-R N1, 2026-12-05) The claim on the name
+  backend's commit invariant. (B4-R (C1′), 2026-12-05) The update is an `osAUnc` (each opening takes the
+  generation's `notCrashed` and gives it back at once), so that it can open the caller's crash-aware invariant
+  (the restart's lent rows, `srvFilesLent`). (B4-R N1, 2026-12-05) The claim on the name
   (`osNames j {b} 1 h`, the entry `b` of the directory `j` naming `i0`) is inside the update, beside the file, and
   comes back to the caller's invariant at the commit (with `bkRecAt`); outside it only the directory's side
   (`nameDirF`), which the constructor gives back (`newOutM`). -/
@@ -451,9 +454,9 @@ def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : 
   | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗
       onFs iprop(∃ (j : Fs.Ino) (b : GoString) (h : Fs.NamesH), ⌜h.cur !! b = some (.file i0)⌝ ∗
         nameDirF path j b ∗
-        AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
-            @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
-          <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>) ∗
+        Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D)
+          (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
+          (fun _ => Qc) ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN)) ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
       kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)
 

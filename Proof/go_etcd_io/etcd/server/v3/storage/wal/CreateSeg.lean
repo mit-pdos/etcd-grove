@@ -138,7 +138,7 @@ theorem wp_createSeg
       ipureintro; exact ⟨hfd, hi⟩
     · iright
       isplitr
-      · ipureintro; exact herr
+      · ipureintro; exact ⟨herr.1, herr.2.1⟩
       iframe Hok
       simp only [A]
       iframe

@@ -19166,6 +19166,75 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   RecoverSnapshotBackend.spec recInv bkRecAt Open.specC open_commit specCreateSnc openFileDbC`: the only hits are
   `reflect.New.wp_proof` and `bridge.New.wp_proof`, through the name suffix `New.spec` of their own packages' specs; no
   axiom mentions any changed name.
+
+## 2026-12-05 — (C1′): bbolt's crash-mode `Open.specC` and `newFileM`'s crash update as `osAUnc`-shaped updates (each opening takes `notCrashed` and gives it back); `osAUnc`'s mask a parameter; `os.OpenFile.specCreateSnc`'s error arm as `specCreateS`'s (B4-R R4 step 4; proposed to etcd-grove-03, pending its confirmation; nothing lands before review)
+
+- **Specs.** `bbolt.Open.specC` (`Spec/go_etcd_io/bbolt/Open.lean`, proved: `Open.wp_proofC`); `backend.newFileM`'s crash
+  arm (`Proof/.../storage/backend/InvNew.lean`, defs; the file input of `backend.New.spec`, `backend.newBackend.spec`,
+  `storage.newBackend.spec`, `storage.OpenBackend.spec`, `storage.OpenSnapshotBackend.spec`,
+  `storage.RecoverSnapshotBackend.spec`, each generic in the mode, so none of their texts changes); `Fs.osAUnc`,
+  `Fs.osAUncPre`, `Fs.osAUnc_unfold`, `Fs.osAUnc_coiter` (`Proof/os/SharedAu.lean`, defs); `os.OpenFile.specCreateSnc`
+  (`Spec/os/OpenFileS.lean`, proved: `wp_proofCreateSnc`). Not specs: bbolt's private `openFileDbC_shared`,
+  `Open.wp_proofGC` (`Proof/go_etcd_io/bbolt/Open.lean`), the private glue `bbolt.kvGlue_OpenC` (`newBackend.lean`).
+  `Open.wp_proofC`'s callee `hCS` becomes `specCreateSnc` (bbolt's `Link`, regenerated: `bbolt.os.wp_OpenFileCreateSnc`).
+  SpecPlan: none (no crash-mode open there). Trusted text: none.
+- **Defect.** `Open.specC`'s update, and `newFileM`'s crash update which feeds it, were plain `AU`s: an accessor never
+  receives `notCrashed`, so the restart's `renamed → open1` (and `.kept`'s `settled → open0`) update cannot open the
+  lent rows (`srvFilesLent`, whose opening takes the token: `notes/etcd-crash-b4r-r4.md`, "The decision"). (C1) in
+  `wal.Exist.spec`'s shape (`notCrashed -∗ AU … COMM notCrashed ∗ Q`) hands the token over once, for good; `Open`'s
+  proof opens and aborts the caller's update at the log-bound peek and at each opening of `os.OpenFile`'s update, where
+  the wand form has no token to give.
+- **Change (before → after).**
+  - `Fs.osAUncPre α β Q Ψ u` → `Fs.osAUncPre α β Q M Ψ u` (the mask a parameter, `osAuMask` → `M` in the body);
+    `Fs.osAUnc α β Q := bi_greatest_fixpoint (osAUncPre α β Q) ()` → `Fs.osAUnc α β Q (M := osAuMask) :=
+    bi_greatest_fixpoint (osAUncPre α β Q M) ()` (an explicit argument with default `osAuMask`, last: every existing
+    `osAUnc α β Q` is the same term as before); `osAUnc_unfold`, `osAUnc_coiter` take `M` (default `osAuMask`, last).
+    New lemmas: `osAUnc_mask_weaken` (`M1 ⊆ M2 → osAUnc α β Q M1 ⊢ osAUnc α β Q M2`) and `osAUnc_au` (`notCrashed ∗
+    osAUnc α β Q M ⊢ AU <{ α }> @ M, ∅ <{ ∀∀ o, β o, COMM notCrashed ∗ Q o }>`).
+  - `bbolt.Open.specC`'s update, before:
+    ```
+    AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h, COMM Q γ }>
+    ```
+    after:
+    ```
+    osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D)
+      (fun γ : BoltName => iprop(⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h))
+      Q (boltAuMaskC N)
+    ```
+    The rest of the triple unchanged (docstring: one more item).
+  - `newFileM path noFsync D Qc P W Pk (.crash i0 KB IC gic γt _ _)`'s update, before:
+    ```
+    AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D }>
+        @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
+      <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h, COMM Qc }>
+    ```
+    after:
+    ```
+    Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) h ∗ bbolt.fileHoldsMDurC i0 D ∗ KB D D)
+      (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) h))
+      (fun _ => Qc) ((((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN)
+    ```
+    The rest of the arm, and the plain arm, unchanged. `kvGlue_OpenC`'s precondition follows (the same text at its
+    `path`); its post unchanged.
+  - `os.OpenFile.specCreateSnc`'s error arm, before `⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err`, after
+    `⌜err ≠ interface.nil ∧ f = null ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗ fmtErrorOkOrNil err` (a stronger post:
+    `specCreateS`'s error arm word for word, which `openFileDbC_shared` needs for `Open.specC`'s error post). Proof:
+    the case split `wp_proofCreateS` had, over the no-error triple (generalized to `osAUnc`: its proofs converted the
+    `osAU` to one first) and the old `osAUnc` proof (now the private `wp_oldCreateSnc`); `wp_proofCreateS` is now
+    `wp_proofCreateSnc` through `osAU_osAUnc`. Its one other client, the WAL's `createNewWALFile` (`CreateSeg.lean`),
+    reads two of the three conjuncts.
+- **Proofs.** `openFileDbC_shared`: the log-bound peek under `wp_ncfupd` (the update opened with the token and
+  aborted); `os.OpenFile`'s `osAUnc` built from bbolt's by `osAUnc_coiter` (each opening passes its token to bbolt's
+  update's opening; abort and the outcome `none` abort bbolt's), at `boltAuMaskC N`, then `osAUnc_mask_weaken` to
+  `osAuMask`. `Open.wp_proofGC`: the commit under `wp_ncfupd`, `osAUnc_au` turning the update and the token into the
+  plain `AU` `open_commit` takes (its `Q` := `notCrashed ∗ Q`). `kvGlue_OpenC`: bbolt's update from `newFileM`'s by
+  `osAUnc_coiter` (the token passed through; abort puts the payload back; commit as before).
+- **Why (i), the mask a parameter of `osAUnc` in place** (03's placement): the existing users are unchanged (the
+  default argument), no second fixpoint to keep in step; a separate `boltAUnc` in bbolt's `Api.lean` (ii) would copy
+  the definition and its laws.
+- **Decision.** (C1′) and placement (i) proposed by 94365971; pending etcd-grove-03's confirmation (worked on the
+  branch; nothing lands before review).
 ## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
 - **Spec.** `mvccImage_commitSt.law` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`, section

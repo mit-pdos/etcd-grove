@@ -96,6 +96,11 @@ file in bbolt's crash invariant), so that a crash before it finds the file, one 
   a time (its `qo := none`; the log's bound read off the update before the call) and given back at the
   commit, so a caller keeping the name in a crash slot never holds it outside. Hence the update's mask
   `boltAuMaskC N` excludes OsFs's namespaces (`osN`, `osShN`), as `os.OpenFile`'s updates' do.
+- (B4-R (C1′), 2026-12-05) The update is an `osAUnc` (`Proof/os/SharedAu.lean`, at the mask `boltAuMaskC N`):
+  each opening receives the generation's `notCrashed` and gives it back at once, so a caller's update can open
+  an invariant whose crash branch only `notCrashed` excludes (the restart's lent rows, `srvFilesLent`). `Open`
+  opens it to read the log's bound, at each of `os.OpenFile`'s attempts (`os.OpenFile.specCreateSnc`), and at
+  the commit.
 - `FsNoErr` (the file system does not fail, a premise): every crash-mode caller has it (its records
   live under `onFs`); without it `Open` could not commit (the record carries it) and, the file being
   the caller's, could not run without committing.
@@ -112,9 +117,9 @@ abbrev Open.specC : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
       osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       optsAtSyncs opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) ∗
-      AU <{ osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D }> @ boltAuMaskC N, ∅
-        <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h,
-           COMM Q γ }> }}
+      osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) h ∗ fileHoldsMDurC i D)
+        (fun γ : BoltName => iprop(⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ osNames j (.only [b]) (DFrac.own 1) h))
+        Q (boltAuMaskC N) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #(child d b))) (Val #mode)) (Val #opts))
   {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAtSyncs opts dqo o ∗
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
