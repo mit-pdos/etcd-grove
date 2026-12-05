@@ -215,7 +215,7 @@ theorem EtcdServer.doSerialize.wp_proof
       iStructNamed Hai
       icombine Has Has2 gives %Heq
       iunfold apply.isAuthStore at Hauth
-      icases Hauth with ⟨%ai0, %Hst, -, -, -, -, -, -, #HRev, -⟩
+      icases Hauth with ⟨%ai0, %Hst, -, -, -, -, -, #HRev, -⟩
       icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, #HOld, -⟩⟩, -⟩
       ihave ⟨%eOld, #HeOld, #HaOld⟩ := errVarLeaf_get _ $$ HOld
       ihave #HaOldA : authApplyErrIs (GoInterface.ok eOld) $$ []

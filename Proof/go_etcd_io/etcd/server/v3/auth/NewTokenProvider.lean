@@ -75,8 +75,10 @@ theorem auth.NewTokenProvider.wp_proof
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (%Hneg | ⟨%γt, %γf, #Hok, Had, Hf⟩)
-        · ileft; ipureintro; right; exact Hneg
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨%γt, %γf, #Hok, Had, Hf⟩)
+        · ileft; isplitl []
+          · ipureintro; right; exact Hneg
+          iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p, γt, γf
           iframe Hw Hok Had Hf
@@ -91,8 +93,10 @@ theorem auth.NewTokenProvider.wp_proof
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (%Hneg | ⟨%γt, %γf, #Hok, Had, Hf⟩)
-        · ileft; ipureintro; right; exact Hneg
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨%γt, %γf, #Hok, Had, Hf⟩)
+        · ileft; isplitl []
+          · ipureintro; right; exact Hneg
+          iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p, γt, γf
           iframe Hw Hok Had Hf
@@ -106,7 +110,9 @@ theorem auth.NewTokenProvider.wp_proof
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        ileft; ipureintro; left; exact Hno
+        ileft; isplitl []
+        · ipureintro; left; exact Hno
+        iintro -; iapply auth.tokenProviderOff_jwt
       · wp_if_destruct
         · -- the no-op provider
           wp_apply h_Nop $$ [] as %p %err %Herr
@@ -114,14 +120,18 @@ theorem auth.NewTokenProvider.wp_proof
           iapply HΦ
           isplitl []
           · ipureintro; intro _; simp
-          ileft; ipureintro; left; exact Hno
+          ileft; isplitl []
+          · ipureintro; left; exact Hno
+          iintro -; iapply auth.tokenProviderOff_nop
         · -- an unknown token type: the error
           wp_if_destruct
           · (try wp_auto)
             iapply HΦ
             isplitl []
             · ipureintro; intro h; simp at h
-            ileft; ipureintro; left; exact Hno
+            ileft; isplitl []
+            · ipureintro; left; exact Hno
+            iintro %h; simp at h
           ihave #Hlgok := zapLoggerOrNil_ok lg Hif $$ Hzl
           wp_apply h_String _ _ as %f1 -
           (try wp_auto)
@@ -138,7 +148,9 @@ theorem auth.NewTokenProvider.wp_proof
           iapply HΦ
           isplitl []
           · ipureintro; intro h; simp at h
-          ileft; ipureintro; left; exact Hno
+          ileft; isplitl []
+          · ipureintro; left; exact Hno
+          iintro %h; simp at h
   · cases err with
     | nil => exact absurd rfl Herr.1
     | ok ei =>
@@ -146,8 +158,10 @@ theorem auth.NewTokenProvider.wp_proof
       iapply HΦ
       isplitl []
       · ipureintro; intro h; simp at h
-      ileft; ipureintro; left
-      intro hopt; subst hopt; rw [Hsimple1] at Herr; simp at Herr
+      ileft; isplitl []
+      · ipureintro; left
+        intro hopt; subst hopt; rw [Hsimple1] at Herr; simp at Herr
+      iintro %h; simp at h
 
 
 /-- `wp_proof` at the caller's token names (#50 F7 S2, P-A1). -/
@@ -192,8 +206,10 @@ theorem auth.NewTokenProvider.wp_proofAt
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (%Hneg | ⟨#Hok, Had⟩)
-        · ileft; ipureintro; right; exact Hneg
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨#Hok, Had⟩)
+        · ileft; isplitl []
+          · ipureintro; right; exact Hneg
+          iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p
           iframe Hw Hok Had
@@ -208,8 +224,10 @@ theorem auth.NewTokenProvider.wp_proofAt
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        icases Hp with (%Hneg | ⟨#Hok, Had⟩)
-        · ileft; ipureintro; right; exact Hneg
+        icases Hp with (⟨%Hneg, Hk⟩ | ⟨#Hok, Had⟩)
+        · ileft; isplitl []
+          · ipureintro; right; exact Hneg
+          iintro -; iapply auth.tokenProviderOff_simpleNil; iexact Hk
         · iright
           iexists p
           iframe Hw Hok Had
@@ -223,7 +241,9 @@ theorem auth.NewTokenProvider.wp_proofAt
         iapply HΦ
         isplitl []
         · ipureintro; intro _; simp
-        ileft; ipureintro; left; exact Hno
+        ileft; isplitl []
+        · ipureintro; left; exact Hno
+        iintro -; iapply auth.tokenProviderOff_jwt
       · wp_if_destruct
         · -- the no-op provider
           wp_apply h_Nop $$ [] as %p %err %Herr
@@ -231,14 +251,18 @@ theorem auth.NewTokenProvider.wp_proofAt
           iapply HΦ
           isplitl []
           · ipureintro; intro _; simp
-          ileft; ipureintro; left; exact Hno
+          ileft; isplitl []
+          · ipureintro; left; exact Hno
+          iintro -; iapply auth.tokenProviderOff_nop
         · -- an unknown token type: the error
           wp_if_destruct
           · (try wp_auto)
             iapply HΦ
             isplitl []
             · ipureintro; intro h; simp at h
-            ileft; ipureintro; left; exact Hno
+            ileft; isplitl []
+            · ipureintro; left; exact Hno
+            iintro %h; simp at h
           ihave #Hlgok := zapLoggerOrNil_ok lg Hif $$ Hzl
           wp_apply h_String _ _ as %f1 -
           (try wp_auto)
@@ -255,7 +279,9 @@ theorem auth.NewTokenProvider.wp_proofAt
           iapply HΦ
           isplitl []
           · ipureintro; intro h; simp at h
-          ileft; ipureintro; left; exact Hno
+          ileft; isplitl []
+          · ipureintro; left; exact Hno
+          iintro %h; simp at h
   · cases err with
     | nil => exact absurd rfl Herr.1
     | ok ei =>
@@ -263,8 +289,10 @@ theorem auth.NewTokenProvider.wp_proofAt
       iapply HΦ
       isplitl []
       · ipureintro; intro h; simp at h
-      ileft; ipureintro; left
-      intro hopt; subst hopt; rw [Hsimple1] at Herr; simp at Herr
+      ileft; isplitl []
+      · ipureintro; left
+        intro hopt; subst hopt; rw [Hsimple1] at Herr; simp at Herr
+      iintro %h; simp at h
 
 end proof
 
