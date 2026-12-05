@@ -123,7 +123,7 @@ local macro "create_refused" msg:term:max : tactic => `(tactic| (
       $msg, false, [], none⟩
     ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
     · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-        (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+        (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
         rfl rfl rfl rfl rfl rfl)
       iframe Hwr Hh
     imod Hmsg with #Hmsg
@@ -577,7 +577,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             [], false, [], none⟩
           ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
           · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-              (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+              (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
               rfl rfl rfl rfl rfl rfl)
             iframe Hwr Hh
           imod Hmsg with #Hmsg
@@ -744,7 +744,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           [], false, [], none⟩
         ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
         · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-            (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+            (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
             rfl rfl rfl rfl rfl rfl)
           iframe Hwr Hh
         imod Hmsg with #Hmsg

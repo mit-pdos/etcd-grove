@@ -18740,6 +18740,82 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - Reach (§13.10.7): the four `bootstrap.wp_proof*` only.
 - **Decision.** Proposed. The `bootEnded` guard (`consLk`, `Lk.B`) is a change beyond (P)+D1+D2 and gets a fresh
   non-author review before B1/B2/B3 build on it.
+## 2026-12-05 — mvccfull's `checkKV.spec` takes the key-value's six visible fields, not its whole struct (#81 D-W, helper s11w of grpc lead 11; decided: grpc lead 11, proof-internal, example helper)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/mvccfull/checkKV.lean` (`checkKV.spec`, the example's test
+  helper `checkKV`; callers `checkRangeAt.wp_proof`, `stream.receive.wp_proof`). Not in the spec plan.
+- **Defect.** The precondition took the whole `p ↦{dq} v` (`mvccpb.KeyValue`, its `state`, `unknownFields`, `sizeCache`
+  included) and the post gave nothing of it back, though `checkKV` reads only the six visible fields. After D-W
+  (`mvcc.kvPtrFixed` = protobuf's frozen `KeyValue`, `EtcdPb.kvRoC`, its runtime cells in protobuf's invariant, F3) a
+  watch event's key-value has no whole-struct points-to, so `stream.receive` (which checks the events it receives
+  with `checkKV`) cannot meet the old precondition.
+- **Evidence.** `examples/mvccfull/mvccfull.go`'s `checkKV` reads `kv.Key`, `CreateRevision`, `ModRevision`,
+  `Version`, `Value`, `Lease` only; `checkKV.wp_proof` uses only those points-tos.
+- **Change (done, commit "D-W C1b").** Before: pre `p ↦{dq} v ∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`, post
+  `v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`. After: pre and post both `p.[KeyValue, F] ↦{dq} v.F'` for the six fields
+  `F` ∈ {`Key`, `CreateRevision`, `ModRevision`, `Version`, `Value`, `Lease`} `∗ v.Key' ↦*{dk} kk ∗ v.Value' ↦*{dv} vv`
+  (`kvMatches` unchanged). Weaker pre, stronger post. `checkRangeAt` splits its owned struct (`iStructNamed`) and
+  passes the fields (it dropped the struct after the call before, and still does); `stream.receive` passes
+  `mvcc.kvPtrFixed_fields`' fields.
+- **Decision.** grpc lead 11 (#81, D-W scope; proof-internal, an example's helper: no axiom, no trust change).
+
+## 2026-12-05 — D-W: mvcc's watch events and key-values are protobuf's frozen messages (`mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`; `mvcc.kvCOf` moved, `mvcc.evCOf` new) (#81 F3's model half, helper s11w of grpc lead 11; decided, coordinator-E #81 7432509805 and 7442947810)
+
+- **Spec.** The definitions, all in `Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvWatchBatch.lean` (importable,
+  `etc/api/mvcc.txt`): `mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`. Unchanged text whose meaning moves through them:
+  `prevKvIs`, `evPk`, `evOwn`, `ownEventBatch`, `ownWatcherBatch`, the watchable store's invariant (`InvWatchStore`
+  `watchStoreBody`/`watchStoreInv`/`isWatchableStore`), `isMvcc` (`Spec/.../mvcc/Api.lean`, sealed), `wrespIs`; the
+  specs naming them (mvcc's `kvsToEvents`, `rangeEvents`, `newWatcherBatch`, `watchableStore.notify`,
+  `eventBatch.add`, `watcherBatch.add`, `watcher.send`; v3rpc's `IsCreateEvent`, `filterNoPut`, `filterNoDelete`); the
+  old trusted Watch reply model `watchRespMsg`/`watchRespRecv` (`v3rpc/InvWatchStream.lean`, registered by the axiom
+  `v3rpc.pbWatchResponseT_reg`). No `TopLevelRobustness` statement is reached. SpecPlan's `ApiWatch` already holds a
+  reply's events as protobuf's instance: D-W moves toward it.
+- **Defect.** F3 (`notes/axiom-review/watch-keepalive-size-frame.md`): false as stated. `kvPtrFixed` held the whole
+  `KeyValue` struct `↦□`, `evIs` the whole `Event` struct `↦□`, `evRd` the `state`/`unknownFields`/`sizeCache` cells
+  `↦□`. These events (the per-watcher copies, the store's `KeyValue`s they point to) are what grpc's `Send` marshals,
+  and `proto.Marshal` stores each level's size cache and `MessageState` (protobuf-go `internal/impl/encode.go`), so the
+  persistent facts described cells Go overwrites; through `evIs` the old trusted Watch model's `send` and `recv`
+  repeated the claim.
+- **Evidence.** Go: `watch.go:441-455` (`sendWatch` copies each event, writes `PrevKv` into the copy),
+  `watcher_group.go:89-93` (the per-watcher copies), `watchable_store.go:459-474`, `watchable_store_txn.go:31-38` (the
+  store's key-values and events), grpc's codec `Marshal` (`proto.Size`, then a marshal). Every producer builds a
+  literal or a decode with nil unknown fields, still owned at allocation, so `pbMsg_alloc` applies: `kvsToEvents`
+  (T1-nil), `watchableStoreTxnWrite.End`, `newWatcherBatch`, `sendWatch`'s `PrevKv` (`rangeKeys`' `kvPtrIs`, D1), the
+  tree store (`PerTypeWatch`'s `treeWp_kvFixed`/`treeWp_ev`); all re-proved over the new bodies through the laws of
+  commit C1 (`kvPtrFixed_intro`, `evIs_intro`, `evOwn_intro`, `mvcc.kvPtrIs_fixed`).
+- **Change (done, commit "D-W C2").**
+  - `mvcc.kvCOf` moved unchanged from `txn/KvPtrRoC.lean` into `InvWatchBatch.lean` (`⟨kv.key, kv.createRev,
+    kv.modRev, kv.version, kv.value, kv.lease, []⟩`); `mvcc.evCOf ev := ⟨evType ev, some (kvCOf ev.kv),
+    ev.prevKv.map kvCOf, []⟩` new.
+  - `kvPtrFixed p kv`: before `∃ ks vs st uf sc, ks ↦*□ kv.key ∗ vs ↦*□ kv.value ∗ p ↦□ {state' := st, Key' := ks,
+    CreateRevision' := kv.createRev, ModRevision' := kv.modRev, Version' := kv.version, Value' := vs, Lease' :=
+    kv.lease, unknownFields' := uf, sizeCache' := sc}`; after `EtcdPb.kvRoC p (kvCOf kv)`.
+  - `evIs e ev`: before `∃ p q st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ e ↦□ {state' := st, Type' := evType ev, Kv' := p,
+    PrevKv' := q, unknownFields' := uf, sizeCache' := sc} ∗ kvPtrFixed p ev.kv ∗ (match ev.prevKv with none => ⌜q =
+    null⌝ | some pk => kvPtrFixed q pk)`; after `EtcdPb.eventRoC e (evCOf ev)`.
+  - `evRd e ev`: before `∃ p st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ state ↦□ st ∗ Type ↦□ evType ev ∗ Kv ↦□ p ∗
+    unknownFields ↦□ uf ∗ sizeCache ↦□ sc ∗ kvPtrFixed p ev.kv`; after `∃ p, ⌜e ≠ null ∧ p ≠ null⌝ ∗ Type ↦□ evType ev
+    ∗ Kv ↦□ p ∗ kvPtrFixed p ev.kv ∗ pbMsg mvccpb.Event e []`.
+  - Laws re-proved over the new bodies (the only proofs that unfold them): C1's six, `evRd_modRev`, `evOwn_intro`,
+    `evOwn_persist`; new `prevKvIs_optKv` (`prevKvIs q pk = EtcdPb.optKv q (pk.map kvCOf)`) and `evIs_roC` (`evIs e ev
+    ⊣⊢ EtcdPb.eventRoC e (evCOf ev)`). Removed, unused: `evIs_evRd` (its proof would need `eventRoC`'s body),
+    `kv_fields`, `event_fields`. `InvWatchBatch` now imports `mvccpb.PbEventIntro` and `PbKeyValueIntro` (which bring
+    `etcdserverpb.PbPutResponse`'s `optKv`: a layering oddity, mvcc depending on etcdserverpb's proof modules).
+  - Polarity (no spec text changes): posts and invariants that give `evIs`/`evRd`/`kvPtrFixed` no longer give
+    hidden-cell `↦□` facts; they give `pbMsg` and unknown fields `[]`. Pres that take them ask for the same.
+  - The axioms whose meaning moves (`reach4.py mvcc.kvPtrFixed mvcc.evIs mvcc.evRd` on lean `2d50a22eeb`): 22, as
+    DW-PLAN2 §2 lists (`v3rpc.pbWatchResponseT_reg`, send a pre of the stream contract and recv a post;
+    `EtcdServer.rangeStream`, `EtcdServer.leaseTimeToLive`, `Serve_dist`, `NewPeerHandler_dist`, 16 client-op dist
+    axioms, all pres; `etcd_dist.authd.New_user_dist`, a post). Through the new bodies they newly reach
+    `EtcdPb.eventRoC` (18: those reaching `evIs`; the `evRd`-only paths reach `kvRoC` and `pbMsg`),
+    `EtcdPb.kvRoC`/`optKv` (18) and `pbMsg` (1, `pbWatchResponseT_reg`); checked again after C2 with `reach4.py`.
+  - Pending: the old model's recv now claims the received events' and key-values' unknown fields are `[]`; whether
+    that is new trust (a peer of another etcd version sending unknown fields) is for the fresh `axiom` review of
+    `pbWatchResponseT_reg` and `New_user_dist` (Q2/Q3, run by the grpc lead).
+- **Decision.** coordinator-E #81 7432509805 ("D-W: OK, as its own step after F1's fix branch") and 7442947810 (Q1: the
+  direct form over `eventRoC`/`kvRoC`; Q2: OK, recv's claim pending the review's Go evidence; Q3: in-depth reviews of
+  `pbWatchResponseT_reg` and `New_user_dist`, the precondition-only ones (26 at the plan, 20 on lean now) on the shared argument; Q4: the old model may
+  depend on `kvRoC`/`eventRoC`/`optKv`/`pbMsg`).
 ## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
 
 - **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
@@ -18834,6 +18910,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+
+## 2026-12-05 — C2b: the Watch reply models' `send` pins the unknown fields to `[]` at every level (`v3rpc.watchRespMsg`, `v3rpc.watchRespSendU`) (#81 D-W, helper s11w of grpc lead 11; decided, coordinator-E #81 7445198853)
+
+- **Spec.** `v3rpc.watchRespMsg` (`v3rpc/InvWatchStream.lean`, the old trusted Watch reply model's `send`, registered
+  by the axiom `v3rpc.pbWatchResponseT_reg`); `v3rpc.watchRespSendU` (`v3rpc/WatchRespCodec.lean`, the restated,
+  untrusted model's `send`). The models' `recv` (`watchRespRecv`, `watchRespRecvU`) are separate definitions and do
+  not change. The producer laws W1/W1c (`WatchIface.lean`, `WatchIfaceU.lean`) gain the premise `hc.uf = []`.
+- **Defect.** F10 class (coordinator-E #81 7443754981 item 3): after D-W the old model's `send` pinned the events',
+  key-values' and previous key-values' unknown fields (`eventRoC`/`kvRoC` at `uf = []`) but not the reply's own nor
+  its header's (`hdrFull`: five fields); the restated `send` pinned none (`watchRespToW` ignores them). A sender's
+  unknown bytes would then be free, and they override what the client decodes.
+- **Evidence.** Every producer meets the pin: the reply literals of `sendLoop`/`recvLoop` (`unknownFields: nil`, W1's
+  `hu`), their headers from `newResponseHeader` (its post gives `c.uf = []`), the events from mvcc (`evCOf`'s `uf =
+  []`, `evCOf_noUf`). grpc's marshal never writes `unknownFields`, so `↦□ slice.nil` of the reply's own cell stays true.
+- **Change (done, commit "D-W C2b").**
+  - `watchRespMsg l m`: before `⌜l ≠ null⌝ ∗ ∃ h sl ps, Header ↦□ h ∗ hdrFull h m.hdr ∗ WatchId ↦□ … ∗ … ∗ Fragment ↦□
+    … ∗ Events ↦□ sl ∗ sl ↦*□ ps ∗ ⌜ps.length = m.evs.length⌝ ∗ [∗list] mvcc.evIs`; after `⌜l ≠ null⌝ ∗ ∃ h sl ps hc,
+    Header ↦□ h ∗ EtcdPb.hdrRoC h hc ∗ ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗ unknownFields ↦□ slice.nil ∗ WatchId ↦□
+    … ∗ … (the rest unchanged)`. (`watchHdrToM`'s module `WatchWire` now imports `WatchMsgModel` instead of
+    `InvWatchStream`, which imports it: no definition moved.)
+  - `watchRespSendU l m`: the pure part gains `watchRespNoUf c` (new: `c.uf = []`, the header's `uf = []`, every event
+    `evNoUf`: its `uf`, its key-value's and its previous key-value's `= []`).
+  - Both docstrings: `[]`, not `ufWire`, only because watch replies are built locally and never relayed; if a relaying
+    path (e.g. grpcproxy's watch) is ever served, the pin must become `ufWire`.
+  - Direction: `send` is what a sender gives up (a pre of the stream contract's `Send`), so the old model's
+    registration claims less. Reach (`reach4.py v3rpc.watchRespMsg`): `pbWatchResponseT_reg` (send) and, through
+    `watchConnFacts`' `isGrpcStreamsMd (Rep := pbWatchResponse)`, the 16 client-op dist axioms (pres, inside the watcher
+    mutex guard's antecedent) and `New_user_dist` (post); the client only receives replies, so for them too the change
+    is on the senders' side. `watchRespSendU`, `watchRespNoUf`: no axiom reaches them.
+- **Decision.** coordinator-E #81 7445198853 (C2b OK).
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
