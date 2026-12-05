@@ -603,8 +603,6 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               isplitr
               · ipureintro; exact Hsloc
               isplitr
-              · ipureintro; exact fun _ => Henv.authRecords
-              isplitr
               · ipureintro; exact Henv.underQuota
               isplitr
               · ipureintro; exact Henv.disk
@@ -964,8 +962,6 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · iexact Hnet
               isplitr
               · ipureintro; exact Hγn0
-              isplitr
-              · ipureintro; exact Henv.authRecords
               isplitr
               · ipureintro; exact Henv.underQuota
               isplitr
