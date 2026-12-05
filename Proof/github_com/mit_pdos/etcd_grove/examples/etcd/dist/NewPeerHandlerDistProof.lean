@@ -12,8 +12,8 @@ per-request resource `Rs_peer = peerReqRes γn τ ∗ threadTok`, each route's n
 What separates it from replacing the axiom (the hypotheses beyond the callees' own specs):
 * the premise `NewPeerHandler_dist.specG` adds to `NewPeerHandler_dist.spec`: `net.http.godebugHttpmuxgo121 ≠ go!"1"`
   (S4). (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
-  `NewPeerHandler_dist.spec` itself now, coordinator-E #85 7432141209.)
-* `hVer`: `srvPeerServeOk` gives the `/version` route's `etcdhttp.verSrvOk` (h36, `i85-pso`);
+  `NewPeerHandler_dist.spec` itself now, coordinator-E #85 7432141209. h40: the `/version` route's
+  `etcdhttp.verSrvOk` comes from `srvPeerServeOk_ver`, h36's `i85-pso`, no longer a hypothesis `hVer`.)
 * `hLease`: `EtcdServer.LeaseHandler.spec` as on `i85-lease-route/2026-12-05` (its proof rests on
   `leaseHandler.ServeHTTP`'s two `sorry`s).
 The downgrade and `/version` routes are lent at their need under a later (`PeerLend.lean`: the run pool's item is not
@@ -150,9 +150,7 @@ theorem NewPeerHandler_dist.wp_proofG
     (hDg : EtcdServer.DowngradeEnabledHandler.spec (GF := GF) (hG := hG))
     (hMem : etcdhttp.peerMembersHandler.ServeHTTP.spec (GF := GF) (hG := hG) etcdhttp.rcClusterOk)
     (hPro : etcdhttp.peerMemberPromoteHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
-    (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG))
-    (hVer : ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames), srvPeerServeOk (GF := GF) s E ρ ⊢
-      etcdhttp.verSrvOk s) :
+    (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG)) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
   intro hgo _ HL lg s γn id τ on E ρ pa hDd hdir
   have hown : (netRh γn).owner pa = id := by
@@ -169,7 +167,7 @@ theorem NewPeerHandler_dist.wp_proofG
   ihave ⟨%on', #Hrd⟩ := srvPeerServeOk_read s E ρ $$ Hpso
   ihave #Hhkv := srvPeerServeOk_hkv s E ρ $$ Hpso
   ihave ⟨%F, #Hdgs⟩ := srvPeerServeOk_dg s E ρ $$ Hpso
-  ihave #Hvs := hVer s E ρ $$ Hpso
+  ihave #Hvs := srvPeerServeOk_ver s E ρ $$ Hpso
   ihave #Hrd' := Hrd
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%rv, #Hrf⟩

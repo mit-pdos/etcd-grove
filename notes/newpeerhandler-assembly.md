@@ -298,3 +298,13 @@ step), the axiom `versionHandler.specRaft` at `iprop(▷ (srvBemuReader sp ∗ m
 survives) and the proved, unlinked `versionHandler.spec` at `▷ srvBemuReader sp` (for `specRaft_of_spec`);
 `specLater`/`specRaftLater` deleted. `wp_proofG` now takes beyond its callees' specs only the GODEBUG premise and `hVer`
 (h36's `verSrvOk`); `hLease` is the lease route's spec as on `i85-lease-route` (two `sorry`s in its proof).
+
+## 10. `verSrvOk` out of `srvPeerServeOk` (h40, 2026-12-05)
+
+With `i85-pso` merged (`srvPeerServeOk` carries `etcdhttp.verSrvOk s`, law `srvPeerServeOk_ver`; `clusterVersionOk`
+carries `clusterVersionMono`; `memberUpL*` carry `clusterVersionOk s`), `wp_proofG` takes `srvPeerServeOk_ver` in place
+of the hypothesis `hVer`. Beyond its callees' own specs it now takes only S4's GODEBUG premise (`specG`).
+
+Left to replace the axiom: S4's line (`net.http.godebugHttpmuxgo121 ≠ "1"`, discharged at the caller or added to S2);
+the lease route's two `sorry`s (`leaseHandler.ServeHTTP`, `hLease` as on `i85-lease-route`); then the Link
+(`etc/link-lean-first-server.txt` / the dist line's), `tcb-report --check --update`, gates.
