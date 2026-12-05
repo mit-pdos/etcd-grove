@@ -29,7 +29,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDi
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistK
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerCDist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeft
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 
 @[expose] public section
 
@@ -539,11 +539,16 @@ def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp G
 `wal.bootRes`'s: (A) the WAL area fresh (`walAreaFreshK`) and the data directory with leftovers from before
 `wal.Create`, or (B) the WAL area holding `Create`'s blank WAL (`walAreaBlankK`) and the data directory with any
 first start's leftovers; the area's crash token in the keep slot. `wal.bootResK` is an instance
-(`wal.bootResK_bootResLeftK`). -/
+(`wal.bootResK_bootResLeftK`). (B4 S10, 2026-12-04, `notes/etcd-crash-b4.md` §10.1) The data directory with half of
+each claim on its names (`dataAreaLeftK`; was `dataAreaLeft`, the whole claims): the other halves are in the keep slot's
+`.first false` row (`dataKeepF`), in a shape every crash keeps as a first start's leftovers. (B4 S17, 2026-12-04, WN-1
+Q4) Or (C) the WAL area holding a blank WAL whose name may not be durable (`walAreaUnnamedK`) and the data directory
+with leftovers from before `wal.Create`. -/
 def wal.bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
-    ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' false) ∨
-     (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeft cfg.DataDir' true)))
+    ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false) ∨
+     (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' true) ∨
+     (walAreaUnnamedK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false)))
 
 /-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
 at `.restart false false` in its own form (raft's durable state `raftState … S` and the vacancy's crash token, until
@@ -632,6 +637,7 @@ theorem wal.bootResK_bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.Server
   · ipureintro; exact hw
   ileft
   iframe Hw
+  iapply dataAreaLeft_K
   iapply dataAreaFresh_left $$ Hd
 
 /-- **`specG_dist` is an instance of the dist fresh arm** (`NewServer.specCanon_GAtA`'s proof): the unconditional

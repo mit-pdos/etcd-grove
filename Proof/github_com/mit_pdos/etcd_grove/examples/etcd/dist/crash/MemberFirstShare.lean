@@ -12,7 +12,7 @@ bound up to `etcdSteps` (`clusterStartDCC`'s `Hrb`): `clusterStartDCC`'s `hFirst
   `c.cok id`, `c.rev id`, `c.reg id`), the index the store's log name by `xsOf_at` (the prefixes distinct, `Hd`);
 * `memberFirst`'s `wal.bootRes`: the member's areas fresh, `walAreasFresh_boot` over the machine's file start
   resources (`fsStartResG`, the body of `wp_walAreas` as an update) at its data directory (`ServerStart`);
-* `memberDistFacts`: the share's address facts. The share's `memberNamesShare` is dropped (the law's note).
+* `memberDistFacts`: the share's address facts (B4 S8: and the slice's `nodeBootG`). The share's `memberNamesShare` is dropped (the law's note).
 
 A linking module (`etc/tier-linking.txt`): the law is stated in the linking module `MemberCrashBoot`.
 -/
@@ -51,7 +51,7 @@ theorem walAreas_upd [GoGlobalContext] [go.BasicIntoValInj] {GF : BundledGFuncto
     (hrb : ReceiptBoundLe GF (2 ^ 62)) :
     ⊢ Fs.osInv (L := hG.goose_localGS) -∗
       Fs.osShared (L := hG.goose_localGS) st.fs.roots (st.fs.treeDur, []) ={⊤}=∗
-      [∗list] d ∈ Ds, memberAreasFresh (GF := GF) d := by
+      [∗list] d ∈ Ds, memberAreasFresh0 (GF := GF) d := by
   have hR : Fs.RootsOk st.fs.roots := hfs.2.2.2.1
   have htw : Fs.TreeWf st.fs.roots st.fs.treeDur := hfs.2.2.2.2.1
   iintro #Hinv Ht
@@ -132,10 +132,21 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
       rw [List.mem_singleton.1 hdd]
       exact dirFits_srvWalDirOf_memberDataDir m.name hnl) hrb) $$ Hos Htree with Hareas
   icases BigSepL.bigSepL_cons.1 $$ Hareas with ⟨Hwa, -⟩
-  ihave Hboot := wal.bootRes_intro (GF := etcdDistGF) (memberCfgD d i) (memberDataDir m.name)
-    (by simp only [memberCfgD, memberDirCfg, hgetD]) (by simp only [memberCfgD, memberDirCfg, hgetD]) $$ Hwa
+  -- (B4 S10) the areas settled: `wal.bootRes0`
+  ihave Hboot : wal.bootRes0 (GF := etcdDistGF) (memberCfgD d i) $$ [Hwa]
+  · iunfold wal.bootRes0
+    have hdd : (memberCfgD d i).DataDir' = memberDataDir m.name := by simp only [memberCfgD, memberDirCfg, hgetD]
+    have hww : (memberCfgD d i).DedicatedWALDir' = srvWalDirOf (memberCfgD d i).DataDir' := by
+      simp only [memberCfgD, memberDirCfg, hgetD]
+    rw [hdd]; rw [hdd] at hww
+    isplitr
+    · ipureintro; exact hww
+    iexact Hwa
   imodintro
   simp only [memberClD, memberClOf, memberIdD, clusterFactsOf, memberSliceOf]
+  -- (B4 S8) the node's boot token, copied out of the slice for `memberDistFacts`
+  iunfold etcdstart.memberSlice at Hslice
+  icases Hslice with ⟨⟨Hp, Hkf, ⟨#Hnbg, Hrs, Hv⟩, Hsd⟩, Hw, Hst, Ht⟩
   isplitr []
   isplitr [Hgs]
   · isplitl []
@@ -145,15 +156,18 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
     unfold memberFirst
     iexists xsOf d.ids c.idx (idPfxOf (W16 (uint.Z (d.ids.getD i (W64 0))))), c.idx (d.ids.getD i (W64 0)),
       c.cok (d.ids.getD i (W64 0)), c.rev (d.ids.getD i (W64 0)), c.reg (d.ids.getD i (W64 0))
-    isplitr [Hslice Hboot]
+    isplitr [Hp Hkf Hrs Hv Hsd Hw Hst Ht Hboot]
     · ipureintro; exact Hx
-    isplitl [Hslice]
-    · iexact Hslice
+    isplitl [Hp Hkf Hrs Hv Hsd Hw Hst Ht]
+    · iunfold etcdstart.memberSlice
+      iframe Hp Hkf Hnbg Hrs Hv Hsd Hw Hst Ht
     · iexact Hboot
   · iexact Hgs
   · isplitl []
     · iexact Hpeers
+    isplitl []
     · iexact Haddr
+    · iexact Hnbg
 
 end crash
 

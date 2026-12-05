@@ -758,7 +758,7 @@ directory below it, `snapDirOf dd` the path `dd/member/snap`, and its index file
 def memberKeepR (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB : SrvKN GF → IProp GF) : IProp GF :=
   iprop(∃ k : SrvKN GF,
-    ⌜srvKNOk C.γ id cfg.DataDir' k ∧ kvCongr k.ρo.rd.kv C.γk⌝ ∗
+    ⌜srvKNOk C.γ id cfg.DataDir' k ∧ etcd_dist.memberNmOk C.γk k.ρo⌝ ∗
     etcdstart.memberRestartFacts k.γ k.ρo id ∗ srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗
     srvSnapKeepK k cfg.DataDir' ∗ osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ KeepB k)
 

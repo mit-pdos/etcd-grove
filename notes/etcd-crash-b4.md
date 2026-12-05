@@ -4,7 +4,423 @@ Agent B4-1 of etcd-grove-03. Branch `etcd-crash-b4/2026-12-04` (off GitHub lean 
 Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/etcd`); paths below are under its
 `server/`. `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`.
 
-## START HERE (S7, agent B4-S7, 2026-12-04; S6 below, §7 the data row, §8 what `n = false` needs, §9 S7's finding)
+## START HERE (S27, agent B4-S27, 2026-12-04; S26 below) — GREEN
+
+- **Theorem A builds with no `sorry`.** S26's `MemberFirstF0.lean` built at the first targeted build (the `nodeCrash`
+  `CrashGS` fix held; `idPfxInv_crash`, the allocs, `memberSliceK`, A's call all elaborated unchanged). One fix:
+  `DataLeftCrash.namesOf_except_cur` duplicated `WalAreas.namesOf_except_cur` (same statement) and the two met in
+  `EtcdBootCOff`'s imports; DataLeftCrash's copy is now `private`.
+- **A's hypotheses now:** `hb` (receipt bound), `hF0e : ∀ π boot c i, memberFirstCrashF0e.law …` (backend-open
+  case, named law, unproved), `hNT : ∀ L, walNotTornBoot.law` (internal WT-1), `hR`, `hNS`, `hServe`, `hCrashC`.
+  `hF0` is derived (`memberFirstCrashF0_law_holds`, `hwd` by `rfl`, `hrb62` from `hb`).
+- **Packet §3 entry written** (`hF0` → `hF0e` + `hNT`, before/after).
+- **Build:** full remote build 20261204-182335-1526400 green; `tcb-report --check` 331/0/74; `tier-check --check` ok.
+- **Next (coordinator):** `hF0e` waits on the crash-aware first `NewServer` (S25); `hNT` on WT-1; then `hR`.
+
+## START HERE (S26, agent B4-S26, 2026-12-04; S25 below) — superseded by S27 (green)
+
+- **Coordinator's decision applied:** F0 split by `e`. New `P/MemberFirstF0.lean` (defs tier): `memberKeepF0e`
+  (`memberKeepF0` at `.first false s true`), the named law `memberFirstCrashF0e.law` (the backend-open case, deferred
+  to the crash-aware first `NewServer`), and `memberFirstCrashF0_law_holds` (`e = true` → `hF0e`; `e = false`
+  proved: `memberAreas_crashLeft`, `nodeCrash`, `idPfxInv_crash`, `newServerNames_alloc` + reg map,
+  `idIncarnation_alloc` at `γs.slog`, slot's raftState/γd map, `memberSlotIds`' nodeBootG/idPfxOk/idPfxInv →
+  `memberFirstL` at `L'`). Hypotheses: `hQ`, `hwd : cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'`,
+  `hNT : ∀ L', walNotTornBoot.law`, `hrb : ReceiptBoundLe GF (2^62)`, `hF0e`.
+- **Theorem A (`EtcdBootCOff.lean`):** `hF0` replaced by `hF0e` (`memberFirstCrashF0e.law`) and a new `hNT`
+  (`∀ L, walNotTornBoot.law`, no `π`); `hwd` by `rfl`, `hrb62` from `hb`. Packet §3 entry for `hF0e`/`hNT`: NOT written.
+- **Build state:** targeted builds of `EtcdBootCOff` on fk-lean1: the `memberAreas_crashLeft` step now elaborates
+  (fix: destructure `h`, `Sf = ext` by `HasExt.sem_eq`, as `MemberBoot.lean`); last red error was `nodeCrash`'s
+  `crashed` instance (line ~120). Fix in the working tree (`letI : CrashGS GF := <old L>.goose_crashGS`), committed
+  UNBUILT. Steps after it (idPfxInv_crash, allocs, `memberSliceK` framing, A's call) never yet elaborated.
+- **Next:** targeted build of `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.EtcdBootCOff`; fix the
+  rest; then full remote build, `tcb-report --check` (expect 331/0/74: no new axiom/sorry — `hF0e`, `hNT` are
+  hypotheses), `tier-check --check`; packet §3 entry; STATUS line. Last green full build: S25's (20261204-180442-1520822).
+
+## START HERE (S25, agent B4-S25, 2026-12-04; S24 below)
+
+- **Task 1 done:** S24's `memberBackendF.law` (+ `_KeepB`/`_KeepBc`, `_hBF` in `EtcdBootCOff`) built green unchanged
+  (targeted build of b8ef63bac9, fk-lean1 17:59).
+- **Task 2 (the `blank = false`, `e = true` db bound) HARD STOP, false in Lean.** The tie "every datum of
+  `cmtInvKc`'s body is the empty or meta-only image while `blank = false`" contradicts the payload: each datum `D` of
+  the body has `srvKB k`, so `bkImgAny γ ρ D` (`bkPayload`), and **no image is empty or meta-only**:
+  `bkImgAny_not_fresh` (`BackendImage.lean`, proved, built green 18:03): `bkRestAtL` fixes every rest bucket to the
+  model's (`bkRestAtL_other`), and the model keeps `restBootBk`'s `members` bucket (`restModel_isSome`), absent from
+  `∅` and `{meta ↦ ∅}`. Consequence: the crash-mode backend's open (`newBackend.lean`: `KB D D` at the opened file's
+  `D`, `NewAlloc.lean:553`) at `KB = srvKB` needs the open's data to be an image, which a first start's data is not
+  until `NewServer`'s constructors commit the rest buckets, after `wal.Create` (GQ-1). So `.first false false true`
+  (`Kb k` = `KeepB` at `srvKB`, Go's backend open is before `Create`) is a row `hNS` cannot establish; F0 must not use
+  its vacuity. Options for the coordinator: (a) a first-start payload `srvKBF k Dl Dn := srvKB k Dl Dn ∨ (a ghost
+  pre-image flag ∗ ⌜Dl, Dn ∈ {∅, meta-only, …}⌝)` with the flag flipped once the constructors' commit makes an image
+  (its `kbStepI`'s certificate `IC` must then say what commits before the flip write: a server certificate, not
+  defined yet; and the window `Create` → constructors' commit holds non-image data at `blank = true`); or (b) move
+  `e`'s flip (the slot's `KeepB`) after the first image commit and keep the open backend's crash record in the
+  `e = false` row (`dbKeepF`) until then, which needs the backend's open in crash mode without `srvKB`.
+- **Task 3 done:** packet §3 (`notes/etcd-restart-axioms-packet.md`, end of §3): `dataSubRow`; the row's WAL pure
+  facts; `memberBackendF.law` with the open bound above.
+- **Not started:** F0 at `e = false`. **Green:** full build of 9828a45acb = 20261204-180442-1520822 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74; `tier-check --check` ok (204 known).
+
+## START HERE (S24, agent B4-S24, 2026-12-04; S23 below)
+
+- **Task 3 (done; targeted build of c2c855e231 GREEN on fk-lean1, 17:55):** the slot's `.first false` row (`SrvKeep.lean`)
+  now holds `h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir ∧ (h.r, h.jr) ∈ h.R`.
+  The root membership had no source in `walAreaFreshA`: `memberAreasLeft0`/`memberAreasFresh0` (`BootLeftS.lean`) now
+  carry `⌜(a.r, a.jr) ∈ a.R⌝` (from `etcdWalAreas`' `hrj`, `WalAreas.lean`; re-given by `memberAreas_crashLeft` from its
+  `hr`); `wal_bootResLeftD_splitK` gives the five facts. `memberSlotIds` already had snapLoc/idPfxOk/idPfxInv/nodeBootG.
+- **Task 1 (done, same build):** `dataSubRow e q ms` (`SrvKeep.lean`): `dataSubClaims` at `e = false`; at `e = true` the
+  `js` claim is `.except ["db"]`. `dataKeepF` uses it; `e = false` sites rewrite with `dataSubRow_false`. Packet §3
+  entry still to write (statement of `hNS`'s obligation at `.first false _ true` changed).
+- **Task 2 (written, NOT BUILT, WIP commit):** `bkImage.memberBackendF.law KeepB` (`BackendImage.lean`, after
+  `memberBackend.law`): `KeepB L k ∗ crashed ∗ crashRest [] false ⊢ ∃ i0 D', ⌜V'.now.entry k.J "db" = file i0⌝ ∗
+  crashRest [i0] false ∗ fileHoldsMDur (L') i0 D' ∗ osSharedInv (L) k.h.R ∗ ∃ h, osNames (L) k.J (.only ["db"]) 1 h`;
+  proofs `memberBackendF_law_KeepB`/`_KeepBc` (`BackendKeep.lean`, copies of the first phases); new unused hypothesis
+  `_hBF` of `memberFirstCrashF_law_holds`, passed in `EtcdBootCOff.lean`. Next: targeted build of `EtcdBootCOff`.
+- **Decision 2's `k.Dn` bound looks false in Lean:** `KeepB`'s crash gives `D' ∈ {Dl, Dn}` of `cmtInvKc`'s own body,
+  unrelated to `k.Dn`, so a row bound on `k.Dn` does not bound `D'` (for `dbLeft`'s `blank = false` arm). Also check in
+  Go whether the backend gets buckets (membership) committed before `wal.Create` (would make `dbLeft`'s ∅/meta-only
+  arm false of Go). For the coordinator.
+- **Not started:** F0 at `e = false`; no full build, no tcb/tier check this session. Last full build: S23's.
+
+## START HERE (S23, agent B4-S23, 2026-12-04; S22 below)
+
+- **Built (targeted, fk-lean1 pin 8ca9):** `memberAreas_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
+  `srvWalKeep h`, `walNoSaveF h blank`, `dataKeepF h dd blank false` (at `L`), `crashed`, `osInv` at `L'` and the crash
+  rest at `[] false`: `memberAreasLeft0 dd` at `L'` (the WAL's three arms, each `⌜blank = …⌝` substituted into the
+  data's `dataAreaLeftA0`), the WAL root's other names, `osSharedInv`/`osAboveInv` at `L'`, the call permissions of
+  every root but `h.r` and `dd`, `⌜TreeWf ∧ V'.2 = []⌝`, the crash rest at `D1 true`. The old shared mode is read off
+  `srvWalKeep`. Hypotheses still to source in F0: `hp` (`h.dir = srvWalDirOf dd ∧ InArea h.r h.dir "wal" ∧
+  cleanAbsPath h.r ∧ h.Sio.path h.dir`), `hr : (h.r, h.jr) ∈ h.R`, `hrb`, `henc`, `walNotTornBoot.law`.
+- **Task 2 (`e = true` db) HARD STOP, design step false in Lean:**
+  (1) **The `.first false _ true` row is unsatisfiable once `member/snap` exists.** The slot holds `Kb k`
+  (`KeepB`'s `srvDbName k`: `osNames k.J (.only ["db"]) 1`) beside `dataKeepF h dd blank true`'s
+  `dataSubClaims ½ ms` (`osNames js (.except []) ½ hs`); with `k.h = h`, `k.J` is `dd/member/snap` = `js`, and two
+  claims on different keys of one directory sharing a name give `False` (`osNames_disj`, `wal/CreatePre.lean:169`).
+  The callee (`hNS`) can never establish the row; F0 must not use the vacuity. Proposed fix (internal defs, class
+  (a)): at `e = true` `dataSubClaims` claims `js`'s names `.except ["db"]` (the backend's `srvDbName` holds `db`).
+  (2) **`memberBackend.law` cannot give `dbLeft i true`:** F0.law has `KeepB` abstract, and the law exposes the file
+  only through phase 2, which needs `memberDurOut` (raft's durable outputs: absent at `n = false`) and returns a
+  path-based `backend.fileHolds` inside `memberImageRowsR`. `memberBackend_law_KeepB`'s first phase does reach
+  `bbolt.fileHoldsMDurC` at `L'` at some `D'` (`BackendKeep.lean` ~l.330). Proposed: a proved first-start law
+  `memberBackendF.law` (KeepB L k ∗ crashed ∗ crash rest ⊢ ∃ i0 D', entry ∗ crash rest `[i0]` ∗ `fileHoldsMDur` at
+  `L'` ∗ the `db` name back), proved for `KeepB`/`KeepBc` from that first phase, a new hypothesis of
+  `memberFirstCrashF_law_holds`. Then a data variant whose `dataLeft0_crash` takes `db` from it, and the WAL lemma
+  with `D = [i0]` (needs `i0` not under the WAL area). `blank = false` at `e = true` needs the row's `k.Dn` bound
+  (∅ or meta-only, §3.4 table), not in the slot. Awaiting the coordinator.
+- **Task 3 (F0) not started:** besides (1)-(2), the slot's `.first false` row lacks `hp`/`hr` above (the WAL area's
+  pure facts at allocation: `walAreaFreshA` has them, `srvKeepFirst_alloc` drops them), as it lacks §3.4's `snapLoc`,
+  `idPfxOk`/`idPfxInv`, `nodeBootG` (S8 added `memberSlotIds`; check which remain). Next: add those pure facts to
+  the row (internal), then F0 at `e = false` from `memberAreas_crashLeft` + `memberFirstL`'s slice rebuild.
+- **Green:** full build of 5e73f1accc = 20261204-173830-1515360 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74; `tier-check --check` ok (204 known).
+
+## START HERE (S22, agent B4-S22, 2026-12-04; S21 below)
+
+- **Built (targeted, fk-lean1 pin 8ca9):** `memberData_crashLeft` (`P/MemberWalBoot.lean`, no sorry): from the slot's
+  `dataKeepF h dd blank false` (at `L`), `osSharedInv` at `L` and what `memberWal_crashLeft` gives back (osInv,
+  osSharedInv, osAboveInv at `L'`, the perms map without the area's root, the `bootRest` claims, the crash rest at
+  `D' ++ D`, `hfs` with `∀ i ∈ D' ++ D, InAreaDir`): `dataAreaLeftA0 {h.toWalA with W := W'} dd blank` (settled;
+  `dataAreaLeftA0_A` gives `dataAreaLeftA`), the perms map without `dd`, crash rest at `D1 ++ (D' ++ D)`. Same `blank`
+  as the WAL row; `memberWal_crashLeft`'s arms each fix `blank` as `memberAreasLeft` pairs them, so they combine.
+- **New `etcdserver/DataLeftCrash.lean`** (defs): `dataLeft0_crash` (the core: `crashRest_region'` on `dataCl`'s
+  halves → `K` → `dataLeftH`; new claims from `bootRest` via `mem_bootRest_desc`; `.touch` files by `touch_crash`;
+  `db` by `dbKeepF_crash`), `crashRest_take_bare` (a new-generation file from the crash rest without old resources:
+  a projection of `crashRest`, no trust), tree facts (`tDesc_of_taken`, `tDesc_two_roots`, `not_inAreaDir_desc`,
+  `roots_snd_inj`), `permRest_take`.
+- **Only `e = false`:** at `e = true` the `db` file is the backend keep's (T10's `memberBackend.law`), not the row's;
+  a variant taking `dbLeft` from it is still to write.
+- **Green:** full build of the Lean at eeda32937d = 20261204-172721-1511864 (fk-lean1, pin 8ca9);
+  `tcb-report --check` 331/0/74 matches; `tier-check --check` ok (204 known).
+- **Next:** `memberAreas_crashLeft` (combine `memberWal_crashLeft` and `memberData_crashLeft` into `memberAreasLeft0`
+  at `L'`, per case of the WAL's three arms, the arm's `⌜blank = …⌝` rewriting the data's); then the `e = true` db,
+  then F0.
+
+## START HERE (S21, agent B4-S21, 2026-12-04; S20 below)
+
+- **Green.** Full build of 5914b30e5b = 20261204-165424-1476239 (fk-lean1, pin 8ca9); `tcb-report --check` 331/0/74
+  matches; `tier-check --check` ok (204 known). Targeted build (WalNoSaveCrash, MemberSlotAlloc, MemberWalBoot) green.
+- **S20's two errors fixed:** `walDir_callKey` uses `IsUnder` (namespace `Perennial`, `GooseLang/Ext/Fs/Paths.lean`);
+  `walHistH_genEq` (`storage/WalRecsHBlank.lean`) now `omit hG sem in` (the section's `go.Semantics` is over `hG`'s
+  local context, which an explicit `⟨G, L⟩` cannot supply), so `walNoSaveF_gen`'s `rw` elaborates.
+- **`memberWal_crashLeft` built** (`P/MemberWalBoot.lean`, no sorry, no change needed): the WAL area at a first start's
+  crash in `wal.bootResLeftD`'s three-case form at the new generation `etcd_dist.atCtx L'`, with `walNotTornBoot.law`
+  a hypothesis. Its consumer (F0's `memberFirstCrashF0.law`) not yet written.
+- **Next:** F0's data half (`dataLeftH` via `crashRest_region'` and `RegionCrashed`'s `valAfter`, the claims from
+  `bootRest`, `namesOf_nil_settled`) and the db row (`dbKeepF_crash`); then F0 composed from `memberWal_crashLeft`.
+
+## START HERE (S20, agent B4-S20, 2026-12-04; S19 below)
+## START HERE (S19, agent B4-S19, 2026-12-04; S18 below)
+
+- **Done, targeted builds green (fk-lean1, pin 8ca9; no full build, coordinator: past budget):**
+  - `WalFs.walNamed_crash_keep` (`storage/wal/Crash.lean`): `walCrashWal W W' -∗ walDiskAtI W dir i d -∗ walNamed W
+    dir i -∗` both back `∗ walNamed W' dir 0` (`walCrash` drops only an unnamed WAL and keeps `named`).
+  - `walHistH_crash_blank` (`storage/WalRecsHBlank.lean`): its present case also gives `walNamed (W := W') h.dir 0`.
+  - `memberFirst_walCrash`: the blank arm now `⌜blank = true⌝ ∗ walNamed (W := W') h.dir 0` (was the old
+    generation's `∃ i, walNamed (W := h.W) h.dir i`). Built at 9024250f31.
+  - `memberWalArea_left` (`etcdserver/WalNoSaveCrash.lean`, hypothesis `walNotTornBoot.law`, `hkey`: the WAL dir's call
+    key is the root's): crash view ∗ row ∗ area pieces at `W'` (walAreaOk, dirDurable r, osPathS r 1, walAreaRes,
+    callPerm r 1, unlocked and crash tokens) ⊢ `walAreaFreshA ∨ (⌜blank = true⌝ ∗ walAreaBlankA) ∨ (⌜blank = false⌝ ∗
+    walAreaUnnamedA)` at `{ h.toWalA with W := W' }`.
+  - `memberCrash.memberWal_crashBoot` (new `P/MemberWalBoot.lean`, imported by nothing yet): `memberWal_crash` keeping
+    the area: `walInv_crash` → `crashRest_treeS'` → `walBootCrash` (`bootFo_of` from the crash's facts). Gives W', the
+    crash view, both tokens, walAreaOk/walAreaRes at `W'`, the root's other-names claim, `bootRest` claims, the new
+    `osSharedInv`/`osAboveInv`/`osCallPerms`, `crashRest … true`. Premises: `(h.r, h.jr) ∈ h.R`,
+    `ReceiptBoundLe GF (2^62)`, `walSrvMr.encState` bound (`henc`), the new generation's `osInv`.
+  Builds of 25a53f433c green: WalNoSaveCrash, MemberWalBoot.
+- **Not run:** full build, `tcb-report --check` (expect 331/0/74: nothing trusted, no axiom/sorry/opaque), tier-check
+  (MemberWalBoot is defs-tier: it imports MemberCrash and BootCrash only).
+- **Next (to finish `memberWal_crashBoot` → `memberWalArea_left`):** at the use site, get `dirDurable (W := W') h.r`
+  (`dirDurable_crash_keep` from an old `dirDurable`: find its source, maybe `walAreaOk`/`walStart`), `osPathS h.R h.r 1
+  h.jr` at L' (`osPathS_root`), `callPerm r 1` from `osCallPerms` (as `osCallPerms_two` in MemberBoot), `hkey`
+  (`walArea_callKey_dir`), and discharge `hrb`/`henc`. Then F0's data half (`dataLeftH`, `crashRest_region'`,
+  `namesOf_nil_settled`) and the `db` row (`dbKeepF_crash`).
+- **Pairing gap (check before wiring):** `memberAreasLeft` pairs a fresh WAL area with `dataAreaLeftA _ _ false`, but
+  `walNoSaveF`'s `o = none` arm leaves `blank` free: after `Discard` (WAL renamed away) the row may have `blank = true`,
+  so the new generation has a fresh WAL area with `dataLeft _ true` leftovers. Needs either the row to say `blank =
+  false` (or `db` removed) when the WAL is absent, or a lemma `dataLeft h true` with `db` gone ⊢ `dataLeft h false`.
+
+## START HERE (S18, agent B4-S18, 2026-12-04; S17 below)
+
+- **Green.** (aa93e9e9e2: bootstrapDist rebuilt green after the docstring edit.) Targeted build of bfee4e2148 (MemberSlotAlloc, MemberCrashBoot, WalNoSaveCrash) green, no fix needed.
+  Full build of af7fadb222 = build 20261204-161847-1459998 (fk-lean1, pin 8ca9) green; `tcb-report --check` 331/0/74
+  matches; `tier-check --check` ok (204 known); `dist-axiom-diff --check` ok (25 compared, 3 nosource).
+- **Packet §3:** row "Case (C), a blank WAL whose name may not be durable": `wal.bootResLeftK` before/after,
+  `walNoSaveF`'s left arm before/after, the proved lemmas touched, why.
+- **Review merged** (`b4-axiom-review/2026-12-04`: `notes/axiom-review/b4-bootstrap-dist-three-case.md`, SOUND WITH
+  CAVEATS; README index row). Caveat 3 applied: `bootstrap.wp_proof_dist`'s docstring (trusted, docstring only, own
+  commit d8bfaab779) also names `renameWAL`'s `OpenDir` failure after the rename (`wal.go:376-379`, WAL left at
+  `dir`) besides `cleanupWAL`. Recorded in `notes/etcd-crash-b4-trusted.md` §2 and the `notes/audit.md` row (Go tests
+  of Upamanyu's condition 1 still pending). Caveats 1-2 are shared with (A)/(B): `NoIoErr`; #85 needs an `Unsaved`
+  no-error form (spec gap of `wal.Unsaved.spec`, not an axiom defect).
+- Next (unchanged): the old→new-generation `walNamed` transfer (`walCrash` keeps `named`; the row now carries the old
+  generation's `walNamed`), `memberWal_crashBoot`, F0's data half.
+
+## START HERE (S17, agent B4-S17, 2026-12-04; S16 below)
+
+- **Trusted, own commit 0cc28fbe2d** (Frans 2026-12-04; Upamanyu #50 7416967665, conditional: Go tests and a fresh
+  axiom review by other agents): `walAreaUnnamedA` (`walAreaBlankA`'s text, `walFilesR`'s parts but `walNamed`) and a
+  third disjunct of `memberAreasLeft`, `walAreaUnnamedA ∗ dataAreaLeftA a d false`; `bootstrap.wp_proof_dist`'s
+  docstring sentence (a widening of the 2026-12-04 text, interim until #85); `notes/audit.md` row; exact before/after
+  in `notes/etcd-crash-b4-trusted.md` §2; `dist-axiom-diff --check` ok (allow line notes the case). Targeted build
+  (BootLeftS, bootstrapDist, BootDist) green.
+- **Internal (class (a)), WIP:** `walNoSaveF`'s left arm: `∀ d, o = some d → walNoSaveD d` ∗ (`o = none` ∨ `blank =
+  true ∗ walNamed h.dir i` ∨ `blank = false`, the unnamed arm); `walAreaUnnamedK` (BootLeft) and case (C) of
+  `wal.bootResLeftK` (hNS's fresh Pre) and of `memberAreasLeft0`; `walFilesR_splitK` also gives `walNamed`;
+  `walHistH_named`; `memberFirst_walCrash` now: absent ∨ a `walNoSaveD` WAL ∗ (`blank = true ∗ ∃ i, walNamed (old W)
+  h.dir i` ∨ `blank = false`); `walAreaUnnamedA_intro`; `walNotTornBoot.law`'s text unchanged (over `walNoSaveF`, so it
+  covers the new arm; docstring says so). `cleanupWAL`'s `wal.broken.*` IS covered by `walAreaRes` (every `nm.<sfx>`,
+  `BrokenSlot`).
+- **Build:** targeted build of 734535912b: WalNoSaveCrash green; MemberSlotAlloc failed at :284 (case (B) `iright` →
+  `iright; ileft`), fixed in the last commit, **not rebuilt** (budget). First: rebuild MemberSlotAlloc + MemberCrashBoot,
+  then a full build, `tcb-report --check` (expect 331/0/74: the new definitions are not axioms/sorry/opaque),
+  `tier-check --check`. Packet §3 before/after for `wal.bootResLeftK` (hNS fresh Pre) not yet written.
+- Next (unchanged): the old→new-generation `walNamed` transfer (`walCrash` keeps `named`; the row now carries the old
+  generation's `walNamed`), `memberWal_crashBoot`, F0's data half.
+
+## START HERE (S16, agent B4-S16, 2026-12-04; S15 below)
+
+- **Built green (targeted, fk-lean1):** `WalRecsHBlank`, `WalNoSaveCrash`, `MemberSlotAlloc`; full build of 6763593cd5 green (20261204-135601-1450554); `tcb-report --check` 331/0/74, `tier-check --check` ok (204).
+- **Task 1 done:** `walHistH_crash_blank`, `memberFirst_walCrash` (now: absent ∨ `blank = true` ∗ a WAL at inc 0 with
+  `walNoSaveD`), no sorry.
+- **Gap 2 done (packet §3 entry "The slot's WAL row carries a blank WAL's facts"):** `walNoSaveD d` (H = [], cut 0,
+  `walMetaEnc id cid` metadata, sized) in `walNoSaveF`'s left arm (was `walBlank`), the right arm also says `h.md =
+  walMetaEnc id cid`; `walFilesR_splitK` gives `cut = 0`; `wal_bootResLeftD_splitK` (B) establishes it.
+- **Gap 3 recorded as hypothesis** `walNotTornBoot.law` (WalNoSaveCrash; packet §3, OPEN internal obligation, WT-1
+  route (1) later): `walCrashWal h.W W' ∗ walNoSaveF h blank ⊢ (both back) ∗ □ (walTornI (W := W') h.dir 0 -∗ False)`
+  (apply before `memberFirst_walCrash`: the WAL crash lemmas consume the crash view).
+- **Gap 1, last step proved:** `walAreaFreshA_intro`, `walAreaBlankA_intro` (+ `walFilesFactsC_noSave`,
+  `walAbsentI_walAbsent`): the area at `W'` from its pieces. **Not done:** the `walBootCrash` composition
+  (`walInv_crash` keeping `walStart`/boot files/tokens, the claims from `crashRest_treeS'`, `bootFo_of`), the data half.
+- **HARD STOP (design step false in Lean), for the coordinator:** `walAreaBlankA_intro` needs `walNamed (W := W')
+  h.dir 0`, which has **no source** when the WAL survived a crash in `Create`'s window between its rename and the
+  parent's fsync: AbsDisk's trusted `walCrash` keeps `named = false` (`Impl.lean:197-203`; `walDurFresh` has `named :=
+  false`), and only a write-mode `ReadAll`'s `"WalNamed"` step sets it. The row cannot exclude it (`hNS`'s callee
+  passes through that state), and `walAreaFreshA` needs `walAbsent`. So F0's case (B) is unprovable for that state
+  under the trusted `walAreaBlankA` (its `walFilesR` has `walNamed`). Options: (a) `walAreaBlankA` with a
+  `walFilesR` variant without `walNamed` (trusted change; Go: `bootstrap` on a blank WAL `Discard`s it, a rename that
+  needs no durable name; check the specDist proof's uses of `walNamed`); (b) a crash-boot naming step in AbsDisk
+  (trusted semantics change: a name visible after a kill is in the page cache only, a power loss may revert it, so
+  likely false); (c) F0 gives the restart image there (no). Decide before the composition.
+- Next: the decision on named; then `memberWal_crashBoot` (walInv_crash → walBootCrash, keeping the area), F0's data
+  half (S13's plan), `memberFirstL`'s rebuild. A's hypotheses unchanged (`hF0`, `hR`, `hNS`, `hServe`, `hCrashC`).
+
+### S15 (agent B4-S15, 2026-12-04)
+
+- **Full remote build of aa1a752aa0 green** (fk-lean1, 68799 jobs, report 20261204-133035-1442197): S14's DbKeep
+  wiring builds everywhere (the `--leaves` of the files changed since c272034fe8 were nearly the whole tree, so the
+  full build is the check). `tier-check --check` ok (204 known). `tcb-report --check` **not run** (coordinator: past
+  budget; expect 331/0/74, nothing trusted changed since S13's check).
+- **F0 WAL half: unbuilt draft, b1e3d6c00d** (started before the coordinator's stop; extend only once it is told to
+  resume): `storage/WalRecsHBlank.lean` `walHistH_crash_blank` (walHistH h [] true across walCrashWal: absent, or
+  the WAL at inc 0 with H = [], cut 0, h.md, sized), and `etcdserver/WalNoSaveCrash.lean` `memberFirst_walCrash`
+  (walNoSaveF's arms → absent ∨ blank image ∨ the empty history). Both imported by nothing: build target
+  `Proof.go_etcd_io.etcd.server.v3.etcdserver.WalNoSaveCrash` first; revert if it can't be fixed cheaply.
+- **Gaps found reaching `wal.bootResLeftD`'s WAL area (possible hard stop, for the coordinator):** (1) the area at
+  `W'` needs `walBootCrash` (`BootCrash.lean`, used by nothing yet) over `crashRest_treeS'`'s claims; (2) case (B)'s
+  `walFilesR` needs facts `walNoSaveF`'s left arm lacks (metadata `walMetaEnc id cid`, `sized`, `H = []`), an
+  internal strengthening of the row (and of whatever establishes it); (3) **`walFilesR`'s
+  `□ (walTornI dir 0 -∗ False)` has no source at a new generation**: the torn authority is inside `walInv`, and
+  `walTornRes_insert` (ValidSnapshotEntries' pin) may add `(dir, 0)` later, so a plain persistent wand is not
+  provable without a new WAL ghost fact; the trusted `walAreaBlankA` asks for it. Decide before more F0 work.
+
+## S14 (agent B4-S14, 2026-12-04)
+
+- **`DbKeep.lean` builds, no sorry** (47fea6b9ac; fixes: `durSt` projections in `csStartRes`; `boltImageRcpt`'s
+  persistence needs `go.Semantics` at `L`; `dbKeepF_alloc` now `-∗ |={E}=>`: `|==>` in a statement is not a
+  modality for `imod`).
+- **Wired (6fc5865708; packet §3 entry "The `db` file in the first start's slot"):** `snapLeftK` (BootLeftS:
+  `snapLeft` without `dbLeft`), `memberLeftK` uses it (so `wal.bootResLeftK`, `hNS`'s fresh `Pre`, changes; trusted
+  `wal.bootResLeftD` unchanged); `SrvKeep.dataDbRow e ms n blank`, `dataKeepF h dd blank e`, `srvKeepAt .first false s
+  e` passes `e`; `MemberSlotAlloc.snapLeft_splitDb`, `dataLeft0_splitK (E) ⊢ |={E}=> … ∗ dataDbRow false ms 0 blank`.
+- **Built:** targeted remote build of `crash.MemberSlotAlloc` green at 6fc5865708 (fk-lean1). **Not run (budget):**
+  `etc/importers.py --leaves` of the changed files, the full remote build, `tcb-report --check` (expect 331/0/74),
+  `tier-check --check`. Next agent: run those first (MemberCrashBoot unfolds `wal.bootResLeftK` but only moves it whole).
+- **F0 (task 3), plan unchanged:** S13's bullet below (WAL half; data half with db at e=false from `dbKeepF_crash`,
+  at e=true from `fileHoldsMDur_crash`/T10; `namesOf_nil_settled`; `memberFirstL`'s rebuild, §8; open point: the
+  inode list `D` of `crashRest`, db's inode taken first or shown distinct).
+- A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+### S13 (agent B4-S13)
+
+- **§12 decided: (a)** (keep `BootLeftS`'s settled copies; trusted text unchanged; recorded in §12).
+- **Full build of aef27766ba green** on fk-lean1 (68797 jobs, report 20261204-131318-1435749). Checks at aef27766ba: `tcb-report --check` 331/0/74 matches; `tier-check --check` ok (204 known); `dist-axiom-diff --check` ok.
+- **Task 2 (`e = false` db row), started before the coordinator's stop, UNBUILT:** de47eb3049 adds
+  `etcdserver/DbKeep.lean` (defs tier, imported by nothing yet): `dbGoodI blank f` (a crash candidate is `initLeft`
+  while `blank = false`, or a `boltImage` at ∅/meta-only, any D if `blank`, with `boltImageRcpt`), `dbStOk` (□ every
+  `FileCrashedR` candidate of the `CState` is `dbGoodI`), `dbTie js hs n s` (at every K over `hs`'s entries below
+  `n`, `db` naming a file means it is `sIno s`), `dbKeepF js hs n blank` (`ghostVar γk ½ s ∗ invResS s ∗ dbStOk ∗
+  dbTie ∗ (thread half ∗ thrResS ∨ True)`), `dbKeepF_alloc` (from `dbLeft` at a settled claim, via
+  `csStartRes_split`, `durSt_crashed` = `fileCrashed_dur` through `RunsSub`) and `dbKeepF_crash` (`metaRes_take` →
+  `osFileStart` → `dbLeft i blank` at L'; receipt by `boltImageRcpt_gen`). First step: build target
+  `Proof.go_etcd_io.etcd.server.v3.etcdserver.DbKeep` and fix it. If it can't be made to build, revert it.
+- **Design choices for the row (to review):** keyed by the claim `(js, hs)`, not a path, so `csInv`'s `FileAt`
+  root restriction does not apply (`member/snap` is not a root; no change to Proof/os). The ghost-name tie: the
+  callee cannot share the row's existential `γk`, so the row holds the thread's half too (`∨ True` once it is lent
+  out), and the callee takes it the first time it opens the slot. Wiring, not done: `dataKeepF` gains `e` and holds
+  `dbKeepF js hs n blank` when `ms` has `js` and `e = false`. The callee's `dataLeftK`/`memberLeftK` then need a
+  `snapLeftK` without `dbLeft`'s resources: a change to `wal.bootResLeftK` (Spec, the pre of `hNS`), so a packet §3
+  entry. `dataLeft0_splitK` becomes `|==>` (it calls `dbKeepF_alloc`).
+- **F0 (task 3), not started.** Pieces: the WAL half (`walInv_crash`, `walAbsent_crash_keep`,
+  `walDiskAt_crash_blank_keep`, a crash lemma for `walHistH h [] true` from `walHistH_crash`); the data half
+  (`crashRest_region'` on `dataKeepF`'s halves → `dataLeftH` gives the names; `.touch` from `fileStart`, as
+  `trFile`; db at e=false from `dbKeepF_crash`, at e=true from `fileHoldsMDur_crash`/T10); `namesOf_nil_settled`
+  for the new settled claims; then `memberFirstL`'s rebuild (§8's table). Open point: the inode list `D` of
+  `crashRest` (db's inode must be taken before the others, or be shown distinct from them).
+- A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+- On fk-lean1 a `lean --server` (a `lean-check` of `MemberSlotAlloc` in our worktree, left by an earlier session)
+  was still running: stop it with `etc/lean-check.py --stop` in `~/grove/wt-etcd-crash-b4-2026-12-04`.
+
+### S12 (S12, agent B4-S12, 2026-12-04)
+
+- **Hard stop (§12), nothing in Lean changed.** Option 2 (narrow only `wal.bootResLeftD`'s parts) is false in Lean at
+  step 2: `wal.bootRes_bootResLeftD` has a user the plan missed, `etcd_dist.bootstrapContract_of_specDist`
+  (`etcd/dist/BootDist.lean:122`), which derives `bootstrapContract` (pre `wal.bootRes cfg`, `InvBoot.lean:656`,
+  shared with every non-dist line) from the axiom `bootstrap.specDist` (pre `wal.bootResLeftD cfg`). Narrowed, the
+  axiom's pre needs the data directory's claim settled, which `memberAreasFresh` (any log) does not give: the bridge
+  stops proving, and with it `bootPremiseDist_of_specDist`'s users (`dist/server/MainLogger.lean:158`,
+  `dist/putgetk/Member.lean:332`, `dist/crash/MemberCrashBoot.lean:373`, the restart path). Options in §12.
+- **Built state unchanged:** b51b76e231 (`MemberSlotAlloc` checks); the 34 leaves of `/shared/tmp/b4s11-leaves2.txt`
+  over it: **green** (fk-lean1, commit 7dcd8231c8, exit 0, 13:11 UTC; log `/shared/tmp/b4s12-leaves-build.log`).
+- **Not started:** option 2's steps (S11's text below), F0.
+
+### S11 (agent B4-S11, 2026-12-04)
+
+
+- **Done:** `MemberSlotAlloc` checks (fk-lean1 `lean-check -a --fast`, 0 errors; b51b76e231): S10's WIP fixed
+  (`wal_bootResLeftD_splitK` now `|={E}=>`, a `|==>` in its statement was not a modality for imod; `osCommitLb_zero`
+  needs `(L := hG.goose_localGS)`; `dataSubClaims`' match by `simp only`; `rw [e2]` after the refine). A remote build
+  of the 35 leaves of `etc/importers.py --leaves --git c57a523e0c` (`/shared/tmp/b4s11-leaves.txt`, log
+  `/shared/tmp/b4s11-leaves-build.log`) did not run: the list holds a non-target, `notes.axiom-review.c-i1-swap.SwapRev`;
+  rerun with `/shared/tmp/b4s11-leaves2.txt` (34, that line dropped). So nothing past `MemberSlotAlloc` is verified.
+- **Hard stop (§11), decided by the coordinator: option 2.** Narrowing `wal.bootRes` in place is false
+  (`bootFs.touchData.law`'s post after `TouchDirAll`'s probe is not settled). Plan, not started:
+  1. In `BootLeft.lean` put `namesSettled` (move it and `namesSettled_of_nil`, `namesOf_nil_settled` from
+     `BootLeftS.lean` into `BootLeft.lean`) at the claim binders of `memberLeft` (`js, hs`), `dataLeft` (`jm, hm`)
+     and `dataAreaLeftA` (`jd, h`): exactly S10's `memberLeft0`/`dataLeft0`/`dataAreaLeftA0` texts. Leave
+     `wal.bootRes`/`memberAreasFresh`/`dataAreaLeft`/`dataAreaFresh` unchanged.
+  2. Replace `wal.bootRes_bootResLeftD`/`memberAreasFresh_left` by the honest form: the fresh areas' body with the
+     data claim settled `⊢ memberAreasLeft` (S10's `memberAreasFresh0_left0`'s proof), stated with the components
+     (no new predicate). Fix `dataAreaFresh_left` (dataLeft_empty has no nested claim: unchanged).
+  3. Delete `BootLeftS.lean`'s copies (`memberLeft0`, `dataLeft0`, `dataAreaLeftA0`, `memberAreasLeft0`,
+     `wal.bootResLeftD0`, `memberAreasFresh0`, `wal.bootRes0` and their lemmas); keep `memberLeftK`/`dataLeftK`/
+     `dataAreaLeftK`/`osNames_halves` (move to BootLeft or keep the file for them). Users: `WalAreas.lean`
+     (`walAreasFresh_boot`: give `memberAreasLeft`/`wal.bootResLeftD` directly from the fresh facts and
+     `namesOf_nil_settled V hV`), `MemberFirstShare.lean:54,136`, `MemberGen.lean:98,112,124` (`memberFirst` carries
+     `wal.bootResLeftD`), `MemberBoot.lean:109`, `MemberSlotAlloc.lean` (`dataLeft0_splitK` → `dataLeft_splitK`,
+     `wal.bootResLeftD0` → `wal.bootResLeftD`).
+  4. The axiom docstring (`bootstrapDist.lean:119-121`, `Spec/.../bootstrapDist.lean:12-21,62`): "`wal.bootRes` is
+     an instance" → "the deployment's fresh areas (claims with empty logs) are an instance, proved at the start".
+  5. `notes/etcd-crash-b4-trusted.md` new section "Settled narrowing, 2026-12-04": exact before/after of
+     `memberLeft`, `dataLeft`, `dataAreaLeftA` and the docstring, plus why; one separate commit "trusted: settled
+     narrowing of wal.bootResLeftD (Frans 2026-12-04; Upamanyu pending, #50)".
+  6. Rebuild `MemberSlotAlloc`, then the leaves, full build, `tcb-report --check` (331/0/74), `tier-check --check`,
+     `dist-axiom-diff.py --check` (update the B4 line of `etc/dist-axiom-diff-allow.txt` if the axiom's text moves).
+- **Not started:** F0 (as S10 below).
+
+### S10 (agent B4-S10, 2026-12-04)
+
+- **Done, built green:** §10.1's settled variant (commit after c57a523e0c; fk-lean1 targeted build of the 35-module
+  cone, exit 0, 12:34 UTC). `etcdserver/BootLeftS.lean`: `namesSettled`, `namesOf_nil_settled`, derived
+  `memberAreasFresh0`/`wal.bootRes0`, `dataLeft0`/`memberLeft0`/`dataAreaLeftA0`/`memberAreasLeft0`/
+  `wal.bootResLeftD0` (each `⊢` its trusted original; trusted text unchanged: the claims are bound existentially, so
+  "settled" sits at each claim's binder, not as one `∗`-conjunct). Threaded: `walAreasFresh_boot` (gives the settled
+  form), `memberFirst` (`wal.bootRes0`), `memberFirstL`/`memberGen_boot.law`'s first arm (`wal.bootResLeftD0`).
+- **WIP, unverified (last commit):** the data row wired. `dataKeepF` holds **half** of each claim (`dataSubClaims`);
+  the callee's `wal.bootResLeftK` takes `dataAreaLeftK` (the other halves + the files), so the files tie to the
+  slot's claims by `osNames_agree` (§10.1's open point, settled this way). `walNoSaveF h blank` (§10.3);
+  `srvKeepAt`'s `.first false` = `∃ h blank, … walNoSaveF h blank ∗ dataKeepF h dd blank ∗ …`;
+  `wal_bootResLeftD_splitK` (now `|==>`, from `bootResLeftD0`) builds `dataKeepF` at `n = 0` via
+  `dataLeft0_splitK` (`MemberSlotAlloc.lean`). Packet §3 entry written (`etcd-restart-axioms-packet.md`, before §4).
+  The one remote build (target `MemberSlotAlloc`) failed in `BootLeftS.lean:127` (`osNames_halves`: stuck instance);
+  fixed by `(GF := GF)`, **not rebuilt**. Next: rebuild `MemberSlotAlloc`, fix what follows (likely in
+  `dataLeft0_splitK`'s pure `rw`s, `snapLeft_pure`, splitK's `letI` scoping), then the leaves of
+  `etc/importers.py --leaves --git c57a523e0c` (167 modules; SrvKeep's importers), full build, tcb (331/0/74), tier.
+- **Not started:** F0 (WAL half, data half from `dataLeftH` via `crashRest_region'`, backend at `e = true`,
+  `memberFirstL`'s rebuild, now settled: `namesOf_nil_settled`). **`e = false` db row:** coordinator chose route (c)
+  (BB-1, `/shared/tmp/coord-03/bb1-open-crash.md`): the slot holds `dbInitKeep js` from minibolt's `csInv`
+  (`Proof/os/CrashSt.lean:535`, `csInv_crash_keep`); risk: `csInv` needs `member/snap` a root (`FileAt`,
+  `CrashFile.lean:181`). Not started; no `hDbInit` stated. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`,
+  `hCrashC` (`hNS`'s fresh `Pre` and `hF0`'s target changed statement, packet §3).
+
+### S9 (agent B4-S9)
+
+- **S8 verified green** after one fix (6de8a4033e: `MemberCrashBoot`'s post takes `memberNmOk`'s `kvCongr` half,
+  `nodeBootG` at `memberClD` by `iExactEq`): the 34 leaves of `/shared/tmp/b4s8-leaves2.txt` built on fk-lean1
+  (exit 0, 11:56 UTC), including `MemberFirstShare`, `MemberCrashBoot`, `EtcdBootCOff`.
+- **§7's data row: defined, not wired** (SrvKeep.lean: `DataSub`, `dataHs`, `touchP`, `dataLeftP` (the name shape
+  at `valAfter K`), `dataLeftH` (at every `K` keeping the entries below `n`), `dataKeepF h dd blank` (the claims of
+  `dd`, `member`, `member/snap` once made, `osCommitLb n`)). Not in `srvKeepAt`'s `.first false` row, because
+  **`srvKeepFirst_alloc` cannot establish `dataLeftH` from `wal.bootResLeftD`** (§10.1): the fix is internal
+  (carry the claims' settledness from the generation's start), a session of statements; not started.
+- **F0's `e = false` `db` row: hard stop** (§10.2): bbolt has no crash promise for `Open` creating the file
+  (`Open.spec` is a plain triple; `Open.specC` opens an existing file only).
+- **Next:** §10.1's settled variant (`wal.bootRes0`/`wal.bootResLeftD0`, `memberFirst`/`memberFirstL`,
+  `walAreasFresh_boot`'s `V.2 = []`), then wire `dataKeepF` with `walNoSaveF h blank` (the S9 draft of that wiring
+  is in §10.3), then `srvKeepFirst_alloc` at `n = 0`, then F0's WAL half (independent of the data row: can go
+  first). A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`. Full build of 6808fec4d9 green on
+  fk-lean1 (68795 jobs, report 20261204-120407-1393051); `tcb-report --check` 331/0/74, `tier-check --check` ok.
+
+### S8 (agent B4-S8)
+
+- **S7's trusted `snapLeft` change built** (46575a463e, targeted: `BootLeft`, `bootstrapDist`, `NewServerDistCanonical`,
+  `MemberGen`, `EtcdBootCOff`; fk-lean1 exit 0, 11:50).
+- **S8: §9 option 1 + `nodeBootG` written** (e09ec88576; packet §3 entry 2dbdca9cd1). `memberNmOk γk ρ` (kvCongr +
+  `ids.gen`) in `memberKrOk`, `memberKeepR`, `memberRestart`, both arms of `memberGen_boot.law`; `memberBoot_ofK`/
+  `_of_sliceK` and `memberRestartFacts_alloc` return the gen equation. `memberSlotIds C id γd L` (snapLoc, `idPfxOk`,
+  `idPfxInv C.gen`, `nodeBootG`) in `memberGenSlot`'s booted arm, `memberKeepFOf`, `memberKeepFF`, `memberKeepF0`;
+  the boot fills it at both arms (`MemberCrashBoot.lean`). `memberDistFacts c d boot i` holds `nodeBootG`.
+  `idClusterN_sub_bootMask` moved to `MemberBoot.lean`. **Build: unverified.** The leaves build of 2dbdca9cd1
+  (`/shared/tmp/b4s8-leaves2.txt`, 34 targets; `etc/importers.py --leaves --git 46575a463e`, minus the `notes.` one)
+  failed only at `ClusterStartC.lean:55` (no `InvGS` for `nodeBootG`); fixed by a local `gooseInvGS` instance in the
+  next commit (WIP), whose rebuild was started detached and not read (`remote-build.sh --status
+  etcd-crash-b4/2026-12-04`). Modules after `ClusterStartC` (`MemberFirstShare`, `MemberCrashBoot`, `EtcdBootCOff`)
+  were not reached; the etcdstart/`MemberKeepSlot`/`MemberBootHolds` side had not failed by then.
+- **Next:** if red, fix (likely spots: `MemberCrashBoot.lean` new `memberSlotIds` blocks, `MemberFirstShare.lean`'s
+  slice re-pack, `Alloc3`'s `memberBoot_of` tactic proof). Then §7's data row (`dataLeftH`, the `.first false` row,
+  `srvKeepFirst_alloc`, `wal.bootResLeftK`'s data half) and F0's rows (§8 table); not started. B4R-1's design
+  (`/shared/etcd-grove-b4r/notes/etcd-crash-b4r.md`) takes option (d) for B4-R and shares the `walNoSaveF` shape and
+  this `idPfxInv` fix: coordinate. A's hypotheses unchanged: `hF0` (keep now has `memberSlotIds`), `hR`, `hNS`,
+  `hServe`, `hCrashC`. No full build, tcb or tier check this session.
+
+### S7 (agent B4-S7)
+
 
 - **S7 done:** trusted `snapLeft` narrowing (own commit; Frans, Upamanyu #50): `snapLeft js hs blank` gains
   "no name outside `snap.snapDirNames` is a directory at any `valAfter js K`"; `etcd-crash-b4-trusted.md` §1/§2
@@ -13,6 +429,108 @@ Go read at the etcd pin of `etc/goose.py` (`d60ae0595`, clone `/shared/tmp/b4go/
   runs the targeted build (`BootLeft` and its importers: `MemberGen`, `bootstrapDist`, `NewServerDistCanonical`).
 - **§8's proposal does not go through as written (§9).** Not started: `memberGenSlot`/`memberKeepFOf` additions,
   `nodeBootG`, §7's data row, F0. A's hypotheses unchanged: `hF0`, `hR`, `hNS`, `hServe`, `hCrashC`.
+
+## 12. S12 hard stop: option 2 breaks `bootstrapContract_of_specDist` (agent B4-S12, 2026-12-04)
+
+Option 2's step 2 ("restate `wal.bootRes_bootResLeftD` for settled fresh areas only and fix its users") has a user
+that cannot be fixed without a change beyond option 2: `etcd_dist.bootstrapContract_of_specDist`
+(`Proof/.../etcd/dist/BootDist.lean:78-122`). It proves `bootstrapContract cfg U γ id ctxs N dir` (a defs predicate,
+`etcdserver/InvBoot.lean:656`, whose triple's pre holds `wal.bootRes cfg`; also `bootstrapContractF`) from the axiom
+`bootstrap.specDist` (pre `wal.bootResLeftD cfg`) by `iapply wal.bootRes_bootResLeftD $$ Hwal`. With
+`dataAreaLeftA`'s claim `(jd, h)` settled, `wal.bootRes cfg ⊢ wal.bootResLeftD cfg` is false (`memberAreasFresh`'s
+claim has `∀ b, h.cur !! b = none` and any log: §11's `.touch` example). Users of the bridge
+(`bootPremiseDist_of_specDist`): `dist/server/MainLogger.lean:158` (the dist server), `dist/putgetk/Member.lean:332`,
+`dist/crash/MemberCrashBoot.lean:373` (the restart path's `NewServer`). No top-level statement names
+`bootstrapContract` (docstrings only), but `NewServerDist`'s `#Hboot` and every dist member's `NewServer` call do.
+
+Also false: settling only the nested claims (`memberLeft`'s `js`, `dataLeft`'s `jm`), which keeps
+`memberAreasFresh_left` true (a fresh directory has no nested claim): `dataLeft0_splitK` (`MemberSlotAlloc.lean:85`)
+uses the outer claim's settledness (`hsd`, the `e1` rewrites) for `dataLeftH`'s `dd` level, and nothing about the
+outer claim's crashes follows from `memberAreasFresh`.
+
+**Coordinator's decision (etcd-grove-03, 2026-12-04, recorded by B4-S13): (a).** The trusted text stays unchanged;
+the derived settled copies in `BootLeftS.lean` stay, each proved to imply its trusted original. Option 2's steps
+(S11's plan) are dropped.
+
+Options (as S12 listed them):
+- (a) Keep S10's state (the trusted text unnarrowed; `BootLeftS`'s settled copies, each `⊢` its trusted original;
+  b51b76e231 builds through `MemberSlotAlloc`). Cost: the derived copies (the "parallel predicates" objection).
+- (b) Option 2 plus `bootstrapContract`'s pre settled: no, `bootstrapContract` is also produced from the axioms over
+  `wal.bootRes` (`bootstrap.wp_proofOne`, `wp_proofUnserved`) and consumed with `wal.bootRes` from `NewServer`'s pre:
+  a narrower pre there breaks its producers, a wider one its consumers.
+- (c) Option 1 (narrow `memberAreasFresh` too, the deployment's start gives it; restate `bootFs.touchData.law`'s post
+  and `touchMember.law`'s pre over an after-touch predicate): `bootstrapContract_of_specDist` then holds; §11's cost.
+- (d) The dist line's `bootstrapContract` replaced by one whose pre is `wal.bootResLeftD` (the axiom's own), threaded
+  through `NewServerDist`'s `#Hboot` and its producers (the dist line's areas come from `WalAreas`' start, settled):
+  a larger restatement of the dist line's internal specs.
+
+## 11. S11 hard stop: narrowing `wal.bootRes` in place makes a proved law false (agent B4-S11, 2026-12-04)
+
+Frans's decision (2026-12-04): put `namesSettled` into the trusted definitions in place (`dataLeft`/`memberLeft`/
+`dataAreaLeftA` under `wal.bootResLeftD`; `memberAreasFresh` under `wal.bootRes`), drop `BootLeftS`'s copies, keep
+`wal.bootRes_bootResLeftD`. The `wal.bootResLeftD` half is consistent (its only producers are `memberAreasFresh_left`
+and S10's settled copies). **The `wal.bootRes` half is false in Lean at one place:**
+
+- `bootFs.touchData.law` (`BootParts.lean:347`, proved by `bootFs.touchData_law_holds`, `BootFsLaws.lean:39`; a
+  hypothesis `h_etcdserver_bootFsTouchData` of the server's `Link`, through `bootstrap.wp_proof`, the proved
+  non-crash `bootstrap`) has `wal.bootRes cfg` as **both** pre and post: after `TouchDirAll(cfg.DataDir)` the
+  start again. The post's data-directory claim is the merge of `.touch`'s claim after `IsDirWriteable`'s
+  `WriteFile`+`Remove` (`hM`): its log holds the create and the remove, so at a kept set `K` holding the create
+  only, `hM.valAfter jd K ".touch" = some (.file _) ≠ none = hM.cur !! ".touch"`: **not `namesSettled`**. (True of
+  Go: a crash between the two leaves `.touch`; that is why `touchLeft` exists.) Narrowing `memberAreasFresh` makes
+  the law's post false, `touchData_law_holds` stop proving, and the `Link` hypothesis false (vacuous linked results).
+- Nothing else breaks: the other producers of `memberAreasFresh`/`wal.bootRes` are the adequacy's
+  (`lib/etcdstart/WalAreas.lean`, which already proves the settled form from `V.2 = []`) and `wal.bootRes_intro`
+  users (`StartRes`, `MemberSplit`), which pass a `memberAreasFresh` through. The axioms over `wal.bootRes`
+  (`bootstrap.wp_proofOne`, `wp_proofUnserved`) would only claim less; `bootstrap.wp_proof_dist` takes
+  `wal.bootResLeftD`.
+
+Options (decision needed; none applied):
+1. Narrow both in place as decided, and restate the non-crash `bootstrap`'s after-touch state: `touchData.law`'s
+   post and `touchMember.law`'s pre (an unproved hypothesis: a weaker pre, so it claims more, still true of Go) over
+   a predicate for "the fresh areas after `TouchDirAll(d)`" = today's `memberAreasFresh` text without the settled
+   conjunct, with `memberAreasFresh d ⊢` it. Honest (a different program point), but a second predicate beside
+   `memberAreasFresh` differing by one conjunct (the "no parallel predicates" rule).
+2. Narrow only `wal.bootResLeftD`'s parts in place; leave `wal.bootRes`/`memberAreasFresh` as they are; the
+   deployment start (`walAreasFresh_boot`) gives `memberFirst` the narrowed `wal.bootResLeftD` directly (from the
+   fresh facts and `namesOf_nil_settled`), so no fresh copy exists. Cost: `wal.bootRes_bootResLeftD` no longer
+   holds as stated (a fresh claim with a non-empty log is not settled); the axiom's docstring "`wal.bootRes` is an
+   instance" becomes "the deployment's fresh areas (empty logs) are an instance", proved at the start.
+3. Narrow both, and let `TouchDirAll(d)`'s law consume the settled fact differently: no candidate found that keeps
+   `wal.bootRes` as the after-touch state (any `∀ K` settledness fails on the probe's log).
+
+## 10. S9 findings (agent B4-S9, 2026-12-04)
+
+**10.1 `srvKeepFirst_alloc` cannot put the data claims in a `dataLeftH` row as §7 has it.** `dataLeft h blank`
+(trusted, `BootLeft.lean`) speaks of the claims' current entries (`h.cur`) only; their histories (`h.boot`,
+`h.ents`) are unconstrained, and a crash keeps only the committed entries, so `h.valAfter j K b` for a `K` holding
+just the entries below a commit bound can differ from `h.cur !! b` (a name in `h.boot` removed by an uncommitted
+entry comes back). At the allocation there is no `osCommitLb` past the claims' entries (no sync), so `dataLeftH` at
+any `n` does not follow. What is true: at both places the claims arise their histories are empty: the deployment's
+start (`walAreasFresh_boot`, `hV : V.2 = []`, `WalAreas.lean:125`) and a crash (`crashRest_treeS'`: `namesOf V'`
+with `V'.2 = []`, `namesOf_nil_valAfter`, `os/CrashFile.lean:296`), and nothing writes `dd`'s names between the
+generation's start and the allocation. **Fix (class (a), no trusted text):** an internal settled variant, each of
+the three claims with `∀ K b, h.valAfter j K b = h.cur !! b` (`wal.bootRes0`, `wal.bootResLeftD0`, `⊢` the trusted
+ones), carried by `memberFirst` (from `walAreasFresh_boot`, strengthened internally) and `memberFirstL` (F0 builds
+it from the crash); `srvKeepFirst_alloc` then gives `dataLeftH … 0 blank` from `dataLeft`'s pure parts. Also open:
+the `.touch`/`db` files' resources stay with the callee (`wal.bootResLeftK`'s data half, at the claims' current
+entries) while the claims go to the slot; the K-half then needs a tie to the slot's claims (or the callee reads it
+off the slot when it first opens it): to decide with the wiring.
+
+**10.2 Hard stop: F0's `e = false` `db` row.** `dbLeft i false` at the crash needs `db`'s durable bytes (absent,
+`initLeft`, or `fileHoldsMDur` at `∅`/meta-only). Before the backend's move (`e = false`) the file is `Open`'s
+(`init` writes it). bbolt supplies `Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean:61`, a plain triple; at `D = ∅` it
+creates the file, and a crash inside it is not specified) and `Open.specC` (crash mode, an existing settled file
+only). Missing: a crash-aware `Open` over an absent (or `initLeft`) file whose every step leaves the file absent,
+`initLeft` with every byte durable, or a database `fileHoldsMDur` at `∅` (the shape `ApiInitLeft.lean`'s header
+argues), as a keep the slot can hold (§7's `dbInitKeep`). A bbolt-side spec, provable from `Open`'s proof only if
+that proof is made crash-aware; otherwise an axiom (trusted). Coordinator's call; F0's other rows do not depend on it.
+
+**10.3 The wiring S9 drafted and reverted** (so the tree builds): `walNoSaveF (h) (blank : Bool)` with
+`o = some d → … ∧ blank = true` in its left arm and `walHistH h [] true ∗ ⌜blank = true⌝` in its right one, and
+`.first false`'s content `∃ (h : WalH GF) (blank : Bool), … ∗ walNoSaveF h blank ∗ dataKeepF h dd blank ∗ …`.
+`wal_bootResLeftD_splitK` takes `blank = false` in case (A) (`o = none`) and `true` in case (B) (`walDiskAt_crash_blank_keep`
+may keep a blank WAL at any `o = some d`, so the data must be a blank start's leftovers whenever a WAL may exist).
 
 ## 9. S7 finding: `idPfxInv` at the cluster's `gen` is not available at the restart arm's slot allocation
 

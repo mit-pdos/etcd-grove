@@ -88,6 +88,29 @@ can leave (`dbCrash`'s `Dl`, `Dn`) is an image. -/
 def bkPayload (γ : SrvRaft) (ρ : ReqNames) (Dl Dn : Data) : IProp GF :=
   iprop(□ bkImgAny γ ρ Dl ∗ □ bkImgAny γ ρ Dn)
 
+/-- (B4 S25) **No image is the data of a first start before `wal.Create`**: every image has the `members`
+bucket (`bkRestAtL`: the rest buckets are the model's, which keeps `restBootBk`'s), and neither the empty
+database nor the meta bucket alone has it. So a payload `bkPayload` (hence `srvKB`) holds of no data that
+`dbLeft`'s `blank = false` arm admits: a backend whose crash payload is `srvKB` from its open (`KeepB`) cannot
+carry "the data is empty or meta-only" (GQ-1) beside it. -/
+theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
+    (hD : D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅) :
+    bkImgAny (GF := GF) γ ρ D ⊢ False := by
+  unfold bkImgAny bkImg
+  iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
+  obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
+  have hm := bkRestAtL_other hL go!"members" (by decide) (by decide)
+  have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
+    (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
+      (by decide : go!"cluster" ≠ go!"members")])
+  unfold bkRestOf at hm
+  rw [← hm] at hs
+  have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ go!"members" := by
+    decide
+  rcases hD with rfl | rfl
+  · simp at hs
+  · simp [hne] at hs
+
 /-! ### The backend's client laws on a crash payload `KB` (generic; the backend applies them) -/
 
 open Classical in
@@ -309,6 +332,25 @@ abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
           ∃ (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
             memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
             memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m
+
+/-- (B4 S24, 2026-12-04, etcd-grove-03's decision 2) **T10's law at a first start's crash, first phase only**
+(`memberBackend.law`'s first phase, without the second, which needs raft's durable outputs a crash before raft's
+durability moved does not have): from the backend keep `KeepB` at the old generation `L`, its `crashed` and the crash
+rest before any file was taken, the inode `i0` the crashed tree names `db` in the snapshot directory `k.J`, taken
+out of the crash rest; the file at the new generation durable at some data `D'`; and
+back, the old generation's shared mode on the run's roots and its claim on the name `db` (for the data directory's
+crash, which reads `k.J`'s other names). Proved for both backend keeps (`BackendKeep.lean`: `memberBackendF_law_KeepB`,
+`memberBackendF_law_KeepBc`). -/
+abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
+    (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+    ⊢ KeepB L k -∗ crashed (hC := L.goose_crashGS) -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ∃ (i0 : Ino) (D' : Data), ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
+        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
+        fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗
+        osSharedInv (L := etcd_dist.atCtx L) k.h.R ∗
+        ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) (DFrac.own 1) h
 
 end keep
 

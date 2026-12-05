@@ -109,6 +109,56 @@ this one as its corollary over §3's Go steps: `Unsaved` on Create's WAL, `remov
 caller unchanged. If #85 lands first, S1's §2.1 is not needed at all; §1's definitions are still what B4-F's crash
 side must produce.
 
+**Case (C), an unnamed blank WAL (B4 S17, 2026-12-04; approved by Frans 2026-12-04, Upamanyu's OK on conditions, #50 7416967665: a widening of the 2026-12-04 text, interim until #85's proof of the fresh branch;
+`/shared/tmp/coord-03/wn1-walnamed.md` Q4).** A crash in `wal.Create`'s window between its rename and the parent's
+fsync leaves a blank WAL whose name AbsDisk does not count durable (`walCrash` keeps `named = false`, `walDurFresh`
+has `named := false`), and `Create`'s error-after-rename arm (`cleanupWAL`, `dir.broken.*`) leaves one moved aside: no
+source for case (B)'s `walNamed`. Case (C) pairs such a WAL with the data directory's pre-`Create` leftovers
+(`dataAreaLeftA a d false`: with an unnamed WAL `Exist` may answer `false`, and then nothing removes `db`, so `db`
+must be at a pre-`Create` shape; WN-1 Q1 refutes pairing it with `true`). Go: `Exist` true → `Unsaved` true →
+`removeBackendDurably` → `Discard` (no name needed) → fresh branch; `Exist` false → the fresh branch over a pre-`Create`
+`db`, case (A)'s run (`Create` removes a `wal.tmp`; a `wal.broken.*` stays, a name `walAreaRes` covers: every
+`nm.<sfx>` of a WAL name, `BrokenSlot`). The axiom's text is unchanged; its docstring gains
+one sentence for the case.
+
+Before (`BootLeft.lean`):
+```lean
+def memberAreasLeft (d : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF,
+    (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
+    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true))
+```
+After:
+```lean
+def walAreaUnnamedA (a : WalA GF) (dir : GoString) : IProp GF :=
+  iprop(⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
+      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
+      Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ WalFs.walCrashTok)) ∗
+    ∃ (id cid : w64),
+      (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+       iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗
+        WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+        ⌜walFilesFactsC id cid walFresh [] d ∧ d.cut = 0⌝ ∗ □ (WalFs.walTornI a.dir i -∗ False))))
+
+def memberAreasLeft (d : GoString) : IProp GF :=
+  iprop(∃ a : WalA GF,
+    (walAreaFreshA a (srvWalDirOf d) ∗ dataAreaLeftA a d false) ∨
+    (walAreaBlankA a (srvWalDirOf d) ∗ dataAreaLeftA a d true) ∨
+    (walAreaUnnamedA a (srvWalDirOf d) ∗ dataAreaLeftA a d false))
+```
+(`walAreaUnnamedA` is `walAreaBlankA` with `walFilesR a id cid walFresh []` unfolded and `WalFs.walNamed a.dir i`
+dropped; `walFilesR` and `walAreaBlankA` are unchanged.) Docstring sentence added to `bootstrap.wp_proof_dist`
+(`Proof/.../bootstrapDist.lean`): "A third case, a blank WAL whose name may not be durable (`walAreaUnnamedA`, a
+crash in `Create`'s rename-to-fsync window or its error-after-rename arm) with the data directory's pre-`Create`
+leftovers: `Exist` true takes the blank-WAL path above (`Discard` needs no durable name), `Exist` false the fresh one
+over a pre-`Create` `db`, whose `Create` removes a `wal.tmp` (a `wal.broken.*` stays, as after a fresh start's
+`cleanupWAL`)." (B4 S18, 2026-12-04, docstring only, caveat 3 of `notes/axiom-review/b4-bootstrap-dist-three-case.md`,
+verdict SOUND WITH CAVEATS) "or its error-after-rename arm" became "or after one of its two error-after-rename arms:
+`cleanupWAL`'s, which moves the WAL aside to `wal.broken.*`, and `renameWAL`'s `OpenDir` failure after a successful
+rename (`wal.go:376-379`), which `Create` returns before the `cleanupWAL` defer is installed, leaving the WAL at `dir`".
+
 ### 2.1 `bootstrap.wp_proof_dist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean:77`)
 
 Before:
@@ -182,6 +232,19 @@ returns `nil` (`schema/schema.go:35-44,92-107`); `recoverSnapshot` is skipped (n
 branch reads nothing of the leftovers (`Finalize` with no WAL only sets the id and the backend, `:560-563`;
 `databaseFileMissing` runs only with a WAL). `Create` removes a `wal.tmp` (`wal.go:141-147`). So the backend after
 `bootstrap` holds the same data as on a fresh start, and the WAL is a new one.
+
+**B4 S20 (2026-12-04), the slot row's pairing (internal; no trusted text changes).** `memberAreasLeft` pairs a fresh
+WAL area only with `dataLeft _ false`. Choice (i) of the two: the slot's WAL row `walNoSaveF h blank` (`SrvKeep.lean`)
+now says (1) no WAL in the directory only at `blank = false` (`⌜o = none ∧ blank = false⌝`), (2) its named arm holds
+a WAL (`⌜o.isSome ∧ blank = true⌝ ∗ walNamed`), (3) the area root's `dirDurable h.r` (persistent). Go meets (1):
+`removeBackendDurably` (`bootstrap.go:285`, `db` removed, `member/snap` synced) runs before `Discard`'s rename
+(`unsaved.go:103`), so at the rename `db` is durably gone and the data row's flag can flip back to false. (2) is what
+the arm meant (a named WAL is in the directory), and a named WAL survives a crash (`walDiskAt_crash_named_keep`), so
+the named arms give no fresh area; (3) holds from the slot's allocation (every area case carries it) and is
+persistent. The unproved named laws whose meaning this changes, statements untouched: `memberFirstCrashF0.law`
+(its proof must keep the row: the flip at `Discard` is new work, against `dbKeepF`), `walNotTornBoot.law` (over the
+row; weaker premises are not involved: the row only gains facts). Choice (ii) (`dataLeft _ true` with `db` gone ⊢
+`dataLeft _ false`) needed the same row fact, `db` gone when the WAL is absent, and a lemma besides.
 
 ## 4. Adversarial review (the `axiom` skill, compact: by reading, no counterexample program)
 
