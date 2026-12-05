@@ -112,7 +112,8 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
 `auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
-`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`). -/
+`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
+admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗

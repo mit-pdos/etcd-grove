@@ -275,20 +275,22 @@ theorem stLoaded_self_of_k0 (γ : ApplyNames) (st : ApplyState) (h : st.k = W64 
 outside an entry's flight): the update their specs take. It returns `ciEff γ st.k`, and
 loads `ci` if it was 0. -/
 theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
-    (rt : w64) (st : ApplyState) (hp : st.pending = false) (Φ : val → IProp GF) :
-    inv applyN (consInv γ Rw) ⊢
+    (rt : w64) (st : ApplyState) (hp : st.pending = false) (Φ : val → IProp GF)
+    (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
+    (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
+    inv applyN (consInv γ Rw Lk) ⊢
       -- (keepfix-d) the pair predicate of the meta keys the backend was opened with, which the load
       -- stores; or (route (i)) no load of a non-zero index: a state at 0 is one whose backend's index is 0
-      (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) -∗ applyThread γ st -∗
-      (applyThread γ (stLoaded γ st) -∗ ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) -∗ applyThread γ st -∗ M -∗
+      (applyThread γ (stLoaded γ st) -∗ M -∗ ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗
         if k = W64 0 then
           readCIAU (⊤ \ ↑applyN) (bootView γ) (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
             |={⊤ \ ↑ciN, ∅}=> ∃ k' : w64,
             ciIdx γ.ci k' ∗ (ciIdx γ.ci m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #m.1))))
         else (ciOwner ci b -∗ ciRaftTerm γ.ci rt -∗ Φ #k)) := by
-  iintro #Hinv #HP0 Hst HΦ
-  iapply ci_read_au γ st _ $$ Hinv Hst
+  iintro #Hinv #HP0 Hst HM HΦ
+  iapply ci_read_au (Lk := Lk) γ st _ $$ Hinv Hst
   iintro Hst
   by_cases hk : st.k = W64 0
   · -- (keepfix-d, route (i)) the supply at the loaded pair: its index 0, or its predicate
@@ -298,7 +300,7 @@ theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci :
       · iright; iexact HP0
     iclear HP0
     simp only [stLoaded, ciEff, hk, ↓reduceIte]
-    iapply read_ci_boot_au γ st ⟨hp, Or.inl hk⟩ $$ Hinv Hst
+    iapply read_ci_boot_au (Lk := Lk) γ st ⟨hp, Or.inl hk⟩ $$ Hinv Hst
     iintro Hst
     rw [loadedMeta_fst]
     isplitr
@@ -308,11 +310,11 @@ theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci :
       · icases HP1 with (%h | #HP1)
         · exact absurd h h0
         · simp only [h0, ↓reduceIte]; iright; imodintro; iexact HP1
-    iapply ci_load_store_au γ st hk hp $$ Hinv Hst
-    iintro Hst
-    iapply HΦ $$ Hst
+    iapply ci_load_store_au (Lk := Lk) (M := M) (hM := hM) γ st hk hp $$ Hinv Hst HM
+    iintro Hst HM
+    iapply HΦ $$ Hst HM
   · simp only [stLoaded, ciEff, hk, ↓reduceIte]
-    iapply HΦ $$ Hst
+    iapply HΦ $$ Hst HM
 
 /-! ## The consistent index's operations in the protocol's terms
 
@@ -329,26 +331,28 @@ it was 0 (the load's `RLock` takes the slot, its `RUnlock` gives it back). -/
 theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (γB : backend.BNames)
     (Pb : backend.BParams) (bl : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
-    (hp : st.pending = false) :
+    (hp : st.pending = false) (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
+    (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ ciOwner ci b ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ ciOwner ci b ∗
       applyMetaAt γ γB Pb bl b ∗
-      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗ M) -∗
       (applyThread γ (stLoaded γ st) ∗ ciOwner ci b ∗ applyMetaAt γ γB Pb bl b ∗
-        ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+        ciRaftTerm γ.ci rt ∗ M -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #())) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0, HM⟩ HΦ
   iunfold applyMetaAt at Hat
   icases Hat with ⟨%Hb, Hslot, #Hmb⟩
   iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
-      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Hslot] [HΦ Hst]
+      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Hslot] [HΦ Hst HM]
   · iframe Hpkg Hci Hown Hmb Hrt Hslot
-  iapply ci_get_au P γ ci b rt st hp (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst
-  iintro Hst Hown Hrt Hslot
+  iapply ci_get_au (Lk := Lk) (M := M) (hM := hM) P γ ci b rt st hp
+    (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst HM
+  iintro Hst HM Hown Hrt Hslot
   iapply HΦ
-  iframe Hst Hown Hrt
+  iframe Hst Hown Hrt HM
   iunfold applyMetaAt
   isplitr
   · ipureintro; exact Hb
@@ -379,9 +383,11 @@ theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := 
   iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (bootView γ) (metaSlot γB Pb bl)
       iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Htok Hslot] [HΦ Hst]
   · iframe Hpkg Hci Hown Hmb Hrt Htok Hslot
+  ihave HM : (iprop(True) : IProp GF) $$ []
+  · itrivial
   iapply ci_get_au P γ ci b rt st hp
-    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) $$ Hinv HP0 Hst
-  iintro Hst Hown Hrt ⟨Htok, Hslot⟩
+    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) $$ Hinv HP0 Hst HM
+  iintro Hst - Hown Hrt ⟨Htok, Hslot⟩
   iapply HΦ
   iframe Hst Hrt Htok
   iunfold applyBackend
@@ -413,7 +419,8 @@ theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := h
   icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
   iapply (wp_ci_getAt hC P γ ci γB Pb bl b rt st hp) $$ [Hst Hown Hat Hrt] [HΦ]
   · iframe Hpkg Hci Hinv Hst Hown Hat Hrt HP0
-  iintro ⟨Hst, Hown, Hat, Hrt⟩
+    try itrivial
+  iintro ⟨Hst, Hown, Hat, Hrt, -⟩
   iapply HΦ
   iframe Hst Hrt
   iunfold applyBackend

@@ -196,7 +196,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -317,7 +317,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
@@ -599,7 +599,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -720,7 +720,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _

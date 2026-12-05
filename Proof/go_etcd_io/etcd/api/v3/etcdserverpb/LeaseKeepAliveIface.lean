@@ -12,7 +12,7 @@ server's handler (`LeaseServer.leaseKeepAlive`) uses of `pbLeaseKeepAliveRequest
 
 Proved here for the old texts (each unfolds the model it is about: the one place that does). Proved again for
 the restated `pbLeaseKeepAlive*U` in `LeaseKeepAliveIfaceU.lean`; at the switch those proofs replace these.
-The handler is rebased onto these laws with stage 1's D11 (step A').
+The handler (`v3rpc/LeaseServer__leaseKeepAlive.lean`) uses these laws (step A', 2026-12-05).
 -/
 module
 

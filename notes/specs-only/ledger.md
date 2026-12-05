@@ -60,6 +60,50 @@ One entry per defect, newest first, in this format:
 - **Decision.** Upamanyu, #89 7420568193 (answer 6: correct the three through ledger entries); the `recordsFit`
   simplification by the #89 lead (proof-internal: it removes a premise, adds none).
 
+## 2026-12-05: `auth.NewAuthStore`'s off-mode admin clauses claimed, though no closed theorem uses them: `apply.adminAdmitted M := False` (#89 step 1d.0, route B; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `apply.adminAdmitted` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/Contracts.lean`), the premise of
+  `isAuthStore`'s/`isAuthStoreAdmin`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the 13 user and role
+  requests: `authReqContract`, `authReqContractN`), and through them of the trusted `auth.NewAuthStore.wp_proof`'s
+  off-mode apply contract (`authApplyOk`); also of `apply.reqFacts` (`apply/Chain.lean`) and of the proved apply specs
+  that pass it on (`applierV3backend.{AuthEnable,AuthDisable,Authenticate,UserAdd,...}`, `authApplierV3.{UserGet,RoleGet}`).
+  SpecPlan not changed (its auth store has no such clause).
+- **Defect / why.** Step 1d makes `NewAuthStore.wp_proof` a theorem in the mode off. Its off-mode admin clauses claim
+  a contract for 15 write and read methods of the real store (the batch lock, the frozen hook, the records' encoding)
+  that no closed result uses: the server's workload admits no admin request in the mode off (`rqOkM .off` is
+  `rqOk .none`, which admits none, `apply/Chain.lean` ~340-434), so the clauses are only ever applied under a premise
+  the server never discharges. Claiming them is trusted text with no user; proving them is work for no result.
+- **Evidence.** The users of `adminAdmitted` (grep, 2026-12-05): `apply/{Contracts,AuthDerive,Chain}.lean`,
+  `etcdserver/{AuthApplyOn,Results,SnapRO}.lean` (docstrings), `Spec/.../auth/NewAuthStore.lean` (docstring), the apply
+  specs above (as a premise passed on). No proof discharges `adminAdmitted .off` for a closed result: after the
+  change the full build (73949 jobs) broke in one proof only, `authApplierV3.RoleGet.wp_proof`, which used the
+  premise (as `M.isOn = false`) to exclude `HasRole`'s branch; it now excludes it by `False`. No closed statement
+  changes.
+- **Change (before → after).** `def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false` →
+  `def adminAdmitted (_M : auth.AuthMode) : Prop := False` (docstring: no admin request is admitted in any mode; an
+  auth-on/off switch of the server, a workload admitting admin requests, would revisit it). The admin clauses become
+  vacuous in every mode: claims removed from the axiom, none added. `adminAdmitted_on` stays (now trivial).
+- **Decision.** OK coordinator-E #89 7444500563.
+
+## 2026-12-05: `auth.NewAuthStore`'s write-back budget is the code's two tokens, the proved backend specs charge four (#89 step 1d.1; decided, coordinator-E #89 7444500563)
+
+- **Spec.** `auth.NewAuthStore.spec` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`), its pre's
+  `ownToks d.γB.wb 2`; the server's `authKitIn` (`etcdserver/AuthSrv.lean`), what the store's construction takes beside
+  the backend in each mode.
+- **Defect / why.** Step 1d proves the constructor over the proved backend specs, which charge a write-back token at
+  each of `CreateAuthBuckets`'s `Unlock` (1), `authBatchTx.Unlock` (batch `Unlock` and `Commit`: 2) and `ForceCommit`
+  (1): four, as `auth.newAuthStore_on` (`auth/NewAuthStoreOn.lean`) already takes in the mode on. Go writes back only
+  twice (`Commit`/`ForceCommit` write nothing back after an `Unlock`'s write-back); the backend specs' accounting is
+  coarser. With two tokens the theorem cannot be proved over those specs.
+- **Evidence.** `newAuthStore_on`'s pre (four `wbTok`s: the kit's two and `authKitIn (.on γa)`'s two, auth-schema-fix
+  F1); the server already makes the two extra tokens in every mode (`NewServer.lean`/`NewServerR.lean`, two time
+  receipts of the write budget's stock, `Hwk1`/`Hwk2`) and drops them in the mode off (`authKitIn_take`).
+- **Change (before → after).** The pre's `ownToks d.γB.wb 2` → `ownToks d.γB.wb 4` (a stronger premise: the axiom
+  claims less); docstring: "two tokens" → the code's two write-backs, the backend specs' four. `authKitIn M d`'s
+  non-`on` arm `iprop(True)` → `iprop(backend.wbTok d.γB ∗ backend.wbTok d.γB)`, so the server passes the two it made
+  (`authKitIn_take`) and `authStoreKit_off` supplies four to the axiom. No closed statement changes.
+- **Decision.** OK coordinator-E #89 7444500563.
+
 ## 2026-12-05: the server's write right lends the auth buckets idle and decodable; the cluster's lens narrowed to its buckets (#89 step 1c-A; decided, coordinator-E #89 7442619791, option (1); exact text and review pending)
 
 - **Specs.** The server's write right `srvRestRW` (`etcdserver/InvRest.lean`), and through it the trusted
@@ -18219,6 +18263,58 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (persistent): excluding a freezer's loan of the registration (`regLent`) needs the writer's invariant (its frozen
   and restoring states hold the whole share token, which `mvccBackend γ q` excludes; its free state's frozen flag
   down excludes the loan), which `mvccBackend` does not carry.
+## 2026-12-05 — `proto.UnmarshalUser.spec` takes the roles' UTF-8 (#89 i89-unmuser; decided, coordinator-E #89 7443786555)
+
+- **Spec.** `proto.UnmarshalUser.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalUser.lean`), the trust-boundary
+  axiom `proto.UnmarshalUser.wp_proof` (`Proof/google_golang_org/protobuf/proto/UnmarshalUser.lean`). SpecPlan: the
+  general `proto.Unmarshal` (`SpecPlan/Spec/google_golang_org/protobuf/proto/Unmarshal.lean`) decodes by a schema
+  function and is not affected. cc the #37 protobuf trust-boundary lead: the vocabulary of the `proto.*` specs stays
+  theirs; this change only adds a premise of existing vocabulary (`utf8Valid`).
+- **Defect.** For every record `x`, `b ↦*{dq} auth.userEncode x` gave `RET nil` and `auth.ownUserX p x`. False for a
+  record with a role that is not valid UTF-8: `authpb.User.roles` is a proto3 `repeated string` (`api/v3/authpb/
+  auth.proto:14`), which protobuf-go v1.36.12 validates on decode, so no bytes decode to such a record and `Unmarshal`
+  returns an error. Unreachable today: nothing produces `userEncode x` for such an `x` (`proto.MarshalUser.spec`
+  requires `∀ r ∈ x.roles, utf8Valid r`, its only producer). Found by the 1c-A axiom review
+  (`notes/axiom-review/newauthstore-1c-a.md`).
+- **Evidence.** protobuf-go v1.36.12 `internal/impl/codec_gen.go:5263-5272` (`consumeStringSliceValidateUTF8`: `if
+  !utf8.Valid(v) { return out, errInvalidUTF8{} }`, the coder `codec_tables.go:106` picks for a proto3 `[]string`);
+  Go test `examples/axiomcx/unmarshaluser/` (`TestInvalidUTF8RoleRefused`: wire bytes with a role `"\xff"`, `"ok\x80"`
+  or `"\xc3"` give "string field contains invalid UTF-8"; `TestValidRoleDecodes`: the same bytes with a valid role
+  decode to the record, and are `proto.Marshal`'s).
+- **Change.** The spec gains `(∀ r ∈ x.roles, utf8Valid r) →` after its binders, exactly as `proto.MarshalUser.spec`;
+  nothing else. Its callers (`schema.unsafeGetUser`, `schema.unsafeGetAllUsers`) take `x = dU n` under
+  `schema.usersDec m dU`, which gains the conjunct per entry (`∀ r ∈ (dU n).roles, utf8Valid r`); so do the
+  vocabulary definitions that give it, `schema.usersAt` (per entry) and `schema.authBucketsAre` (per user record);
+  their writers supply it (`usersAt_put` from `UnsafePutUser`'s UTF-8 premise, which the caller of `MarshalUser`
+  already holds; empty buckets vacuously). `schema.usersWf_dec` (unused) is deleted: `usersWf` does not carry it.
+- **Other `proto.Unmarshal*` specs checked, no gap.** The byte-indexed ones (`UnmarshalIRR`, `UnmarshalConfChange`,
+  `UnmarshalConfChangeV2` (and `…Empty`), `UnmarshalPb`, `UnmarshalPbReuse`, `UnmarshalWalRecord`,
+  `UnmarshalWalRecordE`, `modelUnmarshalLease`, `modelUnmarshalRecord`) compute defined decoders on any bytes, with an
+  error branch (for the IRR, `irrDecodeC_valid` gives `irrStrOk` of a successful decode); the record-indexed
+  `proto.Unmarshal` (`mvccpb.KeyValue`: `bytes` and `int64` fields only, `mvccpb/kv.proto`), `UnmarshalLease`
+  (`leasepb.Lease`: three `int64`, `server/lease/leasepb/lease.proto`) and `UnmarshalRole` (`authpb.Role` and
+  `Permission`: `bytes`, the enum and a repeated message, `authpb/auth.proto:25-36`) have no proto3 `string` field,
+  so no UTF-8 check on decode.
+- **Decision.** OK: coordinator-E, #89 7443786555, 2026-12-05.
+- **Amendment (2026-12-05, H1 of the re-review `notes/axiom-review/unmarshaluser-utf8.md`).** **Defect.** `auth.UserRec`
+  admitted `noPassword = true` with `optsUF = none`, a record no Go `authpb.User` is (`NoPassword` is a field of
+  `UserAddOptions`, `api/v3/authpb/auth.proto:6-15`: `User.options`, `UserAddOptions.no_password`; `GetNoPassword()` of
+  a `User` with nil `Options` is false, `TestNoPasswordWithoutOptions`). `ownUser`/`ownUserX` of it are unsatisfiable
+  (`userOptsIs o true none` is false), so `proto.MarshalUser.spec` held there vacuously and `proto.UnmarshalUser.spec`
+  only by reading the opaque `userEncode x` as a string no slice holds. **Change.** Route (b) of the decision: the
+  record carries it, a new field `UserRec.npOk : noPassword = true → optsUF ≠ none`
+  (`Proof/go_etcd_io/etcd/server/v3/auth/Buckets.lean`), so every `UserRec` is a Go message's record and no spec gains
+  a premise. Its constructions: the `Inhabited` instance (`noPassword = false`), `UserAdd`'s three proofs
+  (`authStore__UserAdd{,_sure,_tieSure}`: a no-password user's `Options` is the request's non-nil message, whose
+  `userOptsIs` gives `ou = some u`), `UserChangePassword`'s four (carry `ur.npOk`); record updates
+  (`{ ur with roles := … }`) keep it (`UserRevokeRole`'s `putUserRec_same` side goal now states its sides, as a `rw`
+  under the literal no longer type-checks). Statements whose meaning narrows (only by excluding those records): every one
+  quantifying over a `UserRec` (`proto.MarshalUser.spec`, `proto.UnmarshalUser.spec`, the schema specs), and the
+  existential `∃ ur : auth.UserRec, v = auth.userEncode ur ∧ …` of `etcdserver.authRecsOk`, which
+  `auth.NewAuthStore.wp_proof` takes and gives back (`srvRestRW`): its post now says the stored user values are
+  encodings of records with a message, true of etcd (every stored value is `proto.Marshal` of an `authpb.User`).
+  **Decision.** OK: coordinator-E, #89 7444500563, 2026-12-05 ("a premise on the spec or `UserRec`'s invariant,
+  whichever reads cleaner").
 
 ## 2026-12-05 — mvcc's `mvccImage_commitSt.law` runs only at `⊤` and assumes nothing pending, so the server's certificate law cannot apply it inside bbolt's commit accessor (the batch lock's image row, step 1′; **applied** 2026-12-05, branch `imgrow/2026-12-05`)
 
@@ -18267,7 +18363,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
   `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
 
-## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied**)
+## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **proposed, superseded by the §9 (d) placement (coordinator-E 7439694983); not applied; withdrawn, superseded by (O5)**)
 
 - **Spec.** mvcc's `KV.Write.contract`, `mvccDeleter` (and its restatement `mvccDeleter_intro`), `Txn.End.contract`
   (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, `ApiLaws.lean`), `mvccTxn_leaseDelete.law`
@@ -18361,6 +18457,113 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ticket in mvcc's `Write` triple's post and `End`'s pre, not in the begin and bump updates). The texts above are kept
   as the record of the earlier proposal; nothing in this entry is in the code. The restructured texts get their own
   entry (branch `mvccopen/2026-12-05`).
+- **Withdrawn** (2026-12-05), superseded by (O5), unused by the steady-state row (coordinator-E 7442466358); branch
+  `mvccopen/2026-12-05` kept as a record. (The restructured (T), applied on that branch, is withdrawn with it: entry
+  "the batch lock's steady-state image row (2a part 2)" below.)
+
+## 2026-12-05 — the batch lock's steady-state image row (2a part 2): `Txn.End.contract` closes `Pk` after the bump (O5), the window commit applies the caller's wand for real (W-real), B1's certificate law with an update, B2's link and B3's row (**proposed**; branch `imgrow3/2026-12-05`; design `notes/etcd-dist-d6.md` §13; decisions #50: coordinator-E 7442466358, etcd-grove-03 7442452873)
+
+- **Spec.**
+  - mvcc's `Txn.End.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean:782-796`) and
+    `mvccTxn_leaseDelete.law` (`Spec/…/mvcc/EtcdBackend.lean:253-274`): (O5).
+  - The backend's window commit: `batchTxBuffered.commit.spec`, `batchTxBuffered.unsafeCommit.spec` (their posts),
+    `obsInW` deleted (`storage/backend/InvBackend.lean:1971`): (W-real). `batchTxBuffered.Unlock.spec`'s text is
+    unchanged.
+  - The backend's `kbIcLaw`, `certK`, `certK_get` (`InvBackend.lean:1982`, `:2049`, `:2054`), new `obsInX`,
+    `obsIn_eq`: B1.
+  - Server-internal: `consInv` gains a link parameter (`TLink`, `ixLink`; `etcdserver/InvApply.lean:455`), the server's
+    `AEnv.stq` from `¼` to `⅛`: B2. `metaTMR` gains a row parameter (`CindexBackend.lean:343`), new `srvImgIr`,
+    `srvRowBody`, `srvShare`, `kvBk`'s share from `1` to `½` with a lend token: B3. (`Spec/` texts that name `metaTMR`
+    change by one argument.)
+- **Defect.**
+  1. **Nothing a committer holds refutes B2's gap.** `writes_done` (`EtcdServer__applyEntryNormal.lean:330-343`,
+     `InvApply.lean:986`) sets `eff = p = i` and closes `Pk` before `End`'s bump extends `σ.log` to `i`, so from
+     `writes_done` to the bump `σ.log` is one entry behind `eff`. In Go no commit runs there (the writer holds the
+     batch lock), but the certificate law cannot see that. (The open-write ticket (T), the earlier fix, cannot reach a
+     commit: d6 §13 of `52cec4e736`; withdrawn.)
+  2. **A window commit has no `W`.** At a writer's own `Unlock` commit, `obsInW` holds `W` only behind the caller's
+     wand `bView γ 1 L' -∗ W ∗ Qw` (applied hypothetically, `RegWindow.lean:40`), and `mvccImage_commitE.law` needs
+     `mvccW bk.gx`. So `kbIcLaw` cannot be proved at the server's instance (K-18's W2 assumed the server's `IC`
+     follows from `Pk` and persistent facts; under (B′) it does not).
+  3. **(Q3, internal)** An entry whose locked writes touch no KV has no bump, so at `writes_done` the link's prefix is
+     one entry behind `eff = p`.
+  4. **(new, for (W-real)'s placement)** Applying the wand at the write-back (`batch_tx.go:330-334`) is unsound when
+     the session has a pending delete of an entry readers see: between `readTx.Unlock()` (`:334`) and the commit's
+     `readTx.Lock()` (`:376`) a new reader reads the old bbolt transaction and sees the entry, which `relog` lacks;
+     `sbKept` excludes this only in safe-range buckets, and the lessor's and auth's deletes are elsewhere.
+- **Evidence.** Go (etcd `server/storage`, at the pin): `mvcc/kvstore_txn.go:209-221`, `mvcc/watchable_store_txn.go:22-47`,
+  `mvcc/metrics_txn.go:56-57`, `backend/batch_tx.go:102-134`, `:262-307`, `:328-404`, `backend/backend.go:377-382`,
+  `:460-478`, `:635`, `:673`, `:747`, `:765`. Specs and proofs: `InvApply.lean:196-199` (`flightInv`),
+  `storage/mvcc/storeTxnWrite__End.lean:75-102`, `:149-230`, `storage/backend/batchTxBuffered__Unlock.lean:252-266`,
+  `:345-448`, `ReadSide.lean:347-357` (`rtRes_wb_close`, R11-2), `InvBackend.lean:241` (`relog`), `:274` (`sbKept`),
+  `:1157` (`thinV`), `InvBatch.lean:801-804` (`batchLockedW`), `CommitK.lean:57`, `:112-114`, `:269`.
+- **Proposed change** (exact before/after texts in d6 §13.2-13.6; summarized here):
+  - **(O5), for defect 1.** `Txn.End.contract`'s write arm: `mvccBackend γ q B P ∗ P ∗ AU …` becomes
+    `mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗ AU …` (new binder `Z`), and the post's `mvccBackend γ q B P ∗ Q` becomes
+    `mvccBackend γ q B P ∗ Q ∗ Z`. `mvccTxn_leaseDelete.law`'s restated `End`: `∀ (Q Z : IProp GF) (Ψ …)`,
+    `mvccBackend γ q (etcdStorage bk) Pk ∗ (|={⊤}=> Pk ∗ Z) ∗ AU …`, `… ∗ Q ∗ Z -∗ Ψ #()`.
+    - Monotone: the new contract implies the old at `Z := True`. mvcc's `End` runs the update after `currentRev++`
+      (`kvstore_txn.go:214`) and before `tw.tx.Unlock()` (`:216`), at `⊤`.
+    - The server's wand (`writes_done`, the close of `batchLockInv`) is passed as the update, so it fires after the
+      bump. From the bump to the close, `consInv` is at `pending = true` with `token γ.pend` (`flightInv`), which every
+      committer's `Pk` also holds: the certificate law refutes the state by the token's exclusivity.
+  - **(W-real), for defect 2, at the commit point (defect 4).** The wand is applied for real inside the commit accessor,
+    before `certK_get`: the frame's three view fractions (the readers' quarter in `rtCm`, the batch lock's quarter,
+    the clients' half from `cacheInv`) move to `L'` and the wand gives `W ∗ Qw` (what `obsIn_win` does hypothetically).
+    Readers are excluded there (`readTx.Lock()` from `batch_tx.go:376`, `readTx.reset()` at `:391`, bbolt's commit at
+    `:291`), and the next reader begins on the new data `st.S`, thin of `L'`. `commit.spec`/`unsafeCommit.spec`'s
+    posts return `(if win then W ∗ Qw else W)` in place of the wand and drop `(if win then bView γ 1 L' else True)`;
+    `obsInW` and the window disjuncts of `kbIcLaw`/`certK` go. If the write-back placement is required instead, it is
+    unsound (defect 4), and (W1′) is the fallback.
+  - **B1.** `obsInX γ P W Pk S X := W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗ hkOwn γ (hkData P S) ∗
+    rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S)` (`obsIn_eq : obsIn ⊣⊢ ∃ X, obsInX`);
+    `kbIcLaw γ P W Pk IC := □ ∀ S X, obsInX γ P W Pk S X -∗ |={⊤ \ ↑γ.db.ns \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S`;
+    `certK`'s left disjunct `∃ X R, ⌜(F ⊢ obsInX … S X ∗ R) ∧ (obsInX … S X ∗ R ⊢ F)⌝`; `certK_get` an update at
+    `⊤ \ ↑γ.db.ns \ ↑cmtN`. Weaker than the old law (old implies new). Per-axiom polarity: d6 §13.7.
+  - **B2.** `consInv γ Rw Lk` with `Lk : TLink GF := TLink.triv` and the conjunct `Lk.IL s`; the server's
+    `ixLink γr γs s := ∃ pd A, ghostVar γs.st ⅛ (kvModel γr.kv A, pd) ∗ srvRLogLb γr.raft A ∗
+    ⌜(eff ≤ ai0 + |A| ≤ p) ∨ (pending ∧ ai0 + |A| = p + 1)⌝`; the server's `stq` `¼ → ⅛`. `kvStoreInvG` unchanged.
+    Every update of `γs.st` (`au_end_tie`'s two steps, the lessor tie's end, the restore) opens `consInv` too.
+  - **Q3 (internal).** The close of a no-KV entry uses the entry's "KV step is the identity" fact,
+    `kvModel γr.kv (A ++ [m]) = kvModel γr.kv A`, to extend the link's prefix to `i`.
+  - **B3.** `metaTMR cl π γ P Ir m := (… unchanged …) ∗ □ Ir m` (`Ir` explicit, before `m`); the server's
+    `Ir := srvImgIr γA Rw γr γs γw kv γm on bk Pk γl := fun _ => inv applyN (consInv γA Rw (ixLink γr γs)) ∗
+    inv srvRowN (srvRowBody …)`, `srvRowBody := dghostVar γw (own ½) false ∨ (dghostVar γw discard true ∗
+    kvStoreInv kv γm γr on γs ∗ inv shareN (srvShare γm bk Pk γl))`, `srvShare γm bk Pk γl := mvccBackend γm ½
+    (etcdStorage bk) Pk ∨ token γl`. `kvBk`: `mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl` (new `AEnv` field `γl`).
+    `batchLockInv`'s text unchanged.
+- **Reach** (fresh scan on the VM, full build of this branch at `907a40825d`): d6 §13.7. (O5) and (W-real) reach no
+  axiom (none mentions `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `certK` or the three backend specs). B1 reaches
+  the 27 axioms that mention `kbIcLaw`/`obsIn`/`obsInW`/`isBackend`/`kbStepI`, always through `isBackend` (whose mode
+  is existential): none gets weaker, `auth.NewAuthStore.wp_proof` gets stronger (`isBackend` in its pre), the other 26
+  are non-monotone (`isBackend` inside mvcc's `muInv` or `bemuP`, or in `mvccDeleter`'s/`clusterApplyRest`'s
+  contracts). `kvBk`: `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (the appliers' pre and
+  post: non-monotone). `consInv`/`metaTMR`/`batchLockInv`: the four `bootstrap.wp_proof*` (posts, inside invariants).
+- **Correction to the reach** (d6 §13.8): (W-real)'s deletion of `obsInW` removes a disjunct of `kbIcLaw`'s left side,
+  so on its own it reaches B1's 27 axioms, in B1's direction. Only its spec changes reach no axiom. Under B1 the
+  deletion is absorbed. Without B1, keep `obsInW` and `kbIcLaw`'s disjunct, unused, and drop it from `certK` only.
+- **B1's placement keeping `isBackend`'s text** (coordinator-E 7442987630, one timeboxed session; d6 §13.8): **neither
+  works.**
+  - (1) The caller-supplied certificate (`certK`'s right disjunct, run in `unsafeCommit` after `readTx.reset()`,
+    before `batchTx.commit`) can serve every committer. The timer's `run` would get it from `newBackend.spec`'s pre,
+    beside `kbIcM`, not from `isBackend`.
+  - (2) A server-owned law in `consInv`/`metaTMR`'s row is reachable only by an update. A certificate stashed in `Pk`
+    is tied to the committed data only on the hooks' buckets.
+  - Neither discharges `cmtInvKc`'s `kbIcLaw`/`kbStepI` at the mode's `IC`, which `isBackend`'s existential mode
+    requires of a crash-mode opener (`NewAlloc.lean:562-567`). The old law derives `□ IC S` with no update, and
+    `kbStepI` consumes it by a mask-free update. The server's `IC` must carry `bkImgAny` (an exact committed prefix at
+    the stored index). With no update, `obsIn` gives only mvcc's `mvccImage_commit.law`: some committed history, with
+    a lower bound. Exactness needs `mvccState` (`kvsN`) and `consInv` (`applyN`). B1 stays as in §13.4.
+  - Fresh VM scan (full build at `b09dae550e`, exit 0): (1)'s inputs (`certK`, `cmtCert`, `kbIcM`, `run.spec`,
+    `newBackend.spec`, the commit specs) reach no axiom. `kbIcLaw`, `kbStepI`, `cmtInvKc`, `batchFree` and `hooksSpec`
+    reach the 27; `hooksReq`/`commitReq` reach 25.
+- **Decision.**
+  - (W-real) at bbolt's commit point: **decided** (etcd-grove-03, #50 7443017096); the texts as proposed.
+  - (O5)'s `Txn.End.contract` text and Go order: **OK** (fd2397cc, 7443003056). Its two port notes and the `pend = []`
+    answer (reachable; covered by Q3) are recorded in d6 §13.2. Docstring wording corrected.
+  - Still open, coordinator-E: no placement keeps `isBackend`'s text, so B1's 27 axioms go to the grouped reviews of
+    7442987630 ((a) the 17 client dist axioms, (b) the server four with `monitorStorageVersion`, (c) the four
+    `bootstrap` posts, (d) `NewAuthStore`, a stronger premise, no review). B3's `kvBk` half share goes with B1's route.
 ## 2026-12-05 — the trusted diff (α)+(iii′) and the durable take: `DBFilePath` over the name's claim, the snapshot directory's saved files settled, `snapHeld` durable (B4-R R4 point 3, gap 2; decided: (iii′) coordinator-E #50 7439045295 and Frans via etcd-grove-03 7439081520; (α) coordinator-E 7439080696 and Frans via etcd-grove-03 7439081520; the durable take etcd-grove-03 7439004809)
 
 - **Spec.** Trusted: `snap.Snapshotter.DBFilePath.spec` (`Spec/.../snap/Snapshotter__DBFilePath.lean`, axiom
@@ -18440,6 +18643,134 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `fileAtCrashFS_mono`). Nothing else broke (`snapDir_takeQ` takes only the saved arm; `ReleaseSnapDBs`, an axiom,
   only removes). Part of the approved trusted diff, through `SaveDBFrom`'s unfolding; reviewed separately.
 
+## 2026-12-05 — the boot posts take the server's link and row as parameters (B2/B3's boot restatement; **proposed**; branch `imgrow4/2026-12-05`; design `notes/etcd-dist-d6.md` §13.10; plan #50 7443778844, OK coordinator-E 7443786745)
+
+- **Spec.**
+  - The four `bootstrap.wp_proof*` axioms' statements: `bootstrap.specOne`, `specUnserved`, `specDist`
+    (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Unserved,Dist}.lean`) and `bootstrapRestartContract`
+    (`etcdserver/InvRestart.lean:1041`, both conjuncts).
+  - Their posts `bootOk` (`InvBoot.lean:307`) and `bootOkR` (`InvRestart.lean:708`), with `HmetaSnap`'s text in each
+    and in `srvMetaSnap` (`InvRunRes.lean:409`) and the two `specSnapM` premises
+    (`Spec/…/EtcdServer__applyAll.lean:276-282`, `Spec/…/EtcdServer__applySnapshot.lean:276-282`).
+  - `metaTMR` (`CindexBackend.lean:343`).
+- **Defect** (review (c), `notes/axiom-review/b1-c-bootstrap.md`).
+  - **The server can never use B2's link or B3's row.** `consInv` and the boot backend's `Pk` are allocated inside
+    the four axioms, and §13.5-13.6's defaults (`TLink.triv`, `fun _ => True`) are what the posts pass. An
+    invariant's content cannot change after allocation.
+  - **§13.6's row cannot be written into a boot post:**
+    - `kv`/`γm` and the backend come after `bootstrap` (`server.go:367`);
+    - `ixLink` names the KV mirror and the raft names, which do not exist at boot;
+    - `srvShare` refers to `Pk` and `Pk` to it.
+  - **Found in this design, §13.10:** `srvRowBody` nests `kvStoreInv` and `inv shareN` inside `inv srvRowN`, so the
+    step-free certificate law gets them only under `▷`, where it cannot use them.
+  - **Review (b)'s F1:** the single lend token is stuck in the first retired backend's share invariant.
+- **Evidence.** Review (c) §§1-3, 6; §13.10's candidate table; review (b) F1.
+- **Proposed change** (§13.10.1-2).
+  - **The axioms.** The four take `(Lk : TLink GF) (Ir : mvcc.KBReal → IProp GF)` as `∀` binders. The
+    precondition gets `(∀ s : ApplyState, Lk.IL s) ∗ (∀ d : mvcc.KBReal, Ir d)`. The posts become
+    `bootOk … (Lk := Lk) (Ir := Ir)` (and `bootOkR`'s likewise).
+  - **The posts.** `bootOk`/`bootOkR` gain the two parameters, with defaults:
+    - `#Hcons` becomes `inv applyN (consInv γA Rw Lk)`;
+    - `Hnew`'s `Pk` becomes `fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir d))`;
+    - `HmetaSnap` becomes `∀ Ir'`, before `W`.
+  - **The definitions.** `metaTMR` gains a plain `(Ir : IProp GF)` conjunct, which the hooks frame. `srvMetaSnap`
+    and the two `specSnapM` premises become `∀ Ir'`.
+  - **Monotone.** At the defaults each axiom is today's text: new ⊢ old. The axioms claim only generality, and no
+    claim of Go behaviour changes. They still need the fresh review (c) on this text.
+  - **The server's instance** (§13.10.4, untrusted, in no axiom):
+    - a one-shot late slot `γw` of first-order names, published in `NewServer` through `consInv` alone;
+    - the boot backend's row, pending until its first `writes_done`;
+    - `srvImgIr` holding `kvStoreInv` and `inv shareN` directly, and `srvRowN` dropped;
+    - `srvShare` with `∃ Pk'` and a retired arm `token γx`, whose retire token lives in the backend's row (F1);
+    - `mvccBackend_join.law` (new, proved mvcc API) for (2b)'s whole-share windows.
+- **Decision.** Proposed. It waits for coordinator-E and the fresh in-depth review (c) of §13.10.2's texts. B1 and
+  the `obsInW` deletion wait for it (coordinator-E 7443786745).
+## 2026-12-05 — the boot posts take the server's link and row, as built (§13.10 (P) with review (c2)'s D1/D2 and the `bootEnded` guard; **proposed**; branch `bootlk/2026-12-05`; design `notes/etcd-dist-d6.md` §13.10.7)
+
+- **Spec.** Trusted text: the statements of the four `bootstrap.wp_proof*` axioms, `bootstrap.specOne`, `specUnserved`,
+  `specDist` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap{One,Unserved,Dist}.lean`) and both conjuncts of
+  `bootstrapRestartContract` (`Proof/…/etcdserver/InvRestart.lean`, which `bootstrap.specRestart` states), and the
+  definitions they are written in: `consInv` and the new `TLink`/`consLk` (`InvApply.lean`), `metaTMR`
+  (`CindexBackend.lean`), `bootOk` (`InvBoot.lean`) and `bootOkR` (`InvRestart.lean`). Untrusted, generalized in place
+  and re-proved: `bootstrap.spec`, `bootstrapBackend.spec`/`specRestartAt`, `recoverSnapshot.specAt`, the restart
+  cores `bootstrap.specRestartBranchAt`/`specRestartRecoverAt`, and their lemmas. Also (no axiom's statement):
+  `HmetaSnap`'s text in `bootOk`/`bootOkR`/`bootBackendRows*`, `srvMetaSnap`, the two `specSnapM` premises and the link
+  hypothesis `bootstrapBackend.metaSnap.law` become `∀ Ir'` (the law also `∀ Lk`). SpecPlan: none.
+- **Defect.** §13.10's (P) (ledger entry above) as reviewed by review (c2) (`notes/axiom-review/`, commit
+  `b21716156a`) has two provability defects: D1, the premise `∀ s, Lk.IL s` is one resource, but `consInv` must hold
+  `Lk.IL s` at every state the boot moves it to (`ci_reset_au`, the loads, the boot swaps), so the posts cannot be
+  proved; D2, `Ir : mvcc.KBReal → IProp` names the backend `d` before the open returns it, inside `Hnew`'s `fun γB`.
+  And D1's fix as review (c2) proposed it (the premise at the boot state only) is unprovable too: the boot moves the
+  state after the allocation, and nothing ties `Lk.IL` to the new state.
+- **Evidence.** Review (c2) §§D1-D2; the attempt on this branch (the boot's state movers `ci_reset_au`,
+  `ci_load_store_au`/`wp_ci_getAt`, `ci_swap_bootR` each change `s`; `consInv` is allocated before them, in
+  `consInv_alloc`).
+- **Change** (exact texts: §13.10.7).
+  - **The link's boot part and the `bootEnded` guard (beyond (P)+D1+D2; it needs a fresh non-author reviewer).**
+    `TLink` gets a state-free boot part `B : IProp GF` (timeless; `TLink.triv`'s `B := True`), and `consInv`'s link
+    conjunct is `consLk γ Lk s := Lk.B ∨ (bootEnded γ ∗ Lk.IL s)`, in place of §13.10's `Lk.IL s`. The axioms'
+    premise is `Lk.B` (in place of `∀ s, Lk.IL s`). While the boot thread holds `bootTok γ`, which refutes
+    `bootEnded γ` (`dghostVar_agree` on `γ.bt`), the left arm is the only one, so every boot move keeps `consLk`
+    (`consLk_move`); after `boot_end` the server's steady state must give `Lk.IL s'` at each move (the server's
+    instance, §13.10.4, which no axiom names).
+  - **The boot movers take the boot token** where they are boot-only (`ci_reset_au`, `rs_wp_ci_reset`: `bootTok γ`
+    in and out). `ci_load_store_au`/`wp_ci_getAt` are shared with the runtime (`wp_ci_get`), so instead of the token
+    they take a frame `M` with `lkMove γ Lk M` (`∀ s s', M ∗ consLk γ Lk s ⊢ M ∗ consLk γ Lk s'`): the boot passes
+    `M := bootTok γ` (`lkMove_boot`), the runtime `M := True` at `TLink.triv` (`lkMove_triv`, the default). This
+    deviates from the coordinator's "take `bootTok`" wording, forced by the runtime use; no axiom sees it.
+    `ci_swap_auG` takes the link at the new state when no token is given.
+  - **D2.** `Ir : backend.BNames → IProp GF`, held as `metaTMR … (Ir γB)` inside `Hnew`'s `fun γB` (the open's
+    names), with the premise `∀ γB, Ir γB`; `metaTMR` gets a plain conjunct `∗ Ir` (§13.10.1). `bootstrapBackend`'s
+    restart arm gives the row to the backend it ends with: split on the opened index against the snapshot's
+    (`Ir0`/`IrN`), the row to the first open when it is kept, to the recovery's otherwise; a torn revival's open
+    gets `True` (its outcome returns no backend).
+  - **Monotone.** At `Lk := TLink.triv`, `Ir := fun _ => True` each axiom's premises are `True` and its post is
+    today's up to `∗ True` conjuncts (`consLk γ TLink.triv s` is `True ∨ …`), so new ⊢ old; every user is at the
+    defaults (`TLink.triv`, `fun _ => iprop(True)`), discharging the premises with `True`.
+  - **Before → after of the four statements:**
+    - `bootstrap.specOne`, `specDist`: binders `(cfg) (U) (γ) (N)` → `(cfg) (U) (γ) (N) (Lk : TLink GF)
+      (Ir : backend.BNames → IProp GF)`; precondition `… ∗ srvTermPos γ.cl }}` → `… ∗ srvTermPos γ.cl ∗ Lk.B ∗
+      (∀ γB : backend.BNames, Ir γB) }}`; post `bootOk cfg γ (bootGo.id cfg U) (bootGo.ctxs U …) N (bootGo.dir U …) b`
+      → `… b (Lk := Lk) (Ir := Ir)`.
+    - `bootstrap.specUnserved`: the same, the binders before `(addrs)`, the premises after `wal.bootRes cfg`.
+    - `bootstrapRestartContract`, each conjunct: binders `… (γd γm : GName) (c : Nat)` → `… (c : Nat) (Lk : TLink GF)
+      (Ir : backend.BNames → IProp GF)`; precondition `… ∗ threadTok }}` → `… ∗ threadTok ∗ Lk.B ∗ (∀ γB :
+      backend.BNames, Ir γB) }}`; post `bootOkR cfg γ id N dir σ Hs i L D M b ∗` (second: `… j Ls Ds M b ∗ R' ∗`) →
+      `… b (Lk := Lk) (Ir := Ir) ∗`.
+  - Reach (§13.10.7): the four `bootstrap.wp_proof*` only.
+- **Decision.** Proposed. The `bootEnded` guard (`consLk`, `Lk.B`) is a change beyond (P)+D1+D2 and gets a fresh
+  non-author review before B1/B2/B3 build on it.
+## 2026-12-05 — the auth-off member's TLS fallback off: `memberUpL`/`memberUpLK` (and `memberBuiltL`/`memberBuiltLK`) gain `srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`; `Serve_dist.kvNR.law` gains it and `srvInterceptorNR iu`; `Serve_dist.servesOff.law` and `wp_proofOff` gain the named law `Serve_dist.unaryNR.law` (#84 part 2 / (ii) lead's 7442943734; OK: coordinator-E, #84 7442947622)
+
+- **Specs.** Defs-level predicates the dist specs are written in: `etcdstart.memberUpL`, `memberUpLK`
+  (`dist/MemberLessor.lean`), `memberBuiltL` (same file), `memberBuiltLK` (`dist/server/MemberBuiltK.lean`). They appear in
+  the preconditions of the axioms `Serve_dist`, `ServeK`, `ServeDistR` (and `Serve_dist.specCanon`'s `memberUpLK` row, text
+  unchanged) and in the posts of proved specs (`StartMemberDist`, `etcdstart.newServer`/`newServerMode`, `Start`'s
+  wrappers). The laws `Serve_dist.kvNR.law`, `Serve_dist.servesOff.law` (`dist/ServeOffLaws.lean`) are hypotheses of the
+  unlinked `Serve_dist.wp_proofOff`, not axioms.
+- **Defect.** (ii)'s no-refusal proof of the KV entries (`kvNR.law`, `notes/p2-serve-nr-interface.md`) needs, at the
+  member: no TLS identity (the auth check's TLS fallback, `ClientCertAuthEnabled`, off: `srvTLSId_false`), and etcd's unary
+  interceptor's own errors carrying no refusal's description (`srvInterceptorNR`, #84 7442885421: the learner branch dead
+  under the static cluster, the other own errors `rpctypes` variables). `memberUpL` holds neither: `isServerReq`'s
+  `srvReqFieldsAt` has the field at an unknown value, and `grpcUpMAt` has `srvInterceptorOk iu` only.
+- **Evidence.** Every auth-off member program's configuration leaves `ClientCertAuthEnabled` false (`memberCfg`, the
+  deployments' configs; `NewServer*_dist`'s posts give `srvCfgFieldAddr srv "ClientCertAuthEnabled" ↦□
+  cfg.ClientCertAuthEnabled'`). `newUnaryInterceptor`'s own errors: (ii) lead's S9 statement, #84 7442885421.
+- **Change (before → after); the axioms' preconditions strengthen (they weaken), the proved posts strengthen.**
+  - `memberUpL`, `memberUpLK`, `memberBuiltL`, `memberBuiltLK`: `… ∗ srvLeaseRd s E m ∗ …` → the same `∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`.
+  - `Serve_dist.kvNR.law`'s premise: `… ∗ srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ …` → `… ∗
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false ∗
+    srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗ …`.
+  - New named law `Serve_dist.unaryNR.law` (an auth-off member's `isServerReq s E ρ` and `v3rpc.isUnaryIc iu s` give
+    `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk`), a hypothesis of `servesOff.law` and `wp_proofOff`;
+    `servesOff.law`'s premise gains `srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false`. Discharged by
+    `newUnaryInterceptor.spec`'s post once the (ii) lead's S9 lands (#84 7442943734).
+  - `srvInterceptorNR` is a copy of #84 7442885421's statement in the temporary defs module
+    `dist/SrvInterceptorNRTmp.lean`, replaced by `InvGrpcBase`'s when (ii) lands.
+  Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
+- **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
+  lead's 7442943734 and the coordinator's B brief.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
@@ -18468,3 +18799,161 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
+
+- **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the
+  trusted reply model `pbLeaseTimeToLiveResponse`, registered by the axiom `pbLeaseTimeToLiveResponseT_reg`
+  (`PerTypeLease.lean`); through it, the generic transport axioms that consume the registry (`grpc.Server.Serve.wp_proof`'s
+  handler post `Rep.send resp m'`, `grpcInvokerOk`'s attempt `Rep.recv out m' ∗ Rep.recvOwn out m'`) and the specs
+  whose answer is `leaseTTLCallOut` (`leaseClient.LeaseTimeToLive`, `retryLeaseClient.LeaseTimeToLive`,
+  `lessor.TimeToLive`, all proved).
+- **Defect (FALSE, F9 of the non-author review `grpc/s11l/REVIEW.md`).** As a `send`, `leaseTTLRespMsg` holds the
+  reply's `Keys` cell (`Keys ↦□ ks`) but neither the elements of `ks` (each a `[]byte` slice header) nor their bytes.
+  A handler can therefore return the reply with a provable `send` while it keeps writing `ks`'s elements, which grpc
+  reads when it marshals the reply: the success post of `Serve.wp_proof` is then provable for a program that crashes.
+- **Evidence.** Go: `s11l/leasetest/lease_test.go`, `TestTTLKeysElementRace`: a `LeaseTimeToLive` handler returns
+  `{Header, ID: 7, Keys: kbs}` and keeps alternating `kbs[0] = nil` / `kbs[0] = big` in a goroutine; grpc's marshal
+  faults in protobuf's `appendBytesSlice` (`fatal error: fault`, SIGSEGV) 5/5 runs (`norace{1..5}.out`), a data race
+  under `-race` (`race.out`); reachable by translated code (a handler's goroutine writing a slice it owns). Not
+  reachable by etcd's own handler (its `Keys` are fresh per call and never written after), so no etcd bug: a false
+  trusted model. Step 0 scan (E #84 7441792289 (2), `s11f9/SCAN.md`): no proof ties the received `ks` to
+  `leaseTTLRespTree`'s nil leaf, nor any `ProtoMsg` law `recv`'s contents to `tree` (imprecise, not unsound there).
+- **Change (before → after).** Before:
+  `⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice), Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗ TTL ↦□ m.ttl ∗
+  GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks`. After: the same, with `∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice)
+  (kb : List (List w8))` and, after `Keys ↦□ ks`, `∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` (the shape of the
+  restated instance's `leaseTTLRespSubs`/`keysFz`). The model `M` is unchanged (no keys: that is (b), the instance-backed
+  restatement, #84 (1)). True of a decoded reply (protobuf allocates the outer slice and each element fresh, and the
+  receiver writes neither). Directions: as `send` (handler post, a premise of `Serve.wp_proof` on the handler) it is
+  stronger, so the axiom claims less; as `recv` (`grpcInvokerOk`'s post, `leaseTTLCallOut`'s) it is stronger, so the
+  transport claims more: the received outer slice and each key's bytes read-only (true: fresh, and the server's copy
+  is never written by etcd's handler after it returns, nor by grpc after decoding). Producers re-proved: the handler
+  proofs (`LeaseReadServed`, `LeaseGrantServed`: `leaseTTLOut` already gives `w.Keys' ↦* kbs ∗ [∗list] kb;k, kb ↦* k`,
+  now persisted), `pbLeaseTimeToLiveResponseT_repSat` (the store's `Keys` nil: `slice.nil ↦*□ []`),
+  `leaseTTLRespMsgU_msg` (the restated `roC`'s `ks ↦*□ ss ∗ keysFz ss c.keys`).
+- **Decision.** coordinator-E #81 7443754981 item 1 (a): fix now, ahead of D-W; ledger first, reach gate, a short fresh
+  `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
+  permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
+## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
+
+- **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
+  `StreamMsg.wireLen` (`InvGrpcStream.lean`), which every registered model's bound and `grpcInvokerOk`'s/the stream
+  `SendMsg`/`Send`'s size premise `⌜Req.wireLen m < grpcMsgMax⌝` are read against. No definition, statement or axiom
+  text changes. SpecPlan: none.
+- **Defect.** The docstring scoped the bound to "messages without" unknown fields and listed the sends leaving them
+  free (`txnReqAt` nested, `createReqSend`, `userOptsAt`, `ownPermW`, the Lease replies' headers and `LeaseStatus`, the
+  watch stream's outer, cancel and progress). The scope is in no axiom's text: `grpcInvokerOk` takes any `Req.send l m`
+  with `Req.wireLen m < grpcMsgMax`. And the list was wrong: it omitted the five KV replies and the replies' outer
+  levels (harmless for the bound: no reply model sets one, so the default `grpcMsgMax` claims nothing), and named the
+  `ufWire` `userOptsAt`/`ownPermW` without saying their bytes are uncounted. Evidence (F10 sweep,
+  `notes/axiom-review/f10-sweep.md`, Go `f10-sweep-gotest/TestTxnSizeAmplifiedByUnknownFields`): 2^20 `RequestOp`s
+  sharing one put whose nested unknown fields hold a 2^28-byte record meet every premise of `kVClient.Txn.spec`
+  (`txnWireLen` ≈ 2.7·10^8, within `txnSizeOk`) while `proto.Size` ≈ 2^48: grpc's proto codec panics
+  (`makeslice: len out of range`). So `grpc.ClientConn.Invoke.wp_proof` is false again (Go-side; `SetUnknown` is not
+  translated) at the registered `TxnRequest` model. The other three free request levels (`userOptsAt`, `ownPermW`, the
+  watch request's) cannot amplify (one slice, in a message not repeated): grpc's size error past `2^32`, which the
+  axioms admit; the bound is still false of them as a claim.
+- **Change.** The two docstrings state the bound's scope as it is: an upper bound for messages whose free levels hold
+  no unknown fields; the bounded request models whose `send` leaves a level free (`txnReqAt`'s nested levels,
+  `userOptsAt`, `ownPermW`, `createReqSend` and the watch request's cancel and progress) named, with the consequence
+  (false of a message with unknown fields there; at Txn a panic through sharing, Go-side; recorded in `notes/audit.md`,
+  fixed by the switch S6's `…U` models, which pin `uf = []` at every level and prove the bound from the content,
+  `txnReqSize_le_wire`); reply models set no bound.
+- **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
+  row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
+  `TestTxnSizeAmplifiedByUnknownFields`.
+
+## 2026-12-05 — D11g: the lease grant's answers keep the reply's and the header's runtime cells (`pbMsg`) (#81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7444666161, the plan `grpc/s11b/LU-PLAN.md` §3.1)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `leaseGrantedResp`
+  (`Proof/…/etcdserver/LeaseGrant.lean`, in `EtcdServer.LeaseGrant.spec`'s post) and its twin `leaseGrantedRespAt`
+  (`LeaseReqOn.lean`); `leaseRevokedResp` (`LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `v3rpc.leaseHdrAns`,
+  `v3rpc.leaseGrantAns`, `v3rpc.leaseHdrOut`, `v3rpc.leaseGrantOut` (`Proof/…/api/v3rpc/InvLease.lean`; in the contract
+  `lessorGrantOkGM`/`lessorRevokeOkM` (`LeaseOn.lean`) and the posts of `LeaseServer.LeaseGrant.spec`/`LeaseRevoke.spec`).
+  Spec texts unchanged. SpecPlan: no counterpart (its lease specs are over opaque predicates).
+- **Defect.** Too weak for the producer of the frozen `LeaseGrantResponse` send of (b) (next entry): the grant's answers
+  forget the reply's and its header's hidden cells (`state`, `sizeCache`, `unknownFields`), which the applier's answer
+  has (`apply.grantRespIs`: `pbMsg LeaseGrantResponse r []`; `apply.grantHdr`: `pbMsg ResponseHeader h []`, R-W D7). The
+  header's `pbMsg` goes in the shared `leaseHdrAns`/`leaseHdrOut`: the revocation's producer has it at no cost
+  (`apply.revokeRespIs`'s `grantHdr`), and the revocation reply's own switch will need it.
+- **Evidence.** Go: `backend.go`'s `LeaseGrant` (`resp := &pb.LeaseGrantResponse{}`, `resp.Header = a.newHeader()`: both
+  literals, unknown fields `nil`); nothing between the applier and the handler's return writes either message's hidden
+  cells (`EtcdServer.LeaseGrant` returns the applier's reply; `LeaseServer.LeaseGrant` only `fill`s the header's ids;
+  no `proto.Size` on the lease path before the handler returns but `dispatch`'s Warn, which is before the applier's answer
+  is handed out and is already accounted for by `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `leaseGrantedResp E resp reqTTL` and `leaseGrantedRespAt E resp reqTTL id`: `… ∗ Error ↦□ e ∗ ∃ l, …` → `… ∗ Error ↦□ e
+    ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗ pbMsg etcdserverpb.LeaseGrantResponse resp [] ∗ ∃ l, …`.
+  - `leaseRevokedResp E resp`: `… ∗ txn.respHdrOwn (…Header resp)` → `… ∗ txn.respHdrOwn (…Header resp) ∗ pbMsg
+    etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseHdrAns E hf`, `v3rpc.leaseHdrOut E cid mid hf`: `… ∗ srvRevLb E (sint.Z r)` → `… ∗ srvRevLb E (sint.Z r) ∗
+    pbMsg etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseGrantAns`, `v3rpc.leaseGrantOut`, success arm: `… ∗ leaseGrantFields resp` → `… ∗ leaseGrantFields resp ∗
+    pbMsg etcdserverpb.LeaseGrantResponse resp []`.
+  Every change gives more; the producers (`EtcdServer.LeaseGrant`/`LeaseRevoke`, `lessorGrantOkLive_of_server`,
+  `lessorRevokeOk_of_server`, the two handlers) pass on what they already held; the consumers (`client/v3/Results.lean`,
+  `LeaseGrantServed.lean`) drop it until the next entry.
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; outputs
+  `grpc/s11b/reach-grant-producer.txt`, `reach-grant-chain.txt`): none.
+- **Decision.** OK: coordinator-E, #81 7444666161 (the plan's D11g; the header's `pbMsg` in the shared answer, the
+  helper's check that Revoke's producer has it).
+
+## 2026-12-05 — (b): the three lease reply models' `send` frozen (the instance's `roC`), the TimeToLive keys in the model (trusted; #81 (b), helper s11b of grpc lead 11; decided, coordinator-E #81 7443754981 item 2, 7444666161; #84 7441792289 (1): one trusted edit)
+
+- **Spec.** Trusted: the models `pbLeaseGrantResponse` (`Proof/go_etcd_io/etcd/client/v3/InvLease.lean`),
+  `pbLeaseTimeToLiveResponse`, `pbLeaseLeasesResponse` (`InvLeaseRead.lean`), read by the registrations
+  `pbLeaseGrantResponseT_reg`, `pbLeaseTimeToLiveResponseT_reg`, `pbLeaseLeasesResponseT_reg` (`PerTypeLease.lean`; their
+  texts unchanged), and the TimeToLive model's `M` (`LeaseTTLRespM`), `recv` (`leaseTTLRespMsg`) and `tree`
+  (`leaseTTLRespTree`), which the dist service table `etcd_dist.etcdLeaseSvc` also reads (`leaseTTLRespWire`). New
+  definitions in those files: `leaseGrantRespToM`, `leaseTTLRespToM`, `leaseLeasesRespToM` (moved from K-a2's
+  `LeaseRespCodec.lean`/`LeaseLeasesRespCodec.lean`; TTL's gains the keys), `leaseGrantRespSend`, `leaseTTLRespSend`,
+  `leaseLeasesRespSend`. SpecPlan: none (its lease replies are opaque).
+- **Defect.** F10 (`notes/axiom-review/lease-reply-models.md`; F10 sweep `f10-sweep.md`): the three `send`s held the reply
+  field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of a
+  declared field (`SetUnknown`, Go-side) is decoded by the client as another message (Go: Grant `ID 7 → 0`, TimeToLive
+  `ID 7 → 8`, Leases `[1] → [1 1]`, `TestGrantUnknownOverridesRecv`, `TestTTLUnknownOverridesRecv`,
+  `TestLeasesUnknownDuplicates`). F9 (fixed by the previous entry) is subsumed. And (#84 7441759406) the TimeToLive
+  model did not carry the keys (the store wrote `Keys` `nil`).
+- **Evidence.** The `…U` models (`LeaseRespCodec.lean`, `LeaseLeasesRespCodec.lean`, `CodecAtE` proved) hold exactly
+  the instance's frozen message; `ufWire` is all the receiver needs (a record of an undeclared number, or a declared
+  number with a wire type the decoder refuses, stays unknown: `internal/impl/decode.go` `errUnknown`;
+  `notes/axiom-review/leasettl-uf.md`'s Go test); `uf = []` would be unprovable for TimeToLive (a follower forwards the
+  leader's decoded reply: T2, `v3rpc.leaseTTLOut`'s `ufWire u`). The client decodes each key by copy
+  (`consumeBytesSlice`, `f9-ttl-keys-review.md` Q1), so the decoded keys are the sender's frozen `c.keys`.
+- **Change (before → after).**
+  - `pbLeaseGrantResponse`: `send := leaseGrantRespMsg` → `send := leaseGrantRespSend`, where
+    `leaseGrantRespSend l m := ∃ c : EtcdPb.LeaseGrantRespC, EtcdPb.leaseGrantRespRoC l c ∗ ⌜leaseGrantRespToM c = m ∧
+    c.header.isSome = true⌝` and `leaseGrantRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.error⟩`; `recv :=
+    leaseGrantRespMsg` (unchanged); `M`, `tree`, `blank`, `own`, `recvOwn`, `wireLen` unchanged.
+  - `pbLeaseTimeToLiveResponse`: `send := leaseTTLRespMsg` → `send := leaseTTLRespSend`, `leaseTTLRespSend l m := ∃ c :
+    EtcdPb.LeaseTTLRespC, EtcdPb.leaseTTLRespRoC l c ∗ ⌜leaseTTLRespToM c = m ∧ c.header.isSome = true⌝`,
+    `leaseTTLRespToM c := ⟨optHdrM c.header, c.id, c.ttl, c.grantedTtl, c.keys⟩`; `recv := leaseTTLRespMsg`.
+  - `LeaseTTLRespM`: `{hdr, id, ttl, grantedTtl}` → `{hdr, id, ttl, grantedTtl, keys : List (List w8)}` (its
+    `Pos.Countable` encoding gains `r.keys`).
+  - `leaseTTLRespMsg l m` (now the `recv` only): `⌜l ≠ null⌝ ∗ ∃ h ks ss kb, Header ↦□ h ∗ hdrFull h m.hdr ∗ ID ↦□ m.id ∗
+    TTL ↦□ m.ttl ∗ GrantedTTL ↦□ m.grantedTtl ∗ Keys ↦□ ks ∗ ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k` → the same without
+    `kb`, `[∗list] s;k ∈ ss;m.keys, s ↦*□ k`.
+  - `leaseTTLRespTree m`: its `Keys` leaf `.leaf #slice.nil` → `sliceTree (go.GoType.SliceType go.byte) (m.keys.map fun
+    k => bytesTree go.byte k)` (as the instance's `EtcdPb.leaseTTLRespTreeC`).
+  - `pbLeaseLeasesResponse`: `send := leaseLeasesRespMsg` → `send := leaseLeasesRespSend`, `leaseLeasesRespSend l m :=
+    ∃ c : EtcdPb.LeaseLeasesRespC, EtcdPb.leaseLeasesRespRoC l c ∗ ⌜leaseLeasesRespToM c = m ∧ c.header.isSome =
+    true⌝`, `leaseLeasesRespToM c := ⟨optHdrM c.header, c.leases.map (·.id)⟩`; `recv := leaseLeasesRespMsg`.
+  Proved obligations re-proved: the three `RepSat` (send framed; TTL's store writes the keys, `treeWp_sliceMap` over
+  `treeWp_bytes`); the producers (`etcd_leaseGrantHandlerOk`, the two `LeaseGrantServed` grant handlers: `roC` from
+  D11g's `pbMsg`s, `leaseGrantRespSend_of_cells`, `hdrRoC_of_cells`; the TimeToLive and Leases handlers: `leaseTTLOut_send`,
+  `leaseLeasesOut_send` over `leaseTTLRespMsgU_of_lit`/`leaseLeasesRespMsgU_of_lit` at #37's freeze laws); the client's
+  `lessor.TimeToLive` (destructuring), `LeaseIface`/`LeaseIfaceU` (`recv_view`), the `…U` codec bridges (keys).
+- **Axioms reaching the changed definitions** (`reach4.py`; outputs `grpc/s11b/reach-final-*.txt`): through `send`, the
+  three `_reg` (a stronger `send` in the handler's obligation of `grpc.Server.Serve.wp_proof` and in the served run of
+  `grpcInvokerOk`: the transport **claims less**); through TTL's `recv`, `pbLeaseTimeToLiveResponseT_reg` (a stronger
+  `recv` in `grpcInvokerOk`'s success post: **claims more**, the decoded keys are the model's: true by the copying decode
+  of a frozen send); through `LeaseTTLRespM`/`leaseTTLRespTree` (the dist table's TimeToLive entry, via `etcdLeaseSvc` →
+  `etcdSvc` → `etcdAddrAt`): `etcd_dist.Serve_dist`, `Watch_dist`, `RequestProgress_dist`, and the 15 `etcd_dist.authd.*_dist`
+  axioms (18; the plan's "19" was a miscount); both sides read the same table, the entry's spec `etcdLeaseTTLSpecV` claims nothing of keys, the client's
+  store of the reply now holds the server's keys (claims more, true as above); only `LeaseTimeToLive` calls use the
+  entry. False positives of the textual tool: `DescribeConfChange`, `proto.UnmarshalConfChange(V2)` (an Iris hypothesis
+  named `"#cN"`). `etc/tcb-baseline.txt` unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7443754981 item 2 ((b) after D-W; one trusted edit with #84's keys) and 7444666161
+  (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
+  on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
+  `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.

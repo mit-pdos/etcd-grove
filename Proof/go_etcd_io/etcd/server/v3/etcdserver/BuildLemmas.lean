@@ -133,7 +133,8 @@ theorem hooksOk_server_fut
     (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (ci : Loc) (P : backend.BParams)
-    (W : backend.BNames → IProp GF) (bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P) :
+    (W : backend.BNames → IProp GF) (bh lgh : Loc) (hP : ciKeys P) (hH : storage.hooksParams P)
+    (Lk : TLink GF := TLink.triv) (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -141,9 +142,9 @@ theorem hooksOk_server_fut
       storage.isBackendHooks bh
         ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty,
           #ci⟩ lgh ∗
-      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw) ⊢
+      isCI ci γA.ci (srvCIP cl γA.reg γA.dn) ∗ srvTermPos cl ∗ inv applyN (consInv γA Rw Lk) ⊢
       backend.hooksOk P W
-        (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P))
+        (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB P (Ir γB)))
         (storage.hooksIface bh) := by
   iintro ⟨#Hspkg, #Hbpkg, #Hsch, #Hcpkg, #Hh, #Hci, #Htp, #Hinv⟩
   iapply hooksOk_backendHooks hOn P W _ bh _ lgh hH
@@ -153,9 +154,9 @@ theorem hooksOk_server_fut
   ihave #Hrl : regdOrLink (γA.withPh (futPhys π0 γ)) γ $$ []
   · iunfold regdOrLink; iright; ipureintro; exact ⟨rfl, rfl⟩
   iapply ci_saveSpec (Rw := Rw) cl hSave hPut hUR hID hName hSafe (γA.withPh (futPhys π0 γ)) ci γ P (W γ) _ b
-    t hP hH
-  ihave #Hinv' : inv applyN (consInv (γA.withPh (futPhys π0 γ)) Rw) $$ []
-  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γ)) Rw = consInv γA Rw from rfl]; iexact Hinv
+    t hP hH Lk (Ir γ)
+  ihave #Hinv' : inv applyN (consInv (γA.withPh (futPhys π0 γ)) Rw Lk) $$ []
+  · rw [show consInv (GF := GF) (γA.withPh (futPhys π0 γ)) Rw Lk = consInv γA Rw Lk from rfl]; iexact Hinv
   iframe Hbpkg Hsch Hcpkg Hb Ht Hci Htp Hinv' Hrl
 
 end backend
