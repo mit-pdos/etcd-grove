@@ -103,6 +103,79 @@ theorem AuthenticateRequest.PbModelAppend.wp_proof
       show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 2) = 2 from rfl]
     iframe
 
+set_option maxHeartbeats 20000000 in
+/-- `specFail`: at any content, `nil` only if both strings are valid UTF-8 (the same code path as
+`wp_proof`, with `ValidString`'s results left open: a failing check returns at once). -/
+theorem AuthenticateRequest.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG)) :
+    AuthenticateRequest.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq du us c b bs cached Hl
+  wp_start as ⟨Hf, HU, HUs, Hb, Hcap⟩
+  iunfold authenticateReqFields at Hf
+  icases Hf with ⟨HN, HP⟩
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  rcases c with ⟨e, w, u⟩
+  try simp only
+  -- `Name`
+  wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+  wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, -⟩
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, -⟩
+                  wp_apply wp_ValidString
+                  cases hv0 : models_lab.pbcodec.utf8Valid e <;> (try rw [hv0]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold authenticateReqFields
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- `Password`
+  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl1
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, -⟩
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, -⟩
+                  wp_apply wp_ValidString
+                  cases hv1 : models_lab.pbcodec.utf8Valid w <;> (try rw [hv1]) <;> try wp_auto))
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iunfold authenticateReqFields
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- the unknown fields, then the result: both strings valid (or empty)
+  all_goals
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, -⟩
+    iapply HΦ
+    iunfold authenticateReqFields
+    iframe
+    ipureintro
+    intro _
+    simp only [authenticateReqStrOk]
+    refine ⟨?_, ?_⟩
+    · first
+      | exact hv0
+      | (have he : e = [] := List.eq_nil_of_length_eq_zero (by word)
+         subst he; rfl)
+    · first
+      | exact hv1
+      | (have hw : w = [] := List.eq_nil_of_length_eq_zero (by word)
+         subst hw; rfl)
+
 end proof
 
 end EtcdGrove

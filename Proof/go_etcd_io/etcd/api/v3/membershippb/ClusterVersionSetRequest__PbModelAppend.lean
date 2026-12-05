@@ -83,6 +83,59 @@ theorem ClusterVersionSetRequest.PbModelAppend.wp_proof
       show uint.nat (W64 1) = 1 from rfl, show uint.nat (W64 2) = 2 from rfl]
     iframe
 
+set_option maxHeartbeats 20000000 in
+/-- `specFail`: at any content, `nil` only for a valid UTF-8 `Ver` (the same code path as
+`wp_proof`, with `ValidString`'s result left open). -/
+theorem ClusterVersionSetRequest.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG)) :
+    ClusterVersionSetRequest.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq du us c b bs cached Hl
+  wp_start as ⟨Hf, HU, HUs, Hb, Hcap⟩
+  iunfold clusterVersionSetReqFields at Hf
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  rcases c with ⟨e, u⟩
+  simp only
+  wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+  wp_if_destruct
+  · wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, -⟩
+    wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, -⟩
+    wp_apply wp_ValidString
+    cases hv : models_lab.pbcodec.utf8Valid e
+    · try rw [hv]
+      wp_auto
+      wp_alloc pe as Hpe
+      try wp_auto
+      iapply HΦ
+      iunfold clusterVersionSetReqFields
+      iframe
+      ipureintro
+      intro h
+      simp [interface.mkOk] at h
+    · try rw [hv]
+      wp_auto
+      wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, -⟩
+      iapply HΦ
+      iunfold clusterVersionSetReqFields
+      iframe
+      ipureintro
+      intro _
+      rfl
+  · wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, -⟩
+    iapply HΦ
+    iunfold clusterVersionSetReqFields
+    iframe
+    ipureintro
+    intro _
+    have he : e = [] := by
+      have : e.length = 0 := by word
+      exact List.eq_nil_of_length_eq_zero this
+    subst he
+    rfl
+
 end proof
 
 end EtcdGrove

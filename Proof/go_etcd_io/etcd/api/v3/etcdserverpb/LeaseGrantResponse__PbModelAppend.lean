@@ -165,6 +165,117 @@ theorem LeaseGrantResponse.PbModelAppend.wp_proof
       show uint.nat (W64 0) = 0 from rfl]
     iframe
 
+set_option maxHeartbeats 400000000 in
+/-- `specFail`: at any content, `nil` only for a valid UTF-8 `error` (`wp_proof`'s code path, a failing
+check returning at once). -/
+theorem LeaseGrantResponse.PbModelAppend.wp_proofFail
+    (wp_AppendTag : models_lab.pbcodec.AppendTag.spec (GF := GF) (hG := hG))
+    (wp_AppendVarint : models_lab.pbcodec.AppendVarint.spec (GF := GF) (hG := hG))
+    (wp_AppendString : models_lab.pbcodec.AppendString.spec (GF := GF) (hG := hG))
+    (wp_ValidString : models_lab.pbcodec.ValidString.spec (GF := GF) (hG := hG))
+    (wp_HdrSize : ResponseHeader.PbModelSize.spec (GF := GF) (hG := hG))
+    (wp_HdrAppend : ResponseHeader.PbModelAppend.spec (GF := GF) (hG := hG)) :
+    LeaseGrantResponse.PbModelAppend.specFail (GF := GF) (hG := hG) := by
+  intro l dq du ph us c b bs cached Hl hbnd
+  wp_start as ⟨HH, HI, HT, HE, #Hh, #Hsf, HU, HUs, Hb, Hcap⟩
+  ihave %Hwf := ownSlice_wf _ _ _ $$ Hb
+  ihave Hkp := sliceKeep_refl (V := w8) b Hwf
+  ihave %Hbl := ownSlice_len _ _ _ $$ Hb
+  have hn1 : uint.nat (W64 1) < 2 ^ 61 := by decide
+  have hn2 : uint.nat (W64 2) < 2 ^ 61 := by decide
+  have ht2 : uint.nat (W64 2) < 8 := by decide
+  have hn3 : uint.nat (W64 3) < 2 ^ 61 := by decide
+  have hn4 : uint.nat (W64 4) < 2 ^ 61 := by decide
+  have ht0 : uint.nat (W64 0) < 8 := by decide
+  wp_auto
+  simp only [decide_eq_false Hl]
+  wp_auto
+  obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  rcases c with ⟨_ | h, x, y, e, u⟩
+  all_goals simp only [optHdr, leaseGrantRespSize, optLenSize, Option.map] at hbnd ⊢
+  -- `Header`
+  all_goals first
+    | (icases Hh with %Hph
+       subst Hph
+       try wp_auto)
+    | (ihave %Hphn : ⌜ph ≠ null⌝ $$ [Hh]
+       · iunfold hdrRoC at Hh; icases Hh with ⟨%H, -⟩; ipureintro; exact H
+       ihave #Hhf := leaseGrantRespSubFresh_hdr2 ph _ _ _ _ _ cached $$ Hsf
+       try wp_auto
+       try simp only [decide_eq_false Hphn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_HdrSize ph h cached cached) $$ [$Hpkg $Hh $Hhf] as %k1 ⟨%Hk1, -⟩
+       have hk1 : sint.Z k1 = hdrSize h := Hk1 (by cases cached <;> simp) (by omega)
+       try wp_auto
+       wp_apply (wp_AppendTag _ _ _ _ (by assumption) (by assumption)) $$ [$Hb $Hcap] as %b1 ⟨Hb, Hcap, Hk1'⟩
+       ihave Hkp := sliceKeep_trans b _ b1 Hwf.1 $$ [$Hkp $Hk1']
+       wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap, Hk1'⟩
+       ihave Hkp := sliceKeep_trans b _ b2 Hwf.1 $$ [$Hkp $Hk1']
+       ihave %Hb2l := ownSlice_len _ _ _ $$ Hb
+       try wp_auto
+       iunfold hdrRoC at Hh
+       icases Hh with ⟨-, #Hhc, #Hhpb, -⟩
+       iunfold hdrCells at Hhc
+       iunfold pbMsg at Hhpb
+       icases Hhpb with ⟨-, ⟨%hus, #HhU, #HhUs⟩, -⟩
+       wp_apply (wp_HdrAppend ph DFrac.discard DFrac.discard hus h b2 _ cached Hphn)
+         $$ [$Hhc $HhU $HhUs $Hb $Hcap] as %b3 ⟨-, -, -, Hb, Hcap, Hk1'⟩
+       ihave Hkp := sliceKeep_trans b _ b3 Hwf.1 $$ [$Hkp $Hk1']
+       ihave %Hb3l := ownSlice_len _ _ _ $$ Hb
+       try wp_auto
+       have hlen : (hdrEnc h).length = hdrSize h := by first | exact hdrEnc_length _ | exact kvEnc_length _
+       simp only [List.length_append, hlen] at Hb2l Hb3l
+       wp_if_destruct
+       all_goals first
+         | (exfalso; word)
+         | (try wp_auto))
+  -- `ID`, `TTL`
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  try wp_auto))
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendVarint $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  try wp_auto))
+  -- `Error` (valid UTF-8: the check passes)
+  all_goals wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+  all_goals wp_if_destruct
+  all_goals (try (wp_apply (wp_AppendTag _ _ _ _ (by decide) (by decide)) $$ [$Hb $Hcap] as %b4 ⟨Hb, Hcap, Hk4⟩
+                  ihave Hkp := sliceKeep_trans b _ b4 Hwf.1 $$ [$Hkp $Hk4]
+                  wp_apply wp_AppendString $$ [$Hb $Hcap] as %b5 ⟨Hb, Hcap, Hk5⟩
+                  ihave Hkp := sliceKeep_trans b _ b5 Hwf.1 $$ [$Hkp $Hk5]
+                  wp_apply wp_ValidString
+                  cases hv0 : models_lab.pbcodec.utf8Valid e <;> (try rw [hv0]) <;> try wp_auto))
+  -- a failing check: the error, at once
+  all_goals (first
+    | (wp_alloc pe as Hpe
+       try wp_auto
+       iapply HΦ
+       iframe
+       ipureintro
+       intro h
+       simp [interface.mkOk] at h
+       done)
+    | skip)
+  -- the unknown fields, then the result
+  all_goals
+    wp_apply wp_slice_append_keep $$ [$Hb $Hcap $HUs] as %b7 ⟨Hb, Hcap, HUs, Hk1'⟩
+    ihave Hkp := sliceKeep_trans b _ b7 Hwf.1 $$ [$Hkp $Hk1']
+    iapply HΦ
+    iframe
+    ipureintro
+    intro _
+    first
+    | assumption
+    | rfl
+    | (have he : e = [] := List.eq_nil_of_length_eq_zero (by word)
+       subst he; rfl)
+
 end proof
 
 end EtcdGrove
