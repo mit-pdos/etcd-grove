@@ -48,7 +48,7 @@ table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which t
   (recover-proof, 2026-12-04, coordinator-E #50 7424945860), a pooled
   reader's resource and the caller's thread token (`backend.bkRPool`, `threadTok`), and the cluster's
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
-  its named limit): it returns, the in-memory members `mem'`, everything else
+  its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`): it returns, the in-memory members `mem'`, everything else
   given back. Why: `Recover.spec`'s docstring.
 * **owned** (not shared yet), (B9, 2026-12-04) the local id `lid` among `mem'`'s ids and `mem'` of at most
   `2^62` members: the mutex free (the zero value), the local id `lid`, the cluster id and the
@@ -81,8 +81,10 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   membership.clusterImageOk r mem' →
   -- (B6′ shared, B9 owned; 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory
   -- ones by id and peer URLs (`Recover.spec`'s named limit); the local id among them, at most `2^62`
+  -- (#84 (ii), 2026-12-05) shared, the image's members voters too (`Recover.spec`'s premise)
   (if shared then
-    ∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs
+    (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) ∧
+      membership.allVoters mem'
   else (mem' !! lid).isSome ∧ GMap.size mem' ≤ 2 ^ 62) →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table
   d.P.has mvcc.clusterBI →
@@ -135,8 +137,9 @@ axiomatized, `Recover.spec` (`applySnapshot`'s) would be this corollary. -/
 theorem membership.RaftCluster.Recover.specFolded_shared
     (h : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hcl Hm1 Hm2
-  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg Hpeer Hcl Hm1 Hm2
+  intro c d W Pk r mem mem' Himg Hpeer Hv Hcl Hm1 Hm2
+  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg ⟨Hpeer, Hv⟩ Hcl Hm1
+    Hm2
   simp only [↓reduceIte] at h'
   iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, #Hnc, Hmem⟩ HΦ
   iunfold clusterBeOn at HclBe
