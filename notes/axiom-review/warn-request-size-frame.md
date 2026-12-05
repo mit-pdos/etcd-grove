@@ -123,10 +123,14 @@ The Warn text changes last, with `dispatch`'s three proofs.
 caller holding a level's fields lent keeps the flag's claim); `ResponseHeader.PbModelSize.specLent` (`hdrLent`:
 ids and `Revision` at their own fractions); `X.PbModelSize.specHdrLent` for `PutResponse` (`putRespLent`,
 `PbPutResponseLent.lean`) and `CompactionResponse`, `LeaseGrantResponse`, `LeaseRevokeResponse`,
-`DeleteRangeResponse`, `RangeResponse` (`PbReplyLent.lean`), all proved. **Left**: `TxnResponse.specHdrLent`
-(its elements frozen, by `ResponseOp.PbModelSize.spec`); the `sizeOk` lemmas per reply type (`proto.Size` through
-`wp_modelOf_pb`, as `proto.SizePb.wp_proof`, over the R-W views); the R-W definitions D1-D11 and allocation sites;
-the Warn text and `dispatch`.
+`DeleteRangeResponse`, `RangeResponse` (`PbReplyLent.lean`), and `TxnResponse` (`txnRespLent`,
+`PbTxnResponseLent.lean`; its elements frozen, by `ResponseOp.PbModelSize.spec`; s8r2), all proved and closed
+(`ReplyLentLinked.lean`). **`sizeOk` per reply type** (s8r2, `txn/WarnSizeOk.lean`): `sizeOk_of_modelSize`
+(generic), `sizeOk_roC` (a frozen `PbCodecOk` reply, by `proto.SizePb.spec`), `sizeOk_xLent` for the seven lent
+replies. **D3** (s8r2, ledger 2026-12-05): `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg`.
+**Left**: the bridges from each R-W view (with its owned header ids) to `xLent`/`roC`; the R-W definitions D1-D2,
+D4-D11 and their allocation sites (the KV replies need T1 first: the trusted `proto.Unmarshal` (KeyValue) post
+must own the unknown fields' bytes, or no mvcc `KeyValue` can be frozen); the Warn text and `dispatch`.
 
 **Follow-up (recorded per the decision)**: the same variants prove `proto.Size.spec`'s clauses 2 (a `RangeResponse`
 whose header ids are lent: `rangeRespLent`) and 3 (a read-only `TxnResponse`, with `TxnResponse.specHdrLent`), and

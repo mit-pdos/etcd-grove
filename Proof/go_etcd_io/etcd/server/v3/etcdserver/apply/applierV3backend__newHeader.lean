@@ -61,6 +61,7 @@ theorem apply.applierV3backend.newHeader.wp_proof
   iunfold srvApi.auRead at Hau
   ihave #Hmi : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
+  iapply wp_fupd
   wp_auto
   wp_apply HID as %cid -
   rw [Hri]
@@ -78,9 +79,16 @@ theorem apply.applierV3backend.newHeader.wp_proof
   generalize «$r0_ptr» = h at *
   ihave %Hhn := typedPointsto_not_null $$ Hh
   iStructNamed Hh
+  -- the literal's hidden cells into protobuf's invariant (F1's fix, R-W D3)
+  ihave Hu : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc etcdserverpb.ResponseHeader h _ _ _ [] _ (ufWire_nil _) $$ [state sizeCache unknownFields Hu]
+    with #Hpbm
+  · iframe
+  imodintro
   iapply HΦ
   iunfold apply.applyTok
-  iframe Hmr Hsw Hnx Hlb
+  iframe Hmr Hsw Hnx Hlb Hpbm
   isplitr
   · ipureintro; exact Hhn
   isplitl [ClusterId MemberId RaftTerm LeaderId]
