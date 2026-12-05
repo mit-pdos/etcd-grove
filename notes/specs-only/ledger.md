@@ -30,7 +30,9 @@ One entry per defect, newest first, in this format:
   `unionSel`) of a nested txn after it at that level, else as before;
   (b) `IsTxnSerializable.spec` returns `txn.txnServedLocally t := !(t.thenOps ++ t.elseOps).isEmpty &&
   txn.txnSerializable t`; `txnSerializable` itself and the specs over it (`EtcdServer.Txn`, `txn.Commit`,
-  `Txn_CommitOn_dist`) unchanged at this stage;
+  `Txn_CommitOn_dist`) unchanged at this stage; the restated result `txn.txn_serializable_iff`
+  (`etcdserver/txn/Results.lean`, `RET #(!t.linearizable)`, false of a transaction without operations after the fix)
+  returns `!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable` (kvfix-rl: no proof uses it);
   (c) `rangeLimitOf` reads `isDefaultOrd o.sortTarget (rangeSortOrderOf o)` with `rangeSortOrderOf o := if
   o.sortTarget ≠ 0 ∧ o.sortOrder = 0 then 1 else o.sortOrder`, the new `rangeSortOrder.spec` returning it;
   `cutEarly` keeps its meaning through `rangeLimitOfOld` (the old body, unchanged text).
