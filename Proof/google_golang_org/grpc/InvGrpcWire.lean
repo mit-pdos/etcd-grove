@@ -668,6 +668,18 @@ theorem grpcAddrAt_slots (a : GoString) (Svc : GrpcSvc GF) :
   unfold grpcAddrAt
   iintro ⟨-, $⟩
 
+/-- **An address serving a table has its net protocols set** (persistent), at protocols left unnamed: a
+server's own `net.Listen` at its address (`net.Listen.specProto`; `etcdstart.Serve.specAt`, #84 part 2 step C).
+Existential so that grpc's opaque `grpcCliPI`/`grpcSrvPI` stay unnamed outside this module: what a holder can do
+with the protocols is only what `addrProto` at unknown protocols allows (listen, with the token lent and
+returned). -/
+theorem grpcAddrAt_proto (a : GoString) (Svc : GrpcSvc GF) :
+    grpcAddrAt (Gg := Gg) a Svc ⊢ ∃ P P' : Net.Proto GF, addrProto (Gg := Gg) a P P' := by
+  unfold grpcAddrAt
+  iintro ⟨#Hp, -⟩
+  iexists grpcCliPI Svc, grpcSrvPI Svc
+  iexact Hp
+
 /-- `Listen` of an address serving a table (a member's own `net.Listen`, `net.Listen.spec`'s
 update): its listening token, given at the step and put back (`listen_au`). -/
 theorem grpc_listen_au (a : GoString) (Svc : GrpcSvc GF) :

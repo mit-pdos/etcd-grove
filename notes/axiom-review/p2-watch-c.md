@@ -172,3 +172,42 @@ that binds the handler to `Γ`.
 1. **Step C (`Serve_dist.specOff`):** discharge the entry from the member's run as in §1. That needs `srvKVFacts` (`srvKVCoreM`) at the serving member, as `WatchEnvL`/`cluster3` build it in process. It also needs the size premise for `WatchResponse`, which has no explicit `wireLen`: the same as in process.
 2. **Route (a):** whether `watchSrvAtV` needs `srvWLaws`/`watchLaws`/`srvOnce` for the retiring client proof (§1).
 3. **Route (a):** the per-response `∃ R W` lets `R, W` differ between responses of one stream, as far as the entry says. The client agrees on the run's names through `streamAuxIs`, not on `R, W`. A client proof that needs one member per stream must get it from `auxOf` agreement or ask for a per-stream form. This is a statement choice for route (a), not a soundness issue: each response's claim is true of the real member.
+
+## O4 (auth-on), 2026-12-05 (fresh non-author review, by reasoning; `lean` 473cbd0fa2)
+
+AO3 puts `authon.etcdWatchSvcOn Γ mid` in `etcdSvc`'s auth-on arm (`notes/p2-AO.md`, "O4 recheck plan"). **Verdict:
+`Watch_dist`, `RequestProgress_dist` and `WatchOn_dist` survive at auth-on views; statements unchanged.** No Go program
+was needed: the auth-on entry binds a handler strictly more tightly than the auth-off one reviewed above.
+
+1. *Binding.* `watchSrvAtVOn` (`SvcOnDefs.lean`) is `watchSrvAtV` at the mode `.on (Γ.au mid)`, with the same
+   fire, compaction and persistence laws, and `etcdWatchDnVOn` adds `memberWV (tls R.s) Γ mid`. So §2/§2a carry
+   over; no step used `authMode = .off` (the mode only enters `watchAuthedT` in `ctrlWatcherT`, `InvWatch.lean`, which
+   `Watch_dist`'s post does not read).
+   - A fake server's `tls := fun _ => False` still owes `R1At (Γ.au mid) Γ.kv.rlog`.
+   - A fresh `modeTag` buys nothing: `watchAuthedT` needs real `authStateAt (Γ.au mid)` facts, and the floor's
+     update forces them to be `kvAuth Γ.kv L'` with `L' ⊒ L₀`.
+   - An exclusive `histLb` is closed off by the persistence law.
+2. *Requests.* A create's bound is ghost (the wire erases it, `WatchReqCodec.lean`), so bound 0 (`authPubLbM_zero`)
+   meets `watchUpVOn`; cancel and progress requests carry `True`. clientv3 (`watch.go` `run`) sends only creates,
+   cancels and progress requests.
+3. *Refusals.* etcd refuses in-band (`v3rpc/watch.go`: Created+Canceled, `WatchId=-1`, the reason), the only
+   canceled-create shape `ctrlAnswers` allows. It carries no check, and `idLive` keeps the id dead, so no events
+   follow. The client closes the substream with `closeErr`, the error arm. The server never closes a stream for an
+   auth reason (`newStreamInterceptor` has no auth check). An auth error at stream open (`getToken`) becomes
+   `closeErr` (`statusErrOk`, as in `requestprogress-dist-statuserr.md`).
+4. *`WatchOn_dist`.* `watchCreatedV_D` (`AuthOnWatch.lean`) gives `watchCheckedD`'s content, with `servedBy` from
+   the floor's own `etcdAddrAt`. Open for **retiring** it, not for soundness:
+   - (a) `tokAttV` needs `tokLogD`, which only a defined `Authenticate` entry supplies; that entry is still
+     `etcdSvcRest`'s (`p2-AO3.md` §5; follow-up (a)).
+   - (b) The in-process client uses one bound per watch (`wsBdOk`, client `InvWatch.lean`), but `watchFloorsD`'s
+     floors are per endpoint. Retiring it needs a common bound, or a client proof with a bound per send or per member.
+
+**Caution for follow-up (a):** when `Authenticate` gets an entry, recheck `WatchOn_dist`'s "user" argument.
+`hdrBindV`'s simple-shape, index-0 arm binds no user, so the entry must not let a server issue such a token.
+
+**Docstrings:** the reviewer flagged `WatchDist.lean`/`WatchOnDist.lean` text saying the `Watch` entry "cannot be
+stated yet". The AO3 parenthesis at `Watch_dist`'s point 1 was already current. The header's opening paragraph,
+`RequestProgress_dist`'s point 1 and `WatchOn_dist`'s point 1 now say the entry is stated but has no client proof
+over it (route (a)). `WatchOn_dist`'s also names (a) and (b).
+
+No etcd bug.

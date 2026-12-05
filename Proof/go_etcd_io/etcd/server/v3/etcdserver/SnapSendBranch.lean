@@ -182,7 +182,7 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
   icases Hbl with ⟨%mm, Hmt, HTM, -⟩
   icombine Hmt Hmq gives %Hm1
   iunfold metaTMR at HTM
-  icases HTM with ⟨%S, Hk, %HmS, #Hrow, -⟩
+  icases HTM with ⟨⟨%S, Hk, %HmS, #Hrow, -⟩, -⟩
   iunfold backend.hkOwn at Hk Hhk
   icombine Hk Hhk gives %Hd
   -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part:

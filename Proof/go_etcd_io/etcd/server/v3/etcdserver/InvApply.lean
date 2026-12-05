@@ -447,30 +447,98 @@ instance TRow.timeless (Rw : TRow GF) (a b : w64) : Timeless (Rw.IR a b) := Rw.t
 /-- No row. -/
 abbrev TRow.triv : TRow GF := ⟨fun _ _ => iprop(True), fun _ _ => inferInstance⟩
 
+/-- **The caller's link, bundled with its timelessness** (d6 §13.10, the boot posts restated, with
+review (c2)'s D1 fix, 2026-12-05): a state-free boot part `B` and a live part `IL s` at the protocol's
+state `s`, which `consInv γ Rw Lk` keeps as `consLk γ Lk s`. `bootstrap` takes the boot part from its
+caller and puts it into the invariant it allocates; the caller (the server) later swaps it for the live
+part. `TLink.triv`: no link. -/
+structure TLink (GF : BundledGFunctors) where
+  B : IProp GF
+  IL : ApplyState → IProp GF
+  tlB : Timeless B
+  tl : ∀ s, Timeless (IL s)
+
+instance TLink.timelessB (Lk : TLink GF) : Timeless Lk.B := Lk.tlB
+
+instance TLink.timeless (Lk : TLink GF) (s : ApplyState) : Timeless (Lk.IL s) := Lk.tl s
+
+/-- No link. -/
+abbrev TLink.triv : TLink GF := ⟨iprop(True), fun _ => iprop(True), inferInstance, fun _ => inferInstance⟩
+
+/-- **The link's part of the protocol invariant at the state `s`** (d6 §13.10, D1, with the `bootEnded`
+guard): the boot part, or the boot ended and the live part at `s`. The guard is what lets the boot's own
+state moves keep the link: the booting thread holds `bootTok γ`, which refutes `bootEnded γ`, so during
+the boot the link is in its boot part, which no state names (`consLk_move`). -/
+def consLk (γ : ApplyNames) (Lk : TLink GF) (s : ApplyState) : IProp GF :=
+  iprop(Lk.B ∨ (bootEnded γ ∗ Lk.IL s))
+
+instance consLk_timeless (γ : ApplyNames) (Lk : TLink GF) (s : ApplyState) :
+    Timeless (consLk (GF := GF) γ Lk s) := by
+  unfold consLk; infer_instance
+
+/-- No link: the link's part holds. -/
+theorem consLk_triv (γ : ApplyNames) (s : ApplyState) : ⊢ consLk (GF := GF) γ TLink.triv s := by
+  iunfold consLk
+  ileft
+  ipureintro
+  trivial
+
+/-- **The boot's state moves keep the link** (d6 §13.10, D1): the booting thread's token refutes the
+live part's guard, so the link is in its boot part, at every state. -/
+theorem consLk_move (γ : ApplyNames) (Lk : TLink GF) (s s' : ApplyState) :
+    bootTok (GF := GF) γ ∗ consLk γ Lk s ⊢ bootTok γ ∗ consLk γ Lk s' := by
+  iunfold consLk
+  iintro ⟨Ht, (HB | ⟨He, -⟩)⟩
+  · iframe Ht
+    ileft
+    iexact HB
+  · iexfalso
+    iunfold bootTok at Ht
+    iunfold bootEnded at He
+    icases dghostVar_agree γ.bt false _ true _ $$ Ht He with %H
+    exact absurd H (by decide)
+
+/-- **A mover of the link** (d6 §13.10): a resource `M` with which the protocol's state may move
+without changing the link's part: the booting thread's token (`lkMove_boot`), or nothing for the
+trivial link (`lkMove_triv`). What the steps shared by the boot and the apply thread take
+(`ci_load_store_au`). -/
+def lkMove (γ : ApplyNames) (Lk : TLink GF) (M : IProp GF) : Prop :=
+  ∀ s s' : ApplyState, M ∗ consLk γ Lk s ⊢ M ∗ consLk γ Lk s'
+
+theorem lkMove_triv (γ : ApplyNames) : lkMove (GF := GF) γ TLink.triv iprop(True) := by
+  intro s s'
+  iintro ⟨Ht, -⟩
+  iframe Ht
+  iapply consLk_triv
+
+theorem lkMove_boot (γ : ApplyNames) (Lk : TLink GF) : lkMove (GF := GF) γ Lk (bootTok γ) :=
+  fun s s' => consLk_move γ Lk s s'
+
 /-- The protocol invariant: the current backend's physical names `π` (half of `γ.cur`), the
 protocol at them out of the stored-index window (`consInvAt`) or frozen in it (`consFrozen`), the
 registry and the retired backends' mirrors (`consRest`; D22 receiver epochs, S7f, 2026-10-23:
 until then of one backend, all names fixed). Only `γ`'s logical names are read: `consInv
-(γ.withPh π) = consInv γ`. -/
-def consInv (γ : ApplyNames) (Rw : TRow GF := TRow.triv) : IProp GF :=
+(γ.withPh π) = consInv γ`. (d6 §13.10, 2026-12-05) And the caller's link `Lk` at the state
+(`consLk`). -/
+def consInv (γ : ApplyNames) (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv) : IProp GF :=
   iprop(∃ (π : ApplyPhys) (l : List ApplyPhys) (s : ApplyState) (mi : w64) (w : Bool),
     ghostVar γ.cur (1 : Qp).half π ∗
     (consInvAt (γ.withPh π) s mi w ∨ consFrozen (γ.withPh π) s mi w) ∗
-    consRest (γ.withPh π) l (ciEff (γ.withPh π) s.k) ∗ □ Rw.IR s.eff s.p)
+    consRest (γ.withPh π) l (ciEff (γ.withPh π) s.k) ∗ □ Rw.IR s.eff s.p ∗ consLk γ Lk s)
 
 /- (T10 session 8) The protocol's image row `Rw`, read at the state's `(eff, p)`; timeless (the row
 `∃ A, srvRLogLb A ∗ ⌜…⌝` is). -/
 variable {Rw : TRow GF}
 
-instance consInv_timeless (γ : ApplyNames) (Rw : TRow GF) :
-    Timeless (consInv (GF := GF) γ Rw) := by
+instance consInv_timeless (γ : ApplyNames) (Rw : TRow GF) (Lk : TLink GF) :
+    Timeless (consInv (GF := GF) γ Rw Lk) := by
   have hT' : ∀ a b, Timeless (iprop(□ Rw.IR a b) : IProp GF) := fun a b => inferInstance
   have hA : ∀ γ' s mi w, Timeless (consInvAt (GF := GF) γ' s mi w) := fun γ' s mi w => by
     unfold consInvAt; infer_instance
   unfold consInv; infer_instance
 
-theorem consInv_withPh (γ : ApplyNames) (π : ApplyPhys) :
-    consInv (GF := GF) (γ.withPh π) Rw = consInv γ Rw := rfl
+theorem consInv_withPh (γ : ApplyNames) (π : ApplyPhys) {Lk : TLink GF} :
+    consInv (GF := GF) (γ.withPh π) Rw Lk = consInv γ Rw Lk := rfl
 
 /-- The apply thread's (or the window's holder's) half of the current physical names: `γ.ph`
 (S7f). -/
@@ -526,14 +594,14 @@ theorem consParts_ph' (γ : ApplyNames) (l : List ApplyPhys) (s : ApplyState) (m
 
 /-- **Opening the invariant with the apply thread's part of the current names** (S7f): the
 current names are `γ.ph`; the invariant's half of them comes out with the protocol at `γ`. -/
-theorem consInv_open (γ : ApplyNames) :
-    consInv (GF := GF) γ Rw ∗ curOwn γ ⊢ curOwn γ ∗ curOwn γ ∗
+theorem consInv_open (γ : ApplyNames) (Lk : TLink GF := TLink.triv) :
+    consInv (GF := GF) γ Rw Lk ∗ curOwn γ ⊢ curOwn γ ∗ curOwn γ ∗
       ∃ (l : List ApplyPhys) (s : ApplyState) (mi : w64) (w : Bool),
         (consInvAt γ s mi w ∨ consFrozen γ s mi w) ∗ consRest γ l (ciEff γ s.k) ∗
-        □ Rw.IR s.eff s.p := by
+        □ Rw.IR s.eff s.p ∗ consLk γ Lk s := by
   iintro ⟨Hi, Hc⟩
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hc', Hi, Hr, #Hir, HL⟩
   iunfold curOwn at Hc
   icombine Hc Hc' gives %Heq
   obtain ⟨-, rfl⟩ := Heq
@@ -541,18 +609,18 @@ theorem consInv_open (γ : ApplyNames) :
   iunfold curOwn
   iframe Hc Hc'
   iexists l, s, mi, w
-  iframe Hi Hr Hir
+  iframe Hi Hr Hir HL
 
 /-- **Closing the invariant** at the current names `γ.ph` (S7f), the protocol from `s` to `s'`,
 whose consistent index as an index (`ciEff`) has not decreased (the retired mirrors' bound), with
 (T10 session 8) the image row at `s'`'s `(eff, p) = (e, p)`. -/
 theorem consInv_close (γ : ApplyNames) (l : List ApplyPhys) (s s' : ApplyState) (mi : w64)
     (w : Bool) (hle : uint.Z (ciEff γ s.k) ≤ uint.Z (ciEff γ s'.k)) (e p : w64)
-    (hep : s'.eff = e ∧ s'.p = p) :
-    curOwn (GF := GF) γ ∗ consRest γ l (ciEff γ s.k) ∗ □ Rw.IR e p ∗
-      (consInvAt γ s' mi w ∨ consFrozen γ s' mi w) ⊢ consInv γ Rw := by
+    (hep : s'.eff = e ∧ s'.p = p) (Lk : TLink GF := TLink.triv) :
+    curOwn (GF := GF) γ ∗ consRest γ l (ciEff γ s.k) ∗ □ Rw.IR e p ∗ consLk γ Lk s' ∗
+      (consInvAt γ s' mi w ∨ consFrozen γ s' mi w) ⊢ consInv γ Rw Lk := by
   obtain ⟨rfl, rfl⟩ := hep
-  iintro ⟨Hc, Hr, #Hir, Hi⟩
+  iintro ⟨Hc, Hr, #Hir, HL, Hi⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hr, Hf, Hbr⟩
   ihave Hr := retiredInv_mono l _ _ hle $$ Hr
@@ -562,7 +630,7 @@ theorem consInv_close (γ : ApplyNames) (l : List ApplyPhys) (s s' : ApplyState)
   iunfold consInv
   iexists γ.ph, l, s', mi, w
   iunfold curOwn at Hc
-  iframe Hc Hi Hr Hir
+  iframe Hc Hi Hr Hir HL
 
 /-- The frozen invariant holds three quarters of the protocol's state: the apply thread,
 holding its half, is not frozen. -/
@@ -665,7 +733,7 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -687,6 +755,8 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
   · inext
     iapply consInv_close γ l s ({ s with k := i, pending := true }) mi w (ciEff_le_of_lt γ s.k i (by have := Hok.2; omega)) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
+    isplitl []
+    · iapply consLk_triv
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -710,15 +780,15 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
 
 /-- Reading `ci` (the fast path of `ConsistentIndex`/`UnsafeConsistentIndex`): it is the
 apply thread's `k`. -/
-theorem ci_read_au (γ : ApplyNames) (s : ApplyState) (Ψ : w64 → IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ s.k) -∗
+theorem ci_read_au (γ : ApplyNames) (s : ApplyState) (Ψ : w64 → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ s.k) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) := by
   iintro #Hinv Hst HΨ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -732,10 +802,10 @@ theorem ci_read_au (γ : ApplyNames) (s : ApplyState) (Ψ : w64 → IProp GF) :
   iframe Hk
   iintro Hk
   imod Hmask with -
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
   · inext
-    iapply consInv_close γ l s (s) mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iapply consInv_close (Lk := Lk) γ l s (s) mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -792,8 +862,8 @@ def bootView (γ : ApplyNames) (m : MetaCI) : IProp GF :=
 
 /-- **One read of the boot view** by the holder of the apply thread's half at a window state `s`: it
 reads `γ.m0`, whatever commits stored since the open (no `wr` is read). -/
-theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ γ.m0) -∗
+theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ γ.m0) -∗
       readAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
   iintro #Hinv Hst HΨ
   unfold readAU
@@ -801,7 +871,7 @@ theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (�
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -824,10 +894,10 @@ theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (�
   icases Hv with ⟨%s1, Hs, Hci, %Hs1⟩
   icombine Hst Hs gives %Heq'
   obtain ⟨_, rfl⟩ := Heq'
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hrel Hfzt] with -
   · inext
-    iapply consInv_close γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -843,35 +913,36 @@ theorem read_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (�
 /-- **The two reads of `UnsafeReadConsistentIndex` at the boot view** (a window state; the slow path
 of `ConsistentIndex`/`UnsafeConsistentIndex`): they return `loadedMeta γ.m0`, the pair the load
 stores. -/
-theorem read_ci_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ (loadedMeta γ.m0)) -∗
+theorem read_ci_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Ψ : MetaCI → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ (applyThread γ s -∗ Ψ (loadedMeta γ.m0)) -∗
       readCIAU (⊤ \ ↑applyN) (bootView γ) Ψ := by
   iintro #Hinv Hst HΨ
   unfold readCIAU
-  iapply read_boot_au γ s hs $$ Hinv Hst
+  iapply read_boot_au (Lk := Lk) γ s hs $$ Hinv Hst
   iintro Hst
   unfold loadedMeta
   by_cases h0 : γ.m0.1 = W64 0
   · simp only [h0, ↓reduceIte]
     iapply HΨ $$ Hst
   · simp only [h0, ↓reduceIte]
-    iapply read_boot_au γ s hs $$ Hinv Hst
+    iapply read_boot_au (Lk := Lk) γ s hs $$ Hinv Hst
     iintro Hst
     iapply HΨ $$ Hst
 
 /-- The store that ends the slow path of `ConsistentIndex`/`UnsafeConsistentIndex`: `ci`
 becomes the stored index `γ.m0.1` (still 0 if absent): `ciEff` unchanged. -/
 theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
-    (hp : s.pending = false) (Φ : IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗
-      (applyThread γ { s with k := γ.m0.1 } -∗ Φ) -∗
+    (hp : s.pending = false) (Φ : IProp GF) (Lk : TLink GF := TLink.triv)
+    (M : IProp GF := iprop(True)) (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ M -∗
+      (applyThread γ { s with k := γ.m0.1 } -∗ M -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci γ.m0.1 ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
-  iintro #Hinv Hst HΦ
+  iintro #Hinv Hst Hbt HΦ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -891,10 +962,11 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
   iintro Hk
   imod Hmask with -
   imod ghostVar_update_halves { s with k := γ.m0.1 } $$ Hst Hs with ⟨Hst, Hs⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  icases hM _ { s with k := γ.m0.1 } $$ [$Hbt $HL] with ⟨Hbt, HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with k := γ.m0.1 }) γ.m0.1 w (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := γ.m0.1 }) γ.m0.1 w (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -908,7 +980,7 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
     refine ⟨fun _ => Int.le_refl _, fun _ => rfl, Int.le_refl _, ?_⟩
     split <;> simp_all
   imodintro
-  iapply HΦ
+  iapply HΦ $$ [Hst Hcu] Hbt
   iunfold applyThread
   iframe Hcu
   (try rw [hp])
@@ -919,16 +991,16 @@ same-backend `ci.SetBackend(be)`, its store of `ci = 0`, `consistentIndex.SetBac
 the apply thread at a window state `s` (`ci` 0 or the loaded `γ.m0.1`, nothing in flight) sets `ci`
 to 0 at the same backend's names; `ciEff` stays `γ.m0.1`, and the stored index is `γ.m0.1` (the
 commits since the load stored it, and no commit stores below the initial index). -/
-theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ : IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗
-      (applyThread γ { s with k := W64 0 } -∗ Φ) -∗
+theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ : IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ bootTok γ -∗
+      (applyThread γ { s with k := W64 0 } -∗ bootTok γ -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
-  iintro #Hinv Hst HΦ
+  iintro #Hinv Hst Hbt HΦ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -956,11 +1028,12 @@ theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ
   iintro Hk
   imod Hmask with -
   imod ghostVar_update_halves { s with k := W64 0 } $$ Hst Hs with ⟨Hst, Hs⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  icases consLk_move γ Lk _ { s with k := W64 0 } $$ [$Hbt $HL] with ⟨Hbt, HL⟩
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with k := W64 0 }) γ.m0.1 w
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := W64 0 }) γ.m0.1 w
       (by rw [hce]; unfold ciEff; simp) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -975,7 +1048,7 @@ theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ
     unfold ciEff
     simpa using Hok
   imodintro
-  iapply HΦ
+  iapply HΦ $$ [Hst Hcu] Hbt
   iunfold applyThread
   iframe Hcu
   (try rw [hp])
@@ -991,7 +1064,7 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) 
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1008,6 +1081,8 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) 
   · inext
     iapply consInv_close γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
+    isplitl []
+    · iapply consLk_triv
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1040,7 +1115,7 @@ theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending 
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1057,6 +1132,8 @@ theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending 
   · inext
     iapply consInv_close γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
+    isplitl []
+    · iapply consLk_triv
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1104,7 +1181,7 @@ theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pendi
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1132,6 +1209,8 @@ theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pendi
   · inext
     iapply consInv_close γ l s ({ s with k := i }) mi w (ciEff_le_of_lt γ s.k i hlt) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
+    isplitl []
+    · iapply consLk_triv
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1165,8 +1244,8 @@ if it is a retired one (D22 receiver epochs, S7f, 2026-10-23: an old backend's `
 commits through the server's hooks, one hooks object for every backend), its mirror's other half is
 the invariant's `retiredInv`, at most `ciEff`, and the protocol's state is not its concern
 (`commitOk` of a state made of the stored index). -/
-theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗ applyRegd γ -∗
+theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗ applyRegd γ -∗
       (∀ (k : w64) (s : ApplyState),
         ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
         ⌜commitOk s (if k = W64 0 then mm.1 else k)⌝ -∗
@@ -1178,7 +1257,7 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   by_cases hπ : π = γ.ph
   rotate_left
   · -- retired (S7f): the mirror's other half is the registry's entry of `γ.ph`
@@ -1211,11 +1290,11 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
       by_cases hk : s.k = W64 0
       · rw [if_pos hk]; exact Hmr
       · rw [if_neg hk]; unfold ciEff; rw [if_neg hk]; exact Int.le_refl _
-    imod Hclose $$ [Hci Hi Ha Hret Hmr Hfut Hbr] with -
+    imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr] with -
     · inext
       iunfold consInv
       iexists π, l, s, mi, w
-      iframe Hci Hi Hir
+      iframe Hci Hi Hir HL
       iunfold consRest
       iframe Ha Hfut Hbr
       iunfold retiredInv
@@ -1263,11 +1342,11 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     iframe Hk
     iintro Hk
     imod Hmask with -
-    imod Hclose $$ [Hci Hr Hk Hs Hsq Hm Hw] with -
+    imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
     · inext
-      iapply consInv_close γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+      iapply consInv_close (Lk := Lk) γ l s s mi w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
       iunfold curOwn
-      iframe Hci Hr Hir
+      iframe Hci Hr Hir HL
       iright
       iunfold consFrozen
       iframe Hk Hm Hw
@@ -1320,12 +1399,12 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
     by_cases hk : s.k = W64 0
     · have := Hk0 hk; simp only [hk, ↓reduceIte] at Hok ⊢; rw [this]; exact Hok
     · simp only [hk, ↓reduceIte] at Hok ⊢; exact Hok
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s s (if s.k = W64 0 then mm.1 else s.k) (w || decide (s.k ≠ W64 0))
+    iapply consInv_close (Lk := Lk) γ l s s (if s.k = W64 0 then mm.1 else s.k) (w || decide (s.k ≠ W64 0))
       (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
     iunfold curOwn
-    iframe Hci Hr Hir
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1348,8 +1427,8 @@ theorem commit_save_auR (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) 
   · iright; iexact Hd
 
 /-- `commit_save_auR` forgetting the image row (generic over the row since T10 session 10). -/
-theorem commit_save_au (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
+theorem commit_save_au (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
       applyRegd γ -∗
       (∀ (k : w64) (s : ApplyState),
         ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
@@ -1358,7 +1437,7 @@ theorem commit_save_au (γ : ApplyNames) (mm : MetaCI) (Ψ : w64 → IProp GF) :
         (⌜k = W64 0⌝ ∨ wrDone γ) -∗ Ψ k) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ.ci k ∗ (ciIdx γ.ci k ={∅, ⊤ \ ↑ciN}=∗ Ψ k) := by
   iintro #Hinv Hml Htok #Hreg HΨ
-  iapply commit_save_auR (Rw := Rw) γ mm Ψ $$ Hinv Hml Htok Hreg
+  iapply commit_save_auR (Lk := Lk) (Rw := Rw) γ mm Ψ $$ Hinv Hml Htok Hreg
   iintro %k %s %h1 %h2 Hm Ht - Hw
   iapply HΨ $$ %k %s %h1 %h2 Hm Ht Hw
 
@@ -1376,8 +1455,8 @@ request of the apply thread at `s` (`ci = s.k`; nothing in flight), which gives 
 the commit stores `s.k` (nothing with `ci` 0, 2026-11-02) and the protocol is frozen
 (`consFrozen`); the apply thread gets `freezeY γ s`. -/
 theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : w64 → IProp GF)
-    (hps : s.pending = false) :
-    inv applyN (consInv γ Rw) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
+    (hps : s.pending = false) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ ghostVar γ.mt (1 : Qp).half mm.1 -∗ token γ.pend -∗
       applyThread γ s -∗
       (∀ (k : w64) (s' : ApplyState),
         ⌜k ≠ W64 0 → uint.Z mm.1 ≤ uint.Z k⌝ -∗
@@ -1390,7 +1469,7 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1429,10 +1508,10 @@ theorem commit_freeze_au (γ : ApplyNames) (mm : MetaCI) (s : ApplyState) (Ψ : 
   imod wrOwn_or γ w (decide (s.k ≠ W64 0)) $$ Hw with ⟨Hw, Hwd⟩
   icases (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).1 $$ Hm with ⟨Hm, Hmq⟩
   icases (ghostVar_split_half γ.st (1 : Qp).half s).1 $$ Hst with ⟨Hsq, Hsq'⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hsq Hm Hw] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hsq Hm Hw] with -
   · inext
-    iapply consInv_close γ l s s (ciEff γ s.k) (w || decide (s.k ≠ W64 0)) (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iapply consInv_close (Lk := Lk) γ l s s (ciEff γ s.k) (w || decide (s.k ≠ W64 0)) (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
+    iframe Hci Hr Hir HL
     iright
     iunfold consFrozen
     iframe Hk Hm Hw
@@ -1465,7 +1544,7 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
   icases HY with ⟨Hsq, Hmq, Htok, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   · iunfold consInvAt at Hi
     icases Hi with ⟨-, -, -, -, -, -, -, -, Hfzt⟩
@@ -1479,10 +1558,10 @@ theorem unfreeze (γ : ApplyNames) (s : ApplyState) :
   subst hmi
   ihave Hst := (ghostVar_split_half γ.st (1 : Qp).half s).2 $$ [$Hsq $Hsq0]
   ihave Hmh := (ghostVar_split_half γ.mt (1 : Qp).half (ciEff γ s.k)).2 $$ [$Hmq $Hm]
-  imod Hclose $$ [Hci Hr Hk Hs Hmh Htok Hw] with -
+  imod Hclose $$ [HL Hci Hr Hk Hs Hmh Htok Hw] with -
   · inext
     iapply consInv_close γ l s s (ciEff γ s.k) w (Int.le_refl _) s.eff s.p ⟨rfl, rfl⟩
-    iframe Hci Hr Hir
+    iframe Hci Hr Hir HL
     ileft
     iunfold consInvAt
     iframe
@@ -1523,23 +1602,23 @@ theorem regd_of_mem (γr : GName) (L : List ApplyPhys) (π : ApplyPhys) (h : π 
 
 /-- **The apply thread's names are registered** (persistent; D22 receiver epochs, S8b, 2026-10-24):
 its part of the current names says they are the invariant's current ones, the registry's last. -/
-theorem applyRegd_of_thread (γ : ApplyNames) (s : ApplyState) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ applyThread γ s ={⊤}=∗ applyThread γ s ∗ applyRegd γ := by
+theorem applyRegd_of_thread (γ : ApplyNames) (s : ApplyState) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyThread γ s ={⊤}=∗ applyThread γ s ∗ applyRegd γ := by
   iintro #Hinv Hst
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   icases regd_of_mem γ.reg (l ++ [γ.ph]) γ.ph (by simp) $$ Ha with ⟨Ha, %i, #Hidx⟩
-  imod Hclose $$ [Hci Hi Ha Hret Hfut Hbr] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hfut Hbr] with -
   · inext
     iunfold consInv
     iexists γ.ph, l, s0, mi, w
     iunfold curOwn at Hci
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hret Hfut Hbr
   imodintro
@@ -1557,8 +1636,8 @@ future, and then the deposited payment rights refute the commit (`backend.hook_b
 theorem fut_resolve [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (b : Loc)
     (st : backend.BSess) (stop : Bool) (m u : Nat) (hwb : γB.wb = γ.ph.bwb)
-    (hopn : γB.opn = γ.ph.bopn) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ applyFut γ -∗ backend.batchLocked γB P b st -∗
+    (hopn : γB.opn = γ.ph.bopn) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ applyFut γ -∗ backend.batchLocked γB P b st -∗
       backend.payIn γB st stop m u -∗
       |={⊤}=> applyRegd γ ∗ backend.batchLocked γB P b st ∗ backend.payIn γB st stop m u := by
   iintro #Hinv #Hfut Hl Hpay
@@ -1567,7 +1646,7 @@ theorem fut_resolve [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   iunfold futInv at Hfut
@@ -1578,11 +1657,11 @@ theorem fut_resolve [go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
   · icases regd_of_mem γ.reg (l ++ [π]) γ.ph Hmem $$ Ha with ⟨Ha, %i, #Hreg⟩
     ihave HM := HMb $$ %(γ.ph, γc) [Htc]
     · ileft; iframe Htc; ipureintro; exact Hmem
-    imod Hclose $$ [Hci Hi Ha Hret HaM HM Hbr] with -
+    imod Hclose $$ [HL Hci Hi Ha Hret HaM HM Hbr] with -
     · inext
       iunfold consInv
       iexists π, l, s, mi, w
-      iframe Hci Hi Hir
+      iframe Hci Hi Hir HL
       iunfold consRest
       iframe Ha Hret Hbr
       iunfold futInv
@@ -1609,8 +1688,8 @@ join the announced list with a fresh claim token: the new backend's lock resourc
 `batchLockInv (γ.withPh π) TM` (its names announced, `applyFut`) and the claim (its token and its
 entry's index), which `ci_swap_au` takes when it registers the names. -/
 theorem ci_announce (γ : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (TM : MetaCI → IProp GF)
-    (mm : MetaCI) (hwb : γB.wb = π.bwb) (hopn : γB.opn = π.bopn) (htm : mm.2 = π.m0.2) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ backend.bFresh γB -∗ token π.pend -∗
+    (mm : MetaCI) (hwb : γB.wb = π.bwb) (hopn : γB.opn = π.bopn) (htm : mm.2 = π.m0.2) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ backend.bFresh γB -∗ token π.pend -∗
       ghostVar π.mt (1 : Qp).half mm.1 -∗ TM mm -∗
       |={⊤}=> batchLockInv (γ.withPh π) TM ∗ ghostVar γB.cls 1 () ∗
         ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γ.fut j (π, γc) := by
@@ -1624,18 +1703,18 @@ theorem ci_announce (γ : ApplyNames) (π : ApplyPhys) (γB : backend.BNames) (T
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π0, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π0, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   iunfold futInv at Hfut
   icases Hfut with ⟨%M, HaM, HM⟩
   imod monoListAuthOwn_update_app [(π, γc)] $$ HaM with ⟨HaM, #Hlb⟩
   ihave #Hidx := monoListIdxOwn_get M.length (π, γc) (by simp) $$ Hlb
-  imod Hclose $$ [Hci Hi Ha Hret HaM HM Hfr Hbr] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret HaM HM Hfr Hbr] with -
   · inext
     iunfold consInv
     iexists π0, l, s, mi, w
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hret Hbr
     iunfold futInv
@@ -1712,20 +1791,21 @@ placeholder, at once). -/
 theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat)
     (γc : GName) (Φ : IProp GF)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
-    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
-    inv applyN (consInv γ Rw) ⊢ □ Rw.IR s'.eff s'.p -∗ applyThread γ s -∗
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s'.eff s'.p -∗ applyThread γ s -∗
       ghostVar π'.mt (1 : Qp).half π'.m0.1 -∗
       dghostVar π'.wr (DFrac.own 1) false -∗ token γc -∗ monoListIdxOwn γ.fut j (π', γc) -∗
       (if bt then iprop(bootTok γ ∗ ∃ x : w64, ghostVar γ.mt (1 : Qp).half x) else bootEnded γ) -∗
+      (if bt then iprop(True) else consLk γ Lk s') -∗
       (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗
         (if bt then bootTok γ else iprop(True)) -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
-  iintro #Hinv #Hir' Hst Hm1 Hwr' Htc #Hjdx HB HΦ
+  iintro #Hinv #Hir' Hst Hm1 Hwr' Htc #Hjdx HB HLs HΦ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1746,7 +1826,7 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   icases Hbr with ⟨%Hsort, %nd, Hdn, %Hnd, Hdead, Hflag⟩
   -- (S4-A) the boot's part at the longer registry
   ihave Hbr' : iprop(|==> (bootRest (GF := GF) (γ.withPh π') (l ++ [γ.ph]) ∗
-      (if bt then bootTok γ else iprop(True)))) $$ [Hdn Hdead Hflag HB]
+      (if bt then bootTok γ else iprop(True)) ∗ consLk γ Lk s')) $$ [Hdn Hdead Hflag HB HL HLs]
   · iunfold bootRest
     cases bt with
     | false =>
@@ -1765,16 +1845,17 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
         iframe Hdead
         iright
         iexact Hend
-      itrivial
+      iframe HLs
     | true =>
       simp only [↓reduceIte]
       icases HB with ⟨Htok, %x, Hx⟩
+      icases consLk_move γ Lk _ s' $$ [$Htok $HL] with ⟨Htok, HL⟩
       icases Hflag with (⟨Hh, %Hnl⟩ | #Hend)
       rotate_left
       · iexfalso; iapply bootTok_ended_false γ $$ [$Htok $Hend]
       imod mono_nat_own_update (nd + 1) (by omega) $$ Hdn with ⟨Hdn, -⟩
       imodintro
-      iframe Htok
+      iframe Htok HL
       isplitr
       · ipureintro; exact regSorted_snoc Hsort hlast
       iexists nd + 1
@@ -1795,7 +1876,7 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
       ileft
       iframe Hh
       ipureintro; simp only [List.length_append, List.length_singleton]; omega
-  imod Hbr' with ⟨Hbr', HBt⟩
+  imod Hbr' with ⟨Hbr', HBt, HL⟩
   icases fut_lookup γ.fut M j (π', γc) $$ [$HaM $Hjdx] with ⟨%HMj, HaM, -⟩
   have hsub : ∀ π, π ∈ l ++ [γ.ph] → π ∈ (l ++ [γ.ph]) ++ [π'] := fun π h =>
     List.mem_append_left _ h
@@ -1822,11 +1903,11 @@ theorem ci_swap_auG (bt : Bool) (γ : ApplyNames) (s s' : ApplyState) (π' : App
   imod monoListAuthOwn_update_app [π'] $$ Ha with ⟨Ha, #Hlb⟩
   ihave #Hidx := monoListIdxOwn_get (l ++ [γ.ph]).length π' (by simp) $$ Hlb
   ihave Hret := retiredInv_mono l _ π'.m0.1 hle $$ Hret
-  imod Hclose $$ [Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr'] with -
+  imod Hclose $$ [HL Hci Hk Hs Hm1 Hwr' Hfzt Ha Hret Hm HaM HM Hbr'] with -
   · inext
     iunfold consInv
     iexists π', l ++ [γ.ph], s', π'.m0.1, false
-    iframe Hci Hir'
+    iframe Hci Hir' HL
     isplitl [Hk Hs Hm1 Hwr' Hfzt]
     · ileft
       iunfold consInvAt
@@ -1881,8 +1962,9 @@ theorem ci_swap_auR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j :
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
   iintro #Hinv #Hir' #Hend Hst Hm1 Hwr' Htc #Hjdx HΦ
   iapply ci_swap_auG false γ s s' π' j γc Φ hk' hps' hok hle $$ Hinv Hir' Hst Hm1 Hwr' Htc Hjdx
-    [] [HΦ]
+    [] [] [HΦ]
   · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hend
+  · simp only [Bool.false_eq_true, ↓reduceIte]; iapply consLk_triv
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro Hst Hreg Hfs -
   iapply HΦ $$ Hst Hreg Hfs
@@ -1892,19 +1974,20 @@ mirror half, which makes them dead. -/
 theorem ci_swap_bootR (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : Nat) (γc : GName)
     (Φ : IProp GF) (x : w64)
     (hk' : s'.k = W64 0) (hps' : s'.pending = false) (hok : stOk (γ.withPh π') s')
-    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) :
-    inv applyN (consInv γ Rw) ⊢ □ Rw.IR s'.eff s'.p -∗ bootTok γ -∗ ghostVar γ.mt (1 : Qp).half x -∗
+    (hle : uint.Z (ciEff γ s.k) ≤ uint.Z π'.m0.1) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s'.eff s'.p -∗ bootTok γ -∗ ghostVar γ.mt (1 : Qp).half x -∗
       applyThread γ s -∗ ghostVar π'.mt (1 : Qp).half π'.m0.1 -∗
       dghostVar π'.wr (DFrac.own 1) false -∗ token γc -∗ monoListIdxOwn γ.fut j (π', γc) -∗
       (applyThread (γ.withPh π') s' -∗ applyRegd (γ.withPh π') -∗ futStash π' -∗ bootTok γ -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci (W64 0) ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
   iintro #Hinv #Hir' Htok Hx Hst Hm1 Hwr' Htc #Hjdx HΦ
-  iapply ci_swap_auG true γ s s' π' j γc Φ hk' hps' hok hle $$ Hinv Hir' Hst Hm1 Hwr' Htc Hjdx
-    [Htok Hx] [HΦ]
+  iapply ci_swap_auG (Lk := Lk) true γ s s' π' j γc Φ hk' hps' hok hle $$ Hinv Hir' Hst Hm1 Hwr' Htc Hjdx
+    [Htok Hx] [] [HΦ]
   · simp only [↓reduceIte]
     iframe Htok
     iexists x
     iexact Hx
+  · simp only [↓reduceIte]; itrivial
   simp only [↓reduceIte]
   iexact HΦ
 
@@ -1921,14 +2004,14 @@ are allocated before (`greg`, `gdn`: the server's pair predicate `srvCIP`, fixed
 `NewConsistentIndex`, names them), empty; the protocol starts in the boot, the booting thread's
 token returned (`bootTok`). -/
 theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
-    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) :
+    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
     ⊢ □ Rw.IR (W64 0) m0.1 -∗ ciIdx (GF := GF) γci (W64 0) -∗
-      monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗ monoNatAuthOwn gdn 1 0 -∗
+      monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗ monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗
       |={Ms}=> ∃ γ : ApplyNames,
       ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
-      inv applyN (consInv γ Rw) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
+      inv applyN (consInv γ Rw Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
-  iintro #Hir Hk Ha0 Hdn
+  iintro #Hir Hk Ha0 Hdn HB
   imod (ghostVar_alloc (GF := GF) (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)) with ⟨%γst, Hst⟩
   imod (ghostVar_alloc (GF := GF) m0.1) with ⟨%γmt, Hmt⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr, Hwr⟩
@@ -1950,15 +2033,20 @@ theorem consInv_allocR (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bo
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hbt
   icases dghostVar_split γbt false _ _ $$ Hbt' with ⟨Hbt1, Hbt2⟩
   iexists (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames)
+  -- (d6 §13.10) the caller's link, in its boot part
+  ihave HL : consLk (GF := GF)
+      (⟨γci, γst, γfz, γcur, greg, γfut, γbt, gdn, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩⟩ : ApplyNames) Lk
+      (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState) $$ [HB]
+  · iunfold consLk; ileft; iexact HB
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-  isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1]
+  isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf Hdn Hbt1 HL]
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
     iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls, rk0⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
-    iframe Hcur1 Hir
+    iframe Hcur1 Hir HL
     isplitl [Hk Hst1 Hmt1 Hwr Hfz]
     · ileft
       iunfold consInvAt
@@ -2026,16 +2114,16 @@ theorem ci_swap_au (γ : ApplyNames) (s s' : ApplyState) (π' : ApplyPhys) (j : 
 
 /-- `consInv_allocR` at the trivial image row. -/
 theorem consInv_alloc (γci : CINames) (greg gdn : GName) (m0 : MetaCI) (bwb bopn bcls : GName)
-    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) :
+    (Ms : CoPset) (rk0 : Option (w64 × w64) := none) (Lk : TLink GF := TLink.triv) :
     ciIdx (GF := GF) γci (W64 0) ⊢ monoListAuthOwn greg 1 ([] : List ApplyPhys) -∗
-      monoNatAuthOwn gdn 1 0 -∗ |={Ms}=> ∃ γ : ApplyNames,
+      monoNatAuthOwn gdn 1 0 -∗ Lk.B -∗ |={Ms}=> ∃ γ : ApplyNames,
       ⌜γ.ci = γci ∧ γ.m0 = m0 ∧ γ.rk0 = rk0 ∧ γ.reg = greg ∧ γ.dn = gdn⌝ ∗
-      inv applyN (consInv γ) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
+      inv applyN (consInv γ TRow.triv Lk) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ ∗ bootTok γ := by
-  iintro Hk Ha Hd
+  iintro Hk Ha Hd HB
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply consInv_allocR (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 $$ Ht Hk Ha Hd
+  iapply consInv_allocR (Lk := Lk) (Rw := TRow.triv) γci greg gdn m0 bwb bopn bcls Ms rk0 $$ Ht Hk Ha Hd HB
 
 /-! ## The boot window (bootstrap restart S4-A, 2026-12-02) -/
 
@@ -2110,23 +2198,23 @@ theorem consCore_mt_ge (γ : ApplyNames) (s : ApplyState) (mi : w64) (w : Bool) 
 
 /-- **A registered batch lock's mirror is not below its opened index** (S4-A): its other half is the
 current names' (`consInvAt`, `consFrozen`) or a retired entry's (`retiredInv`), both bounded so. -/
-theorem regd_mt_ge (γ : ApplyNames) (x : w64) :
-    inv applyN (consInv γ Rw) ⊢ applyRegd γ -∗ ghostVar γ.mt (1 : Qp).half x ={⊤}=∗
+theorem regd_mt_ge (γ : ApplyNames) (x : w64) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyRegd γ -∗ ghostVar γ.mt (1 : Qp).half x ={⊤}=∗
       ghostVar γ.mt (1 : Qp).half x ∗ ⌜uint.Z γ.m0.1 ≤ uint.Z x⌝ := by
   iintro #Hinv #Hreg Hml
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   by_cases hπ : π = γ.ph
   · subst hπ
     icases persistent_entails_right (consCore_mt_ge (γ.withPh γ.ph) s mi w x) $$ [$Hi $Hml]
       with ⟨%Hge, Hi, Hml⟩
-    imod Hclose $$ [Hci Hi Hr] with -
+    imod Hclose $$ [HL Hci Hi Hr] with -
     · inext
       iunfold consInv
       iexists γ.ph, l, s, mi, w
-      iframe Hci Hi Hr Hir
+      iframe Hci Hi Hr Hir HL
     imodintro
     iframe Hml
     ipureintro; exact Hge
@@ -2144,11 +2232,11 @@ theorem regd_mt_ge (γ : ApplyNames) (x : w64) :
   icombine Hml Hmr gives %Heq
   obtain ⟨_, hmr⟩ := Heq
   subst hmr
-  imod Hclose $$ [Hci Hi Ha Hret Hmr Hfut Hbr] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hmr Hfut Hbr] with -
   · inext
     iunfold consInv
     iexists π, l, s, mi, w
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hfut Hbr
     iunfold retiredInv
@@ -2164,8 +2252,8 @@ theorem regd_mt_ge (γ : ApplyNames) (x : w64) :
 a batch lock (its mirror half held), an index `k` with `bootIdx` is at most `γ`'s opened index:
 `γ`'s entry comes after `bootIdx`'s entry `π` (the registry sorted), or is it, or is before it, and
 then dead: its mirror is whole in the invariant, which the lock's half refutes. -/
-theorem regd_bootIdx (γ : ApplyNames) (x k : w64) :
-    inv applyN (consInv γ Rw) ⊢ applyRegd γ -∗ ghostVar γ.mt (1 : Qp).half x -∗
+theorem regd_bootIdx (γ : ApplyNames) (x k : w64) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyRegd γ -∗ ghostVar γ.mt (1 : Qp).half x -∗
       bootIdx γ.reg γ.dn k ={⊤}=∗ ghostVar γ.mt (1 : Qp).half x ∗ ⌜uint.Z k ≤ uint.Z γ.m0.1⌝ := by
   iintro #Hinv #Hreg Hml #Hbi
   iunfold bootIdx at Hbi
@@ -2173,7 +2261,7 @@ theorem regd_bootIdx (γ : ApplyNames) (x k : w64) :
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   iunfold bootRest at Hbr
@@ -2198,11 +2286,11 @@ theorem regd_bootIdx (γ : ApplyNames) (x k : w64) :
     icases (BigSepL.bigSepL_mem_acc hmemd) $$ Hdead with ⟨⟨%v, Hv⟩, -⟩
     iexfalso
     iapply ghostVar_three_halves γ.ph.mt x mr v $$ [$Hml $Hmr $Hv]
-  imod Hclose $$ [Hci Hi Ha Hret Hfut Hdn Hdead Hflag] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hfut Hdn Hdead Hflag] with -
   · inext
     iunfold consInv
     iexists π, l, s, mi, w
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hret Hfut
     iunfold bootRest
@@ -2219,13 +2307,13 @@ theorem regd_bootIdx (γ : ApplyNames) (x k : w64) :
 
 /-- **The boot's index minted** (S4-A): while booting, the current names' opened index is a
 `bootIdx` (every retired entry is dead). -/
-theorem boot_mint (γ : ApplyNames) :
-    inv applyN (consInv γ Rw) ⊢ bootTok γ -∗ curOwn γ ={⊤}=∗
+theorem boot_mint (γ : ApplyNames) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ bootTok γ -∗ curOwn γ ={⊤}=∗
       bootTok γ ∗ curOwn γ ∗ bootIdx γ.reg γ.dn γ.m0.1 := by
   iintro #Hinv Htok Hcu
   iinv Hinv with Hi Hclose
   imod Hi with Hi
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   iunfold bootRest at Hbr
@@ -2235,12 +2323,12 @@ theorem boot_mint (γ : ApplyNames) :
   · iexfalso; iapply bootTok_ended_false γ $$ [$Htok $Hend]
   ihave #Hlb := monoListLbOwn_get γ.reg 1 (l ++ [γ.ph]) $$ Ha
   ihave #Hnlb := monoNatLbOwn_get γ.dn 1 nd $$ Hdn
-  imod Hclose $$ [Hci Hi Ha Hret Hfut Hdn Hdead Hh] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hfut Hdn Hdead Hh] with -
   · inext
     iunfold consInv
     iexists γ.ph, l, s0, mi, w
     iunfold curOwn at Hci
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hret Hfut
     iunfold bootRest
@@ -2262,13 +2350,13 @@ theorem boot_mint (γ : ApplyNames) :
   ipureintro; rfl
 
 /-- **The boot ended** (S4-A): the booting thread's token turns the flag to `true`, discarded. -/
-theorem boot_end (γ : ApplyNames) :
-    inv applyN (consInv γ Rw) ⊢ bootTok γ ={⊤}=∗ bootEnded γ := by
+theorem boot_end (γ : ApplyNames) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv γ Rw Lk) ⊢ bootTok γ ={⊤}=∗ bootEnded γ := by
   iintro #Hinv Htok
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold consInv at Hi
-  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir⟩
+  icases Hi with ⟨%π, %l, %s, %mi, %w, Hci, Hi, Hr, #Hir, HL⟩
   iunfold consRest at Hr
   icases Hr with ⟨Ha, Hret, Hfut, Hbr⟩
   iunfold bootRest at Hbr
@@ -2279,11 +2367,11 @@ theorem boot_end (γ : ApplyNames) :
   iunfold bootTok at Htok
   imod dghostVar_update_halves true γ.bt false false $$ Htok Hh with ⟨Htok, -⟩
   imod dghostVar_persist γ.bt (1 : Qp).half true $$ Htok with #Hend
-  imod Hclose $$ [Hci Hi Ha Hret Hfut Hdn Hdead] with -
+  imod Hclose $$ [HL Hci Hi Ha Hret Hfut Hdn Hdead] with -
   · inext
     iunfold consInv
     iexists π, l, s, mi, w
-    iframe Hci Hi Hir
+    iframe Hci Hi Hir HL
     iunfold consRest
     iframe Ha Hret Hfut
     iunfold bootRest

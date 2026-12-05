@@ -554,7 +554,7 @@ def kvGetOk (s : Loc) (A : KVAns GF) : IProp GF :=
     {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗
         {{ True }} (App (Val #(methods ci.ty go!"ID" ci.v)) (Val #()))
         {{ (id : w64), RET #id; True }} }} ∗
-    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; True }} ∗
+    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; structFieldRef EtcdServer go!"memberID" s ↦□ id }} ∗
     raftStatusOk s)
 
 instance kvRangeOk_persistent (s : Loc) (A : KVAns GF) : Persistent (kvRangeOk s A) := by

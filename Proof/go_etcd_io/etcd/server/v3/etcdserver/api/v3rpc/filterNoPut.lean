@@ -30,8 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.filterNoPut.wp_proof : v3rpc.filterNoPut.spec (GF := GF) (hG := hG) := by
   intro e ev
   wp_start as #Hev
-  iunfold mvcc.evRd at Hev
-  icases Hev with ⟨%p, %st, %uf, %sc, %Hn, -, #HT, -, -, -, -⟩
+  icases mvcc.evRd_fields _ _ $$ Hev with ⟨%p, %Hn, #HT, -, -⟩
   wp_auto
   iapply HΦ
   ipureintro

@@ -128,7 +128,11 @@ local macro "finish" : tactic => `(tactic| (
     iexists ms', mem'
     iframe Hmem
     isplitr
-    · ipureintro; rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz
+    · ipureintro
+      refine ⟨?_, membership.memUrlsOk_of_map Hsz.2 Hpeer⟩
+      rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz.1
+    isplitr
+    · ipureintro; exact Hvoters
     isplitr
     · iunfold membership.rcLocalIn; iexists lid; iframe Hlid; ipureintro
       rw [hsome, Hdom'.1, hkeys, ← Hdom0.1, ← hsome]; exact Hlidin
@@ -161,7 +165,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hcl Hm1 Hm2
+  intro c d W Pk r mem mem' Himg Hpeer Hvoters Hcl Hm1 Hm2
   have hkeys : ∀ k, (mem' !! k).isSome = (mem !! k).isSome := fun k => by
     have := congrArg Option.isSome (Hpeer k)
     simpa using this
@@ -178,7 +182,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   iunfold membership.rcVerApp at Hva
   icases Hva with ⟨%γcv, %b0, Hva⟩
   iunfold membership.rcVerAppAt at Hva
-  icases Hva with ⟨#HrcV, Hhalf⟩
+  icases Hva with ⟨⟨%U, #HrcV⟩, Hhalf⟩
   ihave #HrcM := HrcV
   iunfold membership.isRaftClusterV at HrcM
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -214,7 +218,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
+  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, -⟩
   iunfold membership.rcDgSlot at Hdg
@@ -255,7 +259,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   · iunfold membership.rcVerApp
     iexists γcv, decide (v ≠ null)
     iunfold membership.rcVerAppAt
-    iframe Hhalf; iframe #
+    iframe Hhalf; iexists U; iexact HrcV
   iunfold membership.memAt at Hmem'
   icases Hmem' with ⟨%mp, Hmf, Hmap, %Hdom', Hmems⟩
   (try wp_auto)

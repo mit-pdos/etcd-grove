@@ -6,8 +6,9 @@ machines, at the cluster view: two interim trust-boundary axioms (`notes/etcd-di
 **Why axioms and not theorems.** The Go is translated (clientv3 v3.6's `watch.go` with bodies, grpc-go v1.84's
 model) and both calls are proved in one process (`watcher.Watch.spec`, `watcher.RequestProgress.spec`, over
 `isClientWatcher V w`). Across machines the watcher's gRPC stream needs its method's entry in the dialed
-address's service table, `etcd_dist.etcdSvc Γ mid "/etcdserverpb.Watch/Watch"`, and that entry cannot be stated
-yet: the proved stream contract (`v3rpc.watchMethod pw R W`) names each member's run-time heap values and
+address's service table, `etcd_dist.etcdSvc Γ mid "/etcdserverpb.Watch/Watch"`. That entry is stated since #84
+part 2 (W (c) and AO3, 2026-12-05: `etcdWatchSvc`, `authon.etcdWatchSvcOn`; "Trigger (2) fired" below), but no
+client proof over it exists yet (route (a)); before it, it could not be stated: the proved stream contract (`v3rpc.watchMethod pw R W`) names each member's run-time heap values and
 `NewServer`'s existential apply environment, which no start can fix and no client can learn before `New`.
 Stating it needs S2's etcd-side stream work: SW1's `.stream` entries (on `lean`) with etcd's watch contract
 restated heap-free and indexed by the view, a restated A1 (`etcdSvc`) and `Serve_dist`'s `grpcServes`
@@ -51,7 +52,11 @@ any other way to make `grpcServes` provable for a server with a `Watch` registra
 (`watchSrvAtV`: a response is a member `mid`'s `watchDn`, auth off, whose certified logs are prefixes of states
 of `Γ.kv` any read update fires at, persistent (since the review's refutation of 2026-12-05: without it an
 exclusive `histLb` made the fire law vacuous), and whose compaction revisions are `Γ.kv`'s permits). For an auth-on view the
-entry is still `etcdSvcRest`'s and the argument above stands. For an auth-off view a program like C's can now
+entry is defined since #84 part 2 AO3 (`authon.etcdWatchSvcOn Γ mid`, over `watchSrvAtVOn`: the member's
+`watchDnT` at `memberWV`'s names, the create's `authPubLbM (.on (Γ.au mid))`), binding the handler to `Γ` and
+`Γ.au mid` as the auth-off entry does; the argument below applies to it, rechecked at step O4 (2026-12-05, a
+fresh non-author review, `notes/axiom-review/p2-watch-c.md` "O4": `Watch_dist`, `RequestProgress_dist` and
+`WatchOn_dist` survive at auth-on views, statements unchanged). For an auth-off view a program like C's can now
 prove `grpcServes` for its `grpc.start`ed server only by serving every defined entry with a handler bound to
 `Γ`; then the streams these axioms open at `a` are answered by that server's own `Watch` handler, the one whose
 registration `watchSrvFacts V` holds (one server per address, `grpcAddrIs_agree`), so a guard an axiom
@@ -92,7 +97,8 @@ with the watch-resume fixes) and grpc-go v1.84 (the model) over the net extensio
    stream's registration at each member's address). Across machines the stream goes through grpc's
    `NewStream` over the net extension, which reads the stream's entry off the dialed address's table. This
    line's `GrpcSvc` has unary entries only, and `etcdSvc`'s entry is `etcdSvcRest`'s, with no law (since #84
-   part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, per stream: what `Serve_dist`
+   part 2 W (c), 2026-12-05, an auth-off view's is defined, `etcdWatchSvc`, and since AO3 an auth-on view's,
+   `authon.etcdWatchSvcOn`, per stream: what `Serve_dist`
    serves; the client proof over it is route (a), file header). On `lean`, SW1 adds `.stream` entries
    and the transport (`NewStream`, `Serve`), but the entry etcd's member would need, `watchMethod pw R W`,
    names the member's server, lock and logger (heap locations allocated at run time), its store handle and
@@ -155,7 +161,7 @@ file header).
 **Why it is an axiom.** As `Watch_dist`: the real Go is translated and proved in one process
 (`watcher.RequestProgress.spec`, over `isClientWatcher V w`); the call takes the watcher's lock and, when no
 stream has `ctx`'s key, starts one (`newWatcherGRPCStream`, whose `run` calls `NewStream` across machines),
-so it needs the same stream entry, which cannot be stated yet (§22.6).
+so it needs the same stream entry, stated since #84 part 2 but with no client proof over it yet (file header).
 
 **Why it is true.** The call only sends a `*progressRequest` on the stream's `reqc` (or returns the closed
 watcher's, the context's or the stream's close error), and grpc's `status` accepts each error it returns

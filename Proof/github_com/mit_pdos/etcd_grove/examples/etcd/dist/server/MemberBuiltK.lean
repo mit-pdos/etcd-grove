@@ -58,7 +58,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E m)
+    srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- `memberBuiltL` is `memberBuiltLK false`, after `isServerBuilt_offC` (an update) at the stop keep's slot. -/
 theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -67,7 +67,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   iintro Hmb
   iunfold memberBuiltL at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
-    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep⟩
+    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   imod isServerBuilt_offC s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ [Hsb Hkeep] with ⟨%hm, Hsb⟩
   · iframe Hsb
@@ -86,6 +86,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   isplitl [Hsb]
   · simp only [rnWalTokLM, Bool.cond_false]
     iexact Hsb
+  iframe Hcca
   iframe
 
 /-- **`memberBuiltL_split` at `K`**: the same split of `memberBuiltLK`. -/
@@ -98,7 +99,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
   iintro H
   iunfold memberBuiltLK at H
   icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %HE, Hstk, Hwb, Hsb, Hserve,
-    Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr⟩
+    Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
@@ -133,7 +134,9 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     · iexact Htokp
     isplitr
     · iapply memberPeerServeRes_true γn τ
-    iexact Hlr
+    isplitl [Hlr]
+    · iexact Hlr
+    iexact Hcca
   · isplitr
     · iexact Hrr
     iexists τ
@@ -153,7 +156,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %HE, Hstk, #Hwb, Hsb, Hserve,
-    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr⟩
+    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   have h' := wp_Start K s γA ci TM .off E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N

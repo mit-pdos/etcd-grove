@@ -64,6 +64,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
@@ -119,6 +121,8 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists
@@ -185,17 +189,34 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   isplitl
   · imodintro
     iintro %Hs %a %γd %γm %c %Hp Hst Hpr
-    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c [] [Hst]
+    ihave Hc := H $$ %σ %Hs %i %L %D %M %a %γd %γm %c %TLink.triv %(fun _ => iprop(True)) [] [Hst]
     · ipureintro; exact Hp
     · iexact Hst
-    iapply Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr
+    iintro %Φ
+    ihave Hc3 := Hc2 $$ %Φ
+    icases Hc3 with #Hc3
+    iintro !> Hpre HΦ
+    iapply Hc3 $$ [Hpre] HΦ
+    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11⟩
+      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11
+      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
   · imodintro
     iintro %Hs %j %Ls %Ds %R' %a %γd %γm %c %Hp HpD Hst Hpr
-    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c [] [HpD] [Hst]
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M %R' %a %γd %γm %c %TLink.triv %(fun _ => iprop(True)) [] [HpD]
+      [Hst]
     · ipureintro; exact Hp
     · iexact HpD
     · iexact Hst
-    iapply Hc $$ Hpr
+    ihave Hc2 := Hc $$ Hpr
+    iintro %Φ
+    ihave Hc3 := Hc2 $$ %Φ
+    icases Hc3 with #Hc3
+    iintro !> Hpre HΦ
+    iapply Hc3 $$ [Hpre] HΦ
+    · icases Hpre with ⟨P0, P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12⟩
+      iframe P0 P1 P2 P3 P4 P5 P6 P7 P8 P9 P10 P11 P12
+      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
 
 /- (bootstrap restart S5, 2026-12-03) `bootstrapAtR_of_crash` (the crash contract's instance at an image, in
 `bootstrapAtR`'s graceful form) is gone: the crash contract now takes the files as `srvFilesRTA` at a named area

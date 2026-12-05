@@ -79,10 +79,11 @@ theorem apply.authApplierV3.RoleGet.wp_proof :
     iframe Hkv HPP
     iapply apply.chainResAny_auth_in c p (.ok bi) _ $$ Happ Hinfo Hres
   | ok e' =>
-    -- (#89 step 1c) admitted only in the mode `off`, where `IsAdminPermitted` returns `nil`: `HasRole`
-    -- is not reached
+    -- (#89 step 1c) `HasRole` is not reached: the request is admitted in no mode (`adminAdmitted`,
+    -- `False` since #89 step 1d.0; until then only in the mode `off`, where `IsAdminPermitted`
+    -- returns `nil`)
     icases Hgate with %Hg
-    exact absurd (Hnil Hg) (by simp)
+    exact (show False from Hg).elim
 
 end proof
 
