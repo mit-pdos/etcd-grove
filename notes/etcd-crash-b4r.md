@@ -5,6 +5,26 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (agent B4R-8, 2026-12-05; B4R-7's below)
+
+- **R5's R4-free part, WIP, RED** (85ceb4e985; fk-lean1 targeted `…dist.crash.CrashImageK`, exit 1, one error):
+  - etcdserver `InvCrashImage.lean` (section `openRows`, built green): `bkOpenRow R J i0 D KB` (`⌜theFs⌝ ∗ ∃ IC gic γt P W
+    Pk, bkRecAt i0 D KB … ∗ token γt` ∗ `£ 1 ∗ £ 1` ∗ `onFs (bkNameF R J i0)`) and `bkRenRow R J i0 is j D Ds KB` (both
+    files settled, `bkRenNameF`, one payload `KB D Ds`).
+  - `CrashImageK.lean`: old witness-free `bkOpenRow` (cmtInvKc) removed; `srvKeepRF`'s open arm is
+    `bkOpenRow a.R J i0 Dn (srvKBW …)`; new `srvKBW_at`, `crashLeaves2_entry`, `nameCrash2_crash`, `bkOpenRow_crash`
+    (memberBackendF-shaped: entry `db = i0`, file at L' settled at `D' ∈ {Dl,Dn}` with `KB Dl Dn`, crashRest `[i0]`,
+    shared mode + claim back), `bkRenRow_crash` (entry `db = i0` at `D` or `= is` at `Ds`, old or new).
+  - **The error**: `CrashImageK.lean:322:33` (`bkRenRow_crash`, `icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩`): `nameCrash2 … not
+    persistent`. Fix: add `instance nameCrash2_persistent` after `nameCrash2` in `InvCrashImage.lean` (copy of
+    `nameCrash_persistent`: `unfold nameCrash2 osCommitLb; infer_instance`). No other error reported (the decls before
+    322 elaborated); the decls after `bkRenRow_crash` (none in the file) and importers are unchecked.
+- **Credits**: `bkOpenRow` holds `£ 1 ∗ £ 1` for `bkRecAt_crash`; the slot's step to `.bkOpen` is the AU commit (no
+  credits there), so the closed arm of `srvKeepRF` must carry them too (not yet added: P3's alloc provides them).
+- **Not done (stopped at budget)**: the `def … : Prop` law for `hNS`'s crash arm; the notes on what remains for `hR`
+  after R4; the full build, `tcb-report --check`, `tier-check --check`. No trusted, Ext, Perennial or top-level change; no
+  §R4 or `bootstrap` contract edit.
+
 ## START HERE (agent B4R-7, 2026-12-05; B4R-6's below)
 
 - **Name clash fixed** (d8f72f6e31): the os abbrevs renamed `osCrOwn`, `osCrSplit`, `osCrOutO` (`Spec/os/OpenFileS.lean`,
