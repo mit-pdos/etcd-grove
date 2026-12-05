@@ -160,6 +160,33 @@ One entry per defect, newest first, in this format:
 - **Change.** As in **Specs**; branch `i89-authclause`.
 - **Decision.** Accepted (coordinator-E, #89 7421089722; the UTF-8 fact on `UserGrantRole`'s clause, 7421225171).
 
+
+## 2026-12-05: the membership readers return "some boolean"; the cluster's lock knows no learner flag (#84 (ii), step 1; pending)
+
+- **Specs.** `membership.RaftCluster.IsLocalMemberLearner.spec`, `RaftCluster.IsMemberExist.spec`,
+  `EtcdServer.IsLearner.spec`, `EtcdServer.IsMemberExist.spec`: the answer read from a state the lock's side
+  condition holds of (`IsIDRemoved.spec`'s form), `IsLearner.spec_static` `RET #false`. Vocabulary: `RcSide`
+  also takes the members' values; `rcStatic`/`rcLockInv` gain `allVoters mem`; `rcLockInv_boot` takes it;
+  `AddMember.spec`'s side law takes the value; `RaftCluster.Recover.spec`/`specFolded` gain `allVoters mem'`.
+  SpecPlan: `EtcdServer.IsMemberExist.spec` ("some answer" over `srvMember`) should follow: the answer is the
+  member's view.
+- **Defect.** "Some boolean" leaves the unary interceptor's learner refusal (`interceptor.go:54`) reachable in
+  every proof, so `etcd_noRefusal`/`etcd_noOtherRefusal` assume the voter fact (their docstrings). Upamanyu's
+  (d) route (#84 7400833522): the readers return the member's flags from the cluster state, with a voter
+  invariant for a fresh cluster.
+- **Evidence.** `cluster.go`'s `IsLocalMemberLearner`/`IsMemberExist` read `c.members` under the mutex; the
+  model's conf changes are `ccApplyOk`'s (voter `AddNode`s, promotions); `RestConf.memOk` proves every
+  in-memory member of a committed log's rest model a voter; `bootGo.memberOf` is a voter.
+- **Change.** As in #84 7437173969, and, to discharge `Recover`'s new premise at its callers (found while proving):
+  `EtcdServer.applySnapshot.spec` (and `SnapApplyWalk`) gain `(hvoters : allVoters memI)` beside B6′;
+  `snapRecv_imageR`/`snapRecv_imageOnR` posts gain the voters fact (`committed_voters`);
+  `bootstrappedCluster.Finalize.spec`'s B9 restart conjunct gains `allVoters mem'` (its restart arm rebuilds
+  `rcLockInv` at the recovered members); and beside each clause (G) peer-URL conjunct of the restart chain,
+  `allVoters (restModel (W64 0) γ.boot L).mem` (`bootstrap.specRestartBranchAt`/`specRestartRecoverAt`,
+  `bootstrapRestartContract` and its `kept_of_core`/`recover_of_core`, `bootstrapCrashContract.kept`/`recover`,
+  `bootstrapAtR`), produced by `NewServerR`'s `restart_voters`. New lemmas `committed_voters`, `restart_voters`,
+  `bootGo.memMap_voters`.
+- **Decision.** Pending coordinator-E (#84 7437173969; the restart-chain additions in the land request).
 ## 2026-12-05: mvcc's `restore_switch` returns the old backend's reader tokens whole, which a late reader cannot give (the late-reader stage; decided)
 
 - **Specs.** `KV.Restore.contract` stays as it is. (Amended 2026-12-05, while building: the entry first said no
