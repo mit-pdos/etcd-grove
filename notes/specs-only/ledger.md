@@ -38,6 +38,30 @@ One entry per defect, newest first, in this format:
   replies (Put/DeleteRange/Range/Txn, LeaseGrant/Revoke, the admin replies) and Authenticate's header drop the cells at
   allocation (`newHeader`'s `hdrFields`, the reply literals), so `dispatch` cannot give them without R-W's D1-D9.
 - **Decision.** Pending: with route R-W (coordinator-E, #81).
+## 2026-12-05: `pbutil.MustUnmarshalMessage`'s `InternalRaftRequest` case proved: two new specs, `InternalRaftRequest.PbModelUnmarshal.specDec` and `proto.UnmarshalIRR.spec` (#37 IRR step 2a-ii, pb37 lead 7)
+
+- **Spec.** `pbutil.MustUnmarshalMessage.specIRR` (`Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustUnmarshalMessage.lean`),
+  an axiom until now (`wp_proofIRR`); text unchanged. New: `InternalRaftRequest.PbModelUnmarshal.specDec`
+  (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/InternalRaftRequest__PbModelUnmarshal.lean`, beside `.spec`) and
+  `proto.UnmarshalIRR.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalIRR.lean`). SpecPlan: unchanged.
+- **Defect.** Not a defect: a trust reduction (−1 axiom).
+- **Evidence.** `specDec` is `.spec` with the post before the final freeze (`irrDecSt` in place of the frozen
+  `irrOwnC`), proved from the same generated decoder (`wp_proofDec`); `proto.UnmarshalIRR.spec` is `proto.Unmarshal` at
+  `*InternalRaftRequest` over the instance's total decoder `irrDecodeC` (`nil` and `irrDecSt p c` when it decodes, a
+  non-`nil` error otherwise), proved over `modelOfTyped` and `specDec`. The apply package's bridge
+  `apply.irrDecSt_is : irrDecSt l c ⊢ |={E}=> internalRaftRequestIs l (irrOfC c)` (for `irrRepr c`, `irrUfValid c`)
+  allocates `txn.putRequestIs`', `auth.userOptsIs`' and `auth.ownPermW`'s own size-cache invariants from the owned
+  sub-messages; those trusted predicates are unchanged. The bridge's proof goes through laws of the owning modules
+  only (coordinator-E, #37 7429622152, "laws first"): elimination laws of the decoding and frozen states in
+  etcdserverpb (`PbIrrElim.lean`), membershippb and authpb (`PbElim.lean`), and intro laws of the predicates it builds in
+  txn and auth (`RequestsIntro.lean`), client/v3 (`InvCmpIntro.lean`) and apply (`InvRequestIntro.lean`,
+  `IrrModelEqs.lean`); all proved, no definition changed.
+- **Change.** `pbutil.MustUnmarshalMessage.wp_proofIRR`: axiom → theorem, taking `proto.UnmarshalIRR.spec`;
+  `MustUnmarshalMessage.wp_proof` takes it beside `proto.UnmarshalConfChange.spec`. No statement's text, no
+  definition's body, no trusted predicate changed; `irrDecode` untouched (`proto.MarshalIRR`'s claim unchanged).
+  Trust base: −1 axiom.
+- **Decision.** coordinator-E, #37 7421752161 (2a-ii after the S6 freeze laws); the laws first, #37 7429622152.
+
 ## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
 
 - **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
