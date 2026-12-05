@@ -167,10 +167,38 @@ abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IPr
 /-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
 database with the data `D`), or in crash mode the database's inode `i0` only (K-20, option (a) decided by
 etcd-grove-03): the durable file (bbolt's `fileHoldsMDurC`, W5) stays in the commit invariant's stopped side
-(`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. -/
-def bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF
-  | none, D => bClosed γ D
-  | some i0, _ => onFs iprop(bbolt.boltIno γ i0)
+(`cmtBodyK`), where a crash after `Close` finds it; whoever holds the invariant's token takes it out. (T1, B4-R R4
+point 3, 2026-12-05) In crash mode with `Close`'s commit witness `recClosed γ`, which the take needs
+(`cmtKc_take`); so it is over the backend's names `γ`, no longer its database's `γ.db`. -/
+def bClosedM (γ : BNames) : Option Fs.Ino → Data → IProp GF
+  | none, D => bClosed γ.db D
+  | some i0, _ => iprop(onFs iprop(bbolt.boltIno γ.db i0) ∗ recClosed γ)
+
+/-- (T1, 2026-12-05) **`Close`'s commit witness at the mode tag `t`** (persistent): nothing for a plain backend,
+`recClosed γ` in crash mode. -/
+def recClosedM (γ : BNames) : Option Fs.Ino → IProp GF
+  | none => iprop(True)
+  | some _ => recClosed γ
+
+instance recClosedM_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (recClosedM (GF := GF) γ t) := by
+  cases t <;> unfold recClosedM <;> infer_instance
+
+/-- What `Close` gives back holds its commit witness. -/
+theorem bClosedM_recClosedM (γ : BNames) (t : Option Fs.Ino) (D : Data) :
+    bClosedM (GF := GF) γ t D ⊢ bClosedM γ t D ∗ recClosedM γ t := by
+  cases t with
+  | none =>
+    unfold bClosedM recClosedM
+    iintro H
+    iframe H
+  | some i0 =>
+    simp only [bClosedM, recClosedM]
+    iintro ⟨Hi, #Hrc⟩
+    isplitl [Hi]
+    · isplitl [Hi]
+      · iexact Hi
+      · iexact Hrc
+    · iexact Hrc
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**
 (persistent): what `Close` takes besides the open token, the batch lock's resources `W ∗ Pk`

@@ -167,6 +167,13 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre, Hst, Hkn⟩
     wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
+    -- (T1, 2026-12-05) `Close`'s commit witness to the caller's update (`Close` succeeds: `dbCloseOk` holds)
+    icases Hstop with ⟨%D0, Hsv, Hc⟩
+    icases Hc with (⟨-, Hc⟩ | %Hc)
+    rotate_left
+    · exact absurd (show backend.dbCloseOk from trivial) Hc
+    icases bClosedM_recClosedM γo t D0 $$ Hc with ⟨Hc, #Hrc⟩
+    ispecialize Hst $$ Hrc
     try wp_auto
     wp_apply (hSnapDir cfg_ptr _ cfg.DataDir' hdd) $$ [$DataDir] as -
     wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨_, rfl⟩) $$ [] as %ss Hss
@@ -182,13 +189,10 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     iframe HY HKr
     isplitr
     · ipureintro; exact hlt
-    isplitl [Hstop]
-    · icases Hstop with ⟨%D0, Hsv, Hc⟩
-      iexists D0
+    isplitl [Hsv Hc]
+    · iexists D0
       iframe Hsv
-      icases Hc with (⟨-, Hc⟩ | Hc)
-      · ileft; iexact Hc
-      · iright; iexact Hc
+      ileft; iexact Hc
     icases Hres with (Hok | ⟨%Hp, H1, H2⟩)
     · ileft; iexact Hok
     · iright

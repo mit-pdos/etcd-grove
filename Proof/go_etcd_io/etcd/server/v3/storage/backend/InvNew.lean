@@ -252,7 +252,7 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨-, (⟨%Dl, %Dn, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose2 $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -271,8 +271,56 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
       iright
       iexists Dl, Dn
       iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
   · iexfalso
     iapply token_exclusive γt $$ Htok Ht
+
+/-- (T1, B4-R R4 point 3, gap 1, decided by etcd-grove-03 #50 7438529639, 2026-12-05) **The take**: after the
+crash-mode `Close` (its witness `recClosed γ`), the holder of the crashed side's token takes the durable file `Close`
+left and the payload out of the commit invariant, leaving the token in the taken arm (`bStopped γ ∗ recClosed γ ∗
+token γt`), so that a later crash finds them wherever the taker put them. The witness refutes the running side
+(`recTokF`) and the stopped side before `Close` (`recTok`); the token refutes the taken arm; `notCrashed` the crashed
+side. -/
+theorem cmtKc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (IC : Data → IProp GF) (gic γt : GName) (E : CoPset) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn))
+    (hE : (↑cmtN : CoPset) ⊆ E) :
+    cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recClosed γ ∗ token γt ∗ notCrashed ⊢
+      |={E}=> notCrashed ∗ ∃ Dl Dn : Data, dbFileDurC i0 Dn ∗ KB Dl Dn := by
+  iintro ⟨#Hinv, #Hrc, Htok, Hnc⟩
+  iunfold cmtInvKc at Hinv
+  icases Hinv with ⟨-, -, -, -, #Hinv⟩
+  iinv Hinv with Hb Hclose <;> try exact hE
+  imod notCrashed_or_crashed $$ [$Hnc $Hb] with ⟨Hnc, Hb⟩
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨>#Hst, Hb⟩)
+  · iexfalso
+    iapply recTokF_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl, %Dn, -, -, >Hct⟩ | ⟨-, Hb⟩)
+  · iexfalso
+    iapply recTok_recClosed γ
+    iframe Hct Hrc
+  icases Hb with (⟨%Dl, %Dn, >Hfd, HK⟩ | >Ht)
+  rotate_left
+  · iexfalso
+    iapply token_exclusive γt $$ Htok Ht
+  haveI := hKBt Dl Dn
+  icases HK with >HK
+  imod Hclose $$ [Htok] with -
+  · inext
+    ileft
+    iunfold cmtBodyK
+    iright
+    iframe Hst
+    iright
+    iframe Hrc
+    iright
+    iexact Htok
+  imodintro
+  iframe Hnc
+  iexists Dl, Dn
+  iframe Hfd HK
 
 open Fs in
 /-- (B4-R N1, 2026-12-05) **The directory's side of the claim on the name `path` = `d/b`** (`nameAtF` without

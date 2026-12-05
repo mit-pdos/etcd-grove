@@ -50,7 +50,7 @@ theorem storage.RecoverSnapshotBackend.spec_plain
       ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
           (if beExist then RT else iprop(True)) ∗ Rh) ∨
        (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
-          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo.db t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
               ⌜be = rsbBe b⌝ ∗ newPostK γ P W Pk K b D ∗
               hooksAt b (interface.mkOk (go.GoType.PointerType

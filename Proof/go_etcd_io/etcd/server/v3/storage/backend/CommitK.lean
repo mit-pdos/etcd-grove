@@ -194,7 +194,8 @@ open Classical in
 /-- **A stopping commit point in crash mode** (G1): as `cmtK_commitAU`, paid with the rest of the open flag
 (`stopPay`): the backend stops there (`opn_stop_cmt`) and the record, stepped to `S`, stays in the invariant beside
 `bStopped` (for `Close`, which reaches it there: bbolt's W5), where the plain stop takes the invariant's half out.
-The batch lock's half at `S` is given back, with the record's token (`recTok`, for `Close`). -/
+The batch lock's half at `S` is given back, with half the record's token (`recTok`, for `Close`; T1: the other half
+stays beside the record). -/
 theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
@@ -271,7 +272,8 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iunfold kbStepI at Hstep
     icases Hstep with #Hstep
     imod Hstep $$ %Dl %D %S HK Hic with HK
-    imod Hclose $$ [Hh Hhole HK] with -
+    icases recTokF_halves γ $$ Hct with ⟨Hct, Hct2⟩
+    imod Hclose $$ [Hh Hhole HK Hct2] with -
     · inext
       ileft
       iunfold cmtBodyK
@@ -279,7 +281,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       iframe Hbs
       ileft
       iexists (if S = D then Dl else D), S
-      iframe HK
+      iframe HK Hct2
       iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
       iframe Hhole
       isimp only [backend.dbHalfV, onFs_some hfs]

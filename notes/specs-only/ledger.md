@@ -17348,3 +17348,49 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `srvKBWF … B.Dn Dl Dn`'s floor (`metaIdxOf B.Dn ≤` both indices, the counters bounded by `B.Dn`'s). So `.renamed j`
   binds `∃ Dl Dn` with `fileHoldsMDurC i0 Dn ∗ KB Dl Dn` (`KB := srvKBWF … B.Dn`).
 - **Nothing applied.**
+
+## 2026-12-05 — T1: the record token as a `Bool`, `recClosed` from the crash-mode `Close`, the taken arm and `cmtKc_take`; the witness to `renStep` (B4-R R4 point 3, gap 1; decided, etcd-grove-03 #50 7438529639)
+
+- **Spec (defs and proved storage specs, generalized in place).** `storage/backend/InvBackend.lean` (`recTok`, new
+  `recTokD`/`recTokF`/`recClosed`, `cmtBodyK`, `cmtInvKc`, new `cmtKc_take`), `NewAlloc.lean` (`cmtFresh`),
+  `InvStop.lean` (`bClosedM`, new `recClosedM`), `Spec/.../storage/backend/backend__Close.lean` (through `bClosedM`),
+  `Spec/.../storage/RecoverSnapshotBackend.lean` (`rsbRecPreM`; the post through `bClosedM`),
+  `Spec/.../etcdserver/{EtcdServer__Cleanup,recoverSnapshot}.lean` (through `bClosedM`). SpecPlan: none.
+- **Defect.** Gap 1 (the entry above): no witness tied `Close`'s commit to the backend whose record a row holds, so
+  the payload could not leave `cmtInvKc`'s stopped side without `crashed`.
+- **The open's post: no change needed.** The crash-mode opens already state the commit invariant at the caller's
+  mode: `backend.New.spec`'s `newOutM … (.crash i0 KB IC gic γt _ _) = cmtInvKc γ P (W γ) (Pk γ) i0 KB IC gic γt ∗ Qc ∗
+  …`, and `OpenBackend.spec`/`OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec`'s `openOutM … bm` the same. So
+  T1's identity is already where the backend is made; nothing in the open's posts moves.
+- **`bootOkRK`'s content does not change.** Nothing instantiates it at a crash tag yet (only `bootOkR := bootOkRK …
+  none`); the crash contract that will (`bootOkRK … (some i0)`) must carry `openOutM`'s `cmtInvKc γB …` (or the row
+  must), which is a statement of that contract, not of `bootOkRK` today.
+- **Change.**
+  - `recTok`, before: `∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName), dghostVar γ.txb DFrac.discard (gm, gc,
+    gt) ∗ dghostVar gt DFrac.discard (t, gk, gic) ∗ ghostVar gk 1 ()`; after: `recTok γ := recTokD γ (DFrac.own (1 :
+    Qp).half) false`, with `recTokD γ dq b := ∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk gic : GName), dghostVar γ.txb
+    DFrac.discard (gm, gc, gt) ∗ dghostVar gt DFrac.discard (t, gk, gic) ∗ dghostVar gk dq b` (the token a `Bool`
+    `dghostVar`), `recTokF γ := recTokD γ (DFrac.own 1) false` (whole, the running arm's), `recClosed γ := recTokD γ
+    DFrac.discard true` (persistent).
+  - `cmtBodyK γ P W Pk i0 KB`, before: `(∃ Dc Dl, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗ cmtRegs
+    γ P W Pk Dc ∗ recTok γ) ∨ (bStopped γ ∗ ((∃ Dl Dn, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn) ∨ (recTok γ ∗ ∃ Dl Dn,
+    dbFileDurC i0 Dn ∗ KB Dl Dn)))`; after, `cmtBodyK γ P W Pk i0 KB γt`: `(∃ Dc Dl, … ∗ cmtRegs γ P W Pk Dc ∗ recTokF γ)
+    ∨ (bStopped γ ∗ ((∃ Dl Dn, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn ∗ recTok γ) ∨ (recClosed γ ∗ ((∃ Dl Dn, dbFileDurC i0
+    Dn ∗ KB Dl Dn) ∨ token γt))))`. The stop keeps one half of the token beside the record and hands out the other
+    (`stopOutM … (some _) = recTok γ`, text unchanged); `Close`'s commit joins them, flips them to `true` and discards
+    them (`recClosed`); the last arm is the taken one (`cmtKc_take` put the token `γt` there).
+  - `cmtInvKc`: its invariant `inv cmtN (cmtBodyK γ P W Pk i0 KB ∨ (crashed ∗ token γt))` →
+    `inv cmtN (cmtBodyK γ P W Pk i0 KB γt ∨ (crashed ∗ token γt))`.
+  - `cmtFresh`'s last conjunct `recTok γ` → `recTokF γ`.
+  - New law `cmtKc_take (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hE : ↑cmtN ⊆ E) : cmtInvKc γ P W Pk i0 KB IC gic γt ∗
+    recClosed γ ∗ token γt ∗ notCrashed ⊢ |={E}=> notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (the taken arm
+    left: `bStopped γ ∗ recClosed γ ∗ token γt`).
+  - `bClosedM`, before: `bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF | none, D => bClosed γ D | some i0, _
+    => onFs (bbolt.boltIno γ i0)`; after: `bClosedM (γ : BNames) : … | none, D => bClosed γ.db D | some i0, _ => onFs
+    (bbolt.boltIno γ.db i0) ∗ recClosed γ`. Its users pass `γ` for `γ.db`: `backend.Close.spec`'s success
+    branch `⌜err = nil⌝ ∗ bClosedM γ.db t D` → `⌜err = nil⌝ ∗ bClosedM γ t D` (so `Close`'s crash-mode post gains
+    `recClosed γ`), and the same in `RecoverSnapshotBackend.spec`'s, `recoverSnapshot`'s and `EtcdServer.Cleanup`'s posts.
+    New `recClosedM γ : Option Fs.Ino → IProp GF` (`none` ⇒ `True`, `some _` ⇒ `recClosed γ`) and `bClosedM_recClosedM`.
+  - `rsbRecPreM`'s update, before: `renStep src dst γd none s2 Qr`; after: `recClosedM γo t -∗ renStep src dst γd none s2
+    Qr` (`RecoverSnapshotBackend` hands `Close`'s witness to the caller's update; the plain bundle `rsbRecPre_M` ignores it).
+- **Decision.** T1, etcd-grove-03 (#50 7438529639).

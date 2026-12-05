@@ -231,7 +231,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
               applyThread γA { s with k := γA.m0.1 } ∗ ciOwner cil (rsbBe bo) ∗ ciRaftTerm γA.ci rt ∗
               (if beExist then metaSlot γo Po bo else iprop(True)) ∗ Rh) ∨
            (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ ∗ Y ∗ Kr ∗
-              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo.db t D0) ∗
+              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗
               ∃ (b : Loc) (γB : BNames), ⌜be = rsbBe b⌝ ∗
                 applyThread (γA.withPh (futPhys π0 γB))
                   ⟨if beExist then π0.m0.1 else W64 0, π0.m0.1, W64 0, false⟩ ∗
@@ -254,7 +254,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
            (⌜uint.Z γA.m0.1 < uint.Z p.1⌝ ∗
               ∃ (π1 : ApplyPhys) (D1 : Data) (W1 : BNames → IProp GF) (γd1 : DBNames)
                 (R1 K1 : IProp GF), ⌜π1.m0.1 = p.1⌝ ∗ Y ∗ K1 ∗
-              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo.db t D0) ∗
+              (∃ D0 : Data, bStopView γo P0 W0 iprop(True) D0 ∗ bClosedM γo t D0) ∗
               ∃ (b : Loc) (γB : BNames), ⌜be = rsbBe b⌝ ∗
                 applyThread (γA.withPh (futPhys π1 γB))
                   ⟨if beExist then π1.m0.1 else W64 0, π1.m0.1, W64 0, false⟩ ∗

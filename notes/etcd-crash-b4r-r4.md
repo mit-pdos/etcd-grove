@@ -256,6 +256,27 @@ before B4-R goes to the land queue.**
    - `0 < length` should follow from `boltImage` (the meta pages); not checked.
    (Option (ii), `Open.specC` taking `fileHoldsMDur`, would change bbolt's crash-mode `Open`, which needs `cut = none`
    for its crash invariant.)
+   **T1 DONE (2026-12-05, gap 1, decided by etcd-grove-03 #50 7438529639; ledger "T1: the record token as a `Bool`…").**
+   - The open's post needed no change: `newOutM`/`openOutM … (.crash …)` already give `cmtInvKc γ … i0 KB IC gic γt` at
+     the caller's mode. `bootOkRK` unchanged (no crash-tag instance yet).
+   - Record token: `recTokD γ dq b` (a `Bool` `dghostVar` at the tag's `gk`); `recTokF` (whole, running arm), `recTok` (the
+     stop's half: one stays beside the record, `stopOutM` hands out the other), `recClosed` (discarded `true`, persistent),
+     `recTok_close` (`Close`'s commit), exclusions `recTok_recTokF`, `recTok_recClosed`, `recTokF_recClosed`.
+   - `cmtBodyK … γt` (new parameter): stopped side `keep ∗ recTok ∨ recClosed ∗ (file ∗ KB ∨ token γt)`, the last the
+     taken arm. `cmtKc_take` (`InvNew.lean`, beside `bkRecAt_crash`): `cmtInvKc … γt ∗ recClosed γ ∗ token γt ∗
+     notCrashed ={E}=∗ notCrashed ∗ ∃ Dl Dn, dbFileDurC i0 Dn ∗ KB Dl Dn` (needs `KB` timeless, `↑cmtN ⊆ E`).
+   - `bClosedM` over `BNames`, crash arm `boltIno ∗ recClosed γ` (so `Close`'s crash post carries the witness);
+     `recClosedM`, `bClosedM_recClosedM`; `rsbRecPreM`'s update is `recClosedM γo t -∗ renStep …`, and
+     `RecoverSnapshotBackend` passes it (`dbCloseOk` is `True`, so `Close` always gives it).
+   **The rows (`.renamed j`/`.open1 j`): NOT started, design question.** To use `cmtKc_take` the row needs the old
+   backend's `cmtInvKc B.γb …` (a `SrvRowsB` field `γb`, in `.open0`/`.stopped`'s persistent part beside `bkRecAt`). Open
+   for 03: `.renamed j`'s payload over both images. The take gives `KB Dl Dn` at unknown `Dl Dn` (check (a)). `kbStepI`
+   with the certificate `IC Ds` (`srvICF … B.Dn Ds`: `□ bkImgAny Ds ∗ ⌜metaIdxOf B.Dn ≤ metaIdxOf Ds⌝`: where from? the
+   snapshot's `srvImageM … j Ds` and the index order) gives `KB (if Ds = Dn then Dl else Dn) Ds`. `bkRenRow`, though,
+   wants `fileHoldsMDurC i0 D ∗ KB D Ds` with one `D`, which this matches only when `Ds ≠ Dn`. So either `bkRenRow` takes
+   the `if` form (and `bkRowNext.law`'s renamed case reads it), or `.renamed j` keeps the two payloads apart.
+   **Durable take: PROPOSED (ledger "the durable take: `snapHeld` keeps `fileAtDur`").** Its contract-level before/after
+   goes to 03 first. Gap 2's (ii)/(iii) is still pending with 03.
 4. Then step 4's crash instances: `renStep`'s lent instance (accessor opens `srvFilesLent`, adds the row's share,
    steps `stopped → renamed j`, mints with `nameCrash2_rename`), `recoverSnapshot`/`bootstrapBackend` passing `bm`/`Qr`/the
    fractions (`bootOkRK`'s tag), the certificate law as an explicit hypothesis (#50 7436498119).

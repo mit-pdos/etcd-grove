@@ -73,7 +73,9 @@ def rsbRecPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc
 mode**: `rsbRecPre`'s, with the new backend's open in the mode `bm`, the caller's update at the rename's commit
 (`renStep`) and the open's file input after it (`OpenSnapshotBackend.spec`'s, generalized in place). `rsbRecPre` is
 the plain caller's (`rsbRecPre_M`). ((F), 2026-12-05) The backend path's claim at code's fraction `c2`, the update
-adding the caller's share `s2` (`OpenSnapshotBackend.spec`'s). -/
+adding the caller's share `s2` (`OpenSnapshotBackend.spec`'s). (T1, 2026-12-05, decided by etcd-grove-03 #50 7438529639) The
+update receives the old backend's `Close` commit witness (`recClosedM γo t`: `recClosed γo` in crash mode), so that a
+caller can take the old record out of its commit invariant (`cmtKc_take`) at the rename's commit. -/
 def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (P : BParams) (D : Data) (W Pk K : BNames → IProp GF) (γd : DBNames) (R' : IProp GF)
@@ -84,7 +86,8 @@ def rsbRecPreM (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Lo
     bPathQ γd (config.backendPathOf cfg.DataDir') c2 ∗
     openPre cfg (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
       P D W Pk K bm ∗
-    renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 Qr ∗
+    (recClosedM γo t -∗
+      renStep (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') γd none s2 Qr) ∗
     (∀ is : Fs.Ino, Qr is -∗ fileAtI (config.backendPathOf cfg.DataDir') c2 is D -∗
       renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index') (config.backendPathOf cfg.DataDir') -∗
       newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc P W Pk bm))
@@ -100,7 +103,8 @@ theorem rsbRecPre_M (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk
   iintro ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
   iframe HB HSC Hopen HX Hreq Hheld Hpath Hopre
   isplitr
-  · iapply renStep_plain
+  · iintro -
+    iapply renStep_plain
   · iintro %is - Hf -
     simp only [newFileM]
     iapply fileAt_fileHolds
@@ -161,7 +165,7 @@ abbrev storage.RecoverSnapshotBackend.spec : Prop :=
       ((⌜uint.Z md.Index' ≤ uint.Z c ∧ be = rsbBe bo ∧ err = GoInterface.nil⌝ ∗
           (if beExist then RT else iprop(True)) ∗ Rh) ∨
        (⌜uint.Z c < uint.Z md.Index'⌝ ∗ Y ∗ Kr ∗
-          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo.db t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
+          (∃ D0 : Data, bStopView γo P0 W0 Pk0 D0 ∗ (bClosedM γo t D0 ∨ ⌜¬ dbCloseOk⌝)) ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (b : Loc) (γ : BNames),
               ⌜be = rsbBe b⌝ ∗ newPostKM γ P W Pk K b D bm.tagOf ∗
               hooksAt b (interface.mkOk (go.GoType.PointerType
