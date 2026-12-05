@@ -1,6 +1,6 @@
 // Package peerroutes holds the Go evidence for the draft interim route axioms of #85 S5/S6 (h33, 2026-12-05):
 // `etcdhttp.versionHandler.wp_proofRaft` (`/version`), `EtcdServer.HashKVHandler.wp_proofRaft`
-// (`/members/hashkv`), `etcdhttp.peerMembersHandler.ServeHTTP.wp_proofRaft` (`/members`) and the statuses of
+// (`/members/hashkv`), the proved `/members` route's answers, and the statuses of
 // `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` (`/members/promote/`), against etcd's real peer
 // handler (`etcdhttp.NewPeerHandler` on an embedded member, the fork at the pin of etc/goose.py's project etcd).
 //

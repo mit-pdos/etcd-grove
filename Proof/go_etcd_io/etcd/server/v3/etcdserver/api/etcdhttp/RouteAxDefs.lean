@@ -70,8 +70,8 @@ instance etcdhttp.verRouteOk_persistent (H : http.HttpNet GF) (a : GoString) (Rs
 /-- **The `/members` route's obligation** (persistent): every members handler `newPeerHandler` builds
 (`newPeerMembersHandler(lg, s.Cluster())`, `peer.go:59,82-87`: read-only, its `lg` the mux's, its `cluster` the
 server's cluster `cl`) handles, lending `Rs`, what the mux routes to `/members`. Met at the raft network's protocol
-by the interim axiom `peerMembersHandler.ServeHTTP.specRaft` (`etcdhttp.membersRouteOk_of_specRaft`), or by
-`peerMembersHandler.ServeHTTP`'s proof (branch `peermembers/2026-12-04`). -/
+by `peerMembersHandler.ServeHTTP`'s proof (landed on `lean`, `503489c428`) with `peerMembersProtoOk_raft`
+(`i85-members-route`): the `/members` route has no interim axiom. -/
 def etcdhttp.membersRouteOk (H : http.HttpNet GF) (a : GoString) (Rs : IProp GF) (lg cl : Loc) : IProp GF :=
   iprop(□ ∀ (hl : Loc) (hv : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler),
     hl ↦□ hv -∗ ⌜hv.lg' = lg ∧ hv.cluster' = interface.mkOk

@@ -221,7 +221,7 @@ coordinator-E's rulings (#85 7429507165): S5 (c), S6 (ii). Each route axiom is a
 | `/members/promote/` (S5) | `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` | `peerReqRes γn τ` (the whole-handler axiom's) | `promoteRouteOk_of_specRaft` (`promoteRouteOk` now names the cluster: ledger) |
 | `/version` | `etcdhttp.versionHandler.wp_proofRaft` | `srvBemuReader sp ∗ mvccReaders γ 1` (`verStoreOk sp γ`) | `verRouteOk_of_specRaft` |
 | `/members/hashkv` | `EtcdServer.HashKVHandler.wp_proofRaft` | `levelTok 0 ∗ mvccReaders γ 1` (as proved) | the constructor's post, as `HashKVHandler.spec`'s |
-| `/members` | `etcdhttp.peerMembersHandler.ServeHTTP.wp_proofRaft` (drop once `peermembers` lands) | any `Rs` | `membersRouteOk_of_specRaft` |
+| `/members` | none: the proved route (`peerMembersHandler.ServeHTTP.wp_proof`, landed `503489c428`, with `peerMembersProtoOk_raft`) | any `Rs` | `membersRouteOk` |
 
 `/version`'s store token is the witness that `Cleanup` has not run (it takes all `mvccReaderN` tokens and returns
 none); the run pool's item carries it. `versionHandler.specRaft_of_spec` and `HashKVHandler.specRaft_of_spec` show

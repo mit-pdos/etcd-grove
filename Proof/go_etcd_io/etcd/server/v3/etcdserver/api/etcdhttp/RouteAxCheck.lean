@@ -11,7 +11,6 @@ same function, so it claims no more than that spec with its unproved callee (`St
 * `etcdhttp.verRouteOk_of_specRaft`, `etcdhttp.verRouteOk_of_spec`: the `/version` obligation from the route axiom
   (at `raftProto`) or from `versionHandler.spec` (any network whose protocol admits the answers).
 * `etcdhttp.promoteRouteOk_of_specRaft`: the promote obligation from S5.
-* `etcdhttp.membersRouteOk_of_specRaft`: the `/members` obligation from its route axiom.
 -/
 module
 
@@ -20,7 +19,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.versionHand
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandlerRaft
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HashKVHandler
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMemberPromoteHandler__ServeHTTPRaft
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler__ServeHTTPRaft
 
 @[expose] public section
 
@@ -155,28 +153,6 @@ theorem etcdhttp.promoteRouteOk_of_specRaft
   · rw [Hlg]; iexact Hzl
   iapply (hAx γn id τ on E ρ pa sp cl hl hv pats wi r R γk rd hdir Hsv Hcv Hr.1 Hr.2) $$
     Hpkg Hm Hrq Hcl Hhl Hzl' Hra Hreq Htk Hbody Hw Hhd %Hfl HX
-
-/-- **The `/members` obligation from its route axiom**, at the raft network's protocol, for any `Rs` (the handler
-borrows nothing). -/
-theorem etcdhttp.membersRouteOk_of_specRaft
-    (hAx : etcdhttp.peerMembersHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
-    (γn : NetNames GF) (pa : GoString) (Rs : IProp GF) (lg cl : Loc) (RM : membership.RcSide GF) (cid : w64) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
-      membership.isRaftClusterG cl RM ∗ membership.clusterCid cl cid ∗ zapLoggerOk lg ⊢
-    etcdhttp.membersRouteOk (raftHttpNet (netRh γn)) pa Rs lg cl := by
-  iintro ⟨#Hpkg, #Hrc, #Hcid, #Hzl⟩
-  iunfold etcdhttp.membersRouteOk
-  iintro !> %hl %hv #Hhl %Hhv %pats
-  obtain ⟨Hlg, Hcv⟩ := Hhv
-  iunfold http.handlerFor
-  iexists _
-  isplitr
-  · ipureintro; rfl
-  iintro !> %wi %r %R %γk %rd Hra %Hr #Hreq Htk Hbody Hw Hhd %Hfl HRs
-  ihave #Hzl' : zapLoggerOk (GF := GF) hv.lg' $$ []
-  · rw [Hlg]; iexact Hzl
-  iapply (hAx γn pa Rs cl RM cid hl hv pats wi r R γk rd Hcv Hr.1 Hr.2) $$
-    Hpkg Hrc Hcid Hhl Hzl' Hra Hreq Htk Hbody Hw Hhd %Hfl HRs
 
 end lemmas
 
