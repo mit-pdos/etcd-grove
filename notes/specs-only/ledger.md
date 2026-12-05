@@ -54,16 +54,26 @@ One entry per defect, newest first, in this format:
     which it already has for `hkPut`. `keyPutOk` gains `bucketKeyOk k`, from the store's `revBytes` keys.
   - `keyForEach tx es` → `keyForEach tx Tok es`: the read transaction's token `Tok` in the walk's pre and post (the real
     `UnsafeForEach` runs only under a held reader). `unsafeHashByRev.spec` takes and returns `Tok`.
-  - `metaReadTx rt RT`'s `RLock` post gains `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗ □ keyForEach rt Tok es`: a stronger
-    clause of the storage contract, met by the real backend (`isKeyBackendG_of_backendC`) from `fkV γ true` and the
-    proved `readTx.UnsafeForEach.spec`. mvcc's assumed instance has `Cmp` false, so the clause is vacuous there.
+  - (Superseded, see "Redesign" below.) `metaReadTx rt RT`'s `RLock` post gains `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    □ keyForEach rt Tok es`.
   - A new law over the real backend: with `hvV γ true`, `ReadTx` gives `metaReadTxAny rt RT`, for `StorageVersion`.
   - (As built.) The server's backend parameters `ciKeys P` gain `∀ k v, kbHV k v → P.HV k v` (`bootKB_P`: by
     definition), from which the hook's three puts (`hookTM_put_ci`/`_term`, `hookTM_rtWriter`) discharge the new
     premise. `isKeyBackendG_of_backendC` and the theorems above it up to `New`/`NewStore.wp_proof` and
     `Restore.wp_api` take the proved `readTx.UnsafeForEach.spec` (a callee more, linked in `ApiResults.lean`).
     `restoreImageM_of_openOn` takes the open's `fkWfD` (both callers had it) instead of proving it again.
-- **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in this form.
+- **Redesign (2026-12-05, before landing).** `metaReadTx` sits under `isKeyBackendG`'s `⌜Cmp⌝` clause, and D22's
+  received backends do not compact (`cm = false`), so a store after a snapshot would have no walk. (The assumed backend
+  does not make the clause vacuous either: `kbCmpM none = True`; the earlier claim was wrong, #85 7432872915.) Instead:
+  - `metaReadTx` is unchanged from `lean`.
+  - `isKeyBackendG` and `isKeyBackendGR` gain a clause outside `Cmp`, before it: `ReadTx` gives `keyWalkTx rt RT`
+    (`InvStore.lean`): `RLock` from `RT` gives a token `Tok`, the walk `∃ es, ⌜∀ e ∈ es, bucketKeyOk e.1⌝ ∗
+    keyForEach rt Tok es`, and `RUnlock` back to `RT`. The real backend meets it in either mode (`rt_keyWalk`).
+  - The bridges' premise `□ (⌜Cmp⌝ -∗ fkV γ true)` becomes `fkV γ true`; the non-compacting bridges
+    (`isKeyBackendG_of_backend`, `storeBackendT_of_backend`, `storeBackend_of_backend`, Results'
+    `mvcc_backend_bridge`, `mvcc_storeBackend_of_backend`) take it too.
+- **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in the first form; withdrawn for the redesign
+  (#85 7432896581), pending the repost and an independent `axiom` review.
 
 ## 2026-12-05: `treeIndex.Keep.spec` requires `c ≤ rev`, `0 ≤ rev` and `rev < len`, which `store.hashByRev` cannot give at a peer's revision (backend-model predicate stage)
 
@@ -77,7 +87,7 @@ One entry per defect, newest first, in this format:
 - **Change.** The precondition keeps `-1 ≤ c`; the post's `keepOfIs A kn.log rev` becomes conditional on
   `c ≤ rev ∧ 0 ≤ rev ∧ rev < kn.log.length`. A caller with the old premises gets the old post (its one linked use is
   `store.hashByRev`'s proof). SpecPlan's `c ≤ rev` should drop the same way when its spec is proved.
-- **Decision.** Pending (coordinator-E, #85 lead; asked in the land request).
+- **Decision.** OK: coordinator-E, #85 7432871096, 2026-12-05.
 
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 

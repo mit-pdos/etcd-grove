@@ -103,7 +103,7 @@ theorem storeSessT_of_backendC
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
     $$ [$Hpkg $Hsch $Hb $Hsz]
-  iintro !> -; iexact Hfv
+  iexact Hfv
 
 end sess
 

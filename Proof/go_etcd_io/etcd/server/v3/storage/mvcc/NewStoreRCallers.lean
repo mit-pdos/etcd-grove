@@ -14,7 +14,7 @@ modes, from the backend's creator's unfixed registration `dlInit` (kept, on: no 
 before the call):
 - `NewStoreApi.lean`'s `NewStore.wp_proof` and `NewApi.lean`'s `New.wp_proof` (on: `fkV … true` from
   `bkNoCmp_fkV_of_fkCl`; today they fix the registration first, `storeDlReg_fix`);
-- `StoreBackend.lean`'s `NewStore_backend` (either mode: its premise `□ (⌜d.cm⌝ -∗ fkV …)`; today
+- `StoreBackend.lean`'s `NewStore_backend` (either mode: its premise `fkV …`; today
   it fixes `dlNoDel` or `storeDlReg` first).
 -/
 module
@@ -82,7 +82,7 @@ theorem backendC_newStoreR_pre
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend d.γB d.P (lateW d.gx) Pk d.be ∗ keySized d.γB d.P d.be ∗
-      backend.dlInit d.γB ∗ □ (⌜d.cm = true⌝ -∗ backend.fkV d.γB true) ⊢ |==> (
+      backend.dlInit d.γB ∗ backend.fkV d.γB true ⊢ |==> (
       (∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
         mvcc.storeSessT b s γ Pk) ∗
       (∀ (s : Loc) (γ : StoreNames), ⌜γ.bucket = γb ∧ γ.kb = some d ∧ γ.idx = γi⌝ →
@@ -95,11 +95,9 @@ theorem backendC_newStoreR_pre
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, Hdl, #Hfv⟩
   cases hc : d.cm with
   | true =>
-    ihave #Hfv' := Hfv $$ []
-    · ipureintro; rfl
     ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
-      $$ [$Hpkg $Hsch $Hb $Hsz $Hfv']
+      $$ [$Hpkg $Hsch $Hb $Hsz $Hfv]
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       CmpRecs.empty (by simp [recsSign, CmpRecs.empty]) $$ [$Hpkg $Hsch $Hb $Hsz]
     imodintro
@@ -112,7 +110,7 @@ theorem backendC_newStoreR_pre
       rw [← hγ.2.2]
       iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
         hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
-        $$ [$Hpkg $Hsch $Hb $Hsz $HFix $Hfv']
+        $$ [$Hpkg $Hsch $Hb $Hsz $HFix $Hfv]
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
     isplitl []
     · iintro %γ %hγ
@@ -129,7 +127,7 @@ theorem backendC_newStoreR_pre
   | false =>
     imod backend.dlNoDel_fix d.γB $$ Hdl with #Hnd
     ihave #HbT := storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hc Pk γb $$ [$Hpkg $Hsch $Hb $Hsz $Hnd]
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hc Pk γb $$ [$Hpkg $Hsch $Hb $Hsz $Hnd $Hfv]
     ihave #Hcr := keyCleanRead_of_backend hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       $$ [$Hpkg $Hsch $Hb $Hsz $Hnd]
     imodintro

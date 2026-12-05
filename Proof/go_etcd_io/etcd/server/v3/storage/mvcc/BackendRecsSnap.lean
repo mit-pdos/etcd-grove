@@ -57,7 +57,7 @@ theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp
       SRh MW HN := by
   iintro ⟨#H, #HR⟩
   iunfold isKeyBackendG at H
-  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HCmp⟩
+  icases H with ⟨%bi', %hb, #HC, -, #HB, #HFC, #HS, #HSU, #HWk, #HCmp⟩
   have hb' : bi' = bi := by injection hb with h; exact h.symm
   subst hb'
   iunfold isKeyBackendGR
@@ -65,7 +65,7 @@ theorem isKeyBackendGR_of_G (bi : GoInterfaceOk) (View : Qp → Bucket → IProp
   iexists bi'
   isplitr
   · ipureintro; rfl
-  iframe HC HR HB HFC HS HSU HCmp
+  iframe HC HR HB HFC HS HSU HWk HCmp
 
 /-- **The held read transaction at the records, of a snapshot** (`rt_lockedR` without the clean
 buffer: the records' meta clause, `rt_metaRecs`, does not need it). -/

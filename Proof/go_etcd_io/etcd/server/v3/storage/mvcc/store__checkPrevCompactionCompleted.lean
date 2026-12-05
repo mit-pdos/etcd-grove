@@ -45,7 +45,7 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_proof
   try simp only
   ihave #Hbk' := mvcc.isKeyBackendG_cmpOn b s γ Dep Ph (mvcc.hookFn γ) hcmp $$ Hbk
   iunfold mvcc.isKeyBackendG at Hbk'
-  icases Hbk' with ⟨%bi, %Hbi, -, -, -, -, -, -, #HCmp⟩
+  icases Hbk' with ⟨%bi, %Hbi, -, -, -, -, -, -, -, #HCmp⟩
   subst Hbi
   ihave #HCmp' := HCmp $$ []
   · ipureintro; trivial
@@ -56,7 +56,7 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_proof
   wp_apply HRT as %rt #Hrt
   iunfold mvcc.metaReadTx at Hrt
   (try wp_auto)
-  wp_apply Hrt $$ [$HRTok] as ⟨%Rd, %Tok, Htok, #Hcap, #Hrd, -, #HRU⟩
+  wp_apply Hrt $$ [$HRTok] as ⟨%Rd, %Tok, Htok, #Hcap, #Hrd, #HRU⟩
   (try wp_auto)
   wp_apply (h0 rt none Rd Tok) $$ [$Htok] as %x1 %f1 ⟨Htok, -⟩
   · rw [mvcc.metaReadSpecR_none]; iframe #

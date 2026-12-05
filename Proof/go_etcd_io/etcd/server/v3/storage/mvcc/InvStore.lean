@@ -1035,20 +1035,32 @@ bucket (it holds neither of the store's locks that hold the view): `RLock` gives
 slices (`rdCap`), and `RUnlock` takes it (the backend-compaction stage, 2026-10-29: until then
 `RLock`/`RUnlock` at `True` and the reads at no token, which the real backend cannot meet), for
 the reader's budget token `RT` (as `keyReadSnap`'s `RLock`/`RUnlock`; question 4's round,
-2026-10-29: until then none, which the real backend's `RLock` cannot meet either). And (the
-backend-model predicate stage, 2026-12-05: `store.hashByRev`, which holds only `s.mu`) a walk of the
-`Key` bucket under the token (`keyForEach`), every key a revision key (`bucketKeyOk`). -/
+2026-10-29: until then none, which the real backend's `RLock` cannot meet either). -/
 def metaReadTx (rt : GoInterfaceOk) (RT : IProp GF) : IProp GF :=
   iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
     {{ RET #(); ∃ (Rd : GoSlice → GoString → IProp GF) (Tok : IProp GF), Tok ∗ rdCap Rd Tok ∗
         □ metaReadSpec rt false Rd Tok ∗
-        (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
-          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
         □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
 instance metaReadTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
     Persistent (metaReadTx (GF := GF) rt RT) := by
   unfold metaReadTx; infer_instance
+
+/-- A `ReadTx` as `store.hashByRev` uses it (the backend-model predicate stage, 2026-12-05), in
+either compaction mode (`isKeyBackendG`'s clause outside `Cmp`; D22's received backends do not
+compact): `RLock` gives a reader's token `Tok` (from the reader's budget token `RT`, as
+`metaReadTx`), under which `UnsafeForEach` walks the `Key` bucket (`keyForEach`), every key a
+revision key (`bucketKeyOk`), and `RUnlock` takes it. -/
+def keyWalkTx (rt : GoInterfaceOk) (RT : IProp GF) : IProp GF :=
+  iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
+    {{ RET #(); ∃ Tok : IProp GF, Tok ∗
+        (∃ es : List (GoString × GoString), ⌜∀ e ∈ es, mvcc.bucketKeyOk e.1⌝ ∗
+          mvcc.keyForEach (GoInterface.ok rt) Tok es) ∗
+        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
+
+instance keyWalkTx_persistent (rt : GoInterfaceOk) (RT : IProp GF) :
+    Persistent (keyWalkTx (GF := GF) rt RT) := by
+  unfold keyWalkTx; infer_instance
 
 /-- **Two readers of one read transaction** (the restore plan's R5b): its token splits into a
 part that ranges and reads (`TokA`) and one that reads (`TokB`: `restore`'s goroutine reads the
@@ -1939,6 +1951,8 @@ def isKeyBackendG (b : GoInterface) (View : Qp → Bucket → IProp GF) (RT WT N
       {{ (n : w64), RET #n; True }}) ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"SizeInUse" bi.v)) (Val #()))
       {{ (n : w64), RET #n; True }}) ∗
+    □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
+      {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); keyWalkTx rt RT }}) ∗
     □ (⌜Cmp⌝ -∗
       □ ({{ SR }} (App (Val #(methods bi.ty go!"LockForSafeRangeDelete" bi.v)) (Val #()))
         {{ RET #(); SRh }}) ∗
@@ -1984,9 +1998,9 @@ theorem isKeyBackendG_noNil (b : GoInterface) (View : Qp → Bucket → IProp GF
   iintro #H
   iunfold isKeyBackendG at H
   iunfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hcmp⟩
+  icases H with ⟨%bi, %Hbi, #Hcrt, #Hrt, #Hbt, #Hfc, #Hsz, #Hszu, #Hwk, #Hcmp⟩
   iexists bi
-  iframe Hcrt Hrt Hfc Hsz Hszu Hcmp
+  iframe Hcrt Hrt Hfc Hsz Hszu Hwk Hcmp
   isplitr
   · ipureintro; exact Hbi
   iintro !> %Φ !> Hpre HΦ
@@ -2376,9 +2390,9 @@ theorem isKeyBackendG_wand {b : GoInterface} {View : Qp → Bucket → IProp GF}
   ihave #H := isKeyBackendG_noNil b View RT WT NC PutOk Del W Wi Dep Cmp P HF (storeReq γ) Rb Bt
     SR SRh MW HN $$ H
   unfold isKeyBackendG
-  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #H7⟩
+  icases H with ⟨%bi, %Hbi, #H1, #H2, #H3, #HFc, #H5, #H6, #Hwk, #H7⟩
   iexists bi
-  iframe H1 H2 H3 H5 H6 H7
+  iframe H1 H2 H3 H5 H6 Hwk H7
   isplitr
   · ipureintro; exact Hbi
   iintro !> %X %Y %Φ !> ⟨Hrt, Hwt, HX, #Hw⟩ HΦ
