@@ -1,8 +1,8 @@
 /-
-`v3alarm.NewAlarmStore(lg, be)` (`alarms.go`): names-only. Lean-first (no Rocq counterpart); the
-server-construction unit, stage N0 (2026-10-16, D13: `notes/decisions.md`), for `NewServer`; an
-axiom at the trust boundary since unit N4 (2026-10-17, D14d/D14f), why it is true of the Go code
-below.
+`v3alarm.NewAlarmStore(lg, be)` (`alarms.go`): translated with its body (alarm-noax, 2026-12-05);
+an axiom at the trust boundary since unit N4 (2026-10-17, D14d/D14f), its proof waiting on
+`alarmApplyOk`'s backend-table premise (`notes/specs-only/ledger.md`, 2026-12-05). Lean-first (no Rocq counterpart); the server-construction unit,
+stage N0 (2026-10-16, D13: `notes/decisions.md`), for `NewServer`.
 -/
 module
 
@@ -30,12 +30,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 (`NewAlarmBackend`'s result): an alarm store (its lock, `isAlarmStore`; the apply contract at the
 backend's batch lock `Pk` and any frozen post-lock hook `f`, D14d, one write-back token per
 write, the reader's open share lent, D14f), and no error (the alarm bucket is empty: no stored
-alarm to decode).
+alarm to decode). It takes **two write-back tokens** (`restore`'s `CreateAlarmBucket` `Unlock` and
+its `ForceCommit` each spend one) and **the alarm bucket's claim tokens** (`rbClaimToks d.γB d.P
+(· = "alarm")`, `GetAllAlarms`' read of the idle bucket), given back (alarm-noax, 2026-12-05, the
+ledger's entry, coordinator-E's OK on #50: until then one token and no claim tokens, which
+`restore`'s proved spec does not accept).
 
-Why it is true of the Go code (`NewAlarmStore`, `restore`, `AlarmStore`'s methods, `schema`'s
+What the Go code does (`NewAlarmStore`, `restore`, `AlarmStore`'s methods, `schema`'s
 `alarmBackend`, at the etcd pin): `restore` creates the alarm bucket (`LockOutsideApply`, `Unlock`:
 one write-back, the token), reads every alarm (`GetAllAlarms`, a read transaction; a decoding
-error is returned, no panic) into its map, and `ForceCommit`s (it commits first: no write-back).
+error is returned, no panic) into its map, and `ForceCommit`s (a commit: the second write-back
+token, `alarmBackend.ForceCommit.spec`).
 `Get` reads the map under the store's mutex. `Activate`/`Deactivate` change the map under it and
 put or delete the member's encoding in the alarm bucket (`MustPutAlarm`/`MustDeleteAlarm`:
 `LockInsideApply`, the backend open, a share lent in `mvcc.bkRTx`, the frozen hook run under
@@ -50,9 +55,9 @@ returns no error: `CreateAlarmBucket` (`LockOutsideApply`, the bucket created, e
 `Unlock`: after it the readers see the writer's contents on every bucket, the Go basis, so the
 part comes back **idle**, `rbOwnIn`, at `r.insert "alarm" ∅`), then `GetAllAlarms` through one read
 transaction (`RLock`…`RUnlock`, its slot borrowed from the pool by the caller's thread token:
-`backend.bkRPool d.γB d.P d.be ∗ threadTok`, given back) sees it empty, unmarshals nothing, no
-error (`TestBksNewAlarmStoreIdle`, `TestBks2RestoreEmptyNoError`), then `ForceCommit` (nothing
-pending: still idle). The bucket is in the backend's table (`d.P.has mvcc.alarmBI`: schema's
+`backend.bkRPool d.γB d.P d.be ∗ threadTok`, given back) sees it empty (the bucket unclaimed: the
+claim tokens), unmarshals nothing, no error (`TestBksNewAlarmStoreIdle`,
+`TestBks2RestoreEmptyNoError`), then `ForceCommit` (a commit, nothing pending: still idle). The bucket is in the backend's table (`d.P.has mvcc.alarmBI`: schema's
 `Alarm`, `bucket{id: 4, name: "alarm"}`, as `UnsafeCreateBucket` takes it; 2026-11-01, E: so the
 created bucket is among the backend's ghost names `γ.rbD`, as `rbOwnIn` of the result needs). So
 the map is empty (`alarmEmpty a d.be`, 2026-11-01, J8a-5: the user's half of `a.types` and of its
@@ -82,13 +87,14 @@ abbrev v3alarm.NewAlarmStore.spec : Prop :=
           #d.be : GoInterface) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"lg" abl ↦□ lg ∗
       backend.isBackend d.γB d.P W Pk d.be ∗ backend.bOpen d.γB qo ∗ backend.wbTok d.γB ∗
-      backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbPart d.γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ }}
+      backend.wbTok d.γB ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
+      backend.rbPart d.γB S r ∗ ⌜(r.lookup go!"alarm").getD ∅ = ∅⌝ ∗
+      backend.rbClaimToks d.γB d.P (· = go!"alarm") }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.NewAlarmStore)) (Val #lg))
       (Val #ab))
   {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); ⌜err = GoInterface.nil ∧ a ≠ null⌝ ∗
       backend.bOpen d.γB qo ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
-      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗
+      backend.rbOwnIn d.γB S (r.insert go!"alarm" ∅) ∗ backend.rbClaimToks d.γB d.P (· = go!"alarm") ∗
       isAlarmStore a ∗ alarmEmpty a d.be ∗ alarmApplyOk a }}
 
 end spec

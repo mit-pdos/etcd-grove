@@ -8,7 +8,31 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-05: `NewAlarmStore.spec` gives one write-back token and no claim tokens; the proved `restore.spec` needs two and the alarm bucket's claim (alarm-noax; pending coordinator-E)
+## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; pending coordinator-E)
+
+- **Spec.** `alarmApplyOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapRO.lean`), the apply contract in the post of
+  `v3alarm.NewAlarmStore.spec` (an axiom until this branch) and of `EtcdServer.restoreAlarms.spec`, and in
+  `EtcdServer.applySnapshot.spec`'s environment. No SpecPlan counterpart.
+- **Defect.** Unprovable as stated from the proved writes: `alarmApplyOk a` gives `apply.isAlarmStore a …` at **any**
+  `d : mvcc.KBReal` with `isBackend d.γB d.P W Pk d.be`, but `Activate`/`Deactivate` put into and delete from the
+  bucket `schema.Alarm` (`bucket{id: 4, name: "alarm"}`) through `UnsafePut`/`UnsafeDelete`, whose proved specs
+  (`schema.rbPut_tracked`, `alarmBackend.MustPutAlarm.spec`, `MustDeleteAlarm.spec`) take `d.P.has mvcc.alarmBI` (the
+  ghost table maps `alarm` to `4`, so the write lands in the bucket the model tracks). Nothing in `isBackend`,
+  `plHookRO`, `srvRestRW` or `alarmBeOn` gives it (the backend's invariant ties the table to the ghost buckets
+  `γ.rbD` in one direction only, `P.BT.lookup n = some i → γ.rbD.lookup n ≠ none`).
+- **Evidence.** `Spec/.../v3alarm/AlarmStore__Activate.lean`, `AlarmStore__Deactivate.lean` (premise
+  `d.P.has mvcc.alarmBI`); `Spec/.../schema/alarmBackend__MustPutAlarm.lean` (the same); `InvBackend.lean:846`.
+  Every backend the server builds has it (`bootOk`'s `d.P.has mvcc.alarmBI`, `BootKB.lean:86`; `applySnapshot`'s
+  `halbi` and `srvSnapRO`'s, `SnapRO.lean:430`, for the snapshot's backend).
+- **Change (before → after).** `alarmApplyOk a := □ ∀ d W Pk f RW, isBackend … -∗ plHookRO d.γB f -∗ ⌜f ≠ nil⌝ -∗
+  rwLens RW (srvRestRW d.γB ∗ alarmBeOn a d.be) -∗ apply.isAlarmStore a …` → the same with `⌜d.P.has mvcc.alarmBI⌝ -∗`
+  after `⌜f ≠ nil⌝` (a weaker claim: the contract only at backends whose table has the alarm bucket). Consumers:
+  `snap_isAlarmStore` (`SnapApplyOptsLemmas.lean`) takes the fact (from `srvSnapRO`'s `d.P.has mvcc.alarmBI`, its
+  callers pass it), the boot's use at the server's backend (`HalB`). Then `NewAlarmStore.wp_proof` is proved
+  (`apply.isAlarmStore`'s clauses from `Get.spec`, `Activate.spec`, `Deactivate.spec`, the write right's alarm part as
+  `srvRestRWH_lessorLens` takes the lease's).
+- **Decision.** Pending coordinator-E.
+## 2026-12-05: `NewAlarmStore.spec` gives one write-back token and no claim tokens; the proved `restore.spec` needs two and the alarm bucket's claim (alarm-noax; decided)
 
 - **Spec.** `v3alarm.NewAlarmStore.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3alarm/NewAlarmStore.lean`,
   a trust-boundary axiom, `axiom v3alarm.NewAlarmStore.wp_proof`) and its caller's `EtcdServer.restoreAlarms.spec`
@@ -28,7 +52,8 @@ One entry per defect, newest first, in this format:
   into the auth buckets' and `(· = "alarm")` (`rbClaimToks_split`/`_set`) where `rbClaimToks_sub` now drops the rest;
   `restoreAlarms`' proof passes them through. Then `NewAlarmStore` is proved over `restore.spec` and the store's
   proved writes (`Activate`, `Deactivate`, `addToMap`, alarm-noax), and its axiom retires.
-- **Decision.** Pending coordinator-E.
+- **Decision.** Accepted (coordinator-E, #50 7429197472): both specs as above, the docstring's claim that
+  `ForceCommit` needs no write-back token corrected; to land with the proof that retires the axiom.
 ## 2026-12-04: `pbcodec.CopyBytesOrNil.spec` does not say the copy of an empty slice is `nil`, so a decoded `RangeRequest`/`DeleteRangeRequest`/`Compare` cannot record its empty `RangeEnd` as `nil` (#37, pb37-h-decc; #81 7422887989 ask 3, IRR step 2a-ii)
 
 - **Spec.** `models_lab.pbcodec.CopyBytesOrNil.spec` (`Net/Spec/models_lab/pbcodec/CopyBytesOrNil.lean`), proved

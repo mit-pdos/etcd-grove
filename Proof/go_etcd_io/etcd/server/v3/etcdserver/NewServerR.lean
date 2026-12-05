@@ -1181,8 +1181,13 @@ theorem NewServer.wp_proofRG
   (try wp_auto)
   -- `auth.NewAuthStore(srv.Logger(), schema.NewAuthBackend(srv.Logger(), srv.be), tp, …)`
   icases replicate_take2 _ _ (by omega) $$ Hlgrs with ⟨Hlr3, Hlr4, Hlgrs⟩
-  wp_apply h19 $$ [Hlr3] as ⟨-, Hlr3⟩
+  wp_apply +noauto h19 $$ [Hlr3] as ⟨-, Hlr3⟩
   · iframe lg; iframe Hlr3; iexact Hzlg
+  -- (alarm-noax, 2026-12-05) a time receipt, at the resolution of the second `srv.Logger()`, for
+  -- `restoreAlarms`' second write-back token (`restore`'s `ForceCommit`), of the write budget's
+  -- stock (`wbSupply_of_stock`)
+  wp_take_receipt as Hrk3
+  imod Hsup $$ Hrk3 with Hwal2
   wp_apply +noauto h19 $$ [Hlr4] as ⟨-, Hlr4⟩
   · iframe lg; iframe Hlr4; iexact Hzlg
   -- (auth-schema-fix F1) two time receipts, at the resolutions of `schema.NewAuthBackend` and
@@ -1203,11 +1208,16 @@ theorem NewServer.wp_proofRG
   -- `on` a quarter of the open token and the auth share of the reader slots to the kit too
   -- (`authKitIn`), the apply thread keeping `srvOpenQ M`
   icases (backend.rbOwnIn_split_compl (GF := GF) d.γB authBkts _).1 $$ Hrbo with ⟨HrbA, Hrbo⟩
-  icases authKitIn_take M d $$ [Hopen HrdA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
+  -- (alarm-noax, 2026-12-05) the boot's claim tokens: the auth buckets' to the kit, the alarm
+  -- bucket's to `restoreAlarms` (`restore`'s `GetAllAlarms`), the rest dropped
+  icases HrdA with ⟨HrdA, HtokAll⟩
+  ihave HtokAll := backend.rbClaimToks_sub d.γB d.P (fun _ => True)
+    (fun n => authBkts n ∨ n = go!"alarm") (fun _ _ => trivial) $$ HtokAll
+  icases (backend.rbClaimToks_split (GF := GF) d.γB d.P authBkts (· = go!"alarm")
+    (fun n h1 h2 => by subst h2; exact (by simp [authBkts, auth.authBkts] : ¬ authBkts go!"alarm") h1)).1 $$ HtokAll with ⟨HtokA, HtokAl⟩
+  icases authKitIn_take M d $$ [Hopen HrdA HtokA Hwk1 Hwk2] with ⟨HkIn, Hopen⟩
   · iframe Hopen Hwk1 Hwk2; iunfold authRdSlots
-    icases HrdA with ⟨HrdA, HtokA⟩
-    iframe HrdA
-    iapply backend.rbClaimToks_sub d.γB d.P (fun _ => True) authBkts (fun _ _ => trivial) $$ HtokA
+    iframe HrdA HtokA
   ihave HKt' := HKt $$ %cfg.Logger' %ab %abl %d %(mvcc.api.mvccW d.gx)
     %(batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) %(srvOpenQ M)
     %((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅))
@@ -1297,14 +1307,17 @@ theorem NewServer.wp_proofRG
       (DFrac.own 1) (kitSet M) (((((backend.rbData d.P D).insert go!"lease" ((D.lookup go!"lease").getD ∅)).insert
         go!"auth" authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅)
       (kitSet_of M _ (by simp [authBkts, auth.authBkts])) HalB)
-    $$ [Hopen Hwal alarmStore be Hrbo HbkP Htok]
-    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
+    $$ [Hopen Hwal Hwal2 HtokAl alarmStore be Hrbo HbkP Htok]
+    as %aerr ⟨%Haerr, Hopen, HbkP, Htok, Hrbo, HtokAl, be, %alst, %Halnn, alarmStore, #HalS, HalOn, #HalA⟩
   · iframe #
     unfold backend.wbTok
     rw [← Hbe0]
     -- (2026-11-02, the backend-auth-split stage) at every bucket (P5: the mode's, `kitSet`), with
-    -- the backend's reader pool and the constructing thread's token, given back
-    iframe Hopen Hwal alarmStore be Hrbo HbkP Htok
+    -- the backend's reader pool and the constructing thread's token, given back; (alarm-noax) the
+    -- second write-back token and the alarm bucket's claim tokens, given back
+    iframe Hopen Hwal alarmStore be Hrbo HbkP Htok HtokAl
+    isplitl [Hwal2]
+    · iExactEq Hwal2; rfl
     ipureintro
     rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),
       GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide),

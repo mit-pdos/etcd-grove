@@ -31,7 +31,7 @@ theorem EtcdServer.restoreAlarms.wp_proof
     (hAS : v3alarm.NewAlarmStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.restoreAlarms.spec (GF := GF) (hG := hG) := by
   intro s lg d W Pk qo a0 dq S r hS hhas
-  wp_start as ⟨#Hlg, #HlgnnZ, Hbe, #Hb, Ho, Hwb, Hpl, Htk, Hrb, %Hal, Ha0⟩
+  wp_start as ⟨#Hlg, #HlgnnZ, Hbe, #Hb, Ho, Hwb, Hwb2, Hpl, Htk, Hrb, Hct, Ha0, %Hal⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ HlgnnZ
   wp_auto
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
@@ -40,13 +40,13 @@ theorem EtcdServer.restoreAlarms.wp_proof
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm $$ []
   · iPkgInit
   wp_apply hAB lg _ $$ [] as %ab ⟨%abl, %Hab, #Habl, #Habb, -⟩
-  wp_apply hAS lg ab abl d W Pk qo S r hS hhas $$ [Ho Hwb Hpl Htk Hrb]
-    as %a %err ⟨⟨%Herr, %Hann⟩, Ho, Hpl, Htk, Hrb, #Has, Hon, #Hap⟩
-  · iframe #; iframe Ho Hwb Hpl Htk Hrb; ipureintro; exact ⟨Hlgnn, Hab, Hal⟩
+  wp_apply hAS lg ab abl d W Pk qo S r hS hhas $$ [Ho Hwb Hwb2 Hpl Htk Hrb Hct]
+    as %a %err ⟨⟨%Herr, %Hann⟩, Ho, Hpl, Htk, Hrb, Hct, #Has, Hon, #Hap⟩
+  · iframe #; iframe Ho Hwb Hwb2 Hpl Htk Hrb Hct; ipureintro; exact ⟨Hlgnn, Hab, Hal⟩
   subst Herr
   wp_auto
   iapply HΦ
-  iframe Ho Hbe Hpl Htk Hrb
+  iframe Ho Hbe Hpl Htk Hrb Hct
   isplitr
   · ipureintro; rfl
   iexists a
