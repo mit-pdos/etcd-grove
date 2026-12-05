@@ -53,16 +53,17 @@ taken, and back the old generation's shared mode and its claim on the row's name
 def bkRowNext.law : Prop :=
   ∀ (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
-  ∀ (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (R R' : Roots) (J i0 : Ino) (D : Data) (ph : BkPhase),
+  ∀ (γ : SrvRaft) (ρo : ReqNames) (γm γf : GName) (R R' : Roots) (J i0 : Ino) (D : Data) (ph : BkPhase)
+    (tt : Bool) (Dx : List Ino), (∀ i, V'.now.entry J go!"db" = some (.file i) → i ∉ Dx) →
     ⊢ bkPhaseRow L R J i0 D (srvKBW (hG := ⟨G, etcd_dist.atCtx L⟩) γ ρo γm γf) ph -∗
       crashed (hC := L.goose_crashGS) -∗
-      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' -∗
       (∀ i' : Ino, ⌜V'.now.entry J go!"db" = some (.file i')⌝ -∗
         bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) R' J i') ={⊤}=∗
       ∃ (i' : Ino) (D' : Data),
         bkImgRow (hG := ⟨G, etcd_dist.atCtx L'⟩) R' J i' D' ∗
         srvKBW (hG := ⟨G, etcd_dist.atCtx L'⟩) γ ρo γm γf D' D' ∗
-        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i'] false V' ∗
+        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i' :: Dx) tt V' ∗
         osSharedInv (L := etcd_dist.atCtx L) R ∗
         ∃ (N : NameSet) (h : NamesH), osNames (L := etcd_dist.atCtx L) J N (DFrac.own 1) h
 
@@ -89,7 +90,7 @@ and the settled file's crash (`fileHoldsMDurC_crash`), the open phase by `bkOpen
 `bkRenRow_crash`; the payload read at the data the crash left (`srvKBW_at`). -/
 theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
   unfold bkRowNext.law
-  intro L L' V' Q hQ γ ρo γm γf R R' J i0 D ph
+  intro L L' V' Q hQ γ ρo γm γf R R' J i0 D ph tt Dx hDx
   cases ph with
   | closed =>
     simp only [bkPhaseRow]
@@ -102,10 +103,10 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     have hfs' := backend.theFs_eq GF (S := Sf) (ok := Of) (has := Hf) (ne := nec)
     isimp only [backend.onFs_some hfs', bkNameF] at Hf0 Hdn
     icases Hdn with ⟨#Hsh, %h, Hn, #Hnc⟩
-    imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' R J go!"db" (DFrac.own 1) h
+    imod nameCrash_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' R J go!"db" (DFrac.own 1) h
         (durNamed i0) ⊤ (by simp) $$ Hsh Hrest Hn Hnc with ⟨%hdb, Hrest, Hn⟩
     unfold durNamed at hdb
-    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' i0 (by simp)
+    icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') Dx tt V' i0 (hDx _ hdb)
         ⟨J, go!"db", hdb⟩ D $$ Hrest Hf0 with ⟨Hf', Hrest⟩
     ispecialize Hnm $$ %i0 %hdb
     imodintro
@@ -128,7 +129,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     iintro Hrow #Hcr Hrest Hnm
     iunfold bkOpenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
-    imod bkOpenRow_crash L L' V' Q hQ R J i0 D _ $$ [Hr2] Hcr Hrest
+    imod bkOpenRow_crash L L' V' Q hQ R J i0 D _ Dx hDx $$ [Hr2] Hcr Hrest
       with ⟨%hdb, ⟨%D', %Dl, %Dn, %hD', Hf', HK⟩, Hrest, #Hsh, %h, Hn⟩
     · iunfold bkOpenRow
       isplitr
@@ -160,7 +161,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     iintro Hrow - Hrest Hnm
     iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
-    imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ $$ [Hr2] Hrest
+    imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ Dx hDx $$ [Hr2] Hrest
       with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %h, Hn⟩
     · iunfold bkRenRow
       isplitr

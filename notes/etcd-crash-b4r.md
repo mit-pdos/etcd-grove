@@ -5,6 +5,22 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## START HERE (worker-b57933be, B4-R item 2, 2026-12-05; B4R-11's below)
+
+- **The tree split for `bkRowNext.law`'s wand, GREEN locally** (`lake build …crash.TreeSplitK`, `…MemberBoot`,
+  `…BackendImage`; full build on the VM pending). Per etcd-grove-03's OK (#50 7434524183), generalized in place over
+  the files already taken and the tree switch: `boltCrashRec_crash{,_one}` (`Spec/go_etcd_io/bbolt/ApiCrash.lean`,
+  proved, implicit `{tt}`), `backend.dbCrash` (`CrashLaws.lean`, `{tt}`), `bkOpenRow_crash`/`bkRenRow_crash`
+  (`CrashImageK.lean`: `Dx tt`, with `Dx` disjoint from the file the crashed tree names `db`) and `bkRowNext.law`
+  (`CrashImageKLaw.lean`: binders `tt Dx hDx`, `crashRest … Dx tt V'` in, `(i' :: Dx) tt` out). No trusted change.
+- **New `P/TreeSplitK.lean`** (defs): `crashLeaves_fresh` (pure: a claim taken from a history logging nothing has no
+  entries, so its crash promise holds at bound 0), `bkNameF_fresh` (the wand from `osSharedInv`, `osCommitLb 0` and
+  `snapDir_split`'s `db` claim), and `treeSplitK`: `MemberBoot`'s steps after the WAL files are taken
+  (`crashRest_treeS'` → `snapClaims_new` → `osCallPerms_two` → `snapDir_split`), giving `V'.2 = []`, `osSharedInv@L'`,
+  the WAL directory's call permission, the slots, the snapshot directory's path/permission/other-names pieces, the
+  `bkNameF@L'` wand, and `crashRest … Dw true V'`. Use: WAL files first (`Dw`), then `treeSplitK`, then
+  `bkRowNext.law` at `tt = true`, `Dx = Dw`.
+
 ## START HERE (agent B4R-11, 2026-12-05; B4R-10's below)
 
 - **`bkRowNext_law_holds` GREEN** (b86b9a9442; fk-lean1 targeted `…crash.CrashImageKLaw`, exit 0, no warnings on it).
