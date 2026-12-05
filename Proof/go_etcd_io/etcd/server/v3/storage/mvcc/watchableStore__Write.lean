@@ -25,6 +25,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- `watchableStore.Write`: `store.Write`'s readers' statement (`store.Write.spec_R`) at the
+watchable store's inner store, the transaction wrapped. It **drops** the open-write ticket
+(`mvccWOpen`, `api.woTok`) that `spec_R` returns (the pattern's `-`): the ticket is affine, so
+dropping it is sound, and only means that no `End` of this transaction can be proved to give it
+back. No exported result goes through this proof: its only consumer is `newWatchableStore`
+(`Link.lean`'s `mvcc.watchableStore.wp_Write`), which builds the internal `rdIs` from it; the
+exported `mvccDeleter` comes from the API's `KV.Write.contract`, which carries the ticket
+(coordinator-E, #50 7440765670). -/
 theorem mvcc.watchableStore.Write.wp_proof (hWrite : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.Write.spec (GF := GF) (hG := hG) := by
   have hWrite := mvcc.store.Write.spec_R hWrite

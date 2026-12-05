@@ -17669,7 +17669,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`mvccN_writer_reg`: `writerN ⊆ E`, `regN ⊆ E ∖ writerN`); `mvccRegd_open.law` calls it at `⊤`.
   `σ.pending = none` from the checked-in slot's `pndPart (pndW γ) none` against `mvccStateI`'s half.
 
-## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **decided and applied**, coordinator-E #50 7439996882, reversing 7439694983; non-author review passed, #50 7440191891; branch `mvccopen/2026-12-05`)
+## 2026-12-05 — no witness held at a commit says a write transaction is open, so B2's gap (`writes_done` to `notify`) cannot be excluded: the open-write ticket `mvccWOpen` (T) (the batch lock's image row, (2a); **decided and applied**, coordinator-E #50 7439996882, reversing 7439694983; non-author review passed, #50 7440191891, extended to (A) and (B), #50 7440977951; branch `mvccopen/2026-12-05`)
 
 - **Spec.** mvcc's `KV.Write.contract`, `mvccDeleter` (and its restatement `mvccDeleter_intro`), `Txn.End.contract`
   (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`, `ApiLaws.lean`), `mvccTxn_leaseDelete.law`
@@ -17786,9 +17786,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - **As built** (d6 §12): no `kvStoreInv` row was needed. Each begin builder's continuation receives the ticket and
     builds its own end update, so the clients thread it directly (`au_begin`'s continuation, `au_end`/`au_end_tie`,
     the appliers, the lessor's `Revoke`, mvccfull). Also changed, forced by `auEnd`'s new `α`: `apply.envAus`
-    (inside `backendOptsOk`; reached by the same four axioms), `kvAus.law`, `kvAusG`. Reach: `woTok` inside mvcc's
-    sealed writer state is also reached, through `isMvcc`'s invariant, by `RequestProgress_dist`, `Watch_dist` and
-    the 15 `authd.*_dist` axioms (internal invariant only, not the begin/bump texts).
+    (inside `backendOptsOk`; reached by the same four axioms), `kvAus.law`, `kvAusG`.
+  - **Reach, corrected** (the review extension, #50 7440977951, 2026-12-05 16:03Z, a fresh non-author read-only
+    session at `ea2986fb4c`, sound with no refutation): no axiom reaches `kvAus.law` or `kvAusG` (`kvAusG` is a
+    theorem; `kvAus.law` is proved, `KVStoreLaws.lean:35`, and otherwise only a hypothesis of the proved
+    `senderImage.law`). Only `apply.envAus` is in (A), and it changed monotonically in the safe direction: the old
+    `envAus` implies the new one (the begin builder's continuation at `X' := mvccWOpen γ -∗ X`; the end builder frames
+    the ticket into the inner update's `α`, kept on abort), and the four axioms reach it only through `srvUberOn`
+    (`ServerOnDefs.lean:254`), on a wand's left side in their pres, so each axiom claims less.
+  - **Sealed definitions reached by axioms** ((B) of the review extension): `isMvcc` (`Api.lean`, sealed), whose
+    invariant holds the writer state with `woTok`, by 17 axioms: `etcd_dist.RequestProgress_dist`,
+    `etcd_dist.Watch_dist`, and the 15 `etcd_dist.authd.*_dist` (`Auth_AuthEnable`, `Auth_RoleAdd`,
+    `Auth_RoleGrantPermission`, `Auth_UserAdd`, `Auth_UserGrantRole`, `KV_DeleteOn`, `KV_GetOn`, `KV_PutOn`,
+    `Lease_GrantOn`, `Lease_LeasesOn`, `Lease_RevokeOn`, `Lease_TimeToLiveOn`, `New_user`, `Txn_CommitOn`, `WatchOn`).
+    Their only route is `isNewClient` → the watcher mutex's invariant → `wgsGuard` (`client/v3/InvWatch.lean`) →
+    `watchSrvFacts` → … → `isMvcc`, on a wand's left side; none reaches `mvccWOpen` or the begin/bump texts, and their
+    Go is clientv3 methods only (`client/v3/go.mod` does not depend on the server), so none writes through mvcc.
+  - **Two proofs drop the ticket** (affine), noted in their docstrings: `mvcc.watchableStore.Write.wp_proof` (its only
+    consumer `newWatchableStore`, building the internal `rdIs`; the exported `mvccDeleter` comes from
+    `KV.Write.contract`, which carries the ticket) and `mvcc.store_Write_backend` (no user); no exported result goes
+    through either (coordinator-E, #50 7440765670). Not acted on: `etc/api/mvcc.txt` still lists `store__Write`,
+    `watchableStore__Write`, `ReaderSpecs`, `InvWatchStore` and `New`, so a future client outside mvcc could reach a
+    ticket-free path; none does today.
 
 ## 2026-12-05 — the open-write ticket (T) in the §9 (d) placement: `Write`'s post, `End`'s pre (the batch lock's image row, (2a); **superseded by coordinator-E 7439996882 (reversal)**; not applied)
 

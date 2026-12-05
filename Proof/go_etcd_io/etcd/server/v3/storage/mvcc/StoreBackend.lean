@@ -47,7 +47,12 @@ variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- **`store.Write` over the real backend**: the generic `store.Write` at a store of the real
-instance `d`, its write token the backend's write-back budget. -/
+instance `d`, its write token the backend's write-back budget. It **drops** the open-write ticket
+(`mvccWOpen`, `api.woTok`) that `store.Write.spec_R` returns (the pattern's `-`): the ticket is
+affine, so dropping it is sound, and only means that no `End` of this transaction can be proved to
+give it back. No exported result goes through this theorem (no `Link` instantiates it); the
+exported `mvccDeleter` comes from the API's `KV.Write.contract`, which carries the ticket
+(coordinator-E, #50 7440765670). -/
 theorem mvcc.store_Write_backend (hWrite : mvcc.store.Write.spec (GF := GF) (hG := hG))
     (s : Loc) (γ : mvcc.StoreNames) (d : mvcc.KBReal) (hk : γ.kb = some d) (trace : Loc)
     (P Pre Q : IProp GF) (f : val) (te : Bool) (G : IProp GF) :
