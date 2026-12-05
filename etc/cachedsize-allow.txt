@@ -1142,8 +1142,8 @@ spec Spec/go_etcd_io/etcd/api/v3/etcdserverpb/WatchResponse__PbModelAppend.lean 
 spec QuePaxa/Spec/raxos/replica/src/DecideRequest__PbModelAppend.lean QpxDecideRequest.PbModelAppend.specFail 1
 # (pb37-h-failok5) QuePaxa's other messages: the leaves (SingleMessages, DecidedSlots, RecorderResponse_Proposal:
 # strings only, no message field: no size cache read), and the ones holding sub-messages (ClientBatches, Decisions,
-# DecideResponse): specFail has spec's pre (the sub-messages' witness `if cached then XSubFresh`), the UTF-8 premise
-# dropped: the same global argument as their spec
+# DecideResponse, ProposerMessage_Proposal, ProposerMessage, RecorderResponse): specFail has spec's pre (the
+# sub-messages' witness `if cached then XSubFresh`), the UTF-8 premise dropped: the same global argument as their spec
 spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch_SingleMessage__PbModelAppend.lean QpxDecideResponse_ClientBatch_SingleMessage.PbModelAppend.specFail 1
 spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch_SingleMessage__PbModelAppend.lean QpxProposerMessage_ClientBatch_SingleMessage.PbModelAppend.specFail 1
 spec QuePaxa/Spec/raxos/replica/src/Decisions_DecidedSlot__PbModelAppend.lean QpxDecisions_DecidedSlot.PbModelAppend.specFail 1
@@ -1153,6 +1153,9 @@ spec QuePaxa/Spec/raxos/replica/src/DecideResponse_ClientBatch__PbModelAppend.le
 spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_ClientBatch__PbModelAppend.lean QpxProposerMessage_ClientBatch.PbModelAppend.specFail 1
 spec QuePaxa/Spec/raxos/replica/src/Decisions__PbModelAppend.lean QpxDecisions.PbModelAppend.specFail 1
 spec QuePaxa/Spec/raxos/replica/src/DecideResponse__PbModelAppend.lean QpxDecideResponse.PbModelAppend.specFail 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage_Proposal__PbModelAppend.lean QpxProposerMessage_Proposal.PbModelAppend.specFail 1
+spec QuePaxa/Spec/raxos/replica/src/ProposerMessage__PbModelAppend.lean QpxProposerMessage.PbModelAppend.specFail 1
+spec QuePaxa/Spec/raxos/replica/src/RecorderResponse__PbModelAppend.lean QpxRecorderResponse.PbModelAppend.specFail 1
 # (#37 PbMarshalFailOk, 2026-12-04, pb37-h-failok2) the failing marshal specs and their witness: the cached ones
 # (frozen) require the root's pbFailFresh, a witness only PbMarshalFailOk's PbModelSize(false) clause produces (through
 # proto.SizePbFail, an uncached proto.Size), the shape of a default marshal; the owned ones run on ownCFresh, as
