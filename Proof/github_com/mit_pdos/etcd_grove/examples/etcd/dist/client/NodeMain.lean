@@ -1,8 +1,9 @@
 /-
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/NodeMain.lean`. Lean-first.
-- `NodeMain.wp_proofKv` (N7-kv, M1): the kv arm, at `Node.specWith NP`.
-- `NodeMain.wp_proof` (F8): by the workload's kind, the triples of `NodeMain` itself that cover it: kv is
-  `NodeMain.specKv` at `kvNodePreL` (the level token, the thread bound and `kvNodePre`); watch and cache are
+- `NodeMain.wp_proofKv` (N7-kv, M1): the kv arm (kinds kv and cache), at `Node.specWith NP`.
+- `NodeMain.wp_proof` (F8): by the workload's kind, the triples of `NodeMain` itself that cover it: kv and cache
+  are `NodeMain.specKv` at `kvNodePreL kvAll` and `kvNodePreL isPut` (the level token, the thread bound and
+  `kvNodePre`; #84: the cache workload's writers are `kvremote.Node`, at the store restricted to puts); watch is
   `NodeMainWatch.spec` (its share `nodeWatchPre` from `writerNodePre`, `nodeWatchPre_of`); auth is
   `NodeMainAuth.spec` (its share `nodeAuthPre` from `authNodePre`, `nodeAuthPre_of`; F7 S13); every other kind has no client machine (`NodeCount` is `0`: it returns).
 -/
@@ -43,7 +44,8 @@ theorem NodeMain.wp_proofKv (NP : w64 → GoString → List GoString → IProp G
   intro w c addr eps epsL
   wp_start as ⟨%Hp, #Heps, HNP⟩
   obtain ⟨Hk, Hb⟩ := Hp
-  have hnc : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, Hk]
+  have hnc : w.goNodeCount = w.clients := by
+    rcases Hk with Hk | Hk <;> simp [Workload.goNodeCount, Hk]
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
   wp_auto
   wp_if_destruct
@@ -54,18 +56,21 @@ theorem NodeMain.wp_proofKv (NP : w64 → GoString → List GoString → IProp G
   · iapply HΦ; ipureintro; trivial
   wp_if_destruct
   · iapply HΦ; ipureintro; trivial
-  simp only [Workload.val, Hk]
-  wp_auto
-  wp_apply (hRot (V := GoString) (T := go.string) eps DFrac.discard epsL c) as %out ⟨-, Hout⟩
-  · iframe #
-    ipureintro
-    intro _
-    have h0 : 0 ≤ sint.Z c := by word
-    have h1 : sint.Z c < sint.Z w.clients := by word
-    exact ⟨h0, Hb h0 h1⟩
-  wp_apply (hNode c addr out _) $$ [Hout HNP]
-  · iframe
-  iapply HΦ; ipureintro; trivial
+  have h0 : 0 ≤ sint.Z c := by word
+  have h1 : sint.Z c < sint.Z w.clients := by word
+  rcases Hk with Hk | Hk <;>
+  (
+    simp only [Workload.val, Hk]
+    wp_auto
+    wp_apply (hRot (V := GoString) (T := go.string) eps DFrac.discard epsL c) as %out ⟨-, Hout⟩
+    · iframe #
+      ipureintro
+      intro _
+      exact ⟨h0, Hb h0 h1⟩
+    wp_apply (hNode c addr out _) $$ [Hout HNP]
+    · iframe
+    iapply HΦ; ipureintro; trivial
+  )
 
 end proof
 
@@ -84,8 +89,8 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 theorem NodeMain.wp_proof
     (hNC : NodeCount.spec (GF := GF) (hG := hG))
-    (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS],
-      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ) kvAll))
+    (hKv : ∀ [π : NetProtoGS] [ρ : RemoteGS] (G : InPred),
+      NodeMain.specKv (GF := GF) (hG := hG) (kvNodePreL (GF := GF) (ρ := ρ) G))
     (hW : NodeMainWatch.spec (GF := GF) (hG := hG))
     (hA : NodeMainAuth.spec (GF := GF) (hG := hG)) :
     NodeMain.spec (GF := GF) (hG := hG) := by
@@ -99,21 +104,39 @@ theorem NodeMain.wp_proof
     unfold typed.maxMembers at hlen
     have hb := hpure.2.1
     rw [hgn] at hb
-    wp_apply (hKv w c addr eps epsL) $$ [Hlt Hsh]
+    wp_apply (hKv kvAll w c addr eps epsL) $$ [Hlt Hsh]
     · iframe #
       isplitr [Hlt Hsh]
-      · ipureintro; exact ⟨hk0, fun _ _ => by omega⟩
+      · ipureintro; exact ⟨Or.inl hk0, fun _ _ => by omega⟩
       iunfold kvNodePreL
       iframe Hlt
       isplitr [Hsh]
       · ipureintro; exact htb
       iexact Hsh
     iapply HΦ; ipureintro; trivial
-  by_cases hk12 : w.kind = W64 1 ∨ w.kind = W64 2
-  · -- watch, cache: the writer
-    rw [wlNodeShare_writer hk12]
-    have hgn : w.goNodeCount = w.clients := by
-      rcases hk12 with h | h <;> simp [Workload.goNodeCount, h]
+  by_cases hk2 : w.kind = W64 2
+  · -- cache: the writers are `kvremote.Node`, at the store restricted to puts (#84)
+    rw [wlNodeShare_cache hk2]
+    have hgn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk2]
+    wp_start_folded as ⟨%Hp, Hlt, #Heps, Hsh⟩
+    obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
+    unfold typed.maxMembers at hlen
+    have hb := hpure.2.1
+    rw [hgn] at hb
+    wp_apply (hKv isPut w c addr eps epsL) $$ [Hlt Hsh]
+    · iframe #
+      isplitr [Hlt Hsh]
+      · ipureintro; exact ⟨Or.inr hk2, fun _ _ => by omega⟩
+      iunfold kvNodePreL
+      iframe Hlt
+      isplitr [Hsh]
+      · ipureintro; exact htb
+      iexact Hsh
+    iapply HΦ; ipureintro; trivial
+  by_cases hk1 : w.kind = W64 1
+  · -- watch: the writer
+    rw [wlNodeShare_watch hk1]
+    have hgn : w.goNodeCount = w.clients := by simp [Workload.goNodeCount, hk1]
     wp_start_folded as ⟨%Hp, Hlt, #Heps, Hsh⟩
     obtain ⟨hpure, hlen, hpl, hV, htb, hAs⟩ := Hp
     unfold typed.maxMembers at hlen
@@ -122,7 +145,7 @@ theorem NodeMain.wp_proof
     wp_apply (hW w c addr eps epsL) $$ [Hlt Hsh]
     · iframe #
       isplitr [Hlt Hsh]
-      · ipureintro; exact ⟨hk12, fun _ _ => by omega⟩
+      · ipureintro; exact ⟨hk1, fun _ _ => by omega⟩
       iintro %_
       iapply (nodeWatchPre_of addr _ hV htb (plainEndpoints_rotateL hpl _) hAs)
       iframe
@@ -147,8 +170,8 @@ theorem NodeMain.wp_proof
     rw [if_neg (fun h => by
       rcases h with h | h | h
       · exact hk0 h
-      · exact hk12 (Or.inl h)
-      · exact hk12 (Or.inr h)), if_neg hk5]
+      · exact hk1 h
+      · exact hk2 h), if_neg hk5]
   wp_start as ⟨%Hp, Hlt, #Heps, Hsh⟩
   wp_auto
   wp_if_destruct
