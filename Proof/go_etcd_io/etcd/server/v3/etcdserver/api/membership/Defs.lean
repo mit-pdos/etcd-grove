@@ -160,9 +160,12 @@ def membership.clusterMemIn (c : Loc) (mem : GMap w64 apply.MemberM) (id : w64) 
     IProp GF :=
   iprop(∃ ms : GMap w64 Loc, membership.memAt c (1 : Qp).half ms mem ∗ ⌜ms !! id = some m⌝)
 
-/-- The member `m`, owned (some id). -/
+/-- The member `m`, owned (some id), the addresses of its two nested structs non-null (`Clone` gives
+them: what joining its fields back into one `Member` points-to takes, `typedPointsto_combine`; #85,
+the members handler's `json.Encode`, 2026-12-05). -/
 def membership.ownMember (m : Loc) : IProp GF :=
-  iprop(∃ id : w64, membership.memberIs m id)
+  iprop(∃ id : w64, membership.memberIs m id ∗
+    ⌜membership.mRaftAttrAddr m ≠ null ∧ membership.mAttrAddr m ≠ null⌝)
 
 /-- The slice `sl` of members `ms`, owned (`Members()`' result). -/
 def membership.membersAt (sl : GoSlice) (ms : List Loc) : IProp GF :=
@@ -476,7 +479,8 @@ theorem membership.membersL_acc (l : List (Loc × w64)) (k : Nat) (x : Loc × w6
   iexact Hr
 
 /-- The (pointer, id) members, as owned members. -/
-theorem membership.membersL_own (l : List (Loc × w64)) :
+theorem membership.membersL_own (l : List (Loc × w64))
+    (hn : ∀ p ∈ l, membership.mRaftAttrAddr p.1 ≠ null ∧ membership.mAttrAddr p.1 ≠ null) :
     ([∗list] p ∈ l, membership.memberIs (GF := GF) p.1 p.2) ⊢
       [∗list] m ∈ l.map Prod.fst, membership.ownMember m := by
   induction l with
@@ -491,8 +495,8 @@ theorem membership.membersL_own (l : List (Loc × w64)) :
     simp only [List.map_cons]
     iapply BigSepL.bigSepL_cons.2
     isplitl [Hx]
-    · iunfold membership.ownMember; iexists x.2; iexact Hx
-    · iapply ih $$ Hl
+    · iunfold membership.ownMember; iexists x.2; iframe Hx; ipureintro; exact hn x (by simp)
+    · iapply (ih (fun p hp => hn p (by simp [hp]))) $$ Hl
 
 /-- A member at `q1 + q2` is two parts. -/
 theorem membership.memberAt_split (m : Loc) (q1 q2 : Qp) (mm : apply.MemberM) :
