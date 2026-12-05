@@ -305,21 +305,76 @@ def walImgRow (dd : GoString) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs 
      WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r) ∗
     srvCrashRowsK dd a J)
 
-/-- **What every crash leaves of two names of one directory, jointly** (`CrashLeaves` over a pair: one claim, one
-crash's `K`). -/
-def CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) (n : Nat) :
-    Prop :=
-  ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h.valAfter j K b')
+/-- **What every crash leaves of two names, jointly** (`CrashLeaves` over a pair: two claims, the name `b` of the
+directory `j` with history `h` and the name `b'` of `j'` with history `h'`, one crash's `K` over both histories'
+entries; R4 point 3, Q2: the rename's two claims, `renStep`'s `h'` and `h`). -/
+def CrashLeaves2 (h h' : NamesH) (j j' : Ino) (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop)
+    (n : Nat) : Prop :=
+  ∀ K : Nat → Prop, (∀ xe ∈ h.ents ++ h'.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h'.valAfter j' K b')
 
 /-- `nameCrash` for two names jointly (persistent). -/
-def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino) (b b' : GoString)
+def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h h' : NamesH) (j j' : Ino) (b b' : GoString)
     (P : Option Fs.Node → Option Fs.Node → Prop) : IProp GF :=
-  iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝)
+  iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h h' j j' b b' P n⌝)
 
-instance nameCrash2_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino)
+instance nameCrash2_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h h' : NamesH) (j j' : Ino)
     (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) :
-    Persistent (nameCrash2 (GF := GF) h j b b' P) := by
+    Persistent (nameCrash2 (GF := GF) h h' j j' b b' P) := by
   unfold nameCrash2 osCommitLb; infer_instance
+
+open Classical in
+/-- What a name holds after a crash, of a history with one more entry writing it: the entry's value if the crash
+kept it, else the history's. -/
+theorem NamesH.valAfter_log (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat) (e : Fs.LogEntry)
+    (c : Ents) (hw : e.op.Writes j b) :
+    (h.log x e c).valAfter j K b = if K x then c !! b else h.valAfter j K b := by
+  unfold NamesH.valAfter NamesH.log
+  by_cases hK : K x
+  · simp [List.filter_append, hK, hw]
+  · simp [List.filter_append, hK]
+
+/-- **The rename's joint promise, minted at its commit** (R4 point 3, Q2; pure): `db` (claim `hd`) durably naming the
+old file `i0` and `<j>.snap.db` (claim `hs`) durably naming the snapshot's `is`, and the rename's one entry `e`
+(writing both names, logged at `x`; after it `db` names `is` and `<j>.snap.db` nothing): every crash leaves the old
+pair or the new one. -/
+theorem crashLeaves2_rename {hd hs : NamesH} {J : Ino} {bd bs : GoString} {i0 is : Ino} {nd ns x : Nat}
+    {e : Fs.LogEntry} {cd cs : Ents}
+    (hD : backend.CrashLeaves hd J bd (backend.durNamed i0) nd)
+    (hS : backend.CrashLeaves hs J bs (backend.durNamed is) ns)
+    (hwd : e.op.Writes J bd) (hws : e.op.Writes J bs)
+    (hcd : cd !! bd = some (.file is)) (hcs : cs !! bs = none) :
+    CrashLeaves2 (hd.log x e cd) (hs.log x e cs) J J bd bs
+      (fun v v' => (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none))
+      (max nd ns) := by
+  intro K hK
+  rw [NamesH.valAfter_log _ _ _ _ _ _ _ hwd, NamesH.valAfter_log _ _ _ _ _ _ _ hws]
+  by_cases hx : K x
+  · rw [if_pos hx, if_pos hx, hcd, hcs]
+    exact Or.inr ⟨rfl, rfl⟩
+  · rw [if_neg hx, if_neg hx]
+    refine Or.inl ⟨hD K (fun xe hxe hlt => hK xe ?_ ?_), hS K (fun xe hxe hlt => hK xe ?_ ?_)⟩
+    · simp [NamesH.log, hxe]
+    · exact Nat.lt_of_lt_of_le hlt (Nat.le_max_left _ _)
+    · simp [NamesH.log, hxe]
+    · exact Nat.lt_of_lt_of_le hlt (Nat.le_max_right _ _)
+
+/-- **`nameCrash2_rename`**: the mint in the logic, from the two names' durable promises before the rename. -/
+theorem nameCrash2_rename [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] {hd hs : NamesH} {J : Ino}
+    {bd bs : GoString} {i0 is : Ino} {x : Nat} {e : Fs.LogEntry} {cd cs : Ents}
+    (hwd : e.op.Writes J bd) (hws : e.op.Writes J bs)
+    (hcd : cd !! bd = some (.file is)) (hcs : cs !! bs = none) :
+    backend.nameCrash (GF := GF) hd J bd (backend.durNamed i0) ∗
+        backend.nameCrash (GF := GF) hs J bs (backend.durNamed is) ⊢
+      nameCrash2 (hd.log x e cd) (hs.log x e cs) J J bd bs
+        (fun v v' => (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none)) := by
+  unfold backend.nameCrash nameCrash2
+  iintro ⟨⟨%nd, #Hd, %hD⟩, ⟨%ns, #Hs, %hS⟩⟩
+  iexists max nd ns
+  isplitr
+  · rcases Nat.le_total nd ns with hle | hle
+    · rw [Nat.max_eq_right hle]; iexact Hs
+    · rw [Nat.max_eq_left hle]; iexact Hd
+  · ipureintro; exact crashLeaves2_rename hD hS hwd hws hcd hcs
 
 /-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
 witness-free). -/
@@ -328,15 +383,16 @@ def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs
     ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
 
 /-- **The names `db` and `<j>.snap.db` after the `.recover` case's rename** (`os.Rename(<j>.snap.db, db)`,
-`storage/backend.go:71`, no directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): one claim on both names of
-`J`, whose crash promise is joint (one crash's `K`, the rename one log entry): the old pair (`db` naming the old file
-`i0`, `<j>.snap.db` naming the snapshot's `is`) or the new (`db` naming `is`, `<j>.snap.db` gone). A later
-directory sync, or the journal commit past it, makes it `bkNameF R J is`. -/
+`storage/backend.go:71`, no directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): the rename's two claims of
+`J` (`db`'s and `<j>.snap.db`'s, R4 point 3 Q2), whose crash promise is joint (one crash's `K`, the rename one log
+entry): the old pair (`db` naming the old file `i0`, `<j>.snap.db` naming the snapshot's `is`) or the new (`db` naming
+`is`, `<j>.snap.db` gone). A later directory sync, or the journal commit past it, makes it `bkNameF R J is`. -/
 def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 is : Fs.Ino) (j : w64) :
     IProp GF :=
   iprop(osSharedInv R ∗
-    ∃ h : NamesH, osNames J (.only [go!"db", snap.snapDBName j]) (DFrac.own 1) h ∗
-      nameCrash2 h J go!"db" (snap.snapDBName j) (fun v v' =>
+    ∃ h h' : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗
+      osNames J (.only [snap.snapDBName j]) (DFrac.own 1) h' ∗
+      nameCrash2 h h' J J go!"db" (snap.snapDBName j) (fun v v' =>
         (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none)))
 
 /-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
@@ -440,8 +496,9 @@ end openRows
 moved here from `SrvFilesLent.lean` with R4 point 1, so that the rows below can be indexed by it)
 
 The WAL row's phase carries the drop record (`files dropped`: `RecordSnapshotDrop` committed, review (1)); the backend
-row's phases are `.kept`'s `settled → open0` and `.recover`'s whole chain `open0 → stopped → renamed j → settledS j →
-open1 j`, ordered by rank, the snapshot index agreeing between indexed phases. `srvFilesLent` needs only a preorder
+row's phases are `.kept`'s `settled → open0` and `.recover`'s whole chain `open0 → stopped → renamed j → open1 j`
+(no phase after the directory sync: the renamed phase's old-or-new promise stays true after `syncDir`, and the snapshot
+backend's open steps `renamed j → open1 j` given `syncDir`'s `osCommitLb (x+1)`; etcd-grove-03 #50 7435969234 Q1), ordered by rank, the snapshot index agreeing between indexed phases. `srvFilesLent` needs only a preorder
 (`Std.IsPreorder`) and, for the ghost-variable witness, `Pos.Countable`: both proved here, so a later constructor list
 changes only these instances. -/
 
@@ -449,7 +506,7 @@ changes only these instances. -/
 inductive WalPh | files (dropped : Bool) | handle
 
 /-- The backend row's phase (`.kept`: `settled`, `open0`; `.recover`: all). -/
-inductive BkPh | settled | open0 | stopped | renamed (j : w64) | settledS (j : w64) | open1 (j : w64)
+inductive BkPh | settled | open0 | stopped | renamed (j : w64) | open1 (j : w64)
 
 /-- Both rows' phases. -/
 structure RowPh where
@@ -460,10 +517,10 @@ def WalPh.rank : WalPh → Nat
   | .files false => 0 | .files true => 1 | .handle => 2
 
 def BkPh.rank : BkPh → Nat
-  | .settled => 0 | .open0 => 1 | .stopped => 2 | .renamed _ => 3 | .settledS _ => 4 | .open1 _ => 5
+  | .settled => 0 | .open0 => 1 | .stopped => 2 | .renamed _ => 3 | .open1 _ => 4
 
 def BkPh.idx : BkPh → Option w64
-  | .renamed j | .settledS j | .open1 j => some j | _ => none
+  | .renamed j | .open1 j => some j | _ => none
 
 /-- Whether the backend has been opened in this restart (the slot's `.restart false _` bit): every phase but the
 first. -/

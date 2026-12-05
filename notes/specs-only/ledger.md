@@ -17091,3 +17091,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   scan, then coordinator-E's sign-off before landing. Scan: see the notes (`notes/etcd-crash-b4r-r4.md`, "Point 3").
   Signed off by coordinator-E (#50 7436969112): `bootOkR := bootOkRK … none` and `bootNewPool := bootNewPoolM … none`
   go to `lean` with B4-R, the reach note in the land request.
+
+## 2026-12-05 — `BkPh` without `settledS`; `nameCrash2` over the rename's two claims (B4-R R4 point 3, Q1 and Q2's vocabulary; decided, etcd-grove-03 #50 7435969234; `bkRenNameF`'s claims: OPEN, see below)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCrashImage.lean` (defs: `BkPh`, `CrashLeaves2`, `nameCrash2`,
+  `bkRenNameF`), `dist/crash/CrashImageK.lean` (`crashLeaves2_entry`, `nameCrash2_crash`, `bkRenRow_crash`'s post).
+  SpecPlan: none of these is in `SpecPlan/` (the crash vocabulary is B4-R's); no change.
+- **Defect.** (Q1) `BkPh.settledS j` was a phase after the directory sync, but the sync has no atomic step and the renamed
+  phase's old-or-new promise stays true after it: unused. (Q2) `nameCrash2`/`CrashLeaves2` were over one claim on both
+  names (`.only [db, <j>.snap.db]`), but the rename (`renStep`, Q3) has two claims, `.only [<j>.snap.db]` and `.only [db]`.
+- **Change (applied).**
+  - `inductive BkPh | settled | open0 | stopped | renamed (j : w64) | settledS (j : w64) | open1 (j : w64)` →
+    `inductive BkPh | settled | open0 | stopped | renamed (j : w64) | open1 (j : w64)`; `BkPh.rank`: `open1` 5 → 4;
+    `BkPh.idx`: `.settledS j` dropped; the instances' proofs unchanged; docstring.
+  - `CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) P n := ∀ K, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) →
+    P (h.valAfter j K b) (h.valAfter j K b')` →
+    `CrashLeaves2 (h h' : NamesH) (j j' : Ino) (b b' : GoString) P n := ∀ K, (∀ xe ∈ h.ents ++ h'.ents, xe.1 < n →
+    K xe.1) → P (h.valAfter j K b) (h'.valAfter j' K b')`.
+  - `nameCrash2 h j b b' P := ∃ n, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝` →
+    `nameCrash2 h h' j j' b b' P := ∃ n, osCommitLb n ∗ ⌜CrashLeaves2 h h' j j' b b' P n⌝` (persistent, as before).
+  - `bkRenNameF R J i0 is j`: `osSharedInv R ∗ ∃ h, osNames J (.only [db, <j>.snap.db]) 1 h ∗ nameCrash2 h J db
+    <j>.snap.db Pren` → `osSharedInv R ∗ ∃ h h', osNames J (.only [db]) 1 h ∗ osNames J (.only [<j>.snap.db]) 1 h' ∗
+    nameCrash2 h h' J J db <j>.snap.db Pren` (`Pren v v' := (v = i0 ∧ v' = is) ∨ (v = is ∧ v' = none)`, unchanged).
+  - `nameCrash2_crash` takes the two claims (any fractions `dq dq'`, `crashRest_region'` over a list of two) and gives
+    both back; `bkRenRow_crash` gives back both claims (`bkRowNext.law`'s post takes `db`'s, its statement unchanged).
+- **Open (stopped for etcd-grove-03).** Q2's ruling (#50 7436041173) has `bkRenNameF` hold **no** claims. Then no crash
+  law can read the renamed row: `crashRest_region'` (so `nameCrash_crash`/`nameCrash2_crash`) needs the old
+  generation's claim, at some fraction, to know that the claim's history `h` is the authority's (`claims_lookup`); a
+  persistent promise over a history excludes nothing logged after it. `bkRowNext.law`'s post also returns the claim
+  (`∃ N h, osNames J N (own 1) h`). The same holds of `.stopped` (and of any phase while the claims are out of the
+  rows), and today `os.Rename.spec`'s pre (`fileAt src D ∗ bPath γ dst`) holds both claims whole in code across the
+  call. The premise of the ruling ("`newFileM` needs the whole `db` claim from code") no longer holds since B4-R N1:
+  the crash-mode `newFileM` takes the claim inside its update. Candidate fixes in the notes ("Point 3", Q2's question).
+- **New lemmas (defs, no statement elsewhere changes).** `NamesH.valAfter_log`, `crashLeaves2_rename`, `nameCrash2_rename`
+  (`InvCrashImage.lean`): the mint at the rename's commit, from the two names' durable `nameCrash` facts and the rename's
+  entry. **Reach scan** (fresh, every root): no axiom mentions `BkPh`, `RowPh`, `CrashLeaves2`, `nameCrash2`,
+  `bkRenNameF`, `bkRenRow`, `srvBkRowT`, `srvBkRowP`.

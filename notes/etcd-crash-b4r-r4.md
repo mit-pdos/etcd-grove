@@ -167,32 +167,53 @@ explicit hypothesis of the wiring until the batch-lock image row lands (#50 7436
   `rsbRecPre(M)` (Q3's new text reaches no axiom).
 - Next: Q2 (`nameCrash2` over two claims), Q1 (`BkPh` without `settledS`), the `.recover` rows.
 
-**START HERE for the next session (point 3, after Q3/Q4; branch `b4r-r4/2026-12-05` at `e8116e43bd`, clean; Q4 signed
-off by coordinator-E, #50 7436969112: `bootOkRK` may be built on).** Q3 posted to etcd-grove-03 by the coordinator.
-1. **Q2.** `nameCrash2 h j b b' P` (`InvCrashImage.lean:315`, `CrashLeaves2` above it) is over ONE claim on both names;
-   the rename's two claims are distinct (`.only [<j>.snap.db]`, `.only [db]`, `renStep`'s `h h'`). Extend in place to
-   two claims (histories `h h'`, directories `j j'`): `CrashLeaves2 h h' j j' b b' P n := ∀ K, (∀ xe ∈ h.ents ++
-   h'.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h'.valAfter j' K b')`; `nameCrash2_crash`
-   (`dist/crash/CrashImageK.lean:317`) takes the two claims (`crashRest_region'` over a list of two); `bkRenNameF`
-   (`InvCrashImage.lean:335`, B4R-8) holds no claims any more (03, #50 7436041173: the claims stay with code), only
-   `osSharedInv R ∗ □ nameCrash2 …` (persistent) plus the settled files' persistent facts; its user is
-   `CrashImageK.lean:389-413`. Ledger entry first (it is 03's vocabulary, decided). The mint, at `renStep`'s commit
-   (`backend/RenStep.lean`): from `renFileOut`'s `logOut` (the entry `x` logged, `lb ≤ s`) and the rows' persistent
-   facts of the two names before the rename (`db` naming `i0`: `bkNameF`'s `nameCrash … (durNamed i0)`; `<j>.snap.db`
-   naming `is` durably: the slot's `.snap.db` row), the pair `(i0, is) ∨ (is, none)` holds for every crash's `K`
-   (the rename is one entry).
-2. **Q1.** Remove `settledS` from `BkPh` (`InvCrashImage.lean:452`, its rank `:463`, `snapIdx` `:466`, the order and
-   `Countable` instances, the docstring `:443`); `renamed j → open1 j` happens at `newFileM`'s opening (the crash-mode
-   AU's accessor) given `syncDir`'s `osCommitLb (x+1)` (`OpenSnapshotBackend.spec`'s continuation gets `renamedDur`).
-3. **The `.recover` rows.** `srvBkRowT`/`srvBkRowP` (`InvCrashImage.lean`, section `rowsLent`) are `False`/`True` at
-   `.stopped`, `.renamed j`, `.open1 j`. Fill: `.stopped` (old backend closed in crash mode: its durable file in its
-   commit invariant's stopped side, the `.snap.db` file's durable facts), `.renamed j` (the joint promise
-   `bkRenNameF`, no claims), `.open1 j` (as `.open0` at the snapshot's inode `is`, `bkOpenRow`). Then `srvKeepRF_lends`
-   and `srvRowsT_timeless` re-proved.
-4. Then the wiring's crash instances (not started): `renStep`'s lent instance (its accessor opens `srvFilesLent`
-   with the `osAUnc`'s `notCrashed`, steps `stopped → renamed j`), `recoverSnapshot`/`bootstrapBackend` generalized to
-   pass `bm`/`Qr` (today they call the plain corollaries), the certificate law an explicit hypothesis (#50 7436498119).
-Scan collection used for Q4 (not committed): `roots .`, `axioms ^$`, `nomention <names>`.
+**Q1 done, Q2's vocabulary done, Q2's claims STOPPED for etcd-grove-03 (2026-12-05; ledger "`BkPh` without
+`settledS`; `nameCrash2` over the rename's two claims").**
+- **Q1.** `BkPh` is `settled | open0 | stopped | renamed j | open1 j` (rank `open1` 4; `idx`; docstring). Nothing used
+  `settledS`.
+- **Q2, vocabulary.** `CrashLeaves2 h h' j j' b b' P n` (two histories, one `K` over `h.ents ++ h'.ents`), `nameCrash2 h h'
+  j j' b b' P`, `crashLeaves2_entry` (a region of two claims), `nameCrash2_crash` (two claims, any fractions, both back).
+  `bkRenNameF` holds the two claims (`.only [db]`, `.only [<j>.snap.db]`, own 1 each) and `nameCrash2 h h' J J db
+  <j>.snap.db Pren`; `bkRenRow_crash` returns both claims; `bkRowNext.law` unchanged (its renamed case drops the second).
+- **The mint (pure + logic, `InvCrashImage.lean`):** `NamesH.valAfter_log` (a history with one more entry writing the
+  name), `crashLeaves2_rename` and `nameCrash2_rename`: `nameCrash hd J db (durNamed i0) ∗ nameCrash hs J snap (durNamed is)
+  ⊢ nameCrash2 (hd.log x e cd) (hs.log x e cs) J J db snap Pren`, given that `e` writes both names, `cd !! db = is`,
+  `cs !! snap = none` (the rename's `claimOut` histories). Not yet used (the lent `renStep`, step 4).
+- **The question (why stopped).** 03's ruling (#50 7436041173) has `bkRenNameF` hold **no** claims. Then the renamed row
+  has no crash law: `crashRest_region'` (and so `nameCrash_crash`, `nameCrash2_crash`) needs the old generation's claim at
+  some fraction (`claims_lookup` ties its history to the authority's; a persistent promise over a history excludes nothing
+  logged after it), and `bkRowNext.law`'s post returns the claim. The same holds of `.stopped` and of every phase while the
+  claims are out of the rows. Today `os.Rename.spec` (`fileAt src D ∗ bPath γ dst ∗ renStep …`) and so
+  `OpenSnapshotBackend.spec` hold both claims whole in code across the call. The ruling's premise ("`newFileM` needs the
+  whole `db` claim from code") predates B4-R N1: the crash-mode `newFileM` takes the claim inside its update. Candidates:
+  - **(F) fractions.** The rows keep a fraction `r` of each claim from `.open0` through `.renamed j`; code holds `q`
+    (`q + r = 1`). The storage specs take the claims at the caller's `q` (`os.RenameS.specFileS`'s shape: the caller's
+    `osAU` gets `r` from its own row, not from the proof's split), so `os.Rename.spec`/`renStep` change again (Q3's text);
+    the crash-mode `newFileM`'s update (N1) merges code's `q` (captured when the update is built) with the row's `r`.
+    `bkRowNext.law`'s post becomes `∃ N dq h` (only used to close the old generation's state).
+  - **(W) whole claims in the rows**, the rename taking them only inside `renStep`'s update (N1's pattern for rename).
+    Needs an `os.Rename` spec with no fraction outside the update across the call (`specFileS` requires `q1 > 0`): a new
+    file-extension spec (`GooseLang/Ext/Fs`, this repository's), like N1's `wp_osOpenFileSA`.
+  The prototype keeps the claims in `bkRenNameF` (own 1), the closest to today's text, until 03 decides.
+
+**START HERE for the next session (point 3; branch `b4r-r4/2026-12-05`; Q4 signed off by coordinator-E, #50 7436969112:
+`bootOkRK` may be built on).** Q1 and Q2's vocabulary and mint are done (above).
+1. **Wait for etcd-grove-03 on Q2's claims** ((F) or (W) above, or another). Then fix `bkRenNameF`'s claims (fractions or
+   whole), and if (F), generalize `os.Rename.spec`/`renStep`/`OpenSnapshotBackend.spec`/`RecoverSnapshotBackend.spec` to
+   the caller's fraction (ledger first; `bkRowNext.law`'s post at any fraction).
+2. **The `.recover` rows** (needed before the land queue, 03 #50 7436436528). `srvBkRowT`/`srvBkRowP` (`InvCrashImage.lean`,
+   section `rowsLent`) are `False`/`True` at `.stopped`, `.renamed j`, `.open1 j`. Fill: `.stopped` (old backend closed in
+   crash mode: its durable file in its commit invariant's stopped side, the `.snap.db` file's durable facts; the claims per
+   Q2), `.renamed j` (`bkRenRow`'s parts split timeless/persistent: the two settled files, `bkRenNameF`, the payload),
+   `.open1 j` (as `.open0` at the snapshot's inode `is`, `bkOpenRow`). `SrvRowsB` may need the snapshot's `is`, `Ds`, `j`
+   (or they live in the phase). Then re-prove `srvKeepRF_lends` (`CrashImageK.lean`) and `srvRowsT_timeless`.
+3. Then the wiring's crash instances (not started): `renStep`'s lent instance (its accessor opens `srvFilesLent` with the
+   `osAUnc`'s `notCrashed`, steps `stopped → renamed j`, mints by `nameCrash2_rename`), `recoverSnapshot`/
+   `bootstrapBackend` generalized to pass `bm`/`Qr` (they call the plain corollaries today; `bootOkRK`'s tag), the
+   certificate law an explicit hypothesis (#50 7436498119).
+Scan collection used for Q4 (not committed): `roots .`, `axioms ^$`, `nomention <names>`. Q1/Q2's reach scan (fresh, every
+root, on the VM after the full build): `nomention BkPh RowPh CrashLeaves2 nameCrash2 bkRenNameF bkRenRow srvBkRowT
+srvBkRowP`: no axiom mentions any of them.
 
 ## Point 4: the payload's step law (2026-12-05; `KBStep.lean` in `dist/crash/`, VM build exit 0)
 

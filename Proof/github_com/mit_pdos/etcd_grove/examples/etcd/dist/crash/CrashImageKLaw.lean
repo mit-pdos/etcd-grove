@@ -162,7 +162,7 @@ theorem bkRowNext_law_holds : bkRowNext.law (GF := GF) := by
     iunfold bkRenRow at Hrow
     icases Hrow with ⟨%hfs, Hr2⟩
     imod bkRenRow_crash L L' V' Q R J i0 is j D Ds _ Dx hDx $$ [Hr2] Hrest
-      with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %h, Hn⟩
+      with ⟨%i', %D', %Dl, %Dn, %hp, Hf', HK, Hrest, #Hsh, %h, %h', Hn, -⟩
     · iunfold bkRenRow
       isplitr
       · ipureintro; exact hfs
