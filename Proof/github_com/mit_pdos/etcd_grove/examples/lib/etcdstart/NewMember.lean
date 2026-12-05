@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RaftHandler
 public import Spec.net.Listen
 public import Spec.net.ListenHttp
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 
 @[expose] public section
 
@@ -95,7 +96,9 @@ theorem NewMember.wp_proof
   · iframe #
   (try wp_auto)
   wp_apply wp_fork $$ [Hlis Hh HServeR]
-  · wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) lis h peerAddr (srvServeRes γn τ))
+  · -- each handler invocation is also lent its goroutine's token (#85 S1)
+    ihave Hh := (http.handlerOk_frame (raftHttpNet (netRh γn)) peerAddr (srvServeRes γn τ) threadTok h) $$ Hh
+    wp_apply (http.Serve_ok (raftHttpNet (netRh γn)) lis h peerAddr (srvServeRes γn τ))
       $$ [Hlis Hh HServeR] as %serr -
     · iframe Hh HServeR
       rw [show (raftHttpNet (netRh γn)).proto peerAddr = raftProto (netRh γn) from rfl]

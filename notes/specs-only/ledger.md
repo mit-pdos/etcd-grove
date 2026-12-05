@@ -62,6 +62,59 @@ One entry per defect, newest first, in this format:
   Trust base: −1 axiom.
 - **Decision.** coordinator-E, #37 7421752161 (2a-ii after the S6 freeze laws); the laws first, #37 7429622152.
 
+## 2026-12-05: SpecPlan's `Http.Serve.spec` converges to S1: each handler run is lent its forked goroutine's `threadTok`, no caller-funded pool (#85 S1, helper h31)
+
+- **Spec.** `Http.Serve.spec` (`SpecPlan/Spec/net/http/Serve.lean`), with its header's F1 paragraph and
+  `Api.lean`'s "Handler runs borrow their caller's thread tokens". Real counterpart: `http.Serve_spec`
+  (`Proof/net/http/Boundary.lean`, the entry below).
+- **Defect.** Round 1's F1 ("no token from nothing") made `Serve`'s caller pay a pool `handlerPool p n` of its own
+  thread tokens, from which each run draws one, on the premise that net/http runs at most `n` handlers of one
+  `Serve` at once. The pool buys nothing and its premise is false.
+- **Evidence** (`notes/axiom-review/http-serve-threadtok.md`, "Comparison", SpecPlan F1). (a) The pool form IS S1
+  when the pool is empty: SpecPlan's `handlerOk` gives every run a `threadTok` through `servePre` whatever `n` is,
+  so at `n = 0` (`threadToks 0`, free) the runs get their tokens with nothing paid. (b) Its premise "at most `n`
+  handlers at once" is false of Go for a caller-chosen `n`: net/http has no such limit (go1.27.3
+  `net/http/server.go:3604` forks `go c.serve` per accepted connection, HTTP/2 `go sc.runHandler` per stream, and
+  nothing counts or bounds them). (c) A caller can never fund the copies a caller-pays form needs: a program's main
+  thread holds one token, the others are forked goroutines' own (`threadToks n ⊢ ⌜n < T⌝`). The token a run gets
+  is its goroutine's, which the fork rule `wp_fork_tok_body` gives from the thread fuel: "from nothing" in F1's
+  sense, and sound because fuel and live threads are accounted for together. The `Net/` part's proved
+  `Server.Serve.wp_proof` derives exactly this form over the real code.
+- **Change (before → after).** `Serve.spec`'s precondition
+  `isPkgInit net.http ∗ listenerAt l a ∗ protoAt a P ∗ handlerOk h P "/" ∗ handlerPool p n` (binders `p n`) →
+  `isPkgInit net.http ∗ listenerAt l a ∗ protoAt a P ∗ handlerOk h P "/"` (no pool; `servePre`'s `threadTok`, the
+  forked goroutine's, is unchanged). The headers of `Serve.lean` and `Api.lean` say F1 is superseded and why.
+  `handlerPool`/`handlerPool_alloc` stay, for grpc's `start.spec` only (whose pool, against the main tree's
+  `threadTokBelowTop` per run, is a separate item, not changed here); `examples/specreq/rafthttp/receive.go`'s
+  comment updated.
+- **Decision.** coordinator-E, #85 7430189322.
+
+## 2026-12-05: `http.Serve_spec` gives a handler invocation no thread token, so a handler cannot fork or take a thread pool's slot (#85 S1, helper h28)
+
+- **Spec** (trusted: the axiom `http.Serve_ok`). `http.Serve_spec` (`Proof/net/http/Boundary.lean`). SpecPlan:
+  `Http.Serve.spec` (`SpecPlan/Spec/net/http/Serve.lean`), whose round-1 F1 ("no token from nothing") had each run
+  draw a token from a pool of the caller's (`handlerPool p n`); it converges to this entry's form in the entry
+  above. (Corrected 2026-12-05: this line first said "no counterpart".) The `Net/` part's own `Serve.spec`
+  (`Net/Spec/net/http/Serve.lean`) already gives each run its connection goroutine's `threadTok` (`servePre`).
+- **Defect.** Too weak a precondition for the handler: an invocation is lent only `Rs`, never the thread token of
+  the goroutine it runs on, though Go runs it on a goroutine of its own. A handler that forks (`wp_fork_tok` needs
+  the forking thread's token), or borrows from a leveled pool or wait group at its thread's level (etcd's peer
+  handler through `RaftHandler`/`raftPool`: `notes/newpeerhandler-assembly.md` §4 S1), cannot be proved under it.
+  Sound as it was (a handler given less only makes the axiom claim less of it).
+- **Evidence.** go1.27.3 `net/http/server.go:3604`: `Server.Serve` starts `go c.serve(connCtx)` per accepted
+  connection, and `c.serve` calls `serverHandler{c.server}.ServeHTTP(w, w.req)` (`:2157`) for each request on it,
+  one after the other; HTTP/2 (`net/http/internal/http2/server.go:2005,2255,2290,3129`) starts `go
+  sc.runHandler(...)` per stream ("Run on its own goroutine", `:2299`). No wait group of the server counts these
+  goroutines (`listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
+  handler's, as the model's `Fork` gives it (`wp_fork_tok`). Go test: `examples/axiomcx/servethread/`.
+- **Change (before → after).** `Serve_spec`'s precondition
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a Rs h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs` →
+  `httpListenerAt l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗ [∗list] _ ∈ replicate httpProcSlots (), Rs`
+  (the handler is lent `Rs ∗ threadTok` and gives both back, as a goroutine's `ThreadExit` returns its token; the
+  copies stay `Rs`). A weakening of what the caller must show for handlers that need no token: every caller frames
+  it (`handlerOk_frame`, `MuxLemmas.lean`).
+- **Decision.** Direction: coordinator-E, #85 7429507165. Exact text OK, coordinator-E #85 7430189322 (after the
+  independent `axiom` review, `notes/axiom-review/http-serve-threadtok.md`: survives).
 ## 2026-12-05: the interim dist axiom `Txn_CommitOn_dist.spec` has no depth premise, unlike its in-process source `client_txn_on` (#81, option (1); grpc-s8t)
 
 - **Spec** (trusted: the interim axiom `Txn_CommitOn_dist.wp_proof`). `Txn_CommitOn_dist.spec`
