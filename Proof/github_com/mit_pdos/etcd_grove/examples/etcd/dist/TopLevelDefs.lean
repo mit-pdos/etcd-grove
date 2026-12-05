@@ -279,13 +279,14 @@ each to be discharged or turned into a decidable fact of `WellFormed` (the plan,
 decidable"): every backend under its quota;
 every gRPC reply below the transport's maximum; the disk cooperates (bbolt's and the snapshots'
 opens); the peers answer `/leases/internal` as etcd does or not with `200` (true by construction
-here: every peer address is a member's peer handler); no lease expires, when a workload needs it. -/
+here: every peer address is a member's peer handler). (#89 step 3, 2026-12-04: until then also `noExpiry`, no
+lease expires when a workload needs it; now `etcd_robust{,_nocrash}`'s own marked interim premise `Hexp`, so
+that `k8s_robust_nocrash`, whose workloads grant no lease, no longer names `lease.leasesNoExpiry`.) -/
 structure EtcdEnv (d : Deployment) : Prop where
   underQuota : apply.backendUnderQuota
   repliesFit : grpcRepliesFit
   disk : storage.diskOk
   leasePeers : leasePeersOk
-  noExpiry : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry
   /-- PLACEHOLDER (review F8): `addrsUnclaimed`'s part (b) without its world assumption: etcd's
   names-only peer requests (the prober, the version monitor, bootstrap's `GET /members`,
   leasehttp's forwards) reach only the raft handler's mux, until those clients are translated over

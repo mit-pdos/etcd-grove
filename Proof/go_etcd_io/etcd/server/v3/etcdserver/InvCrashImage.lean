@@ -49,6 +49,58 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
+/-! ## Durable paths (moved from `SrvKeep.lean`, B4-R 2026-12-05: the keep-form image names them) -/
+
+section durPaths
+open Fs backend
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+
+/-- **The components `cs` lead durably from the directory `j` to `J`** (persistent): each component's claim
+at a discarded fraction, naming the next directory, with the crash promise that every crash leaves the
+name naming it. -/
+def osSpineDur : Ino → List GoString → Ino → IProp GF
+  | j, [], j' => iprop(⌜j = j'⌝)
+  | j, c :: cs, j' => iprop(∃ (h : NamesH) (J : Ino), osNames j (.only [c]) DFrac.discard h ∗
+      ⌜h.cur !! c = some (.dir J)⌝ ∗ nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j')
+
+/-- **The path `p` names the directory `J` durably** (persistent; `osPathS` with a durable spine). -/
+def osPathDur (R : Roots) (p : GoString) (J : Ino) : IProp GF :=
+  iprop(∃ (r : GoString) (j0 : Ino) (cs : List GoString),
+    ⌜RootsOk R ∧ (r, j0) ∈ R ∧ (∀ c ∈ cs, NameOk c) ∧ p = joinPath r cs⌝ ∗ osSpineDur j0 cs J)
+
+theorem osSpineDur_nil (j j' : Ino) : osSpineDur (GF := GF) j [] j' = iprop(⌜j = j'⌝) := by
+  simp only [osSpineDur]
+
+theorem osSpineDur_cons (j : Ino) (c : GoString) (cs : List GoString) (j' : Ino) :
+    osSpineDur (GF := GF) j (c :: cs) j' = iprop(∃ (h : NamesH) (J : Ino),
+      osNames j (.only [c]) DFrac.discard h ∗ ⌜h.cur !! c = some (.dir J)⌝ ∗
+      nameCrash h j c (· = some (.dir J)) ∗ osSpineDur J cs j') := by
+  simp only [osSpineDur]
+
+instance osNames_discard_persistent (j : Ino) (N : NameSet) (h : NamesH) :
+    Persistent (osNames (GF := GF) j N DFrac.discard h) := by
+  unfold osNames; split
+  · infer_instance
+  · unfold gElem; letI := (gooseOsGS (GF := GF)).osAllG; infer_instance
+
+instance osSpineDur_persistent (j : Ino) (cs : List GoString) (j' : Ino) :
+    Persistent (osSpineDur (GF := GF) j cs j') := by
+  induction cs generalizing j with
+  | nil => rw [osSpineDur_nil]; infer_instance
+  | cons c cs ih =>
+    rw [osSpineDur_cons]
+    haveI : ∀ J, Persistent (osSpineDur (GF := GF) J cs j') := ih
+    infer_instance
+
+instance osPathDur_persistent (R : Roots) (p : GoString) (J : Ino) :
+    Persistent (osPathDur (GF := GF) R p J) := by
+  unfold osPathDur; infer_instance
+
+end durPaths
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -131,6 +183,152 @@ def srvCrashImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IP
     srvCrashImageAt γ ρ id dd S σ i A D m M)
 
 end defs
+
+/-! ## The image in keep form (B4-R design (d), `notes/etcd-crash-b4r.md` §3.1, §R1; moved from the draft
+`dist/crash/CrashImageK.lean` 2026-12-05, per the one-spec plan: `srvMemberDir`'s `gen … crashed` case names them)
+
+`srvCrashImageAt`'s files row (`srvFilesCH`: plain `walFilesC` and `fileHolds`, which no crash lemma consumes)
+replaced by the rows that survive a crash: the WAL area's files with its crash rows, the settled durable backend file
+and its name `db` with the name's crash promise. -/
+
+section keepRows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+open Fs backend
+
+/-- t7's `srvCrashRows` (`etcd-crash-t7k` `InvRestart.lean:163`) with the snapshot directory's inode `J` named
+(the backend row's directory): the area's crash token and the durable spine `member/snap` from the data directory. -/
+def srvCrashRowsK (dd : GoString) (a : WalA GF) (J : Fs.Ino) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iprop(WalFs.walCrashTok (W := a.W) ∗
+    ∃ jd : Fs.Ino, ⌜(dd, jd) ∈ a.R ∧ (a.r, a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗
+      osSpineDur jd [go!"member", go!"snap"] J)
+
+/-- **The WAL row of an image in keep form**: the files as the crash contract takes them (`walFilesRT`: nothing
+purged, maybe torn) at `Hs` or at the history `RecordSnapshotDrop` leaves (`walRestartHist Hs`, read-equivalent,
+check c2), the area's share (`walAreaHeld`), and the area's crash rows. -/
+def walImgRow (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (a : WalA GF) (J : Fs.Ino) :
+    IProp GF :=
+  iprop((∃ (cid : w64) (Hc : WalHist), ⌜a.dir = srvWalDirOf dd ∧ (Hc = Hs ∨ Hc = walRestartHist Hs)⌝ ∗
+      walFilesRT a id cid σ Hc) ∗
+    (∃ qp, walAreaHeld a qp) ∗ srvCrashRowsK dd a J)
+
+/-- **What every crash leaves of two names of one directory, jointly** (`CrashLeaves` over a pair: one claim, one
+crash's `K`). -/
+def CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) (n : Nat) :
+    Prop :=
+  ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h.valAfter j K b')
+
+/-- `nameCrash` for two names jointly (persistent). -/
+def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino) (b b' : GoString)
+    (P : Option Fs.Node → Option Fs.Node → Prop) : IProp GF :=
+  iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝)
+
+instance nameCrash2_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino)
+    (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) :
+    Persistent (nameCrash2 (GF := GF) h j b b' P) := by
+  unfold nameCrash2 osCommitLb; infer_instance
+
+/-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
+witness-free). -/
+def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) : IProp GF :=
+  iprop(osSharedInv R ∗
+    ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
+
+/-- **The names `db` and `<j>.snap.db` after the `.recover` case's rename** (`os.Rename(<j>.snap.db, db)`,
+`storage/backend.go:71`, no directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): one claim on both names of
+`J`, whose crash promise is joint (one crash's `K`, the rename one log entry): the old pair (`db` naming the old file
+`i0`, `<j>.snap.db` naming the snapshot's `is`) or the new (`db` naming `is`, `<j>.snap.db` gone). A later
+directory sync, or the journal commit past it, makes it `bkNameF R J is`. -/
+def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 is : Fs.Ino) (j : w64) :
+    IProp GF :=
+  iprop(osSharedInv R ∗
+    ∃ h : NamesH, osNames J (.only [go!"db", snap.snapDBName j]) (DFrac.own 1) h ∗
+      nameCrash2 h J go!"db" (snap.snapDBName j) (fun v v' =>
+        (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none)))
+
+/-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
+(`fileHoldsMDurC`, what a crash leaves, `fileHoldsMDur_crashC`, and what the crash-mode open takes) and its name. -/
+def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
+
+/-- **`srvCrashImageAt` in keep form**: its rows, the files row (`srvFilesCH`) replaced by `walImgRow` and
+`bkImgRow`. The snapshot row: when `snapdir-pin` (Upamanyu's worker, queued) adds `snapDirPre` beside
+`snapDirKeep` in `srvCrashImageAt`, it is added here the same way, with the same binders
+(`(config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`): it goes with the
+image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). -/
+def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
+    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
+    (M : GMap Loc MemStorNamesRec) : IProp GF :=
+  iprop(nodeVacant γ.cl id ∗ raftState γ.cl id S ∗
+    ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
+    ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
+      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+    (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
+    confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
+    wal.crashImageR γ.cl S σ ∗
+    (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
+    (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino),
+      walImgRow dd id σ Hs a J ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
+    (∃ (γd γm : GName) (c : Nat),
+      ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
+      snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      monoNatAuthOwn γm 1 c))
+
+def srvCrashImageK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : IProp GF :=
+  iprop(∃ (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel)
+      (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
+    srvCrashImageAtK γ ρ id dd S σ i A D m M)
+
+/-- **The files lent to the restart crash contract** (§3.3): at every mask `E` containing the slot's name `Nk`,
+the rows `Rows o` (`o`: the backend opened) can be taken, and are put back in the same atomic step, the backend
+never closing again (`o → o'`). In use, `Nk = srvKeepN` and `Rows = srvKeepRF …` (the slot's invariant, opened
+with `notCrashed`); the graceful instance is exclusive ownership under a fresh invariant. -/
+def srvFilesLent (Nk : Namespace) (Rows : Bool → IProp GF) : IProp GF :=
+  iprop(□ ∀ E : CoPset, ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ |={E, E \ ↑Nk}=> ∃ o : Bool, Rows o ∗
+    ∀ o' : Bool, ⌜o = true → o' = true⌝ -∗ Rows o' ={E \ ↑Nk, E}=∗ True)
+
+end keepRows
+
+/-! ### The backend row's open and renamed phases (B4-R R5, 2026-12-05; `notes/etcd-crash-b4r.md` §R5) -/
+
+section openRows
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Fs backend
+
+/-- **The backend row after the crash-mode open's commit point** (the `.bkOpen` phase; B4-R R5, route R): in the
+file's place the open's record (`bkRecAt`, persistent: the handoff invariant from bbolt's commit point, which a crash
+finds, `bkRecAt_crash`) at the image's data `D` with the payload `KB` (the slot's `srvKBW`), the token of its crashed
+side, two later credits for the crash handler (`bkRecAt_crash` opens two invariants whose contents are not timeless:
+they cannot come from the commit's step, so the closed phase of the slot carries them in), and the name `db` with its
+crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). -/
+def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗
+    (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
+      bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
+    £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0))
+
+/-- **The backend row after the `.recover` case's rename** (the `.renamed j` phase; B4-R R5): the old backend file
+`i0` settled at `D` and the snapshot's file `is` settled at `Ds` (both closed: the rename comes after the old
+backend's `Close` and before the snapshot backend's open), the joint names `db`/`<j>.snap.db` (`bkRenNameF`: old pair
+or new pair after a crash), and one payload `KB D Ds` covering both images (a crash leaves `D` or `Ds` under `db`,
+and the payload is read at the one it leaves, as `srvKB_at`). -/
+def bkRenRow (R : Roots) (J i0 is : Fs.Ino) (j : w64) (D Ds : Data) (KB : Data → Data → IProp GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+    onFs (bkRenNameF R J i0 is j) ∗ KB D Ds)
+
+end openRows
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp]

@@ -135,7 +135,7 @@ theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG)
   isplitr
   · ipureintro; exact Htp
   iintro %Herr
-  icases Hres with (%Hno | ⟨%p, %Hp, #Hiwf, #Hok, HA⟩)
+  icases Hres with (⟨%Hno, -⟩ | ⟨%p, %Hp, #Hiwf, #Hok, HA⟩)
   · exfalso; rcases Hno with h | h
     · exact h hopts
     · omega

@@ -150,15 +150,17 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **The crash-mode `Open`'s commit point** (see the file header): the atomic update over the
-settled durable file `i` of `D`, opened and committed at `⊤`, gives the database's names `B`, the file
+settled durable file `i` of `D` (with a frame `X` given back at the commit; at a mask `E` inside
+`⊤ \ ↑N`), opened and committed at `⊤`, gives the database's names `B`, the file
 `p` (its path `path`, crash names `c`) in its crash invariant (`bCsInv`, the crash names registered
 under `B.cn`) idle at its committed state `C` (`openOK`), the writer's share of its `OsMeta` `m` and
 bbolt's share of its bytes `xs`, `C.txid`'s receipt, the core phase's names (`openNames`), the
 client's half of the committed data and the update's `Q`. -/
-theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
+theorem open_commit (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ ↑N) (X : IProp GF)
+    (path : GoString) (i : Ino) (D : Data)
     (Q : BoltName → IProp GF) (hfs : FsNoErr) :
-    AU <{ fileHoldsMDurC (GF := GF) i D }> @ ⊤ \ ↑N, ∅
-      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ }> ⊢
+    AU <{ X ∗ fileHoldsMDurC (GF := GF) i D }> @ E, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ X, COMM Q γ }> ⊢
     |={⊤}=> ∃ (B : BNs) (c : CsN) (C : CommitSt) (m : OsMeta) (xs : List ByteG),
       ⌜c.gc = B.bq ∧ c.N = crashN N ∧ openOK C D m xs ∧ m.maps = ∅ ∧ xs.length = m.size ∧
         8192 ≤ m.size ∧ m.size < 2 ^ 62 ∧ m.size % 4096 = 0 ∧ m.size ≤ 0xFFFFFFFFFFFF ∧
@@ -171,10 +173,11 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
   iintro Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
-  ihave Hacc := fupd_open_closeMask N _ $$ Hacc
+  ihave Hacc := fupd_open_maskE E _ $$ Hacc
   imod Hacc with Hacc
+  imod (fupd_mask_subseteq (closeMask_sub_diff N E hE)) with Hrestore
   try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨Hf, Hucl⟩
+  icases Hacc with ⟨⟨HX, Hf⟩, Hucl⟩
   -- the settled durable file: its facts, its committed state `C`
   unfold fileHoldsMDurC boltImageRcpt
   icases Hf with ⟨%m, %bs, Hm, Hb, %hm, #Hrc⟩
@@ -254,11 +257,12 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
   -- commit
   icases Hucl with ⟨-, Hcommit⟩
   try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-  ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec]
+  ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec HX]
   · isplitr
     · ipureintro; rfl
-    · iexact Hrec
-  imod (fupd_close_closeMask N _) $$ Hc with HQ
+    · iframe Hrec HX
+  imod Hrestore
+  imod (fupd_close_maskE E _) $$ Hc with HQ
   imodintro
   iexists B, c, C, m, bs.map durB
   isplitr

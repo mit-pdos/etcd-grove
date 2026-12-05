@@ -40,7 +40,7 @@ theorem isAuthStoreLeaseLb_off (st : GoInterface) (Pk : mvcc.KBReal → IProp GF
     apply.isAuthStore (GF := GF) st Pk f BT RD .off RW ⊢ isAuthStoreLeaseLb st RD .off n := by
   iintro #H
   iunfold apply.isAuthStore at H
-  icases H with ⟨%ai, %Hai, #HPut, #HRng, -, #HAdm, -, #HEn, #HRev, -⟩
+  icases H with ⟨%ai, %Hai, #HPut, #HRng, -, #HAdm, #HEn, #HRev, -⟩
   iunfold isAuthStoreLeaseLb
   iexists ai
   isplitr

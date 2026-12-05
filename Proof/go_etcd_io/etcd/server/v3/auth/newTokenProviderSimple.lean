@@ -86,7 +86,8 @@ theorem auth.newTokenProviderSimple.wp_proof (h_NewNop : zap.NewNop.spec (GF := 
       imodintro
       iapply HΦ
       iframe #
-      ileft; ipureintro; omega
+      ihave ⟨Hk1, -⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ simpleTokenKeeper
+      ileft; iframe Hk1; ipureintro; omega
   · wp_apply (wp_map_make1 (K := GoString) (V := GoString) go.string go.string) as %mp Hm
     (try wp_auto)
     irename «$r0» => Hp
@@ -133,7 +134,8 @@ theorem auth.newTokenProviderSimple.wp_proof (h_NewNop : zap.NewNop.spec (GF := 
       imodintro
       iapply HΦ
       iframe #
-      ileft; ipureintro; omega
+      ihave ⟨Hk1, -⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ simpleTokenKeeper
+      ileft; iframe Hk1; ipureintro; omega
 
 
 /-- `wp_proof` at the caller's token names (#50 F7 S2, P-A1). -/
@@ -191,7 +193,8 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
       imodintro
       iapply HΦ
       iframe #
-      ileft; ipureintro; omega
+      ihave ⟨Hk1, -⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ simpleTokenKeeper
+      ileft; iframe Hk1; ipureintro; omega
   · wp_apply (wp_map_make1 (K := GoString) (V := GoString) go.string go.string) as %mp Hm
     (try wp_auto)
     irename «$r0» => Hp
@@ -234,7 +237,8 @@ theorem auth.newTokenProviderSimple.wp_proofAt (h_NewNop : zap.NewNop.spec (GF :
       imodintro
       iapply HΦ
       iframe #
-      ileft; ipureintro; omega
+      ihave ⟨Hk1, -⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ simpleTokenKeeper
+      ileft; iframe Hk1; ipureintro; omega
 
 end proof
 
