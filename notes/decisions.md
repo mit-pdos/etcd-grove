@@ -45573,4 +45573,20 @@ premise added, no statement's text changed (`specIRR` is as 2a left it: post `ap
   and the operand of the target's kind (`cmpTU_is`: `compareUnionAt` and the member's non-`nil` pointer).
 - **Abstraction**: `proto.UnmarshalIRR`'s post is the instance's exported decoding state `irrDecSt`; the bridge is
   the apply package's, stated over `irrDecSt` and its own `internalRaftRequestIs`; its proof unfolds the
-  sub-messages' decoding states and `roC`s (all public), as the instance's own freeze proofs do.
+  sub-messages' decoding states and `roC`s (all public), as the instance's own freeze proofs do. *Superseded
+  (laws first, 2026-12-05, pb37-h-irrlaws; coordinator-E #37 7429622152):* the proof now goes through laws of the
+  owning modules only, unfolding none of their definitions. **etcdserverpb** (`PbIrrElim.lean`; `membershippb/PbElim`,
+  `authpb/PbElim`): one shape of elimination law, `<t>DecSt_elim : <t>DecSt l c ⊢ |={E}=> ⌜l ≠ null⌝ ∗ (∃ sc, <size
+  cache> ↦ sc) ∗ ∃ …, <fields ↦□, contents ↦*□> ∗ <sub-messages' own states> ∗ ⌜<empty bytes fields nil>⌝` (the
+  size cache owned, for a client keeping it in an invariant of its own) and `<t>RoC_elim : <t>RoC l c ⊢ ⌜l ≠ null⌝ ∗
+  <its cells' fields>`; `irrDecSt_elim`, `irrUfValid_<f>`, `irrW<F>_C`; authpb's two decoded options/permission as
+  their structs (what the auth store's freeze laws take). The `RoC_elim`s, `irrDecSt_elim` and the projections are
+  generated (pb37-h-irrlaws's scratch `py/gen_roelim.py`, `gen_irr.py`; no generator of this kind lives in `etc/`).
+  **txn, auth, client/v3, apply**: introduction laws beside the definitions, in modules of their own
+  (`txn/RequestsIntro`, `auth/RequestsIntro`, `client/v3/InvCmpIntro`, `apply/InvRequestIntro`): the plain
+  predicates' `<p>_intro : <body> ⊢ <p>` (generated from the definitions, `py/gen_intro.py`), `putRequestIs_alloc`,
+  `requestOpIsW_{get,put,delete,txn}_intro`, `requestOpsIsW_{nil,cons}_intro`, `comparesIs_of_sepL2`,
+  `compareUnionAt_{nil,value,version,create,mod,lease}`, `roleGrantPermissionReqIs_{none,some}_intro`,
+  `userOptsUfOk_some`, `optReqIs_{none,some}_intro`; the model's equations in `apply/IrrModelEqs` (`irrOfC_<field>`,
+  `rangeOfC_eq`, `cmpOfC`'s projections, the cases of `txnOfC`/`reqOpOfC`/`reqOpCOk`/`cmpNumOf`/…, `irrRepr`'s
+  conjuncts). No definition, statement or trusted text changed.
