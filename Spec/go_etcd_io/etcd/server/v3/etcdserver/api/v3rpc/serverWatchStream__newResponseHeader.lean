@@ -5,6 +5,7 @@ vocabulary is `v3rpc/InvWatchStream.lean` and `v3rpc/InvWatch.lean`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
 
 @[expose] public section
 
@@ -28,8 +29,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- **`sws.newResponseHeader(rev)`**: a fresh header (read-only) with the server's cluster and
-member ids, the revision `rev`, some term and leader. -/
+/-- **`sws.newResponseHeader(rev)`**: a fresh header, frozen (`EtcdPb.hdrRoC`: protobuf's read-only
+message, no unknown fields), with the server's cluster and member ids, the revision `rev`, some term and
+leader (#81 S-B for Watch, L3: what the reply's producer law `pbWatchResponse_send_intro` takes). -/
 abbrev v3rpc.serverWatchStream.newResponseHeader.spec : Prop :=
   ∀ (sws : Loc) (r : v3rpc.WRun GF) (Up : Nat → v3rpc.WatchReqM → IProp GF)
     (Dn : Nat → v3rpc.WatchRespM → IProp GF) (st : GoInterface) (ci : GoInterfaceOk) (tok : Option GoString)
@@ -38,7 +40,8 @@ abbrev v3rpc.serverWatchStream.newResponseHeader.spec : Prop :=
       v3rpc.swsIs sws r Up Dn st ci tok cd }}
     (App (Val (sws @!! go.GoType.PointerType v3rpc.serverWatchStream.ty @!! go!"newResponseHeader"))
       (Val #rev))
-  {{ (h : Loc), RET #h; ∃ t l : w64, hdrFull h ⟨r.srv.cid, r.srv.mid, rev, t, l⟩ }}
+  {{ (h : Loc), RET #h; ∃ (t l : w64) (c : EtcdPb.HdrC), EtcdPb.hdrRoC h c ∗
+      ⌜c.uf = [] ∧ v3rpc.watchHdrToM c = ⟨r.srv.cid, r.srv.mid, rev, t, l⟩⌝ }}
 
 end spec
 

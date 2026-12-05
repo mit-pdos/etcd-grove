@@ -8,5 +8,4 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/server/v3/etcdserver/read/(Link|Results)\.lean$
 axiom context.WithValue.wp_proof
-opaque apply.irrDecodeRest
 opaque trace.otelSpan

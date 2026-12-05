@@ -45,7 +45,8 @@ abbrev membership.ConfigChangeContext.JSONModelUnmarshal.spec : Prop :=
         v'.Member'.RaftAttributes'.PeerURLs' ↦* r.m.peerURLs ∗
         v'.Member'.Attributes'.ClientURLs' ↦* r.m.clientURLs ∗
         ⌜v'.Member'.ID' = r.m.id ∧ v'.Member'.RaftAttributes'.IsLearner' = r.m.isLearner ∧
-          v'.Member'.Attributes'.Name' = r.m.name ∧ v'.IsPromote' = r.promote⌝ }}
+          v'.Member'.Attributes'.Name' = r.m.name ∧ v'.IsPromote' = r.promote ∧
+          (r.m.peerNil = true ↔ v'.Member'.RaftAttributes'.PeerURLs' = slice.nil)⌝ }}
 
 end spec
 

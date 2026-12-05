@@ -292,3 +292,76 @@ wraps below 9: the model's documented `max >= 9`); `Valid`'s first conjunct is o
   memDecPost' p st ∗ ⌜(err = nil) ↔ e = false⌝`, where `memDecPost'` adds the URL lists' nil-ness
   (`st.peerNil → PeerURLs = nil`, B3 option (b)). Callers: `UnmarshalMemberPtrPtr` (premise `memDecode … = some mm`
   implies the new premise and `e = false` via `memDecodeT_of_memDecode`), `member_elemOk`.
+
+## Status (json-member2, 2026-12-04, branch `json-member2/2026-12-04`)
+
+The total `membership.Member.JSONModelUnmarshal` spec is proved (ledger 2026-12-04, "the total
+`Member.JSONModelUnmarshal` spec, the stuck case a premise"). The owner ruled that the model's one stuck
+case, `jdec_S_string` on a non-empty array into a non-nil slice (a repeated `peerURLs`/`clientURLs` key,
+exact or case-folded), is a premise (`memNoStuck`), not a model change.
+
+- `JsonDecMemberT.lean`: the pure decoder. It is fuel-based and transcribes `jdec_Member`,
+  `jdecMember_Member` and `jdec_S_string` over the helpers' pure forms (`jAt`, `jEnd`, `jEmpty`, `jNext`,
+  `jMem`, `jStr`, `jBool`, `jUint`).
+  - `memRunT m0 bs : Option MemSt` (a `MemSt` holds the member, the two URL nil flags and the error flag).
+  - `memDecodeT` adds `memValid` and no error.
+  - `memOwnT`/`memDecPostT` record the URL slices' nil-ness.
+  - `JsonDecMemberTSpecs.lean` restates the helpers' specs at the pure forms.
+- `jsonSetErr.spec` is new.
+- `jdec_S_string.spec` is `.1 ∧ .2`:
+  - `.1` is the old subset triple, which `ConfigChangeContext`'s decoder still uses.
+  - `.2` is total.
+- `jdecMember_Member`/`jdec_Member` are total, over `memMember`/`decMember`.
+- The method's post:
+  - invalid bytes give an error and `*p` untouched;
+  - otherwise `*p` is in `memRunT`'s state, with `err = nil` iff that state's flag is unset.
+- `UnmarshalMemberPtrPtr`:
+  - premises `memDecodeT (memberM0 v) bs = some st` and `isNullB bs = false`;
+  - pre `+ isPkgInit membership`;
+  - post `memDecPostT l st`;
+  - `memberJ`/`member_elemOk` follow it, and `jsonValid_of_memValid` bridges the two validity notions.
+
+Left: `ConfigChangeContext`'s decoder is still on the subset form (`jdec_S_string.1`). B3
+(`notes/recover-proof.md`, "B3 after the total spec") is next.
+
+## The marshal half: a slice of `*T` (M1, 2026-12-04, branch `json-marshal-elems/2026-12-04`)
+
+#85 M1 (coordinator-E 7426660907): `Marshal`/`Encode` of a `[]*T` whose `*T` has jsongen's
+`JSONModelMarshalPtr`, for etcd's `json.NewEncoder(w).Encode(cluster.Members())`.
+
+- Go (`model.go`): `marshalElems(v) (ok, b, err)`, tried by `marshalAny` after the per-type methods and
+  before the codec. No route (`false`) for a nil `v`, a `v` with `MarshalJSON`/`MarshalText`, a type whose
+  kind is not slice, an element kind not pointer, or an element pointer without `JSONModelMarshalPtr`
+  (decided by `reflect.Zero(et).Interface()` asserted to `modelMarshalerPtr`). On the route: `null` for a
+  nil slice, else `[`, the elements joined by `,`, `]`; a nil element `null` without a call; an element's
+  error returned with `ok`. Test: `models/internal/jsonpkgtest/dispatch_marshal_elems_test.go` (golden from
+  the real build), `jsonstreamtest/run.sh`. Review: `notes/axiom-review/json-marshal-elems.md`.
+- Lean:
+  - `Registry.lean`: `MarshalElemsNone` (the no-route shapes: kind not slice; a slice of a non-pointer kind; a
+    slice of a `*E` without the method), `marshalElemsNone`, `marshalElemsAt` (the route's contract at `J`, as
+    `marshalAt` of a method); `marshalVia`'s last case is their disjunction (codec, or slice route).
+  - `MarshalElemsDefs.lean`: `nullBytes`, `arrBytes`, `sliceBytes s bss`, an element's contract `elemEnc`
+    (its method, persistent, with a resource `R` lent and given back) and `elemPre` (`null`, or `elemEnc ∗ R`);
+    the loop's byte lemma `arrPrefix_succ`.
+  - `Spec/.../Codec/marshalElems.lean`, `Proof/.../Codec/marshalElems.lean`: `.1` no route for
+    `marshalElemsNone v` (returns `false` having done nothing), `.2` an unnamed `[]*T` (elements' pointers
+    borrowed at `dq`, each `elemPre`): `sliceBytes`. Over Perennial's reflect model (`TypeOf`, `Kind`, `Elem`,
+    `Zero`, `Interface`, `ValueOf`, `IsNil`, `Len`, `Index`).
+  - `SliceMarshal.lean`: `marshalElemsAt_slice`, the caller's bridge from `J.enc` at the slice to
+    `marshalElemsAt`.
+  - `marshalAny.wp_proof` takes `wp_marshalElems`; `marshalAny.wp`, `Marshal.wp` take `[HasExt reflectExt]`
+    (`Results.lean`; the server's Link regenerated).
+- After the review (`notes/axiom-review/json-marshal-elems.md`): `textAppender` guarded (CX2); an element
+  nesting `maxNesting` (10000) deep is stuck (CX1: `nesting`, a copy of `jsoncodec.Nesting`, proved over
+  `nestRun`; `elemPre` asks `elemShallow`); `MarshalJSONTo` excluded by statement (CX3); CX4
+  (`SetEscapeHTML(false)` ignored by every marshal route) open, on #85.
+- Not covered: a named slice type or named element pointer type (the reflect model's `Interface` covers an
+  unnamed pointer only), `[]T` of values, arrays. Their values still take the codec route only if a caller
+  proves `marshalElemsNone`, which states the shapes it covers.
+
+## `SetEscapeHTML(false)` not modelled (CX4, 2026-12-05, branch `json-escapehtml/2026-12-05`)
+
+`Encoder.Encode` is stuck when the encoder's HTML escaping is off (`v2_stream.go`): every route escapes `<`, `>`,
+`&`, where Go with `SetEscapeHTML(false)` does not. `encOkModel` (`EncoderModel.lean`) asks `escapeHTML' = true`,
+which `NewEncoder` gives. Test: `models/internal/jsonpkgtest`'s `TestEncodeEscapeHTMLOff`. Review:
+`notes/axiom-review/json-marshal-elems.md`, CX4.

@@ -104,6 +104,8 @@ theorem txn.executeRange.wp_proof
       exact ⟨⟨by rw [hrevo]; exact Hcmp.1, by rw [hrevo]; exact Hcmp.2, rfl⟩, rfl⟩
     isplitl []
     · iunfold txn.rangeHdr; iintro %h; cases h
+    isplitl []
+    · iunfold txn.rangeRtIf; ileft; ipureintro; intro h; cases h
     · ipureintro; intro _; exact Or.inr (Or.inr (by rw [hrevo]; exact Hcmp.2))
   iunfold mvcc.rangeOutcome at Hout
   icases Hout with (⟨%Hfut, ⟨%ef, #Hef, %Herr⟩, Hrr⟩ | ⟨%Hle, %Hflags, %Hrrnull, #Herrf⟩ | ⟨%Hle, %Herr, Hres⟩)
@@ -120,6 +122,8 @@ theorem txn.executeRange.wp_proof
       exact ⟨⟨by rw [hrevo]; exact Hfut, rfl⟩, rfl⟩
     isplitl []
     · iunfold txn.rangeHdr; iintro %h; cases h
+    isplitl []
+    · iunfold txn.rangeRtIf; ileft; ipureintro; intro h; cases h
     · ipureintro; intro _; exact Or.inr (Or.inl (by rw [hrevo]; exact Hfut))
   · simp only at Hle Hflags
     subst Hrrnull
@@ -139,6 +143,8 @@ theorem txn.executeRange.wp_proof
           rfl, by rw [hrevo]; exact Hcle Hle⟩
       isplitl []
       · iunfold txn.rangeHdr; iintro %h; cases h
+      isplitl []
+      · iunfold txn.rangeRtIf; ileft; ipureintro; intro h; cases h
       · ipureintro; intro hnd; exact absurd rfl (Hrn (Htd hnd))
   · simp only at Hle
     subst Herr
@@ -233,7 +239,7 @@ theorem txn.executeRange.wp_proof
     · ipureintro; exact ⟨Hpre.2, hsmall⟩
     wp_apply (hStep t te _ slice.nil) $$ [Htrc] as Htrc
     · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
-    wp_apply (hAsm rr r o rev cnt vs') $$ [$Hrr $Hr] as %resp ⟨#Hresp, Hhdr⟩
+    wp_apply (hAsm rr r o rev cnt vs') $$ [$Hrr $Hr] as %resp ⟨#Hresp, Hhdr, #Hrt⟩
     wp_apply (hStep t te _ slice.nil) $$ [Htrc] as Htrc
     · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
     iapply HΦ
@@ -252,6 +258,8 @@ theorem txn.executeRange.wp_proof
     · iunfold txn.rangeHdr
       iintro -
       iexact Hhdr
+    isplitl []
+    · iunfold txn.rangeRtIf; iright; iexact Hrt
     · ipureintro; intro _; exact Or.inl rfl
 
 

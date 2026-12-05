@@ -197,8 +197,8 @@ theorem pbDelRangeReqC_ownedOk
     pbDelRangeReqO_ownCFresh, pbDelRangeReqO_anyC, pbEncC_pbDelRangeReqC]
   dsimp only [pbDelRangeReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : DelRangeReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : DelRangeReqC) E; exact pbOwned_dec_of_ent (delRangeReqDecC_own l c) E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.DeleteRangeRequest) : IProp GF) ⊢ delRangeReqAny l

@@ -63,7 +63,6 @@ axiom WithRequireLeader.wp_proof
 axiom addrClaim
 axiom addrUnclaimed
 axiom apimeta.GetItemsPtr.wp_proof
-axiom apply.memberEnc_id_learner
 axiom appslisters.wp_Errorf_labelArgs
 axiom appsv1.DaemonSet.DeepCopyObject.wp_proof
 axiom appsv1.Resource.wp_proof
@@ -87,7 +86,6 @@ axiom bridge.bridge.Unblackhole.wp_proof
 axiom bridge.bridgeAt
 axiom cache.wp_Errorf_setArgs
 axiom cmp.Diff.wp_proof_eventRefs
-axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
@@ -99,7 +97,6 @@ axiom dataDirAbsent
 axiom dataDirFresh
 axiom dataDirsApart
 axiom encoding.json.Marshal.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom etcd_dist.NewPeerHandler_dist.wp_proof
 axiom etcd_dist.RequestProgress_dist.wp_proof
 axiom etcd_dist.Serve_dist.wp_proof
@@ -144,6 +141,7 @@ axiom grpc_prometheus.NewServerMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
+axiom http.ClientGet_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
@@ -182,11 +180,7 @@ axiom labels.LabelSelectorAsSelector.wp_proof
 axiom labels.reqsValid
 axiom lease.Lease.expired.wp_proof
 axiom leasehttp.RenewHTTP.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
-axiom membership.clusterImageOk_restModel.wp_proof
-axiom membership.membersOfBk_empty
-axiom membership.membersOf_decode
 axiom meta.SetList.wp_proof_objList
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
@@ -233,7 +227,6 @@ axiom pbStringValueST_reqReg
 axiom pbStringValueT_reqReg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom pbutil.MustUnmarshalMessage.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
 axiom promSrvMetrics
@@ -282,8 +275,6 @@ axiom reflect.Value.Len.wp_proof
 axiom reflect.Value.Set.wp_proof
 axiom reflect.Zero.wp_proof
 axiom reflect.rtype.String.wp_proof
-axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
-axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
@@ -312,7 +303,6 @@ axiom txn.WarnOfExpensiveRequest.wp_proof
 axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
 axiom utilruntime.HandleCrashWithLogger.wp_proof
-axiom v3alarm.NewAlarmStore.wp_proof
 axiom v3rpc.codec_proto
 axiom v3rpc.ctxCauseOk_cancellable
 axiom v3rpc.logUnaryRequestStats.wp_proof
@@ -334,8 +324,6 @@ opaque Perennial.net.http.godebugHttpmuxgo121
 opaque Perennial.raxos.msg.clientMI
 opaque Perennial.raxos.msg.replicaMI
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
-opaque apply.memberEnc
 opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
@@ -348,6 +336,7 @@ opaque grpcRepModelOf
 opaque grpcRepliesFit
 opaque grpcReqModelOf
 opaque grpcSrvPI
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP
@@ -370,7 +359,6 @@ opaque k8sfeature.featureOnRaw
 opaque kmetrics.vecLabels
 opaque lease.leasesNoExpiry
 opaque leasePeersOk
-opaque membership.membersOf
 opaque membership.peerURLsOk
 opaque metrics.latencyTrackerOk
 opaque mvcc.kvEncode

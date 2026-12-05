@@ -134,7 +134,7 @@ def applyResR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryMode
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗
     epCsAt C.ρ.raft (ghostOf rp A) cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
-    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
+    srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw x sa ∗
     srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM K.isOn B.E C.γr rp A ∗ srvApRes C.s C.γr (ghostOf rp A) ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
@@ -316,8 +316,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   · rw [e1, e2]; iExactEq Hracc; rw [ha00]
   ihave #HWc' : iprop(srvWTPool B.E C.wt) $$ []
   · rw [srvWTPool_beSucc HB]; iexact HWc
-  ihave Hbr : iprop(srvBemuReaderAt C.s B.E.γbe) $$ [Hbr]
-  · rw [beSucc_γbe HB]; iexact Hbr
+  ihave Hbr : iprop(srvBemuReaderAt C.s B.E.γbe B.E.γlv) $$ [Hbr]
+  · rw [beSucc_γbe HB, beSucc_γlv HB]; iexact Hbr
   have hlenCursor : (rnLogOf γn (A ++ ce)).length = (A ++ ce).length := by simp [rnLogOf, hprefix]
   imod mono_nat_own_update (rnLogOf γn (A ++ ce)).length (by rw [hlenCursor, List.length_append]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
@@ -400,8 +400,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   · iapply (show srvApRes (GF := GF) C.s C.γr (ghostOf rp (A ++ unapplied ai ce)) ⊢
       srvApRes C.s C.γr (ghostOf rp (A ++ ce))
       from by rw [hun]) $$ HAR
-  ihave Hbr : iprop(srvBemuReaderAt C.s C.E.γbe) $$ [Hbr]
-  · rw [← beSucc_γbe HB]; iexact Hbr
+  ihave Hbr : iprop(srvBemuReaderAt C.s C.E.γbe C.E.γlv) $$ [Hbr]
+  · rw [← beSucc_γbe HB, ← beSucc_γlv HB]; iexact Hbr
   iunfold applyResR
   rw [hw]
   iexists ⟨γ', TM', E', b'⟩, st', ai', at'', a', t', cs', x', sa', g'
@@ -654,8 +654,8 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   -- the job's resources at the current backend `B`
   ihave #HWc' : iprop(srvWTPool B.E C.wt) $$ []
   · rw [srvWTPool_beSucc HB]; iexact HWc
-  ihave Hbr : iprop(srvBemuReaderAt C.s B.E.γbe) $$ [Hbr]
-  · rw [beSucc_γbe HB]; iexact Hbr
+  ihave Hbr : iprop(srvBemuReaderAt C.s B.E.γbe B.E.γlv) $$ [Hbr]
+  · rw [beSucc_γbe HB, beSucc_γlv HB]; iexact Hbr
   ihave #Hmeta' : srvMetaSnap C.γr.raft.raft.cl B.γ $$ []
   · have hms : srvMetaSnap (GF := GF) C.γr.raft.raft.cl B.γ = srvMetaSnap C.γr.raft.raft.cl C.γ := by
       rw [HB.1]; exact srvMetaSnap_withPh _ _ _
@@ -762,8 +762,8 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   iapply HΦ
   iunfold schedule.schedRunning
   iframe Hrt0 Htok
-  ihave Hbr : iprop(srvBemuReaderAt C.s C.E.γbe) $$ [Hbr]
-  · rw [← beSucc_γbe HB]; iexact Hbr
+  ihave Hbr : iprop(srvBemuReaderAt C.s C.E.γbe C.E.γlv) $$ [Hbr]
+  · rw [← beSucc_γbe HB, ← beSucc_γlv HB]; iexact Hbr
   iunfold applyResR
   iexists ⟨γ', TM', E', b'⟩, st', sv.Metadata'.Index', sv.Metadata'.Term', a, t, cs', x',
     kvAuth C.γr.kv A'', sv.Metadata'.Index'

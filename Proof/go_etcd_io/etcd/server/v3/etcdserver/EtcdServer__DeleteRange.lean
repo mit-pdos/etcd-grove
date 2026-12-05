@@ -177,7 +177,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ihave %Hap := apply.deleteAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.deleteAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr⟩
+      icases Hpo with ⟨Hpo, Hhdr, -⟩
       wp_auto_lc 1
       -- the delete's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
@@ -261,7 +261,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ihave %Hap := apply.deleteAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.deleteAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr⟩
+      icases Hpo with ⟨Hpo, Hhdr, -⟩
       wp_auto_lc 1
       -- the delete's result, with its token
       rw [Hrq] at Hmo

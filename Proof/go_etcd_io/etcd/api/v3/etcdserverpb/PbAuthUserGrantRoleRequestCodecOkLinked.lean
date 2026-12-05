@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRequest__PbModelReset
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserGrantRoleRequestMarshalFailOk
 
 @[expose] public section
 
@@ -78,11 +79,22 @@ theorem pbAuthUserGrantRoleReqC_ownedOk_linked : PbOwnedOk (pbAuthUserGrantRoleR
     AuthUserGrantRoleRequest.PbModelIsInit.wp_proof AuthUserGrantRoleRequest.PbModelIsNil.wp_proof AuthUserGrantRoleRequest.wp_PbModelUnmarshal
     AuthUserGrantRoleRequest.PbModelReset.wp_proof
 
+theorem AuthUserGrantRoleRequest.wp_PbModelAppendFail : AuthUserGrantRoleRequest.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  AuthUserGrantRoleRequest.PbModelAppend.wp_proofFail models_lab.pbcodec.AppendTag.wp
+    models_lab.pbcodec.AppendString.wp models_lab.pbcodec.ValidString.wp
+
+/-- **`etcdserverpb.AuthUserGrantRoleRequest`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbAuthUserGrantRoleReqC_marshalFailOk_linked : PbMarshalFailOk (pbAuthUserGrantRoleReqC (GF := GF)) pbAuthUserGrantRoleReqO :=
+  pbAuthUserGrantRoleReqC_marshalFailOk AuthUserGrantRoleRequest.wp_PbModelSize AuthUserGrantRoleRequest.wp_PbModelAppendFail
+    AuthUserGrantRoleRequest.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserGrantRoleReqC_codecOk_linked
 #print axioms pbAuthUserGrantRoleReqC_ownedOk_linked
+#print axioms pbAuthUserGrantRoleReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

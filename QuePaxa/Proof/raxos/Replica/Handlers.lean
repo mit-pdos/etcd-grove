@@ -42,23 +42,26 @@ theorem wp_GRPCConnection_ESP (γ : QNames) (k : Nat) (gc re lin : Loc) (m : PM)
     (ctx : GoInterface) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗
         gc.[GRPCConnection, go!"Recorder"] ↦□ re ∗ isRecorder γ k re ∗
-        repPM lin .discard m ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
+        repPMF lin .discard m ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
       (App (App (Val (gc @!! go.GoType.PointerType GRPCConnection.ty @!! go!"ESP")) (Val #ctx))
         (Val #lin))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); ⌜err = interface.nil⌝ ∗
-        ∃ rr, repRR resp .discard rr ∗ espReply γ k m rr }} := by
+        ∃ rr, (pbRecorderResponseT (GF := GF)).send resp rr ∗ espReply γ k m rr }} := by
   wp_start as ⟨#Hgc, #Hre, #Hreq, %Hok, #Hfacts⟩
   wp_auto
-  wp_apply wp_HandleESP γ k re lin m $$ [$Hre $Hreq $Hfacts] as %resp ⟨%rr, #Hrr, Hrep⟩
+  wp_apply wp_HandleESP γ k re lin m $$ [$Hre $Hreq $Hfacts] as %resp Hpost
   · ipureintro; exact Hok
-  ihave %Hnn : ⌜resp ≠ null⌝ $$ []
-  · iunfold repRR at Hrr; icases Hrr with ⟨%x, Hx, -⟩; iapply ptRR_not_null _ _ _ $$ Hx
+  icases Hpost with ⟨%rr, %Hnn, Hrr, Hrep⟩
   wp_if_destruct
   · exact absurd rfl Hnn
   iapply HΦ
   isplitr
   · ipureintro; rfl
-  iexists rr; iframe #; iframe
+  iexists rr
+  iframe Hrep
+  -- `wp_apply` unfolds the model's `send` in the spec's post; so does this (whatever the model's text)
+  simp only [pbRecorderResponseT]
+  iexact Hrr
 
 end proof
 

@@ -78,15 +78,16 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
       irrAuthenticate, apply.irrEmpty], rfl⟩
 
 /-- **An `Authenticate`'s answer, read out of `raftRequest`'s success** (with auth on at `γa`):
-an `*AuthenticateResponse` `rp` whose token was issued to the request's user. -/
+an `*AuthenticateResponse` `rp`, frozen (`EtcdPb.authenticateRespRoC`, no unknown fields; #81 R-W D10),
+whose token was issued to the request's user. -/
 theorem appliedOkM_authn (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames)
     (hγa : E.authMode = .on γa) (rq' : apply.IRRModel) (F : mvcc.Log) (resp : GoInterface)
     (L : List EntryModel) (hk : apply.dispatchKind rq' = .authenticate) :
     appliedOkM true E ρ rq' F resp L ⊢
-      ∃ (am : apply.AuthenticateModel) (rp : Loc) (v : etcdserverpb.AuthenticateResponse),
+      ∃ (am : apply.AuthenticateModel) (rp : Loc) (c : EtcdPb.AuthenticateRespC),
         ⌜rq'.authenticate = some am ∧
           resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-        rp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' am.name := by
+        EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token am.name := by
   unfold appliedOkM authnAnsM
   simp only [hγa]
   iintro H
@@ -101,7 +102,8 @@ theorem appliedOkM_authn (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNam
 
 /-- **One round of `Authenticate`'s proposal** (`raftRequest.spec` with auth on, on `irrAuthenticate`):
 the run's slots back, the error one the gRPC layer can take, and on `nil` an
-`*AuthenticateResponse` whose token was issued to `name`. -/
+`*AuthenticateResponse`, frozen (`EtcdPb.authenticateRespRoC`, no unknown fields; #81 R-W D10), whose token
+was issued to `name`. -/
 theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (p : Loc) (name pre : GoString)
@@ -116,9 +118,9 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
         (Val #(GoInterface.ok ctx))) (Val #p))
     {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
         applyErrIs err ∗
-        ((⌜err = GoInterface.nil⌝ ∗ ∃ (rp : Loc) (v : etcdserverpb.AuthenticateResponse),
+        ((⌜err = GoInterface.nil⌝ ∗ ∃ (rp : Loc) (c : EtcdPb.AuthenticateRespC),
             ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
-            rp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name) ∨
+            EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
          ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝) }} := by
   iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
   -- (perheap C1a) some token of the context (`libCtxOk`'s incoming part): `Authenticate` reads none

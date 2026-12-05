@@ -224,8 +224,8 @@ theorem pbQpPmC_ownedOk
     pbQpPmO_ownCFresh, pbQpPmO_anyC, pbEncC_pbQpPmC]
   try dsimp only [pbQpPmO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpPmC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpPmC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.ProposerMessage) : IProp GF) ⊢ qpPmAny l

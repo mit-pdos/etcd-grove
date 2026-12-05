@@ -195,8 +195,8 @@ theorem pbMoveLeaderReqC_ownedOk
     pbMoveLeaderReqO_ownCFresh, pbMoveLeaderReqO_anyC, pbEncC_pbMoveLeaderReqC]
   dsimp only [pbMoveLeaderReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MoveLeaderReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MoveLeaderReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MoveLeaderRequest) : IProp GF) ⊢ moveLeaderReqAny l

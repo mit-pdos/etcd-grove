@@ -201,7 +201,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        rnWalTokA γw (srvRAddr s) q ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
-       srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
+       srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
        -- the apply thread's token, given back
        threadTok ∗
        -- (premise-fixes-6, until then the pure premise `cfg.Logger' ≠ null`) the configuration's
@@ -250,6 +250,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        membership.isRaftCluster cl ∗
        -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
        (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
+       -- (recover-proof, 2026-12-04, coordinator-E #50 7424945860) the cluster id, read-only (`Recover`'s
+       -- member loop logs it): the apply thread's (`srvApRes`'s `rcCidAddr`)
+       (∃ cid : w64, membership.clusterCid cl cid) ∗
        rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
        trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗

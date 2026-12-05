@@ -74,25 +74,6 @@ theorem lines_eq (ms : List Msg) : lines ms = VsrJson.linesL ms := by
 theorem lines_append (a b : List Msg) : lines (a ++ b) = lines a ++ lines b := by
   simp [lines]
 
-/-- A reader's view: if `R` was read from a stream with protocol `protoOf γ` and `R` starts with
-the lines of `ms`, those messages are valid (the encodings frame: a line is never a prefix of
-another, so the lines of a prefix are the stream's first messages). -/
-theorem protoOf_lines (γ : Names) (cid : Nat) (ext R : List w8) (ms : List Msg)
-    (hR : R <+: ext) (hms : lines ms <+: R) :
-    □ protoOf (GF := GF) γ cid ext ⊢ ⌜∀ m ∈ ms, PlainMsg m ∧ MsgBound m ∧ (line m).length < 2 ^ 60⌝ ∗
-      [∗list] m ∈ ms, fact γ (.msg m) := by
-  iintro #H
-  unfold protoOf
-  icases H with ⟨%ms', %hext, %hpl, #Hf⟩
-  have hl : lines ms <+: lines ms' := hms.trans (hR.trans hext)
-  rw [lines_eq, lines_eq] at hl
-  obtain ⟨t, rfl⟩ := VsrJson.lines_prefix ms ms' (fun m hm => (hpl m hm).1) hl
-  ihave Hf2 := (BigSepL.bigSepL_append (PROP := IProp GF)).1 $$ Hf
-  icases Hf2 with ⟨#H1, -⟩
-  isplitr
-  · ipureintro; exact fun m hm => hpl m (List.mem_append_left _ hm)
-  · iexact H1
-
 /-- A reader's view of what may come next: if `R` was read from a stream with protocol
 `protoOf γ` and `R` is the lines of `ms` followed by a non-empty `rest`, then `rest` starts a
 line of a valid message with plain strings, its numbers in `uint64`, its line below 2^60 bytes

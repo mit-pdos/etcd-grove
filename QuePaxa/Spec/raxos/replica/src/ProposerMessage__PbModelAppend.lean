@@ -6,6 +6,10 @@ level's fields at any fraction and its frozen sub-messages, so that it serves a 
 message alike. The result must fit an `int` (`bs.length + qpPmSize c < 2^48`), and the content must marshal
 (`qpPmMarshals`: the `Proposal`'s `PbModelAppend` takes its own `qpPmPropMarshals`, each `DecidedSlot`'s its
 strings' UTF-8; else one of them returns an error, which is returned). Lean-first.
+
+`specFail` (#37, `PbMarshalFailOk`, 2026-12-05): the same call at any content: the method returns `nil`
+only if the content marshals (`qpPmMarshals`: its `P`'s and every slot's strings valid UTF-8; a sub-message's failing append returns its error, as a failing check
+does); the fields and the buffer come back, and `b`'s array (`sliceKeep`).
 -/
 module
 
@@ -49,6 +53,31 @@ abbrev QpxProposerMessage.PbModelAppend.spec : Prop :=
       l.[raxos.replica.src.ProposerMessage, go!"DecidedSlots"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
       l.[raxos.replica.src.ProposerMessage, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
       b' ↦* (bs ++ qpPmEnc c) ∗ ownSliceCap w8 b' (DFrac.own 1) ∗ sliceKeep w8 b b' }}
+
+/-- See the file header (`specFail`). -/
+abbrev QpxProposerMessage.PbModelAppend.specFail : Prop :=
+  ∀ (l : Loc) (dq ds du : DFrac) (pk : Loc) (ss : GoSlice) (ps : List Loc) (us : GoSlice) (c : QpPmC)
+    (b : GoSlice) (bs : List w8) (cached : Bool),
+  l ≠ null → bs.length + qpPmSize c < 2 ^ 48 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗
+      l.[raxos.replica.src.ProposerMessage, go!"Sender"] ↦{dq} c.sender ∗
+      l.[raxos.replica.src.ProposerMessage, go!"Index"] ↦{dq} c.index ∗
+      l.[raxos.replica.src.ProposerMessage, go!"P"] ↦{dq} pk ∗ l.[raxos.replica.src.ProposerMessage, go!"S"] ↦{dq} c.s ∗
+      l.[raxos.replica.src.ProposerMessage, go!"DecidedSlots"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      optQpPmProp pk c.p ∗ ([∗list] p;k ∈ ps;c.slots, qpPmSlotRoC p k) ∗
+      (if cached then qpPmSubFresh pk ps c else True) ∗
+      l.[raxos.replica.src.ProposerMessage, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      b ↦* bs ∗ ownSliceCap w8 b (DFrac.own 1) }}
+    (App (App (Val (l @!! go.GoType.PointerType raxos.replica.src.ProposerMessage.ty @!! go!"PbModelAppend"))
+      (Val #b)) (Val #cached))
+  {{ (b' : GoSlice) (err : GoInterface), RET (PairV #b' #err);
+      l.[raxos.replica.src.ProposerMessage, go!"Sender"] ↦{dq} c.sender ∗
+      l.[raxos.replica.src.ProposerMessage, go!"Index"] ↦{dq} c.index ∗
+      l.[raxos.replica.src.ProposerMessage, go!"P"] ↦{dq} pk ∗ l.[raxos.replica.src.ProposerMessage, go!"S"] ↦{dq} c.s ∗
+      l.[raxos.replica.src.ProposerMessage, go!"DecidedSlots"] ↦{dq} ss ∗ ss ↦*{ds} ps ∗
+      l.[raxos.replica.src.ProposerMessage, go!"unknownFields"] ↦{dq} us ∗ us ↦*{du} c.uf ∗
+      (∃ (bs' : List w8), b' ↦* bs' ∗ ownSliceCap w8 b' (DFrac.own 1)) ∗ sliceKeep w8 b b' ∗
+      ⌜err = GoInterface.nil → qpPmMarshals c⌝ }}
 
 end spec
 

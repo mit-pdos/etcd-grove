@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.authClient__RoleAdd
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__RoleAdd
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -33,10 +34,8 @@ theorem authClient.RoleAdd.wp_proof
   iunfold authObjAtC at Hapi
   icases Hapi with ⟨%rac, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
-  ihave Hsend : (pbAuthRoleAddRequest (GF := GF)).send «$a1_ptr» name $$ [«$a1»]
-  · simp only [pbAuthRoleAddRequest]
-    iexists _
-    iframe «$a1»
+  imod pbAuthRoleAddRequest_send_intro (GF := GF) «$a1_ptr» _ name $$ [«$a1»] with Hsend
+  · iframe «$a1»
     ipureintro; exact ⟨rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩

@@ -22,6 +22,7 @@ public import QuePaxa.Proof.raxos.replica.src.RecorderResponse__PbModelUnmarshal
 public import QuePaxa.Proof.raxos.replica.src.RecorderResponse__PbModelMergeFrom
 public import QuePaxa.Proof.raxos.replica.src.RecorderResponse__PbModelClone
 public import QuePaxa.Proof.raxos.replica.src.RecorderResponse__PbModelReset
+public import QuePaxa.Proof.raxos.replica.src.PbRecorderResponseMarshalFailOk
 
 @[expose] public section
 
@@ -82,11 +83,23 @@ theorem pbQpRrC_ownedOk_linked : PbOwnedOk (pbQpRrC (GF := GF)) pbQpRrO :=
     QpxRecorderResponse.PbModelIsInit.wp_proof QpxRecorderResponse.PbModelIsNil.wp_proof
     QpxRecorderResponse.wp_PbModelUnmarshal QpxRecorderResponse.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem QpxRecorderResponse.wp_PbModelAppendFail : QpxRecorderResponse.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  QpxRecorderResponse.PbModelAppend.wp_proofFail AppendTag.wp AppendVarint.wp EncodeBool.wp
+    QpxRecorderResponse_Proposal.wp_PbModelSize QpxRecorderResponse_Proposal.wp_PbModelAppend QpxRecorderResponse_Proposal.wp_PbModelAppendFail
+
+/-- **`raxos.replica.src.RecorderResponse`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbQpRrC_marshalFailOk_linked : PbMarshalFailOk (pbQpRrC (GF := GF)) pbQpRrO :=
+  pbQpRrC_marshalFailOk QpxRecorderResponse.wp_PbModelSize QpxRecorderResponse.wp_PbModelAppendFail
+    QpxRecorderResponse.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpRrC_codecOk_linked
 #print axioms pbQpRrC_ownedOk_linked
+#print axioms pbQpRrC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

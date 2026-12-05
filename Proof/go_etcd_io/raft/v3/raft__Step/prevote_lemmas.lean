@@ -228,7 +228,7 @@ theorem candidateStepResult_prevoteresp (c : CfgM) {scfg : CSLists} {c' : CfgM} 
     exact ⟨stepC_prevoteRespResult c id s _ _ won lost peers pvs Hp Hin (Hnw Hp)
       (fun Hwon => (Hw Hwon).2), fun Adm dec g hc hd => ⟨g.cidx, .inl rfl,
         stepR_prevoteRespResult c id s _ _ won lost peers pvs Hp Hin (Hnw Hp)
-          (fun Hwon => (Hw Hwon).2) g hc (hd.2.1 Hp)⟩⟩
+          (fun Hwon => (Hw Hwon).2) g (BootFol.cfg_of hc (by rw [Hp]; decide)) (hd.2.1 Hp)⟩⟩
   · simp only [Hp, ↓reduceIte] at Hres
     subst Hres
     exact ⟨Hwf, StepCD.frame (.refl _) (RFrame.refl _), RespStep.refl _ _,

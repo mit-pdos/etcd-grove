@@ -60,7 +60,7 @@ theorem commitOkOn_plain (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀
     commitOkOn lm c₀ ch s₀ L e := by
   refine ⟨fun _ _ rq' h => ?_, fun _ _ rq' h => ?_⟩
   · rw [hed, hdec] at h; cases h
-    exact Or.inl (Or.inl (plainReqL_of_plainReq lm rq hp))
+    exact Or.inl (Or.inl (Or.inl (plainReqL_of_plainReq lm rq hp)))
   · rw [hed, hdec] at h
     cases h
     intro _ ha
@@ -104,9 +104,9 @@ theorem commitOkOn_L (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : O
   refine ⟨fun _ _ rq' h => ?_, fun _ _ rq' h => ?_⟩
   · rw [hed, hdec] at h; cases h
     rcases hp with hp | hp | hp
-    · exact Or.inl (Or.inl hp)
-    · exact Or.inl (Or.inr (Or.inl hp))
-    · exact Or.inl (Or.inr (Or.inr hp))
+    · exact Or.inl (Or.inl (Or.inl hp))
+    · exact Or.inl (Or.inl (Or.inr (Or.inl hp)))
+    · exact Or.inl (Or.inl (Or.inr (Or.inr hp)))
   · rw [hed, hdec] at h
     cases h
     intro _ ha
@@ -141,7 +141,7 @@ theorem commitOkOn_admin (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
     commitOkOn lm c₀ ch (srvAuthSt0, log₀, []) L e := by
   obtain ⟨hk, hns, hpw, hsort⟩ := ha
   refine ⟨fun _ _ rq' h => ?_, fun _ _ rq' h => ?_⟩
-  · rw [hed, hdec] at h; cases h; exact Or.inr ⟨hk, hns⟩
+  · rw [hed, hdec] at h; cases h; exact Or.inl (Or.inr ⟨hk, hns⟩)
   · rw [hed, hdec] at h
     cases h
     intro _ _
@@ -763,7 +763,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         · iunfold etcdKV
           iframe Hc
           isplitr
-          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2
+          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
           -- (step 5) the update told its grant, and (5b) the history along `L`
           iunfold writeGrantG
           iexists hm, L

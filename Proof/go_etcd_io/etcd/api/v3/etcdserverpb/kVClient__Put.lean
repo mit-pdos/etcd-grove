@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Put
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.KVIface
 
 @[expose] public section
 
@@ -46,28 +47,25 @@ theorem kVClient.Put.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbPutRequest (GF := GF) |>.send inp (putReqOp req k v) $$ [Hin]
-  · simp only [pbPutRequest]
-    iexists req, k, v
-    iframe
-    iframe #
-    ipureintro; exact ⟨rfl, Hsz.1⟩
-  ihave Hblank : pbPutResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
-  · simp only [pbPutResponse]
-    iexact «$r0»
+  imod pbPutRequest_send_intro (GF := GF) inp req k v Hsz.1 Hsz.2 $$ [Hin] with Hsend
+  · iframe Hin Hk Hv
+  ihave Hblank := pbPutResponse_blank_intro (GF := GF) «$r0_ptr» $$ «$r0»
   have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/Put" pbPutRequestT pbPutResponseT pbPutRequestT_reg pbPutResponseT_reg Spec (putReqOp req k v) Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbPutRequestT, pbPutResponseT] at hI
   rw [show (pbPutRequest (GF := GF)).ty = etcdserverpb.PutRequest.ty from rfl,
     show (pbPutResponse (GF := GF)).ty = etcdserverpb.PutResponse.ty from rfl] at hI
   ihave Hpre := reqPre_scalar_app conn _ addr [sm] vs _ Hsms $$ Hpre
-  wp_apply hI $$ [Hlt Hsend Hblank Hpre] as %err ⟨Hlt, Hin', Hres⟩
+  wp_apply +noauto hI $$ [Hlt Hsend Hblank Hpre]
   · iframe #
     iframe
-    try (ipureintro; first | exact Hsz.2 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
-  icases Hin' with ⟨%req', %k', %e', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse⟩)
+    ipureintro; exact Hsz.2
+  iintro %err ⟨Hlt, Hin', Hres⟩
+  ihave Hin' := pbPutRequest_send_own inp _ $$ Hin'
+  icases Hres with (⟨%Herr, %m', Hm, Ho, Hq⟩ | ⟨%Herr, #Hse⟩)
   · subst Herr
+    imod pbPutResponse_recv_view (GF := GF) «$r0_ptr» m' $$ [Hm Ho] with Hm
+    · iframe
     wp_auto
     iapply HΦ
     iframe Hlt

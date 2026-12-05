@@ -190,8 +190,6 @@ def ucStep (s : RState) (q i seq : w32) : RState :=
         | some ms => if slt ms seq then seq else ms
         | none => seq) }
 
-theorem uc_nil (s : RState) (q i seq : w32) : updateConflicts s [] q i seq = s := rfl
-
 theorem uc_cons (s : RState) (c : Cmd) (cs : List Cmd) (q i seq : w32) :
     updateConflicts s (c :: cs) q i seq = updateConflicts (ucStep s q i seq) cs q i seq := by
   simp only [updateConflicts, List.forIn_cons]; rfl

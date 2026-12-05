@@ -74,9 +74,6 @@ theorem pre_notCom {x : w8} (h : x = St.PREACCEPTED) : ¬ isCommitted x := by
   · exact st_facts.2.2.2.2.2.2.2.2.2.1 h
   · exact st_facts.2.2.2.2.2.2.2.2.2.2 h
 
-theorem z0_iff {x : w32} (h : sint.Z x = 0) : x = 0 := by
-  apply BitVec.eq_of_toInt_eq; simpa [sint.Z] using h
-
 /-! ## The slow path: a proposal accepted by its proposer -/
 
 set_option maxHeartbeats 1000000 in

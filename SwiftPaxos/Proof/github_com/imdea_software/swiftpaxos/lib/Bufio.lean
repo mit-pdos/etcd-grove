@@ -48,11 +48,6 @@ variable [sem : go.Semantics]
 def prefixClosed (Q : List w8 → IProp GF) : IProp GF :=
   iprop(□ (∀ (x y : List w8), Q (x ++ y) -∗ Q x))
 
-/-- The prefix closure of a stream predicate: `W` is a prefix of a stream `ext` with
-`□ Q ext` (`W` empty included). -/
-def prefixClose (Q : List w8 → IProp GF) (W : List w8) : IProp GF :=
-  iprop(⌜W = []⌝ ∨ ∃ ext : List w8, ⌜W <+: ext⌝ ∗ □ Q ext)
-
 /-- The errors with the evidence `E` are errors with some message (and `errWf`) (persistent). -/
 def errsOk (E : List w8 → GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (r : List w8) (e : GoInterface), E r e -∗ models_lab.errAny e ∗ ⌜errWf e⌝)

@@ -107,27 +107,27 @@ a leader; design §1.1 has `s.pci`, which would need the code invariant "a non-l
 `pendingConfIndex` is `0`"), whether a restored snapshot is pending, and the `RawNode`'s configuration
 index and configuration (`rs.capplied`, `rs.cfg`) with the ghost prefix `fp`. It is `rOf` at the
 `RawNode`'s ghost part (`toRState_eq_rOf`). -/
-def toRState (rs : RNState) (fp : List EntryM) (s : NState) : RState :=
+def toRState (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState := rs.cfg) : RState :=
   { p := toPState s, applied := s.logst.applied, pci := pciR s, snap := s.logst.snap.isSome,
-    cidx := rs.capplied, cfg := rs.cfg, fp := fp }
+    cidx := rs.capplied, cfg := gc, fp := fp }
 
-theorem toRState_eq_rOf (rs : RNState) (fp : List EntryM) (s : NState) (ds : DecMap) :
-    toRState rs fp s = rOf s ⟨rs.capplied, rs.cfg, fp, ds⟩ := rfl
+theorem toRState_eq_rOf (rs : RNState) (fp : List EntryM) (s : NState) (ds : DecMap) (gc : CCState) :
+    toRState rs fp s gc = rOf s ⟨rs.capplied, gc, fp, ds⟩ := rfl
 
-@[simp] theorem toRState_p (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).p = toPState s := rfl
-@[simp] theorem toRState_applied (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).applied = s.logst.applied := rfl
-@[simp] theorem toRState_pci (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).pci = pciR s := rfl
-@[simp] theorem toRState_snap (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).snap = s.logst.snap.isSome := rfl
-@[simp] theorem toRState_cidx (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).cidx = rs.capplied := rfl
-@[simp] theorem toRState_cfg (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).cfg = rs.cfg := rfl
-@[simp] theorem toRState_fp (rs : RNState) (fp : List EntryM) (s : NState) :
-    (toRState rs fp s).fp = fp := rfl
+@[simp] theorem toRState_p (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).p = toPState s := rfl
+@[simp] theorem toRState_applied (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).applied = s.logst.applied := rfl
+@[simp] theorem toRState_pci (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).pci = pciR s := rfl
+@[simp] theorem toRState_snap (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).snap = s.logst.snap.isSome := rfl
+@[simp] theorem toRState_cidx (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).cidx = rs.capplied := rfl
+@[simp] theorem toRState_cfg (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).cfg = gc := rfl
+@[simp] theorem toRState_fp (rs : RNState) (fp : List EntryM) (s : NState) (gc : CCState) :
+    (toRState rs fp s gc).fp = fp := rfl
 
 /-- **The node constant tied to the raft state** (antithesis parity B1, 2026-11-25; the lead's
 decision): the `RawNode`'s `rs.k` is its raft state's `Config` flags (`preVote`, `checkQuorum`,
@@ -255,30 +255,35 @@ def pendAt (γ : RaftNames) (id : w64) (W : DurMaps) :
 the names' voters; without `confChanges`, in the dynamic mode the configuration's incoming voters
 the names' and no learners (so the progress map's ids, `ownTrackerC`'s `CfgM.ids`, are the voters and
 a leader's sends go to voters); the cluster untraced (the harness's, `NewRawNode.emptyStartForm`'s
-`Cluster.trace γ = none`) and the dynamic mode (`NewRawNode.restartAtSpec`'s). -/
+`Cluster.trace γ = none`) and the dynamic mode (`NewRawNode.restartAtSpec`'s); (2026-12-04, raft boot-pending,
+session bp6; ledger entry of that date) not boot-pending (`rs.bpend = false`: the protocol reading's
+configuration, the ghost one, is the tracker). -/
 def RnCfgIn (md : RnMode) (γ : RaftNames) (id : w64) (rs : RNState) : Prop :=
   (md.nonVoters = false → id ∈ γ.reCfg) ∧
   (md.confChanges = false → (rs.mode.isDyn = true → rs.cfg.cfg.incoming = γ.reCfg) ∧
      rs.cfg.cfg.learners = ∅) ∧
-  γ.reTrace = none ∧ rs.mode.isDyn = true
+  γ.reTrace = none ∧ rs.mode.isDyn = true ∧ rs.bpend = false
 
 /-- **The node in the first harness's configuration, flat** (`RnCfgIn {}`, `RnCfgIn_empty`). -/
 def RnCfgInBasic (γ : RaftNames) (id : w64) (rs : RNState) : Prop :=
   id ∈ γ.reCfg ∧ (rs.mode.isDyn = true → rs.cfg.cfg.incoming = γ.reCfg) ∧ γ.reTrace = none ∧
-  rs.mode.isDyn = true ∧ rs.cfg.cfg.learners = ∅
+  rs.mode.isDyn = true ∧ rs.cfg.cfg.learners = ∅ ∧ rs.bpend = false
 
 theorem RnCfgIn_empty (γ : RaftNames) (id : w64) (rs : RNState) :
     RnCfgIn {} γ id rs ↔ RnCfgInBasic γ id rs := by
   unfold RnCfgIn RnCfgInBasic
   simp only [forall_const]
   constructor
-  · rintro ⟨h1, ⟨h2, h5⟩, h3, h4⟩; exact ⟨h1, h2, h3, h4, h5⟩
-  · rintro ⟨h1, h2, h3, h4, h5⟩; exact ⟨h1, ⟨h2, h5⟩, h3, h4⟩
+  · rintro ⟨h1, ⟨h2, h5⟩, h3, h4, h6⟩; exact ⟨h1, h2, h3, h4, h5, h6⟩
+  · rintro ⟨h1, h2, h3, h4, h5, h6⟩; exact ⟨h1, ⟨h2, h5⟩, h3, h4, h6⟩
 
 /-- `RnCfgIn` reads only the mode and the configuration of the `RNState`. -/
 theorem RnCfgIn.keep {md : RnMode} {γ : RaftNames} {id : w64} {rs rs' : RNState}
-    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg) (H : RnCfgIn md γ id rs) : RnCfgIn md γ id rs' := by
-  unfold RnCfgIn at *; rw [hcf.1, hcf.2]; exact H
+    (hcf : rs'.mode = rs.mode ∧ rs'.cfg = rs.cfg ∧ (rs.bpend = false → rs'.bpend = false))
+    (H : RnCfgIn md γ id rs) : RnCfgIn md γ id rs' := by
+  unfold RnCfgIn at *
+  obtain ⟨h1, h2, h3, h4, h5⟩ := H
+  exact ⟨h1, by rw [hcf.1, hcf.2.1]; exact h2, h3, by rw [hcf.1]; exact h4, hcf.2.2 h5⟩
 
 /-- (antithesis parity B1, Q3 item 2) **The transfer scope's facts**: with non-voters off, the
 leader the node knows (`toPState`'s, a pre-candidate's none) none or a member of the names'
@@ -342,10 +347,10 @@ harness's scope at `sc` (`rnScopeAt`). -/
 def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg)
     (ip : Nat) (sc : Option RnMode) : IProp GF :=
   iprop(∃ (s : NState) (cf : CfgM) (fp : List EntryM) (ds : DecMap) (rnv : RawNode) (sv : SoftState)
-      (hprev : HardStateM) (steps : List Loc),
+      (hprev : HardStateM) (steps : List Loc) (gc : CCState),
   "Hrn" ∷ rawNodeOwn rn rnv ∗
   "Hphys" ∷ ownRaftPhysCV cf cf.voters rnv.raft' id s ∗
-  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, rs.cfg, fp, ds⟩) cf id s ∗
+  "Hghost" ∷ ownStepGhost γ (rs.mode.toG ⟨rs.capplied, gc, fp, ds⟩) cf id s ∗
   "#Hsdrf" ∷ sdrOk rnv.raft' rs.mode ∗
   "%Hwf" ∷ ⌜NStateWf s⌝ ∗
   "%Hin" ∷ ⌜rs.mode = .static → id ∈ γ.reCfg⌝ ∗
@@ -383,9 +388,11 @@ def ownRawNodeAt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RSta
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
   "%Hgtr" ∷ ⌜s.gh.tr = γ.reTrace⌝ ∗
   "%Hglq" ∷ ⌜s.gh.lq = []⌝ ∗
+  -- (2026-12-04, raft boot-pending route (A)) as `ownRawNode`'s
+  "%Hcftie" ∷ ⌜RNTie γ rs gc cf s⌝ ∗
   "Hrntr" ∷ rnTrace γ rnv.raft' id cf rs.delivered s ∗
   -- (#33 S3c) the protocol reading, and the harness's scope at `sc`
-  "%Hps" ∷ ⌜toRState rs fp s = r⌝ ∗
+  "%Hps" ∷ ⌜toRState rs fp s gc = r⌝ ∗
   "%Hip" ∷ ⌜uint.nat s.logst.inprogress = ip + 1⌝ ∗
   "Hsc" ∷ rnScopeAt γ id sc rs s)
 

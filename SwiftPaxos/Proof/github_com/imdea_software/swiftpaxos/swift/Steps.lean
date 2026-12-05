@@ -1839,17 +1839,6 @@ theorem bigSepL_gather {A : Type} (R : IProp netDistGF) (Φ : A → IProp netDis
   · exact BI.pure_intro (fun h => absurd h hs)
 
 omit [GoGlobalContext] in
-/-- A `locLb` of replica `r`'s own sequence that has `y`: `y` is in it (read against `S`). -/
-theorem locLb_mem {S : PState} {N : Nat} {fr : Bool} (HI : S.PInv N fr)
-    {mC mL mS mA mP mCo mR mPa} (Hrepr : Repr S mC mL mS mA mP mCo mR mPa) (r b : Nat) (s : Seq)
-    (y : CmdId) (hy : y ∈ s.map Prod.fst) :
-    ghostMapAuth γ.loc 1 mL ∗ ghostMapAuth γ.cmds 1 mC ∗ locLb γ r b s ⊢ ⌜y ∈ S.loc r b⌝ := by
-  iintro H
-  ihave %Hlk := locLb_lookups (γ := γ) _ _ s mL mC $$ H
-  ipureintro
-  exact List.IsPrefix.subset (locLb_prefix HI Hrepr Hlk).1 hy
-
-omit [GoGlobalContext] in
 /-- Acceptance or commit facts of `r` in `b`, read against the authorities. -/
 theorem accCom_lookups (r b : Nat) (xs : List CmdId) (mA mCo : GMap (Nat × Nat × CmdId) Unit) :
     (ghostMapAuth γ.acc 1 mA ∗ ghostMapAuth γ.com 1 mCo) ∗

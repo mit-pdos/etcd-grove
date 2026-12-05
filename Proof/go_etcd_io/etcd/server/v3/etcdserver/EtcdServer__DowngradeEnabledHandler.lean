@@ -55,11 +55,17 @@ theorem EtcdServer.DowngradeEnabledHandler.wp_proof
   · ipureintro; rfl
   iintro !> %wi %r %R %γk %rd #Hra %Hr #Hreq Htk Hbody Hw Hhd %Hfl HRs
   have hpath := dgPath_of_muxRoute pats R Hr.2
-  iapply (hServe H a s γr F hp wi r R γk rd hP hpath) $$ Hpkg [] Hra Hw Hhd HRs
-  iunfold dgHandlerOk
-  iexists _, cl
-  iframe Hhp Hclf Hsrv
-  ipureintro; exact ⟨rfl, rfl⟩
+  iapply wp_wand $$ [Hra Hw Hhd HRs]
+  · iapply (hServe H a s γr F hp wi r R γk rd hP hpath) $$ Hpkg [] Hra Hw Hhd HRs
+    iunfold dgHandlerOk
+    iexists _, cl
+    iframe Hhp Hclf Hsrv
+    ipureintro; exact ⟨rfl, rfl⟩
+  -- the slot given back, under the later the route lends it at
+  iintro %v ⟨HR, Hd⟩
+  iframe Hd
+  inext
+  iexact HR
 
 end proof
 

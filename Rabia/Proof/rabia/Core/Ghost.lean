@@ -271,13 +271,6 @@ requests before `r` in its batch. -/
 def stateBefore (M : Facts) (r : ReqId) (s : Nat) : KStore :=
   stateOfCmds (cmdsAt M s ++ cmdsBefore M r s)
 
-/-- The result string of request `r` decided at slot `s` (`naiveExecuteCmd` on the state it is
-executed on). -/
-def resAt (M : Facts) (r : ReqId) (s : Nat) : Option GoString :=
-  match M (.reg r) with
-  | some (.cmd c) => some (execCmd (stateBefore M r s) c).2
-  | _ => none
-
 
 /-- The number of decided slots of `M` (they are `0 .. n-1`). -/
 def nDec (M : Facts) (n : Nat) : Prop :=
@@ -1676,11 +1669,6 @@ theorem cmdOf_inj {i i' : KvInput GoString GoString} (hi : inputOk i) (hi' : inp
       simp only [cmdOf, getCmd, List.cons.injEq, _root_.true_and] at h
       rw [h]
 
-instance : Inhabited (KvInput GoString GoString) := ⟨.get []⟩
-instance : Inhabited (KvOutput GoString) := ⟨.done⟩
-instance : Inhabited (kv GoString GoString).Output := ⟨KvOutput.done⟩
-instance : Inhabited (kv GoString GoString).State := ⟨fun _ => none⟩
-
 /-- Collecting request `r`'s commit postcondition from its operation (decided at slot `s`, the
 only one): the operation keeps the client's token instead. -/
 theorem opState_collect (E : CoPset) (γ : RabiaNames) (M : Facts) (r : ReqId) (s : Nat)
@@ -2154,21 +2142,6 @@ theorem collect (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (r : ReqId
   imodintro
   iexact HQ
 
-
-/-- The facts of the first `s` decided slots determine their commands: in any valid record that
-has them, `cmdsAt M s = cmds` (what the proxy's store and the replies rest on). -/
-theorem prefixFacts_cmds (γ : RabiaNames) (E : CoPset) (hE : ↑rabiaN ⊆ E) (s : Nat)
-    (cmds : List GoString) :
-    isRabia (GF := GF) γ ∗ prefixFacts γ s cmds ⊢
-      |={E}=> ∃ S : List (FKey × FVal), ([∗list] kv ∈ S, fact γ kv.1 kv.2) ∗
-        ⌜∀ M, Valid M → (∀ kv ∈ S, M kv.1 = some kv.2) → cmdsAt M s = cmds⌝ := by
-  iintro ⟨-, Hp⟩
-  ihave ⟨%S, HS, %hS⟩ := prefixFacts_facts γ s cmds $$ Hp
-  imodintro
-  iexists S
-  iframe HS
-  ipureintro
-  exact fun M _ h => hS M h
 
 end laws
 

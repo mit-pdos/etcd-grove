@@ -58,7 +58,7 @@ theorem txn.Range.wp_proof
   have hE := hExec ctx' { cd with Values := vs } nd lg (interface.mkOk tty tv) γ trace false (.read σ) r o withTotal
   simp only [mvcc.api.MTxn.readLog, mvcc.api.MTxn.readRev, mvcc.api.MTxn.state] at hE
   wp_apply hE
-    $$ [$Htx $Htrc $Hctx' $Hct' $Hr] as %resp %err ⟨Htx, Htrc, #Hres, Hhdr, %Hnd'⟩
+    $$ [$Htx $Htrc $Hctx' $Hct' $Hr] as %resp %err ⟨Htx, Htrc, #Hres, Hhdr, #Hrt, %Hnd'⟩
   · isplitl [Hnd]
     · cases nd
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -79,7 +79,7 @@ theorem txn.Range.wp_proof
     isplitr
     · ipureintro; exact Hteq
     iexists σ
-    iframe HQ Hhdr
+    iframe HQ Hhdr Hrt
     isplitl []
     · ipureintro; exact Hreachσ
     iframe Hres

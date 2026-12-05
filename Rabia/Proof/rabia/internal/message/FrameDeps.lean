@@ -24,12 +24,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model
 
 /-! ## Pure lemmas on the frame header -/
 
-theorem combine_foldr (d : List w8) :
-    LittleEndian.combine d = d.foldr (fun b n => b.toNat + 256 * n) 0 := by
-  induction d with
-  | nil => rfl
-  | cons b d ih => simp only [LittleEndian.combine, List.foldr_cons, ih]
-
 theorem leToU32_toNat (d : List w8) (h : d.length = 4) :
     (leToU32 d).toNat = LittleEndian.combine d := by
   have hb := LittleEndian.combine_bound d

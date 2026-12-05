@@ -39,6 +39,7 @@ noncomputable instance raftSwap_typed_pointsto :
   typedPointstoDef l v dq := iprop(
     "mu" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"mu" l) v.mu' dq ∗
     "h" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"h" l) v.h' dq ∗
+    "busy" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" l) v.busy' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -77,6 +78,22 @@ noncomputable instance raftSwap_access_store_h (l : Loc) (v : github_com.mit_pdo
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"h" l) v.h' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"h" l) h' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with h' := h' } : github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftSwap_access_load_busy (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" l) v.busy' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" l) v.busy' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftSwap_access_store_busy (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap) (busy' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" l) v.busy' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap go!"busy" l) busy' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with busy' := busy' } : github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

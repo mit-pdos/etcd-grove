@@ -1,12 +1,13 @@
 /-
-`jdec_Member(b, i, p, e)` (jsongen's decoder of a `Member`, membership's
-`json_model_gen.go`) at the JSON of an object `ms` whose members the decoded subset covers in order
-from `r` (`membership.memFold ms r = some r'`), with distinct keys not decoded before (`seen`): `*p`
-goes from `r` to `r'` (`membership.memOwn`), the index after the object; `*e` untouched.
+`jdec_Member(b, i, p, e)` (jsongen's decoder of a `Member`, membership's `json_model_gen.go`), any bytes
+where it is not stuck (`membership.decMember bs i st = some (st', k)`): `*p` goes from `st` to `st'`
+(`membership.memOwnT`), the error slot from `st.err` to `st'.err`, `k` the index after the value.
+`isPkgInit membership` (for `FoldEq`'s `strings`). (Until json-member2, 2026-12-04: `memDecode`'s subset.)
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMember
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.JsonDecMemberT
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Init
 
 @[expose] public section
 
@@ -30,16 +31,14 @@ open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- See the file header. -/
 abbrev membership.jdec_Member.spec : Prop :=
   ∀ (b : GoSlice) (dq : DFrac) (bs : List w8) (i : w64) (p e : Loc)
-    (ms : List (List w8 × membership.JVal)) (r r' : membership.CcM) (seen : List GoString)
-    (rest : List w8),
-  (ms.map Prod.fst).Nodup → (∀ k ∈ ms.map Prod.fst, k ∉ seen) →
-  membership.memFold ms r = some r' →
-  bs.drop (uint.nat i) = membership.jobj ms ++ rest →
-  {{ (b ↦*{dq} bs ∗ membership.memOwn p r seen : IProp GF) }}
+    (st st' : membership.MemSt) (k : Nat),
+  membership.decMember bs (uint.nat i) st = some (st', k) →
+  {{ (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
+      b ↦*{dq} bs ∗ membership.memOwnT p st ∗ membership.errOwn e st.err : IProp GF) }}
     (App (App (App (App (Val (@! membership.jdec_Member)) (Val #b)) (Val #i)) (Val #p))
       (Val #e))
-  {{ RET #(W64 ((uint.nat i + (membership.jobj ms).length : Nat) : Int));
-      b ↦*{dq} bs ∗ ∃ seen', membership.memOwn p r' seen' }}
+  {{ RET #(W64 (k : Int));
+      b ↦*{dq} bs ∗ membership.memOwnT p st' ∗ membership.errOwn e st'.err }}
 
 end spec
 

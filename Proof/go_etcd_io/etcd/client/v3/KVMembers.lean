@@ -12,6 +12,7 @@ model use them (`ServerKV*.lean`: a member's reply's certificates and tokens); t
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.KVService
+public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 
 @[expose] public section
 
@@ -266,7 +267,8 @@ abbrev kv.Delete.specG : Prop :=
 /-- **`t.Commit()` for any spec registered for `Txn` at the connection** (the auth plan's E3zc;
 `txn.Commit.specM`'s, in the transport's terms: the builder's `*kv` `api` over `conn`, the caller's
 request precondition at every attempt's metadata): `txnCallOut Q`. The request fits a gRPC message
-(`txnSizeOk`; 2026-10-30, `grpcInvokerOk`). -/
+(`txnSizeOk`; 2026-10-30, `grpcInvokerOk`), and is nested within protobuf-go's recursion limit
+(2026-12-05, `kVClient.Txn.spec`'s premise: a plain transaction is, `txnModelDepth_wire_plain_limit`). -/
 abbrev txn.Commit.specG : Prop :=
     ∀ (tp api conn : Loc) (addr : List GoString) (ci : GoInterfaceOk)
       (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
@@ -277,7 +279,7 @@ abbrev txn.Commit.specG : Prop :=
         txnKvIs tp api ∗ kvObjAtC api conn addr ∗
         isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" Spec ∗
         txnReqPre tp addr (attemptPre conn om Spec (txnWireOf b.model) Q) ∗
-      ⌜txnSizeOk (txnWireOf b.model)⌝) }}
+      ⌜txnSizeOk (txnWireOf b.model) ∧ txnModelDepth (txnWireOf b.model) ≤ EtcdPb.pbRecursionLimit⌝) }}
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
         (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (txnCallOut Q resp err) }}

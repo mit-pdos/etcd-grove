@@ -53,36 +53,6 @@ variable [hG : HeapGS HasLC.hasLC netDistGF] [sem : go.Semantics] [SwiftNetPkgSt
 variable [swift.Assumptions] [sync.Assumptions] [log.Assumptions] [time.Assumptions]
   [replica.Assumptions] [rpc.Assumptions] [replica.defs.Assumptions]
 
-/-- `EpS_start` at the run loop's names (`swift.epRun_fresh`, then the descriptor side's
-`EpS_of`). -/
-theorem swift.epS_start_of (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
-    (EpS : sp.SyncMsg → List sp.CmdId → IProp netDistGF)
-    (EpS_of : ∀ M : sp.SyncMsg, swift.epRun γ γc γm rp x ∗ swift.descsFresh x.γd rp ∗
-      swift.cntFrozen x.γn false ⊢ EpS M []) :
-    ∀ (b' : Nat) (M : sp.SyncMsg), 0 < b' →
-      swift.epFresh γ γc γm x.syncN x.γe x.γd rp x.rr b' ⊢ |={⊤}=> EpS M [] := by
-  intro b' M hb
-  iintro Hf
-  imod swift.epRun_fresh γ γc γm rp x b' hb $$ Hf with Hr
-  imodintro
-  iapply EpS_of M $$ Hr
-
-/-- `replyChan.stop.specI` at the run loop's epoch (`swift.epRun_stop`, `PR` framed). -/
-theorem swift.epR_stop_of (γ : sp.Names) (γc γm : GName) (rp : Loc) (x : swift.RunX)
-    (PR : GMap swift.CommandId Loc → IProp netDistGF) :
-    swift.replyChan.stop.specI (hG := hG) (fun pM => iprop(swift.epRun γ γc γm rp x ∗ PR pM))
-      (fun pM => iprop(swift.epHalted rp x ∗ PR pM)) rp := by
-  intro rc pM
-  iintro %Φ ⟨-, ⟨Hr, HP⟩, Hrc⟩ HΦ
-  iapply (swift.epRun_stop swift.replyChan.stop.wp_proof γ γc γm rp x rc) $$ [Hr Hrc]
-  · iframe
-  inext
-  iintro ⟨Hh, Hrc⟩
-  iapply HΦ
-  iframe Hrc
-  simp only []
-  iframe
-
 end helpers
 
 section link

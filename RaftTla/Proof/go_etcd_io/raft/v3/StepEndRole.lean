@@ -490,7 +490,7 @@ theorem cfgScope_ofMd {md : RnMode} {γ : RaftNames} {id : w64} {rs : RNState} {
     (hcc : md.confChanges = false) (Hs : RnScope md id rs s) (Hc : RnCfgIn md γ id rs)
     (Hm : (rs.mode.isDyn = false → CfgStatic γ c) ∧ (rs.mode.isDyn = true → rs.cfg.cfg = c)) :
     CfgScope γ c ∧ c.learners = ∅ ∧ rs.cfg.cfg = c := by
-  have hd := Hc.2.2.2
+  have hd := Hc.2.2.2.1
   have hcf := Hm.2 hd
   subst hcf
   exact ⟨⟨(Hc.2.1 hcc).1 hd, Hs.1 hcc hd, trivial⟩, (Hc.2.1 hcc).2, rfl⟩

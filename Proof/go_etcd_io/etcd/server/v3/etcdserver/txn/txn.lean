@@ -60,7 +60,7 @@ theorem txn.txn.wp_proof
   wp_auto
   wp_apply (hNew rt t (mvcc.stateAfter σ.log) pl []) $$ [$Hrt $Hpl'] as %resp %n ⟨Hskel, Hhdr, %Hn⟩
   iunfold txnSkel at Hskel
-  icases Hskel with ⟨%Hrn, %h, #Hh, %Hhn, Hrev, #Hsucc, Hresps⟩
+  icases Hskel with ⟨%Hrn, #Hpbr, %h, #Hh, %Hhn, #Hpbh, Hrev, #Hsucc, Hresps⟩
   ihave #Hrsl : (∃ sl : GoSlice, structFieldRef etcdserverpb.TxnResponse go!"Responses" resp ↦□ sl)
     $$ [Hresps]
   · iunfold respsSkel at Hresps
@@ -75,7 +75,7 @@ theorem txn.txn.wp_proof
     intro hr op hop
     rw [hkr] at hr
     exact readonly_branch t (hro hr) _ op hop
-  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hknown', Hown⟩ | ⟨%Hndf, #He, Htw, #Hros⟩)⟩
+  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hrrt, #Hknown', Hown⟩ | ⟨%Hndf, #He, Htw, #Hros⟩)⟩
   rotate_left
   · -- the context done during a range: logged, the response returned with the error
     have hro1 := hndro Hndf
@@ -171,6 +171,11 @@ theorem txn.txn.wp_proof
     iframe Hh Hrev Hsucc
     isplitl []; · ipureintro; exact Hhn
     iexact Hrs
+  isplitl []
+  · iunfold txn.txnRespRt
+    iframe Hpbr
+    iexists h
+    iframe Hh Hpbh Hrrt
   have hm2 : ro = false → txn.mstate (txn.MTxn.append k chl) =
       mvcc.applyChanges (W64 ↑(List.length σ.log)) (mvcc.stateAfter σ.log) chl := by
     intro h0; subst h0; rfl

@@ -139,7 +139,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
       omega
     wp_auto_lc 1
-    ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
+    ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
+    · iapply snapDirInvH_bare; rw [← srvImageM_off, ← hao]; iexact Hdinv
+    ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImage γr.raft.raft) (snapRmM γt) $$ []
     · rw [← srvImageM_off, ← hao]; iexact Hdinv
     ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
     icases Htake with ⟨Hno, Hup⟩
@@ -245,6 +247,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (try wp_auto)
     rw [Hoff] at hS
     simp only [srvApplyKVM_false, isServerM_false, srvSnapAppliedM, srvRestRpM_false] at hS
+    -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
+    ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
+    · iexists cid; iunfold membership.clusterCid; iexact Hcidf
     wp_apply hS
       $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
         Hbo HthT HwalT]
@@ -270,7 +275,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · iframe #
     (try wp_auto)
     -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-    wp_apply hBk s E.γbe $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+    wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
     · iframe #; iframe Hbr
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
     ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
@@ -679,7 +684,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     have : uint.nat ag < uint.nat sv.Metadata'.Index' := by word  -- (route (C)) the ghost index
     omega
   wp_auto_lc 1
-  ihave #Hdinv' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  ihave #Hdinv' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
+  · iapply snapDirInvH_bare; rw [← srvImageM_on, ← hao]; iexact Hdinv
+  ihave #Hdinvo : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageOn γr.raft.raft) (snapRmM γt) $$ []
   · rw [← srvImageM_on, ← hao]; iexact Hdinv
   ihave Htake := snapRmM_take (GF := GF) γt sv.Metadata'.Index' nt hnt'
   icases Htake with ⟨Hno, Hup⟩
@@ -710,7 +717,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   imod kv_log_plainOn γr.raft γr.kv A $$ HkI0 Hrli HA0 with %HplA
   imod srvApplyKVOn_crev s E γr ρ.wait x _ $$ Hkvi HKV with ⟨HKV, %Hxc⟩
   have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
-    refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A HplA]⟩
+    refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A (Hcmf ▸ HplA)]⟩
     unfold kvModel kvFold; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
@@ -796,6 +803,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   (try wp_auto)
   rw [hon] at hS
   simp only [srvApplyKVM_true] at hS
+  -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
+  ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
+  · iexists cid; iunfold membership.clusterCid; iexact Hcidf
   wp_apply hS
     $$ [Hrtm Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]
@@ -825,7 +835,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe #
   (try wp_auto)
   -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-  wp_apply hBk s E.γbe $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
+  wp_apply hBk s E.γbe E.γlv $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
   · iframe #; iframe Hbr
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
   ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
@@ -1128,7 +1138,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           irename HthT => Hrdk
           -- the apply thread's compaction revision `-1` (the image's log's, a mode-on one)
           imod kv_log_plainOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %HplA'
-          have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' HplA'
+          have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' (Hcmf ▸ HplA')
           -- the merged message sent: of a term committed through the applied index (the batch's
           -- term, `rnRtOk`; not `0`, a `MsgSnap`'s term), certified at the voters' conf state
           iunfold rnRtOk at Hrt

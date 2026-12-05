@@ -210,14 +210,14 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | %Hne)
+      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.revokeRespIs at Hri
-      icases Hri with ⟨%Hrn, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -303,14 +303,14 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.revokeAnswer at Hans
       rw [hlr']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri⟩ | %Hne)
+      icases Hans with (⟨-, Hri⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.revokeRespIs at Hri
-      icases Hri with ⟨%Hrn, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
       -- the client's result
       iunfold revokeQhOn at HQq

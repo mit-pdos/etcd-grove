@@ -31,19 +31,6 @@ theorem TInv_init (g : Gr InstId) : TInv g St.init := by
 
 theorem VisCount_init : VisCount St.init := ⟨[], List.nodup_nil, by simp [St.init, St.vis], rfl, by simp⟩
 
-/-- No active call: the stack is empty (a finished node's parent is below it, on the stack). -/
-theorem TInv_noActive {g : Gr InstId} {t : St InstId} (h : TInv g t) (hA : t.A = []) : t.S = [] := by
-  have : ∀ k, ∀ x ∈ t.S, t.num x = k → False := by
-    intro k
-    induction k using Nat.strongRecOn with
-    | _ k ih =>
-      intro x hx hk
-      obtain ⟨-, hpS, hpn, -⟩ := h.fin x hx (by rw [hA]; simp)
-      exact ih _ (by omega) _ hpS rfl
-  rcases hS : t.S with _ | ⟨x, T⟩
-  · rfl
-  · exact (this _ x (by rw [hS]; simp) rfl).elim
-
 /-- The ids of the rows: `q < N`, `i < M`. -/
 def allIds (N M : Nat) : List InstId := (List.range N).flatMap (fun q => (List.range M).map (⟨q, ·⟩))
 

@@ -45,7 +45,7 @@ theorem readerPool_retire2 (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n : N
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Ha Ht gives %Hle
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   imod ownTokAuth_delete_S γ.tk k' $$ Ha Ht with Ha
@@ -59,14 +59,14 @@ theorem readerPool_retire2 (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n : N
   rw [List.replicate_succ, List.replicate_succ]
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H1, Hs⟩
   icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H2, Hs⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k'', j, w, r + 2
-    iframe Ha Hao Haw Har Hs Hds Hws
+    iexists k'', j, w, r + 2, l
+    iframe Hlt Ha Hao Haw Har Hs Hds Hws
     ipureintro; omega
   iunfold idxSlot at H1 H2
   icases H1 with ⟨-, Hrt⟩

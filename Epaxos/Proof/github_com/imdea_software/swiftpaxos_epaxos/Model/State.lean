@@ -146,9 +146,6 @@ macro "ep_n" : tactic => `(tactic| (
 variable [EpN]
 /-- `MAX_INSTANCE`: the capacity of a row of `InstanceSpace`. -/
 def MAX_INSTANCE : Nat := 10 * 1024 * 1024
-/-- `COMMIT_GRACE_PERIOD` (ns), `SLEEP_TIME_NS`. -/
-def COMMIT_GRACE_PERIOD : Nat := 10 * 1000000000
-def SLEEP_TIME_NS : Nat := 1000000
 
 /-- The instance statuses (`NONE` ... `EXECUTED`, `int8`). -/
 def stNONE : w8 := W8 0

@@ -23,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleRespons
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -80,11 +81,20 @@ theorem pbAuthUserGrantRoleRespC_ownedOk_linked : PbOwnedOk (pbAuthUserGrantRole
     AuthUserGrantRoleResponse.PbModelIsInit.wp_proof AuthUserGrantRoleResponse.PbModelIsNil.wp_proof AuthUserGrantRoleResponse.wp_PbModelUnmarshal
     AuthUserGrantRoleResponse.PbModelReset.wp_proof
 
+/-- **`pbAuthUserGrantRoleRespC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbAuthUserGrantRoleRespC_marshalFailOk_linked :
+    PbMarshalFailOk (pbAuthUserGrantRoleRespC (GF := GF)) pbAuthUserGrantRoleRespO :=
+  pbMarshalFailOk_of_total _ _ pbAuthUserGrantRoleRespC_codecOk_linked
+    pbAuthUserGrantRoleRespC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbAuthUserGrantRoleRespC_codecOk_linked
 #print axioms pbAuthUserGrantRoleRespC_ownedOk_linked
+#print axioms pbAuthUserGrantRoleRespC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

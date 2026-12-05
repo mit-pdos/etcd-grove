@@ -87,6 +87,7 @@ in the order of `NewApi.lean`'s `New.wp_proof`, with `RestoreApi.lean`'s bridge 
    with `hookP`; the receipt `⧖ (logCh σ.log)` from step 1's (persistent). -/
 theorem New.wp_proof
     (hNew : mvcc.New.spec (GF := GF) (hG := hG))
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -121,7 +122,7 @@ theorem New.wp_proof
   obtain ⟨hcfg, hreach, hpend⟩ := Hpre
   -- 1-2. the index's names; the storage at its image (`newStore_of_storage`)
   imod idxFresh_alloc (GF := GF) with ⟨%γi, Hifresh⟩
-  icases newStore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases newStore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B Pk σ.log σ.crev u γl γi
       $$ [$Hbpkg $Hsch $Hfor]
     with ⟨%bk, %r, %R, %Hb, Hrcpt, #Hrc, #Hsess, HbkT, HcrT, Himg, HndO, Hrg, Hreg, Hw1, Hw2,

@@ -222,8 +222,8 @@ theorem pbAlarmRespC_ownedOk
     pbAlarmRespO_ownCFresh, pbAlarmRespO_anyC, pbEncC_pbAlarmRespC]
   try dsimp only [pbAlarmRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AlarmRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AlarmRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AlarmResponse) : IProp GF) ⊢ alarmRespAny l

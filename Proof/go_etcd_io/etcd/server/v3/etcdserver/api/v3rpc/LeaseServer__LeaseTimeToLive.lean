@@ -59,7 +59,8 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
   wp_apply HT $$ %ci %tok %cd %r %dq %v %n %m [HS HR Hr] as %resp %err ⟨HS, HR, Hr, Hans⟩
   · iframe; iframe #
   iunfold v3rpc.ttlAns at Hans
-  icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, ⟨%hv, Hhv⟩, #Hf⟩, #Hauth, #Hchk⟩ | ⟨%Hn, #Hae, #Hnf⟩)
+  icases Hans with (⟨%He, ⟨%w, Hw, %Hh, %Hid, ⟨%hv, Hhv, %uh, Huh, %Huhw⟩, Huf, Hks, #Hf⟩, #Hauth, #Hchk⟩ |
+    ⟨%Hn, #Hae, #Hnf⟩)
   · subst He
     wp_auto
     -- `errors.Is(nil, ErrLeaseNotFound)`: `false` (an empty tree; `err` nil)
@@ -74,6 +75,12 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
     wp_auto
     -- `ls.hdr.fill(resp.Header)`
     iStructNamed Hhv
+    -- the header's runtime cells into protobuf's invariant (R-W D11)
+    imod pbMsg_alloc etcdserverpb.ResponseHeader w.Header' _ _ _ uh ⊤
+      (by show ufWire (pbSchemaOf etcdserverpb.ResponseHeader.ty) uh
+          rw [pbSchemaOf_respHeader]; exact ufWire_nilSchema Huhw)
+      $$ [state sizeCache unknownFields Huh] with #Hpbm
+    · iframe
     ihave Hwh : v3rpc.hdrW w.Header' $$ [ClusterId MemberId RaftTerm LeaderId]
     · iunfold v3rpc.hdrW
       isplitr
@@ -104,7 +111,10 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
       iframe Hfd
       iexists dq', r'
       iframe Hrev
-    iframe Hauth Hchk
+      iexists uh
+      iframe Hpbm
+      ipureintro; exact Huhw
+    iframe Huf Hks Hauth Hchk
     ileft
     iexact Hf
   · obtain ⟨rfl, Hen⟩ := Hn
@@ -161,6 +171,12 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
           ihave ⟨-, #Hauth, #Hchk⟩ := Hnf $$ %eNF HNF Hit
           ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v0»
           iStructNamed «$v0»
+          -- the literal header's runtime cells into protobuf's invariant (R-W D11)
+          ihave Hu0 : (slice.nil ↦* ([] : List w8)) $$ []
+          · iapply ownSlice_nil
+          imod pbMsg_alloc etcdserverpb.ResponseHeader «$v0_ptr» _ _ _ [] ⊤ (ufWire_nil _)
+            $$ [state sizeCache unknownFields Hu0] with #Hpbm
+          · iframe
           ihave Hwh : v3rpc.hdrW «$v0_ptr» $$ [ClusterId MemberId RaftTerm LeaderId]
           · iunfold v3rpc.hdrW
             isplitr
@@ -191,6 +207,20 @@ theorem v3rpc.LeaseServer.LeaseTimeToLive.wp_proof
             iframe Hfd
             iexists dq', r'
             iframe Hrev
+            iexists []
+            iframe Hpbm
+            ipureintro; exact ufWire_nil _
+          -- the literal's unknown fields and keys: `nil`
+          isplitr
+          · iexists []
+            isplitr
+            · iapply ownSlice_nil
+            ipureintro; exact ufWire_nil _
+          isplitr
+          · iexists [], []
+            isplitr
+            · iapply ownSlice_nil
+            iapply BigSepL2.bigSepL2_nil.2; itrivial
           iframe Hauth Hchk
           iright
           isplitr
