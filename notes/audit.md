@@ -876,3 +876,12 @@ The remaining baseline and the two generated admissions have not been discharged
 snapshot directory invariant's `snapDirOwn` claim. Not covered today (no spec; `Serve_dist` serves no `Defragment`);
 must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `notes/rafthttp-plan.md`, after
 `SaveDBFrom`'s paragraph.
+
+### The KV entries' deterministic refusals (#84 kvscw S1, 2026-12-05; OK coordinator-E #84 7447263748; ledger 2026-12-05 "etcd's KV entries say nothing on error")
+
+The auth-off view entries `etcdPutSpecV`/`etcdTxnSpecV` (`client/v3/KVService.lean`) carry etcd's three deterministic
+refusals (`ErrKeyNotFound` at the apply, `ErrDuplicateKey`/`ErrTooManyOps` from v3rpc's checks), and grpc's relay
+`handlerDescs` (`grpc/InvGrpcBase.lean`) their descriptions. **Open item: the auth-on KV entries don't yet carry the
+refusals.** `etcd*SpecVOn` (`dist/SvcOnDefs.lean`) and the auth-on client axioms `KV_PutOn_dist`/`Txn_CommitOn_dist` keep
+`□ ∀ d, Ψe d` and `err ≠ nil`: sound, only weaker. No auth-on workload relies on a refusal; `nomode` N4's single KV
+model brings them to the auth-off text.
