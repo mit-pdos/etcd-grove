@@ -9,6 +9,8 @@ public import Perennial.Spec.errors.Is
 public import Spec.errors.Is
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKV
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveIface
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeaderIntro
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.Error
@@ -118,23 +120,28 @@ private theorem ka_dn (s : Loc) (E : apply.AEnv GF) (γl : GName) (γs : StreamN
   iexact Hv
 
 set_option hygiene false in
-/-- The response `(req.ID, $t)` sent (its `Dn` in `HDn`): the loop goes on, or a failed `Send` is
-logged and returned. -/
+/-- The response `(req.ID, $t)` sent (its `Dn` in `HDn`): the reply's whole struct, its header frozen
+(`Hhdr`), made the model's message by K2 (`pbLeaseKeepAliveResponse_send_intro`), which consumes it, so none
+of its cells stays in the frame across `Send`; the loop goes on, or a failed `Send` is logged and returned. -/
 local macro "ka_send" t:term:max : tactic => `(tactic| (
     (try wp_auto)
-    ipersist Header
-    ipersist ID
-    ipersist TTL
-    ihave #Hmsg : keepAliveRespMsg «$r0_ptr» (v.ID', $t) $$ []
-    · iunfold keepAliveRespMsg
-      isplitr
-      · ipureintro; exact Hrn0
-      iexists _
-      iframe #
+    ihave Hr0 : «$r0_ptr» ↦ (etcdserverpb.LeaseKeepAliveResponse.mk zeroValDef «$v1_ptr» v.ID' $t
+        slice.nil (W32 0)) $$ [state Header ID TTL unknownFields sizeCache]
+    · iapply typedPointsto_combine _ _ _ Hrn0
+      simp only [TypedPointsto.typedPointstoDef]
+      iframe
+    imod (pbLeaseKeepAliveResponse_send_intro «$r0_ptr»
+      (etcdserverpb.LeaseKeepAliveResponse.mk zeroValDef «$v1_ptr» v.ID' $t slice.nil (W32 0))
+      ⟨cid, mid, r', ht, hl, []⟩ rfl) $$ [Hr0 Hhdr] with Hmsg
+    · iframe Hr0; iexact Hhdr
     wp_bind (App (Val #(methods si.ty go!"Send" si.v)) (Val #«$r0_ptr»))
     ihave #HSd := HSend $$ %Ld %«$r0_ptr» %(v.ID', $t)
-    iapply HSd $$ [Hstt HDn]
-    · iframe; iframe #
+    iapply HSd $$ [Hstt HDn Hmsg]
+    · isplitl [Hstt]
+      · iexact Hstt
+      isplitl [Hmsg]
+      · iexact Hmsg
+      iexact HDn
     iintro !> %serr Hsr
     icases Hsr with (⟨%Hserr, Hstt⟩ | ⟨%Hne', #Hse', #Hsok, Hstt⟩)
     rotate_left
@@ -202,10 +209,11 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
   wp_for Hinv
   rw [Hsi]
   wp_apply HRecv $$ Hrt as %req %err Hrr
-  icases Hrr with (⟨%Herr, %q, ⟨%v, Hreq, %Hqv⟩, HUpq, Hrt⟩ | ⟨#Heofi, %Hne, Hrt, #Hcl⟩ |
+  icases Hrr with (⟨%Herr, %q, Hrq, HUpq, Hrt⟩ | ⟨#Heofi, %Hne, Hrt, #Hcl⟩ |
     ⟨%Hne, #Hse, #Hsok, Hrt, -⟩)
   · -- a request
     subst Herr
+    imod (pbLeaseKeepAliveRequest_recv_view req q) $$ Hrq with ⟨%v, Hreq, %Hqv⟩
     wp_apply hIs (· = GoInterface.nil) (fun _ => False) GoInterface.nil (GoInterface.ok eofE)
       (fun tii h => by cases h; exact HeofL.1.1) (by intro ii tii h; cases h) $$ [] as %b ⟨%Hb, -, -⟩
     · iframe #
@@ -218,6 +226,12 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     -- `ls.hdr.fill(resp.Header)`
     ihave %Hvn := typedPointsto_not_null _ _ _ $$ «$v1»
     iStructNamed «$v1»
+    -- the header's hidden fields frozen now (its unknown fields nil), for its `hdrRoC` after `fill`
+    ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+    · iapply ownSlice_nil
+    imod pbMsg_alloc etcdserverpb.ResponseHeader «$v1_ptr» _ _ slice.nil [] ⊤ (ufWire_nil _)
+      $$ [state sizeCache unknownFields Hnil] with #Hpbh
+    · iframe
     ihave Hwh : v3rpc.hdrW «$v1_ptr» $$ [ClusterId MemberId RaftTerm LeaderId]
     · iunfold v3rpc.hdrW
       isplitr
@@ -226,11 +240,20 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
       iframe
     imod (v3rpc.hdrRev_in ⊤ A.revR «$v1_ptr» _) $$ [Revision HR] with ⟨Hin, Hkeep⟩
     · iframe
-    wp_apply (hFill _ s A cid mid «$v1_ptr» _) $$ [Hwh Hin] as ⟨-, %r', Hout⟩
+    wp_apply (hFill _ s A cid mid «$v1_ptr» _) $$ [Hwh Hin] as ⟨Hfl, %r', Hout⟩
     · iframe; iframe #
-    ihave ⟨HR, -⟩ := v3rpc.hdrRev_out A.revR «$v1_ptr» _ r' $$ [Hkeep Hout]
+    ihave ⟨HR, %dqr, Hrev, -⟩ := v3rpc.hdrRev_out A.revR «$v1_ptr» _ r' $$ [Hkeep Hout]
     · iframe
-    iclear state unknownFields sizeCache
+    -- the header frozen: its filled fields read-only (`hdrRoC_of_frozen`)
+    iunfold v3rpc.hdrFilled at Hfl
+    icases Hfl with ⟨-, %ht, %hl, Hcid, Hmid, Hrft, Hldr⟩
+    ipersist Hcid; ipersist Hmid; ipersist Hrft; ipersist Hldr; ipersist Hrev
+    ihave #Hhdr : EtcdPb.hdrRoC «$v1_ptr» ⟨cid, mid, r', ht, hl, []⟩ $$ []
+    · iapply (EtcdPb.hdrRoC_of_frozen «$v1_ptr» _ rfl)
+      isplitr
+      · ipureintro; exact Hvn
+      unfold EtcdPb.hdrFields
+      iframe #
     -- `ls.le.LeaseRenew(stream.Context(), lease.LeaseID(req.ID))`
     (try wp_auto)
     wp_bind (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
