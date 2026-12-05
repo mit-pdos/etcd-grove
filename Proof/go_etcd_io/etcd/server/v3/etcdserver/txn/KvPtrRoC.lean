@@ -2,12 +2,14 @@
 **A fresh key-value, frozen** (#81 route R-W, D1; F1's fix): mvcc's `kvPtrIs true` (a fresh
 `*mvccpb.KeyValue`, owned, its unknown fields nil) as protobuf's frozen `KeyValue` (`EtcdPb.kvRoC`): its
 fields made read-only, its hidden cells put in protobuf's invariant (`pbMsg_alloc`). What a reply holding
-it (a `PrevKv`, a range's `Kvs`) needs for `dispatch`'s deferred `proto.Size`.
+it (a `PrevKv`, a range's `Kvs`) needs for `dispatch`'s deferred `proto.Size`. (`mvcc.kvCOf` is mvcc's,
+`InvWatchBatch.lean`, D-W.)
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.PbKeyValue
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvWatchBatch
 
 @[expose] public section
 
@@ -25,10 +27,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-
-/-- The protobuf content of the model's key-value `kv` (no unknown fields). -/
-def mvcc.kvCOf (kv : EtcdKv) : KvC :=
-  ⟨kv.key, kv.createRev, kv.modRev, kv.version, kv.value, kv.lease, []⟩
 
 /-- **A fresh key-value, frozen** (`kvRoC` at its content, unknown fields nil). -/
 theorem mvcc.kvPtrIs_roC (p : Loc) (kv : EtcdKv) (E : CoPset) :

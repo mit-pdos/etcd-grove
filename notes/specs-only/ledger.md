@@ -17947,3 +17947,60 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   passes the fields (it dropped the struct after the call before, and still does); `stream.receive` passes
   `mvcc.kvPtrFixed_fields`' fields.
 - **Decision.** grpc lead 11 (#81, D-W scope; proof-internal, an example's helper: no axiom, no trust change).
+
+## 2026-12-05 — D-W: mvcc's watch events and key-values are protobuf's frozen messages (`mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`; `mvcc.kvCOf` moved, `mvcc.evCOf` new) (#81 F3's model half, helper s11w of grpc lead 11; decided, coordinator-E #81 7432509805 and 7442947810)
+
+- **Spec.** The definitions, all in `Proof/go_etcd_io/etcd/server/v3/storage/mvcc/InvWatchBatch.lean` (importable,
+  `etc/api/mvcc.txt`): `mvcc.kvPtrFixed`, `mvcc.evIs`, `mvcc.evRd`. Unchanged text whose meaning moves through them:
+  `prevKvIs`, `evPk`, `evOwn`, `ownEventBatch`, `ownWatcherBatch`, the watchable store's invariant (`InvWatchStore`
+  `watchStoreBody`/`watchStoreInv`/`isWatchableStore`), `isMvcc` (`Spec/.../mvcc/Api.lean`, sealed), `wrespIs`; the
+  specs naming them (mvcc's `kvsToEvents`, `rangeEvents`, `newWatcherBatch`, `watchableStore.notify`,
+  `eventBatch.add`, `watcherBatch.add`, `watcher.send`; v3rpc's `IsCreateEvent`, `filterNoPut`, `filterNoDelete`); the
+  old trusted Watch reply model `watchRespMsg`/`watchRespRecv` (`v3rpc/InvWatchStream.lean`, registered by the axiom
+  `v3rpc.pbWatchResponseT_reg`). No `TopLevelRobustness` statement is reached. SpecPlan's `ApiWatch` already holds a
+  reply's events as protobuf's instance: D-W moves toward it.
+- **Defect.** F3 (`notes/axiom-review/watch-keepalive-size-frame.md`): false as stated. `kvPtrFixed` held the whole
+  `KeyValue` struct `↦□`, `evIs` the whole `Event` struct `↦□`, `evRd` the `state`/`unknownFields`/`sizeCache` cells
+  `↦□`. These events (the per-watcher copies, the store's `KeyValue`s they point to) are what grpc's `Send` marshals,
+  and `proto.Marshal` stores each level's size cache and `MessageState` (protobuf-go `internal/impl/encode.go`), so the
+  persistent facts described cells Go overwrites; through `evIs` the old trusted Watch model's `send` and `recv`
+  repeated the claim.
+- **Evidence.** Go: `watch.go:441-455` (`sendWatch` copies each event, writes `PrevKv` into the copy),
+  `watcher_group.go:89-93` (the per-watcher copies), `watchable_store.go:459-474`, `watchable_store_txn.go:31-38` (the
+  store's key-values and events), grpc's codec `Marshal` (`proto.Size`, then a marshal). Every producer builds a
+  literal or a decode with nil unknown fields, still owned at allocation, so `pbMsg_alloc` applies: `kvsToEvents`
+  (T1-nil), `watchableStoreTxnWrite.End`, `newWatcherBatch`, `sendWatch`'s `PrevKv` (`rangeKeys`' `kvPtrIs`, D1), the
+  tree store (`PerTypeWatch`'s `treeWp_kvFixed`/`treeWp_ev`); all re-proved over the new bodies through the laws of
+  commit C1 (`kvPtrFixed_intro`, `evIs_intro`, `evOwn_intro`, `mvcc.kvPtrIs_fixed`).
+- **Change (done, commit "D-W C2").**
+  - `mvcc.kvCOf` moved unchanged from `txn/KvPtrRoC.lean` into `InvWatchBatch.lean` (`⟨kv.key, kv.createRev,
+    kv.modRev, kv.version, kv.value, kv.lease, []⟩`); `mvcc.evCOf ev := ⟨evType ev, some (kvCOf ev.kv),
+    ev.prevKv.map kvCOf, []⟩` new.
+  - `kvPtrFixed p kv`: before `∃ ks vs st uf sc, ks ↦*□ kv.key ∗ vs ↦*□ kv.value ∗ p ↦□ {state' := st, Key' := ks,
+    CreateRevision' := kv.createRev, ModRevision' := kv.modRev, Version' := kv.version, Value' := vs, Lease' :=
+    kv.lease, unknownFields' := uf, sizeCache' := sc}`; after `EtcdPb.kvRoC p (kvCOf kv)`.
+  - `evIs e ev`: before `∃ p q st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ e ↦□ {state' := st, Type' := evType ev, Kv' := p,
+    PrevKv' := q, unknownFields' := uf, sizeCache' := sc} ∗ kvPtrFixed p ev.kv ∗ (match ev.prevKv with none => ⌜q =
+    null⌝ | some pk => kvPtrFixed q pk)`; after `EtcdPb.eventRoC e (evCOf ev)`.
+  - `evRd e ev`: before `∃ p st uf sc, ⌜e ≠ null ∧ p ≠ null⌝ ∗ state ↦□ st ∗ Type ↦□ evType ev ∗ Kv ↦□ p ∗
+    unknownFields ↦□ uf ∗ sizeCache ↦□ sc ∗ kvPtrFixed p ev.kv`; after `∃ p, ⌜e ≠ null ∧ p ≠ null⌝ ∗ Type ↦□ evType ev
+    ∗ Kv ↦□ p ∗ kvPtrFixed p ev.kv ∗ pbMsg mvccpb.Event e []`.
+  - Laws re-proved over the new bodies (the only proofs that unfold them): C1's six, `evRd_modRev`, `evOwn_intro`,
+    `evOwn_persist`; new `prevKvIs_optKv` (`prevKvIs q pk = EtcdPb.optKv q (pk.map kvCOf)`) and `evIs_roC` (`evIs e ev
+    ⊣⊢ EtcdPb.eventRoC e (evCOf ev)`). Removed, unused: `evIs_evRd` (its proof would need `eventRoC`'s body),
+    `kv_fields`, `event_fields`. `InvWatchBatch` now imports `mvccpb.PbEventIntro` and `PbKeyValueIntro` (which bring
+    `etcdserverpb.PbPutResponse`'s `optKv`: a layering oddity, mvcc depending on etcdserverpb's proof modules).
+  - Polarity (no spec text changes): posts and invariants that give `evIs`/`evRd`/`kvPtrFixed` no longer give
+    hidden-cell `↦□` facts; they give `pbMsg` and unknown fields `[]`. Pres that take them ask for the same.
+  - The axioms whose meaning moves (`reach4.py mvcc.kvPtrFixed mvcc.evIs mvcc.evRd` on lean `2d50a22eeb`): 22, as
+    DW-PLAN2 §2 lists (`v3rpc.pbWatchResponseT_reg`, send a pre of the stream contract and recv a post;
+    `EtcdServer.rangeStream`, `EtcdServer.leaseTimeToLive`, `Serve_dist`, `NewPeerHandler_dist`, 16 client-op dist
+    axioms, all pres; `etcd_dist.authd.New_user_dist`, a post). Through the new bodies they newly reach
+    `EtcdPb.eventRoC` (22), `EtcdPb.kvRoC`/`optKv` (18) and `pbMsg` (1, `pbWatchResponseT_reg`).
+  - Pending: the old model's recv now claims the received events' and key-values' unknown fields are `[]`; whether
+    that is new trust (a peer of another etcd version sending unknown fields) is for the fresh `axiom` review of
+    `pbWatchResponseT_reg` and `New_user_dist` (Q2/Q3, run by the grpc lead).
+- **Decision.** coordinator-E #81 7432509805 ("D-W: OK, as its own step after F1's fix branch") and 7442947810 (Q1: the
+  direct form over `eventRoC`/`kvRoC`; Q2: OK, recv's claim pending the review's Go evidence; Q3: in-depth reviews of
+  `pbWatchResponseT_reg` and `New_user_dist`, the precondition-only ones (26 at the plan, 20 on lean now) on the shared argument; Q4: the old model may
+  depend on `kvRoC`/`eventRoC`/`optKv`/`pbMsg`).

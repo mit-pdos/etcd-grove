@@ -245,7 +245,8 @@ def watchReqRecv (l : Loc) (m : WatchReqM) : IProp GF :=
         oneofProgress u null)
 
 /-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only): its header (`hdrFull`, the five
-fields), the flags, the reason, and its events, each an mvcc event (`mvcc.evIs`). -/
+fields), the flags, the reason, and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen
+`Event`, its runtime cells in protobuf's invariant, since D-W). -/
 def watchRespMsg (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
@@ -273,7 +274,8 @@ def hdrOwn (h : Loc) (m : HdrM) : IProp GF :=
 
 /-- **A decoded `*pb.WatchResponse`** at `l` holding `m`, owned by the receiver (the watch
 slice's unit W-C: the client's `Recv()` decodes into a fresh message): its fields and its
-header's owned, its events' slice and the events read-only (`mvcc.evIs`). -/
+header's owned, its events' slice and the events read-only (`mvcc.evIs`: protobuf's frozen `Event`s with
+no unknown fields, since D-W). -/
 def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦ h ∗ hdrOwn h m.hdr ∗
