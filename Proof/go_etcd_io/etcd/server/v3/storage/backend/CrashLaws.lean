@@ -174,7 +174,7 @@ crash-mode `Open` (`Open.specC`) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDu
 (`bbolt.fileHoldsMDurCI`), and the crash rest with
 `i0` taken. The mask holds bbolt's crash invariant's namespace (`hE`). From bbolt's
 `boltCrashRec_crash`, the record's instances being the program's (`HasExt.sem_eq`). -/
-theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
+theorem dbCrash {tt : Bool} [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : DBNames)
     (i0 : Fs.Ino) (Dl Dn : Data)
@@ -182,10 +182,10 @@ theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.f
     (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : bbolt.DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(bbolt.crashN γ.ns) : CoPset) ⊆ E := by simp) :
     ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
-      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' ={E}=∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
         bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
-        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   unfold dbCrashKeep onFs
   split
   · rename_i c _

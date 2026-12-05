@@ -12,8 +12,9 @@ of the stream contract (`http.streamReaderOk`: the snapshot handler's body after
 (`snapDirInvH`, `Proof/.../rafthttp/Net.lean`, D22 S-i): on success the rest was read to its end
 (`Φ`) and the index is saved (`snapSaved`; its ghost steps on the directory (`snapDirBody`, D6-T6
 2026-11-25): at the link, the index added to the files `M` with the file, pending (its name not yet
-durable, `fileAtPend`); at the directory's sync that follows, on both paths (the link's and a kept
-file's), the index added to the saved `E`, its file durable (`fileAtDur`); nothing else at a kept file;
+durable, `fileAtPend`; settled too, `fileHoldsMDurS`, since (iii′)'s pending arm, 2026-12-05); at the directory's sync that follows, on both paths (the link's and a kept
+file's), the index added to the saved `E`, its file durable and settled (`fileAtDurS`: (iii′), 2026-12-05, no sync
+cut and its crash sizes known; until then `fileAtDur`); nothing else at a kept file;
 an index that `ReleaseSnapDBs` removed meanwhile is in `E` already). An error
 reads some of it. On success the count `n` (`io.Copy`'s) is not negative (2026-10-25, stage 7e: the
 handler adds it to a counter). The trust boundary (an axiom since the handler's proof, stage 7e).

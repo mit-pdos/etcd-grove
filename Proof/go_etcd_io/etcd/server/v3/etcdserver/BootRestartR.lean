@@ -205,11 +205,11 @@ theorem walFilesRT_walFilesSnapT (a : WalA GF) (id cid : w64) (σ : StorContents
     walFilesRT a id cid σ Hs ⊢ walFilesSnapT a id cid σ Hs (basePair σ) := by
   unfold walFilesRT walFilesSnapT
   iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
-  obtain ⟨hfc, hcut⟩ := hf
+  obtain ⟨hfc, hcut, hpur⟩ := hf
   iexists i, d
   iframe Hd Hn Hu Hc
   isplitr
-  · ipureintro; exact ⟨hfc, hcut⟩
+  · ipureintro; exact ⟨hfc, hcut, hpur⟩
   ileft
   ipureintro
   cases hs : walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) with
@@ -257,10 +257,11 @@ variable [MemStorReg GF]
 /-- **`bootBackendRowsR` with the raft-term mirror at `t`** (`bootstrapBackend` leaves it at `0`; the restart's
 `bootstrapWALFromSnapshot` sets it to the hard state's term, `rtMax 0 t = t`). -/
 def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) : IProp GF :=
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (t : w64) (Lk : TLink GF := TLink.triv) :
+    IProp GF :=
   iprop("%Hci" ∷ ⌜bk.ci' = ciIface cil⌝ ∗
     "#HisCI" ∷ isCI cil γA.ci (srvCIP cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
-    "#Hcons" ∷ inv applyN (consInv γA) ∗
+    "#Hcons" ∷ inv applyN (consInv γA TRow.triv Lk) ∗
     "#Hbh" ∷ (∃ lgh : Loc, storage.isBackendHooks bk.beHooks'
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #cil⟩
       lgh) ∗
@@ -275,8 +276,8 @@ def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk
@@ -294,8 +295,8 @@ def bootBackendRowsRAt (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk
 
 /-- `bootBackendRowsR` is `bootBackendRowsRAt` at term `0`. -/
 theorem bootBackendRowsR_at (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
-    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) :
-    bootBackendRowsR (GF := GF) cfg bk γA cil d cl = bootBackendRowsRAt cfg bk γA cil d cl (W64 0) := rfl
+    (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster) (Lk : TLink GF := TLink.triv) :
+    bootBackendRowsR (GF := GF) cfg bk γA cil d cl Lk = bootBackendRowsRAt cfg bk γA cil d cl (W64 0) Lk := rfl
 
 /-- **The restart's parts join into `bootOkR`** (`bootOk_of_parts`'s restart analogue): the records, the round
 tripper, the reopened WAL (`wal.restartOk`), the snapshotter, the raft record (`bootRaftBuiltR` at the conf state
@@ -312,7 +313,8 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
     (hM : M !! bv.storage' = none)
     (hps : ps ≠ [] ∧ ps.Nodup ∧ W64 0 ∉ ps ∧ id ∈ ps ∧ γ.vs = ps ∧ srvBootLogOk ps γ.boot)
     (hid : bc.nodeID' = id) (hrm : bc.remotes' = slice.nil) (hcs : v3ConfStateIs D cs)
-    (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) :
+    (hD : bootBackendDataR γA D) (hi : γA.m0.1 = i) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) :
     (b ↦ bs : IProp GF) ∗ bs.storage' ↦ sto ∗ sto.backend' ↦ bk ∗ sto.wal' ↦ bw ∗ bs.cluster' ↦ bc ∗
       bs.raft' ↦ bv ∗
       ⌜∃ t : Loc, bs.prt' =
@@ -322,12 +324,12 @@ theorem bootOkR_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
       bootRaftBuiltR cfg id σ cs bv ∗ memStorRegAuth M ∗
       bootClusterDoneR bc.cl' d.be cid (restModel (W64 0) γ.boot L).mem ∗
       srvMembersDir bc.cl' ps dir ∗ clusterApplyRest bc.cl' ∗
-      bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' ∗
+      bootBackendRowsRAt cfg bk γA cil d γ.cl σ.hs.Term' Lk ∗
       bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
+        (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
       -- (AR-10 graceful rows, 2026-12-03) the data and member directories (`bootOkR`'s `HrDirs`)
       srvRestartDirs cfg.DataDir' ⊢
-    |==> bootOkR cfg γ id N dir σ Hs i L D M b := by
+    |==> bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) := by
   obtain ⟨hne, hnd, hnz, hin, hvs, hlog⟩ := hps
   obtain ⟨hm0, hrk0⟩ := hD
   iintro ⟨Hb, Hsto, Hbk, Hbw, Hbc, Hbv, %Hprt, Hwal, #Hss, Hr, Hrauth, Hcl, #Hmembers, #Hisc, Hbe, Hnew, Hdirs⟩

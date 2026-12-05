@@ -54,7 +54,7 @@ abbrev MainDeployment.spec : Prop :=
   -- the lease mode `lm` the start chose, with the running server's lease premise at it
   lease.runCfg (GF := GF) lm lm →
   srvLevels (GF := GF) →
-  authRecordsFit → apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
+  apply.backendUnderQuota → grpcRepliesFit → storage.diskOk →
   v3rpc.ServerMethodSets →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       threadTok ∗ deploymentRepr (GF := GF) v d ∗

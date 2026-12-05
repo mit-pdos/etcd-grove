@@ -322,7 +322,7 @@ theorem wp_Create (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (osNames (GF := GF) T (.only [segB]) (DFrac.own (1 : Qp).half) hs0)
     (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hsr
   wp_apply wp_CreateS (child dir wtB) segB (W64 66) (W32 438) R T _ hs0
-    (1 : Qp).half (1 : Qp).half 1 (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr segB_ok
+    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut T segB hs0 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr segB_ok
     (fun J h => by rw [hs0n] at h; cases h) (Qp.half_add_half 1)
     $$ [$Hos $Hsi $Hpc $Hperm $Hs $Hau]
     as %f %err ⟨Hpc, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩

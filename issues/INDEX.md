@@ -75,6 +75,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [mvcc: HashKV of a compacted revision during a snapshot restore reports current revision 1](etcd-mvcc-hashbyrev-restore-rev1.md) | no | etcd-io/etcd#22608 issue closed; etcd-io/etcd#22609 pr merged |
 | [mvcc: after a compaction at revision 0, HashKV of the latest revision returns the hash of revision 0](etcd-mvcc-hashbyrev-zero-stored.md) | no |  |
 | [watch: after a follower restores a snapshot, a watch told by a progress notification that it is current at revision P is cancelled as compacted at P](etcd-mvcc-watch-compacted-after-progress-restore.md) | no | etcd-io/etcd#20262 issue closed |
+| [rafthttp: closing a snapshot that is still being sent races with the HTTP transport reading it](etcd-rafthttp-snapshot-close-races-body-read.md) | no |  |
 | [etcdserver: a streamed range keeps sending keys after the user's read permission is revoked, then fails](etcd-rangestream-auth-revoked-midstream.md) | no |  |
 | [mvcc: a physical compaction request hangs if the member installs a snapshot while its compaction waits behind another](etcd-restore-pending-compaction-unclosed.md) | no | etcd-io/etcd#11817 pr merged; etcd-io/etcd#10079 pr closed |
 | [mvcc: a member that crashes during a compaction at revision 0 restarts with compact revision -1, and the corruption check then alarms](etcd-restore-scheduled-compact-zero.md) | no | etcd-io/etcd#17780 issue closed |

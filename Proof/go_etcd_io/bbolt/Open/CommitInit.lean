@@ -188,8 +188,9 @@ file as a crash leaves it (`fileHoldsMDurCI`, through any `P` that gives it), no
 (`openCreatedI`: the update committed at the create). -/
 def openedC (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) (i : Ino) :
     IProp GF :=
-  iprop((∃ P : IProp GF, ⌜P ⊢ fileHoldsMDurCI (GF := GF) i D⌝ ∗ AU <{ P }> @ ⊤ \ ↑N, ∅
-      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ i }>) ∨
+  iprop((∃ (P Xf : IProp GF) (E : CoPset), ⌜E ⊆ (⊤ : CoPset) \ ↑N⌝ ∗ ⌜P ⊢ fileHoldsMDurCI (GF := GF) i D⌝ ∗
+      AU <{ Xf ∗ P }> @ E, ∅
+        <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ Xf, COMM Q γ i }>) ∨
     openCreatedI N path D Q i)
 
 /-- **The crash-mode `Open`'s file after its commit point**, of `OsMeta` `m` and bytes `xs`: idle
@@ -250,11 +251,12 @@ durable database, or a partly initialized durable file of the empty data), opene
 condition): re-initialized, at phase `init` (`open_alloc_initG`; the data empty: `openOK_initPartial`
 for a database, `fileInitC` for a partial one); kept, idle at its committed state (`open_alloc_idle`;
 a partial file kept is `init`'s database, `fileInit_openOK`). -/
-theorem open_commitC (N : Namespace) (path : GoString) (i : Ino) (D : Data)
+theorem open_commitC (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ ↑N) (X : IProp GF)
+    (path : GoString) (i : Ino) (D : Data)
     (Q : BoltName → IProp GF) (hfs : FsNoErr) (P : IProp GF)
     (hP : P ⊢ fileHoldsMDurCI (GF := GF) i D) :
-    ⧖ initC.txid ∗ AU <{ P }> @ ⊤ \ ↑N, ∅
-      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ }> ⊢
+    ⧖ initC.txid ∗ AU <{ X ∗ P }> @ E, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ X, COMM Q γ }> ⊢
     |={⊤}=> ∃ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
       ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
@@ -262,10 +264,11 @@ theorem open_commitC (N : Namespace) (path : GoString) (i : Ino) (D : Data)
   iintro ⟨#Hrci, Hau⟩
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
-  ihave Hacc := fupd_open_closeMask N _ $$ Hacc
+  ihave Hacc := fupd_open_maskE E _ $$ Hacc
   imod Hacc with Hacc
+  imod (fupd_mask_subseteq (closeMask_sub_diff N E hE)) with Hrestore
   try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨Hf, Hucl⟩
+  icases Hacc with ⟨⟨HX, Hf⟩, Hucl⟩
   ihave Hf := hP $$ Hf
   icases Hucl with ⟨-, Hcommit⟩
   try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
@@ -278,13 +281,14 @@ theorem open_commitC (N : Namespace) (path : GoString) (i : Ino) (D : Data)
       |={closeMask N, ⊤}=> ∃ (B : BNs) (c : CsN) (m : OsMeta) (xs : List ByteG),
         ⌜c.gc = B.bq ∧ c.N = crashN N ∧ m.maps = ∅ ∧ xs.length = m.size ∧ m.size < 2 ^ 62⌝ ∗
         bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
-        Q ⟨mkGs B, N⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs) $$ [Hcommit]
+        Q ⟨mkGs B, N⟩ ∗ openStC D { path := path, ino := i, cs := some c } c B m xs) $$ [Hcommit Hrestore HX]
   · iintro %B %c %m %xs %hf #Hci #Hreg Hrec Hst
-    ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec]
+    ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec HX]
     · isplitr
       · ipureintro; rfl
-      · iexact Hrec
-    imod (fupd_close_closeMask N _) $$ Hc with HQ
+      · iframe Hrec HX
+    imod Hrestore
+    imod (fupd_close_maskE E _) $$ Hc with HQ
     imodintro
     iexists B, c, m, xs
     iframe Hci Hreg HQ Hst

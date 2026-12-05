@@ -31,8 +31,170 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [os.Assumptions]
 
+private theorem os.OpenFile.wp_noneCreateSnc (d b : GoString) (flag : w64) (perm : w32) (R : Roots)
+    (j : Ino) (dq : DFrac) (h : NamesH) (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF)
+    (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat) (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)
+    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : osCrSplit h b none r) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osCrOwn j b h none ∗
+      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+    (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      ∃ o, Q o ∗ osCrOutO j b h none o ∗
+        ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
+            os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
+            osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
+         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }} := by
+  obtain ⟨rfl, i0, hi0⟩ := hq
+  dsimp only [osCrOwn]
+  generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
+  wp_start as ⟨#Hos, #Hsi, Hp, Hperm, #Hlb, Hau⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_for_bind
+  iloeb as IH generalizing Hperm Hp Hau HΦ
+  wp_for_step
+  icases osCallPerm_child R d b _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
+  try wp_auto
+  wp_open_stub
+  wp_apply wp_osCallBeginS R _ qc h.next CoPset.subseteq_top CoPset.subseteq_top
+    $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
+  iclear Hls
+  try rw [os.file_ty_eq]
+  try rw [os.File_ty_eq]
+  try rw [show flag ||| W64 524288 = fl from hfl']
+  (try wp_auto)
+  · wp_apply +noauto (wp_aunc_step "Open" _ (osNames j (.only [b]) (DFrac.own 1) h)
+      (fun o => iprop(crOut j b h (DFrac.own 1) o ∗ crMeta o)) Q) $$ Hau [Hk Hp HΦ «$res0» «$res1» perm flag name]
+    iintro Hw
+    iapply wp_osOpenCreateS R d b j dq h t s0 qc fl hfl hcr htr hb hnd hs osN_sub_au osShN_sub_au
+      $$ Hos Hsi Hp Hw Hk
+    iintro %fd %e Hperm Hp Hres
+    icases Hres with (⟨%i, %hi, Hw, Hr⟩ | ⟨%hn, %x, %i, Hlog, Hw, Hm, Hr⟩ | ⟨%he, Hw⟩)
+    · -- the file existed
+      icases Hr with (%he | ⟨%he, Hfd⟩)
+      · by_cases he4 : e = W64 4
+        · ileft
+          iframe Hw
+          iintro Hau
+          obtain ⟨-, rfl⟩ := he
+          subst he4
+          try wp_auto
+          try rw [os.file_ty_eq]
+          try rw [os.File_ty_eq]
+          wp_for_post
+          inext
+          iapply IH $$ Hperm Hp Hau HΦ [$] [$] [$] [$] [$]
+        · iright
+          iexists none
+          isplitl [Hw]
+          · dsimp only [crOut, crMeta]; iframe Hw
+          iintro HQ
+          obtain ⟨he0, rfl⟩ := he
+          try wp_auto
+          rw [decide_eq_false (show e ≠ W64 0 from he0)]
+          try wp_auto
+          rw [decide_eq_false (show e ≠ W64 4 from he4)]
+          try wp_auto
+          wp_apply os.wp_modelErrno
+          try wp_auto
+          wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+          try wp_auto
+          wp_for_post
+          iapply HΦ
+          iframe
+          dsimp only [osCrOutO, crMeta]
+          iframe
+          isplitl []
+          · iempintro
+          iright
+          isplitr
+          · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+          iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+      · iright
+        iexists none
+        isplitl [Hw]
+        · dsimp only [crOut, crMeta]; iframe Hw
+        iintro HQ
+        obtain ⟨rfl, hfd0⟩ := he
+        try wp_auto
+        os_newfile
+        wp_for_post_core
+        iapply wp_fupd
+        try wp_auto
+        ipersist name
+        ipersist f
+        ipersist nonblock
+        ipersist appendMode
+        imodintro
+        iapply HΦ
+        iframe
+        dsimp only [osCrOutO, crMeta]
+        iframe
+        ileft
+        iexists fd, i
+        iframe
+        isplitr
+        · ipureintro; exact ⟨rfl, hfd0, hi⟩
+        unfold os.ownFile os.ownOff
+        isplitr [off]
+        · iexists _
+          iframe
+          (repeat' isplitl []) <;> iassumption
+        · iexists _
+          isplitl []
+          · iexact f
+          (try rw [show (W64 0 : w64) = 0 from rfl])
+          iexact off
+    · -- the file created: refuted, `b` was a file
+      exfalso; rw [hi0] at hn; cases hn
+    · -- an error, no effect
+      by_cases he4 : e = W64 4
+      · ileft
+        iframe Hw
+        iintro Hau
+        obtain ⟨-, rfl⟩ := he
+        subst he4
+        try wp_auto
+        try rw [os.file_ty_eq]
+        try rw [os.File_ty_eq]
+        wp_for_post
+        inext
+        iapply IH $$ Hperm Hp Hau HΦ [$] [$] [$] [$] [$]
+      · iright
+        iexists none
+        isplitl [Hw]
+        · dsimp only [crOut, crMeta]; iframe Hw
+        iintro HQ
+        obtain ⟨he0, rfl⟩ := he
+        try wp_auto
+        rw [decide_eq_false (show e ≠ W64 0 from he0)]
+        try wp_auto
+        rw [decide_eq_false (show e ≠ W64 4 from he4)]
+        try wp_auto
+        wp_apply os.wp_modelErrno
+        try wp_auto
+        wp_apply os.wp_modelPathError_ok _ _ e he0 $$ Hsys as %pe #Hok
+        try wp_auto
+        wp_for_post
+        iapply HΦ
+        iframe
+        dsimp only [osCrOutO, crMeta]
+        iframe
+        isplitl []
+        · iempintro
+        iright
+        isplitr
+        · ipureintro; exact ⟨(fun h => by cases h), rfl⟩
+        iapply (EtcdGrove.fmtErrorOkOrNil_of _) $$ Hok
+
 theorem os.OpenFile.wp_proofCreateSnc : os.OpenFile.specCreateSnc (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hcr htr hb hnd hq
+  intro d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq
+  rcases qo with _ | q
+  · exact os.OpenFile.wp_noneCreateSnc d b flag perm R j dq h r qc Q hfl hcr htr hb hnd hq
+  dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -326,17 +488,17 @@ theorem os.OpenFile.wp_proofCreateSnc : os.OpenFile.specCreateSnc (GF := GF) (hG
 
 /-- `os.OpenFile.specCreateS` without the error witness (session S6: a helper of the proof below). -/
 private abbrev os.OpenFile.tripleOldCreateS : Prop :=
-  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (q r qc : Qp)
+  ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → q + r = 1 →
+  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      osNames j (.only [b]) (DFrac.own q) h ∗
+      osCrOwn j b h qo ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOut j b h (DFrac.own q) o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -346,31 +508,143 @@ private abbrev os.OpenFile.tripleOldCreateS : Prop :=
 private abbrev os.OpenFile.tripleNECreateS : Prop :=
   ∀ (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
     (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH)
-    (q r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF),
+    (qo : Option Qp) (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF),
   Sio.path (child d b) ∧ PathFits (child d b) →
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
   (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
-  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → q + r = 1 →
+  NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      osNames j (.only [b]) (DFrac.own q) h ∗
+      osCrOwn j b h qo ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ crOut j b h (DFrac.own q) o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
         ∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
           os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
           osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) }}
 
 /-- `specCreateS` (without the witness) from `specCreateSnc`: an `osAU` is an `osAUnc`. -/
 private theorem os.OpenFile.wp_oldCreateS : os.OpenFile.tripleOldCreateS (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hcr htr hb hnd hq
+  intro d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq
   iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
-  iapply os.OpenFile.wp_proofCreateSnc d b flag perm R j dq h q r qc Q hfl hcr htr hb hnd hq $$ [Hp Hperm Hn Hau] HΦ
+  iapply os.OpenFile.wp_proofCreateSnc d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq $$ [Hp Hperm Hn Hau] HΦ
   iframe Hpkg Hos Hsi Hp Hperm Hn
   iapply osAU_osAUnc $$ Hau
 
+private theorem os.OpenFile.wp_noneNECreateS (Sio : IoSet) [FsStepSat (NoIoErr Sio)] [FsStepSat (NoMapLockErr Sio)]
+    (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH)
+    (r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF)
+    (hS : Sio.path (child d b) ∧ PathFits (child d b))
+    (hfl : OpenFlagsOk (flag ||| W64 0x80000).toNat) (hcr : (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1)
+    (htr : (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0)
+    (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J)) (hq : osCrSplit h b none r) :
+  {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      osCrOwn j b h none ∗
+      osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
+    (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+      ∃ o, Q o ∗ osCrOutO j b h none o ∗
+        ∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
+          os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
+          osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) }} := by
+  obtain ⟨rfl, i0, hi0⟩ := hq
+  dsimp only [osCrOwn]
+  generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
+  wp_start as ⟨#Hos, #Hsi, Hp, Hperm, #Hlb, Hau⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  ihave Hau := osAU_osAUnc _ _ _ $$ Hau
+  wp_for_bind
+  iloeb as IH generalizing Hperm Hp Hau HΦ
+  wp_for_step
+  icases osCallPerm_child R d b _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
+  try wp_auto
+  wp_open_stub
+  wp_apply wp_osCallBeginS R _ qc h.next CoPset.subseteq_top CoPset.subseteq_top
+    $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
+  iclear Hls
+  try rw [os.file_ty_eq]
+  try rw [os.File_ty_eq]
+  try rw [show flag ||| W64 524288 = fl from hfl']
+  (try wp_auto)
+  · wp_apply +noauto (wp_aunc_step "Open" _ (osNames j (.only [b]) (DFrac.own 1) h)
+      (fun o => iprop(crOut j b h (DFrac.own 1) o ∗ crMeta o)) Q) $$ Hau [Hk Hp HΦ «$res0» «$res1» perm flag name]
+    iintro Hw
+    iapply wp_osOpenCreateSNE Sio R d b j dq h t s0 qc fl hfl hcr htr hb hnd hs hS osN_sub_au osShN_sub_au
+      $$ Hos Hsi Hp Hw Hk
+    iintro %fd %e %hPe Hperm Hp Hres
+    icases Hres with (⟨%i, %hi, Hw, Hr⟩ | ⟨%hn, %x, %i, Hlog, Hw, Hm, Hr⟩ | ⟨%he, Hw⟩)
+    · -- the file existed
+      icases Hr with (%he | ⟨%he, Hfd⟩)
+      · by_cases he4 : e = W64 4
+        · ileft
+          iframe Hw
+          iintro Hau
+          obtain ⟨-, rfl⟩ := he
+          subst he4
+          try wp_auto
+          try rw [os.file_ty_eq]
+          try rw [os.File_ty_eq]
+          wp_for_post
+          inext
+          iapply IH $$ Hperm Hp Hau HΦ [$] [$] [$] [$] [$]
+        · exact absurd (hPe he.1) he4
+      · iright
+        iexists none
+        isplitl [Hw]
+        · dsimp only [crOut, crMeta]; iframe Hw
+        iintro HQ
+        obtain ⟨rfl, hfd0⟩ := he
+        try wp_auto
+        os_newfile
+        wp_for_post_core
+        iapply wp_fupd
+        try wp_auto
+        ipersist name
+        ipersist f
+        ipersist nonblock
+        ipersist appendMode
+        imodintro
+        iapply HΦ
+        iframe
+        dsimp only [osCrOutO, crMeta]
+        iframe
+        try iexists fd, i
+        iframe
+        isplitr
+        · ipureintro; exact ⟨rfl, hfd0, hi⟩
+        unfold os.ownFile os.ownOff
+        isplitr [off]
+        · iexists _
+          iframe
+          (repeat' isplitl []) <;> iassumption
+        · iexists _
+          isplitl []
+          · iexact f
+          (try rw [show (W64 0 : w64) = 0 from rfl])
+          iexact off
+    · -- the file created: refuted, `b` was a file
+      exfalso; rw [hi0] at hn; cases hn
+    · -- an error, no effect
+      by_cases he4 : e = W64 4
+      · ileft
+        iframe Hw
+        iintro Hau
+        obtain ⟨-, rfl⟩ := he
+        subst he4
+        try wp_auto
+        try rw [os.file_ty_eq]
+        try rw [os.File_ty_eq]
+        wp_for_post
+        inext
+        iapply IH $$ Hperm Hp Hau HΦ [$] [$] [$] [$] [$]
+      · exact absurd (hPe he.1) he4
 private theorem os.OpenFile.wp_NECreateS : os.OpenFile.tripleNECreateS (GF := GF) (hG := hG) := by
-  intro Sio _ _ d b flag perm R j dq h q r qc Q hS hfl hcr htr hb hnd hq
+  intro Sio _ _ d b flag perm R j dq h qo r qc Q hS hfl hcr htr hb hnd hq
+  rcases qo with _ | q
+  · exact os.OpenFile.wp_noneNECreateS Sio d b flag perm R j dq h r qc Q hS hfl hcr htr hb hnd hq
+  dsimp only [osCrOwn, osCrOutO, osCrSplit] at hq ⊢
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []

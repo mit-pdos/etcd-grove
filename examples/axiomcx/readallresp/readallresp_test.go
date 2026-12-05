@@ -19,6 +19,13 @@
 // shows the gap. TestCanonFramingKeys checks that canonical Transfer-Encoding/Content-Length values,
 // which respHdrsOk admits, keep the prefix (the proposed fix, canonical keys only, rests on it).
 //
+// TestReadAllEOFWhole (T1 of notes/ttlhttp-plan.md, (B), 2026-12-05) checks the EOF clause proposed for
+// respRead_spec: a read that ends in io.EOF (io.ReadAll's nil error) has all the handler's writes
+// reported written, but for HEAD (the body dropped; the "head" case). Measured 2026-12-05 on all
+// three clients: every case passes; a whole Content-Length body flushed and then a panic is read
+// whole without error on HTTP/1 (the model: the handler committed, handlerDone's first arm), a
+// chunked one ends in unexpected EOF, HTTP/2 in a stream error.
+//
 // Run: cd examples && GOTOOLCHAIN=go1.27.3 go test ./axiomcx/readallresp/ -v -timeout 300s
 package readallresp
 
@@ -26,6 +33,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/rand"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -258,6 +266,12 @@ func TestReadAllPrefix(t *testing.T) {
 // run serves c.handler, sends one request, reads the body with io.ReadAll and checks the prefix.
 // It returns what was read and what the handler wrote.
 func run(t *testing.T, cl client, c tcase, check bool) ([]byte, []byte) {
+	got, w, _ := runE(t, cl, c, check)
+	return got, w
+}
+
+// runE is run that also returns io.ReadAll's error (errNoResponse when Do failed).
+func runE(t *testing.T, cl client, c tcase, check bool) ([]byte, []byte, error) {
 	r := &rec{done: make(chan struct{})}
 	var ts *httptest.Server
 	ts = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -288,7 +302,7 @@ func run(t *testing.T, cl client, c tcase, check bool) ([]byte, []byte) {
 	if err != nil {
 		t.Logf("%s: no response: %v", c.name, err)
 		waitDone(t, r)
-		return nil, r.get()
+		return nil, r.get(), errNoResponse
 	}
 	got, rerr := io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -301,7 +315,62 @@ func run(t *testing.T, cl client, c tcase, check bool) ([]byte, []byte) {
 	if check && !bytes.HasPrefix(w, got) {
 		t.Errorf("%s: read %d bytes, not a prefix of the %d the handler wrote (err %v)", c.name, len(got), len(w), rerr)
 	}
-	return got, w
+	return got, w, rerr
+}
+
+var errNoResponse = errors.New("no response")
+
+// eofCases are cases beyond cases for TestReadAllEOFWhole: a handler that commits a whole
+// Content-Length body (flushed) and then panics, with Go's abort value and with another one.
+var eofCases = []tcase{
+	{name: "cl-complete-abort", handler: func(t *testing.T, ts *httptest.Server, r *rec, w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		r.write(w, randBytes(1000))
+		flush(w)
+		panic(http.ErrAbortHandler)
+	}},
+	{name: "cl-complete-panic", handler: func(t *testing.T, ts *httptest.Server, r *rec, w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		r.write(w, randBytes(1000))
+		flush(w)
+		panic("handler bug")
+	}},
+	{name: "chunked-complete-panic", handler: func(t *testing.T, ts *httptest.Server, r *rec, w http.ResponseWriter, req *http.Request) {
+		r.write(w, randBytes(1000))
+		flush(w)
+		panic("handler bug")
+	}},
+}
+
+// TestReadAllEOFWhole is the Go check of the EOF clause proposed for http.respRead_spec (T1 of
+// notes/ttlhttp-plan.md, (B)): when io.ReadAll of a response body returns no error (the body's
+// Read returned io.EOF), the bytes are all that the handler's writes reported written, for every
+// method but HEAD (Go's server drops a HEAD response's body while its Writes report it written:
+// the "head" case shows the exception, which the clause excludes).
+func TestReadAllEOFWhole(t *testing.T) {
+	for _, cl := range clients {
+		for _, c := range append(append([]tcase(nil), cases...), eofCases...) {
+			if c.h1Only && cl.h2 || c.rdTO != 0 && cl.name != "etcd" {
+				continue
+			}
+			t.Run(cl.name+"/"+c.name, func(t *testing.T) {
+				got, w, rerr := runE(t, cl, c, false)
+				if rerr != nil {
+					return
+				}
+				whole := bytes.Equal(got, w)
+				if c.method == "HEAD" {
+					if whole {
+						t.Errorf("%s: expected the HEAD exception (body dropped), read %d of %d", c.name, len(got), len(w))
+					}
+					return
+				}
+				if !whole {
+					t.Errorf("%s: io.ReadAll returned nil with %d bytes, the handler wrote %d", c.name, len(got), len(w))
+				}
+			})
+		}
+	}
 }
 
 func waitDone(t *testing.T, r *rec) {

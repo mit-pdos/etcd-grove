@@ -134,9 +134,10 @@ theorem walInv_openAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
     (hin : InArea r dir nm) (hN : N.Mem nm ∨ nm ∈ Wn) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ osSharedInv (L := L) R -∗
       notCrashed (hC := L.goose_crashGS) -∗ walUnlockedTok (W := W) -∗
-      (AU <{ ∃∃ o : Option WalDur, walDirIsI (W := W) dir ic o }> @ walAuMask, ∅
+      (notCrashed (hC := L.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, walDirIsI (W := W) dir ic o }> @ walAuMask, ∅
         <{ walDirIsI (W := W) dir ic (if write then o.map (fun d =>
-            { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) idx) }) else o), COMM Q o }>) -∗
+            { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) idx) }) else o),
+          COMM notCrashed (hC := L.goose_crashGS) ∗ Q o }>) -∗
       osNames (L := L) jr N dq h -∗ walSplitFrag (W := W) Wn ={⊤}=∗
       notCrashed (hC := L.goose_crashGS) ∗ osNames (L := L) jr N dq h ∗ walSplitFrag (W := W) Wn ∗
       ∃ o : Option WalDur, Q o ∗
@@ -146,6 +147,7 @@ theorem walInv_openAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   imod walInvBody_areaAt C Mr R jr r s dir nm N dq h Wn hin hN walN_osShN_top' $$ Hb Hsi Hn Hsf
     with ⟨Hb, Hn, Hsf, %Hat⟩
+  ihave Hau := Hau $$ Hnc
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top' $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -162,7 +164,7 @@ theorem walInv_openAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
     have hMd : M !! dir = none := (walOptLe_none_iff _).1 HMd
     have hsd : s.wal !! dir = none := by
       have := HMs dir; rw [hMd] at this; exact (walOptLe_none_iff _).1 this
-    imod Hcommit $$ [HM HI] with HQ
+    imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
     · iexists M, I; iframe HM HI; ipureintro
       cases write <;> exact ⟨HMd, hic⟩
     imod Hcl $$ [Hb] with -
@@ -185,7 +187,7 @@ theorem walInv_openAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
     | false =>
       imod walInvBody_pinOut C Mr R jr r s dir ds hsd (walOpenK idx) false ic I hic $$ Hb Hu HI
         with ⟨Hb, HI, Hp⟩
-      imod Hcommit $$ [HM HI] with HQ
+      imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
       · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
       imod Hcl $$ [Hb] with -
       · iexists s; iexact Hb
@@ -203,7 +205,7 @@ theorem walInv_openAt (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r
       have hsd' := unlSt_lookup_self s dir (walOpenPos (dc.H.map WalOpG.toM) idx) ds hsd
       imod walInvBody_pinOut C Mr R jr r _ dir _ hsd' (walOpenK idx) true ic I hic $$ Hb Hu HI
         with ⟨Hb, HI, Hp⟩
-      imod Hcommit $$ [HM HI] with HQ
+      imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
       · iexists (unlSt s dir (walOpenPos (dc.H.map WalOpG.toM) idx)).wal, I
         iframe HM HI
         ipureintro

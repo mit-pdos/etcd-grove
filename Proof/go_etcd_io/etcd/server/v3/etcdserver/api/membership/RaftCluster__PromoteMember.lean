@@ -39,7 +39,8 @@ theorem membership.RaftCluster.PromoteMember.wp_proof
   intro c RM id lg cid
   wp_start as ⟨#Hrc, #Hlg, #Hlgnn, #Hcid⟩
   iunfold membership.isRaftClusterG at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterGU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   wp_apply wp_with_defer as %defer defer
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

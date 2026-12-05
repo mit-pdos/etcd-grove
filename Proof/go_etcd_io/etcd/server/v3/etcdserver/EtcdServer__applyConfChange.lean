@@ -64,23 +64,34 @@ theorem ownConfChange_context_acc' (p : Loc) (dq : DFrac) (m : ConfChangeM) :
   iframe
   iframe #
 
-/-- An insert keeps the static side condition (the local member still in the map). -/
-theorem rcStatic_insert (k : w64) (l : Loc) :
-    ∀ lid ms rm, membership.rcStatic (GF := GF) lid ms rm ⊢
-      membership.rcStatic lid (GMap.insert k l ms) rm := by
-  intro lid ms rm
+/-- An insert of a voter keeps the static side condition (the local member still in the map; #84
+(ii), 2026-12-05: the members all voters). -/
+theorem rcStatic_insert (k : w64) (l : Loc) (mm : apply.MemberM) (hmm : mm.isLearner = false) :
+    ∀ lid ms mem rm, membership.rcStatic (GF := GF) lid ms mem rm ⊢
+      membership.rcStatic lid (GMap.insert k l ms) (GMap.insert k mm mem) rm := by
+  intro lid ms mem rm
   unfold membership.rcStatic
   iintro %h
   ipureintro
-  refine ⟨?_, h.2⟩
+  refine ⟨?_, h.2.1, membership.allVoters_insert mem k mm h.2.2 hmm⟩
   by_cases hk : k = lid
   · subst hk; rw [GMap.lookup_insert]; simp
   · rw [GMap.lookup_insert_ne _ _ hk]; exact h.1
 
 /-- An insert keeps the dynamic side condition (it says nothing of the map). -/
-theorem rcDyn_insert (γ : GName) (k : w64) (l : Loc) :
-    ∀ lid ms rm, membership.rcDyn (GF := GF) γ lid ms rm ⊢
-      membership.rcDyn γ lid (GMap.insert k l ms) rm := fun _ _ _ => .rfl
+theorem rcDyn_insert (γ : GName) (k : w64) (l : Loc) (mm : apply.MemberM) :
+    ∀ lid ms mem rm, membership.rcDyn (GF := GF) γ lid ms mem rm ⊢
+      membership.rcDyn γ lid (GMap.insert k l ms) (GMap.insert k mm mem) rm :=
+  fun _ _ _ _ => .rfl
+
+/-- The member a non-promotion of the committed log's policy adds is a voter (#84 (ii),
+2026-12-05: `ccApplyOk`'s first arm; its second is a promotion). -/
+theorem ccMemberAt_voter {cfg : GSet w64} {m : ConfChangeM} (hok : ccApplyOk cfg m)
+    (hctx : membership.ccContextOf m.context = some (m.nodeId, false)) :
+    (membership.ccMemberAt m).isLearner = false := by
+  rcases hok.2.2 with h | h
+  · exact h.2
+  · rw [hctx] at h; simp at h
 
 /-- A conf change's `NodeId` field, replaced (`cc.NodeId = new(raft.None)`). -/
 theorem ownConfChange_nodeId_acc (p : Loc) (m : ConfChangeM) :
@@ -303,7 +314,9 @@ local macro "succ_tail" : tactic => `(tactic| (
     iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
     iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
-      (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) (rcStatic_insert _ _) (Hsz hty0)) $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
+      (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
+    (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
+    $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
     try simp only [↓reduceIte]
@@ -498,7 +511,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
   intro s cc ep m cs v3 ci ua E γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
-    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz Hcfg Hv3p
+    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -629,7 +642,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl membership.rcStatic rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
       cid ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-      iprop(True) iprop(True) (rcStatic_insert _ _) (Hsz hty0)) $$ [Hcm Hm Hbef]
+      iprop(True) iprop(True) (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
+      (fun h => absurd h Bool.false_ne_true)) $$ [Hcm Hm Hbef]
       as ⟨Hbef, Hpost⟩
     · iframe #; iframe
       simp only [Bool.false_eq_true, ↓reduceIte]

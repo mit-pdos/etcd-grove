@@ -138,7 +138,7 @@ theorem wp_openLog (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG)) 
     (osNames (GF := GF) j (.only [logB]) (DFrac.own (1 : Qp).half) h)
     (fun o => iprop(crOut j logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
   wp_apply wp_CreateS dir logB (W64 66) perm R j _ h
-    (1 : Qp).half (1 : Qp).half 1 (fun o => iprop(crOut j logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr logB_ok
+    (some (1 : Qp).half) (1 : Qp).half 1 (fun o => iprop(crOut j logB h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr logB_ok
     (fun J h' => by rw [hn] at h'; cases h') (Qp.half_add_half 1)
     $$ [$Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨-, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩

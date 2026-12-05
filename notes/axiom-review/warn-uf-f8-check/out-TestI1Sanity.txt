@@ -1,0 +1,5 @@
+=== RUN   TestI1Sanity
+    i_test.go:194: len 40160, prefix "header:<ID:1  500:18446744073709551615  501:0x807060504030201  502:0x4030201  503:\"a\\xffc\"  504:{2147483647:7  1:{1:{1:{"
+--- PASS: TestI1Sanity (0.85s)
+PASS
+ok  	s10g.example/cx	0.869s

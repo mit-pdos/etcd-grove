@@ -29,14 +29,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.IsMemberExist.wp_proof
     (hE : membership.RaftCluster.IsMemberExist.spec (GF := GF) (hG := hG)) :
     EtcdServer.IsMemberExist.spec (GF := GF) (hG := hG) := by
-  intro s c id
+  intro s c RM P id hP
   wp_start as ⟨#Hcf, #Hrc⟩
   (try wp_auto)
-  wp_apply hE c id $$ [] as %b -
+  wp_apply hE c RM P id hP $$ [] as %b %Hb
   · iframe #
   (try wp_auto)
   iapply HΦ
-  itrivial
+  ipureintro; exact Hb
 
 end proof
 

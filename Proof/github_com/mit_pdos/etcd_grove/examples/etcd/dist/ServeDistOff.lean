@@ -1,0 +1,99 @@
+/- Lean-first (no Rocq counterpart).
+
+**`Serve_dist.specOff`, proved over named laws** (#84 part 2, step C, 2026-12-05; `notes/p2-serve.md`,
+`notes/p2-serve-nr-interface.md`): `Serve(s, a)` of a started auth-off member at the address `etcdAddrAt` set to
+etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)), `Serve_dist.unaryNR.law` (the (ii) lead's S9, B,
+2026-12-05) and `Serve_dist.servesOff.law` (proved, `ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
+`Serve_dist.spec` from this theorem and the auth-on half `Serve_dist.specOn`, which stays the axiom.
+
+The steps: `memberUpL`'s parts; `serveViews_off` (the auth-off server views and `srvAuthLb`); `etcdAddrAt`'s
+`addrProto` (`grpcAddrAt_proto`); `Serve` at the set address (`etcdstart.Serve.specAt`), whose ghost step builds
+the right to serve etcd's table (`grpcServeTokAt`: the server's configuration being built on the open listener,
+its distinct names and `grpcServes`, from `servesOff.law`; `grpcRepliesFit`; the address fact itself).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeOffLaws
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace etcd_dist
+
+open Iris Iris.BI Iris.ProofMode Net go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
+variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+
+theorem Serve_dist.wp_proofOff
+    (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
+    (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
+    (h_unaryNR : Serve_dist.unaryNR.law (GF := GF) (hG := hG))
+    (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
+    Serve_dist.specOff (GF := GF) (hG := hG) := by
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ hA hlp
+  wp_start_folded as ⟨Hz, %Hp, Hm, #Ha⟩
+  obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
+  have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
+  iunfold etcdstart.memberUpL at Hm
+  icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
+    Hpc, #Hlr, -, #Hcca⟩
+  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls⟩ := Hpm
+  ihave ⟨%Hv, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s E { ρ with wait := γw } ρ.rd $$ [Hreq Hrd]
+  · iframe #
+  obtain ⟨-, Hany⟩ := Hv
+  ihave #Hpv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc $$ []
+  · iPkgInit
+  ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+  · iPkgInit
+  iunfold etcdAddrAt at Ha
+  icases Ha with ⟨%σ, #Hga⟩
+  ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvc (GF := GF) Γ mid) $$ Hga
+  subst Hlg'
+  wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd cfg (fun _ _ _ => iprop(True)))
+    $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
+  · iframe Hz Hwb Hlg Hbemu Hgo
+    iframe #
+    isplitr
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩
+    iintro %gs %lis %cid %mid' %R Hup
+    imod (h_servesOff h_kvNR h_unaryNR Hms s a { ρ with wait := γw } E cfg mid Γ γn gs lis cid mid' R hA hlp Hon
+        Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
+    · iframe Hrr Hpc Hup
+      iframe #
+      iunfold etcdAddrAt
+      iexists σ
+      iexact Hga
+    imodintro
+    isplitl [Hnew Hlis Hsv]
+    · iexists etcdSvc (GF := GF) Γ mid
+      iapply grpcServeTok_at
+      iunfold grpcServeTokAt
+      iexists c, svcs
+      isplitl [Hnew Hlis]
+      · ileft; iframe Hnew Hlis
+      isplitr; · ipureintro; exact Hnd
+      isplitr; · ileft; ipureintro; exact Hfit
+      isplitr
+      · iexists inferInstance, π, σ
+        iexact Hga
+      iexact Hsv
+    itrivial
+  iapply HΦ
+  ipureintro; trivial
+
+end proof
+
+end etcd_dist
+end EtcdGrove
+end Perennial

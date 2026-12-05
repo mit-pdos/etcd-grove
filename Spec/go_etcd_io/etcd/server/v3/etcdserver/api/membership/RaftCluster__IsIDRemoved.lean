@@ -29,7 +29,7 @@ for a removed map of which the side condition says `Pr` (D43 M4, 2026-10-26; unt
 the static cluster's: `spec_static`). -/
 abbrev membership.RaftCluster.IsIDRemoved.spec : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (Pr : GMap w64 Bool → Prop) (id : w64),
-  (∀ lid ms rm, RM lid ms rm ⊢ ⌜Pr rm⌝ ∗ RM lid ms rm) →
+  (∀ lid ms mem rm, RM lid ms mem rm ⊢ ⌜Pr rm⌝ ∗ RM lid ms mem rm) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗ membership.isRaftClusterG c RM }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"IsIDRemoved")) (Val #id))
   {{ (b : Bool), RET #b; ⌜∃ rm, Pr rm ∧ b = (rm !! id).getD false⌝ }}
@@ -43,11 +43,11 @@ theorem membership.RaftCluster.IsIDRemoved.spec_static
   rw [(membership.isRaftCluster_static c).to_eq]
   iintro %Φ Hpre HΦ
   iapply (h c membership.rcStatic (fun rm => rm = ∅) id
-    (fun lid ms rm => by
+    (fun lid ms mem rm => by
       unfold membership.rcStatic
       iintro %H
       isplitr <;> ipureintro
-      · exact H.2
+      · exact H.2.1
       · exact H)) $$ Hpre
   iintro %b %Hb
   obtain ⟨rm, Hrm, Hb⟩ := Hb
