@@ -38,6 +38,7 @@ with auth off). A success gives:
 - the auth state the check met, at least `n`;
 - the user's verdicts there (`txnClassFrom`, which at `.off` is every check passed);
 - the user bound to the context (`infoBoundM`, `True` off);
+- the store published through that state (`authPubLbM`, as `Range.spec`'s; ledger 2026-12-05);
 - unless serializable, that state is at the read index's floor (`authFloorAt`).
 
 An error leaves `resp` unconstrained, as Go returns it, and says why if the auth checks refused it
@@ -103,6 +104,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
           ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
                 txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗
+                auth.authPubLbM E.authMode m ∗
                 (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
               txnReadOkM E.authOn E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
