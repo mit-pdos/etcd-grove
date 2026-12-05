@@ -533,7 +533,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
           iintro %t -
           -- `http.Error(w, ErrLeaseHTTPTimeout.Error(), 408)`
           iunfold errorsNewVar at HErrT
-          icases HErrT with ⟨%xT, #HxT, #HET⟩
+          icases HErrT with ⟨⟨%xT, #HxT, #HET⟩, -⟩
           wp_auto
           wp_apply HET
           wp_apply hError H _ a R γk _ (W64 408) $$ [$Hw Hhd] as Hw
@@ -860,7 +860,7 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             iintro %t -
             -- `http.Error(w, ErrLeaseHTTPTimeout.Error(), 408)`
             iunfold errorsNewVar at HErrT
-            icases HErrT with ⟨%xT, #HxT, #HET⟩
+            icases HErrT with ⟨⟨%xT, #HxT, #HET⟩, -⟩
             wp_auto
             wp_apply HET
             wp_apply hError H _ a R γk _ (W64 408) $$ [$Hw Hhd] as Hw
