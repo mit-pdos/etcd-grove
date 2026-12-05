@@ -565,7 +565,8 @@ backend's registration pending (`writerReg`: the right to register, the batch lo
 the new key, half the new view log, half the new bucket's view, the certificate, the compaction's
 fresh record). `s.mu`'s deposit ghost back. -/
 theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNames) (L' : Log)
-    (hwf : IdxWf L' []) (hne : L' ≠ []) (hch : L'.length ≤ logCh L' + 2) :
+    (hwf : IdxWf L' []) (hne : L' ≠ []) (hch : L'.length ≤ logCh L' + 2)
+    (hsh : LogShape L') :
     ⊢ £ 1 -∗ writerInv (GF := GF) s γ -∗
       curAt (γ.withPhys p') (DFrac.own (1 : Qp).half.half.half) o' -∗ restoreWriter γ L' -∗
       (s.[store, go!"currentRev"] ↦{DFrac.own (1 : Qp).half} (W64 ((L'.length : Int) - 1) : w64) :
@@ -644,7 +645,7 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
     · iunfold writerKey; simp only [StoreNames.withPhys_wk]; iexact Hwk
     isplitl [HwvR]
     · simp only [StoreNames.withPhys_wv]; iexact HwvR
-    ipureintro; exact hne
+    ipureintro; exact ⟨hne, hsh⟩
   imod Hclose $$ [Hc Htoks Hhist Hlw Hclog Hwv Hcur Hlrd Hfl HY HwSt] with -
   · inext
     iunfold writerInvBody
@@ -671,7 +672,7 @@ theorem restore_finish (s : Loc) (γ : StoreNames) (o' : StoreObjs) (p' : PhysNa
           Nat.add_zero]
         iframe Hhist Hlw Hrc Hnv
         ipureintro; exact hwf
-      ipureintro; exact hne
+      ipureintro; exact ⟨hne, hsh⟩
     · iexact Hrg
   imodintro
   iframe Hwr Hcert Hrg Hfr
