@@ -98,7 +98,6 @@ axiom klog.Verbose.Infof.wp_proof
 axiom klog.Warningf.wp_proof
 axiom lease.Lease.expired.wp_proof
 axiom membership.RaftCluster.String.wp_proof
-axiom membership.clusterImageOk_restModel.wp_proof
 axiom metrics.NewEtcdMetricsTracker.wp_proof
 axiom metrics.OperationLatencyTracker.Record.wp_proof
 axiom metrics.RecordEtcdBookmark.wp_proof
