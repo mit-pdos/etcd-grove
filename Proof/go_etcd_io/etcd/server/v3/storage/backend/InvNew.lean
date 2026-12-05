@@ -280,13 +280,15 @@ theorem bkRecAt_crash (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
   claim on the name `path` naming the file `i0` (`nameAtF`); the file itself, held in the caller's own invariant
   as bbolt's settled durable file of `D`, reached through the caller's atomic update, whose commit gives `Qc`
   (bbolt's `Open` takes the file at its commit point) and hands the caller the record's handoff (`bkRecAt`, B4-R
-  route R, 2026-12-05: what the caller's invariant holds in the file's place, which a crash consumes); and the client's crash payload at `(D, D)`, which goes
+  route R, 2026-12-05: what the caller's invariant holds in the file's place, which a crash consumes), at a mask
+  without OsFs's namespaces (B4-R N1: bbolt's `Open.specC` lends the name's claim from its update to `os.OpenFile`'s);
+  and the client's crash payload at `(D, D)`, which goes
   beside bbolt's crash record in the backend's commit invariant. -/
 def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) (P : BParams)
     (W Pk : BNames → IProp GF) : BMode HasLC.hasLC GF → IProp GF
   | .plain => fileHolds path D
   | .crash i0 KB IC gic γt _ _ => iprop(⌜noFsync = false⌝ ∗ onFs (nameAtF path i0) ∗
-      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅
+      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ (((⊤ : CoPset) \ ↑(dbNs path)) \ ↑Fs.osN) \ ↑Fs.osShN, ∅
         <{ bkRecAt i0 D KB IC gic γt P W Pk, COMM Qc }> ∗ KB D D ∗
       -- (K-15) the payload's step law and the certificate predicate saved at the mode's name `gic`
       kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)
