@@ -11,7 +11,7 @@ what the server's loops (`serverWatchStream.{recv,send}Loop`) and the client's (
   literal is consumed, so no proof keeps its runtime cells (`state`, `sizeCache`, `unknownFields`) across
   `Send` (WATCH-SB §6, S1);
 - W2 (persistence), W3 `pbWatchResponse_send_fz` (self-read), W4 `pbWatchResponse_send_wire` (the ghost `src`
-  is not on the wire), W5 `pbWatchResponse_recv_view` (reader);
+  is not on the wire), W5 `pbWatchResponse_recv_view` (reader: the fields and events read-only, the header owned);
 - the request's producer laws (R1 `pbWatchRequest_send_intro`, R1p `pbWatchRequest_send_progress`), its
   reader law (R2 `pbWatchRequest_recv_view`, to the server's view `watchReqRecv`) and the bounds of the
   requests that need no premise.
@@ -156,25 +156,20 @@ theorem pbWatchResponse_send_wire (l : Loc) (m m' : WatchRespM) (h : watchRespWi
   simp only [pbWatchResponse]
   rw [hw m, h, ← hw m']
 
-/-- **(W5) Reader**: a received reply, read-only. -/
+/-- **(W5) Reader**: a received reply, its fields and events read-only, its header owned. -/
 theorem pbWatchResponse_recv_view (p : Loc) (m : WatchRespM) :
     (pbWatchResponse (GF := GF)).recv p m ⊢ |={⊤}=> watchRespRd p m := by
   simp only [pbWatchResponse]
   unfold watchRespRecv watchRespRd
   iintro ⟨%Hn, %h, %sl, %ps, H0, Hho, H1, H2, H3, H4, H5, H6, H7, #Hps, %Hlen, #Hevs⟩
-  unfold hdrOwn
-  icases Hho with ⟨%Hhn, G1, G2, G3, G4, G5⟩
   ipersist H0; ipersist H1; ipersist H2; ipersist H3; ipersist H4; ipersist H5; ipersist H6
-  ipersist H7; ipersist G1; ipersist G2; ipersist G3; ipersist G4; ipersist G5
+  ipersist H7
   imodintro
   isplitr
   · ipureintro; exact Hn
   iexists h, sl, ps
+  iframe Hho
   iframe #
-  isplitr
-  · unfold hdrFull
-    iframe #
-    ipureintro; exact Hhn
   isplitr
   · ipureintro; exact Hlen
   iapply (BigSepL.bigSepL_mono (fun _ => evIs_watchEvRd_old _ _)) $$ Hevs

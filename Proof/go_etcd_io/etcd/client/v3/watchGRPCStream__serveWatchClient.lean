@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 
 @[expose] public section
 
@@ -67,6 +68,7 @@ theorem watchGRPCStream.serveWatchClient.wp_proof :
     ihave ⟨Htok, #Hlb⟩ := cliRecvTok_lb $$ Htok
     -- (D25) the epoch's count past the response
     imod mono_nat_own_update (sent.length + 1) (Nat.le_succ _) $$ Hcnt with ⟨Hcnt, #Hcl⟩
+    imod v3rpc.pbWatchResponse_recv_view resp m $$ Hm with Hm
     wp_auto_lc 3
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2

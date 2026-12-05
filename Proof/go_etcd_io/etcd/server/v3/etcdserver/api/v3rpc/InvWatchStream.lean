@@ -314,11 +314,12 @@ def watchEvRd (e : Loc) (ev : mvcc.EvM) : IProp GF :=
 instance watchEvRd_persistent (e : Loc) (ev : mvcc.EvM) : Persistent (watchEvRd (GF := GF) e ev) := by
   unfold watchEvRd; infer_instance
 
-/-- **A received watch response** (`m`'s wire part), read-only: its fields, its header's ids
-(`hdrFull`), its events (`watchEvRd`). -/
+/-- **A received watch response** (`m`'s wire part): its fields read-only, its header owned (`hdrOwn`:
+the decoded header is the receiver's own allocation, and the client's users write it, `Election.observe`'s
+`hdr.Revision = kv.ModRevision`, through `watchHdrOwn`), its events read-only (`watchEvRd`). -/
 def watchRespRd (p : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.WatchResponse go!"Header" p ↦□ h ∗ hdrFull h m.hdr ∗
+    structFieldRef etcdserverpb.WatchResponse go!"Header" p ↦□ h ∗ hdrOwn h m.hdr ∗
     structFieldRef etcdserverpb.WatchResponse go!"WatchId" p ↦□ m.watchId ∗
     structFieldRef etcdserverpb.WatchResponse go!"Created" p ↦□ m.created ∗
     structFieldRef etcdserverpb.WatchResponse go!"Canceled" p ↦□ m.canceled ∗
@@ -327,9 +328,6 @@ def watchRespRd (p : Loc) (m : WatchRespM) : IProp GF :=
     structFieldRef etcdserverpb.WatchResponse go!"Fragment" p ↦□ m.fragment ∗
     structFieldRef etcdserverpb.WatchResponse go!"Events" p ↦□ sl ∗ sl ↦*□ ps ∗
     ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, watchEvRd x.1 x.2)
-
-instance watchRespRd_persistent (p : Loc) (m : WatchRespM) : Persistent (watchRespRd (GF := GF) p m) := by
-  unfold watchRespRd; infer_instance
 
 /-- **A sent watch response's top-level fields** (what the send loop reads back of a response it
 holds: `Created`, `Canceled`, `WatchId`, `len(Events)`). -/
