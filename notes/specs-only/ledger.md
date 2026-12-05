@@ -16324,6 +16324,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   obligation `promoteRouteOk` (the route is out of #85's scope), the raft handler's `handlerOk`, and `routeOk` of each
   `nil`-checked handler argument at its patterns. New vocabulary and lemmas in `etcdhttp/PeerAssembly.lean` (defs).
 - **Decision.** Proof-internal (an unlinked draft); recorded for the #85 lead.
+- **Addendum (2026-12-05, h34, the first proof of `newPeerHandler.wp_proof`).** Defect: the `/version` and `/members`
+  premises named the routes' own specs' footprints (`verSrvOk sp`, `verProtoOk`, `rsLends Rs (srvBemuReader sp)`;
+  `clusterOk`, `peerMembersProtoOk`), so the spec fixed how each route is met (by `versionHandler.spec`, by
+  `peerMembersHandler.ServeHTTP.spec clusterOk`) where the assembly meets `/version` by the interim axiom
+  (`verRouteOk_of_specRaft`, S6) and `/members` by the proved route at `raftProto` (`membersRouteOk`); and
+  `newPeerMembersHandler.spec`'s post (a `handlerFor` under `peerMembersProtoOk` of a generic `clusterOk`) does not
+  give the handler's fields that `membersRouteOk` needs. Evidence: `RouteAxDefs.lean`, `RouteAxCheck.lean`
+  (`verRouteOk_of_spec`, `verRouteOk_of_specRaft`), notes §6. Change (before → after): the premises
+  `peerMembersProtoOk (H.proto a)`, `verProtoOk (H.proto a)` and the precondition's `□ clusterOk (…cl)`,
+  `□ verSrvOk sp`, `rsLends Rs (srvBemuReader sp)` → the precondition's `membersRouteOk H a Rs lg cl` and
+  `verRouteOk H a Rs sp` (each route's obligation, which the assembly discharges); the spec loses its `clusterOk`
+  parameter. The other premises unchanged (`peerMuxAnsOk`, `handlerRegOk raftH`, `promoteRouteOk … cl`, the raft
+  handler's `handlerOk`, `routeOk` of the three `nil`-checked handlers). The proof runs the two constructors as
+  translated (their structs' fields are what `membersRouteOk`/`promoteRouteOk` quantify over). Decision:
+  proof-internal (the #85 lead's brief to h34).
 ## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
 
 - **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
