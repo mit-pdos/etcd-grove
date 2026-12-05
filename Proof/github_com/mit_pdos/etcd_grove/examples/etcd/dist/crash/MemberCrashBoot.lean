@@ -621,7 +621,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-26) the post: the error arm as is; on success, `isServerBuiltC_of_gapK` at the stop's slot
             -- (`srvStop.slot_intro`), into `memberBuiltLK true` (the keep's phase half and row facts dropped)
             icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
-              %HE, Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, -, -, Hkeep,
+              %HE, Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, -, #Hcca, -, Hkeep,
               -, -⟩)
             · iapply HΦ'
               ileft
@@ -694,7 +694,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             isplitl [HServeR]
             · simp only [memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
               iexact HServeR
-            iexact Hlr
+            isplitl [Hlr]
+            · iexact Hlr
+            -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
+            iExactEq Hcca <;> rfl
           · -- P4's remaining goal (P4-24), restart: from `Hb` (`memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo
             -- id (memberCfgD d i).DataDir'`, `γ' = { c.γ with reg := r }`, `restartNames ρo ρ`, `kvCongr`), `Hlc3`,
             -- `Htkb`, `Hnc`, `Hclose`, the lessor half/slot: `srvCrashImage_splitK`, `srvKeepRestart_alloc` at
@@ -973,7 +976,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-32's plan) the error arm as is; on success `isServerBuiltC .off … (rnWalTokLM true …)` from the loop's
             -- keep-mode part and the stop's slot (`srvStop.slot_intro`), the lessor name `mvccLeases E.γ`
             icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok, -⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ,
-              %at₀, %A', %D', %HE, Hstk, Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, HServeR, Hlsi, -, Hkeep, -⟩)
+              %at₀, %A', %D', %HE, Hstk, Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, Hnm, Htokp, HServeR, Hlsi, #Hcca, Hkeep, -⟩)
             · iapply HΦ'
               ileft
               isplitr
@@ -1042,7 +1045,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             isplitl [HServeR]
             · simp only [memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
               iexact HServeR
-            iexact Hlr
+            isplitl [Hlr]
+            · iexact Hlr
+            -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
+            iExactEq Hcca <;> rfl
         · imod Htkb2 with Htkb2
           iexfalso
           iapply token_exclusive (GF := etcdDistGF) γb $$ Htkb Htkb2

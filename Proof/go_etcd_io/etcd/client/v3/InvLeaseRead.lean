@@ -79,20 +79,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The `*pb.LeaseTimeToLiveResponse` `l` holds the message `m`** (read-only; its `Keys` some
-slice). A documented limit (the stage A Freeze review's L2): as `pbLeaseTimeToLiveResponse`'s
-`send`, it holds the `Keys` slice but not its elements, so a handler that overwrites an element
-while grpc marshals the reply is outside the model. -/
+slice `ks`, its elements `ss` and each element's bytes read-only too, which `m` does not model). As
+`pbLeaseTimeToLiveResponse`'s `send`, the elements and their bytes are what grpc's marshal reads:
+until 2026-12-05 the model held `Keys ↦□ ks` alone, so a handler could keep writing `ks`'s elements
+while grpc marshaled the reply, which crashes protobuf's marshal (F9, `notes/specs-only/ledger.md`,
+2026-12-05; the stage A Freeze review's L2). As its `recv`, true of a decoded reply (protobuf
+allocates the slice and each element fresh). -/
 def leaseTTLRespMsg (l : Loc) (m : LeaseTTLRespM) : IProp GF :=
-  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice),
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (ks : GoSlice) (ss : List GoSlice) (kb : List (List w8)),
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"ID" l ↦□ m.id ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"TTL" l ↦□ m.ttl ∗
     structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"GrantedTTL" l ↦□ m.grantedTtl ∗
-    structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"Keys" l ↦□ ks)
+    structFieldRef etcdserverpb.LeaseTimeToLiveResponse go!"Keys" l ↦□ ks ∗ ks ↦*□ ss ∗
+    [∗list] s;k ∈ ss;kb, s ↦*□ k)
 
 instance leaseTTLRespMsg_persistent (l : Loc) (m : LeaseTTLRespM) :
     Persistent (leaseTTLRespMsg (GF := GF) l m) := by
   unfold leaseTTLRespMsg; infer_instance
+
+/-- **Owned keys made read-only** (a producer of `leaseTTLRespMsg`: the handler's own reply keys,
+`v3rpc.leaseTTLOut`'s). -/
+theorem leaseTTLKeys_persist (E : CoPset) (ks : GoSlice) (ss : List GoSlice) (kb : List (List w8)) :
+    (ks ↦* ss ∗ [∗list] s;k ∈ ss;kb, s ↦* k : IProp GF) ⊢
+      |={E}=> ks ↦*□ ss ∗ [∗list] s;k ∈ ss;kb, s ↦*□ k := by
+  refine (sep_mono ((ownSlice_persist ks _ ss).trans BIUpdateFUpdate.fupd_of_bupd)
+    ((BigSepL2.bigSepL2_mono_of_forall fun {_ _ _} =>
+      (ownSlice_persist _ _ _).trans BIUpdateFUpdate.fupd_of_bupd).trans
+      (BigSepL2.bigSepL2_fupd E _ _ _))).trans fupd_sep
 
 /-- **The `*pb.LeaseLeasesResponse` `l` holds the message `m`** (read-only): its `Leases` the
 pointers `ps`, the `k`th a `*LeaseStatus` whose `ID` is `m.ids[k]`. -/
