@@ -19293,3 +19293,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,
+  `copyState`, `copyBucket`, `sortStrings`, `pairs`, `dump`, `stateOf`, `rangeOf`, `upTo`, `apply`, `runTxn`, `samePairs`,
+  `sameDump`, `sameResult`, `sameResults`, `sameBucket`, `sameState`, `hashString`, `hashState`, `modelFrom`, over the
+  vocabulary of `Proof/.../etcdapi/ModelDefs.lean` (the model's state is bbolt's `Data`; `TxnA`/`ResA`/`OutA`; a decoder
+  `dec` of porcupine's operations, since a boxed `Txn` holds slice headers). SpecPlan: none (no etcdapi specs there).
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
+- **Change.** Add the 20 texts. No axiom, no trusted text.
+- **Decision.** Pending (coordinator-E).
