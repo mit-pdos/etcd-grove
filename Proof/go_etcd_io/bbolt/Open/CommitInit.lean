@@ -148,17 +148,82 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics] [os.Assumptions]
 
-/-- **What `Open` holds after `os.OpenFile`'s update over an absent name committed** (the outcome
-`o`): nothing after an outcome without a create (an error: the caller's update dropped); after the
-create of the inode `i`, the created file in its crash invariant at phase `init` (`bFileI`), the
-database's names at `initC`, the client's half of the empty data and the caller's `Q γ i`. -/
-def openCreated (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) :
-    Option (Nat × Nat × Ino) → IProp GF
-  | none => iprop(True)
-  | some (_, _, i) => iprop(∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ D = ∅⌝ ∗
+/-- **What `Open` holds once it created the file of inode `i`** (the caller's update committed at the
+create): the created file in its crash invariant at phase `init` (`bFileI`), the database's names at
+`initC`, the client's half of the empty data and the caller's `Q γ i`. -/
+def openCreatedI (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF)
+    (i : Ino) : IProp GF :=
+  iprop(∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N ∧ D = ∅⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
       bFileI { path := path, ino := i, cs := some c } c newMeta [] ∗
       openNames B initC ∗ boltStateDef B (1 : Qp).half (treeData initC) ∗ Q ⟨mkGs B, N⟩ i)
+
+/-- **What `Open` holds after `os.OpenFile`'s update over an absent name committed** (the outcome
+`o`): nothing after an outcome without a create (an error: the caller's update dropped); after the
+create of the inode `i`, `openCreatedI`. -/
+def openCreated (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) :
+    Option (Nat × Nat × Ino) → IProp GF
+  | none => iprop(True)
+  | some (_, _, i) => openCreatedI N path D Q i
+
+/-- **What the crash-mode `Open` holds of the file `i` it opened**: the caller's update over the
+existing settled durable file, not yet committed (`open_commit` commits it), or the created file
+(`openCreatedI`: the update committed at the create). -/
+def openedC (N : Namespace) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) (i : Ino) :
+    IProp GF :=
+  iprop((AU <{ fileHoldsMDurC (GF := GF) i D }> @ ⊤ \ ↑N, ∅
+      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ i }>) ∨
+    openCreatedI N path D Q i)
+
+/-- **The crash-mode `Open`'s file after its commit point**, of `OsMeta` `m` and bytes `xs`: idle
+at a committed state `C` of `D` (an existing file, `open_commit`), or the created empty file at
+phase `init` (`D` empty); with the database's names `B` at the state the invariant is at. -/
+def openStC (D : Data) (p : BFile) (c : CsN) (B : BNs) (m : OsMeta) (xs : List ByteG) : IProp GF :=
+  iprop((∃ C : CommitSt, ⌜openOK C D m xs ∧ 8192 ≤ m.size ∧ m.size < 2 ^ 62 ∧ m.size % 4096 = 0 ∧
+        m.size ≤ 0xFFFFFFFFFFFF ∧ m.lo = m.size ∧ m.hi = m.size⌝ ∗
+      bMeta p C [] m ∗ bBytes p 0 (DFrac.own 1) xs ∗ ⧖ C.txid ∗ openNames B C ∗
+      boltStateDef B (1 : Qp).half (treeData C)) ∨
+    (⌜D = ∅ ∧ m = newMeta ∧ xs = []⌝ ∗ bFileI p c m xs ∗ openNames B initC ∗
+      boltStateDef B (1 : Qp).half (treeData initC)))
+
+/-- **`openStC`'s file read**: a fraction of the `OsMeta` and bbolt's share of the bytes, given back. -/
+theorem openStC_acc (D : Data) (p : BFile) (c : CsN) (hc : p.cs = some c) (B : BNs) (m : OsMeta)
+    (xs : List ByteG) :
+    openStC (GF := GF) D p c B m xs ⊢ ∃ qm : Qp, osMeta p.ino (DFrac.own qm) m ∗
+      osBytes p.ino 0 (p.dq (DFrac.own 1)) xs ∗
+      (osMeta p.ino (DFrac.own qm) m -∗ osBytes p.ino 0 (p.dq (DFrac.own 1)) xs -∗
+        openStC D p c B m xs) := by
+  unfold openStC
+  iintro (⟨%C, %hC, Hm, Hb, #Hrc, Hn, Hs⟩ | ⟨%hD, Hfi, Hn, Hs⟩)
+  · icases bMeta_osMeta p C [] m $$ Hm with ⟨%qm, Hfm, Hmb⟩
+    icases (bBytes_os p 0 (DFrac.own 1) xs).1 $$ Hb with ⟨Hxs, Hgh⟩
+    iexists qm
+    iframe Hfm Hxs
+    iintro Hfm Hxs
+    ileft
+    iexists C
+    ihave Hm := Hmb $$ Hfm
+    ihave Hb := (bBytes_os p 0 (DFrac.own 1) xs).2 $$ [Hxs Hgh]
+    · iframe
+    iframe Hm Hb Hrc Hn Hs
+    ipureintro; exact hC
+  · have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
+    rw [hdq]
+    unfold bFileI
+    icases Hfi with ⟨⟨Htok, Hfm, %hlo⟩, Hxs, Ha, Hg, %hf⟩
+    iexists (1 : Qp).half
+    iframe Hfm Hxs
+    iintro Hfm Hxs
+    iright
+    iframe Hn Hs
+    isplitr
+    · ipureintro; exact hD
+    unfold csOwnIL csOwnL
+    isplitl [Htok Hfm]
+    · iframe Htok Hfm
+      ipureintro; exact hlo
+    iframe Hxs Ha Hg
+    ipureintro; exact hf
 
 theorem osAuMask_diff_sub (N : Namespace) : osAuMask \ (↑N : CoPset) ⊆ osAuMask :=
   fun x hx => (CoPset.in_diff.1 hx).1
@@ -214,6 +279,7 @@ theorem open_au_create (N : Namespace) (path : GoString) (j : Ino) (b : GoString
       · iframe Ho Hrec
         ipureintro; exact ⟨rfl, rfl⟩
       imodintro
+      unfold openCreatedI
       iexists B, c
       iframe Hci Hreg Hfi Hnames Hst HQ
       ipureintro; exact ⟨Hc.1, Hc.2, rfl⟩
