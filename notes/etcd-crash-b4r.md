@@ -5,24 +5,24 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
-## START HERE (R1 done, agent B4R-2, 2026-12-04; earlier START HERE: git show 3304796500)
+## START HERE (agent B4R-3, 2026-12-05; earlier START HERE: git show 2f422eb7fc:notes/etcd-crash-b4r.md)
 
-- **R1's texts compile** (fk-lean1 targeted build green 2026-12-04 12:35, `22189d051e`, no sorry/axiom) as drafts in `P/CrashImageK.lean` (namespace `crashK`, defs tier, nothing uses them):
-  `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`, `srvCrashImageAtK`/`K`, `memberRestartK`, `srvKBW`
-  (+ `srvKB_of_W`), `bkOpenRow`, `srvKeepRF` (the `.restart false o` arm), `srvFilesLent`. §R1 below.
-- **c1 holds** (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`): every image row
-  reads point keys other than `consistentIndexRaftTerm`. `mvccImage`'s law is `imageOk_putRT` inside mvcc (sealed).
-- **c2 holds** (`walFilesFactsC_restartHist`, over `WalHistLemmas.lean:2364-2376`).
-- **c3: masks hold** (`srvKeepN_{dbNs,walN,osN,osShN}`). **The flip fails (HARD STOP, §R1.3)**: the crash-mode
-  open's AU commits with private post `⌜True⌝` (`InvNew.lean:198`), while `cmtInvKc` reaches the caller only in
-  the post (`newOutM`). Between bbolt's commit and `OpenBackend`'s return the slot has lost the file and holds
-  nothing that survives a crash. Fix needs a trusted text change: the AU's private post gives the commit
-  invariant (bbolt's `Open.specC` already gives `boltCrashRec` there, `Spec/go_etcd_io/bbolt/Open.lean:108`).
-  Also the crash open takes `nameAtF` (whole claim on `db`), which `bkImgRow`/`KeepB` hold too.
-- **c4 fails as phrased (§R1.4)**: after the non-synced rename, `db`'s crash promise is old-or-new, not `durNamed`,
-  and must be joint with `<j>.snap.db`'s (one claim over both names, one `K`). A defs fix, no Go claim.
-- **#50 text** (not posted): §R1.5. Post only after the coordinator decides c3.
-- **Next**: coordinator decision on c3 (trusted change to `newFileM`'s crash AU, or another route); then R4/R2.
+- **Done, green (fk-lean1 targeted builds):** `etcd-crash-b4/2026-12-04` (766d0a6a91) merged (8d2fca7c4c; CrashImageK
+  green). R1 drafts moved into etcdserver's `InvCrashImage.lean` per the one-spec plan (namespace `EtcdGrove`):
+  `srvCrashRowsK`, `walImgRow`, `bkNameF`, `bkImgRow`, `srvCrashImageAtK`/`K`, `srvFilesLent`; c4's fix
+  `bkRenNameF` (+ `CrashLeaves2`, `nameCrash2`: one claim on `db` and `<j>.snap.db`, joint old-or-new promise);
+  `osSpineDur`/`osPathDur` moved down from `SrvKeep.lean`. `CrashImageK.lean` keeps c1-c3, `memberRestartK`, the slot
+  drafts (`srvKBW`, `bkOpenRow`, `srvKeepRF`).
+- **`snapDirPre`: not mirrored yet.** `snapdir-pin/2026-12-04` is not in this repository's refs (local or origin), so
+  `srvCrashImageAtK`'s docstring records the binders to add on merge.
+- **Route R (§R3'), written; see the build line below:** `recInv` with the forward link and the crashed side, `bkRecAt`,
+  `bkRecAt_crash` (`backend/InvNew.lean`); `newFileM … P W Pk md` whose crash update commits with `bkRecAt`;
+  `cmt_alloc_crash` without `|NC=>`; the four specs pass `P W Pk`; stale "axiom" docstrings fixed.
+- **N1 check: atomicity holds** (§R3'); N1 not started (budget).
+- **R4 #50 draft: §R4 below** (ready for the coordinator to post).
+- **Not done:** full build, `tcb-report --check`, `tier-check --check` (the coordinator stopped them for budget).
+- **Next:** if route R is red, fix it (backend's `Link`, `storage.OpenBackend`); then the full build + checks; then N1
+  (§R3'), R5's `bkOpenRow` over `bkRecAt`, and R4 after #50.
 
 ## 1. Crash points of a restart before `newRaftNode`, and the next start
 

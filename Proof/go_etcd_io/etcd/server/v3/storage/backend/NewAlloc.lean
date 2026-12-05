@@ -580,6 +580,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
         iframe Hks Hl Hg Hsp Hinv
         ipureintro; rfl
       unfold cmtInvM cmtInvKc
+      dsimp only
       imodintro
       iframe Hks Hl Hg Hsp Hinv
     inext; iright; iframe Hcr Htk
@@ -592,6 +593,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
       iframe Hks Hl Hg Hsp Hinv
       ipureintro; rfl
     unfold cmtInvM cmtInvKc
+    dsimp only
     imodintro
     iframe Hks Hl Hg Hsp Hinv
   inext
