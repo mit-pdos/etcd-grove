@@ -6,12 +6,14 @@ Users: the client's `dial` (`client.go:328`, 1c), through `dialWithBalancer`.
 Why true: `NewClient` parses the target, applies the options in order (`DialCfg`'s functions),
 builds the connection without connecting (connections are made on the first call, to the
 resolver's addresses); it fails with an error on an unknown scheme or an invalid option combination,
-never a panic. The workload premise `msgsFit` is taken here, the connection's only producer
-(Grpc/Api.lean's header), so no call takes a size premise.
+never a panic. No size premise: each call's request fits by its own premise (`attemptOk_call`,
+`cliSend_send`; Grpc/Api.lean's header).
 
 Changes: from `specs-ref/Spec/google_golang_org/grpc/NewClient.lean`: the options as `dialOptAt`,
 the connection `connAt` (the old `grpcConn` with its address list), the size premise moved from
-every call (`opSizeOk`, `notes/invoke-size.md`) to here.
+every call (`opSizeOk`, `notes/invoke-size.md`) to here; 2026-12-04 (#89, `notes/specs-only/ledger.md`):
+the nullary workload premise `msgsFit` retired, the bound back on each call's request content
+(`Content.fits`, argument-carrying).
 
 Margin: the code accepts messages over the limits too (refusing them below `2 ^ 48`, panicking
 above).
@@ -46,7 +48,7 @@ or an error. -/
 def NewClient.spec : Prop :=
   ∀ (target : GoString) (opts : GoSlice) (vs : List GoInterface)
     (fs : List (DialCfg (GF := GF) → DialCfg (GF := GF))),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ ⌜msgsFit⌝ ∗ opts ↦*□ vs ∗ ([∗list] v; f ∈ vs; fs, dialOptAt v f) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ opts ↦*□ vs ∗ ([∗list] v; f ∈ vs; fs, dialOptAt v f) }}
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #opts))
   {{ (cc : Loc) (err : GoInterface), RET (PairV #cc #err);
       (⌜err = GoInterface.nil⌝ ∗

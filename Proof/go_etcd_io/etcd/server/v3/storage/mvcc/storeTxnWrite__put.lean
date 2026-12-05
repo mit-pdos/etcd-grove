@@ -205,7 +205,7 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
         iexists value
         iframe Hval
         iexact Hkv
-      ipureintro; exact ⟨Hne, Htrnn, Hcrev⟩
+      ipureintro; exact ⟨Hne, Hsh, Htrnn, Hcrev⟩
     -- `if oldLease == leaseID { trace.Step; return }`: the item map unchanged (`hsame`)
     wp_if_destruct
     · (try wp_auto)

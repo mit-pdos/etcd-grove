@@ -42,7 +42,8 @@ slots) are this module's `reqModels`, `replyModels`, `chunkModels` (transparent 
 Every etcd message but the transaction's is at most three levels deep (`holds_depth`: a reply, its
 header or its key-values, a `KeyValue`'s nothing). A transaction nests as its model (`Req.nest`);
 the bound is the server's to keep (`checkTxnRequest`, `--max-txn-ops`: 2a, 2c). Sizes are grpc's
-workload premise (`Grpc.msgsFit`), not this package's.
+premises on the contents sent (`Content.fits`: a request's at the call, a reply's at its handler;
+2a, since #89 retired the nullary `Grpc.msgsFit`), not this package's.
 
 ## Requirement snippets
 
@@ -840,8 +841,8 @@ def irrOwnH_header.spec : Prop := ∀ (p : Loc) (dq : DFrac) (ir : IrrBody) (h :
 
 /-- **What `proto.Marshal` needs of a raft request**: the depth (`depthOk`), and `marshalOk` exactly
 for valid UTF-8 strings. (The encoded size is the server's bound: `--max-request-bytes` is checked
-after marshaling, so `fits` comes from the request having fit gRPC: 2a's `msgsFit`, a premise of
-2c's.) -/
+after marshaling, so `fits` comes from the request having fit gRPC: 2a's `decOk_call` gives it of
+the decoded request.) -/
 def irr_content.spec : Prop := ∀ (c : Proto.Content) (ir : IrrBody),
   irrHolds c ir → (ir.depthOk → Proto.depth c < Proto.depthMax) ∧ (Proto.marshalOk c ↔ ir.utf8Ok)
 

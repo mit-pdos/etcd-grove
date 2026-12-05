@@ -492,7 +492,7 @@ theorem mvcc.store.Restore.wp_proof
         simp only [mvcc.StoreNames.withPhys_kb, hk, hd'on, ↓reduceIte, mvcc.StoreNames.withPhys_rcv, hrcv]
         iexact HrcvY
       imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
-          (mvcc.restoreLog_ch R hR.1)) $$
+          (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
           Hlc5 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewWL Hcres Hrr HfzK HtoksN Hloan HviewPL HY
         with ⟨Hwr, -, #Hreg', Hfr⟩
       -- the new backend's contract, its registration fixed
@@ -1120,7 +1120,7 @@ theorem mvcc.store.Restore.wp_proof
     simp only [mvcc.StoreNames.withPhys_kb, hk, Hcm', Bool.false_eq_true, ↓reduceIte]
     itrivial
   imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
-      (mvcc.restoreLog_ch R hR.1)) $$
+      (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
       Hlc1 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewW Hcres Hrr HfzK Hrv Hloan HviewP HY
     with ⟨Hwr, #HcertL, #Hreg', Hfr⟩
   -- the fields' shares at the new objects and names, with what they are (`physOk`)
