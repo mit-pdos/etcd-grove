@@ -33,7 +33,8 @@ nested messages, dereferencing each element and oneof payload, and stores their 
 crafted request with a nil element panics, F5, #81 2026-12-05, `nonissues/etcd-internal-raft-stringer-nil-nested.md`),
 its unknown fields at every level read-only and well-formed, as the decoder leaves them (`apply.irrUfIs`: `String()`
 formats the request and its nested messages with prototext, which reads each level's unknown fields and panics on
-malformed bytes; F7, #81 2026-12-05, the same file).
+malformed bytes; F7, #81 2026-12-05, the same file; and the transaction's nesting within the decoder's depth bound,
+since formatting recurses once per level and an unbounded nesting overflows the goroutine stack: F7 follow-up).
 The reply: `isNil(resp)` (`util.go`: the nil interface, or `reflect.ValueOf(resp).IsNil()`, which
 panics on a non-pointer kind), then, if not nil, `proto.Size(resp)`, which reads the fields of every
 level it walks and writes their size caches and message state: so `resp` is the nil interface or a

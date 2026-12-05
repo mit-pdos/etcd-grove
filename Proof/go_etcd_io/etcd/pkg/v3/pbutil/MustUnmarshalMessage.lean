@@ -33,7 +33,7 @@ variable [package_sem' : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 `InternalRaftRequest`, which returns `nil` on bytes that decode (`irrDecode bs = some rq`: `irrDecodeC bs = some c`
 with `irrRepr c` and `irrOfC c = rq`); the decoded message, before its final freeze, holds the request
 (`apply.irrDecSt_is`, its unknown fields as the decoder leaves them: `irrDecodeC_valid`), and so do its unknown fields
-at every level (`apply.irrUfIs`). -/
+at every level, with the transaction's nesting within the decoder's depth bound (`apply.irrUfIs`). -/
 theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.Assumptions]
     (wp_Unmarshal : proto.UnmarshalIRR.spec (GF := GF) (hG := hG)) :
     pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG) := by
@@ -51,7 +51,10 @@ theorem pbutil.MustUnmarshalMessage.wp_proofIRR [go_etcd_io.etcd.pkg.v3.pbutil.A
   · iunfold apply.irrUfIs
     iexists c
     iframe Huf
-    ipureintro; exact ⟨(irrDecodeC_valid hc).1, rfl⟩
+    ipureintro
+    have hs := (irrDecodeC_valid hc).2
+    unfold irrStrOk at hs
+    exact ⟨(irrDecodeC_valid hc).1, hs.2.2.2.1, rfl⟩
   iapply HΦ
   iframe
   iframe Hst Hu

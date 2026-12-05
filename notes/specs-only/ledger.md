@@ -77,6 +77,56 @@ One entry per defect, newest first, in this format:
 - **Decision.** OK: coordinator-E, the text of #85 7423295951; "land alone now", #89 7437599709 (etcd-grove-03 agreed,
   no conflict with B4: #89 7437497573). (Item 2 of #89 step 2, retiring `leasePeersOk` through this fact, is off:
   option (c), #89 7437599709.)
+## 2026-12-05: `auth.NewAuthStore` still false after 1b: the auth buckets' contents free, the token provider only `≠ nil`, `HasRole`'s clause frameless (#89 step 1c; decided, coordinator-E #89 7437255471)
+
+- **Specs.** The trusted `auth.NewAuthStore.wp_proof` (`Spec/go_etcd_io/etcd/server/v3/auth/NewAuthStore.lean`) and
+  the contract its post gives in the mode `off` (`authApplyOk` = `apply.isAuthStore … .off RW`,
+  `etcdserver/apply/Contracts.lean`, and its twin `apply.isAuthStoreAdmin`, `apply/AuthDerive.lean`); the proved
+  `auth.NewTokenProvider.spec`/`.specAt` and `auth.newTokenProviderSimple.spec`/`.specAt`; the server's write right
+  `srvRestRW` (`etcdserver/InvRest.lean`). SpecPlan: `SpecPlan/Spec/.../auth/{NewAuthStore,NewTokenProvider,
+  newTokenProviderSimple}.lean` not changed (their vocabulary is the plan's own; to converge when 1d derives the
+  off-mode clauses).
+- **Defect.** `notes/axiom-review/newauthstore-reqclause.md` (Go tests `examples/axiomcx/newauthstorereqclause/`),
+  all present on `lean` before #89, none an etcd bug: (A) every clause lends `RW` with `srvRestRW d.γB`, any
+  contents of the auth buckets, so a holder of the client half puts undecodable bytes (or a user whose role is not
+  UTF-8) into `authUsers`/`authRoles` between two calls and every reader of a record `lg.Panic`s (13 calls);
+  (B) `HasRole`'s clause, `{{ ⌜adminAdmitted M⌝ }} … {{ True }}`, holds no hook contract, and `HasRole` takes the batch
+  lock (`LockInsideApply`, which runs a frozen panicking hook); (C) nor an open share, and after `Close` its
+  `UnsafeRange` dereferences the nil transaction; (D) `⌜tp ≠ nil⌝` admits `struct{ auth.TokenProvider }{}`, whose
+  `invalidateUser` (called by `UserDelete`/`UserChangePassword` of an existing user) dereferences a nil interface.
+- **Change (before → after).**
+  (B, C) `HasRole`'s clause **deleted** from `isAuthStore` and `isAuthStoreAdmin` (was `∀ u r, {{ ⌜adminAdmitted M⌝ }}
+  HasRole u r {{ b, True }}`; the lead's option (2), in place of the reshaping to the requests' frame first
+  planned, which its one consumer could not meet: `RoleGet` would have spent the request's one hook contract and
+  write-back token on it). Its one consumer, the proved `apply.authApplierV3.RoleGet.wp_proof` (Go calls `HasRole`
+  only when `IsAdminPermitted` fails, `apply/auth.go:235`), keeps its spec: the spec admits it only where
+  `adminAdmitted E.authMode` (the mode `off`), where `IsAdminPermitted`'s clause returns `nil`, so that branch closes
+  by contradiction. The positional destructurings of `isAuthStore` (24 files) drop the slot.
+  (D) `NewAuthStore`'s pre `⌜tp ≠ GoInterface.nil⌝` → `auth.tokenProviderOff tp` (new, `auth/TokenOff.lean`, defs
+  tier): `tp` a `*tokenNop` or `*tokenJWT` (their `invalidateUser` empty), or a `*tokenSimple` `p` with the admin
+  half of its keeper field at some `k`, and `k = nil` or the provider's mutex (`simpleOk`). `NewTokenProvider`'s
+  post's left disjunct `⌜opts ≠ "simple" ∨ ttl ≤ 0⌝` → `⌜…⌝ ∗ (⌜err = nil⌝ -∗ auth.tokenProviderOff tp)` (the right
+  disjunct unchanged, `auth.tokenProviderOff_simple` from its `simpleOk ∗ simpleAdmin`);
+  `newTokenProviderSimple`'s left disjunct `⌜ttl ≤ 0⌝` → `⌜ttl ≤ 0⌝ ∗ tsF "simpleTokenKeeper" p ↦{1/2} null`.
+  Threaded through `authStoreKit_off` (`auth.tokenProviderOff tp ⊢ authStoreKit .off tp`, the kit's held resource)
+  and `authSrvTP_off`; `authStoreKit`'s, `authSrvTP`'s and `authSrvTPAt`'s text unchanged.
+  (A) `srvRestRW γB := ∃ r, rbOwn γB r ∗ ⌜restPresent r⌝` → `∃ r, rbOwn γB r ∗ ⌜restPresent r ∧ authRecsOk r⌝`,
+  `authRecsOk r` (new, `InvRest.lean`): every `authUsers` value is `auth.userEncode ur` with `ur.roles` valid UTF-8,
+  every `authRoles` value `auth.roleEncode rr`. So every `RW` lens the server's contracts take lends well-formed
+  auth buckets (also the alarm's and cluster's: their clauses claim less). No proof constructs `srvRestRW` (the
+  server's `E.RW` is never held); the alarm's and lessor's lenses, which put into `alarm`/`Lease`, keep it
+  (`authRecsOk_insert_ne`). No statement of a top-level result changes; no axiom, `sorry` or opaque added.
+- **Decision.** OK: coordinator-E, #89 7437255471, 2026-12-05 (B/C/D, A's interim lens); 1d (the off-mode clauses
+  derived from the proved method specs, the trusted clauses retired) follows.
+- **Amended 2026-12-05 (A dropped from 1c).** The fresh review of 1c (`notes/axiom-review/newauthstore-1c.md`, Go test
+  `examples/axiomcx/newauthstore1c/`, `TestReadViewGarbageUnderHeldLock`) refutes A's form (`authRecsOk` in `srvRestRW`, the
+  writer's view, which allows pending writes; the readers' `ReadTx` sees the read buffer). B/C and D survive. 1c lands B/C and D;
+  `srvRestRW` is back to its 1b text, `authRecsOk` stays defined (unused) for **1c-A**: the server's right itself lends the auth
+  buckets idle (`rbOwnIn γB auth.authBkts r ∗ rbPart γB (¬ auth.authBkts ·) r ∗ ⌜restPresent r ∧ authRecsOk r⌝`), with
+  `clusterApplyOk`'s (and if needed `alarmApplyOk`'s) lens targets narrowed to their own buckets (coordinator-E #89 7442619791;
+  its own entry, before/after and review first). A stays **false on `lean`** until then (vacuous in the server's results: no
+  proof constructs `srvRestRW`).
+
 ## 2026-12-05: `auth.NewAuthStore`'s off-mode admin request clauses take any `r : Loc`, false of Go (#89 step 1b; decided, coordinator-E #89 7421089722, corrected form 7421225171)
 
 - **Specs.** `apply.authReqContract` (`Proof/.../etcdserver/apply/Contracts.lean`) gains a request predicate
@@ -17426,6 +17476,42 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   pre).
 - **Decision.** OK: coordinator-E, #81 7436969403 (option (i): an absent level pins its pointer; fall back to (ii) only if
   the decoder does not give `null`), 2026-12-05.
+
+## 2026-12-05 — `apply.irrUfIs` (in the Warn specs' pre, `pbutil.MustUnmarshalMessage.specIRR`'s post, `apply.irrWrapperIs`): also the decoder's depth bound on the transaction (#81 F7 follow-up, helper s11d of grpc lead 11; decided, coordinator-E #81 7437571308)
+
+- **Spec** (trust-boundary axioms `txn.WarnOfExpensiveRequest.wp_proof`, `txn.WarnOfFailedRequest.wp_proof`, through
+  their pre's `apply.irrUfIs p rq`; the proved `pbutil.MustUnmarshalMessage.specIRR`, through its post; text of the three
+  specs unchanged, docstrings updated); the definition `apply.irrUfIs`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`), which `apply.irrWrapperIs` also holds. SpecPlan:
+  not changed (no unknown-field view).
+- **Defect.** s10i's concern (non-author check of the final Warn text, F7+F8,
+  `/shared/tmp/zeldovich-proving-3/grpc/s10i/CHECK.md` item 8): neither `internalRaftRequestIs` nor `irrUfIs` bounds the
+  nesting of transactions (`irrUfValid` is the levels' `lvOk` only; the decoder's depth bound, `irrWTxn.marshals`, is in
+  `irrStrOk`/`irrSubOk`, not in the pre). `InternalRaftStringer.String()` recurses once per level
+  (`txnRequestStringer.String` ↔ `requestOpStringer.String`), so a deep enough transaction overflows the goroutine
+  stack with every premise met. Not a refutation in Perennial's semantics, which has no stack bound (every verified
+  recursive Go function shares the gap), but PRINCIPLES (a premise bounding a recursion: "check Go's stack and memory there
+  too"); the trusted text is the only thing between such a request and the claim, and the decoder never produces one.
+- **Evidence.** s10i's Go tests at the pin (go1.27.3): `TestI2DeepTxnStack`, with `debug.SetMaxStack(8 MiB)`, overflows
+  between depth 15 872 and 15 936 (≈ 526 bytes a level, so ≈ 1.9 M levels at the 1 GB default); `TestI2Child`, depth
+  2 500 000 at the default limit, `WarnOfFailedRequest(zap.NewNop(), time.Now(), &InternalRaftStringer{Request:
+  &InternalRaftRequest{Txn: deep}}, nil, nil)`: `runtime: goroutine stack exceeds 1000000000-byte limit` / `fatal error:
+  stack overflow`. The decoder refuses a nesting beyond protobuf-go's recursion limit (≤ 10 000 levels, ≈ 5 MB of stack).
+- **Change.** `apply.irrUfIs p rq`'s pure part:
+  - before `⌜EtcdPb.irrUfValid c ∧ irrOfC c = rq⌝`;
+  - after `⌜EtcdPb.irrUfValid c ∧ (∀ x, c.txn = some x → EtcdPb.irrWTxn.marshals x) ∧ irrOfC c = rq⌝`
+    (`irrWTxn.marshals x` is `txnReqDepth x + 1 ≤ pbRecursionLimit`, the decoder's own fact: `irrDecodeC_valid`'s
+    `irrStrOk`, its `txn` conjunct; a nested `RequestTxn` inside a `RequestOp` is bounded by the same `txnReqDepth`).
+  More pre of the two Warn axioms (a weaker claim). Producer: `pbutil.MustUnmarshalMessage.wp_proofIRR` (from
+  `irrDecodeC_valid hc`); every other user passes `irrUfIs`/`irrWrapperIs` whole.
+- **Axioms reaching the changed definition** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py irrUfIs`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s11d/reach.txt`): as F7's. The two Warn axioms (pre: stronger pre, weaker
+  claim); `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` (pre, via `srvUberOn` ← `apply.uberKVC` ← `apply.irrWrapperIs`: the stronger
+  `irrWrapperIs` sits in the pre of the `Apply` triple their pre holds, so that triple is weaker and they claim more, as
+  for F7 and F8).
+- **Decision.** OK: coordinator-E, #81 7437571308 ("small ledgered commit when convenient"), 2026-12-05.
+
 ## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
 
 - **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,

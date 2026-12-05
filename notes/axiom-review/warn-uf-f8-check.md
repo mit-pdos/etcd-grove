@@ -122,3 +122,6 @@ permits; the `state`/legacy-cache stores) stay as recorded: neither enabled a pa
 
 Not tried: a Lean build of anything; `etc/tcb-report.py --roots`; a torn read of an unpermitted field (recorded class).
 
+**Follow-up (2026-12-05, #81 F7 follow-up, grpc lead 11 s11d; coordinator-E 7437571308).** Item 8's hardening is
+applied: `apply.irrUfIs`'s pure part also takes `∀ x, c.txn = some x → irrWTxn.marshals x` (the decoder's depth bound,
+from `irrDecodeC_valid`), ledger 2026-12-05.
