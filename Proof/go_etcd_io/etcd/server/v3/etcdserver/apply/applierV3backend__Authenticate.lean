@@ -42,7 +42,7 @@ theorem apply.applierV3backend.Authenticate.wp_proof
   iunfold apply.backendOptsOk at Hok
   icases Hok with ⟨-, -, -, -, -, #Has, -, -, -, -, #Hci⟩
   iunfold apply.isAuthStore at Has
-  icases Has with ⟨%ai, %Hai, -, -, -, -, -, -, -, -, -, #HM, -⟩
+  icases Has with ⟨%ai, %Hai, -, -, -, -, -, -, -, -, #HM, -⟩
   iunfold apply.isConsistentIndexer at Hci
   icases Hci with ⟨%cii, %Hcii, #HCI⟩
   iunfold apply.authenticateIs at Hr

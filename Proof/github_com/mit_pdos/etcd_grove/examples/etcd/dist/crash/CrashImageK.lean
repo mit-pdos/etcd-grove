@@ -8,7 +8,7 @@ Draft texts (defs tier, nothing here is used yet) of design (d), and the four ch
   `srvCrashImageAtK`, `srvFilesLent`, ... are etcdserver's, `InvCrashImage.lean`, since 2026-12-05);
 * `srvKBW`, `srvKBWF`, `srvKeepRF`: the slot's `.restart false b` contents (witness-free payload; R4 point 1: the rows
   over outer binders, lent, `srvKeepRF_lends`);
-* checks c1 (`imageRestAt_putRT`, `imageOk_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`), c2
+* checks c1 (`imageRestAt_putRT`, `metaTermOf_putRT`, `v3ConfStateIs_putRT`), c2
   (`walFilesFactsC_restartHist`), c3 (`srvKeepN_*` disjointness). c4 is a negative answer, in the note.
 -/
 module
@@ -16,7 +16,6 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendKeep
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalHistLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.BatchLemmas
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvFilesLent
 
 @[expose] public section
@@ -59,20 +58,6 @@ theorem imageRestAt_putRT [GooseExts] {γk : KVNames} {bl : List EntryM} {i : w6
   · rw [dget_putRT_other (fun h => ci_ne_rt h.2)]; exact h1
   · rw [dget_putRT_other (fun h => term_ne_rt h.2)]; exact h2
   · rw [lookup_putRT_other (fun he => meta_not_rest (he ▸ hn))]; exact h3 n hn
-
-theorem key_ne_meta : mvcc.keyName ≠ go_etcd_io.etcd.server.v3.storage.schema.metaName := by decide
-theorem fin_ne_rt : mvcc.finKeyBytes ≠ go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes := by decide
-theorem sched_ne_rt : mvcc.schedKeyBytes ≠ go_etcd_io.etcd.server.v3.storage.schema.raftTermKeyBytes := by decide
-
-/-- **c1, the store's rows** (`mvccImage`'s pure part; `mvccImage D L c u = ⧖ (logCh L) ∗ ⌜imageOk D L c u⌝`, so its
-law is this lemma inside mvcc's package). -/
-theorem imageOk_putRT {D : Data} {L : mvcc.Log} {c : Int} {u : Bool} {v : GoString}
-    (h : mvcc.snap.imageOk D L c u) : mvcc.snap.imageOk (putRT D v) L c u := by
-  obtain ⟨rc, ents, hk, hfin, hsch, rest⟩ := h
-  refine ⟨rc, ents, fun k => ?_, ?_, ?_, rest⟩
-  · rw [dget_putRT_other (fun h => key_ne_meta h.1)]; exact hk k
-  · rw [dget_putRT_other (fun h => fin_ne_rt h.2)]; exact hfin
-  · rw [dget_putRT_other (fun h => sched_ne_rt h.2)]; exact hsch
 
 /-- **c1, the stored term** (`srvCIPair γ.cl i (metaTermOf D)`'s and `bkTermRow`'s). -/
 theorem metaTermOf_putRT {D : Data} {v : GoString} : metaTermOf (putRT D v) = metaTermOf D := by

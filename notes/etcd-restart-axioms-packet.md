@@ -443,6 +443,23 @@ stop; internal: theorem A's hypotheses, no axiom, no `sorry`).** `crash/{MemberF
   `ReceiptBoundLe GF (2^62)` (from A's `hb`), `hF0e`), and A derives `hF0` from it. Net: A's assumption shrinks
   from all of `n = false` to its `e = true` half, plus `hNT`.
 
+**`hNT` proved: WT-1's route (1), the clean incarnation (2026-12-05, worker-b57933be; etcd-grove-03 #50 7436806235,
+(c)(i); internal: one hypothesis of theorem A fewer, no axiom, no `sorry`).** `crash/{MemberWalBoot,MemberFirstF0,
+EtcdBootCOff}.lean`, `etcdserver/WalNoSaveCrash.lean`.
+- **A, before:** `… → (∀ L : GooseLocalGS etcdDistGF, walNotTornBoot.law (hG := ⟨G, atCtx L⟩)) → …` (`hNT`, after
+  `hF0e`).
+- **After:** the hypothesis is gone; `hF0e`, `hR`, `hNS`, `hServe` and `hCrashC` are unchanged. `walNotTornBoot.law`
+  is deleted.
+- **Why:**
+  - `memberFirst_walCrash`'s WAL arm now gives `walCleanI (W := W') h.dir 0`, which gives the never-torn wand
+    (`walCleanI_not_torn`).
+  - The token's sources:
+    - `wal.Create.spec` records the fresh incarnation clean, minted at the rename (ledger 2026-12-05).
+    - The slot's row `walNoSaveF` and the leftover forms (`walAreaBlankA` via `walFilesRC`, `walAreaUnnamedA`/`K`)
+      carry it.
+    - The WAL's crash keeps it for a clean WAL with the empty history that survives (`walCrashCl`, from
+      `walCrash_pure`'s F-Z conjunct).
+
 ## 4. Recommendation
 
 **Route (c): no Go change now.** P4 (`member_crash_boot`) is proved over today's program from `specG_distK` (fixed, at

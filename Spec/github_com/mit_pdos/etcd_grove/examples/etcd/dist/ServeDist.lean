@@ -9,6 +9,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S2Interim
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 
 @[expose] public section
 
@@ -55,7 +56,8 @@ false in `deployment`'s configuration).
 **With auth off the table's KV entries are defined** (stage B′, 2026-11-28, `S2Interim.lean`'s `etcdSvc`: the
 view specs `etcd*SpecV Γ.kv`, flagged `nr`). Serving them claims, of a real auth-off member, that its KV
 handlers through etcd's unary chain meet the view specs and never return a refusal (`grpcRunNRMd`): the auth
-store stays disabled (no proof can call the Auth service of an auth-off view: its entries are `etcdSvcRest`'s),
+store stays disabled (no proof can call the Auth service of an auth-off view: it has no entry, since #84 part 2
+W (c), 2026-12-05; until then its entries were `etcdSvcRest`'s, with no law),
 and the member is a voter for its whole life (`NewServer`'s `bootCfgFresh`: a member of a new cluster's initial
 membership; etcd has no voter-to-learner change). The axiom's docstring has the argument, `notes/etcdsvc-b.md`
 the details. The statement's text is unchanged.
@@ -87,6 +89,46 @@ abbrev Serve_dist.spec : Prop :=
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
         else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid)) ∗
+      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
+/-- **`Serve_dist.spec`'s auth-off half** (#84 part 2, step C, 2026-12-05; `notes/p2-serve.md` T3/T4): the
+statement at `Γ.auth = false`, with the deployment's lease premise `leasePeersOk` (the in-process lease run
+contracts' premise, `raftLeaseRead_server`; the top level's `EtcdEnv.leasePeers` has it). The target of the
+theorem `Serve_dist.wp_proofOff` (unlinked until the KV entries' no-refusal facts are proved:
+`notes/p2-serve-nr-interface.md`). Its text is `Serve_dist.spec`'s at `Γ.auth = false` (the guarded premises
+dropped as vacuous), plus `leasePeersOk`. -/
+abbrev Serve_dist.specOff : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView),
+  Γ.auth = false → leasePeersOk →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv⌝ ∗
+      etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) ∗
+      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
+      (Val #a))
+  {{ (err : GoInterface), RET #err; True }}
+
+/-- **`Serve_dist.spec`'s auth-on half** (#84 part 2, step C): the statement at `Γ.auth = true`, which stays a
+trust-boundary axiom (its docstring, Condition C) once the auth-off half is proved. Its text is
+`Serve_dist.spec`'s at `Γ.auth = true`. -/
+abbrev Serve_dist.specOn : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
+    [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
+    (mid : w64) (Γ : DistView),
+  Γ.auth = true →
+  (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
+      zapLoggerOk lg ∗
+      ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
+        kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist⌝ ∗
+      etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) ∗
       etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))

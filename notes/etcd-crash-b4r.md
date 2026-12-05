@@ -5,6 +5,18 @@ Agent B4R-1 of etcd-grove-03. Branch `etcd-crash-b4r/2026-12-04` (off `etcd-cras
 `P/` = `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/`. Read with `etcd-crash-b4.md` (§3.4, F2)
 and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
+## Update (worker-b57933be, `hNT`, 2026-12-05)
+
+- **The hypothesis `hNT` is gone.** It was `walNotTornBoot.law`, theorem A's and F0's.
+- **Branch:** `hnt-clean/2026-12-05`. WT-1's route (1): a Bool-valued torn map, with `walCleanI`.
+- **Per 03's (c)(i)** (#50 7436806235), `memberFirst_walCrash`'s WAL arm gives `walCleanI (W := W') h.dir 0`.
+- **What carries the token:**
+  - `walNoSaveF`'s two parts;
+  - `wal.Create.spec`'s committed arms;
+  - the leftover forms (`walFilesRC`, `walAreaUnnamedA`/`K`).
+- **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
+- **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
+
 ## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
 
 Branch `b4r-split/2026-12-05` (`94da0f9c81`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's

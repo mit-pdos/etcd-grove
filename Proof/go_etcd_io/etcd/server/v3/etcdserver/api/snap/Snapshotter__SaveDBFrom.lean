@@ -24,7 +24,7 @@ variable [sem : go.Semantics]
 
 ((iii′), B4-R R4, 2026-12-05; Frans's approval via etcd-grove-03 #50 7439081520, coordinator-E 7439045295; **interim**,
 until this axiom is proved from `snap/db.go`'s body over the file extension: the follow-up is recorded in
-`notes/etcd-crash-b4r-r4.md`, "Trusted diff (α)+(iii′)") The saved arm of the directory's files is settled
+`notes/specs-only/ledger.md`, the entry "the trusted diff (α)+(iii′)" of 2026-12-05) The saved arm of the directory's files is settled
 (`snapFileAt`: `backend.fileAtDurS`, `bbolt.fileHoldsMDurS`), so at the directory's sync this axiom's ghost step
 puts the index's file there with no sync cut (`cut = none`) and its crash sizes known (`xs = some l`, each the
 size), not only durable. **Why true of Go:** the body creates its file (`os.CreateTemp`, `db.go:42`: the extension's

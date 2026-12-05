@@ -450,10 +450,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
-                ∃ γn' : NetNames etcdDistGF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
+                http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn)) $$ []
             · imodintro
               iintro %pid %a %ha
-              iexists γn
               rw [hγn]
               iapply (peerFactAt c.net c.γ d pid a ha.2.2)
               iexact Hpaf
@@ -535,6 +534,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, Hcok.2.2.2.2.2.2.2.1,
                     (by show c.γ.rule = _; rw [Hγb.2, Hγb.1]), Hγb.1⟩
                 · iunfold bootRTOk
+                  iexists γn
                   isplitr
                   · iexact Hpeers
                   · iexact Hnp
@@ -752,10 +752,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
-                ∃ γn' : NetNames etcdDistGF, http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn')) $$ []
+                http.httpProtoAtG (Gg := hG.goose_globalGS) a (raftProto (netRh γn)) $$ []
             · imodintro
               iintro %pid %a %ha
-              iexists γn
               rw [hγn]
               iapply (peerFactAt c.net c.γ d pid a ha.2.2)
               iexact Hpaf

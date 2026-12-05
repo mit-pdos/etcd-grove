@@ -262,6 +262,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
           ipureintro; exact ⟨hM, rfl⟩
         isplitr
         · ipureintro; intro d hd; cases hd
+        isplitr
+        · ileft; ipureintro; rfl
         ileft; ipureintro; exact ⟨rfl, rfl⟩
       · -- (B4 S10) the data row: the other halves, settled, at the bound `0`
         iunfold dataKeepF
@@ -272,7 +274,7 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   · -- (B) the WAL area holding a blank WAL
     iunfold walAreaBlankA at Hf
     icases Hf with ⟨%hf, ⟨#Hok, #Hdur, Hp, Hres, Hcp, Hct⟩, %wid, %wcid, Hfl⟩
-    icases walFilesR_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, #Hwn, %hwd⟩
+    icases walFilesRC_splitK a wid wcid walFresh [] $$ Hfl with ⟨Hfl, %wi, %wd, Hwd, #Hwn, #Hwc, %hwd⟩
     iunfold dataAreaLeftA0 at Hd
     icases Hd with ⟨%jd, %nh, %hd, Hd⟩
     letI := a.ext; letI := a.semOk; letI := a.has
@@ -325,6 +327,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             unfold walSrvHist at this
             simpa using this
           exact ⟨h0, hwd.2.1, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1, hwd.2.2⟩
+        isplitr
+        · iright; iexact Hwc
         iright; ileft
         isplitr
         · ipureintro; exact ⟨rfl, rfl⟩
@@ -392,6 +396,8 @@ theorem wal_bootResLeftD_splitK (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
             unfold walSrvHist at this
             simpa using this
           exact ⟨h0, hwd.2.1, ⟨wid, wcid, hwd.1.2.2.2.2.2.1⟩, hwd.1.2.2.2.2.2.2.1, hwd.2.2⟩
+        isplitr
+        · iright; iexact Ht
         iright; iright
         ipureintro; rfl
       · -- the data row: the other halves, settled, at the bound `0`

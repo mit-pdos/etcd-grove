@@ -59,7 +59,7 @@ theorem walDiskAt_crash_keepS (dir : GoString) (i : Nat) (d : WalDur) (n : Nat) 
         walDiskAtI (W := W') dir 0 { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } ∗
         walSyncedLb (W := W') dir 0 I.length ∗ walNamed (W := W') dir 0 := by
   unfold walCrashWal walDiskAtI walDirIsI walSyncedLb walNamed
-  iintro ⟨%s, %s', %hcS, HG, HM', HI', #Hp'⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%p, %Ip, Hp, %Hdp⟩
+  iintro ⟨%s, %s', %hcS, HG, HM', HI', #Hp', -⟩ ⟨%M, %Iv, HM, HI, %HMd, %hi⟩ ⟨%p, %Ip, Hp, %Hdp⟩
     ⟨%q, %Iq, Hq, %Hdq⟩
   subst hi
   icases walOwn_agree (W := W) s M $$ HG HM with %HMs

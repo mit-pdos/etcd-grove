@@ -13,7 +13,8 @@ state (`robustStart_nocrash`, `robustStart_crash`).
 
 **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`):
 - `Henv` (`EtcdEnv`): at `witnessDeployment` it is exactly the opaque environment propositions
-  (`etcdEnv_iff`, `witnessDeployment_noExpiry`), which no Lean proof can establish;
+  (`etcdEnv_iff`), which no Lean proof can establish; `Hexp` (#89's interim) holds there
+  (`witnessDeployment_hexp`: no workload needs that no lease expires);
 - `HEnv` (`EtcdVerifyOff`) and `Hfips` (`GodebugFips140Off`): over the opaque run values `etcdVerifyEnv`,
   `godebugFips140`; each holds when its variable is unset (`etcdVerifyOff_unset`,
   `godebugFips140Off_unset`).
@@ -40,10 +41,18 @@ open Robustness
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
 
+/-- (#89 step 3) The interim premise `Hexp` at `witnessDeployment`: none of its workloads needs that no
+lease expires (`witnessDeployment_noExpiry`). -/
+theorem witnessDeployment_hexp :
+    (∃ w ∈ witnessDeployment.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry := by
+  rintro ⟨w, hw, hn⟩
+  rw [witnessDeployment_noExpiry w hw] at hn
+  exact absurd hn (by decide)
+
 theorem etcd_robust_nocrash.premisesSat :
     premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips] := by
   intros
-  exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
+  exact ⟨witnessDeployment, _, witnessDeployment_boot, witnessDeployment_hexp, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
     initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,
@@ -52,7 +61,7 @@ theorem etcd_robust_nocrash.premisesSat :
 theorem etcd_robust.premisesSat :
     premise_sat% etcd_robust.spec without [Henv, Hfips] := by
   intros
-  exact ⟨witnessDeployment, _, witnessDeployment_boot, serverStates witnessDeployment,
+  exact ⟨witnessDeployment, _, witnessDeployment_boot, witnessDeployment_hexp, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
     initGlobal, serverStates_start _ witnessDeployment_names, clientStates_start _, clientStates_start _,
     serverStates_env _ _, witnessStates_env _ _ _ _,

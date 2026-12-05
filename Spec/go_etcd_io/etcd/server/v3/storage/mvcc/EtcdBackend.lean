@@ -398,18 +398,24 @@ abbrev mvccStLb_prefix.law : Prop :=
   ∀ (bk : KBReal) (L : Log) (c : Int) (L' : Log) (c' : Int),
   mvccStLb (GF := GF) bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
 
-/-- **At a commit, the backend's data is the image of the client's state** (`mvccImage_commit.law`
-at the apply thread's state `σ`, nothing pending: holding the lock's resource, no write transaction
-is open, so the writer's history is `σ`'s): the resources given back. -/
-abbrev mvccImage_commitSt.law : Prop :=
-  ∀ (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal) (Pk : IProp GF)
-    (S : backend.Data) (X : backend.VData),
-  isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗
-    mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
-    backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+/-- **At a commit, the backend's data is the image of the client's state, at any mask holding
+mvcc's** (`mvccImage_commit.law` at the apply thread's state `σ`; 2026-12-05,
+`notes/specs-only/ledger.md`): with a fraction `q` of the store's backend share (which excludes the
+frozen and the restoring writer and pins the store's backend to `bk`) and the lock's resource (which
+excludes an open write transaction), nothing is pending, the store is registered at `bk`, and `S` is
+the image of `σ`'s history compacted at `σ.crev`; the resources given back. It runs inside bbolt's
+commit accessor, whose mask leaves `mvccN` open. -/
+abbrev mvccImage_commitE.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+    (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+  ↑mvccN ⊆ E →
+  isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
   mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
     backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
-    backend.fkdOwn bk.γB (backend.fkVals S) ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+    backend.fkdOwn bk.γB (backend.fkVals S) ∗
+    ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
 
 end commit
 

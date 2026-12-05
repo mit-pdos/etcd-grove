@@ -13,6 +13,7 @@ public import Proof.go_etcd_io.bbolt.Inv.Bolt
 public import Proof.go_etcd_io.bbolt.Mmap.RemapBase
 public import Proof.go_etcd_io.bbolt.Inv.WBytesX
 public import Proof.go_etcd_io.bbolt.Inv.PmFile
+public import Proof.go_etcd_io.bbolt.Inv.BFileSynced
 public import Perennial.Proof.ThreadPool
 public import Perennial.ProgramLogic.Bounds
 
@@ -179,7 +180,7 @@ private theorem pool_init_named (N : Namespace) (γ : GName) (R : IProp GF) (E :
 (`wdbOK` of `openW` is needed only when `rwlock`'s resource is formed, after `loadFreelist`.)
 Every ghost share is as `Inv/Names` lists it; the store's cells and witness are allocated mapped
 (no reader, so nothing lent), so `store_carve` is not needed. -/
-theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E : CoPset) (N : Namespace) (db sp f : Loc)
+theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (N : Namespace) (db sp f : Loc)
     (fd : w64) (p : BFile) (C : CommitSt) (b : Loc) (L : Nat) (m : OsMeta)
     (wb : Nat → List w8) (fl : FLPg) (fli : GoInterface) (hpend : fl.pending = ∅)
     (hok : storeOK { openSigma b L C wb with fl := fl })
@@ -209,7 +210,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
       ([∗list] s ∈ slotsOf C FLPg.empty,
         bytesPointsto (b +ₗ ((4096 * s : Nat) : Int)) (DFrac.own (1 : Qp).half) (wb s)) ∗
       wCells (some (b, L)) (wSlots (L / 4096) C FLPg.empty) ⊢
-    |={E}=> isBoltCoreP B N db p sp C.txid ∗
+    |={⊤}=> isBoltCoreP B N db p sp C.txid ∗
       wdbCore B db p { openW C b L m wb f fd with fl := fl, fli := fli } ∗
       ghostVar B.st (1 : Qp).half.half (treeData C, C.txid) ∗ ghostVar B.cls (1 : Qp).half false ∗
       sparePair B db sp ∗ threadPool.isThreadPool (poolN N) B.pool (rdPair B db sp) ∗
@@ -249,10 +250,10 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
   ihave Hpf := pmFile_intro B db f fd p.path (DFrac.own (1 : Qp).half) C.txid p.ino (some (b, L))
     $$ [Hfile2 Hfo2 Hfd2]
   · iframe; iframe Ht0
-  imod sync.init_RWMutex (Pm B db) (E := E) db.[DB, go!"mmaplock"] $$ [Hmap3 Hmf1 Hmtok Hpf] Hmm
+  imod sync.init_RWMutex (Pm B db) (E := ⊤) db.[DB, go!"mmaplock"] $$ [Hmap3 Hmf1 Hmtok Hpf] Hmm
     with Hmms
   · inext; unfold Pm; iexists (some (b, L)); iframe
-  imod sync.init_RWMutex (Ps sp) (E := E) db.[DB, go!"statlock"] $$ Hps Hsl with Hsls
+  imod sync.init_RWMutex (Ps sp) (E := ⊤) db.[DB, go!"statlock"] $$ Hps Hsl with Hsls
   icases sync.ownRWMutex_slots_guard _ _ $$ Hmms with ⟨Hmms, #Hmg⟩
   icases sync.ownRWMutex_slots_guard _ _ $$ Hsls with ⟨Hsls, #Hsg⟩
   ihave Hpairs := replicate_sep (sync.ownRWMutex (GF := GF) db.[DB, go!"mmaplock"] (Pm B db))
@@ -266,7 +267,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
   rw [hk, List.replicate_succ']
   icases BigSepL.bigSepL_snoc.1 $$ Hpairs with ⟨Hpairs, Hspare⟩
   -- the reader pool
-  imod pool_init_named (poolN N) B.pool (rdPair B db sp) E n hTB $$ [Htok Hpairs] with #Hpool
+  imod pool_init_named (poolN N) B.pool (rdPair B db sp) ⊤ n hTB $$ [Htok Hpairs] with #Hpool
   · iframe Htok; unfold rdPair; iexact Hpairs
   -- halves of the ghost state and of the shared fields
   icases (ghostVar_split_half B.st _ _).1 $$ Hst with ⟨Hst2, Hst3⟩
@@ -285,7 +286,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
   icases pt_halves _ _ $$ Hfli with ⟨Hfli1, Hfli2⟩
   icases pt_halves _ _ $$ Hwa with ⟨Hwa1, Hwa2⟩
   -- the page store
-  imod inv_alloc (pagesN N) E (pagesInv (GF := GF) B p) $$
+  imod inv_alloc (pagesN N) ⊤ (pagesInv (GF := GF) B p) $$
     [Hcur2 Hfl1 Hmap2 Hwv1 Hrds Hcells Hslots Hcls3 Hbyt1 Hbyt2 Hmc1 Hout1 Hmln Hfpb1 Hfpb2 Hspr2 Hflx]
     with #Hpages
   · inext
@@ -333,7 +334,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
     · ileft; iframe
     · ipureintro; exact ⟨hok, hfx⟩
   -- the transactions
-  imod inv_alloc (txsN N) E (txsInv (GF := GF) B p sp C.txid) $$ [Htxs] with #Htxsi
+  imod inv_alloc (txsN N) ⊤ (txsInv (GF := GF) B p sp C.txid) $$ [Htxs] with #Htxsi
   · inext
     unfold txsInv
     iexists ∅
@@ -343,14 +344,16 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
   ihave Hfa : fltxAuth (GF := GF) B ∅ $$ [Hfltx Hspr3]
   · unfold fltxAuth; iframe Hfltx; iexists none; iframe Hspr3; iright; ipureintro
     intro k v h; simp at h
-  imod sync.init_Mutex (metaR (GF := GF) B db p) E _ $$ Hml
+  -- its synced mark of the opened version (B9: in crash mode the file's value is idle at `C`)
+  imod bMeta_syncedB B N db p C [] m $$ Hmode Hosm with ⟨Hosm, #Hsyn⟩
+  imod sync.init_Mutex (metaR (GF := GF) B db p) ⊤ _ $$ Hml
     [Hcur1 Hst2 Hcls1 Hop1 Hfli1 Hwa1 Hmlk Hfa Hro] with #Hmeta
   · inext
     unfold metaR
     iexists C, ∅, false, fli,
       methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #f
     simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
-    iframe Hrcm
+    iframe Hrcm Hsyn
     iframe
     ipureintro
     and_intros <;> first | exact hok.1 | exact hok.2.1 | exact htx.1 | trivial |
@@ -367,7 +370,7 @@ theorem open_core_fl [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E
   exact ⟨⟨htx.2, ReceiptBoundLe.receiptBound_le⟩, hdb, hN⟩
 
 /-- **The core phase's ghost step** with no freelist yet (`db.freelist` nil). -/
-theorem open_core [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E : CoPset) (N : Namespace) (db sp f : Loc)
+theorem open_core [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (N : Namespace) (db sp f : Loc)
     (fd : w64) (p : BFile) (C : CommitSt) (b : Loc) (L : Nat) (m : OsMeta)
     (wb : Nat → List w8)
     (hok : storeOK (openSigma b L C wb)) (hfx : flxOK (openSigma b L C wb))
@@ -396,12 +399,12 @@ theorem open_core [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)] (E : 
       ([∗list] s ∈ slotsOf C FLPg.empty,
         bytesPointsto (b +ₗ ((4096 * s : Nat) : Int)) (DFrac.own (1 : Qp).half) (wb s)) ∗
       wCells (some (b, L)) (wSlots (L / 4096) C FLPg.empty) ⊢
-    |={E}=> isBoltCoreP B N db p sp C.txid ∗
+    |={⊤}=> isBoltCoreP B N db p sp C.txid ∗
       wdbOpen B db p (openW C b L m wb f fd) ∗ ghostVar B.cls (1 : Qp).half false ∗
       sparePair B db sp ∗ threadPool.isThreadPool (poolN N) B.pool (rdPair B db sp) ∗
       dghostVar B.opn (DFrac.own 1) false ∗ ghostVar B.clo 1 () := by
   iintro ⟨#Hpkg, #Hos, #Hrcm, #Hmode, Hfix, Hnames, Hml, Hmm, Hsl, Hop, Hfli, Hrest⟩
-  imod open_core_fl E N db sp f fd p C b L m wb FLPg.empty interface.nil rfl hok hfx hX hhwm htx hN hdb B $$
+  imod open_core_fl N db sp f fd p C b L m wb FLPg.empty interface.nil rfl hok hfx hX hhwm htx hN hdb B $$
     [Hfix Hnames Hml Hmm Hsl Hop Hfli Hrest] with ⟨Hc, Hw, Hst, Hrest⟩
   · iframe Hpkg Hos Hrcm Hmode Hfix Hnames Hml Hmm Hsl Hop Hfli Hrest
     unfold flRoOpt; simp only [↓reduceIte]; iempintro

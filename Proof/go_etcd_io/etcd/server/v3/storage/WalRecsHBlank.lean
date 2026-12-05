@@ -64,6 +64,39 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
   · simpa using hk
   · simp
 
+/-- **`walHistH_crash_blank` for a clean incarnation** (`hNT`, WT-1's route (1), 2026-12-05): the new generation's
+incarnation `0` of `h.dir` recorded clean too (`walDiskAt_crash_clean_named_keep`). -/
+theorem walHistH_crash_blank_clean (h : WalH GF) (W' : WalFs.WalGS GF) :
+    letI := h.ext; letI := h.semOk; letI := h.has
+    WalFs.walCrashWal h.W W' ∗ walHistH h [] true ∗ WalFs.walCleanI (W := h.W) h.dir h.γ.inc ⊢
+      walHistH h [] true ∗
+        ∃ d' : WalDur, WalFs.walDiskAtI (W := W') h.dir 0 d' ∗
+          ⌜d'.H = [] ∧ d'.cut = 0 ∧ d'.metadata = h.md ∧ d'.sized = true ∧ d'.pur = 0⌝ ∗
+          WalFs.walNamed (W := W') h.dir 0 ∗ WalFs.walCleanI (W := W') h.dir 0 := by
+  letI := h.ext; letI := h.semOk; letI := h.has
+  unfold walHistH
+  iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hcl⟩
+  obtain ⟨hm, hsz, hes, hH⟩ := hf
+  have hd0 : d.H = [] := by
+    simpa [walSrvHist] using hH.1
+  icases WalFs.walNamed_crash_keep h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with ⟨Hcs, Hd, #Hn'⟩
+  icases WalFs.walDiskAt_crash_clean_named_keep h.W W' h.dir h.γ.inc d hd0 $$ Hcs Hd Hn Hcl with
+    ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', #Hcl'⟩
+  isplitl [Hd Ha]
+  · iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact ⟨hm, hsz, hes, hH⟩
+  have hI0 : I = [] := by
+    have hl := walImg_length_le hI
+    rw [hd0] at hl
+    exact List.eq_nil_of_length_eq_zero (Nat.le_zero.1 hl)
+  iexists _
+  iframe Hd' Hn' Hcl'
+  ipureintro
+  refine ⟨hI0, ?_, hm, hsz, ?_⟩ <;> subst hI0
+  · simpa using hk
+  · simp
+
 omit hG sem in
 /-- (B4 S20) **`walHistH` does not depend on the generation's local state** (its body names only the WAL's ghost
 state). -/

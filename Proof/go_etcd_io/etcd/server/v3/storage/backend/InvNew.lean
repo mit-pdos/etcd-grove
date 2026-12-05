@@ -404,6 +404,7 @@ def nameDirF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (path : GoString) (j 
   iprop(∃ (R : Roots) (d : GoString) (dq : DFrac) (qc : Qp),
     ⌜path = child d b ∧ NameOk b ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
     osPathS R d dq j ∗ osCallPerm (callKey R d) qc)
+
 /-- `fkCl` gives the hook values' bit at `hvWInit P D`, keeping `fkCl` (the bit is persistent; the
 backend-model predicate stage, part 2). -/
 theorem fkCl_hvV_keep (γ : BNames) (P : BParams) (D : Data) :

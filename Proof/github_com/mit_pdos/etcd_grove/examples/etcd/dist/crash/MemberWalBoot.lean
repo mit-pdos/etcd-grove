@@ -108,9 +108,9 @@ the WAL's names, (A) at `blank = false` the area fresh, (B) at `blank = true` th
 (C) at `blank = false` the area holding a blank WAL whose name may not be durable, all at `L'`; and back, the area root's
 claim on its other names, every directory's whole claim but the area's, the new generation's shared mode, the call
 permissions of every root but the area's, and the crash rest with the area's files taken, switched. The never-torn
-wand is the named hypothesis `walNotTornBoot.law` (at `L'`). -/
+wand is the row's clean token across the crash (`memberFirst_walCrash`; `hNT`, 2026-12-05: was the named hypothesis
+`walNotTornBoot.law`). -/
 theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (dir : GoString)
-    (hNT : walNotTornBoot.law (GF := GF) (hG := ⟨G, etcd_dist.atCtx L'⟩))
     (hp : h.dir = dir ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
     (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
@@ -146,7 +146,7 @@ theorem memberWal_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool
   icases Fs.osCallPerms_root (L := etcd_dist.atCtx L') h.R h.r h.jr hRok hr $$ Hperms with ⟨Hcp, Hperms⟩
   have hkey := walDir_callKey h.R h.r h.dir h.jr hRok hr hp.2.1
   irevert Hrow; rw [walNoSaveF_gen (etcd_dist.atCtx L) (etcd_dist.atCtx L') h blank]; iintro Hrow
-  ihave Hleft := memberWalArea_left (hG := ⟨G, etcd_dist.atCtx L'⟩) hNT h W' blank dir hp hkey $$
+  ihave Hleft := memberWalArea_left (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' blank dir hp hkey $$
     [Hcw Hrow Hok Hp Hres Hcp Hu Hct]
   · iframe Hcw Hrow Hok Hp Hres Hcp Hu Hct
   imodintro
@@ -215,7 +215,6 @@ taken yet): at the new generation, the settled areas of the data directory `dd`;
 other names, the call permissions of every root but the two areas', and the crash rest with both areas' files taken,
 switched. -/
 theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bool) (dd : GoString)
-    (hNT : walNotTornBoot.law (GF := GF) (hG := ⟨G, etcd_dist.atCtx L'⟩))
     (hp : h.dir = srvWalDirOf dd ∧ WalFs.InArea h.r h.dir go!"wal" ∧ cleanAbsPath h.r ∧ h.Sio.path h.dir)
     (Q : Fs.OsState → Fs.OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (hr : (h.r, h.jr) ∈ h.R)
@@ -244,7 +243,7 @@ theorem memberAreas_crashLeft (L L' : GooseLocalGS GF) (h : WalH GF) (blank : Bo
   icases Hk with ⟨Hi, Hc, #Hsi⟩
   ihave Hk : srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h $$ [Hi Hc]
   · iunfold srvWalKeep; iframe Hi Hc Hsi
-  imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hNT hp Q hQ V' [] (by simp) hr hrb henc E hE hE' $$
+  imod memberWal_crashLeft L L' h blank (srvWalDirOf dd) hp Q hQ V' [] (by simp) hr hrb henc E hE hE' $$
     Hk Hrow Hcr Hos Hrest
     with ⟨%W', %D', Hw, Hjr, Hall, #Hsh, #Hab, Hperms, %hfs, Hrest⟩
   obtain ⟨-, hwf, hV2, hD'⟩ := hfs

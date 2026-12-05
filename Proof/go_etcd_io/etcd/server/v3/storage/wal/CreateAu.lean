@@ -138,14 +138,15 @@ WAL in `dir`, the lock token, the record of what is out (the new WAL's segment, 
 pipeline names: `WalOut.create`, the handle's to carry), the new WAL's tail registered at the commit
 (`walTailReg dir t`, `t` the tail record: the commit is the one step that knows the fresh WAL's
 layout, which the handle's encoder and offset must match; W4 log, twenty-third session), and the new
-WAL's directory key (`walDirKey dir J X`: the invariant holds the other half of `J`'s claim, once). -/
+WAL's directory key (`walDirKey dir J X`: the invariant holds the other half of `J`'s claim, once), and its
+incarnation recorded clean (`walCleanI dir i`, `hNT`: the fresh layout has F-Z). -/
 def walCreateQK (dir : GoString) (i : Nat) (md : List w8) (Q : IProp GF) (Wn : List GoString)
     (J : Ino) (X : List GoString) (g : SegG) (t : TailG) : IProp GF :=
   iprop(Q ∗ walSplitFrag (W := W) Wn ∗ osMeta g.ino (DFrac.own (1 : Qp).half) g.om ∗
       osBytes g.ino 0 (DFrac.own (1 : Qp).half) g.bs ∗
       walOutFrag (W := W) (WalOut.empty.create g.ino J X dir) ∗ walTailReg (W := W) dir t ∗
       walNamesFrag (W := W) (some dir) ∗
-      walDirKey (W := W) dir i J X ∗
+      walDirKey (W := W) dir i J X ∗ walCleanI (W := W) dir i ∗
       ∃ (s' : AbsDiskState) (I : GMap GoString Nat), walLockedTokI (W := W) I ∗ walPastI (W := W) (s', I) ∗
         ⌜incOf I dir = i ∧ s'.wal !! dir = some (walDurFresh md)⌝)
 
@@ -478,6 +479,11 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           by rw [hsegs]; rfl, hZ0, hTB⟩ $$ Htl Htf with ⟨%γt, Htl, Htf, Htk, Htv⟩
       have hdF : (GMap.delete g.ino F) !! g.ino = none := GMap.lookup_delete_eq _ _
       isimp only [hdF] at Htv
+      -- the new incarnation recorded clean (`hNT`): the fresh layout has F-Z
+      icases walLockedTokI_incQ (W := W) Il $$ HLk with ⟨HIl, HLk⟩
+      imod walTailsRes_mintClean C Mr (createSt s dir md) (<[dir := lay]> Ls) (GMap.delete g.ino F) dir Il
+        ⟨lay, by rw [GMap.lookup_insert_eq], hZ0⟩ $$ Htl HIl with ⟨Htl, #Hcln, HIl⟩
+      ihave HLk := HLk $$ HIl
       -- the new WAL's locked range registered at 0 (unit `locks`, session 5)
       imod walGhost_lksSet (createSt s dir md) _ ∅ (<[dir := 0]> ∅)
         (LksOk.single (d := walDurFresh md) (by simp [createSt]) (Nat.zero_le _)) $$ Hg Htf with ⟨Hg, Htf⟩
@@ -541,8 +547,8 @@ theorem walCreate_osAUnc (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
       imodintro
       dsimp only [walCreateQ, walCreateQK]
       rw [hgbs]
-      isimp only [hIv] at Hkey
-      iframe HQ Hsf Hm2 Hb2 Hkey Hres
+      isimp only [hIv] at Hkey Hcln
+      iframe HQ Hsf Hm2 Hb2 Hkey Hcln Hres
       iframe Ho Hnf
       isplitl [Htf Htk Htv]
       · unfold walTailReg; iexists γt; iframe

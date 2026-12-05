@@ -68,20 +68,49 @@ theorem srvRestRWH_lens_auth (γB : backend.BNames) (al ast lp cl be : Loc) :
   iunfold srvObjsOn
   iframe Hrw Hal Hau Hle Hcb
 
+/-- The cluster's buckets as a list (`srvRestRWH_lens_cluster`). -/
+theorem clusterBkts_iff_mem (n : GoString) :
+    membership.clusterBkts n ↔ n ∈ [go!"members", go!"members_removed", go!"cluster"] := by
+  simp only [membership.clusterBkts, membership.memberBkts, List.mem_cons, List.not_mem_nil,
+    or_false, or_assoc]
+
+/-- (#89 step 1c-A, 2026-12-05) The write right lends the cluster's buckets only (`srvClusterRW`),
+the auth buckets kept idle (`srvRestRW_lend`); until then the whole `srvRestRW`. -/
 theorem srvRestRWH_lens_cluster (γB : backend.BNames) (al ast lp cl be : Loc) :
     ⊢ rwLens (GF := GF) (srvRestRWH γB (srvObjsOn al ast lp cl be))
-      iprop(srvRestRW γB ∗ clusterBeOn cl be) := by
+      iprop(srvClusterRW γB ∗ clusterBeOn cl be) := by
+  have hA : ∀ n, membership.clusterBkts n → ¬ auth.authBkts n := by
+    intro n hn
+    rw [clusterBkts_iff_mem] at hn
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+    unfold auth.authBkts
+    rcases hn with rfl | rfl | rfl <;> decide
   iunfold rwLens
   iintro !> Hrw
   iunfold srvRestRWH at Hrw
   iunfold srvObjsOn at Hrw
   icases Hrw with ⟨Hrw, Hal, Hau, Hle, Hcb⟩
-  isplitl [Hrw Hcb]
-  · iframe Hrw Hcb
-  iintro ⟨Hrw, Hcb⟩
+  ihave ⟨%r, Hc, %Hpr, Hback⟩ := srvRestRW_lend (GF := GF) γB membership.clusterBkts
+    [go!"members", go!"members_removed", go!"cluster"] clusterBkts_iff_mem hA $$ Hrw
+  isplitl [Hc Hcb]
+  · iframe Hcb
+    iunfold srvClusterRW
+    iexists r
+    iframe Hc
+    ipureintro
+    intro n hn
+    refine Hpr n ?_
+    rw [clusterBkts_iff_mem] at hn
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
+    rcases hn with rfl | rfl | rfl <;> simp [restBootBk]
+  iintro ⟨Hc, Hcb⟩
+  iunfold srvClusterRW at Hc
+  icases Hc with ⟨%r', Hc, %hr'⟩
   iunfold srvRestRWH
   iunfold srvObjsOn
-  iframe Hrw Hal Hau Hle Hcb
+  iframe Hal Hau Hle Hcb
+  iapply Hback $$ %r' [] Hc
+  ipureintro; exact hr'
 
 theorem srvRestOwnH_lens_cluster (M : auth.AuthMode) (γB : backend.BNames) (al ast lp cl be : Loc) :
     ⊢ roLens (GF := GF) (srvRestOwnH M γB cl (srvObjsOn al ast lp cl be))
@@ -174,9 +203,13 @@ theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumpt
   iunfold srvRestRWH at Hrw
   iunfold srvObjsOn at Hrw
   icases Hrw with ⟨Hrw, Hal, Hau, Hle, Hcb⟩
-  iunfold srvRestRW at Hrw
-  icases Hrw with ⟨%r, Hrw, %Hpr⟩
-  ihave ⟨Hl, Hn⟩ := (backend.rbOwn_split (GF := GF) γB (· = mvcc.leaseName) r).1 $$ Hrw
+  ihave ⟨%r, Hl, %Hpr, Hback⟩ := srvRestRW_lend (GF := GF) γB (· = mvcc.leaseName) [mvcc.leaseName]
+    (fun n => by simp)
+    (fun n hn => by
+      subst hn
+      simp [auth.authBkts, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName]) $$ Hrw
+  have hlr : (r.lookup mvcc.leaseName).isSome = true :=
+    Hpr _ (by simp [restBootBk, mvcc.leaseName, go_etcd_io.etcd.server.v3.storage.schema.leaseName])
   iframe Hle
   iexists r
   iframe Hl
@@ -184,33 +217,9 @@ theorem srvRestRWH_lessorLens [go_etcd_io.etcd.server.v3.storage.backend.Assumpt
   iunfold srvRestRWH
   iunfold srvObjsOn
   iframe Hal Hau Hle Hcb
-  iunfold srvRestRW
-  rcases hlk : r'.lookup mvcc.leaseName with _ | v
-  · -- no `lease` in `r'`, so none in `r`: `r` itself
-    have hr0 : r.lookup mvcc.leaseName = none := by
-      cases h : r.lookup mvcc.leaseName with
-      | none => rfl
-      | some _ => have := hr' (by rw [h]; rfl); rw [hlk] at this; cases this
-    iexists r
-    isplitl [Hl' Hn]
-    · iapply (backend.rbOwn_split (GF := GF) γB (· = mvcc.leaseName) r).2
-      iframe Hn
-      iapply (backend.rbPart_congr (GF := GF) γB _ r' r
-        (fun n hn => by subst hn; rw [hlk, hr0])).1 $$ Hl'
-    ipureintro; exact Hpr
-  · iexists r.insert mvcc.leaseName v
-    isplitl [Hl' Hn]
-    · iapply (backend.rbOwn_split (GF := GF) γB (· = mvcc.leaseName) (r.insert mvcc.leaseName v)).2
-      isplitl [Hl']
-      · iapply (backend.rbPart_congr (GF := GF) γB _ r' (r.insert mvcc.leaseName v)
-          (fun n hn => by subst hn; rw [GMap.lookup_insert, hlk])).1 $$ Hl'
-      · iapply (backend.rbPart_congr (GF := GF) γB _ r (r.insert mvcc.leaseName v)
-          (fun n hn => by rw [GMap.lookup_insert_ne _ _ (Ne.symm hn)])).1 $$ Hn
-    ipureintro
-    intro n hn
-    by_cases e : n = mvcc.leaseName
-    · subst e; rw [GMap.lookup_insert]; rfl
-    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]; exact Hpr n hn
+  iapply Hback $$ %r' [] Hl'
+  ipureintro
+  intro n hn; subst hn; exact hr' hlr
 
 /-- **The new options' lessor** (R4, 2026-11-07: over mvcc's API, `apply.isApplyLessor_of_lessorInv`
 as restated by R2, at the store's name `γ`, the tie `srvBkTie d'`, the batch lock `Pk` and hook `g`;
