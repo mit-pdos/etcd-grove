@@ -19,7 +19,7 @@ protobuf's instances in `TxnIfaceU.lean` (`pbTxnRequestU`, `TxnReqCodec.lean`; `
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.TxnReqCodec
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozen
 
 @[expose] public section
 
@@ -41,61 +41,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **The `pb.TxnRequest` value `req` holds the transaction `t`, its elements frozen as protobuf's messages**
-(the literal form the restated `pbTxnRequestU`'s send needs, `txnReqOwnC_intro`): its three slices read-only
-at frozen comparisons (`cmpRoC`) and operations (`reqOpsRoC`, nested transactions frozen too), a content `c`
-with no unknown fields at any level (`txnReqUfNil`), the old model's content facts (`txnReqOkM`) and the
-model `txnReqToM c = t`. The outer struct's own unknown fields are the caller's (`req.unknownFields'`). -/
-def txnReqFrozenAt (req : etcdserverpb.TxnRequest) (t : TxnModel) : IProp GF :=
-  iprop(∃ (c : TxnReqC) (ps1 ps2 ps3 : List Loc),
-    req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗
-    req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2 c.success ∗
-    req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗
-    ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c⌝)
-
-instance txnReqFrozenAt_persistent (req : etcdserverpb.TxnRequest) (t : TxnModel) :
-    Persistent (txnReqFrozenAt (GF := GF) req t) := by
-  unfold txnReqFrozenAt; infer_instance
-
 /-! ## A frozen request's old view -/
-
-/-- A frozen oneof whose member is its target's holds `compareUnionAt` of the operands read off it. -/
-theorem cmpTUAt_compareUnionAt (iv : GoInterface) (T : CmpTarget) (tu : Option CmpTU)
-    (key re : GoString) (op : CmpOp) (h : cmpTUFits T tu) :
-    cmpTUAt (GF := GF) iv DFrac.discard DFrac.discard tu ⊢
-      compareUnionAt iv ⟨key, re, T, op, cmpTUNum tu, cmpTUVal tu⟩ := by
-  rcases tu with _ | (v | v | v | bs | v) <;> cases T <;> (try simp only [cmpTUFits] at h) <;>
-    unfold cmpTUAt compareUnionAt <;> dsimp only [cmpTUNum, cmpTUVal]
-  all_goals first
-    | (iintro %Hiv
-       isplitl []
-       · ipureintro; rfl
-       ileft; ipureintro; exact ⟨Hiv, rfl⟩)
-    | (iintro ⟨%p, %Hiv, #Hf⟩
-       isplitl []
-       · ipureintro; rfl
-       iright; iexists p; iframe Hf; ipureintro; exact Hiv.1)
-    | (iintro ⟨%p, %s, %Hiv, #Hf, #Hs⟩
-       isplitl []
-       · ipureintro; rfl
-       iright; iexists p, s; iframe Hf Hs; ipureintro; exact Hiv.1)
-
-/-- **A frozen comparison holds its old view** (`cmpOkM`: its codes in the enumerations, its oneof's member
-its target's). -/
-theorem cmpRoC_compareAt (q : Loc) (x : CmpC) (h : cmpOkM x) :
-    cmpRoC (GF := GF) q x ⊢ ⌜q ≠ null⌝ ∗ compareAt q (cmpToM x) := by
-  obtain ⟨ht, hr, hf⟩ := h
-  unfold cmpRoC cmpCells cmpFields compareAt
-  dsimp only [cmpToM]
-  rw [hr, ht]
-  iintro ⟨%hq, ⟨%s3, %s4, %iv, ⟨#HR, #HT, #HK, #HE, #HU⟩, #Hk, #He, #Htu⟩, -, -⟩
-  isplitl []
-  · ipureintro; exact hq
-  iexists s3, s4, iv
-  iframe HR HT HK Hk HE He HU
-  iapply cmpTUAt_compareUnionAt iv (cmpTargetOfCode x.target) x.targetUnion x.key x.rangeEnd
-    (cmpOpOfCode x.result) hf
-  iexact Htu
 
 /-- **Frozen comparisons hold their old view.** -/
 theorem cmpsRoC_comparesAt (ps : List Loc) (cs : List CmpC) (h : ∀ x ∈ cs, cmpOkM x) :

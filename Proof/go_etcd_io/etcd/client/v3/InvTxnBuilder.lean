@@ -17,6 +17,7 @@ else-operations' wire models (`opWire`; `Op.toRequestOp`'s), each slice with its
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozen
 public import Perennial.Proof.sync.Base
 
 @[expose] public section
@@ -53,11 +54,11 @@ def txnObjAt (tp : Loc) (addr : List GoString) (ci : GoInterfaceOk) (cd : contex
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"celse" tp ↦ b.celse ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"isWrite" tp ↦ iw ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"cmps" tp ↦ csl ∗ csl ↦* cps ∗
-      ownSliceCap Loc csl (DFrac.own 1) ∗ comparesAt cps b.model.cmps ∗
+      ownSliceCap Loc csl (DFrac.own 1) ∗ cmpsFrozenAt cps b.model.cmps ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"sus" tp ↦ ssl ∗ ssl ↦* sps ∗
-      ownSliceCap Loc ssl (DFrac.own 1) ∗ reqOpsAt sps (b.model.thenOps.map opWire) ∗
+      ownSliceCap Loc ssl (DFrac.own 1) ∗ reqOpsFrozenAt sps (b.model.thenOps.map opWire) ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"fas" tp ↦ fsl ∗ fsl ↦* fps ∗
-      ownSliceCap Loc fsl (DFrac.own 1) ∗ reqOpsAt fps (b.model.elseOps.map opWire) ∗
+      ownSliceCap Loc fsl (DFrac.own 1) ∗ reqOpsFrozenAt fps (b.model.elseOps.map opWire) ∗
     structFieldRef go_etcd_io.etcd.client.v3.txn go!"callOpts" tp ↦□ cosl ∗ callOptsAt cosl)
 
 /-- (errdesc stage 1, 2026-11-20) A builder's context's outgoing metadata, some `om`. -/
