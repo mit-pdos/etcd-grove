@@ -165,7 +165,7 @@ local macro "persist_ar" : tactic => `(tactic| (
 
 set_option hygiene false in
 /-- A warning's precondition (#81 F1, F5): the logger, a fresh stringer `s` of the decoded request
-`ip` (`Hirr`), the reply's lent resources `HPw` and what the warning takes of the reply (`Hdw`). -/
+`ip` (`Hirr`) with its unknown fields (`Hufw`, F7), the reply's lent resources `HPw` and what the warning takes of the reply (`Hdw`). -/
 local macro "warn_pre" s:ident Hs:ident : tactic => `(tactic| (
   isplitr
   · iexact HlgN
@@ -175,7 +175,7 @@ local macro "warn_pre" s:ident Hs:ident : tactic => `(tactic| (
     isplitr
     · ipureintro; exact ⟨rfl, Hipn⟩
     iexists rq
-    iexact Hirr
+    iframe Hirr Hufw
   isplitl [HPw]
   · iexact HPw
   iexact Hdw))
@@ -376,7 +376,7 @@ theorem apply.uberApplier.dispatch.wp_admin
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
   iunfold apply.irrWrapperIs at Hw'
-  icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hskip, %Hutf8⟩
+  icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
   ihave #Hirr' := Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,

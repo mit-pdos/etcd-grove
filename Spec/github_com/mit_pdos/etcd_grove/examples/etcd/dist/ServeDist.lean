@@ -55,7 +55,8 @@ false in `deployment`'s configuration).
 **With auth off the table's KV entries are defined** (stage B′, 2026-11-28, `S2Interim.lean`'s `etcdSvc`: the
 view specs `etcd*SpecV Γ.kv`, flagged `nr`). Serving them claims, of a real auth-off member, that its KV
 handlers through etcd's unary chain meet the view specs and never return a refusal (`grpcRunNRMd`): the auth
-store stays disabled (no proof can call the Auth service of an auth-off view: its entries are `etcdSvcRest`'s),
+store stays disabled (no proof can call the Auth service of an auth-off view: it has no entry, since #84 part 2
+W (c), 2026-12-05; until then its entries were `etcdSvcRest`'s, with no law),
 and the member is a voter for its whole life (`NewServer`'s `bootCfgFresh`: a member of a new cluster's initial
 membership; etcd has no voter-to-learner change). The axiom's docstring has the argument, `notes/etcdsvc-b.md`
 the details. The statement's text is unchanged.

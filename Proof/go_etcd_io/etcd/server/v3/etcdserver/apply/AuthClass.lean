@@ -693,6 +693,16 @@ theorem watchClass_on (γa : auth.AuthNames) (info : go_etcd_io.etcd.server.v3.a
   iframe #
   ipureintro; exact Hp
 
+end defs
+
+section defsG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-! (#84 W(c), 2026-12-04: the definitions below read only the global ghost state, so they are
+declared over `GooseGlobalGS`, as `mvccImage` (S2), for the watch stream's content in a service
+table; meaning unchanged; under `[HeapGS]` the instance is `hG.goose_globalGS`.) -/
+
 /-- **The class result no older than the index `n`** (G2, 2026-10-30; `classRes` at a reader's
 lower bound): in the mode `on γa`, each permission of `perms` granted by a state recorded at an index
 at least `n`; nothing otherwise. -/
@@ -707,6 +717,24 @@ instance classResFrom_persistent (M : auth.AuthMode) (n : Nat)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (perms : List Perm3) :
     Persistent (classResFrom (GF := GF) M n info perms) := by
   unfold classResFrom; cases M <;> infer_instance
+
+/-- **The class of a watch create request no older than the index `n`** (G2; `watchClass` at the
+client's bound, as `rangeClassFrom` is `rangeClass`'s). -/
+def watchClassFrom (M : auth.AuthMode) (n : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
+    (key rangeEnd : GoString) : IProp GF :=
+  classResFrom M n info (watchPerms key rangeEnd)
+
+instance watchClassFrom_persistent (M : auth.AuthMode) (n : Nat)
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString) :
+    Persistent (watchClassFrom (GF := GF) M n info key rangeEnd) := by
+  unfold watchClassFrom; infer_instance
+
+end defsG
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 
 /-- At the bound `0` the class result no older than it is the class result. -/
 theorem classResFrom_zero (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
@@ -723,17 +751,6 @@ theorem classResFrom_zero (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.
     ipureintro; exact ⟨Nat.zero_le _, Hp⟩
   | off => iintro -; unfold classResFrom; itrivial
   | any => iintro -; unfold classResFrom; itrivial
-
-/-- **The class of a watch create request no older than the index `n`** (G2; `watchClass` at the
-client's bound, as `rangeClassFrom` is `rangeClass`'s). -/
-def watchClassFrom (M : auth.AuthMode) (n : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (key rangeEnd : GoString) : IProp GF :=
-  classResFrom M n info (watchPerms key rangeEnd)
-
-instance watchClassFrom_persistent (M : auth.AuthMode) (n : Nat)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString) :
-    Persistent (watchClassFrom (GF := GF) M n info key rangeEnd) := by
-  unfold watchClassFrom; infer_instance
 
 /-- At the bound `0` the class no older than it is the class. -/
 theorem watchClassFrom_zero (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
