@@ -1,10 +1,11 @@
 /-
 **The admin replies, frozen** (#81 route R-W, D8/D9; F1's fix): an admin request's reply (`*pb.Auth*Response`,
-the eleven the apply layer admits, `adminKindOk`) is complete when the backend returns it
+the eleven the apply layer admits, `adminKindOk`, and `AuthStatus`'s, which `dispatch` admits by `rqOk`) is
+complete when the backend returns it
 (`resp.Header = a.newHeader()`, `apply/backend.go`; nothing writes it later: the v3rpc auth handlers do
 not `fill` it), so the backend freezes it: its `Header` and the header's five fields read-only, both
-levels' hidden cells in protobuf's invariant (`pbMsg`), unknown fields nil. `adminRespRo` is that
-frozen reply (`roC` of its type's `PbTypeC`) without an error; what `dispatch`'s deferred
+levels' hidden cells in protobuf's invariant (`pbMsg`), unknown fields nil. `adminRespRo` (`Chain.lean`)
+is that frozen reply (`roC` of its type's `PbTypeC`) without an error; what `dispatch`'s deferred
 `proto.Size` lends (`txn.sizeOk_roC`, no trust).
 -/
 module
@@ -22,6 +23,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthUserRevokeRoleResp
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleDeleteResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthRoleRevokePermissionResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthenticateResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
 
 @[expose] public section
 
@@ -33,23 +35,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
-
-section defs
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-
-/-- **An admin reply `resp` of the type `I`, frozen, unless the request failed** (`err ≠ nil`): its
-`roC` at some content (#81 R-W D8/D9, ledger 2026-12-05). -/
-def apply.adminRespRo (I : PbTypeC GF) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil⌝ ∨ ∃ c : I.data.C, I.data.roC resp c)
-
-instance apply.adminRespRo_persistent (I : PbTypeC GF) (resp : Loc) (err : GoInterface) :
-    Persistent (apply.adminRespRo I resp err) := by
-  unfold apply.adminRespRo; infer_instance
-
-end defs
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -303,6 +288,27 @@ theorem apply.authenticateResp_roC (r h : Loc) (hc : HdrC) (t : GoString) :
   · ipureintro; exact hn
   isplitr
   · iexists h; iframe HH HT; simp only [optHdr]; iexact Hh
+  iframe Hp; ipureintro; exact ufWire_nil _
+
+open Iris.ProofMode in
+/-- **A `*AuthStatusResponse` whose `Header` (frozen) is a frozen header and whose `Enabled` and
+`AuthRevision` are frozen, frozen** (`roC`, no unknown fields; #81 R-W D9 extended to `AuthStatus`: the
+backend's `AuthStatus` reply). -/
+theorem apply.authStatusResp_roC (r h : Loc) (hc : HdrC) (en : Bool) (rev : w64) :
+    (⌜r ≠ null⌝ ∗ r.[etcdserverpb.AuthStatusResponse, go!"Header"] ↦□ h ∗ hdrRoC h hc ∗
+      r.[etcdserverpb.AuthStatusResponse, go!"Enabled"] ↦□ en ∗
+      r.[etcdserverpb.AuthStatusResponse, go!"AuthRevision"] ↦□ rev ∗
+      pbMsg etcdserverpb.AuthStatusResponse r [] : IProp GF) ⊢
+      ∃ c, (pbAuthStatusRespC (GF := GF)).data.roC r c := by
+  iintro ⟨%hn, #HH, #Hh, #HE, #HR, #Hp⟩
+  iexists ⟨some hc, en, rev, []⟩
+  rw [pbAuthStatusRespC_roC]
+  iunfold authStatusRespRoC
+  iunfold authStatusRespSubs
+  isplitr
+  · ipureintro; exact hn
+  isplitr
+  · iexists h; iframe HH HE HR; simp only [optHdr]; iexact Hh
   iframe Hp; ipureintro; exact ufWire_nil _
 
 end lemmas

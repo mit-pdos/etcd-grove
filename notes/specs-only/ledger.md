@@ -16689,7 +16689,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7429556514 (R-W, D1-D11 as one family), 7431743772 (D5'/D6' server-only witness
   definitions), 2026-12-05.
 
-## 2026-12-05 — R-W D10 + F6: the `Authenticate` reply frozen by the backend (`apply.authnOut`, `authnAnsM`, `EtcdServer.Authenticate.spec`, `pbAuthenticateResponse.send`, `authenticateRespSendU`) (#81 route R-W, helper s8r8 of grpc lead 9; decided, coordinator-E #81 7429556514 (D10, F6); the reach to `pbAuthenticateResponseT_reg` NOT yet decided, see the last bullets)
+## 2026-12-05 — R-W D10 + F6: the `Authenticate` reply frozen by the backend (`apply.authnOut`, `authnAnsM`, `EtcdServer.Authenticate.spec`, `pbAuthenticateResponse.send`, `authenticateRespSendU`) (#81 route R-W, helper s8r8 of grpc lead 9; decided, coordinator-E #81 7429556514 (D10, F6), 7434352830 (the reach to `pbAuthenticateResponseT_reg`))
 
 - **Spec.** Definitions: `apply.authnOut` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/AuthStepsX.lean`: the post of the
   proved `applierV3backend.Authenticate.specX`; in `apply.AdminReq.result`'s `.authenticate` arm, `AdminChain.lean`, so in
@@ -16756,4 +16756,51 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   fields and writes only the hidden cells, protobuf's invariant's). Same shape as the already registered frozen reply
   models (`pbRangeResponseT`'s `rangeRespMsg`).
 - **Decision.** D10 and F6: OK, coordinator-E #81 7429556514 (R-W, D1-D11 as one family; F6 by name). The reach to
-  `pbAuthenticateResponseT_reg`: pending (coordinator-E).
+  `pbAuthenticateResponseT_reg` (the change of the trusted registered `pbAuthenticateResponse.send`): OK, coordinator-E
+  #81 7434352830, 2026-12-05, with a fresh non-author axiom review of the new `send`/`recv` pair required before landing
+  (run by the grpc track's lead).
+
+## 2026-12-05 — R-W D9 extended to `AuthStatus`: its reply frozen by the backend (`apply.applierV3backend.AuthStatus.spec`, `apply.applierTriples`, `apply.dispatchAnswer`) (#81 route R-W, helper s8r9 of grpc lead 10; decided, coordinator-E #81 7434352830)
+
+- **Spec.** The post of the proved `apply.applierV3backend.AuthStatus.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__AuthStatus.lean`); `apply.applierTriples`
+  (`apply/Chain.lean`), its `AuthStatus` triple's post (the chain's triple, which `dispatch` takes through `applierSpec`
+  and every wrapper's proof passes on: `newApplierV3Backend`, `newAuthApplierV3`, `newQuotaApplierV3`,
+  `newApplierV3Capped`, `newApplierV3Corrupt`); `apply.dispatchAnswer` (`apply/InvUber.lean`), a new arm `.authStatus`
+  (before: `| _ => True`). Moved, text unchanged: `apply.adminRespRo` and its `Persistent` instance, from
+  `apply/AdminReplyRo.lean` down to `apply/Chain.lean` (the chain's triple names it). New: `apply.authStatusResp_roC`
+  (`AdminReplyRo.lean`). SpecPlan: no counterpart (the specs-only plan does not model protobuf's hidden cells).
+- **Defect.** F1 (`notes/axiom-review/warn-request-size-frame.md`): `AuthStatus` is the twelfth kind `dispatch` admits
+  (`rqOk`, read-only), and its deferred `WarnOfExpensiveRequest` sizes the reply (`proto.Size`), writing its and its
+  header's `sizeCache`/`state`; the reply reached `dispatch` with nothing (the triple's post named no reply,
+  `dispatchAnswer`'s `| _ => True`), so no `Size` triple of it can be lent to the true Warn spec (s8r8's survey,
+  `WARN-PLAN.txt` §2).
+- **Evidence.** Go (etcd pin): `apply/backend.go:151-155` (`AuthStatus` returns `&pb.AuthStatusResponse{Header:
+  a.newHeader(), Enabled: enabled, AuthRevision: authRevision}, nil`, a fresh literal, complete when returned; every
+  wrapper applier promotes the backend's method); `v3_server.go:862-868` (`EtcdServer.AuthStatus` returns the reply of
+  `raftRequest` as it is) and `api/v3rpc/auth.go:51-57` (`AuthServer.AuthStatus` returns it, no `fill`): nothing writes
+  the reply after the backend. `PbCodecOk pbAuthStatusRespC` is proved (`PbAuthStatusResponseCodecOk.lean`), so
+  `proto.SizePb` sizes the frozen reply (`txn.sizeOk_roC`), no new trust.
+- **Change.**
+  - `apply.applierV3backend.AuthStatus.spec`, post: before `applyTok E ∗ kvOwn E log ∗ applyErrIs err`; after
+    `applyTok E ∗ kvOwn E log ∗ applyErrIs err ∗ ⌜err = GoInterface.nil → resp ≠ null⌝ ∗ apply.adminRespRo
+    EtcdPb.pbAuthStatusRespC resp err` (the reply frozen: `Header`, `Enabled`, `AuthRevision` `↦□`, the header's five
+    fields `↦□`, both levels' `pbMsg`, unknown fields nil). The proof persists the header (`newHdr_freeze`, from
+    `newHeader`'s post, D3), runs `pbMsg_alloc` on the reply (`adminResp_pbMsg`) and persists its three fields
+    (`authStatusResp_roC`).
+  - `apply.applierTriples E c ai`, the `AuthStatus` triple's post: before `applyTok E ∗ kvOwn E log ∗ chainRes c (.ok
+    ai) info ∗ applyErrIs err`; after `applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err ∗ ⌜err =
+    GoInterface.nil → resp ≠ null⌝ ∗ adminRespRo EtcdPb.pbAuthStatusRespC resp err`.
+  - `apply.dispatchAnswer`, new arm (before: `| _ => True`): `| .authStatus => ∃ r, ⌜resp = interface.mkOk (*
+    AuthStatusResponse) #r ∧ (err = nil → r ≠ null)⌝ ∗ adminRespRo pbAuthStatusRespC r err`, the form of the other
+    eleven admin arms (D8/D9).
+  Stronger posts and answers (more persistent knowledge); weaker only in the triple's caller no longer free to frame
+  the reply's hidden cells, which no proof used (the reply is not owned by anyone after the backend).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s8r6/py/reach4.py`; output
+  `/shared/tmp/zeldovich-proving-3/grpc/s8r9/reach-final.txt`): `applierTriples` and `dispatchAnswer` reach the seven
+  axioms of the correction entry above (`EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof` through `srvUberOn`; `EtcdServer.monitorClusterVersions.wp_proof`,
+  `EtcdServer.monitorStorageVersion.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_noRefusal` through the
+  wait registry's `resultΨ`), in their preconditions, with the polarities stated there; the backend spec's post reaches
+  no axiom. No new axiom reached.
+- **Decision.** OK: coordinator-E, #81 7434352830 ((b): D9 extends to `AuthStatus`, the twelfth admitted kind), 2026-12-05.

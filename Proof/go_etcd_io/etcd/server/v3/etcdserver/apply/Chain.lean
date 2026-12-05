@@ -64,6 +64,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvCompact
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAuthStatusResponse
 
 @[expose] public section
 
@@ -686,6 +687,24 @@ theorem grantOutOk_nonGrant (c : Chain) (rq : IRRModel) (v3 : Bool) (T : List w6
 theorem grantOutOk_noV3 (c : Chain) (rq : IRRModel) (T : List w64) (o : Outcome) :
     grantOutOk c rq false T o :=
   fun _ h => absurd h Bool.false_ne_true
+
+section replyRo
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **An admin reply `resp` of the type `I`, frozen, unless the request failed** (`err ≠ nil`): its
+`roC` at some content (#81 R-W D8/D9, ledger 2026-12-05; here since D9's extension to `AuthStatus`,
+whose triple in `applierTriples` names it). -/
+def adminRespRo (I : PbTypeC GF) (resp : Loc) (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil⌝ ∨ ∃ c : I.data.C, I.data.roC resp c)
+
+instance adminRespRo_persistent (I : PbTypeC GF) (resp : Loc) (err : GoInterface) :
+    Persistent (adminRespRo I resp err) := by
+  unfold adminRespRo; infer_instance
+
+end replyRo
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -2355,7 +2374,9 @@ def applierTriples (E : AEnv GF) (c : Chain) (ai : GoInterfaceOk) : IProp GF :=
       {{ applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info }}
         (App (Val #(methods ai.ty go!"AuthStatus" ai.v)) (Val #()))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-          applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err }}) ∗
+          applyTok E ∗ kvOwn E log ∗ chainRes c (.ok ai) info ∗ applyErrIs err ∗
+          ⌜err = GoInterface.nil → resp ≠ null⌝ ∗
+          adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) resp err }}) ∗
     □ (∀ (m : GoString) (r : Loc) (v3 : Bool) (log : mvcc.Log) (Pre Q Post : IProp GF)
         (cr : ClusterReq) (rs : RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
       ⌜m ∈ clusterMethods⌝ -∗

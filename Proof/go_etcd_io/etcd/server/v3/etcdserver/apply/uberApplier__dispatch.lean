@@ -941,13 +941,14 @@ theorem apply.uberApplier.dispatch.wp_proof
       · rfl
     have hk : dispatchKind rq = .authStatus := by simp [dispatchKind, zClusterVersionSet, zClusterMemberAttrSet, zDowngradeInfoSet, zDowngradeVersionTest, zRange, zPut, zDeleteRange, zTxn, zCompaction, zLeaseGrant, zLeaseRevoke, zLeaseCheckpoint, zAlarm, zAuthenticate, zAuthEnable, zAuthDisable, hs]
     ihave ⟨Hkv, Hrt, HPre⟩ := apply.kvOwnPre_kvOwn true E log Pre Q Post $$ Hkv
-    wp_apply HStatus $$ %log %info [Htt Hkv Hres] as %resp %err ⟨Htt, Hkv, Hres, #HeI⟩
+    wp_apply HStatus $$ %log %info [Htt Hkv Hres] as %resp %err ⟨Htt, Hkv, Hres, #HeI, %Hrn, #Hro⟩
     · iframe
     join_ar
     ihave HPP : iprop(Post ∨ (Pre ∗ ⌜True⌝)) $$ [HPre]
     · iright; iframe HPre
     fin_same
-    itrivial
+    -- the reply frozen by the backend (#81 R-W D9 extended to `AuthStatus`)
+    iexists resp; iframe Hro; ipureintro; exact ⟨rfl, Hrn⟩
   have zAuthStatus : rq.authStatus = false := nAS.1 (by simpa using Hif)
   wp_if_destruct
   · -- AuthUserAdd (D22, 2026-10-23: not admitted, `rqOk`)
