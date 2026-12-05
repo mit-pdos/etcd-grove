@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.Compare).PbModelUnmarshal(b)` (#37 S4.3, by the S4.1 recipe; `proto.Unmarshal`): on an owned message in
 any state (`cmpAny`), resets it (`*m = Compare{}`) and decodes `b` into it: the decoded content
-(`cmpDecodeC bs`), owned (`cmpOwnC`), or a parse error, the message then owned in some state.
+(`cmpDecodeC bs`), decoded (`cmpDecC`: owned, its empty `bytes` fields nil), or a parse error, the message then owned in some state.
 Lean-first.
 -/
 module
@@ -35,7 +35,7 @@ abbrev Compare.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           cmpAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ cmpOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ cmpDecC l c }}
 
 end spec
 

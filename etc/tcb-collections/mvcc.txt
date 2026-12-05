@@ -12,3 +12,4 @@ axiom proto.Unmarshal.wp_proof
 axiom strings.ToLower.wp_proof
 opaque mvcc.kvEncode
 opaque mvcc.viewFk
+opaque prometheus.vecLabels
