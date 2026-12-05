@@ -77,20 +77,15 @@ def srvFilesLent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt Ro
   `settled → open0` also steps `.restart false false → .restart false true`.
 - **`walFilesH`** is defined in `RestartWalProbeLent.lean`. It moves to `InvCrashImage.lean` with point 1.
 
-## Plan for point 1: gap 3(a) (etcd-grove-03, #50 7435042343)
+## Plan for point 1: gap 3(a) (#50 7435042343, corrected by 7435121153/7435131565)
 
-- **The reachable case.** A crash after an earlier generation's purge may cut any prefix `k ≤ d.pur`
-  (`wal/Crash.lean:1083`, `walDiskAt_crash_keep`). So `walFilesRT`'s `cut = 0` cannot be re-established at `L'`.
-- **The decision.**
-  - Point 1's reshaped `walFilesK` drops `cut = 0` and carries `walPurBound : d.pur ≤ snapPos Hs`.
-  - `bootstrap`'s reads become cut-insensitive, through a WAL lemma that worker-b57933be writes: for every
-    `k ≤ snapPos Hs`, the read of `Hs` from `k` is `σ`.
-  - The graceful restart stays as it is (`walFilesAt` keeps `cut = 0`).
-- **Still to check.** Is `pur ≤ unl ≤ snapPos` an invariant across generations, or only at the moment of the
-  purge?
+- **The fact is `⌜d.pur = 0⌝`, not `walPurBound`.** worker-b57933be found that the server never purges a WAL file:
+  `MaxWALFiles ↦□ 0` is in `srvMonitorsOff`, so `pur = 0` holds in every generation and a crash's cut is forced
+  to 0.
+- **Point 1's `walFilesK`** (the server's rows only, never the generic WAL) carries `⌜d.pur = 0⌝` and the synced
+  mark's slot.
+- **No read-invariance lemma is needed.** `bootstrap`'s reads do not change. The graceful restart also stays as
+  it is (`walFilesAt`, `cut = 0`).
 - **What phase 1 shows.** The carrier does not mention the rows' contents. The first consumer's lens
-  (`walRowAt`) asks only for `walDiskAtI a.dir iw d` and `d.H ≠ []`, not for `d.cut`. So dropping `cut = 0` from
-  `walFilesK` changes neither `srvFilesLent` nor `wal.Exist.wp_filesLent`; only the instance's proof of
-  `walRowAt` must get `d.H ≠ []` without `cut = 0`. `walFilesFactsC_not_blank` reads it off the history, and
-  `cut` is only an offset into that history. The callees that do read from the cut (`Open`, `ReadAll`) are where
-  the cut-insensitive lemma enters.
+  (`walRowAt`) asks only for `walDiskAtI a.dir iw d` and `d.H ≠ []`. So point 1's `walFilesK` changes neither
+  `srvFilesLent` nor `wal.Exist.wp_filesLent`.
