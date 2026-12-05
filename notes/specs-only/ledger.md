@@ -16344,6 +16344,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
   last value read (`metaReaderAny_view`, proof-internal).
 - **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.
+
+## 2026-12-05 — `applierV3backend.newHeader.spec`'s post gains the header's `pbMsg` (R-W D3, F1's fix; #81 s8r2)
+
+- **Spec** (proved, `Spec/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__newHeader.lean`). Callers: the
+  backend applier's methods that set `resp.Header = a.newHeader()` (the admin and auth methods, `Authenticate`,
+  `LeaseGrant`, `LeaseRevoke`, `LeaseCheckpoint`, `AuthStatus`, `AuthSteps`). No axiom names it. SpecPlan: no counterpart.
+- **Defect.** Too weak a post for F1's fix: `newHeader` returns a fresh `&pb.ResponseHeader{…}` literal, but its post
+  keeps only the four ids (`apply.hdrFields h`) and `Revision`, dropping the literal's `state`, `sizeCache` and
+  `unknownFields` cells. Without them no reply carrying this header can lend `proto.Size` what it writes
+  (`txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`'s new `sizeOk`, coordinator-E #81 7430111726): neither the
+  lent view (`hdrLent`) nor the frozen one (`hdrRoC`) can be built.
+- **Evidence.** `apply/apply.go`'s `newHeader` (a composite literal, `unknownFields` nil);
+  `notes/axiom-review/warn-request-size-frame.md` (F1, the Authenticate and lease rows); PRODUCERS.md §3 D3.
+- **Change.** The post gains `∗ pbMsg etcdserverpb.ResponseHeader h []` (the literal's hidden cells in protobuf's
+  invariant, allocated by `pbMsg_alloc`; unknown fields nil, `ufWire_nil`), as its last conjunct. A stronger post of a
+  proved spec: no caller loses anything (the callers' patterns end in `-`, but `LeaseGrant`'s and `LeaseRevoke`'s, which
+  drop it explicitly until D7 uses it). **Placement differs from D3's text** (which put it inside `apply.hdrFields`):
+  `hdrFields` is also `txn.respHdrOwn`'s body (named by the trusted `proto.Size.spec`) and is unfolded at 13 sites;
+  the witness is the header's, not the ids', and its consumers (`hdrLent`, `hdrRoC`) hold it beside the ids. Same
+  meaning for `newHeader`'s callers; `hdrFields` and `respHdrOwn` unchanged (so no axiom's meaning changes here).
+- **Decision.** Within D1-D11 (coordinator-E #81 7429556514); the placement is a proof-internal choice, reported to the lead.
 ## 2026-12-05 — the encoding/json model's `Encoder.Encode` is stuck with HTML escaping off (#85, CX4; worker-b57933be)
 
 - **Spec** (trusted text: the model `models/encoding/json/v2_stream.go`, `Encoder.Encode` and the `Encoder`'s doc
@@ -16427,6 +16448,89 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #85 7429684748, 2026-12-05, in this form (the pool built in the `Start` wrappers,
   not at `memberBuilt*_split`).
 
+## 2026-12-05 — `server.ServerStream.spec` takes the stream model's received message, not `stringValueSend` (#81 S-B for StringValue, helper s8v of grpc lead 8; decided, coordinator-E #81 7430971738)
+
+- **Spec.** `server.ServerStream.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/grpcdriver/server__ServerStream.lean`),
+  the driver's `ServerStream` method. SpecPlan: no counterpart.
+- **Defect.** Its precondition names the first request as `stringValueSend r v`, the sender form `wrapperspb.String`
+  returns (its unknown fields `= slice.nil`), not as what the stream model gives a handler, `strmMsg.recv r v`. The two
+  agree only by the old model's text (`pbStringValueS.recv := stringValueSend`), so `serverStream_methodOk` had to unfold
+  the model; the restated stream model (`pbStringValueSU`, the switch's M1) receives an owned message whose unknown fields
+  are a slice holding `[]`, which does not give `stringValueSend` (SWITCH §2.5(d)).
+- **Evidence.** `ServerServesStream.serverStream_methodOk` (`isimp only [strmMsg, pbStringValueS] at Hr`, the one
+  consumer left unfolding a StringValue model after S-B); `stringValueSendU_fields` (`StringValueReplyCodec.lean`) is
+  the strongest reader view of the restated `recv`. The method's code reads only the request's `Value`
+  (`grpcdriver.go`: `m.Value`), which the view gives.
+- **Change.** The precondition's `stringValueSend r v` becomes `(strmMsg (GF := GF)).recv r v`; the proof reads it
+  through `pbStringValueS_recv_view` (`StringValueIface.lean`, proved again for the restated model in
+  `StringValueIfaceU.lean`), and `serverStream_methodOk` passes the handler's `recv` through unchanged. Weaker
+  precondition for no caller other than that glue (the method's one caller); no other statement changes.
+- **Decision.** OK: coordinator-E, #81 7430971738, 2026-12-05.
+
+## 2026-12-05 — `EtcdServer.leaseTimeToLive.spec` (trusted): the reply's and its header's unknown fields owned at their schemas (#81 R-W T2, helper s9l of grpc lead 9; decided, coordinator-E #81 7431743772)
+
+- **Spec.** The trust-boundary `EtcdServer.leaseTimeToLive.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`,
+  `axiom EtcdServer.leaseTimeToLive.wp_proof`; collections `server.txt`, `v3rpc.txt` and every collection reaching the
+  lease handlers). SpecPlan: `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`, not
+  changed (it states no unknown fields).
+- **Defect.** Too weak for the producer of the restated reply: its success arm owns the struct cells (`resp ↦ w`,
+  `w.Header' ↦ hv`), which hold the unknown fields' slice headers, but nothing of their bytes, so the gRPC handler cannot
+  freeze the reply (`leaseTTLRespMsgU_of_lit` takes `v.unknownFields' ↦*{du} uf` with `ufWire leaseTTLRespSchema uf`; the
+  header's `hdrRoC` its `pbMsg` and `ufWire respHeaderSchema`). PRODUCERS (helper s8a) §3 T2, F4.
+- **Evidence.** The Go paths (fork `server/etcdserver/v3_server.go:637-696`): the leader returns a literal (both levels'
+  unknown fields `nil`); a follower returns the sub-message `proto.Unmarshal` decoded into a fresh
+  `LeaseInternalResponse` (`leasehttp/http.go:269-270`), whose unknown fields protobuf-go v1.36.12 appends, copied, record
+  by record, each with a minimal tag and a `ConsumeFieldValue`-accepted value, routed only when undeclared or of a wrong
+  wire type (`internal/impl/decode.go:218-230`). Review: `notes/axiom-review/leasettl-uf.md` (helper s9t2; verdict
+  survives, no attack, Go test `notes/axiom-review/leasettl-uf-gotest/`).
+- **Change (before → after).** Success arm: `(∃ hv, w.Header' ↦ hv) ∗` → `(∃ hv, w.Header' ↦ hv ∗ ∃ uh : List w8,
+  hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗ (∃ u : List w8, w.unknownFields' ↦* u ∗
+  ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗`; the rest verbatim; a docstring paragraph; the axiom file's header no longer
+  says "nothing is claimed of the response". A stronger claim (more given): `etc/tcb-baseline.txt` unchanged (same
+  name); every collection resting on the axiom now rests on the stronger text.
+- **Decision.** OK: coordinator-E, #81 7431743772, 2026-12-04 (the text of `/shared/tmp/zeldovich-proving-3/grpc/s9t2/T2.md`
+  §3, landing with D11, with the axiom file's header updated).
+
+## 2026-12-05 — the lease-read answers keep what the reply's freeze needs (#81 R-W D11, helper s9l of grpc lead 9; family decided, coordinator-E #81 7429556514)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.LeaseTimeToLive.spec`
+  (`Spec/…/etcdserver/EtcdServer__LeaseTimeToLive.lean`), `EtcdServer.newHeader.spec` (`Spec/…/etcdserver/EtcdServer__newHeader.lean`,
+  its only caller `EtcdServer.LeaseLeases`); `srvHeaderAt`, `leasesListIs`, `leasesRespIs` (`Proof/…/etcdserver/LeaseRead.lean`;
+  in `EtcdServer.LeaseLeases.spec`); `v3rpc.ttlAns`, `v3rpc.leaseHdrDone`, `v3rpc.leaseTTLOut`, `v3rpc.leasesHdrDone`,
+  `v3rpc.leaseLeasesOut` (`Proof/…/api/v3rpc/InvLeaseRead.lean`; in `lessorTTLOk`/`lessorLeasesOk` and the posts of
+  `LeaseServer.LeaseTimeToLive.spec`/`LeaseLeases.spec`). Spec texts unchanged except the first two. SpecPlan: no
+  counterpart of the definitions (its lease specs are over opaque predicates).
+- **Defect.** Too weak for the producers of the restated replies (PRODUCERS §3 D11): the answers forget the reply's and
+  the `LeaseStatus`es' unknown fields, `LeaseTimeToLive`'s keys (dropped without `Keys`, and by `ttlAns`/`leaseTTLOut` always),
+  and the header's runtime cells (`leaseHdrDone`: "state, sizeCache, unknownFields are not kept"); `leaseTTLRespMsgU_of_lit`
+  and `leaseLeasesRespMsgU_of_lit` need all of them.
+- **Evidence.** Go: the leader's `LeaseTimeToLiveResponse` literal and the handler's not-found literal
+  (`api/v3rpc/lease.go:68-72`), `newHeader()`'s `&pb.ResponseHeader{…}` (`v3_server.go:759-766`), `LeaseLeases`'
+  `&pb.LeaseStatus{ID: …}` and response literals (`:778,781`): unknown fields `nil`; the forwarded TTL reply: T2's. No code
+  writes the replies' unknown fields or keys between their allocation and the handler's return (PRODUCERS F5), and no
+  protobuf call (`Size`) touches the header's runtime cells before the handler's `fill` (the lease reads cross no `Warn*`).
+- **Change (before → after).**
+  - `EtcdServer.LeaseTimeToLive.spec`, success arm: `(∃ hv, w.Header' ↦ hv) ∗ □ (…) ∗ (if v.Keys' then iprop(∃ kbs ks,
+    w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗ leaseCheckFrom … (… ks …)) else iprop(True))` → `(∃ hv,
+    w.Header' ↦ hv ∗ ∃ uh, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗ (∃ u, w.unknownFields' ↦* u ∗
+    ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗ □ (…) ∗ (∃ kbs ks, w.Keys' ↦* kbs ∗ ([∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗
+    (if v.Keys' then leaseCheckFrom … (… ks …) else iprop(True)))` (stronger: the keys owned on both arms, the same verdict).
+  - `v3rpc.ttlAns`, success arm: the same header, reply and keys conjuncts (`∃ kbs ks, w.Keys' ↦* kbs ∗ [∗list] kb;k ∈
+    kbs;ks, kb ↦* k`, no verdict on them, as before).
+  - `v3rpc.leaseHdrDone h cid mid`: `hdrFilled h cid mid ∗ ∃ dq r, Revision ↦{dq} r` → `… ∗ ∃ dq r, Revision ↦{dq} r ∗
+    ∃ u, pbMsg etcdserverpb.ResponseHeader h u ∗ ⌜ufWire EtcdPb.respHeaderSchema u⌝` (the runtime cells allocated into
+    protobuf's invariant by the handler, where it splits the header for `fill`).
+  - `v3rpc.leaseTTLOut`, success arm: after `leaseHdrDone w.Header' cid mid`, `(∃ u, w.unknownFields' ↦* u ∗
+    ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗ (∃ kbs ks, w.Keys' ↦* kbs ∗ [∗list] kb;k ∈ kbs;ks, kb ↦* k) ∗` inserted.
+  - `v3rpc.leasesHdrDone E h cid mid`: `… ∗ ⌜log ≠ [] ∧ …⌝` → `… ∗ ⌜log ≠ [] ∧ …⌝ ∗ pbMsg etcdserverpb.ResponseHeader h []`.
+  - `v3rpc.leaseLeasesOut`, success arm: `… ∗ leaseCheckFrom …` → `… ∗ leaseCheckFrom … ∗ ⌜w.unknownFields' = slice.nil⌝`.
+  - `srvHeaderAt` and `EtcdServer.newHeader.spec`'s post: the pure part gains `∧ v.unknownFields' = slice.nil`.
+  - `leasesListIs`: each element's pure part `⌜ids[k]? = some id ∧ st.ID' = id⌝` → `⌜… ∧ st.unknownFields' = slice.nil⌝`;
+    `leasesRespIs`: `∃ v, resp ↦ v ∗ srvHeaderAt … ∗ leasesListIs v ids` → `… ∗ ⌜v.unknownFields' = slice.nil⌝`.
+  - `v3rpc.hdrW`/`hdrFilled` (D4): unchanged; the header's witness frames around `fill` inside the lease answers.
+  Every change gives more; no axiom's statement reaches a changed definition (only T2's own text changes).
+- **Decision.** The D1-D11 family: coordinator-E, #81 7429556514 (a ledger entry before each edit; for the KV views,
+  7431743772: server-only witnesses rather than client-shared views; these are server-only).
 ## 2026-12-05 — `NewPeerHandler_dist.spec` lends each request the goroutine's token and takes the routes' constructors' resources; `PeerServe_dist.specG` likewise (#85 S2, h32; decided, coordinator-E #85 7429507165; the `httpmuxgo121` premise deferred, #85 7430678351 pending)
 
 - **Spec.** `etcd_dist.NewPeerHandler_dist.spec` (`Spec/.../examples/etcd/dist/NewPeerHandlerDist.lean`, the statement
@@ -16454,3 +16558,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   initial-state assumption, held for Upamanyu). It is left out (a marked one-line slot in the statement) until then.
 - **Decision.** OK: coordinator-E, #85 7429507165 ("S2: OK to the text"), 2026-12-05; the GODEBUG premise's deferral
   asked at #85 7430678351 (pending).
+
+## 2026-12-05 — `endpoint.RequiresCredentials.spec` claims a result for every endpoint, which `url.Parse`'s spec cannot give (rc-noax; decided, coordinator-E #50 7431549156)
+
+- **Spec.** `endpoint.RequiresCredentials.spec` (`Spec/go_etcd_io/etcd/client/v3/internal/endpoint/RequiresCredentials.lean`),
+  a trust-boundary axiom until this branch; its one caller is `Client.credentialsForEndpoint.wp_proof`, which holds
+  `⌜plainEndpoint ep⌝`. SpecPlan: no counterpart.
+- **Defect.** Unprovable as stated over the trust base: the post's first conjunct (`r = 0 ∨ r = 1 ∨ r = 2` for every `ep`)
+  needs `translateEndpoint`'s `strings.Contains(ep, "://")` branch, which calls `url.Parse(ep)`, and `url.Parse.spec`
+  (`Spec/net/url/Parse.lean`) takes `parseOk raw`, which excludes IP-literal hosts and `http`/`https` hosts of two
+  colons or more (`Proof/net/url/ParseDefs.lean`): for `ep = "http://[::1]:2379"` no spec covers the call. True of Go
+  (`url.Parse` returns, `schemeToCredsRequirement` returns one of the three), but no caller uses the conjunct.
+- **Evidence.** `RequiresCredentials` and `translateEndpoint` (`client/v3/internal/endpoint/endpoint.go`);
+  `Client__credentialsForEndpoint.lean` uses only the second conjunct, under `plainEndpoint ep`.
+- **Change (before → after).** `{{ isPkgInit endpoint }} RequiresCredentials ep {{ (r : w64), RET #r; ⌜r = W64 0 ∨ r =
+  W64 1 ∨ r = W64 2⌝ ∗ ⌜plainEndpoint ep → r = W64 2⌝ }}` → `{{ isPkgInit endpoint ∗ ⌜plainEndpoint ep⌝ }}
+  RequiresCredentials ep {{ RET #(W64 2); True }}` (a stronger precondition and a post fixed to `CredsOptional`, the
+  shape of `endpoint.Interpret.spec`); the caller passes its `plainEndpoint ep`. `RequiresCredentials` is translated
+  with its body and proved as `Interpret` is (`HasPrefix` twice, `Contains`, the last case); the axiom is retired.
+- **Decision.** OK: coordinator-E, #50 7431549156, 2026-12-05 (option A).

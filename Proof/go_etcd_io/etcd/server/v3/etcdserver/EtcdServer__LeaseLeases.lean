@@ -103,7 +103,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
       "i" ∷ i_ptr ↦ j ∗ "gi" ∷ gptr ↦ g ∗ "Hlsl" ∷ lsl ↦* ps ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len ∧ ps.length = ls.length⌝ ∗
       "Hps" ∷ [∗list] k ↦ p ∈ ps.take (sint.nat j), ∃ (st : etcdserverpb.LeaseStatus) (id : w64),
-        ⌜(ls.map Prod.snd)[k]? = some id ∧ st.ID' = id⌝ ∗ p ↦ st) $$ [i gi Hlsl]
+        ⌜(ls.map Prod.snd)[k]? = some id ∧ st.ID' = id ∧ st.unknownFields' = slice.nil⌝ ∗ p ↦ st) $$ [i gi Hlsl]
   · iexists W64 0, _, _
     iframe i gi Hlsl
     isplitl []
@@ -175,10 +175,12 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iframe
     isplitl [Hh]
     · iunfold srvHeaderAt; iexact Hh
-    iunfold leasesListIs
-    iexists ps
-    iframe
-    ipureintro; rw [List.length_map]; exact Hj.2.2
+    isplitl
+    · iunfold leasesListIs
+      iexists ps
+      iframe
+      ipureintro; rw [List.length_map]; exact Hj.2.2
+    · ipureintro; rfl
   iapply leaseCheckFrom_mono _ _ _ _ _ _ ?_
   rotate_left
   · iexact Hc

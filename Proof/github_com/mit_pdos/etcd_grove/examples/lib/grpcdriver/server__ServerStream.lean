@@ -11,6 +11,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.server__ServerStream
 public import Spec.google_golang_org.protobuf.types.known.wrapperspb.String
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -40,10 +41,8 @@ theorem server.ServerStream.wp_proof
   subst Hsi
   iunfold srvRecvTok at HRt
   icases HRt with ⟨-, #Hlb⟩
-  iunfold stringValueSend at Hr
-  iunfold stringValueSendB at Hr
-  icases Hr with ⟨%sv, Hsv, %Hsvp⟩
-  obtain ⟨hval, -, hlen⟩ := Hsvp
+  icases pbStringValueS_recv_view _ _ $$ Hr with ⟨%sv, Hsv, -, %Hsvp⟩
+  obtain ⟨hval, hlen⟩ := Hsvp
   subst hval
   icases typedPointsto_split _ _ _ $$ Hsv with Hsv
   simp only [TypedPointsto.typedPointstoDef]
@@ -77,7 +76,8 @@ theorem server.ServerStream.wp_proof
       · isplitl [HSt]
         · iexact HSt
         isplitl [Hl]
-        · iexact Hl
+        · iapply pbStringValueS_send_intro
+          iexact Hl
         iapply Hdn
         unfold ssDn
         iexists sv.Value'

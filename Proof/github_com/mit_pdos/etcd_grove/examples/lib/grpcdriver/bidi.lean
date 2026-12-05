@@ -22,6 +22,7 @@ public import Perennial.Spec.strings.HasPrefix
 public import Perennial.Proof.github_com.mit_pdos.perennial.goose.model.strings.Base
 public import Proof.context.LibKeysChain
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -161,14 +162,15 @@ theorem bidi.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG := hG))
           isplitl [HSt]
           · iexact HSt
           isplitl [Hl]
-          · iexact Hl
+          · iapply pbStringValueS_send_intro
+            iexact Hl
           isplitr
           · unfold biUp
             ipureintro
             exact List.length_take_le _ _
           ipureintro
           have := List.length_take_le 1 (v.drop (sint.nat k))
-          exact stringValueWireLen_lt (by simp only [stringValueMax]; omega)
+          exact pbStringValueS_wireLen_lt (GF := GF) (by simp only [stringValueMax]; omega)
         iintro !> %err1 ⟨-, -, Hres1⟩
         wp_auto
         split
@@ -232,9 +234,8 @@ theorem bidi.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG := hG))
                   ihave Hat := Hsp $$ %L.length %m HDn
                   iunfold biDn at Hat
                   ihave ⟨HSt, %Hlk⟩ := sendTok_upAt_lookup' γ _ L.length _ $$ HSt Hat
-                  isimp only [strmMsg, pbStringValueS, stringValueSend, stringValueSendB] at Hm
-                  icases Hm with ⟨%sv, Hsv, %Hsvp⟩
-                  obtain ⟨hval, -, -⟩ := Hsvp
+                  icases pbStringValueS_recv_view _ _ $$ Hm with ⟨%sv, Hsv, -, %Hsvp⟩
+                  obtain ⟨hval, -⟩ := Hsvp
                   icases typedPointsto_split _ _ _ $$ Hsv with Hsv
                   simp only [TypedPointsto.typedPointstoDef]
                   icases Hsv with ⟨-, HV, -, -, -⟩
@@ -399,9 +400,8 @@ theorem bidi.wp_proof (wp_randomWord : randomWord.spec (GF := GF) (hG := hG))
           ihave Hat := Hsp $$ %L.length %m HDn
           iunfold biDn at Hat
           ihave ⟨HSt, %Hlk⟩ := sendTok_upAt_lookup' γ _ L.length _ $$ HSt Hat
-          isimp only [strmMsg, pbStringValueS, stringValueSend, stringValueSendB] at Hm
-          icases Hm with ⟨%sv, Hsv, %Hsvp⟩
-          obtain ⟨hval, -, -⟩ := Hsvp
+          icases pbStringValueS_recv_view _ _ $$ Hm with ⟨%sv, Hsv, -, %Hsvp⟩
+          obtain ⟨hval, -⟩ := Hsvp
           icases typedPointsto_split _ _ _ $$ Hsv with Hsv
           simp only [TypedPointsto.typedPointstoDef]
           icases Hsv with ⟨-, HV, -, -, -⟩

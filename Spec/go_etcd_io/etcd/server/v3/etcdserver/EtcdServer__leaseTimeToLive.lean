@@ -121,7 +121,20 @@ typing makes this true of every Go error: `deadlineExceededError` is a field-les
 only value is `deadlineExceededError{}`. The model does not type interface values, and `togRPCError`
 compares the error with `context.DeadlineExceeded`, so the fact is stated. It was accepted by the
 coordinator under the user's approval of the same typing class (2026-11-23), and review was
-requested on #31. -/
+requested on #31.
+(R-W T2, 2026-12-04, #81, `notes/axiom-review/leasettl-uf.md`) The response's and its header's unknown fields are owned,
+as protobuf-go's decoder leaves them at their schemas (`w.unknownFields' ↦* u`, `ufWire EtcdPb.leaseTTLRespSchema
+u`; the header's at `EtcdPb.respHeaderSchema`), so that the gRPC handler can freeze the reply
+(`leaseTTLRespMsgU_of_lit`). On the leader both are `nil` (the literal, `v3_server.go:651`). On a follower they are
+what `proto.Unmarshal` into the fresh `LeaseInternalResponse` (`http.go:269-270`) appended
+(protobuf-go v1.36.12 `internal/impl/decode.go:226-229`): for each record whose number the level does not declare,
+or whose wire type the field's decoder refuses (`errUnknown`: `consumeInt64`, `consumeBytesSlice`,
+`consumeMessageInfo`), it appends `AppendTag` (the minimal varint of the number and wire type) and then a copy of
+the value bytes as `protowire.ConsumeFieldValue` accepted them (groups at most 10001 deep,
+`encoding/protowire/wire.go:112-156`). The copy goes into the level's own slice, `nil` in a message that
+`Reset` or `consumeMessageInfo` (`codec_field.go:183-186`) allocated. They are not claimed `nil`, because a
+leader's reply may carry any unknown fields. Nothing else keeps them: `lresp` is local to `TimeToLiveHTTP`, and
+the body buffer is copied, never aliased. -/
 abbrev EtcdServer.leaseTimeToLive.spec : Prop :=
   leasePeersOk →
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
@@ -136,7 +149,10 @@ abbrev EtcdServer.leaseTimeToLive.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok lease.lessorLvl ∗
       r ↦{dq} v ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ w : etcdserverpb.LeaseTimeToLiveResponse, resp ↦ w ∗
-          ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗ (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv) ∗
+          ⌜w.Header' ≠ null⌝ ∗ ⌜w.ID' = v.ID'⌝ ∗
+          (∃ hv : etcdserverpb.ResponseHeader, w.Header' ↦ hv ∗
+            ∃ uh : List w8, hv.unknownFields' ↦* uh ∗ ⌜ufWire EtcdPb.respHeaderSchema uh⌝) ∗
+          (∃ u : List w8, w.unknownFields' ↦* u ∗ ⌜ufWire EtcdPb.leaseTTLRespSchema u⌝) ∗
           (∃ kbs : List GoSlice, w.Keys' ↦* kbs ∗
             [∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ∗
           □ (leaseTTLRow s γl -∗

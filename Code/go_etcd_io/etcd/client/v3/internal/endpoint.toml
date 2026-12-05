@@ -2,7 +2,10 @@
 # construction): `clientv3`'s `credentialsForEndpoint` switches on `RequiresCredentials`'s result.
 # (#81 group D, 2026-12-03) With bodies: `Interpret`, what etcd's resolver's `state` calls on each
 # endpoint, and what it runs (`translateEndpoint`, `schemeToCredsRequirement`, `mustSplit2`).
+# (rc-noax, 2026-12-05) With its body: `RequiresCredentials`, which `credentialsForEndpoint` calls
+# (until then a trust-boundary axiom).
 translate = ["!*", "CredsRequirement", "CredsRequire", "CredsDrop", "CredsOptional", "Interpret",
+             "RequiresCredentials",
              "translateEndpoint", "schemeToCredsRequirement", "mustSplit2"]
 imports = ["!*", "strings", "net/url", "path", "fmt"]
 
