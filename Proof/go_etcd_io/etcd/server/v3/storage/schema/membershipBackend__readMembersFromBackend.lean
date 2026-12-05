@@ -55,7 +55,7 @@ theorem schema.membershipBackend.readMembersFromBackend.wp_proof
       fun n => n = go!"members" ∨ n = go!"members_removed" := rfl
   have hd : ∀ n, n = go!"members" → n = go!"members_removed" → False := by
     intro n h1 h2; subst h1; exact absurd h2 (by decide)
-  have h1 : 1 ≤ backend.rdPoolN + backend.authRdN - 1 := by
+  have h1 : 1 ≤ backend.rdPoolN + backend.authRdN - 1 - 1 := by
     unfold backend.authRdN backend.rdPoolN; omega
   wp_start as ⟨#Hbe, #Hlgf, #HB, Hpool, Htt, #Hnc, HRB⟩
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []

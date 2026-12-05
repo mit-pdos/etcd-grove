@@ -63,6 +63,51 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
+## 2026-12-05: `EtcdServer.StorageVersion.spec`'s reader has no open share of the backend, and nothing excludes a call after `Cleanup` closed it (`/version`'s item 1; decided)
+
+- **Specs.** `EtcdServer.StorageVersion.spec`, `EtcdServer.Cleanup.spec` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/`);
+  `s.bemu`'s lock invariant `bemuP` and `srvBemuReaderAt`/`srvBemuReader` (`InvApplyAll.lean`); the apply thread's
+  `srvBeOwn` (`InvApplier.lean`); the apply environment `apply.AEnv` (new field `γlv`); the backend's
+  `bkRPool` (`storage/backend/RdPool.lean`), whose count drops by one. No SpecPlan counterpart.
+- **Defect.** Unprovable as stated, for two reasons:
+  - `StorageVersion` runs `s.be.ReadTx().RLock()` under `s.bemu.RLock()`. The real `RLock` takes an open share of
+    the backend (`bOpen`), and `bemuP` held none: every share of `bOpen 1` is held elsewhere (`bOpen_one_pool`).
+  - Once `Cleanup` has closed the backend (`bemu.Lock(); be.Close(); bemu.Unlock()`), a `StorageVersion` call
+    dereferences a nil read transaction (etcd-io/etcd#22189, the root of `issues/etcd-read-after-backend-close-panic.md`).
+    The spec has no premise excluding such a call.
+- **Evidence.** `notes/version-handler-bemu.md`, "Item (1)". `readTx.RLock.spec` takes `bOpen γ qo`. `backend.Close.spec`
+  takes `bOpen γ 1`.
+- **Change (before → after).**
+  - **`bkRPool`:** `rdPoolN + authRdN - 1` → `rdPoolN + authRdN - 2` open shares. `bkRPool_intro` yields the freed
+    share, which goes to `bemuP`, and `bkRPool_shares` takes it back.
+  - **`bemuP s γbe q` → `bemuP s γbe γlv q`.** It gains one of two cases:
+    - open: `bOpen d.γB (QpMul q rdOpen)`;
+    - closed: `dghostVar γlv □ true` (as built: `backend.Close`'s post gives no `bStopped`, and the flag alone
+      refutes the case; a closed part joined with an open one is closed).
+  - **`srvBemuReaderAt`** gains `γlv`, and `srvBemuReader s := ∃ γbe γlv, …`.
+  - **`AEnv`** gains a field `γlv` (default `0`), the server's live flag, allocated at `false` by `NewServer`/`NewServerR`.
+  - **`srvBeOwn`** (the apply thread's) holds the whole flag at `false` (option B; first planned in the serve stock
+    and `srvStopReaders`, moved: see the decision).
+  - **`Cleanup.spec`:**
+    - its pre gains the whole flag at `false`;
+    - its census update gains `bOpen d.γB rdOpen` as an input, `bemuP 1`'s share, which `Cleanup` takes under
+      `bemu.Lock`;
+    - it flips the flag to `true` (persistent) and leaves the closed case in `bemuP`.
+  - **`StorageVersion.spec`** (the follow-up stage C, not this change): pre `srvBemuReader s` → `∃ γbe γlv, srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (own r)
+    false ∗ threadTok`, all given back. Under `RLock` the closed case contradicts the caller's share, and the open case
+    lends `bOpen (QpMul rfrac rdOpen)` to the read. A reader slot comes from `srvBeRO`'s `rdPool` with the thread
+    token.
+- **Decision.** Accepted (coordinator-E: #85 7428312886, the `bkRPool` share and route (i); #85 7434353006, the live
+  flag; condition: list the axioms whose meaning moves, with polarity, and bring any moving post to coordinator-E
+  before landing). **Option B** (#85 7434609142, 7434633745): this change lands the mechanism only (`bemuP`'s two
+  cases, `Cleanup`'s flip, the `bkRPool` share), with the flag in `srvBeOwn`. `StorageVersion.spec`,
+  `versionHandler.spec`, `RouteAxCheck` and the route axiom `versionHandler.wp_proofRaft` are unchanged. The new
+  `StorageVersion.spec` reaches the proved `versionHandler.spec`, whose lend `▷ srvBemuReader sp` yields neither a
+  flag part nor a thread token. So that `RouteAxCheck`'s "implied by the proved spec" survives, the route axiom is
+  to be narrowed with it (stage C: the route lends a named `bemu` slot, a flag part and the call's `threadTok`). That
+  needs the gRPC run pool's item to hold a named slot `srvBemuReaderAt s E.γbe E.γlv` and a flag part, and the flag's
+  parts to follow the store tokens (stock → pool → `G` → `srvStopReaders` → `Cleanup`). Both are C's design.
+
 ## 2026-12-05: `kbHV` allows an 8-byte consistent index or term of `0`, which `metaRangeAny`'s reader reads as no value (backend-model predicate stage, part 2a; decided)
 
 - **Specs.** The real backend's hook-value predicate `mvcc.kbHV` (`Proof/.../mvcc/InvStore.lean`), through `ciKeys`'

@@ -40,8 +40,8 @@ theorem v3rpc.newBackendQuota.wp_proof
   wp_apply wp_Logger s lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe; iframe #
   iunfold srvBemuReader at Hbr
-  icases Hbr with ⟨%γbe, Hbr⟩
-  wp_apply wp_Backend s γbe $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
+  icases Hbr with ⟨%γbe, %γlv, Hbr⟩
+  wp_apply wp_Backend s γbe γlv $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
   · iframe
   subst be
   iunfold srvBeRO at Hro
@@ -52,7 +52,7 @@ theorem v3rpc.newBackendQuota.wp_proof
   iframe
   iframe #
   iunfold srvBemuReader
-  iexists γbe
+  iexists γbe, γlv
   iexact Hbr
 
 end proof

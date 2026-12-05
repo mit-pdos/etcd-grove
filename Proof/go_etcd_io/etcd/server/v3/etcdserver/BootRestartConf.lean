@@ -59,14 +59,14 @@ theorem bootRestart.confState_wp (hBCS : buildConfStateFromV3store.spec (GF := G
   iunfold bootLeft at HK
   icases HK with ⟨Hwb, HO⟩
   icases (backend.bOpen_one_pool d.γB).1 $$ HO with ⟨HOh, HOp, HOs⟩
-  icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1⟩
+  icases backend.bkRPool_intro d.γB d.P d.be $$ [HPool HOp] with ⟨HkP, HO1, HO2⟩
   · iframe HOp; iexact HPool
   wp_apply (hBCS lg d (W d.γB) (Pk d.γB) (backend.rbData d.P D) hdec hm hmr) $$ [Htok HkP HRm]
     as %cs ⟨HkP, Htok, HRm, Hcs⟩
   · iframe HkP Htok HRm HB HnNC
     ipureintro; exact Hlg
-  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1] with ⟨-, HOp⟩
-  · iframe HkP HO1
+  icases backend.bkRPool_shares d.γB d.P d.be $$ [HkP HO1 HO2] with ⟨-, HOp⟩
+  · iframe HkP HO1 HO2
   ihave HO : backend.bOpen d.γB 1 $$ [HOh HOp HOs]
   · iapply (backend.bOpen_one_pool d.γB).2
     iframe HOh HOp HOs

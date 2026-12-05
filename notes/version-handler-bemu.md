@@ -146,3 +146,35 @@ holds the witness that every reader slot has been gathered (the drain, `StopRead
 turns out impossible (the model admits a `StorageVersion` after `Cleanup`), it goes back to coordinator-E: the recorded
 upstream bug (etcd-io/etcd#22189) reaching the proof. Scheduled after the hashKV handler and `NewPeerHandler_dist`'s
 assembly. `DetectSchemaVersion.spec`'s weakening is done (`metaReadTxAny`, ledger `072180e479`).
+
+## Item (1), option B: built (2026-12-05); stage C left
+
+**Built** (branch `bemu-live/2026-12-05`; coordinator-E #85 7434353006, 7434609142, 7434633745; ledger 2026-12-05):
+- `bemuP s γbe γlv q` holds `d`'s open share `bOpen d.γB (QpMul q rdOpen)` or the closed case `dghostVar γlv □ true`.
+  The share is the pool share freed from `bkRPool` (`rdPoolN + authRdN - 2`); a closed part joined with an open one is
+  closed.
+- The live flag `γlv` is a new `AEnv` field (default `0`), allocated at `false` by `NewServer`/`NewServerR`. The apply
+  thread holds it whole (`srvBeOwn`).
+- `Cleanup.spec` takes the flag. Under `bemu.Lock` it takes `bemuP`'s share (the flag refutes the closed case) for the
+  census update, closes the backend, flips the flag to `true` for good and leaves the closed case. `applySnapshot`
+  (`srv_be_swap`) swaps the old backend's share for the new one's.
+
+**Stage C: `StorageVersion` and the `/version` route.** Option A (drop `RouteAxCheck`'s checks) was refused: the route
+axiom keeps its "implied by the proved spec" justification.
+1. `StorageVersion.spec`: pre `∃ γbe γlv r, srvBemuReaderAt s γbe γlv ∗ dghostVar γlv (own r) false ∗ threadTok`, all
+   given back. Proof: `RLock`, refute the closed case, check a slot out of `srvBeRO`'s `rdPool` with the thread token,
+   `ReadTx`, `DetectSchemaVersion` over `bk_metaReadTxAny` at `qo := QpMul rfrac rdOpen`.
+2. `versionHandler.spec` and the route axiom `versionHandler.specRaft` lend
+   `▷ (∃ γbe γlv r, srvBemuReaderAt sp γbe γlv ∗ dghostVar γlv (own r) false ∗ threadTok) ∗ mvccReaders γ 1`.
+   `threadTok` is the call's (`handlerOk H a (Rs ∗ threadTok)` since S1). This narrows the axiom (it claims less), so
+   it is coordinator-E's to OK: post the exact before/after. `specRaft_of_spec` and `verRouteOk_of_spec` stay proved.
+3. The assembly lends the route's need from the gRPC run pool. Its item `mvccReaders E.γ 1 ∗ srvReadReader s γr ∗
+   srvBemuReader s` becomes `… ∗ srvBemuReaderAt s E.γbe E.γlv ∗ ∃ r, dghostVar E.γlv (own r) false`. A named slot
+   is needed because a flag part only refutes the closed case of the lock whose `γlv` it names.
+   - The borrowers that take and give back `srvBemuReader s` must give back the named slot: `newBackendQuota.spec`,
+     `v3rpc.Server.spec`, `etcdstart.Serve.spec`, the KV and watch runs. Generalize them over `srvBemuReaderAt s γbe γlv`.
+   - The pool sits under `memberUpL`, which `Serve_dist.wp_proof` reaches: report its meaning change with polarity.
+4. The flag's parts follow the store tokens. The serve stock's `srvRevokePoolN` items each carry a part, and
+   `srvStopReaders E` gathers them into the whole flag. On a served member they come back through `G`
+   (`GracefulStop_dist.spec`, a spec parameter, not an axiom). The flag then leaves `srvBeOwn`, and the stop hands
+   `Cleanup` the gathered flag.

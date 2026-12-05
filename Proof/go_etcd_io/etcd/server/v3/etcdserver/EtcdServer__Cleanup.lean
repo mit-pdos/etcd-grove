@@ -32,9 +32,9 @@ theorem EtcdServer.Cleanup.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (hBC : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     EtcdServer.Cleanup.spec (GF := GF) (hG := hG) := by
-  intro s lp kv γ q Pkm stl K γbe d dq W Pk cp X Y tg
+  intro s lp kv γ q Pkm stl K γbe γlv d dq W Pk cp X Y tg
   haveI := Hp.1
-  wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, #Hb,
+  wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, Hlv, #Hb,
     #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok⟩
   (try wp_auto)
   -- `s.lessor.Stop()`
@@ -55,8 +55,6 @@ theorem EtcdServer.Cleanup.wp_proof
   (try wp_auto)
   wp_apply (hClose γ) $$ [$Hmo] as Hcl
   · iframe #
-  imod Hopen $$ [Hcl Hrds Hmb] with ⟨Hopen, Hmb⟩
-  · iframe Hcl Hrds Hmb
   (try wp_auto)
   -- `s.authStore.Close()`
   ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
@@ -69,15 +67,38 @@ theorem EtcdServer.Cleanup.wp_proof
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvBemuReaderAt at Hbr
-  wp_apply sync.RWMutex.wp_Lock $$ [$Hbr] as ⟨Hbl, Hbm⟩
+  wp_apply (lc := 1) sync.RWMutex.wp_Lock $$ [$Hbr] as ⟨Hbl, Hbm⟩
   (try wp_auto)
+  -- (2026-12-05, `/version`'s item 1) `bemu`'s open share of `d`, from its lock invariant: open, since the live
+  -- flag is still `false`; with it the census gives the backend's whole open token
+  imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 Hbm with Hbm
+  iunfold bemuP at Hbm
+  icases Hbm with ⟨%d1, Hbe1, Hg1, #Hro1, Hop1⟩
+  ihave %Hk := dghostVar_agree γbe (bkKey d1) _ (bkKey d) _ $$ Hg1 Hγbe
+  have hγ : d1.γB = d.γB := congrArg Prod.fst Hk
+  icases Hop1 with (Hop1 | #Hlv1)
+  rotate_left
+  · iexfalso
+    ihave %Hf := dghostVar_agree γlv false (DFrac.own 1) true DFrac.discard $$ Hlv Hlv1
+    cases Hf
+  ihave HoB : backend.bOpen d.γB backend.rdOpen $$ [Hop1]
+  · iExactEq Hop1; rw [bemuP_QpMul_one, hγ]
+  imod Hopen $$ [Hcl Hrds Hmb HoB] with ⟨Hopen, Hmb⟩
+  · iframe Hcl Hrds Hmb HoB
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   wp_apply (hBC d.γB d.P W Pk d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
-  wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbm] as Hbr
-  · iframe #; inext; iexact Hbm
+  -- the backend closed: the live flag `true` for good, `bemuP`'s closed case
+  imod dghostVar_update true γlv false $$ Hlv with Hlv
+  imod dghostVar_persist γlv 1 true $$ Hlv with #Hlv
+  wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbe1 Hg1] as Hbr
+  · iframe #; inext
+    iunfold bemuP
+    iexists d1
+    iframe Hbe1 Hg1 Hro1
+    iright; iexact Hlv
   (try wp_auto)
   -- `s.compactor.Stop()`, if any
   iunfold compactorOk at Hcpok
