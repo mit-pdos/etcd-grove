@@ -4,6 +4,24 @@ Owner: upamanyus worker (session fd2397cc), branch `ttlhttp/2026-12-05`. Assigne
 on #89 step 2's route (coordinator-E, #89 7437599709; Upamanyu's direction, #85 7436767608). Status: **plan, for
 review on #89**; nothing in Lean changed yet.
 
+**Revised 2026-12-05, after decision 1** (#89 7438498301):
+- **Gap 3 / T2 is already on lean.** Commit `39ca628ad9` (#89 Q1, #85 7420890644) added `raftProto`'s clause
+  (`raftRespOk`), `leaseTTLBodyOk`, the client law `raftProto_resp_leaseInternal`, and `leaseProtoOk` at a
+  `leaseTTLBodyOk` body. The handler discharges it.
+- **Gap 1 checked: `Net/`'s `net/http` translates no `Client`.** Also, `roundTripperOk` takes only `reqCtxBg`, a
+  `WithCancel(Background())` child, while `TimeToLiveHTTP`'s context is `WithTimeout` of the gRPC request's. So a
+  bodied `TimeToLiveHTTP` would need a `Do` axiom, a widened transport law (new `rtctx` evidence) and the
+  `ReadAll` strengthening: three trusted-text changes.
+- **Proposed instead** (pending coordinator-E): one per-function axiom `leasehttp.TimeToLiveHTTP.wp_proof`, written
+  like `leasehttp.RenewHTTP`'s, over the same context facts (`ctxDoneErr`, `http.netCtxOk`, `v3rpc.ctxCauseOk`),
+  with the premise that the URL is `"http://"++h` with `httpProtoAt h (raftProto Rh)`. Its `err = nil` post is
+  `leaseTimeToLive`'s follower arm.
+  - Gaps 1 and 2 are dropped.
+  - T1 becomes this axiom: its text, its Go check (a fake peer answering an empty 200, 404 or 408, and the timeout
+    context) and the `axiom` review.
+  - T3 translates `leaseTimeToLive`, `waitLeader` and `waitAppliedIndex` only.
+  - Net trust: −1 axiom (the whole of `leaseTimeToLive`) −1 opaque, +1 narrower axiom (the HTTP call).
+
 ## Goal
 
 Retire, together:
