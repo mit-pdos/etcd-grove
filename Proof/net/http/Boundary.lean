@@ -1383,12 +1383,30 @@ opaque readErrOfRaw (rd err : GoInterface) : IProp GF
 
 /-- **`err` was returned by a `Read` of the response body `rd`** (persistent; ttlhttp, 2026-12-05,
 coordinator-E #89 7439683810): opaque, so that it means nothing by itself. A client's contract says
-what such errors are (`leasehttp.doResp`: the request context's cause or net/http's own,
-`transportErr`). -/
+what such errors are (`leasehttp.doResp`: `transportErr`, the request context's cause or net/http's
+own). -/
 def readErrOf (rd err : GoInterface) : IProp GF := iprop(□ readErrOfRaw rd err)
 
 instance readErrOf_persistent (rd err : GoInterface) : Persistent (readErrOf (GF := GF) rd err) := by
   unfold readErrOf; infer_instance
+
+/-- `transportErr`'s fact, raw (opaque). -/
+opaque transportErrRaw (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF
+
+/-- **`err` is an error net/http returned for a request whose context is `ctx`** (persistent; ttlhttp,
+2026-12-05, coordinator-E #89 7439683810, 7439866161): `Client.Do`'s, or a `Read`'s of the response's
+body (`readErrOf`). Opaque; what it means, which a client's law may use: `err`'s error tree (its
+`Unwrap`s) holds only errors of net/http, `net/url`, `net`, `crypto/tls`, `syscall` and `io` (a
+`*url.Error`, a `*net.OpError`, a `syscall.Errno`, `io.ErrUnexpectedEOF`, `io.EOF`, net/http's and its
+HTTP/2's framing and stream errors, `errRequestCanceled`, ...) and at most one foreign value,
+`context.Cause(ctx)`; and the tree's `Error`, `Is` and `Unwrap` methods return. No law is stated here:
+`leasehttp.transportErr_notLeaseNotFound` is the one target a client needs (a general law waits for
+per-allocation provenance of error values in Perennial, `notes/perennial-changes.md`). -/
+def transportErr (ctx : GoInterfaceOk) (err : GoInterface) : IProp GF := iprop(□ transportErrRaw ctx err)
+
+instance transportErr_persistent (ctx : GoInterfaceOk) (err : GoInterface) :
+    Persistent (transportErr (GF := GF) ctx err) := by
+  unfold transportErr; infer_instance
 
 /-- A response body's `Read(p)`: some bytes, still a prefix of some `w` the handler wrote with
 `□ resp R st w`. (T1 (B) of `notes/ttlhttp-plan.md`, 2026-12-05; coordinator-E #89 7439197748) With
