@@ -496,7 +496,13 @@ def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS pa
 ```
 So the kept-file path's step (pending → saved) keeps the settled facts, and `SaveDBFrom` claims them at its link
 instead. Re-proved: `fileAtPend_fileAt`, the crash law's `fileOldF`/`step_index` (new `fileAtCrashFS_mono`). The
-"For the review: the kept-file path" item above is resolved by this.
+"For the review: the kept-file path" item above is resolved by this. The non-author review passed (coordinator-E, #50,
+2026-12-05) and recommended this form (true in all three crash cases); its wording fix to `SaveDBFrom`'s docstring
+(a body uses `wp_osFsync`, the spec of Go's `Sync` holding the bytes, not the alternative `wp_osFsyncB`) is applied.
+**Recorded for later (the review):** the backend's defragmentation creates `db.tmp.*` in `member/snap` and renames it
+to `db` (`storage/backend/backend.go:519,591`, the review's citation), i.e. under the snapshot invariant's
+`snapDirOwn` claim (every name but `db` and the canonical ones). `Defragment` is not served today; if `Serve_dist`
+ever serves it, its steps must be accounted on that claim.
 
 ### 3. `bootstrap.wp_proofRestart`: its `snapHeld`
 

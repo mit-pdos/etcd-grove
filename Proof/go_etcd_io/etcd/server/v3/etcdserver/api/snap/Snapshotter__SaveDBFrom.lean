@@ -29,8 +29,8 @@ until this axiom is proved from `snap/db.go`'s body over the file extension: the
 puts the index's file there with no sync cut (`cut = none`) and its crash sizes known (`xs = some l`, each the
 size), not only durable. **Why true of Go:** the body creates its file (`os.CreateTemp`, `db.go:42`: the extension's
 create starts a file's `OsMeta` with `cut = none`), writes it, and syncs it with its bytes (`fileutil.Fsync`, the
-extension's `wp_osFsync`: `lo = hi = size`, `xs := some [size]`, `cut` untouched; never `wp_osFsyncB`, the only
-operation that sets a cut), before its `os.Link` and the directory's sync, which touch names, not the file's
+extension's `wp_osFsync`: `lo = hi = size`, `xs := some [size]`, `cut` untouched: a body would use this spec of
+Go's `Sync`, the one holding the bytes, not its alternative `wp_osFsyncB`, which sets a cut), before its `os.Link` and the directory's sync, which touch names, not the file's
 `OsMeta`. A kept file (`ErrExist`) is one an earlier save made so, or one a crash left (`initMeta`: no cut, the crash
 sizes the size). (coordinator-E #50 7439731848) The pending arm is settled too (`backend.fileAtPend` over
 `fileHoldsMDurS`): the link's step puts the file there settled (true by the same reasons, before the link), and the
