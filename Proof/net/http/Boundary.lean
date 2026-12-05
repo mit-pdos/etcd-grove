@@ -1220,7 +1220,7 @@ each accepted connection, which calls the handler (`:2157`) for each request on 
 other; HTTP/2 starts `go sc.runHandler(...)` for each stream (`internal/http2/server.go:2005,2255,
 2290,3129`, "Run on its own goroutine"). No wait group of the server counts these goroutines (its
 `listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
-handler's while it runs, as the model's `Fork` gives a forked thread its token (`wp_fork_tok`).
+handler's while it runs, as the model's `Fork` gives a forked thread its token (`wp_fork_tok_body`).
 Go check: `examples/axiomcx/servethread/`. -/
 def Serve_spec (H : HttpNet GF) : Prop :=
   ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
