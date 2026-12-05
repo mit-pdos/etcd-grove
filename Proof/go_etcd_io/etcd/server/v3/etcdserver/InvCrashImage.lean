@@ -235,6 +235,11 @@ def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : I
     (P : Option Fs.Node → Option Fs.Node → Prop) : IProp GF :=
   iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝)
 
+instance nameCrash2_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino)
+    (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) :
+    Persistent (nameCrash2 (GF := GF) h j b b' P) := by
+  unfold nameCrash2 osCommitLb; infer_instance
+
 /-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
 witness-free). -/
 def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) : IProp GF :=
