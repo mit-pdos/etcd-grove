@@ -178,6 +178,7 @@ theorem kbRecs_some (d : KBReal) (γb : GName) (r : CmpRecs) :
 compaction mode, `storeBackendTR`, its `restoreFixM` being the registration `storeDlReg`). -/
 theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
     [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -214,7 +215,7 @@ theorem storeBackendTR_of_backendC [package_sem : go_etcd_io.etcd.server.v3.stor
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
             #d.be) s γ Pk r := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsz, #Hreg, #Hfv⟩ %s %γ %hγ
-  ihave #HT := storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  ihave #HT := storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
     $$ [$Hpkg $Hsch $Hb $Hsz $Hreg $Hfv] %s %γ %hγ
   obtain ⟨-, hk, hi⟩ := hγ

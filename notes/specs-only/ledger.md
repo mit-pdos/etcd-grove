@@ -21,7 +21,7 @@ One entry per defect, newest first, in this format:
 - **Change (before → after).** Pre `… ⌜ab = interface.mkOk (*alarmBackend) #abl⌝ ∗ …` → `… ⌜ab = …⌝ ∗ ⌜abl ≠ null⌝ ∗ …`
   (a stronger precondition; its one caller, `restoreAlarms`' proof, passes `NewAlarmBackend`'s fact).
 - **Decision.** Accepted (coordinator-E, #50 7431081479).
-## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; proposed)
+## 2026-12-05: the backend's puts and the store's viewless reader say nothing of the `Key` bucket's keys or the hook's values, so `store.hashByRev` and `EtcdServer.StorageVersion` cannot be proved (backend-model predicate stage; decided, coordinator-E #85 7431846769)
 
 - **Specs.** `backend.batchTxBuffered.UnsafePut.spec`, `UnsafeSeqPut.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/backend/`);
   `mvcc.unsafeHashByRev.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/unsafeHashByRev.lean`) through `mvcc.keyForEach`
@@ -58,7 +58,26 @@ One entry per defect, newest first, in this format:
     clause of the storage contract, met by the real backend (`isKeyBackendG_of_backendC`) from `fkV γ true` and the
     proved `readTx.UnsafeForEach.spec`. mvcc's assumed instance has `Cmp` false, so the clause is vacuous there.
   - A new law over the real backend: with `hvV γ true`, `ReadTx` gives `metaReadTxAny rt RT`, for `StorageVersion`.
-- **Decision.** Pending (coordinator-E, #85 lead).
+  - (As built.) The server's backend parameters `ciKeys P` gain `∀ k v, kbHV k v → P.HV k v` (`bootKB_P`: by
+    definition), from which the hook's three puts (`hookTM_put_ci`/`_term`, `hookTM_rtWriter`) discharge the new
+    premise. `isKeyBackendG_of_backendC` and the theorems above it up to `New`/`NewStore.wp_proof` and
+    `Restore.wp_api` take the proved `readTx.UnsafeForEach.spec` (a callee more, linked in `ApiResults.lean`).
+    `restoreImageM_of_openOn` takes the open's `fkWfD` (both callers had it) instead of proving it again.
+- **Decision.** OK: coordinator-E, #85 7431846769, 2026-12-05, in this form.
+
+## 2026-12-05: `treeIndex.Keep.spec` requires `c ≤ rev`, `0 ≤ rev` and `rev < len`, which `store.hashByRev` cannot give at a peer's revision (backend-model predicate stage)
+
+- **Spec.** `mvcc.treeIndex.Keep.spec` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/treeIndex__Keep.lean`). SpecPlan:
+  `SpecPlan/Spec/.../mvcc/treeIndex__Keep.lean` (atomic, also `c ≤ rev`).
+- **Defect.** `store.hashByRev(rev)` calls `s.kvindex.Keep(rev)` at any `rev` the guards let through, and a peer's
+  negative `rev` passes both (`rev > 0 && …`), so the premises are false there; Go does nothing wrong (the walk keeps
+  per key whatever `keyIndex.keep` does, whose spec already takes any `atRev`).
+- **Evidence.** `kvstore.go:167-195`; `treeIndex__Keep.lean`'s proof uses the three premises only for the post's
+  `keepOfIs` (and `-1 ≤ c` for `crevUB_lb`).
+- **Change.** The precondition keeps `-1 ≤ c`; the post's `keepOfIs A kn.log rev` becomes conditional on
+  `c ≤ rev ∧ 0 ≤ rev ∧ rev < kn.log.length`. A caller with the old premises gets the old post (its one linked use is
+  `store.hashByRev`'s proof). SpecPlan's `c ≤ rev` should drop the same way when its spec is proved.
+- **Decision.** Pending (coordinator-E, #85 lead; asked in the land request).
 
 ## 2026-12-05: `alarmApplyOk` quantifies over every backend `d`, but the store's writes need the alarm bucket in `d`'s table (`d.P.has mvcc.alarmBI`) (alarm-noax; decided)
 

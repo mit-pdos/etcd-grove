@@ -34,6 +34,7 @@ variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 /-- **The session contract of a compacting real backend, unregistered**: as
 `storeBackendT_of_backendC` without `storeDlReg`, at `Del := bkDel d.γB`. -/
 theorem storeSessT_of_backendC
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -98,7 +99,7 @@ theorem storeSessT_of_backendC
   iunfold mvcc.storeSessT
   iexists bkDel d.γB
   rw [hv, hrt, hwt, hpo, hw, hhf, hrq, hrb, hbt, hsr, hsrh, hmw, hnc, hwi, hhn]
-  iapply isKeyBackendG_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+  iapply isKeyBackendG_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
     (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
     $$ [$Hpkg $Hsch $Hb $Hsz]

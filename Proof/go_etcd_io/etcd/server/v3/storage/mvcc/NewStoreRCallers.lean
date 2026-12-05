@@ -49,6 +49,7 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 session contract, the contract behind the fix, the clean read lent the unfixed registration, that
 registration and `kbNoDelOff`, for every store of the instance `d` over `γb`, `γi`. -/
 theorem backendC_newStoreR_pre
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -96,7 +97,7 @@ theorem backendC_newStoreR_pre
   | true =>
     ihave #Hfv' := Hfv $$ []
     · ipureintro; rfl
-    ihave #Hsess := storeSessT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave #Hsess := storeSessT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
       $$ [$Hpkg $Hsch $Hb $Hsz $Hfv']
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
@@ -109,7 +110,7 @@ theorem backendC_newStoreR_pre
       rw [mvcc.restoreFixM, hc] at *
       simp only [↓reduceIte]
       rw [← hγ.2.2]
-      iapply storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+      iapply storeBackendT_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
         hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
         $$ [$Hpkg $Hsch $Hb $Hsz $HFix $Hfv']
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
@@ -127,7 +128,7 @@ theorem backendC_newStoreR_pre
     iframe Hdl
   | false =>
     imod backend.dlNoDel_fix d.γB $$ Hdl with #Hnd
-    ihave #HbT := storeBackendT_of_backend hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave #HbT := storeBackendT_of_backend hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe d hP hc Pk γb $$ [$Hpkg $Hsch $Hb $Hsz $Hnd]
     ihave #Hcr := keyCleanRead_of_backend hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       $$ [$Hpkg $Hsch $Hb $Hsz $Hnd]

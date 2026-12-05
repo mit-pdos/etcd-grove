@@ -43,19 +43,25 @@ variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [schema_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- The image's compaction keys are well formed (its records are revisions past `0`). -/
-theorem fkWfD_of_keyImageM (d' : KBReal) (L : Log) (r : CmpRecs) (D : backend.Data)
+theorem fkWfD_of_keyImageM (d' : KBReal) (L : Log) (r : CmpRecs) (D : backend.Data) (hb : LogB L)
     (h : keyImageM true L r D) : backend.fkWfD d'.P D := by
   unfold keyImageM at h
   simp only [↓reduceIte] at h
   obtain ⟨ents, hk, hfin, hsched, hok, hpos, hcut⟩ := h
   have hfin' : backend.dget D go!"meta" go!"finishedCompactRev" = recBytes r.fin := hfin
   have hsched' : backend.dget D go!"meta" go!"scheduledCompactRev" = recBytes r.sched := hsched
-  intro n k v hk' hv
-  obtain ⟨rfl, hk'⟩ := hk'
-  show metaRevVal v
-  rcases hk' with rfl | rfl
-  · rw [hsched'] at hv; exact recBytes_metaRevVal hpos.2 hv
-  · rw [hfin'] at hv; exact recBytes_metaRevVal hpos.1 hv
+  intro n k v hv
+  refine ⟨fun hk' => ?_, fun hsb => ?_⟩
+  · obtain ⟨rfl, hk'⟩ := hk'
+    show metaRevVal v
+    rcases hk' with rfl | rfl
+    · rw [hsched'] at hv; exact recBytes_metaRevVal hpos.2 hv
+    · rw [hfin'] at hv; exact recBytes_metaRevVal hpos.1 hv
+  · -- (the backend-model predicate stage, 2026-12-05) the `Key` bucket's keys are the entries'
+    have hn : n = keyName := of_decide_eq_true hsb
+    subst hn
+    rw [hk k] at hv
+    exact bucketOfEnts_keyOk L hb hcut.1 k v hv
 
 /-- The compaction keys' flag's value, from the open's well-formed keys (persistent). -/
 theorem fkV_of_fkCl (γB : backend.BNames) (P : backend.BParams) (D : backend.Data)
@@ -67,7 +73,7 @@ theorem fkV_of_fkCl (γB : backend.BNames) (P : backend.BParams) (D : backend.Da
   iframe Ho Hd Hx Hvr
   unfold backend.fkV
   iunfold backend.fkVR at Hvr
-  iexists _, _
+  iexists _, _, _
   iexact Hvr
 
 /-- **The new storage, as `store.Restore` takes it** (`KV.Restore.contract`'s `mvccStorageFor`): at
@@ -77,6 +83,7 @@ names over it (the deletable keys' registration given), its clean read lent the 
 the unfixed registration, the image, the registration right, the safe-range slot, the write-back
 supply, the reader tokens, and the new backend's opened facts. -/
 private theorem restore_of_storage
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -141,9 +148,9 @@ private theorem restore_of_storage
     ⟨hwf'.append_nil (by simp), by omega, by simp, hb.2⟩
   have hlok : restoreLogOk R := ⟨hRne, hidx⟩
   have hsign : recsSign r := recsOk_sign _ r hok
-  have hwfD := fkWfD_of_keyImageM bk ([[], []] ++ R) r D hkim
+  have hwfD := fkWfD_of_keyImageM bk ([[], []] ++ R) r D hb hkim
   icases fkV_of_fkCl bk.γB bk.P D hwfD $$ Hfk with ⟨Hfk, #Hfv⟩
-  ihave Himg := restoreImageM_of_openOn bk γ.bucket ([[], []] ++ R) r D hcm hP hkim $$ [Hv Hfk]
+  ihave Himg := restoreImageM_of_openOn bk γ.bucket ([[], []] ++ R) r D hcm hP hkim hwfD $$ [Hv Hfk]
   · iframe Hv Hfk
   ihave #Hsz1 := Hsz $$ %bk.γB %bk.be
   ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk' γ.bucket r hsign
@@ -164,7 +171,7 @@ private theorem restore_of_storage
       unfold restoreFixM; simp [hcm]
     rw [hfx]
     iintro Hfix
-    ihave HbkTR := storeBackendTR_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
+    ihave HbkTR := storeBackendTR_of_backendC hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
       hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk' γ.bucket
       (γ.withPhys p).idx r hsign $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %(γ.withPhys p)
@@ -207,6 +214,7 @@ storage (`restore_of_storage`), with the client's update as the takeover's ghost
 (`restoreCb_of_au`) and the resumed compaction's context from the hook's and the commit's. -/
 theorem watchableStore.Restore.wp_api
     (hRst : mvcc.watchableStore.Restore.spec (GF := GF) (hG := hG))
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -286,7 +294,7 @@ theorem watchableStore.Restore.wp_api
     iexists o
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
-  icases restore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u st (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',
@@ -503,6 +511,7 @@ pieces: the store's certificate at its first log (the internal `L`, which only a
 pins), the fields' quarter and the deposit (the open token's, `openRest`). -/
 theorem store.Restore.wp_api
     (hRst : mvcc.store.Restore.spec (GF := GF) (hG := hG))
+    (hrFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG))
     (hCRT : backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG))
     (hRT : backend.backend.ReadTx.spec (GF := GF) (hG := hG))
     (hBT : backend.backend.BatchTx.spec (GF := GF) (hG := hG))
@@ -582,7 +591,7 @@ theorem store.Restore.wp_api
     iexists o
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
-  icases restore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
+  icases restore_of_storage hrFE hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
       hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u s (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',

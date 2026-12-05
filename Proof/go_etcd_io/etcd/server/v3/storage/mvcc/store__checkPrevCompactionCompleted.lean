@@ -56,7 +56,7 @@ theorem mvcc.store.checkPrevCompactionCompleted.wp_proof
   wp_apply HRT as %rt #Hrt
   iunfold mvcc.metaReadTx at Hrt
   (try wp_auto)
-  wp_apply Hrt $$ [$HRTok] as ⟨%Rd, %Tok, Htok, #Hcap, #Hrd, #HRU⟩
+  wp_apply Hrt $$ [$HRTok] as ⟨%Rd, %Tok, Htok, #Hcap, #Hrd, -, #HRU⟩
   (try wp_auto)
   wp_apply (h0 rt none Rd Tok) $$ [$Htok] as %x1 %f1 ⟨Htok, -⟩
   · rw [mvcc.metaReadSpecR_none]; iframe #
