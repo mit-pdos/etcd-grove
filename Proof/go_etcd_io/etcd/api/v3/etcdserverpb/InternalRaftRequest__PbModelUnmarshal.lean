@@ -70,6 +70,48 @@ theorem InternalRaftRequest.PbModelUnmarshal.wp_proof
     iexact Hst
 
 
+/-- **`specDec`**: `wp_proof` without its final freeze. -/
+theorem InternalRaftRequest.PbModelUnmarshal.wp_proofDec
+    (wp_Decode : InternalRaftRequest.PbModelDecode.spec (GF := GF) (hG := hG)) :
+    InternalRaftRequest.PbModelUnmarshal.specDec (GF := GF) (hG := hG) := by
+  intro l b dq bs
+  wp_start as ⟨Hl, Hb⟩
+  iunfold irrAny at Hl
+  icases Hl with ⟨%v, Hl⟩
+  wp_auto
+  ihave Hst := irrDecSt_zero (GF := GF) l $$ Hl
+  wp_apply (wp_Decode l irrEmpty b dq bs (W64 10000) (by decide)) $$ [$Hst $Hb] as %ok ⟨Hb, %c', Hst, %Hok⟩
+  have hlim : uint.nat (W64 10000) = pbRecursionLimit := rfl
+  rw [hlim] at Hok
+  cases hd : irrDecodeD pbRecursionLimit irrEmpty bs with
+  | none =>
+    rw [hd] at Hok; subst Hok
+    wp_auto
+    wp_alloc e as He
+    wp_auto
+    iapply HΦ
+    rw [show irrDecodeC bs = none from hd]
+    simp only
+    iframe Hb
+    isplitl [He]
+    · iexists e
+      iframe He
+      ipureintro
+      rfl
+    · iapply irrDecSt_any; iexact Hst
+  | some c'' =>
+    rw [hd] at Hok
+    obtain ⟨rfl, rfl⟩ := Hok
+    wp_auto
+    iapply HΦ
+    rw [show irrDecodeC bs = some c' from hd]
+    simp only
+    iframe Hb
+    isplitr
+    · ipureintro; first | rfl | trivial
+    iexact Hst
+
+
 end proof
 
 end EtcdGrove
