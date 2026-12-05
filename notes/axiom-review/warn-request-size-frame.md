@@ -108,3 +108,27 @@ which already quantifies `st`. Unreachable before the fix (only fresh literals a
 - *nil message*: `p ↦ x` implies `p ≠ null`.
 
 No attack succeeded. F1's candidate is not a statement yet (it waits for R-W), so it was not attacked.
+
+## F1's fix: the decision and its progress (grpc lead 8 s8r, 2026-12-05)
+
+**Decided** (coordinator-E, #81 7430111726, on `WARN-FIX.md` of the grpc track's scratch notes): both Warn specs
+gain a lent `P`: pre `… ∗ P ∗ (⌜resp = nil⌝ ∨ ∃ T l, ⌜resp = *T l⌝ ∗ (⌜l = null⌝ ∨ txn.sizeOk resp P))`, post `P`
+(the shape of the proved `WarnOfExpensiveReadOnly{Range,Txn}Request.spec`). The callers' `sizeOk` per reply type:
+the admin replies and `Authenticate` frozen in the backend (`roC`, by the proved `proto.SizePb`; D9 covers all 11
+admitted admin kinds); the replies whose header the gRPC layer's `fill` writes later (Put, DeleteRange, Range, Txn,
+Compaction, LeaseGrant, LeaseRevoke) by **proved** size variants over the header lent (W-b), no new trusted clause.
+The Warn text changes last, with `dispatch`'s three proofs.
+
+**W-b, done** (branch `grpc-s8r/2026-12-05`): `pbCacheSt_store_lent` (`proto/PbCacheLent.lean`: a size store by a
+caller holding a level's fields lent keeps the flag's claim); `ResponseHeader.PbModelSize.specLent` (`hdrLent`:
+ids and `Revision` at their own fractions); `X.PbModelSize.specHdrLent` for `PutResponse` (`putRespLent`,
+`PbPutResponseLent.lean`) and `CompactionResponse`, `LeaseGrantResponse`, `LeaseRevokeResponse`,
+`DeleteRangeResponse`, `RangeResponse` (`PbReplyLent.lean`), all proved. **Left**: `TxnResponse.specHdrLent`
+(its elements frozen, by `ResponseOp.PbModelSize.spec`); the `sizeOk` lemmas per reply type (`proto.Size` through
+`wp_modelOf_pb`, as `proto.SizePb.wp_proof`, over the R-W views); the R-W definitions D1-D11 and allocation sites;
+the Warn text and `dispatch`.
+
+**Follow-up (recorded per the decision)**: the same variants prove `proto.Size.spec`'s clauses 2 (a `RangeResponse`
+whose header ids are lent: `rangeRespLent`) and 3 (a read-only `TxnResponse`, with `TxnResponse.specHdrLent`), and
+clause 1 (a `PutRequest`) through its instance's `PbModelSize`; once the R-W views carry the witnesses, the axiom
+`proto.Size.wp_proof` (`Proof/google_golang_org/protobuf/proto/Size.lean`) can be retired in favour of those proofs.
