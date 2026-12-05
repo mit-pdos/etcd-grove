@@ -15892,6 +15892,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** (2) each spec's post gains `⌜err = nil ∨ err = ErrCompacted's value ∨ err = ErrFutureRev's value⌝`
   (stated over the package variables); (1) `hashStoreOk` gains a persistent `HashByRev` triple with that post.
 - **Decision.** coordinator-E, #85 7426055636 (proof-internal, the lead's item 2).
+- **Addendum (2026-12-05, h24; the form chosen, per coordinator-E's (a)/(b) on the lead's brief).**
+  - `hashStoreOk h` → `hashStoreOk γ h` (`Spec/.../mvcc/Api.lean`; `KV.HashStorage.contract`'s post `hashStoreOk γ
+    h`): `∃ ty v, ⌜h = interface.mkOk ty v⌝ ∗ (□ ∀ kh, {{ True }} methods ty "Store" v #kh {{ RET #(); True }}) ∗ □ ∀
+    rev, ⌜hashByRev.law⌝ -∗ ⌜ThreadBoundLe GF (2 ^ 30)⌝ -∗ {{ levelTok 0 ∗ mvccReaders γ 1 }} methods ty "HashByRev"
+    v #rev {{ kh cur err, RET ((kh, cur), err); levelTok 0 ∗ mvccReaders γ 1 ∗ mvcc.hashErrOk err }}`. The
+    existential is new too: the old `Store` clause, `∀ ty v, ⌜h = interface.mkOk ty v⌝ -∗ …`, held of a `nil` `h`
+    (whose method calls panic), so a client could not call `Store` either (none did).
+  - `hashByRev.law : Prop` (new, sealed `@[no_expose]` in `Api.lean`) is `mvcc.store.hashByRev.spec`: the clause takes
+    the unproved spec as its own premise (b), so `store.HashStorage.wp_api`/`watchableStore.HashStorage.wp_api` take
+    `hHBR : store.hashByRev.spec → hashStorage.HashByRev.spec` (`ApiResults` passes `hashStorage.HashByRev.wp_proof`,
+    proved over its hypothesis), and no mvcc result rests on `store.hashByRev`; a client calling `HashByRev` takes
+    `hashByRev.law` as a hypothesis (the hashKV handler's `wp_proof`).
+  - (a) The `hashMu` reader slot: a thread pool at level 0 of all of `hashMu`'s reader slots, kept in `hashStorageOk`
+    (`HashDefs.lean`) under `threadBound GF ≤ 2 ^ 30` (`∀ _ : threadBound GF ≤ 2 ^ 30, ∃ γp,
+    threadPool.isThreadPoolL hashPoolN 0 γp (ownRWMutex hashMu (hashesR h))`, as `CapPool`'s `capInit`), made by
+    `NewHashStorage` (`init_RWMutex_threadPoolL`; until then the slots were dropped). The caller pays with a level-0
+    token (`levelTok 0`, what the lease handler takes per request) rather than a whole `threadTok` (from which a caller
+    splits it): `HashByRev` holds no other pooled read lock while it holds the slot.
+  - `mvcc.hashStorage.HashByRev.spec` (internal, unlinked): pre `ownRWMutex hashMu (hashesR hp) ∗ storeReaderC s γ`
+    → `∀ [ThreadBoundLe GF (2 ^ 30)] … (T : IProp GF)`, `levelTok 0 ∗ T ∗ mvcc.readerLoan s γ T` (`readerLoan s γ T :=
+    □ (£ 1 ∗ T ={⊤}=∗ storeReaderC s γ ∗ (storeReaderC s γ ={⊤}=∗ T))`, `HashByRevLemmas.lean`), post likewise
+    `levelTok 0 ∗ T ∗ hashErrOk err`. Why the loan: both borrows (the pool's slot, the handle's reader for a reader
+    token) cost a later credit, and the API clause, a triple on the method value itself, has no step to take one
+    before the call; `HashByRev`'s own body does.
+  - `NewHashStorage`'s post gains `h.store ↦□ s`, and `isStore` gains `"#HhsSt" ∷ shs.store ↦□ s` (the hash
+    storage's `store` field is the store: `HashByRev`'s spec needs it).
+  - `mvcc.hashErrOk_error` (new law, `ErrLaws.lean`): a non-`nil` `hashErrOk` error's `Error()` returns.
 
 ## 2026-12-05 — `http.bodyRead_spec` is false after a failed `Read`: a failed state only `Close` takes (#85 hashkv3, session 5; decided, coordinator-E #85 7426660907, 7427575803)
 
@@ -16014,3 +16041,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `Recover.specFolded`'s common part. Discharged where the callers already have it (package `etcdserver` imports
   `schema`: `applySnapshot_walk`'s `Hschpkg`, `Finalize`'s `Hspkg`), framed by `iframe #`. No new predicate.
 - **Decision.** OK, coordinator-E #50 7426569313, 2026-12-04. The proof (`Recover.wp_proof`) is written over it, in commits after this entry.
+
+## 2026-12-04 — `schema.DetectSchemaVersion.spec`'s reader: any 8-byte value, no view or opener (#85, h25; decided, coordinator-E #85 7426660907)
+
+- **Spec** (proved and linked: `schema.wp_DetectSchemaVersion`, `etcdserver/Link.lean`). `schema.DetectSchemaVersion.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/schema/DetectSchemaVersion.lean`). Its only caller is
+  `EtcdServer.StorageVersion` (unproved, a callee hypothesis of the `/version` handler). SpecPlan: no counterpart.
+- **Defect.** Too strong a precondition: it takes a `ReadTx` whose meta reads are a linearizable view `View` with a
+  persistent opener (`metaReadTx rt E View RT ∗ metaViewOpen E View`), but `DetectSchemaVersion` discards what it reads
+  of the consistent index and term (`UnsafeDetectSchemaVersion` tests only `term == 0` and returns either way): Go needs
+  only that each read returns no value or an 8-byte one (`binary.BigEndian.Uint64` panics on a shorter value). The view
+  forces the caller to supply a linearizable view of the stored pair, which no reader of the running backend has
+  (`notes/version-handler-bemu.md`, (2)).
+- **Evidence.** `schema.go:85-89`, `version.go`'s `UnsafeDetectSchemaVersion` at the etcd pin;
+  `UnsafeDetectSchemaVersion.wp_proof`, whose continuation after the reads is the same for every value read
+  (`readCIAU_of_open`).
+- **Change.** The precondition becomes `metaReadTxAny rt RT ∗ RT` (`InvCindexAny.lean`): `RLock` takes `RT` and gives a
+  token `Tok` under which each read of the two keys returns no value or one value `u64Be x` for some `x`
+  (`metaReaderAny`: `metaValsA Tok vs x`, `x` existential per read), the raw `storageVersion` read (`svRangeSpec`, as
+  before) and `RUnlock` back to `RT`. No `View`, `E` or opener. Weaker for the caller: `metaReadTx_any` derives it from
+  the old precondition. The proof goes through `UnsafeDetectSchemaVersion.spec` unchanged, over a ghost view of the
+  last value read (`metaReaderAny_view`, proof-internal).
+- **Decision.** OK: coordinator-E, #85 7426660907 ("DetectSchemaVersion.spec's weakening go[es] ahead"), 2026-12-04.

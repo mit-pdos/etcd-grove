@@ -10,13 +10,15 @@ The Go (etcd fork):
       return UnsafeDetectSchemaVersion(lg, tx)
     }
 
-Stated as `schema.Validate` is (the same reader, `metaReadTx`; the same opener, `metaViewOpen`): with no
-`storageVersion` key, `UnsafeDetectSchemaVersion` decodes the consistent index's two keys with
-`binary.BigEndian.Uint64`, so the reads must be the view's (8-byte values), not the raw backend's.
+With no `storageVersion` key, `UnsafeDetectSchemaVersion` decodes the consistent index's two keys with
+`binary.BigEndian.Uint64` (which panics on a value shorter than 8 bytes) and discards them but for the test
+`term == 0`, so the reads need only return no value or an 8-byte one, any (`metaReadTxAny`, `InvCindexAny.lean`;
+#85, h25, 2026-12-04, ledger, coordinator-E #85 7426660907: until then, as `schema.Validate`, a view with an
+opener, `metaReadTx` and `metaViewOpen`, which `metaReadTx_any` shows is stronger).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindexAny
 
 @[expose] public section
 
@@ -34,13 +36,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-/-- `schema.DetectSchemaVersion(lg, rt)` on a `ReadTx` `rt` whose meta reads are the view `View` for the
-reader's token `RT` (`metaReadTx`), the view having a persistent opener (`metaViewOpen`): some version and
-error, the token given back. -/
+/-- `schema.DetectSchemaVersion(lg, rt)` on a `ReadTx` `rt` for the reader's token `RT` whose reads of the
+consistent index and term return no value or an 8-byte one (`metaReadTxAny`): some version and error, the
+token given back. -/
 abbrev schema.DetectSchemaVersion.spec : Prop :=
-  ∀ (lg : Loc) (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF),
+  ∀ (lg : Loc) (rt : GoInterfaceOk) (RT : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
-      metaReadTx rt E View RT ∗ metaViewOpen E View ∗ RT }}
+      metaReadTxAny rt RT ∗ RT }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.DetectSchemaVersion)) (Val #lg))
       (Val #(GoInterface.ok rt)))
   {{ (v : github_com.Masterminds.semver.v3.Version) (err : GoInterface), RET (PairV #v #err); RT }}
