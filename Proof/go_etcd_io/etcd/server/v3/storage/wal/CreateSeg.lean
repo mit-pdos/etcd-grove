@@ -116,7 +116,7 @@ theorem wp_createSeg
     ihave Hau := osAUnc_triv (A := Option (Nat × Nat × Ino))
       (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
       (crOut j b h (DFrac.own (1 : Qp).half)) $$ Hr
-    iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j dq h (1 : Qp).half (1 : Qp).half
+    iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j dq h (some (1 : Qp).half) (1 : Qp).half
       qc (crOut j b h (DFrac.own (1 : Qp).half)) hfl hcr htr hb hnd
       (Qp.half_add_half 1) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     inext

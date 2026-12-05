@@ -39,7 +39,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
 - *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
-  `diskOk`, `leasePeersOk`, conditional `leasesNoExpiry`; its `peerRequests` field is `True`, a
+  `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim premise `Hexp`, #89); its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
@@ -109,6 +109,9 @@ def etcd_robust.spec : Prop :=
     -- bootstrap's log at Go's peers and contexts; the environment and workload premises not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
+    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
+    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
+    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     -- the machines' start states: members, orchestrators, client machines
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
@@ -134,6 +137,9 @@ def etcd_robust_nocrash.spec : Prop :=
     (d : Deployment)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
+    -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
+    -- leaseCatchup) is covered only for runs in which no lease expires; retired by #89 §4's target
+    (Hexp : (∃ w ∈ d.workloads, w.needsNoExpiry = true) → lease.leasesNoExpiry)
     (σs σc σn : List state) (g : GlobalState)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (Hσc : σc.length = d.workloads.length ∧ ∀ σ ∈ σc, ClientStart σ)

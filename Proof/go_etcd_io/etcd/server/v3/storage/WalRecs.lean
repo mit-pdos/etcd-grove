@@ -210,7 +210,7 @@ purge (`walPurgeW`, which the etcd server never runs: `MaxWALFiles = 0`) moves i
   letI := h.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
     ⌜walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H)) ∧ d.cut = 0⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H)) ∧ d.cut = 0 ∧ d.pur = 0⌝)
 
 /-- **The WAL `h`'s records' base is at least `i`** (persistent): a prefix of the history folds to records
 of base at least `i`. -/

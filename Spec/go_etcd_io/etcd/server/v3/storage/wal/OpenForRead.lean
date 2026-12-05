@@ -39,8 +39,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.OpenForRead.spec (Mr : WalMarshal) 
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       WalFs.walAreaOk walCodec Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗
       osCallPerm (callKey R r) 1 ∗ walSnapIdTerm sp s ∗ WalFs.walUnlockedTok ∗
-      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
-        <{ WalFs.walDirIsI dir ic o, COMM Q o }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+        <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.OpenForRead)) (Val #lg))
       (Val #dir)) (Val #sp))
   {{ (w : Loc) (err : GoInterface), RET (PairV #w #err);

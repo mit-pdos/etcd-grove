@@ -72,12 +72,12 @@ section iris
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   [GoGlobalContext] [go.BasicIntoValInj]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [W : WalGS GF]
-variable {tt : GoString → Prop}
+variable {tt : Bool → GoString → Prop}
 
 /-- **A pending tail made lent** (`walLentRes_pendStop`, its layout F-Z allowed too). -/
 theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (k : Nat) (hp : ∀ lay, Ls !! dir = some lay → TailZeros lay ∨ TailPend lay)
-    (htt : ¬ tt dir) :
+    (htt : ¬ tt true dir) :
     ⊢ walPendTok (W := W) dir γ k -∗ walLentRes (W := W) T Ls tt ==∗
       walLentTok (W := W) dir γ k ∗ walLentRes (W := W) T Ls tt := by
   unfold walLentRes

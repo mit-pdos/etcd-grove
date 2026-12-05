@@ -71,9 +71,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
   | none =>
     -- nothing pending: the update committed unchanged
     simp only [walDropOps, List.append_nil] at *
-    iapply fupd_wp
-    imod walAu_same dir i (fun d => d.sized = sized) Q $$ Hau with ⟨%dc, HQ, -⟩
+    iapply (wp_notCrashed_acc _ _ rfl)
+    iintro Hnc
+    ihave Hau := Hau $$ Hnc
+    imod walAu_same dir i (fun d => d.sized = sized) (fun d => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d)) $$ Hau
+      with ⟨%dc, ⟨Hnc, HQ⟩, -⟩
     imodintro
+    iframe Hnc
     dsimp only [walDropPend]
     try wp_auto
     wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hown]
