@@ -420,9 +420,7 @@ theorem pbWatchRequestU_recv_view (l : Loc) (m : WatchReqM) :
         exact ⟨a1.symm, a2.symm, a3.symm, a4.symm, a5.symm, a6.symm, a7.symm, a8.symm⟩
       | _ => simp_all [watchReqToW, watchReqWire, watchReqWire_cancel, watchReqWire_progress,
           watchReqWire_other]
-    have hkey : c0.key.length < 2 ^ 63 - 1 := by
-      simp only [watchReqWire, watchReqWireLen, grpcMsgMax] at hb
-      omega
+    have hkey : c0.key.length < 2 ^ 63 - 1 := watchReqWireLen_create_key_lt c0 hb
     ihave ⟨-, %iv, %w, %q, #HR, %Hiv, #HW, Ho⟩ := EtcdPb.watchReqSrv_create_elim l c r hreq $$ Hs
     ihave ⟨%v, %d1, %d2, %d3, %du, Hq, Hk, He, Hf, -, %Hv⟩ := EtcdPb.watchCreateReqOwnC_elim q r $$ Ho
     obtain ⟨v1, v2, v3, v4, v5, -⟩ := Hv

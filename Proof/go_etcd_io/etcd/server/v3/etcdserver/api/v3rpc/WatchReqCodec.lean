@@ -158,6 +158,13 @@ theorem watchReqSize_le_wireLen (c : EtcdPb.WatchReqC) (hu : watchReqNoUf c)
       List.length_nil, wireSlack]
     omega
 
+/-- **A create request within its bound has a key shorter than `2 ^ 63 - 1` bytes** (the old
+`createReqOwn`'s bound, which the server's view `watchReqRecv` holds; `WatchIfaceU.lean`'s R2). -/
+theorem watchReqWireLen_create_key_lt (c : CreateReqM)
+    (h : watchReqWireLen (watchReqWire (.create c)) < grpcMsgMax) : c.key.length < 2 ^ 63 - 1 := by
+  simp only [watchReqWire, watchReqWireLen, grpcMsgMax] at h
+  omega
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
