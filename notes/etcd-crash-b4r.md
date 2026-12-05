@@ -9,6 +9,8 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 
 Branch `b4r-split/2026-12-05` (`94da0f9c81`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's
 keep-form image at `L'`.
+- **Before the land queue:** `.recover` phases' `False`/`True` placeholders in `srvRowsT`/`srvRowsP` must be filled by R4
+  point 3 before B4-R goes to the land queue (03, #50 7436436528).
 - **Statement** `srvKeepRF_crash.law` (`P/CrashImageKRF.lean`, defs; OK'd by etcd-grove-03, #50 7435105775):
   `memberFirstCrash.law`'s inputs with the restart arm's `srvKeepRF`; out `srvKeyAt kr (.restart false o) ρo γm Dn`,
   `memberRestartFacts@L'` and `srvCrashImageK@L'` at a fresh registry (as T7's `crashImage_ofR`). The theorem takes the

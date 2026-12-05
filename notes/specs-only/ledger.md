@@ -16921,7 +16921,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `wal.Exist.specNc` (`ExistNc.lean`) is deleted; `wal.Exist.wp_proof` proves the new form, the Link unchanged.
 - **Decision.** Directed by the coordinator (no twin spec); the statement before/after is in the R4 report.
 
-## 2026-12-05 — the restart's rows lent from the keep slot: `srvKeepRF` in `srvArmLends`' shape, `walImgRow` over `walFilesK` (B4-R R4 point 1; PROTOTYPE on `b4r-r4/2026-12-05`, awaiting etcd-grove-03's OK)
+## 2026-12-05 — the restart's rows lent from the keep slot: `srvKeepRF` in `srvArmLends`' shape, `walImgRow` over `walFilesK` (B4-R R4 point 1, `b4r-r4/2026-12-05` `483dea933f`; decided, etcd-grove-03 #50 7436436528)
 
 - **Spec.** `crashK.srvKeepRF` (`dist/crash/CrashImageK.lean`, the slot's `.restart false o` contents, draft: no user),
   `walImgRow` and `srvCrashImageAtK` (`etcdserver/InvCrashImage.lean`), and new: `walFilesK`, `walFilesH` (moved from
@@ -16953,8 +16953,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `walImgRow dd id cid iw σ Hs dr a J := walFilesK … ∗ walAreaOk … ∗ srvCrashRowsK dd a J` (no share, no `a.dir`); the image
   `srvCrashImageAtK` keeps `⌜a.dir = srvWalDirOf dd⌝`, `walFilesH a` and the share beside it. Proved: `srvKeepRF_lends`
   (the arm meets `srvArmLends`), the rows' conversions to `walImgRow`/`bkImgRow`/`bkOpenRow`, `walFilesK_crash`.
-- **Decision.** Pending (etcd-grove-03). `srvKeepRF_crash.law`'s statement gains the binders `γp B` (forced by the new
-  parameters).
+- **New API law.** `fileHoldsMDurC_timeless` (bbolt's API module `Spec/go_etcd_io/bbolt/ApiCrash.lean`): the durable
+  crash-mode file predicate is timeless, so the backend rows of `srvRowsT` are (`srvRowsT_timeless`).
+- **Decision.** OK'd as posted: etcd-grove-03, #50 7436436528. `srvKeepRF_crash.law`'s statement gains the binders
+  `γp B` (forced by the new parameters). The `.recover` phases' `False`/`True` placeholders are filled by R4 point 3
+  before B4-R goes to the land queue.
 ## 2026-12-05 — the WAL callees of the restart route: the update in the `Nc` form (B4-R item 3; R4 point 2, etcd-grove-03 #50 7435240546, list #50 7435610035)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/`: `{openAtIndex,Open,OpenForRead}.lean` (commit lemma
@@ -16975,3 +16978,43 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   of raft's `aupd_wand_post`, `notes/perennial-changes.md`): `openWALFromSnapshot`, `RestartSnaps`, `RestartWalProbe`,
   WalTester's `restartRead`, and inside the WAL `HandleAppend` and `SaveSnapshot` before `walTail_append`.
 - **Decision.** OK: etcd-grove-03 (the `Nc` form as THE spec, #50 7435240546); fd2397cc (#50 7435620466, "take them all").
+## 2026-12-05 — the certificate law needs an image row in the batch lock and mvcc's `mvccImage_commit.law` (B4-R R4 point 4, remaining piece; PROPOSED, not applied, stopped for a decision)
+
+- **Spec.** `kbIcLaw γ P W Pk (srvICF γ ρo D0)` (`backend/InvBackend.lean:1982`, K-15/K-17) at the bootstrap backend's
+  instance: `W := fun _ => mvcc.api.mvccW gx`, `Pk := fun γB => batchLockInv (γ0.withPh (futPhys π0 γB)) (metaTMR cl
+  (futPhys π0 γB) γB P)` (`bootstrapBackend.lean:165-168`), with the apply protocol's row `Rw := TRow.triv`
+  (`:161`). The certificate `srvICF γ ρo D0 S := □ bkImgAny γ ρo S ∗ ⌜metaIdxOf D0 ≤ metaIdxOf S⌝` (`KBStep.lean`).
+- **Defect.** Not provable over today's definitions. `kbIcLaw` is a wand with no update (K-17), so the image must be
+  read off `obsIn γ P W Pk S` (`W ∗ Pk ∗ viewAtD … (sData P S) X ∗ dlsOwn ∗ hkOwn (hkData P S) ∗ rbOwn (rbData P S) ∗
+  fkdOwn (fkVals S)`) or `obsInW`, and none of it says anything of the image facts: `mvccW gx = lateW gx` (sealed)
+  gives no `mvccImage` of `sData P S`; `metaTMR` gives only `metaIs S' m` of a data `S'` agreeing with `S` on the hook
+  keys, the stored pair a committed one (`srvCIPair`) and the raft-term row; nothing gives `srvRLogLb A` with
+  `i = ai0 + |A|`, `imageRestAt`, `imageStOk`, `bkTermRow`, `confAt`, `confRowW`; and nothing bounds the stored index
+  below by `D0`'s. The image row the apply protocol keeps (`consInv γA Rw`) is in an invariant the wand cannot open,
+  and the bootstrap's is the trivial one. R1-c1 (the meta writes of `CreateMetaBucket`/`UnsafeSave` keep an image:
+  `imageRestAt_putRT` …) covers only the boot window; the commit invariant keeps `kbIcLaw` for the backend's whole
+  life, through every apply's `Unlock`, so the law is `etcd-dist-d6.md`'s "riskiest step" (the image row of
+  `batchLockInv` at every unlock, estimated there at 1000-1600 lines plus 300-600 for the mvcc law).
+- **Evidence.** `InvBackend.lean:1714` (`obsIn`), `:1971` (`obsInW`), `:1982` (`kbIcLaw`); `CindexBackend.lean:317`
+  (`metaTMR`); `InvApply.lean:586` (`batchLockInv`, no image row), `:437-475` (`TRow`, `consInv`'s `□ Rw.IR s.eff
+  s.p`); `mvcc/EtcdBackend.lean:103` (`mvccW`); `grep mvccImage_commit` finds no law (only `BackendImage.lean`'s
+  comment, "proposed").
+- **Proposed change** (no axiom; three shared statements, so for etcd-grove-03 and the owners named):
+  1. mvcc API (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/EtcdBackend.lean`), new law, proved inside mvcc:
+     `mvccImage_commit.law`: `mvccW gx ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ⊢ ∃ σ u, □ mvccImage S σ.log σ.crev u ∗
+     mvccStLb gx σ` with `σ.pending = none` (mvcc's state at the batch lock's free point; `mvccStLb` a new persistent
+     fragment of the store's state, or the existing one if mvcc has it), the generalization of
+     `mvccImage_snapshot.law`.
+  2. `batchLockInv γ TM` (`InvApply.lean:586`) gains the image row, kept by every `Unlock` (the apply thread's
+     entries, conf changes, the deferred `SetConsistentIndex`, the compactor):
+     `∗ □ (∃ (A : List EntryModel) (m : Membership), srvRLogLb ρ.rd.raft A ∗ ⌜uint.Z mm.1 = uint.Z ρ.rd.raft.ai0 +
+     A.length⌝ ∗ mvccStAt gx (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∗ restRow γ P A ∗ confAt cl (uint.nat mm.1) m ∗
+     confRowRow γ P mm.1 m)`, where `restRow`/`confRowRow` read `imageRestAt`, `bkTermRow` and `confRowW` off the
+     tracked buckets the backend's `rbOwn`/`hkOwn` fix, so that with (1) and `obsIn`'s own rows they give
+     `bkImg γ ρo mm.1 A S m`; or, for the crash instance only, `metaTMR`'s data `S'` replaced by a persistent image row
+     of the hook-and-tracked part.
+  3. The floor: `batchLockInv`'s (or `metaTMR`'s) `∗ ⌜uint.nat (metaIdxOf D0) ≤ uint.nat mm.1⌝` at the crash instance's
+     opening data `D0` (the stored index never moves down within one backend), with `metaIdxOf S = mm.1` from `metaIs`.
+  The law is then `kbIcLaw_srvICF`, one file beside `KBStep.lean`. The alternative, `kbIcLaw` with an invariant access
+  (`={E}=∗ □ IC S`, reopening `consInv`), reverses K-17 and still needs (1) and a non-trivial `Rw`.
+- **Decision.** Pending (etcd-grove-03; mvcc's API owner for (1)). Nothing applied.

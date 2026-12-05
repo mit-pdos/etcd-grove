@@ -152,9 +152,16 @@ a `bootOkRK` beside `bootOkR`, over `restartOkL` and the tag, used only by the c
   `srvKeepRF` before/after.
 - **Open: the certificate law** `kbIcLaw γ P W Pk (srvICF … D0)`, i.e. `obsIn`/`obsInW` at `S` give an image at an index
   at least `D0`'s. It needs `W`'s instance for the bootstrap backend (the meta writes of `CreateMetaBucket`/`UnsafeSave`
-  keep the image; R1-c1) and the index's monotonicity. Not started.
+  keep the image; R1-c1) and the index's monotonicity.
+- **The certificate law is blocked (2026-12-05, stopped for a decision; ledger "the certificate law needs an image row
+  in the batch lock").** `kbIcLaw` is an update-free wand (K-17), so the image of `S` must come from `obsIn`/`obsInW`'s
+  resources, and they carry none: `mvccW` (sealed `lateW`) gives no `mvccImage`, `metaTMR` only `metaIs` of a data
+  agreeing on the hook keys, and nothing gives the raft-side rows (`srvRLogLb A`, `confAt`, `confRowW`) or the floor
+  `metaIdxOf D0 ≤ metaIdxOf S`. R1-c1 covers the boot window only; the commit invariant keeps the law through every
+  apply's `Unlock`, so this is d6's riskiest step (the image row of `batchLockInv` at every unlock) plus mvcc's
+  `mvccImage_commit.law`. Proposal (three shared statements) in the ledger entry; nothing applied.
 
-## Point 1: the rows lent over outer binders (2026-12-05, prototype; awaiting etcd-grove-03's OK)
+## Point 1: the rows lent over outer binders (2026-12-05; OK'd by etcd-grove-03, #50 7436436528)
 
 Merged `b4r-split` at `a86a66f5fb` first (clean). Ledger entry 2026-12-05 "the restart's rows lent from the keep slot".
 - **Why outer binders.** `srvFilesLent_keep` needs `srvArmLends` for *fixed* `RowsT RowsP`; `srvKeepRF` bound the rows'
