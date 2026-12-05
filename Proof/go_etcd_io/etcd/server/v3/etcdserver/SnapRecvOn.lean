@@ -653,9 +653,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   -- (route B) the entries within the boot log's length the boot policy's
   ihave %hbcc' := srv_bootPrefix_ccBoot γr.raft (γr.raft.pre ++ A') $$ [HrI HA'']
   · iframe HrI HA''
-  ihave Hax := membership.clusterImageOk_restModel.wp_proof cl γr.raft γr.kv.c0
+  ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun _ => by rw [apply.restLeasesWith_mem]) $$ Hrc HA'' Hmem
+    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun _ => by rw [apply.restLeasesWith_mem]) $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
