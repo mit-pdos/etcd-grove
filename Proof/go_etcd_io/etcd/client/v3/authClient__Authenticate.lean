@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.authClient__Authenticate
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__Authenticate
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -32,10 +33,8 @@ theorem authClient.Authenticate.wp_proof
   iunfold authObjAt at Hapi
   icases Hapi with ⟨%rac, %conn, %sl, #Hremote, #Hrac, #Hconn, #Hcopts, #Hsl⟩
   wp_auto
-  ihave Hsend : (pbAuthenticateRequest (GF := GF)).send «$a1_ptr» ⟨name, pw⟩ $$ [«$a1»]
-  · simp only [pbAuthenticateRequest]
-    iexists _
-    iframe «$a1»
+  imod pbAuthenticateRequest_send_intro (GF := GF) «$a1_ptr» _ name pw $$ [«$a1»] with Hsend
+  · iframe «$a1»
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩

@@ -24,6 +24,7 @@ public import QuePaxa.Proof.raxos.replica.src.ProposerMessage__PbModelUnmarshal
 public import QuePaxa.Proof.raxos.replica.src.ProposerMessage__PbModelMergeFrom
 public import QuePaxa.Proof.raxos.replica.src.ProposerMessage__PbModelClone
 public import QuePaxa.Proof.raxos.replica.src.ProposerMessage__PbModelReset
+public import QuePaxa.Proof.raxos.replica.src.PbProposerMessageMarshalFailOk
 
 @[expose] public section
 
@@ -88,11 +89,24 @@ theorem pbQpPmC_ownedOk_linked : PbOwnedOk (pbQpPmC (GF := GF)) pbQpPmO :=
     QpxProposerMessage.PbModelIsInit.wp_proof QpxProposerMessage.PbModelIsNil.wp_proof
     QpxProposerMessage.wp_PbModelUnmarshal QpxProposerMessage.PbModelReset.wp_proof
 
+open models_lab.pbcodec in
+theorem QpxProposerMessage.wp_PbModelAppendFail : QpxProposerMessage.PbModelAppend.specFail (GF := GF) (hG := hG) :=
+  QpxProposerMessage.PbModelAppend.wp_proofFail AppendTag.wp AppendVarint.wp
+    QpxProposerMessage_Proposal.wp_PbModelSize QpxProposerMessage_Proposal.wp_PbModelAppend QpxProposerMessage_Proposal.wp_PbModelAppendFail
+    QpxProposerMessage_DecidedSlot.wp_PbModelSize QpxProposerMessage_DecidedSlot.wp_PbModelAppend QpxProposerMessage_DecidedSlot.wp_PbModelAppendFail
+
+/-- **`raxos.replica.src.ProposerMessage`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`), over its methods' linked proofs. -/
+theorem pbQpPmC_marshalFailOk_linked : PbMarshalFailOk (pbQpPmC (GF := GF)) pbQpPmO :=
+  pbQpPmC_marshalFailOk QpxProposerMessage.wp_PbModelSize QpxProposerMessage.wp_PbModelAppendFail
+    QpxProposerMessage.PbModelIsInit.wp_proof
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpPmC_codecOk_linked
 #print axioms pbQpPmC_ownedOk_linked
+#print axioms pbQpPmC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

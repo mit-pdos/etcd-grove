@@ -1213,10 +1213,18 @@ def hdrsReady (H : HttpNet GF) (wr : GoInterface) (a : GoString) (R : HReq) :
 /-- `http.Serve(l, h)` on the listener bound at `a` with `a`'s protocol registered, with a handler
 of `a` and `httpProcSlots`
 copies of the resource its invocations borrow: returns an error if it returns (it serves each
-request on its own goroutine). -/
+request on its own goroutine). Each invocation is lent, besides one copy of `Rs`, the thread token
+of the goroutine it runs on (`threadTok`), and gives both back (#85 S1, 2026-12-05,
+`notes/specs-only/ledger.md`): go1.27.3 `net/http/server.go:3604` starts `go c.serve(connCtx)` for
+each accepted connection, which calls the handler (`:2157`) for each request on it, one after the
+other; HTTP/2 starts `go sc.runHandler(...)` for each stream (`internal/http2/server.go:2005,2255,
+2290,3129`, "Run on its own goroutine"). No wait group of the server counts these goroutines (its
+`listenerGroup` counts `Serve` calls, `:3210,3747`), so the forked goroutine's whole token is the
+handler's while it runs, as the model's `Fork` gives a forked thread its token (`wp_fork_tok_body`).
+Go check: `examples/axiomcx/servethread/`. -/
 def Serve_spec (H : HttpNet GF) : Prop :=
   ∀ (l h : GoInterface) (a : GoString) (Rs : IProp GF),
-    ⊢ {{ httpListenerAt (GF := GF) l a (H.proto a) ∗ handlerOk H a Rs h ∗
+    ⊢ {{ httpListenerAt (GF := GF) l a (H.proto a) ∗ handlerOk H a iprop(Rs ∗ threadTok) h ∗
           [∗list] _x ∈ List.replicate httpProcSlots (), Rs }}
         (App (App (Val (@! _root_.Perennial.net.http.Serve)) (Val #l)) (Val #h))
       {{ (err : GoInterface), RET #err; True }}

@@ -37,6 +37,23 @@ abbrev InternalRaftRequest.PbModelUnmarshal.spec : Prop :=
           irrAny l
       | some c => ⌜err = GoInterface.nil⌝ ∗ irrOwnC l c }}
 
+/-- **`proto.Unmarshal`, its decoded content before the final freeze** (#37 IRR step 2a-ii): as `spec`, with the
+decoded message in its decoding state (`irrDecSt`: the struct and every sub-message owned, their size caches
+included), from which a client allocates its own invariants (`apply.irrDecSt_is`). `spec`'s post is this one
+frozen (`irrDecSt_freeze`). -/
+abbrev InternalRaftRequest.PbModelUnmarshal.specDec : Prop :=
+  ∀ (l : Loc) (b : GoSlice) (dq : DFrac) (bs : List w8),
+  {{ irrAny (GF := GF) l ∗ b ↦*{dq} bs }}
+    (App (Val (l @!! go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty @!! go!"PbModelUnmarshal"))
+      (Val #b))
+  {{ (err : GoInterface), RET #err; b ↦*{dq} bs ∗
+      match irrDecodeC bs with
+      | none => (∃ e : Loc,
+          ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
+          e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
+          irrAny l
+      | some c => ⌜err = GoInterface.nil⌝ ∗ irrDecSt l c }}
+
 end spec
 
 end EtcdGrove
