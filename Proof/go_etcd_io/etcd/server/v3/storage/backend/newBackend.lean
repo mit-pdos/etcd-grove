@@ -482,7 +482,8 @@ private theorem bbolt.kvGlue_OpenC
           isimp only [dbCrashKeep, onFs_some hfs]
           iexact Hrec
         imod Hcommit $$ [] with HQc
-        · iexists γ, gh
+        · unfold bkRecAt
+          iexists γ, gh
           unfold recInv
           iexact Hri
         imodintro
