@@ -13,8 +13,11 @@ message out. The string `CancelReason` is a plain value; a content **marshals** 
   element's `eventFresh`, itself its own flag and its sub-messages': `watchRespSubFresh`).
 - **Owned** (`watchRespOwnP l c sc ph ss ps`): the struct at `1`, its `Header` pointer `ph`, its slice `ss`
   holding the element pointers `ps` at some fraction (frozen elements), its unknown fields at some fraction.
-- **Decoded** (`watchRespDecSt`): the struct, the `Header` and every element owned whole (`hdrDecSt`,
+- **Decoding** (`watchRespDecSt`): the struct, the `Header` and every element owned whole (`hdrDecSt`,
   `eventDecSt`), the slice owned with its capacity (the decoder appends to it).
+- **Decoded** (`watchRespDecC`, the `decC`; 2026-12-04): owned as `watchRespOwnP`, but the `Header` owned whole
+  (`hdrDecSt`); `PbOwnedOk`'s first law freezes it, `watchRespDecC_split` gives the client the header owned
+  (`watchRespHdrOwn`) and the rest frozen (`watchRespRest`).
 -/
 module
 
@@ -366,7 +369,7 @@ def watchRespOwnP (l : Loc) (c : WatchRespC) (sc : w32) (ph : Loc) (ss : GoSlice
     optHdr ph c.header ∗ (∃ ds, ss ↦*{ds} ps) ∗ ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗
     (∃ du, v.unknownFields' ↦*{du} c.uf))
 
-/-- An owned `*WatchResponse` holding `c` (`PbOwned`'s `ownC`, and the decoded object). -/
+/-- An owned `*WatchResponse` holding `c` (`PbOwned`'s `ownC`). -/
 def watchRespOwnC (l : Loc) (c : WatchRespC) : IProp GF :=
   iprop(∃ (sc : w32) (ph : Loc) (ss : GoSlice) (ps : List Loc), watchRespOwnP l c sc ph ss ps)
 
@@ -374,6 +377,44 @@ def watchRespOwnC (l : Loc) (c : WatchRespC) : IProp GF :=
 def watchRespOwnFresh (l : Loc) (c : WatchRespC) : IProp GF :=
   iprop(∃ (ph : Loc) (ss : GoSlice) (ps : List Loc),
       watchRespOwnP l c (cacheStore (watchRespSize c)) ph ss ps ∗ watchRespSubFresh ph ps c)
+
+/-- **The decoded `*WatchResponse` holding `c`** (`PbModelC`'s `decC`, 2026-12-04): as `watchRespOwnP`, but its
+`Header` owned whole (`optHdrDec`: `ResponseHeader`'s owned predicate `hdrDecSt`, the receiver's own allocation) and
+its header's unknown fields valid. `PbOwnedOk`'s first law freezes the header (`watchRespDecC_own`); the client takes
+it owned (`watchRespDecC_split`). -/
+def watchRespDecC (l : Loc) (c : WatchRespC) : IProp GF :=
+  iprop(∃ (ph : Loc) (ss : GoSlice) (ps : List Loc) (v : etcdserverpb.WatchResponse), l ↦ v ∗
+    ⌜v.Header' = ph ∧ v.WatchId' = c.watchId ∧ v.Created' = c.created ∧ v.Canceled' = c.canceled ∧
+      v.CompactRevision' = c.compactRevision ∧ v.CancelReason' = c.cancelReason ∧
+      v.Fragment' = c.fragment ∧ v.Events' = ss ∧ ufWire watchRespSchema c.uf ∧
+      (∀ h, c.header = some h → ufWire respHeaderSchema h.uf)⌝ ∗
+    optHdrDec ph c.header ∗ (∃ ds, ss ↦*{ds} ps) ∗ ([∗list] p;e ∈ ps;c.events, eventRoC p e) ∗
+    (∃ du, v.unknownFields' ↦*{du} c.uf))
+
+open Iris.ProofMode in
+/-- **The decoded object, its header frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem watchRespDecC_own (l : Loc) (c : WatchRespC) (E : CoPset) :
+    watchRespDecC (GF := GF) l c ⊢ |={E}=> watchRespOwnC l c := by
+  unfold watchRespDecC watchRespOwnC watchRespOwnP
+  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, Hps, Hes, Hu⟩
+  obtain ⟨d0, d1, d2, d3, d4, d5, d6, d7, hu0, hu1⟩ := Hv
+  ihave Hh' : |={E}=> optHdr (GF := GF) ph c.header $$ [Hh]
+  · cases hh : c.header with
+    | none => simp only [optHdrDec, optHdr]; iintro; iexact Hh
+    | some h =>
+      simp only [optHdrDec, optHdr]
+      iapply (hdrDecSt_freeze _ h (hu1 h hh) E)
+      iexact Hh
+  imod Hh' with Hh
+  imodintro
+  iexists v.sizeCache', ph, ss, ps, v
+  iframe Hl Hh Hes
+  isplitr
+  · ipureintro
+    exact ⟨d0, d1, d2, d3, d4, d5, d6, d7, rfl, hu0⟩
+  isplitl [Hps]
+  · iexact Hps
+  iexact Hu
 
 /-- Any owned `*WatchResponse`. -/
 def watchRespAny (l : Loc) : IProp GF := iprop(∃ v : etcdserverpb.WatchResponse, l ↦ v)
@@ -391,31 +432,32 @@ def watchRespDecSt (l : Loc) (c : WatchRespC) : IProp GF :=
     v.unknownFields' ↦* c.uf ∗ ownSliceCap w8 v.unknownFields' (DFrac.own 1))
 
 open Iris.ProofMode in
-/-- **The decoded message, its sub-messages frozen**: the owned object. -/
-theorem watchRespDecSt_freeze (l : Loc) (c : WatchRespC) (hu : watchRespUfValid c) (E : CoPset) :
-    watchRespDecSt (GF := GF) l c ⊢ |={E}=> watchRespOwnC l c := by
+/-- **The decoded message, its events frozen**: the decoded object (its header still owned). -/
+theorem watchRespDecSt_dec (l : Loc) (c : WatchRespC) (hu : watchRespUfValid c) (E : CoPset) :
+    watchRespDecSt (GF := GF) l c ⊢ |={E}=> watchRespDecC l c := by
   obtain ⟨hu0, hu1, hu2⟩ := hu
-  unfold watchRespDecSt watchRespOwnC watchRespOwnP
+  unfold watchRespDecSt watchRespDecC
   iintro ⟨%v, Hl, Hh, %Hd, ⟨%ps, Hps, -, Hes⟩, HUs, -⟩
-  ihave Hh' : |={E}=> optHdr (GF := GF) v.Header' c.header $$ [Hh]
-  · cases hh : c.header with
-    | none => simp only [optHdrDec, optHdr]; iintro; iexact Hh
-    | some h =>
-      simp only [optHdrDec, optHdr]
-      iapply (hdrDecSt_freeze _ h (hu1 h hh) E)
-      iexact Hh
-  imod Hh' with Hh
   imod (eventsDec_freeze ps E c.events hu2) $$ Hes with Hes
   imodintro
-  iexists v.sizeCache', v.Header', v.Events', ps, v
+  iexists v.Header', v.Events', ps, v
   iframe Hl Hh Hes
   isplitr
   · ipureintro
     obtain ⟨d1, d2, d3, d4, d5, d6⟩ := Hd
-    exact ⟨rfl, d1, d2, d3, d4, d5, d6, rfl, rfl, hu0⟩
+    exact ⟨rfl, d1, d2, d3, d4, d5, d6, rfl, hu0, hu1⟩
   isplitl [Hps]
   · iexists (DFrac.own 1); iexact Hps
   iexists (DFrac.own 1); iexact HUs
+
+open Iris.ProofMode in
+/-- **The decoded message, its sub-messages frozen**: the owned object. -/
+theorem watchRespDecSt_freeze (l : Loc) (c : WatchRespC) (hu : watchRespUfValid c) (E : CoPset) :
+    watchRespDecSt (GF := GF) l c ⊢ |={E}=> watchRespOwnC l c := by
+  iintro H
+  imod (watchRespDecSt_dec l c hu E) $$ H with H
+  iapply (watchRespDecC_own l c E)
+  iexact H
 
 open Iris.ProofMode in
 theorem watchRespDecSt_any (l : Loc) (c : WatchRespC) :
@@ -481,7 +523,7 @@ def pbWatchRespM : PbModelC GF where
   wire m bs := watchRespDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.WatchResponse))
-  dec l m := iprop(∃ c, watchRespOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, watchRespDecC l c ∗ ⌜id c = m⌝)
   C := WatchRespC
   roC := watchRespRoC
   roC_persistent _ _ := inferInstance
@@ -496,7 +538,7 @@ def pbWatchRespM : PbModelC GF where
     ihave %Hu := watchRespRoC_valid l c $$ H
     ipureintro
     exact (watchRespLevels_valid c).2 Hu
-  decC := watchRespOwnC
+  decC := watchRespDecC
   decC_dec l c _ := by
     iintro H
     iexists c
@@ -524,7 +566,7 @@ def pbWatchRespO : PbOwned (pbWatchRespC (GF := GF)) where
 @[simp] theorem pbWatchRespC_roC : (pbWatchRespC (GF := GF)).data.roC = watchRespRoC := rfl
 @[simp] theorem pbWatchRespC_size : (pbWatchRespC (GF := GF)).data.size = watchRespSize := rfl
 @[simp] theorem pbWatchRespC_decC (l : Loc) (c : WatchRespC) :
-    (pbWatchRespC (GF := GF)).data.decC l c = watchRespOwnC l c := rfl
+    (pbWatchRespC (GF := GF)).data.decC l c = watchRespDecC l c := rfl
 @[simp] theorem pbWatchRespC_blank (l : Loc) :
     (pbWatchRespC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.WatchResponse)) := rfl
 theorem pbWatchRespC_ufValid (c : WatchRespC) :
@@ -551,6 +593,61 @@ theorem watchRespOwnC_intro (l : Loc) (v : etcdserverpb.WatchResponse) (oh : Opt
   isplitl [Hps]
   · iexists ds; iexact Hps
   iexists du; iexact Hu
+
+/-- **The decoded reply's header** (`watchRespDecC_split`): the field read-only, the header owned whole
+(`ResponseHeader`'s owned predicate `hdrDecSt`, through `optHdrDec`), or nil. -/
+def watchRespHdrOwn (l : Loc) (c : WatchRespC) : IProp GF :=
+  iprop(∃ ph : Loc, l.[etcdserverpb.WatchResponse, go!"Header"] ↦□ ph ∗ optHdrDec ph c.header)
+
+/-- **The rest of the decoded reply, frozen** (`watchRespDecC_split`): not `null`, its six scalar fields, its
+`Events` slice and the frozen events (mvccpb's own `eventRoC`). -/
+def watchRespRest (l : Loc) (c : WatchRespC) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ l.[etcdserverpb.WatchResponse, go!"WatchId"] ↦□ c.watchId ∗
+    l.[etcdserverpb.WatchResponse, go!"Created"] ↦□ c.created ∗
+    l.[etcdserverpb.WatchResponse, go!"Canceled"] ↦□ c.canceled ∗
+    l.[etcdserverpb.WatchResponse, go!"CompactRevision"] ↦□ c.compactRevision ∗
+    l.[etcdserverpb.WatchResponse, go!"CancelReason"] ↦□ c.cancelReason ∗
+    l.[etcdserverpb.WatchResponse, go!"Fragment"] ↦□ c.fragment ∗
+    ∃ (ss : GoSlice) (ps : List Loc), l.[etcdserverpb.WatchResponse, go!"Events"] ↦□ ss ∗ ss ↦*□ ps ∗
+      [∗list] p;e ∈ ps;c.events, eventRoC p e)
+
+instance watchRespRest_persistent (l : Loc) (c : WatchRespC) :
+    Persistent (watchRespRest (GF := GF) l c) := by
+  unfold watchRespRest; infer_instance
+
+open Iris.ProofMode in
+/-- **The decoded reply splits into its frozen rest and its owned header** (#81's ask: the client's `Recv()` takes
+the header owned). The struct's visible fields are persisted; its unknown fields and size cache are dropped (the
+client calls no protobuf method on it). -/
+theorem watchRespDecC_split (l : Loc) (c : WatchRespC) (E : CoPset) :
+    (pbWatchRespC (GF := GF)).data.decC l c ⊢ |={E}=> watchRespRest l c ∗ watchRespHdrOwn l c := by
+  rw [pbWatchRespC_decC]
+  unfold watchRespDecC watchRespRest watchRespHdrOwn
+  iintro ⟨%ph, %ss, %ps, %v, Hl, %Hv, Hh, ⟨%ds, Hps⟩, #Hes, -⟩
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, ph', wi, cr, ca, cv, cn, fr, ss', us, sc'⟩
+  simp only at Hv
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -, -⟩ := Hv
+  subst h1 h2 h3 h4 h5 h6 h7 h8
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Header with #F1
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ WatchId with #F2
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Created with #F3
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Canceled with #F4
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ CompactRevision with #F5
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ CancelReason with #F6
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Fragment with #F7
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Events with #F8
+  imod ownSlice_persist _ _ _ $$ Hps with #Hps
+  imodintro
+  isplitr
+  · isplitr
+    · ipureintro; exact Hl0
+    iframe F2 F3 F4 F5 F6 F7
+    iexists _, ps
+    iframe F8 Hps Hes
+  · iexists _
+    iframe F1 Hh
 
 end defs2
 

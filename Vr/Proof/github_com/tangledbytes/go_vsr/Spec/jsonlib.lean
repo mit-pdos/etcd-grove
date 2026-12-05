@@ -221,17 +221,6 @@ theorem kitCodecOk_scan (F : List w8 → Bool → w64 × w64) :
   icases H with ⟨-, ⟨-, -, Hs⟩, -⟩
   iexact Hs
 
-/-- The codec's route at `codecPart jc`, from the driver's facts and the codec registered. -/
-theorem kitCodecOk_route (F : List w8 → Bool → w64 × w64) :
-    codecSet (GF := GF) ∗ kitCodecOk F ⊢ codecRoute (codecPart jc) F := by
-  unfold kitCodecOk codecRoute codecSet
-  iintro ⟨#Hset, #Hk⟩
-  icases Hk with ⟨-, Hc, -⟩
-  iexists (kitFn go!"jsonMarshal"), (kitFn go!"jsonUnmarshal")
-  isplitr
-  · iexact Hset
-  iexact Hc
-
 /-- `Unmarshal` into a `*T`, `T` a driver type with `JSONModelUnmarshal`, from the driver's facts. -/
 theorem kitCodecOk_unmarshalVia (F : List w8 → Bool → w64 × w64) (T : go.GoType) (l : Loc)
     (hT : T ∈ kitTypes)

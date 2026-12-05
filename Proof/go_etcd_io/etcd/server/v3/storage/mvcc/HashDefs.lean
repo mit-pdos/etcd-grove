@@ -93,6 +93,14 @@ def mvcc.hashStorageOk (h : Loc) : IProp GF :=
 instance mvcc.hashStorageOk_persistent (h : Loc) : Persistent (mvcc.hashStorageOk (GF := GF) h) := by
   unfold mvcc.hashStorageOk; infer_instance
 
+/-- **`HashByRev`'s error** (persistent; #85 hashkv3, 2026-12-04, ledger): `nil`, `ErrCompacted`'s value
+or `ErrFutureRev`'s (`hash.go`'s `HashByRev`, `kvstore.go`'s `hashByRev`). -/
+def mvcc.hashErrOk (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ globalAddr ErrCompacted ↦□ err ∨ globalAddr ErrFutureRev ↦□ err)
+
+instance mvcc.hashErrOk_persistent (err : GoInterface) : Persistent (mvcc.hashErrOk (GF := GF) err) := by
+  unfold mvcc.hashErrOk; infer_instance
+
 /-- **A hasher `newKVHasher` made** (exclusive; see the file header): its `hash` is a `*digest`,
 owned, over a Castagnoli table, read-only for good (the checksum it holds is not tracked). -/
 def mvcc.kvHasherOk (h : kvHasher) : IProp GF :=

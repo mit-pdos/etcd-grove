@@ -153,10 +153,6 @@ theorem isBest_of_selInv {bl bo bc : Nat} {blog : List Entry} {seen : List Dvc}
   · left; omega
   · right; exact ⟨by omega, by rw [← h3]; omega⟩
 
-theorem selInv_ne_nil {bl bo bc : Nat} {blog : List Entry} {seen : List Dvc}
-    (h : SelInv true bl bo bc blog seen) : seen ≠ [] := by
-  intro hs; have := h.1.mpr hs; simp at this
-
 /-- The DoViewChanges' distinct replica ids (their keys), more than half of `n`, make a
 quorum. -/
 theorem quorum_of_rids (n : Nat) (ds : List Dvc) (hlt : ∀ d ∈ ds, d.rid < n) (ids : List Nat)

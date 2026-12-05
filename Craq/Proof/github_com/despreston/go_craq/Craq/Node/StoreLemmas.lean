@@ -136,8 +136,6 @@ theorem maxCommitted_unique (S : StoreS) (k : GoString) (m : w64)
     · exact maxCommitted_ub S k x m hx
   word
 
-theorem maxCommitted_nil (k : GoString) : StoreS.maxCommitted [] k = W64 0 := rfl
-
 theorem maxCommitted_write (S : StoreS) (k x : GoString) (v : w64) (k' : GoString) :
     (S.write k x v).maxCommitted k' = S.maxCommitted k' := by
   apply maxCommitted_unique

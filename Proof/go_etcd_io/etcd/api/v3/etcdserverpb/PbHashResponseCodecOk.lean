@@ -217,8 +217,8 @@ theorem pbHashRespC_ownedOk
     pbHashRespO_ownCFresh, pbHashRespO_anyC, pbEncC_pbHashRespC]
   try dsimp only [pbHashRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : HashRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : HashRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.HashResponse) : IProp GF) ⊢ hashRespAny l

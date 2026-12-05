@@ -197,8 +197,8 @@ theorem pbQpDecSlotC_ownedOk
     pbQpDecSlotO_ownCFresh, pbQpDecSlotO_anyC, pbEncC_pbQpDecSlotC]
   dsimp only [pbQpDecSlotO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : QpDecSlotC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : QpDecSlotC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val raxos.replica.src.Decisions_DecidedSlot) : IProp GF) ⊢ qpDecSlotAny l

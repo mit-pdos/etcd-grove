@@ -169,13 +169,6 @@ theorem ipv4port.lessP_irrefl (o : List w8) (p : Nat) : ipv4port.lessP o p o p =
   · rfl
   · have := (ipv4port.lessP_iff _ _ _ _).1 h; omega
 
-theorem ipv4port.lessP_asymm (o : List w8) (p : Nat) (o' : List w8) (p' : Nat)
-    (h : ipv4port.lessP o p o' p' = true) : ipv4port.lessP o' p' o p = false := by
-  have h1 := (ipv4port.lessP_iff _ _ _ _).1 h
-  cases h2 : ipv4port.lessP o' p' o p
-  · rfl
-  · have := (ipv4port.lessP_iff _ _ _ _).1 h2; omega
-
 theorem ipv4port.lessP_trans (o : List w8) (p : Nat) (o' : List w8) (p' : Nat) (o'' : List w8)
     (p'' : Nat) (h1 : ipv4port.lessP o p o' p' = true) (h2 : ipv4port.lessP o' p' o'' p'' = true) :
     ipv4port.lessP o p o'' p'' = true := by
@@ -200,13 +193,6 @@ theorem ipv4port.lessAddr_irrefl (a : List w8) : ipv4port.lessAddr a a = false :
   cases ipv4port.fhp a with
   | none => rfl
   | some x => exact ipv4port.lessP_irrefl _ _
-
-theorem ipv4port.lessAddr_asymm (a b : List w8) (h : ipv4port.lessAddr a b = true) :
-    ipv4port.lessAddr b a = false := by
-  unfold ipv4port.lessAddr at *
-  rcases ha : ipv4port.fhp a with _ | ⟨o, p⟩ <;> rcases hb : ipv4port.fhp b with _ | ⟨o', p'⟩ <;>
-    simp only [ha, hb] at h ⊢
-  all_goals first | exact ipv4port.lessP_asymm _ _ _ _ h | cases h
 
 theorem ipv4port.lessAddr_trans (a b c : List w8) (h1 : ipv4port.lessAddr a b = true)
     (h2 : ipv4port.lessAddr b c = true) : ipv4port.lessAddr a c = true := by

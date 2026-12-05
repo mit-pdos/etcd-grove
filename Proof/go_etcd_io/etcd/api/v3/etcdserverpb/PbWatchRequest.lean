@@ -10,8 +10,11 @@ field, then the member's object).
 - **Frozen** (`watchReqRoC`): the `RequestUnion` field `↦□`, the member frozen (`roC` of its type), the hidden
   fields in `pbMsg`. **The witness** (`watchReqFresh`): the level's flag and the member's witness.
 - **Owned** (`watchReqOwnP`): the struct at `1`, its member frozen, its unknown fields at some fraction.
-- **Decoded** (`watchReqDecSt`): the struct, the member's wrapper and the member (decoded in place) owned whole;
-  frozen at the end (`watchReqDecSt_freeze`). A typed-nil wrapper or a nil member pointer (which the encoder
+- **Decoding** (`watchReqDecSt`): the struct, the member's wrapper and the member (decoded in place) owned whole;
+  frozen at the end (`watchReqDecSt_freeze`).
+- **Decoded** (`watchReqDecC`, the `decC`; 2026-12-04): a create member owned whole (`watchReqUDecC`), a cancel or
+  progress member frozen; `PbOwnedOk`'s first law freezes the create member (`watchReqDecC_own`), and
+  `watchReqDecC_elim` gives the server the create request as `WatchCreateRequest`'s own `ownC` (`watchReqSrv`). A typed-nil wrapper or a nil member pointer (which the encoder
   writes as an empty message) is the object of no content: no decoder or `Clone` makes one.
 - **The model** (`pbWatchReqM`): the content; it always marshals (its nesting is two).
 -/
@@ -493,7 +496,7 @@ def watchReqOwnP (l : Loc) (c : WatchReqC) (sc : w32) (iv : GoInterface) : IProp
     ⌜v.RequestUnion' = iv ∧ v.sizeCache' = sc ∧ ufWire watchReqSchema c.uf⌝ ∗
     watchReqURo iv c.req ∗ (∃ du, v.unknownFields' ↦*{du} c.uf))
 
-/-- An owned `*WatchRequest` holding `c` (`PbOwned`'s `ownC`, and the decoded object). -/
+/-- An owned `*WatchRequest` holding `c` (`PbOwned`'s `ownC`). -/
 def watchReqOwnC (l : Loc) (c : WatchReqC) : IProp GF :=
   iprop(∃ (sc : w32) (iv : GoInterface), watchReqOwnP l c sc iv)
 
@@ -641,20 +644,6 @@ theorem watchReqUDec_freezeRo (iv : GoInterface) (E : CoPset) (o : Option WatchR
     imodintro
     iexists w, q; iframe HW HQ; ipureintro; exact h
 
-/-- **The decoded `WatchRequest`, its member frozen**: the owned object. -/
-theorem watchReqDecSt_freeze (l : Loc) (c : WatchReqC) (hu : watchReqUfOk c) (E : CoPset) :
-    watchReqDecSt (GF := GF) l c ⊢ |={E}=> watchReqOwnC l c := by
-  have hu' := (watchReqUfOk_iff c).1 hu
-  unfold watchReqDecSt watchReqOwnC watchReqOwnP
-  iintro ⟨%v, Hl, HO, HUs, -⟩
-  imod (watchReqUDec_freezeRo v.RequestUnion' E c.req hu'.2) $$ HO with #HO
-  imodintro
-  iexists v.sizeCache', v.RequestUnion', v
-  iframe Hl HO
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, hu'.1⟩
-  iexists (DFrac.own 1); iexact HUs
-
 /-- **A decoded `WatchRequest`, frozen** (its unknown fields valid at every level). -/
 theorem watchReqDecSt_freezeRo (l : Loc) (E : CoPset) (c : WatchReqC) (hu : watchReqUfOk c) :
     watchReqDecSt (GF := GF) l c ⊢ |={E}=> watchReqRoC l c := by
@@ -679,6 +668,95 @@ theorem watchReqDecSt_freezeRo (l : Loc) (E : CoPset) (c : WatchReqC) (hu : watc
   · iexists rq; iframe H1 HO
   iframe Hpb
   ipureintro; exact hu'.1
+
+/-! ## The decoded object (`decC`, 2026-12-04): the create member owned -/
+
+/-- **The member of a decoded `WatchRequest`**: `nil`; a create request owned whole in its wrapper (the decoder's
+`watchCreateReqDecSt`: in Go the receiver's own allocation, which etcd's `recvLoop` rewrites); a cancel or progress
+request frozen in its wrapper, as in `ownC` (`watchReqURo`). -/
+def watchReqUDecC (iv : GoInterface) : Option WatchReqU → IProp GF
+  | none => iprop(⌜iv = interface.nil⌝)
+  | some (.create r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyC #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CreateRequest, go!"CreateRequest"] ↦ q ∗ watchCreateReqDecSt q r)
+  | some (.cancel r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyX #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CancelRequest, go!"CancelRequest"] ↦□ q ∗ watchCancelReqRoC q r)
+  | some (.progress r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyP #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_ProgressRequest, go!"ProgressRequest"] ↦□ q ∗ watchProgressReqRoC q r)
+
+/-- **The decoded `*WatchRequest` holding `c`** (`PbModelC`'s `decC`): the struct owned, its member as
+`watchReqUDecC` (a create request owned), its unknown fields at some fraction, every level's unknown fields valid. -/
+def watchReqDecC (l : Loc) (c : WatchReqC) : IProp GF :=
+  iprop(∃ v : etcdserverpb.WatchRequest, l ↦ v ∗ ⌜watchReqUfOk c⌝ ∗ watchReqUDecC v.RequestUnion' c.req ∗
+    (∃ du, v.unknownFields' ↦*{du} c.uf))
+
+/-- The member while decoded, its cancel or progress request frozen. -/
+theorem watchReqUDec_dec (iv : GoInterface) (E : CoPset) (o : Option WatchReqU) (hu : watchReqUUfOk o) :
+    watchReqUDec (GF := GF) iv o ⊢ |={E}=> watchReqUDecC iv o := by
+  rcases o with _ | (r | r | r)
+  · simp only [watchReqUDec, watchReqUDecC]; iintro H; imodintro; iexact H
+  · simp only [watchReqUDec, watchReqUDecC]; iintro H; imodintro; iexact H
+  · simp only [watchReqUDec, watchReqUDecC]
+    iintro ⟨%w, %q, %h, HW, HQ⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
+    imod (watchCancelReqDecSt_freeze q r ((watchReqUUfOk_cancel r).1 hu) E) $$ HQ with #HQ
+    imodintro
+    iexists w, q; iframe HW HQ; ipureintro; exact h
+  · simp only [watchReqUDec, watchReqUDecC]
+    iintro ⟨%w, %q, %h, HW, HQ⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
+    imod (watchProgressReqDecSt_freeze q r ((watchReqUUfOk_progress r).1 hu) E) $$ HQ with #HQ
+    imodintro
+    iexists w, q; iframe HW HQ; ipureintro; exact h
+
+/-- The decoded member, its create request frozen too (as in `ownC`). -/
+theorem watchReqUDecC_freezeRo (iv : GoInterface) (E : CoPset) (o : Option WatchReqU) (hu : watchReqUUfOk o) :
+    watchReqUDecC (GF := GF) iv o ⊢ |={E}=> watchReqURo iv o := by
+  rcases o with _ | (r | r | r)
+  · simp only [watchReqUDecC, watchReqURo]; iintro H; imodintro; iexact H
+  · simp only [watchReqUDecC, watchReqURo]
+    iintro ⟨%w, %q, %h, HW, HQ⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
+    imod (watchCreateReqDecSt_freeze q r ((watchReqUUfOk_create r).1 hu) E) $$ HQ with #HQ
+    imodintro
+    iexists w, q; iframe HW HQ; ipureintro; exact h
+  · simp only [watchReqUDecC, watchReqURo]; iintro H; imodintro; iexact H
+  · simp only [watchReqUDecC, watchReqURo]; iintro H; imodintro; iexact H
+
+/-- **The decoded object, its create member frozen, is an owned one** (`PbOwnedOk`'s first law). -/
+theorem watchReqDecC_own (l : Loc) (c : WatchReqC) (E : CoPset) :
+    watchReqDecC (GF := GF) l c ⊢ |={E}=> watchReqOwnC l c := by
+  unfold watchReqDecC watchReqOwnC watchReqOwnP
+  iintro ⟨%v, Hl, %hu, HO, Hu⟩
+  have hu' := (watchReqUfOk_iff c).1 hu
+  imod (watchReqUDecC_freezeRo v.RequestUnion' E c.req hu'.2) $$ HO with #HO
+  imodintro
+  iexists v.sizeCache', v.RequestUnion', v
+  iframe Hl HO
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, hu'.1⟩
+  iexact Hu
+
+/-- **The decoded `WatchRequest`, its cancel or progress member frozen**: the decoded object. -/
+theorem watchReqDecSt_dec (l : Loc) (c : WatchReqC) (hu : watchReqUfOk c) (E : CoPset) :
+    watchReqDecSt (GF := GF) l c ⊢ |={E}=> watchReqDecC l c := by
+  have hu' := (watchReqUfOk_iff c).1 hu
+  unfold watchReqDecSt watchReqDecC
+  iintro ⟨%v, Hl, HO, HUs, -⟩
+  imod (watchReqUDec_dec v.RequestUnion' E c.req hu'.2) $$ HO with HO
+  imodintro
+  iexists v
+  iframe Hl HO
+  isplitr
+  · ipureintro; exact hu
+  iexists (DFrac.own 1); iexact HUs
+
+/-- **The decoded `WatchRequest`, its member frozen**: the owned object. -/
+theorem watchReqDecSt_freeze (l : Loc) (c : WatchReqC) (hu : watchReqUfOk c) (E : CoPset) :
+    watchReqDecSt (GF := GF) l c ⊢ |={E}=> watchReqOwnC l c := by
+  iintro H
+  imod (watchReqDecSt_dec l c hu E) $$ H with H
+  iapply (watchReqDecC_own l c E)
+  iexact H
 
 /-! ## New empty messages, the member's intro and elim -/
 
@@ -867,7 +945,7 @@ def pbWatchReqM : PbModelC GF where
   wire m bs := watchReqDecodeC bs = some m
   eqv m m' := m = m'
   blank l := iprop(l ↦ (zero_val etcdserverpb.WatchRequest))
-  dec l m := iprop(∃ c, watchReqOwnC l c ∗ ⌜id c = m⌝)
+  dec l m := iprop(∃ c, watchReqDecC l c ∗ ⌜id c = m⌝)
   C := WatchReqC
   roC := watchReqRoC
   roC_persistent _ _ := inferInstance
@@ -881,7 +959,7 @@ def pbWatchReqM : PbModelC GF where
     iintro #H
     ihave %Hu := watchReqRoC_valid l c $$ H
     ipureintro; exact Hu
-  decC := watchReqOwnC
+  decC := watchReqDecC
   decC_dec l c _ := by
     iintro H
     iexists c
@@ -905,10 +983,85 @@ def pbWatchReqO : PbOwned (pbWatchReqC (GF := GF)) where
 @[simp] theorem pbWatchReqC_roC : (pbWatchReqC (GF := GF)).data.roC = watchReqRoC := rfl
 @[simp] theorem pbWatchReqC_size : (pbWatchReqC (GF := GF)).data.size = watchReqSize := rfl
 @[simp] theorem pbWatchReqC_decC (l : Loc) (c : WatchReqC) :
-    (pbWatchReqC (GF := GF)).data.decC l c = watchReqOwnC l c := rfl
+    (pbWatchReqC (GF := GF)).data.decC l c = watchReqDecC l c := rfl
 @[simp] theorem pbWatchReqC_blank (l : Loc) :
     (pbWatchReqC (GF := GF)).data.blank l = iprop(l ↦ (zero_val etcdserverpb.WatchRequest)) := rfl
 theorem pbWatchReqC_ufValid (c : WatchReqC) : (pbWatchReqC (GF := GF)).data.ufValid c ↔ watchReqUfOk c := Iff.rfl
+
+/-- **The member of a decoded request as the server reads it**: `nil`; the create request owned
+(`WatchCreateRequest`'s own `ownC`), in its wrapper whose field is read-only; a cancel or progress request frozen
+(their own `roC`). -/
+def watchReqUSrv (iv : GoInterface) : Option WatchReqU → IProp GF
+  | none => iprop(⌜iv = interface.nil⌝)
+  | some (.create r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyC #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CreateRequest, go!"CreateRequest"] ↦□ q ∗ (pbWatchCreateReqO (GF := GF)).ownC q r)
+  | some (.cancel r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyX #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_CancelRequest, go!"CancelRequest"] ↦□ q ∗
+      (pbWatchCancelReqC (GF := GF)).data.roC q r)
+  | some (.progress r) => iprop(∃ w q : Loc, ⌜iv = interface.mkOk watchReqTyP #w ∧ w ≠ null⌝ ∗
+      w.[etcdserverpb.WatchRequest_ProgressRequest, go!"ProgressRequest"] ↦□ q ∗
+      (pbWatchProgressReqC (GF := GF)).data.roC q r)
+
+/-- **A decoded `*WatchRequest` as the server reads it**: not `null`, its `RequestUnion` field read-only at its
+member (`watchReqUSrv`). -/
+def watchReqSrv (l : Loc) (c : WatchReqC) : IProp GF :=
+  iprop(⌜l ≠ null⌝ ∗ ∃ iv : GoInterface, l.[etcdserverpb.WatchRequest, go!"RequestUnion"] ↦□ iv ∗
+    watchReqUSrv iv c.req)
+
+theorem watchReqUDecC_srv (iv : GoInterface) (E : CoPset) (o : Option WatchReqU) (hu : watchReqUUfOk o) :
+    watchReqUDecC (GF := GF) iv o ⊢ |={E}=> watchReqUSrv iv o := by
+  have e1 : (pbWatchCreateReqO (GF := GF)).ownC = watchCreateReqOwnC := rfl
+  have e2 : (pbWatchCancelReqC (GF := GF)).data.roC = watchCancelReqRoC := rfl
+  have e3 : (pbWatchProgressReqC (GF := GF)).data.roC = watchProgressReqRoC := rfl
+  rcases o with _ | (r | r | r)
+  · simp only [watchReqUDecC, watchReqUSrv]; iintro H; imodintro; iexact H
+  · simp only [watchReqUDecC, watchReqUSrv, e1]
+    iintro ⟨%w, %q, %h, HW, HQ⟩
+    imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HW with #HW
+    ihave HQ := watchCreateReqDecSt_own q r ((watchReqUUfOk_create r).1 hu) $$ HQ
+    imodintro
+    iexists w, q
+    iframe HW
+    isplitr
+    · ipureintro; exact h
+    iexact HQ
+  · simp only [watchReqUDecC, watchReqUSrv, e2]
+    iintro ⟨%w, %q, %h, #HW, #HQ⟩
+    imodintro
+    iexists w, q
+    iframe HW
+    isplitr
+    · ipureintro; exact h
+    iexact HQ
+  · simp only [watchReqUDecC, watchReqUSrv, e3]
+    iintro ⟨%w, %q, %h, #HW, #HQ⟩
+    imodintro
+    iexists w, q
+    iframe HW
+    isplitr
+    · ipureintro; exact h
+    iexact HQ
+
+/-- **The server's elimination of a decoded `WatchRequest`** (#81's ask: etcd's `recvLoop` rewrites the create
+request's `Key`/`RangeEnd`): its `RequestUnion` frozen, its create member owned (`watchReqSrv`). The struct's
+unknown fields and size cache are dropped (the server calls no protobuf method on it). -/
+theorem watchReqDecC_elim (l : Loc) (c : WatchReqC) (E : CoPset) :
+    (pbWatchReqC (GF := GF)).data.decC l c ⊢ |={E}=> watchReqSrv l c := by
+  rw [pbWatchReqC_decC]
+  unfold watchReqDecC watchReqSrv
+  iintro ⟨%v, Hl, %hu, HO, -⟩
+  have hu' := (watchReqUfOk_iff c).1 hu
+  icases typedPointsto_not_null_dup _ _ _ $$ Hl with ⟨Hl, %Hl0⟩
+  rcases v with ⟨st, rq, us, sc⟩
+  simp only
+  iStructNamed Hl
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ RequestUnion with #H1
+  imod (watchReqUDecC_srv rq E c.req hu'.2) $$ HO with HO
+  imodintro
+  isplitr
+  · ipureintro; exact Hl0
+  iexists rq
+  iframe H1 HO
 
 end defs2
 

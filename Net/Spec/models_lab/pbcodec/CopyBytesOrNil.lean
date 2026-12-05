@@ -1,6 +1,6 @@
 /-
 `pbcodec.CopyBytesOrNil(v)`: a fresh copy of `v`'s bytes, owned (nil if `v` is empty: the real
-`Unmarshal`'s value of a proto3 `bytes` field, which has no presence). `v` is only read. Lean-first
+`Unmarshal`'s value of a proto3 `bytes` field, which has no presence: the post says so, `vs = [] → s = slice.nil`). `v` is only read. Lean-first
 (#37 S4.1).
 -/
 module
@@ -30,7 +30,7 @@ abbrev CopyBytesOrNil.spec : Prop :=
   ∀ (v : GoSlice) (dq : DFrac) (vs : List w8),
   {{ (v ↦*{dq} vs : IProp GF) }}
     (App (Val (@! models_lab.pbcodec.CopyBytesOrNil)) (Val #v))
-  {{ (s : GoSlice), RET #s; s ↦* vs ∗ v ↦*{dq} vs }}
+  {{ (s : GoSlice), RET #s; s ↦* vs ∗ v ↦*{dq} vs ∗ ⌜vs = [] → s = slice.nil⌝ }}
 
 end spec
 

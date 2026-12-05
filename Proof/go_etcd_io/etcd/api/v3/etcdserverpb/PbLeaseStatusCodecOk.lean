@@ -195,8 +195,8 @@ theorem pbLeaseStatusC_ownedOk
     pbLeaseStatusO_ownCFresh, pbLeaseStatusO_anyC, pbEncC_pbLeaseStatusC]
   dsimp only [pbLeaseStatusO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseStatusC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseStatusC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseStatus) : IProp GF) ⊢ leaseStatusAny l

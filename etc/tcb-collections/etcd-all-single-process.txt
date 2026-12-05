@@ -33,7 +33,6 @@ axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proofOne
 axiom bootstrap.wp_proofRestart
 axiom bootstrap.wp_proofUnserved
-axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithValue.wp_proof
 axiom dataDirAbsent
 axiom dataDirFresh
@@ -70,7 +69,6 @@ axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
-axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.RaftCluster.String.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom os.Getpagesize.wp_proof
@@ -121,6 +119,7 @@ opaque auth.roleEncode
 opaque auth.userEncode
 opaque authRecordsFit
 opaque backend.readerStreams
+opaque http.bodyFailed
 opaque http.bodyReader
 opaque http.bodyStreamRaw
 opaque http.httpCliP

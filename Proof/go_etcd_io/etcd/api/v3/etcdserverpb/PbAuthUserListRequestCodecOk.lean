@@ -195,8 +195,8 @@ theorem pbAuthUserListReqC_ownedOk
     pbAuthUserListReqO_ownCFresh, pbAuthUserListReqO_anyC, pbEncC_pbAuthUserListReqC]
   dsimp only [pbAuthUserListReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AuthUserListReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AuthUserListReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AuthUserListRequest) : IProp GF) ⊢ authUserListReqAny l
