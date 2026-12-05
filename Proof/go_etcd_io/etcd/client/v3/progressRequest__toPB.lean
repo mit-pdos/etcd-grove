@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/progressRequest__toPB.lean` (the watch 
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.progressRequest__toPB
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchIface
 
 @[expose] public section
 
@@ -36,24 +37,21 @@ theorem progressRequest.toPB.wp_proof : progressRequest.toPB.spec (GF := GF) (hG
   generalize «$r0_ptr» = p at *
   irename : (ow ↦ (_ : etcdserverpb.WatchRequest_ProgressRequest) : IProp GF) => How
   irename : (cr ↦ zero_val etcdserverpb.WatchProgressRequest : IProp GF) => Hcr
-  ihave %Hcrn := typedPointsto_not_null _ _ _ $$ Hcr
-  ihave %Hpn := typedPointsto_not_null _ _ _ $$ Hp
-  iStructNamed Hp
-  iStructNamed How
-  ipersist RequestUnion; ipersist ProgressRequest
+  ihave Hs : iprop(|={⊤}=> (v3rpc.pbWatchRequest (GF := GF)).send p .progress) $$ [Hp How Hcr]
+  · iapply v3rpc.pbWatchRequest_send_progress p
+    unfold v3rpc.watchReqLit
+    iexists _
+    iframe Hp
+    isplitr
+    · ipureintro; rfl
+    dsimp only
+    iexists ow, cr, _
+    iframe How Hcr
+    ipureintro; exact ⟨rfl, rfl⟩
+  imod Hs with Hs
   imodintro
   iapply HΦ
-  unfold v3rpc.watchReqSend v3rpc.oneofProgress
-  isplitl []
-  · ipureintro; exact Hpn
-  iexists _
-  iframe #
-  iexists cr
-  isplitl []
-  · ipureintro; exact Hcrn
-  iexists ow
-  iframe #
-  ipureintro; rfl
+  iexact Hs
 
 end proof
 

@@ -13,8 +13,13 @@ proof takes both specs at the same `G`; nothing in this repository's trust base 
 approved, each is stated at one opaque `G` (or `G` is defined from grpc's own predicates once phase 7 S2 has them).
 
 * `G gs E` (exclusive, intended reading): the right to stop `gs`, the gRPC server of the member whose apply
-  environment is `E`, serving etcd's table over the serving stocks `memberUpL` hands it (the gRPC run pool holds
-  the stocks' store readers `srvStopReaders E` while no run is active).
+  environment is `E`, serving etcd's table from the gRPC run pool `memberUpL` holds (the pool holds the store
+  readers `srvStopReaders E` while no run is active). Since #85 S3 (2026-12-05) `memberUpL` holds the pool, built at
+  `Start` (`srvRunPool_init`), not the raw stocks: the peer server's routes borrow from the same pool, so it is full
+  only when no client run **and no peer request** is active. A restart design's stop must therefore drain the peer
+  server too (`GracefulStop` stops only `gs`; a peer request holds a pool loan and reads the backend, and a read
+  after `Cleanup` is `issues/etcd-read-after-backend-close-panic.md`); and the plain pool has no reclaim, so `G`'s
+  definition needs a pool that has one.
 * `GracefulStop_dist.spec G`: from `G gs E` at auth off (`E.authOn = false`, on which the post's truth rests: the
   proposed axiom's docstring, in the packet), `GracefulStop` returns with the store readers of the serving stocks
   (`srvStopReaders E`), what `HardStop`'s stop request takes (`srvStopReq`): so a member that served can be stopped,

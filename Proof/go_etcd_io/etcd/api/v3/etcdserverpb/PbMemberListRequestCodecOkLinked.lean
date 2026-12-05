@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest__PbMod
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberListRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbMemberListReqC_ownedOk_linked : PbOwnedOk (pbMemberListReqC (GF := GF)
     MemberListRequest.PbModelIsInit.wp_proof MemberListRequest.PbModelIsNil.wp_proof MemberListRequest.wp_PbModelUnmarshal
     MemberListRequest.PbModelReset.wp_proof
 
+/-- **`pbMemberListReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbMemberListReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbMemberListReqC (GF := GF)) pbMemberListReqO :=
+  pbMarshalFailOk_of_total _ _ pbMemberListReqC_codecOk_linked
+    pbMemberListReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbMemberListReqC_codecOk_linked
 #print axioms pbMemberListReqC_ownedOk_linked
+#print axioms pbMemberListReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

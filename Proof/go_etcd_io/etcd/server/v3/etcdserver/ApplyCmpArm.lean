@@ -1512,7 +1512,7 @@ theorem grantReqA_of_res (E : apply.AEnv GF) (rq : apply.IRRModel) (v3 : Bool) (
         unfold apply.grantAnswer
         simp only [hgl]
         iintro ⟨%r, %hresp, Hor⟩
-        icases Hor with (⟨%he', Hri, %i, %lc, #Hlf, #Hrq⟩ | %hne)
+        icases Hor with (⟨%he', Hri, %i, %lc, #Hlf, #Hrq⟩ | ⟨%hne, -⟩)
         rotate_left
         · exact absurd he hne
         isplitl [Hri Hwb]

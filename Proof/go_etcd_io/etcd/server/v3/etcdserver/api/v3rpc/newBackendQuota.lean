@@ -40,19 +40,19 @@ theorem v3rpc.newBackendQuota.wp_proof
   wp_apply wp_Logger s lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe; iframe #
   iunfold srvBemuReader at Hbr
-  icases Hbr with ⟨%γbe, Hbr⟩
-  wp_apply wp_Backend s γbe $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
+  icases Hbr with ⟨%γbe, %γlv, Hbr⟩
+  wp_apply wp_Backend s γbe γlv $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
   · iframe
   subst be
   iunfold srvBeRO at Hro
-  icases Hro with ⟨%gx, %Pk, #Hb⟩
+  icases Hro with ⟨%gx, %Pk, #Hb, -⟩
   ihave #HqbData := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ Hb
   wp_apply wp_NewBackendQuota _ _ _ _ Hbuq $$ [$Hlgn $HqbData] as %qv #Hq
   iapply HΦ
   iframe
   iframe #
   iunfold srvBemuReader
-  iexists γbe
+  iexists γbe, γlv
   iexact Hbr
 
 end proof

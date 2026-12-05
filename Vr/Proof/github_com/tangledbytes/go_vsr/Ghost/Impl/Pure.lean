@@ -122,10 +122,6 @@ theorem prefix_getElem? {l1 l2 : List Entry} (h : l1 <+: l2) {i : Nat} {e : Entr
   obtain ⟨t, rfl⟩ := h
   rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1, hi]
 
-theorem storeOf_append (l : List Entry) (e : Entry) :
-    storeOf (l ++ [e]) = (handle (storeOf l) e.op).1 := by
-  simp [storeOf, List.foldl_append]
-
 theorem handle_encOp_ok (m : Store) (i : KvInI) (hi : InputOk i) :
     handle m (encOp i) = svcStep m i := by
   exact handle_encOp m i (by

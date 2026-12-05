@@ -37,10 +37,6 @@ namespace Perennial.rabia.examples.rabianet
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model Net rabia.internal.message
   rabia.internal.config rabia.internal.tcp rabia
 
-theorem range_map_get {A : Type} (f : Nat → A) (n i : Nat) (h : i < n) :
-    ((List.range n).map f)[i]? = some (f i) := by
-  simp [List.getElem?_range h]
-
 /-- The servers' network addresses of a configuration the deployment can take are all of them
 (`n = maxS`). -/
 theorem peerStrs_eq (cf : RCfg) (h : cf.Ok) : peerStrs cf = RbCfg.cfgD.netAddrs := by

@@ -9,6 +9,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc.driverClient__unary
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -53,9 +54,7 @@ theorem driverClient.unary.wp_proof
     · exact Or.inl (Hsms v h)
     · exact Hvs v h
   icases pbStringValueT_send_wire inp m $$ Hsend with ⟨Hsend, %hw⟩
-  ihave Hown : (pbStringValueRT (GF := GF)).own «$r0_ptr» $$ [«$r0»]
-  · simp only [pbStringValueRT, pbStringValueR]
-    iexists _; iexact «$r0»
+  ihave Hown := pbStringValueRT_own_intro (GF := GF) «$r0_ptr» _ $$ «$r0»
   have hI := plain_Invoke wp_Invoke conn addrs method pbStringValueT pbStringValueRT
     pbStringValueT_reqReg pbStringValueRT_repReg Spec m Φr Ψe ctx cd om inp «$r0_ptr» copts ([sm] ++ vs)
     Msg.ty Msg.ty rfl rfl

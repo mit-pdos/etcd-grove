@@ -112,7 +112,18 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
   ipersist RHeader
   ipersist RSucceeded
   ipersist RResponses
-  iclear Rstate RunknownFields RsizeCache R_ Hstate HunknownFields HsizeCache H_
+  iclear R_ H_
+  -- both literals' hidden cells into protobuf's invariant (#81 R-W D6', F1)
+  ihave Hu1 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  ihave Hu2 : (slice.nil ↦* ([] : List w8)) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc etcdserverpb.TxnResponse _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Rstate RsizeCache RunknownFields Hu1] with #Hpbr
+  · iframe
+  imod pbMsg_alloc etcdserverpb.ResponseHeader _ _ _ _ [] _ (ufWire_nil _)
+    $$ [Hstate HsizeCache HunknownFields Hu2] with #Hpbh
+  · iframe
   ihave IH2 : (∃ (n ig : w64) (rq : Loc) (pl' : GoSlice) (x : Bool) (done : List Loc),
       "i" ∷ i_ptr ↦ n ∗ "Higo" ∷ igo ↦ ig ∗ "req" ∷ req_ptr ↦ rq ∗
       "txnPath" ∷ txnPath_ptr ↦ pl' ∗
@@ -158,19 +169,38 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
       rw [hpath, show sint.nat (W64 1) = 1 from rfl, List.drop_one, List.tail_cons, List.append_assoc]
       rw [txn.txnPath, List.cons_append]
       wp_apply IH $$ %r %T %(slice.slice pl' Bool (W64 1) pl'.len)
-        %(txn.opsPath s0 (List.drop (sint.nat n + 1) ops) ++ rest) [] as %resp %txns ⟨Hsk, -, %Htxns⟩
+        %(txn.opsPath s0 (List.drop (sint.nat n + 1) ops) ++ rest) [] as %resp %txns ⟨Hsk, Hhdr2, %Htxns⟩
       · iframe #
       subst Htxns
       irename «$v0» => Hw0
       irename «$r0» => Hp0
       ihave %Hp0n := typedPointsto_not_null _ _ _ $$ Hp0
+      ihave %Hw0n := typedPointsto_not_null _ _ _ $$ Hw0
       iStructNamedPrefix Hp0 "P"
       ipersist PResponse
+      ihave Hu3 : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.ResponseOp _ _ _ _ [] _ (ufWire_nil _)
+        $$ [Pstate PsizeCache PunknownFields Hu3] with #Hpbp
+      · iframe
       iStructNamedPrefix Hw0 "W"
       ipersist WResponseTxn
       iunfold txn.txnSkel at Hsk
-      icases Hsk with ⟨%Hresn, %h2, #Hh2, %Hh2n, Hrev2, #Hsucc2, Hresps2⟩
+      icases Hsk with ⟨%Hresn, #Hpbr2, %h2, #Hh2, %Hh2n, #Hpbh2, Hrev2, #Hsucc2, Hresps2⟩
       ipersist Hrev2
+      -- the nested header's ids, read-only for good (only the outer header is filled; F3)
+      iunfold txn.respHdrOwn at Hhdr2
+      icases Hhdr2 with ⟨%h3, #Hh3, -, %c3, %m3, %t3, %l3, Hc3, Hm3, Ht3, Hl3⟩
+      ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ Hh2 Hh3
+      subst e3
+      ipersist Hc3
+      ipersist Hm3
+      ipersist Ht3
+      ipersist Hl3
+      ihave #Hids2 : txn.hdrIdsRo h2 $$ []
+      · iunfold txn.hdrIdsRo
+        iexists c3, m3, t3, l3
+        iframe Hc3 Hm3 Ht3 Hl3
       iunfold txn.respsSkel at Hresps2
       icases Hresps2 with ⟨%sl2, %ps2, #Hsl2, #Hps2, Hsk2⟩
       ihave %Hrsl_len := ownSlice_len _ _ _ $$ Hrsl
@@ -215,15 +245,19 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
         unfold txn.opSkel
         isplitl []
         · ipureintro; exact Hp0n
+        iframe Hpbp
         iexists «$v0_ptr», resp
+        isplitl []
+        · ipureintro; exact Hw0n
         isplitr
         · iexact PResponse
         isplitr
         · iexact WResponseTxn
         isplitl []
         · ipureintro; exact Hresn
+        iframe Hpbr2
         iexists h2, sl2, ps2
-        iframe #
+        iframe Hh2 Hrev2 Hpbh2 Hids2 Hsucc2 Hsl2 Hps2
         isplitl []
         · ipureintro; exact Hh2n
         unfold TxnModel.branch txn.txnOk at *
@@ -254,8 +288,14 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
       irename «$v0» => Hw0
       irename «$r0» => Hp0
       ihave %Hp0n := typedPointsto_not_null _ _ _ $$ Hp0
+      ihave %Hw0n := typedPointsto_not_null _ _ _ $$ Hw0
       iStructNamedPrefix Hp0 "P"
       ipersist PResponse
+      ihave Hu3 : (slice.nil ↦* ([] : List w8)) $$ []
+      · iapply ownSlice_nil
+      imod pbMsg_alloc etcdserverpb.ResponseOp _ _ _ _ [] _ (ufWire_nil _)
+        $$ [Pstate PsizeCache PunknownFields Hu3] with #Hpbp
+      · iframe
       ihave %Hrsl_len := ownSlice_len _ _ _ $$ Hrsl
       have hnr : sint.Z n < sint.Z rsl.len := by
         simp only [List.length_append, List.length_replicate] at Hrsl_len; word
@@ -271,7 +311,10 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
         try unfold txn.putSkel
         isplitl []
         · ipureintro; exact Hp0n
+        iframe Hpbp
         iexists «$v0_ptr»
+        isplitl []
+        · ipureintro; exact Hw0n
         iframe
         iexact PResponse
       wp_for_post
@@ -299,8 +342,9 @@ theorem txn.newTxnResp.wp_proof : txn.newTxnResp.spec (GF := GF) (hG := hG) := b
   · iunfold txn.txnSkel
     isplitl []
     · ipureintro; exact Hrn
+    iframe Hpbr
     iexists hdrL
-    iframe RHeader RSucceeded HRevision
+    iframe RHeader RSucceeded HRevision Hpbh
     isplitl []
     · ipureintro; exact Hhn
     iunfold txn.respsSkel

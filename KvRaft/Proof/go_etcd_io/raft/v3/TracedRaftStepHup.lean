@@ -901,6 +901,8 @@ abbrev raft.tickElection.tracedTriple : Prop :=
   ∀ (c : CfgM) (md : GMode) (γ : RaftNames) (r : Loc) (id : w64) (s : NState) (γd : GName)
     (Λ : Option TraceEv → Prop) (bt : Bool),
   NStateWf s → md.Guard s → uint.Z s.logst.fl ≤ uint.Z s.logst.applied →
+  -- (2026-12-04, raft boot-pending route (A)) the configuration tie
+  md.Tie c s →
   s.gh.tr = some γd → s.prevote = false → s.cq = false →
   uint.Z s.term + 1 < traceNumBound → receiptBound GF + γ.reBoot.length ≤ traceNumBound →
   c.learners = ∅ →
@@ -924,7 +926,7 @@ abbrev raft.tickElection.tracedTriple : Prop :=
 /-- `raft.tickElection.spec`'s traced instance (see `raft.tickElection.tracedTriple`). -/
 theorem raft.tickElection.traced (h : raft.tickElection.spec (GF := GF) (hG := hG)) :
     raft.tickElection.tracedTriple (GF := GF) (hG := hG) := by
-  intro c md γ r id s γd Λ bt Hwf Hpc Hfla htr hpv hcq hT hfit hlrn
+  intro c md γ r id s γd Λ bt Hwf Hpc Hfla Htie htr hpv hcq hT hfit hlrn
   iintro %Φ ⟨#Hinit, Hphys, Hghost, Hcap, #Hnosnap⟩ HΦ
   have hb : (tickMsg MsgHup id).Type' = MsgHup := rfl
   have hmt : mtypeOf (tickMsg MsgHup id).Type' = none := rfl
@@ -934,7 +936,7 @@ theorem raft.tickElection.traced (h : raft.tickElection.spec (GF := GF) (hG := h
   iapply h c md γ r id s (hupR bt γ md c r id s Λ)
     (fun s' => iprop(⌜OutTyStep s s'⌝ ∗ ∃ bt' : Bool, ⌜bt = true → bt' = true⌝ ∗
       trCapB s.gh.tr γ r id c bt' (fun C => SimIdle C s') (stepLastEv Λ)))
-    (by unfold traceNumBound at hT; omega) (fun h => by rw [hpv] at h; cases h) Hwf Hfla Hpc
+    (by unfold traceNumBound at hT; omega) (fun h => by rw [hpv] at h; cases h) Hwf Hfla Hpc Htie
     $$ [Hphys Hghost HG Hgates Hclose]
   · iframe Hinit Hphys Hghost HG Hgates Hclose
   inext

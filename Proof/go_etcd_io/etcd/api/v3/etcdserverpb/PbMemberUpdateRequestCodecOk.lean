@@ -197,8 +197,8 @@ theorem pbMemberUpdReqC_ownedOk
     pbMemberUpdReqO_ownCFresh, pbMemberUpdReqO_anyC, pbEncC_pbMemberUpdReqC]
   dsimp only [pbMemberUpdReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MemberUpdReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MemberUpdReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MemberUpdateRequest) : IProp GF) ⊢ memberUpdReqAny l

@@ -49,9 +49,9 @@ theorem DeleteRangeRequest.PbModelClone.wp_proof
     iframe «$r0»
     simp only [delRangeReqEmpty]
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
-    · iapply ownSlice_nil
+    · iapply bytesNilOwn_nil
     isplitr
     · ipureintro; exact rfl
     isplitr
@@ -66,7 +66,7 @@ theorem DeleteRangeRequest.PbModelClone.wp_proof
   iexists «$r0_ptr»
   isplitr
   · ipureintro; rfl
-  iapply delRangeReqDecSt_own _ c Huf
+  iapply delRangeReqDecSt_dec _ c Huf
   iexact Hst
 
 end proof

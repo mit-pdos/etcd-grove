@@ -174,7 +174,7 @@ constructor's compaction-key resource (`fkCl`) gives the records' write right at
 left (`kbRecs`) and the bit (`fkVM`): the records are revisions, so the keys are well formed. -/
 theorem mvcc.restoreImageM_of_openOn (d' : mvcc.KBReal) (γb : GName) (L : mvcc.Log)
     (r : mvcc.CmpRecs) (D : backend.Data) (hcm : d'.cm = true) (hbr : mvcc.bridgeParams d'.P)
-    (h : mvcc.keyImageM true L r D) :
+    (h : mvcc.keyImageM true L r D) (hwf : backend.fkWfD d'.P D) :
     backend.bViewC d'.γB 1 (backend.vData d'.P (D, ⟨∅, W64 0⟩)) true ∗ backend.fkCl d'.γB d'.P D ⊢
       mvcc.restoreImageM (GF := GF) d' γb L r := by
   unfold mvcc.keyImageM at h
@@ -184,13 +184,6 @@ theorem mvcc.restoreImageM_of_openOn (d' : mvcc.KBReal) (γb : GName) (L : mvcc.
   have hsched' : backend.dget D go!"meta" go!"scheduledCompactRev" = mvcc.recBytes r.sched := hsched
   have hfv : backend.fkVals D = (mvcc.recBytes r.fin, mvcc.recBytes r.sched) := by
     unfold backend.fkVals; rw [hfin', hsched']
-  have hwf : backend.fkWfD d'.P D := by
-    intro n k v hk' hv
-    obtain ⟨rfl, hk'⟩ := hk'
-    show mvcc.metaRevVal v
-    rcases hk' with rfl | rfl
-    · rw [hsched'] at hv; exact mvcc.recBytes_metaRevVal hpos.2 hv
-    · rw [hfin'] at hv; exact mvcc.recBytes_metaRevVal hpos.1 hv
   unfold backend.fkCl
   rw [backend.fkWInit_of_wf hwf, hfv]
   iintro ⟨Hv, Ho, Hd, Hx, #Hvr⟩
@@ -222,14 +215,14 @@ theorem mvcc.restoreImageM_of_openOn (d' : mvcc.KBReal) (γb : GName) (L : mvcc.
         unfold backend.fkFlag
         iframe Ho
         unfold backend.fkOpenD backend.fkVD
-        iexists true
+        iexists (true, _)
         iunfold backend.fkVR at Hvr
         iexact Hvr
     · simp only [mvcc.kbVals]
       iframe Hd Hx
   isplitr
   · unfold backend.fkVM backend.fkVD
-    iexists _, _
+    iexists _, _, _
     iunfold backend.fkVR at Hvr
     iexact Hvr
   ipureintro; exact ⟨hok, hpos, hcut⟩
@@ -258,12 +251,12 @@ theorem mvcc.restoreImageM_of_openOff (d' : mvcc.KBReal) (γb : GName) (L : mvcc
 /-- **The image `Restore` takes, from the backend's open, in either mode.** -/
 theorem mvcc.restoreImageM_of_open (d' : mvcc.KBReal) (γb : GName) (L : mvcc.Log)
     (r : mvcc.CmpRecs) (D : backend.Data) (hbr : mvcc.bridgeParams d'.P)
-    (h : mvcc.keyImageM d'.cm L r D) :
+    (h : mvcc.keyImageM d'.cm L r D) (hwf : d'.cm = true → backend.fkWfD d'.P D) :
     backend.bViewC d'.γB 1 (backend.vData d'.P (D, ⟨∅, W64 0⟩)) true ∗ backend.fkCl d'.γB d'.P D ⊢
       mvcc.restoreImageM (GF := GF) d' γb L r := by
   cases hcm : d'.cm
   · rw [hcm] at h; exact mvcc.restoreImageM_of_openOff d' γb L r D hcm hbr h
-  · rw [hcm] at h; exact mvcc.restoreImageM_of_openOn d' γb L r D hcm hbr h
+  · rw [hcm] at h; exact mvcc.restoreImageM_of_openOn d' γb L r D hcm hbr h (hwf hcm)
 
 end laws
 

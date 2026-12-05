@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.WatchResponse).PbModelUnmarshal(b)` (#37 S4.3 batch G, by the S4.1 recipe; `proto.Unmarshal`): on an owned message in any
 state, the reset and the decode at depth 10000; the decoded content (`watchRespDecodeC`), owned with its
-sub-messages frozen (`watchRespOwnC`), or a parse error, the message owned in some state. Lean-first.
+events frozen and its header owned (`watchRespDecC`), or a parse error, the message owned in some state. Lean-first.
 -/
 module
 
@@ -34,7 +34,7 @@ abbrev WatchResponse.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           watchRespAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ watchRespOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ watchRespDecC l c }}
 
 end spec
 

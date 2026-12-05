@@ -136,7 +136,8 @@ theorem memBoot_bootLog (U : BootURLs) (token : GoString) (bl : List LogEntry)
   show x.insert m.id (membership.ccMemberAt (bootCC m)) = x.insert m.id m
   have hc : membership.ccMemberAt (bootCC m) = m :=
     (congrArg (fun r : apply.MemberM => { r with id := m.id })
-      (bootGo.ccMemberOf_memberJSON m (hplain m hm))).trans rfl
+      (bootGo.ccMemberOf_memberJSON m (hplain m hm)
+        (by obtain ⟨k, -, rfl⟩ := mem_members U token m hm; rfl))).trans rfl
   rw [hc]
 
 /-- **Each bootstrap entry is a conf change the server takes** (`BootCore.cc`): at Go's peers and
@@ -162,7 +163,7 @@ theorem bootCC_ok (U : BootURLs) (token : GoString) (bl : List LogEntry)
   refine ⟨rfl, ?_, bootGo.ccContextOf_memberJSON _ hmp, ?_⟩
   · exact (GMap.elem_of_list_to_set _ _).2 (List.mem_map_of_mem (f := (·.id)) hm)
   · exact (congrArg (fun r : apply.MemberM => r.isLearner)
-      (bootGo.ccMemberOf_memberJSON _ hmp)).trans rfl
+      (bootGo.ccMemberOf_memberJSON _ hmp rfl)).trans rfl
 
 end pure
 

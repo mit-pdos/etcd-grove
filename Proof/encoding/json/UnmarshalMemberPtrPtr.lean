@@ -13,6 +13,7 @@ public import Proof.encoding.json.ElemsScan
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelUnmarshal
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member__JSONModelScan
 public import Net.Proof.models_lab.jsoncodec.ScanOk
+public import Proof.encoding.json.MemberValid
 
 @[expose] public section
 
@@ -43,29 +44,6 @@ def membership.memberJ : models_lab.jsoncodec.JsonCodec GF :=
         v.RaftAttributes'.PeerURLs' = slice.nil ∧ v.Attributes'.ClientURLs' = slice.nil ∧
         membership.memDecodeT (membership.memberM0 v) bs = some st⌝ ∗
       l ↦ v ∗ (membership.memDecPostT l st -∗ Ψ true)) }
-
-/-- Bytes `Valid` accepts are valid to the codec's `jsonValid`. -/
-theorem membership.jsonValid_of_memValid (bs : List w8) (h : membership.memValid bs)
-    (hl : bs.length < 2 ^ 63) : models_lab.jsoncodec.jsonValid JsonScan.scanF bs := by
-  obtain ⟨h1, h2⟩ := h
-  have hle := JsonScan.scanL_le bs true
-  have hu : uint.nat (W64 ((JsonScan.scanL bs true).2 : Int)) = (JsonScan.scanL bs true).2 := by word
-  unfold models_lab.jsoncodec.jsonValid
-  refine ⟨h1, ?_, ?_⟩
-  · simp only [JsonScan.scanF]; rw [hu]; exact hle
-  · simp only [JsonScan.scanF]; rw [hu]
-    intro c hc
-    unfold JsonScan.skipEnd at h2
-    have hpre := List.takeWhile_prefix JsonScan.spB (l := bs.drop (JsonScan.scanL bs true).2)
-    have heq : (bs.drop (JsonScan.scanL bs true).2).takeWhile JsonScan.spB =
-        bs.drop (JsonScan.scanL bs true).2 :=
-      hpre.eq_of_length (by rw [List.length_drop]; omega)
-    rw [← heq] at hc
-    have := JsonScan.mem_takeWhile' JsonScan.spB _ c hc
-    revert this
-    unfold models_lab.jsoncodec.spaceB JsonScan.spB
-    intro this
-    exact this
 
 open go_etcd_io.etcd.server.v3.etcdserver.api in
 /-- `*Member`'s generated methods meet `memberJ` at every `*Member`. -/

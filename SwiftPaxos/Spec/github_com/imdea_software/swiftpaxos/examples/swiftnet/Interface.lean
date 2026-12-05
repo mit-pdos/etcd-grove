@@ -120,18 +120,8 @@ instance conf.is_persistent (γ : SwiftNames netDistGF) (c : Conf) : Persistent 
 instance mem.is_persistent [SwCfg] (γ : SwiftNames netDistGF) (l : List GoString) :
     Persistent (mem.is γ l) := by unfold mem.is; infer_instance
 
-theorem conf.is_agree (γ : SwiftNames netDistGF) (c1 c2 : Conf) :
-    conf.is γ c1 ∗ conf.is γ c2 ⊢ ⌜c1 = c2⌝ := confIs_agree γ.conf c1 c2
-
-theorem mem.is_agree [SwCfg] (γ : SwiftNames netDistGF) (l1 l2 : List GoString) :
-    mem.is γ l1 ∗ mem.is γ l2 ⊢ ⌜l1 = l2⌝ := memIs_agree γ.mem l1 l2
-
 /-- `conf.is` is the slot's `confIs` at the run's name (what `sp`'s statements take). -/
 theorem conf.is_confIs (γ : SwiftNames netDistGF) (c : Conf) : conf.is γ c ⊣⊢ confIs γ.conf c :=
-  .rfl
-
-/-- `mem.is` is the slot's `memIs` at the run's name. -/
-theorem mem.is_memIs [SwCfg] (γ : SwiftNames netDistGF) (l : List GoString) : mem.is γ l ⊣⊢ memIs γ.mem l :=
   .rfl
 
 /-- The orchestrator writes the configuration once (`conf.writer` spent). -/

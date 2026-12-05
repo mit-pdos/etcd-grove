@@ -1,11 +1,12 @@
 /-
-**DRAFT (#85, not linked)**: `(*peerMembersHandler).ServeHTTP(w, r)` (`peer.go`), in the per-handler
+**DRAFT (#85, not linked)**: `(*peerMembersHandler).ServeHTTP(w, r)` (`peer.go`), with `etcdhttp` initialized (2026-12-04), in the per-handler
 form of #85 (comment 7397436128): parametric in `H`, `a` and the borrowed `Rs`, with a protocol
 premise; `clusterOk` is the cluster contract the caller fixes (membership's, at the link).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.PeerMuxDefs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.Base
 
 @[expose] public section
 
@@ -27,7 +28,8 @@ abbrev etcdhttp.peerMembersHandler.ServeHTTP.spec (clusterOk : GoInterface → I
     (hv : go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.peerMembersHandler)
     (wi : GoInterfaceOk) (r : Loc) (R : http.HReq) (γk : GName) (rd : GoInterface),
   etcdhttp.peerMembersProtoOk (H.proto a) → R.host = a →
-  ⊢ hl ↦□ hv -∗ zapLoggerOk hv.lg' -∗ □ clusterOk hv.cluster' -∗
+  ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp -∗
+    hl ↦□ hv -∗ zapLoggerOk hv.lg' -∗ □ clusterOk hv.cluster' -∗
     http.reqAt r R rd -∗ http.reqTicketOnce R γk -∗ http.reqBody H a R γk rd -∗
     http.respWriter H (GoInterface.ok wi) a R γk none [] -∗ http.respHdrs (GoInterface.ok wi) [] -∗
     ⌜go.typeSetContains wi.ty net.http.Flusher.ty = true⌝ -∗ Rs -∗

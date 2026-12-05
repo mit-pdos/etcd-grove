@@ -125,7 +125,7 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
-    icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
+    icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
     · subst He2
       (try wp_auto)
       ihave ⟨Hreq, -⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
@@ -181,14 +181,15 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
         isplitr
         · ipureintro; rfl
         iframe Hout
-        isplitl [Hw Hhv Hks HL2]
-        · iexists w; iframe Hw Hhv Hf
+        isplitl [Hw Hhv Huf Hks HL2]
+        · iexists w; iframe Hw Hhv Huf Hf
           isplitr
           · ipureintro; exact Hh
           isplitr
           · ipureintro; exact Hid
+          iexists kbs, ks; iframe Hks HL2
           (try rw [hK]); (try simp only [↓reduceIte])
-          iexists kbs, ks; iframe Hks HL2 Hck
+          iexact Hck
         (try simp only [hK, ↓reduceIte]); iexact Hchk
       | true =>
         (try wp_auto)
@@ -205,14 +206,15 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
           isplitr
           · ipureintro; rfl
           iframe Hout
-          isplitl [Hw Hhv Hks HL2]
-          · iexists w; iframe Hw Hhv Hf
+          isplitl [Hw Hhv Huf Hks HL2]
+          · iexists w; iframe Hw Hhv Huf Hf
             isplitr
             · ipureintro; exact Hh
             isplitr
             · ipureintro; exact Hid
+            iexists kbs, ks; iframe Hks HL2
             (try rw [hK]); (try simp only [↓reduceIte])
-            iexists kbs, ks; iframe Hks HL2 Hck
+            iexact Hck
           (try simp only [hK, ↓reduceIte]); iexact Hchk
         · -- `return nil, auth.ErrAuthOldRevision`
           (try wp_auto)
@@ -247,8 +249,9 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
     wp_apply (hTTL Hpeers s E ρ γr γl ctx cd r dq v m) $$ [$Htok $Hreq] as %resp %err2
         ⟨Htok, Hreq, Hres⟩
     · iframe #; ipureintro; exact Hbound
-    icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, -, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
+    icases Hres with (⟨%He2, %w, Hw, %Hh, %Hid, Hhv, Huf, ⟨%kbs, Hks, Hkbs⟩, #Hf⟩ | ⟨%Hn, #He2, #Hnf⟩)
     · subst He2
+      ihave ⟨%ks, HL2⟩ := keysOwned_bigSepL2 kbs $$ Hkbs
       (try wp_auto)
       ihave ⟨Hreq, -⟩ := typedPointsto_not_null_dup _ _ _ $$ Hreq
       iStructNamed Hreq
@@ -265,12 +268,13 @@ theorem EtcdServer.LeaseTimeToLive.wp_proof
       isplitr
       · ipureintro; rfl
       iframe Hout
-      isplitl [Hw Hhv]
-      · iexists w; iframe Hw Hhv Hf
+      isplitl [Hw Hhv Huf Hks HL2]
+      · iexists w; iframe Hw Hhv Huf Hf
         isplitr
         · ipureintro; exact Hh
         isplitr
         · ipureintro; exact Hid
+        iexists kbs, ks; iframe Hks HL2
         (try rw [hK]); (try simp only [Bool.false_eq_true, ↓reduceIte]); itrivial
       (try simp only [hK, Bool.false_eq_true, ↓reduceIte]); iexact Hcf
     · obtain ⟨rfl, Hne⟩ := Hn

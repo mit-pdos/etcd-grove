@@ -39,10 +39,6 @@ theorem PrivSt.my_setMy (pv : PrivSt) (p r : Nat) (x : w32) (hr : r = 1 ∨ r = 
 
 theorem PrivSt.setMy_phase (pv : PrivSt) (p r : Nat) (x : w32) :
     (pv.setMy p r x).phase = pv.phase := rfl
-theorem PrivSt.setMy_round (pv : PrivSt) (p r : Nat) (x : w32) :
-    (pv.setMy p r x).round = pv.round := rfl
-theorem PrivSt.setMy_myProp (pv : PrivSt) (p r : Nat) (x : w32) :
-    (pv.setMy p r x).myProp = pv.myProp := rfl
 theorem PrivSt.my_with (pv : PrivSt) (ph rd : w32) (p r : Nat) :
     ({ phase := ph, round := rd, myProp := pv.myProp, myBC := pv.myBC } : PrivSt).my p r =
       pv.my p r := rfl
@@ -694,24 +690,6 @@ theorem wp_requestProposalAndWait_strong (D : ExDeps (GF := GF)) (γ : Names) (k
     · ipureintro; exact ⟨⟨hnd, hlt'⟩, hlen⟩
     rw [← heq]
     iexact HW
-
-theorem wp_requestProposalAndWait_proof (D : ExDeps (GF := GF)) (γ : Names) (k : Nat)
-    (γl : SrvNames) (γc : ConsNames) (ch : SrvChans) (c : Loc) (hk : k < cf.n)
-    (σ : ExSt) (x : ExSlot) (hq : FKey.preq k σ.t ∉ x.cur) :
-    {{ exPre (GF := GF) γ cf ∗ exRun γ cf k γl γc ch c σ x }}
-      (App (Val (c @!! go.GoType.PointerType Consensus.ty @!! go!"requestProposalAndWait"))
-        (Val #(W32 σ.t)))
-    {{ (v : ConsensusObj), RET #v; ∃ σ' x' o, exRun γ cf k γl γc ch c σ' x' ∗
-        ⌜ExStep σ x σ' x' ∧ x'.pv = x.pv ∧ x'.ρs = x.ρs ∧ o.svrSeq.toNat = σ.t⌝ ∗
-        objRep v o ∗ objOk γ cf o ∗ majPropW γ cf σ.t (objId o) }} := by
-  iintro %Φ Hpre HΦ
-  iapply wp_requestProposalAndWait_strong D γ k γl γc ch c hk σ x hq $$ Hpre
-  inext
-  iintro %v ⟨%σ', %x', %o, Hrun, %h, Hrest⟩
-  iapply HΦ
-  iexists σ', x', o
-  iframe Hrun Hrest
-  ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
 
 
 /-- The specification `findReturnValue` needs of `requestProposalAndWait`. -/

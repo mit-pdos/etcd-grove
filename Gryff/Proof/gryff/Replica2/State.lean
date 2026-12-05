@@ -1118,17 +1118,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem 
 
 /-! ### The model facts the abstraction needs (unit M's) -/
 
-/-- `crtInstance` never decreases (the recovery trigger's guard survives the lock's release:
-`recoverChanP`'s lower bound; every handler updating `crtInstance` updates `ρ.crt`). -/
-theorem stepR_crt_mono (k : Fin model.nR) (s s' : RState) (e : Ev) (o : List Out)
-    (h : model.stepR k s e = .ok (s', o)) (q : w32) : sint.Z (s.crt q) ≤ sint.Z (s'.crt q) :=
-  (pure.step_pc h).2.1 q
-
-/-- A step keeps the replica id. -/
-theorem stepR_id (k : Fin model.nR) (s s' : RState) (e : Ev) (o : List Out)
-    (h : model.stepR k s e = .ok (s', o)) : s'.id = s.id :=
-  (pure.step_pc h).1
-
 /-! ### The heap's projection -/
 
 /-- The heap does not hold the model's ghost fields (`nReqs`, `used`): a client request's step
@@ -1137,17 +1126,6 @@ theorem replicaOwnX_ghost (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (xs : X
     (n : Nat) (u : List (w32 × w32)) :
     replicaOwnX (GF := GF) ρ k r xs s ⊢ replicaOwnX ρ k r xs { s with nReqs := n, used := u } := by
   unfold replicaOwnX coordOwn epaxosOwn; exact .rfl
-
-/-- The replica id. -/
-theorem replicaOwn_id (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (s : RState) :
-    replicaOwn (GF := GF) ρ k r s ⊢ replicaOwn ρ k r s ∗ ⌜s.id = rid32 k⌝ := by
-  unfold replicaOwn replicaOwnX
-  iintro ⟨%xs, %gR, %pa, %co, %h, H1, H2, H3, H4, Hp, Hv, Hc, He, Hx, Hpr, Hs, %Hid⟩
-  isplitl
-  · iexists xs, gR, pa, co, h
-    iframe
-    ipureintro; exact Hid
-  · ipureintro; exact Hid
 
 /-- **Split** (every handler's first step): the replica's heap is its packages' parts. -/
 theorem replicaOwnX_split (ρ : Repl2Names) (k : Fin model.nR) (r : Loc) (xs : XS) (s : RState) :
@@ -1316,17 +1294,6 @@ theorem pendingOuts_self (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.n
       (streamOf k k t).drop (n + 1) = sentToR k outs
     refine ⟨by omega, ?_⟩
     simpa using congrArg List.tail hdrop
-
-/-- A step without outputs: the lock's network side moves to the new trace. -/
-theorem pendingOuts_nil_step (γ : GryffNames GF) (ρ : Repl2Names) (k : Fin model.nR) (r : Loc)
-    (t : List Ev) (e : Ev) (hs : ∀ q : Fin model.nR, streamOf k q (t ++ [e]) = streamOf k q t) :
-    pendingOuts γ ρ k r t [] ∗ traceLb γ.proto k (t ++ [e]) ⊢ pendingOuts γ ρ k r (t ++ [e]) [] := by
-  iintro ⟨Hp, Hlb⟩
-  iapply pendingOuts_step γ ρ k r t e [] (fun q => by rw [hs q]; exact (List.append_nil _).symm)
-  iframe Hp Hlb
-  simp only [pure.extsIn, List.filterMap_nil]
-  iapply BigSepL.bigSepL_nil.2
-  itrivial
 
 /-- **The `Alive` slice** (N1-3): the lock's network side holds it (`netAt`'s `aliveAt`), for
 the handlers' broadcasts (`bcast*`, recovery) that skip the peers not alive. -/

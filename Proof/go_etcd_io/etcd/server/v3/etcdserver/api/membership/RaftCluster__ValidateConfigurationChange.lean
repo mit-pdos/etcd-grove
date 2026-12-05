@@ -132,7 +132,7 @@ theorem membership.RaftCluster.ValidateConfigurationChange.wp_proof
     · -- a fresh `ConfigChangeContext`: zero
       ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
     subst Herr
-    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, -⟩ := Hv'
+    obtain ⟨Hvid, Hvprom, Hpus, Hvlrn, -, -⟩ := Hv'
     ihave Hcc := Hcc $$ HC
     (try wp_auto)
     rw [Hvprom]

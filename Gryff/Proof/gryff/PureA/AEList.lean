@@ -65,11 +65,6 @@ def chainR {α β : Type} (F : Option β → α → β) : Option β → List α 
   | _, [] => []
   | p, x :: xs => (x, F p x) :: chainR F (some (F p x)) xs
 
-theorem chainR_map_fst {α β : Type} (F : Option β → α → β) :
-    ∀ (p : Option β) (xs : List α), (chainR F p xs).map Prod.fst = xs
-  | _, [] => rfl
-  | p, x :: xs => by simp [chainR, chainR_map_fst F _ xs]
-
 theorem chainR_snoc {α β : Type} (F : Option β → α → β) :
     ∀ (p : Option β) (xs : List α) (x : α),
       chainR F p (xs ++ [x]) = chainR F p xs ++ [(x, F (((chainR F p xs).getLast?.map Prod.snd).or p) x)]
@@ -146,21 +141,5 @@ theorem execSeqA_succ (r : Fin nR) (es : List Ev) {j : Nat} (hj : j < es.length)
   · simp only [List.filterMap_cons, List.filterMap_nil]
     rw [entryA_take r es (by omega : j < j + 1)]
     cases entryA r es j <;> rfl
-
-theorem execSeqA_full (r : Fin nR) (es : List Ev) : execSeqA r (es.take es.length) = execSeqA r es := by
-  rw [List.take_length]
-
-theorem execSeqA_mono (r : Fin nR) (es : List Ev) {j : Nat} :
-    ∀ k, j ≤ k → k ≤ es.length → execSeqA r (es.take j) <+: execSeqA r (es.take k)
-  | 0, hjk, _ => by rw [show j = 0 by omega]; exact List.prefix_refl _
-  | k + 1, hjk, hk => by
-    by_cases e : j = k + 1
-    · subst e; exact List.prefix_refl _
-    · rw [execSeqA_succ r es (by omega)]
-      exact (execSeqA_mono r es k (by omega) (by omega)).trans (List.prefix_append _ _)
-
-theorem execSeqA_prefix (r : Fin nR) (es : List Ev) {j : Nat} (hj : j ≤ es.length) :
-    execSeqA r (es.take j) <+: execSeqA r es := by
-  rw [← execSeqA_full r es]; exact execSeqA_mono r es _ hj (Nat.le_refl _)
 
 end Perennial.gryff.pureA.AE

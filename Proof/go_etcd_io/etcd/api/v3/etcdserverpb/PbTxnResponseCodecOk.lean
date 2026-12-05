@@ -195,8 +195,8 @@ theorem pbTxnRespC_ownedOk
     pbTxnRespO_ownCFresh, pbTxnRespO_anyC, pbEncC_pbTxnRespC]
   try dsimp only [pbTxnRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : TxnRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : TxnRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.TxnResponse) : IProp GF) ⊢ txnRespAny l

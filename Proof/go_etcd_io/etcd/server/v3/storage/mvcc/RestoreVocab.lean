@@ -62,23 +62,23 @@ a put of a compaction key raises the flag strictly (`fkPut`: `f` to `f + 1`), an
 and the readers' clause (`fkOk`) gains `f = n → the state's keys are v`: so while the client holds
 its half at `n`, every read of the keys returns `v` (`metaReadSpecR`). Rests on bbolt's data as the
 backend's proofs already read it (no new axiom expected). -/
-def backend.fkVD (γ : backend.BNames) (w : Bool) (n : Nat) (v : Option GoString × Option GoString) :
-    IProp GF :=
+def backend.fkVD (γ : backend.BNames) (w : Bool × Bool) (n : Nat)
+    (v : Option GoString × Option GoString) : IProp GF :=
   dghostVar γ.fkv DFrac.discard (w, n, v)
 
-instance backend.fkVD_persistent (γ : backend.BNames) (w : Bool) (n : Nat)
+instance backend.fkVD_persistent (γ : backend.BNames) (w : Bool × Bool) (n : Nat)
     (v : Option GoString × Option GoString) : Persistent (backend.fkVD (GF := GF) γ w n v) := by
   unfold backend.fkVD; infer_instance
 
 /-- **Today's `fkV γ w`, over the merged ghost** (the bit alone). -/
 def backend.fkVM (γ : backend.BNames) (w : Bool) : IProp GF :=
-  iprop(∃ (n : Nat) (v : Option GoString × Option GoString), backend.fkVD γ w n v)
+  iprop(∃ (h : Bool) (n : Nat) (v : Option GoString × Option GoString), backend.fkVD γ (w, h) n v)
 
 /-- **The compaction keys as opened** (persistent): the client's flag stood at `n` when the
 backend was opened over data whose two compaction keys hold `v` (finished, scheduled). -/
 def backend.fkOpenD (γ : backend.BNames) (n : Nat) (v : Option GoString × Option GoString) :
     IProp GF :=
-  iprop(∃ w : Bool, backend.fkVD γ w n v)
+  iprop(∃ w : Bool × Bool, backend.fkVD γ w n v)
 
 instance backend.fkOpenD_persistent (γ : backend.BNames) (n : Nat)
     (v : Option GoString × Option GoString) : Persistent (backend.fkOpenD (GF := GF) γ n v) := by
@@ -124,7 +124,7 @@ def mvcc.storeBackendTR (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : 
   mvcc.isKeyBackendGR b (mvcc.bucketView γ) (mvcc.storeRT γ) (mvcc.storeWT γ)
     (mvcc.kbRecs γ.kb γ.bucket r) r (mvcc.storePutOk γ) (mvcc.delKey γ) (mvcc.storeW s γ)
     (mvcc.kbWi γ.kb) iprop(True) (mvcc.storeCmp γ) P (mvcc.hookFn γ) (mvcc.storeReq γ) (mvcc.storeRb γ)
-    (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbHookNilAt γ.kb)
+    (mvcc.storeBt γ) (mvcc.kbSR γ.kb) (mvcc.kbSRh γ.kb) (mvcc.kbMWv γ.kb γ.bucket) (mvcc.kbHookNilAt γ.kb) (mvcc.storeOpen γ)
 
 theorem mvcc.storeBackendTR_empty (b : GoInterface) (s : Loc) (γ : mvcc.StoreNames) (P : IProp GF) :
     mvcc.storeBackendTR (GF := GF) b s γ P mvcc.CmpRecs.empty = mvcc.storeBackendT b s γ P := by

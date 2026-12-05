@@ -27,6 +27,7 @@ by an alarm request); its result `applyResultIs`.
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Chain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminReplyRo
 
 @[expose] public section
 
@@ -334,8 +335,10 @@ instance resultErrOk_persistent (ar : Loc) : Persistent (resultErrOk (GF := GF) 
 and `Err`), for the outcome `o`: a KV request's or a revocation's, unit 1's outcome predicates
 at the response's pointer; a request of the first `switch`, no response and no error; an
 admin request the mode `on` admits (`adminKindOk`; E3w, 2026-10-27), a response of its type (what
-its entry point asserts); the others, nothing (the triples of `applierSpec` say nothing of their
-answers). A compaction's (M2's apply side, item 2): a `*pb.CompactionResponse`, owned without
+its entry point asserts), frozen without an error (`adminRespRo`; #81 R-W D8/D9, 2026-12-05, ledger of that
+date: all eleven, which `dispatch`'s deferred `proto.Size` sizes, F1); `AuthStatus`'s (admitted by `rqOk`) the same way
+(D9 extended, 2026-12-05); the others, nothing here (a lease grant's answer is `grantRes`'s, `Authenticate`'s
+`adminDone`'s `authnOut`; the rest no `dispatch` proof admits: `rqOk`, `adminKindOk`, `authKVKind`). A compaction's (M2's apply side, item 2): a `*pb.CompactionResponse`, owned without
 an error (`cmpRespOk`), or with one, no response and no trace `tr`, the error mvcc's `ErrCompacted`
 or, with the corrupt applier's rejection, `ErrCorrupt` (so the apply thread's NOSPACE check fails)
 (`backend.go`: `EtcdServer.Compact`
@@ -367,21 +370,42 @@ def dispatchAnswer (rq : IRRModel) (log : mvcc.Log) (skip : Bool) (resp err : Go
       revokeOutcomeIs r err o)
   | .clusterVersionSet | .clusterMemberAttrSet | .downgradeInfoSet | .downgradeVersionTest =>
       iprop(⌜resp = GoInterface.nil ∧ err = GoInterface.nil⌝)
-  | .authEnable => iprop(∃ r : Loc,
-      ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableResponse.ty) #r ∧
-        (err = GoInterface.nil → r ≠ null)⌝)
-  | .authUserAdd => iprop(∃ r : Loc,
-      ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddResponse.ty) #r ∧
-        (err = GoInterface.nil → r ≠ null)⌝)
-  | .authRoleAdd => iprop(∃ r : Loc,
-      ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddResponse.ty) #r ∧
-        (err = GoInterface.nil → r ≠ null)⌝)
-  | .authUserGrantRole => iprop(∃ r : Loc,
-      ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleResponse.ty) #r ∧
-        (err = GoInterface.nil → r ≠ null)⌝)
+  | .authEnable => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthEnableRespC (GF := GF)) r err)
+  | .authDisable => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthDisableResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthDisableRespC (GF := GF)) r err)
+  | .authUserAdd => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthUserAddRespC (GF := GF)) r err)
+  | .authUserDelete => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserDeleteResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthUserDeleteRespC (GF := GF)) r err)
+  | .authUserChangePassword => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserChangePasswordResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthUserChangePasswordRespC (GF := GF)) r err)
+  | .authUserGrantRole => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthUserGrantRoleRespC (GF := GF)) r err)
+  | .authUserRevokeRole => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserRevokeRoleResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthUserRevokeRoleRespC (GF := GF)) r err)
+  | .authRoleAdd => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthRoleAddRespC (GF := GF)) r err)
   | .authRoleGrantPermission => iprop(∃ r : Loc, ⌜resp =
       interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionResponse.ty) #r ∧
-        (err = GoInterface.nil → r ≠ null)⌝)
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthRoleGrantPermissionRespC (GF := GF)) r err)
+  | .authRoleRevokePermission => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleRevokePermissionResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthRoleRevokePermissionRespC (GF := GF)) r err)
+  | .authRoleDelete => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleDeleteResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthRoleDeleteRespC (GF := GF)) r err)
+  | .authStatus => iprop(∃ r : Loc, ⌜resp =
+      interface.mkOk (go.GoType.PointerType etcdserverpb.AuthStatusResponse.ty) #r ∧
+        (err = GoInterface.nil → r ≠ null)⌝ ∗ adminRespRo (EtcdPb.pbAuthStatusRespC (GF := GF)) r err)
   | _ => iprop(True)
 
 /-- **Without an error the answer does not depend on the trace** (only a compaction's error arm

@@ -234,10 +234,6 @@ theorem copyOk_dflt {c : Cfg gNet} {G : GG} {q i : w32} {a : Fin nR}
 
 /-! ## The main case -/
 
-theorem countP_app1 {l : List Msg} {p : Msg → Bool} {x : Msg} :
-    (l ++ [x]).countP p = l.countP p + (if p x then 1 else 0) := by
-  rw [List.countP_append]; simp [List.countP_cons]
-
 set_option maxHeartbeats 1000000 in
 theorem recover_main {c c1 : Cfg gNet} {G : GG} {a : Fin nR} {q i : w32} {o : List Out} {c0 : Copy}
     (I : CInv c G)

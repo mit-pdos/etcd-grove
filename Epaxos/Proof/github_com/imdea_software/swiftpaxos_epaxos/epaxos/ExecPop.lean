@@ -239,10 +239,6 @@ theorem VisCount_merge {t : St InstId} {A0 : List InstId} {v y : InstId} (hv : t
     (h : VisCount t) : VisCount (t.merge A0 v y) :=
   VisCount_setLow (t := { t with A := A0 ++ [v] }) hv h
 
-theorem Done_setLow {g : Gr InstId} {t : St InstId} {v z : InstId} {l : Nat} (hv : t.vis v)
-    (hl : l ≤ t.low v) (h : Done g t v z) : Done g (t.setLow v l) v z :=
-  setLow_done hv h (fun _ => hl)
-
 /-- The callee `y` returned `true` (popped, or finished on the stack): `v.Lowlink` takes the
 minimum (`St.merge`), the edge `v → y` is handled. -/
 theorem LoopOk.callee {σ σc σ'' : RState} {t tc t'' : St InstId} {v y : InstId}

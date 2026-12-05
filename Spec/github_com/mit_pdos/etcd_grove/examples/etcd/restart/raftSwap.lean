@@ -4,6 +4,13 @@ C3, 2026-11-15, D-R3-4): a member's peer handler, which forwards each request to
 incarnation's raft handler, and its swap at the restart. Lean-first (no Rocq counterpart). No trusted
 text: the ghost state is `Swap.lean`'s.
 
+(2026-12-04, Upamanyu's approval, #50 7420300151) The swap closes before the restart builds the new
+incarnation (`close`), so that no call of the stopped incarnation's handler overlaps the new
+`NewServer`: while closed (`sw.h` nil) `ServeHTTP` answers `503` without calling a handler, and
+`close` waits until no call is running (`sw.busy`, which `ServeHTTP` increments before the call and
+`leave`, deferred, decrements). These specs do not state the drain (`close`'s post is `True`): they
+are the specs of the swap before it, re-proved over the new code.
+
 **`ServeHTTP.spec`** (the form of `http.handlerOk`'s invocation, as rafthttp's handlers'): of a member's
 peer handler (`swapOk`, at its peer address `a`), a request that `http.Serve` delivers to `a` (its
 ticket, body and fresh writer, as `http.handlerOk` lends them) and a slot token (`swTok`, the resource
@@ -16,6 +23,8 @@ and calls the handler, which may run after a later `set` (the stopped incarnatio
 **`set.spec`:** of a member's peer handler, a handler `h` of its peer address lending `srvServeRes γn τ`
 (the new incarnation's `RaftHandler()`) and `httpProcSlots` copies of that resource (the new
 incarnation's `memberPeerServeRes … false`): `h` becomes the current incarnation's.
+
+**`leave.spec`, `close.spec`:** of a member's peer handler: they return.
 -/
 module
 
@@ -63,6 +72,24 @@ abbrev raftSwap.set.spec : Prop :=
       [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ }}
     (App (Val (sw @!! go.GoType.PointerType
         github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap.ty @!! go!"set")) (Val #h))
+  {{ RET #(); True }}
+
+/-- See the file header (`leave`). -/
+abbrev raftSwap.leave.spec : Prop :=
+  ∀ (sw : Loc) (γS : SwNames) (γn : NetNames GF) (a : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
+      swapOk sw γS γn a }}
+    (App (Val (sw @!! go.GoType.PointerType
+        github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap.ty @!! go!"leave")) (Val #()))
+  {{ RET #(); True }}
+
+/-- See the file header (`close`). -/
+abbrev raftSwap.close.spec : Prop :=
+  ∀ (sw : Loc) (γS : SwNames) (γn : NetNames GF) (a : GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
+      swapOk sw γS γn a }}
+    (App (Val (sw @!! go.GoType.PointerType
+        github_com.mit_pdos.etcd_grove.examples.etcd.restart.raftSwap.ty @!! go!"close")) (Val #()))
   {{ RET #(); True }}
 
 end spec

@@ -113,6 +113,8 @@ import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.StreamGhost
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.SnapImage
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.TxnHandle
 import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.RdSupply
+import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__hashByRev
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.HashDefs
 public import Perennial.ProgramLogic.Bounds
 
 @[expose] public section
@@ -438,10 +440,28 @@ def compactChanOk (ch : GoChan) : IProp GF :=
   iprop(□ {{ True }} (App (Val (chan.receive (go.GoType.StructType []))) (Val #ch))
     {{ (v : val), RET v; True }})
 
-/-- The hash storage `h`'s `Store` does not panic (all that is verified of it: an axiom today). -/
-def hashStoreOk (h : GoInterface) : IProp GF :=
-  iprop(□ ∀ (ty : go.GoType) (v : val) (kh : KeyValueHash), ⌜h = interface.mkOk ty v⌝ -∗
-    {{ True }} (App (Val #(methods ty go!"Store" v)) (Val #kh)) {{ RET #(); True }})
+/-- **`store.hashByRev`'s spec** (sealed; #85 hashkv3, 2026-12-05, ledger): the store's hash of its
+`Key` bucket up to a revision, which `HashByRev` falls back on. Not proved yet (`notes/STATUS.md`, #85
+hashkv: the store's read transactions have no walk of the bucket), so the `HashByRev` clause of
+`hashStoreOk` takes it as a premise: no mvcc result rests on it, only a client calling `HashByRev`. -/
+@[no_expose] def hashByRev.law : Prop := mvcc.store.hashByRev.spec (GF := GF) (hG := hG)
+
+/-- **The hash storage `h` of the store `γ`** (persistent): an interface value, not `nil` (#85
+hashkv3, 2026-12-05: until then a clause per method at every `interface.mkOk ty v` equal to `h`,
+which said nothing of a `nil` `h`, whose method calls panic), whose `Store` does not panic, and
+whose `HashByRev(rev)` (#85 hashkv3, 2026-12-05, ledger), at any `rev`, under `store.hashByRev`'s
+spec (`hashByRev.law`) and the thread bound its lock's reader counter needs, with a level-0 token
+(the hash storage pools its lock's reader slots, `notes/bounds-plan.md`) and a reader token, both
+given back, returns some hash and revision, the error `nil`, `ErrCompacted` or `ErrFutureRev`
+(`hashErrOk`). -/
+def hashStoreOk (γ : MvccName) (h : GoInterface) : IProp GF :=
+  iprop(∃ (ty : go.GoType) (v : val), ⌜h = interface.mkOk ty v⌝ ∗
+    (□ ∀ kh : KeyValueHash,
+      {{ True }} (App (Val #(methods ty go!"Store" v)) (Val #kh)) {{ RET #(); True }}) ∗
+    □ ∀ rev : w64, ⌜hashByRev.law (GF := GF)⌝ -∗ ⌜ThreadBoundLe GF (2 ^ 30)⌝ -∗
+      {{ levelTok 0 ∗ mvccReaders γ 1 }} (App (Val #(methods ty go!"HashByRev" v)) (Val #rev))
+      {{ (kh : KeyValueHash) (cur : w64) (err : GoInterface), RET (PairV (PairV #kh #cur) #err);
+          levelTok 0 ∗ mvccReaders γ 1 ∗ mvcc.hashErrOk err }})
 
 /-- The lessor's range deleter `rd` is the store's `Write(traceutil.TODO())`, not `nil` (the
 server draft's S2: `lessor.Revoke` checks it). -/
@@ -647,12 +667,13 @@ abbrev KV.Restore.contract (ty : go.GoType) (v : val) : Prop :=
       (if u then iprop(Post ∗ Y) else iprop(Pre ∗ X)) ∗
       lease.leaseOwn (mvccLeases γ) L (pendItems σ'.log []) ∗ ∃ σ : MvccState, Q σ }}
 
-/-- **`HashStorage()`**: the store's hash storage (its `Store` does not panic). -/
+/-- **`HashStorage()`**: the store's hash storage (`hashStoreOk`: its `Store` does not panic, its
+`HashByRev` returns). -/
 abbrev KV.HashStorage.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName),
   {{ pkgInit ∗ isMvcc (interface.mkOk ty v) γ }}
     (App (Val #(methods ty go!"HashStorage" v)) (Val #()))
-  {{ (h : GoInterface), RET #h; hashStoreOk h }}
+  {{ (h : GoInterface), RET #h; hashStoreOk γ h }}
 
 /-- **`Close()`**: the whole open token; `nil`, and the store closed (`mvccClosed`: what `Close`
 regains, the loops' readers after their `Wait`, the compaction job's after the scheduler's `Stop`,

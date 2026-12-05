@@ -7,7 +7,12 @@
 # the raft status, the snapshot server, the consistent indexer, the wait: Contracts.lean; the
 # alarm store's and the cluster's methods, names-only struct pointers: Contracts.lean too) are
 # not listed.
-pbutil_MustUnmarshalMessage:
+# (#37 IRR step 2a, 2026-12-04) the `InternalRaftRequest` case only (`specIRR`): the `ConfChange` case,
+# proved over raft's `proto.Unmarshal`, needs raft's assumptions, which the package's do not include
+# (#37 IRR step 2a-ii, 2026-12-05) proved over `proto.Unmarshal` at `InternalRaftRequest` (until then an axiom)
+pbutil_MustUnmarshalMessage+IRR: proto_UnmarshalIRR
+proto_UnmarshalIRR: proto_modelOfTyped =InternalRaftRequest.wp_PbModelUnmarshalDec
+proto_modelOfTyped:
 MustParse: NewVersion
 NewVersion:
 # (prove-ps2-semver, 2026-11-22) semver's `LessThan` proved over the real code
@@ -143,9 +148,10 @@ newApplierV3: newApplierV3Backend newQuotaApplierV3 newAuthApplierV3
 uberApplier__restoreAlarms: newApplierV3Capped newApplierV3Corrupt
 NewUberApplier: newApplierV3 uberApplier__restoreAlarms
 uberApplier__Alarm: uberApplier__restoreAlarms
-uberApplier__dispatch: errors_Is txn_ApplySecObserve txn_WarnOfExpensiveRequest txn_WarnOfFailedRequest uberApplier__Alarm
+# (#81 F1, 2026-12-05) the size triples of the replies its deferred warnings take, one law
+uberApplier__dispatch: errors_Is txn_ApplySecObserve txn_WarnOfExpensiveRequest txn_WarnOfFailedRequest uberApplier__Alarm =apply.warnLend_law_holds
 uberApplier__Apply: uberApplier__dispatch
-Apply: pbutil_MustUnmarshalMessage zap_Stringer zap_Logger__Debug noSideEffect
+Apply: pbutil_MustUnmarshalMessage+IRR zap_Stringer zap_Logger__Debug noSideEffect
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

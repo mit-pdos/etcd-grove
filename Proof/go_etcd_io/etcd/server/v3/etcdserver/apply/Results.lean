@@ -698,7 +698,7 @@ theorem kv_rejected_why_quota [GooseExts] (M : auth.AuthMode) (hs : List auth.Au
 
 /-! ## Unit 0: the trust boundary and the callees linked elsewhere -/
 
-#print axioms Perennial.EtcdGrove.apply.pbutil.wp_MustUnmarshalMessage
+#print axioms Perennial.EtcdGrove.apply.pbutil.wp_MustUnmarshalMessageIRR
 #print axioms Perennial.EtcdGrove.apply.semver.wp_MustParse
 #print axioms Perennial.EtcdGrove.txn.wp_Txn
 

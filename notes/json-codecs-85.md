@@ -53,13 +53,11 @@ omits `0`, on the pointer `Header` omits `nil` (`isLegacyEmpty`), as the generat
 codec functions (`*.JSONModel*`, `jenc*`, `jdec*`, the `json*` helpers) and import `models.lab/jsoncodec`;
 `etcdserverpb.toml` also translates the two message types. `etc/goose.py --project etcd` regenerates.
 
-## Decoding: the plain subset (finding)
+## Decoding: the plain subset (finding, superseded 2026-12-04)
 
-The model's decoders are stuck (`jsoncodec.Stuck`, not a panic) on a string with an escape or a non-ASCII
-byte, a member key included (`jsoncodec.Str`: the model's plain subset). So `json.Unmarshal(b, req)` of
-arbitrary bytes is not provable safe over the model: `{"revision":1}` is valid JSON that real
-encoding/json decodes and the model does not. The handler's proof therefore takes the request body in
-the subset the codec's proof covers (see the handler's spec), not "any bytes".
+Until T3a (`json-strdec`) the model's decoders were stuck on a string with an escape or a non-ASCII byte.
+Since then the string decoder handles every JSON string, and `json.Unmarshal` into a `*HashKVRequest` is
+proved on any bytes (below, "hashkv2").
 
 ## Proved (2026-12-04, branch `i85-json/2026-12-04`)
 
@@ -77,12 +75,58 @@ the subset the codec's proof covers (see the handler's spec), not "any bytes".
   error, some fresh bytes (the content is not stated: the handler's protocol admits any `200` body). Over a new
   `jsoncodec.AppendInt` spec (`decI64`), proved over `AppendUint` (`Net/`). Linked.
 
-## Not proved: `json.Unmarshal` into a `*HashKVRequest`, and the hashKV handler
+## `json.Unmarshal` into a `*HashKVRequest`: proved total (2026-12-04, branch `i85-hashkv2/2026-12-04`, h21)
 
-`json.Unmarshal(b, req)` of "any bytes" is not provable over the model (the plain subset above: a key or string with
-an escape or a non-ASCII byte is stuck). Within the subset it needs specs the decoder helpers lack: `jsoncodec.Int`
-(and `signed`/`statusOf`/`signedParts`), `FoldEq`, `Valid`'s `false` case, and a decoding function for a
-`HashKVRequest` with its scan facts (membership's `ccDecode`/`JsonDec.lean` is the model). So
-`hashKVHandler.ServeHTTP` and `EtcdServer.HashKVHandler` are not proved: their spec would premise the request body in
-the subset (e.g. a peer's `json.Marshal(&HashKVRequest{Revision})`, `{"revision":N}` or `{}`) and take the mvcc
-`HashByRev` law (`KV().HashStorage()` is only `Store`-capable in the mvcc API) as a hypothesis.
+- `jsoncodec.Int` (and `signedParts`, `statusOf`, `signed`), any bytes: `intRes c v max` (`Net/Spec/models_lab/
+  jsoncodec/Int.lean`: `null` keeps; an optional `-` and digits in `[-max-1, max]` sets; else a type error), with
+  `9 ≤ max < 2^63`. Linked in Net's `Linked.lean`.
+- The helpers' pure forms, generic (`Net/Proof/models_lab/jsoncodec/DecPure.lean`, `DecPureSpecs.lean`: `dAt`,
+  `dEnd`, `dEmpty`, `dNext`, `dMem`, as membership's `jAt`, ... which predate them); `StrEnd.lean`'s `unqEnd_strL`
+  (the decoder's closing quote is the scanner's); `Proof/encoding/json/ObjWalk.lean` (`top_at`, `top_obj`,
+  `obj_key`, `obj_val`, `obj_next`): on bytes the scanner accepts, every helper call of a jsongen struct decoder's
+  object walk is `some`, each step strictly forward. Reusable by any generated struct decoder whose fields are
+  scalars (a slice field can still be stuck: `memNoStuck`).
+- `etcdserverpb.hkvDec` (`Proof/.../api/v3/etcdserverpb/JsonDecHashKV.lean`), the transcription of
+  `jdec_HashKVRequest`/`jdecMember_HashKVRequest`; `hkvRun_some`: never `none` on `validL` bytes, so
+  `hkvDecode r0 bs` (the `Revision` and the error flag) is total. Proved: `jsonSetErr`,
+  `jdecMember_HashKVRequest`, `jdec_HashKVRequest`, `(*HashKVRequest).JSONModelUnmarshal` (no premise but
+  `isPkgInit strings`), and `json.Unmarshal(b, req)` (`Spec/encoding/json/UnmarshalHashKVRequestPtr.lean`, the
+  model's `*T` route `.1` with the contract `hkvJ`): not valid, a syntax error and `*p` unchanged; valid,
+  `Revision := (hkvDecode v.Revision' bs).rev`, the other fields kept, `err = nil ↔ ¬ (hkvDecode ..).err`.
+  All linked (server `Link`).
+
+## Not proved: the hashKV handler (blocked, 2026-12-04, h21)
+
+`hashKVHandler.ServeHTTP` and `EtcdServer.HashKVHandler` are not stated or proved. Three gaps, each outside a
+helper's mandate:
+
+1. **`http.ReadAll_spec` (trusted, `Proof/net/http/Boundary.lean`) consumes the reader's state.** Its post is
+   `err ≠ nil ∨ (err = nil ∗ sl ↦* B)`: `Src` is not given back, so after `io.ReadAll(r.Body)` the handler no
+   longer holds `bodyReader rd R _`, which the deferred `r.Body.Close()` needs (`ReqBodyClose_spec`). Perennial's
+   proved `io.ReadAll.spec` gives the state back but needs `∀ r, S r ⊢ ⌜r.length < 2^60⌝`, and a request body has
+   no bound (`HReq.body`; the lease handler gets one from `MaxBytesReader`, the pipeline handler never closes).
+   Proposed fix (a trusted-text change, for Upamanyu): `ReadAll_spec`'s post gains `∃ ys, Src ys` in both arms
+   (Go's `io.ReadAll` only calls `Read`; the reader's state is what its last `Read` left), e.g.
+   `(⌜err ≠ nil⌝ ∗ ∃ ys, Src ys) ∨ (⌜err = nil⌝ ∗ sl ↦* B ∗ Src B)`. The existing caller (`pipelineHandler`) drops
+   it.
+2. **The mvcc API's `HashStorage()` gives only `hashStoreOk h`** (`Spec/.../storage/mvcc/Api.lean`: its `Store`
+   does not panic), nothing of `HashByRev`. The handler calls `h.server.KV().HashStorage().HashByRev(rev)`; a
+   `HashByRev` clause in `hashStoreOk` would be proved by `hashStorage.HashByRev.spec`, which rests on the unproved
+   `store.hashByRev.spec`, so it would put an unproved spec under the mvcc API's results until that is proved.
+3. **`hashStorage.HashByRev.spec`'s error is unconstrained** (any `GoInterface`): the handler formats it
+   (`http.Error(w, err.Error(), 400)`, `zap.Error(err)`), which needs it nil or one of mvcc's `errors.New`
+   values (`ErrCompacted`, `ErrFutureRev`). The spec (and `store.hashByRev.spec`) should say so.
+
+The handler's protocol would admit `405` (`Allow`), `400` (bad path, a body read error, an unmarshal error, a
+`HashByRev` error), `412` (cluster-id mismatch), `500` (marshal error, unreachable: `json.Marshal(resp)` returns no
+error), `200` (`X-Etcd-Cluster-ID`, `Content-Type: application/json`), in the form of `dgProtoOk`.
+
+**Since (2026-12-05, h24, branch `i85-hkvh/2026-12-05`): proved, not linked.** The three gaps closed: (1) by the
+`ReadAll_spec`/`bodyFailed` changes (coordinator-E, ledger 2026-12-04/05); (2) `hashStoreOk γ h` gained a `HashByRev`
+clause under the premise `mvcc.api.hashByRev.law` (`store.hashByRev.spec`, sealed), the `hashMu` slot from a level-0
+pool in `hashStorageOk`, the store reader from a reader token (ledger addendum of 2026-12-04's entry); (3) `hashErrOk`
+(and the law `mvcc.hashErrOk_error`). `hashKVHandler.ServeHTTP.wp_proof` and `EtcdServer.HashKVHandler.wp_proof`
+(`Proof/go_etcd_io/etcd/server/v3/etcdserver/`, vocabulary `HashKVHandlerDefs.lean`: `hkvPath`, `hkvProtoOk`,
+`hkvSrvOk`, `hkvHandlerOk`, `hkvProtoOk_raft`) take `mvcc.api.hashByRev.law` and are in no `Link.lean`. The protocol
+premise has no `500`: `json.Marshal` of a `*HashKVResponse` returns no error (`MarshalHashKVResponsePtr.spec`).
+`PeerHashKVPath` is translated (it was an opaque constant: the handler's path check was unprovable).

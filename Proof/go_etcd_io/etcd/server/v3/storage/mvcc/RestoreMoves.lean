@@ -9,6 +9,7 @@ pool refilled, `s.revMu`'s body at the new names). Lean-first (no Rocq counterpa
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.InvStore
+import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReaderLate
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.IdxPriv
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreVocab
 
@@ -388,7 +389,7 @@ theorem restore_switch (s : Loc) (γ : StoreNames) (o o' : StoreObjs) (p' : Phys
       ghostVar γ.wsd qw () ∗
       restoreWriter γ ([[], []] ++ R) ∗ ownToks γ.revs (2 ^ 63 - 3 - ([[], []] ++ R).length) ∗
       (if γ.watchQ then logQ γ ([[], []] ++ R) else iprop(True)) ∗
-      ([∗list] _x ∈ List.replicate (nReaders - rt) (), storeRT γ) ∗ idxCert γ.idx ([[], []] ++ R) := by
+      ([∗list] _x ∈ List.replicate (nReaders - rt) (), storeOpen γ) ∗ idxCert γ.idx ([[], []] ++ R) := by
   iintro Hlc Hlc' #Hwi Hwsd #Hpool Hc1 Hfrag Hc2 Hc3 Htkr Hr1 Hr2 Hheld Hrev Hcmp Hlt #Hperm #Hnv #Hok Hview
     Hrds #Hrc %Hrb Hrts HXn
   ihave %Hrclt := preceipt_lt _ $$ Hrc
@@ -451,7 +452,7 @@ theorem restore_switch (s : Loc) (γ : StoreNames) (o o' : StoreObjs) (p' : Phys
   icases (curAt_halves _ _ o').1 $$ Hq2 with ⟨Hn4, Hn5⟩
   -- the readers' pool refilled: `k` slots of the new index and backend
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   -- (W7) the retired count is the caller's `rt`
   iunfold retiredAt at Htkr
   ihave %Hr := ghostVar_agree (GF := GF) γ.tkr r _ rt _ $$ Har Htkr
@@ -472,21 +473,29 @@ theorem restore_switch (s : Loc) (γ : StoreNames) (o o' : StoreObjs) (p' : Phys
     exact absurd Hv.1 (Qp_one_add_not_le _)
   imod Hclose2 $$ [Hwr Hwh] with -
   · inext; iunfold writerInvBody; iright; iframe Hwr Hwh
-  have hk1 : k + 1 ≤ nReaders := by omega
+  -- the old slots' open shares out (their backend slots dropped), the late readers' too: the
+  -- current epoch ends (`lateBody_switch`), its late readers' slots refilled as idle ones
   icases idxSlots_out γ o k $$ Hs with ⟨-, Hold⟩
-  obtain ⟨m, hm⟩ : ∃ m, nReaders = k + 1 + m := ⟨nReaders - (k + 1), by omega⟩
-  rw [hm, show k + 1 + m - r = k by omega, show k + 1 + m = k + (1 + m) by omega]
-  icases (rep_split _ k (1 + m)).1 $$ Hrds with ⟨Hrk, -⟩
-  ihave Hnew := idxSlots_of (γ.withPhys p') o' k $$ [Hrk Hrts]
+  ihave Hold := rep_map (storeRT γ) (storeOpen γ) ?_ k $$ Hold
+  · iintro H
+    icases (kbRT_split γ.kb).1 $$ H with ⟨-, H⟩
+    iexact H
+  imod lateBody_switch γ o o' p' k l $$ Ha Hlt with ⟨Ha, Hlt, Hlo⟩
+  ihave Hold : [∗list] _x ∈ List.replicate (k + l) (), storeOpen (GF := GF) γ $$ [Hold Hlo]
+  · iapply (rep_split _ k l).2; iframe Hold Hlo
+  have hm : nReaders = k + l + r := by omega
+  rw [hm, show k + l + r - r = k + l by omega]
+  icases (rep_split _ (k + l) r).1 $$ Hrds with ⟨Hrk, -⟩
+  ihave Hnew := idxSlots_of (γ.withPhys p') o' (k + l) $$ [Hrk Hrts]
   · iframe Hrk Hrts
-  imod Hclose $$ [Hn5 Ha Hao Haw Har Hnew Hds Hws] with -
+  imod Hclose $$ [Hn5 Ha Hao Haw Har Hnew Hds Hws Hlt] with -
   · inext
     iexists p', o'
     iframe Hn5
     iunfold poolBody
-    iexists k, 0, 0, r
+    iexists k + l, 0, 0, r, 0
     withPhys_simp
-    iframe Ha Hao Haw Har Hnew Hds Hws
+    iframe Ha Hao Haw Har Hnew Hds Hws Hlt
     ipureintro; omega
   -- the restoring flag down
   imod dghostVar_update_halves false γ.rst true true $$ Hr1 Hr2 with ⟨Hr1, Hr2⟩

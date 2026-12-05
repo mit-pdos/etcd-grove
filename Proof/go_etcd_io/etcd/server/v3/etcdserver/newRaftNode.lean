@@ -68,6 +68,9 @@ theorem newRaftNode.wp_proof
   · iPkgInit
   ihave #Hsrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
+  -- (contention-noax, 2026-12-04) `contention.NewTimeoutDetector`'s precondition
+  ihave #Hcont : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.contention $$ []
+  · iPkgInit
   (try wp_auto)
   -- `cfg.lg != nil`: `lg = NewRaftLoggerZap(cfg.lg)` (the `else` branch is dead)
   rw [show (decide (cv.lg' = null) = false) from decide_eq_false Hlg]

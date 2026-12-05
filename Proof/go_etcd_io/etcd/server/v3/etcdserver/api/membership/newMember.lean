@@ -33,11 +33,13 @@ theorem membership.newMember.wp_proof
   wp_auto
   ihave #Htpk : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.types $$ []
   · iPkgInit
-  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us Hplain) $$ [peerURLs] as %out ⟨-, Hout⟩
+  wp_apply (hSS peerURLs_ptr (DFrac.own 1) sl us Hplain) $$ [peerURLs] as %out ⟨-, Hout, %Houtnn⟩
   · iframe #; iframe peerURLs
   (try wp_auto)
   ihave %Hr0nn := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamed «$r0»
+  ihave %HraNN := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %HatNN := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   have hstr : (us.map fun u => go!"http://" ++ u.Host') = us.map membership.urlStrOf := rfl
@@ -49,7 +51,9 @@ theorem membership.newMember.wp_proof
   · ipureintro; exact Hr0nn
   iexists out, _
   iframe
-  iapply ownSlice_nil
+  isplitl []
+  · iapply ownSlice_nil
+  · ipureintro; exact ⟨by simpa using Houtnn, HraNN, HatNN⟩
 
 end proof
 

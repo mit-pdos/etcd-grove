@@ -236,18 +236,18 @@ theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     iNamed H
     icases rnScopeAt_pureOpt (some md0) rs s $$ Hsc with ⟨%Hscope, Hsc⟩
     have Hsn := (Hscope md0 rfl).1.2.2.2.2.1 (hs md0 rfl)
-    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 rfl).2.1.2.2.2 Hsn.2.1
+    icases ownStepGhost_fp_nil γ rs fp ds cf id s (Hscope md0 rfl).2.1.2.2.2.1 Hsn.2.1
       $$ Hghost with ⟨%Hfp, Hghost⟩
     isplitr
     · ipureintro; intro _ _; subst Hps Hfp
       exact ⟨rfl, Hsn.2.1⟩
     unfold ownRawNodeAt
-    iexists s, cf, fp, ds, rnv, sv, hprev, steps
+    iexists s, cf, fp, ds, rnv, sv, hprev, steps, gc
     iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
       Hledger Hdur Hrntr Hsc Hdd
     ipureintro
     exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
-      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
+      Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hcftie, Hps, Hip⟩
 
 theorem RawNode.Ready.wp_absProof
     (wp_RawNode_readyWithoutAccept : RawNode.readyWithoutAccept.spec (GF := GF) (hG := hG))
@@ -298,7 +298,7 @@ theorem RawNode.Ready.wp_absProof
     (fun h => absurd HtrG h) $$ [$Hrn $Hsc $HhardO]
     as %steps %ss %qs' %ip' H
   iNamed H
-  icases Hrn with ⟨%fp2, Hrn⟩
+  icases Hrn with ⟨%fp2, %gc2, Hrn, %Hgc2⟩
   icases ownRawNodeAt_fp_nilOpt γ rn id _ _ qs' ip' sc (fun md h => (hsc0 md h).1) $$ Hrn
     with ⟨%Hfp2, Hrn⟩
   -- the soft state the node records is the cut's, and the one `readyWithoutAccept` read
@@ -309,7 +309,7 @@ theorem RawNode.Ready.wp_absProof
   · iframe Hss1 Hss0
   subst Hsseq1
   iapply HΦ $$ %rd %ce %es %ms %sts %h %steps %L %ss1 %W
-    %({ toRState rs fp2 s with
+    %({ toRState rs fp2 s gc2 with
         p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } }) %qs' %ip'
   iframe Hss Hce Hcommitted Hents Hmsgs Hmsgs_cap Hmsgs_own Hcr Htks Happ Hrs Hrs_ok Hhard Hhsw
     Hsnapz Hfrz Hdk Hlive
@@ -350,7 +350,9 @@ theorem RawNode.Ready.wp_absProof
   obtain ⟨Hdpre, Hdlen, -⟩ := Hscf md hmd
   have Hxr' := Hxr md hmd
   have Hr0 := Hps
-  rw [(Hfp1 md hmd).1] at Hr0
+  have Hrc : r.cfg = rs.cfg := (Hscf md hmd).2.2.2
+  rw [(Hfp1 md hmd).1, Hrc] at Hr0
+  rw [Hgc2 md hmd]
   subst Hr0
   have Hf2 : fp2 = [] := (Hfp2 md hmd).1
   subst Hf2
@@ -358,7 +360,7 @@ theorem RawNode.Ready.wp_absProof
     fun h => toPState_lead_of_stateW64 s (Hrole1 ▸ h)⟩, Hhs, Hdur, fun e0 he => (Hes e0 he).1,
     by show _ ≡ₚ List.filter _ s.outbox; simpa using Hmsperm, Hto,
     Hdpre, Hdlen, HL⟩, fun e0 he => (Hes e0 he).2.trans Hip, Hip', Hhnew,
-    Hty1, Hxr', (Hscf md hmd).2.2, fun q hq x hx => xmsgOf_zero (Hxq q hq).2.1 hx, fun h => ?_, by rw [Hsts, toRState_p, toPState_rd_states]⟩
+    Hty1, Hxr', (Hscf md hmd).2.2.1, fun q hq x hx => xmsgOf_zero (Hxq q hq).2.1 hx, fun h => ?_, by rw [Hsts, toRState_p, toPState_rd_states]⟩
   -- (antithesis parity B1, group E's S4) the node constant's pre-vote flag the raft state's (`KTie`)
   have hk : NodeK.mk s.prevote s.cq s.sdr = rs.k := (Hscope1 md hmd).2.2.1
   rw [← hk]

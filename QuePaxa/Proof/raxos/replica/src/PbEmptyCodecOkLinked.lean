@@ -22,6 +22,7 @@ public import QuePaxa.Proof.raxos.replica.src.Empty__PbModelUnmarshal
 public import QuePaxa.Proof.raxos.replica.src.Empty__PbModelMergeFrom
 public import QuePaxa.Proof.raxos.replica.src.Empty__PbModelClone
 public import QuePaxa.Proof.raxos.replica.src.Empty__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbQpEmptyC_ownedOk_linked : PbOwnedOk (pbQpEmptyC (GF := GF)) pbQpEmptyO
     QpxEmpty.PbModelIsInit.wp_proof QpxEmpty.PbModelIsNil.wp_proof QpxEmpty.wp_PbModelUnmarshal
     QpxEmpty.PbModelReset.wp_proof
 
+/-- **`pbQpEmptyC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbQpEmptyC_marshalFailOk_linked :
+    PbMarshalFailOk (pbQpEmptyC (GF := GF)) pbQpEmptyO :=
+  pbMarshalFailOk_of_total _ _ pbQpEmptyC_codecOk_linked
+    pbQpEmptyC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbQpEmptyC_codecOk_linked
 #print axioms pbQpEmptyC_ownedOk_linked
+#print axioms pbQpEmptyC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

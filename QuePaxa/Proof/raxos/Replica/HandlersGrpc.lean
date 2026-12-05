@@ -64,26 +64,24 @@ theorem esp_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   ihave #Hre' := Hre
   iunfold isRecorder at Hre'
   icases Hre' with ⟨%cb, %γs, %ch, %γc, %mu, -, -, -, -, -, -, -, #Hinv, -⟩
-  ihave Hr' := (show (pbProposerMessageT (GF := GF)).recv r m ⊢ repPM r .discard m from .rfl) $$ Hr
+  ihave Hr' := pbProposerMessageT_recv_view r m $$ Hr
   iapply wp_fupd
   iapply wp_GRPCConnection_ESP γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr' $Hfacts]
   · ipureintro; exact Hok
   inext
-  iintro %resp %err ⟨%Herr, %rr, #Hrr, Hrep⟩
+  iintro %resp %err ⟨%Herr, %rr, Hrr, Hrep⟩
   subst Herr
   iunfold espReply at Hrep
   icases Hrep with ⟨%Hrok, #Hcase⟩
-  imod espReply_wire γ ⊤ CoPset.subseteq_top k m rr $$ Hinv Hcase with %Hsz
   imodintro
   iapply HΨ
   iframe HS
-  isplitl [HΦ]
+  isplitl [HΦ Hrr]
   · iintro -
     iexists rr
-    isplitr
-    · simp only [pbRecorderResponseT, rrSend]
-      iframe #
-      ipureintro; exact ⟨rrIn_of_rrOk rr Hrok, Hsz⟩
+    isplitl [Hrr]
+    · iexact Hrr
+    ispecialize HΦ $$ %rr
     iapply HΦ
     isplitr
     · ipureintro; exact Hrok
@@ -107,21 +105,22 @@ theorem fetch_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold fetchSpecH at HSpec
   iunfold fetchSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hidl, HΦ⟩
-  ihave Hr' := (show (pbDecideRequestT (GF := GF)).recv r m ⊢ repDReq r .discard m from .rfl) $$ Hr
+  ihave Hr' := pbDecideRequestT_recv_view r m $$ Hr
+  iapply wp_fupd
   iapply wp_GRPCConnection_FetchBatches γ k gc re r m (GoInterface.ok ci) $$ [$Hpkg $Hgc $Hre $Hr']
   inext
-  iintro %resp %err ⟨%Herr, %bs, #Hbs, %Hfit, %Hbl, #Hregs⟩
+  iintro %resp %err ⟨%Herr, %x, %qs, %bs, Hx, %Hlit, #Hqs, #Hbs, %Hfit, %Hbl, #Hregs⟩
   subst Herr
   ihave %Hsz := fetchReply_wire γ bs (by omega) $$ Hregs
+  imod pbDecideResponseT_send_intro resp x qs bs Hlit Hsz $$ [$Hpkg $Hx $Hqs $Hbs] with #Hsend
+  imodintro
   iapply HΨ
   iframe HS
   isplitl [HΦ]
   · iintro -
     iexists bs
     isplitr
-    · simp only [pbDecideResponseT, dRespSend]
-      iframe #
-      ipureintro; exact ⟨fun b hb => (Hfit b hb).1.1, Hsz⟩
+    · iexact Hsend
     iapply HΦ
     iframe #
     ipureintro; exact Hfit
@@ -145,7 +144,7 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   iunfold informSpecH at HSpec
   iunfold informSpecT at HSpec
   icases HSpec with ⟨%Hok, %Hdlen, Hds, HΦ⟩
-  ihave Hr' := (show (pbDecisionsT (GF := GF)).recv r m ⊢ repDecs r .discard m from .rfl) $$ Hr
+  ihave Hr' := pbDecisionsT_recv_view r m $$ Hr
   iapply wp_GRPCConnection_InformDecision γ k gc re r m (GoInterface.ok ci)
     $$ [$Hpkg $Hgc $Hre $Hr' $Hds]
   · ipureintro; exact ⟨Hok, Hdlen⟩
@@ -157,17 +156,15 @@ theorem inform_handlerOkG (γ : QNames) (k : Nat) (gc re : Loc) (S : IProp GF) :
   isplitl [HΦ]
   · iintro -
     iexists ()
-    isplitr
-    · simp only [pbEmptyT, emptySend]
-      iframe #
+    iframe #
     iexact HΦ
   isplitr
   · iapply handlerErrOut_nil
   · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
 
 /-- **Every reply `Consensus`' table lets a handler send fits** (`grpcRepliesBounded`, what `Serve`'s
-token asks: plan §8 F8): the registered reply models' `send` carry the size (`rrSend_wire`,
-`dRespSend_wire`; `Empty` encodes to nothing). -/
+token asks: plan §8 F8): the registered reply models' `send` carry the size (the interface laws
+`pbRecorderResponseT_send_wire`, `pbDecideResponseT_send_wire`; `Empty` encodes to nothing). -/
 theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
     ⊢ grpcRepliesBounded (consensusSvc (G := hG.goose_globalGS) γ r) := by
   unfold grpcRepliesBounded
@@ -180,8 +177,7 @@ theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
     obtain rfl : Rep = pbRecorderResponseT (GF := GF) :=
       (Option.some.inj ((pbRecorderResponseT_repReg (GF := GF)).symm.trans hR)).symm
     iintro !> %l %m Hs
-    ihave %h := (show (pbRecorderResponseT (GF := GF)).send l m ⊢ ⌜(encRR m).length < 2 ^ 32⌝ from
-      rrSend_wire l m) $$ Hs
+    ihave %h := pbRecorderResponseT_send_wire l m $$ Hs
     ipureintro; simpa [pbRecorderResponseT, grpcMsgMax] using h
   by_cases h2 : name = fetchName
   · subst h2; rw [consensusSvc_fetch] at he; cases he
@@ -191,8 +187,7 @@ theorem consensusSvc_repliesBounded (γ : QNames) (r : Int) :
     obtain rfl : Rep = pbDecideResponseT (GF := GF) :=
       (Option.some.inj ((pbDecideResponseT_repReg (GF := GF)).symm.trans hR)).symm
     iintro !> %l %m Hs
-    ihave %h := (show (pbDecideResponseT (GF := GF)).send l m ⊢ ⌜(encDResp m).length < 2 ^ 32⌝ from
-      dRespSend_wire l m) $$ Hs
+    ihave %h := pbDecideResponseT_send_wire l m $$ Hs
     ipureintro; simpa [pbDecideResponseT, grpcMsgMax] using h
   by_cases h3 : name = informName
   · subst h3; rw [consensusSvc_inform] at he; cases he

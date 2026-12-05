@@ -21,8 +21,9 @@ postcondition (`v3rpc/ServeFromStart.lean`). Lean-first (no Rocq counterpart).
 * (Per-type stage B2, 2026-11-11, r5 §3.2-§3.3 and §4.2) `srvServeStock s E`: the raw stocks
   `NewServer` hands out beside `srvServeBuilt` (the revocation's built part, `srvRevokePoolN`
   store tokens with `bemu` slots); `srvRunReadStock`, the read loop's
-  share; the gRPC run pool `srvRunPool` (level 3), built from both at the serve step
-  (`srvRunPool_init`).
+  share; the gRPC run pool `srvRunPool` (level 3), built from both (`srvRunPool_init`) at the serve step
+  in process, and at `Start`, in the dist line (#85 S3, 2026-12-05: `etcdstart.memberUpL*` hold it, so that
+  the peer server's routes borrow from it too).
 -/
 module
 
@@ -163,8 +164,9 @@ def srvRunN : Namespace := nroot .@ "srvRun"
 
 /-- **The gRPC run pool** (per-type stage B2, r5 §3.3: level 3; persistent): a store reader token,
 a reader slot of the read loop's lock and one of `bemu`, which a KV or lease run (and the watch
-loops) borrows with level 3 of its thread token (`threadPool.borrowL`). Built at the serve step from
-the raw stocks (`srvRunPool_init`: r5's D6). Not sealed: the gRPC adapters are generic in the
+loops) borrows with level 3 of its thread token (`threadPool.borrowL`). Built from the raw stocks
+(`srvRunPool_init`: r5's D6) at the serve step in process, and at `Start` in the dist line (#85 S3:
+`etcdstart.wp_Start_builtL` and its variants, for `memberUpL*`, whose peer routes borrow from it). Not sealed: the gRPC adapters are generic in the
 pools (r5 §3.4). -/
 def srvRunPool (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ γ : GName, threadPool.isThreadPoolL srvRunN 3 γ

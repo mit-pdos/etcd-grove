@@ -219,8 +219,8 @@ func TestEncoder(t *testing.T) {
 	for i, ev := range append(evs[:4:4], &events.Event{Type: 99, Data: json.RawMessage("{bad")}) {
 		fmt.Fprintf(&tr, "encoder %d: %s\n", i, errClass(enc.Encode(ev)))
 	}
+	// (a fresh encoder; SetEscapeHTML(false) is not modelled: jsonpkgtest's TestEncodeEscapeHTMLOff)
 	enc = json.NewEncoder(&recorder{log: &tr})
-	enc.SetEscapeHTML(false)
 	fmt.Fprintf(&tr, "bad raw: %s\n", errClass(enc.Encode(&events.Event{Type: 1, Data: json.RawMessage("{bad")})))
 	fmt.Fprintf(&tr, "after: %s\n", errClass(enc.Encode(&events.Event{Type: 1, Data: json.RawMessage(" [1, 2] ")})))
 	fmt.Fprintf(&tr, "nil data: %s\n", errClass(enc.Encode(&events.Event{Type: 1})))

@@ -751,6 +751,247 @@ theorem LeaseGrantResponse.PbModelSize.wp_proofOwned
                 first | exact ⟨rfl, by omega⟩ | omega)
              | itrivial)
 
+set_option maxHeartbeats 400000000 in
+/-- `specHdrLent`: `wp_proof`'s uncached walk, the header by its `specLent`, the store by
+`pbCacheSt_store_lent` over the whole lent reply (`leaseGrantRespLent_cells`). -/
+theorem LeaseGrantResponse.PbModelSize.wp_proofHdrLent
+    (wp_SizeVarint : models_lab.pbcodec.SizeVarint.spec (GF := GF) (hG := hG))
+    (wp_StoreInt32 : sync.atomic.StoreInt32.spec (GF := GF) (hG := hG))
+    (wp_HdrSizeLent : ResponseHeader.PbModelSize.specLent (GF := GF) (hG := hG)) :
+    LeaseGrantResponse.PbModelSize.specHdrLent (GF := GF) (hG := hG) := by
+  intro l c dqI dqR
+  wp_start as Hlent
+  iunfold leaseGrantRespLent at Hlent
+  icases Hlent with ⟨%Hl, Hsubs, #Hpb, %Huf⟩
+  iunfold leaseGrantRespSubsLent at Hsubs
+  icases Hsubs with ⟨%ph, #HH, #HI, #HT, #HE, Hh⟩
+  ihave #Hpb' := Hpb
+  iunfold pbMsg at Hpb'
+  icases Hpb' with ⟨⟨%γ, #Hinv⟩, ⟨%us, #HU, #HUs⟩, -⟩
+  ihave %Hul := ownSlice_len _ _ _ $$ HUs
+  wp_auto; simp only [decide_eq_false Hl]; wp_auto
+  -- the size: each present sub-message's, then the unknown fields'
+  all_goals obtain ⟨rc, hrc⟩ : ∃ rc, rc = c := ⟨c, rfl⟩
+  all_goals rcases c with ⟨_ | h, x, y, e, u⟩
+  all_goals simp only [optHdrLent] at Huf Hul ⊢
+  -- `Header`
+  all_goals first
+    | (icases Hh with %Hph
+       try wp_auto
+       try simp only [Hph, decide_true, Bool.not_true]
+       try wp_auto)
+    | (iunfold hdrLent at Hh
+       icases Hh with ⟨%Hphn, Hhr⟩
+       try wp_auto
+       try simp only [decide_eq_false Hphn, Bool.not_false]
+       try wp_auto
+       wp_apply (wp_HdrSizeLent ph _ dqI dqR) $$ [$Hpkg Hhr] as %k1 ⟨%Hk1L, Hh⟩
+       · iunfold hdrLent
+         isplitr
+         · ipureintro; exact Hphn
+         iexact Hhr
+       have Hk1 := fun (_ : false = false ∨ false = true) => Hk1L
+       wp_apply wp_SizeVarint
+       try wp_auto)
+  all_goals
+    have hul : uint.nat us.len = u.length := models_lab.pbcodec.uintOfSint _ _ Hul
+    have hul' : uint.nat us.len = rc.uf.length := by subst hrc; exact hul
+  -- the size so far: `Header`'s part
+  all_goals
+    ihave HN : (∃ nv : w64, "n" ∷ n_ptr ↦ nv ∗
+        "%Hn0" ∷ ⌜leaseGrantRespSize rc < 2 ^ 63 → sint.Z nv = (leaseGrantRespPre rc : Nat)⌝ : IProp GF) $$ [n]
+    · iexists _
+      iframe
+      ipureintro
+      intro hb
+      first
+        | exact leaseGrantResp_pre0 rc (by subst hrc; rfl)
+        | exact leaseGrantResp_preH rc h (by subst hrc; rfl) k1
+            (Hk1 (by first | exact Or.inl rfl | exact Or.inr (hcf rfl) | exact Or.inr rfl)
+              (leaseGrantResp_hdrBound rc h (by subst hrc; rfl) hb)) hb
+    icases HN with ⟨%nv0, n, %Hn0⟩
+  -- `ID`
+  all_goals
+    wp_join iprop(∃ nv1 : w64, "n" ∷ n_ptr ↦ nv1 ∗ "m" ∷ m_ptr ↦ l ∗
+        "%Hnv1" ∷ ⌜leaseGrantRespSize rc < 2 ^ 63 → sint.Z nv1 = (leaseGrantRespPre rc + varSize rc.id : Nat)⌝)
+      with [n m] as ⟨%nv1, n, m, %Hnv1⟩
+    · first
+        | (wp_apply wp_SizeVarint; try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ x = 0 := (by assumption); exact leaseGrantResp_idX rc nv0 _ (by subst hrc; rfl) _g Hn0)
+             | exact leaseGrantResp_id0 rc nv0 _ (by subst hrc; rfl) (by first | rfl | assumption) Hn0)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ x = 0 := (by assumption); exact leaseGrantResp_idX rc nv0 _ (by subst hrc; rfl) _g Hn0)
+             | exact leaseGrantResp_id0 rc nv0 _ (by subst hrc; rfl) (by first | rfl | assumption) Hn0)
+    · first
+        | (wp_apply wp_SizeVarint; try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ x = 0 := (by assumption); exact leaseGrantResp_idX rc nv0 _ (by subst hrc; rfl) _g Hn0)
+             | exact leaseGrantResp_id0 rc nv0 _ (by subst hrc; rfl) (by first | rfl | assumption) Hn0)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ x = 0 := (by assumption); exact leaseGrantResp_idX rc nv0 _ (by subst hrc; rfl) _g Hn0)
+             | exact leaseGrantResp_id0 rc nv0 _ (by subst hrc; rfl) (by first | rfl | assumption) Hn0)
+  -- `TTL`
+  all_goals
+    wp_join iprop(∃ nv2 : w64, "n" ∷ n_ptr ↦ nv2 ∗ "m" ∷ m_ptr ↦ l ∗
+        "%Hnv2" ∷ ⌜leaseGrantRespSize rc < 2 ^ 63 → sint.Z nv2 = (leaseGrantRespPre rc + varSize rc.id + varSize rc.ttl : Nat)⌝)
+      with [n m] as ⟨%nv2, n, m, %Hnv2⟩
+    · first
+        | (wp_apply wp_SizeVarint; try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ y = 0 := (by assumption); exact leaseGrantResp_ttlX rc nv1 _ (by subst hrc; rfl) _g Hnv1)
+             | exact leaseGrantResp_ttl0 rc nv1 _ (by subst hrc; rfl) (by first | rfl | assumption) Hnv1)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ y = 0 := (by assumption); exact leaseGrantResp_ttlX rc nv1 _ (by subst hrc; rfl) _g Hnv1)
+             | exact leaseGrantResp_ttl0 rc nv1 _ (by subst hrc; rfl) (by first | rfl | assumption) Hnv1)
+    · first
+        | (wp_apply wp_SizeVarint; try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ y = 0 := (by assumption); exact leaseGrantResp_ttlX rc nv1 _ (by subst hrc; rfl) _g Hnv1)
+             | exact leaseGrantResp_ttl0 rc nv1 _ (by subst hrc; rfl) (by first | rfl | assumption) Hnv1)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : ¬ y = 0 := (by assumption); exact leaseGrantResp_ttlX rc nv1 _ (by subst hrc; rfl) _g Hnv1)
+             | exact leaseGrantResp_ttl0 rc nv1 _ (by subst hrc; rfl) (by first | rfl | assumption) Hnv1)
+  -- `Error`
+  all_goals
+    wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %Hsl0
+    wp_join iprop(∃ nv3 : w64, "n" ∷ n_ptr ↦ nv3 ∗ "m" ∷ m_ptr ↦ l ∗
+        "%Hnv3" ∷ ⌜leaseGrantRespSize rc < 2 ^ 63 → sint.Z nv3 = (leaseGrantRespPre rc + varSize rc.id + varSize rc.ttl + EtcdPb.lenSize rc.error : Nat)⌝)
+      with [n m] as ⟨%nv3, n, m, %Hnv3⟩
+    · first
+        | (repeat' (first | wp_apply wp_SizeVarint | wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %_); try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : e.length ≠ 0 := (by word); exact leaseGrantResp_errX rc nv2 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv2)
+             | exact leaseGrantResp_err0 rc nv2 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv2)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : e.length ≠ 0 := (by word); exact leaseGrantResp_errX rc nv2 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv2)
+             | exact leaseGrantResp_err0 rc nv2 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv2)
+    · first
+        | (repeat' (first | wp_apply wp_SizeVarint | wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len as %_); try wp_auto)
+        | skip
+      first | wp_join_done | skip
+      first
+        | (iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : e.length ≠ 0 := (by word); exact leaseGrantResp_errX rc nv2 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv2)
+             | exact leaseGrantResp_err0 rc nv2 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv2)
+        | (isplitr
+           · ipureintro; rfl
+           iexists _
+           iframe
+           ipureintro
+           first
+             | (have _g : e.length ≠ 0 := (by word); exact leaseGrantResp_errX rc nv2 _ (by subst hrc; rfl) (by intro h; exact _g (by simp [h])) Hsl0 Hnv2)
+             | exact leaseGrantResp_err0 rc nv2 _ (by subst hrc; rfl) (by apply List.eq_nil_of_length_eq_zero; word) Hnv2)
+  -- the unknown fields, then the cache
+  all_goals try wp_auto
+  all_goals wp_if_destruct
+  all_goals
+    first
+      | obtain ⟨M, hM⟩ := w64_name_lt Hif
+      | obtain ⟨M, hM⟩ := w64_name_nlt Hif
+    have key : leaseGrantRespSize rc < 2 ^ 63 → sint.Z M = leaseGrantRespSize rc := by
+      rw [hM]; exact leaseGrantResp_end rc _ us.len hul' Hnv3
+    subst hrc
+    rw [← hM] at Hif ⊢
+    wp_apply (wp_StoreInt32 _ _)
+    iinv Hinv with >Hi Hclose
+    all_goals (try (show (_ : CoPset) ⊆ _; first | solve_ndisj | simp | trace_state))
+    icases Hi with ⟨%st', %sc', %o', Hst, Hsc, Ho⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑pbN from Std.LawfulSet.empty_subset)
+    iintro Hclose2
+    inext
+    iexists sc'
+    iframe Hsc
+    iintro Hsc
+    imod Hclose2 with -
+    first
+      | imod pbCacheSt_store_lent etcdserverpb.LeaseGrantResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (leaseGrantRespLent_cells l dqI dqR _)
+          $$ Ho [Hh] with ⟨HR, %o'', Ho⟩
+      | imod pbCacheSt_store_lent etcdserverpb.LeaseGrantResponse l _ γ sc' o' _ _
+          (fun hsz => cacheStore_of_sum M _ _ (by first | exact Or.inl ⟨rfl, Hif⟩ | exact Or.inr ⟨rfl, Hif⟩)
+            (key hsz)) _ _ (leaseGrantRespLent_cells l dqI dqR _)
+          $$ Ho [] with ⟨HR, %o'', Ho⟩
+    · iunfold leaseGrantRespLent
+      isplitr
+      · ipureintro; exact Hl
+      isplitl
+      · iunfold leaseGrantRespSubsLent
+        simp only [optHdrLent]
+        iexists _
+        iframe HH HI HT HE
+        all_goals first | iexact Hh | (ipureintro; first | assumption | rfl | trivial) | skip
+      isplitr
+      · iexact Hpb
+      · ipureintro; exact Huf
+    imod Hclose $$ [Hst Hsc Ho] with -
+    · inext; iexists st', _, o''; iframe
+    imodintro
+    wp_auto
+    iapply HΦ
+    iframe HR
+    ipureintro; exact key
+
+
 end proof
 
 end EtcdGrove

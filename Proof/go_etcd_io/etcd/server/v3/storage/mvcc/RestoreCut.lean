@@ -72,6 +72,25 @@ theorem bucketOfEnts_lookup_iff (L : Log) (hb : LogB L) {ents : List KvEnt}
       simp only
       rw [bucketOf_fun L hb.1 hb.2 p (hsub p hp) (k, v) (hsub _ h) hk]
 
+/-- **The keys of a sublist of a log's entries are revision keys** (`bucketKeyOk`; the
+backend-model predicate stage, 2026-12-05): each is an entry's, at a revision of the log, which
+`LogB` keeps nonnegative. -/
+theorem bucketOfEnts_keyOk (L : Log) (hb : LogB L) {ents : List KvEnt}
+    (hs : ents.Sublist (logEnts L 0 L.length)) (k v : GoString)
+    (h : (bucketOfEnts ents).lookup k = some v) : mvcc.bucketKeyOk k := by
+  have hm := (bucketOfEnts_lookup_iff L hb hs k v).1 h
+  obtain ⟨e, he, hpe⟩ := List.mem_map.1 hm
+  have hk : revBytes e.rev e.tomb = k := congrArg Prod.fst hpe
+  obtain ⟨j, i, c, kv, -, -, hj, -, -, hc, -, rfl⟩ := logEnts_entry L 0 L.length e (hs.subset he)
+  rw [← hk]
+  have hi : i < (L.getD j []).length := (List.getElem?_eq_some_iff.1 hc).1
+  have hcs : (L.getD j []).length < 2 ^ 63 := by
+    have hmem : L.getD j [] ∈ L := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; exact List.getElem_mem hj
+    exact hb.2 _ hmem
+  have hl := hb.1
+  exact mvcc.bucketKeyOk_revBytes _ _ (by simp only; word) (by simp only; word)
+
 /-- The entries `ents` from the revision `r` on. -/
 def entsFromE (ents : List KvEnt) (r : Rev) : List KvEnt :=
   ents.filter fun e => decide (revLeN r e.rev)

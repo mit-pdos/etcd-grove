@@ -47,21 +47,21 @@ theorem readerPool_unretire (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n : 
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   imod ownTokAuth_add 1 γ.tk k $$ Ha with ⟨Ha, Ht⟩
   iunfold retiredAt at Hret
   ihave %Hrn := ghostVar_agree (GF := GF) γ.tkr r _ (n + 1) _ $$ Har Hret
   subst Hrn
   imod ghostVar_update_halves (GF := GF) n γ.tkr (n + 1) (n + 1) $$ Har Hret with ⟨Har, Htr⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws H1] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws H1] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k + 1, j, w, n
+    iexists k + 1, j, w, n, l
     rw [List.replicate_succ]
-    iframe Ha Hao Haw Har Hds Hws
+    iframe Hlt Ha Hao Haw Har Hds Hws
     isplitl [H1 Hs]
     · iapply BigSepL.bigSepL_cons.2; iframe H1 Hs
     ipureintro; omega

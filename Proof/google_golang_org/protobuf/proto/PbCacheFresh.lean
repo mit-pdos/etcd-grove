@@ -77,6 +77,11 @@ only levels already refreshed, or no cache at all:
     `proto.MarshalCachedPbOwned` run on an owned message holding `ownCFresh` (`PbOwnedOk`, proved per type,
     never asserted): its owned levels are levels of no frozen root, and each frozen sub-message they
     read is `pbCacheFresh` (refreshed before the call), so every frozen level read is refreshed;
+  - the failing specs (#37, `PbMarshalFailOk`, 2026-12-04): `proto.MarshalCachedPbFail` and
+    `proto.MarshalAppendCachedPbFail` require their root's `pbFailFresh` (`PbFailFresh.lean`), a witness
+    produced only by `PbMarshalFailOk`'s `PbModelSize(false)` (through `proto.SizePbFail`, an uncached
+    `proto.Size`), the shape of a default marshal; the owned `proto.MarshalCachedPbOwnedFail` and
+    `proto.MarshalAppendCachedPbOwnedFail` run on `ownCFresh`, as the owned specs above;
   - no spec offers `MarshalOptions{UseCachedSize: true}.Size` or `.Marshal`, or `UseCachedSize` at another
     type, on `roC` alone.
 - **translated code calling protobuf-go** (every `Code/` reference to `proto.MarshalOptions`, 2026-12-02):
@@ -92,6 +97,10 @@ only levels already refreshed, or no cache at all:
   frozen or owned and written between sends (grpc's `ProtoMsg.send`, `InvGrpcBase.lean`, sends an owned
   message and gets it back): an owned message's own levels are levels of no frozen root, and its frozen
   sub-messages are read only after that `Size` refreshed them. No other model calls `UseCachedSize`.
+  (#81 K-a1, 2026-12-04) The same `codecV2.Marshal` is also translated with its body
+  (`Code/google_golang_org/grpc/encoding/proto.lean`) and proved over the cached specs
+  (`grpc.encoding.proto.codecV2__Marshal.wp_proof`: `SizePbOwned`/`SizePbFresh`, then the cached marshal
+  on the `ownCFresh`/`pbCacheFresh` they leave).
 **Kept complete by a gate**: `etc/cachedsize-check.py` (in `etc/gates.sh`) refuses a `UseCachedSize`
 use in translated code (`Code/` of every part, but protobuf-go's own), the models (`models/`, but
 protobuf-go's) or the specs (`cachedSizeOpts`) that is not in `etc/cachedsize-allow.txt`: a new one is

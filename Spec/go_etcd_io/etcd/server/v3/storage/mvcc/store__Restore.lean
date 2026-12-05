@@ -124,9 +124,11 @@ writer's fragment at `γ'`, its retired tokens of the new backend (`writerOwn γ
 lock's invariant recorded (`hookP γ' P'`: the server's hook is installed on the new backend later,
 `hookOk_of_init`), the certificate of `L'`, for a watchable store's the outer quarter at `L'`, the resumed
 compaction's results (`resumeBackM`: `Post`, the commit's `Y`, a nil hook's share), the old job's budgets (`compactJobResM γ.kb`: on, a
-reader's token and the safe-range slot) and the old pool's readers (`nReaders - 1 - nJobRd γ.kb`:
-the pool's and the writer's; with the job's and the storage-version monitor's retired one, all of
-them, for the old backend's `Close`, which needs every `bOpen` share), and the new backend's one
+reader's token and the safe-range slot) and the old pool's readers' open shares (`storeOpen`,
+`nReaders - 1 - nJobRd γ.kb`: the pool's and the writer's; with the job's and the storage-version
+monitor's retired one, all of them, for the old backend's `Close`, which needs every `bOpen` share;
+the late-reader stage, 2026-12-05: their backend slots not, a late reader's being in its read
+transaction until its `RUnlock`), and the new backend's one
 not used (the monitor's). Nothing persistent is promised: no fact of the old physical names claims
 they are current, and no fact names a field `Restore` writes (`b`, `kvindex`, `fifoSched`, `stopc`,
 `currentRev`, `compactMainRev`: their points-to are in the shares and the locks). -/
@@ -168,7 +170,7 @@ abbrev mvcc.store.Restore.spec : Prop :=
       (if γ.watchQ then mvcc.logQ γ ([[], []] ++ R) else iprop(True)) ∗
       mvcc.resumeBackM d' r hkH dqh PostH YH ∗
       mvcc.compactJobResM γ.kb ∗
-      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1 - mvcc.nJobRd γ.kb) (), mvcc.storeRT γ) ∗
+      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1 - mvcc.nJobRd γ.kb) (), mvcc.storeOpen γ) ∗
       mvcc.storeRT (γ.withPhys p') ∗
       lease.leaseOwn γ.leases Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
       mvcc.api.shareTok γ.api 1 ∗ mvcc.api.nlLb γ.api ([[], []] ++ R) ∗ Rr ∗ ⌜γ.watchQ = true → L <+: [[], []] ++ R⌝ }}

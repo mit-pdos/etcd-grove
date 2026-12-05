@@ -136,7 +136,7 @@ def applyBuiltNAOn (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E :
     ciApplying ci a t ∗
     -- (keepfix (c), R3) the apply thread's mirror of the raft term field: 0 on a first start
     ciRaftTerm γ.ci (W64 0) ∗
-    srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗ mvcc.api.mvccReaders E.γ 1 ∗
+    srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗ mvcc.api.mvccReaders E.γ 1 ∗
     srvBeOwn s E ∗ revAuth E x₀.log ∗ srvAuthApplyResB s E srvAuthSt0 ∗
     -- (2026-11-04, the lease-expiry plan's step 2) the lessor's range deleter (`mvcc.New`'s; the
     -- merge of `lean`, 2026-11-06: `lease.rdAt` restated over the API's deleter)
@@ -702,13 +702,14 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     exact (hent n m hn).2.1
   have hconf : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := fun m hm h0 => by
     rw [hty m hm] at h0; exact absurd h0 (by decide)
-  have hok : plainLogOn γk.lm (bootEntries bootLog) ∧
+  have hok : plainLogOn γk.cmp γk.lm (bootEntries bootLog) ∧
       detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (bootEntries bootLog) ∧
       srvIdxOkW γs.ai0 (bootEntries bootLog) ∧
       uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γs.raft.authOn = true ∧
-      kvLogSmall γk (bootEntries bootLog) := by
-    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hao, hsm.1, by unfold bootEntries; simpa using hsm.2⟩
+      kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk γk.cmp (bootEntries bootLog) := by
+    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
+      fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide)⟩
     · intro m hm h0
       rw [hty m hm] at h0
       exact absurd h0 (by decide)
@@ -746,9 +747,10 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       srvRLog γs L ∗
       ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
       monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
-      ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
+      ⌜plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γs.raft.authOn = true ∧ kvLogSmall γk L⌝ ∗
+        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γs.raft.authOn = true ∧ kvLogSmall γk L ∧
+        cmpLogOk γk γk.cmp L⌝ ∗
       kvWorkOn γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1 Hh] with #Hinv
   · inext

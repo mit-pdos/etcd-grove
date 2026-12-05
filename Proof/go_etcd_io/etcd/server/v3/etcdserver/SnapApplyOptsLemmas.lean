@@ -121,14 +121,15 @@ theorem snap_lg_nn (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
 `fun _ => Pk`, `g`, `srvBkTie d'` (`snapE`'s). (The mvcc merge, 2026-11-06: the auth store's and the
 cluster's at any auth mode `M`, as `lean`'s P5/P6.2.) -/
 theorem snap_isAlarmStore (al ast lp cl : Loc) (d' : mvcc.KBReal) (W Pk : IProp GF) (g : GoFunc)
-    (hgnn : g ≠ func.nil) :
+    (hgnn : g ≠ func.nil) (halb : d'.P.has mvcc.alarmBI) :
     alarmApplyOk al ∗ backend.isBackend d'.γB d'.P W Pk d'.be ∗ backend.plHookRO d'.γB g ⊢
     apply.isAlarmStore al (fun _ => Pk) g (srvBkTie d')
       (srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) := by
   iintro ⟨#HalA, #HB, #Hhook⟩
   iunfold alarmApplyOk at HalA
-  iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] []
+  iapply HalA $$ %d' %W %Pk %g %(srvRestRWH d'.γB (srvObjsOn al ast lp cl d'.be)) HB Hhook [] [] []
   · ipureintro; exact hgnn
+  · ipureintro; exact halb
   · iapply srvRestRWH_lens_alarm
 
 theorem snap_isAuthStore (M : auth.AuthMode) (al ast lp cl : Loc) (RD : IProp GF) (d' : mvcc.KBReal)

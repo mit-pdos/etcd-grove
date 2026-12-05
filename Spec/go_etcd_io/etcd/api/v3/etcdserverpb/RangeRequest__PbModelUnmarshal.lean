@@ -1,7 +1,7 @@
 /-
 `(*etcdserverpb.RangeRequest).PbModelUnmarshal(b)` (#37 S4.3, by the S4.1 recipe; `proto.Unmarshal`): on an owned message in
 any state (`rangeReqAny`), resets it (`*m = RangeRequest{}`) and decodes `b` into it: the decoded content
-(`rangeReqDecodeC bs`), owned (`rangeReqOwnC`), or a parse error, the message then owned in some state.
+(`rangeReqDecodeC bs`), decoded (`rangeReqDecC`: owned, its empty `bytes` fields nil), or a parse error, the message then owned in some state.
 Lean-first.
 -/
 module
@@ -35,7 +35,7 @@ abbrev RangeRequest.PbModelUnmarshal.spec : Prop :=
           ⌜err = interface.mkOk (go.GoType.PointerType models_lab.pbcodec.Error.ty) #e⌝ ∗
           e ↦ ({ Msg' := go!"cannot parse invalid wire-format data" } : models_lab.pbcodec.Error)) ∗
           rangeReqAny l
-      | some c => ⌜err = GoInterface.nil⌝ ∗ rangeReqOwnC l c }}
+      | some c => ⌜err = GoInterface.nil⌝ ∗ rangeReqDecC l c }}
 
 end spec
 

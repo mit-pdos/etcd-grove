@@ -726,13 +726,6 @@ theorem outVal_put (o : KOut) : (outVal o.1).Put' = decide (o.1 = .done) := by
   | done => rfl
   | got w => cases w <;> rfl
 
-theorem findE_k (es : List EntV) (k : GoString) : (findE es k).k = k := by
-  unfold findE
-  rcases h : es.find? (fun e => decide (e.k = k)) with _ | e
-  · rw [h]; rfl
-  · have := List.find?_some h
-    rw [h]; simpa using this
-
 theorem pSeq_ne {S T : linkv.PSet KSt KIn} {i : KIn} {a : linkv.Ans KOut}
     (h : (linkv.pSeq kvB).step S (i, a) = some T) : ∃ c, T c := by
   simp only [linkv.pSeq] at h

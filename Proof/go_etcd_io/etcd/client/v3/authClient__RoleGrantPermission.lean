@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.client.v3.authClient__RoleGrantPermission
 public import Spec.go_etcd_io.etcd.client.v3.retryAuthClient__RoleGrantPermission
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
+public import Proof.go_etcd_io.etcd.client.v3.AuthIface
 
 @[expose] public section
 
@@ -37,25 +38,12 @@ theorem authClient.RoleGrantPermission.wp_proof
   try wp_auto
   wp_apply wp_string_to_bytes rangeEnd as %rsl ⟨Hrsl, -⟩
   try wp_auto
-  ihave %Hpn := typedPointsto_not_null _ _ _ $$ «$r0»
   ipersist Hksl
   ipersist Hrsl
-  imod auth.ownPermW_freeze ⊤ «$r0_ptr» ⟨permType, key, rangeEnd⟩ _ ksl rsl _ [] _
-    $$ [«$r0»] with #Hpw
-  · iframe «$r0» Hksl Hrsl
-    isplitr
-    · ipureintro; exact ⟨Hpn, Hkl⟩
-    isplitl
-    · iapply ownSlice_nil
-    ipureintro; exact ufWire_nil _
-  ihave Hsend : (pbAuthRoleGrantPermissionRequest (GF := GF)).send «$a1_ptr»
-      (name, ⟨permType, key, rangeEnd⟩) $$ [«$a1»]
-  · simp only [pbAuthRoleGrantPermissionRequest]
-    iexists _
-    iframe «$a1»
-    isplitr
-    · ipureintro; exact ⟨rfl, rfl⟩
-    iexact Hpw
+  imod pbAuthRoleGrantPermissionRequest_send_intro (GF := GF) «$a1_ptr» _ _ name permType key rangeEnd
+    $$ [«$a1» «$r0» Hksl Hrsl] with Hsend
+  · iframe «$a1» «$r0» Hksl Hrsl
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hkl⟩
   iunfold callOptsAt at Hsl
   icases Hsl with ⟨%vs, #Hvs, -, #Hvok, -⟩
   wp_apply wp_retry rac conn addr Spec Q ci om cd «$a1_ptr» (name, ⟨permType, key, rangeEnd⟩) sl vs

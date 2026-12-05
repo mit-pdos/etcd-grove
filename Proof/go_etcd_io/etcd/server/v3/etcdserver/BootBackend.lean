@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 
 @[expose] public section
 
@@ -112,7 +113,8 @@ theorem bootBackend_of_bootLeft
     [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (hT : threadBound GF ≤ backend.rdPoolN) (E : CoPset)
     (γ : backend.BNames) (P : backend.BParams)
     (W Pk : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) (N : Nat)
-    (hD : mvcc.keyView (backend.vData P (D, ⟨∅, W64 0⟩)) ∅) (hnc : mvcc.noCmpData D) :
+    (hD : mvcc.keyView (backend.vData P (D, ⟨∅, W64 0⟩)) ∅) (hnc : mvcc.noCmpData D)
+    (hkv : ∀ n k v, P.SB n = true → backend.dget D n k = some v → P.KV k) :
     backend.newPostK γ P W Pk (bootLeft N) b D ⊢ |={E}=>
       backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ backend.plHook γ func.nil ∗
       backend.bOpen γ (1 : Qp).half ∗ mvcc.bkView γ 1 (∅ : mvcc.Bucket) ∗
@@ -138,7 +140,7 @@ theorem bootBackend_of_bootLeft
   ihave ⟨HbkP, -⟩ := backend.bkRPool_intro γ P b $$ [$HnPool $Hop]
   imodintro
   iframe HnB HnSC HnH HnRB HnDl HnSr HbkP HnRA HnWb HnTok
-  ihave ⟨Hnc, Hfv⟩ := mvcc.bkNoCmp_fkV_of_fkCl γ _ hnc $$ HnFk
+  ihave ⟨Hnc, Hfv⟩ := mvcc.bkNoCmp_fkV_of_fkCl γ _ hnc hkv $$ HnFk
   iframe Hnc Hfv
   iunfold backend.rdStock at HnRT
   ihave Hrts := bkRTx_of_rdToks γ P b _ $$ [$HnRT $Hos]
@@ -154,14 +156,28 @@ slots split for the boot**: the constructor's `rdSlotsN` slots as the backend's 
 `rdPoolN - 1` of them), one spare slot (the storage-version monitor's read token, `boot_storageR`'s), the auth
 store's share (`rdAuth`) and the counted stock (`rdStock`): what a restart's `bootstrap` leaves (`bootOkR`'s `Hnew`),
 having built the pool itself for `buildConfStateFromV3store`'s read (`bootstrap.go`, the `haveWAL` branch), where
-`NewServer` built it after `bootstrap` until then (`bootRdToks_split`, a pool absorbing its slots for good). -/
+`NewServer` built it after `bootstrap` until then (`bootRdToks_split`, a pool absorbing its slots for good). (mrm-noax,
+2026-12-05, coordinator-E #50 7433436655) The claim tokens but the members buckets', whose are permanent
+(`rbNoClaim`, made by the restart's `Finalize`, for `buildConfStateFromV3store`'s read and the server's backend facts). -/
 def bootNewPool [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
     (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) : IProp GF :=
   iprop(backend.isBackend γ P (W γ) (Pk γ) b ∗ backend.isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
     backend.bViewC γ 1 (backend.vData P (D, ⟨∅, W64 0⟩)) true ∗ backend.plHook γ func.nil ∗
     backend.rbOwn γ (backend.rbData P D) ∗ backend.rdPool γ P b ∗ backend.rdTok γ P b ∗
     backend.rdAuth γ P b ∗ backend.rdStock γ P b ∗
-    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗ backend.rbClaimToks γ P (fun _ => True))
+    backend.dlInit γ ∗ backend.fkCl γ P D ∗ backend.srSlot b ∗
+    backend.rbClaimToks γ P (fun n => ¬ membership.memberBkts n) ∗ backend.rbNoClaim γ P membership.memberBkts)
+
+/-- **`bootNewPool` gives the hook values' bit at `hvWInit P D`**, keeping it (the backend-model
+predicate stage, part 2; as `backend.newPostK_hvV`). -/
+theorem bootNewPool_hvV [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γ : backend.BNames)
+    (P : backend.BParams) (W Pk K : backend.BNames → IProp GF) (b : Loc) (D : backend.Data) :
+    bootNewPool γ P W Pk K b D ⊢ bootNewPool γ P W Pk K b D ∗ backend.hvV γ (backend.hvWInit P D) := by
+  unfold bootNewPool
+  iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, Hfk, H13, H14⟩
+  icases backend.fkCl_hvV_keep γ P D $$ Hfk with ⟨Hfk, #Hv⟩
+  iframe
+  iexact Hv
 
 end boot
 

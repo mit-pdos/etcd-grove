@@ -21,6 +21,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._D
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._Driver_Fail_Handler
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver.svc._Driver_Meta_Handler
 public import Proof.google_golang_org.grpc.InvGrpcRun
+public import Proof.google_golang_org.protobuf.types.known.wrapperspb.StringValueIface
 
 @[expose] public section
 
@@ -87,8 +88,8 @@ theorem echo_handlerOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG)) (γid 
   iframe HS
   isplitl [Hsend HΦ]
   · iintro %_
-    simp only [pbStringValueRT, pbStringValueR]
-    iexists _
+    ihave Hsend := pbStringValueRT_send_intro _ _ $$ Hsend
+    iexists ((show GoString from m) ++ go!"#1")
     isplitl [Hsend]
     · iexact Hsend
     · iexact HΦ
@@ -137,8 +138,8 @@ theorem meta_handlerOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG)) (s : L
   iframe HS
   isplitl [Hsend HΦ]
   · iintro %_
-    simp only [pbStringValueRT, pbStringValueR]
-    iexists _
+    ihave Hsend := pbStringValueRT_send_intro _ _ $$ Hsend
+    iexists (go!",".intercalate (metadata.mdVals md mdKeyS) : GoString)
     isplitl [Hsend]
     · iexact Hsend
     · iexact HΦ
@@ -167,7 +168,7 @@ theorem echo_runOk (wp_Echo : server.Echo.spec (GF := GF) (hG := hG))
     · iexact Hsvc
     isplitr
     · iintro !> %l Hl
-      simp only [pbStringValueT, pbStringValue]
+      iapply pbStringValueT_blank_intro
       iexact Hl
     isplitr
     · iexact Hh'
@@ -211,7 +212,7 @@ theorem fail_runOk (wp_Fail : server.Fail.spec (GF := GF) (hG := hG))
     · iexact Hsvc
     isplitr
     · iintro !> %l Hl
-      simp only [pbStringValueT, pbStringValue]
+      iapply pbStringValueT_blank_intro
       iexact Hl
     isplitr
     · iexact Hh'
@@ -312,7 +313,7 @@ theorem meta_runOk (wp_Meta : server.Meta.spec (GF := GF) (hG := hG))
     · iexact Hsvc
     isplitr
     · iintro !> %l Hl
-      simp only [pbStringValueT, pbStringValue]
+      iapply pbStringValueT_blank_intro
       iexact Hl
     isplitr
     · iexact Hh'

@@ -17,6 +17,7 @@ modelled (the apply thread only tests whether there is one).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberFreeze
 
 @[expose] public section
 
@@ -57,13 +58,24 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
+/-- **An alarm in the store** (persistent; alarm-noax, 2026-12-05): a frozen `*pb.AlarmMember`
+(protobuf's read-only object, `EtcdPb.alarmMemRoC`) without unknown fields: `Activate` builds it as a
+literal and freezes it before it marshals it (`MustPutAlarm`), `Deactivate` marshals it again
+(`MustDeleteAlarm`) and returns it (its `Alarm` field read-only, `apply.alarmMemberIs`). -/
+def alarmMemOk (m : Loc) : IProp GF :=
+  iprop(∃ c : EtcdPb.AlarmMemC, EtcdPb.alarmMemRoC m c ∗ ⌜c.uf = []⌝)
+
+instance alarmMemOk_persistent (m : Loc) : Persistent (alarmMemOk (GF := GF) m) := by
+  unfold alarmMemOk; infer_instance
+
 /-- The lock invariant of `a.mu`: half of the map `a.types` (from an alarm type to its set; the
 other half is the store's user's, `alarmBeOnM`: 2026-11-01, J8a-5, until then owned here) and each
-set (from a member id to its alarm), owned; half of `a.be` (S7c). -/
+set (from a member id to its alarm), owned, each alarm in it frozen (`alarmMemOk`; alarm-noax,
+2026-12-05: what `Activate`/`Deactivate` marshal and return); half of `a.be` (S7c). -/
 def alarmLockInv (a : Loc) : IProp GF :=
   iprop(∃ (tm : GoMap) (gm : GMap w32 GoMap) (ab : GoInterface),
     alarmTypesAddr a ↦{DFrac.own (1 : Qp).half} tm ∗ tm ↦${DFrac.own (1 : Qp).half} gm ∗
-    ([∗map] _k ↦ t ∈ gm, ∃ im : GMap w64 Loc, t ↦$ im) ∗
+    ([∗map] _k ↦ t ∈ gm, ∃ im : GMap w64 Loc, t ↦$ im ∗ [∗map] _j ↦ m ∈ im, alarmMemOk m) ∗
     alarmBeAddr a ↦{DFrac.own (1 : Qp).half} ab)
 
 /-- The schema alarm backend `*alarmBackend` `abl` as an interface value. -/
@@ -94,6 +106,36 @@ the empty map. `NewAlarmStore` and `Recover` over an empty alarm bucket give it,
 empty slice under it (until J8a-5 the opaque token `alarmFresh a` of the `NewAlarmStore` axiom,
 which only the boot had). -/
 def alarmEmpty (a be : Loc) : IProp GF := alarmBeOnM a be ∅
+
+open Iris.ProofMode in
+/-- The user's half and the lock's half of the alarm map agree (both kept). -/
+theorem alarm_map_halves_agree (tm : GoMap) (gm1 gm : GMap w32 GoMap) :
+    tm ↦${DFrac.own (1 : Qp).half} gm1 ∗ tm ↦${DFrac.own (1 : Qp).half} gm ⊢
+      (⌜gm1 = gm⌝ ∧ (tm ↦${DFrac.own (1 : Qp).half} gm1 ∗
+        tm ↦${DFrac.own (1 : Qp).half} gm) : IProp GF) := by
+  iintro H
+  isplit
+  · iapply ownMap_agree; iexact H
+  · iexact H
+
+/-- The alarm map, whole from its two halves. -/
+theorem alarm_map_join (tm : GoMap) (gm : GMap w32 GoMap) :
+    tm ↦${DFrac.own (1 : Qp).half} gm ∗ tm ↦${DFrac.own (1 : Qp).half} gm ⊢
+      (tm ↦$ gm : IProp GF) := by
+  have h := ((ownMap_fractional (GF := GF) (K := w32) (V := GoMap) tm gm).fractional
+    (1 : Qp).half (1 : Qp).half).2
+  rw [Qp.half_add_half] at h
+  exact h
+
+/-- The alarm map, split into its two halves. -/
+theorem alarm_map_split (tm : GoMap) (gm : GMap w32 GoMap) :
+    (tm ↦$ gm : IProp GF) ⊢
+      tm ↦${DFrac.own (1 : Qp).half} gm ∗ tm ↦${DFrac.own (1 : Qp).half} gm := by
+  have h := ((ownMap_fractional (GF := GF) (K := w32) (V := GoMap) tm gm).fractional
+    (1 : Qp).half (1 : Qp).half).1
+  rw [Qp.half_add_half] at h
+  exact h
+
 
 theorem alarmEmpty_beOn (a be : Loc) : alarmEmpty (GF := GF) a be ⊢ alarmBeOn a be := by
   iintro H

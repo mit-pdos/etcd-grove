@@ -51,6 +51,9 @@ importable Proof.google_golang_org.grpc.NewStreamNoIc
 # the streams, and the stream registration (sealed `isGrpcStreamMd`) and its laws
 importable Proof.google_golang_org.grpc.InvGrpcStream
 importable Proof.google_golang_org.grpc.InvGrpcServer
+# a message model's codec contract over protobuf's per-type facts (`ProtoMsg.CodecAtE`/`CodecOkE`, `wireEncRel`;
+# #81 K-a2 S5, 2026-12-04): each model's bridge, beside the model, is written in it
+importable Proof.google_golang_org.grpc.InvGrpcCodec
 # the single-process start and `grpc.serve` (`grpcServerAt`)
 importable Proof.google_golang_org.grpc.InvGrpcRun
 importable Proof.google_golang_org.grpc.InvGrpcStats

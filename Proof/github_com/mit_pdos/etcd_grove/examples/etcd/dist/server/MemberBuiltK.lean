@@ -161,6 +161,9 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
+  -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
+  icases isServerBuiltC_cv .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+    (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -168,6 +171,8 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   icases Hpok with ⟨%lp, %cp, %stp, %γrp, -, -, #Hmidp, -⟩
   icombine HmidS Hmidp gives %Hideq
   subst Hideq
+  -- (#85 S3: an update after `Start` returns, to build the run pool)
+  iapply wp_fupd
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, -, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨HE.2.2.2.2.2.2, Hrb48, HrbN, by trivial⟩
@@ -178,15 +183,19 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
       srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
   · iexists dd, γrn.wal.stop
     iexact Hright
+  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
+  -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
+  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
+  · isplitl [Hstk]
+    · iexact Hstk
+    iexact Hrun
+  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imodintro
   iapply HΦ
   iunfold memberUpLK
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact ⟨HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, HE.2.2.2.2.1, HE.2.2.2.2.2.1⟩
-  isplitl [Hstk]
-  · iexact Hstk
-  isplitl [Hrun]
-  · iexact Hrun
   iframe
   iframe #
   iunfold srvPeerCtl

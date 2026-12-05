@@ -196,6 +196,29 @@ no auth bucket, `lease_not_authBkt`), whose records are one per lease of the fol
 (`kvLeases_nodup`), and the fold's keys are attached only to its leases (`kvFold_keysLeasesLive`). Left for 3d-ii
 (`NewServerR`, `InvRestart`: overlapping): the restart proof's switch from `appliedTable`/`imageLeasesAt` to these.
 
+## Milestone 3b: `kvInvOn` takes the auth-off logs' compactions
+
+Branch `nomode-n3-3b/2026-12-04`, off `lean` `f32f863d92`. The auth-on invariant's log becomes the union of the two
+invariants' logs: `plainEntryOn`/`plainLogOn` take the compaction mode `cmp` and gain `plainEntryM`'s disjunct
+`cmp = true ∧ compactPropOk rq`, and `kvInvOn` reads `plainLogOn γk.cmp γk.lm L` and gains `kvInv`'s `cmpLogOk γk
+γk.cmp L` (each committed compaction's claim), last. Trusted-visible (the 32 axioms of milestone 1's list reach
+`kvInvOn`): packet on #50 (issuecomment-7421329175), approved by coordinator-E (7421347316), with a condition due
+before 3a-ii: an `axiom` review of the 32 axioms over `kvInvOn` at `cmp = true` (a log with a compaction under auth),
+in 3a-ii's packet.
+
+**Claim the same at every instance a server produces.** At `γk.cmp = false` the after is the before
+(`plainEntryOn_false`, `plainLogOn_of_false`, `cmpLogOk_of_plainLogOn_false`). Every allocation of `kvInvOn` is at
+`cmp = false` (`NewServer`'s `cmp = true → on = false` in every variant; the dist start's `d.cfg.auth = true → cmp =
+false`, `ClusterStartD`).
+
+**Still compaction-free, on purpose (3a-ii lifts them).** The auth-on committer's obligation `commitOkOn` reads
+`plainEntryOn false` (no auth-on proposer proposes a compaction yet; `cmpLogOn_snoc` keeps the claims); the apply thread
+keeps `srvKVInvsOn`'s `γr.kv.cmp = false`, from which `kv_applied_step_on` gives `plainEntryOn false` and the image
+lemmas their `plainLogOn false` (`crevOf_plainOn`: the image's compaction revision `-1`). The lemmas a compaction
+cannot break are generalized over `cmp` (the lease table: `kvTable_plainOn_none`, `kvRaftOfOn_table_none`,
+`kvLeasesOn_none`, `kvRaftOfOn_table_mono`; the auth history's well-formedness: `SnapAuthRecover`'s `plainEntryOn_userAdd`,
+`plainEntryOn_roleAdd`, `kvEntryOn_wf`, `admStatesR_wf`, `srvHist_wf`). `kvInvOn_congr` also asks equal `cmp` and `cret`.
+
 ## Draft (no Lean): milestone 4's third holder, the trusted packet
 
 Decided (coordinator-E, 2026-11-28): option (B), the uniform half with a trivial-invariant third holder. Today
@@ -285,7 +308,7 @@ history-tracked contract; with auth disabled every verdict passes, and the store
 Each its own branch off `lean`; the stop points are coordinator-E's conditions (#24, 2026-11-29).
 
 2. (Done: milestone 2 above.)
-3. (3a-i and 3d-i done: milestone 3a above; 3a-ii, 3b, 3c, 3d-ii remain, in overlapping files.) **The auth-on apply stack takes the auth-off logs**: the compaction arm ported into `apply.wp_proofOn` /
+3. (3a-i and 3d-i done: milestone 3a above; 3b: milestone 3b above; 3a-ii, 3c, 3d-ii remain, in overlapping files.) **The auth-on apply stack takes the auth-off logs**: the compaction arm ported into `apply.wp_proofOn` /
    `applyEntryNormal.wp_proofOn` (the off proof's only unique content, ~350 lines; compaction with auth never proved),
    `plainLogOn` the union (admin and compaction entries), the ~10 sites of `noAuthEnable_of_plainLogM` given
    granted-or-disabled arguments; the leased restore (`wp_proofRG`/`specR`, decided (ii)). `kvInvOn`'s meaning

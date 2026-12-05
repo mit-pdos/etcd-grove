@@ -320,9 +320,6 @@ theorem count01_le (vs : List Nat) : vs.count 0 + vs.count 1 ≤ vs.length := by
 theorem majT_eq (vs : List Nat) : majT vs = vs.count (majV vs) := by
   unfold majT majV; split <;> rfl
 
-theorem majT_ge (vs : List Nat) : vs.count 0 ≤ majT vs ∧ vs.count 1 ≤ majT vs := by
-  unfold majT; split <;> omega
-
 theorem maj_of_counts {vs : List Nat} {b m : Nat} (hb : b ≤ 1) (h1 : vs.count b ≥ m)
     (h2 : vs.count (1 - b) < m) : majV vs = b ∧ majT vs = vs.count b := by
   have : b = 0 ∨ b = 1 := by omega
@@ -853,11 +850,6 @@ theorem atMostOnceReq (M : Facts) (hc : c.Ok) (hM : ValidAt c M) (s t : Nat) (id
     simpa using this
   subst e
   exact ⟨atMostOnce M hc hM s t id hs ht, rfl⟩
-
-/-- An object with a majority of proposals at a slot is unique. -/
-theorem majProp_unique (M : Facts) (s : Nat) (id id' : ObjId)
-    (h : MajProp c M s id) (h' : MajProp c M s id') : id = id' := by
-  exact majProp_unique' h h'
 
 /-- Adding a fact justified by `M` keeps `M` valid (the rules are monotone), for the facts
 recorded alone (not `cfg`, recorded first by `Valid.setCfg`; not `pobj`/`robj`, recorded together

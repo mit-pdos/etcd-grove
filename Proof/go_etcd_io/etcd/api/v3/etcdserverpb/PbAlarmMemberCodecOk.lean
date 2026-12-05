@@ -195,8 +195,8 @@ theorem pbAlarmMemC_ownedOk
     pbAlarmMemO_ownCFresh, pbAlarmMemO_anyC, pbEncC_pbAlarmMemC]
   dsimp only [pbAlarmMemO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : AlarmMemC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : AlarmMemC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.AlarmMember) : IProp GF) ⊢ alarmMemAny l
