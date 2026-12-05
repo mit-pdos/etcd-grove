@@ -173,8 +173,8 @@ theorem nil_opts : ⊢@{IProp GF} slice.nil ↦*□ ([] : List GoInterface) := b
   iapply ownSlice_nil
 
 set_option maxHeartbeats 800000 in
-/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `repRRc`, from
-the decoded reply and its runtime fields the caller owns, `pbRecorderResponseT.recvOwn`) of the
+/-- `c.ESP(ctx, in)` on recorder `r`'s client: the reply (read-only, the whole struct: `rrCopyF`, the reader law
+`pbRecorderResponseT_recv_view` of the decoded reply) of the
 recorder's `record` event for the request, or the not-found reply; or an error. -/
 theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (ml : Loc) (m : PM) :
@@ -182,11 +182,12 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
         l ↦□ (consensusClient.mk
           (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #cc)) ∗
         recConn γ r cc ∗ ctxOk ctx cd ∗ metadata.outMD ctx none ∗
-        pmSend ml m ∗ ⌜(encPM m).length < grpcMsgMax⌝ ∗ ⌜pmOk m⌝ ∗ pmFacts γ m }}
+        (pbProposerMessageT (GF := GF)).send ml m ∗ ⌜(encPM m).length < grpcMsgMax⌝ ∗ ⌜pmOk m⌝ ∗
+        pmFacts γ m }}
       (App (App (App (Val (l @!! go.GoType.PointerType consensusClient.ty @!! go!"ESP"))
         (Val #(interface.ok ctx))) (Val #ml)) (Val #slice.nil))
     {{ (out : Loc) (err : GoInterface), RET (PairV #out #err);
-        (⌜err = interface.nil⌝ ∗ ∃ rr, repRRc out rr ∗ espPost γ r m rr) ∨
+        (⌜err = interface.nil⌝ ∗ ∃ rr, rrCopyF out rr ∗ espPost γ r m rr) ∨
         ⌜err ≠ interface.nil ∧ out = null⌝ }} := by
   wp_start as ⟨#Hl, #Hcc, #Hctx, #Hom, #Hsend, %Hw, %Hok, #Hfacts⟩
   iStructNamed Hl
@@ -195,8 +196,6 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
   ihave #Hopts := nil_opts (GF := GF)
   ihave #Hgp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
-  ihave Hsend' : (pbProposerMessageT (GF := GF)).send ml m $$ []
-  · simp only [pbProposerMessageT]; iexact Hsend
   ihave #Hrpc : isGrpcRpcsMd [recAddr r] espName (espSpecH γ r) $$ []
   · iexact He
   ihave Hspec : ▷ (∀ md, grpcAttemptMd cc none md -∗
@@ -216,18 +215,13 @@ theorem wp_ESP (γ : QNames) (r : Nat) (l cc : Loc) (ctx : GoInterfaceOk)
   wp_apply qp_Invoke cc [recAddr r] espName pbProposerMessageT pbRecorderResponseT
     pbProposerMessageT_reqReg pbRecorderResponseT_repReg (espSpecH γ r) m
     (fun rr => espPost γ r m rr) (fun _ => iprop(True)) ctx cd none ml «$r0_ptr» slice.nil []
-    ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend'] as %err ⟨-, Hres⟩
+    ProposerMessage.ty RecorderResponse.ty rfl rfl $$ [Hspec Hown Hsend] as %err ⟨-, Hres⟩
   · iframe; iframe #
     ipureintro; first | exact ⟨Hw, fun v hv => by cases hv⟩ | exact Hw | (intro v hv; cases hv)
   iunfold invokeOut at Hres
   icases Hres with (⟨%He, %rr, #Hrr, Hro, Hpost⟩ | ⟨⟨%Hne, -⟩, -⟩)
   · subst He
-    imod (rrRecv_copy (GF := GF) «$r0_ptr» rr) $$ [Hrr Hro] with Hc
-    · isplitl []
-      · iapply (show (pbRecorderResponseT (GF := GF)).recv «$r0_ptr» rr ⊢ rrRecv «$r0_ptr» rr from .rfl)
-        iexact Hrr
-      · iapply (show (pbRecorderResponseT (GF := GF)).recvOwn «$r0_ptr» rr ⊢ rrRtOwn «$r0_ptr» from .rfl)
-        iexact Hro
+    imod (pbRecorderResponseT_recv_view (GF := GF) «$r0_ptr» rr) $$ [$Hrr $Hro] with Hc
     wp_auto
     iapply HΦ
     ileft

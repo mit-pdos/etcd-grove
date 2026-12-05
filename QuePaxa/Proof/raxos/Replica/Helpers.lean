@@ -5,6 +5,7 @@ Package `replica`: the recorder's small helpers (`findAllBatches`,
 module
 
 public import QuePaxa.Proof.raxos.Replica.ReqPersist
+public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecRep
 public import QuePaxa.Proof.raxos.Proxy.Store
 
 @[expose] public section
@@ -63,7 +64,7 @@ theorem wp_findAllBatches (γ : QNames) (k : Nat) (re : Loc) (ids : GoSlice) (xs
 theorem wp_convertToClientBatchMessages (re : Loc) (msl : GoSlice) (ps : List Loc)
     (cmds : List GoString) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.raxos.replica.src ∗ msl ↦*□ ps ∗
-        repList repPMSingle ps .discard cmds }}
+        repList repPMSingleF ps .discard cmds }}
       (App (Val (re @!! go.GoType.PointerType Recorder.ty @!! go!"convertToClientBatchMessages"))
         (Val #msl))
     {{ (ra : GoSlice), RET #ra; ∃ qs, ra ↦* qs ∗ repList repCSingle qs .discard cmds }} := by
@@ -91,14 +92,14 @@ theorem wp_convertToClientBatchMessages (re : Loc) (msl : GoSlice) (ps : List Lo
     simp only [Hb, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index msl (sint.Z i) ps _ q Hi.1 $$ [] as -
     · iframe #; ipureintro; exact Hq_lookup
-    ihave #Hq : repPMSingle q .discard c $$ []
+    ihave #Hq : repPMSingleF q .discard c $$ []
     · iunfold repList at Hrep
       icases Hrep with ⟨-, Hs⟩
       ihave Hx := BigSepL.bigSepL_lookup (Φ := fun i p => iprop(∃ y, ⌜cmds[i]? = some y⌝ ∗
-        repPMSingle p DFrac.discard y)) Hq_lookup $$ Hs
+        repPMSingleF p DFrac.discard y)) Hq_lookup $$ Hs
       icases Hx with ⟨%y, %Hy, Hx⟩
       rw [Hc_lookup] at Hy; cases Hy; iexact Hx
-    iunfold repPMSingle at Hq
+    iunfold repPMSingleF at Hq
     icases Hq with ⟨%xq, #Hxq, %Hxm⟩
     wp_auto
     irename «$r0» => Hnq

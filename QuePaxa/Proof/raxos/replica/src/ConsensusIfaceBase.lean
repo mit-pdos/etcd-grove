@@ -52,6 +52,12 @@ instance optS_persistent {A : Type} (S : Loc → A → IProp GF) (l : Loc) (o : 
     [h : ∀ l x, Persistent (S l x)] : Persistent (optS S l o) := by
   cases o <;> unfold optS <;> infer_instance
 
+theorem optS_some {A : Type} (S : Loc → A → IProp GF) (l : Loc) (a : A) : S l a ⊢ optS S l (some a) :=
+  .rfl
+
+theorem optS_none {A : Type} (S : Loc → A → IProp GF) (l : Loc) (h : l = null) : ⊢ optS S l none := by
+  unfold optS; iintro; ipureintro; exact h
+
 theorem repList_mono {A : Type} (rep rep' : Loc → DFrac → A → IProp GF) (dq dq' : DFrac)
     (h : ∀ p x, rep p dq x ⊢ rep' p dq' x) (ps : List Loc) (xs : List A) :
     repList rep ps dq xs ⊢ repList rep' ps dq' xs := by

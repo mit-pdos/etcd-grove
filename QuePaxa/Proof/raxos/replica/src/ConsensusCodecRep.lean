@@ -13,6 +13,7 @@ module
 
 public import QuePaxa.Proof.raxos.Msg
 public import QuePaxa.Proof.raxos.replica.src.PerTypeConsensusDefs
+public import QuePaxa.Proof.raxos.MsgFields
 public import QuePaxa.Proof.raxos.replica.src.ConsensusCodecBase
 public import QuePaxa.Proof.raxos.replica.src.PbDecisions_DecidedSlot
 public import QuePaxa.Proof.raxos.replica.src.PbDecideResponse_ClientBatch
