@@ -15855,6 +15855,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     fileutil's lock files, walfs) take `crMeta` from their update's post. Pending review with the statement.
 - **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
   The in-place form: statement sent to the #88 lead for review (2026-12-05).
+  Approved (coordinator-E, #88 7437308762). Applied so far: `os.OpenFile.specCreateS`/`specCreateSnc` in place
+  (`crMeta` in the update's outcome, out of the post; callers moved), `i88-b7` `d58a28b087`.
+- **Finding (2026-12-05, proof, B7 third helper): the kept partial file.** The fork's `needsInit` keeps (returns false
+  on) a non-whole zero/`initImg` mixture when a slot validates over its pages. A reachable crash image of `init` (a crash
+  in the meta `pwrite` after the pages' sync) has slot 0 init's whole meta (txid 0), slot 1 torn, pages 2 and 3 whole:
+  Go opens it as a database at txid 0. bbolt's proof needs `1 ≤ C.txid` throughout (`openOK`, `RefImg.tx1`, the lock and
+  tx invariants, read txids `1 ≤ t`), and `fileInitC` keeps neither "a validating slot is init's whole meta"
+  (`BoltCrashWhole`) nor "a slot that can validate ⇒ pages 2, 3 whole". `Open.specC`'s statement is true of the code;
+  its proof on that branch needs (1) txid-0 databases in bbolt's proof and those two facts in `fileInitC`, or (2) a fork
+  change: `needsInit` re-initializes every ≤ 4-page mixture but init's whole image (such a file holds `∅`,
+  `openOK_initPartial`), or (3) a fork change to `init`'s meta order (slot 1, sync, slot 0), which still needs the two
+  facts. Pending the lead (recommended: (2)).
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`
