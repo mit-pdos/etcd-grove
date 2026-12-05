@@ -4692,3 +4692,24 @@ So (B′)'s total grows from 1400-2900 to about 2200-4500.
     sign-off for these four axioms;
   - no axiom mentions `KV.Write.contract`, `Txn.End.contract`, `isKV`, `isTxn`, `mvccTxn_leaseDelete.law` or txn's
     vocabulary.
+
+### 11. (T) in the §9 (d) placement: texts and reach scan, stopped before code (2026-12-05, branch `mvccopen/2026-12-05`)
+
+**START HERE.** Assignment: restructure (T) to coordinator-E's §9 (d) placement (#50 7439694983), with fd2397cc's
+points (7439703259). The texts, the fallout and the reach scan are in the ledger's entry "the open-write ticket (T) in
+the §9 (d) placement". Summary:
+- **Texts:** `KV.Write.contract`'s post gains `mvccWOpen γ`, `Txn.End.contract`'s write pre takes it; `txn.csA γ`'s
+  closing wand receives it and gives back an update yielding it before `End`; `mvccWOpen` (exclusive, sealed),
+  `mvccWOpen_timeless.law`, `mvccWOpen_excl.law` (three-way split; `Restore` takes the writer checked in,
+  `restore_takeover`).
+- **G1 (blocks the placement):** the ticket must be in `End`'s pre, so it leaves `kvStoreInv` at `End`'s call, while
+  the gap (`σ.pending = none`, `ix + 1 = p`) lasts until `End`'s notify. Only taking it inside the notify update's `α`
+  closes the gap.
+- **G2:** with `mvccDeleter`'s text kept, the lessor's revoke never gets the ticket, and `mvccTxn_leaseDelete.law`'s
+  `End` cannot be proved.
+- **Reach scan** (fresh, 10196 roots): no axiom mentions the mvcc and txn texts. But for the server to hold the ticket,
+  the apply layer's KV contract (`mPre`, `mPreAt`, `putPre`, `deletePre`, `txnPre`, over `csContractA`) must change,
+  and those, `mvccDeleter` (G2) and `auEnd` (G1) are in the preconditions of `EtcdServer.leaseTimeToLive`,
+  `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist` and `etcd_dist.Serve_dist` (`leaseTimeToLive` retires at
+  `ttlhttp` T5).
+- **Next:** coordinator-E's decision on G1, G2 and the axioms' sign-off; fd2397cc's review of the texts. No Lean changed.

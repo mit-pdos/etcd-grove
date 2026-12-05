@@ -17763,3 +17763,200 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ticket in mvcc's `Write` triple's post and `End`'s pre, not in the begin and bump updates). The texts above are kept
   as the record of the earlier proposal; nothing in this entry is in the code. The restructured texts get their own
   entry (branch `mvccopen/2026-12-05`).
+
+## 2026-12-05 — the open-write ticket (T) in the §9 (d) placement: `Write`'s post, `End`'s pre (the batch lock's image row, (2a); **proposed**, not decided; two gaps found, G1 and G2, below)
+
+- **Ruling it follows.** coordinator-E, #50 7439694983: the ticket `mvccWOpen γ` is issued in mvcc's own `Write`
+  triple's post and returned in `End`'s pre, not in the begin or bump updates; `mvccDeleter`, `srvApi.auBegin`/`auEnd`,
+  `txn.beginAU`/`commitAU` keep their texts; txn's three specs carry the ticket; `mvccWOpen_excl.law` as before.
+  fd2397cc's review of the earlier texts (#50 7439703259) folded in: the excl law's three-way split, `Restore` with the
+  writer checked in, the lease-delete law's docstring, `mvccWOpen`'s docstring and a `Timeless` law, and the
+  `leaseTimeToLive` axiom. Supersedes the entry above (begin/bump placement, not applied).
+- **Spec.** mvcc: `KV.Write.contract`, `Txn.End.contract` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/Api.lean`);
+  new `mvccWOpen` (`Api.lean`, vocabulary), `mvccWOpen_timeless.law`, `mvccWOpen_excl.law` (`EtcdBackend.lean`,
+  section `commit`). txn: `txn.csA` (`Proof/…/etcdserver/txn/ApiVocab.lean`) and, through its new argument, the texts
+  of `txn.Put.spec`, `txn.DeleteRange.spec`, `txn.Txn.spec` (`Spec/…/etcdserver/txn/`). Consumer: B2's link in
+  `kvStoreInv` and the certificate law (`notes/etcd-dist-d6.md`, "The batch lock's image row", §9 (d), §10).
+- **Defect.** As in the entry above: from `writes_done` (in the server's closing wand, which txn applies right after
+  `Write` returns: `txn/Put.lean:126`) to `End`'s notify, `σ.pending = none` and `ix + 1 = p`, and nothing the server
+  holds at a commit excludes that state.
+
+### The texts (proposed)
+
+New, `Api.lean` (vocabulary, beside `mvccTxn`):
+```lean
+/-- **The open write's ticket** (exclusive: at most one write transaction of `γ` is open, the one
+holding the batch lock; `mvccWOpen_excl.law` refutes it at a commit). `Write` gives it with the
+transaction (`KV.Write.contract`'s post), `End` takes it back (`Txn.End.contract`'s write arm).
+Defined: `ghostVar γ.api.wo 1 ()` (a new name of `AbsNames`, allocated by `NewStore`, kept by
+`Restore`), in the writer's checked-in state (`writerL`, its slot `slotY`) while no write is open,
+with the transaction from the check-out to `Write`'s return and from `End`'s call to the check-in,
+with the client in between. -/
+@[no_expose] def mvccWOpen (γ : MvccName) : IProp GF
+```
+
+New, `EtcdBackend.lean`, section `commit`:
+```lean
+/-- **The ticket is timeless** (it is sealed; for clients that keep it in an invariant). -/
+abbrev mvccWOpen_timeless.law : Prop :=
+  ∀ γ : MvccName, Timeless (mvccWOpen (GF := GF) γ)
+
+/-- **At a commit, no write transaction is open**: with a share of the store's backend and the batch
+lock's resource, the ticket is refuted. Proof (three-way split of the writer's invariant, fd2397cc):
+checked in, `writerL` holds the ticket (two exclusive tokens); checked out (from `Write`'s check-out
+to `End`'s check-in, the ticket with the client or with the transaction), `mvccW bk.gx`'s writer key
+excludes the checked-out arm; frozen or restoring, the share excludes the arm (`slotF`, `slotFr` hold
+the whole share token). -/
+abbrev mvccWOpen_excl.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (q : Qp) (bk : KBReal) (Pk : IProp GF),
+  ↑mvccN ⊆ E →
+  isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ mvccWOpen γ ={E}=∗ False
+```
+`Restore` takes the writer checked in (checked against `RestoreMoves.lean`'s `restore_takeover`, lines 175-195: the
+checked-out arm is refuted by the deposit ghost `γ.wr`, the frozen arm by the share token, and `writerL` is taken out,
+so the ticket goes to the restorer with it; `restore_finish` checks a writer's state back in, and the ticket returns
+with it). While the writer restores, the restoring arm holds no checked-out writer and no ticket outside.
+
+`KV.Write.contract`, before and after (only the post changes):
+```lean
+  {{ (t : GoInterface), RET #t; traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗
+      (∃ σ : MvccState, mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q }}
+-- after
+  {{ (t : GoInterface), RET #t; traceutil.ownTrace trace te ∗ mvccBackend γ q B P ∗
+      (∃ σ : MvccState, mvccTxn t γ trace (.write σ []) ∗ R σ) ∗ Q ∗ mvccWOpen γ }}
+```
+
+`Txn.End.contract`, before and after (only the write arm's pre changes; the read arm and the post are unchanged):
+```lean
+      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ P ∗
+          AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ …)
+-- after
+      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ P ∗ mvccWOpen γ ∗
+          AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ …)
+```
+
+`txn.csA`, before and after (the closing wand receives the ticket; it gains `γ`):
+```lean
+def txn.csA (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗ (Q ={⊤}=∗ P ∗ Post))
+-- after
+def txn.csA (γ : MvccName) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) : IProp GF :=
+  iprop(Pre ∗ mvcc.api.hookRun P f Pre Q ∗
+    (Q ∗ mvcc.api.mvccWOpen γ ={⊤}=∗ P ∗ Post ∗ (|={⊤}=> mvcc.api.mvccWOpen γ)))
+```
+(The closing wand gets the ticket with `Q` and gives back, with `P` and `Post`, an update that yields the ticket again,
+which txn runs right before `End`: the server deposits the ticket in `kvStoreInv` at `writes_done` and its update takes
+it out. The plain alternative, `Q ∗ mvccWOpen γ ={⊤}=∗ P ∗ Post ∗ mvccWOpen γ`, lets the server see the ticket only
+inside the wand, so it could not keep it over the gap at all.)
+
+`txn.Put.spec`, `txn.DeleteRange.spec`, `txn.Txn.spec`: the pre's `txn.csA P f Pre Q Post` becomes
+`txn.csA γ P f Pre Q Post`; nothing else changes (the ticket goes back to mvcc inside the call).
+
+Unchanged (as ruled): `mvccDeleter` and `mvccDeleter_intro`, `srvApi.auBegin`/`auEnd`, `txn.beginAU`/`commitAU`,
+`KV.Put.contract`/`KV.DeleteRange.contract` (the store's own `Write`/`End` run inside: the ticket stays internal),
+`mvccImage_commitE.law`, the reads, `Compact`, `Restore`, the snapshot and stop laws. On `mvccTxn_leaseDelete.law`,
+see G2.
+
+### G1: the ticket leaves the server's invariant at `End`'s call, before the gap closes (blocks the placement)
+
+- B2's gap runs from `writes_done` to `End`'s **notify** step (`watchableStoreTxnWrite.End`: `Changes`, then `notify`,
+  then the inner `End`'s bump and `Unlock`).
+- Under this placement the ticket must be in `End`'s pre, so whoever calls `End` holds it at the call: txn runs the
+  server's update (above) and the ticket leaves `kvStoreInv` then.
+- From `End`'s call to its notify step, `kvStoreInv` is still in the gap state (`ix + 1 = p`, `σ.pending = none`) but
+  holds no ticket. The certificate law cannot refute that state at a commit (none happens there: the writer holds the
+  batch lock, but nothing the server holds at the commit says so; the same hole as before (T), only shorter).
+- No Hoare-level placement on `End` closes it: anything `End` takes at its call has left the invariant before the
+  notify. What closes it is the ticket taken **inside `End`'s notify update**, in its `α`, where the server's notify
+  builder opens `kvStoreInv` once: it takes the ticket and moves to `σ.pending ≠ none` (the gap's second disjunct) in
+  the same step. Between notify and bump `σ.pending ≠ none` covers the state.
+  - That changes `End`'s first update, so `txn.commitAU`'s outer `α` and `srvApi.auEnd`'s (and the lessor's copy) —
+    the texts the ruling keeps. The begin side can stay in `Write`'s post (this entry's text).
+- Alternatives that keep `End`'s texts: a server-side change that makes the gap end at `End`'s call (e.g. `writes_done`
+  not before `End`, but `batchLockInv` needs its token, `EtcdServer__applyEntryNormal.lean:335-343`, so it must run
+  before `End` takes `P`). None found.
+
+### G2: the lessor's revoke cannot return the ticket (with the texts the ruling keeps)
+
+- `lessor.Revoke` begins its write with the range deleter (`mvccDeleter rd γ`, the store's `Write(traceutil.TODO())`)
+  and ends it through `mvccTxn_leaseDelete.law`, which gives `End` restated as `Txn.End.contract` states it today.
+- The server builds `mvccDeleter` from `KV.Write.contract` (`SnapApplyWalk.lean:623-625`, by `shapes.law`). With the
+  ticket in `Write`'s post and `mvccDeleter`'s text unchanged, the derivation drops the ticket (a weaker post), so the
+  lessor never gets it.
+- `mvccTxn_leaseDelete.law`'s `End` (unchanged) then takes no ticket, but the real `End` needs it to check the writer
+  back in (the ticket returns to `writerL`): the law becomes unprovable.
+- So the ticket does not pass through the law, and cannot. The ways out:
+  1. `mvccDeleter`'s post gives the ticket and the law's inner `End` takes it (`mvccTxn_leaseDelete.law`'s write arm
+     `mvccBackend γ q (etcdStorage bk) Pk ∗ Pk ∗ AU …` becomes `… ∗ Pk ∗ mvccWOpen γ ∗ AU …`); `lessor.Revoke`'s proof
+     threads it from `rd()`'s post to the law (no lessor invariant needed). This changes `mvccDeleter`'s text, which
+     the reach scan below finds in axioms.
+  2. The lessor's revoke is also a KV write with B2's gap (its hook runs `writes_done`), so it needs the ticket in
+     `kvStoreInv` as much as txn's writes do: under G1's fix, the lessor's copy of the end update (`srvApi.auEnd` in
+     `revokeClause`, `apply/Contracts.lean:380`) would take it, and `mvccDeleter`'s post would give it.
+- The docstring of `mvccTxn_leaseDelete.law` should say which (proposed: way 1's text, "the ticket from the deleter's
+  `Write` comes back to `End` here").
+
+### Fallout under this placement (counted, not built)
+
+- mvcc (about 18 files): `Api.lean`, `EtcdBackend.lean` (texts); `Api/Ghost.lean` (`AbsNames.wo`), `InvStore.lean`
+  (`writerL`/`slotY` hold the ticket), `NewStore*` (allocation), `RestoreMoves.lean` (`restoreHeld`/`restoreWriter`
+  carry it); `Api/WriteApi.lean`, `store__Write.lean`, `watchableStore__Write.lean` (out at the check-out, into the
+  post); `Api/EndApi.lean`, `Api/EndSteps.lean`, `Api/WsEndSteps.lean`, `storeTxnWrite__End.lean`,
+  `watchableStoreTxnWrite__End.lean` (from the pre back into the slot; `metricsTxnWrite.End.spec`'s slot `Y` is
+  generic, so the internal specs may not change); `Api/DeleterApi.lean`, `Api/LeaseDelApi.lean` (G2);
+  `Api/WriteViewApi.lean`, `writeView__Put/DeleteRange.lean` (the store's own writes: internal); the two laws' proofs,
+  `ApiResults.lean`.
+- txn (about 9): `ApiVocab.lean` (`csA`), `ApiLemmas.lean` (`end_write`), `KVWrite.lean`, the three specs and their
+  proofs (`Put.lean`, `DeleteRange.lean`, `Txn.lean`), `Results.lean`.
+- apply (about 6): the appliers take `srvApi.csContractA` (`lease/MvccShapes.lean:89`), which is shared by every
+  writer under the batch lock (auth, lease, alarm, membership: 65 files mention it), and turn it into `txn.csA`
+  (`applierV3backend__Put.lean:133`). The KV path needs its own contract with the ticket: a `csContractW γ` beside it,
+  in `Chain.lean`'s `mPre`/`mPreAt` (and `putPre`, `deletePre`, the txn pre), `WriteLemmas.lean`,
+  `applierV3backend__{Put,DeleteRange,Txn}.lean`, and `uberApplier.dispatch.spec`'s `cPre` for the KV kinds.
+  **This is fd2397cc's concern, sized:** the ticket crosses txn's three specs into `csA`'s wand, and from there the
+  apply layer's KV contracts up to `dispatch`.
+- server (about 6): `EtcdServer__applyEntryNormal.lean` (`hook_pre`: the closing wand deposits the ticket),
+  `InvApply.lean` (`writes_done`), `KVStoreApi.lean`/`KVStoreCore.lean` (`kvStoreInv`'s gap row, the take-out update),
+  `SnapApplyWalk.lean` (the deleter's derivation, G2).
+- lease (with G2's way 1): `MvccShapes.lean`, `lessor__Revoke.lean` (spec docstring and proof).
+- mvccfull (2-3): `runner__apply.lean`, `WriterLemmas.lean` thread the ticket from `Write`'s post to `End`'s pre
+  locally (no invariant row: mvccfull has no gap to cover); `RevokeLemmas.lean` with G2's way 1.
+- Total about 45 files, against about 30-33 for the begin/bump placement (the entry above): the extra is the apply
+  layer's KV contract.
+
+### Reach scan
+
+Fresh, every root (10196), on the VM after the full build at `907a40825d` (73917 jobs, exit 0): a scratch collection
+(`roots .`, `axioms ^$`, not committed) with `nomention` of the texts this entry changes, the apply layer's KV contract
+the server would need, and, for comparison, the texts the ruling keeps (`vmlake env python3 etc/tcb-report.py
+--collection <scan>`).
+- **No axiom mentions** `KV.Write.contract`, `Txn.End.contract`, `isKV`, `isTxn`, `isWatchableKV`, `txn.csA`,
+  `txn.Put.spec`, `txn.DeleteRange.spec`, `txn.Txn.spec`, `txn.beginAU`/`commitAU`/`putAUW`/`delAUW`/`txnBeginAUW`,
+  `mvccTxn_leaseDelete.law`, the appliers' `Put`/`DeleteRange`/`Txn` specs, `uberApplier.dispatch.spec` or
+  `kvStoreInv`. So the mvcc and txn texts above reach no axiom.
+- **Four axioms mention** `mvccTxn`, `csContractA`, `cPre`, `mPre`, `mPreAt`, `putPre`, `deletePre`, `txnPre`,
+  `isApplyKV`, `mvccDeleter`, `auBegin` and `auEnd`: `EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof` (in
+  their preconditions, through the server's invariants, as §10 found for the last three names). `csContractA` and
+  `cPre` also by `auth.NewAuthStore.wp_proof` and the four `bootstrap.wp_proof*`. (`leaseTimeToLive` retires at
+  fd2397cc's `ttlhttp` T5; the other three stay.)
+- **What that means for this placement:**
+  - `mvccTxn` must keep its definition: the ticket goes from `writerL` to `Write`'s post and from `End`'s pre back to
+    `writerL` directly (check-out inside `Write`, check-in inside `End`), never into `mvccTxnI`. Possible, so not a
+    blocker.
+  - The server can deposit the ticket only if its closing wand receives it. That wand is built in the apply layer's
+    KV contract (`mPre`/`mPreAt`/`putPre`/`deletePre`/`txnPre` hold `csContractA (E.Pk B) E.f Pre Q Post`), and
+    all of those are in the four axioms. Without changing them, the apply layer derives `txn.csA γ …` from
+    `csContractA …` by framing the ticket (`Q ={⊤}=∗ P ∗ Post` gives `Q ∗ W ={⊤}=∗ P ∗ Post ∗ |={⊤}=> W`), which
+    type-checks but leaves the server without the ticket: B2's gap is not covered at all.
+  - G2's way 1 changes `mvccDeleter`, also in the four axioms.
+  - G1's fix changes `auEnd`, also in the four axioms.
+- **So: STOPPED before code** (the assignment's condition). The mvcc and txn texts reach no axiom, but any version
+  that gives the server the ticket changes a text three (after T5) axioms mention in their preconditions, under
+  invariants, so no direction is monotone: it needs coordinator-E's sign-off, as §10's begin/bump version did.
+
+- **Decision.** Open, stopped before code:
+  - fd2397cc to review the mvcc and txn texts;
+  - coordinator-E on G1 (the ticket must come back inside `End`'s notify update, which changes `txn.commitAU`'s and
+    `srvApi.auEnd`'s texts), on G2 (the lessor's path needs `mvccDeleter` to change), and on the apply layer's KV
+    contract (`mPre` and the others), each in three axioms' preconditions after T5.
