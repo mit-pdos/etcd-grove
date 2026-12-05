@@ -46,7 +46,7 @@ theorem walHistH_crash_blank (h : WalH GF) (W' : WalFs.WalGS GF) :
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩⟩
   obtain ⟨hm, hsz, hes, hH⟩ := hf
   have hd0 : d.H = [] := by
-    simpa [walSrvHist] using hH
+    simpa [walSrvHist] using hH.1
   icases WalFs.walDiskAt_crash_named_keep h.W W' h.dir h.γ.inc d $$ Hcs Hd Hn with
     ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', #Hn'⟩
   isplitl [Hd Ha]

@@ -78,7 +78,7 @@ theorem metaTermOf_putRT {D : Data} {v : GoString} : metaTermOf (putRT D v) = me
   rw [dget_putRT_other (n := go_etcd_io.etcd.server.v3.storage.schema.metaName) (fun h => term_ne_rt h.2)]
 
 /-- **c1, the membership row** (`confRowW`'s `v3ConfStateIs`). -/
-theorem v3ConfStateIs_putRT {D : Data} {v : GoString} {cs : ConfStateM} :
+theorem v3ConfStateIs_putRT [GooseExts] {D : Data} {v : GoString} {cs : ConfStateM} :
     v3ConfStateIs (putRT D v) cs ↔ v3ConfStateIs D cs := by
   unfold v3ConfStateIs
   rw [lookup_putRT_other (by decide)]
