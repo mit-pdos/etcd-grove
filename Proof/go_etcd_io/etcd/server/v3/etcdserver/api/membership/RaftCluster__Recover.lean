@@ -130,6 +130,8 @@ local macro "finish" : tactic => `(tactic| (
     isplitr
     · ipureintro; rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz
     isplitr
+    · ipureintro; exact Hvoters
+    isplitr
     · iunfold membership.rcLocalIn; iexists lid; iframe Hlid; ipureintro
       rw [hsome, Hdom'.1, hkeys, ← Hdom0.1, ← hsome]; exact Hlidin
     iexists rp'
@@ -161,7 +163,7 @@ theorem membership.RaftCluster.Recover.wp_proof
     (hVC : version.Cluster.spec (GF := GF) (hG := hG))
     (hGW : prometheus.GaugeVec.With.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hcl Hm1 Hm2
+  intro c d W Pk r mem mem' Himg Hpeer Hvoters Hcl Hm1 Hm2
   have hkeys : ∀ k, (mem' !! k).isSome = (mem !! k).isSome := fun k => by
     have := congrArg Option.isSome (Hpeer k)
     simpa using this
@@ -214,7 +216,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$HrcM] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInv at Hinv
-  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
+  icases Hinv with ⟨%ms0, %mem0, Hmem0, %Hsz, -, #Hloc, %rp, Hrf, -, Hslot, Hdg⟩
   iunfold membership.rcVerSlot at Hslot
   icases Hslot with ⟨%vp, %b', Hvp, Ha, -⟩
   iunfold membership.rcDgSlot at Hdg

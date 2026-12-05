@@ -70,6 +70,11 @@ importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartServe
 importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartCompactingServer
 importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartPeriodicServer
 importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve
+# (#84 part 2, AO3, 2026-12-05) `Serve.specAt`, `Serve.spec` at a given address, and its proof's
+# frame of the gRPC server (`grpcUpMAt`), which the distributed Serve's auth-off laws
+# (`etcd/dist/ServeOffLaws`, `ServeDistOff`, `ServeDistOffLinked`) take
+importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServeAt
+importable Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServeAt
 # the examples' client helpers' specs
 importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Attempted
 importable Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Check

@@ -25,7 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 /-- `WarnOfFailedRequest(lg, now, req, resp, err)` logs the failure: it returns. The logger, the
-stringer with its decoded request and its unknown fields (audit B4b, 2026-10-18; F5, F7, #81 2026-12-05) and the
+stringer with its decoded request and its unknown fields and nesting depth (audit B4b, 2026-10-18; F5, F7, #81
+2026-12-05) and the
 reply lent with
 its `Size` triple (F1, #81 2026-12-05) as `WarnOfExpensiveRequest`'s: it calls `isNil(resp)` and, if
 not nil, `proto.Size(resp)` the same way. -/
