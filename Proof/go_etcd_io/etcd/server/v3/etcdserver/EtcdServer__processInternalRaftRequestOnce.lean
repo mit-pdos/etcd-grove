@@ -158,7 +158,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     as %dsl %merr Hmres
   · iframe #
   (try wp_auto)
-  icases Hmres with (⟨%Hmerr, %bs, Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, #HaE⟩)
+  icases Hmres with (⟨%Hmerr, %bs, Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, #HaE, %HmIs, #HmMsg⟩)
   · subst Hmerr
     (try wp_auto)
     ihave %Hbslen := ownSlice_len _ _ _ $$ Hbs
@@ -506,7 +506,7 @@ local macro "piro_tail" : tactic => `(tactic| (
   · rcases merr with mei | _
     · run_metrics
       exit_nodep
-    · exact absurd rfl Hmerr))
+    · exact absurd rfl Hmerr.1))
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in

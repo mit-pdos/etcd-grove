@@ -75,6 +75,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.InvRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.IrrDepth
 public import GeneratedProof.google_golang_org.protobuf.proto
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ErrMsg
 
 @[expose] public section
 
@@ -100,6 +101,28 @@ def apply.withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) : apply.IRRMo
 @[simp] theorem apply.irrDepthOk_withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) :
     apply.irrDepthOk (apply.withHeader rq h) ↔ apply.irrDepthOk rq := Iff.rfl
 
+section marshalErr
+variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
+
+/-- **protobuf-go's two invalid-UTF-8 errors** (kvscw, #84, 2026-12-05; v1.36.12): the fast path's
+`impl.errInvalidUTF8{}` (`internal/impl/codec_field.go:17`, returned at `codec_gen.go:5047`) or the
+reflective path's `errors.InvalidUTF8(name)` = `&prefixError{s: …}` (`internal/errors/errors.go:83-85,
+20-24`), a pointer to a type other than the standard library's `errors.errorString` (so never the value
+of an `errors.New` package variable). -/
+def proto.marshalErrIs (err : GoInterface) : Prop :=
+  err = interface.mkOk google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty
+      #(zero_val google_golang_org.protobuf.internal.impl.errInvalidUTF8) ∨
+  ∃ (t : go.GoType) (l : Loc), err = interface.mkOk (go.PointerType t) #l ∧
+    t ≠ _root_.Perennial.errors.errorString.ty
+
+/-- **Their `Error()`** (kvscw, #84): `"string field contains invalid UTF-8"` (`codec_field.go:19`) or
+`prefix + "field … contains invalid UTF-8"`, `prefix` being `"proto: "` or `"proto:\u00a0"`
+(`errors.go:26-34, 36-38`): that literal, or a message starting with `"proto:"`. -/
+def proto.marshalErrMsg (m : GoString) : Prop :=
+  m = go!"string field contains invalid UTF-8" ∨ go!"proto:" <+: m
+
+end marshalErr
+
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -114,7 +137,14 @@ typing makes this true of every Go error: `deadlineExceededError` is a field-les
 only value is `deadlineExceededError{}`. The model does not type interface values, and `togRPCError`
 compares the error with `context.DeadlineExceeded`, so the fact is stated. It was accepted by the
 coordinator under the user's approval of the same typing class (2026-11-23), and review was
-requested on #31. -/
+requested on #31.
+
+(kvscw, #84, 2026-12-05) The error arm also says which error it is and when: only for a request with
+a `string` field that is not valid UTF-8 (`apply.irrUtf8Ok`), and protobuf's own error
+(`proto.marshalErrIs`: `errInvalidUTF8{}` or a `*prefixError`), whose `Error()` is protobuf's message
+(`proto.marshalErrMsg`); never an `etcdserver` error, so `togRPCError` never maps it to one of the KV
+refusals.
+-/
 abbrev proto.MarshalIRR.spec : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
   -- (2026-10-31, `axiom/txn-nested-wire`'s attack 9) the request within protobuf-go's recursion
@@ -129,7 +159,8 @@ abbrev proto.MarshalIRR.spec : Prop :=
         d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
         ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧
           apply.irrPutsLe bs.length rq⌝) ∨
-      (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
+      (⌜err ≠ GoInterface.nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ ⌜proto.marshalErrIs err⌝ ∗
+        v3rpc.errMsgP err proto.marshalErrMsg) }}
 
 end spec
 
