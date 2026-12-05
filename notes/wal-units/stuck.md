@@ -180,6 +180,38 @@ a stuck arm (the raft loop's `Sync` after a snapshot `Save`, `raftNode__start.le
 
 Total: 4-6 sessions for the WAL side (1-5), plus 6.
 
+## Blocker found 2026-12-05 (third session): `Fdatasync` on the stuck tail needs an invariant change
+
+The riskiest piece of item 4 (`sync` with nothing pending on a stuck handle: `Sync.specSk`'s stuck-and-`nil`
+arm) does not go through over the current invariant. Its `Fdatasync` must step `walInv` (any `Fsync` rule needs
+the invariant's halves of the tail's `OsMeta` and bytes, and gives back `m.synced`, every byte `durB`), and the
+invariant cannot describe the result:
+- After the sync the tail is exact (`lo = hi = size`), so `WalAbsD.last` is `TailLast`, whose `ByteOk` covers
+  every byte. A written byte (`b < wr`, here all of them: `wr = size = maxBytes`) that is not below `so` needs
+  `ex ≠ []` (announced, not yet durable), which `durB x` does not have. So the synced layout needs `so = wr`
+  (`syncLay`'s `so := lay.wr`).
+- `walTailsRes` keeps `TailBound` of a registered tail: `max so z0` is the end of a prefix of the last
+  segment's records. On a stuck tail `wr = maxBytes` is in general inside a frame (the failed write lands a
+  strict prefix `ys` of the page writer's data, cut at the page-aligned `maxBytes`). So `so := wr` breaks
+  `TailBound`, and `walInvBody_sync`'s success continuation (`lay.wr` = the stream's end) is unreachable too.
+- Keeping `so` and moving `old` instead fails the same `ex ≠ []`. No existing sync lemma fits (`_syncIdle`:
+  already synced; `_syncP`/`_syncPE`: lent tokens of `ReadAll`).
+
+Semantically the step is fine (the disk ends with a torn frame prefix at EOF, which the reader drops), but
+representing it needs one of:
+1. **An invariant arm for a synced stuck tail**: `walTailsRes`'s `TailBound` (or `WalAbsD.last`) gains a
+   disjunct "exact, durable, `= stream.take wr`, `wr = maxBytes`", with its own crash lemma (the image
+   `stream.take wr`: `I` the longest prefix of `H` whose frames fit, then a torn frame at EOF, `PendStopW`
+   with an empty run), and every consumer of `TailBound` (35 files mention it) handles or refutes the arm.
+   Estimate 600-1500 lines, 2-4 sessions; the crash side of steps 4-5 grows with it.
+2. **No `Sync`/`Save`/`SaveSnapshot` on a stuck handle at all**: those three take the writer token of
+   03's ruling B (owned by the raft loop; the error arms consume it), so a stuck handle is refuted at their
+   entry and only `ReleaseLockTo` (no write, no sync) and `Close` (refuted by the burned share) meet one.
+   This drops `Sync.specSk`'s stuck-and-`nil` arm for general clients (03's ruling keeps it) and removes
+   the need for items 2 and 4 entirely (the stuck writer, the callees on a stuck handle, the stuck commit
+   of item 5): the methods' stuck cases become refutations. WalTester is unaffected (`¬ walCov`).
+Paused here for 03's decision (no code of items 2/4 written).
+
 ## What is left
 
 - **`sync.specCNoErr`**: the same generalization (a closed stuck handle, `walHandleC`'s counterpart), when
