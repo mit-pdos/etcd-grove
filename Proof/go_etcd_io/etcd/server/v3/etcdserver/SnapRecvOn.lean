@@ -3,14 +3,14 @@
 mode-on twin of `SnapRecvFacts.lean`'s `snapRecv_image`, over the cluster's mode-on image
 certificate (`srvImageOn`, `ImageOn.lean`) and the member's mode-on KV invariants (`srvKVInvsOn`).
 
-* the mode-on log, pure: its compaction revision `-1` (`crevOf_plainOn`: a mode-on log has no
-  compaction), its model restorable (`kvRaftOfOn_restorable`, `restoreLogOk_kvRaftOfOn`: an admin
+* the mode-on log, pure: its model restorable (`kvRaftOfOn_restorable`, `restoreLogOk_kvRaftOfOn`: an admin
   entry writes no revision);
 * an image's buckets but the auth ones (`bkRestAtNA`, `imageAtOn`'s clause): the lease and alarm
   buckets empty, the membership buckets the model's, the rest model at them (`*_NA`);
 * the KV invariant's facts of a committed prefix (`kv_log_plainOn`, `kv_log_ccOkOn`);
 * `snapRecv_imageOn`: `SnapImageFactsOn` (the facts `applySnapshot.specSnapM` takes in the mode
-  `on`), the restored log's receipt and the two permits (both `-1`'s: no compaction).
+  `on`), the restored log's receipt and the compaction revision's permit (`crevOf_cpOk_on`, N3 3a-ii:
+  a log of the compaction mode has compactions; until then `-1`, `crevOf_plainOn`, at `cmp = false`).
 
 Lean-first (no Rocq counterpart).
 -/
@@ -39,39 +39,6 @@ theorem adminKindOk_kind [GooseExts] (rq : apply.IRRModel) (h : apply.adminKindO
     ¬ writeKind (apply.dispatchKind rq) ∧ apply.dispatchKind rq ≠ .compaction := by
   unfold apply.adminKindOk at h
   split at h <;> simp_all [writeKind]
-
-/-- A mode-on plain entry compacts nothing. -/
-theorem kvCrevEntry_plainOn [GooseExts] {lm : lease.Mode} (c₀ : w64) (ch : apply.Chain) (crev : Int)
-    (m : EntryModel) (h : plainEntryOn false lm m) : kvCrevEntry c₀ ch crev m = crev := by
-  unfold kvCrevEntry
-  split
-  · split
-    · rfl
-    · rename_i ht hd
-      split
-      · rename_i rq hrq
-        apply apply.dispatchCrev_nonCmp
-        exact plainEntryOn_false_nonCmp h ht hd rq hrq
-      · rfl
-  · rfl
-
-/-- **A mode-on log has no compaction**: its compaction revision is the start's `-1`. -/
-theorem crevOf_plainOn [GooseExts] {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
-    (h : plainLogOn false lm A) :
-    crevOf γk A = -1 := by
-  unfold crevOf kvCrevOf
-  generalize hc : (-1 : Int) = c₀
-  have key : ∀ (B : List EntryModel), plainLogOn false lm B →
-      ∀ c, B.foldl (kvCrevEntry γk.c0 γk.ch0) c = c := by
-    intro B
-    induction B with
-    | nil => intro _ c; rfl
-    | cons m B ih =>
-      intro hB c
-      simp only [List.foldl_cons]
-      rw [kvCrevEntry_plainOn _ _ _ _ (hB m (List.mem_cons_self))]
-      exact ih (fun m' hm' => hB m' (List.mem_cons_of_mem _ hm')) c
-  exact key A h c₀
 
 /-- A mode-on plain entry's write is restorable (`kvEntry_growsOk`'s, an admin entry writing
 nothing). -/
@@ -413,38 +380,15 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData d.P D))).lookup n) ∧
     (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI
 
-/-- **A mode-on entry changes no lease table** (`kvTable_plainM`'s twin: an auth-on log's entries are
-plain KV requests or auth admin ones, none a lease's). -/
-theorem kvTable_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (m : EntryModel)
-    (hp : plainEntryOn false .none m) : kvTable c₀ ch lt m = lt := by
-  unfold kvTable
-  split
-  · rename_i ht
-    split
-    · rfl
-    · rename_i hd
-      split
-      · rename_i rq hdec
-        unfold dispatchTable
-        split
-        · rfl
-        · rcases plainEntryOn_none m hp ht hd rq hdec with h | ⟨hk, -⟩
-          · exact chainTable_plain rq lt h.1 ch
-          · refine chainTable_nonwrite rq lt (fun hw => ?_) ch
-            unfold apply.adminKindOk at hk
-            rcases hw with hw | hw | hw | hw | hw <;> simp [hw] at hk
-      · rfl
-  · rfl
-
 /-- **A mode-on log grants no lease** (`kvTableOf_plainM`'s twin). -/
-theorem kvTableOf_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
-    (hp : plainLogOn false .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
+theorem kvTableOf_plainOn [GooseExts] {cmp : Bool} (c₀ : w64) (ch : apply.Chain) (A : List EntryModel)
+    (hp : plainLogOn cmp .none A) : ∀ lt, kvTableOf c₀ ch lt A = lt := by
   induction A with
   | nil => intro lt; rfl
   | cons m A ih =>
     intro lt
     show kvTableOf c₀ ch (kvTable c₀ ch lt m) A = lt
-    rw [kvTable_plainOn c₀ ch lt m (hp m (List.mem_cons_self ..))]
+    rw [kvTable_plainOn_none c₀ ch lt m (hp m (List.mem_cons_self ..))]
     exact ih (fun m' hm' => hp m' (List.mem_cons_of_mem _ hm')) lt
 
 section lemmas

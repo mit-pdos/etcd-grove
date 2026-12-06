@@ -252,12 +252,31 @@ conjunct gains `kvInv`'s `γk.rlog = γ.raft.log`, at its position (before `γ.r
 log's compaction revision is `kvCpOk` whole, from `kv_entry_claim_on`); the snapshot install's `E.Cp (crevOf γr.kv A')`
 (`snapRecv_imageOn`, `snapRecv_imageOnR`) from it, no longer `crevOf_plainOn` at `cmp = false`.
 
-**Left: item 3, the compaction arm** (`/shared/tmp/zeldovich-coordinator/nomode-n3/3aii-HANDOFF.md`).
-`applyEntryNormal.wp_proofOn` still reads its `Hpe : plainEntryOn false` off `srvKVInvsOn`'s `γr.kv.cmp = false` (its
-replay and its applied branch: no compaction arm yet); the arm's pieces are ready (`kv_entry_claim_on`,
-`kv_revLbZ_of_rlogLb_on`, `cmpPermRq_of_entry`, `cmpAdmit_of_entry`, `ApplyCmpArmOn`'s step lemmas, `crevOf_applyStepOn`).
-After it, Stage B's deletions (`srvKVInvsOn`'s `cmp = false`, `kvCpOk`'s second conjunct) leave the auth-on apply side
-unchanged.
+**Commit 4, item 3: the compaction arm.** `applyEntryNormal.wp_proofOn` takes its entry as
+`plainEntryOn γr.kv.cmp E.lm m` (from `kv_applied_step_on`, and in the replay from `kv_log_plain_on`), no longer
+`plainEntryOn false` off `srvKVInvsOn`'s `γr.kv.cmp = false`, and splits on `plainEntryOn`'s compaction disjunct
+(destructured, no case on `γk.cmp`):
+- applied (`v3 = true`): a new arm, `apply.Apply` as the cluster-request arm, the log and the model's state kept
+  (`applyStep_cmp`, `kvEntryOn_cmp`), the certificate `kv_certPre_cmpOn` (new, `ApplyCmpArmOn.lean`:
+  `chainStep_cmp_log`), `cmpAdmit_of_entry` and `cmpPermRq_of_entry` from `kv_entry_claim_on` and
+  `kv_revLbZ_of_rlogLb_on` over `srvKVInvsOn`'s `E.Cp = kvCpOk γr.kv`, the rest buckets `srvRestM_applyP`
+  (`plainOrCmp`'s compaction), the result `applyResultIs_notNoSpace_cmpOn`; the crev step is `tail_on`'s
+  `crevOf_applyStepOn` (generic);
+- replay (`v3 = false`): a compaction joins the generic `apply.Apply` arm (`plainOrCmpG_of_cmpOn`, new, with
+  `adminKindOk_nonCmp`, `ApplyCmpArmOn.lean`).
+The stale, never-invoked `tail_off` macro is deleted. `applySnapshot.wp_proof`'s auth-on branch reads its
+`plainLogOn γr.kv.cmp .none` without `srvKVInvsOn`'s `cmp = false` (`kvTableOf_plainOn` generalized to any `cmp`
+through `KVAuthModel`'s `kvTable_plainOn_none`); `SnapRecvOn`'s now-unused `crevOf_plainOn`, `kvCrevEntry_plainOn` and
+`kvTable_plainOn` (at `cmp = false`) deleted. `apply.wp_proofOn` needed nothing (it hands normal entries to
+`applyEntryNormal.specOn`). `dbImageOn`'s docstring already reads "until then `-1`".
+
+What remains of `plainEntryOn_false`/`plainEntryOn_false_nonCmp`/`cmp = false` on the auth-on side: `KVApplyOn`'s
+`cmpLogOn_snoc`/`commitOkOn` (Stage B's T6, left); `KVAuthModel`'s own lemmas (`plainEntryOn_of_false`,
+`plainLogOn_of_false`, `cmpLogOk_of_plainLogOn_false`, `plainEntryOn_none`, whose callers build a `false` entry
+from a non-compaction disjunct); `srvKVInvsOn`'s producers (`EtcdServer__start`, allocation); the read side's
+`examples/etcd/auth/MainServe.lean` (`client.srvOnce_noCmp` at `γr.kv.cmp = false`: not the apply side); unnamed
+`Hrows` bindings (`SnapRecvOn`, `MergedImageOn`, `ApplyAllSnapLemmas`) that no proof step reads by name. Not done
+(not in scope): the on-mode `kv_prop_au_cmp`.
 
 ## Draft (no Lean): milestone 4's third holder, the trusted packet
 

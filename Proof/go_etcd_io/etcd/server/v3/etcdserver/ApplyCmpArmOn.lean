@@ -7,7 +7,8 @@ The counterparts of `ApplyCmpArm.lean`'s auth-off arm: a compaction leaves the K
 table, auth state and admin history: `kvEntryOn_cmp`, `kvFold_snoc_cmp`, `admStates_snoc_cmp`), its raft
 entry's step keeps the chain and the applied log (`batchStep_cmp`, at any chain), and at the auth-on
 start chain `alarmChain true false false` it is applied (`dispatchStep_startOn_cmp`) with a result that
-is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). Proof-only; nothing uses them yet.
+is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). `applyEntryNormal.wp_proofOn`'s compaction
+arms use them (3a-ii).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -92,6 +93,20 @@ theorem batchStep_cmp (c₀ : w64) (m : EntryModel) (x x' : apply.ApplyKV)
   cases hdec'
   exact applyStep_cmp rq hc _ x x' out h
 
+/-- **An admitted admin request is no compaction** (`adminKindOk` admits only admin kinds). -/
+theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  intro hk
+  unfold apply.adminKindOk at h
+  split at h <;> simp_all
+
+/-- **A compaction in M2's scope is one the generic apply arms cover** (N3 3a-ii;
+`applyEntryNormal`'s `plainOrCmpG_of_entryOn` for `plainEntryOn`'s compaction disjunct): `plainOrCmp`'s
+compaction, and no admin request. -/
+theorem plainOrCmpG_of_cmpOn (lm : lease.Mode) (rq : apply.IRRModel) (hc : compactPropOk rq) :
+    (plainOrCmpG lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq :=
+  ⟨Or.inl (Or.inl (Or.inr hc)), fun h => adminKindOk_nonCmp rq h hc.1.1⟩
+
 /-- **A compaction dispatched at the auth-on start's chain is applied** (the auth layer does not
 check a compaction, `authChecks`; the chain reaches the backend). -/
 theorem dispatchStep_startOn_cmp (rq : apply.IRRModel) (hc : compactPropOk rq) (log : mvcc.Log)
@@ -152,6 +167,19 @@ theorem applyResultIs_notNoSpace_cmpOn (rq : apply.IRRModel) (x x' : apply.Apply
     iframe Hn
     iapply apply.result_err_ro
     iexact Hvv
+
+/-- **The certificates `apply.Apply` asks of a compaction, with auth on** (N3 3a-ii; `kv_certPre_keep`'s
+counterpart): every outcome leaves the log (`chainStep_cmp_log`), which has the mode's raft witness. -/
+theorem kv_certPre_cmpOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
+    (hNx : E.Nx = kvNxOn γ γk) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
+    (hc : compactPropOk rq) :
+    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
+  iintro #Hc
+  unfold apply.certPre
+  imodintro
+  iintro %oc %hs
+  rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 log c oc hs, hNx]
+  iexact Hc
 
 /-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
 counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
