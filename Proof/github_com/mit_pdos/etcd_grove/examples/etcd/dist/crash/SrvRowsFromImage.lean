@@ -6,7 +6,8 @@
 the restart at their first phase over outer binders `B` (`srvKeepRestart_alloc`'s inputs): the WAL row from the image's
 `walImgRow` (`srvWalRow_files`'s converse), the backend row settled (`srvBkRow_init`), the closed payload's counters
 `srvKBC` (the image's removal counter, at most one past the index, and a fresh durable-index floor `B.γf` at `0`), its
-images `bkPayload` (the image's own `bkImg`), and fresh `token B.γt`, `srvLive B.γr`/`B.γr1`, `srvSnapPending B.γs`.
+images `bkPayload` (the image's own `bkImg`), and fresh `token B.γt`, `srvLive B.γr`/`B.γr1`, `srvSnapPending B.γs`,
+`srvHdlPending B.γhw` (in the WAL row's `.files` phase).
 The backend row is formed at a mask holding the shared mode (`srvBkRow_init`), from the image's directory side of the
 backend path (`nameDirF (backendPathOf dd) B.J db`, B4R-W9 route (3)); it also gives code's half of `db`'s claim
 (`nameAtFQJ`). The image's other pieces come back beside the rows.
@@ -105,13 +106,14 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
   imod srvLive_alloc (GF := GF) with ⟨%γr, Hl0⟩
   imod srvLive_alloc (GF := GF) with ⟨%γr1, Hl1⟩
   imod srvSnapPending_alloc (GF := GF) with ⟨%γs, Hsp⟩
+  imod srvHdl_alloc (GF := GF) with ⟨%γhw, Hhp⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γf, Hfa, -⟩
   icases Hlc with ⟨Hc1, Hc2⟩
   imodintro
-  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1⟩ : SrvRowsB GF), γd
+  iexists (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw⟩ : SrvRowsB GF), γd
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, hdir, hsl, hρ.1, hρ.2⟩
-  isplitl [Hfk Hct Hbk Hnd Hmn Hfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
+  isplitl [Hfk Hct Hhp Hbk Hnd Hmn Hfa Hc1 Hc2 Htk Hl0 Hl1 Hsp]
   · iintro %E %hE
     ihave HKT : iprop(srvKBC (GF := GF) γm γf D) $$ [Hmn Hfa]
     · iunfold srvKBC
@@ -122,7 +124,7 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
       · iexists 0
         iframe Hfa
         ipureintro; exact Nat.zero_le _
-    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1⟩ : SrvRowsB GF)
+    imod srvBkRow_init (⟨ρ, γm, γf, D, σ, Hs, a, J, i0, cid, iw, γt, γs, γt, γr, γr1, γhw⟩ : SrvRowsB GF)
       (srvKBC γm γf D) (fun g => srvKBWF γ ρ γm γf g D) (config.backendPathOf dd) E hE
       $$ [Hbk Hnd HKT Hc1 Hc2 Htk Hl0 Hl1 Hsp] with ⟨Hrow, Hsh, Hnm⟩
     · isplitl [Hbk]; · iexact Hbk
@@ -137,12 +139,12 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
     icases Hsh with #Hsh
     imodintro
     iframe Hnm
-    isplitl [Hfk Hct Hrow]
+    isplitl [Hfk Hct Hhp Hrow]
     · iunfold srvRowsT
       simp only [RowPh.init, srvWalRowT]
-      isplitl [Hfk Hct]
+      isplitl [Hfk Hct Hhp]
       · isplitl [Hfk]; · iexact Hfk
-        iexact Hct
+        iframe Hct Hhp
       · iexact Hrow
     · imodintro
       iunfold srvRowsP

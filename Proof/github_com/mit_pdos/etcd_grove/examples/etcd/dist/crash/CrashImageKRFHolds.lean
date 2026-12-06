@@ -133,18 +133,20 @@ theorem srvWalRowT_crash (id : w64) (B : SrvRowsB GF) (w : WalPh) :
   cases w with
   | files dr =>
     simp only [srvWalRowT]
-    iintro ⟨Hf, Ht⟩
+    iintro ⟨Hf, Ht, -⟩
     iframe Ht
     iintro %W' Hcs
     iapply walFilesK_crashK B.a W' id B.cid B.iw B.σ B.Hs dr
     iframe Hcs Hf
   | handle =>
     simp only [srvWalRowT]
-    iintro ⟨Hh, #Hsy, %hf, Ht⟩
+    iintro ⟨⟨%h, -, Hh, %hh⟩, #Hsy, %hf, Ht⟩
     iframe Ht
     iintro %W' Hcs
     iapply walHandleK_crash B.a W' id B.cid B.iw B.σ B.Hs
-    iframe Hcs Hh Hsy
+    iframe Hcs Hsy
+    isplitl [Hh]
+    · iexists h; iframe Hh; ipureintro; exact hh
     ipureintro; exact hf
 
 /-- The backend row's file system and the old generation's shared mode (every phase whose row is not `False`). -/

@@ -72,22 +72,7 @@ theorem v3ConfStateIs_putRT [GooseExts] {D : Data} {v : GoString} {cs : ConfStat
 
 end c1
 
-/-! ## c2: the restart's drop record keeps the files' facts -/
-
-section c2
-variable [GooseExts]
-
-/-- **c2**: the files' facts at `Hs` give them at `walRestartHist Hs`, for the durable state `RecordSnapshotDrop`
-leaves (its history read back as `walRestartHist Hs`, metadata and flag unchanged, entries sized). -/
-theorem walFilesFactsC_restartHist {id cid : w64} {σ : StorContents} {Hs : WalHist} {d d' : WalDur}
-    (h : walFilesFactsC id cid σ Hs d) (hH : walSrvHist d'.H = walRestartHist Hs)
-    (hm : d'.metadata = d.metadata) (hs : d'.sized = true) (he : walEntsSized d'.H) :
-    walFilesFactsC id cid σ (walRestartHist Hs) d' := by
-  obtain ⟨-, h2, h3, h4, h5, h6, -, -⟩ := h
-  exact ⟨hH, by rw [walRead_restartHist]; exact h2, (walCommitLe_restartHist Hs).2 h3,
-    walCommitMono_restartHist h4, walIdxLe_restartHist.2 h5, hm.trans h6, hs, he⟩
-
-end c2
+/-! ## c2: moved to etcdserver's `InvCrashImage.lean` (`walFilesFactsC_restartHist`, B4R-W11, 2026-12-06) -/
 
 /-! ## c3: the slot's name is disjoint from the masks the lent AUs run at -/
 

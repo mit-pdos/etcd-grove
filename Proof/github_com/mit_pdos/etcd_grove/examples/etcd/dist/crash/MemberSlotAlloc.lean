@@ -427,7 +427,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
   -- (B4-R, 2026-12-06) the rows' binders of the `.restart false _` arm, which a first start never reaches: any
   obtain ⟨B, -⟩ : ∃ B : SrvRowsB GF, True := ⟨⟨ρo, γd, γd, ∅, walFresh, [], h.toWalA, h.jr, h.jr, W64 0, 0, γd, γd,
-    γd, γd, γd⟩, trivial⟩
+    γd, γd, γd, γd⟩, trivial⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
     γd B hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
