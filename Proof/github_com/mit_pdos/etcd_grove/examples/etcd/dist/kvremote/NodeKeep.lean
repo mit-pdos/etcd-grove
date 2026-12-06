@@ -1,15 +1,14 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# kvremote: the case `Node`'s proof leaves open (P5; kvscw-tw22, #84, 2026-12-06)
+# kvremote: the case `Node`'s proof took as a law (P5; kvscw-tw22, #84, 2026-12-06)
 
 A client machine's operation is `txnwork.Call` on the wire input `x` with the slot's update (`slotUpd`).
-For a writing transaction with a keep-lease put (`txnKeepW`: Gen's IgnoreLease puts in a transaction,
-which `txnPlain` does not admit), `txn.Commit.spec`'s update (`txnUpd`) has no arm, so `Call` cannot be
-given one; the same case is `Apply`'s `txnKeepWrite_pending` (txnwork's `ApplySteps.lean`). Until P5 is
-decided (kvscw `srv-status.md` "## p5", `post-p5b.md`), `Node.wp_proofT` takes that call's triple as a
-law, `nodeKeepWrite_pending.law`: the operation's triple (`opMaybe`'s) at such an input. Nothing proves it
-yet, so `Node`'s linked result waits on P5 (`Link.lean` is not regenerated).
+For a writing transaction with a keep-lease put that `txn.Commit.spec`'s update did not admit (`txnKeepW`),
+`Call` could not be given an update, so `Node.wp_proofT` takes that call's triple as a law,
+`nodeKeepWrite_pending.law`. Since P5 (kvscw-p5d, 2026-12-06) `txn.Commit.spec` admits keep-lease puts
+(`txn.txnPlainK`) and `txnKeepW` is empty for a generated input (`etcd_txnlin.not_txnKeepW`): `Link.lean`'s
+`nodeKeepWrite_pending_law_holds` proves the law vacuously.
 
 Defs tier (no proof of a function).
 -/
