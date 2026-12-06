@@ -20560,6 +20560,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
 - **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
   lead's 7442943734 and the coordinator's B brief.
+- **As built (2026-12-06, after S9 landed with `i84ii-errmap`, `lean` `9d1c28270d`).** `unaryNR.law` is not discharged
+  by a linking lemma over `newUnaryInterceptor.spec`. It is dropped. `v3rpc.Server.spec`'s post already gives
+  `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk` (S9; `ServeAt.lean` binds it as `#HiuNR`).
+  - `etcdstart.grpcUpMAt` gains that conjunct after `srvInterceptorOk iu …`.
+  - `ServeAt.lean` frames it there, and `servesOff_law_holds` takes it from `grpcUpMAt` (formerly from
+    `unaryNR.law` at the chain's identity).
+  - `Serve_dist.unaryNR.law` is deleted. It leaves `servesOff.law`, `wp_proofOff` and `specOff_of_kvNR`.
+  - Polarity: `grpcUpMAt` is only `Serve.specAt`'s ghost-step input (the proof gives it, `servesOff.law` consumes it). No
+    axiom names it or `unaryNR.law`. `servesOff.law` gains a premise conjunct and loses a hypothesis, and stays proved.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and

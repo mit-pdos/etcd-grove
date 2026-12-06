@@ -16,7 +16,15 @@ What P4's boot does before it calls `NewServer` by the crash-aware law (`NewServ
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.S5Interim
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLessor
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeep
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnK
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDist
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KeepSlotRows
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.raft.v3.InvNodeRule
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 
