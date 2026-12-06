@@ -237,6 +237,57 @@ instance ConvNames.countable : Pos.Countable ConvNames :=
 /-- The checker's bytes after which the server may claim the slot: a whole first frame. -/
 def convReady (W : List w8) : Prop := ∃ b, frame b <+: W
 
+/-! ## Frames (pure) -/
+
+section framesP
+
+theorem frames_append (a b : List (List w8)) : frames (a ++ b) = frames a ++ frames b := by
+  simp [frames]
+
+theorem frames_snoc (a : List (List w8)) (b : List w8) : frames (a ++ [b]) = frames a ++ frame b := by
+  simp [frames]
+
+theorem frame_length' (b : List w8) : (frame b).length = 8 + b.length :=
+  github_com.mit_pdos.etcd_grove.examples.lib.remote.frame_length b
+
+/-- A whole frame at the start of a frame followed by more bytes is that frame (bodies shorter than
+`2 ^ 63`: the header determines the body's length). -/
+theorem frame_prefix_app {p p' t : List w8} (hp : p.length < 2 ^ 63) (hp' : p'.length < 2 ^ 63)
+    (h : frame p <+: frame p' ++ t) : p = p' := by
+  obtain ⟨u, hu⟩ := h
+  simp only [frame, github_com.mit_pdos.etcd_grove.examples.lib.remote.frame, List.append_assoc] at hu
+  obtain ⟨h1, h2⟩ := List.append_inj hu (by simp [u64Le_length])
+  have hl : p.length = p'.length :=
+    github_com.mit_pdos.etcd_grove.examples.lib.remote.W64_natCast_inj (by omega) (by omega) (u64Le_inj h1)
+  exact (List.append_inj h2 hl).1
+
+/-- **The answer after `A`**: a whole frame `bd` read after the frames of the answers `A`, within the
+frames of the answers `A'` (comparable with `A`, each body shorter than `2 ^ 63`), is the frame of
+`A'`'s next answer. -/
+theorem ans_parse {A A' : List Ans} {bd : List w8} (hcmp : A <+: A' ∨ A' <+: A)
+    (hbd : bd.length < 2 ^ 63) (hb : ∀ x ∈ A', (encAns x).length < 2 ^ 63)
+    (h : frames (A.map encAns) ++ frame bd <+: frames (A'.map encAns)) :
+    ∃ x, A'[A.length]? = some x ∧ bd = encAns x ∧ A ++ [x] <+: A' := by
+  rcases hcmp with ⟨rest, rfl⟩ | hle
+  · rw [List.map_append, frames_append, List.prefix_append_right_inj] at h
+    cases rest with
+    | nil =>
+      have := h.length_le
+      simp [frames, frame_length'] at this
+    | cons y r =>
+      refine ⟨y, by simp, ?_, ⟨r, by simp⟩⟩
+      have h' : frame bd <+: frame (encAns y) ++ frames (r.map encAns) := by
+        simpa [frames] using h
+      exact frame_prefix_app hbd (hb y (by simp)) h'
+  · exfalso
+    obtain ⟨rest, rfl⟩ := hle
+    have h1 := h.length_le
+    rw [List.map_append, frames_append] at h1
+    simp only [List.length_append, frame_length'] at h1
+    omega
+
+end framesP
+
 /-! ## The protocols -/
 
 section defs
@@ -298,10 +349,12 @@ def ansOk (k : ConvNames) (i : Nat) (a : Ans) : IProp GF :=
   iprop(∃ (rs : List Req) (r : Req), monoListLbOwn k.reqs rs ∗ ⌜rs[i]? = some r⌝ ∗
     □ ansFor k rs i r a)
 
-/-- **What the server writes on `cn`**: the frames of its conversation's answers. -/
+/-- **What the server writes on `cn`**: the frames of its conversation's answers (each body shorter
+than `2^63`: a Go slice's, so that a frame's header determines its body). -/
 def ansP : Proto GF := fun cn W =>
   iprop(∃ (γs : SlotNames) (k : ConvNames) (ans : List Ans), depSlotOf (Gg := hG.goose_globalGS) cn γs k ∗
-    monoListLbOwn k.anss ans ∗ ⌜W = frames (ans.map encAns)⌝ ∗ [∗list] i ↦ a ∈ ans, ansOk k i a)
+    monoListLbOwn k.anss ans ∗ ⌜W = frames (ans.map encAns) ∧ ∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝ ∗
+    [∗list] i ↦ a ∈ ans, ansOk k i a)
 
 /-- **The server's address `a` speaks the conversation protocol** (persistent), with the slots'
 invariant. -/

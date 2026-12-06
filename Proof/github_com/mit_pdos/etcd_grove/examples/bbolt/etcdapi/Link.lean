@@ -8,7 +8,7 @@ hand.
 
 Generated with `--skip-unproved`: not linked yet (no proof file, or reaching such a function):
 `etcdapi_audit`, `etcdapi_client`, `etcdapi_defrag`, `etcdapi_oneShot`, `etcdapi_randomOneShot`,
-`etcdapi_roundTrip`, `etcdapi_session`.
+`etcdapi_session`.
 -/
 module
 
@@ -47,6 +47,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.random
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rangeOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.readFull
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.recv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.roundTrip
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.runTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameDump
@@ -282,6 +283,10 @@ theorem wp_recv :
 theorem wp_send :
     EtcdGrove.bbolt_etcdapi.send.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.send.wp_proof enc.wp_u64 _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetWriteDeadline.wp_proof _root_.Perennial.net.Conn.Write.wp_proof
+
+theorem wp_roundTrip :
+    EtcdGrove.bbolt_etcdapi.roundTrip.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.roundTrip.wp_proof wp_send wp_recv
 
 theorem wp_stateOf :
     EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
