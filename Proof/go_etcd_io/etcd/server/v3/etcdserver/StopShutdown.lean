@@ -515,7 +515,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hat with ⟨-, -, Hki⟩
   ihave #Hkis := srvKVInvsM_true C.s B.E C.γr $$ Hki
   iunfold srvKVInvs at Hkis
-  icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, #Hks, -⟩
+  icases Hkis with ⟨#Hkvi, -, #Hrl, #Htie, #Hks, %Hwit, %hNx, -⟩
+  haveI : ∀ l, Persistent (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
+  haveI : ∀ l, Timeless (B.E.Nx l) := by rw [hNx]; intro l; unfold kvNxOn; infer_instance
+  haveI : ∀ c, Persistent (B.E.Cp c) := by rw [Hwit.2]; intro c; unfold kvCpOk; infer_instance
+  haveI : ∀ c, Timeless (B.E.Cp c) := by rw [Hwit.2]; intro c; unfold kvCpOk; infer_instance
   -- (keepfix (c)) a committed entry's term is not 0 (the stop commit's hook keeps `metaTMR`)
   ihave #Htp := srvRaftLogInv_termPos hTP _ $$ Hrl
   -- the lessor's stop right and the auth store's invariant at the server's field (the slot's)
@@ -605,10 +609,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     simp only [authOpenM]
     iframe Hhalf HoAuth
   icombine Hstla Hsf gives %Hstl
-  obtain rfl : stl' = stl := by
+  obtain rfl : stl = stl' := by
     have h := Hstl
     simp only [auth.authIface, interface.mkOk, GoInterface.ok.injEq] at h
-    first | exact h.symm | (simp at h; exact h.symm) | (cases h; rfl) | exact (to_val_inj h).symm
+    injection h with _ h2
+    exact GoGlobalContext.intoVal_inj_loc h2
   -- the census (gap 4): the slot's reader tokens with the compactor's, the caller's, the apply
   -- thread's, every one of the store's
   iunfold srvRunFieldsAt at Hrf
