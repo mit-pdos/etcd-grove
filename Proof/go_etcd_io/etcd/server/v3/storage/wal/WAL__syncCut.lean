@@ -237,8 +237,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
       iexists rd, lo, lk; iframe Hf Hfd Hlkt
 
 
-/-- **The core of `w.sync()` with no I/O error** (`wp_core`'s success arm, always; the pending bytes end
-at most at `maxBytes`). -/
+/-- **The core of `w.sync()` with no I/O error** (`wp_core`'s success arm, always). -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
     (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
@@ -253,8 +252,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
     (lg e lt f : Loc) (locks : GoSlice) (lfs : List Loc) (fd : w64) (name : GoString)
     (hrest : h.rest = 0) (hsplit : WalHS.Split Mr h) (hoff : h.o0 + h.out.length ≤ h.sz)
     (hsz : h.sz ≤ 0xffffffff000) (Hen : e ≠ null) (Hlt : lfs.getLast? = some lt)
-    (hpend : h.pend = [])
-    (hroom : h.o0 + h.out.length + h.pend.length ≤ maxBytes) :
+    (hpend : h.pend = []) :
     {{ WalFs.walAreaOk walCodec Mr R jr r ∗
         structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"lg" w ↦ lg ∗ zapLoggerOk lg ∗
         structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"unsafeNoSync" w ↦ false ∗
@@ -389,7 +387,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
     (wp_Duration : zap.Duration.spec (GF := GF) (hG := hG))
     (wp_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (Sio := Sio) (W := W) P Mr := by
-  intro R jr r w dir h hrest hszw hpend hroom
+  intro R jr r w dir h hrest hszw hpend _hsatM
   have hc : cutSynced h =
       { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) } := by
     unfold cutSynced; rw [hszw, Nat.max_eq_right (by omega)]
@@ -402,7 +400,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
   by_cases hcov : walCov Sio
   · wp_apply (go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE hcov Mr wp_tail wp_flush wp_Fd
         wp_Now wp_Since wp_Seconds_ptr wp_Duration wp_Warn R jr r w dir h lg e lt f locks lfs fd name hrest
-        hsplit hoff hsz Hen Hlt hpend (hroom hcov)) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
+        hsplit hoff hsz Hen Hlt hpend) $$ [Hlg Hns He Henc Htw Hlocks Hls Hopen] as %err Hr
     · iframe; iframe #
     iapply HΦ
     icases Hr with ⟨%H0, Hlg, Hns, He, Henc, Htw, Hlocks, Hls, Hopen, #HS, %hbx⟩

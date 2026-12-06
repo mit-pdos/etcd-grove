@@ -58,7 +58,7 @@ reflection's (nothing). -/
 @[reducible] def kvraftExtsCrashInterpS (SQ : Fs.StepAssumption) (Q : Fs.OsState → Fs.OsState → Prop) :
     letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp; GooseCrashInterp :=
   letI := kvraftExtsWithS SQ Q; letI := kvraftExtsInterp
-  ⟨(Net.net_crash_interp, Fs.fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)⟩
+  ⟨(Net.net_crash_interp, Fs.fs_crash_interpS (Fs.fsSemWithS SQ Q) Q (fun _ _ h => h), reflect_crash_interp, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The programs have the net extension, with the restricted semantics (by computation). -/

@@ -4,9 +4,9 @@
 
 `Save`'s, `SaveSnapshot`'s and `Close`'s one spec each (over the shared handle, parameterised by `Sio`) call callees
 whose families the link leaves for the queued cleanup: `saveEntry`, `saveState`, `sync` (and its `specC`), the encode on the tail (`encode.specTail`) each have a
-`spec` (any I/O error) and a `specNoErr` (when `Sio` covers every inode, with a room premise). The lemmas
+`spec` (any I/O error) and a `specNoErr` (when `Sio` covers every inode, over steps satisfying `NoFileMax Sio`). The lemmas
 below are not specs: each derives, from a callee's two specs, the triple its caller uses at a call, the
-room premise and bound only when `walCov Sio`, the error only when not (`WAL__Sync.lean` chooses inline).
+`NoFileMax` premise only when `walCov Sio`, the error only when not (`WAL__Sync.lean` chooses inline).
 They go when the cleanup collapses those families.
 -/
 module
@@ -49,7 +49,7 @@ theorem walCov_saveEntry (P : WalPbIn GF) (Mr : WalMarshal)
     (h4 : h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat e.Index') (uint.nat h.snapi))
     (h5 : ((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
       (fun x => (x.typ, x.data)) = some (entryType, Mr.encEntry e))
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length + ((Mr.encEntry e).length + 64) ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ P.entIn l e }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"saveEntry")) (Val #l))
   {{ (err : GoInterface), RET #err;
@@ -62,7 +62,7 @@ theorem walCov_saveEntry (P : WalPbIn GF) (Mr : WalMarshal)
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r w dir h l e h1 h2 h3 h4 h5 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r w dir h l e h1 h2 h3 h4 h5 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%herr, %out', %pend', %sz', Hh, %hl⟩
     iapply HΦ
@@ -96,7 +96,7 @@ theorem walCov_saveState (P : WalPbIn GF) (Mr : WalMarshal)
       ((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
         (fun x => (x.typ, x.data)) = some (stateType, Mr.encState hs) ∧
       (h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat h.enti) (uint.nat h.snapi)))
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length + ((Mr.encState hs).length + 64) ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ P.hsIn hp hs ∗ ⌜hp ≠ null⌝ }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"saveState")) (Val #hp))
   {{ (err : GoInterface), RET #err;
@@ -109,7 +109,7 @@ theorem walCov_saveState (P : WalPbIn GF) (Mr : WalMarshal)
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r w dir h hp hs h1 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r w dir h hp hs h1 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%herr, Hres⟩
     iapply HΦ
@@ -143,7 +143,7 @@ theorem walCov_encodeState (P : WalPbIn GF) (Mr : WalMarshal)
     (h2 : ((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
         (fun x => (x.typ, x.data)) = some (stateType, Mr.encState hs))
     (h3 : h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat h.enti) (uint.nat h.snapi))
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length + ((Mr.encState hs).length + 64) ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ walStIn P Mr hp hs ∗ ⌜hp ≠ null⌝ }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"encodeState")) (Val #hp))
   {{ (err : GoInterface), RET #err;
@@ -155,7 +155,7 @@ theorem walCov_encodeState (P : WalPbIn GF) (Mr : WalMarshal)
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r w dir h hp hs h1 h2 h3 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r w dir h hp hs h1 h2 h3 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%herr, %out', %pend', %sz', Hh, %hl⟩
     iapply HΦ
@@ -182,7 +182,7 @@ theorem walCov_sync (P : WalPbIn GF) (Mr : WalMarshal)
     (wp : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr)
     (wpNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr)
     (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (h : WalHS) (h1 : h.rest = 0)
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;
@@ -192,7 +192,7 @@ theorem walCov_sync (P : WalPbIn GF) (Mr : WalMarshal)
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r w dir h h1 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r w dir h h1 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%herr, Hh, #Hs⟩
     iapply HΦ
@@ -216,7 +216,7 @@ theorem walCov_syncC (P : WalPbIn GF) (Mr : WalMarshal)
     (wpNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCNoErr (Sio := Sio) (W := W) P Mr)
     (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (j : Ino) (h : WalHS)
     (nmd : Loc → Roots → Qp → IProp GF) (nf : Option GoString) (h1 : h.rest = 0)
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleC P Mr w dir j h TailMetaW nmd nf }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;
@@ -227,7 +227,7 @@ theorem walCov_syncC (P : WalPbIn GF) (Mr : WalMarshal)
       ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r w dir j h nmd nf h1 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r w dir j h nmd nf h1 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%herr, Hh, #Hs⟩
     iapply HΦ
@@ -255,7 +255,7 @@ theorem walCov_encodeTail (Mr : WalMarshal)
     (h1 : recSize (recOf ⟨t, hash.crc32.crc32c c d, d⟩) < 2 ^ 47)
     (h2 : out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) <+: (tailStream Mr H md cuts).drop o0)
     (h3 : o0 + out.length ≤ sz) (h4 : sz ≤ 0xffffffff000)
-    (hroom : walCov Sio → o0 + (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)).length ≤ maxBytes) :
+    (hsatM : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) :
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ encEnv ∗ ownEncoder e (wal.fileWi f) c pend ∗
       walTailW (W := W) f fd name dir γ i H md cuts o0 sz out TailMetaW ∗ encRecIn rp t d }}
     (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.encoder.ty @!!
@@ -270,7 +270,7 @@ theorem walCov_encodeTail (Mr : WalMarshal)
          ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝) }} := by
   iintro %Φ Hpre HΦ
   by_cases hc : walCov Sio
-  · iapply (wpNE hc R jr r e f fd name dir γ i H md cuts o0 sz out pend c rp t d h1 h2 h3 h4 (hroom hc)) $$ Hpre
+  · iapply (wpNE hc R jr r e f fd name dir γ i H md cuts o0 sz out pend c rp t d h1 h2 h3 h4 (hsatM hc)) $$ Hpre
     inext
     iintro %err ⟨%pend', He, Hrec, %out', %sz', %hp, Htw⟩
     iapply HΦ
@@ -292,12 +292,6 @@ theorem walCov_encodeTail (Mr : WalMarshal)
 
 /-! ### The tail's offset test, shared by `Save` and `SaveSnapshot` (both cut once the tail passes
 `SegmentSizeBytes`) -/
-
-/-- A small stream leaves the fresh room. -/
-theorem save_room_small (a b c : Nat) (h : a + b + c ≤ 2 ^ 43) : a + b + c + walFreshRoom ≤ maxBytes := by
-  unfold walFreshRoom
-  have : (2 : Nat) ^ 43 ≤ maxBytes := by decide
-  omega
 
 /-- An offset below ext4's maximum, as a signed word (`cut`'s `cut_off_toInt`). -/
 theorem save_off_toInt (a b : Nat) (h : a + b ≤ 0xffffffff000) :

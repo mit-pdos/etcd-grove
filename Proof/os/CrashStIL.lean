@@ -386,6 +386,24 @@ theorem wp_post_condS {s : Stuckness} {E : CoPset} {o : String} {v : val} (P : P
     iintro %r H
     iapply H; ipureintro; exact fun h => absurd h hP
 
+/-- **Reading the state at a step through `CsAcc`** (`wp_ext_postS`'s accessor): the invariant opened
+at `⊤`, `R` (a part of the state's resources, `hR`) lent, the invariant closed with the state unchanged. -/
+theorem csAcc_peek (N : Namespace) (I : IProp GF) [Persistent I] (Tok : CSt → IProp GF)
+    (Ok : CSt → Prop) (p : Ino) (hacc : CsAcc (L := L) N I Tok Ok p) (st : CSt) (R B : IProp GF)
+    (hR : invResS (L := L) (some (p, st)) ⊣⊢ R ∗ B) :
+    ⊢ (I ∗ Tok st) -∗ (notCrashed (GF := GF) -∗ |={⊤, (⊤ : CoPset) \ ↑N}=> notCrashed (GF := GF) ∗ R ∗
+      (R ={(⊤ : CoPset) \ ↑N, ⊤}=∗ I ∗ Tok st)) := by
+  iintro ⟨#HI, HT⟩ Hnc
+  imod hacc ⊤ st (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ HI HT with ⟨Hr, %Hok, Hclose⟩
+  icases hR.1 $$ Hr with ⟨HR, HB⟩
+  imodintro
+  iframe Hnc HR
+  iintro HR
+  imod Hclose $$ %st %Hok [HR HB] with HT
+  · iapply hR.2; iframe
+  imodintro
+  iframe HI HT
+
 /-- A write inside the file takes the bytes of its range. -/
 theorem cfRange_in (m : OsMeta) (bs : List ByteG) (off n : Nat) (h : off + n ≤ m.size) :
     cfRange m bs off n = (bs.drop off).take n := by
@@ -478,27 +496,36 @@ theorem wp_osPWriteFinish_L (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n 
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) {{ Φ }} := by
   iintro #Hos #Hinv Hv HΦ
   have hgap : off ≤ m.size := by omega
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply (wp_post_condS FsNoErr iprop(I ∗ Tok ⟨m, bs, 0, 0, .write t off data n⟩)
+    (fun r => ∃ r0, r = PairV r0 (#(0 : w64))) _ (fun hno => by
+      obtain ⟨Sio, hi, h1, -, -⟩ := hno
+      haveI := h1
+      iintro HW Hwp
+      iapply wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) _ _
+        (pwTok_inflight t p off data m (cfRange m bs off data.length) n) _
+        stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
+          h st g e' h' st' g' ⟨hc, hk⟩ hs) _ (wp_stallLoop _) _ _ $$ [HW] Hwp
+      iapply csAcc_peek N I Tok Ok p hacc ⟨m, bs, 0, 0, .write t off data n⟩
+        (pwTok (L := L) t p off data m (cfRange m bs off data.length) n)
+        (invBytes (L := L) p ⟨m, bs, 0, 0, .write t off data n⟩) .rfl $$ HW)) $$ [Hv]
+  · iframe Hinv Hv
+  iintro ⟨-, Hv⟩
+  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   dsimp only [invResS, metaRes]
   icases Hr with ⟨Ht, Hb2⟩
   have hlo : cfLo m off = off := Nat.min_eq_left hgap
   imodintro
-  iapply (wp_post_condS FsNoErr (pwTok (L := L) t p off data m (cfRange m bs off data.length) n)
-    (fun r => ∃ r0, r = PairV r0 (#(0 : w64))) _ (fun hno => by
-      obtain ⟨Sio, hi, h1, -, -⟩ := hno
-      haveI := h1
-      exact wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) _ _
-        (pwTok_inflight t p off data m _ n) _
-        (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
-          h st g e' h' st' g' ⟨hc, hk⟩ hs) _)) $$ Ht
-  iintro Ht
-  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos Ht
-  iintro %k %e %zs %hke %hzt %- Hm Hrg Hc %hne
-  have hfe : e ≠ 0 → ¬ FsNoErr := fun he hno => by
-    obtain ⟨r0, hr⟩ := hne hno
-    exact he (go.intoVal_inj (val.PairV.inj hr).2)
+  iframe Hnc Ht
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, 0, 0, .write t off data n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · dsimp only [invResS, metaRes]; iframe
+    imodintro; itrivial
+  iintro %k %e %zs %hke %hzt %- Hm Hrg Hc
   have hk := hke.1
   have hps : pwSize m.size off k = m.size := by unfold pwSize; split <;> omega
   have hz : zs = [] := List.eq_nil_of_length_eq_zero (by rw [hke.2.2.1, hps]; omega)
@@ -536,6 +563,10 @@ theorem wp_osPWriteFinish_L (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n 
     with Hv
   · dsimp only; iframe
   imodintro
+  iintro %hne
+  have hfe : e ≠ 0 → ¬ FsNoErr := fun he hno => by
+    obtain ⟨r0, hr⟩ := hne hno
+    exact he (go.intoVal_inj (val.PairV.inj hr).2)
   have hP : k ≤ data.length ∧ ((k = data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
       ZsOk m [] ∧ pwSize m.size off k = m.size ∧ (e ≠ 0 → ¬ FsNoErr) := ⟨hk, hke.2.1, hzt, hps, hfe⟩
   iapply HΦ $$ %k %e %hP [Hv Hm1] Hr1 Hc
@@ -620,25 +651,42 @@ theorem wp_osFtruncateFinish_L (t : Nat) (p : Ino) (sz n : Nat) (N : Namespace)
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) {{ Φ }} := by
   iintro #Hos #Hinv Hv HΦ
   have hmin : min m.size sz = m.size := Nat.min_eq_left hgrow
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply (wp_post_condS FsNoErr iprop(I ∗ Tok ⟨m, bs, 0, 0, .trunc t sz n⟩) (· = #(0 : w64)) _ (fun hno => by
+      obtain ⟨Sio, hi, h1, -, -⟩ := hno
+      haveI := h1
+      iintro HW Hwp
+      iapply wp_ext_postS "FtruncateFinish" (osTokV t) (by simp [val.isPanic]) _ _
+        (rsTok_inflight true t p sz m [] n) _
+        stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c sz
+          h st g e' h' st' g' ⟨hc, by simpa [rsKind] using hk, htc ▸ hmax⟩ hs) _ (wp_stallLoop _) _ _
+        $$ [HW] Hwp
+      iapply csAcc_peek N I Tok Ok p hacc ⟨m, bs, 0, 0, .trunc t sz n⟩
+        (rsTok (L := L) true t p sz m [] n) (invBytes (L := L) p ⟨m, bs, 0, 0, .trunc t sz n⟩) .rfl
+        $$ HW)) $$ [Hv]
+  · iframe Hinv Hv
+  iintro ⟨-, Hv⟩
+  iapply wp_osFtruncateFinishK false t p sz m [] n (fun h => by cases h) hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   icases (show invResS (L := L) (some (p, ⟨m, bs, 0, 0, .trunc t sz n⟩)) ⊢ rsTok (L := L) true t p sz m [] n ∗
     invBytes (L := L) p ⟨m, bs, 0, 0, .trunc t sz n⟩ from .rfl) $$ Hr with ⟨Ht, Hb2⟩
+  imodintro
+  iframe Hnc Ht
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, 0, 0, .trunc t sz n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · iapply (show rsTok (L := L) true t p sz m [] n ∗ invBytes (L := L) p ⟨m, bs, 0, 0, .trunc t sz n⟩ ⊢
+        invResS (L := L) (some (p, ⟨m, bs, 0, 0, .trunc t sz n⟩)) from .rfl)
+      iframe
+    imodintro; itrivial
   icases (invBytes_whole p ⟨m, bs, 0, 0, .trunc t sz n⟩ (taken_trunc _ t sz n rfl)
     (Nat.le_refl _)).1 $$ Hb2 with Hb2
-  imodintro
-  iapply (wp_post_condS FsNoErr (rsTok (L := L) true t p sz m [] n) (· = #(0 : w64)) _ (fun hno => by
-      obtain ⟨Sio, hi, h1, -, -⟩ := hno
-      haveI := h1
-      exact wp_ext_postS "FtruncateFinish" (osTokV t) (by simp [val.isPanic]) _ _
-        (rsTok_inflight true t p sz m [] n) _
-        (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c sz
-          h st g e' h' st' g' ⟨hc, by simpa [rsKind] using hk, htc ▸ hmax⟩ hs) _)) $$ Ht
-  iintro Ht
-  iapply wp_osFtruncateFinish t p sz m [] n hN $$ Hos Ht
-  iintro %e Hres %hne
-  have hfe : e ≠ 0 → ¬ FsNoErr := fun he hno => he (go.intoVal_inj (hne hno))
+  rw [rsDoneK_false, rsUndoneK_false]
+  iintro %e Hres
+  have hfe : ∀ hne : FsNoErr → #e = #(0 : w64), e ≠ 0 → ¬ FsNoErr :=
+    fun hne he hno => he (go.intoVal_inj (hne hno))
   have hG : ∀ (Q : IProp GF), (csGrownL (L := L) Tok p m bs sz n -∗ Q) ⊢
       osBytes (L := L) p 0 (DFrac.own (1 : Qp).half) bs -∗
       rsDone (L := L) true p sz sz m n -∗
@@ -673,9 +721,9 @@ theorem wp_osFtruncateFinish_L (t : Nat) (p : Ino) (sz n : Nat) (N : Namespace)
   unfold rsUndone
   icases Hres with (⟨%he, Hg⟩ | ⟨%he, (Hg | ⟨Hm, -, Hc⟩)⟩)
   · iapply (hG _) $$ [HΦ] Hb2 Hg Hclose
-    iintro H; iapply HΦ $$ %e %hfe; ileft; iframe; ipureintro; exact he
+    iintro H %hne; iapply HΦ $$ %e %(hfe hne); ileft; iframe; ipureintro; exact he
   · iapply (hG _) $$ [HΦ] Hb2 Hg Hclose
-    iintro H; iapply HΦ $$ %e %hfe; iright; isplitr; · ipureintro; exact he
+    iintro H %hne; iapply HΦ $$ %e %(hfe hne); iright; isplitr; · ipureintro; exact he
     ileft; iexact H
   · icases (osMeta_halves _ _).1 $$ Hm with ⟨Hm1, Hm2⟩
     imod Hclose $$ %(⟨m.announce (min m.size sz) (rsHi true m.size sz) sz, bs, 0, 0, .idle⟩ : CSt)
@@ -683,7 +731,8 @@ theorem wp_osFtruncateFinish_L (t : Nat) (p : Ino) (sz n : Nat) (N : Namespace)
     · iapply (invResS_idle _ _ rfl).2; iframe Hm2
       iapply (invBytes_whole p _ (taken_idle _ rfl) (Nat.le_refl _)).2; iexact Hb2
     imodintro
-    iapply HΦ $$ %e %hfe; iright; isplitr; · ipureintro; exact he
+    iintro %hne
+    iapply HΦ $$ %e %(hfe hne); iright; isplitr; · ipureintro; exact he
     iright
     ihave Hc := (show mcells (L := L) m.maps (min m.size sz) (rsHi true m.size sz)
         (rsOld m.size (min m.size sz) []) ⊢
