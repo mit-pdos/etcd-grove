@@ -66,7 +66,7 @@ abbrev NewServer.specOne : Prop :=
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg on ∗
           MemberDir.netUp γn srv id τ ∗
-          MemberDir.srvLeaseRun on srv E m γ.vs D' ∗
+          MemberDir.srvLeaseRun on srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
           srvDirRun κ γ id cfg.DataDir' γrn) }}
 

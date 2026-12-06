@@ -285,6 +285,12 @@ def startKV (on : Bool) (kv : KVNames) : List EntryModel → apply.ApplyKV
   | [] => bootKVOf on
   | A' => restartKV kv A'
 
+/-- A restart at an empty applied log is at the first start's KV state, under `kvMember`'s facts ("M2 decisions",
+`startKV`): what `startKV`'s `[]` case gives the image cases (auth off, `srvModeOk`). -/
+theorem restartKV_nil (kv : KVNames) (hlog : kv.log0 = [[], []])
+    (hch : kv.ch0 = apply.alarmChain false false false) : restartKV kv [] = bootKVOf false := by
+  simp [restartKV, crevOf, kvCrevOf, kvModel_nil, hlog, hch, bootKVOf]
+
 /-- **The built part at the start point** (§1.2's `srvBuiltS`: `isServerBuiltC`'s form, `srvBuiltRC`, at the auth
 component of `on`, the loop's WAL token `LW`). -/
 def srvBuiltS (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
@@ -311,13 +317,17 @@ def netUp (γn : NetNames GF) (srv : Loc) (id : w64) (τ : SrvTr GF) : IProp GF 
     ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ))
 
 /-- **The lease subsystem after the call** (§1.2's `srvLeaseRun`: `specR`'s form at the mode `on`, its lessor's
-history from the `lease` bucket of the start point's data `D'`; at a first start `D' = ∅`), and `leaseTTLRowR`. -/
+history from the `lease` bucket of the start point's data `D'`; at a first start `D' = ∅`), and, at a first start
+only, `leaseTTLRowR` ("M2 decisions" (a): its `nodeStartedFresh` is `StartNode`'s; a restarted node is `RestartNode`'s,
+and `specR`'s post never had the row). -/
 def srvLeaseRun (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
-    (D' : backend.Data) : IProp GF :=
+    (ds : DirState) (D' : backend.Data) : IProp GF :=
   iprop((∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧ ls.length = recs.length⌝ ∗
       lease.srvInvAt on srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
-    leaseTTLRowR srv vs)
+    match ds with
+    | .fresh _ => leaseTTLRowR srv vs
+    | _ => True)
 
 end MemberDir
 
