@@ -25,11 +25,13 @@ Unit 1 (2026-10-12): every function of `key.go` but `kvServer.RangeStream` and
 Unit 3a (2026-10-12): the server's contract discharged for `Put` and `DeleteRange`
 (`ServerKV.lean`: `srvKVAns`; since stage 4 `ServerKVOn.lean`'s `raftKV_of_serverM`, from the linked
 `EtcdServer.Put`/`DeleteRange`):
-* **`put_end_to_end`**, **`deleteRange_end_to_end`**: the gRPC handler's `(resp, nil)` is the
+* **`put_end_to_endM`**, **`deleteRange_end_to_endM`**: the gRPC handler's `(resp, nil)` is the
   apply thread's application of the request at the log the entry met (`putAppliedOk`/
   `deleteAppliedOk`: `applyStep … (.dispatched (.applied l false) skip)`, the outcome's answer,
   `kvLogLb` and the witness `E.Nx` of the log after) with the header filled (`hdrFilled`, `hdrRevOut`); an error is the
-  apply's or the proposal's (`putErrOk`/`deleteErrOk`). Premises: `isServerReq` (the raft contract,
+  apply's or the proposal's (`putErrOk`/`deleteErrOk`). (No-mode N3 m5a, 2026-12-06: the off-view
+  `put/deleteRange/range/txn_end_to_end` and `raftKV_server` are deleted; their `M` twins at the
+  deployment's auth setting `ρ.kv.au` remain.) Premises: `isServerReqM` (the raft contract,
   the wait registry, the ids, the auth store's request side), the `*kvServer` (`kvServerAt`), and
   the read side's conjuncts of `raftKV` (unit 3b's).
 * **`put_end_to_end_model`**, **`deleteRange_end_to_end_model`** (pure): through the
@@ -161,8 +163,8 @@ results; the auth component's stage 4). -/
 theorem raftKV_serverM [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
-        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
-      raftKV s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) :=
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ⊢
+      raftKV s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) :=
   raftKV_of_serverM EtcdServer.wp_Put EtcdServer.wp_DeleteRange EtcdServer.wp_Range
     EtcdServer.wp_Txn EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
@@ -170,252 +172,30 @@ theorem raftKV_serverM [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : R
     membership.RaftCluster.wp_ID EtcdServer.wp_MemberID EtcdServer.wp_Term EtcdServer.wp_Leader
     s E ρ γr wl c F d na tok
 
-/-- **The server's contract, discharged** (`raftKV_serverM` with auth off, then the bridge
-`raftKV_srvKVAnsM_false`: the off server's answers are the merged ones with the gated rows dropped). -/
-theorem raftKV_server [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (F : mvcc.Log) (d : v3rpc.KVDep GF) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ⊢
-      raftKV s (srvKVAns s E ρ γr wl c F d) := by
-  iintro ⟨#Hp, #Hq, #Hd⟩
-  ihave %hon := isServerReq_authOn s E ρ $$ Hq
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
-  ihave #HM := raftKV_serverM s E ρ γr wl c F d 0 none $$ []
-  · rw [hon, isServerReqM_false, isServerReadM_false]
-    iframe #
-    ipureintro; rw [hM]; simp
-  rw [hon]
-  iapply raftKV_srvKVAnsM_false $$ HM
-
-/-- **`put_end_to_end`** (see the section header). -/
-theorem put_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
-    (cid mid n : w64) (ctx : GoInterface) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txn.putRequestIs r o ∗ kvDepOwn ρ γr d ∗
-        ⌜kvDepPre d (.put o)⌝ ∗
-        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.put o)⌝ }}
-      (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Put")) (Val #ctx))
-        (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        match putCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d
-        | none =>
-          (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
-              structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
-              hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
-              putAppliedOk s E ρ.rd F o (opDepQ d) resp rv) ∨
-          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin, %Hwl⟩ HΦ
-  ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
-  · iframe #
-  ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Put p s (srvKVAns s E ρ γr wl c F d) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, Hwl⟩
-  inext
-  iintro %resp %err ⟨Hpost, -⟩
-  iapply HΦ
-  cases hc : putCheck o with
-  | some e =>
-    simp only [hc, srvKVAns]
-    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -⟩
-    iframe
-  | none =>
-    simp only [hc, kvOut, srvKVAns]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
-    · ileft; iexact Hok
-    iright
-    isplitr
-    · ipureintro; exact Herr
-    iexists e
-    iexact HA
-
-/-- **`deleteRange_end_to_end`** (as `put_end_to_end`, for `DeleteRange`: the answer's request is
-the one the proposed data decode to, `deleteAppliedOk`). -/
-theorem deleteRange_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
-    (c : w64) (cid mid n : w64) (ctx : GoInterface) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txn.deleteRangeRequestIs r o ∗
-        kvDepOwn ρ γr d ∗ ⌜kvDepPre d (.deleteRange o)⌝ ∗
-        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange o)⌝ }}
-      (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
-        (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        match deleteCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d
-        | none =>
-          (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
-              structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
-              srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv) ∨
-          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin, %Hwl⟩ HΦ
-  ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
-  · iframe #
-  ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_DeleteRange p s (srvKVAns s E ρ γr wl c F d) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, Hwl⟩
-  inext
-  iintro %resp %err ⟨Hpost, -⟩
-  iapply HΦ
-  cases hc : deleteCheck o with
-  | some e =>
-    simp only [hc, srvKVAns]
-    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -⟩
-    iframe
-  | none =>
-    simp only [hc, kvOut, srvKVAns]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
-    · ileft; iexact Hok
-    iright
-    isplitr
-    · ipureintro; exact Herr
-    iexists e
-    iexact HA
-
-/-- **`range_end_to_end`**: the gRPC `Range`'s `(resp, nil)` is the txn package's range at a
-certified log of at least two revisions (`rangeAnsOk`: `rangeResult` of the server's selection
-at the revision read, the header's revision the log's last), read after the read index unless
-serializable (`readLogOk γr c log`: the applied index reached the committed index `c` the caller
-knew of, and `log` extends the log applied through an index at least `c`; unit 4b), the header
-filled; the id credit and the reader slot back. -/
-theorem range_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
-    (c : w64) (cid mid n : w64) (ctx : GoInterface) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txn.rangeRequestIs r o ∗
-        kvDepOwn ρ γr d ∗ ⌜kvDepPre d (.range o)⌝ ∗
-        kvWlIs ρ.kv wl }}
-      (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Range")) (Val #ctx))
-        (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        match rangeCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d
-        | none =>
-          (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
-              structFieldRef etcdserverpb.RangeResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
-              srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-              rangeAnsOk E γr c F o resp rv (rangeDepQ γr.kv d)) ∨
-          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ _e : GoInterface,
-            srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin⟩ HΦ
-  ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
-  · iframe #
-  ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Range p s (srvKVAns s E ρ γr wl c F d) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, trivial⟩
-  inext
-  iintro %resp %err ⟨Hpost, -⟩
-  iapply HΦ
-  cases hc : rangeCheck o with
-  | some e =>
-    simp only [hc, srvKVAns]
-    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -⟩
-    iframe
-  | none =>
-    simp only [hc, kvOut, srvKVAns]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
-    · ileft; iexact Hok
-    iright
-    isplitr
-    · ipureintro; exact Herr
-    iexists e
-    iexact HA
-
-/-- **`txn_end_to_end`**: the gRPC `Txn`, for a request whose read-only gets are within
-the txn package's model (`txnInModel`): the check's error, or `(resp, nil)` with the header
-filled and, for the checked request's model `t`: if read-only, the server's run of `t` at a
-certified log after the read index unless serializable (`txnReadAns`; the id credit back), else
-the apply thread's application of the request the proposed data decode to (`txnAppliedAns`,
-possibly with header-only ranges: `SkipRangeExecution`); or `nil` and an error (for a writing
-`t`, `txnErrOk`: the apply's or the proposal's). -/
-theorem txn_end_to_end [HasExt reflectExt]
-    (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
-    (c : w64) (cid mid n : w64) (ctx : GoInterface) (r : Loc) (cs : List CmpModel)
-    (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txnReqIs r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnInModel cs ts es⌝ ∗ kvDepOwn ρ γr d ∗ ⌜kvDepPre d (.txn cs ts es)⌝ ∗
-        kvWlIs ρ.kv wl ∗ ⌜kvReqInWO wl (.txn cs ts es)⌝ }}
-      (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
-        (Val #r))
-    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
-        match txnAllCheck (sint.Z n) cs ts es with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d
-        | none =>
-          (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
-              structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗
-              hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
-              srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
-              ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-                if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗ txnReadAns E γr c F t (rangeDepQ γr.kv d) resp rv)
-                else txnAppliedAns E ρ.rd F t (opDepQ d) resp rv) ∨
-          (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
-            ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-              if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, #Hw, %Hin, Hdep, %Hpre, #Hpin, %Hwl⟩ HΦ
-  ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
-  · iframe #
-  ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Txn p s (srvKVAns s E ρ γr wl c F d) cid mid n
-    ctx r cs ts es) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact fun _ => ⟨Hin, Hpre, Hwl⟩
-  inext
-  iintro %resp %err ⟨Hpost, -⟩
-  iapply HΦ
-  cases hc : txnAllCheck (sint.Z n) cs ts es with
-  | some e =>
-    simp only [hc, srvKVAns]
-    icases Hpost with ⟨Hco, Hc, Hc0, Hdep', -⟩
-    iframe
-  | none =>
-    simp only [hc, kvOut, srvKVAns]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
-    · ileft; iexact Hok
-    iright
-    isplitr
-    · ipureintro; exact Herr
-    iexists e
-    iexact HA
-
 /-- **`put_end_to_end` in the server's auth mode** (the auth component's stage 4; `srvKVAnsM` at the
-caller's token): `put_end_to_end`'s, and with auth on the grant (`writeGrantOn`). Off it gives
-`put_end_to_end`. Leases admitted with auth on at the
+caller's token): the handler's answer, and with auth on the grant (`writeGrantOn`). Leases admitted with auth on at the
 revocable lease mode (`kvDepPreML`; auth-lease S4 item 5). -/
 theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIs r o ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗
-        ⌜kvDepPreML E.authOn ρ.kv.lm wl d (.put o)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl }}
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIs r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        ⌜kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Put")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match putCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
               hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
-              (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
+              (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
@@ -423,7 +203,7 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Put p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
+  iapply (kvServer.wp_Put p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
     first | exact ⟨trivial, Hpre⟩ | exact ⟨fun _ => rfl, trivial, Hpre⟩ | exact ⟨trivial, trivial, Hpre⟩ | exact ⟨fun _ => trivial, trivial, Hpre⟩
   inext
@@ -458,23 +238,23 @@ theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ 
     (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : v3rpc.KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
-        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIs r o ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗
-        ⌜kvDepPreM E.authOn d (.put o)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl ∗ ⌜kvReqInWO wl (.put o)⌝ }}
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
+        srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.putRequestIs r o ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        ⌜kvDepPreM ρ.kv.au d (.put o)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.put o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Put")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match putCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h ∗ hdrFilled h cid mid ∗
               hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗ srvRdCall s E γr c ∗
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
-              (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
+              (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
@@ -490,23 +270,23 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.deleteRangeRequestIs r o ∗
-        kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreM E.authOn d (.deleteRange o)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ }}
+        kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.deleteRange o)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match deleteCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp ↦□ h ∗
               hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
               srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
-              (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrDeleteRange o))) ∨
+              (⌜ρ.kv.au = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrDeleteRange o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
@@ -514,7 +294,7 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_DeleteRange p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
+  iapply (kvServer.wp_DeleteRange p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
     first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
   inext
@@ -542,33 +322,33 @@ theorem range_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (�
     (c : w64) (cid mid n : w64) (ctx : GoInterface) (tok : Option GoString) (r : Loc) (o : OpFull) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.rangeRequestIs r o ∗
-        kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreM E.authOn d (.range o)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl }}
+        kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.range o)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Range")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match rangeCheck o with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.RangeResponse go!"Header" resp ↦□ h ∗
               hdrFilled h cid mid ∗ hdrRevOut (mvcc.api.mvccReaders E.γ 1) h rv rv' ∗
               srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-              rangeAnsOkM E.authOn E γr c F o resp rv (rangeDepQM E.authOn γr.kv d) ∗
-              (⌜E.authOn = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
+              rangeAnsOkM ρ.kv.au E γr c F o resp rv (rangeDepQM ρ.kv.au γr.kv d) ∗
+              (⌜ρ.kv.au = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E γr c F o (rangeDepQM E.authOn γr.kv d) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM ρ.kv.au γr.kv d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Range p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
+  iapply (kvServer.wp_Range p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
     first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
   inext
@@ -607,18 +387,18 @@ theorem txn_end_to_endML [HasExt reflectExt]
     (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIs r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗
-        ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML E.authOn ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl }}
+        ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗
+        ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML ρ.kv.au ρ.kv.lm wl d (.txn cs ts es)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match txnAllCheck (sint.Z n) cs ts es with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗
@@ -626,10 +406,10 @@ theorem txn_end_to_endML [HasExt reflectExt]
               srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
               ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
                 if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗
-                  txnReadAnsM E.authOn E γr c F t (rangeDepQM E.authOn γr.kv d) resp rv ∗
-                  (⌜E.authOn = true⌝ → txnAuthed (srvTLSId s) E γr c na tok t))
+                  txnReadAnsM ρ.kv.au E γr c F t (rangeDepQM ρ.kv.au γr.kv d) resp rv ∗
+                  (⌜ρ.kv.au = true⌝ → txnAuthed (srvTLSId s) E γr c na tok t))
                 else iprop(txnAppliedAns E ρ.rd F t (opDepQ d) resp rv ∗
-                  (⌜E.authOn = true⌝ → ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
+                  (⌜ρ.kv.au = true⌝ → ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
                     writeGrantOn (srvTLSId s) E ρ tok (irrTxn tw)))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
@@ -643,7 +423,7 @@ theorem txn_end_to_endML [HasExt reflectExt]
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
-  iapply (kvServer.wp_Txn p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n
+  iapply (kvServer.wp_Txn p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n
     ctx r cs ts es) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
     exact fun h => ⟨Hin h, Hpre h⟩
@@ -697,17 +477,17 @@ theorem txn_end_to_endM [HasExt reflectExt]
     (ts es : List ReqOp) (F : mvcc.Log) (d : KVDep GF) (na : Nat) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
-        kvServerAt p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ∗
+        ⌜E.authMode ≠ .any⌝ ∗ isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthLb s E ∗
+        kvServerAt p s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIs r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnInModel cs ts es⌝ ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreM E.authOn d (.txn cs ts es)⌝ ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl ∗ ⌜kvReqInWO wl (.txn cs ts es)⌝ }}
+        ⌜txnInModel cs ts es⌝ ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d ∗ ⌜kvDepPreM ρ.kv.au d (.txn cs ts es)⌝ ∗
+        □ (⌜ρ.kv.au = true⌝ → auth.ctxToken ctx tok) ∗
+        kvWlIsM ρ.kv.au ρ.kv wl ∗ ⌜kvReqInWO wl (.txn cs ts es)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         (match txnAllCheck (sint.Z n) cs ts es with
-        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM E.authOn s E ρ γr tok d
+        | some e => checkOut e resp err ∗ srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM ρ.kv.au s E ρ γr tok d
         | none =>
           (⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (rv rv' : w64),
               structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗
@@ -715,10 +495,10 @@ theorem txn_end_to_endM [HasExt reflectExt]
               srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
               ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
                 if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗
-                  txnReadAnsM E.authOn E γr c F t (rangeDepQM E.authOn γr.kv d) resp rv ∗
-                  (⌜E.authOn = true⌝ → txnAuthed (srvTLSId s) E γr c na tok t))
+                  txnReadAnsM ρ.kv.au E γr c F t (rangeDepQM ρ.kv.au γr.kv d) resp rv ∗
+                  (⌜ρ.kv.au = true⌝ → txnAuthed (srvTLSId s) E γr c na tok t))
                 else iprop(txnAppliedAns E ρ.rd F t (opDepQ d) resp rv ∗
-                  (⌜E.authOn = true⌝ → ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
+                  (⌜ρ.kv.au = true⌝ → ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
                     writeGrantOn (srvTLSId s) E ρ tok (irrTxn tw)))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
@@ -2237,9 +2017,9 @@ theorem raftLeaseRead_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
     (γl : GName) (cs ms : w64) (hT : threadBound GF ≤ 2 ^ 30 - 1) (hR : receiptBound GF ≤ 2 ^ 62)
     (hP : leasePeersOk) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthAt s E ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvHeaderFacts s cs ms ⊢
-      raftLeaseRead s E γl iprop(E.RD ∗ levelTok 0)
+      raftLeaseRead ρ.kv.au s E γl iprop(E.RD ∗ levelTok 0)
         (mvcc.api.mvccReaders E.γ 1) :=
   raftLeaseRead_of_server EtcdServer.wp_LeaseTimeToLive EtcdServer.wp_LeaseLeases
     s E ρ γr γl cs ms hT hR hP
@@ -2248,38 +2028,40 @@ theorem raftLeaseRead_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
 linked `EtcdServer.LeaseGrant`; the lease-grant plan's 2.4), in a cluster that grants leases, in the
 monotone lease mode (the lease-expiry plan's X2, 2026-11-04: `lease.srvInv … .mono`). (Auth-lease S4,
 the C5′ merge, 2026-11-16: at the environment's auth mode; until then `lessorGrantOkL_server`, with
-auth off.) -/
-theorem lessorGrantOkLM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF)
+auth off. No-mode N3 m5a, 2026-12-06: at the deployment's auth setting `ρ.kv.au`, with the read
+view.) -/
+theorem lessorGrantOkLM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvGrantsLeases E ρ) (hlm : ρ.rd.kv.lm ≠ .revocable) (on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.srvInv s E .mono ∗
-      isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
-      lessorGrantOkLM E.authOn s E ρ S :=
-  lessorGrantOkLM_of_server EtcdServer.wp_LeaseGrant s E ρ S h hlm on
+      lessorGrantOkLM ρ.kv.au s E ρ S :=
+  lessorGrantOkLM_of_server EtcdServer.wp_LeaseGrant s E ρ γr S h hlm on
 
 /-- **The grant contract at the mode-free fact, in the environment's auth mode, discharged**
 (auth-lease S3c, Draft §7.3; `lessorGrantOkLive_of_server` at the linked `EtcdServer.LeaseGrant`):
-the server's view at `E.authOn`, the contract `lessorGrantOkGM E.authOn` (the client's update passed
-through, the result at the request context's token). -/
-theorem lessorGrantOkLiveM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF)
+the server's view at `ρ.kv.au`, the contract `lessorGrantOkGM ρ.kv.au` (the client's update passed
+through, the result at the request context's token). No-mode N3 m5a, 2026-12-06: at the
+deployment's auth setting `ρ.kv.au`, with the read view. -/
+theorem lessorGrantOkLiveM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0)
     (h : srvGrantsLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
-      lessorGrantOkGM E.authOn s E ρ S (grantLiveG E) R :=
-  lessorGrantOkLive_of_server EtcdServer.wp_LeaseGrant s E ρ S h R hR
+      lessorGrantOkGM ρ.kv.au s E ρ S (grantLiveG E) R :=
+  lessorGrantOkLive_of_server EtcdServer.wp_LeaseGrant s E ρ γr S h R hR
 
 /-- **The revoke contract, in the environment's auth mode, discharged** (auth-lease S3c, Draft §7.3;
 `lessorRevokeOk_of_server` at the linked `EtcdServer.LeaseRevoke`), in a cluster that revokes leases. -/
-theorem lessorRevokeOkM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF)
+theorem lessorRevokeOkM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (S : IProp GF)
     (h : srvRevokesLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
-      lessorRevokeOkM E.authOn s E ρ S :=
-  lessorRevokeOk_of_server EtcdServer.wp_LeaseRevoke s E ρ S h
+      lessorRevokeOkM ρ.kv.au s E ρ S :=
+  lessorRevokeOk_of_server EtcdServer.wp_LeaseRevoke s E ρ γr S h
 
 /-- **The server's header fields, from its request side** (`srvHeaderFacts_of_reqM`: the discharge's
 `srvHeaderFacts` premise needs no source of its own). -/
@@ -2316,9 +2098,9 @@ theorem leaseKeepAlive_handler [HasExt reflectExt] :
 theorem raftLeaseRenew_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γl : GName) (hT : threadBound GF ≤ 2 ^ 30 - 1) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthAt s E ∗
+        isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvAuthAt s E ∗
         srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ lease.lessorRdPool γl ∗ srvPeerRt s ⊢
-      raftLeaseRenew s E γl
+      raftLeaseRenew ρ.kv.au s E γl
         iprop(E.RD ∗ levelTok 0 ∗ srvLgReader s ∗ srvReadReader s γr) :=
   raftLeaseRenew_of_server EtcdServer.wp_LeaseRenew s E ρ γr γl hT
 
@@ -2463,11 +2245,6 @@ end v3rpc
 #print axioms Perennial.EtcdGrove.v3rpc.kvServer.wp_RangeStream
 #print axioms Perennial.EtcdGrove.v3rpc.wp_checkRangeStreamRequest
 #print axioms Perennial.EtcdGrove.v3rpc.wp_togRPCError
-#print axioms Perennial.EtcdGrove.v3rpc.put_end_to_end
-#print axioms Perennial.EtcdGrove.v3rpc.deleteRange_end_to_end
-#print axioms Perennial.EtcdGrove.v3rpc.range_end_to_end
-#print axioms Perennial.EtcdGrove.v3rpc.txn_end_to_end
-#print axioms Perennial.EtcdGrove.v3rpc.raftKV_server
 #print axioms Perennial.EtcdGrove.v3rpc.raftKV_serverM
 #print axioms Perennial.EtcdGrove.v3rpc.put_end_to_endM
 #print axioms Perennial.EtcdGrove.v3rpc.put_end_to_endML
