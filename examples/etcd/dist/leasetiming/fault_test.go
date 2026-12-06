@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -57,16 +58,32 @@ const (
 
 const (
 	faultKeys     = 40
-	faultCaches   = 1
 	faultWriters  = 4
-	faultMaxTTL   = 2
 	faultMaxWait  = int64(10 * time.Millisecond)
-	faultRoundOps = 1500
-	faultPause    = 3 * time.Second
 	faultSettle   = 4 * time.Second // after the leadership moves, before the stop; after the resume
-	faultCycles   = 25              // stop after this many cycles
 	faultBudget   = 25 * time.Minute
 )
+
+// The fault schedule and the sizes that vary between runs, from the environment (defaults: the
+// short schedule). LT_FAULT_TTL and LT_FAULT_PAUSE=5,8 are S4's reproduction's (TTL 5 s, an 8 s
+// stop: issues/etcd-lease-revoke-stale-leader/).
+var (
+	faultCaches = envInt("LT_FAULT_CACHES", 1)
+	faultMaxTTL = int64(envInt("LT_FAULT_TTL", 2))
+	faultPause  = time.Duration(envInt("LT_FAULT_PAUSE", 3)) * time.Second
+	faultCycles = envInt("LT_FAULT_CYCLES", 25) // stop after this many cycles
+	// operations per machine per round: a round must span several cycles, or the keys a stale
+	// revocation hits may belong to a round whose operations have ended (S4 sizes: 20000)
+	faultRoundOps = envInt("LT_FAULT_OPS", 1500)
+)
+
+// envInt is the environment variable name's integer value, or def.
+func envInt(name string, def int) int {
+	if v, err := strconv.Atoi(os.Getenv(name)); err == nil && v > 0 {
+		return v
+	}
+	return def
+}
 
 func TestMain(m *testing.M) {
 	if js := os.Getenv(memberEnv); js != "" {
@@ -302,7 +319,8 @@ func TestFaultStaleLeader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("member logs in %s", dir)
+	t.Logf("member logs in %s; %d caches, %d writers, %d keys, TTL ≤ %d s, %v stops", dir, faultCaches,
+		faultWriters, faultKeys, faultMaxTTL, faultPause)
 	ps, eps := startProcs(t, testMembers, dir)
 	awaitLeader(t, eps)
 	if !makeLeader(t, eps) {

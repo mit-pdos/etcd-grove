@@ -86,6 +86,25 @@ Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue bod
     a revocation. Not a gap in the workload's checks: no stale revoke of a served lease occurred to catch.
     Open: why the revocation path does not fire here (S4's reproduction: TTL 5 s, 8 s pause, all leases
     renewed through the new leader); the next sizes to try are S4's (TTL 5, pause 8 s).
+  - Follow-up runs (1 cache, 4 writers, 40 keys; the schedule from the environment: `LT_FAULT_TTL`,
+    `LT_FAULT_PAUSE`, `LT_FAULT_OPS`, `LT_FAULT_CACHES`, `LT_FAULT_CYCLES`):
+
+    | etcd | schedule | cycles | early removals | outcome |
+    |---|---|---|---|---|
+    | pin | short (TTL ≤ 2, 3 s stop), run C | 10 | 0 logged | **failed, assertion 2 (owner Put: `k/own` lost its lease)** |
+    | pin | S4 (TTL ≤ 5, 8 s stop), rounds of 1500 | 25 | 3 (cycle 15) | passed |
+    | pin | S4, rounds of 20000 | 25 | 0 | passed |
+    | pin | S4, rounds of 20000 | 25 | 0 | passed |
+    | fix2 `102a12b5d8` | S4, rounds of 20000 | 25 | 0 | passed |
+    | fix2 `102a12b5d8` | short | 25 | 0 | passed |
+
+    Assertion 2 on the pin, short schedule: 2 failures in 3 runs (A: Renew, C: owner Put). The S4 run's 3
+    early removals were not caught: the round's operations had ended (rounds of 1500 operations last a few
+    seconds; the next round uses fresh keys), so no writer wrote and the cache touched none of the three keys
+    before their deadlines. Longer rounds (`LT_FAULT_OPS=20000`, about a minute, spanning several cycles)
+    keep the machines on the same keys across stops. The fixed fork runs with `etcdstart`'s configuration
+    unchanged (`LeasePromoteExtension` zero means its 1 s default), in a scratch copy whose `go.mod`
+    replaces etcd by a clone of `lease-fix2/2026-12-06`.
 
 ### 2026-12-06: the live check's TTL bound accounts for the drift between two clocks
 
