@@ -307,6 +307,81 @@ theorem uint_nat_le_of_not_gt (n : w64) (m : Nat) (hm : m < 2 ^ 63)
     uint.nat n ≤ m ∧ 0 ≤ sint.Z n ∧ sint.nat n = uint.nat n := by
   refine ⟨?_, ?_, ?_⟩ <;> word
 
+/-- A one-letter slice `s[i:i+1]` of a short string, at an index in range: in bounds, a letter of `s`. -/
+theorem letter_slice (s : List w8) (i : w64) (hi : 0 ≤ sint.Z i ∧ sint.Z i < s.length)
+    (hs : s.length < 2 ^ 62) :
+    (0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z (i + W64 1) ∧ sint.Z (i + W64 1) ≤ s.length) ∧
+    ∃ c ∈ s, (s.drop (sint.nat i)).take (sint.nat (i + W64 1) - sint.nat i) = [c] := by
+  have h1 : sint.Z (i + W64 1) = sint.Z i + 1 := by word
+  have h2 : sint.nat (i + W64 1) - sint.nat i = 1 := by word
+  have h3 : sint.nat i < s.length := by word
+  refine ⟨⟨hi.1, by omega, by omega⟩, s[sint.nat i], List.getElem_mem h3, ?_⟩
+  rw [h2, List.drop_eq_getElem_cons h3]; rfl
+
+/-- `randomValue`'s fill loop: setting index `k` of `c`s then zeroes. -/
+theorem fill_set {α} (c z : α) (k n : Nat) (hk : k < n) :
+    (List.replicate k c ++ List.replicate (n - k) z).set k c =
+      List.replicate (k + 1) c ++ List.replicate (n - (k + 1)) z := by
+  rw [List.set_append_right _ _ (by simp), List.length_replicate, Nat.sub_self]
+  obtain ⟨m, hm⟩ : ∃ m, n - k = m + 1 := ⟨n - k - 1, by omega⟩
+  rw [hm, show n - (k + 1) = m by omega, List.replicate_succ, List.set_cons_zero,
+    List.replicate_succ', List.append_assoc, List.singleton_append]
+
+theorem fill_get {α} (c z : α) (k n : Nat) (hk : k < n) :
+    (List.replicate k c ++ List.replicate (n - k) z)[k]? = some z := by
+  rw [List.getElem?_append_right (by simp), List.length_replicate, Nat.sub_self,
+    List.getElem?_replicate]
+  simp; omega
+
+theorem fill_bound {α} (c z : α) (k : w64) (n : Nat) (h0 : 0 ≤ sint.Z k) (hk : sint.nat k < n) :
+    0 ≤ sint.Z k ∧
+      sint.Z k < ((List.replicate (sint.nat k) c ++ List.replicate (n - sint.nat k) z).length : Int) := by
+  simp only [List.length_append, List.length_replicate]
+  refine ⟨h0, ?_⟩
+  have : (sint.nat k : Int) = sint.Z k := Int.toNat_of_nonneg h0
+  omega
+
+/-- `randomValue`'s letter `'a' + rand.Intn(4)`. -/
+theorem letter_of_intn (y : w64) (hy : 0 ≤ sint.Z y ∧ sint.Z y < sint.Z (W64 4)) :
+    (W8 (sint.Z (W64 97 + y)) : w8) ∈ ([97#8, 98#8, 99#8, 100#8] : List w8) := by
+  have h : sint.Z (W64 97 + y) = 97 + sint.Z y := by word
+  have h4 : sint.Z (W64 4) = 4 := rfl
+  rw [h]
+  have : sint.Z y = 0 ∨ sint.Z y = 1 ∨ sint.Z y = 2 ∨ sint.Z y = 3 := by omega
+  rcases this with h' | h' | h' | h' <;> rw [h'] <;> decide
+
+/-- `randomOp`'s kinds: `byte(rand.Intn(opSnapshot+1))`, and in a writable transaction
+`byte(rand.Intn(opDeleteBucket))`, past `opSnapshot` shifted by one. -/
+theorem kind_ro (x : w64) (h : 0 ≤ sint.Z x ∧ sint.Z x < sint.Z (W64 (uint.Z (W8 5)) + W64 1)) :
+    (W8 (sint.Z x) : w8).toNat ≤ 5 := by
+  have h6 : sint.Z (W64 (uint.Z (W8 5)) + W64 1) = 6 := by decide
+  rw [h6] at h
+  show uint.nat (W8 (sint.Z x) : w8) ≤ 5
+  word
+
+theorem kind_w_lo (x : w64) (h : 0 ≤ sint.Z x ∧ sint.Z x < sint.Z (W64 (uint.Z (W8 9))))
+    (hl : ¬ uint.Z (W8 5 : w8) ≤ uint.Z (W8 (sint.Z x) : w8)) :
+    (W8 (sint.Z x) : w8).toNat ≤ 9 ∧ (W8 (sint.Z x) : w8) ≠ W8 5 := by
+  have h9 : sint.Z (W64 (uint.Z (W8 9))) = 9 := by decide
+  rw [h9] at h
+  refine ⟨?_, fun he => hl (by rw [he]; exact Int.le_refl _)⟩
+  show uint.nat (W8 (sint.Z x) : w8) ≤ 9
+  word
+
+theorem kind_w_hi (x : w64) (h : 0 ≤ sint.Z x ∧ sint.Z x < sint.Z (W64 (uint.Z (W8 9))))
+    (hl : uint.Z (W8 5 : w8) ≤ uint.Z (W8 (sint.Z x) : w8)) :
+    (W8 (sint.Z x) + W8 1 : w8).toNat ≤ 9 ∧ (W8 (sint.Z x) + W8 1 : w8) ≠ W8 5 := by
+  have h9 : sint.Z (W64 (uint.Z (W8 9))) = 9 := by decide
+  rw [h9] at h
+  have h1 : uint.Z (W8 (sint.Z x) + W8 1 : w8) = uint.Z (W8 (sint.Z x) : w8) + 1 := by word
+  have h2 : uint.Z (W8 (sint.Z x) : w8) ≤ 8 := by word
+  have h5 : uint.Z (W8 5 : w8) = 5 := rfl
+  refine ⟨?_, fun he => ?_⟩
+  · show uint.nat (W8 (sint.Z x) + W8 1 : w8) ≤ 9
+    word
+  · have := congrArg (fun v : w8 => uint.Z v) he
+    omega
+
 section ops
 variable [GooseExts]
 
