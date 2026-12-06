@@ -421,6 +421,48 @@ theorem srvRaise_law_holds : srvRaise.law (GF := GF) := by
   iframe Hnc Hcell Hes
 
 
+/-- A prefix's end state is the whole log's state after the prefix's commits. -/
+theorem stEnd_prefix {es evs : List Ev} (h : es <+: evs) : stEnd es = stOf evs (nCommits es) := by
+  obtain ⟨t, rfl⟩ := h
+  unfold stEnd stOf nCommits
+  rw [commitsOf_append, List.take_left]
+
+theorem srvVals_law_holds : srvVals.law (GF := GF) := by
+  intro g sn c q es
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, #Hlog, Hcell, #Hlb⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, Hc, Hp⟩
+  unfold logCtx
+  imod inv_acc logN_sub_srv $$ Hlog with ⟨>Hli, Hlclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  icases evLbG_prefix g gs γE evs es hgs.2 $$ [Hgs Hev Hlb] with ⟨Hgs, Hev, %hpre⟩
+  · iframe Hgs Hev Hlb
+  have hv : valsNE (stEnd es) := by
+    rw [stEnd_prefix hpre]; exact hwf.vals _ (nCommits_le_of_prefix hpre)
+  imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+  · inext
+    iexists g, gs, γE, evs, δ
+    iframe Hgs Hev Hdur Hg' Hoks Hsp
+    ipureintro; exact ⟨hgs, hwf⟩
+  imod Hclose $$ [Hg Hc Hp] with -
+  · inext
+    iexists evs, δ, cc
+    iframe Hg Hc Hp
+  imodintro
+  iframe Hnc Hcell
+  ipureintro; exact hv
+
 /-- A fact read off resources, keeping them. -/
 theorem keep_pure {P : IProp GF} {φ : Prop} (h : P ⊢ ⌜φ⌝) : P ⊢ P ∗ ⌜φ⌝ :=
   (and_intro .rfl h).trans persistent_and_sep_mp

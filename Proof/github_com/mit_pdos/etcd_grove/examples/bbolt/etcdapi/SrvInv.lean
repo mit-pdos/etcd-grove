@@ -406,6 +406,15 @@ abbrev srvRaise.law : Prop :=
     srvCtx (GF := GF) g sn ∗ logCtx ∗ srvCell sn q (.live c) ∗ evLbG g es ∗ bbolt.boltSynced c.γ ν ⊢
       |NC={⊤}=> srvCell sn q (.live c) ∗ evDur es
 
+/-- **The data read has no empty value** (the note's "W3b–e texts", open question 3): what the read
+LP and the reset give, `D = stEnd es` for a prefix `es` of the live generation's log, has `valsNE`
+(`runOp`'s premise): `es` is a prefix of the log `evs` (`evLbG`, the generation pinned by the live
+phase's half of `eg.gen`), so `stEnd es = stOf evs (nCommits es)`, which `LogWf.vals` covers. -/
+abbrev srvVals.law : Prop :=
+  ∀ (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (es : List Ev),
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ srvCell sn q (.live c) ∗ evLbG g es ⊢
+      |NC={⊤}=> srvCell sn q (.live c) ∗ ⌜valsNE (stEnd es)⌝
+
 /-- **The writer's reset** (§B), after `Begin(true)`: the transaction began at `D_n` (`boltTx_base`);
 `boltCrashRec_close` then `boltCrashRec_new` set the record to `(D_n, D_n)`, so `δ := n`; `tok`'s
 read is appended, durable already. The caller supplies `boltSyncs c.γ ∗ boltIno c.γ c.i` (its `Open`'s post):
