@@ -908,3 +908,9 @@ must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `no
 | axiom | verdict | reason |
 |---|---|---|
 | `bbolt_etcdapi.server.defrag.wp_proof` (`s.defrag(limit)` under `srvMu`'s guard, `srvSnap`, `levelTok 1`, `FsNoErr`; post `levelTok 1 ∗ code ∈ {cOK, cErr}`; the data and the log unchanged through `srvCtx`'s phases, `srvXcl` in `live`) | **survives** (2026-12-06, non-author review H37; interim, W5 proves it) | no Go program found that panics while the axiom proves it panic-free: `defrag` locks `s.mu` itself, every other user of `s.db` reads under `RLock`, the copy is the database exactly, every panic after `Close` is an fs failure `FsNoErr` excludes; tests in `notes/axiom-review/etcdapi-defrag/` |
+
+### The Linux file extension's `O_EXCL` (2026-12-06, #88 W3e; review `notes/axiom-review/fs-open-excl.md`; coordinator-E #88 7459086646)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `GooseLang/Ext/Fs/Impl.lean`'s `IsFsStep` `"Open"` with `O_CREAT\|O_EXCL` (`O_EXCL`, `OpenExclOk`; success only where the path does not resolve at the step; an existing file or directory fails with no effect; `O_EXCL` without `O_CREAT`, or with `O_TRUNC`, stuck) | **survives** (2026-12-06, fresh non-author review) | matches Linux on C (the last component checked and created under the parent's lock: races measured, one winner); failures more permissive than Linux (create-then-fail allowed, `EEXIST` not pinned); `NoIoErr`'s `IoCovers` excludes no real outcome; caveats not specific to `O_EXCL`: no symlinks (environment assumption), `perm` ignored |
