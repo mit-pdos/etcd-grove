@@ -518,6 +518,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   · iPkgInit
   ihave #Hboot' := Hboot
   iunfold bootstrapContractF at Hboot'
+  -- (d6 §13.12.3 step (i), 2026-12-06) the contract quantifies the link and row; the server's are trivial
+  ispecialize Hboot' $$ %TLink.triv %(fun _ => iprop(True))
   -- (keepfix (c)) the contract's `srvTermPos γ.cl`, from the server's raft names (`srvRaftLogInv`)
   ihave #Htp : srvTermPos (GF := GF) γ.cl $$ []
   · iapply (srvRaftLogInv_termPos hTermPos ⟨γ, [], W64 0⟩)
@@ -528,7 +530,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     · ipureintro; exact ⟨Hbco, Hbcf, Hbwb, Hdisk.1⟩
     isplitl
     · iright; iexact Hfg
-    iexact Htp
+    iframe Htp
+    first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
   -- (2026-11-27) the frame `bootstrap`'s contract borrowed, back: into the continuation, for every return
   icases Hpost with ⟨HR, Hb⟩
   ihave HΦ := post_frame R _ _ $$ HR HΦ

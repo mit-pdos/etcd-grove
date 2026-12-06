@@ -8,6 +8,44 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); approved by coordinator-E, #50 7453905614)
+
+- **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
+  the premise `bootstrap`'s contract, D13b). Texts that name them and so change meaning, not text: `NewServer.specG`/
+  `specGAt`/`specGAtA`/`specCanon`'s `"#Hboot"` (through `bootstrapContractF R`), `NewServerDist`/`NewServerDistK`/
+  `NewServerDistCanonical`'s `"#Hboot"` (through `bootstrapContract`), `MemberDir.bootContract`'s fresh case,
+  `etcdstart.bootPremise`/`bootPremiseF` (`examples/lib/etcdstart/Defs.lean`), `etcd_dist.bootPremiseDist`, and every
+  example's `Main.spec`/`startMember*.spec` that takes `bootPremise*`. No SpecPlan counterpart (SpecPlan's `bootstrap`
+  spec has no link). No axiom's text changes; no `TopLevelRobustness`/`TopLevelDefs` file changes (the one mention,
+  `dist/putget/TopLevelRobustness.lean:33`, is a docstring).
+- **Defect.** Both contracts were at `bootOk`'s defaults (`Lk := TLink.triv`, `Ir := fun _ => True`), while the four
+  first-start axioms (`bootstrap.wp_proof`, `_dist`, `One`, `Unserved`, whose statements `bootstrap.spec*` take
+  `Lk.B ∗ (∀ γB, Ir γB)` and give `bootOk … (Lk := Lk) (Ir := Ir)`) and `bootstrapRestartContract` already quantify
+  over them. So `NewServer`, which allocates its link's names (`γw`) before calling `bootstrap`, cannot obtain
+  `bootOk` at `srvLink γ γw` (§13.12.3, step 1 of 13.12's item 1).
+- **Evidence.** §13.12.3's survey; the producers (`BootBridge:202`, `BootOne:169`, `BootUnserved:96`, `BootDist:103`)
+  each instantiated an axiom at `TLink.triv` and dropped its generality.
+- **Change (before → after).** Before: `□ {{ pre }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ
+  id ctxs N dir b }}` (`bootstrapContractF R`: `R ∗ pre`, `R ∗ (…)`). After: `□ ∀ (Lk : TLink GF) (Ir : backend.BNames
+  → IProp GF), {{ pre ∗ Lk.B ∗ (∀ γB, Ir γB) }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ id
+  ctxs N dir b (Lk := Lk) (Ir := Ir) }}` (and the same for `bootstrapContractF R`, `R` framed as before). The direction:
+  the contract, and so every premise built from it (`#Hboot`, `bootPremise*`, `bootPremiseDist`, the examples'
+  `Main.spec` premises), gets **stronger** (its instance at `TLink.triv`/`fun _ => True` is the old contract, the
+  trivial link's `B` and row being `True`); each is discharged, as before, from the axioms in its linking module, which
+  already quantify over `Lk Ir` (the producers now pass the caller's `Lk Ir` through instead of `TLink.triv`).
+  `NewServer` still instantiates it at `TLink.triv` (step (ii) moves it to `srvLink`), so no runtime proof changes.
+  `bootstrapLeftContract` (`CrashInterim.lean`, a law's statement, not an axiom, used by nothing) stays at the trivial
+  link: to generalize when it becomes an axiom.
+- **Decision.** Approved by coordinator-E (#50 7453905614) on the condition that no top-level statement file or the
+  trusted definitions it names mention `bootstrapContract*`/`bootPremise*`. **The condition fails (stopped, not
+  landed; WIP on `imgrow8-wip/2026-12-06`):** `k8s_robust_single_process.spec` (`Spec/.../k8s/all/TopLevelRobustness.lean:142-148`)
+  takes `Hprem₁`/`Hprem₂ : ⊢ k8s_etcd3N.premises …`/`k8s_compactorN.premises …` (`k8s/etcd3/ClusterN.lean:88`,
+  `k8s/compactor/ClusterN.lean:76`), which unfold to `etcdstart.bootPremise` and so `bootstrapContract`: there the
+  generalization strengthens a top-level hypothesis, i.e. weakens the theorem (still dischargeable from the axioms, as
+  its `Results` proof does). Back to coordinator-E. Every other top-level statement: no reach (`etc/theorem-loc.py
+  --list-tcb`, the 54 statements of `Spec/**/TopLevelRobustness.lean`). The edits build (InvBoot, NewServer and the
+  four producers, VM exit 0); the full build was not run.
+
 ## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
 
 - **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,

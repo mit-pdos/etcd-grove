@@ -5899,8 +5899,20 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.4 Step (i), the contract generalization: built, stopped on a top-level reach (2026-12-06, WIP branch
+`imgrow8-wip/2026-12-06`, not landed). START HERE.** `bootstrapContract`/`bootstrapContractF` quantify `∀ Lk Ir` (pre
+`Lk.B ∗ ∀ γB, Ir γB`, post `bootOk … (Lk := Lk) (Ir := Ir)`); the producers (`BootBridge`, `BootOne`, `BootUnserved`,
+`BootDist`) pass the caller's `Lk Ir` to the axioms; `bootstrapContractF_of` passes them through; `NewServer` specializes at
+`TLink.triv`/`fun _ => True`. Those modules build on the VM (exit 0); no full build. Ledger 2026-12-06 "`bootstrapContract`/
+`bootstrapContractF` fixed at the trivial link". **Stopped by coordinator-E's condition (#50 7453905614):**
+`k8s_robust_single_process.spec`'s hypotheses `Hprem₁`/`Hprem₂` are `⊢ k8s_etcd3N.premises …`/`k8s_compactorN.premises …`,
+which unfold to `etcdstart.bootPremise`, so the change strengthens a top-level hypothesis (weakens that theorem, though the
+axioms still discharge it). No other top-level statement reaches the contracts (`etc/theorem-loc.py --list-tcb`). Decision
+for coordinator-E: accept that (ledgered as a top-level change), or keep a trivial-link contract for the premise (e.g. the
+statement's `premises` stays at `TLink.triv`, a new `bootstrapContractL` for the server) and convert the premise later.
+
 **13.12.3 The server's instance: a survey, no Lean change (2026-12-06, branch `imgrow8/2026-12-06` off `lean`
-`539aa9d7ae`). START HERE.** The session stopped at its context budget after the survey below; the tree is `lean`'s.
+`539aa9d7ae`). (superseded as START HERE by 13.12.4.)** The session stopped at its context budget after the survey below; the tree is `lean`'s.
 - **Steps 1-6 of 13.12's item 1 are one change, not six.** Once `NewServer` passes `Lk := srvLink γ γw` to
   `bootstrap`, `bootOk`'s `#Hcons` is `inv applyN (consInv γA Rw (srvLink γ γw))`, so `isServerCI` (and the ~46
   `consInv γ` mentions in the server's proofs, 25 files naming `isServerCI`, one of them a spec:
