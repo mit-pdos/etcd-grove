@@ -20,8 +20,8 @@ Stage A (T1–T4) landed at `5f1f2125f5` and `48fde23594`. Paths: `E/` is
      returns `plainEntryOn false`); the pure part exists, `E/ApplyCmpArmOn.lean` (159 lines);
    - nothing proposes a compaction under auth: `EtcdServer.Compact` has only `specOff`, `KVServiceOn` no
      Compact, and `compactorRun` (`E/InvRunRes.lean:305`) is the nil compactor or `E.authOn = false`.
-   So T7 lands with the on-mode compaction route (the nomode plan's 3a-ii, which the nomode-n3 lead
-   keeps), not before it. Its size (below, §5) is larger than the design's 5–8 days for all of B.
+   So T7 lands with the on-mode compaction route (the nomode plan's 3a-ii), joint with B (below). The
+   size (§5) is larger than the design's 5–8 days for all of B.
 2. **The field cannot be dropped before Stage D.** `srvOnce_noCmp` (`client/v3/InvWatch.lean:432`)
    takes `γr.kv.cmp = false`, and its callers (`examples/etcd/watch/Main.lean:278`,
    `partition/MainWatch.lean:250-276`, `examples/etcd/auth/MainServe.lean:164`) get it from their
@@ -29,25 +29,32 @@ Stage A (T1–T4) landed at `5f1f2125f5` and `48fde23594`. Paths: `E/` is
    Stage D (the watch examples onto `srvOnce_of_plan`, `examples/lib/etcdstart/OnceUpTo.lean:70`, as
    `cache/NoDup.lean:70`) must come before the script that drops `KVNames.cmp`/`AEnv.cmp`.
 
-Proposed order (replacing the design's B row):
+Order, agreed with the nomode-n3 lead (#84 7452749787): **B and 3a-ii joint, 3a-ii's proofs on top of
+B's text.** B writes all the text (T5–T8); 3a-ii adds proof commits on a branch stacked on B's
+(`nomode-n3-3aii/…`): the compaction arm in `apply.wp_proofOn`/`applyEntryNormal.wp_proofOn` (over
+`E/ApplyCmpArmOn.lean`), the compaction's claim over `kvInvOn`'s `cmpLogOk` (the auto-compactor's
+entries under auth included), and `commitOkOn`/`kv_applied_step_on`/`crevOf_plainOn`/the image lemmas
+off their `plainLogOn false`. 3a-ii touches no gate text, no `γk.cmp` case split, no `NewServer` premise,
+no mask, no axiom, no Spec file; its trust packet is the ax32 review at `cmp = true` (all 32 still true),
+which after T6 is the reach check for T6's admission change.
 
-| Step | What | Needs |
-|---|---|---|
-| B1 | T5, T6 (off-mode gates; the on-mode compaction arm stays closed, field-free), T8, and `cmp = true → on = false` replaced by the configuration's `on = true → AutoCompactionRetention' = 0` (field-free) | m4 |
-| B2 | On-mode compaction (3a-ii, the nomode-n3 lead's) and T7 | B1, 3a-ii's axiom review |
-| D | the watch examples off `srvOnce_noCmp` | B1 |
-| B3 | drop `KVNames.cmp`/`AEnv.cmp` by script; `etc/mode-check.py` ratchet | B2, D |
+| Step | What | Who | Needs |
+|---|---|---|---|
+| B | T5, T6 (gates open in both modes), T8, the `NewServer` variants' `cmp = true → on = false` deleted, `srvKVInvsOn`'s `cmp = false` deleted; the proposer side under auth (`EtcdServer.Compact`'s on-mode contract, `compactorRun` without `E.authOn = false`); T7 | this session | m4 |
+| 3a-ii | the apply side under auth (above) | nomode-n3 lead | B's text |
+| D | the watch examples off `srvOnce_noCmp` | this session | B |
+| B′ | drop `KVNames.cmp`/`AEnv.cmp` by script; `etc/mode-check.py` ratchet | this session | B + 3a-ii, D |
 
-B1 already removes every *spec-level* `cmp` premise but the one auth restriction, which it states over
-the configuration (what it really is: the compactor beside the token provider), not over the names.
+B and 3a-ii land together (one queue entry, or 3a-ii's commits merged into B). B′ waits for D because
+`srvOnce_noCmp` is the last reader of the field's value.
 
 ## 1. Ledger entry (to write before the first spec edit)
 
-> ## 2026-12-0x: the cmp removal's Stage B1: the admission gates, the compactor's slot and the Compact specs lose the run-wide compaction mode
+> ## 2026-12-0x: the cmp removal's Stage B: the admission gates, the compactor's slot, the Compact specs and `NewServer` lose the run-wide compaction mode, and auth composes with compaction
 > - **Specs**: `v3compactor.bootCfg`; `plainEntryM`, `cmpEntryOk`, `kvCpOk` (inside `kvInv`); `EtcdServer.Compact.spec`, `kv.Compact.spec`, the k8s compactor specs; every `NewServer` variant's `cmp = true → on = false`.
 > - **Defect**: a run-wide `KVNames.cmp`, fixed at boot, gates whether a compaction may be proposed; real etcd decides per request (a compaction below the floor errs), and the mode is not a fact of the system but of the proof (#84 7448245266).
 > - **Evidence**: Stage A's restart and crash arms hold at any mode once the compactor is off (`crevOf_permit`); the gates' bound against the floor is already `cmpEntryOk`'s `sint.Z r + γk.cret < |kvModel|`.
-> - **Change**: drop the gates' `cmp = true ∧`, `kvCpOk`'s second conjunct, `bootCfg`'s argument, the Compact specs' premise; the auth restriction becomes `on = true → cfg.AutoCompactionRetention' = 0`.
+> - **Change**: drop the gates' `cmp = true ∧`, `kvCpOk`'s second conjunct, `bootCfg`'s argument, the Compact specs' premise; `NewServer`'s `cmp = true → on = false` and `srvKVInvsOn`'s `γr.kv.cmp = false` go; the dist deployment check accepts the token provider beside a compactor (T7).
 > - **Decision**: (coordinator-E, link).
 
 ## 2. Spec and statement diffs
@@ -75,16 +82,16 @@ entries (off mode).
 - `cmpEntryOk` (`E/InvRequest.lean:572`): `cmp = true ∧ compactPropOk rq ∧ ∀ r, …` → `compactPropOk rq ∧ ∀ r, …`.
 - `kvCpOk` (`E/InvRequest.lean:1604`): `iprop((⌜c = -1⌝ ∨ kvCmpPermit γk c) ∗ ⌜γk.cmp = false → c = -1⌝)` →
   `iprop(⌜c = -1⌝ ∨ kvCmpPermit γk c)`.
-- `plainEntryOn` (`E/KVAuthModel.lean:193`): in B1 its compaction arm is closed by the mode (on mode
-  proposes no compaction), not by the field: `plainLogOn γk.cmp` in `kvInvOn` becomes `plainLogOn false`'s
-  content without a parameter (the arm `False`). In B2 the arm becomes `compactPropOk rq`: Compact needs no
-  permission under auth (above), only an authenticated header, which `processInternalRaftRequestOnce`
-  attaches before proposing (an invalid token errs at `AuthInfoFromCtx`, before the proposal).
+- `plainEntryOn` (`E/KVAuthModel.lean:193`): the same, `… ∨ compactPropOk rq`, its `cmp` parameter gone
+  (`plainLogOn`'s with it). Compact needs no permission under auth, only an authenticated header, which
+  `processInternalRaftRequestOnce` attaches before proposing (an invalid token errs at `AuthInfoFromCtx`,
+  before the proposal; the auto-compactor's context has none: an empty principal, no check).
 - `acModesOk` (`E/AuthComp.lean:84`): its `.on` case `cmp = false` goes (`True`, so the definition goes).
 - `srvKVInvsOn` (`E/KVApplyOn.lean:425`): `⌜γr.kv.cmp = false ∧ γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝` →
-  `⌜γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝`, and on mode's floor `E.Cp = kvCpOk γr.kv` →
-  `E.Cp = kvCpNone` (`⌜c = -1⌝`), so that rows 2–4 of §5 keep their `-1` in B1 from the mode, not the field.
-  B2 returns it to `kvCpOk` with the `x.crev` threading.
+  `⌜γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝` (the docstring's R6 sentence goes); on mode's floor stays
+  `E.Cp = kvCpOk γr.kv`, now without its `-1` conjunct, so the on-mode apply thread's `x.crev` is tied to
+  `crevOf γk A` in `kvAppliedOn` as `kvAppliedL`'s is (`E/InvRequest.lean:1447`, `crevOf_batchStep`):
+  proof-internal, 3a-ii's or B's as the two agree.
 
 **T8. The Compact specs** lose the premise (they claim more):
 - `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Compact.lean:87`: `⌜E.cmp = true⌝ ∗` goes;
@@ -101,19 +108,17 @@ entries (off mode).
 -    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
 -    (cmp = true → on = false) →
 +    v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-+    (on = true → cfg.AutoCompactionRetention' = W64 0) →
 ```
 
-(B2 deletes the second line.) `ρ.rd.kv.cmp = cmp`, `E₀.cmp = cmp` and the `(cmp : Bool)` parameter stay
-until B3: B1 leaves the field in the names, unread by any spec but `srvOnce_noCmp`'s callers. The
+`ρ.rd.kv.cmp = cmp`, `E₀.cmp = cmp` and the `(cmp : Bool)` parameter stay until B′: B leaves the field in
+the names, read by nothing but `srvOnce_noCmp`'s callers. The
 etcdstart and cluster3 `(cmp : Bool)` parameters (`newServer`, `newServerMode`, `NewMember`,
-`StartMembers`, `StartCluster`, `StartMember`) go in B3. `ServeK.lean:77`'s stop scope keeps
-`E.cmp = E₀.cmp` until B3.
+`StartMembers`, `StartCluster`, `StartMember`) go in B′. `ServeK.lean:77`'s stop scope keeps
+`E.cmp = E₀.cmp` until B′.
 
-`ClusterOk`'s `on = true → cmp = false` (`D/ClusterStart.lean:113`) becomes the configuration's form too
-(T7 deletes it in B2).
+`ClusterOk`'s `on = true → cmp = false` (`D/ClusterStart.lean:113`) goes with T7.
 
-## 3. T7 (B2): the Go and Lean diff, and its non-vacuity tests
+## 3. T7: the Go and Lean diff, and its non-vacuity tests
 
 The top-level statement (`Spec/…/examples/etcd/dist/TopLevelRobustness.lean`) takes no premise on the
 deployment; it names Go's `deployment.WellFormed`, which its docstring describes without this
@@ -197,7 +202,7 @@ added to every collection: PENDING.)
 
 | Step | Work | Estimate |
 |---|---|---|
-| B1 | T5/T6/T8 edits and their proofs (off-mode gates open: the ax32 review at `cmp = true` carries over); `on = true → retention = 0` through the `NewServer` variants and `ClusterOk` | 3–4 days |
-| B2 | on-mode compaction: the apply arm in `apply.wp_proofOn`/`applyEntryNormal.wp_proofOn` (~350 lines, notes/nomode-n3.md:311), `x.crev = crevOf γk A` in `kvAppliedOn` (~100 lines, 16 files), `merged_imageOn`/`merged_imageC` at `crevOf` (~50), a `crevOf_permit` twin over `kvInvOn` (~40, plus 5–10 per snapshot site); **new**: `EtcdServer.Compact`'s on-mode spec and `compactorRun` under auth (no analogue); then T7 | 6–9 days, with the nomode-n3 lead |
+| B | T5/T6/T8 and the `NewServer` premises, their proofs (off-mode gates open: the ax32 review carries over); the proposer under auth: `EtcdServer.Compact`'s on-mode contract (only `specOff` today, `E/EtcdServer__Compact.lean`, 496 lines) and `compactorRun` under auth (`E/InvRunRes.lean:305`, 9 files); T7 | 5–7 days |
+| 3a-ii | the apply arm under auth (~350 lines, notes/nomode-n3.md:311), the claim over `cmpLogOk`, `x.crev = crevOf γk A` in `kvAppliedOn` (~100 lines, 16 files), `merged_imageOn`/`merged_imageC` at `crevOf` (~50), a `crevOf_permit` twin over `kvInvOn` (~40, plus 5–10 per snapshot site) | nomode-n3 lead |
 | D | watch, partition and auth examples onto `srvOnce_of_plan` (~20 lines each if the workload writes no key twice per revision) | 1–2 days |
-| B3 | the field-drop script (~570 grep hits, false ones: `go_cmp`, `Spec/cmp/`, PkgTable, mvcc's `γ.cmp`) | 1 day |
+| B′ | the field-drop script (~570 grep hits, false ones: `go_cmp`, `Spec/cmp/`, PkgTable, mvcc's `γ.cmp`) | 1 day |
