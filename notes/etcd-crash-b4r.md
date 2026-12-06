@@ -43,6 +43,19 @@ and `srvKeepRestart_alloc` forming the rows at `RowPh.init` (`srvBkRow_init`/`bk
   the `.restart true`/stopped crash laws do not). Wiring the arm alone leaves `srvKeepRestart_alloc`/`MemberCrashBoot`
   red (no `sorry` allowed). Also `srvKeepAt` gaining `γp B` reaches `srvKeepInv` and `srvMemberDir`'s `gen` cases
   (`SrvCustody.gen` would carry `γp B` beside `γph γt kr`): NewServer.spec's vocabulary.
+- **Build state: the move (`702ada026f`) is UNBUILT** (stopped at budget; the only fk-lean2 build started was the seed of
+  the base `28ee45d838`). First step for the next agent: targeted build of `…etcdserver.SrvKeep`, `…dist.crash.CrashImageK`,
+  `…CrashImageKRFHolds`, `…KBStep`, `…MemberCrashBoot`, `…etcdstart.Restart`; then `etc/tier-check.py --check`.
+  Likely fixes: opens/namespaces inside `SrvKeep.lean`'s `namespace crashK` block (it opens only `bkImage` beyond
+  `keepDefs`' opens), and whether `memberRestartFacts` had taken `v3rpc_sem` (callers passing it explicitly).
+- **What the new crash-mode contract must accept from us** (unchanged from R4's notes): beside `srvFilesLent srvKeepN Wt
+  (srvRowsT id B (srvKBC …) (srvKBWF …)) (srvRowsP dd B (bkPayload …) (srvKBWF …))` (`srvFilesLent_keep` +
+  `srvKeepRF_lends`) and `Wt RowPh.init`: code's `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)` (from
+  `srvBkRow_init`), `walFilesH B.a`, `∃ qp, walAreaHeld B.a qp`, and the rows' `B` (`B.Dn = D`, `B.i0`, `B.J`).
+- **Left for `hR`:** decide blocker 2 (switch `memberRestart`/`memberGen_boot.law`'s restart arm to `memberRestartK`,
+  with every crash law producing `srvCrashImageK`); then wire the arm, restate `srvKeepRestart_alloc` over
+  `srvCrashImageAtK` (rows at `RowPh.init` via `srvBkRow_init`, `ghostVar γp` alloc), `MemberCrashBoot` passing the
+  contract's pieces above; then the new contract (94365971's) and `hNS`'s crash arm.
 
 ## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
 
