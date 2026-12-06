@@ -231,7 +231,11 @@ write and search), which the program's own calls cannot undo: the trusted models
 `O_CREAT` open whose `perm` lacks owner read or write and on a `mkdir` whose mode lacks owner read, write
 or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s `Mkdir`; etcd-grove#88,
 2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
-a non-root user, such modes give `EACCES` on the later `open` or walk).
+a non-root user, such modes give `EACCES` on the later `open` or walk). The process umask has no owner
+bits (`umask & 0o700 = 0`), so the modes the models allow keep the owner's access (measured as a contrast:
+`TestPermOwnerUmask`); no translated code can change the umask (`syscall.Umask`, `unix.Umask` are names
+only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own `syscall`
+translation too).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:
