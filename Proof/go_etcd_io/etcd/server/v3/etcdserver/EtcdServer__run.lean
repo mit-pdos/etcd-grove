@@ -248,14 +248,8 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     fun m hm h => ciJ_iff _ _ _ HJ m (by have := habove m hm; omega)
   ihave %Hlgt := isServerC_lm K C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ Hsrv
   have hok' : logShapeM B.E.lm (unapplied ai ce) := by
-    rw [hun]
-    cases hK : K.isOn
-    · rw [hK, logShapeM_false] at hok
-      rw [logShapeM_false, ← Hlgt.2, ← Hlgt.1]
-      exact ((logShape_append _ A ce).1 hok).2
-    · rw [hK] at hok
-      rw [logShapeM_true, ← Hlgt.2, ← Hlgt.1]
-      exact fun m hm => hok m (List.mem_append_right A hm)
+    rw [hun, logShapeM_true, ← Hlgt.2, ← Hlgt.1]
+    exact fun m hm => hok m (List.mem_append_right A hm)
   have hb1 : uint.Z ai + 1 < 2 ^ 64 := by
     have h1 := hidx.1
     simp only [List.length_append] at h1
@@ -526,7 +520,7 @@ theorem srvRestR_img (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A :
 /-- **The start chain's auth layer is the component's** (`kvInv_ch0_off`/`kvInvOn_ch0` over the
 server's view). -/
 theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (hM : E.authMode = K.mode) :
     isServerC K s γ ci TM E ρ γr ⊢ |={⊤}=> ⌜γr.kv.ch0 = apply.alarmChain K.isOn false false⌝ := by
   iintro #H
   ihave #H' := (isServerM_C K s γ ci TM E ρ γr).2 $$ H
@@ -536,11 +530,9 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
   icases Hatm with ⟨-, -, #Hki⟩
   cases K with
   | off =>
-    ihave #Hki := (show srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvsOff E γr from .rfl) $$ Hki
-    iunfold srvKVInvsOff at Hki
-    icases Hki with ⟨#Hkv, -⟩
-    imod (kvInv_ch0_off γr.raft γr.kv) $$ Hkv with %h
-    imodintro; ipureintro; exact h
+    -- (no-mode N3 m5a) no server runs with auth off
+    ihave #H'' := (isServerM_C .off s γ ci TM E ρ γr).2 $$ H
+    iapply isServerM_off s γ ci TM E ρ γr _ (by rw [hM]; rfl) $$ H''
   | on γa =>
     ihave #Hki := (show srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvs E γr
       from srvKVInvsM_true s E γr) $$ Hki
@@ -644,7 +636,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   have hon : B.E.authOn = K.isOn := by
     simp only [apply.AEnv.authOn, hMB, AuthC.mode_isOn]
   have hany : B.E.authMode ≠ .any := by rw [hMB]; cases K <;> simp [AuthC.mode]
-  imod isServerC_ch0 K C.s B.γ C.ci B.TM B.E C.ρ C.γr $$ Hsrv with %hch
+  imod isServerC_ch0 K C.s B.γ C.ci B.TM B.E C.ρ C.γr hMB $$ Hsrv with %hch
   -- (R2d'a task 4) the rest buckets at an image of the ghost log with the model's ids
   ihave %HpA := srvRLogLb_prefix C.γr.raft A rp.A₀ $$ [HlbA HlbA0]
   · rw [← hρ]; iframe HlbA HlbA0
@@ -703,7 +695,6 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
     g r0 rtm hmir hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia hids hraft (by rw [Hkc.1, hc00])
     (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega) (by rw [← hγn]; exact hns)
-  rw [hon] at hS
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
@@ -746,12 +737,12 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   have hon' : E'.authOn = K.isOn := by
     simp only [apply.AEnv.authOn, hMB', AuthC.mode_isOn]
   ihave #Hsrv3 : isServerC K C.s γ' C.ci TM' E' C.ρ C.γr $$ []
-  · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr).1; rw [← hon]; iexact Hsrv''
+  · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr).1; iexact Hsrv''
   ihave HKV : srvApplyKVC K C.s E' C.γw x' (kvAuth C.γr.kv A'') $$ [HKV]
-  · iapply (srvApplyKVM_C K C.s E' C.γw x' _).1; rw [hγw, ← hon]; iexact HKV
+  · iapply (srvApplyKVM_C K C.s E' C.γw x' _).1; rw [hγw]; iexact HKV
   ihave Hkr : kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
     $$ [Hka]
-  · rw [kvRunM_split, hgA, ← hon]
+  · rw [kvRunM_split, hgA]
     iframe Hka
     ipureintro; exact Hkc
   ihave HRS : srvRestRM E' C.γr rp A'' $$ [HRS]
@@ -853,7 +844,7 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) (TM : MetaCI → IProp GF)
   icases Hrs with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hwg, Hrdk, Hkv, Hao, Hal, Hkr,
     Hrest, Hap, Hfs, Htok, Hso, #Hsup⟩
   obtain ⟨Hloop, Hce, Hg⟩ := Hok
-  icases kvRunM_lbR _ _ _ _ _ _ _ $$ Hkr with ⟨#HlbA, Hkr⟩
+  icases kvRunM_lbR true _ _ _ _ _ _ $$ Hkr with ⟨#HlbA, Hkr⟩
   have hgh : ghostOf ⟨P.length, A₀⟩ P = A₀ := ghostOf_in ⟨P.length, A₀⟩ P hP
   iunfold applyResR
   iexists ⟨C.γ, TM, C.E, C.b⟩, st₀, ai, at', a, t, cs, C.x₀, sa₀, g₀
@@ -1280,7 +1271,7 @@ theorem EtcdServer.run.wp_proofG
     icases Hkr with ⟨Hka0, %Hkc0⟩
     ihave Hkr : kvRunM γr ai₀ c₀ A₀ x₀ sa₀ $$ [Hka0]
     · rw [kvRunM_split]; iframe Hka0; ipureintro; exact Hkc0
-    icases kvRunM_lbR _ _ _ _ _ _ _ $$ Hkr with ⟨#HlbA0, Hkr⟩
+    icases kvRunM_lbR true _ _ _ _ _ _ $$ Hkr with ⟨#HlbA0, Hkr⟩
     isplitl [Hst Hbe Happ Hrt₀ Hlr' Hbr Hwr Hrdk HKV Hao Hal Hkr HRS HAR Hfs HtokR Hso]
     · iunfold srvRestartAtR
       iexists st₀, a₀, t₀, f₀, g₀, sa₀
@@ -1593,41 +1584,15 @@ theorem EtcdServer.run.wp_proofG
     -- (auth-lease S3c) auth off from the payload's `¬ leasesNoExpiry` and the slice's guard
     ihave %Hg := srvGrantGuard_expired_off E.lg E.authMode.isOn ls $$ []
     · iframe Hls; ipureintro; exact Hnx
-    ihave %Hlgt := isServerC_lg C s γ ci TM E ρ γr $$ Hsrv
-    have hCoff : C.isOn = false := by
-      have h2 := Hg.2
-      rw [hM, AuthC.mode_isOn] at h2
-      exact h2
-    obtain ⟨mo, Hmo⟩ := Hslg
-    cases mo with
-    | none =>
-      have h1 : γr.kv.lg = false := by rw [KVNames.lg_eq, lease.runCfg_lm Hmo]; rfl
-      have h2 := Hlgt.2 hCoff
-      iexfalso; ipureintro
-      rw [h1, Hg.1] at h2
-      exact Bool.false_ne_true h2
-    | mono =>
-      iexfalso; ipureintro
-      exact Hnx (lease.runCfg_noExpiry Hmo)
-    | revocable =>
-      -- (revoke-open, 2026-11-06) the revocation with `#Hrvk` and the loop's thread token
-      obtain ⟨hlev, hrevo⟩ := lease.runCfg_revoke Hmo
-      have hrev := srvRevokeOpen_spec hrevo
-      have hlm : ρ.rd.kv.lm = .revocable := by rw [Hlgt.1]; exact lease.runCfg_lm Hmo
-      ihave #Hfa : srvFieldsAt s γ ci γr.raft.raft.cl TM E ρ fv $$ []
-      · rw [← srvFieldsAtM_false, ← hCoff]; iexact Hfv
-      ihave #Hpe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
-      · iPkgInit
-      (try wp_auto)
-      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls $$ [Htok] as Htok
-      · iframe #; iframe Htok
-        ipureintro; exact ⟨hlm, hlev, Hg.2⟩
-      (try wp_auto)
-      wp_for_post
-      iframe
-      iexists A, Ps, pl, Q, R
-      iframe
-      iframe #
+    -- (no-mode N3 m5a) dead: the slice's guard is the fields' `lessorOk E.lg E.authMode.isOn`, whose
+    -- delivery says auth off (`Hg.2`), and the server runs with auth on (`isServerM_isOn`).
+    -- m5a STOP-DESIGN: once the fields' guard is keyed on the deployment's `ρ.kv.au` (as `lease.bootCfg`'s
+    -- is, m5a-texts §B′), this arm is live at `au = false` and revokes through `revokeExpiredLeases`
+    -- (whose spec then takes `srvFieldsAtM`).
+    ihave #HsrvM := (isServerM_C C s γ ci TM E ρ γr).2 $$ Hsrv
+    ihave %Hon := isServerM_isOn s γ ci TM E ρ γr $$ HsrvM
+    iexfalso; ipureintro
+    rw [Hg.2] at Hon; exact Bool.false_ne_true Hon
   -- `err := <-s.errorc`: nothing is sent on it (D19m: `apply` never asks `stopWithDelay` to
   -- stop the server, the transport has no peer that reports this member removed)
   iapply BigAndL.bigAndL_cons.2
