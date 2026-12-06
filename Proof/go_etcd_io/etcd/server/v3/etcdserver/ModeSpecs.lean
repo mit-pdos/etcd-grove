@@ -355,7 +355,8 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))) }}
 
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
 answer to `rq'` (`appliedOk`: dispatched, the apply package's response, no error); failure, no
@@ -390,7 +391,8 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM false E ρ rq' F err Qr) ∨
-          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -520,7 +522,7 @@ theorem EtcdServer.raftRequest.spec_off
     iframe HL HQ
     ipureintro; exact Hst.2.2.2.1
   · iright
-    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨#HpE, Hdep⟩)⟩
+    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨#HpE, HpF0, Hdep, #HnA⟩)⟩
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
@@ -528,7 +530,7 @@ theorem EtcdServer.raftRequest.spec_off
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
-      iright; iframe HpE Hdep
+      iright; iframe HpE HpF0 Hdep HnA
 
 /-- The mode-off `doSerialize` from the spec (the auth info's binding dropped). -/
 theorem EtcdServer.doSerialize.spec_off
