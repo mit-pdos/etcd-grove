@@ -411,6 +411,15 @@ def run_groups(fn, groups, size=len):
 TCB_CACHE_VERSION = "tcb-report-cache 2"
 TCB_CACHE_SCRIPTS = ("tcb-report.lean", "proof_roots.py", "goose.py", "lean_cache.py")
 TCB_CACHE_MAX_BYTES = 40 << 30  # the largest group's entry is 560 MB
+TCB_GROUP_LINE = b'{"t":"group"}\n'
+
+
+def _complete(body):
+    """Whether `body` is one whole run's output of `etc/tcb-report.lean`: its `group` line first
+    and only, every line ended, no NUL. A run whose output another process truncated (an empty
+    body was cached on the VM, 2026-12-06: every root of its 150 modules missing) is not."""
+    return (body.startswith(TCB_GROUP_LINE) and body.endswith(b"\n")
+            and body.count(TCB_GROUP_LINE) == 1 and b"\0" not in body)
 
 
 def run(json_path, prog):
@@ -422,8 +431,13 @@ def run(json_path, prog):
     env["PATH"] = os.path.expanduser("~/.elan/bin") + os.pathsep + env.get("PATH", "")
     check_built(prog, env)
     runs = lean_runs()
-    tmp = json_path + ".tmp"
+    # this process's own temporary files (two runs in one worktree, as `etc/gates.sh`'s collection
+    # and errorf-wrap checks after a failed trust-base check, truncated and removed each other's,
+    # 2026-12-06); each group's output is read back through the file object its run wrote, so a
+    # file removed under it (`vm-build.sh`'s rsync --delete of `.lake/`) still reads whole
+    tmp = f"{json_path}.tmp.{os.getpid()}"
     outs = [f"{tmp}.{i}" for i in range(len(runs))]
+    files = [None] * len(runs)
     script = lean_script("etc/tcb-report.lean", env)
 
     # a group's output from the cache (etc/lean_cache.py: keyed by everything the run can read,
@@ -445,26 +459,35 @@ def run(json_path, prog):
     def one(i):
         if ctx is not None:
             body = lean_cache.cache_get(cache_dir, keys[i], "tcb-report")
+            if body is not None and not _complete(body):
+                print(f"{prog}: ignoring an incomplete cache entry {keys[i]}", file=sys.stderr)
+                body = None
             if body is not None:
-                with open(outs[i], "wb") as f:
-                    f.write(body)
+                files[i] = f = open(outs[i], "w+b")
+                f.write(body)
                 return "hit"
         t0 = time.monotonic()
-        with open(outs[i], "w") as f:
-            rc = subprocess.run(
-                lake("env", *script, *tcb_args(), *runs[i]),
-                cwd=ROOT, stdout=f, env=env, check=False,
-            ).returncode
+        files[i] = f = open(outs[i], "w+b")
+        rc = subprocess.run(
+            lake("env", *script, *tcb_args(), *runs[i]),
+            cwd=ROOT, stdout=f, env=env, check=False,
+        ).returncode
         print(f"{prog}: Lean run of {len(runs[i])} root modules ({runs[i][0]}, ...): "
               f"{time.monotonic() - t0:.0f}s", file=sys.stderr)
-        if rc == 0 and ctx is not None:
-            try:
-                same = ctx.key([*tcb_args(), *runs[i]], runs[i])[0] == keys[i]
-            except lean_cache.NoCache:
-                same = False
-            if same:  # nothing rebuilt during the run
-                with open(outs[i], "rb") as f:
-                    lean_cache.cache_put(cache_dir, keys[i], f.read(), {
+        if rc == 0:
+            f.seek(0)
+            body = f.read()
+            if not _complete(body):
+                print(f"{prog}: the output of etc/tcb-report.lean {' '.join(runs[i])} is "
+                      f"incomplete ({len(body)} bytes)", file=sys.stderr)
+                return "incomplete"
+            if ctx is not None:
+                try:
+                    same = ctx.key([*tcb_args(), *runs[i]], runs[i])[0] == keys[i]
+                except lean_cache.NoCache:
+                    same = False
+                if same:  # nothing rebuilt during the run
+                    lean_cache.cache_put(cache_dir, keys[i], body, {
                         "modules": len(runs[i]), "head": git_head(), "root": ROOT}, "tcb-report")
         return rc
 
@@ -479,22 +502,27 @@ def run(json_path, prog):
         for mods, rc in zip(runs, codes):
             if rc != 0:
                 sys.exit(f"{prog}: etc/tcb-report.lean {' '.join(mods)} failed (exit {rc})")
-        with open(tmp, "w") as f:
+        with open(tmp, "wb") as f:
             meta = {"t": "meta", "modules": sorted(m for r in runs for m in r), "head": git_head(),
                     "watch": watch_args()}
-            f.write(json.dumps(meta) + "\n")
-            for o in outs:
-                with open(o) as g:
-                    while True:
-                        b = g.read(1 << 24)
-                        if not b:
-                            break
-                        f.write(b)
+            f.write(json.dumps(meta).encode() + b"\n")
+            for g in files:
+                g.seek(0)
+                while True:
+                    b = g.read(1 << 24)
+                    if not b:
+                        break
+                    f.write(b)
         os.replace(tmp, json_path)
     finally:
+        for g in files:
+            if g is not None:
+                g.close()
         for o in outs + [tmp]:
-            if os.path.exists(o):
+            try:
                 os.remove(o)
+            except FileNotFoundError:
+                pass
 
 
 def _names(objs):
