@@ -200,7 +200,7 @@ theorem restOut_revoke (rq : apply.IRRModel) (v3 : Bool) (x x' : apply.ApplyKV)
     (h : apply.applyStep rq v3 x x' out) :
     apply.restOut rq v3 out r = apply.restAfter rq v3 r := by
   cases out with
-  | skipped => exact absurd h.1 (by rw [hr.2.2]; decide)
+  | skipped => exact absurd h.1 (by rw [hr.2.2.1]; decide)
   | rejected => exact absurd h.1 (by rw [hr.2.1]; decide)
   | dispatched o skip => rfl
 
@@ -785,7 +785,7 @@ theorem revokeA_table (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
       apply.revokeRest_noV3]
   | true =>
     cases out with
-    | skipped => exact absurd hs.1 (by rw [hr.2.2]; decide)
+    | skipped => exact absurd hs.1 (by rw [hr.2.2.1]; decide)
     | rejected => exact absurd hs.1 (by rw [hr.2.1]; decide)
     | dispatched o skip =>
       obtain ⟨l, ns, rfl⟩ := dispatchStep_start_revoke rq hr x.log o (by rw [← hch0, ← hch]; exact hs.2.1)
@@ -1563,7 +1563,7 @@ theorem applyResultIs_notNoSpace_revoke (rq : apply.IRRModel) (x x' : apply.Appl
         structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
         notNoSpaceErr err) := by
   have hr' := hr
-  obtain ⟨hk, hna, hns⟩ := hr
+  obtain ⟨hk, hna, hns, -⟩ := hr
   iintro #Hv #Hli H
   cases out with
   | skipped => exact absurd hs.1 (by rw [hns]; decide)

@@ -39,13 +39,17 @@ attribute [irreducible] ServerConfig.ty
 @[reducible] noncomputable def grpcOverheadBytes [GooseExts] [GoGlobalContext] : val :=
   #(524288 : Int)
 
+opaque DefaultLeasePromoteExtension [GooseExts] [GoGlobalContext] : val
+
+opaque LeaseClockDriftPPM [GooseExts] [GoGlobalContext] : val
+
 noncomputable def CheckDuplicateURL [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/config.CheckDuplicateURL"
 
 /-- VerifyBootstrap sanity-checks the initial config for bootstrap case
     and returns an error for things that should never happen.
 
-    go: config.go:207:24 -/
+    go: config.go:219:24 -/
 noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -118,7 +122,7 @@ noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext
 
 /-- hasLocalMember checks that the cluster at least contains the local server.
 
-    go: config.go:241:24 -/
+    go: config.go:253:24 -/
 noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -151,7 +155,7 @@ noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Pair (Var "urls") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: config.go:300:24 -/
+/-- go: config.go:312:24 -/
 noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -167,7 +171,7 @@ noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:302:24 -/
+/-- go: config.go:314:24 -/
 noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -193,7 +197,7 @@ noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:309:24 -/
+/-- go: config.go:321:24 -/
 noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -211,7 +215,7 @@ noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:311:24 -/
+/-- go: config.go:323:24 -/
 noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -229,7 +233,7 @@ noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext]
 
 /-- ReqTimeout returns timeout for request to finish.
 
-    go: config.go:316:24 -/
+    go: config.go:328:24 -/
 noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -244,7 +248,7 @@ noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:322:24 -/
+/-- go: config.go:371:24 -/
 noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -259,7 +263,7 @@ noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:326:24 -/
+/-- go: config.go:375:24 -/
 noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -274,7 +278,7 @@ noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:331:6 -/
+/-- go: config.go:380:6 -/
 noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "urlsmap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -331,7 +335,7 @@ noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "um") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: config.go:345:24 -/
+/-- go: config.go:394:24 -/
 noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -356,7 +360,7 @@ noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlo
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:352:24 -/
+/-- go: config.go:401:24 -/
 noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -372,7 +376,7 @@ noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:354:24 -/
+/-- go: config.go:403:24 -/
 noncomputable def ServerConfig.MaxRequestBytesWithOverhead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -476,6 +480,7 @@ structure ServerConfig [GooseExts] where
   Logger' : Loc
   ForceNewCluster' : Bool
   LeaseCheckpointInterval' : _root_.Perennial.time.Duration
+  LeasePromoteExtension' : _root_.Perennial.time.Duration
   EnableGRPCGateway' : Bool
   EnableDistributedTracing' : Bool
   TracerOptions' : GoSlice
@@ -490,7 +495,7 @@ structure ServerConfig [GooseExts] where
   Metrics' : GoString
 
 noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig :=
-  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def ServerConfig.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
@@ -538,6 +543,7 @@ noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig 
 (go.field_decl.FieldDecl go!"Logger" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
 (go.field_decl.FieldDecl go!"ForceNewCluster" go.bool),
 (go.field_decl.FieldDecl go!"LeaseCheckpointInterval" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"LeasePromoteExtension" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"EnableGRPCGateway" go.bool),
 (go.field_decl.FieldDecl go!"EnableDistributedTracing" go.bool),
 (go.field_decl.FieldDecl go!"TracerOptions" (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Option.ty)),
@@ -654,6 +660,8 @@ class ServerConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_ForceNewCluster : ∀ (x : ServerConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"ForceNewCluster") (PairV #x #y) (Val #(({ x with ForceNewCluster' := y } : ServerConfig)))
   get_LeaseCheckpointInterval : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"LeaseCheckpointInterval") #x (Val #(x.LeaseCheckpointInterval'))
   set_LeaseCheckpointInterval : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"LeaseCheckpointInterval") (PairV #x #y) (Val #(({ x with LeaseCheckpointInterval' := y } : ServerConfig)))
+  get_LeasePromoteExtension : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"LeasePromoteExtension") #x (Val #(x.LeasePromoteExtension'))
+  set_LeasePromoteExtension : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"LeasePromoteExtension") (PairV #x #y) (Val #(({ x with LeasePromoteExtension' := y } : ServerConfig)))
   get_EnableGRPCGateway : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"EnableGRPCGateway") #x (Val #(x.EnableGRPCGateway'))
   set_EnableGRPCGateway : ∀ (x : ServerConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"EnableGRPCGateway") (PairV #x #y) (Val #(({ x with EnableGRPCGateway' := y } : ServerConfig)))
   get_EnableDistributedTracing : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"EnableDistributedTracing") #x (Val #(x.EnableDistributedTracing'))
@@ -679,7 +687,7 @@ class ServerConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   get_Metrics : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"Metrics") #x (Val #(x.Metrics'))
   set_Metrics : ∀ (x : ServerConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"Metrics") (PairV #x #y) (Val #(({ x with Metrics' := y } : ServerConfig)))
   method_set : go.MethodSetIs ServerConfig.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerConfig.ty) [(go!"BackendPath", (some (go.signature.Signature [] false [go.string]))), (go!"BootstrapTimeoutEffective", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ElectionTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"MaxRequestBytesWithOverhead", (some (go.signature.Signature [] false [go.uint]))), (go!"MemberDir", (some (go.signature.Signature [] false [go.string]))), (go!"PeerDialTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ReqTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ShouldDiscover", (some (go.signature.Signature [] false [go.bool]))), (go!"SnapDir", (some (go.signature.Signature [] false [go.string]))), (go!"VerifyBootstrap", (some (go.signature.Signature [] false [go.error]))), (go!"VerifyJoinExisting", (some (go.signature.Signature [] false [go.error]))), (go!"WALDir", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/config.advertiseMatchesCluster", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/config.hasLocalMember", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType ServerConfig.ty) [(go!"BackendPath", (some (go.signature.Signature [] false [go.string]))), (go!"BootstrapTimeoutEffective", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ElectionTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"LeaseLocalAckWindow", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"LeasePromoteExtensionOrDefault", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"MaxRequestBytesWithOverhead", (some (go.signature.Signature [] false [go.uint]))), (go!"MemberDir", (some (go.signature.Signature [] false [go.string]))), (go!"PeerDialTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ReqTimeout", (some (go.signature.Signature [] false [_root_.Perennial.time.Duration.ty]))), (go!"ShouldDiscover", (some (go.signature.Signature [] false [go.bool]))), (go!"SnapDir", (some (go.signature.Signature [] false [go.string]))), (go!"VerifyBootstrap", (some (go.signature.Signature [] false [go.error]))), (go!"VerifyJoinExisting", (some (go.signature.Signature [] false [go.error]))), (go!"WALDir", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/config.advertiseMatchesCluster", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/config.hasLocalMember", (some (go.signature.Signature [] false [go.error])))]
   ptr_BackendPath_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"BackendPath" ServerConfig.BackendPath.impl
   ptr_BootstrapTimeoutEffective_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"BootstrapTimeoutEffective" ServerConfig.BootstrapTimeoutEffective.impl
   ptr_ElectionTimeout_unfold : MethodUnfold (go.GoType.PointerType ServerConfig.ty) go!"ElectionTimeout" ServerConfig.ElectionTimeout.impl
@@ -785,6 +793,8 @@ attribute [instance] ServerConfig.TypeAssumptions.type_repr
   ServerConfig.TypeAssumptions.set_ForceNewCluster
   ServerConfig.TypeAssumptions.get_LeaseCheckpointInterval
   ServerConfig.TypeAssumptions.set_LeaseCheckpointInterval
+  ServerConfig.TypeAssumptions.get_LeasePromoteExtension
+  ServerConfig.TypeAssumptions.set_LeasePromoteExtension
   ServerConfig.TypeAssumptions.get_EnableGRPCGateway
   ServerConfig.TypeAssumptions.set_EnableGRPCGateway
   ServerConfig.TypeAssumptions.get_EnableDistributedTracing

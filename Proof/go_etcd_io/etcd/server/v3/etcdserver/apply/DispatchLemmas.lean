@@ -85,6 +85,9 @@ theorem leaseGrantIs_nn (l : Loc) (a : LeaseGrantModel) : leaseGrantIs (GF := GF
 theorem leaseRevokeIs_nn (l : Loc) (a : w64) : leaseRevokeIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold leaseRevokeIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
+theorem leasePrimaryIs_nn (l : Loc) (a : w64) : leasePrimaryIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
+  unfold leasePrimaryIs; iintro ⟨%h, -⟩; ipureintro; exact h
+
 theorem alarmRequestIs_nn (l : Loc) (a : AlarmModel) : alarmRequestIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold alarmRequestIs; iintro ⟨%h, -⟩; ipureintro; exact h
 

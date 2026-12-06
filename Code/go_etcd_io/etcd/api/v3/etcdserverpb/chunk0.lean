@@ -50,6 +50,11 @@ noncomputable def EmptyResponse.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] EmptyResponse.ty
 
+noncomputable def LeasePrimaryRequest.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/api/v3/etcdserverpb.LeasePrimaryRequest" [])
+
+attribute [irreducible] LeasePrimaryRequest.ty
+
 noncomputable def InternalAuthenticateRequest.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/api/v3/etcdserverpb.InternalAuthenticateRequest" [])
 
@@ -47934,6 +47939,8 @@ noncomputable def InternalRaftRequest.PbModelSize.impl [GooseExts] [GoGlobalCont
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -48241,6 +48248,26 @@ noncomputable def InternalRaftRequest.PbModelSize.impl [GooseExts] [GoGlobalCont
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0")))))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseCheckpoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Val UntypedNil))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaseCheckpointRequest.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseCheckpoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")))
@@ -48403,7 +48430,7 @@ noncomputable def InternalRaftRequest.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:11620:31 -/
+    go: pbmodel_gen.go:11627:31 -/
 noncomputable def InternalRaftRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -48414,6 +48441,8 @@ noncomputable def InternalRaftRequest.PbModelAppend.impl [GooseExts] [GoGlobalCo
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))
   (Let "cached" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "cached"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -50135,6 +50164,97 @@ noncomputable def InternalRaftRequest.PbModelAppend.impl [GooseExts] [GoGlobalCo
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 13))
+  (Let "$a2" (Val #(W64 2))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendTag []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendVarint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))
+  (Let "before" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelAppend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "b2" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b2"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b2"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "before")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "k"))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.models_lab.pbcodec.Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.models_lab.pbcodec.Error.ty))) (Let "$v0" (Val #(go!"size mismatch"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.models_lab.pbcodec.Error.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Msg")) (ElementExpression go.string (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b2"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b2") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "before") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "k") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 12))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendTag []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendVarint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseCheckpoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Val UntypedNil))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeaseCheckpointRequest.ty) go!"PbModelSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseCheckpoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")))
@@ -50854,7 +50974,7 @@ noncomputable def InternalRaftRequest.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:12070:31 -/
+    go: pbmodel_gen.go:12095:31 -/
 noncomputable def InternalRaftRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -50981,7 +51101,7 @@ noncomputable def InternalRaftRequest.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:12098:31 -/
+    go: pbmodel_gen.go:12123:31 -/
 noncomputable def InternalRaftRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -50996,6 +51116,8 @@ noncomputable def InternalRaftRequest.PbModelDecodeField.impl [GooseExts] [GoGlo
   (Let "typ" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "typ"))
   (Let "num" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "num"))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -52622,6 +52744,127 @@ noncomputable def InternalRaftRequest.PbModelDecodeField.impl [GooseExts] [GoGlo
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "v") (Var "$r0")))))))))))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num")) (Val #(W64 13)))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ")) (Val #(W64 2)))) (Val #false)))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.ConsumeBytes []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "v"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "depth")) (Val #(W64 1))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc LeasePrimaryRequest.ty))) (App (Val (GoInstruction (CompositeLiteral LeasePrimaryRequest.ty))) (LiteralValue [])))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "v") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num")) (Val #(W64 12)))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ")) (Val #(W64 0)))) (Val #false)))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.ConsumeVarint []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "v") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num")) (Val #(W64 11)))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ")) (Val #(W64 2)))) (Val #false)))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.ConsumeBytes []))) (Val #())) (Var "$a0")))
@@ -53310,7 +53553,7 @@ noncomputable def InternalRaftRequest.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:12523:31 -/
+    go: pbmodel_gen.go:12569:31 -/
 noncomputable def InternalRaftRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -53333,13 +53576,15 @@ noncomputable def InternalRaftRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:12534:31 -/
+    go: pbmodel_gen.go:12580:31 -/
 noncomputable def InternalRaftRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
   (Seq (App (Val exceptionDo)
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))
   (Let "src" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -53669,6 +53914,25 @@ noncomputable def InternalRaftRequest.PbModelMergeFrom.impl [GooseExts] [GoGloba
   (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc LeasePrimaryRequest.ty))) (App (Val (GoInstruction (CompositeLiteral LeasePrimaryRequest.ty))) (LiteralValue [])))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeasePrimary"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseRevokeClaim"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "m"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (App (Val (GoInstruction (StructFieldRef InternalRaftRequest.ty go!"LeaseCheckpoint"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType InternalRaftRequest.ty)))) (Var "src")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeaseCheckpointRequest.ty)))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
@@ -53810,7 +54074,7 @@ noncomputable def InternalRaftRequest.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:12739:31 -/
+    go: pbmodel_gen.go:12794:31 -/
 noncomputable def InternalRaftRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -53846,7 +54110,7 @@ noncomputable def InternalRaftRequest.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:12749:31 -/
+    go: pbmodel_gen.go:12804:31 -/
 noncomputable def InternalRaftRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -53883,7 +54147,7 @@ noncomputable def InternalRaftRequest.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:12760:31 -/
+    go: pbmodel_gen.go:12815:31 -/
 noncomputable def InternalRaftRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -53903,7 +54167,7 @@ noncomputable def InternalRaftRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:12768:31 -/
+    go: pbmodel_gen.go:12823:31 -/
 noncomputable def InternalRaftRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -53917,7 +54181,7 @@ noncomputable def InternalRaftRequest.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:12774:31 -/
+    go: pbmodel_gen.go:12829:31 -/
 noncomputable def InternalRaftRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -53938,7 +54202,7 @@ noncomputable def InternalRaftRequest.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:12783:31 -/
+    go: pbmodel_gen.go:12838:31 -/
 noncomputable def InternalRaftRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -53987,7 +54251,7 @@ noncomputable def InternalRaftRequest.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:12799:27 -/
+    go: pbmodel_gen.go:12854:27 -/
 noncomputable def LeaseCheckpoint.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -54075,7 +54339,7 @@ noncomputable def LeaseCheckpoint.PbModelSize.impl [GooseExts] [GoGlobalContext]
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:12831:27 -/
+    go: pbmodel_gen.go:12886:27 -/
 noncomputable def LeaseCheckpoint.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -54155,7 +54419,7 @@ noncomputable def LeaseCheckpoint.PbModelAppend.impl [GooseExts] [GoGlobalContex
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:12851:27 -/
+    go: pbmodel_gen.go:12906:27 -/
 noncomputable def LeaseCheckpoint.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -54282,7 +54546,7 @@ noncomputable def LeaseCheckpoint.PbModelDecode.impl [GooseExts] [GoGlobalContex
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:12879:27 -/
+    go: pbmodel_gen.go:12934:27 -/
 noncomputable def LeaseCheckpoint.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -54462,7 +54726,7 @@ noncomputable def LeaseCheckpoint.PbModelDecodeField.impl [GooseExts] [GoGlobalC
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:12909:27 -/
+    go: pbmodel_gen.go:12964:27 -/
 noncomputable def LeaseCheckpoint.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -54485,7 +54749,7 @@ noncomputable def LeaseCheckpoint.PbModelIsInit.impl [GooseExts] [GoGlobalContex
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:12920:27 -/
+    go: pbmodel_gen.go:12975:27 -/
 noncomputable def LeaseCheckpoint.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -54535,7 +54799,7 @@ noncomputable def LeaseCheckpoint.PbModelMergeFrom.impl [GooseExts] [GoGlobalCon
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:12942:27 -/
+    go: pbmodel_gen.go:12997:27 -/
 noncomputable def LeaseCheckpoint.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -54571,7 +54835,7 @@ noncomputable def LeaseCheckpoint.PbModelUnmarshal.impl [GooseExts] [GoGlobalCon
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:12952:27 -/
+    go: pbmodel_gen.go:13007:27 -/
 noncomputable def LeaseCheckpoint.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -54608,7 +54872,7 @@ noncomputable def LeaseCheckpoint.PbModelClone.impl [GooseExts] [GoGlobalContext
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:12963:27 -/
+    go: pbmodel_gen.go:13018:27 -/
 noncomputable def LeaseCheckpoint.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -54628,7 +54892,7 @@ noncomputable def LeaseCheckpoint.PbModelIsNil.impl [GooseExts] [GoGlobalContext
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:12971:27 -/
+    go: pbmodel_gen.go:13026:27 -/
 noncomputable def LeaseCheckpoint.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -54642,7 +54906,7 @@ noncomputable def LeaseCheckpoint.PbModelReset.impl [GooseExts] [GoGlobalContext
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:12977:27 -/
+    go: pbmodel_gen.go:13032:27 -/
 noncomputable def LeaseCheckpoint.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -54663,7 +54927,7 @@ noncomputable def LeaseCheckpoint.PbModelSelf.impl [GooseExts] [GoGlobalContext]
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:12986:27 -/
+    go: pbmodel_gen.go:13041:27 -/
 noncomputable def LeaseCheckpoint.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -54712,7 +54976,7 @@ noncomputable def LeaseCheckpoint.PbModelMerge.impl [GooseExts] [GoGlobalContext
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:13002:34 -/
+    go: pbmodel_gen.go:13057:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -54806,7 +55070,7 @@ noncomputable def LeaseCheckpointRequest.PbModelSize.impl [GooseExts] [GoGlobalC
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:13032:34 -/
+    go: pbmodel_gen.go:13087:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -54939,7 +55203,7 @@ noncomputable def LeaseCheckpointRequest.PbModelAppend.impl [GooseExts] [GoGloba
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:13058:34 -/
+    go: pbmodel_gen.go:13113:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55066,7 +55330,7 @@ noncomputable def LeaseCheckpointRequest.PbModelDecode.impl [GooseExts] [GoGloba
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:13086:34 -/
+    go: pbmodel_gen.go:13141:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55218,7 +55482,7 @@ noncomputable def LeaseCheckpointRequest.PbModelDecodeField.impl [GooseExts] [Go
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:13112:34 -/
+    go: pbmodel_gen.go:13167:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55241,7 +55505,7 @@ noncomputable def LeaseCheckpointRequest.PbModelIsInit.impl [GooseExts] [GoGloba
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:13123:34 -/
+    go: pbmodel_gen.go:13178:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -55304,7 +55568,7 @@ noncomputable def LeaseCheckpointRequest.PbModelMergeFrom.impl [GooseExts] [GoGl
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:13144:34 -/
+    go: pbmodel_gen.go:13199:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55340,7 +55604,7 @@ noncomputable def LeaseCheckpointRequest.PbModelUnmarshal.impl [GooseExts] [GoGl
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:13154:34 -/
+    go: pbmodel_gen.go:13209:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55377,7 +55641,7 @@ noncomputable def LeaseCheckpointRequest.PbModelClone.impl [GooseExts] [GoGlobal
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:13165:34 -/
+    go: pbmodel_gen.go:13220:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55397,7 +55661,7 @@ noncomputable def LeaseCheckpointRequest.PbModelIsNil.impl [GooseExts] [GoGlobal
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:13173:34 -/
+    go: pbmodel_gen.go:13228:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55411,7 +55675,7 @@ noncomputable def LeaseCheckpointRequest.PbModelReset.impl [GooseExts] [GoGlobal
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:13179:34 -/
+    go: pbmodel_gen.go:13234:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55432,7 +55696,7 @@ noncomputable def LeaseCheckpointRequest.PbModelSelf.impl [GooseExts] [GoGlobalC
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:13188:34 -/
+    go: pbmodel_gen.go:13243:34 -/
 noncomputable def LeaseCheckpointRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -55481,7 +55745,7 @@ noncomputable def LeaseCheckpointRequest.PbModelMerge.impl [GooseExts] [GoGlobal
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:13204:35 -/
+    go: pbmodel_gen.go:13259:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -55567,7 +55831,7 @@ noncomputable def LeaseCheckpointResponse.PbModelSize.impl [GooseExts] [GoGlobal
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:13234:35 -/
+    go: pbmodel_gen.go:13289:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55692,7 +55956,7 @@ noncomputable def LeaseCheckpointResponse.PbModelAppend.impl [GooseExts] [GoGlob
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:13260:35 -/
+    go: pbmodel_gen.go:13315:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55819,7 +56083,7 @@ noncomputable def LeaseCheckpointResponse.PbModelDecode.impl [GooseExts] [GoGlob
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:13288:35 -/
+    go: pbmodel_gen.go:13343:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -55966,7 +56230,7 @@ noncomputable def LeaseCheckpointResponse.PbModelDecodeField.impl [GooseExts] [G
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:13315:35 -/
+    go: pbmodel_gen.go:13370:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -55989,7 +56253,7 @@ noncomputable def LeaseCheckpointResponse.PbModelIsInit.impl [GooseExts] [GoGlob
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:13326:35 -/
+    go: pbmodel_gen.go:13381:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -56039,7 +56303,7 @@ noncomputable def LeaseCheckpointResponse.PbModelMergeFrom.impl [GooseExts] [GoG
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:13348:35 -/
+    go: pbmodel_gen.go:13403:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -56075,7 +56339,7 @@ noncomputable def LeaseCheckpointResponse.PbModelUnmarshal.impl [GooseExts] [GoG
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:13358:35 -/
+    go: pbmodel_gen.go:13413:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56112,7 +56376,7 @@ noncomputable def LeaseCheckpointResponse.PbModelClone.impl [GooseExts] [GoGloba
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:13369:35 -/
+    go: pbmodel_gen.go:13424:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56132,7 +56396,7 @@ noncomputable def LeaseCheckpointResponse.PbModelIsNil.impl [GooseExts] [GoGloba
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:13377:35 -/
+    go: pbmodel_gen.go:13432:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56146,7 +56410,7 @@ noncomputable def LeaseCheckpointResponse.PbModelReset.impl [GooseExts] [GoGloba
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:13383:35 -/
+    go: pbmodel_gen.go:13438:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56167,7 +56431,7 @@ noncomputable def LeaseCheckpointResponse.PbModelSelf.impl [GooseExts] [GoGlobal
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:13392:35 -/
+    go: pbmodel_gen.go:13447:35 -/
 noncomputable def LeaseCheckpointResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -56216,7 +56480,7 @@ noncomputable def LeaseCheckpointResponse.PbModelMerge.impl [GooseExts] [GoGloba
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:13408:29 -/
+    go: pbmodel_gen.go:13463:29 -/
 noncomputable def LeaseGrantRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -56304,7 +56568,7 @@ noncomputable def LeaseGrantRequest.PbModelSize.impl [GooseExts] [GoGlobalContex
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:13440:29 -/
+    go: pbmodel_gen.go:13495:29 -/
 noncomputable def LeaseGrantRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -56384,7 +56648,7 @@ noncomputable def LeaseGrantRequest.PbModelAppend.impl [GooseExts] [GoGlobalCont
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:13460:29 -/
+    go: pbmodel_gen.go:13515:29 -/
 noncomputable def LeaseGrantRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -56511,7 +56775,7 @@ noncomputable def LeaseGrantRequest.PbModelDecode.impl [GooseExts] [GoGlobalCont
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:13488:29 -/
+    go: pbmodel_gen.go:13543:29 -/
 noncomputable def LeaseGrantRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -56691,7 +56955,7 @@ noncomputable def LeaseGrantRequest.PbModelDecodeField.impl [GooseExts] [GoGloba
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:13518:29 -/
+    go: pbmodel_gen.go:13573:29 -/
 noncomputable def LeaseGrantRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56714,7 +56978,7 @@ noncomputable def LeaseGrantRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCont
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:13529:29 -/
+    go: pbmodel_gen.go:13584:29 -/
 noncomputable def LeaseGrantRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -56764,7 +57028,7 @@ noncomputable def LeaseGrantRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalC
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:13551:29 -/
+    go: pbmodel_gen.go:13606:29 -/
 noncomputable def LeaseGrantRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -56800,7 +57064,7 @@ noncomputable def LeaseGrantRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalC
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:13561:29 -/
+    go: pbmodel_gen.go:13616:29 -/
 noncomputable def LeaseGrantRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56837,7 +57101,7 @@ noncomputable def LeaseGrantRequest.PbModelClone.impl [GooseExts] [GoGlobalConte
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:13572:29 -/
+    go: pbmodel_gen.go:13627:29 -/
 noncomputable def LeaseGrantRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56857,7 +57121,7 @@ noncomputable def LeaseGrantRequest.PbModelIsNil.impl [GooseExts] [GoGlobalConte
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:13580:29 -/
+    go: pbmodel_gen.go:13635:29 -/
 noncomputable def LeaseGrantRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56871,7 +57135,7 @@ noncomputable def LeaseGrantRequest.PbModelReset.impl [GooseExts] [GoGlobalConte
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:13586:29 -/
+    go: pbmodel_gen.go:13641:29 -/
 noncomputable def LeaseGrantRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -56892,7 +57156,7 @@ noncomputable def LeaseGrantRequest.PbModelSelf.impl [GooseExts] [GoGlobalContex
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:13595:29 -/
+    go: pbmodel_gen.go:13650:29 -/
 noncomputable def LeaseGrantRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -56941,7 +57205,7 @@ noncomputable def LeaseGrantRequest.PbModelMerge.impl [GooseExts] [GoGlobalConte
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:13611:30 -/
+    go: pbmodel_gen.go:13666:30 -/
 noncomputable def LeaseGrantResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -57054,7 +57318,7 @@ noncomputable def LeaseGrantResponse.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:13650:30 -/
+    go: pbmodel_gen.go:13705:30 -/
 noncomputable def LeaseGrantResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -57244,7 +57508,7 @@ noncomputable def LeaseGrantResponse.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:13691:30 -/
+    go: pbmodel_gen.go:13746:30 -/
 noncomputable def LeaseGrantResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -57371,7 +57635,7 @@ noncomputable def LeaseGrantResponse.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:13719:30 -/
+    go: pbmodel_gen.go:13774:30 -/
 noncomputable def LeaseGrantResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -57689,7 +57953,7 @@ noncomputable def LeaseGrantResponse.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:13773:30 -/
+    go: pbmodel_gen.go:13828:30 -/
 noncomputable def LeaseGrantResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -57712,7 +57976,7 @@ noncomputable def LeaseGrantResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:13784:30 -/
+    go: pbmodel_gen.go:13839:30 -/
 noncomputable def LeaseGrantResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -57784,7 +58048,7 @@ noncomputable def LeaseGrantResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:13815:30 -/
+    go: pbmodel_gen.go:13870:30 -/
 noncomputable def LeaseGrantResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -57820,7 +58084,7 @@ noncomputable def LeaseGrantResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:13825:30 -/
+    go: pbmodel_gen.go:13880:30 -/
 noncomputable def LeaseGrantResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -57857,7 +58121,7 @@ noncomputable def LeaseGrantResponse.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:13836:30 -/
+    go: pbmodel_gen.go:13891:30 -/
 noncomputable def LeaseGrantResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -57877,7 +58141,7 @@ noncomputable def LeaseGrantResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:13844:30 -/
+    go: pbmodel_gen.go:13899:30 -/
 noncomputable def LeaseGrantResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -57891,7 +58155,7 @@ noncomputable def LeaseGrantResponse.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:13850:30 -/
+    go: pbmodel_gen.go:13905:30 -/
 noncomputable def LeaseGrantResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -57912,7 +58176,7 @@ noncomputable def LeaseGrantResponse.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:13859:30 -/
+    go: pbmodel_gen.go:13914:30 -/
 noncomputable def LeaseGrantResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -57961,7 +58225,7 @@ noncomputable def LeaseGrantResponse.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:13875:33 -/
+    go: pbmodel_gen.go:13930:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -58041,7 +58305,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelSize.impl [GooseExts] [GoGlobalCo
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:13904:33 -/
+    go: pbmodel_gen.go:13959:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58105,7 +58369,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelAppend.impl [GooseExts] [GoGlobal
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:13920:33 -/
+    go: pbmodel_gen.go:13975:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58232,7 +58496,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelDecode.impl [GooseExts] [GoGlobal
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:13948:33 -/
+    go: pbmodel_gen.go:14003:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58360,7 +58624,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelDecodeField.impl [GooseExts] [GoG
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:13970:33 -/
+    go: pbmodel_gen.go:14025:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -58383,7 +58647,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelIsInit.impl [GooseExts] [GoGlobal
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:13981:33 -/
+    go: pbmodel_gen.go:14036:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -58426,7 +58690,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelMergeFrom.impl [GooseExts] [GoGlo
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:14000:33 -/
+    go: pbmodel_gen.go:14055:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58462,7 +58726,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelUnmarshal.impl [GooseExts] [GoGlo
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:14010:33 -/
+    go: pbmodel_gen.go:14065:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -58499,7 +58763,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelClone.impl [GooseExts] [GoGlobalC
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:14021:33 -/
+    go: pbmodel_gen.go:14076:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -58519,7 +58783,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelIsNil.impl [GooseExts] [GoGlobalC
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:14029:33 -/
+    go: pbmodel_gen.go:14084:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -58533,7 +58797,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelReset.impl [GooseExts] [GoGlobalC
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:14035:33 -/
+    go: pbmodel_gen.go:14090:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -58554,7 +58818,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelSelf.impl [GooseExts] [GoGlobalCo
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:14044:33 -/
+    go: pbmodel_gen.go:14099:33 -/
 noncomputable def LeaseKeepAliveRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -58603,7 +58867,7 @@ noncomputable def LeaseKeepAliveRequest.PbModelMerge.impl [GooseExts] [GoGlobalC
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:14060:34 -/
+    go: pbmodel_gen.go:14115:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -58705,7 +58969,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelSize.impl [GooseExts] [GoGlobalC
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:14096:34 -/
+    go: pbmodel_gen.go:14151:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58862,7 +59126,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelAppend.impl [GooseExts] [GoGloba
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:14130:34 -/
+    go: pbmodel_gen.go:14185:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -58989,7 +59253,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelDecode.impl [GooseExts] [GoGloba
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:14158:34 -/
+    go: pbmodel_gen.go:14213:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59240,7 +59504,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelDecodeField.impl [GooseExts] [Go
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:14201:34 -/
+    go: pbmodel_gen.go:14256:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59263,7 +59527,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelIsInit.impl [GooseExts] [GoGloba
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:14212:34 -/
+    go: pbmodel_gen.go:14267:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -59327,7 +59591,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelMergeFrom.impl [GooseExts] [GoGl
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:14240:34 -/
+    go: pbmodel_gen.go:14295:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59363,7 +59627,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelUnmarshal.impl [GooseExts] [GoGl
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:14250:34 -/
+    go: pbmodel_gen.go:14305:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59400,7 +59664,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelClone.impl [GooseExts] [GoGlobal
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:14261:34 -/
+    go: pbmodel_gen.go:14316:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59420,7 +59684,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelIsNil.impl [GooseExts] [GoGlobal
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:14269:34 -/
+    go: pbmodel_gen.go:14324:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59434,7 +59698,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelReset.impl [GooseExts] [GoGlobal
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:14275:34 -/
+    go: pbmodel_gen.go:14330:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59455,7 +59719,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelSelf.impl [GooseExts] [GoGlobalC
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:14284:34 -/
+    go: pbmodel_gen.go:14339:34 -/
 noncomputable def LeaseKeepAliveResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -59504,7 +59768,7 @@ noncomputable def LeaseKeepAliveResponse.PbModelMerge.impl [GooseExts] [GoGlobal
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:14300:30 -/
+    go: pbmodel_gen.go:14355:30 -/
 noncomputable def LeaseLeasesRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -59576,7 +59840,7 @@ noncomputable def LeaseLeasesRequest.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:14326:30 -/
+    go: pbmodel_gen.go:14381:30 -/
 noncomputable def LeaseLeasesRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59624,7 +59888,7 @@ noncomputable def LeaseLeasesRequest.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:14338:30 -/
+    go: pbmodel_gen.go:14393:30 -/
 noncomputable def LeaseLeasesRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59751,7 +60015,7 @@ noncomputable def LeaseLeasesRequest.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:14366:30 -/
+    go: pbmodel_gen.go:14421:30 -/
 noncomputable def LeaseLeasesRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59827,7 +60091,7 @@ noncomputable def LeaseLeasesRequest.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:14380:30 -/
+    go: pbmodel_gen.go:14435:30 -/
 noncomputable def LeaseLeasesRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59850,7 +60114,7 @@ noncomputable def LeaseLeasesRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:14391:30 -/
+    go: pbmodel_gen.go:14446:30 -/
 noncomputable def LeaseLeasesRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -59886,7 +60150,7 @@ noncomputable def LeaseLeasesRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:14407:30 -/
+    go: pbmodel_gen.go:14462:30 -/
 noncomputable def LeaseLeasesRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -59922,7 +60186,7 @@ noncomputable def LeaseLeasesRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:14417:30 -/
+    go: pbmodel_gen.go:14472:30 -/
 noncomputable def LeaseLeasesRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59959,7 +60223,7 @@ noncomputable def LeaseLeasesRequest.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:14428:30 -/
+    go: pbmodel_gen.go:14483:30 -/
 noncomputable def LeaseLeasesRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59979,7 +60243,7 @@ noncomputable def LeaseLeasesRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:14436:30 -/
+    go: pbmodel_gen.go:14491:30 -/
 noncomputable def LeaseLeasesRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -59993,7 +60257,7 @@ noncomputable def LeaseLeasesRequest.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:14442:30 -/
+    go: pbmodel_gen.go:14497:30 -/
 noncomputable def LeaseLeasesRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60014,7 +60278,7 @@ noncomputable def LeaseLeasesRequest.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:14451:30 -/
+    go: pbmodel_gen.go:14506:30 -/
 noncomputable def LeaseLeasesRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -60063,7 +60327,7 @@ noncomputable def LeaseLeasesRequest.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:14467:31 -/
+    go: pbmodel_gen.go:14522:31 -/
 noncomputable def LeaseLeasesResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -60171,7 +60435,7 @@ noncomputable def LeaseLeasesResponse.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:14501:31 -/
+    go: pbmodel_gen.go:14556:31 -/
 noncomputable def LeaseLeasesResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -60381,7 +60645,7 @@ noncomputable def LeaseLeasesResponse.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:14541:31 -/
+    go: pbmodel_gen.go:14596:31 -/
 noncomputable def LeaseLeasesResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -60508,7 +60772,7 @@ noncomputable def LeaseLeasesResponse.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:14569:31 -/
+    go: pbmodel_gen.go:14624:31 -/
 noncomputable def LeaseLeasesResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -60731,7 +60995,7 @@ noncomputable def LeaseLeasesResponse.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:14608:31 -/
+    go: pbmodel_gen.go:14663:31 -/
 noncomputable def LeaseLeasesResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60754,7 +61018,7 @@ noncomputable def LeaseLeasesResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:14619:31 -/
+    go: pbmodel_gen.go:14674:31 -/
 noncomputable def LeaseLeasesResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -60831,7 +61095,7 @@ noncomputable def LeaseLeasesResponse.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:14646:31 -/
+    go: pbmodel_gen.go:14701:31 -/
 noncomputable def LeaseLeasesResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -60867,7 +61131,7 @@ noncomputable def LeaseLeasesResponse.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:14656:31 -/
+    go: pbmodel_gen.go:14711:31 -/
 noncomputable def LeaseLeasesResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60904,7 +61168,7 @@ noncomputable def LeaseLeasesResponse.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:14667:31 -/
+    go: pbmodel_gen.go:14722:31 -/
 noncomputable def LeaseLeasesResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60924,7 +61188,7 @@ noncomputable def LeaseLeasesResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:14675:31 -/
+    go: pbmodel_gen.go:14730:31 -/
 noncomputable def LeaseLeasesResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60938,7 +61202,7 @@ noncomputable def LeaseLeasesResponse.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:14681:31 -/
+    go: pbmodel_gen.go:14736:31 -/
 noncomputable def LeaseLeasesResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -60959,7 +61223,7 @@ noncomputable def LeaseLeasesResponse.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:14690:31 -/
+    go: pbmodel_gen.go:14745:31 -/
 noncomputable def LeaseLeasesResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -61008,7 +61272,649 @@ noncomputable def LeaseLeasesResponse.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:14706:30 -/
+    go: pbmodel_gen.go:14761:31 -/
+noncomputable def LeasePrimaryRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "cached"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "cached" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "cached"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2147483646)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))
+  (Let "$a1" (Val #(W32 0))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreInt32 []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.int go.int32))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreInt32 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SizeVarint []))) (Val #())) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "cached"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"sizeCache"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.LoadInt32 []))) (Val #())) (Var "$a0")))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.int32))) (App (Val (GoInstruction (GoZeroVal go.int32))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "c")) (Val #(W32 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int32 go.int))) (App (Val (GoInstruction (GoOp GoSub go.int32))) (Pair (App (Val (GoInstruction (GoLoad go.int32))) (Var "c")) (Val #(W32 1)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int32))) (Pair (Var "c") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
+/-- PbModelAppend appends *m's encoding to b, as protobuf-go's marshalAppendPointer
+    (internal/impl/encode.go:148-226): nothing for a nil m; the fields in no oneof in number
+    order, then the oneofs in declaration order (codec_message.go:158, 177-184), then the
+    unknown fields as they are (encode.go:220-224). A message field's length prefix is its
+    PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
+    UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
+
+    go: pbmodel_gen.go:14790:31 -/
+noncomputable def LeasePrimaryRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "b"
+  (Lam "cached"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "cached" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "cached"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))) (Val #(W64 0))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 1))
+  (Let "$a2" (Val #(W64 0))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendTag []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendVarint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
+
+/-- PbModelDecode decodes b into *m, merging into what is there, as protobuf-go's
+    unmarshalPointerEager (internal/impl/decode.go:124-245); depth is the nesting still
+    allowed (this message included: decode.go:105); false where it errs (required fields
+    aside: PbModelIsInit checks them).
+
+    go: pbmodel_gen.go:14806:31 -/
+noncomputable def LeasePrimaryRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "b"
+  (Lam "depth"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "depth"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))))))) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.ConsumeFieldTag []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Fst (Var "__p"))))
+  (Let "$ret1" (Snd (Fst (Fst (Var "__p"))))
+  (Let "$ret2" (Snd (Fst (Var "__p")))
+  (Let "$ret3" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "$r3" (Var "$ret3")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "typ" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "num" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "depth"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelDecodeField"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok2" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok2")))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok2") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ")) (Val #(W64 4)))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r3")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "typ") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "num") (Var "$r0"))))))))))))))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "depth")) (Val #(W64 0)))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
+
+/-- PbModelDecodeField decodes the value of field num (wire type typ) at the start of b into
+    *m: the length of the value, or false. A field *m does not have, or one with another wire
+    type than its own (or than packed, for a repeated scalar), is unknown: skipped as
+    protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
+    (decode.go:218-231).
+
+    go: pbmodel_gen.go:14834:31 -/
+noncomputable def LeasePrimaryRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "b"
+  (Lam "num"
+  (Lam "typ"
+  (Lam "depth"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "depth" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "depth"))
+  (Let "typ" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "typ"))
+  (Let "num" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "num"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.SkipField []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.AppendTag []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (Let "$a1" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (Pair (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (Pair (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "num")) (Val #(W64 1)))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "typ")) (Val #(W64 0)))) (Val #false)))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.models_lab.pbcodec.ConsumeVarint []))) (Val #())) (Var "$a0")))
+  (Let "$ret0" (Fst (Fst (Var "__p")))
+  (Let "$ret1" (Snd (Fst (Var "__p")))
+  (Let "$ret2" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "$r2" (Var "$ret2")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k"))
+  (Let "$r1" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "v") (Var "$r0")))))))))))))))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))))
+
+/-- PbModelIsInit: *m has every required field, and so do the messages it holds (singular,
+    repeated elements, nil ones included, and a oneof's), as protobuf-go's
+    checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
+    has no required field of its own (checkinit.go:30-37).
+
+    go: pbmodel_gen.go:14856:31 -/
+noncomputable def LeasePrimaryRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- PbModelMergeFrom merges *src into *m, as protobuf-go's mergePointer
+    (internal/impl/merge.go:36-113, the field mergers of merge.go and merge_gen.go): a nil
+    m panics, a nil src changes nothing; a set scalar or bytes field is copied (bytes into a
+    new non-nil slice), a repeated field appended to (each bytes element copied, each message
+    element, a nil one included, merged into a new message), a message field merged into
+    (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
+    one of its type: then into that), src's unknown fields appended to m's.
+
+    go: pbmodel_gen.go:14867:31 -/
+noncomputable def LeasePrimaryRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "src"
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "src" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src"))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [_root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty))) (Pair (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"unknownFields"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef LeasePrimaryRequest.ty go!"MemberId"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "src")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"invalid value: merging into nil message")))
+  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- PbModelUnmarshal is proto.Unmarshal(b, m): *m reset (the generated Reset, `*m = LeasePrimaryRequest{}`,
+    a nil m panicking: proto/decode.go:95, reset.go:17-19), b decoded into it with the
+    recursion limit 10000 (proto/decode.go:62), then its required fields checked
+    (proto/decode.go:132-135).
+
+    go: pbmodel_gen.go:14886:31 -/
+noncomputable def LeasePrimaryRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral LeasePrimaryRequest.ty))) (LiteralValue []))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 10000))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelDecode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.models_lab.pbcodec.Error.ty) go.error))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.models_lab.pbcodec.Error.ty))) (Let "$v0" (Val #(go!"cannot parse invalid wire-format data"))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.models_lab.pbcodec.Error.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Msg")) (ElementExpression go.string (Var "$v0")))])))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LeasePrimaryRequest.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
+    else a new message with *m merged into it (the size cache not copied).
+
+    go: pbmodel_gen.go:14896:31 -/
+noncomputable def LeasePrimaryRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc LeasePrimaryRequest.ty))) (App (Val (GoInstruction (CompositeLiteral LeasePrimaryRequest.ty))) (LiteralValue [])))
+  (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType LeasePrimaryRequest.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "c")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "c"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (Var "c") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType LeasePrimaryRequest.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
+
+/-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
+    a nil *T is not a valid message).
+
+    go: pbmodel_gen.go:14907:31 -/
+noncomputable def LeasePrimaryRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val UntypedNil))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- PbModelReset is proto.Reset(m) (proto/reset.go:16-22): protoc-gen-go's generated Reset,
+    `*m = LeasePrimaryRequest{}` (a nil m panicking, a nil dereference), the size cache and unknown fields
+    included; what it stores besides (the message state's MessageInfo, internal/impl) is not
+    a field of the model.
+
+    go: pbmodel_gen.go:14915:31 -/
+noncomputable def LeasePrimaryRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral LeasePrimaryRequest.ty))) (LiteralValue []))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore LeasePrimaryRequest.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")) (Var "$r0")))))))
+  (Val #()))))
+
+/-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
+    promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
+
+    go: pbmodel_gen.go:14921:31 -/
+noncomputable def LeasePrimaryRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoZeroVal (go.GoType.InterfaceType [])))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType LeasePrimaryRequest.ty) (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
+
+/-- PbModelMerge is proto.Merge(m, src) (proto/merge.go:25-37, then mergeMessage's
+    internal/impl merge, merge.go:23-34) for src another message's PbModelSelf: false, and
+    nothing changed, if src is not a *LeasePrimaryRequest (protobuf-go panics there, a descriptor mismatch;
+    the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
+    changes nothing).
+
+    go: pbmodel_gen.go:14930:31 -/
+noncomputable def LeasePrimaryRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "src"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))
+  (Let "src" (App (Val (GoInstruction (GoAlloc (go.GoType.InterfaceType [])))) (Var "src"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "src")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "o" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType LeasePrimaryRequest.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "o"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType LeasePrimaryRequest.ty) go!"PbModelMergeFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Var "m"))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType LeasePrimaryRequest.ty)))) (Pair (Var "o") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- PbModelSize is the size of *m's encoding, as protobuf-go's sizePointer
+    (internal/impl/encode.go:47-132): 0 for a nil m; under cached, the size cache minus one
+    if the cache is above 0 (encode.go:52-58); otherwise the fields' sizes (a message field's
+    by its own PbModelSize, with the same cached) and the unknown fields', stored into the
+    size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
+
+    go: pbmodel_gen.go:14946:30 -/
 noncomputable def LeaseRevokeRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -61088,7 +61994,7 @@ noncomputable def LeaseRevokeRequest.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:14735:30 -/
+    go: pbmodel_gen.go:14975:30 -/
 noncomputable def LeaseRevokeRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61152,7 +62058,7 @@ noncomputable def LeaseRevokeRequest.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:14751:30 -/
+    go: pbmodel_gen.go:14991:30 -/
 noncomputable def LeaseRevokeRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61279,7 +62185,7 @@ noncomputable def LeaseRevokeRequest.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:14779:30 -/
+    go: pbmodel_gen.go:15019:30 -/
 noncomputable def LeaseRevokeRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61407,7 +62313,7 @@ noncomputable def LeaseRevokeRequest.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:14801:30 -/
+    go: pbmodel_gen.go:15041:30 -/
 noncomputable def LeaseRevokeRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -61430,7 +62336,7 @@ noncomputable def LeaseRevokeRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:14812:30 -/
+    go: pbmodel_gen.go:15052:30 -/
 noncomputable def LeaseRevokeRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -61473,7 +62379,7 @@ noncomputable def LeaseRevokeRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:14831:30 -/
+    go: pbmodel_gen.go:15071:30 -/
 noncomputable def LeaseRevokeRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61509,7 +62415,7 @@ noncomputable def LeaseRevokeRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:14841:30 -/
+    go: pbmodel_gen.go:15081:30 -/
 noncomputable def LeaseRevokeRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -61546,7 +62452,7 @@ noncomputable def LeaseRevokeRequest.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:14852:30 -/
+    go: pbmodel_gen.go:15092:30 -/
 noncomputable def LeaseRevokeRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -61566,7 +62472,7 @@ noncomputable def LeaseRevokeRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:14860:30 -/
+    go: pbmodel_gen.go:15100:30 -/
 noncomputable def LeaseRevokeRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -61580,7 +62486,7 @@ noncomputable def LeaseRevokeRequest.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:14866:30 -/
+    go: pbmodel_gen.go:15106:30 -/
 noncomputable def LeaseRevokeRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -61601,7 +62507,7 @@ noncomputable def LeaseRevokeRequest.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:14875:30 -/
+    go: pbmodel_gen.go:15115:30 -/
 noncomputable def LeaseRevokeRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -61650,7 +62556,7 @@ noncomputable def LeaseRevokeRequest.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:14891:31 -/
+    go: pbmodel_gen.go:15131:31 -/
 noncomputable def LeaseRevokeResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -61736,7 +62642,7 @@ noncomputable def LeaseRevokeResponse.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:14921:31 -/
+    go: pbmodel_gen.go:15161:31 -/
 noncomputable def LeaseRevokeResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61861,7 +62767,7 @@ noncomputable def LeaseRevokeResponse.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:14947:31 -/
+    go: pbmodel_gen.go:15187:31 -/
 noncomputable def LeaseRevokeResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -61988,7 +62894,7 @@ noncomputable def LeaseRevokeResponse.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:14975:31 -/
+    go: pbmodel_gen.go:15215:31 -/
 noncomputable def LeaseRevokeResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62135,7 +63041,7 @@ noncomputable def LeaseRevokeResponse.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:15002:31 -/
+    go: pbmodel_gen.go:15242:31 -/
 noncomputable def LeaseRevokeResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62158,7 +63064,7 @@ noncomputable def LeaseRevokeResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:15013:31 -/
+    go: pbmodel_gen.go:15253:31 -/
 noncomputable def LeaseRevokeResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -62208,7 +63114,7 @@ noncomputable def LeaseRevokeResponse.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:15035:31 -/
+    go: pbmodel_gen.go:15275:31 -/
 noncomputable def LeaseRevokeResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62244,7 +63150,7 @@ noncomputable def LeaseRevokeResponse.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:15045:31 -/
+    go: pbmodel_gen.go:15285:31 -/
 noncomputable def LeaseRevokeResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62281,7 +63187,7 @@ noncomputable def LeaseRevokeResponse.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:15056:31 -/
+    go: pbmodel_gen.go:15296:31 -/
 noncomputable def LeaseRevokeResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62301,7 +63207,7 @@ noncomputable def LeaseRevokeResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:15064:31 -/
+    go: pbmodel_gen.go:15304:31 -/
 noncomputable def LeaseRevokeResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62315,7 +63221,7 @@ noncomputable def LeaseRevokeResponse.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:15070:31 -/
+    go: pbmodel_gen.go:15310:31 -/
 noncomputable def LeaseRevokeResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62336,7 +63242,7 @@ noncomputable def LeaseRevokeResponse.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:15079:31 -/
+    go: pbmodel_gen.go:15319:31 -/
 noncomputable def LeaseRevokeResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -62385,7 +63291,7 @@ noncomputable def LeaseRevokeResponse.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:15095:23 -/
+    go: pbmodel_gen.go:15335:23 -/
 noncomputable def LeaseStatus.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -62465,7 +63371,7 @@ noncomputable def LeaseStatus.PbModelSize.impl [GooseExts] [GoGlobalContext] : v
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:15124:23 -/
+    go: pbmodel_gen.go:15364:23 -/
 noncomputable def LeaseStatus.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62529,7 +63435,7 @@ noncomputable def LeaseStatus.PbModelAppend.impl [GooseExts] [GoGlobalContext] :
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:15140:23 -/
+    go: pbmodel_gen.go:15380:23 -/
 noncomputable def LeaseStatus.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62656,7 +63562,7 @@ noncomputable def LeaseStatus.PbModelDecode.impl [GooseExts] [GoGlobalContext] :
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:15168:23 -/
+    go: pbmodel_gen.go:15408:23 -/
 noncomputable def LeaseStatus.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62784,7 +63690,7 @@ noncomputable def LeaseStatus.PbModelDecodeField.impl [GooseExts] [GoGlobalConte
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:15190:23 -/
+    go: pbmodel_gen.go:15430:23 -/
 noncomputable def LeaseStatus.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62807,7 +63713,7 @@ noncomputable def LeaseStatus.PbModelIsInit.impl [GooseExts] [GoGlobalContext] :
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:15201:23 -/
+    go: pbmodel_gen.go:15441:23 -/
 noncomputable def LeaseStatus.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -62850,7 +63756,7 @@ noncomputable def LeaseStatus.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:15220:23 -/
+    go: pbmodel_gen.go:15460:23 -/
 noncomputable def LeaseStatus.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -62886,7 +63792,7 @@ noncomputable def LeaseStatus.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:15230:23 -/
+    go: pbmodel_gen.go:15470:23 -/
 noncomputable def LeaseStatus.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62923,7 +63829,7 @@ noncomputable def LeaseStatus.PbModelClone.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:15241:23 -/
+    go: pbmodel_gen.go:15481:23 -/
 noncomputable def LeaseStatus.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62943,7 +63849,7 @@ noncomputable def LeaseStatus.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:15249:23 -/
+    go: pbmodel_gen.go:15489:23 -/
 noncomputable def LeaseStatus.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62957,7 +63863,7 @@ noncomputable def LeaseStatus.PbModelReset.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:15255:23 -/
+    go: pbmodel_gen.go:15495:23 -/
 noncomputable def LeaseStatus.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -62978,7 +63884,7 @@ noncomputable def LeaseStatus.PbModelSelf.impl [GooseExts] [GoGlobalContext] : v
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:15264:23 -/
+    go: pbmodel_gen.go:15504:23 -/
 noncomputable def LeaseStatus.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -63027,7 +63933,7 @@ noncomputable def LeaseStatus.PbModelMerge.impl [GooseExts] [GoGlobalContext] : 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:15280:34 -/
+    go: pbmodel_gen.go:15520:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -63116,7 +64022,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelSize.impl [GooseExts] [GoGlobalC
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:15312:34 -/
+    go: pbmodel_gen.go:15552:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -63197,7 +64103,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelAppend.impl [GooseExts] [GoGloba
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:15332:34 -/
+    go: pbmodel_gen.go:15572:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -63324,7 +64230,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelDecode.impl [GooseExts] [GoGloba
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:15360:34 -/
+    go: pbmodel_gen.go:15600:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -63504,7 +64410,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelDecodeField.impl [GooseExts] [Go
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:15390:34 -/
+    go: pbmodel_gen.go:15630:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -63527,7 +64433,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelIsInit.impl [GooseExts] [GoGloba
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:15401:34 -/
+    go: pbmodel_gen.go:15641:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -63577,7 +64483,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelMergeFrom.impl [GooseExts] [GoGl
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:15423:34 -/
+    go: pbmodel_gen.go:15663:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -63613,7 +64519,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelUnmarshal.impl [GooseExts] [GoGl
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:15433:34 -/
+    go: pbmodel_gen.go:15673:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -63650,7 +64556,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelClone.impl [GooseExts] [GoGlobal
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:15444:34 -/
+    go: pbmodel_gen.go:15684:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -63670,7 +64576,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelIsNil.impl [GooseExts] [GoGlobal
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:15452:34 -/
+    go: pbmodel_gen.go:15692:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -63684,7 +64590,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelReset.impl [GooseExts] [GoGlobal
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:15458:34 -/
+    go: pbmodel_gen.go:15698:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -63705,7 +64611,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelSelf.impl [GooseExts] [GoGlobalC
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:15467:34 -/
+    go: pbmodel_gen.go:15707:34 -/
 noncomputable def LeaseTimeToLiveRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -63754,7 +64660,7 @@ noncomputable def LeaseTimeToLiveRequest.PbModelMerge.impl [GooseExts] [GoGlobal
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:15483:35 -/
+    go: pbmodel_gen.go:15723:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -63882,7 +64788,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelSize.impl [GooseExts] [GoGlobal
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:15525:35 -/
+    go: pbmodel_gen.go:15765:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -64079,7 +64985,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelAppend.impl [GooseExts] [GoGlob
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:15567:35 -/
+    go: pbmodel_gen.go:15807:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -64206,7 +65112,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelDecode.impl [GooseExts] [GoGlob
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:15595:35 -/
+    go: pbmodel_gen.go:15835:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -64565,7 +65471,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelDecodeField.impl [GooseExts] [G
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:15654:35 -/
+    go: pbmodel_gen.go:15894:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -64588,7 +65494,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelIsInit.impl [GooseExts] [GoGlob
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:15665:35 -/
+    go: pbmodel_gen.go:15905:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -64679,7 +65585,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelMergeFrom.impl [GooseExts] [GoG
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:15699:35 -/
+    go: pbmodel_gen.go:15939:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -64715,7 +65621,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelUnmarshal.impl [GooseExts] [GoG
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:15709:35 -/
+    go: pbmodel_gen.go:15949:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -64752,7 +65658,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelClone.impl [GooseExts] [GoGloba
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:15720:35 -/
+    go: pbmodel_gen.go:15960:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -64772,7 +65678,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelIsNil.impl [GooseExts] [GoGloba
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:15728:35 -/
+    go: pbmodel_gen.go:15968:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -64786,7 +65692,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelReset.impl [GooseExts] [GoGloba
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:15734:35 -/
+    go: pbmodel_gen.go:15974:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -64807,7 +65713,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelSelf.impl [GooseExts] [GoGlobal
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:15743:35 -/
+    go: pbmodel_gen.go:15983:35 -/
 noncomputable def LeaseTimeToLiveResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -64856,7 +65762,7 @@ noncomputable def LeaseTimeToLiveResponse.PbModelMerge.impl [GooseExts] [GoGloba
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:15759:18 -/
+    go: pbmodel_gen.go:15999:18 -/
 noncomputable def Member.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -64992,7 +65898,7 @@ noncomputable def Member.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:15800:18 -/
+    go: pbmodel_gen.go:16040:18 -/
 noncomputable def Member.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -65186,7 +66092,7 @@ noncomputable def Member.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:15841:18 -/
+    go: pbmodel_gen.go:16081:18 -/
 noncomputable def Member.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -65313,7 +66219,7 @@ noncomputable def Member.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:15869:18 -/
+    go: pbmodel_gen.go:16109:18 -/
 noncomputable def Member.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -65700,7 +66606,7 @@ noncomputable def Member.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] :
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:15932:18 -/
+    go: pbmodel_gen.go:16172:18 -/
 noncomputable def Member.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -65723,7 +66629,7 @@ noncomputable def Member.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:15943:18 -/
+    go: pbmodel_gen.go:16183:18 -/
 noncomputable def Member.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -65799,7 +66705,7 @@ noncomputable def Member.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : v
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:15974:18 -/
+    go: pbmodel_gen.go:16214:18 -/
 noncomputable def Member.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -65835,7 +66741,7 @@ noncomputable def Member.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:15984:18 -/
+    go: pbmodel_gen.go:16224:18 -/
 noncomputable def Member.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -65872,7 +66778,7 @@ noncomputable def Member.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:15995:18 -/
+    go: pbmodel_gen.go:16235:18 -/
 noncomputable def Member.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -65892,7 +66798,7 @@ noncomputable def Member.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:16003:18 -/
+    go: pbmodel_gen.go:16243:18 -/
 noncomputable def Member.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -65906,7 +66812,7 @@ noncomputable def Member.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:16009:18 -/
+    go: pbmodel_gen.go:16249:18 -/
 noncomputable def Member.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -65927,7 +66833,7 @@ noncomputable def Member.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:16018:18 -/
+    go: pbmodel_gen.go:16258:18 -/
 noncomputable def Member.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -65976,7 +66882,7 @@ noncomputable def Member.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:16034:28 -/
+    go: pbmodel_gen.go:16274:28 -/
 noncomputable def MemberAddRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -66075,7 +66981,7 @@ noncomputable def MemberAddRequest.PbModelSize.impl [GooseExts] [GoGlobalContext
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:16066:28 -/
+    go: pbmodel_gen.go:16306:28 -/
 noncomputable def MemberAddRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -66180,7 +67086,7 @@ noncomputable def MemberAddRequest.PbModelAppend.impl [GooseExts] [GoGlobalConte
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:16089:28 -/
+    go: pbmodel_gen.go:16329:28 -/
 noncomputable def MemberAddRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -66307,7 +67213,7 @@ noncomputable def MemberAddRequest.PbModelDecode.impl [GooseExts] [GoGlobalConte
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:16117:28 -/
+    go: pbmodel_gen.go:16357:28 -/
 noncomputable def MemberAddRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -66505,7 +67411,7 @@ noncomputable def MemberAddRequest.PbModelDecodeField.impl [GooseExts] [GoGlobal
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:16150:28 -/
+    go: pbmodel_gen.go:16390:28 -/
 noncomputable def MemberAddRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -66528,7 +67434,7 @@ noncomputable def MemberAddRequest.PbModelIsInit.impl [GooseExts] [GoGlobalConte
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:16161:28 -/
+    go: pbmodel_gen.go:16401:28 -/
 noncomputable def MemberAddRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -66580,7 +67486,7 @@ noncomputable def MemberAddRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalCo
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:16183:28 -/
+    go: pbmodel_gen.go:16423:28 -/
 noncomputable def MemberAddRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -66616,7 +67522,7 @@ noncomputable def MemberAddRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalCo
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:16193:28 -/
+    go: pbmodel_gen.go:16433:28 -/
 noncomputable def MemberAddRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -66653,7 +67559,7 @@ noncomputable def MemberAddRequest.PbModelClone.impl [GooseExts] [GoGlobalContex
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:16204:28 -/
+    go: pbmodel_gen.go:16444:28 -/
 noncomputable def MemberAddRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -66673,7 +67579,7 @@ noncomputable def MemberAddRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContex
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:16212:28 -/
+    go: pbmodel_gen.go:16452:28 -/
 noncomputable def MemberAddRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -66687,7 +67593,7 @@ noncomputable def MemberAddRequest.PbModelReset.impl [GooseExts] [GoGlobalContex
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:16218:28 -/
+    go: pbmodel_gen.go:16458:28 -/
 noncomputable def MemberAddRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -66708,7 +67614,7 @@ noncomputable def MemberAddRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:16227:28 -/
+    go: pbmodel_gen.go:16467:28 -/
 noncomputable def MemberAddRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -66757,7 +67663,7 @@ noncomputable def MemberAddRequest.PbModelMerge.impl [GooseExts] [GoGlobalContex
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:16243:29 -/
+    go: pbmodel_gen.go:16483:29 -/
 noncomputable def MemberAddResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -66879,7 +67785,7 @@ noncomputable def MemberAddResponse.PbModelSize.impl [GooseExts] [GoGlobalContex
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:16281:29 -/
+    go: pbmodel_gen.go:16521:29 -/
 noncomputable def MemberAddResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -67166,7 +68072,7 @@ noncomputable def MemberAddResponse.PbModelAppend.impl [GooseExts] [GoGlobalCont
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:16335:29 -/
+    go: pbmodel_gen.go:16575:29 -/
 noncomputable def MemberAddResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -67293,7 +68199,7 @@ noncomputable def MemberAddResponse.PbModelDecode.impl [GooseExts] [GoGlobalCont
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:16363:29 -/
+    go: pbmodel_gen.go:16603:29 -/
 noncomputable def MemberAddResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -67587,7 +68493,7 @@ noncomputable def MemberAddResponse.PbModelDecodeField.impl [GooseExts] [GoGloba
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:16415:29 -/
+    go: pbmodel_gen.go:16655:29 -/
 noncomputable def MemberAddResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -67610,7 +68516,7 @@ noncomputable def MemberAddResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCont
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:16426:29 -/
+    go: pbmodel_gen.go:16666:29 -/
 noncomputable def MemberAddResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -67701,7 +68607,7 @@ noncomputable def MemberAddResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalC
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:16459:29 -/
+    go: pbmodel_gen.go:16699:29 -/
 noncomputable def MemberAddResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -67737,7 +68643,7 @@ noncomputable def MemberAddResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalC
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:16469:29 -/
+    go: pbmodel_gen.go:16709:29 -/
 noncomputable def MemberAddResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -67774,7 +68680,7 @@ noncomputable def MemberAddResponse.PbModelClone.impl [GooseExts] [GoGlobalConte
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:16480:29 -/
+    go: pbmodel_gen.go:16720:29 -/
 noncomputable def MemberAddResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -67794,7 +68700,7 @@ noncomputable def MemberAddResponse.PbModelIsNil.impl [GooseExts] [GoGlobalConte
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:16488:29 -/
+    go: pbmodel_gen.go:16728:29 -/
 noncomputable def MemberAddResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -67808,7 +68714,7 @@ noncomputable def MemberAddResponse.PbModelReset.impl [GooseExts] [GoGlobalConte
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:16494:29 -/
+    go: pbmodel_gen.go:16734:29 -/
 noncomputable def MemberAddResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -67829,7 +68735,7 @@ noncomputable def MemberAddResponse.PbModelSelf.impl [GooseExts] [GoGlobalContex
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:16503:29 -/
+    go: pbmodel_gen.go:16743:29 -/
 noncomputable def MemberAddResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -67878,7 +68784,7 @@ noncomputable def MemberAddResponse.PbModelMerge.impl [GooseExts] [GoGlobalConte
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:16519:29 -/
+    go: pbmodel_gen.go:16759:29 -/
 noncomputable def MemberListRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -67959,7 +68865,7 @@ noncomputable def MemberListRequest.PbModelSize.impl [GooseExts] [GoGlobalContex
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:16548:29 -/
+    go: pbmodel_gen.go:16788:29 -/
 noncomputable def MemberListRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68024,7 +68930,7 @@ noncomputable def MemberListRequest.PbModelAppend.impl [GooseExts] [GoGlobalCont
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:16564:29 -/
+    go: pbmodel_gen.go:16804:29 -/
 noncomputable def MemberListRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68151,7 +69057,7 @@ noncomputable def MemberListRequest.PbModelDecode.impl [GooseExts] [GoGlobalCont
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:16592:29 -/
+    go: pbmodel_gen.go:16832:29 -/
 noncomputable def MemberListRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68279,7 +69185,7 @@ noncomputable def MemberListRequest.PbModelDecodeField.impl [GooseExts] [GoGloba
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:16614:29 -/
+    go: pbmodel_gen.go:16854:29 -/
 noncomputable def MemberListRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -68302,7 +69208,7 @@ noncomputable def MemberListRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCont
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:16625:29 -/
+    go: pbmodel_gen.go:16865:29 -/
 noncomputable def MemberListRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -68345,7 +69251,7 @@ noncomputable def MemberListRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalC
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:16644:29 -/
+    go: pbmodel_gen.go:16884:29 -/
 noncomputable def MemberListRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68381,7 +69287,7 @@ noncomputable def MemberListRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalC
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:16654:29 -/
+    go: pbmodel_gen.go:16894:29 -/
 noncomputable def MemberListRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -68418,7 +69324,7 @@ noncomputable def MemberListRequest.PbModelClone.impl [GooseExts] [GoGlobalConte
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:16665:29 -/
+    go: pbmodel_gen.go:16905:29 -/
 noncomputable def MemberListRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -68438,7 +69344,7 @@ noncomputable def MemberListRequest.PbModelIsNil.impl [GooseExts] [GoGlobalConte
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:16673:29 -/
+    go: pbmodel_gen.go:16913:29 -/
 noncomputable def MemberListRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -68452,7 +69358,7 @@ noncomputable def MemberListRequest.PbModelReset.impl [GooseExts] [GoGlobalConte
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:16679:29 -/
+    go: pbmodel_gen.go:16919:29 -/
 noncomputable def MemberListRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -68473,7 +69379,7 @@ noncomputable def MemberListRequest.PbModelSelf.impl [GooseExts] [GoGlobalContex
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:16688:29 -/
+    go: pbmodel_gen.go:16928:29 -/
 noncomputable def MemberListRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -68522,7 +69428,7 @@ noncomputable def MemberListRequest.PbModelMerge.impl [GooseExts] [GoGlobalConte
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:16704:30 -/
+    go: pbmodel_gen.go:16944:30 -/
 noncomputable def MemberListResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -68630,7 +69536,7 @@ noncomputable def MemberListResponse.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:16738:30 -/
+    go: pbmodel_gen.go:16978:30 -/
 noncomputable def MemberListResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68840,7 +69746,7 @@ noncomputable def MemberListResponse.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:16778:30 -/
+    go: pbmodel_gen.go:17018:30 -/
 noncomputable def MemberListResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -68967,7 +69873,7 @@ noncomputable def MemberListResponse.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:16806:30 -/
+    go: pbmodel_gen.go:17046:30 -/
 noncomputable def MemberListResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69190,7 +70096,7 @@ noncomputable def MemberListResponse.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:16845:30 -/
+    go: pbmodel_gen.go:17085:30 -/
 noncomputable def MemberListResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69213,7 +70119,7 @@ noncomputable def MemberListResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:16856:30 -/
+    go: pbmodel_gen.go:17096:30 -/
 noncomputable def MemberListResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -69290,7 +70196,7 @@ noncomputable def MemberListResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:16883:30 -/
+    go: pbmodel_gen.go:17123:30 -/
 noncomputable def MemberListResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69326,7 +70232,7 @@ noncomputable def MemberListResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:16893:30 -/
+    go: pbmodel_gen.go:17133:30 -/
 noncomputable def MemberListResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69363,7 +70269,7 @@ noncomputable def MemberListResponse.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:16904:30 -/
+    go: pbmodel_gen.go:17144:30 -/
 noncomputable def MemberListResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69383,7 +70289,7 @@ noncomputable def MemberListResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:16912:30 -/
+    go: pbmodel_gen.go:17152:30 -/
 noncomputable def MemberListResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69397,7 +70303,7 @@ noncomputable def MemberListResponse.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:16918:30 -/
+    go: pbmodel_gen.go:17158:30 -/
 noncomputable def MemberListResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69418,7 +70324,7 @@ noncomputable def MemberListResponse.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:16927:30 -/
+    go: pbmodel_gen.go:17167:30 -/
 noncomputable def MemberListResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -69467,7 +70373,7 @@ noncomputable def MemberListResponse.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:16943:32 -/
+    go: pbmodel_gen.go:17183:32 -/
 noncomputable def MemberPromoteRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -69547,7 +70453,7 @@ noncomputable def MemberPromoteRequest.PbModelSize.impl [GooseExts] [GoGlobalCon
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:16972:32 -/
+    go: pbmodel_gen.go:17212:32 -/
 noncomputable def MemberPromoteRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69611,7 +70517,7 @@ noncomputable def MemberPromoteRequest.PbModelAppend.impl [GooseExts] [GoGlobalC
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:16988:32 -/
+    go: pbmodel_gen.go:17228:32 -/
 noncomputable def MemberPromoteRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69738,7 +70644,7 @@ noncomputable def MemberPromoteRequest.PbModelDecode.impl [GooseExts] [GoGlobalC
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:17016:32 -/
+    go: pbmodel_gen.go:17256:32 -/
 noncomputable def MemberPromoteRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69866,7 +70772,7 @@ noncomputable def MemberPromoteRequest.PbModelDecodeField.impl [GooseExts] [GoGl
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:17038:32 -/
+    go: pbmodel_gen.go:17278:32 -/
 noncomputable def MemberPromoteRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -69889,7 +70795,7 @@ noncomputable def MemberPromoteRequest.PbModelIsInit.impl [GooseExts] [GoGlobalC
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:17049:32 -/
+    go: pbmodel_gen.go:17289:32 -/
 noncomputable def MemberPromoteRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -69932,7 +70838,7 @@ noncomputable def MemberPromoteRequest.PbModelMergeFrom.impl [GooseExts] [GoGlob
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:17068:32 -/
+    go: pbmodel_gen.go:17308:32 -/
 noncomputable def MemberPromoteRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -69968,7 +70874,7 @@ noncomputable def MemberPromoteRequest.PbModelUnmarshal.impl [GooseExts] [GoGlob
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:17078:32 -/
+    go: pbmodel_gen.go:17318:32 -/
 noncomputable def MemberPromoteRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70005,7 +70911,7 @@ noncomputable def MemberPromoteRequest.PbModelClone.impl [GooseExts] [GoGlobalCo
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:17089:32 -/
+    go: pbmodel_gen.go:17329:32 -/
 noncomputable def MemberPromoteRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70025,7 +70931,7 @@ noncomputable def MemberPromoteRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCo
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:17097:32 -/
+    go: pbmodel_gen.go:17337:32 -/
 noncomputable def MemberPromoteRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70039,7 +70945,7 @@ noncomputable def MemberPromoteRequest.PbModelReset.impl [GooseExts] [GoGlobalCo
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:17103:32 -/
+    go: pbmodel_gen.go:17343:32 -/
 noncomputable def MemberPromoteRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70060,7 +70966,7 @@ noncomputable def MemberPromoteRequest.PbModelSelf.impl [GooseExts] [GoGlobalCon
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:17112:32 -/
+    go: pbmodel_gen.go:17352:32 -/
 noncomputable def MemberPromoteRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -70109,7 +71015,7 @@ noncomputable def MemberPromoteRequest.PbModelMerge.impl [GooseExts] [GoGlobalCo
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:17128:33 -/
+    go: pbmodel_gen.go:17368:33 -/
 noncomputable def MemberPromoteResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -70217,7 +71123,7 @@ noncomputable def MemberPromoteResponse.PbModelSize.impl [GooseExts] [GoGlobalCo
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:17162:33 -/
+    go: pbmodel_gen.go:17402:33 -/
 noncomputable def MemberPromoteResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -70427,7 +71333,7 @@ noncomputable def MemberPromoteResponse.PbModelAppend.impl [GooseExts] [GoGlobal
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:17202:33 -/
+    go: pbmodel_gen.go:17442:33 -/
 noncomputable def MemberPromoteResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -70554,7 +71460,7 @@ noncomputable def MemberPromoteResponse.PbModelDecode.impl [GooseExts] [GoGlobal
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:17230:33 -/
+    go: pbmodel_gen.go:17470:33 -/
 noncomputable def MemberPromoteResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -70777,7 +71683,7 @@ noncomputable def MemberPromoteResponse.PbModelDecodeField.impl [GooseExts] [GoG
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:17269:33 -/
+    go: pbmodel_gen.go:17509:33 -/
 noncomputable def MemberPromoteResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70800,7 +71706,7 @@ noncomputable def MemberPromoteResponse.PbModelIsInit.impl [GooseExts] [GoGlobal
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:17280:33 -/
+    go: pbmodel_gen.go:17520:33 -/
 noncomputable def MemberPromoteResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -70877,7 +71783,7 @@ noncomputable def MemberPromoteResponse.PbModelMergeFrom.impl [GooseExts] [GoGlo
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:17307:33 -/
+    go: pbmodel_gen.go:17547:33 -/
 noncomputable def MemberPromoteResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -70913,7 +71819,7 @@ noncomputable def MemberPromoteResponse.PbModelUnmarshal.impl [GooseExts] [GoGlo
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:17317:33 -/
+    go: pbmodel_gen.go:17557:33 -/
 noncomputable def MemberPromoteResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70950,7 +71856,7 @@ noncomputable def MemberPromoteResponse.PbModelClone.impl [GooseExts] [GoGlobalC
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:17328:33 -/
+    go: pbmodel_gen.go:17568:33 -/
 noncomputable def MemberPromoteResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70970,7 +71876,7 @@ noncomputable def MemberPromoteResponse.PbModelIsNil.impl [GooseExts] [GoGlobalC
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:17336:33 -/
+    go: pbmodel_gen.go:17576:33 -/
 noncomputable def MemberPromoteResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -70984,7 +71890,7 @@ noncomputable def MemberPromoteResponse.PbModelReset.impl [GooseExts] [GoGlobalC
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:17342:33 -/
+    go: pbmodel_gen.go:17582:33 -/
 noncomputable def MemberPromoteResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71005,7 +71911,7 @@ noncomputable def MemberPromoteResponse.PbModelSelf.impl [GooseExts] [GoGlobalCo
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:17351:33 -/
+    go: pbmodel_gen.go:17591:33 -/
 noncomputable def MemberPromoteResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -71054,7 +71960,7 @@ noncomputable def MemberPromoteResponse.PbModelMerge.impl [GooseExts] [GoGlobalC
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:17367:31 -/
+    go: pbmodel_gen.go:17607:31 -/
 noncomputable def MemberRemoveRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -71134,7 +72040,7 @@ noncomputable def MemberRemoveRequest.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:17396:31 -/
+    go: pbmodel_gen.go:17636:31 -/
 noncomputable def MemberRemoveRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -71198,7 +72104,7 @@ noncomputable def MemberRemoveRequest.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:17412:31 -/
+    go: pbmodel_gen.go:17652:31 -/
 noncomputable def MemberRemoveRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -71325,7 +72231,7 @@ noncomputable def MemberRemoveRequest.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:17440:31 -/
+    go: pbmodel_gen.go:17680:31 -/
 noncomputable def MemberRemoveRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -71453,7 +72359,7 @@ noncomputable def MemberRemoveRequest.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:17462:31 -/
+    go: pbmodel_gen.go:17702:31 -/
 noncomputable def MemberRemoveRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71476,7 +72382,7 @@ noncomputable def MemberRemoveRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:17473:31 -/
+    go: pbmodel_gen.go:17713:31 -/
 noncomputable def MemberRemoveRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -71519,7 +72425,7 @@ noncomputable def MemberRemoveRequest.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:17492:31 -/
+    go: pbmodel_gen.go:17732:31 -/
 noncomputable def MemberRemoveRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -71555,7 +72461,7 @@ noncomputable def MemberRemoveRequest.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:17502:31 -/
+    go: pbmodel_gen.go:17742:31 -/
 noncomputable def MemberRemoveRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71592,7 +72498,7 @@ noncomputable def MemberRemoveRequest.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:17513:31 -/
+    go: pbmodel_gen.go:17753:31 -/
 noncomputable def MemberRemoveRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71612,7 +72518,7 @@ noncomputable def MemberRemoveRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:17521:31 -/
+    go: pbmodel_gen.go:17761:31 -/
 noncomputable def MemberRemoveRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71626,7 +72532,7 @@ noncomputable def MemberRemoveRequest.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:17527:31 -/
+    go: pbmodel_gen.go:17767:31 -/
 noncomputable def MemberRemoveRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -71647,7 +72553,7 @@ noncomputable def MemberRemoveRequest.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:17536:31 -/
+    go: pbmodel_gen.go:17776:31 -/
 noncomputable def MemberRemoveRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -71696,7 +72602,7 @@ noncomputable def MemberRemoveRequest.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:17552:32 -/
+    go: pbmodel_gen.go:17792:32 -/
 noncomputable def MemberRemoveResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -71804,7 +72710,7 @@ noncomputable def MemberRemoveResponse.PbModelSize.impl [GooseExts] [GoGlobalCon
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:17586:32 -/
+    go: pbmodel_gen.go:17826:32 -/
 noncomputable def MemberRemoveResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72014,7 +72920,7 @@ noncomputable def MemberRemoveResponse.PbModelAppend.impl [GooseExts] [GoGlobalC
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:17626:32 -/
+    go: pbmodel_gen.go:17866:32 -/
 noncomputable def MemberRemoveResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72141,7 +73047,7 @@ noncomputable def MemberRemoveResponse.PbModelDecode.impl [GooseExts] [GoGlobalC
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:17654:32 -/
+    go: pbmodel_gen.go:17894:32 -/
 noncomputable def MemberRemoveResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72364,7 +73270,7 @@ noncomputable def MemberRemoveResponse.PbModelDecodeField.impl [GooseExts] [GoGl
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:17693:32 -/
+    go: pbmodel_gen.go:17933:32 -/
 noncomputable def MemberRemoveResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -72387,7 +73293,7 @@ noncomputable def MemberRemoveResponse.PbModelIsInit.impl [GooseExts] [GoGlobalC
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:17704:32 -/
+    go: pbmodel_gen.go:17944:32 -/
 noncomputable def MemberRemoveResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -72464,7 +73370,7 @@ noncomputable def MemberRemoveResponse.PbModelMergeFrom.impl [GooseExts] [GoGlob
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:17731:32 -/
+    go: pbmodel_gen.go:17971:32 -/
 noncomputable def MemberRemoveResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72500,7 +73406,7 @@ noncomputable def MemberRemoveResponse.PbModelUnmarshal.impl [GooseExts] [GoGlob
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:17741:32 -/
+    go: pbmodel_gen.go:17981:32 -/
 noncomputable def MemberRemoveResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -72537,7 +73443,7 @@ noncomputable def MemberRemoveResponse.PbModelClone.impl [GooseExts] [GoGlobalCo
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:17752:32 -/
+    go: pbmodel_gen.go:17992:32 -/
 noncomputable def MemberRemoveResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -72557,7 +73463,7 @@ noncomputable def MemberRemoveResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCo
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:17760:32 -/
+    go: pbmodel_gen.go:18000:32 -/
 noncomputable def MemberRemoveResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -72571,7 +73477,7 @@ noncomputable def MemberRemoveResponse.PbModelReset.impl [GooseExts] [GoGlobalCo
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:17766:32 -/
+    go: pbmodel_gen.go:18006:32 -/
 noncomputable def MemberRemoveResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -72592,7 +73498,7 @@ noncomputable def MemberRemoveResponse.PbModelSelf.impl [GooseExts] [GoGlobalCon
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:17775:32 -/
+    go: pbmodel_gen.go:18015:32 -/
 noncomputable def MemberRemoveResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -72641,7 +73547,7 @@ noncomputable def MemberRemoveResponse.PbModelMerge.impl [GooseExts] [GoGlobalCo
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:17791:31 -/
+    go: pbmodel_gen.go:18031:31 -/
 noncomputable def MemberUpdateRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -72739,7 +73645,7 @@ noncomputable def MemberUpdateRequest.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:17823:31 -/
+    go: pbmodel_gen.go:18063:31 -/
 noncomputable def MemberUpdateRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72843,7 +73749,7 @@ noncomputable def MemberUpdateRequest.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:17846:31 -/
+    go: pbmodel_gen.go:18086:31 -/
 noncomputable def MemberUpdateRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -72970,7 +73876,7 @@ noncomputable def MemberUpdateRequest.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:17874:31 -/
+    go: pbmodel_gen.go:18114:31 -/
 noncomputable def MemberUpdateRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -73168,7 +74074,7 @@ noncomputable def MemberUpdateRequest.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:17907:31 -/
+    go: pbmodel_gen.go:18147:31 -/
 noncomputable def MemberUpdateRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -73191,7 +74097,7 @@ noncomputable def MemberUpdateRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:17918:31 -/
+    go: pbmodel_gen.go:18158:31 -/
 noncomputable def MemberUpdateRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -73243,7 +74149,7 @@ noncomputable def MemberUpdateRequest.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:17940:31 -/
+    go: pbmodel_gen.go:18180:31 -/
 noncomputable def MemberUpdateRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -73279,7 +74185,7 @@ noncomputable def MemberUpdateRequest.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:17950:31 -/
+    go: pbmodel_gen.go:18190:31 -/
 noncomputable def MemberUpdateRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -73316,7 +74222,7 @@ noncomputable def MemberUpdateRequest.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:17961:31 -/
+    go: pbmodel_gen.go:18201:31 -/
 noncomputable def MemberUpdateRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -73336,7 +74242,7 @@ noncomputable def MemberUpdateRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:17969:31 -/
+    go: pbmodel_gen.go:18209:31 -/
 noncomputable def MemberUpdateRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -73350,7 +74256,7 @@ noncomputable def MemberUpdateRequest.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:17975:31 -/
+    go: pbmodel_gen.go:18215:31 -/
 noncomputable def MemberUpdateRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -73371,7 +74277,7 @@ noncomputable def MemberUpdateRequest.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:17984:31 -/
+    go: pbmodel_gen.go:18224:31 -/
 noncomputable def MemberUpdateRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -73420,7 +74326,7 @@ noncomputable def MemberUpdateRequest.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:18000:32 -/
+    go: pbmodel_gen.go:18240:32 -/
 noncomputable def MemberUpdateResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -73528,7 +74434,7 @@ noncomputable def MemberUpdateResponse.PbModelSize.impl [GooseExts] [GoGlobalCon
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:18034:32 -/
+    go: pbmodel_gen.go:18274:32 -/
 noncomputable def MemberUpdateResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -73738,7 +74644,7 @@ noncomputable def MemberUpdateResponse.PbModelAppend.impl [GooseExts] [GoGlobalC
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:18074:32 -/
+    go: pbmodel_gen.go:18314:32 -/
 noncomputable def MemberUpdateResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -73865,7 +74771,7 @@ noncomputable def MemberUpdateResponse.PbModelDecode.impl [GooseExts] [GoGlobalC
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:18102:32 -/
+    go: pbmodel_gen.go:18342:32 -/
 noncomputable def MemberUpdateResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74088,7 +74994,7 @@ noncomputable def MemberUpdateResponse.PbModelDecodeField.impl [GooseExts] [GoGl
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:18141:32 -/
+    go: pbmodel_gen.go:18381:32 -/
 noncomputable def MemberUpdateResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74111,7 +75017,7 @@ noncomputable def MemberUpdateResponse.PbModelIsInit.impl [GooseExts] [GoGlobalC
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:18152:32 -/
+    go: pbmodel_gen.go:18392:32 -/
 noncomputable def MemberUpdateResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -74188,7 +75094,7 @@ noncomputable def MemberUpdateResponse.PbModelMergeFrom.impl [GooseExts] [GoGlob
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:18179:32 -/
+    go: pbmodel_gen.go:18419:32 -/
 noncomputable def MemberUpdateResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74224,7 +75130,7 @@ noncomputable def MemberUpdateResponse.PbModelUnmarshal.impl [GooseExts] [GoGlob
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:18189:32 -/
+    go: pbmodel_gen.go:18429:32 -/
 noncomputable def MemberUpdateResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74261,7 +75167,7 @@ noncomputable def MemberUpdateResponse.PbModelClone.impl [GooseExts] [GoGlobalCo
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:18200:32 -/
+    go: pbmodel_gen.go:18440:32 -/
 noncomputable def MemberUpdateResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74281,7 +75187,7 @@ noncomputable def MemberUpdateResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCo
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:18208:32 -/
+    go: pbmodel_gen.go:18448:32 -/
 noncomputable def MemberUpdateResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74295,7 +75201,7 @@ noncomputable def MemberUpdateResponse.PbModelReset.impl [GooseExts] [GoGlobalCo
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:18214:32 -/
+    go: pbmodel_gen.go:18454:32 -/
 noncomputable def MemberUpdateResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74316,7 +75222,7 @@ noncomputable def MemberUpdateResponse.PbModelSelf.impl [GooseExts] [GoGlobalCon
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:18223:32 -/
+    go: pbmodel_gen.go:18463:32 -/
 noncomputable def MemberUpdateResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -74365,7 +75271,7 @@ noncomputable def MemberUpdateResponse.PbModelMerge.impl [GooseExts] [GoGlobalCo
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:18239:20 -/
+    go: pbmodel_gen.go:18479:20 -/
 noncomputable def Metadata.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -74453,7 +75359,7 @@ noncomputable def Metadata.PbModelSize.impl [GooseExts] [GoGlobalContext] : val 
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:18271:20 -/
+    go: pbmodel_gen.go:18511:20 -/
 noncomputable def Metadata.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74533,7 +75439,7 @@ noncomputable def Metadata.PbModelAppend.impl [GooseExts] [GoGlobalContext] : va
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:18291:20 -/
+    go: pbmodel_gen.go:18531:20 -/
 noncomputable def Metadata.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74660,7 +75566,7 @@ noncomputable def Metadata.PbModelDecode.impl [GooseExts] [GoGlobalContext] : va
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:18319:20 -/
+    go: pbmodel_gen.go:18559:20 -/
 noncomputable def Metadata.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74854,7 +75760,7 @@ noncomputable def Metadata.PbModelDecodeField.impl [GooseExts] [GoGlobalContext]
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:18355:20 -/
+    go: pbmodel_gen.go:18595:20 -/
 noncomputable def Metadata.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -74877,7 +75783,7 @@ noncomputable def Metadata.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : va
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:18366:20 -/
+    go: pbmodel_gen.go:18606:20 -/
 noncomputable def Metadata.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -74937,7 +75843,7 @@ noncomputable def Metadata.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] :
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:18390:20 -/
+    go: pbmodel_gen.go:18630:20 -/
 noncomputable def Metadata.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -74973,7 +75879,7 @@ noncomputable def Metadata.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] :
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:18400:20 -/
+    go: pbmodel_gen.go:18640:20 -/
 noncomputable def Metadata.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75010,7 +75916,7 @@ noncomputable def Metadata.PbModelClone.impl [GooseExts] [GoGlobalContext] : val
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:18411:20 -/
+    go: pbmodel_gen.go:18651:20 -/
 noncomputable def Metadata.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75030,7 +75936,7 @@ noncomputable def Metadata.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:18419:20 -/
+    go: pbmodel_gen.go:18659:20 -/
 noncomputable def Metadata.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75044,7 +75950,7 @@ noncomputable def Metadata.PbModelReset.impl [GooseExts] [GoGlobalContext] : val
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:18425:20 -/
+    go: pbmodel_gen.go:18665:20 -/
 noncomputable def Metadata.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75065,7 +75971,7 @@ noncomputable def Metadata.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val 
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:18434:20 -/
+    go: pbmodel_gen.go:18674:20 -/
 noncomputable def Metadata.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -75114,7 +76020,7 @@ noncomputable def Metadata.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:18450:29 -/
+    go: pbmodel_gen.go:18690:29 -/
 noncomputable def MoveLeaderRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -75194,7 +76100,7 @@ noncomputable def MoveLeaderRequest.PbModelSize.impl [GooseExts] [GoGlobalContex
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:18479:29 -/
+    go: pbmodel_gen.go:18719:29 -/
 noncomputable def MoveLeaderRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -75258,7 +76164,7 @@ noncomputable def MoveLeaderRequest.PbModelAppend.impl [GooseExts] [GoGlobalCont
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:18495:29 -/
+    go: pbmodel_gen.go:18735:29 -/
 noncomputable def MoveLeaderRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -75385,7 +76291,7 @@ noncomputable def MoveLeaderRequest.PbModelDecode.impl [GooseExts] [GoGlobalCont
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:18523:29 -/
+    go: pbmodel_gen.go:18763:29 -/
 noncomputable def MoveLeaderRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -75513,7 +76419,7 @@ noncomputable def MoveLeaderRequest.PbModelDecodeField.impl [GooseExts] [GoGloba
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:18545:29 -/
+    go: pbmodel_gen.go:18785:29 -/
 noncomputable def MoveLeaderRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75536,7 +76442,7 @@ noncomputable def MoveLeaderRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCont
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:18556:29 -/
+    go: pbmodel_gen.go:18796:29 -/
 noncomputable def MoveLeaderRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -75579,7 +76485,7 @@ noncomputable def MoveLeaderRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalC
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:18575:29 -/
+    go: pbmodel_gen.go:18815:29 -/
 noncomputable def MoveLeaderRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -75615,7 +76521,7 @@ noncomputable def MoveLeaderRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalC
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:18585:29 -/
+    go: pbmodel_gen.go:18825:29 -/
 noncomputable def MoveLeaderRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75652,7 +76558,7 @@ noncomputable def MoveLeaderRequest.PbModelClone.impl [GooseExts] [GoGlobalConte
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:18596:29 -/
+    go: pbmodel_gen.go:18836:29 -/
 noncomputable def MoveLeaderRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75672,7 +76578,7 @@ noncomputable def MoveLeaderRequest.PbModelIsNil.impl [GooseExts] [GoGlobalConte
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:18604:29 -/
+    go: pbmodel_gen.go:18844:29 -/
 noncomputable def MoveLeaderRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75686,7 +76592,7 @@ noncomputable def MoveLeaderRequest.PbModelReset.impl [GooseExts] [GoGlobalConte
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:18610:29 -/
+    go: pbmodel_gen.go:18850:29 -/
 noncomputable def MoveLeaderRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -75707,7 +76613,7 @@ noncomputable def MoveLeaderRequest.PbModelSelf.impl [GooseExts] [GoGlobalContex
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:18619:29 -/
+    go: pbmodel_gen.go:18859:29 -/
 noncomputable def MoveLeaderRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -75756,7 +76662,7 @@ noncomputable def MoveLeaderRequest.PbModelMerge.impl [GooseExts] [GoGlobalConte
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:18635:30 -/
+    go: pbmodel_gen.go:18875:30 -/
 noncomputable def MoveLeaderResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -75842,7 +76748,7 @@ noncomputable def MoveLeaderResponse.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:18665:30 -/
+    go: pbmodel_gen.go:18905:30 -/
 noncomputable def MoveLeaderResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -75967,7 +76873,7 @@ noncomputable def MoveLeaderResponse.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:18691:30 -/
+    go: pbmodel_gen.go:18931:30 -/
 noncomputable def MoveLeaderResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -76094,7 +77000,7 @@ noncomputable def MoveLeaderResponse.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:18719:30 -/
+    go: pbmodel_gen.go:18959:30 -/
 noncomputable def MoveLeaderResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -76241,7 +77147,7 @@ noncomputable def MoveLeaderResponse.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:18746:30 -/
+    go: pbmodel_gen.go:18986:30 -/
 noncomputable def MoveLeaderResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -76264,7 +77170,7 @@ noncomputable def MoveLeaderResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:18757:30 -/
+    go: pbmodel_gen.go:18997:30 -/
 noncomputable def MoveLeaderResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -76314,7 +77220,7 @@ noncomputable def MoveLeaderResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:18779:30 -/
+    go: pbmodel_gen.go:19019:30 -/
 noncomputable def MoveLeaderResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -76350,7 +77256,7 @@ noncomputable def MoveLeaderResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:18789:30 -/
+    go: pbmodel_gen.go:19029:30 -/
 noncomputable def MoveLeaderResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -76387,7 +77293,7 @@ noncomputable def MoveLeaderResponse.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:18800:30 -/
+    go: pbmodel_gen.go:19040:30 -/
 noncomputable def MoveLeaderResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -76407,7 +77313,7 @@ noncomputable def MoveLeaderResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:18808:30 -/
+    go: pbmodel_gen.go:19048:30 -/
 noncomputable def MoveLeaderResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -76421,7 +77327,7 @@ noncomputable def MoveLeaderResponse.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:18814:30 -/
+    go: pbmodel_gen.go:19054:30 -/
 noncomputable def MoveLeaderResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -76442,7 +77348,7 @@ noncomputable def MoveLeaderResponse.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:18823:30 -/
+    go: pbmodel_gen.go:19063:30 -/
 noncomputable def MoveLeaderResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -76491,7 +77397,7 @@ noncomputable def MoveLeaderResponse.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:18839:22 -/
+    go: pbmodel_gen.go:19079:22 -/
 noncomputable def PutRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -76620,7 +77526,7 @@ noncomputable def PutRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : va
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:18883:22 -/
+    go: pbmodel_gen.go:19123:22 -/
 noncomputable def PutRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -76769,7 +77675,7 @@ noncomputable def PutRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:18919:22 -/
+    go: pbmodel_gen.go:19159:22 -/
 noncomputable def PutRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -76896,7 +77802,7 @@ noncomputable def PutRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:18947:22 -/
+    go: pbmodel_gen.go:19187:22 -/
 noncomputable def PutRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -77286,7 +78192,7 @@ noncomputable def PutRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContex
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:19009:22 -/
+    go: pbmodel_gen.go:19249:22 -/
 noncomputable def PutRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -77309,7 +78215,7 @@ noncomputable def PutRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:19020:22 -/
+    go: pbmodel_gen.go:19260:22 -/
 noncomputable def PutRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -77393,7 +78299,7 @@ noncomputable def PutRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext]
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:19054:22 -/
+    go: pbmodel_gen.go:19294:22 -/
 noncomputable def PutRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -77429,7 +78335,7 @@ noncomputable def PutRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext]
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:19064:22 -/
+    go: pbmodel_gen.go:19304:22 -/
 noncomputable def PutRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -77466,7 +78372,7 @@ noncomputable def PutRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:19075:22 -/
+    go: pbmodel_gen.go:19315:22 -/
 noncomputable def PutRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -77486,7 +78392,7 @@ noncomputable def PutRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : v
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:19083:22 -/
+    go: pbmodel_gen.go:19323:22 -/
 noncomputable def PutRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -77500,7 +78406,7 @@ noncomputable def PutRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:19089:22 -/
+    go: pbmodel_gen.go:19329:22 -/
 noncomputable def PutRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -77521,7 +78427,7 @@ noncomputable def PutRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : va
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:19098:22 -/
+    go: pbmodel_gen.go:19338:22 -/
 noncomputable def PutRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -77570,7 +78476,7 @@ noncomputable def PutRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : v
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:19114:23 -/
+    go: pbmodel_gen.go:19354:23 -/
 noncomputable def PutResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -77670,7 +78576,7 @@ noncomputable def PutResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : v
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:19148:23 -/
+    go: pbmodel_gen.go:19388:23 -/
 noncomputable def PutResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -77872,7 +78778,7 @@ noncomputable def PutResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] :
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:19188:23 -/
+    go: pbmodel_gen.go:19428:23 -/
 noncomputable def PutResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -77999,7 +78905,7 @@ noncomputable def PutResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] :
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:19216:23 -/
+    go: pbmodel_gen.go:19456:23 -/
 noncomputable def PutResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -78217,7 +79123,7 @@ noncomputable def PutResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalConte
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:19256:23 -/
+    go: pbmodel_gen.go:19496:23 -/
 noncomputable def PutResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -78240,7 +79146,7 @@ noncomputable def PutResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] :
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:19267:23 -/
+    go: pbmodel_gen.go:19507:23 -/
 noncomputable def PutResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -78304,7 +79210,7 @@ noncomputable def PutResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:19295:23 -/
+    go: pbmodel_gen.go:19535:23 -/
 noncomputable def PutResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -78340,7 +79246,7 @@ noncomputable def PutResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:19305:23 -/
+    go: pbmodel_gen.go:19545:23 -/
 noncomputable def PutResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -78377,7 +79283,7 @@ noncomputable def PutResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:19316:23 -/
+    go: pbmodel_gen.go:19556:23 -/
 noncomputable def PutResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -78397,7 +79303,7 @@ noncomputable def PutResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:19324:23 -/
+    go: pbmodel_gen.go:19564:23 -/
 noncomputable def PutResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -78411,7 +79317,7 @@ noncomputable def PutResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:19330:23 -/
+    go: pbmodel_gen.go:19570:23 -/
 noncomputable def PutResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -78432,7 +79338,7 @@ noncomputable def PutResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : v
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:19339:23 -/
+    go: pbmodel_gen.go:19579:23 -/
 noncomputable def PutResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -78481,7 +79387,7 @@ noncomputable def PutResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:19355:24 -/
+    go: pbmodel_gen.go:19595:24 -/
 noncomputable def RangeRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -78666,7 +79572,7 @@ noncomputable def RangeRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : 
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:19420:24 -/
+    go: pbmodel_gen.go:19660:24 -/
 noncomputable def RangeRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -78927,7 +79833,7 @@ noncomputable def RangeRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:19484:24 -/
+    go: pbmodel_gen.go:19724:24 -/
 noncomputable def RangeRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -79054,7 +79960,7 @@ noncomputable def RangeRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:19512:24 -/
+    go: pbmodel_gen.go:19752:24 -/
 noncomputable def RangeRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -79808,7 +80714,7 @@ noncomputable def RangeRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalCont
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:19630:24 -/
+    go: pbmodel_gen.go:19870:24 -/
 noncomputable def RangeRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -79831,7 +80737,7 @@ noncomputable def RangeRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:19641:24 -/
+    go: pbmodel_gen.go:19881:24 -/
 noncomputable def RangeRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -79964,7 +80870,7 @@ noncomputable def RangeRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContex
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:19696:24 -/
+    go: pbmodel_gen.go:19936:24 -/
 noncomputable def RangeRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -80000,7 +80906,7 @@ noncomputable def RangeRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContex
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:19706:24 -/
+    go: pbmodel_gen.go:19946:24 -/
 noncomputable def RangeRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -80037,7 +80943,7 @@ noncomputable def RangeRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] :
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:19717:24 -/
+    go: pbmodel_gen.go:19957:24 -/
 noncomputable def RangeRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -80057,7 +80963,7 @@ noncomputable def RangeRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] :
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:19725:24 -/
+    go: pbmodel_gen.go:19965:24 -/
 noncomputable def RangeRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -80071,7 +80977,7 @@ noncomputable def RangeRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] :
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:19731:24 -/
+    go: pbmodel_gen.go:19971:24 -/
 noncomputable def RangeRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -80092,7 +80998,7 @@ noncomputable def RangeRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : 
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:19740:24 -/
+    go: pbmodel_gen.go:19980:24 -/
 noncomputable def RangeRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -80141,7 +81047,7 @@ noncomputable def RangeRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] :
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:19756:25 -/
+    go: pbmodel_gen.go:19996:25 -/
 noncomputable def RangeResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -80266,7 +81172,7 @@ noncomputable def RangeResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] :
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:19796:25 -/
+    go: pbmodel_gen.go:20036:25 -/
 noncomputable def RangeResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -80509,7 +81415,7 @@ noncomputable def RangeResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext]
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:19844:25 -/
+    go: pbmodel_gen.go:20084:25 -/
 noncomputable def RangeResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -80636,7 +81542,7 @@ noncomputable def RangeResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext]
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:19872:25 -/
+    go: pbmodel_gen.go:20112:25 -/
 noncomputable def RangeResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -80963,7 +81869,7 @@ noncomputable def RangeResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalCon
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:19927:25 -/
+    go: pbmodel_gen.go:20167:25 -/
 noncomputable def RangeResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -80986,7 +81892,7 @@ noncomputable def RangeResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext]
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:19938:25 -/
+    go: pbmodel_gen.go:20178:25 -/
 noncomputable def RangeResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -81077,7 +81983,7 @@ noncomputable def RangeResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalConte
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:19971:25 -/
+    go: pbmodel_gen.go:20211:25 -/
 noncomputable def RangeResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -81113,7 +82019,7 @@ noncomputable def RangeResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalConte
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:19981:25 -/
+    go: pbmodel_gen.go:20221:25 -/
 noncomputable def RangeResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81150,7 +82056,7 @@ noncomputable def RangeResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:19992:25 -/
+    go: pbmodel_gen.go:20232:25 -/
 noncomputable def RangeResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81170,7 +82076,7 @@ noncomputable def RangeResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:20000:25 -/
+    go: pbmodel_gen.go:20240:25 -/
 noncomputable def RangeResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81184,7 +82090,7 @@ noncomputable def RangeResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:20006:25 -/
+    go: pbmodel_gen.go:20246:25 -/
 noncomputable def RangeResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81205,7 +82111,7 @@ noncomputable def RangeResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] :
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:20015:25 -/
+    go: pbmodel_gen.go:20255:25 -/
 noncomputable def RangeResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -81254,7 +82160,7 @@ noncomputable def RangeResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:20031:31 -/
+    go: pbmodel_gen.go:20271:31 -/
 noncomputable def RangeStreamResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -81340,7 +82246,7 @@ noncomputable def RangeStreamResponse.PbModelSize.impl [GooseExts] [GoGlobalCont
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:20061:31 -/
+    go: pbmodel_gen.go:20301:31 -/
 noncomputable def RangeStreamResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -81465,7 +82371,7 @@ noncomputable def RangeStreamResponse.PbModelAppend.impl [GooseExts] [GoGlobalCo
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:20087:31 -/
+    go: pbmodel_gen.go:20327:31 -/
 noncomputable def RangeStreamResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -81592,7 +82498,7 @@ noncomputable def RangeStreamResponse.PbModelDecode.impl [GooseExts] [GoGlobalCo
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:20115:31 -/
+    go: pbmodel_gen.go:20355:31 -/
 noncomputable def RangeStreamResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -81739,7 +82645,7 @@ noncomputable def RangeStreamResponse.PbModelDecodeField.impl [GooseExts] [GoGlo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:20142:31 -/
+    go: pbmodel_gen.go:20382:31 -/
 noncomputable def RangeStreamResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81762,7 +82668,7 @@ noncomputable def RangeStreamResponse.PbModelIsInit.impl [GooseExts] [GoGlobalCo
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:20153:31 -/
+    go: pbmodel_gen.go:20393:31 -/
 noncomputable def RangeStreamResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -81812,7 +82718,7 @@ noncomputable def RangeStreamResponse.PbModelMergeFrom.impl [GooseExts] [GoGloba
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:20175:31 -/
+    go: pbmodel_gen.go:20415:31 -/
 noncomputable def RangeStreamResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -81848,7 +82754,7 @@ noncomputable def RangeStreamResponse.PbModelUnmarshal.impl [GooseExts] [GoGloba
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:20185:31 -/
+    go: pbmodel_gen.go:20425:31 -/
 noncomputable def RangeStreamResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81885,7 +82791,7 @@ noncomputable def RangeStreamResponse.PbModelClone.impl [GooseExts] [GoGlobalCon
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:20196:31 -/
+    go: pbmodel_gen.go:20436:31 -/
 noncomputable def RangeStreamResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81905,7 +82811,7 @@ noncomputable def RangeStreamResponse.PbModelIsNil.impl [GooseExts] [GoGlobalCon
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:20204:31 -/
+    go: pbmodel_gen.go:20444:31 -/
 noncomputable def RangeStreamResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81919,7 +82825,7 @@ noncomputable def RangeStreamResponse.PbModelReset.impl [GooseExts] [GoGlobalCon
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:20210:31 -/
+    go: pbmodel_gen.go:20450:31 -/
 noncomputable def RangeStreamResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -81940,7 +82846,7 @@ noncomputable def RangeStreamResponse.PbModelSelf.impl [GooseExts] [GoGlobalCont
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:20219:31 -/
+    go: pbmodel_gen.go:20459:31 -/
 noncomputable def RangeStreamResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -81989,7 +82895,7 @@ noncomputable def RangeStreamResponse.PbModelMerge.impl [GooseExts] [GoGlobalCon
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:20235:25 -/
+    go: pbmodel_gen.go:20475:25 -/
 noncomputable def RequestHeader.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -82088,7 +82994,7 @@ noncomputable def RequestHeader.PbModelSize.impl [GooseExts] [GoGlobalContext] :
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:20270:25 -/
+    go: pbmodel_gen.go:20510:25 -/
 noncomputable def RequestHeader.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -82201,7 +83107,7 @@ noncomputable def RequestHeader.PbModelAppend.impl [GooseExts] [GoGlobalContext]
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:20297:25 -/
+    go: pbmodel_gen.go:20537:25 -/
 noncomputable def RequestHeader.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -82328,7 +83234,7 @@ noncomputable def RequestHeader.PbModelDecode.impl [GooseExts] [GoGlobalContext]
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:20325:25 -/
+    go: pbmodel_gen.go:20565:25 -/
 noncomputable def RequestHeader.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -82575,7 +83481,7 @@ noncomputable def RequestHeader.PbModelDecodeField.impl [GooseExts] [GoGlobalCon
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:20366:25 -/
+    go: pbmodel_gen.go:20606:25 -/
 noncomputable def RequestHeader.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -82598,7 +83504,7 @@ noncomputable def RequestHeader.PbModelIsInit.impl [GooseExts] [GoGlobalContext]
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:20377:25 -/
+    go: pbmodel_gen.go:20617:25 -/
 noncomputable def RequestHeader.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -82656,7 +83562,7 @@ noncomputable def RequestHeader.PbModelMergeFrom.impl [GooseExts] [GoGlobalConte
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:20402:25 -/
+    go: pbmodel_gen.go:20642:25 -/
 noncomputable def RequestHeader.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -82692,7 +83598,7 @@ noncomputable def RequestHeader.PbModelUnmarshal.impl [GooseExts] [GoGlobalConte
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:20412:25 -/
+    go: pbmodel_gen.go:20652:25 -/
 noncomputable def RequestHeader.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -82729,7 +83635,7 @@ noncomputable def RequestHeader.PbModelClone.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:20423:25 -/
+    go: pbmodel_gen.go:20663:25 -/
 noncomputable def RequestHeader.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -82749,7 +83655,7 @@ noncomputable def RequestHeader.PbModelIsNil.impl [GooseExts] [GoGlobalContext] 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:20431:25 -/
+    go: pbmodel_gen.go:20671:25 -/
 noncomputable def RequestHeader.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -82763,7 +83669,7 @@ noncomputable def RequestHeader.PbModelReset.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:20437:25 -/
+    go: pbmodel_gen.go:20677:25 -/
 noncomputable def RequestHeader.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -82784,7 +83690,7 @@ noncomputable def RequestHeader.PbModelSelf.impl [GooseExts] [GoGlobalContext] :
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:20446:25 -/
+    go: pbmodel_gen.go:20686:25 -/
 noncomputable def RequestHeader.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -82833,7 +83739,7 @@ noncomputable def RequestHeader.PbModelMerge.impl [GooseExts] [GoGlobalContext] 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:20462:21 -/
+    go: pbmodel_gen.go:20702:21 -/
 noncomputable def RequestOp.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -82981,7 +83887,7 @@ noncomputable def RequestOp.PbModelSize.impl [GooseExts] [GoGlobalContext] : val
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:20510:21 -/
+    go: pbmodel_gen.go:20750:21 -/
 noncomputable def RequestOp.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -83357,7 +84263,7 @@ noncomputable def RequestOp.PbModelAppend.impl [GooseExts] [GoGlobalContext] : v
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:20584:21 -/
+    go: pbmodel_gen.go:20824:21 -/
 noncomputable def RequestOp.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -83484,7 +84390,7 @@ noncomputable def RequestOp.PbModelDecode.impl [GooseExts] [GoGlobalContext] : v
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:20612:21 -/
+    go: pbmodel_gen.go:20852:21 -/
 noncomputable def RequestOp.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -83936,7 +84842,7 @@ noncomputable def RequestOp.PbModelDecodeField.impl [GooseExts] [GoGlobalContext
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:20698:21 -/
+    go: pbmodel_gen.go:20938:21 -/
 noncomputable def RequestOp.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -83959,7 +84865,7 @@ noncomputable def RequestOp.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : v
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:20709:21 -/
+    go: pbmodel_gen.go:20949:21 -/
 noncomputable def RequestOp.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -84163,7 +85069,7 @@ noncomputable def RequestOp.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] 
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:20775:21 -/
+    go: pbmodel_gen.go:21015:21 -/
 noncomputable def RequestOp.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -84199,7 +85105,7 @@ noncomputable def RequestOp.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:20785:21 -/
+    go: pbmodel_gen.go:21025:21 -/
 noncomputable def RequestOp.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -84236,7 +85142,7 @@ noncomputable def RequestOp.PbModelClone.impl [GooseExts] [GoGlobalContext] : va
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:20796:21 -/
+    go: pbmodel_gen.go:21036:21 -/
 noncomputable def RequestOp.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -84256,7 +85162,7 @@ noncomputable def RequestOp.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : va
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:20804:21 -/
+    go: pbmodel_gen.go:21044:21 -/
 noncomputable def RequestOp.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -84270,7 +85176,7 @@ noncomputable def RequestOp.PbModelReset.impl [GooseExts] [GoGlobalContext] : va
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:20810:21 -/
+    go: pbmodel_gen.go:21050:21 -/
 noncomputable def RequestOp.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -84291,7 +85197,7 @@ noncomputable def RequestOp.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:20819:21 -/
+    go: pbmodel_gen.go:21059:21 -/
 noncomputable def RequestOp.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -84340,7 +85246,7 @@ noncomputable def RequestOp.PbModelMerge.impl [GooseExts] [GoGlobalContext] : va
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:20835:26 -/
+    go: pbmodel_gen.go:21075:26 -/
 noncomputable def ResponseHeader.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -84452,7 +85358,7 @@ noncomputable def ResponseHeader.PbModelSize.impl [GooseExts] [GoGlobalContext] 
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:20876:26 -/
+    go: pbmodel_gen.go:21116:26 -/
 noncomputable def ResponseHeader.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -84580,7 +85486,7 @@ noncomputable def ResponseHeader.PbModelAppend.impl [GooseExts] [GoGlobalContext
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:20908:26 -/
+    go: pbmodel_gen.go:21148:26 -/
 noncomputable def ResponseHeader.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -84707,7 +85613,7 @@ noncomputable def ResponseHeader.PbModelDecode.impl [GooseExts] [GoGlobalContext
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:20936:26 -/
+    go: pbmodel_gen.go:21176:26 -/
 noncomputable def ResponseHeader.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -85043,7 +85949,7 @@ noncomputable def ResponseHeader.PbModelDecodeField.impl [GooseExts] [GoGlobalCo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:20990:26 -/
+    go: pbmodel_gen.go:21230:26 -/
 noncomputable def ResponseHeader.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -85066,7 +85972,7 @@ noncomputable def ResponseHeader.PbModelIsInit.impl [GooseExts] [GoGlobalContext
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:21001:26 -/
+    go: pbmodel_gen.go:21241:26 -/
 noncomputable def ResponseHeader.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -85137,7 +86043,7 @@ noncomputable def ResponseHeader.PbModelMergeFrom.impl [GooseExts] [GoGlobalCont
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:21032:26 -/
+    go: pbmodel_gen.go:21272:26 -/
 noncomputable def ResponseHeader.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -85173,7 +86079,7 @@ noncomputable def ResponseHeader.PbModelUnmarshal.impl [GooseExts] [GoGlobalCont
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:21042:26 -/
+    go: pbmodel_gen.go:21282:26 -/
 noncomputable def ResponseHeader.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -85210,7 +86116,7 @@ noncomputable def ResponseHeader.PbModelClone.impl [GooseExts] [GoGlobalContext]
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:21053:26 -/
+    go: pbmodel_gen.go:21293:26 -/
 noncomputable def ResponseHeader.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -85230,7 +86136,7 @@ noncomputable def ResponseHeader.PbModelIsNil.impl [GooseExts] [GoGlobalContext]
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:21061:26 -/
+    go: pbmodel_gen.go:21301:26 -/
 noncomputable def ResponseHeader.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -85244,7 +86150,7 @@ noncomputable def ResponseHeader.PbModelReset.impl [GooseExts] [GoGlobalContext]
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:21067:26 -/
+    go: pbmodel_gen.go:21307:26 -/
 noncomputable def ResponseHeader.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -85265,7 +86171,7 @@ noncomputable def ResponseHeader.PbModelSelf.impl [GooseExts] [GoGlobalContext] 
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:21076:26 -/
+    go: pbmodel_gen.go:21316:26 -/
 noncomputable def ResponseHeader.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -85314,7 +86220,7 @@ noncomputable def ResponseHeader.PbModelMerge.impl [GooseExts] [GoGlobalContext]
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:21092:22 -/
+    go: pbmodel_gen.go:21332:22 -/
 noncomputable def ResponseOp.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -85462,7 +86368,7 @@ noncomputable def ResponseOp.PbModelSize.impl [GooseExts] [GoGlobalContext] : va
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:21140:22 -/
+    go: pbmodel_gen.go:21380:22 -/
 noncomputable def ResponseOp.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -85838,7 +86744,7 @@ noncomputable def ResponseOp.PbModelAppend.impl [GooseExts] [GoGlobalContext] : 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:21214:22 -/
+    go: pbmodel_gen.go:21454:22 -/
 noncomputable def ResponseOp.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -85965,7 +86871,7 @@ noncomputable def ResponseOp.PbModelDecode.impl [GooseExts] [GoGlobalContext] : 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:21242:22 -/
+    go: pbmodel_gen.go:21482:22 -/
 noncomputable def ResponseOp.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -86417,7 +87323,7 @@ noncomputable def ResponseOp.PbModelDecodeField.impl [GooseExts] [GoGlobalContex
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:21328:22 -/
+    go: pbmodel_gen.go:21568:22 -/
 noncomputable def ResponseOp.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -86440,7 +87346,7 @@ noncomputable def ResponseOp.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:21339:22 -/
+    go: pbmodel_gen.go:21579:22 -/
 noncomputable def ResponseOp.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -86644,7 +87550,7 @@ noncomputable def ResponseOp.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext]
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:21405:22 -/
+    go: pbmodel_gen.go:21645:22 -/
 noncomputable def ResponseOp.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -86680,7 +87586,7 @@ noncomputable def ResponseOp.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext]
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:21415:22 -/
+    go: pbmodel_gen.go:21655:22 -/
 noncomputable def ResponseOp.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -86717,7 +87623,7 @@ noncomputable def ResponseOp.PbModelClone.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:21426:22 -/
+    go: pbmodel_gen.go:21666:22 -/
 noncomputable def ResponseOp.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -86737,7 +87643,7 @@ noncomputable def ResponseOp.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : v
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:21434:22 -/
+    go: pbmodel_gen.go:21674:22 -/
 noncomputable def ResponseOp.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -86751,7 +87657,7 @@ noncomputable def ResponseOp.PbModelReset.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:21440:22 -/
+    go: pbmodel_gen.go:21680:22 -/
 noncomputable def ResponseOp.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -86772,7 +87678,7 @@ noncomputable def ResponseOp.PbModelSelf.impl [GooseExts] [GoGlobalContext] : va
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:21449:22 -/
+    go: pbmodel_gen.go:21689:22 -/
 noncomputable def ResponseOp.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -86821,7 +87727,7 @@ noncomputable def ResponseOp.PbModelMerge.impl [GooseExts] [GoGlobalContext] : v
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:21465:27 -/
+    go: pbmodel_gen.go:21705:27 -/
 noncomputable def SnapshotRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -86893,7 +87799,7 @@ noncomputable def SnapshotRequest.PbModelSize.impl [GooseExts] [GoGlobalContext]
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:21491:27 -/
+    go: pbmodel_gen.go:21731:27 -/
 noncomputable def SnapshotRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -86941,7 +87847,7 @@ noncomputable def SnapshotRequest.PbModelAppend.impl [GooseExts] [GoGlobalContex
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:21503:27 -/
+    go: pbmodel_gen.go:21743:27 -/
 noncomputable def SnapshotRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -87068,7 +87974,7 @@ noncomputable def SnapshotRequest.PbModelDecode.impl [GooseExts] [GoGlobalContex
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:21531:27 -/
+    go: pbmodel_gen.go:21771:27 -/
 noncomputable def SnapshotRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -87144,7 +88050,7 @@ noncomputable def SnapshotRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalC
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:21545:27 -/
+    go: pbmodel_gen.go:21785:27 -/
 noncomputable def SnapshotRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -87167,7 +88073,7 @@ noncomputable def SnapshotRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContex
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:21556:27 -/
+    go: pbmodel_gen.go:21796:27 -/
 noncomputable def SnapshotRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -87203,7 +88109,7 @@ noncomputable def SnapshotRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalCon
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:21572:27 -/
+    go: pbmodel_gen.go:21812:27 -/
 noncomputable def SnapshotRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -87239,7 +88145,7 @@ noncomputable def SnapshotRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalCon
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:21582:27 -/
+    go: pbmodel_gen.go:21822:27 -/
 noncomputable def SnapshotRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -87276,7 +88182,7 @@ noncomputable def SnapshotRequest.PbModelClone.impl [GooseExts] [GoGlobalContext
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:21593:27 -/
+    go: pbmodel_gen.go:21833:27 -/
 noncomputable def SnapshotRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -87296,7 +88202,7 @@ noncomputable def SnapshotRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:21601:27 -/
+    go: pbmodel_gen.go:21841:27 -/
 noncomputable def SnapshotRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -87310,7 +88216,7 @@ noncomputable def SnapshotRequest.PbModelReset.impl [GooseExts] [GoGlobalContext
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:21607:27 -/
+    go: pbmodel_gen.go:21847:27 -/
 noncomputable def SnapshotRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -87331,7 +88237,7 @@ noncomputable def SnapshotRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext]
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:21616:27 -/
+    go: pbmodel_gen.go:21856:27 -/
 noncomputable def SnapshotRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -87380,7 +88286,7 @@ noncomputable def SnapshotRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:21632:28 -/
+    go: pbmodel_gen.go:21872:28 -/
 noncomputable def SnapshotResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -87496,7 +88402,7 @@ noncomputable def SnapshotResponse.PbModelSize.impl [GooseExts] [GoGlobalContext
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:21671:28 -/
+    go: pbmodel_gen.go:21911:28 -/
 noncomputable def SnapshotResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -87687,7 +88593,7 @@ noncomputable def SnapshotResponse.PbModelAppend.impl [GooseExts] [GoGlobalConte
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:21712:28 -/
+    go: pbmodel_gen.go:21952:28 -/
 noncomputable def SnapshotResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -87814,7 +88720,7 @@ noncomputable def SnapshotResponse.PbModelDecode.impl [GooseExts] [GoGlobalConte
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:21740:28 -/
+    go: pbmodel_gen.go:21980:28 -/
 noncomputable def SnapshotResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88133,7 +89039,7 @@ noncomputable def SnapshotResponse.PbModelDecodeField.impl [GooseExts] [GoGlobal
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:21794:28 -/
+    go: pbmodel_gen.go:22034:28 -/
 noncomputable def SnapshotResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88156,7 +89062,7 @@ noncomputable def SnapshotResponse.PbModelIsInit.impl [GooseExts] [GoGlobalConte
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:21805:28 -/
+    go: pbmodel_gen.go:22045:28 -/
 noncomputable def SnapshotResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -88231,7 +89137,7 @@ noncomputable def SnapshotResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalCo
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:21836:28 -/
+    go: pbmodel_gen.go:22076:28 -/
 noncomputable def SnapshotResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88267,7 +89173,7 @@ noncomputable def SnapshotResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalCo
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:21846:28 -/
+    go: pbmodel_gen.go:22086:28 -/
 noncomputable def SnapshotResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88304,7 +89210,7 @@ noncomputable def SnapshotResponse.PbModelClone.impl [GooseExts] [GoGlobalContex
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:21857:28 -/
+    go: pbmodel_gen.go:22097:28 -/
 noncomputable def SnapshotResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88324,7 +89230,7 @@ noncomputable def SnapshotResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContex
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:21865:28 -/
+    go: pbmodel_gen.go:22105:28 -/
 noncomputable def SnapshotResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88338,7 +89244,7 @@ noncomputable def SnapshotResponse.PbModelReset.impl [GooseExts] [GoGlobalContex
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:21871:28 -/
+    go: pbmodel_gen.go:22111:28 -/
 noncomputable def SnapshotResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88359,7 +89265,7 @@ noncomputable def SnapshotResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:21880:28 -/
+    go: pbmodel_gen.go:22120:28 -/
 noncomputable def SnapshotResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -88408,7 +89314,7 @@ noncomputable def SnapshotResponse.PbModelMerge.impl [GooseExts] [GoGlobalContex
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:21896:25 -/
+    go: pbmodel_gen.go:22136:25 -/
 noncomputable def StatusRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -88480,7 +89386,7 @@ noncomputable def StatusRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] :
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:21922:25 -/
+    go: pbmodel_gen.go:22162:25 -/
 noncomputable def StatusRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88528,7 +89434,7 @@ noncomputable def StatusRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext]
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:21934:25 -/
+    go: pbmodel_gen.go:22174:25 -/
 noncomputable def StatusRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88655,7 +89561,7 @@ noncomputable def StatusRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext]
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:21962:25 -/
+    go: pbmodel_gen.go:22202:25 -/
 noncomputable def StatusRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88731,7 +89637,7 @@ noncomputable def StatusRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalCon
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:21976:25 -/
+    go: pbmodel_gen.go:22216:25 -/
 noncomputable def StatusRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88754,7 +89660,7 @@ noncomputable def StatusRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext]
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:21987:25 -/
+    go: pbmodel_gen.go:22227:25 -/
 noncomputable def StatusRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -88790,7 +89696,7 @@ noncomputable def StatusRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalConte
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:22003:25 -/
+    go: pbmodel_gen.go:22243:25 -/
 noncomputable def StatusRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -88826,7 +89732,7 @@ noncomputable def StatusRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalConte
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:22013:25 -/
+    go: pbmodel_gen.go:22253:25 -/
 noncomputable def StatusRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88863,7 +89769,7 @@ noncomputable def StatusRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:22024:25 -/
+    go: pbmodel_gen.go:22264:25 -/
 noncomputable def StatusRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88883,7 +89789,7 @@ noncomputable def StatusRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:22032:25 -/
+    go: pbmodel_gen.go:22272:25 -/
 noncomputable def StatusRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88897,7 +89803,7 @@ noncomputable def StatusRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:22038:25 -/
+    go: pbmodel_gen.go:22278:25 -/
 noncomputable def StatusRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -88918,7 +89824,7 @@ noncomputable def StatusRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] :
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:22047:25 -/
+    go: pbmodel_gen.go:22287:25 -/
 noncomputable def StatusRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -88967,7 +89873,7 @@ noncomputable def StatusRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:22063:26 -/
+    go: pbmodel_gen.go:22303:26 -/
 noncomputable def StatusResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -89172,7 +90078,7 @@ noncomputable def StatusResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] 
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:22130:26 -/
+    go: pbmodel_gen.go:22370:26 -/
 noncomputable def StatusResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -89609,7 +90515,7 @@ noncomputable def StatusResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:22223:26 -/
+    go: pbmodel_gen.go:22463:26 -/
 noncomputable def StatusResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -89736,7 +90642,7 @@ noncomputable def StatusResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:22251:26 -/
+    go: pbmodel_gen.go:22491:26 -/
 noncomputable def StatusResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -90574,7 +91480,7 @@ noncomputable def StatusResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalCo
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:22388:26 -/
+    go: pbmodel_gen.go:22628:26 -/
 noncomputable def StatusResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -90597,7 +91503,7 @@ noncomputable def StatusResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:22399:26 -/
+    go: pbmodel_gen.go:22639:26 -/
 noncomputable def StatusResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -90742,7 +91648,7 @@ noncomputable def StatusResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalCont
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:22460:26 -/
+    go: pbmodel_gen.go:22700:26 -/
 noncomputable def StatusResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -90778,7 +91684,7 @@ noncomputable def StatusResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalCont
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:22470:26 -/
+    go: pbmodel_gen.go:22710:26 -/
 noncomputable def StatusResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -90815,7 +91721,7 @@ noncomputable def StatusResponse.PbModelClone.impl [GooseExts] [GoGlobalContext]
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:22481:26 -/
+    go: pbmodel_gen.go:22721:26 -/
 noncomputable def StatusResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -90835,7 +91741,7 @@ noncomputable def StatusResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext]
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:22489:26 -/
+    go: pbmodel_gen.go:22729:26 -/
 noncomputable def StatusResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -90849,7 +91755,7 @@ noncomputable def StatusResponse.PbModelReset.impl [GooseExts] [GoGlobalContext]
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:22495:26 -/
+    go: pbmodel_gen.go:22735:26 -/
 noncomputable def StatusResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -90870,7 +91776,7 @@ noncomputable def StatusResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] 
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:22504:26 -/
+    go: pbmodel_gen.go:22744:26 -/
 noncomputable def StatusResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -90919,7 +91825,7 @@ noncomputable def StatusResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext]
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:22520:22 -/
+    go: pbmodel_gen.go:22760:22 -/
 noncomputable def TxnRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -91057,7 +91963,7 @@ noncomputable def TxnRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : va
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:22558:22 -/
+    go: pbmodel_gen.go:22798:22 -/
 noncomputable def TxnRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -91360,7 +92266,7 @@ noncomputable def TxnRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:22612:22 -/
+    go: pbmodel_gen.go:22852:22 -/
 noncomputable def TxnRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -91487,7 +92393,7 @@ noncomputable def TxnRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:22640:22 -/
+    go: pbmodel_gen.go:22880:22 -/
 noncomputable def TxnRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -91791,7 +92697,7 @@ noncomputable def TxnRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContex
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:22690:22 -/
+    go: pbmodel_gen.go:22930:22 -/
 noncomputable def TxnRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -91814,7 +92720,7 @@ noncomputable def TxnRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:22701:22 -/
+    go: pbmodel_gen.go:22941:22 -/
 noncomputable def TxnRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -91931,7 +92837,7 @@ noncomputable def TxnRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext]
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:22732:22 -/
+    go: pbmodel_gen.go:22972:22 -/
 noncomputable def TxnRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -91967,7 +92873,7 @@ noncomputable def TxnRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext]
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:22742:22 -/
+    go: pbmodel_gen.go:22982:22 -/
 noncomputable def TxnRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -92004,7 +92910,7 @@ noncomputable def TxnRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:22753:22 -/
+    go: pbmodel_gen.go:22993:22 -/
 noncomputable def TxnRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -92024,7 +92930,7 @@ noncomputable def TxnRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : v
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:22761:22 -/
+    go: pbmodel_gen.go:23001:22 -/
 noncomputable def TxnRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -92038,7 +92944,7 @@ noncomputable def TxnRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : v
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:22767:22 -/
+    go: pbmodel_gen.go:23007:22 -/
 noncomputable def TxnRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -92059,7 +92965,7 @@ noncomputable def TxnRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : va
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:22776:22 -/
+    go: pbmodel_gen.go:23016:22 -/
 noncomputable def TxnRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -92108,7 +93014,7 @@ noncomputable def TxnRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : v
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:22792:23 -/
+    go: pbmodel_gen.go:23032:23 -/
 noncomputable def TxnResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -92225,7 +93131,7 @@ noncomputable def TxnResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : v
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:22829:23 -/
+    go: pbmodel_gen.go:23069:23 -/
 noncomputable def TxnResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -92452,7 +93358,7 @@ noncomputable def TxnResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] :
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:22873:23 -/
+    go: pbmodel_gen.go:23113:23 -/
 noncomputable def TxnResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -92579,7 +93485,7 @@ noncomputable def TxnResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] :
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:22901:23 -/
+    go: pbmodel_gen.go:23141:23 -/
 noncomputable def TxnResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -92854,7 +93760,7 @@ noncomputable def TxnResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalConte
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:22948:23 -/
+    go: pbmodel_gen.go:23188:23 -/
 noncomputable def TxnResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -92877,7 +93783,7 @@ noncomputable def TxnResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] :
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:22959:23 -/
+    go: pbmodel_gen.go:23199:23 -/
 noncomputable def TxnResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -92961,7 +93867,7 @@ noncomputable def TxnResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:22989:23 -/
+    go: pbmodel_gen.go:23229:23 -/
 noncomputable def TxnResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -92997,7 +93903,7 @@ noncomputable def TxnResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:22999:23 -/
+    go: pbmodel_gen.go:23239:23 -/
 noncomputable def TxnResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93034,7 +93940,7 @@ noncomputable def TxnResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:23010:23 -/
+    go: pbmodel_gen.go:23250:23 -/
 noncomputable def TxnResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93054,7 +93960,7 @@ noncomputable def TxnResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:23018:23 -/
+    go: pbmodel_gen.go:23258:23 -/
 noncomputable def TxnResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93068,7 +93974,7 @@ noncomputable def TxnResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:23024:23 -/
+    go: pbmodel_gen.go:23264:23 -/
 noncomputable def TxnResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93089,7 +93995,7 @@ noncomputable def TxnResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : v
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:23033:23 -/
+    go: pbmodel_gen.go:23273:23 -/
 noncomputable def TxnResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -93138,7 +94044,7 @@ noncomputable def TxnResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : 
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:23049:30 -/
+    go: pbmodel_gen.go:23289:30 -/
 noncomputable def WatchCancelRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -93218,7 +94124,7 @@ noncomputable def WatchCancelRequest.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:23078:30 -/
+    go: pbmodel_gen.go:23318:30 -/
 noncomputable def WatchCancelRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -93282,7 +94188,7 @@ noncomputable def WatchCancelRequest.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:23094:30 -/
+    go: pbmodel_gen.go:23334:30 -/
 noncomputable def WatchCancelRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -93409,7 +94315,7 @@ noncomputable def WatchCancelRequest.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:23122:30 -/
+    go: pbmodel_gen.go:23362:30 -/
 noncomputable def WatchCancelRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -93537,7 +94443,7 @@ noncomputable def WatchCancelRequest.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:23144:30 -/
+    go: pbmodel_gen.go:23384:30 -/
 noncomputable def WatchCancelRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93560,7 +94466,7 @@ noncomputable def WatchCancelRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:23155:30 -/
+    go: pbmodel_gen.go:23395:30 -/
 noncomputable def WatchCancelRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -93603,7 +94509,7 @@ noncomputable def WatchCancelRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:23174:30 -/
+    go: pbmodel_gen.go:23414:30 -/
 noncomputable def WatchCancelRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -93639,7 +94545,7 @@ noncomputable def WatchCancelRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:23184:30 -/
+    go: pbmodel_gen.go:23424:30 -/
 noncomputable def WatchCancelRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93676,7 +94582,7 @@ noncomputable def WatchCancelRequest.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:23195:30 -/
+    go: pbmodel_gen.go:23435:30 -/
 noncomputable def WatchCancelRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93696,7 +94602,7 @@ noncomputable def WatchCancelRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:23203:30 -/
+    go: pbmodel_gen.go:23443:30 -/
 noncomputable def WatchCancelRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93710,7 +94616,7 @@ noncomputable def WatchCancelRequest.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:23209:30 -/
+    go: pbmodel_gen.go:23449:30 -/
 noncomputable def WatchCancelRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -93731,7 +94637,7 @@ noncomputable def WatchCancelRequest.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:23218:30 -/
+    go: pbmodel_gen.go:23458:30 -/
 noncomputable def WatchCancelRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -93780,7 +94686,7 @@ noncomputable def WatchCancelRequest.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:23234:30 -/
+    go: pbmodel_gen.go:23474:30 -/
 noncomputable def WatchCreateRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -93947,7 +94853,7 @@ noncomputable def WatchCreateRequest.PbModelSize.impl [GooseExts] [GoGlobalConte
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:23288:30 -/
+    go: pbmodel_gen.go:23528:30 -/
 noncomputable def WatchCreateRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -94151,7 +95057,7 @@ noncomputable def WatchCreateRequest.PbModelAppend.impl [GooseExts] [GoGlobalCon
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:23336:30 -/
+    go: pbmodel_gen.go:23576:30 -/
 noncomputable def WatchCreateRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -94278,7 +95184,7 @@ noncomputable def WatchCreateRequest.PbModelDecode.impl [GooseExts] [GoGlobalCon
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:23364:30 -/
+    go: pbmodel_gen.go:23604:30 -/
 noncomputable def WatchCreateRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -94930,7 +95836,7 @@ noncomputable def WatchCreateRequest.PbModelDecodeField.impl [GooseExts] [GoGlob
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:23471:30 -/
+    go: pbmodel_gen.go:23711:30 -/
 noncomputable def WatchCreateRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -94953,7 +95859,7 @@ noncomputable def WatchCreateRequest.PbModelIsInit.impl [GooseExts] [GoGlobalCon
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:23482:30 -/
+    go: pbmodel_gen.go:23722:30 -/
 noncomputable def WatchCreateRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -95053,7 +95959,7 @@ noncomputable def WatchCreateRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobal
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:23522:30 -/
+    go: pbmodel_gen.go:23762:30 -/
 noncomputable def WatchCreateRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -95089,7 +95995,7 @@ noncomputable def WatchCreateRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobal
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:23532:30 -/
+    go: pbmodel_gen.go:23772:30 -/
 noncomputable def WatchCreateRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95126,7 +96032,7 @@ noncomputable def WatchCreateRequest.PbModelClone.impl [GooseExts] [GoGlobalCont
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:23543:30 -/
+    go: pbmodel_gen.go:23783:30 -/
 noncomputable def WatchCreateRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95146,7 +96052,7 @@ noncomputable def WatchCreateRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCont
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:23551:30 -/
+    go: pbmodel_gen.go:23791:30 -/
 noncomputable def WatchCreateRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95160,7 +96066,7 @@ noncomputable def WatchCreateRequest.PbModelReset.impl [GooseExts] [GoGlobalCont
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:23557:30 -/
+    go: pbmodel_gen.go:23797:30 -/
 noncomputable def WatchCreateRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95181,7 +96087,7 @@ noncomputable def WatchCreateRequest.PbModelSelf.impl [GooseExts] [GoGlobalConte
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:23566:30 -/
+    go: pbmodel_gen.go:23806:30 -/
 noncomputable def WatchCreateRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -95230,7 +96136,7 @@ noncomputable def WatchCreateRequest.PbModelMerge.impl [GooseExts] [GoGlobalCont
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:23582:32 -/
+    go: pbmodel_gen.go:23822:32 -/
 noncomputable def WatchProgressRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -95302,7 +96208,7 @@ noncomputable def WatchProgressRequest.PbModelSize.impl [GooseExts] [GoGlobalCon
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:23608:32 -/
+    go: pbmodel_gen.go:23848:32 -/
 noncomputable def WatchProgressRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -95350,7 +96256,7 @@ noncomputable def WatchProgressRequest.PbModelAppend.impl [GooseExts] [GoGlobalC
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:23620:32 -/
+    go: pbmodel_gen.go:23860:32 -/
 noncomputable def WatchProgressRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -95477,7 +96383,7 @@ noncomputable def WatchProgressRequest.PbModelDecode.impl [GooseExts] [GoGlobalC
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:23648:32 -/
+    go: pbmodel_gen.go:23888:32 -/
 noncomputable def WatchProgressRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -95553,7 +96459,7 @@ noncomputable def WatchProgressRequest.PbModelDecodeField.impl [GooseExts] [GoGl
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:23662:32 -/
+    go: pbmodel_gen.go:23902:32 -/
 noncomputable def WatchProgressRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95576,7 +96482,7 @@ noncomputable def WatchProgressRequest.PbModelIsInit.impl [GooseExts] [GoGlobalC
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:23673:32 -/
+    go: pbmodel_gen.go:23913:32 -/
 noncomputable def WatchProgressRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -95612,7 +96518,7 @@ noncomputable def WatchProgressRequest.PbModelMergeFrom.impl [GooseExts] [GoGlob
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:23689:32 -/
+    go: pbmodel_gen.go:23929:32 -/
 noncomputable def WatchProgressRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -95648,7 +96554,7 @@ noncomputable def WatchProgressRequest.PbModelUnmarshal.impl [GooseExts] [GoGlob
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:23699:32 -/
+    go: pbmodel_gen.go:23939:32 -/
 noncomputable def WatchProgressRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95685,7 +96591,7 @@ noncomputable def WatchProgressRequest.PbModelClone.impl [GooseExts] [GoGlobalCo
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:23710:32 -/
+    go: pbmodel_gen.go:23950:32 -/
 noncomputable def WatchProgressRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95705,7 +96611,7 @@ noncomputable def WatchProgressRequest.PbModelIsNil.impl [GooseExts] [GoGlobalCo
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:23718:32 -/
+    go: pbmodel_gen.go:23958:32 -/
 noncomputable def WatchProgressRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95719,7 +96625,7 @@ noncomputable def WatchProgressRequest.PbModelReset.impl [GooseExts] [GoGlobalCo
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:23724:32 -/
+    go: pbmodel_gen.go:23964:32 -/
 noncomputable def WatchProgressRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -95740,7 +96646,7 @@ noncomputable def WatchProgressRequest.PbModelSelf.impl [GooseExts] [GoGlobalCon
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:23733:32 -/
+    go: pbmodel_gen.go:23973:32 -/
 noncomputable def WatchProgressRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -95789,7 +96695,7 @@ noncomputable def WatchProgressRequest.PbModelMerge.impl [GooseExts] [GoGlobalCo
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:23749:24 -/
+    go: pbmodel_gen.go:23989:24 -/
 noncomputable def WatchRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -95919,7 +96825,7 @@ noncomputable def WatchRequest.PbModelSize.impl [GooseExts] [GoGlobalContext] : 
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:23792:24 -/
+    go: pbmodel_gen.go:24032:24 -/
 noncomputable def WatchRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -96214,7 +97120,7 @@ noncomputable def WatchRequest.PbModelAppend.impl [GooseExts] [GoGlobalContext] 
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:23851:24 -/
+    go: pbmodel_gen.go:24091:24 -/
 noncomputable def WatchRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -96341,7 +97247,7 @@ noncomputable def WatchRequest.PbModelDecode.impl [GooseExts] [GoGlobalContext] 
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:23879:24 -/
+    go: pbmodel_gen.go:24119:24 -/
 noncomputable def WatchRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -96699,7 +97605,7 @@ noncomputable def WatchRequest.PbModelDecodeField.impl [GooseExts] [GoGlobalCont
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:23947:24 -/
+    go: pbmodel_gen.go:24187:24 -/
 noncomputable def WatchRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -96722,7 +97628,7 @@ noncomputable def WatchRequest.PbModelIsInit.impl [GooseExts] [GoGlobalContext] 
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:23958:24 -/
+    go: pbmodel_gen.go:24198:24 -/
 noncomputable def WatchRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -96885,7 +97791,7 @@ noncomputable def WatchRequest.PbModelMergeFrom.impl [GooseExts] [GoGlobalContex
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:24012:24 -/
+    go: pbmodel_gen.go:24252:24 -/
 noncomputable def WatchRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -96921,7 +97827,7 @@ noncomputable def WatchRequest.PbModelUnmarshal.impl [GooseExts] [GoGlobalContex
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:24022:24 -/
+    go: pbmodel_gen.go:24262:24 -/
 noncomputable def WatchRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -96958,7 +97864,7 @@ noncomputable def WatchRequest.PbModelClone.impl [GooseExts] [GoGlobalContext] :
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:24033:24 -/
+    go: pbmodel_gen.go:24273:24 -/
 noncomputable def WatchRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -96978,7 +97884,7 @@ noncomputable def WatchRequest.PbModelIsNil.impl [GooseExts] [GoGlobalContext] :
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:24041:24 -/
+    go: pbmodel_gen.go:24281:24 -/
 noncomputable def WatchRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -96992,7 +97898,7 @@ noncomputable def WatchRequest.PbModelReset.impl [GooseExts] [GoGlobalContext] :
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:24047:24 -/
+    go: pbmodel_gen.go:24287:24 -/
 noncomputable def WatchRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -97013,7 +97919,7 @@ noncomputable def WatchRequest.PbModelSelf.impl [GooseExts] [GoGlobalContext] : 
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:24056:24 -/
+    go: pbmodel_gen.go:24296:24 -/
 noncomputable def WatchRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -97062,7 +97968,7 @@ noncomputable def WatchRequest.PbModelMerge.impl [GooseExts] [GoGlobalContext] :
     by its own PbModelSize, with the same cached) and the unknown fields', stored into the
     size cache, atomically, plus one (0 past math.MaxInt32-1: encode.go:118-130).
 
-    go: pbmodel_gen.go:24072:25 -/
+    go: pbmodel_gen.go:24312:25 -/
 noncomputable def WatchResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "cached"
@@ -97224,7 +98130,7 @@ noncomputable def WatchResponse.PbModelSize.impl [GooseExts] [GoGlobalContext] :
     PbModelSize(cached); its bytes must have that length (else nil and a size mismatch). A
     UTF-8-checked string that is not UTF-8: what was appended, with it, and an error.
 
-    go: pbmodel_gen.go:24124:25 -/
+    go: pbmodel_gen.go:24364:25 -/
 noncomputable def WatchResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -97550,7 +98456,7 @@ noncomputable def WatchResponse.PbModelAppend.impl [GooseExts] [GoGlobalContext]
     allowed (this message included: decode.go:105); false where it errs (required fields
     aside: PbModelIsInit checks them).
 
-    go: pbmodel_gen.go:24191:25 -/
+    go: pbmodel_gen.go:24431:25 -/
 noncomputable def WatchResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -97677,7 +98583,7 @@ noncomputable def WatchResponse.PbModelDecode.impl [GooseExts] [GoGlobalContext]
     protowire.ConsumeFieldValue skips it and kept, its tag re-encoded, in *m's unknown fields
     (decode.go:218-231).
 
-    go: pbmodel_gen.go:24219:25 -/
+    go: pbmodel_gen.go:24459:25 -/
 noncomputable def WatchResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -98227,7 +99133,7 @@ noncomputable def WatchResponse.PbModelDecodeField.impl [GooseExts] [GoGlobalCon
     checkInitializedPointer (internal/impl/checkinit.go:26-95) checks them; a nil m: the type
     has no required field of its own (checkinit.go:30-37).
 
-    go: pbmodel_gen.go:24309:25 -/
+    go: pbmodel_gen.go:24549:25 -/
 noncomputable def WatchResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -98250,7 +99156,7 @@ noncomputable def WatchResponse.PbModelIsInit.impl [GooseExts] [GoGlobalContext]
     (allocated if nil), a oneof's set member copied into a new wrapper (unless m's oneof holds
     one of its type: then into that), src's unknown fields appended to m's.
 
-    go: pbmodel_gen.go:24320:25 -/
+    go: pbmodel_gen.go:24560:25 -/
 noncomputable def WatchResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -98370,7 +99276,7 @@ noncomputable def WatchResponse.PbModelMergeFrom.impl [GooseExts] [GoGlobalConte
     recursion limit 10000 (proto/decode.go:62), then its required fields checked
     (proto/decode.go:132-135).
 
-    go: pbmodel_gen.go:24365:25 -/
+    go: pbmodel_gen.go:24605:25 -/
 noncomputable def WatchResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "b"
@@ -98406,7 +99312,7 @@ noncomputable def WatchResponse.PbModelUnmarshal.impl [GooseExts] [GoGlobalConte
 /-- PbModelClone is proto.Clone(m) (proto/merge.go:41-60): m itself if nil (a typed nil),
     else a new message with *m merged into it (the size cache not copied).
 
-    go: pbmodel_gen.go:24375:25 -/
+    go: pbmodel_gen.go:24615:25 -/
 noncomputable def WatchResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -98443,7 +99349,7 @@ noncomputable def WatchResponse.PbModelClone.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelIsNil: m is nil (proto.Marshal's emptyBytesForMessage, proto/encode.go:141-146:
     a nil *T is not a valid message).
 
-    go: pbmodel_gen.go:24386:25 -/
+    go: pbmodel_gen.go:24626:25 -/
 noncomputable def WatchResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -98463,7 +99369,7 @@ noncomputable def WatchResponse.PbModelIsNil.impl [GooseExts] [GoGlobalContext] 
     included; what it stores besides (the message state's MessageInfo, internal/impl) is not
     a field of the model.
 
-    go: pbmodel_gen.go:24394:25 -/
+    go: pbmodel_gen.go:24634:25 -/
 noncomputable def WatchResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -98477,7 +99383,7 @@ noncomputable def WatchResponse.PbModelReset.impl [GooseExts] [GoGlobalContext] 
 /-- PbModelSelf: m, as proto.Merge's source (a type embedding this one promotes it, as it
     promotes ProtoReflect: the model then merges from the embedded message, as protobuf-go).
 
-    go: pbmodel_gen.go:24400:25 -/
+    go: pbmodel_gen.go:24640:25 -/
 noncomputable def WatchResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -98498,7 +99404,7 @@ noncomputable def WatchResponse.PbModelSelf.impl [GooseExts] [GoGlobalContext] :
     the model does not model it), else m.PbModelMergeFrom(src) (a nil m panics, a nil src
     changes nothing).
 
-    go: pbmodel_gen.go:24409:25 -/
+    go: pbmodel_gen.go:24649:25 -/
 noncomputable def WatchResponse.PbModelMerge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "src"
@@ -102729,15 +103635,15 @@ has no effect beyond its variable.
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable.
-- `file_raft_internal_proto_msgTypes` (`var file_raft_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 4)`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+- `file_raft_internal_proto_msgTypes` (`var file_raft_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 5)`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable.
-- `file_raft_internal_proto_goTypes` (`var file_raft_internal_proto_goTypes = []any{ (*RequestHeader)(nil), (*InternalRaftRequest)(nil), (*EmptyResponse)(nil), … [sha256:a5c1f556cd21a95b]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+- `file_raft_internal_proto_goTypes` (`var file_raft_internal_proto_goTypes = []any{ (*RequestHeader)(nil), (*InternalRaftRequest)(nil), (*EmptyResponse)(nil), … [sha256:8284e8551e54a471]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable.
-- `file_raft_internal_proto_depIdxs` (`var file_raft_internal_proto_depIdxs = []int32{ 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3, 16, 17, 18, 19, 20, 21,  … [sha256:32eacb301e0d96fa]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+- `file_raft_internal_proto_depIdxs` (`var file_raft_internal_proto_depIdxs = []int32{ 0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 3, 14, 15, 16, 4, 17, 18, 19, 20, 21,  … [sha256:da63e1b187785724]`): Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
 function values (built, not called) and other package variables' values or addresses, with no call.
 Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
 has no effect beyond its variable.
@@ -102814,9 +103720,9 @@ noncomputable def skipped' : List go.SkippedVar := [
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_etcdserver_proto_msgTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_etcdserver_proto_msgTypes = make([]protoimpl.MessageInfo, 1)"⟩,
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_etcdserver_proto_goTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_etcdserver_proto_goTypes = []any{ (*Metadata)(nil), }"⟩,
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_etcdserver_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_etcdserver_proto_depIdxs = []int32{ 0, 0, 0, 0, 0, }"⟩,
-  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_msgTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 4)"⟩,
-  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_goTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_goTypes = []any{ (*RequestHeader)(nil), (*InternalRaftRequest)(nil), (*EmptyResponse)(nil), … [sha256:a5c1f556cd21a95b]"⟩,
-  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_depIdxs = []int32{ 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 3, 16, 17, 18, 19, 20, 21,  … [sha256:32eacb301e0d96fa]"⟩,
+  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_msgTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_msgTypes = make([]protoimpl.MessageInfo, 5)"⟩,
+  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_goTypes", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_goTypes = []any{ (*RequestHeader)(nil), (*InternalRaftRequest)(nil), (*EmptyResponse)(nil), … [sha256:8284e8551e54a471]"⟩,
+  ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.file_raft_internal_proto_depIdxs", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var file_raft_internal_proto_depIdxs = []int32{ 0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 3, 14, 15, 16, 4, 17, 18, 19, 20, 21,  … [sha256:da63e1b187785724]"⟩,
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.AlarmType_value", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var AlarmType_value = map[string]int32{ \"NONE\": 0, \"NOSPACE\": 1, \"CORRUPT\": 2, }"⟩,
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest_SortOrder_value", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var RangeRequest_SortOrder_value = map[string]int32{ \"NONE\": 0, \"ASCEND\": 1, \"DESCEND\": 2, }"⟩,
   ⟨"go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest_SortTarget_value", "Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,\nfunction values (built, not called) and other package variables' values or addresses, with no call.\nEach terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and\nhas no effect beyond its variable.", "var RangeRequest_SortTarget_value = map[string]int32{ \"KEY\": 0, \"VERSION\": 1, \"CREATE\": 2, \"MOD\": 3, \"VALUE\": 4, }"⟩,
@@ -103157,6 +104063,8 @@ structure InternalRaftRequest [GooseExts] where
   LeaseRevoke' : Loc
   Alarm' : Loc
   LeaseCheckpoint' : Loc
+  LeaseRevokeClaim' : w64
+  LeasePrimary' : Loc
   AuthEnable' : Loc
   AuthDisable' : Loc
   AuthStatus' : Loc
@@ -103182,7 +104090,7 @@ structure InternalRaftRequest [GooseExts] where
   sizeCache' : w32
 
 noncomputable instance InternalRaftRequest.zero_val [GooseExts] : ZeroVal InternalRaftRequest :=
-  ⟨InternalRaftRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨InternalRaftRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def InternalRaftRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
@@ -103197,6 +104105,8 @@ noncomputable instance InternalRaftRequest.zero_val [GooseExts] : ZeroVal Intern
 (go.field_decl.FieldDecl go!"LeaseRevoke" (go.GoType.PointerType LeaseRevokeRequest.ty)),
 (go.field_decl.FieldDecl go!"Alarm" (go.GoType.PointerType AlarmRequest.ty)),
 (go.field_decl.FieldDecl go!"LeaseCheckpoint" (go.GoType.PointerType LeaseCheckpointRequest.ty)),
+(go.field_decl.FieldDecl go!"LeaseRevokeClaim" go.uint64),
+(go.field_decl.FieldDecl go!"LeasePrimary" (go.GoType.PointerType LeasePrimaryRequest.ty)),
 (go.field_decl.FieldDecl go!"AuthEnable" (go.GoType.PointerType AuthEnableRequest.ty)),
 (go.field_decl.FieldDecl go!"AuthDisable" (go.GoType.PointerType AuthDisableRequest.ty)),
 (go.field_decl.FieldDecl go!"AuthStatus" (go.GoType.PointerType AuthStatusRequest.ty)),
@@ -103236,6 +104146,32 @@ def EmptyResponse : Type := EmptyResponse.nonempty_type.type
 instance EmptyResponse.nonempty : Nonempty EmptyResponse := EmptyResponse.nonempty_type.property
 opaque EmptyResponse.zero_val : ZeroVal EmptyResponse := ⟨Classical.ofNonempty⟩
 attribute [instance] EmptyResponse.zero_val
+
+structure LeasePrimaryRequest [GooseExts] where
+  mk ::
+  state' : _root_.Perennial.google_golang_org.protobuf.internal.impl.MessageState
+  MemberId' : w64
+  unknownFields' : GoSlice
+  sizeCache' : w32
+
+noncomputable instance LeasePrimaryRequest.zero_val [GooseExts] : ZeroVal LeasePrimaryRequest :=
+  ⟨LeasePrimaryRequest.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def LeasePrimaryRequest.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"state" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.MessageState.ty),
+(go.field_decl.FieldDecl go!"MemberId" go.uint64),
+(go.field_decl.FieldDecl go!"unknownFields" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.UnknownFields.ty),
+(go.field_decl.FieldDecl go!"sizeCache" _root_.Perennial.google_golang_org.protobuf.runtime.protoimpl.SizeCache.ty)]
+
+@[irreducible] noncomputable def LeasePrimaryRequest.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  LeasePrimaryRequest.fieldsUnsealed
+
+noncomputable instance equals_unfold_LeasePrimaryRequest [GooseExts] [GoGlobalContext] :
+    EqualsUnfold LeasePrimaryRequest.fields LeasePrimaryRequest.fieldsUnsealed :=
+  ⟨by unfold LeasePrimaryRequest.fields; rfl⟩
+
+@[reducible] noncomputable def LeasePrimaryRequest.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType LeasePrimaryRequest.fields)
 
 structure InternalAuthenticateRequest [GooseExts] where
   mk ::

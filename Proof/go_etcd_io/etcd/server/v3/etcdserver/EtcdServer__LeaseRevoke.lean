@@ -125,6 +125,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   ipersist LeaseRevoke
   ipersist Alarm
   ipersist LeaseCheckpoint
+  ipersist LeaseRevokeClaim
+  ipersist LeasePrimary
   ipersist AuthEnable
   ipersist AuthDisable
   ipersist AuthStatus
@@ -151,7 +153,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     simp [rq, irrLeaseRevoke, apply.dispatchKind, apply.irrEmpty]
   have Hrk : apply.revokeKindOk rq :=
     ⟨Hk, by simp [rq, irrLeaseRevoke, apply.needAdminPermission, apply.irrEmpty],
-      by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty]⟩
+      by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty],
+      by simp [rq, irrLeaseRevoke, apply.irrEmpty]⟩
   have Hshape : rqShape ρ.kv.lm rq := by
     refine ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩, fun log hs => ?_⟩
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
@@ -165,7 +168,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     isplitr
     · have h0 : (W64 0 : w64) = 0 := by decide
       rw [h0]; iexact ID
-    repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+    repeat (isplitr; · first | (iexists _; iframe #; try (ipureintro; first | exact hr | simp)) | (rw [show (W64 0 : w64) = 0 by decide]; iexact LeaseRevokeClaim))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0
   ihave #HF : srvApi.kvLogLb E.γs [] $$ []

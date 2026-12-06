@@ -72,6 +72,8 @@ def apply.irrEmpty : apply.IRRModel where
   leaseRevoke := none
   alarm := none
   leaseCheckpoint := none
+  leaseRevokeClaim := W64 0
+  leasePrimary := none
   authEnable := false
   authDisable := false
   authStatus := false
@@ -201,6 +203,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
     apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
     apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
+    structFieldRef etcdserverpb.InternalRaftRequest go!"LeaseRevokeClaim" p ↦□ rq.leaseRevokeClaim ∗
+    apply.irrField p go!"LeasePrimary" (fun l => apply.optReqIs l rq.leasePrimary apply.leasePrimaryIs) ∗
     apply.irrField p go!"AuthEnable" (fun l => apply.presentIs l rq.authEnable) ∗
     apply.irrField p go!"AuthDisable" (fun l => apply.presentIs l rq.authDisable) ∗
     apply.irrField p go!"AuthStatus" (fun l => apply.presentIs l rq.authStatus) ∗

@@ -17,6 +17,19 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `time.Time.Add`'s spec says nothing of the monotonic reading (2026-12-06, #90 S5 stage B)
+
+- **Gap.** `time.Time.Add.spec` (`Perennial/Spec/time/Time__Add.lean`) returns "some `Time`". The lessor's
+  `refresh` sets `expiry = time.Now().Add(extend + TTL)` and the lease-timing proof needs the expiry's monotonic
+  reading to be the read's plus the duration (`notes/lease-timing-s5.md` §11, stage B step 2).
+- **Workaround here.** `time.Time.Add.monoSpec` (`Spec/time/Time__AddMono.lean`: a result carrying a monotonic
+  reading comes from a `t` carrying one, at `t.ext + d`), assumed by the named interim axiom
+  `time.Time.Add.interim_mono_wp_proof` (`Proof/time/AddMonoInterim.lean`).
+- **Proposed.** Strengthen Perennial's `time.Time.Add.spec` to that post (true of go1.27.3's `Add`: `te := t.ext +
+  int64(d)` kept unless it wraps, else `stripMono`; `addSec` only clears the flag) and prove it over the
+  translation (`Time.Add`, `addSec`, `stripMono`).
+- **Status.** Open; to be proposed on a branch off Perennial's `lean`.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps

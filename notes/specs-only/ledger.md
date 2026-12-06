@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: the lease-timing fix (etcd pin `102a12b5d8`) adds `InternalRaftRequest.LeaseRevokeClaim` and `.LeasePrimary`; the server's KV model admits only claim-0 revocations and no `LeasePrimary` entry until it tracks the latest claim (lease timing S5 stage B, #90; interim)
+
+- **Spec.** `apply.revokeKindOk` (`Proof/.../etcdserver/apply/Chain.lean`), through `rqOk`'s revoke arm and
+  `revokePropOk` (`KVModelDefs.lean`); `apply.rqOk`'s new `.leasePrimary` arm (`False`); `apply.ReqKind`/
+  `dispatchKind` (`InvRequest.lean`) gain `leasePrimary` (after `leaseRevoke`, `dispatch`'s order); `IRRModel` gains
+  `leaseRevokeClaim`, `leasePrimary`. SpecPlan: `SpecPlan/Spec/.../apply` has no claim either: no edit until the
+  model below is decided.
+- **Defect.** The fix's `uberApplier.dispatch` skips a revocation whose `LeaseRevokeClaim` is non-zero and not the
+  latest applied lease-primary claim (`uber_applier.go:155`), and applies a `LeasePrimary` entry by persisting a claim
+  and promoting or demoting the lessor (`lease_primary.go`'s `ApplyLeasePrimary`). The KV model (`kvEntrySt`,
+  `dispatchStep`, `backendTable`) is a function of (log, lease table), with no claim: it cannot state the skip.
+- **Evidence.** The fork's diff at `102a12b5d8` (`server/etcdserver/apply/uber_applier.go`,
+  `server/etcdserver/lease_primary.go`); the model's uses (`kvOpStep` 660 uses in 100 files, `dispatchStep` 83 in 29).
+- **Change (before → after), interim.** `revokeKindOk rq := dispatchKind rq = .leaseRevoke ∧ needAdmin… = false ∧
+  noSideEffect rq = false` → `… ∧ rq.leaseRevokeClaim = 0` (a client's revocation, `EtcdServer.LeaseRevoke`'s,
+  which carries none: `dispatch` never reads the claim for it). `rqOk lm log rq` at `.leasePrimary` is `False`
+  (no admitted `LeasePrimary` entry). Every proof of the server over today's model stays as it was; the fix's
+  primary paths (`revokeExpiredLease`'s claimed revocation, `leasePrimaryLoop`'s proposal) are outside the model.
+- **Proposed (the real change).** The model's state gains the latest claim (an entry index), set by a `LeasePrimary`
+  entry applied (`ConsistentApplyingIndex`), and a claimed revocation's outcome is the skip unless its claim is the
+  latest; `revokeKindOk` then drops the claim-0 conjunct. Notes: `notes/lease-timing-s5.md` §10.
+- **Decision.** Interim, pending coordinator-E's review of the model extension (S5 stage B report).
+
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition

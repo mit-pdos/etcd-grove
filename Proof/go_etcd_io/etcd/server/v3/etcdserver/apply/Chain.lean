@@ -354,9 +354,14 @@ def grantKindOk (rq : IRRModel) : Prop :=
 
 /-- **A lease revocation the apply thread admits** (the lease-expiry plan's X7, 2026-11-04): a
 request dispatched to `LeaseRevoke`, with no admin and no side-effect-free field set (the server
-proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). -/
+proposes `{LeaseRevoke: r}` alone, `v3_server.go`'s `LeaseRevoke`). (Lease timing S5, 2026-12-06,
+interim) Its `LeaseRevokeClaim` `0`: a client's revocation (`EtcdServer.LeaseRevoke` sets none), which
+`dispatch` applies whatever the latest lease-primary claim; a primary's claimed revocation
+(`revokeExpiredLease`) is skipped or applied by the claim, which the KV model does not track yet
+(`notes/specs-only/ledger.md`, 2026-12-06). -/
 def revokeKindOk (rq : IRRModel) : Prop :=
-  dispatchKind rq = .leaseRevoke ∧ needAdminPermission rq = false ∧ noSideEffect rq = false
+  dispatchKind rq = .leaseRevoke ∧ needAdminPermission rq = false ∧ noSideEffect rq = false ∧
+    rq.leaseRevokeClaim = W64 0
 
 /-- **The per-request premise** of `rq` at the sole writer's log `log`, by what `dispatch` does
 with it: the txn package's for a KV request (`TxnPre` for a transaction); a lease checkpoint
@@ -394,6 +399,7 @@ def rqOk [GooseExts] (lm : lease.Mode) (log : mvcc.Log) (rq : IRRModel) : Prop :
   | .leaseRevoke => match lm with
     | .revocable => revokeKindOk rq ∧ putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62
     | _ => False
+  | .leasePrimary => False
   | .leaseCheckpoint => False
   | .clusterVersionSet => ∀ v, rq.clusterVersionSet = some v → semverValid v ∧ semverAtMostServer v
   | .downgradeInfoSet => False

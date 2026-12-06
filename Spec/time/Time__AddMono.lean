@@ -1,0 +1,44 @@
+/-
+`time.Time.Add` (`time/time.go`) with its monotonic reading (etcd-grove#90, S5 stage B: the tie from the
+lessor's `refresh`, `expiry = Now().Add(extend + TTL)`, to its anchor, `notes/lease-timing-s5.md` §11 step 2).
+Perennial's `time.Time.Add.spec` says only "some `Time`". Go's `Add`: when `t` carries a monotonic reading,
+`te := t.ext + int64(d)` and, unless that wraps (`d < 0 ∧ te > t.ext` or `d > 0 ∧ te < t.ext`), `t.ext = te`,
+else `stripMono`; `addSec` may also strip it (the wall seconds field); nothing sets the flag. So a result that
+carries one comes from a `t` that carries one, at `t.ext + d`. Interim: an axiom
+(`Proof/time/AddMonoInterim.lean`) until proved over Perennial's translation (`notes/perennial-changes.md`).
+Lean-first.
+-/
+module
+
+public import Perennial.Proof.time
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : time.Assumptions]
+
+/-- **`t.Add(d)` with its monotonic reading**: a result carrying a monotonic reading comes from a `t`
+carrying one, and its reading is `t`'s plus `d` (`ext`, 64-bit, Go's `te := t.ext + int64(d)` kept only
+when it does not wrap). -/
+abbrev time.Time.Add.monoSpec : Prop :=
+  ∀ (t : time.Time) (d : time.Duration),
+    {{ (True : IProp GF) }}
+      (App (Val (t @!! time.Time.ty @!! go!"Add")) (Val #d))
+    {{ (t' : time.Time), RET #t';
+        ⌜t'.hasMono = true → t.hasMono = true ∧ t'.ext' = t.ext' + d⌝ }}
+
+end spec
+
+end EtcdGrove
+end Perennial

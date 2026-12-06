@@ -32,7 +32,7 @@ theorem apply.noSideEffect.wp_proof :
   wp_start as #Hr
   iunfold apply.internalRaftRequestIs at Hr
   simp only [apply.presentIs]
-  icases Hr with ⟨%Hpn, -, -, ⟨%l1, #F1, #H1⟩, -, -, -, -, -, -, -, -, -, -,
+  icases Hr with ⟨%Hpn, -, -, ⟨%l1, #F1, #H1⟩, -, -, -, -, -, -, -, -, -, -, -, -,
     ⟨%l4, #F4, %H4⟩, -, -, -, ⟨%l2, #F2, #H2⟩, -, -, -, -, -, -, -, ⟨%l3, #F3, #H3⟩, -, -,
     -, -, -, -⟩
   ihave %H1 := apply.optReqIs_nil l1 rq.range _ apply.rangeRequestIs_nn $$ H1

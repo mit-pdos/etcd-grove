@@ -93,6 +93,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+-- many fields: the instance search for the points-to's DFractional/Timeless is large
+set_option synthInstance.maxSize 1024 in
+set_option synthInstance.maxHeartbeats 200000 in
 noncomputable instance EtcdServer_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.EtcdServer where
   typedPointstoDef l v dq := iprop(
@@ -101,6 +104,11 @@ noncomputable instance EtcdServer_typed_pointsto :
     "committedIndex" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"committedIndex" l) v.committedIndex' dq ∗
     "term" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"term" l) v.term' dq ∗
     "lead" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"lead" l) v.lead' dq ∗
+    "leaseClaimLatest" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimLatest" l) v.leaseClaimLatest' dq ∗
+    "leaseClaimMine" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimMine" l) v.leaseClaimMine' dq ∗
+    "leasePrimaryMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryMu" l) v.leasePrimaryMu' dq ∗
+    "leaseConf" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseConf" l) v.leaseConf' dq ∗
+    "leasePrimaryKickC" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryKickC" l) v.leasePrimaryKickC' dq ∗
     "consistIndex" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"consistIndex" l) v.consistIndex' dq ∗
     "r" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"r" l) v.r' dq ∗
     "readych" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"readych" l) v.readych' dq ∗
@@ -229,6 +237,86 @@ noncomputable instance EtcdServer_access_store_lead (l : Loc) (v : go_etcd_io.et
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"lead" l) v.lead' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"lead" l) lead' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lead' := lead' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_leaseClaimLatest (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimLatest" l) v.leaseClaimLatest' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimLatest" l) v.leaseClaimLatest' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_leaseClaimLatest (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (leaseClaimLatest' : (_root_.Perennial.sync.atomic.Pointer go_etcd_io.etcd.server.v3.etcdserver.leaseClaim)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimLatest" l) v.leaseClaimLatest' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimLatest" l) leaseClaimLatest' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaseClaimLatest' := leaseClaimLatest' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_leaseClaimMine (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimMine" l) v.leaseClaimMine' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimMine" l) v.leaseClaimMine' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_leaseClaimMine (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (leaseClaimMine' : _root_.Perennial.sync.atomic.Uint64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimMine" l) v.leaseClaimMine' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseClaimMine" l) leaseClaimMine' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaseClaimMine' := leaseClaimMine' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_leasePrimaryMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryMu" l) v.leasePrimaryMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryMu" l) v.leasePrimaryMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_leasePrimaryMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (leasePrimaryMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryMu" l) v.leasePrimaryMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryMu" l) leasePrimaryMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leasePrimaryMu' := leasePrimaryMu' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_leaseConf (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseConf" l) v.leaseConf' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseConf" l) v.leaseConf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_leaseConf (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (leaseConf' : (_root_.Perennial.sync.atomic.Pointer go_etcd_io.etcd.server.v3.etcdserver.leaseConfirmation)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseConf" l) v.leaseConf' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leaseConf" l) leaseConf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaseConf' := leaseConf' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_load_leasePrimaryKickC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryKickC" l) v.leasePrimaryKickC' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryKickC" l) v.leasePrimaryKickC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance EtcdServer_access_store_leasePrimaryKickC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (leasePrimaryKickC' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryKickC" l) v.leasePrimaryKickC' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"leasePrimaryKickC" l) leasePrimaryKickC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leasePrimaryKickC' := leasePrimaryKickC' } : go_etcd_io.etcd.server.v3.etcdserver.EtcdServer) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

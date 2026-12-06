@@ -283,7 +283,7 @@ theorem revokeOn_after (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable) (x x
       (st, x'.log, lt') = kvEntryOn c₀ x.chain (st, x.log, lt) m ∧
       ((o = .rejected .auth ∧ lt' = lt) ∨ (∃ l ns, o = .applied l ns ∧ lt' = backendTable rq lt)) := by
   cases out with
-  | skipped => exact absurd hstep.1 (by rw [hr.2.2]; decide)
+  | skipped => exact absurd hstep.1 (by rw [hr.2.2.1]; decide)
   | rejected => exact absurd hstep.1 (by rw [hr.2.1]; decide)
   | dispatched o b =>
     obtain ⟨-, hdisp, hlog, hchn, -⟩ := hstep
@@ -613,7 +613,7 @@ theorem applyResultIs_notNoSpace_revokeOn (rq : apply.IRRModel) (x x' : apply.Ap
         structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
         notNoSpaceErr err) := by
   have hr' := hr
-  obtain ⟨hk, hna, hns⟩ := hr
+  obtain ⟨hk, hna, hns, -⟩ := hr
   iintro #Hv #Hli H
   cases out with
   | skipped => exact absurd hs.1 (by rw [hns]; decide)

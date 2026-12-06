@@ -44,6 +44,9 @@ translate = ["!*", "RangeRequest_SortOrder_name", "RangeRequest_SortTarget_name"
   "Metadata.GetNodeID", "Metadata.GetClusterID",
   "LeaseGrantRequest", "LeaseGrantResponse", "LeaseRevokeRequest", "LeaseCheckpointRequest",
   "LeaseCheckpoint", "LeaseCheckpointResponse",
+  # (lease timing S5, 2026-12-06) the fix's `InternalRaftRequest.LeasePrimary`'s message, which
+  # `uberApplier.dispatch` reads and `EtcdServer.leasePrimaryLoop` builds
+  "LeasePrimaryRequest",
   # (#37 IRR step 1, 2026-12-04) the last InternalRaftRequest field type that was names-only
   "DowngradeVersionTestRequest",
   # the lease-read plan (2026-10-31): `LeaseTimeToLive` reads its request's `ID` and `Keys`,

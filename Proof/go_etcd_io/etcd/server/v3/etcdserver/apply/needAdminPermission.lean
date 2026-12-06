@@ -32,7 +32,7 @@ theorem apply.needAdminPermission.wp_proof :
   wp_start as #Hr
   iunfold apply.internalRaftRequestIs at Hr
   simp only [apply.presentIs]
-  icases Hr with ⟨%Hpn, -, -, -, -, -, -, -, -, -, -, -,
+  icases Hr with ⟨%Hpn, -, -, -, -, -, -, -, -, -, -, -, -, -,
     ⟨%l1, #F1, %H1⟩, ⟨%l2, #F2, %H2⟩, -, -, ⟨%l3, #F3, H3⟩, ⟨%l4, #F4, H4⟩, -,
     ⟨%l5, #F5, H5⟩, ⟨%l6, #F6, H6⟩, ⟨%l7, #F7, H7⟩, ⟨%l12, #F12, %H12⟩, ⟨%l13, #F13, %H13⟩,
     ⟨%l8, #F8, H8⟩, ⟨%l11, #F11, H11⟩, -, ⟨%l9, #F9, H9⟩, ⟨%l10, #F10, H10⟩, -, -, -, -⟩

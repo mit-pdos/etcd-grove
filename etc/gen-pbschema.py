@@ -83,6 +83,8 @@ TYPES_ETCD = [
     ("etcdserverpb.LeaseGrantResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseGrantResponse", "EtcdPb.leaseGrantRespSchema"),
     ("etcdserverpb.LeaseRevokeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeRequest", "EtcdPb.leaseRevokeReqSchema"),
     ("etcdserverpb.LeaseRevokeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.LeaseRevokeResponse", "EtcdPb.leaseRevokeRespSchema"),
+    # (lease timing S5, #90: the fork's `lease-fix2`, InternalRaftRequest's `lease_primary`)
+    ("etcdserverpb.LeasePrimaryRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.LeasePrimaryRequest", "EtcdPb.leasePrimaryReqSchema"),
     ("etcdserverpb.DeleteRangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeRequest", "EtcdPb.delRangeReqSchema"),
     ("etcdserverpb.RangeRequest", "go.etcd.io/etcd/api/v3/etcdserverpb.RangeRequest", "EtcdPb.rangeReqSchema"),
     ("etcdserverpb.DeleteRangeResponse", "go.etcd.io/etcd/api/v3/etcdserverpb.DeleteRangeResponse", "EtcdPb.delRangeRespSchema"),
