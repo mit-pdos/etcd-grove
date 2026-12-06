@@ -3319,6 +3319,75 @@ theorem propErrIs_node (err : GoInterface) :
   iintro #H
   iunfold propErrIs; ileft; iexact H
 
+local macro "mem_tac" : tactic =>
+  `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+
+open Iris.ProofMode in
+/-- **`etcdserver/errors.ErrKeyNotFound`'s message cell** (kvscw, #84): from the package's facts. -/
+theorem errKeyNotFound_cell :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      EtcdGrove.errVarCell go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound
+        go!"etcdserver: key not found" := by
+  iintro #Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  iapply EtcdGrove.errVarCells_mem (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) $$ Hcells
+
+open Iris.ProofMode in
+/-- **Two error variables of different message cells hold different errors** (kvscw, #84). -/
+theorem errVarCell_val_ne (X Y mx my : GoString) (hm : mx ≠ my) (x y : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) X mx ⊢ EtcdGrove.errVarCell Y my -∗
+      (globalAddr X ↦□ x : IProp GF) -∗ (globalAddr Y ↦□ y : IProp GF) -∗ ⌜x ≠ y⌝ := by
+  iintro #CX #CY #HX #HY
+  ihave #A := EtcdGrove.errVarApart_of X Y mx my hm $$ CX CY
+  iunfold EtcdGrove.errVarApart at A
+  icases A with ⟨%e1, %e2, #A1, #A2, %Hne⟩
+  icombine HX A1 gives %h1
+  icombine HY A2 gives %h2
+  ipureintro
+  intro h; apply Hne; rw [h, h2] at h1; cases h1; rfl
+
+open Iris.ProofMode in
+/-- **An `etcdserver/errors` variable of another message is not `ErrKeyNotFound`** (kvscw, #84). -/
+theorem errorsVar_ne_keyNotFound (X m : GoString)
+    (hm : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (hne : m ≠ go!"etcdserver: key not found") (x kn : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      (globalAddr X ↦□ x : IProp GF) -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      ⌜x ≠ kn⌝ := by
+  iintro #Pe #Hx #Hkn
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  ihave #CX := EtcdGrove.errVarCells_mem hm $$ Hcells
+  iapply errVarCell_val_ne _ _ _ _ hne _ kn $$ CX CK Hx Hkn
+
+open Iris.ProofMode in
+/-- **An auth package error variable is not `etcdserver/errors.ErrKeyNotFound`** (kvscw, #84): their
+message cells differ. -/
+theorem authErrVarIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      authErrVarIs e -∗ ⌜e ≠ kn⌝ := by
+  iintro #Pa #Pe #Hkn #Hau
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  iunfold authErrVarIs at Hau
+  icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
+  · exact absurd Hn hne
+  subst He
+  ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pa
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  ihave #Cg := EtcdGrove.errVarCells_mem hmem $$ HAC
+  iapply errVarCell_val_ne _ _ _ _ (fun h => go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+    (by decide) _ hmem h) _ kn $$ Cg CK Hge Hkn
+
 /-- **The `*read.Read` `r`** (persistent; `read.NewRead`'s result, `read/Results.lean`, the request
 path's unit 4a): `LinearizableReadNotify(ctx)`, with a reader slot of `r.mux` (`readReader`, given
 back; 2026-10-13, unit 4a: Perennial's `RWMutex` bounds the readers), returns `nil` only once the

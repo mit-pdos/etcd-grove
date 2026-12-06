@@ -1120,32 +1120,6 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
       (by unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide)
 
 open Iris.ProofMode in
-/-- **`etcdserver/errors.ErrKeyNotFound`'s message cell** (kvscw, #84): from the package's facts. -/
-theorem errKeyNotFound_cell :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
-      EtcdGrove.errVarCell go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound go!"etcdserver: key not found" := by
-  iintro #Pe
-  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pe
-  icases Hei with ⟨-, -, #Hcells⟩
-  iapply EtcdGrove.errVarCells_mem (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
-    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) $$ Hcells
-
-open Iris.ProofMode in
-/-- **Two error variables of different message cells hold different errors** (kvscw, #84). -/
-theorem errVarCell_val_ne (X Y mx my : GoString) (hm : mx ≠ my) (x y : GoInterface) :
-    EtcdGrove.errVarCell (GF := GF) X mx ⊢ EtcdGrove.errVarCell Y my -∗
-      (globalAddr X ↦□ x : IProp GF) -∗ (globalAddr Y ↦□ y : IProp GF) -∗ ⌜x ≠ y⌝ := by
-  iintro #CX #CY #HX #HY
-  ihave #A := EtcdGrove.errVarApart_of X Y mx my hm $$ CX CY
-  iunfold EtcdGrove.errVarApart at A
-  icases A with ⟨%e1, %e2, #A1, #A2, %Hne⟩
-  icombine HX A1 gives %h1
-  icombine HY A2 gives %h2
-  ipureintro
-  intro h; apply Hne; rw [h, h2] at h1; cases h1; rfl
-
-open Iris.ProofMode in
 /-- **mvcc's two read errors are not `errors.ErrKeyNotFound`** (kvscw, #84): their message cells
 differ. -/
 theorem mvccReadErrs_ne_keyNotFound (kf kc kn : GoInterface) :
