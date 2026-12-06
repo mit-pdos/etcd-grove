@@ -206,7 +206,7 @@ theorem putPins (x : InM) (hx : cacheG x) (hgen : GenIn x) (σ σ' : KVState) (h
     σ'.changes = σ.changes ++ [[mvcc.Change.put x.key x.val (W64 0)]] ∧ σ'.rev = σ.rev + 1 := by
   obtain ⟨hch'', hb'', -⟩ := cache_step x hx σ hb hc
   have hg'' : gstOf (srvStep x σ) = (mrunL x (gstOf σ)).1 := by
-    rw [srvStep_put x hx.1]; exact (putIn_step x hx.1 hgen σ).1.symm
+    rw [srvStep_put x hx.1, mrunL_putIn_kind _ _ hx.1, mrunL_putIn σ _ _ _ (genIn_put x hgen hx.1).1]
   have hrev'' : (srvStep x σ).rev = σ.rev + 1 := by
     rw [hb''.rev, hb.rev, hch'', List.length_append, List.length_singleton]
   have hrev : σ'.rev = σ.rev + 1 := by
