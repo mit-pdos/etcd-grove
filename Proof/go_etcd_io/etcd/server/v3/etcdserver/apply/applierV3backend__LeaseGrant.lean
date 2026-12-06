@@ -40,7 +40,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
   obtain ⟨Hlg, Hg, Hk⟩ := Hrq
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.kvRest at Hkv
-  icases Hkv with ⟨Hbk, Hhk, Hlive, Hard⟩
+  icases Hkv with ⟨Hbk, Htk, Hhk, Hlive, Hard⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
   ihave %HLT := apply.ltHalf_agree E L T Hlg $$ [HltL HltT]
@@ -98,7 +98,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
       iframe Htt
       iexists (Outcome.rejected .backend)
       iunfold apply.grantPost
-      isplitl [Hsw Htie Hbk Hhk Hlive Hard HPP Hrt]
+      isplitl [Hsw Htie Hbk Htk Hhk Hlive Hard HPP Hrt]
       · iapply (apply.mPostW_backend _ _ _ _ _ B cr)
         iframe Hsw Htie HPP Hrt
         iunfold apply.kvRest
@@ -179,7 +179,7 @@ theorem apply.applierV3backend.LeaseGrant.wp_proof
     iframe Htt
     iexists (Outcome.applied log false)
     iunfold apply.grantPost
-    isplitl [Hsw Htie Hbk Hhk Hlive Hard HPP Hrt]
+    isplitl [Hsw Htie Hbk Htk Hhk Hlive Hard HPP Hrt]
     · iapply (apply.mPostW_backend _ _ _ _ _ B cr)
       iframe Hsw Htie HPP Hrt
       iunfold apply.kvRest

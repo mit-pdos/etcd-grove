@@ -325,6 +325,11 @@ each a counted step of the program, so it is below the bound on the program's st
 @[instance] theorem boltIno_persistent (γ : BoltName) (i : Ino) :
     Persistent (boltIno (GF := GF) γ i) := by
   unfold boltIno t0At; infer_instance
+/-- `boltIno` is timeless (#88 W3a, coordinator-E 7451183404: so a client keeping it under an invariant's
+later gets it back at once). -/
+@[instance] theorem boltIno_timeless (γ : BoltName) (i : Ino) :
+    Timeless (boltIno (GF := GF) γ i) := by
+  unfold boltIno t0At; infer_instance
 @[instance] theorem boltCloser_timeless (γ : BoltName) :
     Timeless (boltCloser (GF := GF) γ) := by
   unfold boltCloser; infer_instance
@@ -361,6 +366,10 @@ theorem boltState_eq_V (γ : BoltName) (q : Qp) (D : Data) :
   unfold boltState boltStateV boltStateDef; exact .rfl
 @[instance] theorem boltSyncs_persistent (γ : BoltName) :
     Persistent (boltSyncs (GF := GF) γ) := by
+  unfold boltSyncs dblAt; infer_instance
+/-- `boltSyncs` is timeless (#88 W3a, coordinator-E 7451183404). -/
+@[instance] theorem boltSyncs_timeless (γ : BoltName) :
+    Timeless (boltSyncs (GF := GF) γ) := by
   unfold boltSyncs dblAt; infer_instance
 @[instance] theorem boltStateV_timeless (γ : BoltName) (q : Qp) (D : Data) (ν : Nat) :
     Timeless (boltStateV (GF := GF) γ q D ν) := by

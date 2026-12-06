@@ -15,9 +15,10 @@ Untrusted and server-internal: none of these names is in an axiom's text (the fo
 stated over any `Lk`). Here: the definitions, the late slot's countable names (13.10.5's obligation 3), and the
 link's moves at the protocol's steps: any change of the consistent index alone (`lkMoveK_srvLink`, what
 `wp_ci_get` takes: 13.10.7's open item), the post-lock hook (`lkStep_srvLink_hook`), a skipped entry
-(`lkStep_srvLink_skip`), the deferred index advance (`lkStep_srvLink_advance`), and the entry's close after its
+(`lkStep_srvLink_skip`, or re-linked to the prefix ending at it, `lkStep_srvLink_skipId`: Q3's option (a)),
+the deferred index advance (`lkStep_srvLink_advance`), and the entry's close after its
 bump (`lkStep_srvLink_doneBumped`) or, for an entry whose KV step is the identity, with the prefix extended
-(`lkStep_srvLink_doneId`: 13.5's Q3). Lean-first.
+(`lkStep_srvLink_relink`: 13.5's Q3). Lean-first.
 -/
 module
 
@@ -220,7 +221,7 @@ theorem lkStep_srvLink_advance (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (
 /-- **The entry's close after its bump keeps the link** (`writes_doneR`: `eff = p = k`, the writes no longer
 pending, where the hook set `k = p + 1`): the bump moved the prefix's end to `p + 1`, the second disjunct, so
 it is at `k`; and with no bump (the first disjunct) the prefix's end is in `[eff, p]`, which the close cannot
-keep: that case is `lkStep_srvLink_doneId`'s. Here the caller knows the bump happened: the link is in its
+keep: that case is `lkStep_srvLink_relink`'s. Here the caller knows the bump happened: the link is in its
 pending disjunct (`hb`). -/
 theorem lkStep_srvLink_doneBumped (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (s : ApplyState)
     (hk : uint.Z s.k = uint.Z s.p + 1)
@@ -256,6 +257,32 @@ theorem lkStep_srvLink_relink (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R
     iframe Hm Hlb'
     ipureintro
     exact Hok')
+
+/-- (d6 §13.5's Q3, option (a), approved 2026-12-06) **A skipped entry re-links the mirror to the committed prefix
+ending at the entry** (`skip_doneR` at `R`: `p := i`, nothing in flight, `p < i`): `R` (the skipped entry's
+"KV step is the identity" fact) turns every committed prefix `A` linked at `s` into one `A'` of the same KV model
+ending at `i`. So the prefix's end stays at `p` whenever nothing is in flight, and a later non-bumped close needs
+the identity of its own entry alone (where `lkStep_srvLink_skip` leaves the end behind `p`). -/
+theorem lkStep_srvLink_skipId (γ0 : ApplyNames) (γ : SrvRaft) (γw : GName) (R : IProp GF) (s : ApplyState)
+    (i : w64) (hp : s.pending = false) (hlt : uint.Z s.p < uint.Z i)
+    (h : ∀ (nm : SrvLate) (A : List EntryModel),
+      R ∗ latePub γw nm ∗ srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A ∗
+        ⌜ixLinkOk s (uint.Z nm.ai0 + A.length)⌝ ⊢
+      ∃ A' : List EntryModel, srvRLogLb (⟨γ, nm.pre, nm.ai0⟩ : ServerRaftNames) A' ∗
+        ⌜kvModel nm.γk A' = kvModel nm.γk A ∧ uint.Z nm.ai0 + A'.length = uint.Z i⌝) :
+    lkStep γ0 (srvLink (GF := GF) γ γw) R s { s with p := i } :=
+  lkStep_srvLink_relink γ0 γ γw R s _ (fun nm A => by
+    iintro ⟨HR, #Hp, #Hlb, %Hok⟩
+    icases h nm A $$ [$HR $Hp $Hlb] with ⟨%A', #Hlb', %Heq, %Hend⟩
+    · ipureintro; exact Hok
+    iexists A'
+    iframe Hlb'
+    ipureintro
+    refine ⟨Heq, ?_⟩
+    unfold ixLinkOk at Hok ⊢
+    rcases Hok with Hok | ⟨Hpd, _⟩
+    · left; dsimp only; omega
+    · rw [hp] at Hpd; exact absurd Hpd (by decide))
 
 /-! ### Publication and reading the published link -/
 

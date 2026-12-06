@@ -31,6 +31,9 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildAlloc
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.DirFresh
+public import Proof.go_etcd_io.raft.v3.NodeStartAt
+public import Proof.go_etcd_io.etcd.pkg.v3.idutil.IdMember
 
 @[expose] public section
 
@@ -513,11 +516,12 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
         ([∗list] id ∈ ps, ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
           idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) (xs (idPfxOf (W16 (uint.Z id)))) ∗
           -- (2026-11-01, durability layer 4) with its durable state at `RaftState.init` and its
-          -- vacant id (`cluster_alloc`'s, `StartNode`'s premises)
-          (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
-            nodeVacant γ.cl id) ∗
-          -- (2026-10-26, D22 J2) and its snapshot directory, empty (`SrvRaft.snapLoc`)
-          ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))) ∗
+          -- vacant id (`cluster_alloc`'s, `StartNode`'s premises); (one-spec M1, 2026-12-06) as raft's
+          -- sealed start state `raft.nodeStartAt … (.boot ctxs)`
+          raft.nodeStartAt γ.cl srvClusterN ps id (.boot ctxs) ∗
+          -- (2026-10-26, D22 J2) and its snapshot directory, empty (`SrvRaft.snapLoc`); (one-spec M1)
+          -- as snap's sealed `snap.dirFresh`
+          snap.dirFresh (γ.snapLoc id))) ∗
         -- (linkv-txn stage B1, 2026-10-20) each member's entry of the registries' map
         ([∗list] id ∈ ps, idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), 0)) ∗
         -- (etcd-dist D7) each member's prefix's facts' invariant (one process: here)
@@ -541,23 +545,56 @@ theorem srvClusterBoot_alloc (ps : List w64) (ctxs : List (List w8)) (boot : Lis
   iapply BigSepL.bigSepL_impl $$ Hms
   imodintro
   iintro %k %id %_ ⟨Hp, Hkf, ⟨Hnb, Hrs⟩, Hsd⟩
-  iframe Hp Hkf Hrs Hsd
-  iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id (LogEntry.toEntries boot 0))
-  iframe Hnb Hmarsh
+  iframe Hp Hkf
+  isplitl [Hnb Hrs]
+  · iapply (raft.nodeStartAt_boot_iff γ.cl srvClusterN ps id ctxs).2
+    iframe Hrs
+    iapply (nodeBoot_of_G γ.cl srvClusterN ps ctxs id (LogEntry.toEntries boot 0))
+    iframe Hnb Hmarsh
+  · icases Hsd with ⟨%γd, %hd, Hd⟩
+    iapply (snap.dirFresh_intro (γ.snapLoc id) γd hd)
+    iexact Hd
+
+/-- (one-spec M1, 2026-12-06) **A member's row of `srvClusterBoot_alloc`, unbundled** to today's pieces (raft's
+`nodeBoot`, `raftState`, `nodeVacant`; the snapshot directory's name and empty map), for the users that still take
+them (until M4). -/
+theorem srvBootRow_unbundle (γ : SrvRaft) (cnt fs : GName) (ps : List w64) (ctxs : List (List w8)) (id : w64)
+    (x : GName) :
+    (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt (GF := GF) fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+      raft.nodeStartAt γ.cl srvClusterN ps id (.boot ctxs) ∗ snap.dirFresh (γ.snapLoc id) ⊢
+    (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+      idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
+      (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id) ∗
+      ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit) := by
+  letI := srvAnyStor (GF := GF)
+  iintro ⟨Hp, Hkf, Hn, Hd⟩
+  iframe Hp Hkf
+  isplitl [Hn]
+  · iapply (raft.nodeStartAt_boot_iff γ.cl srvClusterN ps id ctxs).1
+    iexact Hn
+  · iapply (snap.dirFresh_elim (γ.snapLoc id))
+    iexact Hd
 
 /-- **A member's names and share** (D21e (A), stage M4; see the file header): for the member
 `id` of a cluster allocated by `srvClusterBoot_alloc` (its KV names `γk`, its claims' names), the
 request names `ρ`: its read names at the cluster's KV names but for its own applied height and the
 certificate map `cok` (the member's store's), its id names (the cluster's claims, its slots, its
 prefix); with its read names' fresh rows (`srvReadNamesFreshNK`), the KV invariant at its names
-(`kvInv_congr`) and its share of the claims (`idShare`, from its prefix's entry). -/
+(`kvInv_congr`) and its share of the claims as idutil's bundle `idutil.idMember` over the key `x` (the one-spec
+plan's M1 decision 3: its users build `srvReqIds` with `srvReqIds_intro` where they form `E₀`), from the cluster's
+rows at the cluster's names (`srvClusterBoot_alloc`'s) and its prefix's entry, at the incarnation `n`. -/
 theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
-    (cok : GName) (n : Nat)
+    (cok : GName) (x : GName) (n : Nat)
     -- (lease-mono3 step 2, 2026-11-14; until then `γk.ids.pfx = idPfxOf id`, one member's) in the
     -- revocable mode the member's prefix is one of the cluster's grant prefixes, and the cluster's
     -- names meet the grant prefixes' condition
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
     ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+      idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts -∗
+      idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) -∗
+      idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), n) x -∗
+      idNoZero γk.ids -∗
       (idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), n) ==∗
       ∃ ρ : ReqNames,
@@ -569,9 +606,10 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
           ρ.ids.gen = γk.ids.gen ∧
           -- (O1-B, 2026-11-25) the read names' KV names `kvCongr` to the cluster's: what `Serve_dist` takes
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗ srvReadNamesFreshNK ρ.rd ∗
-        idWaitTok ρ.ids := by
-  iintro #Hkv Hp Hwt
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts := by
+  unfold idNoZero
+  iintro #Hkv #Hcl #Hpi #Hkf #H0 Hp Hwt
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γsl, Hsl⟩
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γpd, Hpend⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%cursor, Hcursor, -⟩
@@ -599,21 +637,37 @@ theorem srvMemberBoot_allocK (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : 
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩]
     iexact Hkv
-  isplitl [Hp Hsl Hpend]
-  · iunfold idShare
-    iframe Hp Hsl Hpend
-  isplitr [Hwt]
+  isplitl [Hcursor Ha Hc Hl Hpd Hhi Hn]
   · iunfold srvReadNamesFreshNK
     iframe Hcursor Ha Hc Hl Hpd Hhi
     iexists _
     iexact Hn
+  iapply (idutil.idMember_intro (GF := GF)
+    (⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, n, γk.ids.fs, γpd, γk.ids.gen⟩ : IdNames)
+    x (idPfxOf (W16 (uint.Z id))) srvFloorFacts rfl)
+  isplitr
+  · iexact Hcl
+  isplitr
+  · iexact Hpi
+  isplitr
+  · iexact Hkf
+  isplitr
+  · iunfold idNoZero
+    iexact H0
+  isplitl [Hp Hsl Hpend]
+  · iunfold idShare
+    iframe Hp Hsl Hpend
   iexact Hwt
 
 /-- **A member's names and share at its prefix's first key** (`srvMemberBoot_allocK` at the incarnation `0`). -/
 theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
-    (cok : GName)
+    (cok : GName) (x : GName)
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
     ⊢ kvInv (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
+      idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts -∗
+      idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) -∗
+      idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), 0) x -∗
+      idNoZero γk.ids -∗
       (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), 0) ==∗
       ∃ ρ : ReqNames,
@@ -623,9 +677,9 @@ theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w
           ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.cmp = γk.cmp ∧ ρ.rd.kv.rlog = γk.rlog ∧
           ρ.rd.kv.cret = γk.cret ∧ ρ.rd.kv.lm = γk.lm ∧ ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧
           ρ.ids.gen = γk.ids.gen ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗ srvReadNamesFreshNK ρ.rd ∗
-        idWaitTok ρ.ids :=
-  srvMemberBoot_allocK γ cnt γk id cok 0 hpfx hpo
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ srvReadNamesFreshNK ρ.rd ∗
+        idutil.idMember ρ.ids x (idPfxOf (W16 (uint.Z id))) srvFloorFacts :=
+  srvMemberBoot_allocK γ cnt γk id cok x 0 hpfx hpo
 
 end alloc
 

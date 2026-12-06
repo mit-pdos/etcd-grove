@@ -19,6 +19,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.MembersDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerAllocOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Alloc3On
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 import all Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartRes
 
 @[expose] public section
@@ -42,13 +43,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **Every address of a list reserved for the raft protocol** (`netHttp_reserve3` for any number
-of addresses; probe A): the network's HTTP side for every member, and for each address the right to listen at it
+of addresses; probe A): the network's HTTP side for every member, every listed peer URL answering the raft protocol
+(`peerAddrsOk`, for `rafthttp.memberNet`, M1 2026-12-06), and for each address the right to listen at it
 reserved for HTTP (its net protocols net/http's, 2026-11-24: `http.reserveAddr_at`) and its protocol (`http.httpProtoAtG`, #84 S3, 2026-12-04). -/
-theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
+theorem netHttp_reserveLP (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
     (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
     ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
       ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
-      (□ ∀ lid : w64, netHttpOk γn lid) ∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗ peerAddrsOk γn ∗
         [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
   have hres : ∀ (L : List GoString),
       ⊢ ([∗list] a ∈ L, netAddrFree (GF := GF) a ∗ http.proxyOk (GF := GF) a) ={⊤}=∗
@@ -81,11 +83,29 @@ theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir
   imod (hres As) $$ Hfs with ⟨#Hats, Hos⟩
   imodintro
   iframe Hos
-  iintro !> %lid
-  iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
-  iframe Hreg
-  iintro !> %i %h %Hm
-  iapply Hats $$ %h %(hhost i h Hm.2)
+  isplitl
+  · iintro !> %lid
+    iapply netHttpOk_of_dir γn lid hd0 $$ [Hreg]
+    iframe Hreg
+    iintro !> %i %h %Hm
+    iapply Hats $$ %h %(hhost i h Hm.2)
+  · iunfold peerAddrsOk
+    iintro !> %i %h %Hm
+    iapply Hats $$ %h %(hhost i h Hm)
+
+/-- `netHttp_reserveLP` without the peer URLs' protocol (`peerAddrsOk`): today's `NewServer` arms' `#Hnet`. -/
+theorem netHttp_reserveL (γn : NetNames GF) (As : List GoString) (hd0 : γn.dir 0 = [])
+    (hhost : ∀ (i : w64) (h : GoString), go!"http://" ++ h ∈ γn.dir i → h ∈ As) :
+    ⊢ inv streamRegN iprop(∃ m : GMap GName StreamKey, ghostMapAuth γn.reg 1 m) -∗
+      ([∗list] a ∈ As, netAddrFree a ∗ http.proxyOk a) ={⊤}=∗
+      (□ ∀ lid : w64, netHttpOk γn lid) ∗
+        [∗list] a ∈ As, http.httpAddrFree a ∗ http.httpProtoAtG a (raftProto (netRh γn)) := by
+  iintro #Hreg Hfs
+  imod (netHttp_reserveLP γn As hd0 hhost) $$ Hreg Hfs with ⟨#Hn, -, Hos⟩
+  imodintro
+  isplitr [Hos]
+  · iexact Hn
+  · iexact Hos
 
 end alloc
 
