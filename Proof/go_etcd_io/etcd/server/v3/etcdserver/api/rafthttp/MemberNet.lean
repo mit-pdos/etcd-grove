@@ -76,7 +76,7 @@ theorem rafthttp.memberNet_intro (γn : NetNames GF) (N : NetPayload GF) (vs : L
   iintro ⟨#Hh, #Hp⟩
   unfold rafthttp.memberNet
   iframe Hh Hp
-  ipure_intro
+  ipureintro
   exact ⟨hN, hd, hok, hb⟩
 
 /-- **`memberNet`'s elimination** to today's pieces (`NewServer`'s `#Hnet`, `Hγn`, `netDirOk`, `rafthttp.bootCfg`,
