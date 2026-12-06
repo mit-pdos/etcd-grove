@@ -598,7 +598,9 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
       -- (auth-lease S4, D8; until then `ρ.rd.kv.lg = false`, "auth on grants none") `lease.bootCfg`'s
       -- auth row (auth-lease S3c): with auth on, in the revocable mode no lease expires
-      (m = .revocable → lease.leasesNoExpiry)⌝ ∗
+      (m = .revocable → lease.leasesNoExpiry) ∧
+      -- (no-mode N3 m5a) an auth-on deployment (`KVNames.au`)
+      ρ.rd.kv.au = true⌝ ∗
     (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
       nodeVacant γ.cl id) ∗ srvRaftLogInv ρ.rd.raft ∗
     idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗

@@ -48,25 +48,27 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
     {{ RET #(); memberUp s ρ E₀ lg γn id }} := by
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltR at Hmb
-  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %HE, Hstk, #Hwb, Hsb,
+  icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %at₀, %A, %γa, %HE, Hstk, #Hwb, Hsb,
     Hserve, Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, Hkeep⟩
+  obtain ⟨hagree, hγa, hau, hcl, hct, hcw, hmto⟩ := HE
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
-  -- `Start.spec`'s construction premise: the restart's built part and the stop's slot
-  ihave Hsb := srvBuiltR_C s γA ci TM E ρ ρ.rd
-    (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
+  -- `Start.spec`'s construction premise: the restart's built part and the stop's slot, at the
+  -- slot's `on γa` (no-mode N3 m5a: every server is built with the auth store)
+  ihave Hsb := srvBuiltR_C γa s γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro s cfg E γrn γk
-      (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
+      (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
       rfl) $$ Hkeep
-  have h' := wp_Start false s γA ci TM .off E ρ ρ.rd
-    (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
+  have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N
-  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false] at h'
+  simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
-  icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd
-    (srvEr ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
+  icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
+    (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N $$ Hsb with ⟨Hsb, #HmidS, -⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
@@ -75,10 +77,9 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   icases Hpok with ⟨%lp, %cp, %stp, %γrp, -, -, #Hmidp, -⟩
   icombine HmidS Hmidp gives %Hideq
   subst Hideq
-  have hm : E.authMode = AuthC.off.mode := authMode_off_of E HE.2.1
-  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, -, Hgo, Hlg3, Hsr, -, Hright⟩
+  wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, Hsr, -, Hright⟩
   · iframe; iframe #
-    ipureintro; exact ⟨hm, Hrb48, HrbN, by trivial⟩
+    ipureintro; exact ⟨hγa, Hrb48, HrbN, by trivial⟩
   iunfold srvStartReaders at Hsr
   icases Hsr with ⟨Hrslots, -⟩
   -- (per-type stage B2) the run pool's share of the read loop's slots
@@ -89,11 +90,12 @@ theorem wp_Start_builtR (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   -- (the raw run-pool stocks first, framed explicitly: no bare `iframe` meets their
   -- `srvRevokePoolN`-long lists)
   isplitr
-  · ipureintro; exact HE
+  · ipureintro; exact ⟨hagree, hau, ⟨γa, hγa⟩, hcl, hct, hcw, hmto⟩
   isplitl [Hstk]
   · iexact Hstk
   isplitl [Hrun]
   · iexact Hrun
+  iframe Hreq Hrd Hlb
   iframe
   iframe #
   iunfold srvPeerCtl
