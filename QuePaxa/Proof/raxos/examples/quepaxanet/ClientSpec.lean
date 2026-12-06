@@ -104,7 +104,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: QuePaxa's key-value map on the kit's inputs (see the file header). -/
-def qR (γ : QNames) : RBase GF raxos.pure.Store QIn QIn QOut where
+def qR.vals (γ : QNames) : RVals GF raxos.pure.Store QIn QIn QOut where
   B := qB
   sysState σ := ownState γ σ
   Eop := ↑raxosN
@@ -122,8 +122,11 @@ def qR (γ : QNames) : RBase GF raxos.pure.Store QIn QIn QOut where
     omega
   encOut_len := encOutV_len
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev qR (γ : QNames) : RBase GF raxos.pure.Store QIn QIn QOut := (qR.vals γ).toR
+
 instance qR_timeless (γ : QNames) (σ : raxos.pure.Store) : Timeless ((qR (GF := GF) γ).sysState σ) := by
-  unfold qR; simp only; infer_instance
+  unfold qR qR.vals; simp only; infer_instance
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
