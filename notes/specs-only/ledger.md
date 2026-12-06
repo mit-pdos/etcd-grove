@@ -23452,3 +23452,43 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Proposed change.** As above; no row shape, axiom or contract changed. Reach scan in START HERE.
 - **Decision.** Within R12's Task B plan (coordinator-E on #50, R12's START HERE); a new lent form beside the plain
   spec, as R9's.
+
+## 2026-12-06 — no-mode N3 m5a: one KV invariant and apply stack, the deployment's auth setting `KVNames.au`, the restart line over the merged model (N3 lead; #84 packet 7457145260, rulings 7457153987, 7460205833, 7460337215)
+
+- **Spec.**
+  - **Trusted vocabulary** (the 24 axioms of m4/3a-ii/B′, plus `etcd_noOtherRefusal` and `bootstrap.wp_proofRestart`):
+    - `kvInv` now has `kvInvOn`'s body, at `kvMainN`, with m4's share clause guarded on `lg ∧ au = false` and `au = false → noAuthEnable γk.c0 L`;
+    - `kvWork` now has `kvWorkOn`'s body plus FIT's pin, with `au = true → wl = none`;
+    - `kvCertInv` and `kvNx` (the bodies were already equal);
+    - `srvKVInvs` (`srvKVInvsOn`'s body), `srvKVInvsU s` (was `srvKVInvsM`), `srvKVCore` (was `srvKVCoreM`);
+    - the views `isServerReqM`/`isServerReadM`/`srvReqFieldsAtM`/`srvReadFieldsAtM`, keyed on `ρ.kv.au` in place of `E.authOn`;
+    - `imageRestAt` (`imageRestAtOn`'s body);
+    - `srvStop.scope` (`γr.kv.au = false` in place of `E.authOn = false`);
+    - `kvSame`/`kvCongr` (gain the `hist` and `au` ties).
+  - **Proved specs:**
+    - `NewServer.spec`/`specCase` (`∀ κ ds`);
+    - `NewServer.specR`/`specC`/`specRAt` (at the merged model);
+    - `MemberDir.{cfgOk, kvMember, srvBuiltS, srvServed, srvLeaseRun, startKV}`, `auth.namesFresh`;
+    - every request and read spec over `E.authOn`, keyed on `ρ.kv.au`;
+    - `lease.bootCfg`'s third argument (`ρ.rd.kv.au`), `revokeExpiredLeases.spec`, `srvRevokeCtx`.
+  - **Deleted:**
+    - `SrvRaft.authOn`, `E.authOn`, `srvModeOk`, and every `*M` model dispatcher (`kvInvM`, `kvCertInvM`, `kvNxM`, `kvNameTiesM`, `kvRunM`, `kvAppliedM`, `srvApplyKVM`, `entryOkM`, `srvImageM`, `srvAtomicsM`);
+    - `kvInvOn`, `kvWorkOn`, `kvCertInvOn`, `srvKVInvsOn`, `kvNxOn`/`kvNxOff`;
+    - `NewServer.specG`/`specGAt`/`specGAtA`/`specOff`/`specAt`/`specAtA`/`specM`.
+- **Defect.** There were two KV invariants and two apply stacks for one Go program.
+  - Go's `NewServer` always builds the auth store (`NewAuthStore` over a fresh backend: disabled, revision 1) and `authApplierV3`, and auth is a state of the fold.
+  - The auth-off stack modelled a server that cannot enable auth. That is not a property of the server, since no Go path refuses `AuthEnable`. It is a property of the deployment's clients.
+  - The specs keyed that property on the server's model (`E.authOn`, `γ.raft.authOn`).
+- **Evidence.**
+  - The m5 survey (`notes/nomode-n3.md`, milestone 5) and packet; the F1 analysis (#84 7460191841: the off views carried `⌜E.authOn = false⌝`).
+  - Q5 pass 1 (a fresh non-author review of the 24 on the packet text): no claim about a disabled store is false of Go; findings D1–D7, each fixed in the text above.
+  - 3d-ii's scoping: the restart contract `bootstrap.wp_proofRestart` accepts only the auth-off image, and `srvStop.scope` is auth-off only.
+  - Go: `server.go` `NewServer`, `apply/uber_applier.go` `newApplierV3`, `auth/store.go` `NewAuthStore`/`NewTokenProvider`/`AuthEnable`, `etcdserver/bootstrap.go`'s restart branch.
+- **Proposed change.**
+  - Before → after: `/shared/tmp/zeldovich-coordinator/nomode-n3/m5/m5a-texts.md` (§1, §2, §7), and the restart line over the merged model at `au = false`.
+  - The off arms' guarantees (no refusal, no header bound, FIT's pin) are keyed on `ρ.kv.au = false`. That is backed by the invariant's `noAuthEnable`, which the off permits preserve (they propose only plain requests) and the start's empty log establishes.
+  - Direction: for the 24 it is not comparable for an `au = false` server (the history half, `detLogOn`, admin entries, the start chain `alarmChain true`), hence pass 2. For `bootstrap.wp_proofRestart`, the precondition is stronger, so the axiom claims less. Auth-on restarts stay out of scope (STATUS, crash track).
+- **Decision.** Approved: coordinator-E, ruling (1) (#84 7460205833) and the 3d-ii fold (7460337215). Conditions:
+  - pass 2 on the as-built text, before the land request, with a fresh `nomention` and polarity over the 24 plus `etcd_noOtherRefusal`, `bootstrap.wp_proofRestart`, `Serve_dist` and `memberUpL`'s `srvStopRight`;
+  - `au = false → noAuthEnable` shown to be preserved, not assumed;
+  - no `TopLevel*` text changes.
