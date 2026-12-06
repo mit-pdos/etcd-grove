@@ -18620,3 +18620,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   from `w = 2^62` on, and `RunCache.spec`'s `w * nops < 2^63` bounds nothing when `nops = 0`. The deployment's
   `w < 2^31` (`Workload.BoundsOk`) would give it; that is a statement question for Upamanyu.
 - **Decision.** Per coordinator-E, #84 7448942926 (option (a)), the lead's plan #84 7449021080 (cachelin helper F).
+
+## 2026-12-05 — `RunCache.spec`: `2 * w` within `int` (cachelin bound (6), last part)
+
+- **Spec.** `RunCache.spec` (`Spec/.../dist/client/RunCache.lean`) gains the premise `2 * ns.length < 2 ^ 63`, beside
+  its `ns.length * sint.Z nops < 2 ^ 63`.
+- **Defect (false without it).** watch.go:179 runs `perclient.History(..., 2*w, nops)` with `2*w` an `int`, which wraps
+  from `w = 2^62` on (negative), and `History`'s `make` of its per-client slices then panics. `RunCache.spec`'s
+  `w * nops < 2^63` bounds nothing when `nops = 0`.
+- **Evidence.** examples/etcd/dist/client/watch.go:179 (`2*w`); perclient's `History` allocates by its `clients`.
+- **Change.** The premise, used for `cacheHistory`'s `2 * ns.length < 2^63`; `MainReady`'s cache arm discharges it
+  from `wlPure`'s `goNodeCount < 2 ^ 31` (the deployment's `Workload.BoundsOk` cache arm `w < 2 ^ 31`, through
+  `Workload.Encodes`). No change to `BoundsOk`, `wlPure`, `MainReady.spec` or any top-level statement.
+- **Decision.** OK coordinator-E, #84 7449374236 (cachelin helper G).

@@ -26,7 +26,8 @@ goroutines are stopped).
 **The pure premises** (facts of the deployment or of the logic): `RunWatch.spec`'s (a watch environment,
 the logic's thread bound, plain endpoints, the writers' count fits, the logic's receipt bound `receiptBound
 GF ≤ 2 ^ 56`, so that the writers' Puts, fewer than the receipts (`GenAll_receipts.spec`), fit their wire:
-N10a2 §24.7), and that `errors.As` can take `*rpctypes.EtcdError` (`RunPutGet.spec`'s: the cache's gets take
+N10a2 §24.7), the writers' count doubled within `int` (watch.go:179 computes `2*w`, the readers' and
+writers' clients of `perclient.History`: from the deployment's `w < 2 ^ 31`), and that `errors.As` can take `*rpctypes.EtcdError` (`RunPutGet.spec`'s: the cache's gets take
 any context, whose errors are then client errors, `ctxErrClientAllW_of`).
 -/
 module
@@ -59,7 +60,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev RunCache.spec : Prop :=
   ∀ [π : NetProtoGS] [ρ : RemoteGS] (eps nodes : GoSlice) (addrs ns : List GoString) (nops : w64) (ready : GoFunc),
   Nonempty (WEnv GF) → threadBound GF ≤ 2 ^ 30 → plainEndpoints addrs →
-  0 ≤ sint.Z nops → ns.length * sint.Z nops < 2 ^ 63 → receiptBound GF ≤ 2 ^ 56 →
+  0 ≤ sint.Z nops → ns.length * sint.Z nops < 2 ^ 63 → 2 * ns.length < 2 ^ 63 → receiptBound GF ≤ 2 ^ 56 →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
       threadTok ∗ eps ↦*□ addrs ∗ nodes ↦*□ ns ∗

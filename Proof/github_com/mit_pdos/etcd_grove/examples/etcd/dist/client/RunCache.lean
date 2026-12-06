@@ -19,9 +19,9 @@ closes (`rd_close`: the level-`1` token and a reader back) and every attempted i
 highest successful Put's revision under a timeout (with the pool's returned reader), which passes `checkGet`
 (`getCheck_km_src`); `checked()`, its note `cacheNote`.
 
-**Held**: `cacheHistory` runs perclient's `History` at `2w` clients, which needs `2w < 2^31` and `2w · nops < 2^60`;
-`RunCache.spec`'s premise is `w · nops < 2^63` (the deployment's `BoundsOk` cache arm), whose tightening (6) is held
-for Upamanyu (#84 7445125091). It is the one `sorry` here, marked.
+`cacheHistory` runs perclient's `History` at `2w` clients: `2w` within `int` is `RunCache.spec`'s premise
+(watch.go:179), `wg.Add`'s `int32` counter is bounded by the live goroutines (`2 * threadBound GF ≤ 2^31`), and the
+trace's `2^60` follows from `receiptBound GF ≤ 2^56`.
 -/
 module
 
@@ -115,7 +115,7 @@ theorem RunCache.wp_proof
     (wp_Check : etcdstart.Check.spec (GF := GF) (hG := hG))
     (wp_checkGet : checkGet.spec (GF := GF) (hG := hG)) :
     RunCache.spec (GF := GF) (hG := hG) := by
-  intro π ρ eps nodes addrs ns nops ready hV Htb hpl H0 Hmul Hrb hAs
+  intro π ρ eps nodes addrs ns nops ready hV Htb hpl H0 Hmul h2w Hrb hAs
   wp_start as ⟨Htok, #Heps, #Hnodes, #Hready, Hsh⟩
   iunfold cacheShare at Hsh
   icases Hsh with ⟨%Γ, %γkm, %γ, %Hf, #Hms, #Hlb, #Hmap, #Hpend, Hlib, #Hslots, Htoks, Hns⟩
@@ -140,9 +140,6 @@ theorem RunCache.wp_proof
   have hnl : sint.Z nodes.len = (ns.length : Int) := by have := Hnl.1; word
   have hrb60 : receiptBound GF ≤ 2 ^ 60 := by omega
   have htb31 : 2 * threadBound GF ≤ 2 ^ 31 := by omega
-  -- held: `2*w` an int (watch.go:179 `perclient.History(..., 2*w, nops)`); RunCache.spec bounds only
-  -- `w * nops < 2^63` (nothing when nops = 0); the deployment's `w < 2^31` would give it. (helper F, 2026-12-05)
-  have h2w : 2 * ns.length < 2 ^ 63 := sorry
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok1⟩
   wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
