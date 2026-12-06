@@ -42,6 +42,8 @@ etcdapi_dec__ops: etcdapi_dec__u64 etcdapi_dec__op
 etcdapi_readFull: =net.Conn.Read.wp_proof
 etcdapi_send: etcdapi_enc__u64 =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetWriteDeadline.wp_proof =_root_.Perennial.net.Conn.Write.wp_proof
 etcdapi_recv: =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetReadDeadline.wp_proof etcdapi_readFull etcdapi_dec__u64
+# the deployment check (etcdapi.go)
+etcdapi_WellFormed: =_root_.Perennial.EtcdGrove.scw.wp_AddrOk
 # the generators and failed (check.go)
 etcdapi_failed:
 etcdapi_bucket: =_root_.Perennial.math.rand.wp_Intn

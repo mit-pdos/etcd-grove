@@ -90,7 +90,8 @@ theorem recv.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     iframe
     isplitr
     · ipureintro; rfl
-    ileft; ipureintro; rfl
+    ileft; isplitr; · ipureintro; rfl
+    iapply ownSlice_nil
   obtain ⟨hl1, -, hg1⟩ := H1
   have hg := hg1 rfl
   subst hg
@@ -110,7 +111,8 @@ theorem recv.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     iframe
     isplitr
     · ipureintro; rfl
-    ileft; ipureintro; rfl
+    ileft; isplitr; · ipureintro; rfl
+    iapply ownSlice_nil
   · obtain ⟨hnle, hn0, hsn⟩ := uint_nat_le_of_not_gt n 67108864 (by decide) Hif
     wp_apply wp_slice_make2 (V := w8) n as %bsl ⟨Hb, Hbcap⟩
     · ipureintro; exact hn0
@@ -125,7 +127,8 @@ theorem recv.wp_proof (wp_Now : time.Now.spec (GF := GF) (hG := hG))
       iframe
       isplitr
       · ipureintro; rfl
-      ileft; ipureintro; rfl
+      ileft; isplitr; · ipureintro; rfl
+      iapply ownSlice_nil
     · obtain ⟨hl2, -, hg2⟩ := H2
       have hg := hg2 rfl
       subst hg

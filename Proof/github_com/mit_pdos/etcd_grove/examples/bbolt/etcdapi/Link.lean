@@ -12,6 +12,7 @@ Generated with `--skip-unproved`: not linked yet (no proof file, or reaching suc
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WellFormed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.bucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyBucket
@@ -66,6 +67,7 @@ public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
 public import Net.Proof.net.DialTimeout
 public import Perennial.Proof.sync.Link
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.scw.Link
 
 @[expose] public section
 
@@ -96,6 +98,10 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
 variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
+
+theorem wp_WellFormed :
+    EtcdGrove.bbolt_etcdapi.WellFormed.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.WellFormed.wp_proof _root_.Perennial.EtcdGrove.scw.wp_AddrOk
 
 theorem wp_writes :
     EtcdGrove.bbolt_etcdapi.writes.spec (GF := GF) (hG := hG) :=

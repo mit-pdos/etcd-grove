@@ -456,13 +456,13 @@ def knownEvB (tok : Tok) (t : TxnA) (rs : List ResA) (τmax : Clk) : IProp GF :=
 
 /-! ### The round's history -/
 
-/-- A record's outcome facts: a known one returned before `never`, after its event (or it is a
-read-only transaction with no operation and no result: a defragmentation, which has no event); an
-unknown one returns at `never`. -/
+/-- A record's outcome facts: a known one returned after its event (or it is a read-only
+transaction with no operation and no result, called before it returned: a defragmentation, which has
+no event); an unknown one returns at `never`. -/
 def recOut (ρ : Nat) (r : Rec) : IProp GF :=
   if r.out.known then
-    iprop(⌜r.ret ≠ neverN⌝ ∗ (knownEvB r.tok r.t r.out.results (ρ, r.ret) ∨
-      ⌜r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = []⌝))
+    iprop(knownEvB r.tok r.t r.out.results (ρ, r.ret) ∨
+      ⌜r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = [] ∧ r.call < r.ret⌝)
   else iprop(⌜r.ret = neverN⌝)
 
 /-- **A record of round `ρ`'s history** (persistent): called in the round (or an earlier round's

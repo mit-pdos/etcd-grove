@@ -82,10 +82,10 @@ structure RoundFacts (ρ : Nat) (abs : List Rec) (evs es_a : List Ev) (callOf : 
   rec_dec : ∀ r ∈ abs,
     (r.t.writable = true ∧ r.t.commit = true ∧ decided r.tok = some r.t) ∨ decided r.tok = none
   /-- a known record has its event, before its return, or is a read-only transaction with no
-  operation (`recOut`) -/
-  rec_known : ∀ r ∈ abs, r.out.known = true → r.ret ≠ neverN ∧
-    ((∃ es τ, es <+: evs ∧ knownEvP r.tok r.t r.out.results es τ ∧ clkLt τ (ρ, r.ret)) ∨
-      (r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = []))
+  operation, called before it returns (`recOut`) -/
+  rec_known : ∀ r ∈ abs, r.out.known = true →
+    (∃ es τ, es <+: evs ∧ knownEvP r.tok r.t r.out.results es τ ∧ clkLt τ (ρ, r.ret)) ∨
+      (r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = [] ∧ r.call < r.ret)
   /-- an unknown record returns at `never` (`recOut`) -/
   rec_unknown : ∀ r ∈ abs, r.out.known = false → r.ret = neverN
   /-- every call is before `never` (the clock's receipts) -/

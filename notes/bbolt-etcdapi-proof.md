@@ -226,7 +226,8 @@ New modules under `Proof/.../examples/bbolt/etcdapi/`, all in the defs tier: `Gh
   `histInv` and keeps `h.ops` read-only, and `γcur ½`.
 - **`recOk ρ (tok, t, call, out, ret)`:**
   - `tokCall tok (ρ, call)`, or `call = 0` for a pending operation;
-  - if `out` is known: `ret ≠ never`, `knownEv tok t out.results`, and the event's `τ < (ρ, ret)`;
+  - if `out` is known: `knownEv tok t out.results`, and the event's `τ < (ρ, ret)` (or no operation, no result, and
+    `call < ret`: a defragmentation);
   - if not: `ret = never`, and `t.writable ∧ t.commit` or `noCommit tok`.
 - **Bounds, by CounterClock's receipt mechanism** (`wp_go_step_receipt'`, `receipt_add_one_lt`).
   - `DistCrashAdequacy` gives both machines `lo ≤ receiptBound GF ≤ bound`, with `bound = etcdapiStepBound = 2^63`.
@@ -529,12 +530,12 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   `add` reaches three resolutions (`Lock`, `append`, `Unlock`), not eight, and nothing needs `|ops| < 2^60`
   (only `c < 2^63`, for the clock).
 
-- **Four blockers found at the proof stage** (H15, 2026-12-06; each awaits the reviewer, nothing
-  changed): (1) `roundTrip` is unprovable over `recv.spec`: its failure post says nothing of `dv.b'`
+- **Four blockers found at the proof stage** (H15, 2026-12-06; OK'd by coordinator-E, #88 7452361133,
+  applied by H17, ledger entry of 2026-12-06): (1) `roundTrip` is unprovable over `recv.spec`: its failure post says nothing of `dv.b'`
   (the code returns `dec{}`), while `roundTrip`'s failure post needs `a.b' ↦* []`; fix: `recv`'s `ok =
   false` case gives `dv.b' ↦* []`. (2) `roundWitness.law` is false: `RoundFacts` relates an event-less
   known record's (a defragmentation's) call and return not at all (two such records at call 10, return
-  1 are not linearizable); fix: `r.call ≤ r.ret` in `recOut`'s and `rec_known`'s defrag case. (3) A
+  1 are not linearizable); fix: `r.call < r.ret` in `recOut`'s and `rec_known`'s defrag case. (3) A
   known record's `ret ≠ neverN` (`recOut`) does not follow from `history.now`'s post (`t = 2^63-1` is
   allowed); fix: drop it from `recOut` and `rec_known` (the witness never uses it). (4) `WellFormed` has
   no spec, which `Check` needs.
