@@ -75,10 +75,9 @@ the clock assumption alone (no synchrony). No fork fix yet; the proof needs one 
 
 ## Fix
 
-Not written. Candidates: a revocation carries the term in which its proposer passed the
-leadership check, and is applied only if its entry was appended in that term (a forwarded proposal
-gets the new leader's term, so it is ignored); or expiry revocations are never forwarded
-(etcd-io/etcd#16285, etcd-io/raft#73).
+Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix/2026-12-06` of upamanyus/etcd, `ddf6873d5b3a3147f57c41d335b9a6c0fe0dbea8` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`). With it the three reproductions pass in every run (5 or 6 runs each), and the lease unit, integration and e2e tests pass. No wire format change.
+
+The fix: an expiry revocation is proposed by `Node.Step` with the raft term of the lessor's last promotion (`proposeInTerm`, `revokeExpiredLease` in `server/etcdserver/server.go`). Raft appends it only while this member is still the leader of that term: it ignores a proposal of a lower term, and a follower or candidate of that term, as after a CheckQuorum step-down, knows no leader of it and drops the proposal instead of forwarding it. So a revocation decided by a stale leader is dropped, and one that commits does so before the next leader's first entry, hence before that leader's `Promote` and before any renewal it acknowledges (ordered through the raft log). `lessor.Renew` also re-checks expiry under the lessor's lock, so a lease that the revoke loop saw expired is not renewed after it in the same term. This is #16285's and etcd-io/raft#73's direction (no forwarding of expiry revokes), done per proposal with the existing `Step` API. The wire alternative, a term field in `LeaseRevokeRequest` checked against the entry's term at apply, needs a proto change.
 
 ## Notes
 

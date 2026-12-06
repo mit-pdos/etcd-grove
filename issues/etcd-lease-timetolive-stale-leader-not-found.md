@@ -63,9 +63,9 @@ breaks that check under the clock assumption alone. No fork fix yet; the proof n
 
 ## Fix
 
-Not written. Candidate: the leader path (and the peer handler's lookup) confirms leadership with a
-linearizable read (`LinearizableReadNotify`) before looking the lease up, and checks `Demoted()`
-before both arms.
+Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix/2026-12-06` of upamanyus/etcd, `ddf6873d5b3a3147f57c41d335b9a6c0fe0dbea8` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`). With it the three reproductions pass in every run (5 or 6 runs each), and the lease unit, integration and e2e tests pass. No wire format change.
+
+The fix: `TimeToLive`, local and forwarded (the peer handler now calls the server's `leaseTimeToLiveAsLeader`), is answered only after a linearizable read started after the request confirms this member's leadership of the term of its lessor's promotion, with every entry up to the read index applied (`confirmLeadership`); otherwise it fails with `ErrLeaderChanged`, which clients retry. A deposed leader cannot get the confirmation. This also covers the new-leader variant in the Notes: raft defers a new leader's ReadIndex until its term's first entry commits, and etcd waits for that index to be applied. Cost: one batched ReadIndex round per request.
 
 ## Notes
 

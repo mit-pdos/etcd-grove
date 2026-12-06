@@ -71,11 +71,11 @@ that check under the clock assumption alone (no synchrony). No fork fix yet; the
 
 ## Fix
 
-Not written. Candidates: the peer handler confirms leadership as `LeaseRenew` does, which closes
-this stall (the stalled raft loop does not tick, so the check falls back to a linearizable read
-that fails), though not a member paused as a whole (the first tick after it resumes passes
-`isActive`); renewals that commit through raft (etcd-io/etcd#14094); or a renewal acknowledged
-only after a quorum read that starts after the lessor's refresh.
+Candidate fix in the etcd-grove fork, not upstream: branch `lease-fix/2026-12-06` of upamanyus/etcd, `ddf6873d5b3a3147f57c41d335b9a6c0fe0dbea8` on the fork pin `a86c6b48653c1cf564f9a9fd4d58735bbbc34494` (one change for the three stale-leader lease windows: `etcd-lease-revoke-stale-leader.md`, `etcd-lease-renew-stale-leader.md`, `etcd-lease-timetolive-stale-leader-not-found.md`). With it the three reproductions pass in every run (5 or 6 runs each), and the lease unit, integration and e2e tests pass. No wire format change.
+
+The fix: renewals, local and forwarded (the peer handler now calls the server's `leaseRenewAsLeader`), are acknowledged only once a linearizable read started after the lessor's refresh confirms this member's leadership of the term of its lessor's promotion (`confirmLeadership`): a quorum acknowledged a heartbeat of that term sent after the refresh, so every later leader is elected after it and its `Promote` extends the lease past it (ordered through the heartbeat and vote quorums). Cost: one batched ReadIndex round per renewal. A "not found" is answered only after such a confirmation, so a lease granted before the request is found.
+
+Alternative, ordered through the raft log (not implemented): a renewal proposes, by `proposeInTerm`, the `LeaseCheckpoint{ID, Remaining_TTL: 0}` entry that `Renew` already proposes when clearing a checkpoint, waits for it to apply, then refreshes and acknowledges; an entry of the lessor's term that commits does so before the next leader's first entry, so before its `Promote` (#14094's direction). No wire change, but a quorum WAL write per renewal, and log, WAL and snapshot growth with the keep-alive rate.
 
 ## Notes
 
