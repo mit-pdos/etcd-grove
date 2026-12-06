@@ -194,9 +194,33 @@ checks while the compactor compacts.
 
 ## 4. Axiom reach, with polarity
 
-(From the nomention scan at `48fde23594`, the cmp-reading names `KVNames.cmp AEnv.cmp acModesOk
-plainEntryM plainEntryOn cmpEntryOk kvCpOk v3compactor.bootCfg srvKVInvsOn compactPropOk kvCmpPermit`
-added to every collection: PENDING.)
+The nomention scan at `48fde23594`: `nomention` lines for `KVNames.cmp AEnv.cmp acModesOk plainEntryM
+plainEntryOn cmpEntryOk kvCpOk v3compactor.bootCfg srvKVInvsOn compactPropOk kvCmpPermit` added to a copy of
+every collection, `etc/tcb-report.py --check` (definitions unfolded as for the opaques): 189 (axiom, name)
+pairs over **24 axioms**, exactly the nomode plan's 32 (`notes/nomode-n3.md:76`) less the six `view.*` and
+`NewServer_dist`/`PeerServe_dist` (theorems now):
+`EtcdServer.{leaseTimeToLive,monitorClusterVersions,monitorStorageVersion,rangeStream}.wp_proof`,
+`etcd_noRefusal`, `etcd_dist.{Serve_dist,NewPeerHandler_dist,RequestProgress_dist,Watch_dist}.wp_proof`, and the
+15 `etcd_dist.authd.*_dist.wp_proof`.
+
+| Name | Axioms reaching it | Edit | Polarity |
+|---|---|---|---|
+| `v3compactor.bootCfg` (T5) | none | argument dropped | — (no trusted text) |
+| `acModesOk` | none | deleted | — |
+| `plainEntryM`, `plainEntryOn`, `cmpEntryOk`, `compactPropOk` (T6) | 24, 23, 24, 24 | gates open (inside `kvInv`/`kvInvOn`, under `inv`) | the invariant admits more logs: what it was at `cmp = true`. ax32 (the nomode-n3 lead's review of all 32 at `cmp = true`, 7421347316's condition): all still true, no premise needed. After T6 "at `cmp = true`" is "always": **that review is T6's reach check** |
+| `kvCpOk`, `kvCmpPermit` | 21 | `cmp = false → c = -1` dropped | the floor is known less (off mode: what it was at `cmp = true`, covered by ax32; on mode: below) |
+| `KVNames.cmp`, `AEnv.cmp` | 24 | read by the above; the field itself goes in B′ | B′ is a rename with no reads left (claim-the-same) |
+| `srvKVInvsOn` | 4: `leaseTimeToLive`, `rangeStream`, `Serve_dist`, `NewPeerHandler_dist` | `γr.kv.cmp = false` dropped | **in the precondition** (`isServerReadM E.authOn`, through `srvKVInvsM true`, `ServerOnDefs.lean:278`): weaker, so the axiom **claims more**. **Not covered by ax32**: before B, `srvKVInvsOn` at `cmp = true` was unsatisfiable, so a review "at `cmp = true`" of its auth-on branch was vacuous |
+
+**What needs a fresh review**: the four axioms above, with auth on over a store that compacts (the
+auto-compactor's entries applied under auth, `x.crev` any revision the floor allows). On reading:
+`rangeStream`'s post already allows mvcc's `ErrCompacted` in both modes (`Spec/…/EtcdServer__rangeStream.lean:43`),
+as off mode needs; `leaseTimeToLive` reads no KV revision; `Serve_dist` and `NewPeerHandler_dist` claim per
+request what the off-mode clauses claim with compaction (the gRPC server's Range/Txn/Watch with
+`ErrCompacted`, the peer handler's snapshot send at the image's revision, `crevOf γk A` already in
+`dbImageOn`). I expect all four to hold unchanged; the review is the `axiom` skill's attempt to
+exhibit a panicking program, on each, at auth on with a compactor. No axiom's own text changes in B
+(T6's definitions only; T8 edits proved specs; T7 is Go).
 
 ## 5. Size
 
