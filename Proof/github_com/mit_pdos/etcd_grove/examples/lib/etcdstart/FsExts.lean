@@ -36,6 +36,7 @@ public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.W1
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Codec
 public import GooseLang.Ext.Fs.EnvAssumption
+public import GooseLang.Ext.Fs.Stall
 
 @[expose] public section
 
@@ -133,23 +134,33 @@ abbrev etcdEnvAssumption [GooseExts] [GooseSemantics] [GoGlobalContext] [ElemExt
     Robustness.Assumption :=
   Fs.EnvAssumption (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
-/-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
-2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no assumption). -/
-@[reducible] def etcdFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ etcdCQ
+/-- **The file extension's semantics the proofs are over** (a proof device, `etcdstart/EnvTransfer.lean`;
+2026-12-06, `notes/wal-hdl-room.md` step 2): its steps restricted by all of `etcdEnvAssumption`'s conditions
+on steps (`etcdSQ` and `NoFileMax allIo`), its crashes by `etcdCQ`, with the proof-only stall where they leave
+a call no step (`Fs.fsSemStall`, `GooseLang/Ext/Fs/Stall.lean`). Until then `Fs.fsSemWithS etcdSQ etcdCQ`
+(`etcdFsSem`; C★, 2026-11-29, the crashes; S3e the steps; before, the extension's own). -/
+@[reducible] def etcdFsSemStall : ExtSemantics Fs.fsExt :=
+  Fs.fsSemStall (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) etcdCQ
 
-/-- Their semantics: the request ids' issue record's, and the file extension's under `etcdSQ`
-(`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no assumption on the
-environment). -/
-@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, ⟨⟩)⟩
+/-- Their semantics: the request ids' issue record's, and the file extension's `etcdFsSemStall`. -/
+@[reducible] def etcdFsExtsStall : GooseSemantics := ⟨(idIssue_semantics, etcdFsSemStall, reflect_semantics, ⟨⟩)⟩
 
-/-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps). -/
-theorem etcdFsSemOk : letI := etcdFsSem; Fs.FsSemOk :=
-  Fs.fsSemWithS_ok etcdSQ etcdCQ (Fs.noIoErr_noMapLockErr_keeps allIo allIo)
+/-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps, `NoFileMax` constrains only
+the calls that may stall). -/
+theorem etcdFsSemOk : letI := etcdFsSemStall; Fs.FsSemOk :=
+  Fs.fsSemStall_ok _ etcdCQ
+    (Fs.stepKeepsNS_noFileMax etcdSQ allIo (Fs.noIoErr_noMapLockErr_keeps allIo allIo))
+
+/-- Every step of the restricted semantics satisfies `etcdSQ` or is a stall. -/
+theorem etcdFsSQSat : Fs.FsStepSat etcdSQ (S := etcdFsSemStall) :=
+  letI := etcdFsSemStall
+  haveI : Fs.FsStepSat (Fs.StepAssumption.and etcdSQ (Fs.NoFileMax allIo)) := Fs.fsSemStall_sat _ etcdCQ
+  Fs.fsStepSat_and_left etcdSQ (Fs.NoFileMax allIo)
 
 /-- The restricted semantics' file system does not fail (`backend.FsNoErrAll`, at `allIo`). -/
-theorem etcdFsNoErr : letI := etcdFsSem; backend.FsNoErrAll := by
-  letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
+theorem etcdFsNoErr : letI := etcdFsSemStall; backend.FsNoErrAll := by
+  letI := etcdFsSemStall
+  haveI : Fs.FsStepSat etcdSQ := etcdFsSQSat
   exact ⟨⟨allIo, fun _ _ => trivial, fun _ => trivial,
     Fs.fsStepSat_and_left (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo),
     Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)⟩⟩
@@ -176,7 +187,7 @@ set_option linter.defProp false in
   letI := etcdFsExtsReal; letI := etcdFsExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
-attribute [local instance] etcdFsExtsSemantics etcdFsExtsInterp etcdFsSem
+attribute [local instance] etcdFsExtsStall etcdFsExtsInterp etcdFsSemStall
 
 /-- The programs have the issue record (by computation; a local instance of a closed theorem). -/
 theorem etcdFsExts_hasIdIssue : HasExt idIssueExt where
@@ -186,7 +197,7 @@ theorem etcdFsExts_hasIdIssue : HasExt idIssueExt where
 
 /-- The programs have the Linux file extension (by computation; a local instance of a closed
 theorem). -/
-theorem etcdFsExts_hasFs : letI := etcdFsSem; HasExt Fs.fsExt where
+theorem etcdFsExts_hasFs : letI := etcdFsSemStall; HasExt Fs.fsExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl
@@ -200,16 +211,16 @@ theorem etcdFsExts_hasReflect : HasExt reflectExt where
 
 /-- Every step of the restricted semantics has no I/O error (`etcdSQ`'s first half: what the WAL's
 no-error specs use). -/
-theorem etcdFsExts_sat : Fs.FsStepSat (Fs.NoIoErr allIo) (S := etcdFsSem) :=
-  letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
+theorem etcdFsExts_sat : Fs.FsStepSat (Fs.NoIoErr allIo) (S := etcdFsSemStall) :=
+  letI := etcdFsSemStall
+  haveI : Fs.FsStepSat etcdSQ := etcdFsSQSat
   Fs.fsStepSat_and_left (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
 /-- Every step of the restricted semantics has no lock or mapping error (`etcdSQ`'s second half: what the
 WAL's area carries for `cut`'s lock, `WalA.satL`; wal-fsfix2). -/
-theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSem) :=
-  letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
+theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSemStall) :=
+  letI := etcdFsSemStall
+  haveI : Fs.FsStepSat etcdSQ := etcdFsSQSat
   Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
 attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect

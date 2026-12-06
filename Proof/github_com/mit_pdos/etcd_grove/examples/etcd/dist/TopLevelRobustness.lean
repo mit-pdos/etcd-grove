@@ -40,8 +40,8 @@ open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Robustness go_etcd_io.raft.v3
 open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- **`EtcdBootNC` at the well-formed deployments of a class `P`**: the same start update and boot WPs,
 with `P d` one more hypothesis. -/

@@ -78,6 +78,16 @@ def StepKeepsNS (SQ : StepAssumption) : Prop :=
     FsStep o v h st () e' h' st' () →
       ∃ e'' h'' st'', FsStep o v h st () e'' h'' st'' () ∧ SQ o v st e'' st''
 
+/-- **`SQ ∧ NoFileMax S` keeps every call's step but a `StallOp`'s** when `SQ` keeps every call's step:
+`NoFileMax` constrains only `StallOp`s (the etcd deployments' `etcdSQ ∧ NoFileMax allIo`). -/
+theorem stepKeepsNS_noFileMax (SQ : StepAssumption) (S : IoSet) (hk : StepKeeps SQ) :
+    StepKeepsNS (StepAssumption.and SQ (NoFileMax S)) := by
+  intro _ _ o v h st e' h' st' ho huniq hs
+  obtain ⟨e'', h'', st'', hs'', hq⟩ := hk o v h st e' h' st' huniq hs
+  refine ⟨e'', h'', st'', hs'', hq, ?_⟩
+  intro _ t c _ _
+  exact ⟨fun hpw => (ho (Or.inl hpw)).elim, fun hr => (ho (Or.inr hr)).elim⟩
+
 /-- **The program logic holds of `fsSemStall SQ Q`** when `SQ` keeps every call's step but a
 `StallOp`'s: a step of it is an `FsStep` or a stall (`FsSelfStep`), and where `FsStep` has a step it
 has one, the stall when no step satisfies `SQ`. -/

@@ -74,8 +74,8 @@ end lessorAlloc
 
 section crash
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 open BootGoD in
 /-- (P4-34) **The deployment's facts `bootstrap.specCrashContract` takes** (with `BootGoD.go`'s), at the cluster's peers `distPs d`, its
@@ -130,7 +130,7 @@ set_option maxHeartbeats 6400000 in
 /-- **P4: member `i`'s machine's crash boot** (proved P4-34; design §4.1-4.3; restated P4-3, 2026-12-02, per
 `notes/etcd-crash-t7.md` § "P4-2"): at `EtcdBootC`'s premises, for a deployment of the first class (auth off, lease
 mode `.none`, no compaction mode), member `i`'s boot program `serverProg d i` is safe in every generation
-(`Net.CrashBootWpGT` at `etcdFsSem`'s crash premise `etcdCQ`, the issue record's crash rest, the thread bound
+(`Net.CrashBootWpGT` at `etcdFsSemStall`'s crash premise `etcdCQ`, the issue record's crash rest, the thread bound
 `etcdThreads`, every receipt bound up to `etcdSteps`) from `memberPcD`. The keeps: T10's open and closed backend keeps
 `KeepB`, `KeepBc` (binders), the server's keep slot's backend keeps at the member `memberKbOf`/`memberKbcOf`, and the
 first generation's keep fixed, `memberKeepFOf` (the slot's `.first` phases), so that nothing here trivializes over a

@@ -42,8 +42,8 @@ namespace etcd_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 /-- Every machine of a deployment starts with its files as on disk. -/
 theorem machines_fsInit [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment} {σs σc σn : List state} {m : Expr × state}
@@ -106,7 +106,7 @@ distinct by `WellFormed`), on a malformed one at none; each machine's `FsInit` f
 theorem etcd_safe_nocrash_of_boot (HS : EtcdBootNC) (HB : EtcdBootNCBad) :
     etcd_robust_nocrash.spec := by
   intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl
@@ -144,7 +144,7 @@ the issue record (`etcdNetExtsCrashInterpD4b`), at the thread bound `etcdThreads
 up to `etcdSteps`, the start update from the deployment's addresses unset to
 - for each member `i`, a precondition `Pc i` of its generations (D6's `memberPc C cfg id`, at the names
   `C` the update allocates: chosen inside the update, since it names them), with its boot program safe in
-  every generation (`Net.CrashBootWpGT` at `etcdFsSem`'s crash premise `etcdCQ`, bbolt's `BoltCrashDb` and the WAL's `W1`, and the
+  every generation (`Net.CrashBootWpGT` at `etcdFsSemStall`'s crash premise `etcdCQ`, bbolt's `BoltCrashDb` and the WAL's `W1`, and the
   issue record's crash rest `idIssueCrashStart`) and its first generation's `Pc i L` from the file start
   resources and the empty package state, and
 - for each stable machine `j` (orchestrators, then client machines), a share `Ps j` with its boot
@@ -207,7 +207,7 @@ machines do not; on a well-formed deployment at its addresses, on a malformed on
 machine's `FsInit` from `ServerStart`/`ClientStart`. -/
 theorem etcd_safe_of_boot (HS : EtcdBootC) (HB : EtcdBootCBad) : etcd_robust.spec := by
   intro _ _ _ _ _ d boot Hbf Henv Hexp σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   have Hfs : ∀ m, m ∈ servers d σs ++ (clients d σc ++ nodeMachines d σn) →
       Fs.FsInit (extLocal Fs.fsExt m.2.world) := fun m hm =>
     machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 (by simpa [machines, List.append_assoc] using hm)

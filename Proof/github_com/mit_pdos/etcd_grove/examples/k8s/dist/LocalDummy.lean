@@ -16,7 +16,7 @@ namespace k8s_dist
 
 open Iris Iris.BI Iris.ProgramLogic Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp
 
 /-- A local ghost state of `etcdDistGF` over `etcdNetExts` (see the file header). -/
 @[instance_reducible] def localDummy [lctx : GoLocalContext] : GooseLocalGS etcd_dist.etcdDistGF where
