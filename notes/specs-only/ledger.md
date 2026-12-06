@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: pending)
+## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: s13k3, nothing false, D1 open)
 
 - **Spec.** `KVWl`, `TxnOp.inW`/`TxnOps.inW`, `KVOp.inW` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVWorkload.lean`,
   defs: the workload shape the specs' `⌜KVOp.inWO wl op⌝` premises are written in), and the delete chain:
@@ -75,7 +75,18 @@ One entry per defect, newest first, in this format:
   `wl` (`kvRegsAtW`, `etcdKvSvcW`, `etcdKVAtW`) promises callers less for `DeleteRange` (the trusted `Serve_dist` texts,
   which serve `etcdSvcW … wl`, claim less: their reach changes, not their text).
 - **Decision.** Decided: coordinator-E #81 7457093368 (the text), 7457510385 (option (1), the DeleteRange premise),
-  7457542032 (the full delete `…Wl` scope). Non-author check: pending.
+  7457542032 (the full delete `…Wl` scope). Non-author check (helper s13k3, 2026-12-06, at `d16048bd8d`): nothing
+  false. Every axiom naming a changed definition does so in a premise, in a served table (a stronger entry claims less:
+  `Serve_dist`), or at `none` (`Watch_dist`, `RequestProgress_dist`; the 15 `authd.*` take `auth = true`, so `none`);
+  the EtcdServer monitors, `rangeStream`, `leaseTimeToLive`, `etcd_noRefusal`/`etcd_noOtherRefusal`, `NewPeerHandler_dist`
+  and the promote handler only through `isServerReqM` in a premise. Against Go: one watch event per change of a
+  request's write txn (a put 1, a delete 1 per key found, one txn branch), so `writes` bounds a revision's events;
+  `oneKey` is Go's single-key path (`end == nil`; `"\x00"` is from-key, counted as a range); a revocation deletes
+  only store keys. The 12 changed linked theorems and `Serve_dist.kvNR.law` change only in the DeleteRange slot, in the
+  put's form; no statement is vacuous at `some w`. **Open (D1), for the Watch step:** the plain put's arm has no
+  `KVOp.writes ≤ writesMax` (no `1 ≤ writesMax`), so at `writesMax = 0` a put is within the shape yet writes one
+  key-value; harmless now (only a later Watch proof could fail), and the Watch step adds `1 ≤ w.writesMax` to the put
+  arm (with its own ledger entry) or bounds by `max 1 writesMax`.
 
 ## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
 
