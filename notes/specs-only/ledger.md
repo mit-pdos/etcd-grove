@@ -19121,3 +19121,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`kvRegs_put` derives the plain one).
 - **Decision.** The approved S1 plan's P4/T2 (kvscw lead's brief to srv9). The Check premise change departs from the
   brief's "keep it plain" (impossible, above): for the lead.
+
+## 2026-12-06 — T3 in process: `etcdTxnSpecV` at the approved text, the members' `Txn` registered in the E form (#84 kvscw P4, helper srv10)
+
+- **Trusted (approved T3, post-s1.md):** `client.etcdTxnSpecV` is T3's text verbatim (a `match txnRefusal t`: the
+  refused case `(□ ∀ d, ⌜d ∉ kvRefusalDescs⌝ → Ψe d) ∗ Ψe e.desc`; otherwise `⌜txnNestOk t ∧ txnDepthOk t ∧
+  (txn.txnReadonly t = true → txnModelIn t)⌝`, `txnUpdKV`, the reply and refusal alternatives); `txnStOkV` gains
+  `¬ txnRefusedAt t σ` as the last conjunct of its ⌜…⌝. `txnUpdKV` unchanged (its writing disjunct keeps
+  `txn.txnPlain t`; P5 not done).
+- **Spec** (proved): `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/Check.lean`, premise
+  `isGrpcRpc ep go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpec E γr γr cid mid)` →
+  `isGrpcRpcMd ep go!"/etcdserverpb.KV/Txn" (EtcdGrove.client.etcdTxnSpecE E γr γr cid mid)` (as its `Put` and `Range`
+  premises; same reason: its proof builds `kvRegsAt`).
+- **Proof tree:** `etcdTxnSpecEW`/`etcdTxnSpecE` (`KVService.lean`, `etcdTxnSpecMW false`'s arms without auth: the
+  writing disjunct `txnPlain t ∧ txnNestOk t` at `kvOpAu1`), `etcdTxnSpec_E`, `etcdTxnSpecE_M` (`KVServiceOn`),
+  `etcdTxnSpecV_E` (replaces `etcdTxnSpecV_plain`), `txnAns_stV` (from `kvs_txn_applied_paths`: `backendStep`'s applied
+  arm gives `PathsIgnOk`; a read-only transaction is never `txnRefusedAt`), `kvRegs_txnE`, `txnStOk_V` removed;
+  `txnNestOk_of_plain` moved unchanged from `KVServiceOn` to `KVService` (for `etcdTxnSpec_E`), with a new
+  `txnDepthOk_of_plain` (a plain transaction is nested three levels) for `txnPre_V` (statement unchanged: the client's
+  builder's plain transactions meet the view's none-arm; the refused arm is trivial at the default `Ψe`).
+  `kvRegsAt`, `etcdstart.etcdKVAt`, `cluster3`'s registrations and `client.etcd_kv_served*`'s posts hold `Txn` as
+  `isGrpcRpcMd … etcdTxnSpecE` (`kvRegs_txn` derives the plain one).
+- **Left:** `Serve_dist.kvNR.law` (unlinked hypothesis) states the T3 entry at any budget `n`; it needs the
+  `memberUpL`/`memberUpLK` budget conjunct (post-budget.md, trusted, pending) and the premise
+  `sint.Z n = (client.etcdMaxTxnOps : Int) →`.
+- **Decision.** The approved S1 plan's P4/T3 (kvscw lead's brief to srv10).

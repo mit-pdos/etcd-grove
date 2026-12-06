@@ -171,38 +171,7 @@ def etcdRangeSpecOn (T : IProp GF) (E : apply.AEnv GF) (γr : ReadNames) (cid mi
 -- `TxnRefusal.lean`, the view spec's vocabulary.
 
 
-/-- **A transaction of plain operations within the model has the nested shape** (L8). This is the
-one place a writing transaction's caller still meets `txnModelIn`: the source of `OpsNoCut` for a
-plain transaction. -/
-theorem txnNestOk_of_plain (t : TxnModel) (hp : TxnModel.plain t) (hin : txnModelIn t) :
-    txnNestOk t := by
-  have hnc : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) →
-      (∀ o : OpFull, TxnOp.get o ∈ ops → ¬ txn.cutEarly o) → txn.OpsNoCut ops := by
-    intro ops hp hc
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      refine ⟨?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))
-        (fun o h => hc o (List.mem_cons_of_mem _ h))⟩
-      cases op with
-      | get o => exact hc o List.mem_cons_self
-      | txn _ _ _ => exact (hp _ List.mem_cons_self).elim
-      | _ => trivial
-  have hss : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) → txnSibSafeL ops := by
-    intro ops hp
-    induction ops with
-    | nil => trivial
-    | cons op ops ih =>
-      have h0 := hp op List.mem_cons_self
-      refine ⟨fun v _ => ?_, ?_, ih (fun op' h => hp op' (List.mem_cons_of_mem _ h))⟩
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
-      · cases op with
-        | txn _ _ _ => exact h0.elim
-        | _ => trivial
-  exact ⟨hnc _ hp.1 (fun o h => (hin o (List.mem_append_left _ h)).2),
-    hnc _ hp.2 (fun o h => (hin o (List.mem_append_right _ h)).2), hss _ hp.1, hss _ hp.2⟩
+-- (kvscw T3, #84) `txnNestOk_of_plain` moved to `KVService.lean` (the members' `etcdTxnSpec_E`).
 
 theorem opDelOps_nil_of_mem : ∀ (us : List TxnOp), opsDelOps us = [] → ∀ v ∈ us, opDelOps v = []
   | [], _, v, hv => by cases hv
@@ -929,6 +898,70 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
     iapply Hr
     ipureintro; trivial
   · iintro -; iapply HΨe
+
+/-- `etcdTxnSpecE`'s caller meets the spec over the mode with auth off (T3's arms; the auth gate
+`on = true` vacuous). -/
+theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecE (GF := GF) E ρ.rd γr cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecM false T E ρ γr cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecE etcdTxnSpecEW etcdTxnSpecM etcdTxnSpecMW
+  rw [show txnRefusalM false t = txnRefusal t from rfl]
+  cases hr : txnRefusal t with
+  | some e =>
+    simp only
+    iintro ⟨#HΨe, He⟩
+    imodintro
+    iframe He
+    iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  | none =>
+  simp only
+  iintro ⟨#HΨe, %Hin, %Q, Hd, %c, %F, #Hc, #HF, Hk⟩
+  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
+  ihave Hd : iprop(|==> ((⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+        (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
+        (⌜txn.txnReadonly t = false ∧
+            (txn.txnPlain t ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
+            txnNestOk t⌝ ∗
+          v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
+  · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
+    · imodintro; ileft; ipureintro; exact H
+    · imodintro; iright; ileft; isplitr
+      · ipureintro; exact H
+      iexact Ha
+    · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
+      imodintro; iright; iright; isplitr
+      · ipureintro; exact ⟨H.1, Or.inl H.2.1, H.2.2⟩
+      iexact Ha
+  imod Hd with Hd
+  imodintro
+  isplitr
+  · iintro !> %d %hd
+    iapply HΨe
+    ipureintro
+    rcases hd with hd | hd
+    · cases hd
+    · exact hd
+  isplitr
+  · ipureintro; exact Hin
+  iexists Q
+  iframe Hd
+  iexists c, F, 0
+  iframe Hc HF Hn
+  isplit
+  · iintro %m Hm Hr -
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; trivial
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 theorem etcdCompactSpecM_false (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :

@@ -2795,7 +2795,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
       |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
         [∗list] m ∈ ms, isGrpcRpcMd addr m.name m.spec := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp, #Hxs⟩
@@ -2815,7 +2815,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   ihave #H1' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdPutSpecE_M (srvTLSId s) E ρ cid mid) $$ H1
   ihave #H2' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdRangeSpecE_M (srvTLSId s) E γr cid mid) $$ H2
   ihave #H3' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdDeleteSpecM_false (srvTLSId s) E ρ cid mid) $$ H3
-  ihave #H4' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecM_false (srvTLSId s) E ρ γr cid mid) $$ H4
+  ihave #H4' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdTxnSpecE_M (srvTLSId s) E ρ γr cid mid) $$ H4
   ihave #H5' := isGrpcRpcMd_mono_upd _ _ _ _ (etcdCompactSpecM_false E ρ cid mid) $$ H5
   imodintro
   iframe Hle
@@ -2826,7 +2826,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   isplitl []
   · iapply (isGrpcRpc_md _ _ _).2; iexact H3'
   isplitl []
-  · iapply (isGrpcRpc_md _ _ _).2; iexact H4'
+  · iexact H4'
   iapply (isGrpcRpc_md _ _ _).2; iexact H5'
 
 /-- **etcd's server serves its KV methods** (the server side, `grpc_serve_rpcs`; unit P3b: as grpc
@@ -2861,7 +2861,7 @@ theorem etcd_kv_served [HasExt reflectExt] (addr : GoString) (p q s : Loc)
       |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, #Hl, #Hb, #Hrp⟩
   imod (etcd_kv_served_with addr p q s E ρ γr cid mid n il im iu regs sms [] hregs
@@ -3873,7 +3873,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
         ([∗list] m ∈ ms, isGrpcRpcMd addr m.name m.spec) ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗
@@ -3882,7 +3882,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
           isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
           isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-          isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+          isGrpcRpcMd a go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
           [∗list] m ∈ ms, isGrpcRpcMd a m.name m.spec) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hleft, #Hb, #Hrp, #Hxs, #Hsms⟩
@@ -3899,7 +3899,7 @@ theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : L
       isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
       isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
       isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-      isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+      isGrpcRpcMd a go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
       isGrpcRpc a go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
       [∗list] m ∈ ms, isGrpcRpcMd a m.name m.spec) $$ []
   · iintro !> %a #Ha
@@ -3955,7 +3955,7 @@ theorem etcd_kv_started [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗
         □ (∀ a, grpcServerAt a [il, im, iu] regs etcdTys sms ={⊤}=∗
@@ -3963,7 +3963,7 @@ theorem etcd_kv_started [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
           isGrpcRpcMd a go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
           isGrpcRpcMd a go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-          isGrpcRpc a go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+          isGrpcRpcMd a go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
           isGrpcRpc a go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid)) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hleft, #Hb, #Hrp, #Hsms⟩
   imod (etcd_kv_started_with addr gs q p s lis E ρ γr cid mid n il im iu ims is svcs regs sregs [] sms
@@ -4538,7 +4538,7 @@ theorem etcd_kv_lease_served [HasExt reflectExt] (addr : GoString) (p q lp ql s 
       |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (etcdCompactSpec E ρ.rd cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant"
           (etcdLeaseGrantSpecAny (EM := v3rpc.etcdModelOfServer E γr false)) ∗

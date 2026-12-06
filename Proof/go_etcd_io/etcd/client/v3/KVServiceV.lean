@@ -4,7 +4,7 @@
 
 The view specs (`etcdPutSpecV`, ...: heap-free, at the cluster's KV names `γk` alone, in the
 client's own terms) are `KVService.lean`'s, where the client's `isKv` registers them; with the
-conversions from the member's auth-off specs (`etcdPutSpecV_E`, ...). Here:
+conversions from the member's auth-off specs (`etcdPutSpecV_E`, `etcdTxnSpecV_E`, ...). Here:
 
 * **The messages' wire parts** (heap-free, `putReqWire`, ...; `pbPutRequest_wire`, ... at a machine's
   heap, `rfl`), as `grpcdriver/SvcG.lean`'s.
@@ -217,7 +217,7 @@ theorem etcdDeleteSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
   iexact Hm
 
 /-- **The view's `Txn` meets a member's auth-off spec over the mode** (after an update; through
-`etcdTxnSpecV_plain`): its write and read names one (`ρ.rd = γr`, as an auth-off server's), of the
+`etcdTxnSpecV_E`, `etcdTxnSpecE_M`): its write and read names one (`ρ.rd = γr`, as an auth-off server's), of the
 same KV. -/
 theorem etcdTxnSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (cid mid : w64) (γk : KVNames) (hρ : ρ.rd = γr) (hk : kvSame γr.kv γk)
@@ -227,8 +227,8 @@ theorem etcdTxnSpecV_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : R
   intro md t Φ Ψe
   subst hρ
   iintro H
-  imod (etcdTxnSpecV_plain E ρ.rd cid mid γk hk hrb md t Φ Ψe) $$ H with H
-  iapply (etcdTxnSpecM_false T E ρ ρ.rd cid mid md t Φ Ψe) $$ H
+  imod (etcdTxnSpecV_E E ρ.rd cid mid γk hk hrb md t Φ Ψe) $$ H with H
+  iapply (etcdTxnSpecE_M T E ρ ρ.rd cid mid md t Φ Ψe) $$ H
 
 /-- **The view's `Compact` meets a member's spec in the mode `on`**, which specifies `Compact` with
 auth off only (`etcdCompactSpecMW`'s `⌜on = false⌝`): at names of the same KV. -/
