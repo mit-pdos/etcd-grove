@@ -284,7 +284,7 @@ theorem EtcdServer.snapshot.wp_proof
     simp only [interface.mkOk]
     (try wp_auto)
     iunfold apply.applyTok at Htt
-    wp_apply (hCommitC E.γ 1 B (E.Pk B) iprop(True) iprop(True)) $$ [Htt Hmb]
+    wp_apply (hCommitC E.γ (1 : Qp).half B (E.Pk B) iprop(True) iprop(True)) $$ [Htt Hmb]
       as ⟨Htt, Hmb, -⟩
     · iframe #; iframe Htt Hmb
     ihave Htt : apply.applyTok (GF := GF) E $$ [Htt]

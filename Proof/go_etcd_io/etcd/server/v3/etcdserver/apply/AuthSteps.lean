@@ -223,15 +223,15 @@ theorem mPre_split (E : AEnv GF) (c : Chain) (a : GoInterface)
       (srvApi.wStQ E.γs E.stq log cr -∗ kvOwn E log) := by
   iintro H
   iunfold mPre at H
-  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases H with ⟨⟨%cr, Hw⟩, Hll, Hrd, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iexists cr, B
   iframe Hw Hres Hcs
   iintro Hw
   iunfold kvOwn
   isplitl [Hw]
   · iexists cr; iexact Hw
-  isplitl [Hbk Hhk Htie]
-  · iunfold kvBk; iexists B; iframe Hbk Hhk Htie
+  isplitl [Hbk Htk Hhk Htie]
+  · iunfold kvBk; iexists B; iframe Hbk Htk Hhk Htie
   iframe Hll Hrd
 
 /-- Every model error's variable is one of the auth package's facts. -/
