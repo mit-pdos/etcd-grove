@@ -117,7 +117,7 @@ theorem wp_Segment (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   rw [show (W64 2 ||| W64 64) = W64 66 from by decide]
-  wp_apply wp_openLog wp_CreateS R dir j hrj h hn (W32 384) $$ [Hos Hsi Hh] as %f %err Hr
+  wp_apply wp_openLog wp_CreateS R dir j hrj h hn (W32 384) (by decide) $$ [Hos Hsi Hh] as %f %err Hr
   · iframe; iframe #
   icases Hr with (⟨%fd, %i, %V', %hek, Hf, Ho, Hfd, Hm, Hh⟩ | ⟨%herr, %V', Hh⟩)
   rotate_left
@@ -538,7 +538,7 @@ theorem wp_Reread (wp_Close : os.File.Close.spec (GF := GF) (hG := hG))
   imod osPathS_root R dir j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
   wp_apply os.OpenFile.wp_fileS dir logB (W64 0) (W32 0) R j i lN (DFrac.own 1) dqn h qc
       (by rw [show W64 0 ||| W64 0x80000 = flRO from by decide]; exact flRO_ok) (by decide)
-      logB_ok lN_log hk $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨-, -, -, Hr⟩
+      (os.CreatePermOk_of_noCreat _ (by decide)) logB_ok lN_log hk $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨-, -, -, Hr⟩
   · iframe; iframe #
   icases Hr with (⟨%fd, %herr, Hf, Ho, Hfd⟩ | ⟨%herr, -⟩)
   rotate_left
@@ -705,7 +705,7 @@ theorem wp_Run (wp_CreateS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     icases Hh with ⟨Hperm, Hn⟩
     imod osPathS_root R dir j (DFrac.own 1) hrj CoPset.subseteq_top $$ Hsi with Hp
     wp_apply os.OpenFile.wp_fileS dir logB (W64 66) (W32 384) R j k lN (DFrac.own 1) (DFrac.own 1) V' 1
-        createL_flag.1 createL_flag.2.2 logB_ok lN_log hk1 $$ [Hp Hn Hperm]
+        createL_flag.1 createL_flag.2.2 (os.CreatePermOk_of_perm _ (by decide)) logB_ok lN_log hk1 $$ [Hp Hn Hperm]
       as %f %err ⟨-, Hn, Hperm, Hr⟩
     · iframe; iframe #
     icases Hr with (⟨%fd, %herr, Hf, Ho, Hfd⟩ | ⟨%herr, -⟩)

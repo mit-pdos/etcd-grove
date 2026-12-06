@@ -330,7 +330,7 @@ local macro "mkdirall_root_tail" : tactic => `(tactic| (
 fraction of the call permission: `nil` or an error (one `fmt` formats), nothing changes. -/
 theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots) (dq : DFrac)
     (qc : Qp) (hR : RootsOk R) (hm : (r, j0) ∈ R) (cs : List GoString) (J : Ino)
-    (hcs : ∀ c ∈ cs, NameOk c) :
+    (hcs : ∀ c ∈ cs, NameOk c) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osSpine j0 cs dq J ∗
         osCallPerm (callKey R r) qc }}
       (App (App (Val (@! os.MkdirAll)) (Val #(joinPath r cs))) (Val #perm))
@@ -475,7 +475,7 @@ theorem os.MkdirAll.wp_spineS (r : GoString) (j0 : Ino) (perm : w32) (R : Roots)
       ihave Hp := (os.osPathS_joinPath R r j0 _ dq j hR hm hcs').2 $$ Hs
       ihave Hperm := osCallPerm_congr _ (callKey_joinPath hR hm rcs.reverse).symm $$ Hperm
       wp_apply os.Mkdir.wp_takenS (joinPath r rcs.reverse) c perm R j (.only [c]) dq dq h qc hc
-        (by simp [NameSet.Mem]) (by rw [hJ]; rfl) $$ [Hp Hn Hperm] as %e ⟨Hp, Hn, Hperm, %he, #Hfe⟩
+        (by simp [NameSet.Mem]) (by rw [hJ]; rfl) hmo $$ [Hp Hn Hperm] as %e ⟨Hp, Hn, Hperm, %he, #Hfe⟩
       · iframe; iframe #
       cases e with
       | nil => exact absurd rfl he

@@ -94,7 +94,7 @@ abbrev os.OpenFile.specCreateS : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
-  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 → perm &&& W32 0o600 = W32 0o600 →
   NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osCrOwn j b h qo ∗
@@ -115,7 +115,7 @@ abbrev os.OpenFile.specCreateSnc : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (qo : Option Qp) (r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
-  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 →
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 0 → perm &&& W32 0o600 = W32 0o600 →
   NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osCrOwn j b h qo ∗

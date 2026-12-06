@@ -686,7 +686,7 @@ theorem wp_Boot (wp_OpenFileC : os.OpenFile.specCrash (GF := GF) (hG := hG))
     · exact .inr ⟨_, _, _, h⟩
   rw [show (W64 2 ||| W64 64) = W64 0x42 from by decide]
   try rw [show dir ++ go!"/log" = child dir logB from rfl]
-  wp_apply wp_OpenFileC dir logB _ logN R q γ Good s logB_ok hs' logN_disj logN_disjS
+  wp_apply wp_OpenFileC dir logB (W32 438) logN R q γ Good s logB_ok (by decide) hs' logN_disj logN_disjS
       (fun _ => crash_new) $$ [Hos Hsi Hperm Hinv Hown]
     as %f %err ⟨-, (⟨%fd, %i, %Herr, Hf, Hfd, Hown⟩ | ⟨%Herr, -⟩)⟩
   · iframe; iframe #

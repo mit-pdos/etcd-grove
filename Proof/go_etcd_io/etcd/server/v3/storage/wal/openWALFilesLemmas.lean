@@ -353,7 +353,7 @@ theorem walOpen_triple [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFrac
       (fun _ i' => i' = i) := by
   unfold fileutil.OpenTriple
   iintro %Φ ⟨#Hospkg, #Hinv, #Hsi, Hp, Hn, Hperm⟩ HΦ
-  wp_apply os.OpenFile.wp_fileS d b flag (W32 384) R j i N dq dqn h qc hfl htr hb hN hi
+  wp_apply os.OpenFile.wp_fileS d b flag (W32 384) R j i N dq dqn h qc hfl htr (os.CreatePermOk_of_perm _ (by decide)) hb hN hi
     $$ [Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ
@@ -388,7 +388,7 @@ theorem walOpen_tripleW [os.Assumptions] (R : Roots) (d b : GoString) (dq : DFra
       (fun _ i' => i' = i) := by
   unfold fileutil.OpenTriple
   iintro %Φ ⟨#Hospkg, #Hinv, #Hsi, Hp, Hn, Hperm⟩ HΦ
-  wp_apply os.OpenFile.wp_fileS d b flag (W32 384) R j i N dq dqn h qc hfl htr hb hN hi
+  wp_apply os.OpenFile.wp_fileS d b flag (W32 384) R j i N dq dqn h qc hfl htr (os.CreatePermOk_of_perm _ (by decide)) hb hN hi
     $$ [Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   iapply HΦ
