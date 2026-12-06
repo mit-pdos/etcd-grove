@@ -1,0 +1,281 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# etcdapi: the address protocol (2026-12-05, W2 of `notes/bbolt-etcdapi-proof.md`, §D)
+
+What crosses a connection to the server's address `d.Server`: one **conversation** per connection,
+the checker's requests and the server's answers alternating, each a frame (`WireDefs.lean`).
+
+**The conversation's names** (`ConvNames`, the slot's key): the operation's token `tok`; `reqs`, the
+requests written (a monotone list, the checker's authority: `convC`); `anss`, the answers written (a
+monotone list, the server's authority, handed over in the slot's deposit); `base`, the state a session's
+transaction started from (a one-element monotone list the server sets at its `Begin`: `baseIs`).
+
+**The hand-off** is a deposit slot of the net library (`GooseLang/Ext/Net/Slot.lean`), keyed by the
+conversation's names: after `dial`, the checker registers the connection (`depSlot_register`, with its
+`connFresh cn false`) and deposits `convDeposit k` (both events' tokens `lpR`/`lpC`, the answers'
+authority, the base's); the server, once it has read a whole first frame (`convReady`), claims it
+(`depSlot_claim`) and serves the conversation. A slot is per connection, so a server generation that
+claimed and crashed took the deposit with it: the conversation's outcome is unknown. The slot's
+outcome is not used (`Unit`, `True`): the answers come over the wire.
+
+**The protocols** (`reqP`, what the checker writes; `ansP`, what the server writes; `etcdapiAddr a`,
+both at the address): the bytes written are the frames of the conversation's requests (`reqsOk`: one
+transaction, view, shared view or defragmentation; or a session, `Begin` then operations then the end;
+every operation `opOk`; a commit request needs `askedCommit`), and of its answers (each `ansOk`, the
+row of its request in the note's §D table):
+
+| request | answer | `ansOk` |
+|---|---|---|
+| `txn w c ops`, `view ops`, `shared ops` | `Ans.txn code rs` | if a success (`code = cOK`, a result per operation, none `cErr`): `knownEv tok t rs` |
+| `begin w` | `Ans.code c` | if `cOK`: the base `B`, read by a durable read event of `tok` |
+| `op o` | `Ans.res r` | if `r.code ≠ cErr`: `r` is `o`'s result in the session's operations run from `B` |
+| `fin c` | `Ans.code code` | if `c`, the session writable and `code = cOK`: a durable commit of the session from `B` |
+| `defrag l` | `Ans.code _` | nothing |
+
+An answer of the wrong shape for its request is `False`: the server never writes one.
+
+**The checker's end** (`convC c k rs ans`): the connection `c` registered with `k`, its requests `rs`
+written and as many answers `ans` read (each with its `ansOk`), the read deadline's token; once a send
+or a receive fails, `convDead c` (enough to close it).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Ghost
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireDefs
+public import GooseLang.Ext.Net.Slot
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt_etcdapi
+
+open Iris Iris.BI Iris.ProofMode Net
+open bbolt (Data BktData BoltEnt bktEnts)
+
+/-! ## The pure protocol -/
+
+section pure
+variable [GooseExts]
+
+/-- The values `randomValue` makes are at most this long (`largeValue`, 4 pages). -/
+def maxVal : Nat := 16384
+
+/-- **An operation the checker sends** in a transaction writable (`w`) or not: a kind of the model's
+(`opGet` to `opDeleteBucket`); a write only in a writable transaction, a snapshot only in a read-only
+one; but for the whole-database reads, a non-empty bucket name and key; a put's value non-empty and
+at most `maxVal` bytes. -/
+def opOk (w : Bool) (o : EOp) : Prop :=
+  o.Kind'.toNat ≤ kDeleteBucket.toNat ∧
+  (w = false → writesA o.Kind' = false) ∧
+  (w = true → o.Kind' ≠ kSnapshot) ∧
+  (o.Kind' ≠ kHash ∧ o.Kind' ≠ kSnapshot → o.Bucket' ≠ [] ∧ o.Key' ≠ []) ∧
+  (o.Kind' = kPut → o.Val' ≠ [] ∧ o.Val'.length ≤ maxVal)
+
+/-- A session's requests after its `Begin(w)`: operations, then possibly its end, and nothing after. -/
+def sessOk (w : Bool) : List Req → Prop
+  | [] => True
+  | .op o :: rest => opOk w o ∧ sessOk w rest
+  | [.fin _] => True
+  | _ => False
+
+/-- **A connection's requests**: one transaction, view, shared view or defragmentation, or a session;
+every operation `opOk`. -/
+def reqsOk : List Req → Prop
+  | [] => True
+  | [.txn w _ ops] => ∀ o ∈ ops, opOk w o
+  | [.view ops] => ∀ o ∈ ops, opOk false o
+  | [.shared ops] => ∀ o ∈ ops, opOk false o
+  | [.defrag _] => True
+  | .begin w :: rest => sessOk w rest
+  | _ => False
+
+/-- The requests `rs` ask to commit: a writable transaction that commits, or a writable session's end
+that commits. -/
+def asksCommit (rs : List Req) : Prop :=
+  (∃ ops, rs.head? = some (.txn true true ops)) ∨ (rs.head? = some (.begin true) ∧ Req.fin true ∈ rs)
+
+/-- A session's flag (`Begin(w)`), if `rs` is a session. -/
+def sessW (rs : List Req) : Option Bool :=
+  match rs.head? with
+  | some (.begin w) => some w
+  | _ => none
+
+/-- A session's operations among `rs`, in order. -/
+def sessOps (rs : List Req) : List EOp :=
+  rs.filterMap fun r => match r with
+    | .op o => some o
+    | _ => none
+
+/-- An answer to a transaction of the operations `ops` is a success: `cOK`, a result per operation,
+none of them a failure of the environment. -/
+def txnGood (code : w8) (ops : List EOp) (rs : List ResA) : Prop :=
+  code = cOK ∧ rs.length = ops.length ∧ ∀ r ∈ rs, r.code ≠ cErr
+
+instance (code : w8) (ops : List EOp) (rs : List ResA) : Decidable (txnGood code ops rs) := by
+  unfold txnGood; infer_instance
+
+/-- A request as a tuple (for the countable instance). -/
+def Req.enc : Req → Nat × Bool × Bool × List EOp × Option EOp × w64
+  | .txn w c ops => (0, w, c, ops, none, 0)
+  | .view ops => (1, false, false, ops, none, 0)
+  | .shared ops => (2, false, false, ops, none, 0)
+  | .begin w => (3, w, false, [], none, 0)
+  | .op o => (4, false, false, [], some o, 0)
+  | .fin c => (5, false, c, [], none, 0)
+  | .defrag l => (6, false, false, [], none, l)
+
+instance Req.countable : Pos.Countable Req :=
+  .ofInjective (fun r => Pos.Countable.encode r.enc)
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> simp_all [Req.enc])
+
+end pure
+
+/-- An answer as a tuple (for the countable instance). -/
+def Ans.enc : Ans → Nat × w8 × List ResA × Option ResA
+  | .txn c rs => (0, c, rs, none)
+  | .code c => (1, c, [], none)
+  | .res r => (2, 0, [], some r)
+
+instance Ans.countable : Pos.Countable Ans :=
+  .ofInjective (fun a => Pos.Countable.encode a.enc)
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> simp_all [Ans.enc])
+
+/-- A conversation's names (the slot's key; see the file header). -/
+structure ConvNames where
+  tok : Tok
+  reqs : GName
+  anss : GName
+  base : GName
+deriving DecidableEq
+
+instance ConvNames.countable : Pos.Countable ConvNames :=
+  .ofInjective (fun k => Pos.Countable.encode (k.tok, k.reqs, k.anss, k.base))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      subst h1 h2 h3 h4; rfl)
+
+/-- The checker's bytes after which the server may claim the slot: a whole first frame. -/
+def convReady (W : List w8) : Prop := ∃ b, frame b <+: W
+
+/-! ## The protocols -/
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [package_sem' : net.Assumptions]
+variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
+
+/-- The session's base is `B` (persistent). -/
+def baseIs (k : ConvNames) (B : Data) : IProp GF := monoListIdxOwn k.base 0 B
+
+/-- A commit request carries its token's `askedCommit` (persistent). -/
+def commitAsked (k : ConvNames) (rs : List Req) : IProp GF :=
+  iprop(⌜asksCommit rs⌝ → askedCommit k.tok)
+
+/-- **The deposit** the checker hands the server: both events' tokens, the answers' and the base's
+authorities. -/
+def convDeposit (k : ConvNames) : IProp GF :=
+  iprop(lpR k.tok ∗ lpC k.tok ∗ monoListAuthOwn (A := Ans) k.anss 1 [] ∗
+    monoListAuthOwn (A := Data) k.base 1 [])
+
+/-- The connection `cn`'s slot `γs`, keyed `k`, with its invariant (persistent). -/
+def convSlot (cn : Nat) (γs : SlotNames) (k : ConvNames) : IProp GF :=
+  iprop(depSlotOf (Gg := hG.goose_globalGS) cn γs k ∗
+    depSlotInv (Gg := hG.goose_globalGS) cn γs convReady (convDeposit k) (fun (_ : Unit) => iprop(True)))
+
+/-- **What the checker writes on `cn`**: the frames of its conversation's requests. -/
+def reqP : Proto GF := fun cn W =>
+  iprop(∃ (γs : SlotNames) (k : ConvNames) (rs : List Req), convSlot cn γs k ∗
+    monoListLbOwn k.reqs rs ∗ ⌜W = frames (rs.map encReq) ∧ reqsOk rs⌝ ∗ commitAsked k rs)
+
+/-- The answer `a` to the `i`-th request `r` of `rs`, of the conversation `k` (the table of the file
+header). -/
+def ansFor (k : ConvNames) (rs : List Req) (i : Nat) : Req → Ans → IProp GF
+  | .txn w c ops, .txn code res =>
+    iprop(⌜txnGood code ops res⌝ → knownEv k.tok ⟨w, ops, c⟩ res)
+  | .view ops, .txn code res =>
+    iprop(⌜txnGood code ops res⌝ → knownEv k.tok ⟨false, ops, false⟩ res)
+  | .shared ops, .txn code res =>
+    iprop(⌜txnGood code ops res⌝ → knownEv k.tok ⟨false, ops, false⟩ res)
+  | .begin _, .code c =>
+    iprop(⌜c = cOK⌝ → ∃ (B : Data) (es : List Ev) (τ : Clk), baseIs k B ∗
+      evDur (es ++ [.read k.tok τ]) ∗ clkLb τ ∗ ⌜B = stEnd es⌝)
+  | .op _, .res x =>
+    iprop(⌜x.code ≠ cErr⌝ → ∃ (w : Bool) (B : Data), ⌜sessW rs = some w⌝ ∗ baseIs k B ∗
+      ⌜(runOpsA B w (sessOps (rs.take (i + 1)))).2.getLast? = some x⌝)
+  | .fin c, .code code =>
+    iprop(⌜c = true ∧ sessW rs = some true ∧ code = cOK⌝ → ∃ (B : Data) (es : List Ev) (τ : Clk),
+      baseIs k B ∗ evDur (es ++ [.commit k.tok ⟨true, sessOps (rs.take i), true⟩ τ]) ∗ clkLb τ ∗
+      ⌜stEnd es = B⌝)
+  | .defrag _, .code _ => iprop(True)
+  | _, _ => iprop(False)
+
+/-- **The `i`-th answer `a` of the conversation `k`** (persistent): it answers the `i`-th request. -/
+def ansOk (k : ConvNames) (i : Nat) (a : Ans) : IProp GF :=
+  iprop(∃ (rs : List Req) (r : Req), monoListLbOwn k.reqs rs ∗ ⌜rs[i]? = some r⌝ ∗
+    □ ansFor k rs i r a)
+
+/-- **What the server writes on `cn`**: the frames of its conversation's answers. -/
+def ansP : Proto GF := fun cn W =>
+  iprop(∃ (γs : SlotNames) (k : ConvNames) (ans : List Ans), depSlotOf (Gg := hG.goose_globalGS) cn γs k ∗
+    monoListLbOwn k.anss ans ∗ ⌜W = frames (ans.map encAns)⌝ ∗ [∗list] i ↦ a ∈ ans, ansOk k i a)
+
+/-- **The server's address `a` speaks the conversation protocol** (persistent), with the slots'
+invariant. -/
+def etcdapiAddr (a : GoString) : IProp GF :=
+  iprop(addrProto (Gg := hG.goose_globalGS) a reqP ansP ∗ depSlotsCtx (Gg := hG.goose_globalGS))
+
+/-- **The checker's end of a conversation** (see the file header): the connection `c`, registered
+with `k`, its requests `rs` written and each answered (`ans`, read). -/
+def convC (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List Ans) : IProp GF :=
+  iprop(∃ (cn : Nat) (a : GoString) (γs : SlotNames) (b : Bool),
+    net.isConn c cn false a ∗ convSlot cn γs k ∗ monoListAuthOwn k.reqs 1 rs ∗ ⌜reqsOk rs⌝ ∗
+    commitAsked k rs ∗
+    connEnd (Gg := hG.goose_globalGS) cn false reqP ansP (frames (rs.map encReq)) (frames (ans.map encAns)) ∗
+    rdlTok (Gg := hG.goose_globalGS) cn false b ∗ ⌜ans.length = rs.length⌝ ∗
+    monoListLbOwn k.anss ans ∗ [∗list] i ↦ x ∈ ans, ansOk k i x)
+
+/-- A connection the checker gave up on: enough to close it. -/
+def convDead (c : GoInterface) : IProp GF :=
+  iprop(∃ (cn : Nat) (a : GoString), net.isConn c cn false a ∗ connIs (Gg := hG.goose_globalGS) cn)
+
+/-- **A dialed connection**, before its registration: `dial`'s result. -/
+def dialed (c : GoInterface) (a : GoString) : IProp GF :=
+  iprop(∃ cn : Nat, net.isConn c cn false a ∗ connEnd (Gg := hG.goose_globalGS) cn false reqP ansP [] [] ∗
+    connFresh (Gg := hG.goose_globalGS) cn false ∗ rdlTok (Gg := hG.goose_globalGS) cn false false)
+
+instance baseIs_persistent k B : Persistent (baseIs (GF := GF) k B) := by
+  unfold baseIs; infer_instance
+instance commitAsked_persistent k rs : Persistent (commitAsked (GF := GF) k rs) := by
+  unfold commitAsked; infer_instance
+instance convSlot_persistent cn γs k : Persistent (convSlot (GF := GF) cn γs k) := by
+  unfold convSlot; infer_instance
+instance ansOk_persistent k i a : Persistent (ansOk (GF := GF) k i a) := by
+  unfold ansOk; infer_instance
+instance etcdapiAddr_persistent a : Persistent (etcdapiAddr (GF := GF) a) := by
+  unfold etcdapiAddr; infer_instance
+instance convDead_persistent c : Persistent (convDead (GF := GF) c) := by
+  unfold convDead; infer_instance
+
+end defs
+
+end bbolt_etcdapi
+end EtcdGrove
+end Perennial
