@@ -863,7 +863,7 @@ end lawsG
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
@@ -976,6 +976,7 @@ theorem cacheG_write (x : VIn cacheG) : kvB.isWrite x.1 = true := by
 
 /-! ### The writes -/
 
+variable [π : NetProtoGS] in
 /-- **A pending write's update with no result**: it takes effect (once: its token), firing the readers at
 the new revision. -/
 theorem pendH_fire (γkm : client.KMNames) (γ : PendHNames) (n : Nat) (x : VIn cacheG) :
@@ -1027,6 +1028,7 @@ theorem pendH_fire (γkm : client.KMNames) (γ : PendHNames) (n : Nat) (x : VIn 
   imodintro
   iapply ansFor_true
 
+variable [π : NetProtoGS] in
 /-- **The writer's choice** for `Do` (remote's `pend_choice` for a writer's input `x`, see the file header):
 from lintest's update (with a later credit), and the bytes `bs` `Do`'s prophecy says the answer will have,
 either the update committing it at the far side's one firing, which fires the readers at the new revision,
@@ -1582,7 +1584,7 @@ end slotsG
 
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
