@@ -741,18 +741,20 @@ def leafPgAt (v : View) (ipg : List w8) (pid : Nat) : Option (List w8) :=
   if pid = 0 then some ipg else v.pages !! pid
 
 /-- A leaf page's entries as (key, value) pairs. -/
-def pgEnts (pg : List w8) : List BoltEnt := (pageWs pg).map fun w => (w.key, w.value)
+def pgEnts (md : Bool) (pg : List w8) : List BoltEnt :=
+  (pageWs pg).map fun w => (w.key, bif md then [] else w.value)
 
 /-- **A stack's leaf page holds its bounds' entries** (U6y's F2, the stale-tolerant part): if the
 stack's leaf is a page reference, its page's entries are plain and are those of `es` within the
 path's bounds. A same-value `Put` materializes the leaf without changing `T`, which leaves the
 cursor's page stale; its entries are still these. The inline root page is well-formed (U6aa:
 `inlineGood`, what `keyValue` reads it by; a view page's is the view's). -/
-def sLeafOK (v : View) (ipg : List w8) (es : List BoltEnt) (pids : List Nat)
+def sLeafOK (md : Bool) (v : View) (ipg : List w8) (es : List BoltEnt) (pids : List Nat)
     (els : List elemRef) : Prop :=
   ∀ e pid, els.getLast? = some e → pids.getLast? = some pid → e.node' = null →
-    ∃ pg, leafPgAt v ipg pid = some pg ∧ (∀ w ∈ pageWs pg, ¬ isBktFlag w.flags) ∧
-      pgEnts pg = entsIn es (pathBnd v pids els) ∧ (pid = 0 → inlineGood pg)
+    ∃ pg, leafPgAt v ipg pid = some pg ∧
+      (∀ w ∈ pageWs pg, cond md (isBktFlag w.flags) (¬ isBktFlag w.flags)) ∧
+      pgEnts md pg = entsIn es (pathBnd v pids els) ∧ (pid = 0 → inlineGood pg)
 
 /-- The number of entries of a stack's leaf (over `es`). -/
 def leafCnt (v : View) (es : List BoltEnt) (pids : List Nat) (els : List elemRef) : Nat :=
@@ -760,9 +762,9 @@ def leafCnt (v : View) (es : List BoltEnt) (pids : List Nat) (els : List elemRef
 
 /-- **A writer's stack between moves** (`next`'s pre): a path from `rt` whose leaf page, if a page,
 holds its bounds' entries, its leaf index at most its leaf's count. -/
-def wStk (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
+def wStk (md : Bool) (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
     (ipg : List w8) (els : List elemRef) (pids : List Nat) : Prop :=
-  sPathR nl v b rt els pids ∧ sLeafOK v ipg es pids els ∧ leafIdx els ≤ leafCnt v es pids els
+  sPathR nl v b rt els pids ∧ sLeafOK md v ipg es pids els ∧ leafIdx els ≤ leafCnt v es pids els
 
 /-- Every branch index of the stack is its page's last. -/
 def sBrLast (v : View) (pids : List Nat) (els : List elemRef) : Prop :=
@@ -781,10 +783,10 @@ def wEndAt (v : View) (es : List BoltEnt) (pids : List Nat) (els : List elemRef)
 (`Bucket.Cursor`'s); at entry `i`, a path from the root `rt` whose leaf page holds its bounds'
 entries, either on an entry of its leaf at position `i`, or at the end (`wEndAt`) with `i` the last
 entry or past it (`Next` at the last entry stays at it, over trailing leaves `Delete` emptied). -/
-def wCurAt (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
+def wCurAt (md : Bool) (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
     (ipg : List w8) (els : List elemRef) : Option Nat → Prop
   | none => els = []
-  | some i => ∃ pids, sPathR nl v b rt els pids ∧ sLeafOK v ipg es pids els ∧
+  | some i => ∃ pids, sPathR nl v b rt els pids ∧ sLeafOK md v ipg es pids els ∧
       ((leafIdx els < leafCnt v es pids els ∧ i = stackPos v es pids els) ∨
        (wEndAt v es pids els ∧ (i = es.length ∨ i + 1 = es.length)))
 

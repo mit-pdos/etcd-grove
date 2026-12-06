@@ -288,7 +288,7 @@ def kvShares (d : Deployment) (boot : List LogEntry) (w : Workload) (ns : List G
   else if i = d.members.length then kvOrchPre (GF := etcdDistGF) (ρ := ρ) ns w.ops
   else match d.nodeList[i - (d.members.length + 1)]? with
     | some (_, c, a) =>
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c)
+      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)
     | none => iprop(True)
 
 theorem kvShares_member {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
@@ -304,7 +304,7 @@ theorem kvShares_orch {d : Deployment} {boot : List LogEntry} {w : Workload} {ns
 theorem kvShares_node {d : Deployment} {boot : List LogEntry} {w : Workload} {ns : List GoString}
     {ρ : RemoteGS} {k : Nat} {w' : Workload} {c : Nat} {a : GoString} (hk : d.nodeList[k]? = some (w', c, a)) :
     kvShares d boot w ns ρ (k + (d.members.length + 1)) =
-      kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c) := by
+      kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c) := by
   unfold kvShares
   rw [if_neg (show ¬ (k + (d.members.length + 1) < d.members.length) by omega),
     if_neg (show ¬ (k + (d.members.length + 1) = d.members.length) by omega),
@@ -334,7 +334,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
       exact List.eq_nil_of_length_eq_zero this
     subst hc0 hn0'
     simp only [Deployment.addrs, hn0, List.flatten_nil, List.append_nil]
-    imod (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, -, -, -, HMS⟩
+    imod (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2) $$ Hreg Hs with ⟨%Γ, %γc, -, -, -, HMS⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     imodintro
@@ -370,11 +370,11 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
     imod (kv_start_deployment (GF := etcdDistGF) d w ns hw1 hn1 Hd.addrs.1
         ⟨by unfold etcdSteps at hb; omega, hb1, hb2, hb3⟩ (membersShareKv (GF := etcdDistGF) d boot)
         (member_boot_dist_law (GF := etcdDistGF) d Hd boot Hbf hrb Hscope.2)) $$ Hreg Hs
-      with ⟨%Γ, %ρ, %Hauth, HMS, Ho, #Hmem, #Ha⟩
+      with ⟨%Γ, %γc, %ρ, %Hauth, HMS, Ho, #Hmem, #Ha⟩
     iunfold membersShareKv at HMS
     icases HMS with ⟨%c, -, HMS⟩
     have Hnodes : (iprop(□ membersAt (GF := etcdDistGF) (d.members.map Member.client) Γ ∗
-        □ [∗list] a ∈ ns, remoteAddr (kvR (GF := etcdDistGF) Γ.kv) a) : IProp etcdDistGF) ⊢
+        □ [∗list] a ∈ ns, remoteAddr (kvR (GF := etcdDistGF) kvAll Γ.kv γc) a) : IProp etcdDistGF) ⊢
         [∗list] k ↦ _x ∈ nodeMachines d σn, kvShares d boot w ns ρ (k + (servers d σs ++ clients d [σo]).length) :=
       bigSepL_of_box _ _ (fun k x hk => by
         try dsimp only
@@ -386,7 +386,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         rw [hcl, kvShares_node hx]
         iintro ⟨#Hm, #Ha'⟩
         iunfold kvNodePre
-        iexists Γ
+        iexists Γ, γc
         isplitr
         · ipureintro
           exact ⟨Hauth, rotateL_plain Hd c', EtcdGrove.rpctypesEtcdError_asTarget,

@@ -12,6 +12,9 @@
 // An operation whose call fails at the client machine (an etcd error) answers Output{Err: true}
 // too: the far side's unknown outcome. txnlin's model takes it as a pending write (it may take
 // effect later, at most once, or never) and a failed read as nothing.
+//
+// The cache workload's writers are client machines of this package too (Node; their Puts made by
+// the cache workload's orchestrator, examples/etcd/dist/client's RunCache, with remote.Do and Codec).
 package kvremote
 
 import (

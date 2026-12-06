@@ -75,6 +75,8 @@ theorem auth.tokenNop_ok (p : Loc) (M : AuthMode) :
     isplitr
     · ipureintro; simp
     iexists .authFailed
+    isplitr
+    · ipureintro; decide
     iunfold authErrOf
     iexists eAF
     simp only [AuthErr.var]

@@ -47,41 +47,47 @@ theorem Cursor.First.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_start as ⟨Ht, Hc⟩
   unfold boltTx boltCur
   icases wrCur_open _ _ tx c q T es pos hrw hD1 $$ [Ht Hc] with
-    ⟨%K, %r, %X, %n, %b, %stk, %els, %nl, %ipg, Hw, Hc, Hs, Hcap, #Hown, #Hreg, #Hvo, %Hf, Hcl⟩
+    ⟨%K, %r, %X, %S, %b, %rt, %stk, %els, %nl, %ipg, Hw, Hc, Hs, Hcap, #Hown, #Hreg, #Hvo, %Hf, Hcl⟩
   · iframe
-  obtain ⟨hctx, hes, hbrl, -⟩ := Hf
+  obtain ⟨hctx, hes, -⟩ := Hf
   icases wtxWQ_pkgInit K tx r true q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
   icases wtxWQ_heapOK K tx r true q X $$ Hw with ⟨Hw, %Hhok⟩
-  obtain ⟨C, hC⟩ := PubW.bktLoc_rec X hctx.1 n b hctx.2.1
-  icases wtxWQ_child_tx K tx r true q X b C hC hbrl Hhok $$ Hw with ⟨Hw, #Hbtx⟩
-  icases wtxWQ_db_acc K tx r true q X $$ Hw with ⟨Hdb, %Hdbn, Hwdb⟩
+  icases wtxWQ_cur_tx_db K tx r true q X S b rt hctx Hhok $$ Hw with ⟨%dq, Hbtx, Hdb, %Hdbn, Hwdb⟩
   wp_auto
   rw [decide_eq_false Hdbn]
   simp only [Bool.not_false]
   wp_apply hA
   try wp_auto
-  ihave Hw := Hwdb $$ Hdb
-  have hand : ∀ f : w32, ¬ isBktFlag f → f &&& W32 1 = W32 0 := by
-    intro f h; unfold isBktFlag at h; exact Classical.not_not.1 h
-  wp_apply hfirst K tx r true q X n b (wRoot X.v T n) c stk els hctx $$ [Hw Hc Hs Hcap]
+  ihave Hw := Hwdb $$ Hbtx Hdb
+  wp_apply hfirst K tx r true q X S b rt c stk els hctx $$ [Hw Hc Hs Hcap]
     as %k %vl %fl ⟨%stk', %els', %nl', %ipg', Hw, Hc, Hs, Hcap, #Hown', %Hcur, #Hkv⟩
   · iframe
   rw [← hes] at Hcur
   rw [← hes]
-  icases wEntKV_curAt γ tx r X es 0 k vl fl $$ [Hkv] with ⟨#Hca, %Hfl⟩
+  ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es 0 k vl fl $$ [Hkv]
   · iframe #
   try wp_auto
-  rw [decide_eq_true (hand fl Hfl)]
-  simp only [Bool.not_true]
-  wp_auto
-  iapply HΦ
-  ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg' %(some 0) Hw Hc Hs Hcap Hown'
-  ihave Hfin := Hfin $$ []
-  · ipureintro; exact Hcur
-  icases Hfin with ⟨Ht, Hc⟩
-  iframe; iframe #
+  by_cases Hfl : fl &&& W32 1 = W32 0
+  · rw [if_pos Hfl, decide_eq_true Hfl]
+    simp only [Bool.not_true]
+    wp_auto
+    iapply HΦ
+    ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg' %(some 0) Hw Hc Hs Hcap Hown'
+    ihave Hfin := Hfin $$ []
+    · ipureintro; exact Hcur
+    icases Hfin with ⟨Ht, Hc⟩
+    iframe; iframe #
+  · rw [if_neg Hfl, decide_eq_false Hfl]
+    simp only [Bool.not_false]
+    wp_auto
+    iapply HΦ
+    ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg' %(some 0) Hw Hc Hs Hcap Hown'
+    ihave Hfin := Hfin $$ []
+    · ipureintro; exact Hcur
+    icases Hfin with ⟨Ht, Hc⟩
+    iframe; iframe #
 
 end pubWFirst
 

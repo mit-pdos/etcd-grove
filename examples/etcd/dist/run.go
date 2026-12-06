@@ -108,7 +108,7 @@ type Result struct {
 func (r Result) Checked() int {
 	n := 0
 	for _, l := range r.Lines {
-		if strings.HasSuffix(l, ": checked") {
+		if strings.HasSuffix(l, ": checked") || strings.Contains(l, ": checked (") {
 			n++
 		}
 	}

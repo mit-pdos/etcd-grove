@@ -96,6 +96,13 @@ theorem stackPos_get (v : View) (m : BktData) (pids : List Nat) (els : List elem
   unfold stackPos
   exact entsIn_get _ _ (Ents.bktEnts_sorted m) _ h
 
+/-- `stackPos_get` over any strictly sorted entry list (B3: the root's `rootCurEnts`). -/
+theorem stackPos_get' (v : View) (es : List BoltEnt) (hs : Ents.esSorted es) (pids : List Nat)
+    (els : List elemRef) (h : leafIdx els < leafCnt v es pids els) :
+    es[stackPos v es pids els]? = (entsIn es (pathBnd v pids els))[leafIdx els]? := by
+  unfold stackPos
+  exact entsIn_get _ _ hs _ h
+
 /-- A stack's leaf index is its last element's. -/
 theorem leafIdx_append (els : List elemRef) (e : elemRef) :
     leafIdx (els ++ [e]) = e.index'.toNat := by

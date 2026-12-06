@@ -95,8 +95,8 @@ theorem pbCompactionResponseT_repSat : (pbCompactionResponseT (GF := GF)).RepSat
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : CompactRespM)
-    simp only [pbCompactionResponseT, pbCompactionResponse, compactRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbCompactionResponseT, pbCompactionResponse, compactRespSend, EtcdPb.compactRespRoC]
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbCompactionResponseT, pbCompactionResponse]
@@ -171,8 +171,8 @@ theorem pbPutResponseT_repSat : (pbPutResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : PutRespM)
-    simp only [pbPutResponseT, pbPutResponse, putRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbPutResponseT, pbPutResponse, putRespSend, EtcdPb.putRespRoC]
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbPutResponseT, pbPutResponse]
@@ -227,8 +227,8 @@ theorem pbDeleteRangeResponseT_repSat : (pbDeleteRangeResponseT (GF := GF)).RepS
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : DelRespM)
-    simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse, delRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse, delRespSend, EtcdPb.delRangeRespRoC]
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbDeleteRangeResponseT, pbDeleteRangeResponse]
@@ -1005,8 +1005,10 @@ theorem pbTxnResponseT_repSat : (pbTxnResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro (m : TxnRespM)
-    simp only [pbTxnResponseT, pbTxnResponse, txnRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbTxnResponseT, pbTxnResponse, txnRespSend]
+    iintro ⟨%t, Ht, -⟩
+    rw [EtcdPb.txnRespRoC_eq]
+    icases Ht with ⟨%H, -⟩
     exact absurd rfl H
   intro ls l (m : TxnRespM)
   simp only [pbTxnResponseT, pbTxnResponse]

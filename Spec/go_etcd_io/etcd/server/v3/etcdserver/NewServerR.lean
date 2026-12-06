@@ -74,12 +74,11 @@ abbrev NewServer.specR : Prop :=
   ¬ clusterNoSnap γ.cl →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = false →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false ρ.rd.kv.cret →
-  E₀.cmp = false →
+  cfg.AutoCompactionRetention' = W64 0 →
+  E₀.cmp = ρ.rd.kv.cmp →
   E₀.Nx = srvApi.kvNx ρ.rd false →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →

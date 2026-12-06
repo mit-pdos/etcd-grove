@@ -227,7 +227,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   imod rd_names_alloc (GF := GF)
     ((false, (View.ofC b C).data, (View.ofC b C).data, ∅) : TxViewC)
     (TxX.rd (View.ofC b C) (metaOf (C.slot C.txid)) k) (View.ofC b C)
-    with ⟨%n, Hv, Hex, Hrbk, Hdone, #Hvw⟩
+    with ⟨%n, Hv, Hex, Hrbk, Hdone, #Hvw, Hmgt⟩
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half n.v 1 _).1 $$ Hv
   ihave ⟨Hd1, Hd2⟩ := (ghostVar_split_half n.done 1 false).1 $$ Hdone
   imod txs_register K.B K.N K.p K.sp K.t0 ⊤ CoPset.subseteq_top «$r0_ptr»
@@ -279,7 +279,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     ihave Hpf := pmFile_rdxFile K.B K.db _ b l $$ Hpf
     imod rdTxK_intro K «$r0_ptr» .loan n C b l k m ibp hok htree Htxn Hpgb htx1 hhwm fx Hfx
       $$ [Hreg Hpkg Hcore Hv2 Hex Hw managed Hme Hrt Hpg commitHandlers WriteFlag Hdb Hmv Hib
-        Hvc Hmap' Hmf Hvw Hrcm Hpf Hrds2] with Hrd
+        Hvc Hmap' Hmf Hvw Hrcm Hpf Hrds2 Hmgt] with Hrd
     · iframe; iframe #
       simp only [↓reduceIte]; iexact Hpool
     wp_apply sync.Mutex.wp_Unlock _ (metaR K.B K.db K.p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls Hop' Hfl' Hwa Hmlk Hfa Hspr Hro]

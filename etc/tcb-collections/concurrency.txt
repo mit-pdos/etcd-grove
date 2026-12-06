@@ -7,5 +7,4 @@
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Proof/go_etcd_io/etcd/client/v3/concurrency/(Link|Results)\.lean$
-axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof

@@ -41,8 +41,8 @@ OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 # clientv3's comparisons (client/v3/compare.go), see InvCmp.lean; protobuf's `proto.Clone` is
 # the trust boundary (an axiom).
-proto_Clone:
-cloneCompare: proto_Clone
+proto_ClonePb:
+cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__ensureCompare:
 Cmp__Clone: cloneCompare
 mustInt64:

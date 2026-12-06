@@ -53,8 +53,8 @@ OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 Value:
 Version:
 ModRevision:
-proto_Clone:
-cloneCompare: proto_Clone
+proto_ClonePb:
+cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__Clone: cloneCompare
 Cmp__ensureCompare:
 mustInt64:
@@ -97,3 +97,4 @@ workloadKeys:
 pick:
 genFrom: workloadKeys pick
 txnwork_Gen: genFrom
+txnwork_Keys: workloadKeys

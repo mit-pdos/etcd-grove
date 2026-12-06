@@ -19,6 +19,9 @@ facts of the content (`txnRespOkM`, recursive), in the encodings' `ok` and in th
 a frozen header and frozen `ResponseOp` elements is an owned `TxnResponse`, as `rangeRespOwnC_intro`), nor
 for `respOpOwnC`; the handler's literal cannot reach the restated `send` through the instance's exported
 laws. An ask for #37: `txnRespOwnC_intro`, `respOpOwnC_intro` (one per member), and `respOpOwnC`'s freeze law.
+(#81 S6R, 2026-12-05: the registered model's `send` is now `InvKVConn.lean`'s `txnRespSend`, this file's frozen
+message with `roC` unfolded; the server's handler reaches it without an intro law, from the txn package's runtime
+cells `txn.txnRespRt` (R-W D6', D12kv): `client/v3/Results.lean`'s `txnRespSend_of_server`.)
 -/
 module
 
@@ -38,41 +41,8 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-! ## The model read off the content, and the content facts the old model holds (heap-free) -/
-
-mutual
-/-- **A `*pb.TxnResponse`'s model, read off its content.** -/
-def txnRespToM : TxnRespC → TxnRespM
-  | .mk h s rs _ => ⟨optHdrM h, s, respOpsToM rs⟩
-/-- **A `*pb.ResponseOp`'s model, read off its content** (a nested header by its revision; a `ResponseOp`
-without a member, which the old model has no case for, read as an empty range: `respOpOkM` rules it out). -/
-def respOpToM : RespOpC → OpRespM
-  | ⟨none, _⟩ => .range 0 [] false 0
-  | ⟨some (.range r), _⟩ => .range (optHdrM r.header).revision (r.kvs.map kvOfC) r.more r.count
-  | ⟨some (.put r), _⟩ => .put (optHdrM r.header).revision (r.prevKv.map kvOfC)
-  | ⟨some (.delRange r), _⟩ => .delete (optHdrM r.header).revision r.deleted (r.prevKvs.map kvOfC)
-  | ⟨some (.txn t), _⟩ => .txn (txnRespToM t).hdr.revision (txnRespToM t).succeeded (txnRespToM t).resps
-/-- Each operation's response's model. -/
-def respOpsToM : List RespOpC → List OpRespM
-  | [] => []
-  | c :: cs => respOpToM c :: respOpsToM cs
-end
-
-mutual
-/-- **The content facts the old model holds**: every header present (outer and nested), every
-`ResponseOp` with a member. -/
-def txnRespOkM : TxnRespC → Prop
-  | .mk h _ rs _ => h.isSome = true ∧ respOpsOkM rs
-def respOpOkM : RespOpC → Prop
-  | ⟨none, _⟩ => False
-  | ⟨some (.range r), _⟩ => r.header.isSome = true
-  | ⟨some (.put r), _⟩ => r.header.isSome = true
-  | ⟨some (.delRange r), _⟩ => r.header.isSome = true
-  | ⟨some (.txn t), _⟩ => txnRespOkM t
-def respOpsOkM : List RespOpC → Prop
-  | [] => True
-  | c :: cs => respOpOkM c ∧ respOpsOkM cs
-end
+/-! ## The model read off the content (`txnRespToM`, `txnRespOkM`: moved to `InvKVConn.lean` at #81 S6R,
+2026-12-05, where the registered model's frozen `send` uses them) -/
 
 /-- **The encodings of a `*pb.TxnResponse` holding `m`** (heap-free): `txnRespEnc` of a content whose model
 is `m`, within protobuf's recursion limit (it marshals), with valid unknown fields at every level and the

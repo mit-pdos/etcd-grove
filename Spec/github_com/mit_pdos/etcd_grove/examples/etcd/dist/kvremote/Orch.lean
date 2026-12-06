@@ -3,8 +3,8 @@
 `Orch(nodes, ops, timeout)` (`examples/etcd/dist/kvremote`): the orchestrator, `remote.Run` of
 txnlin's model (`Model()`, `isModel linkvtxnS`), the client machines at `nodes`, `Codec()`, txnlin's
 `Gen`, `ops` operations per client and `Attempt`. It returns a verdict that is not porcupine's
-`Illegal`, from `kvOrchPre ns ops`: for some cluster KV names `γk` and pending-map names `γ`, every
-address in `ns` serves the store `kvR γk`'s calls (`remoteAddr`), the slot map (`mapCtx`), node 0's
+`Illegal`, from `kvOrchPre ns ops`: for some cluster KV names `γk`, change-list name `γc` and pending-map
+names `γ`, every address in `ns` serves the store `kvR kvAll γk γc`'s calls (every input) (`remoteAddr`), the slot map (`mapCtx`), node 0's
 invariant at the model's start (`pendCtx`, `pendLib`), and each address's call budget (`ops`
 operations of `readTries` attempts); the bounds `remote.Run` takes (the time receipts', the number of
 clients and of operations).
@@ -50,12 +50,12 @@ def linkvtxnSG : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet MS M
 /-- **What the orchestrator needs** (see the file header), at the client machines' addresses `ns`
 and `ops` operations per client; at the global ghost state only (the orchestrator machine's boot share). -/
 def kvOrchPre (ns : List GoString) (ops : w64) : IProp GF :=
-  iprop(∃ (γk : KVNames) (γ : PendNames),
+  iprop(∃ (γk : KVNames) (γc : GName) (γ : PendNames),
     ⌜receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
       (ns.length : Int) * sint.Z ops < 2 ^ 60⌝ ∗
-    ([∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) γk) a) ∗
-    mapCtx (Gg := Gg) (I := VIn) ∗
-    pendCtx (Gg := Gg) (kvR (GF := GF) γk) (linkvtxnSG (GF := GF)) γ ∗
+    ([∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll γk γc) a) ∗
+    mapCtx (Gg := Gg) (I := VIn kvAll) ∗
+    pendCtx (Gg := Gg) (kvR (GF := GF) kvAll γk γc) (linkvtxnSG (GF := GF)) γ ∗
     pendLib (Gg := Gg) (linkvtxnSG (GF := GF)) γ (linkvtxnSG (GF := GF)).M.init ∗
     [∗list] a ∈ ns, budUnits (Gg := Gg) a (sint.nat ops * readTries))
 

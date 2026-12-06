@@ -33,7 +33,8 @@ cache's shape, the update told its grant); success, the apply package's answer t
 `rq'` (`deleteOutcomeIs`), its result `Q` at the log the entry met, with auth on the header bound
 to the context and the grant at the committed log before the entry; failure, the apply's error or
 the proposal's. Its clients take it at `E.authOn` (the auth component's stage 4 deleted the two
-modes' former specs). -/
+modes' former specs). (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells
+(`txn.delRangeRespRt`, `apply.deleteAnswerIs`'s), as `Put.spec`'s. -/
 abbrev EtcdServer.DeleteRange.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -55,6 +56,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
             F <+: x.log⌝ ∗
           apply.deleteOutcomeIs x.log op' resp GoInterface.nil o ∗
           apply.appliedHdr x.log (structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp) ∗
+          txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []) ∗
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗

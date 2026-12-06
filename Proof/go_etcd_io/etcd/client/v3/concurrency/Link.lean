@@ -85,7 +85,7 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.mkSTM
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64
 public import Proof.go_etcd_io.etcd.client.v3.mustInt64orLeaseID
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.readSet__add
 public import Proof.go_etcd_io.etcd.client.v3.concurrency.readSet__cmps
@@ -119,6 +119,7 @@ public import Proof.go_etcd_io.etcd.client.v3.concurrency.writeSet__puts
 public import Proof.go_uber_org.zap.Int64
 public import Proof.go_uber_org.zap.Logger__check
 public import Proof.go_uber_org.zap.zapcore.CheckedEntry__Write
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 
 @[expose] public section
 
@@ -142,17 +143,9 @@ theorem v3.Client.wp_Ctx :
     EtcdGrove.Client.Ctx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Ctx.wp_proof
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -166,14 +159,6 @@ theorem v3.wp_getPrefix :
     EtcdGrove.getPrefix.spec (GF := GF) (hG := hG) :=
   EtcdGrove.getPrefix.wp_proof
 
-theorem v3.Cmp.wp_WithPrefix :
-    EtcdGrove.Cmp.WithPrefix.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.WithPrefix.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare Compare.wp_GetKey v3.wp_getPrefix
-
-theorem v3.Cmp.wp_WithRange :
-    EtcdGrove.Cmp.WithRange.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.WithRange.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare
-
 theorem v3.wp_CreateRevision :
     EtcdGrove.CreateRevision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.CreateRevision.wp_proof
@@ -185,10 +170,6 @@ theorem v3.wp_mustInt64 :
 theorem v3.wp_mustInt64orLeaseID :
     EtcdGrove.mustInt64orLeaseID.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mustInt64orLeaseID.wp_proof v3.wp_mustInt64
-
-theorem v3.wp_Compare :
-    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem v3.wp_WithLease :
     EtcdGrove.WithLease.spec (GF := GF) (hG := hG) :=
@@ -346,6 +327,22 @@ theorem v3.Client.wp_GetLogger :
     EtcdGrove.Client.GetLogger.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.GetLogger.wp_proof
 
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+
+theorem v3.Cmp.wp_WithPrefix :
+    EtcdGrove.Cmp.WithPrefix.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.WithPrefix.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare Compare.wp_GetKey v3.wp_getPrefix
+
+theorem v3.Cmp.wp_WithRange :
+    EtcdGrove.Cmp.WithRange.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.WithRange.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare
+
 theorem Session.wp_Client :
     EtcdGrove.concurrency.Session.Client.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Session.Client.wp_proof
@@ -353,6 +350,10 @@ theorem Session.wp_Client :
 theorem Session.wp_Lease :
     EtcdGrove.concurrency.Session.Lease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Session.Lease.wp_proof
+
+theorem v3.wp_Compare :
+    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem Election.wp_Proclaim :
     EtcdGrove.concurrency.Election.Proclaim.spec (GF := GF) (hG := hG) :=

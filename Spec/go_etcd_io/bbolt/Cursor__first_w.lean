@@ -30,9 +30,9 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `c.first()` of a writer's cursor in the top-level bucket `n` (handle `bl`, root `rt`). -/
 abbrev Cursor.first_w.specQ : Prop :=
-  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (c : Loc) (stk : GoSlice) (els : List elemRef),
-  wCurCtx X n bl rt →
+  wCurCtx X S bl rt →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"first")) (Val #()))
@@ -40,7 +40,7 @@ abbrev Cursor.first_w.specQ : Prop :=
       ∃ (stk' : GoSlice) (els' : List elemRef) (nl' : Loc → Option (Loc × Nat)) (ipg : List w8),
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg els' ∗
-      ⌜wCurAt nl' X.v (wEs X n) bl rt ipg els' (some 0)⌝ ∗ wEntKV X.v (wEs X n) 0 k vl fl }}
+      ⌜wCurAt S.isRoot nl' X.v (wEs X S) bl rt ipg els' (some 0)⌝ ∗ wEntKV S.isRoot X.v (wEs X S) 0 k vl fl }}
 
 end spec
 

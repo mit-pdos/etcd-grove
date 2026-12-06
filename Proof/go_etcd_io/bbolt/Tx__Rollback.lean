@@ -52,7 +52,7 @@ theorem Tx.Rollback.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   iapply wp_Rollback_r K tx .loan T v $$ [Hr]
   · iexact Hr
   inext
-  iintro %err ⟨%Herr, Hd, Hb⟩
+  iintro %err ⟨%Herr, Hd, Hb, -⟩
   subst Herr
   iapply HΦ
   simp only [hro, Bool.false_eq_true, ↓reduceIte]

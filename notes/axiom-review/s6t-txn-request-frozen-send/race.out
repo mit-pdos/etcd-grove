@@ -1,0 +1,59 @@
+=== RUN   TestTxnEndToEndExcluded
+    s6t_test.go:623: sent inner compare version 1 (model), server decoded 9; excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)
+--- PASS: TestTxnEndToEndExcluded (0.02s)
+=== RUN   TestTxnDepthBoundary
+    s6t_test.go:702: depth     2: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth     3: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9998: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9999: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10000: admitted=true  encode ok (34458 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10001: admitted=false encode ok (34458 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10002: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10003: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestTxnDepthBoundary (1.20s)
+=== RUN   TestGrpcEndToEndRandom
+    s6t_test.go:982: 500 random admitted requests through grpc (client default codec, server etcd codec): recv model = sent
+--- PASS: TestGrpcEndToEndRandom (2.37s)
+=== RUN   TestConcurrentSharedInvokes
+    s6t_test.go:1054: 800 concurrent Invokes over 6 shared compares and 20 shared ops: each decoded by the server to the sent model; no race reported; all unchanged and still admitted
+--- PASS: TestConcurrentSharedInvokes (0.80s)
+=== RUN   TestTxnEndToEndExcluded
+    s6t_test.go:623: sent inner compare version 1 (model), server decoded 9; excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)
+--- PASS: TestTxnEndToEndExcluded (0.01s)
+=== RUN   TestTxnDepthBoundary
+    s6t_test.go:702: depth     2: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth     3: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9998: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9999: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10000: admitted=true  encode ok (34458 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10001: admitted=false encode ok (34458 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10002: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10003: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestTxnDepthBoundary (1.34s)
+=== RUN   TestGrpcEndToEndRandom
+    s6t_test.go:982: 500 random admitted requests through grpc (client default codec, server etcd codec): recv model = sent
+--- PASS: TestGrpcEndToEndRandom (2.41s)
+=== RUN   TestConcurrentSharedInvokes
+    s6t_test.go:1054: 800 concurrent Invokes over 6 shared compares and 20 shared ops: each decoded by the server to the sent model; no race reported; all unchanged and still admitted
+--- PASS: TestConcurrentSharedInvokes (0.88s)
+=== RUN   TestTxnEndToEndExcluded
+    s6t_test.go:623: sent inner compare version 1 (model), server decoded 9; excluded by txnReqUfNil (Compare level, cmpRoC's pbMsg Compare l c.uf)
+--- PASS: TestTxnEndToEndExcluded (0.01s)
+=== RUN   TestTxnDepthBoundary
+    s6t_test.go:702: depth     2: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth     3: admitted=true  encode ok (7 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9998: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth  9999: admitted=true  encode ok (34450 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10000: admitted=true  encode ok (34458 bytes); etcd codec decode err=<nil>; grpc Txn err=<nil>
+    s6t_test.go:702: depth 10001: admitted=false encode ok (34458 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10002: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+    s6t_test.go:702: depth 10003: admitted=false encode ok (34466 bytes); etcd codec decode err=proto: exceeded maximum recursion depth; grpc Txn err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestTxnDepthBoundary (1.40s)
+=== RUN   TestGrpcEndToEndRandom
+    s6t_test.go:982: 500 random admitted requests through grpc (client default codec, server etcd codec): recv model = sent
+--- PASS: TestGrpcEndToEndRandom (2.41s)
+=== RUN   TestConcurrentSharedInvokes
+    s6t_test.go:1054: 800 concurrent Invokes over 6 shared compares and 20 shared ops: each decoded by the server to the sent model; no race reported; all unchanged and still admitted
+--- PASS: TestConcurrentSharedInvokes (0.75s)
+PASS
+ok  	s13r.test/s6t	14.656s

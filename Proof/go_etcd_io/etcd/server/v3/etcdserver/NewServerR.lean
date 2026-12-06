@@ -261,7 +261,7 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -1112,7 +1112,9 @@ theorem NewServer.wp_proofRG
     rw [mvcc.api.pendItems_nil]
     exact mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)
   imod crevOf_offM ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with %Hoff
-  have Hcr1 : crevOf ρ.rd.kv A = -1 := Hoff Hkcmp
+  -- (the `cmp` removal's Stage A, 2026-12-06) the restored floor: none, or a compaction's permit (until then
+  -- `crevOf = -1`, at `cmp = false`)
+  imod crevOf_permit ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with #Hcper
   have Hreach : mvcc.api.MvccReachable (srvApi.stAt (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)) := by
     rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; exact Hist.1
   imod kvInv_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
@@ -1190,9 +1192,9 @@ theorem NewServer.wp_proofRG
       (kvCpOk ρ.rd.kv) E₀.γs
   imod (restartStore_holds Hp (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws) γm ρ.rd E₀.γs A (crevOf ρ.rd.kv A)
-      h0A hkA (fun _ => Hcr1))
+      h0A hkA Hoff)
     $$ [$HisKV $Hst0 $Hkvs $HAr $HrcA] with ⟨#HkvS, Hw0, Hcr0⟩
-  · ileft; ipureintro; exact Hcr1
+  · iexact Hcper
   -- (R8) the store's reader tokens, split: the stop's (`srvKeepRdN`), (per-type stage B2) the gRPC
   -- run pool's raw stock (`srvRevokePoolN`, `srvServeStock`), the compactor's or the stop's 1, the
   -- apply thread's 1 (until per-type stage B3 also the request slots' 64 and the watch service's 64)
@@ -1322,10 +1324,9 @@ theorem NewServer.wp_proofRG
     ileft; ipureintro; rfl
   · -- `num != 0`: by the compactor's slot (`v3compactor.bootCfg_build`), the compaction mode on,
     -- `v3compactor.New` in revision or periodic mode, and the mode's permit
-    obtain ⟨hcmpT, Hmode', hPer, Hcrm⟩ := v3compactor.bootCfg_build Hcb
-      (by first | exact Hif | simpa using Hif | (intro h; exact Hif (by simp [h])))
-    -- (restart: the compaction mode off, `cmp = false`) dead
-    exact absurd hcmpT (by decide)
+    -- (restart: the auto-compactor off, `AutoCompactionRetention = 0`; the `cmp` removal's Stage A,
+    -- until then the compaction mode off) dead
+    exact absurd Hcb (by first | exact Hif | simpa using Hif | (intro h; exact Hif (by simp [h])))
   -- the auth store's reader slots: one for the auth applier (2026-11-01, J8a; since P6.2 the apply
   -- thread's auth row's, what the store's `Recover` reads a snapshot's backend with), one for the
   -- KV's (D14i)
@@ -2258,7 +2259,7 @@ theorem NewServer.wp_proofRG
     -- (E3n) and so does the rest resource, at the same rest value
     iapply roLends_authBeOn
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
-  ihave #HBF : iprop(□ (⌜false = true⌝ → srvAuthStoreOn s RD)) $$ []
+  ihave #HBF : iprop(□ (⌜false = true⌝ → srvAuthStoreOn s M RD)) $$ []
   · iintro !> %hon
     icases HM with %HM
     ihave ⟨⟨%c, #Hc⟩, #Hau⟩ := Hbc $$ %(by rw [HM.1]; exact hon)
@@ -2306,7 +2307,7 @@ theorem NewServer.wp_proofRG
   -- compactor's (R2c-2: a compactor only in compaction mode)
   icases newServer_cmp_peek $$ Hcpt with ⟨%Hcpc, Hcpt⟩
   ihave ⟨HcpK, HwrC⟩ : iprop(((⌜cpv = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders γm 1) ∨
-      ⌜cpv ≠ GoInterface.nil ∧ E₀.cmp = true⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
+      ⌜cpv ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
       $$ [HrdC]
   · by_cases hc : cpv = GoInterface.nil
     · isplitl [HrdC]
@@ -2335,6 +2336,9 @@ theorem NewServer.wp_proofRG
     iNamed HfixS
     isplitl [HrdKeep]
     · iexact HrdKeep
+    -- (the `cmp` removal's Stage A) the configuration's retention, for the stop's scope
+    isplitr
+    · iexact AutoCompactionRetentionS
     isplitl [HcpK]
     · iexists cpv
       iframe compactor HcpK
@@ -2572,7 +2576,7 @@ theorem NewServer.wp_proofRG
     · iexact HkvSG
     isplitr
     · ipureintro
-      refine ⟨Hkcmp.trans Hcmp0.symm, ?_, ⟨fun _ => inferInstance, fun _ => inferInstance,
+      refine ⟨Hcmp0.symm, ?_, ⟨fun _ => inferInstance, fun _ => inferInstance,
         fun _ => inferInstance, fun _ => inferInstance⟩, ?_⟩ <;> first | exact True.intro | rfl
     isplitr
     · ipureintro; first | exact True.intro | rfl

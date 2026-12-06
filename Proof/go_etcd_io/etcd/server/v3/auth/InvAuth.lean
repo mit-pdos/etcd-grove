@@ -958,7 +958,9 @@ falsifies, `isValidSimpleToken` selecting on a nil context's `Done()`,
 has started, so the simple provider's index waiter, which reads `s.applyWait`, may be called;
 auth-schema-fix S1 option A, decided by etcd-grove-81, 2026-11-12). The simple provider meets it (`auth/TokenSimple.lean`, S5b-S5d;
 `tokenSimple_okA`, given its index waiter's contract `simpleWaitOk`); the JWT provider's binding is its signature's, and it does not meet `assign`'s error clause (its
-`ErrVerifyOnly` and its signing errors are not the package's variables): out of scope. -/
+`ErrVerifyOnly` and its signing errors are not the package's variables): out of scope. `assign`'s error
+is never `ErrAuthNotEnabled` (#84 part 2 (iii), coordinator-E #84 7448598929; `store.go:339,367` are its only
+sources), what the store's `Authenticate` needs for its `ErrAuthNotEnabled` to say auth is off. -/
 def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tp = GoInterface.ok ti⌝ ∗
     □ (∀ (ci : GoInterfaceOk) (token : GoString) (rev : w64),
@@ -977,7 +979,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
@@ -1007,7 +1009,7 @@ def tokenProviderOkF (tp : GoInterface) (M : AuthMode) : IProp GF :=
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
@@ -1041,7 +1043,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
             (Val #user)) (Val #rev))
         {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
             (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
-              (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+              (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
       □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
         {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
             ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
@@ -3294,14 +3296,40 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
       iframe Hb Hh
     iapply authBkCur_excess γa _ T T $$ Hw Hq
 
+/-- **What an `ErrAuthNotEnabled` error says** (#84 part 2, (P), coordinator-E #84 7447546812; moved here from `Reads.lean` for (a4)'s
+`authenticated`, 2026-12-06): if
+`err` is `ErrAuthNotEnabled`, auth was off at some recorded state of the mode `M`
+(`enabledVerdict M false`); a fact about `err` only, so an answer that carries it makes no claim when
+`err` is another error. -/
+def notEnabled (M : AuthMode) (err : GoInterface) : IProp GF :=
+  iprop(□ (authErrOf .authNotEnabled err -∗ enabledVerdict M false))
+
+instance notEnabled_persistent (M : AuthMode) (err : GoInterface) :
+    Persistent (notEnabled (GF := GF) M err) := by
+  unfold notEnabled; infer_instance
+
+/-- No error is not `ErrAuthNotEnabled`. -/
+theorem notEnabled_nil (M : AuthMode) : ⊢ notEnabled (GF := GF) M GoInterface.nil := by
+  unfold notEnabled authErrOf
+  iintro !> ⟨%ei, -, %H⟩
+  cases H
+
+/-- Auth off is what `ErrAuthNotEnabled` says. -/
+theorem notEnabled_of_verdict (M : AuthMode) (err : GoInterface) :
+    enabledVerdict (GF := GF) M false ⊢ notEnabled M err := by
+  unfold notEnabled
+  iintro #Hv !> -
+  iexact Hv
+
 /-- **What `Authenticate` returns** for `username` with the admin side's authority `hs`, in the
-mode `M` (the auth plan's S5): an error and no response; or no error and a response holding a token
+mode `M` (the auth plan's S5): an error and no response, auth off at some recorded state if the
+error is `ErrAuthNotEnabled` (`notEnabled`; #84 part 2 (a4)); or no error and a response holding a token
 issued to `username` (`tokOk`), auth enabled at some recorded state, and the user present in the
 latest state (`histLast`). (`Authenticate` does not check the password: the server's API layer
 did, `CheckPassword`, before proposing the request.) -/
 def authenticated (M : AuthMode) (hs : List AuthState) (username : GoString) (resp : Loc)
     (err : GoInterface) : IProp GF :=
-  iprop(⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∨
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ notEnabled M err) ∨
     (⌜err = GoInterface.nil⌝ ∗ ∃ (tok : GoString) (v : go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse),
       resp ↦ v ∗ ⌜v.Token' = tok ∧ v.unknownFields' = slice.nil⌝ ∗ tokOk M tok username ∗ enabledVerdict M true ∗
       ⌜∃ sta : AuthState, histLast M hs sta ∧ (sta.users.lookup username).isSome⌝))

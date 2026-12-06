@@ -46,7 +46,7 @@ theorem Codec.wp_proof (wp_EncInput : EncInput.spec (GF := GF) (hG := hG))
     (wp_DecOutput : DecOutput.spec (GF := GF) (hG := hG))
     (wp_IsWrite : IsWrite.spec (GF := GF) (hG := hG)) :
     Codec.spec (GF := GF) (hG := hG) := by
-  intro γk
+  intro G γk γc
   wp_start
   ihave #Ptx : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork $$ []
   · iPkgInit

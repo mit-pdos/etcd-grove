@@ -61,14 +61,14 @@ theorem wStkOwn_trunc (r : TxReg) (nl : Loc → Option (Loc × Nat)) (v : View) 
 
 /-- **A writer path's leaf count is below `2 ^ 63`**: a page's count (`sLeafOK`), or the live
 leaf node's entries (`WBridge.wStk_top`). -/
-theorem leafCnt_lt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString)
+theorem leafCnt_lt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB)
     (bl : Loc) (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els : List elemRef)
-    (pids : List Nat) (hc : wCurCtx X n bl rt)
-    (hp : sPathR nl X.v bl rt els pids) (hlo : sLeafOK X.v ipg (wEs X n) pids els) :
+    (pids : List Nat) (hc : wCurCtx X S bl rt)
+    (hp : sPathR nl X.v bl rt els pids) (hlo : sLeafOK S.isRoot X.v ipg (wEs X S) pids els) :
     wtxWQ (GF := GF) K tx r m q X ∗ wStkOwn r nl X.v rt ipg els ⊢
-      wtxWQ K tx r m q X ∗ ⌜leafCnt X.v (wEs X n) pids els < 2 ^ 63⌝ := by
+      wtxWQ K tx r m q X ∗ ⌜leafCnt X.v (wEs X S) pids els < 2 ^ 63⌝ := by
   have hok := hc.1
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   obtain ⟨els0, e, rfl⟩ : ∃ els0 e, els = els0 ++ [e] := by
     rcases List.eq_nil_or_concat els with h | ⟨L, b, h⟩
     · exact absurd h hp.1
@@ -87,10 +87,10 @@ theorem leafCnt_lt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) 
   icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase0, Hcells0, Hwb0⟩
   ihave Hw := Hwb0 $$ Hcells0
   obtain ⟨ws, hL, hents, hcnt, hplain, hnode⟩ :=
-    WBridge.wStk_top X n bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
+    WBridge.wStk_top X S bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
   by_cases hnn : e.node' = null
   · obtain ⟨pg, hpg, -, hpe, -⟩ := hlo e pid he hpid hnn
-    have hcnt' : leafCnt X.v (wEs X n) pids (els0 ++ [e]) = pageCount pg := by
+    have hcnt' : leafCnt X.v (wEs X S) pids (els0 ++ [e]) = pageCount pg := by
       unfold leafCnt; rw [← hpe]; simp [pgEnts, pageWs]
     iframe
     ipureintro
