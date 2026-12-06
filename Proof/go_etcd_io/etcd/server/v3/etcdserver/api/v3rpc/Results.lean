@@ -1460,6 +1460,25 @@ theorem grpcHandlerOwnOkMd_frame {Req Rep : ProtoMsg GF} (h : val) (S R : IProp 
   iapply HΨ
   iframe
 
+/-- An owning metadata-indexed service method meeting `Spec'` meets every `Spec` that entails it at each
+metadata, request and continuation (#84 part 2 (a3)). -/
+theorem grpcHandlerOwnOkMd_spec_mono {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec Spec' : GrpcSpecMd Req Rep) (hS : ∀ md m Φ Ψe, Spec md m Φ Ψe ⊢ Spec' md m Φ Ψe) :
+    grpcHandlerOwnOkMd h S Spec' ⊢ grpcHandlerOwnOkMd h S Spec := by
+  iintro #Hh
+  unfold grpcHandlerOwnOkMd
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, #Hctx, #Hrc, #Hr, Hown, HSpec⟩ HΨ
+  ihave HSpec' : grpcSpecAt Spec' ci m Φ Ψe $$ [HSpec]
+  · iunfold grpcSpecAt at HSpec
+    icases HSpec with ⟨%md, Hmd, HSpec⟩
+    ihave HSpec := hS md m Φ Ψe $$ HSpec
+    iunfold grpcSpecAt
+    iexists md
+    iframe Hmd
+    iexact HSpec
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS Hown HSpec'] HΨ
+  iframe; iframe #
+
 /-- **etcd's Auth methods** as registered, with etcd's specs. -/
 def etcdAuthMethods (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : List (GrpcMethod GF) :=
   [⟨go!"/etcdserverpb.Auth/UserAdd", pbAuthUserAddRequestT, pbAuthUserAddResponseT, etcdUserAddSpec (srvTLSId s) E ρ,

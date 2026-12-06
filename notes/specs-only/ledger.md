@@ -21545,6 +21545,29 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - The table lemma takes `e0 ≠ nil` and drops `isPkgInit auth`.
   - `Serve_dist` claims more (the fresh review, §9.5). The client `*_dist` axioms claim less.
   - Pending coordinator-E.
+- **Decision:** OK coordinator-E #84 7457284027 (conditional on 9.5's review): texts OK, keep `tokLogD`, land only after
+  the fresh review.
+- **As built (2026-12-06, `p2-a3/2026-12-06`; `notes/p2-authn.md` §9.7):** 9.2 as drafted; 9.3 as drafted with
+  the deviations below. Three changes from §9:
+  1. **No table lemma.** 9.1's `authNotEnabled_of_grpcErrOut` is not provable as stated. In `grpcErrOut`'s pass-through
+     branch, `ctxPassed e0` constrains only leaves without `Is`, and a marshal error (`marshalErrIs`, a non-leaf) has
+     no description there. It is also not needed: a handler owes `Ψe` only at `handlerDescs` (`handlerErrOut`), and
+     `authNotEnabledDesc` is none of them. So the handler takes the description from `srvErrOk` (`srvErrOk_descIs`)
+     and discharges the entry's clause with its premise vacuous (`authNotEnabledDesc_not_handler`).
+     `AuthServer.wp_Authenticate` stays at `P := True`, and `authnAns` gains only the success's `passwordChecked`.
+  2. **The entry's check is heap-free.** `passwordChecked … nil` names `authErrOf`'s `↦□` in its error disjunct,
+     which the table may not (`etc/heapfree-check.py`, root `etcdSvcOn`). The entry takes
+     `passwordOkV (Γ.au mid) m.1 rev` instead (`SvcOnDefs.lean`): `passwordChecked … nil`'s content, which
+     `passwordOkV_iff` (`AuthOnAuthn.lean`) shows equivalent. `_M` and `_D` convert.
+  3. **Names.** The strengthened member spec is `etcdAuthenticateSpecWLMd`/`LMd`, and `_W` is
+     `etcdAuthenticateSpecWLMd_W`.
+  - **Finding (open; for the 9.5 review and coordinator-E):** with (1), the entry's error clause is vacuous on both
+    sides of the gRPC model. A server owes `Ψe` only at `handlerDescs` (`grpcRunOkMd`/`grpcHandlerOwnOkMd` →
+    `handlerErrOut`), and a client's invoke relays `Ψe` only there (`InvGrpcCallLib.lean:169`). So AO3's fake server,
+    which always answers `ErrAuthNotEnabled`, still meets the new entry, and AO3's refutation of `New_user_dist` is
+    not closed by (a3). Closing it needs `authNotEnabledDesc ∈ handlerDescs`, a trusted grpc-model claim: no
+    interceptor or grpc path makes that description. Every handler would then owe `Ψe` there, and 9.1's
+    pass-through case would need `grpcErrOut` to exclude a non-context pass-through (`notCtxTree`).
 
 ## 2026-12-05 — (a4) `auth.authenticated`'s error arm: `ErrAuthNotEnabled` with the latest state disabled (#84 part 2 follow-up (a))
 

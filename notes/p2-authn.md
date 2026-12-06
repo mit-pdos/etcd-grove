@@ -1097,3 +1097,55 @@ A reviewer who did not write this checks:
 - **`tokLogD` stays in the entry** (R1). This keeps the AO2/AO3 design, and the KV `_D` lemmas' `tokAttV` needs it. It also makes `Serve_dist` claim R1's binding for Authenticate before `authnPos.law` is proved, as the other auth-on entries already do. The alternative is an entry with `tokIssued` at an abstract name, adding R1 later; that would leave `New_user_dist`'s `_D` unable to give the KV axioms their binding.
 - **The single-process `etcdAuthenticateSpec` stays plain** (9.2). Moving it to the metadata form would strengthen `authTokReg` and the `barrier` specs, with nothing needing it now.
 - **`grpcHandlerOwnOkMd_spec_mono` is a new lemma** (in `v3rpc/Results.lean` beside `_frame`, or in `InvGrpcBase`). An alternative with no new lemma is proving both handler theorems from one core.
+
+### 9.7 As built (2026-12-06, `p2-a3/2026-12-06`; coordinator-E OK #84 7457284027, conditional on 9.5's review)
+
+9.2 is as drafted. 9.3 is as drafted, `tokLogD` kept. Three deviations:
+
+1. **9.1 is not built.**
+   - As stated it is not provable. In `grpcErrOut`'s pass-through branch, `ctxPassed e0` constrains only leaves
+     without `Is`. A marshal error (`marshalErrIs`: not a leaf, `notCtxTree`) has no description there, and none
+     follows from `errMsgP` (a triple, not a fixed message: `descIs`'s rule).
+   - It is also not needed. A handler owes `Ψe` only at `handlerDescs` (`handlerErrOut`, mvcc's two read errors'),
+     and `authNotEnabledDesc` is neither (`authNotEnabledDesc_not_handler`, `AuthnServedOn.lean`).
+   - So `etcd_authenticateHandlerOkMd` takes the error's description from `srvErrOk` (`srvErrOk_descIs`) and
+     applies the entry's clause with its premise vacuous.
+   - `AuthServer.wp_Authenticate` stays at `P := True`. `authnAns` gains only the success's
+     `∃ rev, passwordChecked (.on γa) name rev nil`.
+2. **The entry's check is heap-free.**
+   - `passwordChecked … nil` names `authErrOf`'s `↦□` in its error disjunct. `authViewSnap` is declared over the
+     heap. A table entry may name neither (`etc/heapfree-check.py`, root `etcdSvcOn`).
+   - The entry takes `passwordOkV (Γ.au mid) m.1 rev` (`SvcOnDefs.lean`): the `.on` content, written over
+     `authStateAt`. `passwordOkV_iff` (`AuthOnAuthn.lean`) shows it equivalent to `passwordChecked (.on γa) … nil`.
+   - `_M` and `_D` convert, so `New_user_dist`'s `_D` gives `passwordChecked` as before.
+3. **Names.**
+   - The member's strengthened spec is `etcdAuthenticateSpecWLMd`/`etcdAuthenticateSpecLMd`, and `_W` is
+     `etcdAuthenticateSpecWLMd_W`.
+   - `Serve_dist.authnPos.law` is at `etcdAuthenticateSpecLMd` without `GrpcSpec.md`.
+   - The plain `etcd_authenticateHandlerOk` is a corollary (`v3rpc.grpcHandlerOwnOkMd_spec_mono`, `Results.lean`).
+
+**Finding (open, for 9.5 and coordinator-E): the error clause is vacuous in the gRPC model.**
+- A server owes `Ψe` only at `handlerDescs` (`grpcRunOkMd`, `grpcHandlerOwnOkMd`, `grpcServesEnt` → `handlerErrOut`).
+  A client's invoke relays `Ψe` only there (`InvGrpcCallLib.lean:169`).
+- So the fake server of `notes/axiom-review/p2-AO3.md` §1, which always answers `ErrAuthNotEnabled`, still meets the
+  new entry: its error's description is not in `handlerDescs`, so nothing is owed. AO3's refutation of
+  `New_user_dist` stands. The success side is closed: `passwordOkV` names `Γ.au mid`'s recorded states, which the
+  fake server cannot make.
+- 9.4's claim (3) is therefore no claim. The fix would be `authNotEnabledDesc ∈ handlerDescs`, a trusted grpc-model
+  claim: no grpc path or etcd interceptor makes that description.
+  - Every handler would then owe `Ψe` there. The KV/lease proofs' `handlerDescs` case splits gain a case.
+  - Authenticate's handler would need 9.1, whose pass-through case needs `grpcErrOut` to carry `togRPCError`'s
+    knowledge that a `notCtxTree` error is not passed through.
+
+**`nomention` (rule #8; at this branch's head, after a green build of every proof root, 62,337 jobs).** Over all
+exported results, `etcdSvcOn` and `authon.etcdAuthenticateSpecV` are each mentioned by the same 18 axioms (36 rows).
+- **`Serve_dist.wp_proof`**: in its precondition, `etcdAddrAtW`.
+  - By condition C, the table there is the server's obligation, so the axiom **claims more** (9.4).
+  - Inside, the entry is the handler triple's pre. Its continuations' hypotheses (`tokLogD`, `passwordOkV`, the
+    verdict at `authNotEnabledDesc`) are claims, but the error clause is vacuous: see the finding above.
+- **Seventeen client axioms**, each holding the table in its **precondition**, so each **claims less**:
+  - through `membersAt`/`etcdAddrAt`: `New_user_dist`, `KV_{Put,Get,Delete}On_dist`, `Txn_CommitOn_dist`,
+    `Lease_{Grant,Revoke,Leases,TimeToLive}On_dist`, `Auth_{UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission,AuthEnable}_dist`,
+    `Watch_dist`, `WatchOn_dist`;
+  - through `watchClientAt`: `RequestProgress_dist` (missing from 9.4's list).
+  - `New_user_dist`'s and the `*On_dist`'s `servedBy` posts are copies of the precondition's fact (9.4).
