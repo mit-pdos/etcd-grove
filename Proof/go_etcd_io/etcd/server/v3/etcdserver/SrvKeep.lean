@@ -241,13 +241,14 @@ abbrev srvSnapKeepK (k : SrvKN GF) (dd : GoString) : IProp GF :=
 /-- **The run's names' pure facts** for member `id` of raft names `γ` (up to the request registry) with
 data directory `dd`: the WAL directory and metadata, the snapshot directory's names, the program's
 file-system context (B7), and the geometry (T8's, from the boot's roots): the data directory `dd` is a root
-at `jd`, the WAL area `h.r` a root at `h.jr`, other than `dd`, the WAL directory below it, `snapDirOf dd`
+at `jd`, the WAL area `h.r` a root at `h.jr`, other than `dd`, the WAL directory below it (B4-R (a′), 2026-12-06: and the
+area's `InArea`/`cleanAbsPath`, `walAreaFacts`'s, which a crash's `walAreaHeld_intro` takes), `snapDirOf dd`
 the path `dd/member/snap`, and its index files' paths fit (`snapDir_split`'s premise). -/
 def srvKNOk (γ : SrvRaft) (id : w64) (dd : GoString) (k : SrvKN GF) : Prop :=
   (∃ r : GName, k.γ = { γ with reg := r }) ∧ k.h.dir = srvWalDirOf dd ∧
     k.h.md = walMetaEnc id k.cid ∧ k.γ.snapLoc id = some k.γd ∧ (∃ c, theFs GF = some c) ∧
     (dd, k.jd) ∈ k.h.R ∧ (k.h.r, k.h.jr) ∈ k.h.R ∧ k.h.r ≠ dd ∧
-    IsUnder k.h.r k.h.dir ∧
+    IsUnder k.h.r k.h.dir ∧ WalFs.InArea k.h.r k.h.dir go!"wal" ∧ cleanAbsPath k.h.r ∧
     config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
     ∀ i, PathFits (snap.snapDBPath (config.snapDirOf dd) i)
 

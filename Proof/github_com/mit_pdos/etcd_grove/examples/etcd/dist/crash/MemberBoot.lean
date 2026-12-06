@@ -232,7 +232,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   icases HR with ⟨%k, ⟨%hk, %hkc⟩, #Hrf, Hdur, Hwal, Hsnap, #Hsp, HKB⟩
   obtain ⟨γ, ρo, ⟨⟨ext, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩,
     νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ := k
-  obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hsd, hfit⟩ := hk
+  obtain ⟨⟨rr, hγ⟩, hdir, hmd, hsl, ⟨c, hfs⟩, hdR, hrR, hrne, hunder, hia, hca, hsd, hfit⟩ := hk
   have hS : ext = Sf := has.sem_eq.symm.trans Hf.sem_eq
   subst hS
   obtain ⟨Sc, okc, hasc, nec⟩ := c
@@ -265,29 +265,26 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
       ⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ Q hQ V' [i0] hDw hrR cfg.DataDir'
       (config.snapDirOf cfg.DataDir') jd jm J hdR hrne.symm hsd h1 h2 hfit ⊤ (by simp) (by simp)
       $$ Hwok Hwt Hcr Hosi Hrest
-    with ⟨%W', %Dw, Hcw, Hunl, -, -, -, -, #Hsh1, Hcp, %htw, Hslots, ⟨%q', %qc', Hp', Hcs', Hex⟩, -, Hdbn, Hrest⟩
+    with ⟨%W', %Dw, Hcw, Hunl, Hct', #Hao', Hres', -, #Hsh1, Hcp, %htw, Hslots, ⟨%q', %qc', Hp', Hcs', Hex⟩, #Hspd',
+      Hdbn, Hrest⟩
   obtain ⟨-, -, hV2, hwpD⟩ := htw
   -- the WAL directory's half call permission (the area root's: `r/wal` is under `r`)
   have hck : callKey R dir = callKey R r :=
     (Fs.callKey_eq (rj := (r, jr)) hRok hrR hunder).trans (Fs.callKey_eq (rj := (r, jr)) hRok hrR (.inl rfl)).symm
-  icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcp with ⟨-, Hcw2⟩
+  icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcp with ⟨Hcr2, Hcw2⟩
   ihave Hcw2 : osCallPerm (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R dir) (1 : Qp).half $$ [Hcw2]
   · rw [hck]; iexact Hcw2
   -- the snapshot directory's claims at the new generation (D-T7-4)
   have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
     (has := hasc) (ne := nec)
-  rw [← Qp.half_add_half q', ← Qp.half_add_half qc']
-  icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
-  icases (osCallPerm_split (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R (config.snapDirOf cfg.DataDir')) qc'.half qc'.half).1
-    $$ Hcs' with ⟨Hca, Hcb⟩
   ihave Hown : snap.snapDirOwnRaw (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' $$
-    [Hpa Hca Hex]
+    [Hp' Hcs' Hex]
   · iunfold snap.snapDirOwnRaw
     rw [backend.onFs_some hfs']
-    iexists R, q'.half, qc'.half
+    iexists R, q', qc'
     isplitr; · iexact Hosi
     isplitr; · iexact Hsh1
-    iframe Hpa Hca Hex
+    iframe Hp' Hcs' Hex
   -- the snapshot directory kept (T7's premise of T6), and the files taken not in it
   ihave #Hpd : osPathDur (hG := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩) R (config.snapDirOf cfg.DataDir') J $$ [Hsp]
   · iunfold osPathDur
@@ -356,9 +353,14 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     $$ Hdur Hcl Hlc Hcr [Hcw Hunl Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hwh, Hdg, Hdo⟩
   · iunfold memberWalCrash; iunfold memberWalCrashW; iframe Hcw Hunl Hcw2
   -- the backend's image (T10's second phase)
-  ispecialize Hcont $$ %S %σ %l %(q'.half) %(qc'.half) Hdo Hpb Hcb Hdbn Hosi Hsh1
-    %(bkImage.pathFits_backendPathOf_of_snapDB hfit)
+  imod osCommitLb_zero (L := ⟨fl', lc', nh', gs', th', cr'⟩) with #Hlb
+  ihave Hnm := crashK.bkNameF_fresh (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R V' hV2 J $$ Hsh1 Hlb Hdbn %i0 %hdb
+  ispecialize Hcont $$ %S %σ %l Hdo Hnm
   imod Hcont with ⟨%i, %A, %D, %m, Hdo, Himg⟩
+  -- the WAL area's share at the new generation (the root's path claim, its reservation and other half call
+  -- permission, `walAreaHeld_intro`)
+  imod osPathS_root (L := ⟨fl', lc', nh', gs', th', cr'⟩) R r jr (DFrac.own 1) hrR (E := ⊤) (by simp) $$ Hsh1
+    with Hpr
   -- the fresh registry (Q4) and the prefix generators' invariant (B6)
   imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := MemStorNamesRec) with ⟨%r', Hreg⟩
   ihave #Hpfo : idPfxInv ρo.ids.gen ρo.ids.pfx $$ []
@@ -384,23 +386,32 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   · ipureintro; exact ⟨⟨r', by subst hγ; rfl⟩, hkc⟩
   isplitl [Hrf'']
   · iexact Hrf''
-  iunfold srvCrashImage
+  iunfold srvCrashImageK
   iexists S, σ, i, A, D, m, ∅
-  iapply bkImage.crashImage_ofR (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i A D m W' Hc hρ.1 hρ.2 hdir hsl
+  iapply bkImage.crashImage_ofR (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i0 i A D m
+    ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) cid 0 Hc
+    hρ.1 hρ.2 hdir rfl hsl
   isplitl [Hdo]
   · iapply (show memberDurOut (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ id νk S σ l ⊢
       memberDurOut (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ id (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).νk S σ l from .rfl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
-  isplitl [Hwf Hwh]
-  · have hconv : ∀ a : WalA GF, walFilesK a id cid 0 σ Hc false ∗
-        walFilesH (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a ⊢
-        walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid σ Hc true := fun a =>
-      (walFilesK_RT (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid 0 σ Hc false).trans
-        (walFilesRT_walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid σ Hc)
-    ihave Hwf := hconv _ $$ [Hwf Hwh]
-    · iframe Hwf Hwh
-    iexact Hwf
+  isplitl [Hwf Hct']
+  · iunfold walImgRow
+    iunfold srvCrashRowsK
+    iunfold srvSpineRow
+    isplitl [Hwf]; · iexact Hwf
+    isplitr; · iexact Hao'
+    isplitl [Hct']; · iexact Hct'
+    iexists jd
+    isplitr; · ipureintro; exact ⟨hdR, hrR, hrne, hunder⟩
+    iexact Hspd'
+  isplitl [Hwh]; · iexact Hwh
+  isplitl [Hcr2 Hpr Hres']
+  · iexists (1 : Qp)
+    iapply walAreaHeld_intro (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩)
+      ({ (⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ : WalA GF) with W := W' } : WalA GF) 1 hia hca
+    iframe Hao' Hpr Hres' Hcr2
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
       walDanglingValid (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.cl (γ.snapLoc id) Hc from .rfl)
