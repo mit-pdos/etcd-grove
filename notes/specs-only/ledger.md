@@ -8,7 +8,7 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-06: `txn.opPlain` (kvscw P5, #84): admitting `putKeep`/`putIgnVal _ none` needs a wire fact the apply cannot see, and moves trusted axioms (STOPPED on rule #8, pending coordinator-E)
+## 2026-12-06: `txn.opPlain` (kvscw P5, #84): admitting `putKeep`/`putIgnVal _ none` needs a wire fact the apply cannot see, and moves trusted axioms (decided: (a), after (a′), with conditions)
 
 - **Spec.** `txn.opPlain`/`opsPlain`/`txnPlain`, `txn.opLeased`/`opsLeased`/`txnLeased` (`Proof/go_etcd_io/etcd/server/v3/
   etcdserver/txn/TxnRun.lean`), `txn.requestOpIs` (`txn/Requests.lean`), and through them `checkTxn.spec`/`Txn.spec`'s
@@ -38,7 +38,16 @@ One entry per defect, newest first, in this format:
   `txnPlain`/`rqOk`/`plainCover` through the server's shared state, polarity unread. `NewLoggableTxnRequest`,
   `storage.NewBackendQuota` (nested `Cost` triple in its post) claim less; `pbTxnRequestT_reg` (the registry's
   `TxnRequest` model) moves its `recv`, backed by the proved send (`putOfOp` sends lease `0`).
-- **Decision.** Open: coordinator-E (options in `kvscw/srv-status.md`, "## p5").
+- **Decision.** (a), after (a′), with these conditions (coordinator-E, #84 7460644670): P5 in full, under one review with
+  (a′)'s claims on the same applier triple, coordinated with m5a; (c) is out, not even as an interim. 1. The wire fact
+  (lease `0` under `IgnoreLease`) comes from code: on the client the proved send; on the server `checkPutRequest` on every
+  path to a proposal, carried through `rqOk`: an obligation the proposers discharge, never assumed at the apply. 2. The
+  five "claim more" axioms get a non-author review with Go: for `leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+  `Serve_dist`, does every applied txn op with `IgnoreLease` carry wire lease `0`, including entries from peers through raft
+  and from restart replay? For `Txn_CommitOn_dist`: admitting keep-lease puts at auth-on contradicts T4 ("auth-on
+  unchanged"): key the new admission to `au = false` (m5a's `KVNames.au`), or show Go's auth-on path accepts the same
+  requests and come back to coordinator-E; T4 does not move silently. 3. The 20 axioms of unread polarity are all read, in
+  the same `nomention` pass as (a′)'s. 4. This Decision.
 
 ## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
 
