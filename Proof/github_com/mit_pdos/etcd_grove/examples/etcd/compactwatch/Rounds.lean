@@ -427,7 +427,7 @@ theorem roundsInv_revLb [go_etcd_io.raft.v3.Assumptions] (γ : ReadNames) (γf �
   icases Hi with ⟨%σ, %n', %L, Hσ, Hmn, HL, Hrv, %Hok⟩
   have hE : (↑kvN : CoPset) ⊆ ⊤ \ ↑kvClientN :=
     Perennial.mask_ndot_ne' nroot _ _ (by decide)
-  imod (kv_revLbZ_le γ.raft γ.kv (⊤ \ ↑kvClientN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
+  imod (client.kv_revLbZ_leM γ.raft γ.kv (⊤ \ ↑kvClientN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
   ihave #Hlb' := monoNatLbOwn_get γv 1 σ.rev $$ Hrv
   imod Hclose $$ [Hσ Hmn HL Hrv] with -
   · inext; iexists σ, n', L; iframe Hσ Hmn HL Hrv; ipureintro; exact Hok
