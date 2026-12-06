@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `rangeOf` (UNFINISHED: the break branches are `sorry`): the loop over `pairs(b)`; what is left of the pure loop `rangeLoop` (Go's,
+The proof of `rangeOf`: the loop over `pairs(b)`; what is left of the pure loop `rangeLoop` (Go's,
 case for case) from the index on, after the entries collected, is the whole loop's result, which is
 `rangeA` (`rangeLoop_rangeA`).
 -/
@@ -81,7 +81,77 @@ theorem rangeOf.wp_proof (wp_pairs : pairs.spec (GF := GF) (hG := hG)) :
     · have Hnlt := Hif; clear Hif
       try wp_auto
       repeat' wp_if_destruct
-      all_goals sorry
+      all_goals try (exfalso; contradiction)
+      · -- End = "", the key: append, then break
+        wp_apply wp_slice_literal (V := EPair) [pp]
+        isplitr
+        · ipureintro; rfl
+        iintro %sl2 ⟨Hsl2, -⟩
+        wp_apply wp_slice_append $$ [$Hacc $Hcap $Hsl2] as %asl' ⟨Hacc, Hcap, -⟩
+        try wp_auto
+        repeat' wp_if_destruct
+        all_goals try (exfalso; contradiction)
+        wp_for_post
+        try wp_auto
+        iapply HΦ
+        iframe
+        ipureintro
+        rw [← Hloop, rangeLoop_cons_last _ _ _ _ Hnlt
+          (by rintro (⟨_, h⟩ | ⟨h, _⟩); exact h ‹pp.Key' = op.Key'›; exact h ‹op.End' = []›)
+          (Or.inl ‹op.End' = []›), List.map_append, List.map_singleton]
+      · -- End = "", another key: break
+        wp_for_post
+        try wp_auto
+        iapply HΦ
+        iframe
+        ipureintro
+        rw [← Hloop, rangeLoop_cons_stop _ _ _ _ Hnlt (Or.inl ⟨‹op.End' = []›, Hif⟩)]
+      · -- End <= key: break
+        wp_for_post
+        try wp_auto
+        iapply HΦ
+        iframe
+        ipureintro
+        rw [← Hloop, rangeLoop_cons_stop _ _ _ _ Hnlt (Or.inr ⟨‹¬op.End' = []›, not_lt_of_le' Hif⟩)]
+      · -- key < End: append, then the limit
+        wp_apply wp_slice_literal (V := EPair) [pp]
+        isplitr
+        · ipureintro; rfl
+        iintro %sl2 ⟨Hsl2, -⟩
+        wp_apply wp_slice_append $$ [$Hacc $Hcap $Hsl2] as %asl' ⟨Hacc, Hcap, -⟩
+        ihave %Hal := ownSlice_len $$ Hacc
+        have hE : ¬op.End' = [] := ‹¬op.End' = []›
+        have h2 : ¬((op.End' = [] ∧ (entOf pp).1 ≠ op.Key') ∨
+            (op.End' ≠ [] ∧ ¬go.GoStringLt (entOf pp).1 op.End')) := by
+          rintro (⟨h, _⟩ | ⟨_, h⟩)
+          · exact hE h
+          · exact h (lt_of_not_le' Hif)
+        have hlen : (List.map entOf acc ++ [entOf pp]).length = sint.nat asl'.len := by
+          simpa using Hal.1
+        try wp_auto
+        repeat' wp_if_destruct
+        all_goals try (exfalso; contradiction)
+        · -- Limit reached: break
+          wp_for_post
+          try wp_auto
+          iapply HΦ
+          iframe
+          ipureintro
+          rw [← Hloop, rangeLoop_cons_last _ _ _ _ Hnlt h2
+            (Or.inr (by rw [hlen]; exact (len_eq_limit _ _ Hal.2).2 ‹asl'.len = op.Limit'›)),
+            List.map_append, List.map_singleton]
+        · wp_for_post
+          iframe
+          iexists j + W64 1, asl', acc ++ [pp], pp
+          iframe
+          ipureintro
+          refine ⟨by word, by word, ?_⟩
+          have h3 : ¬(op.End' = [] ∨ (List.map entOf acc ++ [entOf pp]).length = op.Limit'.toNat) := by
+            rintro (h | h)
+            · exact hE h
+            · rw [hlen] at h; exact ‹¬asl'.len = op.Limit'› ((len_eq_limit _ _ Hal.2).1 h)
+          rw [← Hloop, show sint.nat (j + W64 1) = sint.nat j + 1 by word,
+            rangeLoop_cons_next _ _ _ _ Hnlt h2 h3, List.map_append, List.map_singleton]
   · (try simp only [decide_eq_false Hif, Bool.false_eq_true, ↓reduceIte]); wp_pures
     cleanup_bool_decide; (try wp_auto); cleanup_bool_decide
     have hnil : pls.drop (sint.nat j) = [] := List.drop_of_length_le (by word)

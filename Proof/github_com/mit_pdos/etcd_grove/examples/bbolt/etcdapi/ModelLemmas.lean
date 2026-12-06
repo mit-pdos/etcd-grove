@@ -367,6 +367,39 @@ theorem rangeLoop_rangeA (b : BktData) (op : EOp) : rangeLoop op [] (bktEnts b) 
         · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h)) hL
         · exact h), List.nil_append, List.length_nil, Nat.sub_zero]
 
+theorem not_lt_of_le' {a b : GoString} (h : go.GoStringLe a b) : ¬ go.GoStringLt b a := by
+  rcases h with rfl | h
+  · exact go.goStringLt_irrefl _
+  · exact go.goStringLt_asymm h
+
+theorem lt_of_not_le' {a b : GoString} (h : ¬ go.GoStringLe a b) : go.GoStringLt b a :=
+  lt_of_notLt_ne (fun h' => h (Or.inr h')) (fun e => h (Or.inl e.symm))
+
+theorem len_eq_limit (x L : w64) (hx : 0 ≤ sint.Z x) : sint.nat x = L.toNat ↔ x = L := by
+  constructor
+  · intro h; word
+  · intro h; subst h; word
+
+theorem rangeLoop_cons_stop (op : EOp) (acc l : List BoltEnt) (p : BoltEnt)
+    (h1 : ¬ go.GoStringLt p.1 op.Key')
+    (h2 : (op.End' = [] ∧ p.1 ≠ op.Key') ∨ (op.End' ≠ [] ∧ ¬ go.GoStringLt p.1 op.End')) :
+    rangeLoop op acc (p :: l) = acc := by
+  rw [rangeLoop, if_neg h1, if_pos h2]
+
+theorem rangeLoop_cons_last (op : EOp) (acc l : List BoltEnt) (p : BoltEnt)
+    (h1 : ¬ go.GoStringLt p.1 op.Key')
+    (h2 : ¬ ((op.End' = [] ∧ p.1 ≠ op.Key') ∨ (op.End' ≠ [] ∧ ¬ go.GoStringLt p.1 op.End')))
+    (h3 : op.End' = [] ∨ (acc ++ [p]).length = op.Limit'.toNat) :
+    rangeLoop op acc (p :: l) = acc ++ [p] := by
+  rw [rangeLoop, if_neg h1, if_neg h2, if_pos h3]
+
+theorem rangeLoop_cons_next (op : EOp) (acc l : List BoltEnt) (p : BoltEnt)
+    (h1 : ¬ go.GoStringLt p.1 op.Key')
+    (h2 : ¬ ((op.End' = [] ∧ p.1 ≠ op.Key') ∨ (op.End' ≠ [] ∧ ¬ go.GoStringLt p.1 op.End')))
+    (h3 : ¬ (op.End' = [] ∨ (acc ++ [p]).length = op.Limit'.toNat)) :
+    rangeLoop op acc (p :: l) = rangeLoop op (acc ++ [p]) l := by
+  rw [rangeLoop, if_neg h1, if_neg h2, if_neg h3]
+
 end range
 
 /-! ## `runTxn` -/
