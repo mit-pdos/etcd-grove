@@ -1,0 +1,536 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# etcdapi: the global ghost state (2026-12-05, W2 of `notes/bbolt-etcdapi-proof.md`, §A)
+
+The workload's ghost state, allocated once at the start (`EtcdapiGS`, the global names) and kept in
+plain invariants, so that every generation of the server, the crash update and the checker open the
+same ones. Definitions only; the laws (allocation, the clock's bump, an event's append, the
+truncation at a crash, the round's close) are the proof stage's (W2a), listed in the note.
+
+## The event log (`logInv`, §A.1)
+
+- `Clk := Nat × Nat`, a logical time (round, reading), ordered lexicographically (`clkLe`, `clkLt`).
+- `Ev`: a commit `commit tok t τ` (the transaction `t` committed, at the time `τ`) or a read
+  `read tok τ` (a transaction of the token `tok` read the state then). An event's **index** is the
+  number of commits up to it; `stOf es k` is the state after the first `k` commits of `es` (from `∅`,
+  the first boot's empty database), `stEnd es` after all of them: a commit's state is not stored, it is
+  `runTxnA`'s (a deviation from the note's `commit tok t D τ`: `D` would only repeat `stOf`).
+- `logInv`: the log `evs` of the current generation `g` (a monotone list of generation `g`'s own
+  name, `gs[g]`), the durable prefix `durPre evs δ` (a monotone list for good: `evDur`), the
+  generation `g` (half; the server's `srvInv` the other, W3), `LogWf evs δ`, each event's persistent
+  facts (`evOk`: its time was a clock reading, its token was called no later, a commit's token asked
+  to commit) and the token it spent (`evSpent`: `lpR` or `lpC`). A crash truncates `evs` to
+  `durPre evs j'` with `j' ≥ δ` and moves to a fresh generation (§B): `durPre` is unchanged, so every
+  `evDur` stays true, while the generation's lower bounds (`evLbG`) are of the old name.
+
+## Tokens (§A.1)
+
+One `Tok` per recorded operation, allocated between its call reading and its first request: fresh
+ghost names. `tokCall tok τ` (persistent: its call time, a clock reading, and the round's issued
+set holds it), `lpR tok`/`lpC tok` (exclusive: spent by its read and commit events), `askedCommit`/
+`noCommit` (persistent, exclusive of each other: a decision `tok.a`, `tokUndecided` before it),
+`recTok tok` (exclusive: the history records a token once).
+
+## The clock (`clkInv`, §A.2)
+
+Every reading of the clock, in order (a monotone list, strictly increasing), and its current value
+(`ghostVar`, half; the other half in the current round's `histInv`). `clkLb τ`: `τ` was a reading.
+
+## The round's history (§A.3)
+
+`history`'s lock guards `histR` (half of `clock` and `ops`, the spare capacity, the time receipts that
+bound both, half of the abstract records); `histInv ρ h γr` holds the other halves while the round is
+open, with each record's facts (`opRec`, `recOk ρ`), the records' `recTok`, the round's issued tokens
+(`γr.iss`, a map whose keys are persistent) and the tokens issued but not yet recorded (`γr.un`, each
+with the fraction of the round's permission `γr.w` its client parked there); or the whole permission
+once closed. A client holds `histOwn h ρ q` (a fraction `q` of the permission); the checker, with the
+whole permission back (`wg.Wait`), closes `histInv`: no token is issued and unrecorded (a parked
+fraction with the whole would exceed `1`), so the issued set is the recorded one, and it reads
+`h.ops` without the lock.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.ModelDefs
+public import Perennial.Ghost.MonoList
+public import Perennial.Ghost.GhostMap
+public import Perennial.Ghost.GhostVar
+public import Perennial.Ghost.Token
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt_etcdapi
+
+open Iris Iris.BI Iris.ProofMode
+open github_com.anishathalye.porcupine
+open bbolt (Data BktData BoltEnt bktEnts)
+
+/-! ## Countable instances of the model's types (for the ghost state) -/
+
+instance ResA.countable : Pos.Countable ResA :=
+  .ofInjective (fun r => Pos.Countable.encode (r.code, r.found, r.val, r.pairs, r.dump))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5⟩ := h
+      subst h1 h2 h3 h4 h5; rfl)
+
+instance OutA.countable : Pos.Countable OutA :=
+  .ofInjective (fun o => Pos.Countable.encode (o.known, o.results))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2⟩ := h
+      subst h1 h2; rfl)
+
+section countable
+variable [GooseExts]
+
+instance EOp.countable : Pos.Countable EOp :=
+  .ofInjective (fun o => Pos.Countable.encode (o.Kind', o.Bucket', o.Key', o.Val', o.End', o.Limit'))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+      subst h1 h2 h3 h4 h5 h6; rfl)
+
+instance TxnA.countable : Pos.Countable TxnA :=
+  .ofInjective (fun t => Pos.Countable.encode (t.writable, t.ops, t.commit))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3⟩ := h
+      subst h1 h2 h3; rfl)
+
+end countable
+
+/-! ## Time -/
+
+/-- A logical time: the round, then the reading of the history's clock in it. -/
+abbrev Clk := Nat × Nat
+
+/-- The lexicographic order of times. -/
+def clkLe (a b : Clk) : Prop := a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 ≤ b.2)
+/-- The strict lexicographic order of times. -/
+def clkLt (a b : Clk) : Prop := a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 < b.2)
+
+instance : DecidableRel clkLe := fun a b => by unfold clkLe; infer_instance
+instance : DecidableRel clkLt := fun a b => by unfold clkLt; infer_instance
+
+/-- `never` (`1<<63 - 1`), the return time of an operation whose outcome is unknown. -/
+def neverN : Nat := 2 ^ 63 - 1
+
+/-! ## Tokens and events -/
+
+/-- A recorded operation's token: fresh ghost names, allocated between its call reading and its
+first request. -/
+structure Tok where
+  /-- its call time (a one-element monotone list) -/
+  c : GName
+  /-- `lpR`: spent by its read event -/
+  r : GName
+  /-- `lpC`: spent by its commit event -/
+  m : GName
+  /-- the commit decision (`askedCommit`/`noCommit`: a monotone list, empty then one `Bool`) -/
+  a : GName
+  /-- `recTok`: the history records it once -/
+  h : GName
+deriving DecidableEq
+
+instance Tok.countable : Pos.Countable Tok :=
+  .ofInjective (fun t => Pos.Countable.encode (t.c, t.r, t.m, t.a, t.h))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5⟩ := h
+      subst h1 h2 h3 h4 h5; rfl)
+
+section events
+variable [GooseExts]
+
+/-- An event of the log: a commit of the transaction `t` at `τ`, or a read at `τ`, each of the
+operation of the token `tok`. -/
+inductive Ev where
+  | commit (tok : Tok) (t : TxnA) (τ : Clk)
+  | read (tok : Tok) (τ : Clk)
+
+/-- An event as a sum (for the countable instance). -/
+def Ev.toSum : Ev → (Tok × TxnA × Clk) ⊕ (Tok × Clk)
+  | .commit tok t τ => .inl (tok, t, τ)
+  | .read tok τ => .inr (tok, τ)
+
+instance Ev.countable : Pos.Countable Ev :=
+  .ofInjective (fun e => Pos.Countable.encode e.toSum)
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> simp_all [Ev.toSum])
+
+/-- An event's token. -/
+def evTok : Ev → Tok
+  | .commit tok _ _ => tok
+  | .read tok _ => tok
+
+/-- An event's time. -/
+def evClk : Ev → Clk
+  | .commit _ _ τ => τ
+  | .read _ τ => τ
+
+/-- The transactions of the commits of `es`, in order. -/
+def commitsOf : List Ev → List TxnA
+  | [] => []
+  | .commit _ t _ :: es => t :: commitsOf es
+  | .read _ _ :: es => commitsOf es
+
+/-- The tokens of the reads of `es`, in order. -/
+def readToks : List Ev → List Tok
+  | [] => []
+  | .commit _ _ _ :: es => readToks es
+  | .read tok _ :: es => tok :: readToks es
+
+/-- The tokens of the commits of `es`, in order. -/
+def commitToks : List Ev → List Tok
+  | [] => []
+  | .commit tok _ _ :: es => tok :: commitToks es
+  | .read _ _ :: es => commitToks es
+
+/-- The number of commits of `es` (the index of an event appended to it). -/
+def nCommits (es : List Ev) : Nat := (commitsOf es).length
+
+/-- The state after the transactions `ts`, from the empty database. -/
+def stAfter (ts : List TxnA) : Data := ts.foldl (fun D t => (runTxnA D t).1) ∅
+
+/-- The state after the first `k` commits of `es`. -/
+def stOf (es : List Ev) (k : Nat) : Data := stAfter ((commitsOf es).take k)
+
+/-- The state after every commit of `es` (what an event appended to `es` reads). -/
+def stEnd (es : List Ev) : Data := stAfter (commitsOf es)
+
+/-- No value of `D` is empty (`Bucket.Get` reads an empty value back as nil: the server would answer
+it as absent). -/
+def valsNE (D : Data) : Prop :=
+  ∀ (n : GoString) (b : BktData) (k v : GoString), D !! n = some b → b !! k = some v → v ≠ []
+
+/-- The longest prefix of `es` whose events have indices at most `δ`: every event before the
+`δ+1`-th commit. -/
+def durPre : List Ev → Nat → List Ev
+  | [], _ => []
+  | .read tok τ :: es, δ => .read tok τ :: durPre es δ
+  | .commit tok t τ :: es, δ => if δ = 0 then [] else .commit tok t τ :: durPre es (δ - 1)
+
+/-- **The log's pure invariant**, of the log `evs` with `δ` commits durable. -/
+structure LogWf (evs : List Ev) (δ : Nat) : Prop where
+  /-- at most every commit is durable -/
+  dur_le : δ ≤ nCommits evs
+  /-- a commit is of a writable transaction that commits -/
+  commit_wc : ∀ tok t τ, Ev.commit tok t τ ∈ evs → t.writable = true ∧ t.commit = true
+  /-- no state holds an empty value -/
+  vals : ∀ k, k ≤ nCommits evs → valsNE (stOf evs k)
+  /-- a token reads at most once -/
+  reads_nodup : (readToks evs).Nodup
+  /-- a token commits at most once -/
+  commits_nodup : (commitToks evs).Nodup
+  /-- the times do not decrease -/
+  sorted : (evs.map evClk).Pairwise clkLe
+
+/-- **A known outcome's event** in the log prefix `es`: `es` ends with the event of `tok` at `τ` (a
+commit of `t` if `t` is writable and commits, else a read), and the results `rs` are `t`'s run on the
+state before it. -/
+def knownEvP (tok : Tok) (t : TxnA) (rs : List ResA) (es : List Ev) (τ : Clk) : Prop :=
+  ∃ es0, rs = (runTxnA (stEnd es0) t).2 ∧
+    es = es0 ++ [if t.writable && t.commit then Ev.commit tok t τ else Ev.read tok τ]
+
+end events
+
+/-! ## The round's records -/
+
+/-- A round's ghost names. -/
+structure RoundNames where
+  /-- the tokens issued in the round (a map, its keys persistent) -/
+  iss : GName
+  /-- the tokens issued and not yet recorded, each with its parked fraction -/
+  un : GName
+  /-- the round's permission (`ghostVar _ q ()`) -/
+  w : GName
+  /-- the abstract records (`ghostVar`, halves) -/
+  abs : GName
+deriving DecidableEq
+
+instance RoundNames.countable : Pos.Countable RoundNames :=
+  .ofInjective (fun t => Pos.Countable.encode (t.iss, t.un, t.w, t.abs))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      subst h1 h2 h3 h4; rfl)
+
+section recs
+variable [GooseExts]
+
+/-- An abstract record of the history: the token, the transaction, its call time (a reading of the
+round; `0` for an earlier round's pending transaction), its outcome and its return time (`neverN`
+if unknown). -/
+structure Rec where
+  tok : Tok
+  t : TxnA
+  call : Nat
+  out : OutA
+  ret : Nat
+
+instance Rec.countable : Pos.Countable Rec :=
+  .ofInjective (fun r => Pos.Countable.encode (r.tok, r.t, r.call, r.out, r.ret))
+    (fun a b h => by
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5⟩ := h
+      subst h1 h2 h3 h4 h5; rfl)
+
+end recs
+
+/-! ## The ghost vocabulary -/
+
+/-- The workload's global ghost names (allocated once at the start). -/
+class EtcdapiGS where
+  /-- the clock's readings (a monotone list) -/
+  clk : GName
+  /-- the clock's current value (`ghostVar`, halves: `clkInv`, the round's `histInv`) -/
+  cur : GName
+  /-- each generation's log name (a monotone list) -/
+  gens : GName
+  /-- the current generation (`ghostVar`, halves: `logInv`, the server's `srvInv`) -/
+  gen : GName
+  /-- the durable log (a monotone list) -/
+  dur : GName
+  /-- each round's names (a monotone list) -/
+  rounds : GName
+
+/-- The workload's namespace. -/
+def etcdapiN : Namespace := nroot.@"etcdapi"
+/-- The event log's invariant. -/
+def logN : Namespace := etcdapiN.@"log"
+/-- The clock's invariant. -/
+def clkN : Namespace := etcdapiN.@"clk"
+/-- A round's history's invariant. -/
+def histN : Namespace := etcdapiN.@"hist"
+
+section addrs
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- `h.mu`. -/
+abbrev hMu (h : Loc) : Loc :=
+  structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history go!"mu" h
+/-- `h.clock`. -/
+abbrev hClock (h : Loc) : Loc :=
+  structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history go!"clock" h
+/-- `h.ops`. -/
+abbrev hOps (h : Loc) : Loc :=
+  structFieldRef github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history go!"ops" h
+
+end addrs
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [eg : EtcdapiGS]
+
+/-! ### The clock -/
+
+/-- `τ` was a reading of the clock (persistent). -/
+def clkLb (τ : Clk) : IProp GF := iprop(∃ L : List Clk, monoListLbOwn eg.clk L ∗ ⌜τ ∈ L⌝)
+
+/-- **The clock's invariant**: its readings, strictly increasing, and (half of) the last. -/
+def clkInv : IProp GF :=
+  iprop(∃ (L : List Clk) (cur : Clk), monoListAuthOwn eg.clk 1 L ∗ ghostVar eg.cur (1 : Qp).half cur ∗
+    ⌜L.getLast? = some cur ∧ L.Pairwise clkLt⌝)
+
+/-- The clock's invariant (persistent). -/
+def clkCtx : IProp GF := inv clkN (clkInv (GF := GF))
+
+/-! ### Rounds and tokens -/
+
+/-- Round `ρ`'s names are `γr` (persistent). -/
+def roundIs (ρ : Nat) (γr : RoundNames) : IProp GF := monoListIdxOwn eg.rounds ρ γr
+
+/-- `tok` was issued in round `ρ` (persistent). -/
+def issuedIn (tok : Tok) (ρ : Nat) : IProp GF :=
+  iprop(∃ γr, roundIs ρ γr ∗ ghostMapElem γr.iss tok DFrac.discard ())
+
+/-- **`tok`'s call was at `τ`** (persistent): a reading of the clock, in whose round `tok` was
+issued. -/
+def tokCall (tok : Tok) (τ : Clk) : IProp GF :=
+  iprop(monoListIdxOwn tok.c 0 τ ∗ clkLb τ ∗ issuedIn tok τ.1)
+
+/-- `tok`'s read event is still to come (exclusive). -/
+def lpR (tok : Tok) : IProp GF := token tok.r
+/-- `tok`'s commit event is still to come (exclusive). -/
+def lpC (tok : Tok) : IProp GF := token tok.m
+/-- The history records `tok` once (exclusive). -/
+def recTok (tok : Tok) : IProp GF := token tok.h
+
+/-- `tok`'s client has not decided whether it asks to commit (exclusive). -/
+def tokUndecided (tok : Tok) : IProp GF := monoListAuthOwn (A := Bool) tok.a 1 []
+
+/-- **`tok`'s client asked to commit** (persistent; a commit event needs it). -/
+def askedCommit (tok : Tok) : IProp GF :=
+  iprop(monoListIdxOwn tok.a 0 true ∗ ∃ τ, tokCall tok τ)
+
+/-- **`tok`'s client sends no commit request, ever** (persistent; exclusive of `askedCommit`). -/
+def noCommit (tok : Tok) : IProp GF := monoListIdxOwn tok.a 0 false
+
+/-! ### The event log -/
+
+/-- An event's persistent facts: its time was a reading, its token was called no later, a commit's
+token asked to commit. -/
+def evOk (e : Ev) : IProp GF :=
+  iprop(clkLb (evClk e) ∗ (∃ c, tokCall (evTok e) c ∗ ⌜clkLe c (evClk e)⌝) ∗
+    match e with
+    | .commit tok _ _ => askedCommit tok
+    | .read _ _ => True)
+
+/-- The token an event spent. -/
+def evSpent : Ev → IProp GF
+  | .commit tok _ _ => lpC tok
+  | .read tok _ => lpR tok
+
+/-- **The event log's invariant** (see the file header). -/
+def logInv : IProp GF :=
+  iprop(∃ (g : Nat) (gs : List GName) (γE : GName) (evs : List Ev) (δ : Nat),
+    monoListAuthOwn eg.gens 1 gs ∗ ⌜gs.length = g + 1 ∧ gs[g]? = some γE⌝ ∗
+    monoListAuthOwn γE 1 evs ∗ monoListAuthOwn eg.dur 1 (durPre evs δ) ∗
+    ghostVar eg.gen (1 : Qp).half g ∗ ⌜LogWf evs δ⌝ ∗
+    ([∗list] e ∈ evs, evOk e) ∗ [∗list] e ∈ evs, evSpent e)
+
+/-- The event log's invariant (persistent). -/
+def logCtx : IProp GF := inv logN (logInv (GF := GF))
+
+/-- `es` is a prefix of generation `g`'s log (persistent). -/
+def evLbG (g : Nat) (es : List Ev) : IProp GF :=
+  iprop(∃ γE, monoListIdxOwn eg.gens g γE ∗ monoListLbOwn γE es)
+
+/-- **`es` is a prefix of the log, for good** (persistent). -/
+def evDur (es : List Ev) : IProp GF := monoListLbOwn eg.dur es
+
+/-- **The known outcome `rs` of `t`, `tok`'s operation, has its event** (persistent): durable, at a
+reading `τ` (`knownEvP`). -/
+def knownEv (tok : Tok) (t : TxnA) (rs : List ResA) : IProp GF :=
+  iprop(∃ (es : List Ev) (τ : Clk), evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t rs es τ⌝)
+
+/-- `knownEv` with its time before `τmax` (persistent): what a record keeps. -/
+def knownEvB (tok : Tok) (t : TxnA) (rs : List ResA) (τmax : Clk) : IProp GF :=
+  iprop(∃ (es : List Ev) (τ : Clk), evDur es ∗ ⌜knownEvP tok t rs es τ ∧ clkLt τ τmax⌝)
+
+/-! ### The round's history -/
+
+/-- A record's outcome facts: a known one returned before `never`, after its event (or it is a
+read-only transaction with no operation and no result: a defragmentation, which has no event); an
+unknown one returns at `never`. -/
+def recOut (ρ : Nat) (r : Rec) : IProp GF :=
+  if r.out.known then
+    iprop(⌜r.ret ≠ neverN⌝ ∗ (knownEvB r.tok r.t r.out.results (ρ, r.ret) ∨
+      ⌜r.t.writable = false ∧ r.t.ops = [] ∧ r.out.results = []⌝))
+  else iprop(⌜r.ret = neverN⌝)
+
+/-- **A record of round `ρ`'s history** (persistent): called in the round (or an earlier round's
+pending transaction, at `0`, unknown), a writable transaction that commits or one that never asks
+to, and its outcome's facts. -/
+def recOk (ρ : Nat) (r : Rec) : IProp GF :=
+  iprop((tokCall r.tok (ρ, r.call) ∨ ⌜r.call = 0 ∧ r.out.known = false⌝) ∗
+    (⌜r.t.writable = true ∧ r.t.commit = true⌝ ∨ noCommit r.tok) ∗ recOut ρ r)
+
+/-- **The recorded operation `o` is the record `r`** (persistent). -/
+def opRec (ρ : Nat) (o : Operation) (r : Rec) : IProp GF :=
+  iprop(ioRep o.Input' o.Output' (r.t, r.out) ∗
+    ⌜sint.Z o.Call' = (r.call : Int) ∧ sint.Z o.Return' = (r.ret : Int)⌝ ∗ recOk ρ r)
+
+/-- **What `h.mu` guards**: half of the clock `c` and of `ops` (with their spare capacity and their
+records, read-only), the time receipts bounding both, half of the records. -/
+def histR (h : Loc) (γr : RoundNames) : IProp GF :=
+  iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec),
+    hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ∗
+    sl ↦*□ ops ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ ⧗ (c + 8 * ops.length) ∗
+    ghostVar γr.abs (1 : Qp).half abs)
+
+/-- The round's open state: the other halves, the clock's current value `(ρ, c)`, every record's
+facts and `recTok`, the issued tokens (each recorded or parked). -/
+def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
+  iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec)
+      (I : GMap Tok Unit) (U : GMap Tok Qp),
+    hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ∗
+    sl ↦*□ ops ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ghostVar γr.abs (1 : Qp).half abs ∗
+    ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
+    ghostMapAuth γr.iss 1 I ∗ ghostMapAuth γr.un 1 U ∗ ([∗map] _tok ↦ q ∈ U, ghostVar γr.w q ()) ∗
+    ⌜∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok ∨ (U !! tok).isSome⌝)
+
+/-- **Round `ρ`'s history invariant**: open, or closed (the whole permission). -/
+def histInv (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
+  iprop(histOpen ρ h γr ∨ ghostVar γr.w 1 ())
+
+/-- **`h` is round `ρ`'s history** (persistent): its names, its lock, its invariant, the clock's. -/
+def isHist (h : Loc) (ρ : Nat) (γr : RoundNames) : IProp GF :=
+  iprop(roundIs ρ γr ∗ sync.isMutex (hMu h) (histR h γr) ∗ inv histN (histInv ρ h γr) ∗ clkCtx)
+
+/-- **A client's handle of round `ρ`'s history `h`**: the fraction `q` of the round's permission. -/
+def histOwn (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
+  iprop(∃ γr, isHist h ρ γr ∗ ghostVar γr.w q ())
+
+/-- A token issued in round `ρ` and not yet recorded (exclusive): its parked fraction is in the
+round's invariant. -/
+def tokUnrec (ρ : Nat) (tok : Tok) : IProp GF :=
+  iprop(∃ (γr : RoundNames) (q : Qp), roundIs ρ γr ∗ ghostMapElem γr.un tok (DFrac.own 1) q)
+
+/-- **A fresh operation's token**, as a client holds it from its issue (after the call reading `τ`)
+to its record: its call, both events still to come, its decision open, its record still to make. -/
+def tokFresh (ρ : Nat) (tok : Tok) (τ : Clk) : IProp GF :=
+  iprop(⌜τ.1 = ρ⌝ ∗ tokCall tok τ ∗ lpR tok ∗ lpC tok ∗ tokUndecided tok ∗ recTok tok ∗ tokUnrec ρ tok)
+
+instance clkLb_persistent τ : Persistent (clkLb (GF := GF) τ) := by unfold clkLb; infer_instance
+instance clkCtx_persistent : Persistent (clkCtx (GF := GF)) := by unfold clkCtx; infer_instance
+instance logCtx_persistent : Persistent (logCtx (GF := GF)) := by unfold logCtx; infer_instance
+instance roundIs_persistent ρ γr : Persistent (roundIs (GF := GF) ρ γr) := by
+  unfold roundIs; infer_instance
+instance issuedIn_persistent tok ρ : Persistent (issuedIn (GF := GF) tok ρ) := by
+  unfold issuedIn; infer_instance
+instance tokCall_persistent tok τ : Persistent (tokCall (GF := GF) tok τ) := by
+  unfold tokCall; infer_instance
+instance askedCommit_persistent tok : Persistent (askedCommit (GF := GF) tok) := by
+  unfold askedCommit; infer_instance
+instance noCommit_persistent tok : Persistent (noCommit (GF := GF) tok) := by
+  unfold noCommit; infer_instance
+instance evLbG_persistent g es : Persistent (evLbG (GF := GF) g es) := by
+  unfold evLbG; infer_instance
+instance evDur_persistent es : Persistent (evDur (GF := GF) es) := by
+  unfold evDur; infer_instance
+instance knownEv_persistent tok t rs : Persistent (knownEv (GF := GF) tok t rs) := by
+  unfold knownEv; infer_instance
+instance knownEvB_persistent tok t rs τ : Persistent (knownEvB (GF := GF) tok t rs τ) := by
+  unfold knownEvB; infer_instance
+instance recOut_persistent ρ r : Persistent (recOut (GF := GF) ρ r) := by
+  unfold recOut; split <;> infer_instance
+instance recOk_persistent ρ r : Persistent (recOk (GF := GF) ρ r) := by
+  unfold recOk; infer_instance
+instance opRec_persistent ρ o r : Persistent (opRec (GF := GF) ρ o r) := by
+  unfold opRec; infer_instance
+instance isHist_persistent h ρ γr : Persistent (isHist (GF := GF) h ρ γr) := by
+  unfold isHist; infer_instance
+
+end defs
+
+end bbolt_etcdapi
+end EtcdGrove
+end Perennial
