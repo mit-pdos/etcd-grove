@@ -54,7 +54,7 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     (hNew : snap.New.spec (GF := GF) (hG := hG))
     (hOSB : storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG)) :
     storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh hdd hmo
+  intro _ _ cfg bo sn mp hk dq dq' md o beExist c E View RT BL γo P0 W0 Pk0 X Y t P D W Pk K γd R' Kr Rh c2 s2 bm Qc Qr hdd hmo hc2
   subst hmo
   wp_start as ⟨#Hlg, Hmdp, Hsm, Hbe, HRh, Hwand⟩
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -163,18 +163,25 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     try wp_auto
     ispecialize Hwand $$ %hlt HRTo HRh
     icases Hwand with ⟨Hpre, HKr⟩
-    iunfold rsbRecPre at Hpre
-    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hpath, Hopre⟩
+    iunfold rsbRecPreM at Hpre
+    icases Hpre with ⟨#HB, HSC, Hopen, HX, Hreq, Hheld, Hopre, %J, Hpath, Hst, Hkn⟩
     wp_apply hClose γo P0 W0 Pk0 bo X Y t $$ [HSC Hopen HX Hreq] as %cerr ⟨HY, Hstop⟩
     · iframe HSC Hopen HX Hreq; iframe #
+    -- (T1, 2026-12-05) `Close`'s commit witness to the caller's update (`Close` succeeds: `dbCloseOk` holds)
+    icases Hstop with ⟨%D0, Hsv, Hc⟩
+    icases Hc with (⟨-, Hc⟩ | %Hc)
+    rotate_left
+    · exact absurd (show backend.dbCloseOk from trivial) Hc
+    icases bClosedM_recClosedM γo t D0 $$ Hc with ⟨Hc, #Hrc⟩
+    ispecialize Hst $$ Hrc
     try wp_auto
     wp_apply (hSnapDir cfg_ptr _ cfg.DataDir' hdd) $$ [$DataDir] as -
     wp_apply (hNew cfg.Logger' (config.snapDirOf cfg.DataDir') ⟨_, rfl⟩) $$ [] as %ss Hss
     · iapply zapLoggerOk_orNil
       iexact Hlg
     try wp_auto
-    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' hdd rfl)
-      $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre] as %be %err ⟨Hmdp, Hsm, Hres⟩
+    wp_apply (hOSB cfg ss sn mp hk dq dq' _ o P D W Pk K γd R' c2 s2 J bm Qc Qr hdd rfl hc2)
+      $$ [$Hpkg $Hss $Hmdp $Hsm $Hheld $Hpath $Hopre $Hst $Hkn] as %be %err ⟨Hmdp, Hsm, Hres⟩
     try wp_auto
     iapply HΦ
     iframe Hmdp Hsm
@@ -182,19 +189,19 @@ theorem storage.RecoverSnapshotBackend.wp_proof
     iframe HY HKr
     isplitr
     · ipureintro; exact hlt
-    isplitl [Hstop]
-    · icases Hstop with ⟨%D0, Hsv, Hc⟩
-      iexists D0
+    isplitl [Hsv Hc]
+    · iexists D0
       iframe Hsv
-      icases Hc with (⟨-, Hc⟩ | Hc)
-      · ileft; iexact Hc
-      · iright; iexact Hc
+      ileft; iexact Hc
     icases Hres with (Hok | ⟨%Hp, H1, H2⟩)
     · ileft; iexact Hok
     · iright
-      iframe H1 H2
-      ipureintro
-      exact ⟨Hp.1, Hp.2.1, ss, Hp.2.2⟩
+      iframe H1
+      isplitr
+      · ipureintro
+        exact ⟨Hp.1, Hp.2.1, ss, Hp.2.2⟩
+      iexists J
+      iexact H2
 
 end proof
 

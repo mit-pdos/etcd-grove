@@ -119,9 +119,9 @@ structure StreamMsg (GF : BundledGFunctors) where
   tree : M → VTree
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** of every message `send` holds at `m`
-  (as `ProtoMsg.wireLen`, read the same way: known false where `send` leaves a level's unknown
-  fields free, among the stream models `pbWatchRequest`'s create, cancel and progress levels, F10
-  sweep; fixed by the switch S6). `grpcMsgMax` or more: no bound known (the default; responses), so the
+  (as `ProtoMsg.wireLen`, read the same way: every wire field must be pinned by `send`, unknown fields
+  included; `pbWatchRequest`'s `send` pins them nil at every level since 2026-12-05, #81 lead 12, the
+  F10 sweep). `grpcMsgMax` or more: no bound known (the default; responses), so the
   message cannot be sent (`cliStreamIs`). Part of the instance's trusted wire model. -/
   wireLen : M → Nat := fun _ => grpcMsgMax
   recv : Loc → M → IProp GF
@@ -253,9 +253,23 @@ def srvRecvTok {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp 
 def upAt {Req : StreamMsg GF} (γ : StreamNames) (i : Nat) (m : Req.M) : IProp GF :=
   monoListIdxOwn γ.up i m
 
+omit [_root_.Perennial.context.Assumptions] in
 instance upAt_persistent {Req : StreamMsg GF} (γ : StreamNames) (i : Nat) (m : Req.M) :
     Persistent (upAt (GF := GF) γ i m) := by
   unfold upAt; infer_instance
+
+omit [_root_.Perennial.context.Assumptions] in
+instance upAt_timeless {Req : StreamMsg GF} (γ : StreamNames) (i : Nat) (m : Req.M) :
+    Timeless (upAt (GF := GF) γ i m) := by
+  unfold upAt; infer_instance
+
+omit [_root_.Perennial.context.Assumptions] in
+/-- One position of the up queue holds one request. -/
+theorem upAt_agree {Req : StreamMsg GF} (γ : StreamNames) (i : Nat) (m m' : Req.M) :
+    upAt (GF := GF) (Req := Req) γ i m ∗ upAt (Req := Req) γ i m' ⊢ ⌜m = m'⌝ := by
+  unfold upAt
+  iintro ⟨H1, H2⟩
+  iapply (mono_list_idx_agree (GF := GF) γ.up i m m') $$ H1 H2
 
 /-- The requests `L` were sent up, in order, first (persistent). -/
 def upLb {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
@@ -264,6 +278,17 @@ def upLb {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
 instance upLb_persistent {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) :
     Persistent (upLb (GF := GF) γ L) := by
   unfold upLb; infer_instance
+
+/-- The receiver's token knows the request at each position it received: the last one, `q` at
+`L.length`. -/
+theorem srvRecvTok_upAt {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (q : Req.M) :
+    srvRecvTok (GF := GF) (Req := Req) γ (L ++ [q]) ⊢
+      srvRecvTok (Req := Req) γ (L ++ [q]) ∗ upAt (Req := Req) γ L.length q := by
+  unfold srvRecvTok upAt monoListIdxOwn
+  iintro ⟨H1, #H2⟩
+  iframe H1 H2
+  ipureintro
+  simp
 
 /-- The client closed the up queue after the requests `L` (persistent). -/
 def upClosed {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
@@ -331,6 +356,17 @@ theorem upLb_at {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (i : Na
   unfold upLb upAt
   iintro H
   iapply (monoListIdxOwn_get (GF := GF) i m h) $$ H
+
+omit [_root_.Perennial.context.Assumptions] in
+/-- The client's sender token knows every request sent: the one at `i` is `L`'s. -/
+theorem cliSendTok_upAt {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (i : Nat) (m : Req.M) :
+    cliSendTok (GF := GF) (Req := Req) γ L ∗ upAt (Req := Req) γ i m ⊢
+      cliSendTok (Req := Req) γ L ∗ ⌜L[i]? = some m⌝ := by
+  unfold cliSendTok upAt
+  iintro ⟨Ht, #Hu⟩
+  ihave %H := mono_list_auth_idx_lookup (GF := GF) γ.up (1 : Qp).half L i m $$ Ht Hu
+  iframe
+  ipureintro; exact H
 
 /-- The client knows what it received: its token's lower bound of the down queue. -/
 theorem cliRecvTok_lb {Rep : StreamMsg GF} (γ : StreamNames) (L : List Rep.M) :

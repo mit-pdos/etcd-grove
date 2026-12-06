@@ -92,7 +92,7 @@ theorem bfile_alloc_sy (path : GoString) (i : Ino) (gc : GName) (N : Namespace) 
   have hval : bRFacts H0 C.txid a := by
     obtain ⟨hph, hcur, hprev⟩ := ha
     refine ⟨by rw [hcur]; exact hH0, by rw [hprev]; exact hH0, ?_, by rw [hprev]; exact Nat.le_refl _,
-      .inr (hprev.trans hcur.symm), by rw [hph]; intro h; cases h⟩
+      .inr (hprev.trans hcur.symm), BRInit.of_ne (by rw [hph]; intro h; cases h)⟩
     intro k d hk
     rw [hcur]
     by_cases hkc : k = C.txid
@@ -164,7 +164,7 @@ theorem bfile_alloc (path : GoString) (i : Ino) (gc : GName) (N : Namespace) (C 
 
 /-- **The file out of its crash invariant**, with its bytes outside the ranges `L` durable (`bMeta`'s
 `DurOut`; with `L = []` every byte), no sync cut and the crash sizes the size alone (the invariant's
-facts: W6): `bfile_close` with those facts (W5/W6: what `DB.Close.specC`'s `fileHoldsMDurC` needs). -/
+facts: W6): `bfile_close` with those facts (W5/W6: the `fileHoldsMDurC` that `DB.Close.spec` at `inv` needs). -/
 theorem bfile_close_dur (p : BFile) (c : CsN) (hc : p.cs = some c) (C : CommitSt)
     (L : List (Nat × Nat)) (m : OsMeta)
     (xs : List ByteG) (E : CoPset) (hE : ↑c.N ⊆ E) (hl : xs.length = m.size) :

@@ -42,9 +42,9 @@ facts at `(γ', ρ)` and the image in keep form (`srvCrashImageK γ' ρ id dd`).
 def srvKeepRF_crash.law (Q : OsState → OsState → Prop) : Prop :=
   (∀ st st', Q st st' → WalFs.W1 walCodec st st') → (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
   ∀ (L L' : GooseLocalGS GF) (V' : Hist) (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState)
-    (kr : SrvKeepKey GF) (o : Bool),
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (o : Bool),
     L.goose_go_local_context = lctx → L'.goose_go_local_context = lctx →
-    (⊢ srvKeepRF (hG := ⟨G, etcd_dist.atCtx L⟩) γ id dd Sr kr o -∗ £ 1 -∗
+    (⊢ srvKeepRF (hG := ⟨G, etcd_dist.atCtx L⟩) γ id dd Sr kr γp B o -∗ £ 1 -∗
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' -∗
       idIssueCrashStart (gooseIdIssueGS (L := etcd_dist.atCtx L)) (gooseIdIssueGS (L := etcd_dist.atCtx L')) -∗

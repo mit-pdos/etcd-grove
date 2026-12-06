@@ -213,8 +213,7 @@ theorem txnLeasing.serverTxn.wp_proof
           wp_apply wp_load_slice_index cmps (sint.Z n) ccs DFrac.discard c Hn.1 $$ [Hccs] as -
           · iframe #; ipureintro; exact Hci
           ihave #Hc1 := Hccall $$ %(sint.nat n) %c %m %Hci %Hmi
-          iunfold cmpAt at Hc1
-          icases Hc1 with ⟨%Hcnn, #Hc2⟩
+          icases cmpAt_compareAt (GF := GF) _ _ $$ Hc1 with ⟨%Hcnn, #Hc2⟩
           iunfold compareAt at Hc2
           icases Hc2 with ⟨%ksl, %esl2, %u, #Hr1, #Hr2, #Hr3, #Hr4, #Hr5, #Hr6, #Hr7, #Hr8⟩
           wp_apply hCKey $$ [$cmp $Hr3] as cmp

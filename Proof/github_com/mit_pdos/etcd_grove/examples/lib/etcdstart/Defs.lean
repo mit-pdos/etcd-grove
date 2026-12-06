@@ -674,7 +674,7 @@ def memberUpOn (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn 
     -- (authkv's Main, 2026-10-30) the TLS fallback off (`ClientCertAuthEnabled` the
     -- configuration's `false`, `srvTLSId_false`) and the auth store's cost field (`BcryptCost()`'s)
     -- and (C1's A4, 2026-10-31) its `Authenticate` side (`srvAuthStoreOn`)
-    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗
+    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
     -- (auth-lease S4, 2026-11-16) the lessor's reader side at the lease mode (`memberUp`'s)
     srvLeaseRd s E m)
 
@@ -843,7 +843,7 @@ theorem serveViews_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Read
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   rw [hon, isServerReqM_false, isServerReadM_false]
   iframe #
   ipureintro; exact ⟨rfl, by rw [hM]; simp⟩

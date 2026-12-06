@@ -109,7 +109,7 @@ noncomputable def Orch [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def Node [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote.Node"
 
-/-- go: kvremote.go:38:6 -/
+/-- go: kvremote.go:41:6 -/
 noncomputable def encCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "c"
@@ -137,7 +137,7 @@ noncomputable def encCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:46:6 -/
+/-- go: kvremote.go:49:6 -/
 noncomputable def decCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty))) (Val #())))
@@ -172,7 +172,7 @@ noncomputable def decCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty go!"Kind"))) (Var "c")) (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty))) (Var "$res0")))))
 
-/-- go: kvremote.go:56:6 -/
+/-- go: kvremote.go:59:6 -/
 noncomputable def encROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "o"
@@ -196,7 +196,7 @@ noncomputable def encROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:63:6 -/
+/-- go: kvremote.go:66:6 -/
 noncomputable def decROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ROpt.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ROpt.ty))) (Val #())))
@@ -227,7 +227,7 @@ noncomputable def decROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ROpt.ty go!"Target"))) (Var "o")) (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ROpt.ty))) (Var "$res0")))))
 
-/-- go: kvremote.go:72:6 -/
+/-- go: kvremote.go:75:6 -/
 noncomputable def encTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "o"
@@ -264,7 +264,7 @@ noncomputable def encTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:82:6 -/
+/-- go: kvremote.go:85:6 -/
 noncomputable def decTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TOp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TOp.ty))) (Val #())))
@@ -311,7 +311,7 @@ noncomputable def decTOp.impl [GooseExts] [GoGlobalContext] : val :=
 /-- decLen reads a slice's length: at most the bytes left (every element takes at least one), so
     that a bad length fails instead of allocating.
 
-    go: kvremote.go:96:6 -/
+    go: kvremote.go:99:6 -/
 noncomputable def decLen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -345,7 +345,7 @@ noncomputable def decLen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))
 
-/-- go: kvremote.go:105:6 -/
+/-- go: kvremote.go:108:6 -/
 noncomputable def encCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "cs"
@@ -374,7 +374,7 @@ noncomputable def encCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:112:6 -/
+/-- go: kvremote.go:115:6 -/
 noncomputable def decCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty)))) (Val #())))
@@ -417,7 +417,7 @@ noncomputable def decCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty)))) (Var "$res0")))))
 
-/-- go: kvremote.go:121:6 -/
+/-- go: kvremote.go:124:6 -/
 noncomputable def encTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "os"
@@ -446,7 +446,7 @@ noncomputable def encTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:128:6 -/
+/-- go: kvremote.go:131:6 -/
 noncomputable def decTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TOp.ty)))) (Val #())))
@@ -489,7 +489,7 @@ noncomputable def decTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TOp.ty)))) (Var "$res0")))))
 
-/-- go: kvremote.go:137:6 -/
+/-- go: kvremote.go:140:6 -/
 noncomputable def encNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "n"
@@ -512,7 +512,7 @@ noncomputable def encNode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve encCmps []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
   (Val #()))))
 
-/-- go: kvremote.go:143:6 -/
+/-- go: kvremote.go:146:6 -/
 noncomputable def decNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Node.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Node.ty))) (Val #())))
@@ -542,7 +542,7 @@ noncomputable def decNode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Cmp.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Node.ty go!"Cmps"))) (Var "n")) (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Node.ty))) (Var "$res0")))))
 
-/-- go: kvremote.go:151:6 -/
+/-- go: kvremote.go:154:6 -/
 noncomputable def encVR.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "r"
@@ -566,7 +566,7 @@ noncomputable def encVR.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Str"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:158:6 -/
+/-- go: kvremote.go:161:6 -/
 noncomputable def decVR.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty))) (Val #())))
@@ -597,7 +597,7 @@ noncomputable def decVR.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty go!"Val"))) (Var "r")) (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.VR.ty))) (Var "$res0")))))
 
-/-- go: kvremote.go:167:6 -/
+/-- go: kvremote.go:170:6 -/
 noncomputable def encKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "kvs"
@@ -630,7 +630,7 @@ noncomputable def encKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:175:6 -/
+/-- go: kvremote.go:178:6 -/
 noncomputable def decKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KV.ty)))) (Val #())))
@@ -682,7 +682,7 @@ noncomputable def decKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KV.ty)))) (Var "$res0")))))
 
-/-- go: kvremote.go:187:6 -/
+/-- go: kvremote.go:190:6 -/
 noncomputable def encTRes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam "r"
@@ -715,7 +715,7 @@ noncomputable def encTRes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty) go!"Int"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc.Enc.ty)))) (Var "e"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: kvremote.go:196:6 -/
+/-- go: kvremote.go:199:6 -/
 noncomputable def decTRes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TRes.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TRes.ty))) (Val #())))
@@ -757,7 +757,7 @@ noncomputable def decTRes.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- EncInput is in's encoding: every field, in order (a slice as its length, then its elements).
 
-    go: kvremote.go:208:6 -/
+    go: kvremote.go:211:6 -/
 noncomputable def EncInput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -839,7 +839,7 @@ noncomputable def EncInput.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- DecInput decodes EncInput's encoding (into new slices).
 
-    go: kvremote.go:227:6 -/
+    go: kvremote.go:230:6 -/
 noncomputable def DecInput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Input.ty))) (Val #())))
@@ -935,7 +935,7 @@ noncomputable def DecInput.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- EncOutput is o's encoding: every field, in order.
 
-    go: kvremote.go:248:6 -/
+    go: kvremote.go:251:6 -/
 noncomputable def EncOutput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -1010,7 +1010,7 @@ noncomputable def EncOutput.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- DecOutput decodes EncOutput's encoding (into new slices).
 
-    go: kvremote.go:266:6 -/
+    go: kvremote.go:269:6 -/
 noncomputable def DecOutput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Output.ty))) (Val #())))
@@ -1100,7 +1100,7 @@ noncomputable def DecOutput.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Codec is txnlin's codec: inputs and outputs as above; a read is an input txnlin's model does not
     take as a write (txnwork.IsWrite); the unknown output is Output{Err: true}.
 
-    go: kvremote.go:287:6 -/
+    go: kvremote.go:290:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -1236,7 +1236,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
     client machine at nodes[c], the history checked by porcupine against txnlin's model within
     timeout (none if timeout <= 0). Its verdict (the theorem: never Illegal).
 
-    go: kvremote.go:308:6 -/
+    go: kvremote.go:311:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nodes"
   (Lam "ops"
@@ -1266,7 +1266,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
     except at once if its client fails to be made (no retry: the orchestrator's calls to it then go
     unanswered).
 
-    go: kvremote.go:316:6 -/
+    go: kvremote.go:319:6 -/
 noncomputable def Node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "addr"

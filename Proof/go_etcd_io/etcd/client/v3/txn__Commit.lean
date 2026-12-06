@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Perennial.Proof.sync.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
 public import Proof.go_etcd_io.etcd.client.v3.TxnDepthLemmas
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenLaws
 
 @[expose] public section
 
@@ -77,9 +78,19 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
     iframe
     isplitl []; rotate_left
     · ipureintro; exact ⟨rfl, Hsz.1.wire_lt, Hsz.2⟩
-    unfold txnReqAt txnWireOf
-    iexists cps, sps, fps
-    iframe #
+    unfold txnWireOf
+    iapply txnReqFrozenAt_intro
+    isplitl []
+    · iexact Hcsl
+    isplitl []
+    · iexact Hcpa
+    isplitl []
+    · iexact Hssl
+    isplitl []
+    · iexact Hspa
+    isplitl []
+    · iexact Hfsl
+    iexact Hfpa
   iunfold txnCallOut at Hres
   icases Hres with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr

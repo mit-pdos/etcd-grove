@@ -1,0 +1,48 @@
+=== RUN   TestRealEtcdWatchE2E
+    e2e_test.go:313: 3314 replies (13 fragments), 14640 events (8560 with prev_kv), 23200 key-values, 44864 byte arrays; 7320 events re-checked
+{"level":"error","ts":"2026-12-05T16:31:05.458977-0500","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"http: Server closed","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*serveCtx).startHandler.func1\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/serve.go:91"}
+{"level":"error","ts":"2026-12-05T16:31:05.459177-0500","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"mux: server closed","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*serveCtx).startHandler.func1\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/serve.go:91"}
+{"level":"error","ts":"2026-12-05T16:31:05.460090-0500","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"accept tcp 127.0.0.1:45655: use of closed network connection","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*Etcd).startHandler.func1\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:901"}
+{"level":"error","ts":"2026-12-05T16:31:05.478694-0500","caller":"embed/etcd.go:907","msg":"setting up serving from embedded etcd failed.","error":"accept tcp 127.0.0.1:45609: use of closed network connection","stacktrace":"go.etcd.io/etcd/server/v3/embed.(*Etcd).errHandler\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:907\ngo.etcd.io/etcd/server/v3/embed.(*Etcd).startHandler.func1\n\t/shared/etcd-grove/.lake/go-src/etcd/server/embed/etcd.go:901"}
+--- PASS: TestRealEtcdWatchE2E (47.55s)
+=== RUN   TestBaseRoundTrip
+    inject_test.go:176: empty reply decoded Events==nil: true; zero Kv/PrevKv decoded non-nil: true true
+--- PASS: TestBaseRoundTrip (0.01s)
+=== RUN   TestInjectEveryLevel
+=== RUN   TestInjectEveryLevel/outer_watch_id
+    inject_test.go:225: OVERRIDDEN [WatchResponse.unknownFields]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:999  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/outer_created
+    inject_test.go:225: OVERRIDDEN [WatchResponse.unknownFields]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  created:true  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/outer_canceled
+    inject_test.go:225: OVERRIDDEN [WatchResponse.unknownFields]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  canceled:true  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/outer_extra_event
+    inject_test.go:225: OVERRIDDEN [WatchResponse.unknownFields]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}  events:{type:DELETE  kv:{key:"zzz"  mod_revision:77}}
+=== RUN   TestInjectEveryLevel/header_revision
+    inject_test.go:225: OVERRIDDEN [ResponseHeader.unknownFields (hc.uf)]: the client decodes header:{cluster_id:1  member_id:2  revision:777  raft_term:3  leader_id:2}  watch_id:5  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/event_type
+    inject_test.go:225: OVERRIDDEN [Event.unknownFields (evCOf ev).uf]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  events:{type:DELETE  kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/event_kv_merge
+    inject_test.go:225: OVERRIDDEN [Event.unknownFields (evCOf ev).uf]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  events:{kv:{key:"a"  create_revision:9  mod_revision:12345  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/kv_mod_revision
+    inject_test.go:225: OVERRIDDEN [KeyValue.unknownFields (kvCOf ev.kv).uf]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  events:{kv:{key:"a"  create_revision:9  mod_revision:555  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:9  version:1  value:"u"}}
+=== RUN   TestInjectEveryLevel/prev_kv_mod_revision
+    inject_test.go:225: OVERRIDDEN [KeyValue.unknownFields (kvCOf pk).uf]: the client decodes header:{cluster_id:1  member_id:2  revision:10  raft_term:3  leader_id:2}  watch_id:5  events:{kv:{key:"a"  create_revision:9  mod_revision:10  version:2  value:"v"}  prev_kv:{key:"a"  create_revision:9  mod_revision:444  version:1  value:"u"}}
+--- PASS: TestInjectEveryLevel (0.07s)
+    --- PASS: TestInjectEveryLevel/outer_watch_id (0.01s)
+    --- PASS: TestInjectEveryLevel/outer_created (0.01s)
+    --- PASS: TestInjectEveryLevel/outer_canceled (0.01s)
+    --- PASS: TestInjectEveryLevel/outer_extra_event (0.01s)
+    --- PASS: TestInjectEveryLevel/header_revision (0.01s)
+    --- PASS: TestInjectEveryLevel/event_type (0.01s)
+    --- PASS: TestInjectEveryLevel/event_kv_merge (0.01s)
+    --- PASS: TestInjectEveryLevel/kv_mod_revision (0.01s)
+    --- PASS: TestInjectEveryLevel/prev_kv_mod_revision (0.01s)
+=== RUN   TestUTF8CancelReason
+    inject_test.go:245: server Send error: rpc error: code = Internal desc = grpc: error while marshaling: string field contains invalid UTF-8; client Recv error: rpc error: code = Internal desc = grpc: error while marshaling: string field contains invalid UTF-8
+--- PASS: TestUTF8CancelReason (0.01s)
+=== RUN   TestConcurrentSendsSharedFrozenEvents
+    inject_test.go:359: 8 streams x 200 replies sharing 21 event pointers / 1 KeyValue: ok
+--- PASS: TestConcurrentSendsSharedFrozenEvents (0.93s)
+PASS
+ok  	s11rw.test/wtest	49.718s
+RCDONE 0

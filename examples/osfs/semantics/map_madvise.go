@@ -23,7 +23,7 @@ import (
 // returned an arbitrary errno without a step of the extension; the outcomes are
 // the same, but as a step its errno can be constrained by a premise on steps
 // (NoMapLockErr: no error for a mapping of a covered file,
-// premise_no_map_lock_err.go).
+// assumption_no_map_lock_err.go).
 //
 // Lean: Impl.lean: the "Madvise" case of IsFsStep (st' = st, e' = #e for any
 // e); World.lean: DataOp (the tree left alone); unix.lean: Madvise.impl;

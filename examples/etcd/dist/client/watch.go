@@ -2,13 +2,21 @@ package client
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/anishathalye/porcupine"
+	"github.com/goose-lang/primitive"
 	"go.etcd.io/etcd/api/v3/mvccpb"
 	"go.etcd.io/etcd/cache/v3"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
+	"github.com/mit-pdos/etcd-grove/examples/etcd/dist/kvremote"
 	"github.com/mit-pdos/etcd-grove/examples/lib/etcdstart"
+	"github.com/mit-pdos/etcd-grove/examples/lib/lintest"
+	"github.com/mit-pdos/etcd-grove/examples/lib/lintest/perclient"
+	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
+	"github.com/mit-pdos/etcd-grove/examples/lib/txnwork"
 )
 
 // readTimeout bounds how long a workload reads its watch after its writers are done, so that a
@@ -49,17 +57,20 @@ func RunWatch(eps []string, nodes []string, nops int, ready func()) Result {
 }
 
 // RunCache is the cache workload (cache.Main minus its start, copied with its unexported helpers
-// cacheCollect, awaitProgress, checkProgress, lastVal, hasKey, checkGet; Lean: Workload.cache):
-// etcd's watch cache of cachePrefix over a client of its own, a cache watch of the prefix from
-// revision 2 opened before any write, len(nodes) writers of nops Puts each, at their own machines
-// through their own clients (remoteWriters);
-// then the watch read until it has reported every successful Put and checked as the watch
-// workload's; a progress notification requested and awaited, whose revision must be at most the
-// last event's; and the cache's Get of the prefix at the highest successful Put's revision, which
-// must answer each key's last watched value at or below it. The deployment's only workload writing
-// keys.
+// cacheCollect, awaitProgress, checkProgress, lastVal, hasKey, checkGet, and a linearizability
+// check of the cache's reads; Lean: Workload.cache): etcd's watch cache of cachePrefix over a client
+// of its own, a cache watch of the prefix from revision 2 opened before any write; then, all at
+// once, len(nodes) writers of nops Puts each, at their own machines through their own clients
+// (kvremote.Node), each Put a call of its own stamped here, and len(nodes) readers here of nops
+// default (linearizable) cache Gets each (cacheHistory); the history of the Puts and the Gets
+// checked by porcupine against txnlin's model (txnwork.Model: from an empty store at revision 1, a
+// failed or unanswered Put may take effect at any later time or never, a failed Get constrains
+// nothing; porcupine without a timeout, as the kv workload's); then the watch read until it has
+// reported every successful Put and checked as the watch workload's; a progress notification
+// requested and awaited, whose revision must be at most the last event's; and the cache's Get of
+// the prefix at the highest successful Put's revision, which must answer each key's last watched
+// value at or below it. The deployment's only workload writing keys.
 func RunCache(eps []string, nodes []string, nops int, ready func()) Result {
-	tried := etcdstart.GenAll(len(nodes)*nops, []string{cachePrefix + "k0", cachePrefix + "k1", cachePrefix + "k2"})
 	ccli, err := newClient(eps)
 	if err != nil {
 		return ended("cache: the cache's client failed to connect")
@@ -73,7 +84,11 @@ func RunCache(eps []string, nodes []string, nops int, ready func()) Result {
 	defer cancel()
 	wch := c.Watch(wctx, cachePrefix, clientv3.WithPrefix(), clientv3.WithRev(2))
 	ready()
-	oks := remoteWriters(nodes, tried, nops)
+	ops := cacheHistory(c, nodes, nops)
+	if !checkCacheLin(ops) {
+		return ended("cache: porcupine timed out (Unknown)")
+	}
+	tried, oks := cachePuts(ops, len(nodes))
 	t := time.AfterFunc(readTimeout, cancel)
 	defer t.Stop()
 	r := etcdstart.MaxRev(oks)
@@ -98,7 +113,127 @@ func RunCache(eps []string, nodes []string, nops int, ready func()) Result {
 		}
 		checkGet(evs, r, gresp.Kvs)
 	}
-	return checked()
+	res := checked()
+	res.Note = cacheNote(ops, len(nodes))
+	return res
+}
+
+// cachePrefix is the cache workload's prefix: txnwork's key space (txnwork.KeyPrefix), so that its
+// Puts and gets are inputs of txnwork's model over its keys (txnwork.Keys).
+const cachePrefix = txnwork.KeyPrefix
+
+// cacheKey is the key of txnwork's key space (txnwork.Keys) the random number n picks, uniformly.
+func cacheKey(n uint64) string {
+	keys := txnwork.Keys()
+	return keys[n%uint64(len(keys))]
+}
+
+// cacheGen is the cache workload's operation of client id, of w writers (cacheHistory): a writer's
+// (id < w) a Put of a random key of txnwork's key space (txnwork.Keys) with a random value
+// (etcdstart.Gen, as the watch workload's writers), a reader's a get of a key of it picked uniformly
+// (cacheKey).
+func cacheGen(w int) func(int) any {
+	return func(id int) any {
+		if id < w {
+			p := etcdstart.Gen(txnwork.Keys())
+			return txnwork.Input{Kind: txnwork.KPut, Key: p.Key, Val: p.Val}
+		}
+		return txnwork.Input{Kind: txnwork.KRange, Key: cacheKey(primitive.RandomUint64())}
+	}
+}
+
+// cacheGet runs a default get of key through the cache c (no WithSerializable, no WithRev: it reads
+// the server's revision linearizably, waits till the cache has reached it and answers from the cache
+// at its latest revision), in a context with the request timeout: its output as txnwork's get's
+// (txnwork's callGet over the cache: the reply's revision, and the key's value, mod revision and
+// version if it is found), Err on an error.
+func cacheGet(c *cache.Cache, key string) txnwork.Output {
+	ctx, cancel := context.WithTimeout(context.Background(), etcdstart.RequestTimeout)
+	resp, err := c.Get(ctx, key)
+	cancel()
+	if err != nil {
+		return txnwork.Output{Err: true}
+	}
+	out := txnwork.Output{Rev: resp.Header.Revision, Count: resp.Count, More: resp.More}
+	for _, kv := range resp.Kvs {
+		out.KVs = append(out.KVs, txnwork.KV{Key: string(kv.Key),
+			R: txnwork.VR{Val: string(kv.Value), Mod: kv.ModRevision, Ver: kv.Version, Create: kv.CreateRevision}})
+	}
+	return out
+}
+
+// cacheHistory runs the cache workload's clients all at once and returns their history
+// (perclient.History, with a counter clock: every call and return stamped on this machine):
+// len(nodes) writers, writer c's nops Puts each a call to its client machine nodes[c] (remote.Do
+// with kvremote's codec: one attempt, an unknown outcome, Output{Err: true}, if it gets no answer),
+// and len(nodes) readers, each nops gets through the cache c (cacheGet).
+func cacheHistory(c *cache.Cache, nodes []string, nops int) []porcupine.Operation {
+	w := len(nodes)
+	apply := func(id int, in any) any {
+		if id < w {
+			return remote.Do(nodes[id], in, kvremote.Codec(), kvremote.Attempt)
+		}
+		return cacheGet(c, in.(txnwork.Input).Key)
+	}
+	return perclient.History(apply, cacheGen(w), lintest.CounterClock(), 2*w, nops)
+}
+
+// checkCacheLin panics unless porcupine finds the history ops linearizable against txnlin's model
+// (txnwork.Model), searched without a timeout (0) as the kv workload's (RunKV): it reports whether the
+// verdict is Ok (the false branch is kept as RunKV's Unknown branch: a timeout of 0 never sets it).
+func checkCacheLin(ops []porcupine.Operation) bool {
+	r, _ := porcupine.CheckOperationsVerbose(txnwork.Model(), ops, 0)
+	if r == porcupine.Illegal {
+		panic("dist cache: porcupine found the history not linearizable")
+	}
+	return r == porcupine.Ok
+}
+
+// cachePuts is the Puts of the history ops of the cache workload with w writers (the operations of
+// clients below w): every Put tried, and those that returned no error, with their replies'
+// revisions (the watch workload's writers' logs).
+func cachePuts(ops []porcupine.Operation, w int) ([]etcdstart.KV, []etcdstart.PutRec) {
+	var tried []etcdstart.KV
+	var oks []etcdstart.PutRec
+	for _, op := range ops {
+		if op.ClientId < w {
+			in := op.Input.(txnwork.Input)
+			out := op.Output.(txnwork.Output)
+			tried = append(tried, etcdstart.KV{Key: in.Key, Val: in.Val})
+			if !out.Err {
+				oks = append(oks, etcdstart.PutRec{Rev: out.Rev, Key: in.Key, Val: in.Val})
+			}
+		}
+	}
+	return tried, oks
+}
+
+// cacheNote reports, of the history ops of the cache workload with w writers, how many Puts and
+// gets returned no error, how many (get, Put) pairs of those overlapped in time (each called before
+// the other returned), and how many of the gets found their key (read a Put's value): for the test
+// (Result.Note), never a check.
+func cacheNote(ops []porcupine.Operation, w int) string {
+	puts, gets, overlaps, found := 0, 0, 0, 0
+	for _, g := range ops {
+		if g.ClientId < w || g.Output.(txnwork.Output).Err {
+			continue
+		}
+		gets++
+		if len(g.Output.(txnwork.Output).KVs) > 0 {
+			found++
+		}
+		for _, p := range ops {
+			if p.ClientId < w && !p.Output.(txnwork.Output).Err && p.Call < g.Return && g.Call < p.Return {
+				overlaps++
+			}
+		}
+	}
+	for _, p := range ops {
+		if p.ClientId < w && !p.Output.(txnwork.Output).Err {
+			puts++
+		}
+	}
+	return fmt.Sprintf("puts %d, gets %d, overlapping %d, found %d", puts, gets, overlaps, found)
 }
 
 // cacheCollect is cache's collect (copied): it reads the cache's watch channel wch until an event

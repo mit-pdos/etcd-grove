@@ -45,6 +45,7 @@ public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
 
 @[expose] public section
@@ -517,15 +518,24 @@ instance srvDoneInv_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : G
     (c : GName) : Persistent (srvDoneInv (GF := GF) γ ρ id dd c) := by
   unfold srvDoneInv; infer_instance
 
-/-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the
-configurations whose server `run`'s deferred shutdown can stop with an image: auth off (with auth
-on, `Cleanup`'s auth closer is the apply thread's, not threaded; and a restart's image after
-`AuthEnable` is the open gap H) and no compaction mode (`apply.cmpOwn` is both what `kv.Close`
-takes and what the image's observation reads; and the image lacks the compaction-mode receipt,
-RESTART-RCPT). No compactor follows from the latter (`NewServer` makes one only in compaction mode,
-`srvStop.censusPart`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition, so
-that every started server's `run` has one spec. -/
-def srvStop.scope (E : apply.AEnv GF) : Prop := E.authOn = false ∧ E.cmp = false
+/-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the servers
+whose `run`'s deferred shutdown can stop with an image: auth off (with auth on, `Cleanup`'s auth closer
+is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H) and
+the auto-compactor off, the server's configured retention `AutoCompactionRetention` 0: `NewServer`
+makes a compactor only at a nonzero retention (`server.go`, `num != 0`; `srvStop.censusPart`), so no
+compactor holds a reader of the store at `Cleanup`, which closes the backend before it stops the
+compactor, whose `Stop` does not wait (a stop with a running compactor: the `cmp` removal's Stage C,
+F-d). A fact about the server (its configuration's field, read-only), which `NewServer`'s stop slot
+gives (`srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition,
+so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
+7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
+store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free.) -/
+def srvStop.scope (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
+
+instance srvStop.scope_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvStop.scope (GF := GF) s E) := by
+  unfold srvStop.scope; infer_instance
 
 /-- **The stop's serving readers** (R2c-4): the store's reader tokens a member's serving stocks
 hold (the gRPC run pool's raw stock, `srvRevokePoolN`, `srvServeStock`'s), which the stop request
@@ -538,7 +548,7 @@ abbrev srvStopReaders (E : apply.AEnv GF) : IProp GF :=
 
 /-- **A stop request** (2026-11-05, R2c-2; what `HardStop` sends on `s.stop` and `run` receives):
 evidence that the server at the request names `ρ` applied the bootstrap log (`srvBootApplied`,
-R2b-2 review F2), the stop's scope at the server's apply environment `E` (`srvStop.scope`), and the
+R2b-2 review F2), the stop's scope at the server `s` and its apply environment `E` (`srvStop.scope`), and the
 server's data directory `dd` with no dedicated WAL directory (`srvDataDir`, which the image names:
 the scope's other half), and (R2c-4, F-e) the store's readers of the serving stocks the server no
 longer uses (per-type stage B2, `srvServeStock`'s raw stock, `srvStopReaders`; until stage B3
@@ -548,7 +558,7 @@ request carried only `srvBootApplied ρ`, and `run.specStop` took the scope as p
 the readers were `run.specStop`'s (`srvShutdownPre`), which a serving member cannot give at its
 start. -/
 def srvStopReq (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) : IProp GF :=
-  iprop(srvBootApplied ρ ∗ ⌜srvStop.scope E⌝ ∗ srvDataDir s dd ∗ srvStopReaders E)
+  iprop(srvBootApplied ρ ∗ srvStop.scope s E ∗ srvDataDir s dd ∗ srvStopReaders E)
 
 /-- The stop request names only the request names' read side (`ρ.rd`): the same at the wait
 registry `start` makes (R2c-4). -/
@@ -578,12 +588,13 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 /-- **A stop request made** (R2c review F4): the boot evidence, the scope, the data directory and
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
-    (hsc : srvStop.scope E) :
-    srvBootApplied ρ ∗ srvDataDir s dd ∗ srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
-  unfold srvStopReq
-  iintro ⟨#Hb, #Hdd, Hr⟩
-  iframe Hb Hdd Hr
-  ipureintro; exact hsc
+    (hoff : E.authOn = false) :
+    srvBootApplied ρ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvDataDir s dd ∗
+      srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
+  unfold srvStopReq srvStop.scope
+  iintro ⟨#Hb, #Hret, #Hdd, Hr⟩
+  iframe Hb Hret Hdd Hr
+  ipureintro; exact hoff
 
 /-- The escrow names only the request names' read side (`ρ.rd`) (R2c-4). -/
 theorem srvDoneInv_wait (γ : SrvRaft) (ρ : ReqNames) (w : GName) (id : w64) (dd : GoString)
@@ -692,6 +703,10 @@ variable [MemStorReg GF]
 -- 2026-11-11, D2 (b)) as that method's proved post (`bootstrappedWAL__MemoryStorage.lean`); until
 -- then an opaque here.
 
+/-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half).
+(Moved here from `InvCrashImage.lean` by (G1) = (B1), 2026-12-06: `bootOkRK`'s crash-mode `Hpath` names it.) -/
+def srvRowShare : Qp := (1 : Qp).half
+
 /-- **The bootstrapped record of a restart** (DRAFT, R2c; `bootOk`'s restart case, L3): `bootOk`
 with the changes marked `[R2c]`: no peers (so `RestartNode`), the storage rebuilt from the WAL's
 records `σ` (`memStorRestarted`), the cluster's members recovered from the image's buckets at its
@@ -705,9 +720,9 @@ static cluster, the plan's scope: the restart contract's premise). (2026-11-03, 
 review: the write-back stock `bootLeft N`, the hooks stated once, as `bootOk`.) (Restart S6 B2, 2026-11-14,
 decided by etcd-grove-81: three rows copied from `bootOk`, which `NewServer.wp_proofR` needs: the
 wrapper's logger the configuration's, the backend file `bFile`, the registration as `mvccWReg`.) -/
-def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
-    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
     (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
@@ -722,8 +737,8 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `*http.Transport` (`bootstrap`'s `prt`, from `rafthttp.NewRoundTripper`, `bootstrap.go:72`:
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
-    "%Hprt" ∷ ⌜∃ t : Loc, bs.prt' =
-      GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+    -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
+    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
     -- (restart S6, 2026-11-13; D2, approved by the user via etcd-grove-81, 2026-11-12) the WAL
     -- `bootstrapWAL` opened and read (`wal.Open`, `ReadAll`), in its slot (`wal.restartOk`, sealed,
     -- `WalApi.lean`): open, read, its records exactly the files' `σ`, sized, the member's metadata
@@ -927,8 +942,9 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- for the boot (`bootNewPool`: the pool, a spare slot, the auth share, the stock): `bootstrap` builds the
     -- backend's reader pool itself, for `buildConfStateFromV3store`'s read; until then the raw slots
     -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
-    "Hnew" ∷ bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
+    -- (B4-R R4 point 3, Q4) at the open's mode tag `t` (`none` plain, `bootOkR`; `some i0` the crash-mode open's)
+    "Hnew" ∷ bootNewPoolM d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D t ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
@@ -947,7 +963,12 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `storage.OpenSnapshotBackend` renames a received image onto it (`os.Rename`'s axiom takes it)
     -- (S5, 2026-11-18) the claim on that name, naming the backend's file (`backend.bPath`, made of
     -- the stopped image's `srvFiles` file, which the restart's `bootstrap` opens)
-    "Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
+    -- (B4-R R4 (G1) = (B1), 2026-12-06, coordinator-E #50 7448393024) at the open's mode tag `t`: plain (`none`,
+    -- `bootOkR`), the whole claim as before; crash mode (`some _`), code's half (`srvRowShare`) in the directory `J`:
+    -- the slot's rows keep the other half through the restart (the crash law needs it)
+    "Hpath" ∷ (match t with
+      | none => backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')
+      | some _ => ∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) ∗
     -- (restart S6 B2, 2026-11-14) the backend's file at the backend path (`bootOk`'s; Go: both paths
     -- open the backend in the shared `bootstrapBackend(cfg, haveWAL)` at `cfg.BackendPath()`), for
     -- the snapshot path's `srvSnapRes`
@@ -960,6 +981,22 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- open token), and `NewServer`'s proof reassembles what it takes; until then the opaque
     -- `"#Hclose" ∷ □ {{ True }} b.Close() {{ True }}`, false (a second call panics)
 
+/-- (B4-R R4 point 3, Q4, 2026-12-05, decided by etcd-grove-03 #50 7435969234: one source) **The restart's bootstrapped
+record at the plain open's tag**: `bootOkRK … none`, the text it had before Q4 (`bootOkR_eq`, `rfl`); the crash
+contract's is `bootOkRK … (some i0)`. -/
+def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir
+
+theorem bootOkR_eq (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
+    (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
+    (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (Rw : TRow GF) (Lk : TLink GF)
+    (Ir : backend.BNames → IProp GF) :
+    bootOkR (GF := GF) cfg γ id N dir σ Hs i L D M b Rw Lk Ir =
+      bootOkRK cfg γ id N dir σ Hs i L D M b none Rw Lk Ir := rfl
 
 /-- **`bootstrap`'s contract on a stopped member's data directory** (DRAFT, R2c; L3; a premise, as
 `bootstrapContract`): with the configuration's URLs, the storage registry's authority, and the

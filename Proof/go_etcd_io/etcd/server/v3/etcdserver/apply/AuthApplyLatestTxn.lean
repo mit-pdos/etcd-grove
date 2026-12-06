@@ -211,7 +211,7 @@ theorem refusedMay_of_one (M : auth.AuthMode) (hs : List auth.AuthState) (ai : a
     simp only [List.mem_singleton] at hy
     subst hy
     exact ⟨y, hx, hn⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem refusedMay_mono (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
@@ -222,7 +222,7 @@ theorem refusedMay_mono (M : auth.AuthMode) (hs : List auth.AuthState) (ai : aut
     intro stl hl
     obtain ⟨y, hy, hn⟩ := h stl hl
     exact ⟨y, hm y hy, hn⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- A refused list's permission, each of which may be checked, is a checkable one refused. -/
@@ -234,7 +234,7 @@ theorem refusedMay_of_list (M : auth.AuthMode) (hs : List auth.AuthState) (ai : 
     intro stl hl
     obtain ⟨y, hy, hn⟩ := h stl hl
     exact ⟨y, hL y hy, hn⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem cmpsChecked_snoc (l : List CmpModel) (cm : CmpModel) (L : List Perm3) (e : GoString)

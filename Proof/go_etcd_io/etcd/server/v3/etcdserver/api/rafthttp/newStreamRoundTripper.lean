@@ -34,11 +34,11 @@ theorem rafthttp.newStreamRoundTripper.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
   wp_auto
-  wp_apply hNTT H tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
+  wp_apply hNTT tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
   iapply HΦ
   icases Hres with (%Hne | ⟨%He, #Hrt⟩)
   · ileft; ipureintro; exact Hne
-  · iright; iframe #; ipureintro; exact He
+  · iright; ispecialize Hrt $$ %H; iframe #; ipureintro; exact He
 
 end proof
 

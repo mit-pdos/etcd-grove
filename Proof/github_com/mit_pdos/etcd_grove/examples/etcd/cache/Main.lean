@@ -750,19 +750,21 @@ theorem Main.wp_proof [HasExt reflectExt]
     -- `gresp, err := c.Get(gctx, prefix, ...)`
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok⟩
     wp_apply (wp_CGet (EM := client.etcdModelOfKV γk) c cf γrd γd _ (W64 0) gctx gcd ckPfx gOptsSl
-        ([withPrefixM, withRevM m] : List (OpFull → OpFull))) $$ [$Hlt Hcrd]
+        ([withPrefixM, withRevM m] : List (OpFull → OpFull)) (W64 0)) $$ [$Hlt Hcrd]
       as %gresp %gerr ⟨Hlt, Hcrd, Hgres⟩
     · iframe; iframe #
       isplitr
       · ipureintro; exact hgnp
-      unfold storeRevLb; rw [show sint.nat (W64 0) = 0 from rfl]; iexact Hlb0
+      isplitr
+      · unfold storeRevLb; rw [show sint.nat (W64 0) = 0 from rfl]; iexact Hlb0
+      iapply (etcdReached_zero (EM := client.etcdModelOfKV γk))
     ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [Hlt Htok]
     · iframe
     (try wp_auto)
     -- `gcancel()`
     wp_apply Hgcancel
     (try wp_auto)
-    icases cacheGetResult_cases (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ _ $$ Hgres with (⟨%Hnull, Hgerr⟩ | ⟨%Hgnil, Hgok⟩)
+    icases cacheGetResult_cases (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ _ _ $$ Hgres with (⟨%Hnull, Hgerr⟩ | ⟨%Hgnil, Hgok⟩)
     · -- an error: `GetFailed`
       ihave #Prpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
       · iPkgInit
@@ -775,7 +777,7 @@ theorem Main.wp_proof [HasExt reflectExt]
         iapply HΦ; ipureintro; right; right; right; rfl
     · -- the answer: etcd's state under the prefix at `r`, which passes `checkGet`
       subst Hgnil
-      icases cacheGetOk_rev (EM := client.etcdModelOfKV γk) _ _ _ _ _ hm0 $$ Hgok with ⟨%hdr, %kvsSl, %m', Hresp, Hkvs, Hkcap, Hst⟩
+      icases cacheGetOk_rev (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ hm0 $$ Hgok with ⟨%hdr, %kvsSl, %m', Hresp, Hkvs, Hkcap, Hst⟩
       irevert Hst
       rw [Hcfe.1]
       iintro Hst

@@ -5,7 +5,7 @@ PWriteFinish lands the byte. The page cache is [2] (size 1, byte 1 zero), Linux'
 "truncate, then write" result, but no stamp's valAt gives it, so SectorWhole excludes the crash that
 keeps the page cache. Check: lake env lean notes/axiom-review/fs-v2-r7/otrunc_race.lean
 -/
-import GooseLang.Ext.Fs.Premises
+import GooseLang.Ext.Fs.Assumptions
 open Perennial Fs
 
 def f0 : OsFile := OsFile.ofBytes [1, 1]

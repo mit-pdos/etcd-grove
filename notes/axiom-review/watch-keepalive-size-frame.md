@@ -7,7 +7,7 @@ nested message's whole struct `↦□`, its `sizeCache` and `state` included: fa
 axiom or Go code outside protobuf's runtime reads these unexported cells, so no panic or wrong result follows; the
 claims are nonetheless false of the semantics.
 
-## F3: the old trusted Watch reply model (`pbWatchResponse`, registered by `v3rpc.pbWatchResponseT_reg`): **false as stated; open (fixed by the switch's S-F, and by D-W before it)**
+## F3: the old trusted Watch reply model (`pbWatchResponse`, registered by `v3rpc.pbWatchResponseT_reg`): **false as stated; fixed 2026-12-05 by D-W** (branch `grpc-dw/2026-12-05`: `mvcc.evIs := EtcdPb.eventRoC e (evCOf ev)`, `mvcc.kvPtrFixed := EtcdPb.kvRoC p (kvCOf kv)`, and C2b pins the reply's and header's unknown fields; in-depth review `dw-watch-model-review.md`: survives)
 
 **The text.** The old model's `send` and `recv` (`watchRespMsg`, `watchRespRecv`,
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatchStream.lean:196,224`) hold every event as `mvcc.evIs`

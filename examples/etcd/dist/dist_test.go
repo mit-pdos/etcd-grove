@@ -437,7 +437,30 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		t.Errorf("round %d: %v (work directory kept: %s)", round, res.Err, work)
 		return
 	}
+	for _, l := range res.Lines {
+		if err := cacheNonVacuous(l); err != nil {
+			t.Errorf("round %d: %v", round, err)
+		}
+	}
 	os.RemoveAll(work)
+}
+
+// cacheNonVacuous checks a checked cache workload's result line (client.RunCache's note): its
+// linearizability check saw successful gets of the cache overlapping successful Puts, and gets that
+// read a Put's value. Other lines pass.
+func cacheNonVacuous(l string) error {
+	const pfx = "cache: checked ("
+	if !strings.HasPrefix(l, pfx) {
+		return nil
+	}
+	var puts, gets, overlapping, found int
+	if _, err := fmt.Sscanf(l[len(pfx):], "puts %d, gets %d, overlapping %d, found %d", &puts, &gets, &overlapping, &found); err != nil {
+		return fmt.Errorf("cache: unreadable note in %q", l)
+	}
+	if overlapping == 0 || found == 0 {
+		return fmt.Errorf("cache: vacuous linearizability check: %q", l)
+	}
+	return nil
 }
 
 // TestDist runs random deployments of three members, each with a mix of compatible workloads on

@@ -44,7 +44,10 @@ proposal's (made or not; if made, deposited: it may still be applied), and which
 (`propErrIs`: kvscw P2, #84, 2026-12-05; never the apply's `errors.ErrKeyNotFound`); the apply's
 error, if `errors.ErrKeyNotFound`'s at lease `0`, with `Q` at a state where the put is refused
 (`putRefusedRes`: kvscw P3, the update fired there). Its clients take it at
-`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`). -/
+`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
+(#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
+levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
+wire. -/
 abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -63,6 +66,7 @@ abbrev EtcdServer.Put.spec : Prop :=
             (∃ log', o = .applied log' false) ∧ F <+: x.log⌝ ∗
           apply.putOutcomeIs x.log op resp GoInterface.nil o ∗
           apply.appliedHdr x.log (structFieldRef etcdserverpb.PutResponse go!"Header" resp) ∗
+          txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter x.log) else none) ∗
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗

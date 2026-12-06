@@ -103,6 +103,12 @@ then the premise holds for every request, review finding F1, packet §7.9); the 
 (proved from mvcc's reachable states, `txn.reach_crev`), and `etcdRangeSpecV_M` converts them
 (`rangeErrReply_compactedV`); the cross-machine content is again only the success arm's.
 
+The stop right (`cmp` removal Stage A, 2026-12-06, `notes/axiom-review/stop-scope-retention.md`): `memberUpL`
+holds `srvStopRight`, whose stop request now carries `srvStop.scope` (auth off and `AutoCompactionRetention ↦□ 0`,
+was auth off and `E.cmp = false`). This statement's text did not change; it stays true of Go only because
+`Serve` never sends on `s.stop` (no route from `Serve`'s services to `HardStop`/`Stop`, fork `a86c6b486`). A new
+pin, a changed `Serve`, or a new admin RPC reaching `HardStop` reopens that review.
+
 Retired by S2's etcd side: `grpcServes (etcdSvc Γ mid)` from the handlers' contracts (`phase7-plan.md` §2.4,
 §3, "`etcdstart`"), with `grpcRunNRMd` of etcd's KV handlers and chain (a voter fact and the auth store's
 disabled state carried by the server's invariants), and the remaining entries defined. **Obligation for S2's

@@ -1,7 +1,7 @@
 /-
 A weakest precondition of one operation of an extension, strengthened by what every step of the
 semantics' operation returns (`wp_ext_post`): when each step of `o` on `v` (in the semantics the
-program runs, which may be restricted by a premise, `Premises.lean`) ends in a value `r` with `Ψ r`,
+program runs, which may be restricted by a premise, `Assumptions.lean`) ends in a value `r` with `Ψ r`,
 a proof of `WP (ExternalOp X.name o v) {{ r, ⌜Ψ r⌝ -∗ Φ r }}` is one of `WP … {{ Φ }}`. It lets a
 spec of the operation proved over any semantics (with its error arms) give, over a semantics whose
 premise rules the errors out, a spec without them, from the spec itself. Untrusted.

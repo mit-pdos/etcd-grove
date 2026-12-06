@@ -75,8 +75,8 @@ def memberBuiltR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
 
 /-- **The cluster's persistent facts a restart reuses** (restart S7.4, P4-a of
 `notes/restart-s7-probe.md`, approved by etcd-grove-81 2026-11-14): the persistent part of
-`memberBoot` at the stopped incarnation's names `ρ` (auth off, no compaction, the lease mode
-`none`): its pure facts but the stand-in environment's (a restart picks a new one), the server's raft
+`memberBoot` at the stopped incarnation's names `ρ` (auth off, the lease mode `none`, any compaction
+mode: the `cmp` removal's A2, 2026-12-06, dropped `ρ.rd.kv.cmp = false`): its pure facts but the stand-in environment's (a restart picks a new one), the server's raft
 invariant, the cluster's ids invariant and its id `0` unclaimed, the proposals' mint and the read
 contexts' invariant (each over raft's names and the issued map only, which `restartNames` keeps:
 `srvPropMint` holds an exclusive authority, so a restart must reuse the stopped one's), and the KV
@@ -88,7 +88,7 @@ registered (`idKeyFactAt`), from which the claims' invariant gives its prefix go
 def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
-      ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ ρ.rd.kv.cmp = false ∧
+      ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
       lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
@@ -113,12 +113,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 open Iris.ProofMode in
-/-- **The restart's facts, out of a first start's boot bundle** (auth off, no compaction, the lease
-mode `none`), the bundle kept. -/
+/-- **The restart's facts, out of a first start's boot bundle** (auth off, the lease mode `none`, at any
+compaction mode `cmp`), the bundle kept. -/
 theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames)
-    (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) :
-    memberBoot γ ctxs ρ E₀ Φs id false .none ⊢
-      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id false .none := by
+    (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) {cmp : Bool} :
+    memberBoot γ ctxs ρ E₀ Φs id cmp .none ⊢
+      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id cmp .none := by
   iintro H
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
@@ -127,7 +127,7 @@ theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : Req
   isplitr
   · iunfold memberRestartFacts
     isplitr
-    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h8, h10⟩
+    · ipureintro; exact ⟨h1, h2, h3, h4, h5, h10⟩
     isplitr
     · ipureintro; exact Hnsn
     iframe #
@@ -151,7 +151,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **What a restarted incarnation's `NewServer` takes of the ghost state** (restart S7.4; auth off,
-no compaction, the lease mode `none`): `NewServer.specR`'s rows at the incarnation's names `ρ` and
+the lease mode `none`; since the `cmp` removal's A2, 2026-12-06, the stand-in's compaction mode the KV names'): `NewServer.specR`'s rows at the incarnation's names `ρ` and
 stand-in environment `E₀` but the image and the restart-only rows: `memberBoot`'s, without the
 node's boot token, the storage registry and the snapshot directory (the image holds them). -/
 def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
@@ -159,7 +159,7 @@ def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      Φs ρ.ids.pfx = srvFloorFact E₀ ∧ E₀.cmp = false ∧ ρ.rd.kv.cmp = false ∧
+      Φs ρ.ids.pfx = srvFloorFact E₀ ∧ E₀.cmp = ρ.rd.kv.cmp ∧
       E₀.Nx = srvApi.kvNx ρ.rd false ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
@@ -234,7 +234,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   iintro #Hf
   iunfold memberRestartFacts at Hf
   icases Hf with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hnz, #Hpm, #Hrc, #Hkv, %x, #Hkf⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := Hρ
+  obtain ⟨h1, h2, h3, h4, h5, h7⟩ := Hρ
   imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ E HE) $$ Hidc Hkf with %Hpok
   imod newServerNames_alloc (GF := GF) with ⟨%γs, %cok, %rev, Hidx, Hcok, Hrev⟩
   have γm : mvcc.api.MvccName := Classical.choice hne.1
@@ -252,7 +252,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   have hR := restartReqNames_restartNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc
   imodintro
   iexists restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc,
-    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false) false,
+    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false) ρ.rd.kv.cmp,
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩
@@ -262,7 +262,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   simp only [restartReqNames, env₀, ReqNames.ids, ReqNames.kv, IdNames.key]
   isplitr
   · ipureintro
-    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, h6, ?_, h7⟩ <;> first | trivial | rfl
+    refine ⟨h1, h2, h3, h4, h5, ?_, ?_, ?_, h7⟩ <;> first | trivial | rfl
   isplitr
   · ipureintro; exact Hnsn
   iframe Hsrl Hidc Hpfxi Hkf' Hpm Hrc Hkv Hidx Hcok Hrev

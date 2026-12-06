@@ -57,9 +57,9 @@ theorem wStkOwn_trunc (r : TxReg) (nl : Loc → Option (Loc × Nat)) (v : View) 
 page's, `top_node`; a page reference is the view page). -/
 theorem wp_br_count
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
-    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (nl : Loc → Option (Loc × Nat)) (els : List elemRef) (pids : List Nat)
-    (hc : wCurCtx X n bl rt) (hp : sPathR nl X.v bl rt els pids)
+    (hc : wCurCtx X S bl rt) (hp : sPathR nl X.v bl rt els pids)
     (hnl : ∀ e ∈ els, e.node' ≠ null → nl e.node' = X.nloc !! e.node')
     (j : Nat) (x : elemRef) (pid : Nat) (pg : List w8) (hx : els[j]? = some x)
     (hpid : pids[j]? = some pid) (hj : j + 1 < els.length) (hpg : X.v.pages !! pid = some pg)
@@ -69,7 +69,7 @@ theorem wp_br_count
   {{ RET #(W64 (pageCount pg : Int)); wtxWQ K tx r m q X ∗ ptr ↦ x }} := by
   have hok := hc.1
   have hvw : viewWF X.v := hok.2.2.2.2.2.2.2
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   obtain ⟨h2, -, h4096, -⟩ := Read.viewWF_page X.v hvw pid pg hpg
   obtain ⟨-, -, a3, -⟩ := hp.2.2.2 j x pid hx hpid
   obtain ⟨pg0, hpg0, hbr, -, -⟩ := a3 hj
@@ -100,7 +100,7 @@ theorem wp_br_count
       rcases List.mem_append.1 he with h | h
       · exact List.mem_append.2 (Or.inl h)
       · simp at h; subst h; simp) hpre
-    obtain ⟨rn, hrn, hlv, hleaf, hbrn⟩ := top_node X n bl rt B hc hB _ _ hpre' x pid (by simp)
+    obtain ⟨rn, hrn, hlv, hleaf, hbrn⟩ := top_node X S bl rt B hc hB _ _ hpre' x pid (by simp)
       (by simp) hnn
     cases hl : rn.nv.isLeaf' with
     | true =>
@@ -121,24 +121,24 @@ theorem wp_br_count
 /-- **`count()` of any level of a writer path whose leaf page holds its entries**: `cntAt`. -/
 theorem wp_lvl_count
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
-    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els : List elemRef)
-    (pids : List Nat) (hc : wCurCtx X n bl rt) (hp : sPathR nl X.v bl rt els pids)
-    (hlo : sLeafOK X.v ipg (wEs X n) pids els) (j : Nat) (hj : j < els.length) (x : elemRef)
+    (pids : List Nat) (hc : wCurCtx X S bl rt) (hp : sPathR nl X.v bl rt els pids)
+    (hlo : sLeafOK S.isRoot X.v ipg (wEs X S) pids els) (j : Nat) (hj : j < els.length) (x : elemRef)
     (hx : els[j]? = some x) (ptr : Loc) :
   {{ wtxWQ (GF := GF) K tx r m q X ∗ ptr ↦ x ∗ wStkOwn r nl X.v rt ipg els }}
     (App (Val (ptr @!! go.GoType.PointerType elemRef.ty @!! go!"count")) (Val #()))
-  {{ RET #(W64 (cntAt X.v (wEs X n) pids els j : Int)); wtxWQ K tx r m q X ∗ ptr ↦ x ∗
-      ⌜cntAt X.v (wEs X n) pids els j < 2 ^ 63⌝ }} := by
+  {{ RET #(W64 (cntAt X.v (wEs X S) pids els j : Int)); wtxWQ K tx r m q X ∗ ptr ↦ x ∗
+      ⌜cntAt X.v (wEs X S) pids els j < 2 ^ 63⌝ }} := by
   iintro %Φ ⟨Hw, He, #Hown⟩ HΦ
   by_cases hj1 : j + 1 < els.length
   · obtain ⟨pid, pg, hpid, hpg, -, -⟩ := sPathR_br nl X.v bl rt pids els hp j hj1 x hx
-    rw [cntAt_br X.v (wEs X n) pids els j pid pg hj1 hpid hpg]
+    rw [cntAt_br X.v (wEs X S) pids els j pid pg hj1 hpid hpg]
     unfold wStkOwn
     icases Hown with ⟨#Hnls, -⟩
     icases WBridge.wtxWQ_nodeLoc_agree K tx r m q X nl els $$ [Hw] with ⟨Hw, %Hag⟩
     · iframe; iframe #
-    wp_apply wp_br_count hCnt K tx r m q X n bl rt nl els pids hc hp Hag j x pid pg hx hpid hj1 hpg
+    wp_apply wp_br_count hCnt K tx r m q X S bl rt nl els pids hc hp Hag j x pid pg hx hpid hj1 hpg
       ptr $$ [Hw He] as ⟨Hw, He⟩
     · iframe
     iapply HΦ
@@ -146,11 +146,11 @@ theorem wp_lvl_count
     ipureintro
     have : pageCount pg < 2 ^ 16 := by unfold pageCount; exact BitVec.isLt _
     omega
-  · rw [cntAt_leaf X.v (wEs X n) pids els j (by omega)]
+  · rw [cntAt_leaf X.v (wEs X S) pids els j (by omega)]
     have hlast : els.getLast? = some x := by
       rw [List.getLast?_eq_getElem?, show els.length - 1 = j by omega]; exact hx
     obtain ⟨E, rfl⟩ := List.getLast?_eq_some_iff.mp hlast
-    wp_apply WFirst.wp_top_count hCnt K tx r m q X n bl rt ipg nl E x pids ptr hc hp hlo
+    wp_apply WFirst.wp_top_count hCnt K tx r m q X S bl rt ipg nl E x pids ptr hc hp hlo
       $$ [Hw He] as ⟨Hw, He, %H63⟩
     · iframe; iframe #
     iapply HΦ

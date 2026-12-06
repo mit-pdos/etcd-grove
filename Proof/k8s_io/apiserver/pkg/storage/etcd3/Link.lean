@@ -111,7 +111,6 @@ public import Proof.k8s_io.apimachinery.pkg.api.errors.NewInternalError
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.New
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__Watch
 public import Proof.k8s_io.apimachinery.pkg.fields.Set__Get
-public import Proof.fmt.ErrorfPlain
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.getNewItemFunc
 public import Proof.go_etcd_io.etcd.client.v3.getPrefix
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.getTypeName
@@ -141,7 +140,7 @@ public import Proof.path.lazybuf__append
 public import Proof.path.lazybuf__index
 public import Proof.path.lazybuf__string
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.progressNotifyEvent
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.k8s_io.apimachinery.pkg.api.errors.reasonAndCodeForError
 public import Proof.reflect.KindCompare
 public import Proof.reflect.New
@@ -219,6 +218,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__getStartWatchRes
 public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 public import Proof.fmt.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Link
@@ -245,17 +245,9 @@ theorem v3.Client.wp_Ctx :
     EtcdGrove.Client.Ctx.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Ctx.wp_proof
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -272,10 +264,6 @@ theorem v3.wp_mustInt64 :
 theorem v3.wp_mustInt64orLeaseID :
     EtcdGrove.mustInt64orLeaseID.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mustInt64orLeaseID.wp_proof v3.wp_mustInt64
-
-theorem v3.wp_Compare :
-    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem v3.Op.wp_applyOpts :
     EtcdGrove.Op.applyOpts.spec (GF := GF) (hG := hG) :=
@@ -373,10 +361,6 @@ theorem «attribute».wp_String :
     EtcdGrove.«attribute».String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.«attribute».String.wp_proof
 
-theorem fmt.wp_ErrorfPlain :
-    EtcdGrove.fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.fmt.ErrorfPlain.wp_proof
-
 theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Code.wp_proof
@@ -448,6 +432,18 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 theorem v3.Client.wp_Endpoints :
     EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.Endpoints.wp_proof
+
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+
+theorem v3.wp_Compare :
+    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem strconv.wp_ParseInt :
     EtcdGrove.strconv.ParseInt.spec (GF := GF) (hG := hG) :=

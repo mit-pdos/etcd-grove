@@ -17,7 +17,6 @@ axiom pbRangeRequestT_reg
 axiom pbRangeResponseT_reg
 axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
-axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof
 opaque grpcCliPI
 opaque grpcRepModelOf

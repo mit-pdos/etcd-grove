@@ -387,12 +387,14 @@ stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `e
 `togRPCError` was given that `err` is then no context error (`notCtxTree`): protobuf's marshal
 errors, which are no leaves, so that `ctxPassed` says nothing of them. -/
 def grpcErrOut (P : GoString → Prop) (err e : GoInterface) (L : Prop := False) : IProp GF :=
-  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc : GoInterface),
+  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface),
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.toGRPCErrorMap ↦□ mp ∗
     (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ kf ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk M kf kc ∗
+    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗
+    go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk M kf kc ka ∗
     ((⌜e = err⌝ ∗ ctxPassed err ∗ ⌜¬ L⌝) ∨ ⌜M !! err = some e⌝ ∨
       (⌜M !! err = none⌝ ∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗ ⌜P m⌝)))
 

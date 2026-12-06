@@ -28,7 +28,7 @@ abbrev Cmp.Clone.spec : Prop :=
   ∀ (cmpp : Loc) (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ cmpp ↦{dq} c ∗ cmpAt c m }}
     (App (Val (cmpp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Cmp.ty @!! go!"Clone")) (Val #()))
-  {{ (c' : go_etcd_io.etcd.client.v3.Cmp), RET #c'; cmpp ↦{dq} c ∗ ⌜c'.c' ≠ null⌝ ∗ compareOwn c'.c' m }}
+  {{ (c' : go_etcd_io.etcd.client.v3.Cmp), RET #c'; cmpp ↦{dq} c ∗ ⌜c'.c' ≠ null⌝ ∗ compareOwnFresh c'.c' m }}
 
 end spec
 

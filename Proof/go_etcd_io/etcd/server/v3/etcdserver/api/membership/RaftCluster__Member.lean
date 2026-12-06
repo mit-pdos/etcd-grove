@@ -32,11 +32,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem membership.RaftCluster.Member.wp_proof
-    (hClone : membership.Member.Clone.spec (GF := GF) (hG := hG)) :
+    (hClone : membership.Member.Clone.specVals (GF := GF) (hG := hG)) :
     membership.RaftCluster.Member.spec (GF := GF) (hG := hG) := by
-  intro c RM id
+  intro c RM U id
   wp_start as #Hrc
-  iunfold membership.isRaftClusterG at Hrc
+  iunfold membership.isRaftClusterGU at Hrc
   icases Hrc with ⟨%γcv, #Hrc⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -47,6 +47,7 @@ theorem membership.RaftCluster.Member.wp_proof
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
   icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, Hrem⟩
+  icases membership.memAt_dom c _ mm mem $$ Hmem with ⟨%Hdom, Hmem⟩
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   wp_auto
   wp_apply wp_map_lookup1 _ _ mp mm id (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap
@@ -78,7 +79,8 @@ theorem membership.RaftCluster.Member.wp_proof
       (Φ := fun (k : w64) (m : Loc) => membership.memberAt (GF := GF) m (1 : Qp).half
         ((mem !! k).getD default)) Hlk).1 $$ Hmems
       with ⟨Hown, Hmclose⟩
-    wp_apply hClone vv _ _ $$ [Hown] as %mc ⟨Hown, Hmc, %Hnn⟩
+    wp_apply hClone vv _ _ $$ [Hown]
+      as %mc ⟨Hown, %Hmcnn, ⟨%pu, %cu, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩, %Hnn⟩
     · iframe #; iframe Hown
     ihave Hmems := Hmclose $$ [Hown]
     · iexact Hown
@@ -96,26 +98,35 @@ theorem membership.RaftCluster.Member.wp_proof
     (try wp_auto)
     iapply HΦ
     iright
-    iunfold membership.memberIs at Hmc
-    icases Hmc with ⟨%Hmcnn, %pu, %cu, %il, %nm, %pus, %cus, Hid, Hpu, Hil, Hnm, Hcu, Hpus, Hcus⟩
     iexists (go_etcd_io.etcd.server.v3.etcdserver.api.membership.Member.mk
       ((mem !! id).getD default).id
-      (go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftAttributes.mk pu il)
-      (go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes.mk nm cu)), pus, cus
+      (go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftAttributes.mk pu
+        ((mem !! id).getD default).isLearner)
+      (go_etcd_io.etcd.server.v3.etcdserver.api.membership.Attributes.mk
+        ((mem !! id).getD default).name cu)),
+      ((mem !! id).getD default).peerURLs, ((mem !! id).getD default).clientURLs
     iframe Hpus Hcus
-    iapply typedPointsto_combine _ _ _ Hmcnn
-    simp only [TypedPointsto.typedPointstoDef]
-    isplitl [Hid]
-    · iexact Hid
-    isplitl [Hpu Hil]
-    · iapply typedPointsto_combine _ _ _ Hnn.1
+    isplitl [Hid Hpu Hil Hnm Hcu]
+    · iapply typedPointsto_combine _ _ _ Hmcnn
       simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    isplitl [Hnm Hcu]
-    · iapply typedPointsto_combine _ _ _ Hnn.2
-      simp only [TypedPointsto.typedPointstoDef]
-      iframe
-    itrivial
+      isplitl [Hid]
+      · iexact Hid
+      isplitl [Hpu Hil]
+      · iapply typedPointsto_combine _ _ _ Hnn.1
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      isplitl [Hnm Hcu]
+      · iapply typedPointsto_combine _ _ _ Hnn.2
+        simp only [TypedPointsto.typedPointstoDef]
+        iframe
+      itrivial
+    -- (T4) the URLs are `U`'s at `id`: the lock invariant's `memUrlsOk`
+    ipureintro
+    obtain ⟨mm0, Hmm0⟩ : ∃ mm0, mem !! id = some mm0 := by
+      have hs : (mem !! id).isSome := by rw [← Hdom.1 id, Hlk]; rfl
+      exact Option.isSome_iff_exists.1 hs
+    rw [Hmm0]
+    exact Hsz.2 id mm0 Hmm0
 
 end proof
 

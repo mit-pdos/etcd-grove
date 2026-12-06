@@ -46,16 +46,16 @@ theorem Cursor.last_w.wp_proofQ
     (hIP : internal.common.Inode.Pgid.spec (GF := GF) (hG := hG))
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG)) :
     Cursor.last_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt ipg nl c stk els pids hc hpre hlok
+  intro K tx r m q X S bl rt ipg nl c stk els pids hc hpre hlok
   wp_start as ⟨Hw, Hc, Hs, Hcap, #Ho⟩
-  obtain ⟨B, hB⟩ := WGoFirst.wCurCtx_B X n bl rt hc
+  obtain ⟨B, hB⟩ := WGoFirst.wCurCtx_B X S bl rt hc
   icases wtxWQ_pkgInit K tx r m q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
   icases WGoFirst.wtxWQ_wStkOwn_agree K tx r m q X nl X.v rt ipg els $$ [Hw Ho] with ⟨Hw, %Hag⟩
   · iframe; iframe #
   have hpre' := WGoFirst.sPrefix_congr nl (WGoFirst.nlX X) X.v bl rt els pids Hag hpre
-  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X n) pids els :=
+  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK S.isRoot X.v ipg (wEs X S) pids els :=
     fun h => hlok (WGoFirst.sPathR_congr _ nl X.v bl rt els pids
       (fun e he hn => (Hag e he hn).symm) h)
   ihave #Ho' := WGoFirst.wStkOwn_congr r nl (WGoFirst.nlX X) X.v rt ipg els Hag $$ Ho
@@ -64,12 +64,12 @@ theorem Cursor.last_w.wp_proofQ
       "Hw" ∷ wtxWQ K tx r m q X ∗ "Hc" ∷ c_ptr ↦ c ∗ "Hcc" ∷ c ↦ Cursor.mk bl stk1 ∗
       "Hs" ∷ stk1 ↦* (els ++ R) ∗ "Hcap" ∷ ownSliceCap elemRef stk1 (DFrac.own 1) ∗
       "Ho" ∷ wStkOwn r (WGoFirst.nlX X) X.v rt ipg (els ++ R) ∗
-      "%Hinv" ∷ ⌜WLast.lastInv X n bl rt ipg els pids R Q⌝ : IProp GF)
+      "%Hinv" ∷ ⌜WLast.lastInv X S bl rt ipg els pids R Q⌝ : IProp GF)
       $$ [Hw c Hc Hs Hcap]
   · iexists stk, [], []
     simp only [named, List.append_nil]
     iframe; iframe #
-    ipureintro; exact WLast.lastInv_init X n bl rt ipg els pids hpre' hlok'
+    ipureintro; exact WLast.lastInv_init X S bl rt ipg els pids hpre' hlok'
   wp_for IH
   obtain ⟨hp1, hlk1, hnl1, htl1, hold1⟩ := id Hinv
   obtain ⟨S0, e1, hS⟩ : ∃ S0 e1, els ++ R = S0 ++ [e1] := by
@@ -106,7 +106,7 @@ theorem Cursor.last_w.wp_proofQ
          (p1 ≠ 0 ∧ B.ib.root' ≠ W64 0 ∧ e1.page' = pageLoc X.v p1 ∧ X.v.pages !! p1 = some pg ∧
           ((pageFlags pg = leafPageFlag ∧ sPathR (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q)) ∨
            (pageFlags pg = branchPageFlag ∧ e1.index'.toNat < pageCount pg)))) := by
-      rcases WGoFirst.top_page X n bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn with
+      rcases WGoFirst.top_page X S bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn with
         ⟨hp0, hels, hrt, -, hpath⟩ | ⟨hp0, h0, hloc, pg, hpg, hk⟩
       · obtain ⟨pg, hlp, -, -, hg⟩ := hlk1 hpath e1 p1 he1 hp1l hn
         subst hp0
@@ -213,13 +213,13 @@ theorem Cursor.last_w.wp_proofQ
       ihave %Hmax := wtxWQ_page_maxMap K tx r m q X $$ Hw
       obtain ⟨pgc, hpgc⟩ : ∃ pgc, X.v.pages !! branchPgid pg e1.index'.toNat = some pgc :=
         WBridge.viewWF_child _ hc.1.2.2.2.2.2.2.2 _ _ hpg hf _ hi
-      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X n bl rt B hc hB Hmax h0 _ pgc hpgc
+      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X S bl rt B hc hB Hmax h0 _ pgc hpgc
         (WBridge.branchPgid_lt _ _)
       wp_apply hpn K tx r m q X bl B _ hB hlive hz (fun h => absurd h Hnodes) hnmnn hpnpre $$ [Hw]
         as %pp %nd ⟨Hw, %Hpn⟩
       · iexact Hw
       try wp_auto
-      obtain ⟨lf, ws, hL, hra, hnode, hnlx, hpage, hbr⟩ := WLast.child_ref X n bl rt B hc hB Hbase
+      obtain ⟨lf, ws, hL, hra, hnode, hnlx, hpage, hbr⟩ := WLast.child_ref X S bl rt B hc hB Hbase
         h0 _ pgc hpgc (WBridge.branchPgid_lt _ _) pp nd Hpn
       wp_apply WLast.wp_count_ref hCnt K tx r m q X bl B _ ⟨pp, nd, W64 0⟩ ws _ pgc hB hnode hpage
         $$ [Hw nextRef] as ⟨Hw, HnR, %Hwl⟩
@@ -233,7 +233,7 @@ theorem Cursor.last_w.wp_proofQ
       wp_apply wp_slice_append $$ [$Hs $Hcap $Hsl] as %s1 ⟨Hs, Hcap, -⟩
       try wp_auto
       wp_for_post
-      have hstep := WLast.lastInv_step X n bl rt B hc hB Hbase ipg els pids R Q Hinv e1 p1 he1 hp1l
+      have hstep := WLast.lastInv_step X S bl rt B hc hB Hbase ipg els pids R Q Hinv e1 p1 he1 hp1l
         pg hpg hf hi h0 pp nd lf ws hL hra hbr Hwl
       icases (show wtxWQ K tx r m q X ⊢ wtxWQ K tx r m q X ∗
           nodeLoc r (WGoFirst.nlX X) ({ page' := pp, node' := nd, index' := W64 ((ws.length : Int) - 1) } : elemRef) by
@@ -262,7 +262,7 @@ theorem Cursor.last_w.wp_proofQ
       exact hstep
 
   · -- a node reference
-    obtain ⟨rn, hrn, hlv, hleafT, hbrF⟩ := WGoFirst.top_node X n bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn
+    obtain ⟨rn, hrn, hlv, hleafT, hbrF⟩ := WGoFirst.top_node X S bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn
     rw [decide_eq_false hn]
     wp_auto
     icases wtxWQ_node_cells_acc K tx r m q X bl B e1.node' rn hB hrn hlv $$ Hw
@@ -326,13 +326,13 @@ theorem Cursor.last_w.wp_proofQ
       ihave %Hmax := wtxWQ_page_maxMap K tx r m q X $$ Hw
       obtain ⟨pgc, hpgc⟩ : ∃ pgc, X.v.pages !! branchPgid pg e1.index'.toNat = some pgc :=
         WBridge.viewWF_child _ hc.1.2.2.2.2.2.2.2 _ _ hpg hf _ hi
-      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X n bl rt B hc hB Hmax h0 _ pgc hpgc
+      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X S bl rt B hc hB Hmax h0 _ pgc hpgc
         (WBridge.branchPgid_lt _ _)
       wp_apply hpn K tx r m q X bl B _ hB hlive hz (fun h => absurd h Hnodes) hnmnn hpnpre $$ [Hw]
         as %pp %nd ⟨Hw, %Hpn⟩
       · iexact Hw
       try wp_auto
-      obtain ⟨lf, ws, hL, hra, hnode, hnlx, hpage, hbr⟩ := WLast.child_ref X n bl rt B hc hB Hbase
+      obtain ⟨lf, ws, hL, hra, hnode, hnlx, hpage, hbr⟩ := WLast.child_ref X S bl rt B hc hB Hbase
         h0 _ pgc hpgc (WBridge.branchPgid_lt _ _) pp nd Hpn
       wp_apply WLast.wp_count_ref hCnt K tx r m q X bl B _ ⟨pp, nd, W64 0⟩ ws _ pgc hB hnode hpage
         $$ [Hw nextRef] as ⟨Hw, HnR, %Hwl⟩
@@ -346,7 +346,7 @@ theorem Cursor.last_w.wp_proofQ
       wp_apply wp_slice_append $$ [$Hs $Hcap $Hsl] as %s1 ⟨Hs, Hcap, -⟩
       try wp_auto
       wp_for_post
-      have hstep := WLast.lastInv_step X n bl rt B hc hB Hbase ipg els pids R Q Hinv e1 p1 he1 hp1l
+      have hstep := WLast.lastInv_step X S bl rt B hc hB Hbase ipg els pids R Q Hinv e1 p1 he1 hp1l
         pg hpg hf hi h0 pp nd lf ws hL hra hbr Hwl
       icases (show wtxWQ K tx r m q X ⊢ wtxWQ K tx r m q X ∗
           nodeLoc r (WGoFirst.nlX X) ({ page' := pp, node' := nd, index' := W64 ((ws.length : Int) - 1) } : elemRef) by

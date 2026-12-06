@@ -44,6 +44,9 @@ importable Proof.go_etcd_io.etcd.server.v3.storage.backend.CrashLaws
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InvNew
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+# (B4-R, 2026-12-06) the backend path's claim at a fraction (`bPathQ`, `nameAtFQJ`) and the rename step `renStep`: the
+# vocabulary of the snapshot-backend specs, `os.Rename`'s and the restart's `bootOkRK` (its crash-mode `Hpath`)
+importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 # (prove-ps2-v3alarm, 2026-11-24) the idle-read law: a reader of an idle unclaimed tracked bucket sees the writer's contents
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 importable Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool

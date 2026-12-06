@@ -8,6 +8,7 @@ hand.
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.History
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.runClient
 public import Proof.github_com.anishathalye.porcupine.Link
@@ -46,9 +47,13 @@ theorem wp_runClient :
     EtcdGrove.perclient.runClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.perclient.runClient.wp_proof
 
+theorem wp_History :
+    EtcdGrove.perclient.History.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.perclient.History.wp_proof wp_runClient
+
 theorem wp_Run :
     EtcdGrove.perclient.Run.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.perclient.Run.wp_proof wp_runClient porcupine.wp_CheckOperationsVerbose
+  EtcdGrove.perclient.Run.wp_proof wp_History porcupine.wp_CheckOperationsVerbose
 
 end links_hasLC
 

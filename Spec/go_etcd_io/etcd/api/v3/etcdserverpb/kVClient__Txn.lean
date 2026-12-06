@@ -5,6 +5,7 @@ KV stub; translated for unit C1, the client meets the server). Lean-first (no Ro
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozen
 public import Proof.go_etcd_io.etcd.client.v3.TxnModelDepth
 
 @[expose] public section
@@ -42,7 +43,7 @@ abbrev kVClient.Txn.spec : Prop :=
     (vs : List GoInterface) (Ψe : GoString → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ levelTok 0 ∗ (kvStubAt kc conn ∗
       isEtcdConn conn addr ∗ isGrpcRpcsMd addr go!"/etcdserverpb.KV/Txn" Spec ∗
-      metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Txn" addr vs (attemptPre conn om Spec t Φ Ψe) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ txnReqAt req t ∗
+      metadata.outMD ctx om ∗ reqPre conn go!"/etcdserverpb.KV/Txn" addr vs (attemptPre conn om Spec t Φ Ψe) ∗ ctxOk ctx cd ∗ inp ↦ req ∗ txnReqFrozenAt req t ∗
       opts ↦*□ vs ∗ callOptsOk vs ∗
       ⌜req.unknownFields' = slice.nil ∧ (pbTxnRequest (GF := GF)).wireLen t < grpcMsgMax ∧
         txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝) }}

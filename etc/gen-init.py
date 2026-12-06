@@ -1711,9 +1711,11 @@ then `opaqueInitsOk`).''',
             'try (isplitr; · iexact HLeasePrefix)',
             'isplitr', '· iexact HLeaseInternalPrefix',
             'isplitr', '· iexists _; iexact HapplyTimeout',
-            'iexists _', 'iframe #'],
+            # (T5(b), 2026-12-05) and its message cell (`errVarCell`)
+            'isplit', '· iexists _; iframe #',
+            'unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseHTTPTimeout CErrLeaseHTTPTimeout'],
 )
-newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'])
+newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'], cell=True)
 
 # (prove-errinits, 2026-11-19) packages whose fact is `True`, with their `errors.New` / `fmt.Errorf`
 # variables translated (until then `opaqueInitsOk`)
@@ -3748,11 +3750,12 @@ _V_WERRS = ['ErrGRPCInvalidAuthToken', 'ErrGRPCAuthOldRevision', 'ErrGRPCUserEmp
             'ErrGRPCPermissionDenied', 'ErrGRPCWatchCanceled']
 # (kvscw, #84, 2026-12-05) the indices of `context.Canceled`/`DeadlineExceeded` among `toGRPCErrorMap`'s
 # keys (checked against the literal below, `_EMKEYS`), and the unfolding that decides their messages are
-# neither read error's description nor a KV refusal's (`ctxErrDescs`)
+# neither read error's description nor a KV refusal's nor `authNotEnabledDesc` (`ctxErrDescs`)
 _EMKEYS_CTX = (51, 52)
 _UNF_ALLD = ('unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc '
              'go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc '
-             'go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide')
+             'go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc '
+             'go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide')
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'] = dict(
     doc="""Its fact (`v3rpcInit`, `Base.lean`): its error map `toGRPCErrorMap` and counter vector
 `clientRequests` with its label names (the map untranslated: the trust-boundary axiom
@@ -3982,6 +3985,9 @@ _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
 _ifr = _EMKEYS.index(f'{_MV}.ErrFutureRev')
 _icp = _EMKEYS.index(f'{_MV}.ErrCompacted')
+# (#84 part 2 (W1)) auth's `ErrAuthNotEnabled`, the key of the one value with `authNotEnabledDesc`
+_ian = _EMKEYS.index(f'{_AU}.ErrAuthNotEnabled')
+_UNFA = 'unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide'
 _st = ['-- the keys, from their packages\' facts']
 _kmsg = []
 for _i, _g in enumerate(_EMKEYS):
@@ -3997,7 +4003,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
         'try wp_auto',
-        f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp}) as %mpE HmE',
+        f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp} k{_ian}) as %mpE HmE',
         'try wp_auto']
 for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     assert _vg.startswith(_RT), _vg
@@ -4012,6 +4018,11 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun _ => rfl⟩'
     else:
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
+    if _vx == 'ErrGRPCAuthNotEnabled':
+        assert _i == _ian
+        _hmvA = 'fun _ => rfl'
+    else:
+        _hmvA = f'fun h => absurd h (by {_UNFA})'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
     # (kvscw, #84, 2026-12-05) the KV refusals' descriptions: none is a duplicate-key or too-many-ops
     # one, and the key-not-found one is `errors.ErrKeyNotFound`'s (its key's message and its value's)
@@ -4021,13 +4032,14 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
         _hkk = _hkv = 'fun _ => rfl'
     else:
         _hkk = _hkv = f'fun h => absurd h (by {_UNFK})'
-    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} k{_i} v{_j}',
+    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv}',
-            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv}))',
+            f'    ⟨by {_UNFD}, by {_UNFT}⟩ ⟨by {_UNFD}, by {_UNFT}⟩ ({_hkk}) ({_hkv})',
+            f'    (by {_UNFA}) ({_hmvA}))',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000

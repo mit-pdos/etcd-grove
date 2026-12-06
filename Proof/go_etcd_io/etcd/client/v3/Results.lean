@@ -81,6 +81,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
 public import Proof.go_etcd_io.etcd.client.v3.LeaseRespCodec
+public import Proof.go_etcd_io.etcd.client.v3.ReplySend
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVService
@@ -690,6 +691,74 @@ theorem txnRespMsg_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnMo
     ipureintro; exact Hh2n
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hrel⟩
 
+/-- **The server's `TxnResponse` as the registered frozen `send`** (#81 S6R, 2026-12-05): from the txn package's
+`txnResponseIs`, its runtime cells `txn.txnRespRt` (D12kv) and the handler's filled header, a frozen content whose
+model's verdict and responses are the run's (`respOpsRoC_tie`: the frozen `ResponseOp`s and the old view agree) and
+whose nesting is within protobuf's recursion limit (the request's `apply.txnDepthOk`, the handler's check:
+`txnRespDepth_le_of_depthOk`). -/
+theorem txnRespSend_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
+    (rs : List TxnOpResult) (cid mid : w64) (hd : apply.txnDepthOk t) :
+    structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗ v3rpc.hdrFilled h cid mid ∗
+      txn.txnResponseIs (GF := GF) skip resp rev t ok rs ∗ txn.txnRespRt resp ⊢ |==>
+    ∃ m : TxnRespM, txnRespSend resp m ∗
+      ⌜m.hdr.revision = rev ∧ m.hdr.clusterId = cid ∧ m.hdr.memberId = mid ∧ m.succeeded = ok ∧
+        opRespsRel skip (t.branch ok) rs m.resps⌝ := by
+  iintro ⟨#Hh, Hf, #Hres, #Hrt⟩
+  iunfold txn.txnResponseIs at Hres
+  icases Hres with ⟨%Hrn, Hres⟩
+  iunfold txn.txnRespFieldsIs at Hres
+  icases Hres with ⟨%h2, #Hh2, %Hh2n, #Hrev, #Hok, Hrs⟩
+  iunfold txn.respsIs at Hrs
+  icases Hrs with ⟨%sl, %ps, #Hsl, #Hps, Hrs⟩
+  ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip ps (t.branch ok) rs $$ Hrs
+  icombine Hh Hh2 gives %Heq
+  subst Heq
+  iunfold v3rpc.hdrFilled at Hf
+  icases Hf with ⟨-, %tm, %ld, Hcid, Hmid, Ht, Hl⟩
+  ipersist Hcid
+  ipersist Hmid
+  ipersist Ht
+  ipersist Hl
+  iunfold txn.txnRespRt at Hrt
+  icases Hrt with ⟨#Hpb, %h3, #Hh3, #Hpbh, #Hrst⟩
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ Hh Hh3
+  subst h3
+  iunfold txn.respsRt at Hrst
+  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs⟩
+  ihave %e4 := typedPointsto_agree_wand _ _ _ _ _ $$ Hsl Hsl'
+  subst sl'
+  ihave %e5 := ownSlice_agree _ _ _ _ _ $$ Hps Hps'
+  subst ps'
+  ihave %Htie := respOpsRoC_tie ps cs ms $$ Hcs Hms
+  ihave #Hhr := hdrRoC_of_ro h Hh2n cid mid rev tm ld $$ Hcid Hmid Hrev Ht Hl Hpbh
+  have htm : txnRespToM (EtcdPb.TxnRespC.mk (some ⟨cid, mid, rev, tm, ld, []⟩) ok cs []) =
+      TxnRespM.mk (HdrM.mk cid mid rev tm ld) ok ms := by
+    simp [txnRespToM, Htie.1, optHdrM, hdrMOfC]
+  imodintro
+  iexists (TxnRespM.mk (HdrM.mk cid mid rev tm ld) ok ms)
+  isplitl
+  · unfold txnRespSend
+    iexists (EtcdPb.TxnRespC.mk (some ⟨cid, mid, rev, tm, ld, []⟩) ok cs [])
+    isplitl
+    · rw [EtcdPb.txnRespRoC_eq]
+      simp only [EtcdPb.TxnRespC.uf_mk]
+      isplitr
+      · ipureintro; exact Hrn
+      isplitl
+      · iunfold EtcdPb.txnRespSubs
+        iexists h, sl, ps
+        simp only [EtcdPb.optHdr, EtcdPb.TxnRespC.header_mk, EtcdPb.TxnRespC.succeeded_mk,
+          EtcdPb.TxnRespC.responses_mk]
+        iframe Hh Hok Hsl Hps Hcs Hhr
+      isplitr
+      · iexact Hpb
+      ipureintro; exact ufWire_nil _
+    · ipureintro
+      refine ⟨htm, ⟨rfl, Htie.2⟩, ?_⟩
+      apply txnRespDepth_le_of_depthOk t hd ok rs
+      rw [htm]; exact Hrel
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, Hrel⟩
+
 end proofs
 
 section defs
@@ -1104,7 +1173,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
       iunfold v3rpc.putApplied at Hap
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hap with ⟨%hm, %x, %x', %l, %skip, %Hst, Hout, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt, %Hwf, HQv⟩
+      icases Hap with ⟨%hm, %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt, %Hwf, HQv⟩
       imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
       -- with auth off, the KV has reached the put's revision (`kvRevLb_of_srvRevLb`), as
       -- `etcd_putHandlerM` showed
@@ -1134,6 +1203,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
           exact absurd h hon
       iunfold apply.putOutcomeIs at Hout
       icases Hout with ⟨#Hpr, -⟩
+      ihave #Hpr0 := Hpr
       iunfold txn.putResponseIs at Hpr
       icases Hpr with ⟨-, %h2, %pk, #Hh2, %Hh2n, #Hrev, #Hpk, #Hprev⟩
       icombine Hh Hh2 gives %Heq
@@ -1157,12 +1227,8 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
       isplitl []
       · simp only [pbPutResponse]
-        unfold putRespMsg hdrFull
-        isplitl []
-        · ipureintro; exact Hrn
-        iexists h, pk
-        iframe #
-        ipureintro; exact Hh2n
+        ihave #Hsend := putRespSend_of_server resp h _ _ cid mid t ld $$ Hpr0 Hrt Hh Hcid Hmid Ht Hl
+        iexact Hsend
       · icases Hk with ⟨Hk, -⟩
         iapply Hk $$ %(PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
           (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
@@ -1295,7 +1361,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
       iunfold v3rpc.rangeAnsOkM at Hans
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres⟩
+      icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
       imod readM_keys E.authOn s E γr log $$ Hsrd Hcok with %Hkeys
       ihave #HQl' := readQ_of_ansM E.authOn γr d Q o.base.serializable log Hdd $$ HQl
       icases Hres with ⟨%crev, Hres⟩
@@ -1305,6 +1371,7 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
       · exact absurd Hx.2.2.2.1 Hrn
       rotate_left
       · exact absurd Hx.2.2 Hrn
+      ihave #Hrr0 := Hrr
       iunfold txn.rangeResponseIs at Hrr
       icases Hrr with ⟨-, %h2, %sl, %ps, #Hh2, %Hh2n, #Hrev, #Hkvs, #Hps, #Hkv, #Hmore, #Hcount⟩
       icombine Hh Hh2 gives %Heq
@@ -1328,12 +1395,8 @@ theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (
           o.base.rev))) true))
       isplitl []
       · simp only [pbRangeResponse]
-        unfold rangeRespMsg hdrFull
-        isplitl []
-        · ipureintro; exact Hrn
-        iexists h, sl, ps
-        iframe #
-        ipureintro; exact Hh2n
+        ihave #Hsend := rangeRespSend_of_server resp h _ _ _ _ cid mid t ld $$ Hrr0 Hrt Hh Hcid Hmid Ht Hl
+        iexact Hsend
       · iapply Hk $$ [] Hau
         unfold rangeReplyOk
         ihave #Hsc : srvLogCert E log $$ []
@@ -1469,12 +1532,13 @@ theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) 
       iunfold v3rpc.deleteApplied at Hap
       ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
       have : ∀ l, Persistent (E.Nx l) := Hew.1
-      icases Hap with ⟨%hm, %rq', %op', %x, %x', %l, %skip, %Hst, Hout, #Hcert, Htok, #Hwit, #Hcok,
+      icases Hap with ⟨%hm, %rq', %op', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok,
         #Hrcpt, %Hwf, HQv⟩
       imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
       simp only [v3rpc.opDepQ] at *
       iunfold apply.deleteOutcomeIs at Hout
       icases Hout with ⟨#Hdr, -⟩
+      ihave #Hdr0 := Hdr
       iunfold txn.deleteRangeResponseIs at Hdr
       icases Hdr with ⟨-, %h2, %sl, %ps, #Hh2, %Hh2n, #Hrev, #Hdel, #Hpk, #Hps, #Hkvs⟩
       icombine Hh Hh2 gives %Heq
@@ -1500,12 +1564,8 @@ theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) 
         (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []))
       isplitl []
       · simp only [pbDeleteRangeResponse]
-        unfold delRespMsg hdrFull
-        isplitl []
-        · ipureintro; exact Hrn
-        iexists h, sl, ps
-        iframe #
-        ipureintro; exact Hh2n
+        ihave #Hsend := delRespSend_of_server resp h _ _ _ cid mid t ld $$ Hdr0 Hrt Hh Hcid Hmid Ht Hl
+        iexact Hsend
       · iapply Hk $$ [Htok HQv] Hg
         unfold deleteReplied
         ihave #Hsc : srvLogCert E x'.log $$ []
@@ -1587,8 +1647,12 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   -- the server's `Compact`, guarded: the caller's readers, credit and request in, back out
   let Pin : IProp GF := iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
     idCred ρ.ids 1 ∗ r ↦ req)
-  let Q : Loc → IProp GF := fun _ =>
-    iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1)
+  -- (#81 S6R) with the reply's and its header's hidden cells, for the frozen send
+  let Q : Loc → IProp GF := fun resp =>
+    iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
+      (⌜resp = null⌝ ∨ (pbMsg etcdserverpb.CompactionResponse resp [] ∗ ∃ h : Loc,
+        structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ∗
+        pbMsg etcdserverpb.ResponseHeader h [])))
   ihave #Hcok : v3rpc.compactOk s E (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none) Pin
       (GoInterface.ok ci) r Q $$ []
   · iunfold v3rpc.compactOk
@@ -1609,7 +1673,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     iunfold compactOutIs at Hout
-    icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, -, -, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
+    icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, #Hpbr, #Hpbh, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
     · iunfold apply.hdrFields at Hids
       icases Hids with ⟨%c0, %m0, %t0, %l0, ClusterId, MemberId, RaftTerm, LeaderId⟩
       ipersist Revision
@@ -1648,6 +1712,10 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
         iexact Revision
       simp only [Q]
       iframe
+      iright
+      iframe Hpbr
+      iexists h
+      iframe Hhd Hpbh
     · imodintro
       iapply HΨ'
       iframe Hrd
@@ -1659,6 +1727,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
         iexact HaE
       simp only [Q]
       iframe
+      try (ileft; ipureintro; trivial)
   -- `kvServer.Compact` (the auth bound `0`, `authPubLbM_zero`)
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hna0
   iapply wp_fupd
@@ -1677,9 +1746,13 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   iintro %resp %err ⟨Hrd, Hout, #HSe⟩
   ihave Hout := v3rpc.compactOut_of_C _ _ _ _ _ _ _ _ $$ Hout
   iunfold v3rpc.compactOut at Hout
-  icases Hout with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, Hro, Hlt, Hlg, Hsr⟩ |
-    ⟨%Herr, (⟨Hlt, Hlg, Hsr⟩ | ⟨Hlt, Hlg, Hsr, -, -⟩)⟩)
+  icases Hout with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, Hro, Hlt, Hlg, Hsr, Hpbs⟩ |
+    ⟨%Herr, (⟨Hlt, Hlg, Hsr, -⟩ | ⟨Hlt, Hlg, Hsr, -, -⟩)⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
+    icases Hpbs with (%Hnull | ⟨#Hpbr, %h', #Hh', #Hpbh⟩)
+    · exact absurd Hnull Hrn
+    ihave %eh := typedPointsto_agree_wand _ _ _ _ _ $$ Hh Hh'
+    subst h'
     iunfold v3rpc.hdrFilled at Hf
     icases Hf with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hld⟩
     ipersist Hcid
@@ -1702,15 +1775,9 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     iexists ⟨⟨cid, mid, rv', t, ld⟩⟩
     isplitl []
     · simp only [pbCompactionResponse]
-      iunfold compactRespMsg
-      isplitr
-      · ipureintro; exact Hrn
-      iexists h
-      iframe Hh
-      iunfold hdrFull
-      isplitr
-      · ipureintro; exact Hhn
-      iframe #
+      ihave #Hsend := compactRespSend_of_cells resp h cid mid rv' t ld Hrn Hhn $$ Hh Hcid Hmid Hrev Ht Hld
+        Hpbh Hpbr
+      iexact Hsend
     · iapply Hk
       ipureintro; exact ⟨rfl, rfl⟩
   all_goals
@@ -1939,6 +2006,13 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     rw [He'] at Hnil; cases Hnil
   | none =>
     simp only [hc]
+    -- (#81 S6R) the request's depth, the handler's check (`kvServerAt`'s `maxTxnOpsOk`)
+    ihave #Hat' := Hat
+    iunfold v3rpc.kvServerAt at Hat'
+    icases Hat' with ⟨-, -, -, -, -, %Hmx⟩
+    have Hck : v3rpc.txnCheck (sint.Z n) t.cmps ts es = none := by
+      cases h' : v3rpc.txnCheck (sint.Z n) t.cmps ts es <;> simp_all [v3rpc.txnAllCheck]
+    have Hdt : apply.txnDepthOk t := v3rpc.txnModelDepthOk_of_check Hck Hmx t Hmod
     icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hcr, Hlt, %t', %Ht', Hans⟩ |
       ⟨%Herr, %e, Hcr, Hlt, %t', %Ht', Hb⟩)
     · rw [Hmod] at Ht'
@@ -1951,7 +2025,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iunfold v3rpc.txnReadAnsM at Hans
         ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
         have : ∀ l, Persistent (E.Nx l) := Hew.1
-        icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres⟩
+        icases Hans with ⟨%log, #Hcert, #Hcok, #Hrcpt, %Hlog, #Hrl, HQl, Hres, #Hrt⟩
         imod readM_keys E.authOn s E γr log $$ Hsrd Hcok with %Hkeys
         have hdq : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q := by
           rcases HdQ with ⟨-, h⟩ | ⟨h, -⟩
@@ -1963,7 +2037,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         · iintro %hon
           unfold txnAuthOn; simp only [hro, ↓reduceIte]
           iapply Hau; ipureintro; exact hon
-        imod (txnRespMsg_of_server false resp h _ t _ _ cid mid) $$ [$Hh $Hf $Hres]
+        imod (txnRespSend_of_server false resp h _ t _ _ cid mid Hdt) $$ [$Hh $Hf $Hres $Hrt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
@@ -2002,7 +2076,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iunfold v3rpc.txnAppliedAns at Hans
         ihave %Hew := envWitOk_of_readM E.authOn s E γr $$ Hsrd
         have : ∀ l, Persistent (E.Nx l) := Hew.1
-        icases Hans with ⟨%tw, %hm, %rq', %t'', %x, %x', %l, %skip, %Hst, Hout, #Hcert, HMint, #Hwit,
+        icases Hans with ⟨%tw, %hm, %rq', %t'', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, HMint, #Hwit,
           #Hcok, #Hrcpt, %Hwf, HQv⟩
         imod readM_keys E.authOn s E γr x'.log $$ Hsrd Hcok with %Hkeys
         have HstC := Hst
@@ -2060,7 +2134,8 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         simp only [v3rpc.opDepQ] at *
         iunfold apply.txnOutcomeIs at Hout
         icases Hout with ⟨#Hres, -⟩
-        imod (txnRespMsg_of_server skip resp h _ t'' _ _ cid mid) $$ [$Hh $Hf $Hres]
+        have Hdt'' : apply.txnDepthOk t'' := by rw [Hst.2.2.2.1]; exact Hdt
+        imod (txnRespSend_of_server skip resp h _ t'' _ _ cid mid Hdt'') $$ [$Hh $Hf $Hres $Hrt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
@@ -2802,7 +2877,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   ihave %hon := isServerReq_authOn s E ρ $$ Hsrv
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n rfl]
@@ -4148,9 +4223,9 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseRevokeOut at Hout
-  icases Hout with (⟨%Hok, Hh⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -4164,12 +4239,13 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
     iexists (LeaseRevokeRespM.mk (HdrM.mk cid mid rv t ld))
     isplitl []
     · simp only [pbLeaseRevokeResponse]
-      unfold leaseRevokeRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hok.2
-      iexists h
-      iframe #
-      ipureintro; exact Hhn
+      iapply (leaseRevokeRespSend_of_cells resp h cid mid rv t ld Hok.2)
+      iframe Hhf Hrpb
+      unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+      isplitr
+      · ipureintro; exact Hhn
+      iframe Hcid Hmid Hrev Ht Hl Hhpb
+      ipureintro; exact ufWire_nil _
     · iunfold etcdLeaseRevokeSpec, etcdLeaseRevokeSpecW at Hspec
       iapply Hspec
       iapply v3rpc.etcdReached_of_srvRevLb E γr on rv hNx $$ Hreach

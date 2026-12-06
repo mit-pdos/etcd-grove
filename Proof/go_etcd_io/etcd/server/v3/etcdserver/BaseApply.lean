@@ -29,6 +29,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.PkgIni
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
+public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
@@ -119,14 +120,7 @@ end github_com.xiang90.probing
 -- (`path`'s fact, `True`: in `apply/Base.lean` since 2026-11-19, which membership's now needs)
 
 
-namespace go_etcd_io.etcd.pkg.v3.httputil
-
-instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.httputil :=
-  define_is_pkg_init iprop(True)
-instance get_isPkgInit_wf_inst : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.httputil :=
-  build_get_is_pkg_init_wf
-
-end go_etcd_io.etcd.pkg.v3.httputil
+-- (`httputil`'s fact, `True`: in `pkg/v3/httputil/PkgInit.lean` since 2026-12-05, which `leasehttp` needs)
 
 -- (after `snap`, which it imports since 2026-10-12: the `Transporter` interface)
 namespace go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp

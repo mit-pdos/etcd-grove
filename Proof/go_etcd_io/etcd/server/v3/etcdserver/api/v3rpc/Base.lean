@@ -150,6 +150,25 @@ instance grpcErrMapOk_persistent (M : GMap GoInterface GoInterface) (kf kc : GoI
     Persistent (grpcErrMapOk (GF := GF) M kf kc) := by
   unfold grpcErrMapOk; infer_instance
 
+/-- **The gRPC error map's auth entry** (persistent; #84 part 2 (W1), coordinator-E #84 7448598929): a value
+of the map has `rpctypes.ErrGRPCAuthNotEnabled`'s description (`authNotEnabledDesc`) only at the key `ka`,
+auth's `ErrAuthNotEnabled` (`util.go:88`, the one entry with that value), and no key has it (every key is a
+server-side error: `auth: …`, `etcdserver: …`, `mvcc: …`, `membership: …`, `lease …`, `context …`).
+`grpcErrMapOk`'s per-entry clauses with the auth one added, under the same description (a `descIs` fact of an
+error is not unique, so the three clauses must be of one `mv`/`mk`); a predicate of its own beside
+`grpcErrMapOk`, whose users it leaves as they were. -/
+def grpcErrMapAuthOk (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface) : IProp GF :=
+  iprop(□ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
+      (∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc) ∧
+          (mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)⌝) ∗
+      (∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝)))
+
+instance grpcErrMapAuthOk_persistent (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface) :
+    Persistent (grpcErrMapAuthOk (GF := GF) M kf kc ka) := by
+  unfold grpcErrMapAuthOk; infer_instance
+
 /-- **The gRPC error map** (`toGRPCErrorMap`, `util.go`): a fixed map from the server's errors to
 gRPC errors (each an `rpctypes.ErrGRPC*`/`ErrTooManyRequests`/`ErrMemberNotEnoughStarted`, all
 `status` errors), as `grpcErrMapOk` says: non-nil values, and mvcc's two read errors (the cells of
@@ -163,12 +182,13 @@ value of each variable of `grpcErrKeyGlobals` is a key (S2, k8s etcd3 7c-2 part 
 `deadlineExceededError{}` among them; until then at Perennial's interface keys (`nil` and pointers),
 which made the fact unsatisfiable (`notes/axiom-review/togrpcerrormap-keys.md`). -/
 def grpcErrMap : IProp GF :=
-  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc : GoInterface),
+  iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface),
     globalAddr toGRPCErrorMap ↦□ mp ∗ (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ kf ∗
     globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗
     □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ → go_etcd_io.etcd.cache.v3.statusErrOk v) ∗
-    □ (∀ (g : GoString) (k : GoInterface), ⌜g ∈ grpcErrKeyGlobals⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝) ∗ grpcErrMapOk M kf kc)
+    □ (∀ (g : GoString) (k : GoInterface), ⌜g ∈ grpcErrKeyGlobals⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝) ∗ grpcErrMapOk M kf kc ∗
+    globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka)
 
 /-- The values of the gRPC error map are non-nil (`grpcErrMapOk`'s first part). -/
 theorem grpcErrMapOk_ne {M : GMap GoInterface GoInterface} {kf kc : GoInterface} :
@@ -224,6 +244,28 @@ theorem grpcErrMapOk_keyKV {M : GMap GoInterface GoInterface} {kf kc k v : GoInt
   iintro ⟨-, #H⟩ %hk
   ihave ⟨-, H2⟩ := H $$ %k %v %hk
   iexact H2
+
+/-- A key of the gRPC error map has a description none of the read errors' nor `authNotEnabledDesc`. -/
+theorem grpcErrMapAuthOk_key {M : GMap GoInterface GoInterface} {kf kc ka k v : GoInterface} :
+    grpcErrMapAuthOk (GF := GF) M kf kc ka ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mk : GoString, go_etcd_io.etcd.cache.v3.descIs k mk ∗
+        ⌜mk ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧ mk ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ := by
+  unfold grpcErrMapAuthOk
+  iintro #H %hk
+  ihave ⟨-, H2⟩ := H $$ %k %v %hk
+  iexact H2
+
+/-- A value of the gRPC error map has a read error's description only at its key, and
+`authNotEnabledDesc` only at `ErrAuthNotEnabled`'s key `ka`. -/
+theorem grpcErrMapAuthOk_val {M : GMap GoInterface GoInterface} {kf kc ka k v : GoInterface} :
+    grpcErrMapAuthOk (GF := GF) M kf kc ka ⊢ ⌜M !! k = some v⌝ -∗
+      ∃ mv : GoString, go_etcd_io.etcd.cache.v3.descIs v mv ∗
+        ⌜(mv = go_etcd_io.etcd.cache.v3.futureRevDesc → k = kf) ∧ (mv = go_etcd_io.etcd.cache.v3.compactedDesc → k = kc) ∧
+          (mv = go_etcd_io.etcd.cache.v3.authNotEnabledDesc → k = ka)⌝ := by
+  unfold grpcErrMapAuthOk
+  iintro #H %hk
+  ihave ⟨H1, -⟩ := H $$ %k %v %hk
+  iexact H1
 
 /-- **The `rpctypes` errors the checks return** (`checkRangeRequest`, ..., `checkIntervals`,
 `checkRequestOp`), each a fixed non-nil error. -/
@@ -297,10 +339,10 @@ field `ContextReadErrs.descs`, whose `Canceled` half was unsound: `notes/axiom-r
 def ctxErrDescs : IProp GF :=
   iprop((∃ e : GoInterface, globalAddr _root_.Perennial.context.Canceled ↦□ e ∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗ ⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
-        m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) ∗
+        m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝) ∗
     (∃ d : GoInterface, globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ d ∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs d m ∗ ⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
-        m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝))
+        m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs ∧ m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝))
 
 instance ctxErrDescs_persistent : Persistent (ctxErrDescs (GF := GF)) := by
   unfold ctxErrDescs; infer_instance

@@ -19,6 +19,7 @@ returned (D22 S-h, 2026-10-20: its first action is the first meta page's `Write`
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
+public import Proof.errors.ErrStr
 
 @[expose] public section
 
@@ -45,11 +46,11 @@ abbrev backend.snapshot.WriteTo.spec : Prop :=
     (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8),
   io.writerPlain w →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      snapOpenQ sp D γ q ∗ writerOk w Wr ∗ Wr c bs₀ }}
+      snapOpenQ sp D γ q ∗ writerOk w Wr http.errStrOk ∗ Wr c bs₀ }}
     (App (Val (sp @!! go.GoType.PointerType snapshot.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, snapOpenQ sp D γ q ∗ Wr true (bs₀ ++ bs) ∗
-        ⌜err = GoInterface.nil → boltImage bs D⌝ }}
+        ⌜err = GoInterface.nil → boltImage bs D⌝ ∗ http.errStrOk err }}
 
 end spec
 

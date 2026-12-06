@@ -271,7 +271,7 @@ theorem srvRangeOk_plain (k e : GoString) (s kvs : List EtcdKv) (more : Bool)
   have hpre : txn.srvPre (rangeOpPlain k e) s = s.filter (fun v => inRange k e v.key) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, hr]
     apply List.filter_congr
     intro v _

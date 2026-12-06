@@ -61,7 +61,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.opsOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.outEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.pick
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.put
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.removeAt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.resEqual
@@ -76,6 +76,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model
 public import Proof.go_etcd_io.etcd.client.v3.Compare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrEqual
@@ -87,6 +88,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.google_golang_org.protobuf.proto.MarshalBootConfChangeLinked
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallsLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 public import Proof.context.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
 
@@ -108,17 +110,9 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 variable [NaInvG GF]
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -232,18 +226,6 @@ theorem v3.wp_mustInt64orLeaseID :
     EtcdGrove.mustInt64orLeaseID.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mustInt64orLeaseID.wp_proof v3.wp_mustInt64
 
-theorem v3.wp_Compare :
-    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
-
-theorem wp_cmpOf :
-    EtcdGrove.etcd_txnlin.cmpOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpOf.wp_proof v3.wp_Value v3.wp_Version v3.wp_ModRevision v3.wp_Compare
-
-theorem wp_cmpsFor :
-    EtcdGrove.etcd_txnlin.cmpsFor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcd_txnlin.cmpsFor.wp_proof wp_cmpsOf wp_cmpOf
-
 theorem wp_opOf :
     EtcdGrove.etcd_txnlin.opOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.opOf.wp_proof v3.wp_OpGet v3.wp_OpPut v3.wp_OpDelete
@@ -356,6 +338,10 @@ theorem wp_IsWrite :
     EtcdGrove.etcd_txnlin.IsWrite.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.IsWrite.wp_proof wp_isWrite
 
+theorem wp_Keys :
+    EtcdGrove.etcd_txnlin.Keys.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.Keys.wp_proof wp_workloadKeys
+
 theorem wp_Model :
     EtcdGrove.etcd_txnlin.Model.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Model.wp_proof wp_step wp_addConfig wp_closure wp_configEqual
@@ -371,6 +357,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 variable [NaInvG GF]
+
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
 
 theorem context.wp_WithTimeoutBackground :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
@@ -395,6 +389,18 @@ theorem wp_callPut [HasExt reflectExt] :
 theorem wp_callDel [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callDel.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Delete_st_law_holds
+
+theorem v3.wp_Compare :
+    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
+
+theorem wp_cmpOf :
+    EtcdGrove.etcd_txnlin.cmpOf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.cmpOf.wp_proof v3.wp_Value v3.wp_Version v3.wp_ModRevision v3.wp_Compare
+
+theorem wp_cmpsFor :
+    EtcdGrove.etcd_txnlin.cmpsFor.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.cmpsFor.wp_proof wp_cmpsOf wp_cmpOf
 
 theorem wp_txnRes :
     EtcdGrove.etcd_txnlin.txnRes.spec (GF := GF) (hG := hG) :=

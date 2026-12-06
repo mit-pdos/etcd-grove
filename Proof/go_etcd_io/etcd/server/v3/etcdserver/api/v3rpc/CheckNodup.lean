@@ -646,7 +646,8 @@ theorem goodAll_of_nest (ops : List ReqOp)
   | none => rw [hn] at hiv; cases hiv
   | some nest =>
   rw [hn] at hiv
-  simp only [Option.bind_some, ivFinish] at hiv
+  have hr : revOk nest = true := revOk_of_ivFinish hiv
+  simp only [Option.bind_some, ivFinish, hr, ↓reduceIte] at hiv
   cases hf : nest.foldl nestStep (some ([], levelDels ops)) with
   | none => rw [hf, putFold_none] at hiv; cases hiv
   | some pd =>

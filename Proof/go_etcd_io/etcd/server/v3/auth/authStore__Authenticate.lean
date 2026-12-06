@@ -6,6 +6,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Authenticate
 public import Proof.go_etcd_io.etcd.server.v3.auth.LatestTie
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
+public import Proof.go_etcd_io.etcd.server.v3.auth.Reads
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__IsAuthEnabled
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Revision
 public import Spec.go_etcd_io.etcd.server.v3.auth.redactToken
@@ -69,9 +70,6 @@ theorem auth.authStore.Authenticate.wp_core
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
-  iunfold tokenProviderOk at Htpok
-  icases Htpok with ⟨%Atp, %tpi, %Htpi, -, -, -, -, #HAssign, -⟩
-  subst Htpi
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, -, -, #HRds⟩
@@ -91,7 +89,15 @@ theorem auth.authStore.Authenticate.wp_core
     isplitr
     · iright; iexists .authNotEnabled; iexact HfNE
     iunfold authenticated
-    ileft; ipureintro; exact ⟨by simp, rfl⟩
+    ileft
+    isplitr
+    · ipureintro; exact ⟨by simp, rfl⟩
+    iapply auth.notEnabled_of_verdict $$ Hev
+  -- enabled: not an off mode, so the provider's contract (#89 1d.2)
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev
+  ihave Htpok := tokenProviderOk_F _ _ HMon $$ Htpok; iunfold tokenProviderOkF at Htpok
+  icases Htpok with ⟨%Atp, %tpi, %Htpi, -, -, -, -, #HAssign, -⟩
+  subst Htpi
   (try wp_auto)
   -- `GetUser` is the backend's read transaction: the hook does not run (`Pre` kept)
   ihave HPost := csContract_noWrite P f Pre Q Post $$ Hcs
@@ -112,7 +118,10 @@ theorem auth.authStore.Authenticate.wp_core
     isplitr
     · iright; iexists .authFailed; iexact HfAF
     iunfold authenticated
-    ileft; ipureintro; exact ⟨by simp, rfl⟩
+    ileft
+    isplitr
+    · ipureintro; exact ⟨by simp, rfl⟩
+    iapply (auth.notEnabled_of_authErr_ne M .authFailed (by decide) _) $$ Hpkg HfAF
   ihave Hu' := userOut_some u sta username Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
   iunfold ownUser at Hu
@@ -135,7 +144,7 @@ theorem auth.authStore.Authenticate.wp_core
     (try wp_auto)
     cases err with
     | ok ei =>
-      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, #He⟩)
+      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, %HeNE, #He⟩)
       · cases Hn
       (try wp_auto)
       iapply HΦ
@@ -146,7 +155,10 @@ theorem auth.authStore.Authenticate.wp_core
       isplitr
       · iright; iexists e; iexact He
       iunfold authenticated
-      ileft; ipureintro; exact ⟨by simp, rfl⟩
+      ileft
+      isplitr
+      · ipureintro; exact ⟨by simp, rfl⟩
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok⟩ | ⟨%Hne, -⟩)
       rotate_left
@@ -234,7 +246,10 @@ theorem auth.authStore.Authenticate.wp_core
       isplitr
       · iright; iexists .authFailed; iexact HfAF
       iunfold authenticated
-      ileft; ipureintro; exact ⟨by simp, rfl⟩
+      ileft
+      isplitr
+      · ipureintro; exact ⟨by simp, rfl⟩
+      iapply (auth.notEnabled_of_authErr_ne M .authFailed (by decide) _) $$ Hpkg HfAF
     (try wp_auto)
     wp_apply (h_Revision st R M (some hs)) $$ [$Hinv Hown] as %rev ⟨Hown, -, -⟩
     · iunfold authOwnOpt; iexact Hown
@@ -248,7 +263,7 @@ theorem auth.authStore.Authenticate.wp_core
     (try wp_auto)
     cases err with
     | ok ei =>
-      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, #He⟩)
+      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, %HeNE, #He⟩)
       · cases Hn
       (try wp_auto)
       iapply HΦ
@@ -259,7 +274,10 @@ theorem auth.authStore.Authenticate.wp_core
       isplitr
       · iright; iexists e; iexact He
       iunfold authenticated
-      ileft; ipureintro; exact ⟨by simp, rfl⟩
+      ileft
+      isplitr
+      · ipureintro; exact ⟨by simp, rfl⟩
+      iapply (auth.notEnabled_of_authErr_ne M e HeNE _) $$ Hpkg He
     | nil =>
       icases Htok with (⟨-, #Htok⟩ | ⟨%Hne, -⟩)
       rotate_left
