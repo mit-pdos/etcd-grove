@@ -40,6 +40,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.failed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.fileWriter__Write
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.forEach
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__add
@@ -357,6 +358,10 @@ theorem fileWriter.wp_Write :
 theorem wp_forEach :
     EtcdGrove.bbolt_etcdapi.forEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.forEach.wp_proof bbolt.Bucket.wp_ForEach
+
+theorem wp_hashRead :
+    EtcdGrove.bbolt_etcdapi.hashRead.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.hashRead.wp_proof bbolt.Tx.wp_Cursor bbolt.Cursor.wp_First bbolt.Cursor.wp_Next bbolt.Tx.wp_Bucket wp_forEach
 
 theorem wp_rollback :
     EtcdGrove.bbolt_etcdapi.rollback.spec (GF := GF) (hG := hG) :=
