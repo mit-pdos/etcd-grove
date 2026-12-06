@@ -26,9 +26,10 @@ answer of a state of the certified log, `srvRangeOk_in`, read off the shared vie
 `txnReadAnsM_replyLe` (a read-only Txn, each branch at most `v3rpc.maxTxnOpsCap` operations: the handler's own checks;
 every member a get's answer, `respOpsRoC_gets_flat`, the members' size the runtime cells' by `respOpsFz_agree`).
 
-**Not here (stopped)**: a writing Txn (`txnAppliedAns`). Its shared view (`txn.responseOpIs`) leaves a put's
-previous key-value and a delete's previous key-values unconstrained (`∃ prev`, `∃ prevs`), so their keys, values and
-count are not bounded by its post; the `uf = []` facts alone do not give the bound.
+**The writing Txn** (step 3a, ledger 2026-12-06: `txn.responseOpIs` ties a put's previous key-value and a delete's
+previous key-values to the state the operation ran on): `txnAppliedAns_replyLe` (each branch flat and of at most
+`v3rpc.maxTxnOpsCap` operations: the handler's own checks; every state of the server's run sorted and within the
+workload, `txnApplied_log`, `mvcc.applyChanges_in`; every member flat within it, `respOpsRoC_flat`).
 -/
 module
 
@@ -603,12 +604,12 @@ theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   · rw [hkc, Hfa.length_eq]; exact Nat.le_trans hl Hsl
 
 /-- **A frozen element answering a get is flat within the bounds** (its key-values those of the get's answer). -/
-theorem respOpRoC_get_flat (km vm N : Nat) (o : OpFull) (sel : List EtcdKv) (n : Nat) (p : Loc)
-    (c : EtcdPb.RespOpC)
+theorem respOpRoC_get_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (o : OpFull)
+    (sel : List EtcdKv) (n : Nat) (p : Loc) (c : EtcdPb.RespOpC)
     (hsel : ∀ kvs : List EtcdKv,
       (∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
       kvs.length ≤ N ∧ ∀ v ∈ kvs, v.key.length ≤ km ∧ v.value.length ≤ vm) :
-    txn.responseOpIs (GF := GF) false p (.get o) (.range sel n) ⊢ EtcdPb.respOpRoC p c -∗
+    txn.responseOpIs (GF := GF) false s0 rv s p (.get o) (.range sel n) ⊢ EtcdPb.respOpRoC p c -∗
       ⌜EtcdPb.respOpUfNil c → EtcdPb.respOpFlatIn km vm N c⌝ := by
   simp only [txn.responseOpIs, ↓reduceIte, Bool.false_eq_true]
   iintro #H #Hc
@@ -663,14 +664,14 @@ theorem respOpRoC_get_flat (km vm N : Nat) (o : OpFull) (sel : List EtcdKv) (n :
     respOp_ty_absurd hT
 
 /-- **Frozen elements answering a run of gets at `s` are flat within the bounds**, one per get. -/
-theorem respOpsRoC_gets_flat (km vm N : Nat) (s : List EtcdKv)
+theorem respOpsRoC_gets_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv)
     (hs : ∀ (o : OpFull) (kvs : List EtcdKv),
       (∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) →
       kvs.length ≤ N ∧ ∀ v ∈ kvs, v.key.length ≤ km ∧ v.value.length ≤ vm)
     {ops : List TxnOp} {rs : List TxnOpResult}
     (h : List.Forall₂ (fun op res => ∃ o, op = .get o ∧ ∃ n, res = .range (rangeSel s o) n) ops rs) :
     ∀ (ps : List Loc) (cs : List EtcdPb.RespOpC),
-    txn.responseOpsIs (GF := GF) false ps ops rs ⊢ EtcdPb.respOpsRoC ps cs -∗
+    txn.responseOpsIs (GF := GF) false s0 rv s ps ops rs ⊢ EtcdPb.respOpsRoC ps cs -∗
       ⌜cs.length = ops.length ∧ (EtcdPb.respOpsUfNil cs → ∀ c ∈ cs, EtcdPb.respOpFlatIn km vm N c)⌝ := by
   induction h with
   | nil =>
@@ -692,8 +693,9 @@ theorem respOpsRoC_gets_flat (km vm N : Nat) (s : List EtcdKv)
         simp only [EtcdPb.respOpsRoC]
         iintro #H ⟨#Hc1, #Hc2⟩
         iunfold txn.responseOpsIs at H
+        simp only [txn.srvOp, txn.applyChanges_nil']
         icases H with ⟨#H1, #H2⟩
-        ihave %a := respOpRoC_get_flat km vm N o (rangeSel s o) n p c (hs o) $$ H1 Hc1
+        ihave %a := respOpRoC_get_flat km vm N s0 rv s o (rangeSel s o) n p c (hs o) $$ H1 Hc1
         ihave %b := ih ps cs $$ H2 Hc2
         ipureintro
         refine ⟨by simp [b.1], fun hu c' hc' => ?_⟩
@@ -783,7 +785,8 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
     intro o kvs hk
     obtain ⟨hl, hin⟩ := rangeKvsOk_in o _ kvs Hs hk
     exact ⟨Nat.le_trans hl Hsl, fun v hv => ⟨w.length_le_keyMax (hin v hv).1, (hin v hv).2⟩⟩
-  ihave %hfl := respOpsRoC_gets_flat w.keyMax w.valMax w.keys.length (mvcc.stateAfter log) hsel hF ps3 cs
+  ihave %hfl := respOpsRoC_gets_flat w.keyMax w.valMax w.keys.length (mvcc.stateAfter log)
+    (W64 (log.length : Int)) (mvcc.stateAfter log) hsel hF ps3 cs
     $$ Hops Hcs
   ipureintro
   have h1 := EtcdPb.optHdrSize_le cc.header hh
@@ -793,6 +796,388 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
     rw [hfl.1]; unfold TxnModel.branch; split
     · exact hn.1
     · exact hn.2
+  have h5 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h4
+  have h6 := kvReplyMax_txn w
+  rw [EtcdPb.txnRespSize_eq, hu, List.length_nil, hsz]
+  unfold EtcdPb.hdrOptSize
+  omega
+
+/-! ## The writing Txn -/
+
+/-- **A sorted state within the workload has at most `w.keys.length` key-values** (its keys distinct, each in
+`w.keys`; `mvcc.stateAfter_length_le`'s argument). -/
+theorem sorted_in_length_le (w : KVWl) (s : List EtcdKv) (hs : s.Pairwise etcdKvLess)
+    (hin : ∀ v ∈ s, mvcc.KvIn w.keys w.valMax v) : s.length ≤ w.keys.length := by
+  have hnd := mvcc.sorted_keys_nodup _ hs
+  have hsub : s.map EtcdKv.key ⊆ w.keys := by
+    intro k hk
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hk
+    exact (hin v hv).1
+  have := List.Nodup.length_le_of_subset hnd hsub
+  rwa [List.length_map] at this
+
+/-- **An applied writing transaction commits the server's run** (`client/v3`'s `kvs_txn_applied_log`, restated
+where the server needs it). -/
+theorem txnApplied_log (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
+    (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool)
+    (hw : rq' = apply.withHeader (irrTxn tw) hm) (ht : rq'.txn = some t')
+    (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
+    x'.log = mvcc.commitLog x.log
+      (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 := by
+  have hk : apply.dispatchKind rq' = .txn := by
+    rw [hw]
+    simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
+  obtain ⟨-, hd, hl, -⟩ := h
+  rw [hl]
+  unfold apply.dispatchStep at hd
+  rw [hk] at hd
+  simp only [apply.preV3Kind, apply.storeKind, Bool.false_eq_true, false_or] at hd
+  have hb := chainStep_applied_backend x.chain hd
+  unfold apply.backendStep at hb
+  rw [hk] at hb
+  obtain ⟨t'', ht'', ⟨hb, -⟩ | ⟨hb, -⟩⟩ := hb
+  · cases hb
+  · rw [ht] at ht''
+    cases ht''
+    cases hb
+    rfl
+
+/-- **A frozen element answering a put is flat within the workload** (the shared view's previous key-value none or
+the key's entry of the state `s` the put ran on, a state within the workload). -/
+theorem respOpRoC_put_flat (w : KVWl) (s : List EtcdKv) (k : GoString) (p wl r : Loc) (u : GoInterface)
+    (c : EtcdPb.RespOpC) (hin : ∀ v ∈ s, mvcc.KvIn w.keys w.valMax v) :
+    (structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□ u : IProp GF) ⊢
+      ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #wl⌝ -∗
+      structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" wl ↦□ r -∗
+      (∃ (rev : w64) (prev : Option EtcdKv), txn.putResponseIs r rev prev ∗
+        ⌜prev = none ∨ prev = mvcc.findKey k s⌝) -∗
+      EtcdPb.respOpRoC p c -∗
+      ⌜EtcdPb.respOpUfNil c → EtcdPb.respOpFlatIn w.keyMax w.valMax w.keys.length c⌝ := by
+  iintro #Hu0 %Hu #Hw #⟨%rev, %prev, #Hrr, %Hprev⟩ #Hc
+  subst Hu
+  rcases c with ⟨oc, uf⟩
+  simp only [EtcdPb.respOpRoC]
+  icases Hc with ⟨-, ⟨%iv, #Hiv, #Ho⟩, -, -⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Hu0 Hiv
+  subst e
+  rcases oc with _ | (rc | pc | dc | tc)
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with %h
+    simp at h
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, #Hq, #Hpc⟩
+    obtain ⟨-, hw⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    subst hw
+    ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hw Hq
+    subst e2
+    iunfold EtcdPb.putRespRoC at Hpc
+    icases Hpc with ⟨-, Hs', -, -⟩
+    iunfold EtcdPb.putRespSubs at Hs'
+    icases Hs' with ⟨%ph, %pk, -, #HP, -, #Hok⟩
+    iunfold txn.putResponseIs at Hrr
+    icases Hrr with ⟨-, %h, %pk0, -, -, -, #HP0, #Hm⟩
+    ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HP HP0
+    subst e3
+    ihave %Hag : ⌜∀ k', pc.prevKv = some k' → ∃ v, prev = some v ∧ k'.key = v.key ∧ k'.value = v.value⌝ $$ []
+    · cases hpk : pc.prevKv with
+      | none => ipureintro; intro k' h'; cases h'
+      | some k' =>
+        simp only [EtcdPb.optKv]
+        cases prev with
+        | none =>
+          icases Hm with %Hn
+          iunfold EtcdPb.kvRoC at Hok
+          icases Hok with ⟨%Hn', -⟩
+          exact absurd Hn Hn'
+        | some v =>
+          icases Hm with ⟨-, #Hkv⟩
+          ihave %Hkk := kvRoC_kvIs_kv pk k' v $$ Hok Hkv
+          ipureintro
+          intro k'' h''
+          cases h''
+          exact ⟨v, rfl, Hkk⟩
+    ipureintro
+    intro hu
+    simp only [EtcdPb.respOpUfNil] at hu
+    simp only [EtcdPb.respOpFlatIn]
+    refine ⟨hu.1, hu.2.1, fun k' hk' => ?_⟩
+    obtain ⟨v, hv, h1, h2⟩ := Hag k' hk'
+    have hvin : mvcc.KvIn w.keys w.valMax v := by
+      rcases Hprev with h | h
+      · rw [h] at hv; cases hv
+      · rw [h] at hv; exact findKey_in k hin v hv
+    exact ⟨by rw [h1]; exact w.length_le_keyMax hvin.1, by rw [h2]; exact hvin.2, hu.2.2 k' hk'⟩
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+
+/-- **A frozen element answering a delete is flat within the workload** (the shared view's previous key-values the
+deleted range of the state `s` the delete ran on, if requested: a sublist of a sorted state within the workload). -/
+theorem respOpRoC_delete_flat (w : KVWl) (s : List EtcdKv) (o : OpFull) (n : Nat) (p : Loc) (c : EtcdPb.RespOpC)
+    (hs : s.Pairwise etcdKvLess) (hin : ∀ v ∈ s, mvcc.KvIn w.keys w.valMax v) (s0 : List EtcdKv) (rv : w64) :
+    txn.responseOpIs (GF := GF) false s0 rv s p (.delete o) (.delete n) ⊢ EtcdPb.respOpRoC p c -∗
+      ⌜EtcdPb.respOpUfNil c → EtcdPb.respOpFlatIn w.keyMax w.valMax w.keys.length c⌝ := by
+  simp only [txn.responseOpIs]
+  iintro #H #Hc
+  icases H with ⟨%Hn, %u, %wl, %r, #Hu0, %Hu, #Hw, %rev, #Hrr⟩
+  subst Hu
+  rcases c with ⟨oc, uf⟩
+  simp only [EtcdPb.respOpRoC]
+  icases Hc with ⟨-, ⟨%iv, #Hiv, #Ho⟩, -, -⟩
+  ihave %e := typedPointsto_agree_wand _ _ _ _ _ $$ Hu0 Hiv
+  subst e
+  have hsub : (if o.base.prevKV then rangeIn s o else []).Sublist s := by
+    split
+    · exact List.filter_sublist
+    · exact List.nil_sublist _
+  rcases oc with _ | (rc | pc | dc | tc)
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with %h
+    simp at h
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, #Hq, #Hdc⟩
+    obtain ⟨-, hw⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    subst hw
+    ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ Hw Hq
+    subst e2
+    iunfold EtcdPb.delRangeRespRoC at Hdc
+    icases Hdc with ⟨-, Hs', -, -⟩
+    iunfold EtcdPb.delRangeRespSubs at Hs'
+    icases Hs' with ⟨%ph, %ss, %ps, -, -, #HS, #HL, -, #Hks⟩
+    iunfold txn.deleteRangeResponseIs at Hrr
+    icases Hrr with ⟨-, %h, %sl, %ps0, -, -, -, -, #HS0, #HL0, #Hkvs⟩
+    ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS0
+    subst e3
+    ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HL HL0
+    subst e4
+    ihave %Hf := kvsRoC_kvsIs_kv ps dc.prevKvs _ $$ Hks Hkvs
+    ipureintro
+    intro hu
+    simp only [EtcdPb.respOpUfNil] at hu
+    simp only [EtcdPb.respOpFlatIn]
+    refine ⟨hu.1, hu.2.1, ?_, ?_⟩
+    · rw [Hf.length_eq]
+      exact Nat.le_trans hsub.length_le (sorted_in_length_le w s hs hin)
+    · intro k hk
+      obtain ⟨v, hv, he1, he2⟩ := forall₂_mem Hf k hk
+      have := hin v (hsub.subset hv)
+      exact ⟨by rw [he1]; exact w.length_le_keyMax this.1, by rw [he2]; exact this.2, hu.2.2 k hk⟩
+  · simp only [EtcdPb.respOpURo]
+    icases Ho with ⟨%w', %q, ⟨%h1, -⟩, -, -⟩
+    obtain ⟨hT, -⟩ := EtcdPb.mkOk_inj (sem := sem) h1
+    respOp_ty_absurd hT
+
+/-- **A frozen element answering an operation of the server's run (no nested transaction) is flat within the
+workload**, at a sorted state within it. -/
+theorem respOpRoC_flat1 (w : KVWl) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (op : TxnOp) (p : Loc)
+    (c : EtcdPb.RespOpC) (hop : ∀ cs ts es, op ≠ .txn cs ts es)
+    (hs : s.Pairwise etcdKvLess) (hin : ∀ v ∈ s, mvcc.KvIn w.keys w.valMax v) :
+    txn.responseOpIs (GF := GF) false s0 rv s p op (txn.srvOp s0 rv s op).2 ⊢ EtcdPb.respOpRoC p c -∗
+      ⌜EtcdPb.respOpUfNil c → EtcdPb.respOpFlatIn w.keyMax w.valMax w.keys.length c⌝ := by
+  cases op with
+  | txn cs ts es => exact absurd rfl (hop cs ts es)
+  | get o =>
+    simp only [txn.srvOp]
+    apply respOpRoC_get_flat
+    intro kvs hk
+    obtain ⟨hl, hin'⟩ := rangeKvsOk_in o s kvs hin hk
+    exact ⟨Nat.le_trans hl (sorted_in_length_le w s hs hin),
+      fun v hv => ⟨w.length_le_keyMax (hin' v hv).1, (hin' v hv).2⟩⟩
+  | delete o =>
+    simp only [txn.srvOp]
+    exact respOpRoC_delete_flat w s o _ p c hs hin s0 rv
+  | put k v l =>
+    simp only [txn.srvOp, txn.responseOpIs]
+    iintro #H #Hc
+    icases H with ⟨-, %u, %wl, %r, #Hu0, %Hu, #Hw, #Hb⟩
+    iapply respOpRoC_put_flat w s k p wl r u c hin $$ Hu0 %Hu Hw Hb Hc
+  | putKeep k v =>
+    simp only [txn.srvOp, txn.responseOpIs]
+    iintro #H #Hc
+    icases H with ⟨-, %u, %wl, %r, #Hu0, %Hu, #Hw, #Hb⟩
+    iapply respOpRoC_put_flat w s k p wl r u c hin $$ Hu0 %Hu Hw Hb Hc
+  | putIgnVal k l =>
+    simp only [txn.srvOp, txn.responseOpIs]
+    iintro #H #Hc
+    icases H with ⟨-, %u, %wl, %r, #Hu0, %Hu, #Hw, #Hb⟩
+    iapply respOpRoC_put_flat w s k p wl r u c hin $$ Hu0 %Hu Hw Hb Hc
+
+/-- **Frozen elements answering a flat run of the server are flat within the workload**, one per operation, every
+state of the run (`applyChanges rv s` of each prefix's changes) sorted and within the workload. -/
+theorem respOpsRoC_flat (w : KVWl) (s0 : List EtcdKv) (rv : w64) :
+    ∀ (ops : List TxnOp) (s : List EtcdKv) (ps : List Loc) (cs : List EtcdPb.RespOpC),
+    txn.opsFlat ops →
+    (∀ i, (mvcc.applyChanges rv s (txn.srvOps s0 rv s (ops.take i)).1).Pairwise etcdKvLess ∧
+      ∀ v ∈ mvcc.applyChanges rv s (txn.srvOps s0 rv s (ops.take i)).1, mvcc.KvIn w.keys w.valMax v) →
+    txn.responseOpsIs (GF := GF) false s0 rv s ps ops (txn.srvOps s0 rv s ops).2 ⊢ EtcdPb.respOpsRoC ps cs -∗
+      ⌜cs.length = ops.length ∧
+        (EtcdPb.respOpsUfNil cs → ∀ c ∈ cs, EtcdPb.respOpFlatIn w.keyMax w.valMax w.keys.length c)⌝
+  | [], s, ps, cs, _, _ => by
+    rw [txn.srvOps_nil]
+    cases ps <;> cases cs
+    · iintro - -; ipureintro; simp
+    · simp only [EtcdPb.respOpsRoC]; iintro - H; iexfalso; iexact H
+    · iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+    · iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+  | op :: ops, s, ps, cs, hfl, hst => by
+    have h0 := hst 0
+    simp only [List.take_zero, txn.srvOps_nil, txn.applyChanges_nil'] at h0
+    have hst' : ∀ i,
+        (mvcc.applyChanges rv (mvcc.applyChanges rv s (txn.srvOp s0 rv s op).1)
+          (txn.srvOps s0 rv (mvcc.applyChanges rv s (txn.srvOp s0 rv s op).1) (ops.take i)).1).Pairwise
+          etcdKvLess ∧
+        ∀ v ∈ mvcc.applyChanges rv (mvcc.applyChanges rv s (txn.srvOp s0 rv s op).1)
+          (txn.srvOps s0 rv (mvcc.applyChanges rv s (txn.srvOp s0 rv s op).1) (ops.take i)).1,
+          mvcc.KvIn w.keys w.valMax v := by
+      intro i
+      have := hst (i + 1)
+      rw [List.take_succ_cons, txn.srvOps_cons, txn.applyChanges_append] at this
+      exact this
+    rw [txn.srvOps_cons]
+    cases ps with
+    | nil => iintro H; iunfold txn.responseOpsIs at H; iexfalso; iexact H
+    | cons p ps =>
+      cases cs with
+      | nil => simp only [EtcdPb.respOpsRoC]; iintro - H; iexfalso; iexact H
+      | cons c cs =>
+        simp only [EtcdPb.respOpsRoC]
+        iintro #H ⟨#Hc1, #Hc2⟩
+        iunfold txn.responseOpsIs at H
+        icases H with ⟨#H1, #H2⟩
+        ihave %a := respOpRoC_flat1 w s0 rv s op p c (hfl op (List.mem_cons_self ..)) h0.1 h0.2 $$ H1 Hc1
+        ihave %b := respOpsRoC_flat w s0 rv ops _ ps cs (fun o ho => hfl o (List.mem_cons_of_mem _ ho)) hst'
+          $$ H2 Hc2
+        ipureintro
+        refine ⟨by simp [b.1], fun hu c' hc' => ?_⟩
+        simp only [EtcdPb.respOpsUfNil] at hu
+        rcases List.mem_cons.1 hc' with rfl | hc'
+        · exact a hu.1
+        · exact b.2 hu.2 c' hc'
+
+/-- **A successful writing `Txn`'s reply is at most `kvReplyMax w`** (auth off, the pin at `some w`; the handler's
+own checks: each branch flat and of at most `v3rpc.maxTxnOpsCap` operations): any frozen content at the post's
+response (`txnRespRoC`, as the registered `send` holds it) has no unknown fields at its top level (the runtime cells,
+`txn.txnRespRt`) and its members' size is that of the frozen elements of the runtime cells (`respOpsFz_agree`), each
+the answer of an operation of the server's run at the state it ran on (`txn.responseOpIs`): every such state is the
+state of the log the transaction met with a prefix of the run's changes applied, sorted, and within the workload (the
+log the transaction met within it, a prefix of the certified log after; the run's changes a revision of that log,
+`txnApplied_log`). The post is given back. -/
+theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (t : TxnModel)
+    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl)
+    (hfl : txn.opsFlat t.thenOps ∧ txn.opsFlat t.elseOps)
+    (hn : t.thenOps.length ≤ v3rpc.maxTxnOpsCap ∧ t.elseOps.length ≤ v3rpc.maxTxnOpsCap) :
+    ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnAppliedAns E γw F t Q resp r ={⊤}=∗
+      v3rpc.txnAppliedAns E γw F t Q resp r ∗
+      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w⌝ := by
+  iintro #Hinvs #Hpin Hans
+  ihave #Hinvs0 := Hinvs
+  iunfold srvKVInvs at Hinvs0
+  icases Hinvs0 with ⟨-, -, -, -, %Hew, -⟩
+  have : ∀ l, Persistent (E.Nx l) := Hew.2.2.1.1
+  iunfold v3rpc.txnAppliedAns at Hans
+  icases Hans with ⟨%tw, %hm, %rq', %t', %x, %x', %l, %skip, %Hst, Hout, #Hrt, #Hcert, Htok, #Hwit, #Hcok, #Hrcpt,
+    %Hwf, HQv⟩
+  iunfold apply.txnOutcomeIs at Hout
+  icases Hout with ⟨#Hres, Hns⟩
+  imod srvKVInvs_logIn E γr w x'.log $$ Hinvs Hpin Hcok with %Hin'
+  imodintro
+  isplitl [Hns Htok HQv]
+  · iunfold v3rpc.txnAppliedAns
+    iexists tw, hm, rq', t', x, x', l, skip
+    isplitl []; · ipureintro; exact Hst
+    isplitl [Hns]
+    · simp only [apply.txnOutcomeIs]
+      isplitl []
+      · iexact Hres
+      · iexact Hns
+    iframe Htok HQv Hrt Hcert Hwit Hcok Hrcpt
+    ipureintro; exact Hwf
+  obtain ⟨-, hw, ht, htt, hstep, -, -, -, -, hsk⟩ := Hst
+  subst htt hsk
+  have hlog := txnApplied_log tw t' hm rq' x x' l false hw ht hstep
+  have Hin := Hin'.prefix (applyStep_prefix _ _ x x' _ hstep)
+  generalize hs : mvcc.stateAfter x.log = s at *
+  generalize hrv : (W64 (x.log.length : Int) : w64) = rv at *
+  -- the run's changes are within the workload, and so is every state of the run
+  have hch : mvcc.ChIn w.keys w.valMax (txn.srvRunTxn rv s t').2.1 := by
+    by_cases h0 : (txn.srvRunTxn rv s t').2.1 = []
+    · rw [h0]; intro k v l hm; cases hm
+    · apply Hin'
+      rw [hlog]; unfold mvcc.commitLog; simp [h0]
+  have hsS : s.Pairwise etcdKvLess := by rw [← hs]; exact mvcc.stateAfter_sorted _
+  have hsI : ∀ v ∈ s, mvcc.KvIn w.keys w.valMax v := by rw [← hs]; exact mvcc.stateAfter_in Hin
+  simp only [txn.srvRunTxn] at hch ⊢
+  have hst : ∀ i, (mvcc.applyChanges rv s (txn.srvOps s rv s ((t'.branch (txn.txnOk s t')).take i)).1).Pairwise etcdKvLess ∧
+      ∀ v ∈ mvcc.applyChanges rv s (txn.srvOps s rv s ((t'.branch (txn.txnOk s t')).take i)).1, mvcc.KvIn w.keys w.valMax v := by
+    intro i
+    have happ := txn.srvOps_append s rv s ((t'.branch (txn.txnOk s t')).take i) ((t'.branch (txn.txnOk s t')).drop i)
+    rw [List.take_append_drop] at happ
+    have hci : mvcc.ChIn w.keys w.valMax (txn.srvOps s rv s ((t'.branch (txn.txnOk s t')).take i)).1 := by
+      intro k v l hm
+      apply hch k v l
+      rw [happ]; exact List.mem_append_left _ hm
+    exact ⟨mvcc.applyChanges_sorted rv _ hsS, mvcc.applyChanges_in rv _ hci s hsI⟩
+  have hflo : txn.opsFlat (t'.branch (txn.txnOk s t')) := by
+    unfold TxnModel.branch; split
+    · exact hfl.1
+    · exact hfl.2
+  have hlen : (t'.branch (txn.txnOk s t')).length ≤ v3rpc.maxTxnOpsCap := by
+    unfold TxnModel.branch; split
+    · exact hn.1
+    · exact hn.2
+  simp only [EtcdPb.txnRespRoC_eq]
+  iintro !> %cc #Hc
+  iunfold txn.txnResponseIs at Hres
+  icases Hres with ⟨-, Hf⟩
+  iunfold txn.txnRespFieldsIs at Hf
+  icases Hf with ⟨%h, -, -, -, -, Hrs⟩
+  iunfold txn.respsIs at Hrs
+  icases Hrs with ⟨%sl, %ps, #Hsl, #Hps, #Hops⟩
+  iunfold txn.txnRespRt at Hrt
+  icases Hrt with ⟨#Hpb0, %h0, #HH0, #Hpbh, #Hrst⟩
+  iunfold txn.respsRt at Hrst
+  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs, %Hcu⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ Hsl Hsl'
+  subst e1
+  ihave %e2 := ownSlice_agree _ _ _ _ _ $$ Hps Hps'
+  subst e2
+  icases Hc with ⟨-, Hs', #Hpb, -⟩
+  iunfold EtcdPb.txnRespSubs at Hs'
+  icases Hs' with ⟨%ph, %s3, %ps3, #HH3, #Hoh, -, #HS3, #HL3, #Hcs3⟩
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HH3 HH0
+  subst e3
+  ihave %e4 := typedPointsto_agree_wand _ _ _ _ _ $$ HS3 Hsl
+  subst e4
+  ihave %e5 := ownSlice_agree _ _ _ _ _ $$ HL3 Hps
+  subst e5
+  ihave %hu := pbMsg_uf_agree _ resp _ _ $$ Hpb Hpb0
+  ihave %hh := optHdr_uf_nil ph cc.header $$ Hpbh Hoh
+  ihave #Fz1 := EtcdPb.respOpsRoC_fz ps3 cc.responses $$ Hcs3
+  ihave #Fz2 := EtcdPb.respOpsRoC_fz ps3 cs $$ Hcs
+  ihave %hsz := EtcdPb.respOpsFz_agree ps3 cc.responses cs $$ Fz1 Fz2
+  ihave %hfl' := respOpsRoC_flat w s rv _ s ps3 cs hflo hst $$ Hops Hcs
+  ipureintro
+  have h1 := EtcdPb.optHdrSize_le cc.header hh
+  have h2 := EtcdPb.txnBoolSize_le cc.succeeded
+  have h3 := EtcdPb.respOpsSize_le_flat cs (hfl'.2 Hcu)
+  have h4 : cs.length ≤ v3rpc.maxTxnOpsCap := by rw [hfl'.1]; exact hlen
   have h5 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h4
   have h6 := kvReplyMax_txn w
   rw [EtcdPb.txnRespSize_eq, hu, List.length_nil, hsz]

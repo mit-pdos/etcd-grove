@@ -1534,7 +1534,7 @@ response of the server's run `srvRunTxn` at the revision `writeRev` (`skip`: ran
 def txnOutcomeIs (log : mvcc.Log) (t : TxnModel) (skip : Bool) (resp : Loc) (err : GoInterface) :
     Outcome → IProp GF
   | .rejected k => iprop(⌜resp = null⌝ ∗ rejErrIs txn.checkErrIs k err)
-  | .applied _ ns => iprop(txn.txnResponseIs skip resp
+  | .applied _ ns => iprop(txn.txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp
       (W64 (mvcc.writeRev log (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1
         : Int)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1

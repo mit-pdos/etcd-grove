@@ -22114,3 +22114,42 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
+
+## 2026-12-06 — FIT (A) step 3a, the writing Txn: `txn.responseOpIs` ties a put's `prev` and a delete's `prevs` to the state the operation ran on (#81; branch `grpc-fit3c/2026-12-06`; decision coordinator-E #81 7454609716)
+
+- **Spec.** The definitions `txn.responseOpIs`/`txn.responseOpsIs`/`txn.respsIs`/`txn.txnRespFieldsIs`/
+  `txn.txnResponseIs` (`etcdserver/txn/InvTxn.lean`), used by the posts of `txn.executeTxn.spec`, `txn.txn.spec`,
+  `txn.Txn.spec` (`specSole`, `specRead`) and through `txnResponseIs` by `apply.txnOutcomeIs`, `v3rpc.txnReadAnsM`,
+  `v3rpc.txnAppliedAns`, `txnReadOk`/`ReadOn`'s, `EtcdServer.Txn`'s. Before:
+  `responseOpIs skip p op res`, its put arm `∃ rev prev, putResponseIs r rev prev`, its delete arm
+  `∃ rev prevs, deleteRangeResponseIs r rev n prevs`; `responseOpsIs skip ps ops rs` (each element at no state);
+  `respsIs skip resp ops rs`, `txnRespFieldsIs skip resp rev ok ops rs`, `txnResponseIs skip resp rev t ok rs`.
+  After: one new parameter, the state the operation ran on, threaded as the server's run threads it:
+  `responseOpIs skip s0 rv s p op res` — put arm (`.put k _ _`/`.putKeep k _`/`.putIgnVal k _`)
+  `∃ rev prev, putResponseIs r rev prev ∗ ⌜prev = none ∨ prev = mvcc.findKey k s⌝`, delete arm (`.delete o`)
+  `∃ rev, deleteRangeResponseIs r rev n (if o.base.prevKV then rangeIn s o else [])`, the other arms unchanged (a
+  nested transaction's responses at the same `s`); `responseOpsIs skip s0 rv s` (the element `op` at `s`, the rest at
+  `mvcc.applyChanges rv s (srvOp s0 rv s op).1`, as `srvOps`); `respsIs skip s0 rv s resp ops rs`,
+  `txnRespFieldsIs skip s0 rv s resp rev ok ops rs`, and `txnResponseIs skip rv s resp rev t ok rs` (the run of
+  `srvRunTxn rv s t`: `txnRespFieldsIs skip s rv s …`). Every use site passes the `rv`/`s` of the `srvRunTxn` it
+  already names (`executeTxn.spec`: `s0`, `W64 k.state.log.length`, `txn.mstate k`). The cache's shared
+  `TxnOpResult` model is unchanged. A put's `PrevKv` flag is not in `TxnOp` (`putTxnOp` drops it), so the put arm
+  says `none` or the entry, not which.
+- **Defect.** The put arm's `prev` and the delete arm's `prevs` were unconstrained (`∃`), so a writing Txn's post
+  bounded neither their keys, values nor number, and the reply bound `txnAppliedAns_replyLe` (FIT (A) step 3a) did
+  not follow (`grpc/lead13/p81-m.md`).
+- **Evidence.** What etcd returns: `put.go:51` (`PrevKv` the key's entry read before the write, only when requested),
+  `delete.go:41` (`PrevKvs` the deleted range's entries, only when requested). The producers are proved code:
+  `executeTxn` (its put from `txn.put.spec`'s post `if o.base.prevKV then findKey o.key (pendState σ.log pend) else
+  none`, its delete from `txn.deleteRange.spec`'s `if o.base.prevKV then rangeIn (pendState σ.log pend) o else []`,
+  `pendState … = stn` the run's state), and `txn`/`Txn` from it.
+- **Direction.** A stronger pure fact in the posts of proved code (`executeTxn`, `txn`, `Txn`, and through them
+  every handler post that carries `txnResponseIs`); inside the server's invariants (via `txnOutcomeIs →
+  apply.txnAnswerIs → … → applyResultIs`, and the read paths' `txnReadOk`) the stored results get the same stronger
+  fact.
+- **Reach.** The 9 axioms of the previous entry's check (`EtcdServer.leaseTimeToLive`, `rangeStream`,
+  `monitorClusterVersions`, `monitorStorageVersion`, `etcd_noRefusal`, `NewPeerHandler_dist`, `Serve_dist`,
+  `etcd_noOtherRefusal`, `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft`), from `reach4m.py
+  txn.responseOpIs` and the `nomention` report over all roots at the gated head (its output in the land request).
+  Non-author check: pending.
+- **Decision.** OK to (A), (B) only if (A) proves infeasible (coordinator-E, #81 7454609716).
