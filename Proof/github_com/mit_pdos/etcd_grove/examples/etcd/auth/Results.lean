@@ -140,7 +140,7 @@ theorem authkv_badToken_not_issued {GF : BundledGFunctors} [AllG GF] (γa : auth
   etcd_auth.tokIssued_badToken γa u
 
 /-- **A token is issued to one user** (`Tokens.lean`'s `auth.tokIssued_agree`; E2c). -/
-theorem authkv_token_one_user [HasExt clockExt] {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
+theorem authkv_token_one_user {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
     (t u1 u2 : GoString) : auth.tokIssued (GF := GF) γa t u1 ∗ auth.tokIssued γa t u2 ⊢ ⌜u1 = u2⌝ :=
   auth.tokIssued_agree γa t u1 u2
 

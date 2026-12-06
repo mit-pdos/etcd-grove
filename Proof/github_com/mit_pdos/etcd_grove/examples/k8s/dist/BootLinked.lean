@@ -160,7 +160,7 @@ end boot
 /-- **`K8sBootNC`** (see the file header): the start `k8s_startG` at `localDummy` (its updates are global),
 then each machine's boot from its share: members by `member_boot_dist` (lease mode `.none`), orchestrators by
 `orchBootK`, client machines by `nodeBootK`. -/
-theorem k8sBootNC_holds [HasExt clockExt] : K8sBootNC := by
+theorem k8sBootNC_holds : K8sBootNC := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb

@@ -240,7 +240,7 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
 /-- **`K8sBootNCBad`** (see the file header): the k8s machines by `orchBootBad`/`nodeBootBad`; the members by
 the members-only boot at `.none` at `d.cluster` when it is well-formed (`etcdMembersBootNC_none`), by
 `etcdBootNCBad_holds` otherwise. -/
-theorem k8sBootNCBad_holds [HasExt clockExt] : K8sBootNCBad := by
+theorem k8sBootNCBad_holds : K8sBootNCBad := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
