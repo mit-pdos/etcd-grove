@@ -828,6 +828,8 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.Link"
 # (B1 bridge, 2026-12-04) `openWALFromSnapshot`'s WAL callees at the server's model (`=srvWal*_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalLinked",
                               "Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetTerm"]
+# (wal-hdl-room step 4, 2026-12-06) the reopened WAL's slot, proved (`=wal.Reopen.specSrv.law_holds`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLawHolds"]
 # (B1, 2026-12-04) `recoverSnapshot`'s protobuf callees, proved by pb37 (`=proto.*.wp_proof_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.google_golang_org.protobuf.proto.ProtoWalSnapLinked"]
 # (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
