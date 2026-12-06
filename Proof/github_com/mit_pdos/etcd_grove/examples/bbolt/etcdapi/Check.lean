@@ -41,7 +41,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (wp_checkRound : checkRound.spec (GF := GF) (hG := hG)) :
     Check.spec (GF := GF) (hG := hG) := by
-  intro _ d Hbound
+  intro _ _ d
   wp_start as ⟨#Hlog, #Hclk, Hstart, Haddr, Htok⟩
   try wp_auto
   wp_apply wp_WellFormed d as %b %Hb
@@ -104,7 +104,7 @@ theorem Check.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
   iclear Hd0 Hsm
   wp_for HI
   try wp_auto
-  wp_apply wp_checkRound d ρ rv Hbound $$ [$Ha $Hlog $Hclk $Hri $Htok] as %r' %hs ⟨Hri, Htok⟩
+  wp_apply wp_checkRound d ρ rv $$ [$Ha $Hlog $Hclk $Hri $Htok] as %r' %hs ⟨Hri, Htok⟩
   try wp_auto
   wp_for_post
   iframe

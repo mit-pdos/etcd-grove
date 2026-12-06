@@ -38,8 +38,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev checkRound.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 30)] (d : EDeployment) (ρ : Nat) (r : ERound),
-  receiptBound GF ≤ 2 ^ 60 →
+  ∀ [ThreadBoundLe GF (2 ^ 30)] [ReceiptBoundLe GF (2 ^ 60)] (d : EDeployment) (ρ : Nat) (r : ERound),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ logCtx ∗ clkCtx ∗ roundInv ρ r ∗ levelTok 0 }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.checkRound)) (Val #d)) (Val #r))
   {{ (r' : ERound) (hs : GoSlice), RET (PairV #r' #hs); roundInv (ρ + 1) r' ∗ levelTok 0 }}
