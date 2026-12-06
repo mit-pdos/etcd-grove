@@ -1002,3 +1002,15 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
   (H32's (B)), or `reqP` gated on the server end's actual bytes (`sentLb cn true (frames ans)`).
 - `server.defrag` is an interim axiom (W3e, #88 7454673781). `Server` needs `PathFits (d.Dir/db.tmp)` (R2) and the
   opening→live step.
+
+## W3c: `end` proved; `oneShot`, `serveSession`, `serve` linked (H50, 2026-12-06)
+
+- `Tx.Commit.spec` is now in the resource-to-update form (ledger 2026-12-06, coordinator-E #88 7457087572): the pre
+  takes `R ∗ (R -∗ update)` and the uncommitted error arm gives back `(∃ ν, Q ν) ∨ R`. bbolt's internal
+  `Tx.Commit_err.spec` already took a carrier `P ⊢ update` and returned it whole (U11i, for `Open`), so only the
+  wrapper proof changed; the backend's batch commit takes `R :=` the update (`Tx.Commit.spec_upd`, private).
+- `end` (`end_.lean`): `R := srvCell sn q (.live c) ∗ lpC tok ∗ askedCommit tok t`, the wand `srvCommit.law` at
+  `T.base` to `T.cur`; on success `srvRaise.law` with `Commit`'s synced mark; on an error the cell comes back from
+  `commitPost` or from `R`. `end.spec` unchanged (open question 1 of the "W3b–e texts" resolved).
+- `etc/link-lean-first-etcdapi.txt`: `bbolt_Tx__Commit: @`, `etcdapi_end_`, and the `#~` lines of `oneShot`,
+  `serveSession`, `serve` enabled; their proofs linked unchanged.

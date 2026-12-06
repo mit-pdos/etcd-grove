@@ -24036,3 +24036,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-06 — `Tx.Commit.spec` in the resource-to-update form (`R ∗ (R -∗ update)`; #88 W, `end`; helper H50)
+
+- **Spec.** `bbolt.Tx.Commit.spec` (`Spec/go_etcd_io/bbolt/Tx__Commit.lean`), a theorem.
+- **Defect.** The uncommitted error arm hands back the update (`(∃ ν, Q ν) ∨ update`), not what the caller built it
+  from: the holder of an update cannot take back the resources it put into it. The etcdapi server's `end_` builds the
+  update out of `srvCell sn q (.live c) ∗ lpC tok ∗ …` (`srvCommit.law`), so on a failed commit `serve` would lose its
+  share of the cell and could not return its `s.mu` read share (a server read-locked forever after a failed commit).
+- **Evidence.** etcdapi `end_` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/end_.lean`); #88
+  7457068978. bbolt's proof already gives it: the internal `Tx.Commit_err.spec` takes the update in a carrier `P`
+  (`P ⊢ update`) and returns `P` whole on the uncommitted error arm (U11i, for `Open`), i.e. every uncommitted error
+  path (`grow`'s `EFBIG`, the page writes, "mmap too large", `commitFreelist`'s allocation) decides before the carrier
+  is turned into the update at the meta write.
+- **Proposed change.** Pre `boltTx tx γ 1 T ∗ ⌜T.rw⌝ ∗ R ∗ (R -∗ ncAUd nc (AU … COMM Q' (ν+1)) Q)` for any `R : IProp GF`
+  (a new binder after `Q`); post's uncommitted arm `(∃ ν, Q ν) ∨ R`. Today's spec is its instance at `R :=` the update
+  (the wand the identity): a strengthening of a proved spec, in place (one canonical spec). The spec plan's
+  `SpecPlan/Spec/go_etcd_io/bbolt/Tx__Commit.lean` has another shape (`commitAU` with a settling family `S`, both fired
+  on every path, nothing handed back), so it does not change.
+- **Decision.** OK'd by coordinator-E (#88 7457087572), condition: every uncommitted error path decides before the
+  update is opened (met: `Tx.Commit_err.spec`'s carrier), and a `nomention` on `Tx.Commit.spec` at the head.
