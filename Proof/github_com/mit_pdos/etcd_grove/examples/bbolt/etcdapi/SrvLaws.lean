@@ -755,6 +755,140 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
     dsimp only
     exact ⟨rfl, by omega⟩
 
+
+/-- **The writer's reset** (`srvReset.law`) given the database's `boltSyncs c.γ` and `boltIno c.γ c.i` from the
+caller (the server's thread has both from `Open`'s post, `openGot` and `boltIno γ i`): `srvRec` holds them too, but
+inside `srvCtx`, under a later, and bbolt exports no `Timeless` instance for them, while `boltCrashRec_new` must run
+outside the later (it takes and gives back the caller's `boltTx`). -/
+theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (τc : Clk) (tx : Loc)
+    (D : Data) (hfs : Fs.FsNoErr) :
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ clkCtx ∗ srvCell sn q (.live c) ∗
+      bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗ lpR tok ∗ tokCall tok τc ∗
+      bbolt.boltSyncs c.γ ∗ bbolt.boltIno c.γ c.i ⊢
+      |NC={⊤}=> srvCell sn q (.live c) ∗ bbolt.boltTx tx c.γ 1 (bbolt.TxView.wr D) ∗
+        ∃ (es0 : List Ev) (τ : Clk), evDur (es0 ++ [Ev.read tok τ]) ∗ clkLb τ ∗ ⌜D = stEnd es0⌝ := by
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Htx, Hlp, #Hcall, #HsyT, #HinoT⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase srvRec
+  icases Hp with ⟨Hr, >Hs⟩
+  icases Hr with ⟨>%hc, Hx, -, -, Hcl⟩
+  imod later_exists_except0 $$ Hx with ⟨%jx, Hx⟩
+  icases Hx with ⟨Hrec, >%hjx⟩
+  -- the old record's half (at the live half's version) becomes the live half
+  ihave Hrec := later_mono (bbolt.boltCrashRec_take c.γ c.i (stOf evs jx) (stEnd evs)) $$ Hrec
+  icases Hrec with ⟨%ν, Hh, -⟩
+  icases Hh with >Hh
+  ihave %hag := bbolt.boltStateV_agree c.γ _ _ _ _ _ ν $$ [Hs Hh]
+  · iframe Hs Hh
+  obtain ⟨-, hνe⟩ := hag
+  subst hνe
+  -- the transaction began at `D_n`; the new record at `(D_n, D_n)`
+  ihave Hst : bbolt.boltState c.γ (1 : Qp).half (stEnd evs) $$ [Hs]
+  · iapply (bbolt.boltState_eq_V c.γ _ _).2; iexists _; iexact Hs
+  icases keep_pure (bbolt.boltTx_base tx c.γ 1 (1 : Qp).half (bbolt.TxView.wr D) (stEnd evs))
+    $$ [Htx Hst] with ⟨⟨Htx, Hst⟩, %hb⟩
+  · iframe Htx Hst
+  have hD : D = stEnd evs := hb rfl
+  subst hD
+  icases bbolt.boltCrashRec_new hfs c.γ c.i (stEnd evs) tx $$ [Hst Htx] with ⟨HrecN, Htx⟩
+  · iframe Hst Htx HsyT HinoT
+  -- the log: `δ := n`, the read appended
+  unfold logCtx clkCtx
+  imod inv_acc logN_sub_srv $$ Hlog with ⟨>Hli, Hlclose⟩
+  imod inv_acc clkN_sub_srv_log $$ Hclk with ⟨>Hci, Hcclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  unfold clkInv
+  icases Hci with ⟨%L, %cur, HL, Hcur, %hL⟩
+  ihave #HLlb := monoListLbOwn_get eg.clk 1 L $$ HL
+  have hcurL : cur ∈ L := List.mem_of_getLast? hL.1
+  icases evOks_clk L evs $$ [HL Hoks] with ⟨HL, Hoks, %hτ⟩
+  · iframe HL Hoks
+  ihave #Hcall' := Hcall
+  iunfold tokCall at Hcall'
+  icases Hcall' with ⟨-, #Hlb0, -⟩
+  icases clkLb_mem L τc $$ [HL Hlb0] with ⟨HL, %hτc⟩
+  · iframe HL Hlb0
+  icases lpR_fresh tok evs $$ [Hlp Hsp] with ⟨Hlp, Hsp, %hfr⟩
+  · iframe Hlp Hsp
+  have hwf' := LogWf_snoc_read (hwf.raise (nCommits evs) (Nat.le_refl _)) tok cur hfr
+    (fun e he => clk_le_last hL.1 hL.2 (hτ e he))
+  have hdur : durPre (evs ++ [Ev.read tok cur]) (nCommits evs) = evs ++ [Ev.read tok cur] :=
+    durPre_of_le (by rw [nCommits_snoc_read]; exact Nat.le_refl _)
+  have hdpre : durPre evs δ <+: durPre (evs ++ [Ev.read tok cur]) (nCommits evs) := by
+    rw [hdur]
+    exact (durPre_prefix evs δ).trans (List.prefix_append _ _)
+  imod monoListAuthOwn_update_app [Ev.read tok cur] $$ Hev with ⟨Hev, -⟩
+  imod monoListAuthOwn_update _ hdpre $$ Hdur with ⟨Hdur, #Hdlb⟩
+  imod ghostVar_update_halves ((g, evs ++ [Ev.read tok cur], nCommits evs) : Nat × List Ev × Nat) eg.gen _ _
+    $$ Hg Hg' with ⟨Hg, Hg'⟩
+  imod Hcclose $$ [HL Hcur] with -
+  · inext
+    iexists L, cur
+    iframe HL Hcur
+    ipureintro; exact hL
+  imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp Hlp] with -
+  · inext
+    iexists g, gs, γE, evs ++ [Ev.read tok cur], nCommits evs
+    iframe Hgs Hev Hdur Hg'
+    isplitr
+    · ipureintro; exact hgs
+    isplitr
+    · ipureintro; exact hwf'
+    isplitl [Hoks]
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hoks
+      unfold evOk clkLb
+      dsimp only [evClk, evTok]
+      isplitr
+      · iexists L; iframe HLlb; ipureintro; exact hcurL
+      isplitr
+      · iexists τc; iframe Hcall
+        ipureintro; exact clk_le_last hL.1 hL.2 hτc
+      itrivial
+    · iapply BigSepL.bigSepL_snoc.2
+      iframe Hsp
+      unfold evSpent; iexact Hlp
+  have hn0 : c.n0 ≤ nCommits evs := Nat.le_trans hc.1 hwf.dur_le
+  imod Hclose $$ [Hg Hc Hh HrecN Hcl] with -
+  · inext
+    iexists evs ++ [Ev.read tok cur], nCommits evs, SrvCell.live c
+    iframe Hg Hc
+    dsimp only
+    rw [stEnd_snoc_read, nCommits_snoc_read]
+    iframe Hh HsyT HinoT Hcl
+    isplitr
+    · ipureintro; exact ⟨hn0, hc.2⟩
+    iexists nCommits evs
+    rw [stOf_snoc_read, stOf_nCommits]
+    iframe HrecN
+    ipureintro; omega
+  imodintro
+  iframe Hnc Hcell Htx
+  iexists evs, cur
+  isplitr
+  · unfold evDur
+    iapply monoListLbOwn_le (l := durPre (evs ++ [Ev.read tok cur]) (nCommits evs))
+      (evs ++ [Ev.read tok cur]) (by rw [hdur]; exact List.prefix_refl _)
+    iexact Hdlb
+  isplitr
+  · unfold clkLb; iexists L; iframe HLlb; ipureintro; exact hcurL
+  ipureintro; rfl
+
 end laws
 
 end bbolt_etcdapi
