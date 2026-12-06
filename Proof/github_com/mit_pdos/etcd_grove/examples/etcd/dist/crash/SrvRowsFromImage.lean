@@ -41,6 +41,16 @@ instance onFs_osSharedInv_persistent (R : Roots) : Persistent (onFs (GF := GF) (
   · rw [onFs_none hc]; infer_instance
   · rw [onFs_some hc]; infer_instance
 
+/-- `confRowW` is persistent (its second case's `confAt` is). -/
+instance confRowW_persistent (cl : Cluster) (i : w64) (D : backend.Data) (m : Membership) :
+    Persistent (confRowW (GF := GF) cl i D m) := by
+  unfold confRowW; infer_instance
+
+/-- `bkImg` is persistent. -/
+instance bkImg_persistent (γ : SrvRaft) (ρ : ReqNames) (i : w64) (A : List EntryModel) (D : backend.Data)
+    (m : Membership) : Persistent (bkImg (GF := GF) γ ρ i A D m) := by
+  unfold bkImg; infer_instance
+
 open Classical in
 /-- **The restart slot's rows at `RowPh.init`, from the keep-form image** (B4R-W8, 2026-12-06): see the file header.
 `B` is the image's: its writer `ρ`, data `D`, records `σ`, WAL area (at the WAL directory), history, snapshot

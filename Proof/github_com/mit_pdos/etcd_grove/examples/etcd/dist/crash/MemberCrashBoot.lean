@@ -221,12 +221,13 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
   -- (P4-19) the run's token, which the booted arm holds, so that the run's opening excludes that arm
   imod token_alloc (GF := etcdDistGF) with ⟨%γb, Htkb⟩
   imod inv_alloc memberCrash.memberGenN ⊤ (iprop(memberGen (memberClD c d boot) (memberCfgD d i) (memberIdD d i) ∨
-    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γph γt : GName),
+    (£ 1 ∗ token (GF := etcdDistGF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey etcdDistGF) (γp : GName) (B : SrvRowsB etcdDistGF)
+        (γph γt : GName),
       ⌜memberCrash.memberKrOk (memberClD c d boot).γk kr⌝ ∗
       memberCrash.memberSlotIds (memberClD c d boot) (memberIdD d i) γd ⟨fl, lctx, nh, gs, th, cr⟩ ∗
       srvKeepInv (lctx := lctx) { (memberClD c d boot).γ with reg := r } (memberIdD d i) (memberCfgD d i).DataDir' γd Sr
         (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
-        (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γph γt
+        (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩) kr γp B γph γt
         ⟨fl, lctx, nh, gs, th, cr⟩ ∗ token (GF := etcdDistGF) γt) ∨
     (crashed (hC := cr) ∗ token (GF := etcdDistGF) γh))) $$ [Hg] with #Hslot
   · inext; ileft; iunfold memberGen; iframe Hcf Hg
