@@ -165,7 +165,7 @@ theorem Main.wp_proof [HasExt reflectExt]
       $$ Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- member `0`'s client address's listen right, out of its fresh bundle (to `Serve`)
@@ -225,7 +225,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   wp_apply (wp_StartMembers N token (W64 10000) (W64 281474976710656) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (dirN (members k) ids) Φs γn .none false Htb Hrb48 HrbN HwbN (by simp [LogEntry.toEntries, hblen]; omega)
+      (dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #
@@ -291,7 +291,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · rw [kvWlIs_congr hwg0]; iexact Hpin
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   ihave #HpinM := kvWlIsM_none E.authOn g0.ρ.rd.kv $$ Hpin0
   -- `Serve(srvs[0], ms[0].Client)`, with etcd's KV calls registered at the address
   iclear Hm0 Hm0' Name_m Peer_m __m Hbps Hss Hmarsh
@@ -306,7 +306,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
     iintro %gs' %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg

@@ -41,7 +41,7 @@ abbrev NewCompactor.spec : Prop :=
     (cl : Loc) (K : K8sEtcd GF) (γk : KVNames)
     (Seen : IProp GF) (recorded : w64 → IProp GF) [Persistent Seen] [∀ c, Persistent (recorded c)]
     (iv : w64) (ck : k8s_io.utils.clock.RealClock) (f : GoFunc),
-  (∀ γ ∈ K.kvs, kvSame γ γk) → γk.cmp = true → γk.cret = 0 → iv ≠ W64 0 →
+  (∀ γ ∈ K.kvs, kvSame γ γk) → γk.cret = 0 → iv ≠ W64 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       k8sClient K cl ∗

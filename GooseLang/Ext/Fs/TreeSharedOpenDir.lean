@@ -94,7 +94,7 @@ theorem wp_osOpenDirGenSQ (R : Roots) (p : GoString) (j : Ino) (P : IProp GF) (k
   isplitr
   · ipureintro
     obtain ⟨hfr, hr⟩ := step_filesSame (h := h) Hwc.1 (filesSame_metaEnd st k) Hag
-    exact ⟨_, h, _, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, flRO_ok, hcall,
+    exact ⟨_, h, _, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, .inl flRO_ok, hcall,
       ⟨fun h => (Bool.false_ne_true (htr.symm.trans h)).elim,
         .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩, hfr, hr⟩
   inext

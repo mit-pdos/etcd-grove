@@ -369,6 +369,13 @@ theorem srvKBWF_top (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 X 
         · iexact HD
       · ipureintro; exact hD
 
+/-- (B4-R R7) **What `srvOpen1Lent`'s commit leaves code** ((P1)'s treatment, as `srvOpen0Lent`'s `Qc`): the witness
+at `⟨w, .open1 j⟩` and code's half of the claim on the renamed name `dst` in the rows' directory `B.J`, at the
+renamed inode, which the shot `srvSnapShot B.γs i D` names (the inode and the data are the call's, so `rsbRecPreM`'s
+`Qc` and `specRestartAtM`'s `QcJ j`, fixed before them, hold them under `∃`). -/
+def srvOpen1Qc (Wt : RowPh → IProp GF) (B : SrvRowsB GF) (w : WalPh) (j : w64) (dst : GoString) : IProp GF :=
+  iprop(Wt ⟨w, .open1 j⟩ ∗ ∃ (i : Ino) (D : Data), srvSnapShot B.γs i D ∗ onFs (nameAtFQJ dst srvRowShare i B.J))
+
 open Classical in
 /-- **The `.recover` case's `renamed → open1` update, lent from the slot's rows** (B4-R R4 step 4, item 2; (O2′),
 ledger 2026-12-05): the crash-mode file input `newFileM` code passes `OpenBackend` for the snapshot backend, built from
@@ -378,7 +385,8 @@ left, code's witness at `⟨w, .renamed j⟩` and the shot `srvSnapShot B.γs is
 open the snapshot's settled file and the payload at `(Ds, Ds)` (`srvKBWF_top`); an abort closes the rows unchanged.
 The commit closes them at `⟨w, .open1 j⟩` with the open's record (`bkRecAt`, persistent), code's crashed-side token
 `token B.γt1`, and the row's half of the claim with code's durable promise (`durNamed is`, at the same history), and
-leaves code the witness there. -/
+leaves code the witness there, (B4-R R7, (P1)'s treatment) with code's half of the claim on the renamed name and the
+shot naming its inode (`srvOpen1Qc`; code keeps half of the directory's side for it, as `srvOpen0Lent`). -/
 theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (id : w64) (dd : GoString)
     (B : SrvRowsB GF) (KT KP : IProp GF) (w : WalPh) (j : w64) (P : BParams) (W Pk : BNames → IProp GF)
     (IC : Data → IProp GF) (gic : GName) (dst dsn : GoString) (is : Ino) (Ds : Data)
@@ -389,7 +397,7 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       srvSnapShot B.γs is Ds ∗ token B.γt1 ∗
       kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC ∗ savedPredOwn gic DFrac.discard IC ∗
       fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) ⊢
-    newFileM dst false Ds (Wt ⟨w, .open1 j⟩) P W Pk
+    newFileM dst false Ds (srvOpen1Qc Wt B w j dst) P W Pk
       (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) IC gic B.γt1 rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [fileAtID, onFs_none hfs]
@@ -407,13 +415,16 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     rwa [Qp.half_add_half] at hf
   have hle : (⟨w, .renamed j⟩ : RowPh) ≤ ⟨w, .open1 j⟩ :=
     ⟨Std.IsPreorder.le_refl w, by simp [BkPh.rank], fun j1 j2 h1 h2 => Option.some.inj (h1.symm.trans h2)⟩
-  simp only [newFileM, fileAtID, nameAtFQJD, onFs_some hfs]
+  simp only [newFileM, fileAtID, nameAtFQJD, srvOpen1Qc, nameAtFQJ, onFs_some hfs]
   iintro ⟨#Hlent, #Hs, Htok, Hstep, Hsv, ⟨%R, %d, %b, %dq, %qc, %h, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc⟩, HW, -⟩
   obtain ⟨hpath, hb, hi, hfit⟩ := hp
   have hbdb : b = go!"db" := by
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
   subst hbdb
+  -- code keeps half of the directory's side for the half of the claim the commit hands back ((P1)'s treatment)
+  icases osPathS_dfracHalf R d dq B.J $$ Hp with ⟨Hp, Hp2⟩
+  icases (osCallPerm_halves (callKey R d) qc).1 $$ Hc with ⟨Hc, Hc2⟩
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
@@ -427,13 +438,14 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   · ipureintro; exact hi
   isplitl [Hp Hc]
   · iunfold nameDirF
-    iexists R, d, dq, qc
+    iexists R, d, dfracHalf dq, qc.half
     iframe Hinv Hsh Hp Hc
     ipureintro; exact ⟨hpath, hb, hfit⟩
   iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own srvRowShare) h ∗
-      Wt ⟨w, .renamed j⟩ ∗ token B.γt1) ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
-    $$ [] [$Hn $HW $Htok]
-  iintro !> ⟨Hn, HW, Htok⟩
+      Wt ⟨w, .renamed j⟩ ∗ token B.γt1 ∗ osPathS R d (dfracHalf dq) B.J ∗ osCallPerm (callKey R d) qc.half)
+      ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
+    $$ [] [$Hn $HW $Htok $Hp2 $Hc2]
+  iintro !> ⟨Hn, HW, Htok, Hp2, Hc2⟩
   unfold osAUncPre
   iintro Hnc0
   -- the rows at `.renamed j`
@@ -483,11 +495,11 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     · iexact HP
     try dsimp only
     imodintro
-    iframe Hn HW Htok
+    iframe Hn HW Htok Hp2 Hc2
   · -- commit: the rows closed at `.open1 j`
     iintro %u ⟨#Hrec, Hn⟩
     imod Hmcl with -
-    icases (hsplit h0).1 $$ Hn with ⟨-, Hn0⟩
+    icases (hsplit h0).1 $$ Hn with ⟨Hcode, Hn0⟩
     icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
     imod Hcl $$ %(⟨w, .open1 j⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl1' Htok Hv1] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
@@ -508,7 +520,13 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       iframe Hs Hrec
     try dsimp only
     imodintro
-    iexact HW
+    -- code's half of the claim on the renamed name, back with its kept half of the directory's side ((P1)'s treatment)
+    iframe HW
+    iexists is, Ds
+    iframe Hs
+    iexists R, d, go!"db", dfracHalf dq, qc.half, h0
+    iframe Hinv Hsh Hp2 Hc2 Hcode
+    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
 
 /-- The floored payload's counters (item 3's abort: the settled row keeps them, `srvKBC`). -/
 theorem srvKBWF_counters (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 Dl Dn : Data) :
@@ -736,7 +754,7 @@ theorem srvRecLent (Nk : Namespace) (hNk : (↑Nk : CoPset) ⊆ osAuMask)
         (fun is => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Ds))) ∗
     (∀ is : Fs.Ino, fileAtID dst srvRowShare is B.J (fun i => iprop(Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs i Ds)) -∗
       renamedDur src dst -∗
-      newFileM dst nf Ds (Wt ⟨w, .open1 j⟩) P W Pk
+      newFileM dst nf Ds (srvOpen1Qc Wt B w j dst) P W Pk
         (.crash is (srvKBWF γ B.ρo B.γm B.γf B.γr1 B.Dn) (srvICF γ B.ρo B.γr1 B.Dn) gic B.γt1 rfl
           (fun _ _ => inferInstance))) := by
   subst hnf

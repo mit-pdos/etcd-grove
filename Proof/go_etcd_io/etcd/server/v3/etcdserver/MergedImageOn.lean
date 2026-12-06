@@ -48,19 +48,19 @@ theorem authBucketsAt_congr (st : auth.AuthState) (D r : GMap GoString backend.B
 /-- **(S2, #7-on) The merged snapshot's image with auth on** (the network's image certificate,
 `srvNet`'s `img`, which the cluster's mode makes `srvImageOn`): the window's image `mergedImgM` at
 the applied index `ai` of the applied log `A` (`kvAppliedOn`: the KV log and the auth state `sa`
-the mode-on model's), at the apply thread's compaction revision, the model's (`hcr`), with the auth
+the mode-on model's), at the apply thread's compaction revision, the model's (`kvAppliedOn`'s), with the auth
 buckets at `sa` (the lent part's), of a server with auth on and the KV's start values: the rest
 buckets but the auth ones the rest model's (an auth-on log grants no lease, `kvTableOf_plainOn`),
 mvcc's image of the history. (R4, 2026-11-07: over `mergedImgM` and the restated `dbImageOn`; until
-then `mergedObsM`'s key image at the store's mode, off with auth on, and the receipt. `hcr`: the
-on-mode apply thread's compaction revision `-1`, which its caller reads off the applier row and the
-on-mode invariants, `srvApplyKVOn_crev`; R6, 2026-11-07: until then the model's `crevOf γr.kv A`,
-which is `-1` too, `crevOf_plainOn`.) -/
+then `mergedObsM`'s key image at the store's mode, off with auth on, and the receipt. N3 m3a-ii,
+2026-12-06: the compaction revision `crevOf γr.kv A`, read off `kvAppliedOn`; from R6, 2026-11-07, until
+then a premise `x.crev = -1`, which the caller read off the store's permit in a cluster that never
+compacts.) -/
 theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames) (ai : w64)
     (A : List EntryModel) (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data)
     (hM : E.authMode = .on γa) (hlen : uint.Z ai = A.length)
-    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) (hcr : x.crev = -1) :
+    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
       isServerM true s γ ci TM E ρ γr ∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
@@ -113,7 +113,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iunfold dbImageOn
   iexists A, u
   iframe HA'
-  rw [← hxl, crevOf_plainOn γr.kv A (Hrows1.1 ▸ Hpl), ← hcr]
+  rw [← hxl, ← Hch'.2]
   iframe Him
   ipureintro
   have hpre : γr.raft.pre = [] := by rw [hraft]

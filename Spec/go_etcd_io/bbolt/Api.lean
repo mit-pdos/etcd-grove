@@ -260,7 +260,9 @@ either
     whose elements and bytes lie **within the value** (round 6; `pageNode` panics on a non-leaf
     inline page);
   - its txid below `2 ^ 63` (B10, #88: a committed txid has its persistent receipt, so it is
-    below `receiptBound GF ≤ 2 ^ 63`; `Commit` raises the receipt a step before it writes the next
+    below `receiptBound GF ≤ 2 ^ 63`; that is `fileHolds`'s reason: `boltImage` alone is pure and
+    gives only the bound, the receipt being `boltImageRcpt`'s, from the writer or `boltImageLe` with
+    a caller's `⧖ T`; `Commit` raises the receipt a step before it writes the next
     txid: what "no wrap" needs; until B10 `2 ^ 62`), and at least `1`
     (2026-11-04: `init` writes its current meta with txid 1, the fork's `init` is crash-safe,
     a commit only raises it, and `WriteTo` copies a database of txid at least 1; a reader of

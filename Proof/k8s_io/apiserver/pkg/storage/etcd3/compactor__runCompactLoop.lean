@@ -59,7 +59,7 @@ theorem compactor.runCompactLoop.wp_proof
     (wp_UpdateCompactRevision : compactor.UpdateCompactRevision.spec (GF := GF) (hG := hG))
     (wp_Errorf : klog.Errorf.spec (GF := GF) (hG := hG)) :
     compactor.runCompactLoop.spec (GF := GF) (hG := hG) := by
-  intro _ c cl K γk Seen recorded _ _ γc sc γs hsame hcmp hcret
+  intro _ c cl K γk Seen recorded _ _ γc sc γs hsame hcret
   wp_start as ⟨Hlt, #Hc, #Hstop, #HK, #Hko, #Hcas⟩
   ihave #HK' := HK
   iunfold k8sClient at HK'
@@ -105,7 +105,7 @@ theorem compactor.runCompactLoop.wp_proof
   isplit
   · iintro %t
     (try wp_auto)
-    wp_apply (wp_Compact cl K γk (chanCtxVal sc) (chanCd γi) Seen recorded cv rv hsame hcmp hcret)
+    wp_apply (wp_Compact cl K γk (chanCtxVal sc) (chanCd γi) Seen recorded cv rv hsame hcret)
         $$ [$Hlt $Hcv $Hrv] as %cv' %cr' %crev %err ⟨Hlt, Hcv, Hrv, #Hrec, %Herr, Herrf⟩
     · iframe #
     cases err with

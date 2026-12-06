@@ -33,12 +33,15 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `tx.Bucket(name)`: the transaction's handle of the bucket `n` at its current generation, or
 nil if absent. Any fraction of a read transaction (it only reads); all of a write transaction
-(it caches the handle in the root's map). -/
+(it caches the handle in the root's map). The name is the caller's slice (`byTx = false`) or a
+slice the transaction returned (`byTx = true`, `txBytes`: a root cursor's key, as `backend.Hash`
+walks the root), given back as it was given (2026-12-06, #88). -/
 abbrev Tx.Bucket.spec : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac),
-  {{ boltTx (GF := GF) tx γ q T ∗ name ↦*{dq} n ∗ ⌜T.rw = true → q = 1⌝ }}
+  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (name : GoSlice) (n : GoString) (dq : DFrac) (byTx : Bool),
+  {{ boltTx (GF := GF) tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
+      ⌜T.rw = true → q = 1⌝ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Bucket")) (Val #name))
-  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ name ↦*{dq} n ∗
+  {{ (b : Loc), RET #b; boltTx tx γ q T ∗ (if byTx then txBytes tx γ name n else name ↦*{dq} n) ∗
       ((⌜T.cur.lookup n = none ∧ b = Loc.null⌝) ∨
        (⌜T.cur.lookup n ≠ none ∧ b ≠ Loc.null⌝ ∗ boltBkt tx γ b n (T.gen n))) }}
 

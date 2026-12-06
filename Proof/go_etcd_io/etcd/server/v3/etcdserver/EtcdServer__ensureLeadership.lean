@@ -57,8 +57,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf
   iunfold srvReqFieldsAtM at Hrf'
-  icases Hrf' with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, #Hmid, -, -, -, -, -, -, -, -,
-    -, %Hcfg⟩
+  icases Hrf' with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, #Hmid, -, -, -, -, -, -, -, -, %Hcfg⟩
   ihave #Hr' := Hr
   iunfold isServerReadM at Hr'
   icases Hr' with ⟨%w, #Hw⟩

@@ -69,15 +69,17 @@ theorem txn.putTxnOp_putsLe {N : Nat} (o : OpFull) (h : (txn.putTxnOp o).putsLe 
     simp only [hv, hl, Bool.false_eq_true, ↓reduceIte, TxnOp.putsLe] at h <;>
     first | exact ⟨h.1, fun _ => h.2⟩ | exact ⟨h, fun h' => by cases h'⟩
 
-theorem txn.responseOpIs_put_et (skip : Bool) (p w r : Loc) (o : OpFull) :
+theorem txn.responseOpIs_put_et (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p w r : Loc)
+    (o : OpFull) :
     ⊢ ⌜p ≠ null⌝ -∗
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty) #w :
           GoInterface) -∗
       structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ r -∗
-      (∃ (rev : w64) (prev : Option EtcdKv), txn.putResponseIs (GF := GF) r rev prev) -∗
-      txn.responseOpIs skip p (txn.putTxnOp o) .put := by
-  iintro %Hp #Hu #Hw #⟨%rev, %prev, #Hr⟩
+      (∃ (rev : w64) (prev : Option EtcdKv), txn.putResponseIs (GF := GF) r rev prev ∗
+        ⌜prev = none ∨ prev = mvcc.findKey o.key s⌝) -∗
+      txn.responseOpIs skip s0 rv s p (txn.putTxnOp o) .put := by
+  iintro %Hp #Hu #Hw #⟨%rev, %prev, #Hr, %Hprev⟩
   unfold txn.putTxnOp
   split <;> (try split) <;>
   · unfold txn.responseOpIs
@@ -88,7 +90,8 @@ theorem txn.responseOpIs_put_et (skip : Bool) (p w r : Loc) (o : OpFull) :
     isplitl []; · ipureintro; rfl
     iframe Hw
     iexists rev, prev
-    iexact Hr
+    iframe Hr
+    ipureintro; exact Hprev
 
 theorem txn.opsSkel_match_et (s0 : List EtcdKv) (ps : List Loc) (ts es : List TxnOp) (b : Bool) :
     (match b with
@@ -122,8 +125,8 @@ theorem txn.respsSkel_et (s0 : List EtcdKv) (r : Loc) (cs : List CmpModel) (ts e
   iapply txn.opsSkel_match_et $$ H
 
 /-- A nested transaction's response from its skeleton's fields and its responses. -/
-theorem txn.responseOpIs_txn_et (skip : Bool) (s0 : List EtcdKv) (p w r h : Loc) (cs : List CmpModel)
-    (ts es : List TxnOp) (rs : List TxnOpResult) :
+theorem txn.responseOpIs_txn_et (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p w r h : Loc)
+    (cs : List CmpModel) (ts es : List TxnOp) (rs : List TxnOpResult) :
     ⊢ ⌜p ≠ null⌝ -∗
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseTxn.ty) #w :
@@ -132,8 +135,8 @@ theorem txn.responseOpIs_txn_et (skip : Bool) (s0 : List EtcdKv) (p w r h : Loc)
       structFieldRef etcdserverpb.TxnResponse go!"Header" r ↦□ h -∗ ⌜h ≠ null⌝ -∗
       structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ (W64 0 : w64) -∗
       structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ (cs.all (cmpHolds s0)) -∗
-      txn.respsIs skip r (if cs.all (cmpHolds s0) then ts else es) rs -∗
-      txn.responseOpIs (GF := GF) skip p (.txn cs ts es) (.txn (cs.all (cmpHolds s0)) rs) := by
+      txn.respsIs skip s0 rv s r (if cs.all (cmpHolds s0) then ts else es) rs -∗
+      txn.responseOpIs (GF := GF) skip s0 rv s p (.txn cs ts es) (.txn (cs.all (cmpHolds s0)) rs) := by
   iintro %Hp #Hu #Hw %Hr #Hh %Hhn #Hrev #Hs #Hresps
   iunfold txn.respsIs at Hresps
   icases Hresps with ⟨%sl, %ps, #Hrs, #Hps, #Hops⟩
@@ -255,7 +258,7 @@ theorem txn.executeTxn.wp_proof
         (txn.MTxn.append kt (srvOps s0 r st (ops.take (sint.nat n))).1) ∗
       "Htrc" ∷ traceutil.ownTrace trace te ∗
       "Hskel" ∷ opsSkel s0 (rps.drop (sint.nat n)) (ops.drop (sint.nat n)) ∗
-      "#Hdone" ∷ responseOpsIs skip (rps.take (sint.nat n)) (ops.take (sint.nat n))
+      "#Hdone" ∷ responseOpsIs skip s0 r st (rps.take (sint.nat n)) (ops.take (sint.nat n))
         (srvOps s0 r st (ops.take (sint.nat n))).2 ∗
       "#Hroc" ∷ (∃ cs : List EtcdPb.RespOpC, EtcdPb.respOpsRoC (rps.take (sint.nat n)) cs ∗
         ⌜EtcdPb.respOpsUfNil cs⌝) ∗
@@ -356,7 +359,8 @@ theorem txn.executeTxn.wp_proof
             ⌜EtcdPb.respOpUfNil ⟨some (.range c), []⟩⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
-            mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
+            txn.txnRangeErr e' ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗
+            mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
         have hget : GetOk stn o := hokn.1
@@ -407,7 +411,11 @@ theorem txn.executeTxn.wp_proof
           rw [show (go!"applyTxn: failed Range: %w" : GoString) = go!"applyTxn: failed Range: " ++ go!"%w" from rfl]
           wp_apply (hWrap go!"applyTxn: failed Range: " _ x (DFrac.own 1) (by decide))
             $$ [$Hfmt $Hasl $Hxs] as %e0 ⟨-, #Hw⟩
-          ihave #He' : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
+          ihave #He' : mvcc.ctxErrorf (GoInterface.ok e0) $$ []
+          · iunfold mvcc.ctxErrorf
+            iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap2 $$ Hw He2
+          ihave #He'' := txn.txnRangeErr_intro e0 _ $$ He' Hw
+          ihave #HeA : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
           · iapply mvcc.ctxErrorfAt_wrap $$ Hw He
           iright
           iexists (GoInterface.ok e0)
@@ -415,7 +423,7 @@ theorem txn.executeTxn.wp_proof
           · ipureintro; rfl
           isplitr
           · ipureintro; exact hndf
-          iframe He' txns err Htrc
+          iframe He'' HeA txns err Htrc
           iapply (txn.mvccTxn_append_read _ γ trace kt _ (Hpre.2.2.2 hndf)) $$ Htw
         subst Herr
         -- the reply frozen (its header's ids made read-only: a nested range's header is never filled)
@@ -501,7 +509,7 @@ theorem txn.executeTxn.wp_proof
         · iexists rv
           iexact Hrr0
         iexists rc; iexact Hrc
-      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', Htw, Htrc⟩)
+      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', #HeA, Htw, Htrc⟩)
       rotate_left
       · -- the context error, returned, with the responses so far (read-only: `roRespsRd`)
         subst Hv0
@@ -517,13 +525,13 @@ theorem txn.executeTxn.wp_proof
           iexists w
           isplitl []; · ipureintro; exact Hwn
           iframe Hpw Hw
-        imod roOps_split skip s0 rps ops _ (sint.nat n) hg $$ Hdone Hsk with #Hro
+        imod roOps_split skip s0 r st rps ops _ (sint.nat n) hg $$ Hdone Hsk with #Hro
         wp_auto
         wp_for_post
         iapply HΦ
         iframe Htrc
         iright
-        iframe He'
+        iframe He' HeA
         isplitr
         · ipureintro; exact Hndf
         isplitl [Htw]
@@ -555,7 +563,7 @@ theorem txn.executeTxn.wp_proof
         simp only [Option.toList_some]
         iapply responseOpsIs_snoc
         iframe Hdone
-        rw [srvOp_get]
+        rw [srvOp_get, hstn]
         unfold responseOpIs
         imodintro
         isplitl []; · ipureintro; exact Hpn
@@ -644,6 +652,7 @@ theorem txn.executeTxn.wp_proof
         simp only [Option.toList_some]
         iapply responseOpsIs_snoc
         iframe Hdone
+        rw [hstn]
         unfold responseOpIs
         imodintro
         isplitl []; · ipureintro; exact Hpn
@@ -651,7 +660,7 @@ theorem txn.executeTxn.wp_proof
         iframe Hpw
         isplitl []; · ipureintro; rfl
         iframe Hw
-        iexists _, _
+        iexists _
         iexact Hdresp
       isplitl []
       · rw [List.take_add_one, Hp_lookup]
@@ -785,7 +794,8 @@ theorem txn.executeTxn.wp_proof
         simp only [Option.toList_some]
         iapply responseOpsIs_snoc
         iframe Hdone
-        iapply txn.responseOpIs_txn_et skip s0 p w r0 h0 cs ts es _ $$ %Hpn Hpw Hwr %Hr0n Hh0 %Hh0n Hrev0
+        rw [hstn]
+        iapply txn.responseOpIs_txn_et skip s0 r stn p w r0 h0 cs ts es _ $$ %Hpn Hpw Hwr %Hr0n Hh0 %Hh0n Hrev0
           Hsucc0
         simp only [TxnModel.branch, txnOk]
         iexact Hresps
@@ -910,9 +920,14 @@ theorem txn.executeTxn.wp_proof
         simp only [Option.toList_some]
         iapply responseOpsIs_snoc
         iframe Hdone
-        iapply txn.responseOpIs_put_et skip p w presp o $$ %Hpn Hpw Hw
+        rw [hstn]
+        iapply txn.responseOpIs_put_et skip s0 r stn p w presp o $$ %Hpn Hpw Hw
         iexists _, _
-        iexact Hpresp
+        iframe Hpresp
+        ipureintro
+        cases o.base.prevKV
+        · exact Or.inl rfl
+        · exact Or.inr rfl
       isplitl []
       · rw [List.take_add_one, Hp_lookup]
         simp only [Option.toList_some]

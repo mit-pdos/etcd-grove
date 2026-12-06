@@ -106,8 +106,8 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
   iunfold v3rpc.watchSrvOk at Hwso
   icases Hwso with ⟨-, -, -, #Htag, -⟩
   have hks : kvSame γr.kv Γ.kv := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h8, h7, h9⟩
+    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
+    exact ⟨h1, h2, h3, h4, h7, h8⟩
   unfold watchSrvAtVOn
   isplitr
   · ipureintro; exact ⟨hmid, by rw [hRE, hon]⟩
@@ -130,7 +130,6 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
   · simp only [etcdstart.srvWOf]
     iintro !> %c Hc'
     iunfold srvApi.crevOk at Hc'
-    icases Hc' with ⟨Hc', -⟩
     rw [← kvCmpPermit_same γr.kv Γ.kv hks]
     iexact Hc'
   simp only [etcdstart.srvWOf]

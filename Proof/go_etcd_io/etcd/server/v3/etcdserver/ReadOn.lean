@@ -286,23 +286,27 @@ instance rangeErrOut_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames
     Persistent (rangeErrOut on E γr c F o Q err) := by
   unfold rangeErrOut; infer_instance
 
-/-- **A message that is neither read error's gRPC description** (k8s etcd3 7c-2 part 2, S5): what
+/-- **A message that is neither read error's gRPC description** (k8s etcd3 7c-2 part 2, S5), nor
+(kvscw, #84, 2026-12-05) a KV refusal's (`kvRefusalDescs`): what
 the `Error()` of each of `Range`'s errors (`rangeErrOut`) returns, so that `togRPCError`'s fallback,
 `status.Error(codes.Unknown, err.Error())`, has neither description. -/
 def rangeErrMsgOk (m : GoString) : Prop :=
-  m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc
+  m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
+    m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs
 
 /-- **What a failed `Range`'s gRPC error says** (persistent; k8s etcd3 7c-2 part 2, S4/S5): with the
 future revision's gRPC description, `Range`'s error was mvcc's `ErrFutureRev`, with the read's facts
 at it (`rangeErrAt`); with the compacted one's, mvcc's `ErrCompacted`, likewise (errdesc stage 2b,
-2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`). -/
+2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`); never a KV
+refusal's (kvscw, #84, 2026-12-05: `kvRefusalDescs`, which `handlerDescs` holds since). -/
 def rangeErrDesc (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ ∨
       rangeErrAt on E γr c F o Q (rangeFutureAt o)) ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∨
-      rangeErrAt on E γr c F o Q (rangeCompactedAt o)))
+      rangeErrAt on E γr c F o Q (rangeCompactedAt o)) ∗
+    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝)
 
 instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
@@ -319,7 +323,7 @@ def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
     (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnSerializable t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
-    txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
+    txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
     txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp)
@@ -671,7 +675,7 @@ theorem srvKVCoreM_fire (on : Bool)
     imod Hcommit $$ [Hc2] with #HQ0
     · iunfold etcdKV; rw [hst]; isplitl [Hc2]
       · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
+      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.2.1
     imod Hback with -
     imod Hclose $$ [HLf Hσ' Hh HG] with -
     · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
@@ -859,7 +863,7 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
-  imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
+  imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.2.1) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -1131,7 +1135,7 @@ theorem srvKVInvsM_kvStoreInv (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : R
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, #Hk, %Hm, -⟩
     iframe Hk
-    ipureintro; exact Hm.2.2.1
+    ipureintro; exact Hm.2.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
     iunfold srvKVInvsOn at H'

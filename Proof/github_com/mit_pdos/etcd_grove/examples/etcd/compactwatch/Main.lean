@@ -155,9 +155,9 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (compactkvDir id) (dirOne_member id _)
-      (by omega) (by omega) (cmp := true) (cret := 1)) $$ Hmarsh
+      (by omega) (by omega) (cret := 1)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkc, hkr⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   -- the rounds' invariant at the bootstrap log
   rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot)]
   imod (roundsInv_alloc ρ.rd (kvModel ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) keysL
@@ -195,7 +195,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
   -- facts at the address; watches across a compaction, W4: the store's fact for watches, no
@@ -214,14 +214,14 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUp at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
       #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
@@ -256,7 +256,8 @@ theorem Main.wp_proof [HasExt reflectExt]
     imod (etcd_watch.wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23794" [] null null go!"k" null ρ.rd.kv) go!"127.0.0.1:23794"
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv)
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
+        (EtcdGrove.client.sint_etcdMaxTxnOps HCn))
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
       iintro !>
@@ -423,8 +424,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
-    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1
-        hkc) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
+    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
     · iframe #
     (try wp_auto)
     wp_apply Hccancel

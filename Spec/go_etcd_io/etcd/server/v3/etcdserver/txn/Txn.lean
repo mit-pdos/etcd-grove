@@ -86,7 +86,7 @@ abbrev txn.Txn.specSole : Prop :=
           txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
           txn.PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ ∗
         (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-        txn.txnResponseIs skip resp
+        txn.txnResponseIs skip (W64 (log.length : Int)) (mvcc.stateAfter log) resp
           (W64 (mvcc.writeRev log (txn.txnChs log t) : Int)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
           (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
@@ -99,8 +99,10 @@ abbrev txn.Txn.specSole : Prop :=
 
 /-- **`Txn(...)` at a reader** (the server's read-only transactions): a read-only request, the
 read transaction at the state `σ` of the caller's update (`Q σ`), any context. One of `checkTxn`'s
-errors; or the server's run at `σ.log`, header revision `σ.rev`; or the context done during a
-range: `fmt.Errorf`'s error, the response partly filled. A zap logger (`txn` logs a read-only
+errors for a read-only transaction (`checkRoErrIs`: a range's); or the server's run at `σ.log`,
+header revision `σ.rev`; or the context done during a range: `fmt.Errorf`'s error with
+`executeTxn`'s prefix (`txnRangeErr`), the response partly filled. (kvscw, #84, 2026-12-06: were
+`checkErrIs` and `mvcc.ctxErrorf`, which admitted the put check's errors and any prefix.) A zap logger (`txn` logs a read-only
 transaction's error through it; premise fixes 6).
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
@@ -119,18 +121,18 @@ abbrev txn.Txn.specRead : Prop :=
       (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
-        ((⌜resp = null ∧ trace = null ∧ err ≠ GoInterface.nil⌝ ∗ txn.checkErrIs err ∗
+        ((⌜resp = null ∧ trace = null ∧ err ≠ GoInterface.nil⌝ ∗ txn.checkRoErrIs err ∗
           (∃ (t' : Loc) (te' : Bool), traceutil.ownTrace t' te' ∗
             ⌜∀ t0, ot = some t0 → te = false → t' = t0⌝)) ∨
          (⌜err = GoInterface.nil ∧ trace ≠ null⌝ ∗
            (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-           txn.txnResponseIs skip resp (W64 (σ.rev : Int)) t
+           txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (σ.rev : Int)) t
              (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
              (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
            txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp) ∨
          (⌜trace ≠ null⌝ ∗ (∃ te' : Bool, traceutil.ownTrace trace te') ∗
            ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗
-           mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ txn.roTxnRespRd resp ∗
+           txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ txn.roTxnRespRd resp ∗
            txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))) }}
 
 /-- **`Txn`'s spec**: at the sole writer (`specSole`, the apply thread) and at a reader

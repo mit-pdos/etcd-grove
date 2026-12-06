@@ -27,7 +27,8 @@ is one) with the caller's persistent atomic read of `γ`'s state or, `Q` trivial
 no lease or a delete (any range end since N1b-4, `WithFromKey`'s included), with the caller's atomic update of `γ`'s state by it (`kvOpStep`), persistent if the
 client's writes may be delivered more than once (`□?dup`), all of the request the server reads (`rangeWireOf o`, `putWireOf o`, `deleteWireOf o`); a transaction
 (`OpTxn`, `Op.toTxnRequest`) is not specified here (`kv.Txn`'s builder sends one:
-`txn.Commit`). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`). -/
+`txn.Commit`). (FIT (A) step 2, #81, S-4) A put within the cluster's workload `wl` (`KVOp.inWO`); (#81 7457510385)
+a delete too. -/
 def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop((⌜o.t = W64 1⌝ ∗ sortNamesIf o.base.sortSet ∗
       □ (⌜Q = fun _ => iprop(True)⌝ ∨ (⌜(rangeWireOf o).base.serializable = false⌝ ∗
@@ -36,7 +37,7 @@ def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVS
     (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0 ∧ KVOp.inWO wl (.put (putWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.put (putWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∨
-    (⌜o.t = W64 3⌝ ∗
+    (⌜o.t = W64 3 ∧ KVOp.inWO wl (.deleteRange (deleteWireOf o))⌝ ∗
       □?dup (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γ (kvOpStep (.deleteRange (deleteWireOf o)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)))
 
@@ -44,8 +45,11 @@ def doRunOk (γ : KVNames) (wl : Option KVWl) (dup : Bool) (o : OpFull) (Q : KVS
 that is a range, a put or a delete (`doRunOk`): the request `op.toRangeRequest()`,
 `&pb.PutRequest{...}` or `&pb.DeleteRangeRequest{...}` through the retry client's `Range`, `Put`
 or `DeleteRange`, with the client's call options; `doOut` with the reply's fields as functions of
-the state the update fired at (`rangeStOk`, `putStOk`, `delStOk`). The request fits a gRPC message
-(`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
+the state the update fired at (`rangeStOk`, `putStOk`, `delStOk`: since 2026-12-06 the put not refused
+there). A failed put of a client that sends a write once (`dup = false`; kvscw, #84, 2026-12-06), unless the
+error is the context's (`ctxErrIs`), has a description, and at key-not-found's (`ErrKeyNotFound`, the
+apply's refusal of a flagged put of a missing key) the update fired at a state where the put is
+refused (`putRefusedAt`). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
 (FIT (A) step 2, #81, S-4) `isKvW kv γ wl dup`: members registered at the workload `wl` (`isKv` at `none`, `isKv_W`).
 The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
 abbrev kv.Do.spec : Prop :=
@@ -57,7 +61,12 @@ abbrev kv.Do.spec : Prop :=
       ⌜opSizeOk op_m⌝) }}
     (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Do"))
       (Val #(GoInterface.ok ctx))) (Val #op))
-  {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ (doOut op_m (putStOk γ (putWireOf op_m) Q) (rangeStOk (rangeWireOf op_m) Q)
+  {{ (r : go_etcd_io.etcd.client.v3.OpResponse) (err : GoInterface), RET (PairV #r #err); levelTok 0 ∗ ((go_etcd_io.etcd.cache.v3.ctxErrIs err ∨
+        (⌜op_m.t = W64 2 ∧ dup = false ∧ err ≠ GoInterface.nil⌝ -∗
+          ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+            (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
+              ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf op_m) σ⌝))) ∗
+      doOut op_m (putStOk γ (putWireOf op_m) Q) (rangeStOk (rangeWireOf op_m) Q)
         (delStOk (deleteWireOf op_m) Q) r err) }}
 
 end spec

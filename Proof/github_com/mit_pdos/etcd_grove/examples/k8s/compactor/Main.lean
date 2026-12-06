@@ -120,12 +120,12 @@ theorem Main.wp_proof [HasExt reflectExt]
   wp_apply wp_NewNop as %lg #Hlgz
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hlgz
   (try wp_auto)
-  -- the ghost state `NewServer` takes, in compaction mode at retention `0`
+  -- the ghost state `NewServer` takes, at retention `0`
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (etcdstart.dir1 peerAddr id)
-      (dirOne_member id _) (by omega) (by omega) (cmp := true) (cret := 0)) $$ Hmarsh
+      (dirOne_member id _) (by omega) (by omega) (cret := 0)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkc, hkr⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkr⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   have Hdirok : netDirOk (etcdstart.dir1 peerAddr id) :=
@@ -150,7 +150,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- the example's invariant, at the member's start state (no key)
   have hboot0 : kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)) = kvStateOf [[], []] := by
@@ -175,14 +175,14 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUp at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
       #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
@@ -217,7 +217,8 @@ theorem Main.wp_proof [HasExt reflectExt]
     imod (etcd_watch.wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv) clientAddr
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv)
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
+        (EtcdGrove.client.sint_etcdMaxTxnOps HCn))
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
       iintro !>
@@ -357,7 +358,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     wp_apply wp_fork_level0 $$ [Hdone cli shared]
     · iintro Hlt
       (try wp_auto)
-      wp_apply (wp_apiserver cl [x] V ρ.rd.raft ρ.rd.kv γc _ hsame hkc hkr) $$ [$Hlt] as ⟨Hlt, -⟩
+      wp_apply (wp_apiserver cl [x] V ρ.rd.raft ρ.rd.kv γc _ hsame hkr) $$ [$Hlt] as ⟨Hlt, -⟩
       · iframe #
         rw [show List.map client.SrvAt.addr [x] = [clientAddr] from rfl]
         iframe #

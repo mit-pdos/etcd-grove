@@ -117,7 +117,7 @@ theorem snap_backendOptsOk {γL : GName}
   · ipureintro; rfl
   isplitr
   · iunfold apply.envAus
-    simp only [snapE_γ, snapE_γs, snapE_Nx, snapE_Cp, snapE_Wt, snapE_stq]
+    simp only [snapE_γ, snapE_γs, snapE_Nx, snapE_Cp, snapE_Wt, snapE_stq, snapE_NxT]
     iunfold apply.envAus at Haus
     iexact Haus
   isplitr

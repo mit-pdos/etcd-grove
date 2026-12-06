@@ -448,7 +448,7 @@ a window, `E.lg = false → E.win = none` being the applier's). -/
 def srvKVInvs (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜γr.kv.cmp = E.cmp ∧ γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
+    ⌜γr.kv.cret = E.cret ∧ envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOff γr.raft γr.kv⌝ ∗ ⌜γr.kv.lm = E.lm⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
@@ -727,10 +727,10 @@ alarm store's, the auth store's, the lessor's and (S7e) the cluster's, on the st
 (`srvObjsOn`). (Question 5's core stage, part (1), the user's Q5-4 and review round 16's M1,
 2026-10-29: the store's backend did not compact, `d.cm = false`.) (M2's apply side, 2026-10-31, the
 user's (a): the snapshot track's draft `srvEnvOkD` in place) The store's backend compacts in the
-server's compaction mode (`d.cm = E.cmp`); a snapshot is installed only with the mode off (the
+server's compaction mode (until the `cmp` removal's Stage B′, 2026-12-06, `d.cm = E.cmp`); a snapshot is installed only with the mode off (the
 interim restriction: `applySnapshot.specSnapM`'s `d.cm = false`, until restore in compaction mode).
-(2026-11-01, `restorePre_of_apply`) And the store's logical mode is the server's (`E.γ.cm = E.cmp`,
-`envAgree`'s at `NewServer`; a restore keeps both): what makes a compaction-off store frozen
+(2026-11-01, `restorePre_of_apply`) And the store's logical mode was the server's (`E.γ.cm = E.cmp`,
+`envAgree`'s at `NewServer`; a restore keeps both; gone with the field, Stage B′): what makes a compaction-off store frozen
 (`isWatchableStore_frozen`) for `Restore`. (Strict M1, 2026-11-05: over mvcc's API the backend is
 a `mvcc.KBReal`, the epoch's `B`, which the chain's tie `E.BkTie` names (`srvBkTie B`, in place of the
 store's names' `E.γ.kb = some d`); the two mode clauses gone, the API's backend always compacting
@@ -738,12 +738,17 @@ and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
 lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. (msm-noax,
 2026-12-04) The backend's table has the `members` bucket (`bootOk`'s `hmbP`; a snapshot's backend has
-the old one's parameters), which `applyConfChange`'s member save takes. -/
+the old one's parameters), which `applyConfChange`'s member save takes. (d6 §13.12.5, option A) The entry's target
+witness `E.NxT` is the chain's `E.Nx` (the default). -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
-  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
+  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half ∧ E.NxT = E.Nx) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be ∧ B.P.has mvcc.membersBI
+
+/-- The server's entry target witness is its chain witness (`srvEnvOk`). -/
+theorem srvEnvOk_nxT {s : Loc} {γ : ApplyNames} {ci : Loc} {E : apply.AEnv GF} {cl : Loc}
+    (h : srvEnvOk s γ ci E cl) : E.NxT = E.Nx := h.2.2.1.2.2
 
 /-- **The server's current backend, with its hooks** (persistent; 2026-11-02, the user's approval,
 branch `snap-window`): the store's backend `d` (`E.γ.kb`) is the real backend whose batch lock has
@@ -1299,7 +1304,7 @@ theorem srvApplyKV_writer [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.
   iunfold srvKVInvs at Hk
   icases Hk with ⟨-, -, -, #Hs, %Hwit, -⟩
   iunfold srvApplyKV at H
-  obtain ⟨-, -, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
+  obtain ⟨-, ⟨h1, h2, h3, h4⟩, -⟩ := Hwit
   icases H with ⟨%ua, Hua, #Hap, Hkv, Hrest⟩
   imod srvApplyKVW_writer Hp Hr E ⟨h1, h2, h3, h4⟩ ua x $$ Hs Hkv with ⟨Hkv, #Hlb, #Hnx, #Hrc, %Hre⟩
   imodintro

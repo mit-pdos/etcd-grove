@@ -150,7 +150,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
         (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
     ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
-      Hpe.2.2.1 $$ Hka
+      Hpe.2.2.1 (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
     imod applied_predepositM true s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
       $$ Hainv Hao Hlog HkL with Hpre
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
@@ -2180,7 +2180,7 @@ theorem EtcdServer.apply.wp_proofOn
             isplitr
             · ipureintro; exact hpA.subset (List.mem_append_right _ (List.mem_singleton_self m))
             ipureintro
-            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch, fun k hk => ?_⟩
+            refine ⟨hpend'', hOk1 h0, h0, by rw [hlc]; omega, hRB, Hxch.1, fun k hk => ?_⟩
             rw [restReplay_memKeys]; exact Hmc k hk
           have hx1 : x1 = xj := entryStep_false_eq m xj x1 out1 Hstep1
           have hS : entryStep m false xj xj out1 := hx1 ▸ Hstep1

@@ -40,9 +40,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [es_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **etcd's server, started for a watch client, given the watch path's server facts and the
-watch condition** (`srvWOk V.W`, `srvOnce V.W`: the store does not compact, watchkv's and
-cachekv's, `client.srvOnce_noCmp`; or no revision writes a key twice, `compactkv`'s; watches across a
-compaction, W4, 2026-11-01). -/
+watch condition** (`srvWOk V.W`, `srvOnce V.W`: no revision writes a key twice, from the workload's
+plan, `etcdstart.srvOnce_of_plan`; until the `cmp` removal's Stage B, 2026-12-06, also a store that
+never compacted, `client.srvOnce_noCmp`; watches across a compaction, W4, 2026-11-01). -/
 theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -61,7 +61,8 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
     (hWM : V.WM = v3rpc.etcdModelOfServer V.R.E γr false) (hWL : V.WL = client.srvWL V.W)
     (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs)
     (Hrf : grpcRepliesFit) (hnd : ((regs ++ sregs).map Prod.fst).Nodup)
-    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (HL : srvLevels (GF := GF)) :
+    (Htb : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders) (HL : srvLevels (GF := GF))
+    (hn : sint.Z n = (client.etcdMaxTxnOps : Int)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -94,14 +95,15 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
   imod (client.etcd_kv_started addr gs q p s lis E ρ γr none cid mid n il im iu ims is svcs regs sregs
     [v3rpc.watchMethod pw V.R V.W] hregs
     (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact hwreg) (by simp)
-    Hrf hnd hrd HL) $$ [Hgs Hleft] with ⟨Htok', #Hss, #Hput, #Hrange, #Hdel, #Htxn, #Hcmp, -, -⟩
+    Hrf hnd hrd HL hn) $$ [Hgs Hleft] with ⟨Htok', #Hss, #Hput, #Hrange, #Hdel, #Htxn, #Hcmp, -, -⟩
   · iframe; iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hss
   try simp only [v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
   ihave #Hwl := client.srvWLaws_of_ok V.W V.R.wsl v3rpc.wsN $$ HW
   ihave #Hlaws := client.watchLaws_srv V false γr hWM hWL hH $$ Hwl
-  ihave #Hput' := isGrpcRpc_mono _ _ _ _ (client.etcdPutSpecWl_none E _ cid mid) $$ Hput
-  ihave #Htxn' := isGrpcRpc_mono _ _ _ _ (client.etcdTxnSpecWl_none E _ _ cid mid) $$ Htxn
+  ihave #Hput' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdPutSpecEWl_none E _ cid mid) $$ Hput
+  ihave #Hdel' := isGrpcRpc_mono _ _ _ _ (client.etcdDeleteSpecWl_none E _ cid mid) $$ Hdel
+  ihave #Htxn' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdTxnSpecEWl_none E _ _ cid mid) $$ Htxn
   imodintro
   isplitl [Htok']
   · iexists _; iexact Htok'

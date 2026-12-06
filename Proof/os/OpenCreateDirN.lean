@@ -70,7 +70,7 @@ theorem wp_osOpenCreateSN_dir (R : Roots) (d b : GoString) (j J : Ino) (N : Name
       PathNames st d j N h →
       ∃ e', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e' (st.metaEnd k) := by
     intro st hw _ hcall hp
-    refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp.1 hb), hfl, hcall,
+    refine ⟨_, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp.1 hb), .inl hfl, hcall,
       ⟨fun _ i hl => ?_, .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩⟩
     have hl0 : (st.metaEnd k).lookup (child d b) = h.cur !! b :=
       (pathNames_child hw hp hb hbN : st.lookup (child d b) = h.cur !! b)

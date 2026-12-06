@@ -109,7 +109,7 @@ theorem mvccOk_at (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat)
         (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ v3rpc.fwdIdx L n x ∧
         (∀ X, v3rpc.fwdEvs L pre x X) ∧ mvcc.api.wsRecvOk σ S (pre ++ [x]) ∧
         (∀ id w, S.ws !! id = some w → w.fs = [])⌝ ∗
-      monoListLbOwn r.γs.down L ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗
+      v3rpc.downLbW r.γs L ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗
       r.W.histLb σ.notifiedLog ∗ r.W.crevOk σ.crev ∗
       □ ([∗map] id ↦ w ∈ S.ws, v3rpc.regIs r.γreg id (v3rpc.regInfoOf w) ∗
         (⌜w.live = true⌝ ∨ v3rpc.cancelQ r.γs id)) := by
@@ -121,8 +121,10 @@ theorem mvccOk_at (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat)
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hsrc)
   unfold v3rpc.rcvSnap v3rpc.rcvSnapG
   icases Hsnap with ⟨%Hok, Hh, Hc, #Hreg⟩
+  ihave #HLw : v3rpc.downLbW r.γs L $$ []
+  · rw [v3rpc.downLbW_eq_lb]; iexact HL
   iexists pre, L, σ, S
-  iframe HL Hr Hh Hc Hreg
+  iframe HLw Hr Hh Hc Hreg
   ipureintro
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩ := H
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, Hok.1, Hok.2⟩
@@ -169,7 +171,7 @@ theorem recvEvents (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Nat
     (hX : x.id ≠ W64 (-1)) :
     srvWLaws r.W ∗ v3rpc.srvOnce r.W ∗ v3rpc.mvccOk r j m ∗ v3rpc.regIs r.γreg x.id i ⊢ |={⊤}=>
       ∃ (pre : List mvcc.api.WResp) (Ls : List v3rpc.WatchRespM) (L : mvcc.Log) (hi : Nat),
-        monoListLbOwn r.γs.down Ls ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗ □ r.W.histLb L ∗
+        v3rpc.downLbW r.γs Ls ∗ v3rpc.rcvLb r.γr (pre ++ [x]) ∗ □ r.W.histLb L ∗
         ⌜Ls.length = j ∧ pre.length = n ∧ hi ≤ L.length ∧
           mvcc.api.recvEvs (pre ++ [x]) x.id = mvcc.watchEvents L i.rg i.lo hi ∧
           (x.evs ≠ [] → v3rpc.sentEvsOf Ls x.id ++ [x] =
@@ -230,13 +232,13 @@ theorem progressCov (r : v3rpc.WRun GF) (j : Nat) (m : v3rpc.WatchRespM) (n : Na
       ∃ m' ∈ Lc, m'.src = some (n', y))
     (hlive : v3rpc.idLive Lj X) (hid : x.id = X ∨ x.id = W64 (-1)) :
     srvWLaws r.W ∗ v3rpc.srvOnce r.W ∗ v3rpc.mvccOk r j m ∗ v3rpc.regIs r.γreg X i ∗
-      v3rpc.rcvLb r.γr l ∗ monoListLbOwn r.γs.down Lj ⊢ |={⊤}=>
+      v3rpc.rcvLb r.γr l ∗ v3rpc.downLbW r.γs Lj ⊢ |={⊤}=>
       (progCovd r Lj n x X i.rg i.lo ∨ (⌜x.id = W64 (-1)⌝ ∗ v3rpc.cancelQ r.γs X)) := by
   iintro ⟨#Hl, #Ho, Hm, #Hi, #Hrl, #HLj⟩
   ihave ⟨%pre, %Ls, %σ, %S, %H, #HLs, #Hr, Hh, Hc, #Hreg⟩ := mvccOk_at r j m n x hsrc $$ Hm
   obtain ⟨-, -, hLs, hpre, hown, hbc, -, hnot, -, hfwe, hok, hfs⟩ := H
   -- the down list before the response is the client's
-  ihave %Hdc := mono_list_lb_valid r.γs.down Ls Lj $$ HLs HLj
+  ihave %Hdc := v3rpc.downLbW_comparable r.γs Ls Lj $$ HLs HLj
   have hLeq : Ls = Lj := eq_of_comparable Hdc (by rw [hLs, hj])
   subst hLeq
   iunfold srvWLaws at Hl

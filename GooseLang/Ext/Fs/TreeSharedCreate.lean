@@ -256,9 +256,11 @@ def ocGift (fl : w64) (cur : Ents) (b : GoString) (n : Nat) (w : val) (lg : Bool
 
 /-- **`open(2)` with `O_CREAT`, without `O_TRUNC`, of `d/b`** (shared mode, the claim whole), generic
 in what a failure's errno is (`Pe`, from the semantics' own step: `hpe`; session S3d): as
-`wp_osOpenCreateS'`, each failure's errno satisfying `Pe`. -/
-theorem wp_osOpenCreateSQ (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
-    (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
+`wp_osOpenCreateS'`, each failure's errno satisfying `Pe`. The flags may have `O_EXCL` (`OpenExclOk`,
+2026-12-06): the step's outcomes the proof uses are the same (its success with `O_EXCL` only adds a
+premise). -/
+theorem wp_osOpenCreateSQX (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
+    (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat ∨ OpenExclOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
     (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ h.cur !! b = none) (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
     (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (Pe : w64 → Prop)
@@ -541,6 +543,61 @@ theorem wp_osOpenCreateSQ (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h
       unfold ocFd; iexact HG
     · cases hlg
 
+/-- `wp_osOpenCreateSQX` with flags of `OpenFlagsOk`. -/
+theorem wp_osOpenCreateSQ (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
+    (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
+    (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ h.cur !! b = none) (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
+    (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
+    (Pe : w64 → Prop)
+    (hpe : ∀ st e' st', FsTreeWf st → st.proc.calls !! k = some (s0, child d b) → st.lookup d = some (.dir j) →
+      st.tree.entry j b = h.cur !! b →
+      IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e' st' →
+      (∃ hh hh', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl)))
+        hh st () e' hh' st' ()) →
+      ∀ fd e : w64, e' = osRes (#fd) e → e ≠ 0 → Pe e) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ fd : w64, ∀ e : w64, ⌜e ≠ 0 → Pe e⌝ -∗ osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+        ((∃ i, ⌜h.cur !! b = some (.file i)⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h ∗
+            (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
+         (⌜h.cur !! b = none⌝ ∗ ∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
+            osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
+            osMeta (L := L) i (DFrac.own 1) newMeta ∗
+            (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
+         (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h)) -∗
+        Φ (PairV (#fd) (#e))) -∗
+      WP (ExternalOp fsExt.name "Open" (Val (PairV (osTokV k) (PairV (#(child d b)) (#fl)))))
+        @ s; E {{ Φ }} :=
+  wp_osOpenCreateSQX R d b j dq h k s0 q fl (.inl hfl) hcr htr hb hnd hs hE hE' Φ Pe hpe
+
+/-- **`open(2)` with `O_CREAT|O_EXCL` of `d/b`, `b` holding nothing** (shared mode, the claim whole;
+`OpenExclOk`): as `wp_osOpenCreateS'`, the name absent. -/
+theorem wp_osOpenExclAbsentS (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
+    (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenExclOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
+    (hb : NameOk b) (hn : h.cur !! b = none)
+    (hs : h.next ≤ s0) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ osPathS (L := L) R d dq j -∗
+      osNames (L := L) j (.only [b]) (DFrac.own 1) h -∗ osCallS (L := L) k s0 (child d b) q -∗
+      (∀ fd : w64, ∀ e : w64, osCallPerm (L := L) (callKey R d) q -∗ osPathS (L := L) R d dq j -∗
+        ((∃ x i, osLogged (L := L) x (⟨.create j b i, s0⟩ : LogEntry) ∗
+            osNames (L := L) j (.only [b]) (DFrac.own 1) (h.log x (⟨.create j b i, s0⟩ : LogEntry) (<[b := .file i]> h.cur)) ∗
+            osMeta (L := L) i (DFrac.own 1) newMeta ∗
+            (⌜e ≠ 0 ∧ fd = -1⌝ ∨ ⌜e = 0 ∧ 0 ≤ fd.toInt⌝ ∗ osFd (L := L) fd (DFrac.own 1) (openFd i fl))) ∨
+         (⌜e ≠ 0 ∧ fd = -1⌝ ∗ osNames (L := L) j (.only [b]) (DFrac.own 1) h)) -∗
+        Φ (PairV (#fd) (#e))) -∗
+      WP (ExternalOp fsExt.name "Open" (Val (PairV (osTokV k) (PairV (#(child d b)) (#fl)))))
+        @ s; E {{ Φ }} := by
+  iintro #Hinv #Hsi Hp Hn Hk HΦ
+  iapply wp_osOpenCreateSQX R d b j dq h k s0 q fl (.inr hfl) hcr (.inr hn) hb
+    (fun J hJ => by rw [hn] at hJ; cases hJ) hs hE hE' Φ (fun _ => True)
+    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) $$ Hinv Hsi Hp Hn Hk
+  iintro %fd %e - Hq Hp Hr
+  iapply HΦ $$ %fd %e Hq Hp
+  icases Hr with (⟨%i, %hi, -⟩ | ⟨-, Hr⟩ | Hr)
+  · rw [hn] at hi; cases hi
+  · ileft; iexact Hr
+  · iright; iexact Hr
+
 theorem wp_osOpenCreateS' (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH)
     (k s0 : Nat) (q : Qp) (fl : w64) (hfl : OpenFlagsOk fl.toNat) (hcr : fl.toNat / O_CREAT % 2 = 1)
     (htr : fl.toNat / O_TRUNC % 2 = 0 ∨ h.cur !! b = none) (hb : NameOk b) (hnd : ∀ J, h.cur !! b ≠ some (.dir J))
@@ -620,7 +677,7 @@ theorem wp_osOpenFileSQ (R : Roots) (d b : GoString) (j i : Ino) (N : NameSet) (
   isplitr
   · ipureintro
     obtain ⟨hfr, hr⟩ := step_filesSame (h := h0) Hwc.1 (filesSame_metaEnd st k) Hag
-    exact ⟨_, h0, _, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl', hfl, hcall,
+    exact ⟨_, h0, _, .inl ⟨child d b, fl, k, s0, rfl, treePath_of_lookup hl', .inl hfl, hcall,
       ⟨fun h => absurd h (by simp [htr']), .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩, hfr, hr⟩
   inext
   iintro %e' %h' %st' %Hst

@@ -13,8 +13,10 @@ from `Requests.lean`, unit 0's, and changed): they mirror `TxnOpResult`. A range
 server's (`RangeModel.lean`): its key-values are the client's `rangeKvsOk` of the selection up to
 the lease of a fast keys-only read (`leaseZ`, `issues/etcd-range-keys-only-lease.md`), its count
 the result's; or (`skip`, `skipRangeExecution`) header-only: no key-values, `More` false, count
-`0`. A put's and a delete's headers and previous key-values are any (`PrevKv` is outside
-`TxnOpResult`); a delete has its count; a nested transaction its own outcome and results, with a
+`0`. A put's and a delete's headers are any; their previous key-values are the state's the operation ran on
+(#81 FIT (A) step 3a, 2026-12-06: a put's none or the key's entry, `PrevKv` being outside `TxnOp`; a delete's the
+deleted range if `PrevKv` is requested), the state threaded as the server's run `srvOps` threads it; a delete has
+its count; a nested transaction its own outcome and results, with a
 header of revision `0` (only the outer response's revision is set).
 
 **The skeleton** (`opSkel`, `opsSkel`, `respsSkel`; `newTxnResp`'s result, `executeTxn`'s
@@ -63,9 +65,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 /-! ## The responses -/
 
 mutual
-/-- **The `*pb.ResponseOp` `p` is the response of the operation `op` with result `res`**
-(read-only; `skip`: ranges answered header-only). -/
-def responseOpIs (skip : Bool) (p : Loc) : TxnOp → TxnOpResult → IProp GF
+/-- **The `*pb.ResponseOp` `p` is the response of the operation `op` with result `res`**, run at the
+state `s` (read-only; `skip`: ranges answered header-only). (#81 FIT (A) step 3a, 2026-12-06, ledger of that date)
+A put's previous key-value is none or the key's entry of `s` (`PrevKv` is outside `TxnOp`: `none` unless
+requested), a delete's the deleted range of `s` if `PrevKv` is requested (else none); the run is the server's
+(`srvOps s0 rv`: revision `rv`, nested verdicts at `s0`), each operation at the state the ones before it left. -/
+def responseOpIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p : Loc) :
+    TxnOp → TxnOpResult → IProp GF
   | .txn _ ts es, .txn ok rs => iprop(□ (⌜p ≠ null⌝ ∗ ∃ (w r : Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□
         (interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseTxn.ty) #w :
@@ -77,8 +83,8 @@ def responseOpIs (skip : Bool) (p : Loc) : TxnOp → TxnOpResult → IProp GF
       structFieldRef etcdserverpb.TxnResponse go!"Succeeded" r ↦□ ok ∗
       structFieldRef etcdserverpb.TxnResponse go!"Responses" r ↦□ sl ∗ sl ↦*□ ps ∗
       match ok with
-      | true => responseOpsIs skip ps ts rs
-      | false => responseOpsIs skip ps es rs))
+      | true => responseOpsIs skip s0 rv s ps ts rs
+      | false => responseOpsIs skip s0 rv s ps es rs))
   | op, res => iprop(□ (⌜p ≠ null⌝ ∗ ∃ (u : GoInterface) (w r : Loc),
       structFieldRef etcdserverpb.ResponseOp go!"Response" p ↦□ u ∗
       match op, res with
@@ -91,72 +97,82 @@ def responseOpIs (skip : Bool) (p : Loc) : TxnOp → TxnOpResult → IProp GF
             else ∃ (kvs : List EtcdKv) (more : Bool),
               rangeResponseIs r rev kvs more (W64 (n : Int)) ∗
               ⌜∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝)
-      | .put _ _ _, .put | .putKeep _ _, .put | .putIgnVal _ _, .put => iprop(
+      | .put k _ _, .put | .putKeep k _, .put | .putIgnVal k _, .put => iprop(
           ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty)
             #w⌝ ∗
           structFieldRef etcdserverpb.ResponseOp_ResponsePut go!"ResponsePut" w ↦□ r ∗
-          ∃ (rev : w64) (prev : Option EtcdKv), putResponseIs r rev prev)
-      | .delete _, .delete n => iprop(
+          ∃ (rev : w64) (prev : Option EtcdKv), putResponseIs r rev prev ∗
+            ⌜prev = none ∨ prev = mvcc.findKey k s⌝)
+      | .delete o, .delete n => iprop(
           ⌜u = interface.mkOk
             (go.GoType.PointerType etcdserverpb.ResponseOp_ResponseDeleteRange.ty) #w⌝ ∗
           structFieldRef etcdserverpb.ResponseOp_ResponseDeleteRange go!"ResponseDeleteRange" w
             ↦□ r ∗
-          ∃ (rev : w64) (prevs : List EtcdKv), deleteRangeResponseIs r rev n prevs)
+          ∃ rev : w64, deleteRangeResponseIs r rev n (if o.base.prevKV then rangeIn s o else []))
       | _, _ => iprop(False)))
 
-/-- The `*pb.ResponseOp`s `ps` are, in order, the responses of `ops` with results `rs`. -/
-def responseOpsIs (skip : Bool) : List Loc → List TxnOp → List TxnOpResult → IProp GF
+/-- The `*pb.ResponseOp`s `ps` are, in order, the responses of `ops` with results `rs`, run from the state `s`
+(each at the state the server's run of the ones before it left, `srvOp s0 rv`). -/
+def responseOpsIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) :
+    List Loc → List TxnOp → List TxnOpResult → IProp GF
   | [], [], [] => iprop(True)
-  | p :: ps, op :: ops, res :: rs => iprop(responseOpIs skip p op res ∗ responseOpsIs skip ps ops rs)
+  | p :: ps, op :: ops, res :: rs => iprop(responseOpIs skip s0 rv s p op res ∗
+      responseOpsIs skip s0 rv (mvcc.applyChanges rv s (srvOp s0 rv s op).1) ps ops rs)
   | _, _, _ => iprop(False)
 
 end
 
-instance responseOpIs_persistent (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) :
-    Persistent (responseOpIs (GF := GF) skip p op res) := by
+instance responseOpIs_persistent (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p : Loc)
+    (op : TxnOp) (res : TxnOpResult) : Persistent (responseOpIs (GF := GF) skip s0 rv s p op res) := by
   cases op <;> cases res <;> unfold responseOpIs <;> infer_instance
 
-instance responseOpsIs_persistent (skip : Bool) (ps : List Loc) (ops : List TxnOp)
-    (rs : List TxnOpResult) : Persistent (responseOpsIs (GF := GF) skip ps ops rs) := by
-  induction ops generalizing ps rs with
+instance responseOpsIs_persistent (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv)
+    (ps : List Loc) (ops : List TxnOp) (rs : List TxnOpResult) :
+    Persistent (responseOpsIs (GF := GF) skip s0 rv s ps ops rs) := by
+  induction ops generalizing s ps rs with
   | nil => cases ps <;> cases rs <;> unfold responseOpsIs <;> infer_instance
   | cons op ops ih => cases ps <;> cases rs <;> unfold responseOpsIs <;> infer_instance
 
-/-- The `Responses` of the `*pb.TxnResponse` `resp` are those of `ops` with results `rs`. -/
-def respsIs (skip : Bool) (resp : Loc) (ops : List TxnOp) (rs : List TxnOpResult) : IProp GF :=
+/-- The `Responses` of the `*pb.TxnResponse` `resp` are those of `ops` with results `rs`, run from the state
+`s` (`responseOpsIs`). -/
+def respsIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (resp : Loc) (ops : List TxnOp)
+    (rs : List TxnOpResult) : IProp GF :=
   iprop(∃ (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.TxnResponse go!"Responses" resp ↦□ sl ∗ sl ↦*□ ps ∗
-    responseOpsIs skip ps ops rs)
+    responseOpsIs skip s0 rv s ps ops rs)
 
-instance respsIs_persistent (skip : Bool) (resp : Loc) (ops : List TxnOp) (rs : List TxnOpResult) :
-    Persistent (respsIs (GF := GF) skip resp ops rs) := by
+instance respsIs_persistent (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (resp : Loc)
+    (ops : List TxnOp) (rs : List TxnOpResult) :
+    Persistent (respsIs (GF := GF) skip s0 rv s resp ops rs) := by
   unfold respsIs; infer_instance
 
 /-- The fields of the `*pb.TxnResponse` `resp` (read-only): header revision `rev`,
 `Succeeded` is `ok`, and its `Responses` are those of the chosen branch's `ops` with results
-`rs`. -/
-def txnRespFieldsIs (skip : Bool) (resp : Loc) (rev : w64) (ok : Bool) (ops : List TxnOp)
-    (rs : List TxnOpResult) : IProp GF :=
+`rs`, run from the state `s` (`respsIs`). -/
+def txnRespFieldsIs (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64)
+    (ok : Bool) (ops : List TxnOp) (rs : List TxnOpResult) : IProp GF :=
   iprop(∃ h : Loc,
     structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗ ⌜h ≠ null⌝ ∗
     structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rev ∗
     structFieldRef etcdserverpb.TxnResponse go!"Succeeded" resp ↦□ ok ∗
-    respsIs skip resp ops rs)
+    respsIs skip s0 rv s resp ops rs)
 
-instance txnRespFieldsIs_persistent (skip : Bool) (resp : Loc) (rev : w64) (ok : Bool)
-    (ops : List TxnOp) (rs : List TxnOpResult) :
-    Persistent (txnRespFieldsIs (GF := GF) skip resp rev ok ops rs) := by
+instance txnRespFieldsIs_persistent (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv)
+    (resp : Loc) (rev : w64) (ok : Bool) (ops : List TxnOp) (rs : List TxnOpResult) :
+    Persistent (txnRespFieldsIs (GF := GF) skip s0 rv s resp rev ok ops rs) := by
   unfold txnRespFieldsIs; infer_instance
 
 /-- **The `*pb.TxnResponse` `resp`** of the transaction `t` (not nil, read-only): header
 revision `rev`, `Succeeded` is `ok`, and its responses are those of the branch `ok` chooses
-with results `rs` (`skip`: ranges header-only). -/
-def txnResponseIs (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
-    (rs : List TxnOpResult) : IProp GF :=
-  iprop(⌜resp ≠ null⌝ ∗ txnRespFieldsIs skip resp rev ok (t.branch ok) rs)
+with results `rs` (`skip`: ranges header-only), the server's run at revision `rv` on the state `s`
+(`responseOpsIs`; #81 FIT (A) step 3a, 2026-12-06). -/
+def txnResponseIs (skip : Bool) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel)
+    (ok : Bool) (rs : List TxnOpResult) : IProp GF :=
+  iprop(⌜resp ≠ null⌝ ∗ txnRespFieldsIs skip s rv s resp rev ok (t.branch ok) rs)
 
-instance txnResponseIs_persistent (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
-    (rs : List TxnOpResult) : Persistent (txnResponseIs (GF := GF) skip resp rev t ok rs) := by
+instance txnResponseIs_persistent (skip : Bool) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64)
+    (t : TxnModel) (ok : Bool) (rs : List TxnOpResult) :
+    Persistent (txnResponseIs (GF := GF) skip rv s resp rev t ok rs) := by
   unfold txnResponseIs; infer_instance
 
 /-! ## The skeleton -/
@@ -270,6 +286,35 @@ def checkErrIs (err : GoInterface) : IProp GF :=
 instance checkErrIs_persistent (err : GoInterface) : Persistent (checkErrIs (GF := GF) err) := by
   unfold checkErrIs; infer_instance
 
+/-- **`checkTxn`'s errors for a read-only transaction** (kvscw, #84, 2026-12-06): a range's only,
+mvcc's `ErrFutureRev` or `ErrCompacted` (a read-only transaction has no put to check). -/
+def checkRoErrIs (err : GoInterface) : IProp GF :=
+  iprop((∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗
+      ⌜err = GoInterface.ok ef⌝) ∨
+    (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗
+      ⌜err = GoInterface.ok ec⌝))
+
+instance checkRoErrIs_persistent (err : GoInterface) :
+    Persistent (checkRoErrIs (GF := GF) err) := by
+  unfold checkRoErrIs; infer_instance
+
+/-- **A read-only transaction's error for a done context** (persistent; kvscw, #84, 2026-12-06):
+`executeTxn`'s `fmt.Errorf("applyTxn: failed Range: %w", err)` of its range's error
+(`txn.go:162`; a nested transaction's error is returned as it is, so the outermost wrap is this
+one): `mvcc.ctxErrorf`, `fmt.ErrorfWrap`'s error with that prefix (`fmt.errorfWrapIs`), and an
+`Error()` that returns a message with that text first (as `mvcc.rangeKeysErr`, one level up), so
+that its descriptions are none of the gRPC layer's KV refusals. -/
+def txnRangeErr (err : GoInterface) : IProp GF :=
+  iprop(mvcc.ctxErrorf err ∗
+    (∃ (ii : GoInterfaceOk) (inner : GoInterface), ⌜err = GoInterface.ok ii⌝ ∗
+      EtcdGrove.fmt.errorfWrapIs ii inner go!"applyTxn: failed Range: ") ∗
+    ∃ (ii : GoInterfaceOk) (s : GoString), ⌜err = GoInterface.ok ii⌝ ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"applyTxn: failed Range: " ++ s) -∗
+        WP (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #())) {{ Φ }})
+
+instance txnRangeErr_persistent (err : GoInterface) : Persistent (txnRangeErr (GF := GF) err) := by
+  unfold txnRangeErr; infer_instance
+
 end defs
 
 section lemmas
@@ -278,6 +323,51 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
+
+omit package_sem in
+theorem checkErrIs_of_ro (err : GoInterface) : checkRoErrIs (GF := GF) err ⊢ checkErrIs err := by
+  iintro #H
+  iunfold checkRoErrIs at H
+  iunfold checkErrIs
+  icases H with (#H | #H)
+  · iright; iright; ileft; iexact H
+  · iright; iright; iright; iexact H
+
+omit package_sem in
+theorem txnRangeErr_ctxErrorf (err : GoInterface) : txnRangeErr (GF := GF) err ⊢ mvcc.ctxErrorf err := by
+  iunfold txnRangeErr
+  iintro ⟨#H, -⟩
+  iexact H
+
+omit package_sem in
+/-- `executeTxn`'s wrap of its range's context error is a `txnRangeErr`. -/
+theorem txnRangeErr_intro (e0 : GoInterfaceOk) (x : GoInterface) :
+    mvcc.ctxErrorf (GF := GF) (GoInterface.ok e0) ⊢
+      EtcdGrove.fmt.errorfWrapIs e0 x go!"applyTxn: failed Range: " -∗
+      txnRangeErr (GoInterface.ok e0) := by
+  iintro #He #Hw
+  iunfold txnRangeErr
+  iframe He
+  isplitr
+  · iexists e0, x
+    isplitr
+    · ipureintro; rfl
+    iexact Hw
+  iexists e0
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#HM | #HW)
+  · iunfold EtcdGrove.fmt.modelErrIs at HM
+    icases HM with ⟨%y, -, %s, -, #HE⟩
+    iexists s
+    isplitr
+    · ipureintro; rfl
+    iexact HE
+  · iunfold EtcdGrove.fmt.wrapErrIs at HW
+    icases HW with ⟨-, ⟨%s, #HE⟩, -⟩
+    iexists s
+    isplitr
+    · ipureintro; rfl
+    iexact HE
 
 theorem leasesOk_append (L : List w64) (a b : List w64) :
     leasesOk (GF := GF) L (a ++ b) ⊣⊢ leasesOk L a ∗ leasesOk L b := by

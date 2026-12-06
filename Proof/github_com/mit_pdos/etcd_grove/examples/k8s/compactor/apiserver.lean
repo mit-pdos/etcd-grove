@@ -43,7 +43,7 @@ theorem apiserver.wp_proof
     (wp_check : check.spec (GF := GF) (hG := hG))
     (h_inproc : k8s.inProcEtcd_laws.law (GF := GF) (hG := hG)) :
     apiserver.spec (GF := GF) (hG := hG) := by
-  intro _ cl ms V γr γk γ shared hsame hcmp hcret
+  intro _ cl ms V γr γk γ shared hsame hcret
   wp_start as ⟨Hlt, #Hcl, #Hone, #Hregs, #Hst, #Hko, #Hwo, #Heps, #Hinv, #Hkvi⟩
   ihave #Pe3 : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 $$ []
   · iPkgInit
@@ -65,7 +65,7 @@ theorem apiserver.wp_proof
   wp_auto
   cases shared
   · (try wp_auto)
-    wp_apply (wp_NewCompactor cl (inProcEtcd ms V) γk (seenOk γ) (fun _ => iprop(True)) _ _ _ hsameK hcmp hcret
+    wp_apply (wp_NewCompactor cl (inProcEtcd ms V) γk (seenOk γ) (fun _ => iprop(True)) _ _ _ hsameK hcret
         (by decide)) $$ [] as %c %γc ⟨#Hc, #H0⟩
     · iframe #
       -- no `onClose`
@@ -77,7 +77,7 @@ theorem apiserver.wp_proof
     iapply HΦ; iframe Hlt; try itrivial
   · (try wp_auto)
     wp_apply (wp_StartCompactorPerEndpoint cl (inProcEtcd ms V) γk (seenOk γ) (fun _ => iprop(True)) _ hsameK
-        hcmp hcret (by decide)) $$ [$Hlt] as %c ⟨Hlt, %cl', %γc, #Hc, #H0⟩
+        hcret (by decide)) $$ [$Hlt] as %c ⟨Hlt, %cl', %γc, #Hc, #H0⟩
     · iframe #
     (try wp_auto)
     wp_apply (wp_check cl ms V γr γk γ c cl' γc hsame) $$ [$Hlt] as ⟨Hlt, Hpost⟩

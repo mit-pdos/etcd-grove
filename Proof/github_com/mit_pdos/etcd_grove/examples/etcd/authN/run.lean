@@ -188,7 +188,8 @@ theorem serve_member [HasExt reflectExt] [HasExt idIssueExt]
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ client.eofOk ∗
-        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa m }}
+        zapLoggerOk lg ∗ netAddrFree addr ∗ etcdstart.memberUpOn s ρ E₀ lg γn id γa m ∗
+        kvReadAu ρ.rd.kv (fun σ => iprop(⌜etcd_auth.changesOnce σ.changes⌝)) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
         (Val #addr))
     {{ (err : GoInterface), RET #err; ⌜err ≠ GoInterface.nil⌝ ∨
@@ -200,10 +201,10 @@ theorem serve_member [HasExt reflectExt] [HasExt idIssueExt]
             isGrpcRpc addr authnMethod (client.etcdAuthenticateSpec γa) ∗
             watchAddrFacts (akV addr ρ R) ∗ auth.modeTag R.tag (.on γa) ∗
             leaseReady addr s E { ρ with wait := γw } m) }} := by
-  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup⟩ HΦ
+  iintro %Φ ⟨#Pst, #Psrv, #Pv3, #Ppb, #Heo, #Hlgz, Haddr, Hup, #Honce⟩ HΦ
   icases etcdstart.memberUpOn_served _ _ _ _ _ _ _ m $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd0,
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, #Hlr⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
   -- (FIT (A) step 2) auth on: the workload is unrestricted
   ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
@@ -221,7 +222,7 @@ theorem serve_member [HasExt reflectExt] [HasExt idIssueExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, by rw [HEo]; simp, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [hon]
     ihave Hg := etcdstart.grpcUpM_true _ _ _ _ _ _ _ _ _ _ $$ Hg
@@ -229,7 +230,7 @@ theorem serve_member [HasExt reflectExt] [HasExt idIssueExt]
     icases Hg with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs,
       %HC, #Hgc, Hgsn, #Hq, #Hkvs, #Hpa, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgr,
       Hlis, Hleft, #Hlu⟩
-    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, HregsA, Hregs2, hRs, hRE, hRw, hRγ, Hnd, -⟩ := HC
     imod (etcdstart.kvServeStocks_pools s E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
     ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
     rw [HCA]
@@ -258,7 +259,7 @@ theorem serve_member [HasExt reflectExt] [HasExt idIssueExt]
       iunfold idCred
       ipureintro; exact Hrb48
     imod (ak_served_watch hP (akV addr ρ R) addr pw s E ρ.rd rfl hRE hRs
-        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
+        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl ρ.rd.kv rfl etcd_auth.changesOnce (fun _ h => h))
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     -- what serving the Lease service in lease mode `m` takes (`leaseReady`)
@@ -427,6 +428,8 @@ theorem run.wp_proof [HasExt reflectExt]
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     have hxj : xj ∈ xs := List.mem_of_getElem? Hxj_lookup
+    ihave #Honcej := akHist_onceAu xj.2.ρ.rd.kv $$ []
+    · iapply akHistInv_same x0.2.ρ xj.2.ρ (hsc xj hxj); iexact Hhist
     wp_apply (serve_member wp_Serve wp_BcryptCost hP hR sj lg xj.1.Client' xj.2.ρ xj.2.E γn xj.2.id γa
         .none Htb HLv Hrb48 Hbuq Hrf Hms (hlogx xj hxj)) $$ [Hcj Hupj] as %serr Hs
     · iframe; iframe #

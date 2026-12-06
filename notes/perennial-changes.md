@@ -5660,3 +5660,24 @@ share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `D
 hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
 fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
 (perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.
+
+## `io.writerOkLe`: an `io.Writer`'s contract up to a length bound (2026-12-06, #88 W3e)
+
+**Needed by** bbolt's `Tx.WriteTo.spec` (premise `io.writerOkLe w boltMaxMapSize …`, coordinator-E #88 7457573510)
+and `server.snapshot` of the etcd-API workload, which writes a snapshot to a `*os.File`: a file's writer contract holds
+only up to the model's bound (`io.writerStream`'s `lim`, `o0 + lim < 2 ^ 62`). Kept here beside `io.writerOk`
+(`Proof/io/SectionReader.lean`: `io.writerOkLe`, `io.writerOk_le`). **The general fix**, to be proposed to Perennial
+separately (designed on its own, not shaped by this proof): `io.Writer` contracts in Perennial's `io` with a length
+bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
+final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
+7458132819).
+
+## `Fs`: rmdir of an empty directory takes the parent's whole call permission (2026-12-06, #88 W3e; for later, not this item)
+
+**Found by** `server.snapshot` of the etcd-API workload (directory-claim route, coordinator-E #88 7460783217, option 3):
+`wp_osRmdirS` (`GooseLang/Ext/Fs/TreeShared.lean`) needs `osCallPerm (callKey R d) 1` and `osCallS … 1`, where
+unlink and the non-empty rmdir (`wp_osRmdirS_nonemptyW`) take any share. Linux needs less: removing an empty
+directory `d/b` changes only the resolution of paths through `d/b`, which the caller's whole claim on `b`'s names
+(`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
+(trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
+directory's whole names claim. Not proposed yet; this item proceeds without it.

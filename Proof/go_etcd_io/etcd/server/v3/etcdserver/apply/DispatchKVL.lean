@@ -208,7 +208,7 @@ abbrev apply.uberApplier.dispatch.kvSpecL : Prop :=
     (rs : apply.RestM) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (ci : apply.Chain)
     (L : List auth.AuthState → IProp GF) (hs : List auth.AuthState) (T : List w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.uberIs E p opts ∗
-      apply.irrWrapperIs r rq skip ∗ apply.chainRes c a info ∗
+      apply.irrWrapperFullIs r rq skip ∗ apply.chainRes c a info ∗
       structFieldRef uberApplier go!"applyV3" p ↦ a ∗ apply.applierSpec E c a ∗
       apply.kvOwnPre v3 E log Pre Q Post ∗
       apply.certPreVW v3 E c rq log (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM info) ci rq log T) ∗
@@ -536,9 +536,10 @@ theorem apply.uberApplier.dispatch.wp_kvL
   iunfold apply.backendOptsOk at Hopts'
   icases Hopts' with ⟨#HlgN, -⟩
   ihave #Hw' := Hw
-  iunfold apply.irrWrapperIs at Hw'
+  iunfold apply.irrWrapperFullIs at Hw'
   icases Hw' with ⟨%Hrn, %ip, #Hip, #Hirr, #Hufw, #Hskip, %Hutf8⟩
-  ihave #Hirr' := Hirr
+  -- `Hirr` the full predicate (the warnings'), `Hirr'` the applier's view of it
+  ihave #Hirr' := apply.internalRaftRequestFullIs_weak _ _ $$ Hirr
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hipn, #FID, ⟨%lHd, #FHd, #HHd⟩, ⟨%lRa, #FRa, #HRa⟩, ⟨%lPu, #FPu, #HPu⟩,
     ⟨%lDe, #FDe, #HDe⟩, ⟨%lTx, #FTx, #HTx⟩, ⟨%lCo, #FCo, #HCo⟩, ⟨%lLG, #FLG, #HLG⟩,

@@ -64,7 +64,7 @@ abbrev StartMemberAuth.spec : Prop :=
       peer ↦*□ [httpURL peerAddr] ∗ cluster ↦$□ M ∗ ([∗map] k ↦ sl ∈ M, sl ↦*□ iu k) ∗
       bootPremiseOn N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
-      memberBootOn γ ctxs ρ E₀ Φs id false m ∗
+      memberBootOn γ ctxs ρ E₀ Φs id m ∗
       netHttpOk γn id ∗
       memberFreshRes name ⟨some peerAddr, none⟩ γn }}
     (App (App (App (App (App (App (App (App (App

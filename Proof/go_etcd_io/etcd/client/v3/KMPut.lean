@@ -297,7 +297,7 @@ theorem isEtcdPutKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) [KM
   iframe Hlt
   icases Hout with (⟨%Herr, %m, %σ, -, HQ, %Hs, -⟩ | ⟨%Herr, -⟩)
   · subst Herr
-    obtain ⟨-, -, h63, hok, hpost⟩ := Hs
+    obtain ⟨-, -, h63, hok, hpost, -⟩ := Hs
     iapply (putResult_of_km γ pfx lo _ op hw hu hl.2 hl.1 l0 Hll σ hok h63 hpost) $$ HQ
   · unfold putResult
     ileft
@@ -335,12 +335,13 @@ theorem isEtcdDeleteKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) 
   ihave Hau := km_write_au γ L (.deleteRange (deleteWireOf (opDeleteModel key gs))) (KMWritable.keep _) $$ [$Hinv $HL]
   iunfold kvOpAu1 at Hau
   iunfold kvAu1 at Hau
-  iapply (v3.kv.wp_Delete api γ.kv false todoCtxVal cd key sl gs
+  ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+  iapply (v3.kv.wp_Delete api γ.kv none false todoCtxVal cd key sl gs
     (kmWriteQ γ L (.deleteRange (deleteWireOf (opDeleteModel key gs))))) $$ [Hlt Hau]
   · (try iframe Hlt)
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hpan, ht⟩
+    · ipureintro; exact ⟨hpan, ht, KVOp.inWO_none _⟩
     isplitl [Hau]
     · iexact Hau
     ipureintro; exact hsz

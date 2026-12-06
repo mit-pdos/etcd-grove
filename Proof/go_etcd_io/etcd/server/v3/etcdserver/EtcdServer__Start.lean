@@ -86,7 +86,7 @@ theorem EtcdServer.Start.wp_proof
   ihave #Hreq' := (isServerReqM_split C.isOn s E _).1 $$ Hreq
   icases Hreq' with ⟨⟨%vq, #Hvq⟩, -⟩
   iunfold srvReqFieldsAtM at Hvq
-  icases Hvq with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %HcfgP⟩
+  icases Hvq with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, -, -, -, -, -, -, -, -, -, %HcfgP⟩
   obtain ⟨Hcfg, -⟩ := HcfgP
   ihave #Hrd' := Hrd
   iunfold isServerReadM at Hrd'

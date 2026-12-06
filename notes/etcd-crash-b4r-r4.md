@@ -202,7 +202,474 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, session b4r-r6; branch `b4r-r6/2026-12-06`, on `b4r-r5/2026-12-06` `0bdd7616d8`; merged `lean`
+**START HERE (2026-12-06, session b4r-r16; branch `b4r-r16/2026-12-06`, off `origin/lean` `bf49d5b698`). The lent `Open`,
+`ReadAll` and `Repair` (R13's call table: `openWALFromSnapshot`'s calls before `RecordSnapshotDrop`, the torn arm's
+`Repair` included).**
+- **New defs module** `Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalOpenLent.lean` (ledger 2026-12-06 "new lent
+  forms `wal.Open.wp_filesLent`, …"; not linked yet; the plain specs unchanged, the lent forms proved from them):
+  - `walRowUnl RowsT a iw P o`: the lens, R9's `walRowAt` with an `unl`-updating put-back (`∀ u, walDiskAtI a.dir iw
+    { d with unl := u } -∗ RowsT o`) and a pure fact `P d`. `Open`'s and `ReadAll`'s commits only raise `unl` (R12),
+    `Repair`'s commits unchanged: all three close at the same phase `o`.
+  - `srvWalRowT_unl id B dr`, `srvRowsT_unl id B KT KB dr b`: the restart rows at `⟨.files dr, b⟩` give it, with `P d :=
+    walFilesFactsC id B.cid B.σ (if dr then walRestartHist B.Hs else B.Hs) d ∧ d.cut = 0 ∧ d.pur = 0` (none reads `unl`;
+    named, synced and the crash token carried). `walFilesFactsC_commitMono`: `ReadAll`'s `walCommitMono (d.H.map toM)`
+    from it.
+  - `walRowUnl_auNcOpen`/`_auNcRead`/`_auNcRepair`: the crash-aware updates the three plain specs take.
+  - `wal.Open.wp_filesLent`, `wal.WAL.ReadAll.wp_filesLent`, `wal.Repair.wp_filesLent`: the plain pre with `Wt o ∗
+    srvFilesLent …` in place of the update (the plain resources as the plain spec has them, at `a.R a.jr a.r a.dir`), the
+    plain post at `Q x := ⌜∃ d, x = some d ∧ P d⌝ ∗ Wt o` (`ReadAll`: `⌜P d⌝ ∗ Wt o`), `Wt o` back at the same phase.
+    `ReadAll`'s other premise, the newest pair `s` or `walTornI a.dir iw`, is the caller's: `□ (⌜∀ d, P d → some s =
+    walNewestPair …⌝ ∨ walTornI a.dir iw)` in the lent pre (no row holds it; R11's note: a lent
+    `recoverSnapshot`/`ValidSnapshotEntries`, or the torn arm's `walTornI`).
+- **Next:** a lent `openWALFromSnapshot` over these and R13a's `RecordSnapshotDrop` (`srvRowsT_drop`), once R13a's base is
+  green; the `.files true → .handle` step (R11's (1)).
+## R13: crash-mode cores (design, 2026-12-06, session b4r-r13; branch `b4r-r13/2026-12-06`)
+
+Goal: prove `bootstrapCrashContractK`'s `.kept`/`.recover` (`CrashContractK.lean`) the way the plain contract is proved:
+cores over the callees' specs, then an assembly (`bootstrapCrashContract_of_core`, `Spec/.../bootstrapRestartBranch.lean:376`).
+**Finding: the cores cannot be stated over today's `bootstrapBackend.specRestartAtM` (`Spec/.../bootstrapBackendRestartAt.lean:235`),
+and the target has no law for the torn revival (G-R13a, G-R13b below).** Both need decisions from etcd-grove-03/coordinator-E;
+nothing in Lean was changed.
+
+### The core statements (to write in `Spec/.../etcdserver/bootstrapRestartBranchK.lean`, spec tier)
+
+- `bootstrap.specRestartBranchK : Prop`: `∀ [ReceiptBoundLe GF (2 ^ 60)] cfg U γ id N dir ps`, the raft-name premises of
+  `specRestartBranchAt` (`:53`: `γ.vs = ps`, `bootGo.ps`, `Nodup`, `0 ∉ ps`, `id ∈ ps`, `srvBootLogOk`, `id = bootGo.id`,
+  `idRaftOk`, the peers' URLs), then `isPkgInit … ⊢` the body of `bootstrapCrashContractK.kept cfg U γ id N dir` (its `□ ∀`
+  and pure conjuncts, word for word). `bootstrap.specRestartRecoverK` is the same for `.recover` (as `specRestartRecoverAt`,
+  `:142`). The assembly `bootstrapCrashContractK_of_core` then needs only `iintro`/`isplit`. It has no `Fw` and does not
+  unfold the files, because the K contract already holds the cores' resources. It is `kept_of_core` (`:241`) without
+  the `srvFilesRTA` step.
+- Their proofs `bootstrap.wp_proofRestartBranchK`/`wp_proofRestartRecoverK` (`Proof/.../bootstrapRestartBranchK.lean`)
+  take the callee specs of `wp_proofRestartBranchAt` (`Proof/.../bootstrapRestartBranch.lean:164`) with these swaps:
+  - `hBack : bootstrapBackend.specRestartAtM …`, in place of `specRestartAt`;
+  - `hEx`/`hUn`/`hWD` through the lent wrappers (`RestartWalProbeLent.lean:104,159,214`);
+  - `bootstrapWALFromSnapshot` through a lent core (below);
+  - plus hypotheses (H1)-(H4).
+
+### The path, call by call (WAL phase, backend phase of code's witness `Wt`)
+
+| step (plain proof's numbering) | call | discharged by | `Wt` before → after |
+|---|---|---|---|
+| 1-5 | logger, `TouchDirAll` ×2, `bootstrapSnapshot`, `NewRoundTripper` | as plain (no WAL, no backend file) | `⟨.files false, .settled⟩` |
+| 6 | `wal.Exist(WALDir)` | `wal.Exist.wp_filesLent` (proved; `walRowAt` at `.files false` from `walFilesK`'s facts) | unchanged |
+| 8 | `wal.Unsaved` | `wal.Unsaved.wp_filesLent` (proved) | unchanged |
+| 12 | `bootstrapBackend(cfg, true)` | `specRestartAtM` with `Fx := Wt ⟨.files false, .settled⟩ ∗ onFs (nameAtFQJ … srvRowShare B.i0 B.J)`, `md0 := srvBootMd0 …`, `Qc0 := Wt ⟨.files false, .open0⟩ ∗ onFs (nameAtFQJ …)` (the law `srvOpen0Law` at `w := .files false`), `bootIcLaw` (contract); `.recover`: `Qs := Wt ⟨.files false, .stopped⟩ ∗ …` by `srvStopLaw`, `Kp`, `srvRecLaw` at `(j, Ds)` with `bmJ := srvBootMd1` | `.settled → .open0` (kept) / `→ .stopped → .renamed j → .open1 j` (recover) |
+| 12, inside | `recoverSnapshot` → `wal.ValidSnapshotEntries(WALDir)` | **G-R13a**: needs the WAL row, but by then its witness is inside `Qc0`/`Qs` | — |
+| 12, torn arm | the revival (`specRestartAtM`'s take) | **G-R13b**: the take's bundle needs a recovery law at the revived pair, and in `.kept` a stop law | — |
+| 14 | `IsDirWriteable(WALDir)` | `bootstrapWalDirWriteable.wp_filesLent` (proved) at `⟨.files false, b⟩`. First take the witness out of the open's output: `openOutM`'s `.crash` arm holds `Qc` as a conjunct (`InvOpen.lean:170`), so this needs a small split/put-back lemma on `bootBackendRowsRX`, like `bootBackendRowsRX_mono` | unchanged |
+| 16 | `bootstrapWALFromSnapshot` → `openWALFromSnapshot`: `wal.Open(&walsnap)` | lent `Open`, to write in `walRowAt_auNc`'s pattern with `Open`'s update: `unl` raised, the rest of the state kept (the row's `walFilesK` does not read `unl`) | unchanged (`.files false`) |
+| 16 | `ReadAll` (R12: raises `unl`; premise: the newest pair, or `walTornI`) | lent `ReadAll`, to write. The premise comes from the row's `d`: `walFilesK`'s facts give the read, and the newest pair (`walNewestPair (walValidSnaps …)` of `d`) or `walTornI` is a disjunction, as in `walFilesSnapT_cases`. On `ErrUnexpectedEOF`: `Close`, then `Repair` (lent; its update commits the state unchanged), then loop | unchanged |
+| 16 | `RecordSnapshotDrop` | **(H1)** R13a's `RecordSnapshotDrop.wp_filesLent` (`b4r-r13a/2026-12-06`) | `.files false → .files true` |
+| 16 | the open WAL becomes the handle | **(H2)** `bootstrap.walHandleStepK.law` | `.files true → .handle` |
+| 16 | `catchUpWithBackend` (the fork's; it reopens through `openWALFromSnapshot`) | expected to be its no-op arm: `.kept` has `i ≤ σ.commit`, `.recover` has `i < σ.b = j`. Check this against `bootstrapWALFromSnapshot.spec`'s proof; if it does reopen, (H2) is also needed in the reopened form | unchanged |
+| 18-26 | `bootstrapCluster`, `bootstrapStorage`, `Finalize`, conf state, `bootstrapRaft` | as plain, with `wal.restartOkL … h` in place of `wal.restartOk` (`bootOkRK`'s `some _` arm, `InvRestart.lean:757`). **(H4)**: these callees' specs take the whole `wal.restartOk`. Either restate them at the lent form, or rebuild `wal.restartOk` for each call with `wal.restartOkL_bundle` from the row's `walHistH h …` (opened from `srvFilesLent` at `.handle`) and lend it back afterwards. None of them runs an update on the WAL before `NewServer` | `.handle` |
+
+### Hypotheses of the core lemmas (internal; none becomes a `Link` variable or an axiom)
+
+- **(H1)** `RecordSnapshotDrop.wp_filesLent`: R13a's statement, taken verbatim once it is pushed. Until then the core
+  states the form it expects: pre `Wt ⟨.files false, b⟩ ∗ srvFilesLent … ∗` the open WAL's `walOpeningF`/read state;
+  post `Wt ⟨.files true, b⟩`, with history `d.H ++ walDropOps (walPendDrop Hs)`.
+- **(H2)** `bootstrap.walHandleStepK.law : Prop`, in a new defs module `Proof/.../etcdserver/CrashCoreLaws.lean`. For the
+  open, read and dropped WAL `w` over the area `B.a`: `Wt ⟨.files true, b⟩ ∗ srvFilesLent … ={⊤}=∗ ∃ h, srvHdlShot B.γhw h ∗
+  ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗ wal.restartOkL cfg id cid w h σ Hs ∗ Wt ⟨.handle, b⟩`.
+  It consumes the row's `srvHdlPending B.γhw` (`srvHdl_shoot`). Proving it needs the WAL layer-1 handle room (R11 (1)).
+- **(H3)** (G-R13b) the revival's crash-mode law: `srvRevLaw cfg Wt B md0 md1 Kp := □ ∀ j Dj, …`, `srvRecLaw`'s shape at
+  every revived pair `(j, Dj)`; in `.kept` also a stop law and `Kp`. Not in the target (CrashContractK's header: "Open:
+  the revival's take").
+- **(H4)** the lent forms of the callees after the open, or a lend-and-return lemma for `wal.restartOk` (see the table).
+
+### G-R13a: `ValidSnapshotEntries` inside `bootstrapBackend` cannot read the lent rows
+
+`specRestartAtM` passes the WAL's files, as an owned form `Fw a id cid σ Hs`, to `recoverSnapshot.specAtM` (`Spec/.../
+recoverSnapshot.lean:307`), which passes them to `wal.ValidSnapshotEntries.specFilesAt nt Fw Ph Tk` (`:144`). In crash
+mode the files are lent. Reading the WAL row goes through `srvFilesLent`'s opening, which takes code's witness `Wt o`.
+At `OpenBackend` the witness went into the open's frame (`srvOpen0Law`: `Qc0 = Wt ⟨w, .open0⟩ ∗ …`; `Qs` after the stop).
+`bootstrapBackend`'s proof keeps that frame in the open's output (`openOutM … Qc0 md0`) when it calls `recoverSnapshot`.
+So `Fw` alone cannot hold the witness, and no instance of `Fw` satisfies `specFilesAt`. The torn arms are a second
+problem: `specFilesAt`'s and the torn arm of `specRestartAtM`'s post return the owned `walFilesTorn a …`, which lent rows
+cannot give.
+
+Proposed: restate `specRestartAtM` (and `recoverSnapshot.specAtM`, `specFilesAt`) with:
+- (i) the files form indexed by the open's code-held frame (`Fw : IProp GF → WalA GF → … → IProp GF`; the plain form
+  ignores the frame). `bootstrapBackend`'s proof moves `Qc0` (resp. `Qs`) out of `openOutM`'s `.crash` arm into the
+  form around `recoverSnapshot`, and back after it;
+- (ii) the torn arm at a form `FwT` (plain: `walFilesTorn`; crash: the lent rows plus the persistent `walTornI`).
+
+A lent `ValidSnapshotEntries` at `⟨.files false, b⟩` then follows in `walRowAt_auNc`'s pattern. Its update must be
+crash-aware, as `IsDirWriteable.specWal`'s is. This changes proved specs (`wp_proofRestartAtM`,
+`recoverSnapshot.wp_proofAtM`). No axiom reaches either; re-scan when changing them.
+
+### G-R13b: the target has no law for the torn revival
+
+`walFilesK` may be torn. On torn files `ValidSnapshotEntries` may return a pair above the backend's index, and the
+recovery then opens the revived `.snap.db`. That needs `specRestartAtM`'s take with its bundle at that pair (`bkRecParts …
+(bmJ j Dj)`), and the target gives no law for it: `.kept` has neither a stop law nor a recovery law, and `.recover` has a
+recovery law only at `(j, Ds)`. The take's token itself can be built as in plain mode, because the contract keeps
+`snapDirPre` and `monoNatAuthOwn γm` (`srvSnapTake`). Fixing this needs a fourth law in both cases: a target text change,
+which etcd-grove-03's dist/crash would discharge (R7's gap 3).
+
+### `srvHdlShot B.γhw h` in the posts
+
+In both posts, inside the `∃ h` (`CrashContractK.lean`, the `bootOkRK … (hw := some h) ∗ ⌜tie⌝` of `.kept` and
+`.recover`), the post becomes `… ∗ srvHdlShot B.γhw h ∗ ⌜tie⌝`, so that the caller can tie code's `h` to the row's
+(`srvHdlShot_agree`, `walH_eq_of_key`). This is a defs text change of the target, so it needs a ledger entry first.
+R10's scan found no axiom reaching `CrashContractK`; re-scan (`nomention bootstrapCrashContractK`, `srvHdlShot`) when
+making the change. Not made yet: nothing proves the contract, so nothing needs it before the cores exist.
+
+### G-R13a, decided: the files form at the open's frame (R14, 2026-12-06, session b4r-r14; branch `b4r-r14/2026-12-06`)
+
+Ledger 2026-12-06 "`specRestartAtM`, `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame".
+Three proved specs restated in place (no twins), their proofs redone; the plain instances unchanged in meaning
+(`specRestartAt_of_M`, `recoverSnapshot.specAt_of_M`, `specFilesAt_R`/`_T` at `Fw := fun _ => Fw'`,
+`FwT := walFilesTorn`). No axiom, `Link` variable or top-level statement changes.
+
+**New vocabulary** (`Spec/.../etcdserver/bootstrapBackendRestartAt.lean`, beside `bkRecParts`):
+`openFrameM (md : BMode HasLC.hasLC GF) (Qc : IProp GF) : IProp GF`, `True` at `.plain`, `Qc` at `.crash …`: the
+frame `storage.openOutM … Qc md` holds. Lemma `openOutM_frame` (`Proof/.../bootstrapBackend.lean`): `openOutM … Qc md
+-∗ openFrameM md Qc ∗ (openFrameM md Qc -∗ openOutM … Qc md)`.
+
+**`wal.ValidSnapshotEntries.specFilesAt`** (`Spec/.../etcdserver/recoverSnapshot.lean`):
+- before: parameters `(Fw : WalA GF → w64 → w64 → StorContents → WalHist → IProp GF) Ph Tk`; pre `Fw a id cid σ Hs ∗
+  walAreaHeld a qp ∗ …`; post `walAreaHeld a qp ∗ ((⌜err ≠ nil⌝ ∗ Fw a …) ∨ ∃ ps snaps, … ((⌜newest = base⌝ ∗ Fw a …) ∨
+  ∃ s, ⌜…⌝ ∗ walFilesTorn a id cid σ Hs ∗ (Tk s.1 ∨ …)))`.
+- after: parameters `(Fw : IProp GF → WalA GF → … → IProp GF) (FwT : WalA GF → … → IProp GF) Ph Tk`, a new binder
+  `(Q : IProp GF)` (after `be`); pre `Fw Q a id cid σ Hs ∗ Q ∗ walAreaHeld a qp ∗ …`; post `walAreaHeld a qp ∗ Q ∗
+  ((⌜err ≠ nil⌝ ∗ Fw Q a …) ∨ ∃ ps snaps, … ((⌜newest = base⌝ ∗ Fw Q a …) ∨ ∃ s, ⌜…⌝ ∗ FwT a id cid σ Hs ∗ …)))`.
+
+**`recoverSnapshot.specAtM`** (same file):
+- before: parameters `nt Fw Ph Tk` (`Fw` unindexed); pre `Fw a id cid σ Hs ∗ … ∗ Rh ∗ (recovery wand) ∗ …`; posts
+  `(Fw a … ∨ ⌜nt = false⌝ ∗ walFilesTorn a …)` (error), `Fw a …` (success), `walFilesTorn a …` (torn).
+- after: parameters `nt Fw FwT Ph Tk` (`Fw` indexed as above), a new binder `(Q : IProp GF)` (after `Ir`); pre `Fw Q a
+  id cid σ Hs ∗ … ∗ Rh ∗ (Rh -∗ Q ∗ (Q -∗ Rh)) ∗ (recovery wand) ∗ …` (the held resource lends the frame for the
+  `ValidSnapshotEntries` call, before any wand needs `Rh`); posts `(Fw Q a … ∨ ⌜nt = false⌝ ∗ FwT a …)`, `Fw Q a …`,
+  `FwT a …`. `recoverSnapshot.spec := specAtM true (fun _ => walFilesR) walFilesTorn …`, `specT := … false (fun _ =>
+  walFilesRT) walFilesTorn …` (the `Link`'s statements `recoverSnapshot.specT`, unchanged names).
+
+**`bootstrapBackend.specRestartAtM`** (`Spec/.../etcdserver/bootstrapBackendRestartAt.lean`):
+- before: parameters `nt Fw Ph Tk`; pre `Fw a id cid σ Hs ∗ walAreaHeld a qp ∗ …`; success post `… ∗ Fw a id cid σ Hs ∗
+  Rk ∗ …`; torn post `… ∗ walFilesTorn a id cid σ Hs ∗ …`.
+- after: parameters `nt Fw FwT Ph Tk`; pre `Fw (openFrameM md0 Qc0) a id cid σ Hs ∗ □ (Fw (openFrameM md0 Qc0) a … -∗
+  Fw (openFrameM md0 Qs) a …) ∗ □ (Fw (openFrameM md0 Qs) a … -∗ Fw (openFrameM md0 Qc0) a …) ∗ walAreaHeld a qp ∗ …`;
+  success post `… ∗ Fw (openFrameM md0 Qc0) a id cid σ Hs ∗ Rk ∗ …`; torn post `… ∗ FwT a id cid σ Hs ∗ …`.
+- The proof: the open's output is at `Qx` (`Qs` on the recovery branch, `Qc0` else) when `recoverSnapshot` runs; the
+  files are moved to `Fw (openFrameM md0 Qx)` by the `□` laws before the call and back after it, and the held
+  resource's lend is `openOutM_frame` on its `openOutM … Qx md0` conjunct. `specRestartAt_of_M` (plain) instantiates
+  `Fw := fun _ => Fw`, `FwT := walFilesTorn` (the two laws are `Fw -∗ Fw`).
+
+**Crash mode (for the core, not written here):** `Fw Q := walFilesH a ∗ srvFilesLent Nk Wt RowsT RowsP ∗ □ (Q -∗ ∃ b,
+Wt ⟨.files false, b⟩ ∗ (Wt ⟨.files false, b⟩ -∗ Q)) ∗ …` (the frame's capability: `Qc0` and `Qs` both hold code's
+witness at `.files false`, so the two `□` laws hold), `FwT := walFilesH a ∗ srvFilesLent … ∗ walTornI …`. A lent
+`specFilesAt` at that form is the next step (G-R13a's "lent `ValidSnapshotEntries`").
+
+### R18: the lent `openWALFromSnapshot`/`bootstrapWALFromSnapshot` (step 4; design, 2026-12-06, session b4r-r18)
+
+Ledger 2026-12-06 "new lent forms `openWALFromSnapshot.wp_filesLent`, `bootstrapWALFromSnapshot.wp_filesLent`, and the
+hypothesis law `bootstrap.walHandleStepK.law`". The plain specs are unchanged. No stop: the plain pre's `walFilesSnapT`
+splits as the row's `walFilesK … false` (lent), the code-held `walFilesH B.a` and the persistent newest-or-torn fact,
+and the plain loop invariant (`openWALFromSnapshot.lean:179`) holds the files only as `Hdisk`, which the lent form
+replaces by `Wt ⟨.files false, b⟩` (the lent `Open`/`ReadAll`/`Repair` give it back at the same phase).
+
+**The law** (`Proof/.../etcdserver/CrashCoreLaws.lean`, defs tier; R13's (H2); a hypothesis of the lent forms, never a
+`Link` variable or an axiom; etcd-grove-03's `wal-hdl-room` proves it, their step 5):
+
+```
+abbrev bootstrap.walHandleStepK.law : Prop :=
+  ∀ [inj : go.BasicIntoValInj] (cfg : ServerConfig) (a : WalA GF) (id cid : w64) (iw : Nat) (w : Loc)
+    (σ : StorContents) (Hs : WalHist) (qp : Qp) (E : CoPset),
+  a.dir = cfg.DedicatedWALDir' → walReadFacts σ →
+  walFilesK a id cid iw σ Hs true ∗
+    (walOpenWFI walSrvP walSrvMr w a.dir iw ∗ walPurgeW w a.dir ∗ walSyncedLb a.dir iw |walRestartHist Hs| ∗
+     walLenLb w a.dir iw |walRestartHist Hs| ∗ walAreaOk walCodec walSrvMr a.R a.jr a.r ∗
+     osCallPerm (callKey a.R a.r) ½ ∗ osPathS a.R a.r (own qp) a.jr ∗ walAreaRes a.jr) ⊢
+  |={E}=> ∃ h : WalH GF, walHistH h (walRestartHist Hs) true ∗ ⌜h.toWalA = a ∧ h.γ.inc = iw ∧ h.md = walMetaEnc id cid⌝ ∗
+    wal.restartOkL cfg id cid w h σ Hs ∗ osPathS a.R a.r (own qp) a.jr ∗ walAreaRes a.jr
+```
+
+It is exactly what `srvWalRow_filesHandle`'s wand needs beyond what code already has:
+- the wand takes `srvHdlShot B.γhw h`, which the proof makes from the row's `srvHdlPending` (`srvHdl_shoot`), so the law
+  does not mention the one-shot;
+- `walHistH h (walRestartHist B.Hs) true` and the three-fact tie are the law's;
+- the synced mark at `|walRestartHist B.Hs|` is persistent and code's (`RecordSnapshotDrop`'s post, or `ReadAll`'s when
+  no drop is pending); the law gets a copy.
+
+Its inputs are `wal.Reopen.specSrv.law`'s `walReopened`, with the durable state, name and old synced mark as the
+`.files true` row's `walFilesK` (the lens's output). The area's two pieces are lent and returned, as in the plain law.
+The plain law's area share in `wal.restartOk` stays code's, outside `wal.restartOkL`. The law holds at any mask: the
+step allocates the shared handle's invariant.
+
+**The lent forms** (`Proof/.../etcdserver/RestartWalBootLent.lean`, defs tier; callee specs and the law as hypotheses;
+at the restart rows `srvRowsT id B KT KB`/`srvRowsP dd B KP KB`, phase type `RowPh`, a backend phase `b` kept; `hNk :
+↑Nk ⊆ walAuMask`). Notation: `Pf d := walFilesFactsC id B.cid B.σ B.Hs d ∧ d.cut = 0 ∧ d.pur = 0` (`srvRowsT_unl`'s fact
+at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
+
+- `openWALFromSnapshot.wp_filesLent` (`openWALFromSnapshot.wp_proof`'s callee hypotheses, then `hStep`): the plain
+  spec at `a := B.a`, `cid := B.cid`, `σ := B.σ`, `Hs := B.Hs`, with `walReadFacts B.σ` added to the pure premises.
+  - Pre: `walFilesSnapT …` replaced by `walFilesH B.a ∗ □ (⌜∀ d, Pf d → some s = walNewestPair (walValidSnaps (d.H.map
+    toM) d.cut)⌝ ∨ walTornI B.a.dir B.iw) ∗ Wt ⟨.files false, b⟩ ∗ srvFilesLent Nk Wt (srvRowsT …) (srvRowsP …)`.
+  - Post: the plain post with `walReopened …` replaced by `⌜∃ d, Pf d ∧ walReadAllOk (d.H.map toM) d.cut s σr⌝ ∗
+    Wt ⟨.handle, b⟩ ∗ ∃ h, srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+    wal.restartOkL cfg id B.cid w h B.σ B.Hs`.
+- `bootstrapWALFromSnapshot.wp_filesLent` (`bootstrapWALFromSnapshot.wp_proof`'s callee hypotheses, with `hOpen` the
+  lent form above): the plain spec with the same swap in the pre. The post's `walReopened … ∗ ⌜σr facts⌝` is replaced
+  by `⌜σr.hs = B.σ.hs ∧ σr.ents.map walEntUnwrap = B.σ.ents⌝ ∗ ⌜∃ d, Pf d ∧ walReadAllOk …⌝ ∗ Wt ⟨.handle, b⟩ ∗ ∃ h,
+  srvHdlShot B.γhw h ∗ ⌜tie⌝ ∗ wal.restartOkL …`.
+- The proof of the first follows the plain loop, with these swaps:
+  - `Hdisk` becomes `Wt ⟨.files false, b⟩`;
+  - `Open`, `ReadAll` and `Repair` become their lent forms (`srvRowsT_unl … false b`);
+  - `RecordSnapshotDrop` becomes its lent form (`srvRowsT_drop`, to `⟨.files true, b⟩`); `pd = walPendDrop B.Hs` by
+    `walPendDrop_srvHist` and the row's `walSrvHist d.H = B.Hs`;
+  - then, at the next program step (`wp_notCrashed_acc`), the handle step `walHandleStepLent`: open `srvFilesLent` at
+    `⟨.files true, b⟩`, apply `srvWalRow_filesHandle`, the law and `srvHdl_shoot`, and close at `⟨.handle, b⟩` (the
+    persistent rows read no WAL phase).
+
+### Order of work
+
+1. Decisions on G-R13a (the spec restatement) and G-R13b (the fourth law); the `srvHdlShot` post (ledger, edit, scan).
+2. `CrashCoreLaws.lean` with (H2) (and (H3), if that law stays a hypothesis); the core statements; the assembly
+   `bootstrapCrashContractK_of_core` (small, provable at once).
+3. The split/put-back lemma for `bootBackendRowsRX`'s frame; the lent `Open`, `ReadAll` and `Repair` (the
+   `walRowAt_auNc` pattern).
+4. A lent `openWALFromSnapshot`/`bootstrapWALFromSnapshot` core over (H1) and (H2).
+5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
+6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
+
+**START HERE (2026-12-06, session b4r-r19; branch `b4r-r19/2026-12-06`, on `b4r-r18/2026-12-06` `6a42801f7f` with
+`origin/lean` merged). R13's step 4 DONE: both lent forms proved, statements exactly R18's.**
+- **Done:** `RestartWalBootLent.lean`: `openWALFromSnapshot.wp_filesLent` (the plain loop with `Wt ⟨.files false, b⟩` for
+  `Hdisk`; the lent `Open`/`ReadAll`/`Repair` at `srvRowsT_unl0` (`srvRowsT_unl … false b`, its fact at `B.Hs`); the lent
+  `RecordSnapshotDrop` at `srvRowsT_drop`/`srvRowsP_drop`, `pd = walPendDrop B.Hs` by `walPendDrop_srvHist`; then
+  `wp_notCrashed_acc` and `walHandleStepLent` before `unmarshalWALMetadata`, the bounds at `|walRestartHist B.Hs|` by the
+  new pure `walRestartHist_length_some`/`walRestartHist_none` with `walSrvHist_length`) and
+  `bootstrapWALFromSnapshot.wp_filesLent` (the plain proof over it; the read's equations by `walReopenRead_eq`; the
+  plain file's three private `hsOpt` helpers copied, private). One presentation choice: the bootstrap form takes the open's
+  callee hypotheses and `hStep` in place of a `hOpen` (no Prop for the lent open triple exists); the ledger entry is
+  amended. Folded in (#50 7460914758, etcd-grove-03's check against `walOpenWS_alloc`): the law's post, and so
+  `walHandleStepLent`'s and both lent forms', give back the half call permission `osCallPerm (callKey a.R a.r) ½` beside
+  the path share (`walAreaHeld` needs it); ledger amended. No axiom, `sorry`, opaque, premise, row shape or `Link`
+  variable.
+- **Next:** R13's step 5 (G-R13a's restatement, `bootstrapBackend`/`recoverSnapshot` re-proved, the lent
+  `ValidSnapshotEntries`), then step 6 (`wp_proofRestartBranchK`, `wp_proofRestartRecoverK`, which call
+  `bootstrapWALFromSnapshot.wp_filesLent`).
+
+**START HERE (2026-12-06, session b4r-r18; branch `b4r-r18/2026-12-06`, on `b4r-r17/2026-12-06` `240c8ad231` with
+`b4r-r16/2026-12-06` merged). R13's step 4, PARTIAL: the design ("R18" above, ledger entry), the law and the handle
+step are in; the two lent forms are not written yet (budget).**
+- **Done:** `CrashCoreLaws.lean` (`bootstrap.walHandleStepK.law`, R13's (H2)); `RestartWalBootLent.lean`:
+  `walHandleStepLent` (`.files true → .handle` on the lent rows: open `srvFilesLent`, `srvWalRow_filesHandle`, the law,
+  `srvHdl_shoot`, close), `srvRowsP_handle`, `rowPh_filesTrue_handle`. Full VM build exit 0.
+- **Next:** `openWALFromSnapshot.wp_filesLent` in `RestartWalBootLent.lean`, statement as in "R18": copy the plain proof
+  (`openWALFromSnapshot.lean:75-442`) with the loop invariant's `Hdisk`/`%hf0` (`:179`) replaced by `Wt ⟨.files false, b⟩`;
+  the `au_own`/`au_ownPorPfix`/`au_ownP` + `hOpen`/`hReadAll`/`hRepair`/`hDrop` calls (`:193`, `:237`, `:319`, `:369`)
+  replaced by `wal.Open.wp_filesLent`/`wal.WAL.ReadAll.wp_filesLent`/`wal.Repair.wp_filesLent` at `srvRowsT_unl id B KT KB
+  false b` and `wal.WAL.RecordSnapshotDrop.wp_filesLent` at `srvRowsT_drop`/`srvRowsP_drop`; then, before `unmarshalWALMetadata`
+  or the return, `iapply wp_notCrashed_acc _ _ rfl` and `walHandleStepLent` (the synced/length bounds at
+  `|walRestartHist B.Hs|` from the drop's `d.H.length + 1`, or `ReadAll`'s `d.H.length` when `walPendDrop B.Hs = none`:
+  a small pure lemma on `walRestartHist`'s length). Then `bootstrapWALFromSnapshot.wp_filesLent`: the plain proof with
+  `hOpen` the lent form (`walReopened_read`'s fact from the post's `⌜∃ d, Pf d ∧ walReadAllOk …⌝`, `walReopenRead_eq`).
+
+**START HERE (2026-12-06, session b4r-r17; branch `b4r-r17/2026-12-06`, off `origin/lean` `9a3605b846` (with
+etcd-grove-03's `b4r-prefix`)). R15/R15b/R15c's `CrashContractK.lean` (from `b4r-r15/2026-12-06` `60ade5b8f1`) and
+R13a's `RestartWalDropLent.lean` (from `b4r-r13a-wip/2026-12-06` `062fdb9f2f`) are on `lean`'s line without
+`b4r-wire`'s red `dist/crash/MemberCrashBoot.lean`; their ledger entries appended. Built unchanged over the prefix (no
+name adaptations). Full VM build exit 0; tcb 313/0/63, axiom-tok, mode 481, tier 191, bounds 380; fresh reach scan
+(10268 roots, `nomention` `bootstrapCrashContractK srvRevLaw srvLogFactsLaw srvHdlShot walRowDrop srvRowsT_drop
+wal.WAL.RecordSnapshotDrop.wp_filesLent`): no axiom mentions any.**
+- **Next:** the R13 order of work (lent `Open`/`ReadAll`/`Repair`, the cores) on this base; `MemberCrashBoot` stays
+  etcd-grove-03's.
+
+**START HERE (2026-12-06, session b4r-r13; branch `b4r-r13/2026-12-06`, on `b4r-wire/2026-12-06` `4b5418f60f`, with
+`origin/lean` and `b4r-r12/2026-12-06` merged). Design only (section "R13: crash-mode cores" above). STOPPED at two
+findings. G-R13a: `ValidSnapshotEntries`, called inside `bootstrapBackend`, cannot read the lent rows, because
+`specRestartAtM` passes the files as an owned `Fw` and its torn arm returns an owned `walFilesTorn`. G-R13b: the target
+has no law for the torn revival. No Lean file changed.**
+- **Next:** decisions on G-R13a and G-R13b; then the order of work in "R13".
+
+**START HERE (2026-12-06, session b4r-r12; branch `b4r-r12/2026-12-06`, on `b4r-r11-wip/2026-12-06` `6bc04bbe3c` with
+`origin/lean` `d1e520954a` merged). R11's finding (2) fixed by option (b): `WAL.ReadAll.spec`'s update raises `unl`
+itself (ledger 2026-12-06 "`WAL.ReadAll.spec`: the update raises `unl` itself", coordinator-E's (S2), #50 7457181938).**
+- **The spec** (`Spec/.../storage/wal/WAL__ReadAll.lean`): the AU's premise is `⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨
+  walTornI)` (the conjunct `walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl` gone), and its post state is `{ d with unl :=
+  max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }`, `Q d` of the state read (as `Open`'s). Stronger: a lent `ReadAll`
+  at the `.files false` row needs no fact on `unl`. The raise is `Open`'s legitimate update (`walInvBody_unl`: no part
+  of `walInv` reads `unl`, which only grows).
+- **Proofs:** `walInv_readCommitReg` (`ReadAllRegCommit.lean`) raises `unl` before the registration (new parameter
+  `pf`; `hPre` bounds the range by `pf dc`; its post's `walDurLe` is at the raised client state);
+  `WAL__ReadAll.lean` passes `pf` (`readAll_success1` takes the H/cut/metadata equalities); `openWALFromSnapshot`
+  (plain) passes the raise at `d1`, which `Open`'s already raised (`au_ownPorPfix`, new in `OpenWalDefs.lean`);
+  WalTester's `restartRead` likewise (`tInv_readAu` takes an update `f` fixing the state; `walOpenRaise_self`).
+  `ReadAllPos`/`OpenAtPin`/`LockRange` did not need a change (they never read the AU's premise).
+- **Reach scan** (fresh, 10267 roots; scratch collection `roots .`, `axioms ^$`, `nomention` of `wal.WAL.ReadAll.spec`,
+  `walDiskAtI`, `walOpenPos`, `walCommitMono`, `walNewestPair`, `walValidSnaps`, `walTornI`, `walOpeningF`, `walPendDrop`,
+  `walReadAllOk`, `walOpenWFD`): no axiom mentions `WAL.ReadAll.spec` or any name this change touched. The 8 pairs are
+  unchanged controls: `walDiskAtI` in `bootstrap.wp_proofOne`/`Restart`/`Unserved`/`_dist` and `etcd_dist.Serve_dist.wp_proof`,
+  `walCommitMono` in `bootstrap.wp_proofRestart`/`_dist` and `Serve_dist.wp_proof`.
+- **Task B (lent `RecordSnapshotDrop`, `.files false → .files true`) not started.** Per coordinator-E: do NOT copy
+  `walFilesFactsC_restartHist` into etcdserver (etcd-grove-03 moves it into `InvCrashImage.lean` on `b4r-wire`, same
+  name and statement); write the lent form with that lemma's statement as a hypothesis, or after it lands. Also
+  needed: `walPendDrop (I.map (walOpMapE f)) = walPendDrop I` (`walNeedsDrop`, `walLastHS` read no entries;
+  `walLastHS_map` exists), so the handle's `pd` is `walPendDrop Hs` at the row's `walSrvHist d.H = Hs`; the lens:
+  `srvWalRowT (.files false)` gives `d` with its facts, and back at `.files true` from `{ d with H := d.H ++
+  walDropOps (walPendDrop Hs) }` (`walNamed`, `walSyncedLb … |Hs|`, `walCrashTok` carried), the commit through
+  `srvFilesLent`'s close at the higher phase (`walRowAt_auNc`'s pattern).
+
+**Earlier START HERE (2026-12-06, session b4r-r11; branch `b4r-r11-wip/2026-12-06`, on `b4r-r9/2026-12-06` `23ab7b6354` with
+`origin/lean` `4e41adae0a` merged). STOPPED: the `.files → .handle` step and the lent `ReadAll` both hit a hard stop. No
+Lean file changed.**
+- **The path** (`Code/…/etcdserver/chunk0.lean`): `bootstrap`'s haveWAL branch calls `bootstrapWALFromSnapshot(cfg, be)`
+  (`:2754`), which calls `openWALFromSnapshot(cfg, be.snapshot)` (`:3281`): a loop of `wal.Open(lg, WALDir, &walsnap)`
+  (`:3302`) and `w.ReadAll()` (`:3313`), on a `ReadAll` error `Close`, `errors.Is(err, io.ErrUnexpectedEOF)`, `Repair`
+  and again; then `w.RecordSnapshotDrop()` (`:3384`) and `unmarshalWALMetadata`. `bootstrappedWAL.catchUpWithBackend`
+  (`:2941`) calls `openWALFromSnapshot` a second time (`:3019`): the lent forms are needed there too.
+- **(1) `.handle` is not `wal.Open`'s step.** `Open`'s update only raises `unl` (`{d with unl := max d.unl (walOpenPos
+  …)}`) and gives `walOpeningF`; there is no `WalH` yet. The row's own text puts `.handle` after `openWALFromSnapshot`
+  (its history is `walRestartHist B.Hs`, after `RecordSnapshotDrop`, which is `.files true`). So the `.files true →
+  .handle` step is the lent form of `wal.Reopen.specSrv.law` (`WalReopenLaw.lean`). That law is not discharged (a
+  `Link` variable): `walOpenWS_alloc` needs `walHdl`, i.e. `walOpenWFR … walFreshRoom`, the handle's room, and no spec
+  of `ReadAll` or `RecordSnapshotDrop` gives it. The row's `h.γ` (`WalShN`) is made by that allocation, so the row's `h`
+  cannot be fixed before it. The plain law's post (`wal.restartOk`, `∃ h`) does not give `h.toWalA = a ∧ h.γ.inc = iw`
+  either, so the lent step cannot be derived from it. **Decision needed:** a lent law (a new law hypothesis, beside
+  `h_walReopenSrv`), or the WAL layer-1 room work (`walInv` with a per-file size bound) first.
+- **(2) The lent `ReadAll` needs a row change or a WAL spec change.** `WAL.ReadAll.spec`'s update requires
+  `walOpenPos (d.H.map toM) s.1 ≤ d.unl` at its commit. `Open`'s earlier update makes it true, but the rows are closed
+  in between. The `.files false` row (`walFilesK`) holds `∃ d` with no fact on `d.unl`, and a crash leaves `unl := min
+  d.unl |H|`, so `unl` is arbitrary. `walOpeningF` is sealed and gives no tie to `unl`. Two fixes:
+  - (a) a row fact `walOpenPos … ≤ d.unl` after `Open`, which needs a phase (a change to `srvWalRowT`/`WalPh`);
+  - (b) `ReadAll`'s update raising `unl` itself in place of the premise. This means re-proving it in the WAL package
+    (`ReadAllPos`, `OpenAtPin`, `LockRange` use the bound) and changing the plain `openWALFromSnapshot` proof.
+
+  `ReadAll`'s other premise, the newest pair `s` or `walTornI`, is not in the row either. Code can hold it, as a pure
+  fact of `Hs` plus the persistent `walTornI`, from a lent `recoverSnapshot`/`ValidSnapshotEntries`, which does not
+  exist yet.
+- **`RecordSnapshotDrop`** fits `.files false → .files true`. Its lens updates `d.H ++ walDropOps pd`; c2 is
+  `walFilesFactsC_restartHist`, in dist/crash's `CrashImageK.lean`, and etcdserver would need its own copy; it also needs
+  `walPendDrop` invariant under `walOpMapE walEntUnwrap`. Its pre phase depends on (2), so it is not written.
+- **Next:** etcd-grove-03's decision on (2) (row shape) and coordinator-E's on (1) (a lent reopen law, or the room
+  first). Then lent `Open` (`unl` raised, phase per (2)), `ReadAll`, `RecordSnapshotDrop` (the `walRowAt_auNc` pattern
+  with an updating lens), and a lent `openWALFromSnapshot` (its loop's `Close`/`Repair` arms too: `Repair`'s update
+  commits the state unchanged).
+
+**START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+**Earlier START HERE (2026-12-06, session b4r-r10; branch `b4r-r10/2026-12-06`, on `b4r-r8-wip/2026-12-06` `3367511329` with
+`origin/lean` merged).**
+- **Done, ledger first** (2026-12-06 "`bootOkRK`'s `Hwal` at the open's mode tag, tied to a passed WAL handle;
+  `bootstrapCrashContractK`"): (W) coordinator-E #50 7456282612, (H) and (L) etcd-grove-03 #50 7456297652.
+  - **`bootOkRK`'s `Hwal` at the tag (W)+(H)** (`InvRestart.lean`): new last parameter `(hw : Option (WalH GF) := none)`;
+    `none => wal.restartOk …` (unchanged), `some _ => ∃ h, ⌜hw = none ∨ hw = some h⌝ ∗ wal.restartOkL cfg id cid bw.w' h σ
+    Hs ∗ (∃ qp, walAreaHeld h.toWalA qp)`. `bootOkR_eq` stays `rfl`; its only unfolding user (`BootRestartR.lean`) builds
+    unchanged. Needs the fresh non-author review (as B1's) before landing.
+  - **`bootstrapCrashContractK`** (new defs module `CrashContractK.lean`), not in place: the restated `.kept`/`.recover`
+    cannot be proved yet (crash-mode cores, R9's lent WAL callees), so `bootstrapCrashContract` keeps its proof path and
+    users; no `sorry`. Generic in `Nk Wt B KT KP KB hKB IC0 gic0` (+ `IC1 gic1 Kp` in `.recover`); pre `srvFilesLent …`,
+    `Wt ⟨.files false, .settled⟩`, `walFilesH B.a`, the area's share, code's `nameAtFQJ … srvRowShare B.i0 B.J`,
+    `bootIcLaw … (srvBootMd0 …)`, `srvTermPos`, the laws `srvOpen0Law` (both), `srvStopLaw`, `srvRecLaw` (at the WAL
+    snapshot's pair) in `.recover`; post `∃ h, bootOkRK … (some B.i0) (hw := some h) ∗ ⌜tie⌝ ∗ Wt ⟨.handle, .open0⟩` /
+    `∃ is h, … (some is) … ∗ Wt ⟨.handle, .open1 j⟩`.
+- **Gates:** full VM build exit 0 (1803s); `tcb-report --check`, `axiom-tok-check --check`, `mode-check --check`, tier,
+  bounds: all 0 (no axiom, `sorry` or opaque added).
+- **Reach** (scratch collection, `roots .`, `axioms ^$`, 10259 roots; `nomention` `bootOkRK`, `bootOkR`, `wal.restartOkL`,
+  `bootstrapCrashContract`, `bootstrapCrashContractK`, `srvFilesLent`, `bootIcLaw`): 3 pairs, one axiom:
+  `bootstrap.wp_proofRestart` × `bootOkRK`, `bootOkR`, `wal.restartOkL`, all `+` (its posts, through `bootOkR :=
+  bootOkRK … none`). `wal.restartOkL` is new: it is in the `some` arm's text, which is dead at `none` (iota), as B1's
+  `bPathQ`/`nameAtFQJ`; no axiom is instantiated at `some _`. Nothing reaches the contracts, `srvFilesLent` or
+  `bootIcLaw`.
+- **Next:** the review of (W)+(H); the revival's take in crash mode (open, ledger); R9's lent WAL callees; crash-mode
+  cores; then prove `bootstrapCrashContractK` and switch `bootContract`'s `.crashed` arm to it.
+**Earlier START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+merged). Green.**
+- **Fixed** the two errors below as proposed (proof-internal); nothing else followed.
+- **Gates (on `0a88293493`):** full VM build 74451 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; `mode-check --check` 0 (480); tier ok (191); bounds ok (380). Reach
+  scan (scratch collection, all 10259 roots, no `--reuse`): `nomention` `IsDirWriteable.specWal`, `walRowAt`,
+  `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`,
+  `bootstrapWalDirWriteable.spec`: no axiom mentions any.
+
+**Earlier START HERE (2026-12-06, session b4r-r9; branch `b4r-r9-wip/2026-12-06`, on `b4r-r8-wip/2026-12-06` with `origin/lean`
+`2009af5af1` merged). WIP: NOT green; stopped at the context budget.**
+- **What is written** (ledger 2026-12-06 "`fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update"):
+  `IsDirWriteable.specWal` restated in place with `wal.Exist.spec`'s crash-aware update (COMM `notCrashed ∗ ⌜o ≠ none⌝ ∗
+  Q o`, post `∃ o, Q o`), `wp_proofWal` re-proved over `walInv_existStartNc` (**builds**); `walDiskAtI_auNc` and
+  `bootstrapWalDirWriteable.wp_proof` through it; in `RestartWalProbeLent.lean`: `walRowAt` gives `¬ walBlank`,
+  `walRowAt_auNc`, `walHist_ne_nil_of_not_blank`, `wal.Exist.wp_filesLent` over the lemma, new `wal.Unsaved.wp_filesLent`
+  and `bootstrapWalDirWriteable.wp_filesLent`. `RecordSnapshotDrop` runs after `Open` (a method of the open WAL in
+  `openWALFromSnapshot`): no lent form before `Open`.
+- **First errors (VM module build, log in the job dir `tmp/b4r-r9/b1.log`):**
+  (1) `bootstrapWalDirWriteable.lean:50`, `walDiskAtI_auNc`'s abort branch: the AU's private part is `walDiskAtI ∗
+  notCrashed` (both were in context at `iauintro`): `iframe Hnc; iunfold WalFs.walDiskAtI; iexact Hd`.
+  (2) `RestartWalProbeLent.lean:99`, `walHist_ne_nil_of_not_blank`: the binder is `{H : List (WalOpG WalEnt)}` (the
+  `d.H` type), not `WalHist`. Then the rest of `RestartWalProbeLent.lean` is unchecked.
+- **Steps left:** fix (1), (2); build the three modules (`…storage.wal.IsDirWriteableWal`,
+  `…etcdserver.RestartWalProbeLent`, `…etcdserver.bootstrapWalDirWriteable`), then the full build; gates (tcb `--check`,
+  axiom-tok `--check`, `etc/mode-check.py --check`, tier, bounds); the reach scan (`nomention` of
+  `IsDirWriteable.specWal`, `walRowAt`, `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`,
+  `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`); STATUS; push `b4r-r9/2026-12-06`.
+
+**START HERE (2026-12-06, session b4r-r8; branch `b4r-r8-wip/2026-12-06`, on `b4r-r7/2026-12-06` `0b8bb7d659` with
+`origin/lean` `2009af5af1` merged, clean). STOPPED at task 1: nothing applied.**
+- **What was done:** etcd-grove-03's target (#50 7453997344) was written out as text, with its before/after:
+  `bootstrapCrashContract.kept`/`.recover` with the rows `srvFilesLent Nk Wt (srvRowsT id B KT KB) (srvRowsP dd B KP KB)` and
+  `Wt ⟨.files false, .settled⟩`, plus `walFilesH B.a`, code's `nameAtFQJ … srvRowShare B.i0 B.J`, `bootIcLaw` and `srvTermPos`.
+  The posts are `bootOkRK … (some B.i0) ∗ Wt ⟨.handle, .open0⟩` and `∃ is, bootOkRK … (some is) ∗ Wt ⟨.handle, .open1 j⟩`.
+  The text is in the worker's job dir, `tmp/b4r-r8/contract.md`, and was relayed in the session report. The reach scan
+  (scratch collection, `roots .`, no `--reuse`) is in the report.
+- **Why it stopped (three points, each needing a decision):**
+  - (1) **`bootOkRK`'s `Hwal` must move to the tag**, as B1's `Hpath` did: `none => wal.restartOk …`,
+    `some _ => ∃ h, wal.restartOkL … h … ∗ (∃ qp, walAreaHeld h.toWalA qp)`. After a crash-mode `bootstrap`, the WAL row
+    is at `.handle`, holding `walHistH h …`, so code cannot hold the whole `wal.restartOk`. `bootstrap.wp_proofRestart`
+    reaches the body through `bootOkR` (the meaning at `none` is unchanged by iota-reduction): coordinator-E's call, as B1.
+    Also open: whether the `some` arm ties `h` to the rows' handle (`h.toWalA = B.a …`).
+  - (2) **Layering.** The contract (etcdserver) cannot name dist/crash's `srvKBWF`/`srvICF`/`bkImgAny`, which
+    `srvOpen0Lent`/`srvRecLawK` are stated at. Proposed: the contract is generic in `KT KP KB IC0 gic0` and takes the kept
+    open's `newFileM`, the stop law and the recovery law as premises, as `specRestartAtM` does; the dist/crash caller
+    discharges them. The alternative is to move the payload and the lemmas down into etcdserver.
+  - (3) **The lent WAL callees do not exist:** `wal.Unsaved`, the directory probe, `openWALFromSnapshot`/`wal.Open` (the
+    `.files → .handle` step), `ReadAll` and `RecordSnapshotDrop`. Only `wal.Exist.wp_filesLent` exists. The crash-mode
+    cores (`bootstrap.specRestartBranchAt`/`RecoverAt` over `specRestartAtM` and the lent WAL) are several sessions' work.
+- **Next:** coordinator-E's decision on (1), and 03's on (2) and the `h` tie. Then the ledger entry (drafted in
+  `contract.md` §3), the contract text, the lent WAL specs (3), and the crash-mode cores.
+
+**START HERE (2026-12-06, session b4r-r7; branch `b4r-r7/2026-12-06`, on `b4r-r6/2026-12-06` `0df3102422`).**
+- **Gates (on `134148dd17`):** full VM build 74287 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; tier ok (191), bounds ok (380). Reach scan (scratch collection,
+  roots `.`, no `--reuse`): `nomention` `bootstrapBackend.specRestartAtM`, `bkRecParts`, `isStopChansM_tagIno`,
+  `srvOpen1Qc`, `srvOpen1Lent`, `srvRecLent`, `srvRsbRecPreK`, `srvRecBundleK`, `srvRecLawK`: no axiom mentions any.
+  `etc/mode-check.py --check` fails only on R6's inherited twins `recoverSnapshot.specM`/`wp_proofM` (483 vs 481),
+  which the fix on `b4r-r6/2026-12-06` removes; this branch adds none.
+- **Done (gap 1): `specRestartAtM`'s recovery laws take `tagIno γo.db md0.tagOf -∗`** (ledger 2026-12-06
+  "`bootstrapBackend.specRestartAtM`'s recovery laws take the old backend's inode tag"; adopted by the worker, no
+  axiom reaches the spec): the `□` law and the take's wand, after `Kp -∗`. `True` at `.plain`, so
+  `specRestartAt_of_M` only gains a `-` in its two law intros. `wp_proofRestartAtM` passes it from the open's `HnSC`
+  through `isStopChansM_tagIno` (in `Proof/…/etcdserver/bootstrapBackend.lean`, by unfolding).
+- **Done (gap 2): (P1)'s treatment for `srvOpen1Lent`** (lemma statements only): its `Qc` is `srvOpen1Qc Wt B w j dst`
+  (`KBStep.lean`) = `Wt ⟨w, .open1 j⟩ ∗ ∃ i D, srvSnapShot B.γs i D ∗ onFs (nameAtFQJ dst srvRowShare i B.J)`: code
+  keeps half of the directory's side through the open (as `srvOpen0Lent`), and the commit hands back code's half of
+  the claim. The inode and data are under `∃` because `rsbRecPreM`'s `Qc` and `specRestartAtM`'s `QcJ j` are fixed
+  before the call learns them; the shot names the inode, so a caller holding the shot at the recovered tag's `is`
+  (the rows' `.open1` persistent part holds `srvSnapShot B.γs is Ds` with the open's record) gets `i = is`
+  (`srvSnapShot_agree`) and with the tag's `boltIno γB.db is` the `bPathQ` of `bootOkRK`'s `Hpath`. `srvRecLent`,
+  `srvRsbRecPreK`, `srvRecBundleK` restated over it, re-proved.
+- **Done (task 3, part): `crashK.srvRecLawK`** (`RecPreK.lean`, now importing `bootstrapBackendRestartAt`): the
+  crash-mode instance of `specRestartAtM`'s recovery law at `md0 := .crash B.i0 (srvKBWF … B.γr B.Dn) IC0 gic0 B.γt`,
+  `Qs := Wt ⟨w, .stopped⟩ ∗ onFs (nameAtFQJ path srvRowShare B.i0 B.J)`, `Kp := token B.γt1`: from `srvFilesLent`,
+  `□ bkImgAny γ B.ρo Dj`, the saved `srvICF … B.γr1 B.Dn` at `gic`, the tag and the stopped open's output, to
+  `bkRecParts cfg j Dj γo (some B.i0) srvRowShare (some srvRowShare) (srvRecMode γ B gic) (srvOpen1Qc …) (fun is =>
+  Wt ⟨w, .renamed j⟩ ∗ srvSnapShot B.γs is Dj)`, given `metaIdxOf B.Dn < metaIdxOf Dj = j` (pure). The `□` law is
+  its instance at `(σ.base.index', Ds)` (index facts from `metaIs D m0`, `metaIs Ds ms`); the take's law is its
+  instance at the take's `(j, Dj)`, given the take also yields `□ bkImgAny γ B.ρo Dj` (the caller's take, gap 3).
+  Not yet done: the
+  whole `specRestartAtM` instantiation (the file input `Fx` with `srvOpen0Lent`, the stop law by `srvStopLent`, the
+  `bootIcLaw`s, the take), shaped to the target below.
+- **Next (gap 3, target from etcd-grove-03, #50 7453997344; coordinator):** not a new contract:
+  `bootstrapCrashContract`'s `.kept`/`.recover`, generalized in place. Pre: `srvFilesLent Nk` (rows at `B`) with the
+  rows' witness half `Wt ⟨.files false, .settled⟩`; code's `nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J`;
+  `bootIcLaw`; `srvTermPos`. Post: `bootOkRK … (some is)`, the witness at `.open0`, or at `.open1 j` on `.recover`.
+  The plain instance: `bootOkR` stays `rfl`-equal, for `wp_proofRestart`. The rows: 03 forms them in
+  `srvKeepRestart_alloc` after their M3, so the contract takes them as a premise. (Another session is generalizing
+  `bootstrapCrashContract*`; hands off until then.) Also: R6's `recoverSnapshot.specM`/`wp_proofM` failed the land
+  queue's mode ratchet (`etc/mode-check.py`); the fix (renaming the M forms over the old names) is on
+  `b4r-r6/2026-12-06` by another session: merge it when it moves.
+
+**Earlier START HERE (2026-12-06, session b4r-r6; branch `b4r-r6/2026-12-06`, on `b4r-r5/2026-12-06` `0bdd7616d8`; merged `lean`
 at `539aa9d7ae` (b4r-r5, imgrow7's B3, one-spec-m0), clean).**
 - **Gates (on the merge):** full VM build 74287 jobs exit 0; `tcb-report --check` 0; `axiom-tok-check --check` 0; tier ok
   (191), bounds ok (380). Reach scan (scratch collection, all 10221 roots, no `--reuse`): `nomention`
