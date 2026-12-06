@@ -591,3 +591,61 @@ lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durP
     `crashRest_region'`). The `£ 1` per crash comes from the machine's crash resources, as dist's `KeepB`.
     The rest of the new tree (other directories' claims, the other roots' call permissions,
     `osAboveInv`) is dropped: the server is the machine's only file user.
+
+## W3b–e texts (2026-12-06, helper H13: spec texts, no Go proofs)
+
+Spec texts `Spec/.../etcdapi/{forEach,unsafeRange,upToKey,hashRead,fileWriter__Write,server__snapshot,server__runOp,
+rollback,end_,server__oneShot,server__view,server__shared,answer,server__serve,server__serveSession}.lean` (`end`'s
+file is `end_.lean`, its spec `«end».spec`, as `meta_.lean`), over a new defs module `SrvDefs.lean`: `opFits`, `srvSnap`
+(the directory and `s.snapMu`, whose resource `snapRes` is the claim on `snap`), `srvGenCtx` (generation `g`'s
+invariants and the open database's facts the laws take: `γ.ns = dbN`, `boltSyncs`, `boltIno`), `srvShare` (a reader's
+share of `s`: `s.db` at `q`, `isBolt`, `srvCell` at `q / 2`), `srvMuR`/`srvMu` (`s.mu`'s guard and its reader pool at
+level 0), `convS` (the server's end of a conversation), `acceptedS`. `server.defrag`, `defragdb`, `syncDir`: no text
+(the reviewer asked for defrag's exact text first); what it needs is listed below. What differs from §E/§F, and why:
+
+- **runOp** takes `opFits` beside `opOk`, and `(w = false → T = TxView.ro T.cur)` (`snapshot`'s `Tx.WriteTo` needs a
+  `ro` view); its post keeps a read-only view unchanged. `levelTok 2` is lent for a snapshot's database (B10).
+- **forEach/unsafeRange/upToKey** are over a bucket's data `m` (`boltBkt`, or a cursor `boltCur … (bktEnts m) pos` at
+  any position); `upToKey` is stated at `last = op.Key'` so that its post is the model's `upToA m op`.
+- **fileWriter.Write** forwards: whatever triple `(*os.File).Write` has on the field, `Write` has (stronger than one
+  writer contract; `snapshot`'s proof builds `io.writerOk` from it and `os.File.writerStream`).
+- **rollback/end** take the reader slot's level as a parameter `l` (B10: it becomes `γ.lvl`; until `BoltName.lvl` exists
+  the texts claim too much and are unprovable, as the reviewer's B10 shape asks). `end` bundles the commit LP and the
+  raise (its callers, `oneShot` and `serveSession`, both need the durable commit): with `commit` it takes the cell, `lpC`,
+  `askedCommit tok t` and `T.cur = (runTxnA T.base t).1`, and gives `code ∈ {OK, Err}`, on `OK` a durable commit event.
+- **oneShot/view/shared** take `srvShare` (the note's `srvConn`), `threadTokFrom 1` (B10: `db` at 1, a snapshot at 2), the
+  tokens (`lpR`, `lpC` for `oneShot`, `∃ τc, tokCall tok τc`) and give `resultsOwn` with `txnGood → knownEv` (`ansFor`'s
+  first row). `serveSession` takes the conversation after its `Begin` was answered (`convS c k [begin w] [code OK]`,
+  `baseIs k B`, the transaction at `wr B`/`ro B`, `valsNE B`), `threadTokFrom 2` and a writable session's `levelTok 1`
+  and `lpC`; gives `threadTokFrom 1`. `serve` takes `srvMu`, `srvSnap`, `etcdapiAddr a`, `acceptedS c a`, `threadTok`.
+- **B3** (`Tx.Cursor.spec`, drafted at `f5d387f0c2`): only `hashRead`'s proof needs it.
+
+**Open questions (found writing the texts; no Go bug, no reachable server panic):**
+1. **`Commit`'s error arm loses the reader's cell.** `srvCommit.law` puts the reader's `srvCell` fraction inside the
+   commit update; `Tx.Commit.spec`'s error post may hand the update back, and a commit update cannot be committed by its
+   holder (its commit needs `boltStateV γ 1 S (ν+1)`). Then `serve` cannot give `s.mu` its share back (`RUnlock`).
+   (Reads are fine: a returned read update is committed by the server itself, its commit giving back what it took, with
+   a harmless read event.) Options: bbolt's `Tx.Commit` without its error arm under `FsNoErr` (if every error there is
+   the file system's: an ask to the bbolt lead), or `srvCommit.law` restated so that the cell stays outside the update
+   (a persistent pin of the phase while `s.mu` is read-held).
+2. **The protocol does not carry a read's `tokCall`.** `srvRead.law` and `srvReset.law` take `tokCall tok τc`; a commit
+   request has it inside `askedCommit`, but a read-only request has nothing: neither `reqP` nor `convDeposit` holds it.
+   Ask (W2, `Proto.lean`): `∃ τ, tokCall k.tok τ` in `convDeposit` (persistent; the checker has it from `tokFresh`).
+3. **`valsNE` of the data read.** `runOp` needs `valsNE T.cur`; the read LP (`readPost`) and the reset give `D = stEnd
+   es0` but not `valsNE D`. A law `srvVals.law : srvCtx g sn ∗ logCtx ∗ srvCell sn q (.live c) ∗ evLbG g es ⊢ |NC={⊤}=>
+   srvCell sn q (.live c) ∗ ⌜valsNE (stEnd es)⌝` (true: the live generation's log has `es` as a prefix, `LogWf.vals`).
+4. **`opOk` bounds no length.** A `reqsOk` request may carry a key over `MaxKeySize` (`Put` fails, the server panics)
+   or a created bucket's name over it (`Tx.CreateBucketIfNotExists.spec`'s premise). The checker never sends one (one-
+   letter names, keys of one or two letters, values at most `maxVal`), so this is a gap of the protocol, not a bug: ask
+   W2 to put `opFits` into `opOk` (its generators' specs give it), then `runOp`'s `opFits` premise goes.
+5. **`fileWriter`'s errors** must meet `Tx.WriteTo`'s `http.errStrOk` (§H's question; `os`'s `*PathError`s): to check in
+   `snapshot`'s proof.
+
+**What a `server.defrag` spec needs** (not written): `s.mu` held exclusively (`isRWMutexGuard`'s `P 1`) with the
+exclusive part `srvMuR` lacks today, `boltCloser c.γ` and the claim on `db.tmp` (a `Fractional` guard resource cannot
+hold them as they are: a fractional token keyed to them, or a second lock-guarded part); `srvCtx`'s `lent`/`closed`
+phases and their steps (`DB.Close.specC` lending the half, the rename and `syncDir` making `fileHoldsMDurC` of `D_n`
+under the new name, `Open` back to `opening`/`live` with a fresh `DbCfg`); a reader-slot level for `odb` (1) and
+`tmpdb`'s writer; the bbolt specs of `DB.Sync`, `Tx.Commit`/`Begin(true)` on a `NoSync` database, `Bucket.FillPercent`'s
+store, and `os.Rename` over the claims (`db.tmp` to `db`); post: `code` unconstrained, the phase back at `live c'` with
+the same data, `s.db` the new database. `serve`'s proof waits for it (its `reqDefrag` arm).

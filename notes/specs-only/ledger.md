@@ -20321,3 +20321,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s server functions (W3b–e; #88 workload lead, helper H13; proposed)
+
+- **Spec.** New texts, no existing spec changed, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
+  `forEach`, `unsafeRange`, `upToKey`, `hashRead`, `fileWriter__Write`, `server__snapshot`, `server__runOp`, `rollback`,
+  `end_` (`«end».spec`), `server__oneShot`, `server__view`, `server__shared`, `answer`, `server__serve`,
+  `server__serveSession`. Vocabulary: the new defs module `Proof/.../etcdapi/SrvDefs.lean` (`opFits`, `srvSnap`,
+  `srvGenCtx`, `srvShare`, `srvMuR`, `srvMu`, `convS`, `acceptedS`). No text for `server.defrag`/`defragdb`/`syncDir`.
+  SpecPlan: none.
+- **Defect.** None: no spec existed.
+- **Evidence.** `examples/bbolt/etcdapi/server.go`; `notes/bbolt-etcdapi-proof.md`, §E, §F, "W3a as built", "W3a laws as
+  proved" and "W3b–e texts"; bbolt's `DB.View.spec` (B2), `Tx.Cursor.spec` (B3, drafted), `Tx.Commit.spec` (B8′),
+  `Tx.Rollback.spec`, `Tx.WriteTo.spec`, the bucket and cursor specs.
+- **Change.** Add the 15 texts and the defs module. No axiom, no trusted text. B10 (not landed): the reader slots are
+  `levelTok`s at the server's levels (`db` 1, a snapshot's `sdb` 2, `s.mu`'s pool 0), and `rollback`/`end` take the
+  level as a parameter `l` that becomes `γ.lvl` (unprovable until then). Found on the way (the note's open questions):
+  (1) on `Tx.Commit`'s error arm the reader's cell fraction stays inside the returned commit update, so `serve` cannot
+  `RUnlock` (ask: `Commit` without the error arm under `FsNoErr`, or `srvCommit.law` keeping the cell outside);
+  (2) a read-only request carries no `tokCall`, which `srvRead`/`srvReset` take (ask W2: in `convDeposit`);
+  (3) a law `srvVals.law` for `valsNE` of the data read; (4) `opOk` bounds no length, so `runOp` takes `opFits`
+  (ask W2: into `opOk`; the checker meets it). No Go bug, no reachable server panic.
+- **Decision.** Pending (a reviewer, then coordinator-E).
