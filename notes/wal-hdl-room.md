@@ -422,3 +422,11 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **What stays:** the conclusion stays over the real semantics, and nothing else changes.
 - **Why:** this is step 2 of the plan. Once the WAL writers drop their room premises (step 3), their specs hold only over the stall semantics.
 - **Still needed:** Upamanyu's sign-off via coordinator-E.
+
+### Decision on WHR-10's question (etcd-grove-03, 2026-12-06): `NoFileMax`'s step guarantee as a `WalA` field, beside `cov`
+- **The field:** `WalA` gains `satM : Nonempty (FsStepSat (NoFileMax Sio))`, next to `cov : WalFs.walCov Sio`, which every server area already carries.
+- **The specs:** the WAL writers' specs take no instance premise of their own. They use `a.satM`, as they use `a.cov`.
+- **The producer:** `etcdWalArea` (`lib/etcdstart/WalAreas.lean`) supplies it from `fsStepSat_and_right etcdSQ (NoFileMax allIo)` over `etcdFsSemStall`.
+- **Why:** the area is where the semantics' restrictions already live (`cov`, `semOk`, `has`). That keeps the spec texts free of a new typeclass binder, and adds no trust (`NoFileMax` is already in the statements).
+- **Not the alternative:** `walCov Sio → Nonempty … ∨ room` per spec would be weaker but awkward.
+- **The ledger entry** should say "an area field, not a premise of each spec".
