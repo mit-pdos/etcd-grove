@@ -26,7 +26,7 @@ that moved, so a reference `notes/STATUS.md, "..."` to one of them resolves ther
 record is `notes/decisions.md`; the Rocq development's notes are on branch `main`
 (`git show main:notes/STATUS.md`).
 
-## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; the receipt route FIXED by narrowing, branch `i88-savedb/2026-12-06`; still FALSE through `WriteTo`, F1, fix pending on `i88-savedb-f1`)
+## Soundness bug: `snap.Snapshotter.SaveDBFrom` mints a time receipt for any stream (found 2026-12-06, #88 B10's review; the receipt route FIXED by narrowing, branch `i88-savedb/2026-12-06`; F1, `io.Copy` reading other than through `Read`, FIXED by `http.copyReadsOnly`, branch `i88-savedb-f1`)
 
 **What is false.** `snap.Snapshotter.SaveDBFrom.wp_proof` restores the snapshot directory's new file as
 `fileHoldsMDurS`, which holds `bbolt.boltImageRcpt` (a persistent `⧖ t`, the image's txid `≤ t`), while its pre has no
@@ -47,13 +47,13 @@ receipt (only the pure `∀ t, Φ (r0 ++ t) → boltImage t D`). A crafted `byte
   stream's `Φ` (never a free-standing `∃ T, ⧖ T`); the globality review's five conditions are in the docstrings of
   `SaveDBFrom.spec` and `snapSReq` (`notes/axiom-review/savedbfrom-rcpt.md`, "Fix"). Same axioms (no tcb baseline
   change). The fresh non-author review (`notes/axiom-review/savedbfrom-tform.md`) confirms the receipt fix.
-- **Still false: F1 (found by that review, 2026-12-06; older than both texts).** `io.Copy` (`db.go:47`) calls the
-  source's `WriteTo` when it has one (go1.27.3 `io/io.go:410`), and `http.streamReaderOk` specifies only `Read`: a
-  panicking `WriteTo`, a `(-1, nil)` one (`0 ≤ n` false), or one writing a txid-`2^61` image while `Read` gives `[]`
-  (the minted receipt again) refutes the axiom (`examples/axiomcx/savedbwriteto`, 3 Go tests). etcd's caller is not
-  hit (the server's request bodies have no `WriteTo`). **Fix pending** (coordinator-E #88 7454061123, option (a)):
-  a `WriteTo`-free premise as `http.streamHas` has, on branch `i88-savedb-f1`, the server body's fact proved from
-  the verified `net/http` model where possible.
+- **F1 (found by that review, 2026-12-06; older than both texts), FIXED on `i88-savedb-f1`.** `io.Copy` (`db.go:47`)
+  calls the source's `WriteTo` when it has one (go1.27.3 `io/io.go:410`), and the `*os.File` destination's `ReadFrom`
+  unwraps an `*io.LimitedReader` and splices from a source's `SyscallConn` (`os/zero_copy_linux.go`), while
+  `http.streamReaderOk` specifies only `Read` (`examples/axiomcx/savedbwriteto`, `savedbcopyreads`). Fix
+  (coordinator-E #88 7454061123, 7454361458): `SaveDBFrom`'s pre takes `http.copyReadsOnly rd`, and `http.bodyStream`
+  claims it of the server's body once a byte is read (`examples/axiomcx/srvbodytypes`); reviews
+  `notes/axiom-review/savedbfrom-copyreads.md`. Related, suspect: the client's `streamHas` (`notes/audit.md`).
 
 ## mvcc's image at a commit: `mvccImage_commit.law` and companions (2026-12-05, branch `mvcc-imgcommit/2026-12-05`)
 
