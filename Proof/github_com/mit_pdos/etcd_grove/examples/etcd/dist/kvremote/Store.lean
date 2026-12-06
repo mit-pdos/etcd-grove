@@ -230,6 +230,10 @@ def kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF G
   reads_stay := kvB_reads_stay
   ansOk := kvAns
 
+instance kvRG_timeless (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset)
+    [h : ∀ st, Timeless (sys st)] (st : GSt) : Timeless ((kvRG G sys Eop).sysState st) := by
+  simp only [kvRG]; infer_instance
+
 /-- `txnFam`'s model at the global ghost state (no values: `txnModelG`'s `rep` is `False`). -/
 def txnModelG : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet GSt InM) where
   M := tM (decL [])
