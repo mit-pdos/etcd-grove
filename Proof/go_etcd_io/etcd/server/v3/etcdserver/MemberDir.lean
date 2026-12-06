@@ -93,10 +93,13 @@ def dsStart : DirState → List EntryModel → backend.Data → Prop
   | .fresh _, A', D' => A' = [] ∧ D' = ∅
   | .stopped w, A', D' | .crashed w, A', D' => (A', D') = (w.A, w.D) ∨ (w.A <+: A' ∧ w.A.length < A'.length)
 
-/-- The modes proved so far (scope; widening deletes a case): an image restarts with auth off, without compaction. -/
+/-- The modes proved so far (scope; widening deletes a case): a stop's image restarts with auth off, without
+compaction; a crash image with auth off, the compactor off (`bootContract`'s ties: retention 0), in any compaction
+mode (M3 decision 2: the old crash law's coverage). -/
 def srvModeOk : DirState → Bool → Bool → Prop
   | .fresh _, _, _ => True
-  | _, on, cmp => on = false ∧ cmp = false
+  | .stopped _, on, cmp => on = false ∧ cmp = false
+  | .crashed _, on, _ => on = false
 
 /-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
 keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
@@ -136,8 +139,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   `raft.nodeStartAt … (.boot ctxs)`, M1), `Hsloc`/`Hsdir` (snap's sealed `snap.dirFresh`, M1) and `Hrauth`;
 - `solo, stopped w`: `specR`'s image with its premises `restartNames`, `¬ clusterNoSnap`;
 - `solo, crashed w`: `specC`'s image with its premises `restartNames`, `¬ clusterNoSnap`, `M = ∅`, G7;
-- `gen …, fresh ctxs`: `crashAware_dist.law`'s fresh `Pre` (`wal.bootResK` less its tie) with the rows of
-  `specArmF_distK` it leaves outside (`Hnboot`'s `nodeBoot`, `Hsloc`, `Hrauth`);
+- `gen …, fresh ctxs`: `crashAware_dist.law`'s fresh `Pre` (a first start's leftovers, `wal.bootResLeftK` less its
+  tie: B4 S3's widening, aligned at M3, 2026-12-06; until then the fresh areas, `wal.bootResK`'s rows) with the rows
+  of `specArmF_distK` it leaves outside (`Hnboot`'s `nodeBoot`, `Hsloc`, `Hrauth`);
 - `gen …, crashed w`: the law's crash `Pre` with `specArmC_distK`'s premises `restartNames`, `¬ clusterNoSnap`;
 - `gen …, stopped w`: `False` (no run keeps a stopped image: a graceful stop's image restarts `solo`). -/
 def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (ds : DirState) :
@@ -156,7 +160,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
       iprop(∃ γd : GName, ⌜kr = srvKeyF ρ ∧ γ.snapLoc id = some γd⌝ ∗
-        walAreaFreshK (srvWalDirOf dd) ∗ dataAreaFresh dd ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+        ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
+         (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
+         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
           kr γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
@@ -240,18 +246,19 @@ def cfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (
 
 /-- **`bootstrap`'s contract by the directory's state** (M0 decision 5: until M2, when the proof takes `bootstrap`'s
 specs as callees and the `bootGo` ties move into `cfgOk`): a first start's `bootstrapContractF` at the boot
-contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image `specC`'s graceful contract with
-the deployment's names as `bootstrap.specCrashContract` takes them. -/
+contexts and the frame `R`; a stop's image `bootstrapRestartContract`; a crash image the crash contract `bootstrapCrashContract`
+(M3 decision: a crashed directory restarts under it, not the graceful one) with the deployment's names as `bootstrap.specCrashContract` takes them. -/
 def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ds : DirState) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   match ds with
   | .fresh ctxs => bootstrapContractF R cfg U γ id ctxs N dir
   | .stopped _ => bootstrapRestartContract cfg U γ id N dir
-  | .crashed _ => iprop(bootstrapRestartContract cfg U γ id N dir ∗
+  | .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
-        (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝)
+        (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) ∧
+        cfg.AutoCompactionRetention' = W64 0⌝)
 
 /-! The request-id machinery (§2.3) is etcdserver's sealed `srvReqIds ρ E₀ id` (M1, `InvReqIds.lean`, over idutil's
 `idutil.idMember`). -/

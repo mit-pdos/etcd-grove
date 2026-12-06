@@ -23,3 +23,46 @@ etcdapi_hashState: etcdapi_hashString
 etcdapi_apply: etcdapi_writes etcdapi_dump etcdapi_copyState etcdapi_copyBucket etcdapi_rangeOf etcdapi_upTo etcdapi_pairs
 etcdapi_runTxn: etcdapi_apply
 etcdapi_modelFrom: etcdapi_runTxn etcdapi_sameResults etcdapi_sameState etcdapi_hashState
+# the wire (examples/bbolt/etcdapi/wire.go, notes/bbolt-etcdapi-proof.md W2)
+etcdapi_enc__u64:
+etcdapi_enc__byte1:
+etcdapi_enc__bool1: etcdapi_enc__byte1
+etcdapi_enc__str: etcdapi_enc__u64
+etcdapi_enc__op: etcdapi_enc__byte1 etcdapi_enc__str etcdapi_enc__u64
+etcdapi_enc__pairs: etcdapi_enc__u64 etcdapi_enc__str
+etcdapi_enc__result: etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__str etcdapi_enc__pairs etcdapi_enc__u64
+etcdapi_dec__u64:
+etcdapi_dec__byte1:
+etcdapi_dec__bool1: etcdapi_dec__byte1
+etcdapi_dec__str: etcdapi_dec__u64
+etcdapi_dec__op: etcdapi_dec__byte1 etcdapi_dec__str etcdapi_dec__u64
+etcdapi_dec__pairs: etcdapi_dec__u64 etcdapi_dec__str
+etcdapi_dec__result: etcdapi_dec__byte1 etcdapi_dec__bool1 etcdapi_dec__str etcdapi_dec__pairs etcdapi_dec__u64
+etcdapi_dec__ops: etcdapi_dec__u64 etcdapi_dec__op
+etcdapi_readFull: =net.Conn.Read.wp_proof
+etcdapi_send: etcdapi_enc__u64 =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetWriteDeadline.wp_proof =_root_.Perennial.net.Conn.Write.wp_proof
+etcdapi_recv: =_root_.Perennial.time.wp_Now =_root_.Perennial.time.Time.wp_Add =_root_.Perennial.net.Conn.SetReadDeadline.wp_proof etcdapi_readFull etcdapi_dec__u64
+# the deployment check (etcdapi.go)
+etcdapi_WellFormed: =_root_.Perennial.EtcdGrove.scw.wp_AddrOk
+# the generators and failed (check.go)
+etcdapi_failed:
+etcdapi_bucket: =_root_.Perennial.math.rand.wp_Intn
+etcdapi_key: =_root_.Perennial.math.rand.wp_Intn
+etcdapi_randomValue: =_root_.Perennial.math.rand.wp_Intn
+etcdapi_randomOp: =_root_.Perennial.math.rand.wp_Intn etcdapi_bucket etcdapi_key etcdapi_randomValue
+# the conversation (check.go)
+etcdapi_dial: =_root_.Perennial.net.DialTimeout.wp_proof
+etcdapi_history__now: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
+etcdapi_history__add: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
+# the requests (check.go; the callees of those not proved yet are provisional)
+etcdapi_roundTrip: etcdapi_send etcdapi_recv
+etcdapi_oneShot: etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_failed etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__u64 etcdapi_enc__op etcdapi_dec__byte1 etcdapi_dec__u64 etcdapi_dec__result =_root_.Perennial.net.Conn.Close.wp_proof
+etcdapi_randomOneShot: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOp etcdapi_oneShot
+etcdapi_session: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_randomOp etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__op etcdapi_dec__byte1 etcdapi_dec__result =_root_.Perennial.net.Conn.Close.wp_proof
+etcdapi_defrag: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_dec__byte1 =_root_.Perennial.net.Conn.Close.wp_proof
+etcdapi_client: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOneShot etcdapi_session etcdapi_defrag
+etcdapi_audit: etcdapi_oneShot etcdapi_stateOf
+# the checker's machine (check.go; checkRound not proved yet, its callees provisional: Link is
+# generated with --skip-unproved, which leaves out both until checkRound's proof file exists)
+etcdapi_checkRound: etcdapi_history__add etcdapi_client etcdapi_audit etcdapi_modelFrom =_root_.Perennial.math.rand.wp_Intn =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done =_root_.Perennial.sync.WaitGroup.wp_Wait =_root_.Perennial.EtcdGrove.porcupine.wp_CheckOperations =roundWitness_law_holds
+etcdapi_Check: etcdapi_WellFormed etcdapi_checkRound

@@ -556,14 +556,15 @@ theorem watchCreateReqStep_drop {c c' : WatchCreateReqC} {num wt : Nat} {bs r : 
       obtain ⟨-, rfl⟩ := h
       exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
 
-set_option maxHeartbeats 4000000 in
 theorem known_watchCreateReq (num wt : Nat) :
     Wire.known watchCreateReqSchema num wt = true ↔
       ((num = 1 ∨ num = 2) ∧ wt = 2) ∨ ((num = 3 ∨ num = 4 ∨ num = 6 ∨ num = 7 ∨ num = 8) ∧ wt = 0) ∨
         (num = 5 ∧ (wt = 0 ∨ wt = 2)) := by
   simp only [Wire.known, watchCreateReqSchema, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
-  constructor <;> intro h <;> omega
+  constructor
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl | rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> decide
+  · rintro (⟨rfl | rfl, rfl⟩ | ⟨rfl | rfl | rfl | rfl | rfl, rfl⟩ | ⟨rfl, rfl | rfl⟩) <;> decide
 
 /-! ## `watchCreateReqStep` field by field (`PbModelDecodeField`'s cases) -/
 
