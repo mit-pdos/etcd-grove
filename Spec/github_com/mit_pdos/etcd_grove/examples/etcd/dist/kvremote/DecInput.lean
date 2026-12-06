@@ -28,7 +28,7 @@ abbrev DecInput.spec : Prop :=
   ∀ (b : GoSlice) (bs : List w8) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗ b ↦*{dq} bs }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.DecInput)) (Val #b))
-  {{ (x : Input) (ok : Bool), RET (PairV #x #ok); b ↦*{dq} bs ∗ (⌜ok = false⌝ ∨ ∃ m : InM, ⌜ok = true ∧ bs = inputBytes m⌝ ∗ inOwn x m) }}
+  {{ (x : Input) (ok : Bool), RET (PairV #x #ok); (⌜ok = false⌝ ∨ ∃ m : InM, ⌜ok = true ∧ bs = inputBytes m⌝ ∗ inOwn x m) }}
 
 end spec
 

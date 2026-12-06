@@ -252,7 +252,7 @@ theorem History.wp_proof
   ihave %Hhl := ownSlice_len _ _ _ $$ Hhs
   ihave Hcells := ownSlice_replicate_elems hsl (sint.nat clients) (zero_val GoSlice) (DFrac.own 1)
     $$ Hhs
-  imod initMap_alloc (GF := GF) (sint.nat clients) ([], t0) with ⟨%γ, Hauth, Htoks⟩
+  imod initMap_alloc (GF := GF) (α := OpV) (sint.nat clients) ([], t0) with ⟨%γ, Hauth, Htoks⟩
   imod inv_alloc lintestN ⊤ (linInv S.M libState clockVal (sint.nat clients) γ)
     $$ [Hlib Hclk Hauth] with #Hinv
   · inext
@@ -281,7 +281,7 @@ theorem History.wp_proof
         (DFrac.own 1) : IProp GF) $$ [Hcells]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hcells
   ihave Htoks : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat clients - sint.nat (W64 0)),
-      clientTok γ c ([], t0) : IProp GF) $$ [Htoks]
+      clientTok (α := OpV) γ c ([], t0) : IProp GF) $$ [Htoks]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Htoks
   ihave Hcalls : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat clients - sint.nat (W64 0)),
       calls (P c) (sint.nat ops) : IProp GF) $$ [Hcalls]
@@ -295,7 +295,7 @@ theorem History.wp_proof
         typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) (zero_val GoSlice)
           (DFrac.own 1)) ∗
       "Htoks" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat clients - sint.nat k),
-        clientTok γ c ([], t0)) ∗
+        clientTok (α := OpV) γ c ([], t0)) ∗
       "Hcalls" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat clients - sint.nat k),
         calls (P c) (sint.nat ops)) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z clients⌝ : IProp GF)
@@ -379,7 +379,7 @@ theorem History.wp_proof
     iclear Hiter idc
     ihave Hnil := ownSlice_nil (V := Operation) (GF := GF) (DFrac.own 1)
     ihave Hocap := ownSliceCap_nil (V := Operation) (GF := GF)
-    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF) (A := Nat × ClientV)
+    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF) (A := Nat × ClientV OpV)
       (Φ := fun _ p => clientTok γ p.1 p.2)).2 $$ []
     · iempintro
     ihave Hres : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat clients - sint.nat (W64 0)),
@@ -387,7 +387,7 @@ theorem History.wp_proof
     · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hres
     imod receipt_zero (GF := GF) with Hr0
     ihave HJ : (∃ (j : w64) (osl : GoSlice) (hs : List (List Operation))
-        (ps : List (Nat × ClientV)) (hv : GoSlice),
+        (ps : List (Nat × ClientV OpV)) (hv : GoSlice),
         "i" ∷ i_ptr ↦ j ∗ "operations" ∷ operations_ptr ↦ osl ∗ "Hops" ∷ osl ↦* hs.flatten ∗
         "Hocap" ∷ ownSliceCap Operation osl (DFrac.own 1) ∗ "h" ∷ h_ptr ↦ hv ∗
         "Hres" ∷ ([∗list] c ∈ List.range' (sint.nat j) (sint.nat clients - sint.nat j),

@@ -424,6 +424,38 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-06 — lintest D1 as built: the run logs decodings (`LinFam`, `decApplySpec`), not operations against a table that holds them (departs from post-d1's text; #84 kv scw, approved as built by coordinator-E 7454070616)
+
+- **Spec.** `Spec/.../examples/lib/lintest/`: `Run.spec`, `RunLin.spec`, `RunLin2.spec`, `RunLin2.specChk`, and the
+  internal `runClient.spec`; `perclient.runClient.spec` (an annotation only). The vocabulary in `Proof/.../lib/lintest/Defs.lean`:
+  `LinFam`, `decApplySpec`, `liftM`, `decsOk`, `LinFam.const`, `applySpec_const`, `isModel_const`. No SpecPlan counterpart.
+- **Defect.** post-d1's text (the kv scw lead's proposal approved in direction by coordinator-E 7447602323) had `applySpec`
+  commit against `(S L).M` for a table `L` holding the operation, the final check at `S L_final`. Not provable for txnwork's
+  `Apply`: at its linearization point (inside `call`) the Go `Output` and its slices do not exist yet, so no table can hold
+  the committed `(i, o)`, and a placeholder output in a growing first-match table can collide with a later one.
+- **Evidence.** The D1 helper's attempt (`/shared/tmp/zeldovich-coordinator/kvscw/tw2-status.md`, "## tw8"); txnwork's
+  `Apply` (`examples/lib/txnwork`), whose output is built after the commit.
+- **Change (before → after).** The library commits a **decoding** `d` against a model `M` on decoded operations, and returns
+  an output with a persistent `dOk i o d`; the checker's model is a family `S : T → ModelSpec`, and `tab` picks, after the
+  run, one table at which `S L` steps every operation as `M` steps its decoding.
+  - New: `structure LinFam GF σ` (`D` countable, `M : SeqModel σ D`, `dOk`, `T`, `S : T → ModelSpec GF σ`,
+    `init : ∀ L, (S L).M.init = M.init`, `tab`); `decApplySpec F inOk libState Eapp f` = `applySpec` with the commit
+    `∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝` and the post `{{ o, RET #o; F.dOk i o d ∗ threadTok }}`.
+    `applySpec` itself is **unchanged** (STM, `Apply` specs).
+  - `Run`/`RunLin`/`RunLin2`/`specChk`: `(S : ModelSpec GF σ)` → `(F : LinFam GF σ)`; pre `isModel S m ∗ applySpec S inOk
+    libState Eapp apply` → `(□ ∀ L, isModel (F.S L) m) ∗ decApplySpec F inOk libState Eapp apply`; `libState S.M.init` →
+    `libState F.M.init`. `Run`'s post unchanged; `RunLin`/`RunLin2`: `∃ lops, … opsIoOk S lops ∗ ⌜… IsLinearization S.M …⌝`
+    → `∃ lops (L : F.T), … opsIoOk (F.S L) lops ∗ ⌜… IsLinearization (F.S L).M …⌝`; `specChk`: `Sc : F.T → ModelSpec GF σc`,
+    its two premises quantified over `L`, pre `□ ∀ L, isModel (Sc L) m`.
+  - `runClient.spec` (internal): `decApplySpec F`, `linInv (liftM F.M)`, `clientTok (α := OpV × F.D)`, post
+    `(Lc : List ((OpV × F.D) × w64))`, `ClientOk id hc (Lc.map prjRec)`, `decsOk F (Lc.map Prod.fst)` for `opsIoOk S hc`.
+  - Existing users take the constant family `LinFam.const S` (`D := OpV`, `T := Unit`) through `applySpec_const` and
+    `isModel_const`: counter, every logkv variant, kvraft's `kvcheck`, kvwitness, perclient, k8s's `etcd3.Check` and
+    `dist.RunStore`; their statements and every `TopLevelRobustness` text are unchanged.
+  - One spec per function: `LinFam` is one bundle argument.
+- **Decision.** Approved as built by coordinator-E (#84 7454070616); branch `kvscw-tw/2026-12-05`, commit `935d060b5f`.
+  The remote/perclient part (owned values, the family through `perclient`) is a separate entry, before its proof.
+
 ## 2026-12-05: bbolt's `Open` has two specs (plain `Open.spec`, crash-mode `Open.specC`); the N1+B7 crash form is false at an absent name (#88 B7′, approved coordinator-E #88 7447663077)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean`: `Open.spec` (the caller holds the file) and `Open.specC` (the file in

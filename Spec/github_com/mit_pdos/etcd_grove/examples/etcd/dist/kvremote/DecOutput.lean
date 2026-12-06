@@ -28,7 +28,7 @@ abbrev DecOutput.spec : Prop :=
   ∀ (b : GoSlice) (bs : List w8) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗ b ↦*{dq} bs }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.DecOutput)) (Val #b))
-  {{ (y : Output) (ok : Bool), RET (PairV #y #ok); b ↦*{dq} bs ∗ (⌜ok = false⌝ ∨ ∃ m : OutM, ⌜ok = true ∧ bs = outputBytes m⌝ ∗ outOwn y m) }}
+  {{ (y : Output) (ok : Bool), RET (PairV #y #ok); (⌜ok = false⌝ ∨ ∃ m : OutM, ⌜ok = true ∧ bs = outputBytes m⌝ ∗ outOwn y m) }}
 
 end spec
 

@@ -1,6 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`Model()` (txnwork.go): etcd's KV as a porcupine model, for every decoding table `L` (`Defs.lean`:
+`Model()` (txnwork.go): etcd's KV as a porcupine model, one model for every decoding table `L`, chosen
+after the call (lintest's `LinFam`: the table is fixed once the run is over) (`Defs.lean`:
 an operation's values hold slices, so the model decodes them through `L`, and `ioOk` ties a decoded
 operation to the memory its values point to): `Init` returns a state of the initial store; `Step`
 steps as `tM (decL L)` (a call that returned no error took effect and answered an output `outEqual`
@@ -33,14 +34,14 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev Model.spec : Prop :=
-  ∀ L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model)) (Val #()))
   {{ (m : github_com.anishathalye.porcupine.Model), RET #m;
-      ⌜m.Partition' = func.nil⌝ ∗ github_com.anishathalye.porcupine.initSpec (linkvtxnS L) m.Init' ∗
-      ⌜m.StepContext' = func.nil ∧ m.Step' ≠ func.nil⌝ ∗
-      github_com.anishathalye.porcupine.stepSpec (linkvtxnS L) m.Step' ∗
-      github_com.anishathalye.porcupine.isEqHash (linkvtxnS L) m }}
+      ⌜m.Partition' = func.nil ∧ m.StepContext' = func.nil ∧ m.Step' ≠ func.nil⌝ ∗
+      □ ∀ L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)),
+        github_com.anishathalye.porcupine.initSpec (linkvtxnS L) m.Init' ∗
+        github_com.anishathalye.porcupine.stepSpec (linkvtxnS L) m.Step' ∗
+        github_com.anishathalye.porcupine.isEqHash (linkvtxnS L) m }}
 
 end spec
 

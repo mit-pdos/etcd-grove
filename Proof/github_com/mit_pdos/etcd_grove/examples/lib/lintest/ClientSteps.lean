@@ -40,12 +40,12 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable {σ : Type}
+variable {σ α : Type} [Pos.Countable α]
 
 /-- A clock reading under the invariant (see the file header). -/
-theorem wp_clock_read (M : SeqModel σ OpV) (libState : σ → IProp GF)
+theorem wp_clock_read (M : SeqModel σ α) (libState : σ → IProp GF)
     (clockVal : w64 → IProp GF) (Eclk : CoPset) (n : Nat) (γ : GName) (clock : GoFunc)
-    (c : Nat) (v : ClientV) (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eclk) :
+    (c : Nat) (v : ClientV α) (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eclk) :
     {{ clockSpec clockVal Eclk clock ∗ inv lintestN (linInv M libState clockVal n γ) ∗ £ 1 ∗
         clientTok γ c v }}
       (App (Val #clock) (Val #()))
@@ -80,17 +80,18 @@ theorem wp_clock_read (M : SeqModel σ OpV) (libState : σ → IProp GF)
   exact ⟨fun p hp => Int.le_trans (Hok.recs_le Hlook hp) Hle, Int.le_trans (Hok.lr_le' Hlook) Hle⟩
 
 /-- A library operation under the invariant (see the file header). -/
-theorem wp_apply_commit (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
+theorem wp_apply_commit (F : LinFam GF σ) (inOk : GoInterface → IProp GF)
     (libState : σ → IProp GF)
     (clockVal : w64 → IProp GF) (Eapp : CoPset) (n : Nat) (γ : GName) (apply : GoFunc)
-    (c : Nat) (v : ClientV) (i : GoInterface) (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eapp) :
-    {{ applySpec S inOk libState Eapp apply ∗ inOk i ∗ threadTok ∗
-        inv lintestN (linInv S.M libState clockVal n γ) ∗ £ 1 ∗ £ 1 ∗ clientTok γ c v }}
+    (c : Nat) (v : ClientV (OpV × F.D)) (i : GoInterface) (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eapp) :
+    {{ decApplySpec F inOk libState Eapp apply ∗ inOk i ∗ threadTok ∗
+        inv lintestN (linInv (liftM F.M) libState clockVal n γ) ∗ £ 1 ∗ £ 1 ∗ clientTok γ c v }}
       (App (Val #apply) (Val #i))
-    {{ (o : GoInterface) (t : w64), RET #o; clientTok γ c (v.1 ++ [((i, o), t)], v.2) ∗
-        ⌜sint.Z v.2 ≤ sint.Z t⌝ ∗ S.ioOk i o ∗ threadTok }} := by
+    {{ (o : GoInterface) (d : F.D) (t : w64), RET #o;
+        clientTok γ c (v.1 ++ [(((i, o), d), t)], v.2) ∗
+        ⌜sint.Z v.2 ≤ sint.Z t⌝ ∗ F.dOk i o d ∗ threadTok }} := by
   iintro %Φ ⟨#Happ, Hin, Htt, #Hinv, Hlc, Hlc', Htok⟩ HΦ
-  iunfold applySpec at Happ
+  iunfold decApplySpec at Happ
   iapply wp_fupd
   iapply Happ $$ %i [Hin Htt]
   · iframe
@@ -103,29 +104,30 @@ theorem wp_apply_commit (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
   iintro Hmask
   iexists s
   iframe Hlib
-  iintro %s' %o ⟨Hlib, %Hstep⟩
+  iintro %s' %d ⟨Hlib, %Hstep⟩
   imod Hmask with -
-  imod ghost_map_update (v.1 ++ [((i, o), t)], v.2) $$ Hauth Htok with ⟨Hauth, Htok⟩
+  -- the operation is logged with its decoding; its output is not known yet (`i` holds its place)
+  imod ghost_map_update (v.1 ++ [(((i, i), d), t)], v.2) $$ Hauth Htok with ⟨Hauth, Htok⟩
   imod Hclose $$ [Hlib Hcv Hauth] with -
   · inext
-    iexists s', t, L ++ [⟨c, v.1.length, (i, o), sint.Z t⟩], _
+    iexists s', t, L ++ [⟨c, v.1.length, ((i, i), d), sint.Z t⟩], _
     iframe
     ipureintro
-    exact Hok.commit Hlook Hstep
+    exact Hok.commit (M := liftM F.M) (io := ((i, i), d)) Hlook Hstep
   imodintro
-  iintro %o' ⟨%Heq, Hio, Htt⟩
+  iintro %o ⟨Hdo, Htt⟩
   -- the record takes the returned output
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc' Hi with Hi
   icases Hi with ⟨%s2, %t2, %L2, %Ls2, Hlib, Hcv, Hauth, %Hok2⟩
   icombine Hauth Htok gives %Hlook2
-  imod ghost_map_update (v.1 ++ [((i, o'), t)], v.2) $$ Hauth Htok with ⟨Hauth, Htok⟩
+  imod ghost_map_update (v.1 ++ [(((i, o), d), t)], v.2) $$ Hauth Htok with ⟨Hauth, Htok⟩
   imod Hclose $$ [Hlib Hcv Hauth] with -
   · inext
-    iexists s2, t2, L2.map (swapRec c v.1.length (i, o')), _
+    iexists s2, t2, L2.map (swapRec c v.1.length ((i, o), d)), _
     iframe
     ipureintro
-    exact Hok2.swap Hlook2 Heq
+    exact Hok2.swap (io := ((i, i), d)) Hlook2 (fun _ => rfl)
   imodintro
   iapply HΦ
   iframe

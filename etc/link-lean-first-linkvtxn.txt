@@ -4,39 +4,60 @@
 # `linkvtxn`.
 #
 # the porcupine model (examples/lib/txnwork/txnwork.go: Model and its helpers; linkv-txn stage E)
-lookup:
-setKey:
-delKey:
-put: lookup setKey
-holds: lookup
-cmpsOf:
-thenOf:
-elseOf:
-resOf:
-kvsOf:
-withRes:
-withKVs:
-vrEqual:
-inputEqual:
-runOps: lookup put delKey
-mstep: lookup put delKey holds runOps cmpsOf thenOf elseOf withRes withKVs
-isWrite: thenOf elseOf
-resEqual: vrEqual
-outEqual: vrEqual resEqual kvsOf resOf
-storeEqual: vrEqual
-configEqual: storeEqual inputEqual
-removeAt:
 cmpInt:
 cmpStr:
-cmpTOp: cmpInt cmpStr
+cmpBool:
+cmpROpt: cmpInt cmpBool
+cmpTOp: cmpInt cmpROpt cmpStr
 cmpCmp: cmpInt cmpStr
-cmpInput: cmpInt cmpStr cmpCmp cmpTOp
-cmpVR: cmpStr cmpInt
+cmpCmps: cmpInt cmpCmp
+cmpTOps: cmpInt cmpTOp
+cmpNode: cmpCmps cmpTOps
+cmpInput: cmpInt cmpStr cmpROpt cmpCmps cmpTOps cmpNode
+cmpVR: cmpInt cmpStr
 cmpStore: cmpInt cmpStr cmpVR
 cmpConfig: cmpStore cmpInt cmpInput
+vrEqual:
+kvEqual: vrEqual
+inputEqual: cmpInput
+storeEqual: vrEqual
+configEqual: storeEqual inputEqual
+find:
+lookup: find
+setKey: find
+put: lookup setKey
+putIgn: lookup put
+holds: lookup cmpStr cmpInt
+holdsAll: holds
+inRange:
+delRange: inRange
+effOrder:
+tgtCmp: cmpInt cmpStr
+sortKVs: tgtCmp
+rangeAll: inRange effOrder sortKVs
+more:
+hasKey:
+wset__covers: hasKey inRange
+union: hasKey
+nodeTx:
+topTx:
+txWrites: nodeTx
+txHasRange: nodeTx
+tooManyOps: nodeTx
+ignOk: nodeTx holdsAll lookup
+branchOk: nodeTx union wset__covers
+etcdIntervals: nodeTx union wset__covers hasKey
+runTx: nodeTx holdsAll putIgn delRange rangeAll more
+mrun: rangeAll more lookup putIgn delRange topTx tooManyOps branchOk ignOk runTx
+mstep: mrun
+isWrite: topTx txWrites
+rangeMatch: tgtCmp kvEqual
+resEqual: rangeMatch
+outEqual: rangeMatch resEqual
+removeAt:
 addConfig: cmpConfig
 closure: addConfig mstep removeAt
-step: isWrite mstep outEqual
+step: isWrite mrun outEqual
 txnwork_Model: step addConfig closure configEqual
 #
 # `Apply` and its callees (examples/lib/txnwork/txnwork.go: `call`, one function per kind, and the
@@ -109,7 +130,12 @@ txnwork_IsWrite: isWrite
 #
 # the generator, `Check` (over the driver's, `@`) and `Main` (over the examples' shared start's,
 # `common`'s, `@`), as linkv's (linkv-txn stage G)
-workloadKeys:
+keyName:
+valName:
+workloadKeys: keyName
+opCount:
+sortNoneLimit:
+liveBugShape: sortNoneLimit topTx tooManyOps txHasRange branchOk etcdIntervals
 pick:
 genFrom: workloadKeys pick
 txnwork_Gen: genFrom
