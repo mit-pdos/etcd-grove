@@ -604,7 +604,7 @@ theorem EtcdServer.start.wp_proof
     · iapply readBound_of_read C s E vd.auth hm $$ [$HaR $R6 $Hrdy]
     isplitr
     · iexact Hlck
-    ipureintro; rfl
+    ipureintro; exact ⟨rfl, γa, hm⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB

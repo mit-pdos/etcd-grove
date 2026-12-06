@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseLe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__newHeader
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Leases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -65,7 +66,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
   (try wp_auto)
   -- `if err := s.checkLeaseLeases(ctx, ls); err != nil { return nil, err }`
   wp_apply (hChk s E γl ctx cd tok sl ls (DFrac.own 1) n li) $$ [$HRD $Hst $Hsl]
-      as %err ⟨HRD, Hst, Hsl, %Hoff, #Herr, Hok⟩
+      as %err ⟨HRD, Hst, Hsl, #Hoff, #Herr, Hok⟩
   · iframe #
     isplitr
     · ipureintro; exact Hb1
@@ -80,13 +81,17 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iunfold authApplyErrIs at Herr
     icases Herr with ⟨#Herr, #Hev⟩
     iframe Herr
+    -- (no-mode N3 m5a) an error means the store answered enabled; at `au = false` it never does
+    ihave %hau : ⌜γr.kv.au = true⌝ $$ [Hoff]
+    · cases hon : γr.kv.au
+      · have hne : (GoInterface.ok ei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
+        ihave #Hen := Hoff $$ %hne
+        imod isServerReadM_enabledFrom_true _ s E γr n hon $$ [$Hsr $Hen] with %hf
+        exact hf.elim
+      · ipureintro; rfl
     isplitr
     · ipureintro
-      refine ⟨rfl, ?_, ?_⟩
-      · intro h; cases h
-      · cases hon : γr.kv.au
-        · cases Hoff hon
-        · rfl
+      exact ⟨rfl, (by intro h; cases h), hau⟩
     ihave #Hap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
     iapply authErrVarIs_leaseNotFound_absurd $$ [$Hap $Hlp $Hev]

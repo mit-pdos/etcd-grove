@@ -33,8 +33,10 @@ the lease of its id (`x.2`) at a lessor index no older than `m` (what `Leases()`
 `levelTok lease.leaseLvl`, borrows from each lease's leveled pool for its `Keys()`): on `nil`, auth
 disabled at a state no older than `n`, or the request's principal an admin at one or allowed to read
 every key of each lease `x.1` of `x.2` at a lessor index no older than `m`; on an error, an error the gRPC
-layer can take, and only with auth on (`nil` at once when `IsAuthEnabled` answers `false`,
-`v3_server.go:754-756`; the lease-grant plan's amendment (F3)). The error is moreover one of the auth package's error
+layer can take, and only once `IsAuthEnabled` answered `true` at a state no older than `n`
+(`enabledVerdictFrom`: `nil` at once when it answers `false`, `v3_server.go:754-756`; the lease-grant
+plan's amendment (F3); no-mode N3 m5a, 2026-12-06: until then `E.authOn = false → err = nil`, vacuous
+once every server runs its store). The error is moreover one of the auth package's error
 variables (`authApplyErrIs`, as `checkLeaseTimeToLive.spec`'s; auth-lease S4, Freeze §9: so that
 `LeaseLeases` tells it apart from `lease.ErrLeaseNotFound`). The revision re-check is not stated
 (`checkLeaseRenew.spec`'s margin). -/
@@ -51,7 +53,7 @@ abbrev EtcdServer.checkLeaseLeases.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseLeases"))
       (Val #(GoInterface.ok ctx))) (Val #sl))
   {{ (err : GoInterface), RET #err; E.RD ∗ levelTok lease.leaseLvl ∗ sl ↦*{dq} ls.map Prod.fst ∗
-      ⌜E.authOn = false → err = GoInterface.nil⌝ ∗ authApplyErrIs err ∗
+      (⌜err ≠ GoInterface.nil⌝ → auth.enabledVerdictFrom E.authMode n true) ∗ authApplyErrIs err ∗
       (∀ _ : err = GoInterface.nil, leaseCheckFrom (srvTLSId s) E tok n
         (fun info => iprop([∗list] x ∈ ls,
           leaseOfKeysVerdictFrom E.authMode n info γl m x.2 x.1 .read))) }}

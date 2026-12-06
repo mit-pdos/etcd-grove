@@ -546,6 +546,34 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   iunfold auth.enabledVerdict
   ipureintro; rw [hb]; exact hen
 
+/-- **At `au = false` the store never answers `IsAuthEnabled` `true`** (no-mode N3 m5a, 2026-12-06):
+from the read view (the store at `.on γa`, `isServerReadM_authOn`; the KV invariants, whose
+`au = false → noAuthEnable` keeps every admitted state disabled: `authStateAt_disabled`), a
+`true` verdict no older than `n` is a contradiction. `checkLeaseLeases`' error answer. -/
+theorem isServerReadM_enabledFrom_true (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (n : Nat) (hau : γr.kv.au = false) :
+    isServerReadM (GF := GF) on s E γr ∗ auth.enabledVerdictFrom E.authMode n true ={⊤}=∗ False := by
+  iintro ⟨#Hr, #Hv⟩
+  ihave %hon := isServerReadM_authOn on s E γr $$ Hr
+  obtain ⟨γa, hγa⟩ := hon
+  ihave #Hki : srvKVInvsU s E γr $$ [Hr]
+  · iunfold isServerReadM at Hr
+    icases Hr with ⟨%vr, Hr⟩
+    iunfold srvReadFieldsAtM at Hr
+    icases Hr with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hk, -⟩
+    iexact Hk
+  ihave #Hkv : srvKVInvs E γr $$ []
+  · iunfold srvKVInvsU at Hki; icases Hki with ⟨#Hk, -⟩; iexact Hk
+  iunfold srvKVInvs at Hkv
+  icases Hkv with ⟨#Hkvi, -, #Hrl, #Htie, -⟩
+  ihave #Hv' : auth.enabledVerdictFrom (.on γa) n true $$ [Hv]
+  · rw [← hγa]; iexact Hv
+  iunfold auth.enabledVerdictFrom at Hv'
+  icases Hv' with ⟨%j, %sa, #Hsa, %hb⟩
+  imod authStateAt_disabled E γr γa j sa hγa hau $$ [$Hrl $Hkvi $Htie $Hsa] with %hen
+  rw [← hb.2] at hen
+  cases hen
+
 /-- The request names' credential (`LeaseRevoke`'s). -/
 theorem srvRevokeCtx_cred (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) :

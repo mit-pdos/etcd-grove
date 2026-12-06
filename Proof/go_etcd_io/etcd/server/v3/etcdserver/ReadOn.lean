@@ -85,8 +85,9 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     □ (⌜E.authMode.isOn = true⌝ → isReqAuthBound v.auth E.RD E.authMode) ∗
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
     srvLeadCheckOk s ∗
-    -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting
-    ⌜γr.kv.au = on⌝)
+    -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting; and the store
+    -- runs (every built server is at `.on γa`, never `.any`)
+    ⌜γr.kv.au = on ∧ ∃ γa : auth.AuthNames, E.authMode = .on γa⌝)
 
 instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
@@ -523,7 +524,17 @@ theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
   icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
-  ipureintro; exact Hau
+  ipureintro; exact Hau.1
+
+/-- The read view's store runs: the environment's mode is `.on γa` (no-mode N3 m5a). -/
+theorem isServerReadM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝ := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  ipureintro; exact Hau.2
 
 /-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
 S3a, rev 6: the read side of the guard `on = false ∨ lm = none → lt = []`; `kv_log_plain_on`,

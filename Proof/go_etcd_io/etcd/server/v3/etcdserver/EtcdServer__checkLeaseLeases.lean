@@ -67,7 +67,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
     iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro _; rfl
+    · iintro %h; exact absurd rfl h
     isplitl []
     · iapply authApplyErrIs_nil
     iintro %_
@@ -86,7 +86,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
     iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro h; rw [apply.AEnv.authOn_eq, HaOn] at h; cases h
+    · iintro -; iexact Hen
     isplitr
     · iunfold authApplyErrIs; iframe Herr; iapply Hae; ipureintro; exact HaOn
     iintro %h; cases h
@@ -99,7 +99,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
     iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro h; rw [apply.AEnv.authOn_eq, HaOn] at h; cases h
+    · iintro -; iexact Hen
     isplitr
     · ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hap
@@ -127,7 +127,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
     iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro _; rfl
+    · iintro %h; exact absurd rfl h
     isplitl []
     · iapply authApplyErrIs_nil
     iintro %_
@@ -242,7 +242,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
         iapply HΦ
         iframe HRD Htok Hsl
         isplitr
-        · ipureintro; intro h; rw [apply.AEnv.authOn_eq, HaOn] at h; cases h
+        · iintro -; iexact Hen
         iframe Herr3
         iintro %h; cases h
     have hallk : ks.take (sint.nat k) = ks := by
@@ -276,7 +276,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
   · iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro _; rfl
+    · iintro %h; exact absurd rfl h
     isplitl []
     · iapply authApplyErrIs_nil
     iintro %_
@@ -289,7 +289,7 @@ theorem EtcdServer.checkLeaseLeases.wp_proof
   · iapply HΦ
     iframe HRD Htok Hsl
     isplitr
-    · ipureintro; intro h; rw [apply.AEnv.authOn_eq, HaOn] at h; cases h
+    · iintro -; iexact Hen
     isplitr
     · ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
       · iapply isPkgInit_access $$ Hap
