@@ -8,26 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader with a `WriteTo` method; `http.bodyStream` gains "no `WriteTo` once a byte is read" (option (a), coordinator-E #88 7454061123)
+## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
   `http.bodyStream` (`Proof/net/http/Boundary.lean`), the handler pre of `http.Serve_ok` (through `reqBody`) and
   pre/post of `http.bodyStreamRead_ok`. SpecPlan's `SaveDBFrom` is over an opaque `dbReader`: no edit.
 - **Defect.** `SaveDBFrom` copies with `io.Copy` (`db.go:47`), which calls the source's `WriteTo` when it has one
-  (go1.27.3 `io/io.go:410`); the pre's `http.streamReaderOk` specifies only `Read`. A panicking `WriteTo`, a
-  `(-1, nil)` one (`0 ≤ n` false), or one writing a txid-`2^61` image while `Read` gives `[]` (a receipt minted again)
-  refute the triple.
-- **Evidence.** `examples/axiomcx/savedbwriteto` (3 Go tests, deterministic), `notes/axiom-review/savedbfrom-tform.md`
-  (F1).
-- **Change (before → after).** `SaveDBFrom.spec`'s pre `… ∗ ⧖ T` → `… ∗ ⧖ T ∗ ⌜∀ ri, rd = GoInterface.ok ri →
-  methodSet ri.ty !! go!"WriteTo" = none⌝` (as `http.streamHas`). `http.bodyStream rd Pre Φ r`'s pure part
-  `Pre r ∧ rd ≠ nil` → `Pre r ∧ rd ≠ nil ∧ (r ≠ [] → ∀ ri, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none)`:
-  `Serve_ok` now claims it of the body it hands a handler, `bodyStreamRead_ok` that a read keeps it. True of
-  go1.27.3's server (`*http.body`, `*expectContinueReader`, `*maxBytesReader` have no `WriteTo`; `http.NoBody`'s
-  `Read` never yields a byte). The handler (`snapshotHandler.ServeHTTP`, proved) gets the premise at the read frame
-  `msgFrame bs ≠ []` (`http.bodyStream_noWriteTo`, proved).
-- **Decision.** Option (a), coordinator-E #88 7454061123; the `bodyStream` text pending E's OK with a fresh
-  non-author review against go1.27.3 `net/http` (the body is not from proved code in this tree).
+  (go1.27.3 `io/io.go:410`), and whose `*os.File` destination's `ReadFrom` (`:414`) unwraps an `*io.LimitedReader`
+  and splices from a source with `SyscallConn` (`os/zero_copy_posix.go:26`, `os/zero_copy_linux.go:68,124-129`);
+  the pre's `http.streamReaderOk` specifies only `Read`. A panicking method, a `(-1, nil)` `WriteTo` (`0 ≤ n`
+  false), or bytes other than the stream's saved (a receipt minted again) refute the triple.
+- **Evidence.** `examples/axiomcx/savedbwriteto` (3 Go tests), `examples/axiomcx/savedbcopyreads` (3, `SyscallConn`
+  and `*io.LimitedReader`), reviews `notes/axiom-review/savedbfrom-tform.md` (F1) and `savedbfrom-copyreads.md`
+  (F2: the first fix, `WriteTo` only, still false).
+- **Change (before → after).** New `http.copyReadsOnly rd := ∀ ri, rd = GoInterface.ok ri → methodSet ri.ty !!
+  "WriteTo" = none ∧ methodSet ri.ty !! "SyscallConn" = none ∧ ri.ty ≠ *io.LimitedReader`. `SaveDBFrom.spec`'s pre
+  `… ∗ ⧖ T` → `… ∗ ⧖ T ∗ ⌜http.copyReadsOnly rd⌝`. `http.bodyStream rd Pre Φ r`'s pure part `Pre r ∧ rd ≠ nil` →
+  `Pre r ∧ rd ≠ nil ∧ (r ≠ [] → copyReadsOnly rd)`: `bodyStreamRead_ok` now claims a read keeps it (`Serve_ok`
+  hands `r = []`, vacuous). True of go1.27.3's server (`*http.body`, `*expectContinueReader`,
+  `*http2.requestBody`: none of the three; `http.NoBody` has `WriteTo` but yields no byte;
+  `examples/axiomcx/srvbodytypes`, HTTP/1.0, 1.1, 2). `snapshotHandler.ServeHTTP` (proved) gets the premise at
+  `msgFrame bs ≠ []` (`http.bodyStream_copyReadsOnly`, proved).
+- **Decision.** Option (a), coordinator-E #88 7454061123 (`WriteTo` only); its widening to `copyReadsOnly` after the
+  review's F2 sent to coordinator-E for OK.
 
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
 

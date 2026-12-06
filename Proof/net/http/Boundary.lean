@@ -1118,6 +1118,19 @@ returns `(0, io.EOF)` short of `R.body` (go1.27.3 `net/http/transfer.go:861-885`
 `examples/axiomcx/bodyreadfail`), where `bodyReader` promises `EOF` only at its end. -/
 opaque bodyFailed (rd : GoInterface) (R : HReq) (r : List w8) : IProp GF
 
+/-- (#88 F1, 2026-12-06) **`io.Copy(dst, rd)` reads `rd` only through its `Read`**, whatever the
+destination (go1.27.3, Linux): `copyBuffer` calls the source's `WriteTo` when it has one (`io/io.go:410`);
+an `*os.File` destination's `ReadFrom` (`io/io.go:414`) unwraps an `*io.LimitedReader`
+(`os/zero_copy_posix.go:26`) and splices from a source with `SyscallConn` (`os/zero_copy_linux.go:68,
+124-129`), never calling its `Read`. A reader with neither method that is not an `*io.LimitedReader`
+falls through to `genericReadFrom`/the buffer loop, which only `Read`s (review
+`notes/axiom-review/savedbfrom-copyreads.md`; Go tests `examples/axiomcx/savedbwriteto`,
+`savedbcopyreads`, `srvbodytypes`). -/
+def copyReadsOnly (rd : GoInterface) : Prop :=
+  ∀ ri : GoInterfaceOk, rd = GoInterface.ok ri →
+    methodSet ri.ty !! go!"WriteTo" = none ∧ methodSet ri.ty !! go!"SyscallConn" = none ∧
+    ri.ty ≠ go.GoType.PointerType _root_.Perennial.io.LimitedReader.ty
+
 /-- `bodyStream`'s fact, raw (opaque). -/
 opaque bodyStreamRaw (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF
 
@@ -1127,17 +1140,16 @@ reads stay in `Pre`; `EOF` only at a complete stream, in `Φ` (`bodyStreamRead_s
 request whose `Body` is never `nil`, go1.27.3 `net/http/request.go:181`: "For server requests, the
 Request Body is always non-nil"): until then opaque, now
 the raw fact with those two, what `io.ReadFull` of it needs (`ReadFull_stream_ok`, proved).
-(#88 F1, 2026-12-06, coordinator-E #88 7454061123; review `notes/axiom-review/savedbfrom-writeto.md`)
-**Once it has yielded a byte, its dynamic type has no `WriteTo` method**, which `io.Copy` would call
-in place of `Read` (go1.27.3 `io/io.go:410`; `snap.Snapshotter.SaveDBFrom` copies the body with it).
-True of go1.27.3's server: a request's `Body` is `*http.body` (`transfer.go`, `readTransfer`), wrapped
-in `*expectContinueReader` (`server.go`, `Expect: 100-continue`) or `*maxBytesReader`
-(`MaxBytesReader`); none has a `WriteTo`. The one body with a `WriteTo`, `http.NoBody` (`http.go:196`,
-set for an empty body), never yields a byte (`Read` is `(0, io.EOF)`), so the clause holds of it
-vacuously; stated with `r ≠ []` so as not to name it. -/
+(#88 F1, 2026-12-06, coordinator-E #88 7454061123; reviews `notes/axiom-review/savedbfrom-tform.md`,
+`savedbfrom-copyreads.md`) **Once it has yielded a byte, `io.Copy` reads it only through `Read`**
+(`copyReadsOnly`). True of go1.27.3's server: a handler's `Body` is `*http.body` (`transfer.go`,
+`readTransfer`), `*expectContinueReader` (`server.go`, `Expect: 100-continue`), HTTP/2's
+`*http2.requestBody`, or `http.NoBody` (`http.go:196`, an empty body); the server applies no
+`MaxBytesReader` and no other wrapper; none of the first three has `WriteTo` or `SyscallConn` or is an
+`*io.LimitedReader`. `NoBody` has a `WriteTo` but its `Read` is `(0, io.EOF)`: it never yields a byte, so
+the clause holds of it vacuously; stated with `r ≠ []` so as not to name it. -/
 def bodyStream (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF :=
-  iprop(bodyStreamRaw rd Pre Φ r ∗ ⌜Pre r ∧ rd ≠ GoInterface.nil ∧
-    (r ≠ [] → ∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none)⌝)
+  iprop(bodyStreamRaw rd Pre Φ r ∗ ⌜Pre r ∧ rd ≠ GoInterface.nil ∧ (r ≠ [] → copyReadsOnly (GF := GF) rd)⌝)
 
 /-- **A received request's body** (D42): the request's bytes for a request its protocol does not
 stream (`bodyReader`); for one it does, a stream in `Pre` and `Φ` of the protocol's contract
@@ -2062,10 +2074,10 @@ theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfa
       · iright; iexact Hs
   ipureintro; exact Hty
 
-/-- (#88 F1) A streamed request body that has yielded a byte has no `WriteTo` (`bodyStream`). -/
-theorem bodyStream_noWriteTo (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) (hr : r ≠ []) :
-    bodyStream (GF := GF) rd Pre Φ r ⊢ bodyStream rd Pre Φ r ∗
-      ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝ := by
+/-- (#88 F1) A streamed request body that has yielded a byte is read by `io.Copy` only through `Read`
+(`bodyStream`). -/
+theorem bodyStream_copyReadsOnly (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) (hr : r ≠ []) :
+    bodyStream (GF := GF) rd Pre Φ r ⊢ bodyStream rd Pre Φ r ∗ ⌜copyReadsOnly (GF := GF) rd⌝ := by
   unfold bodyStream
   iintro ⟨Hs, %H⟩
   iframe Hs

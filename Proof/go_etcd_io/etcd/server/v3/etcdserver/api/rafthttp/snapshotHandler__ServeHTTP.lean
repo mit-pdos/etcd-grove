@@ -418,8 +418,8 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
           icases Heof0 with ⟨%xe, #Heof, -⟩
           ihave #Hsro := http.bodyStream_streamReaderOk hBodyRead rd Pre Φ
             (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
-          -- (#88 F1) the body has yielded the message's frame, so it has no `WriteTo`
-          ihave ⟨Hbs, %Hnw⟩ := http.bodyStream_noWriteTo rd Pre Φ (msgFrame bs) (by
+          -- (#88 F1) the body has yielded the message's frame, so `io.Copy` only `Read`s it
+          ihave ⟨Hbs, %Hnw⟩ := http.bodyStream_copyReadsOnly rd Pre Φ (msgFrame bs) (by
             intro h; have := congrArg List.length h
             simp [msgFrame, u64Be_length] at this) $$ Hbs
           wp_apply hSave hv.snapshotter' sd rd (http.bodyStream rd Pre Φ) Pre Φ _ (msgFrame bs)
