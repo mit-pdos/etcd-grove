@@ -6,9 +6,9 @@ operation is `txnlin.Call` through that client. It is safe (it never returns in 
 made; the post claims nothing), from `kvNodePreL c addr eps`: the level token `Call` takes, the thread
 bound `NewClients` takes, and the machine's share `kvNodePre c addr eps` (at the global ghost state only,
 what the machine's boot is handed): for some view `Γ` of the cluster (auth off), every endpoint a member
-of `Γ` (`membersAt`, the start's share: the address facts), and `addr` serving the store `kvR G Γ.kv γc`'s
-calls (`remoteAddr`, at the input predicate `G` the share is made at, the cluster's KV names and some
-change-list name `γc`); the pure facts `NewClients` and `Call` take (plain
+of `Γ` (`membersAt`, the start's share: the address facts), and `addr` serving the calls of the store
+`kvR G (kvSys Γ.kv) kvEop` (`remoteAddr`, at its global form `kvRG`; at the input predicate `G` the share is
+made at, the cluster's KV state through `gstOf`, `NodeUpd.lean`); the pure facts `NewClients` and `Call` take (plain
 endpoints, `EtcdError` an `errors.As` target, a watch environment to name the client at). The level token
 and the thread bound are of the machine's local ghost state, which its boot makes.
 
@@ -19,7 +19,7 @@ The spec is an instance of N7-kv's schema `Node.specWith NP` (`etcd-safe-n7kv`,
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Store
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.NodeUpd
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVClientDist
 public import Perennial.Proof.errors.Base
 
@@ -44,14 +44,14 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- **A client machine's share** (see the file header), at its number `c` (unused), its address
 `addr` and its endpoints `eps`; at the global ghost state only. -/
-def kvNodePre (G : InPred) (_c : w64) (addr : GoString)
+def kvNodePre (G : InM → Prop) (_c : w64) (addr : GoString)
     (eps : List GoString) : IProp GF :=
-  iprop(∃ (Γ : DistView) (γc : GName),
+  iprop(∃ (Γ : DistView),
     ⌜Γ.auth = false ∧ plainEndpoints eps ∧
       errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ∧
       Nonempty (client.WEnv GF)⌝ ∗
     membersAt (Gg := Gg) eps Γ ∗
-    remoteAddr (Gg := Gg) (kvR (GF := GF) G Γ.kv γc) addr)
+    remoteAddr (Gg := Gg) (kvRG (GF := GF) G (kvSys (Gg := Gg) Γ.kv) kvEop) addr)
 
 end share
 
@@ -65,12 +65,12 @@ variable [π : NetProtoGS] [ρ : RemoteGS]
 
 /-- **What a client machine needs** (see the file header): the level token, the thread bound and its
 share `kvNodePre`. -/
-def kvNodePreL (G : InPred) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
+def kvNodePreL (G : InM → Prop) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
   iprop(levelTok 0 ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗ kvNodePre (Gg := hG.goose_globalGS) G c addr eps)
 
 /-- See the file header. -/
 abbrev Node.spec : Prop :=
-  ∀ (G : InPred) (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
+  ∀ (G : InM → Prop) (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
       eps ↦* epsL ∗ kvNodePreL G c addr epsL }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node))

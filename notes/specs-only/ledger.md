@@ -22229,6 +22229,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     `linkvtxnSG` deleted.
   - `Orch.wp_proof` proved over them (callees `Model.spec`, `Codec.spec`, `Gen.spec`, `remote.Run.spec` at `St := GSt`,
     `I := VIn kvAll`, `O := VOut`, `F := txnFam`, `dec := kvDec`).
+  - `kvNodePre G c addr eps` (`Spec/.../kvremote/Node.lean`; `Node.spec`'s text otherwise unchanged): `∃ Γ γc, ⌜…⌝ ∗
+    membersAt eps Γ ∗ remoteAddr (kvR G Γ.kv γc) addr` with `G : InPred` → `∃ Γ, ⌜…⌝ (same) ∗ membersAt eps Γ ∗
+    remoteAddr (kvRG G (kvSys Γ.kv) kvEop) addr` with `G : InM → Prop` (`kvNodePreL`, `Node.spec`'s `G` likewise).
+    `Node.wp_proof` NOT ported (it needs `txnwork.Call`'s spec over the new model, kvscw-proof's call path, and a range's
+    update: `NodeUpd.lean`'s header).
   - No `TopLevelRobustness`/`TopLevelDefs` text moves. Their consumers (`kvremote/Start.lean` `kvOrchPre` intro,
     `MembersStart`'s `kvSys_boot`, `AdequacyClient`, dist `Start.lean`'s cache workload over `kvSys … γc`) are to be ported.
 - **Decision.** Proof-internal restatement of kvremote's own specs to the store approved for #84 (lead's tw15 brief).
