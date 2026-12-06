@@ -5939,6 +5939,14 @@ START HERE.**
     snapshot and `Cleanup`/`run`): the merged-snapshot freeze (`SnapSendBranch.lean:659-731`, lent and given back),
     `Restore` (`SnapApplyWalk.lean:513`, `SnapApplyKV.lean:106`: new share invariant, fresh `γl'`) and the stop
     (`StopShutdown.lean:515-632`); the allocations in `NewServer`/`NewServerR`.
+- **Reach** (VM, this commit; scratch collection `roots .`, `axioms ^$`, `nomention` of `apply.kvBk`, `apply.AEnv`,
+  `skip_doneR`, `lkStep_srvLink_skipId`, `lkStep_srvLink_relink`, `lkStep`, `srvLink`, `consInv`; not committed): 32
+  pairs. `apply.kvBk`: 13.7's four. `consInv`: the four `bootstrap.wp_proof*` (as 13.12). The new and changed names
+  reach none. **`apply.AEnv` itself is mentioned by 24 axioms** (the four of `kvBk`, `monitorClusterVersions`,
+  `monitorStorageVersion`, `RequestProgress_dist`, `Watch_dist`, the 15 `etcd_dist.authd.*_dist`, and
+  `etcd_noRefusal`): B3's new field `γl` changes the structure all of them quantify over or name, so its review
+  covers 24 axioms, not only `kvBk`'s four (the field is unconstrained outside `kvBk`, so likely harmless, but it is
+  their text's type).
 - **Item 1 (the server's instance) not started**: it is independent of B3 except the row, but the first step (the
   boot link `srvLink γ γw` passed to `bootstrap`) moves every `consInv γ` of the server's proofs at once (13.12 item 1),
   more than this session's budget.
