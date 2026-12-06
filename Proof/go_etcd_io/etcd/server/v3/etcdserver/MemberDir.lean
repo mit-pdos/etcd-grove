@@ -93,10 +93,13 @@ def dsStart : DirState → List EntryModel → backend.Data → Prop
   | .fresh _, A', D' => A' = [] ∧ D' = ∅
   | .stopped w, A', D' | .crashed w, A', D' => (A', D') = (w.A, w.D) ∨ (w.A <+: A' ∧ w.A.length < A'.length)
 
-/-- The modes proved so far (scope; widening deletes a case): an image restarts with auth off, without compaction. -/
+/-- The modes proved so far (scope; widening deletes a case): a stop's image restarts with auth off, without
+compaction; a crash image with auth off, the compactor off (`bootContract`'s ties: retention 0), in any compaction
+mode (M3 decision 2: the old crash law's coverage). -/
 def srvModeOk : DirState → Bool → Bool → Prop
   | .fresh _, _, _ => True
-  | _, on, cmp => on = false ∧ cmp = false
+  | .stopped _, on, cmp => on = false ∧ cmp = false
+  | .crashed _, on, _ => on = false
 
 /-- **The file system extension's instances** a run over the keep slot needs (M0 decision 2): `srvKeepInv`'s and the
 keep rows' context (`SrvKeep.lean`'s section `keepDefs`), carried by `SrvCustody.gen` so that a solo user's context
@@ -251,7 +254,8 @@ def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   | .crashed _ => iprop(bootstrapCrashContract cfg U γ id N dir ∗
       ⌜γ.vs = bootGo.ps U cfg.InitialClusterToken' ∧ γ.vs ≠ [] ∧ γ.vs.Nodup ∧ W64 0 ∉ γ.vs ∧ id ∈ γ.vs ∧
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
-        (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝)
+        (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f)) ∧
+        cfg.AutoCompactionRetention' = W64 0⌝)
 
 /-! The request-id machinery (§2.3) is etcdserver's sealed `srvReqIds ρ E₀ id` (M1, `InvReqIds.lean`, over idutil's
 `idutil.idMember`). -/
