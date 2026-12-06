@@ -1250,3 +1250,8 @@ and etcdserver passes it.
    `Net.lean`, or snap if it has a module low enough); the server writes `dirFresh (γ.snapLoc id)`.
 3. `raft.nodeStartAt cl N vs id st`; etcdserver passes `srvClusterN …` and `vs`. It's added to raft's importable list
    `etc/api/raft.txt`: an API change, recorded here as the plan's §4 M1 row already foresaw.
+
+### M1 decision 3 (etcd-grove-03, 2026-12-06): `srvMemberBoot_alloc`
+State it over the key `x : GName` (OS-M1c's first option). Its users build `srvReqIds` with `srvReqIds_intro` where
+they form `E₀` (M4). That avoids the circular `E₀` without a new input. **Landing:** M0–M1 do not land alone. `specOne`
+beside `spec` would be a twin on `lean`, so the branch lands with M2, when `specOne` becomes `NewServer.spec`.
