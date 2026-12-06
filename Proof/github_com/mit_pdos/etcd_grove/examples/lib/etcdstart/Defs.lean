@@ -733,7 +733,9 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
 /-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
 step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
 (`netListenerOpen`, what `net.Listen.specProto` gives) in place of `netListenerAt lis addr ∗ netAddrLeft
-addr` (an unreserved address's claim and leftover, which a set address does not have). -/
+addr` (an unreserved address's claim and leftover, which a set address does not have); and etcd's own unary
+interceptor refusing nothing on its own (`srvInterceptorNR`, `v3rpc.Server.spec`'s post: the (ii) lead's S9),
+which `Serve_dist.servesOff.law` uses for the KV entries (#84 part 2, B follow-up, 2026-12-06). -/
 def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
@@ -752,6 +754,7 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
     (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
     srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
