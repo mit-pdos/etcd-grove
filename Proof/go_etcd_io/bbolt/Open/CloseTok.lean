@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.bbolt.Mmap.RemapGather
 public import Proof.go_etcd_io.bbolt.Mmap.RemapLost
 public import Perennial.Proof.sync.Results
 public import Spec.go_etcd_io.bbolt.fdatasync
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Proof.go_etcd_io.bbolt.Open.Facts
 import all Spec.go_etcd_io.bbolt.Api
 
@@ -220,7 +221,7 @@ database returns `nil`): the error returned is `close`'s, or the sync's before i
 `1710e5c`), which only a failing file system gives. -/
 private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.nil)
     (hOwned : DB.close.spec_ownedQ (GF := GF) (hG := hG) Q)
-    (hSyncR : fdatasync.specR (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; ⌜Q err ∨ ¬ FsNoErr⌝ }} := by
@@ -307,7 +308,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     cases nos
     · -- `NoSync` false: the sync
       try wp_auto
-      wp_apply hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
+      wp_apply fdatasync.wp_R hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
           (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, -, Hsr⟩
       · iframe; iframe #
@@ -405,7 +406,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
 client's `boltState`), from `DB.Close.wp_proofQ` at `Q := fun _ => True`. -/
 theorem DB.Close.wp_tok
     (hOwned : DB.close.spec_owned (GF := GF) (hG := hG))
-    (hSyncR : fdatasync.specR (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; True }} := by

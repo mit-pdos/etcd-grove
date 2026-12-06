@@ -9,7 +9,7 @@ the file system can fail (`¬ FsNoErr`) `close` runs as in `DB.Close`; otherwise
 most `maxMapSize` (`wdbSz`, session S3g: `fileHoldsM`); a leaked mapping (the junk clause) recorded
 `¬ FsNoErr`, refuted here.
 
-W5: `Close` syncs the file first (the fork's `1710e5c`: `fdatasync.specR`, in crash mode the size's
+W5: `Close` syncs the file first (the fork's `1710e5c`: `fdatasync.wp_R`, in crash mode the size's
 crash bounds collapsed), and `DB.Close.spec`'s cases `caller` and `inv` (crash mode) are proved from
 one core (`DB.Close.wp_core`), generic in what its commit point (`closeCommit`, where the file leaves
 its mode: `bfile_out_dur`) is given: the other half of the committed data, and either nothing
@@ -21,6 +21,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.DB__Close
 public import Spec.go_etcd_io.bbolt.fdatasync
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Proof.go_etcd_io.bbolt.Open.CloseTok
 public import Proof.go_etcd_io.bbolt.Open.CloseFile
 public import Proof.go_etcd_io.bbolt.Open.Congr
@@ -256,7 +257,7 @@ becomes): `nil` and the commit point's `Q`, or `¬ FsNoErr`. -/
 private theorem DB.Close.wp_core
     (hOwned : DB.close.spec_owned (GF := GF) (hG := hG))
     (hOwnedM : DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
-    (hSyncR : fdatasync.specR (GF := GF) (hG := hG))
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG))
     (db : Loc) (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
     {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗
         closeCommit γ i D Q }}
@@ -350,7 +351,7 @@ private theorem DB.Close.wp_core
   ihave Hwa := pt_join _ _ $$ [Hwa Hwa']
   · iframe
   -- `Close`'s sync (the fork's `1710e5c`): unless `NoSync`, `fdatasync(db)`: the file's `OsMeta` back
-  -- with the same size and mappings, in crash mode the size's crash bounds the size (`fdatasync.specR`),
+  -- with the same size and mappings, in crash mode the size's crash bounds the size (`fdatasync.wp_R`),
   -- or an error only a failing file system gives
   wp_join iprop(∃ (e : GoInterface) (m' : OsMeta), err_ptr ↦ e ∗ db_ptr ↦ db ∗
       db.[DB, go!"opened"] ↦ true ∗ db.[DB, go!"file"] ↦ w.f ∗
@@ -364,7 +365,7 @@ private theorem DB.Close.wp_core
     cases nos
     · -- `NoSync` false: the sync
       try wp_auto
-      wp_apply hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
+      wp_apply fdatasync.wp_R hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
           (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, -, Hsr⟩
       · iframe; iframe #
@@ -670,7 +671,7 @@ theorem DB.Close.wp_proof
     (hOwnedM : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
     (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      fdatasync.specR (GF := GF) (hG := hG)) :
+      fdatasync.spec (GF := GF) (hG := hG)) :
     DB.Close.spec (GF := GF) (hG := hG) := by
   intro _ _ _ hd db γ i D
   cases hd with

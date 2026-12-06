@@ -230,13 +230,13 @@ theorem bWShare_some {p : BFile} {c : CsN} (h : p.cs = some c) (a : BAbs) (m : O
 
 theorem bWShare_none_os {p : BFile} (h : p.cs = none) (a : BAbs) (m : OsMeta) (bs : List ByteG) :
     bWShare (GF := GF) p a m bs ⊣⊢ osMeta p.ino (DFrac.own 1) m := by
-  rw [bWShare_none h]
+  rw [bWShare_none h]; exact ⟨.rfl, .rfl⟩
 
 theorem bWShare_some_own {p : BFile} {c : CsN} (h : p.cs = some c) (a : BAbs) (m : OsMeta)
     (bs : List ByteG) :
     bWShare (GF := GF) p a m bs ⊣⊢ csOwnIL (GF := GF) p.ino c.g c.ga ⟨m, bs, 0, 0, .idle⟩ a ∗
       ghostMapAuth (K := Nat) (V := Unit) c.ex 1 (exMap m.size) ∗ ⌜FsNoErr⌝ := by
-  rw [bWShare_some h]
+  rw [bWShare_some h]; exact ⟨.rfl, .rfl⟩
 
 /-- Outside crash mode, the premises hold. -/
 theorem syncPrem_none {p : BFile} (h : p.cs = none) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
@@ -309,7 +309,8 @@ theorem wp_bFdatasync (hS : syscall.Fdatasync.specB (GF := GF) (hG := hG))
         rw [hd]
         iframe Hm
         isplitl [Hxs]
-        · iapply (bRanges_single_none hc lo _).2 $$ Hxs
+        · simp only [rDur, List.map_cons, List.map_nil]
+          iapply (bRanges_single_none hc lo _).2 $$ Hxs
         ipureintro
         exact ⟨rfl, rfl, RSame_rDur _, fun _ => ⟨rfl, rfl⟩⟩
       · iright
@@ -398,10 +399,12 @@ theorem wp_bFdatasync (hS : syscall.Fdatasync.specB (GF := GF) (hG := hG))
       simp [csSynced]
     rw [hcs, show m.synced.size = m.size from rfl]
     iframe Hown Ha
+    isplitr
+    · ipureintro; exact hfs
     isplitl [HR HG]
     · iapply (bRanges_os p (rDur R)).2; rw [hdq]; iframe
     ipureintro
-    exact ⟨hfs, rfl, rfl, RSame_rDur R, fun _ => ⟨rfl, rfl⟩⟩
+    exact ⟨rfl, rfl, RSame_rDur R, fun _ => ⟨rfl, rfl⟩⟩
 
 end res2
 
