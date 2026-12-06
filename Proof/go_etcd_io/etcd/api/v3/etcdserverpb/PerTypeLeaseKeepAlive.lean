@@ -82,8 +82,8 @@ theorem pbLeaseKeepAliveResponseT_repSat : (pbLeaseKeepAliveResponseT (GF := GF)
       (inferInstance : IntoValTyped etcdserverpb.LeaseKeepAliveResponse
         etcdserverpb.LeaseKeepAliveResponse.ty), fun l => .rfl⟩, ?_, ?_⟩
   · intro m
-    simp only [pbLeaseKeepAliveResponseT, pbLeaseKeepAliveResponse, keepAliveRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbLeaseKeepAliveResponseT, pbLeaseKeepAliveResponse, kaRespSend, EtcdPb.leaseKeepAliveRespRoC]
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbLeaseKeepAliveResponseT, pbLeaseKeepAliveResponse]

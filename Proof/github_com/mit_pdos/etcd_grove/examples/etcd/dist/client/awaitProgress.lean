@@ -33,7 +33,7 @@ set_option maxHeartbeats 800000 in
 theorem awaitProgress.wp_proof
     (wp_IPN : WatchResponse.IsProgressNotify.spec (GF := GF) (hG := hG)) :
     awaitProgress.spec (GF := GF) (hG := hG) := by
-  intro CS VS γk P wch γ rangeEnd upTo sl evs rs hW hpk hkeys hc0 hl0
+  intro CS VS γk P pfx wch γ rangeEnd upTo sl evs rs hpk hkeys hc0 hl0
   wp_start as ⟨#Hw, Hcons, #Hinv, Hs0, Hcap0, Hcok⟩
   icases etcdstart.collectOk_elim _ _ _ _ $$ Hcok with ⟨%Hcp, #Hrevs0⟩
   ihave #Pcli : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
@@ -42,8 +42,8 @@ theorem awaitProgress.wp_proof
   ihave IH : (∃ (evs0 : List cev) (sl : GoSlice) (rs : List RespModel),
       "evs" ∷ evs_ptr ↦ sl ∗ "Hs" ∷ sl ↦* evs0 ∗
       "Hcap" ∷ ownSliceCap cev sl (DFrac.own 1) ∗
-      "Hcons" ∷ cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) rs ∗
+      "Hcons" ∷ cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) rs ∗
       "%Hc" ∷ ⌜(∀ r ∈ rs, r.canceled = false) ∧ evs0.length = (eventsOf rs).length ∧
         (upTo = W64 0 ∨ sint.Z upTo ≤ 1 + evs0.length) ∧ evs0.length + 1 < 2 ^ 63 ∧
         ∀ (i : Nat) (e : cev), evs0[i]? = some e →
@@ -58,8 +58,8 @@ theorem awaitProgress.wp_proof
     exact ⟨hc0, hl0, Hcp.1, Hcp.2.1, Hcp.2.2⟩
   wp_for IH
   wp_apply (wp_cacheWatch_receive (EM := client.etcdModelOfKV γk) wch γ
-      (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-      (some (keyPredForRange ckPfx rangeEnd)) (W64 2) rs) $$ [Hcons] as %v %ok H
+      (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+      (some (keyPredForRange pfx rangeEnd)) (W64 2) rs) $$ [Hcons] as %v %ok H
   · iframe #; iframe
   cases ok
   · -- the channel closed
@@ -94,8 +94,8 @@ theorem awaitProgress.wp_proof
     rcases List.mem_append.mp hr' with h | h
     · exact Hc.1 r' h
     · simp at h; rw [h]; exact hcan
-  ihave #Hlog' : cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-      (some (keyPredForRange ckPfx rangeEnd)) (W64 2) (rs ++ [r]) $$ []
+  ihave #Hlog' : cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+      (some (keyPredForRange pfx rangeEnd)) (W64 2) (rs ++ [r]) $$ []
   · icases Hlog with (%h | #H)
     · simp at h
     · iexact H
@@ -106,7 +106,7 @@ theorem awaitProgress.wp_proof
   cases hpn : r.isProgressNotify
   · -- not a progress notification: append its events
     try simp only [Bool.false_eq_true, ↓reduceIte]
-    imod log_ck γk P hW hpk rangeEnd hkeys (rs ++ [r]) hc' $$ Hinv Hlog' with #Hall
+    imod log_ck_src γk P pfx hpk rangeEnd hkeys (rs ++ [r]) hc' $$ Hinv Hlog' with #Hall
     ihave #Hevf : □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
         evFact γk P (2 + evs0.length + j) e $$ []
     · iintro !> %j %e %hj
@@ -251,7 +251,7 @@ theorem awaitProgress.wp_proof
   · -- a progress notification: its revision is not past the events
     try simp only [↓reduceIte]
     have hev : r.events = [] := isProgressNotify_events hpn
-    imod log_ck_progress γk P hW hpk rangeEnd hkeys (rs ++ [r]) hc' r
+    imod log_ck_progress_src γk P pfx hpk rangeEnd hkeys (rs ++ [r]) hc' r
         ⟨by simp, hev⟩ $$ Hinv Hlog' with %Hp
     have hp : sint.Z r.hdrRev ≤ 1 + evs0.length := by
       have : (eventsOf (rs ++ [r])).length = (eventsOf rs).length := by

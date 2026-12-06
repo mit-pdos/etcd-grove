@@ -43,6 +43,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --lintest > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/Link.lean
        etc/gen-link.py --perclient > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/perclient/Link.lean
        etc/gen-link.py --lintest-counter > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/counter/Link.lean
+       etc/gen-link.py --etcdapi > Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/Link.lean
        etc/gen-link.py --lintest-logkv > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkv/Link.lean
        etc/gen-link.py --lintest-logkvcompact > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkvcompact/Link.lean
        etc/gen-link.py --lintest-logkvsnap > Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkvsnap/Link.lean
@@ -403,6 +404,12 @@ LEAN_FIRST = {
                     "github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Assumptions",
                     "The porcupine driver's per-client variant's proofs "
                     "(`examples/lib/lintest/perclient`)", [""]),
+    # the bbolt etcd-API workload's sequential model (examples/bbolt/etcdapi/model.go,
+    # notes/bbolt-etcdapi-proof.md W1)
+    "--etcdapi": ("link-lean-first-etcdapi.txt",
+                  "github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi",
+                  "github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions",
+                  "The bbolt etcd-API workload's model proofs (`examples/bbolt/etcdapi`)", [""]),
     # its instance, a counter under a mutex (examples/lib/lintest/counter), over the driver's (`@`)
     "--lintest-counter": ("link-lean-first-lintest-counter.txt",
                           "github_com.mit_pdos.etcd_grove.examples.lib.lintest.counter "
@@ -667,7 +674,7 @@ for _m in ["--backend", "--mvcc", "--mvccfull", "--txn", "--apply", "--server", 
 # The mode whose results are put in a namespace of their own (see the docstring).
 NAMESPACED = {"--backend": "backend", "--client": "client", "--concurrency": "concurrency", "--leasing": "leasing", "--recipes": "recipes", "--v3lock": "v3lock", "--v3election": "v3election",
               "--txn": "txn", "--porcupine": "porcupine", "--porcupine-dag": "porcupine", "--lintest": "lintest", "--perclient": "perclient",
-              "--lintest-counter": "lintest", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
+              "--lintest-counter": "lintest", "--etcdapi": "bbolt_etcdapi", "--lintest-logkv": "lintest", "--lintest-logkvcompact": "lintest", "--lintest-logkvsnap": "lintest", "--lintest-logkvrw": "lintest", "--lintest-logkvappend": "lintest", "--linkv3p": "etcd_partition", "--linkvtxn": "etcd_txnlin", "--linkvtxn-main": "etcd_txnlin", "--watchkv": "etcd_watch", "--prophkv": "goose_prophkv", "--authkv": "etcd_auth", "--authkv-main": "etcd_auth", "--cachekv": "etcd_cache", "--common": "etcdstart", "--cluster3": "cluster3", "--k8s": "kubernetes", "--k8s-etcd3": "k8s", "--cacher": "cacher", "--k8setcd3": "k8s_etcd3", "--apply": "apply", "--v3rpc": "v3rpc", "--read": "read",
               "--workqueue": "workqueue", "--consistency": "consistency", "--k8scache": "k8scache", "--k8sinformers": "k8sinformers",
               "--apimodel": "apimodel", "--bboltfs": "osfs_bboltfs", "--deployment": "etcd_dist"}
 # The Links a mode imports for the callees' results they already define (see "Reuse" above), by
@@ -874,6 +881,11 @@ EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib
                               # trust-boundary spec, Perennial's `context.WithValue` and `sync/atomic` (`=` callees)
                               "Proof.strings.ToLower", "Perennial.Proof.context.Results",
                               "Perennial.Proof.sync.atomic.Link"]
+# (#81, freeze at birth, 2026-12-05) `cloneCompare`'s proof over `proto.ClonePb` and `Compare`'s proved
+# `PbCodecOk` (`=pbCmpC_codecOk_linked`), in every mode that links it
+for _m in ("--client", "--k8s", "--k8s-etcd3", "--authkv", "--leasing", "--concurrency", "--recipes",
+           "--linkvtxn"):
+    EXTRA_IMPORTS.setdefault(_m, []).append("Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked")
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
 # `cache/v3/EtcdModel.lean`, the vertical slice's unit V1): their sections take it as a variable.
 EM_MODES = {"--cache", "--concurrency", "--leasing", "--recipes", "--v3lock", "--v3election"}

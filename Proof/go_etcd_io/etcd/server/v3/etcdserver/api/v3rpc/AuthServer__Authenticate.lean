@@ -31,8 +31,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.AuthServer.Authenticate.wp_proof
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.AuthServer.Authenticate.spec (GF := GF) (hG := hG) := by
-  intro p s ctx r P Q
-  wp_start as ⟨#Has, HP, #Hin⟩
+  intro p s ctx r P Q Pm
+  wp_start as ⟨#Has, HP, #Hin, #HPm⟩
   iunfold v3rpc.authServerIs at Has
   icases Has with ⟨%Hpn, #Hauth⟩
   (try wp_auto)
@@ -43,25 +43,26 @@ theorem v3rpc.AuthServer.Authenticate.wp_proof
   · subst He
     (try wp_auto)
     iapply HΦ
-    iunfold v3rpc.authWrapOut
+    iunfold v3rpc.authWrapOutP
     ileft
     iframe HQ
     ipureintro; rfl
   · subst Hres
     rcases err with ei | _
     · (try wp_auto)
-      wp_apply (v3rpc.togRPCError_plain hTog) $$ [] as %e ⟨%Hne, #HSe⟩
+      ihave #Hsi := v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h) $$ Herr
+      ihave ⟨HQ, #HMs⟩ := HPm $$ %(GoInterface.ok ei) HQ Hsi
+      wp_apply hTog Pm (GoInterface.ok ei) $$ [] as %e ⟨%Hne, #HSe, #Hgo⟩
       · iframe #
-        iapply (v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h)) $$ Herr
       (try wp_auto)
       iapply HΦ
-      iunfold v3rpc.authWrapOut
+      iunfold v3rpc.authWrapOutP
       iright
       isplitr
       · ipureintro; exact ⟨rfl, Hne⟩
       iframe HSe
       iexists (GoInterface.ok ei)
-      iframe HQ
+      iframe HQ Hgo
       ipureintro; exact He
     · exact absurd rfl He
 

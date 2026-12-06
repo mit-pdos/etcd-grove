@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.bbolt.Commit.MetaPage
 public import Proof.go_etcd_io.bbolt.Commit.PwMeta
 public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
 public import Spec.go_etcd_io.bbolt.fdatasync
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.os.CrashStIL
 public import Proof.go_etcd_io.bbolt.Inv.BFileCommit
 public import Proof.go_etcd_io.bbolt.Inv.BFileSynced
@@ -193,8 +194,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hWriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
     (hSync : fdatasync.spec (GF := GF) (hG := hG))
     (hInc : TxStats.IncWrite.spec (GF := GF) (hG := hG))
-    (hWC : os.File.WriteAt.specCrashILR (GF := GF) (hG := hG))
-    (hSyncC : fdatasync.specC (GF := GF) (hG := hG)) :
+    (hWC : os.File.WriteAt.specCrashILR (GF := GF) (hG := hG)) :
     Tx.writeMeta.spec (GF := GF) (hG := hG) := by
   intro K tx r sm q dq mp mv f fd C C' om b l dqf dqw Ψ hroot hfl hmp hsz hmaps hl
   wp_start as ⟨#Hcore, #Hreg, Hst, Hdb, Hme, Hmv, Hf, Hwa, Hfo, Hfd, Hm, #Hsy, Hcp⟩
@@ -309,7 +309,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     ihave %hns0 := typedPointsto_agree_wand _ _ _ _ _ $$ Hns Hns0
     subst hns0
     wp_auto
-    wp_apply hSyncC K.db f fd K.p c C' C om' (4096 * (mv.txid'.toNat % 2)) ys dqf dqf hc hns
+    wp_apply fdatasync.wp_C hSync K.db f fd K.p c C' C om' (4096 * (mv.txid'.toNat % 2)) ys dqf dqf hc hns
       (by rw [hpar]) (by rw [hys, hbuf])
       $$ [Hf Hfo Hfd Hm Hys] as %e2 ⟨Hf, Hfo, Hfd, %He, %m', %ys', Hm, Hys, %hm2⟩
     · iframe; iframe #
@@ -503,7 +503,7 @@ theorem Tx.writeMeta.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       ileft; ipureintro; rfl
     | false =>
       wp_auto
-      wp_apply hSync K.db f fd K.p K.p.ino _ dqf dqf $$ [Hf Hfo Hfd Hm]
+      wp_apply fdatasync.wp_plain hSync K.db f fd K.p K.p.ino _ dqf dqf $$ [Hf Hfo Hfd Hm]
         as %e2 ⟨Hf, Hfo, Hfd, ⟨%m', Hm, %Hm'⟩, Hr⟩
       · iframe #; iframe
       icases Hr with (%He | ⟨%He, #Hfe⟩)

@@ -6,12 +6,15 @@
 `ReqBank`.
 
 **Proof sketch.** `DB.Begin.spec` (read) with the caller's token and update (its `COMM` is `P D`, `Begin`'s `Q σ := P σ.data`);
-mark the transaction managed (`TxView.ro D true ns`: `fn` cannot `Commit`/`Rollback` it, which
-panic on a managed transaction, as it must give the transaction back); call `fn` by its contract;
-unmark, `Tx.Rollback.spec` (gives the token back). On `Begin`'s error, `fn` is not called and the
-update comes back.
+split the transaction and its liveness in halves and lend one of each to `fn` (`TxView.ro D false ns`:
+with half, `fn` cannot `Rollback` it, which takes the whole and panics on a managed transaction; every
+read takes any fraction); call `fn` by its contract; with the halves back, `Tx.Rollback.spec` (gives
+the token back). On `Begin`'s error, `fn` is not called and the update comes back.
 
-**Changes.** New (the old API left `View` out).
+**Changes.** New (the old API left `View` out). Converged on the real tree's
+`Spec/go_etcd_io/bbolt/DB__View.lean` (ledger 2026-12-06, B2 of #88): the callback gets half of an
+unmanaged transaction, not the whole marked managed (`TxView.ro D true ns`); the `managed` flag stays
+for `DB.Update`, whose callback writes and needs the whole.
 
 **Margin.** `fn` must not panic (`View` does not recover it).
 -/
@@ -36,8 +39,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-/-- `db.View(fn)`: `fn` runs on a read transaction of the committed data `D` read at its begin (the
-caller's read update, with `P D`), and its error is returned; or `Begin`'s error and the update
+/-- `db.View(fn)`: `fn` runs on half of a read transaction of the committed data `D` read at its begin
+(the caller's read update, with `P D`), and its error is returned; or `Begin`'s error and the update
 back. -/
 def DB.View.spec : Prop :=
   ∀ [HasExt osFsExt] (db : Loc) (γ : BoltName) (ns : Bool) (fn : GoFunc) (P : Data → IProp GF)
@@ -46,8 +49,9 @@ def DB.View.spec : Prop :=
       AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
         <{ boltState γ q σ, COMM P σ.data }> ∗
       (∀ (tx : Loc) (D : Data) (Φ : val → IProp GF),
-        P D -∗ boltTx tx γ 1 (TxView.ro D true ns) -∗ txLive tx 1 -∗
-        ▷ (∀ err : GoInterface, boltTx tx γ 1 (TxView.ro D true ns) -∗ txLive tx 1 -∗ Q D err -∗
+        P D -∗ boltTx tx γ (1 : Qp).half (TxView.ro D false ns) -∗ txLive tx (1 : Qp).half -∗
+        ▷ (∀ err : GoInterface, boltTx tx γ (1 : Qp).half (TxView.ro D false ns) -∗
+          txLive tx (1 : Qp).half -∗ Q D err -∗
           Φ #err) -∗
         WP (App (Val #fn) (Val #tx)) {{ Φ }}) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"View")) (Val #fn))

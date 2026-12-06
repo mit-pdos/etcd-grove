@@ -145,7 +145,7 @@ public import Proof.go_etcd_io.etcd.client.v3.newClient
 public import Proof.google_golang_org.grpc.peer.Peer__String
 public import Proof.go_uber_org.zap.internal.pool.Pool__Put
 public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Build
@@ -263,6 +263,7 @@ public import Perennial.Proof.math.Link
 public import Perennial.Proof.context.Link
 public import Perennial.Proof.sync.atomic.Link
 public import Proof.google_golang_org.grpc.NewClientLinked
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 
 @[expose] public section
 
@@ -385,17 +386,9 @@ theorem fmt.wp_SprintfArgs :
     EtcdGrove.fmt.SprintfArgs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fmt.SprintfArgs.wp_proof
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -707,6 +700,14 @@ theorem resolver.EtcdManualResolver.wp_Build :
 theorem v3.Client.wp_dialWithBalancer [HasExt reflectExt] :
     EtcdGrove.Client.dialWithBalancer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.dialWithBalancer.wp_proof v3.Client.wp_Endpoints v3.Client.wp_credentialsForEndpoint grpc.wp_WithResolvers v3.Client.wp_dial resolver.EtcdManualResolver.wp_Build
+
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
 
 theorem v3.CompactOp.wp_applyCompactOpts :
     EtcdGrove.CompactOp.applyCompactOpts.spec (GF := GF) (hG := hG) :=

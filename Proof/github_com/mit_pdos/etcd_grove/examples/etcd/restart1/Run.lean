@@ -107,7 +107,7 @@ theorem Run.wp_proof
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule
       hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd, #Hret⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -163,7 +163,7 @@ theorem Run.wp_proof
     icases Hf with ⟨%Hρ, -⟩
     ipureintro; rw [Hρ.1]
   have Hb1 : ρ.rd.raft.raft.boot.length ≤ 1 := by rw [Hρr, hboot]; simp [LogEntry.toEntries, hblen0]
-  have Hsc : srvStop.scope E := ⟨HE.2, by rw [HE.1.2.2.2, HE0cmp]⟩
+  have Hsc : E.authOn = false := HE.2
   wp_apply (wp_stop s E E ρ id dd γn Hb1 Hsc) $$ [Hsr Hrds] as Hrr
   · iframe; iframe #
   rw [Hρr]

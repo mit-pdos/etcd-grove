@@ -190,7 +190,7 @@ theorem DB.freepages.wp_proof
     try wp_auto
     try simp only [_root_.decide_true, ↓reduceIte]
     try wp_auto
-    wp_apply wp_Rollback_r K tx PairSrc.spare _ _ $$ [Hrd] as %err' ⟨%He, -, Hpair⟩
+    wp_apply wp_Rollback_r K tx PairSrc.spare _ _ $$ [Hrd] as %err' ⟨%He, -, Hpair, -⟩
     · iexact Hrd
     subst He
     try wp_auto

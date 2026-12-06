@@ -663,12 +663,8 @@ theorem wsElem_mono' (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
 
 theorem sendTok_lookup (γs : StreamNames) (L : List v3rpc.WatchReqM) (i : Nat) (r : v3rpc.WatchReqM) :
     cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequest) γs L ∗ v3rpc.upAtW γs i r ⊢
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗ ⌜L[i]? = some r⌝ := by
-  iintro ⟨Ht, #Hu⟩
-  unfold cliSendTok v3rpc.upAtW
-  ihave %H := mono_list_auth_idx_lookup _ _ _ _ _ $$ Ht Hu
-  iframe
-  ipureintro; exact H
+      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗ ⌜L[i]? = some r⌝ :=
+  v3rpc.cliSendTok_upAtW γs L i r
 
 theorem ans_fresh (γs : StreamNames) (ansd : List Nat) (i : Nat) (r : v3rpc.WRun GF) :
     ([∗list] j ∈ ansd, ansH (GF := GF) γs j) ∗ streamAuxIs γs (v3rpc.auxOf r) ∗
@@ -1744,9 +1740,6 @@ instance bcastCov_persistent (V : WEnv GF) (γs : StreamNames) (S : RunSt) (r : 
     (nx : Nat) (x : mvcc.api.WResp) (X : w64) (ws : Loc) :
     Persistent (bcastCov V γs S r nx x X ws) := by
   unfold bcastCov; infer_instance
-
-instance cancelQ_timeless (γs : StreamNames) (id : w64) : Timeless (v3rpc.cancelQ (GF := GF) γs id) := by
-  unfold v3rpc.cancelQ v3rpc.upAtW; infer_instance
 
 /-- **One id's registered watcher**: two `regFacts` of one id name one range and first revision
 (the run's registry entry, by the stream's auxiliary name). -/

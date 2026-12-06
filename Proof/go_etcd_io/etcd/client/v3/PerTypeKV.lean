@@ -218,8 +218,8 @@ theorem pbRangeResponseT_repSat : (pbRangeResponseT (GF := GF)).RepSat := by
       fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    simp only [pbRangeResponseT, pbRangeResponse, rangeRespMsg]
-    iintro ⟨%H, -⟩
+    simp only [pbRangeResponseT, pbRangeResponse, rangeRespSend, EtcdPb.rangeRespRoC]
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l m
   simp only [pbRangeResponseT, pbRangeResponse]

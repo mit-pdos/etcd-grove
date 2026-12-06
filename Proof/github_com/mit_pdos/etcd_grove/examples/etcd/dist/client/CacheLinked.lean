@@ -5,13 +5,29 @@
 `RunCache.wp_proof` at its linked callees: the cache library's (`go_etcd_io/etcd/cache/v3/Link.lean`), the cache
 example's helpers' dist copies, etcdstart's, clientv3's option constructors, `context` and `time`, the client's
 linked `client.v3.kv.wp_Get` (at the client's `isKv` of the auth-off view, stage B′), the interim axioms `Watch_dist` and
-`RequestProgress_dist`, and the writers (`remoteWriters.wp_proof`, N10a's, over `reportAll`, `CallAll`,
-`lib/remote`'s `Report`, `writerAttempt` and the writers' codec: `WatchLinked.wp_remoteWriters`, the watch
-workload's). No hypothesis.
+`RequestProgress_dist`, and the cache workload's history (`cacheHistory.wp_proof`, #84: perclient's `History`,
+`cacheGen`/`cacheKey` over txnwork's `Keys`, lintest's counter clock, `cacheGet` over the cache's `Get` and Perennial's
+prophecies, kvremote's `Codec`, `lib/remote`'s `Do`), `checkCacheLin` (txnwork's `Model`, porcupine), `cachePuts` and
+`cacheNote` (`fmt.Sprintf`). No hypothesis.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.RunCache
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheHistory
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheGen
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheKey
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheGet
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.checkCacheLin
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cachePuts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheNote
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Link
+public import Proof.github_com.anishathalye.porcupine.Link
+public import Proof.fmt.SprintfPure
+public import Perennial.Proof.fmt.Link
+public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchLinked
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.GenAllR
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.remoteWriters
@@ -71,11 +87,20 @@ variable [NaInvG GF]
 /-- **The cache workload's orchestrator, linked** (the writers' calls as the watch workload's,
 `WatchLinked.wp_remoteWriters`, over N10a's linked `writerCodec`). -/
 theorem wp_RunCache [HasExt reflectExt] : RunCache.spec (GF := GF) (hG := hG) :=
-  RunCache.wp_proof (GenAll_receipts.wp_proof EtcdGrove.etcdstart.wp_Gen) (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
+  RunCache.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     ended.wp_proof checked.wp_proof client.v3.kv.wp_Get Watch_dist.wp_proof RequestProgress_dist.wp_proof
     context.wp_ErrAny context.WithTimeoutBackground.wp_proof (WithPrefix.wp_proof getPrefix.wp_proof) WithRev.wp_proof
     wp_New Cache.wp_Watch Cache.wp_RequestProgress Cache.wp_Get Cache.wp_Close
-    wp_remoteWriters
+    (cacheHistory.wp_proof EtcdGrove.perclient.wp_History
+      (cacheGen.wp_proof EtcdGrove.etcd_txnlin.wp_Keys EtcdGrove.etcdstart.wp_Gen
+        (cacheKey.wp_proof EtcdGrove.etcd_txnlin.wp_Keys))
+      EtcdGrove.lintest.wp_CounterClock
+      (cacheGet.wp_proof Cache.wp_Get context.WithTimeoutBackground.wp_proof context.wp_ErrAny
+        github_com.goose_lang.primitive.wp_NewProph github_com.goose_lang.primitive.ProphId.wp_ResolveU64)
+      EtcdGrove.kvremote.wp_Codec (fun {_ _} => EtcdGrove.remote.wp_Do))
+    (checkCacheLin.wp_proof EtcdGrove.etcd_txnlin.wp_Model EtcdGrove.porcupine.wp_CheckOperationsVerbose)
+    cachePuts.wp_proof (cacheNote.wp_proof (fun format ps args xs pargs dq he hf hp hq =>
+      EtcdGrove.fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf format ps args xs pargs dq he hf hp hq))
     _root_.Perennial.time.wp_AfterFunc _root_.Perennial.time.Timer.wp_Stop etcdstart.wp_MaxRev
     cacheCollect.wp_proof (awaitProgress.wp_proof client.v3.WatchResponse.wp_IsProgressNotify)
     checkProgress.wp_proof etcdstart.wp_Check (checkGet.wp_proof lastVal.wp_proof hasKey.wp_proof)
