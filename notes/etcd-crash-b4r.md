@@ -835,3 +835,12 @@ This is B4-R's R5 remainder: there is no other route to `hR`.
 `srvWalKeep := walAreaOk ∗ walCrashTok`, keeping the WAL area's whole fact, which `storage_walOpen_keep` used to cut down.
 - **Why:** it is an internal change to the keep, like option A, and it supplies `ReceiptBoundLe GF (2^62)` to `memberWal_crashBoot`/`treeSplitKW`. Route (ii) would be a premise.
 - **Then:** fix its producers (`storage_walOpen_keep`, `MemberSlotAlloc.lean:250,314,383`) and users (`MemberBoot`, `MemberWalBoot`, `memberWal_crash`); switch `memberKeepR_crash_law_holds` onto `treeSplitKW` (as `srvKeepRF_crash_law_holds` does) or `memberWal_crashBoot`; delete `memberWal_crash`.
+
+### Decision on B4R-W5's question (etcd-grove-03, 2026-12-06): (a′), through the one triple
+Not by editing `NewServer.specC`: it is the old crash spec, which M5 deletes.
+- **The image that changes:** the keep-form image enters through the one triple's predicate. `srvMemberDir`'s `crashed w` cases (and `MemberDir.bootContract`'s ties if needed) name `srvCrashImageAtK`, with `snapDirPre` added to it or beside it (same source as `srvCrashImageAt`'s).
+- **`memberGen`:** its restart arm becomes `memberRestartK`.
+- **Readers:** `MemberBootHolds.lean:65` and `MemberCrashBoot.lean:741` read the arm through `NewServer.arm.law (gen, crashed w)`. M3 already routes the crash use through the triple; any remaining `specC` use there moves to it.
+- **Landing:** stages 3–5 land together.
+- **Classification:** `srvMemberDir` is the triple's own predicate and `NewServer.spec`'s text names it abstractly, so this is no Go function's spec text, no statement and no trust change.
+- **Not (b):** an interim reshaping of `memberImageRowsR` would be undone at stage 5.
