@@ -22262,8 +22262,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
     i) st o⌝ ={⊤∖Eop}=∗ Φ o`; `linF` likewise. The old text is kept as `linA` (`lin_linA`). `lin_linF`, `lin_linFD`,
     `linF_read_lin`, `slotUpd`, `RBase.svc`: statements unchanged.
   - `RBase.ansOk_read` deleted (only kvremote's `Store` set it; `StoreAns.kvAns_read` deleted if dead).
-  - Internal `runClient.spec`: `linInv (liftM F.M)`/`clientTok (α := OpV × F.D)` → `linInv (liftP F)`/`clientTok (α :=
-    OpV × (F.D ⊕ (σ × σ)))` (a record logged at the commit as `.inr (s, s')`, swapped to `.inl d` at return).
+  - Internal `runClient.spec` (final text, kvscw-tw17): pre `inv lintestN (linInv (liftM F.M) clockVal n γ) ∗ clientTok
+    (α := OpV × F.D) γ (sint.nat id) ([], lr)` → `inv lintestN (linInvP F libState clockVal n γ) ∗ clientTok (α := OpV ×
+    (F.D ⊕ Nat)) γ (sint.nat id) ([], lr)`; post `clientTok γ (sint.nat id) (Lc, lr')` (over `Lc : List ((OpV × F.D) ×
+    w64)`) → `clientTok γ (sint.nat id) (Lc.map inlRec, lr')`, the rest unchanged (`ClientOk id hc (Lc.map prjRec)`,
+    `decsOk F (Lc.map Prod.fst)`). `linInvP` (`lintest/Defs.lean`) is `linInv` over the model `liftP F P`, where a
+    pending operation is logged at its commit as `.inr k`, stepping by `P k = (s, s')` (`F.le s` then `s'`), with `P`
+    existential in the invariant (σ is not countable, so it cannot sit in a ghost map) and each `.inr k` record carrying
+    `savedPredOwn k DFrac.discard (validFor F (P k))` (`pendRec`); at return the decoding `d` the update gives is valid
+    at `P k` (`savedPred_valid_agree`) and the record is swapped to `.inl d` (`InvOk.swapLe`, `liftP_refine`). The
+    draft's `.inr (s, s')` records were replaced by this because `σ × σ` is not `Pos.Countable`.
 - **Meaning of unchanged texts.** The lintest Spec files (Run, RunLin, RunLin2, RunLin2Chk) and the remote Spec files
   (Do, counter Client, Check, Run) keep their text, but `decApplySpec` is now a weaker hypothesis (their theorems are
   stronger), and under `lin` the far side's obligation is weaker while the dialer's is stronger. No
