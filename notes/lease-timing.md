@@ -22,6 +22,14 @@ failing Go test and an `issues/` entry each; Perennial gets only a nondeterminis
 
 S3's texts go to coordinator-E (for Upamanyu) and etcd-grove-03 (for Frans) before anything lands.
 
+**Landing order** (coordinator-E, #90 7460483381; 7460497218). The wiring (the `leaseTiming` constructor
+and its Go cases, OK'd as texts) widens `etcd_robust`/`etcd_robust_nocrash`, so it lands together with S5,
+not earlier. S4 shows the workload's checks fail on the pinned code (three stale-leader windows), so the
+statement is not true of it until the fork fixes land: an interim axiom on `leasetiming`'s functions
+would be false. The order is therefore the S4 fork fixes, then S5 with the wiring. The statements'
+docstring says what the checks' guarantee rests on: the clock-drift part of `etcdEnvAssumption` and the
+fork's fixes of the three windows.
+
 ## Ledger: changes to the workload's checks
 
 Newest first, as `notes/specs-only/ledger.md`: what changed from #90's issue body, and why.
