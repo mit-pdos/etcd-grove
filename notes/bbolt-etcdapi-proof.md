@@ -539,6 +539,11 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   known record's `ret ≠ neverN` (`recOut`) does not follow from `history.now`'s post (`t = 2^63-1` is
   allowed); fix: drop it from `recOut` and `rec_known` (the witness never uses it). (4) `WellFormed` has
   no spec, which `Check` needs.
+- **Proved over their callees' specs** (H17, 2026-12-06): `roundTrip` (with `ansP`'s bound on the answers'
+  bodies, the fifth finding of the ledger entry), `defrag`, `oneShot`, `session`, `WellFormed`; with
+  `randomOneShot`, `audit` and `client` they link (`--skip-unproved` still drops `checkRound`, `Check`).
+  `roundWitness_law_holds` is H23's (`WitnessLaw.lean`). Left: `checkRound` and `Check` (W2f), which need the
+  laws of the round's start and close (below), never written.
 - **Proved over their callees' specs** (H15): `client`, `randomOneShot`, `audit`; laws `tok_issue`,
   `tok_noCommit`, `tok_askCommit` (Ghost), `conv_register` (Proto), `hist_return_add`.
 
