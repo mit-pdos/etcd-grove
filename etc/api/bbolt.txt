@@ -52,6 +52,7 @@ importable Spec.go_etcd_io.bbolt.DB__View
 importable Spec.go_etcd_io.bbolt.DB__Info
 importable Spec.go_etcd_io.bbolt.DB__Stats
 importable Spec.go_etcd_io.bbolt.Tx__Commit
+importable Spec.go_etcd_io.bbolt.Tx__Cursor
 importable Spec.go_etcd_io.bbolt.Tx__Rollback
 importable Spec.go_etcd_io.bbolt.Tx__Bucket
 importable Spec.go_etcd_io.bbolt.Tx__CreateBucket

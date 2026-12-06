@@ -167,7 +167,7 @@ theorem Cursor.next_w.wp_proofQ
       (nl1 : Loc → Option (Loc × Nat)),
       "Hw" ∷ wtxWQ K tx r m q X ∗ "Hcc" ∷ c ↦ Cursor.mk bl stk1 ∗ "Hs" ∷ stk1 ↦* els1 ∗
       "Hcap" ∷ ownSliceCap elemRef stk1 (DFrac.own 1) ∗ "Hown" ∷ wStkOwn r nl1 X.v rt ipg els1 ∗
-      "%Hinv" ∷ ⌜wStk nl1 X.v (wEs X S) bl rt ipg els1 pids1 ∧
+      "%Hinv" ∷ ⌜wStk S.isRoot nl1 X.v (wEs X S) bl rt ipg els1 pids1 ∧
         wNextTo X.v (wEs X S) pids1 els1 = wNextTo X.v (wEs X S) pids els ∧
         ((els1 = els ∧ pids1 = pids ∧ nl1 = nl) ∨
          (leafIdx els1 = 0 ∧ leafCnt X.v (wEs X S) pids1 els1 = 0))⌝ : IProp GF) $$ [Hw Hc Hs Hcap]
@@ -281,7 +281,7 @@ theorem Cursor.next_w.wp_proofQ
             (by cases T with | nil => exact absurd rfl hT | cons _ _ => simp only [List.length_append, List.length_cons]; omega) hp0 hpg]
           exact hcntlt)
       have hleafok : sPathR nl1 X.v bl rt (E ++ [x']) (P ++ [p]) →
-          sLeafOK X.v ipg (wEs X S) (P ++ [p]) (E ++ [x']) := fun h => by
+          sLeafOK S.isRoot X.v ipg (wEs X S) (P ++ [p]) (E ++ [x']) := fun h => by
         obtain ⟨rfl, rfl⟩ := hpath h
         exact WNext.sLeafOK_snoc X.v ipg (wEs X S) E (P ++ [p]) x0 x' (by simp; omega)
           (by rw [hx']) hlo1

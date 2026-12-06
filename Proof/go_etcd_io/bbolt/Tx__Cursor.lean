@@ -2,13 +2,16 @@
 The proof of `Spec/go_etcd_io/bbolt/Tx__Cursor.lean` (B3 of `notes/bbolt-etcdapi-gap.md`).
 `tx.root.Cursor()`: `Bucket.Cursor_i` on the transaction's root bucket. A reader (`wp_reader`): half
 of its `rdTxK` beside half of its root bucket (`rdTxK_root_split`), the statistics token of the half
-(`rdTxK_cur_acc`); the new cursor is `boltCurDef`'s root case (`boltCurRootDef`), unpositioned.
+(`rdTxK_cur_acc`); the new cursor is `boltCurDef`'s root case (`boltCurRootDef`), unpositioned. A
+writer (`wp_writer`): its `wtxWQ` lends the statistics token (`wtxWQ_stats_acc`) and the root
+bucket's `tx` field (`wtxWQ_root_tx_db`); the cursor's stack is empty. `wp_proof` splits on the kind.
 -/
 module
 
 public import Spec.go_etcd_io.bbolt.Tx__Cursor
 public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
 public import Proof.go_etcd_io.bbolt.Read.Pub
+public import Proof.go_etcd_io.bbolt.Read.PubWCur
 public import Proof.go_etcd_io.bbolt.Commit.CheckSplit
 import all Spec.go_etcd_io.bbolt.Api
 
@@ -77,6 +80,62 @@ theorem Tx.Cursor.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   isplitr
   · ipureintro; trivial
   ipureintro; rfl
+
+/-- **A writer's `Tx.Cursor`.** -/
+theorem Tx.Cursor.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+    (hcur : Bucket.Cursor_i.spec (GF := GF) (hG := hG))
+    (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) (hrw : T.rw = true) :
+  {{ boltTx (GF := GF) tx γ q T }}
+    (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Cursor")) (Val #()))
+  {{ (c : Loc), RET #c; boltTx tx γ q T ∗ boltCur tx γ c T (rootCurEnts T.cur) none }} := by
+  wp_start as Ht
+  unfold boltTx boltCur
+  ihave Ht := (boltTxDef_wtxWQ _ _ tx q T hrw).1 $$ Ht
+  icases Ht with ⟨%K, %r, %cv, %X, %HK, #Hfull, #Hvo, Hv, Hw, Hst, %Hf⟩
+  obtain ⟨hKB, hKN, hTc⟩ := HK
+  obtain ⟨hok, hcur', hbase, hgens, hwr, hwc⟩ := Hf
+  icases wtxWQ_heapOK K tx r true q X $$ Hw with ⟨Hw, %Hhok⟩
+  icases wtxWQ_reg_rw K tx r true q X $$ Hw with ⟨Hw, #Hreg, %Hrw⟩
+  have hrl : X.rl = txRoot (GF := GF) tx := Hhok.1
+  obtain ⟨R, hR⟩ := Option.isSome_iff_exists.1 hok.1.2.2.2.2.1
+  icases wtxWQ_root_tx_stats K tx r true q X R hR Hhok $$ Hw with ⟨#Hcore, -, Htx, Hsk, Hwb⟩
+  wp_auto
+  rw [show tx.[Tx, go!"root"] = txRoot (GF := GF) tx from rfl, ← hrl]
+  wp_apply hcur K tx r true q X.rl (DFrac.own q) $$ [Hsk Htx]
+    as %c ⟨%stk, Hc, Hs, Hcap, Hsk, Htx⟩
+  · iframe; iframe #
+  ihave Hw := Hwb $$ Htx Hsk
+  iapply HΦ
+  isplitl [Hw Hv Hst]
+  · iapply (boltTxDef_wtxWQ _ _ tx q T hrw).2
+    iexists K, r, cv, X
+    iframe; iframe #
+    ipureintro; exact ⟨⟨hKB, hKN, hTc⟩, hok, hcur', hbase, hgens, hwr, hwc⟩
+  unfold boltCurDef
+  iright
+  unfold boltCurRootDef
+  iexists r, stk, [], X.v
+  simp only [Hrw, ite_true]
+  rw [← hrl]
+  rw [← hKB]
+  iframe; iframe #
+  isplitr
+  · ipureintro; trivial
+  iexists (fun _ => none), []
+  isplitr
+  · iempintro
+  isplitr
+  · unfold wInlOwn; iempintro
+  ipureintro; rfl
+
+/-- **`Tx.Cursor`**: a reader's or a writer's. -/
+theorem Tx.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      Bucket.Cursor_i.spec (GF := GF) (hG := hG)) :
+    Tx.Cursor.spec (GF := GF) (hG := hG) := by
+  intro _ _ _ tx γ q T
+  cases hrw : T.rw
+  · exact Tx.Cursor.wp_reader hcur tx γ q T hrw
+  · exact Tx.Cursor.wp_writer hcur tx γ q T hrw
 
 end proof
 

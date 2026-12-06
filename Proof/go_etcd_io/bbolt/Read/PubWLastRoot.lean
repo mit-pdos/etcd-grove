@@ -94,7 +94,7 @@ theorem root_last (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
     (hra : ∀ i, refAt X bl B.ib.root' ⟨p, nd, i⟩) (hwl : ws.length < 2 ^ 63) :
     sPrefix (nlX X) X.v bl rt [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] [rt] ∧
     (sPathR (nlX X) X.v bl rt [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] [rt] →
-      sLeafOK X.v B.ipg (wEs X S) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩]) ∧
+      sLeafOK S.isRoot X.v B.ipg (wEs X S) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩]) ∧
     sTopLast X.v (wEs X S) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2

@@ -295,6 +295,73 @@ theorem walk_leaf_ents (X : WX) (n : GoString) (bl : Loc) (hok : wOK X) (hb : bk
         exact pw_mem_ne _ (fun x y h k hy hx => h k hx hy) _ hP2 y hy x hx hne _ h1 hk
       rw [← hyx]; exact hey
 
+open Classical in
+/-- **A leaf of the root's walk, all flagged, holds the root's cursor entries within its bounds**
+(B3): its names, each with the empty value, are those of the writer's data (`rootCurEnts`) within the
+walk's bounds. -/
+theorem walk_leaf_ents_root (X : WX) (hok : wOK X) (B : BRec) (hB : X.t.bs !! X.rl = some B)
+    (x : w64 × Bnd × List WEntry)
+    (hx : x ∈ lleavesB (ltree X) X.rl X.fuel (X.rootPid X.rl) (none, none))
+    (hfl : ∀ w ∈ x.2.2, isBktFlag w.flags) :
+    x.2.2.map (fun w => (w.key, ([] : List w8))) =
+      (rootCurEnts (wtxData X)).filter fun e => decide (keyIn x.2.1.1 x.2.1.2 e.1) := by
+  obtain ⟨bnd, hbk⟩ := (hok.2.1 X.rl B hB).1
+  obtain ⟨hP1, -, hP2⟩ := bInv_walk X X.rl B bnd hok hB hbk X.fuel _ _
+    (bInv_root X X.rl B bnd hok hB hbk)
+  have hsx : wsPw x.2.2 := leaf_pw X hok X.rl B hB x.1 x.2.2 (lleavesB_leaf _ _ _ _ _ x hx)
+  have hlook : ∀ k, (∃ m, (wtxData X) !! k = some m) ↔ ∃ e ∈ rootEnts X, e.1 = k := by
+    intro k
+    rw [wtxData_lookup]
+    unfold bktData
+    constructor
+    · rintro ⟨m, hm⟩
+      cases hf : (rootEnts X).find? (fun e => decide (e.1 = k)) with
+      | none => rw [hf] at hm; cases hm
+      | some e =>
+        refine ⟨e, List.mem_of_find?_eq_some hf, ?_⟩
+        have := List.find?_some hf
+        simpa using this
+    · rintro ⟨e, he, hek⟩
+      cases hf : (rootEnts X).find? (fun e => decide (e.1 = k)) with
+      | none =>
+        have := List.find?_eq_none.1 hf e he
+        simp [hek] at this
+      | some e' => exact ⟨_, rfl⟩
+  apply sorted_ext
+  · unfold esSorted; rw [List.pairwise_map]; exact hsx
+  · exact (rootCurEnts_sorted _).filter _
+  · intro e
+    rw [List.mem_filter, mem_rootCurEnts, decide_eq_true_iff]
+    constructor
+    · intro he
+      obtain ⟨w, hw, rfl⟩ := List.mem_map.1 he
+      refine ⟨⟨rfl, (hlook w.key).2 ⟨(w.key, w.value), ?_, rfl⟩⟩, hP1 x hx w hw⟩
+      rw [rootEnts_blocks]
+      refine List.mem_flatMap.2 ⟨x, hx, List.mem_filterMap.2 ⟨w, hw, ?_⟩⟩
+      unfold bktOf
+      simp [hfl w hw]
+    · rintro ⟨⟨h2, hm⟩, hk⟩
+      obtain ⟨e', he', hek⟩ := (hlook e.1).1 hm
+      rw [rootEnts_blocks] at he'
+      obtain ⟨y, hy, hey⟩ := List.mem_flatMap.1 he'
+      obtain ⟨w, hw, hwe⟩ := List.mem_filterMap.1 hey
+      have hwk : w.key = e.1 := by
+        unfold bktOf at hwe
+        split at hwe
+        · cases hwe; exact hek
+        · cases hwe
+      have hyx : y = x := by
+        apply Classical.byContradiction
+        intro hne
+        have h1 := hP1 y hy w hw
+        rw [hwk] at h1
+        exact pw_mem_ne _ (fun x y h k hy hx => h k hx hy) _ hP2 y hy x hx hne _ h1 hk
+      subst hyx
+      refine List.mem_map.2 ⟨w, hw, ?_⟩
+      obtain ⟨e1, e2⟩ := e
+      simp only at hwk h2
+      rw [hwk, h2]
+
 /-! ## A logical position over the base view -/
 
 theorem pageWs_map_key (pg : List w8) :
@@ -528,19 +595,21 @@ theorem filterMap_plain_all (ws : List WEntry) (h : ∀ w ∈ ws, ¬ isBktFlag w
     simp only
     rw [ih (fun w hw => h w (List.mem_cons_of_mem _ hw))]
 
-/-- A logical leaf of the opened bucket `bl ≠ X.rl` has plain entries (`leafShape`, `posShape`,
-an inline page's `inlineGood`). -/
-theorem leaf_plain (X : WX) (bl : Loc) (B : BRec) (hok : wOK X) (hB : X.t.bs !! bl = some B)
-    (hbr : bl ≠ X.rl) (p : w64) (hI : WOpen.posI X B p) (ws : List WEntry)
-    (hL : ltree X bl p = some (true, ws)) : ∀ w ∈ ws, ¬ isBktFlag w.flags := by
+/-- **A logical leaf's entries are flagged iff its bucket is the root** (`leafShape`, `posShape`; an
+inline page's `inlineGood` is plain, and the root is never inline, `rootNotInline`). -/
+theorem leaf_flag (X : WX) (bl : Loc) (B : BRec) (hok : wOK X) (hB : X.t.bs !! bl = some B)
+    (p : w64) (hI : WOpen.posI X B p) (ws : List WEntry)
+    (hL : ltree X bl p = some (true, ws)) : ∀ w ∈ ws, (isBktFlag w.flags ↔ bl = X.rl) := by
   have hc := wOK_bktClean X hok bl B hB
-  intro w hw hf
+  intro w hw
   rcases hI with ⟨l, rn, hres, hrn⟩ | ⟨h0, hrn, rfl⟩ | ⟨hi, ht, hnm, ⟨c, hpr, hown⟩, -⟩
   · rw [ltree_node X bl B p l rn hB hres hrn] at hL
     simp only [Option.some.injEq, Prod.mk.injEq] at hL
     obtain ⟨hleaf, rfl⟩ := hL
-    exact hbr ((hok.1.2.1.2.2.1 bl B hB l rn hrn hleaf w hw).1 hf)
-  · have hres : resolve B (W64 0) = none := by simp [resolve, h0, hrn]
+    exact hok.1.2.1.2.2.1 bl B hB l rn hrn hleaf w hw
+  · have hnr : bl ≠ X.rl := fun e => by subst e; exact hok.1.2.1.2.2.2.2 B hB h0
+    refine ⟨fun hf => ?_, fun e => absurd e hnr⟩
+    have hres : resolve B (W64 0) = none := by simp [resolve, h0, hrn]
     have hwp : wpageAt X.v B (W64 0) = some (B.bv.page', B.ipg) := by simp [wpageAt, h0]
     rw [ltree_page X bl B _ _ _ hB hres hwp] at hL
     simp only [Option.some.injEq, Prod.mk.injEq, decide_eq_true_eq] at hL
@@ -564,25 +633,43 @@ theorem leaf_plain (X : WX) (bl : Loc) (B : BRec) (hok : wOK X) (hB : X.t.bs !! 
     unfold pageWs at hw
     obtain ⟨i, hi', rfl⟩ := List.mem_map.1 hw
     rw [List.mem_range] at hi'
-    rw [WOpen.pageW_leaf' _ _ hlf] at hf
-    have h1 := WOpen.isBktFlag_mod _ hf
+    rw [WOpen.pageW_leaf' _ _ hlf]
     have h2 := (hok.1.2.1.2.2.2.1 bl B hB c p.toNat pg hpr hown hpg hlf i hi').1
-    unfold bucketLeafFlag at h2
-    exact hbr (h2.1 h1)
+    refine ⟨fun hf => h2.1 (by unfold bucketLeafFlag; exact WOpen.isBktFlag_mod _ hf), fun e => ?_⟩
+    have hm := h2.2 e
+    have hlt : leafFlags pg i < 2 ^ 32 := by unfold leafFlags; exact BitVec.isLt _
+    generalize leafFlags pg i = x at hm hlt
+    unfold isBktFlag
+    have h2' : (W32 (x : Int)).toNat = x := by
+      rw [BitVec.toNat_ofInt]; simp; omega
+    have hk : (W32 (x : Int) &&& W32 1).toNat = x % 2 := by
+      rw [BitVec.toNat_and, h2']
+      show x &&& 1 = x % 2
+      rw [Nat.and_one_is_mod]
+    intro he
+    have := congrArg BitVec.toNat he
+    rw [hk] at this; unfold bucketLeafFlag at hm; simp at this; omega
+
+/-- A logical leaf of the opened bucket `bl ≠ X.rl` has plain entries (`leaf_flag`). -/
+theorem leaf_plain (X : WX) (bl : Loc) (B : BRec) (hok : wOK X) (hB : X.t.bs !! bl = some B)
+    (hbr : bl ≠ X.rl) (p : w64) (hI : WOpen.posI X B p) (ws : List WEntry)
+    (hL : ltree X bl p = some (true, ws)) : ∀ w ∈ ws, ¬ isBktFlag w.flags :=
+  fun w hw hf => hbr ((leaf_flag X bl B hok hB p hI ws hL w hw).1 hf)
 
 /-- **The bridge** (U6aa): a logical stack `lPath` of the opened bucket `n` (at `bl ≠ X.rl`) of a
 `wOK` writer whose registry is current is a `boltCurDef` writer stack from the bucket's root over
 the registry `X.nloc` (`sPathR`), its leaf page, if a page, holds its bounds' entries (`sLeafOK`,
 with the bucket's inline page `B.ipg`), and its leaf's entries are plain and are the bucket's
 within the path's bounds. -/
-theorem lPath_wStk (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
-    (hb : bktLoc X n = some bl) (hbr : bl ≠ X.rl) (hnl : nlocCur X) (hB : X.t.bs !! bl = some B)
+theorem lPath_wStk (X : WX) (S : CurB) (bl : Loc) (B : BRec) (hok : wOK X)
+    (hb : curLoc X S bl) (hbr : bl = X.rl ↔ S = .root) (hnl : nlocCur X)
+    (hB : X.t.bs !! bl = some B)
     (hbase : 0 < X.v.base.addr) (els : List elemRef) (ps : List w64) (hp : lPath X bl els ps) :
     sPathR (fun l => X.nloc !! l) X.v bl (X.rootPid bl).toNat els (ps.map (·.toNat)) ∧
-    sLeafOK X.v B.ipg (wEs X (.bkt n)) (ps.map (·.toNat)) els ∧
-    (lLeaf X bl ps).map (fun w => (w.key, w.value)) =
-      entsIn (wEs X (.bkt n)) (pathBnd X.v (ps.map (·.toNat)) els) ∧
-    ∀ w ∈ lLeaf X bl ps, ¬ isBktFlag w.flags := by
+    sLeafOK S.isRoot X.v B.ipg (wEs X S) (ps.map (·.toNat)) els ∧
+    (lLeaf X bl ps).map (fun w => (w.key, bif S.isRoot then [] else w.value)) =
+      entsIn (wEs X S) (pathBnd X.v (ps.map (·.toNat)) els) ∧
+    ∀ w ∈ lLeaf X bl ps, cond S.isRoot (isBktFlag w.flags) (¬ isBktFlag w.flags) := by
   have hloc := PubW.bktLocalOK_of_wOK X hok bl B hB
   have hin0 : ∀ (j : Nat) (p : w64), ps[j]? = some p → B.ib.root' = W64 0 → p = W64 0 :=
     fun j p hj hin => lPath_inline_zero X bl B hok hB hin els ps hp j p hj
@@ -606,12 +693,24 @@ theorem lPath_wStk (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
     rw [← List.getLast?_eq_getElem?]; exact hlast
   have hll : lLeaf X bl ps = ws := by
     unfold lLeaf; rw [hlast]; simp only [hL]
-  have hplain : ∀ w ∈ ws, ¬ isBktFlag w.flags :=
-    leaf_plain X bl B hok hB hbr pl (WOpen.lPath_posI X bl B hB hloc els ps hp _ pl hlj) ws hL
-  have hents : ws.map (fun w => (w.key, w.value)) =
-      entsIn (wEs X (.bkt n)) (pathBnd X.v (ps.map (·.toNat)) els) := by
-    rw [← filterMap_plain_all ws hplain]
-    exact walk_leaf_ents X n bl hok hb _ hmem
+  have hflag := leaf_flag X bl B hok hB pl (WOpen.lPath_posI X bl B hB hloc els ps hp _ pl hlj) ws hL
+  have hplain : ∀ w ∈ ws, cond S.isRoot (isBktFlag w.flags) (¬ isBktFlag w.flags) := by
+    intro w hw
+    cases S with
+    | bkt n => exact fun hf => by cases hbr.1 ((hflag w hw).1 hf)
+    | root => exact (hflag w hw).2 (hbr.2 rfl)
+  have hents : ws.map (fun w => (w.key, bif S.isRoot then [] else w.value)) =
+      entsIn (wEs X S) (pathBnd X.v (ps.map (·.toNat)) els) := by
+    cases S with
+    | bkt n =>
+      have hpl : ∀ w ∈ ws, ¬ isBktFlag w.flags := hplain
+      show ws.map (fun w => (w.key, w.value)) = _
+      rw [← filterMap_plain_all ws hpl]
+      exact walk_leaf_ents X n bl hok hb _ hmem
+    | root =>
+      have hrl : bl = X.rl := hb
+      subst hrl
+      exact walk_leaf_ents_root X hok B hB _ hmem hplain
   refine ⟨⟨hne, by simp [hlen], ?_, ?_⟩, ?_, by rw [hll]; exact hents, by rw [hll]; exact hplain⟩
   · obtain ⟨-, -, hhd, -⟩ := hp
     rw [List.head?_map, hhd]; rfl
@@ -775,13 +874,14 @@ theorem stackPos_seek' (v : View) (es : List BoltEnt) (pids : List Nat)
 
 /-- **A routing logical stack is at `seekIdx`** (`lRoutes`): its position over the bucket's entries
 is the search index of `k`, its leaf index the leaf's. -/
-theorem lPath_seek (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
-    (hb : bktLoc X n = some bl) (hbr : bl ≠ X.rl) (hnl : nlocCur X) (hB : X.t.bs !! bl = some B)
+theorem lPath_seek (X : WX) (S : CurB) (bl : Loc) (B : BRec) (hok : wOK X)
+    (hb : curLoc X S bl) (hbr : bl = X.rl ↔ S = .root) (hnl : nlocCur X)
+    (hB : X.t.bs !! bl = some B)
     (hbase : 0 < X.v.base.addr) (els : List elemRef) (ps : List w64) (k : List w8)
     (hp : lPath X bl els ps) (hr : lRoutes X bl els ps k) :
-    stackPos X.v (wEs X (.bkt n)) (ps.map (·.toNat)) els = seekIdx (wEs X (.bkt n)) k ∧
+    stackPos X.v (wEs X S) (ps.map (·.toNat)) els = seekIdx (wEs X S) k ∧
     leafIdx els = wsIdx (lLeaf X bl ps) k := by
-  obtain ⟨-, -, hents, -⟩ := lPath_wStk X n bl B hok hb hbr hnl hB hbase els ps hp
+  obtain ⟨-, -, hents, -⟩ := lPath_wStk X S bl B hok hb hbr hnl hB hbase els ps hp
   have hlen := hp.2.1
   have hne := hp.1
   obtain ⟨pl, ws, ⟨jl, hjl⟩, hL, hll⟩ := WOpen.lPath_leaf X bl B hB
@@ -808,7 +908,7 @@ theorem lPath_seek (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
     rw [List.getLast?_eq_getElem?, he]
     exact this
   refine ⟨?_, hleaf⟩
-  apply stackPos_seek' _ _ _ _ k (bktEnts_sorted _) (by simp [hlen])
+  apply stackPos_seek' _ _ _ _ k (wEs_sorted X S) (by simp [hlen])
   refine ⟨fun j pid e hpj hej hj => ?_, ?_⟩
   · rw [List.getElem?_map] at hpj
     cases hpj' : ps[j]? with
@@ -834,8 +934,7 @@ theorem lPath_seek (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
         | some w =>
           rw [hw] at hkn; simp only [Option.map_some, Option.some.injEq] at hkn
           subst hkn; exact h3 w hw
-  · unfold wEs at hents
-    rw [hleaf, ← hents]
+  · rw [hleaf, ← hents]
     unfold wsIdx
     rw [List.takeWhile_map, List.length_map]
     rfl
@@ -843,20 +942,23 @@ theorem lPath_seek (X : WX) (n : GoString) (bl : Loc) (B : BRec) (hok : wOK X)
 /-- The record of a writer cursor's bucket. -/
 theorem wCurCtx_rec {X : WX} {S : CurB} {bl : Loc} {rt : Nat} (hc : wCurCtx X S bl rt) :
     ∃ B, X.t.bs !! bl = some B := by
-  obtain ⟨n, -, hb⟩ := wCurCtx_bkt hc
-  exact PubW.bktLoc_rec X hc.1 n bl hb
+  cases S with
+  | bkt n => exact PubW.bktLoc_rec X hc.1 n bl hc.2.1
+  | root =>
+    have hrl : bl = X.rl := hc.2.1
+    subst hrl
+    exact Option.isSome_iff_exists.1 hc.1.1.2.2.2.2.1
 
 /-- `lPath_wStk` over a writer cursor's facts. -/
 theorem lPath_wStkC (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt)
     (hB : X.t.bs !! bl = some B)
     (hbase : 0 < X.v.base.addr) (els : List elemRef) (ps : List w64) (hp : lPath X bl els ps) :
     sPathR (fun l => X.nloc !! l) X.v bl (X.rootPid bl).toNat els (ps.map (·.toNat)) ∧
-    sLeafOK X.v B.ipg (wEs X S) (ps.map (·.toNat)) els ∧
-    (lLeaf X bl ps).map (fun w => (w.key, w.value)) =
+    sLeafOK S.isRoot X.v B.ipg (wEs X S) (ps.map (·.toNat)) els ∧
+    (lLeaf X bl ps).map (fun w => (w.key, bif S.isRoot then [] else w.value)) =
       entsIn (wEs X S) (pathBnd X.v (ps.map (·.toNat)) els) ∧
-    ∀ w ∈ lLeaf X bl ps, ¬ isBktFlag w.flags := by
-  obtain ⟨n, rfl, hb⟩ := wCurCtx_bkt hc
-  exact lPath_wStk X n bl B hc.1 hb hc.2.2.2.2 hc.2.2.1 hB hbase els ps hp
+    ∀ w ∈ lLeaf X bl ps, cond S.isRoot (isBktFlag w.flags) (¬ isBktFlag w.flags) :=
+  lPath_wStk X S bl B hc.1 hc.2.1 hc.2.2.2.2 hc.2.2.1 hB hbase els ps hp
 
 /-- `lPath_seek` over a writer cursor's facts. -/
 theorem lPath_seekC (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt)
@@ -864,9 +966,8 @@ theorem lPath_seekC (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec) (hc : w
     (hbase : 0 < X.v.base.addr) (els : List elemRef) (ps : List w64) (k : List w8)
     (hp : lPath X bl els ps) (hr : lRoutes X bl els ps k) :
     stackPos X.v (wEs X S) (ps.map (·.toNat)) els = seekIdx (wEs X S) k ∧
-    leafIdx els = wsIdx (lLeaf X bl ps) k := by
-  obtain ⟨n, rfl, hb⟩ := wCurCtx_bkt hc
-  exact lPath_seek X n bl B hc.1 hb hc.2.2.2.2 hc.2.2.1 hB hbase els ps k hp hr
+    leafIdx els = wsIdx (lLeaf X bl ps) k :=
+  lPath_seek X S bl B hc.1 hc.2.1 hc.2.2.2.2 hc.2.2.1 hB hbase els ps k hp hr
 
 end bridge
 

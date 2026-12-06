@@ -37,7 +37,7 @@ abbrev Cursor.prev_w.specQ : Prop :=
   ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
-  wCurCtx X S bl rt → wLastInv nl X.v (wEs X S) bl rt ipg els pids → 1 < els.length →
+  wCurCtx X S bl rt → wLastInv S.isRoot nl X.v (wEs X S) bl rt ipg els pids → 1 < els.length →
   leafCnt X.v (wEs X S) pids els = 0 →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ wStkOwn r nl X.v rt ipg els }}
@@ -47,7 +47,7 @@ abbrev Cursor.prev_w.specQ : Prop :=
         (nl' : Loc → Option (Loc × Nat)) (ipg' : List w8),
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg' els' ∗
-      ⌜wLastInv nl' X.v (wEs X S) bl rt ipg' els' pids'⌝ }}
+      ⌜wLastInv S.isRoot nl' X.v (wEs X S) bl rt ipg' els' pids'⌝ }}
 
 end spec
 

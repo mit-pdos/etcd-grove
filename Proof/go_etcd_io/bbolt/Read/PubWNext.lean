@@ -52,28 +52,24 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_start as ⟨Ht, Hc⟩
   unfold boltTx boltCur
   icases wrCur_open _ _ tx c q T es pos hrw hD1 $$ [Ht Hc] with
-    ⟨%K, %r, %X, %n, %b, %stk, %els, %nl, %ipg, Hw, Hc, Hs, Hcap, #Hown, #Hreg, #Hvo, %Hf, Hcl⟩
+    ⟨%K, %r, %X, %S, %b, %rt, %stk, %els, %nl, %ipg, Hw, Hc, Hs, Hcap, #Hown, #Hreg, #Hvo, %Hf, Hcl⟩
   · iframe
-  obtain ⟨hctx, hes, hbrl, hpos⟩ := Hf
+  obtain ⟨hctx, hes, hpos⟩ := Hf
   icases wtxWQ_pkgInit K tx r true q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
   icases wtxWQ_heapOK K tx r true q X $$ Hw with ⟨Hw, %Hhok⟩
-  obtain ⟨C, hC⟩ := PubW.bktLoc_rec X hctx.1 n b hctx.2.1
-  icases wtxWQ_child_tx K tx r true q X b C hC hbrl Hhok $$ Hw with ⟨Hw, #Hbtx⟩
-  icases wtxWQ_db_acc K tx r true q X $$ Hw with ⟨Hdb, %Hdbn, Hwdb⟩
+  icases wtxWQ_cur_tx_db K tx r true q X S b rt hctx Hhok $$ Hw with ⟨%dq, Hbtx, Hdb, %Hdbn, Hwdb⟩
   wp_auto
   rw [decide_eq_false Hdbn]
   simp only [Bool.not_false]
   wp_apply hA
   try wp_auto
-  ihave Hw := Hwdb $$ Hdb
-  have hand : ∀ f : w32, ¬ isBktFlag f → f &&& W32 1 = W32 0 := by
-    intro f h; unfold isBktFlag at h; exact Classical.not_not.1 h
+  ihave Hw := Hwdb $$ Hbtx Hdb
   cases pos with
   | none =>
     have hel : els = [] := hpos
-    wp_apply hnxe K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els [] hctx (Or.inl hel)
+    wp_apply hnxe K tx r true q X S b rt ipg nl c stk els [] hctx (Or.inl hel)
       $$ [Hw Hc Hs] as ⟨Hw, Hc, Hs, -⟩
     · iframe; iframe #
     try wp_auto
@@ -92,44 +88,67 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rcases hst with ⟨hli, hi⟩ | ⟨hend, hie⟩
     · -- on an entry: `next` to `i + 1`
       have hlt := stackPos_lt X.v es pids els hli
-      have hstk : wStk nl X.v (wEs X (.bkt n)) b (wRoot X.v T n) ipg els pids := by
+      have hstk : wStk S.isRoot nl X.v (wEs X S) b rt ipg els pids := by
         rw [← hes]; exact ⟨hp, hlf, Nat.le_of_lt hli⟩
-      have hto : wNextTo X.v (wEs X (.bkt n)) pids els = i + 1 := by
+      have hto : wNextTo X.v (wEs X S) pids els = i + 1 := by
         unfold wNextTo; rw [← hes, if_pos hli, hi]
-      wp_apply hnx K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els pids hctx hstk
+      wp_apply hnx K tx r true q X S b rt ipg nl c stk els pids hctx hstk
         $$ [Hw Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', %nl', Hw, Hc, Hs, Hcap, #Hown', %Hpost, #Hkv⟩
       · iframe; iframe #
       rw [hto, ← hes] at Hpost
       rw [hto, ← hes]
-      icases wEntKV_curAt γ tx r X es (i + 1) k vl fl $$ [Hkv] with ⟨#Hca, %Hfl⟩
+      ihave #Hca := wEntKV_curAt S.isRoot γ tx r X es (i + 1) k vl fl $$ [Hkv]
       · iframe #
       try wp_auto
-      rw [decide_eq_true (hand fl Hfl)]
-      simp only [Bool.not_true]
-      wp_auto
-      iapply HΦ
-      obtain ⟨pids', hp', hlf', hcase⟩ := Hpost
-      rcases hcase with ⟨hlt', hli', hst'⟩ | ⟨hge, hcase⟩
-      · simp only [hlt', ite_true]
-        ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some (i + 1)) Hw Hc Hs Hcap Hown'
-        ihave Hfin := Hfin $$ []
-        · ipureintro; exact ⟨pids', hp', hlf', Or.inl ⟨hli', hst'.symm⟩⟩
-        icases Hfin with ⟨Ht, Hc⟩
-        iframe; iframe #
-      · have hnlt : ¬ i + 1 < es.length := by omega
-        simp only [hnlt, ite_false]
-        ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some i) Hw Hc Hs Hcap Hown'
-        ihave Hfin := Hfin $$ []
-        · ipureintro
-          rcases hcase with ⟨he1, he2, -⟩ | hend'
-          · subst he1 he2; exact ⟨_, hp', hlf', Or.inl ⟨hli, hi⟩⟩
-          · exact ⟨pids', hp', hlf', Or.inr ⟨hend', Or.inr (by omega)⟩⟩
-        icases Hfin with ⟨Ht, Hc⟩
-        iframe; iframe #
+      by_cases Hfl : fl &&& W32 1 = W32 0
+      · rw [if_pos Hfl, decide_eq_true Hfl]
+        simp only [Bool.not_true]
+        wp_auto
+        iapply HΦ
+        obtain ⟨pids', hp', hlf', hcase⟩ := Hpost
+        rcases hcase with ⟨hlt', hli', hst'⟩ | ⟨hge, hcase⟩
+        · simp only [hlt', ite_true]
+          ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some (i + 1)) Hw Hc Hs Hcap Hown'
+          ihave Hfin := Hfin $$ []
+          · ipureintro; exact ⟨pids', hp', hlf', Or.inl ⟨hli', hst'.symm⟩⟩
+          icases Hfin with ⟨Ht, Hc⟩
+          iframe; iframe #
+        · have hnlt : ¬ i + 1 < es.length := by omega
+          simp only [hnlt, ite_false]
+          ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some i) Hw Hc Hs Hcap Hown'
+          ihave Hfin := Hfin $$ []
+          · ipureintro
+            rcases hcase with ⟨he1, he2, -⟩ | hend'
+            · subst he1 he2; exact ⟨_, hp', hlf', Or.inl ⟨hli, hi⟩⟩
+            · exact ⟨pids', hp', hlf', Or.inr ⟨hend', Or.inr (by omega)⟩⟩
+          icases Hfin with ⟨Ht, Hc⟩
+          iframe; iframe #
+      · rw [if_neg Hfl, decide_eq_false Hfl]
+        simp only [Bool.not_false]
+        wp_auto
+        iapply HΦ
+        obtain ⟨pids', hp', hlf', hcase⟩ := Hpost
+        rcases hcase with ⟨hlt', hli', hst'⟩ | ⟨hge, hcase⟩
+        · simp only [hlt', ite_true]
+          ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some (i + 1)) Hw Hc Hs Hcap Hown'
+          ihave Hfin := Hfin $$ []
+          · ipureintro; exact ⟨pids', hp', hlf', Or.inl ⟨hli', hst'.symm⟩⟩
+          icases Hfin with ⟨Ht, Hc⟩
+          iframe; iframe #
+        · have hnlt : ¬ i + 1 < es.length := by omega
+          simp only [hnlt, ite_false]
+          ihave Hfin := Hcl $$ %stk' %els' %nl' %ipg %(some i) Hw Hc Hs Hcap Hown'
+          ihave Hfin := Hfin $$ []
+          · ipureintro
+            rcases hcase with ⟨he1, he2, -⟩ | hend'
+            · subst he1 he2; exact ⟨_, hp', hlf', Or.inl ⟨hli, hi⟩⟩
+            · exact ⟨pids', hp', hlf', Or.inr ⟨hend', Or.inr (by omega)⟩⟩
+          icases Hfin with ⟨Ht, Hc⟩
+          iframe; iframe #
     · -- at the end: nothing moves
-      have hend' : wEndAt X.v (wEs X (.bkt n)) pids els := by rw [← hes]; exact hend
-      have hlf2 : sLeafOK X.v ipg (wEs X (.bkt n)) pids els := by rw [← hes]; exact hlf
-      wp_apply hnxe K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els pids hctx
+      have hend' : wEndAt X.v (wEs X S) pids els := by rw [← hes]; exact hend
+      have hlf2 : sLeafOK S.isRoot X.v ipg (wEs X S) pids els := by rw [← hes]; exact hlf
+      wp_apply hnxe K tx r true q X S b rt ipg nl c stk els pids hctx
         (Or.inr ⟨hp, hlf2, hend'⟩) $$ [Hw Hc Hs] as ⟨Hw, Hc, Hs, -⟩
       · iframe; iframe #
       try wp_auto

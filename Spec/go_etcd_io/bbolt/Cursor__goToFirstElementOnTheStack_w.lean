@@ -37,7 +37,7 @@ abbrev Cursor.goToFirstElementOnTheStack_w.specQ : Prop :=
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
   wCurCtx X S bl rt → sPrefix nl X.v bl rt els pids →
-  (sPathR nl X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els) →
+  (sPathR nl X.v bl rt els pids → sLeafOK S.isRoot X.v ipg (wEs X S) pids els) →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ wStkOwn r nl X.v rt ipg els }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"goToFirstElementOnTheStack"))
@@ -46,7 +46,7 @@ abbrev Cursor.goToFirstElementOnTheStack_w.specQ : Prop :=
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* (els ++ R) ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg (els ++ R) ∗
       ⌜sPathR nl' X.v bl rt (els ++ R) (pids ++ Q) ∧
-        sLeafOK X.v ipg (wEs X S) (pids ++ Q) (els ++ R) ∧ sAllFirst R⌝ }}
+        sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ Q) (els ++ R) ∧ sAllFirst R⌝ }}
 
 end spec
 

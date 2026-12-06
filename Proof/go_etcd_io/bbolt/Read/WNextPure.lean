@@ -333,7 +333,7 @@ theorem scanOK_step (nl : Loc → Option (Loc × Nat)) (v : View) (b : Loc) (rt 
 /-- A level's index is at most its count. -/
 theorem cntAt_idx (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc)
     (rt : Nat) (ipg : List w8) (els : List elemRef) (pids : List Nat)
-    (hw : wStk nl v es b rt ipg els pids) (k : Nat) (hk : k < els.length) (e : elemRef)
+    (hw : wStk md nl v es b rt ipg els pids) (k : Nat) (hk : k < els.length) (e : elemRef)
     (he : els[k]? = some e) : e.index'.toNat ≤ cntAt v es pids els k := by
   by_cases hk1 : k + 1 < els.length
   · obtain ⟨pid, pg, hpid, hpg, -, hlt⟩ := sPathR_br nl v b rt pids els hw.1 k hk1 e he
@@ -348,7 +348,7 @@ theorem cntAt_idx (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltE
 /-- A leaf page's entries do not depend on the leaf index. -/
 theorem sLeafOK_snoc (v : View) (ipg : List w8) (es : List BoltEnt) (E : List elemRef)
     (pids : List Nat) (e e' : elemRef) (hl : pids.length = E.length + 1) (hnd : e'.node' = e.node')
-    (h : sLeafOK v ipg es pids (E ++ [e])) : sLeafOK v ipg es pids (E ++ [e']) := by
+    (h : sLeafOK md v ipg es pids (E ++ [e])) : sLeafOK md v ipg es pids (E ++ [e']) := by
   intro x pid hx hpid hn
   simp at hx; subst hx
   rw [pathBnd_snoc v E pids e' e hl]

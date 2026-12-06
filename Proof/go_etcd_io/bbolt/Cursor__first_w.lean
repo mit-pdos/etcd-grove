@@ -140,15 +140,23 @@ theorem Cursor.first_w.wp_proofQ
       $$ [Hw Hc Hs] as %k %vl %fl ⟨Hw, Hc, Hs, #Hkv⟩
     · iframe; iframe #
     rw [hidx3]
-    ihave %Hfl := WFirst.wEntKV_flag _ _ _ _ _ _ $$ Hkv
     try wp_auto
-    rw [decide_eq_true Hfl]
-    simp only [Bool.not_true]
-    wp_auto
-    iapply HΦ
-    iexists stk3, els3, nl3, B.ipg
-    iframe; iframe #
-    ipureintro; exact hcur3
+    by_cases Hfl : fl &&& W32 1 = W32 0
+    · rw [decide_eq_true Hfl]
+      simp only [Bool.not_true]
+      wp_auto
+      iapply HΦ
+      iexists stk3, els3, nl3, B.ipg
+      iframe; iframe #
+      ipureintro; exact hcur3
+    · rw [decide_eq_false Hfl]
+      simp only [Bool.not_false]
+      wp_auto
+      ihave #Hkv' := WFirst.wEntKV_flagged _ _ _ _ _ _ slice.nil _ Hfl $$ Hkv
+      iapply HΦ
+      iexists stk3, els3, nl3, B.ipg
+      iframe; iframe #
+      ipureintro; exact hcur3
   · rw [decide_eq_false (show ¬ W64 (leafCnt X.v (wEs X S) P (els0 ++ [e2]) : Int) = W64 0 by
       intro h; apply hc0; have := congrArg BitVec.toNat h; simp at this; omega)]
     wp_auto
@@ -158,15 +166,23 @@ theorem Cursor.first_w.wp_proofQ
       $$ [Hw Hc Hs] as %k %vl %fl ⟨Hw, Hc, Hs, #Hkv⟩
     · iframe; iframe #
     rw [hidx2]
-    ihave %Hfl := WFirst.wEntKV_flag _ _ _ _ _ _ $$ Hkv
     try wp_auto
-    rw [decide_eq_true Hfl]
-    simp only [Bool.not_true]
-    wp_auto
-    iapply HΦ
-    iexists stk2, els0 ++ [e2], nl2, B.ipg
-    iframe; iframe #
-    ipureintro; exact hcur2
+    by_cases Hfl : fl &&& W32 1 = W32 0
+    · rw [decide_eq_true Hfl]
+      simp only [Bool.not_true]
+      wp_auto
+      iapply HΦ
+      iexists stk2, els0 ++ [e2], nl2, B.ipg
+      iframe; iframe #
+      ipureintro; exact hcur2
+    · rw [decide_eq_false Hfl]
+      simp only [Bool.not_false]
+      wp_auto
+      ihave #Hkv' := WFirst.wEntKV_flagged _ _ _ _ _ _ slice.nil _ Hfl $$ Hkv
+      iapply HΦ
+      iexists stk2, els0 ++ [e2], nl2, B.ipg
+      iframe; iframe #
+      ipureintro; exact hcur2
 
 end proof
 

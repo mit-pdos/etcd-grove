@@ -504,21 +504,25 @@ def boltCurBktDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos :
     ⌜es = bktEnts ((T.cur !! n).getD ∅) ∧ g = T.gen n⌝ ∗
     (if r.rw then iprop(∃ (nl : Loc → Option (Loc × Nat)) (ipg : List w8),
         ([∗list] e ∈ els, nodeLoc r nl e) ∗ wInlOwn v (wRoot v T n) ipg els ∗
-        ⌜wCurAt nl v es b (wRoot v T n) ipg els pos⌝)
+        ⌜wCurAt false nl v es b (wRoot v T n) ipg els pos⌝)
      else iprop(∃ (bv : List w8) (ibp pp : Loc), rBktP v tx b DFrac.discard bv ibp pp ∗
        ⌜bktEntry v.pages (rootVal v) n bv ∧ rCurPos v bv pp els pos⌝)))
 
 /-- **A cursor over the root bucket** (B3, `Tx.Cursor`): on the transaction's `root` field (no
 handle), its entries the bucket names of `T.cur` (`rootCurEnts`), its stack's position relative to
 the view: a reader's `rCurPos` over the root's value (the root is never inline: its page field is
-nil), its root bucket's fields being the transaction's (`rtxFrac`'s, lent at each move). A writer's
-root cursor: not yet (B3's writer half; `False` until then). -/
+nil), its root bucket's fields being the transaction's (`rtxFrac`'s, lent at each move); a writer's,
+as a bucket handle's, `wCurAt` in the root's mode (its leaves' entries flagged, their values left
+out) from the root bucket's root position, the view's root page (`wrCurFacts`' last clause). -/
 def boltCurRootDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
     IProp GF :=
   iprop(∃ (r : TxReg) (stk : GoSlice) (els : List elemRef) (v : View),
     reg tx B r ∗ c ↦ (Cursor.mk (txRoot (GF := GF) tx) stk) ∗ stk ↦* els ∗
     ownSliceCap elemRef stk (DFrac.own 1) ∗ viewOf r v ∗ ⌜es = rootCurEnts T.cur⌝ ∗
-    (if r.rw then iprop(False) else iprop(⌜rCurPos v (rootVal v) null els pos⌝)))
+    (if r.rw then iprop(∃ (nl : Loc → Option (Loc × Nat)) (ipg : List w8),
+        ([∗list] e ∈ els, nodeLoc r nl e) ∗ wInlOwn v v.root ipg els ∗
+        ⌜wCurAt true nl v es (txRoot (GF := GF) tx) v.root ipg els pos⌝)
+     else iprop(⌜rCurPos v (rootVal v) null els pos⌝)))
 
 /-- A cursor: of a bucket handle (`boltCurBktDef`), or over the root (`boltCurRootDef`). -/
 def boltCurDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :

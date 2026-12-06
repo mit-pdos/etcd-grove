@@ -33,7 +33,7 @@ theorem wrCurFacts_delMid (T : TxView) (X1 : WX) (c : Loc) (C R1 : BRec) (n : Go
     (hok1 : wOK X1) (hok5 : wOK (delMid X1 c C R1 n D)) (hwr1 : wrFacts X1) (hgens1 : gensOK T X1)
     (hR1 : X1.t.bs !! X1.rl = some R1) (hn : R1.bm !! n = some c) (hw : wrCurFacts T X1) :
     wrCurFacts T (delMid X1 c C R1 n D) := by
-  obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := hw
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6⟩ := hw
   have hcr : c ≠ X1.rl := hwr1.2.2 R1 hR1 n c hn
   have hYrl : (delMid X1 c C R1 n D).t.bs !! X1.rl = some (bUnopen R1 n) := by
     rw [delMid_bs, if_neg hcr, if_pos rfl]
@@ -61,7 +61,7 @@ theorem wrCurFacts_delMid (T : TxView) (X1 : WX) (c : Loc) (C R1 : BRec) (n : Go
     exact congrArg _ (leaves_congr X1 (delMid X1 c C R1 n D) X1.rl hok1 hok5 (by rw [hR1]; rfl)
       (by rw [hYrl]; rfl) hLR hPR)
   refine ⟨⟨fun l b p hl hb => ?_, fun b B c' l hB hb hc => ?_⟩, fun m b hm => ?_,
-    fun m => ?_, fun l b p hl => ?_⟩
+    fun m => ?_, fun l b p hl => ?_, ?_⟩
   · obtain ⟨hbc, hb1⟩ := (delMid_liveB X1 c C R1 n D b).1 hb
     obtain ⟨B0, hB0, hm0⟩ := h1 l b p hl hb1
     obtain ⟨B', hB', hs⟩ := hst b hbc B0 hB0
@@ -101,6 +101,11 @@ theorem wrCurFacts_delMid (T : TxView) (X1 : WX) (c : Loc) (C R1 : BRec) (n : Go
       | some B0 =>
         obtain ⟨B', hB', -⟩ := hst b (Ne.symm hbc) B0 hB
         rw [hB']; rfl
+  · rw [show (delMid X1 c C R1 n D).rl = X1.rl from rfl,
+      rootPid_congr_bkt X1 (delMid X1 c C R1 n D) X1.rl R1 (bUnopen R1 n) rfl hR1 hYrl
+        (sameTreeB_bm R1 _),
+      show (delMid X1 c C R1 n D).v = X1.v from rfl]
+    exact h6
 
 /-- **The root leaf's delete of `n` moves `wrCurFacts` to `T.dropBkt n`** (`n` not cached). -/
 theorem wrCurFacts_dropRoot (T : TxView) (X6 : WX) (n : GoString) (l : Loc) (B6 : BRec) (rl : NRec)
@@ -108,7 +113,7 @@ theorem wrCurFacts_dropRoot (T : TxView) (X6 : WX) (n : GoString) (l : Loc) (B6 
     (hok6 : wOK X6) (hB6 : X6.t.bs !! X6.rl = some B6) (hrl : B6.ns !! l = some rl)
     (hlf : leafFor X6 X6.rl n l) (hbmn : B6.bm !! n = none) (hw : wrCurFacts T X6) :
     wrCurFacts (T.dropBkt n) (X6.setNode X6.rl l (rl.withEntsU s ins (wsDelAt rl.ws n) true)) := by
-  obtain ⟨⟨h1, h2⟩, h3, h4, h5⟩ := hw
+  obtain ⟨⟨h1, h2⟩, h3, h4, h5, h6⟩ := hw
   obtain ⟨B', r0, bnd, hB', hr', hleaf, hbk, hkin⟩ := id hlf
   rw [hB6] at hB'; cases hB'; rw [hrl] at hr'; cases hr'
   have hXf : X6.setNode X6.rl l (rl.withEntsU s ins (wsDelAt rl.ws n) true) =
@@ -144,7 +149,7 @@ theorem wrCurFacts_dropRoot (T : TxView) (X6 : WX) (n : GoString) (l : Loc) (B6 
   have hwr : ∀ m, m ≠ n → wRoot X6.v (T.dropBkt n) m = wRoot X6.v T m := by
     intro m hm; unfold wRoot TxView.dropBkt; simp only [if_neg hm]
   refine ⟨⟨fun l0 b p hl hb => ?_, fun b B c' l0 hB hb hc => ?_⟩, fun m b hm => ?_,
-    fun m => ?_, fun l0 b p hl => ?_⟩
+    fun m => ?_, fun l0 b p hl => ?_, ?_⟩
   · rw [hnl] at hl; rw [hlb] at hb
     obtain ⟨B, hB, hm⟩ := h1 l0 b p hl hb
     have e := hmap BRec.nm (fun _ => rfl) b
@@ -196,6 +201,8 @@ theorem wrCurFacts_dropRoot (T : TxView) (X6 : WX) (n : GoString) (l : Loc) (B6 
     rw [GMap.lookup_union] at hb ⊢; rw [hd]
     cases h1 : (X6.setNode X6.rl l r').t.bs !! b <;> cases h2 : X6.t.bs !! b <;>
       rw [h1, h2] at this <;> simp_all
+  · have := hmap (fun D => D.ib.root') (fun _ => rfl) X6.rl
+    unfold WX.rootPid; rw [hrl7, this, hv]; exact h6
 
 end delbktcur
 

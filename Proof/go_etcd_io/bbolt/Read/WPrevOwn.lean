@@ -64,7 +64,7 @@ leaf node's entries (`WBridge.wStk_top`). -/
 theorem leafCnt_lt (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB)
     (bl : Loc) (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els : List elemRef)
     (pids : List Nat) (hc : wCurCtx X S bl rt)
-    (hp : sPathR nl X.v bl rt els pids) (hlo : sLeafOK X.v ipg (wEs X S) pids els) :
+    (hp : sPathR nl X.v bl rt els pids) (hlo : sLeafOK S.isRoot X.v ipg (wEs X S) pids els) :
     wtxWQ (GF := GF) K tx r m q X ∗ wStkOwn r nl X.v rt ipg els ⊢
       wtxWQ K tx r m q X ∗ ⌜leafCnt X.v (wEs X S) pids els < 2 ^ 63⌝ := by
   have hok := hc.1

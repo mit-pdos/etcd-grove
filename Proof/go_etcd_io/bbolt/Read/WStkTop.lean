@@ -40,8 +40,10 @@ theorem wStk_top (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
     (hnl : ∀ e ∈ els, e.node' ≠ null → nl e.node' = X.nloc !! e.node')
     (e : elemRef) (pid : Nat) (he : els.getLast? = some e) (hpid : pids.getLast? = some pid) :
     ∃ ws, ltree X bl (W64 (pid : Int)) = some (true, ws) ∧
-      ws.map (fun w => (w.key, w.value)) = entsIn (wEs X S) (pathBnd X.v pids els) ∧
-      ws.length = leafCnt X.v (wEs X S) pids els ∧ (∀ w ∈ ws, ¬ isBktFlag w.flags) ∧
+      ws.map (fun w => (w.key, bif S.isRoot then [] else w.value)) =
+        entsIn (wEs X S) (pathBnd X.v pids els) ∧
+      ws.length = leafCnt X.v (wEs X S) pids els ∧
+      (∀ w ∈ ws, cond S.isRoot (isBktFlag w.flags) (¬ isBktFlag w.flags)) ∧
       (e.node' ≠ null → resolve B (W64 (pid : Int)) = some e.node' ∧
         ∃ rn, B.ns !! e.node' = some rn ∧ rn.ws = ws ∧ rn.nv.isLeaf' = true) := by
   obtain ⟨hok, hb, hnlc, hroot, hbr⟩ := hc

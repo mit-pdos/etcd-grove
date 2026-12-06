@@ -121,7 +121,7 @@ theorem push_last (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
       j + 1 < (els ++ [e']).length → e0.index'.toNat + 1 = (pidKeys X.v pid).length) ∧
     sTopLast X.v (wEs X S) (pids ++ [c]) (els ++ [e']) ∧
     (sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [c]) →
-      sLeafOK X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e'])) := by
+      sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e'])) := by
   intro e' c
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
@@ -193,7 +193,7 @@ theorem push_last (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
           · omega
           · exact ⟨pg', hpg', Or.inl hl'⟩
   have hleafOK : sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [c]) →
-      sLeafOK X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e']) := by
+      sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e']) := by
     intro hpath e0 p0 h1 h2 hnull
     rw [hlast] at h1; cases h1
     rw [hplast] at h2; cases h2
@@ -254,7 +254,7 @@ def lastInv (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (ipg : List w8) (els : Lis
     (pids : List Nat) (R : List elemRef) (Q : List Nat) : Prop :=
   sPrefix (nlX X) X.v bl rt (els ++ R) (pids ++ Q) ∧
   (sPathR (nlX X) X.v bl rt (els ++ R) (pids ++ Q) →
-    sLeafOK X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧
+    sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧
   (∀ j pid e, (pids ++ Q)[j]? = some pid → (els ++ R)[j]? = some e → els.length ≤ j →
     j + 1 < (els ++ R).length → e.index'.toNat + 1 = (pidKeys X.v pid).length) ∧
   (R ≠ [] → sTopLast X.v (wEs X S) (pids ++ Q) (els ++ R)) ∧
@@ -263,7 +263,7 @@ def lastInv (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (ipg : List w8) (els : Lis
 
 theorem lastInv_init (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (ipg : List w8)
     (els : List elemRef) (pids : List Nat) (hp : sPrefix (nlX X) X.v bl rt els pids)
-    (hlo : sPathR (nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els) :
+    (hlo : sPathR (nlX X) X.v bl rt els pids → sLeafOK S.isRoot X.v ipg (wEs X S) pids els) :
     lastInv X S bl rt ipg els pids [] [] := by
   refine ⟨by simpa using hp, by simpa using hlo, fun j pid e _ _ h1 h2 => by simp at h2; omega,
     fun h => absurd rfl h, fun h1 h2 => by simpa using And.intro h1 h2⟩

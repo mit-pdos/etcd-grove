@@ -8,6 +8,7 @@ registry fact the moves read node references by (`nlocCur`).
 module
 
 public import Proof.go_etcd_io.bbolt.Read.WCtx
+public import Proof.go_etcd_io.bbolt.Read.Ents
 
 @[expose] public section
 
@@ -30,6 +31,13 @@ inductive CurB where
   | bkt (n : GoString)
   | root
 
+/-- **A cursor's mode** (B3): `true` for the root bucket, whose leaves hold bucket names only (all
+flagged, their values the buckets' headers, which the cursor's entries leave out: `rootCurEnts`);
+`false` for a top-level bucket, whose leaves are plain (`sLeafOK`, `wEntKV`). -/
+def CurB.isRoot : CurB → Bool
+  | .bkt _ => false
+  | .root => true
+
 /-- **Where the bucket `S` is opened**: the handle `bl` of the top-level bucket `n`, or the root
 bucket's record (`X.rl`, `tx.root`). -/
 def curLoc (X : WX) : CurB → Loc → Prop
@@ -38,9 +46,10 @@ def curLoc (X : WX) : CurB → Loc → Prop
 
 /-- **The writer's facts a cursor move of the bucket `S` (record `bl`) reads under**:
 `X` well-formed, `bl` where `S` is opened, its registry current (`nlocCur`), its root position
-`rt` (U6y's F5), and not the root bucket (U6aa: a leaf node's entries are plain, `leafShape`). -/
+`rt` (U6y's F5), and `bl` the root bucket's record exactly for the root's cursor (U6aa, B3: a leaf's
+entries are flagged iff its bucket is the root, `leafShape`; the cursor's mode, `CurB.isRoot`). -/
 def wCurCtx (X : WX) (S : CurB) (bl : Loc) (rt : Nat) : Prop :=
-  wOK X ∧ curLoc X S bl ∧ nlocCur X ∧ (X.rootPid bl).toNat = rt ∧ bl ≠ X.rl
+  wOK X ∧ curLoc X S bl ∧ nlocCur X ∧ (X.rootPid bl).toNat = rt ∧ (bl = X.rl ↔ S = .root)
 
 /-- The entries of the bucket `S` of the writer, in order (`boltCur`'s `es`): the top-level bucket
 `n`'s, or the root's bucket names with empty values (`rootCurEnts`). -/
@@ -50,14 +59,16 @@ def wEs (X : WX) : CurB → List BoltEnt
 
 theorem wEs_bkt (X : WX) (n : GoString) : wEs X (.bkt n) = bktEnts (((wtxData X) !! n).getD ∅) := rfl
 
-/-- The bucket of a writer cursor's facts (while the root's cursor is not a writer stack): a
-top-level bucket's handle. -/
-theorem wCurCtx_bkt {X : WX} {S : CurB} {bl : Loc} {rt : Nat} (hc : wCurCtx X S bl rt) :
-    ∃ n, S = .bkt n ∧ bktLoc X n = some bl := by
-  obtain ⟨-, hl, -, -, hne⟩ := hc
+open Ents in
+/-- A writer cursor's entries are strictly sorted. -/
+theorem wEs_sorted (X : WX) (S : CurB) : esSorted (wEs X S) := by
   cases S with
-  | bkt n => exact ⟨n, rfl, hl⟩
-  | root => exact absurd hl hne
+  | bkt n => exact bktEnts_sorted _
+  | root => exact rootCurEnts_sorted _
+
+/-- A top-level bucket's cursor is not on the root bucket's record. -/
+theorem wCurCtx_bkt_ne {X : WX} {n : GoString} {bl : Loc} {rt : Nat}
+    (hc : wCurCtx X (.bkt n) bl rt) : bl ≠ X.rl := fun e => by cases hc.2.2.2.2.1 e
 
 /-- **Where `next` goes from a stack**: one past its position on an entry of its leaf, its position
 (the next leaf's first entry) past its leaf's end. -/
@@ -67,9 +78,9 @@ def wNextTo (v : View) (es : List BoltEnt) (pids : List Nat) (els : List elemRef
 /-- **`next`'s new stack** (from a `wStk` stack at `pids`, going to `t`): a path from `rt` whose leaf
 page holds its bounds' entries, on an entry at `t` if there is one; else unchanged on its entry (at
 the last), or at the end (`wEndAt`: over trailing empty leaves, or past the last entry). -/
-def wNextPost (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
+def wNextPost (md : Bool) (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
     (ipg : List w8) (els : List elemRef) (pids : List Nat) (t : Nat) (els' : List elemRef) : Prop :=
-  ∃ pids', sPathR nl v b rt els' pids' ∧ sLeafOK v ipg es pids' els' ∧
+  ∃ pids', sPathR nl v b rt els' pids' ∧ sLeafOK md v ipg es pids' els' ∧
     ((t < es.length ∧ leafIdx els' < leafCnt v es pids' els' ∧ stackPos v es pids' els' = t) ∨
      (es.length ≤ t ∧ ((els' = els ∧ pids' = pids ∧ leafIdx els < leafCnt v es pids els) ∨
        wEndAt v es pids' els')))
@@ -110,9 +121,9 @@ def sTailEmpty (v : View) (es : List BoltEnt) (pids : List Nat) (els : List elem
 
 /-- **`Last`'s loop invariant** (U6y's F4): a path whose leaf page holds its bounds' entries, every
 entry after its leaf in it, its leaf empty (at `0` or `-1`) or at its last entry. -/
-def wLastInv (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
+def wLastInv (md : Bool) (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc) (rt : Nat)
     (ipg : List w8) (els : List elemRef) (pids : List Nat) : Prop :=
-  sPathR nl v b rt els pids ∧ sLeafOK v ipg es pids els ∧ sTailEmpty v es pids els ∧
+  sPathR nl v b rt els pids ∧ sLeafOK md v ipg es pids els ∧ sTailEmpty v es pids els ∧
   ∃ e, els.getLast? = some e ∧
     ((leafCnt v es pids els = 0 ∧ (e.index' = W64 0 ∨ e.index' = W64 (-1))) ∨
      (0 < leafCnt v es pids els ∧ e.index'.toNat + 1 = leafCnt v es pids els))
@@ -153,15 +164,16 @@ variable [sem : go.Semantics]
 /-- **A writer cursor move's result at entry `i` of `es`**: the entry's key (a non-nil slice) and
 value, persistent bytes or bytes of the view `v` (what `txBytes` holds), its flags plain; nil, nil,
 `0` past the end. -/
-def wEntKV (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) : IProp GF :=
+def wEntKV (md : Bool) (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) : IProp GF :=
   match es[i]? with
-  | some e => iprop(⌜k ≠ slice.nil ∧ ¬ isBktFlag fl⌝ ∗ (k ↦*□ e.1 ∨ ⌜inViewAt v k e.1⌝) ∗
-      (vl ↦*□ e.2 ∨ ⌜inViewAt v vl e.2⌝))
+  | some e => iprop(⌜k ≠ slice.nil ∧ cond md (isBktFlag fl) (¬ isBktFlag fl)⌝ ∗
+      (k ↦*□ e.1 ∨ ⌜inViewAt v k e.1⌝) ∗
+      cond md iprop(⌜e.2 = []⌝) iprop(vl ↦*□ e.2 ∨ ⌜inViewAt v vl e.2⌝))
   | none => iprop(⌜k = slice.nil ∧ vl = slice.nil ∧ fl = W32 0⌝)
 
 instance wEntKV_persistent (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
-    Persistent (wEntKV (GF := GF) v es i k vl fl) := by
-  unfold wEntKV; split <;> infer_instance
+    Persistent (wEntKV (GF := GF) md v es i k vl fl) := by
+  unfold wEntKV; cases md <;> split <;> (try simp only [Bool.cond_true, Bool.cond_false]) <;> infer_instance
 
 /-- A writer cursor's stack's persistent part: its node references' registry fragments and its
 inline root page's bytes. -/

@@ -297,7 +297,7 @@ theorem push (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
           some (e'.page', pg2)) :
     sPrefix (nlX X) X.v bl rt (els ++ [e']) (pids ++ [branchPgid pg e.index'.toNat]) ∧
     (sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [branchPgid pg e.index'.toNat]) →
-      sLeafOK X.v ipg (wEs X S) (pids ++ [branchPgid pg e.index'.toNat]) (els ++ [e'])) := by
+      sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ [branchPgid pg e.index'.toNat]) (els ++ [e'])) := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
   have hcl := wOK_bktClean X hok bl B hB

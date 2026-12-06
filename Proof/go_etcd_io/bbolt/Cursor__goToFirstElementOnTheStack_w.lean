@@ -56,7 +56,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
   icases WGoFirst.wtxWQ_wStkOwn_agree K tx r m q X nl X.v rt ipg els $$ [Hw Ho] with ⟨Hw, %Hag⟩
   · iframe; iframe #
   have hpre' := WGoFirst.sPrefix_congr nl (WGoFirst.nlX X) X.v bl rt els pids Hag hpre
-  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els :=
+  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK S.isRoot X.v ipg (wEs X S) pids els :=
     fun h => hlok (WGoFirst.sPathR_congr _ nl X.v bl rt els pids
       (fun e he hn => (Hag e he hn).symm) h)
   ihave #Ho' := WGoFirst.wStkOwn_congr r nl (WGoFirst.nlX X) X.v rt ipg els Hag $$ Ho
@@ -67,7 +67,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       "Ho" ∷ wStkOwn r (WGoFirst.nlX X) X.v rt ipg (els ++ R) ∗
       "%Hinv" ∷ ⌜sPrefix (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q) ∧
         (sPathR (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q) →
-          sLeafOK X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧ sAllFirst R⌝ : IProp GF)
+          sLeafOK S.isRoot X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧ sAllFirst R⌝ : IProp GF)
       $$ [Hw c Hc Hs Hcap]
   · iexists stk, [], []
     simp only [named, List.append_nil]

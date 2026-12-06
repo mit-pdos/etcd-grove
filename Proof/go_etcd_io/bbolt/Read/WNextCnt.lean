@@ -124,7 +124,7 @@ theorem wp_lvl_count
     (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els : List elemRef)
     (pids : List Nat) (hc : wCurCtx X S bl rt) (hp : sPathR nl X.v bl rt els pids)
-    (hlo : sLeafOK X.v ipg (wEs X S) pids els) (j : Nat) (hj : j < els.length) (x : elemRef)
+    (hlo : sLeafOK S.isRoot X.v ipg (wEs X S) pids els) (j : Nat) (hj : j < els.length) (x : elemRef)
     (hx : els[j]? = some x) (ptr : Loc) :
   {{ wtxWQ (GF := GF) K tx r m q X ∗ ptr ↦ x ∗ wStkOwn r nl X.v rt ipg els }}
     (App (Val (ptr @!! go.GoType.PointerType elemRef.ty @!! go!"count")) (Val #()))

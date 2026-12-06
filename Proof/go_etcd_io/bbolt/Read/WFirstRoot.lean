@@ -67,7 +67,7 @@ theorem root_push (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
       | some l => e.page' = null ∧ e.node' = l
       | none => e.node' = null ∧ ∃ pg2, wpageAt X.v B B.ib.root' = some (e.page', pg2)) :
     sPrefix (nlX X) X.v bl rt [e] [rt] ∧
-    (sPathR (nlX X) X.v bl rt [e] [rt] → sLeafOK X.v B.ipg (wEs X S) [rt] [e]) ∧
+    (sPathR (nlX X) X.v bl rt [e] [rt] → sLeafOK S.isRoot X.v B.ipg (wEs X S) [rt] [e]) ∧
     (e.node' ≠ null → X.nloc !! e.node' = some (bl, rt)) := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
