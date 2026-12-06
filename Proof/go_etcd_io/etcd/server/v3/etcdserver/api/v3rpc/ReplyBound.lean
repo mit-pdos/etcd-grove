@@ -37,6 +37,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.RecvLimit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVApplyOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVWorkload
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.LeaseRespSize
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
 
@@ -149,6 +150,53 @@ theorem txnResp_le_kvReplyMax (w : KVWl) (t : EtcdPb.TxnRespC)
   have h1 := EtcdPb.txnRespSize_le_flat t h
   have h2 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) hn
   have h3 := kvReplyMax_txn w
+  omega
+
+/-! ## A lease's time-to-live reply with its keys, within the workload (design §7, items 3-4; #85)
+
+Pure: what the lease handler's `Keys: true` reply (`leaseHandler__ServeHTTP.lean`) and the gRPC `LeaseTimeToLive`
+reply need once the keys a reader reads are known to be workload keys (the design's items 1-2, the lessor's
+clause: not yet, it waits for the top-level workload, FIT step 5). -/
+
+/-- **A lease's keys within the workload** (design §7, item 3): no key twice (`Lease.Keys`' `Nodup`: a Go map's
+keys) and each a workload key, so at most the workload's count, each at most its longest. -/
+theorem keys_in_wl (w : KVWl) {ks : List GoString} (hnd : ks.Nodup) (hin : ∀ k ∈ ks, k ∈ w.keys) :
+    ks.length ≤ w.keys.length ∧ ∀ k ∈ ks, k.length ≤ w.keyMax :=
+  ⟨(List.subperm_of_subset hnd hin).length_le, fun k hk => w.length_le_keyMax (hin k hk)⟩
+
+/-- **The time-to-live reply's bound at the workload's keys is below the largest KV reply.** -/
+theorem leaseTTLKeysMax_le_kvReplyMax (w : KVWl) {n : Nat} (hn : n ≤ w.keys.length) :
+    EtcdPb.leaseTTLKeysMax n w.keyMax ≤ kvReplyMax w := by
+  have hk : 1 + varintSize w.keyMax + w.keyMax + 45 ≤ EtcdPb.kvRecMax w.keyMax w.valMax := by
+    unfold EtcdPb.kvRecMax EtcdPb.kvSizeMax EtcdPb.msgLen; omega
+  have h1 := Nat.mul_le_mul_left w.keys.length hk
+  have h2 := Nat.mul_le_mul_right (1 + varintSize w.keyMax + w.keyMax) hn
+  rw [Nat.mul_add] at h1
+  have := kvReplyMax_del w
+  have := kvReplyMax_put w
+  unfold EtcdPb.leaseTTLKeysMax
+  rcases Nat.eq_zero_or_pos w.keys.length with h0 | h0
+  · have hn0 : n = 0 := by omega
+    subst hn0
+    rw [Nat.zero_mul]
+    unfold EtcdPb.hdrRecMax at *
+    omega
+  · omega
+
+/-- **A time-to-live reply of workload keys fits a gRPC message** (`grpcMsgMax`) when the largest KV reply does. -/
+theorem leaseTTLResp_lt_grpcMsgMax (w : KVWl) (t : EtcdPb.LeaseTTLRespC) (hu : EtcdPb.leaseTTLRespUfNil t)
+    (hk : ∀ k ∈ t.keys, k.length ≤ w.keyMax) (hn : t.keys.length ≤ w.keys.length)
+    (hw : kvReplyMax w < grpcMsgMax) : EtcdPb.leaseTTLRespSize t < grpcMsgMax :=
+  Nat.lt_of_le_of_lt (Nat.le_trans (EtcdPb.leaseTTLRespSize_le t hu hk) (leaseTTLKeysMax_le_kvReplyMax w hn)) hw
+
+/-- **The peer handler's internal response of workload keys is below `proto.Marshal`'s bound** (`2 ^ 48`) when the
+largest KV reply fits a gRPC message. -/
+theorem leaseIntResp_lt_of_kvReplyMax (w : KVWl) (t : EtcdPb.LeaseTTLRespC) (hu : EtcdPb.leaseTTLRespUfNil t)
+    (hk : ∀ k ∈ t.keys, k.length ≤ w.keyMax) (hn : t.keys.length ≤ w.keys.length)
+    (hw : kvReplyMax w < grpcMsgMax) : EtcdPb.leaseIntRespSize ⟨some t, []⟩ < 2 ^ 48 := by
+  have h := leaseTTLKeysMax_le_kvReplyMax w hn
+  have hw' : kvReplyMax w < 2 ^ 32 := hw
+  apply EtcdPb.leaseIntRespSize_lt t hu hk
   omega
 
 /-- **A state's key-value found by key, within the workload**. -/
