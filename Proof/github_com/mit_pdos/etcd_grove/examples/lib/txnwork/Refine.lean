@@ -23,6 +23,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ClientOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Steps
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.RunLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVRefused
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogLemmas
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
@@ -316,6 +317,128 @@ theorem mrunL_putIn (σ : KVState) (key val : GoString) (ign : w64)
     have c3 : ¬ (decide (ign ≠ W64 0) = true ∧ (some e).isNone = true) := by simp
     rw [if_neg c1, if_neg c2, if_neg c3, hc, w64_succ]
     rfl
+
+/-! ## The delete -/
+
+/-- **`callDel`'s input**: a delete of `key` (or of `[key, e)`, or from `key` on). -/
+def delIn (key e : GoString) : InM := { zIn with kind := W64 2, key := key, end_ := e }
+
+/-- `mrun` of a delete input is `delIn`'s. -/
+theorem mrunL_delIn_kind (x : InM) (st : GSt) (h : x.kind = W64 2) :
+    mrunL x st = mrunL (delIn x.key x.end_) st := by
+  unfold mrunL delIn
+  simp [h]
+
+/-- The delete `cli.Delete(key, delOpts(e)...)` sends: its key and its range end `e` (a key that is not
+empty: `WithFromKey` makes an empty key `"\x00"`). -/
+theorem deleteWireOf_delOpts (key e : GoString) (hk : key ≠ []) :
+    (deleteWireOf (opDeleteModel key (delOptsM e))).key = key ∧
+      (deleteWireOf (opDeleteModel key (delOptsM e))).base.rangeEnd = e := by
+  unfold delOptsM endOptsM
+  by_cases h1 : e = fromKeyS
+  · subst h1
+    simp [deleteWireOf, txn.deleteOpOf, opDeleteModel, opFold, OpFull.deleteInit, withFromKeyM, hk,
+      fromKeyS]
+  · by_cases h2 : e = []
+    · subst h2
+      simp [deleteWireOf, txn.deleteOpOf, opDeleteModel, opFold, OpFull.deleteInit, OpFull.newOp,
+        OpModel.zero, fromKeyS]
+    · simp [h1, h2, deleteWireOf, txn.deleteOpOf, opDeleteModel, opFold, OpFull.deleteInit, withRangeM]
+
+/-- The delete `callDel` sends. -/
+abbrev delW (key e : GoString) : OpFull := deleteWireOf (opDeleteModel key (delOptsM e))
+
+/-- The model's range test is the client's. -/
+theorem inRangeL_eq (k key e : GoString) : inRangeL k key e = inRange key e k := by
+  unfold inRangeL inRange fromKeyS
+  rfl
+
+/-- **`mrun` of the delete at `gstOf σ` is the server's delete at `σ`** (a store of fewer than `2^63`
+key-values: a workload's has at most `NKeys`, `kvs_length_le_wks`): the state after it, and its output,
+the revision after it and the number of key-values in the range. -/
+theorem mrunL_delIn (σ : KVState) (key e : GoString) (hk : key ≠ []) (hlen : σ.kvs.length < 2 ^ 63) :
+    mrunL (delIn key e) (gstOf σ) =
+      (gstOf (kvOpStep (.deleteRange (delW key e)) σ),
+        { zOut with rev := W64 ((kvOpStep (.deleteRange (delW key e)) σ).rev : Int),
+                    n := W64 ((rangeIn σ.kvs (delW key e)).length : Int) }, []) := by
+  obtain ⟨hwk, hwe⟩ := deleteWireOf_delOpts key e hk
+  unfold delW
+  generalize deleteWireOf (opDeleteModel key (delOptsM e)) = o at hwk hwe ⊢
+  have hsel : rangeIn σ.kvs o = σ.kvs.filter (fun v => inRange key e v.key) := by
+    unfold rangeIn; rw [hwk, hwe]
+  have hfil : (σ.kvs.map entOf).filter (fun x => inRangeL x.key' key e) =
+      (rangeIn σ.kvs o).map entOf := by
+    rw [hsel, List.filter_map]
+    congr 1
+  have hfil' : (σ.kvs.map entOf).filter (fun x => !inRangeL x.key' key e) =
+      (σ.kvs.filter (fun v => !inRange key e v.key)).map entOf := by
+    rw [List.filter_map]
+    congr 1
+  have hkeys : σ.kvs.filter (fun v => !decide (v.key ∈ (rangeIn σ.kvs o).map EtcdKv.key)) =
+      σ.kvs.filter (fun v => !inRange key e v.key) := by
+    apply List.filter_congr
+    intro v hv
+    rw [hsel]
+    congr 1
+    by_cases hin : inRange key e v.key = true
+    · simp only [hin, decide_eq_true_eq]
+      exact List.mem_map.2 ⟨v, List.mem_filter.2 ⟨hv, hin⟩, rfl⟩
+    · simp only [Bool.not_eq_true] at hin
+      simp only [hin, decide_eq_false_iff_not]
+      intro hm
+      obtain ⟨w, hw, hwk'⟩ := List.mem_map.1 hm
+      have := (List.mem_filter.1 hw).2
+      rw [hwk'] at this
+      rw [this] at hin
+      cases hin
+  have hlen' : (rangeIn σ.kvs o).length < 2 ^ 63 :=
+    Nat.lt_of_le_of_lt (by rw [hsel]; exact List.length_filter_le _ _) hlen
+  unfold mrunL delIn delRangeL
+  rw [if_neg (show ¬ ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 0 from
+      (by decide : ¬ (W64 2 : w64) = W64 0)),
+    if_neg (show ¬ ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 1 from
+      (by decide : ¬ (W64 2 : w64) = W64 1)),
+    if_pos (show ({ zIn with kind := W64 2, key := key, end_ := e } : InM).kind = W64 2 from rfl)]
+  simp only
+  unfold gstOf
+  simp only
+  rw [hfil, hfil', List.length_map]
+  unfold kvOpStep txn.delChanges
+  simp only
+  by_cases h0 : rangeIn σ.kvs o = []
+  · have hc : (rangeIn σ.kvs o).map (fun v => mvcc.Change.del v.key) = [] := by rw [h0]; rfl
+    rw [hc]
+    have hz : ¬ (0 < sint.Z (W64 ((rangeIn σ.kvs o).length : Int))) := by rw [h0]; decide
+    rw [if_neg hz]
+    simp only [KVState.commit, ite_true]
+    rw [h0]
+    have hf : σ.kvs.filter (fun v => !inRange key e v.key) = σ.kvs := by
+      rw [List.filter_eq_self]
+      intro v hv
+      have : inRange key e v.key = false := by
+        cases hh : inRange key e v.key
+        · rfl
+        · have : v ∈ rangeIn σ.kvs o := by rw [hsel]; exact List.mem_filter.2 ⟨hv, hh⟩
+          rw [h0] at this; cases this
+      simp [this]
+    rfl
+  · have hpos : 0 < (rangeIn σ.kvs o).length := List.length_pos_iff.2 h0
+    have hz : 0 < sint.Z (W64 ((rangeIn σ.kvs o).length : Int)) := by word
+    rw [if_pos hz]
+    have hne : (rangeIn σ.kvs o).map (fun v => mvcc.Change.del v.key) ≠ [] := by
+      simpa using h0
+    rw [KVState.commit_kvs _ _ hne, KVState.commit_rev _ _ hne, w64_succ]
+    have hm : (rangeIn σ.kvs o).map (fun v => mvcc.Change.del v.key) =
+        ((rangeIn σ.kvs o).map EtcdKv.key).map mvcc.Change.del := by
+      rw [List.map_map]; rfl
+    rw [hm, txn.applyChanges_dels, hkeys]
+
+/-- A good store (`GoodSt`: of workload keys) has fewer than `2^63` key-values. -/
+theorem goodSt_len (σ : KVState) (h : GoodSt (gstOf σ)) : σ.kvs.length < 2 ^ 63 := by
+  have := kvs_length_le_wks _ h.1 h.2
+  unfold gstOf at this
+  simp only [List.length_map] at this
+  omega
 
 end pure
 
