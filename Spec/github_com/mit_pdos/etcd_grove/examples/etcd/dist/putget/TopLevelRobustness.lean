@@ -93,7 +93,7 @@ namespace etcd_putget_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExts_hasClock
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`putget_safe`** (see the file header): the deployment of one member machine and one client machine,
 neither of which crashes, is robust under etcd's environment assumptions (`etcdEnvAssumption`): in every

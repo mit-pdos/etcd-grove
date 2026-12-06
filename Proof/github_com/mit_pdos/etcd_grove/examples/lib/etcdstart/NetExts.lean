@@ -82,6 +82,12 @@ set_option linter.defProp false in
   letI := etcdNetExtsReal; letI := etcdNetExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- The statements' programs have the clock extension (by computation). -/
+@[reducible] def etcdNetExtsReal_hasClock : letI := etcdNetExtsReal; letI := etcdNetExtsInterp; HasExt clockExt :=
+  letI := etcdNetExtsReal; letI := etcdNetExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 attribute [local instance] etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
 
 set_option linter.defProp false in

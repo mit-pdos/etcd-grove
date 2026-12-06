@@ -177,6 +177,12 @@ set_option linter.defProp false in
   letI := etcdFsExtsReal; letI := etcdFsExtsInterp
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- The statements' programs have the clock extension (by computation). -/
+@[reducible] def etcdFsExtsReal_hasClock : letI := etcdFsExtsReal; letI := etcdFsExtsInterp; HasExt clockExt :=
+  letI := etcdFsExtsReal; letI := etcdFsExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 attribute [local instance] etcdFsExtsSemantics etcdFsExtsInterp etcdFsSem
 
 /-- The programs have the issue record (by computation; a local instance of a closed theorem). -/

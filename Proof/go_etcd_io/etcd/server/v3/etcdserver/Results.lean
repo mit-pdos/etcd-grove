@@ -1169,7 +1169,7 @@ theorem backend_server_hooks [HasExt clockExt] [HasExt reflectExt] (cl : Cluster
 /-- **The apply thread's KV over the real backend, its batch lock the server's** (restated over
 mvcc's API, R8, 2026-11-07): `server_kv_backend` at the batch lock of the apply protocol
 (`batchLockInv γA (metaTM γB d.P)`); the backend's hooks are the server's by `backend_server_hooks`. -/
-theorem server_kv_backend_hooks (lg : Loc) (le : GoInterface) (γA : ApplyNames)
+theorem server_kv_backend_hooks [HasExt clockExt] (lg : Loc) (le : GoInterface) (γA : ApplyNames)
     (cfg : go_etcd_io.etcd.server.v3.storage.mvcc.StoreConfig)
     (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P) (hlp : mvcc.leaseParams d.P) (hcm : d.cm = true)
     (K : backend.BNames → IProp GF) (D : backend.Data)
@@ -1339,47 +1339,47 @@ theorem apply_RoleDelete_step [HasExt clockExt] :
 /-- **The admin requests in the mode `on γa`, from the receipts' budget**
 (the auth plan's E2l, `apply/AuthFuel.lean`): the step's premises from the admin side's fuel and
 one receipt of the apply thread's, the fuel given back with the step's result. -/
-theorem apply_UserAdd_fuel :
+theorem apply_UserAdd_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserAdd.wp_fuel apply_UserAdd_step
 
-theorem apply_RoleAdd_fuel :
+theorem apply_RoleAdd_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleAdd.wp_fuel apply_RoleAdd_step
 
-theorem apply_UserGrantRole_fuel :
+theorem apply_UserGrantRole_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGrantRole.wp_fuel apply_UserGrantRole_step
 
-theorem apply_RoleGrantPermission_fuel :
+theorem apply_RoleGrantPermission_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_fuel apply_RoleGrantPermission_step
 
-theorem apply_AuthEnable_fuel :
+theorem apply_AuthEnable_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthEnable.wp_fuel apply_AuthEnable_step
 
-theorem apply_UserDelete_fuel :
+theorem apply_UserDelete_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserDelete.wp_fuel apply_UserDelete_step
 
-theorem apply_UserChangePassword_fuel :
+theorem apply_UserChangePassword_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserChangePassword.wp_fuel apply_UserChangePassword_step
 
-theorem apply_UserRevokeRole_fuel :
+theorem apply_UserRevokeRole_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_fuel apply_UserRevokeRole_step
 
-theorem apply_RoleRevokePermission_fuel :
+theorem apply_RoleRevokePermission_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_fuel apply_RoleRevokePermission_step
 
-theorem apply_RoleDelete_fuel :
+theorem apply_RoleDelete_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleDelete.wp_fuel apply_RoleDelete_step
 
-theorem apply_AuthDisable_fuel :
+theorem apply_AuthDisable_fuel [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.fuelSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthDisable.wp_fuel apply_AuthDisable_step
 
@@ -1758,7 +1758,7 @@ theorem apply_Authenticate_specX [HasExt clockExt] :
 /-- **The backend applier's admin triples carrying the history's resource `X`** (the auth plan's
 E2v, `apply/AdminChain.lean`): the authority with its fuel and `X` (the tie, `auth.tieRes`, for
 the real store) through the five `SetUp` admin requests. -/
-theorem apply_admin_backendX (E : EtcdGrove.apply.AEnv GF) (X : List auth.AuthState → IProp GF)
+theorem apply_admin_backendX [HasExt clockExt] (E : EtcdGrove.apply.AEnv GF) (X : List auth.AuthState → IProp GF)
     (W : IProp GF) (p : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       EtcdGrove.apply.backendIs E p ∗ EtcdGrove.apply.backendAuthStepsX E p X W ⊢
@@ -1869,7 +1869,7 @@ theorem server_uber_kvl_on (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEn
 plan's E3n, `UberOn.lean`), every callee linked: of the built part's store fact and the apply
 thread's auth row, at the admin steps' resource `adminWC` (blocker 1's row; at the current
 backend's names `γc` since the auth-on snapshot plan's Prove step). -/
-theorem server_uber_auth_steps_on (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEnv GF)
+theorem server_uber_auth_steps_on [HasExt clockExt] (s : Loc) (ua : GoInterface) (E : EtcdGrove.apply.AEnv GF)
     (γa : auth.AuthNames) (st : auth.AuthState) (hM : E.authMode = .on γa) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       srvUberBase s ua E ∗ srvAuthApplyResB s E st ⊢
@@ -1896,7 +1896,7 @@ theorem apply_dispatch_kv_latest [HasExt clockExt] :
 
 /-- **The uber-applier's `Apply` on a KV request with no alarm set, the verdict at the latest state
 for the request's principal** (the auth plan's E2y, `apply/ApplyKVL.lean`). -/
-theorem apply_uber_apply_kv_latest :
+theorem apply_uber_apply_kv_latest [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.Apply.kvSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_kvL apply_dispatch_kv_latest
 
@@ -1980,7 +1980,7 @@ theorem apply_dispatch_admin [HasExt clockExt] :
 
 /-- **The uber-applier's `Apply` on an admitted admin request with no alarm set, the admin check at
 the latest state** (the auth plan's E3c, `apply/ApplyAdminL.lean`). -/
-theorem apply_uber_apply_admin_latest :
+theorem apply_uber_apply_admin_latest [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.Apply.adminSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.Apply.wp_adminL apply_dispatch_admin
 
@@ -2256,7 +2256,7 @@ theorem srv_auth_tp_on [HasExt clockExt] : authSrvTPAt (GF := GF) (hG := hG) tru
 
 /-- **The same with auth off** (`authSrvTP_off`): of `NewTokenProvider`'s proof and
 `NewAuthStore`'s axiom, what `NewServer`'s proof takes today. -/
-theorem srv_auth_tp_off : authSrvTPAt (GF := GF) (hG := hG) false :=
+theorem srv_auth_tp_off [HasExt clockExt] : authSrvTPAt (GF := GF) (hG := hG) false :=
   authSrvTPAt_of_TP false rfl (authSrvTP_off auth.wp_NewTokenProvider auth.wp_NewAuthStore)
 
 /-- **`NewServer` with auth on** (the auth plan's E2k): `NewServer.specM true`, the server started with
@@ -2269,7 +2269,7 @@ invariant is the mode's (`kvInvM true`, `kvInvOn`), allocatable at the bootstrap
 (`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG true`): until then it
 took `kvInv`, whose start chain is mode-`off`, so its precondition was unsatisfiable
 (`kvInv_ch0_on_false`, E2p). -/
-theorem server_new_auth_on
+theorem server_new_auth_on [HasExt clockExt]
     :
     NewServer.specM (GF := GF) (hG := hG) true :=
   NewServer.wp_proofM true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
@@ -2327,7 +2327,7 @@ theorem server_new_auth_on
 true`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
 `γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM true` tuple), through
 `NewServer.wp_proofGAtA`, plus the compacting store's four specs (as `wp_NewServerAtA`'s). -/
-theorem wp_NewServerGAtA_authOn :
+theorem wp_NewServerGAtA_authOn [HasExt clockExt] :
     NewServer.specGAtA (GF := GF) (hG := hG) true :=
   NewServer.wp_proofGAtA true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats

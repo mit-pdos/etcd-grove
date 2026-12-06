@@ -112,7 +112,7 @@ namespace etcd_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExts_hasClock
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`etcd_safe`** (see the file header): every deployment of an etcd cluster on machines that may
 crash and restart, and of its checking clients on machines that never crash (each workload an

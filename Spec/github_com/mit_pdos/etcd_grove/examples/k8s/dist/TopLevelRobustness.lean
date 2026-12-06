@@ -121,7 +121,7 @@ namespace k8s_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExts_hasClock
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
 Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no

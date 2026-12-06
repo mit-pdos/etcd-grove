@@ -82,7 +82,7 @@ namespace etcd_putgetk_dist
 open Robustness go_etcd_io.raft.v3 etcd_putget_dist
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExts_hasClock
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExtsReal_hasClock
 
 /-- **`putgetK_safe`** (see the file header): the deployment of one member machine per peer address and
 one client machine, none of which crashes, is robust for every configuration: no thread of any machine is
