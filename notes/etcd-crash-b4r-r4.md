@@ -202,7 +202,31 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, merge session b4r-m3; branch `b4r-r4/2026-12-05`; merged `lean` at `bb932a04c8`, with #88's
+**START HERE (2026-12-06, session b4r-r5; branch `b4r-r5/2026-12-06`, on `b4r-r4/2026-12-05` `8cb520dff3`; merged `lean` at
+`48fde23594` (B4-R landed, nocmp-a/a2), clean).**
+- **Done: `bootstrapBackend.specRestartAt_of_M`** (`Spec/…/etcdserver/bootstrapBackendRestartAt.lean`, from the draft, now
+  deleted): `specRestartAtM`'s plain instance (`Fx := fileHolds`, modes `.plain`, `Qc0 = Qs = Kp = True`, `c2 = 1`, `s2 =
+  none`, `QrJ := fun _ Dj i => onFs (fileHoldsMDurS i Dj)`) is `specRestartAt`, given `existHolds.law`. So the statement
+  is right at the plain instance (no ledger entry: nothing changed). The draft's two faults: `repeat' isplitr` splits the
+  premise `⌜… ∧ …⌝` into pure goals (closed by `ipureintro; assumption` over its `obtain`ed parts), and `rw
+  [bootBackendRowsR_X]` needs `Lk` explicitly (its default is `TLink.triv`).
+- **Done: `bootstrapBackend.wp_proofRestartAtM`** (`Proof/…/etcdserver/bootstrapBackend.lean`), `wp_proofRestartAt`'s
+  text generalized over `hRS : recoverSnapshot.specAtM` (no `hExH`: `Exist` is the spec's premise on `Fx`). Helpers in
+  the same file: `openOutM_stop`, `openOutM_toQx`/`openOutM_toQs` (the output at `Qx`: `Qs` on the recovery branch,
+  `Qc0` else; the stop is run under `wp_ncfupd` before `recoverSnapshot`, and in the revival under the take's update),
+  `openOutM_congr` (the post's `W`/`Pk` at `d`'s names: `iframe` does not see through the `match`), `bootIcLaw_fresh`
+  (`openPre`'s update in mode `md` from the plain one and `bootIcLaw`), instance `bootIcLaw_persistent`. Rh holds
+  `openOutM … Qx md0 ∗ Kp` in `bPath`'s place; every `Close` at the backend's tag. `wp_proofRestartAt` is kept as it was
+  (its callers take `recoverSnapshot.spec`/`specT`, not `specAtM`): the two are duplicates until a caller takes the M
+  form; then `wp_proofRestartAt := specRestartAt_of_M (wp_proofRestartAtM …)` once its hypothesis is `specAtM`.
+- **Not linked:** nothing in the server's `Link` provides `recoverSnapshot.specAtM` (`recoverSnapshot.wp_proofAtM` is
+  unlinked; the Link has `wp_recoverSnapshotT`, a `specT`). Linking needs a `recoverSnapshot` M instance at the crash
+  contract's files (`specTM`, new spec text) first.
+- **Next:** `bootstrap`'s crash-mode caller (the previous START HERE's last item: the crash bundle, `srvOpen0Lent`,
+  `srvStopLent`, `srvRecLent` with `srvBPathQ_of_open0`, to `bootOkRK … (some _)`), which instantiates
+  `wp_proofRestartAtM`; and the dedup above.
+
+**Earlier START HERE (2026-12-06, merge session b4r-m3; branch `b4r-r4/2026-12-05`; merged `lean` at `bb932a04c8`, with #88's
 i88-sync (one `DB.Close.spec` over `CloseHold` caller/inv/tok, one bbolt `fdatasync.spec`) and i88-view (`DB.View`)).**
 - **Done: `lean` merged.** Three conflicts: (1) `Spec/…/backend/backend__Close.lean`, docstring: ours kept (`bClosedM γ t D`,
   `recClosed γ`, T1), naming `lean`'s `DB.Close.spec` at `inv` for `DB.Close.specC`; (2) `Proof/…/backend/backend__Close.lean`

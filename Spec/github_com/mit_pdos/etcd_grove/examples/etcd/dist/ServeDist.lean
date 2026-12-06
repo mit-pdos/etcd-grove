@@ -78,7 +78,7 @@ so an auth-off start need not pad it). -/
 abbrev Serve_dist.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView),
+    (mid : w64) (Γ : DistView) (wl : Option KVWl),
   -- with auth on, distinct auth names per member (the lease review's form; redundant given the tie below;
   -- guarded, re-review C's N2)
   (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
@@ -89,7 +89,9 @@ abbrev Serve_dist.spec : Prop :=
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
         else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid)) ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
@@ -103,14 +105,16 @@ dropped as vacuous), plus `leasePeersOk`. -/
 abbrev Serve_dist.specOff : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView),
+    (mid : w64) (Γ : DistView) (wl : Option KVWl),
   Γ.auth = false → leasePeersOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk lg ∗
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv⌝ ∗
       etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid) ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
@@ -121,7 +125,7 @@ trust-boundary axiom (its docstring, Condition C) once the auth-off half is prov
 abbrev Serve_dist.specOn : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView),
+    (mid : w64) (Γ : DistView) (wl : Option KVWl),
   Γ.auth = true →
   (∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
@@ -129,7 +133,9 @@ abbrev Serve_dist.specOn : Prop :=
       ⌜v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ grpcRepliesFit ∧ srvLevels (GF := GF) ∧
         kvCongr ρ.rd.kv Γ.kv ∧ ρ.rd.kv.hist = Γ.kv.hist⌝ ∗
       etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid) ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}

@@ -204,7 +204,7 @@ theorem Tx.Bucket.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     icases wtxWQ_reg_rw K tx r true 1 X' $$ Hw with ⟨Hw, #Hreg, %Hrw⟩
     ihave Hw : wtxW (GF := GF) K tx r true X' $$ [Hw]
     · rw [← wtxWQ_one]; iexact Hw
-    ihave #Hbkt : boltBktDef (GF := GF) (bnsOf γ.gs) tx b n (T.gen n) $$ []
+    ihave #Hbkt : boltBktDef (GF := GF) (bnsOf γ.gs γ.lvl) tx b n (T.gen n) $$ []
     · unfold boltBktDef
       iexists r
       rw [← hKB]

@@ -38,9 +38,9 @@ theorem rdTxK_halves (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (
     have hf := (rtxFrac_fractional (GF := GF) K.B tx r T v mv k).fractional q.half q.half
     rw [Qp.half_add_half] at hf
     icases hf.1 $$ Hw with ⟨Hw1, Hw2⟩
-    ihave Hp2 : (if src = .loan then threadPool.isThreadPool (poolN K.N) K.B.pool
+    ihave Hp2 : (if src = .loan then threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool
         (rdPair (GF := GF) K.B K.db K.sp) else ghostVar K.B.spr q.half.half (some k)) ∗
-        (if src = .loan then threadPool.isThreadPool (poolN K.N) K.B.pool
+        (if src = .loan then threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool
         (rdPair (GF := GF) K.B K.db K.sp) else ghostVar K.B.spr q.half.half (some k)) $$ [Hpool]
     · by_cases hs : src = .loan
       · simp only [hs, ↓reduceIte]

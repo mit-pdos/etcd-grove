@@ -782,7 +782,7 @@ theorem kvWorkOn_of_kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel)
     (hlg : γk.lg = false) :
     kvWork (GF := GF) cfg γk L ⊢ kvWorkOn cfg γk L := by
   unfold kvWork kvWorkOn
-  iintro ⟨%h, #H⟩
+  iintro ⟨%h, #H, -⟩
   iframe H
   ipureintro
   exact ⟨fun m hm => entryShapeOn_of_entryShape γk.lm m (h.1 m hm), h.2⟩

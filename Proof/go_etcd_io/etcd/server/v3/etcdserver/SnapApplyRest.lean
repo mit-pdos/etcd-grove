@@ -44,7 +44,7 @@ at the TTLs `f` (`srvRestAt`'s; none in a cluster that grants none); (the lease-
 S2–S4, Probe 4, 2026-11-05) in a cluster that grants leases, with the apply thread's half of the
 live set at the table's ids, the permits, the table's requests and its half of the ids the lessor
 ever had (`srvRest_close`); (auth-lease S3a §5) at the mode's table (`srvRestM_close`). -/
-theorem snap_srvRest (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
+theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
     (g : GoFunc) (γB : backend.BNames) (d' : mvcc.KBReal) (γr : ReadNames)
     (al ast lp cl : Loc) (bk : GMap GoString backend.BktData) (memI : GMap w64 apply.MemberM)
     (A' : List EntryModel) (hγB : d'.γB = γB) (f : w64 → w64) (on : Bool)
@@ -60,7 +60,7 @@ theorem snap_srvRest (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IP
       alarmBeOn al d'.be ∗ authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
       apply.ltHalf E (srvIds E (appliedTableM on γr A').ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM on γr A') ∗ srvEver E A' ⊢
-    srvRestM on (snapE E γ' TM' ci d' g γB al ast lp cl d'.be) γr A' := by
+    srvRestM on (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
   iapply srvRestM_close
@@ -73,14 +73,14 @@ theorem snap_srvRest (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IP
   have hmi : memIdOk memI := hmem ▸ restModel_memIdOk' _ _ _
   have hrp : restPresent r.bk := hr ▸ restPresent_restLeasesWith _ _ _
     (restPresent_restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))
-  rw [show srvIds (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be) (appliedTableM on γr A').ids =
+  rw [show srvIds (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) (appliedTableM on γr A').ids =
     srvIds E (appliedTableM on γr A').ids from rfl, hr, snapE_RO,
-    show apply.ltHalf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be)
+    show apply.ltHalf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL)
       (srvIds E (appliedTableM on γr A').ids) = apply.ltHalf E (srvIds E (appliedTableM on γr A').ids) from rfl,
-    show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be) = srvGrantIf E from rfl,
-    show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be) (appliedTableM on γr A') =
+    show srvGrantIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) = srvGrantIf E from rfl,
+    show srvReqsIf (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) (appliedTableM on γr A') =
       srvReqsIf E (appliedTableM on γr A') from rfl,
-    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be) A' = srvEver E A' from rfl]
+    show srvEver (snapE E γ' TM' ci d' g d'.γB al ast lp cl d'.be γL) A' = srvEver E A' from rfl]
   iframe HLt HG HQ HU
   unfold srvRestOwnH srvRestOwn srvObjsOn
   rw [hrm]

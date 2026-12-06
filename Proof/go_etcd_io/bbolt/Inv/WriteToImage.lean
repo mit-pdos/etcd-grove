@@ -390,7 +390,7 @@ theorem writeTo_image (C : CommitSt) (g : Nat → List w8) (ys : List w8)
 /-- **`WriteTo`'s bytes are an image of the reader's data** (`boltImage`'s unfolding,
 `Spec/go_etcd_io/bbolt/Api.lean`). -/
 theorem writeTo_fileOK (C : CommitSt) (g : Nat → List w8) (ys : List w8)
-    (hmeta : C.metaOk) (htree : treeOK C) (htx1 : 1 ≤ C.txid) (htx2 : C.txid < 2 ^ 62)
+    (hmeta : C.metaOk) (htree : treeOK C) (htx1 : 1 ≤ C.txid) (htx2 : C.txid < 2 ^ 63)
     (hhwm : C.hwm * 4096 < 2 ^ 62)
     (hlen : ys.length = (C.hwm - 2) * 4096)
     (hpg : pagesFromBytes g C.pages)

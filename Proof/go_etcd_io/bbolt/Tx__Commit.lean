@@ -37,7 +37,7 @@ theorem Tx.Commit.wp_proof
   have hP : ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q ⊢
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
+        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
     unfold boltSynced; exact .rfl
   wp_apply wp_Commit_err nc tx γ T Q _ hP $$ [Hpre] as %err ⟨Hdone, Hpost⟩
   · iexact Hpre

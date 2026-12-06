@@ -91,7 +91,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
   iunfold apply.revokePre at Hpre
   icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, Hrr, %Hwt⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, #Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, #Hhk, Htie, Hcs⟩
   iunfold apply.revokeRes at Hrr
   icases Hrr with ⟨Hrdat, #Hrev, HltT, HRO, %Hlm⟩
   have Hlgt : E.lg = true := apply.AEnv.lg_true_of_lm (by rw [Hlm]; decide)
@@ -249,7 +249,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · iapply (apply.kvOwn_of_split E log B c)
       iframe Hw Htie
       iunfold apply.kvRest
-      iframe Hbk Hhk Hard
+      iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists L
       iframe Hknown HltL HWt
@@ -334,7 +334,7 @@ theorem apply.applierV3backend.LeaseRevoke.wp_proof
     · iapply (apply.kvOwn_of_split E _ B c)
       iframe Hw Htie
       iunfold apply.kvRest
-      iframe Hbk Hhk Hard
+      iframe Hbk Htk Hhk Hard
       iunfold apply.leasesLive
       iexists (L.filter (· != id))
       iframe Hknown' HltL HWt

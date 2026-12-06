@@ -91,6 +91,9 @@ theorem backend.newBatchTxBuffered.wp_proof
   · iframe #
     simp only [Bool.false_eq_true, ↓reduceIte]
     iexact Htok
+  ihave Hrd2 : iprop(txLive rtx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd) $$ [Hrd]
+  · iexact Hrd
+  icases Hrd2 with ⟨Hrd, Hrr⟩
   try wp_auto
   -- `readTx.Unlock()`
   wp_method_call

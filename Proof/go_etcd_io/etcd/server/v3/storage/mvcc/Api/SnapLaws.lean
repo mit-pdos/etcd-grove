@@ -129,6 +129,57 @@ theorem mvccBackend_agree.law_holds : mvccBackend_agree.law (GF := GF) := by
   cases h2
   rfl
 
+/-- **`mvccBackend_join.law`** (B3, 2026-12-06): the fractional join, keeping the first share's
+persistent parts (its `isBackend`, registration, `hookP` and write-back supply at `P1`); the second share's token and
+fragment are timeless, so they come out of the later. -/
+theorem mvccBackend_join.law_holds : mvccBackend_join.law (GF := GF) := by
+  intro γ q1 q2 B P1 P2
+  unfold mvccBackend
+  have ht := (dghostVar_fractional (GF := GF) ((γ : StoreNames).api).tok ()).fractional q1 q2
+  have hq : (q1 + q2).half.half.half = q1.half.half.half + q2.half.half.half := by
+    rw [Qp_half_add, Qp_half_add, Qp_half_add]
+  iintro ⟨⟨HF1, %p, %o, %d, Hc1, %Hd, #Hb, #Hrg, #Hhp, #Hwt⟩, H2⟩
+  icases H2 with ⟨HF2, H2⟩
+  imod HF2
+  imod later_exists_except0 $$ H2 with ⟨%p', H2⟩
+  imod later_exists_except0 $$ H2 with ⟨%o', H2⟩
+  imod later_exists_except0 $$ H2 with ⟨%d', H2⟩
+  icases H2 with ⟨Hc2, Hd', -⟩
+  imod Hc2
+  imod Hd' with %Hd'
+  imodintro
+  ihave %Hv := curAt_agree ((γ : StoreNames).withPhys p) ((γ : StoreNames).withPhys p') rfl
+    _ _ o o' $$ [Hc1 Hc2]
+  · iframe Hc1 Hc2
+  obtain ⟨ho, hp⟩ := Hv
+  have hp' : p = p' := hp
+  subst hp' ho
+  have hdd : d = d' := by
+    have h1 := Hd.1; have h2 := Hd'.1; rw [h1] at h2; cases h2; rfl
+  subst hdd
+  iunfold shareTok at HF1 HF2
+  isplitl [HF1 HF2]
+  · iunfold shareTok; iapply ht.2; iframe HF1 HF2
+  iexists p, o, d
+  rw [hq]
+  isplitl [Hc1 Hc2]
+  · iapply ((curAt_fractional (GF := GF) ((γ : StoreNames).withPhys p) o).fractional
+      q1.half.half.half q2.half.half.half).2
+    iframe Hc1 Hc2
+  iframe Hb Hrg Hhp Hwt
+  ipureintro; exact Hd
+
+/-- **`mvccBackend_excl.law`** (B3, 2026-12-06): the share tokens' fractions add up past 1. -/
+theorem mvccBackend_excl.law_holds : mvccBackend_excl.law (GF := GF) := by
+  intro γ q B B' P P'
+  unfold mvccBackend
+  iintro ⟨⟨HF1, -⟩, H2⟩
+  icases H2 with ⟨HF2, -⟩
+  imod HF2
+  iunfold shareTok at HF1 HF2
+  ihave %Hv := dghostVar_valid_2 _ () _ () _ $$ HF1 HF2
+  exact absurd (DFrac.valid_own.1 Hv.1) (Qp_one_add_not_le q)
+
 /-- **`mvccBackend_isBackend.law`** (the server's migration, 2026-11-05): the share's body records
 `isBackend` at `mvccW d.gx`. -/
 theorem mvccBackend_isBackend.law_holds : mvccBackend_isBackend.law (GF := GF) := by
@@ -859,6 +910,8 @@ end commit
 #print axioms mvccStLb_prefix.law_holds
 #print axioms mvccImage_commitE.law_holds
 #print axioms mvccBackend_agree.law_holds
+#print axioms mvccBackend_join.law_holds
+#print axioms mvccBackend_excl.law_holds
 #print axioms mvccBackend_fractional
 #print axioms mvccBackend_isBackend.law_holds
 

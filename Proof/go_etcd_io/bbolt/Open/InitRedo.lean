@@ -631,7 +631,7 @@ theorem fileInit_openOK (m : Fs.OsMeta) (bs : List w8) (hsz : m.size = bs.length
     exact this
   · show 4 * 4096 ≤ m.size; omega
   · show 1 ≤ 1; omega
-  · show 1 < 2 ^ 62; omega
+  · show 1 < 2 ^ 63; omega
 
 end
 

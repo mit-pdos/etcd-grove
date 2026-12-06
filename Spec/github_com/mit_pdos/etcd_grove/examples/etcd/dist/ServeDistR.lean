@@ -55,7 +55,7 @@ the file header): `Serve_dist.spec` with the member's lessor its own (`γl`). -/
 abbrev Serve_distR.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView) (γl : GName),
+    (mid : w64) (Γ : DistView) (wl : Option KVWl) (γl : GName),
   -- the auth-off, lease-none class: no client axiom reads `Γ.ls` or `Γ.au` there
   Γ.auth = false → Γ.kv.lm = .none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
@@ -64,7 +64,9 @@ abbrev Serve_distR.spec : Prop :=
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       -- the incarnation's lessor `γl` (its own: `NewLessor` recovered it), at the lease mode `.none`
       etcdstart.memberUpL s ρ E₀ lg γn mid .none γl ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
