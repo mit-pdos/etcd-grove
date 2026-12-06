@@ -32,8 +32,13 @@ One entry per defect, newest first, in this format:
   `presentIs` → `presentUfIs T`. `MarshalIRR.spec`'s post unchanged; a stronger pre: it claims less. New laws:
   `presentUfIs_present`, `irrField_presentUf`. The five entry points' pre gain `apply.ufRoIs etcdserverpb.<T> r`
   after `⌜r ≠ null⌝`: the Go code passes the caller's `r` (`&pb.InternalRaftRequest{AuthEnable: r}`), not a fresh
-  struct, so the ownership is the caller's to give (gRPC's decoder leaves the cell, nothing writes it after). No proof
-  applies those five specs (v3rpc takes them as contracts, `authInnerOk`), so they claim less and nothing else moves.
+  struct, so the ownership is the caller's to give (gRPC's decoder leaves the cell, nothing writes it after).
+  No proof applies the other four specs (v3rpc takes them as contracts, `authInnerOk`). `AuthEnable`'s does: the
+  gRPC path `v3rpc.authEnable_end_to_end_on` (its pre gains the same conjunct, an exported result) and
+  `etcd_authEnableHandlerOk` (statement unchanged), which gets it from the decoded request: the wire model's
+  `pbAuthEnableRequest.recv r _` (`client/v3/InvAuthConn.lean`) is now `⌜r ≠ null⌝ ∗ ∃ u us, r.unknownFields ↦□ us ∗
+  us ↦*□ u` (was `⌜r ≠ null⌝`), proved of the decoder's store (`pbAuthEnableRequestT_reqSat`: the fresh struct's nil
+  cell, persisted) and of the frozen instance (`authEnableReq_recvU_recv`, from `pbMsg`).
   The 18 other proposers build the five `nil`.
 - **Not taken: `apply.irrUfIs`** (the review's "uniform" option, which the `Warn*` axioms take): it also needs every
   level's unknown fields of the KV requests, which `EtcdServer.Put`/`Txn`/... do not own (`txn.putRequestIs`, ...):

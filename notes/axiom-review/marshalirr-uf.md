@@ -40,8 +40,11 @@ it claims less. Every reachable message now has an owned cell, so no whole-struc
 concurrently. The proposers supply it: the 18 that leave the five fields `nil` from `irrEmpty` (`⌜l = null⌝`); the
 five entry points that pass the caller's request (`EtcdServer.AuthEnable`, `AuthDisable`, `AuthStatus`, `UserList`,
 `RoleList`, `&pb.InternalRaftRequest{AuthEnable: r}`: not fresh) from a new conjunct of their precondition,
-`apply.ufRoIs etcdserverpb.<T> r` (and `EtcdServer.AuthEnable.specOn`'s). No proof applies those five specs (their
-gRPC callers take them as contracts, `authInnerOk`), so nothing else moves.
+`apply.ufRoIs etcdserverpb.<T> r` (and `EtcdServer.AuthEnable.specOn`'s). No proof applies the other four (their
+gRPC callers take them as contracts, `authInnerOk`). `AuthEnable`'s gRPC path does (`v3rpc.authEnable_end_to_end_on`,
+whose pre gains the same conjunct, and `etcd_authEnableHandlerOk`, unchanged): it gets the cell from the decoded
+request, whose wire model `pbAuthEnableRequest.recv` now says the `unknownFields` are read-only at some value (proved
+of the decoder's store: the fresh struct's nil slice, persisted).
 
 Why not `apply.irrUfIs` (the review's "uniform" option, which the `Warn*` axioms take): it also covers every
 level's unknown fields of the KV requests, which the proposers' public specs (`EtcdServer.Put`'s `txn.putRequestIs`,
