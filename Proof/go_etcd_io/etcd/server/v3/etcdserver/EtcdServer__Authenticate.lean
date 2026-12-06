@@ -134,7 +134,7 @@ theorem EtcdServer.Authenticate.wp_proof
       icases Hpc with (⟨-, %e, #HaO⟩ | ⟨%Hn, -⟩)
       rotate_left
       · cases Hn
-      ihave #HaV := authErrVarIs_of_authErrOf e (GoInterface.ok cei) $$ Papkg HaO
+      ihave #HaV := apply.authErrOf_authErrVarAnyIs e (GoInterface.ok cei) $$ Papkg HaO
       ihave #HaI : authnErrIs (GF := GF) (GoInterface.ok cei) $$ []
       · unfold authnErrIs; iright; ileft; iexact HaV
       wp_auto

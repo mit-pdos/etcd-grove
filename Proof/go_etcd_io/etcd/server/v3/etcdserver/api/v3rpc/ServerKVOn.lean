@@ -799,7 +799,7 @@ theorem errMsgP_of_rangeErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
     icases Hau with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
     · exact absurd Hn hne
     subst He
-    obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+    obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
     icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
     ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
     ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
@@ -890,13 +890,13 @@ theorem errMsgP_notAuthnDesc_errVarIs (X : GoString)
 open Iris.ProofMode in
 /-- An auth error variable's `Error()` (`auth: …`) is not `ErrAuthNotEnabled`'s gRPC description
 (`etcdserver: …`). -/
-theorem errMsgP_notAuthnDesc_authErrVarIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+theorem errMsgP_notAuthnDesc_authErrVarAnyIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      authErrVarIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+      authErrVarAnyIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
   iintro #Pa #Hau
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
-  iunfold authErrVarIs at Hau
+  iunfold authErrVarAnyIs at Hau
   icases Hau with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
   · exact absurd Hn hne
   subst He
@@ -908,6 +908,14 @@ theorem errMsgP_notAuthnDesc_authErrVarIs (err : GoInterface) (hne : err ≠ GoI
     go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
       (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) _ hmem h
   iapply errMsgP_of_newVar g' m (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) hm1 $$ Hnv Hge
+
+open Iris.ProofMode in
+theorem errMsgP_notAuthnDesc_authErrVarIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      authErrVarIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+  iintro #Pa #Hau
+  ihave #Hy := authErrVarAnyIs_of_authErrVarIs err $$ Hau
+  iapply errMsgP_notAuthnDesc_authErrVarAnyIs err hne $$ Pa Hy
 
 open Iris.ProofMode in
 /-- **The `Error()` of each of `Authenticate`'s errors** (`authnErrIs`; #84 part 2 (S2), 2026-12-06) is
@@ -935,7 +943,7 @@ theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil
         (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hl
     · iapply errMsgP_notAuthnDesc_var go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout
         (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Ht
-  · iapply errMsgP_notAuthnDesc_authErrVarIs err hne $$ Pa Hau
+  · iapply errMsgP_notAuthnDesc_authErrVarAnyIs err hne $$ Pa Hau
   · unfold propFailIs
     icases Hpf with (#H1 | #H2 | #H3 | #H4 | #H5 | #H6 | #H7)
     · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests
@@ -1020,8 +1028,8 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
     ihave #HapC := EtcdGrove.errVarApart_cells go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted
       go!"mvcc: required revision has been compacted" go_etcd_io.etcd.server.v3.auth.authErrMsgs
       (go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _ (by decide)) $$ CC HAC
-    ihave #AF := HapF $$ %g %Hg.1
-    ihave #AC := HapC $$ %g %Hg.1
+    ihave #AF := HapF $$ %g %(authErrVarNames_sub Hg.1)
+    ihave #AC := HapC $$ %g %(authErrVarNames_sub Hg.1)
     iunfold EtcdGrove.errVarApart at AF AC
     icases AF with ⟨%f1, %f2, #F1, #F2, %Hf⟩
     icases AC with ⟨%c1, %c2, #C1, #C2, %Hc⟩
@@ -1240,7 +1248,7 @@ theorem rangeErrOther_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterfa
     ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Pa
     icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
-    obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+    obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
     ihave #Cg := EtcdGrove.errVarCells_mem hmem $$ HAC
     iapply errVarCell_val_ne _ _ _ _ (fun h => go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
       (by decide) _ hmem h) _ kn $$ Cg CK Hge Hkn
@@ -1396,7 +1404,7 @@ theorem errMsgP_of_authErrVarIs (e : GoInterface) (hne : e ≠ GoInterface.nil) 
   icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
   · exact absurd Hn hne
   subst He
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
@@ -1781,7 +1789,7 @@ theorem notMarshal_of_authErrVarIs (e : GoInterface) :
   icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
   · subst Hn; ipureintro; exact not_marshalErrIs_nil
   subst He
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
@@ -2230,7 +2238,7 @@ theorem passSrcIs_of_authErrVarIs (e : GoInterface) :
   icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
   · iunfold passSrcIs; ileft; ipureintro; exact Hn
   subst He
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
