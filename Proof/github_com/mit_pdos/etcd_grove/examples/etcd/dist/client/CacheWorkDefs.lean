@@ -130,6 +130,24 @@ theorem ck_watch_opts :
   refine ⟨?_, ?_, ?_⟩ <;>
     simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, h]
 
+/-- The cache's `Get` options (`WithPrefix()`, `WithRev(m)`) at a nonempty prefix: the prefix's range, at
+revision `m`; `OpGet` does not panic. -/
+theorem pfx_get_opts (pfx : GoString) (hp : pfx ≠ []) (m : w64) :
+    (opGetModel pfx [withPrefixM, withRevM m]).base.rangeEnd = prefixRangeEnd pfx ∧
+      (opGetModel pfx [withPrefixM, withRevM m]).base.rev = m ∧
+      ¬ opGetPanics [withPrefixM, withRevM m] := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp [opGetModel, opGetPanics, op_simps, hp]
+
+/-- The cache watch's options (`WithPrefix()`, `WithRev(2)`) at a nonempty prefix: the prefix's range, from
+revision `2`; `OpWatch` does not panic. -/
+theorem pfx_watch_opts (pfx : GoString) (hp : pfx ≠ []) :
+    (opWatchModel pfx [withPrefixM, withRevM (W64 2)]).base.rangeEnd = prefixRangeEnd pfx ∧
+      (opWatchModel pfx [withPrefixM, withRevM (W64 2)]).base.rev = W64 2 ∧
+      ¬ opWatchPanics pfx [withPrefixM, withRevM (W64 2)] := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, hp]
+
 end pure
 
 section client

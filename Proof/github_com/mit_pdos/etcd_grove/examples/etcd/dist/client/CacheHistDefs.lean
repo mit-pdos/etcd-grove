@@ -28,6 +28,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Cac
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.Defs
 public import Batteries.Data.List.Perm
+public import Proof.go_etcd_io.etcd.cache.v3.InvCache
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesKM
 
 @[expose] public section
 
@@ -117,6 +119,14 @@ theorem cacheSlots_succ (n m : Nat) :
 theorem slots_perm {α : Type} [DecidableEq α] {ks L : List α} (hk : ks.Nodup)
     (hsub : ∀ k ∈ ks, k ∈ L) (hlen : ks.length = L.length) : ks.Perm L :=
   (List.subperm_of_subset hk hsub).perm_of_length_le (by omega)
+
+/-- **txnwork's keys are under its prefix** (`listFrom`, the cache workload's prefix since it reads txnwork's key
+space), and in the prefix's range. Stated over `wks`: a larger key space reproves only this. -/
+theorem lf_keys : ∀ k ∈ wks, listFrom <+: k ∧
+    keyPredForRange listFrom (prefixRangeEnd listFrom) k = true := by
+  intro k hk
+  simp only [wks, List.mem_cons, List.not_mem_nil, _root_.or_false] at hk
+  rcases hk with rfl | rfl | rfl <;> decide
 
 end pure
 
@@ -512,6 +522,153 @@ theorem linAUH_of_au (γkm : client.KMNames) (γ : PendHNames) (x : Input) (K : 
     iprop(|={⊤ \ EappH, ∅}=> ∃ s, pendLibH γkm γ s ∗ ∀ s' o,
       (pendLibH γkm γ s' ∗ ⌜(cacheS (GF := GF) γkm).M.step s (boxIn x, o) = some s'⌝) -∗
         |={∅, ⊤ \ EappH}=> K o) ⊢ linAUH γkm γ x K := .rfl
+
+
+/-- A successful Put's fact, as the watch workload's writers' (`okFactKM`). -/
+theorem putFact_ok (γkm : client.KMNames) {x : Input} {y : Output} {k v : GoString}
+    (h : decIn x = some (.put k v)) (he : y.Err' = false) :
+    putFact (GF := GF) γkm x y ⊢ etcdstart.okFactKM γkm { Rev' := y.Rev', Key' := x.Key', Val' := x.Val' } := by
+  obtain ⟨hk, hv⟩ := decIn_put h
+  unfold putFact
+  rw [h]
+  simp only [he, ↓reduceIte]
+  rw [hk, hv]
+  exact .rfl
+
+/-- The cache's model's `ioOk`, unfolded. -/
+theorem cacheS_ioOk (γkm : client.KMNames) (i o : GoInterface) :
+    (cacheS (GF := GF) γkm).ioOk i o ⊣⊢
+      iprop(∃ (x : Input) (y : Output), ⌜i = boxIn x ∧ o = boxOut y ∧ ValidIn x⌝ ∗ putFact γkm x y) := .rfl
+
+/-- The history's `ioOk` at the cache's model gives txnlin's (porcupine's check). -/
+theorem opsIoOk_lin (γkm : client.KMNames) : ∀ hs : List Operation,
+    opsIoOk (cacheS (GF := GF) γkm) hs ⊢ opsIoOk (linkvtxnS (GF := GF)) hs
+  | [] => by
+    unfold opsIoOk
+    iintro -
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | o :: hs => by
+    have ih := opsIoOk_lin γkm hs
+    unfold opsIoOk at ih ⊢
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ho, H⟩
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Ho]
+    · icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x, %y, %Hxy, -⟩
+      unfold linkvtxnS
+      simp only
+      ipureintro
+      exact ⟨x, y, Hxy⟩
+    · iapply ih
+      iexact H
+
+/-- The history's operations' inputs and outputs are boxed. -/
+theorem opsIoOk_box (γkm : client.KMNames) : ∀ hs : List Operation,
+    opsIoOk (cacheS (GF := GF) γkm) hs ⊢
+      ⌜∀ o ∈ hs, ∃ (x : Input) (y : Output), o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ ValidIn x⌝
+  | [] => by
+    iintro -
+    ipureintro
+    intro o ho
+    simp at ho
+  | o :: hs => by
+    have ih := opsIoOk_box γkm hs
+    unfold opsIoOk at ih ⊢
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Ho, H⟩
+    icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x, %y, %Hxy, -⟩
+    ihave %Hs := ih $$ H
+    ipureintro
+    intro o' ho'
+    rcases List.mem_cons.1 ho' with rfl | h
+    · exact ⟨x, y, Hxy⟩
+    · exact Hs o' h
+
+/-- **A successful writer's Put's fact** (`cachePuts`'s `Ok`), from the history's `ioOk` and inputs. -/
+theorem opsIoOk_okFacts (γkm : client.KMNames) (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) :
+    ∀ hs : List Operation, (∀ o ∈ hs, CacheIn w o.ClientId' o.Input') →
+    opsIoOk (cacheS (GF := GF) γkm) hs ⊢
+      □ [∗list] o ∈ hs, ∀ (x : Input) (y : Output), ⌜sint.Z o.ClientId' < sint.Z W ∧
+        o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ y.Err' = false⌝ -∗
+        etcdstart.okFactKM γkm { Rev' := y.Rev', Key' := x.Key', Val' := x.Val' }
+  | [], _ => by
+    iintro -
+    imodintro
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | o :: hs, hin => by
+    have ih := opsIoOk_okFacts γkm w W hW hs (fun o' h => hin o' (List.mem_cons_of_mem _ h))
+    unfold opsIoOk at ih ⊢
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨#Ho, H⟩
+    ihave #Hs := ih $$ H
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    isplitr
+    · iintro %x %y %Hc
+      obtain ⟨hw, hx, hy, he⟩ := Hc
+      icases (cacheS_ioOk γkm _ _).1 $$ Ho with ⟨%x', %y', %Hxy', #Hf⟩
+      obtain ⟨hx', hy', -⟩ := Hxy'
+      rw [hx] at hx'
+      rw [hy] at hy'
+      have e1 := boxIn_inj (sem := sem) (package_sem := package_sem) hx'
+      have e2 := boxOut_inj (sem := sem) (package_sem := package_sem) hy'
+      subst e1 e2
+      have hc := hin o List.mem_cons_self
+      unfold CacheIn at hc
+      rw [ite_cond_eq_true _ _ (eq_true (by rw [← hW]; exact hw))] at hc
+      obtain ⟨x0, hx0, -, ⟨k, v, hkv⟩⟩ := hc
+      rw [hx] at hx0
+      have e3 := boxIn_inj (sem := sem) (package_sem := package_sem) hx0
+      subst e3
+      iapply putFact_ok γkm hkv he
+      iexact Hf
+    · iexact Hs
+
+
+include sem package_sem hG in
+/-- **The tried Puts' keys are txnwork's** (a writer's input is a Put `Gen` may return). -/
+theorem tried_keys (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) (hs : List Operation)
+    (tried : List etcdstart.wkv) (hin : ∀ o ∈ hs, CacheIn w o.ClientId' o.Input')
+    (hT : ∀ p ∈ tried, ∃ o ∈ hs, sint.Z o.ClientId' < sint.Z W ∧ ∃ x : Input, o.Input' = boxIn x ∧
+      p.Key' = x.Key' ∧ p.Val' = x.Val') :
+    ∀ p ∈ tried, p.Key' ∈ wks := by
+  intro p hp
+  obtain ⟨o, ho, hw, x, hx, hk, -⟩ := hT p hp
+  have hc := hin o ho
+  unfold CacheIn at hc
+  rw [ite_cond_eq_true _ _ (eq_true (by rw [← hW]; exact hw))] at hc
+  obtain ⟨x0, hx0, hgen, ⟨k, v, hkv⟩⟩ := hc
+  rw [hx] at hx0
+  have e := boxIn_inj (GF := GF) (sem := sem) (package_sem := package_sem) hx0
+  subst e
+  obtain ⟨i, hi, hik⟩ := hgen.1
+  rw [hkv] at hi
+  cases hi
+  rw [hk, (decIn_put hkv).1]
+  exact hik
+
+include sem package_sem hG in
+/-- **An attempted Put is a tried one** (its call's: a reader's input is a get). -/
+theorem attempted_tried (w : Nat) (W : w64) (hW : sint.Z W = (w : Int)) (hs : List Operation)
+    (tried : List etcdstart.wkv) (hin : ∀ o ∈ hs, CacheIn w o.ClientId' o.Input')
+    (hT : ∀ o ∈ hs, sint.Z o.ClientId' < sint.Z W → ∀ x : Input, o.Input' = boxIn x →
+      (x.Key', x.Val') ∈ tried.map etcdstart.pairOf)
+    (x : Input) {k v : GoString} (hx : decIn x = some (.put k v)) (o : Operation) (ho : o ∈ hs)
+    (hi : o.Input' = boxIn x) : (k, v) ∈ tried.map etcdstart.pairOf := by
+  obtain ⟨hk, hv⟩ := decIn_put hx
+  by_cases hw : sint.Z o.ClientId' < sint.Z W
+  · have := hT o ho hw x hi
+    rw [hk, hv] at this
+    exact this
+  · have hc := hin o ho
+    unfold CacheIn at hc
+    rw [ite_cond_eq_false _ _ (eq_false (by rw [← hW]; exact hw))] at hc
+    obtain ⟨y, k', hy, -, hget⟩ := hc
+    rw [hi] at hy
+    have e := boxIn_inj (GF := GF) (sem := sem) (package_sem := package_sem) hy
+    subst e
+    rw [hx] at hget
+    cases hget
 
 /-- The generator's facts, pure. -/
 theorem bigSepL_inOk (w : Nat) : ∀ hs : List Operation,
