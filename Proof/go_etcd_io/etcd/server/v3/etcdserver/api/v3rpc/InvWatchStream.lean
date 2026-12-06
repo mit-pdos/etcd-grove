@@ -297,9 +297,12 @@ def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
     ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2)
 
 /-- **A create request's fields the client sends** at `cr` (`m`; read-only): the fields the
-server reads (`createReqOwn`'s), their contents. -/
+server reads (`createReqOwn`'s), their contents, and its unknown fields nil (the F10 class: see
+`watchReqSend`). -/
 def createReqSend (cr : Loc) (c : CreateReqM) : IProp GF :=
-  iprop(⌜cr ≠ null⌝ ∗ ∃ ks es fs : GoSlice,
+  iprop(⌜cr ≠ null⌝ ∗
+    structFieldRef etcdserverpb.WatchCreateRequest go!"unknownFields" cr ↦□ slice.nil ∗
+    ∃ ks es fs : GoSlice,
     structFieldRef etcdserverpb.WatchCreateRequest go!"Key" cr ↦□ ks ∗ ks ↦*□ c.key ∗
     structFieldRef etcdserverpb.WatchCreateRequest go!"RangeEnd" cr ↦□ es ∗ es ↦*□ c.rangeEnd ∗
     structFieldRef etcdserverpb.WatchCreateRequest go!"StartRevision" cr ↦□ c.startRev ∗
@@ -317,17 +320,26 @@ receive limit, below `2 ^ 31` bytes). The message is not `nil` (stage A of the p
 2026-11-07: a registered model's `send null m ⊢ False`; every sender builds it fresh). An `other`
 request has no oneof: Go encodes a wrapper whose inner message is `nil` as an empty inner message,
 which decodes to a non-`nil` one, so a sent wrapper of `nil` is not an `other` on the wire (the
-stage A Freeze review, W1). -/
+stage A Freeze review, W1). The unknown fields are nil at every level (the outer message, and the
+create, cancel or progress member; #81 lead 12, coordinator-E's OK, the F10 class,
+`notes/axiom-review/f10-sweep.md`): a sender's unknown bytes holding a declared field's number would
+be decoded by the server as that field (a create becoming a cancel), and would be uncounted by
+`watchReqWireLen`. Pinned to `[]`, not merely to protobuf-valid ones (`ufWire`), only because watch
+requests are built locally by the client (`watchReqLit`) and never relayed: if a relaying path (e.g.
+grpcproxy's watch) is ever verified, the pin must become `ufWire`. -/
 def watchReqSend (l : Loc) (m : WatchReqM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗
+    structFieldRef etcdserverpb.WatchRequest go!"unknownFields" l ↦□ slice.nil ∗
     ∃ u : GoInterface, structFieldRef etcdserverpb.WatchRequest go!"RequestUnion" l ↦□ u ∗
     match m with
     | .create c => ∃ cr : Loc, oneofCreate u cr ∗ createReqSend cr c
     | .cancel id => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
         oneofCancel u cr ∗
+        structFieldRef etcdserverpb.WatchCancelRequest go!"unknownFields" cr ↦□ slice.nil ∗
         structFieldRef etcdserverpb.WatchCancelRequest go!"WatchId" cr ↦□ id
     | .progress => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
-        oneofProgress u cr
+        oneofProgress u cr ∗
+        structFieldRef etcdserverpb.WatchProgressRequest go!"unknownFields" cr ↦□ slice.nil
     | .other => ⌜u = GoInterface.nil⌝)
 
 /-- **A bound on a `*pb.WatchRequest`'s encoding** (`pbWatchRequest.wireLen`; 2026-10-30): a
