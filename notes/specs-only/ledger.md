@@ -19910,3 +19910,54 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+## 2026-12-06: FIT (A) step 2 (direct route): the KV workload restriction in the specs' premises (#81)
+
+Common to the entries below. **Defect**: no spec can state a bound on the keys and values a cluster's writes name, so
+no reply-size bound of the KV service is provable (FIT (A), `grpc/s12f/FIT-A-DESIGN.md`; step 1, the pure size
+lemmas, landed). **Evidence / decisions**: #81 7450193460 (Upamanyu, D1 direct: the restriction is a premise of the
+specs, `wl` their binder; D45 stands), 7450481623 (coordinator-E: Q1 the ghost name `KVNames.wlg` holding no data;
+Q2 the D45 amendment, `notes/decisions.md`; Q3 kept names at `none`; Q4 auth on unrestricted; the 13 texts and
+definitions may go ahead), 7450653761 (the non-author check `grpc/s13n/CHECK.md`: nothing false; its item 5,
+`reqInW` reads the dispatched op). Texts: `grpc/s13f/FIT-A2-TEXTS.md` §1.2/§2.1. **Direction** of every entry: the
+premise is stronger or the offering weaker, so each claims less; at `wl := none` (every current caller) each means
+what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
+
+### Definitions used by specs (C1)
+
+- **`kvWork`** (`InvRequest.lean`). Before: `⌜logShape … ∧ attrLogOk …⌝ ∗ [∗list] m ∈ L, entryClaim γk.ids m`.
+  After: the same `∗ ∃ wl, kvWlIs γk wl ∗ ⌜kvWlOk wl γk.log0 L⌝` (persistent, timeless). Reach: through `kvInv`,
+  the same 27 baseline axioms as `kvInv` (+2 unlinked), `kvInv` in the premise of every one (check items 1-4):
+  claims less or the same.
+- **`KVNames`** gains the ghost-name field `wlg : GName := 0` (no data; read only by `kvWlIs`). New: `kvWlIs γk wl :=
+  dghostVar γk.wlg DfracDiscarded wl`, `kvWlIsM on γk wl` (off: `kvWlIs`; on: `⌜wl = none⌝`), and the pure module
+  `KVWorkload.lean` (`KVWl`, `KVOp.inW(O)`, `reqInW(O)` over the dispatched op `reqKVOp`, `entryInW`, `kvWlOk`).
+- **`kvCongr`** gains `γk.wlg = γk'.wlg` (before the last conjunct). Reach: `Serve_dist.wp_proof` (premise
+  `kvCongr ρ.rd.kv Γ.kv`): claims less; it ties the premise's pin to the member's invariant (H1).
+- **`reqPropOkW`**: its two write disjuncts each gain `(∃ wl, kvWlIs γk wl ∗ ⌜reqInWO wl rq⌝)`. Reach:
+  `EtcdServer.monitorClusterVersions.wp_proof` (its permit, a premise; it proposes only `ClusterVersionSet`, a
+  non-write): claims less.
+- **The handler contract**: `kvDepPreML on lm wl d q` (the put and writing-txn arms gain `KVOp.inWO wl op`),
+  `srvKVAnsM on s E ρ γr wl …` (`call` gains `kvWlIsM on ρ.kv wl`), `srvKVAns` likewise at `false`; `grpcUp`,
+  `grpcUpM`, `grpcUpMAt` gain `wl`. Reach: no axiom.
+- **The client forms**: `etcdPutSpecVW`/`etcdTxnSpecVW`, `etcdPutSpecW`/`etcdTxnSpecW` (the in-process member forms'
+  bounded versions), `kvRegsVW`, `isKvW`, `kvRegsAtW`, `etcdKvSvcW`, `etcdSvcW`, `etcdAddrAtW`: the `Put`/`Txn`
+  writing entries' client premises gain `⌜KVOp.inWO wl op⌝`. The old names are `abbrev`s of the bounded forms at
+  `none` (textually unchanged users; `inWO none ⊣⊢ True`). Reach of the kept names: 21 axioms (`Serve_dist`,
+  `Watch_dist`, `RequestProgress_dist`, `authd.*`, 2 over-matches), meaning unchanged.
+- **`ClientView.txnLaws W wl`** (`kubernetes/View.lean`, used by `OptimisticPut.specV`): the commit law's premise
+  gains `⌜KVOp.inWO wl (opIn (.txn cs t e))⌝` (a weaker hypothesis of `specV`). **`doRunOk γ wl dup o Q`**
+  (`kv__Do.lean`): the put arm gains `KVOp.inWO wl (.put (putWireOf o))`. Reach: no axiom.
+
+### `Spec/` texts (C2, proved)
+
+- **S-1/S-2 `EtcdServer.Put.spec`, `EtcdServer.Txn.spec`**: binder `wl : Option KVWl`; Put's pre gains
+  `kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝`, Txn's writing arm the same at `.txn t`. Claims less.
+- **S-3/S-4/S-5 `kv.Put.spec`, `kv.Do.spec`, `txn.Commit.spec`**: binder `wl`; `isKv kv γ dup` becomes
+  `isKvW kv γ wl dup`; the put / writing-txn premise gains `KVOp.inWO wl op`. Claims less.
+- **S-6/S-7 `Client.OptimisticPut.spec`, `.specV`**: binder `wl`; premise `KVOp.inWO wl (.txn (optPutTxn …))`;
+  `kvRegsAtW wl x` for the members; `specV` over `W.txnLaws wl`. Claims less. `OptimisticDelete` unchanged (writes
+  no key-value).
+- **S-8/S-9 `etcdstart.Serve.spec`, `.specAt`**: binder `wl`; premise `kvWlIsM E.authOn ρ.kv wl`; continuation over
+  `grpcUpM[At] … wl …`. Claims less (identical offering at `none`).
+- **Decision.** Upamanyu/coordinator-E as above (7450193460, 7450481623; the check 7450653761). The trusted texts
+  (S-10..S-13, `Serve_dist`) are a separate entry, landing only after coordinator-E's OK on 7450653761.
