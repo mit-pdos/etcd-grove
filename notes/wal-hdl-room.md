@@ -488,3 +488,8 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **Layer 1** passes `a.satM`, as it passes `a.cov`.
 - **Why it's acceptable:** it replaces a numeric room bound, which is false for the reopened tail, with a fact of the semantics that every server area carries. These are proved internal specs, not trust, and the posts and every top-level text are unchanged.
 - **Before landing:** a nomention scan of the changed spec names (no axiom may mention them), recorded in the ledger entry.
+
+### Decision on WHR-12's question (etcd-grove-03, 2026-12-06): `walHdl`'s covered arm carries the guarantee
+- **The change** (`HandleShared.lean`): `walHdl`'s covered arm becomes `⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI P Mr w dir i`, in place of `walOpenWFR … walFreshRoom i`.
+- **Why:** it's the per-handle fact layer 1 has, so the four layer-1 specs keep their texts. `walOpenWS_alloc`'s caller (step 4) supplies it from `a.satM`.
+- **The docstring edits** of the seven layer-0 spec files, describing the new premise: accepted.
