@@ -1,6 +1,44 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-3, 2026-12-06, step 1 BLOCKED on a design question; WIP commit, build RED in `Proof/os`)
+## START HERE (WHR-4, 2026-12-06: decision (a) foundation in `World.lean`; call sites not yet moved; build RED in `Proof/os`)
+
+- **Why `wp_aunc_step` cannot be generalized at the WP level (WHR-4).** Its inner obligation is
+  `α -∗ WP op @ Ei {{ … }}`: the inner WP consumes `α` (the token) before the step, so on a stall
+  (`stallLoop`, not a value) the outer lemma has no `α` to abort with, and it cannot get from `Ei`
+  back to `⊤` (`WP stallLoop @ Ei` doesn't help: the masks must close inside the step). No
+  WP-level rule (any `Atomic`-like instance, a self-step, `∧` tricks) gets around this. The abort has
+  to be done by the step's own proof, which still holds the token on the stall arm (the `osTok` fragment
+  is only looked up, `gAuth_lookup`). So decision (a) works at the step level, as below.
+- **Done (WHR-4):** `World.lean`: `wp_extStepNC` (Perennial's `wp_extStep` whose update before the step
+  also gets `notCrashed` and gives it back: built from `wp_lift_base_step` and the bstate split, as
+  `goose_wp_lift_base_step`); `wp_os_stepXS`/`wp_os_stepS` generalized in place: an accessor
+  `notCrashed -∗ |={E, Ei}=> notCrashed ∗ A` is opened before `osInv` (`hE : ↑osN ⊆ Ei`), `A` goes to the
+  continuation, and the continuation closes it after the step (`|={Ei, E}=> WP e' @ E`). Its four users
+  (`Write.lean`'s `wp_osPWriteFinishKG`, `Truncate.lean`'s `wp_osFtruncateFinishK`, `TruncateBig.lean`'s
+  `wp_osFtruncateFinishBig`, `Falloc.lean`'s `wp_osFallocFinishK`) pass the trivial accessor (`Ei = E`,
+  `A = True`, `imodintro` before `wp_value'`/`wp_stallLoop`): their statements are unchanged.
+- **Next (the plan for decision (a)):**
+  1. Generalize those four fs specs in place: they take `Ei`, `hE : ↑osN ⊆ Ei`, and replace `tok -∗ (∀ r, post r -∗ Φ r)`
+     with an accessor `notCrashed -∗ |={E, Ei}=> notCrashed ∗ tok ∗ ((tok ={Ei, E}=∗ True) ∧ (∀ r, post r ={Ei, E}=∗ Φ r))`
+     passed to `wp_os_stepS` as `A`. The stall arm aborts (`tok`, still held), and each `wp_value'` arm commits. Old-form
+     callers (`WriteChunks.lean:278`, the `…K false` wrappers `Write.lean:1870`,
+     `Truncate.lean:1448`, `Falloc.lean:223`, `CrashStILLong.lean:161`) pass `Ei = E` and the trivial accessor.
+     Thread the accessor through the wrapper layers the crash sites call (`wp_osPWriteFinishK`, `wp_osPWriteFinish`, …):
+     each layer rewrites the post inside its commit closer.
+  2. The `osAUnc` opening as an accessor: `osAUnc_unfold`, framed from `osAuMask, ∅` to `⊤, ⊤ \ osAuMask`
+     (`fupd_open_au`/`fupd_close_au`). The abort gives back `osAUnc` (dropped on a stall). That replaces `wp_aunc_step` for the
+     three finish ops in `ResizeAu.lean` (`wp_osFtruncateFinish_au`, `wp_osFallocFinish_au`). Note that their `wp_ext_postS`
+     wrapper (the no-error fact read off the step) needs `rsTok` *before* the step, which only the accessor
+     holds now. Move that fact into the step: use `wp_os_stepXS`'s `ExtSemantics.step` premise, or put an
+     `FsStepSat` conclusion in the fs spec's commit.
+  3. `cfInv` sites (`CrashOps:324`, `CrashStIL` ×2, `CrashStILG`, `CrashStILLong`, `CrashStOps` ×2): the accessor is
+     `cf_open` (`⊤ → ⊤ \ ↑N`, `hN : ↑osN ⊆ ⊤ \ ↑N`). Abort closes with the unchanged contents; commit is the rest of the
+     current proof. WAL `TailWriter{,W,WNE}` and `lib/durable/Write.lean`: the same with `walInv` opened by `notCrashed`
+     (`inv_nc_acc`).
+- WHR-3's findings below still hold (soundness of the target; the stall arms).
+
+### Earlier START HERE (WHR-3)
+#### (WHR-3, 2026-12-06, step 1 BLOCKED on a design question; WIP commit, build RED in `Proof/os`)
 
 - **Soundness of the `stallLoop` target (WHR-3, task 0): fine.** No trusted text has a stall for
   `PWriteFinish`/`FtruncateFinish`/`FallocFinish` (`Impl.lean`'s self-steps are only `LockStep`'s blocking

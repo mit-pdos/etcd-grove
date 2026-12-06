@@ -563,22 +563,90 @@ theorem wp_stallLoop (Φ : val → IProp GF) : ⊢ WP stallLoop @ s; E {{ Φ }} 
   iintro _
   iexact IH
 
+/-- **`wp_extStep` with the crash token** (`Perennial`'s `wp_extStep`, whose update before the step
+also receives the generation's `notCrashed` and gives it back): what a step that opens an invariant
+or atomic update guarded by `notCrashed` (`osAUnc`) inside it needs. -/
+theorem wp_extStepNC {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
+    (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPanic = false) :
+    (∀ h σ g, notCrashed (GF := GF) -∗ naHeapCtx tls h -∗ I.localCtx (extLocalGS X) σ -∗
+      I.globalCtx (extGlobalGS X) g ={E,∅}=∗ notCrashed (GF := GF) ∗
+      ⌜∃ e' h' σ' g', ExtSemantics.step GoLocalContext.typeFns o v h σ g e' h' σ' g'⌝ ∗
+      ▷ ∀ e' h' σ' g', ⌜ExtSemantics.step GoLocalContext.typeFns o v h σ g e' h' σ' g'⌝ -∗
+        £ 1 ={∅,E}=∗
+        naHeapCtx tls h' ∗ I.localCtx (extLocalGS X) σ' ∗ I.globalCtx (extGlobalGS X) g' ∗
+        WP e' @ s; E {{ Φ }})
+    ⊢ WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
+  have hnc : redexKind (ExternalOp X.name o (Val v)) = .plain := rfl
+  have hnu : ∀ p, ¬ Unwinds (ExternalOp X.name o (Val v)) p := by not_unwinds
+  iintro H
+  iapply wp_lift_base_step (rfl : toVal (ExternalOp X.name o (Val v)) = none)
+  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  rcases σ₁ with ⟨σ₁, c⟩
+  icases (goose_bstateInterp_eq σ₁ c ns (obs ++ obs') nt).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  icases (goose_stateInterp_eq σ₁ ns (obs ++ obs') nt).mp $$ Hσ with
+    ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
+  icases HasExt.localCtx_acc (X := X) _ $$ Hext with ⟨Hl, Hlclose⟩
+  icases HasExt.globalCtx_acc (X := X) _ $$ Hgext with ⟨Hg, Hgclose⟩
+  imod H $$ %σ₁.1.heap %(hX.mem.get σ₁.1.world) %(hX.mem.get σ₁.2.globalWorld) Hnc Hheap Hl Hg
+    with ⟨Hnc, %Hred, H⟩
+  imodintro
+  isplitr
+  · ipureintro
+    obtain ⟨e', h', σ', g', Hst⟩ := Hred
+    exact goose_baseReducible_of hnc hnu ⟨[], e', _, [], BaseStep.ExternalOpS _ _ _ _ σ₁ _
+      ((extStep_named _ _ _ _ _).2 ⟨h', σ', g', by rw [Hlctx]; exact (HasExt.step_iff ..).2 Hst,
+        rfl⟩)⟩
+  inext
+  iintro %e₂ %s₂ %eₜ %Hstep Hcred
+  obtain ⟨σ₂, rfl, Hstep'⟩ := (boundedBaseStep_plain hnc).1 Hstep
+  replace Hstep' := baseStep_of_headStep hnu Hstep'
+  cases Hstep' with
+  | ExternalOpS _ _ _ _ _ _ Hst =>
+  obtain ⟨h', σ', g', Hst', rfl⟩ := (extStep_named _ _ _ _ _).1 Hst
+  rw [Hlctx] at Hst'
+  imod H $$ %e₂ %h' %σ' %g' %((HasExt.step_iff ..).1 Hst') Hcred with ⟨Hheap, Hl, Hg, Hwp⟩
+  imodintro
+  iframe Hwp
+  isplitl [Hheap Hl Hg Hlclose Hgclose Hgs Hproph Hc Ht Hnc]
+  · iapply (goose_bstateInterp_eq _ c _ _ _).2
+    iframe Hc Ht Hnc
+    iapply (goose_stateInterp_eq _ _ _ _).mpr
+    dsimp only [List.nil_append]
+    iframe Hheap Hgs Hproph
+    isplitl [Hl Hlclose]
+    · iapply Hlclose $$ Hl
+    isplitr
+    · ipureintro; exact Hlctx
+    iapply Hgclose $$ Hg
+  iapply BigSepL.bigSepL_nil.2
+  itrivial
+
 /-- **The lifting of a data operation that may stall** (`StallOp`: a `pwrite`, `ftruncate` or
 `fallocate` end): as `wp_os_stepX`, the continuation also given a stall (`FsSelfStep`: the program
-then `stallLoop`, the world unchanged; `wp_stallLoop`). -/
+then `stallLoop`, the world unchanged; `wp_stallLoop`). An accessor `A` (an invariant or atomic
+update, opened with the generation's `notCrashed`) is opened from `E` to `Ei` around the step and
+closed by the continuation (`|={Ei, E}=>`): on a value it commits, on a stall it aborts, the
+precondition intact since nothing changed (`notes/wal-hdl-room.md`, decision (a)). A stalling call
+is not atomic (`wp_atomic`), so the opening has to be inside the step. -/
 theorem wp_os_stepXS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPanic = false)
-    (hE : ↑osN ⊆ E) (ho : DataOp o) (hl : ¬ LockOp o := by simp [LockOp])
+    (Ei : CoPset) (A : IProp GF)
+    (hE : ↑osN ⊆ Ei) (ho : DataOp o) (hl : ¬ LockOp o := by simp [LockOp])
     (hM : o ≠ "Mmap" := by decide) :
     ⊢ osInv (L := L) -∗
-      (∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
+      (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ A) -∗
+      (A -∗ ∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
         ⌜∃ e' h' st', FsStepV o v h st () e' h' st' ()⌝ ∗
         ▷ ∀ e' h' st', ⌜(FsStepV o v h st () e' h' st' () ∨ FsSelfStep o v h st e' h' st') ∧
             ExtSemantics.step (E := fsExt) GoLocalContext.typeFns o v h st () e' h' st' ()⌝ ==∗
-          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗ WP e' @ s; E {{ Φ }}) -∗
+          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗
+            |={Ei, E}=> WP e' @ s; E {{ Φ }}) -∗
       WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ Φ }} := by
-  iintro #Hinv HF
-  iapply wp_extStep o v Φ hv
-  iintro %h %σ %g Hheap Hl -
+  iintro #Hinv Hacc HF
+  iapply wp_extStepNC o v Φ hv
+  iintro %h %σ %g Hnc Hheap Hl -
+  imod Hacc $$ Hnc with ⟨Hnc, HA⟩
+  ihave HF := HF $$ HA
+  iframe Hnc
   icases (os_local_ctx_eq σ).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx osCtxF
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
@@ -591,7 +659,7 @@ theorem wp_os_stepXS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   obtain ⟨rfl, rfl⟩ := Heq
   imod HF $$ %σ %Γb %Γm %Γf %Γt %h [HAb HAm HAf HAt Htok Hcells Hheap] with ⟨%Hex, Hcont⟩
   · unfold osWorld; iframe; ipureintro; exact Hwc
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E \ ↑osN from Std.LawfulSet.empty_subset)
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ Ei \ ↑osN from Std.LawfulSet.empty_subset)
   iintro Hclose2
   isplitr
   · ipureintro
@@ -613,6 +681,7 @@ theorem wp_os_stepXS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
   rcases Hor with Hs | ⟨-, -, -, rfl⟩
   · imod ofdCtx_step _ Hs.1 (dataOp_ne_outClose ho) $$ Hof with Hof
     ihave Hlk := lockCtx_frame _ (isFsStep_lockFrame Hs.1 hl) $$ Hlk
+    imod Hwp
     imodintro
     iframe Hheap Hwp
     isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
@@ -629,7 +698,8 @@ theorem wp_os_stepXS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
     · have : (ExtInterp.globalCtx (E := fsExt) (extGlobalGS fsExt) g' : IProp GF) =
           iprop(True) := rfl
       rw [this]; itrivial
-  · imodintro
+  · imod Hwp
+    imodintro
     iframe Hheap Hwp
     isplitl [HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
     · iapply (os_local_ctx_eq σ').mpr
@@ -646,20 +716,24 @@ theorem wp_os_stepXS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPa
       rw [this]; itrivial
 
 /-- `wp_os_step` for an operation that may stall (`wp_os_stepXS`): the continuation is also given a
-stall (`FsSelfStep`), where it gives the world back unchanged with `wp_stallLoop`. -/
+stall (`FsSelfStep`), where it gives the world back unchanged with `wp_stallLoop`; with an accessor
+opened around the step, from `E` to `Ei` (as `wp_os_stepXS`). -/
 theorem wp_os_stepS (o : String) (v : val) (Φ : val → IProp GF) (hv : v.isPanic = false)
-    (hE : ↑osN ⊆ E) (ho : DataOp o) (hl : ¬ LockOp o := by simp [LockOp])
+    (Ei : CoPset) (A : IProp GF)
+    (hE : ↑osN ⊆ Ei) (ho : DataOp o) (hl : ¬ LockOp o := by simp [LockOp])
     (hM : o ≠ "Mmap" := by decide) :
     ⊢ osInv (L := L) -∗
-      (∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
+      (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ A) -∗
+      (A -∗ ∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
         ⌜∃ e' h' st', FsStepV o v h st () e' h' st' ()⌝ ∗
         ▷ ∀ e' h' st', ⌜FsStepV o v h st () e' h' st' () ∨ FsSelfStep o v h st e' h' st'⌝ ==∗
-          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗ WP e' @ s; E {{ Φ }}) -∗
+          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗
+            |={Ei, E}=> WP e' @ s; E {{ Φ }}) -∗
       WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ Φ }} := by
-  iintro #Hinv HF
-  iapply wp_os_stepXS o v Φ hv hE ho hl hM $$ Hinv
-  iintro %st %Γb %Γm %Γf %Γt %h Hw
-  imod HF $$ %st %Γb %Γm %Γf %Γt %h Hw with ⟨%Hex, Hc⟩
+  iintro #Hinv Hacc HF
+  iapply wp_os_stepXS o v Φ hv Ei A hE ho hl hM $$ Hinv Hacc
+  iintro HA %st %Γb %Γm %Γf %Γt %h Hw
+  imod HF $$ HA %st %Γb %Γm %Γf %Γt %h Hw with ⟨%Hex, Hc⟩
   imodintro
   isplitr
   · ipureintro; exact Hex

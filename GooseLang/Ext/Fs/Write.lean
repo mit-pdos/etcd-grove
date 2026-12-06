@@ -1262,7 +1262,12 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         Φ (PairV (#(W64 k)) (#e))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_os_stepS "PWriteFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  ihave Hacc : iprop(notCrashed (GF := GF) -∗ |={E, E}=> notCrashed (GF := GF) ∗ True) $$ []
+  · iintro Hnc; imodintro; isplitl [Hnc]
+    · iexact Hnc
+    · itrivial
+  iapply wp_os_stepS "PWriteFinish" _ Φ (by simp [val.isPanic]) E iprop(True) hE (by simp [DataOp]) $$ Hinv Hacc
+  iintro -
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1378,7 +1383,7 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         · iexact Htok
       isplitl [Hcells]; · iexact Hcells
       iexact Hσ
-    · iapply wp_stallLoop
+    · imodintro; iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', off', data', f', k, e, hv, hinfl, hkind', hf', hk, hke, hpc0, hpm0, hst', rfl⟩ := Hst
@@ -1767,6 +1772,7 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
   iframe HAb HAm HAf HAt Hσ Hcells Htok
   isplitr
   · ipureintro; exact ⟨hwf2, hcoh2⟩
+  imodintro
   iapply wp_value'
   unfold osMeta osBytes
   subst hys0

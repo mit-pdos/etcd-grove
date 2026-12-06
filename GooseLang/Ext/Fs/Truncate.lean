@@ -1346,7 +1346,12 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_os_stepS "FtruncateFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  ihave Hacc : iprop(notCrashed (GF := GF) -∗ |={E, E}=> notCrashed (GF := GF) ∗ True) $$ []
+  · iintro Hnc; imodintro; isplitl [Hnc]
+    · iexact Hnc
+    · itrivial
+  iapply wp_os_stepS "FtruncateFinish" _ Φ (by simp [val.isPanic]) E iprop(True) hE (by simp [DataOp]) $$ Hinv Hacc
+  iintro -
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1397,7 +1402,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
       isplitl [Htok]; · iexact Htok
       isplitl [Hcells]; · iexact Hcells
       iexact Hσ
-    · iapply wp_stallLoop
+    · imodintro; iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', tg', f', hv, hinfl, hkind', hf', hres⟩ := Hst
@@ -1414,6 +1419,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
+    imodintro
     iapply wp_value'
     iapply HΦ; ileft; iframe; ipureintro; rfl
   · imod resize_undone_worldK keep hwf hcoh hF Hr Hfr $$ HAb HAm HAf HAt Htok Hcells Hσ Ht
@@ -1422,6 +1428,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
+    imodintro
     iapply wp_value'
     iapply HΦ; iright; iframe; ipureintro; exact he
   · rw [hF.hctg] at Hr Hfr htm ⊢
@@ -1431,6 +1438,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
+    imodintro
     iapply wp_value'
     iapply HΦ; iright; iframe; ipureintro; exact he
 
