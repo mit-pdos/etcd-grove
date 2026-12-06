@@ -175,6 +175,72 @@ theorem resA_eq_iff (ra rb : ResA) : ra = rb ↔ ra.code = rb.code ∧ ra.found 
     simp only at h1 h2 h3 h4 h5
     subst h1 h2 h3 h4 h5; rfl
 
+/-! ## `upTo` -/
+
+/-- `upTo`'s loop over the entries `l`, having collected `acc`. -/
+def upLoop (k : GoString) : List BoltEnt → List BoltEnt → List BoltEnt
+  | acc, [] => acc
+  | acc, p :: l => if p.1 = k then acc ++ [p] else upLoop k (acc ++ [p]) l
+
+open Classical in
+theorem upLoop_eq (k : GoString) : ∀ (acc l : List BoltEnt), keySorted l →
+    upLoop k acc l = acc ++ (if ∃ v, (k, v) ∈ l then
+      l.filter (fun p => decide (¬ go.GoStringLt k p.1)) else l)
+  | acc, [], _ => by simp [upLoop]
+  | acc, p :: l, hs => by
+    unfold keySorted at hs
+    rw [List.pairwise_cons] at hs
+    unfold upLoop
+    by_cases hp : p.1 = k
+    · have hex : ∃ v, (k, v) ∈ p :: l := ⟨p.2, by rw [← hp]; exact List.mem_cons_self⟩
+      have hf : l.filter (fun p => decide (¬ go.GoStringLt k p.1)) = [] := by
+        rw [List.filter_eq_nil_iff]
+        intro q hq
+        have := hs.1 q hq
+        rw [hp] at this
+        simp [this]
+      rw [if_pos hp, if_pos hex, List.filter_cons, if_pos (by rw [hp]; simp [go.goStringLt_irrefl]),
+        hf]
+    · rw [if_neg hp, upLoop_eq k (acc ++ [p]) l hs.2, List.append_assoc]
+      congr 1
+      have hiff : (∃ v, (k, v) ∈ p :: l) ↔ ∃ v, (k, v) ∈ l := by
+        constructor
+        · rintro ⟨v, hv⟩
+          rcases List.mem_cons.1 hv with h | h
+          · exact absurd (by rw [← h]) hp
+          · exact ⟨v, h⟩
+        · rintro ⟨v, hv⟩; exact ⟨v, List.mem_cons_of_mem _ hv⟩
+      by_cases hex : ∃ v, (k, v) ∈ l
+      · rw [if_pos (hiff.2 hex), if_pos hex, List.filter_cons]
+        obtain ⟨v, hv⟩ := hex
+        have hlt := hs.1 _ hv
+        rw [if_pos (by simp only at hlt; simp [go.goStringLt_asymm hlt])]
+        rfl
+      · rw [if_neg (fun h => hex (hiff.1 h)), if_neg hex]
+        rfl
+
+theorem upLoop_upToA [GooseExts] (b : BktData) (op : EOp) : upLoop op.Key' [] (bktEnts b) = upToA b op := by
+  rw [upLoop_eq _ _ (bktEnts b) (sortedEnts_sorted b), List.nil_append]
+  unfold upToA
+  have hiff : (∃ v, (op.Key', v) ∈ bktEnts b) ↔ (b !! op.Key').isSome := by
+    constructor
+    · rintro ⟨v, hv⟩
+      rw [bktEnts_eq_sortedEnts, mem_sortedEnts] at hv
+      simp [hv]
+    · intro h
+      obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 h
+      exact ⟨v, by rw [bktEnts_eq_sortedEnts, mem_sortedEnts]; exact hv⟩
+  by_cases h : (b !! op.Key').isSome
+  · rw [if_pos (hiff.2 h), if_pos h]
+  · rw [if_neg (fun h' => h (hiff.1 h')), if_neg h]
+
+theorem drop_map_cons {α β : Type} (f : α → β) (l : List α) (j : Nat) (x : α)
+    (h : l[j]? = some x) : (l.drop j).map f = f x :: (l.drop (j + 1)).map f := by
+  have hj : j < l.length := (List.getElem?_eq_some_iff.1 h).1
+  rw [List.drop_eq_getElem_cons hj, List.map_cons]
+  rw [List.getElem?_eq_getElem hj] at h
+  rw [Option.some.inj h]
+
 /-! ## `runTxn` -/
 
 theorem runOpsA_snoc [GooseExts] (w : Bool) (op : EOp) : ∀ (D : Data) (l : List EOp),
