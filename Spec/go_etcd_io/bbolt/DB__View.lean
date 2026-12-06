@@ -1,8 +1,8 @@
 /-
 `DB.View` (bbolt): its spec in bbolt's API (the vocabulary in `Spec/go_etcd_io/bbolt/Api.lean`).
-DRAFT (B2 of `notes/bbolt-etcdapi-gap.md`, 2026-12-06, statement only, for approval): no proof yet.
-Converging on `SpecPlan/Spec/go_etcd_io/bbolt/DB__View.lean`, with one difference (the callback's
-fraction, below).
+B2 of `notes/bbolt-etcdapi-gap.md` (2026-12-06; approved by coordinator-E, #88 7449895886). Proof:
+`Proof/go_etcd_io/bbolt/DB__View.lean`. `SpecPlan/Spec/go_etcd_io/bbolt/DB__View.lean` converged on it
+(the callback's fraction, below; ledger 2026-12-06).
 
 **Go** (`db.go`, the fork's `View`): `t, err := db.Begin(false)`; on an error, return it; else defer a
 `rollback` if `t.db != nil`; `t.managed = true`; `err = fn(t)`; `t.managed = false`; on `fn`'s error,
