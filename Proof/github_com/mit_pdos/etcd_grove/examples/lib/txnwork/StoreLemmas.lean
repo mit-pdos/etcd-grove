@@ -6,7 +6,8 @@ Lean-first (no Rocq counterpart).
 - `keysSorted_lt`: in a store sorted by key, an earlier entry's key is below a later one's;
 - `findL_eq`: `find`'s answer is the first place whose key is not below `k` (`find`'s binary search
   ends there);
-- `elem_acc_self`: a slice element's points-to, borrowed and given back unchanged.
+- `elem_acc_self`: a slice element's points-to, borrowed and given back unchanged (`entry_key_acc`,
+  `entry_r_acc`, `kv_key_acc`: one field of it).
 -/
 module
 
@@ -160,6 +161,23 @@ theorem entry_r_acc (sl : GoSlice) (es : List entry) (dq : DFrac) (i : Int) (a :
       (A := (sliceIndexRef entry i sl).[entry, go!"r"] ↦{dq} a.r')
       (A' := (sliceIndexRef entry i sl).[entry, go!"r"] ↦{dq} a.r')
       (P := sliceIndexRef entry i sl ↦{dq} a)) $$ He with ⟨He, Hclose⟩
+  iframe He
+  iintro He
+  iapply Hsback
+  iapply Hclose $$ He
+
+/-- The `Key` field of an element of a slice of key-values, borrowed. -/
+theorem kv_key_acc (sl : GoSlice) (es : List KV) (dq : DFrac) (i : Int) (a : KV)
+    (hi : 0 ≤ i) (ha : es[i.toNat]? = some a) :
+    (sl ↦*{dq} es : IProp GF) ⊢
+      (sliceIndexRef KV i sl).[KV, go!"Key"] ↦{dq} a.Key' ∗
+      ((sliceIndexRef KV i sl).[KV, go!"Key"] ↦{dq} a.Key' -∗ sl ↦*{dq} es) := by
+  iintro Hs
+  icases elem_acc_self sl es dq i a hi ha $$ Hs with ⟨He, Hsback⟩
+  icases (AccessStrict.access_strict
+      (A := (sliceIndexRef KV i sl).[KV, go!"Key"] ↦{dq} a.Key')
+      (A' := (sliceIndexRef KV i sl).[KV, go!"Key"] ↦{dq} a.Key')
+      (P := sliceIndexRef KV i sl ↦{dq} a)) $$ He with ⟨He, Hclose⟩
   iframe He
   iintro He
   iapply Hsback
