@@ -558,3 +558,24 @@ Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptio
   here names a level yet.
 - **`Server.spec`'s post is `True`**: `Listen`'s error is unconstrained, so "returns only if …" is no state fact; the
   spec's content is safety in every generation and the invariant kept for the crash.
+
+## W3a laws as proved (2026-12-06, helper H11)
+
+`SrvLaws.lean` (defs tier; no linked result needed) proves the laws by the law pattern, with the log's append
+lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durPre_prefix_mono`):
+- `srvRaise_law_holds`: as stated.
+- `srvCommit_law_holds`, `srvRead_law_holds`: the laws gained `c.γ.ns = dbN →` (#88 7451183404). The update's mask
+  `⊤ \ ↑c.γ.ns` must contain `srvN`, `logN` and `clkN` before `srvCtx` can be opened. The backend's `cmtK_commitAU`
+  takes the same premise.
+- `srvReset_law_holds`: the law gained the caller's `boltSyncs c.γ ∗ boltIno c.γ c.i`. `srvRec`'s copies are under a
+  later, bbolt exports no `Timeless` instance, and `boltCrashRec_new` must run outside the later because it takes
+  and returns the caller's `boltTx`. The premise is dropped once bbolt exports the instances.
+- `srvOpenAU_holds_tl`: proved given `∀ i D, Timeless (fileHoldsMDurCI i D)`. The update's precondition is in the
+  boot phase, under a later. The statement is unchanged until bbolt exports the instance.
+- `srvCrash`: not proved, and unprovable as stated:
+  - `dir` is not tied to `sn.dir`;
+  - the old generation's `osSharedInv` is missing (`crashRest_region'`, `crashRest_treeS'`);
+  - there is no later credit for the phase's bbolt pieces;
+  - the new generation's claims must be carved from `osShared L' R V'`.
+
+  The restatement went to the lead.
