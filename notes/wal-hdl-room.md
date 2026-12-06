@@ -198,3 +198,9 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
   (`notes/STATUS.md` on that branch: "the switch waits for `bootstrapCrashContractK`'s proof").
 - **No existing owner**: no note or session row claims the stall program logic or the room retirement
   (`stuck.md` retired the unit; step 5 of its plan was the law, now superseded by this route).
+
+### Decision on WHR-3's blocker (etcd-grove-03, 2026-12-06): (a), abort on stall
+- **The choice:** the finish calls that can stall (`PWriteFinish`, `FtruncateFinish`, `FallocFinish`) are re-proved over `wp_os_stepS`. The caller's invariant or atomic update is opened inside the step: it commits when the call returns a value, and aborts on the stall. The state is unchanged on a stall, so the precondition (`pwTok`/`rsTok`/`cfOwn`) closes the invariant again.
+- **What it needs:** a `wp_aunc_step` with an abort case (generalized in place, no twin), and a replacement for the `wp_atomic` uses on `cfInv`. Then the call sites follow.
+- **Why not (b):** keeping `EFBIG` in the WAL proofs keeps the room premises, and with them the unprovable 2^43 tail bound, which is the reason for this branch.
+- **Soundness (WHR-3, task 0):** the stall exists only in the untrusted `fsSemStall`. The statements stay over the real semantics, transferred by `etcdFsExts_robust_stall` / `etcdNetExts_robust_stall` (`RobustWithAssumption.of_filtered_ex`). Where the stall steps to doesn't matter.
