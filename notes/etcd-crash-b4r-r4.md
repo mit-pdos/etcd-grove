@@ -230,7 +230,7 @@ itself (ledger 2026-12-06 "`WAL.ReadAll.spec`: the update raises `unl` itself", 
   walDropOps (walPendDrop Hs) }` (`walNamed`, `walSyncedLb … |Hs|`, `walCrashTok` carried), the commit through
   `srvFilesLent`'s close at the higher phase (`walRowAt_auNc`'s pattern).
 
-**START HERE (2026-12-06, session b4r-r11; branch `b4r-r11-wip/2026-12-06`, on `b4r-r9/2026-12-06` `23ab7b6354` with
+**Earlier START HERE (2026-12-06, session b4r-r11; branch `b4r-r11-wip/2026-12-06`, on `b4r-r9/2026-12-06` `23ab7b6354` with
 `origin/lean` `4e41adae0a` merged). STOPPED: the `.files → .handle` step and the lent `ReadAll` both hit a hard stop. No
 Lean file changed.**
 - **The path** (`Code/…/etcdserver/chunk0.lean`): `bootstrap`'s haveWAL branch calls `bootstrapWALFromSnapshot(cfg, be)`
@@ -267,6 +267,32 @@ Lean file changed.**
   commits the state unchanged).
 
 **START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+**Earlier START HERE (2026-12-06, session b4r-r10; branch `b4r-r10/2026-12-06`, on `b4r-r8-wip/2026-12-06` `3367511329` with
+`origin/lean` merged).**
+- **Done, ledger first** (2026-12-06 "`bootOkRK`'s `Hwal` at the open's mode tag, tied to a passed WAL handle;
+  `bootstrapCrashContractK`"): (W) coordinator-E #50 7456282612, (H) and (L) etcd-grove-03 #50 7456297652.
+  - **`bootOkRK`'s `Hwal` at the tag (W)+(H)** (`InvRestart.lean`): new last parameter `(hw : Option (WalH GF) := none)`;
+    `none => wal.restartOk …` (unchanged), `some _ => ∃ h, ⌜hw = none ∨ hw = some h⌝ ∗ wal.restartOkL cfg id cid bw.w' h σ
+    Hs ∗ (∃ qp, walAreaHeld h.toWalA qp)`. `bootOkR_eq` stays `rfl`; its only unfolding user (`BootRestartR.lean`) builds
+    unchanged. Needs the fresh non-author review (as B1's) before landing.
+  - **`bootstrapCrashContractK`** (new defs module `CrashContractK.lean`), not in place: the restated `.kept`/`.recover`
+    cannot be proved yet (crash-mode cores, R9's lent WAL callees), so `bootstrapCrashContract` keeps its proof path and
+    users; no `sorry`. Generic in `Nk Wt B KT KP KB hKB IC0 gic0` (+ `IC1 gic1 Kp` in `.recover`); pre `srvFilesLent …`,
+    `Wt ⟨.files false, .settled⟩`, `walFilesH B.a`, the area's share, code's `nameAtFQJ … srvRowShare B.i0 B.J`,
+    `bootIcLaw … (srvBootMd0 …)`, `srvTermPos`, the laws `srvOpen0Law` (both), `srvStopLaw`, `srvRecLaw` (at the WAL
+    snapshot's pair) in `.recover`; post `∃ h, bootOkRK … (some B.i0) (hw := some h) ∗ ⌜tie⌝ ∗ Wt ⟨.handle, .open0⟩` /
+    `∃ is h, … (some is) … ∗ Wt ⟨.handle, .open1 j⟩`.
+- **Gates:** full VM build exit 0 (1803s); `tcb-report --check`, `axiom-tok-check --check`, `mode-check --check`, tier,
+  bounds: all 0 (no axiom, `sorry` or opaque added).
+- **Reach** (scratch collection, `roots .`, `axioms ^$`, 10259 roots; `nomention` `bootOkRK`, `bootOkR`, `wal.restartOkL`,
+  `bootstrapCrashContract`, `bootstrapCrashContractK`, `srvFilesLent`, `bootIcLaw`): 3 pairs, one axiom:
+  `bootstrap.wp_proofRestart` × `bootOkRK`, `bootOkR`, `wal.restartOkL`, all `+` (its posts, through `bootOkR :=
+  bootOkRK … none`). `wal.restartOkL` is new: it is in the `some` arm's text, which is dead at `none` (iota), as B1's
+  `bPathQ`/`nameAtFQJ`; no axiom is instantiated at `some _`. Nothing reaches the contracts, `srvFilesLent` or
+  `bootIcLaw`.
+- **Next:** the review of (W)+(H); the revival's take in crash mode (open, ledger); R9's lent WAL callees; crash-mode
+  cores; then prove `bootstrapCrashContractK` and switch `bootContract`'s `.crashed` arm to it.
+**Earlier START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
 merged). Green.**
 - **Fixed** the two errors below as proposed (proof-internal); nothing else followed.
 - **Gates (on `0a88293493`):** full VM build 74451 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
