@@ -56,7 +56,7 @@ etcdapi_history__now: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.syn
 etcdapi_history__add: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
 # the requests (check.go; the callees of those not proved yet are provisional)
 etcdapi_roundTrip: etcdapi_send etcdapi_recv
-etcdapi_oneShot: etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_failed
+etcdapi_oneShot: etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_failed etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__u64 etcdapi_enc__op etcdapi_dec__byte1 etcdapi_dec__u64 etcdapi_dec__result =_root_.Perennial.net.Conn.Close.wp_proof
 etcdapi_randomOneShot: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOp etcdapi_oneShot
 etcdapi_session: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_randomOp
 etcdapi_defrag: =_root_.Perennial.math.rand.wp_Intn etcdapi_dial etcdapi_history__now etcdapi_roundTrip etcdapi_history__add etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_dec__byte1 =_root_.Perennial.net.Conn.Close.wp_proof

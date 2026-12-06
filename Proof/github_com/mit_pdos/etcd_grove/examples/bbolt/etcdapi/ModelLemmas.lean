@@ -878,6 +878,19 @@ theorem resOwns_persist : ∀ (xs : List EResult) (ras : List ResA),
     iapply BigSepL2.bigSepL2_cons.2
     iframe
 
+instance pairsOwn_discard_persistent sl es : Persistent (pairsOwn (GF := GF) DFrac.discard sl es) := by
+  unfold pairsOwn; infer_instance
+instance bktOwn_discard_persistent b e : Persistent (bktOwn (GF := GF) DFrac.discard b e) := by
+  unfold bktOwn; infer_instance
+instance dumpOwn_discard_persistent sl d : Persistent (dumpOwn (GF := GF) DFrac.discard sl d) := by
+  unfold dumpOwn; infer_instance
+instance resOwn_discard_persistent r ra : Persistent (resOwn (GF := GF) DFrac.discard r ra) := by
+  unfold resOwn; infer_instance
+instance resultsOwn_discard_persistent sl rs : Persistent (resultsOwn (GF := GF) DFrac.discard sl rs) := by
+  unfold resultsOwn; infer_instance
+instance outOwn_discard_persistent y out : Persistent (outOwn (GF := GF) DFrac.discard y out) := by
+  unfold outOwn; infer_instance
+
 end persist
 
 end bbolt_etcdapi
