@@ -404,6 +404,42 @@ theorem genIn_noCut (m : InM) (hx : ChkOk m) :
   rw [show txW m = _ from txnWireOf_txnOfIn m]
   exact ⟨(opsNoCut_iff _).2 h.1, (opsNoCut_iff _).2 h.2⟩
 
+/-! ## Plain, keep-lease puts admitted, at every depth (kvscw P5, #84, 2026-12-06) -/
+
+theorem opsPlainK_iff : ∀ ops : List TxnOp, txn.opsPlainK ops ↔ ∀ o ∈ ops, txn.opPlainK o
+  | [] => by simp [txn.opsPlainK]
+  | o :: ops => by simp [txn.opsPlainK, opsPlainK_iff ops]
+
+/-- A put `Gen` draws names no lease (its options only `IgnoreValue`/`IgnoreLease`): `opPlainK`. -/
+theorem put_plainK (k v : GoString) (ign : w64) :
+    txn.opPlainK (txn.putTxnOp (putWireOf (opPutModel k v (putOptsM ign)))) := by
+  unfold putOptsM
+  by_cases h1 : ign &&& W64 1 = W64 0 <;> by_cases h2 : ign &&& W64 2 = W64 0
+  all_goals simp only [h1, h2, ne_eq, not_true_eq_false, not_false_eq_true, ite_true, ite_false]
+  all_goals simp [opFold, op_simps, withIgnoreValueM, withIgnoreLeaseM, putWireOf, txn.putOpOf,
+    txn.putTxnOp, txn.opPlainK]
+
+theorem wOne_plainK (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    txn.opPlainK (wOne x fr op) := by
+  rcases wOne_leaf x fr op hg k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨k0, h⟩
+  · rw [h]; exact put_plainK _ _ _
+  · rw [h]; simp [txn.opPlainK]
+  · rw [h]
+    obtain ⟨hkey, -, hopt⟩ := hg.2.2.1 k0
+    exact (rangeW_ok _ _ _ (wks_ne _ hkey) hopt).rev
+
+/-- **A generated transaction is plain, keep-lease puts admitted** (`txn.txnPlainK`: its gets at revision
+`0` at every depth, its puts with no lease or keeping the key's). What its write's update needs
+(`txnUpd`). -/
+theorem genIn_plainK (m : InM) (hx : ChkOk m) : txn.txnPlainK (txW m) := by
+  have h := wTop_all m hx txn.opPlainK
+    (fun fr op hop k3 => wOne_plainK m fr op (hx.ops op hop) k3)
+    (fun cs ts es _ ht he => by
+      show txn.opsPlainK ts ∧ txn.opsPlainK es
+      exact ⟨(opsPlainK_iff ts).2 ht, (opsPlainK_iff es).2 he⟩)
+  rw [show txW m = _ from txnWireOf_txnOfIn m]
+  exact ⟨(opsPlainK_iff _).2 h.1, (opsPlainK_iff _).2 h.2⟩
+
 /-! ## The bytes -/
 
 theorem cmpM_bytes (c : Cmp) (hc : cmpOkG c) : (cmpM c).bytesLe 5 := by

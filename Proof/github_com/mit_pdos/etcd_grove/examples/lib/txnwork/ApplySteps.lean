@@ -31,13 +31,13 @@ commit from `S` to `S'`. At a commit `Apply` turns the latter into the one it ne
 - `read_ok_au`: a read whose prophecies say `ok` at revision `R`: the persistent read update committing at
   its first firing at revision `R` (`callInv`, as before the extended model), `callInv_take` at return.
 
-## The one case left open
+## The case P5 closed
 
-`txnKeepW m`: a writing transaction (`txnReadonly` false) the handler's check does not refuse, with a put
-`txnPlain` does not admit (Gen's IgnoreLease puts: `txnOpOf` maps them to `.putKeep`/`.putIgnVal _ none`).
-`txn.Commit.spec`'s update (`txnUpd`) has no arm for it, so `call` cannot be given an update. Its WP is
-`txnKeepWrite_pending.law`, which `Apply.lean` proves by `sorry` (kvscw srv-status "## p5": a decision on
-P5 is pending).
+`txnKeepW m`: a writing transaction (`txnReadonly` false) the handler's check does not refuse, which is not
+`txnPlainK`. Until P5 (kvscw, #84, 2026-12-06) it was `txnPlain` that `txn.Commit.spec`'s update needed, which
+Gen's IgnoreLease puts (`.putKeep`/`.putIgnVal _ none`) are not, and the case was a `sorry`; since P5 the update
+takes `txnPlainK`, which every generated transaction is (`genIn_plainK`), so the case is empty
+(`not_txnKeepW`).
 -/
 module
 
@@ -71,7 +71,13 @@ variable [GooseExts]
 /-- **The case `Apply`'s proof leaves open** (see the file header). -/
 def txnKeepW (m : InM) : Prop :=
   m.kind = W64 3 ∧ txnRefusal (txW m) = none ∧ txn.txnReadonly (txW m) = false ∧
-    ¬ txn.txnPlain (txW m)
+    ¬ txn.txnPlainK (txW m)
+
+/-- **The case is empty** (kvscw P5, #84, 2026-12-06): a generated transaction is `txnPlainK`
+(`genIn_plainK`), which `txn.Commit.spec`'s update admits since P5. -/
+theorem not_txnKeepW (m : InM) (h : GenIn m) : ¬ txnKeepW m := by
+  rintro ⟨hk, -, -, hp⟩
+  exact hp (genIn_plainK m (genIn_chk m h hk).1)
 
 theorem genIn_workIn (m : InM) (h : GenIn m) : WorkIn m := h.1.2.2.2.2.2.1
 
@@ -395,18 +401,6 @@ def callInv (γ : LinkvNames) (γc γt : GName) (i : GoInterface) (m : InM) (R :
 instance callInv_persistent (γ : LinkvNames) (γc γt : GName) (i : GoInterface) (m : InM) (R : w64)
     (Φ : val → IProp GF) : Persistent (callInv γ γc γt i m R Φ) := by
   unfold callInv; infer_instance
-
-/-- **The case `Apply`'s proof leaves open** (see the file header): `Apply`'s WP for an input holding a
-writing transaction with a keep-lease put, from the linearization point. -/
-abbrev txnKeepWrite_pending.law : Prop :=
-  ∀ (γ : LinkvNames) (cl api : Loc) (γk : KVNames) (x : Input) (m : InM) (Φ : val → IProp GF),
-  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → GenIn m → txnKeepW m →
-  ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork -∗
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 -∗
-    kvCli cl api γk -∗ sortNamesOk -∗ linkvInv γ γk -∗ inOwn x m -∗ levelTok 0 -∗
-    ▷ linU γ (boxIn x) Φ -∗
-    WP (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply)) (Val #cl))
-      (Val #(boxIn x))) @ ⊤ {{ Φ }}
 
 end defs
 
@@ -895,7 +889,7 @@ theorem callInv_take (γ : LinkvNames) (γc γt : GName) (i : GoInterface) (m : 
 /-- A write's update (`kvOpAu1` of its operation) is `call`'s. -/
 theorem callUpd_write (γk : KVNames) (m : InM) (Q : KVState → IProp GF) (hg : GenIn m)
     (hk0 : m.kind ≠ W64 0)
-    (h3 : m.kind = W64 3 → txn.txnReadonly (txW m) = false ∧ txn.txnPlain (txW m)) :
+    (h3 : m.kind = W64 3 → txn.txnReadonly (txW m) = false ∧ txn.txnPlainK (txW m)) :
     kvOpAu1 γk (opOfM m) Q ⊢ callUpdM γk m Q := by
   rcases genIn_kinds m hg with hk | hk | hk | hk
   · exact absurd hk hk0
@@ -1035,7 +1029,7 @@ theorem err_commit (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM)
       by_cases hro : txn.txnReadonly (txW m) = true
       · iapply callUpd_triv γk m (Or.inr ⟨hk, Or.inr hro⟩)
       · have hro' : txn.txnReadonly (txW m) = false := by simpa using hro
-        have hpl : txn.txnPlain (txW m) :=
+        have hpl : txn.txnPlainK (txW m) :=
           Classical.byContradiction fun hp => hK ⟨hk, hn, hro', hp⟩
         have hk0 : m.kind ≠ W64 0 := by rw [hk]; decide
         iapply callUpd_write γk m _ hg hk0 (fun _ => ⟨hro', hpl⟩)
@@ -1051,7 +1045,7 @@ theorem err_commit (γ : LinkvNames) (γk : KVNames) (i : GoInterface) (m : InM)
     have hk0 : m.kind ≠ W64 0 := fun hk => by rw [isWriteL_k0 m hk] at hw; cases hw
     have hn : m.kind = W64 3 → txnRefusal (txW m) = none :=
       fun hk => Classical.byContradiction fun h => hs ⟨hk, h⟩
-    have h3 : m.kind = W64 3 → txn.txnReadonly (txW m) = false ∧ txn.txnPlain (txW m) := by
+    have h3 : m.kind = W64 3 → txn.txnReadonly (txW m) = false ∧ txn.txnPlainK (txW m) := by
       intro hk
       have hro : txn.txnReadonly (txW m) = false := by
         cases hr : txn.txnReadonly (txW m)

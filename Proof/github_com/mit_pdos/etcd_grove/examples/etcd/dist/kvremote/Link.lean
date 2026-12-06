@@ -5,8 +5,8 @@ linked proofs (`enc`'s, `EtcdGrove.enc`; txnwork's `IsWrite`, `Model` and `Gen`,
 Hand-written, as `enc`'s (`etc/gen-link.py` has no mode for it).
 The Node (`wp_NodeT`, `wp_Node`) is linked over `Call_dist_holds` (the client's linked KV specs, at the
 client's `isKv` of the auth-off view; stage B′) and the case its proof leaves open, P5's
-`nodeKeepWrite_pending.law` (`NodeKeep.lean`), by `nodeKeepWrite_pending_law_holds`, which P5 provides:
-until then this module does not build (kvscw-ready, 2026-12-06).
+`nodeKeepWrite_pending.law` (`NodeKeep.lean`), by `nodeKeepWrite_pending_law_holds`: since P5 (kvscw, #84,
+2026-12-06) the law is vacuous, a generated transaction being `txn.txnPlainK` (`etcd_txnlin.not_txnKeepW`).
 -/
 module
 
@@ -132,9 +132,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [π : NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 variable [NaInvG GF]
 
+/-- **The keep-lease transaction write's case is empty** (kvscw P5, #84, 2026-12-06): a generated input is
+not `txnKeepW` (`etcd_txnlin.not_txnKeepW`: its transaction is `txn.txnPlainK`, which `txn.Commit.spec`'s
+update admits). -/
+theorem nodeKeepWrite_pending_law_holds : nodeKeepWrite_pending.law (GF := GF) (hG := hG) := by
+  intro G T cl api eps V Γ y x Ψ _ _ _ hK
+  exact absurd hK (EtcdGrove.etcd_txnlin.not_txnKeepW x.1 x.2.1)
+
 /-- The kv Node over an extension, linked: `Call` across machines from `Call_dist_holds` (the client's
-linked KV specs); the keep-lease transaction write's case from P5 (`nodeKeepWrite_pending_law_holds`,
-not yet provided: see the file header). -/
+linked KV specs); the keep-lease transaction write's case, empty since P5 (`nodeKeepWrite_pending_law_holds`). -/
 theorem wp_NodeT [HasExt reflectExt] : Node.specT (GF := GF) (hG := hG) :=
   Node.wp_proofT zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     EtcdGrove.etcd_txnlin.Call_dist_holds

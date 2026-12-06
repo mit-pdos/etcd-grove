@@ -12,7 +12,7 @@ chosen by the input's kind and the prophecy's head before `call` is called:
 - a transaction the handler's check refuses (`staticRef`), prophecy `ok`: commit at once
   (`okNow_commit`), the call given `Q` false, so that it can only return the refusal, which the model
   allows at every store;
-- a write (a put, a delete, or a writing transaction whose puts `txnPlain` admits), prophecy `ok`:
+- a write (a put, a delete, or a writing transaction, `txnPlainK`: `genIn_plainK`), prophecy `ok`:
   the call's update commits at the server's apply (`write_ok_au`), its result `wQ` the continuation for
   the answers the model allows at that state, which `call`'s spec gives;
 - a read (a range, or a read-only transaction), prophecies `ok` and revision `R`: the persistent read
@@ -21,10 +21,8 @@ chosen by the input's kind and the prophecy's head before `call` is called:
   revision, so the commit bit holds the state the reply was read at, and `Apply` takes the
   continuation (`callInv_take`).
 
-**The one case left open**: a writing transaction with a put `txnPlain` does not admit (`txnKeepW`: Gen's
-IgnoreLease puts in a transaction), for which `call` cannot be given an update (`txn.Commit.spec` has no
-arm for it). It is `txnKeepWrite_pending`, proved by `sorry` until P5 is decided (kvscw srv-status
-"## p5").
+(Until P5, kvscw #84 2026-12-06, a writing transaction with a keep-lease put, `txnKeepW`, was left to a
+`sorry`; it is empty now, `not_txnKeepW`.)
 -/
 module
 
@@ -60,13 +58,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- **The case left open** (see the file header): `Apply` of a writing transaction with a keep-lease
-put. -/
-theorem txnKeepWrite_pending (wp_call : call.spec (GF := GF) (hG := hG))
-    (wp_isWrite : isWrite.spec (GF := GF) (hG := hG)) :
-    txnKeepWrite_pending.law (GF := GF) (hG := hG) := by
-  sorry
-
 theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     (wp_isWrite : isWrite.spec (GF := GF) (hG := hG)) :
     Apply.spec (GF := GF) (hG := hG) := by
@@ -79,10 +70,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
   icases Hin with ⟨%x, %m, ⟨%hi, %hg⟩, #Hx⟩
   subst hi
   by_cases hK : txnKeepW m
-  · iapply (txnKeepWrite_pending wp_call wp_isWrite γ cl api γk x m Φ hAs hg hK)
-      $$ Hpkg Pcli Hcl Hsn Hinv Hx Hlt
-    unfold linU linK
-    iexact HAU
+  · exact absurd hK (not_txnKeepW m hg)
   have hw4 := genIn_workIn m hg
   wp_func_call
   wp_call
@@ -308,7 +296,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     -- a write, prophecy `ok`: the update the server fires commits
     have hk0 : m.kind ≠ W64 0 := fun h => hrd (Or.inl h)
     have h3 : m.kind = W64 3 → txnRefusal (txW m) = none ∧ txn.txnReadonly (txW m) = false ∧
-        txn.txnPlain (txW m) := fun hk => by
+        txn.txnPlainK (txW m) := fun hk => by
       have hn : txnRefusal (txW m) = none := Classical.byContradiction fun h => hs ⟨hk, h⟩
       have hro : txn.txnReadonly (txW m) = false := by
         cases h : txn.txnReadonly (txW m)
