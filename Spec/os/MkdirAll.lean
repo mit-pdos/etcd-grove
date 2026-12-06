@@ -43,7 +43,7 @@ variable [os.Assumptions]
 abbrev os.MkdirAll.specS : Prop :=
   ∀ (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (qd : Qp) (h : NamesH) (q r : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
-  NameOk b → h.cur !! b = none → q + r = 1 →
+  NameOk b → h.cur !! b = none → q + r = 1 → perm &&& W32 0o700 = W32 0o700 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d (DFrac.own qd) j ∗ osCallPerm (callKey R d) 1 ∗
       osNames j (.only [b]) (DFrac.own q) h ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (mkOut j b h (DFrac.own r)) Q }}

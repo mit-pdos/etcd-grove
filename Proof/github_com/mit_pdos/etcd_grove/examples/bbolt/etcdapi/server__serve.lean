@@ -181,18 +181,18 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %qc, #Hdir, #Hshr, %Hpf, #Hguard, %γp, #Hpool⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HR with HR
     imodintro
-    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir qc) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
+    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
     iapply fupd_wp
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HM with HM
     imodintro
     unfold srvMuR
-    icases HM with ⟨%cfg, Hsh, Hpath, Hperm⟩
+    icases HM with ⟨%cfg, Hsh, Hpath⟩
     try wp_auto
     wp_apply wp_dbool1 $$ [$Hdec] as %w1 ⟨%r1, %o1, Hdec, %Hx1⟩
     obtain ⟨hw1, rfl, rfl⟩ := Hx1
@@ -244,10 +244,10 @@ theorem server.serve.wp_proof
         frames (([] : List Ans).map encAns) ++ frame (encAns (Ans.txn code res)) from rfl]
       iexact HPa
     try wp_auto
-    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath Hperm]
+    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath]
       as HR
     · iexists cfg
-      iframe Hsh Hpath Hperm
+      iframe Hsh Hpath
     iapply fupd_wp
     imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
     · iframe Hpool Hloan HR
@@ -280,18 +280,18 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %qc, #Hdir, #Hshr, %Hpf, #Hguard, %γp, #Hpool⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HR with HR
     imodintro
-    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir qc) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
+    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
     iapply fupd_wp
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HM with HM
     imodintro
     unfold srvMuR
-    icases HM with ⟨%cfg, Hsh, Hpath, Hperm⟩
+    icases HM with ⟨%cfg, Hsh, Hpath⟩
     try wp_auto
     wp_apply wp_dops $$ [$Hdec] as %sl ⟨%r3, %o3, %ops3, Hdec, Hsl, %Hx3⟩
     obtain ⟨rfl, rfl, rfl⟩ := Hx3.2.2 ops [] rfl (List.append_nil _).symm
@@ -325,10 +325,10 @@ theorem server.serve.wp_proof
         frames (([] : List Ans).map encAns) ++ frame (encAns (Ans.txn code res)) from rfl]
       iexact HPa
     try wp_auto
-    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath Hperm]
+    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath]
       as HR
     · iexists cfg
-      iframe Hsh Hpath Hperm
+      iframe Hsh Hpath
     iapply fupd_wp
     imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
     · iframe Hpool Hloan HR
@@ -361,18 +361,18 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %qc, #Hdir, #Hshr, %Hpf, #Hguard, %γp, #Hpool⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HR with HR
     imodintro
-    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir qc) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
+    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
     iapply fupd_wp
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HM with HM
     imodintro
     unfold srvMuR
-    icases HM with ⟨%cfg, Hsh, Hpath, Hperm⟩
+    icases HM with ⟨%cfg, Hsh, Hpath⟩
     try wp_auto
     wp_apply wp_dops $$ [$Hdec] as %sl ⟨%r3, %o3, %ops3, Hdec, Hsl, %Hx3⟩
     obtain ⟨rfl, rfl, rfl⟩ := Hx3.2.2 ops [] rfl (List.append_nil _).symm
@@ -406,10 +406,10 @@ theorem server.serve.wp_proof
         frames (([] : List Ans).map encAns) ++ frame (encAns (Ans.txn code res)) from rfl]
       iexact HPa
     try wp_auto
-    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath Hperm]
+    wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath]
       as HR
     · iexists cfg
-      iframe Hsh Hpath Hperm
+      iframe Hsh Hpath
     iapply fupd_wp
     imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
     · iframe Hpool Hloan HR
@@ -438,18 +438,18 @@ theorem server.serve.wp_proof
     · iPkgInit
     ihave #Hmu' := Hmu
     unfold srvMu
-    icases Hmu' with ⟨%R, %dir, %qc, #Hdir, #Hshr, %Hpf, #Hguard, %γp, #Hpool⟩
+    icases Hmu' with ⟨%R, %dir, %jd, %γsd, #Hdir, #Hshr, %Hpf, #Hguard, ⟨%γp, #Hpool⟩, #Hsa⟩
     iapply fupd_wp
     imod threadPool.borrowL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool H0] with ⟨HR, Hloan⟩
     · iframe Hpool H0
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HR with HR
     imodintro
-    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir qc) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
+    wp_apply sync.RWMutex.wp_RLock (sMu s) (srvMuR (GF := GF) s g sn R dir) $$ [$Hsync $HR] as ⟨Hrl, HM⟩
     iapply fupd_wp
     imod lc_fupd_elim_later (E := ⊤) $$ Hlc2 HM with HM
     imodintro
     unfold srvMuR
-    icases HM with ⟨%cfg, Hsh, Hpath, Hperm⟩
+    icases HM with ⟨%cfg, Hsh, Hpath⟩
     try wp_auto
     wp_apply wp_dbool1 $$ [$Hdec] as %w1 ⟨%r1, %o1, Hdec, %Hx1⟩
     obtain ⟨hw1, rfl, rfl⟩ := Hx1
@@ -459,7 +459,7 @@ theorem server.serve.wp_proof
     icases Hdec with ⟨%dsl3, Hd, Hdsl3⟩
     try wp_auto
     unfold srvShare
-    icases Hsh with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell⟩
+    icases Hsh with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell, Hkey, %Rk, %dirk, %jk, %γsk, #Hsak⟩
     ihave #Hgen' := Hgen
     unfold srvGenCtx
     icases Hgen' with ⟨#Hsrv, #Hlog, #Hclk, %hγ, -, -⟩
@@ -586,12 +586,13 @@ theorem server.serve.wp_proof
           as ⟨Hdone, Hrb⟩
         have hrw : (if w then bbolt.TxView.wr D else bbolt.TxView.ro D).rw = w := by cases w <;> rfl
         try wp_auto
-        wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hdb Hcell Hpath Hperm]
+        wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hdb Hcell Hkey Hpath]
           as HR
         · iexists cfg
-          iframe Hpath Hperm
+          iframe Hpath
           iexists db
-          iframe Hdb Hbolt Hgen Hcell
+          iframe Hdb Hbolt Hgen Hcell Hkey
+          iexists Rk, dirk, jk, γsk; iexact Hsak
         iapply fupd_wp
         imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
         · iframe Hpool Hloan HR
@@ -643,18 +644,19 @@ theorem server.serve.wp_proof
           try unfold convSlot
           try unfold convDeposit
           iframe Hsend HrT
-        ihave Hsh : srvShare s g sn cfg sync.rfrac $$ [Hdb Hcell]
+        ihave Hsh : srvShare s g sn cfg sync.rfrac $$ [Hdb Hcell Hkey]
         · unfold srvShare srvGenCtx
           iexists db
-          iframe Hdb Hbolt Hgen Hcell
+          iframe Hdb Hbolt Hgen Hcell Hkey
+          iexists Rk, dirk, jk, γsk; iexact Hsak
         wp_apply wp_serveSession s tx w _ g sn cfg sync.rfrac k D h3 hfs hD.2
           $$ [$Hsh $Hsnap $Htx $HbIs $Hcs $Hlvw $Ht2] as ⟨Hsh, Ht1, -⟩
         try wp_auto
-        wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath Hperm]
+        wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hsh Hpath]
           as HR
         · iexists cfg
           try unfold srvShare srvGenCtx
-          iframe Hsh Hpath Hperm
+          iframe Hsh Hpath
         iapply fupd_wp
         imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
         · iframe Hpool Hloan HR
@@ -739,12 +741,13 @@ theorem server.serve.wp_proof
         iapply (threadTokFrom_succ 2 (by omega)).2
         iframe H2 H3
       try wp_auto
-      wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hdb Hcell Hpath Hperm]
+      wp_apply sync.RWMutex.wp_RUnlock (sMu s) _ $$ [$Hsync $Hrl Hdb Hcell Hkey Hpath]
         as HR
       · iexists cfg
-        iframe Hpath Hperm
+        iframe Hpath
         iexists db
-        iframe Hdb Hbolt Hgen Hcell
+        iframe Hdb Hbolt Hgen Hcell Hkey
+        iexists Rk, dirk, jk, γsk; iexact Hsak
       iapply fupd_wp
       imod threadPool.giveBackL srvMuN 0 γp _ ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpool Hloan HR] with H0
       · iframe Hpool Hloan HR

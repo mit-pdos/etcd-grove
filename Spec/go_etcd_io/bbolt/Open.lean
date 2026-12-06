@@ -98,7 +98,7 @@ abbrev Open.spec : Prop :=
     [ReceiptBoundLe GF (2 ^ 63)] (hd : OpenHold GF) (N : Namespace) (l : Nat) (R : Roots) (d b : GoString)
     (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (mode : w32) (opts : Loc) (dqo : DFrac) (o : OptsM)
     (D : Data),
-  NameOk b → openPrem hd h b →
+  NameOk b → mode &&& W32 0o600 = W32 0o600 → openPrem hd h b →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv ∗ ⌜↑N ## ↑osN⌝ ∗
       osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ openHold hd N j b h D ∗
       openOpts hd opts dqo o ∗ ⌜o.ok⌝ ∗ (⌜o.logger = GoInterface.nil⌝ ∨ boltLogger o.logger) }}

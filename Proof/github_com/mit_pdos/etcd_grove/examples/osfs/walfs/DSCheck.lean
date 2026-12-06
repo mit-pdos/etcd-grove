@@ -220,7 +220,7 @@ theorem wp_check (wp_ReadAt : os.File.ReadAt.spec (GF := GF) (hG := hG))
   rw [show w ++ go!"/seg" = child w segB from rfl]
   wp_apply os.OpenFile.wp_fileS w segB (W64 0) (W32 0) R J i N dq dqn h qc
       (by rw [show W64 0 ||| W64 0x80000 = flRO from by decide]; exact flRO_ok) (by decide)
-      segB_ok hN hi $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
+      (os.CreatePermOk_of_noCreat _ (by decide)) segB_ok hN hi $$ [Hos Hsi Hp Hn Hperm] as %f %err ⟨Hp, Hn, Hperm, Hr⟩
   · iframe; isplitl [] <;> iassumption
   icases Hr with (⟨%fd, %herr, Hf, -, Hfd⟩ | ⟨%herr, -⟩)
   rotate_left

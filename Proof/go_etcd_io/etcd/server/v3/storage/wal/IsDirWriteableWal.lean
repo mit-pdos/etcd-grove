@@ -138,7 +138,7 @@ theorem touch_writeFile
     (wp_WriteFileT : os.WriteFile.specTruncS (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString) (I : GMap GoString Nat)
     (dq : DFrac) (J : Ino) (X : List GoString) (hj : NamesH) (qc : Qp) (sl : GoSlice) (dqs : DFrac)
-    (perm : w32) (hXt : X = walTmps) :
+    (perm : w32) (hXt : X = walTmps) (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ walInv (L := hG.goose_localGS) (W := W) walCodec Mr R jr r ∗
         osInv (GF := GF) ∗ osSharedInv R ∗ walDirKey (W := W) dir (incOf I dir) J X ∗ walLockedTokI (W := W) I ∗
         osPathS R dir dq J ∗ osCallPerm (callKey R dir) qc ∗
@@ -161,7 +161,7 @@ theorem touch_writeFile
       (touchOut_claim J X) hbX touch_walNameP $$ Hinv [Hq2 Ho Hl]
     · unfold walBrokenP; iframe Hk Hl Hq2 Ho
     iapply wp_WriteFileN dir go!".touch" sl dqs perm R J (.except X) dq hj qQuarter
-      ((1 : Qp).half + qQuarter) qc _ touch_nameOk hbN hcur touch_quarter_three
+      ((1 : Qp).half + qQuarter) qc _ touch_nameOk hbN hcur touch_quarter_three hpm
       $$ [Hp Hperm Hq1 Hau Hsl]
     · iframe; iframe #
     inext
@@ -210,7 +210,7 @@ theorem touch_writeFile
     · simp only [tmpEnt]; icases Ht with ⟨⟩
     simp only [tmpEnt]
     iapply wp_WriteFileT dir go!".touch" sl dqs perm R J i (.except X) dq (DFrac.own (1 : Qp).half) hj qc
-      touch_nameOk hbN hcur $$ [Hp Hperm HJ Ht Hsl]
+      touch_nameOk hbN hcur hpm $$ [Hp Hperm HJ Ht Hsl]
     · iframe; iframe #
     inext
     iintro %err ⟨#Hfe, Hp, Hperm, HJ, Ht, Hsl⟩
@@ -306,7 +306,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.wp_proofWal (Mr : 
   wp_apply wp_string_to_bytes ([] : GoString) as %sl ⟨Hsl, -⟩
   (try wp_auto)
   wp_apply touch_writeFile wp_WriteFileN wp_WriteFileT Mr R jr r dir I (DFrac.own q) J X hj qc sl
-      (DFrac.own 1) _ hXt $$ [Hp Hperm Hl HJ Ho Hsl]
+      (DFrac.own 1) (W32 384) hXt (by decide) $$ [Hp Hperm Hl HJ Ho Hsl]
     as %err ⟨#Hfe, Hp, Hperm, -, Hl, %hj', HJ, Hlent, %hok⟩
   · iframe; iframe #
   -- the lent file given back
