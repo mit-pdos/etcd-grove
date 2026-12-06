@@ -77,6 +77,50 @@ One entry per defect, newest first, in this format:
   crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-06: `NewServer.specR`/`specRAt`/`specC`/`specCanon`'s crash arm, `crashAware_dist.law`'s crash arm, `srvStop.scope`, `etcdBootCOff_holds`'s class -- a restart, a crash and a stop exclude a compacted store (`cmp = false`), though the floor is modelled (`crevOf`) (the `cmp` removal's Stage A; decided: coordinator-E #84 7448274403, T1's form #84 7448364803)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`specR`), `Proof/.../etcdserver/NewServerRAt.lean`
+  (`specRAt`), `Spec/.../etcdserver/NewServerCrash.lean` (`specC`), `Spec/.../etcdserver/NewServerCanonical.lean` (its restart
+  premises and the `.crash` arm), `Spec/.../examples/etcd/dist/NewServerCDist.lean`, `.../dist/NewServerDistCanonical.lean`
+  (its restart premises and both `.crash` arms, `crashAware_dist.law`'s); `Proof/.../etcdserver/InvRestart.lean`
+  (`srvStop.scope`, `srvStopReq`), `StopApi.lean` (`srvStop.censusPart`, sealed), `StopShutdown.lean`
+  (`stopCleanupImage.spec`'s `C.E.cmp = false`); `Proof/.../examples/etcd/dist/crash/EtcdBootCOff.lean`
+  (`etcdBootCOff_holds`'s `Hcls`). The spec plan's `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:79-82`
+  states a mode-free `NewServer`.
+- **Defect.** Each takes `ρ.rd.kv.cmp = false` (the committed log holds no compaction entry), `E₀.cmp = false` and
+  `v3compactor.bootCfg … false …` (which, at `false`, is the retention `= 0`), or, for the stop, `E.cmp = false`. So a member
+  of a cluster whose clients compacted can be neither stopped nor restarted nor crashed in the proofs, and etcd_safe's
+  crash class excludes compacting clients (`(cmpOf d).1 = false`). The floor these exclude is modelled already: the
+  server's `crevOf γk A` (`crevOf_mono`, `crevOf_permit`), the store's `crevAuth`/`imageOk`, and `restartStore_holds` is
+  generic in it. What `cmp = false` is load-bearing for is (a) `wp_proofRG`'s `Hcr1 : crevOf = -1` (`NewServerR.lean:1111`),
+  (b) the restart compactor's arms (`:1305-1320`, `:2300-2310`, `:2535-2541`), which need only the retention `= 0`, and
+  (c) the stop's census (`srvStop.census_readers`), which needs only "no compactor".
+- **Evidence.** The survey of the design (#84 7448245266, §1-§2); the uses listed (`grep` of `cmp = false` in the restart
+  and stop proofs).
+- **Proposed change.**
+  (T2) `specR`, `specRAt`, `specC`, `specCanon`'s and the dist canonical spec's restart premises, and `NewServerCDist`: the
+  three premises `ρ.rd.kv.cmp = false`, `v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false
+  ρ.rd.kv.cret`, `E₀.cmp = false` become `cfg.AutoCompactionRetention' = W64 0` and `E₀.cmp = ρ.rd.kv.cmp` (the proved
+  specs claim more); `wp_proofRG`'s `Hcr1` from `crevOf_permit`.
+  (T3) the `.crash` arms of `NewServer.specCanon` and of the dist canonical spec (`crashAware_dist.law`'s): `on = false →
+  cmp = false → NewServer.specArmC… ` becomes `on = false → NewServer.specArmC…` (a stronger law to discharge).
+  (T1) `srvStop.scope (E) : Prop := E.authOn = false ∧ E.cmp = false` becomes `srvStop.scope (s) (E) : IProp GF :=
+  ⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0`; `srvStopReq` holds it (was
+  `⌜srvStop.scope E⌝`); `srvStop.censusPart`'s right disjunct `⌜cp ≠ nil ∧ E.cmp = true⌝` becomes `⌜cp ≠ nil⌝ ∗ ∃ r,
+  srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ r ∗ ⌜r ≠ W64 0⌝`; `stopCleanupImage.spec`'s `C.E.cmp = false`
+  dropped (its scope is the request's); the `NewServer` variants' posts give
+  `srvCfgFieldAddr srv go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention'`. Reach: `etcd_dist.Serve_dist.wp_proof`'s
+  precondition reaches `srvStopReq` through `memberUpL`'s `srvStopRight` (its stop channel's message); `etcdstart.Serve`
+  never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
+  (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
+  in).
+- **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
+  review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
+  `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
+  A1's one deviation from T1's OK'd text: the `NewServer` posts' text is unchanged, and the field
+  `AutoCompactionRetention ↦□ cfg.AutoCompactionRetention'` comes out of the sealed `srvStop.keep` through a new
+  law `srvStop.retention` (disclosed in #84 7448686904).
+
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,
@@ -19511,6 +19555,135 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
 
+## 2026-12-05 — `Cache.serverRevision.spec`/`Cache.Get.spec` give no real-time order: a linearizable `Get`'s server revision is not known to be at least a revision etcd reached before the call (cachelin, #84 7444865098; decided: coordinator-E #84 7445161758 item 5)
+
+- **Specs.** `Cache.serverRevision.spec`, `Cache.Get.spec` (with `cacheGetOk`/`cacheGetResult`), the internal `Cache.get` (`Spec/go_etcd_io/etcd/cache/v3/`), all proved.
+- **Defect (too weak, not false).** For a default (linearizable) `Get`, `cacheGetOk` gives `etcdHasState serverRev cf.pfx` with `o.rev ≤ serverRev ≤ st.latestRev`, but nothing ties `serverRev` to the time of the call. The cache workload's linearizability proof (cachelin: a cache `Get` linearizes when etcd's revision becomes the header revision `r`, registered when etcd is at `ρ`) needs `ρ ≤ serverRev ≤ r`.
+- **Evidence.** `serverRevision` makes a count-only `Get` through `c.kv`. `isEtcdKV`'s `Get` already takes `etcdReached lo` and answers at a revision of at least `lo` (`kvGetResult pfx lo …`). `serverRevision` passes `lo = 0` in today's proof.
+- **Change.** `Cache.serverRevision.spec`: new binder `r1 : w64`, pre `∗ etcdReached r1`, success arm `⌜err = nil⌝ ∗ etcdHasState r cf.pfx ∗ ⌜sint.Z r1 ≤ sint.Z r⌝`. `Cache.Get.spec`: new binder `r1`, pre `∗ etcdReached r1`, `cacheGetOk`'s non-serializable arm `⌜sint.Z o.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z st.latestRev⌝`, `cacheGetResult`/`cacheGetOk` take `r1`. These are stronger proved specs, so they are re-proved. Callers pass `r1 = 0` with `etcdReached_zero` where they have nothing better. `Cache.get` (the watch loop's bootstrap get) does not use `cacheGetOk`: it is unchanged.
+- **Decision.** coordinator-E #84 7445161758 item 5: OK, ledger first, and a reach check (`nomention Cache.Get`: no axiom may name either spec).
+- **Amended 2026-12-05 (before the edit).** The pre is `etcdReached r1`, not `etcdReadAt r1` as first proposed. Nothing derives `etcdReached` from `etcdReadAt`: `etcdRead` adds it separately, and two `EtcdModel` instances define `etcdReadAt` as `False`, so `etcdReadAt 0` is not free. `isEtcdKV`'s `Get` takes `etcdReached lo`, and `etcdReached_zero` is free. The leasing callers (`leaseCache.Get`) and the `SpecPlan/` copies change with it. Reported to coordinator-E on #84.
+
+## 2026-12-05 — kvremote's store takes every wire input, but the cache workload's far side must take only puts: a transaction with duplicate keys has a put's abstract effect with other changes (cachelin step 1b, helper A; OK coordinator-E, #84 7445634471)
+
+- **Specs.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Node.lean` (`kvNodePre`, `kvNodePreL`, `Node.spec`), `.../kvremote/Codec.lean` (`Codec.spec`), `.../kvremote/Orch.lean` (`kvOrchPre`), all proved. They are written over `Proof/.../dist/kvremote/Store.lean`'s store `kvR γk γc`, whose wire inputs are `VIn := {x : Input // GenIn x}`.
+- **Defect (too weak for the cache, not false).** The cache workload (`dist/client/PendH`) has to read a revision's changes off its abstract effect: a revision whose effect is `k := v` changed exactly `[put k v]`. Over every `GenIn` input this does not hold. The transaction `[put k v1, del k, put k v]` has the same abstract effect as `put k v` with different changes, and `kvscw/2026-12-05` adds transactions with duplicate keys to txnwork.
+- **Evidence.** The changes `kvOpStep` commits for a transaction are `srvRunTxn`'s run of all its operations (`KVModelDefs.lean`, `kvOpStep`'s `.txn` case), while `linkv.absSt` keeps only the final key-values. This is helper B's finding while proving `pendH_choice`.
+- **Proposed change (a generalization).** Parametrize the store by an input predicate `G : Input → Prop`: `VIn G := {x : Input // GenIn x ∧ G x}`, with `ChangesGen G`, `kvSys G γk γc`, `kvR G γk γc` over it. `kvNodePre G`/`kvNodePreL G` take `G` as a parameter, `Node.spec` and `Codec.spec` hold `∀ G`, and `kvOrchPre` stays at `G := kvAll` (`fun _ => True`). The kv workload uses `kvAll`, which keeps today's meaning. The cache workload will use `isPut` (`∃ k v, decIn x = some (.put k v)`). With this, kvSys also records `σ.compacted = 0 ∧ σ.base = bootBase`, a fact of every state the far side reaches, so that PendH can compute `σ.at r` after a commit.
+- **Decision.** OK, coordinator-E (#84 7445634471): a generalization (at `G := kvAll` the specs say what they said before).
+
+## 2026-12-05 — (7) `perclient.History.spec` returns only persistent facts per operation, so the cache workload cannot show that every attempted write reached the history (cachelin, #84 7445400118; decided: coordinator-E #84 7445415301)
+
+- **Specs.** `perclient.applySpecId` (`Proof/.../lib/lintest/perclient/Defs.lean`), `perclient.History.spec`, `perclient.runClient.spec`, and `perclient.Run.spec` (`Spec/.../lib/lintest/perclient/`), all proved. `remote.Run.spec` uses them.
+- **Defect (too weak, not false).** `etcdstart.Check` panics unless every watched put is in `tried` (`Attempted`), and `tried` is computed from the history `hs` that `History` returns. So `RunCache`'s proof must show that every input a writer sent to the KV is the input of some operation of `hs`. The post gives only persistent facts per operation (`□ inOk`, `opsIoOk`). Those say each operation of `hs` is good, not that each attempt reached `hs`.
+- **Evidence.** #84 7445400118. The cache's argument is a counting argument over exclusive per-call slot tokens: `P c` hands each call one of `ops` slots, and `apply` returns the slot's exclusive element as `Q`. The `2w·o` operations of `hs` then hold all `2w·o` slots, so every attempted slot is in `hs`.
+- **Change.** `applySpecId S inOk Q libState Eapp clients P f` gets a new parameter `Q : w64 → GoInterface → GoInterface → IProp GF` after `inOk`, and its post becomes `⌜…⌝ ∗ S.ioOk i o' ∗ Q id i o' ∗ threadTok` (exclusive, not boxed).
+  - `History.spec`: new binder `Q` after `inOk`, premise `applySpecId S inOk Q libState …`, and the post gains `([∗list] o ∈ hs, Q o.ClientId' o.Input' o.Output') ∗` after the `□ inOk` list.
+  - `runClient.spec` likewise, with `([∗list] o ∈ hc, Q id o.Input' o.Output')`.
+  - `Run.spec`'s premise is `applySpecId S inOk (fun _ _ _ => iprop(True)) libState …`, and `remote.Run` passes `True`. Their meaning is unchanged.
+- **Decision.** OK, coordinator-E #84 7445415301.
+
+## 2026-12-05 — the cache kind's node runs `kvremote.Node` (cachelin step 6a)
+
+- **Specs.** `NodeMain.specKv` (`Spec/.../dist/client/`): its kind premise `w.kind = W64 0` becomes `w.kind = W64 0 ∨ w.kind = W64 2`; `NodeMainWatch.spec`: its kind premise narrows to `w.kind = W64 1`; `wlNodeShare`'s cache arm is `kvNodePre isPut c addr (rotateL eps c)`.
+- **Defect.** After phase 1 (`cachelin/2026-12-05`, approved by Upamanyu), Go's `NodeMain` dispatches `deployment.KV, deployment.Cache` both to `kvremote.Node` (`examples/etcd/dist/client/nodes.go`); the old specs described the cache kind's writers as the watch kind's.
+- **Evidence.** The retranslation; `NodeMainWatch.lean:101` failed against the new code.
+- **Proposed change.** As above; `NodeMain.wp_proof` takes `kvremote.Node`'s spec at every `G` (used at `kvAll` and `isPut`).
+- **Decision.** Follows the approved Go change and coordinator-E's OK of the cache's store at `isPut` (#84 7445634471); reported in the land request.
+
+## 2026-12-05 — the cache's watch helpers over the adapter's sources (cachelin step 3)
+
+- **Specs.** `cacheCollect.spec`, `awaitProgress.spec` (`Spec/.../dist/client/`, internal helpers of `RunCache`).
+  Their premise `γk.W = etcd_watch.wkW P` and their pre's `client.kmInv γk` become `kmSrc γk P`
+  (`dist/client/KmSrc.lean`: the read update from a lower bound, and every log the client saw a prefix of a
+  watchkv log of `P`). They now quantify the watch's prefix `pfx` instead of naming `etcd_cache.ckPfx`.
+- **Defect (too strong, not false).** In the cache workload the KV state lives in the pending-writes invariant
+  (`PendH.lean`), not in `kmInv`, so no `kmInv` exists to pass. Also, Go's `cachePrefix` is now
+  `txnwork.KeyPrefix` (`"k"`, 1488aea276), not `"ck/"`.
+- **Evidence.** `kmInv γ` is used only through `kmLog_W` and `km_read_au`, and `kmSrc_of_kmInv` gives
+  `kmSrc` from them. The pending-writes invariant gives it too (`kmSrc_of_pendH`, for a `P` holding every
+  attempted Put).
+- **Change.** As above. This is a weaker pre: the old statement is an instance of the new one. The
+  `CacheFacts`/`CacheGetFacts` lemmas get `_src` versions over the sources at any prefix, and the old names
+  are their instances, so the single-process cache example is unchanged.
+- **Decision.** Proof-internal (cachelin helper C); reported to the lead.
+
+## 2026-12-05 — `cacheGet` takes the level-`0` token; the readers' store readers from a pool (cachelin step 5)
+
+- **Spec.** `cacheGet.spec` (`Spec/.../dist/client/cacheGet.lean`, internal to `RunCache`, new on this branch):
+  `threadTok` in its pre and post becomes `levelTok 0`.
+- **Defect (too strong, not false).** `cacheGet` needs a cache store reader (`cacheReader`) per call, and
+  `cacheHistory`'s readers run through perclient's `History`, which hands each call its resource `P` up front and
+  passes nothing from one call of a client to the next. A reader per call would bound `w · nops` by `New`'s
+  `2^30 - 2` readers, in no bound of the deployment. Lending the readers for thread tokens (as Perennial's
+  `threadPool`) needs the call's level-`1` token, which the whole `threadTok` in `cacheGet`'s pre kept.
+- **Evidence.** `cacheGet.wp_proof` uses only `levelTok 0` (the cache's `Get` takes it); its proof is unchanged
+  but for that.
+- **Change.** As above: a weaker pre (the caller keeps `threadTokFrom 1`). `cacheHistory`'s apply closure splits the
+  call's thread token, borrows a reader from `CacheRdPool.lean`'s pool with its level-`1` token (the orchestrator's own
+  level-`1` token deposited in the pool, so `threadBound GF ≤ 2^30`, `RunCache.spec`'s premise, suffices for
+  `2^30 - 2` readers), and gives it back after `cacheGet`. Per-slot tickets let `RunCache` close the pool after
+  `History` (its token and a reader back for its own `Get`).
+- **Decision.** Proof-internal (cachelin helper E); reported to the lead.
+
+## 2026-12-05 — perclient `History`/`Run`: the trace's `2^60` from the step bound as well (cachelin bound (6), first half)
+
+- **Spec.** `perclient.History.spec` and `perclient.Run.spec` (`Spec/.../lintest/perclient/{History,Run}.lean`): the
+  premise `sint.Z clients * sint.Z ops < 2^60` becomes `sint.Z clients * sint.Z ops < 2^60 ∨ receiptBound GF ≤ 2^60`.
+  `runClient.spec`'s post also returns `⧗ (sint.nat ops)` (a receipt per operation). `cacheHistory.spec`
+  (`Spec/.../dist/client/cacheHistory.lean`) relays the same disjunction at `2w` clients.
+- **Defect (too strong, not false).** The `2^60` is porcupine's (`HistOk`, the trace's length, which its check takes), not
+  the Go code's: perclient.go computes no product `clients * ops`, and its `append`s get their own `< 2^63`. A trace
+  as long as the step bound is beyond the executions the theorems cover, so `receiptBound GF ≤ 2^60` gives it too.
+  `RunCache.spec` gives `ns.length * nops < 2^63` (and `receiptBound GF ≤ 2^56`), not `2 * ns.length * nops < 2^60`.
+- **Evidence.** In `runClient`'s loop, each iteration's `append` resolution step gives a time receipt
+  (`wp_take_receipt`). `History` collects `⧗ hs.length`, and `receipt_lt` gives `hs.length < receiptBound GF`.
+- **Change.** As above. This is a weaker pre (every old caller's proof passes `Or.inl`: `remote.Run`'s spec is
+  unchanged). `RunCache` passes `Or.inr` from `receiptBound GF ≤ 2^56`. Its held `sorry` is now only
+  `2 * ns.length < 2^31`, which is `wg.Add`'s (perclient.go:53, `WaitGroup`'s `int32` counter over-approximated by
+  the `Add`s). That is still open (#84 7448922102).
+- **Decision.** A generalization per coordinator-E/Upamanyu, #84 7448747328 (cachelin helper F).
+
+## 2026-12-05 — perclient `History`: `wg.Add`'s counter bounded by live goroutines; `apply` lent levels `0`–`1` (cachelin bound (6), second half)
+
+- **Spec.**
+  - `perclient.applySpecId` (`Proof/.../lintest/perclient/Defs.lean`, part of `History.spec`/`Run.spec`/`runClient.spec`):
+    `threadTok` in apply's pre and post becomes `applyTok := levelTok 0 ∗ levelTok 1`.
+  - `History.spec`: the premise `sint.Z clients < 2^31` becomes `addBudget thr clients` (new `∀ thr : Bool`), given
+    back in the post as `addBudgetBack thr`. `addBudget false clients` is `⌜sint.Z clients < 2^31⌝`;
+    `addBudget true clients` is `levelTok 0 ∗ ⌜2 * threadBound GF ≤ 2^31⌝`.
+  - `Run.spec`: text unchanged (it takes `thr = false`). `remote.Run.spec`: unchanged.
+  - `cacheHistory.spec`: `2 * ns.length < 2^31` becomes `2 * threadBound GF ≤ 2^31 → 2 * ns.length < 2^63`, with
+    `levelTok 0` in the pre and the post.
+- **Defect (too strong, not false).** `clients < 2^31` stood for `wg.Add`'s `int32` counter (perclient.go:53), but it
+  bounded the `Add`s in all (Perennial's `WaitGroupJoin`), not the goroutines outstanding. `RunCache.spec` gives no
+  bound on `2w` below `2^31`.
+- **Evidence.** The counter is bounded by the live goroutines through thread tokens (`TokJoinLS.lean`, a local copy of
+  `sync.tokJoinL` with the slot's level `s` a parameter; `notes/perennial-changes.md`), at pending level `0` and slot
+  level `2`. The goroutines keep levels `0`, `1` for `apply`. Both providers of `applySpecId` use only those:
+  `remote.Run`'s apply frames the token, and the cache readers use level `0` for `cacheGet` and level `1` for the
+  pool borrow. `RunCache` passes its idle level-`0` token and `2 * threadBound GF ≤ 2^31` from `threadBound GF ≤ 2^30`.
+  The pending level is `0`, not `2` (#84 7449021080 named `levelTok 2`): at the `go` statement, the fresh token's
+  level `0` besides the pending one gives `2 < threadBound GF` (`pending_two`), which splitting off level `2` needs,
+  and `RunCache` cannot prove `2 < threadBound GF`.
+- **Change.** As above: an apply spec that is lent less (both providers fit) and a `History` precondition with an
+  alternative. `RunCache`'s held `sorry` is now `2 * ns.length < 2^63`: watch.go:179's `2*w` (an `int`) overflows
+  from `w = 2^62` on, and `RunCache.spec`'s `w * nops < 2^63` bounds nothing when `nops = 0`. The deployment's
+  `w < 2^31` (`Workload.BoundsOk`) would give it; that is a statement question for Upamanyu.
+- **Decision.** Per coordinator-E, #84 7448942926 (option (a)), the lead's plan #84 7449021080 (cachelin helper F).
+
+## 2026-12-05 — `RunCache.spec`: `2 * w` within `int` (cachelin bound (6), last part)
+
+- **Spec.** `RunCache.spec` (`Spec/.../dist/client/RunCache.lean`) gains the premise `2 * ns.length < 2 ^ 63`, beside
+  its `ns.length * sint.Z nops < 2 ^ 63`.
+- **Defect (false without it).** watch.go:179 runs `perclient.History(..., 2*w, nops)` with `2*w` an `int`, which wraps
+  from `w = 2^62` on (negative), and `History`'s `make` of its per-client slices then panics. `RunCache.spec`'s
+  `w * nops < 2^63` bounds nothing when `nops = 0`.
+- **Evidence.** examples/etcd/dist/client/watch.go:179 (`2*w`); perclient's `History` allocates by its `clients`.
+- **Change.** The premise, used for `cacheHistory`'s `2 * ns.length < 2^63`; `MainReady`'s cache arm discharges it
+  from `wlPure`'s `goNodeCount < 2 ^ 31` (the deployment's `Workload.BoundsOk` cache arm `w < 2 ^ 31`, through
+  `Workload.Encodes`). No change to `BoundsOk`, `wlPure`, `MainReady.spec` or any top-level statement.
+- **Decision.** OK coordinator-E, #84 7449374236 (cachelin helper G).
 ## 2026-12-05 — #89 1d.2: `auth.authInv st R .off` becomes the small off invariant, through its components' off arms (decided: coordinator-E #89 7444500563 items 2/5, 7445746014)
 - **Spec.** `auth.authInv` (`Proof/.../auth/InvAuth.lean`), the store's invariant every `authStore.*` spec and the axioms
   `auth.NewAuthStore.wp_proof` and `AuthInfoFromTLS` are stated over. Its text is unchanged; its components get off arms.
@@ -19950,6 +20123,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E #81 7446942333 (texts 1–6, the shared argument; a short fresh non-author review with
   Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
   of every admitted message).
+
+## 2026-12-06 — bbolt's `DB.Close` has two specs (`DB.Close.spec`, crash-mode `DB.Close.specC`) and its internal `fdatasync` eight (`spec`, `specC`, `specPz`, `specR`, `specI`, `specID`, `specW`, `specS`) (#88 lead, step after B7; pending coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Close.lean`: `DB.Close.spec` (the caller holds all of the committed data,
+  gets the file `fileHoldsM`) and `DB.Close.specC` (half, the other in bbolt's crash record reached through the
+  caller's update, `ncAU`; gives the update's `Q`). `fdatasync` (bbolt-internal): `Spec/go_etcd_io/bbolt/fdatasync.lean`
+  (`spec`, `specC`, `specPz`, `specR`), `fdatasyncI.lean` (`specI`, `specID`), `Proof/go_etcd_io/bbolt/Open/FdatasyncW.lean`
+  (`specW`, `specS`), each with its own proof over the syscall. `DB.Close.specTok` (`Open/CloseTok.lean`, internal).
+  SpecPlan: `SpecPlan/Spec/go_etcd_io/bbolt/DB__Close.lean` (one spec); no `fdatasync`.
+- **Defect.** Several specs per function, against the rule of one canonical spec per function (Upamanyu, #88
+  7446776284 / 7447064469). Callers above them split: `Tx.writeMeta.wp_proof` takes `fdatasync.spec` and
+  `fdatasync.specC`, `backend.Close.wp_proof` takes `DB.Close.spec` and `DB.Close.specC`. Nothing false.
+- **Evidence.** `DB.Close`: both proved from one core (`DB.Close.wp_core`, generic in the commit point), so the two
+  differ only in who holds the other half of the committed data. `fdatasync`: every body is `os.File.Fd` then
+  `syscall.Fdatasync`; the shares `bMetaG`/`bMetaCm`/`bMetaPz`/`bFileI` all unfold to the local caller's part at a
+  crash-invariant value `a` (plus facts about `a`), `osMeta 1` in plain mode. Draft (typechecked; `DB.Close.spec`,
+  `.specC`, `fdatasync.specW`, `.specS` proved from the merged specs, the other six stated as corollaries):
+  `/shared/tmp/zeldovich-coordinator/issue88/sync/CanonDraft.lean`, `STATEMENT.md` there.
+- **Proposed change.** (1) One `DB.Close.spec` over a holder `hd : CloseHold` (`Spec/go_etcd_io/bbolt/ApiClose.lean`:
+  `caller` / `inv nc Q`, `closeHold`, `closeGot`), as `Open.spec` over `OpenHold`; `specC` deleted; `specTok` kept as
+  `Open`'s internal helper (its caller keeps `boltState` for `open_lock`). (2) One `fdatasync.spec` over the writer's
+  share at a value `a` moving to `a'` (`bWShare`, new, `Inv/BFile.lean`) and held ranges `R` (`bRanges`), with
+  `syncPrem` (crash mode: ranges disjoint, inside, covering the non-durable bytes; `BDur a s → BDur a' (csSynced …)`;
+  `bR a ⊣⊢ bR a'`) and `plainCov` (plain mode: one covering run, then synced/durable); the seven others corollaries
+  (`fdatasync.specX_of_canon`), callers moved onto the canonical spec (one `fdatasync` hypothesis each: `Tx.writeMeta` drops from two), the corollaries kept as bbolt-internal lemmas in defs modules, not as specs. Margin: plain mode without a covering run loses `bsynced` (no
+  caller uses it). Rule #8: no axiom mentions any replaced spec; 27 axioms (EtcdServer/auth/bootstrap/etcd_dist) mention `bMetaG`/`bMeta` through bbolt's invariant, so those are not redefined (laws only): no axiom statement changes.
+- **Decision.** Pending coordinator-E.
 ## 2026-12-05 — (O5), (W-real) and B1 as built: the caller's update at `Txn.End`, the window's wand applied for real at the commit point, the certificate law with a witness-preserving update (implements the reviewed d6 §13.2-13.4/§13.8; reviews `notes/axiom-review/b1-{a,b,c}-*.md`; decided, coordinator-E #50; branch `imgrow5/2026-12-05`)
 
 - **Spec.** (O5): `Txn.End.contract` (`Spec/…/storage/mvcc/Api.lean`), `mvccTxn_leaseDelete.law`'s restated `End`
@@ -20033,6 +20233,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Implements the reviewed (O5) (fd2397cc 7443003056), (W-real) at bbolt's commit point (etcd-grove-03
   7443017096) and B1 (reviews (a)-(c), coordinator-E #50); proposed as built, for a fresh non-author review of the
   as-built texts (they are §13.2-13.4's verbatim but the masks' parentheses).
+
+## 2026-12-06 — B2's link and the narrower mover, as built (first part of B2; **proposed**; branch `imgrow6/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.10.4, §13.10.7's open item; as built §13.12)
+
+- **Spec.** Untrusted, server-internal statements only (no `Spec/` file, no axiom's text, no SpecPlan text):
+  `ci_load_store_au`, `ci_get_au`, `wp_ci_getAt` (`InvApply.lean`, `InvServer.lean`) take `hM : lkMoveK γ Lk M`
+  instead of `lkMove γ Lk M`; `wp_ci_get` gains `(Lk := TLink.triv) (hM : lkMoveK γ Lk True)`; `hook_set_au`,
+  `skip_doneR`, `ci_advance_au`, `wp_ci_hookSet`, `wp_ci_advance` gain `(Lk := TLink.triv) (hL : lkStep …)` (default
+  `lkStep_triv`); `writes_doneR` gains `(Lk) (R) (hL)` and the premise `R` (its one caller, `writes_done`, passes
+  `True`). New: `lkMoveK` and `lkStep` with their trivial and boot instances; the new module `etcdserver/SrvLink.lean`
+  (`SrvLate` and its countability, `latePub`, `ixLinkOk`, `ixLinkAt`, `srvLink`, the link's steps, `srvLink_publish`,
+  `srvLink_open`).
+- **Defect.** `lkMove γ (srvLink …) True` is false as stated (`∀ s s'`): `ixLinkAt` reads `eff`, `p` and `pending`
+  (review (g), d6 §13.10.7). And the apply thread's state movers closed `consInv` at `consLk_triv`, so no link but the
+  trivial one could be kept at runtime.
+- **Evidence.** d6 §13.10.7's open item; the movers' texts before this change.
+- **Proposed change.** As above: a mover of `k` alone for the steps that change only `k`, and a per-step link
+  obligation for the steps that move the state, each defaulting to the trivial link, so that no caller changes until
+  the server instantiates `srvLink`.
+- **Found while building (design, not decided).** Q3 (d6 §13.5) is short: skipped entries (`skip_doneR`) move `p`
+  but not the linked prefix, so a later non-bumped close needs every entry between the prefix's end and `i` to be a KV
+  identity, not entry `i` alone (d6 §13.12, item 2, options (a)/(b)). B3's half share changes `kvBk`, reached by four
+  axioms (d6 §13.7): stopped there for coordinator-E's sign-off (d6 §13.12, item 3).
+- **Reach / checks.** d6 §13.12: VM full build exit 0; tcb `--check` (313 axioms, 0 `sorry`s, 63 opaques, unchanged),
+  axiom-tok, tier and bounds ok; no new or changed name is mentioned by any axiom.
+- **Decision.** Proposed as built.
 ## 2026-12-06: `Tx.Commit.spec`'s update does not hand over the pre-version's synced mark: an empty commit can overtake a commit's mark (B8′, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s update, in its pre and in the error arm's

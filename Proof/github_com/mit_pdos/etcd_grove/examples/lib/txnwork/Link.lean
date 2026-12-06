@@ -76,6 +76,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model
 public import Proof.go_etcd_io.etcd.client.v3.Compare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.vrEqual
@@ -336,6 +337,10 @@ theorem wp_step :
 theorem wp_IsWrite :
     EtcdGrove.etcd_txnlin.IsWrite.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.IsWrite.wp_proof wp_isWrite
+
+theorem wp_Keys :
+    EtcdGrove.etcd_txnlin.Keys.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.Keys.wp_proof wp_workloadKeys
 
 theorem wp_Model :
     EtcdGrove.etcd_txnlin.Model.spec (GF := GF) (hG := hG) :=

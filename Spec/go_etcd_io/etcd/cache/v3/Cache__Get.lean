@@ -33,17 +33,18 @@ in `[key, o.rangeEnd)` of the cached snapshot `(r, m)` that `snapModel` picks fo
 `m` is etcd's state under the prefix at the revision asked for (`o.rev`, or the header revision
 for `o.rev = 0`; `isEtcdKvs`: etcd had no event under the prefix after the snapshot), the header
 revision the store's latest revision (`≥ r`, `snapModel_ok_spec`), and, unless the request is serializable, the store's latest
-revision at least an etcd revision `serverRev ≥ o.rev` observed during the call. -/
+revision at least an etcd revision `serverRev ≥ o.rev` observed during the call, itself at least
+any revision `r1` etcd was known to have reached at the call (`etcdReached r1`; `0` is free). -/
 abbrev Cache.Get.spec : Prop :=
   ∀ (c : Loc) (cf : CacheFields) (γr : ReadyNames) (γd : DemuxNames) (cap : Nat) (r0 : w64)
     (ctx : GoInterfaceOk) (s : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
-    (gs : List (OpFull → OpFull)),
+    (gs : List (OpFull → OpFull)) (r1 : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.cache.v3 ∗ levelTok 0 ∗ (isCacheFields c cf γr γd cap ∗ context.isContext ctx s ∗ metadata.outgoingCtxOkC ctx ∗
       optsAt sl gs ∗
-      ⌜¬ opGetPanics gs⌝ ∗ cacheReader cf ∗ storeRevLb cf.γs r0) }}
+      ⌜¬ opGetPanics gs⌝ ∗ cacheReader cf ∗ storeRevLb cf.γs r0 ∗ etcdReached r1) }}
     (App (App (App (Val (c @!! go.GoType.PointerType Cache.ty @!! go!"Get"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (cacheReader cf ∗ cacheGetResult cf r0 s key (opGetModel key gs).base resp err) }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (cacheReader cf ∗ cacheGetResult cf r0 r1 s key (opGetModel key gs).base resp err) }}
 
 end spec
 

@@ -66,7 +66,6 @@ Proof.go_etcd_io.bbolt.DB__grow Proof.go_etcd_io.bbolt.Mmap.FileSize  # proof->p
 Proof.go_etcd_io.bbolt.DB__grow Proof.go_etcd_io.bbolt.Mmap.GrowSize  # proof->proof
 Proof.go_etcd_io.bbolt.DB__grow Proof.go_etcd_io.bbolt.Mmap.Logger  # proof->proof
 Proof.go_etcd_io.bbolt.DB__init Proof.go_etcd_io.bbolt.Mmap.Logger  # proof->proof
-Proof.go_etcd_io.bbolt.DB__init Proof.go_etcd_io.bbolt.Open.FdatasyncW  # proof->proof
 Proof.go_etcd_io.bbolt.DB__mmap Proof.go_etcd_io.bbolt.Mmap.RemapBody  # proof->proof
 Proof.go_etcd_io.bbolt.Mmap.Alloc Proof.go_etcd_io.bbolt.Mmap.FileSize  # proof->proof
 Proof.go_etcd_io.bbolt.Mmap.Alloc Proof.go_etcd_io.bbolt.Mmap.GrowSize  # proof->proof
@@ -87,7 +86,6 @@ Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.DB__init  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.DB__loadFreelist  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.Close  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.CloseTok  # proof->proof
-Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.FdatasyncW  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.Flock  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.MmapOwn  # proof->proof
 Proof.go_etcd_io.bbolt.Open Proof.go_etcd_io.bbolt.Open.PageSize  # proof->proof

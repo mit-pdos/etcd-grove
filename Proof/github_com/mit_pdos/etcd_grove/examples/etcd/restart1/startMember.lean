@@ -80,7 +80,7 @@ theorem startMember.wp_proof
       ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (by decide) (by decide) (etcdstart.utf8Keys_insert _ _ _ (by decide) etcdstart.utf8Keys_empty)
       (by decide) Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -, #Hdd⟩)
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -, #Hdd, #Hret⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -146,7 +146,7 @@ theorem startMember.wp_proofRestart
       Hdirok (by simp [etcdstart.dir1, dirOne]) (rafthttp.bootCfg_dirOne id _)
       ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ (by decide) (by decide) Hbuq Hdbo) $$ [Htok Hrr] as %s %err Hres
   · iframe; iframe #
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ', %E₀, %Hρ', Hmb, #Hdd⟩)
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, %ρ', %E₀, %Hρ', Hmb, #Hdd, #Hret⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_

@@ -1,13 +1,14 @@
 /-
-`fdatasync` (bbolt, internal): its spec (U0b of `notes/bbolt-proof-plan.md`, a frozen
-cross-unit contract). Proved by U4; used by U10 (`Tx.write`, `writeMeta`). Proof:
-`Proof/go_etcd_io/bbolt/fdatasync.lean` (a `sorry` until U4).
+`fdatasync` (bbolt, internal): its one spec (#88, coordinator-E 7449513246; until then eight, one per
+caller: U0b of `notes/bbolt-proof-plan.md` and its successors). Proof: `Proof/go_etcd_io/bbolt/fdatasync.lean`;
+its uses, lemmas over it: `Proof/go_etcd_io/bbolt/Inv/SyncUses.lean`.
 -/
 module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Inv.BFileCommit
 public import Proof.go_etcd_io.bbolt.Inv.BFilePoison
+public import Proof.go_etcd_io.bbolt.Inv.BFileSync
 public import Spec.fmt.ErrorOk
 
 @[expose] public section
@@ -30,75 +31,31 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-/-- `fdatasync(db)` (`syscall.Fdatasync` of the file's fd): in-process, nothing but the file's
-sync bookkeeping changes (durability is out of scope); an error is a `fmtErrorOk` one. -/
+/-- **`fdatasync(db)`, its one spec** (#88, coordinator-E 7449513246; `syscall.Fdatasync` of the
+file's fd): the writer's share of the file at the crash invariant's value `a` (`bWShare`: `osMeta 1`
+outside crash mode) and the ranges `R` of the file it holds (`bRanges`), under the crash-mode premises
+(`syncPrem`: the ranges cover every byte that may not be durable; the value's move from `a` to `a'`
+keeps durability and the client resource). On success the share at `a'` (the bytes durable), the
+ranges with the same values, the size and mappings kept, and, in crash mode or when `R` is one run
+covering every byte that may not be durable (`plainCov`), the `OsMeta` synced and the ranges durable;
+on an error, which witnesses `¬ FsNoErr` (so never in crash mode: `bWShare` holds `FsNoErr` there),
+nothing changed and the error is a `fmtErrorOk` one. Its uses inside bbolt are lemmas over it
+(`Proof/go_etcd_io/bbolt/Inv/SyncUses.lean`). -/
 abbrev fdatasync.spec : Prop :=
-  ∀ (db f : Loc) (fd : w64) (p : BFile) (i : Ino) (m : OsMeta) (dqf dq : DFrac),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗
-      db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd i) ∗
-      osMeta i (DFrac.own 1) m }}
-    (App (Val #(functions fdatasync [])) (Val #db))
-  {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
-      osFd fd dq (dbFd i) ∗
-      (∃ m' : OsMeta, osMeta i (DFrac.own 1) m' ∗ ⌜m'.size = m.size ∧ m'.maps = m.maps⌝) ∗
-      (⌜err = interface.nil⌝ ∨ ⌜err ≠ interface.nil⌝ ∗ fmtErrorOk err) }}
-
-/-- **`fdatasync(db)`, a commit's second sync in crash mode** (W1, `Tx.writeMeta`): the new meta
-page's bytes (its slot, `C'`'s current meta) the only ones written since the last sync
-(`bMetaCm`); it succeeds (crash mode records `FsNoErr`), the crash invariant's value idle at `C'`
-again. -/
-abbrev fdatasync.specC : Prop :=
-  ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (C' C : CommitSt) (m : OsMeta) (o : Nat)
-    (ys : List ByteG) (dqf dq : DFrac),
-  p.cs = some c → bNsOk p → o = 4096 * (C'.txid % 2) → ys.map Prod.fst = C'.slot C'.txid →
+  ∀ (db f : Loc) (fd : w64) (p : BFile) (a a' : BAbs) (m : OsMeta) (bs : List ByteG)
+    (R : List (Nat × List ByteG)) (dqf dq : DFrac),
+  bNsOk p → syncPrem (GF := GF) p a a' m bs R →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
       db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
-      bMetaCm p C' C [(o, 4096)] m ∗ bBytes p o (DFrac.own 1) ys }}
+      bWShare p a m bs ∗ bRanges p R }}
     (App (Val #(functions fdatasync [])) (Val #db))
   {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
-      osFd fd dq (dbFd p.ino) ∗ ⌜err = interface.nil⌝ ∗
-      ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p C' [] m' ∗ bBytes p o (DFrac.own 1) ys' ∗
-        ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }}
-
-/-- **`fdatasync(db)`, `Open`'s sync after it poisoned a meta slot, in crash mode** (T1b, bbolt
-`c7bf5a9`'s `poisonInvalidMeta`): the poisoned page's bytes (slot `pzSlot C`, the page `pg`) the only
-ones written since the last sync (`bMetaPz`); it succeeds (crash mode records `FsNoErr`), the crash
-invariant's value idle at `C.setSlot (pzSlot C) pg` (the same data and txid). -/
-abbrev fdatasync.specPz : Prop :=
-  ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (C : CommitSt) (pg : List w8) (m : OsMeta)
-    (o : Nat) (ys : List ByteG) (dqf dq : DFrac),
-  p.cs = some c → bNsOk p → o = 4096 * pzSlot C → ys.map Prod.fst = pg →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
-      db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
-      bMetaPz p C pg [(o, 4096)] m ∗ bBytes p o (DFrac.own 1) ys }}
-    (App (Val #(functions fdatasync [])) (Val #db))
-  {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
-      osFd fd dq (dbFd p.ino) ∗ ⌜err = interface.nil⌝ ∗
-      ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p (C.setSlot (pzSlot C) pg) [] m' ∗
-        bBytes p o (DFrac.own 1) ys' ∗
-        ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }}
-
-/-- **`fdatasync(db)` of what was written since the last sync** (W1, `Tx.write`): the ranges `L`
-written since the last sync lie, in crash mode, inside the slots `S` the caller holds (whole, inside
-the file); afterwards the ranges are synced (`L = []`) and, in crash mode, the crash sizes are the
-size alone (`lo = hi = size`, what `writeMeta`'s commit point needs); an error only if the file
-system can fail. -/
-abbrev fdatasync.specR : Prop :=
-  ∀ (db f : Loc) (fd : w64) (p : BFile) (C : CommitSt) (L : List (Nat × Nat)) (m : OsMeta)
-    (S : List Nat) (g : Nat → List w8) (dqf dq : DFrac),
-  bNsOk p →
-  (p.cs ≠ none → S.Nodup ∧ (∀ s ∈ S, (g s).length = 4096 ∧ 4096 * (s + 1) ≤ m.size) ∧
-    ∀ r ∈ L, ∀ k, r.1 ≤ k → k < r.1 + r.2 → k < m.size → k / 4096 ∈ S) →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
-      db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
-      bMeta p C L m ∗ [∗list] s ∈ S, osSlot p s (g s) }}
-    (App (Val #(functions fdatasync [])) (Val #db))
-  {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
-      osFd fd dq (dbFd p.ino) ∗ ([∗list] s ∈ S, osSlot p s (g s)) ∗
-      ((⌜err = interface.nil⌝ ∗ ∃ m' : OsMeta, bMeta p C [] m' ∗
-          ⌜m'.size = m.size ∧ m'.maps = m.maps ∧
-            (p.cs ≠ none → m'.lo = m'.size ∧ m'.hi = m'.size)⌝) ∨
-       (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bMeta p C L m)) }}
+      osFd fd dq (dbFd p.ino) ∗
+      ((⌜err = interface.nil⌝ ∗ ∃ (m' : OsMeta) (R' : List (Nat × List ByteG)),
+          bWShare p a' m' (bs.map (fun x => durB x.1)) ∗ bRanges p R' ∗
+          ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ RSame R R' ∧
+            (p.cs ≠ none ∨ plainCov R m → m' = m.synced ∧ R' = rDur R)⌝) ∨
+       (⌜err ≠ interface.nil ∧ ¬ FsNoErr⌝ ∗ fmtErrorOk err ∗ bWShare p a m bs ∗ bRanges p R)) }}
 
 end spec
 

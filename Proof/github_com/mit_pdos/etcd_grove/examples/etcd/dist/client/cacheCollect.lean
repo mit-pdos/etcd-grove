@@ -28,7 +28,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
 
 theorem cacheCollect.wp_proof : cacheCollect.spec (GF := GF) (hG := hG) := by
-  intro CS VS γk P wch γ rangeEnd upTo hW hpk hkeys
+  intro CS VS γk P pfx wch γ rangeEnd upTo hpk hkeys
   wp_start as ⟨#Hw, Hcons, #Hinv⟩
   (try wp_auto)
   wp_if_destruct
@@ -53,8 +53,8 @@ theorem cacheCollect.wp_proof : cacheCollect.spec (GF := GF) (hG := hG) := by
       (wv : go_etcd_io.etcd.client.v3.WatchResponse),
       "wresp" ∷ wresp_ptr ↦ wv ∗ "evs" ∷ evs_ptr ↦ sl ∗ "last" ∷ last_ptr ↦ lv ∗ "Hs" ∷ sl ↦* evs0 ∗
       "Hcap" ∷ ownSliceCap cev sl (DFrac.own 1) ∗
-      "Hcons" ∷ cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) rs ∗
+      "Hcons" ∷ cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) rs ∗
       "%Hc" ∷ ⌜(∀ r ∈ rs, r.canceled = false) ∧ evs0.length = (eventsOf rs).length ∧
         (evs0 ≠ [] → sint.Z lv = 1 + evs0.length) ∧
         ∀ (i : Nat) (e : cev), evs0[i]? = some e →
@@ -75,8 +75,8 @@ theorem cacheCollect.wp_proof : cacheCollect.spec (GF := GF) (hG := hG) := by
     iintro !> %i %e %h
     simp at h
   wp_for IH
-  wp_apply (wp_cacheWatch_receive (EM := client.etcdModelOfKV γk) wch γ (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-      (some (keyPredForRange ckPfx rangeEnd)) (W64 2) rs) $$ [Hcons] as %v %ok H
+  wp_apply (wp_cacheWatch_receive (EM := client.etcdModelOfKV γk) wch γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+      (some (keyPredForRange pfx rangeEnd)) (W64 2) rs) $$ [Hcons] as %v %ok H
   · iframe #; iframe
   cases ok
   · -- the channel closed
@@ -111,12 +111,12 @@ theorem cacheCollect.wp_proof : cacheCollect.spec (GF := GF) (hG := hG) := by
     rcases List.mem_append.mp hr' with h | h
     · exact Hc.1 r' h
     · simp at h; rw [h]; exact hcan
-  ihave #Hlog' : cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γk) ckPfx)
-      (some (keyPredForRange ckPfx rangeEnd)) (W64 2) (rs ++ [r]) $$ []
+  ihave #Hlog' : cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+      (some (keyPredForRange pfx rangeEnd)) (W64 2) (rs ++ [r]) $$ []
   · icases Hlog with (%h | #H)
     · simp at h
     · iexact H
-  imod log_ck γk P hW hpk rangeEnd hkeys (rs ++ [r]) hc' $$ Hinv Hlog' with #Hall
+  imod log_ck_src γk P pfx hpk rangeEnd hkeys (rs ++ [r]) hc' $$ Hinv Hlog' with #Hall
   ihave #Hevf : □ ∀ (j : Nat) (e : EvModel), ⌜r.events[j]? = some e⌝ -∗
       evFact γk P (2 + evs0.length + j) e $$ []
   · iintro !> %j %e %hj

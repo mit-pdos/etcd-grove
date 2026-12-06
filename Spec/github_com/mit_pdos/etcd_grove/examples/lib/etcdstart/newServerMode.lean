@@ -98,7 +98,10 @@ abbrev newServerMode.spec : Prop :=
           leaseTTLRowR s ps ∗
           -- (R2c-5) the data directory, the name's `.etcd`, with no dedicated WAL directory
           -- (`srvDataDir`, the slot's: `srvStop.dataDir`), which a stop request carries
-          srvDataDir s (memberDataDir name)) }}
+          srvDataDir s (memberDataDir name) ∗
+          -- (the `cmp` removal's Stage A) the configured retention (the slot's: `srvStop.retention`),
+          -- which a stop request's scope takes at 0
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ retention) }}
 
 /-- **`spec` with `bootstrap`'s contract borrowing a frame `R`** (2026-11-27, restartN's first boots): the
 member's `bootPremiseF R` in place of `bootPremise`, `R` in the precondition and given back in the post, on every
@@ -157,7 +160,10 @@ abbrev newServerMode.specF : Prop :=
           leaseTTLRowR s ps ∗
           -- (R2c-5) the data directory, the name's `.etcd`, with no dedicated WAL directory
           -- (`srvDataDir`, the slot's: `srvStop.dataDir`), which a stop request carries
-          srvDataDir s (memberDataDir name))) }}
+          srvDataDir s (memberDataDir name) ∗
+          -- (the `cmp` removal's Stage A) the configured retention (the slot's: `srvStop.retention`),
+          -- which a stop request's scope takes at 0
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ retention)) }}
 
 /-- **`specAt`** (F7 step 2): `spec` with the member's lessor at the caller's name `γl` (`NewServer.specGAt`'s): half
 of `γl`'s ghost map authority at `∅` and its slot in the pre, the member built with its lessor at `γl`
@@ -198,7 +204,10 @@ abbrev newServerMode.specAt : Prop :=
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ memberBuiltL s ρ E₀ lg γn id N false lm γl ∗
           leaseTTLRowR s ps ∗
-          srvDataDir s (memberDataDir name)) }}
+          srvDataDir s (memberDataDir name) ∗
+          -- (the `cmp` removal's Stage A) the configured retention (the slot's: `srvStop.retention`),
+          -- which a stop request's scope takes at 0
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ retention) }}
 
 
 /-- See the file header (`specRestart`). -/
@@ -235,7 +244,10 @@ abbrev newServerMode.specRestart : Prop :=
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ ∃ (ρ' : ReqNames) (E₀' : apply.AEnv GF),
           ⌜restartNames ρ ρ'⌝ ∗ memberBuiltR s ρ' E₀' lg γn id N false ∗
-          srvDataDir s (memberDataDir name)) }}
+          srvDataDir s (memberDataDir name) ∗
+          -- (the `cmp` removal's Stage A) the configured retention (the slot's: `srvStop.retention`),
+          -- which a stop request's scope takes at 0
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ retention) }}
 
 end spec
 

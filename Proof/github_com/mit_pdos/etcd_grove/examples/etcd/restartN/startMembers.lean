@@ -171,7 +171,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
         "i" ∷ i_ptr ↦ j ∗ "m" ∷ m_ptr ↦ mv ∗ "j" ∷ j_ptr ↦ jv ∗
         "Hssl" ∷ ssl ↦* (ss ++ List.replicate (sint.nat msl.len - ss.length) (zero_val Loc)) ∗
         "Hblt" ∷ ([∗list] s; x ∈ ss; xs.take (sint.nat j),
-          memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name')) ∗
+          memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) ∗
         "Hpre" ∷ ([∗list] x ∈ xs.drop (sint.nat j),
           bootPremiseF (peersFree (xs.map (·.1))) N ps bootLog ctxs dir token x.1.Name'
             (urlsN (xs.map (·.1)) x.1) x.2.id ∗
@@ -222,7 +222,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           ⟨rfl, rfl, Hdom, rfl⟩ (HaF xj hxj).1 (HaF xj hxj).2 hutf (HnL xj hxj) Hbuq Hdbo)
         $$ [Hfree Htok Hmb Hfr] as %s %err ⟨Hfree, Hr⟩
       · iframe; iframe #
-      icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, #Hdd⟩)
+      icases Hr with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, #Hdd, #Hret⟩)
       · cases err with
         | nil => exact absurd rfl Herr
         | ok ei => ?_
@@ -244,9 +244,9 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
       wp_apply (wp_store_slice_index ssl (sint.Z j) _ s) $$ [Hssl] as Hssl
       · iframe Hssl; ipureintro; rw [hlen']; constructor <;> word
       ihave Hblt := (BigSepL2.bigSepL2_snoc (Φ := fun _ (s : Loc) (x : GMember × MemberG GF) =>
-        iprop(memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name')))
+        iprop(memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0))
         (x := s) (y := xj)).2 $$ [Hblt Hmb]
-      · iframe Hblt Hmb Hdd
+      · iframe Hblt Hmb Hdd Hret
       wp_for_post
       iframe
       iexists j + W64 1, xj.1, j, ss ++ [s]
@@ -283,7 +283,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           "Hmsl2" ∷ msl2 ↦* (zs.map (·.2) ++ List.replicate (sint.nat msl.len - zs.length) (zero_val Loc)) ∗
           "Hups" ∷ ([∗list] z; x ∈ zs; xs.take (sint.nat j), memberStarted lg γn z x) ∗
           "Hblt" ∷ ([∗list] s; x ∈ ss.drop (sint.nat j); xs.drop (sint.nat j),
-            memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name')) ∗
+            memberBuilt s x.2.ρ x.2.E lg γn x.2.id N false ∗ srvDataDir s (memberDataDir x.1.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) ∗
           "Hown" ∷ ([∗list] x ∈ xs.drop (sint.nat j),
             http.httpAddrFree x.1.Peer' ∗ http.httpProtoAtG x.1.Peer' (raftProto (netRh γn))) ∗
           "Htok" ∷ threadTok ∗
@@ -335,7 +335,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
         -- the member's built server and peer address's rights
         isimp only [drop_cons_of_getElem? xs _ xj Hxj_lookup, drop_cons_of_getElem? ss _ s Hsj] at Hblt
         isimp only [drop_cons_of_getElem? xs _ xj Hxj_lookup] at Hown
-        icases BigSepL2.bigSepL2_cons.1 $$ Hblt with ⟨⟨Hmb, #Hdd⟩, Hblt⟩
+        icases BigSepL2.bigSepL2_cons.1 $$ Hblt with ⟨⟨Hmb, #Hdd, #Hret⟩, Hblt⟩
         icases BigSepL.bigSepL_cons.1 $$ Hown with ⟨⟨Ha, Ho⟩, Hown⟩
         obtain ⟨h1, h2, h3, h4, h5⟩ := Hx xj hxj
         have hown : (netRh γn).owner xj.1.Peer' = xj.2.id := by
@@ -375,7 +375,7 @@ theorem startMembers.wp_proof (wp_build : build.spec (GF := GF) (hG := hG))
           · iexact Hup
           isplitl [Hrec]
           · iexists γS; iexact Hrec
-          iexact Hdd
+          iframe Hdd Hret
         wp_for_post
         iframe
         iexists j + W64 1, xj.1, j, zs ++ [(s, mm)]

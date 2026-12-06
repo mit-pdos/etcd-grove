@@ -99,7 +99,8 @@ abbrev BuildServer.spec : Prop :=
   {{ (s : Loc) (err : GoInterface), RET (PairV #s #err);
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ memberBuilt s ρ E₀ lg γn id N false (m := lm) ∗
-          leaseTTLRowR s ps ∗ srvDataDir s (memberDataDir name)) }}
+          leaseTTLRowR s ps ∗ srvDataDir s (memberDataDir name) ∗
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) }}
 
 /-- **`spec` with `bootstrap`'s contract borrowing a frame `R`** (2026-11-27, restartN's first boots): the
 member's `bootPremiseF R` in place of `bootPremise`, `R` in the precondition and given back in the post, on every
@@ -150,7 +151,8 @@ abbrev BuildServer.specF : Prop :=
   {{ (s : Loc) (err : GoInterface), RET (PairV #s #err); R ∗ (
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ memberBuilt s ρ E₀ lg γn id N false (m := lm) ∗
-          leaseTTLRowR s ps ∗ srvDataDir s (memberDataDir name))) }}
+          leaseTTLRowR s ps ∗ srvDataDir s (memberDataDir name) ∗
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)) }}
 
 /-- See the file header (`specRestart`). -/
 abbrev BuildServer.specRestart : Prop :=
@@ -191,7 +193,8 @@ abbrev BuildServer.specRestart : Prop :=
   {{ (s : Loc) (err : GoInterface), RET (PairV #s #err);
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ ∃ (ρ' : ReqNames) (E₀' : apply.AEnv GF),
-          ⌜restartNames ρ ρ'⌝ ∗ memberBuiltR s ρ' E₀' lg γn id N false ∗ srvDataDir s (memberDataDir name)) }}
+          ⌜restartNames ρ ρ'⌝ ∗ memberBuiltR s ρ' E₀' lg γn id N false ∗ srvDataDir s (memberDataDir name) ∗
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) }}
 
 end spec
 

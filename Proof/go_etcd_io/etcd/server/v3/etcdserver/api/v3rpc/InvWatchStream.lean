@@ -558,6 +558,23 @@ theorem upAtW_of_upAt (γ : StreamNames) (i : Nat) (m : WatchReqM) :
     upAt (GF := GF) (Req := pbWatchRequest) γ i m ⊢ upAtW γ i m := by
   rw [upAtW_eq_upAt]
 
+/-- One position of the up queue holds one watch request (grpc's `upAt_agree`). -/
+theorem upAtW_agree (γ : StreamNames) (i : Nat) (m m' : WatchReqM) :
+    ⊢ upAtW (GF := GF) γ i m -∗ upAtW γ i m' -∗ ⌜m = m'⌝ := by
+  rw [upAtW_eq_upAt, upAtW_eq_upAt]
+  iintro H1 H2
+  iapply (upAt_agree (Req := pbWatchRequest) γ i m m')
+  isplitl [H1]
+  · iexact H1
+  · iexact H2
+
+/-- The client's sender token knows every watch request sent (grpc's `cliSendTok_upAt`). -/
+theorem cliSendTok_upAtW (γ : StreamNames) (L : List WatchReqM) (i : Nat) (m : WatchReqM) :
+    cliSendTok (GF := GF) (Req := pbWatchRequest) γ L ∗ upAtW γ i m ⊢
+      cliSendTok (Req := pbWatchRequest) γ L ∗ ⌜L[i]? = some m⌝ := by
+  rw [upAtW_eq_upAt]
+  exact cliSendTok_upAt (Req := pbWatchRequest) γ L i m
+
 /-! ## The stream specification -/
 
 /-- The watch responses `L` were sent down first (persistent; `downLb` at `pbWatchResponse`). -/
