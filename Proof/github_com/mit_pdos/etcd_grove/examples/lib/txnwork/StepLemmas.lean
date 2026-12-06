@@ -185,6 +185,20 @@ theorem setOf_nonempty (gs : List GCfg) : (∃ c, setOf gs c) ↔ gs ≠ [] := b
     | nil => exact absurd rfl h
     | cons g _ => exact ⟨absCfg g, g, List.mem_cons_self, CfgEquiv.refl _⟩
 
+/-- The table's entry for `io` (`linkvtxnS`'s `ioOk`) is its decoding. -/
+theorem decL_of_find (L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)))
+    (io : github_com.anishathalye.porcupine.OpV) (x : InM) (y : OutM)
+    (h : (L.find? fun e => decide (e.1 = io)).map Prod.snd = some (x, y)) :
+    decL L io = some (x, ansOf y) := by
+  unfold decL
+  revert h
+  cases L.find? (fun e => decide (e.1 = io)) with
+  | none => intro h; cases h
+  | some e =>
+    intro h
+    simp only [Option.map_some, Option.some.injEq] at h ⊢
+    rw [h]
+
 /-- **`Step`'s verdict and next state** on an operation the table decodes as `(x, ansOf y)`:
 the model's, from `closure`'s result `out` on `stepAllL gs x y`. -/
 theorem step_result (L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)))
