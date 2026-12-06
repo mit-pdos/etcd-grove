@@ -461,7 +461,7 @@ theorem read_fire (st : GName) (i : HIn) (Φ : HOut → IProp GF) (s : service.R
   iintro ⟨#Hlin, Hst⟩
   ihave HF := lin_linF (Gg := hG.goose_globalGS) (regR st) i Φ $$ Hlin
   unfold linF
-  simp only [regR]
+  simp only [regR, regR.vals]
   imod HF with ⟨%st', Hs, Hc⟩
   ihave %Hag := ghostVar_agree st _ _ _ _ $$ Hs Hst
   subst Hag
@@ -569,7 +569,7 @@ theorem clusterQ_linStep (γ : GNames) (g : KG) (fr : GName) :
   · -- pending: fire the update
     ihave HF := slotUpd_linF (GF := GF) g.st i Φ $$ Hupd
     unfold linF
-    simp only [regR]
+    simp only [regR, regR.vals]
     have hmask : (⊤ \ clusterE : CoPset) ⊆ ⊤ \ ↑service.frN := by unfold clusterE; solve_ndisj
     imod fupd_mask_subseteq (PROP := IProp GF) hmask with Hclose
     imod HF with ⟨%st, Hs, Hc2⟩

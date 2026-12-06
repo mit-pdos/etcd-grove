@@ -133,7 +133,7 @@ variable [bvi : go.BasicIntoValInj]
 
 /-- A value the codec meets as an output is a bounded `Out`. -/
 theorem outOk_outVal (g : GName) (x : GoInterface)
-    (h : RBase.outOk (regR (GF := GF) (Gg := hG.goose_globalGS) g) x) :
+    (h : RVals.outOk (regR.vals (GF := GF) (Gg := hG.goose_globalGS) g) x) :
     ∃ u f v, v.length ≤ outBound ∧ x = outVal u f v := by
   rcases h with ⟨o, rfl⟩ | ⟨_, rfl⟩
   · exact ⟨false, o.1.1, o.1.2, o.2, rfl⟩
