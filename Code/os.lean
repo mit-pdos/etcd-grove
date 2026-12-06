@@ -3627,7 +3627,7 @@ noncomputable def MkdirAll.impl [GooseExts] [GoGlobalContext] : val :=
     stuck on any other (as every path step). examples/osfs/semantics/model_os_removeall.go,
     meta_at_calls.go.
 
-    go: model.go:877:6 -/
+    go: model.go:888:6 -/
 noncomputable def RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -4530,7 +4530,7 @@ noncomputable def File.spliceToFile.impl [GooseExts] [GoGlobalContext] : val :=
     their kernel offsets, which poll.FD does not hold). Go reads the function from the package
     variable pollCopyFileRange, which only os's tests reassign.
 
-    go: model.go:1028:16 -/
+    go: model.go:1039:16 -/
 noncomputable def File.copyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "r"
@@ -5603,22 +5603,23 @@ noncomputable def modelOpenDirAtLoop.impl [GooseExts] [GoGlobalContext] : val :=
     	if recurseErr != nil { return recurseErr }
     	return &PathError{"unlinkat", base, unlinkError}
 
-    The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. The reads of a pass are
-    all of the directory (DirReadNext until the end, EINTR retried; an error is
-    &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose
-    names are then removed. Go's pass reads a chunk of up to 1024 names, removes them, closes and
-    reopens the directory, so under a concurrent creation a later pass reads new entries mixed with
-    old ones not yet removed (measured; notes/wal-fsext-models-review.md, finding 3). The model still
-    has each such run, for a reason that is load-bearing: the extension's Unlinkat and Rmdirat may
-    fail with any errno and no effect, ENOENT included, and ENOENT is success here (IsNotExist, no
-    error recorded). So the model's first pass may read every name and remove only Go's first chunk,
-    and each later pass reads what Go's next one reads and does the same. A tightening of the
-    extension's failure branches (ENOENT only when there is no entry) would make this model unsound.
-    Whether another pass follows is a choice: Go makes one more exactly when a chunk was full, which
-    depends on the directory's size and on entries added meanwhile. Errnos: ENOENT 2, ENOTDIR 20,
+    The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. A pass opens the
+    directory and reads it in chunks through that fd, as Go's: each chunk is any prefix of what is
+    left to read (DirReadNext, EINTR retried, until the directory's end or until gomodel.Choose()
+    ends the chunk early, as Go's Readdirnames(1024) stops at 1024 names; an error is
+    &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), and its names
+    are removed before the next chunk is read. After a chunk, another one is read through the same fd
+    or not, a choice (Go reads another exactly when all of a full chunk's removals failed; the model
+    allows it after any chunk but one that reached the directory's end, after which a read is stuck),
+    then the fd is closed, and another pass follows or not, a choice (Go makes one more exactly when
+    the last chunk was full, which depends on the directory's size and on entries added meanwhile). So a name created by
+    another thread during a pass may be read, and removed, by a later pass before an old name that a
+    later chunk reads (measured on C: meta_at_calls.go, TestAtRemoveAllChunks; 2026-12-06, #88, review
+    notes/axiom-review/fs-r2-pathfits.md, F1: until then a pass read the whole directory, and covered
+    Go's chunks only through the steps' failures with no effect). Errnos: ENOENT 2, ENOTDIR 20,
     EISDIR 21, EPERM 1, EACCES 13.
 
-    go: model.go:781:6 -/
+    go: model.go:782:6 -/
 noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "parentFd"
   (Lam "parent"
@@ -5693,6 +5694,20 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (Let "end" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Choose []))) (Val #())) (Val #())))
+  (App (Val doBreak) (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (App (App (Val (GoInstruction (FuncResolve fsDirClose []))) (Val #())) (Var "$a0")))))))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue []))
   (Let "names" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5704,14 +5719,10 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Choose []))) (Val #())) (Val #())))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "end")) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Choose []))) (Val #())) (Val #()))))
   (App (Val doBreak) (Val #()))
   (App (Val doExecute)
   (Val #())))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
-  (App (App (Val (GoInstruction (FuncResolve fsDirClose []))) (Val #())) (Var "$a0")))))))
   (Let "$r0" (Val #(W64 0))
   (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5775,6 +5786,7 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
   (App (App (Val (GoInstruction (FuncResolve fsDirReadNext []))) (Val #())) (Var "$a0")))
   (Let "$ret0" (Fst (Fst (Var "__p")))
@@ -5799,7 +5811,11 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "names") (Var "$r0")))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "done")) (Val #(W64 1)))))
-  (App (Val doBreak) (Val #()))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doBreak) (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "end") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "x")) (Val #(W64 0))))))
@@ -5820,10 +5836,18 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "done") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "nm") (Var "$r0")))))))))))))))))
+  (If (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Choose []))) (Val #())) (Val #()))
+  (App (Val doBreak) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (Lam BAnon
   (Val #())))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "names") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "end") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "oe")) (Val #(W64 0))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5907,7 +5931,7 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
     modelled: a closed file, an unknown offset, offsets reaching modelOffMax.
     examples/osfs/semantics/model_os_copy_file_range.go.
 
-    go: model.go:932:6 -/
+    go: model.go:943:6 -/
 noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"
@@ -6054,7 +6078,7 @@ noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : v
 /-- modelHandleCopyFileRangeErr is internal/poll's handleCopyFileRangeErr (copy_file_range_linux.go),
     copied verbatim: os cannot call poll's unexported function.
 
-    go: model.go:964:6 -/
+    go: model.go:975:6 -/
 noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Lam "copied"
@@ -6137,7 +6161,7 @@ noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext]
     copyFileRange's writeLock/readLock (fdMutex, failing only on a closed file) are not modelled (as
     Read/Write do not lock either); one round is modelCopyFileRangeRound, EINTR retried.
 
-    go: model.go:996:6 -/
+    go: model.go:1007:6 -/
 noncomputable def modelPollCopyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"

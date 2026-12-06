@@ -14,7 +14,10 @@ package semantics
 // no entries), with the outcomes of unlink, rmdir and open of a directory: a
 // file's name removed, an empty directory removed, a fresh fd of the
 // directory b names; any case may fail with any nonzero errno, with or
-// without the effect (an openat without it). Success, and any effect, only
+// without the effect (an openat without it; an openat's failure, ENOENT
+// included, says nothing of b, unlike open's, whose ENOENT means no entry:
+// a superset of Linux's, where openat's ENOENT is also only for no entry or
+// a removed directory). Success, and any effect, only
 // when the name fits (PathFits of a name: at most 255 bytes, NAME_MAX);
 // nothing about the length of any path to the directory, which may be 4096
 // bytes or more. b must be a name (NameOk: no '/', not empty, not . or ..):
@@ -23,12 +26,24 @@ package semantics
 //
 // os.RemoveAll's model (models/os/model.go, modelRemoveAllFrom) is Go's
 // removeAllFrom over these: it removes entries whose full path does not fit,
-// as Go's does (meta_path_too_long.go, "RemoveAll").
+// as Go's does (meta_path_too_long.go, "RemoveAll"). Each pass reads the
+// directory through its fd in chunks, each any prefix of what is left
+// (gomodel.Choose() ends one early, as Go's Readdirnames(1024) stops at 1024
+// names), removing a chunk's names before reading the next, then closes it:
+// so a name another thread creates during a pass may be removed, by a later
+// pass, before an old name a later chunk reads, as in Go (2026-12-06, F1 of
+// notes/axiom-review/fs-r2-pathfits.md: a pass used to read the whole
+// directory, which covered Go's chunks only through the steps' failures with
+// no effect, and NoIoErr excludes those on covered directories).
 //
 // NoIoErr (assumption_no_io_err.go): IoCovers covers these calls on an fd of a
 // covered directory (by inode) and a name that fits; PathErrno gives an
 // unlinkat without AT_REMOVEDIR of a directory EISDIR, and one with it of a
-// non-empty directory ENOTEMPTY.
+// non-empty directory ENOTEMPTY. A covered openat of a directory succeeds
+// only because the environment grants read on every directory of the roots'
+// trees (Impl.lean's "Environment", since 2026-12-06: F2 of
+// fs-r2-pathfits.md; TestNoIoErrPermDirRead: a 0o300 directory makes
+// RemoveAll fail with EACCES as nobody).
 //
 // Lean: GooseLang/Ext/Fs/Impl.lean: IsFsStep's "Unlinkat", "Rmdirat",
 // "Openat" (PathFits b on the success disjunct; NameOk b; the fd in
@@ -58,6 +73,10 @@ package semantics
 // replays the model's RemoveAll (its calls, in its order, through the stubs'
 // system calls) on a directory holding a file at a 4116-byte path: it returns
 // nil and removes it, as Go's RemoveAll does (TestPathTooLongRemoveAll).
+// TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files, with
+// another thread creating x as soon as f0 is gone, removes x while old names
+// are still there in some trials (those where f0 was in the first 1024-name
+// chunk): the run the chunked passes allow.
 // Documented: do_unlinkat and do_rmdir (fs/namei.c) look the last component up
 // in the directory of the fd (filename_parentat from the fd, LOOKUP_PARENT,
 // no further walk), after getname's PATH_MAX check of the string passed,

@@ -3,9 +3,10 @@
 package semantics
 
 // Measurements behind meta_at_calls.go, on configuration C (env_config.go): run-models-on-c.sh
-// runs them with the other models' tests (`-run 'TestAtCalls|TestAtRemoveAllModel'`).
+// runs them with the other models' tests (`-run 'TestAtCalls|TestAtRemoveAllModel|TestAtRemoveAllChunks'`).
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -174,7 +175,8 @@ func TestAtCalls(t *testing.T) {
 
 // atRemoveAllFrom is the model's modelRemoveAllFrom (models/os/model.go), its calls in its order
 // through the stubs' system calls (fsUnlinkat, fsOpenDirAt, fsDirReadNext's getdents, fsRmdirat),
-// one pass: the errno it ends with, 0 for nil.
+// in its run of one pass whose one chunk reads the directory to its end: the errno it ends with, 0
+// for nil.
 func atRemoveAllFrom(t *testing.T, parentFd int, base string) syscall.Errno {
 	errno := func(err error) syscall.Errno {
 		if err == nil {
@@ -249,4 +251,109 @@ func TestAtRemoveAllModel(t *testing.T) {
 	}
 	t.Logf("the model's RemoveAll of %s (a file at %d bytes below it) returned nil and removed it",
 		top[len(dir):], len(deep)+251)
+}
+
+// TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files reads it in chunks of 1024
+// names (Readdirnames(1024)), removes each chunk's names and closes and reopens the directory before
+// the next chunk. Another thread creates x as soon as f0 is gone. In the trials where f0 was in the
+// first chunk, the second pass reads x among the old names left, in hash order, and removes x
+// before at least one old name: the run the model allows since its passes read any prefix of the
+// directory (models/os/model.go, modelRemoveAllFrom; notes/axiom-review/fs-r2-pathfits.md, F1),
+// and which it excluded under NoIoErr when a pass read the whole directory. The test counts the
+// trials of each outcome and requires at least one of that run.
+func TestAtRemoveAllChunks(t *testing.T) {
+	dir, err := filepath.Abs(extDir(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const n, trials = 2000, 40
+	var before, after, xLeft, late int
+	for tr := 0; tr < trials; tr++ {
+		d := fmt.Sprintf("%s/t%d", dir, tr)
+		if err := os.Mkdir(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for i := 0; i < n; i++ {
+			f, err := os.OpenFile(fmt.Sprintf("%s/f%d", d, i), os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.Close()
+		}
+		done := make(chan error, 1)
+		go func() { done <- os.RemoveAll(d) }()
+		for { // wait for f0 to go
+			_, err := os.Lstat(d + "/f0")
+			if err == nil {
+				continue
+			}
+			if !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			break
+		}
+		if err := os.WriteFile(d+"/x", nil, 0o600); err != nil {
+			if !os.IsNotExist(err) {
+				t.Fatal(err)
+			}
+			late++ // d already gone
+			<-done
+			continue
+		}
+		var rerr error
+		ended := false
+		for { // wait for x to go, or RemoveAll to end with it there
+			_, err := os.Lstat(d + "/x")
+			if os.IsNotExist(err) {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case rerr = <-done:
+				ended = true
+			default:
+			}
+			if ended {
+				break
+			}
+		}
+		if ended {
+			if _, err := os.Lstat(d + "/x"); err == nil {
+				xLeft++ // x created after the last pass's read: rmdir failed, x left
+				t.Logf("trial %d: x created after the last read; RemoveAll: %v", tr, rerr)
+				if err := os.RemoveAll(d); err != nil {
+					t.Fatal(err)
+				}
+				continue
+			}
+		}
+		left := 0 // old names there now, with x gone: removed after x
+		for i := 0; i < n; i++ {
+			if _, err := os.Lstat(fmt.Sprintf("%s/f%d", d, i)); err == nil {
+				left++
+			}
+		}
+		if !ended {
+			rerr = <-done
+		}
+		if rerr != nil {
+			t.Fatalf("trial %d: RemoveAll: %v", tr, rerr)
+		}
+		if _, err := os.Lstat(d); !os.IsNotExist(err) {
+			t.Fatalf("trial %d: d still there: %v", tr, err)
+		}
+		if left > 0 {
+			before++
+			t.Logf("trial %d: x removed while %d old names were still there; RemoveAll nil", tr, left)
+		} else {
+			after++
+		}
+	}
+	t.Logf("%d trials of %d files: x removed before an old name %d, after every old name %d, left (x created after the last read) %d, d gone before x %d",
+		trials, n, before, after, xLeft, late)
+	if before == 0 {
+		t.Fatal("no trial removed x before an old name")
+	}
 }

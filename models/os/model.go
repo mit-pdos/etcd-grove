@@ -764,19 +764,20 @@ func modelOpenDirAtLoop(fd int, name string) (int, uintptr) {
 //	if recurseErr != nil { return recurseErr }
 //	return &PathError{"unlinkat", base, unlinkError}
 //
-// The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. The reads of a pass are
-// all of the directory (DirReadNext until the end, EINTR retried; an error is
-// &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose
-// names are then removed. Go's pass reads a chunk of up to 1024 names, removes them, closes and
-// reopens the directory, so under a concurrent creation a later pass reads new entries mixed with
-// old ones not yet removed (measured; notes/wal-fsext-models-review.md, finding 3). The model still
-// has each such run, for a reason that is load-bearing: the extension's Unlinkat and Rmdirat may
-// fail with any errno and no effect, ENOENT included, and ENOENT is success here (IsNotExist, no
-// error recorded). So the model's first pass may read every name and remove only Go's first chunk,
-// and each later pass reads what Go's next one reads and does the same. A tightening of the
-// extension's failure branches (ENOENT only when there is no entry) would make this model unsound.
-// Whether another pass follows is a choice: Go makes one more exactly when a chunk was full, which
-// depends on the directory's size and on entries added meanwhile. Errnos: ENOENT 2, ENOTDIR 20,
+// The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. A pass opens the
+// directory and reads it in chunks through that fd, as Go's: each chunk is any prefix of what is
+// left to read (DirReadNext, EINTR retried, until the directory's end or until gomodel.Choose()
+// ends the chunk early, as Go's Readdirnames(1024) stops at 1024 names; an error is
+// &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), and its names
+// are removed before the next chunk is read. After a chunk, another one is read through the same fd
+// or not, a choice (Go reads another exactly when all of a full chunk's removals failed; the model
+// allows it after any chunk but one that reached the directory's end, after which a read is stuck),
+// then the fd is closed, and another pass follows or not, a choice (Go makes one more exactly when
+// the last chunk was full, which depends on the directory's size and on entries added meanwhile). So a name created by
+// another thread during a pass may be read, and removed, by a later pass before an old name that a
+// later chunk reads (measured on C: meta_at_calls.go, TestAtRemoveAllChunks; 2026-12-06, #88, review
+// notes/axiom-review/fs-r2-pathfits.md, F1: until then a pass read the whole directory, and covered
+// Go's chunks only through the steps' failures with no effect). Errnos: ENOENT 2, ENOTDIR 20,
 // EISDIR 21, EPERM 1, EACCES 13.
 func modelRemoveAllFrom(parentFd int, parent, base string) *PathError {
 	p := parent + "/" + base
@@ -800,40 +801,50 @@ func modelRemoveAllFrom(parentFd int, parent, base string) *PathError {
 			rerr = modelPathErrorPtr("openfdat", base, modelErrno(oe))
 			break
 		}
-		names := []string{}
-		var re uintptr
-		for {
-			nm, done, x := fsDirReadNext(fd)
-			if x == 4 { // EINTR
-				continue
+		end := false
+		for { // the chunks read through fd
+			names := []string{}
+			var re uintptr
+			for {
+				if gomodel.Choose() { // the chunk ends here (Go: 1024 names read)
+					break
+				}
+				nm, done, x := fsDirReadNext(fd)
+				if x == 4 { // EINTR
+					continue
+				}
+				if x != 0 {
+					re = x
+					break
+				}
+				if done == 1 {
+					end = true
+					break
+				}
+				names = append(names, nm)
 			}
-			if x != 0 {
-				re = x
+			if re != 0 {
+				fsDirClose(fd)
+				if re == 2 {
+					return nil
+				}
+				return modelPathErrorPtr("readdirnames", base,
+					modelPathError("readdirent", base, modelErrno(re)))
+			}
+			n := len(names)
+			for k := 0; k < n; k++ {
+				pe := modelRemoveAllFrom(fd, p, names[k])
+				modelPrefixPath(pe, base)
+				if rerr == nil {
+					rerr = pe
+				}
+			}
+			if end || !gomodel.Choose() { // another chunk through fd, or not
 				break
-			}
-			if done == 1 {
-				break
-			}
-			names = append(names, nm)
-		}
-		if re != 0 {
-			fsDirClose(fd)
-			if re == 2 {
-				return nil
-			}
-			return modelPathErrorPtr("readdirnames", base,
-				modelPathError("readdirent", base, modelErrno(re)))
-		}
-		n := len(names)
-		for k := 0; k < n; k++ {
-			pe := modelRemoveAllFrom(fd, p, names[k])
-			modelPrefixPath(pe, base)
-			if rerr == nil {
-				rerr = pe
 			}
 		}
 		fsDirClose(fd)
-		if !gomodel.Choose() { // another pass, or not (Go: false, one pass)
+		if !gomodel.Choose() { // another pass, or not (Go: one more exactly when the last chunk was full)
 			break
 		}
 	}

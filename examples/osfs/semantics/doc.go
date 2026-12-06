@@ -92,9 +92,12 @@
 //	meta_open_excl.go             O_CREAT|O_EXCL: create or fail     O_EXCL, OpenExclOk, Open (pending review)
 //	                              with no effect, atomically
 //	meta_at_calls.go              unlinkat/openat under a dir fd:    Unlinkat, Rmdirat, Openat, CallBegin,
-//	                              only the name's length checked     NoIoErr's IoCovers, PathErrno
-//	                              (2026-12-06, #88 (a); measured;    (pending review)
-//	                              pending review)
+//	                              only the name's length checked     NoIoErr's IoCovers, PathErrno,
+//	                              (2026-12-06, #88 (a); measured;    os.modelRemoveAllFrom's chunks
+//	                              pending review); RemoveAll's       (pending review)
+//	                              passes read in chunks, a name
+//	                              created meanwhile removed before
+//	                              an old one (measured)
 //	meta_perm_owner.go            modes denying the owner: a create  os.modelCreatePerm, syscall.Mkdir's mode
 //	                              without owner rw, a mkdir without  check, os.CreatePermOk (stuck; measured as
 //	                              owner rwx, are stuck (#88)         nobody 2026-12-06; pending review)
