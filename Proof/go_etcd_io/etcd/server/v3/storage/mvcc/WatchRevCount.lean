@@ -10,14 +10,15 @@
   events. A revision's events are at most its changes (`evsOfRevM_length_le`), and they are all the log's events
   at their revision (`logEvents_revCount_le`, the log shorter than `2^63`, so revisions do not wrap).
 
-`api.watchBatchMax` and `api.evRevs` are the plan's proposed API vocabulary (§3 (e1), for `ApiState.lean`, spec
-text awaiting approval), defined here under the names they would have there, so that they move without renaming.
+`api.watchBatchMax` and `api.evRevs` are the API's vocabulary (`ApiState.lean`, the (e1) text approved by
+coordinator-E, #81 7462907276); `api.mem_evRevs` is here.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogRevs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.LogIn
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.SyncModel
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.ApiState
 
 @[expose] public section
 
@@ -30,12 +31,6 @@ namespace EtcdGrove
 namespace mvcc
 
 namespace api
-
-/-- `watchBatchMaxRevs` (`watcher_group.go:28`): the most revisions one watch response's events span. -/
-@[word_unfold] def watchBatchMax : Nat := 1000
-
-/-- The distinct revisions of events. -/
-def evRevs (evs : List EvM) : List w64 := (evs.map fun ev => ev.kv.modRev).eraseDups
 
 theorem mem_evRevs (evs : List EvM) (ev : EvM) (h : ev ∈ evs) : ev.kv.modRev ∈ evRevs evs := by
   unfold evRevs
