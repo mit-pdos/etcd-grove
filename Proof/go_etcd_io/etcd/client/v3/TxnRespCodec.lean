@@ -19,6 +19,9 @@ facts of the content (`txnRespOkM`, recursive), in the encodings' `ok` and in th
 a frozen header and frozen `ResponseOp` elements is an owned `TxnResponse`, as `rangeRespOwnC_intro`), nor
 for `respOpOwnC`; the handler's literal cannot reach the restated `send` through the instance's exported
 laws. An ask for #37: `txnRespOwnC_intro`, `respOpOwnC_intro` (one per member), and `respOpOwnC`'s freeze law.
+(#81 S6R, 2026-12-05: the registered model's `send` is now `InvKVConn.lean`'s `txnRespSend`, this file's frozen
+message with `roC` unfolded; the server's handler reaches it without an intro law, from the txn package's runtime
+cells `txn.txnRespRt` (R-W D6', D12kv): `client/v3/Results.lean`'s `txnRespSend_of_server`.)
 -/
 module
 

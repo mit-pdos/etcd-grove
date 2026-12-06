@@ -16,6 +16,11 @@ its instance (`etcdserverpb/PbRangeResponse.lean`), with the bridge `CodecAtE`, 
   (`EtcdPb.rangeRespKvsOwn`), at a content whose model is `m`, with a header. No freeze law is used. Both give
   the old pair (`rangeRespRecvU_recv`; until 2026-12-05 the restated `recvOwn` was the instance's `ownC`, whose
   slice is at some fraction only, and the old pair followed but for that fraction).
+
+(#81 S6R, 2026-12-05, ledger of that date) The registered models' `send` is now this file's frozen message (`rangeRespSend` in
+`InvKVConn.lean`: the same text as `…U`'s with `roC` unfolded; the `…ToM` maps moved there); their `recv` stays the
+field-wise form, which `…_msg` gives. The handlers reach the registered `send` from the server's runtime cells
+(`client/v3/ReplySend.lean`).
 -/
 module
 

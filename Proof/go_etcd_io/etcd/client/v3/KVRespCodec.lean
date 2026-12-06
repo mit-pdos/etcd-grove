@@ -14,6 +14,11 @@ the decoded (owned) message by the instance's freeze law (#37's, a hypothesis). 
 `xMsgU_of_lit`: the handler's struct literal with frozen sub-messages is an owned message by the instance's
 intro law, frozen by the freeze law. `xMsgU_msg`: the new message gives the old one (the consumers keep
 their proofs). `blank`, `own`, `wireLen` (the default `grpcMsgMax`) stay the old models'.
+
+(#81 S6R, 2026-12-05, ledger of that date) The registered models' `send` is now this file's frozen message (`putRespSend`, `delRespSend`, `compactRespSend` in
+`InvKVConn.lean`: the same text as `…U`'s with `roC` unfolded; the `…ToM` maps moved there); their `recv` stays the
+field-wise form, which `…_msg` gives. The handlers reach the registered `send` from the server's runtime cells
+(`client/v3/ReplySend.lean`).
 -/
 module
 
