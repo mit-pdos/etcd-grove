@@ -77,6 +77,7 @@ public import Proof.context.BgCancel
 public import GeneratedProof.net.http
 public import Proof.net.http.Base
 public import Proof.errors.NewVar
+public import Proof.bytes.Reader
 public import Proof.errors.ErrStr
 public import Perennial.Proof.io.Reader
 public import GeneratedProof.net.url
@@ -824,13 +825,18 @@ def bufferHas (l : Loc) (bs : List w8) : IProp GF :=
     ⌜0 ≤ sint.Z b.off' ∧ sint.nat b.off' ≤ all.length ∧ bs = all.drop (sint.nat b.off')⌝)
 
 /-- **A reader holding exactly `bs`** (exclusive): what `NewRequest` takes as a fixed body, `nil`
-for an empty body or a `*bytes.Buffer` holding `bs` (`bufferHas`, what `bytes.NewBuffer(bs)`
-returns). (stdlib2, 2026-11-21: defined; until then opaque, with the axioms `NewBuffer_ok` and
-`readerHas_nil` producing it, now theorems.) -/
+for an empty body, a `*bytes.Buffer` holding `bs` (`bufferHas`, what `bytes.NewBuffer(bs)`
+returns), or (T5(b), 2026-12-05, ledger, coordinator-E #89 7441270222) a `*bytes.Reader` reading `bs`
+(`bytes.readerAt`, what `bytes.NewReader(bs)` returns): Go's `NewRequest` gives both the same fixed-body
+treatment (go1.27.3 `net/http/request.go`: `ContentLength` the unread length, `GetBody` a snapshot reader;
+`notes/axiom-review/bytes-newreader.md`). (stdlib2, 2026-11-21: defined; until then opaque, with the
+axioms `NewBuffer_ok` and `readerHas_nil` producing it, now theorems.) -/
 def readerHas (rd : GoInterface) (bs : List w8) : IProp GF :=
   iprop(⌜rd = GoInterface.nil ∧ bs = []⌝ ∨
-    ∃ l : Loc, ⌜rd = interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #l⌝ ∗
-      bufferHas l bs)
+    (∃ l : Loc, ⌜rd = interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #l⌝ ∗
+      bufferHas l bs) ∨
+    ∃ l : Loc, ⌜rd = interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Reader.ty) #l⌝ ∗
+      bytes.readerAt l bs)
 
 /-- **A stream's prefixes** (D42): `Pre` holds of `[]` and of every prefix of what it holds of. -/
 def prefixClosed (Pre : List w8 → Prop) : Prop := Pre [] ∧ ∀ a b, Pre (a ++ b) → Pre a

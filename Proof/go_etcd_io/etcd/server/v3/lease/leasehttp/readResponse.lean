@@ -152,7 +152,7 @@ theorem leasehttp.readResponse.wp_proof
       · ipureintro; rfl
       iintro %asl ⟨Hasl, -⟩
       wp_apply hErrorf _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide) $$ [Hasl]
-        as %x ⟨-, %msg, #Hc, -, #HM⟩
+        as %x ⟨-, %msg, #Hc, %Hpfx, #HM⟩
       · iframe
         fmt_args_intro; simp only [fmt.argOkAt]
         isplitr
@@ -165,7 +165,7 @@ theorem leasehttp.readResponse.wp_proof
       iright; iright
       iexists x, msg
       iframe Hc HM
-      ipureintro; rfl
+      ipureintro; exact ⟨rfl, Hpfx⟩
     · -- within the limit: the body closed, the bytes the whole response
       wp_apply hGC resp st (GoInterface.ok ri) Hd $$ [Hrr]
       · iframe Hat0

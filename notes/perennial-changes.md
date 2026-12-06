@@ -5612,3 +5612,12 @@ under that later until the give-back; `giveBackL` takes `R`. Worked around local
 (`isThreadPoolL N l γ R ∗ ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l`, `giveBackL`'s proof: the invariant keeps its
 copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
 `giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
+
+## `bytes.Reader`'s functions translated (`NewReader`, `Len`, `Read`) (2026-12-05, T5(b) of `notes/ttlhttp-plan.md`)
+
+**Needed by** `leasehttp.TimeToLiveHTTP` and `RenewHTTP`: each sends `http.NewRequest(POST, url, bytes.NewReader(lreq))`.
+- Perennial translates `bytes.Reader`'s type (fields `s`, `i`, `prevRune`), but `NewReader` is names-only (`Perennial/Code/bytes.lean:306`, no body).
+- Worked around locally by the trust-boundary axiom `bytes.NewReader.wp_proof` (`Spec/bytes/NewReader.lean`, `Proof/bytes/NewReader.lean`; post `bytes.readerAt l bs`, `Proof/bytes/Reader.lean`).
+- Review: `notes/axiom-review/bytes-newreader.md`. Coordinator-E, #89 7441270222.
+
+**The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.

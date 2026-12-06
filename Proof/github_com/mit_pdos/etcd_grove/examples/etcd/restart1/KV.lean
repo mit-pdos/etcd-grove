@@ -173,7 +173,7 @@ theorem srvRangeOk_r1 (s kvs : List EtcdKv) (more : Bool)
   have hpre : txn.srvPre r1RangeOp s = s.filter inR1 := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, hr]
     apply List.filter_congr
     intro v _

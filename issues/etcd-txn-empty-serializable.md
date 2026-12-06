@@ -47,7 +47,7 @@ so it is true for a txn with no operations.
 
 ## Proof
 
-yes: it makes the property a top-level adequacy test over this code checks false for a workload such a test may use, and no fix is in the goosed fork yet; the proof sidesteps it: the server's model has the same rule, so a compare-only txn's reply carries no linearization
+yes: the proof needed the fork fix 35bf587b6 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05): `IsTxnSerializable` is false for a txn without operations. No upstream fix exists. Before the fix, the proof sidestepped the bug: the server's model has the same rule, so a compare-only txn's reply carries no linearization
 point, and the linearizability result of `examples/etcd/txnlin` takes the premise that the workload
 sends none (`GenIn`, `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/Calls.lean`).
 
@@ -55,6 +55,8 @@ sends none (`GenIn`, `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/txnlin/
 
 **Branch**: `fix/etcd-txn-empty-serializable` in `~/etcd-fixes/etcd-txn-empty-serializable` (upamanyus/etcd, not pushed): bf3c1135b test, e3010762c fix
 **Base**: etcd-io/etcd@7ff040cb84c9944d0c38a9f0dc9f12ed9c58223b
+
+**In the goosed fork**: 35bf587b6 (`goose-lean-kvfixes/2026-12-05`, on d60ae0595, 2026-12-05; approved by the user, #84 7445988085), the same change as e3010762c: false when both branches are empty. A txn with one empty branch and serializable gets in the other is still served locally, as the client asked for those gets.
 
 **PR draft**:
 
