@@ -1760,7 +1760,7 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
   unfold cmtNames; infer_instance
 
 /-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or that the crash record's file
-`i0` is the database's inode (`boltIno`), so `Close` hands bbolt's `DB.Close.specC` the record at the inode it
+`i0` is the database's inode (`boltIno`), so `Close` hands bbolt's `DB.Close.spec` at `inv` the record at the inode it
 holds. -/
 def tagIno (γd : DBNames) : Option Fs.Ino → IProp GF
   | none => iprop(True)
@@ -1943,7 +1943,7 @@ half, lent by `_take` for a commit and given back by `_putStep`/`_putSame`, and 
 `dbCrash`), with the client's payload `KB Dl Dc` beside it (T10's `kbStep.law`/`kbSync.law` move it). The
 record stays in the backend's own commit invariant, so the commits remain backend-internal and the apply path's
 specs are instances. A stopping commit keeps the record there (`bStopped` beside it): `Close` (bbolt's W5
-`DB.Close.specC`) reaches it in the invariant.
+`DB.Close.spec` at `inv`) reaches it in the invariant.
 
 `isBackend` is `isBackendX` (the backend's text, its last conjunct the commit invariant) at today's (plain)
 `cmtInv`; `isBackend … md` is `isBackendX` at the mode's (`cmtInvM`: `cmtInv` or `cmtInvKc`), the mode defaulting

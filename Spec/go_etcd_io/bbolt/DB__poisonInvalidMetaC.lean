@@ -36,7 +36,7 @@ the last sync and the size not moved since. It succeeds (crash mode records `FsN
 meta slots validate and nothing is written (still idle at `C`), or the slot `pzSlot C` (not the
 current meta's) does not, and its poisoned page `pg` (`PzPg`) is written whole: the crash invariant
 in its `poison` phase (`bMetaPz`), the page's bytes beside the rest of the file's, ready for
-`Open`'s `fdatasync` (`fdatasync.specPz`). -/
+`Open`'s `fdatasync` (`fdatasync.wp_Pz`). -/
 abbrev DB.poisonInvalidMeta.spec_ownC : Prop :=
   ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (C : CommitSt) (m : OsMeta) (xs : List ByteG),
   p.cs = some c → bNsOk p → FsNoErr →

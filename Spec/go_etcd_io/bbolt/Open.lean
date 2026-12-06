@@ -58,7 +58,7 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   data `boltState γ 1 D`, the closer token `boltCloser γ` (`DB.Close` consumes it) and, when `sy`,
   `boltSyncs γ` (`Open` stores both fields from the options, never written again). On an error the file
   is lost to the caller (`init` may have written part of it).
-- **`inv qo r Q`** (crash mode, W6, the dual of `DB.Close.specC`): the file lives in the caller's own
+- **`inv qo r Q`** (crash mode, W6, the dual of `DB.Close.spec` at `inv`): the file lives in the caller's own
   invariant, so that a crash finds it, and `Open` reaches it through the caller's atomic update (mask
   `boltAuMaskC N`, as `Tx.Commit`'s, less OsFs's namespaces): the invariant's share `r` of the claim on `b`
   and the file as a crash leaves it (`openFileC`: at a file `i`, `fileHoldsMDurCI i D`, a settled database
