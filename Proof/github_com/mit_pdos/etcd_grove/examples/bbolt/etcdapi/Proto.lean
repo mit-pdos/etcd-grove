@@ -342,6 +342,59 @@ instance convDead_persistent c : Persistent (convDead (GF := GF) c) := by
 
 end defs
 
+section register
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [package_sem' : net.Assumptions]
+variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
+
+/-- **A dialed connection's registration** (the checker's, after `dial`, with its token's call and
+both events still to come): the slot keyed by fresh conversation names for `tok`, the deposit in it;
+the checker's end of the conversation, nothing written. -/
+theorem conv_register (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (c : GoInterface) (a : GoString)
+    (tok : Tok) (τ : Clk) :
+    depSlotsCtx (Gg := hG.goose_globalGS) ∗ dialed (GF := GF) c a ∗ lpR tok ∗ lpC tok ∗ tokCall tok τ ⊢
+      |={E}=> ∃ k : ConvNames, ⌜k.tok = tok⌝ ∗ convC c k [] [] := by
+  iintro ⟨#Hslots, Hd, Hr, Hc, #Ht⟩
+  unfold dialed
+  icases Hd with ⟨%cn, #Hconn, Hend, Hfresh, Hrdl⟩
+  imod mono_list_own_alloc (GF := GF) ([] : List Req) with ⟨%γq, Hq, -⟩
+  imod mono_list_own_alloc (GF := GF) ([] : List Ans) with ⟨%γa, Ha, #Halb⟩
+  imod mono_list_own_alloc (GF := GF) ([] : List Data) with ⟨%γb, Hb, -⟩
+  imod depSlot_register (Gg := hG.goose_globalGS) E hE cn (⟨tok, γq, γa, γb⟩ : ConvNames) convReady
+    (convDeposit ⟨tok, γq, γa, γb⟩) (fun (_ : Unit) => iprop(True)) $$ Hslots Hfresh [Hr Hc Ha Hb]
+    with ⟨%γs, #Hof, #Hsinv, -⟩
+  · unfold convDeposit
+    iframe
+    iexists τ
+    iexact Ht
+  imodintro
+  iexists ⟨tok, γq, γa, γb⟩
+  isplitr
+  · ipureintro; rfl
+  unfold convC
+  iexists cn, a, γs, false
+  rw [show frames (([] : List Req).map encReq) = [] from rfl,
+    show frames (([] : List Ans).map encAns) = [] from rfl]
+  iframe Hconn Hq Hend Hrdl Halb
+  isplitr
+  · unfold convSlot; iframe Hof Hsinv
+  isplitr
+  · ipureintro; trivial
+  isplitr
+  · unfold commitAsked
+    iintro %t %Ht
+    exact absurd Ht (by simp [commitTxn])
+  isplitr
+  · ipureintro; rfl
+  simp
+  itrivial
+
+end register
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial
