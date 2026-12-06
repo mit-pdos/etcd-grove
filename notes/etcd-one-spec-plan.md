@@ -21,6 +21,26 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3c (2026-12-06, agent OS-M3c): STOPPED at a mismatch (crash use), budget. WIP commit `01fb808afe`, RED.**
+  Written: `member_crash_boot`'s `hNS` restated (MemberCrashBoot.lean l.181: `∀ L γph γt kr (ds : DirState) on cmp,
+  NewServer.arm.law (hG := ⟨G, atCtx L⟩) (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr (memberKbOf …)
+  (memberKbcOf …)) ds on cmp`); imports `NewServerArm`, `MemberDirLaws` added (`NewServerDistCanonical` kept); the fresh
+  use rewired (l.462-715) over the intro laws, post over `srvBuiltS`/`srvServed`/`netUp`/`srvLeaseRun`
+  (`srvLeaseRd_of_srvInvAt`, `isServerBuiltC` unfolded, `srvStop.slot_intro`). Build (fk-lean2 e52e, exit 1), errors:
+  (1) l.554 `iapply bootstrapContractF_of` against `MemberDir.bootContract emp … (.fresh _)`: unfold it first
+  (`simp only [MemberDir.bootContract]` or `iunfold`); (2) l.571 `⟨rfl, Hsloc⟩` in `srvMemberDir`'s pure: `simp only
+  [srvMemberDir]` made `srvKeyF ρ = srvKeyF ρ` into `True`, so `⟨trivial, Hsloc⟩`; (3) l.850 the crash use, not rewired
+  (still the old law). Verified: `envOk`/`cfgOk` rows (no error in their bullets). Unverified: everything after the two
+  errors in their bullets (the dir's other rows, `srvReqIds`, `kvMember`, `lessorFresh`, `namesFresh`, `memberNet`/
+  `peerAddrsOk_of_facts`, the whole post).
+  **Mismatch (crash use, hard stop):** `MemberDir.bootContract R … (.crashed _)` is `bootstrapRestartContract cfg U γ id N
+  dir ∗ ⌜ties⌝` (the graceful contract), but `member_crash_boot` has only `hCrashC : bootstrap.specCrashContract`
+  (giving `bootstrapCrashContract`, which does not entail the graceful one; M3b's note "from `hCCi`" is wrong). Options
+  (decision needed): (a) add a premise `hRestartC : ∀ L, ∀ [MemStorReg …], bootstrap.specRestartContract (hG := ⟨G, atCtx
+  L⟩)` (the server Link proves it, `wp_bootstrapRestartContract`), passed by the linking modules as `hCrashC` is; or
+  (b) change `MemberDir.bootContract`'s `.crashed` case to `bootstrapCrashContract ∗ ⌜ties⌝` (what the old law took),
+  which moves the graceful contract into the `(solo, crashed)` core's own obligation. Steps 2 (crash use) and 3
+  (`EtcdBootCOff`/`ClusterStartCC`) not started.
 - **M3b (2026-12-06, agent OS-M3b): step 2 stage 1 done, **built green** (fk-lean2 e52e, exit 0); stages 2-4 not started
   (budget).** New defs module `Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDirLaws.lean` (imports `MemberDir`,
   `NewServerRAt`; nothing imports it yet): instances `MemberDir.envOk_persistent`, `cfgOk_persistent`,
