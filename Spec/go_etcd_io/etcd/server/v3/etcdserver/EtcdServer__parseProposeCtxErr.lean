@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 error, the value of `context.Canceled` or of `context.DeadlineExceeded`: Go's contract of
 `Context.Err`, `context.ErrDone`): an error, not `nil`, one the gRPC layer can take
 (`applyErrIs`): `ErrCanceled`, `ErrTimeoutDueToLeaderFail`, `ErrTimeoutDueToConnectionLost` or
-`ErrTimeout` (the `default` branch, returning `err` itself, is not reached: `errors.Is` of an
+`ErrTimeout` (named since #84 (ii) S1, 2026-12-05: `ctxPropErrIs`; the `default` branch, returning `err` itself, is not reached: `errors.Is` of an
 error at itself is `true`, `errors.IsCtxErr`; 2026-10-12, unit 3a). It read-locks
 `s.leadTimeMu`: the caller's reader slot.
 
@@ -43,7 +43,8 @@ abbrev EtcdServer.parseProposeCtxErr.spec : Prop :=
       (globalAddr context.Canceled ↦□ err ∨ globalAddr context.DeadlineExceeded ↦□ err) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"parseProposeCtxErr"))
       (Val #err)) (Val #start))
-  {{ (e : GoInterface), RET #e; srvLeadTimeReader s ∗ ⌜e ≠ GoInterface.nil⌝ ∗ applyErrIs e }}
+  {{ (e : GoInterface), RET #e; srvLeadTimeReader s ∗ ⌜e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗
+      ctxPropErrIs e }}
 
 end spec
 

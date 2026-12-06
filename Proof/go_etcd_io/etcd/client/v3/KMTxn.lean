@@ -333,7 +333,8 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
   · -- read-only, linearizable: the read update after the floor
     have hs : txn.txnSerializable (txnWireOf b.model) = false := by rw [hser, hlin]; rfl
     ihave #Hau := km_read_au γ lf $$ [$Hinv $Hlf]
-    iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
+    ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+    iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b (kmSeenQ γ lf)) $$ [Hlt Hobj]
     · iframe
       iframe #
       isplitl []
@@ -375,7 +376,8 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
   · -- writing, covered: the write's update after the floor
     have hl := kmFree_leaseFree _ hfree
     ihave Hau := km_write_au γ lf (.txn (txnWireOf b.model)) (KMWritable.keep _) $$ [$Hinv $Hlf]
-    iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b
+    ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+    iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b
       (kmWriteQ γ lf (.txn (txnWireOf b.model)))) $$ [Hlt Hobj Hau]
     · iframe
       iframe #
@@ -386,7 +388,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
       iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl⟩
+      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl, KVOp.inWO_none _⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau
@@ -445,7 +447,8 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
+            KVOp.inWO none (.txn (txnWireOf b.model))⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) $$ []
   · cases hro : txn.txnReadonly (txnWireOf b.model)
@@ -458,14 +461,15 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
       iright; iright
       isplitl []
       · ipureintro
-        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf)⟩
+        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf), KVOp.inWO_none _⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau
     · iexists (fun _ => iprop(True))
       ileft; ipureintro; exact ⟨rfl, rfl⟩
   icases Hupd with ⟨%Q, Hu⟩
-  iapply (v3.txn.wp_Commit tp addr api γ.kv false ci cd b Q) $$ [Hlt Hobj Hu]
+  ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+  iapply (v3.txn.wp_Commit tp addr api γ.kv none false ci cd b Q) $$ [Hlt Hobj Hu]
   · simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
     iframe Hlt
     iframe
