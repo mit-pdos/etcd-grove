@@ -125,7 +125,9 @@ theorem DB.View.wp_proof
     ihave Ht := (boltTx_rdTx _ _ tx 1 _ rfl).1 $$ Ht
     icases Ht with ⟨%db', Hrd, -⟩
     ihave Hrd := (rdTx_rdTxK _ _ tx .loan 1 _).1 $$ Hrd
-    icases Hrd with ⟨%K, %v, -, Hrd⟩
+    icases Hrd with ⟨%K, %v, %HK, Hrd⟩
+    obtain ⟨hB, -⟩ := HK
+    have hl : K.B.lvl = γ.lvl := by rw [hB]; try rfl
     cases err' with
     | nil =>
       wp_auto
@@ -136,7 +138,8 @@ theorem DB.View.wp_proof
       iapply HΦ
       unfold pairBack
       isimp only [↓reduceIte] at Hpb
-      iframe Hpb
+      isplitl [Hpb]
+      · rw [← hl]; iexact Hpb
       ileft; iexact HR
     | ok ii =>
       wp_auto
@@ -147,7 +150,8 @@ theorem DB.View.wp_proof
       iapply HΦ
       unfold pairBack
       isimp only [↓reduceIte] at Hpb
-      iframe Hpb
+      isplitl [Hpb]
+      · rw [← hl]; iexact Hpb
       ileft; iexact HR
   · -- `Begin` failed: `fn` is not called
     obtain ⟨hne, rfl⟩ := Herr

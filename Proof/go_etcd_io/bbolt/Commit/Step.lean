@@ -464,6 +464,7 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
     iunfold cpRes
     rw [htx']
     iframe
+    try iexact Hrc1
 
 
 end step

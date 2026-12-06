@@ -125,6 +125,9 @@ def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
     B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn]
 
+/-- `bnsOf`'s level is its argument. -/
+@[simp] theorem bnsOf_lvl (gs : List GName) (l : Nat) : (bnsOf gs l).lvl = l := rfl
+
 theorem bnsOf_mkGs (B : BNs) : bnsOf (mkGs B) B.lvl = B := rfl
 
 /-! ## Namespaces (under the client's `N = γ.ns`) -/

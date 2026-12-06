@@ -288,7 +288,7 @@ theorem initImg_ok :
     initC_treeData⟩
   · rw [initImg_length]; show 4 * 4096 ≤ 16384; omega
   · show 1 ≤ 1; omega
-  · show 1 < 2 ^ 62; omega
+  · show 1 < 2 ^ 63; omega
 
 end image
 

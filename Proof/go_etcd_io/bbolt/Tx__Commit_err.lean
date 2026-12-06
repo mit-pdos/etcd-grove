@@ -456,10 +456,11 @@ theorem Tx.Commit_err.wp_proof'
   have eX1 : X1.withMv X1.t.mv = X1 := rfl
   rw [eX1]
   try wp_auto
-  -- the writer's receipt `⧖ c`, raised by the next step (B10, R1: for `htx63` below)
+  wp_apply +noauto time.wp_Now as %t1 -
+  -- the writer's receipt `⧖ c`, raised by the next resolution (`spill`'s; B10, R1: for `htx63`
+  -- below)
   icases wdbW_preceipt K tx _ (w.withFl fl1) $$ Hwdb with ⟨Hwdb, #Hrw⟩
   wp_raise_receipt Hrw
-  wp_apply time.wp_Now as %t1 -
   try wp_auto
   -- `spill`
   obtain ⟨hrbOK, hreach1, hflv1, htt1, hmv1, hbm1⟩ := Hrb

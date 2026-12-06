@@ -48,7 +48,9 @@ theorem Tx.Rollback.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   ihave Ht := (boltTx_rdTx _ _ tx 1 T hro).1 $$ Ht
   icases Ht with ⟨%db, Hr, -⟩
   ihave Hr := (rdTx_rdTxK _ _ tx .loan 1 T).1 $$ Hr
-  icases Hr with ⟨%K, %v, -, Hr⟩
+  icases Hr with ⟨%K, %v, %HK, Hr⟩
+  obtain ⟨hB, -⟩ := HK
+  have hl : K.B.lvl = γ.lvl := by rw [hB]; try rfl
   iapply wp_Rollback_r K tx .loan T v $$ [Hr]
   · iexact Hr
   inext
@@ -57,6 +59,7 @@ theorem Tx.Rollback.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   iapply HΦ
   simp only [hro, Bool.false_eq_true, ↓reduceIte]
   unfold txDone pairBack
+  rw [← hl]
   iframe
 
 /-- **What a writer's `Rollback` needs of its exclusive part** (U5c's finding; batch 34 gave

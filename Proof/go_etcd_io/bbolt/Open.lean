@@ -2546,7 +2546,7 @@ theorem Open.wp_proof [sync.Assumptions]
           <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i' : Ino), ⌜γ.ns = N ∧ crIno b h oc i'⌝ ∗
                boltCrashRec γ i' D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i' }>)
       (fun oc => iprop(osPathS (GF := GF) R d dq j ∗ osCallPerm (callKey R d) qc ∗ osCrOutO j b h qo oc))
-      (fun oc i' => crIno b h oc i') (openedC N lv (child d b) D Q) (child d b) mode := by
+      (fun oc i' => crIno b h oc i') (openedC N l (child d b) D Q) (child d b) mode := by
     rcases hcur : h.cur !! b with _ | ⟨i⟩ | ⟨J⟩
     · cases qo with
       | none => obtain ⟨-, i, hi⟩ := hsp; rw [hcur] at hi; cases hi

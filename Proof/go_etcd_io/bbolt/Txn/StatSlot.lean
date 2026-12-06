@@ -48,18 +48,21 @@ theorem statSlot_tok (db : Loc) (γ : BoltName) (o : Option (Loc × TxView)) (p 
       (sync.ownRWMutex db.[DB, go!"statlock"] (Ps sp) ={⊤}=∗ statSlot γ o)) := by
   iintro ⟨#Hb, Hslot⟩
   rcases o with _ | ⟨tx, D⟩
-  · unfold statSlot
+  · simp only [statSlot.eq_1]
     unfold isBoltP
     icases Hb with ⟨-, -, #Hpool, -⟩
-    imod threadPool.borrowL (poolN γ.ns) _ _ _ ⊤ CoPset.subseteq_top $$ [Hpool Hslot] with ⟨Hpair, Hloan⟩
-    · iframe Hpool Hslot
+    rw [bnsOf_lvl]
+    imod threadPool.borrowL (poolN γ.ns) γ.lvl _ _ ⊤ CoPset.subseteq_top $$ [Hpool Hslot] with ⟨Hpair, Hloan⟩
+    · isplitl []
+      · iexact Hpool
+      · iexact Hslot
     imodintro
     inext
     unfold rdPair
     icases Hpair with ⟨Hm, Hs⟩
     iframe Hs
     iintro Hs
-    iapply threadPool.giveBackL (poolN γ.ns) _ _ _ ⊤ CoPset.subseteq_top
+    iapply threadPool.giveBackL (poolN γ.ns) γ.lvl _ _ ⊤ CoPset.subseteq_top
     iframe Hpool Hloan Hm Hs
   · unfold statSlot boltTx boltTxDef
     by_cases hrwT : D.rw = true
