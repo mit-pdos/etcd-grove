@@ -93,7 +93,7 @@ theorem snapAuthImgR_of (M : auth.AuthMode) (γr : ReadNames) (P : backend.BPara
 (`snapRestImgM`'s): the image's, at the cluster's buckets and the rest part's (`restSet`). -/
 theorem snapRestImgM_bk (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams)
     (D : backend.Data) (A' : List EntryModel) (hany : M ≠ .any)
-    (h : snapRestImgM M.isOn γr P D A') :
+    (h : snapRestImgM γr P D A') :
     ∀ n, membership.clusterBkts n ∨ restSet M n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n := by
@@ -121,18 +121,16 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The auth part of the apply thread's applier row, by the mode** (`srvApplyKVM`'s): off, the
 auth resource (`srvAuthApplyRes`); on, the base applier's auth layer (`srvUberBase`) and the auth
 resource at the state `st` (`srvAuthApplyResB`). -/
-def kvAuthM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
+def kvAuthM (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
     IProp GF :=
-  match on with
-  | false => srvAuthApplyRes s E
-  | true => iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
+  iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
 
 /-- **The applier row with its auth part named** (both directions). -/
 theorem srvApplyKVM_open (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) on s E γw x st ⊣⊢
+    srvApplyKVM (GF := GF) s E γw x st ⊣⊢
       iprop(∃ ua : GoInterface, srvUberApplyAddr s ↦ ua ∗ apply.applierFor ua E ∗
-        srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ kvAuthM on s E ua st ∗
+        srvApplyKVW E ua x ∗ srvBeOwn s E ∗ revAuth E x.log ∗ kvAuthM s E ua st ∗
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
@@ -218,7 +216,7 @@ theorem wp_authRecoverM
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM E.authOn s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
-        authBeOn ast d.be ∗ kvAuthM E.authOn s E ua (kvAuth γr.kv A) ∗
+        authBeOn ast d.be ∗ kvAuthM s E ua (kvAuth γr.kv A) ∗
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be ∗
         backend.plHookRO dn.γB f ∗
         backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
@@ -292,7 +290,7 @@ theorem wp_authRecoverM
     try rw [hM]
     iunfold srvAtomicsM at Hat
     icases Hat with ⟨-, -, #Hkvi⟩
-    simp only [srvKVInvsM]
+    simp only [srvKVInvsU]
     icases Hkvi with ⟨#Hkvi, -⟩
     iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -, -⟩

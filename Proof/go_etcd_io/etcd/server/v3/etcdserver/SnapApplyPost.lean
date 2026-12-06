@@ -53,7 +53,7 @@ theorem restLeasesWith_lease_isSome (f : w64 → w64) (ids : List w64) (r : appl
 (`snapRestImgM_bk` with the image's lease bucket the records'): what `srvSnapApplied_of_walk`'s
 `hbkG` takes. -/
 theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
-    (A' : List EntryModel) (hany : M ≠ .any) (h : snapRestImgM M.isOn γr P D A')
+    (A' : List EntryModel) (hany : M ≠ .any) (h : snapRestImgM γr P D A')
     (f : w64 → w64) (ids : List w64)
     (hl : ((backend.rbData P D).lookup go!"lease").getD ∅ =
       ((apply.restLeasesWith f ids
@@ -135,10 +135,10 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     (A' : List EntryModel)
     -- (strict M1) the KV at the applied `A`'s model, the image's committed log extending it, its
     -- history attaching a key only to a lease of the snapshot's table (`specSnapM`'s `hxA`, `hAA'`,
-    -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM E.authOn`)
+    -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM`)
     (hxA : x.log = kvModel γr.kv A) (hAA' : A <+: A')
     (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
-      !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM E.authOn γr A').ids)
+      !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM γr A').ids)
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     (hany : E.authMode ≠ .any)
@@ -147,15 +147,15 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     -- the records' requests the table's; the image's lease bucket the table's records at `f`
     (Lr : List w64) (recs : List (w64 × w64 × w64)) (U : List w64) (reqOf : w64 → w64)
     (f : w64 → w64)
-    (hLr : Lr = srvIds E (appliedTableM E.authOn γr A').ids)
+    (hLr : Lr = srvIds E (appliedTableM γr A').ids)
     (hUok : srvEverOk E A' (U ++ recs.map (·.1)))
     (hbkG : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A').ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A').ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A'))).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData d.P D).lookup go!"lease").getD ∅]>
         (backend.rbData d.P D))).lookup n)
-    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A') f)
-    (hreqT : E.lg = true → ∀ p ∈ appliedTableM E.authOn γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
+    (hf : E.lg = true → leaseTTLsGeReq (appliedTableM γr A') f)
+    (hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧ reqOf x.1 = p.2) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerM E.authOn s γ ci TM E ρ γr ∗
       alarmApplyOk al ∗ authApplyOkM E.authMode ast E.RD ∗ lessorApplyOk lp ∗ clusterApplyOk cl ∗
@@ -217,7 +217,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV (γL := γL) s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
-      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
+      (srvIds E (appliedTableM γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
       ⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩ $$
       [Huo' Hua HwSt HcrO HWtn HmO HmB HtkL Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt HlvF Hra Hauar
         Hwok HRD0]
@@ -226,7 +226,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   imod HKV' with ⟨%x', %Hx', HKV'⟩
   -- step 5: the rest buckets
   -- (S2–S4, Probe 4) the table's requests, from the records' (`hreqT`)
-  ihave #HRqT : srvReqsIf E (appliedTableM E.authOn γr A') $$ []
+  ihave #HRqT : srvReqsIf E (appliedTableM γr A') $$ []
   · unfold srvReqsIf
     cases hl : E.lg
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial

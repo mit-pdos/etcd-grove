@@ -93,9 +93,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- restart's revival takes a `.snap.db` with; given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
@@ -104,7 +104,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data) (R' : IProp GF) (a : WalA GF)
@@ -147,9 +147,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         -- (the revival takes above it); given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
           -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
-          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         threadTok }}
@@ -157,7 +157,7 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
         (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
           memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
@@ -326,9 +326,9 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     iexists γd, γm, c
     -- (F1 option 2, 2026-12-04) the prefix's handle kept: the restart cleans the directory under the crash
     -- route's law (`bootstrapSnapDirClean.spec`)
-    ihave Hpre : iprop(snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+    ihave Hpre : iprop(snapDirPre (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
-      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1))) $$ [Hpre]
     · ileft; iexact Hpre
     iframe Hpre Hmn
@@ -423,7 +423,7 @@ abbrev NewServer.specRAt : Prop :=
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
-      "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

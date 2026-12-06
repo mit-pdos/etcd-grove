@@ -136,24 +136,22 @@ directory share. The mode is a field of `SrvRaft` (`authOn`, set by the allocato
 `srvLogInv_alloc`, whose callers `NewServerAlloc`/`NewServerAllocOn` know it), and the member's KV
 invariant ties it to the member's (`kvInvOff`: off, `kvInv`: on): every member of a cluster runs in
 its mode. -/
-def srvImageM (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
-  match on with
-  | true => srvImageOn γ i D
-  | false => srvImage γ i D
+def srvImageM (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
+  srvImageOn γ i D
 
 instance srvImageOn_persistent (γ : SrvRaft) (i : w64) (D : backend.Data) :
     Persistent (srvImageOn (GF := GF) γ i D) := by
   unfold srvImageOn; infer_instance
 
-theorem srvImageM_off (γ : SrvRaft) : srvImageM (GF := GF) false γ = srvImage γ := rfl
+theorem srvImageM_off (γ : SrvRaft) : srvImageM (GF := GF) γ = srvImage γ := rfl
 
 instance srvImageM_persistent (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.Data) :
-    Persistent (srvImageM (GF := GF) on γ i D) := by
+    Persistent (srvImageM (GF := GF) γ i D) := by
   cases on
   · simp only [srvImageM]; infer_instance
   · simp only [srvImageM]; infer_instance
 
-theorem srvImageM_on (γ : SrvRaft) : srvImageM (GF := GF) true γ = srvImageOn γ := rfl
+theorem srvImageM_on (γ : SrvRaft) : srvImageM (GF := GF) γ = srvImageOn γ := rfl
 
 end defs
 

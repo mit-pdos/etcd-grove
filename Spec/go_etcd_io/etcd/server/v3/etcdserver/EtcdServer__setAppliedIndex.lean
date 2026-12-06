@@ -43,7 +43,7 @@ abbrev EtcdServer.setAppliedIndex.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAppliedInvM E.authOn s E γr ∗
       (if rep then srvAppliedOwn γr v ∗ ⌜uint.Z v' ≤ uint.Z v⌝ else
-        srvAppliedPre γr v v' L ∗ srvApi.kvLogLb E.γs L ∗ appliedPubM E.authOn E γr v') }}
+        srvAppliedPre γr v v' L ∗ srvApi.kvLogLb E.γs L ∗ appliedPubM E γr v') }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"setAppliedIndex")) (Val #v'))
   {{ RET #(); if rep then srvAppliedOwn γr v else
       srvAppliedOwn γr v' ∗ appliedAtLeast γr v' ∗ appliedLogAt γr v' L }}

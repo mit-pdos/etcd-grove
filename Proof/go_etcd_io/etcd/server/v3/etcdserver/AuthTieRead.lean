@@ -84,6 +84,8 @@ theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (γz : GName)
   iunfold authHistFrozen at Hf
   icases Hf with ⟨#Hc, #Hmk⟩
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE1
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   iunfold authHistCell at Hc

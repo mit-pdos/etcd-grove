@@ -5,7 +5,7 @@ unchanged, so that the read side, `ReadOn`, does not import the built part and t
 (`kvLogAtM`, `kvLogsOkM`, `appliedPubM`, `kvLogsPubM`, `srvAppliedBodyM`, `srvAppliedInvM`, with
 `kvLogsPubM_ok` and `appliedLogAt_kvLogAtM`, from `AppliedOn`), the server's uber-applier's auth
 layer and contracts (`srvUberBase`, `srvUberOn`) and the KV invariants of the mode
-(`srvKVInvsM`), and the certificates' invariant of the mode (`kvCertInvM`). `ServerOn` imports it; its text and the names are `ServerOn`'s.
+(`srvKVInvsU`), and the certificates' invariant of the mode (`kvCertInv`). `ServerOn` imports it; its text and the names are `ServerOn`'s.
 
 Lean-first (no Rocq counterpart).
 -/
@@ -74,41 +74,37 @@ E3u, 2026-10-27): in the mode `on`, a committed raft log `A` through `i` whose m
 published (`authPubAt`); `True` at `false`. The applied index's invariant holds it of the current
 applied index, so a linearizable reader, which waits for the applied index to reach its read index
 before its auth check, gets a lower bound of the published index without a write of its own. -/
-def appliedPubM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) : IProp GF :=
-  match on with
-  | false => iprop(True)
-  | true => iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
+def appliedPubM (E : apply.AEnv GF) (γr : ReadNames) (i : w64) : IProp GF :=
+  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
       ⌜uint.Z i = uint.Z γr.raft.ai0 + A.length⌝ ∗
       authPubAt E.authMode (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1)
 
 instance appliedPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
-    Persistent (appliedPubM (GF := GF) on E γr i) := by
+    Persistent (appliedPubM (GF := GF) E γr i) := by
   cases on <;> unfold appliedPubM <;> infer_instance
 
 instance appliedPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
-    Timeless (appliedPubM (GF := GF) on E γr i) := by
+    Timeless (appliedPubM (GF := GF) E γr i) := by
   cases on <;> unfold appliedPubM <;> infer_instance
 
 /-- **The applied logs, and in the mode `on` the auth state at the current one published**
-(`kvLogsOk` at `false`, by definition; `kvLogsOkM on` and `appliedPubM on` of the current applied
+(`kvLogsOk` at `false`, by definition; `kvLogsOkM on` and `appliedPubM` of the current applied
 index `a`, `kvLogsPubM_iff`). -/
-def kvLogsPubM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log) (a : w64) :
+def kvLogsPubM (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log) (a : w64) :
     IProp GF :=
-  match on with
-  | false => kvLogsOk γr M
-  | true => iprop(kvLogsOkM true γr M ∗ appliedPubM true E γr a)
+  iprop(kvLogsOkM true γr M ∗ appliedPubM E γr a)
 
 instance kvLogsPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
-    (M : GMap w64 mvcc.Log) (a : w64) : Persistent (kvLogsPubM (GF := GF) on E γr M a) := by
+    (M : GMap w64 mvcc.Log) (a : w64) : Persistent (kvLogsPubM (GF := GF) E γr M a) := by
   cases on <;> unfold kvLogsPubM <;> infer_instance
 
 instance kvLogsPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
-    (M : GMap w64 mvcc.Log) (a : w64) : Timeless (kvLogsPubM (GF := GF) on E γr M a) := by
+    (M : GMap w64 mvcc.Log) (a : w64) : Timeless (kvLogsPubM (GF := GF) E γr M a) := by
   cases on <;> unfold kvLogsPubM <;> infer_instance
 
 theorem kvLogsPubM_iff (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a : w64) :
-    kvLogsPubM (GF := GF) on E γr M a ⊣⊢ kvLogsOkM on γr M ∗ appliedPubM on E γr a := by
+    kvLogsPubM (GF := GF) E γr M a ⊣⊢ kvLogsOkM on γr M ∗ appliedPubM E γr a := by
   cases on
   · show kvLogsOk γr M ⊣⊢ kvLogsOkM false γr M ∗ iprop(True)
     rw [kvLogsOkM_false]
@@ -119,7 +115,7 @@ theorem kvLogsPubM_iff (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GM
 `setAppliedIndex`). -/
 theorem kvLogsPubM_move (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a a' : w64) :
-    kvLogsPubM (GF := GF) on E γr M a ∗ appliedPubM on E γr a' ⊢ kvLogsPubM on E γr M a' := by
+    kvLogsPubM (GF := GF) E γr M a ∗ appliedPubM E γr a' ⊢ kvLogsPubM E γr M a' := by
   iintro ⟨H, #Hp⟩
   icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨#Hk, -⟩
   iapply (kvLogsPubM_iff on E γr M a').2
@@ -129,7 +125,7 @@ theorem kvLogsPubM_move (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : G
 empty). -/
 theorem appliedPubM_zero (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
     (hai : γr.raft.ai0 = W64 0) :
-    srvRLogLb (GF := GF) γr.raft [] ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM on E γr (W64 0) := by
+    srvRLogLb (GF := GF) γr.raft [] ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr (W64 0) := by
   cases on
   · iintro - -; unfold appliedPubM; itrivial
   · iintro #HL #Hp
@@ -150,7 +146,7 @@ def srvAppliedBodyM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
     monoNatAuthOwn γr.applied (1 : Qp).half (uint.nat a) ∗
     ghostMapAuth γr.logs 1 M ∗ ghostVar γr.pend (1 : Qp).half p ∗
     ⌜uint.Z v ≤ uint.Z a ∧ appliedKeysOk M a p ∧ appliedMonoMap M⌝ ∗
-    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM on E γr M a)
+    appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM E γr M a)
 
 theorem srvAppliedBodyM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvAppliedBodyM (GF := GF) false s E γr = srvAppliedBody s E γr := rfl
@@ -178,7 +174,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The applied logs of `kvLogsPubM` (E3u). -/
 theorem kvLogsPubM_ok (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
-    (a : w64) : kvLogsPubM (GF := GF) on E γr M a ⊢ kvLogsOkM on γr M := by
+    (a : w64) : kvLogsPubM (GF := GF) E γr M a ⊢ kvLogsOkM on γr M := by
   iintro H
   icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨H, -⟩
   iexact H
@@ -272,56 +268,52 @@ instance srvUberOn_persistent (s : Loc) : Persistent (srvUberOn (GF := GF) s) :=
 `srvKVInvs` from `srvAuthSt0` (the mode's KV and certificates' invariants, and the auth history's
 tie to the log, `authHistTie`) with (step 6 of the auth-mode merge, 2026-10-30) the server's
 uber-applier contracts (`srvUberOn s`). -/
-def srvKVInvsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  match on with
-  | false => srvKVInvsOff E γr
-  | true => iprop(srvKVInvs E γr ∗ srvUberOn s)
+def srvKVInvsU (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(srvKVInvs E γr ∗ srvUberOn s)
 
 instance srvKVInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (srvKVInvsM (GF := GF) on s E γr) := by
-  cases on <;> unfold srvKVInvsM <;> infer_instance
+    Persistent (srvKVInvsU (GF := GF) s E γr) := by
+  cases on <;> unfold srvKVInvsU <;> infer_instance
 
-theorem srvKVInvsM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) false s E γr = srvKVInvsOff E γr := rfl
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
 mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs). -/
 theorem srvKVInvsM_keysA (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) :
-    ⊢ srvKVInvsM (GF := GF) on s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
+    ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   cases on
   · iintro #Hk #HA
-    iunfold srvKVInvsM at Hk
+    iunfold srvKVInvsU at Hk
     iunfold srvKVInvsOff at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInv_keysA γr A) $$ HkI HrI HA
   · iintro #Hk #HA
-    iunfold srvKVInvsM at Hk
+    iunfold srvKVInvsU at Hk
     icases Hk with ⟨#Hk, -⟩
     iunfold srvKVInvs at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
-/-- `srvKVInvsM true`'s KV invariants. -/
+/-- `srvKVInvsU`'s KV invariants. -/
 theorem srvKVInvsM_true (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvs E γr := by
-  unfold srvKVInvsM; iintro ⟨#H, -⟩; iexact H
+    srvKVInvsU (GF := GF) s E γr ⊢ srvKVInvs E γr := by
+  unfold srvKVInvsU; iintro ⟨#H, -⟩; iexact H
 
 /-- **`srvKVInvs`'s rows** (auth-lease S3a, Draft rev 5 §3): with auth on, the model's lease mode the
 environment's and the raft prefix empty. -/
 theorem srvKVInvsM_rows (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢ ⌜on = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ := by
+    srvKVInvsU (GF := GF) s E γr ⊢ ⌜on = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ := by
   cases on
   · iintro -; ipureintro; intro h; cases h
-  · unfold srvKVInvsM srvKVInvs
+  · unfold srvKVInvsU srvKVInvs
     iintro ⟨⟨-, -, -, -, -, -, -, %h, -⟩, -⟩
     ipureintro; intro _; exact ⟨h.1, h.2.1⟩
 
-/-- `srvKVInvsM true`'s uber-applier contracts. -/
+/-- `srvKVInvsU`'s uber-applier contracts. -/
 theorem srvKVInvsM_uberOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) true s E γr ⊢ srvUberOn s := by
-  unfold srvKVInvsM; iintro ⟨-, #H⟩; iexact H
+    srvKVInvsU (GF := GF) s E γr ⊢ srvUberOn s := by
+  unfold srvKVInvsU; iintro ⟨-, #H⟩; iexact H
 
 /-- **The row's KV contract** at an uber-applier of the server (`srvUberBase`). -/
 theorem srvUberOn_kv (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua : GoInterface)
@@ -350,17 +342,6 @@ theorem srvUberOn_adm (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua :
   iunfold srvUberOn at H
   ihave ⟨-, #Had⟩ := H $$ %E %γa %ua %hM Hb
   iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
-
-/-- **The certificates' invariant in the auth mode `on`**: `kvCertInvOff` off, `kvCertInv` on. -/
-def kvCertInvM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
-    IProp GF :=
-  match on with
-  | false => kvCertInvOff γ γk
-  | true => kvCertInv γ γk
-
-instance kvCertInvM_persistent (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
-    : Persistent (kvCertInvM (GF := GF) on γ γk) := by
-  cases on <;> unfold kvCertInvM <;> infer_instance
 
 end uber
 

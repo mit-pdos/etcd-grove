@@ -359,11 +359,11 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
   one of the mode's table (`keysLeasesLive`; until then no key had a lease, `kvRaftOfOn_restorable`) -/
   nolease : ∀ (k : GoString) (id : w64),
     mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-      id ∈ (appliedTableM true γr A').ids
+      id ∈ (appliedTableM γr A').ids
   hmetaI : ∃ t : w64, metaIs D (i, t)
   /-- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty; auth-lease S3a, Draft rev 5
   §4: at the mode's table, `imageLeasesAtM true`) -/
-  hlease : imageLeasesAtT γr (appliedTableM true γr A') d.P D A'
+  hlease : imageLeasesAtT γr (appliedTableM γr A') d.P D A'
   halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅
   /-- the auth buckets hold the state after the image's log -/
   hauthI : authBucketsAt (kvAuth γr.kv A') (backend.rbData d.P D)
@@ -403,9 +403,11 @@ theorem kv_log_plainOn (γ : ServerRaftNames) (γk : KVNames)
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗ ⌜plainLogOn γk.lm B⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -447,9 +449,11 @@ theorem kv_log_verOkOn (γ : ServerRaftNames) (γk : KVNames)
       ⌜clusterVerLogOk B⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hsh : iprop(⌜logShapeOn γk.lm L⌝) $$ []
@@ -486,9 +490,11 @@ theorem kv_log_ccOkOn (γ : ServerRaftNames) (γk : KVNames)
     apply Hv2 m.toLE (by unfold srvLE; exact List.mem_map_of_mem (List.mem_append_right _ hm))
     exact ⟨hd, ht⟩
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   ihave %Hcc : iprop(⌜ccLogOk γ.raft L⌝) $$ []
@@ -526,9 +532,9 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     (hboot : (γ.boot.length : Int) ≤ uint.Z i)
     (hRO : E.RO = srvRestOwnH E.authMode d.γB cl H) :
     ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestM true E γr A -∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestM E γr A -∗
       membership.isRaftCluster cl ={⊤}=∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM true E γr A ∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM E γr A ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
@@ -604,10 +610,10 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
   rw [hsa] at hauth
-  have hrest' : bkRestAtNAL (appliedTableM true γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
+  have hrest' : bkRestAtNAL (appliedTableM γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
-    have hT : kvLeases γk' A' = appliedTableM true γr A' := by
+    have hT : kvLeases γk' A' = appliedTableM γr A' := by
       rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩

@@ -120,7 +120,7 @@ abbrev NewServer.specR : Prop :=
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the cluster's KV invariant (the caller has it at `ρo`: `kvInv_restartNames`)
-      "#Hkvinv" ∷ kvInvM false ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
       "%Hdisk" ∷ ⌜storage.diskOk⌝ ∗

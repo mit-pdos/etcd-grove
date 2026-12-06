@@ -187,9 +187,11 @@ theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
       ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ (A ++ [m]) $$ HB
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -207,6 +209,8 @@ theorem kv_revLbZ_of_rlogLb_on (γ : ServerRaftNames) (γk : KVNames) (A : List 
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -

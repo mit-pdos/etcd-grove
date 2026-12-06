@@ -1634,7 +1634,7 @@ theorem EtcdServer.apply.wp_proofOn
       -- (R2d') past the window: the ghost log is Go's
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
       subst hΓe
-      ihave HRS : srvRestM true E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
+      ihave HRS : srvRestM E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
       · rw [← srvRestRM_past true E γr rp _ hpast]; iexact HRS
       have hawA : uint.Z aw = uint.Z γr.raft.ai0 + (A ++ ms.take (sint.nat j)).length := Haw
       have hkbm : (uint.Z (ciEff γ st.k) < uint.Z m.index ↔ uint.Z γr.kv.c0 < uint.Z m.index) :=
@@ -1904,7 +1904,7 @@ theorem EtcdServer.apply.wp_proofOn
           iprop(applyThread γ { { stLoaded γ st' with p := m.index } with k := m.index } ∗
             ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗ applyBackend γ ci b)
           m.index m.term γB sv.cluster
-          (apply.restLeasesWith f (srvIds E (appliedTableM true γr (A ++ ms.take (sint.nat j))).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr (A ++ ms.take (sint.nat j))).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))))
           dB alB stB lpB dv
           (srvLE ρ.raft ((A ++ ms.take (sint.nat j)) ++ m :: ms.drop (sint.nat j + 1))) v
@@ -2035,7 +2035,7 @@ theorem EtcdServer.apply.wp_proofOn
             iframe
         icases Hpost' with ⟨%eff', Hst, Happ, Hrtm, Hbe⟩
         -- (D22, 2026-10-23) the rest buckets: the conf change's effect, `v3` the entry's
-        ihave HRS : iprop(srvRestM true E γr (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv]
+        ihave HRS : iprop(srvRestM E γr (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv]
         · iapply srvRestM_snoc true _ _ _ _ (appliedTableM_cc true _ _ _ (by rw [h1]; decide))
           iframe HEv
           rw [restEntry_cc _ _ cm _ (by rw [h1]; decide) Hdec,
@@ -2293,7 +2293,7 @@ theorem EtcdServer.apply.wp_proofOn
       -- (R2d') past the window (`hW` false): the ghost log is Go's
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
       subst hΓe
-      ihave HRS : srvRestM true E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
+      ihave HRS : srvRestM E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
       · rw [← srvRestRM_past true E γr rp _ hpast]; iexact HRS
       have hawA : uint.Z aw = uint.Z γr.raft.ai0 + (A ++ ms.take (sint.nat j)).length := Haw
       have hkbm : (uint.Z (ciEff γ st.k) < uint.Z m.index ↔ uint.Z γr.kv.c0 < uint.Z m.index) :=

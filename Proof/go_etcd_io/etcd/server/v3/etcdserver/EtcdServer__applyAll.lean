@@ -428,7 +428,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
         ciLoadSup γr.raft.raft.cl γ stF -∗ epAppliedIAddr ep ↦ ai' -∗ epAppliedTAddr ep ↦ at' -∗ epConfStateAddr ep ↦ cs' -∗
         applyThread γ stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
         srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait x' sa' -∗
-        kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
+        kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
         srvRestRM C.isOn E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
     · iintro %stF %HF #HsupF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
       ihave Hcs : epConfState ep cs' $$ [Hcs]
@@ -573,7 +573,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               ihave HthT : apply.applyTok (GF := GF) E $$ [Hmr]
               · iunfold apply.applyTok; iexact Hmr
               -- (auth-lease S3a §5) the window at the mode's table
-              ihave HRS : srvRestM E.authOn E γr (A ++ unapplied ai ms) $$ [HRS]
+              ihave HRS : srvRestM E γr (A ++ unapplied ai ms) $$ [HRS]
               · rw [hon]; iexact HRS
               -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft (A ++ unapplied ai ms) (ciEff γ st''.k)
@@ -604,7 +604,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               · iunfold srvGoRes; iframe HgrW HgT
               imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
               simp only [hciE]
-              ihave HRS : srvRestM C.isOn E γr (A ++ unapplied ai ms) $$ [HRS]
+              ihave HRS : srvRestM E γr (A ++ unapplied ai ms) $$ [HRS]
               · rw [← hon]; iexact HRS
               ihave HKV := HKVk $$ HKVc HAr
               iunfold apply.applyTok at HthT
@@ -633,7 +633,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 $$ [Hrli' HlbB Hsm Hct] with #Hsm'
               · iframe Hrli' HlbB Hsm Hct
               -- (`merged_imageC`) the image's certificate: the component's buckets the lent part's
-              ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
+              ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
                   □ (srvNet (GF := GF) γr.raft.raft).img ai' D $$ [Hka]
               · iapply (merged_imageC C s γ ci TM E ρ γr ai' (A ++ unapplied ai ms) x' sa' D hM hlenZ
                   Hkv0)
@@ -742,7 +742,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                     (by omega) hsz hciLen hlast hconf Hty hsn (by omega) hdurableCommit
                     $$ [Hrli' HlbDisk Hsm Hct] with #Hsent
                 · iframe Hrli' HlbDisk Hsm Hct
-                ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv rp.A₀ x' sa' ∗
+                ihave Hmi : |={⊤}=> kvAppliedM γr.raft γr.kv rp.A₀ x' sa' ∗
                     □ (srvNet (GF := GF) γr.raft.raft).img (ciEff γ st''.k) D $$ [Hka]
                 · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0
                   iframe Hsrv Hka Hmimg

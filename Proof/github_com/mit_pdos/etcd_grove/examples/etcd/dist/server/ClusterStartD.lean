@@ -555,7 +555,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
   iapply (memberShares_of d boot ⟨γ, γk, issued, cnt, wn, fs, gen, idx, cok, rev, reg, ls, au, gr⟩ lm cret Hγ Hcmp
     Hinj) $$ Hf Hpf Hsl Hcs Hnm
 
-/-- **The cluster's facts give its KV invariant** with auth off (`kvInvM false` is `kvInv`): what the compact
+/-- **The cluster's facts give its KV invariant** with auth off (`kvInv` is `kvInv`): what the compact
 workload's share takes (`compactShare`'s `kvInv γr Γ.kv`). -/
 theorem kvInv_of_clusterFacts (c : ClusterNames) :
     clusterFactsOf (GF := GF) c false ⊢ kvInv (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by

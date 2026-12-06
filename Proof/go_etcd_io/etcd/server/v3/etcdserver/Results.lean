@@ -2265,7 +2265,7 @@ axiom), the apply environment's auth on, the start's chain with the auth layer e
 linked as in `wp_NewServer` (`NewServer.wp_proofM`, whose mode off gives `wp_NewServer`'s
 statement). No named premise (auth-schema-srv A7, 2026-11-19: until then D22's `authSchemaSrv`, now
 proved; before auth-schema-fix S1, the false `auth.ValidSpec`). Since E2w (2026-10-26) its KV
-invariant is the mode's (`kvInvM true`, `kvInv`), allocatable at the bootstrap log
+invariant is the mode's (`kvInv`, `kvInv`), allocatable at the bootstrap log
 (`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG true`): until then it
 took `kvInvOff`, whose start chain is mode-`off`, so its precondition was unsatisfiable
 (`kvInv_ch0_on_false`, E2p). -/
@@ -2325,7 +2325,7 @@ theorem server_new_auth_on
 
 /-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
 true`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
-`γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM true` tuple), through
+`γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM` tuple), through
 `NewServer.wp_proofGAtA`, plus the compacting store's four specs (as `wp_NewServerAtA`'s). -/
 theorem wp_NewServerGAtA_authOn :
     NewServer.specGAtA (GF := GF) (hG := hG) true :=
@@ -2451,7 +2451,7 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
   srvClusterBootOn_alloc ps ctxs boot xs reg Hrb Hrb2 Hbc Hnd Hne Hnz lm gp gps hgps ns
 
 /-- **A member's names with auth on** (`srvMemberBootOn_alloc`): the mode-`on` KV invariant at
-its names, as `NewServer.specM true`'s `kvInvM true`. -/
+its names, as `NewServer.specM true`'s `kvInv`. -/
 theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName)
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
@@ -2467,7 +2467,7 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids :=
   srvMemberBootOn_alloc γ cnt γk id cok hpfx hpo
 
@@ -2478,7 +2478,7 @@ theorem server_built_gap_on (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
     srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
-      isServerBuiltM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N :=
+      isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N :=
   isServerBuilt_of_gapM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
 
 end serverAuthAlloc

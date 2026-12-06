@@ -191,6 +191,8 @@ theorem kvInvOn_c0 (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑
     ⊢ kvInv (GF := GF) γ γk ={E}=∗ ⌜uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
   iintro #Hinv
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -

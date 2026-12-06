@@ -473,7 +473,7 @@ def mergedImgM (M : auth.AuthMode) (lg : Bool) (γr : ReadNames) (ai : w64) (A :
         go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta ai ∧
       (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
         go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-      bkRestAtM M (if lg then appliedTableM M.isOn γr A else []) γr.kv.c0
+      bkRestAtM M (if lg then appliedTableM γr A else []) γr.kv.c0
         γr.raft.raft.boot (γr.raft.pre ++ A) D ∧
       imageStOk log crev⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D log crev u) ∗
@@ -493,10 +493,10 @@ theorem bkRestAtM_of_obs (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (d : mvcc.KBReal) (f : w64 → w64) (D : backend.Data)
     (hRB : ∀ n ∈ restBuckets, d.P.RB n = true)
     (hrbD : ∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) →
-      (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (backend.rbData d.P D).lookup n = (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM E.authOn γr A) f) :
-    bkRestAtM E.authMode (if E.lg then appliedTableM E.authOn γr A else []) γr.kv.c0
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    bkRestAtM E.authMode (if E.lg then appliedTableM γr A else []) γr.kv.c0
       γr.raft.raft.boot (γr.raft.pre ++ A) D := by
   refine ⟨f, ?_, fun n hn hs => ?_⟩
   · cases hlg : E.lg
@@ -537,12 +537,12 @@ theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hk⟩
   cases on
-  · iunfold srvKVInvsM at Hk
+  · iunfold srvKVInvsU at Hk
     iunfold srvKVInvsOff at Hk
     icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
     iframe Hk
     ipureintro; exact Hw.2.1
-  · iunfold srvKVInvsM at Hk
+  · iunfold srvKVInvsU at Hk
     icases Hk with ⟨#Hk, -⟩
     iunfold srvKVInvs at Hk
     icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
@@ -694,12 +694,12 @@ theorem mergedCreate_window_replay
   icases HRs with ⟨Hro, HH⟩
   iunfold srvRestOwn at Hro
   icases Hro with ⟨Hrc, Hrn, Hcl, %Hmi⟩
-  have hbk := restLeasesWith_bk_congr f (srvIds E (appliedTableM E.authOn γr A).ids) _ _ hbuckets
+  have hbk := restLeasesWith_bk_congr f (srvIds E (appliedTableM γr A).ids) _ _ hbuckets
   ihave Hrb : iprop(backend.rbOwnIn (GF := GF) d.γB membership.clusterBkts
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
     backend.rbPart d.γB (restSet E.authMode)
-      (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+      (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
     RL) $$ [Hrc Hrn Hpa]
   · rw [← hbk]; iframe Hrc Hrn Hpa
@@ -717,19 +717,19 @@ theorem mergedCreate_window_replay
       (mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d) ∗
       backend.bOpen d.γB backend.rdOpen ∗ backend.wbTok d.γB ∗ backend.rdTok d.γB d.P d.be ∗
       (freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         backend.rbPart d.γB (restSet E.authMode)
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         RL)) ∗
       srvApi.wStQ E.γs E.stq x.log x.crev))
   iexists iprop(mvcc.api.mvccReaders E.γ 1 ∗ (backend.bOpen d.γB backend.rdOpen ∗
       backend.rdTok d.γB d.P d.be ∗ (freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         backend.rbPart d.γB (restSet E.authMode)
-          (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+          (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
             (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
         RL)) ∗
       mvcc.api.mvccBackend E.γ 1 (mvcc.api.etcdStorage d) (E.Pk d)))
@@ -757,15 +757,15 @@ theorem mergedCreate_window_replay
     wp_apply (srvApi.snapImageG hPers hReach hImg hSnap E.Nx E.Cp E.kv E.γ E.γs x.log x.crev d (E.Pk d)
         backend.rdOpen
         iprop(freezeY γ st ∗ iprop(backend.rbOwnIn d.γB membership.clusterBkts
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
           backend.rbPart d.γB (restSet E.authMode)
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk ∗
           RL))
         (fun dd r => ciObsT (ciEff γ st.k) tk dd ∧
           (∀ n, (membership.clusterBkts n ∨ restSet E.authMode n) → r.lookup n =
-            (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+            (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
               (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk.lookup n) ∧
           ∃ ra, QA ra ∧ ∀ n, SA n → r.lookup n = ra.lookup n))
       $$ [HmB Ho Hwb Htok Hrd HR Hws]
@@ -776,7 +776,7 @@ theorem mergedCreate_window_replay
       icases Hlaw $$ %r HRL Hrb' with ⟨%Hra, -, Hrb'⟩
       ihave Hnone := backend.rbPart_none (GF := GF) d.γB ∅
       ihave %Hob := (snapObsA γr.raft.raft.cl γ d.γB d.P hcK st tk (restSet E.authMode)
-        (apply.restLeasesWith f (srvIds E (appliedTableM E.authOn γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))).bk (fun _ => False) ∅)
         $$ Hpair [HY Hrc Hrn Hnone] HPk Hhk Hrb'
       · iframe HY Hrc Hrn Hnone
@@ -902,7 +902,7 @@ theorem mergedCreate_window
       isServerM on s γ ci TM E ρ γr ∗ srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E.γ ∗
       srvWTPool E γp ∗ ⧗ 1 ∗ £ 1 ∗ apply.applyTok E ∗
       applyThread γ st ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗ srvApplyKVCore s E γw x ua ∗
-      srvRestM E.authOn E γr A ∗ bkLendW E SA QA RA ∗
+      srvRestM E γr A ∗ bkLendW E SA QA RA ∗
       □ (⌜ciEff γ st.k = W64 0⌝ ∨ srvCIPair γr.raft.raft.cl (ciEff γ st.k) tk) ⊢
     |={⊤}=> ∃ (be : GoInterface) (dq : DFrac) (RC RC' RS RS' : IProp GF)
         (Qd : backend.Data → IProp GF),
@@ -911,7 +911,7 @@ theorem mergedCreate_window
         ⌜∃ term : w64, metaIs D (ciEff γ st.k, term)⌝)) ∗ (RC' -∗ RS) ∗
       (∀ D : backend.Data, RS' -∗ Qd D -∗ srvBeAddr s ↦{dq} be ={⊤}=∗ ∃ st' : ApplyState,
         apply.applyTok E ∗ applyThread γ st' ∗ applyBackend γ ci b ∗ ciApplying ci a t ∗
-        srvApplyKVCore s E γw x ua ∗ srvRestM E.authOn E γr A ∗
+        srvApplyKVCore s E γw x ua ∗ srvRestM E γr A ∗
         mergedImgM E.authMode E.lg γr (ciEff γ st.k) A x.log x.crev D ∗
         RA ∗ ⌜(∃ r, QA r ∧ ∀ n, SA n → D.lookup n = r.lookup n) ∧
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧

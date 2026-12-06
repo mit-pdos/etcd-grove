@@ -49,17 +49,12 @@ def entryOkOn (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
 /-- **An entry's premise in the mode `on`** (the auth-mode merge's step 1, 2026-10-29): `entryOk`
 off, `entryOkOn` on; off, in a cluster that grants leases or not (`lg`, the lease-grant stage's
 §2.8; auth on is a cluster that grants none). -/
-def entryOkM (on : Bool) (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
-  match on with
-  | false => entryOk lm x m
-  | true => entryOkOn lm x m
+def entryOkM (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) : Prop :=
+  entryOkOn lm x m
 
-theorem entryOkM_false (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) :
-    entryOkM false lm x m = entryOk lm x m :=
-  rfl
 
 theorem entryOkM_true (lm : lease.Mode) (x : apply.ApplyKV) (m : EntryModel) :
-    entryOkM true lm x m = entryOkOn lm x m :=
+    entryOkM lm x m = entryOkOn lm x m :=
   rfl
 
 theorem latestOk_all (M : auth.AuthMode) (hs : List auth.AuthState) (P : auth.AuthState → Prop)
@@ -619,13 +614,13 @@ theorem srvAuthApplyResB_publish (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
 
 /-- **The apply thread publishes the auth state at its applied log** (E3u): from its KV row at the
 latest auth state `sa` and the model's tie of `sa` to the committed raft log `A`, the auth state at
-the log through `i` published (`appliedPubM true`, what `setAppliedIndex.spec` takes with auth on). -/
+the log through `i` published (`appliedPubM`, what `setAppliedIndex.spec` takes with auth on). -/
 theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (sa : auth.AuthState) (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γr : ReadNames)
     (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
     srvApplyKVOn (GF := GF) s E γw x sa ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
       srvApplyKVOn s E γw x sa ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
-      appliedPubM true E γr i := by
+      appliedPubM E γr i := by
   iintro HKV Hka
   iunfold srvApplyKVOn at HKV
   icases HKV with ⟨%ua, Hua, #Hb, Hapf, Hakv, Hbe, Hrev, HAR, Hw⟩
@@ -1031,9 +1026,9 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
 theorem srvApplyKVM_core (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) on s E γw x st ⊢
+    srvApplyKVM (GF := GF) s E γw x st ⊢
       ∃ ua, srvApplyKVCore s E γw x ua ∗
-        (srvApplyKVCore s E γw x ua -∗ srvApplyKVM on s E γw x st) := by
+        (srvApplyKVCore s E γw x ua -∗ srvApplyKVM s E γw x st) := by
   cases on
   · exact srvApplyKV_core s E γw x
   · exact srvApplyKVOn_core s E γw x st

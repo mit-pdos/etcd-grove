@@ -68,8 +68,8 @@ theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyK
 lend's premise). -/
 theorem kvAppliedM_rev (on : Bool) (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)
     (sa : auth.AuthState) :
-    kvAppliedM (GF := GF) on γr.raft γr.kv A x sa ⊢
-      kvAppliedM on γr.raft γr.kv A x sa ∗ ⌜on = true → 1 ≤ sa.revision⌝ := by
+    kvAppliedM (GF := GF) γr.raft γr.kv A x sa ⊢
+      kvAppliedM γr.raft γr.kv A x sa ∗ ⌜on = true → 1 ≤ sa.revision⌝ := by
   cases on with
   | false =>
     iintro H; iframe H; ipureintro; intro h; cases h
@@ -364,10 +364,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   -- the image's clauses at the member's names
   obtain ⟨hci, htm, hrest, hauth⟩ := himA
   rw [hsa] at hauth
-  have hrest' : bkRestAtNAL (appliedTableM true γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
+  have hrest' : bkRestAtNAL (appliedTableM γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
-    have hT : kvLeases γk' A' = appliedTableM true γr A' := by
+    have hT : kvLeases γk' A' = appliedTableM γr A' := by
       rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
@@ -447,7 +447,7 @@ theorem srvSnapDir_of_RO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm
     #HL, #Hzl, #HD, #HF, #HFg, #Hvo, #HQ, #HW, #HSs, #HSi, #HH, #HHi, #HSt, #HM, #Hinv,
     -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hsws⟩
   iunfold srvSnapDir
-  iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft.authOn γr.raft.raft, snapRmM γm
+  iexists stp, ss, config.snapDirOf cfg.DataDir', γd, srvImageM γr.raft.raft, snapRmM γm
   iframe HSt HSi Hinv Hsws
   iintro !> %j #Hj
   iunfold snapRmM

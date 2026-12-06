@@ -534,7 +534,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             ihave HthT : apply.applyTok (GF := GF) E' $$ [Hrdk]
             · iunfold apply.applyTok; iexact Hrdk
             have HE'off : E'.authOn = false := by unfold apply.AEnv.authOn; rw [hoff']; rfl
-            ihave HRS : srvRestM E'.authOn E' γr A' $$ [HRS]
+            ihave HRS : srvRestM E' γr A' $$ [HRS]
             · rw [HE'off, srvRestM_false]; iexact HRS
             -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
             ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft A' (ciEff γ' st'.k)
@@ -947,7 +947,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') -∗
       kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
       (kvLeases γr.kv A') -∗
-      srvRestM true E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso' Hrtm]
+      srvRestM E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso' Hrtm]
   · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
     ihave Hcs : epConfState ep cs' $$ [Hcs]
     · iunfold epConfState; iframe Hcs Hcsok
@@ -1096,7 +1096,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           · iunfold apply.applyTok; iexact Hrdk
           -- (auth-lease S3a §5) the window at the mode's table
           have HE'on : E'.authOn = true := by unfold apply.AEnv.authOn; rw [hM']; rfl
-          ihave HRS : srvRestM E'.authOn E' γr A' $$ [HRS]
+          ihave HRS : srvRestM E' γr A' $$ [HRS]
           · rw [HE'on]; iexact HRS
           -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
           ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft A' (ciEff γ' st'.k)
@@ -1129,7 +1129,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           imod Hback $$ %Dm HRS' HQd Hbeo
             with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
           simp only [hci']
-          ihave HRS : srvRestM true E' γr A' $$ [HRS]
+          ihave HRS : srvRestM E' γr A' $$ [HRS]
           · rw [← HE'on]; iexact HRS
           ihave HKV := HKVk $$ HKVc HAr
           iunfold apply.applyTok at HthT

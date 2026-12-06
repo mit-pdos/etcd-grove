@@ -110,7 +110,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗
     srvApplyKVC K C.s B.E C.γw x sa ∗
-    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
+    srvAppliedOwn C.γr g ∗ appliedLogAt C.γr g x.log ∗ kvRunM C.γr C.ai₀ C.c₀ (ghostOf rp A) x sa ∗
     srvRestRM K.isOn B.E C.γr rp A ∗ srvRLogLb C.ρ.raft rp.A₀ ∗
     (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv B.E.γ ∗ ⌜kv = B.E.kv⌝) ∗
     (∃ w : Nat, srvWTTaken C.wt.cnt w) ∗ acTok K (ciEff B.γ st.k) ∗
@@ -127,7 +127,7 @@ def applyResStopR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entry
 /-- `kvRunM`'s log is committed (`r2d-prime`'s `kvRunM_lb`, `RunWindow.lean:212`). -/
 theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvRunM (GF := GF) on γr ai₀ c₀ A x st ⊢ srvRLogLb γr.raft A ∗ kvRunM on γr ai₀ c₀ A x st := by
+    kvRunM (GF := GF) γr ai₀ c₀ A x st ⊢ srvRLogLb γr.raft A ∗ kvRunM γr ai₀ c₀ A x st := by
   refine (persistent_entails_left ?_).trans sep_comm.1
   cases on
   · unfold kvRunM kvRun kvApplied kvAppliedL
@@ -630,7 +630,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hro with ⟨Hrc, Hrn', -, -⟩
   -- the image's buckets are the model's at `G` (inside the window: the replay changes only the
   -- members)
-  rw [restLeasesWith_bk_congr f (srvIds B.E (appliedTableM B.E.authOn C.γr G).ids) _
+  rw [restLeasesWith_bk_congr f (srvIds B.E (appliedTableM C.γr G).ids) _
     (restModel C.γr.kv.c0 C.γr.raft.raft.boot (C.γr.raft.pre ++ G)) hbk]
   -- the store's part (`mvccImage_stop.law`, with the apply thread's whole share)
   ihave HmB : mvcc.api.mvccBackend C.E.γ 1 (mvcc.api.etcdStorage d)
@@ -652,7 +652,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     · iexists u; iexact Him
     iexact Hpo
   -- the KV names' start values
-  have ekr : kvRunM (GF := GF) AuthC.off.isOn C.γr C.ai₀ C.c₀ G x sa = kvRun C.γr C.ai₀ C.c₀ G x :=
+  have ekr : kvRunM (GF := GF) C.γr C.ai₀ C.c₀ G x sa = kvRun C.γr C.ai₀ C.c₀ G x :=
     rfl
   rw [ekr]
   iunfold kvRun at Hkr

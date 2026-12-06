@@ -234,7 +234,7 @@ open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 /-- The snapshot directory's invariant's parameters in the member's image (`srvCrashImageAt`'s row). -/
 abbrev srvSnapKeepK (k : SrvKN GF) (dd : GoString) : IProp GF :=
-  snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+  snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ)
     (fun j => monoNatLbOwn k.γm (uint.nat j + 1))
 
 /-- **The run's names' pure facts** for member `id` of raft names `γ` (up to the request registry) with
@@ -343,7 +343,7 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
   | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
       ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
       raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       (if o then True else £ 1 ∗ £ 1))
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗

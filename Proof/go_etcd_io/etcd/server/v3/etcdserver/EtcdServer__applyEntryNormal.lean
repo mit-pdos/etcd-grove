@@ -437,7 +437,7 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
       srvApplyKVOn s E ρ.wait x'' sa'' ∗ ⌜entryStep m true x x'' out'⌝ ∗
       entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
-      kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
+      kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
       $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
   · iexists x', out, $sa'
     iframe Hpre Hka HRS
@@ -1876,7 +1876,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       ihave HKV : iprop(∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVOn s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
-          kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
+          kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM E γr (A ++ [m]))
           $$ [HKV Hpre Hka HRS]
       · iexists x, apply.ApplyOut.skipped, sa
         iframe HKV Hpre Hka
@@ -2094,14 +2094,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave HEv := srvEver_grant E A m rq true out U Htyp hdata hdec (plainOrCmpG_lg E rq hpG) HUok
           $$ HEv
         ihave ⟨HGr, HRes, #Hgrq⟩ := grantReqA_of_res E rq true x.log ar out $$ [$HGr $HRes]
-        have hTt : appliedTableM true γr (A ++ [m]) =
-            dispatchTable x.chain rq true (appliedTableM true γr A) := by
+        have hTt : appliedTableM γr (A ++ [m]) =
+            dispatchTable x.chain rq true (appliedTableM γr A) := by
           rw [appliedTableM_true_snoc, kvEntryOn_grant _ _ _ m rq hdec hg]
           simp only
           rw [kvTable_dec _ _ _ m rq Htyp hdata hdec, ← HkA.2, appliedTableM_true_eq, Hxch]
-        ihave HRS : srvRestM true E γr (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestM (GF := GF) true E γr (A ++ [m]) =
-              srvRestT E γr (appliedTableM true γr (A ++ [m])) (A ++ [m]) from rfl]
+        ihave HRS : srvRestM E γr (A ++ [m]) $$ [HLt HRS HEv]
+        · rw [show srvRestM (GF := GF) E γr (A ++ [m]) =
+              srvRestT E γr (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyG E γr A m rq true x x' out f _ _ Htyp hdata hdec HkA.2 hTt
             (by rw [hg.1]; decide) (fun _ => hgr) (fun r => restOut_grant rq true x x' out r hg Hstep0.1)
             Hstep0.1 Hfb
@@ -2177,7 +2177,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           rw [← hSm] at h; exact h
         ihave #HcpW : apply.certPreVW true E x.chain rq x.log
             (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
-              rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
+              rq x.log (srvIds E (appliedTableM γr A).ids)) $$ []
         · iapply certPreVW_kvOutLT_other E true x.chain rq x.log _ _ _ _ _
           simp only [hM, Hch]
           iapply kv_certPreVW_revoke_on E γr.raft γr.kv HNx γr.kv.c0
@@ -2251,20 +2251,20 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave Hrdat := Hrdb $$ Hrv
         -- the auth-on table before and after: the model's (an empty raft prefix, `srvKVInvs`)
         have hpre0 : γr.raft.pre = [] := hpreE
-        have hTA : appliedTableM true γr A = kvLeases γr.kv A := by
+        have hTA : appliedTableM γr A = kvLeases γr.kv A := by
           rw [appliedTableM_true, hpre0, List.nil_append]
-        have hTA' : appliedTableM true γr (A ++ [m]) = lt'' := by
+        have hTA' : appliedTableM γr (A ++ [m]) = lt'' := by
           rw [appliedTableM_true_snoc, hpre0, List.nil_append, ← hSm, ← Hxch, ← hmod]
         have hoT : ∃ o b, out = .dispatched o b ∧
-            ((o = .rejected .auth ∧ appliedTableM true γr (A ++ [m]) = appliedTableM true γr A) ∨
+            ((o = .rejected .auth ∧ appliedTableM γr (A ++ [m]) = appliedTableM γr A) ∨
               (∃ l ns, o = .applied l ns ∧
-                appliedTableM true γr (A ++ [m]) = backendTable rq (appliedTableM true γr A))) := by
+                appliedTableM γr (A ++ [m]) = backendTable rq (appliedTableM γr A))) := by
           refine ⟨o, bo, hout, ?_⟩
           rw [hTA', hTA]
           exact hob
-        ihave HRS : srvRestM true E γr (A ++ [m]) $$ [HLt HRS HEv]
-        · rw [show srvRestM (GF := GF) true E γr (A ++ [m]) =
-              srvRestT E γr (appliedTableM true γr (A ++ [m])) (A ++ [m]) from rfl]
+        ihave HRS : srvRestM E γr (A ++ [m]) $$ [HLt HRS HEv]
+        · rw [show srvRestM (GF := GF) E γr (A ++ [m]) =
+              srvRestT E γr (appliedTableM γr (A ++ [m])) (A ++ [m]) from rfl]
           iapply srvRestT_applyR E γr A m rq out f _ _ Htyp hdata hdec HkA.2 hgr hoT Hfb
           iframe HGI HRq HLt HRS HEv
         ihave #Plea : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
@@ -2445,11 +2445,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             rw [hlmE]; exact apply.AEnv.lm_of_lg_false hg
           -- the model's table is the server's live set when leases are granted (an empty raft prefix)
           have hTids : E.lg = true →
-              (kvLeases γr.kv A).ids = srvIds E (appliedTableM true γr A).ids := fun hg => by
+              (kvLeases γr.kv A).ids = srvIds E (appliedTableM γr A).ids := fun hg => by
             rw [srvIds_lg E _ hg, appliedTableM_true, hpreE, List.nil_append]
           ihave #HcpW : apply.certPreVW true E x.chain rq x.log
               (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
-                rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
+                rq x.log (srvIds E (appliedTableM γr A).ids)) $$ []
           · iapply certPreVW_kvOutLT_tie E true x.chain rq x.log _ _ _ _ _ _ hTids
             simp only [hM, Hch]
             iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv
@@ -2704,7 +2704,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
           ihave HAR := Hcl $$ %hs' %sa Hfu Htie %Hsa'.1 HT Htp
-          ihave HRS : srvRestM true E γr (A ++ [m]) $$ [HRS HLt HEv]
+          ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS HLt HEv]
           · iapply srvRestM_admin E γr A m rq Htyp hdata hdec hadm; iapply srvRestM_close true; iframe HLt HGI HRq HEv; iexists f; iframe HRS; ipureintro; exact Hfb
           ihave #Hnn : iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
               structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗
@@ -2789,7 +2789,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
         ihave HAR := Hcl $$ %hs' %sa' Hfu Htie %Hsa'.1 HT Htp
-        ihave HRS : srvRestM true E γr (A ++ [m]) $$ [HRS HLt HEv]
+        ihave HRS : srvRestM E γr (A ++ [m]) $$ [HRS HLt HEv]
         · iapply srvRestM_admin E γr A m rq Htyp hdata hdec hadm; iapply srvRestM_close true; iframe HLt HGI HRq HEv; iexists f; iframe HRS; ipureintro; exact Hfb
         ihave #Hnn : iprop(⌜ar = null⌝ ∨ ∃ err : GoInterface,
             structFieldRef go_etcd_io.etcd.server.v3.etcdserver.apply.Result go!"Err" ar ↦□ err ∗

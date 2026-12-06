@@ -208,7 +208,7 @@ theorem acBkts_rest (C : AuthC) (n : GoString) (h : acBkts C n) : n ∈ mvcc.res
 /-! ### Bridges to today's mode-indexed names (stage 2 rewrites with them, then deletes them) -/
 
 theorem kvAuthM_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
-    (st : auth.AuthState) : kvAuthM C.isOn s E ua st = acRes C s E ua st := by
+    (st : auth.AuthState) : kvAuthM s E ua st = acRes C s E ua st := by
   cases C <;> rfl
 
 theorem srvTokRights_eq (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = C.mode) :

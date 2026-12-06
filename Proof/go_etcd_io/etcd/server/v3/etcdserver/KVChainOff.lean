@@ -4,7 +4,7 @@
 also takes `γk.ch0 = alarmChain true false false` (`NewServer.specM true`'s premise, with
 `kvInvOff` in its precondition) has an unsatisfiable precondition: `server_new_auth_on` was vacuous
 until the KV invariant was stated for the mode `on`. Since E2w (2026-10-26, `ServerOn.lean`)
-`NewServer.specM on` takes `kvInvM on` (`kvInv` at `on = true`, which agrees with its start chain:
+`NewServer.specM on` takes `kvInv` (`kvInv` at `on = true`, which agrees with its start chain:
 `kvInvOn_ch0`, and is allocatable at the bootstrap log: `kvInvOn_alloc_boot`), so the finding no
 longer applies to it; kept as the check that `kvInvOff` itself is mode-`off` only.
 
@@ -49,7 +49,7 @@ theorem kvInv_ch0_off (γ : ServerRaftNames) (γk : KVNames) :
 
 /-- **`kvInvOff` with a mode-`on` start chain is unsatisfiable**: its start chain and the premise
 `ρ.rd.kv.ch0 = alarmChain true false false` disagree on the auth layer. (Until E2w,
-`NewServer.specM true` took both, so its precondition was unsatisfiable; it takes `kvInvM on`
+`NewServer.specM true` took both, so its precondition was unsatisfiable; it takes `kvInv`
 since.) -/
 theorem kvInv_ch0_on_false (γ : ServerRaftNames) (γk : KVNames)
     (h : γk.ch0 = apply.alarmChain true false false) :

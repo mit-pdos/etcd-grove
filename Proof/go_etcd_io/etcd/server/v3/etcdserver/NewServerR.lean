@@ -159,7 +159,7 @@ theorem NewServer.wp_proofRG
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTP (GF := GF) (hG := hG) false)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) false)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
@@ -385,7 +385,7 @@ theorem NewServer.wp_proofRG
           (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
           confAt γ.cl (uint.nat i') mb' ∗
           monoNatAuthOwn γt 1 ct' ∗ memStorCells M ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
             (fun j => monoNatLbOwn γt (uint.nat j + 1)) ∗
           bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
       WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth HMc Hfiles Hiarea HrDirs0 Hγt Hlc1 Hsd0]
@@ -443,15 +443,15 @@ theorem NewServer.wp_proofRG
       -- by the row as a plain file, sealed here (`snapHeld_intro`) with the counter, already at `j + 1`
       ihave Hft : iprop(|NC={⊤}=> monoNatAuthOwn γt 1 (uint.nat j + 1) ∗ ∃ Ds : backend.Data,
           storage.snapHeld (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds iprop(True) ∗
-          □ srvImageM γ.authOn γ j Ds) $$ [Hcf Hγt Hlc1]
+          □ srvImageM γ j Ds) $$ [Hcf Hγt Hlc1]
       · iintro Hnc
         icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
-        · ihave #Hsdir' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+        · ihave #Hsdir' : snapDirInvB (config.snapDirOf cfg.DataDir') γd (srvImageM γ)
               (snapRmM γt) $$ []
           · iExactEq Hsdir; rfl
           ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
           icases Htake with ⟨Hno, Hup⟩
-          imod snapDir_takeQ (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
+          imod snapDir_takeQ (config.snapDirOf cfg.DataDir') γd (srvImageM γ) (snapRmM γt) j
               (monoNatAuthOwn γt 1 ct₀) iprop(True) (monoNatAuthOwn γt 1 (uint.nat j + 1))
               $$ Hlc1 Hsdir' Hsv Hγt Hno [Hup] Hnc with ⟨Hnc, Hγt, %Ds, Hheld, #HimgS⟩
           · iintro HR
@@ -1835,7 +1835,7 @@ theorem NewServer.wp_proofRG
   imod Hwb with ⟨%wb, %Hwb, Hlown, HWt⟩
   have hγs : envAgree (GF := GF)
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd false, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) E₀ :=
-    -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM on ρ.rd`)
+    -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
     ⟨rfl, HNx0.symm, rfl⟩
   -- the indices
   -- the indices (restart: the apply thread's ghost applied index at the image's `i`)
@@ -2567,10 +2567,10 @@ theorem NewServer.wp_proofRG
       ipureintro; rw [Hγn.1, ← hργ]
     ipureintro; exact ⟨Hc0, Hlog0⟩
   isplitr
-  · -- `#Hkvi` (`srvKVInvsM false`'s, as the component's)
+  · -- `#Hkvi` (`srvKVInvsU`'s, as the component's)
     iapply (srvKVInvsM_C (GF := GF) .off s _ ρ.rd).1
     dsimp only [AuthC.isOn]
-    simp only [srvKVInvsM, srvKVInvsOff, kvInvM, kvCertInvM]
+    simp only [srvKVInvsU, srvKVInvsOff, kvInv, kvCertInv]
     iframe Hkci Hsrl Hkvinv
     isplitr
     · iexact HkvSG

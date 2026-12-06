@@ -11,7 +11,7 @@ apply thread, the readers and the proposers in the mode `on` read.
 
 Then the server as the apply thread sees it (`isServer`): `isServerM`, with the wait in the mode
 (`waitInvM`, E3b) and the atomics' row in the mode (`srvAtomicsM`: `srvAppliedInvM` and
-`srvKVInvsM`, E2w's `srvKVInvs` at `true`); and the apply thread's applier state with auth on
+`srvKVInvsU`, E2w's `srvKVInvs` at `true`); and the apply thread's applier state with auth on
 (`srvApplyKVOn`): `srvApplyKV` with the auth resource at the model's latest auth state
 (`srvAuthApplyResB`, E3c/E3l) and the base applier's auth layer (`srvUberBase`, E3k; E3o), from
 which the server applier's latest-state facts (`apply.uberKVL`, E2y; `apply.uberAuthStepsL`, E3c)
@@ -76,7 +76,7 @@ theorem kvLogsOkM_insert (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) (
 /-- `kvLogsOkM_insert` under `kvLogsPubM` (E3u; the current applied index unchanged). -/
 theorem kvLogsPubM_insert (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a v : w64) (L : mvcc.Log) :
-    kvLogsPubM (GF := GF) on E γr M a ∗ kvLogAtM on γr v L ⊢ kvLogsPubM on E γr (M.insert v L) a := by
+    kvLogsPubM (GF := GF) E γr M a ∗ kvLogAtM on γr v L ⊢ kvLogsPubM E γr (M.insert v L) a := by
   iintro ⟨H, #HA⟩
   icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨#Hk, #Hp⟩
   iapply (kvLogsPubM_iff on E γr _ a).2
@@ -150,7 +150,7 @@ publishes `L`, the mode's KV model of the committed log through `i`. -/
 theorem applied_jumpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
     (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
     ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
-      kvLogAtM on γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM on E γr i ={⊤}=∗
+      kvLogAtM on γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i ={⊤}=∗
       srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L := by
   iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub
   iunfold srvAppliedInvM at Hinv
@@ -220,11 +220,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The server's atomics in the mode `on`** (`srvAtomics` at `false`): the applied index's
 invariant over the mode's model (`srvAppliedInvM`) and the KV invariants in the mode
-(`srvKVInvsM`). -/
+(`srvKVInvsU`). -/
 def srvAtomicsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(srvAppliedInvM on s E γr ∗
     inv srvN (∃ v : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) v) ∗
-    srvKVInvsM on s E γr)
+    srvKVInvsU s E γr)
 
 instance srvAtomicsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvAtomicsM (GF := GF) on s E γr) := by
@@ -369,34 +369,25 @@ def srvApplyKVOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
 
 /-- **The apply thread's applier state in the mode `on`** (the auth-mode merge's step 1,
 2026-10-29): `srvApplyKV` off (the auth state `st` unused), `srvApplyKVOn` on. -/
-def srvApplyKVM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
+def srvApplyKVM (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) : IProp GF :=
-  match on with
-  | false => srvApplyKV s E γw x
-  | true => srvApplyKVOn s E γw x st
+  srvApplyKVOn s E γw x st
 
-theorem srvApplyKVM_false (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : srvApplyKVM (GF := GF) false s E γw x st = srvApplyKV s E γw x := rfl
 
 theorem srvApplyKVM_true (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
-    (st : auth.AuthState) : srvApplyKVM (GF := GF) true s E γw x st = srvApplyKVOn s E γw x st :=
+    (st : auth.AuthState) : srvApplyKVM (GF := GF) s E γw x st = srvApplyKVOn s E γw x st :=
   rfl
 
 /-- **The KV model's applied state in the mode `on`** (step 1): `kvApplied` off (the start's auth
 state `st₀` and the latest `st` unused), `kvAppliedOn` on, at the model's table (auth-lease S3a). -/
-def kvAppliedM (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
+def kvAppliedM (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
-  match on with
-  | false => kvApplied γ γk A x
-  | true => kvAppliedOn γ γk A x st (kvLeases γk A)
+  kvAppliedOn γ γk A x st (kvLeases γk A)
 
-theorem kvAppliedM_false (γ : ServerRaftNames) (γk : KVNames)
-    (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvAppliedM (GF := GF) false γ γk A x st = kvApplied γ γk A x := rfl
 
 theorem kvAppliedM_true (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvAppliedM (GF := GF) true γ γk A x st = kvAppliedOn γ γk A x st (kvLeases γk A) :=
+    kvAppliedM (GF := GF) γ γk A x st = kvAppliedOn γ γk A x st (kvLeases γk A) :=
   rfl
 
 end server

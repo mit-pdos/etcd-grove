@@ -55,10 +55,10 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 open mvcc.api (mvccLeases)
 
 /-- **`imageLeasesAt` in the auth mode `on`** (auth-lease S3a, Draft rev 5 §4, review r3 F2): the image's
-lease bucket at the mode's table (`appliedTableM on`; off, `imageLeasesAt`'s). -/
+lease bucket at the mode's table (`appliedTableM`; off, `imageLeasesAt`'s). -/
 def imageLeasesAtM [GooseExts] (on : Bool) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : Prop :=
-  imageLeasesAtT γr (appliedTableM on γr A') P D A'
+  imageLeasesAtT γr (appliedTableM γr A') P D A'
 
 theorem imageLeasesAtM_false [GooseExts] (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : imageLeasesAtM false γr P D A' = imageLeasesAt γr P D A' := by
@@ -143,15 +143,15 @@ theorem ever_live_modeM (E : apply.AEnv GF) (lp : Loc) (mono : Bool) (U L : List
     ipureintro; exact fun _ => H
 
 /-- **The store invariant of a server in either auth mode, with its witness and permit the
-server's** (`srvKVInvsM`'s: the raft witness `kvNx γr on` of the mode's model, the permit
+server's** (`srvKVInvsU`'s: the raft witness `kvNx γr on` of the mode's model, the permit
 `crevOk`). -/
 theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢
+    srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
         ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr on⌝ := by
   cases on
   · iintro #H
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, -⟩
     iframe Hk
@@ -166,11 +166,11 @@ theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : 
 /-- **The lessor-window tie and the witness's facts, at the server's KV invariants in either auth mode** (auth-lease
 S4 item 7b F4: what the snapshot path's free marker and the apply thread's window push take). -/
 theorem srvKVInvsM_winTie (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢
+    srvKVInvsU (GF := GF) s E γr ⊢
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗ ⌜envWitOk E⌝ := by
   cases on
   · iintro #H
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, -, %Hm, -, -, #Ht⟩
     iframe Ht
@@ -339,7 +339,7 @@ def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) 
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
     applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
-    srvApplyKVM on s E' ρ.wait x' (kvAuth γr.kv A') ∗ srvRestM on E' γr A' ∗
+    srvApplyKVM s E' ρ.wait x' (kvAuth γr.kv A') ∗ srvRestM E' γr A' ∗
     -- (the mvcc merge) `lean`'s `srvKVCloserW s E'` was here: over the API the close right is the
     -- apply thread's `mvccOpen` (`srvApplyKVM`'s `cmpOwn`)
     srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (srvOpenQ E'.authMode) ∗
@@ -377,13 +377,11 @@ abbrev srvSnapAppliedOn (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Lo
 
 /-- **`specSnapM`'s post, by the mode** (F9): lean's `srvSnapApplied` off, `srvSnapAppliedOn`
 on. -/
-def srvSnapAppliedM (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
+def srvSnapAppliedM (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
-  match on with
-  | false => srvSnapApplied s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
-  | true => srvSnapAppliedOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
 
 /-- **`srvSnapAppliedG` is `srvSnapAppliedM` in a mode the server runs in.** -/
 theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
@@ -392,7 +390,7 @@ theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci
     (hany : E.authMode ≠ .any) :
     srvSnapAppliedG (GF := GF) E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
         ast cl ⊢
-      srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
+      srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   cases hM : E.authMode with
   | any => exact absurd hM hany
   | offN γo =>

@@ -805,6 +805,18 @@ theorem kvRaftOfOn_disabled (c₀ : w64) (ch : apply.Chain) :
 /-- `srvAuthSt0` is disabled. -/
 theorem srvAuthSt0_enabled : srvAuthSt0.enabled = false := rfl
 
+/-- `noAuthEnable`, one entry on (no-mode N3 m5a: the merged `kvInv`'s conjunct at a commit). -/
+theorem noAuthEnable_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel)
+    (h : noAuthEnable c₀ A)
+    (he : ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq →
+      apply.dispatchKind rq ≠ .authEnable) :
+    noAuthEnable c₀ (A ++ [e]) := by
+  intro m hm rq ht hd hdec hi
+  rw [List.mem_append, List.mem_singleton] at hm
+  rcases hm with hm | rfl
+  · exact h m hm rq ht hd hdec hi
+  · exact he rq ht hd hdec
+
 /-- `noAuthEnable` of a log holds of its sublists. -/
 theorem noAuthEnable_sub (c₀ : w64) {A B : List EntryModel} (hs : ∀ m ∈ A, m ∈ B)
     (h : noAuthEnable c₀ B) : noAuthEnable c₀ A :=

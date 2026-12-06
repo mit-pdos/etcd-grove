@@ -287,7 +287,7 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
   simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
 
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
-invariant at its names, as `NewServer.specM true`'s `kvInvM true`. -/
+invariant at its names, as `NewServer.specM true`'s `kvInv`. -/
 theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName)
     -- (auth-lease S3a, as `srvMemberBoot_alloc`'s since lease-mono3 step 2: `kvInv` keeps the grant
@@ -306,7 +306,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
+        kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids := by
   iintro #Hkv Hp Hwt
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γsl, Hsl⟩

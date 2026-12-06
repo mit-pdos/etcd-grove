@@ -128,7 +128,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
     -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
     (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
-      id ∈ (appliedTableM true γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
+      id ∈ (appliedTableM γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
     (hbr : mvcc.bridgeParams d.P)
     -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
     -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
@@ -166,7 +166,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (the lease-expiry plan's S2–S4, review r1 F1, 2026-11-05) in either auth mode, the image's log
     -- extends the applied one (until then the `on` arm's alone, `snapAuthImgM`)
     (hAA' : A <+: A')
-    (hA' : snapRestImgM E.authOn γr d.P D A' ∧
+    (hA' : snapRestImgM γr d.P D A' ∧
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
     -- grants none) the image's lease bucket the records of its log's live leases
@@ -221,7 +221,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM E.authOn s E ρ.wait x (kvAuth γr.kv A) ∗ srvRestRpM E.authOn E γr A r0 ∗
+       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ srvRestRpM E.authOn E γr A r0 ∗
        -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
        -- arm's alone, `snapAuthResM`)
        srvRLogLb γr.raft A' ∗
@@ -288,7 +288,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
-    {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
+    {{ RET #(); ciRaftTerm γ.ci rt ∗ srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
       notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): the cases, the empty snapshot (`specEmpty`), a

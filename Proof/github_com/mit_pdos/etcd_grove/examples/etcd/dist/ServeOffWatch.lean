@@ -137,7 +137,7 @@ theorem watchSrvAtV_of_member (γk : KVNames) (mid : w64) (s pw : Loc) (E : appl
       watchSrvAtV γk mid R (etcdstart.srvWOf E γr false) := by
   iintro ⟨#Hrd, #Hw⟩
   ihave #Hinv := srvKVInvs_of_read s E γr $$ Hrd
-  ihave #Hc : srvKVCoreM false E γr $$ []
+  ihave #Hc : srvKVCore E γr $$ []
   · rw [srvKVCoreM_false]; iexact Hinv
   iunfold v3rpc.isWatchServer at Hw
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hwso⟩

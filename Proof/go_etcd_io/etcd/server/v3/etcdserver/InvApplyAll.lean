@@ -102,7 +102,7 @@ once; any other message may be duplicated, its credits made anew (`msgCredits_in
 `MsgProp`'s; 2026-10-30, the repair: until then `msgCredits_none`). (2026-10-19,
 D22 S-i) A snapshot's database image carries `srvImage` (`dbImage` at the fresh cluster's start;
 the server's clusters send no snapshot); (2026-11-03, the auth-on pair's F8) in the cluster's auth
-mode, `srvImageM γ.authOn` (`srvImageOn` when it runs auth on). (2026-10-31, S1: moved here from `InvBuild`, for
+mode, `srvImageM` (`srvImageOn` when it runs auth on). (2026-10-31, S1: moved here from `InvBuild`, for
 `isServerApplyAll`'s transport.) (raft-entsize §4, 2026-11-10) Its messages are of bounded size when the
 cluster states a bound on proposed data (`Sz`). -/
 def srvNet (γ : SrvRaft) : NetPayload GF :=
@@ -113,7 +113,7 @@ def srvNet (γ : SrvRaft) : NetPayload GF :=
     P_pers := fun st => by infer_instance
     dup := fun st h => msgCredits_intro γ.cl srvClusterN st (fun e => h (Or.inr e))
     Sz := γ.cl.maxData ≠ none
-    img := fun i D => srvImageM γ.authOn γ i D
+    img := fun i D => srvImageM γ i D
     img_pers := fun i D => by infer_instance }
 
 /-- The namespace of `s.inflightSnapshots`'s invariant. -/

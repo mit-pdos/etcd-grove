@@ -1,6 +1,6 @@
 /-
-**The rest buckets one entry later with auth on** (auth-lease S3a §6, Draft rev 5 §4): `srvRestM true`
-(`srvRestT` at the mode-`on` model's table, `appliedTableM true`) after an entry that neither grants nor
+**The rest buckets one entry later with auth on** (auth-lease S3a §6, Draft rev 5 §4): `srvRestM`
+(`srvRestT` at the mode-`on` model's table, `appliedTableM`) after an entry that neither grants nor
 revokes, whose table the model keeps (`appliedTableM_true_nonLease`, `appliedTableM_true_nodata`): the
 `ApplyCmpArm`/`InvRest` lemmas (`srvRest_nodata`, `srvRest_admin`, `srvRest_applyP`, `srvRest_applyP0`) at
 the auth-on table. Lean-first (no Rocq counterpart).
@@ -28,14 +28,14 @@ variable [GooseExts]
 
 /-- The auth-on table one entry later is the mode-`on` model's step. -/
 theorem appliedTableM_true_snoc (γr : ReadNames) (A : List EntryModel) (m : EntryModel) :
-    appliedTableM true γr (A ++ [m]) =
+    appliedTableM γr (A ++ [m]) =
       (kvEntryOn γr.kv.c0 γr.kv.ch0
         (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) m).2.2 := by
   rw [appliedTableM_true]; unfold kvLeases kvFold
   rw [← List.append_assoc, kvRaftOfOn_snoc]
 
 theorem appliedTableM_true_eq (γr : ReadNames) (A : List EntryModel) :
-    appliedTableM true γr A =
+    appliedTableM γr A =
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)).2.2 := by
   rw [appliedTableM_true]; rfl
 
@@ -44,7 +44,7 @@ theorem appliedTableM_true_nonLease (γr : ReadNames) (A : List EntryModel) (m :
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
-    appliedTableM true γr (A ++ [m]) = appliedTableM true γr A := by
+    appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   rw [appliedTableM_true_snoc, appliedTableM_true_eq]
   generalize kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A) = S
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
@@ -58,7 +58,7 @@ theorem appliedTableM_true_nonLease (γr : ReadNames) (A : List EntryModel) (m :
 /-- **An entry with no data keeps the auth-on table.** -/
 theorem appliedTableM_true_nodata (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) :
-    appliedTableM true γr (A ++ [m]) = appliedTableM true γr A := by
+    appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   rw [appliedTableM_true_snoc, appliedTableM_true_eq]
   generalize kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A) = S
   rcases kvEntryOn_table_eq_or γr.kv.c0 γr.kv.ch0 S m with h | h
@@ -70,7 +70,7 @@ theorem appliedTableM_nonLease {on : Bool} (γr : ReadNames) (A : List EntryMode
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
-    appliedTableM on γr (A ++ [m]) = appliedTableM on γr A := by
+    appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   cases on
   · simp only [appliedTableM_false]; exact appliedTable_nonLease γr A m rq ht hd hdec hg hr
   · exact appliedTableM_true_nonLease γr A m rq ht hd hdec hg hr
@@ -78,7 +78,7 @@ theorem appliedTableM_nonLease {on : Bool} (γr : ReadNames) (A : List EntryMode
 /-- **At either mode, an entry with no data keeps the table.** -/
 theorem appliedTableM_nodata {on : Bool} (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) :
-    appliedTableM on γr (A ++ [m]) = appliedTableM on γr A := by
+    appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   cases on
   · simp only [appliedTableM_false]; exact appliedTable_nodata γr A m ht hd
   · exact appliedTableM_true_nodata γr A m ht hd
@@ -93,20 +93,20 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 open Iris.ProofMode in
-/-- **`srvRestM true` one entry later, the table kept**, from the opened image through a writer `g` that
+/-- **`srvRestM` one entry later, the table kept**, from the opened image through a writer `g` that
 commutes with the lease records and is the entry's rest effect. -/
 theorem srvRestM_keep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
-    (hT : appliedTableM true γr (A ++ [m]) = appliedTableM true γr A)
+    (hT : appliedTableM γr (A ++ [m]) = appliedTableM γr A)
     (g : apply.RestM → apply.RestM)
     (hg : ∀ id t r, g (apply.restGrantT id t r) = apply.restGrantT id t (g r))
     (hre : restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ [m])) =
       g (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))
-    (f : w64 → w64) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM true γr A) f) :
-    srvGrantIf E ∗ srvReqsIf E (appliedTableM true γr A) ∗
-      apply.ltHalf E (srvIds E (appliedTableM true γr A).ids) ∗
-      E.RO (g (apply.restLeasesWith f (srvIds E (appliedTableM true γr A).ids)
+    (f : w64 → w64) (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
+      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗
+      E.RO (g (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
-      srvEver E (A ++ [m]) ⊢ srvRestM true E γr (A ++ [m]) := by
+      srvEver E (A ++ [m]) ⊢ srvRestM E γr (A ++ [m]) := by
   iintro ⟨#HG, #HQ, HL, HR, HU⟩
   iapply (srvRestM_eq_at true E γr (A ++ [m])).2
   rw [hT, hre]
@@ -122,7 +122,7 @@ theorem srvRestM_keep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
 open Iris.ProofMode in
 /-- An entry with no data (`srvRest_nodata` at the mode's table; auth-lease S3a2 §5: at either mode). -/
 theorem srvRestM_nodata {on : Bool} (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
-    (ht : m.typ = W32 0) (hd : m.data = []) : srvRestM on E γr A ⊢ srvRestM on E γr (A ++ [m]) := by
+    (ht : m.typ = W32 0) (hd : m.data = []) : srvRestM E γr A ⊢ srvRestM E γr (A ++ [m]) := by
   iintro H
   ihave ⟨H, HU⟩ := (srvRestM_eq_at on E γr A).1 $$ H
   iapply srvRestM_snoc on E γr A m (appliedTableM_nodata γr A m ht hd)
@@ -134,7 +134,7 @@ open Iris.ProofMode in
 theorem srvRestM_admin {on : Bool} (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
-    srvRestM on E γr A ⊢ srvRestM on E γr (A ++ [m]) := by
+    srvRestM E γr A ⊢ srvRestM E γr (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   iintro H
   ihave ⟨H, HU⟩ := (srvRestM_eq_at on E γr A).1 $$ H
@@ -150,14 +150,14 @@ theorem srvRestM_applyP0 (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMo
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index))
     (hp : plainOrCmp rq ∨ kvCover rq) (hs : apply.applyStep rq v3 x x' out)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM true γr A) f) :
-    srvGrantIf E ∗ srvReqsIf E (appliedTableM true γr A) ∗
-      apply.ltHalf E (srvIds E (appliedTableM true γr A).ids) ∗
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗
+      apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗
       E.RO (apply.restOut rq v3 out
-        (apply.restLeasesWith f (srvIds E (appliedTableM true γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRestM true E γr (A ++ [m]) := by
+      srvRestM E γr (A ++ [m]) := by
   have hk : apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke := by
     rcases hp with hp | hp
     · exact plainOrCmp_nonLease rq hp
@@ -178,15 +178,15 @@ theorem srvRestM_applyP (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv3 : v3 = decide (uint.Z γr.kv.c0 < uint.Z m.index))
     (hp : plainOrCmp rq) (hs : apply.applyStep rq v3 x x' out)
-    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM true γr A) f) :
-    srvGrantIf E ∗ srvReqsIf E (appliedTableM true γr A) ∗ grantReqA E rq v3 out ∗
-      ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTableM true γr A).ids) out⌝ ∗
-      apply.ltHalf E (apply.grantIdsA rq v3 out (srvIds E (appliedTableM true γr A).ids)) ∗
+    (hfb : E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f) :
+    srvGrantIf E ∗ srvReqsIf E (appliedTableM γr A) ∗ grantReqA E rq v3 out ∗
+      ⌜apply.grantOutOkA x.chain rq v3 (srvIds E (appliedTableM γr A).ids) out⌝ ∗
+      apply.ltHalf E (apply.grantIdsA rq v3 out (srvIds E (appliedTableM γr A).ids)) ∗
       (∃ t : w64, ⌜apply.grantTTLOk rq t⌝ ∗ E.RO (apply.grantRestA t rq v3 out (apply.restOut rq v3 out
-        (apply.restLeasesWith f (srvIds E (appliedTableM true γr A).ids)
+        (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))))) ∗
       srvEver E (A ++ [m]) ⊢
-      srvRestM true E γr (A ++ [m]) := by
+      srvRestM E γr (A ++ [m]) := by
   have hk := (plainOrCmp_nonLease rq hp).1
   rw [apply.grantIdsA_nonGrant _ _ _ _ hk]
   simp only [apply.grantRestA_nonGrant _ _ _ _ _ hk]
@@ -368,9 +368,11 @@ theorem kv_entry_grantFresh_on (γ : ServerRaftNames) (γk : KVNames)
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
   iunfold kvGrantIds at HG
   icases HG with ⟨%U, %HU, HUs⟩

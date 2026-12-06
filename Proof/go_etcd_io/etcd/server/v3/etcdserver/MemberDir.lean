@@ -268,7 +268,7 @@ def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=
 def kvMember (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
   iprop(⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
       E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
-    kvInvM on ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
+    kvInv ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
 
 /-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
 `auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/

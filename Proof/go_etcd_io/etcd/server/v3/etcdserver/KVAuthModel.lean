@@ -41,7 +41,7 @@ the model's (`adminNext_of_det`, `kvEntryOn_of_granted`, `kvEntryOn_of_refused`)
 predicates hold of a `nil` or non-empty `RangeEnd` only (`apply.authEnd_eq`, nomode N1b-4).
 
 **Additive.** Nothing here changes `kvInvOff`, `kvModel`, `plainLog` or `kvWorkOff`: the mode `on` has its
-own (`kvInv`, `kvModel`, `plainLogOn`, `kvWork`), and `kvInvM on` is `kvInvOff` at `on = false`
+own (`kvInv`, `kvModel`, `plainLogOn`, `kvWork`), and `kvInv` is `kvInvOff` at `on = false`
 by definition (`kvInvM_false`), so every mode-`off` statement keeps its text.
 
 Lean-first (no Rocq counterpart).
@@ -748,16 +748,6 @@ instance kvWorkOn_timeless (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel)
     Timeless (kvWork (GF := GF) cfg γk L) := by
   unfold kvWork; infer_instance
 
-/-- `kvWorkOff` gives `kvWork`. -/
-theorem kvWorkOn_of_kvWork (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel)
-    (hlg : γk.lg = false) :
-    kvWorkOff (GF := GF) cfg γk L ⊢ kvWork cfg γk L := by
-  unfold kvWorkOff kvWork
-  iintro ⟨%h, #H, -⟩
-  iframe H
-  ipureintro
-  exact ⟨fun m hm => entryShapeOn_of_entryShape γk.lm m (h.1 m hm), h.2⟩
-
 /-! ### A client's view of the auth history (the auth-mode merge's 5b, 2026-10-29) -/
 
 end defsHF
@@ -902,20 +892,6 @@ instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
   unfold kvInv; infer_instance
 
-/-- **The KV invariant, the auth mode an unused argument** (no-mode N3 m5a: one invariant; the
-argument goes with the dispatcher's last callers). -/
-def kvInvM (_on : Bool) (γ : ServerRaftNames) (γk : KVNames) : IProp GF := kvInv γ γk
-
-theorem kvInvM_true (γ : ServerRaftNames) (γk : KVNames) :
-    kvInvM (GF := GF) true γ γk = kvInv γ γk := rfl
-
-theorem kvInvM_eq (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
-    kvInvM (GF := GF) on γ γk = kvInv γ γk := rfl
-
-instance kvInvM_persistent (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
-    : Persistent (kvInvM (GF := GF) on γ γk) := by
-  unfold kvInvM; infer_instance
-
 end defsHF
 
 section defs
@@ -1000,7 +976,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iapply inv_alloc
   inext
   iexists []
-  rw [kvModelOn_nil, kvLeasesOn_nil]
+  rw [show kvModelSt γk [] = kvStateOf γk.log0 [] from rfl]
   isplitl [HL]
   · iexact HL
   isplitl [Hσ]
@@ -1227,6 +1203,8 @@ theorem authHistView_excl (γ : ServerRaftNames) (γk : KVNames)
     ⊢ kvInv (GF := GF) γ γk -∗ authHistView γk hs -∗ authHistView γk hs' ={E}=∗ False := by
   iintro #Hinv H1 H2
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   unfold authHistView at *
@@ -1245,6 +1223,8 @@ theorem authHistLb_of_reqLogLb (γ : ServerRaftNames) (γk : KVNames)
       authHistLb γk (admStates γk L₀) := by
   iintro #Hinv #H0
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   ihave ⟨HL, %Hp⟩ := srvReqLogLb_prefix γ L L₀ $$ [HL H0]
@@ -1409,9 +1389,11 @@ theorem kv_log_plain_on (γ : ServerRaftNames) (γk : KVNames)
         γk.ch0 = apply.alarmChain true false false⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+  imod srvRLog_lb γ (⊤ \ ↑kvMainN) srvRaftN_kvMainN
     L B $$ Hr HL HB with ⟨HL, %Hp⟩
   ihave %HBi := srvRLogLb_idx γ B $$ HB
   imod Hclose $$ [HL Hσ Hh HG] with -
@@ -1434,6 +1416,8 @@ theorem kvInvOn_log0 (γ : ServerRaftNames) (γk : KVNames) :
     ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜mvcc.LogNoLease γk.log0⌝ := by
   iintro #Hinv
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -

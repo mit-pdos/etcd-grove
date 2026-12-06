@@ -14,14 +14,14 @@ the match reduces), so nothing mode-off changes:
   request or a revocation was rejected by the auth layer exactly when `st` does not grant it at `lb`'s lease
   items, `kvGrantedL`, and (auth-lease S3b) its outcome is lease-exact at the model's table `lt`), which the apply thread
   in the mode `on` hands over (E2t/E2y's `outcomeOn`). `reqWaitRM`, `waitInvM`, `srvReqFieldsAtM`,
-  `isServerReqM`: the wait's registration and the proposer's view over it and `kvInvM` (E2w).
+  `isServerReqM`: the wait's registration and the proposer's view over it and `kvInv` (E2w).
 - `resPostM`: the applied result as `processInternalRaftRequestOnce.spec` reports it with auth on.
 - `reqPropOkM`: the proposal's permission **at the wire request**. In the mode `on` the check reads
   the request's principal, the header `processInternalRaftRequestOnce` fills in from the context
   (`AuthInfoFromCtx`) before it proposes, so the result `Qh hm` is a function of that header: for
   every header `hm`, `reqPropOkOn` of `withHeader rq hm` (E2w's, at the request the apply thread
   decodes); off, `reqPropOk` with a result not reading the header.
-- `kv_prop_au_M`: the proposal's update from `kvInvM`, at the decoded request (the stamped one,
+- `kv_prop_au_M`: the proposal's update from `kvInv`, at the decoded request (the stamped one,
   `proto.MarshalIRR`): `kv_prop_au` off (through `reqPropOk_wire`), `kv_prop_au_on` on.
 
 Lean-first (no Rocq counterpart).
@@ -196,17 +196,13 @@ def resultΨOn (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mv
     apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt ∗ entryWitOn E.authMode ρ rq lb st lt)
 
 /-- **The result the proposer expects, in the auth mode `on`**: `resultΨ` off, `resultΨOn` on. -/
-def resultΨM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
+def resultΨM (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
     GoInterface → IProp GF :=
-  match on with
-  | false => resultΨ E ρ rq F
-  | true => resultΨOn E ρ rq F
+  resultΨOn E ρ rq F
 
-theorem resultΨM_false (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
-    resultΨM (GF := GF) false E ρ rq F = resultΨ E ρ rq F := rfl
 
 theorem resultΨM_true (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRModel) (F : mvcc.Log) :
-    resultΨM (GF := GF) true E ρ rq F = resultΨOn E ρ rq F := rfl
+    resultΨM (GF := GF) E ρ rq F = resultΨOn E ρ rq F := rfl
 
 /-- **What the proposer learns of the model at the entry its result is of**, the outcome `out` met
 at the log `lb` after the committed prefix `L`: off, `lb` the mode-off model of `L`; on, `(st, lb)`
@@ -449,7 +445,7 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
 def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
     (Ψ : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log), idClaim ρ.ids id d γf ∗
-    floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM on E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
+    floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
 
 theorem reqWaitRM_false (ρ : ReqNames) (E : apply.AEnv GF) :
     reqWaitRM (GF := GF) false ρ E = reqWaitR ρ E := rfl
@@ -480,8 +476,8 @@ theorem srvIndexInvsM_false (s : Loc) (E : apply.AEnv GF) :
     srvIndexInvsM (GF := GF) false s E = srvIndexInvs s E := rfl
 
 /-- **The server as a proposer sees it, in the auth mode `on`** (`srvReqFieldsAt` with `waitInvM`,
-`kvInvM` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
-the certificates' invariant `kvCertInvM`; the compaction mode's tie `kvTieM` went with the field, Stage B′). -/
+`kvInv` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
+the certificates' invariant `kvCertInv`; the compaction mode's tie `kvTieM` went with the field, Stage B′). -/
 def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
@@ -501,8 +497,8 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvsM on s E ∗
-    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv ∗
-    kvCertInvM on ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
+    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗
+    kvCertInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -795,13 +791,13 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     (hdec : apply.irrDecode d = some rq') (hw : rq' = apply.withHeader rq hm)
     (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (γf : GName) (hid : apply.irrId rq' = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) :
-    ⊢ kvInvM (GF := GF) on γ γk -∗ kvCertInvM on γ γk -∗ srvRaftLogInv γ -∗
+    ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
       reqPropOkM on γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   cases on
   · rw [kvInvM_false]
-    simp only [kvCertInvM]
+    simp only [kvCertInv]
     iintro #Hinv #Hci #Hrl #Hcl #Hreg - Hok
     iunfold reqPropOkM at Hok
     icases Hok with ⟨⟨%Qr, Hok, %HQh⟩, %Ha⟩

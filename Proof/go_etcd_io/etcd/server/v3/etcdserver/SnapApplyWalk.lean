@@ -188,7 +188,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM E.authOn s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
+       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ E.RO r0 ∗
        apply.ltHalf E L0 ∗ apply.everOwn E U ∗
        -- (in the monotone mode, every id of `U` live: `ever_live_modeM`)
        □ (⌜mono = true → ∀ u ∈ U, u ∈ L0⌝ -∗

@@ -121,7 +121,7 @@ theorem rangeEvents_same (σ : KVState) (o : OpFull) (lo : Nat) : σ.rangeEvents
 /-- **The server's KV core in a mode has its witness at the mode's model** (`E.Nx` is
 `srvApi.kvNx γr on`: `kvNxOff`/`kvNxOn` at the start auth state, by definition). -/
 theorem srvKVCoreM_Nx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVCoreM on E γr ⊢ ⌜E.Nx = srvApi.kvNx γr on⌝ := by
+    srvKVCore E γr ⊢ ⌜E.Nx = srvApi.kvNx γr on⌝ := by
   cases on
   · rw [srvKVCoreM_false]
     iintro #H
@@ -137,7 +137,7 @@ theorem srvKVCoreM_Nx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
 certificates' invariant holds), at which a read update can fire (in place of mvcc's start-log
 seal `idxSealed [[], []]`). -/
 theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVCoreM on E γr ⊢ |={⊤}=> ∃ L : mvcc.Log, E.Nx L := by
+    srvKVCore E γr ⊢ |={⊤}=> ∃ L : mvcc.Log, E.Nx L := by
   iintro #H
   ihave %HNx := srvKVCoreM_Nx on E γr $$ H
   rw [HNx]

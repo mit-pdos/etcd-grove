@@ -145,7 +145,7 @@ the one written-out triple (step 6 of `notes/spec-first-plan.md`'s hubs, 2026-11
 and every change to the construction was made three times; they are its instances below). The
 compactor by its slot (`v3compactor.bootCfg`: off, or on in revision or periodic mode; the KV admits compaction
 requests in either auth mode, since the `cmp` removal's Stages B and B′). With auth on, the simple token provider (and,
-auth-lease S3c, 2026-11-15, in a granting cluster no lease expiring; until then no lease granted); the KV invariant, the raft environment and the built part are the mode's (`kvInvM on`,
+auth-lease S3c, 2026-11-15, in a granting cluster no lease expiring; until then no lease granted); the KV invariant, the raft environment and the built part are the mode's (`kvInv`,
 `srvErM on`, `srvBuiltG on`, `ServerOn.lean`; at `on = false` today's: `kvInvM_false`, ...). With auth
 on, the proof (`NewServer.wp_proofG`) takes the auth store's construction as the contract
 `authSrvTP true` (`AuthSrv.lean`). -/
@@ -192,8 +192,8 @@ abbrev NewServer.specG (on : Bool) : Prop :=
   -- `v3compactor.bootCfg`: off, or on in revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`,
   -- 2026-11-04, the user's approval; until the `cmp` removal, on only in compaction mode)
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-  -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s
-  -- `E.Nx = kvNxM on ρ.rd`, `srvApi.kvNx` per mode, which `envAgree`'s `E.Nx = E₀.Nx` reads off the post)
+  -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsU`'s
+  -- `E.Nx = kvNxM ρ.rd`, `srvApi.kvNx` per mode, which `envAgree`'s `E.Nx = E₀.Nx` reads off the post)
   E₀.Nx = srvApi.kvNx ρ.rd on →
   -- the logic's thread bound (D17: the adequacy theorem's `T`, its caller's choice; J8a-6,
   -- 2026-11-01, the user's decision: `2 ^ 28` (until then `2 ^ 31`), the transport's pool of `lgMu`
@@ -305,7 +305,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
       -- the KV invariant at the bootstrap log (D19g (a): allocated with raft's ghost state,
       -- whose standing update `noopAu` it gives, `srvRaftBoot_alloc`)
-      "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       -- (D21 M2, 2026-10-19) the raft network, whose payload is the server's (`srvNet`) and
       -- directory `bootstrap`'s (until then the named premise `transportEffectsOk`); (2026-10-24,
       -- rafthttp stage 6d) its HTTP side ready (until then the member's slot, `netSlot γn id`)
@@ -460,7 +460,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
       "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
-      "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -567,7 +567,7 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
       "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
       "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
-      "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
+      "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
       "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
       "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
       "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗

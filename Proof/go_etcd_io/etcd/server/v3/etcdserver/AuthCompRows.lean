@@ -6,7 +6,7 @@ the rows the five merged linked specs (`run`, `start`, `Start`, `applyAll.specBa
 where today's are indexed by `on : Bool` or split into off/on twins, each with its bridge to
 today's rows (under `hC : E.authMode = C.mode` where a row reads the environment's mode).
 
-* model and flag rows stay `Bool`, used at `C.isOn` (`kvInvM`, `srvAppliedInvM`, `srvCM`, ...;
+* model and flag rows stay `Bool`, used at `C.isOn` (`kvInv`, `srvAppliedInvM`, `srvCM`, ...;
   `kvRunM`, new here, joins them);
 * resource rows and their containers: `srvApplyKVC`, `srvKVInvsC`, `srvAtomicsC`, `isServerC`,
   `applyBuiltC`, `isServerBuiltC`, `applyStartC`, `isServerRunC`.
@@ -42,25 +42,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The KV names' ties to the environment with auth off** (`srvKVInvsOff`'s): the compaction mode
 and retention, and the lease-granting mode, the environment's. Nothing with auth on, where they
 have no producer (`kvTieM`, ReqOn, is a different row: the request side's). -/
-def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
-  match on with
-  | false => γr.kv.cret = E.cret ∧ γr.kv.lm = E.lm
-  | true => True
+def kvNameTiesM (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
+  True
 
 /-- **The store's witness in the auth mode `on`** (R6, 2026-11-07, the `lean` merge: `srvKVInvsOff`'
 `kvNxOff`, `srvKVInvs`'s `kvNxOn` from `srvAuthSt0`). -/
-def kvNxM (on : Bool) (γr : ReadNames) : mvcc.Log → IProp GF :=
-  match on with
-  | false => kvNxOff γr.raft γr.kv
-  | true => kvNxOn γr.raft γr.kv
+def kvNxM (γr : ReadNames) : mvcc.Log → IProp GF :=
+  kvNxOn γr.raft γr.kv
 
 /-- **The apply thread's KV ghost state at `A`** (a model row): `kvRun` off (the auth state `st`
 unused), `kvRunAtOn` at `st` on. -/
-def kvRunM (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
+def kvRunM (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
     (st : auth.AuthState) : IProp GF :=
-  match on with
-  | false => kvRun γr ai₀ c₀ A x
-  | true => kvRunAtOn γr ai₀ c₀ A x st
+  kvRunAtOn γr ai₀ c₀ A x st
 
 /-- **The apply thread's applier state** at `x` and the model's auth state `st` (`srvApplyKV`
 off, `srvApplyKVOn` on: `srvApplyKVM`'s, with the auth part the component's). -/
@@ -73,7 +67,7 @@ def srvApplyKVC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
     -- (the lease-expiry merge) the lessor's range deleter (`srvApplyKV`'s, `srvApplyKVOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ))
 
-/-- **The apply thread's KV invariants** (`srvKVInvsM`'s): the mode's KV and certificates'
+/-- **The apply thread's KV invariants** (`srvKVInvsU`'s): the mode's KV and certificates'
 invariants from `srvAuthSt0`, the raft log's, the KV names' ties (off's, `kvNameTiesM`), the modes
 the component needs (`acModesOk`: on, compaction off), and the component's
 invariants (`acInv`). (R6, 2026-11-07, the `lean` merge: `lean`'s tie `E.γ.cok = γr.kv.cok` and
@@ -81,10 +75,10 @@ mvcc's permit invariant `crevPermIs` replaced, as in `srvKVInvsOff`/`srvKVInvs`,
 invariant at the chain's witness and permit, `envWitOk`, the permit `kvCpOk` and the witness the
 mode's model's, `kvNxM`; `acModesOk` at the KV names' compaction mode, `srvKVInvs`'s.) -/
 def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(kvInvM C.isOn γr.raft γr.kv ∗ kvCertInvM C.isOn γr.raft γr.kv ∗
+  iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-    ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
-    ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
+    ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM γr⌝ ∗
+    ⌜kvNameTiesM E γr⌝ ∗ ⌜acModesOk C γr.kv.lg⌝ ∗
     -- (auth-lease S3a) on, `srvKVInvs`'s lease-mode and empty-prefix rows
     ⌜C.isOn = true → γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗ acInv C s E γr ∗
     -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvKVInvsOff`'s, `srvKVInvs`'s)
@@ -132,8 +126,8 @@ def applyBuiltC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
     revAuth E x₀.log ∗
     -- (the lease-expiry merge) the lessor's range deleter (`applyBuilt`'s, `applyBuiltOn`'s)
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
-    srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRunM C.isOn γr ai₀ c₀ [] x₀ srvAuthSt0 ∗
-    srvRestM C.isOn E γr [] ∗ srvApRes s γr [] ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k))
+    srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRunM γr ai₀ c₀ [] x₀ srvAuthSt0 ∗
+    srvRestM E γr [] ∗ srvApRes s γr [] ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k))
 
 /-- **`Hsnap`'s restart form** (R2d'a A9; `rnSnapOnce`'s, `InvRunRes.lean:334`): `run`'s one call of
 the raft storage's `Snapshot()` (`server.go:760` at `673da07c8`) answers a snapshot at index `i` and
@@ -179,8 +173,8 @@ def applyBuiltR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterf
       apply.applierFor ua E ∗ srvApplyKVW E ua x₀) ∗
     revAuth E x₀.log ∗
     (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗
-    srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM C.isOn γr ai₀ c₀ A₀ x₀ sa₀ ∗
-    srvRestM C.isOn E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
+    srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
+    srvRestM E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
     -- (AR-9, 2026-12-02) the consistent index's load supply, beside `loopOk`: a restart whose backend
     -- `recoverSnapshot` made from the WAL's snapshot starts unloaded
     ciLoadSup γr.raft.raft.cl γ st₀)
@@ -333,8 +327,8 @@ def srvRestartAtR (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInte
     (∃ rt : w64, ciRaftTerm γ.ci rt ∗ ⌜rt₀ ≠ W64 0 → rt ≠ W64 0⌝) ∗
     srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVC C s E γw x₀ sa₀ ∗
-    srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM C.isOn γr ai₀ c₀ A₀ x₀ sa₀ ∗
-    srvRestM C.isOn E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
+    srvAppliedOwn γr g₀ ∗ appliedLogAt γr g₀ x₀.log ∗ kvRunM γr ai₀ c₀ A₀ x₀ sa₀ ∗
+    srvRestM E γr A₀ ∗ srvApRes s γr A₀ ∗ srvForceSnapAddr s ↦ f ∗ acTok C (ciEff γ st₀.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g₀` (until then Go's `ai`)
     srvSnapOwn s ci E γr γ g₀ ∗
     -- (AR-9, 2026-12-02) the consistent index's load supply (`applyBuiltR`'s)
@@ -447,7 +441,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-! ### Bridges to today's rows (stage 3 deletes today's rows, then these) -/
 
 theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
-    kvRunOn (GF := GF) γr ai₀ c₀ [] x ⊣⊢ kvRunM true γr ai₀ c₀ [] x srvAuthSt0 := by
+    kvRunOn (GF := GF) γr ai₀ c₀ [] x ⊣⊢ kvRunM γr ai₀ c₀ [] x srvAuthSt0 := by
   constructor
   · exact kvRunOn_nil_at γr ai₀ c₀ x
   · unfold kvRunM kvRunOn kvRunAtOn
@@ -458,16 +452,16 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
 
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
-    srvApplyKVM (GF := GF) C.isOn s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
+    srvApplyKVM (GF := GF) s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
   refine (srvApplyKVM_open C.isOn s E γw x st).trans ?_
   simp only [kvAuthM_eq]
   exact .rfl
 
 theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) C.isOn s E γr ⊣⊢ srvKVInvsC C s E γr := by
+    srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by
   cases C with
   | off =>
-    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvsOff, kvInvM, kvCertInvM, kvNameTiesM,
+    dsimp only [AuthC.isOn, srvKVInvsU, srvKVInvsC, srvKVInvsOff, kvInv, kvCertInv, kvNameTiesM,
       acModesOk, kvNxM]
     constructor
     · iintro ⟨#H1, #H2, #H3, #Hs, %Hc, %HNx, %Hlm, #Hw⟩
@@ -495,7 +489,7 @@ theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
       · ipureintro; exact Ht.2
       iexact Hw
   | on γa =>
-    dsimp only [AuthC.isOn, srvKVInvsM, srvKVInvsC, srvKVInvs, kvInvM, kvCertInvM, kvNameTiesM,
+    dsimp only [AuthC.isOn, srvKVInvsU, srvKVInvsC, srvKVInvs, kvInv, kvCertInv, kvNameTiesM,
       acModesOk, kvNxM]
     constructor
     · iintro ⟨⟨#H1, #H2, #H3, #Htie, #Hs, %Hc, %HNx, %Hm, #Hw⟩, #Hu⟩
@@ -683,14 +677,14 @@ theorem isServerBuiltM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM 
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (hC : E.authMode = C.mode) :
-    isServerBuiltM (GF := GF) C.isOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
+    isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
         srvStop.slot s E γn Er ⊢
       isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   have hK := srvKVInvsM_C (GF := GF) C s E γr
   cases C with
   | off =>
     have hA := applyBuilt_C (GF := GF) s γ ci b E γr ai₀ c₀ x₀ hC
-    dsimp only [AuthC.isOn, srvKVInvsM] at hK
+    dsimp only [AuthC.isOn, srvKVInvsU] at hK
     unfold isServerBuiltM isServerBuilt isServerBuiltC srvBuiltRC
     simp only [AuthC.isOn, srvReqBuiltM_false, srvAppliedInvM_false, srvCM_false]
     iintro ⟨⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩, Hsk⟩
@@ -922,8 +916,8 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
       isServerM C.isOn s γ ci TM E ρ γr ∗
-      kvAppliedM C.isOn γr.raft γr.kv A x sa ⊢
-      |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv A x sa ∗
+      kvAppliedM γr.raft γr.kv A x sa ⊢
+      |={⊤}=> kvAppliedM γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
@@ -945,15 +939,13 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
 /-- `kvRunM`'s parts: the KV's ghost state at the mode's and the start's indices. -/
 theorem kvRunM_split (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvRunM (GF := GF) on γr ai₀ c₀ A x st =
-      iprop(kvAppliedM on γr.raft γr.kv A x st ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) := by
+    kvRunM (GF := GF) γr ai₀ c₀ A x st =
+      iprop(kvAppliedM γr.raft γr.kv A x st ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) := by
   cases on <;> rfl
 
-theorem kvRunM_false (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
-    (st : auth.AuthState) : kvRunM (GF := GF) false γr ai₀ c₀ A x st = kvRun γr ai₀ c₀ A x := rfl
 
 theorem kvRunM_true (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)
-    (st : auth.AuthState) : kvRunM (GF := GF) true γr ai₀ c₀ A x st = kvRunAtOn γr ai₀ c₀ A x st :=
+    (st : auth.AuthState) : kvRunM (GF := GF) γr ai₀ c₀ A x st = kvRunAtOn γr ai₀ c₀ A x st :=
   rfl
 
 /-- **The server's view's names** (`isServer_lg`'s): the request names' reads the view's, and off

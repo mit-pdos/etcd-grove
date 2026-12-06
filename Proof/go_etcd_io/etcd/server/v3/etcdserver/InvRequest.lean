@@ -296,6 +296,10 @@ theorem kvMainN_sub : (↑kvMainN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "m
 
 theorem kvShN_sub : (↑kvShN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "share"
 
+/-- A mask holding `kvN` holds `kvMainN`. -/
+theorem kvMainN_sub_of {E : CoPset} (h : (↑kvN : CoPset) ⊆ E) : (↑kvMainN : CoPset) ⊆ E :=
+  fun p hp => h p (kvMainN_sub p hp)
+
 theorem kvShN_kvMainN : (↑kvShN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
   mask_ndot_ne' kvN "share" "main" (by decide)
 

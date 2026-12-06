@@ -197,7 +197,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     icases Hwait with ⟨%wi, %Hwi', #HReg, #HTrig, -⟩
     rw [Hwi']
     (try wp_auto)
-    wp_apply HReg $$ %id %(resultΨM on E ρ rq' F) [Hslot] as %ch ⟨%γh, Hrecv, #Hregd⟩
+    wp_apply HReg $$ %id %(resultΨM E ρ rq' F) [Hslot] as %ch ⟨%γh, Hrecv, #Hregd⟩
     · iframe Hslot
       imodintro
       iunfold reqWaitRM
@@ -318,7 +318,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           · ipureintro; rfl
           isplitr
           · iexact Hchan
-          iapply handoff_rcv_au γh ch (waitVal γh (resultΨM on E ρ rq' F)) iprop(True) iprop(False) false _
+          iapply handoff_rcv_au γh ch (waitVal γh (resultΨM E ρ rq' F)) iprop(True) iprop(False) false _
             $$ Hho Hlc1 Hcons
           inext
           iintro %x %ok ⟨Hcons', Hgot⟩

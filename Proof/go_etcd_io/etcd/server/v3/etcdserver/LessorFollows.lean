@@ -132,7 +132,7 @@ the clients' view (`etcdKV`) is the KV state of a log `C`, the mode's model of t
 `none` it attaches no lease (the mode's plain log from the lease-free start). -/
 theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KVState) (Em : CoPset)
     (hk : ↑kvN ⊆ Em) :
-    ⊢ srvKVCoreM on E γr -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
+    ⊢ srvKVCore E γr -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
       ⌜∃ (C : mvcc.Log) (lt : LeaseTable), σ = kvStateOf C lt ∧
         (γr.kv.lm = .none → mvcc.LogNoLease C)⌝ := by
   cases on
@@ -160,6 +160,8 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     iintro #Hinvs Hc
     icases Hinvs with ⟨#HkI, -⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, -⟩
+    have HkvM := kvMainN_sub_of hk
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
     iunfold etcdKV at Hc
@@ -181,7 +183,7 @@ KV state is the clients' view's (`etcdKV`): the mode's model of the committed lo
 prefix's (`srvRLog_lb`). -/
 theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L2 : mvcc.Log) (σ : KVState)
     (Em : CoPset) (hk : ↑kvN ⊆ Em) (hr : ↑srvRaftN ⊆ Em \ ↑kvN) :
-    ⊢ srvKVCoreM on E γr -∗ E.Nx L1 -∗ E.Nx L2 -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
+    ⊢ srvKVCore E γr -∗ E.Nx L1 -∗ E.Nx L2 -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
       ⌜∃ (C : mvcc.Log) (lt : LeaseTable), σ = kvStateOf C lt ∧ L1 <+: C ∧ L1 ≠ [] ∧ L2 <+: C ∧ L2 ≠ []⌝ := by
   cases on
   · rw [srvKVCoreM_false]
@@ -237,6 +239,8 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     icases H1 with ⟨%A1, #HA1, %hA1⟩
     icases H2 with ⟨%A2, #HA2, %hA2⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, -⟩
+    have HkvM := kvMainN_sub_of hk
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
     imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A1 $$ HrI HLf HA1 with ⟨HLf, %Hp1⟩
@@ -288,19 +292,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- **What the law takes of the server's KV invariants, in either auth mode**: the store invariant, its witness the
 mode's (`kvNx`) and its permit `crevOk`, the lessor-window tie, and the KV names' lease mode the environment's. -/
 theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢
+    srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
       ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr on ∧ γr.kv.lm = E.lm⌝ := by
   cases on
   · iintro #H
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, %Hlm, #Ht⟩
     iframe Hk Ht
     ipureintro; exact ⟨Hm.2.2, HNx, Hlm⟩
   · iintro #H
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     icases H with ⟨#H', -⟩
     iunfold srvKVInvs at H'
     icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
@@ -309,7 +313,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
 
 /-- The reader's view's KV invariants (`srvReadFieldsAtM`'s). -/
 theorem srvKVInvsM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsM on s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   iintro #Hsrd
   iunfold isServerReadM at Hsrd
   icases Hsrd with ⟨%v, Hsrd⟩

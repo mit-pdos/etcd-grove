@@ -711,12 +711,9 @@ def snapAuthImgM (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
 premise): the image's rest buckets, the lessor's and the alarm store's aside (the lease bucket
 the records', `imageLeasesAt`; the alarm bucket empty); with auth on, all but the auth ones (the rest model does not model the admin writes:
 its auth buckets stay `authBoot`). -/
-def snapRestImgM (on : Bool) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
+def snapRestImgM (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : Prop :=
-  match on with
-  | false => (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk =
-      <[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))
-  | true => ∀ n, ¬ auth.authBkts n →
+  ∀ n, ¬ auth.authBkts n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n
 

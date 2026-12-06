@@ -956,7 +956,7 @@ theorem rangeErrReply_of_errAt (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (d : v3rpc.KVDep GF) (Q : KVState → IProp GF)
     (P : mvcc.Log → Int → Prop) (A : Prop)
     (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
-    ⊢ srvKVCoreM (GF := GF) E.authOn E γr -∗
+    ⊢ srvKVCore (GF := GF) E γr -∗
       (⌜A⌝ ∨ rangeErrAt E.authOn E γr c F o (v3rpc.rangeDepQM E.authOn γr.kv d) P) ={⊤}=∗
       (⌜A⌝ ∨ rangeErrReply E γr c F o Q P) := by
   iintro #Hcore (%Ha | Hat)

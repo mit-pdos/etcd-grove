@@ -89,7 +89,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **The cluster's facts give its KV invariant** with auth on (`kvInvM true` is `kvInv`): `authShare`'s. -/
+/-- **The cluster's facts give its KV invariant** with auth on (`kvInv` is `kvInv`): `authShare`'s. -/
 theorem kvInvOn_of_clusterFacts (c : ClusterNames) :
     clusterFactsOf (G := Gg) c true ⊢ kvInv (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf etcdstart.clusterFacts

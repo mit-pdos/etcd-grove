@@ -120,7 +120,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have hz : uint.Z (W64 0) = 0 := rfl
   rw [hM] at hrest
   -- (auth-lease S3a §5) the window's table is the mode-`on` model's (empty in a cluster granting none)
-  have hT : (if E.lg then appliedTableM (auth.AuthMode.on γa).isOn γr A else []) =
+  have hT : (if E.lg then appliedTableM γr A else []) =
       kvLeases γr.kv (γr.raft.pre ++ A) := by
     cases hlg : E.lg
     · have hl0 : γr.kv.lm = .none := hlm.trans (apply.AEnv.lm_of_lg_false hlg)

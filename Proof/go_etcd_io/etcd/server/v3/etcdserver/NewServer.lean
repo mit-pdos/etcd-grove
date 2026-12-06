@@ -277,7 +277,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) on)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) on)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
@@ -451,7 +451,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
         "Hcok" ∷ ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗
         "Hrev" ∷ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         "Hrd" ∷ srvReadNamesFreshNK ρ.rd ∗
-        "#Hkvinv" ∷ kvInvM on ρ.rd.raft ρ.rd.kv ∗
+        "#Hkvinv" ∷ kvInv ρ.rd.raft ρ.rd.kv ∗
         "#Hnet" ∷ netHttpOk γn id ∗ "%Hγn" ∷ ⌜γn.N = srvNet γ ∧ γn.dir = dir⌝ ∗
         "%Hsloc" ∷ ⌜γ.snapLoc id = some γd⌝ ∗ "Hsdir" ∷ ghostMapAuth γd 1 (∅ : GMap w64 Unit) ∗
         "%Hbuq" ∷ ⌜apply.backendUnderQuota⌝ ∗
@@ -1766,7 +1766,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   imod Hwb with ⟨%wb, %Hwb, Hlown, HWt⟩
   have hγs : envAgree (GF := GF)
       ({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) E₀ :=
-    -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM on ρ.rd`)
+    -- (R8) the stand-in's witness the server's (`specG`'s premise `E₀.Nx = kvNxM ρ.rd`)
     ⟨rfl, HNx0.symm, rfl⟩
   -- the indices
   imod (srvIndices_allocM on s
@@ -2544,7 +2544,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
   · -- `#Hkvi`
     unfold Perennial.named
     cases on
-    · simp only [srvKVInvsM, srvKVInvsOff, kvInvM, kvCertInvM]
+    · simp only [srvKVInvsU, srvKVInvsOff, kvInv, kvCertInv]
       iframe Hkci Hsrl Hkvinv
       isplitr
       · iexact HkvSG
@@ -2565,7 +2565,7 @@ theorem NewServer.wp_proofGAtA_keeps (on : Bool)
       isplitr
       · iexact HwTie
       iexact Hlrdinv
-    · simp only [srvKVInvsM, srvKVInvs, kvInvM, kvCertInvM]
+    · simp only [srvKVInvsU, srvKVInvs, kvInv, kvCertInv]
       isplit
       · iframe Hkci Hsrl Hkvinv Htie
         isplitr
@@ -3085,7 +3085,7 @@ theorem NewServer.wp_proofGAtA (on : Bool)
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) on)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) on)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
@@ -3255,7 +3255,7 @@ theorem NewServer.wp_proofGAt (on : Bool)
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) on)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) on)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
@@ -3437,7 +3437,7 @@ theorem NewServer.wp_proofG (on : Bool)
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) on)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) on)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'
@@ -3617,7 +3617,7 @@ theorem NewServer.wp_proofM (on : Bool)
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
     (hTP : authSrvTPAt (GF := GF) (hG := hG) on)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
-    (hKit : uberKitM (GF := GF) (hG := hG) on)
+    (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
     -- (R6, 2026-11-07, the `lean` merge) mvcc's API laws the boot uses (the store over its
     -- storage, `BootStore.boot_storage`; the store invariant, `bootStore_holds`; the readers'

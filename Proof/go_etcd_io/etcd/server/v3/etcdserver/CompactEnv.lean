@@ -107,7 +107,7 @@ theorem kvLogLb_len (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- The readers' view, in either auth mode, holds the KV invariants at its names (`srvReadFieldsAtM`). -/
 theorem isServerReadM_kvInvs (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsM on s E γr := by
+    isServerReadM (GF := GF) on s E γr ⊢ srvKVInvsU s E γr := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
   iexact H
@@ -115,10 +115,10 @@ theorem isServerReadM_kvInvs (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
 /-- The KV names' retention is the environment's, in either auth mode (`srvKVInvsOff`'s tie off,
 `srvKVInvs`'s on: the `cmp` removal's Stage B, 2026-12-06). -/
 theorem srvKVInvsM_cret (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) on s E γr ⊢ ⌜γr.kv.cret = E.cret⌝ := by
+    srvKVInvsU (GF := GF) s E γr ⊢ ⌜γr.kv.cret = E.cret⌝ := by
   cases on
   · iintro #H
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     iunfold srvKVInvsOff at H
     icases H with ⟨-, -, -, -, %Hm, -⟩
     ipureintro; exact Hm.1
@@ -132,10 +132,10 @@ theorem srvKVInvsM_cret (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNam
 on, over `kvInv`'s tie `γk.rlog = γ.raft.log`: the `cmp` removal's Stage B, 2026-12-06, for the
 compactor with auth on). -/
 theorem kvRevLb_of_srvRevLbM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (r : w64) :
-    ⊢ srvKVInvsM (GF := GF) on s E γr -∗ srvRevLb E (sint.Z r) ={⊤}=∗ kvRevLb γr.kv r := by
+    ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRevLb E (sint.Z r) ={⊤}=∗ kvRevLb γr.kv r := by
   cases on
   · iintro #H #Hlb
-    iunfold srvKVInvsM at H
+    iunfold srvKVInvsU at H
     iunfold srvKVInvsOff at H
     icases H with ⟨#Hkv, -, #Hrl, -, -, %HNx, -⟩
     iapply (kvRevLb_of_srvRevLb γr.raft γr.kv E HNx ⊤ (fun _ _ => CoPset.mem_full)
