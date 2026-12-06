@@ -2796,13 +2796,13 @@ theorem etcd_kvRunOksV [HasExt reflectExt] (p q s : Loc)
   iexact H5
 
 /-- **etcd's server serves its KV methods, with others, in its auth mode** (`etcd_kv_served_with`'s
-over the auth mode `E.authOn`, the auth component's stage 5; per-type stage B3: each run on a fork
+over the deployment's auth setting `ρ.kv.au`, the auth component's stage 5; per-type stage B3: each run on a fork
 of grpc's, `grpc.serve`): the server at `addr` (with the streams `sms`) serves the KV methods at the specs over the mode
 (`etcdKVMethodsM`) and the methods `ms` (each meeting grpc's run contract), the KV runs borrowing
 their readers from the server's built pools (`srvRevokeBuilt`: `raftPool`, the inner pool) and its
 run pool (`srvRunPool`), with the levels they take (`srvLevels`). The server's views in its mode
-(`isServerReqM E.authOn`, `isServerReadM E.authOn`, the published auth index `srvAuthLb`, the KV
-server's answers `srvKVAnsM E.authOn`); with auth off, its read names are the request path's
+(`isServerReqM ρ.kv.au`, `isServerReadM ρ.kv.au`, the published auth index `srvAuthLb`, the KV
+server's answers `srvKVAnsM ρ.kv.au`); with auth off, its read names are the request path's
 (`hρ`). -/
 theorem etcd_kv_servedM_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64) (il im iu : GoFunc)
@@ -2898,7 +2898,9 @@ theorem etcd_kv_servedM_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
 /-- **etcd's server serves its KV methods, with others** (as `etcd_kv_served`; the closed lease
 example, 2026-11-02): one `grpc.serve` serves the KV methods and the methods `ms` (met at the slot
 grpc's run contract; per-type stage B3: the KV runs borrow from the server's pools,
-`etcd_kv_servedM_with`). -/
+`etcd_kv_servedM_with`), at an auth-off deployment (`hau : ρ.kv.au = false`: the specs over the
+store's off-mode `etcdPutSpecEWl` etc.; no-mode N3 m5a: until then over the off views `isServerReq`,
+`isServerRead`, now the server's views at `ρ.kv.au` with the mode not `.any` and `srvAuthLb`). -/
 theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (ms : List (GrpcMethod GF))
@@ -2957,7 +2959,8 @@ service registered on the `*quotaKVServer` `q` (`RegisterKVServer(gs, NewQuotaKV
 `etcdKVRegs q` among the registered methods; per-type stage B3: each run on a fork of grpc's,
 borrowing from the server's built pools and run pool, `srvRevokeBuilt`, `srvRunPool`, with the levels
 `srvLevels`), registers etcd's `Put`, `Range` and `DeleteRange` specs at `addr` (`isGrpcRpc`).
-Premises: the server's (`isServerReq`, `isServerRead`, its `*kvServer` `p`, the id budget
+Premises: the server's (`isServerReqM ρ.kv.au`, `isServerReadM ρ.kv.au`, `srvAuthLb`, the mode not
+`.any`, at an auth-off deployment `ρ.kv.au = false`; its `*kvServer` `p`, the id budget
 `□ |==> idCred ρ.ids 1` of `srvStarted`), the quota wrapper over `p` (`quotaKVServerAt`: what
 `NewQuotaKVServer(s)` returns), the interceptors' contracts (`srvInterceptorOk`: what
 `newLogUnaryInterceptor(s)` and `newUnaryInterceptor(s)` return, proved; grpc-prometheus's,
@@ -4192,7 +4195,7 @@ From the gRPC handler down to the server's lessor (`v3rpc/InvLease.lean`): the g
 `RegisterLeaseServer` is given (`NewQuotaLeaseServer(s)`: its `LeaseGrant` checks the quota first,
 its `LeaseRevoke` is the embedded `*LeaseServer` `lp`'s, promoted), `LeaseServer.LeaseGrant` and
 `LeaseServer.LeaseRevoke` (the server's call, then the header filled), over the server's lease
-methods taken as a contract (`v3rpc.raftLessorM E.authOn s E ρ S`, a premise, as the KV's `raftKV`), meet
+methods taken as a contract (`v3rpc.raftLessorM ρ.kv.au s E ρ S`, a premise, as the KV's `raftKV`), meet
 the client's specs `etcdLeaseGrantSpecAny`/`etcdLeaseRevokeSpec` at the server's model of etcd
 (`v3rpc.etcdModelOfServer E`): `etcd_lease_served` registers them at `addr`, and
 `client_lessor_isEtcdLease_served`/`client_new_isEtcdLeaseClient_served` restate the client's
@@ -4202,8 +4205,8 @@ methods together (one `grpc.serve`: the run slot `etcdGrpcSlot`, the lessor cont
 handlers' slot `etcdRunSlot`). The server side (`EtcdServer.LeaseGrant`/`LeaseRevoke` through
 `raftRequest`, meeting `raftLessorM`) is `v3rpc`'s `lessorGrantOkLiveM_server`/`lessorRevokeOkM_server`.
 (Auth-lease S4, the C5′ merge, D5, 2026-11-16: the contract is `raftLessorM E.authOn s E ρ S`, until
-then the auth-off `raftLessor s E S`; these results are auth-off, `E.authOn = false`, from
-`isServerReq` or a premise of the two handler results.)
+then the auth-off `raftLessor s E S`; these results are at an auth-off deployment, `ρ.kv.au = false` (no-mode N3 m5a: until then `E.authOn = false`), from
+a premise of every result here (`hau`), with the views `isServerReqM ρ.kv.au`.)
 -/
 
 section lease_served
@@ -4628,7 +4631,7 @@ the `*quotaLeaseServer` `q` over the `*LeaseServer` `lp` (`etcdLeaseRegs q` amon
 methods; per-type stage B3: each run on a fork of grpc's, borrowing from the server's built pools and
 run pool a bundle that holds `etcdLeaseSlot s S`, `h1`, `h2`), registers etcd's `LeaseGrant` and
 `LeaseRevoke` specs at `addr` at the server's model of etcd (`isGrpcRpc`), given the server's lease
-methods' contract (`raftLessorM E.authOn s E ρ S`, a premise). -/
+methods' contract (`raftLessorM ρ.kv.au s E ρ S`, a premise). -/
 theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
     (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) (S F : IProp GF)
     (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
@@ -4743,7 +4746,7 @@ theorem etcd_kv_lease_served [HasExt reflectExt] (addr : GoString) (p q lp ql s 
 /-- **The client's lessor meets the clients' lease contract against etcd's server**
 (`client_lessor_isEtcdLease` at the server's model, its registrations from `etcd_lease_served`):
 the premises are the server's (built with the Lease service on `q` over `lp`, the lessor contract
-`raftLessorM E.authOn s E ρ S`, its pools and a bundle holding `etcdLeaseSlot s S`) and the keep-alive stream's (`leaseKAStreamOk`, still a
+`raftLessorM ρ.kv.au s E ρ S`, its pools and a bundle holding `etcdLeaseSlot s S`) and the keep-alive stream's (`leaseKAStreamOk`, still a
 premise). -/
 theorem client_lessor_isEtcdLease_served [HasExt reflectExt] (l : Loc) (addr : GoString)
     (lp q s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
