@@ -12,6 +12,7 @@ extension knows them so). Its proof is `wp_osFsync2`'s, with `insertC` for `inse
 module
 
 public import Proof.os.CrashSt
+public import GooseLang.Ext.Fs.FsyncCommit
 
 @[expose] public section
 
@@ -140,16 +141,14 @@ theorem cBytes_update (i : Ino) (c : Nat → Bool) : ∀ (off : Nat) (xs ys : Li
   | _, [], _ :: _, _, hl => by simp at hl
   | _, _ :: _, [], _, hl => by simp at hl
 
-/-- **`fsync`/`fdatasync` with the bytes per byte** (see the file header): those of `cF` whole, made
-durable; those of `cD` at `dqd`, durable inside `[dlo, dhi)`, passed through; on success, every byte
-of `cD` is durable when the file has no cut. On failure, which is never `EINTR`, nothing changes. -/
-theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
+/-- `wp_osFsyncC`'s step (`wp_os_step`'s premise), for its commit variant `wp_osFsyncCC`. -/
+theorem osFsyncC_step (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
     (cF cD : Nat → Bool) (dqd : DFrac)
     (hdur : ∀ k (hk : k < xs.length), cD k = true → m.dlo ≤ k → k < m.dhi → xs[k] = durB xs[k].1)
     (hcov : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
       b < xs.length ∧ (cF b = true ∨ cD b = true))
-    (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino (DFrac.own 1) m -∗
+    (Φ : val → IProp GF) :
+    ⊢ osMeta (L := L) d.ino (DFrac.own 1) m -∗
       cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
       (∀ e : w64,
         ((⌜e = 0 ∧ (m.cut = none → ∀ k (hk : k < xs.length), cD k = true → xs[k] = durB xs[k].1)⌝ ∗
@@ -159,10 +158,12 @@ theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List B
             cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs)) -∗
         osFd (L := L) fd dq d -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
         Φ (#e)) -∗
-      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E {{ Φ }} := by
-  iintro #Hinv Hfd Hm Hbs Hrs HΦ
-  iapply wp_os_step "Fsync" _ Φ (by simp) hE (by simp [DataOp]) $$ Hinv
-  iintro %st %Γb %Γm %Γf %Γt %h Hw
+      osFd (L := L) fd dq d -∗
+      ∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
+        ⌜∃ e' h' st', FsStepV "Fsync" (#fd) h st () e' h' st' ()⌝ ∗
+        ▷ ∀ e' h' st', ⌜FsStepV "Fsync" (#fd) h st () e' h' st' ()⌝ ==∗
+          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗ WP e' @ s; E {{ Φ }} := by
+  iintro Hm Hbs Hrs HΦ Hfd %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
   obtain ⟨hwf, hcoh⟩ := Hwc
@@ -340,6 +341,66 @@ theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List B
     iapply HΦ $$ [Hm Hbs] Hfd Hrs
     iright; iframe; ipureintro; exact ⟨he, hEINTR⟩
 
+
+
+/-- **`fsync`/`fdatasync` with the bytes per byte** (see the file header): those of `cF` whole, made
+durable; those of `cD` at `dqd`, durable inside `[dlo, dhi)`, passed through; on success, every byte
+of `cD` is durable when the file has no cut. On failure, which is never `EINTR`, nothing changes. -/
+theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
+    (cF cD : Nat → Bool) (dqd : DFrac)
+    (hdur : ∀ k (hk : k < xs.length), cD k = true → m.dlo ≤ k → k < m.dhi → xs[k] = durB xs[k].1)
+    (hcov : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
+      b < xs.length ∧ (cF b = true ∨ cD b = true))
+    (hE : ↑osN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino (DFrac.own 1) m -∗
+      cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
+      (∀ e : w64,
+        ((⌜e = 0 ∧ (m.cut = none → ∀ k (hk : k < xs.length), cD k = true → xs[k] = durB xs[k].1)⌝ ∗
+            osMeta (L := L) d.ino (DFrac.own 1) m.synced ∗
+            cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 (xs.map (fun x => durB x.1))) ∨
+         (⌜e ≠ 0 ∧ e ≠ EINTR⌝ ∗ osMeta (L := L) d.ino (DFrac.own 1) m ∗
+            cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs)) -∗
+        osFd (L := L) fd dq d -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
+        Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv Hfd Hm Hbs Hrs HΦ
+  iapply wp_os_step "Fsync" _ Φ (by simp) hE (by simp [DataOp]) $$ Hinv
+  iapply osFsyncC_step fd dq d m xs cF cD dqd hdur hcov Φ $$ Hm Hbs Hrs HΦ Hfd
+
+/-- **`wp_osFsyncC` committing the file's create entry** (#88 ask 2): with `osCreatedAtO d.ino xo`,
+on success also `osCommittedO xo` (`wp_os_stepFsyncCm`, `GooseLang/Ext/Fs/FsyncCommit.lean`). -/
+theorem wp_osFsyncCC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List ByteG)
+    (cF cD : Nat → Bool) (dqd : DFrac)
+    (hdur : ∀ k (hk : k < xs.length), cD k = true → m.dlo ≤ k → k < m.dhi → xs[k] = durB xs[k].1)
+    (hcov : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
+      b < xs.length ∧ (cF b = true ∨ cD b = true))
+    (xo : Option Nat) (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ osCreatedAtO (L := L) d.ino xo -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino (DFrac.own 1) m -∗
+      cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
+      (∀ e : w64,
+        ((⌜e = 0 ∧ (m.cut = none → ∀ k (hk : k < xs.length), cD k = true → xs[k] = durB xs[k].1)⌝ ∗
+            osMeta (L := L) d.ino (DFrac.own 1) m.synced ∗
+            cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 (xs.map (fun x => durB x.1)) ∗
+            osCommittedO (L := L) xo) ∨
+         (⌜e ≠ 0 ∧ e ≠ EINTR⌝ ∗ osMeta (L := L) d.ino (DFrac.own 1) m ∗
+            cBytes (L := L) d.ino (fun _ => DFrac.own 1) cF 0 xs)) -∗
+        osFd (L := L) fd dq d -∗ cBytes (L := L) d.ino (fun _ => dqd) cD 0 xs -∗
+        Φ (#e)) -∗
+      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E {{ Φ }} := by
+  iintro #Hinv #Hcr Hfd Hm Hbs Hrs HΦ
+  iapply wp_os_stepFsyncCm fd dq d xo Φ hE hE' $$ Hinv Hcr Hfd
+  iintro Hfd
+  iapply osFsyncC_step fd dq d m xs cF cD dqd hdur hcov _ $$ Hm Hbs Hrs [HΦ] Hfd
+  iintro %e Hr Hfd Hrs Hcm
+  iapply HΦ $$ %e [Hr Hcm] Hfd Hrs
+  icases Hr with (⟨%he, Hm, Hb⟩ | Hr)
+  · ileft
+    iframe Hm Hb
+    isplitr
+    · ipureintro; exact he
+    iapply Hcm
+    ipureintro; rw [he.1]
+  · iright; iexact Hr
 
 end specs
 
