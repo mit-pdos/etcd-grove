@@ -2,7 +2,8 @@
 
 `answer(c, code, rs)`: sends a transaction's answer, the frame of `encAns (.txn code rs)`, on the end `s`
 of `cn` (`send`), for a writer that has written `W` and may write the frame after it (`□ P cn (W ++
-frame …)`, the protocol `P` a parameter; the server's is `ansP`) (W3d). `send`'s result is dropped:
+frame …)`, the protocol `P` a parameter; the server's is `ansP`), given the frame's body shorter than
+`2 ^ 63`, which `answer` knows once the body is encoded (#88 7455642414) (W3d). `send`'s result is dropped:
 whatever it did, the writer has written a prefix of the frame.
 -/
 module
@@ -35,7 +36,8 @@ abbrev answer.spec : Prop :=
     (rsl : GoSlice) (rs : List ResA) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       net.isConn (GF := GF) c cn s a ∗ resultsOwn dq rsl rs ∗
-      sendTok (Gg := hG.goose_globalGS) cn s P W ∗ □ P cn (W ++ frame (encAns (Ans.txn code rs))) }}
+      sendTok (Gg := hG.goose_globalGS) cn s P W ∗
+      (⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs)))) }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.answer)) (Val #c))
       (Val #code)) (Val #rsl))
   {{ RET #(); ∃ wr : List w8, resultsOwn dq rsl rs ∗ sendTok (Gg := hG.goose_globalGS) cn s P (W ++ wr) ∗

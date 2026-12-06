@@ -22546,7 +22546,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
 
-## 2026-12-06 — `answer.spec` asks its caller for the answer's protocol fact before the answer is encoded (W3d; #88 workload lead, helper H38; pending)
+## 2026-12-06 — `answer.spec` asks its caller for the answer's protocol fact before the answer is encoded (W3d; #88 workload lead, helper H38; decided, coordinator-E OK on #88 7455642414)
 
 - **Spec.** `Spec/.../etcdapi/answer.lean` (and, through it, `server.serve`'s proof).
 - **Defect.** `answer`'s pre takes `□ P cn (W ++ frame (encAns (Ans.txn code rs)))`. At `P = ansP` that fact
@@ -22565,4 +22565,4 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Proposed change.** `answer`'s pre takes the fact under the bound its encoding gives:
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
-- **Decision.** Pending (coordinator-E).
+- **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.

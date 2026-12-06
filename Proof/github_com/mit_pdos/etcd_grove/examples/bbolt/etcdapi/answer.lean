@@ -45,7 +45,7 @@ theorem answer.wp_proof (wp_byte1 : enc.byte1.spec (GF := GF) (hG := hG))
     (wp_send : send.spec (GF := GF) (hG := hG)) :
     answer.spec (GF := GF) (hG := hG) := by
   intro c cn s a P W code rsl rs dq
-  wp_start as ⟨#Hc, Hrs, Htok, #HP⟩
+  wp_start as ⟨#Hc, Hrs, Htok, HP⟩
   unfold resultsOwn
   icases Hrs with ⟨%xs, Hsl, Hxs⟩
   ihave %Hl := ownSlice_len $$ Hsl
@@ -112,6 +112,8 @@ theorem answer.wp_proof (wp_byte1 : enc.byte1.spec (GF := GF) (hG := hG))
       simp only [List.nil_append, List.append_assoc]
       rw [w64_len_of_slice rsl rs (by rw [← Hl2]; exact Hl)]
     rw [henc]
+    ihave %Hbl := ownSlice_len $$ Hbs
+    ispecialize HP $$ %(by rw [Hbl.1]; have := Hbl.2; word)
     wp_apply wp_send c cn s a P W sl _ (DFrac.own 1) $$ [$Hc $Hbs $Htok $HP] as %ok ⟨%w, -, Htok, %Hw⟩
     try wp_auto
     iapply HΦ
