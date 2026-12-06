@@ -41,9 +41,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restart1.As
 /-- `put(s, j)` at a `w64` argument. -/
 theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r1NPuts)
-    [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
+    [ReceiptBoundLe GF (2 ^ 48)] (hE : ρ.kv.au = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReqM ρ.kv.au s E ρ ∗ kvWlIsM ρ.kv.au ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r1Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put))
         (Val #s)) (Val #j))
@@ -116,7 +116,8 @@ theorem Run.wp_proof
   wp_auto
   icases memberUp_splitStop hRS s ρ E₀ lg γn id .none $$ Hup with
     ⟨%E, %γw, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, Hsr, Hrds⟩
-  ihave #Hai := isServerRead_applied s E ρ.rd $$ Hrd
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
+  ihave #Hai := etcd_restart1.isServerReadM_applied _ s E ρ.rd $$ Hrd
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨-, Htok⟩
   -- the puts of `key(i) ↦ value(i)`, `i < NPuts`, the counter's half passed along

@@ -111,12 +111,12 @@ theorem dir3_ok (id₁ id₂ id₃ : w64) (ps : List w64) (ctxs : List (List w8)
 
 /-- **A started server's leader and member-id fields** (what `Leader` and `MemberID` read), from
 its request view. -/
-theorem leadInv_memberID_of_req (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ srvLeadInv s ∗ ∃ mid : w64, srvMemberIDAddr s ↦□ mid := by
+theorem leadInv_memberID_of_req {au : Bool} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ srvLeadInv s ∗ ∃ mid : w64, srvMemberIDAddr s ↦□ mid := by
   iintro #Hreq
-  iunfold isServerReq at Hreq
-  icases Hreq with ⟨⟨%v, #Hv⟩, -⟩
-  iunfold srvReqFieldsAt at Hv
+  iunfold isServerReqM at Hreq
+  icases Hreq with ⟨⟨%v, #Hv⟩, -, -⟩
+  iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, -⟩
   isplitl
   · iunfold srvLeadInv
@@ -129,9 +129,9 @@ theorem leadInv_memberID_of_req (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
 /-- `put(s, j)` at a `w64` argument. -/
 theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
-    [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
+    [ReceiptBoundLe GF (2 ^ 48)] (hE : ρ.kv.au = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
-        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReqM ρ.kv.au s E ρ ∗ kvWlIsM ρ.kv.au ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.put))
         (Val #s)) (Val #j))
@@ -154,7 +154,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
       urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, initURLs3⟩ ∧
       etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧
       ρ.rd.kv.st = ρ₁.rd.kv.st ∧ ρ.rd.kv.au = false⌝ ∗
-    memberRec m γS γn name peerAddr client ∗ srvAppliedInv s E ρ.rd ∗
+    memberRec m γS γn name peerAddr client ∗ srvAppliedInvM s E ρ.rd ∗
     srvDataDir s (memberDataDir name) ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
     srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
     netHttpOk γn id ∗
@@ -362,6 +362,7 @@ theorem Run.wp_proof
   wp_auto
   icases etcd_restart1.memberUp_splitStop hRS s₁ ρ₁ E₁ lg γn id₁ .none $$ Hup₁ with
     ⟨%Ea₁, %γw₁, %dd₁, %HE₁, #Hreq₁, #Hrd₁, #Hrvb₁, Hgo₁, Hsr₁, Hrds₁⟩
+  ihave #HpinM₁ := kvWlIsM_none ρ₁.kv.au ρ₁.kv $$ Hpin₁
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₂ name₂ peerAddr₂ clientAddr₂ (slice.mk peer₂ (W64 1) (W64 1)) ρ₂ E₂
@@ -437,8 +438,8 @@ theorem Run.wp_proof
   wp_apply (wp_MemberID s₃ mid₃)
   · iframe #
   -- the `if`, proved with the stopped member as its postcondition
-  ihave #Hai₂ := isServerRead_applied s₂ Ea₂ ρ₂.rd $$ Hrd₂
-  ihave #Hai₃ := isServerRead_applied s₃ Ea₃ ρ₃.rd $$ Hrd₃
+  ihave #Hai₂ := etcd_restart1.isServerReadM_applied _ s₂ Ea₂ ρ₂.rd $$ Hrd₂
+  ihave #Hai₃ := etcd_restart1.isServerReadM_applied _ s₃ Ea₃ ρ₃.rd $$ Hrd₃
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ mm ss : Loc, m_ptr ↦ mm ∗ s_ptr ↦ ss ∗
       stopCand N mm ss γn γ ρ₁ id₁ id₂ id₃ ps ctxs boot M))) $$ [m s m2 s2 Hrec₂ Hrec₃ Hsr₂ Hsr₃ Hrds₂ Hrds₃]

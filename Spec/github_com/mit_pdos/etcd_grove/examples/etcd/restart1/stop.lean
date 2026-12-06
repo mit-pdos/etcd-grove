@@ -3,7 +3,7 @@
 member applied the bootstrap log (`AppliedIndex() ≥ NBoot`), then `s.HardStop()`. Lean-first (no Rocq
 counterpart). restart3's `stop` without the peer listener.
 
-**The triple:** from the applied index's invariant (`srvAppliedInv`), the server's data directory
+**The triple:** from the applied index's invariant (`srvAppliedInvM`), the server's data directory
 (`srvDataDir`, `restart1.etcd`), the right to stop it (`srvStopRight`, at an apply environment in the
 stop's scope) and its unused serving readers (`srvStopReaders`), of a cluster whose bootstrap log has
 at most `NBoot` entries: the member's data directory as the stop left it, at the request names `ρ`
@@ -36,7 +36,7 @@ abbrev stop.spec : Prop :=
     (γn : NetNames GF),
   ρ.rd.raft.raft.boot.length ≤ 1 → ρ.rd.kv.au = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-      srvAppliedInv s Ea ρ.rd ∗ srvDataDir s (memberDataDir name) ∗
+      srvAppliedInvM s Ea ρ.rd ∗ srvDataDir s (memberDataDir name) ∗
       srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
       srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.stop)) (Val #s))
