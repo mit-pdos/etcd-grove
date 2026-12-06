@@ -44,7 +44,8 @@ variable [os.Assumptions]
 abbrev os.OpenFile.specCrash : Prop :=
   ∀ (d b : GoString) (perm : w32) (N : Namespace) (R : Roots) (q : Qp) (γ : GName)
     (Good : Option OsFile → Prop) (s : CFile),
-  NameOk b → (s = none ∨ ∃ i m bs, s = some (i, m, bs, none)) → ↑osN ⊆ (⊤ : CoPset) \ ↑N →
+  NameOk b → perm &&& W32 0o600 = W32 0o600 →
+  (s = none ∨ ∃ i m bs, s = some (i, m, bs, none)) → ↑osN ⊆ (⊤ : CoPset) \ ↑N →
   ↑osShN ⊆ (⊤ : CoPset) \ ↑N → (s = none → FileOk Good (newMeta, [], none)) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osCallPerm (GF := GF) (callKey R d) q ∗
       cfInv (GF := GF) N (child d b) R γ Good ∗ cfOwn (GF := GF) (child d b) R γ s }}

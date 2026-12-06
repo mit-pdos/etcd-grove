@@ -102,7 +102,7 @@ theorem server.snapshot.wp_proof
     as %e0 ⟨Hpath, Hperm, %h1, Hn, Hdc⟩
   try wp_auto
   wp_apply (wp_createSnap hOpenX R dir j qd 1 h1 (W64 2 ||| W64 64 ||| W64 128) (W32 384)
-      (by unfold Fs.OpenExclOk Fs.O_CREAT Fs.O_EXCL Fs.O_CLOEXEC; decide))
+      (by unfold Fs.OpenExclOk Fs.O_CREAT Fs.O_EXCL Fs.O_CLOEXEC; decide) (by decide))
     $$ [$Pos $Hos $Hsi $Hpath $Hperm $Hn $Hdc]
     as %f %err ⟨Hpath, Hperm, Hcr⟩
   icases Hcr with (⟨%fd, %i, %h2, ⟨%herr, %hfd, %hi⟩, Hf, Hoff, Hfd, Hm, Hn⟩ | ⟨%herr, %h2, Hn, Hdc⟩)
@@ -251,7 +251,7 @@ theorem server.snapshot.wp_proof
     · iexact Hn
     · iexact Hnh
   wp_apply (hOpen (.caller false) snapDbN 2 R dir snapName (DFrac.own qd) j 1 h2 (W32 384) opts
-      (DFrac.own 1) etcdOptsM D snapName_ok trivial)
+      (DFrac.own 1) etcdOptsM D snapName_ok (by decide) trivial)
     $$ [$Pbolt $Hos $Hsi $Hpath $Hperm $Hhold $Hopts]
     as %db %oerr ⟨-, Hpath, Hperm, %oc, Hco, Hor⟩
   · iframe
