@@ -53,11 +53,17 @@ theorem meta_not_rest : go_etcd_io.etcd.server.v3.storage.schema.metaName ∉ mv
 /-- **c1, the server's rows.** -/
 theorem imageRestAt_putRT [GooseExts] {γk : KVNames} {bl : List EntryM} {i : w64} {L : List EntryModel}
     {D : Data} {v : GoString} (h : imageRestAt γk bl i L D) : imageRestAt γk bl i L (putRT D v) := by
-  obtain ⟨h1, ⟨t, h2⟩, f, hf, h3⟩ := h
-  refine ⟨?_, ⟨t, ?_⟩, f, hf, fun n hn => ?_⟩
+  obtain ⟨h1, ⟨t, h2⟩, ⟨f, hf, h3⟩, hA⟩ := h
+  refine ⟨?_, ⟨t, ?_⟩, ⟨f, hf, fun n hn hna => ?_⟩, ?_⟩
   · rw [dget_putRT_other (fun h => ci_ne_rt h.2)]; exact h1
   · rw [dget_putRT_other (fun h => term_ne_rt h.2)]; exact h2
-  · rw [lookup_putRT_other (fun he => meta_not_rest (he ▸ hn))]; exact h3 n hn
+  · rw [lookup_putRT_other (fun he => meta_not_rest (he ▸ hn))]; exact h3 n hn hna
+  · -- (no-mode N3 m5a) the auth buckets are not the meta bucket
+    have hau : authDataOf (putRT D v) = authDataOf D := by
+      unfold authDataOf
+      rw [lookup_putRT_other (by decide), lookup_putRT_other (by decide), lookup_putRT_other (by decide)]
+    unfold authBucketsAt at hA ⊢
+    rw [hau]; exact hA
 
 /-- **c1, the stored term** (`srvCIPair γ.cl i (metaTermOf D)`'s and `bkTermRow`'s). -/
 theorem metaTermOf_putRT {D : Data} {v : GoString} : metaTermOf (putRT D v) = metaTermOf D := by
