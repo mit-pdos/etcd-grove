@@ -253,6 +253,19 @@ def knownEvP (tok : Tok) (t : TxnA) (rs : List ResA) (es : List Ev) (τ : Clk) :
   ∃ es0, rs = (runTxnA (stEnd es0) t).2 ∧
     es = es0 ++ [if t.writable && t.commit then Ev.commit tok t τ else Ev.read tok τ]
 
+/-- The commits of `es ++ es'`. -/
+theorem commitsOf_append (es es' : List Ev) : commitsOf (es ++ es') = commitsOf es ++ commitsOf es' := by
+  induction es with
+  | nil => rfl
+  | cons e es ih => cases e <;> simp [commitsOf, ih]
+
+/-- A read appended changes no state. -/
+theorem stEnd_snoc_read (es : List Ev) (tok : Tok) (τ : Clk) :
+    stEnd (es ++ [.read tok τ]) = stEnd es := by
+  unfold stEnd
+  rw [commitsOf_append]
+  simp [commitsOf]
+
 end events
 
 /-! ## The round's records -/

@@ -436,6 +436,14 @@ theorem applyA_ok (D : Data) (w : Bool) (op : EOp)
     applyA D w op = applyOkA D op := by
   unfold applyA applyOkA; rw [if_neg h]; rfl
 
+/-- The whole-database read (`audit`'s one `opHash`, the other fields empty). -/
+def hashOp : EOp := { Kind' := W8 4, Bucket' := [], Key' := [], Val' := [], End' := [], Limit' := 0 }
+
+/-- `audit`'s view reads the dump of the state. -/
+theorem runTxnA_hash (D : Data) : (runTxnA D ⟨false, [hashOp], false⟩).2 = [{ dump := dumpA D }] := by
+  simp [runTxnA, runOpsA, applyA, hashOp, writesA, kHash, kSnapshot, kPut, kDelete, kCreateBucket,
+    kDeleteBucket]
+
 end applyS
 
 section resLits
@@ -730,6 +738,14 @@ theorem bktPairs_acc (l : Loc) (v : EBkt) (dq : DFrac) :
     (l ↦{dq} v : IProp GF) ⊢
       l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Pairs"] ↦{dq} v.Pairs' ∗
       (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Bkt, go!"Pairs"] ↦{dq} v.Pairs' -∗
+        l ↦{dq} v) :=
+  AccessStrict.access_strict
+
+/-- A `Result`'s `Dump` field, through its points-to. -/
+theorem resDump_acc (l : Loc) (v : EResult) (dq : DFrac) :
+    (l ↦{dq} v : IProp GF) ⊢
+      l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' ∗
+      (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' -∗
         l ↦{dq} v) :=
   AccessStrict.access_strict
 
