@@ -381,7 +381,7 @@ theorem Bucket.DeleteBucket.wp_root
     · exact wrCurFacts_bktOpened T X X1 cb n (T.gen n) hop hok hwc
   have hbl1 : bktLoc X1 n = some cb := by unfold bktLoc; rw [hR1']; exact hn1
   wp_apply hFeb K tx r false X1 n cb _
-    ⟨hok1, hbl1, hwc1.1, rfl, by rw [hrl1]; exact hcr⟩ $$ [Hw] as %ferr ⟨%hferr, Hw⟩
+    ⟨hok1, hbl1, hwc1.1, rfl, ⟨fun e => absurd (e.trans hrl1) hcr, fun h => by cases h⟩⟩ $$ [Hw] as %ferr ⟨%hferr, Hw⟩
   · iexact Hw
   subst hferr
   try wp_auto

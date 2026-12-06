@@ -60,13 +60,13 @@ theorem wtxWQ_nodeLocs (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : 
 /-- **A search stack's persistent part** (`wStkOwn`): its node references' registry fragments, and
 at the inline root its page reference's bytes (the bucket's inline page). -/
 theorem wtxWQ_lPath_own (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX)
-    (n : GoString) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X n bl rt)
+    (S : CurB) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt)
     (hB : X.t.bs !! bl = some B)
     (hmax : ∀ id pg, X.v.pages !! id = some pg → id * 4096 < 0xFFFFFFFFFFFF)
     (hbase : 0 < X.v.base.addr) (els : List elemRef) (ps : List w64) (hp : lPath X bl els ps) :
     wtxWQ (GF := GF) K tx r m q X ⊢ wtxWQ K tx r m q X ∗ wStkOwn r (nlX X) X.v rt B.ipg els := by
   obtain ⟨hpath, -, -, -⟩ :=
-    lPath_wStk X n bl B hc.1 hc.2.1 hc.2.2.2.2 hc.2.2.1 hB hbase els ps hp
+    lPath_wStkC X S bl _ B hc hB hbase els ps hp
   have hreg : ∀ e ∈ els, e.node' ≠ null → ∃ y, X.nloc !! e.node' = some y := by
     intro e he hn
     obtain ⟨j, hj, hej⟩ := List.getElem_of_mem he
@@ -109,7 +109,7 @@ theorem wtxWQ_lPath_own (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X :
             · rw [if_neg hrn] at hr; cases hr; exact hrn
           · rw [resolve_tree B _ h0] at hr; exact (hcl.2.2.2.2.1 _ l hr).1
       rw [hres] at hra
-      icases WFirst.root_own K tx r m q X n bl rt B hc hB hmax e0 (fun h => absurd hnn h)
+      icases WFirst.root_own K tx r m q X S bl rt B hc hB hmax e0 (fun h => absurd hnn h)
         (by rw [hres]; exact hra) $$ Hw with ⟨Hw, Ho⟩
       unfold wStkOwn
       icases Ho with ⟨-, #Hi⟩

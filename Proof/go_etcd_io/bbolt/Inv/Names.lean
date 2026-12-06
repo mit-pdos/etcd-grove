@@ -144,8 +144,8 @@ def poolN (N : Namespace) : Namespace := N .@ "pool"
 - `pg`: `ghostMap Nat Unit`, the writer's page tokens (`txShape`, `Inv/Shape.lean`);
 - `vw`: `ghostMap Loc View`, discarded fragments: the transaction's view at each base it had
   (`viewOf`, what `txBytes` and `boltCur` are relative to);
-- `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share,
-  so that the whole of the owned part is never held. -/
+- `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share
+  plus owned shares, the owned part never whole together with the discarded one. -/
 structure TxNames where
   v : GName
   ex : GName
