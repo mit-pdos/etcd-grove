@@ -4,15 +4,15 @@
 
 What `cacheGet`'s proof (`Proof/.../dist/client/cacheGet.lean`) needs besides `PendH`'s laws:
 
-* `pendH_readErr`: a reader whose `Get` failed commits lintest's update with the failed read (`errOut`:
-  porcupine's failed read constrains nothing, `PStep.errR`; remote's `pendOk_errR`), the KV unchanged.
+* `pendH_readErr`: a reader whose `Get` failed commits lintest's update with the failed read (`(x, .err)`:
+  the model's failed read changes nothing, `TStep.errR`; `readErrStepH`), the KV unchanged.
 * `bootForm_kvs`, `stateAt_of_prefix`: a state of the store's pinned fields is the state of its log
   `[] :: σ.changes`, and every log the client saw that reaches its revision agrees with it there.
 * `cacheAnswer`: the cache's answer for a key (the entries of the prefix's state `m`, keyed as the
   KV's key-values `s` under the prefix, filtered by the key) is empty exactly when the KV's key-values
   have no entry for the key, and otherwise its first entry is at an index where `s` has that key-value.
-* `firedOut_get`: a fired reader's output is `getOut` of the KV state it fired at (txnwork's
-  `getOut_eq`).
+* `rangeOut_cache`: a fired reader's output (the model's range read of the key at the state it fired at) is
+  the output of the key's key-values there (`kvOfE`).
 -/
 module
 
@@ -34,21 +34,25 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 open EtcdGrove.etcd_txnlin
 open go_etcd_io.etcd.server.v3.etcdserver
+open Classical
 
 section pure
 variable [GooseExts]
 
-/-- A model input of a wire input that decodes to a Get. -/
-theorem kvMi_get {G : InPred} {x : VIn G} {k : GoString} (hx : decIn x.1 = some (.get k)) :
-    kvMi x = .get k := by
-  have h := kvMi_dec x
-  rw [hx] at h
-  exact (Option.some.inj h).symm
-
-/-- A Get is a read. -/
-theorem get_isWrite {G : InPred} {x : VIn G} {k : GoString} (hx : decIn x.1 = some (.get k)) :
-    TSo.isWrite (kvMi x) = false := by
-  rw [kvMi_get hx]; rfl
+/-- A read's failed answer is a model step that keeps every invariant. -/
+theorem readErrStepH {x : InM} (hx : RdIn x) {s : linkv.PSet GSt InM} {st : GSt} {M : GMap Nat InM}
+    {nx : Nat} (H : PendOkH s st M nx) :
+    ∃ s', tSeq.step s (x, .err) = some s' ∧ PendOkH s' st M nx := by
+  obtain ⟨c, hc, hst, hp⟩ := H.cfg
+  subst hst
+  have hw : isWriteL x = false := by
+    have h := hx.1
+    unfold isWriteK at h
+    unfold isWriteL
+    revert h
+    by_cases h0 : x.kind = W64 0 <;> by_cases h3 : x.kind = W64 3 <;> simp_all
+  obtain ⟨S', h1, h2, h3⟩ := tSeq_of_step hc (TStep.errR c x hw)
+  exact ⟨S', h1, h3, H.fresh, ⟨_, h2, rfl, hp⟩⟩
 
 /-- **A state of the pinned fields is its log's state** at its revision. -/
 theorem bootForm_kvs {σ : KVState} (hb : BootForm σ) :
@@ -63,7 +67,7 @@ theorem bootForm_kvs {σ : KVState} (hb : BootForm σ) :
   have e2 : mvcc.stateAt [[], []] 0 = [] := by
     simp [mvcc.stateAt, mvcc.stateAfter, mvcc.applyChanges]
   rw [e]
-  unfold bootBase
+  unfold cacheBootBase
   rw [e2, kvs_storeOf [] List.Pairwise.nil]
 
 /-- **Two logs, prefixes of one, agree up to the shorter's end.** -/
@@ -94,15 +98,15 @@ theorem filterKey_zip (k : GoString) :
     by_cases hk : a.1 = k
     · have hbk : b.key = k := by rw [← hab]; exact hk
       refine ⟨fun h0 => ?_, fun e rest he => ?_⟩
-      · simp [List.filter_cons, hk] at h0
+      · simp [hk] at h0
       · simp only [List.filter_cons, hk, decide_true, ↓reduceIte, List.cons.injEq] at he
         obtain ⟨rfl, -⟩ := he
-        exact ⟨0, b, rfl, rfl, s.filter (fun v => decide (v.key = k)), by simp [List.filter_cons, hbk]⟩
+        exact ⟨0, b, rfl, rfl, s.filter (fun v => decide (v.key = k)), by simp [hbk]⟩
     · have hbk : ¬ b.key = k := by rw [← hab]; exact hk
       have hm' : (a :: m).filter (fun e => decide (e.1 = k)) = m.filter (fun e => decide (e.1 = k)) := by
-        simp [List.filter_cons, hk]
+        simp [hk]
       have hs' : (b :: s).filter (fun v => decide (v.key = k)) = s.filter (fun v => decide (v.key = k)) := by
-        simp [List.filter_cons, hbk]
+        simp [hbk]
       rw [hm', hs']
       refine ⟨ih1, fun e rest he => ?_⟩
       obtain ⟨i, v, h1, h2, h3⟩ := ih2 e rest he
@@ -129,17 +133,30 @@ theorem cacheAnswer (pfx k : GoString) (hk : pfx <+: k) (kvs : List EtcdKv) (m :
   rw [hf] at h1 h2
   exact ⟨h1, h2⟩
 
-/-- **A fired Get's output** is `getOut` of the state it fired at. -/
-theorem firedOut_get (e : RRec) (σr : KVState) (o : VOut) (h : FiredOk e σr o) {k : GoString}
-    (hx : decIn e.x.1 = some (.get k)) :
-    o.1 = getOut (W64 (σr.rev : Int)) (σr.kvs.filter fun v => decide (v.key = k)) := by
-  obtain ⟨-, -, hg, hk, rfl⟩ := h
-  rw [getOut_eq σr hg.1 k]
-  have h1 := (kvOut_good e.x (linkv.absSt σr) hk).1
-  have h2 : (TSo.step (kvMi e.x) (linkv.absSt σr)).2 = kvOut (TS.step (kvMi e.x) (linkv.absSt σr)).2 :=
-    rfl
-  rw [h2, h1, kvMi_get hx]
-  rfl
+/-- **The model's read of a key** at a state of etcd's: the state's key-values at the key (`kvOfE`), their count,
+at the state's revision. -/
+theorem rangeOut_cache (σ : KVState) (k : GoString) :
+    (mrunL (cacheRangeM k) (gstOf σ)).2.1 =
+      ⟨false, W64 0, W64 (σ.rev : Int), W64 0, false, [],
+        (σ.kvs.filter (fun v => decide (v.key = k))).map kvOfE,
+        W64 ((σ.kvs.filter (fun v => decide (v.key = k))).length : Int), false⟩ := by
+  have hf : ∀ l : List EtcdKv, ((l.map entOf).filter (fun x => inRangeL x.key' k [])).map
+      (fun x => (⟨x.key', x.r'⟩ : KV)) = (l.filter fun v => decide (v.key = k)).map kvOfE := by
+    intro l
+    induction l with
+    | nil => rfl
+    | cons a l ih =>
+      have e : inRangeL (entOf a).key' k [] = decide (a.key = k) := by
+        simp only [inRangeL, entOf, ite_true]; congr
+      rw [List.map_cons, List.filter_cons, List.filter_cons, e]
+      by_cases h : a.key = k
+      · subst h
+        simp only [_root_.decide_true, ↓reduceIte, List.map_cons, ih]
+        rfl
+      · simp only [h, _root_.decide_false, Bool.false_eq_true, ↓reduceIte]
+        exact ih
+  unfold mrunL rangeAllL
+  simp [cacheRangeM, gstOf, effOrderL, moreL, hf, zOut]
 
 end pure
 
@@ -149,21 +166,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- **A Get's `ioOk`**: the boxing fact (`putFact` is `True` for a non-Put). -/
-theorem ioOk_get (γkm : client.KMNames) (x : VIn kvAll) {k : GoString} (hx : decIn x.1 = some (.get k))
-    (y : Output) : ⊢ (cacheS (GF := GF) γkm).ioOk (boxIn x.1) (boxOut y) := by
-  unfold cacheS
-  simp only
-  iexists x.1, y
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, x.gen.1⟩
-  unfold putFact
-  rw [hx]
-  simp only
-  itrivial
-
 /-- `pendH_attempt` with its update at the heap's instances (a proof's `WP` eliminates it). -/
-theorem pendH_attemptW (γ : PendHNames) (L : List (Nat × Nat)) (c j : Nat) (x : Input) (E : CoPset)
+theorem pendH_attemptW (γ : PendHNames) (L : List (Nat × Nat)) (c j : Nat) (x : InM) (E : CoPset)
     (hE : ↑slotsN ⊆ E) :
     ⊢ slotsCtx (GF := GF) γ L -∗ slotTok γ c j ={E}=∗ slotUsed γ c j x ∗ attempted γ x :=
   pendH_attempt γ L c j x E hE
@@ -182,26 +186,23 @@ theorem pendH_lb_len (γkm : client.KMNames) (γ : PendHNames) (l : List (List m
     iframe Hv Hσ Hch Hm Hrs Hp Hlist
   imodintro
   ipureintro
-  have h1 : c.σ.rev < 2 ^ 63 := Hok.2.2.2.1.1
-  have h2 := Hok.2.2.2.2.2.1.rev
+  have h1 : c.σ.rev < 2 ^ 63 := Hok.2.2.2.2.2.1
+  have h2 := Hok.2.2.2.2.1.rev
   have h3 := Hpre.2.length_le
   omega
 
-/-- **A failed cache read commits** lintest's update with the failed read's output (see the file
-header). -/
-theorem pendH_readErr (γkm : client.KMNames) (γ : PendHNames) (x : VIn kvAll)
-    (hrd : TSo.isWrite (kvMi x) = false) (K : GoInterface → IProp GF) :
-    ⊢ pendCtxH γkm γ -∗ £ 1 -∗ ▷ linAUH γkm γ x.1 K ={⊤}=∗ K (boxOut errOut) := by
-  rw [show boxOut errOut = (kvR (GF := GF) kvAll γkm.kv γkm.ch).unk x from rfl]
+/-- **A failed cache read commits** lintest's update with the failed read (see the file header). -/
+theorem pendH_readErr (γkm : client.KMNames) (γ : PendHNames) (x : InM) (hrd : RdIn x)
+    (K : DH → IProp GF) :
+    ⊢ pendCtxH γkm γ -∗ £ 1 -∗ ▷ linAUH γ K ={⊤}=∗ K (x, .err) := by
   iintro #Hinv Hlc HU
-  imod (lc_fupd_elim_later (E := ⊤) (P := linAUH γkm γ x.1 K)) $$ Hlc HU with HU
+  imod (lc_fupd_elim_later (E := ⊤) (P := linAUH γ K)) $$ Hlc HU with HU
   iunfold pendCtxH at Hinv
   iinv Hinv with Hi Hclose
   try (exact pendHCtxN_top)
   imod bodyH_open γkm γ $$ Hi with ⟨%c, Hv, Hσ, Hch, Hm, Hrs, %Hok, #Hp, Hl⟩
-  obtain ⟨s', Hst, Hok'⟩ :=
-    (kvPendDec (GF := GF) kvAll γkm.kv γkm.ch).pendOk_errR Hok.2.1 Hok.2.2.2.1 x hrd
-  imod commitH_core γkm γ x.1 _ K (⊤ \ ↑pendHCtxN) eappH_top c.h c.s s' Hok.1 Hst $$ HU Hv
+  obtain ⟨s', Hst, Hok'⟩ := readErrStepH hrd Hok.2.1
+  imod commitH_core γ (x, .err) K (⊤ \ ↑pendHCtxN) eappH_top c.h c.s s' Hok.1 Hst $$ HU Hv
     with ⟨Hv, %Hr', HK⟩
   imod HK with HK
   imod Hclose $$ [Hv Hσ Hch Hm Hrs Hl] with -

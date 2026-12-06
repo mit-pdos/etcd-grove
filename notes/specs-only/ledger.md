@@ -22458,3 +22458,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Option (1) of B1, the kvscw lead's decision (2026-12-06, relayed to kvscw-tw21). Node's proof is not
   ported yet (see `tw2-status.md` "## tw21"): `Node.specT` is stated, `NodeUpd`'s updates take `T` and the law.
 
+
+## 2026-12-06: `cacheGet` over remote's decoded model (B3; kvscw-cache3, #84)
+
+- **Spec.** `cacheGet.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheGet.lean`), internal to
+  the dist client's `RunCache` (its only caller is `cacheHistory`'s apply closure). No SpecPlan counterpart, no
+  `TopLevel*`/`models/` text.
+- **Defect.** The spec was written against the old cache model (lintest's update `linAUH γkm γ x K` over Go values,
+  `K : GoInterface → IProp`, post `K (boxOut y) ∗ (cacheS γkm).ioOk ..`), which no longer exists: remote's `Pend` now
+  commits a decoding (`linAU F γ Eapp K`, `K : F.D → IProp`), the cache's store is kvremote's over `txnFam`
+  (`D = InM × Ans OutM`), and perclient's `decApplySpecId` (what `cacheHistory`'s closure must meet) asks for `F.dOk i o d`
+  (txnwork's `txnDOk`: `outOwn y ym` with `ansOf ym = d.2`) at the decoding `d` the update committed. Also the Go
+  function changed (`1488aea276`): it now returns txnwork's `Output{Rev, Count, More, KVs}` of the reply, not a value.
+- **Evidence.** `tw2-status.md` "## cache2" (B3 correction); `PendH.lean` at `2fbbaa5539` (the readers commit
+  `(x, ok (mrunL x st).2.1)` at the state they fire at).
+- **Change (before → after).** Binders `(x : VIn kvAll) (k) (K : GoInterface → IProp GF)` with `decIn x.1 = some (.get k)`
+  → `(k : GoString) (K : DH → IProp GF)` with `k ∈ wksL` (the reader's input is the model input `cacheRangeM k`);
+  pre `▷ linAUH γkm γ x.1 K` → `▷ linAUH γ K`; post `K (boxOut y) ∗ (cacheS γkm).ioOk (boxIn x.1) (boxOut y) ∗
+  slotUsed γ cl j x.1` → `(∃ ym : OutM, K (cacheRangeM k, ansOf ym) ∗ outOwn y ym) ∗ slotUsed γ cl j (cacheRangeM k)`
+  (an answer: `ym` the model's output at the state the read linearizes at, `(mrunL (cacheRangeM k) st).2.1`; an error:
+  `errOutM`, `ansOf = .err`). The rest (cache fields, store reader, `levelTok 0`, `pendCtxH`, the boot's lower bound, the
+  slots) unchanged.
+- **Decision.** The cache2 plan (kvscw lead's brief to kvscw-cache3): proof-internal to the dist client.
