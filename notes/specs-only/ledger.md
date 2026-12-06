@@ -23054,4 +23054,4 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `n = len(chunk)` and `Wr true (bs ++ chunk)`. `io.writerOk_le` stays provable (the old contract's `k = len` case is
   the second disjunct); a `*os.File` writer meets both cases (a full count after an error is the file holding all of
   `chunk`).
-- **Decision.** Pending (coordinator-E, #88).
+- **Decision.** Decided: OK (coordinator-E, #88 7458562239).
