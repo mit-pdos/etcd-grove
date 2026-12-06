@@ -19895,6 +19895,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E #81 7446942333 (texts 1–6, the shared argument; a short fresh non-author review with
   Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
   of every admitted message).
+
+## 2026-12-06 — bbolt's `DB.Close` has two specs (`DB.Close.spec`, crash-mode `DB.Close.specC`) and its internal `fdatasync` eight (`spec`, `specC`, `specPz`, `specR`, `specI`, `specID`, `specW`, `specS`) (#88 lead, step after B7; pending coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__Close.lean`: `DB.Close.spec` (the caller holds all of the committed data,
+  gets the file `fileHoldsM`) and `DB.Close.specC` (half, the other in bbolt's crash record reached through the
+  caller's update, `ncAU`; gives the update's `Q`). `fdatasync` (bbolt-internal): `Spec/go_etcd_io/bbolt/fdatasync.lean`
+  (`spec`, `specC`, `specPz`, `specR`), `fdatasyncI.lean` (`specI`, `specID`), `Proof/go_etcd_io/bbolt/Open/FdatasyncW.lean`
+  (`specW`, `specS`), each with its own proof over the syscall. `DB.Close.specTok` (`Open/CloseTok.lean`, internal).
+  SpecPlan: `SpecPlan/Spec/go_etcd_io/bbolt/DB__Close.lean` (one spec); no `fdatasync`.
+- **Defect.** Several specs per function, against the rule of one canonical spec per function (Upamanyu, #88
+  7446776284 / 7447064469). Callers above them split: `Tx.writeMeta.wp_proof` takes `fdatasync.spec` and
+  `fdatasync.specC`, `backend.Close.wp_proof` takes `DB.Close.spec` and `DB.Close.specC`. Nothing false.
+- **Evidence.** `DB.Close`: both proved from one core (`DB.Close.wp_core`, generic in the commit point), so the two
+  differ only in who holds the other half of the committed data. `fdatasync`: every body is `os.File.Fd` then
+  `syscall.Fdatasync`; the shares `bMetaG`/`bMetaCm`/`bMetaPz`/`bFileI` all unfold to the local caller's part at a
+  crash-invariant value `a` (plus facts about `a`), `osMeta 1` in plain mode. Draft (typechecked; `DB.Close.spec`,
+  `.specC`, `fdatasync.specW`, `.specS` proved from the merged specs, the other six stated as corollaries):
+  `/shared/tmp/zeldovich-coordinator/issue88/sync/CanonDraft.lean`, `STATEMENT.md` there.
+- **Proposed change.** (1) One `DB.Close.spec` over a holder `hd : CloseHold` (`Spec/go_etcd_io/bbolt/ApiClose.lean`:
+  `caller` / `inv nc Q`, `closeHold`, `closeGot`), as `Open.spec` over `OpenHold`; `specC` deleted; `specTok` kept as
+  `Open`'s internal helper (its caller keeps `boltState` for `open_lock`). (2) One `fdatasync.spec` over the writer's
+  share at a value `a` moving to `a'` (`bWShare`, new, `Inv/BFile.lean`) and held ranges `R` (`bRanges`), with
+  `syncPrem` (crash mode: ranges disjoint, inside, covering the non-durable bytes; `BDur a s → BDur a' (csSynced …)`;
+  `bR a ⊣⊢ bR a'`) and `plainCov` (plain mode: one covering run, then synced/durable); the seven others corollaries
+  (`fdatasync.specX_of_canon`), callers moved onto the canonical spec (one `fdatasync` hypothesis each: `Tx.writeMeta` drops from two), the corollaries kept as bbolt-internal lemmas in defs modules, not as specs. Margin: plain mode without a covering run loses `bsynced` (no
+  caller uses it). Rule #8: no axiom mentions any replaced spec; 27 axioms (EtcdServer/auth/bootstrap/etcd_dist) mention `bMetaG`/`bMeta` through bbolt's invariant, so those are not redefined (laws only): no axiom statement changes.
+- **Decision.** Pending coordinator-E.
 ## 2026-12-05 — (O5), (W-real) and B1 as built: the caller's update at `Txn.End`, the window's wand applied for real at the commit point, the certificate law with a witness-preserving update (implements the reviewed d6 §13.2-13.4/§13.8; reviews `notes/axiom-review/b1-{a,b,c}-*.md`; decided, coordinator-E #50; branch `imgrow5/2026-12-05`)
 
 - **Spec.** (O5): `Txn.End.contract` (`Spec/…/storage/mvcc/Api.lean`), `mvccTxn_leaseDelete.law`'s restated `End`

@@ -3,8 +3,8 @@
 `issues/bbolt-init-not-crash-safe.md`): `DB__init.lean`'s proof over the crash invariant at phase
 `init` (`Inv/BFileInit.lean`). The file (at most four pages, unmapped) is in its crash invariant, at the
 value `initA` (`bfile_alloc_init`); `init`'s two writes (`wp_bWriteAtI`: the first over all of the file,
-which it may grow; the second the two meta pages) and two syncs (`fdatasync.specI`, the phase still
-`init`; `fdatasync.specID`, which moves the value to idle at `initC`) all succeed (crash mode records
+which it may grow; the second the two meta pages) and two syncs (`fdatasync.wp_I`, the phase still
+`init`; `fdatasync.wp_ID`, which moves the value to idle at `initC`) all succeed (crash mode records
 `FsNoErr`), and the file holds `initImg`, in bbolt's idle shares (`bMeta p initC []`, `bBytes`). An
 internal spec of `Open`'s crash mode (its `needsInit` branch).
 -/
@@ -35,7 +35,7 @@ public import Spec.go_etcd_io.bbolt.internal.common.Meta__Sum64
 public import Spec.go_etcd_io.bbolt.internal.common.NewInBucket
 public import Spec.os.File__WriteAt
 public import Proof.go_etcd_io.bbolt.internal.common.Lemmas.Bytes
-public import Spec.go_etcd_io.bbolt.fdatasyncI
+public import Proof.go_etcd_io.bbolt.Inv.SyncUsesInit
 public import Spec.os.CrashStILG
 public import Spec.go_etcd_io.bbolt.DB__initC
 
@@ -128,7 +128,7 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
     (hWG : os.File.WriteAt.specCrashILGR (GF := GF) (hG := hG))
-    (hS1 : fdatasync.specI (GF := GF) (hG := hG)) (hS2 : fdatasync.specID (GF := GF) (hG := hG)) :
+    (hS : fdatasync.spec (GF := GF) (hG := hG)) :
     DB.init.specC (GF := GF) (hG := hG) := by
   intro db f fd p c m xs dqf dqw hdb hc hns hsz hmaps
   wp_start as ⟨#Hos, #Hinv, #Hps, Hwa, Hf, Hfo, Hfd, Hm⟩
@@ -212,7 +212,7 @@ theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
   -- the first sync
   ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
   · rw [fileOwn_eq]; iexact Hfo
-  wp_apply hS1 db f fd p c m1 bs1 dqf (DFrac.own 1) hc hns hm1s hpg1 $$ [Hf Hfo Hfd Hm]
+  wp_apply fdatasync.wp_I hS db f fd p c m1 bs1 dqf (DFrac.own 1) hc hns hm1s hpg1 $$ [Hf Hfo Hfd Hm]
     as %e2 ⟨Hf, Hfo, Hfd, %He2, Hm⟩
   · iframe #; iframe
   subst He2
@@ -277,7 +277,7 @@ theorem DB.init.wp_proofC (hImage : DB.initImage.spec (GF := GF) (hG := hG))
   -- the second sync
   ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
   · rw [fileOwn_eq]; iexact Hfo
-  wp_apply hS2 db f fd p c m2 bs2 dqf (DFrac.own 1) hc hns hm2s himg $$ [Hf Hfo Hfd Hm]
+  wp_apply fdatasync.wp_ID hS db f fd p c m2 bs2 dqf (DFrac.own 1) hc hns hm2s himg $$ [Hf Hfo Hfd Hm]
     as %e3 ⟨Hf, Hfo, Hfd, %He3, Hm, Hb⟩
   · iframe #; iframe
   subst He3
