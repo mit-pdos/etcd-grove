@@ -56,6 +56,16 @@ theorem findL_eq (es : List entry) (k : GoString) (n : Nat) (hn : n ≤ es.lengt
 theorem findL_le (es : List entry) (k : GoString) : findL es k ≤ es.length := by
   unfold findL; exact (List.takeWhile_prefix _).length_le
 
+theorem ordW_pos (o : Ordering) : 0 < sint.Z (ordW o) ↔ o = .gt := by
+  cases o <;> simp [ordW] <;> decide
+
+/-- `holds`'s verdict from the comparison's `d`. -/
+def resOk (res : w64) (d : Ordering) : Bool :=
+  if res = W64 1 then decide (d ≠ .eq)
+  else if res = W64 2 then decide (d = .gt)
+  else if res = W64 3 then decide (d = .lt)
+  else decide (d = .eq)
+
 end pure
 
 section heap
