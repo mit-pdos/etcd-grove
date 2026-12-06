@@ -202,7 +202,72 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, session b4r-r10; branch `b4r-r10/2026-12-06`, on `b4r-r8-wip/2026-12-06` `3367511329` with
+**START HERE (2026-12-06, session b4r-r12; branch `b4r-r12/2026-12-06`, on `b4r-r11-wip/2026-12-06` `6bc04bbe3c` with
+`origin/lean` `d1e520954a` merged). R11's finding (2) fixed by option (b): `WAL.ReadAll.spec`'s update raises `unl`
+itself (ledger 2026-12-06 "`WAL.ReadAll.spec`: the update raises `unl` itself", coordinator-E's (S2), #50 7457181938).**
+- **The spec** (`Spec/.../storage/wal/WAL__ReadAll.lean`): the AU's premise is `⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨
+  walTornI)` (the conjunct `walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl` gone), and its post state is `{ d with unl :=
+  max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }`, `Q d` of the state read (as `Open`'s). Stronger: a lent `ReadAll`
+  at the `.files false` row needs no fact on `unl`. The raise is `Open`'s legitimate update (`walInvBody_unl`: no part
+  of `walInv` reads `unl`, which only grows).
+- **Proofs:** `walInv_readCommitReg` (`ReadAllRegCommit.lean`) raises `unl` before the registration (new parameter
+  `pf`; `hPre` bounds the range by `pf dc`; its post's `walDurLe` is at the raised client state);
+  `WAL__ReadAll.lean` passes `pf` (`readAll_success1` takes the H/cut/metadata equalities); `openWALFromSnapshot`
+  (plain) passes the raise at `d1`, which `Open`'s already raised (`au_ownPorPfix`, new in `OpenWalDefs.lean`);
+  WalTester's `restartRead` likewise (`tInv_readAu` takes an update `f` fixing the state; `walOpenRaise_self`).
+  `ReadAllPos`/`OpenAtPin`/`LockRange` did not need a change (they never read the AU's premise).
+- **Reach scan** (fresh, 10267 roots; scratch collection `roots .`, `axioms ^$`, `nomention` of `wal.WAL.ReadAll.spec`,
+  `walDiskAtI`, `walOpenPos`, `walCommitMono`, `walNewestPair`, `walValidSnaps`, `walTornI`, `walOpeningF`, `walPendDrop`,
+  `walReadAllOk`, `walOpenWFD`): no axiom mentions `WAL.ReadAll.spec` or any name this change touched. The 8 pairs are
+  unchanged controls: `walDiskAtI` in `bootstrap.wp_proofOne`/`Restart`/`Unserved`/`_dist` and `etcd_dist.Serve_dist.wp_proof`,
+  `walCommitMono` in `bootstrap.wp_proofRestart`/`_dist` and `Serve_dist.wp_proof`.
+- **Task B (lent `RecordSnapshotDrop`, `.files false → .files true`) not started.** Per coordinator-E: do NOT copy
+  `walFilesFactsC_restartHist` into etcdserver (etcd-grove-03 moves it into `InvCrashImage.lean` on `b4r-wire`, same
+  name and statement); write the lent form with that lemma's statement as a hypothesis, or after it lands. Also
+  needed: `walPendDrop (I.map (walOpMapE f)) = walPendDrop I` (`walNeedsDrop`, `walLastHS` read no entries;
+  `walLastHS_map` exists), so the handle's `pd` is `walPendDrop Hs` at the row's `walSrvHist d.H = Hs`; the lens:
+  `srvWalRowT (.files false)` gives `d` with its facts, and back at `.files true` from `{ d with H := d.H ++
+  walDropOps (walPendDrop Hs) }` (`walNamed`, `walSyncedLb … |Hs|`, `walCrashTok` carried), the commit through
+  `srvFilesLent`'s close at the higher phase (`walRowAt_auNc`'s pattern).
+
+**Earlier START HERE (2026-12-06, session b4r-r11; branch `b4r-r11-wip/2026-12-06`, on `b4r-r9/2026-12-06` `23ab7b6354` with
+`origin/lean` `4e41adae0a` merged). STOPPED: the `.files → .handle` step and the lent `ReadAll` both hit a hard stop. No
+Lean file changed.**
+- **The path** (`Code/…/etcdserver/chunk0.lean`): `bootstrap`'s haveWAL branch calls `bootstrapWALFromSnapshot(cfg, be)`
+  (`:2754`), which calls `openWALFromSnapshot(cfg, be.snapshot)` (`:3281`): a loop of `wal.Open(lg, WALDir, &walsnap)`
+  (`:3302`) and `w.ReadAll()` (`:3313`), on a `ReadAll` error `Close`, `errors.Is(err, io.ErrUnexpectedEOF)`, `Repair`
+  and again; then `w.RecordSnapshotDrop()` (`:3384`) and `unmarshalWALMetadata`. `bootstrappedWAL.catchUpWithBackend`
+  (`:2941`) calls `openWALFromSnapshot` a second time (`:3019`): the lent forms are needed there too.
+- **(1) `.handle` is not `wal.Open`'s step.** `Open`'s update only raises `unl` (`{d with unl := max d.unl (walOpenPos
+  …)}`) and gives `walOpeningF`; there is no `WalH` yet. The row's own text puts `.handle` after `openWALFromSnapshot`
+  (its history is `walRestartHist B.Hs`, after `RecordSnapshotDrop`, which is `.files true`). So the `.files true →
+  .handle` step is the lent form of `wal.Reopen.specSrv.law` (`WalReopenLaw.lean`). That law is not discharged (a
+  `Link` variable): `walOpenWS_alloc` needs `walHdl`, i.e. `walOpenWFR … walFreshRoom`, the handle's room, and no spec
+  of `ReadAll` or `RecordSnapshotDrop` gives it. The row's `h.γ` (`WalShN`) is made by that allocation, so the row's `h`
+  cannot be fixed before it. The plain law's post (`wal.restartOk`, `∃ h`) does not give `h.toWalA = a ∧ h.γ.inc = iw`
+  either, so the lent step cannot be derived from it. **Decision needed:** a lent law (a new law hypothesis, beside
+  `h_walReopenSrv`), or the WAL layer-1 room work (`walInv` with a per-file size bound) first.
+- **(2) The lent `ReadAll` needs a row change or a WAL spec change.** `WAL.ReadAll.spec`'s update requires
+  `walOpenPos (d.H.map toM) s.1 ≤ d.unl` at its commit. `Open`'s earlier update makes it true, but the rows are closed
+  in between. The `.files false` row (`walFilesK`) holds `∃ d` with no fact on `d.unl`, and a crash leaves `unl := min
+  d.unl |H|`, so `unl` is arbitrary. `walOpeningF` is sealed and gives no tie to `unl`. Two fixes:
+  - (a) a row fact `walOpenPos … ≤ d.unl` after `Open`, which needs a phase (a change to `srvWalRowT`/`WalPh`);
+  - (b) `ReadAll`'s update raising `unl` itself in place of the premise. This means re-proving it in the WAL package
+    (`ReadAllPos`, `OpenAtPin`, `LockRange` use the bound) and changing the plain `openWALFromSnapshot` proof.
+
+  `ReadAll`'s other premise, the newest pair `s` or `walTornI`, is not in the row either. Code can hold it, as a pure
+  fact of `Hs` plus the persistent `walTornI`, from a lent `recoverSnapshot`/`ValidSnapshotEntries`, which does not
+  exist yet.
+- **`RecordSnapshotDrop`** fits `.files false → .files true`. Its lens updates `d.H ++ walDropOps pd`; c2 is
+  `walFilesFactsC_restartHist`, in dist/crash's `CrashImageK.lean`, and etcdserver would need its own copy; it also needs
+  `walPendDrop` invariant under `walOpMapE walEntUnwrap`. Its pre phase depends on (2), so it is not written.
+- **Next:** etcd-grove-03's decision on (2) (row shape) and coordinator-E's on (1) (a lent reopen law, or the room
+  first). Then lent `Open` (`unl` raised, phase per (2)), `ReadAll`, `RecordSnapshotDrop` (the `walRowAt_auNc` pattern
+  with an updating lens), and a lent `openWALFromSnapshot` (its loop's `Close`/`Repair` arms too: `Repair`'s update
+  commits the state unchanged).
+
+**START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+**Earlier START HERE (2026-12-06, session b4r-r10; branch `b4r-r10/2026-12-06`, on `b4r-r8-wip/2026-12-06` `3367511329` with
 `origin/lean` merged).**
 - **Done, ledger first** (2026-12-06 "`bootOkRK`'s `Hwal` at the open's mode tag, tied to a passed WAL handle;
   `bootstrapCrashContractK`"): (W) coordinator-E #50 7456282612, (H) and (L) etcd-grove-03 #50 7456297652.
