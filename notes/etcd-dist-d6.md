@@ -5899,8 +5899,41 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
+**13.12.6 Option (A)'s text and the apply package, built (2026-12-06, branch `imgrow11/2026-12-06` off
+`imgrow10/2026-12-06` `58cef0855f`; ledger "d6 §13.12.5 option (A)"). START HERE.** Approved by coordinator-E (#50
+7455811135). Steps 1-6 under (A) are **not** started in this commit.
+- **Built.** `AEnv.NxT : mvcc.Log → IProp GF := Nx` (`apply/Chain.lean`, after `stq`); `envAus`'s end builder takes
+  `(⌜pend ≠ []⌝ -∗ E.NxT (commitLog log pend))` after `E.Nx …`; `certPre`, `certPreT` (`apply/Chain.lean`) and
+  `certPreW` (`apply/AuthApplyLatest.lean`) give `E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`; the appliers
+  (Put, Txn, DeleteRange, LeaseRevoke) pass the target to the end builder; `certPre_backend_applied` returns the pair;
+  `envAus_tie` drops the new premise (the bump is step 5); `snapE_NxT`. Server, interim: `srvEnvOk`'s window clause
+  pins `E.NxT = E.Nx` (`srvEnvOk_nxT`; the literals keep the default), the eight certificate producers take `□ E.NxT X`
+  beside their witness (from `apply.nxPair_of`), `kv_entry_pre_on`/`apply_kv_entry_pre_on` take `hNxT : E.NxT = E.Nx`.
+- **State: WIP, not green** (pushed to `imgrow11-wip/2026-12-06`). The apply package built green on the VM (Put, Txn,
+  DeleteRange, LeaseRevoke, AuthApplyLatest: exit 0). The second full build stopped on three errors, fixed but not
+  rebuilt (the session stopped at its budget): `srvEnvOk`'s window clause is now a triple, so
+  `EtcdServer__applyEntryNormal.lean:1280`/`:1957` pass `HEo.2.2.1.2.1` (was `.2.2.1.2`) and `SnapApplyPost.lean:221`
+  passes `⟨HenvW.2.2.1.1, HenvW.2.2.1.2.1⟩` (was `HenvW.2.2.1`). **First step:** a full VM build; then the gates (tcb,
+  axiom-tok, mode, tier, bounds) and a fresh `nomention` scan (the scratch collection `scan-imgrow11.txt`, not
+  committed: the changed names above plus `apply.AEnv` and `isServer` as controls), then push `imgrow11/2026-12-06`.
+- **A gap in option A's §1d, found while starting step 3 (not built here):** the link's movers are `lkStep` (`R ∗
+  consLk s ⊢ consLk s'`, no update), but moving `ixLinkAt`'s counter authority (`monoNatAuthOwn nm.γp 1 (uint.nat
+  s.p)`) needs `mono_nat_own_update`, a `|==>`. So `lkStep` must become `R ∗ consLk s ⊢ |==> consLk s'` (its four
+  users in `InvApply.lean`, `hook_set_au`, `writes_doneR`, `skip_doneR`, `ci_advance_au`, are in update contexts:
+  `icases hL …` becomes `imod hL …`; `lkStep_of_IL`'s premise gains the `|==>`). `lkMoveK` needs none (`k` only).
+  A draft of this, with `SrvLate.γp`, the counter in `ixLinkAt`, `srvLink_IL_step`, the movers' `p`-monotonicity
+  (hook/advance `le_refl`, skip/skipId/doneBumped by `word`, `relink` a new `hp` premise) and `srvNxT` (persistent,
+  timeless), not built, is the patch `/home/ubuntu/.claude-E/jobs/94365971/tmp/imgrow11/step3-lkstep-srvnxt.patch`.
+- **Steps left (all of §13.12.5's steps 1-6, together):** apply the patch and build `SrvLink`/`InvApply`; then
+  `NewServer`/`NewServerR` allocate `γw` (and `γp` at publication) and pass `srvLink γ γw`; `isServerCI`/`consInv`
+  onto `srvLink`; the apply loop's link steps (`writes_done` included); `stq` ⅛ (srvEnvOk, the literals, ledger);
+  replace `srvEnvOk`'s `E.NxT = E.Nx` by `E.NxT = srvNxT γ.raft γw` and the literals' `NxT := srvNxT …`; the callers of
+  the producers build `srvNxT` for entry `i` (the prefix through `i` from `kvAppliedL`, the counter's lower bound
+  `monoNatLbOwn_get` from the link in `consInv`); `au_end_tie_srv` (the bump) in `envAus_tie`; `ci_swap_auR` at the
+  snapshot's prefix; tighten `ixLinkOk`; check `KVStoreCore.lean:656`/`:815`. Then `srvRow`.
+
 **13.12.5 Step 5, the bump in `au_end_tie`: designed, STOPPED before Lean (2026-12-06, branch `imgrow10/2026-12-06`
-off `imgrow9/2026-12-06` `0feb3058a6`). START HERE.** No Lean change. Steps 1-4 and 6 cannot land without step 5
+off `imgrow9/2026-12-06` `0feb3058a6`). (superseded as START HERE by 13.12.6.)** No Lean change. Steps 1-4 and 6 cannot land without step 5
 (13.12.3), so none was built. Step 5 as specified needs a channel from the applier to the server's end builder, and
 every existing channel is in text an axiom reaches. That hits the stop rule, so this section asks for a ruling.
 

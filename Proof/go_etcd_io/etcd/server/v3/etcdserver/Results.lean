@@ -2654,7 +2654,8 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63) :
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
+    (hNxT : E.NxT = E.Nx) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
@@ -2663,7 +2664,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
           (.quota .backend) rq x.log (kvLeases γr.kv A).ids) ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) :=
-  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen
+  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen hNxT
 
 /-- **After `apply.Apply` on a KV entry with auth on** (E3f): the apply thread's state is the
 model's (`kvOn_after_kv`). -/

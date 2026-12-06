@@ -86,6 +86,7 @@ variable (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci 
 @[simp] theorem snapE_win : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).win = E.win := rfl
 @[simp] theorem snapE_Wt : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).Wt = E.Wt := rfl
 @[simp] theorem snapE_stq : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).stq = E.stq := rfl
+@[simp] theorem snapE_NxT : (snapE E γ' TM' ci d' g γB al ast lp cl be γL).NxT = E.NxT := rfl
 @[simp] theorem snapE_Pk :
     (snapE E γ' TM' ci d' g γB al ast lp cl be γL).Pk = fun _ => batchLockInv γ' TM' := rfl
 @[simp] theorem snapE_BkTie :

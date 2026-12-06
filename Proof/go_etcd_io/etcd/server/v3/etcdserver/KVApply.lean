@@ -213,8 +213,8 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (lt : LeaseTable) (x : apply.ApplyKV) (m : EntryModel) (rq : apply.IRRModel) (v3 : Bool)
     (hp : plainCover rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
-  iintro #Hc
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · have hv' : uint.Z c₀ < uint.Z m.index := of_decide_eq_true hv.symm
@@ -225,7 +225,10 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     rcases chainStep_plain lt x.chain rq x.log oc hp hs with h | ⟨-, h⟩
     · rw [h, kvEntry_chainLog c₀ x.chain lt x.log m rq ht hd hdec hv'
         (fun hk => by unfold plainCover at hp; rw [hk] at hp; exact hp)]
-      rw [hNx]; iexact Hc
+      rw [hNx]
+      isplitl []
+      · iexact Hc
+      · iexact HcT
     · rw [hoff] at h; cases h
 
 /-- **The apply thread's compaction revision follows the model's** (`kvCrevEntry`) on an entry

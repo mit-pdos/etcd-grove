@@ -576,11 +576,11 @@ theorem kv_certPre_M (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (lt : LeaseTable) (x : apply.ApplyKV) (m : EntryModel) (rq : apply.IRRModel) (v3 : Bool)
     (hp : plainOrCmp rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
   rcases hp with hp | hc
   · exact kv_certPre E γ γk hNx c₀ lt x m rq v3 hp hoff ht hd hdec hv
   rw [kvEntry_cmp c₀ x.chain lt x.log m rq hdec hc]
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · simp only [apply.certPreV, ↓reduceIte]
@@ -588,7 +588,9 @@ theorem kv_certPre_M (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     imodintro
     iintro %oc %hs
     rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 x.log x.chain oc hs, hNx]
-    iexact Hc
+    isplitl []
+    · iexact Hc
+    · iexact HcT
 
 theorem plainOrCmp_nonLease (rq : apply.IRRModel) (hp : plainOrCmp rq) :
     apply.dispatchKind rq ≠ .leaseGrant ∧ apply.dispatchKind rq ≠ .leaseRevoke := by
@@ -700,12 +702,12 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hp : plainOrCmpG lm rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index))
     (hz : mvcc.LogNoLease x.log) (h0 : W64 0 ∉ lt.ids) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
   rcases hp with hp | hg | hr
   · exact kv_certPre_M E γ γk hNx c₀ lt x m rq v3 hp hoff ht hd hdec hv
   rotate_left
   · rw [kvEntry_revoke c₀ x.chain lt x.log m rq hdec hr.2 hz h0]
-    iintro #Hc
+    iintro ⟨#Hc, #HcT⟩
     cases v3
     · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
     · simp only [apply.certPreV, ↓reduceIte]
@@ -713,9 +715,11 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
       imodintro
       iintro %oc %hs
       rw [chainStep_revoke_logAfter rq hr.2.1 x.log (mvcc.stateAfter_leaseZero _ hz) x.chain oc hs, hNx]
-      iexact Hc
+      isplitl []
+      · iexact Hc
+      · iexact HcT
   rw [kvEntry_grant c₀ x.chain lt x.log m rq hdec hg.2]
-  iintro #Hc
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · simp only [apply.certPreV, ↓reduceIte]
@@ -723,7 +727,9 @@ theorem kv_certPre_G (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     imodintro
     iintro %oc %hs
     rw [apply.chainStep_grant_logAfter rq hg.2.1 x.log x.chain oc hs, hNx]
-    iexact Hc
+    isplitl []
+    · iexact Hc
+    · iexact HcT
 
 open Iris.ProofMode in
 /-- **`srvRest_applyP` at `lm`**: a covered request, a compaction, or a grant the cluster admits. -/
