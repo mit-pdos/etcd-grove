@@ -302,9 +302,10 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
   unfold reqKVOp; rw [hk]; rfl
 
-/-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2). -/
+/-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2), of a wire
+transaction whose puts name the lease `0` under `IgnoreLease` (`hz`, kvscw P5: `checkPutRequest`'s). -/
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
-    (γc : GName) (wl : Option KVWl) :
+    (γc : GName) (wl : Option KVWl) (hz : tw.wireOk) :
     kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.txn tw.toModel)⌝ ∗ txnPermit γk tw.toModel Q ⊢
       reqPropOk γk (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold txnPermit
@@ -324,8 +325,9 @@ theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState �
     unfold plainCover
     rw [hk]
     refine ⟨by simp [apply.noSideEffect, irrTxn, apply.irrEmpty],
-      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_⟩
-    intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
+      by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_, ?_⟩
+    · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
+    · intro tw' h; simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz
   refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_txn _ hpl hk ?_ ?_, rfl⟩
   · unfold reqKVOp; rw [hk]; rfl
