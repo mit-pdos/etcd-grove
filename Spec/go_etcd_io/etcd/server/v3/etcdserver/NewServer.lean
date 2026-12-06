@@ -601,26 +601,26 @@ abbrev NewServer.specGAtA : Prop :=
 
 /-- **`NewServer(cfg)`, one case of the one triple** (one-spec M2, 2026-12-06; drafted as `NewServer.specOne`,
 M0): for the custody `κ` and the data directory's state `ds` (§1.1), in the
-auth mode `on` that `srvModeOk` admits. The precondition: the environment, the
+deployments `srvModeOk` admits (no-mode N3 m5a: keyed on the KV names; until then an auth mode `on`). The precondition: the environment, the
 configuration, the bootstrap contract (until M2), the thread token, the data directory, raft's log invariant, the
 request ids, the KV state, the lessor's and the auth names, the network and its lent frame `R`. On success: the built
 part at the start point `dsStart ds A' D'` with the loop in `κ`'s keep mode, the served rows, the network, the lease
 subsystem, the stop's keep and the directory's keep row `srvDirRun κ`; on error, `srvDirErr κ`. -/
-abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Prop :=
+abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft) (id : w64) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (N : Nat) (γn : NetNames GF) (dir : w64 → List GoString) (m : lease.Mode) (γl : GName)
     (γa : auth.AuthNames) (R : IProp GF),
-  srvModeOk ds on →
+  srvModeOk ds ρ.rd.kv →
   {{ "#Henv" ∷ MemberDir.envOk ∗
-     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ on m N ∗
+     "#Hcfg" ∷ MemberDir.cfgOk cfg U γ id dir ρ m N ∗
      "#Hboot" ∷ MemberDir.bootContract R cfg U γ id N dir ds ∗
      "Htok" ∷ threadTok ∗
      "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
      "Hids" ∷ srvReqIds ρ E₀ id ∗
-     "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
+     "Hkv" ∷ MemberDir.kvMember ρ E₀ ∗
      "Hlease" ∷ lease.lessorFresh γl ∗
-     "Hauth" ∷ auth.namesFresh on γa ∗
+     "Hauth" ∷ auth.namesFresh γa ∗
      "Hnet" ∷ rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ "HR" ∷ R }}
     (App (Val (@! NewServer)) (Val #cfg))
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
@@ -628,21 +628,20 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Pro
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
-          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
-            mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
-          MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
+          MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
-          MemberDir.srvServed srv E cfg on ∗
+          MemberDir.srvServed srv E cfg ∗
           MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
           srvDirRun κ γ id cfg.DataDir' γrn) }}
 
 /-- **`NewServer(cfg)`** (the one-spec plan, `notes/etcd-one-spec-plan.md` §1): for every custody `κ`, data
-directory state `ds` and mode `on`, the case `NewServer.specCase κ ds on` (`NewServer.wp_proof`, by
+directory state `ds`, the case `NewServer.specCase κ ds` (`NewServer.wp_proof`, by
 cases: `(solo, fresh)` and `(solo, stopped)` proved, the others its gated law `NewServer.arm.law`). -/
 abbrev NewServer.spec : Prop :=
-  ∀ (κ : SrvCustody GF) (ds : DirState) (on : Bool), NewServer.specCase (GF := GF) (hG := hG) κ ds on
+  ∀ (κ : SrvCustody GF) (ds : DirState), NewServer.specCase (GF := GF) (hG := hG) κ ds
 
 end spec
 

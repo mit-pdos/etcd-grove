@@ -169,6 +169,8 @@ abbrev NewServer.specR : Prop :=
               ls.length = recs.length⌝ ∗
             lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+          -- (no-mode N3 m5a) the auth store, as a first start's (`MemberDir.srvServed`'s)
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
           srvStop.keep srv cfg E γrn γk }}
 
 end spec

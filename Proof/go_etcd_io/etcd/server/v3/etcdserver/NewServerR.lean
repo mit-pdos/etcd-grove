@@ -2331,6 +2331,14 @@ theorem NewServer.wp_proofRG
       · iright; ipureintro
         exact absurd (Hcpc.resolve_left hc) (by simp)
       · iright; iexact HrdC
+  -- (no-mode N3 m5a) the store's cost field and its `Authenticate` side, as a first start's
+  ihave #HBF : iprop(□ srvAuthStoreOn s M RD) $$ []
+  · iintro !>
+    ihave ⟨⟨%c, #Hc⟩, #Hau⟩ := Hbc $$ %(by rw [HM0.1])
+    iunfold srvAuthStoreOn
+    iexists astl, c
+    rw [← Hastl]
+    iframe authStore Hc Hau
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF)
       γrn γk $$ [Hrsc Hrauth HMc Hmsmeta Hlstop HrdKeep HcpK Hwarea HrDirs]
@@ -2470,7 +2478,7 @@ theorem NewServer.wp_proofRG
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
-  iframe ClientCertAuthEnabledS HStopK
+  iframe ClientCertAuthEnabledS HStopK HBF
   isplitr
   · unfold srvWatchBuilt
     iexists ws

@@ -1898,11 +1898,6 @@ theorem srv_auth_tp_on : authSrvTPAt (GF := GF) (hG := hG) true :=
     schema.authReadTx.wp_UnsafeGetAllUsers schema.authBackend.wp_CreateAuthBuckets
     backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket
 
-/-- **The same with auth off** (`authSrvTP_off`): of `NewTokenProvider`'s proof and
-`NewAuthStore`'s axiom, what `NewServer`'s proof takes today. -/
-theorem srv_auth_tp_off : authSrvTPAt (GF := GF) (hG := hG) false :=
-  authSrvTPAt_of_TP false rfl (authSrvTP_off auth.wp_NewTokenProvider auth.wp_NewAuthStore)
-
 /-- (m5a) **The uber-applier's kit with auth on** (`uberKitM`), as `server_new_auth_on` and the restart's
 linking (`wp_NewServerR`, `wp_NewServerRAt`) take it. -/
 theorem srv_uber_kit_on : uberKitM (GF := GF) (hG := hG) :=
@@ -1916,20 +1911,15 @@ theorem srv_uber_kit_on : uberKitM (GF := GF) (hG := hG) :=
       Perennial.EtcdGrove.apply.wp_needAdminPermission,
       Perennial.EtcdGrove.apply.applierV3backend.wp_Apply⟩
 
-/-- **`NewServer` with auth on** (the auth plan's E2k): `NewServer.specM true`, the server started with
-the simple token provider and the auth store of `srv_auth_tp_on` (its proofs, not `NewAuthStore`'s
-axiom), the apply environment's auth on, the start's chain with the auth layer enabled; every callee
-linked as in `wp_NewServer` (`NewServer.wp_proofM`, whose mode off gives `wp_NewServer`'s
-statement). No named premise (auth-schema-srv A7, 2026-11-19: until then D22's `authSchemaSrv`, now
-proved; before auth-schema-fix S1, the false `auth.ValidSpec`). Since E2w (2026-10-26) its KV
-invariant is the mode's (`kvInv`, `kvInv`), allocatable at the bootstrap log
-(`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG`): until then it
-took `kvInvOff`, whose start chain is mode-`off`, so its precondition was unsatisfiable
-(`kvInv_ch0_on_false`, E2p). -/
+/-- **`NewServer`** (the auth plan's E2k; no-mode N3 m5a, 2026-12-06: every server at auth on, `NewServer.specG`,
+until then `NewServer.specM true` beside the auth-off `wp_NewServer`): the server started with the simple token provider
+and the auth store of `srv_auth_tp_on` (its proofs, not `NewAuthStore`'s axiom), the apply environment's auth on, the
+start's chain with the auth layer enabled; the uber-applier's kit `srv_uber_kit_on`. No named premise (auth-schema-srv
+A7, 2026-11-19: until then D22's `authSchemaSrv`, now proved; before auth-schema-fix S1, the false `auth.ValidSpec`). -/
 theorem server_new_auth_on
     :
-    NewServer.specM (GF := GF) (hG := hG) true :=
-  NewServer.wp_proofM true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+    NewServer.specG (GF := GF) (hG := hG) :=
+  NewServer.wp_proofG zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
     srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
@@ -1972,13 +1962,12 @@ theorem server_new_auth_on
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
     bootstrappedServer.wp_Close backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
-/-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
-true`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
-`γl`, `γa`). The argument list is `server_new_auth_on`'s (`srv_auth_tp_on`, the `uberKitM` tuple), through
-`NewServer.wp_proofGAtA`, plus the compacting store's four specs (as `wp_NewServerAtA`'s). -/
-theorem wp_NewServerGAtA_authOn :
-    NewServer.specGAtA (GF := GF) (hG := hG) true :=
-  NewServer.wp_proofGAtA true zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
+/-- **`NewServer` at the caller's names** (#84, the dist proof's linked result; no-mode N3 m5a: every server at auth
+on): `NewServer.specGAtA`, with the lessor's and the auth store's names at the caller's (`specGAtA`'s `γl`, `γa`).
+The argument list is `server_new_auth_on`'s, through `NewServer.wp_proofGAtA`. -/
+theorem wp_NewServerGAtA :
+    NewServer.specGAtA (GF := GF) (hG := hG) :=
+  NewServer.wp_proofGAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn
     v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats
     types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance
     srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice
@@ -2031,12 +2020,6 @@ theorem wp_NewServerGAtA_authOn :
     backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
-/-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on` for every `on`; at auth off `wp_NewServerAtA` (the generated Link's), at auth on `wp_NewServerGAtA_authOn`. -/
-theorem wp_NewServerGAtA :
-    ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on
-  | false => wp_NewServerAtA
-  | true => wp_NewServerGAtA_authOn
-
 /-- (m5a) **The restart at auth on** (`NewServer.wp_proofR`, `wp_proofRAt`: the server built at `.on γa`, the
 deployment's `au = false`): linked here, not in `Link`, for the token provider and auth store with auth
 on (`srv_auth_tp_on`) and the uber-applier's kit (`srv_uber_kit_on`), as `server_new_auth_on`. -/
@@ -2052,9 +2035,7 @@ theorem wp_NewServerRAt :
 end serverAuth
 
 #print axioms Perennial.EtcdGrove.srv_auth_tp_on
-#print axioms Perennial.EtcdGrove.srv_auth_tp_off
 #print axioms Perennial.EtcdGrove.server_new_auth_on
-#print axioms Perennial.EtcdGrove.wp_NewServerGAtA_authOn
 #print axioms Perennial.EtcdGrove.wp_NewServerGAtA
 
 section serverAuthAlloc
