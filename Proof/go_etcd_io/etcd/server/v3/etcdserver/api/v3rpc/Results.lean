@@ -412,8 +412,7 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗
-              (putRefusedRes o (opDepQ d) e ∨ propErrIs e))) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr c F d na tok $$ []
@@ -433,13 +432,21 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     iframe
   | none =>
     simp only [hc, kvOut, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hrc, Hpe, Hrr, #Hps⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
     · ipureintro; exact Herr
     iexists e
-    iexact HA
+    iframe Hrc Hpe
+    -- (kvscw P4, #84) what the gRPC error says of the put
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pv Pr Pa Pe Hps Hrr Hgo
 
 /-- `put_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
 theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
@@ -463,8 +470,7 @@ theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ 
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗
-              (putRefusedRes o (opDepQ d) e ∨ propErrIs e))) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   iapply (put_end_to_endML p s E ρ γr c cid mid n ctx tok r o F d na) $$ [Hc Hc0 Hdep] HΦ

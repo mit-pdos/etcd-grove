@@ -115,6 +115,17 @@ def CheckErr.var : CheckErr → GoString
 
 end vars
 
+/-- **The description of the error `e` names** (kvscw P4, #84): its `rpctypes` variable's
+(`error.go`; `rpctypesInit`'s facts, `checkErr_descIs`). -/
+def CheckErr.desc : CheckErr → GoString
+  | .emptyKey => go!"etcdserver: key is not provided"
+  | .invalidSortOption => go!"etcdserver: invalid sort option"
+  | .valueProvided => go!"etcdserver: value is provided"
+  | .leaseProvided => go!"etcdserver: lease is provided"
+  | .tooManyOps => go!"etcdserver: too many operations in txn request"
+  | .keyNotFound => go!"etcdserver: key not found"
+  | .duplicateKey => go!"etcdserver: duplicate key given in txn request"
+
 /-! ## The single-request checks -/
 
 /-- `pb.RangeRequest_SortOrder_name` has the order (`NONE`, `ASCEND`, `DESCEND`). -/

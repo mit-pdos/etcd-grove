@@ -511,6 +511,47 @@ def kvOut (A : KVAns GF) (cid mid : w64) (q : KVReq) (hf resp : Loc) (err : GoIn
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ A.err q e ∗
       grpcErrOut (A.errP q) e err (A.passL q e)))
 
+open Iris.ProofMode in
+/-- **A check's error has its variable's description** (kvscw P4, #84): `rpctypesInit`'s facts
+(`error.go`), `CheckErr.desc`. -/
+theorem checkErr_descIs (e : CheckErr) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      txn.errVarIs e.var err -∗ go_etcd_io.etcd.cache.v3.descIs err e.desc := by
+  iintro #Hpkg #Hv
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  iunfold txn.errVarIs at Hv
+  icases Hv with ⟨%x, #Hx, %He⟩
+  subst He
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H0, #H1, #H2, #H3, #H4, #H5, -, #H7, -⟩
+  cases e <;> simp only [CheckErr.var, CheckErr.desc]
+  · icases H0 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H7 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H2 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H3 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H4 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H1 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H5 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+
+/-- A put's check error has no KV refusal's description (`putCheck`: empty key, value or lease
+provided). -/
+theorem putCheck_desc {o : OpFull} {e : CheckErr} (h : putCheck o = some e) :
+    e.desc ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+  have hd : ∀ e' : CheckErr, (e' = .emptyKey ∨ e' = .valueProvided ∨ e' = .leaseProvided) →
+      e'.desc ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+    rintro e' (rfl | rfl | rfl) <;>
+      (unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc
+        go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc CheckErr.desc; decide)
+  apply hd
+  unfold putCheck at h
+  split at h
+  · cases h; exact Or.inl rfl
+  split at h
+  · cases h; exact Or.inr (Or.inl rfl)
+  split at h
+  · cases h; exact Or.inr (Or.inr rfl)
+  · cases h
+
 /-- A handler's check error: the `rpctypes` variable of `e` holds it, no response. -/
 def checkOut (e : CheckErr) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop(⌜resp = null⌝ ∗ txn.errVarIs e.var err)

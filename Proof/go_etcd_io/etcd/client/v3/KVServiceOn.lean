@@ -475,16 +475,23 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **etcd's `Put` in the auth mode `on`**: the update by `v3rpc.kvOpAuM`; the reply with the
-revision's lower bound with auth off, with the put's grant with auth on. (DRAFT, k8s etcd3 7c-1b, HS-4: the caller's error outcome at every description, `□ ∀ d, Ψe d`: no information on an error) -/
+revision's lower bound with auth off, with the put's grant with auth on. The error outcome (kvscw P4,
+#84; T2's arms with auth off, T4's `□ ∀ d, Ψe d` with auth on): at every description but the KV
+refusals' (`kvRefusalDescs`); at key-not-found's only with the update fired at a state where the put
+is refused (`putRefusedAt`: a flagged put of a missing key, `ErrKeyNotFound` at the apply). The two
+outcomes, reply and refusal, are alternatives (`∧`). -/
 def etcdPutSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
     GrpcMd → OpFull → (PutRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : PutRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
+    iprop((□ ∀ d, ⌜on = true ∨ d ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ → Ψe d) ∗
+      ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
       ∃ Q : KVState → IProp GF, ⌜o.leaseID = W64 0 ∨ (on = true ∧ ρ.kv.lm = .revocable)⌝ ∗
         v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.put o) Q ∗
-        ∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
+        ((∀ m : PutRespM, putReplied E ρ.rd F o Q cid mid m -∗
           (⌜on = false⌝ → kvRevLb ρ.rd.kv m.hdr.revision) -∗
-          (⌜on = true⌝ → v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o)) -∗ Φ m)
+          (⌜on = true⌝ → v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut o)) -∗ Φ m) ∧
+         ((∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝) -∗
+          Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
 
 end defsHF
 
@@ -712,7 +719,8 @@ theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
   intro md o Φ Ψe
   unfold etcdPutSpecOn etcdPutSpecOnW etcdPutSpecM etcdPutSpecMW
   iintro ⟨#HΨe, %F, #HF, %Q, %Hl, Hau, Hk⟩
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   iexists F
   iframe HF
   iexists Q
@@ -720,10 +728,12 @@ theorem etcdPutSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ 
   · ipureintro; exact Hl.imp id (fun h => ⟨rfl, h⟩)
   isplitl [Hau]
   · iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Hau
-  iintro %m Hm - Hg
-  iapply Hk $$ Hm
-  iapply Hg
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm - Hg
+    iapply Hk $$ Hm
+    iapply Hg
+    ipureintro; rfl
+  · iintro -; iapply HΨe
 
 theorem etcdDeleteSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -799,7 +809,8 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   iintro ⟨⟨%F, #HF, %Q, %Hl, Hau, Hk⟩, #HΨe⟩
   imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.put o) Q) $$ Hau with Hau
   imodintro
-  iframe HΨe
+  isplitr
+  · iintro !> %d -; iapply HΨe
   iexists F
   iframe HF
   iexists Q
@@ -807,10 +818,12 @@ theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   · ipureintro; exact Or.inl Hl
   isplitl [Hau]
   · iexact Hau
-  iintro %m Hm Hr -
-  iapply Hk $$ Hm
-  iapply Hr
-  ipureintro; rfl
+  isplit
+  · iintro %m Hm Hr -
+    iapply Hk $$ Hm
+    iapply Hr
+    ipureintro; rfl
+  · iintro -; iapply HΨe
 
 theorem etcdDeleteSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
@@ -1114,12 +1127,16 @@ theorem etcdPutSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (�
   isplitl [Hau]
   · iapply v3rpc.kvOpAuM_mono on T1 T2
     iframe HT Hau
-  iintro %m Hr Hl Hg
-  iapply Hk $$ Hr Hl
-  iintro %h
-  iapply v3rpc.writeGrantOn_mono T1 T2
-  iframe HT
-  iapply Hg $$ %h
+  isplit
+  · iintro %m Hr Hl Hg
+    icases Hk with ⟨Hk, -⟩
+    iapply Hk $$ Hr Hl
+    iintro %h
+    iapply v3rpc.writeGrantOn_mono T1 T2
+    iframe HT
+    iapply Hg $$ %h
+  · icases Hk with ⟨-, Hk⟩
+    iexact Hk
 
 open Iris.ProofMode in
 theorem etcdDeleteSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)

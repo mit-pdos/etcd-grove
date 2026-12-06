@@ -19046,3 +19046,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** As `Range`'s `rangeErrOut`/`rangeKeysErr`: the read path's errors named, with the done context's wrap at
   its Go prefix (`txn.go:162`; a nested transaction's error is returned unwrapped, and a read-only transaction has none).
 - **Decision.** Coordinator-E's OK (7449403603: "read-only Txn readErrIs OK, ledger with land request").
+
+## 2026-12-06 — `Put`'s M-spec gets T2's error arms (#84 kvscw P4, helper srv7; proved, no trust change)
+
+- **Spec** (proved; `Proof/go_etcd_io/etcd/client/v3/KVServiceOn.lean`, what the in-process handler meets,
+  `etcd_putHandlerM`): `etcdPutSpecMW`'s error outcome `(□ ∀ d, Ψe d)` →
+  `(□ ∀ d, ⌜on = true ∨ d ∉ kvRefusalDescs⌝ → Ψe d)`, and its continuation `∀ m, … -∗ Φ m` →
+  `((∀ m, … -∗ Φ m) ∧ ((∃ σ, Q σ ∗ ⌜putRefusedAt o σ⌝) -∗ Ψe keyNotFoundDesc))` (T2's arms with auth off, T4's
+  `□ ∀ d, Ψe d` with auth on; the DRAFT mark gone). The views into it (`etcdPutSpecM_true`/`_false`, `_mono`,
+  `etcdPutSpecV_M`) re-proved unchanged in statement.
+- **Defect.** The handler's error outcome said nothing on an error, so T2 (a refusal of key-not-found only for a refused put)
+  could not be met in process.
+- **Change (proof side).** `v3rpc.put_end_to_endML`/`M`'s error arm keeps what `togRPCError` made of the server's error:
+  `putErrDesc o (opDepQ d) err` (`ServerKVOn.lean`: a description no KV refusal's, or key-not-found's with, at lease 0,
+  the update fired at a refused state), from `putErrDesc_of_grpcErrOut` by `grpcErrOut`'s branch: passed through, a
+  context error's description (`passedDesc`: `srvKVAnsM.err`'s put arm carries `passSrcIs e`, an `*errorString`, a context
+  error or a marshal error, the last excluded by `passL`); mapped, `grpcErrMapOk_valKV` (key-not-found only at
+  `errors.ErrKeyNotFound`, then `putRefusedRes`; never a proposal's failure, `propErrIs_ne_keyNotFound`); the fallback,
+  `errP`. The check arm: `checkErr_descIs` (`rpctypesInit`'s descriptions, `CheckErr.desc`) with `putCheck_desc`.
+- **Decision.** Proof-internal, the approved S1 plan's P4 (T2's text with T4 at auth on).

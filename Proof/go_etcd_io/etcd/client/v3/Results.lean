@@ -1009,13 +1009,15 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   · iintro !> -; iexact HtokC0
   iunfold etcdPutSpecM, etcdPutSpecMW at Hspec
   icases Hspec with ⟨#HΨe, %F, #HF, Hspec⟩
-  ihave ⟨%d, Hdep, %Hdp, Hk⟩ : iprop(∃ d : v3rpc.KVDep GF,
+  ihave ⟨%d, Hdep, %Hdp, %Hl0, Hk⟩ : iprop(∃ d : v3rpc.KVDep GF,
       v3rpc.kvDepOwnM E.authOn s E ρ γr (auth.mdTokenOf md) d ∗
-      ⌜v3rpc.kvDepPreML E.authOn ρ.kv.lm d (.put o)⌝ ∗
-      ∀ m : PutRespM, putReplied E ρ.rd F o (v3rpc.opDepQ d) cid mid m -∗
+      ⌜v3rpc.kvDepPreML E.authOn ρ.kv.lm d (.put o)⌝ ∗ ⌜E.authOn = false → o.leaseID = W64 0⌝ ∗
+      ((∀ m : PutRespM, putReplied E ρ.rd F o (v3rpc.opDepQ d) cid mid m -∗
         (⌜E.authOn = false⌝ → kvRevLb ρ.rd.kv m.hdr.revision) -∗
         (⌜E.authOn = true⌝ → v3rpc.writeGrantOn (srvTLSId s) E ρ (auth.mdTokenOf md) (irrPut o)) -∗
-        Φ m)
+        Φ m) ∧
+       ((∃ σ : KVState, v3rpc.opDepQ d σ ∗ ⌜putRefusedAt o σ⌝) -∗
+        Ψe go_etcd_io.etcd.cache.v3.keyNotFoundDesc)))
       $$ [Hspec]
   · icases Hspec with ⟨%Q, %Hpl, Hau, Hk⟩
     iexists (.op1 (.put o) Q)
@@ -1026,9 +1028,14 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     · iexact Hau
     isplitr
     · ipureintro; exact ⟨⟨Q, rfl⟩, Hpl⟩
-    iintro %m Hm
-    iapply Hk
-    simp only [v3rpc.opDepQ]; iexact Hm
+    isplitr
+    · ipureintro
+      intro hoff
+      rcases Hpl with h | h
+      · exact h
+      · rw [hoff] at h; cases h.1
+    simp only [v3rpc.opDepQ]
+    iexact Hk
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F d 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
@@ -1068,10 +1075,20 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
     icases Hco with ⟨-, #Hev⟩
+    -- (kvscw P4, #84) a put's check error has no KV refusal's description
+    ihave #Prt : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+    · iPkgInit
+    ihave #Hdesc := v3rpc.checkErr_descIs e err $$ Prt Hev
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
-    ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+    ihave Hed : iprop(handlerErrOut Ψe err) $$ []
+    · unfold handlerErrOut
+      iexists e.desc
+      iframe Hdesc
+      iintro -
+      iapply HΨe
+      ipureintro; exact Or.inr (v3rpc.putCheck_desc hc)
     iapply HΨ
     iframe Hed HSe
     isplitl [Hlt Hc0]
@@ -1080,7 +1097,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
-    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, %e, Hc0, Hep, -⟩)
+    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, %e, Hc0, Hep, Hpd⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold v3rpc.putAppliedOk at Hap
       icases Hap with ⟨Hlt, Hap⟩
@@ -1146,7 +1163,8 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iexists h, pk
         iframe #
         ipureintro; exact Hh2n
-      · iapply Hk $$ %(PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
+      · icases Hk with ⟨Hk, -⟩
+        iapply Hk $$ %(PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
           (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
           [Htok HQv] Hrv Hg
         unfold putReplied
@@ -1160,7 +1178,22 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     · iunfold v3rpc.putErrOk at Hep
       icases Hep with ⟨Hlt, -⟩
       imodintro
-      ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
+      -- (kvscw P4, #84) key-not-found only for a refused put (`putErrDesc`)
+      iunfold v3rpc.putErrDesc at Hpd
+      icases Hpd with ⟨%m, #Dm, Hm⟩
+      ihave Hed : iprop(handlerErrOut Ψe err) $$ [Hm Hk]
+      · unfold handlerErrOut
+        iexists m
+        iframe Dm
+        iintro -
+        icases Hm with (%Hm | ⟨%Hm, Hr⟩)
+        · iapply HΨe; ipureintro; exact Or.inr Hm
+        · by_cases hon : E.authOn = true
+          · iapply HΨe; ipureintro; exact Or.inl hon
+          · ihave Hr := Hr $$ %(Hl0 (by simpa using hon))
+            icases Hk with ⟨-, Hk⟩
+            rw [Hm]
+            iapply Hk $$ Hr
       iapply HΨ
       iframe Hed HSe
       isplitl [Hlt Hc0]
