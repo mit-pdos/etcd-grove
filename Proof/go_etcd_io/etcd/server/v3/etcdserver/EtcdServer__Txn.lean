@@ -1106,7 +1106,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · wp_auto_lc 1
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨#HpE, Hdep⟩)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
@@ -1143,7 +1143,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            iright; iframe HpE Hdep
+            iright; iframe HpE HpF0 Hdep
         · exact absurd rfl Hne
     · -- auth on
       have hRR := hRR s E ρ
@@ -1347,7 +1347,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · wp_auto_lc 1
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.kv tw γc Q hm L lb (.rejected .backend) skip
@@ -1383,7 +1383,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            iright; iframe HpE Hdep
+            iright; iframe HpE HpF0 Hdep
         · exact absurd rfl Hne
   · -- read-only: as `Range`, through `doSerialize`; the modes differ from the auth check on
     have Hg := Hgets hro

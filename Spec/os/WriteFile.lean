@@ -34,7 +34,7 @@ variable [os.Assumptions]
 abbrev os.WriteFile.specEmptyS : Prop :=
   ∀ (d b : GoString) (sl : GoSlice) (dqs : DFrac) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac)
     (h : NamesH) (qc : Qp),
-  NameOk b → h.cur !! b = none →
+  NameOk b → h.cur !! b = none → perm &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b]) (DFrac.own 1) h ∗ sl ↦*{dqs} ([] : List w8) }}
     (App (App (App (Val (@! os.WriteFile)) (Val #(child d b))) (Val #sl)) (Val #perm))

@@ -431,7 +431,9 @@ theorem decimal_eq (k : Nat) :
     decimal k = (Nat.toDigits 10 k).map (fun c => BitVec.ofNat 8 c.val.toNat) := by
   unfold decimal
   rw [Nat.toString_eq_ofList_toDigits, ba_toList, String.toUTF8_eq_toByteArray,
-    String.toByteArray_ofList, List.utf8Encode, List.toList_data_toByteArray]
+    String.toByteArray_ofList, List.utf8Encode]
+  -- (Lean v4.37 unfolds `List.utf8Encode` to a `ByteArray` literal, which `dsimp only` reduces)
+  first | rw [List.toList_data_toByteArray] | dsimp only
   have : ∀ cs : List Char, (∀ c ∈ cs, c.isDigit) →
       (cs.flatMap String.utf8EncodeChar).map (fun b => BitVec.ofNat 8 b.toNat) =
       cs.map (fun c => BitVec.ofNat 8 c.val.toNat) := by

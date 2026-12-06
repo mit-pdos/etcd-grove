@@ -5483,7 +5483,7 @@ noncomputable def envGet [GooseExts] [GoGlobalContext] : GoString :=
     whether the key has an entry ("K=" or no entry), so it is chosen (both of Go's answers). Neither
     Go's body nor the model can panic.
 
-    go: model.go:189:6 -/
+    go: model.go:199:6 -/
 noncomputable def Getenv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "key"
   (Let "value" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -5756,10 +5756,17 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
     the roots and their ancestors existing directories (a symlink to one, for an ancestor) that no step
     of the program can remove or rename, so mkdir(2) of one fails (EEXIST, or any other errno), changing
     nothing. (Until 2026-11-24 this was os.MkdirAll's mkdirAllAbove; os.MkdirAll is now Go's, over
-    this.) The mode matters only to a created directory's, which the extension does not model.
-    examples/osfs/semantics/model_os_mkdirall.go, model_os_mkdirall_above.go.
+    this.) The mode matters only to a created directory's, which the extension does not model, except
+    that below a root a mode lacking owner read, write or search (mode&0o700 != 0o700) is stuck: such a
+    directory, once made, denies a non-root process its listing, its entries' creation or the walk
+    into it (EACCES), so the program itself would falsify configuration C's permissions clause (the
+    process may search and write every directory of the roots' trees; env_config.go,
+    GooseLang/Ext/Fs/Assumptions.lean's NoIoErr); stuck, no theorem about it can be proved (etcd-grove#88,
+    coordinator-E 7460073313, option (a), extended to directories). Every translated mkdir passes
+    0o700 or 0o750 (the sweep of 2026-12-06, #88).
+    examples/osfs/semantics/model_os_mkdirall.go, model_os_mkdirall_above.go, meta_perm_owner.go.
 
-    go: model.go:148:6 -/
+    go: model.go:155:6 -/
 noncomputable def Mkdir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Lam "mode"
@@ -5768,6 +5775,7 @@ noncomputable def Mkdir.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "mode" (App (Val (GoInstruction (GoAlloc go.uint32))) (Var "mode"))
   (Let "path" (App (Val (GoInstruction (GoAlloc go.string))) (Var "path"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint32))) (Var "mode"))
@@ -5778,6 +5786,11 @@ noncomputable def Mkdir.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint32))) (Pair (App (Val (GoInstruction (GoOp GoAnd go.uint32))) (Pair (App (Val (GoInstruction (GoLoad go.uint32))) (Var "mode")) (Val #(W32 448)))) (Val #(W32 448))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "path"))
   (App (App (Val (GoInstruction (FuncResolve fsPathKind []))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.uint64 Errno.ty))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.ChooseUint64 []))) (Val #())) (Val #())))
@@ -5805,7 +5818,7 @@ noncomputable def Mkdir.impl [GooseExts] [GoGlobalContext] : val :=
 /-- MODEL: Rmdir (syscall_linux.go: unlinkat(AT_FDCWD, path, AT_REMOVEDIR), one unlinkat(2), EINTR
     not retried here): the extension's Rmdir of path, after its own CallBegin (fsRmdir).
 
-    go: model.go:167:6 -/
+    go: model.go:177:6 -/
 noncomputable def Rmdir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -5824,7 +5837,7 @@ noncomputable def Rmdir.impl [GooseExts] [GoGlobalContext] : val :=
 /-- MODEL: Unlink (syscall_linux.go: unlinkat(AT_FDCWD, path, 0), one unlinkat(2), EINTR not
     retried here): the extension's Unlink of path, after its own CallBegin (fsUnlink).
 
-    go: model.go:161:6 -/
+    go: model.go:171:6 -/
 noncomputable def Unlink.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))

@@ -95,7 +95,7 @@ theorem wp_OpenFile_db (wp_Create : os.OpenFile.specCreateS (GF := GF) (hG := hG
     (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
     (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
   wp_apply wp_Create d b (W64 0x42) (W32 438) R j dq h (some (1 : Qp).half) (1 : Qp).half qc
-    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd (Qp.half_add_half 1)
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr (by decide) hb hnd (Qp.half_add_half 1)
     $$ [$Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩
   ihave Ho := os.crOut_join j b h oc $$ [$Ho1 $Ho2]

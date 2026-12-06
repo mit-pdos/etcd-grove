@@ -30,7 +30,7 @@ variable [os.Assumptions]
 theorem os.WriteFile.wp_proofEmptyS (wp_Open : os.OpenFile.specCreateTruncS (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
     os.WriteFile.specEmptyS (GF := GF) (hG := hG) := by
-  intro d b sl dqs perm R j dq h qc hb hnone
+  intro d b sl dqs perm R j dq h qc hb hnone hpm
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Hsl⟩
   icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
   ihave Hau := os.osAU_triv (osNames j (.only [b]) (DFrac.own (1 : Qp).half) h)
@@ -39,7 +39,7 @@ theorem os.WriteFile.wp_proofEmptyS (wp_Open : os.OpenFile.specCreateTruncS (GF 
   wp_apply wp_Open d b (W64 1 ||| W64 64 ||| W64 512) perm R j dq h (1 : Qp).half (1 : Qp).half qc
       (crOut j b h (DFrac.own (1 : Qp).half))
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide)
-      hb hnone (Qp.half_add_half 1) $$ [Hp Hperm Hq Hau]
+      hpm hb hnone (Qp.half_add_half 1) $$ [Hp Hperm Hq Hau]
     as %f %err ⟨Hp, Hperm, %o, HQ, Hout, Htr, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   ihave Hout := os.crOut_join j b h o $$ [HQ Hout]

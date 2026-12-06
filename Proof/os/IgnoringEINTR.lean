@@ -8,6 +8,7 @@ Windows). `ignoringEINTR` calls `fn` until it returns something other than `sysc
 module
 
 public import Proof.os.Base
+public import Proof.os.CreatePerm
 
 @[expose] public section
 
@@ -82,9 +83,10 @@ theorem os.wp_ignoringEINTR (fn : GoFunc) (I : IProp GF) (Ψ : w64 → IProp GF)
       iapply HΦ $$ HΨ
 
 
-/-- `syscallMode(m)`: some mode. -/
+/-- `syscallMode(m)`: a mode with `m`'s owner permission bits (the `Mkdir` model's check reads them). -/
 theorem os.wp_syscallMode (m : w32) :
-    {{ (True : IProp GF) }} (App (Val (@! os.syscallMode)) (Val #m)) {{ (o : w32), RET #o; True }} := by
+    {{ (True : IProp GF) }} (App (Val (@! os.syscallMode)) (Val #m))
+      {{ (o : w32), RET #o; ⌜o &&& W32 0o700 = m &&& W32 0o700⌝ }} := by
   haveI : io.fs.Assumptions := (inferInstance : os.Assumptions).import_fs_Assumption
   wp_start as -
   try wp_auto
@@ -101,7 +103,12 @@ theorem os.wp_syscallMode (m : w32) :
     simp only [h2, decide_true, decide_false, Bool.not_true, Bool.not_false] <;> try wp_auto)
   all_goals (by_cases h3 : m &&& W32 1048576 = W32 0 <;>
     simp only [h3, decide_true, decide_false, Bool.not_true, Bool.not_false] <;> try wp_auto)
-  all_goals (iapply HΦ; try itrivial)
+  all_goals (iapply HΦ; ipureintro; rw [show (zero_val w32 : w32) = W32 0 from rfl])
+  -- the owner bits: `Perm()`'s `m &&& 0o777` and the set-id/sticky bits, none an owner bit
+  all_goals (simp only [show (W32 0 : w32) = 0#32 from rfl, BitVec.and_or_distrib_right, BitVec.and_assoc,
+    show (W32 511 : w32) &&& W32 448 = W32 448 by decide, show (W32 2048 : w32) &&& W32 448 = 0#32 by decide,
+    show (W32 1024 : w32) &&& W32 448 = 0#32 by decide, show (W32 512 : w32) &&& W32 448 = 0#32 by decide,
+    BitVec.zero_and, BitVec.and_zero, BitVec.or_zero, BitVec.zero_or])
 
 end proof
 

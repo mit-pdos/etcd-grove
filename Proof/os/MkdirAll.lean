@@ -74,7 +74,7 @@ local macro "fileStat_isDir" H:ident : tactic => `(tactic| (
   iclear Hsz Hmode))
 
 theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
-  intro d b perm R j qd h q r Q hb hn hq
+  intro d b perm R j qd h q r Q hb hn hq hmo
   have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -129,7 +129,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
         sint.Z (W64 ((joinPath r0 cs).length : Int)) by simp only [List.length_nil]; word)]
     try wp_auto
     ihave Hs := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).1 $$ Hp
-    wp_apply os.MkdirAll.wp_spineS r0 j0 perm R _ 1 hR hm cs j hcs $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
+    wp_apply os.MkdirAll.wp_spineS r0 j0 perm R _ 1 hR hm cs j hcs hmo $$ [Hs Hperm] as %e ⟨Hs, Hperm, #He⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])
     ihave Hp := (os.osPathS_joinPath R r0 j0 cs _ j hR hm hcs).2 $$ Hs
@@ -148,7 +148,7 @@ theorem os.MkdirAll.wp_proofS : os.MkdirAll.specS (GF := GF) (hG := hG) := by
     | nil =>
     try wp_auto
     try rw [show (go!"os.Mkdir" : GoString) = os.Mkdir from rfl]
-    wp_apply os.Mkdir.wp_proofS (joinPath r0 cs) b perm R j (DFrac.own qd) h q r Q hb hn hq
+    wp_apply os.Mkdir.wp_proofS (joinPath r0 cs) b perm R j (DFrac.own qd) h q r Q hb hn hq hmo
       $$ [Hp Hperm Hn Hau] as %e ⟨#Hfe, Hp, Hperm, %o, %ho, HQ, Hout, Hnew⟩
     · (try rw [hkr]); (try rw [hkb]); iframe; iframe #
     (try rw [hkr]); (try rw [hkb])

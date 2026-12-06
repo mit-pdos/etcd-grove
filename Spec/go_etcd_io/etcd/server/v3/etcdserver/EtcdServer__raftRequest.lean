@@ -75,7 +75,8 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err (Qh hm) ∗
             hdrBoundM E.authOn s E tok hm) ∨
-          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+            □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))))) }}
 
 end spec
 
