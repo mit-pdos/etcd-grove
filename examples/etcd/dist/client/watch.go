@@ -129,14 +129,20 @@ func cacheKey(n uint64) string {
 }
 
 // cacheGen is the cache workload's operation of client id, of w writers (cacheHistory): a writer's
-// (id < w) a Put of a random key of txnwork's key space (txnwork.Keys) with a random value
-// (etcdstart.Gen, as the watch workload's writers), a reader's a get of a key of it picked uniformly
+// (id < w) a Put of a key of txnwork's key space (txnwork.Keys) with a value of its value space
+// (txnwork.Vals), each picked uniformly, a reader's a get of a key of the key space picked uniformly
 // (cacheKey).
 func cacheGen(w int) func(int) any {
 	return func(id int) any {
 		if id < w {
-			p := etcdstart.Gen(txnwork.Keys())
-			return txnwork.Input{Kind: txnwork.KPut, Key: p.Key, Val: p.Val}
+			// The value is txnwork's (Vals), not etcdstart.Gen's (the watch workload's "a" to "d"): the
+			// history is checked against txnwork's model, whose inputs (GenIn) put only its values.
+			keys := txnwork.Keys()
+			vals := txnwork.Vals()
+			n := primitive.RandomUint64()
+			k := keys[n%uint64(len(keys))]
+			n = n / uint64(len(keys))
+			return txnwork.Input{Kind: txnwork.KPut, Key: k, Val: vals[n%uint64(len(vals))]}
 		}
 		return txnwork.Input{Kind: txnwork.KRange, Key: cacheKey(primitive.RandomUint64())}
 	}
