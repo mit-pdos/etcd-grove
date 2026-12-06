@@ -8,7 +8,7 @@ specs. Lean-first (no Rocq counterpart); the request path's unit 3b (2026-10-12)
 `notes/mvcc-api-clients/ServerSpecs.lean` §5-§6 (`srvRdCallA`, `rangeReadOkA`): the KV a store
 handle of the API (`isMvcc`, `E.kv`) in place of the bare store and its `ReadView`; the floors
 `kvLogLb E.γs` in place of `idxCert`; the certificates `E.Nx` (the raft witness, the draft's
-`kvNx γr on` by `srvKVInvsA`'s tie) in place of `certOk`; a read's log with its receipt and
+`kvNx γr` by `srvKVInvsA`'s tie) in place of `certOk`; a read's log with its receipt and
 well-formedness (`kvReadAt`'s); the thread's token in place of the store's reader slot;
 `storeSmall` deleted: every sort's premise is txn's `stateOk`, and the size facts come from the
 receipts, `logOk_of_receipt`.)

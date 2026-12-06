@@ -151,7 +151,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
     ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
       Hpe.2.2.1 (by rw [crevOf_snoc_nonNormal γr.kv _ m (by rw [h1]; decide)]; exact Hpe.2.2.2.2) $$ Hka
-    imod applied_predepositM true s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
+    imod applied_predepositM s E γr aw m.index xj.log xj.log (by omega) (List.prefix_refl _)
       $$ Hainv Hao Hlog HkL with Hpre
     -- (E3u) the auth state at the log through `m.index` published, for the applied index
     imod srvApplyKVOn_appliedPub s E ρ.wait xj saj γa hM γr _ m.index
@@ -1635,7 +1635,7 @@ theorem EtcdServer.apply.wp_proofOn
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
       subst hΓe
       ihave HRS : srvRestM E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
-      · rw [← srvRestRM_past true E γr rp _ hpast]; iexact HRS
+      · rw [← srvRestRM_past E γr rp _ hpast]; iexact HRS
       have hawA : uint.Z aw = uint.Z γr.raft.ai0 + (A ++ ms.take (sint.nat j)).length := Haw
       have hkbm : (uint.Z (ciEff γ st.k) < uint.Z m.index ↔ uint.Z γr.kv.c0 < uint.Z m.index) :=
         HkB.2.2.2.2.2 m hmem (by omega)
@@ -1735,7 +1735,7 @@ theorem EtcdServer.apply.wp_proofOn
             unfold ciEff; rw [ite_eq_right (by intro h; rw [h] at hgt; revert hgt; word)]
           rw [hci0]; iexact HtokR
         ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
-        · rw [srvRestRM_past true E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
+        · rw [srvRestRM_past E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
           iexact HRS
         wp_for_post
         iframe
@@ -1790,7 +1790,7 @@ theorem EtcdServer.apply.wp_proofOn
           iframe %Hp
           iapply reqWaitNone_none $$ Hn
         icases Hccw with ⟨#Hccf, %Hcb⟩
-        ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hccf
+        ihave #HccfM := reqWaitRM_none ρ E (ccIdOf m.data) $$ Hccf
         (try wp_auto)
         have hpre : (stLoaded γ st').pending = false ∧ m.index = (stLoaded γ st').p + 1 ∧
             uint.Z (stLoaded γ st').p < uint.Z m.index ∧
@@ -1804,7 +1804,7 @@ theorem EtcdServer.apply.wp_proofOn
         ihave #HcpT : srvCITriple0 γr.raft.raft.cl m.index m.term rt $$ []
         · iunfold srvCITriple0
           isplitl
-          · iapply isServerM_ciPair _ _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
+          · iapply isServerM_ciPair _ _ _ _ _ _ _ (A ++ ms.take (sint.nat j)) m $$ Hsrv0 HlbJ
           ipureintro; exact hrt0
         obtain ⟨HEP, HEf, HEnn⟩ := HE
         -- (R8, 2026-11-07) the backend at the batch lock `E.Pk dB` (`srvBeHooked`, in `Halm`) and its
@@ -1888,7 +1888,7 @@ theorem EtcdServer.apply.wp_proofOn
               exact this) $$ [Hdv Hrun] with
           ⟨%v, %m', Hdvp, %Hdvf, Hdvc⟩
         · iframe Hdv Hdvr' Hrun
-        ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestM_open true E γr (A ++ ms.take (sint.nat j)) $$ HRS
+        ihave ⟨%f, %Hfbt, HRS, HLt, #HGI, #HRq, HEv⟩ := srvRestM_open E γr (A ++ ms.take (sint.nat j)) $$ HRS
         have hmm := restModel_members γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ (A ++ ms.take (sint.nat j)))
         wp_apply (hACC s cc_ptr ep cm csl ci ua E ρ.raft
           iprop(applyThread γ (stLoaded γ st') ∗ ciApplying ci m.index m.term ∗ ciRaftTerm γ.ci rt ∗
@@ -2036,7 +2036,7 @@ theorem EtcdServer.apply.wp_proofOn
         icases Hpost' with ⟨%eff', Hst, Happ, Hrtm, Hbe⟩
         -- (D22, 2026-10-23) the rest buckets: the conf change's effect, `v3` the entry's
         ihave HRS : iprop(srvRestM E γr (A ++ ms.take (sint.nat j) ++ [m])) $$ [HRS HLt HEv]
-        · iapply srvRestM_snoc true _ _ _ _ (appliedTableM_cc true _ _ _ (by rw [h1]; decide))
+        · iapply srvRestM_snoc _ _ _ _ (appliedTableM_cc _ _ _ (by rw [h1]; decide))
           iframe HEv
           rw [restEntry_cc _ _ cm _ (by rw [h1]; decide) Hdec,
             decide_eq_true (hkbm.1 (by omega))]
@@ -2046,7 +2046,7 @@ theorem EtcdServer.apply.wp_proofOn
           iframe HRS HLt HGI HRq
           ipureintro; exact Hfbt
         ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
-        · rw [srvRestRM_past true E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
+        · rw [srvRestRM_past E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
           iexact HRS
         cc_kv_appliedOn
         subst Hsb Hrem
@@ -2144,7 +2144,7 @@ theorem EtcdServer.apply.wp_proofOn
         have hbG : rp.b ≤ (A ++ ms.take (sint.nat j)).length := by
           have := HkB.2.1; rw [hlenA]; omega
         ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ [HRS]
-        · rw [← srvRestRM_in true E γr rp _ hW]; iexact HRS
+        · rw [← srvRestRM_in E γr rp _ hW]; iexact HRS
         imod restReplay_closeI γr rp ⊤ CoPset.subseteq_top HkB.2.2.2.1 HkB.2.2.2.2.1 $$ [$Hrli $HlbA0]
           with %Hclose
         -- the rest buckets after the replay: inside the window, or closed (`restReplay_close`)
@@ -2152,13 +2152,13 @@ theorem EtcdServer.apply.wp_proofOn
             (restEntryV2 m (restReplay γr rp (A ++ ms.take (sint.nat j)))) =
             srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) := by
           by_cases hlt : (A ++ ms.take (sint.nat j) ++ [m]).length < rp.A₀.length
-          · rw [srvRestRM_in true _ _ _ _ hlt, restReplay_snoc _ _ _ _ hbG]
+          · rw [srvRestRM_in _ _ _ _ hlt, restReplay_snoc _ _ _ _ hbG]
           · have heq : A ++ ms.take (sint.nat j) ++ [m] = rp.A₀ :=
               hpA.eq_of_length (by have := hpA.length_le; omega)
             have hR : restEntryV2 m (restReplay γr rp (A ++ ms.take (sint.nat j))) =
                 restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ rp.A₀) := by
               rw [← restReplay_snoc _ _ _ _ hbG, heq, Hclose]
-            rw [srvRestRM_past true _ _ _ _ (Nat.le_of_eq (by rw [heq])), heq, ← srvRestRpM_model true, hR]
+            rw [srvRestRM_past _ _ _ _ (Nat.le_of_eq (by rw [heq])), heq, ← srvRestRpM_model, hR]
         have hΓ' : rp.A₀ = ghostOf rp (A ++ ms.take (sint.nat j) ++ [m]) := (ghostOf_in _ _ hpA).symm
         ihave HtokR : srvTokRights E (ciEff γ (stLoaded γ st').k) $$ [HtokR]
         · rw [hlc]; iexact HtokR
@@ -2239,7 +2239,7 @@ theorem EtcdServer.apply.wp_proofOn
             iframe %Hp
             iapply reqWaitNone_none $$ Hn
           icases Hccw with ⟨#Hccf, %Hcb⟩
-          ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hccf
+          ihave #HccfM := reqWaitRM_none ρ E (ccIdOf m.data) $$ Hccf
           (try wp_auto)
           have hρr : ρ.raft = γr.raft := by rw [← Hrd]
           have hokc : ccApplyOkM γr.raft cm := by rw [← hρr]; exact Hcb cm Hdec
@@ -2250,7 +2250,7 @@ theorem EtcdServer.apply.wp_proofOn
           ihave %Hcleq := typedPointsto_agree_wand _ _ _ _ _ $$ Hcl' Hcl
           subst Hcleq
           -- (A4's DRAFT fix) the rest resource, at the replayed image's members
-          icases srvRestRpM_ro true E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ HRS with
+          icases srvRestRpM_ro E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ HRS with
             ⟨%rsR, HRO, %HrsR, HRSk⟩
           wp_apply (hACCR s cc_ptr ep cm csl E γr.raft γB sv.cluster rsR dB alB stB lpB
               sv.lg bh ix lgh tl lid prs lgc cid m.toLE hokc HROeq Hpeer
@@ -2294,7 +2294,7 @@ theorem EtcdServer.apply.wp_proofOn
       have hΓe : Γ = A ++ ms.take (sint.nat j) := by rw [HΓ]; exact ghostOf_past _ _ hpast
       subst hΓe
       ihave HRS : srvRestM E γr (A ++ ms.take (sint.nat j)) $$ [HRS]
-      · rw [← srvRestRM_past true E γr rp _ hpast]; iexact HRS
+      · rw [← srvRestRM_past E γr rp _ hpast]; iexact HRS
       have hawA : uint.Z aw = uint.Z γr.raft.ai0 + (A ++ ms.take (sint.nat j)).length := Haw
       have hkbm : (uint.Z (ciEff γ st.k) < uint.Z m.index ↔ uint.Z γr.kv.c0 < uint.Z m.index) :=
         HkB.2.2.2.2.2 m hmem (by omega)

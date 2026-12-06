@@ -104,7 +104,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
         (fun id h => Hx id (List.mem_cons_of_mem _ h)))
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hms Hws Hns Hpis with ⟨%gs, %Hgs, Hbs⟩
     imodintro
-    iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd true)⟩ :: gs
+    iexists ⟨q, { γ with reg := reg q }, ρ, env₀ γm (idx q) (rev q) (srvApi.kvNx ρ.rd)⟩ :: gs
     isplitr
     · ipureintro
       refine ⟨by simp [Hgs.1], fun g hg => ?_⟩

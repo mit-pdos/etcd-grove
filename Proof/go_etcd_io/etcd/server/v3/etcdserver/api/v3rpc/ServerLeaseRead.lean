@@ -99,7 +99,7 @@ theorem raftLeaseRead_of_server (hTTL : EtcdServer.LeaseTimeToLive.spec (GF := G
 theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) on s E ρ ⊢ ∃ cs ms : w64, srvHeaderFacts s cs ms := by
   iintro #H
-  ihave ⟨%v, #Hf⟩ : ∃ v : ReqFields, srvReqFieldsAtM on s E ρ v $$ [H]
+  ihave ⟨%v, #Hf⟩ : ∃ v : ReqFields, srvReqFieldsAtM s E ρ v $$ [H]
   · cases on with
     | false =>
       iunfold isServerReqM at H

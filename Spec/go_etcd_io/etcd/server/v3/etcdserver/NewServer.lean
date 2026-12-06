@@ -79,7 +79,7 @@
   files and the storage's releases (`snapOpensOk`) and the WAL's snapshot records and close
   (`walSaveOk`, `walCloseOk`); and `bootOk` gives the WAL's open token (`storage.walOpen`).
 
-**The postcondition** (D13d): an error, the server `nil`; or the built part `srvBuiltG on`
+**The postcondition** (D13d): an error, the server `nil`; or the built part `srvBuiltG`
 (`InvBuild.lean`; `srvBuilt` at `on = false`) at the server's raft environment `srvErM ρ E₀ …`,
 for an apply environment `E` agreeing with `E₀`, its auth the mode's (the client's `etcdKV` at the bootstrap log's model comes from
 the allocation since D19g (a)). The
@@ -146,7 +146,7 @@ and every change to the construction was made three times; they are its instance
 compactor by its slot (`v3compactor.bootCfg`: off, or on in revision or periodic mode; the KV admits compaction
 requests in either auth mode, since the `cmp` removal's Stages B and B′). With auth on, the simple token provider (and,
 auth-lease S3c, 2026-11-15, in a granting cluster no lease expiring; until then no lease granted); the KV invariant, the raft environment and the built part are the mode's (`kvInv`,
-`srvErM`, `srvBuiltG on`, `ServerOn.lean`; at `on = false` today's: `kvInvM_false`, ...). With auth
+`srvErM`, `srvBuiltG`, `ServerOn.lean`; at `on = false` today's: `kvInvM_false`, ...). With auth
 on, the proof (`NewServer.wp_proofG`) takes the auth store's construction as the contract
 `authSrvTP true` (`AuthSrv.lean`). -/
 abbrev NewServer.specG (on : Bool) : Prop :=
@@ -194,7 +194,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsU`'s
   -- `E.Nx = kvNxM ρ.rd`, `srvApi.kvNx` per mode, which `envAgree`'s `E.Nx = E₀.Nx` reads off the post)
-  E₀.Nx = srvApi.kvNx ρ.rd on →
+  E₀.Nx = srvApi.kvNx ρ.rd →
   -- the logic's thread bound (D17: the adequacy theorem's `T`, its caller's choice; J8a-6,
   -- 2026-11-01, the user's decision: `2 ^ 28` (until then `2 ^ 31`), the transport's pool of `lgMu`
   -- reader slots, a thread pool, having `2 ^ 28` of them; the backend-auth-split stage, 2026-11-02:
@@ -352,7 +352,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
           srvWatchBuilt srv E ∗
           -- (D22 J1b, 2026-11-01, the user's decision) the KV's closer and the backend file's
           -- directory entry are in the built part (`srvSnapBoot`'s `srvSnapRes`)
-          srvBuiltG on srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
             (W64 0) (bootKVOf on) N ∗
           -- (D17d, 2026-10-18) `run`'s snapshot contract, from the storage's snapshot token
@@ -381,7 +381,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
           -- subsystem's part (`lease.srvInv`, `LeaseApi.lean`): (until auth-lease S3c, 2026-11-15,
           -- with auth on its lessor finding no lease, E3zb) the peers' round tripper and the lessor's reader side (K7),
           -- the lessor's reader pool (the lease-src plan); until then four conjuncts here
-          lease.srvInv on srv E m ∗
+          lease.srvInv srv E m ∗
           -- (2026-11-05, the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part at
           -- the peers (`leaseTTLRowR`, `LeaseRead.lean`): the member id, the node `StartNode` made
           -- (a first start), every committed configuration the boot's
@@ -420,7 +420,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-  E₀.Nx = srvApi.kvNx ρ.rd on →
+  E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   γ.boot.length ≤ 2 ^ 60 →
@@ -477,7 +477,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG on srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
             (W64 0) (bootKVOf on) N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
@@ -487,7 +487,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
-          lease.srvInv on srv E m ∗
+          lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
@@ -525,7 +525,7 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' ρ.rd.kv.cret →
-  E₀.Nx = srvApi.kvNx ρ.rd on →
+  E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   γ.boot.length ≤ 2 ^ 60 →
@@ -584,7 +584,7 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG on srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
             (W64 0) (bootKVOf on) N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
@@ -594,7 +594,7 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
           srvReadyCloser srv E ∗
           srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
           ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ) ∗
-          lease.srvInv on srv E m ∗
+          lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
@@ -652,7 +652,7 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Pro
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg on ∗
           MemberDir.netUp γn srv id τ ∗
-          MemberDir.srvLeaseRun on srv E m γ.vs ds D' ∗
+          MemberDir.srvLeaseRun srv E m γ.vs ds D' ∗
           srvStop.keep srv cfg E γrn γk ∗
           srvDirRun κ γ id cfg.DataDir' γrn) }}
 

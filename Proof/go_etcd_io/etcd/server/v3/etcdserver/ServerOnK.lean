@@ -38,17 +38,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The built part in keep mode** (see the file header): `srvBuiltG`'s rows, the loop's WAL share `rnWalTokLK`.
 (T1-1, 2026-12-02) Written as `srvBuiltG` at the loop's share `LW := rnWalTokLK` (`srvBuiltG` takes it since then),
 where it copied `srvBuiltG`'s rows with that one row changed: the same predicate. -/
-def srvBuiltGK (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def srvBuiltGK (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) : IProp GF :=
-  srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s))
+  srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s))
 
 /-- `srvBuiltGK` is a weakening of `srvBuiltG`: the stop's token set aside. -/
-theorem srvBuiltG_keep (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvBuiltG_keep (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢
-      token γn.wal.stop ∗ srvBuiltGK on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ⊢
+      token γn.wal.stop ∗ srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N := by
   unfold srvBuiltGK srvBuiltG
   iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, Hwtl, Hrest⟩
   icases rnWalTokL_keep (GF := GF) γn (srvRAddr s) $$ Hwtl with ⟨Hs, Hwtl⟩
@@ -71,7 +71,7 @@ theorem isServerBuiltC_of_gapK (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (hC : E.authMode = C.mode) :
-    srvBuiltGK C.isOn s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         srvStop.slot s E γn Er ⊢
       isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM true γn (srvRAddr s)) :=
   isServerBuiltC_of_gap C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) hC

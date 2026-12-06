@@ -456,7 +456,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 /-- **The log `l` is the off model of a committed raft log** (persistent; strict M1, 2026-11-05):
-`KVStoreApi.lean`'s raft witness `kvNx γr false`, by `rfl` (`kvNx_off`), stated here below the
+`KVStoreApi.lean`'s raft witness `kvNx γr`, by `rfl` (`kvNx_off`), stated here below the
 model's other mode; the chain's `E.Nx` in the mode off (`srvKVInvsOff`' tie). Here, beside the model, since 2026-11-06
 (the tie needs it below `InvApplier`). Replaces mvcc's certificate `certOk`, which
 the KV certificate `kvCert` gave (`kvCert_certOk`). -/

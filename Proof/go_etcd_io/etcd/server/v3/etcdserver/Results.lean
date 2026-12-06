@@ -2266,7 +2266,7 @@ linked as in `wp_NewServer` (`NewServer.wp_proofM`, whose mode off gives `wp_New
 statement). No named premise (auth-schema-srv A7, 2026-11-19: until then D22's `authSchemaSrv`, now
 proved; before auth-schema-fix S1, the false `auth.ValidSpec`). Since E2w (2026-10-26) its KV
 invariant is the mode's (`kvInv`, `kvInv`), allocatable at the bootstrap log
-(`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG true`): until then it
+(`kvInvOn_alloc_boot`), and its post the mode-indexed built part (`srvBuiltG`): until then it
 took `kvInvOff`, whose start chain is mode-`off`, so its precondition was unsatisfiable
 (`kvInv_ch0_on_false`, E2p). -/
 theorem server_new_auth_on
@@ -2478,12 +2478,12 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
 /-- **`start`'s construction premise in the auth mode, from `NewServer.specM`'s built part**
 (`isServerBuilt_of_gapM`, E2z): `isServerBuilt` with auth off, `isServerBuiltOn` (the mode-`on`
 rows, the apply thread's KV ghost state over the mode-`on` model) with auth on. -/
-theorem server_built_gap_on (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem server_built_gap_on (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
-    srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
       isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N :=
-  isServerBuilt_of_gapM on s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  isServerBuilt_of_gapM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
 
 end serverAuthAlloc
 
@@ -2702,12 +2702,12 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The applied index's deposit in the auth mode** (the auth plan's E3i, `AppliedOn.lean`): the
 apply thread deposits the log after the next entry, the mode's model of the committed raft log. -/
-theorem server_applied_predeposit_on (on : Bool) (s : Loc) (E : EtcdGrove.apply.AEnv GF)
+theorem server_applied_predeposit_on (s : Loc) (E : EtcdGrove.apply.AEnv GF)
     (γr : ReadNames) (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1)
     (hp : L₀ <+: L) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
       kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
-  applied_predepositM on s E γr v v' L₀ L hv hp
+  applied_predepositM s E γr v v' L₀ L hv hp
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 variable [errors_sem : _root_.Perennial.errors.Assumptions]

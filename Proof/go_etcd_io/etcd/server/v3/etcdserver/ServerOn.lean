@@ -20,7 +20,7 @@ counterparts of what `NewServer`'s proof hands its KV invariant to, so the spec 
 `srvErM_false`, `srvBuiltG_false`, ...: the match reduces), so `NewServer.spec` and every mode-off
 statement keep their text; nothing here changes `kvInvOff`, `srvBuilt`, `srvReqBuilt`, `srvKVInvsOff`,
 `srvC` or `srvEr`. The server's run in the mode `on` (`start`, the apply thread over
-`srvKVInvs`, the proposers' updates at commit) is not here: it consumes `srvBuiltG true`.
+`srvKVInvs`, the proposers' updates at commit) is not here: it consumes `srvBuiltG`.
 
 Lean-first (no Rocq counterpart).
 -/
@@ -148,7 +148,7 @@ def srvUberRowM (s : Loc) (E : apply.AEnv GF) (x₀ : apply.ApplyKV) : IProp GF 
 
 /-- **The built part in the auth mode `on`** (`srvBuilt` with `srvReqBuiltM`, `srvKVInvsU` and
 `srvCM`; the other rows `srvBuilt`'s). -/
-def srvBuiltG (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def srvBuiltG (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) : IProp GF :=
@@ -322,7 +322,7 @@ theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
         · simp at h1
     isplitr
     · iunfold appliedLogAt; iexact Hlog0
-    iapply (kvLogsPubM_iff on E γr _ _).2
+    iapply (kvLogsPubM_iff E γr _ _).2
     iframe Hpub0
     iunfold kvLogsOkM
     iexists []
@@ -345,7 +345,7 @@ theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadN
 open Iris.ProofMode in
 
 /-- `srvCM` does not read the environment's names but through `envAgree` (`srvC_agree`'s). -/
-theorem srvCM_agree (on : Bool) (ρ : ReqNames) (E E' : apply.AEnv GF) (ai₀ c₀ : w64)
+theorem srvCM_agree (ρ : ReqNames) (E E' : apply.AEnv GF) (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (_h : envAgree E E') :
     srvCM ρ E ai₀ c₀ x₀ = srvCM ρ E' ai₀ c₀ x₀ := by
   -- (the lease-grant plan's 2.6) the contract reads no name of `E` (`reqWaitNone`)
@@ -480,7 +480,7 @@ theorem clusterWorkloadOkOn_of (ρ : ReqNames) (E : apply.AEnv GF) :
   imodintro
   isplitr
   · ipureintro; exact ⟨HshL, HpkL⟩
-  iapply batchWaitOk_of_claims ρ E L (logShapeM_cc true ρ.kv.lm L HshL) HcclL HatL $$ HclL HNZ HL
+  iapply batchWaitOk_of_claims ρ E L (logShapeM_cc ρ.kv.lm L HshL) HcclL HatL $$ HclL HNZ HL
 
 /-- **The workload clause in the auth mode `on`**, from the mode's KV invariant. -/
 theorem clusterWorkloadOkM_of (ρ : ReqNames) (E : apply.AEnv GF) :

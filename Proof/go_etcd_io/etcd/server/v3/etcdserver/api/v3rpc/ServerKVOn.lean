@@ -446,7 +446,7 @@ def srvKVAnsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     | .put o => putErrOk s E ρ F o e
     | .deleteRange o => deleteErrOk s E ρ F o e
     | .range o => iprop(idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-        rangeErrOut on E γr c F o (rangeDepQM on γr.kv d) e)
+        rangeErrOut E γr c F o (rangeDepQM on γr.kv d) e)
     | .txn cs ts es => iprop(srvLeadTimeReader s ∗ ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
         if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e))
   errP q m := match q with
@@ -821,13 +821,13 @@ open Iris.ProofMode in
 neither read error's gRPC description (`rangeErrMsgOk`): mvcc's two (`mvcc: …`), the auth package's
 variables (`auth: …`), the read index's (`context …`, `etcdserver: …`), the `rangeKeys` wrap
 (`rangeKeys: …`). -/
-theorem errMsgP_of_rangeErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem errMsgP_of_rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface)
     (hne : err ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
-      rangeErrOut on E γr c F o Q err -∗ errMsgP err rangeErrMsgOk := by
+      rangeErrOut E γr c F o Q err -∗ errMsgP err rangeErrMsgOk := by
   iintro #Pm #Pa #Pe #H
   ihave #Hm : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pm
@@ -1122,15 +1122,15 @@ the future revision's description only if `Range`'s was mvcc's `ErrFutureRev`, w
 `mvcc: …` descriptions, G2-a; the others: `rangeErrOther_facts`); mapped, the map's value, of a read
 error's description only at mvcc's matching error (`grpcErrMapOk`); the fallback, of a description
 that is neither (`rangeErrMsgOk`, the `Error()` of `Range`'s errors, `errMsgP_of_rangeErrOut`). -/
-theorem rangeErrDesc_of_grpcErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrDesc_of_grpcErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (e err : GoInterface)
     (hne : e ≠ GoInterface.nil) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth -∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
-      rangeErrOut on E γr c F o Q e -∗ grpcErrOut rangeErrMsgOk e err -∗
-      rangeErrDesc on E γr c F o Q err := by
+      rangeErrOut E γr c F o Q e -∗ grpcErrOut rangeErrMsgOk e err -∗
+      rangeErrDesc E γr c F o Q err := by
   iintro #Pv #Pm #Pa #Pe #H #G
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
@@ -1312,7 +1312,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
       · iPkgInit
       ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
       · iPkgInit
-      iapply errMsgP_of_rangeErrOut _ _ _ _ _ _ _ _ Hne $$ Pm Pa Pe HrO
+      iapply errMsgP_of_rangeErrOut _ _ _ _ _ _ _ Hne $$ Pm Pa Pe HrO
     simp only
     iframe Hrc Hcred Hlt HrO
 

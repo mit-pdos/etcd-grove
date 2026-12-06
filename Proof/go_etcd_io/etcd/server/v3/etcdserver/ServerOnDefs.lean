@@ -96,24 +96,24 @@ instance kvLogsPubM_timeless (E : apply.AEnv GF) (γr : ReadNames)
     (M : GMap w64 mvcc.Log) (a : w64) : Timeless (kvLogsPubM (GF := GF) E γr M a) := by
   unfold kvLogsPubM <;> infer_instance
 
-theorem kvLogsPubM_iff (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
+theorem kvLogsPubM_iff (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a : w64) :
     kvLogsPubM (GF := GF) E γr M a ⊣⊢ kvLogsOkM γr M ∗ appliedPubM E γr a := by
   exact .rfl
 
 /-- `kvLogsPubM` at a new current applied index `a'`, with the auth state there published (E3u;
 `setAppliedIndex`). -/
-theorem kvLogsPubM_move (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
+theorem kvLogsPubM_move (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a a' : w64) :
     kvLogsPubM (GF := GF) E γr M a ∗ appliedPubM E γr a' ⊢ kvLogsPubM E γr M a' := by
   iintro ⟨H, #Hp⟩
-  icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨#Hk, -⟩
-  iapply (kvLogsPubM_iff on E γr M a').2
+  icases (kvLogsPubM_iff E γr M a).1 $$ H with ⟨#Hk, -⟩
+  iapply (kvLogsPubM_iff E γr M a').2
   iframe Hk Hp
 
 /-- The auth state at the start published, at the applied index `0` (E3u; the start's raft log
 empty). -/
-theorem appliedPubM_zero (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
+theorem appliedPubM_zero (E : apply.AEnv GF) (γr : ReadNames)
     (hai : γr.raft.ai0 = W64 0) :
     srvRLogLb (GF := GF) γr.raft [] ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr (W64 0) := by
   iintro #HL #Hp
@@ -155,15 +155,15 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The applied logs of `kvLogsPubM` (E3u). -/
-theorem kvLogsPubM_ok (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
+theorem kvLogsPubM_ok (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a : w64) : kvLogsPubM (GF := GF) E γr M a ⊢ kvLogsOkM γr M := by
   iintro H
-  icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨H, -⟩
+  icases (kvLogsPubM_iff E γr M a).1 $$ H with ⟨H, -⟩
   iexact H
 
 /-- **An applied log is the mode's KV model of the committed raft log through its index**
 (`appliedLogAt_kvLogAt`'s counterpart). -/
-theorem appliedLogAt_kvLogAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem appliedLogAt_kvLogAtM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (i : w64) (L1 : mvcc.Log) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ appliedLogAt γr i L1 ={⊤}=∗ kvLogAtM γr i L1 := by
   iintro #Hinv #H1
@@ -181,7 +181,7 @@ theorem appliedLogAt_kvLogAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : R
     iframe Hat Hauth HM Hp HL Hc Hkl
     ipureintro; exact HMk
   imodintro
-  ihave #Hkl := kvLogsPubM_ok on E γr M v $$ Hkl
+  ihave #Hkl := kvLogsPubM_ok E γr M v $$ Hkl
   iunfold kvLogsOkM at Hkl
   icases Hkl with ⟨%Lb, #Hlb, %Hm⟩
   obtain ⟨A, hA, h1, h2⟩ := Hm i L1 Hm1
@@ -260,7 +260,7 @@ instance srvKVInvsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
 mode** (R8, 2026-11-07: `kvInv_keysA`/`kvInvOn_keysA`; what the restore's witness needs). -/
-theorem srvKVInvsM_keysA (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem srvKVInvsM_keysA (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) :
     ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by

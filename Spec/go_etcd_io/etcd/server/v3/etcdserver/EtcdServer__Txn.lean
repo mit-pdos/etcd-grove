@@ -107,7 +107,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
                 txnClassFrom E.authMode m info t ∗ infoBoundM ρ.kv.au s E tok info ∗
                 auth.authPubLbM E.authMode m ∗
                 (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
-              txnReadOkM ρ.kv.au E γr c F t Qr resp) ∨
+              txnReadOkM E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
               txnWhyOut s E.authMode n tok t err)))
       else

@@ -103,7 +103,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
 and rows (`Hkvinv`, `Hkvs`, `Hcok`, `Hrev`, `Hrd`). -/
 theorem kvMember_intro (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (hc0 : ρ.rd.kv.c0 = W64 0) (hch : ρ.rd.kv.ch0 = apply.alarmChain on false false)
-    (hlog : ρ.rd.kv.log0 = [[], []]) (hNx : E₀.Nx = srvApi.kvNx ρ.rd on) :
+    (hlog : ρ.rd.kv.log0 = [[], []]) (hNx : E₀.Nx = srvApi.kvNx ρ.rd) :
     kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
         ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
         srvReadNamesFreshNK ρ.rd ⊢

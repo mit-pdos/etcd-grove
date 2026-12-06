@@ -46,7 +46,7 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-theorem kvLogsOkM_insert (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) (v : w64)
+theorem kvLogsOkM_insert (γr : ReadNames) (M : GMap w64 mvcc.Log) (v : w64)
     (L : mvcc.Log) :
     kvLogsOkM (GF := GF) γr M ∗ kvLogAtM γr v L ⊢ kvLogsOkM γr (M.insert v L) := by
   unfold kvLogAtM
@@ -74,20 +74,20 @@ theorem kvLogsOkM_insert (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) (
       exact ⟨A', h1.trans h, h2, h3⟩
 
 /-- `kvLogsOkM_insert` under `kvLogsPubM` (E3u; the current applied index unchanged). -/
-theorem kvLogsPubM_insert (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
+theorem kvLogsPubM_insert (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a v : w64) (L : mvcc.Log) :
     kvLogsPubM (GF := GF) E γr M a ∗ kvLogAtM γr v L ⊢ kvLogsPubM E γr (M.insert v L) a := by
   iintro ⟨H, #HA⟩
-  icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨#Hk, #Hp⟩
-  iapply (kvLogsPubM_iff on E γr _ a).2
+  icases (kvLogsPubM_iff E γr M a).1 $$ H with ⟨#Hk, #Hp⟩
+  iapply (kvLogsPubM_iff E γr _ a).2
   iframe Hp
-  iapply kvLogsOkM_insert on γr M v L $$ [Hk HA]
+  iapply kvLogsOkM_insert γr M v L $$ [Hk HA]
   iframe Hk HA
 
 /-- **The log after the next entry, deposited ahead, in the mode** (`applied_predeposit`'s
 counterpart): the apply thread deposits a log `L` extending its current one as the log applied
 through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. -/
-theorem applied_predepositM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem applied_predepositM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
       kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
@@ -122,7 +122,7 @@ theorem applied_predepositM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
     | some L' => have := hk v' L' h; omega
   imod ghost_map_insert_persist v' L hfresh $$ HM with ⟨HM, #HLv'⟩
   imod ghostVar_update_halves true γr.pend false false $$ Hpo Hp with ⟨Hpo, Hp⟩
-  ihave #Hkl' := kvLogsPubM_insert on E γr M v0 v' L $$ [Hkl HkA]
+  ihave #Hkl' := kvLogsPubM_insert E γr M v0 v' L $$ [Hkl HkA]
   · iframe Hkl HkA
   imod Hclose $$ [Hat Hauth HM Hp] with -
   · inext
@@ -147,7 +147,7 @@ theorem applied_predepositM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
 install): with the auth state at `i` published (`appliedPubM`: with auth on, the state after the
 image's log, `srvApplyKVOn_appliedPub`), the apply thread raises the ghost index to `i` and
 publishes `L`, the mode's KV model of the committed log through `i`. -/
-theorem applied_jumpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
+theorem applied_jumpM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
     (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
       kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i ={⊤}=∗
@@ -182,9 +182,9 @@ theorem applied_jumpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames
     | none => rfl
     | some L' => have := hk i L' h; omega
   imod ghost_map_insert_persist i L hfresh $$ HM with ⟨HM, #HLi⟩
-  ihave #Hkl' := kvLogsPubM_insert on E γr M v0 i L $$ [Hkl HkA]
+  ihave #Hkl' := kvLogsPubM_insert E γr M v0 i L $$ [Hkl HkA]
   · iframe Hkl HkA
-  ihave #Hkl'' := kvLogsPubM_move on E γr (M.insert i L) v0 i $$ [Hkl' Hpub]
+  ihave #Hkl'' := kvLogsPubM_move E γr (M.insert i L) v0 i $$ [Hkl' Hpub]
   · iframe Hkl' Hpub
   imod monoNat_halves_update γr.applied (uint.nat v0) (uint.nat i) (by word) $$ Hown Hauth
     with ⟨Hown, Hauth, #Hlb⟩
@@ -287,7 +287,7 @@ theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IP
   rw [h] at h'; cases h'
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
-theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_names (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
@@ -300,7 +300,7 @@ theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
 
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/
-theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Bool) (s : Loc) (γ : ApplyNames)
+theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (s : Loc) (γ : ApplyNames)
     (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
@@ -318,7 +318,7 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Boo
 /-- **A committed entry's pair, at the server's view** (keepfix-d, row 7h): the entry closing a committed
 prefix `L ++ [m]` of the server's log gives the consistent index's pair predicate of `(m.index, m.term)`
 (`srvRLogLb_ciPair`, the start index from the KV invariants' `srvRaftLogInv`). -/
-theorem isServerM_ciPair (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerM_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
       srvCIPair γr.raft.raft.cl m.index m.term := by

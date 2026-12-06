@@ -45,7 +45,7 @@ and live set over strict M1's store; the deleter `lease.rdAt (mvcc.api.mvccLease
 theorem snap_applyKV {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc)
     (up' : Loc) (opts' : apply.ApplierOptions) (w0 : GoInterface) (RD0 : IProp GF)
-    (al ast lp cl : Loc) (x : apply.ApplyKV) (A' : List EntryModel) (L : List w64) (on : Bool)
+    (al ast lp cl : Loc) (x : apply.ApplyKV) (A' : List EntryModel) (L : List w64)
     (st : auth.AuthState) (hxl : x.log.length ≤ (kvModel γr.kv A').length)
     (hnl : ∀ (k : GoString) (id : w64),
       mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)

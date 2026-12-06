@@ -295,7 +295,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
     srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
-      ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr on ∧ γr.kv.lm = E.lm⌝ := by
+      ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr ∧ γr.kv.lm = E.lm⌝ := by
   cases on
   · iintro #H
     iunfold srvKVInvsU at H

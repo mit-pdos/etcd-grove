@@ -554,7 +554,7 @@ theorem range_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (�
               (⌜E.authOn = true⌝ → rangeAuthed (srvTLSId s) E γr c na tok o)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗
             srvRdCall s E γr c ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
-            rangeErrDesc E.authOn E γr c F o (rangeDepQM E.authOn γr.kv d) err)) ∗
+            rangeErrDesc E γr c F o (rangeDepQM E.authOn γr.kv d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
@@ -587,7 +587,7 @@ theorem range_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (�
     · iPkgInit
     ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
     · iPkgInit
-    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ _ e err Hne $$ Pv Pm Pa Pe HrO Hgo
+    iapply rangeErrDesc_of_grpcErrOut _ _ _ _ _ _ e err Hne $$ Pv Pm Pa Pe HrO Hgo
 
 /-- **`txn_end_to_end` in the server's auth mode** (the auth component's stage 4): at the mode's
 model (`txnReadAnsM`), with auth on a read-only transaction's checks (`txnAuthed`) and a writing
@@ -1629,16 +1629,16 @@ theorem etcd_model_of_server (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) :
 
 /-- **A header's revision is reached**: the revision of a log the server witnessed (every
 answer's header revision is one: `rangeAnsOk`'s, `txnReadAns`'s, the writes' `E.Nx` of the log
-after, which is `srvApi.kvNx γr on` at the server's tie) gives `etcdReached` in the server's model
+after, which is `srvApi.kvNx γr` at the server's tie) gives `etcdReached` in the server's model
 (`etcdReached_of_nx`; strict M1, in place of `certOk`). -/
 theorem etcdReached_of_hdr (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log : mvcc.Log)
     (r : w64) (h : sint.Z r < log.length) :
-    srvApi.kvNx γr on log ⊢ etcdReached (EM := etcdModelOfServer E γr on) r :=
+    srvApi.kvNx γr log ⊢ etcdReached (EM := etcdModelOfServer E γr on) r :=
   etcdReached_of_nx E γr on log r h
 
 /-- The off server's witness is the off model's (`srvKVInvsOff`' tie). -/
 theorem srvKVInvs_kvNx (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsOff E γr ⊢ ⌜E.Nx = srvApi.kvNx γr false⌝ := by
+    srvKVInvsOff E γr ⊢ ⌜E.Nx = srvApi.kvNx γr⌝ := by
   iintro #H
   iunfold srvKVInvsOff at H
   icases H with ⟨-, -, -, -, -, %h, -⟩
@@ -1657,11 +1657,11 @@ theorem logSmall_of_receipt (log : mvcc.Log) (hrb : receiptBound GF ≤ 2 ^ 62) 
 (persistent), and the log's keys are bounded (`read_keys`). -/
 theorem read_kvNx (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
     isServerRead s E γr ∗ E.Nx log ⊢
-      |={⊤}=> srvApi.kvNx γr false log ∗ ⌜mvcc.LogPutsLe etcdKeyMax log⌝ := by
+      |={⊤}=> srvApi.kvNx γr log ∗ ⌜mvcc.LogPutsLe etcdKeyMax log⌝ := by
   iintro ⟨#Hsrd, Hnx⟩
   ihave #Hinv := srvKVInvs_of_read s E γr $$ Hsrd
   ihave %hNx := srvKVInvs_kvNx E γr $$ Hinv
-  ihave #Hkn : srvApi.kvNx γr false log $$ [Hnx]
+  ihave #Hkn : srvApi.kvNx γr log $$ [Hnx]
   · rw [← hNx]; iexact Hnx
   ihave Hnx2 : E.Nx log $$ []
   · rw [hNx]; iexact Hkn
@@ -1745,10 +1745,10 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
 /-- **What a successful `Put` gives the clients' model** (`put_end_to_end`'s `putAppliedOk`, the
 client's `putApplied`): the token of the header's revision `r` (`etcdRevToken r`: the apply thread
 minted it when the put's revision committed) and that etcd has reached `r`. (Strict M1: in the
-model at the witness's names, `hNx : E.Nx = srvApi.kvNx γw on`, the server's tie, in place of
+model at the witness's names, `hNx : E.Nx = srvApi.kvNx γw`, the server's tie, in place of
 mvcc's `certOk`.) -/
 theorem revToken_of_put (E : apply.AEnv GF) (γw : ReadNames) (on : Bool) (F : Log) (o : OpFull)
-    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (hNx : E.Nx = srvApi.kvNx γw on) :
+    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (hNx : E.Nx = srvApi.kvNx γw) :
     putApplied E γw F o Q resp r ⊢
       etcdRevToken (self := etcdModelOfServer E γw on) r ∗
         etcdReached (EM := etcdModelOfServer E γw on) r := by
@@ -1757,7 +1757,7 @@ theorem revToken_of_put (E : apply.AEnv GF) (γw : ReadNames) (on : Bool) (F : L
   icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, -, HMint, -, Hnx, -, -, -⟩
   obtain ⟨Hstep, rfl, -, -, h3⟩ := Hp
   obtain ⟨cs, hcs⟩ := put_appended o hm x x' l skip Hstep
-  ihave #Hkn : srvApi.kvNx γw on x'.log $$ [Hnx]
+  ihave #Hkn : srvApi.kvNx γw x'.log $$ [Hnx]
   · rw [← hNx]; iexact Hnx
   iunfold revMinted at HMint
   icases HMint with (%He | ⟨%cs', %He, Ht⟩)
@@ -2213,7 +2213,7 @@ auth off.) -/
 theorem lessorGrantOkLM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF)
     (h : srvGrantsLeases E ρ) (hlm : ρ.rd.kv.lm ≠ .revocable) (on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      lease.srvInv on s E .mono ∗
+      lease.srvInv s E .mono ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkLM E.authOn s E ρ S :=

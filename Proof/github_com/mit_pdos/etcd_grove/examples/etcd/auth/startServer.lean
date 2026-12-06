@@ -5,7 +5,7 @@ E3zb, 2026-10-28). Lean-first (no Rocq counterpart).
 The steps (`etcdstart.StartServer`'s, `etcdstart.newServer`'s and `etcdstart.wp_Start_built`'s, with auth on):
 the peer URL slice and the cluster's map `{authkv ↦ peer}` (read-only from here on, D19r (F)); the
 configuration's client URLs and feature gate; `NewServer` with auth on (`NewServer.specM true`: the
-simple provider, the TTL `300`), whose post gives the mode `.on γa` and the built part with auth on (`isServerBuilt_of_gapM true`); on success
+simple provider, the TTL `300`), whose post gives the mode `.on γa` and the built part with auth on (`isServerBuilt_of_gapM`); on success
 `s.Start()` at the auth slot's `on γa` (`Start.spec`). An error of `NewServer` returns it, with the thread token.
 -/
 module

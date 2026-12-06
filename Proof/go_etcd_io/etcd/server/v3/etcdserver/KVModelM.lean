@@ -29,14 +29,14 @@ def logShapeM (lm : lease.Mode) (L : List EntryModel) : Prop :=
   logShapeOn lm L
 
 /-- The shapes of either mode give a conf change's id `0`. -/
-theorem logShapeM_cc (on : Bool) (lm : lease.Mode) (L : List EntryModel) (h : logShapeM lm L) :
+theorem logShapeM_cc (lm : lease.Mode) (L : List EntryModel) (h : logShapeM lm L) :
     ∀ m ∈ L, m.typ ≠ W32 0 → ccIdOf m.data = W64 0 := by
   exact fun m hm => (h m hm).2
 
 
 theorem logShapeM_true (lm : lease.Mode) (L : List EntryModel) : logShapeM lm L = logShapeOn lm L := rfl
 
-theorem logShapeM_append (on : Bool) (lm : lease.Mode) (A B : List EntryModel) (h : logShapeM lm (A ++ B)) :
+theorem logShapeM_append (lm : lease.Mode) (A B : List EntryModel) (h : logShapeM lm (A ++ B)) :
     logShapeM lm A := by
   exact fun m hm => h m (List.mem_append_left _ hm)
 
@@ -109,7 +109,7 @@ def srvRestM (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp
 
 
 /-- In a cluster that grants none, the mode does not matter. -/
-theorem srvRestM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
+theorem srvRestM_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (h : E.lg = false) : srvRestM (GF := GF) E γr A = srvRest E γr A := by
   unfold srvRestM; rw [srvRest_eq_T]; exact srvRestT_lg_false E γr _ _ A h
 
@@ -120,13 +120,13 @@ def srvRestRpM (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r
 
 /-- **At an empty raft prefix, before any entry, the mode does not matter** (both tables empty): a
 fresh start's `srvRest` is `srvRestM`'s. -/
-theorem srvRestM_nil (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
+theorem srvRestM_nil (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
     srvRestM (GF := GF) E γr [] = srvRest E γr [] := by
   unfold srvRestM; rw [srvRest_eq_T]; unfold srvRestT appliedTableM appliedTable kvLeases
   simp only [h, List.append_nil, ↓reduceIte]; rfl
 
 /-- A conf change (a non-normal entry) leaves the mode's table (`appliedTable_cc`'s). -/
-theorem appliedTableM_cc (on : Bool) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem appliedTableM_cc (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ ≠ W32 0) : appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
   simp only [appliedTableM_true]
   unfold kvLeases kvFold
@@ -154,21 +154,21 @@ theorem srvRestT_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A
     exact .rfl
 
 /-- **`srvRestM` as its two parts** (`srvRest_eq_at` at the mode's table). -/
-theorem srvRestM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+theorem srvRestM_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestM E γr A ⊣⊢ srvRestAt E (appliedTableM γr A)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
   exact srvRestT_eq_at E γr _ A
 
 open Iris.ProofMode in
 /-- **`srvRestM` opened** (`srvRest_open` at the mode's table). -/
-theorem srvRestM_open (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+theorem srvRestM_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestM E γr A ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestM_eq_at on E γr A).1 $$ H
+  ihave ⟨H, HU⟩ := (srvRestM_eq_at E γr A).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
   iframe H1 H2 H3 H4 HU
@@ -176,7 +176,7 @@ theorem srvRestM_open (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : Lis
 
 open Iris.ProofMode in
 /-- **`srvRestM` closed again** (`srvRest_close` at the mode's table). -/
-theorem srvRestM_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+theorem srvRestM_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids)
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
@@ -184,7 +184,7 @@ theorem srvRestM_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : Li
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢
       srvRestM E γr A := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
-  iapply (srvRestM_eq_at on E γr A).2
+  iapply (srvRestM_eq_at E γr A).2
   iframe HU
   iapply (srvRestAt_open E _ _).2
   iexists f
@@ -193,13 +193,13 @@ theorem srvRestM_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : Li
 
 open Iris.ProofMode in
 /-- **`srvRestM` one entry later, the table kept** (`srvRest_snoc` at the mode's table). -/
-theorem srvRestM_snoc (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRestM_snoc (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (hT : appliedTableM γr (A ++ [m]) = appliedTableM γr A) :
     srvRestAt E (appliedTableM γr A)
         (restEntry γr.kv.c0 m (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A))) ∗
       srvEver E A ⊢ srvRestM E γr (A ++ [m]) := by
   iintro ⟨H, HU⟩
-  iapply (srvRestM_eq_at on E γr (A ++ [m])).2
+  iapply (srvRestM_eq_at E γr (A ++ [m])).2
   rw [hT, ← List.append_assoc, restModel_append]
   iframe H
   iapply srvEver_snoc $$ HU

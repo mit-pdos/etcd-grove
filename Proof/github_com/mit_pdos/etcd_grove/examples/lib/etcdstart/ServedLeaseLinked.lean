@@ -114,8 +114,8 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
   · rw [Hoff, isServerReadM_false]; iexact Hrd
   ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
   · rw [Hoff, isServerReqM_false]; iexact Hreq
-  -- (R9, the `lean` merge) the read view's witness, the model's tie (`E.Nx = kvNx γr false`)
-  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr false⌝ $$ []
+  -- (R9, the `lean` merge) the read view's witness, the model's tie (`E.Nx = kvNx γr`)
+  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ []
   · ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨-, -, -, -, -, %h, -⟩

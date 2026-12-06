@@ -331,7 +331,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ipureintro; exact ⟨by rw [hxch, hon, hch], hxcr⟩
   imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
-  imod applied_jumpM true s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
+  imod applied_jumpM s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
       (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre)
     $$ Hainv1 Hao Hlog HkL Hic Hpub with ⟨Hao, #Hlb, #Hlog1⟩
   iunfold isWaitTime at Hwt

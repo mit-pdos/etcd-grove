@@ -284,7 +284,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
-      E₀.Nx = srvApi.kvNx ρ.rd false ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (X2) at the mode `m`
@@ -327,8 +327,8 @@ reader side only (`srvLessorRd`, `lessorRdPool`), which the served lease reads t
 read the first snapshot (`lease.srvInv_first`, the lease-expiry example's `revocable`) keep a first
 start's empty one. -/
 def srvLeaseRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) : IProp GF :=
-  iprop(∃ on : Bool, lease.srvInv on s E m ∨
-    (⌜m = .none⌝ ∗ ∃ σ₀ : lease.LSnap, lease.srvInvAt on s E m σ₀))
+  iprop(∃ on : Bool, lease.srvInv s E m ∨
+    (⌜m = .none⌝ ∗ ∃ σ₀ : lease.LSnap, lease.srvInvAt s E m σ₀))
 
 instance srvLeaseRd_persistent (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
     Persistent (srvLeaseRd (GF := GF) s E m) := by
@@ -340,12 +340,12 @@ theorem srvLeaseRd_lessorRd (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) :
       srvLessorRd s (mvcc.api.mvccLeases E.γ) ∗ lease.lessorRdPool (mvcc.api.mvccLeases E.γ) := by
   unfold srvLeaseRd
   iintro ⟨%on, #H | ⟨-, %σ₀, #H⟩⟩
-  · iapply lease.srvInv_lessorRd on s E m $$ H
-  · iapply lease.srvInvAt_lessorRd on s E m σ₀ $$ H
+  · iapply lease.srvInv_lessorRd s E m $$ H
+  · iapply lease.srvInvAt_lessorRd s E m σ₀ $$ H
 
 /-- **`srvLeaseRd` from a first start's lessor** (`NewServer.spec`'s `lease.srvInv`). -/
 theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on : Bool) :
-    lease.srvInv on s E m ⊢ srvLeaseRd (GF := GF) s E m := by
+    lease.srvInv s E m ⊢ srvLeaseRd (GF := GF) s E m := by
   unfold srvLeaseRd
   iintro #H
   iexists on
@@ -355,7 +355,7 @@ theorem srvLeaseRd_of_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (on 
 /-- **`srvLeaseRd` from a restarted lessor, in the mode `none`** (`NewServer.specR`'s
 `lease.srvInvAt` at the recovered snapshot). -/
 theorem srvLeaseRd_of_srvInvAt (s : Loc) (E : apply.AEnv GF) (on : Bool) (σ₀ : lease.LSnap) :
-    lease.srvInvAt on s E .none σ₀ ⊢ srvLeaseRd (GF := GF) s E .none := by
+    lease.srvInvAt s E .none σ₀ ⊢ srvLeaseRd (GF := GF) s E .none := by
   unfold srvLeaseRd
   iintro #H
   iexists on
@@ -368,7 +368,7 @@ theorem srvLeaseRd_of_srvInvAt (s : Loc) (E : apply.AEnv GF) (on : Bool) (σ₀ 
 /-- **A lease mode other than `none` reads a first start's lessor** (the lease-expiry example's
 `lease.srvInv_first`). -/
 theorem srvLeaseRd_srvInv (s : Loc) (E : apply.AEnv GF) (m : lease.Mode) (hm : m ≠ .none) :
-    srvLeaseRd (GF := GF) s E m ⊢ ∃ on : Bool, lease.srvInv on s E m := by
+    srvLeaseRd (GF := GF) s E m ⊢ ∃ on : Bool, lease.srvInv s E m := by
   unfold srvLeaseRd
   iintro ⟨%on, #H | ⟨%h, -⟩⟩
   · iexists on; iexact H
@@ -586,7 +586,7 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
-      E₀.Nx = srvApi.kvNx ρ.rd true ∧
+      E₀.Nx = srvApi.kvNx ρ.rd ∧
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (auth-lease S4,

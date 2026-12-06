@@ -547,7 +547,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   ihave #Himgg : iprop(□ ∀ (j : w64) (Dt : backend.Data), srvImageM (hG := ⟨G, etcd_dist.atCtx L⟩) γ.authOn γ j Dt -∗
       srvImageM (hG := ⟨G, etcd_dist.atCtx L'⟩) γ.authOn γ j Dt) $$ []
   · imodintro; iintro %j %Dt Hj
-    iapply (srvImageM_gen G (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ.authOn γ j Dt)
+    iapply (srvImageM_gen G (etcd_dist.atCtx L) (etcd_dist.atCtx L') γ j Dt)
     iexact Hj
   -- (B4R-W9, route (3)) half the snapshot directory's path and call shares go to the image's directory side of the
   -- backend's path (`nameDirF`), the other half to `snapDirOwnRaw`

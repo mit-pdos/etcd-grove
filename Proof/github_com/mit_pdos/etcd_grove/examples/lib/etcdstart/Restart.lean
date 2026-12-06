@@ -159,7 +159,7 @@ def memberRestartBoot (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
       ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
       Φs ρ.ids.pfx = srvFloorFact E₀ ∧
-      E₀.Nx = srvApi.kvNx ρ.rd false ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
+      E₀.Nx = srvApi.kvNx ρ.rd ∧ lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
     srvRaftLogInv ρ.rd.raft ∗

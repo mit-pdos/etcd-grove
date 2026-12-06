@@ -548,7 +548,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
   · rw [hoff, isServerReadM_false]; iexact Hrd
   ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
   · rw [hoff, isServerReqM_false]; iexact Hreq
-  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr false⌝ $$ []
+  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ []
   · ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨-, -, -, -, -, %h, -⟩

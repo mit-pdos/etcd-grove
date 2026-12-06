@@ -92,7 +92,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
       · iexact H
     (try wp_auto)
     -- (E3p) `snapshot` takes the row's part shared by both auth modes
-    icases srvApplyKVM_core E.authOn s E γw x sa $$ HKV with ⟨%ua, HKV, HKVk⟩
+    icases srvApplyKVM_core s E γw x sa $$ HKV with ⟨%ua, HKV, HKVk⟩
     first
       | (wp_apply hS s γ ci TM E ρ γr γw b ep st ai at' cs a t x true ms γs nk (W64 0) γp ua q γn γm rt
             hok hci hrel (by omega) hsz hγn hpre

@@ -173,7 +173,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       imod Hpl0 with %Hpl0
       unfold imageLeasesAtM at hleaseI
       -- the apply thread's rest buckets, opened
-      ihave ⟨%f0, %Hf0, HRO, HL0, #HGI, #HRq, HEv⟩ := srvRestRpM_open E.authOn E γr A r0 $$ HRS
+      ihave ⟨%f0, %Hf0, HRO, HL0, #HGI, #HRq, HEv⟩ := srvRestRpM_open E γr A r0 $$ HRS
       ihave ⟨%U, HEvU, %HUok⟩ := srvEver_open E A $$ HEv
       have hsI : ∀ X : List w64, srvIds E X = X := fun X => by simp [srvIds, hlgE]
       have eG : srvGrantIf (GF := GF) E = srvGrantable E := by
@@ -188,9 +188,9 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       icases HGr with ⟨#HGall, -⟩
       iunfold srvReqs at HRq2
       -- the image's records (`imageLeasesAt_recs`) and their TTLs
-      obtain ⟨recs, hbe, hperm', -, hge⟩ := imageLeasesAtT_recs (appliedTableM_nodup E.authOn γr A') hleaseI
+      obtain ⟨recs, hbe, hperm', -, hge⟩ := imageLeasesAtT_recs (appliedTableM_nodup γr A') hleaseI
       obtain ⟨f, hfT, hfb⟩ := hleaseI
-      have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup E.authOn γr A'
+      have hnT' : (appliedTableM γr A').ids.Nodup := appliedTableM_nodup γr A'
       have hmodes : E.lm = .mono ∨ E.lm = .revocable := by
         have hc := hlgE
         rw [apply.AEnv.lg_eq] at hc
@@ -213,17 +213,17 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           · have hxT : x.1 ∈ (appliedTableM γr A).ids := by
               have := hmU (by simp [hm]) x.1 hxU; rwa [hsI] at this
             obtain ⟨q0, hq0, hq01⟩ := List.mem_map.1 hxT
-            have hq0' := appliedTableM_mono_mem E.authOn γr hAA' (hpl hm) q0 hq0
+            have hq0' := appliedTableM_mono_mem γr hAA' (hpl hm) q0 hq0
             have heq := table_eq_of_id hnT' hq0' hq (hq01.trans hq1.symm)
             rw [← heq]; exact hq0
-          · exact appliedTableM_rev_mem E.authOn γr hAA' (hnd' hm) q
+          · exact appliedTableM_rev_mem γr hAA' (hnd' hm) q
               (by rw [hq1]; exact HUok.2 hm x.1 hxU) hq
         · rw [← hq1, tableReq_of_mem hnT' hq]
       have hrmono : decide (E.lm = .mono) = true →
           ∀ id ∈ srvIds E (appliedTableM γr A).ids, id ∈ recs.map (·.1) := by
         intro hm id hid
         rw [hsI] at hid
-        exact hperm'.mem_iff.2 (appliedTableM_mono_sub E.authOn γr hAA' (hpl (of_decide_eq_true hm)) id hid)
+        exact hperm'.mem_iff.2 (appliedTableM_mono_sub γr hAA' (hpl (of_decide_eq_true hm)) id hid)
       have hrUL : decide (E.lm = .mono) = false →
           ∀ id ∈ recs.map (·.1), id ∈ U → id ∈ srvIds E (appliedTableM γr A).ids := by
         intro hm id hid hU
@@ -232,7 +232,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           rcases hmodes with h | h
           · simp [h] at hm
           · exact h
-        exact appliedTableM_granted_live E.authOn γr hAA' (hnd' hr) id (HUok.2 hr id hU) (hperm'.mem_iff.1 hid)
+        exact appliedTableM_granted_live γr hAA' (hnd' hr) id (HUok.2 hr id hU) (hperm'.mem_iff.1 hid)
       have hreq : ∀ x ∈ recs, sint.Z (tableReq (appliedTableM γr A') x.1) ≤ sint.Z x.2.1 := by
         intro x hx
         obtain ⟨q, hq, hq1⟩ := List.mem_map.1 (hperm'.mem_iff.1 (List.mem_map.2 ⟨x, hx, rfl⟩))
@@ -284,7 +284,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         refine ⟨fun h => (by rw [hlgE] at h; cases h), fun hr u hu => ?_⟩
         rcases List.mem_append.1 hu with h | h
         · exact srvGrantLog_prefix hAA' u (HUok.2 hr u h)
-        · exact appliedTableM_ids_granted E.authOn γr hpre0 A' u (hperm'.mem_iff.1 h)
+        · exact appliedTableM_ids_granted γr hpre0 A' u (hperm'.mem_iff.1 h)
       have hbkG := snap_bkG E.authMode γr d.P D A' hany hon hA'.1 f (srvIds E (appliedTableM γr A').ids)
         (by rw [hsI]; exact hfb)
       have hreqT : E.lg = true → ∀ p ∈ appliedTableM γr A', ∃ x ∈ recs, x.1 = p.1 ∧
@@ -363,7 +363,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         rw [apply.AEnv.lm_of_lg_false hlgE]; rfl
       rw [← heq]; iexact Hlrev
     ihave HRS : E.RO r0 $$ [HRS]
-    · rw [← srvRestRp_false E γr A r0 Hlg0, ← srvRestRpM_lg_false E.authOn E γr A r0 Hlg0]; iexact HRS
+    · rw [← srvRestRp_false E γr A r0 Hlg0, ← srvRestRpM_lg_false E γr A r0 Hlg0]; iexact HRS
     have hbe0 : backend.bktEnts (((backend.rbData d.P D).lookup go!"lease").getD ∅) =
         ([] : List (w64 × w64 × w64)).map lease.leaseRecEnc := by
       rw [hlease]

@@ -143,7 +143,7 @@ theorem lessorGrantOkLM_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF) (h : srvGrantsLeases E ρ)
     (hlm : ρ.rd.kv.lm ≠ .revocable) (on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      lease.srvInv on s E .mono ∗
+      lease.srvInv s E .mono ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
       □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkLM E.authOn s E ρ S := by
@@ -157,7 +157,7 @@ theorem lessorGrantOkLM_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (
   iintro !> %m %id Hg
   iunfold grantLiveG at Hg
   icases Hg with ⟨%i, %l, #Hgr, -⟩
-  ihave ⟨%j, -, #Hgj⟩ := lease.srvInv_grantedAt on s E i id l $$ [$Hli $Hgr]
+  ihave ⟨%j, -, #Hgj⟩ := lease.srvInv_grantedAt s E i id l $$ [$Hli $Hgr]
   iexists j; iexact Hgj
 
 end proof

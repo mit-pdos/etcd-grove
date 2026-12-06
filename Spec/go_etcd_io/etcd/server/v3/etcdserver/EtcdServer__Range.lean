@@ -71,9 +71,9 @@ abbrev EtcdServer.Range.spec : Prop :=
           (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗ apply.rangeClassFrom E.authMode m info o ∗
             infoBoundM ρ.kv.au s E tok info ∗ auth.authPubLbM E.authMode m ∗
             (if o.base.serializable then iprop(True) else authFloorAt E.authMode γr c m)) ∗
-          rangeReadOkM ρ.kv.au E γr c F o resp Q) ∨
+          rangeReadOkM E γr c F o resp Q) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-          rangeErrOut ρ.kv.au E γr c F o Q err ∗ rangeWhyOut s E.authMode n tok o err)) }}
+          rangeErrOut E γr c F o Q err ∗ rangeWhyOut s E.authMode n tok o err)) }}
 
 end spec
 

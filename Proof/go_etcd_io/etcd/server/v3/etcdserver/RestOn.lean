@@ -108,7 +108,7 @@ theorem srvRestM_keep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
         (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)))) ∗
       srvEver E (A ++ [m]) ⊢ srvRestM E γr (A ++ [m]) := by
   iintro ⟨#HG, #HQ, HL, HR, HU⟩
-  iapply (srvRestM_eq_at true E γr (A ++ [m])).2
+  iapply (srvRestM_eq_at E γr (A ++ [m])).2
   rw [hT, hre]
   iframe HU
   iapply (srvRestAt_open E _ _).2
@@ -121,24 +121,24 @@ theorem srvRestM_keep (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel
 
 open Iris.ProofMode in
 /-- An entry with no data (`srvRest_nodata` at the mode's table; auth-lease S3a2 §5: at either mode). -/
-theorem srvRestM_nodata {on : Bool} (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRestM_nodata (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) : srvRestM E γr A ⊢ srvRestM E γr (A ++ [m]) := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestM_eq_at on E γr A).1 $$ H
-  iapply srvRestM_snoc on E γr A m (appliedTableM_nodata γr A m ht hd)
+  ihave ⟨H, HU⟩ := (srvRestM_eq_at E γr A).1 $$ H
+  iapply srvRestM_snoc E γr A m (appliedTableM_nodata γr A m ht hd)
   rw [restEntry_nodata _ _ _ ht hd]
   iframe H HU
 
 open Iris.ProofMode in
 /-- An admitted admin request (`srvRest_admin` at the mode's table; S3a2 §5: at either mode). -/
-theorem srvRestM_admin {on : Bool} (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem srvRestM_admin (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hk : apply.adminKindOk rq) :
     srvRestM E γr A ⊢ srvRestM E γr (A ++ [m]) := by
   obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hk
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestM_eq_at on E γr A).1 $$ H
-  iapply srvRestM_snoc on E γr A m (appliedTableM_nonLease γr A m rq ht hd hdec
+  ihave ⟨H, HU⟩ := (srvRestM_eq_at E γr A).1 $$ H
+  iapply srvRestM_snoc E γr A m (appliedTableM_nonLease γr A m rq ht hd hdec
     (adminKindOk_nonGrant rq hk) (adminKindOk_nonRevoke rq hk))
   rw [restEntry_normal _ _ rq _ ht hd hdec, apply.restAfter_other rq _ _ h1 h2]
   iframe H HU

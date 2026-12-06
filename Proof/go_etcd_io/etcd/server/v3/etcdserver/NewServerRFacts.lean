@@ -123,7 +123,7 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
   ihave ⟨Hst, Hw1⟩ := (ghostVar_split_half γs.st 1 _).1 $$ Hst
   ihave ⟨Hcr, Hq⟩ := (ghostVar_split_half γs.cr 1 _).1 $$ Hcr
   ihave ⟨Hw2, Hc⟩ := (ghostVar_split_half γs.cr (1 : Qp).half _).1 $$ Hq
-  ihave #Hnx : kvNx γr false (kvModel γr.kv A) $$ []
+  ihave #Hnx : kvNx γr (kvModel γr.kv A) $$ []
   · iunfold kvNx
     iexists A
     iframe Hlb
@@ -131,7 +131,7 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
   imod inv_alloc kvsN ⊤ iprop(∃ σ : MvccState, mvccState γ σ ∗
     ghostVar γs.st (1 : Qp).half (σ.log, σ.pending) ∗ ghostVar γs.cr (1 : Qp).half σ.crev ∗
     monoListAuthOwn γs.slog 1 σ.log ∗ monoListAuthOwn γs.nlog 1 σ.notifiedLog ∗
-    kvNx γr false σ.log ∗ kvNx γr false σ.notifiedLog ∗ ⧖ (mvcc.logCh σ.notifiedLog) ∗ crevOk γr σ.crev)
+    kvNx γr σ.log ∗ kvNx γr σ.notifiedLog ∗ ⧖ (mvcc.logCh σ.notifiedLog) ∗ crevOk γr σ.crev)
     $$ [Hs Hst Hcr Hsl Hnl] with #Hinv
   · inext
     iexists (stAt (kvModel γr.kv A) c)
@@ -362,7 +362,7 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
         · simp at h1
     isplitr
     · iunfold appliedLogAt; iexact Hlog0
-    iapply (kvLogsPubM_iff false E γr _ _).2
+    iapply (kvLogsPubM_iff E γr _ _).2
     isplitl
     · iunfold kvLogsOkM
       iexists A

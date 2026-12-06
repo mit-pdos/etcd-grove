@@ -362,7 +362,7 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
       id ∈ (appliedTableM γr A').ids
   hmetaI : ∃ t : w64, metaIs D (i, t)
   /-- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty; auth-lease S3a, Draft rev 5
-  §4: at the mode's table, `imageLeasesAtM true`) -/
+  §4: at the mode's table, `imageLeasesAtM`) -/
   hlease : imageLeasesAtT γr (appliedTableM γr A') d.P D A'
   halarm : ((backend.rbData d.P D).lookup go!"alarm").getD ∅ = ∅
   /-- the auth buckets hold the state after the image's log -/
@@ -545,7 +545,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   have hrr : γr.raft.raft = γ := by rw [hraft]
   have hz : uint.Z (W64 0) = 0 := rfl
   iintro #Hinvs #Himg Hka Hrest #Hrc
-  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestM_open true E γr A $$ Hrest
+  ihave ⟨%f0, %Hf0, Hrest, HrL, HrG, HrQ, HrE⟩ := srvRestM_open E γr A $$ Hrest
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, %Hw, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
@@ -633,7 +633,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     iframe HA Hhi Hc
     ipureintro; exact ⟨Hl, Hch'⟩
   isplitl [Hrb Hrn Hmem HH HrL HrG HrQ HrE]
-  · iapply srvRestM_close true
+  · iapply srvRestM_close
     iexists f0
     iframe HrL HrG HrQ HrE
     isplitr

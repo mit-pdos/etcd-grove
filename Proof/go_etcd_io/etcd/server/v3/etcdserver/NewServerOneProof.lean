@@ -62,7 +62,7 @@ theorem envOk_elim :
 theorem kvMember_elim (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) :
     MemberDir.kvMember on ρ E₀ ⊢
       ⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-        E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
+        E₀.Nx = srvApi.kvNx ρ.rd⌝ ∗
       kvInv ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
       ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       srvReadNamesFreshNK ρ.rd := by
@@ -95,12 +95,12 @@ theorem srvServed_off (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.ser
   iintro %h
   cases h
 
-theorem srvLeaseRun_stopped (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+theorem srvLeaseRun_stopped (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
     (w : DirImage) (D' : backend.Data) :
     (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧ ls.length = recs.length⌝ ∗
-      lease.srvInvAt on srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ⊢
-      MemberDir.srvLeaseRun (GF := GF) on srv E m vs (.stopped w) D' := by
+      lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ⊢
+      MemberDir.srvLeaseRun (GF := GF) srv E m vs (.stopped w) D' := by
   unfold MemberDir.srvLeaseRun
   iintro H
   isplitl [H]
@@ -194,7 +194,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   · iunfold MemberDir.netUp
     iframe Hnm Htt Hres
   isplitl [Hls]
-  · iapply srvLeaseRun_stopped _ srv E m γ.vs w D' $$ Hls
+  · iapply srvLeaseRun_stopped srv E m γ.vs w D' $$ Hls
   isplitl [Hsk]
   · iexact Hsk
   iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
@@ -276,12 +276,12 @@ theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyN
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat)
     (hon : E.authOn = on) (hC : on = true → E.authMode = .on γa) :
-    srvBuiltG on srv γA ci TM E ρ ρ.rd
+    srvBuiltG srv γA ci TM E ρ ρ.rd
         (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) (W64 0) (bootKVOf on) N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
       MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b (W64 0) [] N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
-  refine (isServerBuilt_of_gapM on srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf on) N).trans ?_
+  refine (isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf on) N).trans ?_
   unfold MemberDir.srvBuiltS
   cases on with
   | false =>
@@ -292,13 +292,13 @@ theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyN
       (hC rfl)
 
 /-- A first start's lease rows are the one triple's at the empty data (no recovered lease). -/
-theorem srvLeaseRun_fresh (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+theorem srvLeaseRun_fresh (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
     (ctxs : List (List w8)) :
-    lease.srvInv on srv E m ∗ leaseTTLRowR srv vs ⊢
-      MemberDir.srvLeaseRun (GF := GF) on srv E m vs (.fresh ctxs) ∅ := by
+    lease.srvInv srv E m ∗ leaseTTLRowR srv vs ⊢
+      MemberDir.srvLeaseRun (GF := GF) srv E m vs (.fresh ctxs) ∅ := by
   unfold MemberDir.srvLeaseRun
   iintro ⟨#Hi, Hr⟩
-  ihave #Hi := lease.srvInv_srvInvAt on srv E m $$ Hi
+  ihave #Hi := lease.srvInv_srvInvAt srv E m $$ Hi
   isplitl []
   · iexists [], [], (W64 0)
     isplitr
@@ -406,7 +406,7 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on : Bool, NewServer.specGAtA (GF := 
   · iunfold MemberDir.netUp
     iframe Hnm Htt Hres
   isplitl [Httl]
-  · iapply srvLeaseRun_fresh on srv E m γ.vs ctxs $$ [Httl]
+  · iapply srvLeaseRun_fresh srv E m γ.vs ctxs $$ [Httl]
     iframe Hli Httl
   isplitl [Hsk]
   · iexact Hsk

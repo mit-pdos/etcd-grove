@@ -161,7 +161,7 @@ theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (er
 
 /-- **A range's error, identified** (`rangeErrOut`; k8s etcd3 7c-2 part 2, S3): from the store's
 `rangeResult` at the error, with the read's facts at the log read (`rangeErrAt`). -/
-theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_of_result (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (resp : Loc) (ei : GoInterfaceOk)
     (log : mvcc.Log) (crev : Int)
     (hl : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
@@ -171,7 +171,7 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
       (if o.base.serializable then iprop(True) else
         ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) -∗
       txn.rangeResult resp (GoInterface.ok ei) log (W64 ((log.length : Int) - 1)) crev o true -∗
-      rangeErrOut on E γr c F o Q (GoInterface.ok ei) := by
+      rangeErrOut E γr c F o Q (GoInterface.ok ei) := by
   iintro #Hc #Hok #Hrc #Hlb #Hrl #HQ
   iunfold txn.rangeResult
   iintro (⟨%H, %ef, #Hef, %He⟩ | ⟨%H, #He⟩ | ⟨%H, -⟩ | ⟨%H, %ec, #Hec, %He⟩)
@@ -203,9 +203,9 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
     exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1, hl.2.2.2.2.2, H.1, H.2.1⟩
 
 /-- An auth check's error identified (`rangeErrOut`'s auth case). -/
-theorem rangeErrOut_auth (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_auth (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    authApplyErrIs (GF := GF) err ⊢ rangeErrOut on E γr c F o Q err := by
+    authApplyErrIs (GF := GF) err ⊢ rangeErrOut E γr c F o Q err := by
   iunfold authApplyErrIs
   iintro ⟨-, #H⟩
   iunfold rangeErrOut
@@ -213,9 +213,9 @@ theorem rangeErrOut_auth (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   iexact H
 
 /-- The read index's error identified (`rangeErrOut`'s read case). -/
-theorem rangeErrOut_read (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem rangeErrOut_read (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    readErrIs (GF := GF) err ⊢ rangeErrOut on E γr c F o Q err := by
+    readErrIs (GF := GF) err ⊢ rangeErrOut E γr c F o Q err := by
   iintro #H
   iunfold rangeErrOut
   iright; iright; iright; ileft
@@ -410,7 +410,7 @@ local macro "range_tail" : tactic => `(tactic| (
           -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
         have := Hlog.1.length_le
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
-      ihave #HeO := rangeErrOut_of_result false E γr c F o Q respv ei log crev hlL $$
+      ihave #HeO := rangeErrOut_of_result E γr c F o Q respv ei log crev hlL $$
         Hcert Hrok Hrc Hcp HrlL [] Hres
       · iexact HQf
       iapply HΦ
@@ -499,7 +499,7 @@ local macro "range_tail" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
@@ -511,7 +511,7 @@ local macro "range_tail" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
@@ -643,7 +643,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
           -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
         have := Hlog.1.length_le
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
-      ihave #HeO := rangeErrOut_of_result true E γr c F o Q respv ei log crev hlL $$
+      ihave #HeO := rangeErrOut_of_result E γr c F o Q respv ei log crev hlL $$
         Hcert Hrok Hrc Hcp HrlL [] Hres
       · iexact HQf
       iapply HΦ
@@ -736,7 +736,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩
       · ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
@@ -747,7 +747,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
         iright
         ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-        ihave #HsO := rangeErrOut_auth _ E γr c F o Q _ $$ HsE
+        ihave #HsO := rangeErrOut_auth E γr c F o Q _ $$ HsE
         iframe HsE1 HsO HsW
         ipureintro; exact ⟨rfl, by intro h; cases h⟩))
 
@@ -1032,7 +1032,7 @@ theorem EtcdServer.Range.wp_proof
       isplitl [Hsr Hlr Hrr Hard]
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
       iright
-      ihave #HrO := rangeErrOut_read _ E γr c F o Q _ $$ HrdE
+      ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
       ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
       iframe HrE HrO HrW
       ipureintro; exact ⟨rfl, by intro h; cases h⟩
@@ -1109,7 +1109,7 @@ theorem EtcdServer.Range.wp_proof
         | nil =>
           ihave #Hri' := Hri $$ %rfl
           icases Hri' with ⟨-, #Hsv⟩
-          imod readServed_logRM true s E γr c g Q log₀ $$ Hainv Hsv Hg Hc0
+          imod readServed_logRM s E γr c g Q log₀ $$ Hainv Hsv Hg Hc0
             with ⟨%logR, #HcR, %HpR, #HrlR, #HwR, #HpF⟩
           -- (E3u) the check's floor: the auth state at the applied log through the read index
           ihave ⟨%nA, %HnA, #HnAlb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c n hM $$ Hpub' HpF
@@ -1177,7 +1177,7 @@ theorem EtcdServer.Range.wp_proof
       isplitl [Hsr Hlr Hrr Hard]
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
       iright
-      ihave #HrO := rangeErrOut_read _ E γr c F o Q _ $$ HrdE
+      ihave #HrO := rangeErrOut_read E γr c F o Q _ $$ HrdE
       ihave #HrW := rangeWhyOut_read s E.authMode n tok o _ $$ HrdE
       iframe HrE HrO HrW
       ipureintro; exact ⟨rfl, by intro h; cases h⟩

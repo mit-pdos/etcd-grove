@@ -119,9 +119,9 @@ theorem rangeEvents_same (σ : KVState) (o : OpFull) (lo : Nat) : σ.rangeEvents
   unfold KVState.rangeEvents; simp
 
 /-- **The server's KV core in a mode has its witness at the mode's model** (`E.Nx` is
-`srvApi.kvNx γr on`: `kvNxOff`/`kvNxOn` at the start auth state, by definition). -/
+`srvApi.kvNx γr`: `kvNxOff`/`kvNxOn` at the start auth state, by definition). -/
 theorem srvKVCoreM_Nx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVCore E γr ⊢ ⌜E.Nx = srvApi.kvNx γr on⌝ := by
+    srvKVCore E γr ⊢ ⌜E.Nx = srvApi.kvNx γr⌝ := by
   cases on
   · rw [srvKVCoreM_false]
     iintro #H

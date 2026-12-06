@@ -56,7 +56,7 @@ open mvcc.api (mvccLeases)
 
 /-- **`imageLeasesAt` in the auth mode `on`** (auth-lease S3a, Draft rev 5 §4, review r3 F2): the image's
 lease bucket at the mode's table (`appliedTableM`; off, `imageLeasesAt`'s). -/
-def imageLeasesAtM [GooseExts] (on : Bool) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
+def imageLeasesAtM [GooseExts] (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A' : List EntryModel) : Prop :=
   imageLeasesAtT γr (appliedTableM γr A') P D A'
 
@@ -139,12 +139,12 @@ theorem ever_live_modeM (E : apply.AEnv GF) (lp : Loc) (mono : Bool) (U L : List
     ipureintro; exact fun _ => H
 
 /-- **The store invariant of a server in either auth mode, with its witness and permit the
-server's** (`srvKVInvsU`'s: the raft witness `kvNx γr on` of the mode's model, the permit
+server's** (`srvKVInvsU`'s: the raft witness `kvNx γr` of the mode's model, the permit
 `crevOk`). -/
 theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
-        ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr on⌝ := by
+        ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr⌝ := by
   iintro #H
   ihave #H' := srvKVInvsM_true s E γr $$ H
   iunfold srvKVInvs at H'
@@ -154,7 +154,7 @@ theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : 
 
 /-- **The lessor-window tie and the witness's facts, at the server's KV invariants in either auth mode** (auth-lease
 S4 item 7b F4: what the snapshot path's free marker and the apply thread's window push take). -/
-theorem srvKVInvsM_winTie (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+theorem srvKVInvsM_winTie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗ ⌜envWitOk E⌝ := by
   iintro #H
@@ -304,7 +304,7 @@ after its log `A'`), the apply thread's share of the new backend's open token by
 (`srvOpenQ`); off, `srvSnapApplied` (`srvSnapAppliedG_off`). (The mvcc merge, 2026-11-06: as
 `SnapRO`'s `srvSnapApplied`, over mvcc's API: the backend by the tie, the KV at the image's model by
 the mode, `kvModel γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
-def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
+def srvSnapAppliedG (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
@@ -331,13 +331,13 @@ def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) 
     (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
 
 /-- **`srvSnapApplied` with auth on** (the auth-on snapshot plan's Freeze; P6.2, 2026-11-03:
-`srvSnapAppliedG true`, the Draft's body): the server's row in the mode, the applier at the image's
+`srvSnapAppliedG`, the Draft's body): the server's row in the mode, the applier at the image's
 auth state (the state after `A'`). -/
 abbrev srvSnapAppliedOn (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
     IProp GF :=
-  srvSnapAppliedG true s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
+  srvSnapAppliedG s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl
 
 /-- **`specSnapM`'s post, by the mode** (F9): lean's `srvSnapApplied` off, `srvSnapAppliedOn`
 on. -/
@@ -352,7 +352,7 @@ theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
     (hany : E.authMode ≠ .any) :
-    srvSnapAppliedG (GF := GF) E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
+    srvSnapAppliedG (GF := GF) s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
         ast cl ⊢
       srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   -- (no-mode N3 m5a) the mode index is unused

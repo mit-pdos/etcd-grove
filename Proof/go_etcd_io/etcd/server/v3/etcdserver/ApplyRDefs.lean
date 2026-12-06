@@ -63,7 +63,7 @@ def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r 
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀) else E.RO r
 
-theorem srvRestRpM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
+theorem srvRestRpM_lg_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
     (r : apply.RestM) (h : E.lg = false) : srvRestRpM (GF := GF) E γr A₀ r = srvRestRp E γr A₀ r := by
   unfold srvRestRpM srvRestRp; rw [h]; rfl
 
@@ -149,25 +149,25 @@ theorem srvRestR_in (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : 
     srvRestR E γr rp G = srvRestRp E γr rp.A₀ (restReplay γr rp G) := by
   unfold srvRestR; rw [if_pos h]
 
-theorem srvRestRM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
+theorem srvRestRM_lg_false (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
     (G : List EntryModel) (h : E.lg = false) : srvRestRM (GF := GF) E γr rp G = srvRestR E γr rp G := by
-  unfold srvRestRM srvRestR; rw [srvRestRpM_lg_false on E γr _ _ h, srvRestM_lg_false on E γr _ h]
+  unfold srvRestRM srvRestR; rw [srvRestRpM_lg_false E γr _ _ h, srvRestM_lg_false E γr _ h]
 
-theorem srvRestRM_first (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (G : List EntryModel) :
+theorem srvRestRM_first (E : apply.AEnv GF) (γr : ReadNames) (G : List EntryModel) :
     srvRestRM (GF := GF) E γr RestartPt.first G = srvRestM E γr G := by
   unfold srvRestRM; simp [RestartPt.first]
 
-theorem srvRestRM_past (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
+theorem srvRestRM_past (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
     (G : List EntryModel) (h : rp.A₀.length ≤ G.length) : srvRestRM (GF := GF) E γr rp G = srvRestM E γr G := by
   unfold srvRestRM; rw [if_neg (by omega)]
 
-theorem srvRestRM_in (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel)
+theorem srvRestRM_in (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel)
     (h : G.length < rp.A₀.length) :
     srvRestRM (GF := GF) E γr rp G = srvRestRpM E γr rp.A₀ (restReplay γr rp G) := by
   unfold srvRestRM; rw [if_pos h]
 
 /-- The replay arm at the model's image is `srvRestM`. -/
-theorem srvRestRpM_model (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+theorem srvRestRpM_model (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestRpM (GF := GF) E γr A (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) =
       srvRestM E γr A := by
   rfl
@@ -429,7 +429,7 @@ theorem srvRestRp_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryMod
 open Iris.ProofMode in
 /-- (auth-lease S3a, the mode's table) **The replay arm as `srvRest`'s two parts** (R2d'a A3; `srvRest_eq_at`'s form): the rest
 buckets at the backend's table and the image, and the ids ever. -/
-theorem srvRestRpM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+theorem srvRestRpM_eq_at (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     srvRestRpM (GF := GF) E γr A r ⊣⊢ srvRestAt E (appliedTableM γr A) r ∗ srvEver E A := by
   unfold srvRestRpM
   cases h : E.lg
@@ -446,7 +446,7 @@ theorem srvRestRpM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : 
 open Iris.ProofMode in
 /-- (auth-lease S3a, the mode's table) **The replay arm's `E.RO`** (R2d'a A4): the rest resource at an image whose members are
 the arm's image's, given back unchanged (what a replayed `AddNode` takes, `applyConfChange.spec`'s `v3 = false` case). -/
-theorem srvRestRpM_ro (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+theorem srvRestRpM_ro (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     srvRestRpM (GF := GF) E γr A r ⊢ ∃ rs : apply.RestM, E.RO rs ∗ ⌜rs.mem = r.mem⌝ ∗
       (E.RO rs -∗ srvRestRpM E γr A r) := by
   unfold srvRestRpM
@@ -473,27 +473,27 @@ theorem srvRestRpM_ro (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : Lis
     ipureintro; exact Hf
 
 /-- (auth-lease S3a, the mode's table) **The replay arm opened** (`srvRest_open`'s form at an image `r`). -/
-theorem srvRestRpM_open (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+theorem srvRestRpM_open (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     srvRestRpM E γr A r ⊢ ∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A := by
   iintro H
-  ihave ⟨H, HU⟩ := (srvRestRpM_eq_at on E γr A r).1 $$ H
+  ihave ⟨H, HU⟩ := (srvRestRpM_eq_at E γr A r).1 $$ H
   ihave ⟨%f, %Hf, H1, H2, H3, H4⟩ := (srvRestAt_open E _ _).1 $$ H
   iexists f
   iframe H1 H2 H3 H4 HU
   ipureintro; exact Hf
 
 /-- `srvRest_close` at an image `r` (`srvRestRp`). -/
-theorem srvRestRpM_close (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
+theorem srvRestRpM_close (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) (r : apply.RestM) :
     (∃ f : w64 → w64, ⌜E.lg = true → leaseTTLsGeReq (appliedTableM γr A) f⌝ ∗
       E.RO (apply.restLeasesWith f (srvIds E (appliedTableM γr A).ids) r) ∗
       apply.ltHalf E (srvIds E (appliedTableM γr A).ids) ∗ srvGrantIf E ∗
       srvReqsIf E (appliedTableM γr A) ∗ srvEver E A) ⊢
       srvRestRpM E γr A r := by
   iintro ⟨%f, %Hf, H1, H2, H3, H4, HU⟩
-  iapply (srvRestRpM_eq_at on E γr A r).2
+  iapply (srvRestRpM_eq_at E γr A r).2
   iframe HU
   iapply (srvRestAt_open E _ _).2
   iexists f

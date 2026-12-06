@@ -1,7 +1,7 @@
 /-
 **`start`'s construction premise in the auth mode `on`** (the auth plan's E2z, 2026-10-26;
 `notes/decisions.md`, "E2z of the auth plan"): `isServerBuilt`'s counterpart over the mode-`on`
-rows of `srvBuiltG true` (E2w), what `start`'s mode-`on` proof will take.
+rows of `srvBuiltG` (E2w), what `start`'s mode-`on` proof will take.
 
 - `kvRunOn`: the apply thread's KV ghost state at the applied log `A`, over the mode-`on` model
   (`kvAppliedOn`, E2t), at some auth state the model reaches (the apply thread's tie of that state
@@ -199,7 +199,7 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG true s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
       isServerBuiltOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   unfold srvBuiltG srvBuildGap isServerBuiltOn srvUberRowM
   iintro ⟨⟨#Hci, ⟨%v, #Hfb⟩, #Hreqb, ⟨%vr, #Hrdb⟩, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci',
@@ -235,7 +235,7 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
   · ipureintro; exact Hbound
   ihave %Hrw := srvKVInvsM_rows true s E γr $$ Hkvi
   unfold applyBuiltNAM applyBuiltNAOn applyBuiltOn
-  rw [srvRestM_nil true E γr (Hrw rfl).2]
+  rw [srvRestM_nil E γr (Hrw rfl).2]
   icases Happ with ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, Hra, Har, Hrdat, Hao, Hal, Hkr,
     Hfs⟩
   iexists st₀, a, t, f
@@ -249,11 +249,11 @@ theorem isServerBuilt_of_gapOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Meta
 
 /-- **`start`'s construction premise in the auth mode `on`, from `NewServer.specM on`'s built
 part** (`isServerBuilt_of_gap` at `on = false`, `isServerBuilt_of_gapOn` at `on = true`). -/
-theorem isServerBuilt_of_gapM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerBuilt_of_gapM (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s)) :
-    srvBuiltG on s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ⊢
       isServerBuiltM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   rw [isServerBuiltM_true (LW := LW)]
   exact isServerBuilt_of_gapOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW

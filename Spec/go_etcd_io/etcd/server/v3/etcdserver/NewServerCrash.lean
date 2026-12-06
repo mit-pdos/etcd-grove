@@ -69,7 +69,7 @@ abbrev NewServer.specC : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   cfg.AutoCompactionRetention' = W64 0 →
-  E₀.Nx = srvApi.kvNx ρ.rd false →
+  E₀.Nx = srvApi.kvNx ρ.rd →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   γ.boot.length ≤ 2 ^ 60 →
@@ -170,7 +170,7 @@ abbrev NewServer.specC : Prop :=
           (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
             ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗
-            lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
+            lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
           srvStop.keep srv cfg E γrn γk) }}
 

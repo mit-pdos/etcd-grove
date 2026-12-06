@@ -170,7 +170,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
     -- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty, at a cluster that
     -- grants none) the image's lease bucket the records of its log's live leases
-    (hlease : imageLeasesAtM E.authOn γr d.P D A')
+    (hlease : imageLeasesAtM γr d.P D A')
     -- (the lease-expiry plan's S2–S4, Probe 4, DRAFT 2026-11-05) the applied log after an empty
     -- prefix (`applyAll`'s raft names) and the KV names' lease mode the environment's
     -- (`srvSnapRO`'s): what the granting walk's table lemmas take (`ImageLeases.lean`)

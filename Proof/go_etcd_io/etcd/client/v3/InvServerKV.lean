@@ -440,11 +440,11 @@ theorem nx_of_reached (E : apply.AEnv GF) (γr : ReadNames) (lo : w64) :
     · ipureintro; right; exact Int.lt_of_le_of_lt Hle Hlt
 
 /-- **A certified log's witness is the server's** (in the auth mode off, at `srvKVInvs`'s tie
-`E.Nx = kvNxOff`): `srvApi.kvNx γr false`, what the server's model's laws take
+`E.Nx = kvNxOff`): `srvApi.kvNx γr`, what the server's model's laws take
 (`v3rpc.etcdReached_of_nx`, `v3rpc.etcdState_of_nx`). -/
 theorem srvLogCert_kvNx (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log)
     (hNx : E.Nx = kvNxOff γr.raft γr.kv) :
-    srvLogCert E log ⊢ srvApi.kvNx γr false log := by
+    srvLogCert E log ⊢ srvApi.kvNx γr log := by
   iunfold srvLogCert
   iintro ⟨-, #Hnx, -, -⟩
   rw [hNx]

@@ -472,7 +472,7 @@ instance srvIndexInvsM_persistent (s : Loc) (E : apply.AEnv GF) :
 `kvTieM` went with the field, Stage B′). (No-mode N3 m5a, 2026-12-06) Every built server runs the auth store
 (`.on γa`), so the fields are one form; the Bool `au`, the deployment's auth setting, is recorded by
 `isServerReqM` (`⌜ρ.kv.au = au⌝`) and unused here. -/
-def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
+def srvReqFieldsAtM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
     structFieldRef EtcdServer go!"w" s ↦□ v.w ∗ waitInvM v.w ρ E ∗
@@ -495,13 +495,13 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
     kvCertInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
-instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) on s E ρ v) := by
+instance srvReqFieldsAtM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) s E ρ v) := by
   unfold srvReqFieldsAtM; infer_instance
 
 /-- The fields do not depend on the deployment's auth setting. -/
 theorem srvReqFieldsAtM_au (au au' : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
-    srvReqFieldsAtM (GF := GF) au s E ρ v = srvReqFieldsAtM au' s E ρ v := rfl
+    srvReqFieldsAtM (GF := GF) s E ρ v = srvReqFieldsAtM au' s E ρ v := rfl
 
 /-- **The header a request is stamped with names its context's principal, in the auth mode `on`**
 (persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one (the
@@ -609,7 +609,7 @@ with names its context's principal), the auth store running (`E.authMode.isOn`: 
 `false` no `AuthEnable` commits (`kvInv`), so the store stays disabled and the off arms of the specs keyed on
 it hold. -/
 def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
-  iprop((∃ v : ReqFields, srvReqFieldsAtM au s E ρ v) ∗
+  iprop((∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
     (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝)
 
 instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
@@ -632,7 +632,7 @@ theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
 
 theorem isServerReqM_split (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isServerReqM (GF := GF) au s E ρ ⊣⊢
-      (∃ v : ReqFields, srvReqFieldsAtM au s E ρ v) ∗
+      (∃ v : ReqFields, srvReqFieldsAtM s E ρ v) ∗
         (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝ := by
   unfold isServerReqM; exact .rfl
 

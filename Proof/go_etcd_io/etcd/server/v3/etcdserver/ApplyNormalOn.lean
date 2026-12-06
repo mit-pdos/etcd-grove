@@ -364,7 +364,7 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The applied logs grow with the index, in the mode** (`appliedMono_of_inv`'s). -/
-theorem appliedMono_of_invM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+theorem appliedMono_of_invM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvAppliedInvM (GF := GF) s E γr ⊢ appliedMono γr := by
   iintro #Hinv
   iunfold appliedMono
@@ -475,7 +475,7 @@ theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)
 
 /-- **No registration in the mode `on` either** (a conf change's id: `entryWaitOk`'s refutation of
 `reqWaitR`, at `reqWaitRM`: the same claim, at the mode-off result). -/
-theorem reqWaitRM_none (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
+theorem reqWaitRM_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
     (□ ∀ Ψ, reqWaitR (GF := GF) ρ E id Ψ -∗ False) ⊢ □ ∀ Ψ, reqWaitRM ρ E id Ψ -∗ False := by
   iintro #H
   imodintro
@@ -489,7 +489,7 @@ theorem reqWaitRM_none (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64
   ipureintro; exact ⟨Hp.1, rfl, Hp.2.2⟩
 
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
-theorem isServerM_waitIs (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerM_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) s γ ci TM E ρ γr ⊢ idWaitIs ρ.ids ρ.ids.key ρ.wait := by
   iintro #H
@@ -1024,7 +1024,7 @@ theorem srvApplyKVOn_coreA (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : appl
   iexact Hrd
 
 /-- `srvApplyKVM`'s part shared by both modes (`srvApplyKV_core`, `srvApplyKVOn_core`). -/
-theorem srvApplyKVM_core (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
+theorem srvApplyKVM_core (s : Loc) (E : apply.AEnv GF) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊢
       ∃ ua, srvApplyKVCore s E γw x ua ∗

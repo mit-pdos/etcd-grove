@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The image law**: the image certificate of index `j` and data `D` (in either auth mode) gives `D`'s meta keys at
 `j` with its stored term, and the stored pair committed (or `j = 0`). -/
-theorem srvImageM_meta (on : Bool) (γ : SrvRaft) (j : w64) (D : backend.Data) :
+theorem srvImageM_meta (γ : SrvRaft) (j : w64) (D : backend.Data) :
     srvImageM (GF := GF) γ j D ⊢
       ⌜metaIs D (j, metaTermOf D)⌝ ∗ (⌜j = W64 0⌝ ∨ □ srvCIPair γ.cl j (metaTermOf D)) := by
   simp only [srvImageM]
@@ -70,7 +70,7 @@ theorem srvSnapTake (sd : GoString) (γ : SrvRaft) (γd γm : GName) (c : Nat) (
   imod snapDir_take sd γd (srvImageM γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) j
       (monoNatAuthOwn γm 1 c) (monoNatAuthOwn γm 1 (uint.nat j + 1))
       $$ Hlc Hsd Hsv Hγm Hno Hup Hnc with ⟨Hnc, %Dj, Hheld, #HimgJ⟩
-  ihave ⟨%hmJ, #HprJ⟩ := srvImageM_meta γ.authOn γ j Dj $$ HimgJ
+  ihave ⟨%hmJ, #HprJ⟩ := srvImageM_meta γ j Dj $$ HimgJ
   imodintro
   iframe Hnc
   iexists Dj, iprop(monoNatAuthOwn γm 1 (uint.nat j + 1))

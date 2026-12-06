@@ -110,7 +110,7 @@ theorem snap_backendOptsOk {γL : GName}
     snapE_ciC, snapE_RO, snapE_RW]
   rw [Hu1, Hu2, Hu3, Hu4, Hu5, Hu6, Hu7, Hu8, Hu9]
   isplitr
-  · iapply snap_lg_nn E.authOn s γ ci TM E ρ γr lg $$ [$HS $Hlg]
+  · iapply snap_lg_nn s γ ci TM E ρ γr lg $$ [$HS $Hlg]
   isplitr
   · iunfold apply.isApplyKV; iexact HisM
   isplitr

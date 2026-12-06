@@ -754,13 +754,13 @@ theorem isServerBuiltC_of_gap (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
     (hC : E.authMode = C.mode) :
-    srvBuiltG C.isOn s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
+    srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         srvStop.slot s E γn Er ⊢
       isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   iintro ⟨Hb, Hg, Hsk⟩
   iapply (isServerBuiltM_C C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW hC)
   iframe Hsk
-  iapply isServerBuilt_of_gapM C.isOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
+  iapply isServerBuilt_of_gapM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
   iframe Hb Hg
 
 /-! ### The views `start` makes (the auth component's 2c) -/
@@ -904,7 +904,7 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     exact authBucketsAt_congr sa D r hr hQ
 
 /-- `kvRunM`'s parts: the KV's ghost state at the mode's and the start's indices. -/
-theorem kvRunM_split (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
+theorem kvRunM_split (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     kvRunM (GF := GF) γr ai₀ c₀ A x st =
       iprop(kvAppliedM γr.raft γr.kv A x st ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) := by

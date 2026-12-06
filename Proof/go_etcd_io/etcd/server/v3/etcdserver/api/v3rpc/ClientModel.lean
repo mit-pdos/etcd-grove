@@ -8,7 +8,7 @@ The clients (the cache, `client/v3/concurrency`, `client/v3/leasing`, the recipe
 results over `EtcdModel GF` (`cache/v3/EtcdModel.lean`): four predicates and their laws, fourteen
 axioms until V1. `etcdModelOfServer E γr on` instantiates it with the server's facts, for the server whose apply
 thread's environment is `E` (the revisions' tokens, the committed log's lower bounds `E.γs`), at
-its read names `γr` and auth mode `on` (the raft witness `srvApi.kvNx γr on`, which the store
+its read names `γr` and auth mode `on` (the raft witness `srvApi.kvNx γr`, which the store
 invariant's logs carry). Strict M1 (2026-11-05): over the server's witness, with no mvcc internal
 (mvcc's seals `idxSealed`, certificates `idxCert`/`certOk` and `storeSmall` are gone):
 
@@ -118,7 +118,7 @@ theorem kvRaftOfOn_extends (c₀ : w64) (ch : apply.Chain) (B : List EntryModel)
 /-! ## The predicates -/
 
 /-- **A log of the server's history** (strict M1, 2026-11-05: over the server's raft witness
-`srvApi.kvNx γr on`, in place of mvcc's seal `idxSealed`): a prefix of the KV model (in the auth
+`srvApi.kvNx γr`, in place of mvcc's seal `idxSealed`): a prefix of the KV model (in the auth
 mode `on`) of a committed raft log, well formed, of fewer than `2 ^ 63` revisions, small
 (`LogSmall`: at most `2 ^ 62` changes) and (2026-10-30, `notes/keylen.md`) its keys short. A
 read's log is one (its witness `E.Nx log`, `srvLog_of_nx`), and so is a certified lower bound of
@@ -126,7 +126,7 @@ the notified log (`histLb`, the watch path's, `srvLog_of_histLb`); two are in pr
 (`srvLog_two`: the committed raft logs are). Not `srvApi.srvLogA` (`histLb`'s): a read's log, a
 lower bound of the committed log, is not one of the notified log. -/
 def srvLog (γr : ReadNames) (on : Bool) (log : Log) : IProp GF :=
-  iprop(∃ L' : Log, srvApi.kvNx γr on L' ∗
+  iprop(∃ L' : Log, srvApi.kvNx γr L' ∗
     ⌜log <+: L' ∧ LogWf' log ∧ log.length < 2 ^ 63 ∧ LogSmall log ∧ mvcc.LogPutsLe etcdKeyMax log⌝)
 
 instance srvLog_persistent (on : Bool) (γr : ReadNames) (log : Log) :
@@ -148,7 +148,7 @@ def srvEtcdState (γr : ReadNames) (on : Bool) (rev : w64) (pfx : GoString) (s :
 /-- **etcd has reached `r`, on the server** (unit W-M3; strict M1: `srvApi.srvRevLbA`, raft-only):
 the KV model of a committed raft log has revision `r`. -/
 def srvReachedAt (γr : ReadNames) (on : Bool) (r : w64) : IProp GF :=
-  srvApi.srvRevLbA γr on (sint.Z r)
+  srvApi.srvRevLbA γr (sint.Z r)
 
 instance srvReachedAt_timeless (on : Bool) (γr : ReadNames) (r : w64) :
     Timeless (srvReachedAt (GF := GF) γr on r) := by
@@ -406,7 +406,7 @@ theorem srvStep_delete_present (γr : ReadNames) (on : Bool) (r0 a r1 : w64) (pf
 /-- **The server's instance of the clients' model of etcd** (see the file header): every field
 the server's fact, every law a theorem. A `def`, applied where the slice is stated. Strict M1
 (2026-11-05): at the read names `γr` and the auth mode `on` of the server's raft witness
-(`srvApi.kvNx γr on`, the store invariant's), beside the apply thread's environment `E` (the
+(`srvApi.kvNx γr`, the store invariant's), beside the apply thread's environment `E` (the
 revisions' tokens, the committed log's lower bounds). -/
 @[instance_reducible]
 def etcdModelOfServer (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) : EtcdModel GF where
@@ -461,7 +461,7 @@ revisions of the KV model of a committed raft log are reached (`etcdReached`, th
 downward-closed form). -/
 theorem etcdReached_of_nx (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log : Log) (r : w64)
     (h : sint.Z r < log.length) :
-    srvApi.kvNx γr on log ⊢ etcdReached (EM := etcdModelOfServer E γr on) r := by
+    srvApi.kvNx γr log ⊢ etcdReached (EM := etcdModelOfServer E γr on) r := by
   iintro #H
   unfold etcdReached
   iright
@@ -508,7 +508,7 @@ committed raft log (well formed, small, its keys short), restricted to `pfx`, is
 theorem etcdState_of_nx (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log : Log) (r : w64)
     (pfx : GoString) (h0 : 0 ≤ sint.Z r) (h : sint.Z r < log.length) (hw : LogWf' log)
     (hl : log.length < 2 ^ 63) (hs : LogSmall log) (hk : mvcc.LogPutsLe etcdKeyMax log) :
-    srvApi.kvNx γr on log ⊢
+    srvApi.kvNx γr log ⊢
       □ etcdState (self := etcdModelOfServer E γr on) r pfx
           (underPfx pfx (stateAt log (sint.Z r).toNat)) ∗
       ⌜EtcdStateWf pfx (underPfx pfx (stateAt log (sint.Z r).toNat))⌝ := by
@@ -527,7 +527,7 @@ theorem etcdState_of_nx (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log :
 theorem etcdState_of_nx_last (E : apply.AEnv GF) (γr : ReadNames) (on : Bool) (log : Log)
     (pfx : GoString) (h2 : 2 ≤ log.length) (h3 : log.length + 3 ≤ 2 ^ 63) (hw : LogWf' log)
     (hs : LogSmall log) (hk : mvcc.LogPutsLe etcdKeyMax log) :
-    srvApi.kvNx γr on log ⊢
+    srvApi.kvNx γr log ⊢
       □ etcdState (self := etcdModelOfServer E γr on) (W64 ((log.length : Int) - 1)) pfx
           (underPfx pfx (stateAfter log)) ∗
       ⌜EtcdStateWf pfx (underPfx pfx (stateAfter log))⌝ := by

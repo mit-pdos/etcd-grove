@@ -437,7 +437,7 @@ invariant's; the KV certificates' invariant `kvCertInvOff` kept, the server's ow
 the apply thread's `kvApplied` still carries (`kvStoreInvG` at the chain's witness `E.Nx` and
 permit `E.Cp`, boxed: its persistence is the API's `persistent.law`); the store's backend's mode
 gone, the API's backend always compacting.) (2026-11-06, the coordinator's decision: the draft's
-tie of the witness, `E.Nx = kvNx γr false`, as `kvNxOff`, which `InvRequest` now has: a reader's
+tie of the witness, `E.Nx = kvNx γr`, as `kvNxOff`, which `InvRequest` now has: a reader's
 `readWit_fire` turns the store's `E.Nx l` into a committed raft log.) (The lease-grant stage, B1,
 2026-11-02) The KV names' lease mode the
 environment's (`γr.kv.lm = E.lm`, X7 option (iii)). (Auth-lease S4 item 7b F4, last conjunct) The lessor-window

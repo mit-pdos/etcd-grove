@@ -1497,7 +1497,7 @@ theorem EtcdServer.Txn.wp_proof
           | nil =>
             ihave #Hri' := Hri $$ %rfl
             icases Hri' with ⟨-, #Hsv⟩
-            imod readServed_logRM true s E γr c g Qr log₀ $$ Hainv Hsv Hg Hc0
+            imod readServed_logRM s E γr c g Qr log₀ $$ Hainv Hsv Hg Hc0
               with ⟨%logR, #HcR, %HpR, #HrlR, #HwR, #HpF⟩
             -- (E3u) the checks' floor: the auth state at the applied log through the read index
             ihave ⟨%nA, %HnA, #HnAlb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c n hM $$ Hpub' HpF

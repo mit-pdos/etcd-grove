@@ -527,7 +527,7 @@ theorem etcd_lease_auth_served_on (addr : GoString) (ql pl s : Loc) (A : v3rpc.K
     unfold srvGrantsLeases; rw [KVNames.lg_eq, hlm]; decide
   ihave #Hcore := srvKVCoreM_of_readM true s E γr $$ Hsrd
   ihave %hNx := srvKVCoreM_Nx true E γr $$ Hcore
-  have hNx' : E.Nx = srvApi.kvNx ρ.rd E.authOn := by rw [hρ, hon]; exact hNx
+  have hNx' : E.Nx = srvApi.kvNx ρ.rd := by rw [hρ, hon]; exact hNx
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
   -- the lessor contracts with auth on, at the KV handlers' slot without its `lgMu` reader

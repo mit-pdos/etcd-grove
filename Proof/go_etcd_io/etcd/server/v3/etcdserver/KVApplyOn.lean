@@ -475,7 +475,7 @@ instance authHistTie_persistent (E : apply.AEnv GF) (γr : ReadNames) :
   unfold authHistTie; split <;> infer_instance
 
 /-- **The log `l` is the mode-`on` model, from `st₀`, of a committed raft log** (persistent; strict
-M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr true` at `st₀ = srvAuthSt0`, by `rfl`). -/
+M1, 2026-11-06: `kvNxOff`'s; `KVStoreApi.lean`'s `kvNx γr` at `st₀ = srvAuthSt0`, by `rfl`). -/
 def kvNxOn (γ : ServerRaftNames) (γk : KVNames) (l : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γ A ∗ ⌜kvModel γk A = l ∧ mvcc.LogPutsLe etcdKeyMax l⌝)
 

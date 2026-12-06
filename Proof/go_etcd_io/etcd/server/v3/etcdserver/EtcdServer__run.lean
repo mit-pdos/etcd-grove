@@ -508,7 +508,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The rest buckets at an image of the ghost log**: inside the window (Go's log a prefix
 of the backend's) the replay's image of `A₀`, past it the model of Go's log; either way its members
 have the model's ids and (B6′, 2026-12-04) peer URLs. -/
-theorem srvRestR_img (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel)
+theorem srvRestR_img (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (A : List EntryModel)
     (h : A <+: rp.A₀ ∨ rp.A₀ <+: A) :
     ∃ r0 : apply.RestM, (∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
         ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A)).mem !! k).map
@@ -518,10 +518,10 @@ theorem srvRestR_img (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : Res
   · have hp : A <+: rp.A₀ := h.resolve_right (fun h' => by have := h'.length_le; omega)
     refine ⟨restReplay γr rp A, ?_, ?_⟩
     · intro k; rw [ghostOf_in rp A hp]; exact restReplay_memPeers γr rp A k
-    · rw [srvRestRM_in on E γr rp A hl, ghostOf_in rp A hp]
+    · rw [srvRestRM_in E γr rp A hl, ghostOf_in rp A hp]
   · have hp : rp.A₀.length ≤ A.length := by omega
     refine ⟨restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ ghostOf rp A), fun _ => rfl, ?_⟩
-    rw [srvRestRM_past on E γr rp A hp, ghostOf_past rp A hp, srvRestRpM_model]
+    rw [srvRestRM_past E γr rp A hp, ghostOf_past rp A hp, srvRestRpM_model]
 
 /-- **The start chain's auth layer is the component's** (`kvInv_ch0_off`/`kvInvOn_ch0` over the
 server's view). -/
@@ -648,7 +648,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   -- (R2d'a task 4) the rest buckets at an image of the ghost log with the model's ids
   ihave %HpA := srvRLogLb_prefix C.γr.raft A rp.A₀ $$ [HlbA HlbA0]
   · rw [← hρ]; iframe HlbA HlbA0
-  obtain ⟨r0, hids, hRS⟩ := srvRestR_img K.isOn B.E C.γr rp A HpA
+  obtain ⟨r0, hids, hRS⟩ := srvRestR_img B.E C.γr rp A HpA
   ihave HRS : srvRestRpM B.E C.γr (ghostOf rp A) r0 $$ [HRS]
   · rw [← hRS]; iexact HRS
   ihave #Hsa' := Hsa
@@ -755,7 +755,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     iframe Hka
     ipureintro; exact Hkc
   ihave HRS : srvRestRM E' C.γr rp A'' $$ [HRS]
-  · rw [srvRestRM_past K.isOn E' C.γr rp A'' hpast]; iexact HRS
+  · rw [srvRestRM_past E' C.γr rp A'' hpast]; iexact HRS
   ihave HAR : srvApRes C.s C.γr (ghostOf rp A'') $$ [HAR]
   · rw [hgA]; iexact HAR
   ihave #Hcv'' : epCsAt C.ρ.raft (ghostOf rp A'') cs' $$ []
@@ -805,17 +805,17 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The rest buckets at the restart's start**: `srvRest` at the backend's log is `srvRestR` at
 Go's handed log `P` (`rp = ⟨|P|, A₀⟩`; inside the window, the replay arm at the model's image). -/
-theorem srvRestR_start (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (P A₀ : List EntryModel)
+theorem srvRestR_start (E : apply.AEnv GF) (γr : ReadNames) (P A₀ : List EntryModel)
     (hP : P <+: A₀) : srvRestM (GF := GF) E γr A₀ = srvRestRM E γr ⟨P.length, A₀⟩ P := by
   by_cases h : P.length < A₀.length
-  · rw [srvRestRM_in _ _ _ _ _ h]
+  · rw [srvRestRM_in _ _ _ _ h]
     unfold restReplay
     simp only [List.drop_length, List.foldl_nil]
     rw [srvRestRpM_model]
   · have hl := hP.length_le
     have he : P = A₀ := hP.eq_of_length (by omega)
     subst he
-    rw [srvRestRM_past _ _ _ _ _ (Nat.le_refl _)]
+    rw [srvRestRM_past _ _ _ _ (Nat.le_refl _)]
 
 /-- (restart S4) **Go's start index `|P|`**, the storage snapshot's, is `ai₀ + |P|` at `ai₀ = 0`: room
 past the backend's log `A₀` (row 6) and `P <+: A₀`. -/
@@ -858,7 +858,7 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) (TM : MetaCI → IProp GF)
   iunfold applyResR
   iexists ⟨C.γ, TM, C.E, C.b⟩, st₀, ai, at', a, t, cs, C.x₀, sa₀, g₀
   simp only [hgh]
-  rw [← srvRestR_start K.isOn _ _ P A₀ hP]
+  rw [← srvRestR_start _ _ P A₀ hP]
   isplitr
   · ipureintro; exact beSucc_refl C.γ C.E
   ihave Hcs : epConfState C.ep cs $$ [Hcsa]

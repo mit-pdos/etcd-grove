@@ -163,7 +163,7 @@ global ghost state (the log's lower bound) and pure facts, and mvcc's `mvccImage
 `mvcc.api.mvccImage_gen`. What the member's crash law (`memberGen_crash_law_holds`) gives T6's
 `snapDir_crash.law` as its `img → img'`. Both generations at the Go context `lctx` of the program's
 instances. -/
-theorem srvImageM_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF) (on : Bool)
+theorem srvImageM_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF)
     (γ : SrvRaft) (i : w64) (D : backend.Data) :
     srvImageM (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ i D ⊢
       srvImageM (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ i D := by

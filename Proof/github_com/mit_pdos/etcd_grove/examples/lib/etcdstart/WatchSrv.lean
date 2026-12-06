@@ -6,7 +6,7 @@ v3rpc's watch path (`etcd_watch_served(_chain)`, `watchStreamSpec R W`) takes `s
 the server's side `W`; client/v3's member facts tie `W`'s certified bounds and permits to the
 server's (`srvKVFacts`: `W.histLb = srvApi.histLb γr on E.γs`, `W.crevOk = srvApi.crevOk γr`), so
 `W` is `srvWOf E γr on` (`Served.lean`). `srvWOk_of_store` gives it from the server's store
-invariant (`kvStoreInvG` at the server's witness `E.Nx = kvNx γr on` and permit `E.Cp = crevOk
+invariant (`kvStoreInvG` at the server's witness `E.Nx = kvNx γr` and permit `E.Cp = crevOk
 γr`), the store's handle the watchable store at `wsl`, and the pure facts of a certified bound
 (the server's `histLb_pure`, under `receiptBound GF ≤ 2 ^ 62`): the peek (`kvPeekG`), the namespaces (`kvsN`, `wsN`,
 `mvccN` pairwise apart), `histLb`'s persistence, agreement and prefix closure (the notified log's
@@ -57,7 +57,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- See the file header. -/
 theorem srvWOk_of_store (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (E : apply.AEnv GF) (γr : ReadNames)
-    (on : Bool) (wsl : Loc) (hkv : E.kv = v3rpc.wsIface wsl) (hNx : E.Nx = srvApi.kvNx γr on)
+    (on : Bool) (wsl : Loc) (hkv : E.kv = v3rpc.wsIface wsl) (hNx : E.Nx = srvApi.kvNx γr)
     (hCp : E.Cp = srvApi.crevOk γr)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
     □ srvApi.kvStoreInvG (GF := GF) E.kv E.γ E.Nx E.Cp E.γs ⊢
@@ -74,7 +74,7 @@ theorem srvWOk_of_store (Hp : mvcc.api.persistent.law (GF := GF))
   isplitr
   · iunfold v3rpc.srvPeek
     iintro !> %Em %hEm
-    ihave Hpk := srvApi.kvPeekG (srvApi.kvNx γr on) (srvApi.crevOk γr) Hp Hr E.kv E.γ E.γs Em hEm $$ Hs
+    ihave Hpk := srvApi.kvPeekG (srvApi.kvNx γr) (srvApi.crevOk γr) Hp Hr E.kv E.γ E.γs Em hEm $$ Hs
     imod Hpk with ⟨%σ, Hσ, Hh, Hc, -, Hcl⟩
     imodintro
     iexists σ

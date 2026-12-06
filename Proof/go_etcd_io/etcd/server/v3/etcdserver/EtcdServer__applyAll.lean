@@ -555,7 +555,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 word
               ihave #Hlog'' : appliedLogAt γr ai' x'.log $$ []
               · rw [← hgai]; iexact Hlog'
-              rw [ghostOf_past rp _ hW, srvRestRM_past C.isOn E γr rp _ hW]
+              rw [ghostOf_past rp _ hW, srvRestRM_past E γr rp _ hW]
               have hciE : ciEff γ st''.k = ai' := by
                 rw [← Hst''.2] at hciL0
                 word
@@ -675,7 +675,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               have hdurableCommit : uint.Z (ciEff γ st''.k) ≤ uint.Z ct := by
                 rw [hbootLog] at hbootCt
                 omega
-              rw [hghost, srvRestRM_in C.isOn E γr rp _ hw]
+              rw [hghost, srvRestRM_in E γr rp _ hw]
               icases srvApplyKVC_coreA C s E ρ.wait x' sa' $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
               icases kvAppliedM_rev C.isOn γr rp.A₀ x' sa' $$ Hka with ⟨Hka, %hrevC⟩
               ihave HL := acRes_lend C s E ua sa' hM hrevC $$ HAr

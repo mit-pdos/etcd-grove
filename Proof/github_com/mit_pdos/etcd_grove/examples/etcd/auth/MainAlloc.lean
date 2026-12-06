@@ -88,7 +88,7 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     changesOnce_boot γk [id] γ.boot
       (by rw [hboot]; exact srvBootLogOk_of_BootLog _ _ _ Hbc.boot) hlog
   imodintro
-  iexists γ, ρ, etcdstart.env₀ γm idx rev (srvApi.kvNx ρ.rd true), Φs, γn, kvStateOf (kvModel γk (bootEntries γ.boot))
+  iexists γ, ρ, etcdstart.env₀ γm idx rev (srvApi.kvNx ρ.rd), Φs, γn, kvStateOf (kvModel γk (bootEntries γ.boot))
   iframe Hnet
   isplitr
   · ipureintro

@@ -47,7 +47,7 @@ ever had (`srvRest_close`); (auth-lease S3a §5) at the mode's table (`srvRestM_
 theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' : MetaCI → IProp GF) (ci : Loc)
     (g : GoFunc) (γB : backend.BNames) (d' : mvcc.KBReal) (γr : ReadNames)
     (al ast lp cl : Loc) (bk : GMap GoString backend.BktData) (memI : GMap w64 apply.MemberM)
-    (A' : List EntryModel) (hγB : d'.γB = γB) (f : w64 → w64) (on : Bool)
+    (A' : List EntryModel) (hγB : d'.γB = γB) (f : w64 → w64)
     -- (P6.2, 2026-11-03) the rest model's buckets the image's at the cluster's and the rest
     -- part's (until then everywhere: with auth on, the rest model does not model the admin writes)
     (hbk : ∀ n, membership.clusterBkts n ∨ restSet E.authMode n →
@@ -63,7 +63,7 @@ theorem snap_srvRest {γL : GName} (E : apply.AEnv GF) (γ' : ApplyNames) (TM' :
     srvRestM (snapE E γ' TM' ci d' g γB al ast lp cl d'.be γL) γr A' := by
   subst hγB
   iintro ⟨H0, H1, H2, H3, H4, H5, H6, HLt, #HG, #HQ, HU⟩
-  iapply srvRestM_close true
+  iapply srvRestM_close
   iexists f
   isplitr
   · ipureintro; exact hf

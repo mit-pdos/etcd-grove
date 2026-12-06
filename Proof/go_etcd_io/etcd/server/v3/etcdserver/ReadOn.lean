@@ -223,7 +223,7 @@ theorem srvAuthLb_revision (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) (n
 /-- **A successful `Range` in the auth mode `on`** (`rangeReadOk` with the deposit's committed log
 `L` at the mode's model, `kvModel`; `rangeReadOk` at `on = false`, by definition; #81 D12kv, 2026-12-05,
 ledger of that date: with the reply's runtime cells, `txn.rangeRespRt`, as `rangeReadOk`). -/
-def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+def rangeReadOkM (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
@@ -235,7 +235,7 @@ def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F 
 
 theorem rangeReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) :
-    rangeReadOkM (GF := GF) false E γr c F o resp Q = rangeReadOk E γr c F o resp Q := rfl
+    rangeReadOkM (GF := GF) E γr c F o resp Q = rangeReadOk E γr c F o resp Q := rfl
 
 /-- **A failed `Range`'s read facts** (k8s etcd3 7c-2 part 2, S3, 2026-11-06): what `rangeReadOkM`
 says of a successful read, at the error: a certified log `log` extending the floor `F`, read after
@@ -247,7 +247,7 @@ compacted one's `rangeCompactedAt`). (R8, 2026-11-08, the second `lean` merge: o
 `rangeReadOkM`: the log a lower bound of the store's (`kvLogLb`), its raft witness `E.Nx` and
 receipt, well formed; the compaction revision's permit `E.Cp crev`, the store invariant's, in place
 of `lean`'s `idxCert`/`certOk`/`crevLb`, mvcc's internals.) -/
-def rangeErrAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+def rangeErrAt (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : List EntryModel → IProp GF) (P : mvcc.Log → Int → Prop) : IProp GF :=
   iprop(∃ (log : mvcc.Log) (crev : Int), srvApi.kvLogLb E.γs log ∗ □ E.Nx log ∗
     ⧖ (mvcc.logCh log) ∗ □ E.Cp crev ∗
@@ -257,9 +257,9 @@ def rangeErrAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
     (if o.base.serializable then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L))
 
-instance rangeErrAt_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+instance rangeErrAt_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (P : mvcc.Log → Int → Prop) :
-    Persistent (rangeErrAt on E γr c F o Q P) := by
+    Persistent (rangeErrAt E γr c F o Q P) := by
   unfold rangeErrAt; infer_instance
 
 /-- **Which error a failed `Range` returns** (k8s etcd3 7c-2 part 2, S3, 2026-11-06): mvcc's
@@ -267,19 +267,19 @@ instance rangeErrAt_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
 package variable (`authErrVarIs`: `doSerialize`'s, S3a); the read index's (`readErrIs`, S3b); or
 the read's context error wrapped by `fmt.Errorf`'s `%w`, its description's prefix `rangeKeys`'
 (`mvcc.rangeKeysErr`: F1, G2-a). -/
-def rangeErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+def rangeErrOut (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) : IProp GF :=
   iprop((∃ ef : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ GoInterface.ok ef : IProp GF) ∗
-      ⌜err = GoInterface.ok ef⌝ ∗ rangeErrAt on E γr c F o Q (rangeFutureAt o)) ∨
+      ⌜err = GoInterface.ok ef⌝ ∗ rangeErrAt E γr c F o Q (rangeFutureAt o)) ∨
     (∃ ec : GoInterfaceOk,
       (globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ GoInterface.ok ec : IProp GF) ∗
-      ⌜err = GoInterface.ok ec⌝ ∗ rangeErrAt on E γr c F o Q (rangeCompactedAt o)) ∨
+      ⌜err = GoInterface.ok ec⌝ ∗ rangeErrAt E γr c F o Q (rangeCompactedAt o)) ∨
     authErrVarIs err ∨ readErrIs err ∨ mvcc.rangeKeysErr err)
 
-instance rangeErrOut_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+instance rangeErrOut_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    Persistent (rangeErrOut on E γr c F o Q err) := by
+    Persistent (rangeErrOut E γr c F o Q err) := by
   unfold rangeErrOut; infer_instance
 
 /-- **A message that is neither read error's gRPC description** (k8s etcd3 7c-2 part 2, S5): what
@@ -292,23 +292,23 @@ def rangeErrMsgOk (m : GoString) : Prop :=
 future revision's gRPC description, `Range`'s error was mvcc's `ErrFutureRev`, with the read's facts
 at it (`rangeErrAt`); with the compacted one's, mvcc's `ErrCompacted`, likewise (errdesc stage 2b,
 2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`). -/
-def rangeErrDesc (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+def rangeErrDesc (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ ∨
-      rangeErrAt on E γr c F o Q (rangeFutureAt o)) ∗
+      rangeErrAt E γr c F o Q (rangeFutureAt o)) ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∨
-      rangeErrAt on E γr c F o Q (rangeCompactedAt o)))
+      rangeErrAt E γr c F o Q (rangeCompactedAt o)))
 
-instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+instance rangeErrDesc_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
-    Persistent (rangeErrDesc on E γr c F o Q err) := by
+    Persistent (rangeErrDesc E γr c F o Q err) := by
   unfold rangeErrDesc; infer_instance
 
 /-- **A successful read-only `Txn` in the auth mode `on`** (`txnReadOk` with the deposit's committed
 log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v; #81 D12kv, 2026-12-05,
 ledger of that date: with the reply's runtime cells, `txn.txnRespRt`, as `txnReadOk`). -/
-def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+def txnReadOkM (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
@@ -322,7 +322,7 @@ def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
 
 theorem txnReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) :
-    txnReadOkM (GF := GF) false E γr c F t Q resp = txnReadOk E γr c F t Q resp := rfl
+    txnReadOkM (GF := GF) E γr c F t Q resp = txnReadOk E γr c F t Q resp := rfl
 
 end defs
 
@@ -412,11 +412,11 @@ theorem txnClassFrom_off (m : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthIn
 /-- **The auth state at an applied log through an index at least `c` is published** (persistent;
 the auth plan's E3u): what a linearizable read waiting for the read index `c` finds in the applied
 index's invariant (`appliedPubM`). -/
-def appliedPubFrom (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) : IProp GF :=
+def appliedPubFrom (E : apply.AEnv GF) (γr : ReadNames) (c : w64) : IProp GF :=
   iprop(∃ i : w64, ⌜uint.Z c ≤ uint.Z i⌝ ∗ appliedPubM E γr i)
 
-instance appliedPubFrom_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
-    Persistent (appliedPubFrom (GF := GF) on E γr c) := by
+instance appliedPubFrom_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+    Persistent (appliedPubFrom (GF := GF) E γr c) := by
   unfold appliedPubFrom; infer_instance
 
 end defs
@@ -962,7 +962,7 @@ theorem srvAuthLb_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) :
   iframe Hauf HLb
 
 /-- `readIndexOk_log` over the mode's applied index's invariant. -/
-theorem readIndexOk_logM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+theorem readIndexOk_logM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readIndexOk γr c ={⊤}=∗
       ∃ (ci₀ : w64) (L₀ : mvcc.Log), ⌜uint.Z c ≤ uint.Z ci₀⌝ ∗ appliedLogAt γr ci₀ L₀ ∗
         srvApi.kvLogLb E.γs L₀ ∗ appliedPubM E γr ci₀ := by
@@ -978,7 +978,7 @@ theorem readIndexOk_logM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   imod Hclose $$ [Hat Hauth HM Hp] with -
   · inext; iunfold srvAppliedBodyM; iexists vat, v, L, M, p; iframe Hat Hauth HM Hp HL Hc Hkl
     ipureintro; exact HMk
-  ihave ⟨-, #Hpub⟩ := (kvLogsPubM_iff on E γr M v).1 $$ Hkl
+  ihave ⟨-, #Hpub⟩ := (kvLogsPubM_iff E γr M v).1 $$ Hkl
   imodintro
   iexists v, L
   iframe HL Hc Hpub
@@ -987,14 +987,14 @@ theorem readIndexOk_logM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
   word
 
 /-- `readIndexOk_logR` over the mode's applied index's invariant. -/
-theorem readIndexOk_logRM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem readIndexOk_logRM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (log₀ : mvcc.Log) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readIndexOk γr c -∗ srvApi.kvLogLb E.γs log₀ ={⊤}=∗
       ∃ logR : mvcc.Log, srvApi.kvLogLb E.γs logR ∗ ⌜log₀ <+: logR⌝ ∗ readLogOk γr c logR ∗
-        appliedPubFrom on E γr c := by
+        appliedPubFrom E γr c := by
   iintro #Hinv #Hri #Hc0
-  imod readIndexOk_logM on s E γr c $$ Hinv Hri with ⟨%ci₀, %L₀, %Hci, #HL, #HcL, #Hpub⟩
-  ihave #HpF : appliedPubFrom on E γr c $$ []
+  imod readIndexOk_logM s E γr c $$ Hinv Hri with ⟨%ci₀, %L₀, %Hci, #HL, #HcL, #Hpub⟩
+  ihave #HpF : appliedPubFrom E γr c $$ []
   · iunfold appliedPubFrom; iexists ci₀; iframe Hpub; ipureintro; exact Hci
   ihave #Hc0' := Hc0
   ihave #HcL' := HcL
@@ -1027,7 +1027,7 @@ at an applied log through the read index (`appliedPubFrom`), a bound `m ≥ n` w
 (the larger of `n` and the index the published state is recorded at). -/
 theorem authFloor_of_pubFrom (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames) (c : w64)
     (n : Nat) (hM : E.authMode = .on γa) :
-    auth.authPubLbM (GF := GF) (.on γa) n ⊢ appliedPubFrom true E γr c -∗
+    auth.authPubLbM (GF := GF) (.on γa) n ⊢ appliedPubFrom E γr c -∗
       ∃ m : Nat, ⌜n ≤ m⌝ ∗ auth.authPubLbM (.on γa) m ∗ authFloorAt (.on γa) γr c m := by
   iintro #Hn #HpF
   iunfold appliedPubFrom at HpF
@@ -1060,21 +1060,21 @@ theorem authFloor_of_pubFrom (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     ipureintro; exact ⟨hfl, by omega⟩
 
 /-- `readServed_logR` over the mode's applied index's invariant. -/
-theorem readServed_logRM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
+theorem readServed_logRM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (g : GName) (Q : List EntryModel → IProp GF) (log₀ : mvcc.Log) :
     ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readServed γr c g -∗ savedPredOwn g DFrac.discard Q -∗
       srvApi.kvLogLb E.γs log₀ ={⊤}=∗
       ∃ logR : mvcc.Log, srvApi.kvLogLb E.γs logR ∗ ⌜log₀ <+: logR⌝ ∗ readLogOk γr c logR ∗
-        readWitAt γr Q g logR ∗ appliedPubFrom on E γr c := by
+        readWitAt γr Q g logR ∗ appliedPubFrom E γr c := by
   iintro #Hinv #Hsv #HQ #Hc0
   iunfold readServed at Hsv
   icases Hsv with ⟨%ci, %ai, %gs, %k, %Hp, #Hai, #HW⟩
   ihave #Hri : readIndexOk γr ci $$ []
   · iunfold readIndexOk; iexists ai; iframe Hai; ipureintro; exact Hp.2.1
-  imod readIndexOk_logRM on s E γr ci log₀ $$ Hinv Hri Hc0 with ⟨%logR, #HcR, %HpR, #HrlR, #HpF⟩
+  imod readIndexOk_logRM s E γr ci log₀ $$ Hinv Hri Hc0 with ⟨%logR, #HcR, %HpR, #HrlR, #HpF⟩
   iunfold appliedPubFrom at HpF
   icases HpF with ⟨%i, %hi, #Hpi⟩
-  ihave #HpF : appliedPubFrom on E γr c $$ []
+  ihave #HpF : appliedPubFrom E γr c $$ []
   · iunfold appliedPubFrom; iexists i; iframe Hpi; ipureintro; omega
   imodintro
   iexists logR
@@ -1148,7 +1148,7 @@ theorem readWit_fireOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
   ihave #Hw := Hw
   iunfold readWitAt at Hw
   icases Hw with ⟨%ci, %ci₀, %L₀, %gs, %k, %Hp, #HL, #HW, #HQ⟩
-  imod appliedLogAt_kvLogAtM true s E γr ci₀ L₀ $$ Hainv HL with #HkL
+  imod appliedLogAt_kvLogAtM s E γr ci₀ L₀ $$ Hainv HL with #HkL
   imod kv_read_logOn γr ⊤ ci₀ L₀ l Hp.2.2 $$ HkL Hc with ⟨%A, #HA, %HAp⟩
   iunfold srvReadWit at HW
   icases (lc_split (n := 5) (m := 1)).1 $$ Hlc with ⟨Hlc2, Hlc1⟩
@@ -1179,7 +1179,7 @@ theorem srvKVInvsM_kvStoreInv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 theorem srvAuthAt_of_viewsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerReqM on s E ρ ∗ isServerReadM on s E γr ⊢ srvAuthAt s E := by
   iintro ⟨#Hq, #Hr⟩
-  ihave ⟨%vq, #Hq'⟩ : ∃ v : ReqFields, srvReqFieldsAtM on s E ρ v $$ [Hq]
+  ihave ⟨%vq, #Hq'⟩ : ∃ v : ReqFields, srvReqFieldsAtM s E ρ v $$ [Hq]
   · iunfold isServerReqM at Hq; icases Hq with ⟨#H, -⟩; iexact H
   iunfold srvReqFieldsAtM at Hq'
   icases Hq' with ⟨-, -, -, -, -, -, -, -, #Hcca, -, -, #Has, #Hreq, -⟩
