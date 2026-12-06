@@ -484,6 +484,24 @@ theorem flRO_ok : OpenFlagsOk flRO.toNat := by
 theorem flCreat_ok : OpenFlagsOk flCreat.toNat := by
   simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide
 
+/-- The flags of `OpenFlagsOk` have no `O_EXCL`. -/
+theorem openFlagsOk_noExcl {fl : Nat} (h : OpenFlagsOk fl) : fl / O_EXCL % 2 = 0 := by
+  obtain ⟨h3, hm⟩ := h
+  simp only [O_CREAT, O_TRUNC, O_CLOEXEC, List.mem_cons, List.mem_nil_iff, or_false] at hm
+  simp only [O_EXCL]
+  rcases hm with hm | hm | hm | hm | hm | hm | hm | hm <;> omega
+
+/-- `IsFsStep`'s `excl` of flags of `OpenFlagsOk`: false. -/
+theorem openFlagsOk_exclF {fl : Nat} (h : OpenFlagsOk fl) : decide (fl / O_EXCL % 2 = 1) = false := by
+  simp [openFlagsOk_noExcl h]
+
+/-- The flags of `OpenExclOk`: `O_CREAT` and `O_EXCL`, no `O_TRUNC`. -/
+theorem openExclOk_bits {fl : Nat} (h : OpenExclOk fl) :
+    fl / O_CREAT % 2 = 1 ∧ fl / O_EXCL % 2 = 1 ∧ fl / O_TRUNC % 2 = 0 := by
+  obtain ⟨-, hm⟩ := h
+  simp only [O_CREAT, O_EXCL, O_TRUNC, O_CLOEXEC, List.mem_cons, List.mem_nil_iff, or_false] at hm ⊢
+  rcases hm with hm | hm <;> omega
+
 /-- The fd an open with the flags `fl` gives on the file `i`. -/
 def openFd (i : Ino) (fl : w64) : OsFd :=
   ⟨i, decide (fl.toNat % 4 ≠ O_WRONLY), decide (fl.toNat % 4 ≠ O_RDONLY), none, none⟩
