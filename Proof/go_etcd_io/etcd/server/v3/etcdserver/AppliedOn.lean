@@ -289,13 +289,10 @@ theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Boo
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
-  · cases on
-    · rw [srvKVInvsM_false] at *; iunfold srvKVInvsOff at Hkvi
-      icases Hkvi with ⟨-, -, #H, -⟩; iexact H
-    · ihave #Hkvi' : srvKVInvs E γr $$ []
-      · iapply srvKVInvsM_true; iexact Hkvi
-      iunfold srvKVInvs at Hkvi'
-      icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
+  · ihave #Hkvi' : srvKVInvs E γr $$ []
+    · iapply srvKVInvsM_true; iexact Hkvi
+    iunfold srvKVInvs at Hkvi'
+    icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
   iapply srvRaftLogInv_termPos hTP γr.raft $$ Hrl
 
 /-- **A committed entry's pair, at the server's view** (keepfix-d, row 7h): the entry closing a committed
@@ -311,22 +308,12 @@ theorem isServerM_ciPair (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM 
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hkvi⟩
   ihave #Hrl : srvRaftLogInv γr.raft $$ []
-  · cases on
-    · rw [srvKVInvsM_false] at *; iunfold srvKVInvsOff at Hkvi
-      icases Hkvi with ⟨-, -, #H, -⟩; iexact H
-    · ihave #Hkvi' : srvKVInvs E γr $$ []
-      · iapply srvKVInvsM_true; iexact Hkvi
-      iunfold srvKVInvs at Hkvi'
-      icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
+  · ihave #Hkvi' : srvKVInvs E γr $$ []
+    · iapply srvKVInvsM_true; iexact Hkvi
+    iunfold srvKVInvs at Hkvi'
+    icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
   ihave %hai := srvRaftLogInv_facts γr.raft $$ Hrl
   iapply srvRLogLb_ciPair γr.raft L m hai $$ HL
-
-/-- `isServerM_ciPair` at `isServer` (the mode `false`). -/
-theorem isServer_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
-    isServer (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
-      srvCIPair γr.raft.raft.cl m.index m.term := by
-  rw [← isServerM_false]; exact isServerM_ciPair false s γ ci TM E ρ γr L m
 
 /-- **The server's atomics in the mode `on` from `start`'s construction premise** (E3k): the
 applied index's invariant over the mode's model is allocated at the boot (`srvIndices_allocM`), so
