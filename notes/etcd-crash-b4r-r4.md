@@ -202,7 +202,60 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-05, (M1) session; branch `b4r-r4/2026-12-05`; (Q1) = (M1) decided by coordinator-E #50 7447471832;
+**START HERE (2026-12-06, crash-mode `bootstrapBackend` arm session; branch `b4r-r4/2026-12-05`; STOPPED on two design
+questions, (G1) and (G2) below, for 03 / coordinator-E; (Q2) still open with 03/b57933be).**
+- **Done: `bootstrapBackend.existNamed.law` (ledger 2026-12-06), proved.** The arm's first file step is
+  `fileutil.Exist(cfg.BackendPath())` (`bootstrap.go:256`), whose law `existHolds` takes the whole `backend.fileHolds`;
+  the crash arm holds only code's half `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)`. New spec
+  `bootstrapBackendExistNamed.spec` (`Spec/…/etcdserver/bootstrapBackendExistNamed.lean`): `{{ isPkgInit fileutil ∗ onFs
+  (nameAtFQJ p q i J) }} Exist p {{ RET #true; onFs (nameAtFQJ p q i J) }}`, proved by `bootstrapBackendExistNamed.wp_proof`
+  (`os.Stat.wp_fileAnySW` at the fraction, `fsNoErrAt_of_all`; `existHolds`' file case), linked
+  (`etc/link-lean-first-server.txt`, `=…fileutil.wp_Exist`). Nothing uses it yet.
+- **The arm's shape (worked out, not written; the generic form, as `recoverSnapshot.specAtM`):**
+  `bootstrapBackend.specRestartAtM nt Fw Ph Tk` = `specRestartAt`'s with `backend.fileHolds (backendPathOf dd) D`
+  replaced by an abstract file input `Fx` and the open's mode `md0 : BMode`, its frame `Qc0`, plus:
+  `Fx`'s `Exist` (plain: `existHolds`; crash: `existNamed`, `Fx` holding code's `nameAtFQJ`); `Fx -∗ ∀ P W Pk,
+  newFileM path nf D Qc0 P W Pk md0` (plain: `fileHolds` is `newFileM … .plain`; crash: `srvOpen0Lent`, which is
+  already `∀ P W Pk`); the fresh-names update's `kbIcM … md0` (crash: the certificate law, quantified over the
+  protocol names the proof allocates: `∀ γA π γB gx, kbIcLaw γB (bootP …) (mvccW gx) (batchLockInv (γA.withPh (futPhys
+  π γB)) (metaTMR cl … (Ir γB))) (srvICF …)`, option (A)); on the recovery branch, `∀ γB P W Pk, openOutM path γB P W Pk
+  nf Qc0 md0 -∗ |NC={⊤}=> (rsbRecPreM's mode-specific parts at γB.db)` (crash: `srvStopLent` then `srvRsbRecPreK`'s
+  inputs), and `recoverSnapshot.specAtM` in place of `specAt`; posts with `newPostKM … md0.tagOf` /
+  `(bm is).tagOf` and `openOutM … md0` / `openOutM … (bm is)` in place of `bootBackendRowsR`'s `Hpath` (`bPath`).
+  `specRestartAt` is the instance at `.plain`, `Fx := fileHolds` (so `Link` stays unchanged). The two questions
+  below decide that wand's and the post's text.
+- **(G1) STOPPED: `bootOkRK … (some _)`'s `Hpath` has no source in crash mode.** `bootOkRK`'s row `"Hpath" ∷ backend.bPath
+  d.γB.db (backendPathOf dd)` is the **whole** claim on `db` (`bPath = onFs (∃ i, boltIno γ i ∗ nameAtF path i)`,
+  `nameAtF` at fraction 1). Q4 parametrized only `Hnew` by the tag `t`. A crash-mode open leaves the rows `½` of `db`'s
+  claim (`srvOpen0Lent`'s commit closes the `.open0` row with `Hn0`, `osNames B.J {db} ½ h0`; the `.open0`/`.stopped`
+  rows keep it through the restart, the crash law `bkRowNext.law` needs it), so code can never hold the whole claim:
+  `bootOkRK … (some _)` is unprovable as written, and `bootstrap`'s crash-mode caller cannot end there. `bootOkRK` is
+  mentioned by the axiom `bootstrap.wp_proofRestart` (post, through `bootOkR := bootOkRK … none`), so a change is for
+  the coordinator. Candidate (B1): `Hpath` at the tag, `match t with | none => bPath d.γB.db path | some _ => ∃ J,
+  bPathQ d.γB.db path srvRowShare J` (or at a fraction parameter), so `bootOkR` (`t = none`) is unchanged by `rfl`;
+  then `NewServer.wp_proofR`'s use of `Hpath` (`NewServerR.lean:2089-2151`, into the server's snapshot resources; the
+  snapshot rename's `rsbRecPreM` already takes the path's claim at `c2`/`s2` since (F)) takes the fraction (not checked). Candidate (B2): the crash post carries `openOutM … md0`
+  in place of `Hpath` (a separate row family for the crash `bootOkRK`).
+- **(G2) STOPPED: the recovery branch's `bPathQ γB.db path ½ B.J` has no source after the crash-mode open.**
+  `srvRsbRecPreK` takes code's `bPathQ γd (backendPathOf dd) srvRowShare B.J` (`rsbRecPreM`'s path claim at `c2 = ½`).
+  After `OpenBackend` in crash mode code holds `openOutM … (.crash B.i0 …)` = `cmtInvKc … ∗ Qc ∗ onFs (∃ j b, nameDirF
+  path j b)` and `tagIno γB.db (some B.i0)` (the `boltIno`); `srvOpen0Lent`'s commit **drops** code's half (`icases
+  (hsplit h0).1 $$ Hn with ⟨-, Hn0⟩`) and its `Qc` is `Wt ⟨w, .open0⟩` only, and `openOutM`'s `nameDirF` forgets the
+  directory inode (`∃ j`), so `nameAtFQJ … B.J` cannot be rebuilt. Candidates: (P1) `srvOpen0Lent`'s `Qc` becomes `Wt
+  ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J)`: the commit hands code's half back, with a share of the
+  directory's `osPathS`/`osCallPerm` split off before the open (`osCallPerm_split` exists; `osPathS` at a general `DFrac`
+  needs a split lemma: `osPathS_frac` is for `own`), the rest going to `newFileM`'s `nameDirF`; a lemma statement only,
+  no spec. (P2) `openOutM`/`newOutM`'s crash case keeps the inode (`nameDirF path j b` at `newFileM`'s `j`, which then
+  becomes a parameter): `OpenBackend.spec`'s text, ledger. (P1) looks local; (G1) decides what fraction the post keeps,
+  so they are asked together.
+- **Next after the decisions:** write `specRestartAtM` (ledger first) in `Spec/…/bootstrapBackendRestartAt.lean`, the
+  proof by generalizing `wp_proofRestartAt` (`Proof/…/bootstrapBackend.lean` lines 69-1180: `hExH` → `Fx`'s `Exist`; the
+  `OpenBackend.spec_plain` call (line 196) → `hOB … md0 Qc0` with `newFileM` from `Fx` and `openPre`'s `kbIcM` from the
+  law; `Hpath` (lines 335-405, 545, 683, 805, 944) → `openOutM … md0` and, on the recovery branch, the `|NC` wand run
+  in a `wp_ncfupd` before `hRS`'s call; `hRS` → `recoverSnapshot.specAtM`), then `specRestartAt_of_M`; then a crash
+  bundle beside `RecPreK.lean` (`srvOpen0Lent`, `srvStopLent`, `srvRsbRecPreK`, `existNamed`) and `bootstrap`'s caller.
+
+**Earlier START HERE (2026-12-05, (M1) session; branch `b4r-r4/2026-12-05`; (Q1) = (M1) decided by coordinator-E #50 7447471832;
 (Q2) still open with 03/b57933be).**
 - **(M1) done (ledger "(M1): …").** `OpenSnapshotBackend.spec`, `rsbRecPreM`, `RecoverSnapshotBackend.spec` take `bm :
   Fs.Ino → BMode`: `∀ is, openPre … (bm is)` (the mode enters `openPre` only through `kbIcM`: (M1)'s reading of the one

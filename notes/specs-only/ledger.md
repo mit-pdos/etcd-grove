@@ -20599,3 +20599,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   from `m0.1 < σ.base.index'`: the two phases' rows are the same text), the post's tag `some is`.
 - **Decision.** Proposed by 94365971 (the recovery's open in crash mode is task 4's, decided as (M1) by coordinator-E
   #50 7447471832); new statement of a proved spec, nothing trusted; flagged in the report.
+
+## 2026-12-06 — `bootstrapBackend.existNamed.law`: `fileutil.Exist` of the backend path at code's fraction of its claim answers `true` (new proved spec; B4-R R4 task 4, the crash-mode `bootstrapBackend` arm's `Exist`)
+
+- **Spec.** New: `bootstrapBackend.existNamed.law`, `bootstrapBackendExistNamed.spec`
+  (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendExistNamed.lean`), proved by
+  `bootstrapBackendExistNamed.wp_proof` over the WAL Link's `fileutil.wp_Exist`. SpecPlan: none.
+- **Defect.** The restart arm's first file step is `fileutil.Exist(cfg.BackendPath())` (`bootstrap.go:256`); its law
+  `bootstrapBackend.existHolds.law` takes the whole `backend.fileHolds`. In the crash-mode arm code holds only its half
+  of the backend path's claim, `onFs (nameAtFQJ (backendPathOf dd) srvRowShare B.i0 B.J)` ((T3a); the slot's rows hold
+  the other half), so no law covers the call.
+- **Change (new text).** `∀ p q i J, {{ isPkgInit fileutil ∗ onFs (nameAtFQJ p q i J) }} Exist p {{ RET #true; onFs
+  (nameAtFQJ p q i J) }}`.
+- **Evidence.** `os.Stat.wp_fileAnySW` takes any fraction of the entry's claim and fails only off `FsNoErrAt`, which
+  `theFs`'s `FsNoErrAll` gives on the fitting path (`existHolds`' file case, at a fraction).
+- **Decision.** Proposed by 94365971; new statement of a proved spec, nothing trusted.
