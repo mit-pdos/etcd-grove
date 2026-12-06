@@ -49,17 +49,12 @@ theorem clkLt_le {a b : Clk} (h : clkLt a b) : clkLe a b := by
 theorem clkLe_trans {a b c : Clk} (h1 : clkLe a b) (h2 : clkLe b c) : clkLe a c := by
   unfold clkLe at *; omega
 
-/-- Every reading is at most the last one. -/
-theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
+/-- Every reading is at most the last one (`clk_le_last`, `Ghost.lean`, as `clkLe`). -/
+theorem clkLe_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
     (hs : L.Pairwise clkLt) (hm : τ ∈ L) : clkLe τ cur := by
-  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
-    have hne : L ≠ [] := by rintro rfl; simp at hl
-    refine ⟨L.dropLast, ?_⟩
-    rw [List.getLast?_eq_some_getLast hne] at hl
-    rw [← Option.some.inj hl]; exact (List.dropLast_concat_getLast hne).symm
-  rcases List.mem_append.1 hm with hm | hm
-  · exact clkLt_le ((List.pairwise_append.1 hs).2.2 τ hm cur (List.mem_singleton_self _))
-  · rw [List.mem_singleton.1 hm]; exact clkLe_refl _
+  rcases clk_le_last hl hs hm with h | h
+  · rw [h]; exact clkLe_refl _
+  · exact clkLt_le h
 
 /-- The whole log is durable once its commits are. -/
 theorem durPre_of_le {es : List Ev} {δ : Nat} (h : nCommits es ≤ δ) : durPre es δ = es := by
@@ -584,7 +579,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     have hDb : Db = stEnd evs := hD.symm
     subst hDb
     have hwf' := LogWf_snoc_commit hwf tok t cur hfr
-      (fun e he => clk_le_last hL.1 hL.2 (hτ e he)) hwc (hS ▸ hv)
+      (fun e he => clkLe_last hL.1 hL.2 (hτ e he)) hwc (hS ▸ hv)
     -- the log's updates
     imod monoListAuthOwn_update_app [Ev.commit tok t cur] $$ Hev with ⟨Hev, #Hevlb⟩
     imod monoListAuthOwn_update (durPre (evs ++ [Ev.commit tok t cur]) δ)
@@ -615,7 +610,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
         · iexists L; iframe HLlb; ipureintro; exact hcurL
         isplitr
         · iexists τ0; iframe Hcall
-          ipureintro; exact clk_le_last hL.1 hL.2 hτ0
+          ipureintro; exact clkLe_last hL.1 hL.2 hτ0
         iframe Hai
         iexists τ0; iframe Hcall
       · iapply BigSepL.bigSepL_snoc.2
@@ -739,7 +734,7 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
     · iframe HL Hlb0
     icases lpR_fresh tok evs $$ [Hlp Hsp] with ⟨Hlp, Hsp, %hfr⟩
     · iframe Hlp Hsp
-    have hwf' := LogWf_snoc_read hwf tok cur hfr (fun e he => clk_le_last hL.1 hL.2 (hτ e he))
+    have hwf' := LogWf_snoc_read hwf tok cur hfr (fun e he => clkLe_last hL.1 hL.2 (hτ e he))
     imod monoListAuthOwn_update_app [Ev.read tok cur] $$ Hev with ⟨Hev, #Hevlb⟩
     imod monoListAuthOwn_update (durPre (evs ++ [Ev.read tok cur]) δ)
       (durPre_prefix_mono (List.prefix_append _ _) δ) $$ Hdur with ⟨Hdur, -⟩
@@ -769,7 +764,7 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
         · iexists L; iframe HLlb; ipureintro; exact hcurL
         isplitr
         · iexists τc; iframe Hcall
-          ipureintro; exact clk_le_last hL.1 hL.2 hτc
+          ipureintro; exact clkLe_last hL.1 hL.2 hτc
         itrivial
       · iapply BigSepL.bigSepL_snoc.2
         iframe Hsp
@@ -874,7 +869,7 @@ theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
   icases lpR_fresh tok evs $$ [Hlp Hsp] with ⟨Hlp, Hsp, %hfr⟩
   · iframe Hlp Hsp
   have hwf' := LogWf_snoc_read (hwf.raise (nCommits evs) (Nat.le_refl _)) tok cur hfr
-    (fun e he => clk_le_last hL.1 hL.2 (hτ e he))
+    (fun e he => clkLe_last hL.1 hL.2 (hτ e he))
   have hdur : durPre (evs ++ [Ev.read tok cur]) (nCommits evs) = evs ++ [Ev.read tok cur] :=
     durPre_of_le (by rw [nCommits_snoc_read]; exact Nat.le_refl _)
   have hdpre : durPre evs δ <+: durPre (evs ++ [Ev.read tok cur]) (nCommits evs) := by
@@ -906,7 +901,7 @@ theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
       · iexists L; iframe HLlb; ipureintro; exact hcurL
       isplitr
       · iexists τc; iframe Hcall
-        ipureintro; exact clk_le_last hL.1 hL.2 hτc
+        ipureintro; exact clkLe_last hL.1 hL.2 hτc
       itrivial
     · iapply BigSepL.bigSepL_snoc.2
       iframe Hsp

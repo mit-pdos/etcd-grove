@@ -131,6 +131,23 @@ def clkLt (a b : Clk) : Prop := a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 < b.2)
 instance : DecidableRel clkLe := fun a b => by unfold clkLe; infer_instance
 instance : DecidableRel clkLt := fun a b => by unfold clkLt; infer_instance
 
+theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
+  unfold clkLt at *; omega
+
+/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
+theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
+    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
+  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
+    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
+    · subst h; cases hl
+    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
+      exact ⟨L0, List.concat_eq_append ..⟩
+  rw [List.mem_append, List.mem_singleton] at hτ
+  rcases hτ with hτ | hτ
+  · right
+    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
+  · left; exact hτ
+
 /-- `never` (`1<<63 - 1`), the return time of an operation whose outcome is unknown. -/
 def neverN : Nat := 2 ^ 63 - 1
 
@@ -555,23 +572,6 @@ instance isHist_persistent h ρ γr : Persistent (isHist (GF := GF) h ρ γr) :=
   unfold isHist; infer_instance
 
 /-! ### Laws: the clock's bump -/
-
-theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
-  unfold clkLt at *; omega
-
-/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
-theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
-    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
-  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
-    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
-    · subst h; cases hl
-    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
-      exact ⟨L0, List.concat_eq_append ..⟩
-  rw [List.mem_append, List.mem_singleton] at hτ
-  rcases hτ with hτ | hτ
-  · right
-    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
-  · left; exact hτ
 
 /-- **`history.now`'s bump** (`clkInv` opened with round `ρ`'s half of `γcur`): the clock moves from
 `(ρ, c)` to `(ρ, c+1)`, a reading after every earlier one. -/
