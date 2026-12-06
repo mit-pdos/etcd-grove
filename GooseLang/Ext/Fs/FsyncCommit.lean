@@ -2,15 +2,19 @@
 **A file's `fsync` commits the entry that created it** (#88 ask 2, route A): the trusted `Fsync` step
 also commits the log's entry that created the file (`OsState.commitCreated`, `Impl.lean`;
 `examples/osfs/semantics/meta_file_fsync.go`, pending the user's review), which `osCommitLb`, a
-committed prefix, cannot say. `wp_os_stepFsyncCm` lifts the `Fsync` step as `wp_os_step` does, with a
-create entry `x` of the fd's file (`osLogEnt`, read through the shared invariant): on success the
-step's post also gets `osCommitted x` (`TreeCommit.lean`). A spec of `Fsync` proved over `wp_os_step`'s
-premise gives its commit variant by proving the same premise over this lemma. Untrusted.
+committed prefix, cannot say. `wp_fsyncCommitW` wraps any proof of an `Fsync` call: with a create
+entry `x` of the fd's file (`osLogEnt`, read through the shared invariant before the step), the call's
+post also gets `osCommitted x` (`TreeCommit.lean`) at result 0, recorded after the step from the step
+itself (unfolding the weakest precondition as `wp_ext_postS`, `WpPost.lean`, does), so a spec of
+`Fsync` gives its commit variant without a copy of its proof, whatever mask its proof runs the step
+at. Untrusted.
 -/
 module
 
 public import GooseLang.Ext.Fs.TreeSharedSwitch
 public import GooseLang.Ext.Fs.TreeCommit
+public import GooseLang.Ext.Fs.WpPost
+public import GooseLang.Ext.Fs.CommitMono
 
 @[expose] public section
 
@@ -113,74 +117,134 @@ theorem treeCtx_commitO (st : OsState) (xo : Option Nat)
     iapply (treeCtx_eq _ _).2
     iframe
 
-/-- **The `Fsync` step, committing a create entry of the fd's file** (see the file header): as
-`wp_os_step` at `Fsync` on `fd` (its premise unchanged), with the fd `d` held (given to the premise)
-and, for `xo = some x`, the entry `x` that created `d.ino`; the premise's result gets, when it is 0,
-`osCommittedO xo`. -/
-theorem wp_os_stepFsyncCm (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat) (Φ : val → IProp GF)
-    (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) :
-    ⊢ osInv (L := L) -∗ osCreatedAtO (L := L) d.ino xo -∗ osFd (L := L) fd dq d -∗
-      (osFd (L := L) fd dq d -∗ ∀ st Γb Γm Γf Γt h, osWorld st Γb Γm Γf Γt h ==∗
-        ⌜∃ e' h' st', FsStepV "Fsync" (#fd) h st () e' h' st' ()⌝ ∗
-        ▷ ∀ e' h' st', ⌜FsStepV "Fsync" (#fd) h st () e' h' st' ()⌝ ==∗
-          ∃ Γb' Γm' Γf' Γt', osWorld st' Γb' Γm' Γf' Γt' h' ∗
-            WP e' @ s; E {{ r, (⌜r = #(0 : w64)⌝ -∗ osCommittedO (L := L) xo) -∗ Φ r }}) -∗
-      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E {{ Φ }} := by
-  iintro #Hinv #Hcr Hfd HF
-  iapply wp_fs_stepM "Fsync" _ Φ (by simp [val.isPanic]) hE $$ Hinv
-  iintro %st %Γb %Γm %Γf %Γt %h Hw Ht
-  -- the fd's file, from the world
-  unfold osWorld
-  icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
-  unfold osFd
-  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
-  have hfd : st.proc.fds !! fd = some d := Hwc.2.fds ▸ Hfdl
-  -- the create entry, from the shared invariant
-  imod osCreatedAtO_log st d.ino xo (osShN_sub hE') $$ Hcr Ht with ⟨%hx, Ht⟩
-  imod HF $$ [Hfd] %st %Γb %Γm %Γf %Γt %h [HAb HAm HAf HAt Htok Hcells Hσ] with ⟨%Hex, Hcont⟩
-  · iexact Hfd
-  · (try unfold osWorld); iframe; ipureintro; exact Hwc
-  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ E \ ↑osN from Std.LawfulSet.empty_subset)
-  iintro Hclose2
-  isplitr
-  · ipureintro; exact Hex
-  inext
-  iintro %e' %h' %st' %Hst
-  imod Hclose2
-  imod Hcont $$ %e' %h' %st' %Hst with ⟨%Γb', %Γm', %Γf', %Γt', Hw, Hwp⟩
-  ihave Ht := treeCtx_frame _ (treeFrame_data (o := "Fsync") (by simp [DataOp]) Hst.1) $$ Ht
-  obtain ⟨Hs, -, -⟩ := Hst
+/-- A step of `Fsync` on `fd`, from a state where `fd` is open on `d` and the entries `xo` created
+`d.ino`, ends in a value, and when it is 0 the entries are committed in the state after. -/
+theorem fsync_step_commit (fd : w64) (d : OsFd) (xo : Option Nat) {σ₁ : BcfgState} {obs e₂ σ₂ eₜ}
+    (hfd : ((HasExt.mem (E := fsExt) inferInstance).get σ₁.1.1.world).proc.fds !! fd = some d)
+    (hx : ∀ x, xo = some x → ∃ j b s,
+      ((HasExt.mem (E := fsExt) inferInstance).get σ₁.1.1.world).fs.metaLog[x]? =
+        some ⟨.create j b d.ino, s⟩)
+    (hst : PrimStep.primStep (ExternalOp fsExt.name "Fsync" (Val (#fd)), σ₁) obs (e₂, σ₂, eₜ)) :
+    ∃ r, e₂ = Val r ∧ (r = #(0 : w64) → ∀ x, xo = some x →
+      ((HasExt.mem (E := fsExt) inferInstance).get σ₂.1.1.world).fs.committed x) := by
+  obtain ⟨tf, h, g, h', g', Hst⟩ := extOp_step_invS (X := fsExt) "Fsync" (#fd) (by simp) hst
+  have Hs := (fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ Hst)).1
   simp only [IsFsStep] at Hs
   obtain ⟨fd', d', f'', hv, hfd', -, hres⟩ := Hs
   cases go.intoVal_inj hv
   simp only [FdOpen, hfd, Option.some.injEq] at hfd'; subst hfd'
-  rcases hres with ⟨hst', rfl⟩ | ⟨e, he, -, rfl, rfl⟩
-  · -- success: the entry committed
-    have hcm : ∀ x, xo = some x → st'.fs.committed x := by
-      intro x hxo
-      obtain ⟨j, b, s0, hl⟩ := hx x hxo
-      rw [hst']
-      exact Or.inr ⟨_, j, b, hl, rfl⟩
-    imod treeCtx_commitO st' xo hcm $$ Ht with ⟨Ht, HC⟩
-    imodintro
-    iexists Γb', Γm', Γf', Γt'
-    iframe Hw Ht
-    iapply wp_value_fupd'.2
-    imod wp_value_fupd'.1 $$ Hwp with Hwp
-    imodintro
-    iapply Hwp
-    iintro -
-    iexact HC
-  · -- failure: nothing to give
-    imodintro
-    iexists Γb', Γm', Γf', Γt'
-    iframe Hw Ht
-    iapply wp_value_fupd'.2
-    imod wp_value_fupd'.1 $$ Hwp with Hwp
-    imodintro
-    iapply Hwp
-    iintro %h0
-    exact absurd (go.intoVal_inj h0) he
+  rcases hres with ⟨hst', rfl⟩ | ⟨e, he, -, rfl, -⟩
+  · refine ⟨_, rfl, fun _ x hxo => ?_⟩
+    obtain ⟨j, b, s0, hl⟩ := hx x hxo
+    rw [hst']
+    exact Or.inr ⟨_, j, b, hl, rfl⟩
+  · exact ⟨_, rfl, fun h0 => absurd (go.intoVal_inj h0) he⟩
+
+/-- **A file's `fsync` commits its create entry** (see the file header), as a wrapper of any proof
+of the `Fsync` call: with the fd `d` (handed back to the proof) and, for `xo = some x`, the entry
+`x` that created `d.ino`, a proof of the call whose post gets, at result 0, `osCommittedO xo` is one
+of the call. Before the step it reads the fd and the entry (through the shared invariant, at `E`);
+after it, at result 0, it records the commit the step made (`treeCtx_commitO`). -/
+theorem wp_fsyncCommitW (fd : w64) (dq : DFrac) (d : OsFd) (xo : Option Nat) (Φ : val → IProp GF)
+    (hE' : ↑osShN ⊆ E) :
+    ⊢ osCreatedAtO (L := L) d.ino xo -∗ osFd (L := L) fd dq d -∗
+      (osFd (L := L) fd dq d -∗
+        WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E
+          {{ r, (⌜r = #(0 : w64)⌝ -∗ osCommittedO (L := L) xo) -∗ Φ r }}) -∗
+      WP (ExternalOp fsExt.name "Fsync" (Val (#fd))) @ s; E {{ Φ }} := by
+  have h' : ToVal.toVal (Val := val) (ExternalOp fsExt.name "Fsync" (Val (#fd))) = none := rfl
+  iintro #Hcr Hfd Hwp
+  iapply wp_unfold.2
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  rcases σ₁ with ⟨σ, c⟩
+  icases (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  icases (goose_stateInterp_eq σ ns (obs ++ obs') nt).1 $$ Hσ with
+    ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
+  icases HasExt.localCtx_acc (X := fsExt) _ $$ Hext with ⟨Hl, Hlclose⟩
+  -- the fd and the entry, before the step
+  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
+  unfold osCtx osCtxF
+  icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof, Hlk⟩
+  unfold osFd
+  icases gFdElem_lookup _ _ _ _ _ _ $$ HAf Hfd with %Hfdl
+  have hfd := Hwc.2.fds ▸ Hfdl
+  imod osCreatedAtO_log _ d.ino xo hE' $$ Hcr Hns with ⟨%hx, Hns⟩
+  ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
+    [Hheap Hlclose Hgs Hgext Hproph Hc Ht Hnc HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
+  · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2
+    iframe Hc Ht Hnc
+    iapply (goose_stateInterp_eq σ ns (obs ++ obs') nt).2
+    iframe Hheap Hgs Hgext Hproph
+    isplitl [Hlclose HAb HAm HAf HAt Htok Hv Hns Hof Hlk]
+    · iapply Hlclose
+      iapply (os_local_ctx_eq _).mpr
+      isplitr
+      · ipureintro; exact HenvL
+      unfold osCtx osCtxF
+      iframe Hns Hof Hlk
+      iexists Γb, Γm, Γf, Γt
+      iframe
+      ipureintro; exact Hwc
+    ipureintro; exact Hlctx
+  ihave Hwp := Hwp $$ Hfd
+  ihave Hwp := wp_unfold.1 $$ Hwp
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  imod Hwp $$ %(σ, c) %ns %obs %obs' %nt Hσ with ⟨%Hred, H⟩
+  imodintro
+  isplitr
+  · ipureintro; exact Hred
+  iintro %e₂ %σ₂ %eₜ %Hstep Hcred
+  obtain ⟨r, rfl, hr⟩ := fsync_step_commit fd d xo hfd hx Hstep
+  ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
+  iapply step_fupdN_wand $$ H
+  iintro H
+  imod H with ⟨Hσ, Hwp, Hefs⟩
+  -- after the step: record the commit
+  rcases σ₂ with ⟨σ2, c2⟩
+  icases (goose_bstateInterp_eq σ2 c2 _ _ _).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  icases (goose_stateInterp_eq σ2 _ _ _).1 $$ Hσ with
+    ⟨Hheap, Hext, Hgs, %Hlctx2, Hgext, Hproph⟩
+  icases HasExt.localCtx_acc (X := fsExt) _ $$ Hext with ⟨Hl, Hlclose⟩
+  icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL2, Hl⟩
+  unfold osCtx
+  icases Hl with ⟨HF, Hns, Hof, Hlk⟩
+  ihave HC : |==> (treeCtx (gooseOsGS (L := L)) _ ∗ (⌜r = #(0 : w64)⌝ -∗ osCommittedO (L := L) xo)) $$ [Hns]
+  · by_cases hr0 : r = #(0 : w64)
+    · imod treeCtx_commitO _ xo (hr hr0) $$ Hns with ⟨Hns, HC⟩
+      imodintro
+      iframe Hns
+      iintro -
+      iexact HC
+    · imodintro
+      iframe Hns
+      iintro %h0
+      exact absurd h0 hr0
+  imod HC with ⟨Hns, HC⟩
+  imodintro
+  iframe Hefs
+  isplitl [Hheap Hlclose Hgs Hgext Hproph Hc Ht Hnc HF Hns Hof Hlk]
+  · iapply (goose_bstateInterp_eq σ2 c2 _ _ _).2
+    iframe Hc Ht Hnc
+    iapply (goose_stateInterp_eq σ2 _ _ _).2
+    iframe Hheap Hgs Hgext Hproph
+    isplitl [Hlclose HF Hns Hof Hlk]
+    · iapply Hlclose
+      iapply (os_local_ctx_eq _).mpr
+      isplitr
+      · ipureintro; exact HenvL2
+      unfold osCtx
+      iframe
+    ipureintro; exact Hlctx2
+  iapply wp_value_fupd'.2
+  imod wp_value_fupd'.1 $$ Hwp with Hwp
+  imodintro
+  iapply Hwp
+  iexact HC
 
 end specs
 
