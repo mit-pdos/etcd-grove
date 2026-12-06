@@ -130,6 +130,37 @@ theorem u64_dec_facts {bs rest1 : List w8} {n : w64} {ok ok1 : Bool}
   · obtain ⟨_, rfl, rfl⟩ := Hn
     exact ⟨List.suffix_refl _, (fun h => by cases h), (fun h => absurd h (by assumption))⟩
 
+/-- What a decoder of `enc` gives (`dec.str.spec`'s form): the rest a suffix, the flag never set, and on
+an encoding the value, the rest and the flag back. -/
+def DecStep {α : Type} (enc : α → List w8) (bs : List w8) (ok : Bool) (x : α) (rest' : List w8)
+    (ok' : Bool) : Prop :=
+  rest' <:+ bs ∧ (ok' = true → ok = true) ∧
+    ∀ (y : α) (rest : List w8), bs = enc y ++ rest → x = y ∧ rest' = rest ∧ ok' = ok
+
+theorem byte1_step {bs rest' : List w8} {ok ok' : Bool} {x : w8}
+    (H : match bs with
+      | b :: t => x = b ∧ rest' = t ∧ ok' = ok
+      | [] => x = W8 0 ∧ rest' = [] ∧ ok' = false) : DecStep encByte bs ok x rest' ok' := by
+  rcases bs with _ | ⟨b, t⟩
+  · obtain ⟨rfl, rfl, rfl⟩ := H
+    exact ⟨List.suffix_refl _, (fun h => by cases h), fun y rest h => by simp [encByte] at h⟩
+  · obtain ⟨rfl, rfl, rfl⟩ := H
+    refine ⟨List.suffix_cons _ _, id, fun y rest h => ?_⟩
+    simp only [encByte, List.singleton_append, List.cons.injEq] at h
+    exact ⟨h.1, h.2, rfl⟩
+
+theorem u64_step {bs rest1 : List w8} {n : w64} {ok ok1 : Bool}
+    (Hn : if 8 ≤ bs.length then n = leToU64 (bs.take 8) ∧ rest1 = bs.drop 8 ∧ ok1 = ok
+      else n = W64 0 ∧ rest1 = bs ∧ ok1 = false) : DecStep encU64 bs ok n rest1 ok1 := by
+  obtain ⟨hs, ho, h8⟩ := u64_dec_facts Hn
+  refine ⟨hs, ho, fun y rest h => ?_⟩
+  have hl : (u64Le y).length = 8 := by simp [u64Le_length]
+  have hb : 8 ≤ bs.length := by rw [h]; simp only [encU64, List.length_append, hl]; omega
+  obtain ⟨h1, h2, h3⟩ := h8 hb
+  refine ⟨?_, ?_, h3⟩
+  · rw [h1, h, encU64, List.take_left' hl, u64Le_to_word]
+  · rw [h2, h, encU64, List.drop_left' hl]
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial
