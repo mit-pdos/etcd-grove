@@ -1,6 +1,33 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-9, 2026-12-06: step 2 WRITTEN, build RED at its first file; task 0 OK)
+## START HERE (WHR-10, 2026-12-06: merge of `lean` + ledger + step 3's first brick, full build GREEN)
+
+- **Done.** `13609ff3b3` merges `lean` (103 commits, no conflicts; `status-history.md` 20967 lines = lean's; lean's new
+  files name the old `etcdFsSem`/`etcdNetExtsSemantics` only in comments). `6f8b17d981`: the step-3 ledger entry
+  (`notes/specs-only/ledger.md`, last entry). `98f04d54bf` (step 3, first brick): `TailWriterWNE.lean`'s
+  `wp_tailPWriteFinishWNE` takes `hoffM : fl.off < maxBytes ∨ Nonempty (FsStepSat (NoFileMax Sio))` (at or past
+  `maxBytes`: `wp_ext_postS` with `Ψ := False`, `e0 := stallLoop`, the peek as accessor, the reducibility from
+  `wp_tailPWriteFinishW`); `wp_tailWriteWNE`'s `hmaxb` the same disjunction; `tailOkWNE` takes a first argument `M`
+  (`tailOkW ∧ (o0 + |ys| ≤ maxBytes ∨ M)`) and `wal.tailWriterWNE`'s guard is `tailOkWNE (Nonempty (FsStepSat
+  (NoFileMax Sio)))`; its callers (`encodeTailNoErr`, `syncNoErr`, `cut`, `tailWriterWE`) pass `Or.inl` of their
+  bound, so **no Spec text changed yet**.
+- **Full build GREEN** after all three (74553 jobs, `/shared/tmp/whr10-merge-build.log`); `tier-check --check` ok
+  (191), `bounds-check --check` ok (380). `tcb-report --check` not rerun.
+- **Open question for etcd-grove-03 (before the Spec texts change):** dropping the room needs the instance
+  `[FsStepSat (NoFileMax Sio)]` on the WAL writers' specs (`encode.specTailNoErr`, `saveEntry`/`encodeState`/
+  `saveState.specNoErr`, `sync.specNoErr`/`specCut`, `cut.spec`, `Save`/`SaveSnapshot`/`Close` through `walHdl`) and a
+  field `satM : FsStepSat (NoFileMax Sio)` in `WalA` (`storage/WalRecs.lean`), discharged in `etcdWalArea`
+  (`lib/etcdstart/WalAreas.lean`) by `fsStepSat_and_right etcdSQ (NoFileMax allIo)` at `etcdFsSemStall`. That is an
+  added (typeclass) premise, the form the 12-05 `NoFileMax` decision takes; the brief forbids added premises, so it
+  waits for a ruling. Alternative without an instance on the specs: each room premise becomes `walCov Sio →
+  Nonempty (FsStepSat (NoFileMax Sio)) ∨ room` (weaker, but clumsy).
+- **Next, once ruled:** the specs' `hroom`s go (the bricks above take the instance's disjunct); one thing to watch is
+  that `encodeTailNoErr`'s `< 2 ^ 62` (`tailOkW`) was derived from `hroom`: it needs another source (`sz ≤
+  0xffffffff000`, `hrs`, the encoder's pending bound). Then `CalleeCov`, `Save`, `SaveSnapshot`, `syncCut`, and
+  `walHdl := walOpenWFI` (`HandleShared.lean`; `HandleRoom.lean` retires), then step 4 (the law through
+  `walOpenWS_alloc`, see WHR-9's task-0 notes below).
+
+### Earlier START HERE (WHR-9, 2026-12-06: step 2 WRITTEN, build RED at its first file; task 0 OK)
 
 - **Task 0 (`bootstrap.walHandleStepK.law`, `b4r-r18` `6a42801f7f`, `CrashCoreLaws.lean:46`): OK for `walOpenWS_alloc`.**
   Mask: any `E`, no later; `walOpenWS_alloc` allocates its invariant at any `E` (its `inext` is the allocation's own).
