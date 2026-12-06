@@ -25,6 +25,7 @@ premise), an unknown one as `TStep.errW`/`errR` (`isWriteK` is `isWriteL` on `Ge
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.StoreAns
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.BytesInj
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxnFam
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Pend
 
@@ -146,6 +147,11 @@ theorem outOwn_errOut : ⊢ outOwn (GF := GF) errOut errM := by
     · iapply (ownSlice_nil (V := TRes) DFrac.discard)
     · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
   · iapply (ownSlice_nil (V := KV) DFrac.discard)
+
+/-- **`remote.Run.spec`'s `hinj`**: an output is told by its bytes (`outputBytes_inj`). -/
+theorem kvR_hinj (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) (o o' : VOut)
+    (h : (kvR G sys Eop).encOut o = (kvR G sys Eop).encOut o') : o = o' :=
+  Subtype.ext (outputBytes_inj h o.2.2)
 
 include sem package_sem in
 /-- **porcupine's model is the store's, at good configurations** (`remote.PendDec`, over
