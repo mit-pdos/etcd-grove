@@ -52,7 +52,6 @@ theorem Vals.wp_proof (wp_valName : valName.spec (GF := GF) (hG := hG)) :
   · simp only [hc, _root_.decide_true, ↓reduceIte]
     wp_auto
     wp_apply wp_valName
-    · iexact Hpk
     wp_apply wp_slice_literal (l := [valNameL (uint.nat i)])
     isplitr
     · ipureintro; rfl
