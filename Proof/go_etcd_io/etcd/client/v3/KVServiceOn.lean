@@ -923,18 +923,6 @@ theorem etcdPutSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   · unfold GrpcSpec.md; iframe H; iexact HΨe
   imodintro; iframe H; ipureintro; exact Hw
 
-/-- `etcdDeleteSpecM_false` within the workload (#81 7457510385). -/
-theorem etcdDeleteSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
-    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64) :
-    ∀ md o Φ Ψe, GrpcSpec.md (etcdDeleteSpecWl (GF := GF) E ρ.rd wl cid mid) md o Φ Ψe ⊢
-      |==> etcdDeleteSpecMWl false T E ρ wl cid mid md o Φ Ψe := by
-  intro md o Φ Ψe
-  unfold GrpcSpec.md etcdDeleteSpecWl etcdDeleteSpecMWl
-  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
-  imod (etcdDeleteSpecM_false T E ρ cid mid md o Φ Ψe) $$ [H] with H
-  · unfold GrpcSpec.md; iframe H; iexact HΨe
-  imodintro; iframe H; ipureintro; exact Hw
-
 theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
     ∀ md t Φ Ψe, GrpcSpec.md (etcdTxnSpec (GF := GF) E ρ.rd γr cid mid) md t Φ Ψe ⊢

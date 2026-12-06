@@ -52,7 +52,7 @@ One entry per defect, newest first, in this format:
       (as `put_end_to_end`); `deleteRange_end_to_endM`: `… ∗ kvWlIsM E.authOn ρ.kv wl` → `… ∗ ⌜kvReqInWO wl
       (.deleteRange o)⌝` (as `put_end_to_endM`).
     - client: new `etcdDeleteSpecWl`, `etcdDeleteSpecVW`, `etcdDeleteSpecMWl` (each `⌜KVOp.inWO wl (.deleteRange o)⌝ ∗`
-      the unrestricted spec, as `etcdPutSpecWl`/`VW`/`MWl`) with their `_none` laws, `etcdDeleteSpecMWl_false`,
+      the unrestricted spec, as `etcdPutSpecWl`/`VW`/`MWl`) with their `_none` laws,
       `delPre_VW`. `kvRegsAtW`'s and `kvRegsVW`'s `DeleteRange` registration: `etcdDeleteSpec …`/`etcdDeleteSpecV γ` →
       `etcdDeleteSpecWl … wl …`/`etcdDeleteSpecVW γ wl`; `etcdKVMethodsM`'s DeleteRange entry `etcdDeleteSpecM on …` →
       `etcdDeleteSpecMWl on … wl …`.
