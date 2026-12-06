@@ -1239,7 +1239,7 @@ theorem kvShare_open (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) :
 
 
 /-- **Two KV names the KV invariant cannot tell apart** (R2d-1, Q8 (a), 2026-11-06): they agree on
-every field `kvInvOff` reads (the state's variable `st`, the start values `c0`, `ch0`, `log0`, the
+every field the merged `kvInv` reads (the state's variable `st`, the start values `c0`, `ch0`, `log0`, the
 claims' map `ids.issued` and its wait names `ids.wn`, the cluster's compaction mode `cmp`, its
 requested log `rlog`, retention `cret` and lease mode `lm`, the grant prefixes `gps`; lease-mono3
 step 2: until then the one prefix `kvPfx`), and may differ on a member's own (`cok`, `hi`, `hist`,
@@ -3566,7 +3566,7 @@ theorem authErrVarIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterfac
   ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pa
   icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
-  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 (authErrVarNames_sub Hg.1)
   ihave #Cg := EtcdGrove.errVarCells_mem hmem $$ HAC
   iapply errVarCell_val_ne _ _ _ _ (fun h => go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
     (by decide) _ hmem h) _ kn $$ Cg CK Hge Hkn

@@ -41,7 +41,7 @@ of `D` (`rbData P D`, `P` tracking the three membership buckets, with the bucket
 of the rest model's members. What `Finalize`'s restart arm takes (`bootstrappedCluster.Finalize.spec`, `haveWAL`).
 
 Why Go meets it (as `membership.clusterImageOk_restModel`'s argument, at the restart's freshly built cluster): the
-buckets are the rest model's (`imageRestAt`'s `bkRestAtL` on the membership buckets), which decode to the rest
+buckets are the rest model's (`imageRestAt`'s `bkRestAtNAL … ∧ authBucketsAt srvAuthSt0` on the membership buckets), which decode to the rest
 model's members (each written under its own id by the apply thread, none removed in a static cluster), the local
 member `id` is among them (the boot log's ids, `id ∈ ps`), and the version the log's cluster requests leave is one
 `MustDetectDowngrade` accepts (`clusterVerLogOk`); none of this depends on `c` beyond its local id, which

@@ -81,11 +81,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`isServer`'s fields but `w`** (persistent): `srvFieldsAt` without `s.w` (which `start` sets). -/
 def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (v : SrvFields) : IProp GF :=
+    (E : apply.AEnv GF) (au : Bool) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
       hookSpec γ ci cl TM v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
+      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg au v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
       srvQuotaAddr s ↦□ v.quota ∗
@@ -95,8 +95,8 @@ def srvFieldsBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : M
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
 
 instance srvFieldsBuilt_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (v : SrvFields) :
-    Persistent (srvFieldsBuilt s γ ci cl TM E v) := by
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (au : Bool) (v : SrvFields) :
+    Persistent (srvFieldsBuilt s γ ci cl TM E au v) := by
   unfold srvFieldsBuilt; infer_instance
 
 /-- **`isServerReq`'s fields but `w` and `done`** (persistent; `srvReqFieldsAt` without them and
@@ -280,7 +280,7 @@ def isServerBuilt (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp 
     IProp GF :=
   iprop(-- the server's views but the fields `start` sets
     "#Hci" ∷ isServerCI s γ ci γr.raft.raft.cl ∗
-    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E v) ∗
+    "#Hfb" ∷ (∃ v : SrvFields, srvFieldsBuilt s γ ci γr.raft.raft.cl TM E γr.kv.au v) ∗
     "#Hreqb" ∷ (∃ v : ReqFields, srvReqBuilt s E ρ v) ∗
     "#Hrdb" ∷ (∃ v : ReadFields, srvReadBuilt s E v) ∗
     "#Hrunb" ∷ (∃ v : RunFields, srvRunBuilt s v) ∗

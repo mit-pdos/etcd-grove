@@ -290,24 +290,6 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   rw [← hpi]
   iexact Hpis
 
-/-- **The mode-`on` KV invariant reads only the cluster's KV names** (`kvInv_congr`'s). -/
-theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
-    (h : γk.st = γk'.st ∧ γk.c0 = γk'.c0 ∧ γk.ch0 = γk'.ch0 ∧ γk.log0 = γk'.log0 ∧
-      γk.ids.issued = γk'.ids.issued ∧ γk.ids.wn = γk'.ids.wn ∧ γk.hist = γk'.hist ∧
-      -- (auth-lease S3a) the lease mode, the grant prefixes and their condition (`kvGrantIds`)
-      γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ (kvPfxOk γk ↔ kvPfxOk γk') ∧
-      -- (N3 m3b) the retention (`cmpLogOk`)
-      γk.cret = γk'.cret ∧
-      -- (N3 3a-ii) the requested log (`kvInv`'s tie)
-      γk.rlog = γk'.rlog ∧
-      -- (no-mode N3 m5a) the auth setting and the workload pin
-      γk.au = γk'.au ∧ γk.wlg = γk'.wlg) :
-    kvInv (GF := GF) γs γk = kvInv γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14, h15, h16⟩ := h
-  unfold kvInv cmpLogOk cmpEntryOk kvWork kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
-    idWaitIs kvFold admStates kvLogSmall kvWlIs kvShareInv KVNames.lg
-  simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14, h15, h16]
-
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
 invariant at its names, as `NewServer.specM true`'s `kvInv`. -/
 theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
@@ -327,7 +309,9 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
           ρ.rd.kv.lm = γk.lm ∧
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
-          kvCongr ρ.rd.kv γk⌝ ∗
+          kvCongr ρ.rd.kv γk ∧
+          -- (no-mode N3 m5a) the deployment's auth setting the cluster's
+          ρ.rd.kv.au = γk.au⌝ ∗
         kvInv ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids := by
   iintro #Hkv Hp Hwt
@@ -348,7 +332,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
   · ipureintro
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩⟩
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩, rfl⟩
   isplitr
   · dsimp only
     rw [kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,

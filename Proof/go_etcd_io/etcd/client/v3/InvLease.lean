@@ -143,7 +143,8 @@ def pbLeaseGrantRequest : ProtoMsg GF where
   send inp m := iprop(∃ req : etcdserverpb.LeaseGrantRequest, inp ↦ req ∗
     ⌜m = (req.TTL', req.ID') ∧ req.unknownFields' = slice.nil⌝)
   wireLen _ := wireSlack
-  recv r m := iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ m.1)
+  recv r m := iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ m.1 ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseGrantRequest r u)
   recv_persistent _ _ := inferInstance
   recvOwn r m := iprop(structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ m.2)
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseGrantRequest))
@@ -191,7 +192,8 @@ def pbLeaseRevokeRequest : ProtoMsg GF where
   send inp m := iprop(∃ req : etcdserverpb.LeaseRevokeRequest, inp ↦ req ∗
     ⌜m = req.ID' ∧ req.unknownFields' = slice.nil⌝)
   wireLen _ := wireSlack
-  recv r m := iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ m)
+  recv r m := iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ m ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseRevokeRequest r u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseRevokeRequest))
   own l := iprop(∃ v : etcdserverpb.LeaseRevokeRequest, l ↦ v)

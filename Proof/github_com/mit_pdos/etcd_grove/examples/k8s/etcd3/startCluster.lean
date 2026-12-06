@@ -211,7 +211,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       "Hobs" ∷ ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
       "#Hregs" ∷ ([∗list] sv ∈ svs, client.kvRegsAt sv) ∗
       "#Hws" ∷ ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-        isServerRead w.1 sv.E sv.γr) ∗
+        isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ∗
       "%Hj" ∷ ⌜uint.nat j ≤ k ∧ bs.length = uint.nat j ∧ svs.map client.SrvAt.addr = bridges (uint.nat j) ∧
         (∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr) ∧
         (∀ sv ∈ svs, v3rpc.memberOf g0.ρ.rd.raft g0.ρ.rd.kv sv.γr)⌝ : IProp GF)
@@ -263,13 +263,14 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
     obtain ⟨⟨r, hr⟩, -, -, -, -, hstj, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
-    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+    icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+    obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+    have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
     -- (FIT (A) step 2) the member's workload pin, the cluster's (`memberGOk`'s name)
     ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
     · rw [kvWlIs_congr (hgok xj.2 (List.mem_of_getElem? hgj)).2.2.2.2.2.2]; iexact Hpin
-    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
+    ihave #HpinM := kvWlIsM_none xj.2.ρ.rd.kv.au xj.2.ρ.rd.kv $$ Hpinj
     -- `srvs[i]`, `ms[i].Client`
     have Hbs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z ssl.len := by
       obtain ⟨h1, h2⟩ := Hssl
@@ -294,9 +295,6 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     -- `Serve(srvs[i], ms[i].Client)`: etcd's KV calls registered at the client address, the address
     -- refusal-free
     haveI := Hms
-    ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off sj E { xj.2.ρ with wait := γw }
-      xj.2.ρ.rd $$ []
-    · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
@@ -306,16 +304,15 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
-      rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
       ihave ⟨Hg, %Hnr⟩ := etcdstart.grpcUp_noRefusal sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd none gs'
-        lis xj.1.Client' cid mid R HEo $$ [Hg]
+        lis xj.1.Client' cid mid R Hau $$ [Hg]
       · iframe; iframe #
       imod (etcdstart.kvWatch_served_tbl0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
         xj.1.Client' cid mid R Hrb48 Hrf rfl HLv Hms
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega)) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
       · iframe; iframe #
       imodintro
       iframe Htk
@@ -401,7 +398,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       iframe #
     iclear Hregs
     ihave #Hws' : [∗list] sv; w ∈ svs ++ [⟨bridgeAt j, E, xj.2.ρ.rd, cid, mid⟩]; ws ++ [(sj, R)],
-        etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerRead w.1 sv.E sv.γr $$ []
+        etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerReadM sv.γr.kv.au w.1 sv.E sv.γr $$ []
     · iapply BigSepL2.bigSepL2_snoc.2
       iframe #
     iclear Hws

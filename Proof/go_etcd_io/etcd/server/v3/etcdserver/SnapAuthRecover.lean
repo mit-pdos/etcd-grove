@@ -549,7 +549,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   iunfold auth.authOwnFu at Hfu
   icases Hfu with ⟨Hown, Hfu⟩
   iunfold authInstallPre at Hins
-  icases Hins with ⟨#Hlife, -, #Hsteps, -⟩
+  icases Hins with ⟨#Hlife, -, #Hsteps, -, #Hcinv⟩
   iunfold auth.authWHeld at HTh
   icases HTh with ⟨HT, Hbk0⟩
   -- the tie's half: the history a prefix of the image's, the cap at it
@@ -661,7 +661,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · iunfold authStepsAny at Hsteps
     iapply Hsteps
   isplitr
-  · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend
+  · iunfold authInstallPre; iframe Hlife' HwH Hsteps HLend Hcinv
   iunfold auth.authRd; iframe Hrd1 Hrd2 Hrd3 HR
 
 end glue

@@ -225,20 +225,21 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-        ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0 ∧
-      cfg.MaxTxnOps' = W64 128⌝ ∗
-        isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvServeFacts s E cfg ∗
+        ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+          cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
+          cfg.MaxTxnOps' = W64 128⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+        srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
         kvServeStocks s E ρ.rd ∗
         srvPeerCtl γn s id ∗ srvLeaseRd s E m := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf, Hbemu,
     Hctl, #HLR, -⟩
   iexists E, cfg, γw
   isplitr; · ipureintro; exact HEc
-  iframe Hreq Hrd Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
+  iframe Hreq Hrd Hlb Hsf Hgo Hlg3 Hbemu Hwb Hctl HLR
   unfold kvServeStocks
   iframe Hstk Hrun
 

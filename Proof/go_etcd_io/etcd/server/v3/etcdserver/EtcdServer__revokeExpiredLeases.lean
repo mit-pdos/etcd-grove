@@ -77,7 +77,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave #Hcred := srvRevokeCtx_cred s E ρ γr γg $$ Hrvk
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
-  iunfold srvFieldsAt at Hf
+  iunfold srvFieldsAtM at Hf
   icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
@@ -226,6 +226,8 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
           iStructNamed Hr
           ipersist ID
+          ipersist unknownFields
+          ihave #Huf := EtcdPb.pbUfRo_of_nil _ _ $$ unknownFields
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
           ihave #HtokC : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
@@ -243,7 +245,10 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             isplitr
             · iunfold leaseRevokeReqRO
               iframe ID
-              ipureintro; exact Hrnn
+              isplitr
+              · ipureintro; exact Hrnn
+              iexists []
+              iexact Huf
             iapply leaseRevokePermitM_false
           (try wp_auto)
           ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]

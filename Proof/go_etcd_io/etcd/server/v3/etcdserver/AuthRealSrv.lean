@@ -140,7 +140,7 @@ theorem real_snap
     iapply Hwh $$ %abl %lg %W %Pk %f Habl Hb Hpl %Hf
   iframe Hwh
   isplitr
-  · iapply real_bkLend γ d s0 q0 $$ Hinv
+  · iapply real_bkLend γ d s0 q0 $$ [$Hinv $Hvi]
   iapply real_life γ d s0 q0 hq $$ [$Hinv $Hvi]
 
 /-- **`authSchemaSrv` holds** of the realization. -/
@@ -241,7 +241,7 @@ theorem real_srv
   isplitr
   · iapply real_wAtHook hLk hUn hPU hDU hPR hDR hSE hSR hGU hGR hEn hRev hGA hBTs hFCs hGUb hGRb hGAb hGARs hBT hFC hRT hRL hRU hURr hFEr hLI hUL hCm hUP hDel hUR hFE hID hName hSafe hRB γ d s0 q0 hT $$ [$Hp1 $Hp2 $Hinv]
   isplitr
-  · iapply real_bkLend γ d s0 q0 $$ Hinv
+  · iapply real_bkLend γ d s0 q0 $$ [$Hinv $Hvi]
   isplitr
   · iintro !>
     iapply real_createAuthBuckets hCABs hBT hLO hCB hUL hID hName hSafe hRB γ d s0 q0 W Pk hT abl lg

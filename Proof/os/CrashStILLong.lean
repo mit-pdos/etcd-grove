@@ -149,16 +149,25 @@ theorem wp_osFtruncateFinish_LBig (t : Nat) (p : Ino) (sz n : Nat) (N : Namespac
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) {{ Φ }} := by
   iintro #Hos #Hinv Hv HΦ
   have hmin : min m.size sz = m.size := Nat.min_eq_left hgrow
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply wp_osFtruncateFinishBig t p sz m [] n hbig hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   icases (show invResS (L := L) (some (p, ⟨m, bs, 0, 0, .trunc t sz n⟩)) ⊢
     rsTok (L := L) true t p sz m [] n ∗ invBytes (L := L) p ⟨m, bs, 0, 0, .trunc t sz n⟩ from .rfl)
     $$ Hr with ⟨Ht, Hb2⟩
+  imodintro
+  iframe Hnc Ht
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, 0, 0, .trunc t sz n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · iapply (show rsTok (L := L) true t p sz m [] n ∗ invBytes (L := L) p ⟨m, bs, 0, 0, .trunc t sz n⟩ ⊢
+        invResS (L := L) (some (p, ⟨m, bs, 0, 0, .trunc t sz n⟩)) from .rfl)
+      iframe
+    imodintro; itrivial
   icases (invBytes_whole p ⟨m, bs, 0, 0, .trunc t sz n⟩ (taken_trunc _ t sz n rfl)
     (Nat.le_refl _)).1 $$ Hb2 with Hb2
-  imodintro
-  iapply wp_osFtruncateFinishBig t p sz m [] n hbig hN $$ Hos Ht
   iintro %e %he Hres
   unfold rsUndone
   icases Hres with ⟨Hm, -, Hc⟩
@@ -411,7 +420,7 @@ theorem os.File.WriteAt.wp_proof_crashILLongR : os.File.WriteAt.specCrashILLongR
   have hsln : sl.len = W64 data.length := by
     apply BitVec.eq_of_toInt_eq
     simp only [sint.Z] at hslz
-    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; first | (split <;> omega) | (dsimp only; split <;> omega)
   by_cases he4 : e = W64 4
   · rw [decide_eq_true he4]
     try wp_auto

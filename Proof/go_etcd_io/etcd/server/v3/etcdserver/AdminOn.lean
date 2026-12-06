@@ -336,9 +336,9 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     iright
     isplitr
     · ipureintro; exact Hne
-    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | ⟨-, Hdep⟩)
+    icases Hfail with (⟨%hm, %rq', %Hwire, Herr, -⟩ | ⟨-, HpF0, Hdep, -⟩)
     · ileft; iexists hm, rq'; rw [hon]; iframe Herr; ipureintro; exact Hwire
-    · iright; iexact Hdep
+    · iright; iframe HpF0 Hdep
 
 end lemmas
 

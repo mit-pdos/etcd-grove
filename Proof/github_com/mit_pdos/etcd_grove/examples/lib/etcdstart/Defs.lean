@@ -279,7 +279,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
     (m : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
-      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
+      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
@@ -288,7 +288,10 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (X2) at the mode `m`
-      lease.runCfg (GF := GF) ρ.rd.kv.lm m⌝ ∗
+      lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
+      -- (no-mode N3 m5a) the deployment's auth setting off (the server runs at auth on, `NewServer.specG`;
+      -- its store stays disabled, the KV invariant's `au = false → noAuthEnable`)
+      ρ.rd.kv.au = false⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`cluster_alloc`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
     -- (2026-10-27, the server port) the node API's boot token of the member and the server's raft
@@ -403,17 +406,17 @@ parameter `K`, `True` unless given, and `memberBuiltS` the member with the slot)
 64-stocks: the gRPC runs borrow the run pools.) -/
 def memberBuilt (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (N : Nat) (served : Bool) (ai₀ at₀ c₀ : w64 := W64 0)
-    (x₀ : apply.ApplyKV := bootKV) (m : lease.Mode := .none) :
+    (x₀ : apply.ApplyKV := bootKVOn) (m : lease.Mode := .none) :
     IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
-      (γk : GName) (τ : SrvTr GF),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧
+      (γk : GName) (τ : SrvTr GF) (γa : auth.AuthNames),
+    ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ ρ.rd.kv.au = false ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
-    isServerBuilt s γA ci TM E ρ ρ.rd (srvEr ρ E₀ ai₀ c₀ x₀ id (srvTrKey γn γk) (srvTrStopK γk))
+    isServerBuiltM s γA ci TM E ρ ρ.rd (srvErM ρ E₀ ai₀ c₀ x₀ id (srvTrKey γn γk) (srvTrStopK γk))
       γrn b ai₀ at₀ c₀ x₀ N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
@@ -482,11 +485,12 @@ watch service's 64 reader tokens: the gRPC runs borrow the run pools.) -/
 def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode := .none) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
-    ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0 ∧
+    ⌜envAgree E E₀ ∧ ρ.kv.au = false ∧ (∃ γa, E.authMode = .on γa) ∧ cfg.Logger' = lg ∧
+      cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
       cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
-    isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
+    isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvAuthLb s E ∗
+    srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
@@ -502,19 +506,17 @@ serving stocks' other parts) is dropped. -/
 theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
-      (∃ (E : apply.AEnv GF) (γw : GName), isServerReq s E { ρ with wait := γw } ∗ srvGoRes s) ∗
+      (∃ (E : apply.AEnv GF) (γw : GName), isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ srvGoRes s) ∗
       ∃ (E : apply.AEnv GF) (dd : GoString), srvStopRight s E ρ.rd.raft.raft ρ id dd ∗
-        ⌜E.authOn = false⌝ ∗ srvStopReaders E := by
+        srvStopReaders E := by
   iintro Hup
   iunfold memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
   isplitl [Hgo]
   · iexists E, γw
     iframe Hreq Hgo
   iexists E, dd
   iframe Hr
-  isplitr
-  · ipureintro; exact HEc.2.1
   iapply srvStopReaders_intro hRS s E $$ Hstk
 
 /-- **The Lease service `v3rpc.Server` registered** (persistent; the closed lease example,
@@ -596,7 +598,9 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
       lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
       -- (auth-lease S4, D8; until then `ρ.rd.kv.lg = false`, "auth on grants none") `lease.bootCfg`'s
       -- auth row (auth-lease S3c): with auth on, in the revocable mode no lease expires
-      (m = .revocable → lease.leasesNoExpiry)⌝ ∗
+      (m = .revocable → lease.leasesNoExpiry) ∧
+      -- (no-mode N3 m5a) an auth-on deployment (`KVNames.au`)
+      ρ.rd.kv.au = true⌝ ∗
     (nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
       nodeVacant γ.cl id) ∗ srvRaftLogInv ρ.rd.raft ∗
     idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗

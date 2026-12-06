@@ -1,0 +1,419 @@
+// Command anescan follows the value of etcd's auth.ErrAuthNotEnabled through the SSA form of the
+// whole server module (go.etcd.io/etcd/server/v3/..., at the checked-out pin) and reports every
+// function that can return it, every struct field it can be stored in, and every other place it
+// escapes to (a map, a channel, a global, a call outside the module). It then checks that none of
+// the functions whose error result etcd-grove's narrowed apply.authErrVarIs / apply.authApplyErrIs
+// describes (`described` below) can return it, and exits 1 if one can.
+//
+// The analysis is a flow-insensitive, object-insensitive taint propagation, an over-approximation:
+//   - the source is every load of the package variable auth.ErrAuthNotEnabled;
+//   - a tainted value taints what is computed from it without changing identity (phi, interface
+//     conversion, type assertion, tuple extraction), a local variable it is stored in, every load of
+//     a struct field (by struct type and field index, in any object) it is stored in, a callee's
+//     parameter it is passed to (static calls into the module), and the function's result it is
+//     returned as;
+//   - a call's result is tainted if its static callee's result is, or, for an interface method
+//     call, if the result of ANY function with that method name is, or, for a call of a function
+//     value, if the result of any function whose value is taken and that has the same signature is;
+//   - stores into maps, slices, globals and channels, and arguments to calls outside the module, are
+//     listed as escapes for review (none of them may hand the value back to a described function
+//     without being listed).
+//
+// A wrapped error (fmt.Errorf("%w")) is not the variable, so it is not followed: authErrVarIs is
+// about the variable's own value, and a wrap of it was outside the old predicate too.
+//
+// usage: go run ./cmd/anescan
+package main
+
+import (
+	"fmt"
+	"go/types"
+	"os"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/ssa"
+	"golang.org/x/tools/go/ssa/ssautil"
+)
+
+const modPrefix = "go.etcd.io/etcd/server/v3"
+const authPkg = modPrefix + "/auth"
+
+// The described functions: those whose error result a definition mentioning the narrowed
+// predicate describes (isReqAuth, isReqAuthBound, permCheck2/3 and their Lb/L variants,
+// isAuthStore's/isAuthStoreL's/isAuthStoreLeaseLb's IsAdminPermitted, propErrIs/propFailIs,
+// rangeErrOut, txnRoErrIs, rejErrIs .auth, adminRejErr, and the specs of the EtcdServer and apply
+// wrappers), with the index of their error result.
+var described = []string{
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).AuthInfoFromCtx",
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).IsAdminPermitted",
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).IsPutPermitted",
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).IsRangePermitted",
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).IsDeleteRangePermitted",
+	"(*go.etcd.io/etcd/server/v3/auth.authStore).isOpPermitted",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).AuthInfoFromCtx",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).requireAuthInfo",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).doSerialize",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseRenew",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseTimeToLive",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseTimeToLiveKeys",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkLeaseLeases",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).checkMembershipOperationPermission",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).promoteMember",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).MemberList",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).processInternalRaftRequestOnce",
+	"(*go.etcd.io/etcd/server/v3/etcdserver.EtcdServer).Range",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.AuthAdmin).requireAuthInfo",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.ClusterServer).MemberList",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/read.Read).LinearizableReadNotify",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.checkPutAuth",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.CheckTxnAuth",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.checkTxnPermission",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.checkTxnReqsPermission",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.checkLeasePuts",
+	"go.etcd.io/etcd/server/v3/etcdserver/apply.checkLeasePutsKeys",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Put",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Range",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).DeleteRange",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).Txn",
+	"(*go.etcd.io/etcd/server/v3/etcdserver/apply.authApplierV3).LeaseRevoke",
+}
+
+// Callees the value is not followed into, each with why passing ErrAuthNotEnabled to it does not
+// return ErrAuthNotEnabled (the analysis is context-insensitive: without this, one caller passing
+// it would taint the callee's result for every caller).
+var noFlow = map[string]string{
+	"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.togRPCError": "util.go:98-107 returns its argument only " +
+		"when errors.Is(err, context.Canceled|DeadlineExceeded), false for an errors.New error; " +
+		"otherwise toGRPCErrorMap[err] (util.go:88 maps ErrAuthNotEnabled to rpctypes.ErrGRPCAuthNotEnabled) " +
+		"or a new status.Error",
+}
+
+type retKey struct {
+	fn *ssa.Function
+	i  int
+}
+type fieldKey struct {
+	st string
+	i  int
+}
+
+type state struct {
+	tainted   map[ssa.Value]bool
+	tupleIdx  map[ssa.Value]map[int]bool // tainted components of a tuple-valued call
+	ret       map[retKey]bool
+	methodRet map[string]bool // "Name#i": some function with that name returns taint at i
+	field     map[fieldKey]bool
+	allocs    map[ssa.Value]bool // local cells (Alloc) holding taint
+	escapes   map[string]bool
+	changed   bool
+}
+
+func inModule(f *ssa.Function) bool {
+	return f != nil && f.Pkg != nil && strings.HasPrefix(f.Pkg.Pkg.Path(), modPrefix)
+}
+
+func fieldOf(x ssa.Value, i int) fieldKey {
+	t := x.Type()
+	if p, ok := t.Underlying().(*types.Pointer); ok {
+		t = p.Elem()
+	}
+	return fieldKey{types.TypeString(t, nil), i}
+}
+
+func (s *state) taint(v ssa.Value) {
+	if v != nil && !s.tainted[v] {
+		s.tainted[v] = true
+		s.changed = true
+	}
+}
+func (s *state) mark(m map[string]bool, k string) {
+	if !m[k] {
+		m[k] = true
+		s.changed = true
+	}
+}
+
+func main() {
+	cfg := &packages.Config{Mode: packages.LoadAllSyntax}
+	pkgs, err := packages.Load(cfg, modPrefix+"/...")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	if packages.PrintErrors(pkgs) > 0 {
+		os.Exit(2)
+	}
+	prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
+	prog.Build()
+	fns := ssautil.AllFunctions(prog)
+	byName := map[string]*ssa.Function{}
+	for f := range fns {
+		byName[f.String()] = f
+	}
+	var g *ssa.Global
+	for _, p := range prog.AllPackages() {
+		if p.Pkg.Path() == authPkg {
+			g = p.Var("ErrAuthNotEnabled")
+		}
+	}
+	if g == nil {
+		fmt.Fprintln(os.Stderr, "auth.ErrAuthNotEnabled not found")
+		os.Exit(2)
+	}
+
+	// Functions whose value is taken (not only called): candidates of dynamic calls.
+	valueTaken := map[*ssa.Function]bool{}
+	for f := range fns {
+		for _, b := range f.Blocks {
+			for _, ins := range b.Instrs {
+				var skip ssa.Value
+				if c, ok := ins.(ssa.CallInstruction); ok && !c.Common().IsInvoke() {
+					skip = c.Common().Value
+				}
+				for _, op := range ins.Operands(nil) {
+					if op == nil || *op == skip {
+						continue
+					}
+					if fv, ok := (*op).(*ssa.Function); ok {
+						valueTaken[fv] = true
+					}
+					if mc, ok := (*op).(*ssa.MakeClosure); ok {
+						valueTaken[mc.Fn.(*ssa.Function)] = true
+					}
+				}
+				if mc, ok := ins.(*ssa.MakeClosure); ok {
+					valueTaken[mc.Fn.(*ssa.Function)] = true
+				}
+			}
+		}
+	}
+
+	s := &state{tainted: map[ssa.Value]bool{}, tupleIdx: map[ssa.Value]map[int]bool{},
+		ret: map[retKey]bool{}, methodRet: map[string]bool{}, field: map[fieldKey]bool{},
+		allocs: map[ssa.Value]bool{}, escapes: map[string]bool{}}
+
+	callResult := func(c ssa.CallInstruction) map[int]bool {
+		out := map[int]bool{}
+		cc := c.Common()
+		sig := cc.Signature()
+		n := sig.Results().Len()
+		for i := 0; i < n; i++ {
+			if cc.IsInvoke() {
+				if !s.methodRet[fmt.Sprintf("%s#%d", cc.Method.Name(), i)] {
+					continue
+				}
+				// some method of that name returns it: is its receiver type one the interface
+				// value may hold (it implements the interface)?
+				iface, _ := cc.Value.Type().Underlying().(*types.Interface)
+				for rk := range s.ret {
+					if rk.i != i || rk.fn.Name() != cc.Method.Name() || rk.fn.Signature.Recv() == nil {
+						continue
+					}
+					if iface == nil || types.Implements(rk.fn.Signature.Recv().Type(), iface) {
+						out[i] = true
+					}
+				}
+				continue
+			}
+			if callee := cc.StaticCallee(); callee != nil {
+				if s.ret[retKey{callee, i}] {
+					out[i] = true
+				}
+				continue
+			}
+			// a call of a function value: any value-taken function of the same signature
+			for rk := range s.ret {
+				if rk.i == i && valueTaken[rk.fn] && types.Identical(rk.fn.Signature.Results(), sig.Results()) &&
+					types.Identical(rk.fn.Signature.Params(), sig.Params()) {
+					out[i] = true
+				}
+			}
+		}
+		return out
+	}
+
+	for iter := 0; ; iter++ {
+		s.changed = false
+		for f := range fns {
+			for _, b := range f.Blocks {
+				for _, ins := range b.Instrs {
+					switch x := ins.(type) {
+					case *ssa.UnOp:
+						if x.X == g {
+							s.taint(x)
+						}
+						if x.Op.String() == "*" {
+							if fa, ok := x.X.(*ssa.FieldAddr); ok && s.field[fieldOf(fa.X, fa.Field)] {
+								s.taint(x)
+							}
+							if s.allocs[x.X] {
+								s.taint(x)
+							}
+						}
+					case *ssa.Field:
+						if s.field[fieldOf(x.X, x.Field)] {
+							s.taint(x)
+						}
+					case ssa.CallInstruction:
+						if v, ok := x.(*ssa.Call); ok {
+							res := callResult(x)
+							if t, ok := v.Type().(*types.Tuple); ok && t.Len() > 1 {
+								if s.tupleIdx[v] == nil {
+									s.tupleIdx[v] = map[int]bool{}
+								}
+								for i := range res {
+									if !s.tupleIdx[v][i] {
+										s.tupleIdx[v][i] = true
+										s.changed = true
+									}
+								}
+							} else if res[0] {
+								s.taint(v)
+							}
+						}
+					case *ssa.Extract:
+						if s.tupleIdx[x.Tuple][x.Index] {
+							s.taint(x)
+						}
+					}
+				}
+			}
+		}
+		// propagate from tainted values to their referrers
+		for v := range s.tainted {
+			refs := v.Referrers()
+			if refs == nil {
+				continue
+			}
+			fn := v.Parent()
+			for _, r := range *refs {
+				switch r := r.(type) {
+				case *ssa.Phi, *ssa.MakeInterface, *ssa.ChangeInterface, *ssa.ChangeType, *ssa.TypeAssert:
+					s.taint(r.(ssa.Value))
+				case *ssa.Return:
+					for i, rv := range r.Results {
+						if rv == v {
+							k := retKey{fn, i}
+							if !s.ret[k] {
+								s.ret[k] = true
+								s.changed = true
+							}
+							s.mark(s.methodRet, fmt.Sprintf("%s#%d", fn.Name(), i))
+						}
+					}
+				case *ssa.Store:
+					if r.Val != v {
+						continue
+					}
+					switch a := r.Addr.(type) {
+					case *ssa.FieldAddr:
+						k := fieldOf(a.X, a.Field)
+						if !s.field[k] {
+							s.field[k] = true
+							s.changed = true
+						}
+					case *ssa.Alloc:
+						if !s.allocs[a] {
+							s.allocs[a] = true
+							s.changed = true
+						}
+					default:
+						s.mark(s.escapes, fmt.Sprintf("store to %T in %s at %s", a, fn, prog.Fset.Position(r.Pos())))
+					}
+				case ssa.CallInstruction:
+					cc := r.Common()
+					if callee := cc.StaticCallee(); callee != nil && inModule(callee) {
+						if why, ok := noFlow[callee.String()]; ok {
+							s.mark(s.escapes, fmt.Sprintf("argument of %s in %s at %s (not followed: %s)", callee, fn, prog.Fset.Position(r.Pos()), why))
+							continue
+						}
+						for i, a := range cc.Args {
+							if a == v && i < len(callee.Params) {
+								s.taint(callee.Params[i])
+							}
+						}
+						continue
+					}
+					what := cc.String()
+					if callee := cc.StaticCallee(); callee != nil {
+						what = callee.String()
+					}
+					s.mark(s.escapes, fmt.Sprintf("argument of %s in %s at %s", what, fn, prog.Fset.Position(r.Pos())))
+				case *ssa.MapUpdate:
+					s.mark(s.escapes, fmt.Sprintf("map update in %s at %s", fn, prog.Fset.Position(r.Pos())))
+				case *ssa.Send:
+					s.mark(s.escapes, fmt.Sprintf("channel send in %s at %s", fn, prog.Fset.Position(r.Pos())))
+				case *ssa.MakeClosure:
+					s.mark(s.escapes, fmt.Sprintf("captured by a closure in %s at %s", fn, prog.Fset.Position(r.Pos())))
+				}
+			}
+		}
+		if !s.changed {
+			break
+		}
+	}
+
+	fmt.Println("Functions that read auth.ErrAuthNotEnabled:")
+	var readers []string
+	for v := range s.tainted {
+		if u, ok := v.(*ssa.UnOp); ok && u.X == g {
+			readers = append(readers, fmt.Sprintf("  %s (%s)", u.Parent(), prog.Fset.Position(u.Pos())))
+		}
+	}
+	sort.Strings(readers)
+	fmt.Println(strings.Join(readers, "\n"))
+
+	fmt.Println("\nFunctions that can return it (result index):")
+	var rets []string
+	for k := range s.ret {
+		rets = append(rets, fmt.Sprintf("  %s #%d", k.fn, k.i))
+	}
+	sort.Strings(rets)
+	fmt.Println(strings.Join(rets, "\n"))
+
+	fmt.Println("\nStruct fields it can be stored in:")
+	var fl []string
+	for k := range s.field {
+		fl = append(fl, fmt.Sprintf("  %s field %d", k.st, k.i))
+	}
+	sort.Strings(fl)
+	fmt.Println(strings.Join(fl, "\n"))
+
+	fmt.Println("\nOther escapes (for review):")
+	var es []string
+	for k := range s.escapes {
+		es = append(es, "  "+k)
+	}
+	sort.Strings(es)
+	fmt.Println(strings.Join(es, "\n"))
+
+	bad := 0
+	fmt.Println("\nDescribed functions:")
+	for _, n := range described {
+		f := byName[n]
+		if f == nil {
+			fmt.Println("  NOT FOUND:", n)
+			bad++
+			continue
+		}
+		var idx []string
+		for i := 0; i < f.Signature.Results().Len(); i++ {
+			if s.ret[retKey{f, i}] {
+				idx = append(idx, fmt.Sprint(i))
+			}
+		}
+		if len(idx) == 0 {
+			fmt.Println("  never returns it:", n)
+		} else {
+			bad++
+			fmt.Printf("  CAN RETURN IT (result %s): %s\n", strings.Join(idx, ","), n)
+		}
+	}
+	if bad > 0 {
+		fmt.Printf("\n%d described function(s) can return auth.ErrAuthNotEnabled or are missing\n", bad)
+		os.Exit(1)
+	}
+	fmt.Println("\nOK: no described function can return auth.ErrAuthNotEnabled")
+}

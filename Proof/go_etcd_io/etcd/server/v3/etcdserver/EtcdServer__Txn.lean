@@ -490,7 +490,11 @@ theorem EtcdServer.Txn.wp_proof
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
-  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #HrtU, %Hro2, %Hdpt, #HF, Hnp⟩
+  ihave #Hrt := txn.txnRequestIsU_base r t $$ HrtU
+  ihave #HtU := HrtU
+  iunfold txn.txnRequestIsU at HtU
+  icases HtU with ⟨-, #HtU⟩
   -- (no-mode N3 m5a) the store runs (every built server is `.on γa`)
   ihave %hEon0 := isServerReqM_authOn _ s E ρ $$ Hsrv
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
@@ -724,14 +728,24 @@ theorem EtcdServer.Txn.wp_proof
       ipersist DowngradeVersionTest
       ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
       subst Htw
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
       (try wp_auto)
@@ -830,7 +844,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · wp_auto_lc 1
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
@@ -865,7 +879,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            iright; iframe HpE Hdep
+            iright; iframe HpE HpF0 Hdep
         · exact absurd rfl Hne
     · -- auth on
       have hRR := hRR s E ρ
@@ -952,14 +966,24 @@ theorem EtcdServer.Txn.wp_proof
       ipersist DowngradeVersionTest
       ihave #⟨%tw, ⟨%Htw, %Htz⟩, #HrtW⟩ := txn.txnRequestIs_Wz _ t $$ Hrt
       subst Htw
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrTxn tw) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrTxn, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe DowngradeVersionTest; try (ipureintro; simp)
       (try wp_auto)
@@ -1059,7 +1083,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · wp_auto_lc 1
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
           · subst Hwire
             imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
                 (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.kv tw γc Q hm L lb (.rejected .backend) skip
@@ -1095,7 +1119,7 @@ theorem EtcdServer.Txn.wp_proof
             iunfold txnErrOkM
             iexists tw
             isplitr; · ipureintro; rfl
-            iright; iframe HpE Hdep
+            iright; iframe HpE HpF0 Hdep
         · exact absurd rfl Hne
   · -- read-only: as `Range`, through `doSerialize`; the modes differ from the auth check on
     have Hg := Hgets hro

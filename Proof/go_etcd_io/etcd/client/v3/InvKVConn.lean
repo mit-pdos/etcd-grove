@@ -1564,7 +1564,7 @@ def pbPutRequest : ProtoMsg GF where
   send inp o := iprop(∃ (req : etcdserverpb.PutRequest) (k v : GoString), inp ↦ req ∗
     req.Key' ↦*□ k ∗ req.Value' ↦*□ v ∗ ⌜o = putReqOp req k v ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.putRequestIs r o
+  recv r o := txn.putRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutRequest))
   own l := iprop(∃ v : etcdserverpb.PutRequest, l ↦ v)
@@ -1654,7 +1654,7 @@ def pbDeleteRangeRequest : ProtoMsg GF where
     req.Key' ↦*□ k ∗ req.RangeEnd' ↦*□ e ∗
     ⌜o = deleteReqOp req k e ∧ req.unknownFields' = slice.nil⌝)
   wireLen := opWireLen
-  recv r o := txn.deleteRangeRequestIs r o
+  recv r o := txn.deleteRangeRequestIsU r o
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeRequest))
   own l := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)
@@ -1696,7 +1696,7 @@ def pbTxnRequest : ProtoMsg GF where
   send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
     ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
-  recv r t := iprop(txn.txnRequestIs0 r t ∗ txnWireOk r t)
+  recv r t := iprop(txn.txnRequestIs0U r t ∗ txnWireOk r t)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)
@@ -1776,7 +1776,7 @@ def compactRespTree (m : CompactRespM) : VTree :=
 /-- **A `*pb.CompactionRequest`** on the wire: the sender's whole message (no unknown fields), at
 most 13 bytes encoded (the `Revision` field's tag and varint, at most 1 + 10 bytes; `Physical`'s
 tag and byte, 2); the receiver owns the decoded message (`EtcdServer.Compact` hands it to the
-raft proposal: `compactReqIs`). -/
+raft proposal: `compactReqIs`), its unknown fields' bytes included (F1's fix). -/
 def pbCompactionRequest : ProtoMsg GF where
   ty := etcdserverpb.CompactionRequest.ty
   M := CompactReqM
@@ -1787,7 +1787,7 @@ def pbCompactionRequest : ProtoMsg GF where
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   recvOwn r o := iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
-    ⌜o = ⟨req.Revision', req.Physical'⟩⌝)
+    ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u)
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionRequest))
   own l := iprop(∃ v : etcdserverpb.CompactionRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H

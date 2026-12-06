@@ -71,6 +71,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Base
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
 public import Proof.go_etcd_io.raft.v3.ProjSimps
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbIrrUf
 
 @[expose] public section
 
@@ -516,6 +517,52 @@ def txnRequestIsW (rt : Loc) (t : TxnModelW) : IProp GF :=
 instance txnRequestIsW_persistent (rt : Loc) (t : TxnModelW) :
     Persistent (txnRequestIsW (GF := GF) rt t) := by
   unfold txnRequestIsW; infer_instance
+
+/-! ## The requests with every level's unknown fields (F1's real fix, #84, 2026-12-06)
+
+`proto.Marshal` reads (and copies) each message's hidden `unknownFields`, which the predicates above do not own. A
+request the server decoded holds fresh such cells at every level; the proposers' specs and the gRPC request models'
+`recv` take these forms, so that `proto.MarshalIRR`'s pre owns every level's (`apply.irrMarshalExtraIs`). Each is the
+predicate above (the definition it unfolds to) and the unknown fields read-only at some value: a message's own
+(`EtcdPb.pbUfRo`), or a transaction's whole tree (`EtcdPb.txnReqUfRo`, the decoder side's per-level tree, which follows
+the same pointer cells itself: its comparisons', its operations', each operation's request's, nested transactions'). -/
+
+/-- **`putRequestIs` and the request's unknown fields.** -/
+def putRequestIsU (p : Loc) (o : OpFull) : IProp GF :=
+  iprop(putRequestIs p o ∗ ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.PutRequest p u)
+
+instance putRequestIsU_persistent (p : Loc) (o : OpFull) :
+    Persistent (putRequestIsU (GF := GF) p o) := by
+  unfold putRequestIsU; infer_instance
+
+/-- **`deleteRangeRequestIs` and the request's unknown fields.** -/
+def deleteRangeRequestIsU (d : Loc) (o : OpFull) : IProp GF :=
+  iprop(deleteRangeRequestIs d o ∗ ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.DeleteRangeRequest d u)
+
+instance deleteRangeRequestIsU_persistent (d : Loc) (o : OpFull) :
+    Persistent (deleteRangeRequestIsU (GF := GF) d o) := by
+  unfold deleteRangeRequestIsU; infer_instance
+
+/-- **`txnRequestIs` and every level's unknown fields** (`EtcdPb.txnReqUfRo`, at some content). -/
+def txnRequestIsU (rt : Loc) (t : TxnModel) : IProp GF :=
+  iprop(txnRequestIs rt t ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqUfRo rt c)
+
+instance txnRequestIsU_persistent (rt : Loc) (t : TxnModel) :
+    Persistent (txnRequestIsU (GF := GF) rt t) := by
+  unfold txnRequestIsU
+  have : ∀ c, Persistent (EtcdPb.txnReqUfRo (GF := GF) rt c) := fun c => EtcdPb.txnReqUfRo_pers rt c
+  infer_instance
+
+/-- **`txnRequestIs0` and every level's unknown fields** (`txnRequestIsU` without the wire fact; kvscw P5):
+what the codec registry's `pbTxnRequest.recv` gives a receiver of any sender's request. -/
+def txnRequestIs0U (rt : Loc) (t : TxnModel) : IProp GF :=
+  iprop(txnRequestIs0 rt t ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqUfRo rt c)
+
+instance txnRequestIs0U_persistent (rt : Loc) (t : TxnModel) :
+    Persistent (txnRequestIs0U (GF := GF) rt t) := by
+  unfold txnRequestIs0U
+  have : ∀ c, Persistent (EtcdPb.txnReqUfRo (GF := GF) rt c) := fun c => EtcdPb.txnReqUfRo_pers rt c
+  infer_instance
 
 /-! ## The responses -/
 
@@ -1123,6 +1170,25 @@ theorem txnRequestIs_weak (rt : Loc) (t : TxnModel) :
   iintro #⟨%Hrn, #H⟩
   isplitr; · ipureintro; exact Hrn
   iapply txnFieldsIs_weak $$ H
+
+/-- The forms with the unknown fields give the plain ones (the definitions they unfold to). -/
+theorem putRequestIsU_base (p : Loc) (o : OpFull) : putRequestIsU (GF := GF) p o ⊢ putRequestIs p o := by
+  unfold putRequestIsU; iintro ⟨H, -⟩; iexact H
+
+theorem deleteRangeRequestIsU_base (d : Loc) (o : OpFull) :
+    deleteRangeRequestIsU (GF := GF) d o ⊢ deleteRangeRequestIs d o := by
+  unfold deleteRangeRequestIsU; iintro ⟨H, -⟩; iexact H
+
+theorem txnRequestIsU_base (rt : Loc) (t : TxnModel) : txnRequestIsU (GF := GF) rt t ⊢ txnRequestIs rt t := by
+  unfold txnRequestIsU; iintro ⟨H, -⟩; iexact H
+
+/-- `txnRequestIsU` gives `txnRequestIs0U` (the wire fact dropped; kvscw P5). -/
+theorem txnRequestIsU_weak (rt : Loc) (t : TxnModel) : txnRequestIsU (GF := GF) rt t ⊢ txnRequestIs0U rt t := by
+  unfold txnRequestIsU txnRequestIs0U
+  iintro #⟨#H, #Hu⟩
+  isplitr
+  · iapply txnRequestIs_weak $$ H
+  · iexact Hu
 
 end lemmas
 

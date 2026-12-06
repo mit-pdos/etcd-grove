@@ -348,6 +348,40 @@ theorem kv_cert_floorM (γ : ServerRaftNames) (γk : KVNames)
   simp only [kvModelSt, kvStateOf_rev, kvStateOf_kvs]
   omega
 
+/-- **The read-side law: a revision reached is at most the KV's revision** (`kv_revLbZ_le`, at the
+merged KV invariant `kvInv`; no-mode N3 m5a: until then at the auth-off `kvInvOff`): a revision `n`
+the cluster's KV has reached (`kvRevLbZ`) is at most the revision of the clients' KV state. -/
+theorem kv_revLbZ_leM (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) (n : Int)
+    (σ : KVState) :
+    ⊢ kvInv (GF := GF) γ γk -∗ kvRevLbZ γk n -∗ etcdKV γk σ ={E}=∗
+      etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
+  iintro #Hinv #Hlb Hc
+  iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM := kvMainN_sub_of hE
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γk.st _ _ _ _ $$ Hσ Hc
+  iunfold kvRevLbZ at Hlb
+  icases Hlb with ⟨%L₀, #H0, %Hn⟩
+  have hrl := Hok.2.2.2.2.2.2.1
+  iunfold srvRLog at HL
+  ihave #H0' : monoListLbOwn γ.raft.log L₀ $$ []
+  · iExactEq H0; rw [hrl]
+  ihave %Hp := mono_list_auth_lb_valid γ.raft.log _ L L₀ $$ HL H0'
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iunfold srvRLog; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  have hpre : kvModel γk L₀ <+: kvModel γk L := kvModel_prefix _ _ _ Hp.2
+  have hlen := hpre.length_le
+  rw [← Hag]
+  simp only [kvStateOf_rev]
+  omega
+
 /-- **The floor of a witnessed log, in the client's counter**: the client's state (in its
 invariant) is the committed one, at least the witnessed log (`kv_cert_floor`, at the server's
 witness `E.Nx = kvNxOn`, `srvKVInvs`'s tie); its revision is a lower bound from now on. -/

@@ -180,7 +180,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   -- (the client's `kv.Compact`, 2026-10-31) the store's certificate as the KV's revision reached
   -- (`kvRevLb_of_srvRevLb`, with the readers' view's invariants), at the request's revision
   iunfold compactReqIs at Hreq
-  icases Hreq with ⟨%v, Hp, %Hv⟩
+  icases Hreq with ⟨%v, Hp, %Hv, Hvu⟩
   ihave #Hlbv : srvRevLb E (sint.Z (W64 (r + ρ.rd.kv.cret) : w64)) $$ []
   · rw [hfit]; iexact Hlb'
   imod (kvRevLb_of_srvRevLbM s E ρ.rd (W64 (r + ρ.rd.kv.cret))) $$ Hkvi Hlbv with #Hrev
@@ -189,11 +189,11 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
       (by omega)
     iunfold kvRevLb at Hrev; iexact Hrev
   -- (M2, the storage side, item 35) the permit's revision is past `0`: the scope premise
-  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp]
+  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp Hvu]
   · iframe Hlt Hlr Hrd Hmr; iframe #
     iunfold compactReqIs
     iexists v
-    iframe Hp
+    iframe Hp Hvu
     ipureintro; exact Hv
   inext
   iintro %resp %err ⟨Hlt, Hlr, Hrd, Hmr, Hout⟩
@@ -272,11 +272,11 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (kv : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      srvKVAddr s ↦□ kv ∗ isServerReadM E.authOn s E γr ⊢
+      srvKVAddr s ↦□ kv ∗ isServerReadM γr.kv.au s E γr ⊢
       v3compactor.revGetterOk (srvRevLb E) kv (srvCompactR s E) := by
   haveI := Hp.1
   iintro ⟨#Pmv, #HkvA0, #Hsrd⟩
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E γr $$ Hsrd
+  ihave #Hkvi := isServerReadM_kvInvs γr.kv.au s E γr $$ Hsrd
   ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1

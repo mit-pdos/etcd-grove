@@ -365,14 +365,19 @@ abbrev NewServer.specRAt : Prop :=
     (S : RaftState) (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data)
     (mb : Membership) (M : GMap Loc MemStorNamesRec)
     -- ("M2 decisions" (b), 2026-12-06) the lessor at the caller's name, as `NewServer.specGAt`'s
-    (γl : GName),
+    (γl : GName)
+    -- (no-mode N3 m5a, 2026-12-06) the auth names, fresh (`srvAuthNamesFresh`), as `NewServer.specGAt`'s with auth on
+    (γa : auth.AuthNames),
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   -- the restarted names the stopped ones where the cluster sees them
   restartNames ρo ρ →
   γ.rule = srvRule (W64 0) γ.boot →
   -- (auth-lease S4, 2026-11-16) a cluster outside raft's no-snapshot mode (`RestartNode`'s)
   ¬ clusterNoSnap γ.cl →
-  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
+  -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
+  -- deployment that never enables auth (`srvStop.scope`)
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
+  ρ.rd.kv.lm ≠ .revocable →
   ρ.rd.kv.log0 = [[], []] →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
@@ -390,6 +395,9 @@ abbrev NewServer.specRAt : Prop :=
   -- (fmt stage 1, 2026-11-24) the URLs within etcd's URL bounds (`NewServer.spec`'s)
   etcdURLsFit U.peer → etcdURLsFit U.client →
   raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
+  -- (no-mode N3 m5a) the auth store's token configuration, as `NewServer.specGAt`'s with auth on (every server
+  -- runs the auth applier); `time.Duration(cfg.TokenTTL) * time.Second`
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   lease.bootCfg (GF := GF) ρ.rd.kv.lm m false →
   -- what the restart contract covers: no forced new cluster, the WAL in the data directory's
   -- dedicated WAL directory (wal-link P2)
@@ -399,6 +407,8 @@ abbrev NewServer.specRAt : Prop :=
   {{ -- ("M2 decisions" (b)) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
       -- (what `lease.NewLessor.specAt` takes)
       "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
+      -- (no-mode N3 m5a) the auth names' fresh authorities
+      "Hγa" ∷ srvAuthNamesFresh γa ∗
       "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       "Htok" ∷ threadTok ∗
       "#Hfg" ∷ isFeatureGate cfg.ServerFeatureGate' ∗
@@ -440,12 +450,12 @@ abbrev NewServer.specRAt : Prop :=
           -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
           -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
           -- longer committed log
-          ⌜envAgree E E₀ ∧ E.authOn = false ∧
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length)) ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
-          srvBuiltR srv γA ci TM E ρ ρ.rd
+          srvBuiltR γa srv γA ci TM E ρ ρ.rd
             (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
             γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
@@ -462,14 +472,16 @@ abbrev NewServer.specRAt : Prop :=
               ls.length = recs.length⌝ ∗
             lease.srvInvAt srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
+          -- (no-mode N3 m5a) the auth store, as a first start's (`MemberDir.srvServed`'s)
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **The graceful restart's spec from `specRAt`**: the restart contract's instance at the image. -/
 theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     NewServer.specR (GF := GF) (hG := hG) := by
   -- ("M2 decisions" (b)) the lessor's slot allocated first (`lease.lessorSlot_alloc`), as `NewServer.wp_proofG`'s
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ Hpre HΦ
@@ -478,8 +490,8 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
       ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
     lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
   imod hA with ⟨%γl, -, Hl, Hslot⟩
-  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γl HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0
-    Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc
+  have h' := h cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0
+    Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc
     Hbco Hfnc Hdwd Hbwb
   ihave #HbootA := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootR
   iapply h' $$ [-HΦ]

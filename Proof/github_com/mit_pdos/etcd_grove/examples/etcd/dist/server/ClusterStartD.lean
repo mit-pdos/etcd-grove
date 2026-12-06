@@ -560,7 +560,6 @@ workload's share takes (`compactShare`'s `kvInv γr Γ.kv`). -/
 theorem kvInv_of_clusterFacts (c : ClusterNames) :
     clusterFactsOf (GF := GF) c false ⊢ kvInv (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf clusterFacts
-  rw [kvInvM_false]
   iintro ⟨-, -, -, -, -, H, -⟩
   iexact H
 

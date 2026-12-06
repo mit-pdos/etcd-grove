@@ -78,11 +78,16 @@ theorem pbLeaseGrantRequestT_reqSat : (pbLeaseGrantRequestT (GF := GF)).ReqSat :
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HT, HI, -, -, -⟩
+  icases Hl with ⟨-, HT, HI, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ req.TTL').dfractional_persist _ $$ HT with #HT
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.LeaseGrantRequest l $$ HU
   imodintro
   iframe HI HT
-  ipureintro; exact Hnn
+  isplitr
+  · ipureintro; exact Hnn
+  iexists []
+  iexact Hpu
 
 theorem pbLeaseGrantRequestT_wireLen_ok :
     ∃ m, (pbLeaseGrantRequestT (GF := GF)).wireLen m < grpcMsgMax :=
@@ -186,11 +191,16 @@ theorem pbLeaseRevokeRequestT_reqSat : (pbLeaseRevokeRequestT (GF := GF)).ReqSat
   ihave %Hnn := typedPointsto_not_null $$ Hl
   icases typedPointsto_split _ _ _ $$ Hl with Hl
   simp only [TypedPointsto.typedPointstoDef]
-  icases Hl with ⟨-, HI, -, -, -⟩
+  icases Hl with ⟨-, HI, HU, -, -⟩
   imod (typedPointsto_dfractional (GF := GF) _ req.ID').dfractional_persist _ $$ HI with #HI
+  imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ HU with #HU
+  ihave #Hpu := EtcdPb.pbUfRo_of_nil etcdserverpb.LeaseRevokeRequest l $$ HU
   imodintro
   iframe HI
-  ipureintro; exact Hnn
+  isplitr
+  · ipureintro; exact Hnn
+  iexists []
+  iexact Hpu
 
 theorem pbLeaseRevokeRequestT_wireLen_ok :
     ∃ m, (pbLeaseRevokeRequestT (GF := GF)).wireLen m < grpcMsgMax :=

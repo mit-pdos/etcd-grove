@@ -34,8 +34,8 @@ namespace k8s_dist
 
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 /-- Every machine of a k8s deployment starts with its files as on disk. -/
 theorem machines_fsInit [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment} {σs σo σn : List state}
@@ -130,7 +130,7 @@ from the statement's `ServerStart`/`ClientStart`, the network's start from `Robu
 theorem k8s_safe_nocrash_of_boot (HS : K8sBootNC) (HB : K8sBootNCBad) :
     k8s_robust_nocrash.spec := by
   intro _ _ _ _ _ d boot Hbf Henv σs σo σn g Hσs Hσo Hσn HEnv Hbinlog Hfips Hmux
-  refine etcdNetExts_robust ?_
+  refine etcdNetExts_robust_stall ?_
   have HI := etcdNetExts_initP g (machines d σs σo σn)
     (fun m hm => machines_fsInit Hσs.2 Hσo.2 Hσn.2 Hσs.1 hm)
   have Hp : BootPremises d σs σo σn := ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩

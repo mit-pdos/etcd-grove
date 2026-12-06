@@ -82,21 +82,32 @@ instance premises_persistent (N : Nat) (id : w64) (ctxs : List (List w8))
     (boot : List LogEntry) : Persistent (premises (GF := GF) N id ctxs boot) := by
   unfold premises; infer_instance
 
+/-- A reader's view of the server holds the applied index's invariant (`AppliedIndex()`'s premise;
+`isServerRead_applied` at the view `isServerReadM`, no-mode N3 m5a). -/
+theorem isServerReadM_applied (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvAppliedInvM s E γr := by
+  iintro #H
+  iunfold isServerReadM at H
+  icases H with ⟨%v, H⟩
+  iunfold srvReadFieldsAtM at H
+  icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hai, -⟩
+  iexact Hai
+
 /-- **A started member that is written in-process, then stopped** (see the file header; probe P1's
-`probe_P1_split`): from `memberUp`, at one apply environment `E` agreeing with the stand-in, auth
-off: the request and read views, the revocation's built part, the `GoAttach` resources, the right to
+`probe_P1_split`): from `memberUp`, at one apply environment `E` agreeing with the stand-in, in a
+deployment with auth off (`ρ.kv.au = false`; no-mode N3 m5a: the views at it): the request and read views, the revocation's built part, the `GoAttach` resources, the right to
 stop the server and its unused serving readers. -/
 theorem memberUp_splitStop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF) (id : w64) (m : lease.Mode) :
     etcdstart.memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (γw : GName) (dd : GoString),
-        ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
-        isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvRevokeBuilt s E ∗
+        ⌜envAgree E E₀ ∧ ρ.kv.au = false⌝ ∗
+        isServerReqM ρ.kv.au s E { ρ with wait := γw } ∗ isServerReadM ρ.kv.au s E ρ.rd ∗ srvRevokeBuilt s E ∗
         srvGoRes s ∗
         srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E := by
   iintro Hup
   iunfold etcdstart.memberUp at Hup
-  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
+  icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, #Hrd, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
   ihave #Hb : srvRevokeBuilt s E $$ [Hstk]
   · iunfold srvServeStock at Hstk
     icases Hstk with ⟨#Hb, -⟩

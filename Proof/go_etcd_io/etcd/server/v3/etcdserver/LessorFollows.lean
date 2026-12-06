@@ -135,47 +135,26 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     ⊢ srvKVCore E γr -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
       ⌜∃ (C : mvcc.Log) (lt : LeaseTable), σ = kvStateOf C lt ∧
         (γr.kv.lm = .none → mvcc.LogNoLease C)⌝ := by
-  cases on
-  · rw [srvKVCoreM_false]
-    iintro #Hinvs Hc
-    iunfold srvKVInvsOff at Hinvs
-    icases Hinvs with ⟨#HkI, -⟩
-    iunfold kvInvOff at HkI
-    icases HkI with ⟨#HkI, #HkISh⟩
-    have HkvM := kvMainN_sub
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
-    imod Hclose $$ [HLf Hσ' HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
-    imodintro
-    iunfold etcdKV
-    iframe Hc
-    ipureintro
-    refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun _ => ?_⟩
-    rw [kvModel_offM _ Lf Hok'.1]
-    exact (kvRaftOf_restorable _ _ _ Lf Hok'.1 Hok'.2.2.2.2.1.2).1
-  · rw [srvKVCoreM_true]
-    iintro #Hinvs Hc
-    icases Hinvs with ⟨#HkI, -⟩
-    iunfold kvInv at HkI
-    icases HkI with ⟨#HkI, -⟩
-    have HkvM := kvMainN_sub_of hk
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
-    imod Hclose $$ [HLf Hσ' Hh HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
-    imodintro
-    iunfold etcdKV
-    iframe Hc
-    ipureintro
-    refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hlm => ?_⟩
-    unfold kvModel kvFold
-    exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) Lf (hlm ▸ Hok'.1)
-      Hok'.2.2.2.2.2.1.2).1
+  rw [srvKVCoreM_true]
+  iintro #Hinvs Hc
+  icases Hinvs with ⟨#HkI, -⟩
+  iunfold kvInv at HkI
+  icases HkI with ⟨#HkI, -⟩
+  have HkvM := kvMainN_sub_of hk
+  iinv HkI with >Hi Hclose
+  icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
+  imod Hclose $$ [HLf Hσ' Hh HG] with -
+  · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hlm => ?_⟩
+  unfold kvModel kvFold
+  exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) Lf (hlm ▸ Hok'.1)
+    Hok'.2.2.2.2.2.1.2).1
 
 /-- **A witnessed log is under the clients' KV state** (S5): with the KV core in the mode `on`, two logs with the
 store's witness (`E.Nx`: the mode's models of committed raft prefixes) are non-empty prefixes of the log `C` whose
@@ -185,97 +164,54 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     (Em : CoPset) (hk : ↑kvN ⊆ Em) (hr : ↑srvRaftN ⊆ Em \ ↑kvN) :
     ⊢ srvKVCore E γr -∗ E.Nx L1 -∗ E.Nx L2 -∗ etcdKV γr.kv σ ={Em}=∗ etcdKV γr.kv σ ∗
       ⌜∃ (C : mvcc.Log) (lt : LeaseTable), σ = kvStateOf C lt ∧ L1 <+: C ∧ L1 ≠ [] ∧ L2 <+: C ∧ L2 ≠ []⌝ := by
-  cases on
-  · rw [srvKVCoreM_false]
-    iintro #Hinvs H1 H2 Hc
-    iunfold srvKVInvsOff at Hinvs
-    icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx, -⟩
-    rw [HNx]
-    iunfold kvNxOff at H1
-    iunfold kvNxOff at H2
-    icases H1 with ⟨%A1, #HA1, %hA1⟩
-    icases H2 with ⟨%A2, #HA2, %hA2⟩
-    iunfold kvInvOff at HkI
-    icases HkI with ⟨#HkI, #HkISh⟩
-    have HkvM := kvMainN_sub
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A1 $$ HrI HLf HA1
-      with ⟨HLf, %Hp1⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A2 $$ HrI HLf HA2
-      with ⟨HLf, %Hp2⟩
-    ihave %HAi1 := srvRLogLb_idx γr.raft A1 $$ HA1
-    ihave %HAi2 := srvRLogLb_idx γr.raft A2 $$ HA2
-    have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModel γr.kv A = L → srvIdxOkW γr.raft.ai0 A →
-        srvIdxOkW γr.raft.ai0 Lf ∧ (∀ m ∈ Lf, ¬ m.toLE.isFiller ∧ ¬ m.toLE.isEmptyV2) ∧
-          opsOf (A.map EntryModel.toLE) <+: Lf.map EntryModel.toLE →
-        L <+: kvModel γr.kv Lf ∧ L ≠ [] := by
-      intro A L hA hAi hp
-      obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf hAi hp.1 hp.2.1 hp.2.2
-      refine ⟨?_, ?_⟩
-      · rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
-        exact kvModel_prefix _ A' Lf hA'L
-      · intro h0
-        have hx := kvModel_extends γr.kv A
-        rw [hA, h0] at hx
-        exact Hok'.2.2.2.2.1.1 (List.prefix_nil.1 hx)
-    obtain ⟨hq1, hn1⟩ := hpre A1 L1 hA1.1 HAi1 Hp1
-    obtain ⟨hq2, hn2⟩ := hpre A2 L2 hA2.1 HAi2 Hp2
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
-    imod Hclose $$ [HLf Hσ' HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
-    imodintro
-    iunfold etcdKV
-    iframe Hc
-    ipureintro
-    exact ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, hq1, hn1, hq2, hn2⟩
-  · rw [srvKVCoreM_true]
-    iintro #Hinvs H1 H2 Hc
-    icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx⟩
-    rw [HNx]
-    iunfold kvNxOn at H1
-    iunfold kvNxOn at H2
-    icases H1 with ⟨%A1, #HA1, %hA1⟩
-    icases H2 with ⟨%A2, #HA2, %hA2⟩
-    iunfold kvInv at HkI
-    icases HkI with ⟨#HkI, -⟩
-    have HkvM := kvMainN_sub_of hk
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A1 $$ HrI HLf HA1 with ⟨HLf, %Hp1⟩
-    imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A2 $$ HrI HLf HA2 with ⟨HLf, %Hp2⟩
-    ihave %HAi1 := srvRLogLb_idx γr.raft A1 $$ HA1
-    ihave %HAi2 := srvRLogLb_idx γr.raft A2 $$ HA2
-    have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModel γr.kv A = L →
-        srvIdxOkW γr.raft.ai0 A →
-        srvIdxOkW γr.raft.ai0 Lf ∧ (∀ m ∈ Lf, ¬ m.toLE.isFiller ∧ ¬ m.toLE.isEmptyV2) ∧
-          opsOf (A.map EntryModel.toLE) <+: Lf.map EntryModel.toLE →
-        L <+: kvModel γr.kv Lf ∧ L ≠ [] := by
-      intro A L hA hAi hp
-      refine ⟨?_, ?_⟩
-      · obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-          (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 hAi hp.1 (fun m hm => (hp.2.1 m hm).1) hp.2.2
-        rw [← hA]
-        unfold kvModel kvFold
-        rw [hAL]
-        exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
-      · intro h0
-        have hx := kvRaftOfOn_extends γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A
-        have : (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.1 = L := hA
-        rw [this, h0] at hx
-        exact Hok'.2.2.2.2.2.1.1 (List.prefix_nil.1 hx)
-    obtain ⟨hq1, hn1⟩ := hpre A1 L1 hA1.1 HAi1 Hp1
-    obtain ⟨hq2, hn2⟩ := hpre A2 L2 hA2.1 HAi2 Hp2
-    iunfold etcdKV at Hc
-    ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
-    imod Hclose $$ [HLf Hσ' Hh HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
-    imodintro
-    iunfold etcdKV
-    iframe Hc
-    ipureintro
-    exact ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, hq1, hn1, hq2, hn2⟩
+  rw [srvKVCoreM_true]
+  iintro #Hinvs H1 H2 Hc
+  icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx⟩
+  rw [HNx]
+  iunfold kvNxOn at H1
+  iunfold kvNxOn at H2
+  icases H1 with ⟨%A1, #HA1, %hA1⟩
+  icases H2 with ⟨%A2, #HA2, %hA2⟩
+  iunfold kvInv at HkI
+  icases HkI with ⟨#HkI, -⟩
+  have HkvM := kvMainN_sub_of hk
+  iinv HkI with >Hi Hclose
+  icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
+  imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A1 $$ HrI HLf HA1
+    with ⟨HLf, %Hp1⟩
+  imod srvRLog_lb γr.raft (Em \ ↑kvMainN) (fun p hp => kvN_diff_main Em p (hr p hp)) Lf A2 $$ HrI HLf HA2
+    with ⟨HLf, %Hp2⟩
+  ihave %HAi1 := srvRLogLb_idx γr.raft A1 $$ HA1
+  ihave %HAi2 := srvRLogLb_idx γr.raft A2 $$ HA2
+  have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModel γr.kv A = L →
+      srvIdxOkW γr.raft.ai0 A →
+      srvIdxOkW γr.raft.ai0 Lf ∧ (∀ m ∈ Lf, ¬ m.toLE.isFiller ∧ ¬ m.toLE.isEmptyV2) ∧
+        opsOf (A.map EntryModel.toLE) <+: Lf.map EntryModel.toLE →
+      L <+: kvModel γr.kv Lf ∧ L ≠ [] := by
+    intro A L hA hAi hp
+    refine ⟨?_, ?_⟩
+    · obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
+        (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 hAi hp.1 (fun m hm => (hp.2.1 m hm).1) hp.2.2
+      rw [← hA]
+      unfold kvModel kvFold
+      rw [hAL]
+      exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
+    · intro h0
+      have hx := kvRaftOfOn_extends γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A
+      have : (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.1 = L := hA
+      rw [this, h0] at hx
+      exact Hok'.2.2.2.2.2.1.1 (List.prefix_nil.1 hx)
+  obtain ⟨hq1, hn1⟩ := hpre A1 L1 hA1.1 HAi1 Hp1
+  obtain ⟨hq2, hn2⟩ := hpre A2 L2 hA2.1 HAi2 Hp2
+  iunfold etcdKV at Hc
+  ihave %Hag := ghostVar_agree γr.kv.st _ _ _ _ $$ Hσ' Hc
+  imod Hclose $$ [HLf Hσ' Hh HG] with -
+  · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
+  imodintro
+  iunfold etcdKV
+  iframe Hc
+  ipureintro
+  exact ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, hq1, hn1, hq2, hn2⟩
 
 end s5
 
@@ -296,20 +232,13 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗
       ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr ∧ γr.kv.lm = E.lm⌝ := by
-  cases on
-  · iintro #H
-    iunfold srvKVInvsU at H
-    iunfold srvKVInvsOff at H
-    icases H with ⟨-, -, -, #Hk, %Hm, %HNx, %Hlm, #Ht⟩
-    iframe Hk Ht
-    ipureintro; exact ⟨Hm.2.2, HNx, Hlm⟩
-  · iintro #H
-    iunfold srvKVInvsU at H
-    icases H with ⟨#H', -⟩
-    iunfold srvKVInvs at H'
-    icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
-    iframe Hk Ht
-    ipureintro; exact ⟨Hm.2, HNx, Hm2.1⟩
+  iintro #H
+  iunfold srvKVInvsU at H
+  icases H with ⟨#H', -⟩
+  iunfold srvKVInvs at H'
+  icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
+  iframe Hk Ht
+  ipureintro; exact ⟨Hm.2, HNx, Hm2.1⟩
 
 /-- The reader's view's KV invariants (`srvReadFieldsAtM`'s). -/
 theorem srvKVInvsM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :

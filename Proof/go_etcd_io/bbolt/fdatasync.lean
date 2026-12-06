@@ -1,7 +1,8 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/fdatasync.lean` (its one spec, #88): `os.File.Fd`, then `wp_bFdatasync`
 (`Inv/BFileSync.lean`: `syscall.Fdatasync`'s `spec` on a covering run, its byte-less `specB`, or in crash mode its
-`specCrashILAR`), with `errnoErrOk` (`Mmap/Infra`: a failed sync's errno is `fmtErrorOk`).
+`specCrashILAR`), with `errnoErrOk` (`Mmap/Infra`: a failed sync's errno is `fmtErrorOk`); and of its
+`specC`, over `wp_bFdatasyncC` (`specCrashILARC`).
 -/
 module
 
@@ -47,6 +48,43 @@ theorem fdatasync.wp_proof (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
   · rw [← fileOwn_eq]; iexact Hfo
   try wp_auto
   wp_apply wp_bFdatasync hSyncB hSync hSA fd dq (dbFd p.ino) p a a' m bs R rfl hns hpr
+    $$ [Hfd Hm HR] as %e ⟨Hfd, Hr⟩
+  · iframe; iframe #
+  ihave Hfo : fileOwn f fd p.path dq $$ [Hfo]
+  · rw [fileOwn_eq]; iexact Hfo
+  icases Hr with (⟨%he, Hr⟩ | ⟨%he, Hm, HR⟩)
+  · subst he
+    iapply HΦ
+    iframe Hf Hfd Hfo
+    ileft
+    iframe Hr
+    ipureintro; simp [errnoErr]
+  · iapply HΦ
+    iframe Hf Hfd Hfo
+    iright
+    iframe Hm HR
+    isplitr
+    · ipureintro
+      refine ⟨?_, he.2⟩
+      simp only [errnoErr, he.1, ↓reduceIte]; exact fun h => nomatch h
+    · iapply hErr e he.1 $$ Hsys
+
+/-- `fdatasync.specC`'s proof: `fdatasync.wp_proof`'s crash branch, over `wp_bFdatasyncC`. -/
+theorem fdatasync.wp_proofC (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
+    (hSA : syscall.Fdatasync.specCrashILARC (GF := GF) (hG := hG))
+    (hErr : errnoErrOk (GF := GF) (hG := hG)) :
+    fdatasync.specC (GF := GF) (hG := hG) := by
+  intro db f fd p a a' m bs R dqf dq xo hcs hns hpr
+  obtain ⟨c, hc⟩ := Option.ne_none_iff_exists'.1 hcs
+  wp_start as ⟨#Hos, #Hinv, #Hcr, Hf, Hfo, Hfd, Hm, HR⟩
+  ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+  · iPkgInit
+  ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
+  wp_auto
+  wp_apply hFd f fd p.path dq $$ [Hfo] as Hfo
+  · rw [← fileOwn_eq]; iexact Hfo
+  try wp_auto
+  wp_apply wp_bFdatasyncC hSA fd dq (dbFd p.ino) p a a' m bs R xo c hc rfl hns hpr
     $$ [Hfd Hm HR] as %e ⟨Hfd, Hr⟩
   · iframe; iframe #
   ihave Hfo : fileOwn f fd p.path dq $$ [Hfo]

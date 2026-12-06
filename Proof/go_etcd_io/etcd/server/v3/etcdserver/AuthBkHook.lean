@@ -78,14 +78,27 @@ panicked; `notes/auth-schema-srv-refuted.md`.) **Only at a revision of at least 
 approved by etcd-grove-03, 2026-11-18): until then the lend held at boot too, before the buckets exist and the
 revision is written, where `authBucketsAt` (which needs the revision key) is false of the empty buckets; a client
 lent at `[bootState]` and ran `backend.Snapshot` with `RL` (the fourth refutation). The apply thread lends at a
-state of revision at least 1 (`bump bootState`, then steps that bump or keep it). -/
+state of revision at least 1 (`bump bootState`, then steps that bump or keep it).
+**And the retirement keeping the observation** (no-mode N3 m5a, 2026-12-06, the stop at `.on γa`): the
+lifecycle's retire (`auth.authBkLife`'s first clause, its write token and publication quarter for the retired
+token), with the history's half `hs` shown and given back, keeps an observation `RL` of the buckets at `hs`'s
+latest state for good: the retired backend has no writer (the write token is gone into it), so the buckets stay
+that state's encoding until the backend is closed, where the stop observes them (`stop_authOpen`): the lend
+above cannot serve there, as the lent `RL` holds the realization's share of the open token, which the backend's
+`Close` takes. -/
 def authBkLend (γa : auth.AuthNames) (γc : auth.AuthBkNames) (d : mvcc.KBReal) : IProp GF :=
-  iprop(□ ∀ (hs : List auth.AuthState) (st : auth.AuthState), ⌜hs.getLast? = some st⌝ -∗
+  iprop((□ ∀ (hs : List auth.AuthState) (st : auth.AuthState), ⌜hs.getLast? = some st⌝ -∗
     ⌜1 ≤ st.revision⌝ -∗ auth.authWTok γc -∗ auth.authHistHalf γa hs ={⊤}=∗
       ∃ RL : IProp GF, RL ∗
         □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
             ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r) ∗
-        (RL ={⊤}=∗ auth.authWTok γc ∗ auth.authHistHalf γa hs))
+        (RL ={⊤}=∗ auth.authWTok γc ∗ auth.authHistHalf γa hs)) ∗
+    (□ ∀ (hs : List auth.AuthState) (st : auth.AuthState), ⌜hs.getLast? = some st⌝ -∗
+    ⌜1 ≤ st.revision⌝ -∗ auth.authWTok γc -∗ auth.authPubTok γa -∗ auth.authHistHalf γa hs ={⊤}=∗
+      auth.authHistHalf γa hs ∗ auth.authRetired γc ∗
+      ∃ RL : IProp GF, RL ∗
+        □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
+            ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r)))
 
 instance authBkLend_persistent (γa : auth.AuthNames) (γc : auth.AuthBkNames) (d : mvcc.KBReal) :
     Persistent (authBkLend (GF := GF) γa γc d) := by

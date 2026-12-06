@@ -455,8 +455,8 @@ theorem memberRestartFacts_gen (L L' : GooseLocalGS GF) (γ : SrvRaft) (ρ : Req
   iintro ⟨⟨%hp, %hns, #H1, #H2, -, #H4, #H5, #H6, #H7, %x, #H8⟩, #H3⟩
   isplitr
   · ipureintro
-    obtain ⟨a, b, c, d, e, g⟩ := hp
-    refine ⟨a, b, c, d, e, ?_⟩
+    obtain ⟨a, b, c, d, e, g, h⟩ := hp
+    refine ⟨a, b, c, d, e, ?_, h⟩
     rw [lease.runCfg_lm (hG := ⟨G, etcd_dist.atCtx L⟩) g]
     exact lease.runCfg_none (hG := ⟨G, etcd_dist.atCtx L'⟩)
   isplitr; · ipureintro; exact hns

@@ -7,7 +7,8 @@ error arm honest (Q6)). One spec since wal-link L1a (2026-11-17, `notes/wal-link
 server's raft loop and apply thread use the WAL at once, serialized by `w.mu`), parameterised by the files
 with no I/O error (`Sio`, `FsStepSat (NoIoErr Sio)`): the error arm only when `Sio` does not cover every
 inode (`walCov`), and then only for the whole share; a batch above `MaxSaveBatchBytes` refused before the
-lock (fork fix 0009, 2026-11-19: the former room premise `walCov Sio → saveRoom … ≤ walFreshRoom` gone). S/ =
+lock (fork fix 0009, 2026-11-19: the former room premise `walCov Sio → saveRoom … ≤ walFreshRoom` gone; wal-hdl-room
+step 3, 2026-12-06: the handle `walHdl` carries `NoFileMax`'s step guarantee in place of the room). S/ =
 `server/storage/wal/` at the pin with the local fork patches. Proved in
 `Proof/go_etcd_io/etcd/server/v3/storage/wal/WAL__Save.lean`. Lean-first.
 -/
@@ -97,8 +98,9 @@ bound on the records' size"). First (fix 0009) the batch's bytes (`saveBatchByte
 `ErrSaveBatchTooLarge` before `w.mu.Lock()`: nothing committed or written, the share back (*Refused*);
 the update is needed only for a batch that passes (`⌜saveBatchBytes … ≤ maxSaveBatch⌝ -∗ AU`), so a
 caller holding one keeps it when the batch is too large (it splits on the size first, and passes the
-update only for a batch that fits: there the refusal is impossible). A batch that passes fits the room a fresh tail leaves (`saveRoom … ≤ walFreshRoom`:
-a write past ext4's `s_maxbytes`, `fsExt`'s `maxBytes`, fails with `EFBIG`). The update commits right after `w.mu.Lock()`, before any record is encoded (a
+update only for a batch that fits: there the refusal is impossible). A write past ext4's `s_maxbytes` (`fsExt`'s `maxBytes`)
+would fail with `EFBIG`; when `Sio` covers every inode the handle (`walHdl`'s covered arm) carries `NoFileMax`'s step
+guarantee, under which such a write only stalls (wal-hdl-room step 3: no room bound). The update commits right after `w.mu.Lock()`, before any record is encoded (a
 crash mid-call leaves an image of `H ++ [op]` past the mark, `walImg`); then the entries' records, `st`'s
 unless empty (`saveState`), then a `sync` if `MustSync`, or a `cut` if the tail reached
 `SegmentSizeBytes` (which syncs; `cut.spec`'s premises: the lock and map premise at `Sio`,

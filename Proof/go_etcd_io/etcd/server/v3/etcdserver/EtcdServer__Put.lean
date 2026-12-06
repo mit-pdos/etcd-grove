@@ -48,7 +48,12 @@ theorem EtcdServer.Put.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
   intro s E ρ wl ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, #Hpin, %Hwl, Hperm, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #HputU, #Hpin, %Hwl, Hperm, #HF⟩
+  ihave #Hput := txn.putRequestIsU_base _ _ $$ HputU
+  ihave #HpU := HputU
+  iunfold txn.putRequestIsU at HpU
+  icases HpU with ⟨-, %upu, #HpU⟩
+  ihave #HpUf := apply.ufRoIs_intro _ _ _ $$ HpU
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
@@ -165,14 +170,24 @@ theorem EtcdServer.Put.wp_proof
   ipersist ClusterMemberAttrSet
   ipersist DowngradeInfoSet
   ipersist DowngradeVersionTest
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrPut op) $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+      iexists _; iframe #; try (ipureintro; simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [irrPut, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)
@@ -252,7 +267,7 @@ theorem EtcdServer.Put.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · wp_auto_lc 1
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
@@ -279,7 +294,7 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
-          iright; iframe HpE Hdep
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok2' : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
@@ -353,7 +368,7 @@ theorem EtcdServer.Put.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · wp_auto_lc 1
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
@@ -380,7 +395,7 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
-          iright; iframe HpE Hdep
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof

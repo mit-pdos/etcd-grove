@@ -119,12 +119,12 @@ theorem pres_restartFacts (N : Nat) (ms : List GMember) (ps : List w64)
       iexact Hr
 
 /-- **A started server's leader and member-id fields** (restart3's). -/
-theorem leadInv_memberID_of_req (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ srvLeadInv s ∗ ∃ mid : w64, srvMemberIDAddr s ↦□ mid := by
+theorem leadInv_memberID_of_req {au : Bool} (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ srvLeadInv s ∗ ∃ mid : w64, srvMemberIDAddr s ↦□ mid := by
   iintro #Hreq
-  iunfold isServerReq at Hreq
-  icases Hreq with ⟨⟨%v, #Hv⟩, -⟩
-  iunfold srvReqFieldsAt at Hv
+  iunfold isServerReqM at Hreq
+  icases Hreq with ⟨⟨%v, #Hv⟩, -, -⟩
+  iunfold srvReqFieldsAtM at Hv
   icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, -⟩
   isplitl
   · iunfold srvLeadInv
@@ -138,8 +138,8 @@ given back. -/
 theorem member0_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (lg : Loc) (γn : NetNames GF)
     (z : Loc × Loc) (x : GMember × MemberG GF) :
     memberStarted (GF := GF) lg γn z x -∗ threadTok -∗
-      threadTok ∗ ∃ (Ea : apply.AEnv GF) (γw : GName), ⌜Ea.authOn = false⌝ ∗
-        isServerReq z.1 Ea { x.2.ρ with wait := γw } ∗ srvRevokeBuilt z.1 Ea := by
+      threadTok ∗ ∃ (Ea : apply.AEnv GF) (γw : GName), ⌜x.2.ρ.kv.au = false⌝ ∗
+        isServerReqM x.2.ρ.kv.au z.1 Ea { x.2.ρ with wait := γw } ∗ srvRevokeBuilt z.1 Ea := by
   iintro Hst Htok
   iunfold memberStarted at Hst
   icases Hst with ⟨Hup, -, -⟩
@@ -160,8 +160,8 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (γk : KVN
     (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) : IProp GF :=
   iprop(∃ (x : GMember) (id : w64) (reg : GName) (ρ : ReqNames) (E : apply.AEnv GF) (dd : GoString)
       (γS : SwNames),
-    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ E.authOn = false⌝ ∗
-    memberRec m γS γn x.Name' x.Peer' x.Client' ∗ srvAppliedInv s E ρ.rd ∗
+    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.au = false⌝ ∗
+    memberRec m γS γn x.Name' x.Peer' x.Client' ∗ srvAppliedInvM s E ρ.rd ∗
     srvDataDir s (memberDataDir x.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
     srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
     netHttpOk γn id ∗
@@ -193,7 +193,7 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨-, Htok⟩
   ihave ⟨#Hlead, %mid, #Hmid⟩ := leadInv_memberID_of_req z.1 Ea { x.2.ρ with wait := γw } $$ Hreq
-  ihave #Hai := isServerRead_applied z.1 Ea x.2.ρ.rd $$ Hrd
+  ihave #Hai := etcd_restart1.isServerReadM_applied _ z.1 Ea x.2.ρ.rd $$ Hrd
   ihave #Hrf' : etcdstart.memberRestartFacts { γ with reg := r } x.2.ρ x.2.id $$ []
   · rw [← hr]; iexact Hrf
   iframe Htok
@@ -240,9 +240,9 @@ theorem bootR_at (k N : Nat) (ids ps : List w64) (ctxs : List (List w8)) (boot :
 /-- `put(s, j)` at a `w64` argument (restart3's). -/
 theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
-    [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
+    [ReceiptBoundLe GF (2 ^ 48)] (hE : ρ.kv.au = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReqM ρ.kv.au s E ρ ∗ kvWlIsM ρ.kv.au ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
         (Val #s)) (Val #j))
@@ -443,6 +443,7 @@ theorem Run.wp_proof
   · rw [r3Inv_st p0.2.2.ρ.rd.kv γk hgok0.2.1 γc]; iexact Hinv
   ihave #Hpin₀ : kvWlIs p0.2.2.ρ.rd.kv none $$ []
   · rw [kvWlIs_congr hgok0.2.2.2.2.2.2]; iexact Hpin
+  ihave #HpinM₀ := kvWlIsM_none p0.2.2.ρ.rd.kv.au p0.2.2.ρ.rd.kv $$ Hpin₀
   ihave %Hsll := ownSlice_len $$ Hssl
   have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z ssl.len := by
     obtain ⟨h1, h2⟩ := Hsll; simp only [List.length_map, hzk] at h1; constructor <;> word

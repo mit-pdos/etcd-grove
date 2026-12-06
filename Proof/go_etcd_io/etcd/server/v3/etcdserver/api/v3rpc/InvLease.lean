@@ -74,7 +74,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 `pbLeaseGrantRequest.recv`). Its `ID` is owned (`leaseGrantReqIdOwn`, the wire model's `recvOwn`;
 the lease-grant plan, 2026-11-02: until then read-only here). Not `null` (amendment (H)). -/
 def leaseGrantReqIs (r : Loc) (m : w64 × w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ m.1)
+  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ m.1 ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseGrantRequest r u)
 
 /-- **The decoded `*pb.LeaseGrantRequest` `r`'s `ID`, owned** at `id` (`pbLeaseGrantRequest.recvOwn`):
 the server's `LeaseGrant` writes a fresh id there when it is `0` (`v3_server.go:436-439`). -/
@@ -89,7 +90,8 @@ instance leaseGrantReqIs_persistent (r : Loc) (m : w64 × w64) :
 `pbLeaseRevokeRequest.recv`). Not `null` (the lease-expiry plan's X6, as amendment (H) for the
 grant: the generated handler decodes into its own fresh allocation). -/
 def leaseRevokeReqIs (r : Loc) (id : w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id)
+  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseRevokeRequest r u)
 
 instance leaseRevokeReqIs_persistent (r : Loc) (id : w64) :
     Persistent (leaseRevokeReqIs (GF := GF) r id) := by
