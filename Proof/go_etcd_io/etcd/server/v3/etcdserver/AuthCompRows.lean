@@ -627,9 +627,9 @@ theorem isServerBuiltM_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci 
       isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
   have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
-  dsimp only [AuthC.isOn] at hK
+  try dsimp only [AuthC.isOn] at hK
   unfold isServerBuiltM isServerBuiltOn isServerBuiltC srvBuiltRC
-  simp only [AuthC.isOn]
+  try simp only [AuthC.isOn]
   iintro ⟨⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩, Hsk⟩
   obtain ⟨h1, h2, h3, h4⟩ := HEr
   ihave Happ := hA.1 $$ Happ

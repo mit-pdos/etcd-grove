@@ -240,17 +240,18 @@ theorem applied_log_at [HasExt reflectExt] :
   ⟨EtcdServer.wp_setAppliedIndex, EtcdServer.wp_apply, appliedLogAt_agree⟩
 
 /-- **`*EtcdServer` meets the read loop's `server` contract** (`isReadServer`, the request path's
-unit 4b; its nine methods linked): from the server's facts (`isServerReq`, `isServerRead`), with
+unit 4b; its nine methods linked): from the server's views at the deployment's auth setting `au`
+(`isServerReqM`, `isServerReadM`; no-mode N3 m5a: until then the auth-off views), with
 the caller's resource `srvReadLR s` (the logger's and the two notifiers' reader slots) and the id
 resource `idCred ρ.ids 1` (the id budget; since R7b the id's `NextRequestID` also mints raft's
 fresh read-context token and read credit from the server's mint, at the read names `ρ.rd = γr`). -/
-theorem read_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem read_server (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (hρ : ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ⊢
+        isServerReqM au s E ρ ∗ isServerReadM au s E γr ⊢
       isReadServer (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) γr (srvReadLR s)
         (idCred ρ.ids 1) :=
-  isReadServer_of_server EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
+  isReadServer_of_serverM au EtcdServer.wp_ApplyWait EtcdServer.wp_Done EtcdServer.wp_Stopping
     EtcdServer.wp_LeaderChanged EtcdServer.wp_FirstCommitInTermNotify EtcdServer.wp_NextRequestID
     EtcdServer.wp_RequestTimeout EtcdServer.wp_AppliedIndex EtcdServer.wp_Logger s E ρ γr hρ
 
@@ -2515,45 +2516,6 @@ theorem server_start [HasExt reflectExt] : EtcdServer.start.spec (GF := GF) (hG 
 (`isServer…C`). -/
 theorem server_Start [HasExt reflectExt] : EtcdServer.Start.spec (GF := GF) (hG := hG) := EtcdServer.wp_Start
 
-/-- **`start` gives the request path's views** (the request path's unit 4c): from the construction
-premise, `start` returns the views `range_linearizable`, `txn_applied` and the v3rpc results take
-(`isServerReq`, `isServerRead`), the read loop's `server` contract over them (`read_server`), and
-the read loop's lock's reader slots that `start` hands on (`srvRdCall`'s `srvReadReader`;
-`srvStartReadN`: revoke-open, 2026-11-06, `actualMaxReaders` less those `start` keeps for the
-revocation's outer goroutine, `srvRevokeCtx`): those results are conditional
-on `isServerBuilt` and the stop's slot (`srvStop.slot`, R2c-3) alone (and each call's own
-resources). The slot is what `NewServer` keeps for the stop (`NewServer.specG`'s post, the sealed
-`srvStop.keep`), at the raft environment `Er` whose transport stop right is that slot's
-(`srvEr`'s `ST`, `srvTrStopK γk`; `srvStop.slot_intro`). -/
-theorem start_gives_views [HasExt reflectExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
-    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (Hrb : receiptBound GF ≤ N + 1) (Hrb48 : receiptBound GF ≤ 2 ^ 48) (Hai0 : ai₀ = W64 0) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerBuilt s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ∗ srvStop.slot s E γn Er }}
-      (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
-    {{ RET #(); ∃ γw : GName, isServerReq s E { ρ with wait := γw } ∗ isServerRead s E γr ∗
-        isReadServer (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) γr (srvReadLR s)
-          (idCred ρ.ids 1) ∗
-        [∗list] _x ∈ List.replicate srvStartReadN (), srvReadReader s γr }} := by
-  iintro %Φ ⟨#Hpkg, Hb, Hsk⟩ HΦ
-  -- `start.spec` at the slot's `off`
-  imod isServerBuilt_offC s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb Hsk] with ⟨%hm, Hb⟩
-  · iframe Hb Hsk
-  have h' := server_start false s γ ci TM .off E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
-  simp only [srvStopReqK, rnWalTokLM, cond_false, AuthC.isOn, isServerReqM_false, isServerReadM_false, kvStM_false] at h'
-  iapply h' $$ [Hb]
-  · iframe Hpkg Hb
-    ipureintro; exact ⟨hm, Hrb48, Hrb, Hai0⟩
-  inext
-  iintro ⟨%γw, #Hreq, #Hrd, -, Hst, -⟩
-  iunfold srvStarted at Hst
-  iNamed Hst
-  ihave #Hrs := read_server s E { ρ with wait := γw } γr Hρrd $$ [$Hpkg $Hreq $Hrd]
-  iapply HΦ
-  iexists γw
-  iframe Hreq Hrd Hrs Hrds
-
 /-- **The FIFO scheduler's contract** (`schedule.Scheduler.Schedule`, the trust boundary; the request
 path's unit 4c): a job scheduled with a tracked chain runs after every job scheduled before it on
 the same scheduler, its `Prev` the previous job's `Post` (`schedPre`/`schedPost`, the queue of saved
@@ -2781,7 +2743,6 @@ end Perennial
 #print axioms Perennial.EtcdGrove.server_run
 #print axioms Perennial.EtcdGrove.server_start
 #print axioms Perennial.EtcdGrove.server_Start
-#print axioms Perennial.EtcdGrove.start_gives_views
 #print axioms Perennial.EtcdGrove.scheduler_fifo
 #print axioms Perennial.EtcdGrove.server_raft_node_start
 

@@ -162,7 +162,7 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
   ihave ⟨%Hr, #Hlb⟩ := hP r $$ Hpm
   iunfold srvCompactR at HR
   icases HR with ⟨Hlt, Hlr, Hrd, Hmr⟩
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E ρ.rd $$ Hsrd
+  ihave #Hkvi := isServerReadM_kvInvs ρ.kv.au s E ρ.rd $$ Hsrd
   ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E ρ.rd $$ Hkvi
   ihave %Hcrt := srvKVInvsM_cret s E ρ.rd $$ Hkvi
   haveI := Hwit.1
