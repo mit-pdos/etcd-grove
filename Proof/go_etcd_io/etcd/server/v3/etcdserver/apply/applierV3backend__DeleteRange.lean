@@ -45,7 +45,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   iunfold apply.deletePre at Hpre
   icases Hpre with ⟨%Hrq, #Hcp, #Hr, Hpre, %Tw, %Hwt⟩
   iunfold apply.mPre at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iunfold apply.leasesLive at Hlive
   icases Hlive with ⟨%L, #Hknown, Hu, HltL, HWt⟩
   iunfold EtcdGrove.lease.lessorUserW at Hu
@@ -105,7 +105,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
       isplitr
       · ipureintro; first | rfl | trivial
       iexact HY
-  ihave Hkb : txn.kvBackend E.γ 1 B (E.Pk B) E.f $$ [Hbk Hhk]
+  ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
   ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
   · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
@@ -113,7 +113,7 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
-  wp_apply (hDel todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o 1 B (E.Pk B)
+  wp_apply (hDel todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o (1 : Qp).half B (E.Pk B)
       Pre Q Post E.f none false L (mvcc.leaseItemsOf (mvcc.stateAfter log)) _ E.win)
       $$ [$Hkv $Hmr $Hr $Hown $Hwit $HlgN $Hkb $Hcs $Hau]
     as %resp %trace %err ⟨Hmr, Hkb, %Htrn, HPost, ⟨%te', Htrc⟩, -, %σ₀, -, Hout⟩
@@ -149,13 +149,13 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
     iframe Hres Hresp Hhdr Hrt
     isplitl []
     · ipureintro; exact ⟨Herr, h2, by unfold apply.delOk at hlen; omega⟩
-    isplitl [Hw Hbk Hhk Htie Hown Hrdo Hrvk Hard HltL]
+    isplitl [Hw Hbk Htk Hhk Htie Hown Hrdo Hrvk Hard HltL]
     · iexists L
       isplitl []
       · ipureintro
         exact apply.leaseExactL_other L rq log _ (by rw [hk]; decide) (by rw [hk]; decide)
       iapply (apply.kvOwnAt_of_split E _ B c L)
-      iframe Hw Htie Hbk Hhk Hard
+      iframe Hw Htie Hbk Htk Hhk Hard
       isplitr [Hown Hrdo Hrvk HltL]
       · iapply apply.leasesKnown_commit_delete $$ Hknown
       iunfold EtcdGrove.lease.lessorUserW

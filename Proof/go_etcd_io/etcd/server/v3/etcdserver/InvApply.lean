@@ -1174,13 +1174,17 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
 
 /-- The next entry to process, processed with no writes (the applier's outcome without the
 batch lock, or code that applies nothing): it is processed. Sound only where no write has
-happened, which is what the callers' contracts and code establish. -/
+happened, which is what the callers' contracts and code establish. With a caller's resource `R` for the
+link's step (d6 §13.5's Q3, option (a), 2026-12-06: the server re-links its mirror to the committed prefix
+ending at `i`, `lkStep_srvLink_skipId`, with `R` the skipped entry's "KV step is the identity" fact; `True`
+at the trivial link). -/
 theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)
     (_hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (Lk : TLink GF := TLink.triv)
-    (hL : lkStep γ Lk iprop(True) s { s with p := i } := by exact lkStep_triv _ _ _ _) :
-    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ applyThread γ s ={⊤}=∗
-      applyThread γ { s with p := i } := by
-  iintro #Hinv Hrow Hst
+    (R : IProp GF := iprop(True))
+    (hL : lkStep γ Lk R s { s with p := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ R -∗
+      applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } := by
+  iintro #Hinv Hrow HR Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
@@ -1198,9 +1202,7 @@ theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending 
   ihave #Hir' := Hrow $$ Hir
   icases Hrel with %Hok
   imod ghostVar_update_halves { s with p := i } $$ Hst Hs with ⟨Hst, Hs⟩
-  ihave Ht0 : (iprop(True) : IProp GF) $$ []
-  · itrivial
-  icases hL $$ [$Ht0 $HL] with HL
+  icases hL $$ [$HR $HL] with HL
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
@@ -1243,7 +1245,9 @@ theorem skip_done (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending =
   iintro #Hinv Hst
   ihave Hw : iprop(□ (True : IProp GF) -∗ □ (True : IProp GF)) $$ []
   · iintro #H; iexact H
-  iapply skip_doneR (Rw := TRow.triv) γ s i hp hi hlt $$ Hinv Hw Hst
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  iapply skip_doneR (Rw := TRow.triv) γ s i hp hi hlt $$ Hinv Hw Ht0 Hst
 
 /-- `ci := i` outside the batch lock, for a processed entry `i` above `ci` (the deferred
 update of `applyEntryNormal`, after an entry with no writes). -/
