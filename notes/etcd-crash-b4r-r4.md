@@ -202,7 +202,16 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, session b4r-r9; branch `b4r-r9-wip/2026-12-06`, on `b4r-r8-wip/2026-12-06` with `origin/lean`
+**START HERE (2026-12-06, session b4r-r9fin; branch `b4r-r9/2026-12-06`, the WIP below finished, `origin/lean` `597721db39`
+merged). Green.**
+- **Fixed** the two errors below as proposed (proof-internal); nothing else followed.
+- **Gates (on `0a88293493`):** full VM build 74451 jobs exit 0; `tcb-report --check` 0 (312 axioms, 0 `sorry`s, 63
+  opaques, unchanged); `axiom-tok-check --check` 0; `mode-check --check` 0 (480); tier ok (191); bounds ok (380). Reach
+  scan (scratch collection, all 10259 roots, no `--reuse`): `nomention` `IsDirWriteable.specWal`, `walRowAt`,
+  `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`,
+  `bootstrapWalDirWriteable.spec`: no axiom mentions any.
+
+**Earlier START HERE (2026-12-06, session b4r-r9; branch `b4r-r9-wip/2026-12-06`, on `b4r-r8-wip/2026-12-06` with `origin/lean`
 `2009af5af1` merged). WIP: NOT green; stopped at the context budget.**
 - **What is written** (ledger 2026-12-06 "`fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update"):
   `IsDirWriteable.specWal` restated in place with `wal.Exist.spec`'s crash-aware update (COMM `notCrashed ∗ ⌜o ≠ none⌝ ∗

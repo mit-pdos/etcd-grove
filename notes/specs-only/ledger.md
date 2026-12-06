@@ -22328,8 +22328,9 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (restated); the lent and owned forms are corollaries. `RecordSnapshotDrop` is not a callee before `Open` (a method of
   the open WAL, in `openWALFromSnapshot` after `ReadAll`): no lent form here.
 - **Decision.** Adopted by the worker (94365971, B4-R R9): a proved spec restated stronger (the owned form an
-  instance), nothing trusted; no axiom mentions `IsDirWriteable.specWal`, `walRowAt` or the new names (R9's `nomention`
-  scan).
+  instance), nothing trusted. Reach (fresh scan, scratch collection, all 10259 roots, no `--reuse`, on `0a88293493`):
+  `nomention` `IsDirWriteable.specWal`, `walRowAt`, `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`,
+  `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`, `bootstrapWalDirWriteable.spec`: no axiom mentions any.
 
 ## 2026-12-06 — FIT (A) step 3a for Range and Txn: `txn.rangeRespRt` and `txn.respsRt` pin the unknown fields of their frozen contents (#81; branch `grpc-fit3b/2026-12-06`; decision coordinator-E #81 7454307679)
 
