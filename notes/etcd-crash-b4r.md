@@ -17,6 +17,40 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W11, handle one-shot + STOP at the switch, 2026-12-06; B4R-W10's below)
+
+- **Task 0 green** (merge of `b4r-r10rev`): CrashContractK, SrvRowsFromImage, MemberSlotAlloc, MemberBoot,
+  CrashImageKRFHolds, no fallout.
+- **Tasks 1-2 done, `590d2f93c6`, built.** Targets CrashContractK, KeepSlotRows, RestartWalProbeLent, SrvFilesLent,
+  SrvRowsFromImage, MemberSlotAlloc, MemberBoot, CrashImageKRFHolds, MemberBootHolds. All their `.olean`s were rewritten
+  after the edits, so they compiled. Caveat: Lake's final status line was cut off by an output pipe, so "green" rests on
+  the `.olean`s. tier-check ok. No axiom, `sorry`, opaque, premise or statement added.
+  - `InvCrashImage.lean`:
+    - `WalH` holds the area's instances, so it is not `Pos.Countable`. The ghost variable holds its **pure key**
+      instead: `walHKey h := (h.w, (h.γ.γ, h.γ.γl, h.γ.inc), h.md, h.γh)`.
+    - `walH_eq_of_key`: equal `toWalA` and equal key give `h = h'` (`inj` is a Prop).
+    - New: `srvHdlPending γ` (`dghostVar γ 1 none`), `srvHdlShot γ h` (persistent, key of `h`), `srvHdl_alloc`,
+      `srvHdl_shoot`, `srvHdlShot_agree` (gives `walHKey h = walHKey h'`), `srvHdlPending_shot`.
+    - `SrvRowsB` gains `γhw`.
+    - `srvWalRowT`: `.files dr` carries `srvHdlPending B.γhw` **in the row**, so the `.files true → .handle` update
+      consumes it and shoots it. `.handle` is `∃ h, srvHdlShot B.γhw h ∗ walHistH h … ∗ ⌜three facts⌝`.
+  - Users fixed: `srvWalRow_files`, `srvWalRowT_crash` (KRFHolds), `srvRowsInit_ofImage` (allocates `γhw`), and
+    MemberSlotAlloc's arbitrary `B`.
+  - `walFilesFactsC_restartHist`: moved to `InvCrashImage.lean`, same statement. Its name is now `EtcdGrove.…`, no
+    longer `crashK.…`; nothing used it. Added `public import …storage.WalHistLemmas`.
+- **Task 3 STOP (not started).** Today's contract reaches theorem A as a hypothesis:
+  - `MemberDir.bootContract`'s `.crashed` case names `bootstrapCrashContract` (MemberDir.lean:258).
+  - `member_crash_boot` gets it from `hCrashC : bootstrap.specCrashContract`.
+  - EtcdBootCOff.lean:92-93 takes that hypothesis, and Link passes `wp_bootstrapCrashContract` (Link.lean:4561).
+  - Putting `bootstrapCrashContractK` where today's contract is means:
+    - `.crashed` reads `bootstrapCrashContractK cfg U γ id N dir`;
+    - EtcdBootCOff's hypothesis changes from `bootstrap.specCrashContract` to a new
+      `bootstrap.specCrashContractK` (the same premises, `⊢ bootstrapCrashContractK …`);
+    - Link has no proof of it to pass until 94365971's cores land.
+  - The restart branch cannot be done without the switch: the image's files row and counter can sit either in
+    `srvCrashImageRest` or in the slot's rows, not both (B4R-W7).
+  - The revival's take may be needed as a 4th law (CrashContractK header).
+
 ## START HERE (agent B4R-W10, lean merged, 2026-12-06; B4R-W9's below)
 
 - **Merged `lean` `7f0502a174`** (imgrow9, nocmp Stage B + N3 3a-ii, i88w-w3, p2-iv) as `24fdc81a7c`: no conflicts
