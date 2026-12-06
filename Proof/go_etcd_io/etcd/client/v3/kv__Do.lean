@@ -37,7 +37,7 @@ theorem kv.Do.wp_generic
     (wp_retry_DeleteRange : retryKVClient.DeleteRange.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     kv.Do.specG (GF := GF) (hG := hG) := by
-  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr
+  intro api conn addr ci om cd opv o Sp Qp Sr Qr Sd Qd Ψr Ψp
   wp_start as ⟨Hlt, #Hkv, #Hom, #Hctx, #Hce, #Hat, Hrun, %Hsz⟩
   iunfold kvObjAtC at Hkv
   icases Hkv with ⟨%rkv, %sl, #Hremote, #Hrkv, #Hconn, #Hcopts, #Hco⟩
@@ -77,7 +77,10 @@ theorem kv.Do.wp_generic
       iapply HΦ
       iframe Hlt
       isplitr
-      · iright; iintro %h; exact absurd h.2.2 (by simp [hsv])
+      · iright
+        isplitl []
+        · iintro %h; exact absurd h.2.2 (by simp [hsv])
+        · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
       unfold doOut
       simp only [Ht, ↓reduceIte]
       unfold rangeCallOut
@@ -108,7 +111,10 @@ theorem kv.Do.wp_generic
       iapply HΦ
       iframe Hlt
       isplitr
-      · iright; iintro %h; exact absurd rfl h.2.1
+      · iright
+        isplitl []
+        · iintro %h; exact absurd rfl h.2.1
+        · iintro %h; exact absurd rfl h.2
       unfold doOut
       simp only [Ht, ↓reduceIte]
       unfold rangeCallOut
@@ -133,8 +139,10 @@ theorem kv.Do.wp_generic
           · icases Hd' with (%hd | #Hd2)
             · exact absurd hd (by simp)
             iright
-            iintro -
-            iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+            isplitl [Heo1]
+            · iintro -
+              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+            · iintro %h; first | exact absurd (h.1.symm.trans Ht) (by decide) | exact absurd h.1 (by decide)
           · ileft; iexact hctx
         unfold doOut
         simp only [Ht, ↓reduceIte]
@@ -158,12 +166,12 @@ theorem kv.Do.wp_generic
         { state' := zeroValDef, Key' := opv.key', Value' := opv.val', Lease' := opv.leaseID',
           PrevKv' := opv.prevKV', IgnoreValue' := opv.ignoreValue',
           IgnoreLease' := opv.ignoreLease', unknownFields' := slice.nil, sizeCache' := 0 }
-        o.key o.val) Qp) $$ [Hrun]
+        o.key o.val) Qp Ψp) $$ [Hrun]
     · simp only [putReqOp, putWireOf, hlease, hpk, hiv, hil]
       iapply kvReqPre_conn api rkv conn go!"/etcdserverpb.KV/Put" (.inl rfl) addr vs _ Hsc $$ [Hrun]
       iframe Hremote Hrkv Hrun
-    wp_apply wp_retry_Put rkv conn addr Sp Qp ci om cd _ _ o.key o.val sl vs $$ [Hlt «$r0» Hrun']
-      as %resp %err ⟨Hlt, -, Hres⟩
+    wp_apply wp_retry_Put rkv conn addr Sp Qp ci om cd _ _ o.key o.val sl vs Ψp $$ [Hlt «$r0» Hrun']
+      as %resp %err ⟨Hlt, -, Hres, Heo⟩
     · iframe #
       iframe
       try (simp only []; iframe #)
@@ -175,8 +183,11 @@ theorem kv.Do.wp_generic
       iapply HΦ
       iframe Hlt
       isplitr
-      · iright; iintro %h; exfalso
-        first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
+      · iright
+        isplitl []
+        · iintro %h; exfalso
+          first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
+        · iintro %h; exact absurd rfl h.2
       unfold doOut
       rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
       unfold putCallOut
@@ -188,15 +199,25 @@ theorem kv.Do.wp_generic
       | nil => exact absurd rfl Hne
       | ok ei =>
         wp_auto
-        ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-        wp_apply wp_ContextError ci cd (GoInterface.ok ei) mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+        ihave Heo1 := Heo $$ %(by simp)
+        iunfold ifcErrOut at Heo1
+        icases Heo1 with ⟨%d, #Hd, Heo1⟩
+        wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
         · iframe #; ipureintro; exact fun _ => Hce'
         ihave #Hcl' := Hclw $$ Hcl
         iapply HΦ
         iframe Hlt
-        isplitr
-        · iright; iintro %h; exfalso
-          first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
+        isplitl [Heo1]
+        · icases Hd' with (Hd' | #hctx)
+          · icases Hd' with (%hd | #Hd2)
+            · exact absurd hd (by simp)
+            iright
+            isplitl []
+            · iintro %h; exfalso
+              first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
+            · iintro -
+              iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+          · ileft; iexact hctx
         unfold doOut
         rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
         unfold putCallOut
@@ -235,8 +256,11 @@ theorem kv.Do.wp_generic
       iapply HΦ
       iframe Hlt
       isplitr
-      · iright; iintro %h; exfalso
-        first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
+      · iright
+        isplitl []
+        · iintro %h; exfalso
+          first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
+        · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
       unfold doOut
       rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
         show (W64 3 = W64 2) = False by decide, ↓reduceIte]
@@ -256,8 +280,11 @@ theorem kv.Do.wp_generic
         iapply HΦ
         iframe Hlt
         isplitr
-        · iright; iintro %h; exfalso
-          first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
+        · iright
+          isplitl []
+          · iintro %h; exfalso
+            first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
+          · iintro %h; first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd h.1 (by decide)
         unfold doOut
         rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
           show (W64 3 = W64 2) = False by decide, ↓reduceIte]
@@ -291,7 +318,8 @@ theorem kv.Do.wp_members
     wp_retry_DeleteRange wp_ContextError api conn (ms.map SrvAt.addr) ci om cd opv o
     (GrpcSpec.md (kvPutSpec ms)) (putAns ms F (putWireOf o) Q)
     (GrpcSpec.md (kvRangeSpec ms)) (rangeAns ms c F (rangeWireOf o) Q)
-    (GrpcSpec.md (kvDeleteSpec ms)) (delAns ms F (deleteWireOf o) Q) (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
+    (GrpcSpec.md (kvDeleteSpec ms)) (delAns ms F (deleteWireOf o) Q) (fun _ => iprop(True))
+    (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · iframe #
     iframe Hlt Hat
     isplitl [Hrun]; rotate_left
@@ -359,7 +387,8 @@ theorem kv.Do.wp_proof
     wp_retry_DeleteRange wp_ContextError api conn addrs ci om cd opv o
     (etcdPutSpecV γ) (putStOk γ (putWireOf o) Q)
     (etcdRangeSpecV γ) (rangeStOk (rangeWireOf o) Q)
-    (etcdDeleteSpecV γ) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
+    (etcdDeleteSpecV γ) (delStOk (deleteWireOf o) Q) (fun _ => iprop(True))
+    (fun _ => iprop(True))) $$ [Hlt Hat Hrun]
   · iframe #
     iframe Hlt Hat
     isplitl [Hrun]; rotate_left

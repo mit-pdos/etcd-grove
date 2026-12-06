@@ -30,7 +30,7 @@ theorem kVClient.Txn.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
     (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     kVClient.Txn.spec (GF := GF) (hG := hG) := by
-  intro kc conn addr Spec Q ctx om cd inp req t opts vs
+  intro kc conn addr Spec Q ctx om cd inp req t opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Ht, #Hopts, #Hok, %Hsz⟩
   wp_auto
   wp_apply wp_StaticMethod as %sm ⟨#Hsm, %Hsms⟩
@@ -55,7 +55,7 @@ theorem kVClient.Txn.wp_proof
   ihave Hblank : pbTxnResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbTxnResponse]
     iexact «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/Txn" pbTxnRequestT pbTxnResponseT pbTxnRequestT_reg pbTxnResponseT_reg Spec t Q ctx om cd inp «$r0_ptr» copts
+  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Txn" pbTxnRequestT pbTxnResponseT pbTxnRequestT_reg pbTxnResponseT_reg Spec t Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   rw [show (pbTxnRequestT (GF := GF)).ty = etcdserverpb.TxnRequest.ty from rfl,
     show (pbTxnResponseT (GF := GF)).ty = etcdserverpb.TxnResponse.ty from rfl] at hI
@@ -68,18 +68,20 @@ theorem kVClient.Txn.wp_proof
       iexact Hrpc
     try (ipureintro; first | exact Hsz.2.1 | exact Hsz | exact (by decide : wireSlack < grpcMsgMax))
   icases Hin' with ⟨%req', Hin', -⟩
-  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse⟩)
+  icases Hres with (⟨%Herr, %m', Hm, -, Hq⟩ | ⟨%Herr, #Hse, #Hcl, Heo⟩)
   · subst Herr
     wp_auto
     iapply HΦ
     iframe Hlt
     iframe
-    unfold txnCallOut
-    ileft
-    isplitl []
-    · ipureintro; rfl
-    iexists m'
-    iframe
+    isplitl
+    · unfold txnCallOut
+      ileft
+      isplitl []
+      · ipureintro; rfl
+      iexists m'
+      iframe
+    · iintro %h; exact absurd rfl h
   · obtain ⟨Hne, Hce⟩ := Herr
     cases err with
     | nil => exact absurd rfl Hne
@@ -87,12 +89,15 @@ theorem kVClient.Txn.wp_proof
       wp_auto
       iapply HΦ
       iframe Hlt
-      iframe
-      unfold txnCallOut
-      iright
-      iframe #
-      ipureintro
-      exact ⟨Hne, Hce, rfl⟩
+      isplitl [Hin']
+      · iframe
+      isplitr [Heo]
+      · unfold txnCallOut
+        iright
+        iframe #
+        ipureintro
+        exact ⟨Hne, Hce, rfl⟩
+      · iintro -; iexact Heo
 
 end proof
 

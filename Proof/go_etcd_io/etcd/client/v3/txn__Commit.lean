@@ -34,7 +34,7 @@ an attempt on the connection `conn` of the builder's `*kv` `api` may deliver (`a
 theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
     txn.Commit.specG (GF := GF) (hG := hG) := by
-  intro tp api0 conn0 addr ci om cd b Spec Q
+  intro tp api0 conn0 addr ci om cd b Spec Q Ψe
   wp_start as ⟨Hlt, Htx, #Hom, #Hkv0, #Hobj0, #Hrpc, Hrun, %Hsz⟩
   iunfold txnObjAt at Htx
   icases Htx with ⟨%Htpn, %api, %cosl, %csl, %ssl, %fsl, %cps, %sps, %fps, %iw, #Hkvf, #Hkv, #Hctxf,
@@ -65,14 +65,14 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, -⟩
   ipersist Hcsl; ipersist Hssl; ipersist Hfsl
   ihave Hrun' : reqPre conn0 go!"/etcdserverpb.KV/Txn" addr vs
-      (attemptPre conn0 om Spec (txnWireOf b.model) Q) $$ [Hrun]
+      (attemptPre conn0 om Spec (txnWireOf b.model) Q Ψe) $$ [Hrun]
   · iapply kvReqPre_conn api rkv conn0 go!"/etcdserverpb.KV/Txn" (.inr (.inr rfl)) addr vs _ Hsc $$ [Hrun]
     iframe Hremote Hrkv
     iapply txnReqPre_kv tp api addr $$ [Hrun]
     iframe Hrun
     unfold txnKvIs; iexact Hkvf
-  wp_apply wp_retry_Txn rkv conn0 addr Spec Q ci om cd _ _ (txnWireOf b.model) cosl vs $$ [Hlt «$r0» Hrun']
-    as %resp %err ⟨Hlt, -, Hres⟩
+  wp_apply wp_retry_Txn rkv conn0 addr Spec Q ci om cd _ _ (txnWireOf b.model) cosl vs Ψe $$ [Hlt «$r0» Hrun']
+    as %resp %err ⟨Hlt, -, Hres, Heo⟩
   · iframe #
     iframe
     isplitl []; rotate_left
@@ -88,6 +88,8 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
     · inext; itrivial
     iapply HΦ
     iframe Hlt
+    isplitr
+    · iintro %h; exact absurd rfl h
     unfold txnCallOut
     ileft
     iframe Hm
@@ -97,14 +99,29 @@ theorem txn.Commit.wp_generic (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
     | nil => exact absurd rfl Hne
     | ok ei =>
       wp_auto
-      ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
-      wp_apply wp_ContextError ci cd (GoInterface.ok ei) mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+      -- the description `ContextError` keeps is the attempt's (`ifcErrOut`'s), or the error becomes
+      -- the context's
+      ihave Heo1 := Heo $$ %(by simp)
+      iunfold ifcErrOut at Heo1
+      icases Heo1 with ⟨%d, #Hd, Heo1⟩
+      wp_apply wp_ContextError ci cd (GoInterface.ok ei) d $$ [$Hse $Hd] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
       · iframe #; ipureintro; exact fun _ => Hce'
       ihave #Hcl' := Hclw $$ Hcl
       wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked]
       · inext; itrivial
       iapply HΦ
       iframe Hlt
+      isplitl [Heo1]
+      · iintro %h
+        icases Hd' with (Hd' | #hctx)
+        · icases Hd' with (%hd | #Hd2)
+          · exact absurd hd (by simp)
+          ileft
+          iapply (ifcErrOut_intro _ _ _ _ d) $$ Hd2 Heo1
+        · iright
+          iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at hctx
+          icases hctx with ⟨%e', %m', %H', -⟩
+          ipureintro; exact ⟨e', H'.1, H'.2.2⟩
       unfold txnCallOut
       iright
       iframe #
@@ -122,17 +139,22 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
   icases txnObjAt_outMD tp (ms.map SrvAt.addr) ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
   -- the plain spec at every metadata (`GrpcSpec.md`)
   iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api conn (ms.map SrvAt.addr) ci om cd b
-    (GrpcSpec.md (kvTxnSpec ms)) (txnAns ms c F (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu] HΦ
-  iframe #
-  iframe Hlt Hobj
-  isplitl []
-  · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcTxn ms) $$ Hregs
-  isplitl [Hu]; rotate_left
-  · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
-  iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
-    ((txnSpec_of ms c F (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2).trans
-      (attemptPre_md conn om (kvTxnSpec ms) _ _)))
-  iframe Hk Hu
+    (GrpcSpec.md (kvTxnSpec ms)) (txnAns ms c F (txnWireOf b.model) Q) (fun _ => iprop(True)))
+    $$ [Hlt Hobj Hu]
+  · iframe #
+    iframe Hlt Hobj
+    isplitl []
+    · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcTxn ms) $$ Hregs
+    isplitl [Hu]; rotate_left
+    · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
+    iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
+      ((txnSpec_of ms c F (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2).trans
+        (attemptPre_md conn om (kvTxnSpec ms) _ _)))
+    iframe Hk Hu
+  inext
+  iintro %resp %err ⟨Hlt, -, Hout⟩
+  iapply HΦ
+  iframe Hlt Hout
 
 /-- `t.Commit()` on a builder over a `*kv` of etcd's KV `γ` (D44; stage A, 2026-11-27):
 `txn.Commit.wp_generic` at the view spec the `*kv`'s endpoints register (`isKv`,
@@ -151,7 +173,7 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
   icases txnObjAt_kv tp addrs ci cd b $$ Hobj with ⟨%api', %conn, #Hkv', #Hkc, Hobj⟩
   icases txnObjAt_outMD tp addrs ci cd b $$ Hobj with ⟨Hobj, %om, #Hom⟩
   iapply (txn.Commit.wp_generic wp_retry_Txn wp_ContextError tp api' conn addrs ci om cd b
-    (etcdTxnSpecV γ) (txnStOk γ (txnWireOf b.model) Q)) $$ [Hlt Hobj Hu]
+    (etcdTxnSpecV γ) (txnStOk γ (txnWireOf b.model) Q) (fun _ => iprop(True))) $$ [Hlt Hobj Hu]
   · iframe #
     iframe Hlt Hobj
     isplitl []
@@ -164,7 +186,7 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     · iexact Hnr
     · iexact Hu
   inext
-  iintro %resp %err ⟨Hlt, Hout⟩
+  iintro %resp %err ⟨Hlt, -, Hout⟩
   iapply HΦ
   iframe Hlt
   iapply (txnCallOut_st γ) $$ Hout

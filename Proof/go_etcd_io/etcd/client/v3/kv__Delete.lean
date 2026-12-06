@@ -39,7 +39,8 @@ theorem kv.Delete.wp_generic
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opDeleteModel key gs) (fun _ _ _ _ => iprop(False))
-      (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Sd Qd (fun _ => iprop(True)) $$ [Hlt Hrun]
+      (fun _ => iprop(True)) (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Sd Qd (fun _ => iprop(True))
+      (fun _ => iprop(True)) $$ [Hlt Hrun]
     as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt

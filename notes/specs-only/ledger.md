@@ -19168,3 +19168,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `sint.Z n = (client.etcdMaxTxnOps : Int) →` (after `srvLevels`), which `servesOff_law_holds` passes from
   `grpcUpMAt` (`client.sint_etcdMaxTxnOps`). Without it the law's Txn conjunct is unprovable at T3's view entry.
 - **Decision.** post-budget.md's "Follows from it" (approved with the trusted change).
+
+## 2026-12-06 — the client's Put and Txn carry the error description (`ifcErrOut`), as Range's (#84 kvscw, helper srv11)
+
+- **Defect.** `kVClient.Put`/`Txn`, `retryKVClient.Put`/`Txn`, `kv.Do.specG`'s put arm, `kv.Put.specG` and
+  `txn.Commit.specG` took `attemptPre … Q` at the default `Ψe = fun _ => True` and their error arm was only
+  `clientErr ∗ statusErrOk ∗ errCellOk` (`s1-research.md` Q5): a caller whose `err == rpctypes.ErrKeyNotFound`
+  (`ErrDuplicateKey`, `ErrTooManyOps`) could not learn T2/T3's refusal facts, though the retry interceptor's contract
+  (`etcdInterceptorOk(M)`) and `etcdConn_InvokeMdE` already give `ifcErrOut` for any method.
+- **Evidence.** Go: `kv.Do` makes no local error for Put (`kv.go:213-255`), `txn.Commit` none (`txn.go:138-150`);
+  `ContextError` keeps an `EtcdError`'s description or returns the context's error (`client.go:610`,
+  `ContextError.spec`'s `descIs err' m ∨ ctxErrIs err'`).
+- **Change** (all proved; no axiom touched):
+  - `kVClient.Put.spec`, `kVClient.Txn.spec`, `retryKVClient.Put.spec`, `retryKVClient.Txn.spec`: a new last binder
+    `(Ψe : GoString → IProp GF)`; pre `reqPre … (attemptPre conn om Spec m Q)` → `reqPre … (attemptPre conn om Spec m Q Ψe)`;
+    post `… ∗ putCallOut Q resp err` → `… ∗ putCallOut Q resp err ∗ (⌜err ≠ GoInterface.nil⌝ -∗ ifcErrOut
+    go!"/etcdserverpb.KV/Put" addr Ψe err)` (Txn: `txnCallOut`, `/etcdserverpb.KV/Txn`), as `kVClient.Range.spec`.
+  - `doRunGen`: a new optional last argument `(Ψp := fun _ => iprop(True))`; its put arm
+    `attemptPre conn om Sp (putWireOf o) Qp` → `attemptPre conn om Sp (putWireOf o) Qp Ψp`.
+  - `kv.Do.specG`: binder `(Ψr : …)` → `(Ψr Ψp : …)`, pre `doRunGen … Ψr` → `doRunGen … Ψr Ψp`; post
+    `(ctxErrIs err ∨ (⌜o.t = W64 1 ∧ err ≠ nil ∧ sortValid o = true⌝ -∗ ifcErrOut Range addr Ψr err)) ∗ doOut …` →
+    `(ctxErrIs err ∨ ((⌜o.t = W64 1 ∧ err ≠ nil ∧ sortValid o = true⌝ -∗ ifcErrOut Range addr Ψr err) ∗
+    (⌜o.t = W64 2 ∧ err ≠ nil⌝ -∗ ifcErrOut Put addr Ψp err))) ∗ doOut …`.
+  - `kv.Put.specG`: new last binder `(Ψp : GoString → IProp GF)`; pre `attemptPre … Qp` → `attemptPre … Qp Ψp`; post
+    `putCallOut Qp resp err` → `(⌜err ≠ GoInterface.nil⌝ -∗ (ifcErrOut go!"/etcdserverpb.KV/Put" addr Ψp err ∨
+    ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ ctxErrShape e⌝)) ∗ putCallOut Qp resp err` (`kv.Get.specG`'s form).
+  - `txn.Commit.specG`: new last binder `(Ψe : GoString → IProp GF)`; pre `attemptPre … Q` → `attemptPre … Q Ψe`;
+    post `txnCallOut Q resp err` → `(⌜err ≠ GoInterface.nil⌝ -∗ (ifcErrOut go!"/etcdserverpb.KV/Txn" addr Ψe err ∨
+    ⌜∃ e : GoInterfaceOk, err = GoInterface.ok e ∧ ctxErrShape e⌝)) ∗ txnCallOut Q resp err`.
+  - Callers pass `fun _ => iprop(True)` and drop the new conjunct: `kv.Do.wp_members`/`wp_proof`, `kv.Get`/`kv.Delete`
+    `.wp_generic`, `kv.Put.wp_members`, `txn.Commit.wp_members`/`wp_proof`, `ResultsOn`'s auth-on Put/Txn. The
+    `M`/`V`-level specs (`kv.Put.spec(M)`, `txn.Commit.spec(M)`) are unchanged.
+- **Use.** A caller with `err == rpctypes.ErrKeyNotFound`: the context-shape disjunct is excluded (`ctxErrShape`: not
+  an `EtcdError`), `ifcErrOut`'s `descIs err d` with `descIs_rpctypesErrKeyNotFound` gives `d = keyNotFoundDesc ∈
+  handlerDescs`, so `Ψp keyNotFoundDesc` (given `noRefusalFor`, from `kvWriteNR`).
+- **SpecPlan.** Its `kVClient.Put.spec` is a WP over `unaryStubWP` (opaque vocabulary); no statement to take here.
+- **Decision.** The approved S1 plan's "Client side" (kvscw lead's brief to srv11).
