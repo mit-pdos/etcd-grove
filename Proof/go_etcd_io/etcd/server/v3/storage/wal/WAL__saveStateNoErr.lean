@@ -34,7 +34,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.wp_proofNoErr (P : W
     (wp_encodeState : go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.specNoErr (Sio := Sio) (W := W) P Mr)
     (wp_empty : WalPbIn.IsEmptyLaw (GF := GF) (hG := hG) P) (wp_marshal : WalPbIn.MarshalHsLaw P Mr) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specNoErr (Sio := Sio) (W := W) P Mr := by
-  intro hS0 R jr r w dir h hp hs hpre hroom
+  intro hS0 R jr r w dir h hp hs hpre hsatM
   wp_start as ⟨#Harea, Hh, #Hhs, %Hhp⟩
   icases WalFs.walHandleIn_pkgInit P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hwpk0⟩
   try wp_auto
@@ -65,7 +65,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.wp_proofNoErr (P : W
     · iexact Hd
     · ipureintro; exact Hdn
   try wp_auto
-  wp_apply (wp_encodeState hS0 R jr r w dir h hp hs hrest hx hidx1 hroom) $$ [Hh] as %err ⟨%he, Hr⟩
+  wp_apply (wp_encodeState hS0 R jr r w dir h hp hs hrest hx hidx1 hsatM) $$ [Hh] as %err ⟨%he, Hr⟩
   · iframe Harea Hh HstIn
     ipureintro; exact Hhp
   try wp_auto

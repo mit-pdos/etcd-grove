@@ -144,6 +144,11 @@ structure WalA (GF : BundledGFunctors) where
   sat : Fs.FsStepSat (Fs.NoIoErr Sio) (S := ext)
   satL : Fs.FsStepSat (Fs.NoMapLockErr Sio) (S := ext)
   cov : WalFs.walCov Sio
+  /-- **No covered file reaches ext4's largest file size** (wal-hdl-room step 3, decision of etcd-grove-03
+  2026-12-06): every step also satisfies `NoFileMax Sio`, the environment assumption `NoFileMax allIo` of
+  the top-level statements (a covered `pwrite` at or past `maxBytes` is the stall it excludes), carried
+  by the area as `cov` is, not as a premise of each WAL writer's spec. -/
+  satM : Nonempty (Fs.FsStepSat (Fs.NoFileMax Sio) (S := ext))
   R : Fs.Roots
   jr : Fs.Ino
   r : GoString

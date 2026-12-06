@@ -29,8 +29,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.Assumptions]
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
-/-- **`w.encodeState(s)`, no I/O error** (every inode in `Sio`): `encodeState.spec`'s success, the room
-covering the record's frame. -/
+/-- **`w.encodeState(s)`, no I/O error** (every inode in `Sio`): `encodeState.spec`'s success, over steps
+that satisfy `NoFileMax Sio`. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.specNoErr (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
   (∀ st i, Sio.ino st i) →
@@ -40,7 +40,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.encodeState.specNoErr (P : WalP
   ((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
       (fun x => (x.typ, x.data)) = some (stateType, Mr.encState hs) →
   (h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat h.enti) (uint.nat h.snapi)) →
-  h.o0 + h.out.length + h.pend.length + ((Mr.encState hs).length + 64) ≤ maxBytes →
+  Nonempty (FsStepSat (NoFileMax Sio)) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ walStIn P Mr hp hs ∗ ⌜hp ≠ null⌝ }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"encodeState")) (Val #hp))
   {{ (err : GoInterface), RET #err;

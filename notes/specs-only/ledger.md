@@ -24113,6 +24113,47 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
 
+## 2026-12-06 — the WAL writers' room premises (`walOpenWFR`/`HandleRoom.lean`/`walFreshRoom`, `walHdl`'s covered arm, the `walCov Sio → … ≤ maxBytes` premises) dropped; `EFBIG` at `maxBytes` the stall `NoFileMax` excludes (wal-hdl-room step 3)
+
+- **Spec.** The no-error writers of `storage/wal` and the shared handle: `encoder.encode.specTailNoErr`
+  (`Spec/.../storage/wal/encoder__encodeTailNoErr.lean`), `WAL.saveEntry.specNoErr` (`WAL__saveEntryNoErr.lean`),
+  `WAL.encodeState.specNoErr` (`WAL__encodeStateNoErr.lean`), `WAL.saveState.specNoErr` (`WAL__saveStateNoErr.lean`),
+  `WAL.sync.specNoErr`/`specCut` (`WAL__syncNoErr.lean`, `WAL__cutTail.lean`), `WAL.cut.spec` (`WAL__cut.lean`), and
+  `walHdl` (`Proof/.../storage/wal/HandleShared.lean`, the premise of `walOpenWS_alloc`), with the proofs' own bricks
+  (`TailWriterWNE.lean`'s `wp_tailPWriteFinishWNE` (`hoffM`) and `wp_tailWriteWNE` (`hmaxb`), `CalleeCov.lean`'s
+  `hroom`s, `WAL__Save.lean`/`WAL__SaveSnapshot.lean`'s room bookkeeping). `wal.Create.specSrv`'s docstring item 2 ("the
+  fresh room") goes; its statement does not change.
+- **Defect.** The premises ask that the tail's stream end at least `k` bytes before `maxBytes` (ext4's `s_maxbytes`), and
+  `walHdl`'s covered arm `walOpenWFR … walFreshRoom` that the reopened tail end below `2 ^ 43`. That bound is false in the
+  model: a crash between `SaveSnapshot`'s sync and its size check leaves a durable record past `SegmentSizeBytes`, the
+  restart's `RecordSnapshotDrop` appends to it, repeat; `Robust` quantifies over every step bound. So
+  `wal.Reopen.specSrv.law` (reopened handle to `walOpenWS`) is unprovable while `walHdl` demands it.
+- **Evidence.** `notes/wal-hdl-room.md`, (1) "What the room is" and (2); `notes/wal-units/noioerr.md`, "Decision
+  (2026-12-04)", "Why no bound holds".
+- **Proposed change.** Drop the room premises and their bookkeeping; `walHdl Sio P Mr w dir i` becomes `walOpenWFI P Mr w
+  dir i` in both arms (`HandleRoom.lean` retires). A covered `pwrite` that would start at or past `maxBytes` is now the
+  stall the environment assumption `NoFileMax` excludes (`wp_pwFinish_stall`, `GooseLang/Ext/Fs/NoErrSpecsOpen.lean`; the
+  12-05 decision, #50 7436803699, already in the top-level statements as `etcdEnvAssumption`'s `NoFileMax allIo`, the
+  proofs over `etcdFsSemStall` since step 2). `NoFileMax`'s step guarantee is **an area field, not a premise of each
+  spec**: `WalA.satM : Nonempty (FsStepSat (NoFileMax Sio))` beside `cov` (`storage/WalRecs.lean`), supplied in
+  `etcdWalArea` by `etcdFsExts_satM` (`lib/etcdstart/FsExts.lean`: `fsStepSat_and_right etcdSQ (NoFileMax allIo)` over
+  `etcdFsSemStall`; added WHR-11); the writers' room premises go where the area is at hand. Posts unchanged.
+  **Open (WHR-11, 2026-12-06):** the layer-0 writers' specs above (`specTailNoErr`, `saveEntry`/`encodeState`/
+  `saveState.specNoErr`, `sync.specNoErr`/`specCNoErr`/`specCut`, `cut.spec`) take no area: they range over `Sio` with
+  the section instance `[FsStepSat (NoIoErr Sio)]` and the coverage as a premise (`∀ st i, Sio.ino st i` /
+  `walCov Sio → …`), which their layer-1 callers supply from `a.cov`. Dropping their room premise there needs
+  `NoFileMax` as a premise of each (swap `… ≤ maxBytes →` for `Nonempty (FsStepSat (NoFileMax Sio)) →`, supplied from
+  `a.satM`), which the decision rules out; awaits a ruling (`notes/wal-hdl-room.md`, START HERE).
+- **Decision.** etcd-grove-03 (plan step 3), on Frans's 12-05 approval of `NoFileMax` (`maxbytes-stall`). Flagged by
+  WHR-10; ruled by etcd-grove-03 (2026-12-06): an area field (`WalA.satM`), not a premise of each spec.
+
+**Reach scan and review of step 3 (2026-12-06, etcd-grove-03).**
+- **The scan:** `etc/tcb-report.py`, `roots .` over all roots. 10 axiom occurrences mention `walHdl`/`WalA`: `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`. None mentions the eight swapped WAL specs.
+- **The review:** a fresh non-author review (`notes/axiom-review/wal-hdl-room-step3.md`) found every one same-or-less.
+  - `WalA.satM` is required in pre positions.
+  - `walHdl`'s new conjunct sits at `h.Sio`/`h.ext` with `h.satM` in scope.
+  - The removed room bound was an over-claim in `wp_proofRestart`'s post.
+- **Landing waits on** Frans's and Upamanyu's OK.
 ## 2026-12-06 — `Tx.Commit.spec` in the resource-to-update form (`R ∗ (R -∗ update)`; #88 W, `end`; helper H50)
 
 - **Spec.** `bbolt.Tx.Commit.spec` (`Spec/go_etcd_io/bbolt/Tx__Commit.lean`), a theorem.

@@ -380,7 +380,8 @@ theorem wp_osResizeStart (op : String) (v : val) (hop : DataOp op) (hv : v.isPan
       ∃ f t, st.file d.ino = some f ∧ st.proc.inflight !! t = none ∧ e' = Val (osTokV t) ∧
         st' = startState st d.ino f (OsChange.ofResize d.ino f tg tr) t)
     (hlen : xs.length = m.size - tg) (Φ : val → IProp GF)
-    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide) :
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino (DFrac.own 1) m -∗
       osBytes (L := L) d.ino (min m.size tg) (DFrac.own 1) xs -∗
       mcellsAny m.maps (min m.size tg) (rsHi tr m.size tg) -∗
@@ -388,7 +389,7 @@ theorem wp_osResizeStart (op : String) (v : val) (hop : DataOp op) (hv : v.isPan
         rsTok tr t d.ino tg m xs n -∗ Φ (osTokV t)) -∗
       WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv Hfd Hm Hbs Hc HΦ
-  iapply wp_os_step op _ Φ hv hE hop hl hM $$ Hinv
+  iapply wp_os_step op _ Φ hv hE hop hl hM hn $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1336,16 +1337,19 @@ may have, or be as its first step left it (`rsUndoneK`). If `keep` (a file with 
 `OsMeta` it lands with knows the candidates of the bytes cut off (`rsPostK`), and one not landed
 those past the size and the stamp (`rsUnMeta`). -/
 theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta)
-    (xs : List ByteG) (n : Nat) (hkeep : keep = true → m.cut = none) (hE : ↑osN ⊆ E)
+    (xs : List ByteG) (n : Nat) (hkeep : keep = true → m.cut = none) {Ei : CoPset} (hE : ↑osN ⊆ Ei)
     (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ rsTok (L := L) true t p tg m xs n -∗
+    ⊢ osInv (L := L) -∗
+      (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ rsTok (L := L) true t p tg m xs n ∗
+        ((rsTok (L := L) true t p tg m xs n ={Ei, E}=∗ True) ∧
       (∀ e : w64,
         ((⌜e = 0⌝ ∗ rsDoneK (L := L) keep true p tg tg m xs n) ∨
-         (⌜e ≠ 0⌝ ∗ (rsDoneK (L := L) keep true p tg tg m xs n ∨ rsUndoneK (L := L) keep true p tg m xs n))) -∗
-        Φ (#e)) -∗
+         (⌜e ≠ 0⌝ ∗ (rsDoneK (L := L) keep true p tg tg m xs n ∨ rsUndoneK (L := L) keep true p tg m xs n))) ={Ei, E}=∗
+        Φ (#e)))) -∗
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
-  iintro #Hinv Ht HΦ
-  iapply wp_os_step "FtruncateFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iintro #Hinv Hacc
+  iapply wp_os_stepS "FtruncateFinish" _ Φ (by simp [val.isPanic]) Ei _ hE (by simp [DataOp]) $$ Hinv Hacc
+  iintro ⟨Ht, HΦ⟩
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1381,6 +1385,26 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
         mapsFresh_same rfl, heapRendered_render (osWf_done hwf) rfl Hh⟩
   inext
   iintro %e' %h' %st' %Hst
+  rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩
+  rotate_left
+  · -- the stall: the world back unchanged, the call never returns
+    imodintro
+    iexists Γb, Γm, Γf, Γt
+    isplitl [HAb HAm HAf HAt Htok Hcells Hσ]
+    · isplitr
+      · ipureintro; exact ⟨hwf, hcoh⟩
+      isplitl [HAb]; · iexact HAb
+      isplitl [HAm]; · iexact HAm
+      isplitl [HAf]; · iexact HAf
+      isplitl [HAt]; · iexact HAt
+      isplitl [Htok]; · iexact Htok
+      isplitl [Hcells]; · iexact Hcells
+      iexact Hσ
+    · icases HΦ with ⟨Hab, -⟩
+      imod Hab $$ [Ht] with -
+      · try unfold rsTok osTok
+        iframe Ht; ipureintro; exact hxl
+      imodintro; iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', tg', f', hv, hinfl, hkind', hf', hres⟩ := Hst
@@ -1397,7 +1421,8 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
-    iapply wp_value'
+    iapply wp_value_acc
+    icases HΦ with ⟨-, HΦ⟩
     iapply HΦ; ileft; iframe; ipureintro; rfl
   · imod resize_undone_worldK keep hwf hcoh hF Hr Hfr $$ HAb HAm HAf HAt Htok Hcells Hσ Ht
       with ⟨⟨%Γb', %Γm', %Γf', %Γt', Hw⟩, Hd⟩
@@ -1405,7 +1430,8 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
-    iapply wp_value'
+    iapply wp_value_acc
+    icases HΦ with ⟨-, HΦ⟩
     iapply HΦ; iright; iframe; ipureintro; exact he
   · rw [hF.hctg] at Hr Hfr htm ⊢
     imod resize_done_worldK keep hwf hcoh hF c.hi tg hland' (fun _ => Nat.le_of_eq hF.hchi.symm) (fun h => by cases h) hkeep htm Hr Hfr $$ HAb HAm HAf HAt Htok Hcells Hσ Ht
@@ -1414,7 +1440,8 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     iexists Γb', Γm', Γf', Γt'
     isplitl [Hw]
     · iapply (osWorld_unfold (L := L)).1 $$ Hw
-    iapply wp_value'
+    iapply wp_value_acc
+    icases HΦ with ⟨-, HΦ⟩
     iapply HΦ; iright; iframe; ipureintro; exact he
 
 /-- The second step of `ftruncate` (`wp_osFtruncateFinishK` without the candidates of the bytes
@@ -1428,7 +1455,12 @@ theorem wp_osFtruncateFinish (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (xs : L
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   rw [← rsDoneK_false (xs := xs), ← rsUndoneK_false]
-  exact wp_osFtruncateFinishK false t p tg m xs n (fun h => by cases h) hE Φ
+  iintro #Hinv Ht HΦ
+  iapply wp_osFtruncateFinishK false t p tg m xs n (fun h => by cases h) hE Φ $$ Hinv
+  iapply acc_trivial $$ Ht
+  iintro %e Hr
+  imodintro
+  iapply HΦ $$ %e Hr
 
 end specs2
 

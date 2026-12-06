@@ -29,8 +29,8 @@ namespace etcd_dist
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver etcd_putget_dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall
 
 /-- **The deployment**: `putget_safe`'s member, its token its name, the compactor off, snapshots every entry, no
 token provider, no workload. -/

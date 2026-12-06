@@ -77,40 +77,40 @@ theorem fsStep_val {o : String} {v : val} {h : GMap Loc (NonAtomic val)} {st : O
     | (refine Exists.elim hs (fun _ hs => ?_)))
 
 /-- The operations of the extension that always return: all but `mmap`, which may step to itself
-(`MmapStall`), and the lock calls (`Flock`, `OfdLock`), whose blocking requests may wait (`LockStep`).
-An instance for each, so that `fsOp_atomic` is found for the literal operation. -/
+(`MmapStall`), the lock calls (`Flock`, `OfdLock`), whose blocking requests may wait (`LockStep`),
+and the second steps of `pwrite`, `ftruncate` and `fallocate` (`StallOp`), which a semantics may make
+stall (`FsSelfStep`: to `stallLoop`). An instance for each, so that `fsOp_atomic` is found for the
+literal operation. -/
 class FsRetOp (o : String) : Prop where
   ne_mmap : o ≠ "Mmap"
   ne_flock : o ≠ "Flock"
   ne_ofd : o ≠ "OfdLock"
+  ne_stall : ¬ StallOp o
 
-instance : FsRetOp "Open" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "PRead" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "PWriteStart" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "PWriteFinish" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Fstat" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FtruncateStart" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FtruncateFinish" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Fsync" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Close" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Munmap" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FdKind" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "OutSync" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "OutClose" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "PathKind" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "CallBegin" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "DirSync" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "DirClose" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "DirReadNext" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "LstatDir" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Rename" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Unlink" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Rmdir" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Mkdir" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FallocStart" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FallocFinish" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "FallocKeep" := ⟨by decide, by decide, by decide⟩
-instance : FsRetOp "Madvise" := ⟨by decide, by decide, by decide⟩
+instance : FsRetOp "Open" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "PRead" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "PWriteStart" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Fstat" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "FtruncateStart" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Fsync" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Close" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Munmap" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "FdKind" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "OutSync" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "OutClose" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "PathKind" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "CallBegin" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "DirSync" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "DirClose" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "DirReadNext" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "LstatDir" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Rename" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Unlink" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Rmdir" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Mkdir" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "FallocStart" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "FallocKeep" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
+instance : FsRetOp "Madvise" := ⟨by decide, by decide, by decide, by simp only [StallOp]; decide⟩
 
 /-- An operation of the extension other than `mmap` is atomic: it takes one step, to a value. -/
 instance fsOp_atomic (a : Language.Atomicity) (o : String) [ho : FsRetOp o] (v : val) :
@@ -120,7 +120,7 @@ instance fsOp_atomic (a : Language.Atomicity) (o : String) [ho : FsRetOp o] (v :
       | ExternalOpS _ _ _ _ _ _ hst =>
         obtain ⟨_, _, _, hst', rfl⟩ := (extStep_named _ _ _ _ _).1 hst
         exact fsStep_val ho.ne_mmap ho.ne_flock ho.ne_ofd
-          (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ ((HasExt.step_iff ..).1 hst')))
+          (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ ((HasExt.step_iff ..).1 hst') ho.ne_stall))
     (by intro Ki e' h; cases Ki <;> simp only [fillItem] at h <;> cases h <;> rfl)
 
 end atomic
