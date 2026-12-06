@@ -933,7 +933,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlainK (txnWireOf b.model)⌝ ∗
           □ kvOpAu1 γr.kv (.txn (txnWireOf b.model)) Q)) ∗
       □ (⌜b.model.linearizable = true⌝ -∗ ∀ σ, Q σ -∗ ⌜lf.length ≤ σ.rev + 1⌝)) $$ [Hcl]
   · cases hro : txn.txnReadonly (txnWireOf b.model)
@@ -949,7 +949,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       isplitl
       · iright; iright
         isplitr
-        · ipureintro; exact ⟨rfl, txnPlain_wire _ hp hx hl⟩
+        · ipureintro; exact ⟨rfl, txn.txnPlainK_of_plain _ (txnPlain_wire _ hp hx hl)⟩
         iintro !>
         iapply kvOpAu_one $$ Hau
       · iintro !> - %σ #H; iexact H

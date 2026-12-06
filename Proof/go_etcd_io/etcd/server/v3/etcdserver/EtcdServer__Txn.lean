@@ -819,7 +819,7 @@ theorem EtcdServer.Txn.wp_proof
           rw [← HLlb]; iexists []; iframe HQ; ipureintro
           refine ⟨fun _ => rfl, fun _ => ?_⟩
           rw [ht']
-          exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
+          exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ Htp.1)
         ipureintro
         refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         have := Hwire

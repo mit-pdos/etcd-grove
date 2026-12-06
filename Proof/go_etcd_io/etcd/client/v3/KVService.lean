@@ -402,7 +402,7 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
     iprop(⌜txn.txnReadonly t = true → txnModelIn t⌝ ∗ ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -886,7 +886,7 @@ def etcdTxnSpecEW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
       ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNestOk t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t ∧ txnNestOk t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -1614,7 +1614,7 @@ def rangeUpd (ms : List (SrvAt GF)) (o : OpFull) (Q : KVState → IProp GF) : IP
 def txnUpdAt (γw γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γw.kv (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γw.kv (.txn t) Q))
 
 /-- **A transaction's update at the members** (`txnUpdAt` at each member's names). -/
 def txnUpd (ms : List (SrvAt GF)) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
@@ -2334,7 +2334,7 @@ or a write's update (writing). -/
 def txnUpdK (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γ (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **What a put's reply says** (`m`): the state `σ` the update fired at (`Q σ`), the reply's
 revision `σ`'s next, its previous key-value the key's record in `σ`'s current store if asked;
@@ -2442,7 +2442,7 @@ theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IP
       (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
       writeUpd (!dup) (txnUpdK γ t Q) :=
@@ -2466,7 +2466,7 @@ theorem txnAu_updR (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → I
       (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
       writeUpd (!dup) (iprop(⌜txnRefusal t ≠ none⌝ ∨ txnUpdK γ t Q)) := by
@@ -2928,7 +2928,7 @@ instance rangeUpdKV_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IPro
 def txnUpdKV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γ (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlainK t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **etcd's `Put` at the view** (the KV names `γk`; any metadata): a caller asking a put with no
 lease, with its update at `γk` fired at most once (`kvOpAu1`), gets a reply `m` with `putStOkV`;

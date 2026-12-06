@@ -1940,10 +1940,10 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
   icases Hspec with ⟨#HΨe, %Hpl, %Q, Hnp, %c, %F, %na, #Hc0, #HF, #Hna, Hspec⟩
   have hin := Hpl
   ihave ⟨%d, Hdep, %Hdp, %HdQ, %Hplain⟩ : iprop(∃ d : v3rpc.KVDep GF, v3rpc.kvDepOwnM ρ.kv.au s E ρ γr (auth.mdTokenOf md) d ∗
-      ⌜v3rpc.kvDepPreL (ρ.kv.au = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
+      ⌜v3rpc.kvDepPreL (ρ.kv.au = false) (ρ.kv.au = true ∧ ρ.kv.lm = .revocable) d (.txn t.cmps ts es)⌝ ∗
       ⌜(txn.txnReadonly t = true ∧ ((d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q)) ∨
         (txn.txnReadonly t = false ∧ d = .op1 (.txn t) Q)⌝ ∗
-      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlain t⌝) $$ [Hnp]
+      ⌜txn.txnReadonly t = false → ρ.kv.au = false → txn.txnPlainK t⌝) $$ [Hnp]
   · icases Hnp with (%Hro | ⟨%Hrs, #Hau⟩ | ⟨%Hw, Hau⟩)
     · iexists .none
       rw [show v3rpc.kvDepOwnM (GF := GF) ρ.kv.au s E ρ γr (auth.mdTokenOf md) .none = iprop(True) from rfl]

@@ -62,62 +62,66 @@ abbrev rangeDepQOn (γk : KVNames) : KVDep GF → List EntryModel → IProp GF :
 /-- **What a request must be under the deposit, leases admitted when `lr`** (auth-lease S4 item 5,
 Freeze §1.5): `kvDepPre`'s rows, but when `lr` (with auth on at the revocable lease mode, the server's
 `putPermitOn`/`txnPermitOn`) a put's lease is free and a writing transaction is plain but for its
-puts' leases (`txnPlainL`). -/
-def kvDepPreL (lr : Prop) (d : KVDep GF) : KVReq → Prop
+puts' leases (`txnPlainL`). (kvscw P5, #84, 2026-12-06) When `kp` (with auth off: `kvDepPreML`'s `on = false`)
+a writing transaction's puts may keep the key's lease (`txn.txnPlainK`). -/
+def kvDepPreL (kp lr : Prop) (d : KVDep GF) : KVReq → Prop
   | .put o => (∃ Q, d = .op1 (.put o) Q) ∧ (o.leaseID = W64 0 ∨ lr)
   | .range o => kvDepPre d (.range o)
   | .deleteRange o => kvDepPre d (.deleteRange o)
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (lr ∧ txnPlainL t)) ∧
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (kp ∧ txn.txnPlainK t) ∨ (lr ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
-theorem kvDepPreL_mono (lr lr' : Prop) (h : lr → lr') (d : KVDep GF) (q : KVReq)
-    (hq : kvDepPreL lr d q) : kvDepPreL lr' d q := by
+theorem kvDepPreL_mono (kp kp' lr lr' : Prop) (hk : kp → kp') (h : lr → lr') (d : KVDep GF) (q : KVReq)
+    (hq : kvDepPreL kp lr d q) : kvDepPreL kp' lr' d q := by
   cases q with
   | put o => exact ⟨hq.1, hq.2.imp id h⟩
   | range o => exact hq
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.1.imp id (fun h'' => ⟨h h''.1, h''.2⟩), h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, h'.2.1.imp id (fun h'' => h''.imp
+      (fun h3 => ⟨hk h3.1, h3.2⟩) (fun h3 => ⟨h h3.1, h3.2⟩)), h'.2.2⟩)
 
-/-- `kvDepPre` (lease `0`, plain transactions) is `kvDepPreL`'s at any `lr`. -/
-theorem kvDepPreL_of_pre (lr : Prop) (d : KVDep GF) (q : KVReq) (hq : kvDepPre d q) :
-    kvDepPreL lr d q := by
+/-- `kvDepPre` (lease `0`, plain transactions, keep-lease puts admitted) is `kvDepPreL`'s at any `lr`, where
+keep-lease puts are (`kp`). -/
+theorem kvDepPreL_of_pre (kp lr : Prop) (hkp : kp) (d : KVDep GF) (q : KVReq) (hq : kvDepPre d q) :
+    kvDepPreL kp lr d q := by
   cases q with
   | put o => exact ⟨hq.1, Or.inl hq.2⟩
   | range o => exact hq
   | deleteRange o => exact hq
   | txn cs ts es =>
     intro t ht
-    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inl h'.2.1, h'.2.2⟩)
+    exact (hq t ht).imp id (fun h' => ⟨h'.1, Or.inr (Or.inl ⟨hkp, h'.2.1⟩), h'.2.2⟩)
 
 /-- **What a request must be with auth on** (`kvDepPre`'s, leases admitted at the revocable lease
 mode `lm`, `kvDepPreL`; N1b-1: no shape of the permission cache's checks). -/
 def kvDepPreOn (lm : lease.Mode) (d : KVDep GF) (q : KVReq) : Prop :=
-  kvDepPreL (lm = .revocable) d q
+  kvDepPreL False (lm = .revocable) d q
 
 /-- **What a request must be, in the auth mode `on`**: `kvDepPre`, whatever the mode (N1b-1: until
-then, with auth on, also the shape the permission cache decided). -/
-def kvDepPreM (_on : Bool) (d : KVDep GF) (q : KVReq) : Prop :=
-  kvDepPre d q
+then, with auth on, also the shape the permission cache decided); (kvscw P5, #84, 2026-12-06) a writing
+transaction's puts keeping the key's lease only with auth off (`kvDepPreL (on = false) False`). -/
+def kvDepPreM (on : Bool) (d : KVDep GF) (q : KVReq) : Prop :=
+  kvDepPreL (on = false) False d q
 
 /-- **What a request must be, in the auth mode `on` and the lease mode `lm`** (auth-lease S4 item 5):
 `kvDepPreM`'s, leases admitted with auth on at the revocable lease mode (`kvDepPreL`). -/
 def kvDepPreML (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq) : Prop :=
-  kvDepPreL (on = true ∧ lm = .revocable) d q ∧
+  kvDepPreL (on = false) (on = true ∧ lm = .revocable) d q ∧
     -- (FIT (A) step 2, #81) a put's and a writing transaction's writes within the workload
     kvReqInWO wl q
 
 theorem kvDepPreML_of_M (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
     (h : kvDepPreM on d q) (hw : kvReqInWO wl q) : kvDepPreML on lm wl d q :=
-  ⟨kvDepPreL_of_pre _ d q h, hw⟩
+  ⟨kvDepPreL_mono _ _ _ _ id (fun h => h.elim) d q h, hw⟩
 
 theorem kvDepPreML_of_on (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
     (h : kvDepPreOn lm d q) (hw : kvReqInWO wl q) : kvDepPreML true lm wl d q :=
-  ⟨kvDepPreL_mono _ _ (fun h' => ⟨rfl, h'⟩) d q h, hw⟩
+  ⟨kvDepPreL_mono _ _ _ _ (fun h => h.elim) (fun h' => ⟨rfl, h'⟩) d q h, hw⟩
 
 /-- **A successful `Range` of `o` with auth on** (`rangeAnsOkM` with auth on). -/
 abbrev rangeAnsOkOn (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
@@ -565,7 +569,8 @@ binding `Gb` as `putPermitM_of_dep`'s. -/
 theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) (d : KVDep GF) (t : TxnModel) (Gb : apply.HeaderModel → IProp GF)
     (hGb : on = true → ∀ hm, Gb hm ⊢ hdrBoundT (srvTLSId s) E.authMode tok hm)
-    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)))
+    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (on = false ∧ txn.txnPlainK t) ∨
+      (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)))
     (hs : txn.txnShape t ∧ txn.txnKeysNodup t) :
     kvDepOwnM on s E ρ γr tok d ⊢ txnPermitM on ρ.raft ρ.kv Gb t (opDepQ d) := by
   obtain ⟨⟨Q, rfl⟩, hp⟩ := hd
@@ -2624,7 +2629,7 @@ def txnErrDesc (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : I
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝ ∨
       (⌜m = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ ∗
-        (⌜txn.txnPlain t⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝))))
+        (⌜txn.txnPlainK t⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝))))
 
 open Iris.ProofMode in
 /-- **What `togRPCError` made of a writing `Txn`'s error** (kvscw P4, #84;
@@ -2938,7 +2943,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ ((ρ.kv.au = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧
+        (txn.txnPlain t ∨ (ρ.kv.au = false ∧ txn.txnPlainK t) ∨ ((ρ.kv.au = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps := by
       rcases Hro t hm with ⟨h, -⟩ | h
@@ -2948,14 +2953,15 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     have hsh : txn.txnShape t := by
       subst ht
       exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
-        ⟨hsT, hsE⟩ (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.2)) ⟨hnT, hnE⟩
+        ⟨hsT, hsE⟩ (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.elim (fun h => txn.txnLeased_of_plainK _ h.2)
+          (fun h => h.2.1))) ⟨hnT, hnE⟩
     have hkn : txn.txnKeysNodup t := by
       subst ht
       exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hsT, hsE⟩
     ihave Hdep := txnPermitM_of_dep ρ.kv.au s E ρ γr tok d t
       (hdrBoundM ρ.kv.au s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
-      ⟨hq, hpl.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩)⟩ ⟨hsh, hkn⟩ $$ Hdep
+      ⟨hq, hpl.imp id (fun h => h.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩))⟩ ⟨hsh, hkn⟩ $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
     wp_apply hT $$ [Hlt Hcred Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Hcred Hrc Hdep
@@ -3357,7 +3363,7 @@ theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
       iunfold kvWlIsM
       iframe Hc Hrc Hdep HF Hn Hpin
       iintro !> %h; cases h)
-    (fun q h => ⟨h.1, kvDepPreL_of_pre _ d q h.2.1, h.2.2⟩)
+    (fun q h => ⟨h.1, kvDepPreL_of_pre _ _ rfl d q h.2.1, h.2.2⟩)
     (fun q resp h r => by
       cases q with
       | put o => simp only [srvKVAns, srvKVAnsM]; iintro ⟨Hrc, Ha, -⟩; iframe
