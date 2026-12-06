@@ -65,7 +65,7 @@ theorem EtcdServer.RoleGet.wp_proof : EtcdServer.RoleGet.spec (GF := GF) (hG := 
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleGet name) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleGet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
+    simp only [irrRoleGet, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

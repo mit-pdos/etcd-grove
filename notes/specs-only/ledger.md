@@ -8,6 +8,45 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `proto.MarshalIRR.spec` (trusted) still false after R1: its pre owned nothing of the five presence-only sub-messages, whose `unknownFields` `proto.Marshal` reads and `proto.UnmarshalPbReuse` (proved) writes; the pre now owns them read-only (`apply.presentUfIs`), and the five auth entry points that pass their caller's request take it of it (kvscw-r1d, the review of kvscw-r1c's F1)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom; its text unchanged, its pre's definition
+  `apply.irrMarshalExtraIs` extended). Caller-visible, proved: `Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__{AuthEnable,AuthDisable,AuthStatus,UserList,RoleList}.lean` and `EtcdServer.AuthEnable.specOn`
+  (`ModeSpecs.lean`). SpecPlan: its `EtcdServer.AuthEnable.spec` (etc.) owns the request (`ClientV3.reqOwn r dq`), so
+  the new conjunct converges toward it; nothing to change there.
+- **Defect.** `AuthEnableRequest`, `AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest` and
+  `AuthRoleListRequest` have no exported field; R1's pre owned only whether their pointers are nil (`presentIs`).
+  `proto.Marshal` reads and copies each one's `unknownFields` (a slice header). `proto.UnmarshalPbReuse.spec` (a
+  theorem; `PbCodecOk`/`PbOwnedOk` proved for the five) writes them, over the whole struct, which nothing in the pre
+  kept from a concurrent thread: an `Unmarshal` loop into an `AuthEnableRequest` while the request is marshalled
+  verifies, and Go faults inside `Marshal` (`unexpected fault address` / nil dereference). R1's texts said every field
+  `Marshal` reads was owned ("only these two exported fields unowned"): true of exported fields only (the review's F2).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/kvscw/review-r1c.md` (F1, F2; 5/5 and 6/6 child runs);
+  `notes/axiom-review/marshalirr-uf.md` and its Go module `marshalirr-uf-gotest/` (fork `a86c6b48653c`, go1.27.3:
+  9/10 and 10/10 child runs die inside `proto.Marshal`; the sequential control decodes).
+- **Change (before → after).** `irrMarshalExtraIs p rq` gains, for each of the five fields `F` of type `T`,
+  `irrField p F (fun l => presentUfIs T l rq.f)`: `presentUfIs T l false := ⌜l = null⌝`, `presentUfIs T l true :=
+  ⌜l ≠ null⌝ ∗ ufRoIs T l`, `ufRoIs T l := ∃ u : List w8, EtcdPb.pbUfRo T l u` (the cell `↦□` some slice, the
+  slice `↦*□ u`; at some value, as `Physical`/`Ver`: the model keeps no unknown fields). `irrNoHdrIs`'s five fields
+  `presentIs` → `presentUfIs T`. `MarshalIRR.spec`'s post unchanged; a stronger pre: it claims less. New laws:
+  `presentUfIs_present`, `irrField_presentUf`. The five entry points' pre gain `apply.ufRoIs etcdserverpb.<T> r`
+  after `⌜r ≠ null⌝`: the Go code passes the caller's `r` (`&pb.InternalRaftRequest{AuthEnable: r}`), not a fresh
+  struct, so the ownership is the caller's to give (gRPC's decoder leaves the cell, nothing writes it after). No proof
+  applies those five specs (v3rpc takes them as contracts, `authInnerOk`), so they claim less and nothing else moves.
+  The 18 other proposers build the five `nil`.
+- **Not taken: `apply.irrUfIs`** (the review's "uniform" option, which the `Warn*` axioms take): it also needs every
+  level's unknown fields of the KV requests, which `EtcdServer.Put`/`Txn`/... do not own (`txn.putRequestIs`, ...):
+  their public specs would move.
+- **Left (the review's condition).** The `unknownFields` of every message with an owned exported field and the
+  `state`/`sizeCache` cells stay unowned; a grep found no spec that writes an `etcdserverpb` request's
+  `unknownFields` without the whole struct. **Follow-ups, not done:** F3 (two predicates for one object, and the name
+  `internalRaftRequestFullIs`: one predicate at option (a′), or a rename such as `internalRaftRequestMarshalIs`);
+  F4 (23 proposer proofs unfold `irrNoHdrIs` by `simp`: an intro law from `irrEmpty`-style models would make such a
+  change one edit).
+- **Decision.** Within R1 (coordinator-E #84 7457326070's (b′): a further narrowing); the five entry points' new
+  conjunct is a caller-visible pre change of proved specs with no caller in the proofs, for the lead's review.
+
 ## 2026-12-06: `proto.MarshalIRR.spec` (trusted) is false: its pre `apply.internalRaftRequestIs` owns neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, which `proto.Marshal` reads; its pre takes the new `apply.internalRaftRequestFullIs`, which owns both read-only; nothing else moves (fix R1, narrowed: coordinator-E #84 7455451582, 7455878479; option (b′), 7457326070). `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` are false the same way: recorded, open
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom). Recorded, not changed:
@@ -20,7 +59,8 @@ One entry per defect, newest first, in this format:
   a concurrent write of `CompactionRequest.Physical` makes it fail with a `size mismatch` error. The warnings: the
   same torn write crashes `String()` (10/10, `unsafe.String: ptr is nil and len is not zero`; controls return).
 - **Evidence.** The non-author review `notes/axiom-review/marshalirr-errarm.md` (branch `p2-a3/2026-12-06`), its
-  follow-up (field-by-field audit of the 38 reachable message types: only these two exported fields unowned) and
+  follow-up (field-by-field audit of the 38 reachable message types: only these two exported fields unowned; but the five
+  presence-only sub-messages' hidden `unknownFields` were unowned too, fixed by kvscw-r1d, the entry above) and
   Go module; #84 7455434276, 7455867029. The warnings: `notes/axiom-review/warn-torn-ver.md` and its Go module
   `warn-torn-ver-gotest/`; audit rows in `notes/audit.md` (its last section).
 - **Change (before → after).** `MarshalIRR`'s pre `apply.internalRaftRequestIs p rq` → `apply.internalRaftRequestFullIs

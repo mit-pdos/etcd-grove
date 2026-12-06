@@ -360,7 +360,7 @@ theorem EtcdServer.Compact.wp_proof
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrCompaction rv.Revision') $$ []
   · iunfold irrNoHdrIs
-    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField,
+    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField,
       apply.compactionIs, apply.compactionPhysIs]
     isplitr
     · ipureintro; exact Hirrn

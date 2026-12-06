@@ -65,7 +65,7 @@ theorem EtcdServer.RoleDelete.wp_proof : EtcdServer.RoleDelete.spec (GF := GF) (
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleDelete role) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleDelete, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
+    simp only [irrRoleDelete, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

@@ -189,7 +189,8 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`** (persistent): every
 field but `Header` read-only, as `apply.internalRaftRequestFullIs` (kvscw-r1, 2026-12-06: with the
-compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads). -/
+compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads; kvscw-r1d: with the
+presence-only sub-messages' `unknownFields`, `apply.presentUfIs`). -/
 def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗
     structFieldRef etcdserverpb.InternalRaftRequest go!"ID" p ↦□ rq.id ∗
@@ -203,9 +204,9 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
     apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
     apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
-    apply.irrField p go!"AuthEnable" (fun l => apply.presentIs l rq.authEnable) ∗
-    apply.irrField p go!"AuthDisable" (fun l => apply.presentIs l rq.authDisable) ∗
-    apply.irrField p go!"AuthStatus" (fun l => apply.presentIs l rq.authStatus) ∗
+    apply.irrField p go!"AuthEnable" (fun l => apply.presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
+    apply.irrField p go!"AuthDisable" (fun l => apply.presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
+    apply.irrField p go!"AuthStatus" (fun l => apply.presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
     apply.irrField p go!"Authenticate" (fun l => apply.optReqIs l rq.authenticate apply.authenticateIs) ∗
     apply.irrField p go!"AuthUserAdd" (fun l => apply.optReqIs l rq.authUserAdd apply.authUserAddIs) ∗
     apply.irrField p go!"AuthUserDelete" (fun l => apply.optReqIs l rq.authUserDelete apply.authUserDeleteIs) ∗
@@ -216,8 +217,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
       (fun l => apply.optReqIs l rq.authUserGrantRole apply.authUserGrantRoleIs) ∗
     apply.irrField p go!"AuthUserRevokeRole"
       (fun l => apply.optReqIs l rq.authUserRevokeRole apply.authUserRevokeRoleIs) ∗
-    apply.irrField p go!"AuthUserList" (fun l => apply.presentIs l rq.authUserList) ∗
-    apply.irrField p go!"AuthRoleList" (fun l => apply.presentIs l rq.authRoleList) ∗
+    apply.irrField p go!"AuthUserList" (fun l => apply.presentUfIs etcdserverpb.AuthUserListRequest l rq.authUserList) ∗
+    apply.irrField p go!"AuthRoleList" (fun l => apply.presentUfIs etcdserverpb.AuthRoleListRequest l rq.authRoleList) ∗
     apply.irrField p go!"AuthRoleAdd" (fun l => apply.optReqIs l rq.authRoleAdd apply.authRoleAddIs) ∗
     apply.irrField p go!"AuthRoleDelete" (fun l => apply.optReqIs l rq.authRoleDelete apply.authRoleDeleteIs) ∗
     apply.irrField p go!"AuthRoleGet" (fun l => apply.optReqIs l rq.authRoleGet apply.authRoleGetIs) ∗

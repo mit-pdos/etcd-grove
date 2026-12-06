@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.AuthStatus.wp_proof : EtcdServer.AuthStatus.spec (GF := GF) (hG := hG) := by
   intro s ctx r P Q
-  wp_start as ⟨%Hrn, HP, #Hraft⟩
+  wp_start as ⟨%Hrn, #Hruf, HP, #Hraft⟩
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
@@ -65,7 +65,7 @@ theorem EtcdServer.AuthStatus.wp_proof : EtcdServer.AuthStatus.spec (GF := GF) (
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthStatus) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrAuthStatus, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
+    simp only [irrAuthStatus, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

@@ -65,12 +65,23 @@ has the heap's shape). Marshalling has no depth check: the code also returns byt
 request (up to Go's stack), which then do not decode; this statement claims nothing of it (no
 caller has a use for such bytes).
 
-**What the precondition owns** (kvscw-r1, 2026-12-06): every exported field `proto.Marshal` reads, read-only
-(`apply.internalRaftRequestFullIs`). Until then it was `apply.internalRaftRequestIs`, which owns neither
-`CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent
-write of `Ver` faults `Marshal`, which it said returns (`notes/axiom-review/marshalirr-errarm.md`,
-`notes/specs-only/ledger.md`); the full predicate adds both (`apply.irrMarshalExtraIs`), at some value, since the
-model keeps neither.
+**What the precondition owns** (kvscw-r1, 2026-12-06; kvscw-r1d, the same day), read-only
+(`apply.internalRaftRequestFullIs`): every exported field `proto.Marshal` reads, and the hidden `unknownFields` of
+the five presence-only sub-messages (`AuthEnable`, `AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`,
+which have no exported field; `apply.presentUfIs`). So every message the request reaches has at least one owned
+cell, and no spec that writes a message whole (`proto.UnmarshalPbReuse`, proved, the `PbModel*` specs) can run on
+one concurrently. Not owned: the `unknownFields` of every other message of the request (its own, its header's,
+each sub-message with an exported field, at any depth), and the `state` and `sizeCache` cells; the model keeps no
+unknown fields, and the only writers of unknown fields in this repository's specs are decoders, which leave
+well-formed bytes. A grep (kvscw-r1d) found no spec of this repository
+that writes an `etcdserverpb` request's `unknownFields` without its whole struct; the claim rests on that.
+History: until kvscw-r1 it was `apply.internalRaftRequestIs`, which owns neither `CompactionRequest.Physical` nor
+`DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent write of `Ver` faults `Marshal`,
+which it said returns (`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`); kvscw-r1 added
+both (`apply.irrMarshalExtraIs`), at some value, since the model keeps neither. That was still false: a
+concurrent `proto.Unmarshal` into an `AuthEnableRequest` (whose cells nothing in the precondition owned) faults
+`Marshal` copying its unknown bytes from a torn slice header (`notes/axiom-review/marshalirr-uf-gotest/`); kvscw-r1d
+added their `unknownFields`, at some value.
 
 The size caches protobuf-go stores in the messages (atomically) are outside the model:
 `internalRaftRequestIs` and the KV requests' predicates do not own them; except a user addition's

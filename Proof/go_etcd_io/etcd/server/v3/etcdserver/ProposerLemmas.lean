@@ -112,16 +112,24 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- The request with its header set (and the header field read-only from then on), with every exported
-field `proto.Marshal` reads (`internalRaftRequestFullIs`, kvscw-r1). -/
+field `proto.Marshal` reads and the presence-only sub-messages' unknown fields (`internalRaftRequestFullIs`,
+kvscw-r1, kvscw-r1d). -/
 theorem irrIs_of_noHdr (p h : Loc) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
     irrNoHdrIs (GF := GF) p rq ∗
       structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦□ h ∗ apply.headerIs h hm ⊢
     apply.internalRaftRequestFullIs p (apply.withHeader rq hm) := by
   iintro ⟨Hno, #Hh, #Hhm⟩
   iunfold irrNoHdrIs at Hno
-  icases Hno with ⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #H10, #H11, #H12,
-    #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20, #H21, #H22, #H23, #H24, #H25, #H26, #H27,
+  icases Hno with ⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #H10f, #H11f, #H12f,
+    #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20f, #H21f, #H22, #H23, #H24, #H25, #H26, #H27,
     #H28, #H29, #H30f⟩
+  -- the presence-only sub-messages (kvscw-r1d): their presence for the applier's view, their unknown fields for
+  -- `irrMarshalExtraIs`
+  ihave #H10 := apply.irrField_presentUf _ _ _ _ $$ H10f
+  ihave #H11 := apply.irrField_presentUf _ _ _ _ $$ H11f
+  ihave #H12 := apply.irrField_presentUf _ _ _ _ $$ H12f
+  ihave #H20 := apply.irrField_presentUf _ _ _ _ $$ H20f
+  ihave #H21 := apply.irrField_presentUf _ _ _ _ $$ H21f
   -- the compaction and `DowngradeVersionTest` fields: the applier's view and the rest
   ihave #H5' := H5f
   icases H5' with ⟨%lc, #Hc, #Hcs⟩
@@ -149,6 +157,7 @@ theorem irrIs_of_noHdr (p h : Loc) (rq : apply.IRRModel) (hm : apply.HeaderModel
   simp only [apply.withHeader]
   isplitr
   · iexists lc; iframe Hc; iexact Hcp
+  iframe H10f H11f H12f H20f H21f
   iexact H30f
 
 end heap
