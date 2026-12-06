@@ -10,6 +10,17 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
 
 ## START HERE
 
+- **BUILD RED after the lean merge (2026-12-06, fk-lean2 build of `d10c30e139`, exit 1; agent OS-M2g):** the first
+  errors, all in `Proof/go_etcd_io/etcd/server/v3/etcdserver/NewServerAlloc.lean`, `… has already been declared` at
+  640:8 `newServerNames_alloc`, 669:8 `etcdKV_congr`, 674:8 `srvPropMint_congr`, 679:8 `nodup_of_map`, 699:8
+  `snapDirs_alloc`, 740:8 `bootEntries_toLE`, 776:8 `srvClusterBoot_allocG`, 1003:8 `srvClusterBoot_alloc`, 1073:8
+  `srvBootRow_unbundle`, 1099:8 `srvMemberBoot_allocK`, 1175:8 `srvMemberBoot_alloc`. Cause: the merge resolution's
+  splice that replaced lean's `srvMemberBoot_alloc` corollary cut at the file's first `end alloc` (line 56), not the
+  one after the corollary, so the file from line 56 to the corollary is duplicated. Fix: delete the duplicate copy
+  (from the second `end alloc` block after the first `srvMemberBoot_alloc` on, up to the second copy's end: keep one
+  copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
+  module reached yet (the build stopped at NewServerAlloc's importers).
+
 - **The triple** (§1): `NewServer.spec`, ∀ `κ ds on cmp`. `ds : DirState` is the data directory's state (`fresh` |
   `stopped w` | `crashed w`, where `w` is the image's witnesses). `κ : SrvCustody` says who holds the directory:
   `solo` (the caller, no crash) or `gen L γph γt kr` (the generation's keep slot `srvKeepInv`). The precondition
