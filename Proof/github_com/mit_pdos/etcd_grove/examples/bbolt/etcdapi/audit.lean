@@ -66,8 +66,10 @@ theorem audit.wp_proof (wp_oneShot : oneShot.spec (GF := GF) (hG := hG))
   imodintro
   wp_apply wp_oneShot d h ρ q es0 _ ⟨false, [hashOp], false⟩ (Or.inr ⟨Or.inl rfl, rfl, rfl⟩)
       (fun o ho => by rw [List.mem_singleton] at ho; rw [ho]; exact hashOp_opOk) $$ [$Ha $Hh $Hd0]
-    as %y ⟨Hh, %out, #Hy, #Hk⟩
-  · unfold txnOwn hashOp
+    as %y ⟨Hh, -, %out, #Hy, #Hk⟩
+  · isplitr
+    · iintro %hc; exact absurd hc.1 (by simp)
+    unfold txnOwn hashOp
     iframe Hsl
     ipureintro; exact ⟨rfl, rfl⟩
   try wp_auto

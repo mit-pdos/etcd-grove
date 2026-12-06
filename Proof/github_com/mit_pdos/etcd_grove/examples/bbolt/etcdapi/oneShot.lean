@@ -2,7 +2,8 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `oneShot`: as `defrag`'s (`defrag.lean`), with the request `OneShotReq t r` (by `How`), its
-decision to commit (`tok_askCommit` for a writable transaction that commits, else `tok_noCommit`), and the
+token (`tok_issue_avoid` with its `histCommit` and the decision to commit, `tok_askCommit`, for a writable
+transaction that commits, else a view's token, `tok_issue_view_avoid`, never asking), and the
 answer decoded: a transaction's answer (`ansFor_oneShot`), its code, count and results read back (`dec.result`);
 on a success (`txnGood`) the token's event, before the return (`knownEvB`).
 -/
@@ -81,7 +82,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG)) :
     oneShot.spec (GF := GF) (hG := hG) := by
   intro d h ρ q es0 x t Hhow Hops
-  wp_start as ⟨#Ha, Hh, #Hd0, #Hx⟩
+  wp_start as ⟨#Ha, Hh, Hhc, #Hd0, #Hx⟩
   ihave ⟨#Hxo, %Hxwc⟩ : (x.Ops' ↦*□ t.ops ∗ ⌜x.Writable' = t.writable ∧ x.Commit' = t.commit⌝ : IProp GF) $$ []
   · unfold txnOwn at *; iexact Hx
   ihave %Hlo := ownSlice_len $$ Hxo
@@ -92,7 +93,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     iexact H
   wp_auto_lc 1
   iapply fupd_wp
-  unfold histOwn isHist
+  unfold histView isHist
   icases Hh with ⟨%γr0, ⟨%Hrb0, #Hround0, #Hmu0, #Hinv0, #Hclk0⟩, Hw0⟩
   imod clk_lb_any $$ [$Hlc1 $Hclk0] with ⟨%τ0, #Hτ0⟩
   imodintro
@@ -199,28 +200,41 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
   rw [hreq]
   wp_apply +noauto wp_now h ρ q τ0 $$ [Hw0] as %call ⟨Hh, #Hcall, %Hcallp⟩
   · iframe Hτ0
-    unfold histOwn isHist
+    unfold histView isHist
     iexists γr0
     iframe Hw0 Hround0 Hmu0 Hinv0 Hclk0
     ipureintro; exact Hrb0
   wp_auto_lc 1
-  unfold histOwn isHist
+  unfold histView isHist
   icases Hh with ⟨%γr', ⟨%Hrb', #Hround', #Hmu', #Hinv', #Hclk'⟩, Hw⟩
   ihave Hd : dialed (GF := GF) (interface.mkOk (go.PointerType net.TCPConn.ty) #tc) d.Server' $$ [Hend Hfresh Hrdl]
   · unfold dialed
     iexists cn
     iframe Hconn Hend Hfresh Hrdl
   iapply fupd_wp
-  imod tok_issue_avoid (es0.map (fun e => (evTok e).h)) ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q
-    ((ρ, call.toNat) : Clk) rfl $$ [$Hlc1 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, %Htokf, Hw, Hf⟩
-  unfold tokFresh
-  icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
-  ihave Hdc' : (|==> ((□ (∀ t', ⌜commitTxn [r] = some t'⌝ → askedCommit tok t')) ∗
-      ((⌜t.writable = true ∧ t.commit = true⌝ ∗ askedCommit tok t) ∨ noCommit tok)) : IProp GF) $$ [Hund]
+  ihave Htk : (|={⊤}=> ∃ tok, ⌜tok.h ∉ es0.map (fun e => (evTok e).h)⌝ ∗ ghostVar γr'.w q.half () ∗
+      (⌜t.writable = true ∧ t.commit = true⌝ → histCommit h ρ q) ∗ tokCall tok ((ρ, call.toNat) : Clk) ∗
+      lpR tok ∗ lpC tok ∗ recTok tok ∗ tokUnrec ρ tok q.half ∗
+      (□ (∀ t', ⌜commitTxn [r] = some t'⌝ → askedCommit tok t')) ∗
+      ((⌜t.writable = true ∧ t.commit = true⌝ ∗ askedCommit tok t) ∨ noCommit tok) : IProp GF)
+      $$ [Hlc1 Hw Hhc]
   · rw [oneShotReq_commit hr]
     by_cases hwc : (t.writable && t.commit) = true
-    · imod tok_askCommit tok t _ $$ [$Hund $Htc] with #Hac
+    · have hwc' : t.writable = true ∧ t.commit = true := by simpa using hwc
+      ihave Hhc := Hhc $$ %hwc'
+      imod tok_issue_avoid (es0.map (fun e => (evTok e).h)) ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q q
+        ((ρ, call.toNat) : Clk) rfl $$ [$Hlc1 $Hinv' $Hround' $Hw $Hhc $Hcall]
+        with ⟨%tok, %Htokf, Hw, Hhc, Hf⟩
+      unfold tokFresh
+      icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
+      imod tok_askCommit tok t _ $$ [$Hund $Htc] with #Hac
       imodintro
+      iexists tok
+      isplitr
+      · ipureintro; exact Htokf
+      iframe Hw HlpR HlpC HrecT Hunrec Htc
+      isplitl [Hhc]
+      · iintro %_; iexact Hhc
       isplitr
       · imodintro
         iintro %t' %ht'
@@ -229,17 +243,24 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
         iexact Hac
       ileft
       isplitr
-      · ipureintro; simpa using hwc
+      · ipureintro; exact hwc'
       iexact Hac
-    · imod tok_noCommit tok $$ Hund with #Hnc
+    · imod tok_issue_view_avoid (es0.map (fun e => (evTok e).h)) ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q
+        ((ρ, call.toNat) : Clk) rfl $$ [$Hlc1 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, %Htokf, Hw, Hf⟩
+      unfold tokFreshV
+      icases Hf with ⟨-, #Htc, HlpR, HlpC, #Hnc, HrecT, Hunrec⟩
       imodintro
+      iexists tok
+      isplitr
+      · ipureintro; exact Htokf
+      iframe Hw HlpR HlpC HrecT Hunrec Htc Hhc
       isplitr
       · imodintro
         iintro %t' %ht'
         rw [if_neg hwc] at ht'
         cases ht'
       iright; iexact Hnc
-  imod Hdc' with ⟨#Hcm0, #Hdc⟩
+  imod Htk with ⟨%tok, %Htokf, Hw, Hhc, #Htc, HlpR, HlpC, HrecT, Hunrec, #Hcm0, #Hdc⟩
   imod conv_register ⊤ (fun _ _ => CoPset.mem_full) _ d.Server' tok ((ρ, call.toNat) : Clk)
     $$ [$Hslots $Hd $HlpR $HlpC $Htc] with ⟨%k, %Hk, Hconv⟩
   imodintro
@@ -337,7 +358,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
       · -- no answer
         wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hcall
-          unfold histOwn isHist
+          unfold histView isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
@@ -377,7 +398,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
         iapply HΦ
         rw [Qp.half_add_half]
         isplitl [Hh]
-        · unfold histOwn isHist; iexact Hh
+        · unfold histView isHist; iexact Hh
+        isplitl [Hhc]
+        · iexact Hhc
         iexists ⟨false, []⟩
         isplitr
         · unfold outOwn resultsOwn
@@ -446,7 +469,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
     · -- no answer
       wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
       · iframe Hcall
-        unfold histOwn isHist
+        unfold histView isHist
         iexists γr'
         iframe Hw Hround' Hmu' Hinv' Hclk'
         ipureintro; exact Hrb'
@@ -486,7 +509,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
       iapply HΦ
       rw [Qp.half_add_half]
       isplitl [Hh]
-      · unfold histOwn isHist; iexact Hh
+      · unfold histView isHist; iexact Hh
+      isplitl [Hhc]
+      · iexact Hhc
       iexists ⟨false, []⟩
       isplitr
       · unfold outOwn resultsOwn
@@ -511,7 +536,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
         have Hpre := prefix_of_fresh Hkp Htokf Hcmp
         wp_apply wp_now h ρ q.half τ $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hτ
-          unfold histOwn isHist
+          unfold histView isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
@@ -571,7 +596,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
               iapply HΦ
               rw [Qp.half_add_half]
               isplitl [Hh]
-              · unfold histOwn isHist; iexact Hh
+              · unfold histView isHist; iexact Hh
+              isplitl [Hhc]
+              · iexact Hhc
               iexists ⟨true, ras⟩
               isplitr
               · unfold outOwn resultsOwn
@@ -617,7 +644,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
               iapply HΦ
               rw [Qp.half_add_half]
               isplitl [Hh]
-              · unfold histOwn isHist; iexact Hh
+              · unfold histView isHist; iexact Hh
+              isplitl [Hhc]
+              · iexact Hhc
               iexists ⟨false, []⟩
               isplitr
               · unfold outOwn resultsOwn
@@ -664,7 +693,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
             iapply HΦ
             rw [Qp.half_add_half]
             isplitl [Hh]
-            · unfold histOwn isHist; iexact Hh
+            · unfold histView isHist; iexact Hh
+            isplitl [Hhc]
+            · iexact Hhc
             iexists ⟨false, []⟩
             isplitr
             · unfold outOwn resultsOwn
@@ -711,7 +742,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
           iapply HΦ
           rw [Qp.half_add_half]
           isplitl [Hh]
-          · unfold histOwn isHist; iexact Hh
+          · unfold histView isHist; iexact Hh
+          isplitl [Hhc]
+          · iexact Hhc
           iexists ⟨false, []⟩
           isplitr
           · unfold outOwn resultsOwn
@@ -724,7 +757,7 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
           iintro %hk; cases hk
       · wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hcall
-          unfold histOwn isHist
+          unfold histView isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
@@ -781,7 +814,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
               iapply HΦ
               rw [Qp.half_add_half]
               isplitl [Hh]
-              · unfold histOwn isHist; iexact Hh
+              · unfold histView isHist; iexact Hh
+              isplitl [Hhc]
+              · iexact Hhc
               iexists ⟨true, ras⟩
               isplitr
               · unfold outOwn resultsOwn
@@ -827,7 +862,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
               iapply HΦ
               rw [Qp.half_add_half]
               isplitl [Hh]
-              · unfold histOwn isHist; iexact Hh
+              · unfold histView isHist; iexact Hh
+              isplitl [Hhc]
+              · iexact Hhc
               iexists ⟨false, []⟩
               isplitr
               · unfold outOwn resultsOwn
@@ -874,7 +911,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
             iapply HΦ
             rw [Qp.half_add_half]
             isplitl [Hh]
-            · unfold histOwn isHist; iexact Hh
+            · unfold histView isHist; iexact Hh
+            isplitl [Hhc]
+            · iexact Hhc
             iexists ⟨false, []⟩
             isplitr
             · unfold outOwn resultsOwn
@@ -921,7 +960,9 @@ theorem oneShot.wp_proof (wp_dial : dial.spec (GF := GF) (hG := hG))
           iapply HΦ
           rw [Qp.half_add_half]
           isplitl [Hh]
-          · unfold histOwn isHist; iexact Hh
+          · unfold histView isHist; iexact Hh
+          isplitl [Hhc]
+          · iexact Hhc
           iexists ⟨false, []⟩
           isplitr
           · unfold outOwn resultsOwn

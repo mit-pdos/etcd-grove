@@ -2,8 +2,8 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `defrag`: the connection dialed and its close deferred; the request encoded; the call read
-(`history.now`, after some reading of the clock, `clk_lb_any`); a token issued (`tok_issue`), never asking
-to commit (`tok_noCommit`), the connection registered (`conv_register`); `roundTrip`, the answer's code
+(`history.now`, after some reading of the clock, `clk_lb_any`); a view's token issued (`tok_issue_view_avoid`),
+never asking to commit, the connection registered (`conv_register`); `roundTrip`, the answer's code
 decoded (`dec.byte1`); the return read, after the call; the record: known (a read-only transaction with no
 operation, called before it returned) on a success, else unknown at `never`; the close.
 -/
@@ -100,6 +100,8 @@ theorem defrag.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
   wp_apply wp_eu64 $$ [$He] as He
   try wp_auto
   unfold histOwn
+  icases Hh with ⟨Hh, Hhc⟩
+  unfold histView
   icases Hh with ⟨%γr, #Hi, Hw⟩
   unfold isHist
   icases Hi with ⟨%Hrb, #Hround, #Hmu, #Hinv, #Hclk⟩
@@ -108,22 +110,21 @@ theorem defrag.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
   imodintro
   wp_apply wp_now h ρ q τ0 $$ [Hw] as %call ⟨Hh, #Hcall, %Hcallp⟩
   · iframe Hτ0
-    unfold histOwn isHist
+    unfold histView isHist
     iexists γr
     iframe Hw Hround Hmu Hinv Hclk
     ipureintro; exact Hrb
-  unfold histOwn isHist
+  unfold histView isHist
   icases Hh with ⟨%γr', ⟨%Hrb', #Hround', #Hmu', #Hinv', #Hclk'⟩, Hw⟩
   ihave Hd : dialed (GF := GF) (interface.mkOk (go.PointerType net.TCPConn.ty) #t) d.Server' $$ [Hend Hfresh Hrdl]
   · unfold dialed
     iexists cn
     iframe Hconn Hend Hfresh Hrdl
   iapply fupd_wp
-  imod tok_issue ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q ((ρ, call.toNat) : Clk) rfl
-    $$ [$Hlc2 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, Hw, Hf⟩
-  unfold tokFresh
-  icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
-  imod tok_noCommit tok $$ Hund with #Hnc
+  imod tok_issue_view_avoid [] ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q ((ρ, call.toNat) : Clk) rfl
+    $$ [$Hlc2 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, -, Hw, Hf⟩
+  unfold tokFreshV
+  icases Hf with ⟨-, #Htc, HlpR, HlpC, #Hnc, HrecT, Hunrec⟩
   imod conv_register ⊤ (fun _ _ => CoPset.mem_full) _ d.Server' tok ((ρ, call.toNat) : Clk)
     $$ [$Hslots $Hd $HlpR $HlpC $Htc] with ⟨%k, %Hk, Hconv⟩
   imodintro
@@ -152,7 +153,7 @@ theorem defrag.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
   try wp_auto
   wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
   · iframe Hcall
-    unfold histOwn isHist
+    unfold histView isHist
     iexists γr'
     iframe Hw Hround' Hmu' Hinv' Hclk'
     ipureintro; exact Hrb'
@@ -206,7 +207,8 @@ theorem defrag.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     try wp_auto
     iapply HΦ
     rw [Qp.half_add_half]
-    unfold histOwn isHist
+    iframe Hhc
+    unfold histView isHist
     iexact Hh)
   | (
     wp_apply wp_add h ρ q.half q.half _ _ call ret
@@ -250,7 +252,8 @@ theorem defrag.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     try wp_auto
     iapply HΦ
     rw [Qp.half_add_half]
-    unfold histOwn isHist
+    iframe Hhc
+    unfold histView isHist
     iexact Hh)
 
 

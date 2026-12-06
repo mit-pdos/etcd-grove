@@ -89,15 +89,34 @@ theorem randomOneShot.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := 
     ihave Hd0 := monoListLbOwn_nil (GF := GF) (A := Ev) eg.dur
     imod Hd0 with #Hd0
     imodintro
-    wp_apply wp_oneShot d h ρ q [] (Txn.mk w sl c how) ⟨w, ops, c⟩ Hhow Hops $$ [$Ha $Hh] as %y ⟨Hh, -⟩
-    · unfold evDur
-      iframe Hd0
-      unfold txnOwn
-      iframe Hsl
-      ipureintro; exact ⟨rfl, rfl⟩
-    try wp_auto
-    iapply HΦ
-    iexact Hh
+    unfold histOwn
+    icases Hh with ⟨Hh, Hhc⟩
+    by_cases hwc : w = true ∧ c = true
+    · wp_apply wp_oneShot d h ρ q [] (Txn.mk w sl c how) ⟨w, ops, c⟩ Hhow Hops $$ [$Ha $Hh Hhc]
+        as %y ⟨Hh, Hhc, -⟩
+      · isplitl [Hhc]
+        · iintro %_; iexact Hhc
+        unfold evDur
+        iframe Hd0
+        unfold txnOwn
+        iframe Hsl
+        ipureintro; exact ⟨rfl, rfl⟩
+      try wp_auto
+      iapply HΦ
+      ihave Hhc := Hhc $$ %hwc
+      iframe Hh Hhc
+    · wp_apply wp_oneShot d h ρ q [] (Txn.mk w sl c how) ⟨w, ops, c⟩ Hhow Hops $$ [$Ha $Hh]
+        as %y ⟨Hh, -, -⟩
+      · isplitr
+        · iintro %hc; exact absurd hc hwc
+        unfold evDur
+        iframe Hd0
+        unfold txnOwn
+        iframe Hsl
+        ipureintro; exact ⟨rfl, rfl⟩
+      try wp_auto
+      iapply HΦ
+      iframe Hh Hhc
 
 end proof
 

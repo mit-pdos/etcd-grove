@@ -100,27 +100,29 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
   subst Hct
   wp_auto_lc 1
   iapply fupd_wp
-  unfold histOwn isHist
+  unfold histOwn
+  icases Hh with ⟨Hh, Hhc⟩
+  unfold histView isHist
   icases Hh with ⟨%γr0, ⟨%Hrb0, #Hround0, #Hmu0, #Hinv0, #Hclk0⟩, Hw0⟩
   imod clk_lb_any $$ [$Hlc1 $Hclk0] with ⟨%τ0, #Hτ0⟩
   imodintro
   wp_apply +noauto wp_now h ρ q τ0 $$ [Hw0] as %call ⟨Hh, #Hcall, %Hcallp⟩
   · iframe Hτ0
-    unfold histOwn isHist
+    unfold histView isHist
     iexists γr0
     iframe Hw0 Hround0 Hmu0 Hinv0 Hclk0
     ipureintro; exact Hrb0
   wp_auto_lc 1
   have hcall := sint_eq_toNat call (by omega)
-  unfold histOwn isHist
+  unfold histView isHist
   icases Hh with ⟨%γr', ⟨%Hrb', #Hround', #Hmu', #Hinv', #Hclk'⟩, Hw⟩
   ihave Hd : dialed (GF := GF) (interface.mkOk (go.PointerType net.TCPConn.ty) #tc) d.Server' $$ [Hend Hfresh Hrdl]
   · unfold dialed
     iexists cn
     iframe Hconn Hend Hfresh Hrdl
   iapply fupd_wp
-  imod tok_issue ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q ((ρ, call.toNat) : Clk) rfl
-    $$ [$Hlc1 $Hinv' $Hround' $Hw $Hcall] with ⟨%tok, Hw, Hf⟩
+  imod tok_issue ⊤ (fun _ _ => CoPset.mem_full) ρ h γr' q q ((ρ, call.toNat) : Clk) rfl
+    $$ [$Hlc1 $Hinv' $Hround' $Hw $Hhc $Hcall] with ⟨%tok, Hw, Hhc, Hf⟩
   unfold tokFresh
   icases Hf with ⟨-, #Htc, HlpR, HlpC, Hund, HrecT, Hunrec⟩
   imod conv_register ⊤ (fun _ _ => CoPset.mem_full) _ d.Server' tok ((ρ, call.toNat) : Clk)
@@ -158,7 +160,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         (Rec.mk tok ⟨w, [], false⟩ call.toNat ⟨false, []⟩ neverN) $$ [Hw HrecT Hunrec] as Hh
     · iframe HrecT Hunrec
       isplitl [Hw]
-      · unfold histOwn isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
+      · unfold histView isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
       isplitr
       · unfold txnOwn
         isplitl
@@ -195,7 +197,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     try wp_auto
     iapply HΦ
     rw [Qp.half_add_half]
-    unfold histOwn isHist
+    iframe Hhc
+    unfold histView isHist
     iexact Hh
   try simp only at h2
   subst h1 h2
@@ -222,7 +225,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         (Rec.mk tok ⟨w, [], false⟩ call.toNat ⟨false, []⟩ neverN) $$ [Hw HrecT Hunrec] as Hh
     · iframe HrecT Hunrec
       isplitl [Hw]
-      · unfold histOwn isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
+      · unfold histView isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
       isplitr
       · unfold txnOwn
         isplitl
@@ -259,7 +262,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
     try wp_auto
     iapply HΦ
     rw [Qp.half_add_half]
-    unfold histOwn isHist
+    iframe Hhc
+    unfold histView isHist
     iexact Hh
   ihave ⟨%B, %es0, %τb, #Hbase, #Hdur0, #Hτb, %HB⟩ := Hfor $$ %rfl
   simp only [Hk]
@@ -343,7 +347,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           (Rec.mk tok ⟨w, (ops ++ [o]), false⟩ call.toNat ⟨false, []⟩ neverN) $$ [Hw HrecT Hunrec] as Hh
       · iframe HrecT Hunrec
         isplitl [Hw]
-        · unfold histOwn isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
+        · unfold histView isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
         isplitr
         · unfold txnOwn
           isplitl
@@ -381,7 +385,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
       try wp_auto
       iapply HΦ
       rw [Qp.half_add_half]
-      unfold histOwn isHist
+      iframe Hhc
+      unfold histView isHist
       iexact Hh
     try simp only at h2
     subst h1 h2
@@ -419,7 +424,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           (Rec.mk tok ⟨w, (ops ++ [o]), false⟩ call.toNat ⟨false, []⟩ neverN) $$ [Hw HrecT Hunrec] as Hh
       · iframe HrecT Hunrec
         isplitl [Hw]
-        · unfold histOwn isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
+        · unfold histView isHist; iexists γr'; iframe Hw Hround' Hmu' Hinv' Hclk'; ipureintro; exact Hrb'
         isplitr
         · unfold txnOwn
           isplitl
@@ -457,7 +462,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
       try wp_auto
       iapply HΦ
       rw [Qp.half_add_half]
-      unfold histOwn isHist
+      iframe Hhc
+      unfold histView isHist
       iexact Hh
     have hne : ra.code ≠ cErr := by
       intro hc; apply (by assumption : ¬ xr.Code' = W8 2); rw [Hrc, hc]; rfl
@@ -532,7 +538,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         try wp_auto
         wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hcall
-          unfold histOwn isHist
+          unfold histView isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
@@ -579,7 +585,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         try wp_auto
         iapply HΦ
         rw [Qp.half_add_half]
-        unfold histOwn isHist
+        iframe Hhc
+        unfold histView isHist
         iexact Hh
       try simp only at h2
       subst h1 h2
@@ -602,7 +609,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
       try wp_auto
       wp_apply wp_now h ρ q.half τb $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
       · iframe Hτb
-        unfold histOwn isHist
+        unfold histView isHist
         iexists γr'
         iframe Hw Hround' Hmu' Hinv' Hclk'
         ipureintro; exact Hrb'
@@ -655,7 +662,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
       try wp_auto
       iapply HΦ
       rw [Qp.half_add_half]
-      unfold histOwn isHist
+      iframe Hhc
+      unfold histView isHist
       iexact Hh
     · wp_apply wp_Intn (W64 2) as %j %Hj
       · (try iframe Hr); ipureintro; decide
@@ -701,7 +709,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
           · iframe Hcall
-            unfold histOwn isHist
+            unfold histView isHist
             iexists γr'
             iframe Hw Hround' Hmu' Hinv' Hclk'
             ipureintro; exact Hrb'
@@ -748,7 +756,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           iapply HΦ
           rw [Qp.half_add_half]
-          unfold histOwn isHist
+          iframe Hhc
+          unfold histView isHist
           iexact Hh
         try simp only at h2
         subst h1 h2
@@ -772,7 +781,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         try wp_auto
         wp_apply wp_now h ρ q.half τb $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
         · iframe Hτb
-          unfold histOwn isHist
+          unfold histView isHist
           iexists γr'
           iframe Hw Hround' Hmu' Hinv' Hclk'
           ipureintro; exact Hrb'
@@ -825,7 +834,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
         try wp_auto
         iapply HΦ
         rw [Qp.half_add_half]
-        unfold histOwn isHist
+        iframe Hhc
+        unfold histView isHist
         iexact Hh
       · try wp_auto
         imod tok_askCommit tok ⟨true, ops, true⟩ _ $$ [$Hund $Htc] with #Hac
@@ -866,7 +876,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
           · iframe Hcall
-            unfold histOwn isHist
+            unfold histView isHist
             iexists γr'
             iframe Hw Hround' Hmu' Hinv' Hclk'
             ipureintro; exact Hrb'
@@ -916,7 +926,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           iapply HΦ
           rw [Qp.half_add_half]
-          unfold histOwn isHist
+          iframe Hhc
+          unfold histView isHist
           iexact Hh
         try simp only at h2
         subst h1 h2
@@ -947,7 +958,7 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           subst HBB
           wp_apply wp_now h ρ q.half τf $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
           · iframe Hτf
-            unfold histOwn isHist
+            unfold histView isHist
             iexists γr'
             iframe Hw Hround' Hmu' Hinv' Hclk'
             ipureintro; exact Hrb'
@@ -1008,11 +1019,12 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           iapply HΦ
           rw [Qp.half_add_half]
-          unfold histOwn isHist
+          iframe Hhc
+          unfold histView isHist
           iexact Hh
         · wp_apply wp_now h ρ q.half ((ρ, call.toNat) : Clk) $$ [Hw] as %ret ⟨Hh, -, %Hretp⟩
           · iframe Hcall
-            unfold histOwn isHist
+            unfold histView isHist
             iexists γr'
             iframe Hw Hround' Hmu' Hinv' Hclk'
             ipureintro; exact Hrb'
@@ -1065,7 +1077,8 @@ theorem session.wp_proof (wp_Intn : math.rand.Intn.spec (GF := GF) (hG := hG))
           try wp_auto
           iapply HΦ
           rw [Qp.half_add_half]
-          unfold histOwn isHist
+          iframe Hhc
+          unfold histView isHist
           iexact Hh
 
 end proof
