@@ -337,7 +337,7 @@ theorem readAll_dir {r dir nm : GoString} (hr : filepath.CleanAbs r) (hin : InAr
   exact filepath.dirModel_name r nm hr (cleanSeg_of_nameOk hnm)
 
 /-- **`ReadAll`'s success at the state read at the commit** (`readAll_success` at `d1`, `lay1`, `kk1`;
-the client's `dc` agrees with it: `walDurLe`). -/
+the client's `dc` agrees with it on the history, cut and metadata). -/
 theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1 dc : WalDur}
     {lay1 : WalLay} {ents : Ents} {kk1 : Nat} {gs : List SegG} {s : w64 × w64}
     (hab : WalAbsD walCodec Mr d1 lay1 ents) (hex : TailExact lay1)
@@ -345,7 +345,8 @@ theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1
     (hgs : lay1.segs.drop kk1 = gs) (hgne : gs ≠ [])
     (hghd : ∀ g, gs.head? = some g → ∀ sq ix, g.name = walFileName sq ix → ix < 2 ^ 64 →
       ix ≤ uint.nat s.1)
-    (hpre : some s = walNewestPair (walValidSnaps (dc.H.map WalOpG.toM) dc.cut)) (hle : walDurLe dc d1)
+    (hpre : some s = walNewestPair (walValidSnaps (dc.H.map WalOpG.toM) dc.cut)) 
+    (hle : dc.H = d1.H ∧ dc.cut = d1.cut ∧ dc.metadata = d1.metadata)
     (hmono : walCommitMono (dc.H.map WalOpG.toM))
     {r : List w8 × HardStateM × List EntryM}
     (hok : readAllFoldP U s true (walDecodeFiles walCodec ((lay1.segs.drop kk1).map segImg) 0#32).recs
@@ -358,12 +359,12 @@ theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1
   have hg1 : lay1.segs[kk1]? = some g := by
     rw [← hg, ← hgs, List.head?_drop]
   have hs : some s = walNewestPair (walValidSnaps (histM d1) d1.cut) := by
-    rw [histM, histN, walValidSnaps_normH, ← hle.1, ← hle.2.2.2.1]; exact hpre
+    rw [histM, histN, walValidSnaps_normH, ← hle.1, ← hle.2.1]; exact hpre
   obtain ⟨σ, h1, h2⟩ := readAll_success walCodec_ok hU hab hex hwr kk1 g hg1 s (hghd g hg) hs
     (by rw [← hle.1]; exact hmono) .eof r hok
   refine ⟨σ, ?_, ?_⟩
-  · rw [hle.1, hle.2.2.2.1]; exact (walReadAllOk_histN _ _ _ _).1 h1
-  · rw [h2, hle.2.2.2.2.1]
+  · rw [hle.1, hle.2.1]; exact (walReadAllOk_histN _ _ _ _).1 h1
+  · rw [h2, hle.2.2]
 
 /-- **A read with no record of type 0 is not of a torn layout** (W1 Type bytes, design §2.5): the reader's
 records from segment `kk` are the history's, the pending run and `Y` headed by type 0 (`walReadFiles_running_end`);
@@ -487,20 +488,24 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   have hnmp : nmp = nm := Fs.child_inj (hdp.symm.trans (inArea_child hin))
   subst nmp
   imod walInv_readCommitReg walCodec Mr R jr rt w dir s j X hj gs glr
-      (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ _ Q ic
-      (fun dc' d' lay' kk' hp' hle' hab' hdrop' => by
+      (decFiles_names hfl (fun k F g h1 h2 => (hfk k F g h1 h2).2.1)) hgdrop hgsz hglr _ _
+      (fun d => walOpenPos (d.H.map WalOpG.toM) s.1) Q ic
+      (fun dc' d' lay' kk' _ hle' hab' hdrop' => by
         have h1 := absD_segStart_le_openPos hab' hdrop' hgne hghd
         simp only [histM, histN, walOpenPos_normH] at h1
-        rw [← hle'.1] at h1
-        rw [← hle'.2.1]
-        exact Nat.le_trans h1 hp'.1)
+        have hH : dc'.H = d'.H := hle'.1
+        rw [← hH] at h1
+        exact h1)
       $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau
     with ⟨Hnc, Hn, Hh, Hgh, %dc, %d0, %lay, %kk, %γt, %s1, %nmw, %qn, %hnw, HQ, #Hp1, ⟨%I1, #HpI1, %hI1⟩, #Hlen,
       Hnw, Hnf, #Hlbw, Htf, Htk, Htv, %hcm⟩
   ihave Hdec := Hdbk $$ Hh
   iframe Hnc
   imodintro
-  obtain ⟨hpre1, hle1, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1, hsn1⟩ := hcm
+  obtain ⟨hpre1, hle1U, hd1, -, hab, hex, hwr, hgs, htm, -, hold, hin1, hnm1, hcur1, hcoh1, hzf1, hdur1, hclo1, hsn1⟩ := hcm
+  -- the raised state `ReadAll`'s update committed agrees with the client's on what the read sees
+  have hle1 : dc.H = d0.H ∧ dc.cut = d0.cut ∧ dc.metadata = d0.metadata :=
+    ⟨hle1U.1, hle1U.2.2.2.1, hle1U.2.2.2.2.1⟩
   have hR0 := readFiles_ok' walCodec_ok hU hab hex hwr kk gs hgs hgne (fs.map (·.bs))
     (decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1))
   ihave %hnn := decEnv_nonnil IoE eof ueof $$ Hdenv
@@ -614,8 +619,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
       rw [hfs0] at hr hL'
       obtain ⟨es, hA, -⟩ := rdLoopP_eof_wal walCodec_ok hab hex hwr kk hkk hL' hr
       refine readAll_eof_matched walCodec_ok hU hab hex hwr kk g hkg s (hghd g hg) hA.symm hL.fold ?_
-        (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1.2)))
-      rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
+        (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1)))
+      rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.1]
       exact (readAll_pre_of_ne0 hab hex hwr hkk
         (fun y hy => rdLoopP_typ_ne hL y (by rw [← hr, rdRest_start]; exact hy)) hsn1).symm
     -- `w.tail() != nil` (write mode)
@@ -1232,7 +1237,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             have hsnap := readAll_pre_of_ne0 hab hex hwr hkk (fun y hy h => by
               obtain ⟨e, he⟩ := readAllFoldP_typ0 U s true _ .eof ⟨y, hy, h⟩
               rw [he] at hfold; cases hfold) hsn1
-            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hsnap hle1 hpre1.2 hfold
+            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hsnap hle1 hpre1 hfold
             simp only [Prod.mk.injEq] at hrσ
             obtain ⟨hmdσ, hhsσ, hentsσ⟩ := hrσ
             (try wp_auto)
@@ -1429,7 +1434,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 | cons g0 _ => exact ⟨g0, rfl⟩
               have hg0k : lay.segs[kk]? = some g0 := by rw [← hgs, List.head?_drop] at hg0; exact hg0
               have hs0 : walNewestPair (walValidSnaps (histM d0) d0.cut) = some s := by
-                rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
+                rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.1]
                 exact hsnap.symm
               obtain ⟨h1, h2⟩ := readAll_drop walCodec_ok hU hab kk g0 hg0k s (hghd g0 hg0) hA.symm hL.fold hs0
                 (absD_segStart_le_openPos hab hgs hgne hghd) hnmx

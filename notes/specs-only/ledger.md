@@ -22981,6 +22981,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
 
+## 2026-12-06 — `WAL.ReadAll.spec`: the update raises `unl` itself, in place of the premise `walOpenPos … ≤ unl` (B4-R R12; #50 7457181938 (S2), coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`); proofs
+  `Proof/.../storage/wal/ReadAllRegCommit.lean` (`walInv_readCommitReg`), `Proof/.../storage/wal/WAL__ReadAll.lean`,
+  the caller `Proof/.../etcdserver/openWALFromSnapshot.lean`.
+- **Defect.** The atomic precondition asked the client for `⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧
+  walCommitMono (d.H.map WalOpG.toM)⌝` at its commit. `Open(s)`'s update makes the first conjunct true, but a crash
+  between `Open` and `ReadAll` sets `unl := min d.unl |H|`, and the lent rows (the `.files false` row, `walFilesK`)
+  hold `∃ d` with no fact on `unl`, so a lent `ReadAll` could not supply it (R11's finding (2),
+  `notes/etcd-crash-b4r-r4.md`).
+- **Evidence.** `walInv_readCommitReg` used the premise only to register the read segments' range below `unl`
+  (`walInvBody_lksSet`, `segStart … ≤ d.unl`); no part of `walInv` reads `unl` (`OpenUnl.lean`'s header), so the
+  raise is the same legitimate update `Open`'s is (`walInvBody_unl`, `unl` monotone: `unlMono_upd`).
+- **Before.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono …⌝ ∗
+  (⌜newest pair⌝ ∨ walTornI dir i) }> <{ walDiskAtI dir i d, COMM notCrashed ∗ Q d }>`.
+- **After.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨ walTornI dir i) }>
+  <{ walDiskAtI dir i { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }, COMM notCrashed ∗ Q d }>`
+  (stronger: the pre asks less; the post's state differs from the read one in `unl` only, as `Open`'s update; `Q`
+  of the state read, as `Open`'s; the RET unchanged).
+- **Proposed change.** As above; `walInv_readCommitReg` raises `unl` (`walInvBody_unl`) before the registration,
+  taking `pf` (the raise) and `hPre` bounding the range by `pf dc`; `readAll_success1` takes the history, cut and
+  metadata equalities in place of `walDurLe`; `openWALFromSnapshot` passes the raise at `d1`, which it fixes
+  (`au_ownPorPfix`, `OpenWalDefs.lean`). No axiom mentions `WAL.ReadAll.spec` (reach scan in STATUS/START HERE).
+- **Decision.** Decided: coordinator-E's (S2) on #50 7457181938 (option (b) of R11's finding (2)); applied.
 ## 2026-12-06 — `Tx.WriteTo.spec` takes a bounded writer, `io.writerOkLe w boltMaxMapSize` (#88 W3e, `server.snapshot`; decided, coordinator-E OK on #88 7457573510)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean`; new vocabulary `io.writerOkLe`, `io.writerOk_le`
@@ -23055,3 +23079,35 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   the second disjunct); a `*os.File` writer meets both cases (a full count after an error is the file holding all of
   `chunk`).
 - **Decision.** Decided: OK (coordinator-E, #88 7458562239).
+- **Decision.** Pending (coordinator-E, #88), after the item above.
+
+## 2026-12-06 — `specRestartAtM`, `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame (B4-R R14, G-R13a; task from the upamanyus worker, session 94365971)
+
+- **Specs.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`
+  (`bootstrapBackend.specRestartAtM`; new `openFrameM`), `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`
+  (`recoverSnapshot.specAtM`, `wal.ValidSnapshotEntries.specFilesAt`, and the instances `recoverSnapshot.spec`/`specT`);
+  proofs `Proof/.../etcdserver/bootstrapBackend.lean` (`wp_proofRestartAtM`, `wp_proofRestartAt`),
+  `Proof/.../etcdserver/recoverSnapshot.lean` (`wp_proofAtM`, `specAt_of_M`, `specFilesAt_R`/`_T`).
+- **Defect.** The three specs pass the WAL's files as one owned form `Fw a id cid σ Hs`, and their torn outcomes return
+  the owned `walFilesTorn`. In crash mode the files are lent (`srvFilesLent`): reading the WAL row takes code's witness
+  `Wt o`, which by the time `recoverSnapshot` calls `ValidSnapshotEntries` sits in the first open's frame (`Qc0`, or
+  `Qs` after the stop) inside `openOutM`, so no instance of `Fw` can satisfy `specFilesAt`, and the lent rows cannot
+  give an owned `walFilesTorn` (G-R13a, `notes/etcd-crash-b4r-r4.md`, "R13: crash-mode cores").
+- **Evidence.** `wp_proofRestartAtM` keeps the open's output `openOutM … Qx md0` in `recoverSnapshot`'s held resource
+  `Rh` across the call (`Proof/.../bootstrapBackend.lean`, the `Qx` step); `openOutM`'s crash arm holds `Qc`
+  (`InvOpen.lean`), `srvOpen0Law`'s `Qc0 = Wt ⟨w, .open0⟩ ∗ …`.
+- **Before / after.** `notes/etcd-crash-b4r-r4.md`, "G-R13a, decided" (exact texts). In short: `Fw` indexed by a
+  frame (`Fw : IProp GF → WalA GF → …`), a torn form `FwT`; `specFilesAt` holds the frame `Q` beside `Fw Q` and gives
+  it back; `recoverSnapshot.specAtM` takes `Fw Q` and the lend `Rh -∗ Q ∗ (Q -∗ Rh)`; `specRestartAtM` takes
+  `Fw (openFrameM md0 Qc0)` and the two `□` moves between it and `Fw (openFrameM md0 Qs)`, returns `Fw (openFrameM md0
+  Qc0)` and `FwT`.
+- **Strength.** The plain instances (`Fw := fun _ => Fw'`, `FwT := walFilesTorn`) are the old specs: `specFilesAt`
+  asks a frame it gives back, `recoverSnapshot.specAtM` a lend that `Q := True` makes trivially, `specRestartAtM` two
+  laws `Fw' -∗ Fw'`. `specRestartAt_of_M`, `recoverSnapshot.specAt_of_M` and the `Link`'s instances
+  (`recoverSnapshot.specT`, `bootstrapBackend.specRestartT`) keep their names and meaning.
+- **Reach.** Fresh `nomention` scan before the change (scratch collection `roots .`, 10268 roots, VM, not `--reuse`;
+  names `specRestartAtM specRestartAt specRestartT recoverSnapshot.specAtM specAt spec specT specFilesAt specFilesR
+  walFilesTorn walFilesR walFilesRT bkRecParts bootBackendRowsRX`): no axiom mentions a changed spec or `walFilesTorn`;
+  two mention `walFilesRT` (`bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`), a definition this change
+  does not touch (it is only the crash contract's plain-form instance, `Fw := fun _ => walFilesRT`).
+- **Decision.** Decided by the task (G-R13a's proposal (i)+(ii), restated in place under the one-spec rule); applied.
