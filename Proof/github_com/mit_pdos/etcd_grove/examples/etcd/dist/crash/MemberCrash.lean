@@ -366,16 +366,16 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
       memberWalCrash (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' ={E}=∗
       ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
-        walFilesK (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid 0 σ Hc false ∗
-        walFilesH (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } ∗
+        walFilesK { h.toWalA with W := W' } id cid 0 σ Hc false ∗
+        walFilesH { h.toWalA with W := W' } ∗
         walDanglingValid (hG := ⟨G, etcd_dist.atCtx L⟩) γn.cl (γn.snapLoc id) Hc ∗
         memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk S σ l := by
   iintro Hk #Hcl Hlc1 Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod rnDurK_crash_law_holds (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h E
-    (fun Hc σ => iprop(walFilesK (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid 0 σ Hc false ∗
-      walFilesH (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' })) hE hE' $$
+    (fun Hc σ => iprop(walFilesK { h.toWalA with W := W' } id cid 0 σ Hc false ∗
+      walFilesH { h.toWalA with W := W' })) hE hE' $$
     Hinv Hcl Hlc1 Hcr Htk Hx [Hw] with (⟨%S, %σ, %l, %Hc, ⟨Hf, Hfh⟩, HrS, Hvac, %hp, #Hsc, #Hsd, Hdg, #Hl⟩ | Htaken)
   · iintro %Hs %n Hr Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
