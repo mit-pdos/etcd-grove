@@ -52,7 +52,7 @@ abbrev newServerMode.spec : Prop :=
     (iu : GoString → List _root_.Perennial.net.url.URL) (Uok : BootURLs → Prop)
     (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8)) (dir : w64 → List GoString)
     (id : w64) (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (cmp : Bool) (lm : lease.Mode),
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (lm : lease.Mode),
   threadBound GF ≤ 2 ^ 28 → receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   -- (2026-11-03, the whole-`bootOk` review, A) the write budget `bootstrap`'s own write-backs leave
   N + 7 + bootWB ≤ backend.wbInit →
@@ -71,7 +71,7 @@ abbrev newServerMode.spec : Prop :=
   name.length ≤ 200 →
   -- the compactor's slot (`v3compactor.bootCfg`, `NewServer`'s premise; K1 of
   -- `notes/k8s-compactor-plan.md`): off in either compaction mode, or on in compaction mode
-  v3compactor.bootCfg mode retention cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg mode retention ρ.rd.kv.cret →
   apply.backendUnderQuota → storage.diskOk →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       -- (sweep repairs 1, R1-2) the logger a zap logger (until then `lg ≠ null`)
@@ -83,7 +83,7 @@ abbrev newServerMode.spec : Prop :=
       -- for the compaction's write-back stock)
       bootPremise N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp lm ∗
+      memberBoot γ ctxs ρ E₀ Φs id lm ∗
       netHttpOk γn id ∗
       -- (2026-11-03, the WAL's API, change 6; 2026-11-05, hub step 7, its start bundle) the
       -- member's WAL directory fresh: a first start
@@ -112,7 +112,7 @@ abbrev newServerMode.specF : Prop :=
     (iu : GoString → List _root_.Perennial.net.url.URL) (Uok : BootURLs → Prop)
     (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8)) (dir : w64 → List GoString)
     (id : w64) (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (cmp : Bool) (lm : lease.Mode)
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (lm : lease.Mode)
     (R : IProp GF)
     [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [ReceiptBoundLe GF (N + 1)],
   -- (2026-11-03, the whole-`bootOk` review, A) the write budget `bootstrap`'s own write-backs leave
@@ -132,7 +132,7 @@ abbrev newServerMode.specF : Prop :=
   name.length ≤ 200 →
   -- the compactor's slot (`v3compactor.bootCfg`, `NewServer`'s premise; K1 of
   -- `notes/k8s-compactor-plan.md`): off in either compaction mode, or on in compaction mode
-  v3compactor.bootCfg mode retention cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg mode retention ρ.rd.kv.cret →
   apply.backendUnderQuota → storage.diskOk →
   {{ R ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
@@ -145,7 +145,7 @@ abbrev newServerMode.specF : Prop :=
       -- for the compaction's write-back stock)
       bootPremiseF R N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp lm ∗
+      memberBoot γ ctxs ρ E₀ Φs id lm ∗
       netHttpOk γn id ∗
       -- (2026-11-03, the WAL's API, change 6; 2026-11-05, hub step 7, its start bundle) the
       -- member's WAL directory fresh: a first start
@@ -174,7 +174,7 @@ abbrev newServerMode.specAt : Prop :=
     (iu : GoString → List _root_.Perennial.net.url.URL) (Uok : BootURLs → Prop)
     (ps : List w64) (bootLog : List EntryM) (ctxs : List (List w8)) (dir : w64 → List GoString)
     (id : w64) (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (cmp : Bool) (lm : lease.Mode) (γl : GName),
+    (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF) (lm : lease.Mode) (γl : GName),
   threadBound GF ≤ 2 ^ 28 → receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
   N + 7 + bootWB ≤ backend.wbInit →
   γ.vs = ps → γ.rule = srvRule (W64 0) bootLog → γ.boot = bootLog → bootLog.length ≤ 2 ^ 60 →
@@ -184,7 +184,7 @@ abbrev newServerMode.specAt : Prop :=
   addrFits peerAddr → addrFits client →
   (∀ k, (M.lookup k).isSome → utf8Valid k) →
   name.length ≤ 200 →
-  v3compactor.bootCfg mode retention cmp ρ.rd.kv.cret →
+  v3compactor.bootCfg mode retention ρ.rd.kv.cret →
   apply.backendUnderQuota → storage.diskOk →
   {{ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
@@ -193,7 +193,7 @@ abbrev newServerMode.specAt : Prop :=
       peer ↦*□ [httpURL peerAddr] ∗ cluster ↦$□ M ∗ ([∗map] k ↦ sl ∈ M, sl ↦*□ iu k) ∗
       bootPremise N ps bootLog ctxs dir token name Uok id ∗
       context.isClosedchanInit ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp lm ∗
+      memberBoot γ ctxs ρ E₀ Φs id lm ∗
       netHttpOk γn id ∗
       memberFreshRes name {} γn }}
     (App (App (App (App (App (App (App (App (App (App

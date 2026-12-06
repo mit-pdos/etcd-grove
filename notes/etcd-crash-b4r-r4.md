@@ -202,6 +202,27 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
+**START HERE (2026-12-06, session b4r-r16; branch `b4r-r16/2026-12-06`, off `origin/lean` `bf49d5b698`). The lent `Open`,
+`ReadAll` and `Repair` (R13's call table: `openWALFromSnapshot`'s calls before `RecordSnapshotDrop`, the torn arm's
+`Repair` included).**
+- **New defs module** `Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalOpenLent.lean` (ledger 2026-12-06 "new lent
+  forms `wal.Open.wp_filesLent`, …"; not linked yet; the plain specs unchanged, the lent forms proved from them):
+  - `walRowUnl RowsT a iw P o`: the lens, R9's `walRowAt` with an `unl`-updating put-back (`∀ u, walDiskAtI a.dir iw
+    { d with unl := u } -∗ RowsT o`) and a pure fact `P d`. `Open`'s and `ReadAll`'s commits only raise `unl` (R12),
+    `Repair`'s commits unchanged: all three close at the same phase `o`.
+  - `srvWalRowT_unl id B dr`, `srvRowsT_unl id B KT KB dr b`: the restart rows at `⟨.files dr, b⟩` give it, with `P d :=
+    walFilesFactsC id B.cid B.σ (if dr then walRestartHist B.Hs else B.Hs) d ∧ d.cut = 0 ∧ d.pur = 0` (none reads `unl`;
+    named, synced and the crash token carried). `walFilesFactsC_commitMono`: `ReadAll`'s `walCommitMono (d.H.map toM)`
+    from it.
+  - `walRowUnl_auNcOpen`/`_auNcRead`/`_auNcRepair`: the crash-aware updates the three plain specs take.
+  - `wal.Open.wp_filesLent`, `wal.WAL.ReadAll.wp_filesLent`, `wal.Repair.wp_filesLent`: the plain pre with `Wt o ∗
+    srvFilesLent …` in place of the update (the plain resources as the plain spec has them, at `a.R a.jr a.r a.dir`), the
+    plain post at `Q x := ⌜∃ d, x = some d ∧ P d⌝ ∗ Wt o` (`ReadAll`: `⌜P d⌝ ∗ Wt o`), `Wt o` back at the same phase.
+    `ReadAll`'s other premise, the newest pair `s` or `walTornI a.dir iw`, is the caller's: `□ (⌜∀ d, P d → some s =
+    walNewestPair …⌝ ∨ walTornI a.dir iw)` in the lent pre (no row holds it; R11's note: a lent
+    `recoverSnapshot`/`ValidSnapshotEntries`, or the torn arm's `walTornI`).
+- **Next:** a lent `openWALFromSnapshot` over these and R13a's `RecordSnapshotDrop` (`srvRowsT_drop`), once R13a's base is
+  green; the `.files true → .handle` step (R11's (1)).
 ## R13: crash-mode cores (design, 2026-12-06, session b4r-r13; branch `b4r-r13/2026-12-06`)
 
 Goal: prove `bootstrapCrashContractK`'s `.kept`/`.recover` (`CrashContractK.lean`) the way the plain contract is proved:
@@ -351,6 +372,16 @@ witness at `.files false`, so the two `□` laws hold), `FwT := walFilesH a ∗ 
 4. A lent `openWALFromSnapshot`/`bootstrapWALFromSnapshot` core over (H1) and (H2).
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
+
+**START HERE (2026-12-06, session b4r-r17; branch `b4r-r17/2026-12-06`, off `origin/lean` `9a3605b846` (with
+etcd-grove-03's `b4r-prefix`)). R15/R15b/R15c's `CrashContractK.lean` (from `b4r-r15/2026-12-06` `60ade5b8f1`) and
+R13a's `RestartWalDropLent.lean` (from `b4r-r13a-wip/2026-12-06` `062fdb9f2f`) are on `lean`'s line without
+`b4r-wire`'s red `dist/crash/MemberCrashBoot.lean`; their ledger entries appended. Built unchanged over the prefix (no
+name adaptations). Full VM build exit 0; tcb 313/0/63, axiom-tok, mode 481, tier 191, bounds 380; fresh reach scan
+(10268 roots, `nomention` `bootstrapCrashContractK srvRevLaw srvLogFactsLaw srvHdlShot walRowDrop srvRowsT_drop
+wal.WAL.RecordSnapshotDrop.wp_filesLent`): no axiom mentions any.**
+- **Next:** the R13 order of work (lent `Open`/`ReadAll`/`Repair`, the cores) on this base; `MemberCrashBoot` stays
+  etcd-grove-03's.
 
 **START HERE (2026-12-06, session b4r-r13; branch `b4r-r13/2026-12-06`, on `b4r-wire/2026-12-06` `4b5418f60f`, with
 `origin/lean` and `b4r-r12/2026-12-06` merged). Design only (section "R13: crash-mode cores" above). STOPPED at two

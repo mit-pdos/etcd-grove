@@ -222,6 +222,64 @@ def headerIs (h : Loc) (hm : HeaderModel) : IProp GF :=
 def compactionIs (c : Loc) (rev : w64) : IProp GF :=
   iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev)
 
+/-- The `*pb.CompactionRequest` `c`'s `Physical`, read-only at some value: what `proto.Marshal` reads of it
+beyond `compactionIs` (kvscw-r1, 2026-12-06, `internalRaftRequestFullIs`; the model keeps no `Physical`: the
+apply does not read it). -/
+def compactionPhysIs (c : Loc) : IProp GF :=
+  iprop(∃ phys : Bool, structFieldRef etcdserverpb.CompactionRequest go!"Physical" c ↦□ phys)
+
+instance compactionPhysIs_persistent (c : Loc) : Persistent (compactionPhysIs (GF := GF) c) := by
+  unfold compactionPhysIs; infer_instance
+
+/-- The `InternalRaftRequest`'s `DowngradeVersionTest` field `d`: `nil` unless set (`b`), and if set its `Ver`,
+read-only at some value: what `proto.Marshal` reads of it beyond `presentIs` (kvscw-r1, 2026-12-06,
+`internalRaftRequestFullIs`; the model keeps only its presence: the apply does nothing with it). -/
+def downgradeVersionTestIs (d : Loc) (b : Bool) : IProp GF :=
+  match b with
+  | false => iprop(⌜d = null⌝)
+  | true => iprop(⌜d ≠ null⌝ ∗
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" d ↦□ v)
+
+instance downgradeVersionTestIs_persistent (d : Loc) (b : Bool) :
+    Persistent (downgradeVersionTestIs (GF := GF) d b) := by
+  unfold downgradeVersionTestIs; cases b <;> infer_instance
+
+/-- `downgradeVersionTestIs` gives `presentIs`. -/
+theorem downgradeVersionTestIs_present (d : Loc) (b : Bool) :
+    downgradeVersionTestIs (GF := GF) d b ⊢ presentIs d b := by
+  cases b with
+  | false => simp only [downgradeVersionTestIs, presentIs]; iintro %h; ipureintro; simp [h]
+  | true => simp only [downgradeVersionTestIs, presentIs]; iintro ⟨%h, -⟩; ipureintro; simp [h]
+
+/-- The hidden `unknownFields` of the message of Go struct type `T` at `l`, read-only at some value
+(`EtcdPb.pbUfRo`; kvscw-r1d, 2026-12-06): what `proto.Marshal` reads (and copies) of a presence-only request
+(`AuthEnableRequest`, `AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest`, `AuthRoleListRequest`:
+no exported field), which `proto.UnmarshalPbReuse` (proved) could otherwise rewrite concurrently
+(`notes/axiom-review/marshalirr-uf-gotest/`). -/
+def ufRoIs (T : Type) (l : Loc) : IProp GF :=
+  iprop(∃ u : List w8, EtcdPb.pbUfRo T l u)
+
+instance ufRoIs_persistent (T : Type) (l : Loc) : Persistent (ufRoIs (GF := GF) T l) := by
+  unfold ufRoIs; infer_instance
+
+/-- A presence-only request field `l` of Go struct type `T` (kvscw-r1d, 2026-12-06): `nil` unless set (`b`), and if
+set its `unknownFields` read-only (`ufRoIs`): what `proto.Marshal` reads of it beyond `presentIs`. -/
+def presentUfIs (T : Type) (l : Loc) (b : Bool) : IProp GF :=
+  match b with
+  | false => iprop(⌜l = null⌝)
+  | true => iprop(⌜l ≠ null⌝ ∗ ufRoIs T l)
+
+instance presentUfIs_persistent (T : Type) (l : Loc) (b : Bool) :
+    Persistent (presentUfIs (GF := GF) T l b) := by
+  unfold presentUfIs; cases b <;> infer_instance
+
+/-- `presentUfIs` gives `presentIs`. -/
+theorem presentUfIs_present (T : Type) (l : Loc) (b : Bool) :
+    presentUfIs (GF := GF) T l b ⊢ presentIs l b := by
+  cases b with
+  | false => simp only [presentUfIs, presentIs]; iintro %h; ipureintro; simp [h]
+  | true => simp only [presentUfIs, presentIs]; iintro ⟨%h, -⟩; ipureintro; simp [h]
+
 /-- The `*pb.LeaseGrantRequest` `l` (not nil): its `ID` and `TTL`, read-only. -/
 def leaseGrantIs (l : Loc) (g : LeaseGrantModel) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" l ↦□ g.id ∗
@@ -467,6 +525,15 @@ instance downgradeInfoSetIs_persistent (d : Loc) (dm : DowngradeModel) : Persist
 abbrev irrField (p : Loc) (f : GoString) (Q : Loc → IProp GF) : IProp GF :=
   iprop(∃ l : Loc, structFieldRef etcdserverpb.InternalRaftRequest f p ↦□ l ∗ Q l)
 
+/-- A presence-only field with its unknown fields gives the field's presence (kvscw-r1d). -/
+theorem irrField_presentUf (p : Loc) (f : GoString) (T : Type) (b : Bool) :
+    irrField (GF := GF) p f (fun l => presentUfIs T l b) ⊢ irrField p f (fun l => presentIs l b) := by
+  iintro ⟨%l, #Hl, #Hu⟩
+  iexists l
+  iframe Hl
+  iapply presentUfIs_present
+  iexact Hu
+
 /-- **The `*pb.InternalRaftRequest` `p` (not nil) holds `rq`**: every field read-only. -/
 def internalRaftRequestIs (p : Loc) (rq : IRRModel) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗
@@ -514,6 +581,69 @@ instance internalRaftRequestIs_persistent (p : Loc) (rq : IRRModel) :
     authRoleAddIs authUserGrantRoleIs authRoleGrantPermissionIs clusterVersionSetIs
     memberAttrSetIs downgradeInfoSetIs
   infer_instance
+
+/-- A set field's predicate that is a separating conjunction, persistent, split (kvscw-r1). -/
+theorem optReqIs_sep {α : Type} (l : Loc) (o : Option α) (P Q : Loc → α → IProp GF) :
+    optReqIs (GF := GF) l o (fun l a => iprop(P l a ∗ Q l a)) ⊢ optReqIs l o P ∗ optReqIs l o Q := by
+  cases o with
+  | none =>
+    simp only [optReqIs]
+    iintro %h
+    isplit
+    · ipureintro; exact h
+    · ipureintro; exact h
+  | some a =>
+    simp only [optReqIs]
+    iintro ⟨H1, H2⟩
+    isplitl [H1]
+    · iexact H1
+    · iexact H2
+
+/-- **What `proto.Marshal` reads of the request `p` beyond `internalRaftRequestIs`** (kvscw-r1, 2026-12-06;
+kvscw-r1d, the same day): read-only at some value, its compaction's `Physical` (`compactionPhysIs`), its
+`DowngradeVersionTest`'s `Ver` (`downgradeVersionTestIs`), and the `unknownFields` of its five presence-only
+sub-messages (`presentUfIs`: `AuthEnable`, `AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`, which have
+no exported field). With `internalRaftRequestIs`, every exported field `Marshal` reads is owned, and every
+reachable message has at least one owned cell, so no spec that writes a message whole (`proto.UnmarshalPbReuse`,
+the `PbModel*` specs) can run on one concurrently. What it does not own: the `unknownFields` of the messages that
+have an exported field owned (the request's own, its header's, every non-presence-only sub-message's, at any
+depth), and the `state` and `sizeCache` cells; a grep (kvscw-r1d) found no spec of this repository that writes
+an `etcdserverpb` request's `unknownFields` without the whole struct. The reviews: `notes/axiom-review/marshalirr-errarm.md` (a torn concurrent write of `Ver` faults
+`Marshal`), `notes/axiom-review/marshalirr-uf-gotest/` (a concurrent `proto.Unmarshal` into an `AuthEnableRequest`
+does). -/
+def irrMarshalExtraIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(irrField p go!"Compaction" (fun l => optReqIs l rq.compaction (fun c _ => compactionPhysIs c)) ∗
+    irrField p go!"AuthEnable" (fun l => presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
+    irrField p go!"AuthDisable" (fun l => presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
+    irrField p go!"AuthStatus" (fun l => presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
+    irrField p go!"AuthUserList" (fun l => presentUfIs etcdserverpb.AuthUserListRequest l rq.authUserList) ∗
+    irrField p go!"AuthRoleList" (fun l => presentUfIs etcdserverpb.AuthRoleListRequest l rq.authRoleList) ∗
+    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest))
+
+instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
+    Persistent (irrMarshalExtraIs (GF := GF) p rq) := by
+  unfold irrMarshalExtraIs; infer_instance
+
+/-- **The `*pb.InternalRaftRequest` `p` holds `rq`, with every exported field `proto.Marshal` reads read-only, and
+the presence-only sub-messages' `unknownFields`** (kvscw-r1, 2026-12-06, R1 narrowed, coordinator-E #84 7457326070
+option (b′); kvscw-r1d the same day, the `unknownFields`): `internalRaftRequestIs` and `irrMarshalExtraIs` (which
+says what it leaves unowned). The precondition of `proto.MarshalIRR`; the proposers build it (`irrNoHdrIs`,
+`irrIs_of_noHdr`). Everything else keeps `internalRaftRequestIs`, which this predicate gives
+(`internalRaftRequestFullIs_weak`): the decoder, the applier's view (`irrWrapperIs`, `applierTriples`), and the
+warnings `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest`, whose `String()` formats the whole request too and
+whose statements are false the same way (`notes/specs-only/ledger.md`; their fix moves the server state's
+uber-applier contracts, which four server axioms assume). -/
+def internalRaftRequestFullIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(internalRaftRequestIs p rq ∗ irrMarshalExtraIs p rq)
+
+instance internalRaftRequestFullIs_persistent (p : Loc) (rq : IRRModel) :
+    Persistent (internalRaftRequestFullIs (GF := GF) p rq) := by
+  unfold internalRaftRequestFullIs; infer_instance
+
+/-- **The full predicate gives the applier's** (`internalRaftRequestIs`: two conjuncts dropped). -/
+theorem internalRaftRequestFullIs_weak (p : Loc) (rq : IRRModel) :
+    internalRaftRequestFullIs (GF := GF) p rq ⊢ internalRaftRequestIs p rq := by
+  unfold internalRaftRequestFullIs; iintro ⟨H, -⟩; iexact H
 
 /-- **The request's `Txn` field, in the model's terms** (E3e): the wire transaction's
 `txnRequestIsW` gives its model's `txnRequestIs`. -/

@@ -1,0 +1,33 @@
+# GOTOOLCHAIN=go1.27.3 GOPROXY=off go test -count=1 -v -run 'TestConcurrent|TestControl' .   (2026-12-06; fork a86c6b48653c, protobuf-go v1.36.12)
+=== RUN   TestConcurrentUnmarshalFaultsMarshal
+    uf_test.go:71: run 0: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 1: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 2: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:73: run 3: returned
+    uf_test.go:71: run 4: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 5: died: panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked] (proto.Marshal on the stack: true)
+    uf_test.go:71: run 6: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 7: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 8: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:71: run 9: died: unexpected fault address 0xfff85 (proto.Marshal on the stack: true)
+    uf_test.go:76: 9 of 10 child runs died
+--- PASS: TestConcurrentUnmarshalFaultsMarshal (1.77s)
+=== RUN   TestControlSequential
+    uf_test.go:102: 2000 sequential iterations: every output decodes, AuthEnable set
+--- PASS: TestControlSequential (2.72s)
+PASS
+ok  	marshalirruf	4.506s
+
+# one child run, MARSHALIRR_UF_CHILD=1 go test -count=1 -run '^TestChild$' .: the faulting goroutine's frames
+goroutine 8 [running]:
+testing.tRunner.func1.2({0xf90140, 0x1083f20})
+testing.tRunner.func1()
+panic({0xf90140?, 0x1083f20?})
+google.golang.org/protobuf/internal/impl.(*MessageInfo).marshalAppendPointer(0x2c1fce23f898, {0x2c1fce4b20e0?, 0x2c1fce2382d0?, 0x0?}, {0x2c1fce08fc60?}, {0xbd?})
+google.golang.org/protobuf/internal/impl.appendMessageInfo({0x2c1fce4b20e0, 0x2, 0x5}, {0x42a2fd?}, 0x2c1fce58b8e0, {0xe0?})
+google.golang.org/protobuf/internal/impl.(*MessageInfo).marshalAppendPointer(0x2c1fce0fb370, {0x2c1fce4b20e0?, 0x6a15fc?, 0x2c1fce0fb370?}, {0x2c1fce08fd60?}, {0x16?})
+google.golang.org/protobuf/internal/impl.(*MessageInfo).marshal(0x2c1fce1f42d0?, {{}, {0x1025c88, 0x2c1fce1c12c0}, {0x2c1fce4b20e0, 0x0, 0x5}, 0x2})
+google.golang.org/protobuf/proto.MarshalOptions.marshal({{}, 0xc0?, 0x12?, 0x1c?}, {0x0, 0x0, 0x0}, {0x1025c88, 0x2c1fce1c12c0})
+google.golang.org/protobuf/proto.Marshal({0x101ca80, 0x2c1fce1c12c0})
+marshalirruf.attack()
+marshalirruf.TestChild(0x2c1fce18db08)

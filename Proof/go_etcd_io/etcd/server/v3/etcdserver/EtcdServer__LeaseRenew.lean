@@ -542,8 +542,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf
   iunfold srvReqFieldsAtM at Hrf'
-  icases Hrf' with ⟨-, -, -, -, -, -, #Hfg, #Hfgok, -, #Het, #Htm, -, -, -, -, #Hmid, #Hlead, -, -,
-    -, -, -, -, -, -, %Hcfg⟩
+  icases Hrf' with ⟨-, -, -, -, -, -, #Hfg, #Hfgok, -, #Het, #Htm, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -, -, -, %Hcfg⟩
   (try wp_auto)
   -- `if s.isLeader()`
   wp_apply (hIsL s rv.memberID) as %isl -
