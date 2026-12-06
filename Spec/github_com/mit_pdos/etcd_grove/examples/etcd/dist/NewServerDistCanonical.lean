@@ -379,12 +379,11 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
   ¬ clusterNoSnap γ.cl →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = false →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false ρ.rd.kv.cret →
-  E₀.cmp = false →
+  cfg.AutoCompactionRetention' = W64 0 →
+  E₀.cmp = ρ.rd.kv.cmp →
   E₀.Nx = srvApi.kvNx ρ.rd false →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -496,7 +495,7 @@ abbrev NewServer.specCanon_dist [π : Net.NetProtoGS] (ds : DataDir) (on cmp : B
   match ds with
   | .fresh => NewServer.specArmF_dist (GF := GF) (hG := hG) on cmp
   | .crash ρo S σ i A D mb M =>
-      on = false → cmp = false → NewServer.specArmC_dist (GF := GF) (hG := hG) ρo S σ i A D mb M
+      on = false → NewServer.specArmC_dist (GF := GF) (hG := hG) ρo S σ i A D mb M
 
 /-! ## The crash-aware law (CS-8; P4-2's text, `notes/etcd-crash-t7.md` § "P4-2")
 
@@ -597,7 +596,7 @@ abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cm
       (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
       (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
   | .crash ρo S σ i A D mb M =>
-      on = false → cmp = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
+      on = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
         (fun cfg γ id => iprop(∃ (γm γd : GName),
           ⌜kr = srvKeyR ρo γm D ∧ γ.snapLoc id = some γd⌝ ∗
           srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗ (∃ x, nodeVacantA γ.cl id x) ∗
@@ -674,8 +673,8 @@ theorem NewServer.specCanon_dist_C [π : Net.NetProtoGS]
     (h : ∀ ρo S σ i A D mb M,
       NewServer.specCanon_dist (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC_dist (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
+  have h' := h ρo S σ i A D mb M rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply h' $$ [Hpre]

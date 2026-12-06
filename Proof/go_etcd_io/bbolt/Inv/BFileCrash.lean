@@ -164,7 +164,7 @@ theorem bfile_alloc (path : GoString) (i : Ino) (gc : GName) (N : Namespace) (C 
 
 /-- **The file out of its crash invariant**, with its bytes outside the ranges `L` durable (`bMeta`'s
 `DurOut`; with `L = []` every byte), no sync cut and the crash sizes the size alone (the invariant's
-facts: W6): `bfile_close` with those facts (W5/W6: what `DB.Close.specC`'s `fileHoldsMDurC` needs). -/
+facts: W6): `bfile_close` with those facts (W5/W6: the `fileHoldsMDurC` that `DB.Close.spec` at `inv` needs). -/
 theorem bfile_close_dur (p : BFile) (c : CsN) (hc : p.cs = some c) (C : CommitSt)
     (L : List (Nat × Nat)) (m : OsMeta)
     (xs : List ByteG) (E : CoPset) (hE : ↑c.N ⊆ E) (hl : xs.length = m.size) :

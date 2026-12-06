@@ -277,7 +277,7 @@ loads `ci` if it was 0. -/
 theorem ci_get_au (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface)
     (rt : w64) (st : ApplyState) (hp : st.pending = false) (Φ : val → IProp GF)
     (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
-    (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
+    (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
     inv applyN (consInv γ Rw Lk) ⊢
       -- (keepfix-d) the pair predicate of the meta keys the backend was opened with, which the load
       -- stores; or (route (i)) no load of a non-zero index: a state at 0 is one whose backend's index is 0
@@ -332,7 +332,7 @@ theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG :=
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (γB : backend.BNames)
     (Pb : backend.BParams) (bl : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
     (hp : st.pending = false) (Lk : TLink GF := TLink.triv) (M : IProp GF := iprop(True))
-    (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
+    (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ ciOwner ci b ∗
@@ -401,13 +401,16 @@ theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := 
   · ipureintro; exact Hb
   iframe Hslot Hmb
 
-/-- `ci.ConsistentIndex()` by the apply thread: `ciEff`, loading `ci` if it was 0. -/
+/-- `ci.ConsistentIndex()` by the apply thread: `ciEff`, loading `ci` if it was 0. (d6 §13.12) At a
+link `Lk` that moves with `k` alone (`lkMoveK … True`: the server's, `lkMoveK_srvLink`; the trivial one by
+default). -/
 theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
-    (st : ApplyState) (hp : st.pending = false) :
+    (st : ApplyState) (hp : st.pending = false) (Lk : TLink GF := TLink.triv)
+    (hM : lkMoveK γ Lk iprop(True) := by exact lkMoveK_triv _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
       ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
       (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
@@ -417,7 +420,7 @@ theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := h
   icases Hbe with ⟨Hown, Hmb⟩
   iunfold applyMeta at Hmb
   icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
-  iapply (wp_ci_getAt hC P γ ci γB Pb bl b rt st hp) $$ [Hst Hown Hat Hrt] [HΦ]
+  iapply (wp_ci_getAt hC P γ ci γB Pb bl b rt st hp Lk iprop(True) hM) $$ [Hst Hown Hat Hrt] [HΦ]
   · iframe Hpkg Hci Hinv Hst Hown Hat Hrt HP0
     try itrivial
   iintro ⟨Hst, Hown, Hat, Hrt, -⟩
@@ -434,10 +437,12 @@ theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := h
 the entry `i = p + 1`: its writes are now in flight. -/
 theorem wp_ci_hookSet (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
-    (hp : st.pending = false) (hi : i = st.p + 1) (hlt : uint.Z st.p < uint.Z i) :
+    (hp : st.pending = false) (hi : i = st.p + 1) (hlt : uint.Z st.p < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) st { st with k := i, pending := true } := by exact lkStep_triv _ _ _ _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ token γ.pend ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ token γ.pend ∗
       ciRaftTerm γ.ci rt ∗ (⌜i = W64 0⌝ ∨ □ P i t rt)) -∗
       (applyThread γ { st with k := i, pending := true } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
       WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
@@ -445,7 +450,7 @@ theorem wp_ci_hookSet (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Htok, Hrt, #HP⟩ HΦ
   iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst Htok]
   · iframe Hpkg Hci Hrt HP
-  iapply hook_set_au γ st i _ hp hi hlt $$ Hinv Hst Htok
+  iapply hook_set_au γ st i _ hp hi hlt Lk hL $$ Hinv Hst Htok
   iintro Hst
   iapply HΦ $$ Hst
 
@@ -453,10 +458,12 @@ theorem wp_ci_hookSet (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (
 for a processed entry `i` above `ci`. -/
 theorem wp_ci_advance (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (st : ApplyState) (i t rt : w64)
-    (hp : st.pending = false) (hle : uint.Z i ≤ uint.Z st.p) (hlt : uint.Z (ciEff γ st.k) < uint.Z i) :
+    (hp : st.pending = false) (hle : uint.Z i ≤ uint.Z st.p) (hlt : uint.Z (ciEff γ st.k) < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) st { st with k := i } := by exact lkStep_triv _ _ _ _) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
-      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ ciRaftTerm γ.ci rt ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw Lk) ∗ applyThread γ st ∗ ciRaftTerm γ.ci rt ∗
       (⌜i = W64 0⌝ ∨ □ P i t rt)) -∗
       (applyThread γ { st with k := i } -∗ ciRaftTerm γ.ci rt -∗ Φ #()) -∗
       WP (App (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"SetConsistentIndex"))
@@ -464,7 +471,7 @@ theorem wp_ci_advance (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hrt, #HP⟩ HΦ
   iapply (hS ci γ.ci P i t rt) $$ [Hrt] [HΦ Hst]
   · iframe Hpkg Hci Hrt HP
-  iapply ci_advance_au γ st i hp hle hlt _ $$ Hinv Hst
+  iapply ci_advance_au γ st i hp hle hlt _ Lk hL $$ Hinv Hst
   iintro Hst
   iapply HΦ $$ Hst
 

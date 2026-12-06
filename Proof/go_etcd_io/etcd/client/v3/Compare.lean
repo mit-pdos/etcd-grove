@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/Compare.lean`. Lean-first (no Rocq coun
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Compare
+public import Proof.go_etcd_io.etcd.client.v3.InvCmpFrozen
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Spec.go_etcd_io.etcd.client.v3.mustInt64
@@ -17,7 +18,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 EtcdPb
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -63,8 +64,13 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     try wp_auto
     wp_apply wp_ensureCompare $$ [$cmp] as cmp
     · iframe %
-    unfold compareOwn
-    icases Hown with ⟨%ksl, %esl, %u, Hres, #Htgt, #Hkey, #Hks, Hend, #Hes, Hu, #Hua⟩
+    icases compareOwnFresh_unfold (GF := GF) c'.c' _ $$ Hown with
+      ⟨%v, %t, %d3, %d4, %du, %dt, %db, Hv, Hk, He, -, Hu, %hv⟩
+    obtain ⟨hres, htgt, -, -, -⟩ := hv
+    rcases v with ⟨vst, vrs, vtg, vks, viu, ves, vus, vsc⟩
+    simp only at hres htgt
+    subst hres htgt
+    iStructNamed Hv
     ihave %Hcn := typedPointsto_not_null _ _ _ $$ cmp
     iStructNamed cmp
     try wp_auto)
@@ -84,21 +90,22 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       try wp_auto
-      iStructNamed Hw
-      ipersist Hvs
-      ipersist Value
-      ipersist Hres
-      ipersist Hend
-      ipersist Hu
+      ihave Htu := cmpTUAt_value_intro (GF := GF) w vsl sv $$ Hw Hvs
+      imod (cmpRoC_fields (GF := GF) c'.c' (some (.value sv)) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⊤)
+        $$ [state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu] with #Hr
+      · iframe state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu
+        ipureintro; exact Hnn
       imodintro
       iapply HΦ
-      unfold cmpAt compareAt compareUnionAt
-      dsimp only [compareM, CmpTarget.code, CmpOp.code]
+      unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Value.ty.PointerType #w
-      iframe #
-      ipureintro; exact ⟨rfl, Or.inr rfl⟩
+      dsimp only [compareM]
+      iapply compareFrozenAt_of_roC
+      isplitl
+      · iexact Hr
+      ipureintro
+      exact ⟨rfl, rfl, trivial, rfl, rfl⟩
     case version =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -116,20 +123,22 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       try wp_auto
-      iStructNamed Hw
-      ipersist Version
-      ipersist Hres
-      ipersist Hend
-      ipersist Hu
+      ihave Htu := cmpTUAt_version_intro (GF := GF) w n (DFrac.own 1) $$ Hw
+      imod (cmpRoC_fields (GF := GF) c'.c' (some (.version n)) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⊤)
+        $$ [state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu] with #Hr
+      · iframe state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu
+        ipureintro; exact Hnn
       imodintro
       iapply HΦ
-      unfold cmpAt compareAt compareUnionAt
-      dsimp only [compareM, CmpTarget.code, CmpOp.code]
+      unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Version.ty.PointerType #w
-      iframe #
-      ipureintro; exact ⟨rfl, Or.inr rfl⟩
+      dsimp only [compareM]
+      iapply compareFrozenAt_of_roC
+      isplitl
+      · iexact Hr
+      ipureintro
+      exact ⟨rfl, rfl, trivial, rfl, rfl⟩
     case create =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -147,20 +156,22 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       try wp_auto
-      iStructNamed Hw
-      ipersist CreateRevision
-      ipersist Hres
-      ipersist Hend
-      ipersist Hu
+      ihave Htu := cmpTUAt_createRevision_intro (GF := GF) w n (DFrac.own 1) $$ Hw
+      imod (cmpRoC_fields (GF := GF) c'.c' (some (.createRevision n)) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⊤)
+        $$ [state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu] with #Hr
+      · iframe state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu
+        ipureintro; exact Hnn
       imodintro
       iapply HΦ
-      unfold cmpAt compareAt compareUnionAt
-      dsimp only [compareM, CmpTarget.code, CmpOp.code]
+      unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl, interface.mkOk etcdserverpb.Compare_CreateRevision.ty.PointerType #w
-      iframe #
-      ipureintro; exact ⟨rfl, Or.inr rfl⟩
+      dsimp only [compareM]
+      iapply compareFrozenAt_of_roC
+      isplitl
+      · iexact Hr
+      ipureintro
+      exact ⟨rfl, rfl, trivial, rfl, rfl⟩
     case mod =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -178,20 +189,22 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       try wp_auto
-      iStructNamed Hw
-      ipersist ModRevision
-      ipersist Hres
-      ipersist Hend
-      ipersist Hu
+      ihave Htu := cmpTUAt_modRevision_intro (GF := GF) w n (DFrac.own 1) $$ Hw
+      imod (cmpRoC_fields (GF := GF) c'.c' (some (.modRevision n)) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⊤)
+        $$ [state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu] with #Hr
+      · iframe state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu
+        ipureintro; exact Hnn
       imodintro
       iapply HΦ
-      unfold cmpAt compareAt compareUnionAt
-      dsimp only [compareM, CmpTarget.code, CmpOp.code]
+      unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl, interface.mkOk etcdserverpb.Compare_ModRevision.ty.PointerType #w
-      iframe #
-      ipureintro; exact ⟨rfl, Or.inr rfl⟩
+      dsimp only [compareM]
+      iapply compareFrozenAt_of_roC
+      isplitl
+      · iexact Hr
+      ipureintro
+      exact ⟨rfl, rfl, trivial, rfl, rfl⟩
     case lease =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -209,20 +222,22 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       try wp_auto
-      iStructNamed Hw
-      ipersist Lease
-      ipersist Hres
-      ipersist Hend
-      ipersist Hu
+      ihave Htu := cmpTUAt_lease_intro (GF := GF) w n (DFrac.own 1) $$ Hw
+      imod (cmpRoC_fields (GF := GF) c'.c' (some (.lease n)) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ⊤)
+        $$ [state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu] with #Hr
+      · iframe state sizeCache unknownFields Hu Result Target Key Hk RangeEnd He TargetUnion Htu
+        ipureintro; exact Hnn
       imodintro
       iapply HΦ
-      unfold cmpAt compareAt compareUnionAt
-      dsimp only [compareM, CmpTarget.code, CmpOp.code]
+      unfold cmpAt
       isplitl []
       · ipureintro; exact Hnn
-      iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Lease.ty.PointerType #w
-      iframe #
-      ipureintro; exact ⟨rfl, Or.inr rfl⟩)
+      dsimp only [compareM]
+      iapply compareFrozenAt_of_roC
+      isplitl
+      · iexact Hr
+      ipureintro
+      exact ⟨rfl, rfl, trivial, rfl, rfl⟩)
 
 
 end proof

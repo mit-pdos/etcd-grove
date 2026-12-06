@@ -1564,9 +1564,9 @@ or at most `st.latestRev` for `o.rev = 0`) in the range `[key, o.rangeEnd)` (`kv
 its count; and `m` is etcd's state under the prefix at the revision asked for (`o.rev`, or
 `st.latestRev` for `o.rev = 0`; `isEtcdKvs`). A linearizable request (not
 `WithSerializable`) is moreover at least as fresh as etcd was when it started: etcd had a
-state at a revision `serverRev`, at least the requested one, that the store's latest revision
-has reached. -/
-def cacheGetOk (cf : CacheFields) (r0 : w64) (key : GoString) (o : OpModel) (resp : Loc) :
+state at a revision `serverRev`, at least the requested one and at least `r1` (a revision etcd was
+known to have reached at the call), that the store's latest revision has reached. -/
+def cacheGetOk (cf : CacheFields) (r0 r1 : w64) (key : GoString) (o : OpModel) (resp : Loc) :
     IProp GF :=
   iprop(∃ (hdr : Loc) (kvsSl : GoSlice) (st : StoreState) (r : w64) (m : KvMap),
     resp ↦ getRespVal hdr kvsSl (W64 (kvRange key o.rangeEnd m).length) ∗
@@ -1579,22 +1579,23 @@ def cacheGetOk (cf : CacheFields) (r0 : w64) (key : GoString) (o : OpModel) (res
       validRange cf.pfx key o.rangeEnd = true⌝ ∗
     (if o.serializable then iprop(True)
      else iprop(∃ serverRev : w64, etcdHasState serverRev cf.pfx ∗
-       ⌜sint.Z o.rev ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z st.latestRev⌝)))
+       ⌜sint.Z o.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧
+         sint.Z serverRev ≤ sint.Z st.latestRev⌝)))
 
 /-- What `Cache.Get` returns: `nil` and an error (`cacheGetErr`), or a response
 (`cacheGetOk`) and `nil`. -/
-def cacheGetResult (cf : CacheFields) (r0 : w64) (s : context.ContextDesc (IProp GF))
+def cacheGetResult (cf : CacheFields) (r0 r1 : w64) (s : context.ContextDesc (IProp GF))
     (key : GoString) (o : OpModel) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜resp = null⌝ ∗ cacheGetErr cf r0 s key o err) ∨
-    (⌜err = GoInterface.nil⌝ ∗ cacheGetOk cf r0 key o resp))
+    (⌜err = GoInterface.nil⌝ ∗ cacheGetOk cf r0 r1 key o resp))
 
 /-- **`Cache.Get`'s result, by cases**: an error (with a `nil` response), or an answer (with a
 `nil` error). -/
-theorem cacheGetResult_cases (cf : CacheFields) (r0 : w64) (s : context.ContextDesc (IProp GF))
+theorem cacheGetResult_cases (cf : CacheFields) (r0 r1 : w64) (s : context.ContextDesc (IProp GF))
     (key : GoString) (o : OpModel) (resp : Loc) (err : GoInterface) :
-    cacheGetResult (GF := GF) cf r0 s key o resp err ⊢
+    cacheGetResult (GF := GF) cf r0 r1 s key o resp err ⊢
       (⌜resp = null⌝ ∗ cacheGetErr cf r0 s key o err) ∨
-      (⌜err = GoInterface.nil⌝ ∗ cacheGetOk cf r0 key o resp) := by
+      (⌜err = GoInterface.nil⌝ ∗ cacheGetOk cf r0 r1 key o resp) := by
   unfold cacheGetResult
   iintro H
   iexact H
@@ -1629,9 +1630,9 @@ theorem cacheGetErr_ne_nil (cf : CacheFields) (r0 : w64) (s : context.ContextDes
 /-- **`Cache.Get`'s answer at a revision asked for** (`o.rev ≠ 0`): the response's `Kvs` are the
 key-values of etcd's state at `o.rev` under the cache's prefix (`isEtcdKvs`), in the range asked
 for. -/
-theorem cacheGetOk_rev (cf : CacheFields) (r0 : w64) (key : GoString) (o : OpModel) (resp : Loc)
+theorem cacheGetOk_rev (cf : CacheFields) (r0 r1 : w64) (key : GoString) (o : OpModel) (resp : Loc)
     (h : o.rev ≠ W64 0) :
-    cacheGetOk cf r0 key o resp ⊢
+    cacheGetOk cf r0 r1 key o resp ⊢
       ∃ (hdr : Loc) (kvsSl : GoSlice) (m : KvMap),
         resp ↦ getRespVal hdr kvsSl (W64 (kvRange key o.rangeEnd m).length) ∗
         kvsSl ↦* ((kvRange key o.rangeEnd m).map Prod.snd) ∗

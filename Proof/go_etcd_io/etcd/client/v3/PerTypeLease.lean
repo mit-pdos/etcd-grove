@@ -211,13 +211,13 @@ theorem pbLeaseRevokeResponseT_repSat : (pbLeaseRevokeResponseT (GF := GF)).RepS
         etcdserverpb.LeaseRevokeResponse.ty), fun l => .rfl⟩,
     ?_, ?_⟩
   · intro m
-    show leaseRevokeRespMsg (GF := GF) null m ⊢ False
-    unfold leaseRevokeRespMsg
-    iintro ⟨%H, -⟩
+    show leaseRevokeRespSend (GF := GF) null m ⊢ False
+    unfold leaseRevokeRespSend EtcdPb.leaseRevokeRespRoC
+    iintro ⟨%c, ⟨%H, -⟩, -⟩
     exact absurd rfl H
   intro ls l (m : LeaseRevokeRespM)
-  show leaseRevokeRespMsg (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseRevokeResponse, l ↦ v) ⊢
-    WP (storeInto etcdserverpb.LeaseRevokeResponse.ty l (leaseRevokeRespTree m)) {{ _v, leaseRevokeRespMsg ls m ∗ leaseRevokeRespMsg l m }}
+  show leaseRevokeRespSend (GF := GF) ls m ∗ (∃ v : etcdserverpb.LeaseRevokeResponse, l ↦ v) ⊢
+    WP (storeInto etcdserverpb.LeaseRevokeResponse.ty l (leaseRevokeRespTree m)) {{ _v, leaseRevokeRespSend ls m ∗ leaseRevokeRespMsg l m }}
   iintro ⟨Hs, ⟨%x0, Hl⟩⟩
   iapply wp_fupd
   iapply (storeInto_wp_typed (V := etcdserverpb.LeaseRevokeResponse)

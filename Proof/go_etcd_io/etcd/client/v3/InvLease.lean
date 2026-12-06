@@ -10,8 +10,9 @@ lessor's lock invariant, its goroutines) is `InvLessor.lean`. Lean-first (no Roc
 a `LeaseGrantRequest`'s model is its `(TTL, ID)`, a `LeaseRevokeRequest`'s its `ID`, both held by
 the sender as the owned struct and by the server's decoded copy read-only; a `LeaseGrantResponse`'s
 model is every field the client reads (`LeaseGrantRespM`: the header, `ID`, `TTL`, `Error`), a
-`LeaseRevokeResponse`'s its header (`LeaseRevokeRespM`), held read-only by the server's response
-and the client's decoded reply alike.
+`LeaseRevokeResponse`'s its header (`LeaseRevokeRespM`): the sender's frozen (the instance's `roC`,
+`leaseGrantRespSend`, `leaseRevokeRespSend`; #81 (b) and S6R, 2026-12-05), the receiver's decoded copy field
+by field (`leaseGrantRespMsg`, `leaseRevokeRespMsg`).
 
 **The objects**: `leaseStubAt lc conn` (the generated `*leaseClient` on `conn`), `retryLeaseAt rlc
 conn` (a `*retryLeaseClient` over one), `lessorRemoteAt l addr` (what `Grant`, `Revoke` and the
@@ -32,6 +33,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxn
 public import Proof.go_etcd_io.etcd.client.v3.RespCodecBase
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseGrantResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseRevokeResponse
 
 @[expose] public section
 
@@ -195,12 +197,31 @@ def pbLeaseRevokeRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.LeaseRevokeRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.LeaseRevokeResponse`** on the wire (`leaseRevokeRespMsg`). -/
+/-- **A `*pb.LeaseRevokeResponse`'s model, read off its content**: its header (#81 K-a2's, moved here at S6R,
+2026-12-05). -/
+def leaseRevokeRespToM (c : EtcdPb.LeaseRevokeRespC) : LeaseRevokeRespM := ⟨optHdrM c.header⟩
+
+/-- **A sender's `*pb.LeaseRevokeResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.leaseRevokeRespRoC`: every field read-only, the header `hdrRoC`; every level's hidden cells in protobuf's
+invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a content whose model is `m`, with a
+header. -/
+def leaseRevokeRespSend (l : Loc) (m : LeaseRevokeRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.LeaseRevokeRespC, EtcdPb.leaseRevokeRespRoC l c ∗
+    ⌜leaseRevokeRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance leaseRevokeRespSend_persistent (l : Loc) (m : LeaseRevokeRespM) :
+    Persistent (leaseRevokeRespSend (GF := GF) l m) := by
+  unfold leaseRevokeRespSend; infer_instance
+
+/-- **A `*pb.LeaseRevokeResponse`** on the wire: the sender's frozen (`leaseRevokeRespSend`), the receiver's decoded
+copy field by field (`leaseRevokeRespMsg`). Until 2026-12-05 the sender's was `leaseRevokeRespMsg` too, which pinned
+no level's unknown fields, so a reply could carry a record of a declared field that the client's decoder applies
+(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbLeaseRevokeResponse : ProtoMsg GF where
   ty := etcdserverpb.LeaseRevokeResponse.ty
   M := LeaseRevokeRespM
   tree := leaseRevokeRespTree
-  send := leaseRevokeRespMsg
+  send := leaseRevokeRespSend
   recv := leaseRevokeRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.LeaseRevokeResponse))
