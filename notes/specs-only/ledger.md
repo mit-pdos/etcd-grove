@@ -8,6 +8,155 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: R7, for W5 (not this item): `server.defrag`'s proof needs a claim on what `dir/db.tmp` holds, or a fact that it is never a directory (#88 W3e; helper H46, from H47's re-review)
+
+- **Spec.** `server.defrag.spec` (`Spec/.../etcdapi/server__defrag.lean`) and the vocabulary behind it (`srvXcl`'s claim on
+  `db.tmp`, `SrvInv.lean`), unchanged here.
+- **Defect.** None in the axiom's truth: a provability caveat for W5, recorded by the non-author re-review
+  (`notes/axiom-review/etcdapi-defrag.md`, R7). defrag's `os.Remove(dir/db.tmp)` may find a directory there; removing an
+  empty directory needs its whole claim on its names (`os.Remove.specDirS`), which nothing defrag holds provides
+  (`srvXcl` holds only the claim on the name `db.tmp`).
+- **Evidence.** `os.Remove.specDirS`'s pre (`osNames J (.except []) 1 hJ`); `server.snapshot`'s proof needed the same for
+  `snap` (`snapDirClaim`, `SrvInv.lean`).
+- **Proposed change (W5).** Either a `snapDirClaim`-like disjunct beside `srvXcl`'s claim on `db.tmp` (the directory's
+  claim from the crash law's `Hall`, as for `snap`), or a fact that `db.tmp` never holds a directory.
+- **Decision.** For later (W5); nothing changes now.
+
+## 2026-12-06: etcdapi's `s.dir` call key made whole for the snapshot: `srvMuR`'s share replaced by a key invariant borrowed under the read token or the write lock (#88 W3e, `server.snapshot`; helper H46; decided, OK coordinator-E #88 7460783217 (option 1), 7460858457 (with the reader token, entry below))
+
+- **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` (`SrvInv.lean`,
+  `SrvDefs.lean`): `SrvNames`, `srvShare`, `srvMuR`, `srvMu`, `snapRes`, `srvSnap`, `srvBoot`; new `keyN`,
+  `keyInv`, `srvSnapAt`, `srvRd`, `qpCode`. No axiom; the interim axiom `server.defrag.wp_proof` reads `srvMu`,
+  `srvMuR`, `srvShare`, `srvSnap`, `snapRes`, `SrvNames`: its polarity is checked after the edit (nomention).
+- **Defect.** `snapshot`'s `os.Remove(d.Dir/snap)` of a directory needs, for an empty one, the **whole** call
+  permission of `callKey R dir` (`wp_osRmdirS`, `WholeG … none := q = 1`); the key was split between `snapRes`
+  (`snapMu`) and every reader's `srvMuR q` (`QpMul q qc`), so no thread could hold it whole while readers run.
+- **Evidence.** The lock order (H46's log, `/shared/tmp/zeldovich-coordinator/issue88w/h46/LOG.md`): every path
+  call under `dir` is the boot `bolt.Open` (before any goroutine), the snapshot's (under `snapMu` and its caller's
+  read lock) or defrag's (under the write lock); bbolt's other calls take no share (`Spec/go_etcd_io/bbolt/Open.lean`
+  is the only bbolt spec with `osCallPerm`). Go is safe; the proof lacked where the key lives.
+- **Change (before → after).**
+  - `SrvNames` gains `key : GName`, generation `g`'s **key token**: a `ghostVar sn.key _ false`, whole at the boot
+    (`srvBoot`), then half in `keyInv` and half across the lock's readers (`srvShare q` holds `q / 2`).
+  - New `keyInv sn R dir γs` (namespace `keyN`): the whole `osCallPerm (callKey R dir) 1` lives here when free,
+    beside the key token's half and `ghostVar γs ½ none`. A **snapshot** (holding `snapRes`'s `ghostVar γs ½`,
+    and a reader token `r`) borrows it: the state records `qpCode r` in `γs` and holds the snapshot's token `r`
+    (so a writer's half cannot be whole). A **writer** (holding `srvMuR 1`'s half of the key token) borrows it:
+    it sets the key token to `true` (both halves), which no reader's `false` token agrees with. Each borrower
+    returns it to the free state.
+  - New `srvSnapAt s sn R dir j γs` (persistent): `s.dir ↦□ dir`, `osInv`, `osSharedInv R`, `keyInv sn R dir γs`,
+    `s.snapMu` guarding `snapRes R dir j γs`. `srvSnap s := ∃ sn R dir j γs, srvSnapAt …`.
+  - `snapRes R dir j γs`: `osCallPerm (callKey R dir) qc` → `ghostVar γs ½ none`; with the whole claim on `snap`,
+    `J`'s whole names claim when `snap` holds `.dir J` (the directory-claim route, entry below), the path.
+  - `srvShare s g sn c q` gains `ghostVar sn.key (q / 2) false` and `∃ R dir j γs, srvSnapAt s sn R dir j γs`.
+  - `srvMuR`: `osCallPerm (callKey R dir) (QpMul q qc)` dropped, and its parameter `qc`; `srvMu` drops `qc` and
+    gains `∃ j γs, srvSnapAt s sn R dir j γs` at the guard's `R`, `dir` (the writer's key invariant).
+  - `srvBoot`: `osCallPerm … qc` → `osCallPerm … 1`, `ghostVar sn.key 1 false`, `J`'s claim beside `snap`'s.
+    `Start.lean` and `srvCrash_law_holds` allocate `sn.key` and give the root's whole permission (as now) and,
+    for `snap` holding `.dir J`, `J`'s claim from the new tree's per-directory claims.
+- **Decision.** OK coordinator-E #88 7460783217, 7460858457; applying.
+
+## 2026-12-06: `server.runOp.spec` and `server.snapshot.spec` take a reader token `srvRd s sn r`, given back (#88 W3e; helper H46; decided, OK coordinator-E #88 7460858457)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/server__runOp.lean`,
+  `server__snapshot.lean`: pre and post gain `srvRd s sn r` (`∀ sn r`), in place (no token-free variant). Their
+  callers `server.view`, `server.shared`, `server.oneShot`, `server.serveSession` lend it from their `srvShare s
+  g sn c q` (its key token `q / 2`, entry above) and get it back: their spec texts do not change.
+- **Defect.** `snapshot`'s pre (`srvSnap s`, `boltTx`, `levelTok 2`) carries no evidence of the read lock on
+  `s.mu` its caller holds, the only thing that keeps defrag (write lock, never `snapMu`) from using `dir`'s call
+  key during the snapshot; without it the snapshot cannot hold the whole key that removing an empty directory
+  needs (entry below, and the lock order in H46's log).
+- **Evidence.** `server.go`: `runOp` runs only inside `serve`'s `s.mu.RLock()` (through `oneShot`, `view`,
+  `shared`'s goroutines, joined before `rollback`, and `serveSession`); `defrag` takes `s.mu.Lock()`.
+- **Change (before → after).** `srvRd s sn r := ∃ R dir j γs, srvSnapAt s sn R dir j γs ∗ ghostVar sn.key r
+  false` (`SrvDefs.lean`): a reader's share of generation `sn`'s key token with the server's snapshot context.
+  `runOp.spec`: `srvSnap s ∗ boltTx … ∗ levelTok 2` → `… ∗ srvRd s sn r`, post `… ∗ srvRd s sn r`; the same for
+  `snapshot.spec`.
+- **Decision.** OK coordinator-E #88 7460858457; applying.
+
+## 2026-12-06: etcdapi's `snap` claim: the `db`-shaped split reverted (supersedes the entry below); the directory-claim route OK'd but blocked at `rmdir`'s whole call permission (#88 W3e, `server.snapshot`; helper H46; OK coordinator-E #88 7460278069 for the route; not applied)
+
+- **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`: `snapRes`, `srvSnap`,
+  `srvLive`/`srvBoot`, `snapNameOk`: the entry below's change is **reverted** (`git revert 4088477d9f`); the
+  definitions are as before it (`snapRes`: the whole claim on `snap`, absent or any node). No spec text changes, no
+  axiom or trust change.
+- **Defect.** As in the entry below: `snapshot`'s first `os.Remove(d.Dir/snap)` has no spec on a name holding a
+  directory. The `db`-shaped carrying fails at `bolt.Open`: at the holder `.caller true` it takes the **whole** claim
+  on the name (`openHold (.caller _)`, `ApiOpen.lean`), so the snapshot would lend the invariant's half out across
+  Open/View/Close of `sdb`, and a crash in that window leaves the crash law no claim to read `snap`'s entry
+  (`Fs.crashRest_region'` takes the claim); the other holder, `.inv`, needs `FsNoErr`, which `snapshot.spec` has
+  not (H44, `/shared/tmp/zeldovich-coordinator/issue88w/h44/LOG.md`).
+- **Proposed change (the directory-claim route, OK coordinator-E #88 7460278069).** Drop "not a directory": a
+  new proved `os.Remove` spec on a name holding a directory `J`, given `J`'s whole names claim (over `Fs`'s
+  `wp_osRmdirS`); `snapRes`/`srvBoot` hold the whole claim on `snap` plus `J`'s when `snap` holds `.dir J`; the
+  crash law takes `J`'s claim from the new tree's per-directory claims.
+- **Evidence it is blocked (H46).** `wp_osRmdirS`/`wp_osRmdirSGen` (`GooseLang/Ext/Fs/TreeShared{,Meta}.lean`)
+  remove an **empty** directory only for a call holding the whole call permission of its key (`WholeG R pc q s0
+  none := q = 1`, `TreeSharedLog.lean`), or the rest beside a guard (`q + g = 1`); a non-empty one fails for any
+  share (`wp_osRmdirS_nonemptyW`). `snapshot` holds only `snapRes`'s share of `callKey R dir`; the rest is in
+  `srvMuR` (`QpMul q qc`), which `s.mu`'s concurrent readers hold while a snapshot runs (it runs under a read
+  lock, `server.runOp` in `view`/`shared`), and which the interim axiom `server.defrag.wp_proof` takes through
+  `srvMu`. Giving the snapshot the whole key changes `srvMuR`, the axiom's meaning: a trust change, outside the
+  route's OK.
+- **Decision.** Revert applied. The directory-claim route is **not** applied: back to coordinator-E (H46 report).
+
+## 2026-12-06: etcdapi's `snap` claim split like `db`'s: half in `srvInv` with a crash promise, half in `snapRes`/`srvBoot` with "not a directory" (#88 W3e, `server.snapshot`; helper H44; decided, OK coordinator-E #88 7459993874 for the fact, 7460114673 for the db-shaped carrying)
+
+- **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`: `snapRes`, `srvSnap`
+  (`SrvDefs.lean`), `srvLive`/`srvBoot` and the new `snapNameOk` (`SrvInv.lean`). No spec text changes
+  (`server.snapshot.spec`, `Server.spec`, the top level read them unchanged); no axiom or trust change.
+- **Defect.** `snapshot`'s first `os.Remove(d.Dir/snap)` has no spec on a name holding a directory (`Spec/os/
+  RemoveAbsentS.lean`: the shared mode's `rmdir` needs the directory's own names' claim), and `snapRes` allowed "absent
+  or any" node. Adding `∀ J, hs.cur !! snapName ≠ some (.dir J)` (route (a)) holds at the first start (the empty
+  directory) and is kept by `snapshot` (it only creates and removes files), but cannot be carried across a crash: the
+  only lemma reading a name's entry after a crash, `Fs.crashRest_region'`, takes the claim itself, and `snap`'s whole
+  claim sat in `s.snapMu`'s resource, which the crash law never sees.
+- **Evidence.** `srvCrash_law_holds` reads `db` through `dbName_crash`, from `srvPhase`'s half `dbClaim` and its
+  promise `dbNameCrash`; `os.OpenFile.specCreateExclSnc` and `os.Remove.specFileSnc` take the claim at `q` plus an
+  `osAUnc` on `r` (`q + r = 1`), so a claim split with an invariant is usable by the snapshot's calls.
+- **Change (before → after).** `srvLive` gains `∃ hs, Fs.osNames sn.dir (.only [snapName]) (own ½) hs ∗
+  ⌜snapNameOk sn.dir hs⌝` (`snapNameOk j hs`: neither `hs.cur` nor any crash's `hs.valAfter j K` puts a directory at
+  `snap`). `srvBoot`'s and `snapRes`'s claim on `snap`: `own 1` → `own ½`, beside `⌜∀ J, hs.cur !! snapName ≠ some
+  (.dir J)⌝`. `srvSnap s` gains `∃ g sn, srvCtx g sn ∗ ⌜sn.dir = j⌝` (the invariant the calls' updates open).
+  `Start.lean` and `srvCrash_law_holds` hand out the halves (first start: the empty directory; a crash: `snap`'s
+  entry read as `db`'s, through the invariant's half).
+- **Decision.** OK coordinator-E #88 7459993874 (the fact), 7460114673 (the db-shaped carrying); applied.
+## 2026-12-06: `txn.WarnOfExpensiveRequest.spec`/`WarnOfFailedRequest.spec` (trusted) are false: their pre `apply.internalRaftRequestIs` owns neither `DowngradeVersionTestRequest.Ver` nor `CompactionRequest.Physical`, which `String()` formats; their pre takes `apply.internalRaftRequestFullIs`, and the uber-applier's contracts the full wrapper, so four server axioms claim more (fix (a′), coordinator-E #84 7457326070, step 2; kvscw-r1a)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms). With
+  them, the proved specs on the path from the decoder to `dispatch`: `pbutil.MustUnmarshalMessage.specIRR`,
+  `apply.Apply.spec`, `apply.uberApplier.Apply.spec`, `apply.uberApplier.dispatch.spec` (+ `Apply.kvSpecL`,
+  `adminSpec`, `adminSpecL`, `dispatch.kvSpecL`, `adminSpec`), and the server state's contracts `apply.uberKVC`,
+  `apply.uberAdmC`. SpecPlan: no predicate of the request's fields; nothing to converge.
+- **Defect.** The R1 entry below: the warnings' `String()` formats the whole request, `Ver` included; a torn
+  concurrent write of `Ver` crashes it (10/10). Recorded there, held for this fix.
+- **Evidence.** `notes/axiom-review/warn-torn-ver.md` (the counterexample, Go `warn-torn-ver-gotest/`);
+  `notes/axiom-review/warn-fix-full-wrapper.md` (the Go evidence for the new claim: the only call of
+  `uberApplier.Apply` is `apply/apply.go:46`, on a request `MustUnmarshalMessage` has just decoded into a fresh
+  local, from `applyEntryNormal` in both `ApplyBoth` and `ApplyV2storeOnly`; conf changes and empty entries never
+  reach it).
+- **Change (before → after).**
+  - `txn.WarnOfExpensiveRequest.spec`, `txn.WarnOfFailedRequest.spec` (axioms), the stringer conjunct of the pre:
+    `∃ rq, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq` → `∃ rq, apply.internalRaftRequestFullIs p rq ∗
+    apply.irrUfIs p rq`. Post unchanged. A stronger pre: **claims less**.
+  - New `apply.irrWrapperFullIs r rq skip` (`apply/InvRequest.lean`): `irrWrapperIs` with
+    `internalRaftRequestFullIs` in place of `internalRaftRequestIs`; `irrWrapperFullIs_weak` (full ⊢ weak).
+  - `apply.irrWrapperIs r rq skip` → `apply.irrWrapperFullIs r rq skip` in the pre of `uberApplier.Apply.spec`,
+    `dispatch.spec` and their variants (proved), in `apply.Apply.spec`'s method-contract triple (proved; the
+    contract is the caller's: its pre is weaker for `apply.Apply`'s caller to supply, which `Apply` meets from the
+    decoder), and in `apply.uberKVC`/`apply.uberAdmC` (defs, the triples `srvUberOn` packages).
+  - `pbutil.MustUnmarshalMessage.specIRR` (proved): post `apply.internalRaftRequestIs p rq` →
+    `apply.internalRaftRequestFullIs p rq` (claims more; proved from the decoder's frozen cells,
+    `apply/IrrDecoded.lean`'s `irrDecSt_is`, new `optDecO_presentUf`, `optDecO_dvt`, `compact_ro_full`, `dvt_ro`).
+  - Unchanged: `internalRaftRequestIs`, `irrWrapperIs`, `applierTriples`/`cmpTriple`, `authApplierV3.Apply.spec`.
+- **Polarity (the reach check, `etc/tcb-report.py` `nomention`).** Claims less: the two warnings (pre).
+  **Claims more**: `EtcdServer.leaseTimeToLive`, `EtcdServer.rangeStream`, `etcd_dist.NewPeerHandler_dist`,
+  `etcd_dist.Serve_dist`, which hold `srvUberOn` in their pre, so `uberKVC`/`uberAdmC`'s `Apply` triple in a
+  nested precondition: they now assume an uber-applier whose `Apply` needs the full wrapper. True of Go (the
+  evidence above); needs the non-author review. `proto.MarshalIRR` unchanged (already on the full predicate).
+- **Decision.** Option (a′), coordinator-E #84 7457326070, step 2, pending the fresh non-author review the kvscw
+  lead arranges. Supersedes the R1 entry's "Not changed: the warnings".
+
 ## 2026-12-06: `proto.MarshalIRR.spec` (trusted) still false after R1: its pre owned nothing of the five presence-only sub-messages, whose `unknownFields` `proto.Marshal` reads and `proto.UnmarshalPbReuse` (proved) writes; the pre now owns them read-only (`apply.presentUfIs`), and the five auth entry points that pass their caller's request take it of it (kvscw-r1d, the review of kvscw-r1c's F1)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom; its text unchanged, its pre's definition
