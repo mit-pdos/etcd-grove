@@ -163,7 +163,7 @@ abbrev wal.ValidSnapshotEntries.specFilesAt (nt : Bool)
 
 /-- `recoverSnapshot(cfg, be, beExist, beHooks, ci)` on a restart's files of the form `Fw` (bootstrap restart S6,
 2026-12-03, P2: `notes/bootstrap-restart-s6.md`, "Plan after the correction"): see the file header, and below for what
-the form adds. `recoverSnapshot.spec` is its instance at the files not torn (`walFilesR`); `recoverSnapshot.specT` at the
+the form adds. Its mode family `recoverSnapshot.specAtM` (below) has `recoverSnapshot.spec` as its instance at the files not torn (`walFilesR`), `recoverSnapshot.specT` at the
 crash contract's files, maybe torn (`walFilesRT`). Premises: the data directory's length (`RecoverSnapshotBackend`'s);
 the WAL area `a` the configuration's dedicated WAL directory, named `wal` in its root (`ValidSnapshotEntries`'s); a
 boot-window state; no backend file (`!beExist`) only at index `0`; **`storage.snapOpensOk`** (named: the snapshot
@@ -415,18 +415,20 @@ abbrev recoverSnapshot.specAtM (nt : Bool)
                 renamedDur (snap.snapDBPath (config.snapDirOf cfg.DataDir') p.1)
                   (config.backendPathOf cfg.DataDir'))))) }}
 
-/-- **`recoverSnapshot` on a restart's files, nothing purged and not torn** (`walFilesR`): `recoverSnapshot.specAt`'s
+/-- **`recoverSnapshot` on a restart's files, nothing purged and not torn** (`walFilesR`): `recoverSnapshot.specAtM`'s
 instance (the canonical spec; the torn input and token trivial, so the revival wand is given for free and the post's
-torn cases are refuted by `nt`). -/
+torn cases are refuted by `nt`). (B4-R R6, 2026-12-06, ledger "`recoverSnapshot.specM`, `recoverSnapshot.specTM`": the
+recovery's open in any mode, `specAtM`'s instance in place of `specAt`'s.) -/
 abbrev recoverSnapshot.spec : Prop :=
-  recoverSnapshot.specAt (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
+  recoverSnapshot.specAtM (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
 
 /-- (S6, P2) **`recoverSnapshot` on the crash contract's files, maybe torn** (`walFilesRT`), for the member's snapshot
 directory of names `γd`: the torn input the directory's handle (at the data directory), the revival's token
-`snapSaved γd` (`recoverSnapshot.specAt`'s instance; `wal.ValidSnapshotEntries.tornLaw`'s). -/
+`snapSaved γd` (`recoverSnapshot.specAtM`'s instance; `wal.ValidSnapshotEntries.tornLaw`'s; B4-R R6, 2026-12-06: the
+recovery's open in any mode). -/
 abbrev recoverSnapshot.specT : Prop :=
   ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
-    recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
+    recoverSnapshot.specAtM (GF := GF) (hG := hG) false walFilesRT
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec

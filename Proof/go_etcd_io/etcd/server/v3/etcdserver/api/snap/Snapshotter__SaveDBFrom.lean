@@ -34,7 +34,28 @@ Go's `Sync`, the one holding the bytes, not its alternative `wp_osFsyncB`, which
 `OsMeta`. A kept file (`ErrExist`) is one an earlier save made so, or one a crash left (`initMeta`: no cut, the crash
 sizes the size). (coordinator-E #50 7439731848) The pending arm is settled too (`backend.fileAtPend` over
 `fileHoldsMDurS`): the link's step puts the file there settled (true by the same reasons, before the link), and the
-kept-file path's step from the pending arm to the saved one keeps the settled facts the pending file already has. It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file. -/
+kept-file path's step from the pending arm to the saved one keeps the settled facts the pending file already has. It claims no `0 < length`: an empty stream of `∅` (`boltImage [] ∅`) saves an empty file.
+
+(#88, 2026-12-06, coordinator-E 7453319411) **The saved file's receipt.** The file the ghost step puts in the
+directory carries the receipt of its image's txid (`fileHoldsMDurS`'s `boltImageRcpt`). **Why true of Go:** the
+saved bytes are the stream's rest `t`, read to its end through `Read` (`http.copyReadsOnly`, the premise: F1
+below), with `Φ (r0 ++ t)`, so (the premise) `boltImage t D` and
+`boltImageLe t T`; with the caller's `⧖ T` that is `boltImageRcpt t` (`bbolt.boltImageRcpt_of_le`, proved): the
+axiom passes on a receipt the caller has, it mints none. A kept file's receipt is the invariant's already (in its pending arm too: a
+file a crash left pending carries the receipt of the save that linked it). Until
+then the premise asked only `boltImage t D` and the axiom minted the receipt for any stream, false
+(`notes/axiom-review/savedbfrom-rcpt.md`, `examples/axiomcx/savedbrcpt`).
+
+(#88 F1, 2026-12-06, coordinator-E #88 7454061123; `notes/specs-only/ledger.md`) **`io.Copy` reads the
+stream only through `Read`: the premise `http.copyReadsOnly rd`.** `io.Copy` (`db.go:47`) calls the
+source's `WriteTo` when it has one (go1.27.3 `io/io.go:410`), and the destination `*os.File`'s `ReadFrom`
+(`:414`) unwraps an `*io.LimitedReader` and splices from a source with `SyscallConn`
+(`os/zero_copy_posix.go:26`, `os/zero_copy_linux.go:68,124-129`), in place of `Read`, which
+`http.streamReaderOk` alone specifies. Until then such a reader refuted the triple (a panicking method, a
+negative count, or bytes other than the stream's saved, which brought back the minted receipt):
+`notes/axiom-review/savedbfrom-tform.md`, `savedbfrom-copyreads.md`, `examples/axiomcx/savedbwriteto`,
+`examples/axiomcx/savedbcopyreads`. etcd's caller meets it: the server's request body, once it has yielded
+a byte, is `copyReadsOnly` (`http.bodyStream`; `examples/axiomcx/srvbodytypes`). -/
 axiom snap.Snapshotter.SaveDBFrom.wp_proof : snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG)
 
 end proof

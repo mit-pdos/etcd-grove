@@ -65,7 +65,7 @@ theorem history.add.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   iintro %sl2 ⟨Hsl2, -⟩
   wp_apply wp_slice_append_persistent (V := Operation) sl ops _ _ (DFrac.own 1) $$ [$Hsl $Hcap $Hsl2] as %sl' ⟨#Hsl', Hcap, -⟩
   iapply fupd_wp
-  imod hist_return_add ρ h γr q.half q.half q' c sl sl' ops abs _ r (by have := Hrb; omega)
+  imod hist_return_add ρ h γr q.half q.half q' c sl sl' ops abs _ r (by have := Hrb; omega) (by omega)
     $$ [$Hlc2 $Hlc3 $Hinv $Hclk $Hround $Hw $Hl $Hcl $Hops $Hsl $Hsl' $Habs $Htok $Hun] with ⟨Hw, Hl, Hcl, Hops, Habs⟩
   · unfold opRec
     isplitr

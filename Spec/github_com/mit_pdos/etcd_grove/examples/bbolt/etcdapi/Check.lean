@@ -3,7 +3,8 @@
 `Check(d)`: the checker's machine. Over the log's and the clock's invariants and the checker's start
 (`chkStart`: round `0`'s names, an empty round, and half of the clock at `(0, 0)`), and, if the server's
 address is valid, its protocol: it never panics, and returns only if the address is not valid (Go's
-`WellFormed`), under the time receipts' bound, with the live threads bounded and the caller's level token
+`WellFormed`), under the time receipts' bound `2^60` (`checkRound`'s: porcupine's `HistOk`; interim, issue #88 comment
+7454548154), with the live threads bounded and the caller's level token
 `0` (`checkRound`'s).
 -/
 module
@@ -35,7 +36,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- See the file header. -/
 abbrev Check.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (d : EDeployment),
-  receiptBound GF ≤ 2 ^ 63 →
+  receiptBound GF ≤ 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ logCtx ∗ clkCtx ∗ chkStart ∗ (⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server') ∗ levelTok 0 }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Check)) (Val #d))
   {{ RET #(); ⌜addrOk d.Server' = false⌝ ∗ levelTok 0 }}

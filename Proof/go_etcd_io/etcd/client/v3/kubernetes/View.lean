@@ -102,8 +102,9 @@ def ClientView.rangeLaw (W : ClientView GF) : Prop :=
           (⌜v3rpc.rangeCheck (rangeWireOf (opGetModel key opts)) = none ∧ W.live⌝ →
             k8s.rangeErrSound (rangeWireOf (opGetModel key opts)).base.rev (fun _ σ => Q σ) err)))) }}
 
-/-- **The transaction laws** (see the file header). -/
-structure ClientView.txnLaws (W : ClientView GF) : Prop where
+/-- **The transaction laws** (see the file header). (FIT (A) step 2, #81, S-7) Within the cluster's workload
+`wl` (default `none`, no restriction): `commit` is asked only of a transaction within it (`KVOp.inWO`). -/
+structure ClientView.txnLaws (W : ClientView GF) (wl : Option KVWl := none) : Prop where
   kvTxn : ∀ (cl api : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ W.handle cl ∗
         EtcdGrove.clientF cl go!"KV" ↦□
@@ -140,6 +141,7 @@ structure ClientView.txnLaws (W : ClientView GF) : Prop where
       (t e : List (linkv.MOp GoString GoString)), b.model = etcd_txnlin.clientTxn cs t e →
       t ++ e ≠ [] → txnSizeOk (txnWireOf b.model) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (W.txnAt tp ci cd b ∗
+          ⌜KVOp.inWO wl (opIn (.txn cs t e))⌝ ∗
           ([∧list] γ ∈ W.kvs, etcd_txnlin.callUpd γ (.txn cs t e) Q)) }}
         (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
           (Val #()))
@@ -347,11 +349,111 @@ theorem inProc_txnLaws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
   commit := by
     intro tp ci cd b Q cs t e hb hne hsz
     simp only [inProcView, BigAndL.bigAndL_map]
-    iintro %Φ ⟨#Pc, Hlt, ⟨Hobj, Htwo, #Hregs⟩, Hau⟩ HΦ
+    iintro %Φ ⟨#Pc, Hlt, ⟨Hobj, Htwo, #Hregs⟩, -, Hau⟩ HΦ
     imod (srvStart_alloc (GF := GF) ms) with #Hst
     iapply (h_txn_Commit_st tp ms ci cd b Q cs t e hb hne hsz) $$ [Hlt Hobj Htwo Hau] HΦ
     iframe Hlt Hobj Htwo Hau
     iframe #
+
+/-- **The in-process view within the workload `wl`** (FIT (A) step 2, #81): `inProcView` over the members'
+registrations within `wl` (`kvRegsAtW`). -/
+def inProcViewW [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (ms : List (SrvAt GF)) (V : WEnv GF) (H : Loc → IProp GF) (wl : Option KVWl) : ClientView GF where
+  kvs := ms.map (fun x => x.γr.kv)
+  live := ∀ x ∈ ms, noRefusalAt x.addr
+  handle cl := iprop(isNewClient cl (ms.map SrvAt.addr) V ∗ H cl ∗ [∗list] x ∈ ms, kvRegsAtW wl x)
+  kvAt api := iprop(EtcdGrove.kvObjAt api (ms.map SrvAt.addr) ∗ [∗list] x ∈ ms, kvRegsAtW wl x)
+  txnAt tp ci cd b := iprop(txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗
+    txnWriteOnce tp (ms.map SrvAt.addr) ∗ [∗list] x ∈ ms, kvRegsAtW wl x)
+
+theorem inProc_kvFieldW [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (ms : List (SrvAt GF)) (V : WEnv GF) (H : Loc → IProp GF) (wl : Option KVWl) :
+    (inProcViewW ms V H wl).kvField := by
+  intro cl
+  simp only [inProcViewW]
+  iintro ⟨Hcl, -, #Hregs⟩
+  iunfold isNewClient at Hcl
+  icases Hcl with ⟨-, -, ⟨%api, #Hkvf, #Hkv⟩, -⟩
+  iexists api
+  iframe Hkvf
+  imodintro
+  isplitl []
+  · iexact Hkv
+  · iexact Hregs
+
+/-- **`inProc_txnLaws` within the workload `wl`**: `Commit` by `txn_Commit_stW`. -/
+theorem inProc_txnLawsW [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
+    (wp_If : EtcdGrove.txn.If.spec (GF := GF) (hG := hG))
+    (wp_Then : EtcdGrove.txn.Then.spec (GF := GF) (hG := hG))
+    (wp_Else : EtcdGrove.txn.Else.spec (GF := GF) (hG := hG))
+    (h_txn_Commit_stW : etcd_txnlin.txn_Commit_stW.law (GF := GF) (hG := hG))
+    (ms : List (SrvAt GF)) (V : WEnv GF) (wl : Option KVWl) :
+    (inProcViewW ms V (fun cl => clientWriteOnce cl (ms.map SrvAt.addr)) wl).txnLaws wl where
+  kvTxn := by
+    intro cl api ci cd
+    simp only [inProcViewW]
+    iintro %Φ ⟨#Pc, ⟨#Hnc, #Hone, #Hregs⟩, #Hkvf, ⟨#Hkv, -⟩, #Hctx, #Hce⟩ HΦ
+    ihave #Hwo : writeOnce (GF := GF) api (ms.map SrvAt.addr) $$ [Hone]
+    · iunfold clientWriteOnce at Hone
+      iunfold writeOnce
+      iexact Hone
+    wp_apply (wp_Txn api (ms.map SrvAt.addr) ci cd) as %t ⟨%tp, %Ht, Hobj, -⟩
+    · iframe #
+    iapply HΦ
+    iexists tp
+    isplitr
+    · ipureintro; exact Ht
+    iframe Hobj
+    isplitl []
+    · iunfold txnWriteOnce
+      iunfold writeOnce at Hwo
+      iexact Hwo
+    iexact Hregs
+  txnIf := by
+    intro tp ci cd b sl cs
+    simp only [inProcViewW]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hcs, %Hb⟩ HΦ
+    wp_apply (wp_If tp (ms.map SrvAt.addr) ci cd b sl cs) $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  txnThen := by
+    intro tp ci cd b sl os ops
+    simp only [inProcViewW]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Then.spec_plain wp_Then) tp (ms.map SrvAt.addr) ci cd b sl os ops)
+      $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  txnElse := by
+    intro tp ci cd b sl os ops
+    simp only [inProcViewW]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Else.spec_plain wp_Else) tp (ms.map SrvAt.addr) ci cd b sl os ops)
+      $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  commit := by
+    intro tp ci cd b Q cs t e hb hne hsz
+    simp only [inProcViewW, BigAndL.bigAndL_map]
+    iintro %Φ ⟨#Pc, Hlt, ⟨Hobj, Htwo, #Hregs⟩, %Hwl, Hau⟩ HΦ
+    imod (srvStart_alloc (GF := GF) ms) with #Hst
+    iapply (h_txn_Commit_stW tp ms wl ci cd b Q cs t e hb hne hsz) $$ [Hlt Hobj Htwo Hau] HΦ
+    iframe Hlt Hobj Htwo Hau
+    iframe #
+    ipureintro; exact Hwl
 
 end inproc
 
@@ -477,7 +579,7 @@ theorem kv_txnLaws (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
   commit := by
     intro tp ci cd b Q cs t e hb hne hsz
     simp only [hkvs, htxn]
-    iintro %Φ ⟨#Pc, Hlt, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, Hau⟩ HΦ
+    iintro %Φ ⟨#Pc, Hlt, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, -, Hau⟩ HΦ
     ihave Hau1 := (BigAndL.bigAndL_singleton).1 $$ Hau
     iapply (txnCommitKv_of wp_Commit tp api addrs γ ci cd b Q cs t e hb hne hsz)
       $$ [Hlt Hobj Hau1] HΦ

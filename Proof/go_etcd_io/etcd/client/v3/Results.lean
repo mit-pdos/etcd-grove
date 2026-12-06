@@ -724,7 +724,7 @@ theorem txnRespSend_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnM
   ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ Hh Hh3
   subst h3
   iunfold txn.respsRt at Hrst
-  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs⟩
+  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs, -⟩
   ihave %e4 := typedPointsto_agree_wand _ _ _ _ _ $$ Hsl Hsl'
   subst sl'
   ihave %e5 := ownSlice_agree _ _ _ _ _ $$ Hps Hps'
@@ -3031,18 +3031,16 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
     · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
     · iunfold kvErr; iframe #; ipureintro; exact Herr.2.1
 
-/-- **`Commit()` through a client of the members `ms`** (see the section header;
-`txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
-`c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
-builder that sends a write at most once; `nil` with the reply's `txnReplied` of some member, or an
-error. -/
-theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
+/-- **`client_txn_any` within the workload `wl`** (FIT (A) step 2, #81): the members' registrations within
+`wl` (`kvRegsAtW`), the transaction's writes within it if it writes. -/
+theorem client_txn_anyW [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
     (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
+    (hw : txn.txnReadonly (txnWireOf b.model) = false → KVOp.inWO wl (.txn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
-        txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAt x) ∗
+        txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAtW wl x) ∗
         ([∗list] x ∈ ms, committedAtLeast x.γr c ∗ srvApi.kvLogLb x.E.γs F) ∗
         (□ ([∧list] x ∈ ms, txnUpdAt x.γr x.γr (txnWireOf b.model) Q) ∨
           (txnWriteOnce tp (ms.map SrvAt.addr) ∗
@@ -3054,14 +3052,14 @@ theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c 
             txnReplied x.E x.γr x.γr c F (txnWireOf b.model) Q x.cid x.mid m) ∨
           (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hfacts, Hnp⟩ HΦ
-  iapply (v3.txn.wp_CommitM tp ms ci cd b c F Q) $$ [Hlt Hobj Hnp]
+  iapply (v3.txn.wp_CommitMW tp ms wl ci cd b c F Q) $$ [Hlt Hobj Hnp]
   · iframe Hobj
     iframe Hlt
     iframe #
     isplitl []
-    · iunfold kvRegs; iframe #
+    · iunfold kvRegsW; iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin⟩
+    · ipureintro; exact ⟨hp, hin, hw⟩
     isplitl []
     · iunfold knownAt; iframe #
     isplitl [Hnp]; rotate_left
@@ -3100,6 +3098,37 @@ theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c 
     isplitl
     · ipureintro; exact ⟨Herr.1, Herr.2.2⟩
     · iunfold kvErr; iframe #; ipureintro; exact Herr.2.1
+
+/-- **`Commit()` through a client of the members `ms`** (see the section header;
+`txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
+`c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
+builder that sends a write at most once; `nil` with the reply's `txnReplied` of some member, or an
+error. -/
+theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
+    (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
+    (Q : KVState → IProp GF) (F : mvcc.Log)
+    (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
+    (hsz : txnSizeOk (txnWireOf b.model)) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
+        txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAt x) ∗
+        ([∗list] x ∈ ms, committedAtLeast x.γr c ∗ srvApi.kvLogLb x.E.γs F) ∗
+        (□ ([∧list] x ∈ ms, txnUpdAt x.γr x.γr (txnWireOf b.model) Q) ∨
+          (txnWriteOnce tp (ms.map SrvAt.addr) ∗
+            [∧list] x ∈ ms, txnUpdAt x.γr x.γr (txnWireOf b.model) Q)) }}
+      (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
+        (Val #()))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
+        (⌜err = GoInterface.nil⌝ ∗ ∃ m : TxnRespM, txnRespMsg resp m ∗ ∃ x : SrvAt GF, ⌜x ∈ ms⌝ ∗
+            txnReplied x.E x.γr x.γr c F (txnWireOf b.model) Q x.cid x.mid m) ∨
+          (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }} := by
+  iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hfacts, Hnp⟩ HΦ
+  iapply (client_txn_anyW tp ms none c ci cd b Q F hp hin (fun _ => KVOp.inWO_none _) hsz)
+    $$ [Hlt Hobj Hnp] HΦ
+  iframe Hlt Hobj Hnp
+  iframe #
+  iapply BigSepL.bigSepL_mono ?_ $$ Hregs
+  intro _ x _
+  exact kvRegsAt_W none x
 
 end e2e
 

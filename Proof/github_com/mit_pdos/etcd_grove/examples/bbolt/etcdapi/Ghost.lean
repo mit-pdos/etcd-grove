@@ -568,11 +568,13 @@ def histSeal (γr : RoundNames) (abs : List Rec) (I : GMap Tok Unit) : IProp GF 
 
 /-- The round's open state: the other halves, the clock's current value `(ρ, c)`, every record's
 facts and `recTok`, the issued tokens (each recorded or parked), the seal; every call is before
-`never` (the time receipts' bound, kept from `history.add`). -/
+`never` and the records fewer than the time receipts' bound (both kept from `history.add`: porcupine's
+`HistOk` needs the records below `2^60`, `checkRound`'s premise on the bound). -/
 def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec)
       (I : GMap Tok Unit) (U : GMap Tok Qp),
-    ⌜c < 2 ^ 63⌝ ∗ ⌜∀ r ∈ abs, r.call < neverN⌝ ∗ histFields h γr c sl ∗
+    ⌜c < 2 ^ 63⌝ ∗ ⌜∀ r ∈ abs, r.call < neverN⌝ ∗ ⌜ops.length < receiptBound GF⌝ ∗
+    histFields h γr c sl ∗
     sl ↦*□ ops ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ghostVar γr.abs (1 : Qp).half abs ∗
     ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
     ghostMapAuth γr.iss 1 I ∗ ghostMapAuth γr.un 1 U ∗ ([∗map] _tok ↦ q ∈ U, ghostVar γr.w q ()) ∗
@@ -782,7 +784,7 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, %hob, Hf, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q', Hl', Hw'⟩)
     · ihave ⟨%Heq, Hc⟩ := typedPointsto_half_combine (hClock h) (W64 c') (W64 c) 1 $$ [Hc' Hc]
@@ -805,6 +807,8 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
         · ipureintro; exact hc'
         isplitr
         · ipureintro; exact hcb
+        isplitr
+        · ipureintro; exact hob
         iframe Hrest
         iright
         iexists q.half
@@ -832,7 +836,7 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hsl, Hcur, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, %hob, Hf, Hsl, Hcur, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q'', Hl', Hw'⟩)
     · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
@@ -857,6 +861,8 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
         · ipureintro; exact hc
         isplitr
         · ipureintro; exact hcb
+        isplitr
+        · ipureintro; exact hob
         iframe
         ileft
         iframe
@@ -873,7 +879,7 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
 parked fraction `q''` back (out of the unrecorded map: recorded now). -/
 theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) (c : Nat)
     (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec)
-    (hc : c + 1 < 2 ^ 63) :
+    (hc : c + 1 < 2 ^ 63) (hob1 : ops.length + 1 < receiptBound GF) :
     £ 1 ∗ £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ clkCtx ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
       ghostVar γr.lend (1 : Qp).half (some (q', c, sl0)) ∗
       hClock h ↦ (W64 (c : Int)) ∗ hOps h ↦ sl ∗ sl0 ↦*□ ops ∗ sl ↦*□ (ops ++ [o]) ∗
@@ -887,7 +893,7 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, %hob, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q3, Hl', Hw'⟩)
@@ -925,6 +931,8 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
           rcases hr' with hr' | hr'
           · exact hcb r' hr'
           · subst hr'; unfold neverN; omega
+        isplitr
+        · ipureintro; rw [List.length_append, List.length_singleton]; exact hob1
         isplitl [Hl' Hc2 Ho2]
         · ileft; iframe
         isplitr
@@ -1004,7 +1012,7 @@ theorem tok_issue_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN ⊆ E) 
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, %hob, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     unfold histSeal
     icases Hseal with (Hns | ⟨%pre, %post, -, Hcw1, -, -⟩)
@@ -1033,6 +1041,8 @@ theorem tok_issue_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN ⊆ E) 
       · ipureintro; exact hc'
       isplitr
       · ipureintro; exact hcb
+      isplitr
+      · ipureintro; exact hob
       iframe Hf Hcur Habs' Hrecs Htoks HI HU
       isplitr
       · iexact Hsl'
@@ -1101,7 +1111,7 @@ theorem tok_issue_view_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN �
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, %hob, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     imod mono_list_own_alloc (GF := GF) [τ] with ⟨%γc, -, #Hc⟩
     imod token_alloc (GF := GF) with ⟨%γlr, Hlr⟩
@@ -1125,6 +1135,8 @@ theorem tok_issue_view_avoid (avoid : List GName) (E : CoPset) (hE : ↑histN �
       · ipureintro; exact hc'
       isplitr
       · ipureintro; exact hcb
+      isplitr
+      · ipureintro; exact hob
       iframe Hf Hcur Habs' Hrecs Htoks HI HU
       isplitr
       · iexact Hsl'

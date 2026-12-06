@@ -64,7 +64,7 @@ etcdapi_client: =_root_.Perennial.math.rand.wp_Intn etcdapi_randomOneShot etcdap
 etcdapi_audit: etcdapi_oneShot etcdapi_stateOf
 # the checker's machine (check.go; checkRound not proved yet, its callees provisional: Link is
 # generated with --skip-unproved, which leaves out both until checkRound's proof file exists)
-etcdapi_checkRound: etcdapi_history__add etcdapi_client etcdapi_audit etcdapi_modelFrom =_root_.Perennial.math.rand.wp_Intn
+etcdapi_checkRound: etcdapi_history__add etcdapi_client etcdapi_audit etcdapi_modelFrom =_root_.Perennial.math.rand.wp_Intn =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done =_root_.Perennial.sync.WaitGroup.wp_Wait =_root_.Perennial.EtcdGrove.porcupine.wp_CheckOperations =roundWitness_law_holds
 etcdapi_Check: etcdapi_WellFormed etcdapi_checkRound
 # the server (W3a)
 etcdapi_etcdOptions:

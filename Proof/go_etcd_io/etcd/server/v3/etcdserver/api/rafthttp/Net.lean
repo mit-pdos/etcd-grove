@@ -177,12 +177,15 @@ complete streams are bbolt images of some `D` (`boltImage`) with the payload's c
 `N.img i D` (for the server, `srvImage`: the committed state through `i`). (raft-entsize [r3c],
 2026-11-10) Frozen at a content below `2^47` bytes (`msgSzC False`, `swMsgBound`'s meaning): what
 the envelope's encoder needs (`createSnapBody`), derived by the sender
-(`createMergedSnapshotMessage`; until then the deleted axiom `swMsgBound_phys`'s). -/
+(`createMergedSnapshotMessage`; until then the deleted axiom `swMsgBound_phys`'s). (#88, the fix of
+`SaveDBFrom`'s receipt) The images' txid is at most `T`, in the reader's contract itself
+(`boltImageLe bs T`), with the receipt `⧖ T` of the sender's read transaction (`newSnapshotReaderCloser`):
+what the receiver's `SaveDBFrom` takes for the saved file's receipt (`snapSReq`). -/
 def netSnapBundle (N : NetPayload GF) (ml : Loc) (rc : GoInterface) : IProp GF :=
-  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data), msgOwn ml DFrac.discard st ∗
+  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data) (T : Nat), msgOwn ml DFrac.discard st ∗
     msgSzC False ml st ∗
     (□ N.P st) ∗ N.O st ∗ ⌜st.msg.Type' = MsgSnap ∧ st.snap = some sn ∧ st.resps = []⌝ ∗
-    backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗
+    ⧖ T ∗ backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T) ∗
     □ N.img sn.Metadata'.Index' D)
 
 /-! ### A member's snapshot directory (D22 S-i; see the file header) -/
