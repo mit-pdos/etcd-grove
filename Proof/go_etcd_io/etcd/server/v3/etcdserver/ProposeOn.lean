@@ -763,7 +763,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         · iunfold etcdKV
           iframe Hc
           isplitr
-          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
+          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.2.1
           -- (step 5) the update told its grant, and (5b) the history along `L`
           iunfold writeGrantG
           iexists hm, L

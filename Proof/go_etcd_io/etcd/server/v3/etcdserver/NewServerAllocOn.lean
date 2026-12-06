@@ -277,12 +277,14 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       -- (auth-lease S3a) the lease mode, the grant prefixes and their condition (`kvGrantIds`)
       γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ (kvPfxOk γk ↔ kvPfxOk γk') ∧
       -- (N3 m3b) the compaction mode and retention (`cmpLogOk`)
-      γk.cmp = γk'.cmp ∧ γk.cret = γk'.cret) :
+      γk.cmp = γk'.cmp ∧ γk.cret = γk'.cret ∧
+      -- (N3 3a-ii) the requested log (`kvInvOn`'s tie)
+      γk.rlog = γk'.rlog) :
     kvInvOn (GF := GF) γs γk = kvInvOn γs γk' := by
-  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
+  obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := h
   unfold kvInvOn cmpLogOk cmpEntryOk kvWorkOn kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
     idWaitIs kvFold admStates kvLogSmall
-  rw [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h12, h13]
+  rw [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h12, h13, h14]
 
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
 invariant at its names, as `NewServer.specM true`'s `kvInvM true`. -/
@@ -330,7 +332,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
     rw [kvInvM_true, kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
       ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.cmp, γk.rlog, γk.cret, γk.lm, γk.gps⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl⟩]
+        ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩, rfl, rfl, rfl⟩]
     iexact Hkv
   isplitl [Hp Hsl Hpend]
   · iunfold idShare

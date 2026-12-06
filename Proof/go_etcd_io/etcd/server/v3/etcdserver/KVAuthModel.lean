@@ -918,7 +918,8 @@ no key to a lease (`mvcc.LogNoLease`), and the claim rights of the log's revocab
 (The no-mode plan's N3 m3b, 2026-12-04) The log at the cluster's compaction mode too (`plainLogOn γk.cmp`,
 which admits a compaction in M2's scope in compaction mode), and, last, each committed compaction's claims
 (`cmpLogOk`, as `kvInv`'s). At `γk.cmp = false` it means what it meant (`plainLogOn_of_false`,
-`cmpLogOk_of_plainLogOn_false`). -/
+`cmpLogOk_of_plainLogOn_false`). (N3 3a-ii, 2026-12-06) `kvInv`'s tie `γk.rlog = γ.raft.log`, at its position,
+for the compaction permit (`kvRevLbZ` of a committed log's revision). -/
 def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   inv kvN iprop(∃ L : List EntryModel,
     srvRLog γ L ∗
@@ -926,8 +927,8 @@ def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
     monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
     ⌜plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧
-      cmpLogOk γk γk.cmp L⌝ ∗
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧
+      kvLogSmall γk L ∧ cmpLogOk γk γk.cmp L⌝ ∗
     kvWorkOn γ.raft γk L ∗ kvGrantIds γk L)
 
 instance kvInvOn_persistent (γ : ServerRaftNames) (γk : KVNames) :
@@ -1022,7 +1023,7 @@ theorem kvInvOn_authOn (γ : ServerRaftNames) (γk : KVNames) :
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   ipureintro
-  exact Hok.2.2.2.2.2.2.1
+  exact Hok.2.2.2.2.2.2.2.1
 
 /-- **The KV invariant's cluster runs auth off** (the auth-on pair's F8; `kvInvOn_authOn`'s). -/
 theorem kvInv_authOn (γ : ServerRaftNames) (γk : KVNames) :
@@ -1056,7 +1057,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
     (hln : mvcc.LogNoLease γk.log0)
     (hlk : mvcc.LogPutsLe etcdKeyMax γk.log0)
     (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) (hao : γ.raft.authOn = true)
-    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) :
+    (hl0 : γk.log0.length ≤ 2 ^ 61) (hpo : kvPfxOk γk) (hrl : γk.rlog = γ.raft.log) :
     ⊢ srvRLog (GF := GF) γ [] -∗ ghostVar γk.st (1 : Qp).half (kvStateOf γk.log0 []) -∗
       monoListAuthOwn γk.hist (1 : Qp).half [srvAuthSt0] ={E}=∗ kvInvOn γ γk := by
   iintro HL Hσ Hh
@@ -1073,7 +1074,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   · rw [show admStates γk [] = [srvAuthSt0] from rfl]; iexact Hh
   isplitr
   · ipureintro
-    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hao, ⟨hl0,
+    refine ⟨fun m hm => by simp at hm, detLogOn_nil _ _ _, ?_, hc, hch, ⟨hlog, hln⟩, hrl, hao, ⟨hl0,
       by simp⟩, fun i m hm => by simp at hm⟩
     intro n m hm; simp at hm
   isplitr
