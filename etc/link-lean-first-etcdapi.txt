@@ -51,3 +51,4 @@ etcdapi_randomOp: =_root_.Perennial.math.rand.wp_Intn etcdapi_bucket etcdapi_key
 # the conversation (check.go)
 etcdapi_dial: =_root_.Perennial.net.DialTimeout.wp_proof
 etcdapi_history__now: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
+etcdapi_history__add: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock

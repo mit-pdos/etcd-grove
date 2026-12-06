@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__u
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.failed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__add
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__now
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.key
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
@@ -207,6 +208,10 @@ theorem wp_hashString :
 theorem wp_hashState :
     EtcdGrove.bbolt_etcdapi.hashState.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.hashState.wp_proof wp_hashString
+
+theorem history.wp_add :
+    EtcdGrove.bbolt_etcdapi.history.add.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.history.add.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
 theorem history.wp_now :
     EtcdGrove.bbolt_etcdapi.history.now.spec (GF := GF) (hG := hG) :=

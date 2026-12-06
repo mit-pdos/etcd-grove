@@ -51,7 +51,7 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
   unfold histR
   icases HR with ⟨%c, %sl, %ops, %abs, Hcl, Hops, #Hsl, Hcap, Hrc, Habs, Hl⟩
   wp_auto_lc 3
-  icases receipt_add_one_lt (c + 8 * ops.length) $$ [$Hr $Hrc] with ⟨%Hlt, Hrc⟩
+  icases receipt_add_one_lt (c + ops.length) $$ [$Hr $Hrc] with ⟨%Hlt, Hrc⟩
   have hc : c + 1 < 2 ^ 63 := by have := Hrb; omega
   rw [w64_add_one c]
   iapply fupd_wp
@@ -72,7 +72,7 @@ theorem history.now.wp_proof (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := h
     · iexact Hmu
     inext
     iexists c + 1, sl, ops, abs
-    rw [show c + 8 * ops.length + 1 = c + 1 + 8 * ops.length by omega]
+    rw [show c + ops.length + 1 = c + 1 + ops.length by omega]
     iframe
     iexact Hsl
   try wp_auto
