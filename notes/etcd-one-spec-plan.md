@@ -171,6 +171,24 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   the `section law` variables. Lake listed no other failed target, so the spec edit (`specOff`, `specCase`, `spec`), the
   `wp_proofOff` rename, `newServerMode` and both Links built. Written and unverified: nothing else. Not written: step 2's
   proof file, steps 3-5.
+- **M2e (2026-12-06, agent OS-M2e): step 2 built green** (fk-lean2, seed e52e, commit `6871eb9815`, target
+  `NewServerOneProof`; stages 1-3 each built). New proof-tier module `Proof/…/etcdserver/NewServerOneProof.lean`:
+  `NewServer.wp_proof (hF : ∀ on cmp, NewServer.specGAtA on cmp) (hR : NewServer.specRAt) (κ ds on cmp) (hU : ¬ dsProved
+  κ ds → NewServer.arm.law κ ds on cmp) : NewServer.specCase κ ds on cmp`. **Shape choice**: the cores enter as their
+  specs (`hF`, `hR`; as `specR_of_RAt` takes `specRAt`), not as the union of their ~135 Go callees, so the module imports
+  defs only (tier `proof`, tier check ok) and the Link passes `wp_proofGAtA …`/`wp_proofRG …`. Cases: `wp_proof_fresh`
+  (`(solo, fresh)`, from `hF`), `wp_proof_stopped` (`(solo, stopped)`, from `hR`, `startKV_false` from `restartKV_nil`),
+  `wp_proof_gated` (`(gen, stopped)`: `srvMemberDir_gen_stopped`, `False`; the other three: `hU`). Lemmas there: the
+  bundles' cases as entailments (`envOk_elim`, `kvMember_elim`, `bootContract_fresh/_stopped`, `srvMemberDir_solo_*`,
+  `namesFresh_ite`, `srvServed_off`, `srvLeaseRun_fresh/_stopped`, `srvDirRun_solo`, `srvDirErr_solo`), `srvBuiltR_S`,
+  `srvBuiltG_S`, and `isServerBuiltM_RC` (`isServerBuiltM_C` less the slot: a copy of its proof, kept in the proof file
+  because adding it to `AuthCompRows` rebuilds its ~2000-module cone; M5 can move it there and derive `_C` from it).
+  `import all` of etcdserver's `LeaseApi` (same package) to unfold `lease.srvInv` to `srvInvAt` at the empty recovery.
+  Note: the spec's `"#Henv"`, `"#Hcfg"`, `"#Hboot"` have no `Persistent` instance (`iNamed` refuses them); the proof
+  destructures them by `icases` (`envOk`/`cfgOk`/`bootContract` instances would let `iNamed` work; not added).
+  No trust/premise/statement change. **Left**: step 3 (a hand-written linking module, listed in `etc/tier-linking.txt`,
+  that applies `NewServer.wp_proof (wp_proofGAtA …) (wp_proofRG …)` and gives solo users `hU` vacuously; gen-link
+  cannot emit `hU`), step 4 (`wp_proofC` deleted, its `sorry`s out of `etc/tcb-baseline.txt`), step 5 (checks).
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
