@@ -19204,3 +19204,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   handlerDescs`, so `Ψp keyNotFoundDesc` (given `noRefusalFor`, from `kvWriteNR`).
 - **SpecPlan.** Its `kVClient.Put.spec` is a WP over `unaryStubWP` (opaque vocabulary); no statement to take here.
 - **Decision.** The approved S1 plan's "Client side" (kvscw lead's brief to srv11).
+- **Added (srv11, same day):** `KVMembers.lean` `callErr_of_etcdErrorVar` (an error equal to an `rpctypes` `EtcdError`
+  variable of a handler's description, out of `ifcErrOut ∨` a context-shaped error: `Ψe d`, given `kvMethod` and
+  `noRefusalFor`) and its instances `callErr_keyNotFound`/`callErr_dupKey`/`callErr_tooManyOps` (from `rpctypesInit`):
+  what a caller of `kv.Put.specG`/`txn.Commit.specG` uses at `err == rpctypes.ErrKeyNotFound`, ....
