@@ -143,7 +143,10 @@ requested on #31.
 a `string` field that is not valid UTF-8 (`apply.irrUtf8Ok`), and protobuf's own error
 (`proto.marshalErrIs`: `errInvalidUTF8{}` or a `*prefixError`), whose `Error()` is protobuf's message
 (`proto.marshalErrMsg`); never an `etcdserver` error, so `togRPCError` never maps it to one of the KV
-refusals.
+refusals. And it states `notCtxTree err` itself (kvscw, #84, 2026-12-05, approved on #84 7449403603),
+which `applyErrIs` gives only as an alternative to `srvErrOk`: the file header's reasons (no context
+error in either error's unwrap tree, plain nodes, fixed `Error()`), so that `togRPCError`'s
+passed-through branch is refuted for it.
 -/
 abbrev proto.MarshalIRR.spec : Prop :=
   ∀ (p : Loc) (rq : apply.IRRModel),
@@ -159,7 +162,7 @@ abbrev proto.MarshalIRR.spec : Prop :=
         d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
         ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧
           apply.irrPutsLe bs.length rq⌝) ∨
-      (⌜err ≠ GoInterface.nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ ⌜proto.marshalErrIs err⌝ ∗
+      (⌜err ≠ GoInterface.nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ notCtxTree err ∗ ⌜proto.marshalErrIs err⌝ ∗
         v3rpc.errMsgP err proto.marshalErrMsg) }}
 
 end spec
