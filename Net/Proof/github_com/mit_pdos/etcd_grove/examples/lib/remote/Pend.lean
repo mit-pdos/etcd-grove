@@ -139,7 +139,8 @@ variable {St J I O : Type} [DecidableEq J]
 answered operation, `o` the step's output from `c`, steps `s` to a closed state holding the stepped
 configuration (`ok`); an unknown one to a closed state holding `c` with `mi i` pending, for a write
 (`errW`), or `c`, for a read (`errR`). An operation's Go values, `x` describing `i` and `v` the
-answer the dialer decoded, have the decoding's `F.dOk` (`dOk_ok`, `dOk_err`). (Only where the
+answer the dialer decoded (an output's, `R.ovRcv v o`, or the unknown one's, `R.unkRcv i v`), have the
+decoding's `F.dOk` (`dOk_ok`, `dOk_err`). (Only where the
 invariant's configuration is: `notes/specs-only/ledger.md`, 2026-11-25, "`remote.PendDec` ... cannot
 describe txnlin's model".) A fixed-value store gets it from `PendDecV` at the constant family
 (`PendDecV.toF`). -/
@@ -158,7 +159,7 @@ structure PendDec (R : RBase GF St J I O) (F : lintest.LinFam GF (linkv.PSet St 
     R.B.isWrite (R.mi i) = false →
     ∃ s', F.M.step s (dec i .err) = some s' ∧ s' c ∧ linkv.PSet.Closed R.B s'
   dOk_ok : ∀ (x v : GoInterface) (i : I) (o : O), R.ivAt x i ∗ R.ovRcv v o ⊢ F.dOk x v (dec i (.ok o))
-  dOk_err : ∀ (x : GoInterface) (i : I), R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)
+  dOk_err : ∀ (x v : GoInterface) (i : I), R.ivAt x i ∗ R.unkRcv i v ⊢ F.dOk x v (dec i .err)
   noObs : ∀ j, R.B.isObs j = false
 
 /-- A fixed-value store's decodings: its operations' Go values. -/
@@ -289,10 +290,10 @@ theorem PendDecV.toF {R : RVals GF St J I O} {S : ModelSpec GF (linkv.PSet St J)
     isplitr
     · ipureintro; intro _; rfl
     · iapply (h.ioOk_ok i o)
-  dOk_err x i := by
+  dOk_err x v i := by
     simp only [RWire.ofValues, RVals.dec]
-    iintro %hx
-    subst hx
+    iintro ⟨%hx, %hv⟩
+    subst hx hv
     isplitr
     · ipureintro; intro _; rfl
     · iapply (h.ioOk_err i)

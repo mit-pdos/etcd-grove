@@ -68,7 +68,8 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
 /-- `cd`'s functions compute `S`'s encodings and decodings (`wireOk`), which inputs are reads (`IsRead` of
 a value describing `i` is `!S.isWrite i`), an input's unknown output (`Unknown`: one of `S.unkOut i`), and
 which answers are unknown ones (`IsUnknown` of a value the dialer's `DecOut` returns for an output `o`,
-`S.ovRcv`, is `S.isUnk o`; of an unknown output, `true`) (persistent). -/
+`S.ovRcv`, is `S.isUnk o`; of an unknown output, `Unknown`'s or as the dialer's `DecOut` returns it,
+`S.unkRcv`, `true`) (persistent). -/
 def doCodecOk (cd : remote.Codec) : IProp GF :=
   iprop(wireOk S.toRSvc cd ∗
     (∀ (x : GoInterface) (i : I), {{ S.ivAt x i }} (App (Val #cd.IsRead') (Val #x))
@@ -77,8 +78,8 @@ def doCodecOk (cd : remote.Codec) : IProp GF :=
       {{ (v : GoInterface), RET #v; ⌜S.unkOut i v⌝ }}) ∗
     (∀ (v : GoInterface) (o : O), {{ S.ovRcv v o }} (App (Val #cd.IsUnknown') (Val #v))
       {{ RET #(S.isUnk o); True }}) ∗
-    (∀ (i : I) (v : GoInterface), ⌜S.unkOut i v⌝ -∗ {{ True }} (App (Val #cd.IsUnknown') (Val #v))
-      {{ RET #true; True }}))
+    (∀ (i : I) (v : GoInterface), {{ ⌜S.unkOut i v⌝ ∨ S.unkRcv i v }}
+      (App (Val #cd.IsUnknown') (Val #v)) {{ RET #true; True }}))
 
 instance doCodecOk_persistent (cd : remote.Codec) : Persistent (doCodecOk (hG := hG) S cd) := by
   unfold doCodecOk; infer_instance
@@ -100,11 +101,17 @@ theorem codecOk_doCodecOk (cd : remote.Codec) :
     ipureintro; rfl
   isplitr
   · iexact HIsUnkO
-  · iintro %i %v %Hv !> %Φ - HΦ
-    subst Hv
-    wp_apply HIsUnkU $$ %i []
-    iapply HΦ
-    ipureintro; trivial
+  · iintro %i %v !> %Φ Hv HΦ
+    icases Hv with (%Hv | #Hv)
+    · subst Hv
+      ihave #Hu : (RBase.svc (Gg := hG.goose_globalGS) R).unkRcv i (R.unk i) $$ []
+      · iapply (R.unkRcv_unk i)
+      wp_apply HIsUnkU $$ %i %(R.unk i) Hu
+      iapply HΦ
+      itrivial
+    · wp_apply HIsUnkU $$ %i %v Hv
+      iapply HΦ
+      itrivial
 
 end ops
 

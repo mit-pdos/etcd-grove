@@ -16,6 +16,11 @@ The spec is an instance of N7-kv's schema `Node.specWith NP` (`etcd-safe-n7kv`,
 `dist/kvremote/NodeWith.lean`), at `NP := kvNodePreL G` for each input predicate `G`: same binders `c addr eps epsL`, same pre
 `isPkgInit kvremote ∗ eps ↦* epsL ∗ NP c addr epsL`, same post. Proved in
 `Proof/.../dist/kvremote/Node.lean`.
+
+`Node.specT` (2026-12-06, kvscw-tw21, B1): the same over an extension `T` of the store's state
+(`kvNodePreT`/`kvNodePreLT`, the store's state `kvSysT Γ.kv T`), which every write's server step keeps
+(the law over `srvStep`, `NodeUpd.lean`): the cache workload's change list. `kvNodePre`/`kvNodePreL` are
+the instances at no extension, so `Node.spec`'s text and every `TopLevel` text are unchanged.
 -/
 module
 
@@ -42,16 +47,20 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-/-- **A client machine's share** (see the file header), at its number `c` (unused), its address
-`addr` and its endpoints `eps`; at the global ghost state only. -/
-def kvNodePre (G : InM → Prop) (_c : w64) (addr : GoString)
+/-- **A client machine's share, over an extension `T` of the store's state** (see the file header), at
+its number `c` (unused), its address `addr` and its endpoints `eps`; at the global ghost state only. -/
+def kvNodePreT (G : InM → Prop) (T : KVState → IProp GF) (_c : w64) (addr : GoString)
     (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView),
     ⌜Γ.auth = false ∧ plainEndpoints eps ∧
       errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ∧
       Nonempty (client.WEnv GF)⌝ ∗
     membersAt (Gg := Gg) eps Γ ∗
-    remoteAddr (Gg := Gg) (kvRG (GF := GF) G (kvSys (Gg := Gg) Γ.kv) kvEop) addr)
+    remoteAddr (Gg := Gg) (kvRG (GF := GF) G (kvSysT (Gg := Gg) Γ.kv T) kvEop) addr)
+
+/-- **A client machine's share** (see the file header): `kvNodePreT` with no extension. -/
+abbrev kvNodePre (G : InM → Prop) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
+  kvNodePreT G (fun _ => iprop(True)) c addr eps
 
 end share
 
@@ -63,10 +72,28 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 
-/-- **What a client machine needs** (see the file header): the level token, the thread bound and its
-share `kvNodePre`. -/
-def kvNodePreL (G : InM → Prop) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
-  iprop(levelTok 0 ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗ kvNodePre (Gg := hG.goose_globalGS) G c addr eps)
+/-- **What a client machine needs, over an extension `T`** (see the file header): the level token, the
+thread bound and its share `kvNodePreT`. -/
+def kvNodePreLT (G : InM → Prop) (T : KVState → IProp GF) (c : w64) (addr : GoString)
+    (eps : List GoString) : IProp GF :=
+  iprop(levelTok 0 ∗ ⌜threadBound GF ≤ 2 ^ 30⌝ ∗ kvNodePreT (Gg := hG.goose_globalGS) G T c addr eps)
+
+/-- **What a client machine needs** (see the file header): `kvNodePreLT` with no extension. -/
+abbrev kvNodePreL (G : InM → Prop) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
+  kvNodePreLT G (fun _ => iprop(True)) c addr eps
+
+/-- **`Node` over an extension `T`** of the store's state (the cache workload's change list): the same
+triple at `kvNodePreLT G T`, for an extension every write's server step keeps (`srvStep`, at a state
+with room for it). `Node.spec` is its instance at no extension (the law is trivial). -/
+abbrev Node.specT : Prop :=
+  ∀ (G : InM → Prop) (T : KVState → IProp GF),
+  (∀ (x : VIn G) (σ : KVState), T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) →
+  ∀ (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote ∗
+      eps ↦* epsL ∗ kvNodePreLT G T c addr epsL }}
+    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Node))
+      (Val #c)) (Val #addr)) (Val #eps))
+  {{ RET #(); True }}
 
 /-- See the file header. -/
 abbrev Node.spec : Prop :=

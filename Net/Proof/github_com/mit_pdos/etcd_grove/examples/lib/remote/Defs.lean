@@ -131,6 +131,16 @@ structure RSvc (GF : BundledGFunctors) (I O : Type) extends RWire GF I O where
   encUnk : GoInterface → List w8
   encUnk_len : ∀ v, (encUnk v).length < 2 ^ 63
   upd : I → (O → IProp GF) → IProp GF
+  /-- What the dialer's `DecOut` returns on an unknown answer's bytes (`encUnk v`, `unkAns i v`), as
+  the receiving side describes it (persistent; by default an answer that is not an output: the
+  value itself, for a store whose unknown output is a fixed Go value). A store whose unknown output
+  holds memory (kvremote's `Output{Err: true}`, whose decoding has fresh slices) sets it, as `ovRcv`
+  for the outputs. -/
+  unkRcv : I → GoInterface → IProp GF := fun i v => iprop(⌜unkAns i v⌝)
+  unkRcv_persistent : ∀ i v, Persistent (unkRcv i v) := by intros; infer_instance
+
+instance RSvc.unkRcv_pers {GF : BundledGFunctors} {I O : Type} (S : RSvc GF I O) (i : I)
+    (v : GoInterface) : Persistent (S.unkRcv i v) := S.unkRcv_persistent i v
 
 /-- **The far side's base store** (see the file header), over its wire (`toRWire`: which Go values
 describe its inputs and outputs, `ivAt x i`/`ovAt v o`/`ovRcv v o`, persistent and possibly reading
@@ -158,6 +168,15 @@ structure RBase (GF : BundledGFunctors) (St J I O : Type) extends RWire GF I O w
   state. A store whose answer is relational sets it (etcd's range sorted by a target other than the
   key, whose ties Go's `sort.Sort` orders in any way, `txn.srvRangeOk`). -/
   ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2
+  /-- What the dialer's `DecOut` returns on the unknown output's bytes (`encUnk (unk i)`), persistent:
+  by default that value itself; the unknown output `unk i` is one (`unkRcv_unk`). An owned store sets
+  it (kvremote: a boxed `Output` holding the unknown output's model, whose slices `DecOut` allocates). -/
+  unkRcv : I → GoInterface → IProp GF := fun i v => iprop(⌜v = unk i⌝)
+  unkRcv_persistent : ∀ i v, Persistent (unkRcv i v) := by intros; infer_instance
+  unkRcv_unk : ∀ i, ⊢ unkRcv i (unk i) := by intro _; exact Iris.BI.pure_intro rfl
+
+instance RBase.unkRcv_pers {GF : BundledGFunctors} {St J I O : Type} (R : RBase GF St J I O) (i : I)
+    (v : GoInterface) : Persistent (R.unkRcv i v) := R.unkRcv_persistent i v
 
 /-- **A store whose inputs and outputs are fixed Go values** (the `⌜x = iv i⌝` instance of `RBase`,
 `RVals.toR`): an input `i` is the Go value `iv i`, an output `o` the value `ov o`, an input's unknown
@@ -446,6 +465,8 @@ abbrev RBase.svc : RSvc GF I O where
   encUnk := R.encUnk
   encUnk_len := R.encUnk_len
   upd := slotUpd R
+  unkRcv := R.unkRcv
+  unkRcv_persistent := R.unkRcv_persistent
 
 /-- The connection `cn` has the slot `γ`, for the input `i` (persistent). -/
 def slotOf (cn : Nat) (γ : SlotNames) (i : I) : IProp GF :=
@@ -984,7 +1005,7 @@ gives `i`'s bytes; `EncOut` of a value describing an output `o` gives `o`'s. A d
 an encoding; when it accepts, it returns a value describing the model value encoded (`DecOut`: as the
 receiving side describes it, `S.ovRcv`). An answer that
 is not an output (`S.unkAns i v`) is a fixed value: its bytes are `S.encUnk v`, and its decoding
-returns `v`. -/
+returns a value the receiving side describes as unknown (`S.unkRcv i`: by default `v` itself). -/
 def wireOk (cd : remote.Codec) : IProp GF :=
   iprop((∀ (x : GoInterface) (i : I), {{ S.ivAt x i }} (App (Val #cd.EncIn') (Val #x))
       {{ (b : GoSlice), RET #b; b ↦* S.encIn i }}) ∗
@@ -998,7 +1019,7 @@ def wireOk (cd : remote.Codec) : IProp GF :=
       {{ (b : GoSlice), RET #b; b ↦* S.encUnk v }}) ∗
     (∀ (i : I) (v : GoInterface) (b : GoSlice) (dq : DFrac), ⌜S.unkAns i v⌝ -∗
       {{ b ↦*{dq} S.encUnk v }} (App (Val #cd.DecOut') (Val #b))
-      {{ (x : GoInterface) (ok : Bool), RET (PairV #x #ok); ⌜ok = true → x = v⌝ }}))
+      {{ (x : GoInterface) (ok : Bool), RET (PairV #x #ok); ⌜ok = true⌝ -∗ S.unkRcv i x }}))
 
 instance wireOk_persistent (cd : remote.Codec) : Persistent (wireOk (hG := hG) S cd) := by
   unfold wireOk; infer_instance
@@ -1006,7 +1027,8 @@ instance wireOk_persistent (cd : remote.Codec) : Persistent (wireOk (hG := hG) S
 /-- `cd`'s functions compute the store `R`'s encodings and decodings (its service's wire triples,
 `wireOk`), which inputs are reads (`IsRead` of a value describing `i`), an input's unknown output
 (`Unknown`), and which answers are unknown ones (`IsUnknown`: `false` on a value the dialer's
-`DecOut` returns for an output, `true` on an unknown output) (persistent). -/
+`DecOut` returns for an output, `true` on one it returns for an unknown output, `R.unkRcv i`, which the
+unknown output `unk i` is, `unkRcv_unk`) (persistent). -/
 def codecOk (cd : remote.Codec) : IProp GF :=
   iprop(wireOk (RBase.svc (Gg := hG.goose_globalGS) R) cd ∗
     (∀ (x : GoInterface) (i : I), {{ R.ivAt x i }} (App (Val #cd.IsRead') (Val #x))
@@ -1015,7 +1037,8 @@ def codecOk (cd : remote.Codec) : IProp GF :=
       {{ RET #(R.unk i); True }}) ∗
     (∀ (v : GoInterface) (o : O), {{ R.ovRcv v o }} (App (Val #cd.IsUnknown') (Val #v))
       {{ RET #false; True }}) ∗
-    (∀ i : I, {{ True }} (App (Val #cd.IsUnknown') (Val #(R.unk i))) {{ RET #true; True }}))
+    (∀ (i : I) (v : GoInterface), {{ R.unkRcv i v }} (App (Val #cd.IsUnknown') (Val #v))
+      {{ RET #true; True }}))
 
 instance codecOk_persistent (cd : remote.Codec) : Persistent (codecOk (hG := hG) R cd) := by
   unfold codecOk; infer_instance
@@ -1096,7 +1119,8 @@ theorem codecOk_ofValues (R : RVals GF St J I O) (cd : remote.Codec) :
       wp_apply H4 $$ %(R.unk i) %b %dq %(Or.inr ⟨i, rfl⟩) [Hb] as %x %ok %Hx
       · iexact Hb
       iapply HΦ
-      ipureintro; exact Hx
+      iintro %h
+      ipureintro; exact Hx h
   isplitr
   · iintro %x %i !> %Φ %Hx HΦ
     subst Hx
@@ -1115,7 +1139,11 @@ theorem codecOk_ofValues (R : RVals GF St J I O) (cd : remote.Codec) :
     wp_apply H7 $$ %o []
     iapply HΦ
     ipureintro; trivial
-  · iexact H8
+  · iintro %i %v !> %Φ %Hv HΦ
+    subst Hv
+    wp_apply H8 $$ %i []
+    iapply HΦ
+    ipureintro; trivial
 
 /-- **The far side's operation** `op` over the system `sys` (its resource `tok sys`) for the
 service `S` at `a`: given a value `x` describing the input `i`, the update of `i` and the call's
