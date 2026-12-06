@@ -880,8 +880,8 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
       (globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ x : IProp GF)) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs x m ∗ ⌜rangeErrMsgOk m⌝) $$ []
   · iintro !> %x (#Hx | #Hx)
-    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1⟩
-    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1⟩
+    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1, Hdcn.2.2.1⟩
+    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1, Hdde.2.2.1⟩
   icases H with (#Hau | #Hrd | #Hk)
   · -- an auth package variable
     iunfold authErrVarIs at Hau
@@ -1346,7 +1346,7 @@ theorem errMsgUnlisted_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : 
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1355,7 +1355,7 @@ theorem errMsgUnlisted_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : 
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -1425,7 +1425,7 @@ theorem errMsgUnlisted_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1434,7 +1434,7 @@ theorem errMsgUnlisted_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -1735,7 +1735,7 @@ theorem notMarshal_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : appl
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1744,7 +1744,7 @@ theorem notMarshal_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : appl
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -1813,7 +1813,7 @@ theorem notMarshal_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1822,7 +1822,7 @@ theorem notMarshal_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -2178,7 +2178,7 @@ theorem passSrcIs_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : apply
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -2187,7 +2187,7 @@ theorem passSrcIs_of_appliedErrPut (E : apply.AEnv GF) (op : OpFull) (hm : apply
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -2256,7 +2256,7 @@ theorem passSrcIs_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   iunfold appliedErr at H
   icases H with ⟨%ar, %v, #Hv, %He, Hr⟩
   iunfold resultIs at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   have Hstep := Hs.1
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -2265,7 +2265,7 @@ theorem passSrcIs_of_appliedErrTxn (E : apply.AEnv GF) (tw : txn.TxnModelW)
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -2371,8 +2371,8 @@ theorem passedDesc (e : GoInterface) (hne : e ≠ GoInterface.nil) :
       (globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ x : IProp GF)) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs x m ∗ ⌜rangeErrMsgOk m⌝) $$ []
   · iintro !> %x (#Hx | #Hx)
-    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact Hdcn
-    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact Hdde
+    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1, Hdcn.2.2.1⟩
+    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1, Hdde.2.2.1⟩
   iunfold passSrcIs at Hs
   icases Hs with (%Hn | %Hx | #Hc | %Hm)
   · exact absurd Hn hne
@@ -2411,7 +2411,7 @@ theorem putErrDesc_of_grpcErrOut (o : OpFull) (Q : KVState → IProp GF) (e err 
   · iapply isPkgInit_access $$ Pv
   icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, -, -, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
   icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
   · subst Hee
     ihave ⟨%md, #Dd, %Hd⟩ := passedDesc _ hne $$ Hs %HnL Hcd Hcp
@@ -2471,8 +2471,8 @@ theorem txnRangeErr_facts (e kn : GoInterface) :
       (globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ x : IProp GF)) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs x m ∗ ⌜rangeErrMsgOk m⌝) $$ []
   · iintro !> %x (#Hx | #Hx)
-    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact Hdcn
-    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact Hdde
+    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1, Hdcn.2.2.1⟩
+    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1, Hdde.2.2.1⟩
   iunfold txn.txnRangeErr at Hk
   icases Hk with ⟨-, ⟨%ii, %inner, %Hii, #Hw⟩, -⟩
   subst Hii
@@ -2536,7 +2536,7 @@ theorem txnRoErrDesc_of_grpcErrOut (L : Prop) (e err : GoInterface) (hne : e ≠
   · iapply isPkgInit_access $$ Pv
   icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, #Hkf, #Hkc, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, #Hkf, #Hkc, #HM, -, -, #Hbr⟩
   ihave %HM0 : ⌜(M !! kf).isSome ∧ (M !! kc).isSome⌝ $$ []
   · iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk at HM
     icases HM with ⟨%h, -⟩
@@ -2636,7 +2636,7 @@ theorem txnErrDesc_of_grpcErrOut (t : TxnModel) (Q : KVState → IProp GF) (L : 
   · iapply isPkgInit_access $$ Pv
   icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, -, -, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
   icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
   · subst Hee
     ihave ⟨%md, #Dd, %Hd⟩ := passedDesc _ hne $$ Hs %(fun h => HnL (hL h)) Hcd Hcp

@@ -75,6 +75,8 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
     iframe #
     isplitl []
     · ipureintro; exact ⟨hp, hin⟩
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -97,7 +99,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
       iright; iright; iright
       isplitl []
       · ipureintro
-        exact ⟨hro, ⟨(linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩, KVOp.inWO_none _⟩
+        exact ⟨hro, ⟨(linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl
