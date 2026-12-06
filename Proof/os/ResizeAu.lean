@@ -157,6 +157,42 @@ theorem wp_osFtruncateStart_au (fd sz : w64) (dq : DFrac) (d : OsFd) (m : OsMeta
   iintro HQ
   iapply HΦ $$ %t %n %hn Hfd HQ
 
+/-- **`osAUnc` as an accessor** of one step: opened from `⊤` (the update's mask framed), its
+precondition `α` lent; the abort gives the update back, the commit its `Q`. -/
+theorem osAUnc_acc {A : Type} (α : IProp GF) (β Q : A → IProp GF) :
+    ⊢ osAUnc (L := L) α β Q -∗ (notCrashed (GF := GF) -∗
+      |={⊤, (⊤ : CoPset) \ osAuMask}=> notCrashed (GF := GF) ∗ α ∗
+        ((α ={(⊤ : CoPset) \ osAuMask, ⊤}=∗ osAUnc (L := L) α β Q) ∧
+         (∀ o, β o ={(⊤ : CoPset) \ osAuMask, ⊤}=∗ Q o))) := by
+  iintro Hau Hnc
+  ihave Hacc := osAUnc_unfold α β Q $$ Hau
+  unfold osAUncPre
+  iapply fupd_open_au
+  imod Hacc $$ Hnc with ⟨Hα, Hnc, Hcl⟩
+  imodintro
+  iframe Hnc Hα
+  isplit
+  · icases Hcl with ⟨Hab, -⟩
+    iintro Hα
+    iapply fupd_close_au
+    iapply Hab $$ Hα
+  · icases Hcl with ⟨-, Hco⟩
+    iintro %o Hβ
+    iapply fupd_close_au
+    iapply Hco $$ %o Hβ
+
+/-- The abort-only half of `osAUnc_acc`, for reading the state at the step (`wp_ext_postS`). -/
+theorem osAUnc_acc_peek {A : Type} (α : IProp GF) (β Q : A → IProp GF) :
+    ⊢ osAUnc (L := L) α β Q -∗ (notCrashed (GF := GF) -∗
+      |={⊤, (⊤ : CoPset) \ osAuMask}=> notCrashed (GF := GF) ∗ α ∗
+        (α ={(⊤ : CoPset) \ osAuMask, ⊤}=∗ osAUnc (L := L) α β Q)) := by
+  iintro Hau Hnc
+  imod osAUnc_acc α β Q $$ Hau Hnc with ⟨Hnc, Hα, Hcl⟩
+  imodintro
+  iframe Hnc Hα
+  icases Hcl with ⟨Hab, -⟩
+  iexact Hab
+
 /-- **`ftruncate`'s second step, split**: the update lends the token and commits with what the step
 leaves (`rsOutT`); an errno only when the file system can fail on an inode or the target is past
 `maxBytes` (wal-fsfix2: `NoIoErr` covers `FtruncateFinish`, `ftFinish_noErr`). -/
@@ -167,8 +203,6 @@ theorem wp_osFtruncateFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (xs 
       (∀ e : w64, Q e -∗ ⌜e ≠ 0 → ¬ FsNoErrIno ∨ maxBytes < tg⌝ -∗ Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) {{ Φ }} := by
   iintro #Hinv Hau HΦ
-  iapply wp_aunc_step "FtruncateFinish" _ _ _ _ Φ $$ Hau
-  iintro Ht
   by_cases hno : FsNoErrIno ∧ tg ≤ maxBytes
   · obtain ⟨⟨Sio, hi, h1, -, -⟩, htg⟩ := hno
     iapply wp_ext_postS "FtruncateFinish" (osTokV t) (by simp [val.isPanic])
@@ -177,33 +211,45 @@ theorem wp_osFtruncateFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (xs 
         c.target = tg)
       (rsTok_inflight true t p tg m xs n) (· = #(0 : w64))
       stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) $$ Ht
-    iintro Ht
-    iapply wp_osFtruncateFinishK m.cut.isNone t p tg m xs n Option.isNone_iff_eq_none.1 osN_sub_au
-      $$ Hinv Ht
-    iintro %e Hr %he
-    have he0 : e = 0 := go.intoVal_inj he
-    subst he0
-    iright
-    iexists 0
-    isplitl [Hr]
-    · unfold rsOutT; iexact Hr
-    iintro HQ
-    iapply HΦ $$ HQ
-    ipureintro; intro h; exact absurd rfl h
-  · iapply wp_osFtruncateFinishK m.cut.isNone t p tg m xs n Option.isNone_iff_eq_none.1 osN_sub_au
-      $$ Hinv Ht
-    iintro %e Hr
-    iright
-    iexists e
-    isplitl [Hr]
-    · unfold rsOutT; iexact Hr
-    iintro HQ
-    iapply HΦ $$ HQ
-    ipureintro; intro _
-    by_cases h : FsNoErrIno
-    · exact .inr (Nat.lt_of_not_le fun h' => hno ⟨h, h'⟩)
-    · exact .inl h
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) _ _ $$ [Hau]
+    · iapply osAUnc_acc_peek $$ Hau
+    iintro Hau
+    iapply wp_osFtruncateFinishK m.cut.isNone t p tg m xs n Option.isNone_iff_eq_none.1 osN_sub_au $$ Hinv
+    iintro Hnc
+    imod osAUnc_acc _ _ _ $$ Hau Hnc with ⟨Hnc, Hα, Hcl⟩
+    imodintro
+    iframe Hnc Hα
+    isplit
+    · icases Hcl with ⟨Hab, -⟩
+      iintro Hα; imod Hab $$ Hα with -; imodintro; itrivial
+    · icases Hcl with ⟨-, Hco⟩
+      iintro %e Hr
+      imod Hco $$ %e [Hr] with HQ
+      · unfold rsOutT; iexact Hr
+      imodintro
+      iintro %he
+      have he0 : e = 0 := go.intoVal_inj he
+      subst he0
+      iapply HΦ $$ HQ
+      ipureintro; intro h; exact absurd rfl h
+  · iapply wp_osFtruncateFinishK m.cut.isNone t p tg m xs n Option.isNone_iff_eq_none.1 osN_sub_au $$ Hinv
+    iintro Hnc
+    imod osAUnc_acc _ _ _ $$ Hau Hnc with ⟨Hnc, Hα, Hcl⟩
+    imodintro
+    iframe Hnc Hα
+    isplit
+    · icases Hcl with ⟨Hab, -⟩
+      iintro Hα; imod Hab $$ Hα with -; imodintro; itrivial
+    · icases Hcl with ⟨-, Hco⟩
+      iintro %e Hr
+      imod Hco $$ %e [Hr] with HQ
+      · unfold rsOutT; iexact Hr
+      imodintro
+      iapply HΦ $$ HQ
+      ipureintro; intro _
+      by_cases h : FsNoErrIno
+      · exact .inr (Nat.lt_of_not_le fun h' => hno ⟨h, h'⟩)
+      · exact .inl h
 
 /-- **`fallocate`'s first step (mode 0), split**: the caller's half of the `OsMeta`, the update's
 lent at the step; the update commits with the token of the growth to `max size (off + len)`. -/
@@ -240,8 +286,6 @@ theorem wp_osFallocFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (n : Na
       (∀ e : w64, Q e -∗ ⌜e ≠ 0 → ¬ FsNoErrIno ∨ maxBytes < tg⌝ -∗ Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FallocFinish" (Val (osTokV t))) {{ Φ }} := by
   iintro #Hinv Hau HΦ
-  iapply wp_aunc_step "FallocFinish" _ _ _ _ Φ $$ Hau
-  iintro Ht
   by_cases hno : FsNoErrIno ∧ tg ≤ maxBytes
   · obtain ⟨⟨Sio, hi, h1, -, -⟩, htg⟩ := hno
     iapply wp_ext_postS "FallocFinish" (osTokV t) (by simp [val.isPanic])
@@ -250,33 +294,45 @@ theorem wp_osFallocFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (n : Na
         c.target = tg)
       (rsTok_inflight false t p tg m [] n) (· = #(0 : w64))
       stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) $$ Ht
-    iintro Ht
-    iapply wp_osFallocFinishK m.cut.isNone t p tg m n hgrow Option.isNone_iff_eq_none.1 osN_sub_au
-      $$ Hinv Ht
-    iintro %e Hr %he
-    have he0 : e = 0 := go.intoVal_inj he
-    subst he0
-    iright
-    iexists 0
-    isplitl [Hr]
-    · unfold rsOutF; iexact Hr
-    iintro HQ
-    iapply HΦ $$ HQ
-    ipureintro; intro h; exact absurd rfl h
-  · iapply wp_osFallocFinishK m.cut.isNone t p tg m n hgrow Option.isNone_iff_eq_none.1 osN_sub_au
-      $$ Hinv Ht
-    iintro %e Hr
-    iright
-    iexists e
-    isplitl [Hr]
-    · unfold rsOutF; iexact Hr
-    iintro HQ
-    iapply HΦ $$ HQ
-    ipureintro; intro _
-    by_cases h : FsNoErrIno
-    · exact .inr (Nat.lt_of_not_le fun h' => hno ⟨h, h'⟩)
-    · exact .inl h
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) _ _ $$ [Hau]
+    · iapply osAUnc_acc_peek $$ Hau
+    iintro Hau
+    iapply wp_osFallocFinishK m.cut.isNone t p tg m n hgrow Option.isNone_iff_eq_none.1 osN_sub_au $$ Hinv
+    iintro Hnc
+    imod osAUnc_acc _ _ _ $$ Hau Hnc with ⟨Hnc, Hα, Hcl⟩
+    imodintro
+    iframe Hnc Hα
+    isplit
+    · icases Hcl with ⟨Hab, -⟩
+      iintro Hα; imod Hab $$ Hα with -; imodintro; itrivial
+    · icases Hcl with ⟨-, Hco⟩
+      iintro %e Hr
+      imod Hco $$ %e [Hr] with HQ
+      · unfold rsOutF; iexact Hr
+      imodintro
+      iintro %he
+      have he0 : e = 0 := go.intoVal_inj he
+      subst he0
+      iapply HΦ $$ HQ
+      ipureintro; intro h; exact absurd rfl h
+  · iapply wp_osFallocFinishK m.cut.isNone t p tg m n hgrow Option.isNone_iff_eq_none.1 osN_sub_au $$ Hinv
+    iintro Hnc
+    imod osAUnc_acc _ _ _ $$ Hau Hnc with ⟨Hnc, Hα, Hcl⟩
+    imodintro
+    iframe Hnc Hα
+    isplit
+    · icases Hcl with ⟨Hab, -⟩
+      iintro Hα; imod Hab $$ Hα with -; imodintro; itrivial
+    · icases Hcl with ⟨-, Hco⟩
+      iintro %e Hr
+      imod Hco $$ %e [Hr] with HQ
+      · unfold rsOutF; iexact Hr
+      imodintro
+      iapply HΦ $$ HQ
+      ipureintro; intro _
+      by_cases h : FsNoErrIno
+      · exact .inr (Nat.lt_of_not_le fun h' => hno ⟨h, h'⟩)
+      · exact .inl h
 
 end au
 

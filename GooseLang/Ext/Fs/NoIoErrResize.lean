@@ -123,7 +123,8 @@ theorem wp_osFallocFinishW (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (n : Nat)
         c.target = tg)
       (rsTok_inflight false t p tg m [] n) (· = #(0 : w64))
       stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) $$ Ht
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) _ _ $$ [Ht]
+    · iapply acc_self $$ Ht
     iintro Ht
     iapply wp_osFallocFinish t p tg m n hgrow hE $$ Hinv Ht
     iintro %e Hr %he

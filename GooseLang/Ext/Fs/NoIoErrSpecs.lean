@@ -235,7 +235,8 @@ theorem wp_osPWriteFinishKNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ s
     (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
     (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
     stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
-      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ Ht
+      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) _ _ $$ [Ht]
+  · iapply acc_self $$ Ht
   iintro Ht
   iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv
   iapply acc_trivial $$ Ht
@@ -278,7 +279,8 @@ theorem wp_osPWriteFinishW (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m :
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
       (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
       stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hoff
-        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ Ht
+        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) _ _ $$ [Ht]
+    · iapply acc_self $$ Ht
     iintro Ht
     iapply wp_osPWriteFinish t p off data m xs n hE _ $$ Hinv Ht
     iintro %k %e %zs %h %hpc Hm Hbs Hc %he

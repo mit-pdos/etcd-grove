@@ -469,7 +469,7 @@ theorem wp_osPWriteFinish_g (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n 
     iintro Ht
     imod Hclose $$ %(⟨m, bs, fa, fb, .write t off data n⟩ : CSt) %Hok' [Ht Hb2] with -
     · dsimp only [invResS, metaRes]; isplitl [Ht]
-      · unfold pwTok; iexact Ht
+      · iexact Ht
       · iexact Hb2
     imodintro; itrivial
   iintro %k %e %zs %hke %hzt %- Hm Hrg Hc

@@ -165,7 +165,8 @@ theorem wp_pwFinish_postNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st 
     (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
     hT (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
     stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st'
-      g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ HT
+      g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) _ _ $$ [HT]
+  · iapply acc_self $$ HT
   iintro HT
   iapply wp_wand $$ [HT H]
   · iapply H $$ HT

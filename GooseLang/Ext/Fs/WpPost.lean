@@ -80,23 +80,37 @@ theorem wp_ext_post {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasExt X
   iapply Hwp
   ipureintro; exact hr
 
-/-- **`wp_ext_post` with a fact of the state** from a resource `P` the caller holds at the call
+/-- The accessor that opens nothing: a resource the caller holds (`wp_ext_postS`). -/
+theorem acc_self (P : IProp GF) :
+    ⊢ P -∗ (notCrashed (GF := GF) -∗ |={E, E}=> notCrashed (GF := GF) ∗ P ∗ (P ={E, E}=∗ P)) := by
+  iintro HP Hnc
+  imodintro
+  iframe Hnc HP
+  iintro HP
+  imodintro
+  iexact HP
+
+/-- **`wp_ext_post` with a fact of the state** from a resource `P` an accessor opens at the call
 (`hP`: `P` and the extension's interpretation of its state `σ` give `R σ`); the step from such a
 state ends in a value with `Ψ`, or goes to `e0`, whose weakest precondition holds (`He0`: the file
-extension's stall, `e0 = stallLoop`, `World.lean`'s `wp_stallLoop`). `P` goes to the proof of the
-operation's spec, after the fact is read off the state the step starts from (the operation being one
-step, the state is the step's). -/
+extension's stall, `e0 = stallLoop`, `World.lean`'s `wp_stallLoop`). The accessor (given
+`notCrashed`, which it gives back; mask `E` to `Ei`) is opened, the fact read off the state the step
+starts from (the operation being one step, the state is the step's), and closed with `P` unchanged,
+giving `Q`, which goes to the proof of the operation's spec. A `P` the caller holds is the accessor
+that opens nothing (`acc_self`, `Ei = E`, `Q = P`); a `P` in an invariant or an atomic update is
+read without committing it. -/
 theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
     (o : String) (v : val) (hv : v.isPanic = false) (P : IProp GF) (R : X.LocalState → Prop)
     (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (Ψ : val → Prop) (e0 : Expr)
     (hΨ : ∀ {tf : GoTypeFns} h σ g e' h' σ' g', R σ →
       ExtSemantics.step (E := X) tf o v h σ g e' h' σ' g' →
       (∃ r, e' = Val r ∧ Ψ r) ∨ e' = e0)
-    (Φ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) :
-    ⊢ P -∗ (P -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
+    (Φ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) (Ei : CoPset) (Q : IProp GF) :
+    ⊢ (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ P ∗ (P ={Ei, E}=∗ Q)) -∗
+      (Q -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
       WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
   have h' : ToVal.toVal (Val := val) (ExternalOp X.name o (Val v)) = none := rfl
-  iintro HP Hwp
+  iintro Hacc Hwp
   iapply wp_unfold.2
   unfold wp.pre
   rw [h']
@@ -107,8 +121,10 @@ theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : Has
   icases (goose_stateInterp_eq σ ns (obs ++ obs') nt).1 $$ Hσ with
     ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
   icases HasExt.localCtx_acc (X := X) _ $$ Hext with ⟨Hl, Hlclose⟩
+  imod Hacc $$ Hnc with ⟨Hnc, HP, Hclose⟩
   icases persistent_entails_right (hP (hX.mem.get σ.1.world)) $$ [HP Hl] with ⟨%hR, HP, Hl⟩
   · iframe
+  imod Hclose $$ HP with HP
   ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
     [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
   · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2
