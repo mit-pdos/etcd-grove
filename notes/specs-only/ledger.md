@@ -19381,6 +19381,100 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+
+## 2026-12-05 — Txn requests frozen at birth: the client's comparisons, operations and builder hold protobuf's frozen messages (#81, S6's producer side; worker-b57933be; design approved: coordinator-E #81 7444389945, grpc lead 7444396214; texts approved: coordinator-E #81 7444829383)
+
+- **Defect.** The client's Txn request vocabulary (`cmpAt` → `compareAt`; `txnObjAt`'s `comparesAt`/`reqOpsAt`;
+  `Op.toRequestOp`'s `reqOpAt`, `Op.toTxnRequest`'s `txnReqFieldsAt`; `kVClient.Txn`'s/`retryKVClient.Txn`'s pre
+  `txnReqAt req t`) holds plain read-only cells without protobuf's runtime invariant (`pbMsg`) and with every nested
+  level's unknown fields free. So (F10 sweep, `notes/axiom-review/f10-sweep.md`) the registered `TxnRequest` model's
+  `recv` is false of what `send` holds (an unknown record of a declared field number overrides it), and the size bound
+  is false (`TestTxnSizeAmplifiedByUnknownFields`: `proto.Size` ≈ 2^48 under `txnSizeOk`, a `makeslice` panic in grpc's
+  codec), both Go-side; and the switch to the instance-backed `pbTxnRequestU` (S6) has no producer: a frozen message
+  cannot be built from plain cells (`TxnReqCodec.lean`'s header).
+- **Evidence (Go, fork pin `d60ae0595`).** Every `*pb.Compare` that reaches a request is fresh: the constructors
+  (`compare.go:97-117`) build literals, `Compare`/`WithRange`/`WithPrefix` (`:73-93`, `:154-167`) write a
+  `cloneCompare` (`proto.Clone`, `:189-194`), `OpTxn` (`op.go:330-336`) and `toTxnRequest` (`op.go:201-216`) clone
+  again; every `RequestOp` is a fresh literal (`toRequestOp`, `op.go:218-233`), and `txn.Commit` (`txn.go:142`) a fresh
+  outer `TxnRequest`. No code writes an `Op`'s or `Cmp`'s message after it is built (`namespace/kv.go:199-209` writes
+  its own clones); reuse is sequential only (#81 7444371619). So each element can be frozen when built, with no
+  unknown fields, and is never written again.
+- **Check (a), done before the edit** (both leads' condition): `proto.ClonePb.spec` (proved, `ClonePb.lean`) with
+  `PbCodecOk pbCmpC` (proved from the generated methods, `PbCompareCodecOk.lean`, linked in
+  `PbCompareCodecOkLinked.lean`) takes `cmpRoC l c` with `c.uf = []` to `cmpOwnC l' c` (`pbCmpM.marshals` is `True`, so
+  the clone's content is `c`; `cmpDecC_own`), mechanically checked (a scratch lemma, 0 errors). So `cloneCompare` is
+  proved over it and the `Compare` case of the `proto.Clone` axiom loses its last user (its text stays: removing the
+  case is a separate trust-base shrink). No fallback, no trust growth. Instantiation: `PbCodecOk pbCmpC` is at
+  `HasLC.hasLC`; `cloneCompare`'s and its callers' links move to the Link's `hasLC` section (every instantiation in
+  the repository is `hasLC`).
+- **Spec.** Seven texts and two definition bodies change, all in `client/v3` but `kVClient.Txn` (package
+  `etcdserverpb`, whose only user is `retryKVClient.Txn`'s proof). New definitions (defs, no trust):
+  - `InvCmp.lean` (with `cmpTargetOfCode`, `cmpOpOfCode`, `cmpTUNum`, `cmpTUVal`, `cmpToM`, `cmpTUFits`, `cmpOkM`
+    moved down from `TxnReqCodec.lean`, names and texts unchanged):
+    `def compareFrozenAt (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpRoC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`;
+    `def compareOwnFresh (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpOwnC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`.
+  - `TxnFrozen.lean` (a new defs module over `TxnReqCodec.lean`; placed there, not in `InvKVConn.lean` as first
+    written, so that the protobuf maps stay where they are):
+    `def cmpsFrozenAt (ps : List Loc) (ms : List CmpModel) : IProp GF := iprop(∃ cs : List CmpC, ([∗list] q;x ∈ ps;cs, cmpRoC q x) ∗ ⌜cs.map cmpToM = ms ∧ ∀ x ∈ cs, cmpOkM x ∧ x.uf = []⌝)`;
+    `def reqOpFrozenAt (p : Loc) (op : TxnOp) : IProp GF := iprop(∃ r : ReqOpC, reqOpRoC p r ∗ ⌜reqOpToM r = op ∧ reqOpOkM r ∧ ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
+    `def reqOpsFrozenAt (ps : List Loc) (ops : List TxnOp) : IProp GF := iprop(∃ rs : List ReqOpC, reqOpsRoC ps rs ∗ ⌜reqOpsToM rs = ops ∧ reqOpsOkM rs ∧ ∀ r ∈ rs, ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
+    `def txnReqFrozenFieldsAt (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF := iprop(∃ c : TxnReqC, txnReqRoC r c ∗ ⌜txnReqToM c = ⟨cs, ts, es⟩ ∧ txnReqOkM c ∧ txnReqUfNil c⌝)`.
+    (`reqOpToM`, `reqOpsToM`, `txnReqToM`, `reqOpOkM`, `reqOpsOkM`, `txnReqOkM`, `txnReqUfNil` stay in
+    `TxnReqCodec.lean`, which `TxnFrozen.lean` imports: no move needed.)
+  - `txnReqFrozenAt` (`TxnIface.lean`, on `txn-sb/2026-12-05`) moves down beside them, unchanged.
+  - Laws (defs tier, no trust): `InvCmpFrozen.lean` (a clone freezes, `compareOwnFresh_freeze`; a `Compare` literal or
+    struct is `compareFrozenAt`) and `TxnFrozenLaws.lean` (nil/snoc of the arrays; each `RequestOp` member literal,
+    a `TxnRequest` literal and `txn.Commit`'s value frozen), from protobuf's intro and freeze laws.
+
+  Changed (before → after):
+  1. `cmpAt` (`InvCmp.lean`, body): `iprop(⌜c.c' ≠ null⌝ ∗ compareAt c.c' m)` →
+     `iprop(⌜c.c' ≠ null⌝ ∗ compareFrozenAt c.c' m)`. `cmpsAt`'s text unchanged (its three unfolds outside
+     `client/v3`, `authwork/WorkCalls.lean:899,913`, `txnwork/cmpsFor.lean:119`, `etcd3/Compact.lean:140`, use only
+     its outer form, `cmpAt` abstract).
+  2. `txnObjAt` (`InvTxnBuilder.lean`, body): `comparesAt cps b.model.cmps` → `cmpsFrozenAt cps b.model.cmps`;
+     `reqOpsAt sps (b.model.thenOps.map opWire)` → `reqOpsFrozenAt sps (b.model.thenOps.map opWire)`; the same for
+     `fps`/`elseOps`. The rest unchanged.
+  3. `Cmp.Clone.spec` (post): `⌜c'.c' ≠ null⌝ ∗ compareOwn c'.c' m` → `⌜c'.c' ≠ null⌝ ∗ compareOwnFresh c'.c' m`.
+  4. `cloneCompare.spec`: pre `compareAt p m ∗ ⌜p ≠ null⌝` → `compareFrozenAt p m`; post
+     `⌜p' ≠ null⌝ ∗ compareOwn p' m` → `⌜p' ≠ null⌝ ∗ compareOwnFresh p' m`. Proof: over `proto.ClonePb.spec` and
+     `PbCodecOk pbCmpC` (callees), no longer `proto.Clone.spec`.
+  5. `Op.toRequestOp.spec` (post): `reqOpAt p (OpT.wire t)` → `reqOpFrozenAt p (OpT.wire t)`.
+  6. `Op.toTxnRequest.spec` (post): `⌜r ≠ null⌝ ∗ txnReqFieldsAt r cs (OpT.wireL ts) (OpT.wireL es)` →
+     `⌜r ≠ null⌝ ∗ txnReqFrozenFieldsAt r cs (OpT.wireL ts) (OpT.wireL es)`.
+  7. `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/`) and `retryKVClient.Txn.spec` (pre):
+     `inp ↦ req ∗ txnReqAt req t` → `inp ↦ req ∗ txnReqFrozenAt req t`; the pure premises unchanged.
+
+  Unchanged: `compareAt`, `compareOwn` (the `proto.Clone` axiom's text names them), `comparesAt`, `reqOpAt`,
+  `reqOpsAt`, `txnReqFieldsAt`, `txnReqAt` (the old registered model's vocabulary, until S6 retires it), and the texts
+  of every other spec (`Compare`, the constructors, `Cmp.WithRange`/`WithPrefix`, `OpTxn`, `txn.If`/`Then`/`Else`/
+  `Commit`, ...), whose meaning moves through `cmpAt`/`txnObjAt`. `FromCompare` has no spec (not proved): nothing to
+  restate; a future spec takes a frozen source (`compareFrozenAt`), as its only caller's message is
+  `compare.go`'s own. SpecPlan: none (its client specs are over opaque predicates).
+- **Direction.** Posts 3–6 and the producers' meaning through `cmpAt`/`txnObjAt` claim more (proved specs, re-proved).
+  The pre 7 asks more (`txnReqFrozenAt` ⊢ `txnReqAt`, `txnReqFrozenAt_txnReqAt`, `txn-sb/2026-12-05`), so the two
+  Txn triples claim less; their one caller, `txn.Commit`, gets it from `txnObjAt` (2). Outside `client/v3`, no module
+  unfolds `cmpAt`, `txnObjAt` or the changed specs' posts (`etc/importers.py --uses`, every hit read).
+- **Axioms reached** (an axiom whose statement, or the spec it states, names a changed definition or `isEtcdTxnKV`/`txnBuilderSpec`/`isEtcdMutexClient`, the vocabulary one level up):
+  `etcd_dist.authd.Txn_CommitOn_dist.wp_proof` (`TxnCommitOnDist.lean`), the only one; `txnObjAt` in its precondition only (consumed, not given
+  back): its pre is stronger, it claims less. The transitive reach (through definitions' bodies) is taken by
+  `etc/tcb-report.py`'s `nomention cmpAt`/`nomention txnObjAt` criterion at the branch's own build, posted with the
+  land request (`reach4.py` is not on this host; a textual closure over-matches, as the 2026-12-05 correction entry
+  records).
+- **Decision.** OK (coordinator-E, #81 7444829383): texts 1–7 and the moves, applied on `freeze-birth/2026-12-05`.
+- **Found while applying (2026-12-05): leasing's `cmpSetAt`.** `leasing/InvLeaseEval.lean`'s `cmpSetAt_cmpAt` derived
+  `cmpAt` from `cmpSetAt`'s plain cells (the uses check had counted `client/v3/leasing` as inside `client/v3`, so
+  it was not read): no longer possible with text 1. Change (definition body, defs; no trust): `cmpSetAt c m`'s
+  existential gains a last conjunct `∗ compareFrozenAt c.c' m` (the plain cells and the operand facts unchanged, so
+  `evalCmp`/`leaseCache.evalCmp`'s field reads are as before; their patterns gain one `-`). Direction: the four
+  leasing specs whose pre takes it (`leasing.evalCmp`, `leaseCache.evalCmp`, `txnLeasing.If`, `leasingKV.Do`) ask
+  more and claim less; no module outside `client/v3/leasing` names `cmpSetAt`/`cmpsSetAt` (the leasing builder's
+  own `cmpsOwn` carries it from `If`'s pre). Reported to coordinator-E with the land request.
+- **Reach, measured (2026-12-05, the branch's full build):** `etc/tcb-report.py` over all 10198 roots with
+  `nomention` of `cmpAt`, `txnObjAt`, `cmpSetAt`, `cmpsSetAt` and the seven new names: one axiom,
+  `etcd_dist.authd.Txn_CommitOn_dist.wp_proof`, through `txnObjAt` (and `cmpsFrozenAt`/`reqOpsFrozenAt`, its body),
+  as predicted; nothing else. **Trust base shrinks:** `proto.Clone.wp_proof` is no longer reached by any result
+  (`cloneCompare` was its last user), removed from `etc/tcb-baseline.txt` and ten collections' baselines
+  (`--check --update`, one line each); the axiom's text stays in its file, unused (deleting it is the follow-up).
 ## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
 
 - **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the

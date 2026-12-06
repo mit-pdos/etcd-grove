@@ -22,12 +22,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `cloneCompare(c)` of a comparison holding `m`: a fresh clone (`proto.Clone`), owned. -/
+/-- `cloneCompare(c)` of a frozen comparison holding `m`: a fresh clone (`proto.Clone`), owned, with no unknown
+fields (`proto.ClonePb.spec` at `pbCmpC`; until 2026-12-05 over `proto.Clone`'s `Compare` case). -/
 abbrev cloneCompare.spec : Prop :=
   ∀ (p : Loc) (m : CmpModel),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ compareAt p m ∗ ⌜p ≠ null⌝ }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ compareFrozenAt p m }}
     (App (Val (@! go_etcd_io.etcd.client.v3.cloneCompare)) (Val #p))
-  {{ (p' : Loc), RET #p'; ⌜p' ≠ null⌝ ∗ compareOwn p' m }}
+  {{ (p' : Loc), RET #p'; ⌜p' ≠ null⌝ ∗ compareOwnFresh p' m }}
 
 end spec
 
