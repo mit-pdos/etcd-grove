@@ -324,6 +324,25 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 variable [eg : EtcdapiGS]
 
 theorem srvN_sub_top : (↑srvN : CoPset) ⊆ ⊤ := by solve_ndisj
+
+/-- **Opening a generation's invariant for its live server** (`inv_nc_acc`), the invariant's half of
+the claim on `snap` (`snapLive`) kept inside: what the laws open it for. -/
+theorem srvInv_nc_acc {E : CoPset} (g : Nat) (sn : SrvNames) (hE : ↑srvN ⊆ E) :
+    inv srvN iprop((srvLive (GF := GF) g sn ∗ snapLive sn.dir) ∨ crashed ∗ srvDead sn) ⊢
+      |NC={E, E \ ↑srvN}=> ▷ srvLive g sn ∗ (▷ srvLive g sn ={E \ ↑srvN, E}=∗ True) := by
+  unfold ncfupd
+  iintro #Hinv Hnc
+  ihave Hacc := inv_nc_acc (P := iprop(srvLive g sn ∗ snapLive sn.dir)) (Q := srvDead sn) hE $$ Hinv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  icases Hl with ⟨Hl, Hs⟩
+  imodintro
+  iframe Hnc Hl
+  iintro Hl
+  iapply Hclose
+  inext
+  isplitl [Hl]
+  · iexact Hl
+  · iexact Hs
 theorem logN_sub_srv : (↑logN : CoPset) ⊆ ⊤ \ ↑srvN := by
   unfold logN srvN; solve_ndisj
 theorem clkN_sub_srv_log : (↑clkN : CoPset) ⊆ (⊤ \ ↑srvN) \ ↑logN := by
@@ -365,7 +384,7 @@ theorem srvRaise_law_holds : srvRaise.law (GF := GF) := by
   intro g sn c q es ν hν
   unfold srvCtx srvInv
   iintro ⟨#Hsrv, #Hlog, Hcell, #Hlb, #Hsyn⟩ Hnc
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
@@ -425,7 +444,7 @@ theorem srvVals_law_holds : srvVals.law (GF := GF) := by
   intro g sn c q es
   unfold srvCtx srvInv
   iintro ⟨#Hsrv, #Hlog, Hcell, #Hlb⟩ Hnc
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
@@ -489,7 +508,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
   iauintro
   unfold atomic_acc
   rw [hns]
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_db $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_db $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
@@ -664,7 +683,7 @@ theorem srvRead_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : T
   iauintro
   unfold atomic_acc
   rw [hns]
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_db $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_db $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
@@ -809,7 +828,7 @@ theorem srvReset_holds (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok
         ∃ (es0 : List Ev) (τ : Clk), evDur (es0 ++ [Ev.read tok τ]) ∗ clkLb τ ∗ ⌜D = stEnd es0⌝ := by
   unfold srvCtx srvInv
   iintro ⟨#Hsrv, #Hlog, #Hclk, Hcell, Htx, Hlp, #Hcall⟩ Hnc
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
@@ -1014,7 +1033,7 @@ theorem srvOpenAU_law_holds : srvOpenAU.law (GF := GF) := by
   iintro !> Hcell
   unfold Fs.osAUncPre
   iintro Hnc
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_open $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_open $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
   imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
@@ -1456,7 +1475,7 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
   imod inv_acc srvN_sub_top $$ Hsrv with ⟨Hi, Hclose⟩
   imod lc_fupd_elim_later $$ Hlc Hi with Hi
   iunfold srvInv at Hi
-  icases Hi with (Hl | ⟨-, Hd⟩)
+  icases Hi with (⟨Hl, Hsl⟩ | ⟨-, Hd⟩)
   rotate_left
   · iexfalso; iunfold srvDead at Hdead Hd; iapply token_exclusive $$ Hdead Hd
   imod Hclose $$ [Hdead] with -
@@ -1467,6 +1486,20 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
   -- the phase's crash, then the log's
   imod srvPhase_crash Q L L' hQ V' R sn.dir evs δ c hδ $$ Hsh Hp Hr with ⟨%j', %Dx, %hj, Hnew, Hr⟩
   imod logCtx_crash ⊤ CoPset.subseteq_top g evs δ j' hj.1 hj.2.1 $$ Hlog Hg with Hg
+  -- the name `snap` across the crash, read through the invariant's half of its claim
+  iunfold snapLive at Hsl
+  icases Hsl with ⟨%hs0, Hsc, %hok⟩
+  ihave Hlbs := Fs.osCommitLb_zero (L := L)
+  imod Hlbs with #Hlbs
+  ihave Hcls : Fs.osClaims L [((sn.dir, Fs.NameSet.only [snapName], hs0), DFrac.own (1 : Qp).half)] $$ [Hsc]
+  · unfold Fs.osClaims; iapply BigSepL.bigSepL_singleton.2; iexact Hsc
+  imod Fs.crashRest_region' Q L L' Dx false V' R _ 0 ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlbs
+    with ⟨%hreg, Hr, -⟩
+  have hsnap : ∀ J, V'.now.entry sn.dir snapName ≠ some (.dir J) := by
+    obtain ⟨K, -, -, hent⟩ := hreg
+    simp only [List.map_cons, List.map_nil, List.mem_singleton, forall_eq] at hent
+    rw [hent snapName (by simp [Fs.NameSet.Mem])]
+    exact hok.2 K
   -- the new tree
   imod Fs.crashRest_treeWf' Q L L' Dx false V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%htwf, Hr⟩
   imod Fs.crashRest_treeS' Q L L' Dx V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%hV2, Hosh, Hr⟩
@@ -1489,6 +1522,17 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     (Fs.namesOf V' sn.dir (.only [dbName]))
   rw [Qp.half_add_half] at hfr
   icases hfr.1 $$ Hdb with ⟨Hdb1, Hdb2⟩
+  have hfs := Fs.osNames_frac (L := L') sn.dir (.only [snapName]) (1 : Qp).half (1 : Qp).half
+    (Fs.namesOf V' sn.dir (.only [snapName]))
+  rw [Qp.half_add_half] at hfs
+  icases hfs.1 $$ Hsn with ⟨Hsn1, Hsn2⟩
+  ihave Hsl' : snapLive (hG := ⟨G, L'⟩) sn.dir $$ [Hsn1]
+  · unfold snapLive
+    iexists Fs.namesOf V' sn.dir (.only [snapName])
+    iframe Hsn1
+    ipureintro
+    exact ⟨fun J => by rw [srv_namesOf_cur]; exact hsnap J,
+      fun K J => by rw [srv_namesOf_nil_valAfter V' hV2]; exact hsnap J⟩
   icases Fs.osCallPerms_root (L := L') R dir sn.dir hR hroot $$ Hperms with ⟨Hcp, -⟩
   ihave Hlb0 := Fs.osCommitLb_zero (L := L')
   imod Hlb0 with #Hlb0
@@ -1497,10 +1541,13 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     (SrvCell.boot (durPre evs j') (Fs.namesOf V' sn.dir (.only [dbName])))) with ⟨%γc, Hcell⟩
   icases (ghostVar_split_half γc 1 _).1 $$ Hcell with ⟨Hc1, Hc2⟩
   imod (token_alloc (GF := GF)) with ⟨%γd, Hd⟩
-  imod inv_alloc srvN ⊤ (srvInv (hG := ⟨G, L'⟩) (g + 1) ⟨γc, γd, sn.dir⟩) $$ [Hg Hc1 Hdb1 Hnew] with #Hinv
+  imod inv_alloc srvN ⊤ (srvInv (hG := ⟨G, L'⟩) (g + 1) ⟨γc, γd, sn.dir⟩) $$ [Hg Hc1 Hdb1 Hnew Hsl'] with #Hinv
   · inext
     unfold srvInv
     ileft
+    isplitr [Hsl']
+    rotate_left
+    · iexact Hsl'
     unfold srvLive
     iexists durPre evs j', j', SrvCell.boot (durPre evs j') (Fs.namesOf V' sn.dir (.only [dbName]))
     iframe Hg
@@ -1528,13 +1575,15 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
   · ipureintro; rfl
   isplitr
   · unfold srvCtx; iexact Hinv
-  isplitl [Hc2 Hdb2 Hsn Htm Hcp]
+  isplitl [Hc2 Hdb2 Hsn2 Htm Hcp]
   · unfold srvBoot
     iexists durPre evs j', Fs.namesOf V' sn.dir (.only [dbName]), R, dq, (1 : Qp),
       Fs.namesOf V' sn.dir (.only [snapName]), Fs.namesOf V' sn.dir (.only [tmpName])
     isplitl [Hc2]
     · unfold srvCell; iexact Hc2
-    iframe Hosi' Hsh' Hcp Hsn Htm
+    have hsc : ∀ J, (Fs.namesOf V' sn.dir (.only [snapName])).cur !! snapName ≠ some (.dir J) := by
+      intro J; rw [srv_namesOf_cur]; exact hsnap J
+    iframe Hosi' Hsh' Hcp Hsn2 Htm %hsc
     isplitr
     · iapply osPathS_root L' R dir dq sn.dir hR hroot
     unfold dbClaim; iexact Hdb2

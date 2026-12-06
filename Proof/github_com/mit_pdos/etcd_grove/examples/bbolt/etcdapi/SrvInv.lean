@@ -9,7 +9,7 @@ left as `abbrev <law>.law : Prop` statements (listed in the note's "W3a as built
 
 ## The invariant
 
-`srvCtx g sn` (`inv srvN (srvLive g sn ∨ crashed ∗ srvDead sn)`, one per generation, opened by the
+`srvCtx g sn` (`inv srvN ((srvLive g sn ∗ snapLive sn.dir) ∨ crashed ∗ srvDead sn)`, one per generation, opened by the
 generation's threads with `inv_nc_acc`, by the crash update with `crashed` and its token
 `srvDead sn`) ties the server's phase to the event log of `logInv` (`Ghost.lean`): `srvLive` holds
 half of `ghostVar eg.gen (g, evs, δ)` (the log `evs` of generation `g`, `δ` commits durable; the
@@ -325,23 +325,39 @@ def srvLive (g : Nat) (sn : SrvNames) : IProp GF :=
     ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ∗
     srvCell sn (1 : Qp).half c ∗ srvPhase sn.dir evs δ c)
 
-/-- **Generation `g`'s server invariant**: live, or crashed (with the crash update's token). -/
+/-- **What the name `snap` of the directory `j` may hold**, as the claim's history `hs` knows it: no
+directory, now (`hs.cur`) or after any crash (`hs.valAfter j K`): the server only creates and removes
+files there (`server.snapshot`), and Go's `os.Remove` on a directory has no spec. -/
+def snapNameOk (j : Fs.Ino) (hs : Fs.NamesH) : Prop :=
+  (∀ J, hs.cur !! snapName ≠ some (.dir J)) ∧
+    ∀ (K : Nat → Prop) (J : Fs.Ino), hs.valAfter j K snapName ≠ some (.dir J)
+
+/-- **The invariant's half of the claim on `snap`** (the other half is `srvBoot`'s, then `s.snapMu`'s:
+`snapRes`), with what it may hold (`snapNameOk`): what the crash law reads `snap`'s entry from, as it
+reads `db`'s from the phase's `dbClaim` (#88 7460114673). -/
+def snapLive (j : Fs.Ino) : IProp GF :=
+  iprop(∃ hs : Fs.NamesH, Fs.osNames j (.only [snapName]) (DFrac.own (1 : Qp).half) hs ∗ ⌜snapNameOk j hs⌝)
+
+/-- **Generation `g`'s server invariant**: live (with the invariant's half of the claim on `snap`), or
+crashed (with the crash update's token). -/
 def srvInv (g : Nat) (sn : SrvNames) : IProp GF :=
-  iprop(srvLive g sn ∨ (crashed ∗ srvDead sn))
+  iprop((srvLive g sn ∗ snapLive sn.dir) ∨ (crashed ∗ srvDead sn))
 
 /-- Generation `g`'s server invariant (persistent). -/
 def srvCtx (g : Nat) (sn : SrvNames) : IProp GF := inv srvN (srvInv (GF := GF) g sn)
 
 /-- **The server's start, its thread's part** (`Server`'s pre): its half of the cell at the boot,
 the directory `dir` (inode `sn.dir`: its path, a share of its call permission, OsFs's invariants),
-the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), and the whole claims on
-`snap` and `db.tmp` (for `s.snapMu` and defragmentation). -/
+the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), half of the claim on `snap`
+(the other is `snapLive`'s), which holds no directory, for `s.snapMu`, and the whole claim on `db.tmp`
+(for defragmentation). -/
 def srvBoot (sn : SrvNames) (dir : GoString) : IProp GF :=
   iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac) (qc : Qp)
       (hs ht : Fs.NamesH),
     srvCell sn (1 : Qp).half (.boot evs h) ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
     Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) qc ∗ dbClaim sn.dir h ∗
-    Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗
+    Fs.osNames sn.dir (.only [snapName]) (DFrac.own (1 : Qp).half) hs ∗
+    ⌜∀ J, hs.cur !! snapName ≠ some (.dir J)⌝ ∗
     Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht)
 
 instance srvCtx_persistent g sn : Persistent (srvCtx (GF := GF) g sn) := by

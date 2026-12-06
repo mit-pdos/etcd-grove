@@ -183,7 +183,7 @@ theorem srvValsDur (g : Nat) (sn : SrvNames) (es : List Ev) :
     srvCtx (GF := GF) g sn ∗ logCtx ∗ evDur es ⊢ |NC={⊤}=> ⌜valsNE (stEnd es)⌝ := by
   unfold srvCtx srvInv ncfupd
   iintro ⟨#Hsrv, #Hlog, #Hlb⟩ Hnc
-  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  ihave Hacc := srvInv_nc_acc g sn srvN_sub_top $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive
   imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
