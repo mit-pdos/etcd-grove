@@ -28,15 +28,18 @@ namespace EtcdGrove
 
 open go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **A KV workload shape** (FIT (A), #81): the keys writes may name and the longest value they may write.
-Plain data. A cluster's is chosen at its allocation (`srvClusterBoot_allocG`'s `wl`) and named by the specs
+/-- **A KV workload shape** (FIT (A), #81): the keys writes may name, the longest value they may write and (#81
+7457093368, the Watch step) the most key-values one request writes. Plain data. A cluster's is chosen at its allocation (`srvClusterBoot_allocG`'s `wl`) and named by the specs
 that depend on it (their binder `wl : Option KVWl`, `none`: no restriction; #81 7450193460). -/
 structure KVWl where
   keys : List GoString
   valMax : Nat
+  /-- the most key-values one request writes: puts, plus the keys its deletes remove (#81 7457093368: the
+  Watch step's bound on one revision's events) -/
+  writesMax : Nat
 
 instance KVWl.countable : Pos.Countable KVWl :=
-  .ofInjective (fun w => Pos.Countable.encode (w.keys, w.valMax))
+  .ofInjective (fun w => Pos.Countable.encode (w.keys, w.valMax, w.writesMax))
     (fun a b h => by
       have := Pos.encode_inj h
       cases a; cases b; simp_all)
@@ -44,12 +47,43 @@ instance KVWl.countable : Pos.Countable KVWl :=
 /-- The longest key of the shape. -/
 def KVWl.keyMax (w : KVWl) : Nat := (w.keys.map List.length).foldr max 0
 
+/-- A delete of one key (no range end, no prefix, no from-key). -/
+def OpFull.oneKey (o : OpFull) : Prop :=
+  o.base.rangeEnd = [] ∧ o.withPrefix = false ∧ o.withFromKey = false
+
+instance OpFull.oneKey.decidable (o : OpFull) : Decidable o.oneKey := by
+  unfold OpFull.oneKey; infer_instance
+
 mutual
-/-- A transaction operation's writes within `w` (a nested transaction's, recursively). -/
+/-- The key-values a transaction operation writes at most (a range delete: every key of the shape;
+a nested transaction: its larger branch). -/
+def TxnOp.writes (w : KVWl) : TxnOp → Nat
+  | .put .. | .putKeep .. | .putIgnVal .. => 1
+  | .delete o => if o.oneKey then 1 else w.keys.length
+  | .get _ => 0
+  | .txn _ ts es => max (TxnOps.writes w ts) (TxnOps.writes w es)
+def TxnOps.writes (w : KVWl) : List TxnOp → Nat
+  | [] => 0
+  | op :: ops => TxnOp.writes w op + TxnOps.writes w ops
+end
+
+/-- The key-values an operation writes at most (a range delete: every key of the shape; a transaction: its
+larger branch). -/
+def KVOp.writes (w : KVWl) : KVOp → Nat
+  | .put _ => 1
+  | .deleteRange o => if o.oneKey then 1 else w.keys.length
+  | .txn t => max (TxnOps.writes w t.thenOps) (TxnOps.writes w t.elseOps)
+  | _ => 0
+
+mutual
+/-- A transaction operation's writes within `w` (a nested transaction's, recursively). A put that attaches a
+lease asks `w.keys.length ≤ w.writesMax`: the lease's revocation or expiry deletes every key attached to it in
+one revision, which no `KVOp.inW` sees (#81 7457093368, "Leases"). -/
 def TxnOp.inW (w : KVWl) : TxnOp → Prop
-  | .put k v _ => k ∈ w.keys ∧ v.length ≤ w.valMax
+  | .put k v l => k ∈ w.keys ∧ v.length ≤ w.valMax ∧ (l = 0 ∨ w.keys.length ≤ w.writesMax)
   | .putKeep k v => k ∈ w.keys ∧ v.length ≤ w.valMax
-  | .putIgnVal k _ => k ∈ w.keys          -- the value kept is the store's
+  | .putIgnVal k l =>                     -- the value kept is the store's; `none` keeps the key's lease
+      k ∈ w.keys ∧ (l = none ∨ l = some 0 ∨ w.keys.length ≤ w.writesMax)
   | .txn _ ts es => TxnOps.inW w ts ∧ TxnOps.inW w es
   | .get _ => True
   | .delete _ => True
@@ -59,10 +93,15 @@ def TxnOps.inW (w : KVWl) : List TxnOp → Prop
   | op :: ops => TxnOp.inW w op ∧ TxnOps.inW w ops
 end
 
-/-- **An operation's writes within `w`** (a read, a delete and a lease operation write no key-value). -/
+/-- **An operation's writes within `w`**: its key-values within the keys and the value bound, and at most
+`w.writesMax` of them (a delete's removed keys counted; a leased put: see `TxnOp.inW`). A read and a lease
+operation write no key-value. -/
 def KVOp.inW (w : KVWl) : KVOp → Prop
-  | .put o => o.key ∈ w.keys ∧ o.val.length ≤ w.valMax
-  | .txn t => TxnOps.inW w t.thenOps ∧ TxnOps.inW w t.elseOps
+  | .put o => o.key ∈ w.keys ∧ o.val.length ≤ w.valMax ∧
+      (o.leaseID = 0 ∨ w.keys.length ≤ w.writesMax)
+  | .deleteRange o => KVOp.writes w (.deleteRange o) ≤ w.writesMax
+  | .txn t => TxnOps.inW w t.thenOps ∧ TxnOps.inW w t.elseOps ∧
+      KVOp.writes w (.txn t) ≤ w.writesMax
   | _ => True
 
 /-- **Within the optional shape** (`none`: no restriction). -/
@@ -86,20 +125,22 @@ theorem reqInWO_of_op {wl : Option KVWl} {rq : apply.IRRModel} {op : KVOp} (h : 
   cases h'
   exact hw w hw'
 
-/-- **A request of neither a put's nor a transaction's kind is within every shape**: its operation, if any,
-writes no key-value. -/
+/-- **A request of neither a put's, a delete's nor a transaction's kind is within every shape**: its operation,
+if any, writes no key-value. -/
 theorem reqInW_of_kind (w : KVWl) (rq : apply.IRRModel) (hp : apply.dispatchKind rq ≠ .put)
-    (ht : apply.dispatchKind rq ≠ .txn) : reqInW w rq := by
+    (hd : apply.dispatchKind rq ≠ .deleteRange) (ht : apply.dispatchKind rq ≠ .txn) : reqInW w rq := by
   intro op hop
   cases op with
   | put o => exfalso; unfold reqKVOp at hop; split at hop <;> simp_all
+  | deleteRange o => exfalso; unfold reqKVOp at hop; split at hop <;> simp_all
   | txn t => exfalso; unfold reqKVOp at hop; split at hop <;> simp_all
   | _ => trivial
 
 /-- A request that is no write (`writeKind`) is within every shape. -/
 theorem reqInW_of_nonwrite (w : KVWl) (rq : apply.IRRModel) (h : ¬ writeKind (apply.dispatchKind rq)) :
     reqInW w rq :=
-  reqInW_of_kind w rq (fun h' => h (Or.inl h')) (fun h' => h (Or.inr (Or.inr (Or.inl h'))))
+  reqInW_of_kind w rq (fun h' => h (Or.inl h')) (fun h' => h (Or.inr (Or.inl h')))
+    (fun h' => h (Or.inr (Or.inr (Or.inl h'))))
 
 /-- **A committed entry's writes within `w`** (as `entryPutsOk`, `KVKeys.lean`): a normal entry's non-empty data
 decode to a request within `w` (a conf change and an empty entry carry no request). -/
@@ -193,7 +234,7 @@ theorem srvOp_in {w : KVWl} (s0 : List EtcdKv) (r : w64) :
   | .put k v l, s, _, hp => by
     simp only [TxnOp.inW] at hp
     simp only [txn.srvOp, mvcc.ChIn, List.mem_singleton, mvcc.Change.put.injEq]
-    rintro k' v' l' ⟨rfl, rfl, -⟩; exact hp
+    rintro k' v' l' ⟨rfl, rfl, -⟩; exact ⟨hp.1, hp.2.1⟩
   | .putKeep k v, s, _, hp => by
     simp only [TxnOp.inW] at hp
     simp only [txn.srvOp, mvcc.ChIn, List.mem_singleton, mvcc.Change.put.injEq]
@@ -201,7 +242,7 @@ theorem srvOp_in {w : KVWl} (s0 : List EtcdKv) (r : w64) :
   | .putIgnVal k l, s, hs, hp => by
     simp only [TxnOp.inW] at hp
     simp only [txn.srvOp, mvcc.ChIn, List.mem_singleton, mvcc.Change.put.injEq]
-    rintro k' v' l' ⟨rfl, rfl, -⟩; exact ⟨hp, findKey_val_in _ hs⟩
+    rintro k' v' l' ⟨rfl, rfl, -⟩; exact ⟨hp.1, findKey_val_in _ hs⟩
   | .delete o, s, _, _ => by
     simp only [txn.srvOp]
     intro k v l h
@@ -244,7 +285,7 @@ theorem backendLog_in (w : KVWl) (lt : LeaseTable) (rq : apply.IRRModel) (log : 
         unfold txn.putValOf
         split
         · exact findKey_val_in _ hsv
-        · exact hin.2
+        · exact hin.2.1
     · exact hl
   · split
     · exact commitLog_in hl (by unfold txn.delChanges; exact chIn_dels _ _ _ _)
@@ -258,7 +299,7 @@ theorem backendLog_in (w : KVWl) (lt : LeaseTable) (rq : apply.IRRModel) (log : 
         unfold txn.srvRunTxn TxnModel.branch
         split
         · exact srvOps_in _ _ _ _ hsv hin.1
-        · exact srvOps_in _ _ _ _ hsv hin.2
+        · exact srvOps_in _ _ _ _ hsv hin.2.1
       · exact hl
     · exact hl
   · split

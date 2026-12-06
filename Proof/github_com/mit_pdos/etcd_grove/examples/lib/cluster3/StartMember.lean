@@ -337,6 +337,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     ihave #Hwa := BigSepL.bigSepL_singleton.1 $$ Hsa
     try simp only [EtcdGrove.v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
     ihave #G1' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ G1
+    ihave #G3' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ G3
     ihave #G4' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ G4
     imodintro
     iunfold memberRegs
@@ -353,8 +354,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   isplitr; · ipureintro; rfl
   iexists E, γw, cid, mid
   ihave #HPut' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ HPut
+  ihave #HDel' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ HDel
   ihave #HTxn' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ HTxn
-  iframe Hgo2 HPut' HRange HDel HTxn' HCmp Hctl
+  iframe Hgo2 HPut' HRange HDel' HTxn' HCmp Hctl
   iframe #
   isplitl []
   · ipureintro

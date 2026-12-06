@@ -333,16 +333,18 @@ def kvDepPre (d : KVDep GF) : KVReq → Prop
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
-/-- **A request's writes within the cluster's workload `wl`** (FIT (A) step 2, #81): a put's, a writing
-transaction's (`KVOp.inWO`); a range and a delete write no key-value. -/
+/-- **A request's writes within the cluster's workload `wl`** (FIT (A) step 2, #81): a put's, a delete's
+(#81 7457510385: the keys it removes), a writing transaction's (`KVOp.inWO`); a range writes no key-value. -/
 def kvReqInWO (wl : Option KVWl) : KVReq → Prop
   | .put o => KVOp.inWO wl (.put o)
+  | .deleteRange o => KVOp.inWO wl (.deleteRange o)
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t → txn.txnReadonly t = false → KVOp.inWO wl (.txn t)
   | _ => True
 
 theorem kvReqInWO_none (q : KVReq) : kvReqInWO none q := by
   cases q with
   | put o => exact KVOp.inWO_none _
+  | deleteRange o => exact KVOp.inWO_none _
   | txn cs ts es => exact fun t _ _ => KVOp.inWO_none _
   | _ => trivial
 

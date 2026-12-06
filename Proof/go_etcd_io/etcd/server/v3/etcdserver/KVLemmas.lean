@@ -790,6 +790,7 @@ theorem kv_prop_au_grant (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       (attrEntryOk_of _ e d rq hed hdec (attrIdOk_of_kind _ rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)))
       (fun w => entryInW_of_data w e d rq hed hdec
         (reqInW_of_kind w rq (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
+          (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide)
           (by rcases hkk with hkk | hkk <;> rw [hkk] <;> decide))) $$ Hw Hecl
     ihave HG := kvGrantIds_snoc γk L e d rq het hed hdec $$ HG Hgo
     imod Hclose $$ [HL Hσ HG] with -

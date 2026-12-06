@@ -8,6 +8,86 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: s13k3, nothing false, D1 open)
+
+- **Spec.** `KVWl`, `TxnOp.inW`/`TxnOps.inW`, `KVOp.inW` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVWorkload.lean`,
+  defs: the workload shape the specs' `⌜KVOp.inWO wl op⌝` premises are written in), and the delete chain:
+  `EtcdServer.DeleteRange.spec`, `kv.Delete.spec`, `doRunOk` (`kv.Do.spec`'s), v3rpc `kvReqInWO`, the client's
+  `kvRegsAtW`/`kvRegsVW`, `etcdstart.etcdKVAtW`, dist's `etcdKvSvcW`, `client.etcdKVMethodsM`, `Serve_dist.kvNR.law`.
+  No SpecPlan counterpart (the plan has no workload shape). No axiom's text changes; no `TopLevelRobustness`/
+  `TopLevelDefs` file names any of them.
+- **Defect.** A Watch catch-up batch holds at most 1000 revisions, each the key-values one request wrote (two with
+  prevKV), and `KVWl` bounded each key-value but not how many one request writes: the batch bound was
+  `1000 · |w.keys| · 2 · kvRecMax` (k8s ≈ 18.9 GB, over `2^32`). And a lease revocation or expiry deletes every key
+  attached to the lease in one revision, which no `KVOp.inW` sees.
+- **Evidence.** `watcher_group.go:28` (the 1000-revision batch); the step-3 reply-size bounds; the approved text
+  (`/shared/tmp/zeldovich-proving-3/grpc/lead13/p81-t.md`). Implementing it found that the delete specs carried no
+  workload premise: `deletePermit_reqPropOk` proved the delete within every shape from `KVOp.inW _ (.deleteRange _) =
+  True` (helper s13v's STOP, `/shared/tmp/zeldovich-proving-3/grpc/s13v/STOP-delete-arm.md`).
+- **Change (before → after).**
+  - `structure KVWl` gains `writesMax : Nat` ("the most key-values one request writes: puts, plus the keys its deletes
+    remove"); `KVWl.countable` encodes `(keys, valMax, writesMax)`.
+  - New: `OpFull.oneKey o := o.base.rangeEnd = [] ∧ o.withPrefix = false ∧ o.withFromKey = false`, with a `Decidable`
+    instance (`OpFull.oneKey.decidable`: the text's `if o.oneKey` needs it; the only fix the text needed);
+    `TxnOp.writes`/`TxnOps.writes` (mutual: puts 1, a delete `if oneKey then 1 else |w.keys|`, a get 0, a nested txn the
+    max of its branches, a list the sum) and `KVOp.writes` (put 1, deleteRange as a txn delete, txn the max of its
+    branches, else 0), as the text.
+  - `TxnOp.inW`: `.put k v l`: `k ∈ keys ∧ |v| ≤ valMax` → `… ∧ (l = 0 ∨ |w.keys| ≤ w.writesMax)`;
+    `.putIgnVal k l`: `k ∈ keys` → `k ∈ keys ∧ (l = none ∨ l = some 0 ∨ |w.keys| ≤ w.writesMax)` (**the putIgnVal
+    choice**, which the text did not spell out: `none` keeps the key's lease, which an earlier put attached under its
+    own disjunct, so it attaches nothing new; `some 0` attaches none; any other lease asks the bound, as `.put`'s).
+    `.putKeep`, `.get`, `.delete`, `.txn` unchanged.
+  - `KVOp.inW`: `.put o`: `o.key ∈ keys ∧ |o.val| ≤ valMax` → `… ∧ (o.leaseID = 0 ∨ |w.keys| ≤ w.writesMax)`;
+    `.deleteRange o`: `True` (the `_` arm) → `KVOp.writes w (.deleteRange o) ≤ w.writesMax`; `.txn t`:
+    `TxnOps.inW w t.thenOps ∧ TxnOps.inW w t.elseOps` → `… ∧ KVOp.writes w (.txn t) ≤ w.writesMax`.
+  - `reqInW_of_kind` (a lemma) takes `dispatchKind rq ≠ .deleteRange` too (a delete is no longer within every shape).
+  - **The delete premise chain** (7457510385/7457542032; each `KVOp.inWO_none` at `none`, exactly as Put carries it):
+    - `EtcdServer.DeleteRange.spec`: before `∀ s E ρ ctx …, {{ … txn.deleteRangeRequestIs r op ∗ deletePermitM … }}`;
+      after `∀ s E ρ (wl : Option KVWl) ctx …, {{ … txn.deleteRangeRequestIs r op ∗ kvWlIsM E.authOn ρ.kv wl ∗
+      ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermitM … }}` (as `EtcdServer.Put.spec`'s; the proof takes the pin from
+      the premise instead of `isServerReq_pin`). `deletePermit_reqPropOk` takes `⌜KVOp.inWO wl (.deleteRange op)⌝`.
+    - v3rpc `kvReqInWO`: `.deleteRange` was `True` (`_`) → `KVOp.inWO wl (.deleteRange o)` (so `kvDepPreML`, the
+      handler's pre, asks it).
+    - v3rpc `deleteRange_end_to_end`: pre `… ∗ kvWlIs ρ.kv wl` → `… ∗ kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange o)⌝`
+      (as `put_end_to_end`); `deleteRange_end_to_endM`: `… ∗ kvWlIsM E.authOn ρ.kv wl` → `… ∗ ⌜kvReqInWO wl
+      (.deleteRange o)⌝` (as `put_end_to_endM`).
+    - client: new `etcdDeleteSpecWl`, `etcdDeleteSpecVW`, `etcdDeleteSpecMWl` (each `⌜KVOp.inWO wl (.deleteRange o)⌝ ∗`
+      the unrestricted spec, as `etcdPutSpecWl`/`VW`/`MWl`) with their `_none` laws, `etcdDeleteSpecMWl_of_M` (mode-generic, used at `etcdDeleteSpecM_false`),
+      `delPre_VW`. `kvRegsAtW`'s and `kvRegsVW`'s `DeleteRange` registration: `etcdDeleteSpec …`/`etcdDeleteSpecV γ` →
+      `etcdDeleteSpecWl … wl …`/`etcdDeleteSpecVW γ wl`; `etcdKVMethodsM`'s DeleteRange entry `etcdDeleteSpecM on …` →
+      `etcdDeleteSpecMWl on … wl …`.
+    - `doRunOk`'s delete disjunct: `⌜o.t = W64 3⌝` → `⌜o.t = W64 3 ∧ KVOp.inWO wl (.deleteRange (deleteWireOf o))⌝`.
+    - `kv.Delete.spec`: before `∀ kv γ dup …, {{ … isKv kv γ dup ∗ … ⌜¬ opDeletePanics key opts ∧ (opDeleteModel key
+      opts).t = W64 3⌝ ∗ … }}`; after `∀ kv γ (wl : Option KVWl) dup …, {{ … isKvW kv γ wl dup ∗ … ⌜… ∧ KVOp.inWO wl
+      (.deleteRange (deleteWireOf (opDeleteModel key opts)))⌝ ∗ … }}` (as `kv.Put.spec`'s S-3).
+    - `etcdstart.etcdKVAtW`, dist `etcdKvSvcW` (and `etcdKvSvc_delete` at `none`), `Serve_dist.kvNR.law`: the
+      DeleteRange entry at its `…Wl`/`…VW` form.
+    - The exported linked statements whose text changes (the DeleteRange registration or handler spec at `wl`):
+      v3rpc `deleteRange_end_to_end`, `deleteRange_end_to_endM`; client `etcd_deleteHandlerM`, `etcd_kvRunOksM`,
+      `etcd_kvRunOksV`, `etcd_kv_servedM_with`, `etcd_kv_served_with`, `etcd_kv_served`, `etcd_kv_started_with`,
+      `etcd_kv_started`, `etcd_kv_lease_served`; dist `kvEnts_served`.
+  - Not on the chain (traced): leasing's `deleteRange*`/`delete*` (over `isLeasingKV`'s own client contract, no
+    `isKv`/`kvRegs`), txnwork `callDel` (over `kvRegsAt`, the unrestricted registrations), `KV_DeleteOn_dist` (auth on,
+    whose pin is `none`), `kv.Delete.specM` (over `isKV`/`kvRegs`).
+- **Direction.** At `wl = none` nothing changes (`inWO none` is `True`; every `…Wl none` is its unrestricted form by
+  its `_none` law, and every statement on `lean` takes `wl` as a binder or `none`; nothing builds a `KVWl` value). At
+  `some w`, a premise `inWO` asks more of a client (a stronger premise), and a registration or a served table at
+  `wl` (`kvRegsAtW`, `etcdKvSvcW`, `etcdKVAtW`) promises callers less for `DeleteRange` (the trusted `Serve_dist` texts,
+  which serve `etcdSvcW … wl`, claim less: their reach changes, not their text).
+- **Decision.** Decided: coordinator-E #81 7457093368 (the text), 7457510385 (option (1), the DeleteRange premise),
+  7457542032 (the full delete `…Wl` scope). Non-author check (helper s13k3, 2026-12-06, at `d16048bd8d`): nothing
+  false. Every axiom naming a changed definition does so in a premise, in a served table (a stronger entry claims less:
+  `Serve_dist`), or at `none` (`Watch_dist`, `RequestProgress_dist`; the 15 `authd.*` take `auth = true`, so `none`);
+  the EtcdServer monitors, `rangeStream`, `leaseTimeToLive`, `etcd_noRefusal`/`etcd_noOtherRefusal`, `NewPeerHandler_dist`
+  and the promote handler only through `isServerReqM` in a premise. Against Go: one watch event per change of a
+  request's write txn (a put 1, a delete 1 per key found, one txn branch), so `writes` bounds a revision's events;
+  `oneKey` is Go's single-key path (`end == nil`; `"\x00"` is from-key, counted as a range); a revocation deletes
+  only store keys. The 12 changed linked theorems and `Serve_dist.kvNR.law` change only in the DeleteRange slot, in the
+  put's form; no statement is vacuous at `some w`. **Open (D1), for the Watch step:** the plain put's arm has no
+  `KVOp.writes ≤ writesMax` (no `1 ≤ writesMax`), so at `writesMax = 0` a put is within the shape yet writes one
+  key-value; harmless now (only a later Watch proof could fail), and the Watch step adds `1 ≤ w.writesMax` to the put
+  arm (with its own ledger entry) or bounds by `max 1 writesMax`.
+
 ## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
 
 - **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
@@ -23084,3 +23164,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (same phase: no row change) and the state read with `P` (`Open`/`Repair`: `∃ d, x = some d ∧ P d`).
 - **Decision.** Adopted by the worker (94365971, B4-R R16): new corollaries beside unchanged plain specs, nothing
   trusted, not linked yet.
+## 2026-12-06 — `specRestartAtM`, `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame (B4-R R14, G-R13a; task from the upamanyus worker, session 94365971)
+
+- **Specs.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`
+  (`bootstrapBackend.specRestartAtM`; new `openFrameM`), `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`
+  (`recoverSnapshot.specAtM`, `wal.ValidSnapshotEntries.specFilesAt`, and the instances `recoverSnapshot.spec`/`specT`);
+  proofs `Proof/.../etcdserver/bootstrapBackend.lean` (`wp_proofRestartAtM`, `wp_proofRestartAt`),
+  `Proof/.../etcdserver/recoverSnapshot.lean` (`wp_proofAtM`, `specAt_of_M`, `specFilesAt_R`/`_T`).
+- **Defect.** The three specs pass the WAL's files as one owned form `Fw a id cid σ Hs`, and their torn outcomes return
+  the owned `walFilesTorn`. In crash mode the files are lent (`srvFilesLent`): reading the WAL row takes code's witness
+  `Wt o`, which by the time `recoverSnapshot` calls `ValidSnapshotEntries` sits in the first open's frame (`Qc0`, or
+  `Qs` after the stop) inside `openOutM`, so no instance of `Fw` can satisfy `specFilesAt`, and the lent rows cannot
+  give an owned `walFilesTorn` (G-R13a, `notes/etcd-crash-b4r-r4.md`, "R13: crash-mode cores").
+- **Evidence.** `wp_proofRestartAtM` keeps the open's output `openOutM … Qx md0` in `recoverSnapshot`'s held resource
+  `Rh` across the call (`Proof/.../bootstrapBackend.lean`, the `Qx` step); `openOutM`'s crash arm holds `Qc`
+  (`InvOpen.lean`), `srvOpen0Law`'s `Qc0 = Wt ⟨w, .open0⟩ ∗ …`.
+- **Before / after.** `notes/etcd-crash-b4r-r4.md`, "G-R13a, decided" (exact texts). In short: `Fw` indexed by a
+  frame (`Fw : IProp GF → WalA GF → …`), a torn form `FwT`; `specFilesAt` holds the frame `Q` beside `Fw Q` and gives
+  it back; `recoverSnapshot.specAtM` takes `Fw Q` and the lend `Rh -∗ Q ∗ (Q -∗ Rh)`; `specRestartAtM` takes
+  `Fw (openFrameM md0 Qc0)` and the two `□` moves between it and `Fw (openFrameM md0 Qs)`, returns `Fw (openFrameM md0
+  Qc0)` and `FwT`.
+- **Strength.** The plain instances (`Fw := fun _ => Fw'`, `FwT := walFilesTorn`) are the old specs: `specFilesAt`
+  asks a frame it gives back, `recoverSnapshot.specAtM` a lend that `Q := True` makes trivially, `specRestartAtM` two
+  laws `Fw' -∗ Fw'`. `specRestartAt_of_M`, `recoverSnapshot.specAt_of_M` and the `Link`'s instances
+  (`recoverSnapshot.specT`, `bootstrapBackend.specRestartT`) keep their names and meaning.
+- **Reach.** Fresh `nomention` scan before the change (scratch collection `roots .`, 10268 roots, VM, not `--reuse`;
+  names `specRestartAtM specRestartAt specRestartT recoverSnapshot.specAtM specAt spec specT specFilesAt specFilesR
+  walFilesTorn walFilesR walFilesRT bkRecParts bootBackendRowsRX`): no axiom mentions a changed spec or `walFilesTorn`;
+  two mention `walFilesRT` (`bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`), a definition this change
+  does not touch (it is only the crash contract's plain-form instance, `Fw := fun _ => walFilesRT`).
+- **Decision.** Decided by the task (G-R13a's proposal (i)+(ii), restated in place under the one-spec rule); applied.
