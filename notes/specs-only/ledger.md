@@ -22545,3 +22545,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
+
+## 2026-12-06 — `answer.spec` asks its caller for the answer's protocol fact before the answer is encoded (W3d; #88 workload lead, helper H38; pending)
+
+- **Spec.** `Spec/.../etcdapi/answer.lean` (and, through it, `server.serve`'s proof).
+- **Defect.** `answer`'s pre takes `□ P cn (W ++ frame (encAns (Ans.txn code rs)))`. At `P = ansP` that fact
+  carries `(encAns (Ans.txn code rs)).length < 2 ^ 63` (finding (C)), which nothing `serve` holds implies: the
+  results come from `oneShot`/`view`/`shared`, whose posts give `resultsOwn (DFrac.own 1) rsl rs` and nothing
+  bounding `rs`'s encoding (`Result.Val` is a `string`: `resOwn` only equates `r.Val' = ra.val`, a Lean `GoString` of
+  any length; the number of pairs and buckets is bounded only per slice). The bound is known only once the bytes are
+  in a slice (`ownSlice_len`), which happens inside `answer`. Counter-model: an `oneShot` meeting its spec returning
+  `code = cErr` (so `txnGood` fails and its `knownEv` is vacuous) and `rs = [r]` with `r.val` of length `2 ^ 63`;
+  `encAns (Ans.txn cErr rs)` is longer than `2 ^ 63` (and shorter than `2 ^ 64`, so its header says a body of at least
+  `2 ^ 63` bytes and no list of bounded answers has these frames), hence `□ ansP cn (W ++ frame …)` is false and
+  `serve`'s `reqTxn`/`reqView`/`reqShared` arms cannot call `answer`. `serveSession` does not hit it: it encodes the
+  answer itself (`enc.result`) and takes the bound from the encoded slice before `send`.
+- **Evidence.** H38's log (`/shared/tmp/zeldovich-coordinator/issue88w/h38/LOG.md`); `answer.wp_proof` passes the
+  fact to `send` unchanged.
+- **Proposed change.** `answer`'s pre takes the fact under the bound its encoding gives:
+  `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
+  `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
+- **Decision.** Pending (coordinator-E).
