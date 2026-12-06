@@ -22219,6 +22219,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝` (as `ansP`, fifth bullet), and so does `convC` (what `roundTrip` needs for
   the requests before; `conv_register` at `[]`); `roundTrip` gets the new request's bound from `send`'s slice
   (`ownSlice_len`). No spec text changes. Decided: OK (coordinator-E, #88 7454989840).
+- **Eleventh (H36; finding (D) of W3d; supersedes the ninth bullet's conjunct).** The ninth bullet's lower bound of
+  `k.anss` does not close (B): `send`'s `□ ansP (frames (ans ++ [x]))` needs `monoListLbOwn k.anss (ans ++ [x])`, so the
+  server raises the authority before the send, and a peer that reads a partial frame of `x` gets `protoPrefix`'s
+  `□ ansP ext` (`ext` past what it read), hence a lower bound with `x`, and may write the next request; the server's
+  next `send` then needs `ansP` of `frames ans ++ partial ++ frame bs`, false. Change (definitions, `Proto.lean`, fix (2)):
+  `reqP`'s conjunct is `∃ ans, sentLb cn true (frames (ans.map encAns)) ∗ ⌜rs.length ≤ ans.length + 1 ∧ ∀ x ∈ ans,
+  (encAns x).length < 2 ^ 63⌝` (the answering end's actual bytes, which a reader's whole-frame `recv` gives:
+  `recvTokL_sentLb`); `convC` carries its answers' bound (from `ansP`'s); `reqP_anss_le{,_succ}` replaced by
+  `reqP_sent_le` (after `A` and a strict prefix of one more frame, `frames_within_partial`) and `reqP_sent_le_whole`;
+  `roundTrip` re-proved. No spec text changes; `server.go` unchanged. Decided: OK (coordinator-E, #88 7455099507).
 
 ## 2026-12-06 — `server.serveSession`'s post gives the connection, not the conversation (W3d; #88 workload lead, helpers H32/H36; decided, coordinator-E OK on #88 7454609551 (A))
 

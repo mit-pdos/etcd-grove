@@ -318,14 +318,17 @@ def convSlot (cn : Nat) (γs : SlotNames) (k : ConvNames) : IProp GF :=
     depSlotInv (Gg := hG.goose_globalGS) cn γs convReady (convDeposit k) (fun (_ : Unit) => iprop(True)))
 
 /-- **What the checker writes on `cn`**: the frames of its conversation's requests, request `i+1`
-only once it holds the answers `0..i` (a lower bound of `k.anss` at least `rs.length - 1` long: the
-server, whose authority of `k.anss` is at the answers it wrote, never reads a request past an answer
-it failed to send; `reqP_anss_le`); each request's body shorter than `2^63` (a Go slice's, so that a
-frame's header determines its body: #88 7454989840). -/
+only once the answering end has written the frames of `i` answers (`sentLb` of the server end's bytes,
+which a reader's whole-frame `recv` gives, each body shorter than `2^63`): the server, after a partial
+`send`, has written no further whole frame, so it never reads a request past an answer it failed to send
+(`reqP_sent_le`; #88 7455099507, superseding the lower bound of `k.anss`, #88 7454638768); each
+request's body shorter than `2^63` (a Go slice's, so that a frame's header determines its body: #88
+7454989840). -/
 def reqP : Proto GF := fun cn W =>
   iprop(∃ (γs : SlotNames) (k : ConvNames) (rs : List Req), convSlot cn γs k ∗
     monoListLbOwn k.reqs rs ∗ ⌜W = frames (rs.map encReq) ∧ reqsOk rs⌝ ∗ commitAsked k rs ∗
-    ∃ ans : List Ans, monoListLbOwn k.anss ans ∗ ⌜rs.length ≤ ans.length + 1⌝ ∗
+    (∃ ans : List Ans, sentLb (Gg := hG.goose_globalGS) cn true (frames (ans.map encAns)) ∗
+      ⌜rs.length ≤ ans.length + 1 ∧ ∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝) ∗
     ⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝)
 
 /-- The answer `a` to the `i`-th request `r` of `rs`, of the conversation `k` (the table of the file
@@ -377,7 +380,7 @@ def convC (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List Ans) : I
     connEnd (Gg := hG.goose_globalGS) cn false reqP ansP (frames (rs.map encReq)) (frames (ans.map encAns)) ∗
     rdlTok (Gg := hG.goose_globalGS) cn false b ∗ ⌜ans.length = rs.length⌝ ∗
     monoListLbOwn k.anss ans ∗ ([∗list] i ↦ x ∈ ans, ansOk k i x) ∗
-    ⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝)
+    ⌜(∀ r ∈ rs, (encReq r).length < 2 ^ 63) ∧ ∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝)
 
 /-- A connection the checker gave up on: enough to close it. -/
 def convDead (c : GoInterface) : IProp GF :=
@@ -456,41 +459,89 @@ theorem conv_register (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (c : GoIn
     itrivial
   ipureintro; simp
 
+/-- **Frames of answers within the server's bytes after a partial frame** (pure): the frames of `A'`
+within the frames of `A` followed by a strict prefix `wp` of one more answer's frame (every body shorter
+than `2 ^ 63`) are no more than `A`. -/
+theorem frames_within_partial : ∀ (A' A : List Ans) (x : Ans) (wp : List w8),
+    (∀ y ∈ A', (encAns y).length < 2 ^ 63) → (∀ y ∈ A, (encAns y).length < 2 ^ 63) →
+    (encAns x).length < 2 ^ 63 → wp <+: frame (encAns x) → wp.length < (frame (encAns x)).length →
+    frames (A'.map encAns) <+: frames (A.map encAns) ++ wp → A'.length ≤ A.length
+  | [], _, _, _, _, _, _, _, _, _ => Nat.zero_le _
+  | a' :: A', [], x, wp, hA', _, hx, hwp, hlt, h => by
+    exfalso
+    have hc : frames ((a' :: A').map encAns) = frame (encAns a') ++ frames (A'.map encAns) := by
+      simp [frames]
+    rw [hc] at h
+    have h0 : frame (encAns a') <+: wp := (List.prefix_append _ _).trans (by simpa [frames] using h)
+    have h1 : frame (encAns a') <+: frame (encAns x) ++ [] := by
+      rw [List.append_nil]; exact h0.trans hwp
+    have he := frame_prefix_app (hA' a' (by simp)) hx h1
+    have := h0.length_le
+    rw [he] at this
+    omega
+  | a' :: A', a :: A, x, wp, hA', hA, hx, hwp, hlt, h => by
+    have hc : ∀ (b : Ans) (B : List Ans),
+        frames ((b :: B).map encAns) = frame (encAns b) ++ frames (B.map encAns) := by
+      intro b B; simp [frames]
+    rw [hc, hc, List.append_assoc] at h
+    have h1 : frame (encAns a') <+: frame (encAns a) ++ (frames (A.map encAns) ++ wp) :=
+      (List.prefix_append _ _).trans h
+    have he := frame_prefix_app (hA' a' (by simp)) (hA a (by simp)) h1
+    rw [he, List.prefix_append_right_inj] at h
+    have := frames_within_partial A' A x wp (fun y hy => hA' y (by simp [hy]))
+      (fun y hy => hA y (by simp [hy])) hx hwp hlt h
+    simp; omega
+
 /-- **The server's bound from the requests read** (for `serveSession`): the requests `rs` of a prefix
 `W` the protocol allows on the connection `cn` of slot `γs`, keyed `k`, are at most one more than the
-answers of the server's authority of `k.anss` (kept). With `rs.length = n + 1`: `n ≤ ans.length`. -/
-theorem reqP_anss_le (cn : Nat) (γs : SlotNames) (k : ConvNames) (ans : List Ans) (W : List w8) :
-    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗ monoListAuthOwn k.anss 1 ans -∗
+answers whose frames the server's end has written, `A` and a strict prefix `wp` of one more answer's
+frame (`frames_within_partial`; every body shorter than `2 ^ 63`). -/
+theorem reqP_sent_le (cn : Nat) (γs : SlotNames) (k : ConvNames) (A : List Ans) (x : Ans) (wp W : List w8)
+    (hA : ∀ y ∈ A, (encAns y).length < 2 ^ 63) (hx : (encAns x).length < 2 ^ 63)
+    (hwp : wp <+: frame (encAns x)) (hlt : wp.length < (frame (encAns x)).length) :
+    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗
+      sendTok (Gg := hG.goose_globalGS) cn true ansP (frames (A.map encAns) ++ wp) -∗
       reqP (GF := GF) cn W -∗
-      monoListAuthOwn k.anss 1 ans ∗ ∃ rs : List Req, monoListLbOwn k.reqs rs ∗
-        ⌜W = frames (rs.map encReq) ∧ reqsOk rs ∧ rs.length ≤ ans.length + 1⌝ := by
-  iintro #Hof Ha HP
+      sendTok (Gg := hG.goose_globalGS) cn true ansP (frames (A.map encAns) ++ wp) ∗
+      ∃ rs : List Req, monoListLbOwn k.reqs rs ∗ commitAsked k rs ∗
+        ⌜W = frames (rs.map encReq) ∧ reqsOk rs ∧ rs.length ≤ A.length + 1 ∧
+          ∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝ := by
+  iintro #Hof Hs HP
   unfold reqP
-  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, -, %ans', #Halb, %Hle, -⟩
+  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, #Hask, ⟨%ans', #Hsl, ⟨%Hle, %Hb'⟩⟩, %Hbr⟩
   unfold convSlot
   icases Hslot with ⟨#Hof', -⟩
   icases depSlotOf_agree (Gg := hG.goose_globalGS) cn γs γs' k k' $$ Hof Hof' with %Hag
   obtain ⟨rfl, rfl⟩ := Hag
-  ihave %Hv := mono_list_auth_lb_valid (GF := GF) k.anss 1 ans ans' $$ Ha Halb
-  have hl := Hv.2.length_le
-  iframe Ha
+  icases sendTok_sentLb_prefix (Gg := hG.goose_globalGS) cn true ansP _ _ $$ Hs Hsl with %Hpre
+  have hl := frames_within_partial ans' A x wp Hb' hA hx hwp hlt Hpre
+  iframe Hs
   iexists rs
-  iframe Hlb
+  iframe Hlb Hask
   ipureintro
-  exact ⟨Hw, Hok, by omega⟩
+  exact ⟨Hw, Hok, by omega, Hbr⟩
 
-/-- `reqP_anss_le` for a prefix `W` of `n + 1` requests (every request list whose frames are `W` is
-`n + 1` long: what the server's parse of `W` gives): `n ≤ ans.length`. -/
-theorem reqP_anss_le_succ (cn : Nat) (γs : SlotNames) (k : ConvNames) (ans : List Ans) (W : List w8)
-    (n : Nat) (hW : ∀ rs : List Req, W = frames (rs.map encReq) → rs.length = n + 1) :
-    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗ monoListAuthOwn k.anss 1 ans -∗
-      reqP (GF := GF) cn W -∗ monoListAuthOwn k.anss 1 ans ∗ ⌜n ≤ ans.length⌝ := by
-  iintro #Hof Ha HP
-  icases reqP_anss_le cn γs k ans W $$ Hof Ha HP with ⟨Ha, %rs, -, ⟨%Hw, -, %Hle⟩⟩
-  iframe Ha
+/-- `reqP_sent_le` with nothing partial: the frames of `A` written whole. -/
+theorem reqP_sent_le_whole (cn : Nat) (γs : SlotNames) (k : ConvNames) (A : List Ans) (W : List w8)
+    (hA : ∀ y ∈ A, (encAns y).length < 2 ^ 63) :
+    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗
+      sendTok (Gg := hG.goose_globalGS) cn true ansP (frames (A.map encAns)) -∗
+      reqP (GF := GF) cn W -∗
+      sendTok (Gg := hG.goose_globalGS) cn true ansP (frames (A.map encAns)) ∗
+      ∃ rs : List Req, monoListLbOwn k.reqs rs ∗ commitAsked k rs ∗
+        ⌜W = frames (rs.map encReq) ∧ reqsOk rs ∧ ∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝ := by
+  iintro #Hof Hs HP
+  unfold reqP
+  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, #Hask, -, %Hbr⟩
+  unfold convSlot
+  icases Hslot with ⟨#Hof', -⟩
+  icases depSlotOf_agree (Gg := hG.goose_globalGS) cn γs γs' k k' $$ Hof Hof' with %Hag
+  obtain ⟨rfl, rfl⟩ := Hag
+  iframe Hs
+  iexists rs
+  iframe Hlb Hask
   ipureintro
-  have := hW rs Hw
-  omega
+  exact ⟨Hw, Hok, Hbr⟩
 
 end register
 
