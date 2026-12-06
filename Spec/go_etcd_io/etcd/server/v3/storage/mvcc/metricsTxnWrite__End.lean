@@ -36,13 +36,13 @@ transaction holds none), and a write transaction's `Unlock` takes the batch lock
 store's name of it alone (`txnEndPreH`: `hookP`), with no writer's fragment back (`txnEndPostH`). -/
 abbrev mvcc.metricsTxnWrite.End.spec : Prop :=
   ∀ (trace : Loc) (mw s : Loc) (γ : mvcc.StoreNames) (kind : mvcc.TxnKind) (crev : Int)
-    (Z Y G R Tr : IProp GF),
+    (Z Y G R Tr Zu : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isTxnEndY mw s γ trace kind crev Z Y Tr ∗
-      mvcc.txnEndPreH γ kind ∗ mvcc.txnEndX γ kind crev Y G R }}
+      mvcc.txnEndPreH γ kind Zu ∗ mvcc.txnEndX γ kind crev Y G R }}
     (App (Val (mw @!! go.GoType.PointerType metricsTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC s γ ∗ □ Z ∗ mvcc.txnEndPostH γ kind ∗
-      Tr ∗ mvcc.txnEndXPost kind G R }}
+      Tr ∗ mvcc.txnEndXPost kind G R Zu }}
 
 end spec
 

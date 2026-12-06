@@ -7,7 +7,7 @@ variable).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseApply
+public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
 public import Perennial.Proof.io.Link
 public import Proof.net.http.Init
 public import Proof.runtime.PkgInitExt

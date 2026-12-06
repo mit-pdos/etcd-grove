@@ -128,7 +128,9 @@ local macro "finish" : tactic => `(tactic| (
     iexists ms', mem'
     iframe Hmem
     isplitr
-    · ipureintro; rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz
+    · ipureintro
+      refine ⟨?_, membership.memUrlsOk_of_map Hsz.2 Hpeer⟩
+      rw [Hdom'.2, gmap_size_of_isSome mem' mem hkeys, ← Hdom0.2]; exact Hsz.1
     isplitr
     · ipureintro; exact Hvoters
     isplitr
@@ -180,7 +182,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   iunfold membership.rcVerApp at Hva
   icases Hva with ⟨%γcv, %b0, Hva⟩
   iunfold membership.rcVerAppAt at Hva
-  icases Hva with ⟨#HrcV, Hhalf⟩
+  icases Hva with ⟨⟨%U, #HrcV⟩, Hhalf⟩
   ihave #HrcM := HrcV
   iunfold membership.isRaftClusterV at HrcM
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -257,7 +259,7 @@ theorem membership.RaftCluster.Recover.wp_proof
   · iunfold membership.rcVerApp
     iexists γcv, decide (v ≠ null)
     iunfold membership.rcVerAppAt
-    iframe Hhalf; iframe #
+    iframe Hhalf; iexists U; iexact HrcV
   iunfold membership.memAt at Hmem'
   icases Hmem' with ⟨%mp, Hmf, Hmap, %Hdom', Hmems⟩
   (try wp_auto)

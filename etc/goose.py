@@ -352,7 +352,11 @@ PROJECTS = [
         # Then (2026-12-04) 9084601 (branch `goose-lean-metasync`): `writeMeta` holds `metalock` across
         # the meta page's `fdatasync`, so no read-only transaction sees a commit before its meta page is
         # synced (issues/bbolt-reader-sees-unsynced-commit.md; TestFailpoint_ViewWaitsForMetaSync).
-        rev="908460147c6091b81a1997eba9ce5317744f666f",
+        # Then (#88 B7, 2026-12-05) 8ca0aa7 (branch `goose-lean-init-torn`): `needsInit` re-initializes
+        # a file of at most four pages whose every byte is zero or `init`'s, not `init`'s whole image,
+        # unless it has two valid metas (a torn init's one txid-0 meta is no longer kept);
+        # issues/bbolt-init-torn-meta-reader-pages-reused.md; TestOpen_TornInitMetaReaderPagesKept.
+        rev="8ca0aa7c0435940d57d391485bd07b57d3f8e403",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
@@ -594,7 +598,15 @@ PROJECTS = [
         # a hand-written codec for `etcdserverpb.Metadata` (`marshalWALMetadata`, `unmarshalWALMetadata`) in
         # Goose's subset, replacing `pbutil.MustMarshalMessage`/`MustUnmarshalMessage` at bootstrap's two uses;
         # `walmetadata_test.go` checks it against protobuf-go v1.36.12 (same bytes; the same inputs accepted).
-        rev="d60ae05955c46ca429d0cb42be01bf4acc494072",
+        # Then (2026-12-05, #84 7445988085; approved by the user 2026-12-05) branch
+        # `goose-lean-kvfixes/2026-12-05` (on d60ae0595), the three bugs the kv workload hit, one commit
+        # each: `rangeLimit` reads a range sorted by a non-key target with `SortOrder` NONE whole, as
+        # `sortRangeResults` sorts it ascending (b05777695, the cherry-pick of 6cb3f6108, our open
+        # upstream PR; issues/etcd-range-sort-none-limit.md); `IsTxnSerializable` is false for a txn
+        # without operations (35bf587b6, issues/etcd-txn-empty-serializable.md); and `checkIntervals`
+        # checks a nested txn's puts against the deletes of the nested txns after it, a reverse pass
+        # over the level's `nestedIntervals` (a86c6b486, issues/etcd-txn-check-intervals-sibling.md).
+        rev="a86c6b48653c1cf564f9a9fd4d58735bbbc34494",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

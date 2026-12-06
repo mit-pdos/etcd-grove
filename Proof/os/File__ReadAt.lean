@@ -9,6 +9,7 @@ module
 
 public import Proof.os.ForLoeb
 public import Proof.os.ErrorOk
+public import Proof.os.WrapErrnoKnown
 public import Spec.os.File__ReadAt
 public import Proof.os.ReadAtOwn
 public import Proof.os.CrashFile
@@ -440,7 +441,7 @@ theorem os.File.ReadAt.wp_proofRacyLtQ (Pe : w64 → Prop)
            (err = eof ∧ n.toNat < vs.length ∧ ∀ i b, os.heldByte rs i b → off.toNat ≤ i →
               i < off.toNat + vs.length → i < off.toNat + n.toNat)⌝ ∨
          (∃ pe : Loc, ⌜err = interface.mkOk (go.GoType.PointerType io.fs.PathError.ty) #pe ∧
-           ∃ e : w64, Pe e ∧ e ≠ W64 0⌝ ∗ fmtErrorOk err)) }} := by
+           ∃ e : w64, Pe e ∧ e ≠ W64 0⌝ ∗ fmtErrorOk err ∗ osErrKnown err)) }} := by
   -- one `pread`, atomic: the accessor opened around it (`wp_atomic`, at `E`), the facts of the
   -- bytes it opened to restated over `rs`
   have hread : ∀ (o n : w64) (Φ : val → IProp GF), 0 ≤ o.toInt →
@@ -597,7 +598,7 @@ theorem os.File.ReadAt.wp_proofRacyLtQ (Pe : w64 → Prop)
         · have he0' : ¬ e = W64 0 := he0
           simp only [decide_eq_false he0', Bool.not_false]
           try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+          wp_apply os.wp_wrapErrno_okKP _ inner name e he0' $$ Hn Hsys as %pe #Hok #Hk
           ihave Hsl := hcomb cur $$ [Hpre Hcur]
           · iframe
           wp_for_post
@@ -608,7 +609,7 @@ theorem os.File.ReadAt.wp_proofRacyLtQ (Pe : w64 → Prop)
           obtain ⟨⟨-, hl⟩, hx⟩ := hfin cur rfl
           isplitr
           · ipureintro; exact ⟨hl, by omega, hx⟩
-          iright; iexists pe; iframe Hok; ipureintro; exact ⟨rfl, e, hPe, he0'⟩
+          iright; iexists pe; iframe Hok Hk; ipureintro; exact ⟨rfl, e, hPe, he0'⟩
     · wp_apply wp_slice_copy b cur tmp r (DFrac.own 1) $$ [Hcur Htmp] as %mm ⟨%hmm, Hcur, -⟩
       · iframe
       have hrl : 0 < r.length := List.length_pos_iff.2 hr0
@@ -687,7 +688,7 @@ theorem os.File.ReadAt.wp_proofRacyLtQ (Pe : w64 → Prop)
         · have he0' : ¬ e = W64 0 := he0
           simp only [decide_eq_false he0', Bool.not_false]
           try wp_auto
-          wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+          wp_apply os.wp_wrapErrno_okKP _ inner name e he0' $$ Hn Hsys as %pe #Hok #Hk
           ihave Hsl := hcomb _ $$ [Hpre Hcur]
           · iframe
           wp_for_post
@@ -698,7 +699,7 @@ theorem os.File.ReadAt.wp_proofRacyLtQ (Pe : w64 → Prop)
           obtain ⟨⟨-, hl⟩, hx⟩ := hfin _ hc2l
           isplitr
           · ipureintro; exact ⟨hl, by omega, hx⟩
-          iright; iexists pe; iframe Hok; ipureintro; exact ⟨rfl, e, hPe, he0'⟩
+          iright; iexists pe; iframe Hok Hk; ipureintro; exact ⟨rfl, e, hPe, he0'⟩
 
 /-- **`specRacyLt`**: `wp_proofRacyLtQ` at `Pe e := FsNoErr → e = 0` (when `FsNoErr` holds, a
 `pread` returns errno 0, `pread_noErr` through `wp_ext_post`), so a `*PathError`, of an errno
@@ -731,10 +732,10 @@ theorem os.File.ReadAt.wp_proofRacyLt : os.File.ReadAt.specRacyLt (GF := GF) (hG
   iframe
   isplitr
   · ipureintro; exact h
-  icases Hr with (%h4 | ⟨%pe, %hpe, Hok⟩)
+  icases Hr with (%h4 | ⟨%pe, %hpe, Hok, Hk⟩)
   · ileft; ipureintro; exact h4
   · obtain ⟨hpe1, e, he, hne0⟩ := hpe
-    iright; iexists pe; iframe Hok
+    iright; iexists pe; iframe Hok Hk
     ipureintro; exact ⟨hpe1, fun h => hne0 (he h)⟩
 
 /-- **The racing read** (`specRacy`): `specRacyLt`'s post, weakened. -/

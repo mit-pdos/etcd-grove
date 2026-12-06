@@ -2,16 +2,16 @@
 
 # `osfs/walfs`: its top-level statements' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `seglog_crash_robust`,
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `seglog_crash_robust`,
 `dirswap_crash_robust` and `crash_robust` hold together with `Robust`'s antecedents: the directory
-`/w`, the machine's file system that root alone, empty (`Robustness/FsStart.lean`), so that nothing
+`/w`, the machine's file system that root alone, empty (`GooseLang/Ext/Fs/Start.lean`), so that nothing
 is below it (no `wal`, `seg` or `seg.tmp`: `fsOneRoot_entry`, `fsOneRoot_lookup_append`). Checked by
 `etc/premise-witness.py`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.osfs.walfs.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 
@@ -28,7 +28,7 @@ attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsEx
 
 open Robustness Fs
 
-theorem seglog_crash_robust.premisesSat : premise_sat% seglog_crash_robust.spec := by
+theorem seglog_crash_robust.premisesSat : assumption_sat% seglog_crash_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   exact ⟨freshState (fsOneRoot (slashB :: go!"w"), ((), ())), ⟨((), ((), ())), ∅⟩, slashB :: go!"w",
@@ -36,7 +36,7 @@ theorem seglog_crash_robust.premisesSat : premise_sat% seglog_crash_robust.spec 
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
       (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, trivial⟩)).2⟩
 
-theorem dirswap_crash_robust.premisesSat : premise_sat% dirswap_crash_robust.spec := by
+theorem dirswap_crash_robust.premisesSat : assumption_sat% dirswap_crash_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   exact ⟨freshState (fsOneRoot (slashB :: go!"w"), ((), ())), ⟨((), ((), ())), ∅⟩, slashB :: go!"w", 0,
@@ -44,7 +44,7 @@ theorem dirswap_crash_robust.premisesSat : premise_sat% dirswap_crash_robust.spe
     (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
       (fresh_freshState _) (by exts_init) (by exact ⟨fsInit_fsOneRoot _ hr, trivial, trivial⟩)).2⟩
 
-theorem crash_robust.premisesSat : premise_sat% crash_robust.spec := by
+theorem crash_robust.premisesSat : assumption_sat% crash_robust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
   have h0 : ∀ b, (fsOneRoot (slashB :: go!"w")).lookup (child (slashB :: go!"w") b) = none :=

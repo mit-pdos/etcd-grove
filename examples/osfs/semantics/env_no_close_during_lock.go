@@ -22,7 +22,7 @@ import (
 // one is in flight (a restriction on programs in the semantics itself).
 //
 // Lean: Impl.lean: the header's "Environment" and "Locks", LockStep's
-// docstring, IsFsStep "Close"'s comment; Premises.lean: NoIoErr's docstring
+// docstring, IsFsStep "Close"'s comment; Assumptions.lean: NoIoErr's docstring
 // ("Fds and locks").
 //
 // Excluded (by the environment, so the model need not describe it): below,

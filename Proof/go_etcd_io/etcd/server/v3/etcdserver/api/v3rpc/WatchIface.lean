@@ -185,24 +185,29 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     watchReqLit l m ⊢ |={⊤}=> (pbWatchRequest (GF := GF)).send l m := by
   simp only [pbWatchRequest]
   unfold watchReqLit watchReqSend
-  iintro ⟨%v, Hl, -, Hm⟩
+  iintro ⟨%v, Hl, %Huf, Hm⟩
   ihave %Hln := typedPointsto_not_null _ _ _ $$ Hl
   iStructNamed Hl
   ipersist RequestUnion
-  iclear state unknownFields sizeCache
+  ipersist unknownFields
+  irename unknownFields => Huf0
+  iclear state sizeCache
   cases m with
   | create c =>
     icases Hm with ⟨%w, %q, %cv, %dk, %de, %df, %Hc, Hw, Hq, Hk, He, Hf⟩
-    obtain ⟨hu, -, h1, h2, h3, h4, h5⟩ := Hc
+    obtain ⟨hu, hcu, h1, h2, h3, h4, h5⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
     ipersist CreateRequest; ipersist Key; ipersist RangeEnd; ipersist StartRevision
     ipersist ProgressNotify; ipersist Filters; ipersist PrevKv; ipersist WatchId; ipersist Fragment
+    ipersist unknownFields
     ipersist Hk; ipersist He; ipersist Hf
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -214,19 +219,23 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
     unfold createReqSend
     isplitr
     · ipureintro; exact Hqn
+    isplitr
+    · rw [← hcu]; iexact unknownFields
     iexists cv.Key', cv.RangeEnd', cv.Filters'
     rw [← h1, ← h2, ← h3, ← h4, ← h5]
     iframe #
   | cancel id =>
     icases Hm with ⟨%w, %q, %xv, %Hc, Hw, Hq⟩
-    obtain ⟨hu, -, h1⟩ := Hc
+    obtain ⟨hu, hcu, h1⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
     iStructNamed Hq
-    ipersist CancelRequest; ipersist WatchId
+    ipersist CancelRequest; ipersist WatchId; ipersist unknownFields
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
@@ -237,31 +246,40 @@ theorem pbWatchRequest_send_intro (l : Loc) (m : WatchReqM) (_hb : (pbWatchReque
       iexists w
       iframe CancelRequest
       ipureintro; exact hu
+    isplitr
+    · rw [← hcu]; iexact unknownFields
     rw [← h1]
     iexact WatchId
   | progress =>
     icases Hm with ⟨%w, %q, %pv, %Hc, Hw, Hq⟩
-    obtain ⟨hu, -⟩ := Hc
+    obtain ⟨hu, hcu⟩ := Hc
     ihave %Hqn := typedPointsto_not_null _ _ _ $$ Hq
     iStructNamed Hw
-    ipersist ProgressRequest
+    iStructNamed Hq
+    ipersist ProgressRequest; ipersist unknownFields
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     iexists q
     isplitr
     · ipureintro; exact Hqn
-    unfold oneofProgress
-    iexists w
-    iframe ProgressRequest
-    ipureintro; exact hu
+    isplitr
+    · unfold oneofProgress
+      iexists w
+      iframe ProgressRequest
+      ipureintro; exact hu
+    rw [← hcu]; iexact unknownFields
   | other =>
     icases Hm with %Hu
     imodintro
     isplitr
     · ipureintro; exact Hln
+    isplitr
+    · rw [← Huf]; iexact Huf0
     iexists v.RequestUnion'
     iframe RequestUnion
     ipureintro; exact Hu

@@ -153,7 +153,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     (hRev : mvcc.storeTxnWrite.Rev.spec (GF := GF) (hG := hG))
     (hNotify : mvcc.watchableStore.notify.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG) := by
-  intro trace tw s st γ ilog pend puts deletes putSize P crev ld G R Tr
+  intro trace tw s st γ ilog pend puts deletes putSize P crev ld G R Tr Zu
   wp_start as ⟨Hw, #Hhook, HPh, #HokN, HG, #HFG, Hcb⟩
   iunfold mvcc.isWatchTxnWriteT at Hw
   iNamed Hw
@@ -191,7 +191,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       iapply Hcore; iexact HYc
     ihave Hcb := (mvcc.wsEndCbY_nil_iff γ ilog crev R).1 $$ Hcb
     wp_apply (hEnd trace mw st γ.st (.write ilog [] puts deletes putSize) crev iprop(True)
-        (mvcc.slotYc γ.st ilog crev) G R Tr) $$ [$Hte HPh HG Hcb]
+        (mvcc.slotYc γ.st ilog crev) G R Tr Zu) $$ [$Hte HPh HG Hcb]
       as ⟨Hrd, -, Hpost, Htrc, HX⟩
     · isplitl [HPh]
       · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh; rw [mvcc.logQPre_nil]
@@ -202,10 +202,10 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       iframe HG HFG Hcb
     simp only [mvcc.txnEndPostH, mvcc.txnEndXPost, mvcc.commitLog, ↓reduceIte, mvcc.logQPost_nil]
     icases Hpost with ⟨#Hc, -⟩
-    icases HX with ⟨HG, HR⟩
+    icases HX with ⟨HG, HR, HZu⟩
     (try wp_auto)
     iapply HΦ
-    iframe Hrd Hc Htrc HG HR
+    iframe Hrd Hc Htrc HG HR HZu
   have hne : pend ≠ [] := fun h => Hif (hpend.1 h)
   (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Rev")]; wp_call
@@ -487,7 +487,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   -- the lock's outer quarter of the committed log's authority, lent to the commit (unit W-K)
   icases mvcc.body_commit s γ σ' $$ HP with ⟨Hq, Hcommit⟩
   wp_apply (hEnd trace mw st γ.st (.write ilog pend puts deletes putSize) crev iprop(True) Y G
-      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr) $$ [$Hte HPh Hq HG Hcb]
+      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr Zu) $$ [$Hte HPh Hq HG Hcb]
     as ⟨Hrd, -, Hpost, Htrc, HX⟩
   · isplitl [HPh Hq]
     · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh HokN
@@ -495,7 +495,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     simp only [mvcc.txnEndX]
     iframe HG HFG Hcb
   simp only [mvcc.txnEndXPost]
-  icases HX with ⟨HG, Hslot, HR⟩
+  icases HX with ⟨HG, ⟨Hslot, HR⟩, HZu⟩
   have hcl : mvcc.commitLog ilog pend = ilog ++ [pend] := by
     unfold mvcc.commitLog; rw [if_neg hne]
   simp only [mvcc.txnEndPostH, hcl, mvcc.logQPost_ne γ.st ilog pend hne Hwq]
@@ -535,7 +535,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     exact ⟨hs'', hsr'', hur''⟩
   (try wp_auto)
   iapply HΦ
-  iframe Hrd Hc Htrc HG HR
+  iframe Hrd Hc Htrc HG HR HZu
 
 end proof
 

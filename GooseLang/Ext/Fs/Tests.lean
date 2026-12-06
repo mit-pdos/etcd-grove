@@ -45,7 +45,7 @@ check of the trusted definitions).
 module
 
 public import GooseLang.Ext.Fs.Lookup
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.CommitMono
 public import GooseLang.Ext.Fs.CrashSizes
 public import Perennial.Golang.Defn.PostLang

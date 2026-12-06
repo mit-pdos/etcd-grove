@@ -37,7 +37,8 @@ theorem auth.tokenNop_ok (p : Loc) (M : AuthMode) :
   iintro #Hpkg
   icases authErrVar_of_init .authFailed $$ Hpkg with ⟨%eAF, #HeAF⟩
   simp only [AuthErr.var]
-  iunfold tokenProviderOk
+  iapply tokenProviderOk_of_F
+  iunfold tokenProviderOkF
   iexists (iprop(True) : IProp GF), _
   isplitr
   · ipureintro; rfl

@@ -77,7 +77,7 @@ theorem apply.adminPassL_of_verdict (M : auth.AuthMode) (hs : List auth.AuthStat
   intro _
   cases M with
   | on γa => intro stl hl; exact (hv stl hl).1 rfl
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- A check that refused (`err ≠ nil`) at the latest state. -/
@@ -87,7 +87,7 @@ theorem apply.adminRejL_of_verdict (M : auth.AuthMode) (hs : List auth.AuthState
     apply.adminRejL M hs rq := by
   cases M with
   | on γa => intro stl hl hok; exact herr ((hv stl hl).2 hok)
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 end pure

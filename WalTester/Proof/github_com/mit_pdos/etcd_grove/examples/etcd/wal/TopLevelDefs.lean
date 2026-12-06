@@ -38,7 +38,7 @@ attribute [local instance] fsExts fsExtsInterp
 def tIo : IoSet := ⟨fun _ _ => True, fun _ => True⟩
 
 /-- **The file system does not fail** (the etcd examples' `etcdSQ`). -/
-abbrev tSQ : StepPrem := StepPrem.and (NoIoErr tIo) (NoMapLockErr tIo)
+abbrev tSQ : StepAssumption := StepAssumption.and (NoIoErr tIo) (NoMapLockErr tIo)
 
 /-- **A crash keeps no CRC collision in the WAL's images** (`W1`, `walInv_crash`'s premise). -/
 def tQ : OsState → OsState → Prop := fun st st' => W1 walCodec st st'

@@ -94,11 +94,13 @@ needs back on every exit (its last write of its named result `db` excludes the p
 by holding all of `boltState`); the frozen `Tx.Commit.spec` takes `P :=` the update.
 B8 (`notes/bbolt-durability-core.md`): the update's commit is a family over the version it makes
 (`ncAUd`, `COMM Q' (ν + 1)`), and on success the synced mark of that version (`syncedB`: `writeMeta`'s
-second `fdatasync` done, its `bMeta` at the new state, `bMeta_syncedB`). -/
+second `fdatasync` done, its `bMeta` at the new state, `bMeta_syncedB`). B8′ (ledger 2026-12-06): the update's
+commit hands over the synced mark of the version before (`syncedB … ν`: `metalock`'s resource `metaR` holds it
+at the commit point). -/
 abbrev Tx.Commit_err.spec : Prop :=
   ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q : Nat → IProp GF) (P : IProp GF),
   (P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
+        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
@@ -244,7 +246,7 @@ theorem Tx.Commit_err.wp_proof'
   -- U11i: the update's carrier `P` (`Hau`) is lent to `spill` and `commitFreelist` as the page
   -- pool's lease (`poolR_of_au`)
   have hPK : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) K.B 1 D' ν }> @ ⊤ \ ↑K.N, ∅
-      <{ ⌜D' = T.base⌝ ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
+      <{ ⌜D' = T.base⌝ ∗ syncedB K.B ν ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
     refine hP.trans ?_
     unfold boltStateV
     rw [hB, hN]

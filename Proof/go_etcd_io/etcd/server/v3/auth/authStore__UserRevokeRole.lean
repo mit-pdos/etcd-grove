@@ -46,6 +46,8 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     auth.authStore.UserRevokeRole.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name role en sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
   icases authErrVar_of_init .invalidAuthMgmt $$ Hpkg with ⟨%eIAM, #HeIAM⟩
   icases authErrVar_of_init .roleNotGranted $$ Hpkg with ⟨%eRNG, #HeRNG⟩
@@ -57,7 +59,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   icases Hr with ⟨%Hrnn, #HN, #HR⟩
   iunfold authWRxB at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
-  iunfold flagAt at Hen
+  ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
@@ -100,7 +102,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     isplitl [Hcs]
     · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -158,7 +160,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -286,7 +288,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -328,15 +330,15 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
       iframe Huu Hunm Hupw Hsl' Huo
     ipureintro
     refine ⟨by decide, hsorted', by
-        rw [Hurn]; exact List.length_pos_iff.2 ((Hok en st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
+        rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok en) st0 Hl0).2.2.2.1 name (by rw [Hlook]; rfl)),
       by rw [Hurn]; exact Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), fun x hx => ?_⟩
     rw [hroles'] at hx
-    exact (Hok en st0 Hl0).2.2.1 name roles Hlook x (Hurr ▸ (List.mem_filter.1 hx).1)
+    exact (stepOk_at (Hok en) st0 Hl0).2.2.1 name roles Hlook x (Hurr ▸ (List.mem_filter.1 hx).1)
   inext
   iintro ⟨HL, Hsw, Huu⟩
   (try wp_auto)
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-  have Hstep := Hok en st0 Hl0
+  have Hstep := stepOk_at (Hok en) st0 Hl0
   have hstep : userRevokeRoleF en name role st0 = .next (bump (putUser st0 name roles')) := by
     have : role ∈ roles := Hurr ▸ hin
     simp only [userRevokeRoleF, hnr, Hlook, this, if_false, if_true, hroles', Hurr]
@@ -353,8 +355,8 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUser _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
-    intro hM; subst hM; exact Hl0
-  have Hl1 := histLast_after M hs (putUser st0 name roles') rev (fun h => by subst h; exact Hl0) Hrev
+    intro hM; exact absurd hM (by simp [HMon])
+  have Hl1 := histLast_after M hs (putUser st0 name roles') rev (fun h => absurd h (by simp [HMon])) Hrev
   imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
   (try wp_auto)
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -420,7 +422,7 @@ theorem auth.authStore.UserRevokeRole.wp_tieB
   isplitl [HPost]
   · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
   isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩

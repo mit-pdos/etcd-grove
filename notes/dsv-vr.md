@@ -156,7 +156,7 @@ becomes `∀ G L π, ∃ (_ : DecoderRep), JsonHyps`, `JsonHyps` = `{newDecoder,
 
 **Premise witness.** `examples/vsrnet/TopLevelWitness.lean` (new): `vr_remote_robust.premisesSat :
 premise_sat% vr_remote_robust.spec` (twelve fresh machines, `vrKitAddrs` distinct and valid by
-`decide`; the JSON premise is an Iris contract, left out by `premise_sat%`); `etc/premise-witness.py
+`decide`; the JSON premise is an Iris contract, left out by `premise_sat%` (renamed 2026-12-05: `assumption_sat%`)); `etc/premise-witness.py
 --check` ok, vr not in the baseline.
 
 **Checks (round 11, head after the scratch drop).** Built on fk-lean2 (`FKLEAN_HOST=fk-lean2

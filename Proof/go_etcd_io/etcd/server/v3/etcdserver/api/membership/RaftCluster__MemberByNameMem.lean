@@ -51,7 +51,8 @@ theorem membership.RaftCluster.MemberByName.wp_proofMem
   intro c mem name k mm hk hname huniq
   wp_start as ⟨#Hrc, Hcm⟩
   iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   iunfold membership.isRaftClusterV at Hrc
   iunfold membership.clusterMem at Hcm
   icases Hcm with ⟨%ms, Hcm⟩

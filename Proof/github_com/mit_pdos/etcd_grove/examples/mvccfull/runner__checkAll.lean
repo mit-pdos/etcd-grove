@@ -286,7 +286,7 @@ theorem runner.checkAll.wp_proof
       iframe
       ipureintro; rfl
     wp_apply (hTEnd v.ι.kv trc (.read (σOf ks ops v.ops)) 1 (etcdStorage v.bk) iprop(True)
-      iprop(True)) $$ [Htx] as ⟨Hr1, -⟩
+      iprop(True) iprop(True)) $$ [Htx] as ⟨Hr1, -⟩
     · iframe #; iframe
     (try wp_auto)
     iapply HΦ

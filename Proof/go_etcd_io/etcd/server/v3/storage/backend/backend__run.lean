@@ -123,7 +123,7 @@ theorem backend.backend.run.wp_proof
       rw [if_pos ⟨rfl, rfl⟩]
       icases Hpo with ⟨%u', Hus⟩
       try simp only [Bool.false_eq_true, ↓reduceIte]
-      icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin, -⟩
+      icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin⟩
       icases Hcnt with ⟨-, HWv⟩
       rw [method_unfold (t := go.GoType.PointerType batchTxBuffered.ty) (m := go!"Unlock") #t]
       wp_call

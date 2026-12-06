@@ -1,7 +1,7 @@
 /-
 `(*wal.WAL).sync` with no I/O error (unit `noioerr`, `notes/wal-units/noioerr.md`): `sync.spec` and
 `sync.specC` over a semantics whose steps satisfy **no I/O error on chosen files** (`FsStepSat (NoIoErr
-Sio)`, `GooseLang/Ext/Fs/Premises.lean`), with the coverage the user chose for now (2026-11-15, coverage
+Sio)`, `GooseLang/Ext/Fs/Assumptions.lean`), with the coverage the user chose for now (2026-11-15, coverage
 (a), `notes/decisions.md`, "fsExt: no I/O errors on chosen files"): every file of the roots' trees (etcd's
 data directory), `∀ st i, Sio.ino st i`. The flushed stream's end at most `maxBytes` (ext4's `s_maxbytes`:
 a write reaching it fails with `EFBIG` whether or not the premise holds, since no write can succeed
@@ -10,7 +10,7 @@ there). Proved in `Proof/.../wal/WAL__syncNoErr.lean`. Lean-first.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncC
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.FilteredSem
 
 @[expose] public section

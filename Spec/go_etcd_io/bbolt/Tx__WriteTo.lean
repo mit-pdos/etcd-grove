@@ -11,6 +11,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.Api
 public import Proof.io.SectionReader
+public import Proof.errors.ErrStr
 
 @[expose] public section
 
@@ -36,12 +37,12 @@ abbrev Tx.WriteTo.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (D : Data)
     (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8),
   io.writerPlain w →
-  {{ boltTx (GF := GF) tx γ q (TxView.ro D) ∗ io.writerOk w Wr ∗ Wr c bs₀ }}
+  {{ boltTx (GF := GF) tx γ q (TxView.ro D) ∗ io.writerOk w Wr http.errStrOk ∗ Wr c bs₀ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, boltTx tx γ q (TxView.ro D) ∗ Wr true (bs₀ ++ bs) ∗
         ((⌜err = GoInterface.nil ∧ boltImage bs D⌝ ∗ boltImageRcpt bs) ∨
-          ⌜err ≠ GoInterface.nil⌝) }}
+          (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err)) }}
 
 end spec
 

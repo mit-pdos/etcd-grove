@@ -84,22 +84,6 @@ theorem crashLeaves_mono {h : NamesH} {j : Ino} {b : GoString} {P P' : Option No
     (hc : CrashLeaves h j b P n) (hP : ∀ v, P v → P' v) : CrashLeaves h j b P' n :=
   fun K hK => hP _ (hc K hK)
 
-/-- A crash leaves the bytes of a file whose bytes are all durable and whose size cannot move. -/
-theorem fileCrashed_dur {m : OsMeta} {dq : DFrac} {bs : List w8} {f : OsFile}
-    (hlo : m.lo = bs.length) (hhi : m.hi = bs.length)
-    (hc : FileCrashedR m [(0, dq, bs.map durB)] (some f)) : f.contents = bs := by
-  obtain ⟨-, h1, h2, hr, -, -⟩ := hc f rfl
-  have hs : f.size = bs.length := by omega
-  apply List.ext_getElem
-  · simp [OsFile.contents, hs]
-  · intro k hk1 hk2
-    simp only [OsFile.contents, List.getElem_map, List.getElem_range]
-    have hk : k < (bs.map durB).length := by simpa using hk2
-    rcases hr _ (List.mem_singleton_self _) k hk (by simp; omega) with ⟨s, hs'⟩ | ⟨hl, -⟩
-    · simp only [List.getElem_map, List.mem_singleton, Prod.mk.injEq] at hs'
-      simpa using hs'.1
-    · simp at hk hl; omega
-
 end pure
 
 /-! ### Durable names and files -/

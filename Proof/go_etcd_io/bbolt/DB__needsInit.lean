@@ -1,12 +1,17 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/DB__needsInit.lean` (U11 of `notes/bbolt-proof-plan.md`; until
 the fork's 2026-11-25 port of the etcd fork's recovery, `Open/MetasZero.lean`'s `metasZero`): the
-file's bytes read whole, then compared byte by byte with `initImage`'s.
+file's bytes read whole, then compared byte by byte with `initImage`'s; since the fork's 8ca0aa7 (#88),
+both meta pages read in place and validated before `validMetaOverPages`.
 -/
 module
 
 public import Spec.go_etcd_io.bbolt.DB__needsInit
 public import Spec.go_etcd_io.bbolt.DB__validMetaOverPages
+public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
+public import Spec.go_etcd_io.bbolt.internal.common.Page__Meta
+public import Spec.go_etcd_io.bbolt.internal.common.Meta__Validate
+public import Proof.go_etcd_io.bbolt.internal.common.Lemmas.Layout
 public import Perennial.Proof.io
 
 @[expose] public section
@@ -24,6 +29,19 @@ open Fs
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt
 
+section views
+variable [GooseExts]
+
+/-- A page's meta is the decoding of 64 bytes 16 past its offset (as `validMetaOverPages`' proof's
+`metaOf_view`, a proof module this one cannot import). -/
+private theorem metaOf_view' (B : List w8) (i : Nat) :
+    metaOf (bytesAt B (4096 * i) 4096) = (decode ((B.drop (i * 4096 + 16)).take 64) : go_etcd_io.bbolt.internal.common.Meta) := by
+  unfold metaOf bytesAt
+  rw [List.drop_take, List.drop_drop, List.take_take, Nat.min_eq_left (by decide),
+    Nat.mul_comm 4096 i]
+
+end views
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -35,7 +53,10 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 theorem DB.needsInit.wp_proof
     (hRead : os.File.ReadAt.specRacyLt (GF := GF) (hG := hG))
     (hImage : DB.initImage.spec (GF := GF) (hG := hG))
-    (hVM : DB.validMetaOverPages.spec (GF := GF) (hG := hG)) :
+    (hVM : DB.validMetaOverPages.spec (GF := GF) (hG := hG))
+    (hPIB : DB.pageInBuffer.spec_own (GF := GF) (hG := hG))
+    (hMeta : internal.common.Page.Meta.spec (GF := GF) (hG := hG))
+    (hValidate : internal.common.Meta.Validate.spec (GF := GF) (hG := hG)) :
     DB.needsInit.spec (GF := GF) (hG := hG) := by
   intro db f fd p dqdb dqf dq dqb d ro xs hrd hp hx
   rcases p with ⟨pp, pi, pcs⟩; dsimp only at hp ⊢; subst hp
@@ -46,7 +67,7 @@ theorem DB.needsInit.wp_proof
     iapply HΦ
     iframe Hf Hps Hro Hfo Hfd Hb
     ileft; ipureintro
-    refine ⟨rfl, fun _ => rfl, fun _ => Or.inl rfl, fun _ i _ h => ?_⟩
+    refine ⟨rfl, fun _ => rfl, fun _ => Or.inl rfl, fun _ => Or.inr (fun i _ h => ?_), fun _ _ => rfl⟩
     have := h.1; simp only [List.length_map, h0, Nat.zero_div] at this; omega
   ihave #Hio : (isPkgInit (PROP := IProp GF) pkg_id.io) $$ []
   · iPkgInit
@@ -63,14 +84,22 @@ theorem DB.needsInit.wp_proof
     try wp_auto
     iapply HΦ
     iframe Hf Hps Hro Hfo Hfd Hb
-    ileft; ipureintro; exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h), fun (h : false = true) => (nomatch h)⟩
+    ileft; ipureintro; exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h),
+      fun (h : false = true) => (nomatch h), fun (h : true = false) => (nomatch h)⟩
   try wp_auto
   wp_if_destruct
   · -- more than four pages
     try wp_auto
     iapply HΦ
     iframe Hf Hps Hro Hfo Hfd Hb
-    ileft; ipureintro; exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h), fun (h : false = true) => (nomatch h)⟩
+    ileft; ipureintro
+    refine ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h),
+      fun (h : false = true) => (nomatch h), fun _ hni => ?_⟩
+    exfalso
+    rcases hni with h | ⟨⟨hl, -⟩, -⟩
+    · exact h0 h
+    · simp only [List.length_map] at hl
+      rw [show W64 4096 * W64 4 = W64 16384 from rfl] at Hif; word
   have hle : xs.length ≤ 16384 := by
     have := Hif
     first
@@ -125,14 +154,16 @@ theorem DB.needsInit.wp_proof
   ihave IH : (∃ (k : Nat) (bv : w8) (jv : w64) (wv : Bool),
       "i" ∷ i_ptr ↦ W64 (k : Int) ∗ "b" ∷ b_ptr ↦ bv ∗ "j" ∷ j_ptr ↦ jv ∗
       "whole" ∷ whole_ptr ↦ wv ∗
-      "%Hk" ∷ ⌜k ≤ xs.length ∧ ∀ (i : Nat) (c : w8), i < k → B[i]? = some c →
-        c = W8 0 ∨ I[i]? = some c⌝ ∗
+      "%Hk" ∷ ⌜k ≤ xs.length ∧ (∀ (i : Nat) (c : w8), i < k → B[i]? = some c →
+        c = W8 0 ∨ I[i]? = some c) ∧
+        (wv = true → B.length = I.length ∧ ∀ i < k, B[i]? = I[i]?)⌝ ∗
       "Hsl" ∷ sl ↦* B ∗ "Him" ∷ im ↦* I : IProp GF) $$ [i b j whole Hsl Him]
   · iexists 0, _, _, _
     simp only [named]
     iframe i b j whole Hsl Him
     ipureintro
-    exact ⟨Nat.zero_le _, fun i _ h => absurd h (Nat.not_lt_zero _)⟩
+    refine ⟨Nat.zero_le _, fun i _ h => absurd h (Nat.not_lt_zero _), fun hw => ⟨?_, fun i h => absurd h (Nat.not_lt_zero _)⟩⟩
+    simp_all
   wp_for IH
   have hkZ : sint.Z (W64 (k : Int)) = (k : Int) := by word
   rw [hsl, hkZ]
@@ -161,7 +192,7 @@ theorem DB.needsInit.wp_proof
         (bk = ik ∨ bk = W8 0) → c = W8 0 ∨ I[i]? = some c := by
       intro i c hi hc hbe
       rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | h
-      · exact Hk.2 i c h hc
+      · exact Hk.2.1 i c h hc
       · subst h
         rw [hbk] at hc
         cases hc
@@ -179,7 +210,10 @@ theorem DB.needsInit.wp_proof
       rw [show W64 ((k + 1 : Nat) : Int) = W64 (k : Int) + W64 1 by word]
       iframe i b j whole Hsl Him
       ipureintro
-      exact ⟨by omega, fun i c hi hc => hstep i c hi hc (Or.inl he)⟩
+      refine ⟨by omega, fun i c hi hc => hstep i c hi hc (Or.inl he), fun hw => ⟨(Hk.2.2 hw).1, fun i hi => ?_⟩⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | h
+      · exact (Hk.2.2 hw).2 i h
+      · subst h; rw [hbk, hik, he]
     · rw [decide_eq_false he]
       wp_auto
       by_cases hz : bk = W8 0
@@ -193,7 +227,7 @@ theorem DB.needsInit.wp_proof
         rw [show W64 ((k + 1 : Nat) : Int) = W64 (k : Int) + W64 1 by word]
         iframe i b j whole Hsl Him
         ipureintro
-        exact ⟨by omega, fun i c hi hc => hstep i c hi hc (Or.inr hz)⟩
+        exact ⟨by omega, fun i c hi hc => hstep i c hi hc (Or.inr hz), fun (h : false = true) => nomatch h⟩
       · -- a byte `init` does not write: not an interrupted `init`
         rw [decide_eq_false hz]
         wp_auto
@@ -204,7 +238,14 @@ theorem DB.needsInit.wp_proof
         iframe Hf Hps Hro Hfo Hfd Hb
         ileft
         ipureintro
-        exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h), fun (h : false = true) => (nomatch h)⟩
+        refine ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h),
+          fun (h : false = true) => (nomatch h), fun _ hni => ?_⟩
+        exfalso
+        rcases hni with h | ⟨⟨-, hp⟩, -⟩
+        · exact h0 h
+        · rcases hp k bk hbk with h | h
+          · exact hz h
+          · rw [hI, hik] at h; cases h; exact he rfl
   · simp only [hlt, _root_.decide_false, intoVal_eq_iff, Bool.false_eq_true, ↓reduceIte,
       decide_eq_true_eq]
     have hpart : initPartial (List.map Prod.fst xs) := by
@@ -216,11 +257,103 @@ theorem DB.needsInit.wp_proof
         · rw [List.getElem?_eq_none h] at hc
           cases hc
       rw [hI]
-      exact Hk.2 i c (by omega) hc
+      exact Hk.2.1 i c (by omega) hc
     wp_auto
     wp_if_destruct
     · -- the fork's 2c660ee: a valid meta over the pages it names is a database
+      clear Hk
       imod ownSlice_persist sl _ _ $$ Hsl with #Hsl
+      try wp_auto
+      -- the fork's 8ca0aa7 (#88): without two valid metas, an interrupted `init`
+      ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
+      · iPkgInit
+      have hB0 : B ≠ [] := by intro h; rw [h, List.length_nil] at hBl; omega
+      ihave %Hp := ownSlice_ptr_pos _ _ _ hB0 $$ Hsl
+      icases ownSlice_bytes_acc go.uint8 (.scalar _ _ .isPlainScalar_uint8) _ _ _ Hp $$ Hsl
+        with ⟨#Hbs, -⟩
+      rw [flatMap_encode_w8]
+      icases persistent_entails_left (internal.common.bytesPointsto_in_bounds _ _ _ hB0) $$ Hbs
+        with ⟨-, %Hib⟩
+      ihave IH1 : (∃ (n : Nat), "i" ∷ i_ptr ↦ W64 (n : Int) ∗
+          "%Hn" ∷ ⌜n ≤ 2 ∧ ∀ i' < n, i' < B.length / 4096 ∧
+            metaValid (metaOf (bytesAt B (4096 * i') 4096))⌝ : IProp GF) $$ [i]
+      · iexists 0
+        simp only [named]
+        iframe i
+        ipureintro
+        exact ⟨by decide, fun i' h => absurd h (Nat.not_lt_zero _)⟩
+      wp_for IH1
+      have hnZ : sint.Z (W64 (n : Int)) = (n : Int) := by word
+      wp_if_destruct
+      · have hn2 : n < 2 := by word
+        try wp_auto
+        wp_if_destruct
+        · -- meta page `n` not in the file
+          try wp_auto
+          iapply wp_for_post_return
+          wp_auto
+          iapply HΦ
+          rw [fileOwn_eq]
+          iframe Hf Hps Hro Hfo Hfd Hb
+          ileft; ipureintro
+          refine ⟨rfl, fun h => absurd h h0, fun _ => Or.inr (hB ▸ hpart),
+            fun _ => Or.inl ⟨n, hn2, fun h => ?_⟩, fun _ _ => rfl⟩
+          have := h.1
+          word
+        have hiB : n < B.length / 4096 := by word
+        wp_apply hPIB db sl (W64 (n : Int)) dqdb (by word) (by word) Hp $$ [Hps] as Hps
+        · iframe Hps; try iframe #
+        have hi64 : (W64 (n : Int)).toNat = n := by word
+        rw [hi64]
+        wp_apply hMeta (sl.ptr +ₗ ((n * 4096 : Nat) : Int)) (by simp [Loc.add]; omega)
+          (by simp [Loc.add]; omega)
+        try wp_auto
+        have e16 : sl.ptr +ₗ ((n * 4096 : Nat) : Int) +ₗ 16 =
+            sl.ptr +ₗ ((n * 4096 + 16 : Nat) : Int) := by
+          simp [Loc.add]; omega
+        rw [e16]
+        icases bytesPointsto_view_read (V := go_etcd_io.bbolt.internal.common.Meta) sl.ptr DFrac.discard B (n * 4096 + 16) _ rfl
+          (by omega) Hp $$ Hbs with ⟨#HM, -⟩
+        rw [← metaOf_view' B n]
+        generalize hmv : metaOf (bytesAt B (4096 * n) 4096) = mv
+        wp_apply hValidate _ _ _ (by simp [Loc.add]; omega) $$ [HM] as %e1 ⟨-, %He1⟩
+        · iexact HM
+        cases e1 with
+        | ok ei =>
+          -- meta page `n` does not validate
+          try wp_auto
+          iapply wp_for_post_return
+          wp_auto
+          iapply HΦ
+          rw [fileOwn_eq]
+          iframe Hf Hps Hro Hfo Hfd Hb
+          ileft; ipureintro
+          refine ⟨rfl, fun h => absurd h h0, fun _ => Or.inr (hB ▸ hpart),
+            fun _ => Or.inl ⟨n, hn2, fun h => ?_⟩, fun _ _ => rfl⟩
+          have h2 := h.2
+          rw [hmv] at h2
+          exact nomatch He1.2 h2
+        | nil =>
+          have hval : metaValid mv := He1.1 rfl
+          try wp_auto
+          wp_for_post
+          iframe
+          iexists n + 1
+          simp only [named]
+          rw [show W64 ((n + 1 : Nat) : Int) = W64 (n : Int) + W64 1 by word]
+          iframe i
+          ipureintro
+          refine ⟨by omega, fun i' hi' => ?_⟩
+          rcases Nat.lt_succ_iff_lt_or_eq.mp hi' with h | h
+          · exact Hn.2 i' h
+          · subst h; rw [hmv]; exact ⟨hiB, hval⟩
+      have hn2 : ¬ n < 2 := by word
+      have hd : decide (sint.Z (W64 (n : Int)) < sint.Z (W64 2)) = false :=
+        decide_eq_false (by rw [hnZ]; word)
+      try simp only [hd, decide_true, decide_false, ↓reduceIte]
+      have Hall : ∀ i' < 2, i' < B.length / 4096 ∧ metaValid (metaOf (bytesAt B (4096 * i') 4096)) :=
+        fun i' h => Hn.2 i' (by omega)
+      clear Hn hnZ hd
       try wp_auto
       ihave IH2 : (∃ (n : Nat), "i" ∷ i_ptr ↦ W64 (n : Int) ∗
           "%Hn" ∷ ⌜n ≤ 2 ∧ ∀ i' < n, ¬ metaOverPages B i'⌝ : IProp GF) $$ [i]
@@ -257,21 +390,45 @@ theorem DB.needsInit.wp_proof
           rw [fileOwn_eq]
           iframe Hf Hps Hro Hfo Hfd Hb
           ileft; ipureintro
-          exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h), fun (h : false = true) => (nomatch h)⟩
+          refine ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h),
+            fun (h : false = true) => (nomatch h), fun _ hni => ?_⟩
+          exfalso
+          rcases hni with h | ⟨-, i', hi', hn⟩
+          · exact h0 h
+          · exact hn (Hall i' hi')
       · have hn2 : ¬ n < 2 := by word
         try wp_auto
         iapply HΦ
         rw [fileOwn_eq]
         iframe Hf Hps Hro Hfo Hfd Hb
         ileft; ipureintro
-        refine ⟨rfl, fun h => absurd h h0, fun _ => Or.inr (hB ▸ hpart), fun _ i' hi' => Hn.2 i' (by omega)⟩
+        refine ⟨rfl, fun h => absurd h h0, fun _ => Or.inr (hB ▸ hpart),
+          fun _ => Or.inr (fun i' hi' => Hn.2 i' (by omega)), fun _ _ => rfl⟩
     · -- `init`'s whole image: a database
       try wp_auto
       iapply HΦ
       rw [fileOwn_eq]
       iframe Hf Hps Hro Hfo Hfd Hb
       ileft; ipureintro
-      exact ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h), fun (h : false = true) => (nomatch h)⟩
+      refine ⟨rfl, fun h => absurd h h0, fun (h : false = true) => (nomatch h),
+        fun (h : false = true) => (nomatch h), fun _ hni => ?_⟩
+      exfalso
+      have hk : k = xs.length := by omega
+      obtain ⟨hlen, hall⟩ := Hk.2.2 rfl
+      have hBI : B = I := List.ext_getElem? fun i => by
+        rcases Nat.lt_or_ge i B.length with h | h
+        · exact hall i (by omega)
+        · rw [List.getElem?_eq_none h, List.getElem?_eq_none (by omega)]
+      rcases hni with h | ⟨-, i', hi', hn⟩
+      · exact h0 h
+      · apply hn
+        rw [hBI, ← hI]
+        refine ⟨by rw [initImg_length]; omega, ?_⟩
+        rw [initImg_slot i' (by omega)]
+        rcases (show i' = 0 ∨ i' = 1 by omega) with rfl | rfl
+        · simp only [List.getElem_cons_zero]; rw [metaOf_metaBuf]; exact initMv_valid 0
+        · simp only [List.getElem_cons_succ, List.getElem_cons_zero]; rw [metaOf_metaBuf]
+          exact initMv_valid 1
 
 end proof
 
