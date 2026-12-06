@@ -104,6 +104,9 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [eg : EtcdapiGS]
 
 /-- **A resource framed into an atomic update's commit** (kept across its aborts). -/
 theorem srv_aupd_frame {TA TB : Std.Tele} {Eo Ei : CoPset} {α : TA.Arg → IProp GF}
@@ -172,6 +175,46 @@ theorem readAUOf_self (γ : bbolt.BoltName) (Q : Data × Nat → IProp GF) :
   iframe Hnc
   iexists (D, ν)
   iexact HQ
+
+/-- **The data a durable prefix ends at has no empty value** (`srvVals.law` for a durable prefix: the
+writer's reset gives `evDur`, not `evLbG`): the durable list is a prefix of the live generation's
+log (`logInv`'s `durPre evs δ`, `durPre_prefix`), so `LogWf.vals` covers its end state. -/
+theorem srvValsDur (g : Nat) (sn : SrvNames) (es : List Ev) :
+    srvCtx (GF := GF) g sn ∗ logCtx ∗ evDur es ⊢ |NC={⊤}=> ⌜valsNE (stEnd es)⌝ := by
+  unfold srvCtx srvInv ncfupd
+  iintro ⟨#Hsrv, #Hlog, #Hlb⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, Hc, Hp⟩
+  unfold logCtx
+  imod inv_acc logN_sub_srv $$ Hlog with ⟨>Hli, Hlclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  unfold evDur
+  icases mono_list_auth_lb_valid eg.dur 1 (durPre evs δ) es $$ Hdur Hlb with %hpre
+  have hpre' : es <+: evs := hpre.2.trans (durPre_prefix evs δ)
+  have hv : valsNE (stEnd es) := by
+    rw [stEnd_prefix hpre']; exact hwf.vals _ (nCommits_le_of_prefix hpre')
+  imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+  · inext
+    iexists g, gs, γE, evs, δ
+    iframe Hgs Hev Hdur Hg' Hoks Hsp
+    ipureintro; exact ⟨hgs, hwf⟩
+  imod Hclose $$ [Hg Hc Hp] with -
+  · inext
+    iexists evs, δ, cc
+    iframe Hg Hc Hp
+  imodintro
+  iframe Hnc
+  ipureintro; exact hv
 
 end au
 
