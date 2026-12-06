@@ -335,7 +335,7 @@ theorem txnOpRespAt_of (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) 
       cases m with
       | range rev kvs more count =>
         simp only [opWire, opRespRel, hs, Bool.false_eq_true, ↓reduceIte] at hrel
-        obtain ⟨hc, kvs', hok, hk⟩ := hrel
+        obtain ⟨hc, ⟨kvs', hok, hk⟩, -⟩ := hrel
         rw [wire_fastKeysOnly o hx] at hk
         have hk' : kvs = kvs' := by
           rw [hk]; conv => rhs; rw [← List.map_id kvs']

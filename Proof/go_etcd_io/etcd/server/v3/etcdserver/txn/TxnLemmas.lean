@@ -280,8 +280,10 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
       ∃ (kvs : List EtcdKv) (more : Bool),
         rangeResponseIs resp rev kvs more
           (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
-        ⌜∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
-          kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝ := by
+        ⌜(∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
+          kvs = kvs'.map (leaseZ (fastKeysOnly o))) ∧
+          (sint.Z o.base.limit < 2 ^ 63 - 1 → more =
+            (!o.base.countOnly && srvMore o (rangeSel (mvcc.stateAt log (sint.nat rev)) o)))⌝ := by
   have h00 : sint.Z (W64 0 : w64) = 0 := by decide
   have hRR : mvcc.rangeRev rev o.base.rev = rev := by
     unfold mvcc.rangeRev; rw [hrev0, h00]; simp
@@ -296,7 +298,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
     exact absurd herr' Hne
   · rw [hRR] at Hok
     rw [hRR]
-    obtain ⟨kvs', h1, h2, -⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok hcut
+    obtain ⟨kvs', h1, h2, h3⟩ := srvRangeOk_rangeKvsOk o _ kvs more hset Hok hcut
     isplitl []; · ipureintro; exact herr'
     iexists kvs, more
     have hc : srvCount o (mvcc.stateAt log (sint.nat rev)) true =
@@ -304,7 +306,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
       unfold srvCount; split <;> simp [mvcc.totalOf]
     rw [hc]
     iframe Hresp
-    ipureintro; exact ⟨kvs', h1, h2⟩
+    ipureintro; exact ⟨⟨kvs', h1, h2⟩, h3⟩
   · rw [herr'] at He; cases He
 
 end iris

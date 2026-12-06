@@ -10,8 +10,8 @@ operation, at every depth (`run_store`): the entries of the state after the serv
 model's store, and the model's "changed" flag is set exactly when the server has a change. So
 (`mrunL_txn_state`), for a transaction the model does not refuse, the model's state after it is
 `gstOf` of the server's (`kvOpStep`), and its output's revision and verdict are the server's. (The
-results are compared by `outEqual`; a nested range's `More` is not in the server's response relation:
-call7's finding.) Heap-free; a defs module.
+results are compared by `outEqual`: `OutEqual.lean`'s `txn_outEqual`, a nested range's `More` from
+`opRespRel`'s get arm.) Heap-free; a defs module.
 -/
 module
 
