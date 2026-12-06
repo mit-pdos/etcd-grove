@@ -1166,3 +1166,22 @@ before it decides. The table above records its occurrences as direct conjuncts (
 note redid. R1 kept the applier's view unchanged so that none of the four moves: option (b) for the chain's triples; then option (b′),
 7457326070, for `srvUberOn`'s `apply.uberKVC`/`uberAdmC` too (the same polarity, one level up: triples of the
 uber-applier's `Apply`), which leaves the `txn.Warn*` axioms' defect open (`notes/axiom-review/warn-torn-ver.md`).
+
+## 10. (a3) shelved: p2-a3 lands without `Authenticate`'s table move (2026-12-06; option (B) of #84 7461063688)
+
+- **Why.** The fresh review (`notes/axiom-review/p2-authn-a3.md`, item 4) refuted (a3)'s entry: a handler owes `Ψe` only at
+  `handlerDescs`, so the error clause at `authNotEnabledDesc` binds no server, and a fake server that always answers
+  `ErrGRPCAuthNotEnabled` makes `New_user_dist`'s post `False`. The fix coordinator-E chose (F1, 7457826795) adds
+  `authNotEnabledDesc` to `handlerDescs`. Tried on `hdescs-wip/2026-12-06`: every handler must then show its error is
+  never `ErrAuthNotEnabled` when the map gives that description, and the KV handlers cannot. The proposal and apply layers
+  state their auth errors as `apply.authErrVarIs`, any of the auth package's variables, `ErrAuthNotEnabled` included,
+  though in Go only `Authenticate`/`CheckPassword` (`auth/store.go:339,367`) return it. The first failure is
+  `etcd_rangeHandlerM` (`client/v3/Results.lean:1428`).
+- **What p2-a3 does.** It reverts `0f1e65e639`'s code (the `etcdSvcOn` arm, `etcdAuthenticateSpecV`'s use, the metadata-form
+  contract and handler, `S2Interim`/`AuthOnAuthn`/`AuthOnKVLaws`'s changes): `Authenticate` stays on `etcdSvcRest`, as on
+  `lean`. §9's texts, the review and the ledger entries stay as the record.
+- **The follow-up (option (A)).** Narrow `authErrVarIs` to exclude `ErrAuthNotEnabled`, give `Authenticate`'s two sources a
+  disjunct of their own in `authnErrIs`, and add `m ≠ authNotEnabledDesc` to each handler's description facts (T1's way).
+  Then F1 and (a3) land together, from `hdescs-wip/2026-12-06`. Also needed there: `AuthServer.Authenticate.spec`'s message
+  obligation becomes `errMsgUnlisted` (which `togRPCError.spec` already takes), since `ErrAuthNotEnabled`'s own message is
+  `authNotEnabledDesc`; and a hint `L := proto.marshalErrIs e0` for `grpcErrOut`'s pass-through case.

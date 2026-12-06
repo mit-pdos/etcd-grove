@@ -42,7 +42,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 lease mode `.none`, so the tie `γl = Γ.ls mid` is required only at `Γ.auth = true ∨ Γ.kv.lm ≠ .none`. It rests on:
 `kvCongr` keeps `lm` (the view's lease mode is the member's, `kvCongr ρ.rd.kv Γ.kv`); `lease.bootCfg` forces
 `lm = m` (the construction's lease mode is the view's); `etcdSvcRest` (since #84 part 2 AO3 only an auth-on view's
-`LeaseTimeToLive`; `Authenticate` too until (a3), 2026-12-06) has no law, and the defined auth-on entries (`etcdSvcOn`) read `Γ.ls mid`/
+`LeaseTimeToLive` and `Authenticate`) has no law, and the defined auth-on entries (`etcdSvcOn`) read `Γ.ls mid`/
 `Γ.au mid` only at `Γ.auth = true`, where the tie is required; and no client view or share that
 reads `Γ.ls` is ungated. A change that breaks any of these (a lease axiom at `.none`, mode-agnostic lease axioms,
 `kvCongr` dropping `lm`, a law for `etcdSvcRest`, an auth-on entry read at `Γ.auth = false`, an ungated reader of `Γ.ls`) re-reviews this gate.

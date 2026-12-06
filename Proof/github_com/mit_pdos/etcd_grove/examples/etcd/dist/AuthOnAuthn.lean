@@ -1,14 +1,12 @@
 /- Lean-first (no Rocq counterpart).
 
 **The auth-on view's `Auth/Authenticate` entry** (#84 part 2, AO2 group 6, `notes/p2-AO.md` §1 and "AO2 group 6"):
-the entry `etcdAuthenticateSpecV Γ mid` the table holds at `/etcdserverpb.Auth/Authenticate` (`etcdSvcOn`, since #84
-part 2 (a3), 2026-12-06, `notes/p2-authn.md` §9), the member's `client.etcdAuthenticateSpecWMd` with its binding at the
-view: a reply's token is bound by the requested log to the user named in the request (`tokLogD Γ.kv.rlog t m.1`), what
-`New_user_dist`'s `userTokAt` reads (C1, OK 7440330124), with the store's check (`passwordOkV`); an error's description
-is `authNotEnabledDesc` only under `enabledVerdict … false`.
+the entry `etcdAuthenticateSpecV Γ` the table will hold at `/etcdserverpb.Auth/Authenticate` (AO3; the method is
+registered without metadata, `isGrpcRpc`, so the table needs §3's `Md` adapter), the member's
+`client.etcdAuthenticateSpecW` with its binding at the view: a reply's token is bound by the requested log to the
+user named in the request (`tokLogD Γ.kv.rlog t m.1`), what `New_user_dist`'s `userTokAt` reads (C1, OK 7440330124).
 
-- **The member's spec, strengthened**, `etcdAuthenticateSpecWLMd γa` (#84 part 2 (a3): the metadata form, with the
-  error clause and the store's check, `client.etcdAuthenticateSpecWMd`'s): its continuation also
+- **The member's spec, strengthened**, `etcdAuthenticateSpecWL γa`: `etcdAuthenticateSpecW`'s, its continuation also
   told that the token's index is positive (`tokIdxPos t`). R1 (`R1At`, the restated member fact) binds only such
   tokens: `WithRoot`'s internal `<prefix>.0` is in the provider's table with no log entry (`notes/p2-AO-C1.md`, fix 4).
   A token `Authenticate` answers is assigned at the apply of its entry (`<simpleToken>.<ci>`, `ci` the consistent
@@ -16,8 +14,7 @@ is `authNotEnabledDesc` only under `enabledVerdict … false`.
   it waits with R1 on the N3 lead (#84 7439464209): the apply-state fact that every token issued to a client is at
   a positive index.
 - `etcdAuthenticateSpecV_M` (server): under `memberWV` (`R1At`), a caller of the entry meets the strengthened spec.
-- `etcdAuthenticateSpecV_D` (client): the entry holds at `New_user_dist`'s continuations: the log binding with the
-  store's check, and `enabledVerdict … false` at `ErrAuthNotEnabled`'s description.
+- `etcdAuthenticateSpecV_D` (client): the entry holds at `New_user_dist`'s continuation, the log binding itself.
 -/
 module
 
@@ -48,85 +45,45 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **`passwordOkV` is `passwordChecked … nil`** (the latter's error disjunct is false at `nil`). -/
-theorem passwordOkV_iff (γa : auth.AuthNames) (u : GoString) (rev : w64) :
-    auth.passwordChecked (GF := GF) (.on γa) u rev GoInterface.nil ⊣⊢ passwordOkV γa u rev := by
-  unfold auth.passwordChecked passwordOkV auth.authViewSnap auth.authViewSnapFrom
-  constructor
-  · iintro (⟨%h, -⟩ | ⟨-, Hv, Hs⟩)
-    · exact absurd rfl h
-    · iframe Hv Hs
-  · iintro ⟨Hv, Hs⟩
-    iright
-    isplitr
-    · ipureintro; rfl
-    iframe Hv Hs
+/-- **etcd's `Authenticate` with auth on at `γa`, strengthened** (`client.etcdAuthenticateSpecW`, the continuation
+also told that the reply's token has a positive index; see the file header). -/
+def etcdAuthenticateSpecWL (γa : auth.AuthNames) :
+    GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
+    iprop(∀ t, auth.tokIssued γa t m.1 -∗ ⌜tokIdxPos t⌝ -∗ Φ t)
 
-/-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata, strengthened**
-(`client.etcdAuthenticateSpecWMd`, the continuation also told that the reply's token has a positive index; see the
-file header; #84 part 2 (a3): until then the plain `etcdAuthenticateSpecWL`). -/
-def etcdAuthenticateSpecWLMd (γa : auth.AuthNames) :
-    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
-  fun _md m Φ Ψe => iprop(
-    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
-    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗
-      ⌜tokIdxPos t⌝ -∗ Φ t)
-
-/-- `etcdAuthenticateSpecWLMd` at the messages' models. -/
-def etcdAuthenticateSpecLMd (γa : auth.AuthNames) :
-    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
-  etcdAuthenticateSpecWLMd γa
+/-- `etcdAuthenticateSpecWL` at the messages' models. -/
+def etcdAuthenticateSpecL (γa : auth.AuthNames) :
+    GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+  etcdAuthenticateSpecWL γa
 
 /-- The strengthened spec is the member's, at a continuation that ignores the index. -/
-theorem etcdAuthenticateSpecWLMd_W (γa : auth.AuthNames) (md : GrpcMd) (m : GoString × GoString)
-    (Φ : GoString → IProp GF) (Ψe : GoString → IProp GF) :
-    client.etcdAuthenticateSpecWMd γa md m Φ Ψe ⊢ etcdAuthenticateSpecWLMd γa md m Φ Ψe := by
-  unfold client.etcdAuthenticateSpecWMd etcdAuthenticateSpecWLMd
-  iintro ⟨#HΨ, H⟩
-  isplitr
-  · iexact HΨ
-  iintro %t Hi Hp %-
-  iapply H $$ %t Hi Hp
+theorem etcdAuthenticateSpecWL_W (γa : auth.AuthNames) (m : GoString × GoString) (Φ : GoString → IProp GF) :
+    client.etcdAuthenticateSpecW γa m Φ ⊢ etcdAuthenticateSpecWL γa m Φ := by
+  unfold client.etcdAuthenticateSpecW etcdAuthenticateSpecWL
+  iintro H %t Hi %-
+  iapply H $$ Hi
 
 -- (moved to `SvcOnDefs.lean`, #84 part 2 AO3: the table's entries, heap-free)
 
 /-- **Server side of `Authenticate`**: under R1 at member `mid` (`memberWV`), a caller of the entry meets the
-member's strengthened spec at its auth slot `Γ.au mid`; the error clause passes through, the store's check is the
-entry's `passwordOkV` (`passwordOkV_iff`). -/
+member's strengthened spec at its auth slot `Γ.au mid`. -/
 theorem etcdAuthenticateSpecV_M (T : IProp GF) (Γ : DistView) (mid : w64) :
-    ∀ md m Φ Ψe, memberWV T Γ mid ∗ etcdAuthenticateSpecV Γ mid md m Φ Ψe ⊢
-      etcdAuthenticateSpecWLMd (Γ.au mid) md m Φ Ψe := by
-  intro md m Φ Ψe
-  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWLMd memberWV R1At
-  iintro ⟨⟨-, #HR⟩, #HΨ, H⟩
-  isplitr
-  · iexact HΨ
-  iintro %t Hi ⟨%rev, Hp⟩ %hp
-  iapply H $$ %t [Hi] [Hp]
-  · iapply HR $$ Hi
-    ipureintro; exact hp
-  · iexists rev
-    iapply (passwordOkV_iff _ _ _).1 $$ Hp
+    ∀ m Φ, memberWV T Γ mid ∗ etcdAuthenticateSpecV Γ m Φ ⊢ etcdAuthenticateSpecWL (Γ.au mid) m Φ := by
+  intro m Φ
+  unfold etcdAuthenticateSpecV etcdAuthenticateSpecWL memberWV R1At
+  iintro ⟨⟨-, #HR⟩, H⟩ %t Hi %hp
+  iapply H
+  iapply HR $$ Hi
+  ipureintro; exact hp
 
-/-- **Client side of `Authenticate`**: the entry holds at `New_user_dist`'s continuations, a reply's token at the log
-binding of the request's user with the store's check (`userTokAt`'s, the post's left disjunct), and an error's
-description `authNotEnabledDesc` with `enabledVerdict … false` (what `getToken` turns into a success, the post's
-right disjunct). -/
-theorem etcdAuthenticateSpecV_D (Γ : DistView) (mid : w64) (md : GrpcMd) (u pw : GoString) :
-    ⊢ etcdAuthenticateSpecV (GF := GF) Γ mid md (u, pw)
-      (fun t => iprop(tokLogD Γ.kv.rlog t u ∗
-        ∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) u rev GoInterface.nil))
-      (fun d => iprop(⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗
-        auth.enabledVerdict (.on (Γ.au mid)) false)) := by
+/-- **Client side of `Authenticate`**: the entry holds at the log binding of the request's user (what
+`New_user_dist`'s `userTokAt` records of the token `getToken` receives). -/
+theorem etcdAuthenticateSpecV_D (Γ : DistView) (u pw : GoString) :
+    ⊢ etcdAuthenticateSpecV (GF := GF) Γ (u, pw) (fun t => tokLogD Γ.kv.rlog t u) := by
   unfold etcdAuthenticateSpecV
-  isplitr
-  · iintro !> %d H
-    iexact H
-  · iintro %t H ⟨%rev, Hp⟩
-    isplitl [H]
-    · iexact H
-    · iexists rev
-      iapply (passwordOkV_iff _ _ _).2 $$ Hp
+  iintro %t H
+  iexact H
 
 end authn
 
