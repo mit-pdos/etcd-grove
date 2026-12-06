@@ -22887,6 +22887,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `Tx.WriteTo.spec`'s premise becomes `io.writerOkLe w boltMaxMapSize Wr http.errStrOk` (weaker premise: a
   strengthening of a proved spec); the backend's `snapshot.WriteTo` (a pipe writer, unbounded) adapts through
   `io.writerOk_le`, its spec unchanged.
+- **Refinements found while applying it (to coordinator-E with the land request).** (1) `Tx.WriteTo` writes after the
+  writer's first bytes `bs₀` (its pre's `Wr c bs₀`), and `io.writerOkLe`'s bound is on the whole stream, so the premise
+  is `io.writerOkLe w (bs₀.length + boltMaxMapSize) …` (at `bs₀ = []`, the OK'd text; every caller's `bs₀` is `[]`).
+  (2) `Tx.WriteTo`'s data pages go through `io.CopyN`, whose spec took `io.writerOk`: `io.CopyN.spec` takes
+  `io.writerOkLe w (bs₀.length + n.toNat) …` likewise (weaker premise, its only caller `Tx.WriteTo`; its proof's
+  `copyBuffer` loop already bounds the bytes written by `n`).
 - **Decision.** Decided: OK (coordinator-E, #88 7457573510); the #88 workload lead updates `Tx.WriteTo`'s proof
   (coordinator's assignment, the #88 lead idle). `io.writerOkLe` stays here until a separate Perennial proposal lands
   (`notes/perennial-changes.md`).

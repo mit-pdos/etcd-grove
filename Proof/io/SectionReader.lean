@@ -106,6 +106,37 @@ instance io.writerOk_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → I
     (E : GoInterface → IProp GF) : Persistent (io.writerOk w Wr E) := by
   unfold io.writerOk; infer_instance
 
+/-- **The `io.Writer` `w`'s contract up to `L` bytes** (persistent; #88 W3e, coordinator-E 7457573510):
+`io.writerOk`'s `Write`, promised only when the bytes written so far and the chunk fit in `L`
+(`bs.length + chunk.length ≤ L`): what a file's writer gives (`io.writerStream`'s `lim`, the file model's
+bound). Every `io.writerOk` is one (`io.writerOk_le`). Kept here until a general Perennial proposal lands
+(`notes/perennial-changes.md`, "`io.writerOkLe`"). -/
+def io.writerOkLe (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  iprop(□ ∀ (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool),
+    ⌜bs.length + chunk.length ≤ L⌝ →
+    {{ p ↦*{dq} chunk ∗ Wr c bs }}
+      (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
+        ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
+          ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
+          fmtErrorOkOrNil err ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }})
+
+instance io.writerOkLe_persistent (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : Persistent (io.writerOkLe w L Wr E) := by
+  unfold io.writerOkLe; infer_instance
+
+/-- **An unbounded writer is bounded at any `L`.** -/
+theorem io.writerOk_le (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) : io.writerOk w Wr E ⊢ io.writerOkLe w L Wr E := by
+  iintro #Hw
+  iunfold io.writerOk at Hw
+  iunfold io.writerOkLe
+  imodintro
+  iintro %p %dq %chunk %bs %c %_ %Φ !> Hpre HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c Hpre
+  iexact HΦ
+
 /-- **The writer's contract at a weaker error predicate** (F2b-2 (c), 2026-12-05). -/
 theorem io.writerOk_weaken (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (E E' : GoInterface → IProp GF) :

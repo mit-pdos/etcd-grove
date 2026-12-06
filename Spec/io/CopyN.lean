@@ -2,8 +2,9 @@
 `io.CopyN(w, sr, n)` of a fresh `*SectionReader` (names only in Perennial, with its callees `Copy`,
 `copyBuffer`, `LimitReader`, `(*LimitedReader).Read` and `(*SectionReader).Read`; S4, 2026-11-18):
 the trust boundary (an axiom in `Proof/io/CopyN.lean`), stated over the section reader
-(`io.secReader`), the contract of its `io.ReaderAt` (`io.readerAtOk`), the writer's (`io.writerOk`,
-`Proof/go_etcd_io/etcd/server/v3/storage/backend/InvSnapshot.lean`, as `io.Pipe`'s writer has it) and
+(`io.secReader`), the contract of its `io.ReaderAt` (`io.readerAtOk`), the writer's up to the `n` bytes copied
+(`io.writerOkLe w (bs₀.length + n)`, `Proof/io/SectionReader.lean`; #88 W3e, 2026-12-06: a `*os.File`'s bounded
+stream is one, and an unbounded `io.writerOk`, as `io.Pipe`'s writer has it, is one by `io.writerOk_le`) and
 `io.writerPlain` (`Proof/io/SectionReader.lean`). bbolt's `Tx.WriteTo` (tx.go) copies its data pages
 this way. Lean-first.
 
@@ -51,7 +52,7 @@ abbrev io.CopyN.spec : Prop :=
     (sr : Loc) (r : GoInterfaceOk) (off n : w64) (P : IProp GF) (Hd : Nat → w8 → Prop)
     (E : GoInterface → IProp GF),
   io.writerPlain w → 0 ≤ sint.Z n →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOk w Wr E ∗ Wr c bs₀ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.io ∗ io.writerOkLe w (bs₀.length + n.toNat) Wr E ∗ Wr c bs₀ ∗
       io.secReader sr r off n ∗ io.readerAtOk r P Hd E ∗ P }}
     (App (App (App (Val (@! _root_.Perennial.io.CopyN)) (Val #(GoInterface.ok w)))
       (Val #(interface.mkOk (go.GoType.PointerType _root_.Perennial.io.SectionReader.ty) #sr)))
