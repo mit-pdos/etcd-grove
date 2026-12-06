@@ -93,3 +93,5 @@ etcdapi_server__oneShot: bbolt_DB__Begin etcdapi_server__runOp etcdapi_end_ =srv
 etcdapi_server__shared: bbolt_DB__Begin etcdapi_server__runOp etcdapi_rollback =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
 # defragmentation (W3e): an interim axiom on the workload's own code until W5 (coordinator-E #88 7454673781)
 etcdapi_server__defrag:
+# the session loop (W3d, H38; linked once `server.runOp` and `end` are proved)
+etcdapi_server__serveSession: etcdapi_recv etcdapi_send etcdapi_server__runOp etcdapi_end_ etcdapi_rollback etcdapi_dec__byte1 etcdapi_dec__op etcdapi_dec__bool1 etcdapi_enc__result etcdapi_enc__byte1
