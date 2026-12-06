@@ -10,8 +10,9 @@ protobuf's instances in `TxnIfaceU.lean` (`pbTxnRequestU`, `TxnReqCodec.lean`; `
   owns the request with its comparisons and operations frozen as protobuf's messages and no unknown fields at
   any level; the old `txnReqAt` (read-only cells, nested unknown fields free and possibly shared: the F10 sweep,
   `notes/axiom-review/f10-sweep.md`) gives neither. `txnReqFrozenAt` is the literal form the restated send needs
-  (`txnReqOwnC_intro`'s), and it gives the old one (`txnReqFrozenAt_txnReqAt`). Today's producer
-  (`Op.toTxnRequest`) gives `txnReqAt` only: which client op model produces `txnReqFrozenAt` is S6's design.
+  (`txnReqOwnC_intro`'s), and it gives the old one (`txnReqFrozenAt_txnReqAt`, `TxnFrozenView.lean`). The
+  client's `txn.Commit` produces `txnReqFrozenAt` (ledger "Txn requests frozen at birth"), which is also the
+  registered model's `send` since 2026-12-05 (ledger "S6T: the Txn request model's `send` frozen").
 - **Return law** (`pbTxnRequest_send_own`): what `Invoke` gives back of the request is an owned struct.
 - **Blank law** (`pbTxnResponse_blank_intro`): the stub's zero reply is the model's `blank`.
 - **Reader law** (`pbTxnResponse_recv_view`): the model's `recv` and `recvOwn` give the client's view of the
@@ -46,15 +47,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem pbTxnRequest_send_intro (inp : Loc) (req : etcdserverpb.TxnRequest) (t : TxnModel)
     (hu : req.unknownFields' = slice.nil)
     (_hw : (pbTxnRequest (GF := GF)).wireLen t < grpcMsgMax)
-    (_hd : txnModelDepth t ≤ pbRecursionLimit) :
+    (hd : txnModelDepth t ≤ pbRecursionLimit) :
     inp ↦ req ∗ txnReqFrozenAt req t ⊢ |={⊤}=> (pbTxnRequest (GF := GF)).send inp t := by
   simp only [pbTxnRequest]
   iintro ⟨Hl, #Hf⟩
-  ihave #Ha := txnReqFrozenAt_txnReqAt req t $$ Hf
   imodintro
   iexists req
-  iframe Hl Ha
-  ipureintro; exact hu
+  iframe Hl Hf
+  ipureintro; exact ⟨hu, hd⟩
 
 theorem pbTxnRequest_send_own (inp : Loc) (t : TxnModel) :
     (pbTxnRequest (GF := GF)).send inp t ⊢ ∃ v : etcdserverpb.TxnRequest, inp ↦ v := by

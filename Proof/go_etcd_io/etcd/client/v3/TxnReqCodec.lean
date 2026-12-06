@@ -27,8 +27,9 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   pbRecursionLimit⌝`), by the
   instance's freeze law (a hypothesis, `txnReqFreezeLaw`, #37's).
 
-**The compat lemmas are false** (neither is stated):
-- *old `send` ⊢ new `send`*: the old message's nested comparisons and operations are plain read-only cells
+**The compat lemmas.**
+- *old `send` ⊢ new `send`*: true since 2026-12-05 (`pbTxnRequest_send_U`, `TxnIfaceU.lean`: the old model's
+  `send` is now `txnReqFrozenAt`, ledger "S6T: the Txn request model's `send` frozen"). Before, false: the old message's nested comparisons and operations are plain read-only cells
   (`txnReqAt`: `comparesAt`, `reqOpsAt`), without protobuf's runtime invariant (`pbMsg`, which the instance's
   `ownC` asks of each element: `cmpRoC`, `reqOpsRoC`), and their unknown fields are not pinned (only the outer
   struct's are, the old model's docstring). A frozen message cannot be made of them; as for the frozen replies,
@@ -37,7 +38,7 @@ content (`txnReqOkM`, recursive), in the encodings' `ok` and in both restated me
   `txnReqOwnC_intro` (a struct literal with frozen elements is an owned `TxnRequest`), `reqOpOwnC_intro` (one
   per member), and the freeze laws of `RequestOp` and `Compare` (`reqOpOwnC ⊢ reqOpRoC`, `cmpOwnC ⊢ cmpRoC`;
   `cmpOwnC_intro` exists). Asks for #37.
-- *new `recv` ⊢ old `recv`* (`txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
+- *new `recv` ⊢ old `recv`* (false, not stated; `txn.txnRequestIs ∗ txnWireOk`), for the reasons `KVRequestCodec.lean` gives for
   Put, Range and DeleteRange, now at every depth: a nested put's `txn.putRequestIs` holds its size cache in the
   model's own invariant (`inv (nroot .@ "txn.putSizeCache") …`), which the frozen message holds in protobuf's
   (`pbMsg`); a comparison's, a range's and a delete's (`compareIs`, `rangeRequestIs`, `deleteRangeRequestIs`,
