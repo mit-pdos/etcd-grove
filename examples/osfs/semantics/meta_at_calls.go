@@ -42,8 +42,9 @@ package semantics
 // Excluded: a success or an effect with a name of 256 bytes or more; an effect
 // on any other entry than b of the fd's directory.
 //
-// Why: measured on C (meta_at_calls_test.go, TestAtCalls, TestAtRemoveAllModel;
-// run-models-on-c.sh, results in the branch's notes): in a chain of
+// Why: measured on C (2026-12-06: Linux 7.0.0-1018-gcp, check.sh passed, Go
+// 1.27.3, run-models-on-c.sh -v -run 'TestAtCalls|TestAtRemoveAllModel|
+// TestPathTooLongRemoveAll|TestPathTooLong$': PASS; meta_at_calls_test.go): in a chain of
 // directories whose path passes 4096 bytes, unlinkat of a file, openat of a
 // directory and unlinkat(AT_REMOVEDIR) of an empty directory succeed, through
 // the fd of their directory, and do what the semantics says (lstat-at
