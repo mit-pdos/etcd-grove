@@ -138,15 +138,20 @@ theorem RunLin2.wp_proofChk
   ihave %Hhl := ownSlice_len _ _ _ $$ Hhs
   ihave Hcells := ownSlice_replicate_elems hsl (sint.nat (clients + clients2)) (zero_val GoSlice) (DFrac.own 1)
     $$ Hhs
-  imod initMap_alloc (GF := GF) (α := OpV × F.D) (sint.nat (clients + clients2)) ([], t0)
+  imod initMap_alloc (GF := GF) (α := OpV × (F.D ⊕ Nat)) (sint.nat (clients + clients2)) ([], t0)
     with ⟨%γ, Hauth, Htoks⟩
-  imod inv_alloc lintestN ⊤ (linInv (liftM F.M) libState clockVal (sint.nat (clients + clients2)) γ)
+  imod inv_alloc lintestN ⊤ (linInvP F libState clockVal (sint.nat (clients + clients2)) γ)
     $$ [Hlib Hclk Hauth] with #Hinv
   · inext
-    iexists F.M.init, t0, [], _
+    iunfold linInvP
+    iexists (fun _ => (F.M.init, F.M.init)), F.M.init, F.M.init, t0, [], _
     iframe
-    ipureintro
-    exact InvOk.init (liftM F.M) (sint.nat (clients + clients2)) t0
+    isplitr
+    · ipureintro
+      exact ⟨F.le_refl _, InvOk.init (liftP F _) (sint.nat (clients + clients2)) t0⟩
+    imodintro
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+    iempintro
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
   imod sync.join.init wg_ptr γwg $$ Hwg with Hwg
   ihave Hwg := sync.join.ownAdder_wand
@@ -167,7 +172,7 @@ theorem RunLin2.wp_proofChk
         (DFrac.own 1) : IProp GF) $$ [Hcells]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hcells
   ihave Htoks : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat (clients + clients2) - sint.nat (W64 0)),
-      clientTok (α := OpV × F.D) γ c ([], t0) : IProp GF) $$ [Htoks]
+      clientTok (α := OpV × (F.D ⊕ Nat)) γ c ([], t0) : IProp GF) $$ [Htoks]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Htoks
   ihave HI : (∃ (k : w64) (p : Loc) (na : w32),
       "Hiter" ∷ «$iter_id_ptr» ↦ p ∗ "idc" ∷ p ↦ k ∗
@@ -177,7 +182,7 @@ theorem RunLin2.wp_proofChk
         typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) (zero_val GoSlice)
           (DFrac.own 1)) ∗
       "Htoks" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat (clients + clients2) - sint.nat k),
-        clientTok (α := OpV × F.D) γ c ([], t0)) ∗
+        clientTok (α := OpV × (F.D ⊕ Nat)) γ c ([], t0)) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z (clients + clients2) ∧ sint.Z na = sint.Z k⌝ : IProp GF)
     $$ [«$iter_id» id Hwg Hcells Htoks]
   · iexists W64 0, id_ptr, W32 0
@@ -258,8 +263,8 @@ theorem RunLin2.wp_proofChk
     iclear Hiter idc
     ihave Hnil := ownSlice_nil (V := Operation) (GF := GF) (DFrac.own 1)
     ihave Hocap := ownSliceCap_nil (V := Operation) (GF := GF)
-    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF) (A := Nat × ClientV (OpV × F.D))
-      (Φ := fun _ p => clientTok γ p.1 p.2)).2 $$ []
+    ihave Htoks0 := (BigSepL.bigSepL_nil (PROP := IProp GF)
+      (A := Nat × ClientV (OpV × (F.D ⊕ Nat))) (Φ := fun _ p => clientTok γ p.1 p.2)).2 $$ []
     · iempintro
     ihave Hres : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat (clients + clients2) - sint.nat (W64 0)),
         clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c : IProp GF) $$ [Hres]
@@ -270,12 +275,13 @@ theorem RunLin2.wp_proofChk
         "Hocap" ∷ ownSliceCap Operation osl (DFrac.own 1) ∗ "h" ∷ h_ptr ↦ hv ∗
         "Hres" ∷ ([∗list] c ∈ List.range' (sint.nat j) (sint.nat (clients + clients2) - sint.nat j),
           clientDone F γ hsl ((groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) c) c) ∗
-        "Htoks" ∷ ([∗list] p ∈ ps, clientTok γ p.1 p.2) ∗
+        "Htoks" ∷ ([∗list] p ∈ ps.map (inlP F), clientTok γ p.1 p.2) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z (clients + clients2) ∧ hs.length = sint.nat j ∧
           ClientsOk (groupOps (sint.nat clients) (sint.nat ops) (sint.nat ops2)) hs (ps.map prjP)⌝ ∗
         "#Hio" ∷ decsOk F (dsOf ps) : IProp GF) $$ [i operations Hnil Hocap h Hres Htoks0]
     · iexists W64 0, slice.nil, [], [], zero_val GoSlice
       simp only [List.flatten_nil]
+      rw [show ([] : List (Nat × ClientV (OpV × F.D))).map (inlP F) = [] from rfl]
       iframe
       unfold named decsOk
       isplitr
@@ -313,10 +319,13 @@ theorem RunLin2.wp_proofChk
       iframe
       iexists (j + W64 1), osl', hs ++ [hc], ps ++ [(hs.length, (Lc, lr))], sl
       rw [hj1, List.flatten_append, List.flatten_singleton]
+      rw [show (ps ++ [(hs.length, (Lc, lr))]).map (inlP F) =
+          ps.map (inlP F) ++ [inlP F (hs.length, (Lc, lr))] by
+        rw [List.map_append, List.map_singleton]]
       iframe
       isplitl [Htok]
       · iapply BigSepL.bigSepL_singleton.2
-        rw [hlen]
+        rw [show inlP F (hs.length, (Lc, lr)) = (hs.length, (Lc.map inlRec, lr)) from rfl, hlen]
         iexact Htok
       isplitr
       · ipureintro
@@ -335,24 +344,37 @@ theorem RunLin2.wp_proofChk
       iapply fupd_wp
       iinv Hinv with Hi Hclose
       imod lc_fupd_elim_later $$ Hlc2 Hi with Hi
-      icases Hi with ⟨%s, %t, %L, %Ls, Hlib, Hcv, Hauth, %Hok⟩
-      ihave %Hlook := toks_lookup γ 1 Ls ps $$ Hauth Htoks
+      iunfold linInvP at Hi
+      icases Hi with ⟨%P, %s, %u, %t, %L, %Ls, Hlib, Hcv, Hauth, %Hok, #Hpend⟩
+      ihave %Hlook := toks_lookup γ 1 Ls (ps.map (inlP F)) $$ Hauth Htoks
       imod Hclose $$ [Hlib Hcv Hauth] with -
       · inext
-        iexists s, t, L, Ls
+        iunfold linInvP
+        iexists P, s, u, t, L, Ls
         iframe
-        ipureintro
-        exact Hok
+        isplitr
+        · ipureintro
+          exact Hok
+        iexact Hpend
+      obtain ⟨-, Hok⟩ := Hok
       imodintro
       have Hhn : hs.length = sint.nat (clients + clients2) := by rw [Hj.2.2.1, hjn]
       -- the table: the clients' operations with their decodings
       iunfold decsOk at Hio
       ihave ⟨%LT, %Hst, #HioT⟩ := F.tab (dsOf ps) $$ Hio
       have Hcov := Hj.2.2.2.cover Hhn prjP ps rfl
-      have Hmem := Hok.io_mem (ps := ps) (fun c hc => by
-        obtain ⟨q, hq, hqc⟩ := Hcov c hc; exact ⟨q, hq, hqc⟩) Hlook
-      have HokT := Hok.prj (M' := (F.S LT).M) (F.init LT) (fun e he s => Hst e.io (Hmem e he) s)
-      have Hlin := final_linearizable HokT Hj.2.2.2 Hhn (lookup_prjP Hlook)
+      have Hmem := Hok.io_mem (ps := ps.map (inlP F)) (fun c hc => by
+        obtain ⟨q, hq, hqc⟩ := Hcov c hc; exact ⟨inlP F q, List.mem_map_of_mem hq, hqc⟩) Hlook
+      -- every logged record holds its decoding (its operation has returned)
+      have HokT := Hok.prjG (M' := (F.S LT).M) (F.init LT) (fun e he s => by
+        have hm : e.io ∈ dsOf (ps.map (inlP F)) := Hmem e he
+        rw [dsOf_inlP] at hm
+        obtain ⟨x, hx, hxe⟩ := List.mem_map.1 hm
+        rw [← hxe]
+        exact Hst x hx s)
+      have Hlin := final_linearizable HokT Hj.2.2.2 Hhn (by
+        have h := lookup_prjP Hlook
+        rwa [prjP_inlP] at h)
       ihave #HioS : (opsIoOk (F.S LT) hs.flatten : IProp GF) $$ []
       · iapply opsIoOk_of_ds (F.S LT) (dsOf ps) hs.flatten Hj.2.2.2.op_mem
         iexact HioT

@@ -50,6 +50,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.LinTheory
 public import Perennial.ProgramLogic.AtomicFupd
+public import Perennial.Ghost.SavedProp
 
 @[expose] public section
 
@@ -190,6 +191,28 @@ def liftM {D : Type} (M : SeqModel σ D) : SeqModel σ (OpV × D) where
   init := M.init
   step s x := M.step s x.2
 
+/-- The decodings `d` valid for a commit from `p.1` to `p.2` (`decApplySpec`'s return: `d` steps the
+model from `p.1` to a state at least `p.2`). -/
+def validFor (F : LinFam GF σ) (p : σ × σ) (d : F.D) : Prop :=
+  ∃ u, F.M.step p.1 d = some u ∧ F.le p.2 u
+
+/-- **The model on `runClient`'s records** (`decApplySpec`): a record is an operation with its decoding
+(`.inl d`, stepped as `F.M` steps `d`), or, between the operation's commit and its return, a key `k`
+(`.inr k`) of the states `P k = (s, s')` it committed from and to, which steps any state at least `s`
+to `s'`. The log runs to a state at least the library's (`linInvP`): a record's decoding, swapped in at
+return, steps to a state at least `s'` (`validFor`, `F.mono`). (The states are kept in `P`, a function
+the invariant holds, and not in the record: a client's records are ghost state, whose values must be
+countable.) -/
+def liftP (F : LinFam GF σ) (P : Nat → σ × σ) : SeqModel σ (OpV × (F.D ⊕ Nat)) where
+  init := F.M.init
+  step s x := match x.2 with
+    | .inl d => F.M.step s d
+    | .inr k => by classical exact if F.le (P k).1 s then some (P k).2 else none
+
+/-- A record with its decoding, as `runClient`'s ghost log keeps it (`liftP`). -/
+def inlRec {D : Type} (q : (OpV × D) × w64) : (OpV × (D ⊕ Nat)) × w64 :=
+  ((q.1.1, .inl q.1.2), q.2)
+
 /-- A library operation, logically atomic against the family's model on decodings, lent the calling
 goroutine's thread token: at its linearization point it takes the state from `s` to `s'`, before its
 answer exists; it returns an output `o` and a decoding `d` with `F.dOk i o d` that the model steps
@@ -212,8 +235,11 @@ instance decApplySpec_persistent (F : LinFam GF σ) (inOk : GoInterface → IPro
 
 /-- **`decApplySpec`'s form committing the decoding** (its form until 2026-12-06): at its
 linearization point it commits a decoding `d` the model steps, and it returns an output `o` with
-`F.dOk i o d`. A library whose answer exists at its linearization point (remote's node 0, from `Do`'s
-prophecy of the reply's bytes) proves this one. -/
+`F.dOk i o d`. Kept for the libraries whose answer exists at their linearization point, which prove
+this form and get `decApplySpec` from it (`decApplySpecC_A`): every `applySpec` library, through
+`applySpec_constC` (lintest's `counter`, `logkv*`, KvRaft's `kvcheck`, RaftWitness's `kvwitness`,
+k8s's `etcd3` and `dist`), and, in its client-indexed form (`perclient`'s `decApplySpecId`), remote's
+node 0, from `Do`'s prophecy of the reply's bytes. -/
 def decApplySpecC (F : LinFam GF σ) (inOk : GoInterface → IProp GF) (libState : σ → IProp GF)
     (Eapp : CoPset) (f : GoFunc) : IProp GF :=
   iprop(∀ i : GoInterface,
@@ -398,6 +424,29 @@ abbrev linInv (M : SeqModel σ α) (libState : σ → IProp GF) (clockVal : w64 
 /-- Client `c`'s ghost value. -/
 abbrev clientTok (γ : GName) (c : Nat) (v : ClientV α) : IProp GF :=
   ghostMapElem γ c (DFrac.own 1) v
+
+/-- A log record of `runClient`'s (`liftP`), between its commit and its return (`.inr k`): the saved
+predicate `k` holds the decodings valid for its commit, `P k` (`validFor`), for the client to show, at
+return, that its decoding is one of them. -/
+def pendRec (F : LinFam GF σ) (P : Nat → σ × σ) (e : LinRec (OpV × (F.D ⊕ Nat))) : IProp GF :=
+  match e.io.2 with
+  | .inl _ => iprop(True)
+  | .inr k => savedPredOwn k DFrac.discard (fun d : F.D => iprop(⌜validFor F (P k) d⌝))
+
+instance pendRec_persistent (F : LinFam GF σ) (P : Nat → σ × σ) (e : LinRec (OpV × (F.D ⊕ Nat))) :
+    Persistent (pendRec F P e) := by
+  unfold pendRec; split <;> infer_instance
+
+/-- **`runClient`'s invariant** (`linInv` for a library that commits before its answer exists,
+`decApplySpec`): the library's state `s`, the log `L`, which runs at `liftP F P` to a state `u` at
+least `s`, its pending records' saved predicates (`pendRec`), the clock and the clients' ghost
+values. -/
+def linInvP (F : LinFam GF σ) (libState : σ → IProp GF) (clockVal : w64 → IProp GF) (n : Nat)
+    (γ : GName) : IProp GF :=
+  iprop(∃ (P : Nat → σ × σ) (s u : σ) (t : w64) (L : List (LinRec (OpV × (F.D ⊕ Nat))))
+      (Ls : GMap Nat (ClientV (OpV × (F.D ⊕ Nat)))),
+    libState s ∗ clockVal t ∗ ghostMapAuth γ 1 Ls ∗ ⌜F.le s u ∧ InvOk (liftP F P) n u t L Ls⌝ ∗
+    □ [∗list] e ∈ L, pendRec F P e)
 
 end inv
 

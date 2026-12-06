@@ -82,7 +82,8 @@ instance applySpecId_persistent (S : ModelSpec GF σ) (inOk : w64 → GoInterfac
   unfold applySpecId; infer_instance
 
 /-- **A library operation told its client's index, against a model family** (lintest's
-`decApplySpec`, `lintest/Defs.lean`): at its linearization point it commits a decoding `d` the
+`decApplySpecC`, `lintest/Defs.lean`, the form committing the decoding: remote's node 0 meets it from
+`Do`'s prophecy of the reply's bytes): at its linearization point it commits a decoding `d` the
 family's model `F.M` steps, and it returns an output `o` with `F.dOk i o d`. (`applySpecId S` gives it
 at `LinFam.const S`: `applySpecId_const`.) -/
 def decApplySpecId (F : LinFam GF σ) (inOk : w64 → GoInterface → IProp GF)

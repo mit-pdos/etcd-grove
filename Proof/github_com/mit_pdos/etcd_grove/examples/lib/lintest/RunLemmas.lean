@@ -431,6 +431,21 @@ theorem lookup_prjP {D : Type} {Ls : GMap Nat (ClientV (OpV × D))} {ps : List (
   rw [hlook p0 hp0]
   rfl
 
+theorem prjP_inlP {GF : BundledGFunctors} (F : LinFam GF σ) (ps : List (Nat × ClientV (OpV × F.D))) :
+    (ps.map (inlP F)).map prjP = ps.map prjP := by
+  rw [List.map_map]
+  refine List.map_congr_left fun p _ => ?_
+  simp only [Function.comp_apply, prjP, inlP, inlV, prjV, List.map_map]
+  rfl
+
+theorem dsOf_inlP {GF : BundledGFunctors} (F : LinFam GF σ) (ps : List (Nat × ClientV (OpV × F.D))) :
+    dsOf (ps.map (inlP F)) = (dsOf ps).map fun x => (x.1, (.inl x.2 : F.D ⊕ Nat)) := by
+  simp only [dsOf, List.map_map, List.map_flatten]
+  congr 1
+  refine List.map_congr_left fun p _ => ?_
+  simp only [Function.comp_apply, inlP, inlV, List.map_map]
+  rfl
+
 end pure
 
 section heap
@@ -512,13 +527,13 @@ theorem initMap_alloc (n : Nat) (v0 : ClientV α) :
   iframe
 
 /-- What client `c` hands back to `Run` (through the wait group): its trace `hc` in its cell of
-`histories` (`hsl`), its ghost value, its records matching its trace, `m` of them, and what
-porcupine's `Step` needs of the trace. -/
+`histories` (`hsl`), its ghost value (its records with their decodings, `inlRec`), its records
+matching its trace, `m` of them, and what porcupine's `Step` needs of the trace. -/
 def clientDone {σ : Type} (F : LinFam GF σ) (γ : GName) (hsl : GoSlice) (m : Nat) (c : Nat) :
     IProp GF :=
   iprop(∃ (sl : GoSlice) (hc : List Operation) (Lc : List ((OpV × F.D) × w64)) (lr cid : w64),
     typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) sl (DFrac.own 1) ∗ sl ↦* hc ∗
-    clientTok γ c (Lc, lr) ∗ ⌜ClientOk cid hc (Lc.map prjRec) ∧ Lc.length = m⌝ ∗
+    clientTok γ c (Lc.map inlRec, lr) ∗ ⌜ClientOk cid hc (Lc.map prjRec) ∧ Lc.length = m⌝ ∗
     decsOk F (Lc.map Prod.fst))
 
 /-- The ghost map agrees with the clients' ghost values. -/

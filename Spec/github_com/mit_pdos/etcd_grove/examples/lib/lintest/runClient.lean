@@ -4,7 +4,9 @@
 invariant (`linInv`, `Proof/.../lintest/Defs.lean`). It starts with its ghost value empty
 (`clientTok γ id ([], lr)`) and returns its trace `hc` (one `Operation` per call of `apply`,
 `ops` of them if `ops ≥ 0`; each input is from `gen`, so `apply` gets an input with
-`inOk`), with its records `Lc` in the ghost log, each with its decoding (`LinFam`): the trace's
+`inOk`), with its records `Lc` in the ghost log, each with its decoding (`LinFam`, `inlRec`; under
+the invariant `linInvP`, whose log also holds the operations committed and not yet returned, their
+decodings chosen at return, `decApplySpec`): the trace's
 operation `j` is the client's `j`-th linearized operation, called before and returned after its
 linearization point (`ClientOk`, on the records without their decodings), and each record's
 operation holds its decoding (`decsOk`). It runs on a goroutine of its own and is given that
@@ -39,13 +41,13 @@ abbrev runClient.spec : Prop :=
   (↑lintestN : CoPset) ⊆ ⊤ \ Eapp → (↑lintestN : CoPset) ⊆ ⊤ \ Eclk → 0 ≤ sint.Z id → sint.Z id < n →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest ∗
       decApplySpec F inOk libState Eapp apply ∗ genSpecB gen inOk n ∗ clockSpec clockVal Eclk clock ∗
-      inv lintestN (linInv (liftM F.M) libState clockVal n γ) ∗
-      clientTok (α := OpV × F.D) γ (sint.nat id) ([], lr) ∗ threadTok }}
+      inv lintestN (linInvP F libState clockVal n γ) ∗
+      clientTok (α := OpV × (F.D ⊕ Nat)) γ (sint.nat id) ([], lr) ∗ threadTok }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.runClient))
       (Val #id)) (Val #ops)) (Val #gen)) (Val #apply)) (Val #clock))
   {{ (sl : GoSlice), RET #sl;
       ∃ (hc : List Operation) (Lc : List ((OpV × F.D) × w64)) (lr' : w64),
-        sl ↦* hc ∗ clientTok γ (sint.nat id) (Lc, lr') ∗
+        sl ↦* hc ∗ clientTok γ (sint.nat id) (Lc.map inlRec, lr') ∗
         ⌜ClientOk id hc (Lc.map prjRec) ∧ Lc.length = sint.nat ops⌝ ∗ decsOk F (Lc.map Prod.fst) ∗
         threadTok }}
 

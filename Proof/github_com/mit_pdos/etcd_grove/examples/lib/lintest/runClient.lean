@@ -38,12 +38,13 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       (lr' : w64),
       "i" ∷ i_ptr ↦ i ∗ "history" ∷ history_ptr ↦ hsl ∗ "Hh" ∷ hsl ↦* hc ∗
       "Hcap" ∷ ownSliceCap Operation hsl (DFrac.own 1) ∗
-      "Htok" ∷ clientTok γ (sint.nat id) (Lc, lr') ∗ "Htt" ∷ threadTok ∗
+      "Htok" ∷ clientTok γ (sint.nat id) (Lc.map inlRec, lr') ∗ "Htt" ∷ threadTok ∗
       "%Hok" ∷ ⌜ClientOk id hc (Lc.map prjRec)⌝ ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ (Lc.length : Int) = sint.Z i ∧
         (sint.Z i = 0 ∨ sint.Z i ≤ sint.Z ops)⌝ ∗
       "#Hio" ∷ decsOk F (Lc.map Prod.fst) : IProp GF) $$ [i history Hnil Hcap Htok Htt]
   · iexists W64 0, slice.nil, [], [], lr
+    rw [show (([] : List ((OpV × F.D) × w64)).map inlRec) = [] from rfl]
     iframe
     unfold named decsOk
     isplitr
@@ -62,14 +63,22 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
   · iunfold genSpecB at Hgen
     wp_apply (lc := 1) Hgen as %input #Hin
     · ipureintro; exact ⟨Hid, Hidn⟩
-    wp_apply (lc := 2) wp_clock_read (liftM F.M) libState clockVal Eclk n γ clock (sint.nat id) (Lc, lr')
+    wp_apply (lc := 2) wp_clock_readP F libState clockVal Eclk n γ clock (sint.nat id)
+      (Lc.map inlRec, lr')
       HEclk $$ [$Hclock $Hinv $Hlc1 $Htok] as %call ⟨Htok, %Hcall⟩
     wp_apply (lc := 1) wp_apply_commit F inOk libState clockVal Eapp n γ apply (sint.nat id)
-      (Lc, call) input HEapp $$ [$Happly $Hin $Htt $Hinv $Hlc1 $Hlc2 $Htok]
+      (Lc.map inlRec, call) input HEapp $$ [$Happly $Hin $Htt $Hinv $Hlc1 $Hlc2 $Htok]
       as %output %d %τ ⟨Htok, %Hτ, #Hioo, Htt⟩
-    wp_apply wp_clock_read (liftM F.M) libState clockVal Eclk n γ clock (sint.nat id)
-      (Lc ++ [(((input, output), d), τ)], call) HEclk $$ [$Hclock $Hinv $Hlc1 $Htok]
-      as %ret ⟨Htok, %Hret⟩
+    ihave Htok : clientTok γ (sint.nat id)
+        ((Lc ++ [(((input, output), d), τ)]).map inlRec, call) $$ [Htok]
+    · have h : ((Lc ++ [(((input, output), d), τ)]).map inlRec, call) =
+          ((Lc.map inlRec, call).1 ++ [(((input, output), .inl d), τ)], (Lc.map inlRec, call).2) := by
+        simp [inlRec]
+      rw [h]
+      iexact Htok
+    wp_apply wp_clock_readP F libState clockVal Eclk n γ clock (sint.nat id)
+      ((Lc ++ [(((input, output), d), τ)]).map inlRec, call) HEclk
+      $$ [$Hclock $Hinv $Hlc1 $Htok] as %ret ⟨Htok, %Hret⟩
     wp_apply wp_slice_literal (V := Operation)
       [Operation.mk id input call output ret GoInterface.nil ()]
     isplitr
@@ -87,7 +96,8 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
     isplitr
     · ipureintro
       rw [List.map_append, List.map_singleton]
-      exact Hok.snoc input output call τ ret Hτ (Hret.1 (((input, output), d), τ) (by simp))
+      exact Hok.snoc input output call τ ret Hτ (Hret.1 (inlRec (((input, output), d), τ))
+        (List.mem_map_of_mem (List.mem_append_right _ (List.mem_singleton_self _))))
     isplitr
     · ipureintro
       simp only [List.length_append, List.length_singleton, Hi1]
