@@ -883,6 +883,186 @@ theorem grantPermDecSt_is (p : Loc) (x : AuthRoleGrantPermissionReqC) (hu : auth
 
 /-! ## The request -/
 
+/-! ## The request's unknown fields as `proto.MarshalIRR`'s precondition reads them -/
+
+/-- An optional sub-message's own unknown fields give its field's `optReqIs` (F1's fix). -/
+theorem optUfRo_pbReq {C α : Type} (T : Type) (uf : C → List w8) (q : Loc) (o : Option C) {o' : Option α}
+    (h : o'.isSome = o.isSome) :
+    optUfRo (GF := GF) (fun q x => pbUfRo T q (uf x)) q o ⊢
+      optReqIs q o' (fun q _ => ufRoIs T q) := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact .rfl
+    | some _ => simp at h
+  | some x =>
+    cases o' with
+    | none => simp at h
+    | some _ =>
+      exact ufRoIs_intro T q (uf x)
+
+/-- An optional sub-message's tree gives its field's `optReqIs` at some content (F1's fix). -/
+theorem optUfRo_exReq {C α : Type} (U : Loc → C → IProp GF) (q : Loc) (o : Option C) {o' : Option α}
+    (h : o'.isSome = o.isSome) :
+    optUfRo U q o ⊢
+      optReqIs q o' (fun q _ => iprop(∃ x : C, U q x)) := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact .rfl
+    | some _ => simp at h
+  | some x =>
+    cases o' with
+    | none => simp at h
+    | some _ =>
+      simp only [optUfRo, optReqIs]
+      iintro H
+      iexists x
+      iexact H
+
+/-- An `AuthUserAddRequest`'s tree gives its own unknown fields (F1's fix). -/
+theorem optUfRo_authUserAddReq {α : Type} (q : Loc) (o : Option AuthUserAddReqC) {o' : Option α}
+    (h : o'.isSome = o.isSome) :
+    optUfRo (GF := GF) (fun q (x : AuthUserAddReqC) => authUserAddReqUfRo q x) q o ⊢
+      optReqIs q o' (fun q _ => ufRoIs etcdserverpb.AuthUserAddRequest q) := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact .rfl
+    | some _ => simp at h
+  | some x =>
+    cases o' with
+    | none => simp at h
+    | some _ =>
+      simp only [optUfRo, optReqIs, authUserAddReqUfRo]
+      iintro ⟨H, -⟩
+      ihave R := ufRoIs_intro etcdserverpb.AuthUserAddRequest q x.uf $$ H
+      iexact R
+
+/-- An `AuthRoleGrantPermissionRequest`'s tree gives its own unknown fields (F1's fix). -/
+theorem optUfRo_grantPermReq {α : Type} (q : Loc) (o : Option AuthRoleGrantPermissionReqC) {o' : Option α}
+    (h : o'.isSome = o.isSome) :
+    optUfRo (GF := GF) (fun q (x : AuthRoleGrantPermissionReqC) => grantPermReqUfRo q x) q o ⊢
+      optReqIs q o' (fun q _ => ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest q) := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact .rfl
+    | some _ => simp at h
+  | some x =>
+    cases o' with
+    | none => simp at h
+    | some _ =>
+      simp only [optUfRo, optReqIs, grantPermReqUfRo]
+      iintro ⟨H, -⟩
+      ihave R := ufRoIs_intro etcdserverpb.AuthRoleGrantPermissionRequest q x.uf $$ H
+      iexact R
+
+/-- A `ClusterMemberAttrSetRequest`'s tree, its attributes set, gives `memberAttrUfIs` (F1's fix). -/
+theorem optUfRo_memberAttrReq {α : Type} (q : Loc) (o : Option ClusterMemberAttrSetReqC) {o' : Option α}
+    (h : o'.isSome = o.isSome) (ha : ∀ m, o = some m → m.memberAttributes.isSome) :
+    optUfRo (GF := GF) (fun q (x : ClusterMemberAttrSetReqC) => memberAttrSetReqUfRo q x) q o ⊢
+      optReqIs q o' (fun q _ => memberAttrUfIs q) := by
+  cases o with
+  | none =>
+    cases o' with
+    | none => exact .rfl
+    | some _ => simp at h
+  | some x =>
+    cases o' with
+    | none => simp at h
+    | some _ =>
+      obtain ⟨a, hx⟩ := Option.isSome_iff_exists.mp (ha x rfl)
+      simp only [optUfRo, optReqIs, memberAttrSetReqUfRo, memberAttrUfIs, hx]
+      iintro ⟨H, %qa, #Hqa, Ha⟩
+      ihave R := ufRoIs_intro membershippb.ClusterMemberAttrSetRequest q x.uf $$ H
+      iframe R
+      iexists qa
+      iframe Hqa
+      ihave R2 := ufRoIs_intro membershippb.Attributes qa a.uf $$ Ha
+      iexact R2
+
+/-- A presence-only sub-message's own unknown fields give `presentUfIs`, its presence known (F1's fix). -/
+theorem optUfRo_presentUf {C : Type} (T : Type) (uf : C → List w8) (q : Loc) (o : Option C) (b : Bool)
+    (hb : b = o.isSome) (hp : q ≠ null ↔ o.isSome = true) :
+    optUfRo (GF := GF) (fun q x => pbUfRo T q (uf x)) q o ⊢ presentUfIs T q b := by
+  subst hb
+  cases o with
+  | none => exact .rfl
+  | some x =>
+    simp only [optUfRo, presentUfIs, Option.isSome_some]
+    iintro H
+    isplitr
+    · ipureintro; exact hp.2 rfl
+    ihave R := ufRoIs_intro T q (uf x) $$ H
+    iexact R
+
+set_option maxHeartbeats 1000000 in
+/-- **A decoded request's unknown-field trees give what `proto.MarshalIRR` reads of them** (F1's fix, 2026-12-06):
+`irrUfNoHdrIs` and the header's, from `irrUfRo` and the presence of its `DowngradeVersionTest`. -/
+theorem irrUfNoHdrIs_of_ufRo (l : Loc) (c : IrrC) (hr : irrRepr c) :
+    irrUfRo (GF := GF) l c ⊢ irrField l go!"DowngradeVersionTest" (fun q => presentIs q c.downgradeVersionTest.isSome) -∗
+      irrUfNoHdrIs l (irrOfC c) ∗
+        irrField l go!"Header" (fun q => optReqIs q (irrOfC c).header (fun q _ => ufRoIs etcdserverpb.RequestHeader q)) := by
+  unfold irrUfRo irrUfField irrUfNoHdrIs presentIs
+  dsimp only [irrWHeader_C, irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWCompaction_C, irrWLeaseGrant_C, irrWLeaseRevoke_C, irrWAlarm_C, irrWLeaseCheckpoint_C, irrWAuthEnable_C, irrWAuthDisable_C, irrWAuthStatus_C, irrWAuthenticate_C, irrWAuthUserAdd_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthUserChangePassword_C, irrWAuthUserGrantRole_C, irrWAuthUserRevokeRole_C, irrWAuthUserList_C, irrWAuthRoleList_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWAuthRoleGrantPermission_C, irrWAuthRoleRevokePermission_C, irrWClusterVersionSet_C, irrWClusterMemberAttrSet_C, irrWDowngradeInfoSet_C, irrWDowngradeVersionTest_C]
+  iintro ⟨Hown, ⟨%qH, #HqH, VH⟩, ⟨%qR, #HqR, VR⟩, ⟨%qP, #HqP, VP⟩, ⟨%qD, #HqD, VD⟩, ⟨%qT, #HqT, VT⟩, ⟨%qC, #HqC, VC⟩, ⟨%qLG, #HqLG, VLG⟩, ⟨%qLR, #HqLR, VLR⟩, ⟨%qA, #HqA, VA⟩, ⟨%qLC, #HqLC, VLC⟩, -, -, -, ⟨%qAu, #HqAu, VAu⟩, ⟨%qUA, #HqUA, VUA⟩, ⟨%qUD, #HqUD, VUD⟩, ⟨%qUG, #HqUG, VUG⟩, ⟨%qUC, #HqUC, VUC⟩, ⟨%qUGR, #HqUGR, VUGR⟩, ⟨%qURR, #HqURR, VURR⟩, -, -, ⟨%qRA, #HqRA, VRA⟩, ⟨%qRD, #HqRD, VRD⟩, ⟨%qRG, #HqRG, VRG⟩, ⟨%qGP, #HqGP, VGP⟩, ⟨%qRP, #HqRP, VRP⟩, ⟨%qCV, #HqCV, VCV⟩, ⟨%qMA, #HqMA, VMA⟩, ⟨%qDI, #HqDI, VDI⟩, ⟨%qV, #HqV, VV⟩⟩ ⟨%qd, #Hqd, %Hpd⟩
+  ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HqV Hqd
+  subst Hag
+  isplitl [Hown VR VP VD VT VC VLG VLR VA VLC VAu VUA VUD VUG VUC VUGR VURR VRA VRD VRG VGP VRP VCV VMA VDI VV]
+  · isplitl [Hown]
+    · ihave R := ufRoIs_intro etcdserverpb.InternalRaftRequest l c.uf $$ Hown; iexact R
+    isplitl [VR]
+    · iexists qR; iframe HqR; ihave R := optUfRo_pbReq etcdserverpb.RangeRequest RangeReqC.uf qR c.range (o' := (irrOfC c).range) (by simp only [irrOfC]; cases c.range <;> rfl) $$ VR; iexact R
+    isplitl [VP]
+    · iexists qP; iframe HqP; ihave R := optUfRo_pbReq etcdserverpb.PutRequest PutReqC.uf qP c.put (o' := (irrOfC c).put) (by simp only [irrOfC]; cases c.put <;> rfl) $$ VP; iexact R
+    isplitl [VD]
+    · iexists qD; iframe HqD; ihave R := optUfRo_pbReq etcdserverpb.DeleteRangeRequest DelRangeReqC.uf qD c.deleteRange (o' := (irrOfC c).deleteRange) (by simp only [irrOfC]; cases c.deleteRange <;> rfl) $$ VD; iexact R
+    isplitl [VT]
+    · iexists qT; iframe HqT; ihave R := optUfRo_exReq (fun q (x : TxnReqC) => txnReqUfRo q x) qT c.txn (o' := (irrOfC c).txnW) (by simp only [irrOfC]; cases c.txn <;> rfl) $$ VT; iexact R
+    isplitl [VC]
+    · iexists qC; iframe HqC; ihave R := optUfRo_pbReq etcdserverpb.CompactionRequest CompactReqC.uf qC c.compaction (o' := (irrOfC c).compaction) (by simp only [irrOfC]; cases c.compaction <;> rfl) $$ VC; iexact R
+    isplitl [VLG]
+    · iexists qLG; iframe HqLG; ihave R := optUfRo_pbReq etcdserverpb.LeaseGrantRequest LeaseGrantReqC.uf qLG c.leaseGrant (o' := (irrOfC c).leaseGrant) (by simp only [irrOfC]; cases c.leaseGrant <;> rfl) $$ VLG; iexact R
+    isplitl [VLR]
+    · iexists qLR; iframe HqLR; ihave R := optUfRo_pbReq etcdserverpb.LeaseRevokeRequest LeaseRevokeReqC.uf qLR c.leaseRevoke (o' := (irrOfC c).leaseRevoke) (by simp only [irrOfC]; cases c.leaseRevoke <;> rfl) $$ VLR; iexact R
+    isplitl [VA]
+    · iexists qA; iframe HqA; ihave R := optUfRo_pbReq etcdserverpb.AlarmRequest AlarmReqC.uf qA c.alarm (o' := (irrOfC c).alarm) (by simp only [irrOfC]; cases c.alarm <;> rfl) $$ VA; iexact R
+    isplitl [VLC]
+    · iexists qLC; iframe HqLC; ihave R := optUfRo_exReq (fun q (x : LeaseCheckpointReqC) => leaseCheckpointReqUfRo q x) qLC c.leaseCheckpoint (o' := (irrOfC c).leaseCheckpoint) (by simp only [irrOfC]; cases c.leaseCheckpoint <;> rfl) $$ VLC; iexact R
+    isplitl [VAu]
+    · iexists qAu; iframe HqAu; ihave R := optUfRo_pbReq etcdserverpb.InternalAuthenticateRequest InternalAuthReqC.uf qAu c.authenticate (o' := (irrOfC c).authenticate) (by simp only [irrOfC]; cases c.authenticate <;> rfl) $$ VAu; iexact R
+    isplitl [VUA]
+    · iexists qUA; iframe HqUA; ihave R := optUfRo_authUserAddReq qUA c.authUserAdd (o' := (irrOfC c).authUserAdd) (by simp only [irrOfC]; cases c.authUserAdd <;> rfl) $$ VUA; iexact R
+    isplitl [VUD]
+    · iexists qUD; iframe HqUD; ihave R := optUfRo_pbReq etcdserverpb.AuthUserDeleteRequest AuthUserDeleteReqC.uf qUD c.authUserDelete (o' := (irrOfC c).authUserDelete) (by simp only [irrOfC]; cases c.authUserDelete <;> rfl) $$ VUD; iexact R
+    isplitl [VUG]
+    · iexists qUG; iframe HqUG; ihave R := optUfRo_pbReq etcdserverpb.AuthUserGetRequest AuthUserGetReqC.uf qUG c.authUserGet (o' := (irrOfC c).authUserGet) (by simp only [irrOfC]; cases c.authUserGet <;> rfl) $$ VUG; iexact R
+    isplitl [VUC]
+    · iexists qUC; iframe HqUC; ihave R := optUfRo_pbReq etcdserverpb.AuthUserChangePasswordRequest AuthUserChangePasswordReqC.uf qUC c.authUserChangePassword (o' := (irrOfC c).authUserChangePassword) (by simp only [irrOfC]; cases c.authUserChangePassword <;> rfl) $$ VUC; iexact R
+    isplitl [VUGR]
+    · iexists qUGR; iframe HqUGR; ihave R := optUfRo_pbReq etcdserverpb.AuthUserGrantRoleRequest AuthUserGrantRoleReqC.uf qUGR c.authUserGrantRole (o' := (irrOfC c).authUserGrantRole) (by simp only [irrOfC]; cases c.authUserGrantRole <;> rfl) $$ VUGR; iexact R
+    isplitl [VURR]
+    · iexists qURR; iframe HqURR; ihave R := optUfRo_pbReq etcdserverpb.AuthUserRevokeRoleRequest AuthUserRevokeRoleReqC.uf qURR c.authUserRevokeRole (o' := (irrOfC c).authUserRevokeRole) (by simp only [irrOfC]; cases c.authUserRevokeRole <;> rfl) $$ VURR; iexact R
+    isplitl [VRA]
+    · iexists qRA; iframe HqRA; ihave R := optUfRo_pbReq etcdserverpb.AuthRoleAddRequest AuthRoleAddReqC.uf qRA c.authRoleAdd (o' := (irrOfC c).authRoleAdd) (by simp only [irrOfC]; cases c.authRoleAdd <;> rfl) $$ VRA; iexact R
+    isplitl [VRD]
+    · iexists qRD; iframe HqRD; ihave R := optUfRo_pbReq etcdserverpb.AuthRoleDeleteRequest AuthRoleDeleteReqC.uf qRD c.authRoleDelete (o' := (irrOfC c).authRoleDelete) (by simp only [irrOfC]; cases c.authRoleDelete <;> rfl) $$ VRD; iexact R
+    isplitl [VRG]
+    · iexists qRG; iframe HqRG; ihave R := optUfRo_pbReq etcdserverpb.AuthRoleGetRequest AuthRoleGetReqC.uf qRG c.authRoleGet (o' := (irrOfC c).authRoleGet) (by simp only [irrOfC]; cases c.authRoleGet <;> rfl) $$ VRG; iexact R
+    isplitl [VGP]
+    · iexists qGP; iframe HqGP; ihave R := optUfRo_grantPermReq qGP c.authRoleGrantPermission (o' := (irrOfC c).authRoleGrantPermission) (by simp only [irrOfC]; cases c.authRoleGrantPermission <;> rfl) $$ VGP; iexact R
+    isplitl [VRP]
+    · iexists qRP; iframe HqRP; ihave R := optUfRo_pbReq etcdserverpb.AuthRoleRevokePermissionRequest AuthRoleRevokePermissionReqC.uf qRP c.authRoleRevokePermission (o' := (irrOfC c).authRoleRevokePermission) (by simp only [irrOfC]; cases c.authRoleRevokePermission <;> rfl) $$ VRP; iexact R
+    isplitl [VCV]
+    · iexists qCV; iframe HqCV; ihave R := optUfRo_pbReq membershippb.ClusterVersionSetRequest ClusterVersionSetReqC.uf qCV c.clusterVersionSet (o' := (irrOfC c).clusterVersionSet) (by simp only [irrOfC]; cases c.clusterVersionSet <;> rfl) $$ VCV; iexact R
+    isplitl [VMA]
+    · iexists qMA; iframe HqMA; ihave R := optUfRo_memberAttrReq qMA c.clusterMemberAttrSet (o' := (irrOfC c).clusterMemberAttrSet) (by simp only [irrOfC]; cases c.clusterMemberAttrSet <;> rfl) (irrRepr_clusterMemberAttrSet hr) $$ VMA; iexact R
+    isplitl [VDI]
+    · iexists qDI; iframe HqDI; ihave R := optUfRo_pbReq membershippb.DowngradeInfoSetRequest DowngradeInfoSetReqC.uf qDI c.downgradeInfoSet (o' := (irrOfC c).downgradeInfoSet) (by simp only [irrOfC]; cases c.downgradeInfoSet <;> rfl) $$ VDI; iexact R
+    iexists qV; iframe HqV; ihave R := optUfRo_presentUf etcdserverpb.DowngradeVersionTestRequest DowngradeVersionTestReqC.uf qV c.downgradeVersionTest (irrOfC c).downgradeVersionTest rfl Hpd $$ VV; iexact R
+  iexists qH; iframe HqH; ihave R := optUfRo_pbReq etcdserverpb.RequestHeader ReqHeaderC.uf qH c.header (o' := (irrOfC c).header) (by simp only [irrOfC]; cases c.header <;> rfl) $$ VH; iexact R
+
 set_option maxHeartbeats 4000000 in
 /-- **A decoded `InternalRaftRequest` holds its request** (see the file header): the decoded message before its
 final freeze, for a content the model holds whose unknown fields are as the decoder leaves them. -/
@@ -1012,6 +1192,10 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     isplitl [UDowngradeInfoSet]
     · iexists fDowngradeInfoSet; iframe DowngradeInfoSet; iexact UDowngradeInfoSet
     iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iexact UDowngradeVersionTest
+  ihave #Hdvp : irrField l go!"DowngradeVersionTest" (fun q => presentIs q c.downgradeVersionTest.isSome) $$ []
+  · iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iapply downgradeVersionTestIs_present; iexact DDowngradeVersionTest
+  ihave #Hnh := irrUfNoHdrIs_of_ufRo l c hr $$ Huf Hdvp
+  icases Hnh with ⟨#Hnh1, #Hnh2⟩
   imodintro
   iframe Huf
   iunfold internalRaftRequestFullIs
@@ -1100,7 +1284,11 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
   · iexists fAuthUserList; iframe AuthUserList; iexact DAuthUserList
   isplitr
   · iexists fAuthRoleList; iframe AuthRoleList; iexact DAuthRoleList
-  iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iexact DDowngradeVersionTest
+  isplitr
+  · iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iexact DDowngradeVersionTest
+  isplitr
+  · iexact Hnh1
+  iexact Hnh2
 
 end bridge
 

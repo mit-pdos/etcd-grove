@@ -178,6 +178,21 @@ instance txnReqIs_persistent (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp
     Persistent (txnReqIs (GF := GF) rt cs ts es) := by
   unfold txnReqIs; infer_instance
 
+/-- **The `*pb.TxnRequest` `rt` with its unknown fields at every level** (read-only): `txnReqIs`, and
+each level's `unknownFields` (the request's, each comparison's and each operation's, nested
+transactions included: `EtcdPb.txnReqUfRo`, at some content), which the server's raft request
+marshals (`proto.MarshalIRR`'s pre). -/
+def txnReqIsU (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) : IProp GF :=
+  iprop(txnReqIs rt cs ts es ∗ ∃ c : EtcdPb.TxnReqC, EtcdPb.txnReqUfRo rt c)
+
+instance txnReqIsU_persistent (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
+    Persistent (txnReqIsU (GF := GF) rt cs ts es) := by
+  unfold txnReqIsU; infer_instance
+
+theorem txnReqIsU_base (rt : Loc) (cs : List CmpModel) (ts es : List ReqOp) :
+    txnReqIsU (GF := GF) rt cs ts es ⊢ txnReqIs rt cs ts es := by
+  unfold txnReqIsU; iintro ⟨H, -⟩; iexact H
+
 mutual
 /-- **The deletes' range ends are as decoded from the wire** (persistent): every delete of the
 operation `u` at `p` (at any depth) has a `RangeEnd` that is `nil` or not empty. Protobuf-go
@@ -658,7 +673,7 @@ def kvRangeOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `Put`** on a checked request (one conjunct of `raftKV`). -/
 def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.putRequestIs r o ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
+      {{ A.call ctx ∗ txn.putRequestIsU r o ∗ ⌜putReqOk o ∧ A.pre (.put o)⌝ }}
         (App (App (Val (srvM s go!"Put")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.put o) (structFieldRef etcdserverpb.PutResponse go!"Header" resp)
@@ -667,7 +682,7 @@ def kvPutOk (s : Loc) (A : KVAns GF) : IProp GF :=
 /-- **The server's `DeleteRange`** on a checked request (one conjunct of `raftKV`). -/
 def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (o : OpFull),
-      {{ A.call ctx ∗ txn.deleteRangeRequestIs r o ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
+      {{ A.call ctx ∗ txn.deleteRangeRequestIsU r o ∗ ⌜deleteReqOk o ∧ A.pre (.deleteRange o)⌝ }}
         (App (App (Val (srvM s go!"DeleteRange")) (Val #ctx)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
           kvAnswer A (.deleteRange o)
@@ -679,7 +694,7 @@ def kvDeleteOk (s : Loc) (A : KVAns GF) : IProp GF :=
 within `maxTxnOpsOk` gives it, `txnDepthOk_of_check`). -/
 def kvTxnOk (s : Loc) (A : KVAns GF) : IProp GF :=
   iprop(∀ (ctx : GoInterface) (r : Loc) (cs : List CmpModel) (ts es : List ReqOp) (n : Int),
-      {{ A.call ctx ∗ txnReqIs r cs ts es ∗
+      {{ A.call ctx ∗ txnReqIsU r cs ts es ∗
           ⌜txnReqOk n cs ts es ∧
             (∀ t, txnModelOf cs ts es = some t → apply.txnDepthOk t) ∧
             intervalsOk ts ∧ intervalsOk es ∧ A.pre (.txn cs ts es)⌝ }}

@@ -3,7 +3,8 @@
 2026-11-14; P1's local lemmas, `notes/restart-s7-probe.md`). Lean-first (no Rocq counterpart).
 
 - `putRequestIs_alloc`, `rangeRequestIs_alloc`: a request the program allocates
-  (`&pb.PutRequest{...}`, `&pb.RangeRequest{...}`) denotes its operation (`txn.putRequestIs`,
+  (`&pb.PutRequest{...}`, `&pb.RangeRequest{...}`) denotes its operation (`txn.putRequestIsU`, its nil
+  `unknownFields` included;
   `txn.rangeRequestIs`): its fields made read-only, and a put's size cache in its invariant. (The
   server's requests otherwise arrive decoded by gRPC's model.)
 - `bgCtx_facts`: the context `context.WithTimeout(context.Background(), _)` returns (a child of
@@ -39,13 +40,15 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- **An allocated `*pb.PutRequest` denotes its put** (see the file header). -/
 theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoString)
-    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) :
+    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) (hu : v.unknownFields' = slice.nil) :
     (r ↦ v : IProp GF) ∗ v.Key' ↦*□ k ∗ v.Value' ↦*□ val ⊢
-      |={⊤}=> txn.putRequestIs r
+      |={⊤}=> txn.putRequestIsU r
         (txn.putOpOf k val v.Lease' v.PrevKv' v.IgnoreValue' v.IgnoreLease') := by
   iintro ⟨Hr, #Hk, #Hv⟩
   icases typedPointsto_not_null_dup r v _ $$ Hr with ⟨Hr, %Hnn⟩
   iStructNamed Hr
+  ipersist unknownFields
+  ihave #Huf := EtcdPb.pbUfRo_of_eq_nil etcdserverpb.PutRequest r _ hu $$ unknownFields
   ipersist Key
   ipersist Value
   ipersist Lease
@@ -57,11 +60,15 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
     $$ [sizeCache] with #Hinv
   · inext; iexists v.sizeCache'; iexact sizeCache
   imodintro
-  iunfold txn.putRequestIs
-  isplitr; · ipureintro; exact Hnn
-  iexists v.Key', v.Value', k, val, v.Lease', v.PrevKv', v.IgnoreValue', v.IgnoreLease'
-  iframe #
-  ipureintro; exact ⟨rfl, hk⟩
+  iunfold txn.putRequestIsU
+  isplitr
+  · iunfold txn.putRequestIs
+    isplitr; · ipureintro; exact Hnn
+    iexists v.Key', v.Value', k, val, v.Lease', v.PrevKv', v.IgnoreValue', v.IgnoreLease'
+    iframe #
+    ipureintro; exact ⟨rfl, hk⟩
+  iexists []
+  iexact Huf
 
 /-- **An allocated `*pb.RangeRequest` denotes its range** (see the file header). -/
 theorem rangeRequestIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (k e : GoString)

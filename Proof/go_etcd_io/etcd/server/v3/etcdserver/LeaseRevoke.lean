@@ -38,7 +38,8 @@ variable [sem : go.Semantics]
 needs it, `apply.leaseRevokeIs`; Go's type assertion on the response panics on a nil request,
 which proposes an empty request), its `ID` read-only. -/
 def leaseRevokeReqRO (r : Loc) (id : w64) : IProp GF :=
-  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id)
+  iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseRevokeRequest go!"ID" r ↦□ id ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseRevokeRequest r u)
 
 instance leaseRevokeReqRO_persistent (r : Loc) (id : w64) :
     Persistent (leaseRevokeReqRO (GF := GF) r id) := by

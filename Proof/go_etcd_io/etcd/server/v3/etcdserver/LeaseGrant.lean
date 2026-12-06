@@ -47,7 +47,8 @@ def srvGrantsLeases (E : apply.AEnv GF) (ρ : ReqNames) : Prop :=
 (H), 2026-11-03: the proposal's `LeaseGrant` field needs it, `apply.leaseGrantIs`). -/
 def leaseGrantReqOwn (r : Loc) (ttl id : w64) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.LeaseGrantRequest go!"TTL" r ↦□ ttl ∗
-    structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ id)
+    structFieldRef etcdserverpb.LeaseGrantRequest go!"ID" r ↦ id ∗
+    ∃ u : List w8, EtcdPb.pbUfRo etcdserverpb.LeaseGrantRequest r u)
 
 /-- **The server's grant response** `resp` (the apply thread's `LeaseGrant`, `backend.go`), as its
 receiver (the Lease service's handler, `v3rpc.leaseHdrAns`) needs it: its lease `id` (not `0`),

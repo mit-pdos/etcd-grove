@@ -726,6 +726,7 @@ abbrev EtcdServer.UserAdd.specOn : Prop :=
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       bcryptCostOk ast ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthUserAddRequest go!"Name" r ↦□ name ∗
+      apply.ufRoIs etcdserverpb.AuthUserAddRequest r ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Password" r ↦ pw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"HashedPassword" r ↦ hpw ∗
       structFieldRef etcdserverpb.AuthUserAddRequest go!"Options" r ↦□ o ∗ auth.userOptsAt o b ∗
@@ -745,7 +746,7 @@ theorem EtcdServer.UserAdd.spec_on
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG)) :
     EtcdServer.UserAdd.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa ast r name pw hpw o b F
-  wp_start_folded as ⟨#Hast, #Hcost, %Hrnn, #HN, Hpw, Hhpw, #Ho, #Hopts, %Hn, HP⟩
+  wp_start_folded as ⟨#Hast, #Hcost, %Hrnn, #HN, #Hruf, Hpw, Hhpw, #Ho, #Hopts, %Hn, HP⟩
   ihave #Hc : □ (∀ m : apply.UserAddModel, ⌜m.name = name ∧ m.noPassword = b ∧ m.pwSure⌝ →
       authRaftOk s ctx (irrUserAdd m) etcdserverpb.AuthUserAddResponse.ty
         (adminPreOn s E ρ ctx tok cd F (userAddHistAu s E ρ tok name b Qa))
@@ -784,7 +785,8 @@ abbrev EtcdServer.RoleAdd.specOn : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk) (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (F : mvcc.Log),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleAddIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleAddIs r name ∗
+      apply.ufRoIs etcdserverpb.AuthRoleAddRequest r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrRoleAdd name) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleAdd"))
@@ -800,7 +802,7 @@ theorem EtcdServer.RoleAdd.spec_on
     EtcdServer.RoleAdd.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r name F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleAdd name) Qa
-  wp_start_folded as ⟨#Hreq, %Hn, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, %Hn, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleAdd name) etcdserverpb.AuthRoleAddResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQh ρ.kv (irrRoleAdd name) Qa) etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleAdd name) F _ _ Qa _ rfl rfl (adminPropOk_roleAdd name Hn)
@@ -823,6 +825,7 @@ abbrev EtcdServer.UserGrantRole.specOn : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (user role : GoString) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authUserGrantRoleIs r (user, role) ∗
+      apply.ufRoIs etcdserverpb.AuthUserGrantRoleRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrUserGrantRole user role) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"UserGrantRole"))
@@ -838,7 +841,7 @@ theorem EtcdServer.UserGrantRole.spec_on
     EtcdServer.UserGrantRole.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r user role F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrUserGrantRole user role) Qa
-  wp_start_folded as ⟨#Hreq, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrUserGrantRole user role) etcdserverpb.AuthUserGrantRoleResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQh ρ.kv (irrUserGrantRole user role) Qa) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserGrantRole user role) F _ _ Qa _ rfl rfl (adminPropOk_userGrantRole user role)
@@ -861,6 +864,7 @@ abbrev EtcdServer.RoleGrantPermission.specOn : Prop :=
     (cd : context.ContextDesc (IProp GF))
     (Q : List auth.AuthState → IProp GF) (r : Loc) (name : GoString) (w : Option auth.PermW) (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ apply.authRoleGrantPermissionIs r (name, w) ∗
+      apply.ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest r ∗
       adminPreOn s E ρ ctx tok cd F
         (adminHistAu s E ρ tok (irrRoleGrantPermission name w) Q) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"RoleGrantPermission"))
@@ -876,7 +880,7 @@ theorem EtcdServer.RoleGrantPermission.spec_on
     EtcdServer.RoleGrantPermission.specOn (GF := GF) (hG := hG) := by
   intro s E ρ ctx tok cd Qa r name w F
   let Hh := adminHistAu (GF := GF) s E ρ tok (irrRoleGrantPermission name w) Qa
-  wp_start_folded as ⟨#Hreq, HP⟩
+  wp_start_folded as ⟨#Hreq, #Hruf, HP⟩
   ihave #Hc : authRaftOk s ctx (irrRoleGrantPermission name w) etcdserverpb.AuthRoleGrantPermissionResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQh ρ.kv (irrRoleGrantPermission name w) Qa) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleGrantPermission name w) F _ _ Qa _ rfl rfl (adminPropOk_roleGrantPermission name w)

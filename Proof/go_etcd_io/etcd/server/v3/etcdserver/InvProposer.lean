@@ -191,9 +191,10 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`** (persistent): every
 field but `Header` read-only, as `apply.internalRaftRequestFullIs` (kvscw-r1, 2026-12-06: with the
 compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads; kvscw-r1d: with the
-presence-only sub-messages' `unknownFields`, `apply.presentUfIs`). -/
+presence-only sub-messages' `unknownFields`, `apply.presentUfIs`; F1's fix, the same day: and every other
+sub-message's and its own, `apply.irrUfNoHdrIs`). -/
 def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
-  iprop(⌜p ≠ null⌝ ∗
+  iprop((⌜p ≠ null⌝ ∗
     structFieldRef etcdserverpb.InternalRaftRequest go!"ID" p ↦□ rq.id ∗
     apply.irrField p go!"Range" (fun l => apply.optReqIs l rq.range txn.rangeRequestIs) ∗
     apply.irrField p go!"Put" (fun l => apply.optReqIs l rq.put txn.putRequestIs) ∗
@@ -231,7 +232,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"ClusterMemberAttrSet"
       (fun l => apply.optReqIs l rq.clusterMemberAttrSet apply.memberAttrSetIs) ∗
     apply.irrField p go!"DowngradeInfoSet" (fun l => apply.optReqIs l rq.downgradeInfoSet apply.downgradeInfoSetIs) ∗
-    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest))
+    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest)) ∗
+    apply.irrUfNoHdrIs p rq)
 
 instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
     Persistent (irrNoHdrIs (GF := GF) p rq) := by
