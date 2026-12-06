@@ -10,13 +10,15 @@ bounds the client's content of the request may vouch for (`nb`, the auth store's
 `mb`, the lessor's history index: the bounds the server's verdict is at), not on the wire, as
 watch's create `bound`. The owned struct on both ends.
 
-**A response** (`pbLeaseKeepAliveResponse`): its `(ID, TTL)` and some header, read-only on both
-ends (`keepAliveRespMsg`).
+**A response** (`pbLeaseKeepAliveResponse`): its `(ID, TTL)` and some header; the sender's frozen (the
+instance's `roC`, `kaRespSend`; #81 S6R, 2026-12-05), the receiver's decoded copy read-only field by field
+(`keepAliveRespMsg`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvOp
 public import Proof.google_golang_org.grpc.InvGrpcStream
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbLeaseKeepAliveResponse
 
 @[expose] public section
 
@@ -89,14 +91,31 @@ abbrev pbLeaseKeepAliveRequest : StreamMsg GF where
   recv l q := iprop(∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v ∗ ⌜q.id = v.ID'⌝)
   own l := iprop(∃ v : etcdserverpb.LeaseKeepAliveRequest, l ↦ v)
 
-/-- **The keep-alive responses on the wire** (a trusted wire model): a response's `(ID, TTL)`,
-read-only on both ends (`keepAliveRespMsg`). -/
+/-- **A `*pb.LeaseKeepAliveResponse`'s model, read off its content**: its `(ID, TTL)` (#81 K-a2's, moved here at
+S6R, 2026-12-05). -/
+def kaRespToM (c : EtcdPb.LeaseKeepAliveRespC) : w64 × w64 := (c.id, c.ttl)
+
+/-- **A sender's `*pb.LeaseKeepAliveResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.leaseKeepAliveRespRoC`: every field read-only, the header frozen (`optHdr`: `hdrRoC`, or nil); every level's
+hidden cells in protobuf's invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a content whose
+model is `m`. No header-presence conjunct: the model carries no header, and `recv` claims only `Header ↦□ h`. -/
+def kaRespSend (l : Loc) (m : w64 × w64) : IProp GF :=
+  iprop(∃ c : EtcdPb.LeaseKeepAliveRespC, EtcdPb.leaseKeepAliveRespRoC l c ∗ ⌜kaRespToM c = m⌝)
+
+instance kaRespSend_persistent (l : Loc) (m : w64 × w64) : Persistent (kaRespSend (GF := GF) l m) := by
+  unfold kaRespSend; infer_instance
+
+/-- **The keep-alive responses on the wire** (a trusted wire model): a response's `(ID, TTL)`; the sender's
+frozen (`kaRespSend`), the receiver's decoded copy read-only field by field (`keepAliveRespMsg`). Until 2026-12-05
+the sender's was `keepAliveRespMsg` too, which pinned no level's unknown fields, so a reply could carry a record of
+a declared field that the client's decoder applies (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger
+2026-12-05). -/
 abbrev pbLeaseKeepAliveResponse : StreamMsg GF where
   ty := etcdserverpb.LeaseKeepAliveResponse.ty
   M := w64 × w64
   cnt := inferInstance
   tree := kaRespTree
-  send := keepAliveRespMsg
+  send := kaRespSend
   recv := keepAliveRespMsg
   own l := iprop(∃ v : etcdserverpb.LeaseKeepAliveResponse, l ↦ v)
 

@@ -73,6 +73,7 @@ public import Proof.go_etcd_io.bbolt.DB__Begin_err
 public import Proof.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.DB__Info
 public import Proof.go_etcd_io.bbolt.DB__Stats
+public import Proof.go_etcd_io.bbolt.DB__View
 public import Proof.go_etcd_io.bbolt.DB__beginRWTx
 public import Proof.go_etcd_io.bbolt.DB__beginTx
 public import Proof.go_etcd_io.bbolt.DB__beginTx_s
@@ -1157,14 +1158,6 @@ theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Stats.wp_proof
 
-theorem DB.wp_beginTx_s :
-    _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
-
-theorem DB.wp_close_closed :
-    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
-
 theorem internal.freelist.Interface.wp_RemoveReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.wp_proof
@@ -1176,6 +1169,18 @@ theorem Tx.wp_close_r :
 theorem Tx.wp_Rollback_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_r
+
+theorem DB.wp_View :
+    _root_.Perennial.EtcdGrove.bbolt.DB.View.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
+
+theorem DB.wp_beginTx_s :
+    _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
+
+theorem DB.wp_close_closed :
+    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
 
 theorem Tx.wp_forEachPage_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.forEachPage_r.spec (GF := GF) (hG := hG) :=

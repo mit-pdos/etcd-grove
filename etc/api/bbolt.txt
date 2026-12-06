@@ -47,6 +47,8 @@ importable Proof.go_etcd_io.bbolt.Options
 importable Spec.go_etcd_io.bbolt.Open
 importable Spec.go_etcd_io.bbolt.DB__Close
 importable Spec.go_etcd_io.bbolt.DB__Begin
+# #88 B2 (2026-12-06): `View`, a managed read transaction (the callback gets half of it)
+importable Spec.go_etcd_io.bbolt.DB__View
 importable Spec.go_etcd_io.bbolt.DB__Info
 importable Spec.go_etcd_io.bbolt.DB__Stats
 importable Spec.go_etcd_io.bbolt.Tx__Commit

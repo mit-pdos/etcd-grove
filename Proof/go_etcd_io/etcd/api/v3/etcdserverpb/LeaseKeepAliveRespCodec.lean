@@ -35,9 +35,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **A `*pb.LeaseKeepAliveResponse`'s model, read off its content**: its `(ID, TTL)`. -/
-def kaRespToM (c : LeaseKeepAliveRespC) : w64 × w64 := (c.id, c.ttl)
-
 /-- **The encodings of a keep-alive response holding `m`** (heap-free): `leaseKeepAliveRespEnc` of a content
 whose model is `m`, with valid unknown fields. -/
 def kaRespRepEnc : w64 × w64 → List w8 → Prop :=
@@ -63,6 +60,10 @@ def pbLeaseKeepAliveResponseU : StreamMsg GF :=
 
 theorem pbLeaseKeepAliveResponseU_send :
     (pbLeaseKeepAliveResponseU (GF := GF)).send = kaRespSendU := rfl
+
+/-- **The restated `send` is the registered model's** (`kaRespSend`, #81 S6R, 2026-12-05). -/
+theorem kaRespSendU_eq (l : Loc) (m : w64 × w64) : kaRespSendU (GF := GF) l m = kaRespSend l m := by
+  unfold kaRespSendU kaRespSend; rw [pbLeaseKeepAliveRespC_roC]
 
 theorem pbLeaseKeepAliveRespO_ownC_eq :
     (pbLeaseKeepAliveRespO (GF := GF)).ownC = leaseKeepAliveRespOwnC := rfl

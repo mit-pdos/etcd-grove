@@ -1441,14 +1441,16 @@ abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
         apply.adminRespRo EtcdPb.pbAuthRoleRevokePermissionRespC resp err }}
 
 /-- **What an `Authenticate` returns, with auth on** (C1's A2, 2026-10-28): an error (one of the
-auth package's, `auth.authErrOf`) and no response; or no error and the response, frozen (the reply
+auth package's, `auth.authErrOf`; `ErrAuthNotEnabled` only with auth off at a recorded state,
+`auth.notEnabled`, #84 part 2 (a5)) and no response; or no error and the response, frozen (the reply
 is complete when the backend returns it: `resp.Header = a.newHeader()` is its last write, and
 nothing writes it later; #81 R-W D10, ledger 2026-12-05): its `Header`, the header's fields and
 its `Token` read-only, both levels' hidden cells in protobuf's invariant (`EtcdPb.authenticateRespRoC`),
 no unknown fields, its token issued to `name` (`auth.tokIssued`). (The margin: the token is
 `<prefix>.<x>` at the entry's index, `auth.simpleTok`; no client needs it.) -/
 def authnOut (γa : auth.AuthNames) (name : GoString) (resp : Loc) (err : GoInterface) : IProp GF :=
-  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ ∃ e : auth.AuthErr, auth.authErrOf e err) ∨
+  iprop((⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ (∃ e : auth.AuthErr, auth.authErrOf e err) ∗
+      auth.notEnabled (.on γa) err) ∨
     ⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
       EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name)
 
@@ -2002,7 +2004,7 @@ theorem applierV3backend.Authenticate.wp_specX
   iunfold auth.authenticated at Hau
   wp_if_destruct
   · -- no response: an error
-    icases Hau with (⟨%Hne, -⟩ | ⟨-, %tok, %v, Hv, -⟩)
+    icases Hau with (⟨⟨%Hne, -⟩, #HnE⟩ | ⟨-, %tok, %v, Hv, -⟩)
     · iapply HΦ
       iframe Htt HeI Ho HX HW
       isplitl [Hsw Hbk Htie Hll HRD HPP]
@@ -2017,13 +2019,14 @@ theorem applierV3backend.Authenticate.wp_specX
       ileft
       isplitr
       · ipureintro; exact ⟨Hne, rfl⟩
+      iframe HnE
       icases He with (%He | He)
       · exact absurd He Hne
       iexact He
     · ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hv
       exact absurd rfl Hnn
   · -- a response: the token issued, the header written; the reply frozen (#81 R-W D10)
-    icases Hau with (⟨-, %Hn⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -⟩)
+    icases Hau with (⟨⟨-, %Hn⟩, -⟩ | ⟨%He0, %tok, %v, Hv, %Htv, #Hiss, -⟩)
     · exact absurd Hn Hif
     iapply wp_fupd
     wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, %Hhn, Hhf, Hrev, -, -, -, #Hhpb⟩

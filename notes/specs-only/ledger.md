@@ -16421,7 +16421,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
   (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
   per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
-- **Decision.** Pending (coordinator-E). Nothing applied.
+- **Decision.** OK: coordinator-E, #88 7447875331 (`hashState`'s post stays "some `w64`": its only use is porcupine's `Hash`, whose cache is sound for any hash). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -19894,6 +19894,345 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
 
+## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
+
+- **Spec.** `pbTxnRequest.send` (`client/v3/InvKVConn.lean`, the old trusted Txn request model, registered by the
+  axiom `pbTxnRequestT_reg`, `PerTypeTxn.lean`, through `pbTxnRequestT := { pbTxnRequest with wireLen := txnWireLen }`).
+  `ty`, `M := TxnModel`, `tree := txnReqTree`, `wireLen := txnWireLen`, `recv r t := txn.txnRequestIs r t ∗
+  txnWireOk r t`, `blank`, `own` and the registration's text do not change; nor does `txnReqAt` (it stays the
+  client-side old view).
+- **Defect.** F10 (`notes/axiom-review/f10-sweep.md`): the old `send` held the nested comparisons and operations as
+  plain read-only cells (`txnReqAt`) with their unknown fields free (only the outer struct's pinned). Unknown records
+  override declared fields at decode, so `recv` was false of such a message (`TestUnknownKnownField`'s Txn cases,
+  `TestTxnEndToEnd`); and `wireLen` did not count them, while shared nested requests repeat their unknown bytes at each
+  reference, so `grpc.ClientConn.Invoke`'s premise `wireLen m < grpcMsgMax` admitted a message whose encoding grpc's
+  codec cannot allocate (`TestTxnSizeAmplifiedByUnknownFields`: `makeslice` panics; `notes/audit.md`, "false again").
+- **Evidence.** The only producer of this `send` is `kVClient.Txn`'s proof, through `pbTxnRequest_send_intro`, whose
+  statement already takes `txnReqFrozenAt req t`, the outer `unknownFields` nil and the depth (since "Txn requests
+  frozen at birth"); its one caller chain is `retryKVClient.Txn` ← `txn.Commit` (`txnReqFrozenAt_intro` from
+  `txnObjAt`). Under the new `send` every level's unknown fields are `[]` (`pbMsg _ q c.uf` at each frozen level and
+  `txnReqUfNil c`), and both `txnWireLen` and protobuf's `txnReqSize` count each reference, so `txnReqSize_le_wire`
+  bounds the encoding: `pbTxnRequest_send_U` (old `send` + `wireLen t < grpcMsgMax` ⊢ `pbTxnRequestU.send`) with the
+  proved `pbTxnRequestU_sendMarshals` gives `txnReqSize c ≤ wireLen t` of the content held. `recv` at `t` is then true
+  of the decode (the instance's `CodecOk`, `PbTxnRequestCodecOkLinked`; `txnReqToM c = t`).
+- **Change.**
+  - Before:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqAt req t ∗
+        ⌜req.unknownFields' = slice.nil⌝)
+    ```
+  - After:
+    ```
+      send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
+        ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
+    ```
+  - `txnReqFrozenAt req t` (unchanged text, now in the registration's closure): `∃ (c : TxnReqC) (ps1 ps2 ps3 : List
+    Loc), req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗ req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2
+    c.success ∗ req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗ ⌜txnReqToM c = t ∧ txnReqUfNil c ∧ txnReqOkM c⌝`.
+  - Moves, texts and names unchanged (to break the cycle `TxnFrozen → TxnReqCodec → KVRequestCodec → PerTypeKVRest →
+    PerTypeTxn → PerTypeKV → InvKVConn`): into the new defs module `client/v3/TxnReqModelBase.lean`, `putReqToM`,
+    `rangeReqToM`, `delRangeReqToM` (from `KVRequestCodec`), `txnReqToM`/`reqOpToM`/`reqOpsToM`,
+    `txnReqOkM`/`reqOpOkM`/`reqOpsOkM`, `txnReqUfNil` (from `TxnReqCodec`), `txnReqFrozenAt` and its persistence
+    instance (from `TxnFrozen`); into the new defs module `client/v3/TxnFrozenView.lean`, the old-view lemmas
+    `cmpsRoC_comparesAt` … `txnReqFrozenAt_txnReqAt` (from `TxnIface`).
+  - Docstrings of `pbTxnRequest` and `ProtoMsg.wireLen` (trusted): the request's bound is proved of every message
+    `send` holds, per reference.
+  - Direction. In `grpcInvokerOk`'s pre (`Req.send inp m ∗ ⌜Req.wireLen m < grpcMsgMax⌝`) the stronger `send` makes
+    the registration **claim less**, and the size premise now has a proved meaning. In its post (the request given
+    back, `R ∗ Req.send inp m ∗ …`) it **claims more, in form**: the added parts are persistent (`roC`/`pbMsg` of cells
+    the old post already pinned `↦□` through `txnReqAt`) and pure facts of the same content; the only Go fact needed is
+    the old one, that grpc's `Invoke` (its codec: `proto.Size`, `MarshalAppend`) writes only size caches. Flagged for
+    the fresh review.
+  - Reach (`reach4m.py pbTxnRequest`, at the plan's base): one axiom, `pbTxnRequestT_reg`. The dist axioms read only
+    `txnReqWire` (`ty`/`M`/`tree`, unchanged); `grpc.Server.Serve` reads `recv`, unchanged. `etc/tcb-baseline.txt`
+    unchanged.
+- **Decision.** OK: coordinator-E, #81 7448567953 (the text, the move into `TxnReqModelBase.lean`, the review scope:
+  the sweep's Txn cases, `TestTxnEndToEnd`, `TestTxnSizeAmplifiedByUnknownFields`, random shared-DAG size controls,
+  the 10001-deep rejection). On landing, `notes/audit.md` marks `grpc.ClientConn.Invoke` (the size) fixed and
+  `pbTxnRequestT_reg` fixed in the F10 row.
+## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
+  `EtcdServer.DeleteRange.spec` (`Spec/…/etcdserver/`), `txn.Txn.specRead` (`Spec/…/etcdserver/txn/Txn.lean`);
+  `leaseRevokedResp` (`etcdserver/LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `rangeReadOk`, `txnReadOk`,
+  `txnAppliedOk` (`etcdserver/InvRead.lean`; the last in `EtcdServer.Txn.spec`'s post); `rangeReadOkM`, `txnReadOkM`
+  (`etcdserver/ReadOn.lean`; in `EtcdServer.Range.spec`'s/`EtcdServer.Txn.spec`'s posts, texts unchanged);
+  `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut` (`api/v3rpc/InvLease.lean`); `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+  `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns` (`api/v3rpc/ServerKV.lean`, through `srvKVAns(M)`; the
+  `kvServer.*` spec texts are generic in `KVAns`, unchanged). SpecPlan: no counterpart (its server specs are over opaque
+  predicates). The txn package's `txn.*Rt` definitions are **not** changed (they reach the seven R-W axioms through
+  `dispatchAnswer`).
+- **Defect.** Too weak for the producers of the frozen reply sends of S6R (next entry): the server's answers forget the
+  reply's hidden cells (`state`, `sizeCache`, `unknownFields`) at every level and the frozen nested messages, which the
+  apply/txn layer's answers already have (R-W D5'/D6'/D7: `apply.revokeRespIs`'s `pbMsg LeaseRevokeResponse r []`;
+  `apply.putAnswerIs`/`deleteAnswerIs`/`txnAnswerIs`'s `txn.putRespRt`/`delRangeRespRt`/`txnRespRt`; `txn.Range.spec`'s
+  `txn.rangeRtIf`; `txn.txn.spec`'s `txn.txnRespRt`, which `specRead` dropped). Compaction and KeepAlive need no change
+  (`compactOutIs` has both `pbMsg`s; the keep-alive handler builds its own literal).
+- **Evidence.** Go: the replies are the applier's and the txn package's literals (`backend.go`'s `LeaseRevoke`, `txn.put`,
+  `txn.deleteRange`, `txn.Range`, `newTxnResp`: unknown fields `nil`); nothing between them and the handler's return writes
+  any hidden cell (the handlers only `fill` the header's ids; `dispatch`'s deferred `proto.Size` is accounted for by
+  `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `EtcdServer.Put.spec`, success arm: `… ∗ apply.appliedHdr x.log (…PutResponse.Header resp) ∗ srvApi.kvLogLb …` →
+    `… ∗ apply.appliedHdr x.log (…) ∗ txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter
+    x.log) else none) ∗ srvApi.kvLogLb …`.
+  - `EtcdServer.DeleteRange.spec`, success arm: likewise after `appliedHdr`, `txn.delRangeRespRt resp (if
+    op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else [])`.
+  - `txn.Txn.specRead`, success arm: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.txnRespRt resp`.
+  - `leaseRevokedResp E resp`: `… ∗ pbMsg etcdserverpb.ResponseHeader h []` → `… ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse resp []`.
+  - `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut`, success arm: `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp)` →
+    `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp) ∗ pbMsg etcdserverpb.LeaseRevokeResponse resp []` (as D11g's grant).
+  - `rangeReadOk`, `rangeReadOkM`: `… ∗ txn.respHdrOwn (…RangeResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.rangeRespRt resp`; `txnReadOk`, `txnReadOkM`: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗
+    txn.respHdrOwn (…) ∗ txn.txnRespRt resp`.
+  - `txnAppliedOk`: `… ∗ apply.appliedHdr x.log (…TxnResponse.Header resp) ∗ srvApi.kvLogLb …` → `… ∗ apply.appliedHdr
+    x.log (…) ∗ txn.txnRespRt resp ∗ srvApi.kvLogLb …`.
+  - `v3rpc.putApplied`: after `apply.putOutcomeIs x.log o resp nil (.applied l false) ∗` add `txn.putRespRt resp (if
+    o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗`; `v3rpc.deleteApplied`: after
+    `apply.deleteOutcomeIs …` add `txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op'
+    else []) ∗`; `v3rpc.txnAppliedAns`: after `apply.txnOutcomeIs …` add `txn.txnRespRt resp ∗`; `v3rpc.rangeAnsOkM`:
+    `… ∗ (∃ crev, txn.rangeResult …)` → `… ∗ (∃ crev, txn.rangeResult …) ∗ txn.rangeRespRt resp`; `v3rpc.txnReadAnsM`:
+    `… ∗ txn.txnResponseIs false resp …` → `… ∗ txn.txnResponseIs false resp … ∗ txn.txnRespRt resp`.
+  Every change gives more; the producers (`EtcdServer.Put/DeleteRange/Range/Txn/LeaseRevoke`, `txn.Txn`'s `specRead`
+  proof, `kv*Ok_of_serverM`, `lessorRevokeOk_of_server`, `LeaseServer.LeaseRevoke`) pass on what they already held; the
+  consumers (`client/v3/Results.lean`, `LeaseGrantServed.lean`, `v3rpc/Results.lean`, `etcdserver/Results.lean`, the
+  `restart*` examples) drop it until the next entry. New proof-internal lemmas, no trust
+  (`client/v3/ReplySend.lean`): `txn.kvIs_agree`/`txn.kvsIs_agree`/`kvsRoC_kvsIs_agree`, `txn.putResponseIs_agree`,
+  `txn.rangeResponseIs_agree`, the tie of a frozen `ResponseOp`/`TxnResponse` with the old view
+  (`respOpRoC_tie`/`txnRespRoC_tie`/`respOpsRoC_tie`), and the server's reply depth (`txnModelDepth_eq_msgDepth`,
+  `txnRespDepth_le_of_depthOk`).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` over the
+  changed definitions; output `grpc/s12i/reach-d12.txt`): none (as the plan's `reach-producers.txt`, `reach-chain2.txt`).
+  `EtcdServer.*`, `txn.Txn` are not axioms (`etc/tcb-baseline.txt`).
+- **Decision.** OK: coordinator-E, #81 7447266530 (D12r, D12kv; the `txn.*Rt` definitions unchanged, the ties in new
+  proof-internal lemmas).
+
+## 2026-12-05 — S6R: the seven remaining reply models' `send` frozen (the instance's `roC`) (trusted; #81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §1.3)
+
+- **Spec.** Trusted: the models `pbPutResponse`, `pbRangeResponse`, `pbDeleteRangeResponse`, `pbCompactionResponse`,
+  `pbTxnResponse` (`Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean`), `pbLeaseRevokeResponse` (`client/v3/InvLease.lean`),
+  `pbLeaseKeepAliveResponse` (`api/v3/etcdserverpb/LeaseKeepAliveMsg.lean`, a `StreamMsg`), read by the registrations
+  `pbPutResponseT_reg`, `pbDeleteRangeResponseT_reg`, `pbTxnResponseT_reg`, `pbCompactionResponseT_reg`
+  (`PerTypeKVRest.lean`), `pbRangeResponseT_reg` (`PerTypeKV.lean`), `pbLeaseRevokeResponseT_reg` (`PerTypeLease.lean`),
+  `pbLeaseKeepAliveResponseT_reg` (`etcdserverpb/PerTypeLeaseKeepAlive.lean`); their texts unchanged. Moved, texts
+  unchanged: `hdrMOfC`, `optHdrM`, `kvOfC` (from `RespCodecBase.lean`), `putRespToM`, `delRespToM`, `compactRespToM`
+  (from `KVRespCodec.lean`), `rangeRespToM` (`RangeRespCodec.lean`), the mutual `txnRespToM`/`respOpToM`/`respOpsToM` and
+  `txnRespOkM`/`respOpOkM`/`respOpsOkM` (`TxnRespCodec.lean`) to `InvKVConn.lean`; `leaseRevokeRespToM`
+  (`LeaseRespCodec.lean`) to `InvLease.lean`; `kaRespToM` (`LeaseKeepAliveRespCodec.lean`) to `LeaseKeepAliveMsg.lean`.
+  New: `putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`, `leaseRevokeRespSend`,
+  `kaRespSend` (each with a `Persistent` instance). SpecPlan: none (its replies are opaque).
+- **Defect.** F10 (F10 sweep `notes/axiom-review/f10-sweep.md`, `notes/audit.md`'s rows): the seven `send`s held the
+  reply field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of
+  a declared field (`SetUnknown`, Go-side) is decoded by the client as another message (`TestUnknownKnownField`,
+  `f10-sweep-gotest/test.out`: Put `.`/`.header.`/`.prev_kv.`, Range `.`/`.header.`/`.kvs[0].`, DeleteRange, Compaction,
+  Txn at every nested level, LeaseRevoke `.`/`.header.`, LeaseKeepAlive `.` (ID 7→8)/`.header.`).
+- **Evidence.** The `…U` models (`KVRespCodec.lean`, `RangeRespCodec.lean`, `TxnRespCodec.lean`, `LeaseRespCodec.lean`,
+  `LeaseKeepAliveRespCodec.lean`; `CodecAtE` proved) hold exactly the instance's frozen message; each new `send` is the
+  `…U` model's (`putRespMsgU`, `rangeRespSendU`, `delRespMsgU`, `compactRespMsgU`, `txnRespMsgU`, `leaseRevokeRespMsgU`,
+  `kaRespSendU`) with `(pbXC).data.roC` unfolded to `EtcdPb.xRoC`. `ufWire` (the instance's `roC`, not `[]`: P1) is
+  F10's safety condition: a record of an undeclared number, or of a declared number with a wire type the decoder
+  refuses, stays unknown (`internal/impl/decode.go`, `errUnknown`); no verified path relays a decoded reply of these
+  types (plan §1.2), grpcproxy (unverified) does. `recv`, `recvOwn`, `M`, `tree`, `blank`, `own`, `wireLen` unchanged (P2).
+- **Change (before → after).**
+  - `pbPutResponse`: `send := putRespMsg` → `send := putRespSend`, `putRespSend l m := ∃ c : EtcdPb.PutRespC,
+    EtcdPb.putRespRoC l c ∗ ⌜putRespToM c = m ∧ c.header.isSome = true⌝`; `recv := putRespMsg` unchanged.
+  - `pbRangeResponse`: `send := rangeRespMsg` → `send := rangeRespSend`, `rangeRespSend l m := ∃ c : EtcdPb.RangeRespC,
+    EtcdPb.rangeRespRoC l c ∗ ⌜rangeRespToM c = m ∧ c.header.isSome = true⌝`; `recv := rangeRespRecv`, `recvOwn :=
+    rangeRespKvsOwn` unchanged.
+  - `pbDeleteRangeResponse`: `send := delRespMsg` → `send := delRespSend`, `delRespSend l m := ∃ c :
+    EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC l c ∗ ⌜delRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbCompactionResponse`: `send := compactRespMsg` → `send := compactRespSend`, `compactRespSend l m := ∃ c :
+    EtcdPb.CompactRespC, EtcdPb.compactRespRoC l c ∗ ⌜compactRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbTxnResponse`: `send := txnRespMsg` → `send := txnRespSend`, `txnRespSend l m := ∃ t : EtcdPb.TxnRespC,
+    EtcdPb.txnRespRoC l t ∗ ⌜txnRespToM t = m ∧ txnRespOkM t ∧ EtcdPb.txnRespDepth t ≤ EtcdPb.pbRecursionLimit⌝`;
+    `recv := txnRespMsg` unchanged.
+  - `pbLeaseRevokeResponse`: `send := leaseRevokeRespMsg` → `send := leaseRevokeRespSend`, `leaseRevokeRespSend l m := ∃
+    c : EtcdPb.LeaseRevokeRespC, EtcdPb.leaseRevokeRespRoC l c ∗ ⌜leaseRevokeRespToM c = m ∧ c.header.isSome = true⌝`;
+    `recv := leaseRevokeRespMsg` unchanged.
+  - `pbLeaseKeepAliveResponse`: `send := keepAliveRespMsg` → `send := kaRespSend`, `kaRespSend l m := ∃ c :
+    EtcdPb.LeaseKeepAliveRespC, EtcdPb.leaseKeepAliveRespRoC l c ∗ ⌜kaRespToM c = m⌝` (no header-presence conjunct:
+    the model carries no header and `recv` claims only `Header ↦□ h`); `recv := keepAliveRespMsg` unchanged.
+  - Docstrings: each record's and the file headers ("held read-only by the server's response and the client's decoded
+    reply alike" → "the sender's frozen (the instance's `roC`), the receiver's decoded copy field by field").
+  Proved obligations re-proved: the seven `RepSat`s (the `send null ⊢ False` bullet from `roC`'s `⌜l ≠ null⌝`; the
+  store bullet builds `recv`, unchanged); the producers (`client/v3/Results.lean`'s Put, Range, DeleteRange, Compact,
+  Txn (read-only and writing) and LeaseRevoke handlers, `LeaseGrantServed.lean`'s auth-on LeaseRevoke handler) through
+  the proof-internal `putRespSend_of_server`, `rangeRespSend_of_server`, `delRespSend_of_server`,
+  `compactRespSend_of_cells` (`client/v3/ReplySend.lean`), `txnRespSend_of_server` (`Results.lean`: the tie
+  `respOpsRoC_tie` and the depth `txnRespDepth_le_of_depthOk` from the handler's check), `leaseRevokeRespSend_of_cells`
+  (`LeaseRespCodec.lean`), over D12r/D12kv's runtime cells and, for Compact, the handler's own `Q` carrying
+  `compactOutIs`'s two `pbMsg`s; KeepAlive's K2 (`LeaseKeepAliveIface.lean`) now proved as `LeaseKeepAliveIfaceU.lean`'s,
+  through `kaRespSendU_of_lit` (#37's intro and freeze laws, landed) and `kaRespSendU_eq`. The `…U` codec models and their
+  bridges are unchanged (their `…ToM` read from the new place).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` at the branch
+  head, over the seven records, the seven `…Send`s and the moved maps; output `grpc/s12i/reach-s6r.txt`): each record and
+  its `…Send` reach only its own `_reg` (the plan's §3); through `send`, in the handler's obligation of
+  `grpc.Server.Serve.wp_proof` (`grpcMethodOkMd`'s success post), the served run of `grpcInvokerOk` and, for KeepAlive,
+  the stream `Send`'s pre (given back unchanged in its post): all seven `_reg` **claim less**. The moved maps (`hdrMOfC`,
+  `optHdrM`, `kvOfC`) also reach (b)'s three lease `_reg` (as before the move: texts unchanged). The dist axioms
+  `KV_PutOn_dist`, `KV_GetOn_dist`, `KV_DeleteOn_dist`, `Txn_CommitOn_dist`, `Lease_RevokeOn_dist` name the old
+  field-wise predicates in their posts (the client's decoded reply): neither text nor meaning moves. `etc/tcb-baseline.txt`
+  unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
+  trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
+  mirror test) gates the landing.
+## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,
+  `copyState`, `copyBucket`, `sortStrings`, `pairs`, `dump`, `stateOf`, `rangeOf`, `upTo`, `apply`, `runTxn`, `samePairs`,
+  `sameDump`, `sameResult`, `sameResults`, `sameBucket`, `sameState`, `hashString`, `hashState`, `modelFrom`, over the
+  vocabulary of `Proof/.../etcdapi/ModelDefs.lean` (the model's state is bbolt's `Data`; `TxnA`/`ResA`/`OutA`; a decoder
+  `dec` of porcupine's operations, since a boxed `Txn` holds slice headers). SpecPlan: none (no etcdapi specs there).
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
+- **Change.** Add the 20 texts. No axiom, no trusted text.
+- **Decision.** Pending (coordinator-E).
+## 2026-12-05 — (a1) `authStore.CheckPassword.spec`: `ErrAuthNotEnabled` carries `enabledVerdict M false` (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/auth/authStore__CheckPassword.lean`.
+- **Defect:** the post's error arm (`passwordChecked`'s, `auth/Reads.lean:73`) says nothing of `ErrAuthNotEnabled`, so the
+  member's specs drop "auth was off" and the auth-on `Authenticate` entry cannot carry it (refutation
+  `notes/axiom-review/p2-AO3.md` §1).
+- **Evidence:** `server/auth/store.go:365-367`: `ErrAuthNotEnabled` exactly when `!as.IsAuthEnabled()`.
+- **Change:** the post gains `∗ notEnabled M err` (new helper beside `passwordChecked`, `auth/Reads.lean`:
+  `□ (authErrOf .authNotEnabled err -∗ enabledVerdict M false)`); `passwordChecked` unchanged (its nil arm is in
+  `New_user_dist`'s statement). No premise added.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a2) `EtcdServer.Authenticate.spec`: the success's password check, the error's verdict (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean`.
+- **Defect:** the success arm lacks `passwordChecked … nil` and the error arm any verdict, so a served `Authenticate` cannot
+  back `New_user_dist`'s post.
+- **Evidence:** `v3_server.go:837-888` (local checkout): `CheckPassword` before the proposal, its error and `raftRequest`'s
+  returned as they are; `ErrAuthNotEnabled` only from `CheckPassword` or the apply's `authStore.Authenticate`.
+- **Change:** success `∗ ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil`; error `∗ auth.notEnabled (.on γa)
+  err`. From (a1), (a5), (a6).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a3) the auth-on `Authenticate` contract and entry, in the metadata form (#84 part 2 follow-up (a))
+
+- **Spec:** `client/v3/AuthnSpec.lean`'s `etcdAuthenticateSpecW` → `etcdAuthenticateSpecWMd`; `dist/SvcOnDefs.lean`'s
+  `etcdAuthenticateSpecV Γ mid`; `S2Interim.lean`'s `Authenticate` arm (interim (b)'s `etcdSvcRest` → the entry).
+- **Defect:** interim (b) left the name undefined; the refuted entry allowed every error with no content.
+- **Evidence:** `v3rpc/util.go:88,98` (`togRPCError` → `rpctypes.ErrGRPCAuthNotEnabled`, `rpctypes/error.go:72`);
+  `client/v3/client.go:299` (`getToken` turns it into a success).
+- **Change:** success with `passwordChecked … nil`; the description `authNotEnabledDesc` only under
+  `enabledVerdict (.on γa) false`; other descriptions free. `New_user_dist` unchanged (a new `_D`).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a4) `auth.authenticated`'s error arm: `ErrAuthNotEnabled` with the latest state disabled (#84 part 2 follow-up (a))
+
+- **Spec:** `Proof/go_etcd_io/etcd/server/v3/auth/InvAuth.lean:2971` (`authStore.Authenticate.spec`'s post).
+- **Defect:** the error arm is `⌜err ≠ nil ∧ resp = null⌝` only; the apply path's `ErrAuthNotEnabled` carries no verdict.
+- **Evidence:** `server/auth/store.go:337-340`.
+- **Change:** the error arm `∗ □ (authErrOf .authNotEnabled err -∗ ⌜∃ sta, histLast M hs sta ∧ sta.enabled = false⌝)`.
+  **Revised 2026-12-06:** `∗ auth.notEnabled M err` (`auth/Reads.lean`, (a1)'s helper: `□ (authErrOf .authNotEnabled err -∗
+  enabledVerdict M false)`). The `histLast` form needs the flag tied to `hs`, which `wp_core` does not have (the flag is in
+  its frame); the plain verdict is what (a5)'s approved (P) text needs, from the `IsAuthEnabled` read the proof makes.
+  **Correction:** the earlier claim that the other errors (the token provider's among them) are "distinct variables" was
+  wrong under the contract as it was: `tokenProviderOkA` let `assign` return `ErrAuthNotEnabled`. (a4) is provable only
+  with (iii), which narrows that contract.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029). (The N3 lead's yes to this worker: 7444875799.) The revised form approved by coordinator-E, #84 7449032889 (land with or after (iii)).
+
+## 2026-12-05 — (a5) `apply.authnOut`'s error arm and the proposer's verdict (#84 part 2 follow-up (a))
+
+- **Spec:** `etcdserver/apply/AuthStepsX.lean:1450` (`authnOut`); `etcdserver/ReqOn.lean` (the `authenticate` tie, in
+  `adminTieM`'s shape, carried by `appliedErrM`).
+- **Defect:** `raftRequest`'s `appliedErrM` arm has no tie for an `Authenticate` refused at apply.
+- **Evidence:** `apply/backend.go:157-161`; `v3_server.go:1019-1021` (`result.Err` returned).
+- **Change:** `authnOut`'s error arm gains the plain verdict `enabledVerdict (.on γa) false` (from the apply's authority
+  fragment of its latest state, no ordering); the tie in `appliedErrM` gives it to the proposer. Exact text:
+  `notes/p2-authn.md` §3 (a5).
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a6) `raftRequest.spec`'s `srvMaybeDeposited` arm: not `ErrAuthNotEnabled` (#84 part 2 follow-up (a))
+
+- **Spec:** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean`, and
+  `EtcdServer__processInternalRaftRequestOnce.lean`'s same arm.
+- **Defect:** the arm says nothing of `err`, so (a2) cannot exclude an `ErrAuthNotEnabled` with no verdict there.
+- **Evidence:** `v3_server.go:1059-` (its returns: `ErrTooManyRequests`, `AuthInfoFromCtx`'s (skipped for `Authenticate`),
+  marshal, `ErrRequestTooLarge`, `Propose`, the context's, `ErrStopped`); `ErrAuthNotEnabled` only at `store.go:339,367`.
+- **Change:** `srvMaybeDeposited ρ rq` → `srvMaybeDeposited ρ rq ∗ (auth.authErrOf .authNotEnabled err -∗ False)`.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+
+## 2026-12-05 — (a7) `raftRequest.spec`: the entry after a committed prefix the caller held (#84 part 2 follow-up (a); NOT TAKEN)
+
+- Drafted for the floored verdict (`notes/p2-authn.md`, superseded section). **Not taken, see #84 7447546812**: (P), the
+  plain verdict, needs no ordering; a floor goes in later, as a strengthening, if a client ever holds `n > 0`.
+
+## 2026-12-06 — (W) `togRPCError`'s table and the auth wrapper: `authNotEnabledDesc` only at `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `v3rpc/Base.lean`'s `grpcErrMapOk` (a third key `ka`), `grpcErrMap`; `InvKV.lean`'s `grpcErrOut` (vocabulary of
+  `Spec/…/api/v3rpc/togRPCError.lean`); `ctxErrDescs`; `Spec/…/api/v3rpc/AuthServer__Authenticate.lean` (a message
+  property `Pm`, post `authWrapOutP Pm Q`).
+- **Defect:** the wrapper's post keeps no relation between the gRPC status and the server's error (`togRPCError_plain`,
+  `P := True`); (a3)'s `authNotEnabledDesc` clause cannot be proved.
+- **Evidence:** `v3rpc/util.go:39-108` (one map entry with `rpctypes.ErrGRPCAuthNotEnabled`, `:88`); `rpctypes/error.go:72`.
+- **Change:** notes/p2-authn.md §6 (W1)-(W3), exact before/after.
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+- **As built (2026-12-06; coordinator-E #84 7450086293: "the deviations are all fine"):**
+  - (W1) is a separate predicate `grpcErrMapAuthOk M kf kc ka` beside `grpcErrMapOk`, not a third key inside it. A
+    description fact is not unique, so the auth clause repeats the two read-error clauses. `grpcErrMap`/`grpcErrOut`
+    carry `ka`; `etc/gen-init.py` proves the clause per map entry.
+  - (W3) `AuthServer.Authenticate.spec`'s premise also gives the caller `srvErrIs e0`, which is easier to meet; the
+    table lemma `authNotEnabled_of_grpcErrOut` moves to (S2), since its pass-through case needs `authnErrIs`.
+  - `nomention` record (notes/p2-authn.md §7): `AuthInfoFromTLS`, `leaseTimeToLive`, `rangeStream`,
+    `NewPeerHandler_dist` and `Serve_dist` reach the changed contracts in preconditions only, so each claims less; no new
+    review (7450086293).
+
+## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
+
+- **Spec:** `Spec/…/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean` (error arm:
+  the (ii) lead's `propFailIs` on `i84ii-errmap`, `InvProposer.lean:566`, plus the message facts; no new `propErrIs`);
+  `EtcdServer__Authenticate.lean` ((a2)'s error arm `∗ authnErrIs err`).
+- **Defect:** the error arms keep only `applyErrIs` (some message), so no caller can tell the fallback's description.
+- **Evidence:** `v3_server.go` `processInternalRaftRequestOnce`'s returns; `Authenticate` (`v3_server.go:837-888`).
+- **Change:** notes/p2-authn.md §6 (S1), (S2). Waits until `i84ii-errmap` and the kvscw `marshalErrMsg` are on `lean`
+  (coordinator, 2026-12-06: option (a)).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (i) protobuf marshal's message: the kvscw lead's `proto.MarshalIRR.spec`, a named law until it lands (#84 part 2, (A))
+
+- **Spec:** none edited here. `processInternalRaftRequestOnce.wp_proof` takes `marshalErrMsgL.law` (the kvscw lead's
+  error arm, #84 7447481106, 7447499653, `MarshalIRR.lean:112,121,162` on `kvscw-proof/2026-12-05`).
+- **Defect:** on `lean`, `MarshalIRR`'s error arm is `applyErrIs err` only.
+- **Change:** notes/p2-authn.md §6 (i). **Open:** the law has no proof on this branch before kvscw lands (§6 (i),
+  options (a)-(c)). Chosen: (a), wait for it on `lean`; no law here (coordinator, 2026-12-06).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (ii) raft's `ErrStopped`/`ErrProposalDropped` messages: an API law (#84 part 2, (A))
+
+- **Spec:** `Spec/go_etcd_io/raft/v3/Api.lean`: new `raft.errVarMsgs` (a theorem from `isInitialized`, `Base.lean:278-279`).
+- **Defect:** raft's API exports the errors' identities (`ApiCtx.lean:35,107`) but not their messages.
+- **Evidence:** raft `raft.go` `ErrStopped = errors.New("raft: stopped")`, `node.go`
+  `ErrProposalDropped = errors.New("raft proposal dropped")`.
+- **Change:** notes/p2-authn.md §6 (ii).
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+
+## 2026-12-06 — (iii) the token contract's `assign` error: not `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `auth/InvAuth.lean:776-823`, `tokenProviderOkA`/`tokenProviderOk` (a definition; met by the proved simple and
+  nop providers; no axiom).
+- **Defect:** the error clause `∃ e : AuthErr, authErrOf e err` allows `ErrAuthNotEnabled`, which (a4) must exclude.
+- **Evidence:** `simple_token.go:215-226` (no such error); `store.go:339,367` (its only sources).
+- **Change:** `∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err` (notes/p2-authn.md §6 (iii)).
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+
+## 2026-12-06 — (a1)/(a2) consequence: `authnStoreOk` and `srvAuthStoreOn` take the store's mode (#84 part 2)
+
+- **Spec:** `etcdserver/AuthnStore.lean`'s `authnStoreOk M st RD` and `etcdserver/AuthSrv.lean`'s `srvAuthStoreOn s M RD`.
+  These are the vocabulary of `Spec/…/etcdserver/EtcdServer__Authenticate.lean`, `NewServer*.lean` and the dist
+  `NewServerDist*.lean`, where every use is `E.authMode E.RD`.
+- **Defect:** the server's view of the store's `CheckPassword` kept only `RD ∗ applyErrIs err`, so (a1)'s
+  `passwordChecked`/`notEnabled` could not reach (a2).
+- **Change:** `CheckPassword`'s post in `authnStoreOk` gains `∗ auth.passwordChecked M name rev err ∗ auth.notEnabled M err`.
+  It is proved (`authnStoreOk_of_authInv`, from (a1)), and no axiom states either predicate.
+- **Decision:** follows (a1)/(a2) (approved, #84 7447546812); approved by coordinator-E, #84 7449032889, on condition that
+  `nomention authnStoreOk` and `nomention srvAuthStoreOn` hold at the head (no axiom's statement reaches either; else back
+  to coordinator-E before landing).
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
@@ -20263,3 +20602,24 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   auth on `kvWlIsM true` forces `wl = none` and `etcdSvc` reads no `wl`. Required by H1 (texts §2.1): the member's
   invariant and the clients' offering at the same `wl`.
 - **Decision.** coordinator-E #81 7450685587 (the trusted part OK'd); texts `grpc/s13f/FIT-A2-TEXTS.md` §2.1.
+
+## 2026-12-06: `DB.View.spec` (B2, #88) gives the callback half of an unmanaged read transaction, where SpecPlan's gives the whole with a `managed` flag in `TxView`
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__View.lean` (new, B2 of `notes/bbolt-etcdapi-gap.md`) against
+  `SpecPlan/Spec/go_etcd_io/bbolt/DB__View.lean`.
+- **Divergence.** SpecPlan's callback gets `boltTx tx γ 1 (TxView.ro D true ns)` (the whole transaction, marked
+  managed) and SpecPlan's `Tx.Commit`/`Tx.Rollback` take a premise `T.managed = false`. The real spec gives the callback
+  `boltTx tx γ ½ (TxView.ro D)` and `View` keeps the other half: `fn` cannot call `Rollback` (which takes the whole, and
+  panics on a managed transaction, `common.Assert(!tx.managed, …)`) by ownership, and every reader operation takes any
+  fraction, so for a read transaction the two are equally strong. The half needs no `managed` field in `TxView` and no
+  new premise on the frozen `Tx.Rollback.spec`/`Tx.Commit.spec`, which every caller (the backend, etcd/dist, the
+  workload) would otherwise discharge.
+- **Evidence.** The drafting helper's write-up (#88, statements `f5d387f0c2`); D10 of `notes/bbolt-spec-decisions.md`
+  proposed the half. A callback given the whole (`boltTx … 1`, the workload's first shape) would be false: `fn` could
+  call `Rollback` on the managed transaction and panic.
+- **Change (before → after).** SpecPlan's `DB.View.spec` converges to the half: the callback gets and returns
+  `boltTx tx γ ½ (TxView.ro D false ns) ∗ txLive tx ½` (unmanaged view; `View` keeps the other halves). SpecPlan's
+  `managed` flag stays, for `DB.Update`: its callback writes, so it needs the whole transaction, and `DB.Update` (not in
+  the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
+- **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
+  mirror required with it).

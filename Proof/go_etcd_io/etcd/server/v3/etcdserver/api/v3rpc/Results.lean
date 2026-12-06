@@ -1685,7 +1685,7 @@ theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   iintro ⟨#Hsrd, Hok⟩
   iunfold rangeAnsOk at Hok
   iunfold rangeAnsOkM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1719,7 +1719,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
   iintro ⟨#Hsrd, Hok⟩
   iunfold txnReadAns at Hok
   iunfold txnReadAnsM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1746,7 +1746,7 @@ theorem revToken_of_put (E : apply.AEnv GF) (γw : ReadNames) (on : Bool) (F : L
         etcdReached (EM := etcdModelOfServer E γw on) r := by
   iintro Hok
   iunfold putApplied at Hok
-  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, HMint, -, Hnx, -, -, -⟩
+  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, -, HMint, -, Hnx, -, -, -⟩
   obtain ⟨Hstep, rfl, -, -, h3⟩ := Hp
   obtain ⟨cs, hcs⟩ := put_appended o hm x x' l skip Hstep
   ihave #Hkn : srvApi.kvNx γw on x'.log $$ [Hnx]

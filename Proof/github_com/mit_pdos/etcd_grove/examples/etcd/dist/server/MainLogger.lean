@@ -650,7 +650,7 @@ theorem MainLogger.wp_proof
       isplitl []
       · iexact Htls
       iExactEq Hcca; rfl
-    ihave #Hbon : srvAuthStoreOn srv E.RD $$ []
+    ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
     · iapply HBF
       ipureintro; trivial
     ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn idm

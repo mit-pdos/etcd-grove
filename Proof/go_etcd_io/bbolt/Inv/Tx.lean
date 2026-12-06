@@ -341,6 +341,20 @@ def rdx (B : BNs) (r : TxReg) (q : Qp) (v : View) (mv : Meta) (k : Nat) : IProp 
       k ↪[B.rds]{DFrac.own q.half} (⟨v, fx⟩ : RdInfo)) ∗
     rdxFile B r.db (DFrac.own (QpMul q sync.rfrac).half))
 
+/-- **A reader's `managed` field with its token** (B2, `DB.View`): the field at `q`, the discarded
+share of the reader's `mg` token, and of its owned part all of the share `q` when the field is set,
+half of it when not. `View` sets the field while it lends half of the transaction to its callback and
+keeps the other half without the token (`boltTx_mg_open`), so a whole reader has `managed = false`
+(the whole of the owned part is invalid with the discarded share), which `Rollback`'s assertion
+needs. -/
+def mgOwn (r : TxReg) (tx : Loc) (q : Qp) (m : Bool) : IProp GF :=
+  iprop(tx.[Tx, go!"managed"] ↦{DFrac.own q} m ∗ dghostVar r.n.mg DFrac.discard () ∗
+    dghostVar r.n.mg (DFrac.own (if m then q else q.half)) ())
+
+instance mgOwn_timeless (r : TxReg) (tx : Loc) (q : Qp) (m : Bool) :
+    Timeless (mgOwn (GF := GF) r tx q m) := by
+  unfold mgOwn; infer_instance
+
 /-- **A reader's part at fraction `q`** (design §3.10): its fields (`db` at `q · ¾`), its meta
 copy, its view's cells at `q · rq`, `mmaplock`'s fields at `q · rfrac` (its `mtok` deposited:
 `PmNoTok`'s parts, at the view's mapping `(v.base, l)`, every page of the view inside it), and
@@ -348,11 +362,13 @@ its view's facts: `T` is the snapshot of the view; (session S4) `WriteFlag` zero
 `Tx.WriteTo` reuses `db.file` then), and `rdx`. Its root bucket (`Tx.init`'s `tx.root`, what
 every read starts from) is `rBkt` of the view's root (U6 fix: the header may be the view's
 bytes, as for any reader bucket, so that `rdTxK_root`'s wand takes back any `rBkt`), with its
-`FillPercent`; its page cache is nil. -/
+`FillPercent`; its page cache is nil; (B2) its `managed` field with its token (`mgOwn`), set only
+below the whole (the facts' `True` was `managed = false` before B2, kept so that the facts' positions
+stay). -/
 def rtxFrac (B : BNs) (tx : Loc) (r : TxReg) (q : Qp) (T : TxView) (v : View) (mv : Meta) (k : Nat) :
     IProp GF :=
   iprop(∃ t : Tx,
-    tx.[Tx, go!"writable"] ↦{DFrac.own q} false ∗ tx.[Tx, go!"managed"] ↦{DFrac.own q} t.managed' ∗
+    tx.[Tx, go!"writable"] ↦{DFrac.own q} false ∗ mgOwn r tx q t.managed' ∗
     tx.[Tx, go!"meta"] ↦{DFrac.own q} t.meta' ∗
     rBkt v tx (txRoot (GF := GF) tx) (DFrac.own q) (rootVal v) ∗
     (∃ f : w64, (txRoot (GF := GF) tx).[Bucket, go!"FillPercent"] ↦{DFrac.own q} f) ∗
@@ -366,7 +382,7 @@ def rtxFrac (B : BNs) (tx : Loc) (r : TxReg) (q : Qp) (T : TxView) (v : View) (m
       ⌜∀ id pg, v.pages !! id = some pg → (id + 1) * 4096 ≤ l⌝) ∗
     viewOf r v ∗ rdx B r q v mv k ∗
     ⌜T = TxView.ro v.data ∧ viewWF v ∧ mv.txid'.toNat = v.txid ∧ t.pages' = null ∧ tx ≠ null ∧
-      t.managed' = false ∧ txRoot (GF := GF) tx ≠ null ∧
+      True ∧ txRoot (GF := GF) tx ≠ null ∧
       (∀ id pg, v.pages !! id = some pg → id + (1 + pageOverflow pg) ≤ mv.pgid'.toNat)⌝)
 
 /-- **A page of a view inside a mapping is within `db.page`'s range**: with `mapFields`' bound
@@ -883,6 +899,53 @@ theorem rdx_fractional (B : BNs) (r : TxReg) (v : View) (mv : Meta) (k : Nat) :
       exact (rdxFile_fractional B r.db).fractional _ _⟩
   infer_instance
 
+/-- Two shares of a reader's `managed` field agree on its value. -/
+theorem mgOwn_agree (r : TxReg) (tx : Loc) (p q : Qp) (m1 m2 : Bool) :
+    mgOwn (GF := GF) r tx p m1 ∗ mgOwn r tx q m2 ⊢
+      ⌜m1 = m2⌝ ∗ mgOwn r tx p m1 ∗ mgOwn r tx q m2 := by
+  unfold mgOwn
+  iintro ⟨⟨H1, #D1, O1⟩, ⟨H2, #D2, O2⟩⟩
+  icombine H1 H2 gives %h
+  have e : m1 = m2 := by first | exact h.2 | exact h
+  isplitr
+  · ipureintro; exact e
+  iframe; iframe #
+
+/-- **A whole reader's `managed` field is not set**: set, its token's owned part would be whole,
+with the discarded share. -/
+theorem mgOwn_whole (r : TxReg) (tx : Loc) (m : Bool) :
+    mgOwn (GF := GF) r tx 1 m ⊢ ⌜m = false⌝ ∗ mgOwn r tx 1 m := by
+  unfold mgOwn
+  iintro ⟨H, #D, O⟩
+  icombine D O gives %h
+  isplitr
+  · ipureintro
+    cases m
+    · rfl
+    · exact absurd (DFrac.valid_op_own h.1) (by simp [Qp.val_one])
+  iframe; iframe #
+
+/-- **A reader's `managed` field with its token is fractional** (at one value of the field). -/
+theorem mgOwn_fractional (r : TxReg) (tx : Loc) (m : Bool) :
+    Fractional (fun q => mgOwn (GF := GF) r tx q m) := by
+  have hd : ∀ p q : Qp, (if m then p + q else (p + q).half) =
+      (if m then p else p.half) + (if m then q else q.half) := by
+    intro p q; cases m
+    · simp only [Bool.false_eq_true, ↓reduceIte]; exact Qp_half_add p q
+    · simp only [↓reduceIte]
+  have h0 : Fractional (fun _ : Qp => (dghostVar (GF := GF) r.n.mg DFrac.discard () : IProp GF)) :=
+    ⟨fun _ _ => ⟨by iintro #H; isplitl [] <;> iexact H, by iintro ⟨H, -⟩; iexact H⟩⟩
+  have h1 : Fractional (fun q : Qp =>
+      (dghostVar (GF := GF) r.n.mg (DFrac.own (if m then q else q.half)) () : IProp GF)) :=
+    fractional_comp (fun q => dghostVar (GF := GF) r.n.mg (DFrac.own q) ())
+      (fun q => if m then q else q.half) hd
+  unfold mgOwn
+  infer_instance
+
+private instance mgOwn_fractional_i (r : TxReg) (tx : Loc) (m : Bool) :
+    Fractional (fun q => mgOwn (GF := GF) r tx q m) :=
+  mgOwn_fractional r tx m
+
 private theorem rtxFrac_fractional (B : BNs) (tx : Loc) (r : TxReg) (T : TxView) (v : View) (mv : Meta) (k : Nat) :
     Fractional (fun q => rtxFrac (GF := GF) B tx r q T v mv k) := by
   have h1 := rBkt_fractional (GF := GF) v tx (txRoot (GF := GF) tx) (rootVal v)
@@ -926,7 +989,9 @@ private theorem rtxFrac_fractional (B : BNs) (tx : Loc) (r : TxReg) (T : TxView)
   · infer_instance
   · iintro ⟨⟨A1, B1, C1, D1, E1, F1, G1, H1, I1, J1, K1, L1, M1, X1, %P1⟩,
       ⟨A2, B2, C2, D2, E2, F2, G2, H2, I2, J2, K2, L2, M2, X2, %P2⟩⟩
-    icombine B1 B2 gives %e1
+    ihave H := mgOwn_agree r tx p q t1.managed' t2.managed' $$ [B1 B2]
+    · iframe
+    icases H with ⟨%e1, B1, B2⟩
     icombine C1 C2 gives %e2
     icombine F1 F2 gives %e3
     icombine G1 G2 gives %e4
@@ -936,7 +1001,7 @@ private theorem rtxFrac_fractional (B : BNs) (tx : Loc) (r : TxReg) (T : TxView)
     replace e4 := by first | exact e4.2 | exact e4
     rw [e1, e2, e3, e4]
     isplitl [A1 B1 C1 D1 E1 F1 G1 H1 I1 J1 K1 L1 M1 X1]
-    · iframe; ipureintro; rw [← e1, ← e3]; exact P1
+    · iframe; ipureintro; rw [← e3]; exact P1
     · iframe; ipureintro; exact P2
 
 /-- **A reader over the core with a pool loan is fractional.** -/
@@ -1064,6 +1129,34 @@ theorem boltTxDef_nonnull (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxV
     iintro ⟨%db', ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, -, -, -, -, -,
       ⟨%t, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hf⟩, -⟩, -⟩
     ipureintro; exact Hf.2.2.2.2.1
+
+open Iris.ProofMode in
+/-- **A reader's `managed` field, opened** (B2, `DB.View`): a reader's `boltTx` at `q` is its
+registration, its `managed` field with the token (`mgOwn`), and the rest, which takes back the field
+at any value. -/
+theorem boltTxDef_mg_open (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxView)
+    (hro : T.rw = false) :
+    boltTxDef (GF := GF) B N tx q T ⊢ ∃ (r : TxReg) (m : Bool), reg tx B r ∗ mgOwn r tx q m ∗
+      (∀ m' : Bool, mgOwn r tx q m' -∗ boltTxDef B N tx q T) := by
+  unfold boltTxDef
+  simp only [hro, Bool.false_eq_true, ↓reduceIte]
+  iintro ⟨%db', Hr, Hb⟩
+  unfold rdTx
+  icases Hr with ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, %Hc, #Hreg, #Hcore, Hv, Hex, Hrt, Hpool⟩
+  unfold rtxFrac
+  icases Hrt with ⟨%t, Hw, Hmg, Hrest⟩
+  iexists r, t.managed'
+  iframe Hreg Hmg
+  iintro %m' Hmg'
+  iexists db'
+  iframe Hb
+  iexists db, p, sp, t0, r, c, v, mv, k
+  isplitr
+  · ipureintro; exact Hc
+  iframe Hreg Hcore Hv Hex Hpool
+  iexists { t with managed' := m' }
+  simp only
+  iframe
 
 open Iris.ProofMode in
 theorem boltTxDef_base (B : BNs) (N : Namespace) (tx : Loc) (q q' : Qp) (T : TxView)

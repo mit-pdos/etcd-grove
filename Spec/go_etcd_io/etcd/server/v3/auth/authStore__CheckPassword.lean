@@ -31,7 +31,8 @@ user and the revision under the locked read transaction, then bcrypt's compariso
 hash outside the lock; the answer `passwordChecked` (auth enabled, the user in a recorded state and
 the revision of a recorded state not earlier than it: the read transaction's view has a state per
 bucket; 2026-11-16, until then one recorded state with both, which Go breaks), the slots and `R`
-kept. -/
+kept; and `notEnabled` (an `ErrAuthNotEnabled` only when auth was off at a recorded state: #84 part
+2, (a1)). -/
 abbrev auth.authStore.CheckPassword.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode) (username password : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
@@ -39,7 +40,7 @@ abbrev auth.authStore.CheckPassword.spec : Prop :=
     (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"CheckPassword"))
       (Val #username)) (Val #password))
   {{ (rev : w64) (err : GoInterface), RET (PairV #rev #err); enabledRd st M ∗ beRd st R M ∗ R ∗
-      passwordChecked M username rev err }}
+      passwordChecked M username rev err ∗ notEnabled M err }}
 
 end spec
 

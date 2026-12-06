@@ -714,7 +714,7 @@ theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   · ileft
     iunfold rangeReadOk at H
     simp only [hlin, Bool.false_eq_true, ↓reduceIte]
-    icases H with ⟨%log, #Hc, -, -, %Hl, #Hrl, -, #Hres, Hown⟩
+    icases H with ⟨%log, #Hc, -, -, %Hl, #Hrl, -, #Hres, Hown, -⟩
     iunfold readLogOk at Hrl
     icases Hrl with ⟨#Hri, #Hlog⟩
     isplitr
@@ -778,7 +778,7 @@ theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   icases H with (⟨%Hok, -, H⟩ | H)
   · ileft
     iunfold rangeReadOk at H
-    icases H with ⟨%log, #Hcert, -, -, %Hlen, -, -, #Hres, Hown⟩
+    icases H with ⟨%log, #Hcert, -, -, %Hlen, -, -, #Hres, Hown, -⟩
     isplitr
     · ipureintro; exact Hok
     iexists log

@@ -203,7 +203,9 @@ which the read's update (`Q`, deposited with the read index: `kvDep`) gave `□ 
 the caller's certificate of `log` (`certOk`, what `store.Read` returns), which makes its revisions
 reached in the clients' model. Strict M1 (the draft's `rangeReadOkA` at the mode off): the log a
 floor (`kvLogLb`), its witness `E.Nx` in place of `certOk`, its receipt and `LogWf'` (`kvReadAt`'s),
-the compaction revision of the result left to it. -/
+the compaction revision of the result left to it. (#81 D12kv, 2026-12-05, ledger of that date) And the reply's
+runtime cells (`txn.rangeRespRt`: both levels' `pbMsg`, the key-values frozen; `txn.Range`'s `rangeRtIf`), so that
+the handler's reply can be frozen for the wire. -/
 def rangeReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
     (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -212,7 +214,7 @@ def rangeReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (
     (if o.base.serializable then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
-    txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp))
+    txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) ∗ txn.rangeRespRt resp)
 
 /-- **A successful read-only `Txn` of `t`** (as `rangeReadOk`): the server's run of `t` on the
 state after a certified log `log` (`srvRunTxn`: its verdict and results, no change), the
@@ -220,7 +222,8 @@ response's header revision `log`'s last, read after the read index unless every 
 serializable (`txnSerializable`; `readLogOk`, as `rangeReadOk`'s), the header's id fields owned,
 `log` extending the floor `F` (unit V2, as `rangeReadOk`'s), the caller's certificate of `log`
 and, if linearizable, the read deposit's result at a committed raft log whose model is `log`
-(unit W-M3, as `rangeReadOk`'s; strict M1, as `rangeReadOk`'s). -/
+(unit W-M3, as `rangeReadOk`'s; strict M1, as `rangeReadOk`'s; #81 D12kv, the reply's runtime cells,
+`txn.txnRespRt`, as `rangeReadOk`'s). -/
 def txnReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (t : TxnModel)
     (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -231,7 +234,7 @@ def txnReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (t 
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
-    txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))
+    txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp)
 
 /-- **A successful writing `Txn` of `t`** (as `Put`'s and `DeleteRange`'s): the request the
 proposed data decode to (`rq'`, the stamped request, whose transaction `t'` is `t`; the request proposed is of the wire transaction `tw` whose model `t` is, E3e) was dispatched by the apply thread at the KV state `x` to `x'` and applied
@@ -245,7 +248,9 @@ caller's certificate of the log after (`certOk`) and `Q` of the state of the log
 stage A); and (linkv-txn stage B1) its ranges run (`skip = false`). Strict M1: the floor
 `kvLogLb` and the witness `E.Nx` of the log after (`resultIsW`'s). (Auth-lease S3b D7) A transaction
 that committed (`l ≠ x.log`) did so at a state where every lease its executed path names is live at
-the table `lt` (`PathsLeaseOk`, `kvOpStep (.txn t)`'s guard). -/
+the table `lt` (`PathsLeaseOk`, `kvOpStep (.txn t)`'s guard). (#81 D12kv, 2026-12-05, ledger of that date) The
+reply's runtime cells (`txn.txnRespRt`, `apply.txnAnswerIs`'s), so that the handler's reply can be frozen for the
+wire. -/
 def txnAppliedOk (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnModel)
     (Q : KVState → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
@@ -255,7 +260,7 @@ def txnAppliedOk (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnMo
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧ F <+: x.log ∧
       skip = false⌝ ∗
     apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗
-    apply.appliedHdr x.log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗
+    apply.appliedHdr x.log (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
     (∃ lt : LeaseTable, ⌜(E.authOn = false ∨ γw.kv.lm = .none → lt = []) ∧

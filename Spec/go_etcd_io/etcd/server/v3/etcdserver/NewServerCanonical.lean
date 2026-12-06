@@ -146,7 +146,7 @@ abbrev NewServer.specArmFK (on cmp : Bool)
           lease.srvInv on srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk ∗
           -- (the keep row, both arms) the generation's keeps for its next crash (CS-8: the row `Ok`)
           Ok cfg γ id γrn) }}
