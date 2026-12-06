@@ -1,0 +1,93 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# etcdapi: the wire's lemmas (2026-12-06, W2 of `notes/bbolt-etcdapi-proof.md`)
+
+Pure facts about `WireDefs.lean`'s encoders that the proofs of `wire.go`'s `enc`/`dec` methods share:
+one byte more of `u64Le` (`enc.u64`'s loop) and of `leToU64` (`dec.u64`'s), the lengths of the
+encodings. The two byte lemmas are `remote`'s (`Net/Proof/.../examples/lib/remote/{putU64,getU64}.lean`),
+restated here because those are proof modules (import tiers).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.WireBuf
+public import Perennial.Proof.encoding.binary.Base
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt_etcdapi
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+open bbolt (Data BktData BoltEnt bktEnts)
+
+/-- A loop counter below `n < 2^63` steps by one. -/
+theorem uint_nat_succ_of_lt (i : w64) (n : Nat) (hn : n < 2 ^ 63) (h : uint.nat i < n) :
+    uint.nat (i + W64 1) = uint.nat i + 1 := by word
+
+open encoding.binary in
+/-- `u64Le x`'s byte `i` is `byte(x >> (8*i))`. -/
+theorem u64Le_getElem' (x i : w64) (hi : uint.nat i < 8) :
+    (u64Le x)[uint.nat i]? = some (W8 (uint.Z (x >>> (W64 8 * i)))) := by
+  obtain ⟨n, hn, rfl⟩ : ∃ n : Nat, n < 8 ∧ i = W64 n := ⟨uint.nat i, hi, by word⟩
+  have hn' : uint.nat (W64 n : w64) = n := by word
+  rw [hn', u64Le_8]
+  rcases n with _ | _ | _ | _ | _ | _ | _ | _ | n
+  all_goals first | rfl | omega
+
+/-- One more byte of `u64Le x`. -/
+theorem u64Le_take_succ (x i : w64) (hi : uint.nat i < 8) :
+    (u64Le x).take (uint.nat i + 1) =
+      (u64Le x).take (uint.nat i) ++ [W8 (uint.Z (x >>> (W64 8 * i)))] := by
+  rw [List.take_add_one, u64Le_getElem' x i hi]; rfl
+
+theorem combine_append_single' (l : List w8) (v : w8) :
+    LittleEndian.combine (l ++ [v]) = LittleEndian.combine l + v.toNat * 2 ^ (8 * l.length) := by
+  induction l with
+  | nil => simp [LittleEndian.combine]
+  | cons a l ih =>
+    simp only [List.cons_append, LittleEndian.combine, ih, List.length_cons]
+    rw [show 8 * (l.length + 1) = 8 * l.length + 8 by omega, Nat.pow_add, Nat.mul_add,
+      Nat.add_assoc]
+    congr 2
+    rw [Nat.mul_comm 256, Nat.mul_assoc]
+
+open encoding.binary in
+/-- One more byte of the little-endian decoding: `x | uint64(v) << (8*i)`. -/
+theorem leToU64_take_succ' (bs : List w8) (i : w64) (v : w8) (hi : uint.nat i < 8)
+    (hv : bs[uint.nat i]? = some v) :
+    leToU64 (bs.take (uint.nat i + 1)) =
+      leToU64 (bs.take (uint.nat i)) ||| (W64 (uint.Z v) <<< (W64 8 * i)) := by
+  have hl : (bs.take (uint.nat i)).length = uint.nat i := by
+    have : uint.nat i < bs.length := by
+      rcases Nat.lt_or_ge (uint.nat i) bs.length with h | h
+      · exact h
+      · rw [List.getElem?_eq_none h] at hv; cases hv
+    simp; omega
+  have hc := combine_bound (bs.take (uint.nat i))
+  rw [hl] at hc
+  have hlt : 2 ^ (8 * uint.nat i) ≤ 2 ^ 56 := Nat.pow_le_pow_right (by decide) (by omega)
+  have hv8 := v.isLt
+  rw [List.take_add_one, hv, Option.toList_some, leToU64, leToU64Def, leToU64, leToU64Def,
+    combine_append_single', hl]
+  have hsh : (W64 8 * i).toNat = 8 * uint.nat i := by word
+  have hw : (W64 (uint.Z v) : w64) = v.setWidth 64 := by
+    simp only [W64, uint.Z, BitVec.ofInt_natCast, BitVec.ofNat_toNat]
+  apply BitVec.eq_of_toNat_eq
+  rw [hw, BitVec.shiftLeft_eq', hsh,
+    toNat_or_shl _ v (8 * uint.nat i) (by rw [BitVec.toNat_ofNat]; omega) (by omega)]
+  simp only [BitVec.toNat_ofNat]
+  have : (v.toNat + 1) * 2 ^ (8 * uint.nat i) ≤ 256 * 2 ^ (8 * uint.nat i) :=
+    Nat.mul_le_mul_right _ (by omega)
+  rw [Nat.add_mul, Nat.one_mul] at this
+  rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
+
+end bbolt_etcdapi
+end EtcdGrove
+end Perennial
