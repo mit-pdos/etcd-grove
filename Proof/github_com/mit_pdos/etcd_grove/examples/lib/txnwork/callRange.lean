@@ -116,7 +116,7 @@ theorem callRange.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) 
       · simp only [zOut]; iapply BigSepL2.bigSepL2_nil.2; iempintro
       · iexact Hout
     ipureintro
-    intro hg
+    refine ⟨rfl, fun hg => ?_⟩
     exact range_out σ key e o hk ho (goodSt_len σ hg) m hok hc hrev
   · cases err with
     | nil => exact absurd rfl Herr.1
@@ -125,7 +125,7 @@ theorem callRange.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) 
       iapply HΦ
       iframe Hlt
       ileft
-      iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      ipureintro; rfl
 
 end proof
 

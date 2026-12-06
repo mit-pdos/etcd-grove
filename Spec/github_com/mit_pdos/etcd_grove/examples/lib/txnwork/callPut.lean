@@ -42,7 +42,7 @@ abbrev callPut.spec : Prop :=
           COMM Q σ }>) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callPut)) (Val #cl))
       (Val #key)) (Val #val)) (Val #ign))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (outOwn y errOutM ∨
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ σ : KVState, Q σ ∗ outOwn y (mrunL (putIn key val ign) (gstOf σ)).2.1) }}
 
 end spec

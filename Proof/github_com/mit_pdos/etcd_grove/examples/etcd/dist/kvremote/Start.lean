@@ -4,12 +4,12 @@
 
 The part of M1's start (`etcd_kv_safe_nocrash`) that is the kv instance's: from the protocol library's
 registry (`regCtx`, Net's `netProto_alloc`), the client machines' addresses unset and the cluster's KV at
-the boot state (`(kvR kvAll γk γc).sysState (kvR kvAll γk γc).B.init`: `etcdKV γk σ₀` with `absSt σ₀` the model's start, and
-the authority of its change list `γc`),
+the boot state (`(kvRG kvAll (kvSys γk) kvEop).sysState (..).B.init`: `etcdKV γk σ₀` with `gstOf σ₀` the model's
+start),
 
 - `kv_start`: the slot map and each client machine's call budget (`mapCtx_alloc`, `ops · readTries`
   per address), the pending library at the model's start (`pend_alloc`: `pendCtx`, `pendLib`), every client
-  machine's address set to serve the store `kvR kvAll γk γc`'s calls (`addrs_set_proto`, `remoteAddr`): the
+  machine's address set to serve the store `kvRG kvAll (kvSys γk) kvEop`'s calls (`addrs_set_proto`, `remoteAddr`): the
   orchestrator's share `kvOrchPre ns ops` and the client machines' `remoteAddr`s;
 - `membersAt_sub`: the members' address facts at the deployment's client addresses give them at any
   list of those addresses (a client machine's rotated endpoints, N7-kv's `rotateL`);
@@ -44,6 +44,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 open Iris Iris.BI Iris.ProofMode Net
 open EtcdGrove EtcdGrove.etcd_txnlin EtcdGrove.etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
+open Classical
 
 section start
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
@@ -67,28 +68,29 @@ theorem membersAt_sub (Γ : DistView)
 
 /-- **The kv instance's start** (see the file header): from the registry, the client machines'
 addresses `ns` unset and the cluster's KV at the boot state, the orchestrator's share `kvOrchPre ns ops`
-(at the remote names `ρ` it allocates) and every client machine's `remoteAddr` at the store `kvR kvAll γk γc`. -/
-theorem kv_start (γk : KVNames) (γc : GName) (ns : List GoString) (ops : w64) (hnd : ns.Nodup)
+(at the remote names `ρ` it allocates) and every client machine's `remoteAddr` at the store
+`kvRG kvAll (kvSys γk) kvEop`. -/
+theorem kv_start (γk : KVNames) (ns : List GoString) (ops : w64) (hnd : ns.Nodup)
     (hb : receiptBound GF ≤ 2 ^ 63 ∧ ns.length < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
       (ns.length : Int) * sint.Z ops < 2 ^ 60) :
     ⊢ regCtx (Gg := Gg) -∗
       ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗
-      (kvR (GF := GF) kvAll γk γc).sysState (kvR (GF := GF) kvAll γk γc).B.init ={⊤}=∗
+      (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop).sysState (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop).B.init ={⊤}=∗
       ∃ ρ : RemoteGS, kvOrchPre (ρ := ρ) ns ops ∗
-        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll γk γc) a := by
+        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop) a := by
   iintro #Hreg Hs Hsys
   imod mapCtx_alloc (Gg := Gg) (I := VIn kvAll) ⊤ ns (sint.nat ops * readTries) hnd
     with ⟨%ρ, -, #Hm, Hu⟩
-  imod pend_alloc (Gg := Gg) (kvR (GF := GF) kvAll γk γc) ⊤ (linkvtxnSG (GF := GF)) rfl $$ Hsys
+  imod pend_allocF (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop) ⊤ (txnFamG (GF := GF)) rfl $$ Hsys
     with ⟨%γ, #Hp, Hl⟩
   imod addrs_set_proto (Gg := Gg) ⊤
-      (fun a => reqP (Gg := Gg) (kvR (GF := GF) kvAll γk γc).svc a)
-      (fun _ => repP (Gg := Gg) (kvR (GF := GF) kvAll γk γc).svc) ns $$ Hreg Hs with #Ha
+      (fun a => reqP (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop).svc a)
+      (fun _ => repP (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) γk) kvEop).svc) ns $$ Hreg Hs with #Ha
   imodintro
   iexists ρ
   unfold kvOrchPre
   isplitl [Hl Hu]
-  · iexists γk, γc, γ
+  · iexists γk, γ
     isplitr
     · ipureintro; exact hb
     unfold remoteAddr svcAddr
@@ -118,16 +120,16 @@ theorem membersAt_of_members (Γ : DistView) (d : Deployment) :
 
 /-- **The members' boot, as the start needs it** (`member_boot_dist`, proved by N5, the lead's; a
 hypothesis of `kv_start_deployment` until then): from the registry and the members' addresses unset, the
-cluster's view `Γ` (auth off), its KV at the boot state (`kvSys kvAll Γ.kv γc` at the model's start, for a change list
-`γc`: `etcdKV Γ.kv σ₀`,
+cluster's view `Γ` (auth off), its KV at the boot state (`kvSys Γ.kv` at the model's start: `etcdKV Γ.kv σ₀`,
 `etcdClusterStart`'s client `etcdKV` in lease mode `none`), every member's client address serving it
 (`etcdClusterStart`'s `clientSvcFacts`, at the view, of `clusterMembersOf d`), and the members' own shares `MS Γ`. -/
 abbrev member_boot_dist.law (d : Deployment)
     (MS : DistView → IProp GF) : Prop :=
   ⊢ regCtx (Gg := Gg) -∗
     ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset (Gg := Gg) a)
-    ={⊤}=∗ ∃ (Γ : DistView) (γc : GName), ⌜Γ.auth = false⌝ ∗
-      (kvR (GF := GF) kvAll Γ.kv γc).sysState (kvR (GF := GF) kvAll Γ.kv γc).B.init ∗
+    ={⊤}=∗ ∃ (Γ : DistView), ⌜Γ.auth = false⌝ ∗
+      (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop).sysState
+        (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop).B.init ∗
       clientSvcFacts (G := Gg) (clusterMembersOf d) Γ ∗
       MS Γ
 
@@ -143,9 +145,9 @@ theorem kv_start_deployment (d : Deployment) (w : Workload)
     (MS : DistView → IProp GF) (member_boot_dist : member_boot_dist.law d MS) :
     ⊢ regCtx (Gg := Gg) -∗
       ([∗list] a ∈ d.addrs, addrUnset (Gg := Gg) a) ={⊤}=∗
-      ∃ (Γ : DistView) (γc : GName) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗ kvOrchPre (ρ := ρ) ns w.ops ∗
+      ∃ (Γ : DistView) (ρ : RemoteGS), ⌜Γ.auth = false⌝ ∗ MS Γ ∗ kvOrchPre (ρ := ρ) ns w.ops ∗
         membersAt (Gg := Gg) (d.members.map Member.client) Γ ∗
-        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll Γ.kv γc) a := by
+        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) Γ.kv) kvEop) a := by
   have hns : ns.Nodup := by
     have := hnd
     simp only [Deployment.addrs, hn, List.flatten_cons, List.flatten_nil, List.append_nil] at this
@@ -153,11 +155,11 @@ theorem kv_start_deployment (d : Deployment) (w : Workload)
   iintro #Hreg Hs
   simp only [Deployment.addrs, hn, List.flatten_cons, List.flatten_nil, List.append_nil]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hc⟩
-  imod member_boot_dist $$ Hreg Hm with ⟨%Γ, %γc, %Hauth, Hsys, #Hmem, HMS⟩
+  imod member_boot_dist $$ Hreg Hm with ⟨%Γ, %Hauth, Hsys, #Hmem, HMS⟩
   ihave #Hmem := membersAt_of_members Γ d $$ Hmem
-  imod kv_start (γk := Γ.kv) (γc := γc) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
+  imod kv_start (γk := Γ.kv) ns w.ops hns hb $$ Hreg Hc Hsys with ⟨%ρ, Ho, #Ha⟩
   imodintro
-  iexists Γ, γc, ρ
+  iexists Γ, ρ
   isplitr
   · ipureintro; exact Hauth
   iframe HMS Ho Hmem Ha

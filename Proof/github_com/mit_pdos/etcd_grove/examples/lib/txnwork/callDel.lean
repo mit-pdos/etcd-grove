@@ -97,7 +97,7 @@ theorem callDel.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
       iapply HΦ
       iframe Hlt
       ileft
-      iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      ipureintro; rfl
 
 end proof
 
