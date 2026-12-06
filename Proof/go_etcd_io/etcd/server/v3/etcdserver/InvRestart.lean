@@ -529,12 +529,16 @@ F-d). A fact about the server (its configuration's field, read-only), which `New
 gives (`srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition,
 so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
 7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
-store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free.) -/
-def srvStop.scope (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
+store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free. No-mode N3
+m5a, 2026-12-06, design (c), OK coordinator-E #84 7462969780: until then auth off, `E.authOn = false`;
+every server is now built with auth on, `E.authMode = .on γa`, and the scope is the deployment's auth
+setting `false`, `ρ.rd.kv.au = false`, under which the auth store never records an enabled state and
+`Cleanup` can close its backend share with no reader in: `auth.authRd_abandon_off`, `stop_authOpen`.) -/
+def srvStop.scope (s : Loc) (ρ : ReqNames) : IProp GF :=
+  iprop(⌜ρ.rd.kv.au = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
 
-instance srvStop.scope_persistent (s : Loc) (E : apply.AEnv GF) :
-    Persistent (srvStop.scope (GF := GF) s E) := by
+instance srvStop.scope_persistent (s : Loc) (ρ : ReqNames) :
+    Persistent (srvStop.scope (GF := GF) s ρ) := by
   unfold srvStop.scope; infer_instance
 
 /-- **The stop's serving readers** (R2c-4): the store's reader tokens a member's serving stocks
@@ -558,7 +562,7 @@ request carried only `srvBootApplied ρ`, and `run.specStop` took the scope as p
 the readers were `run.specStop`'s (`srvShutdownPre`), which a serving member cannot give at its
 start. -/
 def srvStopReq (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) : IProp GF :=
-  iprop(srvBootApplied ρ ∗ srvStop.scope s E ∗ srvDataDir s dd ∗ srvStopReaders E)
+  iprop(srvBootApplied ρ ∗ srvStop.scope s ρ ∗ srvDataDir s dd ∗ srvStopReaders E)
 
 /-- The stop request names only the request names' read side (`ρ.rd`): the same at the wait
 registry `start` makes (R2c-4). -/
@@ -588,7 +592,7 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 /-- **A stop request made** (R2c review F4): the boot evidence, the scope, the data directory and
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
-    (hoff : E.authOn = false) :
+    (hoff : ρ.rd.kv.au = false) :
     srvBootApplied ρ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvDataDir s dd ∗
       srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
   unfold srvStopReq srvStop.scope

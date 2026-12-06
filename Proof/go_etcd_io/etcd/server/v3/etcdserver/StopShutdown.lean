@@ -344,7 +344,7 @@ abbrev stopCleanupImage.spec : Prop :=
     (γg : GoNames) (γcx : context.ContextNames) (v : RunFields) (SP : IProp GF)
     (TM : MetaCI → IProp GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (dd : GoString),
-    C.E.authMode = K.mode → C.E.authOn = false →
+    C.E.authMode = K.mode → C.ρ.rd.kv.au = false →
     (Er.C = srvCM C.ρ C.E C.ai₀ C.c₀ C.x₀ ∧ Er.γr = C.γr ∧
       (uint.Z C.c₀ ≤ uint.Z C.ai₀ ∧ C.rn.pre = [] ∧ C.ai₀ = W64 0)) →
     storage.diskOk →
