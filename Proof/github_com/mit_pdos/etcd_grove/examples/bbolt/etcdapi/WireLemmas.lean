@@ -88,6 +88,24 @@ theorem leToU64_take_succ' (bs : List w8) (i : w64) (v : w8) (hi : uint.nat i < 
   rw [Nat.add_mul, Nat.one_mul] at this
   rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]
 
+/-- A slice's length, as the `uint64` the encoders write. -/
+theorem w64_len_of_slice {α : Type} (sl : GoSlice) (l : List α)
+    (h : l.length = sint.nat sl.len ∧ 0 ≤ sint.Z sl.len) : (W64 l.length : w64) = sl.len := by
+  rw [h.1]; word
+
+/-- A signed loop counter below a slice's length steps by one. -/
+theorem sint_nat_succ_of_lt (k n : w64) (h0 : 0 ≤ sint.Z k) (h : sint.Z k < sint.Z n) :
+    sint.nat (k + W64 1) = sint.nat k + 1 := by word
+
+theorem sint_succ_le_of_lt (k n : w64) (h0 : 0 ≤ sint.Z k) (h : sint.Z k < sint.Z n) :
+    0 ≤ sint.Z (k + W64 1) ∧ sint.Z (k + W64 1) ≤ sint.Z n := by word
+
+theorem encEnts_append (a b : List BoltEnt) : encEnts (a ++ b) = encEnts a ++ encEnts b := by
+  simp [encEnts]
+
+theorem encEnts_singleton (x : BoltEnt) : encEnts [x] = encStr x.1 ++ encStr x.2 := by
+  simp [encEnts]
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial

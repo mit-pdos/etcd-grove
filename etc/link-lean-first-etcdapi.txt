@@ -28,3 +28,6 @@ etcdapi_enc__u64:
 etcdapi_enc__byte1:
 etcdapi_enc__bool1: etcdapi_enc__byte1
 etcdapi_enc__str: etcdapi_enc__u64
+etcdapi_enc__op: etcdapi_enc__byte1 etcdapi_enc__str etcdapi_enc__u64
+etcdapi_enc__pairs: etcdapi_enc__u64 etcdapi_enc__str
+etcdapi_enc__result: etcdapi_enc__byte1 etcdapi_enc__bool1 etcdapi_enc__str etcdapi_enc__pairs etcdapi_enc__u64
