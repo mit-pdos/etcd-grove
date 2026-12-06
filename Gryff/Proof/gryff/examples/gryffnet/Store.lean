@@ -193,7 +193,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [AllG GF]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The far side's store**: the Gryff register (see the file header). -/
-def casR (γ : ProtoNames) : RBase GF w64 In In w64 where
+def casR.vals (γ : ProtoNames) : RVals GF w64 In In w64 where
   B := casBK
   sysState σ := regHalf γ σ
   Eop := ↑gryffN
@@ -214,9 +214,12 @@ def casR (γ : ProtoNames) : RBase GF w64 In In w64 where
     · simp [encOutB, u64Le_length]
     · simp
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev casR (γ : ProtoNames) : RBase GF w64 In In w64 := (casR.vals γ).toR
+
 instance casR_timeless (γ : ProtoNames) (σ : w64) :
     Timeless ((casR (GF := GF) γ).sysState σ) := by
-  unfold casR regHalf; simp only; infer_instance
+  unfold casR casR.vals regHalf; simp only; infer_instance
 
 /-- **The register's linearization point is the Gryff client's update** (`opAU`, for the
 caller's postcondition read back through `fromRO`'s value). -/
