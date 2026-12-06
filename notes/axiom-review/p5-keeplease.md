@@ -161,3 +161,26 @@ it) moves with it. Keying the new admission to `au = false` (m5a's `KVNames.au`)
 leave (B)-(E) moving as the ruling already allows. Admitting it at auth on is true of Go (the section above),
 but moves T4 in 19 axioms, and `etcdTxnSpecVOn` would need the wire fact on its `TxnModel` (another statement
 choice).
+
+## The implementation's reach (rule #8; kvscw-p5d, 2026-12-06, branch `kvscw-p5d/2026-12-06`)
+
+What P5 changed is in the ledger entry ("Implementation"). Ruling (ii) is met: **no name the auth-on texts use moved
+in meaning** (`txn.txnPlain`, `txnPermitOn`, `txnUpdAtOn`, `kvDepPreOn`, `etcdTxnSpecVOn`'s names unchanged;
+`txnPlainL`'s body is now `txnLeased ∧ txnNoKeep`, which is what `txnLeased` meant before P5). The new admission is
+keyed on `on = false`/`au = false` (`txnPermitM`, `kvDepPreML`, `kvDepPreM`, `etcdTxnSpecM`) or sits in the
+auth-off views (`txnPermit`, `kvDepPre`, `client.txnUpdKV`/`etcdTxnSpecV`, which only an `au = false` server serves
+(client `Results`, `hon`) and the dist service map reaches only at `Γ.auth = false`).
+
+**A false claim avoided.** Putting the wire fact into `requestOpIs` would have strengthened the codec registry's
+`pbTxnRequest.recv` (`txn.txnRequestIs r t ∗ txnWireOk r t`), so `pbTxnRequestT_reg` would claim that every received
+`TxnRequest` has lease `0` under `IgnoreLease`: false, since its `send` (`txnReqFrozenAt`, `txnReqOkM`) lets a sender set
+both (the client can: `OpPut(k, v, WithLease(l), WithIgnoreLease())`; the server's check then refuses it,
+`txnCheckRel`'s `leaseProvided`). `recv` keeps the pre-P5 predicate (`txn.txnRequestIs0`, the old body under a new
+name), and the handler gets the wire fact from its own check (`v3rpc.txnCheck_wireOk`).
+
+**The walk** (a breadth-first walk in Lean over each axiom's statement and the definitions it unfolds to, stopping at
+a changed name; script run on the VM over every axiom module that builds; changed names: `txn.opLeased`/`opsLeased`/
+`txnLeased`, `txnPlainL`, `txn.requestOpIs`/`requestOpsIs`/`txnFieldsIs`/`txnRequestIs`, `apply.rqOk`, `apply.backendStep`,
+`apply.leaseExactL`, `plainCover`, `txnPermit`, `txnPermitM`, `txnRefusedRes`, `v3rpc.kvDepPre`/`kvDepPreL`/`kvDepPreM`/
+`kvDepPreML`/`kvDepPreOn`/`txnErrDesc`, `client.txnUpdKV`/`etcdTxnSpecW`/`etcdTxnSpecEW`/`txnUpdAt`/`txnUpdK`/
+`etcdTxnSpecM`). See the table below; the results are in the kvscw track's `p5d-walk*.log`.

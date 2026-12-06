@@ -1040,6 +1040,90 @@ theorem txnRequestIs_W (rt : Loc) (t : TxnModel) :
   iframe HW
   ipureintro; exact Ht
 
+mutual
+/-- **`requestOpIs` gives `requestOpIs0`** (the wire fact dropped; kvscw P5). -/
+theorem requestOpIs_weak : ∀ (p : Loc) (op : TxnOp), requestOpIs (GF := GF) p op ⊢ requestOpIs0 p op
+  | p, .txn cs ts es => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %w, %r, #HR, #Hw, %Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm,
+      #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
+    ihave #Hsm' := requestOpsIs_weak sps ts $$ Hsm
+    ihave #Hfm' := requestOpsIs_weak fps es $$ Hfm
+    imodintro
+    isplitr; · ipureintro; exact Hpn
+    iexists w, r
+    iframe HR Hw
+    isplitr; · ipureintro; exact Hrn
+    iexists csl, ssl, fsl, cps, sps, fps
+    iframe #
+  | p, .get o => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %u, %w, %r, %o', #HR, (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, #Hw, #Hr⟩)⟩ <;>
+      (imodintro; isplitr; · ipureintro; exact Hpn) <;> iexists u, w, r, o' <;> iframe HR
+    · ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; iright; iframe Hw Hr; ipureintro; exact Hc
+  | p, .put k v l => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %u, %w, %r, %o', #HR, (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, #Hw, #Hr⟩)⟩ <;>
+      (imodintro; isplitr; · ipureintro; exact Hpn) <;> iexists u, w, r, o' <;> iframe HR
+    · ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; iright; iframe Hw Hr; ipureintro; exact Hc
+  | p, .putKeep k v => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %u, %w, %r, %o', #HR, (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, #Hw, #Hr⟩)⟩ <;>
+      (imodintro; isplitr; · ipureintro; exact Hpn) <;> iexists u, w, r, o' <;> iframe HR
+    · ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; iright; iframe Hw Hr; ipureintro; exact Hc
+  | p, .putIgnVal k l => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %u, %w, %r, %o', #HR, (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, #Hw, #Hr⟩)⟩ <;>
+      (imodintro; isplitr; · ipureintro; exact Hpn) <;> iexists u, w, r, o' <;> iframe HR
+    · ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; iright; iframe Hw Hr; ipureintro; exact Hc
+  | p, .delete o => by
+    unfold requestOpIs requestOpIs0
+    iintro #⟨%Hpn, %u, %w, %r, %o', #HR, (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, -⟩ | ⟨%Hc, #Hw, #Hr⟩)⟩ <;>
+      (imodintro; isplitr; · ipureintro; exact Hpn) <;> iexists u, w, r, o' <;> iframe HR
+    · ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; ileft; iframe Hw Hr; ipureintro; exact Hc
+    · iright; iright; iframe Hw Hr; ipureintro; exact Hc
+
+/-- `requestOpsIs` gives `requestOpsIs0`. -/
+theorem requestOpsIs_weak : ∀ (ps : List Loc) (ops : List TxnOp),
+    requestOpsIs (GF := GF) ps ops ⊢ requestOpsIs0 ps ops
+  | [], [] => by unfold requestOpsIs requestOpsIs0; iintro -; itrivial
+  | [], _ :: _ => by unfold requestOpsIs; iintro H; iexfalso; iexact H
+  | _ :: _, [] => by unfold requestOpsIs; iintro H; iexfalso; iexact H
+  | p :: ps, op :: ops => by
+    unfold requestOpsIs requestOpsIs0
+    iintro ⟨H, Hs⟩
+    isplitl [H]
+    · iapply requestOpIs_weak p op $$ H
+    · iapply requestOpsIs_weak ps ops $$ Hs
+end
+
+/-- `txnFieldsIs` gives `txnFieldsIs0`. -/
+theorem txnFieldsIs_weak (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) :
+    txnFieldsIs (GF := GF) r cs ts es ⊢ txnFieldsIs0 r cs ts es := by
+  unfold txnFieldsIs txnFieldsIs0
+  iintro #⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
+  ihave #Hsm' := requestOpsIs_weak sps ts $$ Hsm
+  ihave #Hfm' := requestOpsIs_weak fps es $$ Hfm
+  iexists csl, ssl, fsl, cps, sps, fps
+  iframe #
+
+/-- `txnRequestIs` gives `txnRequestIs0`. -/
+theorem txnRequestIs_weak (rt : Loc) (t : TxnModel) :
+    txnRequestIs (GF := GF) rt t ⊢ txnRequestIs0 rt t := by
+  unfold txnRequestIs txnRequestIs0
+  iintro #⟨%Hrn, #H⟩
+  isplitr; · ipureintro; exact Hrn
+  iapply txnFieldsIs_weak $$ H
+
 end lemmas
 
 end txn

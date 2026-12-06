@@ -1301,11 +1301,11 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
     iframe Hp Hfz
     ipureintro; exact Hu
   isplitr
-  · unfold txn.txnRequestIs txnWireOk
+  · unfold txn.txnRequestIs0 txnWireOk
     isplitr
     · isplitr
       · ipureintro; exact Hnn
-      iexact HF
+      iapply txn.txnFieldsIs_weak $$ HF
     isplitr
     · ipureintro; constructor <;> omega
     iexact Hwand
