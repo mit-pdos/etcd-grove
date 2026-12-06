@@ -2,7 +2,8 @@
 
 `Gen(id)` (txnwork.go): `lintest`'s generator spec at `Apply`'s input (`genInOk`: a boxed `Input`
 holding an input `GenIn`: `genAny`'s shapes, not `liveBugShape`). Changed: `GenIn` is over the new
-inputs (`ModelLemmas.lean`).
+inputs (`ModelLemmas.lean`), and the spec holds once the package is initialized (`isPkgInit`, what
+`genFrom`'s spec takes: `Gen` calls `genFrom` and `Full`).
 -/
 module
 
@@ -28,7 +29,8 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 /-- See the file header. -/
 abbrev Gen.spec : Prop :=
-  ⊢ lintest.genSpec (GF := GF)
+  isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ⊢
+    lintest.genSpec (GF := GF)
       (functions github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen []) genInOk
 
 end spec

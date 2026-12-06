@@ -70,7 +70,8 @@ theorem Server.wp_proof
   isplit
   · -- the operation
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φ
     iintro !> %Φr ⟨Htok, HL, -⟩ HΦr
     ihave HL : lin (Gg := hG.goose_globalGS) (cR γs) i Φ $$ [HL]
@@ -95,7 +96,7 @@ theorem Server.wp_proof
       rw [hE]
       imod HL with ⟨%st, Hst, Hk⟩
       have hs0 : (cR (GF := GF) γs).sysState st ⊢ ghostVar γs (1 : Qp).half st := by
-        simp only [cR]; exact .rfl
+        exact .rfl
       ihave Hst := hs0 $$ Hst
       ihave %Heq := ghostVar_agree γs n (1 : Qp).half st (1 : Qp).half $$ Hg Hst
       subst Heq
@@ -106,6 +107,7 @@ theorem Server.wp_proof
       imod ghostVar_update_halves (counterNext n (boxB i)) γs _ _ $$ Hg Hst with ⟨Hg, Hst⟩
       have hst : (cR (GF := GF) γs).B.step ((cR (GF := GF) γs).mi i) n = (counterNext n (boxB i), counterNext n (boxB i)) :=
         cB_step_eq i n
+      ispecialize Hk $$ %((cR (GF := GF) γs).B.step ((cR (GF := GF) γs).mi i) n).2 %rfl
       rw [hst]
       have hs1 : ghostVar γs (1 : Qp).half (counterNext n (boxB i)) ⊢
           (cR (GF := GF) γs).sysState (counterNext n (boxB i)) := by

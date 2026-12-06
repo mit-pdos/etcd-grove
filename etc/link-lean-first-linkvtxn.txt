@@ -138,7 +138,20 @@ workloadKeys: keyName
 opCount:
 sortNoneLimit:
 liveBugShape: sortNoneLimit topTx tooManyOps txHasRange branchOk etcdIntervals
-pick:
-genFrom: workloadKeys pick
-txnwork_Gen: genFrom
+gen__upTo:
+gen__left:
+gen__key: keyName
+gen__val: valName
+gen__end: gen__key
+gen__ign: gen__val
+gen__cmp: gen__key gen__val gen__upTo
+gen__cmps: gen__upTo gen__cmp
+gen__opt: gen__upTo sortNoneLimit
+gen__node: gen__key gen__end gen__ign gen__opt gen__left gen__upTo gen__cmp opCount
+gen__op: gen__key gen__end gen__ign gen__opt gen__node
+gen__ops: gen__op
+genAny: gen__key gen__end gen__ign gen__opt gen__upTo gen__cmps gen__ops opCount
+genFrom: genAny liveBugShape
+Full:
+txnwork_Gen: Full genFrom
 txnwork_Keys: workloadKeys

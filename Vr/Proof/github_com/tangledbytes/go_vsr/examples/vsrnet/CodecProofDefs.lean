@@ -40,7 +40,7 @@ theorem inFields_bnd (i : KIn) :
   cases i <;> simp only [InputBounded] at hb <;> simp only [inFields, List.length_nil] at hk ⊢ <;> omega
 
 /-- An output the codec meets is a short `Out`. -/
-theorem outOk_out (g : GN) (x : GoInterface) (h : RBase.outOk (kvR (GF := GF) (Gg := hG.goose_globalGS) g) x) :
+theorem outOk_out (g : GN) (x : GoInterface) (h : RVals.outOk (kvR.vals (GF := GF) (Gg := hG.goose_globalGS) g) x) :
     ∃ u d f w, w.length < 2 ^ 16 ∧ x = outVal u d f w := by
   rcases h with ⟨o, rfl⟩ | ⟨_, rfl⟩
   · exact ⟨_, _, _, _, outFields_bnd o, rfl⟩

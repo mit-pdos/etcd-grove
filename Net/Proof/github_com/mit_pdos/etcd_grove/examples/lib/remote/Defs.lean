@@ -14,8 +14,9 @@ What crosses a connection of `examples/lib/remote`, over the net extension's pro
     `step`, `isWrite`; a read does not change the state, `reads_stay`), the base state's predicate
     `sysState st` over the global ghost state (the same proposition at every node), the mask `Eop` of
     the invariants the far side's operation may have open at its linearization point, and the unknown
-    output `unk i` of each input; the update is `slotUpd R i Φ` (below). Its wire has fixed values
-    (`ivAt x i := ⌜x = iv i⌝`): porcupine's history holds them. `Do` calls one.
+    output `unk i` of each input (a fixed Go value); the update is `slotUpd R i Φ` (below). Its wire is
+    a service's (`ivAt`, `ovAt`, owned: a Go value with slices describes its model value through
+    memory); a store whose values are fixed is `RVals.toR` (`ivAt x i := ⌜x = iv i⌝`). `Do` calls one.
   - **a report** (`reportSvc W P Q`): the far side runs a loop on the input `i`, given `P i` by the
     dialer, and answers an output `o` with `Q i o`, the loop's postcondition, persistent or not; the
     update is `P i ∗ ∀ o, Q i o -∗ Φ o`, and there are no unknown answers. `Report` calls one.
@@ -45,12 +46,12 @@ What crosses a connection of `examples/lib/remote`, over the net extension's pro
   `frame_prefix_eq`).
 * **The codec**: `wireOk S cd`, `cd`'s encodings and decodings are `S`'s (all `Report` and the
   serving side use); a store's `codecOk R cd` adds `IsRead`, `Unknown` and `IsUnknown`
-  (`codecOk_wireOk`).
+  (`codecOk_wireOk`); a fixed-value store's `codecOkV`, over its values, gives it (`codecOk_ofValues`).
 * **The far side's operation**: `svcOp S tok op`, given `S.ivAt x i` and `S.upd i Φ`, `op(sys, x)`
   returns a value describing an output `o` (`S.ovAt v o`) with `Φ o`, or an answer `unkAns i v`. A store's `opMaybe R tok op`: given
-  `slotUpd R i Φ` (a write's `lin R i Φ`, committed at most once; a read's `□ lin R i Φ`, which it may fire zero or
-  more times, each firing giving `Φ` of its output: the read form), `op(sys, iv i)` either returns
-  `ov o` with `Φ o`, or returns `unk i` (a write's update may have fired, may fire later, or never:
+  `R.ivAt x i` and `slotUpd R i Φ` (a write's `lin R i Φ`, committed at most once; a read's `□ lin R i Φ`, which it
+  may fire zero or more times, each firing giving `Φ` of its output: the read form), `op(sys, x)` either returns
+  a value describing an output `o` with `Φ o`, or returns `unk i` (a write's update may have fired, may fire later, or never:
   the lab's `opAwpMaybe`); `opMaybe_svcOp`. A report's `reportOp W P Q tok op`: `op(sys, x)`, given `W.ivAt x i` and
   `P i`, returns a value describing an output `o` with `Q i o`; `reportOp_svcOp`.
 -/
@@ -110,7 +111,7 @@ instance RWire.ovRcv_pers {GF : BundledGFunctors} {I O : Type} (W : RWire GF I O
 
 /-- **The fixed-value wire**: an input `i` is the Go value `iv i`, an output `o` the value `ov o`,
 their bytes those of the values (a report whose values are fixed, e.g. a string in, a bool out). -/
-def RWire.ofValues {GF : BundledGFunctors} {I O : Type} (iv : I → GoInterface) (ov : O → GoInterface)
+@[reducible] def RWire.ofValues {GF : BundledGFunctors} {I O : Type} (iv : I → GoInterface) (ov : O → GoInterface)
     (encIn : I → List w8) (encOut : GoInterface → List w8) (encIn_len : ∀ i, (encIn i).length < 2 ^ 63)
     (encOut_len : ∀ v, (encOut v).length < 2 ^ 63) : RWire GF I O where
   ivAt x i := iprop(⌜x = iv i⌝)
@@ -131,13 +132,43 @@ structure RSvc (GF : BundledGFunctors) (I O : Type) extends RWire GF I O where
   encUnk_len : ∀ v, (encUnk v).length < 2 ^ 63
   upd : I → (O → IProp GF) → IProp GF
 
-/-- The far side's base store and the Go values and bytes of its inputs and outputs (see the file
-header). The store's inputs are the wire's `I` (the Go values `iv`, the bytes `encIn`); the base
-store `B` and the pending-writes model read them as the model's `J`, through `mi` (the identity for
-a store whose model is written over its Go inputs: the default). `good` is what every state the
-far side holds satisfies (`sysState_good`; by default nothing): the model need agree with `B` only
-at such states (`PendDec`). -/
-structure RBase (GF : BundledGFunctors) (St J I O : Type) where
+/-- **The far side's base store** (see the file header), over its wire (`toRWire`: which Go values
+describe its inputs and outputs, `ivAt x i`/`ovAt v o`/`ovRcv v o`, persistent and possibly reading
+memory, and their bytes `encIn i`/`encOut o`, functions of the model values). The store's inputs are
+the wire's `I`; the base store `B` and the pending-writes model read them as the model's `J`, through
+`mi` (the identity for a store whose model is written over its wire inputs: the default). The unknown
+output of an input is a fixed Go value `unk i`, its bytes `encUnk (unk i)`. `good` is what every
+state the far side holds satisfies (`sysState_good`; by default nothing): the model need agree with
+`B` only at such states (`PendDec`). A store whose inputs and outputs are fixed Go values is
+`RVals.toR` (the `⌜x = iv i⌝` instance). -/
+structure RBase (GF : BundledGFunctors) (St J I O : Type) extends RWire GF I O where
+  B : EtcdGrove.linkv.PendSpec St J O
+  mi : I → J := by exact fun i => i
+  sysState : St → IProp GF
+  good : St → Prop := fun _ => True
+  sysState_good : ∀ st, sysState st ⊢ iprop(⌜good st⌝) := by
+    intro _; exact Iris.BI.pure_intro trivial
+  Eop : CoPset
+  unk : I → GoInterface
+  encUnk : GoInterface → List w8
+  encUnk_len : ∀ v, (encUnk v).length < 2 ^ 63
+  reads_stay : ∀ j st, B.isWrite j = false → (B.step j st).1 = st
+  /-- The outputs the far side may answer to `j` at `st` (its state then steps to `(B.step j st).1`
+  whatever the answer). By default the step's output: a store whose answer is a function of its
+  state. A store whose answer is relational sets it (etcd's range sorted by a target other than the
+  key, whose ties Go's `sort.Sort` orders in any way, `txn.srvRangeOk`). -/
+  ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2
+  /-- A read has an answer at every state the far side may hold (a read's update is fired again on
+  an abort: `linF_read_lin`). -/
+  ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o := by
+    intro _ _ _ _; exact ⟨_, rfl⟩
+
+/-- **A store whose inputs and outputs are fixed Go values** (the `⌜x = iv i⌝` instance of `RBase`,
+`RVals.toR`): an input `i` is the Go value `iv i`, an output `o` the value `ov o`, an input's unknown
+output `unk i`; the bytes are those of the values (`encOut`, on outputs and unknown outputs alike).
+**A twin**, kept for the pure users' existing proofs: to be retired when those proofs move to
+the owned forms (coordinator-E, #84 7454673676). -/
+structure RVals (GF : BundledGFunctors) (St J I O : Type) where
   B : EtcdGrove.linkv.PendSpec St J O
   mi : I → J := by exact fun i => i
   sysState : St → IProp GF
@@ -154,10 +185,26 @@ structure RBase (GF : BundledGFunctors) (St J I O : Type) where
   encIn_len : ∀ i, (encIn i).length < 2 ^ 63
   encOut_len : ∀ v, (encOut v).length < 2 ^ 63
 
-/-- A value the far side may answer: an output, or an input's unknown output. -/
-def RBase.outOk {GF : BundledGFunctors} {St J I O : Type} (R : RBase GF St J I O) (v : GoInterface) :
+/-- A value a fixed-value store may answer: an output, or an input's unknown output. -/
+def RVals.outOk {GF : BundledGFunctors} {St J I O : Type} (R : RVals GF St J I O) (v : GoInterface) :
     Prop :=
   (∃ o, v = R.ov o) ∨ (∃ i, v = R.unk i)
+
+/-- **The fixed-value store** (the `⌜x = iv i⌝` instance): its wire is `RWire.ofValues`, its unknown
+outputs' bytes those of the values. -/
+abbrev RVals.toR {GF : BundledGFunctors} {St J I O : Type} (R : RVals GF St J I O) :
+    RBase GF St J I O where
+  toRWire := RWire.ofValues R.iv R.ov R.encIn R.encOut R.encIn_len R.encOut_len
+  B := R.B
+  mi := R.mi
+  sysState := R.sysState
+  good := R.good
+  sysState_good := R.sysState_good
+  Eop := R.Eop
+  unk := R.unk
+  encUnk := R.encOut
+  encUnk_len := R.encOut_len
+  reads_stay := R.reads_stay
 
 /-- The bytes `Do`'s second prophecy says (its values: a count `n`, then the bytes, each as a
 `uint64`): the first `n` values after the count, as bytes. -/
@@ -246,12 +293,13 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
 /-- **`lin`'s one-shot form**: it commits and cannot abort (see the file header). -/
 def linF (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(|={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
-    (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2))
+    (∀ o, ⌜R.ansOk (R.mi i) st o⌝ -∗
+      R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ o))
 
 /-- **The linearization point of the base operation `i`** (see the file header): an atomic update. -/
 def lin (i : I) (Φ : O → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (st : St), R.sysState st }> @ ⊤ \ R.Eop, ∅
-    <{ R.sysState (R.B.step (R.mi i) st).1, COMM Φ (R.B.step (R.mi i) st).2 }>)
+    <{ ∀∀ (o : O), ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1, COMM Φ o }>)
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **Opening `lin`**: the far side gets the state `st` and either closes it unchanged, getting `lin`
@@ -259,7 +307,8 @@ back (the abort), or steps it, getting `Φ` of the output (the commit). -/
 theorem lin_acc (i : I) (Φ : O → IProp GF) :
     lin R i Φ ⊢ |={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
       ((R.sysState st ={∅, ⊤ \ R.Eop}=∗ lin R i Φ) ∧
-        (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2)) := by
+        (∀ o, ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗
+          Φ o)) := by
   unfold lin
   iintro H
   ihave H := aupd_aacc $$ H
@@ -283,7 +332,35 @@ theorem lin_linF (i : I) (Φ : O → IProp GF) : lin R i Φ ⊢ linF R i Φ := b
   iexists st
   iframe Hs
   icases H with ⟨-, H⟩
-  iexact H
+  iintro %o %ho Hs
+  iapply H
+  iframe Hs
+  ipureintro; exact ho
+
+/-- **`linF` at a store answering its step's output** (the default `ansOk`): the commit at
+`(R.B.step j st).2`, `linF`'s form before relational answers. **A twin**, kept for the far sides'
+existing proofs of the 9 parts (`lin_linFD`). **To be retired**, together with `RVals`/`PendDecV`,
+once the 9 parts move to the relational form (`linF`, `PendDec`): coordinator-E, issue 84
+comment 7456369126. -/
+def linFD (i : I) (Φ : O → IProp GF) : IProp GF :=
+  iprop(|={⊤ \ R.Eop, ∅}=> ∃ st, R.sysState st ∗
+    (R.sysState (R.B.step (R.mi i) st).1 ={∅, ⊤ \ R.Eop}=∗ Φ (R.B.step (R.mi i) st).2))
+
+omit π ρ [Pos.Countable I] [Pos.Countable O] in
+/-- `lin` gives `linFD` at a store whose step's output is an answer (by default, `rfl`). -/
+theorem lin_linFD (i : I) (Φ : O → IProp GF)
+    (hdet : ∀ j st, R.ansOk j st (R.B.step j st).2 := by intro _ _; rfl) :
+    lin R i Φ ⊢ linFD R i Φ := by
+  unfold linFD
+  iintro H
+  ihave H := lin_linF R i Φ $$ H
+  unfold linF
+  imod H with ⟨%st, Hs, H⟩
+  imodintro
+  iexists st
+  iframe Hs
+  iintro Hs
+  iapply H $$ %_ %(hdet (R.mi i) st) Hs
 
 omit π ρ [Pos.Countable I] [Pos.Countable O] in
 /-- **A read's update, persistently, is an atomic update**: aborting it fires it at the same state
@@ -296,19 +373,23 @@ theorem linF_read_lin {i : I} {Φ : O → IProp GF} (hw : R.B.isWrite (R.mi i) =
   unfold atomic_acc
   unfold linF
   imod H with ⟨%st, Hs, Hc⟩
+  have hk : R.sysState st ⊢ iprop(R.sysState st ∗ ⌜R.good st⌝) :=
+    (BI.and_intro .rfl (R.sysState_good st)).trans BI.persistent_and_sep_mp
+  icases hk $$ Hs with ⟨Hs, %hg⟩
+  obtain ⟨o0, ho0⟩ := R.ansOk_read (R.mi i) st hg hw
   imodintro
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iexists st
   iframe Hs
   isplit
   · iintro Hs
-    imod Hc $$ [Hs] with -
+    imod Hc $$ %o0 %ho0 [Hs] with -
     · rw [R.reads_stay (R.mi i) st hw]
       iexact Hs
     imodintro
     itrivial
-  · iintro Hs
-    iapply Hc $$ Hs
+  · iintro %o ⟨%ho, Hs⟩
+    iapply Hc $$ %o %ho Hs
 
 /-- **The update a slot hands to the far side**: a write's `lin` (committed at most once); a read's `lin`
 persistently, which the far side may fire zero or more times (a read leaves the state unchanged,
@@ -327,21 +408,13 @@ theorem slotUpd_read {i : I} {Φ : O → IProp GF} (h : R.B.isWrite (R.mi i) = f
     slotUpd R i Φ = iprop(□ lin R i Φ) := by
   simp [slotUpd, h]
 
-/-- **A store's service**, the fixed-value wire (§28): an input `i` is the Go value `R.iv i`, an
-output `o` the value `R.ov o`; its answers that are not outputs are its inputs' unknown outputs; its
-update `slotUpd`. -/
+/-- **A store's service** (§28): its wire; its answers that are not outputs are its inputs' unknown
+outputs; its update `slotUpd`. -/
 abbrev RBase.svc : RSvc GF I O where
-  ivAt x i := iprop(⌜x = R.iv i⌝)
-  ovAt v o := iprop(⌜v = R.ov o⌝)
-  ivAt_persistent _ _ := BI.pure_persistent _
-  ovAt_persistent _ _ := BI.pure_persistent _
-  encIn := R.encIn
-  encOut o := R.encOut (R.ov o)
-  encIn_len := R.encIn_len
-  encOut_len o := R.encOut_len (R.ov o)
+  toRWire := R.toRWire
   unkAns i v := v = R.unk i
-  encUnk := R.encOut
-  encUnk_len := R.encOut_len
+  encUnk := R.encUnk
+  encUnk_len := R.encUnk_len
   upd := slotUpd R
 
 /-- The connection `cn` has the slot `γ`, for the input `i` (persistent). -/
@@ -900,10 +973,37 @@ def wireOk (cd : remote.Codec) : IProp GF :=
 instance wireOk_persistent (cd : remote.Codec) : Persistent (wireOk (hG := hG) S cd) := by
   unfold wireOk; infer_instance
 
-/-- `cd`'s functions compute `R`'s encodings and decodings, which inputs are reads, the unknown
-outputs, and which outputs are unknown ones (persistent). A decoder may refuse an encoding; when
-it accepts, it returns the value encoded. -/
+/-- `cd`'s functions compute the store `R`'s encodings and decodings (its service's wire triples,
+`wireOk`), which inputs are reads (`IsRead` of a value describing `i`), an input's unknown output
+(`Unknown`), and which answers are unknown ones (`IsUnknown`: `false` on a value the dialer's
+`DecOut` returns for an output, `true` on an unknown output) (persistent). -/
 def codecOk (cd : remote.Codec) : IProp GF :=
+  iprop(wireOk (RBase.svc (Gg := hG.goose_globalGS) R) cd ∗
+    (∀ (x : GoInterface) (i : I), {{ R.ivAt x i }} (App (Val #cd.IsRead') (Val #x))
+      {{ RET #(!R.B.isWrite (R.mi i)); True }}) ∗
+    (∀ (x : GoInterface) (i : I), {{ R.ivAt x i }} (App (Val #cd.Unknown') (Val #x))
+      {{ RET #(R.unk i); True }}) ∗
+    (∀ (v : GoInterface) (o : O), {{ R.ovRcv v o }} (App (Val #cd.IsUnknown') (Val #v))
+      {{ RET #false; True }}) ∗
+    (∀ i : I, {{ True }} (App (Val #cd.IsUnknown') (Val #(R.unk i))) {{ RET #true; True }}))
+
+instance codecOk_persistent (cd : remote.Codec) : Persistent (codecOk (hG := hG) R cd) := by
+  unfold codecOk; infer_instance
+
+/-- A store's codec is its service's (the wire's triples, §28). -/
+theorem codecOk_wireOk (cd : remote.Codec) :
+    codecOk (hG := hG) R cd ⊢ wireOk (RBase.svc (Gg := hG.goose_globalGS) R) cd := by
+  unfold codecOk
+  iintro ⟨#H, -⟩
+  iexact H
+
+/-- **A fixed-value store's codec** (the `⌜x = iv i⌝` instance's, over its values): `cd`'s functions
+compute `R`'s encodings and decodings, which inputs are reads, the unknown outputs, and which outputs
+are unknown ones (persistent). A decoder may refuse an encoding; when it accepts, it returns the value
+encoded. It gives `codecOk R.toR` (`codecOk_ofValues`).
+**A twin**, kept for the pure users' existing proofs: to be retired when those proofs move to
+the owned forms (coordinator-E, #84 7454673676). -/
+def codecOkV (R : RVals GF St J I O) (cd : remote.Codec) : IProp GF :=
   iprop((∀ i : I, {{ True }} (App (Val #cd.EncIn') (Val #(R.iv i)))
       {{ (b : GoSlice), RET #b; b ↦* R.encIn i }}) ∗
     (∀ (i : I) (b : GoSlice) (dq : DFrac), {{ b ↦*{dq} R.encIn i }} (App (Val #cd.DecIn') (Val #b))
@@ -920,50 +1020,72 @@ def codecOk (cd : remote.Codec) : IProp GF :=
     (∀ o : O, {{ True }} (App (Val #cd.IsUnknown') (Val #(R.ov o))) {{ RET #false; True }}) ∗
     (∀ i : I, {{ True }} (App (Val #cd.IsUnknown') (Val #(R.unk i))) {{ RET #true; True }}))
 
-instance codecOk_persistent (cd : remote.Codec) : Persistent (codecOk (hG := hG) R cd) := by
-  unfold codecOk; infer_instance
+instance codecOkV_persistent (R : RVals GF St J I O) (cd : remote.Codec) :
+    Persistent (codecOkV (hG := hG) R cd) := by
+  unfold codecOkV; infer_instance
 
-/-- A store's codec is its service's (the fixed-value wire's triples, §28). -/
-theorem codecOk_wireOk (cd : remote.Codec) :
-    codecOk (hG := hG) R cd ⊢ wireOk (RBase.svc (Gg := hG.goose_globalGS) R) cd := by
-  unfold codecOk wireOk
-  simp only [RBase.svc]
-  iintro ⟨#H1, #H2, #H3, #H4, -⟩
+omit ρ in
+/-- **The fixed-value instance's codec**: `codecOkV R` is `R.toR`'s `codecOk`. -/
+theorem codecOk_ofValues (R : RVals GF St J I O) (cd : remote.Codec) :
+    codecOkV (hG := hG) R cd ⊢ codecOk R.toR cd := by
+  unfold codecOkV codecOk wireOk
+  simp only [RWire.ofValues]
+  iintro ⟨#H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8⟩
+  isplitr
+  · isplitr
+    · iintro %x %i !> %Φ %Hx HΦ
+      subst Hx
+      wp_apply H1 $$ %i [] as %b Hb
+      iapply HΦ $$ Hb
+    isplitr
+    · iintro %i %b %dq !> %Φ Hb HΦ
+      wp_apply H2 $$ %i %b %dq [Hb] as %x %ok %Hx
+      · iexact Hb
+      iapply HΦ
+      iintro %h
+      ipureintro; exact Hx h
+    isplitr
+    · iintro %v %o !> %Φ %Hv HΦ
+      subst Hv
+      wp_apply H3 $$ %(R.ov o) %(Or.inl ⟨o, rfl⟩) [] as %b Hb
+      iapply HΦ $$ Hb
+    isplitr
+    · iintro %o %b %dq !> %Φ Hb HΦ
+      wp_apply H4 $$ %(R.ov o) %b %dq %(Or.inl ⟨o, rfl⟩) [Hb] as %x %ok %Hx
+      · iexact Hb
+      iapply HΦ
+      iintro %h
+      ipureintro; exact Hx h
+    isplitr
+    · iintro %i %v %Hv !> %Φ - HΦ
+      subst Hv
+      wp_apply H3 $$ %(R.unk i) %(Or.inr ⟨i, rfl⟩) [] as %b Hb
+      iapply HΦ $$ Hb
+    · iintro %i %v %b %dq %Hv !> %Φ Hb HΦ
+      subst Hv
+      wp_apply H4 $$ %(R.unk i) %b %dq %(Or.inr ⟨i, rfl⟩) [Hb] as %x %ok %Hx
+      · iexact Hb
+      iapply HΦ
+      ipureintro; exact Hx
   isplitr
   · iintro %x %i !> %Φ %Hx HΦ
     subst Hx
-    wp_apply H1 $$ %i [] as %b Hb
-    iapply HΦ $$ Hb
-  isplitr
-  · iintro %i %b %dq !> %Φ Hb HΦ
-    wp_apply H2 $$ %i %b %dq [Hb] as %x %ok %Hx
-    · iexact Hb
+    wp_apply H5 $$ %i []
     iapply HΦ
-    iintro %h
-    ipureintro; exact Hx h
+    ipureintro; trivial
+  isplitr
+  · iintro %x %i !> %Φ %Hx HΦ
+    subst Hx
+    wp_apply H6 $$ %i []
+    iapply HΦ
+    ipureintro; trivial
   isplitr
   · iintro %v %o !> %Φ %Hv HΦ
     subst Hv
-    wp_apply H3 $$ %(R.ov o) %(Or.inl ⟨o, rfl⟩) [] as %b Hb
-    iapply HΦ $$ Hb
-  isplitr
-  · iintro %o %b %dq !> %Φ Hb HΦ
-    wp_apply H4 $$ %(R.ov o) %b %dq %(Or.inl ⟨o, rfl⟩) [Hb] as %x %ok %Hx
-    · iexact Hb
+    wp_apply H7 $$ %o []
     iapply HΦ
-    iintro %h
-    ipureintro; exact Hx h
-  isplitr
-  · iintro %i %v %Hv !> %Φ - HΦ
-    subst Hv
-    wp_apply H3 $$ %(R.unk i) %(Or.inr ⟨i, rfl⟩) [] as %b Hb
-    iapply HΦ $$ Hb
-  · iintro %i %v %b %dq %Hv !> %Φ Hb HΦ
-    subst Hv
-    wp_apply H4 $$ %(R.unk i) %b %dq %(Or.inr ⟨i, rfl⟩) [Hb] as %x %ok %Hx
-    · iexact Hb
-    iapply HΦ
-    ipureintro; exact Hx
+    ipureintro; trivial
+  · iexact H8
 
 /-- **The far side's operation** `op` over the system `sys` (its resource `tok sys`) for the
 service `S` at `a`: given a value `x` describing the input `i`, the update of `i` and the call's
@@ -980,13 +1102,15 @@ instance svcOp_persistent (a : GoString) (tok : GoInterface → IProp GF) (op : 
   unfold svcOp; infer_instance
 
 /-- **The far side's operation** `op` over the system `sys` (its resource `tok sys`) at `a`: given
-the update of `i` and the call's unit (`budUnit a`), it either committed it and returns the step's
-output with `Φ` of it, or returns `i`'s unknown output (see the file header). -/
+a value `x` describing the input `i`, the update of `i` and the call's unit (`budUnit a`), it either
+committed it and returns a value describing the step's output with `Φ` of it, or returns `i`'s
+unknown output (see the file header). -/
 def opMaybe (a : GoString) (tok : GoInterface → IProp GF) (op : GoFunc) : IProp GF :=
-  iprop(∀ (sys : GoInterface) (i : I) (Φ : O → IProp GF),
-    {{ tok sys ∗ slotUpd (Gg := hG.goose_globalGS) R i Φ ∗ budUnit (Gg := hG.goose_globalGS) a }}
-      (App (App (Val #op) (Val #sys)) (Val #(R.iv i)))
-    {{ (v : GoInterface), RET #v; tok sys ∗ ((∃ o, ⌜v = R.ov o⌝ ∗ Φ o) ∨ ⌜v = R.unk i⌝) }})
+  iprop(∀ (sys x : GoInterface) (i : I) (Φ : O → IProp GF),
+    {{ tok sys ∗ R.ivAt x i ∗ slotUpd (Gg := hG.goose_globalGS) R i Φ ∗
+        budUnit (Gg := hG.goose_globalGS) a }}
+      (App (App (Val #op) (Val #sys)) (Val #x))
+    {{ (v : GoInterface), RET #v; tok sys ∗ ((∃ o, R.ovAt v o ∗ Φ o) ∨ ⌜v = R.unk i⌝) }})
 
 instance opMaybe_persistent (a : GoString) (tok : GoInterface → IProp GF) (op : GoFunc) :
     Persistent (opMaybe (hG := hG) R a tok op) := by
@@ -996,7 +1120,29 @@ instance opMaybe_persistent (a : GoString) (tok : GoInterface → IProp GF) (op 
 theorem opMaybe_svcOp (a : GoString) (tok : GoInterface → IProp GF) (op : GoFunc) :
     opMaybe (hG := hG) R a tok op ⊢ svcOp (RBase.svc (Gg := hG.goose_globalGS) R) a tok op := by
   unfold opMaybe svcOp
-  simp only [RBase.svc]
+  iintro #H
+  iexact H
+
+/-- **A fixed-value store's operation** (over its values; gives `opMaybe R.toR`,
+`opMaybe_ofValues`).
+**A twin**, kept for the pure users' existing proofs: to be retired when those proofs move to
+the owned forms (coordinator-E, #84 7454673676). -/
+def opMaybeV (R : RVals GF St J I O) (a : GoString) (tok : GoInterface → IProp GF) (op : GoFunc) :
+    IProp GF :=
+  iprop(∀ (sys : GoInterface) (i : I) (Φ : O → IProp GF),
+    {{ tok sys ∗ slotUpd (Gg := hG.goose_globalGS) R.toR i Φ ∗ budUnit (Gg := hG.goose_globalGS) a }}
+      (App (App (Val #op) (Val #sys)) (Val #(R.iv i)))
+    {{ (v : GoInterface), RET #v; tok sys ∗ ((∃ o, ⌜v = R.ov o⌝ ∗ Φ o) ∨ ⌜v = R.unk i⌝) }})
+
+instance opMaybeV_persistent (R : RVals GF St J I O) (a : GoString) (tok : GoInterface → IProp GF)
+    (op : GoFunc) : Persistent (opMaybeV (hG := hG) R a tok op) := by
+  unfold opMaybeV; infer_instance
+
+/-- **The fixed-value instance's operation**: `opMaybeV R` is `R.toR`'s `opMaybe`. -/
+theorem opMaybe_ofValues (R : RVals GF St J I O) (a : GoString) (tok : GoInterface → IProp GF)
+    (op : GoFunc) : opMaybeV (hG := hG) R a tok op ⊢ opMaybe R.toR a tok op := by
+  unfold opMaybeV opMaybe
+  simp only [RVals.toR, RWire.ofValues]
   iintro #H %sys %x %i %Φ
   iintro !> %Φr ⟨Htok, %Hx, Hu, Hb⟩ HΦr
   subst Hx

@@ -116,12 +116,14 @@ theorem Orch.wp_proof
     omega
   have c4 : sint.nat (W64 1 + x) * readTries ≤ 24 := by simp only [readTries]; word
   try wp_auto
-  wp_apply wp_Check (kvR γ) kvS γp m addrs _ cd g (W64 1 + x) d pendN_rabia lintestN_rabia
-    (kvS_pendDec γ) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb c1 c2 c3 24 c4
+  ihave #Hm' := EtcdGrove.lintest.isModel_const kvS m $$ Hm
+  wp_apply wp_Check (kvR γ) (EtcdGrove.lintest.LinFam.const kvS) (kvR.vals γ).dec γp m addrs _ cd g
+    (W64 1 + x) d pendN_rabia lintestN_rabia
+    (PendDecV.toF (kvS_pendDec γ)) (kvR_encOut_inj γ) (fun st => kvR_timeless γ st) hrb c1 c2 c3 24 c4
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    simp only [kvR]
+    simp only [kvR, kvR.vals]
     iexact Hg
   iapply HΦ
   itrivial

@@ -444,6 +444,48 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-06 — remote's store and perclient over owned values: `RBase` extends `RWire`, `PendDec` over lintest's `LinFam`, perclient's `Run`/`History` over a family (#84 kv scw, approved by coordinator-E 7454673676)
+
+- **Spec.** `Net/Spec/.../examples/lib/remote/`: `Run.spec`, `Check.spec`, `Do.spec` (`Do.spec_svc` unchanged);
+  `Spec/.../examples/lib/lintest/perclient/`: `Run.spec`, `History.spec`, the internal `runClient.spec`. The vocabulary in
+  `Net/Proof/.../lib/remote/{Defs,Pend}.lean` (`RBase`, `RBase.svc`, `codecOk`, `opMaybe`, `PendDec`, `pendLib`, `pendBody`,
+  `pendCtx`, `linAU`, `pend_commit_core`, `pend_choice`) and `Proof/.../lintest/perclient/Defs.lean` (`decApplySpecId`). No
+  SpecPlan counterpart.
+- **Defect.** `RBase` fixed every input and output to one Go value (`iv i`, `ov o`, `ivAt x i := ⌜x = iv i⌝`), and `PendDec`
+  checked porcupine's one model on those values. kvremote's inputs and outputs are txnwork's `Input`/`Output`, which hold
+  slices: a model value is described by a Go value through memory, and porcupine can read it only through a table of
+  decodings chosen after the run (lintest's D1, the entry below). Neither can be stated over fixed values.
+- **Evidence.** kvremote's store (`examples/etcd/dist/kvremote`) over txnwork's `Input`/`Output`; the ledger entry
+  2026-11-25 ("`remote.PendDec` ... cannot describe txnlin's model"); the texts and the draft
+  (`/shared/tmp/zeldovich-coordinator/kvscw/remote-redesign.md`, `tw2-status.md` "## tw10").
+- **Change (before → after).** As approved (`remote-redesign.md`, "Exact texts"):
+  - `RBase GF St J I O` extends `RWire GF I O` (owned, persistent `ivAt`/`ovAt`/`ovRcv`, bytes `encIn i`/`encOut o` of the
+    model values); `unk i` stays a fixed Go value, with its bytes `encUnk`. `RBase.svc` takes its wire.
+  - The fixed-value store is `RVals` (the old `RBase`, field for field) with `abbrev RVals.toR`, whose wire is
+    `RWire.ofValues`; a pure user's `X` becomes `X.vals : RVals` and `abbrev X := (X.vals …).toR`, so every name the
+    `TopLevelRobustness` files use is kept.
+  - `codecOk R cd`: `wireOk (RBase.svc R) cd` and `IsRead`/`Unknown` over `R.ivAt x i`, `IsUnknown` false over `R.ovRcv v o`,
+    true on `unk i`. `opMaybe` is `svcOp (RBase.svc R)`'s text (given `R.ivAt x i`, returns `R.ovAt v o` or `unk i`).
+  - `PendDec R F dec` over lintest's family `F : LinFam GF (PSet St J)` and a decoding `dec : I → Ans O → F.D`: `ok`/`errW`/
+    `errR` over `F.M.step s (dec i …)`, and two owned laws `dOk_ok : R.ivAt x i ∗ R.ovRcv v o ⊢ F.dOk x v (dec i (.ok o))`,
+    `dOk_err : R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)` (for `ioOk_ok`/`ioOk_err`). `pendLib`/`pendBody`/`pendCtx`/`linAU`
+    over `F` (history `List F.D`); `linAU`'s continuation takes the decoding committed.
+  - The twins `RVals`, `codecOkV`, `opMaybeV`, `PendDecV` (the old texts over `RVals`) with the bridges `codecOk_ofValues`,
+    `opMaybe_ofValues`, `PendDecV.toF : PendDecV R S → PendDec R.toR (LinFam.const S) R.dec`; `pend_alloc`/`readNoop` keep
+    their `ModelSpec` signature (the family forms `pend_allocF`/`readNoopF`); `Coe (ModelSpec GF σ) (LinFam GF σ)`. The twins
+    are definitions and bridges, not second specs, kept for the pure users' existing proofs and to be retired when those
+    proofs move to the owned forms (coordinator-E's condition).
+  - remote `Run`/`Check`: `(S : ModelSpec)` → `(F : LinFam) (dec)`; `PendDec R S` → `PendDec R F dec`; `hinj` over
+    `R.encOut o`; pre `isModel S m` → `□ ∀ L, isModel (F.S L) m`, `genSpec gen (∃ i, ⌜x = R.iv i⌝)` → `(∃ i, R.ivAt x i)`,
+    `pendCtx R F γ ∗ pendLib F γ F.M.init`. Post unchanged. `Do`: takes `x` with `R.ivAt x i`; answers `R.ovRcv v o`.
+  - perclient: `decApplySpecId F` (lintest's `decApplySpec` with the client index; `applySpecId_const` from `applySpecId S`);
+    `Run`: `(F : LinFam)`, `□ ∀ L, isModel (F.S L) m`, `decApplySpecId F …`, `libState F.M.init`; `History`: the same pre, the
+    post `∃ L : F.T, … opsIoOk (F.S L) hs ∗ … Linearizable (F.S L).M (histOf hs) …`; `runClient` as lintest's under D1.
+  - Every pure user takes `LinFam.const S`, `X.vals.dec`, `PendDecV.toF`, `isModel_const`, `applySpecId_const`; no
+    `TopLevelRobustness` text (Spec or Proof) and no trusted text changes.
+- **Decision.** Approved by coordinator-E (#84 7454673676), with the twins and the `Coe`, the twins marked for retirement.
+  Branch `kvscw-tw/2026-12-05`.
+
 ## 2026-12-06 — lintest D1 as built: the run logs decodings (`LinFam`, `decApplySpec`), not operations against a table that holds them (departs from post-d1's text; #84 kv scw, approved as built by coordinator-E 7454070616)
 
 - **Spec.** `Spec/.../examples/lib/lintest/`: `Run.spec`, `RunLin.spec`, `RunLin2.spec`, `RunLin2.specChk`, and the
@@ -22116,3 +22158,37 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06: txnwork's `Gen.spec` and `Keys.spec` hold only once the package is initialized (kvscw-tw12, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/Gen.lean`, `Keys.lean` (no SpecPlan counterpart).
+- **Defect.** `Gen.spec` was `⊢ lintest.genSpec (functions Gen []) genInOk` and `Keys.spec`'s precondition `True`, but
+  `Gen` calls `genFrom` and `Keys` calls `workloadKeys`, whose specs (approved with the kv scw specs, like every txnwork
+  helper's) take `isPkgInit` of txnwork; neither proof can produce it from nothing. `Keys.spec` also named the old key
+  list `wks` (three keys), gone with the old model.
+- **Change (before → after).** `Gen.spec`: `⊢ lintest.genSpec …` → `isPkgInit txnwork ⊢ lintest.genSpec …` (the
+  callers, `Check`/`Orch`, hold it: their own specs take txnwork's initialized package through their package's).
+  `Keys.spec`: pre `True` → `isPkgInit txnwork`; post `out ↦* wks ∗ …` → `out ↦* wksL ∗ …`.
+- **Decision.** Taken by the helper as the minimal fix (the premise every sibling spec has); for the lead to confirm.
+
+## 2026-12-06: remote's `lin` commits a deterministic answer; etcd's range answer is relational (kvscw-tw13/14, #84)
+
+- **Spec.** The shared remote library, `Net/Proof/.../examples/lib/remote/Defs.lean` (`RBase`, `linF`, `lin`, `lin_acc`)
+  and `Pend.lean` (`PendDec.ok`, `PendDec.pendOk_ok`, `pend_commit_core`); no SpecPlan counterpart. No `Spec/`,
+  `TopLevelRobustness`, trusted or `models/` text changes.
+- **Defect.** `lin` committed `(R.B.step (R.mi i) st).2` and `PendDec.ok` stepped the model at that answer, but etcd's
+  reply to a range sorted by a target other than the key, with ties, is relational (Go's `sort.Sort` is unstable;
+  `txn.srvRangeOk`), and txnwork's `Gen` generates such ranges (top level and nested in Txns). No deterministic `B` on
+  `GSt` matches the far side, so kvremote's store could not be an `RBase` over `txnFam` (txnwork's own `TStep.ok` already
+  takes any `o` with `outEqualL …`).
+- **Evidence.** kvscw-tw12's blocker (tw2-status "## tw12"); design `relans.md` (tw13); `isObs`/`obsOk` cannot express it
+  (an observation does not step the state and has no err rule; remote requires `noObs`).
+- **Change (before → after).** `RBase` gains `ansOk : J → St → O → Prop := fun j st o => o = (B.step j st).2` and
+  `ansOk_read : ∀ j st, good st → B.isWrite j = false → ∃ o, ansOk j st o` (default `⟨_, rfl⟩`). `linF`/`lin` commit
+  any `o` with `⌜R.ansOk (R.mi i) st o⌝`, the state stepping to `(R.B.step (R.mi i) st).1` (before: `Φ (R.B.step …).2`).
+  `PendDec.ok`, `pendOk_ok`, `pend_commit_core` take `(o) (ha : R.ansOk (R.mi i) st o)` and give `dec i (.ok o)`.
+  Meaning unchanged at the default `ansOk` (every store before kvremote). Twin `linFD`/`lin_linFD` (the old commit form,
+  `hdet` autoParam `rfl`) for the 9 parts' far sides, to be retired with `RVals`/`PendDecV` once they move to the
+  relational form. kvremote sets `B := TS`, `ansOk x st o := outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true`,
+  with `ansOk_read` proved (the `take n` witness), not assumed.
+- **Decision.** Approved by coordinator-E (#84 7456369126: Option 1 with the `linFD` twin; kvremote's `ansOk_read` proved).

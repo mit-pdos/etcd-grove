@@ -403,10 +403,10 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
     (wp_NewProph : github_com.goose_lang.primitive.NewProph.spec (GF := GF) (hG := hG))
     (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG)) :
     Do.spec (GF := GF) (hG := hG) (St := St) (I := I) (O := O) := by
-  intro J R a i Φo Ψ cd d
+  intro J R a x i Φo Ψ cd d
   have H := Do.wp_proof_svc (GF := GF) (hG := hG) (I := I) (O := O) wp_attempt wp_hang wp_NewProph
     wp_ResolveU64
-  iintro %Φ ⟨#Hinit, #Hm, #Ha, #Hcd, Hbu, Hrd, Hch⟩ HΦ
+  iintro %Φ ⟨#Hinit, #Hm, #Ha, #Hcd, #Hx, Hbu, Hrd, Hch⟩ HΦ
   ihave #Hdc := codecOk_doCodecOk R cd $$ Hcd
   ihave #Hrd' : iprop(□ (⌜R.B.isWrite (R.mi i) = false⌝ -∗ slotUpd (Gg := hG.goose_globalGS) R i
       (fun _ => iprop(True)))) $$ [Hrd]
@@ -420,11 +420,11 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
       iexact Hrd
     · imodintro
       iintro %h; cases h
-  wp_apply (H (RBase.doSvc (Gg := hG.goose_globalGS) R) a (R.iv i) i Φo Ψ (fun _ => iprop(True)) cd d)
+  wp_apply (H (RBase.doSvc (Gg := hG.goose_globalGS) R) a x i Φo Ψ (fun _ => iprop(True)) cd d)
     $$ [Hbu Hch] as %v Hv
   · iframe Hm Ha Hdc Hbu
     isplitr
-    · ipureintro; rfl
+    · iexact Hx
     isplitr
     · cases hw : R.B.isWrite (R.mi i)
       · simp only [RBase.doSvc, hw, Bool.false_eq_true, ↓reduceIte]
@@ -451,11 +451,11 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
       iintro %o ⟨%he, -⟩ HΦb Hlc
       iapply Hf $$ %o %he HΦb Hlc
   iapply HΦ
-  icases Hv with (⟨%o, %he, -, HΦo⟩ | ⟨HΨ, (%he | ⟨%o, -, %hu, -⟩)⟩)
+  icases Hv with (⟨%o, #he, -, HΦo⟩ | ⟨HΨ, (%he | ⟨%o, -, %hu, -⟩)⟩)
   · ileft
     iexists o
     iframe HΦo
-    ipureintro; exact he
+    iexact he
   · iright
     iframe HΨ
     ipureintro; exact he
