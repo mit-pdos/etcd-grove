@@ -214,11 +214,14 @@ instance DbCfg.countable : Pos.Countable DbCfg :=
       subst h1 h2 h3 h4; rfl)
 
 /-- **A generation's names**: its cell (`ghostVar` halves: `srvLive`, and the server's thread, then
-`s.mu`), the token of its crashed side (the crash update's), and the server directory's inode. -/
+`s.mu`), the token of its crashed side (the crash update's), the server directory's inode, and its **key
+token** (`key`: a `ghostVar` of `Bool`, whole at the boot, then half in `keyInv` and half across `s.mu`'s
+readers, `SrvDefs.lean`: who may take the directory's whole call key). -/
 structure SrvNames where
   cell : GName
   dead : GName
   dir : Fs.Ino
+  key : GName
 deriving DecidableEq
 
 section cell
@@ -332,17 +335,26 @@ def srvInv (g : Nat) (sn : SrvNames) : IProp GF :=
 /-- Generation `g`'s server invariant (persistent). -/
 def srvCtx (g : Nat) (sn : SrvNames) : IProp GF := inv srvN (srvInv (GF := GF) g sn)
 
+/-- **The claim on a directory at `snap`**: if the name `snap` holds a directory `J` (in the claim `hs`'s
+current entries), the whole claim on `J`'s names (what `os.Remove.specDirS` takes to remove it). -/
+def snapDirClaim (hs : Fs.NamesH) : IProp GF :=
+  iprop((∃ (J : Fs.Ino) (hJ : Fs.NamesH), ⌜hs.cur !! snapName = some (.dir J)⌝ ∗
+      Fs.osNames J (.except []) (DFrac.own 1) hJ) ∨
+    ⌜∀ J, hs.cur !! snapName ≠ some (.dir J)⌝)
+
 /-- **The server's start, its thread's part** (`Server`'s pre): its half of the cell at the boot,
-the directory `dir` (inode `sn.dir`: its path, a share of its call permission, OsFs's invariants),
-the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), and the whole claims on
-`snap` and `db.tmp` (for `s.snapMu` and defragmentation). -/
+the directory `dir` (inode `sn.dir`: its path, the **whole** call permission of its key, OsFs's
+invariants), the other half of the claim on `db` (`Open.spec`'s `osCrOwn (some ½)`), the whole claims on
+`snap` (with `J`'s, if it holds a directory `J`) and `db.tmp` (for `s.snapMu` and defragmentation), and the
+generation's whole key token (`sn.key` at `false`: `Server` puts half and the call permission in `keyInv`,
+`SrvDefs.lean`, and half in `s.mu`). -/
 def srvBoot (sn : SrvNames) (dir : GoString) : IProp GF :=
-  iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac) (qc : Qp)
+  iprop(∃ (evs : List Ev) (h : Fs.NamesH) (R : Fs.Roots) (dq : DFrac)
       (hs ht : Fs.NamesH),
     srvCell sn (1 : Qp).half (.boot evs h) ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) qc ∗ dbClaim sn.dir h ∗
-    Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗
-    Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht)
+    Fs.osPathS R dir dq sn.dir ∗ Fs.osCallPerm (Fs.callKey R dir) 1 ∗ dbClaim sn.dir h ∗
+    Fs.osNames sn.dir (.only [snapName]) (DFrac.own 1) hs ∗ snapDirClaim hs ∗
+    Fs.osNames sn.dir (.only [tmpName]) (DFrac.own 1) ht ∗ ghostVar sn.key (1 : Qp) false)
 
 instance srvCtx_persistent g sn : Persistent (srvCtx (GF := GF) g sn) := by
   unfold srvCtx; infer_instance
