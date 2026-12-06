@@ -336,7 +336,7 @@ theorem memberBuilt_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuilt at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
@@ -344,7 +344,7 @@ theorem memberBuilt_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
   isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuilt
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     isplitr
     · ipureintro; exact HE
     isplitl [Hstk]
@@ -418,7 +418,7 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
         [∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ := by
   iintro H
   iunfold etcdstart.memberBuiltL at H
-  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
+  icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
     Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
@@ -426,7 +426,7 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
   icases srvReadyCh_recv s $$ Hrch with ⟨Hrch, #Hrr⟩
   isplitl [Hstk Hwb Hsb Hserve Hsv Hoff Hmr Hrch Hrc Htokp Hlr Hkeep]
   · iunfold etcdstart.memberBuiltL
-    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ
+    iexists γA, ci, TM, E, γrn, b, cfg, γk, τ, γa
     isplitr
     · ipureintro; exact HE
     isplitl [Hstk]
