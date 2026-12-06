@@ -116,7 +116,108 @@ theorem sizeOf_txn_lt (ms : List OpRespM) (i : Nat) (rev : w64) (ok : Bool) (rs 
   simp only [OpRespM.txn.sizeOf_spec] at h1
   omega
 
+theorem resOneL_put (x : InM) (idx : Int) (op : TOp) (mr : OpRespM) (h : op.Kind' = W64 1) :
+    resOneL x idx op mr = [zRes (W64 1)] := by
+  cases mr <;> simp only [resOneL, if_pos h]
+
+theorem resOneL_del (x : InM) (idx : Int) (op : TOp) (rev n : w64) (prevs : List EtcdKv)
+    (h : op.Kind' = W64 2) : resOneL x idx op (.delete rev n prevs) = [{ zRes (W64 2) with n := n }] := by
+  have a : (W64 2 : w64) ≠ W64 1 := by decide
+  simp only [resOneL, h, a, ↓reduceIte]
+
+theorem resOneL_range (x : InM) (idx : Int) (op : TOp) (rev : w64) (kvs : List EtcdKv) (more : Bool)
+    (count : w64) (h : op.Kind' = W64 0) : resOneL x idx op (.range rev kvs more count) =
+      [{ zRes (W64 0) with kvs := kvs.map kvOfE, count := count, more := more }] := by
+  have a : (W64 0 : w64) ≠ W64 1 := by decide
+  have b : (W64 0 : w64) ≠ W64 2 := by decide
+  simp only [resOneL, h, a, b, ↓reduceIte]
+
+theorem resOneL_txn (x : InM) (idx : Int) (op : TOp) (rev : w64) (ok : Bool) (rs : List OpRespM)
+    (h1 : op.Kind' ≠ W64 1) (h2 : op.Kind' ≠ W64 2) (h0 : op.Kind' ≠ W64 0) :
+    resOneL x idx op (.txn rev ok rs) = { zRes (W64 3) with ok := ok } ::
+      txnResL x (nodeTxL x idx (sint.Z op.Sub')) ok rs := by
+  simp only [resOneL, if_neg h1, if_neg h2, if_neg h0, txnResL]
+
+theorem respOk_del (x : InM) (idx : Int) (op : TOp) (mr : OpRespM) (h : op.Kind' = W64 2)
+    (hr : RespOk x idx op mr) : ∃ rev n prevs, mr = .delete rev n prevs := by
+  cases mr with
+  | delete a b c => exact ⟨a, b, c, rfl⟩
+  | range => simp only [RespOk, h] at hr; exact absurd hr (by decide)
+  | put => simp only [RespOk, h] at hr; exact absurd hr (by decide)
+  | txn _ _ _ => simp only [RespOk, h] at hr; rcases hr with hr | ⟨-, hr, -⟩
+                 · exact absurd hr (by decide)
+                 · exact absurd rfl hr
+
+theorem respOk_range (x : InM) (idx : Int) (op : TOp) (mr : OpRespM) (h : op.Kind' = W64 0)
+    (hr : RespOk x idx op mr) : ∃ rev kvs more count, mr = .range rev kvs more count := by
+  cases mr with
+  | range a b c d => exact ⟨a, b, c, d, rfl⟩
+  | delete => simp only [RespOk, h] at hr; exact absurd hr (by decide)
+  | put => simp only [RespOk, h] at hr; exact absurd hr (by decide)
+  | txn _ _ _ => simp only [RespOk, h] at hr; rcases hr with hr | ⟨hr, -, -⟩
+                 · exact absurd hr (by decide)
+                 · exact absurd rfl hr
+
+theorem respOk_txn (x : InM) (idx : Int) (op : TOp) (mr : OpRespM)
+    (h1 : op.Kind' ≠ W64 1) (h2 : op.Kind' ≠ W64 2) (h0 : op.Kind' ≠ W64 0)
+    (hr : RespOk x idx op mr) : ∃ rev ok rs, mr = .txn rev ok rs ∧
+      RespsOk x (nodeTxL x idx (sint.Z op.Sub')).idx (branchL (nodeTxL x idx (sint.Z op.Sub')) ok) 0 rs := by
+  cases mr with
+  | txn a b c =>
+    simp only [RespOk] at hr
+    rcases hr with hr | ⟨-, -, hr⟩
+    · exact absurd hr h1
+    · exact ⟨a, b, c, rfl, hr⟩
+  | range => simp only [RespOk] at hr; rcases hr with hr | hr
+             · exact absurd hr h0
+             · exact absurd hr h1
+  | delete => simp only [RespOk] at hr; rcases hr with hr | hr
+              · exact absurd hr h2
+              · exact absurd hr h1
+  | put => simp only [RespOk] at hr; exact absurd hr h1
+
 end pure
+
+section lits
+open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+
+/-- A result literal of kind `k` with only `N` set holds `{ zRes k with n }` (its key-values the nil slice). -/
+theorem tresLit_n (k n : w64) :
+    ⊢ tresOwn (GF := GF) { Kind' := k, N' := n, Ok' := false, KVs' := slice.nil, Count' := 0, More' := false }
+      { zRes k with n := n } := by
+  iunfold tresOwn
+  isplit
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · dsimp only [zRes]; iapply ownSlice_nil
+
+theorem tresLit_zero (k : w64) :
+    ⊢ tresOwn (GF := GF) { Kind' := k, N' := 0, Ok' := false, KVs' := slice.nil, Count' := 0, More' := false }
+      (zRes k) := tresLit_n k (W64 0)
+
+theorem tresLit_range (out : GoSlice) (cnt : w64) (mr : Bool) (kvs : List KV) :
+    out ↦*□ kvs ⊢ tresOwn (GF := GF)
+      { Kind' := W64 0, N' := 0, Ok' := false, KVs' := out, Count' := cnt, More' := mr }
+      { zRes (W64 0) with kvs := kvs, count := cnt, more := mr } := by
+  iintro #H
+  iunfold tresOwn
+  isplit
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · iexact H
+
+theorem tresLit_txn (ok : Bool) :
+    ⊢ tresOwn (GF := GF) { Kind' := W64 3, N' := 0, Ok' := ok, KVs' := slice.nil, Count' := 0, More' := false }
+      { zRes (W64 3) with ok := ok } := by
+  iunfold tresOwn
+  isplit
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  · dsimp only [zRes]; iapply ownSlice_nil
+
+end lits
 
 section iprop
 open Iris Iris.BI Iris.ProgramLogic Iris.ProofMode

@@ -93,6 +93,7 @@ WithIgnoreValue:
 WithIgnoreLease:
 ResponseOp__GetResponseRange:
 ResponseOp__GetResponseDeleteRange:
+ResponseOp__GetResponseTxn:
 cmpOf: resultOp Value Version CreateRevision ModRevision v3_Compare
 cmpsFor: cmpOf
 putOpts: WithIgnoreValue WithIgnoreLease
@@ -102,8 +103,8 @@ rangeOpts: WithFromKey WithRange WithSort WithLimit WithKeysOnly
 opOf: putOpts delOpts rangeOpts nodeTx cmpsFor OpPut OpDelete NewOp OpTxn
 opsOf: opOf
 kvsFrom: vrOf
-# not yet proved over the extended model (kvscw-call2, 2026-12-06): txnRes (nodeTx vrOf kvsFrom
-# ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange ResponseOp__GetResponseTxn, itself)
+# proved (kvscw-call5, 2026-12-06): txnRes (its recursion by induction inside the proof)
+txnRes: nodeTx kvsFrom ResponseOp__GetResponseRange ResponseOp__GetResponseDeleteRange ResponseOp__GetResponseTxn
 # each call in a context with the request timeout (notes/client-timeouts-plan.md, D-T2):
 # `context.WithTimeout` of `Background()`'s trust-boundary axiom, a context's `Err` (in
 # `context`'s `Link.lean`)
