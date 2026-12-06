@@ -13,13 +13,13 @@ mask. Assembly only, as `wal.Reopen.specSrv.law_holds` (`WalReopenLawHolds.lean`
   (`walRead_restartHist` of the files' facts), the metadata and directory, `walReadFacts σ` (the premise's).
 
 The area's half call permission, path share and reservation are returned untouched. A defs module: no linked result
-is used; it unseals `wal.restartOkL` (`WalApi`) and `walHistH` (`WalRecsH`).
+is used; it builds `wal.restartOkL` by `wal.restartOkL_intro` (`WalApi` stays sealed) and unseals `walHistH` (`WalRecsH`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashCoreLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
-import all Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
@@ -45,7 +45,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 theorem bootstrap.walHandleStepK.law_holds : bootstrap.walHandleStepK.law (GF := GF) (hG := hG) := by
   intro inj cfg a id cid iw w σ Hs qp E hdir hrf
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
-  unfold walFilesK wal.restartOkL
+  unfold walFilesK
   try dsimp only
   iintro ⟨⟨%d, Hdisk, Hnamed, -, %hf⟩, Hwf, Hpur, #Hsyn, Hlen, #Hao, Hcp, Hpath, Hres⟩
   simp only [↓reduceIte] at hf
@@ -72,7 +72,8 @@ theorem bootstrap.walHandleStepK.law_holds : bootstrap.walHandleStepK.law (GF :=
   isplitr
   · ipureintro; exact ⟨rfl, rfl, hmd⟩
   isplitl [Hws Hlen0 Hpur]
-  · isplitr
+  · iapply wal.restartOkL_intro
+    isplitr
     · ipureintro; rfl
     isplitl [Hws Hlen0]
     · unfold storage.walOpen
