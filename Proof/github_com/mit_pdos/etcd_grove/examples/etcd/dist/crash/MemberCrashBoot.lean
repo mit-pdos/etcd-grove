@@ -551,7 +551,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iExactEq Hclm; rfl
                 iExactEq Hsls'; rfl
               isplitr
-              · iapply bootstrapContractF_of
+              · simp only [MemberDir.bootContract]
+                iapply bootstrapContractF_of
                 iapply Hbp
                 · ipureintro
                   exact ⟨⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩, Hurls, Hcok.2.2.2.2.2.2.2.1,
@@ -568,7 +569,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · simp only [srvMemberDir]
                 iexists γd
                 isplitr
-                · ipureintro; exact ⟨rfl, Hsloc⟩
+                · ipureintro; exact ⟨trivial, Hsloc⟩
                 isplitl [Hwa]
                 · iExactEq Hwa; rfl
                 isplitl [Hva]
