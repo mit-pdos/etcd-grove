@@ -17,7 +17,6 @@ What `cacheGet`'s proof (`Proof/.../dist/client/cacheGet.lean`) needs besides `P
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.PendH
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Reply
 
 @[expose] public section
 

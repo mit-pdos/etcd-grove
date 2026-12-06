@@ -22377,3 +22377,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Also (meaning, no text).** txnlinfaultsN's `clusterUp` (`Proof/.../txnlinfaultsN/Defs.lean`, `startCluster.spec`'s
   post): each client member `sv.γr.kv.st = γk.st` → `kvSame sv.γr.kv γk` (stronger; `allocN`'s `memberGOk` gives it),
   what `kvCli_of_newClient` takes. `rpctypesInit` gains its last conjunct (above): stronger, proved.
+## 2026-12-06: dist client `cacheKey` and `checkCacheLin` over txnwork's extended model (kvscw-cache, #84)
+
+- **Spec.** `cacheKey.spec`, `checkCacheLin.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text). No SpecPlan counterpart.
+- **Defect.** Stated over the old model: `cacheKey`'s key set `wks` (three keys) no longer exists (txnwork's
+  `Keys()` returns `wksL`, its 1024 keys, since the key-space change `1488aea276`); `checkCacheLin`'s model
+  `linkvtxnS` now takes the decoding table `L` (`txnwork/Defs.lean`), and `txnwork.Model.spec` gives its
+  `initSpec`/`stepSpec`/`isEqHash` for every `L`.
+- **Evidence.** The Go (`cacheKey`: `keys[n % len(keys)]` of `txnwork.Keys()`); `Spec/.../txnwork/Keys.lean`,
+  `Model.lean`; perclient's `History.spec` post (`∃ L`, `Linearizable (F.S L).M`).
+- **Change (before → after).** `cacheKey.spec` post `⌜k ∈ wks⌝` → `⌜k ∈ wksL⌝`. `checkCacheLin.spec` binders
+  `(osl) (hs)` → `(osl) (hs) (L : List (OpV × (InM × OutM)))`, premise `Linearizable linkvtxnS.M (histOf hs)` →
+  `Linearizable (linkvtxnS L).M (histOf hs)`, pre `opsIoOk linkvtxnS hs` → `opsIoOk (linkvtxnS L) hs`; post unchanged.
+- **Decision.** The obvious restatement (brief of kvscw-cache). Both proved (VM green).
