@@ -1312,3 +1312,16 @@ and etcdserver passes it.
 State it over the key `x : GName` (OS-M1c's first option). Its users build `srvReqIds` with `srvReqIds_intro` where
 they form `E₀` (M4). That avoids the circular `E₀` without a new input. **Landing:** M0–M1 do not land alone. `specOne`
 beside `spec` would be a twin on `lean`, so the branch lands with M2, when `specOne` becomes `NewServer.spec`.
+
+### M2 decisions (etcd-grove-03, 2026-12-06), on OS-M2b's stop
+- **(a) `srvLeaseRun` takes `ds`:** `leaseTTLRowR srv vs` only in the `fresh` case (by match on `ds`; `True` otherwise).
+  A restarted node comes from `RestartNode` and has no `nodeStartedFresh`; today's restart users (`specR`'s post) never
+  had the row. It is the new triple's own text (a draft, on no statement yet), so this is no statement change.
+- **(b) `wp_proofRG` takes `lease.NewLessor.specAt`** (the caller's `γl`, covering the image's recovered `lease`
+  bucket) in place of `NewLessor.spec`, and carries `γl` to the post. Proof work inside the core only; the callee
+  list changes accordingly in the Link.
+- **`(solo, fresh)` applies `wp_proofGAtA`** (`srvBuiltG`, loop at `rnWalTokL` = `rnWalTokLM false`), not
+  `wp_proofGAtA_keeps`.
+- **The `bootGo` ties:** they stay in `bootContract` through M2, as OS-M2b found. They move into `cfgOk` only with the
+  later `bootstrap` one-spec fold.
+- **`startKV`:** the small lemma for `A' = []` (`restartKV kv [] = bootKVOf false` under `kvMember`'s facts).
