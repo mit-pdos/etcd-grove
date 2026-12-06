@@ -136,8 +136,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   `raft.nodeStartAt … (.boot ctxs)`, M1), `Hsloc`/`Hsdir` (snap's sealed `snap.dirFresh`, M1) and `Hrauth`;
 - `solo, stopped w`: `specR`'s image with its premises `restartNames`, `¬ clusterNoSnap`;
 - `solo, crashed w`: `specC`'s image with its premises `restartNames`, `¬ clusterNoSnap`, `M = ∅`, G7;
-- `gen …, fresh ctxs`: `crashAware_dist.law`'s fresh `Pre` (`wal.bootResK` less its tie) with the rows of
-  `specArmF_distK` it leaves outside (`Hnboot`'s `nodeBoot`, `Hsloc`, `Hrauth`);
+- `gen …, fresh ctxs`: `crashAware_dist.law`'s fresh `Pre` (a first start's leftovers, `wal.bootResLeftK` less its
+  tie: B4 S3's widening, aligned at M3, 2026-12-06; until then the fresh areas, `wal.bootResK`'s rows) with the rows
+  of `specArmF_distK` it leaves outside (`Hnboot`'s `nodeBoot`, `Hsloc`, `Hrauth`);
 - `gen …, crashed w`: the law's crash `Pre` with `specArmC_distK`'s premises `restartNames`, `¬ clusterNoSnap`;
 - `gen …, stopped w`: `False` (no run keeps a stopped image: a graceful stop's image restarts `solo`). -/
 def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (ds : DirState) :
@@ -156,7 +157,9 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
   | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
       iprop(∃ γd : GName, ⌜kr = srvKeyF ρ ∧ γ.snapLoc id = some γd⌝ ∗
-        walAreaFreshK (srvWalDirOf dd) ∗ dataAreaFresh dd ∗ (∃ x, nodeVacantA γ.cl id x) ∗
+        ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
+         (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
+         (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
           kr γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
