@@ -36,7 +36,8 @@ refused at `σ` (`putRefusedAt`; kvscw, #84, 2026-12-06), and the KV has
 reached the reply's revision (`kvRevLb`, persistent: what a later `Compact` takes; the client's
 `kv.Compact`, 2026-11-01); or a client error
 (`kvErr`) and no reply, with (kvscw, #84, 2026-12-06), for a client that sends a write once
-(`dup = false`), the error's description, and at key-not-found's (`err == rpctypes.ErrKeyNotFound`:
+(`dup = false`), the error's description, never a transaction's refusal's (`ErrDuplicateKey`,
+`ErrTooManyOps`: etcd's handlers answer them only to a `Txn`; kvscw, 2026-12-06), and at key-not-found's (`err == rpctypes.ErrKeyNotFound`:
 `refusalOut_keyNotFound`; etcd's apply refusing a flagged put, `IgnoreValue`/`IgnoreLease`, of a missing
 key) the update fired at a state where the put is refused (`putRefusedAt`): a linearization of the
 refusal, the store unchanged (`kvOpStep` leaves it). The request fits a gRPC message (`opSizeOk`; 2026-10-30, `grpcInvokerOk`).
@@ -64,6 +65,7 @@ abbrev kv.Put.spec : Prop :=
         kvRevLb γ m.hdr.revision) ∨
       (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err ∗
         (⌜dup = false⌝ -∗ ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+          ⌜d ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ d ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
           (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
             ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt (putWireOf (opPutModel key val opts)) σ⌝)))) }}
 

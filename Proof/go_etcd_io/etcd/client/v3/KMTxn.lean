@@ -134,7 +134,7 @@ transaction. -/
 theorem srvRunTxn_km (σ : KVState) (t : TxnModel) (hp : TxnModel.plain t) (hok : kvLogOk σ) :
     txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf t) =
       txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t := by
-  rw [kvLogOk_kvs σ hok, ← (kvLogOk_log hok).2.2.2, srvRunTxn_wire _ _ _ hp]
+  rw [kvLogOk_kvs σ hok, ← (kvLogOk_log hok).2.2.2, srvRunTxn_wire _ _ _]
 
 /-! ## The reply at the adapter's model -/
 
@@ -337,7 +337,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hp, txnModelIn_wire _ hx⟩
+      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
       isplitl []; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -380,7 +380,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
     · iframe
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hp, txnModelIn_wire _ hx⟩
+      · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
       isplitl [Hau]; rotate_left
       · ipureintro; exact txnSizeOk_wireOf hsz
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
@@ -471,7 +471,7 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
     iframe
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, txnModelIn_wire _ hx⟩
+    · ipureintro; exact txnCommitPre_of_plain _ hp (txnModelIn_wire _ hx)
     ipureintro; exact txnSizeOk_wireOf hsz
   inext
   iintro %resp %err ⟨Hlt, Hout⟩
