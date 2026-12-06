@@ -22171,6 +22171,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `isServerReqM E.authOn`/`isServerReadM E.authOn` in place of `isServerReq`/`isServerRead`, no new premise (the
   context's token is whatever `libCtxOk`'s metadata holds; the on-mode proposal is `reqPropOkOn`'s compaction form,
   which reads no principal). With it `compactorRun` loses `E.authOn = false` and its wand takes the mode views.
+- **One-spec M2's `MemberDir.cfgOk` gains `cfg.AutoCompactionRetention' ≠ 0 → cmp = true`** (the `lean` merge of
+  2026-12-06; not trusted: `NewServer.specCase` is proved and named by no axiom): `v3compactor.bootCfg` no longer ties a
+  compactor to compaction mode, and the one triple's `(solo, stopped w)` case reads the compactor off from it (the
+  restart core `NewServer.specRAt`, proved with the compactor off, at `srvModeOk`'s `cmp = false`). The conjunct is
+  what `bootCfg` said on `lean`, so the triple claims what it claimed; it has no caller outside its Link yet. Goes with
+  B′ (the field drop), or when the restart core admits a compactor.
+- **`kvRegsVW`'s `Compact` registration unconditional** (FIT (A) step 2's, the `lean` merge; proved specs only): as
+  `kvRegsV`'s since B's addendum, so that `kvRegsVW_none` holds.
 
 ## 2026-12-06: `authlease.run.spec` -- the start state's `changesOnce` (the `cmp` removal's Stage B, Stage D)
 

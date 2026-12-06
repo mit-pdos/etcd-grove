@@ -2823,7 +2823,8 @@ instance isKv_persistent (api : Loc) (γ : KVNames) (dup : Bool) :
   unfold isKv; infer_instance
 
 /-- **`kvRegsV` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put` and `Txn` at
-their view specs within `wl` (`etcdPutSpecVW`, `etcdTxnSpecVW`). At `none`, `kvRegsV` (`kvRegsVW_none`). -/
+their view specs within `wl` (`etcdPutSpecVW`, `etcdTxnSpecVW`). At `none`, `kvRegsV` (`kvRegsVW_none`). (Its
+`Compact` at any compaction mode, as `kvRegsV`'s since the `cmp` removal's Stage B.) -/
 def kvRegsVW (a : GoString) (γ : KVNames) (wl : Option KVWl) : IProp GF :=
   iprop(isGrpcRpcMd (Req := pbPutRequest) (Rep := pbPutResponse) a go!"/etcdserverpb.KV/Put"
       (etcdPutSpecVW γ wl) ∗
@@ -2833,8 +2834,8 @@ def kvRegsVW (a : GoString) (γ : KVNames) (wl : Option KVWl) : IProp GF :=
       go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV γ) ∗
     isGrpcRpcMd (Req := pbTxnRequest) (Rep := pbTxnResponse) a go!"/etcdserverpb.KV/Txn"
       (etcdTxnSpecVW γ wl) ∗
-    □ (⌜γ.cmp = true⌝ → isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
-      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ)))
+    isGrpcRpcMd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) a
+      go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV γ))
 
 instance kvRegsVW_persistent (a : GoString) (γ : KVNames) (wl : Option KVWl) :
     Persistent (kvRegsVW (GF := GF) a γ wl) := by
@@ -2846,6 +2847,8 @@ instance kvRegsVW_persistent (a : GoString) (γ : KVNames) (wl : Option KVWl) :
     go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV (GF := GF) γ)
   have := isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Txn" (etcdTxnSpecVW (GF := GF) γ wl)
+  have := isGrpcRpcMd_persistent (Req := pbCompactionRequest (GF := GF)) (Rep := pbCompactionResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV (GF := GF) γ)
   unfold kvRegsVW; infer_instance
 
 theorem kvRegsVW_none (a : GoString) (γ : KVNames) : kvRegsVW (GF := GF) a γ none ⊢ kvRegsV a γ := by
