@@ -1,6 +1,27 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-13, 2026-12-06: layer 1 done, FULL build GREEN, cheap checks OK; nomention scan NOT run)
+## START HERE (WHR-14, 2026-12-06: step 4 DONE: `wal.Reopen.specSrv.law` proved, `h_walReopenSrv` gone)
+
+- **The proof**: `wal.Reopen.specSrv.law_holds` (`Proof/.../etcdserver/WalReopenLawHolds.lean`, defs tier: no linked
+  result; `import all` of `WalApi`, `WalRecsH` to unseal `wal.restartOk`, `walHistH`). Assembly as planned:
+  `walReopened`'s `walOpenWFI` + `a.satM` is `walHdl`'s covered arm, `walOpenWS_alloc` at `⊤`; `walHistH` from `d'`
+  with a fresh `mono_list_own_alloc`, `h.md := d'.metadata`; `walSrvHist_dropOps`/`walEntsSized_dropOps`/
+  `walPendDrop_srvHist` (`RestartWalDropLent.lean`) for the history; `walLenLb_mono` to `0`, `walSyncedLb_mono` to
+  `|walRestartHist Hs|`; `walAreaHeld a qp` with `PathFits a.dir` from `a.fits`. No statement changed.
+- **Link**: `etc/link-lean-first-server.txt`'s `?(h_walReopenSrv …)` removed, the four restart entries pass
+  `=wal.Reopen.specSrv.law_holds`; `etc/gen-link.py` imports the module (`EXTRA_IMPORTS["--server"]`); `Link.lean`
+  regenerated (0 mentions of `h_walReopenSrv`). `bootstrapRestartBranch.lean`/`BootRestartCore.lean` unchanged (`hReo`).
+- **Docstrings**: `WalReopenLaw.lean` header, `OpenWalDefs.lean` header, `WAL__Save.lean` (spec header and the
+  room sentence of `Save`'s docstring) rewritten to the room-free `walHdl`.
+- **Full build green** (`/shared/tmp/whr14-b3.log`, 74555 jobs); `tier-check`, `bounds-check`, `copy-part`, `gen-init`
+  `--check` OK.
+- **Next (step 5, on `b4r-wire`)**: `bootstrap.walHandleStepK.law` (`CrashCoreLaws.lean`, `6a42801f7f`) is the same
+  assembly at any mask `E` (both allocations are mask-free) from `walFilesK … true` in place of `walReopened`
+  (its `walDiskAtI`/`walNamed`/`walFilesFactsC` at `walRestartHist Hs`: the history needs no drop-record step, the
+  length bound is already at `|walRestartHist Hs|`), plus `srvHdl_shoot`; it returns `walHistH` separately and
+  `restartOkL` (no area share). The half call permission is consumed with no use (WHR-9's remark).
+
+### Earlier START HERE (WHR-13, 2026-12-06: layer 1 done, FULL build GREEN, cheap checks OK; nomention scan NOT run)
 
 - **Done** (`75548a20fc`): `walHdl`'s covered arm is `⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI …`
   (`HandleShared.lean`); `walHdl_open` gives, and `walHdl_close` takes, `walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))`
