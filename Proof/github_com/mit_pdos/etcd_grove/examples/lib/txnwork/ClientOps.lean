@@ -21,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Defs
 public import Proof.go_etcd_io.etcd.client.v3.InvCmp
 public import Proof.go_etcd_io.etcd.client.v3.InvOpLemmas
 public import Proof.go_etcd_io.etcd.cache.v3.EtcdModel
+public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 
 @[expose] public section
 
@@ -100,6 +101,26 @@ def etcdErrTyped (err : GoInterface) : Prop :=
     ∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, (#x : val) = ii.v
 
 end typed
+
+section typedLemma
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+
+/-- **A client's error is typed** (`clientErr`'s `AsTypeTyped`: `EtcdError` is not an interface
+type, so an error of its dynamic type holds an `EtcdError` value). What `failOf`'s callers need
+of the client's `kvErr`. -/
+theorem etcdErrTyped_of_clientErr (err : GoInterface) (h : clientErr err) : etcdErrTyped err := by
+  intro ii he hty
+  have h2 := (h.2 ii he).2.1
+  unfold errors.AsTypeTyped at h2
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying := go.is_underlying
+  rw [hu] at h2
+  simp only [go.isInterfaceType] at h2
+  exact h2 hty
+
+end typedLemma
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
