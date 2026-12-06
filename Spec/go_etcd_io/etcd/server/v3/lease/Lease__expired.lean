@@ -1,14 +1,12 @@
 /-
 `(*Lease).expired()` (`server/lease/lease.go:51-53`): `l.Remaining() <= 0`. Lean-first (no Rocq
-counterpart). The spec the expiry loop uses (`findExpiredLeases`, `lessor.go:728-751`); a
-trust-boundary axiom (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`, since
-prove-ps2-newlessor5, 2026-11-21, when `NewLessor` was proved over the real code: until then a
-hypothesis of the expiry loop's proofs), the one `NewLessor`'s proof rests on (in place of
-`NewLessor`'s whole axiom; `notes/axiom-review/lease-expired-payload.md`).
+counterpart). The spec the expiry loop uses (`findExpiredLeases`, `lessor.go:728-751`). A
+trust-boundary axiom from prove-ps2-newlessor5 (2026-11-21) to S5 stage A (2026-12-06), now proved
+over `Remaining.spec` (ledger `notes/specs-only/ledger.md`, 2026-12-06; `notes/lease-timing-s5.md` §11).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseRealTime
 
 @[expose] public section
 
@@ -26,27 +24,29 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-/-- **`l.expired()` of a lease of a lessor's map, under the lessor's lock** (`leaseMeta id l q`, the
-lock's share of the lease): `Remaining()` (`lease.go:117-124`, which read-locks `l.expiryMu` with a
-slot of the lease's pool: the level-0 token and the thread bound, as `Remaining.spec`) compared with
-`0`. The result is `true` only if the deployment premise `leasesNoExpiry` is false: `true` means the
-lease's expiry is set and the clock is past it, i.e. the lease has expired while the program runs,
-which `leasesNoExpiry` excludes for every lease of every lessor the program creates.
+/-- **`l.expired()` of a lease of a lessor's map, under the lessor's lock** (`leaseMetaAt id l q e oa`,
+the lock's share of the lease, at its expiry `e` and anchor `oa`): `Remaining()` (`lease.go:117-124`,
+which read-locks `l.expiryMu` with a slot of the lease's pool: the level-0 token and the thread bound,
+as `Remaining.spec`) compared with `0`. If the result is `true`:
+* the deployment premise `leasesNoExpiry` is false (`true` means the clock is past the lease's
+  expiry while the program runs, which `leasesNoExpiry` excludes: its trust boundary,
+  `lease.leasesNoExpiryUntil.spec`);
+* (S5 stage A, 2026-12-06) real time has reached some `τn` (`realTimeLb τn`, persistent) at or past
+  the lease's real-time expiry bound `realExpiry e oa` (`τ_a + (e.ext + s − mono_a)/(1 + ρ)` for the
+  anchor reading `mono_a` at `τ_a`, `startNano` `s`), if it has one: the clock read that found the lease expired was at `τn`.
 
-Why it is not proved: Perennial's `time.Now` (and `time.Until`, `Remaining`'s) returns an arbitrary
-reading (the model has no clock), so `Remaining()`'s result is arbitrary and nothing in the model
-ties it to `leasesNoExpiry`, an opaque premise about the real clock. The post is a pure implication
-under the triple, not a pure fact: in the model `expired()` may return `true`, and a run of the
-model where it does is one the premise excludes (a pure `b = true → ¬ leasesNoExpiry` outside a
-triple would let Lean derive `¬ leasesNoExpiry` from the model). To be retired once Perennial
-models `time.Now`'s monotonic reading (then `leasesNoExpiry` can be a statement about the readings
-and this a lemma). -/
+Proved (`Proof/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) over `Remaining.spec`; until
+S5 stage A an axiom, whose clock content `time.Until.atomicSpec` now gives
+(`notes/axiom-review/lease-expired-payload.md`). -/
 abbrev lease.Lease.expired.spec : Prop :=
-  ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp),
+  ∀ (γl : GName) (l : Loc) (id : w64) (q : Qp) (e : _root_.Perennial.time.Time)
+    (oa : Option Clock.ClockAnchor),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      leaseMeta id l q ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"expired")) (Val #()))
-  {{ (b : Bool), RET #b; leaseMeta id l q ∗ levelTok leaseLvl ∗ ⌜b = true → ¬ leasesNoExpiry⌝ }}
+  {{ (b : Bool), RET #b; leaseMetaAt id l q e oa ∗ levelTok leaseLvl ∗
+      ⌜b = true → ¬ leasesNoExpiry⌝ ∗
+      (⌜b = false⌝ ∨ ∃ τn : Rat, Clock.realTimeLb τn ∗ ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝) }}
 
 end spec
 

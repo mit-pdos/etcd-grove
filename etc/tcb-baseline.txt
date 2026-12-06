@@ -7,6 +7,7 @@ axiom EtcdServer.monitorStorageVersion.wp_proof
 axiom EtcdServer.rangeStream.wp_proof
 axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
+axiom Perennial.Clock.interim_readingDrift_law
 axiom Perennial.context.WithCancel.wp_proofValBg
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
@@ -174,7 +175,7 @@ axiom klog.Warningf.wp_proof
 axiom kmetrics.HistogramVec.WithContext.wp_proof
 axiom labels.LabelSelectorAsSelector.wp_proof
 axiom labels.reqsValid
-axiom lease.Lease.expired.wp_proof
+axiom lease.leasesNoExpiryUntil.wp_proof
 axiom leasehttp.ClientDo.wp_proof
 axiom leasehttp.RenewHTTP.wp_proof
 axiom leasehttp.transportErr_notLeaseNotFound
@@ -289,7 +290,9 @@ axiom syncMapHtm_ivt
 axiom syncMapHtm_tp
 axiom syncMapOwn_timeless
 axiom syncMap_own_zero
+axiom time.Now.interim_atomic_wp_proof
 axiom time.Time.Format.wp_proofBroken
+axiom time.Until.interim_atomic_wp_proof
 axiom trace.Trace.LogIfLong.wp_proof
 axiom traceutil.Tracer.Start.wp_proof
 axiom tracing.Span.AddEvent.wp_proof
@@ -311,6 +314,9 @@ axiom validation.IsDomainPrefixedKey.wp_proof
 axiom wait.Jitter.wp_proof
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
+opaque Perennial.Clock.interim_machineClockName
+opaque Perennial.Clock.interim_machineHistName
+opaque Perennial.Clock.interim_realTimeName
 opaque Perennial.encoding.gob.decoderTok
 opaque Perennial.encoding.gob.encoderTok
 opaque Perennial.encoding.gob.wireBytes

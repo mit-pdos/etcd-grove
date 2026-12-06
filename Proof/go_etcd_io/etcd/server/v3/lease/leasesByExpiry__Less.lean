@@ -42,14 +42,22 @@ theorem lease.leasesByExpiry.Less.wp_proof
   try simp only [Hbi, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z i) _ dq a hi0 $$ [Hs] as Hs
   · iframe; ipureintro; exact ha
-  wp_apply hRem γl a $$ [$Ha $Htt] as %di Htt
-  · ipureintro; exact Hb
+  wp_apply hRem γl a none none $$ [$Ha $Htt] as %di ⟨Htt, -, -⟩
+  · isplitr
+    · ipureintro; exact Hb
+    isplitr
+    · simp only [expiryFrag]; itrivial
+    iapply leaseAnchor_none_intro
   (try wp_auto)
   try simp only [Hbj, _root_.and_self, ite_true]
   wp_apply wp_load_slice_index sl (sint.Z j) _ dq b hj0 $$ [Hs] as Hs
   · iframe; ipureintro; exact hb
-  wp_apply hRem γl b $$ [$Hb' $Htt] as %dj Htt
-  · ipureintro; exact Hb
+  wp_apply hRem γl b none none $$ [$Hb' $Htt] as %dj ⟨Htt, -, -⟩
+  · isplitr
+    · ipureintro; exact Hb
+    isplitr
+    · simp only [expiryFrag]; itrivial
+    iapply leaseAnchor_none_intro
   (try wp_auto)
   iapply HΦ
   iframe

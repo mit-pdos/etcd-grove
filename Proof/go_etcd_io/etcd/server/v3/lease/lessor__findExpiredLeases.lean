@@ -84,8 +84,11 @@ theorem lease.lessor.findExpiredLeases.wp_proof
   icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x q) hid).1 $$ Hmeta
     with ⟨Hml, Hmeta⟩
   ihave #Hlo := BigSepM.bigSepM_lookup (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hid $$ Hlos
-  wp_apply (hExp γl l id q) $$ [$Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb⟩
+  icases (leaseMeta_at id l q).1 $$ Hml with ⟨%e, %oa, Hml⟩
+  wp_apply (hExp γl l id q e oa) $$ [$Hpkg $Hlo $Hml $Htt] as %b ⟨Hml, Htt, %Hb, -⟩
   · ipureintro; exact Htb
+  ihave Hml : leaseMeta (GF := GF) id l q $$ [Hml]
+  · iapply (leaseMeta_at id l q).2; iexists e, oa; iexact Hml
   ihave Hmeta := Hmeta $$ Hml
   cases b
   · (try wp_auto)

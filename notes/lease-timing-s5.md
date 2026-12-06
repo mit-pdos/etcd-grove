@@ -318,3 +318,86 @@ anywhere else, this table is revisited against the diff.
   `time.Now` spec. To be proposed to coordinator-E and S2's agent.
 - **S3:** `DriftOk` as the step condition; `Clock.EnvAssumption` and its transfer.
 - **S5:** the lease invariants above, over the fix's code. The pure ℚ lemmas replace the log-index ones.
+
+## 11. Stage A (2026-12-06): the interim clock spec, and the lease's real-time expiry, first slice
+
+S2 is not ready; the lease proof starts against an interim, axiomatized clock spec that S2's will replace.
+
+### What was done
+
+- **Clock vocabulary**, `GooseLang/Ext/Clock/RealTime.lean`, with **S2's names and shapes** (Perennial branch
+  `lease-clock/2026-12-06` @ 195c7a6bd, `GooseLang/Ext/Clock/Specs.lean`; matched at the coordinator's request so
+  that the swap to S2 is a Link change): `ownRealTime τ` (authority over the sorted list of real times),
+  `realTimeLb τ` (persistent), `machineClockLb r` (this boot's clock has read at least `r`; a `monoNat`),
+  `machineReadingAt n (mono, τ)` (this boot's `n`-th reading: **persistent**, a `monoList` index; no exclusive
+  per-machine fragment). Real Iris ghost state as S2's; only the ghost names are opaque (`interim_*`, functions
+  of the machine's local ghost state). Laws proved as S2's: `realTimeLb_valid`, `ownRealTime_lb`,
+  `realTimeLb_le`, `machineClockLb_min`, `machineReadingAt_agree`. Pure: `rho = 1/10`, `driftOk x y`,
+  `clockDriftStep` (S3's step), `clockPairOk` (the pair in real-time order), `reachBound x m = τ_x + (m −
+  v_x)/(1+ρ)` (`reachBound_le`, `reachBound_le_pair`), copies of S2's `subMonoOf`/`nanoOf` with their
+  `int64` lemmas (`subMonoOf_nonpos`, `sint_sub_pos`). `readAU r Q`: S2's `wp_clockNowAU` update (reading
+  `mono ≥ r`, its index `n`, `machineReadingAt n (mono, τ')`, the previous reading with `v ≤ mono`, `τ ≤ τ'`)
+  **plus S3's drift step** `clockDriftStep (v, τ) (mono, τ')`, keeping `Q τ' n mono`.
+- **Interim clock specs**, S2's `time.Now.spec`/`time.Until.spec` shapes with the read's update:
+  `time.Now.atomicSpec r Q` (`Spec/time/NowAtomic.lean`: pre `machineClockLb r ∗ readAU r Q`; post `Q τ' n mono ∗
+  machineClockLb mono ∗ startNano ↦□ s ∗ ⌜t.hasMono → t.ext = mono − s⌝`), `time.Until.atomicSpec r t Q`
+  (`d = subMonoOf t.ext (nanoOf mono − s)`).
+- **The drift law** `Clock.readingDrift.law`: any two readings of a boot are within the drift bound
+  (`clockPairOk`). **Does not fit S2's shape alone**: S2 gives a read only the previous reading, and S3's step
+  is between consecutive readings; the lease's anchor and its expiry check are not consecutive and it does not
+  see the readings between, so it cannot chain steps. It takes the pairwise law (S3's `DriftOk` is pairwise),
+  passed as a law (`Remaining`'s `hDrift`), so the swap is a Link change.
+- **The lease**: `leaseMeta`'s expiry conjunct gains an anchor, `∃ e oa, expiry ↦½ e ∗ leaseAnchor oa`
+  (`oa : Option Clock.ClockAnchor`; `leaseAnchor (some a)` = `machineReadingAt a.n (a.mono, a.τ) ∗
+  machineClockLb a.mono ∗ startNano ↦□ a.s`), with `leaseMetaAt … e oa`, `leaseMeta_at`, `anchorBound`,
+  `leaseAnchor_bound`. `realExpiry e (some a)` (`LeaseRealTime.lean`) is `E = a.τ + (e.ext + a.s −
+  a.mono)/(1+ρ)` when `e` has a monotonic reading and `a.s ≥ 0`, `a.mono > 0` (Go's; no `int64` wrap), else
+  `none`. `refresh.spec` takes `readAU clockMinReading Q` and returns the anchor (`leaseAnchor (some a) ∗ Q a.τ
+  a.n a.mono`); `Grant`, `Renew`, `Promote` store it (`forever`, `NewLessor`, `Recover`: `none`).
+  `Remaining.spec` takes an optional lent share of `l.expiry` and an anchor and returns `remainingOf e oa d`;
+  its proof reads `Until` at the anchor's bound and uses the drift law between the anchor and the read.
+  **`Lease.expired` is a theorem** (was an axiom): `b = true` gives `realTimeLb τn` with `realExpiry e oa ≤ τn`,
+  and still `¬ leasesNoExpiry`. `time.Time.IsZero.spec` now gives its result (`Remaining` needs a non-zero
+  expiry for `leasesNoExpiryUntil`). Ledger: four entries of 2026-12-06.
+
+### Interim and trust-boundary axioms (exact list)
+
+- `time.Now.interim_atomic_wp_proof : time.Now.atomicSpec` (`Proof/time/NowAtomicInterim.lean`): S2 gives all
+  but the drift step in `readAU`, which S3 gives;
+- `time.Until.interim_atomic_wp_proof : time.Until.atomicSpec` (`Proof/time/UntilAtomicInterim.lean`; the same,
+  and no `synctest` bubble);
+- `Clock.interim_readingDrift_law : Clock.readingDrift.law` (`Proof/time/ClockDriftInterim.lean`): S3's pairwise
+  `DriftOk`, transferred onto S2's readings with S2's real times as S3's labelling;
+- trusted opaques `Clock.interim_realTimeName`, `Clock.interim_machineClockName`, `Clock.interim_machineHistName`
+  (the ghost names S2's state interpretation allocates);
+- `lease.leasesNoExpiryUntil.wp_proof` (`Proof/.../lease/LeasesNoExpiryUntil.lean`): not interim to S2, the
+  remainder of the old `Lease.expired` axiom. **Deviation from the brief**: the old payload `b = true → ¬
+  leasesNoExpiry` cannot be derived from the clock (the premise is an opaque statement about the real
+  clock in top-level statements, and a law over ghost state would be forgeable, making the premise
+  refutable), so it stays trusted, narrowed to what it says: under `leasesNoExpiry`, `time.Until` of a
+  non-zero `Lease.expiry` value is positive. `Remaining`'s proof case-splits on the premise.
+
+### Not done in stage A, and why
+
+- `refresh`'s expiry is not yet related to `a.mono − a.s + extend + TTL`: that needs `Time.Add`'s monotonic reading
+  (`t'.hasMono → t.hasMono ∧ t'.ext = t.ext + d`), provable over Perennial's translation (bit reasoning on
+  `wall`'s nanoseconds; Perennial's `Time.Add.spec` says "some value"). Stage B.
+- Go drops the monotonic reading of an expiry more than ~131 years ahead (`addSec`: the wall seconds field,
+  33 bits from 1885) or on overflow; `realExpiry` is then `none` (no bound). Leases granted with
+  `MaxLeaseTTL` (`authlease`, `leasecatchup`) are such: their expiry runs on the wall clock. No promise can be
+  made for them (stage B), which is right: a wall-clock jump expires them early.
+
+### Stage B's plan (extension of the per-lease ghost)
+
+1. A lessor ghost map `id ↦ (e, a, E, promises)` whose authority is in `lessorMu` beside `leaseMeta`: `leaseMeta`'s
+   free `oa` becomes the map's (agreement), so `E` is the lessor's, and `realExpiry e (some a) = some E`.
+2. `Time.Add`'s monotonic spec (proved) → `refresh`'s post `e'.ext = a.mono − a.s + extend + TTL·10⁹`, so
+   `E = a.τ + (extend + TTL)/(1+ρ)`.
+3. Promises `leaseValidUntil id X` (persistent, minted in `refresh`'s `readAU` at grant and at renewal's
+   acknowledgement, `X ≤ E`); `Promote(D)`'s refresh at its read: the promotion record `(claim, τ_p)`.
+4. The expiry loop: `findExpiredLeases` carries `expired`'s `realTimeLb τn ≥ E` on `expiredC` (the revoke
+   request), the apply retires the promises (`X ≤ E ≤ τn ≤ now`).
+5. `leasesNoExpiry` restated over real time (or kept) once the server's lease path consumes the promises.
+6. The swap to S2 (a Link change): `RealTime.lean`'s ghost definitions give way to S2's (same names), the
+   three interim axioms to S2's `time.Now.spec`/`time.Until.spec` lifted to atomic reads (S2's `wp_clockNowAU`)
+   plus S3's transferred step and pairwise drift; `subMonoOf`/`nanoOf`/`clockMinReading` to S2's.

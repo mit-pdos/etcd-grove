@@ -802,6 +802,11 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (S5 stage A, 2026-12-06) the interim clock axioms and the trust boundary of `leasesNoExpiry`, which
+# the lease's `refresh` and `Remaining` take (`=` callees; `notes/lease-timing-s5.md` §11)
+for _m in ["--server"]:
+    EXTRA_IMPORTS.setdefault(_m, []).extend(["Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim",
+                                              "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"])
 # (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]
@@ -1023,7 +1028,10 @@ EXTRA_IMPORTS["--mvccfull"] = ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api
                                # (F1 Prove, 2026-11-10) `Compact`'s channel made (`compactChan.law`)
                                "Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults",
                                # (P3, 2026-11-24) `absent`'s `errors.Is` (an `=` callee)
-                               "Proof.errors.IsPathErrnoNotExist"]
+                               "Proof.errors.IsPathErrnoNotExist",
+                               # (S5 stage A, 2026-12-06) as `--server`'s
+                               "Proof.time.NowAtomicInterim", "Proof.time.UntilAtomicInterim", "Proof.time.ClockDriftInterim",
+                               "Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil"]
 EXTRA_VARS["--mvccfull"] = ("variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]\n"
                             "variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]\n")
 # (prom-registry, route (b), 2026-11-22) prometheus's `Register` is proved over the real registry's

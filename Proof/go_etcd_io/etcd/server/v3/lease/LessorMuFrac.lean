@@ -172,22 +172,23 @@ instance leaseMeta_fractional (id : w64) (l : Loc) : Fractional (fun q => leaseM
   fractional q1 q2 := by
     unfold leaseMeta
     refine ⟨?_, ?_⟩
-    · iintro ⟨#Hid, #Ht, #Hc, ⟨%r, Hr⟩, ⟨%e, He⟩, #Hg⟩
+    · iintro ⟨#Hid, #Ht, #Hc, ⟨%r, Hr⟩, ⟨%e, %oa, He, #Ha⟩, #Hg⟩
       icases (pt_frac _ r q1 q2).1 $$ Hr with ⟨Hr1, Hr2⟩
       icases (pt_frac_half _ e q1 q2).1 $$ He with ⟨He1, He2⟩
       isplitl [Hr1 He1]
       · iframe Hid Ht Hc Hg; isplitl [Hr1]; · iexists r; iexact Hr1
-        iexists e; iexact He1
+        iexists e, oa; iframe He1 Ha
       · iframe Hid Ht Hc Hg; isplitl [Hr2]; · iexists r; iexact Hr2
-        iexists e; iexact He2
-    · iintro ⟨⟨#Hid, #Ht, #Hc, ⟨%r1, Hr1⟩, ⟨%e1, He1⟩, #Hg⟩, ⟨-, -, -, ⟨%r2, Hr2⟩, ⟨%e2, He2⟩, -⟩⟩
+        iexists e, oa; iframe He2 Ha
+    · iintro ⟨⟨#Hid, #Ht, #Hc, ⟨%r1, Hr1⟩, ⟨%e1, %oa1, He1, #Ha1⟩, #Hg⟩,
+        ⟨-, -, -, ⟨%r2, Hr2⟩, ⟨%e2, %oa2, He2, -⟩, -⟩⟩
       icombine Hr1 Hr2 gives %Hr
       icombine He1 He2 gives %He
       subst Hr He
       iframe Hid Ht Hc Hg
       isplitl [Hr1 Hr2]
       · iexists r1; iapply (pt_frac _ r1 q1 q2).2; iframe
-      iexists e1; iapply (pt_frac_half _ e1 q1 q2).2; iframe
+      iexists e1, oa1; iframe Ha1; iapply (pt_frac_half _ e1 q1 q2).2; iframe
 
 /-- `le.mu`'s share of the expiry notifier's cell. -/
 instance notifShare_fractional (lp : Loc) (γl : GName) : Fractional (fun q => notifShare (GF := GF) lp γl q) where
