@@ -79,10 +79,18 @@ def insCfgL : List GCfg → GCfg → List GCfg
 of `s` equals it. -/
 def addConfigL (gs : List GCfg) (g : GCfg) : List GCfg := if g ∈ gs then gs else insCfgL gs g
 
-/-- `step(c, in, out)`: a failed write becomes pending (first), a failed read does nothing; else
-the model's step, if `outEqual` accepts the output against the model's. -/
+/-- Where `insertPend(pend, in)` puts `in`: after the inputs before the first not below it
+(`cmpInput`). -/
+def pendIdx (ms : List InM) (x : InM) : Nat := ms.findIdx fun p => cmpInO p x != .lt
+
+/-- `insertPend(pend, in)`: `in` among the pending inputs, in `cmpInput`'s order if they are. -/
+def insertPendL (ms : List InM) (x : InM) : List InM :=
+  ms.take (pendIdx ms x) ++ x :: ms.drop (pendIdx ms x)
+
+/-- `step(c, in, out)`: a failed write becomes pending (`insertPend`: in order), a failed read does
+nothing; else the model's step, if `outEqual` accepts the output against the model's. -/
 def stepL (g : GCfg) (x : InM) (y : OutM) : List GCfg :=
-  if y.err then (if isWriteL x then [⟨g.st, x :: g.pend⟩] else [g])
+  if y.err then (if isWriteL x then [⟨g.st, insertPendL g.pend x⟩] else [g])
   else
     let q := mrunL x g.st
     if outEqualL x q.2.2 y q.2.1 then [⟨q.1, g.pend⟩] else []

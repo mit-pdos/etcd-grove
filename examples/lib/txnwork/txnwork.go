@@ -1205,16 +1205,27 @@ func maxRev(out Output) int64 {
 	return out.Rev
 }
 
+// insertPend returns the pending writes pend (sorted by cmpInput) with in, sorted (a new slice):
+// pending writes are a multiset (any may take effect at any later time), so that the order in which
+// failed writes were linearized does not make two states differ (porcupine's cache, Model's Equal).
+func insertPend(pend []Input, in Input) []Input {
+	i := 0
+	for i < len(pend) && cmpInput(pend[i], in) < 0 {
+		i++
+	}
+	out := make([]Input, 0, len(pend)+1)
+	out = append(out, pend[:i]...)
+	out = append(out, in)
+	return append(out, pend[i:]...)
+}
+
 // step returns the configurations c steps to by (in, out): a call that returned no error took
 // effect and answered the model's output; a failed write becomes pending; a failed read does
 // nothing.
 func step(c mcfg, in Input, out Output) []mcfg {
 	if out.Err {
 		if isWrite(in) {
-			pend := make([]Input, 0, len(c.pend)+1)
-			pend = append(pend, in)
-			pend = append(pend, c.pend...)
-			return []mcfg{{st: c.st, pend: pend}}
+			return []mcfg{{st: c.st, pend: insertPend(c.pend, in)}}
 		}
 		return []mcfg{c}
 	}
@@ -1254,6 +1265,11 @@ func step(c mcfg, in Input, out Output) []mcfg {
 // TxnModel.lean's; the argument above is step_lazy_ok, err_complete, ok_complete), and tested:
 // TestLazyClosure (20000 random histories against the eager model) and TestDifferential
 // (against etcd's robustness model).
+//
+// A configuration's pending writes are kept sorted (step's insertPend, cmpInput's order; closure's
+// removeAt keeps the order): they are a multiset, so two linearizations that failed the same
+// writes in different orders reach equal states, which porcupine's cache then explores once (the
+// model's sets of configurations are up to the order of the pending writes: CfgEquiv).
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return state{mcfg{st: store{rev: 1}}} },

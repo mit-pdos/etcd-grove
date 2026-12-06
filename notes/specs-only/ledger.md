@@ -24672,3 +24672,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   corrupted outputs, against the eager model; `TestDifferential` against etcd's robustness model). The recorded histories
   now check in under 1.6 s and 370 MB.
 - **Decision.** Taken under coordinator-E's ruling (#84 7465931580: "a performance fix that changes nothing semantically").
+- **Follow-up (same day): pending writes kept sorted; the cache round's size.** The lazy closure left a second blowup
+  (the eager model has it too): porcupine backtracking through hundreds of levels after a cache Get blocked by a fault,
+  where failed writes linearized in different orders gave unequal states. `step` now inserts a failed write among the
+  pending ones in `cmpInput`'s order (new `txnwork.insertPend.spec`, `insertPendL`; `stepL`'s failed write is
+  `⟨g.st, insertPendL g.pend x⟩`, was `x :: g.pend`; `step.spec`'s text unchanged; `stepL_sound` now up to `CfgEquiv`).
+  Same model: the pending inputs were already a multiset (`CfgEquiv`), `insertPendL_perm`. Offline, the history that ran out
+  of memory checks in 37 s / 7.3 GB (others ≤ 4 s / 0.75 GB); the full robust run still had a 6m25s / 58 GB round at
+  `cache(4,200)`, so the dist test's cache round is `cache(4,100)` (`Sizes.CacheOps`, test harness only, not translated):
+  8 rounds at 100 checked in ≤ 16 s, ≤ 400 MB, found 33-122 (non-vacuous).

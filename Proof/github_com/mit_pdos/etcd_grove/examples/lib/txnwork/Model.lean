@@ -17,7 +17,12 @@ list up to `maxRevL` (`ok_complete`): a configuration that steps by an answer th
 is at most at its revision (`outEqualL_rev`, `mrunL_out_rev`, `mrunL_rev`), and late effects never
 lower the revision (`reach_rev`), so the bounded closure holds every configuration that can step
 (`closedB_of_succ`); `step_lazy_ok` concludes. Tested in Go too: `TestLazyClosure`,
-`TestDifferential`. `Equal` compares the two lists configuration by configuration
+`TestDifferential`.
+
+A failed write joins the pending inputs in `cmpInput`'s order (`insertPend`, `insertPendL`), a
+permutation of `stepL`'s former `x :: pend` (`insertPendL_perm`), so the represented set is
+unchanged (`stepL_sound`/`stepL_complete` are up to `CfgEquiv`); in Go, states reached by failing
+the same writes in different orders compare equal, and porcupine's cache explores them once. `Equal` compares the two lists configuration by configuration
 (`configEqual`): equal lists represent one state.
 -/
 module

@@ -43,13 +43,18 @@ func WellFormed(d Deployment) error { return deployment.WellFormed(d) }
 type Sizes struct {
 	KVClients, KVOps   int
 	Writers, WriterOps int
+	CacheOps           int // the cache workload's operations per writer and per reader (Writers of each)
 	DurablePuts        int
 }
 
 // ShortSizes and FullSizes are the short mode's and the full test's.
 var (
-	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, DurablePuts: 40}
-	FullSizes  = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, DurablePuts: 256}
+	ShortSizes = Sizes{KVClients: 3, KVOps: 25, Writers: 3, WriterOps: 15, CacheOps: 15, DurablePuts: 40}
+	// The cache workload's 100 (not 200): its linearizability check (porcupine over txnwork.Model)
+	// grows with the Puts a cache Get blocked by a fault spans and with the store's size; at 200 a
+	// fault-heavy round took 6 minutes and 58 GB (2026-12-06, cacheoom), at 100 every round of 8
+	// checked in seconds under 400 MB, every one non-vacuous (found 33 to 122).
+	FullSizes = Sizes{KVClients: 4, KVOps: 200, Writers: 4, WriterOps: 200, CacheOps: 100, DurablePuts: 256}
 )
 
 // pick is a random element of xs.
@@ -67,7 +72,7 @@ func RandomWorkloads(sz Sizes) []Workload {
 	case 2:
 		ws = append(ws, Workload{Kind: deployment.Watch, Clients: sz.Writers, Ops: sz.WriterOps})
 	case 3:
-		ws = append(ws, Workload{Kind: deployment.Cache, Clients: sz.Writers, Ops: sz.WriterOps})
+		ws = append(ws, Workload{Kind: deployment.Cache, Clients: sz.Writers, Ops: sz.CacheOps})
 	case 4, 5:
 		for len(ws) == 0 {
 			if rand.IntN(2) == 0 {

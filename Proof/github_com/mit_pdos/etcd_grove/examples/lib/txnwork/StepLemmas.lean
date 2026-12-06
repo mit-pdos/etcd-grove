@@ -47,6 +47,34 @@ theorem ansOf_ok {y o : OutM} (h : ansOf y = .ok o) : y.err = false ∧ y = o :=
 
 /-! ## `step` -/
 
+/-! ## `insertPend` -/
+
+/-- `insertPend`'s loop stops at `pendIdx`: every input before `j` is below `x`, and `j` is the
+end or an input not below. -/
+theorem pendIdx_eq (ms : List InM) (x : InM) (j : Nat) (hj : j ≤ ms.length)
+    (hlt : ∀ p ∈ ms.take j, cmpInO p x = .lt)
+    (hstop : j = ms.length ∨ ∃ h : j < ms.length, cmpInO ms[j] x ≠ .lt) : pendIdx ms x = j := by
+  unfold pendIdx
+  have hk : ∀ k (hk : k < j), cmpInO (ms[k]'(by omega)) x = .lt := fun k hk =>
+    hlt _ (by rw [List.mem_iff_getElem]; exact ⟨k, by simp; omega, by simp⟩)
+  rcases hstop with rfl | ⟨h, hne⟩
+  · rw [List.findIdx_eq_length]
+    intro p hp
+    obtain ⟨k, hk', rfl⟩ := List.mem_iff_getElem.1 hp
+    simp [hk k hk']
+  · rw [List.findIdx_eq h]
+    exact ⟨by simpa using hne, fun k hk' => by simp [hk k (by omega)]⟩
+
+/-- `insertPend` adds `x` to the pending inputs, up to order. -/
+theorem insertPendL_perm (ms : List InM) (x : InM) : (insertPendL ms x).Perm (x :: ms) := by
+  unfold insertPendL
+  have := @List.perm_middle _ x (ms.take (pendIdx ms x)) (ms.drop (pendIdx ms x))
+  rw [List.take_append_drop] at this
+  exact this
+
+theorem length_insertPendL (ms : List InM) (x : InM) : (insertPendL ms x).length = ms.length + 1 :=
+  by rw [(insertPendL_perm ms x).length_eq]; rfl
+
 /-- A step keeps the invariant, the bound one more. -/
 theorem stepL_bounded (n : Nat) (hn : n < 2 ^ 63) (g : GCfg) (x : InM) (hx : WorkIn x)
     (y : OutM) (hb : Bounded n g) (g' : GCfg) (hg' : g' ∈ stepL g x y) :
@@ -58,10 +86,11 @@ theorem stepL_bounded (n : Nat) (hn : n < 2 ^ 63) (g : GCfg) (x : InM) (hx : Wor
     · simp only [List.mem_singleton] at hg'; subst hg'
       refine ⟨hb.1, ?_, ?_⟩
       · intro p hp
-        rcases List.mem_cons.1 hp with rfl | hp
+        rcases List.mem_cons.1 ((insertPendL_perm g.pend x).mem_iff.1 hp) with rfl | hp
         · exact hx
         · exact hb.2.1 p hp
-      · simp only [List.length_cons]; omega
+      · show uint.nat g.st.rev + (insertPendL g.pend x).length ≤ n + 1
+        rw [length_insertPendL]; omega
     · simp only [List.mem_singleton] at hg'; subst hg'
       exact ⟨hb.1, hb.2.1, by omega⟩
   · simp only at hg'
@@ -75,16 +104,16 @@ theorem stepL_bounded (n : Nat) (hn : n < 2 ^ 63) (g : GCfg) (x : InM) (hx : Wor
 
 /-- A configuration's step by `stepL` is a `TStep` of its model configuration. -/
 theorem stepL_sound (g : GCfg) (x : InM) (y : OutM) (g' : GCfg) (hg' : g' ∈ stepL g x y) :
-    TStep (absCfg g) x (ansOf y) (absCfg g') := by
+    ∃ c₁, TStep (absCfg g) x (ansOf y) c₁ ∧ CfgEquiv c₁ (absCfg g') := by
   unfold stepL at hg'
   by_cases he : y.err = true
   · rw [(ansOf_err y).2 he]
     rw [if_pos he] at hg'
     by_cases hw : isWriteL x = true
     · rw [if_pos hw, List.mem_singleton] at hg'; subst hg'
-      exact .errW (absCfg g) x hw
+      exact ⟨_, .errW (absCfg g) x hw, ⟨rfl, (insertPendL_perm g.pend x).symm⟩⟩
     · rw [if_neg hw, List.mem_singleton] at hg'; subst g'
-      exact .errR (absCfg g) x (by simpa using hw)
+      exact ⟨_, .errR (absCfg g) x (by simpa using hw), CfgEquiv.refl _⟩
   · rw [if_neg he] at hg'
     simp only at hg'
     split at hg'
@@ -92,7 +121,7 @@ theorem stepL_sound (g : GCfg) (x : InM) (y : OutM) (g' : GCfg) (hg' : g' ∈ st
       rw [List.mem_singleton] at hg'; subst hg'
       have e1 : ansOf y = .ok y := by unfold ansOf; rw [if_neg he]
       rw [e1]
-      exact .ok (absCfg g) x y heq
+      exact ⟨_, .ok (absCfg g) x y heq, CfgEquiv.refl _⟩
     · cases hg'
 
 /-- A `TStep` of a configuration equivalent to `g`'s is one of `stepL g`, up to equivalence. -/
@@ -112,7 +141,7 @@ theorem stepL_complete (g : GCfg) (x : InM) (y : OutM) (c c₁ : MC) (he : CfgEq
   | errW hw =>
     have hE : y.err = true := (ansOf_err y).1 hO
     simp only [hE, ↓reduceIte, hw, List.mem_singleton, exists_eq_left]
-    exact ⟨he.1, he.2.cons x⟩
+    exact ⟨he.1, (insertPendL_perm g.pend x).trans (he.2.cons x)⟩
   | errR hw =>
     have hE : y.err = true := (ansOf_err y).1 hO
     simp only [hE, ↓reduceIte, hw, Bool.false_eq_true, List.mem_singleton, exists_eq_left]
@@ -194,7 +223,8 @@ theorem step_lazy_ok (gs cands : List GCfg) (S : linkv.PSet GSt InM) (x : InM) (
   · rintro ⟨g₁, hg₁, hr⟩
     obtain ⟨g', hg', hs⟩ := (mem_stepAllL cands x y g₁).1 hg₁
     obtain ⟨g, hg, hr₀⟩ := hsound g' hg'
-    exact ⟨absCfg g, absCfg g', absCfg g₁, ⟨g, hg, .refl _⟩, hr₀, stepL_sound g' x y g₁ hs, hr⟩
+    obtain ⟨c₁, hs₁, he₁⟩ := stepL_sound g' x y g₁ hs
+    exact ⟨absCfg g, absCfg g', c₁, ⟨g, hg, .refl _⟩, hr₀, hs₁, he₁.reach.trans hr⟩
 
 /-- An error's step needs no late effect first: the candidates are the configurations
 themselves. -/
