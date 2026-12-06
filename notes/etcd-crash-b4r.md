@@ -17,6 +17,24 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W9, nameDirF route (3), 2026-12-06; B4R-W8's below)
+
+- **RED, stopped at budget (03's order: no fix, no rebuild).** Head `243b0e42e8`, fk-lean2 pin e52e. **Green:**
+  SrvRowsFromImage, MemberSlotAlloc, BackendImage, BackendKeep, CrashImageK, CrashImageKRF, KBStep, MemberGen.
+  **First errors (one-line fixes, same cause):** `MemberBoot.lean:289:27` and `CrashImageKRFHolds.lean:560:27/60`:
+  `backend.onFs (hG := …) (nameDirF …)`: `onFs` has no `hG`; put it on `nameDirF` instead:
+  `backend.onFs (nameDirF (hG := ⟨G, …L'…⟩) (config.backendPathOf …) J go!"db")`. MemberCrashBoot unchecked this
+  build (imports MemberBoot); the previous build (`c068c7a3a3`) had it red only at `:751` (the restart branch's old
+  `srvKeepRestart_alloc` call, left for 94365971's contract), the first-start part and the gen slot (`∃ … γp B …`) green.
+  No axiom, `sorry`, opaque, premise or statement added; tier-check not run on the red tree.
+- **Done:** `SrvRowsFromImage:70` (`confRowW`/`bkImg`/`bkImgAny` `Persistent` instances there; `metaIdxOf_encMeta` under
+  `a`'s instances). Route (3): `srvCrashImageAtK`'s files group ends `bkImgRow a.R J i0 D ∗ onFs (nameDirF
+  (config.backendPathOf dd) J go!"db")`; `crashImage_ofR` takes it (last conjunct); MemberBoot and KRFHolds halve
+  `Hp'` (`osPathS_frac`) and `Hcs'` (`osCallPerm_split` + `Qp.half_add_half`), half to `snapDirOwnRaw` (it takes any
+  `q`), half to `Hnd`; `srvCrashImage_splitK` drops it; `srvRowsInit_ofImage` has no wand (`∀ E, ⌜osShN ⊆ E⌝ ={E}=∗ …`).
+- **Left:** the `hG` placement above, build the five targets, tier-check; `srvKeepRest`; MemberCrashBoot's restart
+  branch (`:751`, after 94365971's contract).
+
 ## START HERE (agent B4R-W8, rows from the image, 2026-12-06; B4R-W7's below)
 
 - **RED, stopped at budget (03's order: no fix, no rebuild).** WIP `c66b686d4d`, fk-lean2 pin e52e, targets
