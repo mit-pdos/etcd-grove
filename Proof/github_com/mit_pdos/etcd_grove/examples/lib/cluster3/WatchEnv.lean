@@ -52,7 +52,7 @@ until the `cmp` removal's Stage B also from a store that never compacts, `client
 before R9 mvcc's `watchNoDup`). -/
 def memberWatch (γr : ReadNames) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (R : v3rpc.WSrv GF) : IProp GF :=
-  iprop(isServerRead s E ρ.rd ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗
+  iprop(isServerReadM ρ.kv.au s E ρ.rd ∗ (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗
     ⌜R.E = E ∧ v3rpc.memberOf γr.raft γr.kv ρ.rd ∧ kvSame ρ.rd.kv γr.kv⌝ ∗
     client.srvWLaws (etcdstart.srvWOf E ρ.rd false) ∗ v3rpc.srvOnce (etcdstart.srvWOf E ρ.rd false))
 
@@ -67,12 +67,12 @@ of `client.srvOnce_noCmp`): a plan `Pw` under which no revision writes a key twi
 theorem memberOnce_of_plan (R : v3rpc.WSrv GF) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (hE : R.E = E) (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
     (γ : KVNames) (hst : γ.st = γr.kv.st) (Pw : List (List mvcc.Change) → Prop)
-    (hP : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) :
-    isServerRead s E γr ∗ kvReadAu γ (fun σ => iprop(⌜Pw σ.changes⌝)) ⊢
+    (hP : ∀ ch, Pw ch → ∀ cs ∈ ch, (cs.map mvcc.Change.key).Nodup) {au : Bool} :
+    isServerReadM au s E γr ∗ kvReadAu γ (fun σ => iprop(⌜Pw σ.changes⌝)) ⊢
       v3rpc.srvOnce (etcdstart.srvWOf E γr false) := by
   subst hE
   iintro ⟨#Hrd, #Hau⟩
-  ihave #Hinvs := srvKVInvs_of_read s R.E γr $$ Hrd
+  ihave #Hinvs := EtcdGrove.client.srvKVInvs_of_readM au s R.E γr $$ Hrd
   ihave #Hkf : client.srvKVFacts
       (client.srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"" [] null null go!"" null γr.kv) $$ []
   · iapply client.srvKVFacts_of_off _ γr (kvSame_refl _) hlog hrb rfl rfl
@@ -100,7 +100,7 @@ theorem memberWatch_facts (V : client.WEnv GF) (γr : ReadNames) (s : Loc) (E : 
   · rw [hW]; iexact Hwl
   ihave #Hon' : v3rpc.srvOnce V.W $$ []
   · rw [hW]; iexact Hon
-  ihave #Hinvs := srvKVInvs_of_read s V.R.E ρ.rd $$ Hrd
+  ihave #Hinvs := EtcdGrove.client.srvKVInvs_of_readM ρ.kv.au s V.R.E ρ.rd $$ Hrd
   have hH : V.W.histLb = srvApi.histLb ρ.rd false V.R.E.γs := by rw [hW]; rfl
   have hC : V.W.crevOk = srvApi.crevOk ρ.rd := by rw [hW]; rfl
   ihave #Hlaws := client.watchLaws_hist V γr.raft γr.kv ρ.rd hWM hWL hm hH $$ Hwl'
