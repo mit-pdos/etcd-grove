@@ -153,7 +153,7 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (ρ₁ : R
     ⌜go!"http://" ++ peerAddr ∈ dir3 id₁ id₂ id₃ id ∧
       urlsOk peerAddr client ⟨[etcdstart.httpURL peerAddr], [etcdstart.httpURL client], M, initURLs3⟩ ∧
       etcdstart.addrFits peerAddr ∧ etcdstart.addrFits client ∧
-      ρ.rd.kv.st = ρ₁.rd.kv.st ∧ E.authOn = false⌝ ∗
+      ρ.rd.kv.st = ρ₁.rd.kv.st ∧ ρ.rd.kv.au = false⌝ ∗
     memberRec m γS γn name peerAddr client ∗ srvAppliedInv s E ρ.rd ∗
     srvDataDir s (memberDataDir name) ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
     srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗

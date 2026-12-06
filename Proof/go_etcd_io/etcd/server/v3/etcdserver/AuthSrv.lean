@@ -754,8 +754,11 @@ theorem authStoreKit_on
         $$ [$Hpkg $Hinv]
     -- (P6.2) what an install needs: the lifecycle at the backend's open share, the hook clause,
     -- the admin steps at any backend
+    ihave #Htot' := Htot
+    iunfold auth.authRdTotal at Htot'
+    icases Htot' with ⟨-, #Hci⟩
     iunfold authInstallPre
-    iframe Hlife HwAt HLend
+    iframe Hlife HwAt HLend Hci
     iunfold authStepsAny
     iintro !> %bel %Pk' %f' %T' %Wb'
     iunfold adminW

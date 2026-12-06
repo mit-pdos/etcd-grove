@@ -409,6 +409,8 @@ theorem newAuthStore_on
     iframe Hrdt Htk0 HbkI
     isplitr
     · rw [List.replicate_zero]; iapply BigSepL.bigSepL_nil.2; itrivial
+    isplitr
+    · ileft; ipureintro; rfl
     ileft; rw [curFrac_0]; iexact Hcu
   ihave #Hci' : authCurInv (GF := GF) γa $$ []
   · iunfold authCurInv; iexact Hci
