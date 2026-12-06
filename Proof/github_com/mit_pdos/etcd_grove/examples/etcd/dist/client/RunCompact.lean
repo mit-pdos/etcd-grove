@@ -163,7 +163,7 @@ theorem RunCompact.wp_proof
   wp_start as ⟨Hlt, #Heps, Hsh⟩
   iunfold compactShare at Hsh
   icases Hsh with ⟨%Γ, %γr, %γ, %γh, %σ₀, %Hfacts, #Hms, #Hkvi, #Hpfx, Hhalf⟩
-  obtain ⟨Hauth, Hcmp, Hcret, Hrev0⟩ := Hfacts
+  obtain ⟨Hauth, Hcret, Hrev0⟩ := Hfacts
   -- compact's invariant, from the owner's half
   imod (cwInv_alloc γ ⊤) $$ Hhalf with ⟨%γF, #Hcw⟩
   ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
@@ -290,7 +290,7 @@ theorem RunCompact.wp_proof
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
     wp_apply (wp_cliCompact wp_KV_Compact cl api addrs (Classical.choice hV) Γ cctx ccd
-        (m.hdr.revision - W64 1) Hr1 Hcmp Hauth) $$ [$Hlt] as %cresp %cerr Hlt
+        (m.hdr.revision - W64 1) Hr1 Hauth) $$ [$Hlt] as %cresp %cerr Hlt
     · iframe #
     (try wp_auto)
     wp_apply Hccancel

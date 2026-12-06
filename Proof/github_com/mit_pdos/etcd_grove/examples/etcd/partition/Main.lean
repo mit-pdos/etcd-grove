@@ -86,7 +86,7 @@ theorem Main.wp_proof
   iunfold cluster3.clusterAt at Hcl
   icases Hcl with ⟨#Hsrvs, #Hbrs, #Hm₁, #Hm₂, #Hm₃, Hctl₁, Hctl₂, Hctl₃, Hob₁, Hob₂, Hob₃, Hetcd,
     %Hal⟩
-  obtain ⟨hst₂, hst₃, -, -⟩ := Hal
+  obtain ⟨hst₂, hst₃, -⟩ := Hal
   isimp only [cluster3.memberAt_none] at Hm₁ Hm₂ Hm₃
   icases Hm₁ with ⟨#Hmb₁, %Hb₁, -, #HPut₁, #HRange₁, #HDel₁, #HTxn₁, #HCmp₁, %Hnr₁, -, -, -, -, %Hp₁⟩
   icases Hm₂ with ⟨#Hmb₂, %Hb₂, -, #HPut₂, #HRange₂, #HDel₂, #HTxn₂, #HCmp₂, %Hnr₂, -, -, -, -, -⟩
@@ -104,7 +104,7 @@ theorem Main.wp_proof
   icases Hmb₃ with ⟨#Hsb₃, #Hwb₃⟩
   isimp only [cluster3.servedRegs, etcdstart.etcdKVAt_eq] at Hsb₃
   icases Hsb₃ with ⟨#BPut₃, #BRange₃, #BDel₃, #BTxn₃, #BCmp₃⟩
-  obtain ⟨-, -, -, hlog₁, -⟩ := Hp₁
+  obtain ⟨-, -, -, hlog₁⟩ := Hp₁
   -- `go cluster3.Partitioner(srvs, brs, sched)`: every member's place in the network
   ihave Hmem : ([∗list] s ∈ [s₁, s₂, s₃], ∃ id : w64, etcdstart.srvPeerCtl γn s id) $$ [Hctl₁ Hctl₂ Hctl₃]
   · iapply (BigSepL.bigSepL_cons

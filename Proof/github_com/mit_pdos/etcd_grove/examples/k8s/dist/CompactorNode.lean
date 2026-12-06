@@ -97,7 +97,7 @@ theorem CompactorNode.wp_proof
   wp_start as ⟨Htok, #Heps, #HcN⟩
   iunfold cN at HcN
   icases HcN with ⟨%π, %ρ, %Γ, %γr, %Hpp, #Haddr, #Hms, #HkvI, #Hw, #Hcs, #Hep⟩
-  obtain ⟨hauth, -, hcret, hpl, htb, hlen⟩ := Hpp
+  obtain ⟨hauth, hcret, hpl, htb, hlen⟩ := Hpp
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Hrest⟩
   ihave #Prem : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []

@@ -87,7 +87,7 @@ theorem Run.wp_proof
   imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (dir id) (dirOne_member id _)
       (by omega) (by omega)) $$ Hmarsh
     with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hcmp, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
   have Hdirok : netDirOk (dir id) :=
@@ -99,7 +99,6 @@ theorem Run.wp_proof
       (by rw [kvStateOf_rev]; rfl) ⊤) $$ Hetcd with ⟨%γc, #Hinv, Hd⟩
   -- the cluster's persistent facts, kept for the restart; `ETCD_VERIFY` off, kept likewise
   icases etcdstart.memberBoot_restartFacts γ ctxs ρ E₀ Φs id $$ Hmb with ⟨#Hrfs, Hmb⟩
-  icases etcdstart.memberBoot_cmp γ ctxs ρ E₀ Φs id false $$ Hmb with ⟨%HE0cmp, Hmb⟩
   ihave Hfresh := etcdstart.memberStartRes_fresh _ _ γn rfl $$ Hstart
   icases etcdstart.memberFreshRes_verify _ _ γn $$ Hfresh with ⟨#Hvoff, Hfresh⟩
   (try wp_auto)
