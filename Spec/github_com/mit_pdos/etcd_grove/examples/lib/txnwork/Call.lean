@@ -36,11 +36,12 @@ abbrev Call.spec : Prop :=
       (inOwn x m ∗ kvCli cl api γ ∗ sortNamesOk ∗ callUpdM γ m Q) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call)) (Val #cl))
       (Val #(boxIn x)))
-  {{ (v : GoInterface), RET #v; levelTok 0 ∗ ∃ y : Output, ⌜v = boxOut y⌝ ∗ (outOwn y errOutM ∨
+  {{ (v : GoInterface), RET #v; levelTok 0 ∗ ∃ y : Output, ⌜v = boxOut y⌝ ∗ (⌜y = errOutput⌝ ∨
       ∃ ym : OutM, outOwn y ym ∗
-        (⌜staticRef m ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
+        (⌜staticRef m ∧ outShape m ym ∧ ∀ st, (mrunL m st).1 = st ∧ outOkAt m st ym⌝ ∨
           ∃ σ : KVState, callResM m Q σ ∗
-            ⌜¬ staticRef m → GoodSt (gstOf σ) → outOkAt m (gstOf σ) ym⌝)) }}
+            ⌜¬ staticRef m → GoodSt (gstOf σ) →
+              outOkAt m (gstOf σ) ym ∧ outShape m ym⌝)) }}
 
 end spec
 

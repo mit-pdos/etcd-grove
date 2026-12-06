@@ -107,9 +107,10 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     · iframe #
       iexact Hau
     ihave Hy2 : iprop(∃ ym : OutM, outOwn y ym) $$ [Hy]
-    · icases Hy with (#Hy | ⟨%ym, #Hym, -⟩)
+    · icases Hy with (%Hy | ⟨%ym, #Hym, -⟩)
       · iexists errOutM
-        iexact Hy
+        rw [Hy]
+        iapply outOwn_errOutput
       · iexists ym
         iexact Hym
     icases Hy2 with ⟨%ym, #Hym⟩
@@ -160,10 +161,9 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     wp_apply (wp_call cl api γk x m (fun _ => iprop(False)) hAs hg) $$ [$Hlt Hau]
       as %y ⟨Hlt, Hy⟩
     · iframe #
-    icases Hy with (#Hy | ⟨%ym, #Hym, Hy⟩)
+    icases Hy with (%Hy | ⟨%ym, #Hym, Hy⟩)
     · -- an unknown outcome: contradicts the prophecy
-      ihave %hye := outOwn_fields y errOutM $$ Hy
-      have he : y.Err' = true := hye.1
+      have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
       wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
@@ -176,7 +176,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     · iexfalso
       iapply callRes_false m σ ⟨hk3, hd⟩ hser
       iexact HQ
-    have ho := (Hst.2 st0).2
+    have ho := (Hst.2.2 st0).2
     cases he : y.Err'
     · simp only [Bool.not_false]
       wp_pures
@@ -245,10 +245,9 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iexact Hau
-    icases Hy with (#Hy | ⟨%ym, #Hym, Hy⟩)
+    icases Hy with (%Hy | ⟨%ym, #Hym, Hy⟩)
     · -- an unknown outcome: contradicts the prophecy
-      ihave %hye := outOwn_fields y errOutM $$ Hy
-      have he : y.Err' = true := hye.1
+      have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
       wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
@@ -261,7 +260,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     ihave #HQ := callRes_read m _ σ hrd' $$ HQ
     iunfold readQ at HQ
     icases HQ with ⟨⟨%hgood, %hroom⟩, #Hbit⟩
-    have ho := Hσ hs hgood
+    have ho := (Hσ hs hgood).1
     obtain ⟨-, hf, hrv⟩ := mrunL_read m hg hs hrd (gstOf σ)
     have hyrev : ym.rev = W64 (σ.rev : Int) := by rw [outOkAt_rev m _ ym ho hf, hrv]; rfl
     cases he : y.Err'
@@ -328,10 +327,9 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       as %y ⟨Hlt, Hy⟩
     · iframe #
       iexact Hau
-    icases Hy with (#Hy | ⟨%ym, #Hym, Hy⟩)
+    icases Hy with (%Hy | ⟨%ym, #Hym, Hy⟩)
     · -- an unknown outcome: contradicts the prophecy
-      ihave %hye := outOwn_fields y errOutM $$ Hy
-      have he : y.Err' = true := hye.1
+      have he : y.Err' = true := by rw [Hy]; rfl
       simp only [he]
       wp_auto
       wp_apply (linkv.wp_ptr_ResolveBool_typed github_com.goose_lang.primitive.ProphId.wp_ResolveBool
@@ -344,7 +342,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
     ihave HQ := callRes_write m _ σ hg hk0 (fun hk => (h3 hk).2.1) $$ HQ
     iunfold wQ at HQ
     icases HQ with ⟨%hgood, HK⟩
-    have ho := Hσ hs hgood
+    have ho := (Hσ hs hgood).1
     cases he : y.Err'
     · simp only [Bool.not_false]
       wp_pures

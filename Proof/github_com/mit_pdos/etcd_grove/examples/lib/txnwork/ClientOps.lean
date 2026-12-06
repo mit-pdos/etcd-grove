@@ -158,6 +158,13 @@ theorem outOwn_mk_none (y : Output) (m : OutM) (hr : y.Res' = slice.nil) (hm : m
   · rw [hm]; iapply BigSepL2.bigSepL2_nil.2; iempintro
   · rw [hk, hkm]; iapply ownSlice_nil
 
+/-- **The unknown outcome's output, as a Go value** (`Output{Err: true}`: its slices nil). -/
+def errOutput : Output := { (zero_val Output) with Err' := true }
+
+/-- The unknown outcome's output holds `errOutM`. -/
+theorem outOwn_errOutput : ⊢ (outOwn errOutput errOutM : IProp GF) :=
+  outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
 /-- **An owned `[]OpOption` slice being built** (by `append`): its closures with the transformers
 `gs`, its capacity owned. -/
 def optsOwn (sl : GoSlice) (gs : List (OpFull → OpFull)) : IProp GF :=

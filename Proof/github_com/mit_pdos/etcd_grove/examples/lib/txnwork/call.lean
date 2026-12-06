@@ -119,7 +119,9 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
       iexists σ
       iframe HQ
       ipureintro
-      exact fun _ hgs => outOkAt_range m hk _ ym (Hok hgs)
+      intro _ hgs
+      have ho := outOkAt_range m hk (gstOf σ) ym (Hok.2 hgs)
+      exact ⟨ho, outShape_range m hk ym (outOkAt_fail m _ ym ho (mrunL_range_fail m hk _)) Hok.1⟩
   have hk0 : m.kind ≠ W64 0 := by rw [← hkx]; exact Hif
   simp only [hk0, ↓reduceIte]
   wp_if_destruct
@@ -143,7 +145,7 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
       iexists σ
       iframe HQ
       ipureintro
-      exact fun _ _ => outOkAt_put m hk _
+      exact fun _ _ => ⟨outOkAt_put m hk _, outShape_putIn m _ _ _ _⟩
   have hk1 : m.kind ≠ W64 1 := by rw [← hkx]; exact Hif
   simp only [hk1, ↓reduceIte]
   wp_if_destruct
@@ -169,7 +171,7 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
       ipureintro
       intro _ hgs
       rw [Hok hgs]
-      exact outOkAt_del m hk _
+      exact ⟨outOkAt_del m hk _, outShape_delIn m _ _ _⟩
   -- a transaction
   have hk2 : m.kind ≠ W64 2 := by rw [← hkx]; exact Hif
   have hk : m.kind = W64 3 := by
@@ -208,7 +210,7 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
     isplitl [HQ]
     · iexact HQ
     · ipureintro
-      exact fun hs _ => outOkAt_knf m hg hk σ Hr hs
+      exact fun hs _ => ⟨outOkAt_knf m hg hk σ Hr hs, outShape_fail m _⟩
   · -- the handler's duplicate-key refusal
     obtain ⟨e, he, -⟩ := Hd
     have hd : txnRefusal (txW m) ≠ none := by rw [he]; simp
@@ -217,7 +219,7 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
     iframe Hy
     ileft
     ipureintro
-    exact ⟨⟨hk, hd⟩, outOkAt_dup m hg hk hd⟩
+    exact ⟨⟨hk, hd⟩, outShape_fail m _, outOkAt_dup m hg hk hd⟩
   · -- too many operations: never, for a generated transaction
     obtain ⟨e, he, hd⟩ := Hd
     exact (no_tooMany m hg hk e he hd).elim
@@ -229,7 +231,8 @@ theorem call.wp_proof (wp_callRange : callRange.spec (GF := GF) (hG := hG))
     iexists σ
     iframe HQ
     ipureintro
-    exact fun _ hgs => txn_outEqual m hchk hk σ (keysIn_of_goodSt σ hgs) htm ok ms rv Hok
+    exact fun _ hgs => ⟨txn_outEqual m hchk hk σ (keysIn_of_goodSt σ hgs) htm ok ms rv Hok,
+      outShape_txn m hk rv ok ms⟩
 
 end proof
 

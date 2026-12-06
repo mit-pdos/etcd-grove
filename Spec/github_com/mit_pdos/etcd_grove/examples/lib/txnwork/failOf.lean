@@ -38,7 +38,7 @@ abbrev failOf.spec : Prop :=
         (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrDuplicateKey ↦□ err : IProp GF)) ∨
       (outOwn y (failOutM (W64 3)) ∗
         (globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrTooManyOps ↦□ err : IProp GF)) ∨
-      outOwn y errOutM }}
+      ⌜y = errOutput⌝ }}
 
 end spec
 

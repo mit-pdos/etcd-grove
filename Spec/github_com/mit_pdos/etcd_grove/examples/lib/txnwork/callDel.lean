@@ -40,7 +40,7 @@ abbrev callDel.spec : Prop :=
         <{ etcdKV γ (kvOpStep (.deleteRange (delW key e)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>) }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callDel)) (Val #cl))
       (Val #key)) (Val #e))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (outOwn y errOutM ∨
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), Q σ ∗ outOwn y ym ∗
         ⌜GoodSt (gstOf σ) → ym = (mrunL (delIn key e) (gstOf σ)).2.1⌝) }}
 

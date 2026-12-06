@@ -45,7 +45,7 @@ theorem failOf.wp_proof : failOf.spec (GF := GF) (hG := hG) := by
     wp_auto
     iapply HΦ
     iright; iright; iright
-    iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ipureintro; rfl
   | ok ii =>
     haveI := etcdError_checkComparable (GF := GF) (hlc := hlc)
     haveI := fun x y => etcdError_eq_pureWp (GF := GF) (hlc := hlc) x y
@@ -81,7 +81,7 @@ theorem failOf.wp_proof : failOf.spec (GF := GF) (hG := hG) := by
             · subst Hif; iexact HT
           · iapply HΦ
             iright; iright; iright
-            iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+            ipureintro; rfl
     · simp only [hty, ↓reduceIte]
       wp_auto
       simp only [hty, ↓reduceIte]
@@ -90,7 +90,7 @@ theorem failOf.wp_proof : failOf.spec (GF := GF) (hG := hG) := by
       wp_auto
       iapply HΦ
       iright; iright; iright
-      iapply outOwn_mk_none _ _ rfl rfl rfl rfl ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      ipureintro; rfl
 
 end proof
 

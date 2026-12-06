@@ -93,6 +93,128 @@ theorem outOkAt_del (m : InM) (hk : m.kind = W64 2) (st : GSt) :
   simp
   split <;> rfl
 
+/-- **An output as `call`'s literals build it** for `m` (see the file header): a refusal's holds only its
+code (`Output{Fail: f}`), only a range's has key-values, only a transaction's has results, and only a range
+result has key-values (`txnRes`'s `TRes{Kind: TPut}`, `TRes{Kind: TDel, N}`, `TRes{Kind: TTxn, Ok}`). -/
+def outShape (m : InM) (ym : OutM) : Prop :=
+  (ym.fail ≠ W64 0 → ym = failOutM ym.fail) ∧ (m.kind ≠ W64 0 → ym.kvs = []) ∧
+    ((m.kind = W64 0 ∨ m.kind = W64 1 ∨ m.kind = W64 2) → ym.res = []) ∧
+    ∀ r ∈ ym.res, r.kind ≠ W64 0 → r.kvs = []
+
+/-- An output with no key-values or results, a refusal's holding only its code. -/
+theorem outShape_plain (m : InM) (ym : OutM) (hk : ym.kvs = []) (hr : ym.res = [])
+    (hf : ym.fail ≠ W64 0 → ym = failOutM ym.fail) : outShape m ym :=
+  ⟨hf, fun _ => hk, fun _ => hr, fun r h => by rw [hr] at h; cases h⟩
+
+/-- A refusal's output. -/
+theorem outShape_fail (m : InM) (f : w64) : outShape m (failOutM f) :=
+  outShape_plain m _ rfl rfl (fun _ => rfl)
+
+/-- A range's output: no results, no refusal. -/
+theorem outShape_range (m : InM) (hk : m.kind = W64 0) (ym : OutM) (hf : ym.fail = W64 0)
+    (hr : ym.res = []) : outShape m ym :=
+  ⟨fun h => absurd hf h, fun h => absurd hk h, fun _ => hr, fun r h => by rw [hr] at h; cases h⟩
+
+/-- An answer the model allows, when the model's is not a refusal, is not one. -/
+theorem outOkAt_fail (m : InM) (st : GSt) (ym : OutM) (h : outOkAt m st ym)
+    (hf : (mrunL m st).2.1.fail = W64 0) : ym.fail = W64 0 := by
+  unfold outOkAt outEqualL at h
+  by_cases h1 : ym.err = true ∨ (mrunL m st).2.1.err = true ∨ ym.fail ≠ (mrunL m st).2.1.fail
+  · rw [if_pos h1] at h; cases h
+  · rw [← hf]
+    exact Classical.byContradiction fun hne => h1 (Or.inr (Or.inr hne))
+
+/-- A range's model output is no refusal. -/
+theorem mrunL_range_fail (m : InM) (hk : m.kind = W64 0) (st : GSt) :
+    (mrunL m st).2.1.fail = W64 0 := by
+  unfold mrunL; rw [if_pos hk]; rfl
+
+/-- A put's model output. -/
+theorem outShape_putIn (m : InM) (k v : GoString) (ign : w64) (st : GSt) :
+    outShape m (mrunL (putIn k v ign) st).2.1 := by
+  have hk : (putIn k v ign).kind = W64 1 := rfl
+  unfold mrunL
+  rw [if_neg (by rw [hk]; decide), if_pos hk]
+  split
+  · exact outShape_fail m (W64 1)
+  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
+
+/-- A delete's model output. -/
+theorem outShape_delIn (m : InM) (k e : GoString) (st : GSt) :
+    outShape m (mrunL (delIn k e) st).2.1 := by
+  have hk : (delIn k e).kind = W64 2 := rfl
+  unfold mrunL
+  rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide), if_pos hk]
+  dsimp only
+  split
+  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
+  · exact outShape_plain m _ rfl rfl (fun h => absurd rfl h)
+
+mutual
+/-- One response's results have key-values only if they are a range's. -/
+theorem resOneL_kvs (x : InM) : ∀ (idx : Int) (op : TOp) (mr : OpRespM),
+    ∀ r ∈ resOneL x idx op mr, r.kind ≠ W64 0 → r.kvs = []
+  | idx, op, .range _ kvs more count => by
+    intro r hr hk
+    unfold resOneL at hr
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; exact absurd rfl hk
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+  | idx, op, .put _ _ => by
+    intro r hr _
+    unfold resOneL at hr
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+  | idx, op, .delete _ n _ => by
+    intro r hr _
+    unfold resOneL at hr
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+  | idx, op, .txn _ ok rs => by
+    intro r hr hk
+    unfold resOneL at hr
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    split at hr
+    · simp only [List.mem_singleton] at hr; subst hr; rfl
+    · rcases List.mem_cons.1 hr with hr | hr
+      · subst hr; rfl
+      · exact resL_kvs x _ _ 0 rs r hr hk
+/-- The results of responses have key-values only if they are a range's. -/
+theorem resL_kvs (x : InM) : ∀ (idx : Int) (ops : List TOp) (k : Nat) (ms : List OpRespM),
+    ∀ r ∈ resL x idx ops k ms, r.kind ≠ W64 0 → r.kvs = []
+  | _, _, _, [] => by intro r hr; unfold resL at hr; cases hr
+  | idx, ops, k, m :: ms => by
+    intro r hr hk
+    unfold resL at hr
+    rcases List.mem_append.1 hr with hr | hr
+    · exact resOneL_kvs x idx (ops.getD k zTOp) m r hr hk
+    · exact resL_kvs x idx ops (k + 1) ms r hr hk
+end
+
+/-- A transaction's reply. -/
+theorem outShape_txn (m : InM) (hk : m.kind = W64 3) (rv : w64) (ok : Bool) (ms : List OpRespM) :
+    outShape m { zOut with rev := rv, ok := ok, res := txnResL m (topTxL m) ok ms } := by
+  refine ⟨fun h => absurd rfl h, fun _ => rfl, ?_, ?_⟩
+  · rintro (h | h | h) <;> (rw [hk] at h; cases h)
+  · exact resL_kvs m _ _ 0 ms
+
 /-- A store of workload keys (`GoodSt (gstOf σ)`) has its keys in the workload's (`KeysIn`). -/
 theorem keysIn_of_goodSt (σ : KVState) (h : GoodSt (gstOf σ)) : KeysIn σ.kvs := by
   intro v hv

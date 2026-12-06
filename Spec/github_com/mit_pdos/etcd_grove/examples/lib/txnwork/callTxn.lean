@@ -48,7 +48,7 @@ abbrev callTxn.spec : Prop :=
       (inOwn x m ∗ kvCli cl api γ ∗ txnUpd γ (txW m) Q) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callTxn)) (Val #cl))
       (Val #x))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (outOwn y errOutM ∨
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       (∃ σ : KVState, Q σ ∗ outOwn y (failOutM (W64 1)) ∗ ⌜txnRefusedAt (txW m) σ⌝) ∨
       (outOwn y (failOutM (W64 2)) ∗ ⌜∃ e : v3rpc.CheckErr,
         txnRefusal (txW m) = some e ∧ e.desc = go_etcd_io.etcd.cache.v3.dupKeyDesc⌝) ∨
