@@ -426,3 +426,15 @@ the clause of every directory of the roots' trees at every step. Until then the 
 - Go: nothing was run. R1 needs a non-root uid and umask 0o400 on C.
 - The older `DirReadNext` claims on ext4 htree under concurrent change (completeness at the end, no
   duplicate without a touch), including a directory that becomes indexed during a read.
+
+### The author's follow-up (helper H52, 2026-12-06)
+
+- R1: the held text now says the boot-tree argument rests on the umask clause held with it on
+  `i88w-permenv/2026-12-06` (`3a23e36176`, with the default-ACL sentence `a60a09e532`); the three are
+  one packet and land together (`1824e3e71b`, held).
+- R2: the fd-limit clause says it bounds the depth of the trees `os.RemoveAll` removes (`1824e3e71b`,
+  held).
+- R3: `model_os_removeall.go` says "with every inode covered (`FsNoErrOn`)" (`ec3f1e5a1c`).
+- R4: the `doc.go` row re-laid (`1824e3e71b`).
+- The raw output of the C runs (`TestAtRemoveAllChunks`, `TestNoIoErrPermDirRead`, and H51's
+  `TestAtCalls` etc.) is in `notes/axiom-review/fs-r2-pathfits/`.
