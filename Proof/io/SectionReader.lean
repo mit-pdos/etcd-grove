@@ -106,40 +106,108 @@ instance io.writerOk_persistent (w : GoInterfaceOk) (Wr : Bool → List w8 → I
     (E : GoInterface → IProp GF) : Persistent (io.writerOk w Wr E) := by
   unfold io.writerOk; infer_instance
 
-/-- **The `io.Writer` `w`'s contract up to `L` bytes** (persistent; #88 W3e, coordinator-E 7457573510):
-`io.writerOk`'s `Write`, promised only when the bytes written so far and the chunk fit in `L`
-(`bs.length + chunk.length ≤ L`): what a file's writer gives (`io.writerStream`'s `lim`, the file model's
-bound). Every `io.writerOk` is one (`io.writerOk_le`). Kept here until a general Perennial proposal lands
+/-- **The `io.Writer` `w`'s contract up to `L` bytes** (persistent; #88 W3e, coordinator-E 7457573510,
+7458132819, 7458562239), shaped as `io.writerStream` (`Proof/io/WriterStream.lean`): `Write(p)` of a
+slice holding `chunk` (read at `dq`, given back), promised only when the bytes written so far and the
+chunk fit in `L` (`bs.length + chunk.length ≤ L`: what a file's writer gives, `io.writerStream`'s `lim`,
+the file model's bound), from `Wr c bs` (`c`: whether a `Write` has returned) either returns `nil` having
+written all of `chunk` (`n = len(chunk)`, `Wr true (bs ++ chunk)`), or returns an error `fmt` formats
+(`fmtErrorOkOrNil`) of the error predicate `E`, and then either leaves the writer broken, `B bs chunk`
+(the client's predicate of a failed write of `chunk` after `bs`), with `n < len(chunk)`, or has written
+all of `chunk` (`n = len(chunk)`, `Wr true (bs ++ chunk)`): `io.CopyN` takes a full count as success
+(`nonissues/go-io-copyn-success-after-full-write-error.md`). Every `io.writerOk` is one, its broken
+state a prefix written (`io.writerOk_le`). Kept here until a general Perennial proposal lands
 (`notes/perennial-changes.md`, "`io.writerOkLe`"). -/
 def io.writerOkLe (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (B : List w8 → List w8 → IProp GF) (E : GoInterface → IProp GF := fun _ => iprop(True)) :
+    IProp GF :=
   iprop(□ ∀ (p : GoSlice) (dq : DFrac) (chunk bs : List w8) (c : Bool),
     ⌜bs.length + chunk.length ≤ L⌝ →
     {{ p ↦*{dq} chunk ∗ Wr c bs }}
       (App (Val #(methods w.ty go!"Write" w.v)) (Val #p))
-    {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
-        ∃ k : Nat, p ↦*{dq} chunk ∗ Wr true (bs ++ chunk.take k) ∗
-          ⌜sint.Z n = k ∧ k ≤ chunk.length ∧ (err = GoInterface.nil → k = chunk.length)⌝ ∗
-          fmtErrorOkOrNil err ∗ (⌜err = GoInterface.nil⌝ ∨ E err) }})
+    {{ (n : w64) (err : GoInterface), RET (PairV #n #err); p ↦*{dq} chunk ∗
+        ((⌜err = GoInterface.nil ∧ sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk)) ∨
+         (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOkOrNil err ∗ E err ∗
+          ((⌜sint.Z n < chunk.length⌝ ∗ B bs chunk) ∨
+           (⌜sint.Z n = chunk.length⌝ ∗ Wr true (bs ++ chunk))))) }})
 
 instance io.writerOkLe_persistent (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF) : Persistent (io.writerOkLe w L Wr E) := by
+    (B : List w8 → List w8 → IProp GF) (E : GoInterface → IProp GF) :
+    Persistent (io.writerOkLe w L Wr B E) := by
   unfold io.writerOkLe; infer_instance
 
-/-- **An unbounded writer is bounded at any `L`.** -/
+/-- **An unbounded writer is bounded at any `L`**, its broken state a prefix written. -/
 theorem io.writerOk_le (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF) : io.writerOk w Wr E ⊢ io.writerOkLe w L Wr E := by
+    (E : GoInterface → IProp GF) :
+    io.writerOk w Wr E ⊢
+      io.writerOkLe w L Wr (fun bs chunk => iprop(∃ k, ⌜k ≤ chunk.length⌝ ∗ Wr true (bs ++ chunk.take k)))
+        E := by
   iintro #Hw
   iunfold io.writerOk at Hw
   iunfold io.writerOkLe
   imodintro
   iintro %p %dq %chunk %bs %c %_ %Φ !> Hpre HΦ
   iapply Hw $$ %p %dq %chunk %bs %c Hpre
-  iexact HΦ
+  inext
+  iintro %n %err ⟨%k, Hp, HWr, %h, #Hf, HE⟩
+  obtain ⟨hn, hk, hnil⟩ := h
+  iapply HΦ
+  iframe Hp
+  rcases err with ei | _
+  · iright
+    isplitr
+    · ipureintro; intro h; cases h
+    iframe Hf
+    icases HE with (%h0 | HE)
+    · cases h0
+    iframe HE
+    by_cases hkl : k = chunk.length
+    · iright
+      subst hkl
+      rw [List.take_length]
+      iframe HWr
+      ipureintro; exact hn
+    · ileft
+      isplitr
+      · ipureintro; omega
+      iexists k
+      iframe HWr
+      ipureintro; exact hk
+  · ileft
+    have hkl : k = chunk.length := hnil rfl
+    subst hkl
+    rw [List.take_length]
+    iframe HWr
+    ipureintro; exact ⟨rfl, hn⟩
+
+/-- **A writer's contract keeps a prefix** (#88 W3e): the bytes written start with `bs₀` once they do
+(the backend's `snapshot.WriteTo`: what `io.writerOk_le`'s broken state then says is a write after `bs₀`). -/
+theorem io.writerOk_pre (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) (bs₀ : List w8) :
+    io.writerOk w Wr E ⊢ io.writerOk w (fun c bs => iprop(Wr c bs ∗ ⌜bs₀ <+: bs⌝)) E := by
+  iintro #Hw
+  iunfold io.writerOk at Hw
+  iunfold io.writerOk
+  imodintro
+  iintro %p %dq %chunk %bs %c %Φ !> ⟨Hp, HWr, %hpre⟩ HΦ
+  iapply Hw $$ %p %dq %chunk %bs %c [Hp HWr]
+  · iframe
+  inext
+  iintro %n %err ⟨%k, Hp, HWr, %h, #Hf, HE⟩
+  iapply HΦ
+  iexists k
+  try dsimp only
+  iframe Hp
+  isplitl [HWr]
+  · iframe HWr
+    ipureintro; exact List.IsPrefix.trans hpre (List.prefix_append _ _)
+  iframe Hf HE
+  ipureintro; exact h
 
 /-- **A writer bounded at `L` is bounded at any `L' ≤ L`.** -/
 theorem io.writerOkLe_mono (w : GoInterfaceOk) (L L' : Nat) (Wr : Bool → List w8 → IProp GF)
-    (E : GoInterface → IProp GF) (h : L' ≤ L) : io.writerOkLe w L Wr E ⊢ io.writerOkLe w L' Wr E := by
+    (B : List w8 → List w8 → IProp GF) (E : GoInterface → IProp GF) (h : L' ≤ L) :
+    io.writerOkLe w L Wr B E ⊢ io.writerOkLe w L' Wr B E := by
   iintro #Hw
   iunfold io.writerOkLe at Hw
   iunfold io.writerOkLe
