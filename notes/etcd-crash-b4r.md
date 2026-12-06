@@ -17,6 +17,40 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W5, (a′) WIP, 2026-12-06; the stop entry below)
+
+- **(a′) written, commit `f9e4f7a44a` (WIP).** Build (fk-lean2, pin e52e) of `…crash.{BackendKeep, MemberSlotAlloc,
+  CrashImageKRFHolds, MemberGen, CrashImageK}` and `…etcdserver.MemberDir`: **exit 0**. MemberBoot, MemberBootHolds and
+  MemberCrashBoot were NOT built. MemberBoot is known red at `memberKeepR_crash_law_holds` (not adjusted).
+- **Done (green):**
+  - `srvCrashImageAtK` has `snapDirPre` in its snapshot row (`InvCrashImage.lean`).
+  - `srvKeepRF_crash_law_holds` frames the `Hspre` it used to drop.
+  - `srvCrashImageRest`'s files row is the keep form, the same as `srvCrashImageAtK`'s (`KeepSlotRows.lean`).
+  - `srvCrashImage_splitK` takes `srvCrashImageAtK`.
+  - `memberRestart` is over `srvCrashImageK` (`MemberGen.lean`). `memberRestartK` is deleted (no twins).
+  - `memberImageRowsR` takes `i0` and holds `bkImgRow k.h.R k.J i0 D`, not `fileHolds`.
+  - `memberBackend.law`'s second phase now takes only `memberDurOut` and `bkNameF (L') k.h.R k.J i0`. The
+    path/call shares, `osInv`, `osSharedInv` and `PathFits` are dropped.
+  - `memberBackend_phase2` takes `fileHoldsMDurS`, which it settles to `MDurC` via `bkImgAny_not_fresh`.
+    `_KeepBc` gets it from `fileHoldsMDurS_crash`, `_KeepB` from `fileHoldsMDurC_S`.
+  - `crashImage_ofR` produces `srvCrashImageAtK`. Its inputs are the WAL area `a` (with `hR : a.R = k.h.R`), `cid`,
+    `iw`, `walImgRow … false a k.J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp)` and `snapDirPre`.
+- **Written, unbuilt:** `memberGen_boot.law` (`MemberBoot.lean:116`) and `MemberCrashBoot.lean:741` (`iunfold
+  srvCrashImageK`). MemberBootHolds needs no edit.
+- **Next: `memberKeepR_crash_law_holds` (`MemberBoot.lean` ~214-412).**
+  - Keep `treeSplitKW`'s rows instead of `-`: `walCrashTok` (Hct'), `#walAreaOk`@W' (Hao'), `walAreaRes` (Hres'),
+    `#osSpineDur@L'` (Hspd'). Also keep the area root's first call half: today `osCallPerm_halve … with ⟨-, Hcw2⟩`
+    drops it, and `walAreaHeld` needs it.
+  - Build `bkNameF` with `osCommitLb_zero` + `bkNameF_fresh … hV2 J $$ Hsh1 Hlb Hdbn`, and pass it to `Hcont` in
+    place of `Hpb Hcb Hdbn Hosi Hsh1 fit`.
+  - Assemble `walImgRow` (`walFilesK` from `memberDur_crash`'s `Hwf`, `Hao'`, `srvCrashRowsK` = `Hct'` + spine)
+    and `walAreaHeld_intro` (`osPathS_root`), as `CrashImageKRFHolds.lean:613-635` does. Then `crashImage_ofR` with
+    `Hspre` (from `hlaw`) and `Hwh`. Delete `hconv`.
+  - **Open:** `walAreaHeld_intro` needs `walAreaFacts` (`InArea r dir "wal"`, `cleanAbsPath r`). The member's
+    `srvKNOk` (the `hk` destructure) does not carry them. `srvKeepRF` gets them from `srvKeepRest`'s `hwa`. Either
+    add them to `srvKNOk` (internal keep vocabulary, producers in MemberSlotAlloc) or find them in the keep. **Check
+    with 03 before adding.**
+
 ## START HERE (agent B4R-W5, stages 0-1, 2026-12-06; B4R-W4's below)
 
 - **Stage 0 DONE (green, no edits).** fk-lean2, pin e52e, targets `…dist.crash.MemberBootHolds`, `…MemberCrashBoot` on
