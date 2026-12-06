@@ -108,7 +108,9 @@ def srvCall (s : Loc) (ρ : ReqNames) (ctx : GoInterface) : IProp GF :=
 /-- `putAppliedOk` but the caller's reader slot: the answer's facts (the vertical slice's unit
 V1: what the client learns of the response; `client/v3/Results.lean`'s `etcd_putRunOk`), with
 (2026-10-14, unit C2a) the write's witness at the read names `γw` (`appliedWit`), and (the
-vertical slice's unit V2) the log the put met extending the caller's floor `F`. -/
+vertical slice's unit V2) the log the put met extending the caller's floor `F`; (#81 D12kv, 2026-12-05, ledger of that date) the
+reply's runtime cells (`txn.putRespRt`, `EtcdServer.Put.spec`'s), so that the handler's reply can be frozen for the
+wire. -/
 def putApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) :
     IProp GF :=
@@ -117,6 +119,7 @@ def putApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     ⌜apply.applyStep (apply.withHeader (irrPut o) hm) true x x' (.dispatched (.applied l false) skip) ∧
       r = W64 (x.log.length : Int) ∧ F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63⌝ ∗
     apply.putOutcomeIs x.log o resp GoInterface.nil (.applied l false) ∗
+    txn.putRespRt resp (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
     (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
@@ -136,7 +139,8 @@ def putAppliedOk (s : Loc) (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) 
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(srvLeadTimeReader s ∗ putApplied E γw F o Q resp r)
 
-/-- `deleteAppliedOk` but the caller's reader slot (as `putApplied`). -/
+/-- `deleteAppliedOk` but the caller's reader slot (as `putApplied`; #81 D12kv: the reply's runtime cells,
+`txn.delRangeRespRt`). -/
 def deleteApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (op' : OpFull)
@@ -147,6 +151,7 @@ def deleteApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFu
       r = W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int) ∧
       F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63⌝ ∗
     apply.deleteOutcomeIs x.log op' resp GoInterface.nil (.applied l false) ∗
+    txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else []) ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
     (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
@@ -211,7 +216,8 @@ serializable, the log extending the log applied through an index at least `c` (`
 2026-10-13, unit 4b), the log extending the floor `F` (the vertical slice's unit V2), and
 (2026-10-14, unit T1) a linearizable read's log the mode's KV model (`kvModel`; the auth
 component's stage 4) of a committed raft log at which the read's update gave `□ Q`; (auth-lease S3a, rev 6) with auth on at the
-lease mode `none`, that raft log's lease table empty (the read side of rev 6's guard). -/
+lease mode `none`, that raft log's lease table empty (the read side of rev 6's guard); (#81 D12kv, 2026-12-05,
+ledger of that date) the reply's runtime cells (`txn.rangeRespRt`, `rangeReadOkM`'s). -/
 def rangeAnsOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (r : w64) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -221,11 +227,12 @@ def rangeAnsOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
     (if o.base.serializable then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
-    (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true))
+    (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
+    txn.rangeRespRt resp)
 
 /-- **A successful read-only `Txn` of `t`, at the handler's level, in the auth mode `on`**
 (`txnReadOk` but the header's fields; unit W-M3: with the read deposit's result, as
-`rangeAnsOkM`'s). -/
+`rangeAnsOkM`'s; #81 D12kv: the reply's runtime cells, `txn.txnRespRt`). -/
 def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -237,7 +244,8 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
         ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
-      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2)
+      (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
+    txn.txnRespRt resp)
 
 /-- **A successful `Range` of `o`, at the handler's level** (`rangeAnsOkM` with auth off: the log
 the KV model of a committed raft log). -/
@@ -253,7 +261,8 @@ abbrev txnReadAns (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
 
 /-- **A successful writing `Txn` of `t`, at the handler's level** (`txnAppliedOk` but the
 header's fields): the request the proposed data decode to, applied by the apply thread at `x`,
-the response the transaction's, the header's revision `r` its write revision. -/
+the response the transaction's, the header's revision `r` its write revision; (#81 D12kv, 2026-12-05) the reply's runtime cells (`txn.txnRespRt`,
+`txnAppliedOk`'s). -/
 def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnModel)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
@@ -266,7 +275,7 @@ def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnM
       F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63 ∧
       -- (linkv-txn stage B1, 2026-10-20) the ranges run
       skip = false⌝ ∗
-    apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗
+    apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗ txn.txnRespRt resp ∗
     srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit γw x'.log ∗
     E.Nx x'.log ∗ ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
     (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))

@@ -5,7 +5,7 @@
 #
 # `newServer` and `StartServer`: a member's configuration and server, and the one member's start
 # (the server's results, linked in its `Link.lean`; the feature gate's trust-boundary axiom)
-etcdserver_NewServer: @
+etcdserver_NewServer+Off: @
 EtcdServer__Start: @
 # (featuregate-3, 2026-11-23) the feature gate, proved (until then the trust-boundary axiom
 # `features.NewDefaultServerFeatureGate.wp_proof`): featuregate's `New`, `Add`, `Enabled` over
@@ -19,7 +19,7 @@ featureGate__Enabled:
 featureGate__GetAll: maps_Copy
 features_NewDefaultServerFeatureGate: featuregate_New featureGate__Add featureGate__Enabled featureGate__GetAll
 # (periodic mode, 2026-11-02) `newServer` is `newServerMode` in revision mode
-etcdstart_newServerMode: features_NewDefaultServerFeatureGate etcdserver_NewServer
+etcdstart_newServerMode: features_NewDefaultServerFeatureGate etcdserver_NewServer+Off
 etcdstart_newServer: etcdstart_newServerMode
 etcdstart_StartServer: etcdstart_newServer EtcdServer__Start
 # (F7 step 2) the same with the member's lessor at the caller's name (`NewServer.specAt`, linked in the

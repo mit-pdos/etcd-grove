@@ -12,7 +12,7 @@ crash lemmas over the file extension's restart resources (`crashRest`).
   `nameCrash_crash`: after a crash, the new tree's entry satisfies `P`.
 * `fileHoldsMDur i D`: bbolt's `fileHoldsM i D` with every byte durable and the size settled, defined
   in bbolt's API (`Spec/go_etcd_io/bbolt/ApiCrash.lean`, with `fileHoldsMDur_holds`; moved there by W5,
-  so that bbolt's crash-mode `DB.Close.specC` can give it), the names exported here.
+  so that bbolt's crash-mode `DB.Close.spec` at `inv` can give it), the names exported here.
   `fileHoldsMDur_crash`: a file the new tree names comes back whole at the new generation.
 * `fileAtCrash path D P` (`fileAtF` with the name's `nameCrash (P i)` and the file `fileHoldsMDur`):
   `fileAtDur` (the name durable, `P i v := v = some (.file i)`) and `fileAtPend` (linked, the directory
@@ -83,22 +83,6 @@ theorem crashLeaves_fresh (V : Hist) (hV : V.2 = []) (j : Ino) (b : GoString) :
 theorem crashLeaves_mono {h : NamesH} {j : Ino} {b : GoString} {P P' : Option Node → Prop} {n : Nat}
     (hc : CrashLeaves h j b P n) (hP : ∀ v, P v → P' v) : CrashLeaves h j b P' n :=
   fun K hK => hP _ (hc K hK)
-
-/-- A crash leaves the bytes of a file whose bytes are all durable and whose size cannot move. -/
-theorem fileCrashed_dur {m : OsMeta} {dq : DFrac} {bs : List w8} {f : OsFile}
-    (hlo : m.lo = bs.length) (hhi : m.hi = bs.length)
-    (hc : FileCrashedR m [(0, dq, bs.map durB)] (some f)) : f.contents = bs := by
-  obtain ⟨-, h1, h2, hr, -, -⟩ := hc f rfl
-  have hs : f.size = bs.length := by omega
-  apply List.ext_getElem
-  · simp [OsFile.contents, hs]
-  · intro k hk1 hk2
-    simp only [OsFile.contents, List.getElem_map, List.getElem_range]
-    have hk : k < (bs.map durB).length := by simpa using hk2
-    rcases hr _ (List.mem_singleton_self _) k hk (by simp; omega) with ⟨s, hs'⟩ | ⟨hl, -⟩
-    · simp only [List.getElem_map, List.mem_singleton, Prod.mk.injEq] at hs'
-      simpa using hs'.1
-    · simp at hk hl; omega
 
 end pure
 

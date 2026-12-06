@@ -491,7 +491,7 @@ theorem srvTpPend_fire (s : Loc) (M : auth.AuthMode) (wt : GoInterface) (P : w64
       simp only [auth.tpReady]
       rw [Hy γa rfl]
       iunfold auth.tpShot; iexact Hlb
-    | off => simp only [auth.tpReady]; itrivial
+    | offN _ => simp only [auth.tpReady]; itrivial
     | any => simp only [auth.tpReady]; itrivial
   · iunfold auth.tpShot at Hshot
     icases monoNatLbOwn_valid γy (1 : Qp).half 0 1 $$ Hmine Hshot with %Hv

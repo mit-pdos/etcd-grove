@@ -27,7 +27,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDi
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistK
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerCDist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DataDir
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KeepSlotRows
 
 @[expose] public section
 
@@ -333,7 +333,7 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction
@@ -379,12 +379,11 @@ abbrev NewServer.specArmC_distK [π : Net.NetProtoGS] (ρo : ReqNames) (S : Raft
   ¬ clusterNoSnap γ.cl →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = false →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false ρ.rd.kv.cret →
-  E₀.cmp = false →
+  cfg.AutoCompactionRetention' = W64 0 →
+  E₀.cmp = ρ.rd.kv.cmp →
   E₀.Nx = srvApi.kvNx ρ.rd false →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -496,74 +495,14 @@ abbrev NewServer.specCanon_dist [π : Net.NetProtoGS] (ds : DataDir) (on cmp : B
   match ds with
   | .fresh => NewServer.specArmF_dist (GF := GF) (hG := hG) on cmp
   | .crash ρo S σ i A D mb M =>
-      on = false → cmp = false → NewServer.specArmC_dist (GF := GF) (hG := hG) ρo S σ i A D mb M
+      on = false → NewServer.specArmC_dist (GF := GF) (hG := hG) ρo S σ i A D mb M
 
 /-! ## The crash-aware law (CS-8; P4-2's text, `notes/etcd-crash-t7.md` § "P4-2")
 
 The keep-dependent rows of a run whose crash keeps live in the keep slot `srvKeepInv` (`SrvKeep.lean`), and the law
 `NewServer.crashAware_dist.law`: the dist arms `specArmF_distK`/`specArmC_distK` at those rows. A `.law` (a `Prop`),
-not an axiom: P4 takes it as a hypothesis; the crash-aware canonical proof (A) discharges it. -/
-
-/-- **The fresh WAL area without its crash token and disk fragment** (`walAreaFresh`'s rows but `WalFs.walCrashTok`,
-which a run over the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`; B4 S4,
-2026-12-04: and but `WalFs.walAbsent a.dir`, which the slot's `walNoSaveF` holds). -/
-def walAreaFreshK (dir : GoString) : IProp GF :=
-  iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
-    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-     iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
-      Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
-      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
-
-/-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
-crash token in the keep slot: `walAreaFreshK`). -/
-def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshK (srvWalDirOf cfg.DataDir') ∗
-    dataAreaFresh cfg.DataDir')
-
-/-- **The WAL's slot over the keep slot, with a first start's leftovers** (B4 S3, 2026-12-04;
-`notes/etcd-crash-b4-trusted.md` §2.2): `wal.bootResLeftD cfg`'s rows in the keep slot's form, as `wal.bootResK` is
-`wal.bootRes`'s: (A) the WAL area fresh (`walAreaFreshK`) and the data directory with leftovers from before
-`wal.Create`, or (B) the WAL area holding `Create`'s blank WAL (`walAreaBlankK`) and the data directory with any
-first start's leftovers; the area's crash token in the keep slot. `wal.bootResK` is an instance
-(`wal.bootResK_bootResLeftK`). (B4 S10, 2026-12-04, `notes/etcd-crash-b4.md` §10.1) The data directory with half of
-each claim on its names (`dataAreaLeftK`; was `dataAreaLeft`, the whole claims): the other halves are in the keep slot's
-`.first false` row (`dataKeepF`), in a shape every crash keeps as a first start's leftovers. (B4 S17, 2026-12-04, WN-1
-Q4) Or (C) the WAL area holding a blank WAL whose name may not be durable (`walAreaUnnamedK`) and the data directory
-with leftovers from before `wal.Create`. -/
-def wal.bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
-  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
-    ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false) ∨
-     (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' true) ∨
-     (walAreaUnnamedK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false)))
-
-/-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
-at `.restart false false` in its own form (raft's durable state `raftState … S` and the vacancy's crash token, until
-`newRaftNode` moves them into `srvDurKeep`'s crash-aware invariant; the snapshot directory's `snapDirKeep`,
-`srvSnapKeepK`), at the removal counter `γm` of the restart's key. -/
-def srvCrashImageRest (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
-    (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
-    (M : GMap Loc MemStorNamesRec) (γm : GName) : IProp GF :=
-  iprop(⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
-    ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
-      imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
-    (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
-    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
-    confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
-    wal.crashImageR γ.cl S σ ∗
-    (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
-    (∃ (γd : GName) (c : Nat), ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      -- (F1 option 2, 2026-12-04) the restart prefix's handle (`srvCrashImageAt`'s row; not the slot's)
-      snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-      monoNatAuthOwn γm 1 c))
-
-/-- **The keep row's facts over the keep slot**: `srvKeepRow`'s pure facts tying the run's raft node names `γrn` to
-the member, its pieces (`srvDurKeep`, `srvWalKeep`, the snapshot directory's keep, the spine) being in the slot. -/
-def srvKeepRowF (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : IProp GF :=
-  iprop(∃ (cid : w64) (jd : Fs.Ino), ⌜γrn.node = γ ∧ γrn.id = id ∧
-    γrn.wal.h.dir = srvWalDirOf dd ∧ γrn.wal.h.md = walMetaEnc id cid ∧ (dd, jd) ∈ γrn.wal.h.R ∧
-    (γrn.wal.h.r, γrn.wal.h.jr) ∈ γrn.wal.h.R ∧ γrn.wal.h.r ≠ dd ∧ IsUnder γrn.wal.h.r γrn.wal.h.dir⌝)
+not an axiom: P4 takes it as a hypothesis; the crash-aware canonical proof (A) discharges it. The rows outside the slot (`wal.bootResK`, `wal.bootResLeftK`, `srvCrashImageRest`, `srvKeepRowF`) are
+etcdserver's `KeepSlotRows.lean` (moved there 2026-12-05, the one-spec plan's M0). -/
 
 /-- **The crash-aware `NewServer` law on a member machine** (CS-8; P4-2's text): at the generation `L`, the phase
 variable `γph`, the slot's crash token's name `γt` (P4-4: the slot's crashed side), the slot's key `kr` and the backend's keeps `Kb`/`Kbc` (P4: `memberKbOf`/`memberKbcOf`), the dist
@@ -597,7 +536,7 @@ abbrev NewServer.crashAware_dist.law [π : Net.NetProtoGS] (ds : DataDir) (on cm
       (fun cfg γ id γrn => iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id cfg.DataDir' γrn))
       (fun _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph))
   | .crash ρo S σ i A D mb M =>
-      on = false → cmp = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
+      on = false → NewServer.specArmC_distK (GF := GF) (hG := hG) ρo S σ i A D mb M
         (fun cfg γ id => iprop(∃ (γm γd : GName),
           ⌜kr = srvKeyR ρo γm D ∧ γ.snapLoc id = some γd⌝ ∗
           srvCrashImageRest γ ρo id cfg.DataDir' S σ i A D mb M γm ∗ (∃ x, nodeVacantA γ.cl id x) ∗
@@ -674,8 +613,8 @@ theorem NewServer.specCanon_dist_C [π : Net.NetProtoGS]
     (h : ∀ ρo S σ i A D mb M,
       NewServer.specCanon_dist (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC_dist (GF := GF) (hG := hG) := by
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
+  have h' := h ρo S σ i A D mb M rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply h' $$ [Hpre]

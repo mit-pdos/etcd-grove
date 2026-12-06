@@ -137,7 +137,7 @@ theorem features.wp_NewDefaultServerFeatureGate :
 
 theorem wp_newServerMode :
     EtcdGrove.etcdstart.newServerMode.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServer
+  EtcdGrove.etcdstart.newServerMode.wp_proof features.wp_NewDefaultServerFeatureGate wp_NewServerOff
 
 theorem wp_newServer :
     EtcdGrove.etcdstart.newServer.spec (GF := GF) (hG := hG) :=

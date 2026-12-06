@@ -53,41 +53,44 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_start as ⟨Ht, Hc, Hkey⟩
   unfold boltTx boltCur
   icases rdCur_open _ _ tx c q T es pos hro $$ [Ht Hc] with
-    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, Hk, #Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf, Hcl⟩
+    ⟨%K, %v, %r, %b, %stk, %els, %bv, %ibp, %pp, %qk, %dq, Hk, Hb, Hc, Hs, Hcap, #Hreg, #Hvo, %Hf,
+      Hcl⟩
   · iframe
   obtain ⟨-, hfacts, -⟩ := Hf
   have hok := hfacts.2.1
-  have hlen : es.length = (rEnts v bv).length := by rw [hfacts.2.2.1, rEnts_length]
+  have hlen : es.length = (rEnts v bv).length := rdCurFacts_len v bv es hfacts
   have hsk : seekIdx es kb = ((rEnts v bv).takeWhile (entLt kb)).length := by
-    rw [hfacts.2.2.1]; exact seekIdx_rEnts v bv kb
-  icases (persistent_entails_left (rdTxK_view K tx .loan q T v)) $$ Hk with ⟨Hk, %Hvw⟩
+    rw [rdCurFacts_seekIdx v bv es kb hfacts]; exact seekIdx_rEnts v bv kb
+  icases (persistent_entails_left (rdTxK_view K tx .loan qk T v)) $$ Hk with ⟨Hk, %Hvw⟩
   obtain ⟨-, C, hokC, hvC⟩ := Hvw
   have hpv : v.pages = C.pages := by rw [← hvC]; rfl
   obtain ⟨-, -, -, pht, hpht⟩ := hokC.1
   rw [← hpv] at hpht
-  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan q T v) $$ Hk
+  ihave #Hpkg := (rdTxK_pkgInit _ tx .loan qk T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
-  icases rdTxK_flags_acc K tx .loan q T v $$ Hk with ⟨Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
-  unfold rBktP
-  icases Hb with ⟨#HIB, #Htx, #Hbks, #Hpage, #Hroot, #Hnodes, #Hhdr, #Hil⟩
+  icases rdTxK_flags_acc K tx .loan qk T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
+  iunfold rBktP at Hb
+  icases Hb with ⟨HIB, Htx, Hbks, Hpage, Hroot, Hnodes, #Hhdr, Hil⟩
   wp_auto
   rw [decide_eq_false Hdbn]
   simp only [Bool.not_false]
   wp_apply hA
   try wp_auto
   ihave Hk := Hkcl $$ Hmg Hdb Hw
-  wp_apply hseek K tx .loan q T v b DFrac.discard bv ibp pp c stk els key (KeyR.heap dk) kb hok.1
-    hok.2.1 $$ [Hk Hc Hs Hcap Hkey]
-    as %k %vl %fl ⟨%stk', %els', %e, %pid, %pg, Hk, -, Hc, Hs, Hcap, Hkey, %Hr, Hkv⟩
-  · iframe; unfold rBktP keyR; iframe; iframe #
+  ihave Hb : rBktP (GF := GF) v tx b dq bv ibp pp $$ [HIB Htx Hbks Hpage Hroot Hnodes Hil]
+  · unfold rBktP; iframe; iframe #
+  wp_apply hseek K tx .loan qk T v b dq bv ibp pp c stk els key (KeyR.heap dk) kb hok.1
+    hok.2.1 $$ [Hk Hb Hc Hs Hcap Hkey]
+    as %k %vl %fl ⟨%stk', %els', %e, %pid, %pg, Hk, Hb, Hc, Hs, Hcap, Hkey, %Hr, Hkv⟩
+  · unfold keyR; iframe
   obtain ⟨hrt, hpa, hfl, hidx⟩ := Hr
   obtain ⟨s0, hp0⟩ := rRoute_seekPos kb hok pht hpht _ hrt
   rw [← hsk] at hp0
   obtain ⟨els2, e2, pid2, pg2, hp2, hpa2, hn2, -, hwf2, h162, -⟩ :=
     rRoute_last v bv pp kb _ _ hok.2.1 hrt
   have he2 := (List.append_inj' hp2 rfl).2
-  simp only [List.cons.injEq, and_true] at he2
+  simp only [List.cons.injEq, _root_.and_true] at he2
   subst he2
   have hpg : pg2 = pg := rPageAt_det v bv pp pid2 pid _ pg2 pg hpa2 hpa
   rw [hpg] at hwf2 h162
@@ -110,9 +113,9 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_auto
   rw [hlf.2.1]
   wp_auto
-  icases rd_hdr_acc K tx .loan q T v b DFrac.discard bv ibp pp pid e.page' pg hlf.1 h162 $$ [Hk]
+  icases rd_hdr_acc K tx .loan qk T v b dq bv ibp pp pid e.page' pg hlf.1 h162 $$ [Hk Hb]
     with ⟨%dqh, Hh, Hhb⟩
-  · iframe; unfold rBktP; iframe #
+  · iframe
   obtain ⟨hd, hH⟩ : ∃ hd, pageHdr pg = hd := ⟨_, rfl⟩
   have hcz : uint.Z hd.count' = (pageCount pg : Int) := by unfold pageCount; rw [hH]
   have hcL := pageCount_lt pg
@@ -120,7 +123,7 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   wp_apply hCnt e.page' hd dqh $$ [Hh] as Hh
   · iexact Hh
   ihave Hkb := Hhb $$ Hh
-  icases Hkb with ⟨Hk, -⟩
+  icases Hkb with ⟨Hk, Hb⟩
   ihave Hs := Hsback $$ He
   rw [show (els' ++ [e]).set (↑els'.length : Int).toNat e = els' ++ [e] by simp]
   unfold keyR
@@ -135,29 +138,26 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_pos hlt] at hsl
     subst hsl
     have hent := rPosAt_ent' _ _ _ hp0 (by omega) e pid pg _ (by simp) hlf
-    icases rKV_curAt γ tx r v bv es (seekIdx es kb) pg (pageSeekIdx pg kb) k vl fl hfacts.2.2.1
-      hent $$ [Hkv] with ⟨#Hca, %Hfl⟩
+    ihave #Hca := rKV_pub γ tx r v bv es (seekIdx es kb) pg (pageSeekIdx pg kb) k vl fl hfacts
+      hent $$ [Hkv]
     · iframe #; iexact Hkv
-    have hes' : es[seekIdx es kb]? = some (leafKey pg (pageSeekIdx pg kb),
-        leafValue pg (pageSeekIdx pg kb)) := by
-      have h := rEnts_get v bv _ pg _ hent; rw [← hfacts.2.2.1] at h; exact h
-    ihave %Hkn := curAt_some_key γ tx es (seekIdx es kb) k vl _ hes' $$ Hca
-    have hflb : fl &&& W32 1 = W32 0 := by
-      obtain ⟨hpgm, -⟩ := rEnts_mem v bv _ pg _ hent
-      have := hfacts.2.2.2 pg hpgm _ hlt
-      unfold leafFlags at this; rw [← Hfl] at this; exact (w32_and_one fl).2 this
+    obtain ⟨e0, he0⟩ : ∃ e0, es[seekIdx es kb]? = some e0 := by
+      have hlt' := (List.getElem?_eq_some_iff.1 hent).1
+      exact ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    ihave %Hkn := curAt_some_key γ tx es (seekIdx es kb) k _ e0 he0 $$ Hca
     wp_auto
     rw [decide_eq_false Hkn]
     wp_auto
-    rw [decide_eq_true hflb]
-    simp only [Bool.not_true]
-    wp_auto
+    by_cases hflb : fl &&& W32 1 = W32 0
+    case' pos => rw [if_pos hflb, decide_eq_true hflb]; simp only [Bool.not_true]; wp_auto
+    case' neg => rw [if_neg hflb, decide_eq_false hflb]; simp only [Bool.not_false]; wp_auto
+    all_goals (
     iapply HΦ
-    ihave Hfin := Hcl $$ %stk' %(els' ++ [e]) %(some (seekIdx es kb)) Hk Hc Hs Hcap
+    ihave Hfin := Hcl $$ %stk' %(els' ++ [e]) %(some (seekIdx es kb)) Hk Hb Hc Hs Hcap
     ihave Hfin := Hfin $$ []
     · ipureintro; exact Or.inl ⟨_, hp0, fun h => by omega⟩
     icases Hfin with ⟨Ht, Hc⟩
-    iframe; iframe #
+    iframe; iframe #)
   · -- past the leaf's end: `next`
     have hc : sint.Z (W64 (uint.Z hd.count')) ≤ sint.Z e.index' := by
       rw [hcz', hix]; have := (pageSeekIdx_le pg kb).1; omega
@@ -165,14 +165,13 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [if_neg hlt] at hsl
     subst hsl
     wp_auto
-    wp_apply hnx K tx .loan q T v b DFrac.discard bv ibp pp c stk' (els' ++ [e]) (seekIdx es kb)
-      (seekIdx es kb) hok hp0 $$ [Hk Hc Hs Hcap]
-      as %k2 %vl2 %fl2 ⟨%stk3, %els3, Hk, -, Hc, Hs, Hcap, Hcur, -, %Hsame⟩
-    · iframe; unfold rBktP; iframe #
+    wp_apply hnx K tx .loan qk T v b dq bv ibp pp c stk' (els' ++ [e]) (seekIdx es kb)
+      (seekIdx es kb) hok hp0 $$ [Hk Hb Hc Hs Hcap]
+      as %k2 %vl2 %fl2 ⟨%stk3, %els3, Hk, Hb, Hc, Hs, Hcap, Hcur, -, %Hsame⟩
+    · iframe
     icases rCurKV_pub γ tx r v bv pp els3 (seekIdx es kb) k2 vl2 fl2 es hfacts $$ [Hcur] with
-      ⟨#Hca, %Hfp⟩
+      ⟨#Hca, %hp3⟩
     · iframe #; iexact Hcur
-    obtain ⟨hfl2, hp3⟩ := Hfp
     have hcp : rCurPos v bv pp els3 (some (seekIdx es kb)) := by
       rcases hp3 with h | ⟨hj, -⟩
       · exact Or.inl ⟨_, h, fun h => by omega⟩
@@ -182,27 +181,28 @@ theorem Cursor.Seek.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     try wp_auto
     by_cases hk : k2 = slice.nil
     · subst hk
-      ihave %Hv := curAt_nil_key γ tx es _ vl2 $$ Hca
-      subst Hv
+      ihave %Hv := curAt_nil_key γ tx es _ _ $$ Hca
+      rw [Hv]
       try rw [decide_eq_true (rfl : (slice.nil : GoSlice) = slice.nil)]
       wp_auto
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk3 %els3 %(some (seekIdx es kb)) Hk Hc Hs Hcap
+      ihave Hfin := Hcl $$ %stk3 %els3 %(some (seekIdx es kb)) Hk Hb Hc Hs Hcap
       ihave Hfin := Hfin $$ []
       · ipureintro; exact hcp
       icases Hfin with ⟨Ht, Hc⟩
       iframe; iframe #
     · rw [decide_eq_false hk]
       wp_auto
-      rw [decide_eq_true hfl2]
-      simp only [Bool.not_true]
-      wp_auto
+      by_cases hfl2 : fl2 &&& W32 1 = W32 0
+      case' pos => rw [if_pos hfl2, decide_eq_true hfl2]; simp only [Bool.not_true]; wp_auto
+      case' neg => rw [if_neg hfl2, decide_eq_false hfl2]; simp only [Bool.not_false]; wp_auto
+      all_goals (
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk3 %els3 %(some (seekIdx es kb)) Hk Hc Hs Hcap
+      ihave Hfin := Hcl $$ %stk3 %els3 %(some (seekIdx es kb)) Hk Hb Hc Hs Hcap
       ihave Hfin := Hfin $$ []
       · ipureintro; exact hcp
       icases Hfin with ⟨Ht, Hc⟩
-      iframe; iframe #
+      iframe; iframe #)
 
 /-- **A writer's `Seek`** (U6aa): `Read/PubWSeek`'s, over `seek_w`/`next_w`; `gensOK`'s third
 clause by `gensOK_handle_bktLoc` (the cursor's writer facts are `wtxFrac`'s). -/

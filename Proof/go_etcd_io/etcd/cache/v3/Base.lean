@@ -105,6 +105,11 @@ def futureRevDesc : GoString := go!"etcdserver: mvcc: required revision is a fut
 
 def compactedDesc : GoString := go!"etcdserver: mvcc: required revision has been compacted"
 
+/-- **`rpctypes.ErrGRPCAuthNotEnabled`'s description** (`rpctypes/error.go:72`), which the server's
+`togRPCError` maps auth's `ErrAuthNotEnabled` to (`v3rpc/util.go:88`) and the client's `getToken` treats as
+a success with no token (`client.go:299`; #84 part 2, (A)). -/
+def authNotEnabledDesc : GoString := go!"etcdserver: authentication is not enabled"
+
 /-- **A context error's shape** (incomingof Part B, approved by the user 2026-11-17 via etcd-grove-03):
 not an `rpctypes.EtcdError` and without an `Is(error) bool` method, as Go's `context.Canceled` (a
 `*errors.errorString`) and `context.DeadlineExceeded` (a `deadlineExceededError`) are

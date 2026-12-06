@@ -276,6 +276,41 @@ def kvN : Namespace := nroot .@ "server_kv"
 theorem kvN_raftN : (↑kvN : CoPset) ⊆ ⊤ \ ↑srvRaftN :=
   mask_ndot_ne' nroot "server_kv" "raft_commit" (by decide)
 
+/-- The namespace of the KV state's share invariant (`kvShareInv`), inside `kvN` (no-mode N3 m4): a
+client's atomic update, at `(⊤ \ ↑srvRaftN) \ ↑kvN`, can fire with it open. -/
+def kvShN : Namespace := kvN .@ "share"
+
+/-- The namespace of the KV invariant's own invariant (`kvInv`), `kvShN`'s sibling inside `kvN`. -/
+def kvMainN : Namespace := kvN .@ "main"
+
+theorem kvMainN_sub : (↑kvMainN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "main"
+
+theorem kvShN_sub : (↑kvShN : CoPset) ⊆ ↑kvN := nclose_subseteq kvN "share"
+
+theorem kvShN_kvMainN : (↑kvShN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
+  mask_ndot_ne' kvN "share" "main" (by decide)
+
+theorem kvMainN_raftN : (↑kvMainN : CoPset) ⊆ ⊤ \ ↑srvRaftN :=
+  fun p hp => kvN_raftN p (kvMainN_sub p hp)
+
+theorem srvRaftN_kvMainN : (↑srvRaftN : CoPset) ⊆ ⊤ \ ↑kvMainN := by
+  intro p hp
+  have h := mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide) p hp
+  rw [Iris.Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨h.1, fun h' => h.2 (kvMainN_sub p h')⟩
+
+theorem kvShN_sub_main (E : CoPset) (hE : ↑kvN ⊆ E) : (↑kvShN : CoPset) ⊆ E \ ↑kvMainN := by
+  intro p hp
+  have h := kvShN_kvMainN p hp
+  rw [Iris.Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨hE p (kvShN_sub p hp), h.2⟩
+
+/-- The mask a client's atomic update runs at is inside the one left by `kvInv`'s own invariant. -/
+theorem kvN_diff_main (E : CoPset) : (E \ ↑kvN : CoPset) ⊆ E \ ↑kvMainN := by
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff] at hp ⊢
+  exact ⟨hp.1, fun h => hp.2 (kvMainN_sub p h)⟩
+
 /-- States are countable (for the state's ghost variable; the key-values' instance is
 `etcdKvCountableW`, `InvWatchStore`). -/
 instance KVState.countable : Pos.Countable KVState :=
@@ -620,34 +655,43 @@ theorem cmpLogOk_plain (γk : KVNames) (cmp : Bool) (L : List EntryModel) (h : p
   intro i m hi
   exact cmpEntryOk_plain γk cmp _ m (h m (List.mem_of_getElem? hi))
 
-/-- **The fraction of the KV state's ghost variable the KV invariant holds** (the lease-grant
-stage's §2.7, the user's (C)): the whole of it in a cluster that grants leases (`γk.lg`), so no
-client holds `etcdKV`; else the other half from the clients'. -/
-def kvStQ (γk : KVNames) : Qp := if γk.lg then 1 else (1 : Qp).half
-
-theorem kvStQ_false (γk : KVNames) (h : γk.lg = false) : kvStQ γk = (1 : Qp).half := by
-  unfold kvStQ; rw [h]; rfl
-
-theorem kvStQ_true (γk : KVNames) (h : γk.lg = true) : kvStQ γk = 1 := by
-  unfold kvStQ; rw [h]; rfl
-
 theorem kvStQ_one_add_false (q : Qp) (h : (1 : Qp) + q ≤ 1) : False := by
   have h1 : (1 : Rat) + q.val ≤ 1 := h
   have := q.2
   grind
 
+/-- **Three halves of the KV state's ghost variable refute each other** (the no-mode plan's N3 m4). -/
+theorem kvSt_three_halves (γk : KVNames) (a b c : KVState) :
+    ⊢ ghostVar (GF := GF) γk.st (1 : Qp).half a -∗ ghostVar γk.st (1 : Qp).half b -∗
+      ghostVar γk.st (1 : Qp).half c -∗ False := by
+  iintro Ha Hb Hc
+  ihave %hab := ghostVar_agree γk.st a _ b _ $$ Ha Hb
+  subst hab
+  ihave H1 : ghostVar (GF := GF) γk.st 1 a $$ [Ha Hb]
+  · iapply (ghostVar_split_half (GF := GF) γk.st 1 a).2
+    isplitl [Ha]
+    · iexact Ha
+    · iexact Hb
+  ihave %h := ghostVar_valid_2 γk.st a 1 c (1 : Qp).half $$ H1 Hc
+  exact (kvStQ_one_add_false _ h.1).elim
+
+/-- **What `kvInv` lends of the share invariant while it is open** (the no-mode plan's N3 m4,
+`kvShare_open`): nothing in a cluster that grants no leases (`γk.lg = false`); else the share
+invariant's half of the KV state's ghost variable (`kvShareInv`). -/
+def kvShareOwn (γk : KVNames) : IProp GF :=
+  iprop(⌜γk.lg = false⌝ ∨ ∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)
+
 /-- **A client's `etcdKV` refutes a granting cluster** (the user's (C)): beside the KV invariant's
-fraction of the state, a client's half exists only at `γk.lg = false`. -/
+half of the state and the share's (`kvShareOwn`), a client's half exists only at `γk.lg = false`. -/
 theorem kvSt_client_lg (γk : KVNames) (s σ : KVState) :
-    ⊢ ghostVar (GF := GF) γk.st (kvStQ γk) s -∗ ghostVar γk.st (1 : Qp).half σ -∗
+    ⊢ kvShareOwn (GF := GF) γk -∗ ghostVar γk.st (1 : Qp).half s -∗ ghostVar γk.st (1 : Qp).half σ -∗
       ⌜γk.lg = false⌝ := by
-  iintro H1 H2
-  ihave %h := ghostVar_valid_2 γk.st s (kvStQ γk) σ (1 : Qp).half $$ H1 H2
-  ipureintro
-  cases hl : γk.lg
-  · rfl
-  · rw [kvStQ_true γk hl] at h
-    exact (kvStQ_one_add_false _ h.1).elim
+  iintro Hsh H1 H2
+  iunfold kvShareOwn at Hsh
+  icases Hsh with (%h | ⟨%σ', H3⟩)
+  · ipureintro; exact h
+  · iexfalso
+    iapply kvSt_three_halves γk σ' s σ $$ H3 H1 H2
 
 /-! ### The revocable mode's grant ids (the lease-expiry plan's E3 (b), 2026-11-04)
 
@@ -998,6 +1042,16 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- **The KV state's share invariant** (the no-mode plan's N3 m4, 2026-12-04): in a cluster that grants
+leases, the half of the KV state's ghost variable that is the clients' elsewhere (`etcdKV`), so that
+`kvInv` holds a half in every mode. At `kvShN`, inside `kvN`, so it can be open beside a client's atomic
+update (at `(⊤ \ ↑srvRaftN) \ ↑kvN`). -/
+def kvShareInv (γk : KVNames) : IProp GF :=
+  inv kvShN iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)
+
+instance kvShareInv_persistent (γk : KVNames) : Persistent (kvShareInv (GF := GF) γk) := by
+  unfold kvShareInv; infer_instance
+
 /-- **The KV invariant** (see the section header): the server's half of its log `L` of requested entries
 (after `ai0`, consecutive, plain, every entry above the start's consistent index) and the other
 half of the state's ghost variable at the state of `L`'s model; the start's chain the base chain
@@ -1009,8 +1063,9 @@ that every entry of a log after the start is above it, `kvModel_eqv`.) (M2's app
 scope admitted in compaction mode; and, last, each committed compaction's claims, `cmpLogOk`. At
 `γk.cmp = false` it means what it meant: `kv_log_plain_off`.) (The lease-grant stage's §2.7-2.8,
 2026-11-03, the user's (C): in a cluster that grants leases, `γk.lg`, the invariant owns the KV
-state's ghost variable whole, `kvStQ`. No client's `etcdKV` can then exist, so every KV result is
-true there vacuously: a granting cluster makes no claim about etcd's KV service. At `γk.lg = false`
+state's ghost variable whole (since the no-mode plan's N3 m4, 2026-12-04: its half here, the other half
+in the share invariant `kvShareInv`, at `kvMainN` and `kvShN` inside `kvN`). No client's `etcdKV` can then
+exist, so every KV result is true there vacuously: a granting cluster makes no claim about etcd's KV service. At `γk.lg = false`
 it means what it meant. A grant is plain there, `plainLogM γk.cmp γk.lg`.) (2026-11-03, the auth-on
 pair's F8) And the cluster's auth mode off (`SrvRaft.authOn`, the image certificate its snapshots
 carry): the member runs in its cluster's mode (`kvInv_authOn`). (The lease-expiry plan's E3 (b),
@@ -1018,12 +1073,13 @@ carry): the member runs in its cluster's mode (`kvInv_authOn`). (The lease-expir
 ids (`kvGrantIds`; empty in another mode). (2026-11-05, H-rr1) And the start and requested logs'
 size facts (`kvLogSmall`), which give every update's firing state its room (`kvRoom_model`). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
-  inv kvN iprop(∃ L : List EntryModel,
-    srvRLog γ L ∗ ghostVar γk.st (kvStQ γk) (kvModelSt γk L) ∗
+  iprop(inv kvMainN iprop(∃ L : List EntryModel,
+    srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
     ⌜plainLogM γk.cmp γk.lm L ∧ srvIdxOkW γ.ai0 L ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain false false false ∧ (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ cmpLogOk γk γk.cmp L ∧
       γk.rlog = γ.raft.log ∧ γ.raft.authOn = false ∧ kvLogSmall γk L⌝ ∗
-      kvWork γ.raft γk L ∗ kvGrantIds γk L)
+      kvWork γ.raft γk L ∗ kvGrantIds γk L) ∗
+  □ (⌜γk.lg = true⌝ → kvShareInv γk))
 
 instance kvInv_persistent (γ : ServerRaftNames) (γk : KVNames) :
     Persistent (kvInv (GF := GF) γ γk) := by
@@ -1037,6 +1093,51 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **Opening the share invariant beside `kvInv`'s own** (the no-mode plan's N3 m4): with `kvInv`'s
+invariant open (the mask `E \ ↑kvMainN`), the share invariant opens too when the cluster grants
+leases, leaving the mask `E \ ↑kvN` that `kvInv` left before m4; what it lends (`kvShareOwn`) goes
+back with the closing view shift. -/
+theorem kvShare_open (γk : KVNames) (E : CoPset) (hE : ↑kvN ⊆ E) :
+    ⊢ □ (⌜γk.lg = true⌝ → kvShareInv (GF := GF) γk) ={E \ ↑kvMainN, E \ ↑kvN}=∗
+      kvShareOwn (GF := GF) γk ∗ (kvShareOwn (GF := GF) γk ={E \ ↑kvN, E \ ↑kvMainN}=∗ True) := by
+  have h1 := kvMainN_sub
+  have h2 := kvShN_sub
+  have h3 := kvShN_kvMainN
+  have h4 := kvShN_sub_main E hE
+  iintro #Hsh
+  cases hl : γk.lg
+  · imod (fupd_mask_subseteq (kvN_diff_main E)) with Hb
+    imodintro
+    isplitl []
+    · iunfold kvShareOwn; ileft; ipureintro; exact hl
+    · iintro -
+      imod Hb with -
+      imodintro
+      itrivial
+  · ihave #Hs : kvShareInv (GF := GF) γk $$ [Hsh]
+    · iapply Hsh; ipureintro; rfl
+    iunfold kvShareInv at Hs
+    iinv Hs with >Hi Hclose
+    have hsub : (E \ ↑kvN : CoPset) ⊆ (E \ ↑kvMainN) \ ↑kvShN := by
+      intro p hp
+      rw [Iris.Std.LawfulSet.mem_diff] at hp
+      rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+      exact ⟨⟨hp.1, fun h => hp.2 (kvMainN_sub p h)⟩, fun h => hp.2 (kvShN_sub p h)⟩
+    imod (fupd_mask_subseteq hsub) with Hb
+    imodintro
+    isplitl [Hi]
+    · iunfold kvShareOwn; iright; iexact Hi
+    · iintro Ho
+      iunfold kvShareOwn at Ho
+      icases Ho with (%h | ⟨%σ, Hσ⟩)
+      · rw [hl] at h; cases h
+      imod Hb with -
+      imod Hclose $$ [Hσ] with -
+      · inext; iexists σ; iexact Hσ
+      imodintro
+      itrivial
+
 
 
 /-- **Two KV names the KV invariant cannot tell apart** (R2d-1, Q8 (a), 2026-11-06): they agree on
@@ -1067,7 +1168,7 @@ theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   unfold kvInv kvWork kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
-    cmpEntryOk kvModel kvFold kvStQ KVNames.lg kvLogSmall
+    cmpEntryOk kvModel kvFold KVNames.lg kvLogSmall kvShareInv
   rw [propext h13, h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h12]
 
 end kvGhost
@@ -1549,6 +1650,8 @@ theorem kv_grantIds_nodup (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (h
       ⌜(logRevGrantIds γk.lm L₀).Nodup⌝ := by
   iintro #Hinv #Hlb
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   icases srvReqLogLb_prefix γ L L₀ $$ [$HL $Hlb] with ⟨HL, %Hpre⟩
@@ -1705,6 +1808,8 @@ theorem kv_revLbZ_le (γ : ServerRaftNames) (γk : KVNames) (E : CoPset) (hE : �
       etcdKV γk σ ∗ ⌜n ≤ (σ.rev : Int)⌝ := by
   iintro #Hinv #Hlb Hc
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   iunfold etcdKV at Hc

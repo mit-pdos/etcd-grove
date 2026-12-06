@@ -308,7 +308,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨-, (⟨%Dl, %Dn, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -327,6 +327,8 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
       iright
       iexists Dl, Dn
       iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
   -- the file at the new generation, at a data the payload covers
   ihave Hfile : iprop(|={⊤}=> ∃ D' : Data, bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' ∗ srvKB k D' D' ∗
@@ -340,12 +342,19 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     · rw [hγ]
       imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
           Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
-      imodintro
-      iexists D'
-      iframe Hf' Hrest
-      iapply srvKB_at k Dl Dn D' hD' $$ HK
+      ihave HK := srvKB_at k Dl Dn D' hD' $$ HK
+      -- (#88 B7) a crash in `init` leaves the empty data, which no image is (`bkImgAny_not_fresh`)
+      unfold bbolt.fileHoldsMDurCI
+      icases Hf' with (Hf' | ⟨%h0, -⟩)
+      · imodintro
+        iexists D'
+        iframe Hf' Hrest HK
+      · iexfalso
+        unfold srvKB bkPayload
+        icases HK with ⟨⟨#Hi, -⟩, -⟩
+        iapply bkImgAny_not_fresh k.γ k.ρo D' (Or.inl h0) $$ Hi
     · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
           ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
       imodintro
       iexists Dn
@@ -404,7 +413,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
     · iexfalso
       iapply token_exclusive γt $$ Htok Ht
     iunfold cmtBodyK at Hb
-    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨-, %Dl, %Dn, Hfd, HK⟩)⟩)
+    icases Hb with (⟨%Dc, %Dl, Hrec, HK, -, -, -⟩ | ⟨-, (⟨%Dl, %Dn, Hrec, HK, -⟩ | ⟨-, (⟨%Dl, %Dn, Hfd, HK⟩ | Ht)⟩)⟩)
     · imod Hclose $$ [Htok] with -
       · inext; iright; iframe Hcr Htok
       imodintro
@@ -423,6 +432,8 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
       iright
       iexists Dl, Dn
       iframe Hfd HK
+    · iexfalso
+      iapply token_exclusive γt $$ Htok Ht
   imod Hbody with Hbody
   ihave Hfile : iprop(|={⊤}=> ∃ D' : Data, bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) k.i0 D' ∗ srvKB k D' D' ∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [k.i0] false V')
@@ -435,12 +446,19 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
     · rw [hγ]
       imod backend.dbCrash (S := Sf) (ok := Of) (has := Hf) Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') k.γb k.i0
           Dl Dn hQ [] (by simp) V' ⟨k.J, hdb⟩ ⊤ $$ Hrec Hcr Hrest with ⟨%D', %hD', Hf', Hrest⟩
-      imodintro
-      iexists D'
-      iframe Hf' Hrest
-      iapply srvKB_at k Dl Dn D' hD' $$ HK
+      ihave HK := srvKB_at k Dl Dn D' hD' $$ HK
+      -- (#88 B7) a crash in `init` leaves the empty data, which no image is (`bkImgAny_not_fresh`)
+      unfold bbolt.fileHoldsMDurCI
+      icases Hf' with (Hf' | ⟨%h0, -⟩)
+      · imodintro
+        iexists D'
+        iframe Hf' Hrest HK
+      · iexfalso
+        unfold srvKB bkPayload
+        icases HK with ⟨⟨#Hi, -⟩, -⟩
+        iapply bkImgAny_not_fresh k.γ k.ρo D' (Or.inl h0) $$ Hi
     · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
           ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
       imodintro
       iexists Dn

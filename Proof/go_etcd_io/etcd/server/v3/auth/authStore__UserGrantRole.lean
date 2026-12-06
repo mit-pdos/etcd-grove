@@ -49,6 +49,8 @@ theorem auth.authStore.UserGrantRole.wp_tieB
     auth.authStore.UserGrantRole.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r user rn b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hbound, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eRNF, #HeRNF⟩
   simp only [AuthErr.var]
@@ -323,15 +325,15 @@ theorem auth.authStore.UserGrantRole.wp_tieB
         ipureintro
         refine ⟨by decide, hxs, by
             show 0 < ur.name.length; rw [Hurn]
-            exact List.length_pos_iff.2 ((Hok st0 Hl0).2.2.2.1 user (by rw [Hlook]; rfl)),
+            exact List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.1 user (by rw [Hlook]; rfl)),
           by show ur.name.length ≤ _; rw [Hurn]; exact Hnamelen st0 Hl0 user (by rw [Hlook]; rfl), ?_⟩
-        exact ((Hok st0 Hl0).2.1 _ _ hstepR rfl).2 user xs'
+        exact ((stepOk_at Hok st0 Hl0).2.1 _ _ hstepR rfl).2 user xs'
           (by simp only [bump, putUser, GMap.lookup_insert])
       inext
       iintro ⟨HL, Hsw, Huu⟩
       (try wp_auto)
       ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-      have Hstep := Hok st0 Hl0
+      have Hstep := stepOk_at Hok st0 Hl0
       ihave HL : Lk (putUser st0 user xs') Post $$ [HL]
       · iExactEq HL; rw [putUserRec_same st0 urN (by show ur.noPassword = _; rw [Hunp, Hurn])]; rw [Hurn]
       obtain ⟨Hrevfit, Hfit, -⟩ := Hstep
@@ -341,8 +343,8 @@ theorem auth.authStore.UserGrantRole.wp_tieB
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUser _ _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
-        intro hM; subst hM; exact Hl0
-      have Hl1 := histLast_after M hs (putUser st0 user xs') rev (fun h => by subst h; exact Hl0) Hrev
+        intro hM; exact absurd hM (by simp [HMon])
+      have Hl1 := histLast_after M hs (putUser st0 user xs') rev (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       (try wp_auto)
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))

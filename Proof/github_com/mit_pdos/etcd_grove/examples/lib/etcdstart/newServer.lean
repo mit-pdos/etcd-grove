@@ -47,6 +47,7 @@ theorem newServer.wp_proof
     $$ [Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
+  subst Hret
   iapply HΦ
   iexact Hres
 
@@ -66,6 +67,7 @@ theorem newServer.wp_proofF
     $$ [HR Htok Hmb Hfresh] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
+  subst Hret
   iapply HΦ
   iexact Hres
 
@@ -86,6 +88,7 @@ theorem newServer.wp_proofAt
   · isplitl [Hlslot]; · iexact Hlslot
     iframe; iframe #
   (try wp_auto)
+  subst Hret
   iapply HΦ
   iexact Hres
 
@@ -105,6 +108,7 @@ theorem newServer.wp_proofRestart
     $$ [Htok Hrr] as %s %err Hres
   · iframe; iframe #
   (try wp_auto)
+  subst Hret
   iapply HΦ
   iexact Hres
 

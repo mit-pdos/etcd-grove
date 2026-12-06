@@ -4,7 +4,10 @@
 
 **Two statements** (`notes/etcd-dist-plan.md` §11-§15): `etcd_robust.spec` (`etcd_safe`, with crashes)
 and `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`, no machine crashing), both over the fixed bundle
-`etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt]`). Not proved yet.
+`etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics, `etcdNetExtsReal`),
+for the executions that satisfy etcd's environment assumptions (`RobustWithAssumption etcdEnvAssumption`,
+below). **The covered executions exclude a WAL or bbolt file (or any file) reaching ext4's 16 TiB limit.**
+Not proved yet.
 
 **For every deployment** of one etcd cluster and its clients -- `k ≥ 1` members, each running
 `examples/etcd/dist/server` on a machine of its own **that may crash at any step and restart** (with the
@@ -25,13 +28,13 @@ or has an unrecovered panic**. Each client panics if its check fails, so no chec
   lifetime counters of the Go code: `idutil`'s request ids (a 48-bit suffix: distinct for fewer than
   `2 ^ 48` ids per generator), the mvcc store's changes, and the auth store's admin requests (its fuel).
 
-**The deployment is not a premise.** Every machine's program receives the whole deployment as a Go value
+**The deployment is not an assumption.** Every machine's program receives the whole deployment as a Go value
 and checks it first (Go's `deployment.WellFormed`: names, `addrOk` addresses, all distinct, the members'
 ids apart in their low bits, the server configuration in its supported set, the workloads compatible and
 within their bounds), returning at once if it fails; `TestWellFormed` and `TestDist` show the check
 passes on random deployments, rejects malformed ones, and the real path runs.
 
-**The premises**, classified:
+**The assumptions**, classified:
 - *start states* (deployment facts): `ServerStart` (the member's files as on disk, `FsInit`, its data
   directory and WAL area empty) and `ClientStart` (`FsInit`). The rest of the start (fresh processes, no
   listener, no connection) is `Robust`'s own (`extsInitLocal`/`extsInitGlobal`);
@@ -39,7 +42,7 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   contexts Go computes from the deployment (`distPs d`, `distCtxs d`: `bootGo`'s values at its initial
   cluster and token, Lean functions of the deployment), with `BootCore`'s facts of it;
 - *environment and workload*, `EtcdEnv`: `backendUnderQuota`, `grpcRepliesFit`,
-  `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim premise `Hexp`, #89); its `peerRequests` field is `True`, a
+  `diskOk`, `leasePeersOk` (conditional `leasesNoExpiry` is the separate interim assumption `Hexp`, #89); its `peerRequests` field is `True`, a
   PLACEHOLDER until etcd's peer clients are over the net extension (phase 7 S5);
 - *initial-state assumptions* (plain conditions on each machine's initial state, written in the
   statement): *`ETCD_VERIFY` unset or empty on every member*, `HEnv` (each member's environment, the Linux
@@ -51,17 +54,31 @@ passes on random deployments, rejects malformed ones, and the real path runs.
   import reaches it), and it cannot change afterwards; another value panics there or turns on FIPS
   140-3 mode, which the models do not describe (and `crypto/sha1`, with which every program's check
   computes the member ids, panics in `fips140=only` mode);
+- *`GODEBUG` `httpmuxgo121` not `1`*, `Hmux` (#85 S4, approved by Upamanyu, 7436961410; the line of
+  7401319480, as etcd/all's and k8s/all's), a condition on the machines' initial state, how they are launched:
+  every process is launched with `GODEBUG`'s `httpmuxgo121` setting not `1` (`net.http.godebugHttpmuxgo121`,
+  the opaque text of the setting as net/http's `init` reads it, from the process's `GODEBUG` and the binary's
+  default GODEBUG; one constant, so the same condition on every machine). Under `1`, net/http's `ServeMux`
+  routes by Go 1.21's rules and redirects with `301` (`notes/axiom-review/http-handlefunc.md`), which the
+  models of the members' peer mux (`http.mux_handlerOk_spec`, `NewPeerHandler_dist`) do not describe;
 - the instance binders: the Goose translations' `Assumptions` classes and models.
 
-No function contract is a premise: each is a per-function axiom in the function's own file, or a
+No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 
-**What the semantics assumes** (not premises: part of the semantics it is stated over):
-- the file extension at `etcdFsSem` (`examples/lib/etcdstart/FsExts.lean`): no file operation fails with
-  an I/O error and no `flock`/`mmap` error, on every member's machine; a crash is a power loss, or a kill
-  followed by a sync, restricted by `etcdCQ`: a validating meta page of a file named `db` is not torn
-  (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core but its
-  `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame);
+**The environment assumptions** (`etcdEnvAssumption`, `examples/lib/etcdstart/FsExts.lean`, on every step
+of the execution, on every machine; an execution that takes a step they exclude is covered up to that step;
+until 2026-12-04 the file extension's semantics restricted by them, `etcdFsSem`, #50): no file operation
+returns an I/O error where it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like);
+**no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after); no `flock`/`mmap`/`munmap` error (`NoMapLockErr`); a crash is a power loss, or a kill followed by a sync
+(the file extension's own crash relation), that keeps `etcdCQ`: a validating meta page of a file named `db`
+is not torn (bbolt's `BoltCrashDb`), and every frame a fresh WAL reader accepts in a `.wal` file has its core
+but its `Type` field as of one moment (the WAL's `W1`; no CRC-32C collision on a torn frame).
+
+**What the semantics assumes**:
 - the request ids' issue record survives a machine's crash and must tell a restarted member's generator
   from the one before the crash: today it keys generators by heap address and has no crash
   interpretation, so the crash statement is **not provable over today's extension** (stage D4b keys it
@@ -94,19 +111,19 @@ namespace etcd_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`etcd_safe`** (see the file header): every deployment of an etcd cluster on machines that may
 crash and restart, and of its checking clients on machines that never crash (each workload an
 orchestrator machine and its client machines), is robust: no thread of any machine is stuck or has
-an unrecovered panic. -/
+an unrecovered panic, in every execution etcd's environment assumptions cover (`etcdEnvAssumption`). -/
 def etcd_robust.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
-    -- the deployment (checked by the programs, not a premise)
+    -- the deployment (checked by the programs, not an assumption)
     (d : Deployment)
-    -- bootstrap's log at Go's peers and contexts; the environment and workload premises not yet discharged
+    -- bootstrap's log at Go's peers and contexts; the environment and workload assumptions not yet discharged
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
     -- INTERIM (#89): a deployment with a workload that relies on leases not expiring (authLease,
@@ -124,13 +141,18 @@ def etcd_robust.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
-    Robust (servers d σs) (clients d σc ++ nodeMachines d σn) g (threads := etcdThreads)
-      (bound := etcdSteps)
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
+    RobustWithAssumption etcdEnvAssumption (servers d σs) (clients d σc ++ nodeMachines d σn) g
+      (threads := etcdThreads) (bound := etcdSteps)
 
 /-- **`etcd_safe_nocrash`** (the interim milestone): `etcd_safe`'s deployment with no
-machine crashing (`Robust []` over every machine: members, orchestrators, client machines). The crash
-theorem `etcd_safe` implies it. -/
+machine crashing (`RobustWithAssumption etcdEnvAssumption []` over every machine: members, orchestrators,
+client machines). The crash theorem `etcd_safe` implies it. -/
 def etcd_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
@@ -151,8 +173,14 @@ def etcd_robust_nocrash.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
+    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
+      (bound := etcdSteps)
 
 end etcd_dist
 end EtcdGrove

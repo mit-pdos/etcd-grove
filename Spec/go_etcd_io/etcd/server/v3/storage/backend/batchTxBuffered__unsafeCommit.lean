@@ -1,5 +1,5 @@
 /-
-`batchTxBuffered.unsafeCommit` (`batch_tx.go`). `t.unsafeCommit(stop)` under the batch lock and `readTx.mu` (held whole): the pre-commit hook (with the hooks' resource `Pk`), the interval ended (its read transaction rolled back by a goroutine once its readers are done, the shared read transaction reset), the batch transaction committed (`batchTx.commit`), and a new interval begun unless stopping. The lock's state becomes free (every put written back before: `p0 = pend`; the write buffer empty off the hook's buckets), paid by `payIn`; out of a window the new physical view (the writer's contents) is thin of the old (a deleting session's commit; `viewSame` is the exact instance), and in an `Unlock`'s window (`win`) the clients' view comes back at a logical view `L'` the new physical view is thin of (a put session's `relog`; question 2, 2026-10-29, review round 11's R11-1; until then the physical view unchanged out of a window and the new physical view in one). The caller's request `X ⇒ Y` (`commitReq`; D22 the stored-index window, 2026-10-23) is served by the hook.
+`batchTxBuffered.unsafeCommit` (`batch_tx.go`). `t.unsafeCommit(stop)` under the batch lock and `readTx.mu` (held whole): the pre-commit hook (with the hooks' resource `Pk`), the interval ended (its read transaction rolled back by a goroutine once its readers are done, the shared read transaction reset), the batch transaction committed (`batchTx.commit`), and a new interval begun unless stopping. The lock's state becomes free (every put written back before: `p0 = pend`; the write buffer empty off the hook's buckets), paid by `payIn`; out of a window the new physical view (the writer's contents) is thin of the old (a deleting session's commit; `viewSame` is the exact instance), and in an `Unlock`'s window (`win`) the clients' view moves to a logical view `L'` the new physical view is thin of and the caller's wand is applied there, before the commit point ((W-real), 2026-12-05: `W ∗ Qw` comes back, not the view; a put session's `relog`; question 2, 2026-10-29, review round 11's R11-1; until then the physical view unchanged out of a window and the new physical view in one). The caller's request `X ⇒ Y` (`commitReq`; D22 the stored-index window, 2026-10-23) is served by the hook.
 Lean-first (no Rocq counterpart); see `InvBatch.lean` and `InvBackend.lean`.
 -/
 module
@@ -23,7 +23,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- `t.unsafeCommit(stop)` under the batch lock and `readTx.mu` (held whole): the pre-commit hook (with the hooks' resource `Pk`), the interval ended (its read transaction rolled back by a goroutine once its readers are done, the shared read transaction reset), the batch transaction committed (`batchTx.commit`), and a new interval begun unless stopping. The lock's state becomes free (every put written back before: `p0 = pend`; the write buffer empty off the hook's buckets), paid by `payIn`; out of a window the new physical view (the writer's contents) is thin of the old (a deleting session's commit; `viewSame` is the exact instance), and in an `Unlock`'s window (`win`) the clients' view comes back at a logical view `L'` the new physical view is thin of (a put session's `relog`; question 2, 2026-10-29, review round 11's R11-1; until then the physical view unchanged out of a window and the new physical view in one). The caller's request `X ⇒ Y` (`commitReq`; D22 the stored-index window, 2026-10-23) is served by the hook. In a window, the new logical view keeps the safe-range deleted entries'
+/-- `t.unsafeCommit(stop)` under the batch lock and `readTx.mu` (held whole): the pre-commit hook (with the hooks' resource `Pk`), the interval ended (its read transaction rolled back by a goroutine once its readers are done, the shared read transaction reset), the batch transaction committed (`batchTx.commit`), and a new interval begun unless stopping. The lock's state becomes free (every put written back before: `p0 = pend`; the write buffer empty off the hook's buckets), paid by `payIn`; out of a window the new physical view (the writer's contents) is thin of the old (a deleting session's commit; `viewSame` is the exact instance), and in an `Unlock`'s window (`win`) the clients' view moves to a logical view `L'` the new physical view is thin of and the caller's wand is applied there, before the commit point ((W-real), 2026-12-05: `W ∗ Qw` comes back, not the view; a put session's `relog`; question 2, 2026-10-29, review round 11's R11-1; until then the physical view unchanged out of a window and the new physical view in one). The caller's request `X ⇒ Y` (`commitReq`; D22 the stored-index window, 2026-10-23) is served by the hook. In a window, the new logical view keeps the safe-range deleted entries'
 agreement (`dlsOk`; the user's decision, 2026-11-04, probe M2). (A1.5 of `auth-schema-srv`, 2026-11-17) In a claimed session's `Unlock` (mode `c = true`, its claimed
 writes `st.cw` among the buckets `Sc`), the commit moves the claimed buckets' readers' contents to the
 writer's through the client's accessor (`rbAcc`, its resource `Rr` back); a caller in the client-facing
@@ -43,8 +43,8 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
       rbAcc γ Sc (fun n _ v => v = bktOf st.S n) Rr E ∗
       -- (backend-snapshot B2) the commit point arms the snapshots' registrations: a lower bound of the
       -- commit counter, and the client's batch-lock resource `W` (lent; at a stop too since K-17: the stop's commit point needs its certificate), in a window
-      -- as the `Unlock` caller's wand from the clients' half at `L'` (lent: the commit point uses it
-      -- in a hypothetical update, `RegWindow.lean`)
+      -- as the `Unlock` caller's wand from the clients' half at `L'`: ((W-real), 2026-12-05, d6 §13.3) applied for real
+      -- under `readTx.Lock()` once the shared read transaction is reset, so `W ∗ Qw` comes back
       cntLb γ n ∗ (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"unsafeCommit")) (Val #stop))
   {{ RET #(); Y ∗ Rr ∗ rtRes γ P rt 1 ∗ Pk ∗ payOut γ stop m ∗
@@ -55,10 +55,9 @@ abbrev backend.batchTxBuffered.unsafeCommit.spec : Prop :=
        else iprop(∃ (st' : BSess) (db : Loc), sync.ownMutex (muOf t) ∗ batchPhys γ b t db st' ∗
          batchGhostAt γ P st' true ∗
          ⌜freeOk P st' ∧ vData P (st'.C, st'.R) = sData P st.S ∧ st'.pend = W64 0 ∧
-           rbData P st'.S = rbData P st.S⌝ ∗
-         (if win then bView γ 1 L' else iprop(True)))) ∗
-      (if stop then (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
-        (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W))) }}
+           rbData P st'.S = rbData P st.S⌝)) ∗
+      (if stop then (if win then iprop(W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
+        (if win then iprop(W ∗ Qw) else W))) }}
 
 end spec
 

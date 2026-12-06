@@ -331,8 +331,10 @@ reader tokens, until then 128 of mvcc's `storeReader`s) with the records' stored
 window `|A₀|`, from `raftNode.stop`'s post since S1, until then the restart data's `rnRestartOk_commit`), the member's image at the stopped
 incarnation's names, of the ghost log (inside the window the backend's `A₀`: both committed and of
 one length, so equal; past it Go's `A`). Scope (the stop request's, `srvStop.scope`): `ai₀ = 0`,
-`pre = []`, auth off, no compactor (R2c-2: from no compaction mode, `srvStop.census_readers`; until
-then a premise); and (2026-11-05) a store that does not compact (`E.cmp = false`). (R2c-1) The voters the bootstrap log's members,
+`pre = []`, auth off, no compactor (R2c-2: `srvStop.census_readers`, from the configuration's
+retention 0, the request's `srvStop.scope`; until then a premise; the `cmp` removal's Stage A,
+2026-12-06: until then from no compaction mode, and (2026-11-05) a store that does not compact,
+`E.cmp = false`). (R2c-1) The voters the bootstrap log's members,
 distinct, are `srvRaftLogInv`'s. Besides: the write budget's invariant (the storage-version monitor's
 read token, `stop_monitorRT`), `isServerApplyAll` (the KV names' start log), two later credits, and
 (H2, 2026-11-05) the budget's register at `GoAttach`'s receipts' name and `Wait`'s `goWaited` (which
@@ -346,7 +348,6 @@ abbrev stopCleanupImage.spec : Prop :=
     (Er.C = srvCM K.isOn C.ρ C.E C.ai₀ C.c₀ C.x₀ ∧ Er.γr = C.γr ∧
       (uint.Z C.c₀ ≤ uint.Z C.ai₀ ∧ C.rn.pre = [] ∧ C.ai₀ = W64 0)) →
     storage.diskOk →
-    C.E.cmp = false →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerC K C.s C.γ C.ci TM C.E C.ρ C.γr ∗
         isRaftNode Er C.rn (srvRAddr C.s) ∗
@@ -355,8 +356,8 @@ abbrev stopCleanupImage.spec : Prop :=
         srvMemberIDAddr C.s ↦□ C.rn.id ∗
         srvRunFieldsAt C.s C.γr γg γcx v SP ∗
         applyResStopR K C rp A ∗
-        srvStop.cleanupPart C.s C.E ∗ srvStop.censusPart C.s C.E ∗ srvStop.imagePart C.s cfg C.rn ∗
-        srvDataDir C.s dd ∗ srvStopReaders C.E ∗
+        srvStop.cleanupPart C.s C.E ∗ srvStop.censusPart C.s C.E cfg ∗ srvStop.imagePart C.s cfg C.rn ∗
+        srvDataDir C.s dd ∗ srvCfgFieldAddr C.s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvStopReaders C.E ∗
         srvBootApplied C.ρ ∗
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
@@ -402,13 +403,14 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     (hRS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hStop : mvcc.api.mvccImage_stop.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the hooks' `srvTermPos`
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
-  intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk hcmp
-  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, Hrds, #Hba, Hvac,
+  intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk
+  iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, #Hret0, Hrds, #Hba, Hvac,
     ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- auth off
   cases K with
@@ -426,7 +428,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .off := by rw [hEB]; exact hM
@@ -513,7 +515,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases HKV with ⟨%ua, -, -, Hakv, Hbo, -, -, -, -⟩
   icases srvApplyKVW_open B.E ua x $$ Hakv with ⟨%p, %c, -, -, Hws, Hkb, Hcmo, -⟩
   iunfold apply.kvBk at Hkb
-  icases Hkb with ⟨%B2, HmB, -, HtB⟩
+  icases Hkb with ⟨%B2, HmB, Htk, -, HtB⟩
   ihave %HB2 : ⌜B2 = d⌝ $$ [HtB]
   · rw [hBT]; iunfold srvBkTie at HtB; iexact HtB
   subst B2
@@ -529,9 +531,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hws : srvApi.wStQ B.E.γs B.E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv⟩
+  icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt, Hlv, #Hsh⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
+  -- (B3, d6 §13.12.1) the stop takes the whole share: the share invariant's half, lent for good
+  imod srvShare_lend hj B.E.γ d B.E.γl (B.E.Pk d) $$ Hsh HmB Htk with HmB
   -- (2026-11-29, the meta-read fix) with the apply thread's meta reader's share (`applyMeta`)
   iunfold applyBackend at Hab
   icases Hab with ⟨-, Hmo⟩
@@ -552,8 +556,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- thread's, every one of the store's
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, #Hcpa, #Hcpok, -⟩
-  icases srvStop.census_readers hRS C.s C.E v.compactor hcmp $$ [Hcsp Hcpa] with ⟨%hcp, Hcr0⟩
-  · iframe Hcsp Hcpa
+  icases srvStop.census_readers hRS C.s C.E cfg v.compactor $$ [Hcsp Hcpa Hret0] with ⟨%hcp, Hcr0⟩
+  · iframe Hcsp Hcpa Hret0
   iunfold srvStopReaders at Hrds
   rw [hBγ] at *
   ihave Hrs := (hRS C.E.γ (srvKeepRdN + 1) srvRevokePoolN).2 $$ [Hcr0 Hrds]

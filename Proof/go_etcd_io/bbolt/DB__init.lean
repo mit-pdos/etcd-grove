@@ -10,6 +10,7 @@ synced), each over the whole of what the file held. Its spec is internal (`init`
 module
 
 public import Proof.go_etcd_io.bbolt.Open.InitImage
+public import Proof.go_etcd_io.bbolt.Open.InitPages
 public import Proof.go_etcd_io.bbolt.Inv.FileHolds
 public import Spec.go_etcd_io.bbolt.DB__initImage
 public import Proof.go_etcd_io.bbolt.Inv.Locks
@@ -18,7 +19,7 @@ public import Proof.go_etcd_io.bbolt.Mmap.Infra
 public import Proof.go_etcd_io.bbolt.Commit.MetaPage
 public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
 public import Spec.go_etcd_io.bbolt.fdatasync
-public import Proof.go_etcd_io.bbolt.Open.FdatasyncW
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetId
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetFlags
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetCount
@@ -88,30 +89,6 @@ end spec
 section lemmas
 variable [GooseExts]
 
-/-- The first write's data: the meta slots zero, then the freelist and root pages. -/
-def initPages : List w8 := List.replicate 8192 (W8 0) ++ (emptyPg 2 (W16 16) ++ emptyPg 3 (W16 2))
-
-theorem initPages_length : initPages.length = 16384 := by
-  simp only [initPages, List.length_append, List.length_replicate, emptyPg_length]
-
-omit [GooseExts] in
-/-- A 16384-byte list's halves, as `ownSlice_slice` cuts it at 8192. -/
-theorem halves_parts (l1 l2 : List w8) (h1 : l1.length = 8192) (h2 : l2.length = 8192) :
-    (l1 ++ l2).take (sint.nat (W64 8192)) = l1 ∧
-      subslice (sint.nat (W64 8192)) (sint.nat (W64 16384)) (l1 ++ l2) = l2 ∧
-      (l1 ++ l2).drop (sint.nat (W64 16384)) = [] := by
-  have hl : (l1 ++ l2).length = 16384 := by simp only [List.length_append, h1, h2]
-  rw [show sint.nat (W64 8192) = 8192 from rfl, show sint.nat (W64 16384) = 16384 from rfl]
-  refine ⟨List.take_left' h1, ?_, List.drop_of_length_le (by omega)⟩
-  unfold subslice
-  rw [List.take_of_length_le (by omega), List.drop_left' h1]
-
-omit [GooseExts] in
-theorem copy_result (E : List w8) (hE : E.length = 8192) :
-    E.take (List.replicate 8192 (W8 0)).length ++ (List.replicate 8192 (W8 0)).drop E.length = E := by
-  rw [List.length_replicate, List.drop_replicate, hE, Nat.sub_self, List.replicate_zero,
-    List.append_nil, ← hE, List.take_length]
-
 omit [GooseExts] in
 /-- **A `pwrite` that wrote all of `data`** (`os.PwOut` with `j = len(data) > 0`): the range's
 bytes are `data`. -/
@@ -153,16 +130,6 @@ theorem fmtVerbs_sync :
     fmtVerbs go!"[GOOS: %s, GOARCH: %s] fdatasync failed: %v" = some [W8 115, W8 115, W8 118] := by
   decide
 
-omit [GooseExts] in
-/-- A 16384-byte list's first half, as `ownSlice_slice` cuts it at `[0, 8192)`. -/
-theorem first_half (l1 l2 : List w8) (h1 : l1.length = 8192) :
-    (l1 ++ l2).take (sint.nat (W64 0)) = [] ∧
-      subslice (sint.nat (W64 0)) (sint.nat (W64 8192)) (l1 ++ l2) = l1 := by
-  rw [show sint.nat (W64 0) = 0 from rfl, show sint.nat (W64 8192) = 8192 from rfl]
-  refine ⟨List.take_zero, ?_⟩
-  unfold subslice
-  rw [List.drop_zero, List.take_left' h1]
-
 end lemmas
 
 section proof
@@ -183,7 +150,7 @@ theorem osBytes_app (p : BFile) (off : Nat) (dq : DFrac) (xs ys : List ByteG) :
 theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hImage : DB.initImage.spec (GF := GF) (hG := hG))
     (hWriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
-    (hSync : fdatasync.specW (GF := GF) (hG := hG)) :
+    (hSync : fdatasync.spec (GF := GF) (hG := hG)) :
     DB.init.spec (GF := GF) (hG := hG) := by
   intro db f fd p lg m xs dqf dqw hdb hsz hxl hmaps
   wp_start as ⟨#Hos, #Hps, #Hlg, #Hlgok, Hwa, Hf, Hfo, Hfd, Hm, Hxs⟩
@@ -311,7 +278,7 @@ theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     -- the first sync
     ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
     · rw [fileOwn_eq]; iexact Hfo
-    wp_apply hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
+    wp_apply fdatasync.wp_W hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
       as %e2 ⟨Hf, Hfo, Hfd, ⟨%m2, Hm, %Hm2⟩, Hr⟩
     · iframe #; iframe
     icases Hr with (%He | ⟨%He, #Hfe⟩)
@@ -441,7 +408,7 @@ theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       -- the second sync
       ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
       · rw [fileOwn_eq]; iexact Hfo
-      wp_apply hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
+      wp_apply fdatasync.wp_W hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
         as %e3 ⟨Hf, Hfo, Hfd, ⟨%m3, Hm, %Hm3⟩, Hr⟩
       · iframe #; iframe
       icases Hr with (%He | ⟨%He, #Hfe⟩)

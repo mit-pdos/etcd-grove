@@ -47,6 +47,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Writes
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.CollectPlan
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.RespChan
 public import Perennial.Ghost.Token
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KmSrc
 
 @[expose] public section
 
@@ -139,10 +140,10 @@ theorem kvWatcherW_of_dist (wp_Watch : Watch_dist.spec (GF := GF) (hG := hG)) [�
     ipureintro; exact Hp
   iexact HΦ
 
-/-- **A watcher of the adapter's KV meets the cache's watcher contract** at the adapter's model
-(`client.isEtcdWatcher_of_km` over `kvWatcherW`; see the file header). -/
-theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
-    kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ⊢
+/-- **A watcher of the adapter's KV meets the cache's watcher contract** at the adapter's model, from its
+read update (`kmReadSrc`; `client.isEtcdWatcher_of_km` over `kvWatcherW`; see the file header). -/
+theorem isEtcdWatcher_of_kmR (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
+    kvWatcherW (GF := GF) w γ.kv ∗ kmReadSrc γ ⊢
     isEtcdWatcher (EM := etcdModelOfKV γ) (watcherIfaceOf w) pfx := by
   iintro ⟨#Hw, #Hinv⟩
   unfold isEtcdWatcher
@@ -153,7 +154,7 @@ theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx
   obtain ⟨ht, hr, -, -, hpk, hfr, hfp, hfd, hkey, hend⟩ := hpw
   ihave #Hreach := etcdRead_reached (EM := etcdModelOfKV γ) (rev - W64 1) $$ Hrd
   imod km_reached_lb γ (rev - W64 1) $$ Hreach with ⟨%l0, #Hl0, -⟩
-  ihave #Hau := km_read_au γ l0 $$ [$Hinv $Hl0]
+  ihave #Hau := kmReadSrc_au γ l0 $$ [$Hinv $Hl0]
   ihave #HctxO' := HctxO
   iunfold metadata.outgoingCtxOkC at HctxO'
   icases HctxO' with ⟨%om, #Hom⟩
@@ -191,6 +192,16 @@ theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx
   iexists []
   iframe Hc Hi
   ipureintro; rfl
+
+/-- **A watcher of the adapter's KV meets the cache's watcher contract** at the adapter's invariant
+(`isEtcdWatcher_of_kmR` at its read update, `kmReadSrc_of_kmInv`). -/
+theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
+    kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ⊢
+    isEtcdWatcher (EM := etcdModelOfKV γ) (watcherIfaceOf w) pfx := by
+  iintro ⟨#Hw, #Hinv⟩
+  ihave #Hr := kmReadSrc_of_kmInv γ $$ Hinv
+  iapply isEtcdWatcher_of_kmR w γ pfx hp
+  iframe #
 
 end watcher
 

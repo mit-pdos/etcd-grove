@@ -134,7 +134,7 @@ theorem srv_be_swap (s : Loc) (E : apply.AEnv GF) (γp : WTNames) (d' : mvcc.KBR
   iunfold bemuP at Hbm
   icases Hbm with ⟨%d1, Hbe1, Hg1, -, Hop1⟩
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv⟩
+  icases Hbo with ⟨%d, %Hd, Hbe2, Hg2, #Hro, Hpl, Hrtd, Hlv, -⟩
   icombine Hg1 Hg2 gives %Hag
   obtain ⟨-, Hk1⟩ := Hag
   have hbe : d1.be = d.be := congrArg Prod.snd Hk1

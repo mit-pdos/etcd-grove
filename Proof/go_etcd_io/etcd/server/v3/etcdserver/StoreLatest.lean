@@ -494,7 +494,7 @@ theorem authApplyResAt_of_B (M : auth.AuthMode) (stl : Loc) (st : auth.AuthState
     iexists hs, P, f0, T, be, (backend.wbTok d.γB)
     iframe Ho HX Hw HT Hlife Hpt Htp
     ipureintro; exact Hl
-  | off => unfold authApplyResB authApplyResAt; iintro -; itrivial
+  | offN _ => unfold authApplyResB authApplyResAt; iintro -; itrivial
   | any => unfold authApplyResB authApplyResAt; iintro -; itrivial
 
 /-- **The construction's auth resource at the server's frozen hook** (E3n): `authApplyResPre`
@@ -523,7 +523,7 @@ theorem authApplyResB_of_pre (M : auth.AuthMode) (stl : Loc) (st : auth.AuthStat
     iexists hs, Pk, f, T, be
     iframe Ho HX Hw HT Hlife Hpt Htp Hwa Hst Hins HRD
     ipureintro; exact Hl
-  | off => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
+  | offN _ => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
   | any => unfold authApplyResPre authApplyResB authFreshInit; iintro -; isplit <;> itrivial
 
 /-- `authApplyResB` reads the backend `d` only through its location, names and parameters (P6.2). -/
@@ -537,7 +537,7 @@ theorem authApplyResB_kb_congr (M : auth.AuthMode) (stl : Loc) (st : auth.AuthSt
 theorem authRdM_of (M : auth.AuthMode) (RD : IProp GF) : RD ⊢ authRdM M RD := by
   cases M with
   | on γa => unfold authRdM; iintro H; iexact H
-  | off => unfold authRdM; iintro -; itrivial
+  | offN _ => unfold authRdM; iintro -; itrivial
   | any => unfold authRdM; iintro -; itrivial
 
 /-- `srvAuthApplyResB` forgets into `srvAuthApplyResAt`. -/

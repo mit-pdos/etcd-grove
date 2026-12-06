@@ -52,7 +52,7 @@ theorem auth.authStore.setRevision.wp_proof :
   · cases opt with
     | nil =>
       simp only [List.append_nil, List.isEmpty_nil, ↓reduceIte] at Hlast ⊢
-      imod (authOwnPM_revCur_set M hs N stl r rev Hlast (fun _ _ => Hrev)) $$ Hown Hc
+      imod (authOwnPM_revCur_set M hs N stl r rev Hlast (fun _ => Hrev)) $$ Hown Hc
         with ⟨Hown, Hc, #Hv⟩
       imodintro
       iframe Hown Hc Hv
@@ -69,15 +69,19 @@ theorem auth.authStore.setRevision.wp_proof :
       subst hN
       simp only [List.append_nil, List.nil_append, List.isEmpty_cons, Bool.false_eq_true,
         ↓reduceIte] at Hlast ⊢
-      have hxr : M.isOn = true → M ≠ .any → uint.nat rev = x.revision := by
-        intro h1 h2
+      have hxr : M ≠ .any → uint.nat rev = x.revision := by
+        intro h2
         cases M with
         | on γa =>
           simp only [histLast, List.getLast?_append, List.getLast?_singleton, Option.some_or] at Hlast
           cases Hlast; exact Hrev
-        | off => cases h1
+        | offN _ =>
+          simp only [histLast, List.getLast?_append, List.getLast?_singleton, Option.some_or] at Hlast
+          rw [Hrev, Hlast.2 x rfl]
         | any => exact absurd rfl h2
-      obtain ⟨hk, hoff⟩ := Hopt x (List.mem_singleton.2 rfl)
+      obtain ⟨hk, hoff0⟩ := Hopt x (List.mem_singleton.2 rfl)
+      have hoff : M.isOn = false → x.enabled = false := fun h =>
+        hoff0 h (by intro e; subst e; cases h)
       ihave Hown := (authOwnPM_nil M hs).1 $$ Hown
       ihave HF := (authOwnF_split M hs).2 $$ [Hown Hsh]
       · iframe Hown Hsh
@@ -88,7 +92,7 @@ theorem auth.authStore.setRevision.wp_proof :
       iframe Hown Hsh Hc Hv
   imod Hg with ⟨Hown, Hsh, Hc, #Hv⟩
   imod (authOwn_revFresh M (hs ++ N ++ opt) stl r rev (fun γa h => by subst h; exact Hlast)
-    (fun _ _ => Hrev)) $$ Hown Hf with ⟨Hown, Hf⟩
+    (fun _ => Hrev)) $$ Hown Hf with ⟨Hown, Hf⟩
   imod Hmask with -
   imod Hclose $$ [Hr Hc Hf] with -
   · inext; iunfold revInv; iexists rev; iframe Hr Hc Hf; iexact Hv

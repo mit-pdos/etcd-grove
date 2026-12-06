@@ -1,6 +1,6 @@
 /-
 What the program logic may use of the premise **no I/O error on chosen files** (`NoIoErr S`,
-`Premises.lean`) over a semantics whose steps satisfy it (`FsStepSat (NoIoErr S)`, which
+`Assumptions.lean`) over a semantics whose steps satisfy it (`FsStepSat (NoIoErr S)`, which
 `fsSemWithS (NoIoErr S) Q` has, `fsSemWithS_sat`): the errno of a covered call is 0 whenever the call
 could succeed (`noIoErr_step`), and the error-free specs of the operations derived from their specs
 by `wp_ext_post` (`WpPost.lean`), with no error arm. Untrusted.

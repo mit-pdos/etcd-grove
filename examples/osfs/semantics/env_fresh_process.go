@@ -17,7 +17,7 @@ import (
 // Lean: FsInit (`st.proc = ProcState.empty`, `metaLog = []`, nothing
 // committed, `RootsOk`, `TreeWf`, every file named and on disk), the
 // semantics' initial local state: fs_semantics's initLocal (since
-// 2026-11-22), and the restricted semantics' (Premises.lean's fsSemWithS's
+// 2026-11-22), and the restricted semantics' (Assumptions.lean's fsSemWithS's
 // initLocal, since 2026-11-24, etcd-dist D4a: its premises restrict steps and
 // crashes, never the start), which Robust assumes of every machine
 // (extsInitLocal). fs_interp's initP is the same predicate, so the ghost state

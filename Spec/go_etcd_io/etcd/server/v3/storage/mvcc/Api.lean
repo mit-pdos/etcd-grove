@@ -795,13 +795,15 @@ too); a write transaction's commits in two steps of
 the caller's updates at the state it began at (`σ₀`), with the batch lock's invariant `P` back. The
 notify step gives the update the receipt of the history it makes (`⧖ (logCh ..)`, round 16: what the
 caller's model of the history needs, client/v3's `kvLogOk`, at the step that makes it; `Put`,
-`DeleteRange` and `Restore` too). -/
+`DeleteRange` and `Restore` too). ((O5), 2026-12-05, d6 §13.2) The batch lock's invariant `P` comes from the caller's
+update `|={⊤}=> P ∗ Z`, which `End` runs after the caller's step(s) (in the change case, after the bump) and before
+the batch transaction's `Unlock`; its `Z` is the caller's again. -/
 abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q : IProp GF),
+  ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q Z : IProp GF),
   {{ pkgInit ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗
       match k with
       | .read _ => iprop(True)
-      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ P ∗
+      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
                 AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
@@ -810,7 +812,7 @@ abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
   {{ RET #(); mvccReaders γ 1 ∗
       match k with
       | .read _ => iprop(True)
-      | .write _ _ => iprop(mvccBackend γ q B P ∗ Q) }}
+      | .write _ _ => iprop(mvccBackend γ q B P ∗ Q ∗ Z) }}
 
 /-! ### `WatchStream` -/
 
@@ -1166,6 +1168,21 @@ abbrev mvccStorageFor_rest.law : Prop :=
 
 abbrev mvccBackend_agree.law : Prop :=
   ∀ γ q q' B B' (Pk Pk' : IProp GF), mvccBackend (GF := GF) γ q B Pk ∗ mvccBackend γ q' B' Pk' ⊢ ⌜B = B'⌝
+
+/-- **Two shares of the store's backend join, at the first one's batch-lock invariant** (d6 §13.10.4, B3,
+2026-12-06): a share `q1` at `P1` and, a step later, a share `q2` at `P2` of the same store's backend `B` are a share
+`q1 + q2` at `P1` (up to `◇`). What the server's whole-share windows (`Restore`, the snapshot freeze, the stop) use to
+join the apply thread's half (at its environment's `Pk`) with the half its share invariant keeps (at some `Pk'`, the
+invariant being inside `Pk`), the latter read out of the invariant under a later. Sound: the second share's
+invariant-dependent parts are persistent facts the first already carries, and its other parts are timeless. -/
+abbrev mvccBackend_join.law : Prop :=
+  ∀ γ (q1 q2 : Qp) B (P1 P2 : IProp GF),
+    mvccBackend (GF := GF) γ q1 B P1 ∗ ▷ mvccBackend γ q2 B P2 ⊢ ◇ mvccBackend γ (q1 + q2) B P1
+
+/-- **The whole share excludes any other** (B3, 2026-12-06): the whole share and, a step later, any share of the same
+store contradict. What the server's freeze window uses to find its share invariant lent when it gives the half back. -/
+abbrev mvccBackend_excl.law : Prop :=
+  ∀ γ (q : Qp) B B' (P P' : IProp GF), mvccBackend (GF := GF) γ 1 B P ∗ ▷ mvccBackend γ q B' P' ⊢ ◇ False
 
 abbrev mvccState_reachable.law : Prop :=
   ∀ kv γ σ, isMvcc (GF := GF) kv γ ∗ mvccState γ σ ⊢ ⌜MvccReachable σ ∧ σ.log.length + 3 ≤ 2 ^ 63⌝

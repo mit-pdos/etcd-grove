@@ -812,7 +812,7 @@ the `.touch` arm). After `specSubS`, `nm.tmp` may still be anything: `RemoveAll`
   (`TmpOk` out, `tmpClTouch` accepting a directory), the boot (`bootTmps`/`bootFiles_split` without
   `BootFo`'s `nm.tmp` parts). Estimate 3-4 sessions.
 - **(FNE, recommended)**: `Create`'s `nm.tmp` exact under `FsNoErrOn` of three paths. Checked against
-  `NoIoErr`/`PathErrno` (`Premises.lean`) and the model (`TrustedCode/os.lean`): with `dir.tmp` and its
+  `NoIoErr`/`PathErrno` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)) and the model (`TrustedCode/os.lean`): with `dir.tmp` and its
   parent covered (and fitting), `Exist(dir.tmp)` is exact (`Stat`'s `Open` and `Fstat` succeed), and
   `RemoveAll(dir.tmp)` returns `nil` only with `dir.tmp` gone: every `nil` exit is an `unlink`/`rmdir` of
   `dir.tmp` itself answering 0 or `ENOENT` (`PathErrno`: absent), the parent's `open` (covered: succeeds),

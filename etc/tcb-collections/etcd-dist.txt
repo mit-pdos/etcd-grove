@@ -118,7 +118,6 @@ axiom prometheus.NewGaugeFunc.wp_proof
 axiom prometheus.NewGaugeVec.wp_proof
 axiom prometheus.NewHistogram.wp_proof
 axiom prometheus.NewHistogramVec.wp_proof
-axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
 axiom proto.MarshalIRR.wp_proof
@@ -147,6 +146,7 @@ axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
+opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

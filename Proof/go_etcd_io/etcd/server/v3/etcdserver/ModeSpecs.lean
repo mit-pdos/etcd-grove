@@ -195,7 +195,7 @@ theorem EtcdServer.applyEntryNormal.spec_off
   intro s γ ci TM E ρ b e m st v3 x γr ot v A A₀ r rt hoff hrt
   have hm : E.authMode = .off := by
     rw [apply.AEnv.authOn_eq] at hoff
-    cases h' : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hT : ∀ k, srvTokRights (GF := GF) E k = iprop(True) := by
     intro k; unfold srvTokRights; rw [hm]
   have := h s γ ci TM E ρ b e m st v3 x γr ot v A srvAuthSt0 A₀ r rt (by rw [hm]; simp) hrt
@@ -281,6 +281,8 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
     iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
     imod Hclose $$ [HL Hσ HG] with -
@@ -536,7 +538,7 @@ theorem EtcdServer.doSerialize.spec_off
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hb
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hM := h s E ρ γr ctx cd none chk get G Q C (fun _ _ => iprop(True)) t e 0
   rw [hon] at hM
   ihave #Htok : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []

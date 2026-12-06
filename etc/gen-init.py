@@ -3788,7 +3788,7 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
              'ihave Hpi : (go_etcd_io.etcd.cache.v3.etcdserverpbInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hd2',
              'icases Hpi with ⟨#HSO, #HST, -, #HDescs⟩',
-             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []', '· ihave #Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []', '  · iapply _root_.Perennial.context.isInit_access $$ Hd1', '  iNamed Hci', '  icases HCanceledCell with ⟨%xc, #Hxc, -⟩', '  unfold ctxErrDescs', '  isplitl []', '  · iexists _; iframe Hxc', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.Canceled %_ %(by mem_tac) Hxc', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1', '  · iexists _; iframe HDeadlineExceededTy', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.DeadlineExceeded %_ %(by mem_tac)', '      HDeadlineExceededTy', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapOk_key $$ PtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1',
+             'ihave ⟨#HCL, -⟩ := EtcdGrove.ContextReadErrs.errs_strong $$ Hd1', "-- (incomingof Part B) the context errors are keys of the map, so neither read error's description", 'ihave #HCD : (ctxErrDescs : IProp GF) $$ []', '· ihave #Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []', '  · iapply _root_.Perennial.context.isInit_access $$ Hd1', '  iNamed Hci', '  icases HCanceledCell with ⟨%xc, #Hxc, -⟩', '  unfold ctxErrDescs', '  isplitl []', '  · iexists _; iframe Hxc', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.Canceled %_ %(by mem_tac) Hxc', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapAuthOk_key $$ AtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1', '  · iexists _; iframe HDeadlineExceededTy', '    ihave %hs := KtoGRPCErrorMap $$ %_root_.Perennial.context.DeadlineExceeded %_ %(by mem_tac)', '      HDeadlineExceededTy', '    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 hs', '    ihave ⟨%m1, #D1, %h1⟩ := grpcErrMapAuthOk_key $$ AtoGRPCErrorMap %hv', '    iexists m1; iframe D1; ipureintro; exact h1',
              'ihave #HCP : (∃ e : GoInterfaceOk, globalAddr _root_.Perennial.context.Canceled ↦□ GoInterface.ok e ∗',
              '    ⌜_root_.Perennial.errors.IsPointerError e⌝ : IProp GF) $$ []',
              '· iunfold EtcdGrove.errVarLeaf at HCL', '  icases HCL with ⟨%e, #He, %Hl, -⟩',
@@ -3968,6 +3968,9 @@ _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
 _ifr = _EMKEYS.index(f'{_MV}.ErrFutureRev')
 _icp = _EMKEYS.index(f'{_MV}.ErrCompacted')
+# (#84 part 2 (W1)) auth's `ErrAuthNotEnabled`, the key of the one value with `authNotEnabledDesc`
+_ian = _EMKEYS.index(f'{_AU}.ErrAuthNotEnabled')
+_UNFA = 'unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide'
 _st = ['-- the keys, from their packages\' facts']
 _kmsg = []
 for _i, _g in enumerate(_EMKEYS):
@@ -3983,7 +3986,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
         'try wp_auto',
-        f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp}) as %mpE HmE',
+        f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp} k{_ian}) as %mpE HmE',
         'try wp_auto']
 for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     assert _vg.startswith(_RT), _vg
@@ -3998,6 +4001,11 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun _ => rfl⟩'
     else:
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
+    if _vx == 'ErrGRPCAuthNotEnabled':
+        assert _i == _ian
+        _hmvA = 'fun _ => rfl'
+    else:
+        _hmvA = f'fun h => absurd h (by {_UNFA})'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
     # (#84 (ii) step 2a) a value with a refusal's description only at the three auth keys
     _AK = ['go_etcd_io.etcd.server.v3.auth.ErrUserEmpty', 'go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken',
@@ -4007,12 +4015,12 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
                'simp only [List.mem_cons, List.not_mem_nil, or_false, true_or, or_true]))')
     else:
         _hr = '(Or.inl (by unfold go_etcd_io.etcd.cache.v3.refusalDescs; decide))'
-    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} k{_i} v{_j}',
-            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv} {_hr})',
+    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} k{_ian} {_i} {_xg} k{_i} v{_j}',
+            f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv} (by {_UNFA}) ({_hmvA}) {_hr})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap, #AtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000

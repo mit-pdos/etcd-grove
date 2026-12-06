@@ -64,16 +64,6 @@ theorem kvReqCodec_lenSize_le (bs : List w8) (h : bs.length < 2 ^ 64) : EtcdPb.l
 
 /-! ## The models read off the contents, and the wire's encodings (heap-free) -/
 
-/-- A `PutRequest` content's model: the put it denotes (`txn.putOpOf`, as the old `putReqOp`). -/
-def putReqToM (c : PutReqC) : OpFull :=
-  txn.putOpOf c.key c.value c.lease c.prevKv c.ignoreValue c.ignoreLease
-/-- A `RangeRequest` content's model: the get it denotes (`txn.rangeOpOf`, as the old `rangeReqOp`). -/
-def rangeReqToM (c : RangeReqC) : OpFull :=
-  txn.rangeOpOf c.key c.rangeEnd c.revision c.limit c.sortOrder c.sortTarget c.serializable c.keysOnly
-    c.countOnly c.minModRevision c.maxModRevision c.minCreateRevision c.maxCreateRevision
-/-- A `DeleteRangeRequest` content's model: the delete it denotes (`txn.deleteOpOf`, as the old
-`deleteReqOp`). -/
-def delRangeReqToM (c : DelRangeReqC) : OpFull := txn.deleteOpOf c.key c.rangeEnd c.prevKv
 /-- A `CompactionRequest` content's model. -/
 def compactReqToM (c : CompactReqC) : CompactReqM := ⟨c.revision, c.physical⟩
 

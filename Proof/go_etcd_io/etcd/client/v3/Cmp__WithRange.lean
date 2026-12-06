@@ -4,6 +4,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/Cmp__WithRange.lean`. Lean-first (no Ro
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__WithRange
+public import Proof.go_etcd_io.etcd.client.v3.InvCmpFrozen
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Spec.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Proof.go_etcd_io.etcd.client.v3.InvCmpTypes
@@ -35,8 +36,10 @@ theorem Cmp.WithRange.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
   try wp_auto
   wp_apply wp_ensureCompare $$ [$cmp] as cmp
   · iframe %
-  unfold compareOwn
-  icases Hown with ⟨%ksl, %esl, %u, Hres, #Htgt, #Hkey, #Hks, Hend, #Hes, Hu, #Hua⟩
+  icases compareOwnFresh_unfold (GF := GF) c'.c' m $$ Hown with
+    ⟨%v, %t, %d3, %d4, %du, %dt, %db, Hv, Hk, He, Ht, Hu, %hv⟩
+  ihave %Hvn := typedPointsto_not_null _ _ _ $$ Hv
+  iStructNamed Hv
   ihave %Hcn := typedPointsto_not_null _ _ _ $$ cmp
   iStructNamed cmp
   try wp_auto
@@ -47,20 +50,23 @@ theorem Cmp.WithRange.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   try wp_auto
-  ipersist Hes'
-  ipersist Hres
-  ipersist Hend
-  ipersist Hu
+  ihave Hv' : (c'.c' ↦ ({ v with RangeEnd' := esl' } : etcdserverpb.Compare) : IProp GF) $$
+      [Result Target Key RangeEnd TargetUnion state sizeCache unknownFields]
+  · iapply typedPointsto_combine _ _ _ Hvn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+  imod (compareFrozenAt_struct (GF := GF) c'.c' _ (cmpWithRangeM endKey m) t d3 (DFrac.own 1) du dt db ⊤)
+    $$ [Hv' Hk Hes' Ht Hu] with #Hf
+  · dsimp only [cmpWithRangeM]
+    iframe Hv' Hk Hes' Ht Hu
+    ipureintro
+    exact hv
   imodintro
   iapply HΦ
-  unfold cmpAt compareAt
-  dsimp only [cmpWithRangeM]
+  unfold cmpAt
   isplitl []
   · ipureintro; exact Hnn
-  iexists ksl, esl', u
-  iframe #
-  unfold compareUnionAt
-  iexact Hua
+  iexact Hf
 
 end proof
 

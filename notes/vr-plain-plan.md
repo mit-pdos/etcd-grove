@@ -306,7 +306,7 @@ initialization on the machine, as each command's did: the boot below.)
 | `Code`/`GeneratedProof` `.../vsrnet/cmd/*` (goose's) | gone with the regeneration |
 | `Mains.lean` (twelve `wp_main`s) | gone (`ProgsLinked.lean`) |
 | `TopLevelDefs.lean` (`boot`, `system`, `vrKitAddrs`, `heapAt`) | rewritten (above). `heapAt` was for kitgen's challenge `KitLibs` variant: gone |
-| `TopLevelWitness.lean` (`premise_sat%`) | kept, trivial (no premise), as hraft's; deleted 2026-12-01 (no premise witnesses: CLAUDE.md, "Top-level results and trust") |
+| `TopLevelWitness.lean` (`premise_sat%` (renamed 2026-12-05: `assumption_sat%`)) | kept, trivial (no premise), as hraft's; deleted 2026-12-01 (no premise witnesses: CLAUDE.md, "Top-level results and trust") |
 | `Kit.lean`, `KitLib.lean`, `KitProof.lean`, `KitProofDefs.lean` | renamed by content: `Kit.lean` (the client spec) `ClientSpec.lean`; `KitLib.lean` (`wp_Addrs`, ...) replaced by `Deployment.lean`/`WellFormed.lean`/`AddrOk.lean`/`decimal.lean` (hraft's names); `KitProof*` (Gen, digits) `GenProof*.lean` |
 | Lean names: `vrKitAddrs`, `kitPs`, `kitG`/`KitG` (boot), `cfgAddrs`/`clientAddrs` (Wire/Addrs), "the vr kit" in docstrings | `d.addrs`/`Deployment.addrs`, `vrPs`, the boot table's names as `gen-driver-boottable.py` writes them, docstrings "vr" / "the driver". `EtcdGrove.dsvvr` (the links' namespace) can stay (it names the part's project, `dsv-vr`) or become `EtcdGrove.vr` (Q4) |
 | `notes/dsv-vr.md` | stays as history; its header points here; `etc/dsv/README.md`, `.claude/skills/dsverify` (if it names vr as a kit) drop vr from the kit lists |

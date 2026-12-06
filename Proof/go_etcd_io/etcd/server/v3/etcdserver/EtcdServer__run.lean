@@ -1664,8 +1664,9 @@ theorem EtcdServer.run.wp_proofG
     -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
     icases srvStopReqK_split K s E ρ dd γn.wal.stop $$ [$HSP $Hwstop] with ⟨HSP, Hwstop⟩
     iunfold srvStopReq at HSP
-    icases HSP with ⟨#HSP, %hsc, #Hdd, Hrds⟩
-    obtain ⟨hoff, hcmp⟩ := hsc
+    icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
+    iunfold srvStop.scope at Hsc
+    icases Hsc with ⟨%hoff, #Hret0⟩
     (try wp_auto)
     wp_for_post
     -- the deferred shutdown: `wgMu.Lock(); close(s.stopping); wgMu.Unlock()`
@@ -1748,8 +1749,8 @@ theorem EtcdServer.run.wp_proofG
     (try wp_auto)
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF)
-        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk hcmp
-      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hret0 $Hrds $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
@@ -1799,13 +1800,14 @@ theorem EtcdServer.run.wp_proof
     (hRdS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hStop : mvcc.api.mvccImage_stop.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the stop commit's `srvTermPos`
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
   EtcdServer.run.wp_proofG hSStop hRStop
-    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop Hp Hr hTP) hAA.1 hAA.2
+    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP) hAA.1 hAA.2
     hLg hGI hGT hFifo
     hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
 

@@ -21,12 +21,16 @@ import (
 //   - kv: client machine c is kvremote.Node (each call one of txnwork's operations, txnwork.Call);
 //     the orchestrator is kvremote.Orch (remote.Run: generation, call and return stamps, the
 //     history, porcupine);
-//   - watch, cache: client machine c is writer c (one call: its Puts, given by the orchestrator,
-//     done with etcdstart.Writer; it answers its log of the Puts that returned); the orchestrator
-//     calls every writer at once with reportAll and keeps the watch (or the cache) and the
-//     check. A writer that does not answer (its call failed, or timed out) is taken to have tried
-//     all of its Puts and had none succeed: every event of its Puts is then attempted, none is
-//     required;
+//   - cache: client machine c is writer c, kvremote.Node as kv's (each call one Put, txnwork.Call);
+//     the orchestrator keeps the cache, makes each writer's Puts as calls of their own (remote.Do)
+//     beside its own readers' cache Gets, stamping every call and return (perclient.History), and
+//     checks the history with porcupine, then the cache's watch against the Puts (RunCache). A Put
+//     without an answer is an unknown outcome, as kv's: attempted, not required;
+//   - watch: client machine c is writer c (one call: its Puts, given by the orchestrator, done
+//     with etcdstart.Writer; it answers its log of the Puts that returned); the orchestrator calls
+//     every writer at once with reportAll and keeps the watch and the check. A writer that does
+//     not answer (its call failed, or timed out) is taken to have tried all of its Puts and had
+//     none succeed: every event of its Puts is then attempted, none is required;
 //   - auth: client machine c is principal authwork.Principals()[c] (one call: authwork.Work through a client
 //     of its own, made for the call, which checks its own refusals and replies, a panic on that
 //     machine if one fails); the orchestrator does the set-up, the barriers, root's last Put and
@@ -219,9 +223,9 @@ func NodeMain(w deployment.Workload, c int, addr string, eps []string) {
 		return
 	}
 	switch w.Kind {
-	case deployment.KV:
+	case deployment.KV, deployment.Cache:
 		kvremote.Node(c, addr, Rotate(eps, c))
-	case deployment.Watch, deployment.Cache:
+	case deployment.Watch:
 		cli, err := newClient(Rotate(eps, c))
 		if err != nil {
 			return

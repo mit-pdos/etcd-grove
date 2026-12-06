@@ -28,17 +28,17 @@ namespace auth
 
 open Iris Iris.BI Iris.ProofMode
 
-/-- `AuthMode` as `Option (Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName))` (`off`, `any`, `on γa`
+/-- `AuthMode` as `(GName × GName) ⊕ Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName)` (`offN γo` by its names, `any`, `on γa`
 by its names): for the ghost variable. -/
-def AuthMode.enc : AuthMode → Option (Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName))
-  | .off => none
-  | .any => some none
-  | .on γa => some (some (γa.hist, γa.cur, γa.tok, γa.fresh, γa.pub, γa.fen, γa.fca, γa.cap, γa.bk, γa.succ, γa.rdt, γa.rdy))
+def AuthMode.enc : AuthMode → (GName × GName) ⊕ Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName)
+  | .offN γo => .inl (γo.rev, γo.frz)
+  | .any => .inr none
+  | .on γa => .inr (some (γa.hist, γa.cur, γa.tok, γa.fresh, γa.pub, γa.fen, γa.fca, γa.cap, γa.bk, γa.succ, γa.rdt, γa.rdy))
 
-def AuthMode.dec : Option (Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName)) → AuthMode
-  | none => .off
-  | some none => .any
-  | some (some (h, c, t, f, p, e, k, cp, b, sc, r, y)) => .on ⟨h, c, t, f, p, e, k, cp, b, sc, r, y⟩
+def AuthMode.dec : (GName × GName) ⊕ Option (GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName × GName) → AuthMode
+  | .inl (r, f) => .offN ⟨r, f⟩
+  | .inr none => .any
+  | .inr (some (h, c, t, f, p, e, k, cp, b, sc, r, y)) => .on ⟨h, c, t, f, p, e, k, cp, b, sc, r, y⟩
 
 theorem AuthMode.dec_enc (M : AuthMode) : AuthMode.dec (AuthMode.enc M) = M := by
   cases M <;> rfl

@@ -41,7 +41,10 @@ the grant at the committed log `L` before the entry (`grantedAt`), the auth stat
 published (`pubAfterM`). Failure: no response and an error the gRPC layer can take
 (`applyErrIs`): the apply's (`appliedErr`, at a header bound to the context with auth on), or the
 proposal's (made or not; if made, deposited: it may still be applied). Its clients take it at
-`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`). -/
+`E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
+(#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
+levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
+wire. -/
 abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -60,6 +63,7 @@ abbrev EtcdServer.Put.spec : Prop :=
             (∃ log', o = .applied log' false) ∧ F <+: x.log⌝ ∗
           apply.putOutcomeIs x.log op resp GoInterface.nil o ∗
           apply.appliedHdr x.log (structFieldRef etcdserverpb.PutResponse go!"Header" resp) ∗
+          txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter x.log) else none) ∗
           srvApi.kvLogLb E.γs x'.log ∗ revMinted E x.log x'.log ∗ appliedWit ρ.rd x'.log ∗
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗

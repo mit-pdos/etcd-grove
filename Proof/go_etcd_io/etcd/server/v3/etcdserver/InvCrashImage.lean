@@ -199,38 +199,154 @@ variable [sem : go.Semantics]
 
 open Fs backend
 
+/-- **The WAL files' code-held part** (R4 v2 (1)'s `walFilesH`; moved here from `RestartWalProbeLent.lean`, R4 point 1):
+the lock token and the WAL directory's half call permission, which the probes hold across their non-atomic calls, so
+not in the lent rows. -/
+def walFilesH (a : WalA GF) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half)
+
+/-- **The WAL files kept across a crash** (R4 point 1, 2026-12-05; `walFilesRT` split as `walFilesK ∗ walFilesH`):
+the durable state at the fixed incarnation `iw` (an outer binder: the probes build their updates at it, #50
+7430584424 (1)), named, synced to the end of the files' history `Hs` (`walSyncedLb … |Hs|`: a second crash gives the
+same history back, B4-R gap 3(b)), its facts at `Hs` or, once `RecordSnapshotDrop` committed (`dropped`), at
+`walRestartHist Hs` (read-equivalent, check c2), nothing purged (`d.cut = 0`, `d.pur = 0`: the server never purges,
+gap 3(a)). The lock token and the call permission are code-held (`walFilesH`). Timeless. -/
+def walFilesK (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (dropped : Bool) :
+    IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ d : WalDur, WalFs.walDiskAtI a.dir iw d ∗ WalFs.walNamed a.dir iw ∗ WalFs.walSyncedLb a.dir iw Hs.length ∗
+    ⌜walFilesFactsC id cid σ (if dropped then walRestartHist Hs else Hs) d ∧ d.cut = 0 ∧ d.pur = 0⌝)
+
+instance walFilesK_timeless (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist)
+    (dropped : Bool) : Timeless (walFilesK a id cid iw σ Hs dropped) := by
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  unfold walFilesK; infer_instance
+
+/-- **The kept files and the code-held part are the files** (`walFilesRT`, at the history the phase reads). -/
+theorem walFilesK_RT (a : WalA GF) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (dropped : Bool) :
+    walFilesK a id cid iw σ Hs dropped ∗ walFilesH a ⊢
+      walFilesRT a id cid σ (if dropped then walRestartHist Hs else Hs) := by
+  unfold walFilesK walFilesH walFilesRT
+  iintro ⟨⟨%d, Hd, Hn, -, %hf⟩, Hu, Hc⟩
+  iexists iw, d
+  iframe Hd Hn Hu Hc
+  ipureintro; exact hf
+
+/-- **The kept files after a crash** (`walFilesRT_crash` at `walFilesK`): with nothing purged (`d.pur = 0`), the files
+a crash leaves are at the new generation's first incarnation `0`, at a prefix `j` of the history between the synced
+mark `n` and its end, synced to `j` (`walSyncedLb … 0 j`, gap 3(b)). -/
+theorem walFilesK_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (n : Nat) (id cid : w64)
+    (hmd : d.metadata = walMetaEnc id cid) (hsz : d.sized = true) (hes : walEntsSized d.H) (hpur : d.pur = 0) :
+    letI := a.ext; letI := a.semOk; letI := a.has
+    WalFs.walCrashWal a.W W' ∗ WalFs.walDiskAtI (W := a.W) a.dir i d ∗
+      WalFs.walSyncedLb (W := a.W) a.dir i n ∗ WalFs.walNamed (W := a.W) a.dir i ⊢
+      WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
+        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
+            walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
+            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+          walFilesK { a with W := W' } id cid 0 σ ((walSrvHist d.H).take j) false := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iintro ⟨Hcs, Hd, #Hs, #Hn⟩
+  icases WalFs.walDiskAt_crash_keepS a.W W' a.dir i d n $$ Hcs Hd Hs Hn with
+    ⟨Hd, %I, %k, ⟨%hI, %hk⟩, Hd', #Hs', #Hn'⟩
+  obtain ⟨j, hj1, hj2, rfl⟩ := hI
+  have hk0 : k = 0 := by rw [hpur] at hk; omega
+  subst hk0
+  iframe Hd
+  iexists j
+  isplitr
+  · ipureintro; exact ⟨hj1, hj2⟩
+  iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
+  unfold walFilesK
+  let d' : WalDur := { d with
+    H := d.H.take j
+    cut := 0
+    unl := min d.unl (d.H.take j).length
+    pur := min d.pur (d.H.take j).length }
+  iexists d'
+  iframe Hd' Hn'
+  have e : ((walSrvHist d.H).take j).length = (d.H.take j).length := by
+    simp [walSrvHist, List.length_take]
+  isplitr
+  · rw [e]; iexact Hs'
+  ipureintro
+  refine ⟨⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, walEntsSized_take hes j⟩, rfl, ?_⟩
+  show min d.pur (d.H.take j).length = 0
+  rw [hpur]; exact Nat.zero_min _
+
+/-- **The durable spine of the snapshot directory** (`srvCrashRowsK`'s persistent part, R4 point 1): the spine
+`member/snap` from the data directory's root `jd` to `J`, with the WAL area's root geometry. -/
+def srvSpineRow (dd : GoString) (a : WalA GF) (J : Fs.Ino) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has
+  iprop(∃ jd : Fs.Ino, ⌜(dd, jd) ∈ a.R ∧ (a.r, a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗
+    osSpineDur jd [go!"member", go!"snap"] J)
+
+instance srvSpineRow_persistent (dd : GoString) (a : WalA GF) (J : Fs.Ino) :
+    Persistent (srvSpineRow dd a J) := by
+  letI := a.ext; letI := a.semOk; letI := a.has
+  unfold srvSpineRow; infer_instance
+
 /-- t7's `srvCrashRows` (`etcd-crash-t7k` `InvRestart.lean:163`) with the snapshot directory's inode `J` named
-(the backend row's directory): the area's crash token and the durable spine `member/snap` from the data directory. -/
+(the backend row's directory): the area's crash token and the durable spine `member/snap` from the data directory
+(`srvSpineRow`). -/
 def srvCrashRowsK (dd : GoString) (a : WalA GF) (J : Fs.Ino) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has
-  iprop(WalFs.walCrashTok (W := a.W) ∗
-    ∃ jd : Fs.Ino, ⌜(dd, jd) ∈ a.R ∧ (a.r, a.jr) ∈ a.R ∧ a.r ≠ dd ∧ IsUnder a.r a.dir⌝ ∗
-      osSpineDur jd [go!"member", go!"snap"] J)
+  iprop(WalFs.walCrashTok (W := a.W) ∗ srvSpineRow dd a J)
 
-/-- **The WAL row of an image in keep form**: the files as the crash contract takes them (`walFilesRT`: nothing
-purged, maybe torn) at `Hs` or at the history `RecordSnapshotDrop` leaves (`walRestartHist Hs`, read-equivalent,
-check c2), the area's share (`walAreaHeld`), and the area's crash rows. -/
-def walImgRow (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (a : WalA GF) (J : Fs.Ino) :
-    IProp GF :=
-  iprop((∃ (cid : w64) (Hc : WalHist), ⌜a.dir = srvWalDirOf dd ∧ (Hc = Hs ∨ Hc = walRestartHist Hs)⌝ ∗
-      walFilesRT a id cid σ Hc) ∗
-    (∃ qp, walAreaHeld a qp) ∗ srvCrashRowsK dd a J)
+/-- **The WAL row of an image in keep form** (R4 point 1, 2026-12-05): the kept files (`walFilesK`, at the outer
+binders `cid` and `iw`; `dropped` after `RecordSnapshotDrop`), the area's invariant (`walAreaOk`, persistent: what a
+crash's `walInv_crash` needs of the old generation, #50 7430584424 §3), and the area's crash rows. The code-held
+part (`walFilesH`), the area's share (`walAreaHeld`) and the WAL directory's place (`a.dir`) are outside the row. -/
+def walImgRow (dd : GoString) (id cid : w64) (iw : Nat) (σ : StorContents) (Hs : WalHist) (dropped : Bool)
+    (a : WalA GF) (J : Fs.Ino) : IProp GF :=
+  iprop(walFilesK a id cid iw σ Hs dropped ∗
+    (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+     WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r) ∗
+    srvCrashRowsK dd a J)
 
-/-- **What every crash leaves of two names of one directory, jointly** (`CrashLeaves` over a pair: one claim, one
-crash's `K`). -/
-def CrashLeaves2 (h : NamesH) (j : Ino) (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) (n : Nat) :
-    Prop :=
-  ∀ K : Nat → Prop, (∀ xe ∈ h.ents, xe.1 < n → K xe.1) → P (h.valAfter j K b) (h.valAfter j K b')
+open Classical in
+/-- What a name holds after a crash, of a history with one more entry writing it: the entry's value if the crash
+kept it, else the history's. -/
+theorem NamesH.valAfter_log (h : NamesH) (j : Ino) (K : Nat → Prop) (b : GoString) (x : Nat) (e : Fs.LogEntry)
+    (c : Ents) (hw : e.op.Writes j b) :
+    (h.log x e c).valAfter j K b = if K x then c !! b else h.valAfter j K b := by
+  unfold NamesH.valAfter NamesH.log
+  by_cases hK : K x
+  · simp [List.filter_append, hK, hw]
+  · simp [List.filter_append, hK]
 
-/-- `nameCrash` for two names jointly (persistent). -/
-def nameCrash2 [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino) (b b' : GoString)
-    (P : Option Fs.Node → Option Fs.Node → Prop) : IProp GF :=
-  iprop(∃ n : Nat, osCommitLb n ∗ ⌜CrashLeaves2 h j b b' P n⌝)
+/-- **`db` naming the old file `i0` or the snapshot's `is`** (R4 point 3, option C, etcd-grove-03 #50 7438107634): what
+every crash leaves of `db` after the `.recover` case's rename, until the directory sync makes it `durNamed is`. -/
+def durOldNew (i0 is : Ino) (v : Option Fs.Node) : Prop := v = some (.file i0) ∨ v = some (.file is)
 
-instance nameCrash2_persistent [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (h : NamesH) (j : Ino)
-    (b b' : GoString) (P : Option Fs.Node → Option Fs.Node → Prop) :
-    Persistent (nameCrash2 (GF := GF) h j b b' P) := by
-  unfold nameCrash2 osCommitLb; infer_instance
+/-- **The rename's promise on `db`, minted at its commit** (R4 point 3, option C; pure): `db` (claim `hd`) durably
+naming the old file `i0`, and the rename's one entry `e` (writing `db`, logged at `x`; after it `db` names `is`):
+every crash leaves the old file or the new one under `db`. (Until option C, `crashLeaves2_rename`, over both names.) -/
+theorem crashLeaves_rename {hd : NamesH} {J : Ino} {bd : GoString} {i0 is : Ino} {nd x : Nat}
+    {e : Fs.LogEntry} {cd : Ents}
+    (hD : backend.CrashLeaves hd J bd (backend.durNamed i0) nd)
+    (hwd : e.op.Writes J bd) (hcd : cd !! bd = some (.file is)) :
+    backend.CrashLeaves (hd.log x e cd) J bd (durOldNew i0 is) nd := by
+  intro K hK
+  rw [NamesH.valAfter_log _ _ _ _ _ _ _ hwd]
+  by_cases hx : K x
+  · rw [if_pos hx, hcd]
+    exact Or.inr rfl
+  · rw [if_neg hx]
+    exact Or.inl (hD K (fun xe hxe hlt => hK xe (by simp [NamesH.log, hxe]) hlt))
+
+/-- **`nameCrash_rename`**: the mint in the logic, from `db`'s durable promise before the rename. -/
+theorem nameCrash_rename [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] {hd : NamesH} {J : Ino}
+    {bd : GoString} {i0 is : Ino} {x : Nat} {e : Fs.LogEntry} {cd : Ents}
+    (hwd : e.op.Writes J bd) (hcd : cd !! bd = some (.file is)) :
+    backend.nameCrash (GF := GF) hd J bd (backend.durNamed i0) ⊢
+      backend.nameCrash (hd.log x e cd) J bd (durOldNew i0 is) := by
+  unfold backend.nameCrash
+  iintro ⟨%nd, #Hd, %hD⟩
+  iexists nd
+  iframe Hd
+  ipureintro; exact crashLeaves_rename hD hwd hcd
 
 /-- The name `db` of the snapshot directory `J` naming the backend file `i0` across a crash (`srvDbName`'s rows,
 witness-free). -/
@@ -238,28 +354,45 @@ def bkNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs
   iprop(osSharedInv R ∗
     ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
 
-/-- **The names `db` and `<j>.snap.db` after the `.recover` case's rename** (`os.Rename(<j>.snap.db, db)`,
-`storage/backend.go:71`, no directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): one claim on both names of
-`J`, whose crash promise is joint (one crash's `K`, the rename one log entry): the old pair (`db` naming the old file
-`i0`, `<j>.snap.db` naming the snapshot's `is`) or the new (`db` naming `is`, `<j>.snap.db` gone). A later
-directory sync, or the journal commit past it, makes it `bkNameF R J is`. -/
-def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 is : Fs.Ino) (j : w64) :
-    IProp GF :=
+/-- `bkNameF` with the claim on `db` at the fraction `r` ((F), etcd-grove-03 #50 7437431476: the restart's rows keep a
+fraction of the claim from `.open0` on, code the rest; `bkNameFQ_one`: the whole claim is `bkNameF`). -/
+def bkNameFQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) (r : Qp) : IProp GF :=
   iprop(osSharedInv R ∗
-    ∃ h : NamesH, osNames J (.only [go!"db", snap.snapDBName j]) (DFrac.own 1) h ∗
-      nameCrash2 h J go!"db" (snap.snapDBName j) (fun v v' =>
-        (v = some (.file i0) ∧ v' = some (.file is)) ∨ (v = some (.file is) ∧ v' = none)))
+    ∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durNamed i0))
+
+theorem bkNameFQ_one [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 : Fs.Ino) :
+    bkNameFQ (GF := GF) R J i0 1 = bkNameF R J i0 := rfl
+
+/-- **The name `db` after the `.recover` case's rename** (`os.Rename(<j>.snap.db, db)`, `storage/backend.go:71`, before
+the directory sync; check c4, `notes/etcd-crash-b4r.md` §R1.4): the claim on `db` of `J` at some fraction `r` (the row's
+share, code holding the rest: (F)), whose crash promise is the old file `i0` or the snapshot's `is` (`durOldNew`, minted
+by `nameCrash_rename`). The directory sync, or the journal commit past it, makes it `bkNameF R J is`. (R4 point 3, option C,
+etcd-grove-03 #50 7438107634) `db`'s claim only: `<j>.snap.db`'s crash side is the snapshot directory's row; until then the
+two claims with a joint promise, `nameCrash2`.) -/
+def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 is : Fs.Ino) : IProp GF :=
+  iprop(osSharedInv R ∗
+    ∃ (r : Qp) (h : NamesH), osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durOldNew i0 is))
 
 /-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
-(`fileHoldsMDurC`, what a crash leaves, `fileHoldsMDur_crashC`, and what the crash-mode open takes) and its name. -/
+(`fileHoldsMDurC`, what a crash leaves of a settled file, `bbolt.fileHoldsMDurC_crash`, and what the crash-mode open takes) and its name. -/
 def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
+
+/-- ((T3a), 2026-12-05) `bkImgRow` with the claim on `db` at the fraction `r` (`bkNameFQ`): the restart's settled row
+(`srvBkRow_settled`), code holding the rest. -/
+def bkImgRowQ (R : Roots) (J i0 : Fs.Ino) (D : Data) (r : Qp) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameFQ R J i0 r))
+
+theorem bkImgRowQ_one (R : Roots) (J i0 : Fs.Ino) (D : Data) :
+    bkImgRowQ (GF := GF) R J i0 D 1 = bkImgRow R J i0 D := rfl
 
 /-- **`srvCrashImageAt` in keep form**: its rows, the files row (`srvFilesCH`) replaced by `walImgRow` and
 `bkImgRow`. The snapshot row: when `snapdir-pin` (Upamanyu's worker, queued) adds `snapDirPre` beside
 `snapDirKeep` in `srvCrashImageAt`, it is added here the same way, with the same binders
 (`(config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))`): it goes with the
-image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). -/
+image to `NewServer`, not into the keep slot (`/shared/tmp/coord-03/snaprow-ok.md`). (R4 point 1, 2026-12-05) The
+WAL row at the outer binders `cid`, `iw`, undropped, with what it no longer holds beside it: the WAL directory's place,
+the code-held part `walFilesH` and the area's share (what goes to `bootstrap`, the row to the keep slot). -/
 def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S : RaftState)
     (σ : StorContents) (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership)
     (M : GMap Loc MemStorNamesRec) : IProp GF :=
@@ -273,8 +406,9 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino),
-      walImgRow dd id σ Hs a J ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
+    (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino) (cid : w64) (iw : Nat),
+      ⌜a.dir = srvWalDirOf dd⌝ ∗ walImgRow dd id cid iw σ Hs false a J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗
+      walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
@@ -286,13 +420,27 @@ def srvCrashImageK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) : I
       (D : backend.Data) (m : Membership) (M : GMap Loc MemStorNamesRec),
     srvCrashImageAtK γ ρ id dd S σ i A D m M)
 
-/-- **The files lent to the restart crash contract** (§3.3): at every mask `E` containing the slot's name `Nk`,
-the rows `Rows o` (`o`: the backend opened) can be taken, and are put back in the same atomic step, the backend
-never closing again (`o → o'`). In use, `Nk = srvKeepN` and `Rows = srvKeepRF …` (the slot's invariant, opened
-with `notCrashed`); the graceful instance is exclusive ownership under a fresh invariant. -/
-def srvFilesLent (Nk : Namespace) (Rows : Bool → IProp GF) : IProp GF :=
-  iprop(□ ∀ E : CoPset, ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ |={E, E \ ↑Nk}=> ∃ o : Bool, Rows o ∗
-    ∀ o' : Bool, ⌜o = true → o' = true⌝ -∗ Rows o' ={E \ ↑Nk, E}=∗ True)
+/-- **The files lent to the restart crash contract** (§3.3; R4 item A, 2026-12-05, `notes/etcd-crash-b4r-r4.md`):
+at every mask `E` containing the slot's name `Nk`, code holding the phase witness `Wt o` and the generation's
+`notCrashed` (an opening inside an `…Nc` update, `wal.existAccNc`, or at a program step) takes the rows of phase
+`o`: their timeless part `RowsT o` now, and their persistent part `RowsP o` under a later (the invariants a crash
+reads: `bkRecAt`, `osSharedInv`, `walAreaOk`, which no opening can strip); and puts them back in the same atomic
+step at a phase no earlier (`o ≤ o'`), `RowsT o'` now and `RowsP o'` under a later (the copy taken, or a fresh
+fact of code's), getting the witness `Wt o'` back. `notCrashed` comes back at once (the take-back needs none).
+Generic in the phase type `Ph` (any preorder, `Std.IsPreorder`: the concrete `RowPh`, with `.recover`'s phases, is
+an instance, `SrvFilesLent.lean`) and in the witness `Wt` (the timeless code-held part: R4 v2's `ghost_var γp ½ o`
+for the graceful instance; with the keep slot's own phase half beside it for the slot, `srvFilesLent_keep`).
+Instances: `srvFilesLent_keep` (the slot, `srvKeepInv`) and `srvFilesLent_own` (exclusive ownership under a
+fresh invariant), `SrvFilesLent.lean`. -/
+def srvFilesLent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF) : IProp GF :=
+  iprop(□ ∀ (E : CoPset) (o : Ph), ⌜(↑Nk : CoPset) ⊆ E⌝ -∗ Wt o -∗
+    notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+    |={E, E \ ↑Nk}=> notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ RowsT o ∗ ▷ □ RowsP o ∗
+      ∀ o' : Ph, ⌜o ≤ o'⌝ -∗ RowsT o' -∗ ▷ □ RowsP o' ={E \ ↑Nk, E}=∗ Wt o')
+
+instance srvFilesLent_persistent {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (Wt RowsT RowsP : Ph → IProp GF) :
+    Persistent (srvFilesLent Nk Wt RowsT RowsP) := by
+  unfold srvFilesLent; infer_instance
 
 end keepRows
 
@@ -312,23 +460,488 @@ file's place the open's record (`bkRecAt`, persistent: the handoff invariant fro
 finds, `bkRecAt_crash`) at the image's data `D` with the payload `KB` (the slot's `srvKBW`), the token of its crashed
 side, two later credits for the crash handler (`bkRecAt_crash` opens two invariants whose contents are not timeless:
 they cannot come from the commit's step, so the closed phase of the slot carries them in), and the name `db` with its
-crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). -/
+crash promise, as in the closed phase (`newFileM`'s update gives the claim back unchanged with `bkRecAt`). ((F),
+2026-12-05, etcd-grove-03 #50 7437431476) The claim at some fraction `r` (`bkNameFQ`: the row's share, code holding the
+rest); until then whole (`bkNameF`). -/
 def bkOpenRow (R : Roots) (J i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗
     (∃ (IC : Data → IProp GF) (gic γt : GName) (P : BParams) (W Pk : BNames → IProp GF),
       bkRecAt i0 D KB IC gic γt P W Pk ∗ token γt) ∗
-    £ 1 ∗ £ 1 ∗ onFs (bkNameF R J i0))
+    £ 1 ∗ £ 1 ∗ onFs iprop(∃ r : Qp, bkNameFQ R J i0 r))
 
+open Classical in
 /-- **The backend row after the `.recover` case's rename** (the `.renamed j` phase; B4-R R5): the old backend file
-`i0` settled at `D` and the snapshot's file `is` settled at `Ds` (both closed: the rename comes after the old
-backend's `Close` and before the snapshot backend's open), the joint names `db`/`<j>.snap.db` (`bkRenNameF`: old pair
-or new pair after a crash), and one payload `KB D Ds` covering both images (a crash leaves `D` or `Ds` under `db`,
-and the payload is read at the one it leaves, as `srvKB_at`). -/
-def bkRenRow (R : Roots) (J i0 is : Fs.Ino) (j : w64) (D Ds : Data) (KB : Data → Data → IProp GF) : IProp GF :=
-  iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
-    onFs (bkRenNameF R J i0 is j) ∗ KB D Ds)
+`i0` settled at some `Dn` and the snapshot's file `is` settled at `Ds` (both closed: the rename comes after the old
+backend's `Close` and before the snapshot backend's open), the name `db` (`bkRenNameF`: the old file or the new after a
+crash; option C), and the payload in the `if` form `KB (if Ds = Dn then Dl else Dn) Ds` (R4 point 3, (3a), etcd-grove-03
+#50 7439004809): what the old backend's payload `KB Dl Dn`, taken out of its commit invariant after `Close`
+(`cmtKc_take`, at data the `Close` commit left: check (a), so `Dl Dn` are bound here), gives by its step law
+`kbStepI` with `Ds`'s certificate. It covers both images (`Dn` as its first or second data, `Ds` as its second):
+a crash leaves `Dn` or `Ds` under `db`, and the payload is read at the one it leaves, as `srvKB_at`. (Until (3a): one
+payload `KB D Ds` at the row's `D`.) -/
+def bkRenRow (R : Roots) (J i0 is : Fs.Ino) (j : w64) (Ds : Data) (KB : Data → Data → IProp GF) : IProp GF :=
+  iprop(⌜∃ c, theFs GF = some c⌝ ∗ ∃ Dl Dn : Data, onFs (bbolt.fileHoldsMDurC i0 Dn) ∗
+    onFs (bbolt.fileHoldsMDurC is Ds) ∗ onFs (bkRenNameF R J i0 is) ∗ KB (if Ds = Dn then Dl else Dn) Ds)
 
 end openRows
+
+/-! ## The phases of the restart's rows (R4 v2 §3 with the review's changes; OK'd, etcd-grove-03 #50 7435240546;
+moved here from `SrvFilesLent.lean` with R4 point 1, so that the rows below can be indexed by it)
+
+The WAL row's phase carries the drop record (`files dropped`: `RecordSnapshotDrop` committed, review (1)); the backend
+row's phases are `.kept`'s `settled → open0` and `.recover`'s whole chain `open0 → stopped → renamed j → open1 j`
+(no phase after the directory sync: the renamed phase's old-or-new promise stays true after `syncDir`, and the snapshot
+backend's open steps `renamed j → open1 j` given `syncDir`'s `osCommitLb (x+1)`; etcd-grove-03 #50 7435969234 Q1), ordered by rank, the snapshot index agreeing between indexed phases. `srvFilesLent` needs only a preorder
+(`Std.IsPreorder`) and, for the ghost-variable witness, `Pos.Countable`: both proved here, so a later constructor list
+changes only these instances. -/
+
+/-- The WAL row's phase: the files (`dropped`: after `RecordSnapshotDrop`'s commit), or the open WAL's handle. -/
+inductive WalPh | files (dropped : Bool) | handle
+
+/-- The backend row's phase (`.kept`: `settled`, `open0`; `.recover`: all). -/
+inductive BkPh | settled | open0 | stopped | renamed (j : w64) | open1 (j : w64)
+
+/-- Both rows' phases. -/
+structure RowPh where
+  w : WalPh
+  b : BkPh
+
+def WalPh.rank : WalPh → Nat
+  | .files false => 0 | .files true => 1 | .handle => 2
+
+def BkPh.rank : BkPh → Nat
+  | .settled => 0 | .open0 => 1 | .stopped => 2 | .renamed _ => 3 | .open1 _ => 4
+
+def BkPh.idx : BkPh → Option w64
+  | .renamed j | .open1 j => some j | _ => none
+
+/-- Whether the backend has been opened in this restart (the slot's `.restart false _` bit): every phase but the
+first. -/
+def BkPh.opened : BkPh → Bool
+  | .settled => false | _ => true
+
+instance : LE WalPh := ⟨fun p q => p.rank ≤ q.rank⟩
+instance : LE BkPh := ⟨fun p q => p.rank ≤ q.rank ∧ ∀ j j', p.idx = some j → q.idx = some j' → j = j'⟩
+instance : LE RowPh := ⟨fun o o' => o.w ≤ o'.w ∧ o.b ≤ o'.b⟩
+
+theorem BkPh.idx_of_rank (p : BkPh) (h : 3 ≤ p.rank) : ∃ j, p.idx = some j := by
+  cases p <;> simp_all [BkPh.rank, BkPh.idx]
+
+theorem BkPh.rank_of_idx (p : BkPh) (j : w64) (h : p.idx = some j) : 3 ≤ p.rank := by
+  cases p <;> simp_all [BkPh.rank, BkPh.idx]
+
+instance : Std.IsPreorder WalPh where
+  le_refl p := Nat.le_refl p.rank
+  le_trans _ _ _ h1 h2 := Nat.le_trans h1 h2
+
+instance : Std.IsPreorder BkPh where
+  le_refl p := ⟨Nat.le_refl _, fun j j' h h' => by rw [h] at h'; exact Option.some.inj h'⟩
+  le_trans p q r := by
+    rintro ⟨h1, h1'⟩ ⟨h2, h2'⟩
+    refine ⟨Nat.le_trans h1 h2, fun j j' hp hr => ?_⟩
+    obtain ⟨k, hk⟩ := q.idx_of_rank (Nat.le_trans (p.rank_of_idx j hp) h1)
+    exact (h1' j k hp hk).trans (h2' k j' hk hr)
+
+instance : Std.IsPreorder RowPh where
+  le_refl o := ⟨Std.IsPreorder.le_refl o.w, Std.IsPreorder.le_refl o.b⟩
+  le_trans _ _ _ h1 h2 := ⟨Std.IsPreorder.le_trans _ _ _ h1.1 h2.1, Std.IsPreorder.le_trans _ _ _ h1.2 h2.2⟩
+
+/-- The rows' encoding, for the ghost-variable witness. -/
+def RowPh.enc (o : RowPh) : Nat × Nat × w64 :=
+  (o.w.rank, o.b.rank, (o.b.idx).getD (W64 0))
+
+theorem RowPh.enc_inj : Function.Injective RowPh.enc := by
+  rintro ⟨w, b⟩ ⟨w', b'⟩ h
+  rcases w with ⟨_ | _⟩ | _ <;> rcases w' with ⟨_ | _⟩ | _ <;>
+    cases b <;> cases b' <;> simp_all [RowPh.enc, WalPh.rank, BkPh.rank, BkPh.idx]
+
+instance RowPh.countable : Pos.Countable RowPh :=
+  .ofInjective (fun o => Pos.Countable.encode o.enc) (fun _ _ h => RowPh.enc_inj (Pos.encode_inj h))
+
+/-- Both cases start with the WAL's files undropped and the backend file settled. -/
+def RowPh.init : RowPh := ⟨.files false, .settled⟩
+
+/-! ## The rows lent to the restart, by phase (R4 point 1, 2026-12-05; `notes/etcd-crash-b4r-r4.md`)
+
+`srvFilesLent Nk Wt RowsT RowsP` lends fixed row families: so every binder of the rows is outer (`SrvRowsB`, fixed for
+the restart: the slot holds them as parameters, code gets them as values; the WAL incarnation `iw` among them, review
+(1)), and the rows split into their timeless part (`srvRowsT`, what a step consumes) and their persistent part
+(`srvRowsP`, the invariants a crash reads). The payload is a parameter (`KT`/`KP` the closed backend's, timeless
+counters and persistent images; `KB` the open backend's, inside its record): its definition (`srvKBW`, `srvKBWF`) is
+the crash package's. -/
+
+section rowsLent
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+open Fs backend
+
+/-- `onFs` of a timeless proposition is timeless. -/
+theorem onFs_timeless (f : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], IProp GF)
+    (hf : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Timeless f) : Timeless (onFs f) := by
+  rcases hc : theFs GF with _ | c
+  · rw [onFs_none hc]; infer_instance
+  · rw [onFs_some hc]; exact @hf c.S c.ok c.has
+
+/-- `bkNameF`'s exclusive part: the claim on `db` of `J` and its crash promise (naming `i0`). Timeless. -/
+def bkNameH [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (J i0 : Fs.Ino) : IProp GF :=
+  iprop(∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own 1) h ∗ nameCrash h J go!"db" (durNamed i0))
+
+/-- `bkNameH` at the fraction `r` ((F)): the rows' share of the claim on `db` from `.open0` on. -/
+def bkNameHQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (J i0 : Fs.Ino) (r : Qp) : IProp GF :=
+  iprop(∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durNamed i0))
+
+/-- `bkRenNameF`'s exclusive part at the fraction `r` (the `.renamed j` row's share): the claim on `db` of `J`, whose
+crash promise is the old file `i0` or the snapshot's `is` (`durOldNew`, minted by `nameCrash_rename`). Timeless. -/
+def bkRenNameHQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (J i0 is : Fs.Ino) (r : Qp) : IProp GF :=
+  iprop(∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durOldNew i0 is))
+
+-- `srvRowShare` (the rows' share of a name's claim, `½`): in `InvRestart.lean` since (G1) = (B1) (2026-12-06), which
+-- names it in `bootOkRK`'s `Hpath`.
+
+/-- (R2, decision (4), etcd-grove-03 #50 7440349588) **A backend generation is live** (exclusive, timeless): the whole
+`Bool` ghost variable `γr` at `false`. The rows hold it while `db` names that generation's file (`srvBkRowT`); the
+rename that unnames it (the lent `renStep`'s commit) flips it to the persistent `srvRetired γr` (`srvLive_retire`). -/
+def srvLive (γr : GName) : IProp GF := dghostVar γr (DFrac.own 1) false
+
+/-- (R2) **A backend generation is retired** (persistent): its file was renamed away from `db` at a commit that holds the
+generation's `srvLive`. The payload's certificate admits retired data (`srvICF`'s left arm), and `srvLive` refutes it
+(`srvLive_retired`). -/
+def srvRetired (γr : GName) : IProp GF := dghostVar γr DFrac.discard true
+
+instance srvLive_timeless (γr : GName) : Timeless (srvLive (GF := GF) γr) := by
+  unfold srvLive; infer_instance
+
+instance srvRetired_timeless (γr : GName) : Timeless (srvRetired (GF := GF) γr) := by
+  unfold srvRetired; infer_instance
+
+instance srvRetired_persistent (γr : GName) : Persistent (srvRetired (GF := GF) γr) := by
+  unfold srvRetired; infer_instance
+
+/-- (R2) A live generation is not retired. -/
+theorem srvLive_retired (γr : GName) : srvLive (GF := GF) γr ∗ srvRetired γr ⊢ False := by
+  unfold srvLive srvRetired
+  iintro ⟨H1, H2⟩
+  ihave %Hv := dghostVar_valid_2 γr false (DFrac.own 1) true DFrac.discard $$ H1 H2
+  exfalso; exact absurd Hv.2 (by decide)
+
+/-- (R2) **The retiring step** (at the rename's commit): the live token becomes the retired witness. -/
+theorem srvLive_retire (γr : GName) : srvLive (GF := GF) γr ⊢ |==> srvRetired γr := by
+  unfold srvLive srvRetired
+  iintro H
+  imod dghostVar_update true γr false $$ H with H
+  iapply dghostVar_persist γr 1 true $$ H
+
+/-- (R2) A fresh live generation (the rows' names `γr`, `γr1` are allocated with them). -/
+theorem srvLive_alloc : ⊢ |==> ∃ γr, srvLive (GF := GF) γr := by
+  unfold srvLive
+  iapply dghostVar_alloc false
+
+/-- ((A), etcd-grove-03 #50 7441459898) **The restart's snapshot file, not yet chosen** (exclusive, timeless): the whole
+one-shot ghost variable `γs` at `none`. The rows before the rename hold it (`srvBkRowT`'s `.settled`/`.open0`/`.stopped`;
+no law reads it), and the lent rename's update shoots it at the commit (`srvSnap_shoot`). -/
+def srvSnapPending (γs : GName) : IProp GF := dghostVar γs (DFrac.own 1) (none : Option (Fs.Ino × backend.Data))
+
+/-- ((A)) **The restart's snapshot file, chosen** (persistent): the snapshot backend is the file `is` with data `Ds`,
+set once, at the rename's commit; `.renamed j`/`.open1 j` read it. -/
+def srvSnapShot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) : IProp GF :=
+  dghostVar γs DFrac.discard (some (is, Ds))
+
+instance srvSnapPending_timeless (γs : GName) : Timeless (srvSnapPending (GF := GF) γs) := by
+  unfold srvSnapPending; infer_instance
+
+instance srvSnapShot_timeless (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    Timeless (srvSnapShot (GF := GF) γs is Ds) := by
+  unfold srvSnapShot; infer_instance
+
+instance srvSnapShot_persistent (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    Persistent (srvSnapShot (GF := GF) γs is Ds) := by
+  unfold srvSnapShot; infer_instance
+
+/-- ((A)) A fresh pending snapshot name (allocated with the rows). -/
+theorem srvSnapPending_alloc : ⊢ |==> ∃ γs, srvSnapPending (GF := GF) γs := by
+  unfold srvSnapPending
+  iapply dghostVar_alloc (none : Option (Fs.Ino × backend.Data))
+
+/-- ((A)) **Shooting** (at the rename's commit): the pending half becomes the persistent choice. -/
+theorem srvSnap_shoot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    srvSnapPending (GF := GF) γs ⊢ |==> srvSnapShot γs is Ds := by
+  unfold srvSnapPending srvSnapShot
+  iintro H
+  imod dghostVar_update (some (is, Ds)) γs none $$ H with H
+  iapply dghostVar_persist γs 1 (some (is, Ds)) $$ H
+
+/-- ((A)) The choice is unique. -/
+theorem srvSnapShot_agree (γs : GName) (is is' : Fs.Ino) (Ds Ds' : backend.Data) :
+    srvSnapShot (GF := GF) γs is Ds ∗ srvSnapShot γs is' Ds' ⊢ ⌜is = is' ∧ Ds = Ds'⌝ := by
+  unfold srvSnapShot
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γs (some (is, Ds)) DFrac.discard (some (is', Ds')) DFrac.discard $$ H1 H2
+  ipureintro
+  simp only [Option.some.injEq, Prod.mk.injEq] at h
+  exact h
+
+/-- ((A)) It is shot once: a pending name has no choice. -/
+theorem srvSnapPending_shot (γs : GName) (is : Fs.Ino) (Ds : backend.Data) :
+    srvSnapPending (GF := GF) γs ∗ srvSnapShot γs is Ds ⊢ False := by
+  unfold srvSnapPending srvSnapShot
+  iintro ⟨H1, H2⟩
+  ihave %h := dghostVar_agree γs (none : Option (Fs.Ino × backend.Data)) (DFrac.own 1) (some (is, Ds)) DFrac.discard
+    $$ H1 H2
+  exact absurd h (by simp)
+
+/-- **The restart's rows' outer binders** (fixed for the restart): the payload's writer `ρo`, removal counter `γm` and
+floor `γf`; the backend's data `Dn`; the WAL's contents `σ` and history `Hs`; the WAL area `a`; the snapshot
+directory `J` and the backend file `i0`; the WAL's cluster id `cid` and incarnation `iw`; the crash-mode open's
+crashed-side token name `γt` (its token sits in the rows, so the open record's link to it survives the split); and
+(R4 point 3, `.recover`'s last rows, 2026-12-05) the snapshot backend's open's crashed-side token name `γt1`, and ((A),
+etcd-grove-03 #50 7441459898, in place of the fields `is`/`Ds`) the one-shot name `γs` of the snapshot backend's file and
+data, which the restart learns only at the rename (`srvSnapPending` until then, `srvSnapShot γs is Ds` after; arbitrary in
+`.kept`, where no phase reads them); and (R2, decision (4), 2026-12-05) the
+retirement names of the two backend generations, `γr` (the old backend's, at `i0`) and `γr1` (the snapshot backend's,
+at `is`): the open payload is `KB γr` resp. `KB γr1`, and the rows hold `srvLive` of each until its file is renamed
+away (`γr` at the `.recover` rename; `γr1` not in the restart). -/
+structure SrvRowsB (GF : BundledGFunctors) where
+  ρo : ReqNames
+  γm : GName
+  γf : GName
+  Dn : backend.Data
+  σ : StorContents
+  Hs : WalHist
+  a : WalA GF
+  J : Fs.Ino
+  i0 : Fs.Ino
+  cid : w64
+  iw : Nat
+  γt : GName
+  γs : GName
+  γt1 : GName
+  γr : GName
+  γr1 : GName
+
+/-- The WAL row's timeless part at phase `w`: the kept files (or, after `openWALFromSnapshot`, the open WAL's
+history, at the files' incarnation `B.iw`, which `wal.Open` keeps, with the files' synced mark and their read to
+`B.σ`: what a crash in this phase reads back, ledger 2026-12-05), and the area's crash token. -/
+def srvWalRowT (id : w64) (B : SrvRowsB GF) : WalPh → IProp GF
+  | .files dr => iprop(walFilesK B.a id B.cid B.iw B.σ B.Hs dr ∗
+      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
+  | .handle => iprop((∃ h : WalH GF, ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
+        walHistH h (walRestartHist B.Hs) true) ∗
+      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+       WalFs.walSyncedLb B.a.dir B.iw (walRestartHist B.Hs).length) ∗
+      ⌜walRead B.Hs = some B.σ ∧ walCommitLe B.Hs ∧ walCommitMono B.Hs ∧ walIdxLe (2 ^ 61 - 1) B.Hs⌝ ∗
+      (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; WalFs.walCrashTok (W := B.a.W)))
+
+/-- The WAL row's persistent part (every phase): the area's invariant and the durable spine. -/
+def srvWalRowP (dd : GoString) (B : SrvRowsB GF) : IProp GF :=
+  iprop((letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+      WalFs.walAreaOk walCodec walSrvMr B.a.R B.a.jr B.a.r) ∗ srvSpineRow dd B.a B.J)
+
+open Classical in
+/-- The backend row's timeless part at phase `b`: settled, the durable file, its name's claim, the closed payload's
+timeless part `KT`, the two credits the open hands its record's crash, and the crashed side's token; opened (`open0`),
+the name's claim at the rows' share `½` (`srvRowShare`, code holding the other half: (F)), the credits and the token.
+`.recover`'s `stopped` (after the old backend's crash-mode `Close`): as `open0` (the file and payload stay in the record's
+commit invariant, `srvBkRow_stopped`). (R4 point 3, 2026-12-05) `renamed j` (after the rename): the old file settled
+at some `Dn` and the snapshot's file at its data, `db`'s claim at the rows' share with the old-or-new promise
+(`bkRenNameHQ`), the old backend's payload `KB` (taken out of its commit invariant, `cmtKc_take`) in the `if` form,
+and two credits (`srvBkRow_renamed`: `bkRenRow`); `open1 j` (the snapshot backend opened): `open0`'s row at the
+snapshot's file, its data and token `B.γt1` (`srvBkRow_open1`: `bkOpenRow`). (Until then both `False`.) ((A),
+etcd-grove-03 #50 7441459898) The snapshot's file `is` and data `Ds` are the one-shot choice `srvSnapShot B.γs is Ds`,
+which `renamed j`/`open1 j` read; the phases before hold its pending half `srvSnapPending B.γs` (read by no law), which
+the rename's commit shoots (`srvBkRow_renameStep`).
+(R2, decision (4), etcd-grove-03 #50 7440349588) The generations' live tokens: `srvLive B.γr` (the old backend's, payload
+`KB B.γr`) and `srvLive B.γr1` (the snapshot backend's, payload `KB B.γr1`) up to `stopped`; the rename's commit retires
+`B.γr` (`srvLive_retire`), so `renamed j` and `open1 j` hold `srvLive B.γr1` only. A crash reading an open payload
+refutes its retired arm with the token (`srvKBWF_notRetired`). ((T3a), 2026-12-05, ledger; provisional OK coordinator-E
+#50 7446561541) `settled` holds the rows' share `½` of `db`'s claim (`bkNameHQ … srvRowShare`), code the other half
+from the restart's start, so that the `settled → open0` update ties code's history to the row's (`osNames_agree`);
+until then the whole claim (`bkNameH`). -/
+def srvBkRowT (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
+  | .settled => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC B.i0 B.Dn) ∗
+      onFs (bkNameHQ B.J B.i0 srvRowShare) ∗
+      KT ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+  | .open0 => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
+      srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+  | .stopped => iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bkNameHQ B.J B.i0 srvRowShare) ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗
+      srvLive B.γr ∗ srvLive B.γr1 ∗ srvSnapPending B.γs)
+  | .renamed _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗ (∃ (is : Fs.Ino) (Ds Dl Dn : Data), srvSnapShot B.γs is Ds ∗
+      onFs (bbolt.fileHoldsMDurC B.i0 Dn) ∗ onFs (bbolt.fileHoldsMDurC is Ds) ∗
+      onFs (bkRenNameHQ B.J B.i0 is srvRowShare) ∗ KB B.γr1 (if Ds = Dn then Dl else Dn) Ds) ∗ £ 2 ∗ srvLive B.γr1)
+  | .open1 _ => iprop(⌜∃ c, theFs GF = some c⌝ ∗
+      (∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ onFs (bkNameHQ B.J is srvRowShare)) ∗ £ 1 ∗ £ 1 ∗
+      token B.γt1 ∗ srvLive B.γr1)
+
+/-- The backend row's persistent part at phase `b`: the shared mode, and settled the closed payload's persistent part
+`KP`, opened the open's record (`bkRecAt`, payload `KB`, at the token's name `γt`; `open1`: the snapshot backend's, at
+the shot `is`, `Ds` (`srvSnapShot B.γs`) and `B.γt1`), renamed only the shared mode. -/
+def srvBkRowP (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data → IProp GF) : BkPh → IProp GF
+  | .settled => iprop(onFs (osSharedInv B.a.R) ∗ KP)
+  | .open0 => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
+  | .stopped => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (IC : Data → IProp GF) (gic : GName) (P : BParams)
+      (W Pk : BNames → IProp GF), bkRecAt B.i0 B.Dn (KB B.γr) IC gic B.γt P W Pk)
+  | .renamed _ => iprop(onFs (osSharedInv B.a.R))
+  | .open1 _ => iprop(onFs (osSharedInv B.a.R) ∗ ∃ (is : Fs.Ino) (Ds : Data) (IC : Data → IProp GF) (gic : GName)
+      (P : BParams) (W Pk : BNames → IProp GF), srvSnapShot B.γs is Ds ∗ bkRecAt is Ds (KB B.γr1) IC gic B.γt1 P W Pk)
+
+/-- **The rows' timeless part at phase `o`.** -/
+def srvRowsT (id : w64) (B : SrvRowsB GF) (KT : IProp GF) (KB : GName → Data → Data → IProp GF) (o : RowPh) :
+    IProp GF :=
+  iprop(srvWalRowT id B o.w ∗ srvBkRowT B KT KB o.b)
+
+/-- **The rows' persistent part at phase `o`.** -/
+def srvRowsP (dd : GoString) (B : SrvRowsB GF) (KP : IProp GF) (KB : GName → Data → Data → IProp GF) (o : RowPh) :
+    IProp GF :=
+  iprop(srvWalRowP dd B ∗ srvBkRowP B KP KB o.b)
+
+instance srvRowsT_timeless (id : w64) (B : SrvRowsB GF) (KT : IProp GF) [Timeless KT]
+    (KB : GName → Data → Data → IProp GF) [hKB : ∀ g Dl Dn, Timeless (KB g Dl Dn)] (o : RowPh) :
+    Timeless (srvRowsT id B KT KB o) := by
+  have hfile : ∀ i D, Timeless (onFs (GF := GF) (bbolt.fileHoldsMDurC i D)) := fun i D =>
+    onFs_timeless _ (fun {_ _ _} => inferInstance)
+  have hnameQ : ∀ i, Timeless (onFs (GF := GF) (bkNameHQ B.J i srvRowShare)) := fun i =>
+    onFs_timeless _ (fun {_ _ _} => by unfold bkNameHQ nameCrash; infer_instance)
+  have hrenQ : ∀ i, Timeless (onFs (GF := GF) (bkRenNameHQ B.J B.i0 i srvRowShare)) := fun i =>
+    onFs_timeless _ (fun {_ _ _} => by unfold bkRenNameHQ nameCrash; infer_instance)
+  have hw : Timeless (srvWalRowT id B o.w) := by
+    letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
+    rcases o with ⟨w, b⟩
+    cases w <;> (simp only [srvWalRowT]; infer_instance)
+  have hb : Timeless (srvBkRowT B KT KB o.b) := by
+    rcases o with ⟨w, b⟩
+    cases b <;> (simp only [srvBkRowT]; infer_instance)
+  unfold srvRowsT; infer_instance
+
+/-- **The WAL row's files phase is the image's WAL row** (`walImgRow`). -/
+theorem srvWalRow_files (dd : GoString) (id : w64) (B : SrvRowsB GF) (dr : Bool) :
+    srvWalRowT id B (.files dr) ∗ srvWalRowP dd B ⊢ walImgRow dd id B.cid B.iw B.σ B.Hs dr B.a B.J := by
+  unfold srvWalRowT srvWalRowP walImgRow srvCrashRowsK
+  iintro ⟨⟨Hf, Ht⟩, Hok, Hsp⟩
+  iframe Hf Hok Ht Hsp
+
+/-- **The settled backend row is the image's backend row** (`bkImgRowQ` at the rows' share, (T3a); until then
+`bkImgRow`), with the closed payload's two parts, the
+credits and the token. -/
+theorem srvBkRow_settled (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) :
+    srvBkRowT B KT KB .settled ∗ srvBkRowP B KP KB .settled ⊢
+      bkImgRowQ B.a.R B.J B.i0 B.Dn srvRowShare ∗ KT ∗ KP ∗ £ 1 ∗ £ 1 ∗ token B.γt ∗ srvLive B.γr ∗ srvLive B.γr1 := by
+  simp only [srvBkRowT, srvBkRowP]
+  iintro ⟨⟨%hfs, Hf, Hn, HT, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, HP⟩
+  obtain ⟨c, hc⟩ := hfs
+  unfold bkImgRowQ
+  isimp only [onFs_some hc] at Hf Hn Hsh
+  rw [onFs_some hc, onFs_some hc]
+  iframe Hf HT HP Hl1 Hl2 Ht Hv Hv1
+  isplitr
+  · ipureintro; exact ⟨c, hc⟩
+  unfold bkNameFQ
+  iunfold bkNameHQ at Hn
+  iframe Hsh Hn
+
+/-- **The opened backend row is the image's open row** (`bkOpenRow`, payload `KB`). -/
+theorem srvBkRow_open0 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) :
+    srvBkRowT B KT KB .open0 ∗ srvBkRowP B KP KB .open0 ⊢
+      bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
+  simp only [srvBkRowT, srvBkRowP]
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iframe Hv Hv1
+  obtain ⟨c, hc⟩ := hfs
+  unfold bkOpenRow
+  isimp only [onFs_some hc] at Hn Hsh
+  rw [onFs_some hc]
+  iframe Hl1 Hl2
+  isplitr
+  · ipureintro; exact ⟨c, hc⟩
+  isplitl [Ht]
+  · iexists IC, gic, B.γt, P, W, Pk
+    iframe Hrec Ht
+  iexists srvRowShare
+  unfold bkNameFQ
+  iunfold bkNameHQ at Hn
+  iframe Hsh Hn
+
+/-- **The stopped backend row is the image's open row** (`bkOpenRow`): after the old backend's crash-mode `Close`, its
+file and payload stay in its record's commit invariant (`cmtBodyK`'s stopped side), where a crash finds them
+(`bkRecAt_crash`). -/
+theorem srvBkRow_stopped (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) :
+    srvBkRowT B KT KB .stopped ∗ srvBkRowP B KP KB .stopped ⊢
+      bkOpenRow B.a.R B.J B.i0 B.Dn (KB B.γr) ∗ srvLive B.γr ∗ srvLive B.γr1 := by
+  simp only [srvBkRowT, srvBkRowP]
+  iintro ⟨⟨%hfs, Hn, Hl1, Hl2, Ht, Hv, Hv1, -⟩, Hsh, %IC, %gic, %P, %W, %Pk, #Hrec⟩
+  iframe Hv Hv1
+  obtain ⟨c, hc⟩ := hfs
+  unfold bkOpenRow
+  isimp only [onFs_some hc] at Hn Hsh
+  rw [onFs_some hc]
+  iframe Hl1 Hl2
+  isplitr
+  · ipureintro; exact ⟨c, hc⟩
+  isplitl [Ht]
+  · iexists IC, gic, B.γt, P, W, Pk
+    iframe Hrec Ht
+  iexists srvRowShare
+  unfold bkNameFQ
+  iunfold bkNameHQ at Hn
+  iframe Hsh Hn
+
+/-- **The renamed backend row is the image's renamed row** (`bkRenRow`, payload `KB` in the `if` form), with its two
+credits, at the snapshot file the rename chose (`srvSnapShot B.γs is Ds`, (A)). -/
+theorem srvBkRow_renamed (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (j : w64) :
+    srvBkRowT B KT KB (.renamed j) ∗ srvBkRowP B KP KB (.renamed j) ⊢
+      ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗
+        bkRenRow B.a.R B.J B.i0 is j Ds (KB B.γr1) ∗ £ 2 ∗ srvLive B.γr1 := by
+  simp only [srvBkRowT, srvBkRowP]
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, %Dl, %Dn, #Hs, Hf0, Hfs, Hn, HK⟩, Hlc, Hv1⟩, Hsh⟩
+  iexists is, Ds
+  iframe Hs Hv1
+  obtain ⟨c, hc⟩ := hfs
+  unfold bkRenRow
+  isimp only [onFs_some hc] at Hf0 Hfs Hn Hsh
+  iframe Hlc
+  isplitr
+  · ipureintro; exact ⟨c, hc⟩
+  iexists Dl, Dn
+  rw [onFs_some hc, onFs_some hc, onFs_some hc]
+  iframe Hf0 Hfs HK
+  unfold bkRenNameF
+  iunfold bkRenNameHQ at Hn
+  icases Hn with ⟨%h, Hn, #Hnc⟩
+  iframe Hsh
+  iexists srvRowShare, h
+  iframe Hn Hnc
+
+/-- **The second opened backend row is the image's open row** at the snapshot's file (`bkOpenRow` at the shot `is`, `Ds`:
+`srvSnapShot B.γs is Ds`, (A); the timeless and persistent parts' choices agree by `srvSnapShot_agree`). -/
+theorem srvBkRow_open1 (B : SrvRowsB GF) (KT KP : IProp GF) (KB : GName → Data → Data → IProp GF) (j : w64) :
+    srvBkRowT B KT KB (.open1 j) ∗ srvBkRowP B KP KB (.open1 j) ⊢
+      ∃ (is : Fs.Ino) (Ds : Data), srvSnapShot B.γs is Ds ∗ bkOpenRow B.a.R B.J is Ds (KB B.γr1) ∗ srvLive B.γr1 := by
+  simp only [srvBkRowT, srvBkRowP]
+  iintro ⟨⟨%hfs, ⟨%is, %Ds, #Hs, Hn⟩, Hl1, Hl2, Ht, Hv1⟩, Hsh, %is', %Ds', %IC, %gic, %P, %W, %Pk, #Hs', #Hrec⟩
+  ihave %hag := srvSnapShot_agree B.γs is is' Ds Ds' $$ [Hs Hs']
+  · iframe Hs Hs'
+  obtain ⟨rfl, rfl⟩ := hag
+  iexists is, Ds
+  iframe Hs Hv1
+  obtain ⟨c, hc⟩ := hfs
+  unfold bkOpenRow
+  isimp only [onFs_some hc] at Hn Hsh
+  rw [onFs_some hc]
+  iframe Hl1 Hl2
+  isplitr
+  · ipureintro; exact ⟨c, hc⟩
+  isplitl [Ht]
+  · iexists IC, gic, B.γt1, P, W, Pk
+    iframe Hrec Ht
+  iexists srvRowShare
+  unfold bkNameFQ
+  iunfold bkNameHQ at Hn
+  iframe Hsh Hn
+
+end rowsLent
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp]

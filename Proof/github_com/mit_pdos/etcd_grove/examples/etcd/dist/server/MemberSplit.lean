@@ -24,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.MemberLess
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadyRecv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Start
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.TransportState
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.MemberNet
 public import Spec.net.ListenProto
 
 @[expose] public section
@@ -220,6 +221,23 @@ theorem netHttpOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) (lid : w
   iunfold http.httpProtoAt
   isplitr
   · iapply (peerFactAt gr γ d id h hh.2) $$ Hpf
+  iunfold http.proxyOk
+  iright
+  iapply noProxyEnv_http $$ Hnp
+
+/-- **Every listed member's peer URL answers the raft protocol, from the start's peer facts** (`peerAddrsOk`, the
+member's `rafthttp.memberNet`, M1 2026-12-06): `netHttpOk_of_facts`'s per-host step at every member, the member's own
+included, each address dialed directly (`noProxyEnv`). -/
+theorem peerAddrsOk_of_facts (gr : GName) (γ : SrvRaft) (d : Deployment) :
+    peerAddrFactsAt (GF := GF) (G := hG.goose_globalGS) gr (dirD d) γ (cmsD d) ∗ noProxyEnv (hG := hG) ⊢
+      peerAddrsOk (memberNet gr (dirD d) γ) := by
+  iintro ⟨#Hpf, #Hnp⟩
+  iunfold peerAddrsOk
+  imodintro
+  iintro %id %h %hh
+  iunfold http.httpProtoAt
+  isplitr
+  · iapply (peerFactAt gr γ d id h hh) $$ Hpf
   iunfold http.proxyOk
   iright
   iapply noProxyEnv_http $$ Hnp

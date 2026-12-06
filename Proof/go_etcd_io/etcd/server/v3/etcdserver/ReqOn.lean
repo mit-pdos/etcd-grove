@@ -122,7 +122,7 @@ theorem authnArM_of_ne (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.IR
   · simp only [authnArM]; itrivial
   simp only [authnArM]
   cases E.authMode with
-  | off => itrivial
+  | offN _ => itrivial
   | any => itrivial
   | on γa => iunfold adminAuthnAr; ileft; ipureintro; exact Or.inl h
 
@@ -333,7 +333,7 @@ theorem authnAnsM_of_ar (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.I
   · iintro - -; simp only [authnAnsM]; itrivial
   simp only [authnArM, authnAnsM]
   cases E.authMode with
-  | off => iintro - -; itrivial
+  | offN _ => iintro - -; itrivial
   | any => iintro - -; itrivial
   | on γa =>
     simp only

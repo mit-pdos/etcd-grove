@@ -181,7 +181,7 @@ theorem raftKV_server [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Re
   ihave %hon := isServerReq_authOn s E ρ $$ Hq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
   ihave #HM := raftKV_serverM s E ρ γr c F d 0 none $$ []
   · rw [hon, isServerReqM_false, isServerReadM_false]
@@ -1675,7 +1675,7 @@ theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   iintro ⟨#Hsrd, Hok⟩
   iunfold rangeAnsOk at Hok
   iunfold rangeAnsOkM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1709,7 +1709,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
   iintro ⟨#Hsrd, Hok⟩
   iunfold txnReadAns at Hok
   iunfold txnReadAnsM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1736,7 +1736,7 @@ theorem revToken_of_put (E : apply.AEnv GF) (γw : ReadNames) (on : Bool) (F : L
         etcdReached (EM := etcdModelOfServer E γw on) r := by
   iintro Hok
   iunfold putApplied at Hok
-  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, HMint, -, Hnx, -, -, -⟩
+  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, -, HMint, -, Hnx, -, -, -⟩
   obtain ⟨Hstep, rfl, -, -, h3⟩ := Hp
   obtain ⟨cs, hcs⟩ := put_appended o hm x x' l skip Hstep
   ihave #Hkn : srvApi.kvNx γw on x'.log $$ [Hnx]

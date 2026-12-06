@@ -77,7 +77,7 @@ theorem cacheOk_intro (M : AuthMode) (Mp : GMap GoString Loc) (sta : AuthState) 
     iexists i, sta
     iframe Hst Hall
     ipureintro; exact Hdom
-  | off =>
+  | offN _ =>
     unfold cacheOk
     iintro ⟨-, -, Hall⟩
     iapply (BigSepM.bigSepM_mono (fun {_ _} _ => ?_)) $$ Hall

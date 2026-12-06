@@ -604,6 +604,61 @@ theorem osPathS_frac' (R : Roots) (p : GoString) (q1 q2 : Qp) (j : Ino) :
     · isplitl [Hs1]; iexact Hs1; iexact Hs2
     iexists r, j0, cs; iframe; ipureintro; exact ⟨hR, hm, hcs, rfl⟩
 
+/-- Half of a `DFrac` (B4-R (P1), 2026-12-06): `dfracHalf dq • dfracHalf dq = dq` (`dfracHalf_op`); a discarded
+fraction stays discarded. -/
+def dfracHalf : DFrac → DFrac
+  | .own q => .own q.half
+  | .discard => .discard
+  | .ownDiscard q => .ownDiscard q.half
+
+theorem dfracHalf_op (dq : DFrac) : dfracHalf dq • dfracHalf dq = dq := by
+  cases dq with
+  | own q => show DFrac.own (q.half + q.half) = _; rw [Qp.half_add_half]
+  | discard => rfl
+  | ownDiscard q => show DFrac.ownDiscard (q.half + q.half) = _; rw [Qp.half_add_half]
+
+/-- A claim splits in two halves at any `DFrac` (B4-R (P1)). -/
+theorem osNames_dfracHalf (j : Ino) (N : NameSet) (dq : DFrac) (h : NamesH) :
+    osNames (L := L) j N dq h ⊢
+      osNames (L := L) j N (dfracHalf dq) h ∗ osNames (L := L) j N (dfracHalf dq) h := by
+  by_cases hN : N = .only []
+  · subst hN
+    unfold osNames
+    simp only [if_pos]
+    iintro %H; isplitl [] <;> ipureintro <;> exact H
+  · rw [osNames_of_ne _ _ hN, osNames_of_ne _ _ hN]
+    conv => lhs; rw [← dfracHalf_op dq]
+    exact (gElem_op _ _ _ _ _ _).1
+
+/-- A spine splits in two halves at any `DFrac` (B4-R (P1)). -/
+theorem osSpine_dfracHalf (cs : List GoString) (j : Ino) (dq : DFrac) (j' : Ino) :
+    osSpine (L := L) j cs dq j' ⊢
+      osSpine (L := L) j cs (dfracHalf dq) j' ∗ osSpine (L := L) j cs (dfracHalf dq) j' := by
+  induction cs generalizing j with
+  | nil =>
+    rw [osSpine_nil, osSpine_nil]
+    iintro %h; isplitl [] <;> ipureintro <;> exact h
+  | cons c cs ih =>
+    rw [osSpine_cons, osSpine_cons]
+    iintro ⟨%h, %J, Hn, %hJ, Hs⟩
+    icases osNames_dfracHalf (L := L) j (.only [c]) dq h $$ Hn with ⟨Hn1, Hn2⟩
+    icases ih J $$ Hs with ⟨Hs1, Hs2⟩
+    isplitl [Hn1 Hs1]
+    · iexists h, J; iframe; ipureintro; exact hJ
+    · iexists h, J; iframe; ipureintro; exact hJ
+
+/-- **A path's claims split in two halves at any `DFrac`** (B4-R (P1), 2026-12-06; `osPathS_frac'` is the `own`
+case): what a holder of `osPathS` at an unknown fraction (`nameAtFQJ`'s, `nameDirF`'s) uses to keep a share. -/
+theorem osPathS_dfracHalf (R : Roots) (p : GoString) (dq : DFrac) (j : Ino) :
+    osPathS (L := L) R p dq j ⊢
+      osPathS (L := L) R p (dfracHalf dq) j ∗ osPathS (L := L) R p (dfracHalf dq) j := by
+  unfold osPathS
+  iintro ⟨%r, %j0, %cs, %hp, Hs⟩
+  icases osSpine_dfracHalf (L := L) cs j0 dq j $$ Hs with ⟨Hs1, Hs2⟩
+  isplitl [Hs1]
+  · iexists r, j0, cs; iframe; ipureintro; exact hp
+  · iexists r, j0, cs; iframe; ipureintro; exact hp
+
 theorem osPathS_child' (R : Roots) (d b : GoString) (dq : DFrac) (j J : Ino) (h : NamesH)
     (hb : NameOk b) (hJ : h.cur !! b = some (.dir J)) :
     osPathS (L := L) R d dq j -∗ osNames (L := L) j (.only [b]) dq h -∗

@@ -236,6 +236,16 @@ func workloadKeys() []string {
 	return []string{"k0", "k1", "k2"}
 }
 
+// KeyPrefix is the prefix of every workload key: the keys with it are the range [listFrom, listTo)
+// that List lists. The cache workload (examples/etcd/dist/client) watches it.
+const KeyPrefix = listFrom
+
+// Keys are the workload's keys (workloadKeys), for another workload checked against Model over the
+// same key space (the cache workload's Puts and gets).
+func Keys() []string {
+	return workloadKeys()
+}
+
 // ---------------------------------------------------------------------------------------------
 // The model (TxnModel.lean's mStep, over configurations with pending failed writes)
 

@@ -9,6 +9,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.all.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -40,6 +41,7 @@ theorem k8s_robust_single_process : k8s_robust_single_process.spec := by
   intro lctx sem package_sem k₁ ids ps ctxs boot
     Hlen Hbf k₂ ids' ps' ctxs' boot' Hlen' Hbf' Hlow Hbuq Hrf Hdbo clients ops watchers wops n₁ n₂
     HAs HDs Hprem₁ Hprem₂ σ g Hfs HEnv Hbinlog HWal hfips hmux
+  refine etcdNetExts_robust ?_
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn hexec =>
       (k8s_adequate_below k₁ ids ps ctxs boot Hlen Hbf k₂ ids' ps' ctxs' boot'

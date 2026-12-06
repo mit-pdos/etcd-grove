@@ -50,7 +50,7 @@ Three top-level theorems, all proved on `lean`, one collection each beyond the l
 | package-assumption classes | `hraftnet.Assumptions` | `hraftnet.Assumptions`, `rserver.Assumptions` | `antithesis.Assumptions` |
 | trusted definitions in the statement file | **no**: `Proof/.../hraftnet/TopLevelDefs.lean` (structures, `deploymentLit`, three programs, `machines`, `kitDeployment`, both bounds) | **no**: also `TopLevelCrashDefs.lean` (`fsOf`, `hraftDataDir`, `rserverProg`, `crashServers`, `stableMachines`) | **no**: `Proof/.../antithesis/TopLevelDefs.lean` |
 | corollaries | `hraft_nocrash_robust_kit` (at `kitDeployment`) | `hraft_robust_kit` | none |
-| `TopLevelWitness.lean` | yes (`premise_sat%` of both, at `kitDeployment`) | yes | yes |
+| `TopLevelWitness.lean` | yes (`premise_sat%` (renamed 2026-12-05: `assumption_sat%`) of both, at `kitDeployment`) | yes | yes |
 | part | `Dsverify/` | `Dsverify/` | `Dsverify/` |
 | kit vocabulary | "the hraft kit" in the header and docstrings; `KitG`, `HK`, `kitPs`, `kitSS`, `kitQ`, `Kit*.lean`; Go `kit.go`, `kit_gen.go`, `KitDeployment()` | same | Go field `Deployment.Kit`, Lean `hraft_ant.Deployment.kit`, "the kit's" throughout the header |
 | driver's non-vacuity Go test | `hraftnet/kit_test.go` `TestDeployment` (random deployments, 1-7 servers, 1-8 clients, every operation kind and admin request answered); `examples/dsverify/hraftrobust` (namespaces, crashes) | `hraftrobust` (at `KitDeployment`, crash-kill) | `examples/dsverify/hraftantithesis` (`ANT_RUN=1 ANT_VERIFIED=1`: the real `antithesis.Server`/`Client`/`Collector`, 3 and 5 servers; orchestrator `OrchRun`, `Orch`'s body with test knobs); no `TestWellFormed`/`TestBadDeployment` for `antithesis` (§2) |

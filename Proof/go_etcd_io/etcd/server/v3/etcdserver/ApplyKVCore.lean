@@ -83,7 +83,7 @@ theorem srvApplyKV_core (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.A
 
 
 /-- (2026-10-31, the snapshot track: #11's S6) **`s.KV().Commit()`'s resources, lent by the
-shared row**: the store's backend share (`kvBk`'s, whole: `KV.Commit.contract` takes any share), at
+shared row**: the store's backend share (`kvBk`'s half, B3: `KV.Commit.contract` takes any share), at
 the environment's tie (lent with it), and a write-back token of it from the budget for the commit's write-back
 (`srvWTPool_take_extra`, for a receipt and a later credit), the share given back after the commit.
 (Strict M1, 2026-11-06: over mvcc's API, `KV.Commit.contract`'s `mvccBackend`; until then the store
@@ -91,8 +91,8 @@ writer's fragment and reader token, `txn.kvWriter`'s, and mvcc's `storeWT`.) -/
 theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (ua : GoInterface) (γp : WTNames) :
     ⊢ srvWTPool (GF := GF) E γp -∗ ⧗ 1 -∗ £ 1 -∗ srvApplyKVCore s E γw x ua ={⊤}=∗
-      ∃ B : mvcc.KBReal, mvcc.api.mvccBackend E.γ 1 B (E.Pk B) ∗ E.BkTie B ∗ srvWT E ∗
-      (mvcc.api.mvccBackend E.γ 1 B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw x ua) := by
+      ∃ B : mvcc.KBReal, mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ E.BkTie B ∗ srvWT E ∗
+      (mvcc.api.mvccBackend E.γ (1 : Qp).half B (E.Pk B) -∗ E.BkTie B -∗ srvApplyKVCore s E γw x ua) := by
   iintro #Hp Hr Hlc Hc
   iunfold srvApplyKVCore at Hc
   icases Hc with ⟨Hua, #Hap, Hkv, Hbo, Hra, Hw⟩
@@ -104,12 +104,12 @@ theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
   iunfold apply.kvOwn at Hko
   icases Hko with ⟨Hsw, Hbk, Hll, Hrd⟩
   iunfold apply.kvBk at Hbk
-  icases Hbk with ⟨%B, Hmb, #Hhk, Htie⟩
+  icases Hbk with ⟨%B, Hmb, Htk, #Hhk, Htie⟩
   imodintro
   iexists B
   iframe Hmb Hwt Htie
   iintro Hmb Htie
-  ihave Hkv : srvApplyKVW E ua x $$ [Huo Hsw Hmb Htie Hll Hrd Hcmp]
+  ihave Hkv : srvApplyKVW E ua x $$ [Huo Hsw Hmb Htk Htie Hll Hrd Hcmp]
   · iunfold srvApplyKVW
     iexists wn
     isplitr
@@ -123,7 +123,7 @@ theorem srvApplyKVCore_commit [go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
     iframe Hsw Hll Hrd
     iunfold apply.kvBk
     iexists B
-    iframe Hmb Hhk Htie
+    iframe Hmb Htk Hhk Htie
   iunfold srvApplyKVCore
   isplitl [Hua]
   · iexact Hua

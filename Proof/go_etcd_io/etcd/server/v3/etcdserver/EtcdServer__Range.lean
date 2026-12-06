@@ -301,7 +301,7 @@ local macro "range_tail" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
         crev ≤ (log.length : Int) - 1⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
+      txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClass E.authMode info o) trc false)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
@@ -344,7 +344,7 @@ local macro "range_tail" : tactic => `(tactic| (
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
       wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, -, -⟩
+        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
@@ -375,7 +375,7 @@ local macro "range_tail" : tactic => `(tactic| (
       · iexact Hmr
       iapply HΦ'
       iexists respv, errv, σ.log, σ.crev
-      iframe Hres' Hcert Hrok Hrc Hcp
+      iframe Hres' Hcert Hrok Hrc Hcp Hrti
       iframe
       ipureintro
       refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1, ?_⟩
@@ -385,7 +385,7 @@ local macro "range_tail" : tactic => `(tactic| (
         omega
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
+  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
     ⟨%Hs0, #HsE, Hg⟩)⟩
   · subst Hs0
     ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
@@ -468,14 +468,19 @@ local macro "range_tail" : tactic => `(tactic| (
       · iapply (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
       isplitr
       · iexact HQf
-      iunfold txn.rangeHdr at Hhdr
-      iapply Hhdr
-      ipureintro; rfl
+      isplitl [Hhdr]
+      · iunfold txn.rangeHdr at Hhdr
+        iapply Hhdr
+        ipureintro; rfl
+      iunfold txn.rangeRtIf at Hrti
+      icases Hrti with (%He | #Hrt)
+      · exact absurd rfl He
+      iexact Hrt
   · cases serr with
     | nil => exact absurd rfl Hs0
     | ok sei =>
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
+        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
       · wp_auto
         ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
         · iexists false; iexact Hown0
@@ -524,7 +529,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
         crev ≤ (log.length : Int) - 1⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
+      txn.rangeHdr respv errv ∗ txn.rangeRtIf respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
     (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false n)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
@@ -572,7 +577,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
       wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
-        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, -, -⟩
+        as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, #Hrti, -⟩
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
@@ -603,7 +608,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iexact Hmr
       iapply HΦ'
       iexists respv, errv, σ.log, σ.crev
-      iframe Hres' Hcert Hrok Hrc Hcp
+      iframe Hres' Hcert Hrok Hrc Hcp Hrti
       iframe
       ipureintro
       refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1, ?_⟩
@@ -613,7 +618,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         omega
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
+  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩ |
     ⟨%Hs0, #HsE, HsW, Hg⟩)⟩
   · subst Hs0
     ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
@@ -693,9 +698,14 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iapply (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
       isplitr
       · iexact HQf
-      iunfold txn.rangeHdr at Hhdr
-      iapply Hhdr
-      ipureintro; rfl
+      isplitl [Hhdr]
+      · iunfold txn.rangeHdr at Hhdr
+        iapply Hhdr
+        ipureintro; rfl
+      iunfold txn.rangeRtIf at Hrti
+      icases Hrti with (%He | #Hrt)
+      · exact absurd rfl He
+      iexact Hrt
   · cases serr with
     | nil => exact absurd rfl Hs0
     | ok sei =>
@@ -707,7 +717,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
+        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, #Hrti, Hown⟩)
       · wp_auto
         ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
         · iexists false; iexact Hown0
@@ -918,7 +928,7 @@ theorem EtcdServer.Range.wp_proof
   · -- auth off
     have hMoff : E.authMode = .off := by
       unfold apply.AEnv.authOn at hon
-      cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+      first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
     have hDS := EtcdServer.doSerialize.spec_off hDS
     simp only [rangeReadOkM_false, srvAppliedInvM_false, srvKVInvsM_false, kvStM_false,
       isServerReqM_false, isServerReadM_false]
@@ -1030,7 +1040,7 @@ theorem EtcdServer.Range.wp_proof
     obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
       unfold apply.AEnv.authOn at hon
       cases hM : E.authMode with
-      | off => simp_all [auth.AuthMode.isOn]
+      | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
       | any => exact absurd hM hany
       | on γa => exact ⟨γa, rfl⟩
     have hDS := hDS s E ρ γr

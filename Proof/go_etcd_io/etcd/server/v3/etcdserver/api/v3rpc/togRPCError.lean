@@ -52,7 +52,7 @@ theorem v3rpc.togRPCError.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨#Hmap, -, -, #Hcanc, -⟩
   iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMap at Hmap
-  icases Hmap with ⟨%mp, %Mg, %kf, %kc, #Hmp, #HM, #HF, #HC, #HMS, #HMK, #HMv⟩
+  icases Hmap with ⟨%mp, %Mg, %kf, %kc, %ka, #Hmp, #HM, #HF, #HC, #HMS, #HMK, #HMv, #HKa, #HMA⟩
   ihave #Hctx : (_root_.Perennial.context.isInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pctx
   icases Hctx with ⟨-, -, -, ⟨%de, #Hde, -⟩, -⟩
@@ -126,7 +126,7 @@ theorem v3rpc.togRPCError.wp_proof
     · ipureintro; exact Hnn
     iframe HSe
     iunfold v3rpc.grpcErrOut
-    iexists mp, Mg, kf, kc
+    iexists mp, Mg, kf, kc, ka
     iframe #
     ileft
     isplitr
@@ -201,7 +201,7 @@ theorem v3rpc.togRPCError.wp_proof
     · ipureintro; exact Hnn
     iframe HSe
     iunfold v3rpc.grpcErrOut
-    iexists mp, Mg, kf, kc
+    iexists mp, Mg, kf, kc, ka
     iframe #
     ileft
     isplitr
@@ -226,7 +226,7 @@ theorem v3rpc.togRPCError.wp_proof
     · iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk
       iapply HMS; ipureintro; exact hk
     iunfold v3rpc.grpcErrOut
-    iexists mp, Mg, kf, kc
+    iexists mp, Mg, kf, kc, ka
     iframe #
     iright; ileft
     ipureintro; exact hk
@@ -253,7 +253,7 @@ theorem v3rpc.togRPCError.wp_proof
     ihave #Hse' := go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk _ $$ Hse
     iframe Hse'
     iunfold v3rpc.grpcErrOut
-    iexists mp, Mg, kf, kc
+    iexists mp, Mg, kf, kc, ka
     iframe #
     iright; iright
     isplitr
