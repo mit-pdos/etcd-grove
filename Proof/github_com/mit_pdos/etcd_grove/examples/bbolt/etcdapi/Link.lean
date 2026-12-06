@@ -33,6 +33,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.pairs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rangeOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.readFull
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.recv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.runTxn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameDump
@@ -220,6 +221,10 @@ theorem wp_modelFrom :
 theorem wp_readFull :
     EtcdGrove.bbolt_etcdapi.readFull.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.readFull.wp_proof net.Conn.Read.wp_proof
+
+theorem wp_recv :
+    EtcdGrove.bbolt_etcdapi.recv.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.recv.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetReadDeadline.wp_proof wp_readFull dec.wp_u64
 
 theorem wp_send :
     EtcdGrove.bbolt_etcdapi.send.spec (GF := GF) (hG := hG) :=

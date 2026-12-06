@@ -293,6 +293,20 @@ theorem dump_exit {r rest : List w8} {y E : List (GoString × List BoltEnt)} {k 
   subst hk; rw [List.take_length] at hE; rw [List.drop_length] at hr
   exact ⟨hE, by simpa [encBkts] using hr⟩
 
+/-- `recv`'s frame: an 8-byte header that decodes to the body's length, then the body. -/
+theorem recv_frame (hdr bd : List w8) (n : w64) (hh : hdr.length = 8) (hn : leToU64 (hdr.take 8) = n)
+    (hbd : bd.length = uint.nat n) : hdr ++ bd = frame bd := by
+  have h1 : hdr.take 8 = hdr := List.take_of_length_le (by omega)
+  rw [h1] at hn
+  have h2 : (W64 bd.length : w64) = n := by rw [hbd]; word
+  show hdr ++ bd = u64Le (W64 bd.length) ++ bd
+  rw [h2, ← hn, leToU64_le hdr hh]
+
+theorem uint_nat_le_of_not_gt (n : w64) (m : Nat) (hm : m < 2 ^ 63)
+    (h : ¬ uint.Z (W64 m : w64) < uint.Z n) :
+    uint.nat n ≤ m ∧ 0 ≤ sint.Z n ∧ sint.nat n = uint.nat n := by
+  refine ⟨?_, ?_, ?_⟩ <;> word
+
 section ops
 variable [GooseExts]
 
