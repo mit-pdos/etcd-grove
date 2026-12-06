@@ -47,8 +47,8 @@ theorem EtcdServer.Put.wp_proof
     (hAS : «attribute».String.spec (GF := GF) (hG := hG))
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
+  intro s E ρ wl ctx cd tok r op Q F
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, #Hpin, %Hwl, Hperm, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -189,7 +189,11 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hperm]
-      · iapply putPermit_reqPropOk ρ.kv op Q γc
+      · iapply putPermit_reqPropOk ρ.kv op Q γc wl
+        iunfold kvWlIsM at Hpin
+        iframe Hpin
+        isplitr
+        · ipureintro; exact Hwl
         unfold putPermit
         iframe Hperm
         ipureintro; exact Hl0

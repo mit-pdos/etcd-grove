@@ -121,10 +121,13 @@ theorem serve_member [HasExt reflectExt]
     #Hlb, #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #Htls, #HBF, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
+  -- (FIT (A) step 2) auth on: the workload is unrestricted
+  ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) hon)
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   haveI := Hms
-  wp_apply (wp_Serve s addr E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve s addr E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = s⌝ ∗
         akKVOn addr s E { ρ with wait := γw } cid mid ∗
         setupAuthServed addr s E { ρ with wait := γw } ∗

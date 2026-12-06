@@ -567,7 +567,7 @@ theorem kvInv_of_clusterFacts (c : ClusterNames) :
     clusterFactsOf (GF := GF) c false ⊢ kvInv (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf clusterFacts
   rw [kvInvM_false]
-  iintro ⟨-, -, -, -, -, H⟩
+  iintro ⟨-, -, -, -, -, H, -⟩
   iexact H
 
 /-- **The cluster's start at the members' shares, at the lease mode `lm`** (`clusterStartDC` at the compaction

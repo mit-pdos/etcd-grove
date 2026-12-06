@@ -69,7 +69,7 @@ request names with the wait registry's `w`, which the mode's registrations do no
 private theorem servedRegs_of_lease (m : lease.Mode) (hm : m ≠ .none) (c : GoString) (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (w : GName) (cid mid : w64) :
     EtcdGrove.client.etcdLeaseReadAt c ∗
-        etcdstart.etcdLeaseServedAt m c s E { ρ with wait := w } ρ.rd cid mid ⊢
+        etcdstart.etcdLeaseServedAtW none m c s E { ρ with wait := w } ρ.rd cid mid ⊢
       servedRegs m c s E ρ cid mid := by
   cases m with
   | none => exact absurd rfl hm
@@ -93,7 +93,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     HlP
   -- `Serve`'s thread bound, from the member's
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
-  wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hs1, #Hs2, #Hs3, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
+  wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hs1, #Hs2, #Hs3, #Hboot, #Hcci, Hmb, #Hpin, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   -- (lease-mono3) the KV names' lease mode, out of the boot bundle (`kv_lease_served_watch`'s)
   iunfold memberBoot at Hmb
@@ -172,7 +172,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   -- the watch runs' thread bound
   have Htbr : threadBound GF ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
-  imod (EtcdGrove.client.grpcCfgOk_of_started srv E { ρ with wait := γw } ρ.rd cfg []) $$ []
+  imod (EtcdGrove.client.grpcCfgOk_of_started srv E { ρ with wait := γw } ρ.rd none cfg []) $$ []
     with ⟨%C, #Hgc, %HC⟩
   · iframe #
     rw [HEtr]
@@ -225,7 +225,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
         (grpcSrvAtLis gs clis client [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt client⌝))
       $$ [Hgsn Hclis]
     · ileft; iframe Hgsn Hclis
-    ihave Hup : etcdstart.grpcUp srv E { ρ with wait := γw } ρ.rd gs clis client cid mid R
+    ihave Hup : etcdstart.grpcUp srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
         $$ [Hgsn Hlg4 Hbemu2 Hgo2 Hcleft]
     · iunfold etcdstart.grpcUp
       iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
@@ -239,7 +239,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
       iapply (etcdstart.srvWOk_of_up hP hR srv E ρ.rd cfg C (by omega))
       iframe #
     ihave #HWl := EtcdGrove.client.srvWLaws_of_ok (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN $$ HWok
-    imod (etcdstart.kv_lease_served_watch srv E { ρ with wait := γw } ρ.rd gs clis client cid mid R
+    imod (etcdstart.kv_lease_served_watch srv E { ρ with wait := γw } ρ.rd none gs clis client cid mid R
         Hrb48 (by omega) Hrf (HlP hlm) rfl lm hm Hms.watch_impl (etcdstart.srvWOf E ρ.rd false) rfl
         Htbr HLv)
       $$ [Hstk Hup HWok]
@@ -310,7 +310,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt clis client) ∨
       grpcSrvAtLis gs clis client [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgsn]
   · iright; iexact Hgsn
-  imod (EtcdGrove.client.etcd_kv_started client gs q p srv clis E { ρ with wait := γw } ρ.rd
+  imod (EtcdGrove.client.etcd_kv_started client gs q p srv clis E { ρ with wait := γw } ρ.rd none
       cid mid C.n il im iu ims is svcs regs sregs
       [EtcdGrove.v3rpc.watchMethod pw R (etcdstart.srvWOf E ρ.rd false)] Hregs.1
       (by intro x hx; simp only [List.mem_singleton] at hx; subst hx; exact Hregs.2.1) (by simp)
@@ -318,10 +318,12 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     $$ [Hgsn Hcleft] with ⟨Hserv, #Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, #Hsat, #Htab⟩
   · iframe Hgsn Hcleft
     iframe Pv3 Psrv Hreq Hrd Hkva Hq Hil Him Hiu Hrp Hrb Hwr
-    iintro !>
-    imodintro
-    iunfold idCred
-    ipureintro; exact Hrb48
+    isplitr
+    · iintro !>
+      imodintro
+      iunfold idCred
+      ipureintro; exact Hrb48
+    iexact Hpin
   ihave #Hwst := BigSepL.bigSepL_singleton.1 $$ Hss
   -- (phase 7's switch, SW1) what the member serves, at every address serving its table
   ihave #Htbl : etcdstart.tableAt client
@@ -334,6 +336,8 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     imod Htab $$ %a Ha with ⟨#Hsa, #G1, #G2, #G3, #G4, #G5⟩
     ihave #Hwa := BigSepL.bigSepL_singleton.1 $$ Hsa
     try simp only [EtcdGrove.v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
+    ihave #G1' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ G1
+    ihave #G4' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ G4
     imodintro
     iunfold memberRegs
     simp only [servedRegs, etcdstart.etcdKVAt_eq]
@@ -348,7 +352,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   iright
   isplitr; · ipureintro; rfl
   iexists E, γw, cid, mid
-  iframe Hgo2 HPut HRange HDel HTxn HCmp Hctl
+  ihave #HPut' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ HPut
+  ihave #HTxn' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ HTxn
+  iframe Hgo2 HPut' HRange HDel HTxn' HCmp Hctl
   iframe #
   isplitl []
   · ipureintro

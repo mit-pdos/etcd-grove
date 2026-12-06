@@ -79,7 +79,7 @@ is wider than the code's.
 `txnReadonly t` as the other read-only premises are. `Range.spec` converts when it next
 changes. -/
 abbrev EtcdServer.Txn.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (t : TxnModel)
     (Q : KVState → IProp GF) (Qr : List EntryModel → IProp GF) (ot : Option Loc) (te : Bool)
@@ -94,7 +94,8 @@ abbrev EtcdServer.Txn.spec : Prop :=
       ⌜txn.txnReadonly t = false → apply.txnDepthOk t⌝ ∗ srvApi.kvLogLb E.γs F ∗
       (if txn.txnReadonly t then
          iprop(srvAuthLb s E ∗ auth.authPubLbM E.authMode n ∗ kvDep γr.kv Qr (kvStM E.authOn γr.kv))
-       else txnPermitM E.authOn ρ.raft ρ.kv (hdrBoundM E.authOn s E tok) t Q) }}
+       else iprop(kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.txn t)⌝ ∗
+         txnPermitM E.authOn ρ.raft ρ.kv (hdrBoundM E.authOn s E tok) t Q)) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Txn"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
