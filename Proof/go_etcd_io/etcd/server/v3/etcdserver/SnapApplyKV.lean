@@ -173,7 +173,7 @@ theorem kvAuthM_snap {γL : GName} (s : Loc) (γ : ApplyNames) (ci : Loc) (E : a
   | offN γo => simp [hM, auth.AuthMode.isOn] at hon
   | on γa =>
     have hon' : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
-    rw [hon']
+    try rw [hon']
     simp only [snapAuthRowM, kvAuthM]
     icases Hrow with ⟨#Hub0, Hrow⟩
     iunfold srvUberBase at Hub0

@@ -1005,7 +1005,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   rw [hd2, mvcc.api.etcdStorage_rest]
   -- (the backend-auth-split stage) with the old backend's pool's shares; (2026-11-29, the meta-read
   -- fix) and its meta reader's, from the old `applyMeta` (the protocol's names were the old backend's)
-  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ _ $$ Hsrv
+  ihave ⟨%Bo, %HBo⟩ := isServerM_names true _ _ _ _ _ _ _ $$ Hsrv
   obtain ⟨hBo, hBo1, hBo2⟩ := HBo
   have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
   subst Bo

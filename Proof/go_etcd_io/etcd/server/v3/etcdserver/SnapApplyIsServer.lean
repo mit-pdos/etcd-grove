@@ -67,7 +67,7 @@ theorem snap_isServer {γL : GName} (on : Bool) (s : Loc) (γ : ApplyNames) (ci 
   have hok : srvEnvOk s (snapγ γ π0 d'.γB) ci
       (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d'.P) ci d' g d'.γB al ast lp v.cluster d'.be γL) v.cluster :=
     ⟨Henv.1, rfl, Henv.2.2.1, d'.γB, _, rfl, rfl, d', al, ast, lp, rfl, rfl, rfl, hmb⟩
-  rw [srvAtomicsM_snapE, srvGenAt_snapE]
+  rw [srvAtomicsM_snapE true, srvGenAt_snapE]
   isplitr
   · ipureintro; exact Hrd
   isplitr

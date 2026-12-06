@@ -121,9 +121,8 @@ at `st` on the current backend. -/
 /-- **The component's invariants** (persistent): nothing off; on, the store's history tied to the
 committed log and the uber-applier's latest-state contracts. -/
 @[no_expose] def acInv (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  match C with
-  | .off => iprop(True)
-  | .on _ => iprop(authHistTie E γr ∗ srvUberOn s)
+  -- (no-mode N3 m5a) one row in both arms (an `off` component is never a server's)
+  iprop(authHistTie E γr ∗ srvUberOn s)
 
 /-- **The rights to issue tokens at the consistent index `k`**: nothing off; on, the rights'
 authority below an index at most `k`. -/
@@ -268,9 +267,9 @@ theorem acTok_init (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = 
   rw [← srvTokRights_eq C E k hC]
   exact srvTokRights_init E k
 
-theorem acInv_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    ⊢ acInv (GF := GF) .off s E γr := by
-  dsimp only [acInv, AuthC.mode, AuthC.isOn]; itrivial
+/-- (no-mode N3 m5a) The component's invariants, in either arm. -/
+theorem acInv_eq (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    acInv (GF := GF) C s E γr ⊣⊢ authHistTie E γr ∗ srvUberOn s := .rfl
 
 /-- Off, the token rights are nothing (whatever the environment). -/
 theorem acTok_off (k : w64) : acTok (GF := GF) .off k = iprop(True) := by
