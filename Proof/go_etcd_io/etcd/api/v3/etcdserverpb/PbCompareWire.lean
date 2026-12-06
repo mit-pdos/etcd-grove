@@ -523,12 +523,13 @@ theorem cmpStep_drop {c c' : CmpC} {num wt : Nat} {bs r : List w8}
       obtain ⟨-, rfl⟩ := h
       exact ⟨Wire.skip_drop hk, Wire.skip_suffix _ _ _ _ _ _ hk⟩
 
-set_option maxHeartbeats 4000000 in
 theorem known_cmp (num wt : Nat) :
     Wire.known cmpSchema num wt = true ↔ ((num = 3 ∨ num = 7 ∨ num = 64) ∧ wt = 2) ∨ ((num = 1 ∨ num = 2 ∨ num = 4 ∨ num = 5 ∨ num = 6 ∨ num = 8) ∧ wt = 0) := by
   simp only [Wire.known, cmpSchema, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
     Bool.and_eq_true, beq_iff_eq, List.contains_cons, List.contains_nil]
-  constructor <;> intro h <;> omega
+  constructor
+  · rintro (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> decide
+  · rintro (⟨rfl | rfl | rfl, rfl⟩ | ⟨rfl | rfl | rfl | rfl | rfl | rfl, rfl⟩) <;> decide
 
 /-! ## `cmpStep` field by field (`PbModelDecodeField`'s cases) -/
 
