@@ -98,7 +98,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [π : NetPr
 variable [EpCfg]
 
 /-- **The far side's store**: the replicas' key-value store (see the file header). -/
-def epR (γ : EpNames) : RBase GF KvS EIn EIn BStr where
+def epR.vals (γ : EpNames) : RVals GF KvS EIn EIn BStr where
   B := epB
   sysState σ := own_state γ σ
   Eop := epEop
@@ -118,13 +118,16 @@ def epR (γ : EpNames) : RBase GF KvS EIn EIn BStr where
       omega
     · simp
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev epR (γ : EpNames) : RBase GF KvS EIn EIn BStr := (epR.vals γ).toR
+
 instance epR_timeless (γ : EpNames) (σ : KvS) : Timeless ((epR (GF := GF) γ).sysState σ) := by
-  unfold epR; simp only; infer_instance
+  unfold epR epR.vals; simp only; infer_instance
 
 /-- An answer `o` is `outOk` of any store output whose bytes are `o`'s. -/
 theorem epR_ov (γ : EpNames) (o : KvO) (h : (outBytes o).length < 2 ^ 63 - 1) :
-    (epR (GF := GF) γ).ov (bnd (outBytes o)) = interface.mkOk Out.ty #(outOk o) := by
-  simp only [epR, bnd_of h, outOk]
+    (epR.vals (GF := GF) γ).ov (bnd (outBytes o)) = interface.mkOk Out.ty #(outOk o) := by
+  simp only [epR.vals, bnd_of h, outOk]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -134,7 +137,7 @@ theorem lin_opU [RemoteGS] (γ : EpNames) (i : EIn) (Φ : BStr → IProp GF) :
     lin (Gg := Gg) (epR γ) i Φ ⊢ opU γ i.1 (fun o => Φ (bnd (outBytes o))) := by
   refine (lin_linF (epR γ) i Φ).trans ?_
   unfold linF opU
-  simp only [epR, epB]
+  simp only [epR, epR.vals, epB]
   exact .rfl
 
 end base
