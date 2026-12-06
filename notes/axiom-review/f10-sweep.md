@@ -75,7 +75,7 @@ Every `U` is F10-safe. None is registered yet.
 
 | registration | send (file:line) | unpinned levels | verdict | `U` (file:line) | reached by (beyond `Serve`/`Invoke`/stream axioms) |
 |---|---|---|---|---|---|
-| `pbTxnRequestT_reg` | `txnReqAt` IKV:945 (`comparesAt`, `reqOpAt`, `rangeReqAt`, `putReqAt`, `deleteReqAt`) | outer pinned; **every nested level**: `Compare`, `RequestOp`, Range/Put/DeleteRange, nested `TxnRequest`, recursively | **false** | `pbTxnRequestU` TxnReqCodec:480 (`txnReqUfNil`) | `_KV_Txn_Handler`; `NewLoggableTxnRequest` (recv only) |
+| `pbTxnRequestT_reg` | `txnReqAt` IKV:945 (`comparesAt`, `reqOpAt`, `rangeReqAt`, `putReqAt`, `deleteReqAt`) | outer pinned; **every nested level**: `Compare`, `RequestOp`, Range/Put/DeleteRange, nested `TxnRequest`, recursively | **false**; fixed 2026-12-05 (S6T: `send` over `txnReqFrozenAt`, in place; review pending) | `pbTxnRequestU` TxnReqCodec:480 (`txnReqUfNil`) | `_KV_Txn_Handler`; `NewLoggableTxnRequest` (recv only) |
 | `pbPutResponseT_reg` | `putRespMsg` IKV:679 | outer, header (`hdrFull`), `PrevKv` (`txn.kvIs`) | **false** | `pbPutResponseU` KVRespCodec:59 | **`KV_PutOn_dist`** |
 | `pbRangeResponseT_reg` | `rangeRespMsg` IKV:692 | outer, header, `Kvs[i]` | **false** | `pbRangeResponseU` RangeRespCodec:71 | **`KV_GetOn_dist`** |
 | `pbDeleteRangeResponseT_reg` | `delRespMsg` IKV:739 | outer, header, `PrevKvs[i]` | **false** | `pbDeleteRangeResponseU` KVRespCodec:212 | **`KV_DeleteOn_dist`** |
@@ -170,5 +170,10 @@ admit.
   2026-12-05; both `wireLen` docstrings now state the scope.
 - **The fix:** S6. `pbTxnRequestU` pins `txnReqUfNil`, owns frozen elements and proves the bound from
   the content (`txnReqSize_le_wire`); Auth's and Watch's `U` pin `uf = []`.
+  **(2026-12-05, S6T, #81 lead 12 s12u)** At Txn, route (i) replaced the re-point: the registered
+  `pbTxnRequest`'s `send` itself now holds `txnReqFrozenAt` (frozen elements, `txnReqUfNil`), the outer
+  `uf` nil and the depth, so `pbTxnRequest_send_U` gives the `U` send and the bound
+  (`pbTxnRequest_send_size`); `recv` unchanged (coordinator-E #81 7448567953; ledger "S6T"). Review
+  pending.
 - **S6's review must exclude, as regressions:** this test and the Txn cases of `TestUnknownKnownField`
   and `TestTxnEndToEnd`.
