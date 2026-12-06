@@ -572,10 +572,22 @@ lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durP
   and returns the caller's `boltTx`. The premise is dropped once bbolt exports the instances.
 - `srvOpenAU_holds_tl`: proved given `∀ i D, Timeless (fileHoldsMDurCI i D)`. The update's precondition is in the
   boot phase, under a later. The statement is unchanged until bbolt exports the instance.
-- `srvCrash`: not proved, and unprovable as stated:
-  - `dir` is not tied to `sn.dir`;
-  - the old generation's `osSharedInv` is missing (`crashRest_region'`, `crashRest_treeS'`);
-  - there is no later credit for the phase's bbolt pieces;
-  - the new generation's claims must be carved from `osShared L' R V'`.
-
-  The restatement went to the lead.
+- `srvCrash` (H12): restated as coordinator-E OK'd it (#88 7451237260; proposal 7451224457) and proved as
+  `srvCrash_holds_bb`, given bbolt's crash law for a crash-left database file, `fileHoldsMDurCI_crash.law`
+  (stated in `SrvLaws.lean` exactly as the backend's `fileHoldsMDurCI_crash`; `srvCrash_law_holds` once bbolt
+  exports it). The law takes the kept `£ 1` (the phase's bbolt pieces come out of `srvCtx` under a later),
+  the old generation's `osSharedInv R` (`crashRest_region'` for the name `db`, `crashRest_treeS'` for the new
+  tree), the path, and `(dir, sn.dir) ∈ R`: the directory is a root, and a crash keeps the roots and their
+  inodes, so its durability needs nothing more. The post adds `sn'.dir = sn.dir`, the new generation's
+  `osSharedInv R` and path at `dq` (what the next crash takes) and the crash rest with the tree taken
+  (`Dx`: the file `db` took). No `Timeless` hypothesis: the credit strips the later.
+  - W4's discharge: the first boot already needs the directory's path (`Server`'s pre, `srvBoot`; the program
+    does not create `d.Dir`, `server.go`), so W4 needs a start-state fact relating `d.Dir` to the server
+    machine's roots in any case; the crash law asks it in the form "`d.Dir` is a root" (as dist's
+    `ServerStart` asks of the data directories, `etcdWalAreasInit`), its inode `sn.dir` at the first boot,
+    and each crash keeps it (`sn'.dir = sn.dir`, the same `R`). No condition beyond the first boot's, if W4
+    states that fact as a root; if W4 wanted `d.Dir` below a root (a path with components), the law would
+    need the spine's durability instead (a commit lower bound on the components' claims, through
+    `crashRest_region'`). The `£ 1` per crash comes from the machine's crash resources, as dist's `KeepB`.
+    The rest of the new tree (other directories' claims, the other roots' call permissions,
+    `osAboveInv`) is dropped: the server is the machine's only file user.
