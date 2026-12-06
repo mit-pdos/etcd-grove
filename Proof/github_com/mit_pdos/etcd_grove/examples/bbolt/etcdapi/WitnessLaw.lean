@@ -241,7 +241,7 @@ def evKey : Ev → Bool × Tok
 theorem evKey_eq (e : Ev) : evKey e = ((evKey e).1, evTok e) := by
   cases e <;> rfl
 
-theorem mem_commitToks {tok : Tok} {t : TxnA} {τ : Clk} :
+private theorem mem_commitToks {tok : Tok} {t : TxnA} {τ : Clk} :
     ∀ {es : List Ev}, Ev.commit tok t τ ∈ es → tok ∈ commitToks es
   | [], h => by simp at h
   | e :: es, h => by
