@@ -495,7 +495,7 @@ theorem Member.wp_proof
       (iuOf (membersOf peers clients)) (urlsN (membersOf peers clients) ⟨nameOf i, pi, ci⟩) ps
       (LogEntry.toEntries boot 0) ctxs (etcd_putgetN.dirN (membersOf peers clients) (idsOf peers))
       (memberIdOf pi) { c.γ with reg := c.reg (memberIdOf pi) } ρ
-      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
+      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false))
       (fun _ => srvFloorFacts (GF := GF) (c.idx (memberIdOf pi)).slog) .none (c.ls (memberIdOf pi))
       Htb Hrb48 HrbN HwbN hvs hrule hboot Hbl Hdok Hdir Hbc ⟨rfl, rfl, Hdom, rfl⟩ Hpf Hcf hutf (nameOf_len i)
       Hbuq Hdbo) $$ [Htok Hmb Hvoff Hwa] as %s %err Hr
@@ -525,7 +525,7 @@ theorem Member.wp_proof
   ihave #HaddrW : etcd_dist.etcdAddrAtW (Gg := hG.goose_globalGS) ci c.view none (memberIdOf pi) $$ []
   · rw [← etcd_dist.etcdAddrAt_eq_W]; iexact Hat
   wp_apply (wp_Serve_dist s ci ρ
-      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false) false)
+      (etcdstart.env₀ γm (c.idx (memberIdOf pi)) (c.rev (memberIdOf pi)) (srvApi.kvNx ρ.rd false))
       lg γn (memberIdOf pi) c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup] as %serr -
   · iframe; iframe #
     isplitr
