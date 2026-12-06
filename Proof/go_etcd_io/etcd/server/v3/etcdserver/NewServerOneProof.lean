@@ -146,7 +146,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
-  have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ _ _ _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl
+  have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl
     HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb (HEcmp.trans Hkcmp) HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hlbc Hbco Hfnc Hdwd Hbwb
   iapply h' $$ [-HΦ HR]
