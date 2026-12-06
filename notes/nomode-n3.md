@@ -278,6 +278,19 @@ from a non-compaction disjunct); `srvKVInvsOn`'s producers (`EtcdServer__start`,
 `Hrows` bindings (`SnapRecvOn`, `MergedImageOn`, `ApplyAllSnapLemmas`) that no proof step reads by name. Not done
 (not in scope): the on-mode `kv_prop_au_cmp`.
 
+**Joined with Stage B (2026-12-06).** `nocmp-b` merged (merge commits, at `ff61d0e32d`, `0a57fc91b3`, `6e1d535d77`):
+3a-ii's apply side kept at the 8 conflicted files, B's texts (T5–T8, `srvKVInvsOn`'s rows `lm ∧ pre ∧ cret`,
+`reqPropOkOn`'s compaction form) everywhere; T6's shapes at 3a-ii's sites (`plainEntryOn`'s last disjunct and
+`cmpEntryOk` without `cmp = true ∧`, `kvCpOk` a single disjunction). B's four interim `sorry`s marked for 3a-ii,
+replaced: `srvApplyKVOn_crev` stays deleted; `CompactEnv.kvRevLb_of_srvRevLbM`'s auth-on case
+(`kvCert_of_srvRevLb`, `kvNxOn` being `kvNxOff`'s body, then `kv_revLbZ_of_rlogLb_on`); `plainEntryOn_false`
+retired with `plainEntryOn_false_nonCmp`, `cmpLogOk_of_plainLogOn_false` and `cmpLogOn_snoc` (false since T6:
+`commitOkOn`'s `plainEntryOn false` admits a compaction), `kvInvOn_facts_snoc` taking the entry's `cmpEntryOk`
+(the non-compaction proposers by `cmpEntryOk_nonCmp`), `plainEntryOn_none` over one request's non-compaction
+disjuncts, `plainEntryOn_of_false` by `h`; and `kv_prop_au_on`'s compaction branch by the on-mode
+`kv_prop_au_cmp_on` (`ProposeOn.lean`: the proposer's `kvRevLbZ` bound below the committed log through `kvInvOn`'s
+rlog tie). `commitOkOn`'s docstring (B's) still says it admits no compaction.
+
 ## Draft (no Lean): milestone 4's third holder, the trusted packet
 
 Decided (coordinator-E, 2026-11-28): option (B), the uniform half with a trivial-invariant third holder. Today
