@@ -26,6 +26,36 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- (B4-R R9, 2026-12-06) **An exclusively held WAL state gives `IsDirWriteable.specWal`'s crash-aware update**: committed
+at once, unchanged, with the state back (`au_own`'s pattern, the generation's token framed). -/
+theorem walDiskAtI_auNc [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF]
+    (dir : GoString) (i : Nat) (d : WalDur) :
+    WalFs.walDiskAtI dir i d ⊢ (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir i o }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDirIsI dir i o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ ⌜o ≠ none⌝ ∗
+          WalFs.walDiskAtI dir i d }>) := by
+  iintro Hd Hnc
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists (some d)
+  iunfold WalFs.walDiskAtI at Hd
+  iframe Hd
+  isplit
+  · iintro Hd
+    imod Hclose with -
+    imodintro
+    iexact Hd
+  · iintro Hd
+    imod Hclose with -
+    imodintro
+    iframe Hnc
+    isplitr
+    · ipureintro; simp
+    iunfold WalFs.walDiskAtI; iexact Hd
+
 theorem bootstrapWalDirWriteable.wp_proof
     (hW : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [WalFs.WalGS GF] [go.BasicIntoValInj],
       go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal (GF := GF) (hG := hG) walSrvMr) :
@@ -37,8 +67,10 @@ theorem bootstrapWalDirWriteable.wp_proof
   iunfold walAreaHeld at Harea
   icases Harea with ⟨#Hao, Hpath, Hres, Hcp, %har⟩
   obtain ⟨hia, hca, hfit⟩ := har
-  wp_apply (hW a.R a.jr a.r a.dir go!"wal" i d (1 : Qp).half hia (by have := hfit.1; omega))
-    $$ [Hres Hc Hu Hd] as %err ⟨#He, Hres, Hc, Hu, Hd⟩
+  ihave Hau := walDiskAtI_auNc a.dir i d $$ Hd
+  wp_apply (hW a.R a.jr a.r a.dir go!"wal" i (1 : Qp).half (fun _ => WalFs.walDiskAtI a.dir i d) hia
+      (by have := hfit.1; omega))
+    $$ [Hres Hc Hu Hau] as %err ⟨#He, Hres, Hc, Hu, %o, Hd⟩
   · iframe; iframe #
   iapply HΦ
   iframe He Hd Hn Hu Hc
