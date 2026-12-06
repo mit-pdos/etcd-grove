@@ -121,6 +121,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
   icases HC' with ⟨%C, #Hrc, %HCf⟩
   obtain ⟨hCok, hCtree, hCtx1, hChwm, hmvC, hvC, hfxC⟩ := HCf
   have hmvtx : mv.txid'.toNat = C.txid := by rw [hmvC]; exact hCok.2.2.2.2.2.2.1.1
+  -- (#88 W3e) the image fits in `boltMaxMapSize`: every prefix written is within the writer's bound
+  have hhwm : C.hwm * 4096 ≤ boltMaxMapSize := hChwm
   ihave IH : (∃ (i : Nat), "id" ∷ id_ptr ↦ W64 (i : Int) ∗ "%hk" ∷ ⌜i ≤ 2⌝ ∗
       "n" ∷ n_ptr ↦ W64 ((4096 * i : Nat) : Int) ∗
       "Hbuf" ∷ (∃ (hid : w64) (mm : Meta),
@@ -204,8 +206,21 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       · rw [flatMap_encode_w8]; iexact Hb
       icases HWr with ⟨%cw, HWr, %hcw⟩
       ihave #Hwr' := Hwr
-      iunfold io.writerOk at Hwr'
-      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe, -⟩
+      iunfold io.writerOkLe at Hwr'
+      have hLm : (bs₀ ++ wtPre mv i).length + (metaBuf (wtM mv i)).length ≤
+          bs₀.length + boltMaxMapSize := by
+        have hpl : (wtPre mv i).length ≤ 4096 := by
+          unfold wtPre
+          split
+          · simp
+          · split
+            · exact Nat.le_of_eq (wtMeta0_length mv)
+            · exact absurd hi (by omega)
+        have h8 : 8192 ≤ boltMaxMapSize := by unfold boltMaxMapSize; decide
+        rw [List.length_append, metaBuf_length, Nat.add_assoc]
+        exact Nat.add_le_add_left (Nat.le_trans (Nat.add_le_add_right hpl 4096) h8) _
+      wp_apply Hwr' $$ %_ %_ %_ %_ %_ %hLm [Hsl HWr]
+        as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe, -⟩
       · iframe
       obtain ⟨hnn, hkkl, hkerr⟩ := Hkk
       rw [metaBuf_length] at hkkl
@@ -383,6 +398,9 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     subst hcw'
     rw [show wtPre mv 2 = wtMetas mv from rfl]
     rw [← fileOwn_eq] at *
+    ihave #HwrC := io.writerOkLe_mono w (bs₀.length + boltMaxMapSize)
+      ((bs₀ ++ wtMetas mv).length + (mv.pgid' * W64 4096 - W64 8192 : w64).toNat) Wr http.errStrOk
+      (by rw [List.length_append, wtMetas_length, hsz]; omega) $$ Hwr
     wp_apply wp_CopyN w Wr true (bs₀ ++ wtMetas mv) sr _ (W64 8192) _
       iprop(os.ownFile f fn.1 fn.2 (DFrac.own (QpMul q.half sync.rfrac).half) ∗
         osFd fn.1 (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) ∗

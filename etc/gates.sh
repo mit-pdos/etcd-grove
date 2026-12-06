@@ -22,13 +22,11 @@ export GOTOOLCHAIN=${GOTOOLCHAIN:-go1.27.1}
 # check's `lake build --no-build` agree on what is up to date. Off with LAKE_ARTIFACT_CACHE=false.
 export LAKE_ARTIFACT_CACHE=${LAKE_ARTIFACT_CACHE:-true}
 export LAKE_RESTORE_ARTIFACTS=${LAKE_RESTORE_ARTIFACTS:-true}
-# tcb-report's Lean runs can be cached across worktrees (etc/lean_cache.py), but are not by default:
-# the key is meant to cover the run's whole import closure, yet build traces restored from Lake's
-# artifact cache list no imports, so the key covers only a group's root modules and a stale entry
-# can be served after an imported module changed (a check passing that should fail). Off until the
-# key is complete; TCB_CACHE=DIR turns it on (2026-12-06: an empty entry also failed 46 collections,
-# the tmp-file race fixed in etc/proof_roots.py).
-export TCB_CACHE=${TCB_CACHE-}
+# tcb-report's Lean runs cached across worktrees as model-param's are (etc/lean_cache.py: keyed by
+# the run's whole import closure, proofs included, read off each module's .ilean, since the traces
+# Lake restores from its artifact cache list no imports: off from cf71865eb1 to 2026-12-06 for that):
+# a group none of whose imports changed is read from the cache. TCB_CACHE= (empty) runs every group.
+export TCB_CACHE=${TCB_CACHE-/shared/tmp/tcb-report-cache}
 # The Go tests below use Go's own test cache (keyed by the test binary, so by every Go source and
 # dependency it is built from, and by the files and environment variables the test reads; only a
 # pass is cached): they read Go code only, never the proofs, so a branch that changes no Go code
@@ -140,6 +138,8 @@ else
 fi
 # its selftest: which `opaque`s etc/tcb-report.lean counts, on an environment of its own (seconds)
 python3 etc/tcb-report.py --selftest > "$tmp/tcbs.log" 2>&1 || { echo "tcb selftest: FAILED"; tail -10 "$tmp/tcbs.log"; fail=1; }
+# and its cache's key: the import closure off the .ileans, on a synthetic build (under a second)
+python3 etc/lean-cache-test.py > "$tmp/lct.log" 2>&1 || { echo "lean-cache-test: FAILED"; grep FAIL "$tmp/lct.log"; fail=1; }
 # the collections, in one run (the JSON loaded once; each collection checked as on its own: 68
 # runs of 5.6s each, nearly all of it parsing the JSON, took six minutes), beside the axiom-tok gate
 # below: both only read the .lake/tcb.json the check above wrote
