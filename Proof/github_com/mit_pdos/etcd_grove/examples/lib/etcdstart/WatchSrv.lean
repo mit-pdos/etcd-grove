@@ -10,8 +10,8 @@ invariant (`kvStoreInvG` at the server's witness `E.Nx = kvNx γr` and permit `E
 γr`), the store's handle the watchable store at `wsl`, and the pure facts of a certified bound
 (the server's `histLb_pure`, under `receiptBound GF ≤ 2 ^ 62`): the peek (`kvPeekG`), the namespaces (`kvsN`, `wsN`,
 `mvccN` pairwise apart), `histLb`'s persistence, agreement and prefix closure (the notified log's
-monotone list), `crevOk`'s persistence. `srvWOk_of_read`: the same from the auth-off read view
-(`srvKVInvs`).
+monotone list), `crevOk`'s persistence. `srvWOk_of_read`: the same from the read view at the
+deployment's auth setting (`isServerReadM au`).
 -/
 module
 
@@ -109,18 +109,26 @@ theorem srvWOk_of_store (Hp : mvcc.api.persistent.law (GF := GF))
     iapply srvApi.histLb_pure hrb γr on E.γs L $$ H
   iintro !> %c #H; iexact H
 
-/-- **`srvWOk_of_store` from the auth-off read view** (`srvKVInvs`: the store invariant, the
-witness `kvNxOff`, the permit `kvCpOk`). -/
+/-- **`srvWOk_of_store` from the read view at the deployment's auth setting `au`** (no-mode N3 m5a:
+every server is built with the auth store, `isServerReadM au`; its KV core's store invariant, the witness
+`kvNxOn`, the permit `kvCpOk`), at the facts `srvWOf E γr false` (`histLb` reads no mode). -/
 theorem srvWOk_of_read (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (wsl : Loc) (hkv : E.kv = v3rpc.wsIface wsl)
-    (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isServerRead s E γr ⊢ v3rpc.srvWOk (srvWOf E γr false) wsl v3rpc.wsN := by
-  iintro #Hrd
-  ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
-  iunfold srvKVInvs at Hinvs
-  icases Hinvs with ⟨-, -, -, #Hs, %Hm, %HNx, -⟩
-  iapply (srvWOk_of_store Hp Hr E γr false wsl hkv (by rw [HNx]; rfl) (by rw [Hm.2.2]; rfl) hrb)
+    (hrb : receiptBound GF ≤ 2 ^ 62) {au : Bool} :
+    isServerReadM au s E γr ⊢ v3rpc.srvWOk (srvWOf E γr false) wsl v3rpc.wsN := by
+  iintro #Hsrd
+  ihave #Hc := srvKVCoreM_of_readM au s E γr $$ Hsrd
+  rw [srvKVCoreM_true]
+  icases Hc with ⟨-, -, -, #Hs, -, %HNx⟩
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩
+  ihave #Hon := srvKVInvsM_true s E γr $$ Hkvi
+  iunfold srvKVInvs at Hon
+  icases Hon with ⟨-, -, -, -, -, %Hw, -, -⟩
+  iapply (srvWOk_of_store Hp Hr E γr false wsl hkv (by rw [HNx]; rfl) (by rw [Hw.2]; rfl) hrb)
   iexact Hs
 
 /-- **`srvWOk_of_store` from the auth-on read view** (`srvKVInvs`: the store invariant, the
@@ -157,13 +165,13 @@ theorem kv_wsIface_of_cfg (s : Loc) (E : apply.AEnv GF)
   icombine Ha' Ha gives %h
   ipureintro; rw [He]; exact h
 
-/-- **The watch path's server facts of a started, auth-off member, at `v3rpc.Server`'s watchable
+/-- **The watch path's server facts of a started member (its read view at the auth setting `au`), at `v3rpc.Server`'s watchable
 store** (`srvWOk_of_read` at `kv_wsIface_of_cfg`). -/
 theorem srvWOk_of_up (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (C : v3rpc.GrpcCfg GF)
-    (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isServerRead s E γr ∗ srvServeFacts s E cfg ∗ v3rpc.grpcCfgOk s C ⊢
+    (hrb : receiptBound GF ≤ 2 ^ 62) {au : Bool} :
+    isServerReadM au s E γr ∗ srvServeFacts s E cfg ∗ v3rpc.grpcCfgOk s C ⊢
       v3rpc.srvWOk (srvWOf E γr false) C.wsl v3rpc.wsN := by
   iintro ⟨#Hrd, #Hf, #Hc⟩
   ihave %hkv := kv_wsIface_of_cfg s E cfg C $$ [Hf Hc]

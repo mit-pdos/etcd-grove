@@ -291,6 +291,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   imodintro
   iapply HΦ
   iapply memberUpOnL_intro _ _ _ _ _ _ _ E cfg γw m γl
+  simp only [AuthC.isOn]
   isplitr
   rotate_left
   · isplitr
