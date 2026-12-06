@@ -207,7 +207,8 @@ theorem os.RemoveAll.wp_proofDirS : os.RemoveAll.specDirS (GF := GF) (hG := hG) 
       wp_stub os.fsFdKind.impl
       wp_apply wp_osFdKindDirS fd j .idle CoPset.subseteq_top $$ Hos Hfd as Hfd
       try wp_auto
-      ihave Hpool := os.rmPool_nil (GF := GF) $$ []
+      ihave Hpool : os.rmPool (GF := GF) [] [] $$ []
+      · iapply os.rmPool_nil
       wp_apply os.model.wp_removeAllFrom_subDir 0 (os.model.wp_removeAllFrom_sub 0) fd .idle d b j J R
         qd h hJ [] [] (1 : Qp).half (1 : Qp).half t sg (child d b) (by simp) hb hbJ
         (os.subCover_filesOnly hfo) (os.clRanked_filesOnly hfo) hqg (hkd b)

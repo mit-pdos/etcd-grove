@@ -591,7 +591,7 @@ theorem os.model.wp_removeAllFrom_subDir (n : Nat) (ih : os.rmSubSpec (GF := GF)
             rw [h1] at this; word)]
           for_cond
           have hkl : k0 < cs.length := by omega
-          try rw [if_pos (show 0 ≤ sint.Z (W64 ((k0 : Nat) : Int)) ∧
+          try rw [ite_eq_left (show 0 ≤ sint.Z (W64 ((k0 : Nat) : Int)) ∧
               sint.Z (W64 ((k0 : Nat) : Int)) < sint.Z sl0.len by
             constructor <;> word)]
           obtain ⟨c, hcget⟩ : ∃ c, cs[k0]? = some c := ⟨_, List.getElem?_eq_getElem hkl⟩

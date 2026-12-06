@@ -22,6 +22,10 @@ open Fs
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [os.Assumptions]
+
 /-- `EntsSub` keeps an absent name absent. -/
 theorem os.entsSub_none {a b : Ents} {x : GoString} (h : EntsSub a b) (hb : b !! x = none) :
     a !! x = none := by
