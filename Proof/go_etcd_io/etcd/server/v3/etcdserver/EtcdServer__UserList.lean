@@ -65,7 +65,7 @@ theorem EtcdServer.UserList.wp_proof : EtcdServer.UserList.spec (GF := GF) (hG :
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserList) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrUserList, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrUserList, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

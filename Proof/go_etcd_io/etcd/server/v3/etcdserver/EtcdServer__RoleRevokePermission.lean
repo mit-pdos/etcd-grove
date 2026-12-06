@@ -65,7 +65,7 @@ theorem EtcdServer.RoleRevokePermission.wp_proof : EtcdServer.RoleRevokePermissi
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleRevokePermission role key rangeEnd) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleRevokePermission, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrRoleRevokePermission, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

@@ -65,7 +65,7 @@ theorem EtcdServer.AuthStatus.wp_proof : EtcdServer.AuthStatus.spec (GF := GF) (
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthStatus) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrAuthStatus, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrAuthStatus, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

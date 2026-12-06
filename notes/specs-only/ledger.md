@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `proto.MarshalIRR.spec` (trusted) is false: its pre `apply.internalRaftRequestIs` owns neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, which `proto.Marshal` reads; the per-request predicates own both read-only (fix R1, narrowed: coordinator-E #84 7455451582, 7455878479)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom; its text unchanged), through the
+  definitions `apply.compactionIs` and `apply.internalRaftRequestIs`'s `DowngradeVersionTest` field
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/InvRequest.lean`), and `irrNoHdrIs` (`InvProposer.lean`), its
+  proposer's copy. SpecPlan: no predicate of the request's fields; nothing to converge.
+- **Defect.** `proto.Marshal` reads every field of every reachable message; the pre owned all but two exported
+  ones. A torn concurrent write of `DowngradeVersionTestRequest.Ver` (`""` / a 64 MiB string) faults `Marshal`
+  (5/5, `fatal error: fault`), which the triple, proved race-free in the model (it never reads `Ver`), says returns;
+  a concurrent write of `CompactionRequest.Physical` makes it fail with a `size mismatch` error.
+- **Evidence.** The non-author review `notes/axiom-review/marshalirr-errarm.md` (branch `p2-a3/2026-12-06`), its
+  follow-up (field-by-field audit of the 38 reachable message types: only these two exported fields unowned) and
+  Go module; #84 7455434276, 7455867029.
+- **Change (before → after).** `compactionIs c rev := ⌜c ≠ null⌝ ∗ c.Revision ↦□ rev` →
+  `… ∗ ∃ phys : Bool, c.Physical ↦□ phys`. The `DowngradeVersionTest` field's `presentIs l b` (`⌜l ≠ null ↔ b⌝`) →
+  new `downgradeVersionTestIs l b` (`false`: `⌜l = null⌝`; `true`: `⌜l ≠ null⌝ ∗ ∃ v, l.Ver ↦□ v`). Existential:
+  the model (`IRRModel`) keeps neither value (the apply reads neither; `irrDecode` ignores both), so the pre only
+  owns them. A stronger pre: `MarshalIRR` claims less. In a post (`pbutil.MustUnmarshalMessage.wp_proofIRR`, proved:
+  the decoded request's frozen cells give both) it claims more, proved. Builders: `EtcdServer.Compact` (the
+  caller's request's `Physical`, made read-only as its `Revision` was), the other proposers build both fields `nil`.
+- **Decision.** R1 narrowed, coordinator-E #84 7455878479; lands first and alone, before the strengthened error arm.
+
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition

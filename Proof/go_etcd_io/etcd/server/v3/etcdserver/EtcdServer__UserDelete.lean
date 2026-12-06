@@ -65,7 +65,7 @@ theorem EtcdServer.UserDelete.wp_proof : EtcdServer.UserDelete.spec (GF := GF) (
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserDelete name) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrUserDelete, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrUserDelete, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

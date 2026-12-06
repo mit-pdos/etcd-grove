@@ -227,7 +227,7 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"ClusterMemberAttrSet"
       (fun l => apply.optReqIs l rq.clusterMemberAttrSet apply.memberAttrSetIs) ∗
     apply.irrField p go!"DowngradeInfoSet" (fun l => apply.optReqIs l rq.downgradeInfoSet apply.downgradeInfoSetIs) ∗
-    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.presentIs l rq.downgradeVersionTest))
+    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest))
 
 instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
     Persistent (irrNoHdrIs (GF := GF) p rq) := by

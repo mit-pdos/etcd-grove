@@ -579,7 +579,7 @@ theorem apply.uberApplier.dispatch.wp_kvL
   ihave %nRD := apply.optReqIs_null _ _ _ (apply.authRoleDeleteIs_nn lRD) $$ HRD
   ihave %nRGP := apply.optReqIs_null _ _ _ (apply.authRoleGrantPermissionIs_nn lRGP) $$ HRGP
   ihave %nRRP := apply.optReqIs_null _ _ _ (apply.authRoleRevokePermissionIs_nn lRRP) $$ HRRP
-  ihave %nDT := apply.presentIs_null _ _ $$ HDT
+  ihave %nDT := apply.downgradeVersionTestIs_null _ _ $$ HDT
   ihave #Hsp := Hs
   iunfold apply.applierSpec at Hsp
   icases Hsp with ⟨%ai, %Hai, #Ht⟩

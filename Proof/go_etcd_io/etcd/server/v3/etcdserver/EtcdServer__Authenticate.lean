@@ -209,7 +209,7 @@ theorem EtcdServer.Authenticate.wp_proof
       ipersist DowngradeVersionTest
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrAuthenticate ⟨name, [], pre⟩) $$ []
       · iunfold irrNoHdrIs
-        simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+        simp only [irrAuthenticate, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
         isplitr
         · ipureintro; exact Hirrn
         isplitr

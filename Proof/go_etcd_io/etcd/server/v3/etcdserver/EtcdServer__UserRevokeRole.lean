@@ -65,7 +65,7 @@ theorem EtcdServer.UserRevokeRole.wp_proof : EtcdServer.UserRevokeRole.spec (GF 
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserRevokeRole name role) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrUserRevokeRole, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrUserRevokeRole, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

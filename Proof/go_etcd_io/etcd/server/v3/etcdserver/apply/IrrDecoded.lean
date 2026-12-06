@@ -459,6 +459,39 @@ theorem optDecO_present {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option
       ipureintro; simp [hp]
     · simp only [optUfRo]; iapply (hU x); iexact H
 
+/-- As `optDecO_present`, for the `DowngradeVersionTest` field (kvscw-r1): a present one's `Ver`, read-only. -/
+theorem optDecO_dvt {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C)
+    (U : Loc → W.C → IProp GF) (E : CoPset) (hv : ∀ x, o = some x → lvOk (W.levels x))
+    (hU : ∀ x, S.roC p x ⊢ U p x)
+    (hV : ∀ x, S.roC p x ⊢
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" p ↦□ v) :
+    optDecO S p o ⊢ |={E}=> downgradeVersionTestIs p o.isSome ∗ optUfRo U p o := by
+  iintro H
+  icases optDecO_cases S p o $$ H with (⟨%e, %hp⟩ | ⟨%x, ⟨%e, %hp⟩, H⟩)
+  · subst e
+    imodintro
+    isplitl
+    · simp only [Option.isSome, downgradeVersionTestIs]
+      ipureintro; exact hp
+    · simp only [optUfRo]; ipureintro; exact hp
+  · subst e
+    imod (S.freeze p x E (hv x rfl)) $$ H with #H
+    imodintro
+    isplitr
+    · simp only [Option.isSome, downgradeVersionTestIs]
+      isplitr
+      · ipureintro; exact hp
+      · iapply (hV x); iexact H
+    · simp only [optUfRo]; iapply (hU x); iexact H
+
+theorem dvt_ro (p : Loc) (x : DowngradeVersionTestReqC) :
+    downgradeVersionTestReqRoC (GF := GF) p x ⊢
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" p ↦□ v := by
+  unfold downgradeVersionTestReqRoC downgradeVersionTestReqCells downgradeVersionTestReqFields
+  iintro ⟨-, #H, -, -⟩
+  iexists x.ver
+  iexact H
+
 theorem hdr_ro (p : Loc) (x : ReqHeaderC) : reqHeaderRoC (GF := GF) p x ⊢ headerIs p (headerOfC x) := by
   iintro H
   icases reqHeaderRoC_elim p x $$ H with ⟨%h, ⟨#A, #B, #C⟩⟩
@@ -471,11 +504,14 @@ theorem hdr_ro (p : Loc) (x : ReqHeaderC) : reqHeaderRoC (GF := GF) p x ⊢ head
 theorem compact_ro (p : Loc) (x : CompactReqC) :
     compactReqRoC (GF := GF) p x ⊢ compactionIs p x.revision := by
   iintro H
-  icases compactReqRoC_elim p x $$ H with ⟨%h, ⟨#A, -⟩⟩
+  icases compactReqRoC_elim p x $$ H with ⟨%h, ⟨#A, #B⟩⟩
   iapply compactionIs_intro
   isplitr
   · ipureintro; exact h
-  iframe A
+  isplitr
+  · iexact A
+  iexists x.physical
+  iexact B
 
 theorem leaseGrant_ro (p : Loc) (x : LeaseGrantReqC) :
     leaseGrantReqRoC (GF := GF) p x ⊢ leaseGrantIs p { id := x.id, ttl := x.ttl } := by
@@ -874,7 +910,7 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     rw [irrOClusterMemberAttrSet_decSt]; exact memberAttrSetDecSt_is fClusterMemberAttrSet x ((clusterMemberAttrSetReqLevels_valid x).1 (irrUfValid_clusterMemberAttrSet hu x hx)) (irrRepr_clusterMemberAttrSet hr x hx) E)) $$ DClusterMemberAttrSet with ⟨#DClusterMemberAttrSet, UClusterMemberAttrSet⟩
   imod (optDecO_reqRo irrODowngradeInfoSet fDowngradeInfoSet c.downgradeInfoSet _ _ (fun q (x : irrWDowngradeInfoSet.C) => pbUfRo membershippb.DowngradeInfoSetRequest q (DowngradeInfoSetReqC.uf x)) E (irrUfValid_downgradeInfoSet hu) (fun x => by
     rw [irrODowngradeInfoSet_roC]; exact downgradeInfoSet_ro fDowngradeInfoSet x) (fun x => by rw [irrODowngradeInfoSet_roC]; exact downgradeInfoSetReqRoC_ufRo fDowngradeInfoSet x)) $$ DDowngradeInfoSet with ⟨#DDowngradeInfoSet, UDowngradeInfoSet⟩
-  imod (optDecO_present irrODowngradeVersionTest fDowngradeVersionTest c.downgradeVersionTest (fun q (x : irrWDowngradeVersionTest.C) => pbUfRo etcdserverpb.DowngradeVersionTestRequest q (DowngradeVersionTestReqC.uf x)) E (irrUfValid_downgradeVersionTest hu) (fun x => by rw [irrODowngradeVersionTest_roC]; exact downgradeVersionTestReqRoC_ufRo fDowngradeVersionTest x)) $$ DDowngradeVersionTest with ⟨#DDowngradeVersionTest, UDowngradeVersionTest⟩
+  imod (optDecO_dvt irrODowngradeVersionTest fDowngradeVersionTest c.downgradeVersionTest (fun q (x : irrWDowngradeVersionTest.C) => pbUfRo etcdserverpb.DowngradeVersionTestRequest q (DowngradeVersionTestReqC.uf x)) E (irrUfValid_downgradeVersionTest hu) (fun x => by rw [irrODowngradeVersionTest_roC]; exact downgradeVersionTestReqRoC_ufRo fDowngradeVersionTest x) (fun x => by rw [irrODowngradeVersionTest_roC]; exact dvt_ro fDowngradeVersionTest x)) $$ DDowngradeVersionTest with ⟨#DDowngradeVersionTest, UDowngradeVersionTest⟩
   ihave #Huf : iprop(irrUfRo (GF := GF) l c) $$ [UHeader URange UPut UDeleteRange UTxn UCompaction ULeaseGrant ULeaseRevoke UAlarm ULeaseCheckpoint UAuthEnable UAuthDisable UAuthStatus UAuthenticate UAuthUserAdd UAuthUserDelete UAuthUserGet UAuthUserChangePassword UAuthUserGrantRole UAuthUserRevokeRole UAuthUserList UAuthRoleList UAuthRoleAdd UAuthRoleDelete UAuthRoleGet UAuthRoleGrantPermission UAuthRoleRevokePermission UClusterVersionSet UClusterMemberAttrSet UDowngradeInfoSet UDowngradeVersionTest]
   · unfold irrUfRo irrUfField
     dsimp only

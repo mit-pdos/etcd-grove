@@ -126,8 +126,7 @@ theorem getRequestType.wp_proof : getRequestType.spec (GF := GF) (hG := hG) := b
   ihave %h28 := apply.optReqIs_nil l28 rq.downgradeInfoSet _ apply.downgradeInfoSetIs_nn $$ H28
   have e28 : rq.downgradeInfoSet.isSome = !decide (l28 = null) := by
     cases hc : rq.downgradeInfoSet <;> simp_all
-  iunfold apply.presentIs at H29
-  icases H29 with %h29
+  ihave %h29 := apply.downgradeVersionTestIs_null _ _ $$ H29
   have e29 : rq.downgradeVersionTest = !decide (l29 = null) := by
     cases hc : rq.downgradeVersionTest <;> simp_all
   wp_auto

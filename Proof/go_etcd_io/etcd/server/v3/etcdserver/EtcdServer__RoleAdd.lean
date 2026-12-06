@@ -66,7 +66,7 @@ theorem EtcdServer.RoleAdd.wp_proof : EtcdServer.RoleAdd.spec (GF := GF) (hG := 
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrRoleAdd name) $$ []
   · iunfold irrNoHdrIs
-    simp only [irrRoleAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField]
+    simp only [irrRoleAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.irrField]
     isplitr
     · ipureintro; exact Hirrn
     isplitr

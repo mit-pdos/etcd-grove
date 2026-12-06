@@ -218,9 +218,26 @@ def headerIs (h : Loc) (hm : HeaderModel) : IProp GF :=
     structFieldRef etcdserverpb.RequestHeader go!"Username" h ↦□ hm.username ∗
     structFieldRef etcdserverpb.RequestHeader go!"AuthRevision" h ↦□ hm.authRevision)
 
-/-- The `*pb.CompactionRequest` `c` (not nil): its `Revision`, read-only. -/
+/-- The `*pb.CompactionRequest` `c` (not nil): its `Revision`, read-only, and its `Physical`, read-only at
+some value (kvscw-r1, 2026-12-06: `proto.Marshal` reads it, `proto.MarshalIRR`'s precondition must own it, the
+review `notes/axiom-review/marshalirr-errarm.md`; the model keeps no `Physical`: the apply does not read it). -/
 def compactionIs (c : Loc) (rev : w64) : IProp GF :=
-  iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev)
+  iprop(⌜c ≠ null⌝ ∗ structFieldRef etcdserverpb.CompactionRequest go!"Revision" c ↦□ rev ∗
+    ∃ phys : Bool, structFieldRef etcdserverpb.CompactionRequest go!"Physical" c ↦□ phys)
+
+/-- The `InternalRaftRequest`'s `DowngradeVersionTest` field `d`: `nil` unless set (`b`), and if set its `Ver`,
+read-only at some value (kvscw-r1, 2026-12-06: until then `presentIs`, owning nothing of the struct, though
+`proto.Marshal` reads `Ver`, the review `notes/axiom-review/marshalirr-errarm.md`: a torn concurrent write of it
+faults `Marshal`; the model keeps only its presence: the apply does nothing with it). -/
+def downgradeVersionTestIs (d : Loc) (b : Bool) : IProp GF :=
+  match b with
+  | false => iprop(⌜d = null⌝)
+  | true => iprop(⌜d ≠ null⌝ ∗
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" d ↦□ v)
+
+instance downgradeVersionTestIs_persistent (d : Loc) (b : Bool) :
+    Persistent (downgradeVersionTestIs (GF := GF) d b) := by
+  unfold downgradeVersionTestIs; cases b <;> infer_instance
 
 /-- The `*pb.LeaseGrantRequest` `l` (not nil): its `ID` and `TTL`, read-only. -/
 def leaseGrantIs (l : Loc) (g : LeaseGrantModel) : IProp GF :=
@@ -505,7 +522,7 @@ def internalRaftRequestIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"ClusterMemberAttrSet"
       (fun l => optReqIs l rq.clusterMemberAttrSet memberAttrSetIs) ∗
     irrField p go!"DowngradeInfoSet" (fun l => optReqIs l rq.downgradeInfoSet downgradeInfoSetIs) ∗
-    irrField p go!"DowngradeVersionTest" (fun l => presentIs l rq.downgradeVersionTest))
+    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest))
 
 instance internalRaftRequestIs_persistent (p : Loc) (rq : IRRModel) :
     Persistent (internalRaftRequestIs (GF := GF) p rq) := by
