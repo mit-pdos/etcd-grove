@@ -379,8 +379,9 @@ variable [sem : go.Semantics]
 mutual
 /-- **The server's response of an operation is a response message that answers it**
 (`opRespRel`). -/
-theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) :
-    txn.responseOpIs (GF := GF) skip p op res ⊢
+theorem opResp_of_responseOp (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (p : Loc)
+    (op : TxnOp) (res : TxnOpResult) :
+    txn.responseOpIs (GF := GF) skip s0 rv s p op res ⊢
       ∃ m : OpRespM, opRespMsg p m ∗ ⌜opRespRel skip op res m⌝ := by
   match op, res with
   | .txn cs ts es, .txn ok rs =>
@@ -390,7 +391,7 @@ theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpRe
       Hrs⟩
     cases ok with
     | true =>
-      ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip ps ts rs $$ Hrs
+      ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip s0 rv s ps ts rs $$ Hrs
       iexists (OpRespM.txn (W64 0) true ms)
       isplitl
       · unfold opRespMsg
@@ -401,7 +402,7 @@ theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpRe
         ipureintro; exact Hhn
       · ipureintro; simp only [opRespRel]; exact ⟨trivial, by simpa using Hrel⟩
     | false =>
-      ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip ps es rs $$ Hrs
+      ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip s0 rv s ps es rs $$ Hrs
       iexists (OpRespM.txn (W64 0) false ms)
       isplitl
       · unfold opRespMsg
@@ -446,11 +447,11 @@ theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpRe
   | .delete o, .delete n =>
     simp only [txn.responseOpIs]
     iintro #H
-    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prevs, #Hrr⟩
+    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, #Hrr⟩
     subst Hu
     iunfold txn.deleteRangeResponseIs at Hrr
     icases Hrr with ⟨%Hrn, %h, %sl, %ps, #Hh, %Hhn, #Hrev, #Hd, #Hsl, #Hps, #Hkvs⟩
-    iexists (OpRespM.delete rev (W64 (n : Int)) prevs)
+    iexists (OpRespM.delete rev (W64 (n : Int)) (if o.base.prevKV then rangeIn s o else []))
     isplitl
     · unfold opRespMsg
       isplitl; · ipureintro; exact Hn
@@ -463,7 +464,7 @@ theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpRe
   | .put k v l, .put | .putKeep k v, .put | .putIgnVal k l, .put =>
     simp only [txn.responseOpIs]
     iintro #H
-    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr⟩
+    icases H with ⟨%Hn, %u, %w, %r, #Hu0, %Hu, #Hw, %rev, %prev, #Hrr, -⟩
     subst Hu
     iexists (OpRespM.put rev prev)
     isplitl
@@ -483,9 +484,9 @@ theorem opResp_of_responseOp (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpRe
 termination_by sizeOf op
 
 /-- **The server's responses are response messages that answer them** (in order). -/
-theorem opResps_of_responseOps (skip : Bool) (ps : List Loc) (ops : List TxnOp)
-    (rs : List TxnOpResult) :
-    txn.responseOpsIs (GF := GF) skip ps ops rs ⊢
+theorem opResps_of_responseOps (skip : Bool) (s0 : List EtcdKv) (rv : w64) (s : List EtcdKv) (ps : List Loc)
+    (ops : List TxnOp) (rs : List TxnOpResult) :
+    txn.responseOpsIs (GF := GF) skip s0 rv s ps ops rs ⊢
       ∃ ms : List OpRespM, opRespsMsg ps ms ∗ ⌜opRespsRel skip ops rs ms⌝ := by
   match ps, ops, rs with
   | [], [], [] =>
@@ -498,8 +499,8 @@ theorem opResps_of_responseOps (skip : Bool) (ps : List Loc) (ops : List TxnOp)
     iintro #H
     iunfold txn.responseOpsIs at H
     icases H with ⟨H1, H2⟩
-    ihave ⟨%m, #H1, %Hm⟩ := opResp_of_responseOp skip p op res $$ H1
-    ihave ⟨%ms, #H2, %Hms⟩ := opResps_of_responseOps skip ps ops rs $$ H2
+    ihave ⟨%m, #H1, %Hm⟩ := opResp_of_responseOp skip s0 rv s p op res $$ H1
+    ihave ⟨%ms, #H2, %Hms⟩ := opResps_of_responseOps skip s0 rv _ ps ops rs $$ H2
     iexists m :: ms
     rw [opRespsMsg.eq_2]
     iframe #
@@ -658,10 +659,10 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The server's `TxnResponse` is a message** (`txnRespMsg`) whose verdict and responses are
 the run's: from the txn package's `txnResponseIs` and the handler's filled header. -/
-theorem txnRespMsg_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
+theorem txnRespMsg_of_server (skip : Bool) (rv : w64) (s : List EtcdKv) (resp h : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
     (rs : List TxnOpResult) (cid mid : w64) :
     structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗ v3rpc.hdrFilled h cid mid ∗
-      txn.txnResponseIs (GF := GF) skip resp rev t ok rs ⊢ |==>
+      txn.txnResponseIs (GF := GF) skip rv s resp rev t ok rs ⊢ |==>
     ∃ m : TxnRespM, txnRespMsg resp m ∗
       ⌜m.hdr.revision = rev ∧ m.hdr.clusterId = cid ∧ m.hdr.memberId = mid ∧ m.succeeded = ok ∧
         opRespsRel skip (t.branch ok) rs m.resps⌝ := by
@@ -672,7 +673,7 @@ theorem txnRespMsg_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnMo
   icases Hres with ⟨%h2, #Hh2, %Hh2n, #Hrev, #Hok, Hrs⟩
   iunfold txn.respsIs at Hrs
   icases Hrs with ⟨%sl, %ps, #Hsl, #Hps, Hrs⟩
-  ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip ps (t.branch ok) rs $$ Hrs
+  ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip s rv s ps (t.branch ok) rs $$ Hrs
   icombine Hh Hh2 gives %Heq
   subst Heq
   iunfold v3rpc.hdrFilled at Hf
@@ -696,10 +697,10 @@ theorem txnRespMsg_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnMo
 model's verdict and responses are the run's (`respOpsRoC_tie`: the frozen `ResponseOp`s and the old view agree) and
 whose nesting is within protobuf's recursion limit (the request's `apply.txnDepthOk`, the handler's check:
 `txnRespDepth_le_of_depthOk`). -/
-theorem txnRespSend_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
+theorem txnRespSend_of_server (skip : Bool) (rv : w64) (s : List EtcdKv) (resp h : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
     (rs : List TxnOpResult) (cid mid : w64) (hd : apply.txnDepthOk t) :
     structFieldRef etcdserverpb.TxnResponse go!"Header" resp ↦□ h ∗ v3rpc.hdrFilled h cid mid ∗
-      txn.txnResponseIs (GF := GF) skip resp rev t ok rs ∗ txn.txnRespRt resp ⊢ |==>
+      txn.txnResponseIs (GF := GF) skip rv s resp rev t ok rs ∗ txn.txnRespRt resp ⊢ |==>
     ∃ m : TxnRespM, txnRespSend resp m ∗
       ⌜m.hdr.revision = rev ∧ m.hdr.clusterId = cid ∧ m.hdr.memberId = mid ∧ m.succeeded = ok ∧
         opRespsRel skip (t.branch ok) rs m.resps⌝ := by
@@ -710,7 +711,7 @@ theorem txnRespSend_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnM
   icases Hres with ⟨%h2, #Hh2, %Hh2n, #Hrev, #Hok, Hrs⟩
   iunfold txn.respsIs at Hrs
   icases Hrs with ⟨%sl, %ps, #Hsl, #Hps, Hrs⟩
-  ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip ps (t.branch ok) rs $$ Hrs
+  ihave ⟨%ms, #Hms, %Hrel⟩ := opResps_of_responseOps skip s rv s ps (t.branch ok) rs $$ Hrs
   icombine Hh Hh2 gives %Heq
   subst Heq
   iunfold v3rpc.hdrFilled at Hf
@@ -1904,7 +1905,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         · iintro %hon
           unfold txnAuthOn; simp only [hro, ↓reduceIte]
           iapply Hau; ipureintro; exact hon
-        imod (txnRespSend_of_server false resp h _ t _ _ cid mid Hdt) $$ [$Hh $Hf $Hres $Hrt]
+        imod (txnRespSend_of_server false _ _ resp h _ t _ _ cid mid Hdt) $$ [$Hh $Hf $Hres $Hrt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
@@ -2001,7 +2002,7 @@ theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
         iunfold apply.txnOutcomeIs at Hout
         icases Hout with ⟨#Hres, -⟩
         have Hdt'' : apply.txnDepthOk t'' := by rw [Hst.2.2.2.1]; exact Hdt
-        imod (txnRespSend_of_server skip resp h _ t'' _ _ cid mid Hdt'') $$ [$Hh $Hf $Hres $Hrt]
+        imod (txnRespSend_of_server skip _ _ resp h _ t'' _ _ cid mid Hdt'') $$ [$Hh $Hf $Hres $Hrt]
           with ⟨%m, #Hm, %Hmm⟩
         imodintro
         ihave Hed := handlerErrOut_nil (GF := GF) Ψe
