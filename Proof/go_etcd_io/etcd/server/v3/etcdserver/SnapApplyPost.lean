@@ -184,7 +184,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
-  ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, -⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
   haveI := Hp.1
   ihave #HisM' : mvcc.api.isMvcc (GF := GF) E.kv E.γ $$ []
   · iunfold srvApi.kvStoreInvG at HkS; icases HkS with ⟨#H, -⟩; iexact H

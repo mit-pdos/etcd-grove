@@ -67,14 +67,14 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **The keep-mode bridge** (G2-3's next, T1-1 2026-12-02): `start`'s construction premise in keep mode
 (`isServerBuiltC` at the loop's share `rnWalTokLM true`, what `Start.spec` takes at `K = true`) from the keep-mode
 built part, `srvBuildGap` and the stop's slot: `isServerBuiltC_of_gap` at `LW := rnWalTokLK`. -/
-theorem isServerBuiltC_of_gapK (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerBuiltC_of_gapK (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
-    (hC : E.authMode = C.mode) :
+    (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltGK s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         srvStop.slot s E γn Er ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM true γn (srvRAddr s)) :=
-  isServerBuiltC_of_gap C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) hC
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM true γn (srvRAddr s)) :=
+  isServerBuiltC_of_gap γa s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLK γn (srvRAddr s)) hC
 
 end bridge
 

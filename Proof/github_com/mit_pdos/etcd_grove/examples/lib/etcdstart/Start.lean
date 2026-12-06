@@ -227,7 +227,7 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
-  have hB := isServerBuiltM_C (GF := GF) (.on γa) s γA ci TM E ρ ρ.rd
+  have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
     (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
       (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]

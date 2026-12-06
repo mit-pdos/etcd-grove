@@ -579,7 +579,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft (A ++ unapplied ai ms) (ciEff γ st''.k)
                 (by rw [hciE, hpre]; have := uint_nat_eq ai'; simp only [List.length_nil, Nat.zero_add]; omega)
                 $$ HlbB
-              imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe C.isOn
+              imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
                   s γ ci TM E ρ γr b st'' ai' a' t' (A ++ unapplied ai ms) x' ρ.wait γp ua kv Hst''.1 srvTermPos_of_cluster_holds tk
                   (acBkts C) (acImg C sa') (acRes C s E ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
@@ -690,7 +690,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                     omega)
                 $$ HlbDisk
               imod mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
-                  C.isOn s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
+                  s γ ci TM E ρ γr b st'' ai' a' t' rp.A₀ x' ρ.wait γp ua kv _
                   (restReplay_bk γr rp _) Hst''.1 srvTermPos_of_cluster_holds tk (acBkts C) (acImg C sa') (acRes C s E ua sa') (acBkts_rest C)
                 $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
                 with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩

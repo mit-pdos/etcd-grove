@@ -520,31 +520,6 @@ theorem isServerM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Met
     · iapply (srvAtomicsM_C C s E γr).2 $$ Ha
     ipureintro; exact Hb
 
-/-- `applyBuilt` is the off component's (`hC`: `acTok .off` is `True`). -/
-theorem applyBuilt_C (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
-    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (hC : E.authMode = AuthC.off.mode) :
-    applyBuilt (GF := GF) s γ ci b E γr ai₀ c₀ x₀ ⊣⊢ applyBuiltC .off s γ ci b E γr ai₀ c₀ x₀ := by
-  have hT : ∀ k, srvTokRights E k = acTok (GF := GF) .off k := fun k => srvTokRights_eq .off E k hC
-  unfold applyBuilt applyBuiltC
-  simp only [← hT, ← kvAuthM_eq]
-  dsimp only [AuthC.isOn, AuthC.mode, kvAuthM, kvRunM] at hC ⊢
-  simp only [srvTokRights, hC, srvRestM_false]
-  constructor
-  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, Hfor, Hakv⟩, Hra,
-      Har, Hrdat, Hao, Hal, Hkr, Hrest, Hap, Hfs⟩
-    iexists st₀, a, t, f
-    iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Hrdat Hao Hal Hkr Hrest Hap Hfs
-    isplitr
-    · ipureintro; exact Hok
-    iexists ua; iframe Hua Har Hfor Hakv
-  · iintro ⟨%st₀, %a, %t, %f, Hth, %Hok, Hbe, Hca, Hrt, Hlg, Hbm, Hrdk, Hbo, ⟨%ua, Hua, Har, Hfor, Hakv⟩, Hra,
-      Hrdat, Hao, Hal, Hkr, Hrest, Hap, Hfs, -⟩
-    iexists st₀, a, t, f
-    iframe Hth Hbe Hca Hrt Hlg Hbm Hrdk Hbo Hra Har Hrdat Hao Hal Hkr Hrest Hap Hfs
-    isplitr
-    · ipureintro; exact Hok
-    iexists ua; iframe Hua Hfor Hakv
-
 /-- `applyBuiltOn` is the on component's (`kvRunOn []` at `srvAuthSt0`). -/
 theorem applyBuiltOn_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (b : GoInterface) (E : apply.AEnv GF) (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
@@ -642,48 +617,30 @@ theorem srvBuiltRestartR_first (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc
 /-- **`start`'s construction premise is the component's** (`isServerBuilt` off,
 `isServerBuiltOn` on; restart S4, 2026-11-12: one way, a first start's construction gives the restart
 form at `P = []`, `srvBuiltRestartR_first`; until then `⊣⊢`). -/
-theorem isServerBuiltM_C (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerBuiltM_C (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
-    (hC : E.authMode = C.mode) :
+    (hC : E.authMode = (AuthC.on γa).mode) :
     isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ∗
         srvStop.slot s E γn Er ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
-  have hK := srvKVInvsM_C (GF := GF) C s E γr
-  cases C with
-  | off =>
-    have hA := applyBuilt_C (GF := GF) s γ ci b E γr ai₀ c₀ x₀ hC
-    dsimp only [AuthC.isOn, srvKVInvsU] at hK
-    unfold isServerBuiltM isServerBuilt isServerBuiltC srvBuiltRC
-    simp only [AuthC.isOn, srvReqBuiltM_false, srvAppliedInvM_false, srvCM_false]
-    iintro ⟨⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩, Hsk⟩
-    obtain ⟨h1, h2, h3, h4⟩ := HEr
-    ihave Happ := hA.1 $$ Happ
-    ihave HBr := srvBuiltRestartR_first .off s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
-      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
-    · iframe Hsnap Hloop Happly Happ Hsnapb
-    iframe Hsk
-    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
-    isplitr
-    · iapply hK.1 $$ Hkvi
-    ipureintro; exact ⟨h1, h2, h3⟩
-  | on γa =>
-    have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
-    dsimp only [AuthC.isOn] at hK
-    unfold isServerBuiltM isServerBuiltOn isServerBuiltC srvBuiltRC
-    simp only [AuthC.isOn]
-    iintro ⟨⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩, Hsk⟩
-    obtain ⟨h1, h2, h3, h4⟩ := HEr
-    ihave Happ := hA.1 $$ Happ
-    ihave HBr := srvBuiltRestartR_first (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
-      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
-    · iframe Hsnap Hloop Happly Happ Hsnapb
-    iframe Hsk
-    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
-    isplitr
-    · iapply hK.1 $$ Hkvi
-    ipureintro; exact ⟨h1, h2, h3⟩
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+  have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
+  have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
+  dsimp only [AuthC.isOn] at hK
+  unfold isServerBuiltM isServerBuiltOn isServerBuiltC srvBuiltRC
+  simp only [AuthC.isOn]
+  iintro ⟨⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩, Hsk⟩
+  obtain ⟨h1, h2, h3, h4⟩ := HEr
+  ihave Happ := hA.1 $$ Happ
+  ihave HBr := srvBuiltRestartR_first (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
+    (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
+  · iframe Hsnap Hloop Happly Happ Hsnapb
+  iframe Hsk
+  iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+  isplitr
+  · iapply hK.1 $$ Hkvi
+  ipureintro; exact ⟨h1, h2, h3⟩
 
 /-- `isServerBuilt_mid`'s, over the component: the member id field, a voter. -/
 theorem isServerBuiltC_mid (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
@@ -749,39 +706,21 @@ theorem isServerBuiltC_rn (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
 
 /-- **`start`'s construction premise from `NewServer`'s built part**, the component's
 (`isServerBuilt_of_gapM` and the bridge). -/
-theorem isServerBuiltC_of_gap (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc)
+theorem isServerBuiltC_of_gap (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF)
     (γn : RNNames GF) (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
-    (hC : E.authMode = C.mode) :
+    (hC : E.authMode = (AuthC.on γa).mode) :
     srvBuiltG s γ ci TM E ρ γr Er γn b ai₀ c₀ x₀ N LW ∗ srvBuildGap s γn γr.cursor ai₀ at₀ ∗
         srvStop.slot s E γn Er ⊢
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
   iintro ⟨Hb, Hg, Hsk⟩
-  iapply (isServerBuiltM_C C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW hC)
+  iapply (isServerBuiltM_C γa s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW hC)
   iframe Hsk
   iapply isServerBuilt_of_gapM s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW
   iframe Hb Hg
 
 /-! ### The views `start` makes (the auth component's 2c) -/
-
-/-- **The request view's bound request side**, from the read side, once the token provider is
-ready (`auth.tpReady`, which `start` fires: auth-schema-fix S1 option A). -/
-theorem srvAuthBoundM_of_read (C : AuthC) (s : Loc) (E : apply.AEnv GF)
-    (hC : E.authMode = C.mode) :
-    acRead (GF := GF) C s E ∗ auth.tpReady E.authMode ⊢ srvAuthBoundM C.isOn s E := by
-  cases C with
-  | off =>
-    iintro ⟨-, -⟩
-    dsimp only [AuthC.isOn, srvAuthBoundM]
-    ipureintro; rw [apply.AEnv.authOn_eq, hC]; rfl
-  | on γa =>
-    iintro ⟨#H, #Hrdy⟩
-    dsimp only [AuthC.isOn, srvAuthBoundM]
-    isplitl
-    · iapply acRead_bound (GF := GF) (.on γa) γa rfl s E $$ [H Hrdy]
-      iframe H Hrdy
-    ipureintro; rw [apply.AEnv.authOn_eq, hC]; rfl
 
 /-- **The read view's request-side bound** at the store field's value `au`, from the read side. -/
 theorem readBound_of_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (au : GoInterface)
@@ -808,22 +747,19 @@ theorem readBound_of_read (C : AuthC) (s : Loc) (E : apply.AEnv GF) (au : GoInte
 
 /-- **The read loop's composition** at the mode's model state, from the KV invariants. -/
 theorem readCompose_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsC (GF := GF) C s E γr ⊢ readCompose γr (kvStM C.isOn γr.kv) := by
+    srvKVInvsC (GF := GF) C s E γr ⊢ readCompose γr (kvStM γr.kv.au γr.kv) := by
   iintro #H
   ihave #H' := (srvKVInvsM_C (GF := GF) C s E γr).2 $$ H
-  cases C with
-  | off =>
-    dsimp only [AuthC.isOn] at *
+  cases hau : γr.kv.au with
+  | true => iapply readCompose_on s E γr $$ H'
+  | false =>
     rw [kvStM_false]
-    rw [srvKVInvsM_false] at *
+    ihave #Hkvi := srvKVInvsM_true s E γr $$ H'
+    iunfold srvKVInvs at Hkvi
+    icases Hkvi with ⟨#HkvI, -⟩
     iunfold readCompose
     iintro !> %gs #Hgs
-    iunfold srvKVInvsOff at H'
-    icases H' with ⟨#HkvI, -⟩
-    iapply kv_read_compose γr.raft γr.kv gs $$ HkvI Hgs
-  | on γa =>
-    dsimp only [AuthC.isOn] at *
-    iapply readCompose_on s E γr $$ H'
+    iapply kv_read_compose_off γr.raft γr.kv hau gs $$ HkvI Hgs
 
 /-! ### What `applyAll`'s merged-snapshot window takes of the rows (the auth component's 2c) -/
 
@@ -894,7 +830,6 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     iintro ⟨-, -, #Hsrv, -⟩
     iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn])) $$ Hsrv
   | on γa =>
-    dsimp only [AuthC.isOn]
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
     iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0)

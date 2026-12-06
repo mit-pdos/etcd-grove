@@ -134,9 +134,9 @@ theorem snap_backendOptsOk {γL : GName}
   · iapply snap_isCluster _ al ast lp cl d' W _ g hgnn
     iframe HclA HB Hhook Hvcn
   isplitr
-  · iapply snap_isRaftStatus hMID hLead hTerm E.authOn s γ ci TM E ρ γr $$ [$Hpkg $HS]
+  · iapply snap_isRaftStatus hMID hLead hTerm s γ ci TM E ρ γr $$ [$Hpkg $HS]
   isplitr
-  · iapply snap_isSnapshotServer hFS E.authOn s γ ci TM E ρ γr $$ [$Hpkg $HS]
+  · iapply snap_isSnapshotServer hFS s γ ci TM E ρ γr $$ [$Hpkg $HS]
   · iapply snap_isConsistentIndexer hCIg s _ ci _ $$ [$Hpkg $HCI]
 
 end proof

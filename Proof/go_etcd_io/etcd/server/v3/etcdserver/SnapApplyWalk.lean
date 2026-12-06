@@ -554,7 +554,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases Hsrv3 with ⟨-, -, -, #Hat3, -⟩
   iunfold srvAtomicsM at Hat3
   icases Hat3 with ⟨-, -, #Hkvi⟩
-  ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW E.authOn s E γr $$ Hkvi
+  ihave ⟨#HkS, %Hkm⟩ := srvKVInvsM_kvStoreInvW s E γr $$ Hkvi
   rw [Hkm.1, Hkm.2]
   ihave #HkS' := HkS
   iunfold srvApi.kvStoreInvG at HkS'

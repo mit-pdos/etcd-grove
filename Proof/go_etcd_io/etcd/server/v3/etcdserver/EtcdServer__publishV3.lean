@@ -146,7 +146,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
   icases Hvd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%log₀, #Hlb, -⟩, -, -, -, -, -, -, -,
-    #Hstpf, #Hstpc, -, #Hlck⟩
+    #Hstpf, #Hstpc, -, #Hlck, -⟩
   wp_auto
   wp_apply +noauto hMID s lid
   · iframe #

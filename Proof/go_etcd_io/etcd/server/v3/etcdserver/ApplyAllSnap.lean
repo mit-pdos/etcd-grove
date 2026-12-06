@@ -564,7 +564,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                 rw [hci', hp0]; have := uint_nat_eq sv.Metadata'.Index'; have := Hif.len
                 simp only [List.length_nil, Nat.zero_add]; omega)
             $$ HA'
-          imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe true
+          imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
               s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest

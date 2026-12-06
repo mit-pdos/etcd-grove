@@ -141,7 +141,7 @@ theorem ever_live_modeM (E : apply.AEnv GF) (lp : Loc) (mono : Bool) (U L : List
 /-- **The store invariant of a server in either auth mode, with its witness and permit the
 server's** (`srvKVInvsU`'s: the raft witness `kvNx γr` of the mode's model, the permit
 `crevOk`). -/
-theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+theorem srvKVInvsM_kvStoreInvW (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
         ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr⌝ := by

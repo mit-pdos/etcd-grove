@@ -231,45 +231,28 @@ theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on : Bool
 
 /-- **`start`'s construction premise less the stop's slot** (`isServerBuiltM_C`'s rows without `srvStop.slot`,
 whose `∃ cfg γk` would lose the post's `γk`): the one triple's built part `srvBuiltRC`. -/
-theorem isServerBuiltM_RC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem isServerBuiltM_RC (γa : auth.AuthNames) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (LW : IProp GF := rnWalTokL γn (srvRAddr s))
-    (hC : E.authMode = C.mode) :
+    (hC : E.authMode = (AuthC.on γa).mode) :
     isServerBuiltM (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
-      srvBuiltRC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
-  have hK := srvKVInvsM_C (GF := GF) C s E γr
-  cases C with
-  | off =>
-    have hA := applyBuilt_C (GF := GF) s γ ci b E γr ai₀ c₀ x₀ hC
-    dsimp only [AuthC.isOn, srvKVInvsU] at hK
-    unfold isServerBuiltM isServerBuilt srvBuiltRC
-    simp only [AuthC.isOn, srvReqBuiltM_false, srvAppliedInvM_false, srvCM_false]
-    iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩
-    obtain ⟨h1, h2, h3, h4⟩ := HEr
-    ihave Happ := hA.1 $$ Happ
-    ihave HBr := srvBuiltRestartR_first .off s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
-      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
-    · iframe Hsnap Hloop Happly Happ Hsnapb
-    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
-    isplitr
-    · iapply hK.1 $$ Hkvi
-    ipureintro; exact ⟨h1, h2, h3⟩
-  | on γa =>
-    have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
-    dsimp only [AuthC.isOn] at hK
-    unfold isServerBuiltM isServerBuiltOn srvBuiltRC
-    simp only [AuthC.isOn]
-    iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩
-    obtain ⟨h1, h2, h3, h4⟩ := HEr
-    ihave Happ := hA.1 $$ Happ
-    ihave HBr := srvBuiltRestartR_first (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
-      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
-    · iframe Hsnap Hloop Happly Happ Hsnapb
-    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
-    isplitr
-    · iapply hK.1 $$ Hkvi
-    ipureintro; exact ⟨h1, h2, h3⟩
+      srvBuiltRC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+  have hK := srvKVInvsM_C (GF := GF) (.on γa) s E γr
+  have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
+  dsimp only [AuthC.isOn] at hK
+  unfold isServerBuiltM isServerBuiltOn srvBuiltRC
+  simp only [AuthC.isOn]
+  iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩
+  obtain ⟨h1, h2, h3, h4⟩ := HEr
+  ihave Happ := hA.1 $$ Happ
+  ihave HBr := srvBuiltRestartR_first (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
+    (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
+  · iframe Hsnap Hloop Happly Happ Hsnapb
+  iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+  isplitr
+  · iapply hK.1 $$ Hkvi
+  ipureintro; exact ⟨h1, h2, h3⟩
 
 /-- A first start's built part is the one triple's at the start point `[]`, `at₀ = 0`. -/
 theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
@@ -288,7 +271,7 @@ theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyN
     exact isServerBuiltM_RC .off srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _
       (E.authMode_off_of_authOn hon)
   | true =>
-    exact isServerBuiltM_RC (.on γa) srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _
+    exact isServerBuiltM_RC γa srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _
       (hC rfl)
 
 /-- A first start's lease rows are the one triple's at the empty data (no recovered lease). -/

@@ -66,22 +66,18 @@ theorem appliedTableM_true_nodata (γr : ReadNames) (A : List EntryModel) (m : E
   · rw [h]; simp [kvTable, ht, hd]
 
 /-- **At either mode, an entry that neither grants nor revokes keeps the table** (auth-lease S3a2 §5). -/
-theorem appliedTableM_nonLease {on : Bool} (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem appliedTableM_nonLease (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hg : apply.dispatchKind rq ≠ .leaseGrant)
     (hr : apply.dispatchKind rq ≠ .leaseRevoke) :
     appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
-  cases on
-  · simp only [appliedTableM_false]; exact appliedTable_nonLease γr A m rq ht hd hdec hg hr
-  · exact appliedTableM_true_nonLease γr A m rq ht hd hdec hg hr
+  exact appliedTableM_true_nonLease γr A m rq ht hd hdec hg hr
 
 /-- **At either mode, an entry with no data keeps the table.** -/
-theorem appliedTableM_nodata {on : Bool} (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
+theorem appliedTableM_nodata (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ = W32 0) (hd : m.data = []) :
     appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
-  cases on
-  · simp only [appliedTableM_false]; exact appliedTable_nodata γr A m ht hd
-  · exact appliedTableM_true_nodata γr A m ht hd
+  exact appliedTableM_true_nodata γr A m ht hd
 
 end pure
 

@@ -38,7 +38,7 @@ with auth on, the empty user or one bound to the context's token `tok`), the sto
 def rangeStreamPassed (s : Loc) (E : apply.AEnv GF) (n : Nat) (tok : Option GoString) (o : OpFull) :
     IProp GF :=
   iprop(∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
-    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM ρ.kv.au s E tok info ∗
+    apply.rangeClassFrom E.authMode m info o ∗ infoBoundM E.authOn s E tok info ∗
     auth.authPubLbM E.authMode m)
 
 instance rangeStreamPassed_persistent (s : Loc) (E : apply.AEnv GF) (n : Nat)
