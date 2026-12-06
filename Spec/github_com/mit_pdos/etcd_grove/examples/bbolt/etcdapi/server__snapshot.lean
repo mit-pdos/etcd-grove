@@ -3,7 +3,7 @@
 `s.snapshot(tx)`: `opSnapshot`'s result in the read-only transaction `tx` (at the snapshot `D`) (W3e).
 Under `s.snapMu` (`srvSnap s`: its resource is the claim on `snap`): `Remove` and `OpenFile(O_EXCL)` of
 `d.Dir/snap`, `tx.WriteTo(fileWriter{f})` (`Tx.WriteTo.spec`: the bytes are `boltImage` of `D`), `Close`,
-`bolt.Open` of the file with etcd's options at the caller's holder `.caller true`, `sdb.View` of
+`bolt.Open` of the file with etcd's options at the caller's holder `.caller false` (namespace `snapDbN`, level 2), `sdb.View` of
 `hashRead` (B2 at `nc = false`), `DB.Close`, `Remove`. The result: `{Dump := dumpA D}` (what the model
 answers), or `{Code := codeErr}` if the environment failed a step. The snapshot's database `sdb` is
 read at level 2 (B10): the caller lends `levelTok 2`, given back. The caller also lends a reader's token
