@@ -1,17 +1,19 @@
 /- Lean-first (no Rocq counterpart).
 
 The proof of `cacheHistory` (`Spec/.../dist/client/cacheHistory.lean`): perclient's `History` at `2w` clients
-with the cache's model (`cacheS γkm`), lintest's `libState` the pending-writes invariant's (`pendLibH`), the
-mask `EappH`, the counter clock at `cacheClockN`, the inputs `cacheGen(w)`'s (`cacheInOk`), the per-call
-resource `cacheP` (handed out by `cacheCalls`) and result `cacheQ`. The closure `apply(id, in)`:
+over txnwork's family `txnFam`, lintest's `libState` the pending-writes invariant's (`pendLibH`), the mask
+`EappH`, the counter clock at `cacheClockN`, the inputs `cacheGen(w)`'s (`cacheInOk`), the per-call resource
+`cacheP` (handed out by `cacheCalls`) and result `cacheQ`. The closure `apply(id, in)`, as remote's `Run`'s
+(`decApplySpecId`):
 
-* a writer (`id < w`): its slot used by its Put input (`pendH_attemptW`), its pool ticket turned into a receipt
-  (`rd_skip`), then `remote.Do` at `nodes[id]` with kvremote's codec, whose choice is the pending-writes
+* a writer (`id < w`): its slot used by its model input (`pendH_attemptW`), its pool ticket turned into a
+  receipt (`rd_skip`), then `remote.Do` at `nodes[id]` with kvremote's codec, whose choice is the pending-writes
   invariant's (`pendH_choice`, with lintest's update, its `▷` stripped by a later credit): an answer gives
-  lintest's continuation and the Put's fact (`ioOk_put`), an unknown outcome the continuation at `errOut`
-  (`putFact_err`);
+  lintest's continuation at its decoding (`kvPendDec`'s `dOk_ok`) and the Put's fact (`okFact_put`), an unknown
+  outcome the continuation at the failed decoding (`dOk_err`);
 * a reader: a store reader borrowed from the pool with the thread's level-`1` token (`rd_borrow`, its `▷`
-  stripped by a later credit), `cacheGet` with the level-`0` token, the reader given back (`rd_giveBack`).
+  stripped by a later credit), `cacheGet` with the level-`0` token, the reader given back (`rd_giveBack`); the
+  continuation at the read's decoding (`txnDOk`: the input's `inOwn`, the output's `outOwn`).
 -/
 module
 
@@ -58,7 +60,8 @@ theorem cacheHistory.wp_proof
     (wp_CounterClock : lintest.CounterClock.spec (GF := GF) (hG := hG))
     (wp_cacheGet : cacheGet.spec (GF := GF) (hG := hG))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
-    (wp_Do : ∀ [π : NetProtoGS] [ρ : RemoteGS], Do.spec (GF := GF) (hG := hG) (St := MS) (I := VIn isPut) (O := VOut)) :
+    (wp_Do : ∀ [π : NetProtoGS] [ρ : RemoteGS],
+      Do.spec (GF := GF) (hG := hG) (St := GSt) (I := VIn cacheG) (O := VOut)) :
     cacheHistory.spec (GF := GF) (hG := hG) := by
   intro π ρ c cf γr γd cap nodes ns nops γkm γ γp N hpfx hAs hrb htb h63 h0 h60
   wp_start as ⟨Hlt0, #Hnodes, #Hcf, #Hpool, #Hpend, Hlib, #Hlb, #Hslots, #Hmap, Hns, Htoks⟩
@@ -92,17 +95,22 @@ theorem cacheHistory.wp_proof
     have := Hnl.2; rw [← hnl]; word
   have hcn : sint.nat (W64 2 * nodes.len) = 2 * ns.length := by
     have := hcl; word
-  wp_apply (wp_History _ (cacheS γkm) _ gen clock (cacheInOk (GF := GF) ns.length)
-      (fun id i _ => cacheQ γ γp id i) (pendLibH γkm γ) (cacheP γ γp ns (sint.nat nops)) clockVal (W64 0)
-      EappH ↑cacheClockN (W64 2 * nodes.len) nops true) $$ [Hlib Ht0 Hcalls Hlt0]
-    as %sl %hs ⟨Hsl, Hcap, #Hio, #Hin, HQ, Hlt0, %Hh⟩
+  have hS := kvPendDec (GF := GF) cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop
+  wp_apply (wp_History _ txnFam _ gen clock (cacheInOk (GF := GF) ns.length)
+      (fun id i o => cacheQ γkm γ γp ns.length id i o) (pendLibH γ) (cacheP γ γp ns (sint.nat nops))
+      clockVal (W64 0) EappH ↑cacheClockN (W64 2 * nodes.len) nops true) $$ [Hlib Ht0 Hcalls Hlt0]
+    as %sl %hs ⟨%L, Hsl, Hcap, #Hio, #Hin, HQ, Hlt0, %Hh⟩
   · isplitr
-    · iunfold perclient.applySpecId
+    · iunfold perclient.decApplySpecId
       iintro %id %i
       imodintro
       iintro %Φ' ⟨%Hid, Hin, Htt, HP⟩ HAU
-      iunfold cacheInOk at Hin
-      icases Hin with %Hin
+      icases Hin with ⟨%x0, %m, %Hm, #Hx⟩
+      obtain ⟨rfl, hgen, hsel⟩ := Hm
+      ihave %Hxf : ⌜x0.Kind' = m.kind ∧ x0.Key' = m.key ∧ x0.Val' = m.val⌝ $$ [Hx]
+      · iunfold inOwn at Hx
+        icases Hx with ⟨%h, -⟩
+        ipureintro; exact ⟨h.1, h.2.1, h.2.2.1⟩
       wp_auto_lc 2
       iunfold cacheP at HP
       icases HP with ⟨%j, %Hj, Hst, Htk, Hb⟩
@@ -110,18 +118,15 @@ theorem cacheHistory.wp_proof
       wp_if_destruct
       · -- a writer: a Put through its machine
         have hidw : sint.Z id < (ns.length : Int) := by rw [← hnl]; exact Hif
-        unfold CacheIn at Hin
-        rw [ite_cond_eq_true _ _ (eq_true hidw)] at Hin
-        obtain ⟨x0, rfl, hgen, hput⟩ := Hin
-        obtain ⟨k, v, hkv⟩ := hput
+        rw [ite_cond_eq_true _ _ (eq_true hidw)] at hsel
         have hnat : sint.nat id < ns.length := by omega
         obtain ⟨a, ha⟩ : ∃ a, ns[sint.nat id]? = some a := ⟨_, List.getElem?_eq_getElem hnat⟩
         ihave #Ha := BigSepL.bigSepL_lookup (Φ := fun _ a =>
-          remoteAddr (Gg := hG.goose_globalGS) (kvR (GF := GF) isPut γkm.kv γkm.ch) a) ha $$ Hra
+          remoteAddr (Gg := hG.goose_globalGS) (cacheR (GF := GF) γkm) a) ha $$ Hra
         have hga : ns.getD (sint.nat id) default = a := by
           simp only [List.getD_eq_getElem?_getD, ha]; rfl
         simp only [hnat, ↓reduceIte, hga]
-        imod pendH_attemptW γ _ (sint.nat id) j x0 ⊤ (fun _ _ => CoPset.mem_full) $$ Hslots Hst
+        imod pendH_attemptW γ _ (sint.nat id) j m ⊤ (fun _ _ => CoPset.mem_full) $$ Hslots Hst
           with ⟨Hused, #Hatt⟩
         imod rd_skip γp _ N _ (sint.nat id, j) ⊤ (fun _ _ => CoPset.mem_full) $$ Hpool Htk with Hdone
         rw [ite_cond_eq_true _ _ (eq_true (⟨Hid.1, Hif⟩ : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z nodes.len))]
@@ -129,63 +134,77 @@ theorem cacheHistory.wp_proof
         · iframe Hnodes; ipureintro
           rw [show (sint.Z id).toNat = sint.nat id from rfl]; exact ha
         (try wp_auto)
-        wp_apply (wp_Codec isPut γkm.kv γkm.ch) as %cd #Hcd
+        wp_apply (wp_Codec cacheG (kvSysT γkm.kv (cacheT γkm.ch)) kvEop) as %cd #Hcd
         (try wp_auto)
-        let x : VIn isPut := ⟨x0, hgen, ⟨k, v, hkv⟩⟩
-        let K : GoInterface → IProp GF := fun o => iprop(∀ o',
-          (⌜∀ s, (cacheS (GF := GF) γkm).M.step s (boxIn x0, o') = (cacheS (GF := GF) γkm).M.step s (boxIn x0, o)⌝ ∗
-            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ perclient.applyTok) -∗ Φ' #o')
-        ihave Hch := pendH_choice γkm γ x hkv K $$ Hpend Hatt Hlc1 [HAU]
+        let xv : VIn cacheG := ⟨m, hgen, hsel⟩
+        let K : DH → IProp GF := fun dd => iprop(∀ o',
+          ((txnFam (GF := GF)).dOk (boxIn x0) o' dd ∗
+            cacheQ γkm γ γp ns.length id (boxIn x0) o' ∗ perclient.applyTok) -∗ Φ' #o')
+        ihave Hch := pendH_choice γkm γ xv K $$ Hpend Hatt Hlc1 [HAU]
         · inext
-          iapply linAUH_of_au
+          unfold linAU
           iexact HAU
-        rw [show boxIn x0 = (kvR (GF := GF) isPut γkm.kv γkm.ch).iv x from rfl]
-        wp_apply (wp_Do (kvR (GF := GF) isPut γkm.kv γkm.ch) a x
-            (fun o => iprop(K (boxOut o.1) ∗ putFact γkm x.1 o.1)) (K ((kvR (GF := GF) isPut γkm.kv γkm.ch).unk x)) cd
+        ihave #Hiv : (cacheR (GF := GF) γkm).ivAt (boxIn x0) xv $$ []
+        · simp only [cacheR, kvR]
+          iexists x0
+          iframe Hx
+          ipureintro; rfl
+        wp_apply (wp_Do (cacheR (GF := GF) γkm) a (boxIn x0) xv
+            (fun o => iprop(K (kvDec xv (.ok o)) ∗ putFact γkm xv.1 o.1)) (K (kvDec xv .err)) cd
             (W64 10000000000)) $$ [Hch Hb] as %rv Hv
         · iframe #
           iframe Hb
           isplitr
-          · rw [show (kvR (GF := GF) isPut γkm.kv γkm.ch).B.isWrite ((kvR (GF := GF) isPut γkm.kv γkm.ch).mi x) = true
-              from put_isWrite hkv]
+          · rw [show (cacheR (GF := GF) γkm).B.isWrite ((cacheR (GF := GF) γkm).mi xv) = true
+              from cacheG_write xv]
             simp only [↓reduceIte]; itrivial
           iexact Hch
-        icases Hv with (⟨%o, %Hvo, HK, #Hfact⟩ | ⟨%Hvu, HK⟩)
-        · subst Hvo
-          (try wp_auto)
+        icases Hv with (⟨%o, #Hvo, HK, #Hfact⟩ | ⟨#Hvu, HK⟩)
+        · (try wp_auto)
           iapply HK
           iframe Htt
           isplitr
-          · ipureintro; intro s; rfl
-          isplitr
-          · iapply ioOk_put γkm x o.1 $$ Hfact
+          · iapply (hS.dOk_ok (boxIn x0) rv xv o)
+            isplit
+            · iexact Hiv
+            · iexact Hvo
           iunfold cacheQ
-          iexists j, x0
+          iexists j, x0, m
           iframe Hused Hdone
-          ipureintro; rfl
-        · subst Hvu
-          (try wp_auto)
+          isplitr
+          · ipureintro; exact ⟨rfl, Hxf⟩
+          imodintro
+          iapply okFact_put γkm ns.length id x0 m hsel rv o.1
+          iframe Hx Hfact
+          simp only [cacheR, kvR] at Hvo
+          iexact Hvo
+        · (try wp_auto)
           iapply HK
           iframe Htt
           isplitr
-          · ipureintro; intro s; rfl
-          isplitr
-          · iapply ioOk_put γkm x errOut
-            iapply putFact_err
+          · iapply (hS.dOk_err (boxIn x0) rv xv)
+            isplit
+            · iexact Hiv
+            · iexact Hvu
           iunfold cacheQ
-          iexists j, x0
+          iexists j, x0, m
           iframe Hused Hdone
-          ipureintro; rfl
+          isplitr
+          · ipureintro; exact ⟨rfl, Hxf⟩
+          imodintro
+          ihave #Hpf : putFact (GF := GF) γkm m errM $$ []
+          · unfold putFact
+            rw [if_neg (by simp [errM, zOut])]
+            itrivial
+          iapply okFact_put γkm ns.length id x0 m hsel rv errM
+          iframe Hx Hpf
+          simp only [cacheR, kvR] at Hvu
+          iexact Hvu
       · -- a reader: a get through the cache, with a store reader from the pool
         have hidw : ¬ sint.Z id < (ns.length : Int) := by rw [← hnl]; exact Hif
-        unfold CacheIn at Hin
-        rw [ite_cond_eq_false _ _ (eq_false hidw)] at Hin
-        obtain ⟨x0, k, rfl, hgen, hget⟩ := Hin
-        have hk : k ∈ wks := by
-          obtain ⟨i', hi', hk'⟩ := hgen.1
-          rw [hget] at hi'
-          cases hi'
-          exact hk'
+        rw [ite_cond_eq_false _ _ (eq_false hidw)] at hsel
+        obtain ⟨k, rfl⟩ := hsel
+        have hk : k ∈ wksL := cacheRange_key hgen
         iclear Hb
         iunfold perclient.applyTok at Htt
         icases Htt with ⟨Hl0, Hl1⟩
@@ -194,18 +213,18 @@ theorem cacheHistory.wp_proof
         imod (lc_fupd_elim_later (E := ⊤) (P := cacheReader (EM := client.etcdModelOfKV γkm) cf))
           $$ Hlc1 HR with HR
         (try wp_auto)
-        let x : VIn kvAll := ⟨x0, hgen, trivial⟩
-        let K : GoInterface → IProp GF := fun o => iprop(∀ o',
-          (⌜∀ s, (cacheS (GF := GF) γkm).M.step s (boxIn x0, o') = (cacheS (GF := GF) γkm).M.step s (boxIn x0, o)⌝ ∗
-            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ perclient.applyTok) -∗ Φ' #o')
-        rw [decIn_get hget]
+        let K : DH → IProp GF := fun dd => iprop(∀ o',
+          ((txnFam (GF := GF)).dOk (boxIn x0) o' dd ∗
+            cacheQ γkm γ γp ns.length id (boxIn x0) o' ∗ perclient.applyTok) -∗ Φ' #o')
+        have hkey : x0.Key' = k := Hxf.2.1
+        rw [hkey]
         iapply wp_fupd
-        wp_apply (wp_cacheGet c cf γr γd cap γkm γ _ (sint.nat id) j x k K hget (hpfx k hk) hAs)
-          $$ [Hl0 HR Hst HAU] as %y ⟨Hl0, HR, HK, #Hio, Hused⟩
+        wp_apply (wp_cacheGet c cf γr γd cap γkm γ _ (sint.nat id) j k K hk (hpfx k hk) hAs)
+          $$ [Hl0 HR Hst HAU] as %y ⟨Hl0, HR, ⟨%ym, HK, #Hy⟩, Hused⟩
         · iframe #
           iframe Hl0 HR Hst
           inext
-          iapply linAUH_of_au
+          unfold linAU
           iexact HAU
         imod rd_giveBack γp _ N _ (sint.nat id, j) ⊤ (fun _ _ => CoPset.mem_full) $$ Hpool Hloan HR
           with ⟨Hl1, Hdone⟩
@@ -213,15 +232,19 @@ theorem cacheHistory.wp_proof
         imodintro
         iapply HK
         isplitr
-        · ipureintro; intro s; rfl
-        isplitr
-        · unfold cacheS
-          iexact Hio
+        · simp only [txnFam, txnDOk]
+          iexists x0, y, ym
+          iframe Hx Hy
+          ipureintro
+          exact ⟨rfl, rfl, rfl, hgen.1.2.2.2.2.2.1⟩
         isplitl [Hused Hdone]
         · iunfold cacheQ
-          iexists j, x0
+          iexists j, x0, cacheRangeM k
           iframe Hused Hdone
-          ipureintro; rfl
+          isplitr
+          · ipureintro; exact ⟨rfl, Hxf⟩
+          imodintro
+          iapply okFact_reader γkm ns.length id _ _ hidw
         iunfold perclient.applyTok
         iframe Hl0 Hl1
     isplitl []
@@ -229,9 +252,7 @@ theorem cacheHistory.wp_proof
     isplitl []
     · iexact Hclock
     isplitl [Hlib]
-    · have hlib : pendLibH (GF := GF) γkm γ MH.init ⊢ pendLibH γkm γ (cacheS (GF := GF) γkm).M.init := .rfl
-      iapply hlib
-      iexact Hlib
+    · iexact Hlib
     isplitl [Ht0]
     · iexact Ht0
     rw [hcn]
@@ -249,6 +270,7 @@ theorem cacheHistory.wp_proof
   · simp only [perclient.addBudgetBack, ↓reduceIte]
     iexact Hlt0
   iapply HΦ
+  iexists L
   iframe Hsl Hcap Hio HQ Hlt0
   ipureintro
   obtain ⟨hh, hlin, hlen, hcid⟩ := Hh

@@ -22522,3 +22522,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   ∃ k, m = cacheRangeM k)⌝ ∗ inOwn x m` (was `⌜CacheIn w id i⌝`, `CacheIn` as above).
 - **Decision.** coordinator-E's option (i) for the Go; the restatement is the cache workload's input predicate of
   `CacheStore` (kvscw-cache2). Proved (`cacheGen.wp_proof` over `Keys`, `Vals`, `cacheKey`, `RandomUint64`).
+
+## 2026-12-06: dist client `cacheHistory` over txnwork's family and the cache's new store (kvscw-cache4, #84)
+
+- **Spec.** `cacheHistory.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory.lean`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text); its only user is `RunCache`'s proof. No SpecPlan
+  counterpart.
+- **Defect.** Stated over the old model: the cache's own model `cacheS γkm` (its `ioOk` carrying each Put's fact),
+  `MH`, `pendLibH γkm γ MH.init`, `mapCtx (I := VIn isPut)`, the writers' addresses at `kvR isPut γkm.kv γkm.ch`,
+  the old pure `CacheIn` and `wks`; none exists in the extended model (txnwork's family `txnFam`, remote's
+  decoding `Pend`, `PendH` over `cacheR γkm`, `CacheStore`'s `cacheInOk` over `InM`).
+- **Evidence.** perclient's `History.spec` now returns `∃ L, opsIoOk (txnFam.S L) hs ∗ … Linearizable (txnFam.S L).M`
+  with a client-indexed `Q id i o` that sees the output; `PendH.pendH_choice` gives a writer's Put fact
+  (`putFact`) at `Do`'s return, not in the model's `ioOk`.
+- **Change (before → after).** Premise `∀ k ∈ wks, cf.pfx <+: k` → `∀ k ∈ wksL, …`. Pre: `pendLibH γkm γ MH.init`
+  → `pendLibH γ tSeq.init`; `mapCtx (I := VIn isPut)` → `(I := VIn cacheG)`; `remoteAddr (kvR isPut γkm.kv γkm.ch) a`
+  → `remoteAddr (cacheR γkm) a`. Post: `opsIoOk (cacheS γkm) hs` → `∃ L, … opsIoOk (linkvtxnS L) hs`, `Linearizable MH
+  (histOf hs)` → `Linearizable (linkvtxnS L).M (histOf hs)`; `[∗list] cacheQ γ γp o.ClientId' o.Input'` →
+  `[∗list] cacheQ γkm γ γp ns.length o.ClientId' o.Input' o.Output'`, where `cacheQ γkm γ γp w id i o := ∃ j x m,
+  ⌜i = boxIn x ∧ x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val⌝ ∗ slotUsed γ id j m ∗ rdDone γp (id, j) ∗
+  □ cacheOkFact γkm w id i o` and `cacheOkFact γkm w id i o := ∀ x y, ⌜id < w ∧ i = boxIn x ∧ o = boxOut y ∧
+  y.Err' = false⌝ -∗ okFactKM γkm {Rev' := y.Rev', Key' := x.Key', Val' := x.Val'}` (the Put facts move from the
+  model's `ioOk` to `Q`); `CacheIn w id i` is now `cacheInOk`'s pure part (`∃ x m, i = boxIn x ∧ GenIn m ∧ (if id <
+  w then cacheG m else ∃ k, m = cacheRangeM k) ∧ x.Kind' = m.kind ∧ x.Key' = m.key ∧ x.Val' = m.val`).
+- **Decision.** kvscw lead's brief for kvscw-cache4 (step 2: cacheHistory at perclient's `decApplySpecId` over
+  `txnFam`); `checkCacheLin` already takes `∀ L`.
