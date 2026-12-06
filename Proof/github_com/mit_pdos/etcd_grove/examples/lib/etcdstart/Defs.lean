@@ -279,7 +279,7 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
     (m : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
-      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
+      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
       ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
@@ -288,7 +288,10 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
       -- (2026-11-02, the lease-grant plan's D2) `NewServer`'s premise on a cluster that grants
       -- leases (the open cases, `srvGrantOpen`): `alloc1`'s names grant none; (2026-11-04, the
       -- lease-expiry plan's Part C) as the lease subsystem's sealed premise, (X2) at the mode `m`
-      lease.runCfg (GF := GF) ρ.rd.kv.lm m⌝ ∗
+      lease.runCfg (GF := GF) ρ.rd.kv.lm m ∧
+      -- (no-mode N3 m5a) the deployment's auth setting off (the server runs at auth on, `NewServer.specG`;
+      -- its store stays disabled, the KV invariant's `au = false → noAuthEnable`)
+      ρ.rd.kv.au = false⌝ ∗
     -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`cluster_alloc`'s)
     ⌜¬ clusterNoSnap γ.cl⌝ ∗
     -- (2026-10-27, the server port) the node API's boot token of the member and the server's raft
