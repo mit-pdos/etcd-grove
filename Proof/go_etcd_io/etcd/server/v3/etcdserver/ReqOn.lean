@@ -562,22 +562,56 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
     Persistent (infoBoundM (GF := GF) on s E tok info) := by
   cases on <;> unfold infoBoundM <;> infer_instance
 
+/-- **A put refused at the state `σ`** (kvscw, #84; T2's `putRefusedAt`): a flagged put
+(`IgnoreValue`/`IgnoreLease`) of a key missing at `σ` (etcd's `checkAndGetPrevKV`: `ErrKeyNotFound`,
+at the apply; `kvOpStep` leaves `σ`). -/
+def putRefusedAt (o : OpFull) (σ : KVState) : Prop :=
+  txn.needsPrev o = true ∧ (mvcc.findKey o.key σ.kvs).isNone
+
+/-- **A transaction refused at the state `σ`** (kvscw, #84; T3's `txnRefusedAt`): a writing
+transaction whose taken branch has a flagged put of a key missing at `σ` (`checkTxn`:
+`ErrKeyNotFound`). -/
+def txnRefusedAt (t : TxnModel) (σ : KVState) : Prop :=
+  txn.txnReadonly t = false ∧ ¬ txn.PathsIgnOk σ.kvs (t.branch (txn.txnOk σ.kvs t))
+
+/-- **What a transaction's apply error says of its update** (kvscw P3, #84, 2026-12-05): of a
+plain transaction, if the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at
+a state where the transaction is refused (`txnRefusedAt`), with its result `Q` there. -/
+def txnRefusedRes (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
+  iprop(⌜txn.txnPlain t⌝ →
+    txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound err -∗
+      ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt t σ⌝)
+
+/-- `txnRefusedRes` of an error other than `ErrKeyNotFound`'s holds vacuously. -/
+theorem txnRefusedRes_ne (t : TxnModel) (Q : KVState → IProp GF) (err kn : GoInterface)
+    (hne : err ≠ kn) :
+    (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) ⊢
+      txnRefusedRes t Q err := by
+  iintro #Hkn
+  iunfold txnRefusedRes
+  iintro %_ #He
+  iunfold txn.errVarIs at He
+  icases He with ⟨%e, #He, %Hee⟩
+  icombine Hkn He gives %h
+  exact absurd (Hee.trans h.symm) hne
+
 /-- **A writing transaction's error, in the auth mode `on`**: the wire transaction `tw` either
 applied with an error (`appliedErr`, at the header the server stamped, bound to the context with
 auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`; kvscw P2: with which error,
-`propErrIs`). It replaces `txnErrOkOn`. It
+`propErrIs`); applied, what `ErrKeyNotFound`'s error says of the update (`txnRefusedRes`, kvscw P3).
+It replaces `txnErrOkOn`. It
 implies `txnErrOk` at every mode (`txnErrOkM_elim`). -/
 def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (F : mvcc.Log) (t : TxnModel) (err : GoInterface) : IProp GF :=
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
-        hdrBoundM on s E tok hm) ∨
+        hdrBoundM on s E tok hm ∗ txnRefusedRes t Q err) ∨
     (propErrIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
-    (F : mvcc.Log) (t : TxnModel) (err : GoInterface) :
-    txnErrOkM (GF := GF) on s E ρ tok F t err ⊢ txnErrOk E ρ F t err := by
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
+    txnErrOkM (GF := GF) on s E ρ tok F t Q err ⊢ txnErrOk E ρ F t err := by
   unfold txnErrOkM txnErrOk
   iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨-, Hd⟩)⟩
   · iexists tw; isplitr
@@ -586,6 +620,25 @@ theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   · iexists tw; isplitr
     · ipureintro; exact Ht
     iright; iexact Hd
+
+/-- `txnErrOkM_elim` with which error (kvscw P3, #84): applied, what `ErrKeyNotFound`'s says of the
+update (`txnRefusedRes`); deposited, the proposal's (`propErrIs`). -/
+theorem txnErrOkM_res (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
+    (F : mvcc.Log) (t : TxnModel) (Q : KVState → IProp GF) (err : GoInterface) :
+    txnErrOkM (GF := GF) on s E ρ tok F t Q err ⊢
+      txnErrOk E ρ F t err ∗ (txnRefusedRes t Q err ∨ propErrIs err) := by
+  unfold txnErrOkM txnErrOk
+  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -, HrR⟩ | ⟨#HpE, Hd⟩)⟩
+  · isplitl [Ha]
+    · iexists tw; isplitr
+      · ipureintro; exact Ht
+      ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
+    ileft; iexact HrR
+  · isplitl [Hd]
+    · iexists tw; isplitr
+      · ipureintro; exact Ht
+      iright; iexact Hd
+    iright; iexact HpE
 
 /-- A header with the empty user is bound (`hdrBoundM`). -/
 theorem hdrBoundM_empty (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
@@ -1306,18 +1359,6 @@ theorem chainStep_rejected_backend : ∀ (c : apply.Chain) {rq : apply.IRRModel}
     simp only [apply.chainStep] at h
     exact chainStep_rejected_backend c h
 
-/-- **A put refused at the state `σ`** (kvscw, #84; T2's `putRefusedAt`): a flagged put
-(`IgnoreValue`/`IgnoreLease`) of a key missing at `σ` (etcd's `checkAndGetPrevKV`: `ErrKeyNotFound`,
-at the apply; `kvOpStep` leaves `σ`). -/
-def putRefusedAt (o : OpFull) (σ : KVState) : Prop :=
-  txn.needsPrev o = true ∧ (mvcc.findKey o.key σ.kvs).isNone
-
-/-- **A transaction refused at the state `σ`** (kvscw, #84; T3's `txnRefusedAt`): a writing
-transaction whose taken branch has a flagged put of a key missing at `σ` (`checkTxn`:
-`ErrKeyNotFound`). -/
-def txnRefusedAt (t : TxnModel) (σ : KVState) : Prop :=
-  txn.txnReadonly t = false ∧ ¬ txn.PathsIgnOk σ.kvs (t.branch (txn.txnOk σ.kvs t))
-
 /-- **What a put's apply error says of its update** (kvscw P3, #84, 2026-12-05): at lease `0`, if
 the error is `etcdserver/errors.ErrKeyNotFound`'s, the client's update fired at a state where the put
 is refused (`putRefusedAt`), with its result `Q` there. -/
@@ -1751,6 +1792,197 @@ theorem txnQhOn_res (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVSt
         kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
     (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) h
+
+/-- `putQhOn_disp` for a transaction. -/
+theorem txnQhOn_disp (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
+    (hm : apply.HeaderModel) (L : List EntryModel) (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
+    (hne : o ≠ .rejected .auth)
+    (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb (.dispatched o skip)) :
+    txnQhOn (GF := GF) γk tw γc Q hm L ⊢ kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
+  have hga := grantedAt_of_dispatched γk _ L lb o skip
+    (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) hne h
+  obtain ⟨st, lt, hst, -⟩ := h
+  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
+  unfold txnQhOn grantedRes
+  rw [hlb]
+  iintro (⟨-, H⟩ | %Hn)
+  · iexact H
+  · exact absurd hga Hn
+
+open Iris.ProofMode in
+/-- **A transaction applied with `ErrKeyNotFound`'s error** (kvscw P3, #84; `putKn_of_appliedErrM`'s):
+the backend rejected it (the corrupt and capped appliers' errors, the auth package's and the quota's
+`ErrNoSpace` are other errors: their message cells), so, plain, its taken branch has a flagged put of a key
+missing at the log the entry met (`backendStep`), whose model at the committed prefix `L` the proposer learnt
+(`modelOutM`), with the proposal's result `Q' L`. -/
+theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw : txn.TxnModelW)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (kn : GoInterface) (hk : err = kn) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q' -∗
+      ∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+        ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+            (.dispatched (.rejected .backend) skip) ∧
+          (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+            (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝ := by
+  iintro #Pa #Pe #Hkn H
+  subst hk
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave %Hkn0 : ⌜err ≠ GoInterface.nil⌝ $$ []
+  · iunfold EtcdGrove.errVarCell at CK
+    icases CK with ⟨%xk, #HK, -⟩
+    icombine Hkn HK gives %h
+    ipureintro; rw [h]; nofun
+  have Hk : apply.dispatchKind (apply.withHeader (irrTxn tw) hm) = .txn := by
+    rw [dispatchKind_withHeader, irrTxn_kind]
+  iunfold appliedErrM at H
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
+  iunfold resultIsM at Hr
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  obtain ⟨Hstep, -, -, Hmo⟩ := Hs
+  rcases out with _ | _ | ⟨o, skip⟩
+  · simp only [apply.applyResultIs]
+    icases Hres with %h
+    exact absurd h Hnn
+  · exfalso
+    have h1 := Hstep.1
+    simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
+  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  icases Hres with ⟨-, %v', #Hv', Hans, -⟩
+  icombine Hv Hv' gives %hvv
+  subst hvv
+  iunfold apply.dispatchAnswer at Hans
+  rw [Hk]
+  icases Hans with ⟨%t', %r, %Hop, Hpo⟩
+  obtain ⟨Hop', -⟩ := Hop
+  simp [apply.withHeader] at Hop'
+  subst Hop'
+  rw [He]
+  rcases o with k | ⟨l, ns⟩
+  · simp only [apply.txnAnswerIs, apply.txnOutcomeIs]
+    icases Hpo with ⟨-, Hrj⟩
+    cases k with
+    | corrupt =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: corrupt cluster"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | noSpace =>
+      simp only [apply.rejErrIs]
+      iunfold txn.errVarIs at Hrj
+      icases Hrj with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+    | auth =>
+      simp only [apply.rejErrIs]
+      icases Hrj with ⟨%Hn, #Ha⟩
+      iunfold authApplyErrIs at Ha
+      icases Ha with ⟨-, #Ha⟩
+      ihave %h := authErrVarIs_ne_keyNotFound _ _ Hn $$ Pa Pe Hkn Ha
+      exact absurd rfl h
+    | backend =>
+      have hd := Hstep.2.1
+      unfold apply.dispatchStep at hd
+      rw [Hk] at hd
+      simp only [apply.preV3Kind, apply.storeKind] at hd
+      simp at hd
+      have hb := chainStep_rejected_backend _ hd
+      unfold apply.backendStep at hb
+      rw [Hk] at hb
+      obtain ⟨t'', hop, hb⟩ := hb
+      simp [apply.withHeader] at hop
+      subst hop
+      iexists L, y.log, skip
+      iframe HQ
+      ipureintro
+      refine ⟨Hmo, ?_⟩
+      rcases hb with ⟨-, h⟩ | ⟨h, -⟩
+      · exact h
+      · cases h
+  · simp only [apply.txnAnswerIs, apply.txnOutcomeIs, apply.noSpaceErrIs]
+    icases Hpo with ⟨⟨-, Hns⟩, -⟩
+    cases ns
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hns with %h
+      exact absurd h Hkn0
+    · simp only [↓reduceIte]
+      iunfold txn.errVarIs at Hns
+      icases Hns with ⟨%e, #Hc, %Hee⟩
+      ihave %h := errorsVar_ne_keyNotFound _ go!"etcdserver: no space"
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) (by decide) _ _
+        $$ Pe Hc Hkn
+      exact absurd Hee.symm h
+
+open Iris.ProofMode in
+/-- **A transaction's apply error with what it says of the update** (kvscw P3, #84; `putRefusedRes_intro`'s): from `appliedErrM`
+at the proposal's result `Q'`, whose value at a committed prefix where the backend rejected the put
+is the client's result `Q` at the token `γc` (`hQ`), with the token and a later credit:
+`appliedErr`, and `putRefusedRes` (`ErrKeyNotFound`'s error at lease `0`: the backend's rejection,
+`putKn_of_appliedErrM`, so `Q` at a state where the put is refused). -/
+theorem txnRefusedRes_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw : txn.TxnModelW) (hro : txn.txnReadonly tw.toModel = false)
+    (hm : apply.HeaderModel) (F : mvcc.Log) (err : GoInterface) (Q' : List EntryModel → IProp GF)
+    (γc : GName) (Q : KVState → IProp GF)
+    (hQ : ∀ L lb skip, modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+        (.dispatched (.rejected .backend) skip) → ∃ lt, (Q' L ⊢ kvRes γc Q (kvStateOf lb lt))) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q' -∗ kvResTok γc -∗ £ 1 ={⊤}=∗
+      appliedErr E (apply.withHeader (irrTxn tw) hm) F err ∗ txnRefusedRes tw.toModel Q err := by
+  iintro #Pa #Pe H Htok Hlc
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  iunfold EtcdGrove.errVarCell at CK
+  icases CK with ⟨%xk, #HK, -⟩
+  by_cases hk : err = interface.mkOk
+      (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk
+  · by_cases hl : txn.txnPlain tw.toModel
+    · ihave Hp := persistent_entails_left
+        (P := iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+          isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ∗
+          (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□
+            interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xk :
+            IProp GF) ∗
+          appliedErrM on E ρ (apply.withHeader (irrTxn tw) hm) F err Q'))
+        (Q := iprop(∃ (L : List EntryModel) (lb : mvcc.Log) (skip : Bool), □ Q' L ∗
+          ⌜modelOutM on ρ.kv (apply.withHeader (irrTxn tw) hm) L lb
+              (.dispatched (.rejected .backend) skip) ∧
+            (txn.txnPlain tw.toModel → ¬ txn.PathsIgnOk (mvcc.stateAfter lb)
+              (tw.toModel.branch (txn.txnOk (mvcc.stateAfter lb) tw.toModel)))⌝))
+        (by
+          iintro ⟨#Pa, #Pe, #Hkn, H⟩
+          iapply txnKn_of_appliedErrM on E ρ tw hm F err Q' _ hk $$ Pa Pe Hkn H) $$ [H]
+      · iframe Pa Pe HK H
+      icases Hp with ⟨⟨-, -, -, H⟩, ⟨%L, %lb, %skip, #HQ, %Hφ⟩⟩
+      obtain ⟨hmo, hnp⟩ := Hφ
+      obtain ⟨lt, hlt⟩ := hQ L lb skip hmo
+      ihave #HR := hlt $$ HQ
+      imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HR Htok Hlc with HQ'
+      ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold txnRefusedRes
+      iintro %_ -
+      iexists _
+      iframe HQ'
+      ipureintro
+      refine ⟨hro, ?_⟩
+      rw [kvStateOf_kvs]; exact hnp hl
+    · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+      imodintro
+      iframe H
+      iunfold txnRefusedRes
+      iintro %h
+      exact absurd h hl
+  · ihave H := appliedErr_of_M _ _ _ _ _ _ $$ H
+    imodintro
+    iframe H
+    iapply txnRefusedRes_ne tw.toModel Q err _ hk $$ HK
 
 end put
 

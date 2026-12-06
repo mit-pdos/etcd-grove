@@ -1080,7 +1080,7 @@ theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
-    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, %e, Hc0, Hep⟩)
+    icases Hpost with (⟨%Herr, %h, %rv, %rv', #Hh, Hf, -, Hc0, Hap, #Hg⟩ | ⟨%Herr, %e, Hc0, Hep, -⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold v3rpc.putAppliedOk at Hap
       icases Hap with ⟨Hlt, Hap⟩

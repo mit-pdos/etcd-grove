@@ -412,7 +412,8 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗
+              (putRefusedRes o (opDepQ d) e ∨ propErrIs e))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr c F d na tok $$ []
@@ -462,7 +463,8 @@ theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ 
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗
+              (putRefusedRes o (opDepQ d) e ∨ propErrIs e))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   iapply (put_end_to_endML p s E ρ γr c cid mid n ctx tok r o F d na) $$ [Hc Hc0 Hdep] HΦ
@@ -616,7 +618,8 @@ theorem txn_end_to_endML [HasExt reflectExt]
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
             ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-              if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e)) ∗
+              if txn.txnReadonly t then idCred ρ.ids 1 else
+                iprop(txnErrOk E ρ F t e ∗ (txnRefusedRes t (opDepQ d) e ∨ propErrIs e)))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, %Hin, Hdep, %Hpre, #HtokC⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr c F d na tok $$ []
@@ -677,7 +680,8 @@ theorem txn_end_to_endM [HasExt reflectExt]
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
             ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-              if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e)) ∗
+              if txn.txnReadonly t then idCred ρ.ids 1 else
+                iprop(txnErrOk E ρ F t e ∗ (txnRefusedRes t (opDepQ d) e ∨ propErrIs e)))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, %Hin, Hdep, %Hpre, #HtokC⟩ HΦ
   iapply (txn_end_to_endML p s E ρ γr c cid mid n ctx tok r cs ts es F d na) $$ [Hc Hc0 Hdep] HΦ

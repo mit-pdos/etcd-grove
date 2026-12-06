@@ -116,7 +116,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
               hdrBoundM E.authOn s E tok hm ∗
               pubAfterM E.authOn E ρ (apply.withHeader (irrTxn tw) hm) L)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-            txnErrOkM E.authOn s E ρ tok F t err)) }}
+            txnErrOkM E.authOn s E ρ tok F t Q err)) }}
 
 end spec
 

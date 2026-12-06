@@ -439,12 +439,13 @@ def srvKVAnsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
         else iprop(txnAppliedAns E ρ.rd F t (opDepQ d) resp r ∗
           (⌜on = true⌝ → ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantOn (srvTLSId s) E ρ tok (irrTxn tw)))))
   err q e := iprop(srvRdCall s E γr c ∗ match q with
-    | .put o => putErrOk s E ρ F o e
+    | .put o => iprop(putErrOk s E ρ F o e ∗ (putRefusedRes o (opDepQ d) e ∨ propErrIs e))
     | .deleteRange o => deleteErrOk s E ρ F o e
     | .range o => iprop(idCred ρ.ids 1 ∗ srvLeadTimeReader s ∗
         rangeErrOut on E γr c F o (rangeDepQM on γr.kv d) e)
     | .txn cs ts es => iprop(srvLeadTimeReader s ∗ ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-        if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e))
+        if txn.txnReadonly t then idCred ρ.ids 1
+        else iprop(txnErrOk E ρ F t e ∗ (txnRefusedRes t (opDepQ d) e ∨ propErrIs e))))
   errP q m := match q with
     | .range _ => rangeErrMsgOk m
     | _ => True
@@ -637,9 +638,13 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     iunfold putErrOk
     iframe Hrd
     iunfold putErr
-    icases Hfail with (⟨%hm, Herr, -⟩ | ⟨-, Hdep⟩)
-    · ileft; iexists hm; iexact Herr
-    · iright; iexact Hdep
+    icases Hfail with (⟨%hm, Herr, -, HrR⟩ | ⟨#HpE, Hdep⟩)
+    · isplitl [Herr]
+      · ileft; iexists hm; iexact Herr
+      ileft; iexact HrR
+    · isplitl [Hdep]
+      · iright; iexact Hdep
+      iright; iexact HpE
 
 /-- **`raftKV`'s `DeleteRange` conjunct in the server's auth mode, from
 `EtcdServer.DeleteRange.spec`**. -/
@@ -1730,7 +1735,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       isplitr
       · ipureintro; exact hm
       simp only [hro, Bool.false_eq_true, ↓reduceIte]
-      iapply txnErrOkM_elim $$ Hfail
+      iapply txnErrOkM_res $$ Hfail
   · -- a read-only transaction: read locally
     ihave #Hdep' := kvDep_of_depM E.authOn s E ρ γr tok d $$ Hdep
     simp only [hro, ↓reduceIte] at hT
@@ -2043,7 +2048,19 @@ theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γ
         · icases H with ⟨H, -⟩; iexact H
         · icases H with ⟨Hc, Ha, -⟩; iframe)
     (fun q e => by
-      cases q <;> simp only [srvKVAns, srvKVAnsM] <;>
+      cases q with
+      | put o => simp only [srvKVAns, srvKVAnsM]; iintro ⟨Hrc, Hp, -⟩; iframe
+      | txn cs ts es =>
+        simp only [srvKVAns, srvKVAnsM]
+        iintro ⟨Hrc, Hl, %t, %ht, H⟩
+        iframe Hrc Hl
+        iexists t
+        isplitr
+        · ipureintro; exact ht
+        cases hr : txn.txnReadonly t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+        · icases H with ⟨H, -⟩; iexact H
+        · iexact H
+      | _ => simp only [srvKVAns, srvKVAnsM] <;>
         first | exact .rfl | (iintro ⟨Hrc, Hc, Hl, -⟩; iframe))
     (fun _ _ _ => trivial)
 
@@ -2085,7 +2102,19 @@ theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         · icases H with ⟨Ha, Hg⟩; iframe Ha; iapply Hg; ipureintro; first | rfl | trivial
         · icases H with ⟨Hc, Ha, Hg⟩; iframe Hc Ha; iapply Hg; ipureintro; first | rfl | trivial)
     (fun q e => by
-      cases q <;> simp only [srvKVAnsOn, srvKVAnsM] <;>
+      cases q with
+      | put o => simp only [srvKVAnsOn, srvKVAnsM]; iintro ⟨Hrc, Hp, -⟩; iframe
+      | txn cs ts es =>
+        simp only [srvKVAnsOn, srvKVAnsM]
+        iintro ⟨Hrc, Hl, %t, %ht, H⟩
+        iframe Hrc Hl
+        iexists t
+        isplitr
+        · ipureintro; exact ht
+        cases hr : txn.txnReadonly t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+        · icases H with ⟨H, -⟩; iexact H
+        · iexact H
+      | _ => simp only [srvKVAnsOn, srvKVAnsM] <;>
         first | exact .rfl | (iintro ⟨Hrc, Hc, Hl, -⟩; iframe))
     (fun _ _ _ => trivial)
 

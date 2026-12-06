@@ -734,6 +734,10 @@ theorem EtcdServer.Txn.wp_proof
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
+  ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+  · iPkgInit
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -1056,28 +1060,45 @@ theorem EtcdServer.Txn.wp_proof
       · obtain ⟨rfl, Hne⟩ := Hre
         (try wp_auto)
         rcases err with ei | _
-        · (try wp_auto)
-          wp_apply HEnd
-          (try wp_auto)
-          iapply HΦ
-          iframe Hlt
-          isplitl [Hsr Hlr Hrr Hard]
-          · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          iright
-          isplitr
-          · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
-          iframe HaE
-          iunfold txnErrOkM
-          iexists tw
-          isplitr; · ipureintro; rfl
+        · wp_auto_lc 1
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨#HpE, Hdep⟩)
-          · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
-            ileft; iexists hm, rq'; iframe Herr
+          · subst Hwire
+            imod txnRefusedRes_intro false E ρ tw hro hm F _ _ γc Q
+                (fun L lb skip hmo => ⟨[], by simp only [modelOutM] at hmo; subst hmo; exact .rfl⟩)
+                $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
+            wp_apply HEnd
+            (try wp_auto)
+            iapply HΦ
+            iframe Hlt
+            isplitl [Hsr Hlr Hrr Hard]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iright
             isplitr
-            · ipureintro; exact Hwire
+            · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
+            iframe HaE
+            iunfold txnErrOkM
+            iexists tw
+            isplitr; · ipureintro; rfl
+            ileft; iexists hm, _; iframe Herr HrR
+            isplitr
+            · ipureintro; rfl
             iunfold hdrBoundM; itrivial
-          · iright; iframe HpE Hdep
+          · wp_apply HEnd
+            (try wp_auto)
+            iapply HΦ
+            iframe Hlt
+            isplitl [Hsr Hlr Hrr Hard]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iright
+            isplitr
+            · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
+            iframe HaE
+            iunfold txnErrOkM
+            iexists tw
+            isplitr; · ipureintro; rfl
+            iright; iframe HpE Hdep
         · exact absurd rfl Hne
     · -- auth on
       have hRR := hRR s E ρ
@@ -1269,28 +1290,44 @@ theorem EtcdServer.Txn.wp_proof
       · obtain ⟨rfl, Hne⟩ := Hre
         (try wp_auto)
         rcases err with ei | _
-        · (try wp_auto)
-          wp_apply HEnd
-          (try wp_auto)
-          iapply HΦ
-          iframe Hlt
-          isplitl [Hsr Hlr Hrr Hard]
-          · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          iright
-          isplitr
-          · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
-          iframe HaE
-          iunfold txnErrOkM
-          iexists tw
-          isplitr; · ipureintro; rfl
+        · wp_auto_lc 1
           icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
-          · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
-            ileft; iexists hm, rq'; iframe Herr
+          · subst Hwire
+            imod txnRefusedRes_intro true E ρ tw hro hm F _ _ γc Q
+                (fun L lb skip hmo => ⟨_, txnQhOn_disp ρ.kv tw γc Q hm L lb (.rejected .backend) skip
+                  (fun h => by cases h) hmo⟩)
+                $$ PkgAuth PkgErrors Herr Htok Hlc1 with ⟨Herr, HrR⟩
+            wp_apply HEnd
+            (try wp_auto)
+            iapply HΦ
+            iframe Hlt
+            isplitl [Hsr Hlr Hrr Hard]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iright
             isplitr
-            · ipureintro; exact Hwire
-            iexact Hhb
-          · iright; iframe HpE Hdep
+            · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
+            iframe HaE
+            iunfold txnErrOkM
+            iexists tw
+            isplitr; · ipureintro; rfl
+            ileft; iexists hm, _; iframe Herr HrR Hhb
+            ipureintro; rfl
+          · wp_apply HEnd
+            (try wp_auto)
+            iapply HΦ
+            iframe Hlt
+            isplitl [Hsr Hlr Hrr Hard]
+            · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iright
+            isplitr
+            · ipureintro; exact ⟨by first | rfl | trivial, Hne⟩
+            iframe HaE
+            iunfold txnErrOkM
+            iexists tw
+            isplitr; · ipureintro; rfl
+            iright; iframe HpE Hdep
         · exact absurd rfl Hne
   · -- read-only: as `Range`, through `doSerialize`; the modes differ from the auth check on
     have Hg := Hgets hro
