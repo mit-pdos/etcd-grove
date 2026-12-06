@@ -157,7 +157,7 @@ theorem permVerdictL_isOn (M : auth.AuthMode) (hs : List auth.AuthState) (ai : a
     (k e : GoString) (op : auth.PermType) (err : GoInterface)
     (h : auth.permVerdictL M hs ai k e op err) : M.isOn = false → err = GoInterface.nil := by
   cases M with
-  | off => intro _; exact h
+  | offN _ => intro _; exact h
   | on γa => intro h'; cases h'
   | any => intro h'; cases h'
 

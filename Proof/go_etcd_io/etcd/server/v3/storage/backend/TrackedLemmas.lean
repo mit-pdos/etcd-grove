@@ -965,6 +965,63 @@ theorem rbSide_rbOwn (γ : BNames) (P : BParams) (r : GMap GoString BktData)
   iexists F
   iexact Hl
 
+/-- (W-real, 2026-12-05) **The tracked buckets' authority agrees with elements of every tracked bucket.** -/
+theorem rbEls_auth (γ : BNames) (S : GoString → Prop) (hS : ∀ n, S n) (q : Qp)
+    (v : GoString → Option BktData × Bool) (M : GMap GoString (Option BktData × Bool)) :
+    iprop(ghostMapAuth (GF := GF) γ.rbk 1 M ∗ rbEls γ S q v) ⊢
+      iprop(ghostMapAuth γ.rbk 1 M ∗ rbEls γ S q v ∗
+        ⌜∀ n, γ.rbD.lookup n ≠ none → M.lookup n = some (v n)⌝) := by
+  by_cases hall : ∀ n, γ.rbD.lookup n ≠ none → M.lookup n = some (v n)
+  · iintro ⟨H1, H2⟩
+    isplitl [H1]; iexact H1
+    isplitl [H2]; iexact H2
+    ipureintro; exact hall
+  · obtain ⟨n, hrest⟩ := Classical.not_forall.mp hall
+    have hn : γ.rbD.lookup n ≠ none :=
+      Classical.byContradiction fun h => hrest fun h' => absurd h' h
+    have hne : M.lookup n ≠ some (v n) := fun he => hrest fun _ => he
+    obtain ⟨u, hu⟩ := Option.ne_none_iff_exists'.mp hn
+    unfold rbEls
+    iintro ⟨Ha, H2⟩
+    icases (BigSepM.bigSepM_lookup_acc
+      (Φ := fun k (_ : Unit) => if S k then rbElem (GF := GF) γ k q (v k) else iprop(True))
+      (m := γ.rbD) (i := n) (x := u) hu).1 $$ H2 with ⟨H2, -⟩
+    ihave H2 := (show (if S n then rbElem (GF := GF) γ n q (v n) else iprop(True)) ⊢
+      rbElem γ n q (v n) by simp only [if_pos (hS n)]; exact .rfl) $$ H2
+    unfold rbElem
+    ihave %h := ghost_map_lookup $$ Ha H2
+    exact absurd h hne
+
+/-- (W-real, 2026-12-05) **The batch lock's side lends the client's half of the tracked buckets and gets
+it back**: the authority stays, and pins the pending flags of the half that comes back to the lent one's
+(so the side's fact on the idle buckets holds again). -/
+theorem rbSide_own_split (γ : BNames) (P : BParams) (r : GMap GoString BktData)
+    (I : GoString → Prop) :
+    rbSide (GF := GF) γ P r I ⊢ rbOwn γ r ∗ (rbOwn γ r -∗ rbSide γ P r I) := by
+  unfold rbSide rbOwn rbPart rbPartF
+  iintro ⟨⟨%M, Ha⟩, ⟨%F, ⟨%Hr, Hl⟩, %HI⟩, %Hd, #Hinv⟩
+  icases rbEls_auth γ (fun _ => True) (fun _ => trivial) _ _ M $$ [$Ha $Hl] with ⟨Ha, Hl, %HM⟩
+  isplitl [Hl]
+  · iexists F
+    iframe Hl
+    ipureintro; exact Hr
+  iintro ⟨%F', %Hr', Hl'⟩
+  icases rbEls_auth γ (fun _ => True) (fun _ => trivial) _ _ M $$ [$Ha $Hl'] with ⟨Ha, Hl', %HM'⟩
+  isplitl [Ha]
+  · iexists M; iexact Ha
+  isplitl [Hl']
+  · iexists F'
+    isplitl [Hl']
+    · iframe Hl'
+      ipureintro; exact Hr'
+    · ipureintro
+      intro n hn hF
+      have he : F n = F' n := by simpa using (HM n hn).symm.trans (HM' n hn)
+      exact HI n hn (he.trans hF)
+  isplitr
+  · ipureintro; exact Hd
+  iexact Hinv
+
 /-- **The batch lock's side agrees with a part** on the part's buckets. -/
 theorem rbSide_agree (γ : BNames) (P : BParams) (r : GMap GoString BktData) (S : GoString → Prop)
     (r' : GMap GoString BktData) {I : GoString → Prop} :

@@ -12,7 +12,7 @@ import (
 // NoMapLockErr: a client premise, an environment assumption (2026-11-17,
 // pending the user's review; mmap's ENOMEM excluded too, 2026-11-17, with
 // map_mmap_no_room.go; madvise and open with no free fd, 2026-11-17, session
-// S3d, with map_madvise.go), beside NoIoErr (premise_no_io_err.go).
+// S3d, with map_madvise.go), beside NoIoErr (assumption_no_io_err.go).
 //
 // Decision: not part of the semantics. A theorem may assume, of its steps, that
 // flock, mmap and munmap on a chosen set of files (IoSet, by inode at the
@@ -31,13 +31,13 @@ import (
 // "Mmap" and "Munmap", where a failing munmap may or may not have unmapped);
 // NoIoErr deliberately does not name them.
 //
-// Lean: Premises.lean: MapLockCovers, MapLockOk (for mmap: errno 0 or the
+// Lean: Assumptions.lean: MapLockCovers, MapLockOk (for mmap: errno 0 or the
 // step to itself, MmapStall; for open with no free fd: EINTR, or errno 0,
 // which the semantics has not there), NoMapLockErr (a premise on steps, a filter of
 // fsSemWithS); NoMapLockErr.lean: noMapLockErr_keeps (it keeps a step from
 // every state the semantics steps from: for a failing mmap, the success where
 // the heap has room, heapRendered_map, the stall where it has none),
-// noIoErr_noMapLockErr_keeps (with NoIoErr, StepPrem.and: they name disjoint
+// noIoErr_noMapLockErr_keeps (with NoIoErr, StepAssumption.and: they name disjoint
 // steps but open with no free fd, where the semantics has no success, so
 // NoIoErr says nothing, and its EINTR is kept: isFsStep_open_eintr);
 // NoMapLockErrSpecs.lean: mmap_noFail, wp_osMmapNE; Madvise.lean:

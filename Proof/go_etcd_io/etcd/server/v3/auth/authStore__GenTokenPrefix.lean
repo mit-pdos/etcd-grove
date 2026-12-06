@@ -27,10 +27,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.GenTokenPrefix.wp_proof :
     auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG) := by
   intro st R M
-  wp_start as Hinv
+  wp_start as ⟨Hinv, %HMon⟩
   iunfold authInv at Hinv
   icases Hinv with ⟨%Hst, -, -, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
-  iunfold tokenProviderOk at Htpok
+  ihave Htpok := tokenProviderOk_F _ _ HMon $$ Htpok; iunfold tokenProviderOkF at Htpok
   icases Htpok with ⟨%Atp, %ti, %Hti, -, -, -, -, -, #HGtp⟩
   subst Hti
   (try wp_auto)

@@ -1,10 +1,10 @@
 /- Lean-first (no Rocq counterpart).
 
-# bbolt's crash premise: a meta page that validates after a crash is not torn
+# bbolt's crash assumption: a meta page that validates after a crash is not torn
 
-**Trusted** (a premise on the run's crash relation: C-I1's `dbCrash` takes it as `hQ`; bbolt's crash
+**Trusted** (an assumption on the run's crash relation: C-I1's `dbCrash` takes it as `hQ`; bbolt's crash
 proof, `Proof/go_etcd_io/bbolt/Crash/`, rests on it). One definition: C-I1's `backend.BoltCrashWhole`
-abbreviates this one. (C★, 2026-11-29) The run's crash premise is its scoped form `BoltCrashDb` (below), for the
+abbreviates this one. (C★, 2026-11-29) The run's crash assumption is its scoped form `BoltCrashDb` (below), for the
 files the crash's tree names `db`: `etcdCQ`, `etcdFsSem`'s (`FsExts.lean`).
 
 **The statement.** For the files of `I` (the database's inode) whose size has not changed since their
@@ -25,15 +25,15 @@ the first 56 meta bytes in bytes 56 to 64), its first 56 meta bytes are the slot
 - bbolt `fdatasync`s after each meta write before the slot is written again (`Tx.Commit`, `init`;
   the next write of a slot is two commits later), so (B) never reaches a meta slot of a database opened
   syncing, and after a reboot the slot's durable bytes are not under writeback. (A database opened with
-  `NoSync`, defrag's temporary one, can reach (B); the premise holds there up to an FNV-64a collision.)
+  `NoSync`, defrag's temporary one, can reach (B); the assumption holds there up to an FNV-64a collision.)
   Tears are not confined to a source page boundary: on C one `pwrite` can be cut at an arbitrary byte, from
   a page-aligned source buffer too (a source page moved during the copy, e.g. by `MADV_COLLAPSE`: measured in
   the page cache, unmeasured on disk; `notes/axiom-review/cstar-independent.md`). A cut inside the 56 field bytes
-  mixes two writes' fields, and the premise excludes such a slot if it validates:
+  mixes two writes' fields, and the assumption excludes such a slot if it validates:
   - over a valid older meta, that needs an FNV-64a prefix collision between bbolt-written bytes;
   - over the torn residue of an earlier crash, which bbolt keeps across a reopen, it can rebuild an older
     meta byte for byte with no collision (`notes/axiom-review/t1b-options.md`). That is harmless to bbolt (the
-    rebuilt meta's txid is the older one), but it is outside the premise.
+    rebuilt meta's txid is the older one), but it is outside the assumption.
 
   Justifying the exclusion up to an accidental FNV-64a coincidence needs torn residue not to survive a
   reopen: **decided, option C★** (2026-11-28/29): a writable, syncing `Open` poisons an invalid slot beside a
@@ -91,7 +91,7 @@ def boltMetaValidates (r : List w8) : Prop :=
   leNat (r.take 4) = 0xED0CDAED ∧ leNat ((r.drop 4).take 4) = 2 ∧
     leNat (r.drop 56) = (hash.fnv.fnv64a (r.take 56)).toNat
 
-/-- **The crash premise: a meta page that validates after a crash is not torn** (see the file
+/-- **The crash assumption: a meta page that validates after a crash is not torn** (see the file
 header). For each file `i` of `I` whose size has not changed since its last successful sync (its one
 crash size is its size) and which has no change in flight past its end, at a crash from `st` to `st'`: if meta page `j < 2` of the
 crash image validates, its first 56 meta bytes are the slot as of one change `n` (`valAt`), and each
@@ -109,13 +109,13 @@ def BoltCrashWhole (I : Fs.Ino → Prop) (st st' : Fs.OsState) : Prop :=
 /-- (C★, 2026-11-29) **The inode `i` is named `db`** in the tree `m`, in some directory. -/
 def DbNamed (m : Fs.Tree) (i : Fs.Ino) : Prop := ∃ j : Fs.Ino, m.entry j go!"db" = some (.file i)
 
-/-- (C★, 2026-11-29) **bbolt's crash premise for the files named `db`**: `BoltCrashWhole` for the inodes the
+/-- (C★, 2026-11-29) **bbolt's crash assumption for the files named `db`**: `BoltCrashWhole` for the inodes the
 crash's durable tree names `db` (`DbNamed`). **Trusted, and a property of the program** (F1 of
 `notes/axiom-review/cstar-independent.md`): it holds of etcd's programs, where the only file named `db` is the
 member's `member/snap/db` (`storage/datadir`), written only by bbolt opened writable and syncing, or renamed onto
 `db` only after all its bytes were synced (the snapshot install's `<idx>.snap.db`, defrag's `db.tmp.*`), after
 which only bbolt, opened writable and syncing, writes it (until then every candidate of its bytes is stamped 0
-and the premise holds trivially; from bbolt's reopen on, by the header's argument); it is false of a generic
+and the assumption holds trivially; from bbolt's reopen on, by the header's argument); it is false of a generic
 program that names a file `db` and writes its own bytes there. The argument also rests on the environment's
 restart model: a process restart is a machine crash (`GooseLang/Ext/Fs/Impl.lean`'s header), so after a restart
 no meta write of the previous process is still under writeback when `Open`'s poison write reaches the slot

@@ -77,7 +77,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     have hoffE : E.authMode = .off := hM
     rw [hon] at hch ⊢

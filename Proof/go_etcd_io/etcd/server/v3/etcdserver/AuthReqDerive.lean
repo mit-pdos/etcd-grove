@@ -372,12 +372,13 @@ theorem isAuthEnabled_ctxMLb (st : GoInterface) (RD : IProp GF) (M : auth.AuthMo
 
 /-- **The store's `Authenticate` side, of the real store** at `st` (`auth.authInv st R M`; C1's
 A4): `CheckPassword` over the reader resource (its error one of the package's, `authErrOf`),
-`GenTokenPrefix` (the provider's), `Revision`. -/
+`GenTokenPrefix` (the provider's), `Revision`. Not in the off modes (`hM`; #89 1d.2 N3: off, the store's
+invariant holds no provider contract; used at `on γa`). -/
 theorem authnStoreOk_of_authInv
     (hCP : auth.authStore.CheckPassword.spec (GF := GF) (hG := hG))
     (hGT : auth.authStore.GenTokenPrefix.spec (GF := GF) (hG := hG))
     (hRev : auth.authStore.Revision.spec (GF := GF) (hG := hG))
-    (st : Loc) (R : IProp GF) (M : auth.AuthMode) :
+    (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hM : M.isOn = true) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       authnStoreOk (auth.authIface st) (auth.authRd st R M) := by
   iintro ⟨#Hpkg, #Hinv⟩
@@ -402,7 +403,7 @@ theorem authnStoreOk_of_authInv
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hGT st R M) $$ []
-    · iframe #
+    · iframe #; try (ipureintro; exact hM)
     iintro !> %s %err %H
     iapply HΦ; ipureintro; exact H
   · iintro !> %Φ !> - HΦ

@@ -124,7 +124,7 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
   have Hm := memberN_mask i
   have hE := hEnd ι.kv trace (.write σ pend) q B iprop(True)
     iprop(ghostVar ι.ret qw () ∗ ghostVar m.σ (1 : Qp).half (commitSt σ pend) ∗
-      ghostVar m.bnd (1 : Qp).half b)
+      ghostVar m.bnd (1 : Qp).half b) iprop(True)
   dsimp only at hE
   unfold endCb
   iintro %Φ ⟨Hw, #Hlb, #Hpkg, Htx, Hbk⟩ HΦ
@@ -135,7 +135,11 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
   iapply hE $$ [Htx Hbk Hret Hσw Hbw]
   · iframe Hpkg Htx Hbk
     isplitr
-    · itrivial
+    · -- ((O5)) the trivial update (`P := True`, `Z := True`)
+      imodintro
+      isplitl []
+      · itrivial
+      · itrivial
     -- the notify step
     iauintro
     unfold atomic_acc
@@ -236,7 +240,7 @@ theorem endCb_txnEnd {ty : go.GoType} {v : val}
         imodintro
         iframe
   inext
-  iintro ⟨Hrdr, Hbk, Hret, Hσw, Hbw⟩
+  iintro ⟨Hrdr, Hbk, ⟨Hret, Hσw, Hbw⟩, -⟩
   iapply HΦ
   iframe
   iunfold incW; iframe; iframe #
@@ -307,7 +311,7 @@ theorem end_readT {ty : go.GoType} {v : val}
     · exact default
   obtain ⟨B⟩ := hB
   iintro %Φ ⟨#Hpkg, Htx⟩ HΦ
-  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True)) $$ [Htx]
+  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True) iprop(True)) $$ [Htx]
   · iframe Hpkg Htx
   inext
   iintro ⟨Hrdr, -⟩

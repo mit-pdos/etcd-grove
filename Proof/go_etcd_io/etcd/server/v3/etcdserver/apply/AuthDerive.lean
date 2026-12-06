@@ -304,16 +304,14 @@ theorem permVerdict_isOn (M : auth.AuthMode) (info : auth.AuthInfo) (key rangeEn
   iintro H
   ihave %Hoff := auth.permVerdict_off M info key rangeEnd op err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 theorem adminVerdict_isOn (M : auth.AuthMode) (ai : Option auth.AuthInfo) (err : GoInterface) :
     auth.adminVerdict (GF := GF) M ai err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   iintro H
   ihave %Hoff := auth.adminVerdict_off M ai err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 /-- **The apply package's `isAuthStore`, of the real store** at `st` (`auth.authInv st R M`) in
 its mode `M`, with the reader resource `auth.authRd st R M`: the permission checks,

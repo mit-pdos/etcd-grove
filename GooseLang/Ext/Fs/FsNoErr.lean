@@ -1,6 +1,6 @@
 /-
 **The file system does not fail** (session bbolt-inv): the premises on steps of `NoIoErr` and
-`NoMapLockErr` (`Premises.lean`) for an `IoSet` that covers every file, as one proposition of the
+`NoMapLockErr` (`Assumptions.lean`) for an `IoSet` that covers every file, as one proposition of the
 semantics, `FsNoErr`. A proof can case on it (classically): when it holds, the error-free specs
 apply (`DB.Close_noErr.spec`'s premises, as instances); when it does not, the failure is the
 environment's, which a spec may report as `¬ FsNoErr` (bbolt's `DB.Close_own.spec`: the file is

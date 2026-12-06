@@ -540,7 +540,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
     iexact H
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hoff
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ []
   · iframe #
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hreq
@@ -686,7 +686,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hoff
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hks : kvSame ρ.rd.kv Γ.kv := by
     obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
     exact ⟨h1, h2, h3, h4, h8, h7, h9⟩

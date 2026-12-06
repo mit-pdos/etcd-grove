@@ -47,7 +47,7 @@ theorem auth.authStore.Revision.wp_proof :
   -- with the authority, the value is the latest state's revision
   ihave Hag : iprop(authOwnOpt M hsO ∗ revCur M r ∗
       ⌜∀ (hs : List AuthState) (stl : AuthState), hsO = some hs → histLast M hs stl →
-        M.isOn = true → M ≠ .any → uint.nat r = stl.revision⌝) $$ [Hown Hc]
+        M ≠ .any → uint.nat r = stl.revision⌝) $$ [Hown Hc]
   · cases hsO with
     | none => iframe Hown Hc; ipureintro; intro _ _ h; cases h
     | some hs =>

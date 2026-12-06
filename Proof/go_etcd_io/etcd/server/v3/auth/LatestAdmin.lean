@@ -33,7 +33,7 @@ def adminVerdictL (M : AuthMode) (hs : List AuthState) (ai : Option AuthInfoM) (
     Prop :=
   match M with
   | .on _ => ∀ stl, hs.getLast? = some stl → (err = GoInterface.nil ↔ adminOk stl ai)
-  | .off => err = GoInterface.nil
+  | .offN _ => err = GoInterface.nil
   | .any => True
 
 end pure
@@ -108,7 +108,7 @@ theorem authOwn_latestSnap (M : AuthMode) (hs : List AuthState) :
       isplitl
       · iapply (monoListIdxOwn_get (hs.length - 1) stl hi) $$ Hlb
       · ipureintro; exact Hk stl (List.mem_of_getElem? hi)
-  | off => simp only [latestSnap]; iintro H; iframe H
+  | offN _ => simp only [latestSnap]; iintro H; iframe H
   | any => simp only [latestSnap]; iintro H; iframe H
 
 /-- **S3's verdict from the latest state's**, the latest state recorded. -/
@@ -129,7 +129,7 @@ theorem permVerdict_of_L (M : AuthMode) (hs : List AuthState)
       isplitl
       · iapply (recordedV_intro γa i i i i stl stl stl stl) $$ Hs Hs Hs Hs
       · ipureintro; exact hr
-  | off => simp only [permVerdict]; iintro -; ipureintro; exact h
+  | offN _ => simp only [permVerdict]; iintro -; ipureintro; exact h
   | any => simp only [permVerdict]; iintro -; itrivial
 
 end res
@@ -223,7 +223,7 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
       intro stl hl
       have he := (Htie stl hl).1
       exact ⟨fun _ => Or.inl he.symm, fun _ => rfl⟩
-    | off => rfl
+    | offN _ => rfl
     | any => trivial
   ihave %Hnoff := enabledVerdict_true_ne_off M $$ Hev
   wp_auto
@@ -249,7 +249,7 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
     | on γa =>
       exact adminVerdictL_on_refused γa hs sc none _ (fun h => by cases h) Htie
         (fun _ _ a _ h => by cases h)
-    | off => exact absurd rfl Hnoff
+    | offN _ => cases Hnoff
     | any => trivial
   | some info =>
     iunfold authInfoAt at Ha
@@ -282,10 +282,11 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
         simp only [Option.map_some, Option.some.injEq] at hai
         subst hai
         exact absurd Hif hne
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
     have hname : info.Username' ≠ [] := Hif
     wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw] as %tx ⟨Hbr, Htx, Hown, Hw⟩
+    · ipureintro; exact Hnoff
     iunfold authReadTxLockedL at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti
@@ -334,7 +335,7 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
         subst hai
         have hu'' : sta.users !! info.Username' = some u' := hu'
         rw [Hnone] at hu''; cases hu''
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
     ihave Hu' := userOut_some u sta info.Username' Hif $$ Hu
     icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
@@ -371,7 +372,7 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
         have hu'' : sta.users !! info.Username' = some u' := hu'
         rw [Hur.1] at hu''; cases hu''
         exact hn
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
     · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
       (try wp_auto)
@@ -394,7 +395,7 @@ theorem auth.authStore.IsAdminPermitted.wp_latest
         have hsl := histLast_on_unique γa hs sta stl Hsta hl
         subst hsl
         refine ⟨fun _ => Or.inr ⟨authInfoM info, roles, rfl, hname, Hur.1, hroot⟩, fun _ => rfl⟩
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
 
 end proof

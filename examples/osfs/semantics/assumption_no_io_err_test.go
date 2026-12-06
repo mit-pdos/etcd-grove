@@ -2,7 +2,7 @@
 
 package semantics
 
-// Measurements behind premise_no_io_err.go's lock requests and directory reads, on configuration
+// Measurements behind assumption_no_io_err.go's lock requests and directory reads, on configuration
 // C (env_config.go): run-models-on-c.sh runs them with the other models' tests. Support only: the
 // premise is an environment assumption (no ENOLCK, no I/O error); these show that on C, with no
 // memory pressure and a healthy device, the calls it covers succeed whenever the semantics lets
@@ -107,7 +107,7 @@ func TestNoIoErrReaddir(t *testing.T) {
 	}
 }
 
-// The errnos of PathErrno (premise_no_io_err.go), every round: unlink and rmdir of an absent name in
+// The errnos of PathErrno (assumption_no_io_err.go), every round: unlink and rmdir of an absent name in
 // an existing directory give ENOENT, unlink of a directory EISDIR, rmdir of a non-empty directory
 // ENOTEMPTY, each with no effect; and os.RemoveAll of an absent path returns nil, of a non-empty
 // directory removes it (wal.Create's renameWAL and a crash's leftover dir.tmp).
@@ -149,7 +149,7 @@ func TestNoIoErrPathErrno(t *testing.T) {
 	}
 }
 
-// PathErrno's "Open" case (premise_no_io_err.go, 2026-11-23, claim #34), every round: an open without
+// PathErrno's "Open" case (assumption_no_io_err.go, 2026-11-23, claim #34), every round: an open without
 // O_CREAT of an absent name in an existing directory gives ENOENT, read-only (os.Open, fileutil.ReadDir's
 // open of a WAL directory, so errors.Is(err, os.ErrNotExist) holds, wal.Exist's false), read-write,
 // and with O_TRUNC, with no effect. The contrasts, why the clause asks for what it does: an absent
@@ -232,7 +232,7 @@ func TestNoIoErrOpenAbsent(t *testing.T) {
 	t.Logf("open of an absent name after %d more fds (soft limit 64): EMFILE", len(fds))
 }
 
-// Configuration C's permissions (premise_no_io_err.go, Impl.lean's "Environment", 2026-11-19): the
+// Configuration C's permissions (assumption_no_io_err.go, Impl.lean's "Environment", 2026-11-19): the
 // premise assumes the process may search and write the covered directories, no sticky bit, no
 // immutable or append-only attribute and no security module denies a path call. The contrast,
 // why it is an assumption: with the immutable or the append-only attribute on a file, its unlink

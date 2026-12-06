@@ -24,7 +24,7 @@ module
 
 public import Spec.go_etcd_io.bbolt.Api
 public import GooseLang.Ext.Fs.FsNoErr
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 import all Spec.go_etcd_io.bbolt.Api
 import Proof.go_etcd_io.bbolt.CrashMode
 import Proof.go_etcd_io.bbolt.Inv.BFileOps
@@ -113,6 +113,49 @@ theorem boltCrashRec_synced (γ : BoltName) (i0 : Ino) (Dl Dn : Data) (q : Qp) (
   subst ho
   unfold syncedM
   iexact Hso
+
+/-- **A hole at a synced version falls back to its own data** (B8′): the synced mark of the hole's version
+`ν` (what `Tx.Commit.spec`'s update hands over in its commit, the mark of the version the commit starts from)
+is the evidence's left disjunct, so `Dl` can be dropped. A client of a crash record applies it at its commit,
+before `boltCrashRec_putStep`, whose fallback is then the data before the commit (`if S = Dn then Dn else Dn`),
+whatever commits overtook the post's mark. -/
+theorem boltCrashHole_synced (γ : BoltName) (i0 : Ino) (Dl Dn : Data) (ν : Nat) :
+    boltCrashHole (GF := GF) γ i0 Dl Dn ν ∗ boltSynced γ ν ⊢ boltCrashHole γ i0 Dn Dn ν := by
+  iintro ⟨Hh, #Hsy⟩
+  unfold boltCrashHole
+  icases Hh with ⟨%c, #Hrec, #He⟩
+  iexists c
+  iframe He
+  unfold cRecDef
+  icases Hrec with ⟨%hc, #Hinv, #Hreg, -⟩
+  iframe Hinv Hreg
+  isplitr
+  · ipureintro; exact hc
+  ileft
+  unfold boltSynced syncedB
+  icases Hsy with ⟨%o, #Hro, #Hso⟩
+  ihave %ho := cnReg_agree _ (some c.cg) o $$ [Hreg Hro]
+  · iframe #
+  subst ho
+  unfold syncedM
+  iexact Hso
+
+/-- **A client holding the committed data can supply a commit update** from `D` to `S` (the versioned update
+`Tx.Commit` takes; its commit drops the pre-version's synced mark it is handed, B8′). -/
+theorem boltState_commit_au (γ : BoltName) (D S : Data) :
+    boltState (GF := GF) γ 1 D ⊢
+      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = D⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 S (ν + 1), COMM boltState γ 1 S }> := by
+  unfold boltState boltStateV; exact boltState_commit_au' _ _ _ _ (boltSynced γ)
+
+/-- **A commit update over `boltState` is one over `boltStateV`** (what a caller holding the
+unversioned update gives `Tx.Commit`; its commit drops the pre-version's synced mark, B8′). -/
+theorem commitAU_of_unversioned (γ : BoltName) (Db Dn : Data) (Q : IProp GF) :
+    AU <{ ∃∃ (D' : Data), boltState (GF := GF) γ 1 D' }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = Db⌝ ∗ boltState γ 1 Dn, COMM Q }> ⊢
+      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = Db⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 Dn (ν + 1), COMM Q }> := by
+  unfold boltState boltStateV; exact commitAU_versioned _ _ _ _ _ (boltSynced γ)
 
 /-- The committed data's crash part, in crash mode, holds the history's element of its version. -/
 private theorem crashPart_histE (B : BNs) (g : CsG) (q : Qp) (D : Data) (ν : Nat) :

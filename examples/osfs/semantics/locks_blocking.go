@@ -25,7 +25,7 @@ import (
 // leave one (StepKeeps).
 //
 // Lean: Impl.lean: LockStep (nb, self: the third outcome, the wait),
-// IsFsStep "OfdLock" (cmd 38), "Flock" (no LOCK_NB); Premises.lean: ErrnoZero
+// IsFsStep "OfdLock" (cmd 38), "Flock" (no LOCK_NB); Assumptions.lean: ErrnoZero
 // "OfdLock", MapLockOk "Flock" (the wait counted as no error).
 //
 // Allowed: below, LockFile waits (steps to itself) until the other goroutine
