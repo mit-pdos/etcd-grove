@@ -5,6 +5,9 @@ callees' results. All of them are Lean-first, listed with their callees in
 hand.
 
 `#print axioms` on a result is its trust base.
+
+Generated with `--skip-unproved`: not linked yet (no proof file, or reaching such a function):
+`etcdapi_Check`, `etcdapi_checkRound`.
 -/
 module
 
