@@ -210,7 +210,7 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     | some d => exact List.mem_map.2 ⟨(j, d), (GMap.mem_toList _ _ _).2 he, rfl⟩
   icases (BigSepL.bigSepL_perm (List.perm_cons_erase hmem)).1 $$ Hall with Hall
   icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hj, Hall⟩
-  have htwfV : Fs.TreeWf st.fs.roots V.now := by rw [hVn]; exact htwf
+  have htwfV : Fs.TreeWf st.fs.roots (Fs.Hist.now V) := by rw [hVn]; exact htwf
   ihave Hsd := srv_snapDirClaim L st.fs.roots V dir' j htwfV hrj $$ Hall
   imod srv_osNames_split_only L st.fs.roots V j ⊤ CoPset.subseteq_top [dbName, snapName, tmpName] []
     srvNames_nodup (by simp) $$ Hsh Hj with ⟨-, Hl⟩
