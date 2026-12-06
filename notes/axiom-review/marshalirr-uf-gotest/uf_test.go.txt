@@ -1,0 +1,103 @@
+// The review kvscw-r1c F1 (notes/axiom-review/marshalirr-uf.md): proto.Marshal of an *InternalRaftRequest whose
+// AuthEnable sub-message is concurrently rewritten by proto.Unmarshal (proto.UnmarshalPbReuse's model: the whole
+// struct, then the decoded unknown bytes). The precondition of proto.MarshalIRR.spec before kvscw-r1d owned no cell
+// of an AuthEnableRequest, so both threads verify; Go faults inside Marshal.
+package marshalirruf
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+)
+
+func unknownField(n int) []byte {
+	return protowire.AppendBytes(protowire.AppendTag(nil, 99, protowire.BytesType), make([]byte, n))
+}
+
+// attack: one goroutine alternates proto.Unmarshal of a large and a small unknown field into ae; the test's
+// goroutine marshals the request holding ae.
+func attack() {
+	ae := &pb.AuthEnableRequest{}
+	r := &pb.InternalRaftRequest{ID: 1, AuthEnable: ae}
+	small, big := unknownField(0), unknownField(1<<20)
+	go func() {
+		t := false
+		for {
+			t = !t
+			if t {
+				_ = proto.Unmarshal(big, ae)
+			} else {
+				_ = proto.Unmarshal(small, ae)
+			}
+		}
+	}()
+	for i := 0; i < 200000; i++ {
+		_, _ = proto.Marshal(r)
+	}
+}
+
+// TestChild is the child process's body (run only with MARSHALIRR_UF_CHILD=1).
+func TestChild(t *testing.T) {
+	if os.Getenv("MARSHALIRR_UF_CHILD") != "1" {
+		t.Skip("child only")
+	}
+	attack()
+}
+
+// TestConcurrentUnmarshalFaultsMarshal runs the attack in child processes and counts the ones that die.
+func TestConcurrentUnmarshalFaultsMarshal(t *testing.T) {
+	const runs = 10
+	died := 0
+	for i := 0; i < runs; i++ {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestChild$", "-test.count=1")
+		cmd.Env = append(os.Environ(), "MARSHALIRR_UF_CHILD=1")
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			died++
+			lines := strings.Split(string(out), "\n")
+			first := lines[0]
+			for _, l := range lines {
+				if strings.HasPrefix(l, "panic:") || strings.HasPrefix(l, "fatal error:") || strings.HasPrefix(l, "unexpected fault") {
+					first = l
+					break
+				}
+			}
+			inMarshal := strings.Contains(string(out), "google.golang.org/protobuf/proto.Marshal(")
+			t.Logf("run %d: died: %s (proto.Marshal on the stack: %v)", i, first, inMarshal)
+		} else {
+			t.Logf("run %d: returned", i)
+		}
+	}
+	t.Logf("%d of %d child runs died", died, runs)
+	if died == 0 {
+		t.Fatalf("no run died")
+	}
+}
+
+// TestControlSequential: the same alternation in one goroutine; every output decodes, with AuthEnable set.
+func TestControlSequential(t *testing.T) {
+	ae := &pb.AuthEnableRequest{}
+	r := &pb.InternalRaftRequest{ID: 1, AuthEnable: ae}
+	small, big := unknownField(0), unknownField(1<<20)
+	for i := 0; i < 2000; i++ {
+		if i%2 == 0 {
+			_ = proto.Unmarshal(big, ae)
+		} else {
+			_ = proto.Unmarshal(small, ae)
+		}
+		bs, err := proto.Marshal(r)
+		if err != nil {
+			t.Fatalf("iteration %d: Marshal: %v", i, err)
+		}
+		var d pb.InternalRaftRequest
+		if err := proto.Unmarshal(bs, &d); err != nil || d.AuthEnable == nil || d.ID != 1 {
+			t.Fatalf("iteration %d: decode: %v", i, err)
+		}
+	}
+	t.Logf("2000 sequential iterations: every output decodes, AuthEnable set")
+}

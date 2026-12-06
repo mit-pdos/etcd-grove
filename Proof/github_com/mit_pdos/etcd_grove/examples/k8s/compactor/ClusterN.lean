@@ -101,14 +101,14 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **The cluster started** (`startCluster`'s success; see the file header), at the bootstrap log
 `bootLog`: the members `ss`, the bridges `bs`, the bridges' addresses, the members as a client of the
 bridges reaches them (`svs`, each at its bridge's address) with their watch servers `ws`, the
-cluster's KV names `γk` (in compaction mode at retention `0`), its network `γn` and the history's
+cluster's KV names `γk` (at retention `0`), its network `γn` and the history's
 read names `γrc`. -/
 def clusterUp (k : Nat) (bootLog : List EntryM) (srvs brs baddrs : GoSlice) : IProp GF :=
   iprop(∃ (γk : KVNames) (γn : NetNames GF) (ss : List Loc) (bs : List GoInterface)
       (svs : List (EtcdGrove.client.SrvAt GF)) (ws : List (Loc × v3rpc.WSrv GF)) (γrc : ReadNames),
     srvs ↦*□ ss ∗ brs ↦* bs ∗ baddrs ↦* bridges k ∗
     ⌜ss.length = k ∧ svs.map EtcdGrove.client.SrvAt.addr = bridges k ∧ γk.log0 = [[], []] ∧
-      γk.cmp = true ∧ γk.cret = 0 ∧
+      γk.cret = 0 ∧
       ∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr⌝ ∗
     ([∗list] sv ∈ svs, EtcdGrove.client.kvRegsAt sv) ∗
     ([∗list] s ∈ ss, ∃ id : w64, etcdstart.srvPeerCtl γn s id) ∗

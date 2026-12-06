@@ -322,8 +322,9 @@ theorem EtcdServer.Compact.wp_proof
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   (try wp_auto)
   -- `&pb.InternalRaftRequest{Compaction: r}`, read-only but for its header; the request's revision,
-  -- read-only from here on (the caller gave it)
+  -- read-only from here on (the caller gave it), and its `Physical` too (kvscw-r1: `proto.Marshal` reads it)
   ipersist Revision
+  ipersist Physical
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
   ipersist ID
@@ -359,8 +360,8 @@ theorem EtcdServer.Compact.wp_proof
   ipersist DowngradeVersionTest
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrCompaction rv.Revision') $$ []
   · iunfold irrNoHdrIs
-    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.irrField,
-      apply.compactionIs]
+    simp only [irrCompaction, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField,
+      apply.compactionIs, apply.compactionPhysIs]
     isplitr
     · ipureintro; exact Hirrn
     isplitr
@@ -369,7 +370,15 @@ theorem EtcdServer.Compact.wp_proof
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     -- the compaction: the caller's request, at its revision
     isplitr
-    · iexists p; iframe #; ipureintro; exact Hpnn
+    · iexists p
+      isplitr
+      · iexact Compaction
+      isplitr
+      · isplitr
+        · ipureintro; exact Hpnn
+        · iexact Revision
+      iexists rv.Physical'
+      iexact Physical
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   (try wp_auto)

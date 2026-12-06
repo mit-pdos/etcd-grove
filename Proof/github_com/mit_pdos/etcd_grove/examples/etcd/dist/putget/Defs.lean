@@ -69,7 +69,7 @@ step 2) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`: t
 view's `c.view.ls id`). -/
 def memberShare (ep : GoString) (c : ClusterNames) (ctxs : List (List w8)) (boot : List LogEntry)
     (id : w64) : IProp GF :=
-  iprop(⌜ClusterOk c [id] boot .none false 0 [id]⌝ ∗ clusterFactsOf c ∗
+  iprop(⌜ClusterOk c [id] boot .none 0 [id]⌝ ∗ clusterFactsOf c ∗
     memberSliceOf c [id] [id] ctxs (LogEntry.toEntries boot 0) id ∗ etcdAddrAt ep c.view id ∗
     memberNamesShare (c.ls id) (c.au id))
 

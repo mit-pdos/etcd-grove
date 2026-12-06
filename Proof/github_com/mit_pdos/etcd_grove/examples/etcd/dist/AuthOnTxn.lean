@@ -255,7 +255,7 @@ theorem etcdTxnSpecVOn_M (hrb : receiptBound GF ≤ 2 ^ 62) (HF : authFloorV_M.l
       rw [kvReadAu_names γr.kv Γ.kv hkr.1]; iexact Ha
     · iright; iright
       isplitr
-      · ipureintro; rw [hk.2.2.2.2.2.2.2.2.2.1]; exact H
+      · ipureintro; rw [hk.2.2.2.2.2.2.2.2.1]; exact H
       unfold kvOpAuOnL
       iexists L₀
       isplitr

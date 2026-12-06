@@ -189,9 +189,12 @@ theorem authEnableReq_recvU_recv (l : Loc) (m : Unit) :
   simp only [pbAuthEnableRequest]
   unfold authEnableReqRecvU
   simp only [pbAuthEnableReqC_roC]
-  unfold authEnableReqRoC
-  iintro ⟨%c, %Hnn, -, -, -⟩
-  ipureintro; exact Hnn
+  unfold authEnableReqRoC pbMsg
+  iintro ⟨%c, %Hnn, -, ⟨-, Hu, -⟩, -⟩
+  isplitr
+  · ipureintro; exact Hnn
+  iexists c.uf
+  iexact Hu
 
 open Iris.ProofMode in
 theorem pbAuthEnableRequestU_codecAt (hfz : authEnableReqFreezeLaw (GF := GF)) :

@@ -158,7 +158,7 @@ local macro "piro_tail" : tactic => `(tactic| (
   ipersist Username
   ipersist AuthRevision
   ipersist Hhdr
-  ihave #Hirrh : iprop(apply.internalRaftRequestIs p
+  ihave #Hirrh : iprop(apply.internalRaftRequestFullIs p
       (apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩)) $$ []
   · iapply irrIs_of_noHdr
     iframe #
@@ -562,7 +562,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   ihave #Hv' := Hv
   iunfold srvReqFieldsAtM at Hv'
   icases Hv' with ⟨#Hgen, #HidGen, #Hw, #Hwi, #Hrn, #Hmrb, #Hfgf, #Hfg, #Hcca, #Het, #Htm,
-    #Has, #Hras, #Hdone, #Hdonec, #Hmid, #Hlead, #Hcl, #Htr, #Hpeers, #Hidx, #Hmint, #Hclog, %Hktie, #Hkci,
+    #Has, #Hras, #Hdone, #Hdonec, #Hmid, #Hlead, #Hcl, #Htr, #Hpeers, #Hidx, #Hmint, #Hclog, #Hkci,
     %HcfgnnP⟩
   obtain ⟨Hcfgnn, Hmrbv⟩ := HcfgnnP
   ihave #Pidutil : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.idutil $$ []
