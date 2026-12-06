@@ -79,6 +79,31 @@ abbrev Tx.Commit.specV : Prop :=
 - **Risk** (netscw §4, spike 3): the phase's return to `idle` must be visible where `Commit` returns. With the F1 fix it
   happens under `metalock`, before `close`.
 
+## B8′: the pre-version's mark in `Commit`'s update
+
+**Status (2026-12-06): implemented** on `i88-b8p/2026-12-06`, pending coordinator-E (#88 7448289931; ledger
+2026-12-06 "B8′"). The gap (#88 7448226247 item 1): an empty commit `k+1` can land before commit `k`'s thread uses
+its post's mark, and `boltCrashRec_putStep` keeps the old fallback on an unchanged commit, so the record is at
+`ν_k + 1` with fallback `D_{k-1}` and `boltCrashRec_synced` (at `ν_k`) no longer applies.
+
+- **The spec**, generalized in place: `Tx.Commit.spec`'s update (in the pre and in the error arm's returned update)
+  is `<{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>`; the success post is
+  unchanged. Internally `Tx.Commit_err.spec` the same (mark `syncedB (bnsOf γ.gs) ν`).
+- **Proof:** the commit point (`commitStep_commit`, under `metalock`) holds `metaR`'s mark of the committed version
+  `C.txid` (B9's conjunct, default `S := syncedB B`); `commitAU` (`Commit/Step.lean`) and `au_commit_fire(_nc)`
+  (`Commit/Fire.lean`) take `syncedB B ν` and hand it to the commit; `cpFired_intro`, `cpFired_land` and
+  `cp_fire_crash` pass it from `#Hsyn`.
+- **The law** a client uses: `boltCrashHole_synced` (`ApiCrash.lean`): `boltCrashHole γ i0 Dl Dn ν ∗ boltSynced γ ν ⊢
+  boltCrashHole γ i0 Dn Dn ν`. At its commit the client holds the hole (its half went into the update), not the half
+  at `ν`, so `boltCrashRec_synced` does not apply there; after this law, `boltCrashRec_putStep` gives fallback `Dn`.
+- **Callers:** etcd's backend drops the mark (`CommitK.lean`'s `cmtK_commitAU`/`cmtK_stopAU`; `batchTx__commit.lean`
+  through `commitAU_of_unversioned`). `boltState_commit_au` and `commitAU_of_unversioned` moved from `Api.lean` to
+  `ApiCrash.lean` (beside `boltSynced`); their internal forms (`Inv/State.lean`) drop any `R ν` the commit hands over.
+- **Remark (found while implementing):** the hole alone already gives the stronger record: `boltCrashHole γ i0 Dl Dn ν
+  ∗ boltStateV γ ½ S (ν + 1) ⊢ boltCrashRec γ i0 Dn S` holds for every `S` (the evidence's right disjunct with
+  `P := Dn`, the hole's `histE ν Dn`, needs `P = Dn ∨ P = S`, true at `P = Dn`). `boltCrashRec_putStep`'s
+  `if S = Dn then Dl else Dn` is a needless weakening; with the stronger law the gap closes without any mark.
+
 ## B9: the reader's synced view
 
 **Status (2026-12-04): proved** on `i88-b9/2026-12-04`, as for B8 (#88 7410821635, one spec per function): not a

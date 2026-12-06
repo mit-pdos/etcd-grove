@@ -62,17 +62,18 @@ def cpRes (K : BC) (C : CommitSt) (fl : FLPg) (b : Loc) (l : Nat) (v : View) (w 
     metaCellsQ (1 : Qp).half.half (some (b, l)) C ∗ metaOsBytes K.p (DFrac.own 1) C ∗
     ghostVar K.B.st (1 : Qp).half.half (D, C.txid))
 
-/-- The client's update of a commit from `Db` to `Dn` (versioned: the version moves by one). -/
+/-- The client's update of a commit from `Db` to `Dn` (versioned: the version moves by one; its commit
+hands over the synced mark of the version before, B8′). -/
 def commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : Nat → IProp GF) : IProp GF :=
   iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef K.B 1 D' ν }> @ ⊤ \ ↑N', ∅
-    <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q (ν + 1) }>)
+    <{ ⌜D' = Db⌝ ∗ syncedB K.B ν ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q (ν + 1) }>)
 
 omit package_sem in
 /-- `commitAU` under `ncAUd`, unfolded (the shape `au_commit_fire_nc` takes). -/
 theorem ncAU_commitAU (K : BC) (N' : Namespace) (Db Dn : Data) (Q : Nat → IProp GF) (nc : Bool) :
     ncAUd nc (commitAU K N' Db Dn) Q ⊢
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef K.B 1 D' ν }> @ ⊤ \ ↑N', ∅
-        <{ ⌜D' = Db⌝ ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q' (ν + 1) }>)) Q := by
+        <{ ⌜D' = Db⌝ ∗ syncedB K.B ν ∗ boltStateVDef K.B 1 Dn (ν + 1), COMM Q' (ν + 1) }>)) Q := by
   cases nc <;> exact .rfl
 
 /-- **After the commit point**: published at `C'` with the update fired (`j = 4096`), or unchanged
@@ -101,16 +102,16 @@ page's `pwrite`), outside crash mode (no crash part to move, `cnReg K.B none`): 
 update fires now. -/
 theorem cpFired_intro (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF)
     (A : IProp GF) {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q) :
-    cnReg K.B none ∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗
+    cnReg K.B none ∗ syncedB K.B ν ∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗
       ghostVar K.B.st (1 : Qp).half.half (D, ν) ∗ A ⊢
       |NC={⊤}=> cpFired K D Dn ν Q A := by
-  iintro ⟨#Hn, H1, H2, Hau⟩ Hnc
+  iintro ⟨#Hn, #Hsy, H1, H2, Hau⟩ Hnc
   unfold cpFired
   by_cases hne : FsNoErr
   · ihave Hau := (hA.trans (ncAU_commitAU K N' D Dn Q nc)) $$ Hau
     ihave Hf := au_commit_fire_nc nc K.B N' D Dn ν Q iprop(emp) ⊤ CoPset.subseteq_top
       $$ [H1 H2 Hau]
-    · iframe; iapply cpart_none_upd K.B D Dn ν $$ Hn
+    · iframe Hsy; iframe; iapply cpart_none_upd K.B D Dn ν $$ Hn
     imod Hf $$ Hnc with ⟨Hnc, H1, H2, HQ, -⟩
     imodintro
     iframe Hnc
@@ -130,11 +131,11 @@ omit package_sem in
 the first half (`FsNoErr`) or now (then outside crash mode, which records `FsNoErr`: `Hn`). -/
 theorem cpFired_land (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF)
     (A : IProp GF) {nc : Bool} (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q) :
-    (⌜FsNoErr⌝ ∨ cnReg K.B none) ∗ cpFired K D Dn ν Q A ⊢
+    (⌜FsNoErr⌝ ∨ cnReg K.B none) ∗ syncedB K.B ν ∗ cpFired K D Dn ν Q A ⊢
       |NC={⊤}=> ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗
         ghostVar K.B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q (ν + 1) := by
   unfold cpFired
-  iintro ⟨Hn, Hf⟩ Hnc
+  iintro ⟨Hn, #Hsy, Hf⟩ Hnc
   icases Hf with (⟨-, H1, H2, HQ⟩ | ⟨%hne, H1, H2, Hau⟩)
   · imodintro; iframe
   · icases Hn with (%hfs | #Hn)
@@ -142,7 +143,7 @@ theorem cpFired_land (K : BC) (N' : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat
     ihave Hau := (hA.trans (ncAU_commitAU K N' D Dn Q nc)) $$ Hau
     ihave Hf := au_commit_fire_nc nc K.B N' D Dn ν Q iprop(emp) ⊤ CoPset.subseteq_top
       $$ [H1 H2 Hau]
-    · iframe; iapply cpart_none_upd K.B D Dn ν $$ Hn
+    · iframe Hsy; iframe; iapply cpart_none_upd K.B D Dn ν $$ Hn
     imod Hf $$ Hnc with ⟨Hnc, H1, H2, HQ, -⟩
     imodintro
     iframe
@@ -158,12 +159,12 @@ theorem cp_fire_crash (K : BC) (N' : Namespace) (c : CsN) (hcN : (↑c.N : CoPse
     (hA : A ⊢ ncAUd nc (commitAU K N' D Dn) Q)
     (hfs : FsNoErr)
     (C C' : CommitSt) (hC : treeData C = D ∧ C.txid = ν) (hC' : treeData C' = Dn ∧ C'.txid = ν + 1) :
-    ⊢ cnReg K.B (some c.cg) -∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) -∗
+    ⊢ cnReg K.B (some c.cg) -∗ syncedB K.B ν -∗ ghostVar K.B.st (1 : Qp).half.half (D, ν) -∗
       ghostVar K.B.st (1 : Qp).half.half (D, ν) -∗ A -∗ ⧖ (ν + 1) -∗ notCrashed -∗
       iprop(∀ a, ∀ a', ⌜a.cur = C ∧ a.phase = .idle ∧ a'.cur = C' ∧ a'.prev = C ∧
           a'.phase = .committing⌝ -∗ bR c.cg a ={⊤ \ ↑c.N}=∗ bR c.cg a' ∗
             (notCrashed ∗ cpFired K D Dn ν Q A)) := by
-  iintro #Hreg H1 H2 Hau #Hrc1 Hnc %a %a' %Hf HR
+  iintro #Hreg #Hsy H1 H2 Hau #Hrc1 Hnc %a %a' %Hf HR
   obtain ⟨hcur, -, hcur', hprev', hph'⟩ := Hf
   obtain ⟨hCD, hCt⟩ := hC
   obtain ⟨hCD', hCt'⟩ := hC'
@@ -182,7 +183,7 @@ theorem cp_fire_crash (K : BC) (N' : Namespace) (c : CsN) (hcN : (↑c.N : CoPse
   ihave Hf := au_commit_fire_nc nc K.B N' D Dn ν Q (ghostVar c.cg.cv (1 : Qp).half (Dn, ν + 1)) (⊤ \ ↑c.N)
     (fun x hx => CoPset.in_diff.2 ⟨CoPset.subseteq_top x (CoPset.in_diff.1 hx).1,
       fun h => (CoPset.in_diff.1 hx).2 (hcN x h)⟩) $$ [H1 H2 Hcv Hau]
-  · iframe H1 H2 Hau
+  · iframe Hsy H1 H2 Hau
     iintro %o #Hr Hc
     ihave %ho := cnReg_agree K.B (some c.cg) o $$ [Hreg Hr]
     · iframe #
@@ -356,7 +357,7 @@ theorem commitStep_commit (K : BC) (N' : Namespace) (C : CommitSt) (fl : FLPg) (
         (fun x hx => (hSb x hx).1) hin hlh iprop(notCrashed ∗ cpFired K (treeData C) Dn C.txid Q A)
         $$ Hci Hm HS [Hst Hstw Hau Hnc] with ⟨Hm, HS, Hnc, Hpt⟩
       · iapply cp_fire_crash K N' c hcN (treeData C) Dn C.txid Q A hA hcm.2.2 C
-          (C.publish (metaBuf mv) (metaSummed mv) pages) ⟨rfl, rfl⟩ ⟨hDn, htx'⟩ $$ Hreg Hst Hstw Hau Hrc1 Hnc
+          (C.publish (metaBuf mv) (metaSummed mv) pages) ⟨rfl, rfl⟩ ⟨hDn, htx'⟩ $$ Hreg Hsyn Hst Hstw Hau Hrc1 Hnc
       imodintro; iframe
   imod Hstep with ⟨Hnc, Hm, HS, Hpt⟩
   imodintro
