@@ -164,6 +164,13 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   E₀`), `lease.lessorFresh_elim`, `auth.namesFresh_on_iff`/`_off`, `rafthttp.memberNet_elim` (netHttpOk, `γn.N/dir`,
   `netDirOk`, `rafthttp.bootCfg`). (4) Link (step 3): `etc/gen-link.py` emits `theorem r : spec := wp_proof args` with
   instance binders only (SEM_PREMISES), no ordinary hypothesis; so `hU` needs the plan's hand-written linking module.
+  **Build result (fk-lean2, commit `a889cd0c9a`, 44 targets; the 45th, `notes.axiom-review.c-i1-swap.SwapRev`, is no
+  Lake target): RED, one module.** Only `NewServerArm` failed: `NewServerArm.lean:25:39`, `:25:55`, `:33:59` "failed to
+  synthesize instance" (the `SrvCustody GF` binders of `dsProved` and `dsProved_solo_*`, declared outside the `section law`
+  variables; `SrvCustody` needs the section's instances). Fix, not applied: move `dsProved` and its two lemmas inside
+  the `section law` variables. Lake listed no other failed target, so the spec edit (`specOff`, `specCase`, `spec`), the
+  `wp_proofOff` rename, `newServerMode` and both Links built. Written and unverified: nothing else. Not written: step 2's
+  proof file, steps 3-5.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
