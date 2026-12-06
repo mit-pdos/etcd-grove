@@ -19131,3 +19131,50 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 
 - Drafted for the floored verdict (`notes/p2-authn.md`, superseded section). **Not taken, see #84 7447546812**: (P), the
   plain verdict, needs no ordering; a floor goes in later, as a strengthening, if a client ever holds `n > 0`.
+
+## 2026-12-06 — (W) `togRPCError`'s table and the auth wrapper: `authNotEnabledDesc` only at `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `v3rpc/Base.lean`'s `grpcErrMapOk` (a third key `ka`), `grpcErrMap`; `InvKV.lean`'s `grpcErrOut` (vocabulary of
+  `Spec/…/api/v3rpc/togRPCError.lean`); `ctxErrDescs`; `Spec/…/api/v3rpc/AuthServer__Authenticate.lean` (a message
+  property `Pm`, post `authWrapOutP Pm Q`).
+- **Defect:** the wrapper's post keeps no relation between the gRPC status and the server's error (`togRPCError_plain`,
+  `P := True`); (a3)'s `authNotEnabledDesc` clause cannot be proved.
+- **Evidence:** `v3rpc/util.go:39-108` (one map entry with `rpctypes.ErrGRPCAuthNotEnabled`, `:88`); `rpctypes/error.go:72`.
+- **Change:** notes/p2-authn.md §6 (W1)-(W3), exact before/after.
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
+
+- **Spec:** `Spec/…/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean` (error arm
+  `∗ propErrIs err`); `EtcdServer__Authenticate.lean` ((a2)'s error arm `∗ authnErrIs err`).
+- **Defect:** the error arms keep only `applyErrIs` (some message), so no caller can tell the fallback's description.
+- **Evidence:** `v3_server.go` `processInternalRaftRequestOnce`'s returns; `Authenticate` (`v3_server.go:837-888`).
+- **Change:** notes/p2-authn.md §6 (S1), (S2).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (i) protobuf marshal's message: the kvscw lead's `proto.MarshalIRR.spec`, a named law until it lands (#84 part 2, (A))
+
+- **Spec:** none edited here. `processInternalRaftRequestOnce.wp_proof` takes `marshalErrMsgL.law` (the kvscw lead's
+  error arm, #84 7447481106, 7447499653, `MarshalIRR.lean:112,121,162` on `kvscw-proof/2026-12-05`).
+- **Defect:** on `lean`, `MarshalIRR`'s error arm is `applyErrIs err` only.
+- **Change:** notes/p2-authn.md §6 (i). **Open:** the law has no proof on this branch before kvscw lands (§6 (i),
+  options (a)-(c)).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (ii) raft's `ErrStopped`/`ErrProposalDropped` messages: an API law (#84 part 2, (A))
+
+- **Spec:** `Spec/go_etcd_io/raft/v3/Api.lean`: new `raft.errVarMsgs` (a theorem from `isInitialized`, `Base.lean:278-279`).
+- **Defect:** raft's API exports the errors' identities (`ApiCtx.lean:35,107`) but not their messages.
+- **Evidence:** raft `raft.go` `ErrStopped = errors.New("raft: stopped")`, `node.go`
+  `ErrProposalDropped = errors.New("raft proposal dropped")`.
+- **Change:** notes/p2-authn.md §6 (ii).
+- **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (iii) the token contract's `assign` error: not `ErrAuthNotEnabled` (#84 part 2, (A))
+
+- **Spec:** `auth/InvAuth.lean:776-823`, `tokenProviderOkA`/`tokenProviderOk` (a definition; met by the proved simple and
+  nop providers; no axiom).
+- **Defect:** the error clause `∃ e : AuthErr, authErrOf e err` allows `ErrAuthNotEnabled`, which (a4) must exclude.
+- **Evidence:** `simple_token.go:215-226` (no such error); `store.go:339,367` (its only sources).
+- **Change:** `∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err` (notes/p2-authn.md §6 (iii)).
+- **Decision:** pending coordinator-E.

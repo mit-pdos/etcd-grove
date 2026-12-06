@@ -396,3 +396,290 @@ Ledger entries first (drafted, `notes/specs-only/ledger.md`, "pending coordinato
 (`raftRequest`, `processInternalRaftRequestOnce`) → (a1) → (a2) with the helper lemma → (a3), the table arm, `_M`/`_D` →
 VM build, gates → the fresh non-author `axiom` review (scope: 7444878029 and §2 above). Estimate: two days, (a7) and the
 helper lemma the uncertain part. `etcdSvcRest` then holds only `LeaseTimeToLive` (#81's (b) with the keys).
+
+## 6. (A): the description `authNotEnabledDesc` only for `ErrAuthNotEnabled` — callee-spec drafts (pending coordinator-E)
+
+coordinator-E chose (A) (#84 7448009070). (a1), (a2) and (a4)-(a6) go as in §0. `authWrapOut` must relate the gRPC
+status to the server's error through `togRPCError`'s table. Each message fact comes from its callee's own spec
+(Upamanyu: axioms are per-function specs, never path-level properties). This section is the spec-first text of every
+change beyond (a1)-(a6). None of it is edited until coordinator-E's OK.
+
+**Why the message facts are needed.** `togRPCError(e0)` (`v3rpc/util.go:98-108`) returns one of three things:
+- a context error, as it is;
+- the table's value `toGRPCErrorMap[e0]`;
+- `status.Error(codes.Unknown, e0.Error())`.
+
+Only the table's value at `auth.ErrAuthNotEnabled` (`rpctypes.ErrGRPCAuthNotEnabled`, `rpctypes/error.go:72`) has the
+description `"etcdserver: authentication is not enabled"`:
+- No other value has it: the map literal (`util.go:39-96`) has one entry with that value.
+- No key's `Error()` is it. Every key is a server-side error, with a message starting `auth: `, `etcdserver: `,
+  `mvcc: `, `membership: `, `lease ` or `context `.
+- The only error with that message anywhere in `server/` and `api/` is that status error itself
+  (`rpctypes/error.go:72`, and its client-side `Error` wrapper at `:142` and `:209`).
+
+For the fallback, the description is `e0.Error()`. So the proof needs every error `EtcdServer.Authenticate` can return to
+have another message.
+
+Lean's `togRPCError.spec` already carries this: its post `grpcErrOut P e0 e` says the fallback's description satisfies
+`P` if `errMsgP e0 P` held at the call. Two things lose it today:
+- The wrapper calls `togRPCError_plain`, which fixes `P := fun _ => True`.
+- The errors' identities are lost on the way: `applyErrIs` keeps only "`Error()` returns some message" (`errMsgOk`).
+
+The Range path already does this for `ErrFutureRev` and `ErrCompacted`: `rangeErrDesc_of_grpcErrOut` and
+`errMsgP_of_rangeErrOut` in `ServerKVOn.lean`, with the errors' identities in `rangeErrOut` (`ReadOn.lean:273`). (A) does
+the same for `ErrAuthNotEnabled`.
+
+New name, beside `futureRevDesc`/`compactedDesc` (`cache/v3/Base.lean:104`); (a3) uses it:
+
+```lean
+/-- `rpctypes.ErrGRPCAuthNotEnabled`'s description (`rpctypes/error.go:72`). -/
+def authNotEnabledDesc : GoString := go!"etcdserver: authentication is not enabled"
+```
+
+### (W1) The table: only `ErrAuthNotEnabled` maps to `authNotEnabledDesc` (`v3rpc/Base.lean:134`, `grpcErrMapOk`)
+
+Before:
+
+```lean
+def grpcErrMapOk (M : GMap GoInterface GoInterface) (kf kc : GoInterface) : IProp GF :=
+  iprop(⌜grpcErrMapKeys M kf kc⌝ ∗
+    □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
+      (∃ mv : GoString, descIs v mv ∗ ⌜(mv = futureRevDesc → k = kf) ∧ (mv = compactedDesc → k = kc)⌝) ∗
+      (∃ mk : GoString, descIs k mk ∗ ⌜mk ≠ futureRevDesc ∧ mk ≠ compactedDesc⌝)))
+```
+
+After: a third key `ka`, auth's `ErrAuthNotEnabled`, as `kf` and `kc` are mvcc's two.
+
+```lean
+def grpcErrMapOk (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface) : IProp GF :=
+  iprop(⌜grpcErrMapKeys M kf kc⌝ ∗
+    □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ →
+      (∃ mv : GoString, descIs v mv ∗ ⌜(mv = futureRevDesc → k = kf) ∧ (mv = compactedDesc → k = kc) ∧
+        (mv = authNotEnabledDesc → k = ka)⌝) ∗
+      (∃ mk : GoString, descIs k mk ∗
+        ⌜mk ≠ futureRevDesc ∧ mk ≠ compactedDesc ∧ mk ≠ authNotEnabledDesc⌝)))
+```
+
+`grpcErrMap` (`Base.lean:158`) and `grpcErrOut` (`InvKV.lean:333`, `togRPCError.spec`'s post) bind `ka` beside `kf` and
+`kc`: `∃ … ka, … ∗ globalAddr auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapOk M kf kc ka ∗ …`. The rest is unchanged.
+
+- **Go:** `util.go:39-96` (the map literal; `:88` is the one entry with `ErrGRPCAuthNotEnabled`), `rpctypes/error.go:72`.
+- **Proof:**
+  - `v3rpc/ErrMapInit.lean`: the per-entry lemma takes the third conjunct.
+  - The generated `v3rpc/InitLinked.lean`: `etc/gen-init.py`'s per-entry arguments get one more `decide` per entry.
+    Entry 47, `ErrAuthNotEnabled`, gets `fun _ => rfl`.
+  - Users of `grpcErrMapOk`/`grpcErrOut` (`ServerKVOn.lean`, `InvCluster.lean`, `InvAuthAdmin.lean`, the two
+    `authMaintenanceServer` specs) get the extra binder and conjunct.
+- Not an axiom: the map is built by the translated initializer.
+
+### (W2) The context errors' descriptions (`v3rpc/Base.lean:263`, `ctxErrDescs`)
+
+`ctxErrDescs`'s two `⌜m ≠ futureRevDesc ∧ m ≠ compactedDesc⌝` become `⌜m ≠ futureRevDesc ∧ m ≠ compactedDesc ∧
+m ≠ authNotEnabledDesc⌝`. The descriptions are `"context canceled"` and `"context deadline exceeded"`, for `togRPCError`'s
+pass-through branch. Proved where it is now, in v3rpc's facts, with one more `decide` each.
+
+### (W3) The wrapper keeps `togRPCError`'s branch (`v3rpc/InvAuthServer.lean:67`, `AuthServer__Authenticate.lean`)
+
+New, beside `authWrapOut`, which the other 17 wrappers keep:
+
+```lean
+/-- `authWrapOut`, keeping what `togRPCError` made of the server's error at the message property `P`
+(`grpcErrOut`). -/
+def authWrapOutP (P : GoString → Prop) (Q : Loc → GoInterface → IProp GF) (resp : Loc) (err : GoInterface) :
+    IProp GF :=
+  iprop((⌜err = GoInterface.nil⌝ ∗ Q resp GoInterface.nil) ∨
+    (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+      ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗ Q null e0 ∗ grpcErrOut P e0 err))
+```
+
+`v3rpc.AuthServer.Authenticate.spec`, before:
+
+```lean
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
+  {{ isPkgInit v3rpc ∗ v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ctx) r P Q }}
+    …
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOut Q resp err }}
+```
+
+After, with the caller's message property `Pm`, which `Q`'s errors give:
+
+```lean
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF)
+    (Pm : GoString → Prop),
+  {{ isPkgInit v3rpc ∗ v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ctx) r P Q ∗
+      □ (∀ e0 : GoInterface, Q null e0 -∗ Q null e0 ∗ v3rpc.errMsgP e0 Pm) }}
+    …
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOutP Pm Q resp err }}
+```
+
+The proof uses `togRPCError.spec` at `Pm`, with the premise's `errMsgP`, instead of `togRPCError_plain`.
+
+The table lemma is not a spec. It goes in `v3rpc`, beside `rangeErrDesc_of_grpcErrOut`:
+
+```lean
+theorem authNotEnabled_of_grpcErrOut (M : auth.AuthMode) (e0 e : GoInterface) :
+    isPkgInit v3rpc ⊢ isPkgInit auth -∗
+      grpcErrOut (fun m => m ≠ authNotEnabledDesc) e0 e -∗ auth.notEnabled M e0 -∗
+      ∃ m : GoString, descIs e m ∗ (⌜m = authNotEnabledDesc⌝ -∗ auth.enabledVerdict M false)
+```
+
+Its cases:
+- pass-through: a context error, by `ctxErrDescs`;
+- mapped: `grpcErrMapOk`'s `k = ka`, then `notEnabled`;
+- fallback: by `P`.
+
+`etcd_authenticateHandlerOk` (`client/v3/AuthnServedOn.lean:96`) then builds `handlerErrOut Ψe err` from this lemma and
+(a3)'s two `□` clauses, instead of `handlerErrOut_allSrv`.
+
+### (S1) `processInternalRaftRequestOnce` and `raftRequest` say which error (`Spec/…/EtcdServer__processInternalRaftRequestOnce.lean`, `EtcdServer__raftRequest.lean`)
+
+New, in `etcdserver/InvRequest.lean` beside `readErrIs`:
+
+```lean
+/-- **The errors `processInternalRaftRequestOnce` returns before or around its proposal** (persistent): one of the
+server's error variables (`srvErrVarNames`: `etcdserver/errors`' seven of `srvErrVars`, auth's `ErrAuthOldRevision`),
+an auth error variable (`AuthInfoFromCtx`, `authErrVarIs`), a context error, one of raft's (`ErrProposalDropped`,
+`ErrStopped`: `node.Propose`'s), or the marshal's (protobuf's, (i)). -/
+def propErrIs (err : GoInterface) : IProp GF :=
+  iprop((∃ g : GoString, ⌜g ∈ srvErrVarNames⌝ ∗ globalAddr g ↦□ err) ∨ authErrVarIs err ∨
+    context.isCtxErr err ∨ raft.errProposalDropped err ∨ raft.errStopped err ∨ marshalErrIsL err)
+```
+
+`processInternalRaftRequestOnce.spec`'s error arm before, with (a6) applied:
+
+```lean
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq ∗
+          (auth.authErrOf .authNotEnabled err -∗ False))
+```
+
+After:
+
+```lean
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq ∗
+          (auth.authErrOf .authNotEnabled err -∗ False) ∗ propErrIs err)
+```
+
+`raftRequest.spec`'s `srvMaybeDeposited ρ rq` disjunct likewise gets `∗ propErrIs err`. Its other disjunct, the apply's
+error, already says which error: `appliedErrM`'s `resultIsM`, which for `Authenticate` is `authnOut`'s
+`∃ e, authErrOf e err`.
+
+- **Go:** `v3_server.go`, `processInternalRaftRequestOnce` (about lines 1059-1120 at the pin). Its error returns:
+  - `ErrTooManyRequests`;
+  - `AuthInfoFromCtx`'s error;
+  - `r.Marshal()`'s error;
+  - `ErrRequestTooLarge`;
+  - `s.r.Propose`'s error (raft `node.go`: `ErrStopped`, `ErrProposalDropped`, the context's);
+  - `parseProposeCtxErr`'s (`ErrCanceled`/`ErrTimeout*`);
+  - `ErrStopped`.
+- **Proof:** each return's identity is already in the proof: the bridge lemmas `applyErrIs_of_*` (`NodeBridge.lean`)
+  take it from raft's `propErrS`. The post now keeps it. Callers (`raftRequest.wp_proof` and its callers) drop it.
+
+### (S2) `EtcdServer.Authenticate`'s error arm says which error (`Spec/…/EtcdServer__Authenticate.lean`)
+
+(a2)'s error arm `(⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err)` gains `∗ authnErrIs err`:
+
+```lean
+/-- **`Authenticate`'s errors** (persistent): the read index's (`readErrIs`), `CheckPassword`'s or the apply's (auth
+error variables, `authErrVarIs`), the proposal's (`propErrIs`). -/
+def authnErrIs (err : GoInterface) : IProp GF :=
+  iprop(readErrIs err ∨ authErrVarIs err ∨ propErrIs err)
+```
+
+The message lemma is not a spec. It goes in `v3rpc`, like `errMsgP_of_rangeErrOut`, and comes from the packages' facts:
+auth's `authErrMsgs` cells, `etcdserver/errors`' `errorsMsgs`, context's, raft's (ii) and protobuf's (i).
+
+```lean
+theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit auth ⊢ isPkgInit etcdserver.errors -∗ isPkgInit raft -∗ marshalErrMsgL.law -∗
+      authnErrIs err -∗ errMsgP err (fun m => m ≠ authNotEnabledDesc)
+```
+
+### (i) Protobuf marshal: the kvscw lead's `proto.marshalErrIs`/`marshalErrMsg`, as a named law until it lands
+
+The kvscw lead's MarshalIRR edit (#84 7447481106, 7447499653) is not on `lean` (`2ca7c8eb05`). It is on branch
+`kvscw-proof/2026-12-05`, `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean:112,121,162`. Its error arm:
+
+```lean
+      (⌜err ≠ GoInterface.nil ∧ ¬ apply.irrUtf8Ok rq⌝ ∗ applyErrIs err ∗ ⌜proto.marshalErrIs err⌝ ∗
+        errMsgP err proto.marshalErrMsg)
+```
+
+It is not duplicated here. Until it lands, `processInternalRaftRequestOnce.wp_proof` takes its shape as a named law, in
+`etcdserver/MarshalErrLaw.lean` (a defs module):
+
+```lean
+/-- **The marshal's error, as the kvscw lead's `proto.MarshalIRR.spec` states it** (#84 7447481106; not on `lean` yet):
+`MarshalIRR`'s error arm with `marshalErrIsL err ∗ errMsgP err marshalErrMsgL`, `…L` the same text as
+`proto.marshalErrIs`/`proto.marshalErrMsg` (MarshalIRR.lean:112,121 on that branch). Replaced by `proto.MarshalIRR.spec`
+itself when it lands. -/
+abbrev marshalErrMsgL.law : Prop := <proto.MarshalIRR.spec with that error arm, verbatim but the two names>
+```
+
+**Open (needs a decision).** Before kvscw lands, nothing on this branch proves that law. The `Link` cannot discharge it
+without a `sorry` or an axiom, which would raise a baseline. The options:
+- (a) Land (A)'s (S1)-(S2) after kvscw, rebased on it, with no law.
+- (b) Merge `kvscw-proof/2026-12-05` into this branch (their edit, not a copy).
+- (c) Make the law a temporary `sorry` (a baseline raise).
+
+My recommendation is (a), doing (W1)-(W3), (ii), (iii) and (a1)-(a6) meanwhile.
+
+### (ii) raft's two errors' messages: an API law (`Spec/go_etcd_io/raft/v3/Api.lean`, `etc/api/raft.txt`)
+
+raft's `isInitialized` (`Proof/go_etcd_io/raft/v3/Base.lean:278-279`) already holds
+`errorsNewVar ErrStopped go!"raft: stopped"` and `errorsNewVar ErrProposalDropped go!"raft proposal dropped"`;
+`Init.lean:338-339` proves them. Nothing exports them: the server's `InitLinked` reads them through `import all`.
+
+New law; nothing is unsealed:
+
+```lean
+/-- **raft's two error variables' messages** (`raft.go`: `errors.New("raft: stopped")`, `node.go`:
+`errors.New("raft proposal dropped")`), from raft's initializer. -/
+theorem raft.errVarMsgs :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      EtcdGrove.errorsNewVar go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" ∗
+      EtcdGrove.errorsNewVar go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped"
+```
+
+It is a law (a theorem of `Api.lean`, proved from `isInitialized`), not an axiom. `etc/api/raft.txt` is unchanged, since
+`Api` is already listed.
+
+### (iii) The token provider's `assign` does not return `ErrAuthNotEnabled` (`auth/InvAuth.lean:776-823`, `tokenProviderOkA`/`tokenProviderOk`)
+
+The contract is a definition, not an axiom, and proofs meet it:
+- the simple provider: `tokenSimple_assign` (`TokenSimple.lean:385`), packaged as `token_simple_ok`
+  (`etcdserver/Results.lean:2084`);
+- the nop provider (`TokenNop.lean:36`).
+
+The JWT provider is out of scope: it has no `assign` spec (the contract's docstring, `InvAuth.lean:770-772`).
+
+`assign`'s error clause before, in both definitions:
+
+```lean
+      (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }})
+```
+
+After:
+
+```lean
+      (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
+        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }})
+```
+
+- **Go:**
+  - `simple_token.go:215-226`: `assign` returns `nil`, or `errors.New("failed to assign")` when the context has no
+    revision. `authnCtx` excludes that case, so the proof's error branch is unreachable (`tokenSimple_assign` takes only
+    `ileft`).
+  - `jwt.go:93-124`: out of scope.
+  - `ErrAuthNotEnabled` is returned only at `store.go:339` and `:367`.
+- **Why:** (a4) needs the store's `Authenticate` to return `ErrAuthNotEnabled` only when auth is off. The contract as it
+  stands allows the provider to return it.
+- **Proof:** `tokenSimple_assign` and `TokenNop` are unchanged in substance, since the error arm is never taken.
+  `authStore.Authenticate.wp_proof` uses the new conjunct.
+- No axiom changes. Per the instruction this is a proved provider's fact, so it needs no Go check or axiom review. It is
+  listed here because the contract is the callee's spec.
+
+### Order
+
+(a1)-(a6) now (approved). After the OK: (iii), (ii), (W1)-(W3), (S1)-(S2), then (a3) and the table arm. (i) depends on
+the open question.
