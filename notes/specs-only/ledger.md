@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (its proof file is an
+  axiom). SpecPlan's `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` is over an
+  opaque `dbReader r img` with no receipt (below its abstraction): nothing to converge, no SpecPlan edit.
+- **Defect.** The post's `snapSaved γd id` puts the file in the snapshot directory's invariant as `fileHoldsMDurS`, whose
+  `boltImageRcpt` is the time receipt `⧖ txid` of the image's txid; the premise bounds the stream's bytes only by
+  `boltImage` (txid below `2^63`), so a caller with a reader of a crafted image (txid `2^61`) gets a receipt the program
+  never earned, and with `ReceiptBoundLe GF (2^60)` a false proof. `SaveDBFrom` copies bytes and parses nothing.
+- **Evidence.** `examples/axiomcx/savedbrcpt` (Go, deterministic), `notes/axiom-review/savedbfrom-rcpt.md`; the design
+  `/shared/tmp/zeldovich-coordinator/issue88/savedb/FIX.md`; the non-author review of receipts' globality across machines
+  (`review-rcpt-global.md` there; its five conditions are in the new docstrings).
+- **Change (before → after).** One binder `T : Nat`; premise `∀ t, Φ (r0 ++ t) → backend.boltImage t D` →
+  `∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T`; pre `… ∗ □ img id D` → `… ∗ □ img id D ∗ ⧖ T`;
+  post unchanged. New vocabulary: `bbolt.boltImageLe` (sealed, bbolt's API; the bound inside `fileRcpt`) with the proved
+  law `boltImageRcpt_of_le`, and `backend.boltImageLe`. The new spec is implied by the old (it only narrows). The receipt
+  is threaded from the sender's read transaction (`bbolt.boltTxLe`, `Tx.WriteTo`, backend `snapLe`/`snapshot.WriteTo`,
+  `newSnapshotReaderCloser`, `createMergedSnapshotMessage`, `netSnapBundle`, `snapBundleTo`, `snapSReq`), all proved.
+- **Decision.** Approved by coordinator-E (#88 7453319411: the T-form exactly, `boltImageLe` sealed, the law proved,
+  `T` tied to the stream's property in `snapSReq`, never a free-standing `∃ T, ⧖ T`); on `i88-savedb/2026-12-06`.
+
 ## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
 
 - **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,
@@ -22153,3 +22174,27 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   txn.responseOpIs` and the `nomention` report over all roots at the gated head (its output in the land request).
   Non-author check: pending.
 - **Decision.** OK to (A), (B) only if (A) proves infeasible (coordinator-E, #81 7454609716).
+## 2026-12-06 — `recoverSnapshot.specM`, `recoverSnapshot.specTM`: `recoverSnapshot.specAtM`'s instances at the restart's files (not torn) and at the crash contract's files (new proved specs, instances only; B4-R R6, so that `recoverSnapshot.wp_proofAtM` is linked)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`, beside
+  `spec`/`specT`, each `specAtM` at the arguments `spec`/`specT` give `specAt` (nothing else):
+  - `recoverSnapshot.specM := recoverSnapshot.specAtM true walFilesR (fun _ => True) (fun _ => False)`;
+  - `recoverSnapshot.specTM := ∀ γd img Rm, recoverSnapshot.specAtM false walFilesRT (fun dd => snapDirInvB
+    (config.snapDirOf dd) γd img Rm) (snapSaved γd)`.
+  Proved by `recoverSnapshot.wp_proofM`/`wp_proofTM` (`wp_proofAtM` at `specFilesAt_R`/`specFilesAt_T`, as
+  `wp_proof`/`wp_proofT` are `wp_proofAt`'s). No existing statement changes: `spec`, `specT`, `specAt`, `specAtM` keep
+  their text. SpecPlan: none.
+- **Defect.** Nothing in the server's `Link` provides `recoverSnapshot.specAtM` at any files form: the Link has
+  `wp_recoverSnapshot`/`wp_recoverSnapshotT` (`specAt`'s instances), so `bootstrapBackend.wp_proofRestartAtM` (over
+  `specAtM`) cannot be linked, and `wp_proofRestartAt` (over `specAt`) stays a second copy of its proof.
+- **Before/after.** Before: `spec := specAt true walFilesR …`, `specT := ∀ γd img Rm, specAt false walFilesRT …`. After:
+  the same two, plus `specM`/`specTM`, the same arguments at `specAtM`.
+- **Uses.** `bootstrapBackend.wp_proof` takes `specM` and `wp_proofRestartT` takes `specTM`; `wp_proofRestartAt`
+  becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
+  `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
+- **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+- **Folded (2026-12-06, the land queue's mode check: `specM`/`wp_proofM` count as twins).** One spec: the old
+  `spec`/`specT` (over `specAt`) and `wp_proof`/`wp_proofT` deleted (nothing else used them), and `specM`→`spec`,
+  `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
+  changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
+  `specAt_of_M`, kept). Link: the plain and `+T` entries again.

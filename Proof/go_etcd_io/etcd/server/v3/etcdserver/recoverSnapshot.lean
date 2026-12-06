@@ -2,7 +2,7 @@
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean` (bootstrap restart S4-A, claim #34,
 2026-12-02): `recoverSnapshot` over its callees' specs, three of them PROPOSED (`proto.CloneWalCs.spec`,
 `proto.SizeSnapshot.spec`, `raftpb.ConfState.String.spec`). Lean-first. (Bootstrap restart S6, 2026-12-03, P2) One proof
-for every files form (`recoverSnapshot.wp_proofAt`, over `wal.ValidSnapshotEntries.specFilesAt`): the canonical spec
+for every files form (`recoverSnapshot.wp_proofAtM`, over `wal.ValidSnapshotEntries.specFilesAt`): the canonical spec
 at the files not torn (`recoverSnapshot.wp_proof`, over `specFilesR`) and the crash contract's files maybe torn
 (`recoverSnapshot.wp_proofT`, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`).
 -/
@@ -1038,7 +1038,8 @@ theorem recoverSnapshot.wp_proofAt (nt : Bool)
   recoverSnapshot.specAt_of_M nt Fw Ph Tk (recoverSnapshot.wp_proofAtM nt Fw Ph Tk hWALDir hVSE hNSE hGT hGI hClone
     hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg)
 
-/-- **`recoverSnapshot` at the files not torn** (the canonical spec): `wp_proofAt`'s instance, over `specFilesR`. -/
+/-- **`recoverSnapshot` at the files not torn** (the canonical spec; B4-R R6, 2026-12-06: the recovery's open in any
+mode): `wp_proofAtM`'s instance, over `specFilesR`. -/
 theorem recoverSnapshot.wp_proof
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hVSE : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG))
@@ -1058,11 +1059,11 @@ theorem recoverSnapshot.wp_proof
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.spec (GF := GF) (hG := hG) :=
-  recoverSnapshot.wp_proofAt true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
+  recoverSnapshot.wp_proofAtM true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
     hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 
-/-- (S6, P2) **`recoverSnapshot` at the crash contract's files, maybe torn**: `wp_proofAt`'s instance, over the
-server's `?` law `wal.ValidSnapshotEntries.tornLaw` (`specFilesAt_T`). -/
+/-- (S6, P2) **`recoverSnapshot` at the crash contract's files, maybe torn** (B4-R R6, 2026-12-06: the recovery's open
+in any mode): `wp_proofAtM`'s instance, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`. -/
 theorem recoverSnapshot.wp_proofT
     (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
     (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
@@ -1082,7 +1083,7 @@ theorem recoverSnapshot.wp_proofT
     (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
     (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
     recoverSnapshot.specT (GF := GF) (hG := hG) := fun γd img Rm =>
-  recoverSnapshot.wp_proofAt false walFilesRT
+  recoverSnapshot.wp_proofAtM false walFilesRT
     (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
     hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 
