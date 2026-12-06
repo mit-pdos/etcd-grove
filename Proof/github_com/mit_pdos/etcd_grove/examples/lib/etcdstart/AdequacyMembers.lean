@@ -45,7 +45,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
   etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdFsNoErr
 variable [GoGlobalContext]
 variable {GF : BundledGFunctors}
@@ -85,7 +85,7 @@ theorem progOk_walAreas [hG : HeapGS .hasLC GF] [go.BasicIntoValInj] (hPre : Abs
   refine ⟨getInit, I, Hinit, ?_⟩
   iintro HI Htok ⟨HB, Hl⟩
   imod etcdNetFs_start σ hfs $$ Hl with ⟨#Hinv, -, Ht⟩
-  iapply wp_walAreas hPre etcdFsExts_sat etcdFsExts_satL _ hfs Ds hDs hW hF ⟨hrb⟩ body hbody _ $$ Hinv Ht
+  iapply wp_walAreas hPre etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM _ hfs Ds hDs hW hF ⟨hrb⟩ body hbody _ $$ Hinv Ht
   iintro Hw
   iapply Hbody $$ HI Htok [HB Hw]
   iframe

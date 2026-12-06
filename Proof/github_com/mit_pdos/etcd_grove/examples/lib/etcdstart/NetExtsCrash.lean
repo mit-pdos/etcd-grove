@@ -2,15 +2,15 @@
 
 # The etcd examples' extensions over the network, with crashes (etcd-dist D4c, 2026-11-24)
 
-`etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSem, netExt]`) with a crash interpretation,
+`etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSemStall, netExt]`) with a crash interpretation,
 for deployments whose machines crash and restart (`notes/etcd-dist-plan.md` §12): the file extension's
-at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29, and the WAL's `W1` since 2026-12-03), the net
+at `etcdFsSemStall` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSemStall`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29, and the WAL's `W1` since 2026-12-03), the net
 extension's (`Net.net_crash_interp`: nothing), and **any** crash interpretation `C` of the issue record
 (D4b designs the one the proofs will use: the record keyed by incarnation). Over it, `DistCrashAdequacy.lean`'s
 general corollary with `Robust`'s thread bound applies (`robust_of_dist_crash_adequacy_etcdNet`, over
 `robust_of_dist_crash_adequacy_fsT`): the crash resources split into the file extension's
 and the issue record's (`etcdNet_crashStart_split`), and the initial states' conditions come from
-`Robust`'s premises and each crashing machine's `FsInit` (`etcdNetExts_crashInitP`; `etcdFsSem`,
+`Robust`'s premises and each crashing machine's `FsInit` (`etcdNetExts_crashInitP`; `etcdFsSemStall`,
 `Fs.fsSemWithS`, has no `initLocal` until D4a).
 
 On this branch (stacked on D4b, `etcd-safe-d4b/2026-11-24`, a trusted change pending sign-off): `C` is
@@ -35,16 +35,16 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Robustness
 
--- `etcdFsSem`'s crash premise `etcdCQ` (`bbolt.BoltCrashDb ∧ WalFs.W1 walCodec`) and `etcdCQ_exists` are in `FsExts.lean`.
+-- `etcdFsSemStall`'s crash premise `etcdCQ` (`bbolt.BoltCrashDb ∧ WalFs.W1 walCodec`) and `etcdCQ_exists` are in `FsExts.lean`.
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdFsSemStall
   etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS
 
 /-- The crash interpretations of `etcdNetExts`, for a crash interpretation `C` of the issue record: `C`,
-the file extension's at `etcdFsSem`, the net extension's. -/
+the file extension's at `etcdFsSemStall`, the net extension's. -/
 @[reducible] def etcdNetExtsCrashInterp
     (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp) : GooseCrashInterp :=
-  ⟨(C, Fs.fs_crash_interpS etcdSQ etcdCQ, Net.net_crash_interp, reflect_crash_interp, ⟨⟩)⟩
+  ⟨(C, Fs.fs_crash_interpS etcdFsSemStall etcdCQ (fun _ _ h => h), Net.net_crash_interp, reflect_crash_interp, ⟨⟩)⟩
 
 /-- The issue record's crash resources of the generations `L` and `L'`, under `C`. -/
 def etcdIdCrashRest (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp)
