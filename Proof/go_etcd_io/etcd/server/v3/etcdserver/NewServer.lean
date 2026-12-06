@@ -1684,7 +1684,7 @@ theorem NewServer.wp_proofGAtA_keeps
   ihave #HkvSG : srvApi.kvStoreInvG (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws) γm (srvApi.kvNx ρ.rd)
       (kvCpOk ρ.rd.kv) E₀.γs $$ []
-  · iExactEq HkvS; rw [srvApi.kvStoreInv_eq]
+  · iExactEq HkvS; rw [srvApi.kvStoreInv_eq]; rfl
   imod srvApi.writer_facts (srvApi.kvNx ρ.rd) (kvCpOk ρ.rd.kv) Hp Hr _ γm E₀.γs [[], []] (-1)
     $$ HkvSG Hw0 with ⟨Hw0, #Hlb0, #Hnx0, -, -⟩
   -- (auth-lease S4 item 7b F4) the lessor-window tie (`srvApi.tie_alloc`): the apply thread's half of the store's

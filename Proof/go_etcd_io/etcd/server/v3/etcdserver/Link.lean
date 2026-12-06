@@ -314,7 +314,6 @@ public import Proof.errors.IsCtxErr
 public import Proof.errors.IsStatusErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.allowMethod
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp.serveVersion
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsTouchData
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootFsWalExist
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap
@@ -2156,54 +2155,6 @@ theorem config.ServerConfig.wp_hasLocalMember :
     config.ServerConfig.hasLocalMember.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.hasLocalMember.wp_proof fmt.wp_Errorf
 
-theorem v2stats.wp_NewLeaderStats :
-    v2stats.NewLeaderStats.spec (GF := GF) (hG := hG) :=
-  v2stats.NewLeaderStats.wp_proof zap.wp_NewNop
-
-theorem idutil.wp_NewGenerator :
-    idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
-  idutil.NewGenerator.wp_proof idutil.wp_lowbit
-
-theorem math.wp_Ceil :
-    math.Ceil.spec (GF := GF) (hG := hG) :=
-  math.Ceil.wp_proof
-
-theorem lease.wp_newLeaseExpiredNotifier :
-    lease.newLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
-  lease.newLeaseExpiredNotifier.wp_proof
-
-theorem lease.LeaseExpiredNotifier.wp_Len :
-    lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Len.wp_proof
-
-theorem lease.LeaseExpiredNotifier.wp_Peek :
-    lease.LeaseExpiredNotifier.Peek.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Peek.wp_proof lease.LeaseExpiredNotifier.wp_Len
-
-theorem lease.LeaseQueue.wp_Pop :
-    lease.LeaseQueue.Pop.spec (GF := GF) (hG := hG) :=
-  lease.LeaseQueue.Pop.wp_proof
-
-theorem lease.Lease.wp_expired :
-    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  lease.Lease.expired.wp_proof
-
-theorem lease.lessor.wp_findDueScheduledCheckpoints :
-    lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
-  lease.lessor.findDueScheduledCheckpoints.wp_proof
-
-theorem lease.lessor.wp_checkpointScheduledLeases :
-    lease.lessor.checkpointScheduledLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.checkpointScheduledLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findDueScheduledCheckpoints
-
-theorem lease.lessor.wp_clearScheduledLeasesCheckpoints :
-    lease.lessor.clearScheduledLeasesCheckpoints.spec (GF := GF) (hG := hG) :=
-  lease.lessor.clearScheduledLeasesCheckpoints.wp_proof
-
-theorem lease.lessor.wp_clearLeaseExpiredNotifier :
-    lease.lessor.clearLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
-  lease.lessor.clearLeaseExpiredNotifier.wp_proof lease.wp_newLeaseExpiredNotifier
-
 theorem storage.wp_NewBackendHooks :
     storage.NewBackendHooks.spec (GF := GF) (hG := hG) :=
   storage.NewBackendHooks.wp_proof
@@ -2276,9 +2227,53 @@ theorem membership.RaftCluster.wp_MemberOwned :
     membership.RaftCluster.Member.specOwned (GF := GF) (hG := hG) :=
   membership.RaftCluster.Member.wp_proofOwned membership.Member.wp_Clone
 
+theorem idutil.wp_NewGenerator :
+    idutil.NewGenerator.spec (GF := GF) (hG := hG) :=
+  idutil.NewGenerator.wp_proof idutil.wp_lowbit
+
 theorem encoding.json.wp_UnmarshalHashKVRequestPtr [HasExt reflectExt] :
     encoding.json.UnmarshalHashKVRequestPtr.spec (GF := GF) (hG := hG) :=
   encoding.json.UnmarshalHashKVRequestPtr.wp_proof _root_.Perennial.encoding.json.Unmarshal.wp etcdserverpb.HashKVRequest.wp_JSONModelUnmarshal _root_.Perennial.models_lab.jsoncodec.scanOk_scanF
+
+theorem lease.LeaseExpiredNotifier.wp_Len :
+    lease.LeaseExpiredNotifier.Len.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Len.wp_proof
+
+theorem lease.LeaseExpiredNotifier.wp_Peek :
+    lease.LeaseExpiredNotifier.Peek.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Peek.wp_proof lease.LeaseExpiredNotifier.wp_Len
+
+theorem lease.LeaseQueue.wp_Pop :
+    lease.LeaseQueue.Pop.spec (GF := GF) (hG := hG) :=
+  lease.LeaseQueue.Pop.wp_proof
+
+theorem lease.Lease.wp_expired :
+    lease.Lease.expired.spec (GF := GF) (hG := hG) :=
+  lease.Lease.expired.wp_proof
+
+theorem lease.wp_newLeaseExpiredNotifier :
+    lease.newLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
+  lease.newLeaseExpiredNotifier.wp_proof
+
+theorem lease.lessor.wp_findDueScheduledCheckpoints :
+    lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
+  lease.lessor.findDueScheduledCheckpoints.wp_proof
+
+theorem lease.lessor.wp_checkpointScheduledLeases :
+    lease.lessor.checkpointScheduledLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.checkpointScheduledLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findDueScheduledCheckpoints
+
+theorem lease.lessor.wp_clearScheduledLeasesCheckpoints :
+    lease.lessor.clearScheduledLeasesCheckpoints.spec (GF := GF) (hG := hG) :=
+  lease.lessor.clearScheduledLeasesCheckpoints.wp_proof
+
+theorem lease.lessor.wp_clearLeaseExpiredNotifier :
+    lease.lessor.clearLeaseExpiredNotifier.spec (GF := GF) (hG := hG) :=
+  lease.lessor.clearLeaseExpiredNotifier.wp_proof lease.wp_newLeaseExpiredNotifier
+
+theorem math.wp_Ceil :
+    math.Ceil.spec (GF := GF) (hG := hG) :=
+  math.Ceil.wp_proof
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -2439,6 +2434,10 @@ theorem schema.authReadTx.wp_UnsafeReadAuthEnabled :
 theorem schema.authReadTx.wp_UnsafeReadAuthRevision :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) :=
   schema.authReadTx.UnsafeReadAuthRevision.wp_proof schema.wp_unsafeReadAuthRevision
+
+theorem v2stats.wp_NewLeaderStats :
+    v2stats.NewLeaderStats.spec (GF := GF) (hG := hG) :=
+  v2stats.NewLeaderStats.wp_proof zap.wp_NewNop
 
 end links
 
@@ -4027,242 +4026,6 @@ theorem etcdhttp.wp_serveVersion [HasExt reflectExt] [go_etcd_io.etcd.server.v3.
     etcdhttp.serveVersion.spec (GF := GF) (hG := hG) :=
   etcdhttp.serveVersion.wp_proof http.RespHeader_ok http.HeaderSet_ok http.respWrite_ok etcdhttp.wp_allowMethod encoding.json.wp_MarshalVersionsPtr
 
-theorem v2stats.wp_NewServerStats :
-    v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
-  v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
-
-theorem membership.RaftCluster.wp_String :
-    membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.String.wp_proof
-
-theorem types.URLs.wp_StringSlice :
-    types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
-  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
-
-theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
-    membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.SetVersionChangedNotifier.wp_proof
-
-theorem heap.wp_Pop :
-    heap.Pop.spec (GF := GF) (hG := hG) :=
-  heap.Pop.wp_proof heap.wp_down
-
-theorem lease.LeaseExpiredNotifier.wp_Unregister :
-    lease.LeaseExpiredNotifier.Unregister.spec (GF := GF) (hG := hG) :=
-  lease.LeaseExpiredNotifier.Unregister.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push lease.LeaseQueue.wp_Pop heap.wp_Pop
-
-theorem lease.lessor.wp_expireExists :
-    lease.lessor.expireExists.spec (GF := GF) (hG := hG) :=
-  lease.lessor.expireExists.wp_proof lease.LeaseExpiredNotifier.wp_Len lease.LeaseExpiredNotifier.wp_Peek lease.LeaseExpiredNotifier.wp_Unregister lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
-
-theorem lease.lessor.wp_findExpiredLeases :
-    lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.findExpiredLeases.wp_proof lease.lessor.wp_expireExists lease.Lease.wp_expired
-
-theorem lease.lessor.wp_revokeExpiredLeases :
-    lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
-  lease.lessor.revokeExpiredLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findExpiredLeases
-
-theorem lease.lessor.wp_runLoop :
-    lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
-  lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
-
-theorem lease.wp_newLessorAt :
-    lease.newLessor.specAt (GF := GF) (hG := hG) :=
-  lease.newLessor.wp_proofAt lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
-theorem lease.wp_NewLessorAt :
-    lease.NewLessor.specAt (GF := GF) (hG := hG) :=
-  lease.NewLessor.wp_proofAt lease.wp_newLessorAt
-
-theorem wp_newCorruptionChecker :
-    newCorruptionChecker.spec (GF := GF) (hG := hG) :=
-  newCorruptionChecker.wp_proof
-
-theorem v3compactor.Periodic.wp_getRetryInterval :
-    v3compactor.Periodic.getRetryInterval.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getRetryInterval.wp_proof
-
-theorem v3compactor.Periodic.wp_getRetentions :
-    v3compactor.Periodic.getRetentions.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getRetentions.wp_proof v3compactor.Periodic.wp_getRetryInterval
-
-theorem v3compactor.wp_newPeriodic :
-    v3compactor.newPeriodic.spec (GF := GF) (hG := hG) :=
-  v3compactor.newPeriodic.wp_proof v3compactor.Periodic.wp_getRetentions
-
-theorem v3compactor.wp_newRevision :
-    v3compactor.newRevision.spec (GF := GF) (hG := hG) :=
-  v3compactor.newRevision.wp_proof
-
-theorem v3compactor.Periodic.wp_getCompactInterval :
-    v3compactor.Periodic.getCompactInterval.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.getCompactInterval.wp_proof
-
-theorem v3compactor.Periodic.wp_Run :
-    v3compactor.Periodic.Run.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Run.wp_proof v3compactor.Periodic.wp_getCompactInterval v3compactor.Periodic.wp_getRetryInterval v3compactor.Periodic.wp_getRetentions zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
-
-theorem v3compactor.Periodic.wp_Stop :
-    v3compactor.Periodic.Stop.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Stop.wp_proof
-
-theorem v3compactor.Periodic.wp_Pause :
-    v3compactor.Periodic.Pause.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Pause.wp_proof
-
-theorem v3compactor.Periodic.wp_Resume :
-    v3compactor.Periodic.Resume.spec (GF := GF) (hG := hG) :=
-  v3compactor.Periodic.Resume.wp_proof
-
-theorem v3compactor.Revision.wp_Run :
-    v3compactor.Revision.Run.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Run.wp_proof zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
-
-theorem v3compactor.Revision.wp_Stop :
-    v3compactor.Revision.Stop.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Stop.wp_proof
-
-theorem v3compactor.Revision.wp_Pause :
-    v3compactor.Revision.Pause.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Pause.wp_proof
-
-theorem v3compactor.Revision.wp_Resume :
-    v3compactor.Revision.Resume.spec (GF := GF) (hG := hG) :=
-  v3compactor.Revision.Resume.wp_proof
-
-theorem v3compactor.wp_New :
-    v3compactor.New.spec (GF := GF) (hG := hG) :=
-  v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
-
-theorem transport.wp_NewTimeoutTransport :
-    transport.NewTimeoutTransport.spec (GF := GF) (hG := hG) :=
-  transport.NewTimeoutTransport.wp_proof
-
-theorem rafthttp.wp_newStreamRoundTripper :
-    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
-  rafthttp.newStreamRoundTripper.wp_proof transport.wp_NewTimeoutTransport
-
-theorem rafthttp.wp_NewRoundTripper :
-    rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG) :=
-  rafthttp.NewRoundTripper.wp_proof transport.wp_NewTimeoutTransport
-
-theorem probing.wp_NewProber :
-    probing.NewProber.spec (GF := GF) (hG := hG) :=
-  probing.NewProber.wp_proof
-
-theorem rate.wp_Every :
-    rate.Every.spec (GF := GF) (hG := hG) :=
-  rate.Every.wp_proof time.Duration.wp_Seconds_ptr
-
-theorem rafthttp.streamWriter.wp_writec :
-    rafthttp.streamWriter.writec.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.writec.wp_proof
-
-theorem rafthttp.peer.wp_pick :
-    rafthttp.peer.pick.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.pick.wp_proof rafthttp.streamWriter.wp_writec rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap
-
-theorem rafthttp.peer.wp_send :
-    rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
-
-theorem rafthttp.remote.wp_send :
-    rafthttp.remote.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
-
-theorem v2stats.ServerStats.wp_SendAppendReq :
-    v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) :=
-  v2stats.ServerStats.SendAppendReq.wp_proof v2stats.ServerStats.wp_becomeLeader _root_.Perennial.time.wp_Now v2stats.statsQueue.wp_Insert
-
-theorem rafthttp.Transport.wp_Send :
-    rafthttp.Transport.Send.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Debug zap.wp_String
-
-theorem rafthttp.remote.wp_stop :
-    rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
-  rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
-
-theorem rafthttp.snapshotSender.wp_post :
-    rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
-
-theorem snap.Message.wp_fields :
-    snap.Message.fields.spec (GF := GF) (hG := hG) :=
-  snap.Message.fields.wp_proof
-
-theorem io.wp_MultiReader :
-    io.MultiReader.spec (GF := GF) (hG := hG) :=
-  io.MultiReader.wp_proof
-
-theorem rafthttp.wp_createSnapBody :
-    rafthttp.createSnapBody.spec (GF := GF) (hG := hG) :=
-  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader
-
-theorem snap.Message.wp_CloseWithError :
-    snap.Message.CloseWithError.spec (GF := GF) (hG := hG) :=
-  snap.Message.CloseWithError.wp_proof
-
-theorem rafthttp.snapshotSender.wp_send :
-    rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotSender.send.wp_proof rafthttp.snapshotSender.wp_post rafthttp.wp_createSnapBody rafthttp.wp_createPostRequest rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate snap.Message.wp_fields snap.Message.wp_CloseWithError raftpb.Message.wp_GetTo raftpb.SnapshotMetadata.wp_GetIndex types.ID.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Uint64 zap.wp_Error prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues errors.wp_Is rafthttp.netErrNotRemoved_ok _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_Seconds
-
-theorem rafthttp.peer.wp_sendSnap :
-    rafthttp.peer.sendSnap.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.sendSnap.wp_proof rafthttp.snapshotSender.wp_send
-
-theorem rafthttp.Transport.wp_SendSnapshot :
-    rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.SendSnapshot.wp_proof rafthttp.peer.wp_sendSnap snap.Message.wp_CloseWithError snap.Message.wp_fields raftpb.Message.wp_GetTo
-
-theorem rafthttp.peerStatus.wp_activeSince :
-    rafthttp.peerStatus.activeSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.peerStatus.activeSince.wp_proof
-
-theorem rafthttp.peer.wp_activeSince :
-    rafthttp.peer.activeSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.activeSince.wp_proof rafthttp.peerStatus.wp_activeSince
-
-theorem rafthttp.Transport.wp_ActiveSince :
-    rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.ActiveSince.wp_proof rafthttp.peer.wp_activeSince
-
-theorem rafthttp.Transport.wp_ActivePeers :
-    rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.ActivePeers.wp_proof rafthttp.peer.wp_activeSince
-
-theorem rafthttp.Transport.wp_Start :
-    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
-
-theorem rafthttp.Transport.wp_AddRemote :
-    rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG) :=
-  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
-
-theorem lease.lessor.wp_Promote :
-    lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
-
-theorem lease.lessor.wp_Demote :
-    lease.lessor.Demote.spec (GF := GF) (hG := hG) :=
-  lease.lessor.Demote.wp_proof lease.Lease.wp_forever lease.lessor.wp_clearScheduledLeasesCheckpoints lease.lessor.wp_clearLeaseExpiredNotifier
-
-theorem lease.lessor.wp_ExpiredLeasesC :
-    lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG) :=
-  lease.lessor.ExpiredLeasesC.wp_proof
-
-theorem wp_NewServerAt :
-    NewServer.specAt (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAt zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
-theorem wp_NewServerAtA :
-    NewServer.specAtA (GF := GF) (hG := hG) :=
-  NewServer.wp_proofAtA zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
-theorem wp_NewServerOff :
-    NewServer.specOff (GF := GF) (hG := hG) :=
-  NewServer.wp_proofOff zap.Logger.wp_Error zap.wp_Error zap.Logger.wp_Info zap.Logger.wp_Warn v2stats.wp_NewServerStats membership.RaftCluster.wp_String v2stats.wp_NewLeaderStats types.ID.wp_String_ptr bootstrappedRaft.wp_newRaftNode srvApi_wp_Ready srvApi_wp_Advance srvApi_wp_Stop srvApi_wp_Tick srvApi_wp_ReadIndex types.URLs.wp_StringSlice idutil.wp_NewGenerator notify.wp_NewNotifier wp_addFeatureGateMetrics prometheus.GaugeVec.wp_With membership.RaftCluster.wp_SetVersionChangedNotifier EtcdServer.wp_Logger config.ServerConfig.wp_ReqTimeout EtcdServer.wp_FeatureEnabled time.Duration.wp_Seconds_ptr math.wp_Ceil lease.wp_NewLessorAt auth.wp_NewTokenProvider mvcc.api.mvccApi_New_wp_proof mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law mvcc.api.mvccApi_mvccImage_fresh_law_holds mvcc.api.mvccApi_etcdStorage_open_law_holds mvcc.api.mvccApi_backendRest_open_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds mvcc.api.mvccApi_mvccClosed_rest_law_holds mvcc.api.mvccApi_mvccStorageFor_rest_law_holds wp_newCorruptionChecker mvcc.api.mvccApi_watchableStore_HashStorage_wp_api schema.wp_NewAuthBackend auth.wp_NewAuthStore v3compactor.wp_New EtcdServer.wp_restoreAlarms EtcdServer.wp_NewUberApplier EtcdServer.wp_getTxPostLockInsideApplyHook backend.backend.wp_SetTxPostLockInsideApplyHook config.ServerConfig.wp_PeerDialTimeout membership.RaftCluster.wp_ID membership.RaftCluster.wp_Version rafthttp.Transport.wp_Start rafthttp.Transport.wp_AddRemote rafthttp.Transport.wp_AddPeer rafthttp.peer.wp_stop rafthttp.remote.wp_stop mvcc.api.mvccApi_watchableStore_Close_wp_api schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket lease.lessor.wp_GetLease lease.lessor.wp_Attach lease.lessor.wp_Detach lease.lessor.wp_SetRangeDeleter lease.lessor.wp_Lookup lease.lessor.wp_Grant lease.lessor.wp_Checkpoint lease.Lease.wp_TTL lease.lessor.wp_Promote lease.lessor.wp_Demote lease.lessor.wp_ExpiredLeasesC backend.backend.wp_ConcurrentReadTx backend.backend.wp_ReadTx backend.backend.wp_BatchTx backend.backend.wp_ForceCommit backend.backend.wp_Size backend.backend.wp_SizeInUse backend.concurrentReadTx.wp_RLock backend.concurrentReadTx.wp_RUnlock backend.concurrentReadTx.wp_UnsafeRange backend.readTx.wp_RLock backend.readTx.wp_RUnlock backend.readTx.wp_UnsafeRange backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeSeqPut backend.batchTxBuffered.wp_Unlock backend.batchTxBuffered.wp_UnsafeRange backend.batchTxBuffered.wp_UnsafeCreateBucket srvApi_wp_Propose EtcdServer.wp_MemberID EtcdServer.wp_Leader EtcdServer.wp_Term EtcdServer.wp_ForceSnapshot consistentIndex.wp_ConsistentIndex EtcdServer.wp_ClusterVersion srvApi_wp_MemSnapshot srvApi_wp_ApplyConfChange srvApi_wp_MemInitialState srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm srvApi_wp_MemEntries srvApi_wp_Step srvApi_wp_ReportUnreachable srvApi_wp_ReportSnapshot EtcdServer.wp_Process EtcdServer.wp_IsIDRemoved EtcdServer.wp_ReportUnreachable EtcdServer.wp_ReportSnapshot backend.batchTxBuffered.wp_UnsafeDelete backend.backend.wp_LockForSafeRangeDelete backend.backend.wp_UnlockForSafeRangeDelete backend.batchTxBuffered.wp_UnsafePut EtcdServer.wp_Compact lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
-
 theorem wp_bootFsTouchData :
     bootFsTouchData.spec (GF := GF) (hG := hG) :=
   bootFsTouchData.wp_proof _root_.Perennial.EtcdGrove.walfs.fileutil.wp_TouchDirAllExisting
@@ -4359,6 +4122,14 @@ theorem wp_bootstrapClusterWithWAL :
     bootstrapClusterWithWAL.spec (GF := GF) (hG := hG) :=
   bootstrapClusterWithWAL.wp_proof config.ServerConfig.wp_MemberDir _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteable fmt.wp_Errorf config.ServerConfig.wp_ShouldDiscover config.ServerConfig.wp_WALDir zap.wp_String zap.Logger.wp_Warn membership.wp_WithMaxLearners membership.wp_NewCluster membership.RaftCluster.wp_MembersOwned membership.wp_ValidateMaxLearnerConfig membership.RaftCluster.wp_SetID
 
+theorem transport.wp_NewTimeoutTransport :
+    transport.NewTimeoutTransport.spec (GF := GF) (hG := hG) :=
+  transport.NewTimeoutTransport.wp_proof
+
+theorem rafthttp.wp_NewRoundTripper :
+    rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG) :=
+  rafthttp.NewRoundTripper.wp_proof transport.wp_NewTimeoutTransport
+
 theorem wp_bootstrapWalDirWriteable :
     bootstrapWalDirWriteable.spec (GF := GF) (hG := hG) :=
   bootstrapWalDirWriteable.wp_proof (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_IsDirWriteableWal walSrvMr)
@@ -4399,9 +4170,37 @@ theorem wp_isMemberBootstrappedNet [HasExt reflectExt] :
     isMemberBootstrapped.specNet (GF := GF) (hG := hG) :=
   isMemberBootstrapped.wp_proofNet wp_getRemotePeerURLs wp_getClusterFromRemotePeers membership.RaftCluster.wp_MemberByName membership.RaftCluster.wp_MemberOwned
 
+theorem heap.wp_Pop :
+    heap.Pop.spec (GF := GF) (hG := hG) :=
+  heap.Pop.wp_proof heap.wp_down
+
+theorem io.wp_MultiReader :
+    io.MultiReader.spec (GF := GF) (hG := hG) :=
+  io.MultiReader.wp_proof
+
 theorem encoding.json.wp_MarshalHashKVResponsePtr [HasExt reflectExt] :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
+
+theorem lease.LeaseExpiredNotifier.wp_Unregister :
+    lease.LeaseExpiredNotifier.Unregister.spec (GF := GF) (hG := hG) :=
+  lease.LeaseExpiredNotifier.Unregister.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push lease.LeaseQueue.wp_Pop heap.wp_Pop
+
+theorem lease.lessor.wp_expireExists :
+    lease.lessor.expireExists.spec (GF := GF) (hG := hG) :=
+  lease.lessor.expireExists.wp_proof lease.LeaseExpiredNotifier.wp_Len lease.LeaseExpiredNotifier.wp_Peek lease.LeaseExpiredNotifier.wp_Unregister lease.LeaseExpiredNotifier.wp_RegisterOrUpdate
+
+theorem lease.lessor.wp_findExpiredLeases :
+    lease.lessor.findExpiredLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.findExpiredLeases.wp_proof lease.lessor.wp_expireExists lease.Lease.wp_expired
+
+theorem lease.lessor.wp_revokeExpiredLeases :
+    lease.lessor.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
+  lease.lessor.revokeExpiredLeases.wp_proof lease.lessor.wp_isPrimary lease.lessor.wp_findExpiredLeases
+
+theorem lease.lessor.wp_runLoop :
+    lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
+  lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
 
 theorem lease.wp_newLessor :
     lease.newLessor.spec (GF := GF) (hG := hG) :=
@@ -4410,6 +4209,26 @@ theorem lease.wp_newLessor :
 theorem lease.wp_NewLessor :
     lease.NewLessor.spec (GF := GF) (hG := hG) :=
   lease.NewLessor.wp_proof lease.wp_newLessor
+
+theorem lease.wp_newLessorAt :
+    lease.newLessor.specAt (GF := GF) (hG := hG) :=
+  lease.newLessor.wp_proofAt lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
+
+theorem lease.wp_NewLessorAt :
+    lease.NewLessor.specAt (GF := GF) (hG := hG) :=
+  lease.NewLessor.wp_proofAt lease.wp_newLessorAt
+
+theorem lease.lessor.wp_Demote :
+    lease.lessor.Demote.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Demote.wp_proof lease.Lease.wp_forever lease.lessor.wp_clearScheduledLeasesCheckpoints lease.lessor.wp_clearLeaseExpiredNotifier
+
+theorem lease.lessor.wp_ExpiredLeasesC :
+    lease.lessor.ExpiredLeasesC.spec (GF := GF) (hG := hG) :=
+  lease.lessor.ExpiredLeasesC.wp_proof
+
+theorem lease.lessor.wp_Promote :
+    lease.lessor.Promote.spec (GF := GF) (hG := hG) :=
+  lease.lessor.Promote.wp_proof lease.lessor.wp_unsafeLeases EtcdGrove.sort.«Sort».wp_anyLess lease.leasesByExpiry.wp_Len lease.leasesByExpiry.wp_Less lease.leasesByExpiry.wp_Swap lease.Lease.wp_Remaining lease.Lease.wp_refresh lease.LeaseExpiredNotifier.wp_RegisterOrUpdate lease.lessor.wp_scheduleCheckpointIfNeeded
 
 theorem leasehttp.wp_ClientDo :
     leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
@@ -4427,9 +4246,113 @@ theorem leasehttp.wp_TimeToLiveHTTP :
     leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
   leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.HeaderSetPtr_ok http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 
+theorem membership.RaftCluster.wp_SetVersionChangedNotifier :
+    membership.RaftCluster.SetVersionChangedNotifier.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.SetVersionChangedNotifier.wp_proof
+
+theorem membership.RaftCluster.wp_String :
+    membership.RaftCluster.String.spec (GF := GF) (hG := hG) :=
+  membership.RaftCluster.String.wp_proof
+
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=
   mvcc.store.HashStorage.wp_proof
+
+theorem wp_newCorruptionChecker :
+    newCorruptionChecker.spec (GF := GF) (hG := hG) :=
+  newCorruptionChecker.wp_proof
+
+theorem probing.wp_NewProber :
+    probing.NewProber.spec (GF := GF) (hG := hG) :=
+  probing.NewProber.wp_proof
+
+theorem rafthttp.peerStatus.wp_activeSince :
+    rafthttp.peerStatus.activeSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.peerStatus.activeSince.wp_proof
+
+theorem rafthttp.peer.wp_activeSince :
+    rafthttp.peer.activeSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.activeSince.wp_proof rafthttp.peerStatus.wp_activeSince
+
+theorem rafthttp.Transport.wp_ActivePeers :
+    rafthttp.Transport.ActivePeers.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.ActivePeers.wp_proof rafthttp.peer.wp_activeSince
+
+theorem rafthttp.Transport.wp_ActiveSince :
+    rafthttp.Transport.ActiveSince.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.ActiveSince.wp_proof rafthttp.peer.wp_activeSince
+
+theorem rafthttp.Transport.wp_AddRemote :
+    rafthttp.Transport.AddRemote.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.AddRemote.wp_proof types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
+
+theorem rafthttp.streamWriter.wp_writec :
+    rafthttp.streamWriter.writec.spec (GF := GF) (hG := hG) :=
+  rafthttp.streamWriter.writec.wp_proof
+
+theorem rafthttp.peer.wp_pick :
+    rafthttp.peer.pick.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.pick.wp_proof rafthttp.streamWriter.wp_writec rafthttp.wp_isMsgApp rafthttp.wp_isMsgSnap
+
+theorem rafthttp.peer.wp_send :
+    rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+
+theorem rafthttp.remote.wp_send :
+    rafthttp.remote.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.remote.send.wp_proof rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+
+theorem v2stats.ServerStats.wp_SendAppendReq :
+    v2stats.ServerStats.SendAppendReq.spec (GF := GF) (hG := hG) :=
+  v2stats.ServerStats.SendAppendReq.wp_proof v2stats.ServerStats.wp_becomeLeader _root_.Perennial.time.wp_Now v2stats.statsQueue.wp_Insert
+
+theorem rafthttp.Transport.wp_Send :
+    rafthttp.Transport.Send.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Send.wp_proof rafthttp.peer.wp_send rafthttp.remote.wp_send rafthttp.wp_isMsgApp v2stats.ServerStats.wp_SendAppendReq proto.wp_SizeMessage raftpb.Message.wp_GetTo raftpb.Message.wp_GetType raftpb.MessageType.wp_String types.ID.wp_String types.ID.wp_String_ptr zap.Logger.wp_Debug zap.wp_String
+
+theorem rafthttp.snapshotSender.wp_post :
+    rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
+
+theorem snap.Message.wp_fields :
+    snap.Message.fields.spec (GF := GF) (hG := hG) :=
+  snap.Message.fields.wp_proof
+
+theorem rafthttp.wp_createSnapBody :
+    rafthttp.createSnapBody.spec (GF := GF) (hG := hG) :=
+  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader
+
+theorem snap.Message.wp_CloseWithError :
+    snap.Message.CloseWithError.spec (GF := GF) (hG := hG) :=
+  snap.Message.CloseWithError.wp_proof
+
+theorem rafthttp.snapshotSender.wp_send :
+    rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotSender.send.wp_proof rafthttp.snapshotSender.wp_post rafthttp.wp_createSnapBody rafthttp.wp_createPostRequest rafthttp.urlPicker.wp_pick rafthttp.urlPicker.wp_unreachable rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate snap.Message.wp_fields snap.Message.wp_CloseWithError raftpb.Message.wp_GetTo raftpb.SnapshotMetadata.wp_GetIndex types.ID.wp_String go_humanize.wp_Bytes zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String zap.wp_Uint64 zap.wp_Error prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues errors.wp_Is rafthttp.netErrNotRemoved_ok _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_Seconds
+
+theorem rafthttp.peer.wp_sendSnap :
+    rafthttp.peer.sendSnap.spec (GF := GF) (hG := hG) :=
+  rafthttp.peer.sendSnap.wp_proof rafthttp.snapshotSender.wp_send
+
+theorem rafthttp.Transport.wp_SendSnapshot :
+    rafthttp.Transport.SendSnapshot.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.SendSnapshot.wp_proof rafthttp.peer.wp_sendSnap snap.Message.wp_CloseWithError snap.Message.wp_fields raftpb.Message.wp_GetTo
+
+theorem rafthttp.wp_newStreamRoundTripper :
+    rafthttp.newStreamRoundTripper.spec (GF := GF) (hG := hG) :=
+  rafthttp.newStreamRoundTripper.wp_proof transport.wp_NewTimeoutTransport
+
+theorem rate.wp_Every :
+    rate.Every.spec (GF := GF) (hG := hG) :=
+  rate.Every.wp_proof time.Duration.wp_Seconds_ptr
+
+theorem rafthttp.remote.wp_stop :
+    rafthttp.remote.stop.spec (GF := GF) (hG := hG) :=
+  rafthttp.remote.stop.wp_proof rafthttp.pipeline.wp_stop
+
+theorem rafthttp.Transport.wp_Start :
+    rafthttp.Transport.Start.spec (GF := GF) (hG := hG) :=
+  rafthttp.Transport.Start.wp_proof rafthttp.wp_newStreamRoundTripper rafthttp.wp_NewRoundTripper probing.wp_NewProber rate.wp_Every rafthttp.Transport.wp_Send rafthttp.peer.wp_stop rafthttp.remote.wp_stop rafthttp.Transport.wp_SendSnapshot rafthttp.Transport.wp_ActiveSince rafthttp.Transport.wp_ActivePeers
 
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
@@ -4438,6 +4361,70 @@ theorem rafthttp.wp_reportCriticalError :
 theorem schema.wp_DetectSchemaVersion :
     schema.DetectSchemaVersion.spec (GF := GF) (hG := hG) :=
   schema.DetectSchemaVersion.wp_proof schema.wp_UnsafeDetectSchemaVersion
+
+theorem types.URLs.wp_StringSlice :
+    types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
+  types.URLs.StringSlice.wp_proof http.URLStringAny_ok
+
+theorem v2stats.wp_NewServerStats :
+    v2stats.NewServerStats.spec (GF := GF) (hG := hG) :=
+  v2stats.NewServerStats.wp_proof _root_.Perennial.time.wp_Now
+
+theorem v3compactor.Periodic.wp_getRetryInterval :
+    v3compactor.Periodic.getRetryInterval.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getRetryInterval.wp_proof
+
+theorem v3compactor.Periodic.wp_getRetentions :
+    v3compactor.Periodic.getRetentions.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getRetentions.wp_proof v3compactor.Periodic.wp_getRetryInterval
+
+theorem v3compactor.wp_newPeriodic :
+    v3compactor.newPeriodic.spec (GF := GF) (hG := hG) :=
+  v3compactor.newPeriodic.wp_proof v3compactor.Periodic.wp_getRetentions
+
+theorem v3compactor.wp_newRevision :
+    v3compactor.newRevision.spec (GF := GF) (hG := hG) :=
+  v3compactor.newRevision.wp_proof
+
+theorem v3compactor.Periodic.wp_getCompactInterval :
+    v3compactor.Periodic.getCompactInterval.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.getCompactInterval.wp_proof
+
+theorem v3compactor.Periodic.wp_Run :
+    v3compactor.Periodic.Run.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Run.wp_proof v3compactor.Periodic.wp_getCompactInterval v3compactor.Periodic.wp_getRetryInterval v3compactor.Periodic.wp_getRetentions zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
+
+theorem v3compactor.Periodic.wp_Stop :
+    v3compactor.Periodic.Stop.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Stop.wp_proof
+
+theorem v3compactor.Periodic.wp_Pause :
+    v3compactor.Periodic.Pause.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Pause.wp_proof
+
+theorem v3compactor.Periodic.wp_Resume :
+    v3compactor.Periodic.Resume.spec (GF := GF) (hG := hG) :=
+  v3compactor.Periodic.Resume.wp_proof
+
+theorem v3compactor.Revision.wp_Run :
+    v3compactor.Revision.Run.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Run.wp_proof zap.wp_Int64 zap.wp_Duration zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_Error errors.wp_Is
+
+theorem v3compactor.Revision.wp_Stop :
+    v3compactor.Revision.Stop.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Stop.wp_proof
+
+theorem v3compactor.Revision.wp_Pause :
+    v3compactor.Revision.Pause.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Pause.wp_proof
+
+theorem v3compactor.Revision.wp_Resume :
+    v3compactor.Revision.Resume.spec (GF := GF) (hG := hG) :=
+  v3compactor.Revision.Resume.wp_proof
+
+theorem v3compactor.wp_New :
+    v3compactor.New.spec (GF := GF) (hG := hG) :=
+  v3compactor.New.wp_proof zap.wp_NewNop clockwork.wp_NewRealClock v3compactor.wp_newPeriodic v3compactor.wp_newRevision fmt.wp_Errorf v3compactor.Periodic.wp_Run v3compactor.Periodic.wp_Stop v3compactor.Periodic.wp_Pause v3compactor.Periodic.wp_Resume v3compactor.Revision.wp_Run v3compactor.Revision.wp_Stop v3compactor.Revision.wp_Pause v3compactor.Revision.wp_Resume
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
