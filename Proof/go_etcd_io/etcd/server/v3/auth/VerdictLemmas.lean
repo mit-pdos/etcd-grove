@@ -96,7 +96,7 @@ theorem permVerdict_of_disabled (M : AuthMode) (info : AuthInfo) (key rangeEnd :
     (op : PermType) :
     enabledVerdict (GF := GF) M false ⊢ permVerdict M info key rangeEnd op GoInterface.nil := by
   cases M with
-  | off => unfold permVerdict; iintro -; ipureintro; rfl
+  | offN _ => unfold permVerdict; iintro -; ipureintro; rfl
   | any => unfold permVerdict; iintro -; itrivial
   | on γa =>
     unfold enabledVerdict permVerdict
@@ -116,7 +116,7 @@ theorem permVerdict_rev0 (M : AuthMode) (info : AuthInfo) (key rangeEnd : GoStri
     (h0 : uint.nat info.Revision' = 0) :
     enabledVerdict (GF := GF) M true ⊢ permVerdict M info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H; cases H
+  | offN _ => unfold enabledVerdict; iintro %H; cases H
   | any => unfold permVerdict; iintro -; itrivial
   | on γa =>
     unfold enabledVerdict permVerdict
@@ -137,7 +137,7 @@ theorem permVerdict_oldRev (M : AuthMode) (info : AuthInfo) (key rangeEnd : GoSt
     enabledVerdict (GF := GF) M true ⊢ revisionVerdict M cur -∗
       permVerdict M info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H -; cases H
+  | offN _ => unfold enabledVerdict; iintro %H -; cases H
   | any => unfold permVerdict; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdict revisionVerdict permVerdict
@@ -159,7 +159,7 @@ theorem permVerdict_noUser (M : AuthMode) (info : AuthInfo) (key rangeEnd : GoSt
     enabledVerdict (GF := GF) M true ⊢ authSnap M sta -∗
       permVerdict M info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H -; cases H
+  | offN _ => unfold enabledVerdict; iintro %H -; cases H
   | any => unfold permVerdict; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdict authSnap permVerdict
@@ -184,7 +184,7 @@ theorem permVerdict_root (M : AuthMode) (info : AuthInfo) (key rangeEnd : GoStri
     revisionVerdict (GF := GF) M cur ⊢ authSnap M sta -∗
       permVerdict M info key rangeEnd op GoInterface.nil := by
   cases M with
-  | off => unfold permVerdict; iintro - -; ipureintro; rfl
+  | offN _ => unfold permVerdict; iintro - -; ipureintro; rfl
   | any => unfold permVerdict; iintro - -; itrivial
   | on γa =>
     unfold revisionVerdict authSnap permVerdict
@@ -208,7 +208,7 @@ theorem permVerdict_cache_pass (M : AuthMode) (info : AuthInfo) (key rangeEnd : 
       cacheVerdict M info.Username' key rangeEnd pt true -∗
       permVerdict M info key rangeEnd (permOp pt) GoInterface.nil := by
   cases M with
-  | off => unfold permVerdict; iintro - - -; ipureintro; rfl
+  | offN _ => unfold permVerdict; iintro - - -; ipureintro; rfl
   | any => unfold permVerdict; iintro - - -; itrivial
   | on γa =>
     unfold revisionVerdict authSnap cacheVerdict permVerdict
@@ -234,7 +234,7 @@ theorem permVerdict_cache_refused (M : AuthMode) (info : AuthInfo) (key rangeEnd
       cacheVerdict M info.Username' key rangeEnd pt false -∗
       permVerdict M info key rangeEnd (permOp pt) err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H - -; cases H
+  | offN _ => unfold enabledVerdict; iintro %H - -; cases H
   | any => unfold permVerdict; iintro - - -; itrivial
   | on γa =>
     unfold enabledVerdict authSnap cacheVerdict permVerdict
@@ -264,7 +264,7 @@ theorem permVerdict_cache_refused (M : AuthMode) (info : AuthInfo) (key rangeEnd
 theorem adminVerdict_of_disabled (M : AuthMode) (ai : Option AuthInfo) :
     enabledVerdict (GF := GF) M false ⊢ adminVerdict M ai GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdict; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdict; iintro -; ipureintro; rfl
   | any => unfold adminVerdict; iintro -; itrivial
   | on γa =>
     unfold enabledVerdict adminVerdict
@@ -278,7 +278,7 @@ theorem adminVerdict_noPrincipal (M : AuthMode) (ai : Option AuthInfo) (err : Go
     (herr : err ≠ GoInterface.nil) (h : ∀ info, ai = some info → info.Username' = []) :
     enabledVerdict (GF := GF) M true ⊢ adminVerdict M ai err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H; cases H
+  | offN _ => unfold enabledVerdict; iintro %H; cases H
   | any => unfold adminVerdict; iintro -; itrivial
   | on γa =>
     unfold enabledVerdict adminVerdict
@@ -300,7 +300,7 @@ theorem adminVerdict_noUser (M : AuthMode) (info : AuthInfo) (err : GoInterface)
     (hu : sta.users !! info.Username' = none) :
     enabledVerdict (GF := GF) M true ⊢ authSnap M sta -∗ adminVerdict M (some info) err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H -; cases H
+  | offN _ => unfold enabledVerdict; iintro %H -; cases H
   | any => unfold adminVerdict; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdict authSnap adminVerdict
@@ -320,7 +320,7 @@ theorem adminVerdict_notRoot (M : AuthMode) (info : AuthInfo) (err : GoInterface
     (hu : sta.users !! info.Username' = some roles) (hn : ¬ isRoot roles) :
     enabledVerdict (GF := GF) M true ⊢ authSnap M sta -∗ adminVerdict M (some info) err := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H -; cases H
+  | offN _ => unfold enabledVerdict; iintro %H -; cases H
   | any => unfold adminVerdict; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdict authSnap adminVerdict
@@ -341,7 +341,7 @@ theorem adminVerdict_root (M : AuthMode) (info : AuthInfo) (sta : AuthState) (ro
     (hroot : isRoot roles) :
     authSnap (GF := GF) M sta ⊢ adminVerdict M (some info) GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdict; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdict; iintro -; ipureintro; rfl
   | any => unfold adminVerdict; iintro -; itrivial
   | on γa =>
     unfold authSnap adminVerdict

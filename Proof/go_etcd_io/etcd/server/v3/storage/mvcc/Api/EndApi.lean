@@ -88,7 +88,7 @@ theorem isTxnWriteT_endY (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (trac
 /-- **`Txn.End.contract` at `*metricsTxnWrite`.** -/
 theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) :
     metricsTxnWrite.End.spec (GF := GF) := by
-  intro t0 (γ : mvcc.StoreNames) trace k q B P Q
+  intro t0 (γ : mvcc.StoreNames) trace k q B P Q Z
   iintro %Φ ⟨#Hpkg, Htx, Hk⟩ HΦ
   iapply wp_fupd
   iunfold mvccTxn at Htx
@@ -108,7 +108,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
         iprop(True) $$ []
     · simp only [txnEndX]; itrivial
     iapply (hEnd trace t0 s γ (.read σ.log (W64 ((σ.log.length : Int) - 1))) σ.crev iprop(True)
-        iprop(True) iprop(True) iprop(True) iprop(True)) $$ [Hte Hep Hx] [HΦ Hback]
+        iprop(True) iprop(True) iprop(True) iprop(True) iprop(True)) $$ [Hte Hep Hx] [HΦ Hback]
     · iframe Hpkg Hte Hep Hx
     inext
     iintro ⟨Hrd, -, -, -, -⟩
@@ -143,7 +143,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
       iapply (slotF_share_excl (γ := γ.withPhys p) (a := γ.api) rfl q) $$ H
     ihave #Hok := certFree_certOkNext (γ.withPhys p) σ₀.log pend $$ Hfree
     iapply (hEnd trace t0 s (γ.withPhys p) (.write σ₀.log pend puts deletes putSize) σ₀.crev
-        iprop(True) (Yat (γ.withPhys p) σ₀) (api.shareTok γ.api q) Q iprop(True))
+        iprop(True) (Yat (γ.withPhys p) σ₀) (api.shareTok γ.api q) Q iprop(True) Z)
         $$ [Hte HP HF Hcb] [HΦ Hback Hcur']
     · iframe Hpkg Hte
       isplitl [HP]
@@ -157,7 +157,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
     inext
     iintro ⟨Hrd, -, -, -, HGR⟩
     simp only [txnEndXPost]
-    icases HGR with ⟨HF, HQ⟩
+    icases HGR with ⟨HF, HQ, HZ⟩
     iunfold tokBack at Hback
     imod Hback $$ Hrd with Hrt
     ihave Hrt : ownToks (GF := GF) γ.api.rdk 1 $$ [Hrt]
@@ -165,7 +165,7 @@ theorem metricsTxnWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := 
     imodintro
     iapply HΦ
     iunfold mvccReaders
-    iframe Hrt HQ
+    iframe Hrt HQ HZ
     iunfold mvccBackend
     iframe HF
     iexists p, o', d
