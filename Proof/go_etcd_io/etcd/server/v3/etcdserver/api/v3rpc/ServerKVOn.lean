@@ -1132,7 +1132,7 @@ theorem rangeErrDesc_of_grpcErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNa
   iintro #Pv #Pm #Pa #Pe #H #G
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
   iunfold grpcErrOut at G
   icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, #Hkf, #Hkc, #HM, -, -, #Hbr⟩
   ihave %HM0 : ⌜(M !! kf).isSome ∧ (M !! kc).isSome⌝ $$ []

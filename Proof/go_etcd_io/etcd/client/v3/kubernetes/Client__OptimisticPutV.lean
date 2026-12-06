@@ -46,7 +46,7 @@ theorem Client.OptimisticPut.wp_proofV (wp_WithLease : WithLease.spec (GF := GF)
     (wp_Compare : EtcdGrove.Compare.spec (GF := GF) (hG := hG))
     (wp_kvFromTxnResponse : kvFromTxnResponse.spec (GF := GF) (hG := hG)) :
     Client.OptimisticPut.specV (GF := GF) (hG := hG) := by
-  intro _ kc W ci cd key vsl val rev opts Q hkf htl hlease hk hv
+  intro _ kc W wl ci cd key vsl val rev opts Q hkf htl hlease hw hk hv
   wp_start as ⟨Hlt, #Hcl, #Hctx, #Hce, #Hv, Hau⟩
   wp_auto
   wp_apply wp_bytes_to_string vsl val DFrac.discard $$ [Hv] as -
@@ -147,7 +147,7 @@ theorem Client.OptimisticPut.wp_proofV (wp_WithLease : WithLease.spec (GF := GF)
       as %resp %err ⟨Hlt, Hout⟩
     · iframe #
       iframe
-      done
+      first | done | (ipureintro; simp only [hg, Bool.false_eq_true, ↓reduceIte] at hw; exact hw)
     icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ⟩ | ⟨%Herr, #Hke⟩)
     · subst Herr
       obtain ⟨hok, -, hrev, hb, hvals⟩ := Hσ
@@ -228,6 +228,7 @@ theorem Client.OptimisticPut.wp_proofV (wp_WithLease : WithLease.spec (GF := GF)
       as %resp %err ⟨Hlt, Hout⟩
     · iframe #
       iframe
+      first | done | (ipureintro; simp only [hg, ↓reduceIte] at hw; exact hw)
     icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hσ⟩ | ⟨%Herr, #Hke⟩)
     · subst Herr
       obtain ⟨hok, hrel, hrev, hb, hvals⟩ := Hσ

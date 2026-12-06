@@ -74,13 +74,14 @@ theorem wp_pgPut (wp_KV_Put : kv.Put.spec (GF := GF) (hG := hG)) :
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_KV_Put api Γ.kv false ci cd key val sl [] (fun _ => iprop(□ monoNatLbOwn γf 1)))
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (wp_KV_Put api Γ.kv none false ci cd key val sl [] (fun _ => iprop(□ monoNatLbOwn γf 1)))
     $$ [Hlt Hau1] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     isplitl [Hau1]

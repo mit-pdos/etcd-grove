@@ -16,8 +16,8 @@ be proved:
   `etcd_watch_served_chain`). Stated as a law over `kvNR.law` so that what it uses of the KV handlers is only
   that interface.
 * `Serve_dist.unaryNR.law` (#84 part 2, B, 2026-12-05; ledger): etcd's own unary interceptor at the member
-  (`v3rpc.isUnaryIc iu s`) refuses nothing on its own (`srvInterceptorNR`, the (ii) lead's S9 statement, copied in
-  `SrvInterceptorNRTmp.lean` until (ii) lands). A hypothesis of `servesOff.law` and `wp_proofOff`, discharged by
+  (`v3rpc.isUnaryIc iu s`) refuses nothing on its own (`srvInterceptorNR`, `InvGrpcBase.lean`: the (ii) lead's S9,
+  #84 7442885421). A hypothesis of `servesOff.law` and `wp_proofOff`, discharged by
   `newUnaryInterceptor.spec`'s post once S9 lands (#84 7442943734; `notes/p2-serve.md` §8).
 
 `kvNR.law` also takes the member's TLS fallback off (`srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`), which
@@ -27,7 +27,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.ServeDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServeAt
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.SrvInterceptorNRTmp
+public import Proof.google_golang_org.grpc.InvGrpcBase
 
 @[expose] public section
 

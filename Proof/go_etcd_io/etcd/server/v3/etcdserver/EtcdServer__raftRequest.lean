@@ -85,11 +85,11 @@ theorem EtcdServer.raftRequest.wp_proof
   wp_apply hP s E ρ ctx cd tok p rq Qh F Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
   · iframe # Hrd Hard Hcred Hhdr Hok
   (try wp_auto)
-  icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, Hdep⟩)
+  icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, #HpF, Hdep⟩)
   · subst Herr
     (try wp_auto)
     iunfold resPostM at Hri
-    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
+    icases Hri with ⟨%Hnn, %y, %y', %out, %Hstep, %Hao, Hres, #Hcert, HMint, #Hwit, Hok, #HtM, Hau, #Hrcp, %Hlwf, Hga, Hva⟩
     rcases out with _ | _ | ⟨o, skip⟩
     · simp only [apply.applyResultIs]
       icases Hres with %Hn
@@ -118,7 +118,7 @@ theorem EtcdServer.raftRequest.wp_proof
         iframe Hhb
         isplitr
         · ipureintro; exact Hwire
-        iapply (appliedErrM_intro E.authOn E ρ rq' F _ res v L y y' .rejected hve Hnn Hstep) $$
+        iapply (appliedErrM_intro E.authOn E ρ rq' F _ res v L y y' .rejected hve Hnn Hstep Hao) $$
           HL Hv [] Hcert HMint HtM
         simp only [apply.applyResultIs]
         iexact Hrej
@@ -143,7 +143,7 @@ theorem EtcdServer.raftRequest.wp_proof
         isplitr
         · ipureintro; exact Hwire
         iapply (appliedErrM_intro E.authOn E ρ rq' F _ res v L y y' (.dispatched o skip) hve Hnn
-          Hstep) $$ HL Hv [Hans] Hcert HMint HtM
+          Hstep Hao) $$ HL Hv [Hans] Hcert HMint HtM
         simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
         isplitr
         · ipureintro; exact Hnn
@@ -210,7 +210,7 @@ theorem EtcdServer.raftRequest.wp_proof
       · ipureintro; exact ⟨rfl, Hne⟩
       isplitr
       · iexact HaE
-      iright; iexact Hdep
+      iright; iframe HpF Hdep
     · exact absurd rfl Hne
 
 end proof
