@@ -1870,6 +1870,20 @@ theorem NewServer.wp_proofRG
   imod (kvCertInv_allocR ρ.rd.raft ρ.rd.kv ⊤ A (by rw [Hlog0]; simp) hlenA) $$ [Hcok] Hkhi1 HAr
     with ⟨#Hkci, #HkcA⟩
   · iexact Hcok
+  -- (m5a, the stop design (c)) the auth store's invariant out of the cap's resource, before the tie takes
+  -- it: the stop's closer (`srvCleanupOn`)
+  ihave HcapM2 : iprop(authCapM M astl ∗ ∃ R : IProp GF, auth.authInv astl R (.on γa)) $$ [HcapM]
+  · have hM := HM0.2.1 trivial
+    subst hM
+    iunfold authCapM at HcapM
+    icases HcapM with ⟨Hcap, %R, #Hinv⟩
+    isplitl [Hcap]
+    · dsimp only [authCapM]
+      isplitl [Hcap]
+      · iexact Hcap
+      · iexists R; iexact Hinv
+    · iexists R; iexact Hinv
+  icases HcapM2 with ⟨HcapM, %Rau, #HauInv⟩
   imod authHistTie_alloc (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, authOff := hMoff, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, γl := γlk, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF) ρ.rd astl ⊤ $$ HcapM Hrlb
     with #Htie
   -- the mints
@@ -2278,14 +2292,6 @@ theorem NewServer.wp_proofRG
     iapply roLends_authBeOn
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
   -- (R2b-3d stage 5b, 2026-11-05) with auth off, the store's `Close` (`srvCleanupOwn`, for the stop)
-  ihave #HCO : iprop(□ (⌜M.isOn = false⌝ → srvCleanupOwn s)) $$ []
-  · iintro !> %hoff
-    have hM : M = auth.AuthMode.off := hMoff hoff
-    ihave #Hcl := HauC $$ %hM
-    iunfold srvCleanupOwn
-    iexists astl
-    rw [← Hastl]
-    iframe authStore Hcl
   -- (K7) the lease service's server facts: the peers' round tripper, the lessor's reader side
   ipersist peerRt
   ihave #HpeerRt : srvPeerRt s $$ []
@@ -2338,9 +2344,16 @@ theorem NewServer.wp_proofRG
     · iexists lp
       iframe lessor Hlstop
     isplitr
-    · iintro !> %hoff
-      iapply HCO
-      ipureintro; exact hoff
+    · -- (m5a, the stop design (c)) the closer's store invariant at `.on γa`
+      iunfold srvCleanupOn
+      iintro !> %γa' %hγ
+      have hγe : γa = γa' := by
+        have h := (HM0.2.1 trivial).symm.trans hγ
+        cases h; rfl
+      subst hγe
+      iexists astl, Rau
+      rw [← Hastl]
+      iframe authStore HauInv
     ihave #HfixS := Hfix
     iunfold rnFixed at HfixS
     iNamed HfixS
