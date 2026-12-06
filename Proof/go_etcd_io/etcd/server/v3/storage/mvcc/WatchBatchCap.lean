@@ -143,6 +143,36 @@ theorem memberBatch_evRevs_le (r : WatchRange) (st : WatcherSt) (evs : List EvM)
   rw [h, Option.getD_some] at this
   exact this.2.1
 
+/-- `eraseDups` leaves no duplicate. -/
+theorem nodup_eraseDups {α : Type} [BEq α] [LawfulBEq α] :
+    ∀ (n : Nat) (l : List α), l.length ≤ n → l.eraseDups.Nodup
+  | _, [], _ => by simp
+  | 0, _ :: _, h => by simp at h
+  | n + 1, a :: xs, h => by
+    rw [List.eraseDups_cons]
+    refine List.nodup_cons.2 ⟨?_, nodup_eraseDups n _ ?_⟩
+    · rw [List.mem_eraseDups, List.mem_filter]; simp
+    · exact Nat.le_trans (List.length_filter_le _ _) (by simp at h; omega)
+
+/-- **A sublist spans no more revisions** (a filter of a response's events, `watcher.send`'s). -/
+theorem evRevs_sublist_le {s t : List EvM} (h : List.Sublist s t) :
+    (api.evRevs s).length ≤ (api.evRevs t).length := by
+  unfold api.evRevs
+  refine (List.subperm_of_subset (nodup_eraseDups _ _ (Nat.le_refl _)) (fun x hx => ?_)).length_le
+  rw [List.mem_eraseDups] at hx ⊢
+  exact (h.map _).subset hx
+
+/-- Events all at one revision span at most one. -/
+theorem evRevs_const_le_one (evs : List EvM) (x : w64) (h : ∀ ev ∈ evs, ev.kv.modRev = x) :
+    (api.evRevs evs).length ≤ 1 := by
+  have hs : ∀ y ∈ api.evRevs evs, y ∈ [x] := by
+    intro y hy
+    unfold api.evRevs at hy
+    rw [List.mem_eraseDups, List.mem_map] at hy
+    obtain ⟨ev, hev, rfl⟩ := hy
+    rw [h ev hev]; exact List.mem_singleton_self _
+  exact (List.subperm_of_subset (nodup_eraseDups _ _ (Nat.le_refl _)) hs).length_le
+
 /-- A member's batch of the log's events (the log shorter than `2^63`, any filter of them: `syncWatchers`'
 `rangeEvents` read) spans at most `watchBatchMax` revisions. -/
 theorem memberBatch_logEvents_evRevs_le (C : Log) (hlen : C.length < 2 ^ 63) (r : WatchRange) (st : WatcherSt)
@@ -150,6 +180,28 @@ theorem memberBatch_logEvents_evRevs_le (C : Log) (hlen : C.length < 2 ^ 63) (r 
     (h : memberBatch r st ((logEvents C lo hi).filter p) = some B) :
     (api.evRevs B.evs).length ≤ api.watchBatchMax :=
   memberBatch_evRevs_le r st _ ((logEvents_sorted C hlen lo hi).filter p) B h
+
+/-- **`syncWatchers`' member batch spans at most `watchBatchMax` revisions**: its events, those of a
+bucket read (`entsEvents` of some of the log's entries from `minRev`), are a sublist of the log's, so
+in revision order. -/
+theorem sw_memberBatch_cap (C : Log) (hwf : LogWf' C) (hlen : C.length < 2 ^ 63)
+    (hcs : ∀ cs ∈ C, cs.length < 2 ^ 63) (W : GMap Loc WatchRange) (P : KvEnt → Bool) (minRev : Nat)
+    (r : WatchRange) (st : WatcherSt) (B : EventBatch)
+    (h : memberBatch r st (entsEvents W ((logEnts C minRev C.length).filter P)) = some B) :
+    (api.evRevs B.evs).length ≤ api.watchBatchMax := by
+  have hall : entsEvents W (logEnts C minRev C.length) =
+      (logEvents C minRev C.length).filter (fun ev => wgCovers W ev.kv.key) := by
+    have := entsEvents_logEnts C hwf hlen hcs W minRev C.length (Nat.le_refl _) (fun _ => true)
+      (fun _ _ => rfl)
+    rwa [List.filter_eq_self.2 (fun _ _ => rfl)] at this
+  have hsub : List.Sublist (entsEvents W ((logEnts C minRev C.length).filter P))
+      (logEvents C minRev C.length) := by
+    refine List.Sublist.trans ?_ (List.filter_sublist (l := logEvents C minRev C.length)
+      (p := fun ev => wgCovers W ev.kv.key))
+    rw [← hall]
+    unfold entsEvents
+    exact (List.filter_sublist.map _).filter _
+  exact memberBatch_evRevs_le r st _ ((logEvents_sorted C hlen minRev C.length).sublist hsub) B h
 
 end mvcc
 end EtcdGrove
