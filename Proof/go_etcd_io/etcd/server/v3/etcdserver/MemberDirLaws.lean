@@ -72,6 +72,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
     -- the modes
     (hcmpc : v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret)
+    (hcrc : cfg.AutoCompactionRetention' ≠ W64 0 → cmp = true)
     (hcmpon : cmp = true → on = false) (hkcmp : ρ.rd.kv.cmp = cmp)
     (hauth : on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32)
     (hlease : lease.bootCfg (GF := GF) ρ.rd.kv.lm m on)
@@ -91,7 +92,7 @@ theorem cfgOk_intro (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : B
     exact ⟨hbco, hbcf, hbl, hmrb, hmto, hrn, hmmap, hfnc, hwd, hsce, hfg⟩
   isplitr
   · ipureintro
-    exact ⟨hcmpc, hcmpon, hkcmp, hauth, hlease⟩
+    exact ⟨hcmpc, hcrc, hcmpon, hkcmp, hauth, hlease⟩
   isplitr
   · ipureintro
     exact ⟨hraft, hrule, hbootl, hpd, hpf, hcf⟩

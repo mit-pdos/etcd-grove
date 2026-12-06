@@ -539,7 +539,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
                   v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
-                  (v3compactor.bootCfg_off _ _ _ _ Hret) (fun _ => rfl) hkcmp
+                  (v3compactor.bootCfg_off _ _ _ _ Hret) (fun h => absurd Hret h) (fun _ => rfl) hkcmp
                   (fun h => absurd h Bool.false_ne_true)
                   (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
@@ -971,7 +971,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
                   v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
-                  (v3compactor.bootCfg_off _ _ _ _ Hret) (fun _ => rfl) rfl
+                  (v3compactor.bootCfg_off _ _ _ _ Hret) (fun h => absurd Hret h) (fun _ => rfl) rfl
                   (fun h => absurd h Bool.false_ne_true)
                   (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)

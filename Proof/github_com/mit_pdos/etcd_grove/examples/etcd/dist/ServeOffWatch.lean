@@ -168,7 +168,6 @@ theorem watchSrvAtV_of_member (γk : KVNames) (mid : w64) (s pw : Loc) (E : appl
   · simp only [etcdstart.srvWOf]
     iintro !> %c Hc'
     iunfold srvApi.crevOk at Hc'
-    icases Hc' with ⟨Hc', -⟩
     rw [← kvCmpPermit_same γr.kv γk hks]
     iexact Hc'
   simp only [etcdstart.srvWOf]

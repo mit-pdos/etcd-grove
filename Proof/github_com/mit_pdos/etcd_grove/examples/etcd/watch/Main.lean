@@ -53,6 +53,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
 public import Proof.go_etcd_io.etcd.cache.v3.Cache__watchEvents
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Served
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OnceUpTo
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
@@ -249,10 +250,6 @@ theorem Main.wp_proof [HasExt reflectExt]
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
     -- the watch server's facts: the members' KV facts (`srvKVFacts`, D47), `io.EOF`
     ihave #Hinvs := srvKVInvs_of_read srv R.E ρ.rd $$ Hrd
-    ihave %Hcm : ⌜ρ.rd.kv.cmp = false⌝ $$ []
-    · iunfold srvKVInvs at Hinvs
-      icases Hinvs with ⟨-, -, -, -, %Hm, -⟩
-      ipureintro; rw [Hm.1, HEa.2.2.2]; exact Hcmp0
     ihave #Hkf : client.srvKVFacts
         (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23872" [] null null wkPfx null ρ.rd.kv) $$ []
     · iapply client.srvKVFacts_of_off _ ρ.rd (kvSame_refl _) hlog (by omega) rfl rfl
@@ -271,12 +268,19 @@ theorem Main.wp_proof [HasExt reflectExt]
     ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis go!"127.0.0.1:23872") ∨
         grpcSrvAtLis gs lis go!"127.0.0.1:23872" [il, im, iu] [ims, is] svcs regs sregs) $$ [Hgsn]
     · iright; iexact Hgsn
-    -- the watch path's server facts and the watch condition (the cluster never compacts)
+    -- the watch path's server facts and the watch condition (the `cmp` removal's Stage B: from the
+    -- writers' plan, no revision writes a key twice, `srvOnce_of_plan`; until then the cluster never
+    -- compacted, `srvOnce_noCmp`)
     ihave HWok : v3rpc.srvWOk (etcdstart.srvWOf R.E ρ.rd false) R.wsl v3rpc.wsN $$ []
     · rw [hRw]
       iapply (etcdstart.srvWOk_of_up hP hR srv R.E ρ.rd cfg C (by omega))
       iframe #
-    ihave #Hon := client.srvOnce_noCmp (etcdstart.srvWOf R.E ρ.rd false) ρ.rd rfl Hcm
+    ihave #HWau := wk_read_au_W ρ.rd.kv γc (trs.map pairOf) $$ Hwk
+    ihave #Hon := etcdstart.srvOnce_of_plan
+        (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23872" [] null null wkPfx null ρ.rd.kv)
+        ρ.rd.kv rfl (wkW (trs.map pairOf))
+        (fun _ hw cs hcs => hw.1.noDup cs (List.mem_cons_of_mem _ hcs)) $$ [Hkf HWau]
+    · iframe #
     imod (wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23872" [] null null wkPfx null ρ.rd.kv) go!"127.0.0.1:23872"
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd

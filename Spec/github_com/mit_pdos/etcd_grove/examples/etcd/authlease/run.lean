@@ -61,6 +61,7 @@ abbrev run.spec : Prop :=
   x0.2.ρ.rd.kv.c0 = W64 0 → x0.2.ρ.rd.kv.log0 = [[], []] →
   (∀ x ∈ xs, x.2.ρ.rd.kv.lm = .revocable) → leasePeersOk → clusterNoSnap x0.2.ρ.rd.raft.raft.cl →
   (∀ x ∈ xs, etcdstart.sameCluster x0.2.ρ x.2.ρ) → mvcc.findKey go!"a/x" σ0.kvs = none →
+  etcd_auth.changesOnce σ0.changes →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ∗
       zapLoggerOk lg ∗ srvsl ↦* ss ∗ msl ↦*□ xs.map (·.1) ∗ threadTok ∗
       ([∗list] x ∈ xs, netAddrFree x.1.Client') ∗

@@ -18,7 +18,8 @@ truncation at a crash, the round's close) are the proof stage's (W2a), listed in
   `runTxnA`'s (a deviation from the note's `commit tok t D τ`: `D` would only repeat `stOf`).
 - `logInv`: the log `evs` of the current generation `g` (a monotone list of generation `g`'s own
   name, `gs[g]`), the durable prefix `durPre evs δ` (a monotone list for good: `evDur`), the
-  generation `g` (half; the server's `srvInv` the other, W3), `LogWf evs δ`, each event's persistent
+  triple `(g, evs, δ)` (half; the server's `srvInv` the other, `SrvInv.lean`: W3a widened it from `g`
+  alone, so that the server's phase names the log it is tied to), `LogWf evs δ`, each event's persistent
   facts (`evOk`: its time was a clock reading, its token was called no later, a commit's token asked
   to commit) and the token it spent (`evSpent`: `lpR` or `lpC`). A crash truncates `evs` to
   `durPre evs j'` with `j' ≥ δ` and moves to a fresh generation (§B): `durPre` is unchanged, so every
@@ -136,6 +137,23 @@ def clkLt (a b : Clk) : Prop := a.1 < b.1 ∨ (a.1 = b.1 ∧ a.2 < b.2)
 
 instance : DecidableRel clkLe := fun a b => by unfold clkLe; infer_instance
 instance : DecidableRel clkLt := fun a b => by unfold clkLt; infer_instance
+
+theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
+  unfold clkLt at *; omega
+
+/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
+theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
+    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
+  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
+    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
+    · subst h; cases hl
+    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
+      exact ⟨L0, List.concat_eq_append ..⟩
+  rw [List.mem_append, List.mem_singleton] at hτ
+  rcases hτ with hτ | hτ
+  · right
+    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
+  · left; exact hτ
 
 /-- `never` (`1<<63 - 1`), the return time of an operation whose outcome is unknown. -/
 def neverN : Nat := 2 ^ 63 - 1
@@ -274,6 +292,26 @@ theorem commitsOf_append (es es' : List Ev) : commitsOf (es ++ es') = commitsOf 
   | nil => rfl
   | cons e es ih => cases e <;> simp [commitsOf, ih]
 
+theorem nCommits_append (es es' : List Ev) : nCommits (es ++ es') = nCommits es + nCommits es' := by
+  unfold nCommits; rw [commitsOf_append, List.length_append]
+
+theorem commitToks_append (es es' : List Ev) :
+    commitToks (es ++ es') = commitToks es ++ commitToks es' := by
+  induction es with
+  | nil => rfl
+  | cons e es ih => cases e <;> simp [commitToks, ih]
+
+/-- The durable prefix is a prefix of the log. -/
+theorem durPre_prefix : ∀ (evs : List Ev) (δ : Nat), durPre evs δ <+: evs
+  | [], _ => List.prefix_refl _
+  | .read tok τ :: es, δ => by
+    simp only [durPre]; exact List.prefix_cons_inj _ |>.2 (durPre_prefix es δ)
+  | .commit tok t τ :: es, δ => by
+    simp only [durPre]
+    split
+    · exact List.nil_prefix
+    · exact List.prefix_cons_inj _ |>.2 (durPre_prefix es (δ - 1))
+
 /-- A read appended changes no state. -/
 theorem stEnd_snoc_read (es : List Ev) (tok : Tok) (τ : Clk) :
     stEnd (es ++ [.read tok τ]) = stEnd es := by
@@ -351,7 +389,8 @@ class EtcdapiGS where
   cur : GName
   /-- each generation's log name (a monotone list) -/
   gens : GName
-  /-- the current generation (`ghostVar`, halves: `logInv`, the server's `srvInv`) -/
+  /-- the current generation, with its log and its durable count (`ghostVar` of `(g, evs, δ)`,
+  halves: `logInv`, the server's `srvInv`, so that the server's phase is tied to the log; W3a) -/
   gen : GName
   /-- the durable log (a monotone list) -/
   dur : GName
@@ -454,7 +493,7 @@ def logInv : IProp GF :=
   iprop(∃ (g : Nat) (gs : List GName) (γE : GName) (evs : List Ev) (δ : Nat),
     monoListAuthOwn eg.gens 1 gs ∗ ⌜gs.length = g + 1 ∧ gs[g]? = some γE⌝ ∗
     monoListAuthOwn γE 1 evs ∗ monoListAuthOwn eg.dur 1 (durPre evs δ) ∗
-    ghostVar eg.gen (1 : Qp).half g ∗ ⌜LogWf evs δ⌝ ∗
+    ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ∗ ⌜LogWf evs δ⌝ ∗
     ([∗list] e ∈ evs, evOk e) ∗ [∗list] e ∈ evs, evSpent e)
 
 /-- The event log's invariant (persistent). -/
@@ -623,23 +662,6 @@ instance isHist_persistent h ρ γr : Persistent (isHist (GF := GF) h ρ γr) :=
   unfold isHist; infer_instance
 
 /-! ### Laws: the clock's bump -/
-
-theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
-  unfold clkLt at *; omega
-
-/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
-theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
-    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
-  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
-    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
-    · subst h; cases hl
-    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
-      exact ⟨L0, List.concat_eq_append ..⟩
-  rw [List.mem_append, List.mem_singleton] at hτ
-  rcases hτ with hτ | hτ
-  · right
-    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
-  · left; exact hτ
 
 /-- **`history.now`'s bump** (`clkInv` opened with round `ρ`'s half of `γcur`): the clock moves from
 `(ρ, c)` to `(ρ, c+1)`, a reading after every earlier one. -/

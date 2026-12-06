@@ -144,9 +144,9 @@ the model's new state: a granted write steps the KV state by its request (`kvMod
 an admin entry or a refused one keeps it (`kvModelOn_snoc_admin`, `kvModelOn_snoc_refused`). -/
 
 /-- **What a newly committed entry `m` must be, after the committed log `L`, in the mode `on`**:
-admitted and determinate at the model's state after `L`. (N3 m3b: admitted outside the compaction mode,
-`plainEntryOn false`: the mode-`on` proposers propose no compaction yet; the invariant's log admits one in
-compaction mode, whose proposer and apply arm come with 3a-ii.) -/
+admitted and determinate at the model's state after `L`. (`plainEntryOn`'s mode argument is unused since the
+`cmp` removal's Stage B, 2026-12-06: a compaction is admitted in either mode, proposed by `kv_prop_au_cmp_on`
+and applied by `applyEntryNormal`'s compaction arm, 3a-ii's; until then the mode-`on` proposers proposed none.) -/
 def commitOkOn (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
     (L : List EntryModel) (m : EntryModel) : Prop :=
   plainEntryOn false lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
@@ -165,14 +165,86 @@ theorem logOn_snoc {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain
 section cmpSnoc
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
-/-- **The compactions' claims, one committed entry on** (N3 m3b): an entry meeting the committer's
-obligation compacts nothing, so it claims nothing. -/
-theorem cmpLogOn_snoc (γk : KVNames) {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
-    (s₀ : OnState) (L : List EntryModel) (m : EntryModel) (h : cmpLogOk γk cmp L)
-    (hc : commitOkOn lm c₀ ch s₀ L m) : cmpLogOk γk cmp (L ++ [m]) :=
-  cmpLogOk_snoc γk cmp L m h (fun ht hd rq hrq hk => absurd hk (plainEntryOn_false_nonCmp hc.1 ht hd rq hrq))
+/-- **An entry of a request other than a compaction claims nothing** (N3 3a-ii: the committer's obligation
+`commitOkOn` admits a compaction since the `cmp` removal's Stage B, so a commit's claim is the proposer's). -/
+theorem cmpEntryOk_nonCmp (γk : KVNames) (cmp : Bool) (L : List EntryModel) (m : EntryModel) (d : List w8)
+    (rq : apply.IRRModel) (hed : m.data = d) (hdec : apply.irrDecode d = some rq)
+    (hk : apply.dispatchKind rq ≠ .compaction) : cmpEntryOk γk cmp L m :=
+  fun _ _ rq' h hk' => by rw [hed, hdec] at h; cases h; exact absurd hk' hk
 
 end cmpSnoc
+
+/-- **A compaction of the mode-`on` log is in M2's scope** (N3 m3a-ii; any compaction mode `cmp`): the
+other disjuncts of `plainEntryOn` compact nothing. -/
+theorem plainEntryOn_cmpOk {cmp : Bool} {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn cmp lm m)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
+    (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
+  rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc
+  · exact absurd hk (plainReqL_nonCmp _ rq hp)
+  · rw [hg] at hk; cases hk
+  · rw [hr] at hk; cases hk
+  · exfalso
+    unfold apply.adminKindOk at ha
+    split at ha <;> simp_all
+  · exact hc
+
+/-- **The apply thread's compaction revision after `apply.Apply` on an entry's request, in the mode
+`on`** (N3 m3a-ii; `crevOf_batchStep`'s counterpart): `Apply` of the decoded request `rq` (with
+`v3` the entry above the start's index), if a compaction one in M2's scope (`plainEntryOn_cmpOk`:
+neither skipped nor rejected), moves the revision as the committed log's (`crevOf`). -/
+theorem crevOf_applyStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel)
+    (v3 : Bool) (x x' : apply.ApplyKV) (out : apply.ApplyOut)
+    (hok : apply.dispatchKind rq = .compaction → compactPropOk rq)
+    (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
+    (hv : decide (uint.Z γk.c0 < uint.Z m.index) = v3) (h : apply.applyStep rq v3 x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  rw [crevOf_snoc, ← hcr, ← hch]
+  unfold kvCrevEntry
+  rw [if_pos ht, if_neg hd, hdec, hv]
+  cases out with
+  | dispatched o skip => exact h.2.2.2.2
+  | skipped =>
+    by_cases hk : apply.dispatchKind rq = .compaction
+    · have h1 := (hok hk).2.1; have h2 := h.1; rw [h1] at h2; cases h2
+    · rw [h.2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+  | rejected =>
+    by_cases hk : apply.dispatchKind rq = .compaction
+    · have h1 := (hok hk).2.2; have h2 := h.1; rw [h1] at h2; cases h2
+    · rw [h.2]; exact (apply.dispatchCrev_nonCmp _ _ _ _ hk).symm
+
+/-- `crevOf_applyStepOn` at `applyEntryNormal`'s step (`entryStep`), above the start's index. -/
+theorem crevOf_entryStepOn (γk : KVNames) (A : List EntryModel) (m : EntryModel) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut)
+    (hok : m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
+      apply.dispatchKind rq = .compaction → compactPropOk rq)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) := by
+  unfold entryStep at h
+  by_cases hd : m.data = []
+  · rw [if_pos hd] at h
+    rw [h.1, crevOf_snoc, ← hcr, ← hch]
+    unfold kvCrevEntry; rw [if_pos ht, if_pos hd]
+  · rw [if_neg hd] at h
+    obtain ⟨rq, -, hdec, -, hst⟩ := h
+    exact crevOf_applyStepOn γk A m rq true x x' out (hok hd rq hdec) ht hd hdec (decide_eq_true hv) hst hch hcr
+
+/-- A raft entry that is not a normal one (a conf change) leaves the committed log's compaction
+revision. -/
+theorem crevOf_snoc_nonNormal (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (ht : m.typ ≠ W32 0) : crevOf γk (A ++ [m]) = crevOf γk A := by
+  rw [crevOf_snoc]; unfold kvCrevEntry; rw [if_neg ht]
+
+/-- A normal entry with no data leaves the committed log's compaction revision. -/
+theorem crevOf_snoc_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel)
+    (hd : m.data = []) : crevOf γk (A ++ [m]) = crevOf γk A := by
+  rw [crevOf_snoc]; unfold kvCrevEntry; split <;> simp [hd]
+
+/-- `crevOf_entryStepOn` for an entry of the mode-`on` log (`plainEntryOn`, any compaction mode). -/
+theorem crevOf_entryStepOn_plain {cmp : Bool} {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
+    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hp : plainEntryOn cmp lm m)
+    (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
+    (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
+  crevOf_entryStepOn γk A m x x' out (fun hd rq hrq hk => plainEntryOn_cmpOk hp ht hd rq hrq hk) ht hv h hch hcr
 
 /-- The auth layer does not change an entry's write (`chainLog`): the start's chain with auth on
 writes as the one with auth off. -/
@@ -375,10 +447,12 @@ def kvAppliedLOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     ⌜s = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A⌝)
 
 /-- `kvAppliedLOn` of the apply thread's state `x`, its latest auth state `st` and the model's lease
-table `lt` (auth-lease S3a), at the start's chain (`kvApplied`'s). -/
+table `lt` (auth-lease S3a), at the start's chain (`kvApplied`'s); (the no-mode plan's N3 m3a-ii,
+2026-12-06) its compaction revision the committed log's (`crevOf`, as `kvApplied`'s): the snapshot's
+image and the store's permit read it there, not from a cluster that never compacts. -/
 def kvAppliedOn (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
-  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0⌝)
+  iprop(kvAppliedLOn γ γk A (st, x.log, lt) ∗ ⌜x.chain = γk.ch0 ∧ x.crev = crevOf γk A⌝)
 
 /-- The namespace of the server's tie of the auth store's history to the log (H5). -/
 def authTieN : Namespace := nroot .@ "auth_tie"
@@ -415,19 +489,21 @@ store's history's tie to the log (`authHistTie`). (Strict M1, 2026-11-06, as
 invariant `kvStoreInvG` at the chain's witness and permit, boxed, with `envWitOk`, in their place; the
 witness tied to the mode's model, `kvNxOn`, as `srvKVInvs`' to `kvNxOff`. Merge of `lean`,
 2026-11-06: #7-on's `E.cmp = false` dropped, the API's image covering a compacting store; restored
-by R6, 2026-11-07, as `γr.kv.cmp = false`, `lean`'s scope restriction, dropped by accident: the
-on-mode image certificate is at `crevOf γr.kv A`, `-1`, which the apply thread's compaction
-revision meets only when the cluster never compacts, `kvCpOk`.) (Auth-lease S3a, Draft rev 5 §3: the model's lease mode the
+by R6, 2026-11-07, as `γr.kv.cmp = false`; dropped again by the `cmp` removal's Stage B, 2026-12-06:
+auth composes with compaction, the on-mode image certificate at `crevOf γr.kv A`, the apply thread's
+compaction revision tied to it, the no-mode plan's 3a-ii.) (Auth-lease S3a, Draft rev 5 §3: the model's lease mode the
 environment's, `γr.kv.lm = E.lm`, and the raft prefix empty, `γr.raft.pre = []`, so the model's table and
 `srvRest`'s agree, `appliedTableM_eq_model`. From the lease-grant merge, 2026-11-03, until S3a's §6 also
 `γr.kv.lg = false`, a cluster that grants no lease: dropped once the apply thread's grant and revocation arms
-were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvs`'. -/
+were proved.) (Auth-lease S4 item 7b F4, last conjunct) The lessor-window tie, as `srvKVInvs`'. (The `cmp`
+removal's Stage B, 2026-12-06, coordinator-E's OK #84 7453827298) The KV names' retention the environment's,
+`γr.kv.cret = E.cret`, as `srvKVInvs`': what the compactor with auth on moves its permit by (`CompactEnv`). -/
 def srvKVInvsOn (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInvOn γr.raft γr.kv ∗ kvCertInvOn γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗
     authHistTie E γr ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗
     ⌜E.Nx = kvNxOn γr.raft γr.kv⌝ ∗
-    ⌜γr.kv.cmp = false ∧ γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ ∗
+    ⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝ ∗
     srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false))
 
 instance srvKVInvsOn_persistent (E : apply.AEnv GF) (γr : ReadNames) :
@@ -525,14 +601,15 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn false γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
-        x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
+        x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
   iunfold srvKVInvsOn at Hinvs
-  icases Hinvs with ⟨#HkI, #HcI, #HrI, -, -, -, -, %Hcm, -⟩
+  icases Hinvs with ⟨#HkI, #HcI, #HrI, -⟩
   iunfold kvAppliedOn at Ha
-  icases Ha with ⟨Ha, %Hch⟩
+  icases Ha with ⟨Ha, %Hchc⟩
+  obtain ⟨Hch, Hcr⟩ := Hchc
   imod kv_log_plain_on γr.raft γr.kv (A ++ [m]) $$ HkI HrI Hlb with %Hpc
   obtain ⟨Hpl, Hdet, Hch0⟩ := Hpc
   ihave %Hl : iprop(⌜(st, x.log, lt) = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A⌝) $$ [Ha]
@@ -549,9 +626,7 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   imodintro
   iframe Ha
   ipureintro
-  have Hpm := Hpl m (by simp)
-  rw [Hcm.1] at Hpm
-  exact ⟨Hpm, hd, Hch, Hch.trans Hch0⟩
+  exact ⟨Hpl m (by simp), hd, Hch, Hch.trans Hch0, Hcr⟩
 
 /-- **The apply thread's outcome is the model's** (`kv_applied_step_on` with the auth applier's
 outcome, E2s): any outcome `o` the apply thread reaches on `m` (`outcomeOn`) is the next state of
@@ -564,11 +639,11 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
       outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn false γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩
-  obtain ⟨Hpl, hd, -, hch⟩ := Hp
+  obtain ⟨Hpl, hd, -, hch, -⟩ := Hp
   have ho := hout hd
   rw [outcomeOn_eq γr.kv.c0 x.chain (st, x.log, lt) o m hd ho]
   imodintro

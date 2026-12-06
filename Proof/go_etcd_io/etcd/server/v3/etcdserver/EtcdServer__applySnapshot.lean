@@ -321,9 +321,8 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         · rw [← ekv]; iexact HkM
         icases HkO with ⟨#HkO, -⟩
         iunfold srvKVInvsOn at HkO
-        icases HkO with ⟨#HkI, -, #HrI, -, -, -, -, %Hcm, -⟩
+        icases HkO with ⟨#HkI, -, #HrI, -⟩
         imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
-        rw [Hcm.1] at Hpl
         -- (auth-lease S3a) the lease mode `none` (`E.lg = false`): no leased key
         imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI with %Hl0
         imodintro; ipureintro
