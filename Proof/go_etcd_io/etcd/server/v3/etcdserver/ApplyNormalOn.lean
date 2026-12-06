@@ -417,7 +417,8 @@ the start's), and the applied log the mode-`on` model of the committed raft log 
 (`kvLogAtM true`). -/
 theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (x' : apply.ApplyKV) (st' : auth.AuthState) (lt' : LeaseTable) (i : w64)
-    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = γr.kv.ch0) :
+    (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = γr.kv.ch0)
+    (hcr : x'.crev = crevOf γr.kv (A ++ [m])) :
     kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m]) (st', x'.log, lt') ⊢
       kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM true γr i x'.log := by
   iintro H
@@ -429,7 +430,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   isplitl [H]
   · iunfold kvAppliedOn
     iframe H
-    ipureintro; exact hc
+    ipureintro; exact ⟨hc, hcr⟩
   iunfold kvLogAtM
   iexists A ++ [m]
   iframe HB
@@ -765,50 +766,6 @@ theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
     · iexact Hkv
     · iexact Hrest
   · ipureintro; exact Hre
-
-/-- **The apply thread's compaction revision, with auth on, is `-1`** (R6, 2026-11-07): its
-compaction right's quarter (`cmpOwn`'s `crOwn`) agrees with the store invariant's, whose permit
-`kvCpOk` is `-1` in a cluster that never compacts, `srvKVInvsOn`'s `γr.kv.cmp = false`. -/
-theorem srvApplyKVOn_crev (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
-    (γw : GName) (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
-      ⌜x.crev = -1⌝ := by
-  iintro #Hk H
-  iunfold srvKVInvsOn at Hk
-  icases Hk with ⟨-, -, -, -, #Hs, %Hwit, -, %Hcl, -⟩
-  obtain ⟨-, hCp⟩ := Hwit
-  iunfold srvApplyKVOn at H
-  icases H with ⟨%ua, Hua, #Hb, #Hap, Hkv, Hrest⟩
-  icases srvApplyKVW_crOwn E ua x $$ Hkv with ⟨Hcr, Hkv⟩
-  iunfold srvApi.crOwn at Hcr
-  iunfold srvApi.kvStoreInvG at Hs
-  icases Hs with ⟨-, #Hinv⟩
-  rw [hCp]
-  iinv Hinv with ⟨%σ, Hm, Hst, >Hcrσ, Hsl, Hnl, Hnx1, Hnx2, Hrc, HCp⟩ Hclose
-  -- interim (the `cmp` removal's Stage B, 2026-12-06): with auth on a cluster may compact, so
-  -- `x.crev` is no longer `-1`; the no-mode N3 lead's 3a-ii replaces this by the model's `crevOf`
-  have Heq : x.crev = -1 := sorry
-  ihave Hcr : srvApi.crOwn E.γs x.crev $$ [Hcr]
-  · iunfold srvApi.crOwn; iexact Hcr
-  imod Hclose $$ [Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc HCp] with -
-  · inext
-    iexists σ
-    iframe Hm Hst Hcrσ Hsl Hnl Hnx1 Hnx2 Hrc HCp
-  ihave Hkv := Hkv $$ Hcr
-  imodintro
-  isplitl
-  · iunfold srvApplyKVOn
-    iexists ua
-    isplitl [Hua]
-    · iexact Hua
-    isplitr
-    · iexact Hb
-    isplitr
-    · iexact Hap
-    isplitl [Hkv]
-    · iexact Hkv
-    iexact Hrest
-  · ipureintro; exact Heq
 
 /-- `srvApplyKVOn`'s backend ownership, lent (`srvApplyKV_beOwn`'s). -/
 theorem srvApplyKVOn_beOwn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)

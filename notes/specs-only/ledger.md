@@ -21757,6 +21757,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
 
+
+## 2026-12-06: `kvInvOn` lacks `kvInv`'s tie `γk.rlog = γ.raft.log`, which the auth-on compaction route needs (no-mode N3 3a-ii, #84)
+- **Spec.** `kvInvOn` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModel.lean`), the auth-on KV invariant (inside the
+  server's invariants; the axioms reaching `kvInvM`/`srvKVInvsOn`/the client watcher's lock invariant reach it).
+- **Defect.** Applying a compaction with auth on (3a-ii, joint with the cmp removal's Stage B) needs the compaction permit
+  `kvCmpPermit γk r` (`kvRevLbZ γk (r + cret)`): `apply.cmpPermRq E rq` (`Apply_specRec_win`'s premise,
+  `EtcdServer__applyEntryNormal.lean`) and the snapshot install's `E.Cp (crevOf γr.kv A')` (`ApplyAllSnapLemmas.lean`). Off
+  mode derives it from the committed log through `kv_revLbZ_of_rlogLb` (`ApplyCmpArm.lean`), which rests on `kvInv`'s
+  conjunct `γk.rlog = γ.raft.log`; `kvInvOn` has no such conjunct and nothing on-mode carries it.
+- **Evidence.** The 3a-ii helper's reading (no edit possible without it); every allocation of `kvInvOn` already proves the
+  fact (`NewServerAllocOn.lean`: `γk.rlog = γ.log`; `Results.lean`), so no premise is added.
+- **Change (before → after).** `kvInvOn`'s pure conjunct `… ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧ cmpLogOk γk γk.cmp L`
+  → `… ∧ γk.rlog = γ.raft.log ∧ γ.raft.authOn = true ∧ kvLogSmall γk L ∧ cmpLogOk γk γk.cmp L` (`kvInv`'s conjunct, same
+  position). New ⊢ old: `kvInvOn` is stronger. m5's merged invariant keeps the tie (plan item 5). Reach check before the
+  joint land request: `nomention` on `kvInvOn` at the edited text, with polarity, including the client watcher's lock
+  invariant (`wgsGuard`), where the producers of the watch facts must carry the same strengthened `kvInvOn`.
+- **Decision.** Approved by coordinator-E (#84 7452913032: "OK to `γk.rlog = γ.raft.log` in `kvInvOn`; 3a-ii writes it", as
+  its own commit, ledger first, listed as its own item in the joint land request); no objection from fd2397cc (#84 7452907307).
 ## 2026-12-06: `plainEntryM`, `plainEntryOn`, `cmpEntryOk`, `kvCpOk`, `srvKVInvsOn`, `acModesOk`, `v3compactor.bootCfg`, the Compact specs and every `NewServer` variant's `cmp = true → on = false` -- a run-wide compaction mode, fixed at boot, decides whether a compaction may be proposed, and excludes compaction under auth (the `cmp` removal's Stage B; decided: coordinator-E #84 7452828035, the draft `notes/nocmp-b-draft.md`)
 
 - **Spec.** `Proof/.../etcdserver/KVModelDefs.lean` (`plainEntryM`), `KVAuthModel.lean` (`plainEntryOn`), `InvRequest.lean`

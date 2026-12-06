@@ -917,45 +917,15 @@ theorem srvApplyKVC_coreA (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName
   · iexact Hw
   iexact Hrd
 
-/-- **The apply thread's compaction revision is `-1` with auth on** (R6, 2026-11-07:
-`srvApplyKVOn_crev` at the component; `merged_imageC`'s `hcr`). -/
-theorem srvApplyKVC_crev (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γw : GName) (x : apply.ApplyKV)
-    (sa : auth.AuthState) :
-    isServerM (GF := GF) C.isOn s γ ci TM E ρ γr ⊢ srvApplyKVC C s E γw x sa ={⊤}=∗
-      srvApplyKVC C s E γw x sa ∗ ⌜C.isOn = true → x.crev = -1⌝ := by
-  cases C with
-  | off =>
-    iintro - H
-    iframe H
-    ipureintro; intro h; cases h
-  | on γa =>
-    have hK := srvApplyKVM_C (GF := GF) (.on γa) s E γw x sa
-    simp only [AuthC.isOn, srvApplyKVM_true] at hK
-    dsimp only [AuthC.isOn]
-    iintro #Hsrv H
-    ihave H : srvApplyKVOn s E γw x sa $$ [H]
-    · iapply hK.2 $$ H
-    iunfold isServerM at Hsrv
-    icases Hsrv with ⟨-, -, -, Hat, -, -⟩
-    iunfold srvAtomicsM at Hat
-    icases Hat with ⟨-, -, Hki⟩
-    ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-    imod srvApplyKVOn_crev s E γr γw x sa $$ Hinvs H with ⟨H, %hc⟩
-    imodintro
-    isplitl [H]
-    · iapply hK.1 $$ H
-    ipureintro; intro _; exact hc
-
 /-- **The merged image's certificate** (`merged_image` off, `merged_imageOn` on): the window's
 image (`mergedImgM`, R4, 2026-11-07: until then the observation `mergedObsM` and the KV log's
-receipt), with the component's buckets at its image (`acImg`, `acBkts`). With auth on, the apply
-thread's compaction revision `-1` (`hcr`: `merged_imageOn`'s, `srvApplyKVOn_crev`). -/
+receipt), with the component's buckets at its image (`acImg`, `acBkts`). (N3 m3a-ii, 2026-12-06: the
+apply thread's compaction revision the model's, `kvAppliedM`'s, in both modes; until then, with auth on,
+a premise `x.crev = -1`.) -/
 theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (sa : auth.AuthState) (D : backend.Data) (hC : E.authMode = C.mode)
-    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []])
-    (hcr : C.isOn = true → x.crev = -1) :
+    (hlen : uint.Z ai = A.length) (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
       isServerM C.isOn s γ ci TM E ρ γr ∗
@@ -973,8 +943,7 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     dsimp only [AuthC.isOn]
     rw [kvAppliedM_true]
     iintro ⟨#Hmi, %hobs, #Hsrv, Hka⟩
-    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0
-      (hcr rfl))
+    iapply (merged_imageOn s γ ci TM E ρ γr γa ai A x sa D (by simpa [AuthC.mode] using hC) hlen h0)
     iframe Hmi Hsrv Hka
     ipureintro
     obtain ⟨r, hQ, hr⟩ := hobs
