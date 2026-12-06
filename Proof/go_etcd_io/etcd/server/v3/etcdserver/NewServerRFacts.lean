@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyRest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyKVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestPeers
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestConf
 
 @[expose] public section
 
@@ -71,6 +72,112 @@ theorem restart_clusterVerLogOk (γ : ServerRaftNames) (γk : KVNames) (A : List
   iintro #HkI #HrI #HA
   rw [hpre, List.nil_append]
   iapply kv_log_verOkOn γ γk A $$ HkI HrI HA
+
+/-- (no-mode N3 m5a: a copy of `StopShutdown`'s `stop_imageConf`, whose module is on hold with the stop's design;
+at `imageRestAt`'s m5a body) **The stopped member's configuration point** (`srvDiskImage`'s): at the applied index `i` of
+the server's log `A` (a first start: `pre = []`, `ai0 = 0`), past the bootstrap log, raft's
+membership is the voters' simple one (`srv_confAt_simple`), and every conf state a restart can
+build from the image's `members` bucket is it (`RestConf.restModel_confState`, its premises from
+`srvRaftLogInv` and the committed log's conf changes, `srv_committed_ccBoot`), the
+voters the bootstrap log's members, distinct (`srvRaftLogInv`'s; R2c-1, until then a premise). -/
+theorem restart_imageConf (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel)
+    (D : backend.Data) (i : w64) (hpre : γ.pre = []) (hi : uint.nat i = A.length)
+    (hc0 : γk.c0 = W64 0)
+    (hboot : γ.raft.boot.length ≤ A.length)
+    (himg : imageRestAt γk γ.raft.boot i (γ.pre ++ A) D) :
+    srvRaftLogInv (GF := GF) γ ∗ srvRLogLb γ A ⊢
+      |={⊤}=> confAt γ.raft.cl (uint.nat i) (Membership.simple γ.raft.cfg) ∗
+        ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs (Membership.simple γ.raft.cfg)⌝ := by
+  iintro ⟨#Hinv, #HA⟩
+  ihave #Hinv' := Hinv
+  iunfold srvRaftLogInv at Hinv'
+  icases Hinv' with ⟨-, #Hcl, -, -, -, #Hb, %Hvs0⟩
+  have hvs : _ ∧ _ := ⟨Hvs0.2.1, Hvs0.2.2.1⟩
+  iunfold srvClusterOk at Hcl
+  icases Hcl with ⟨-, -, -, -, -, -, -, -, -, %Hurl, -, -, %Hbcc0⟩
+  ihave %Hpfx := srvRLogLb_prefix γ _ A $$ [Hb HA]
+  · iframe Hb HA
+  ihave #HA' := HA
+  iunfold srvRLogLb at HA'
+  icases HA' with ⟨#Hl, %Hidx⟩
+  have hlen : uint.nat i ≤ (srvLE γ A).length := by simp [srvLE, hpre, hi]
+  imod srv_confAt_simple γ (srvLE γ A) (uint.nat i) hlen ⊤ (fun _ _ => CoPset.mem_full)
+    (fun _ _ => CoPset.mem_full) $$ [Hinv Hl] with #Hc
+  · iframe Hinv Hl
+  imod srv_committed_ccBoot γ (srvLE γ A) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hinv Hl] with %Hcc
+  · iframe Hinv Hl
+  imodintro
+  iframe Hc
+  ipureintro
+  -- the log is the bootstrap log and the rest `R`
+  obtain ⟨R, hR⟩ : (γ.raft.boot.map EntryModel.ofM) <+: A := by
+    rcases Hpfx with h | h
+    · exact h
+    · have hl := h.length_le
+      simp only [List.length_map] at hl
+      have : A = γ.raft.boot.map EntryModel.ofM :=
+        h.eq_of_length (by simp only [List.length_map]; omega)
+      rw [this]; exact List.prefix_refl _
+  -- a committed entry's conf change is `ccApplyOk`'s
+  have hcfg : γ.raft.cfg = GMap.listToSet γ.raft.vs := rfl
+  have hmem : ∀ m ∈ A, m.typ = W32 1 → ccWideOk γ.raft.cfg m.data := fun m hm ht =>
+    Hcc m.toLE (by simp only [srvLE, hpre, List.nil_append]; exact List.mem_map_of_mem hm) ht
+  have hbcc : ∀ e ∈ γ.raft.boot, ∀ cc, ccDecodeV1 e.Data' = some cc →
+      ccAddOk (GMap.listToSet γ.raft.vs) cc :=
+    -- (route B) the boot policy's, `srvClusterOk`'s boot fact
+    fun e he cc hd => Hbcc0 e he cc hd
+  have hcc : ∀ e ∈ R, e.typ ≠ W32 0 → ∀ cc, ccDecodeV1 e.data = some cc →
+      ccApplyOk (GMap.listToSet γ.raft.vs) cc := by
+    intro e he hne cc hd
+    have hin : e ∈ A := by rw [← hR]; exact List.mem_append_right _ he
+    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem hin
+    obtain ⟨-, hty⟩ := Hidx k e (by rw [← hke]; exact List.getElem?_eq_getElem hk)
+    rcases hty with h0 | ⟨h1, -⟩
+    · exact absurd h0 hne
+    · exact hmem e hin h1 cc hd
+  -- the `members` bucket is the rest model's
+  obtain ⟨-, -, ⟨f, -, hf⟩, -⟩ := himg
+  have hD : D.lookup go!"members" =
+      (restModel (W64 0) γ.raft.boot (γ.raft.boot.map EntryModel.ofM ++ R)).bk.lookup
+        go!"members" := by
+    rw [hf go!"members" (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide), restLeasesWith_lookup_other _ _ _ _
+      (by decide), hpre, List.nil_append, hR, hc0]
+  have h := restModel_confState γ.raft.vs γ.raft.boot R hvs.2 hvs.1 Hurl hbcc hcc D hD
+  exact h
+
+/-- (no-mode N3 m5a) `dbImage_kv_congr` for the one image certificate (`dbImageOn`): its KV names are read only
+through `c0`, `ch0`, `log0`. -/
+theorem dbImageOn_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {D : backend.Data}
+    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) :
+    dbImageOn (GF := GF) γ γk i D ⊢ dbImageOn γ γk' i D := by
+  have hk : ∀ A, kvModel γk A = kvModel γk' A := by
+    intro A; simp only [kvModel, kvFold, h0, h1, h2]
+  have hc : ∀ A, crevOf γk A = crevOf γk' A := by
+    intro A; simp only [crevOf, h0, h1]
+  have ha : ∀ A, kvAuth γk A = kvAuth γk' A := by
+    intro A; simp only [kvAuth, kvFold, h0, h1, h2]
+  iintro H
+  iunfold dbImageOn at H
+  iunfold dbImageOn
+  icases H with ⟨%A, %u, #Hlb, %h, #Hr⟩
+  iexists A, u
+  iframe Hlb
+  rw [← hk, ← hc]
+  iframe Hr
+  ipureintro
+  unfold imageRestAtOn at h ⊢
+  obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre⟩ := h
+  have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
+    simp only [kvLeases, kvFold, h0, h1, h2]
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, by rw [← ha]; exact hau⟩, hre⟩
+
+/-- (no-mode N3 m5a) **An image at the start's auth state** (`imageRestAt`'s body) from the one image's
+(`imageRestAtOn`), when the committed log's auth state is the start's (at `au = false`, `kvAuth_st0_of_lb`). -/
+theorem imageRestAt_of_on {γk : KVNames} {bootLog : List EntryM} {i : w64} {L A : List EntryModel}
+    {D : backend.Data} (h : imageRestAtOn γk bootLog i L A D) (hst : kvAuth γk A = srvAuthSt0) :
+    imageRestAt γk bootLog i L D := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  exact ⟨h1, h2, h3, hst ▸ h4⟩
 
 /-- (no-mode N3 m5a) **The applied index's published auth state at a restart** (`appliedPubM` at the image's
 index `i`, `uint.Z i = |A|`): the auth state the store published at its boot (`srvAuthSt0`, `authApplyResPre_publish`)

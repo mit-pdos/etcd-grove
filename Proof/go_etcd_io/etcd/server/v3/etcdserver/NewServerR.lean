@@ -25,8 +25,11 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootRestartImg
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopCensus
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopReadFacts
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageNonEmpty
 public import Proof.go_etcd_io.raft.v3.DurableLogView
 
@@ -157,7 +160,7 @@ theorem NewServer.wp_proofRG
     (h22 : time.Duration.Seconds_ptr.spec (GF := GF) (hG := hG))
     (h23 : math.Ceil.spec (GF := GF) (hG := hG))
     (h24 : lease.NewLessor.specAt (GF := GF) (hG := hG))
-    (hTP : authSrvTP (GF := GF) (hG := hG) false)
+    (hTP : authSrvTPAt (GF := GF) (hG := hG) true)
     -- (step 6 of the auth-mode merge) what the uber-applier's contracts with auth on are built from
     (hKit : uberKitM (GF := GF) (hG := hG))
     (h26 : mvcc.api.New.spec (GF := GF) (hG := hG))
@@ -261,8 +264,8 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl
-    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlog0 Hcbl
+    Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
@@ -324,8 +327,8 @@ theorem NewServer.wp_proofRG
   have HiA : uint.nat i₀ = A₀.length := by simp at Hiz; word
   icases wal.stopImage_readFacts _ _ _ _ $$ Hwsi with ⟨Hwsi, %Hwrf⟩
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
-  ihave #HkvI : kvInvOff ρ.rd.raft ρ.rd.kv $$ []
-  · rw [← kvInvM_false]; iexact Hkvinv
+  ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
+  · iexact Hkvinv
   -- (A-1, 2026-11-28) raft's `TermPos` of the durable state, in the server's cluster (non-empty boot log)
   icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
   icases raftState_termPos γ.cl _ S (by rw [HρRaft] at Hbp; exact Hbp) $$ HrS with ⟨HrS, %Htp⟩
@@ -339,9 +342,6 @@ theorem NewServer.wp_proofRG
       obtain ⟨-, -, -, hT, -, -, hSc, -⟩ := Hsw.1
       have h1 := Htp (by word)
       rw [hT]; intro h0; rw [h0] at h1; revert h1; word
-  -- (R3-34 S2) the cluster's auth mode off (the KV invariant's), for the snapshot file's certificate
-  imod kvInv_authOn _ _ $$ HkvI with %Hao
-  have Hao' : γ.authOn = false := by rw [HρRaft] at Hao; exact Hao
   -- (AR-10 graceful, 2026-12-04) the graceful contract's antecedents from the cluster: its bootstrap log the server's
   -- and not empty, its committed terms positive (`srvTermPos`), and (B4) a WAL base at index 0 of term 0 (raft's
   -- durable log view at the durable state `S`, `baseTerm0_of_full`)
@@ -480,19 +480,26 @@ theorem NewServer.wp_proofRG
       imod Hft $$ Hnc with ⟨Hnc, Hγt, %Ds, Hfa, #HimgS⟩
       imodintro
       iframe Hnc
-      -- its image certificate, at the KV names' start values (the cluster's auth mode off)
-      ihave #HimgS' : srvImage γ j Ds $$ []
-      · rw [← srvImageM_off, ← Hao']; iexact HimgS
-      iunfold srvImage at HimgS'
+      -- its image certificate, at the KV names' start values (no-mode N3 m5a: every server's, the auth applier's)
+      ihave #HimgS' : srvImageOn γ j Ds $$ []
+      · iexact HimgS
+      iunfold srvImageOn at HimgS'
       icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
       have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
       have h1 : γk.ch0 = ρo.rd.kv.ch0 := by rw [Hγk.2.1, HrN.2.1.2.2.1, Hch0]
       have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2, HrN.2.1.2.2.2.1, Hlog0]
-      ihave #Hdb' := dbImage_kv_congr (γk' := ρo.rd.kv) h0 h1 h2 $$ Hdb
-      iunfold dbImage at Hdb'
+      ihave #Hdb' := dbImageOn_kv_congr (γk' := ρo.rd.kv) h0 h1 h2 $$ Hdb
+      iunfold dbImageOn at Hdb'
       icases Hdb' with ⟨%A', %u', #HA', %HimS, #HmviS⟩
       simp only [List.nil_append] at HimS
       obtain ⟨HjA, HimgJ, HstJ⟩ := HimS
+      -- (no-mode N3 m5a) the snapshot's auth state the start's: the deployment never enables auth
+      -- (`kvAuth_st0_of_lb`, at `au = false`), so the image is at `imageRestAt`'s body
+      imod kvAuth_st0_of_lb ρ.rd.raft ρ.rd.kv A' Hau $$ HkvI Hsrl [] with %HauA
+      · rw [HρRaft]; iexact HA'
+      have HauA' : kvAuth ρo.rd.kv A' = srvAuthSt0 := by
+        rw [← HauA]; simp only [kvAuth, kvFold, HrN.2.1.2.1, HrN.2.1.2.2.1, HrN.2.1.2.2.2.1]
+      replace HimgJ := imageRestAt_of_on HimgJ HauA'
       have HjA' : uint.nat j = A'.length := by simp at HjA; word
       -- the snapshot's log extends the image's: both committed, and `|A₀| = i₀ < σ.b = j = |A'|`
       ihave %Hpfx := srvRLogLb_prefix ⟨γ, [], W64 0⟩ A₀ A' $$ [HA0 HA']
@@ -503,7 +510,7 @@ theorem NewServer.wp_proofRG
         rcases Hpfx with h | h
         · exact h
         · have := h.length_le; omega
-      -- its configuration point (`stop_imageConf`, the stop's lemma at the snapshot file)
+      -- its configuration point (`restart_imageConf`, the stop's lemma at the snapshot file)
       ihave #Hsrl0 : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
       · rw [← HρRaft]; iexact Hsrl
       ihave #Hcl0 := Hsrl0
@@ -513,7 +520,7 @@ theorem NewServer.wp_proofRG
       icases Hcl0 with ⟨-, -, -, -, -, -, -, -, %HbL, -⟩
       have Hboot0 : (⟨γ, [], W64 0⟩ : ServerRaftNames).raft.boot.length ≤ A'.length := by
         simp only at HbL ⊢; omega
-      imod stop_imageConf ⟨γ, [], W64 0⟩ ρo.rd.kv A' Ds j rfl HjA' Himr.2 Hboot0
+      imod restart_imageConf ⟨γ, [], W64 0⟩ ρo.rd.kv A' Ds j rfl HjA' Himr.2 Hboot0
           (by simp only [List.nil_append]; exact HimgJ) $$ [Hsrl0 HA'] with ⟨#HconfJ, %HcsJ⟩
       · iframe Hsrl0 HA'
       -- the contract's antecedents at the snapshot's log `A'`
@@ -982,13 +989,19 @@ theorem NewServer.wp_proofRG
   -- (auth-schema-fix S1 option A) the token provider's readiness cell, pending (its other half to
   -- `start`, `srvTpPend`, with the variable `srv` read-only once `NewServer` returns): the index
   -- waiter's closure reads `srv.applyWait`, which `start` sets
-  imod (srvTpInv_alloc (GF := GF) s srv_ptr) with ⟨%γy, Htpp, #Htpinv⟩
+  -- (no-mode N3 m5a) the cell is the auth names' (`srvAuthNamesFresh γa`, the caller's), as the first start's
+  -- with auth on (`srvTpInv_allocA`)
+  imod (srvTpInv_allocA (GF := GF) s srv_ptr true γa) $$ [Hγa] with ⟨%γy, %Hγy, Htpp, #Htpinv, Hγa⟩
+  · iintro -; iexact Hγa
   wp_func_lits
-  wp_apply (hTP _ _ _ _ γy) as %tp %terr ⟨%Htp, Hkit⟩
-  · iframe Hzlg
+  wp_apply (hTP _ _ _ _ γy γa) $$ [Hγa] as %tp %terr ⟨%Htp, Hkit⟩
+  · iframe Hzlg Hγa
     isplitr
     · ipureintro
-      exact fun h => absurd h (by decide)
+      exact fun _ => ⟨Hauthcfg.1, tokenTTL_pos _ Hauthcfg.2.1 Hauthcfg.2.2⟩
+    isplitr
+    swap
+    · ipureintro; exact Hγy
     -- the index waiter `func(index) { return srv.applyWait.Wait(index) }`, once the cell is shot
     iintro !> %_hon %idx %Φw !> #Hshot HΦw
     wp_auto_lc 1
