@@ -559,7 +559,7 @@ theorem rangeRespSend_of_server (resp h : Loc) (rev : w64) (kvs : List EtcdKv) (
   iunfold txn.rangeResponseIs at Hv
   icases Hv with ⟨%Hn, %h2, %sl2, %ps2, #HH2, %Hhn, #HR, #HS2, #HL2, #HK, #HM, #HC⟩
   iunfold txn.rangeRespRt at Hrt
-  icases Hrt with ⟨#Hpb, %h3, %sl, %ps, %cs, #HH3, #Hpbh, #HS, #HL, #Hok⟩
+  icases Hrt with ⟨#Hpb, %h3, %sl, %ps, %cs, #HH3, #Hpbh, #HS, #HL, #Hok, -⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
   subst h2
   ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3

@@ -724,7 +724,7 @@ theorem txnRespSend_of_server (skip : Bool) (resp h : Loc) (rev : w64) (t : TxnM
   ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ Hh Hh3
   subst h3
   iunfold txn.respsRt at Hrst
-  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs⟩
+  icases Hrst with ⟨%sl', %ps', %cs, #Hsl', #Hps', #Hcs, -⟩
   ihave %e4 := typedPointsto_agree_wand _ _ _ _ _ $$ Hsl Hsl'
   subst sl'
   ihave %e5 := ownSlice_agree _ _ _ _ _ $$ Hps Hps'

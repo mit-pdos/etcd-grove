@@ -22000,3 +22000,38 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06 — FIT (A) step 3a for Range and Txn: `txn.rangeRespRt` and `txn.respsRt` pin the unknown fields of their frozen contents (#81; branch `grpc-fit3b/2026-12-06`; decision coordinator-E #81 7454307679)
+
+- **Spec.** The definitions `txn.rangeRespRt` (`etcdserver/txn/ReplyRt.lean`) and `txn.respsRt`
+  (`etcdserver/txn/TxnReplyRt.lean`), used by the posts of `txn.asembleRangeResponse.spec` and `txn.executeTxn.spec`
+  (through `txnRespRt` by `txnOutcomeIs`'s users, `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns`). No
+  spec's own text changes. Before:
+  `rangeRespRt resp := pbMsg RangeResponse resp [] ∗ ∃ h sl ps cs, Header ↦□ h ∗ pbMsg ResponseHeader h [] ∗
+  Kvs ↦□ sl ∗ sl ↦*□ ps ∗ [∗list] p;k ∈ ps;cs, kvRoC p k`;
+  `respsRt resp := ∃ sl ps cs, Responses ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs`. After:
+  `rangeRespRt resp := … ∗ ([∗list] p;k ∈ ps;cs, kvRoC p k) ∗ ⌜∀ k ∈ cs, k.uf = []⌝`;
+  `respsRt resp := ∃ sl ps cs, … ∗ respOpsRoC ps cs ∗ ⌜EtcdPb.respOpsUfNil cs⌝`, with the new pure
+  `EtcdPb.respOpUfNil`/`txnRespUfNil`/`respOpsUfNil` (`api/v3/etcdserverpb/ReplySize.lean`, mutual over the response
+  tree): no unknown fields at any level — each `ResponseOp`'s, its member's (`rangeRespUfNil`/`putRespUfNil`/
+  `delRangeRespUfNil`, the nested transaction's and its header's), and every key-value's (`k.uf = []`).
+- **Defect.** The handler posts' reply-content facts left the frozen key-values' (resp. `ResponseOp`s') unknown fields
+  at `ufWire` only (`kvRoC`; the agreement with the shared view, `kvsRoC_kvsIs_agree`, drops `uf`), so no bound on the
+  Range and Txn replies' size follows from the posts (FIT (A) step 3a, `grpc/lead13/p81-l.md`).
+- **Evidence.** Each definition has one producer, proved code that builds exactly that: `asembleRangeResponse`
+  (`cs := (…).map mvcc.kvCOf`, whose `uf` is `[]`), `executeTxn` (its header-only range: `cs := []`; its elements from
+  `rangeRespRoC_of`/`putRespRoC_of`/`delRangeRespRoC_of`/`txnRespRoC_nested`, every level a literal with `uf = []`,
+  the key-values `kvCOf`'s).
+- **Direction.** A stronger pure fact in the posts of proved code (`asembleRangeResponse`, `executeTxn`, and through
+  them every handler post that carries `rangeRespRt`/`txnRespRt`); inside the server's invariants (via `txnRespRt → …
+  → applyResultIs`, `isServerReadM → … → srvUberOn → apply.uberKVC → apply.applyResultIs`, `waitInv → reqWaitR →
+  resultΨ → resultIsW → apply.applyResultIs`) the stored results' content gets the same stronger fact, which is not
+  comparable in Iris with the old.
+- **Reach** (`reach4m.py txn.rangeRespRt txn.respsRt`): 7 axioms, all through invariant contents, none through a
+  post: `EtcdServer.leaseTimeToLive`, `rangeStream`, `monitorClusterVersions`, `monitorStorageVersion`,
+  `etcd_noRefusal`, `NewPeerHandler_dist`, `Serve_dist`. Non-author check (each holds these invariants only in its
+  premise; every producer of a stored result is proved code building `uf = []`) survives: s13k,
+  /shared/tmp/zeldovich-proving-3/grpc/s13k/CHECK.md (9 axioms — the 7 and `etcd_noOtherRefusal`,
+  `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
+  executeTxn.lean:479/939).
+- **Decision.** OK with the check (coordinator-E, #81 7454307679).
