@@ -1327,7 +1327,7 @@ member's machine: it must be re-established at each generation from the global `
 ghost-level `idIncarnation_alloc`, `idutil/Defs.lean:1011`, exists for the graceful restart).
 
 **D4a/D4b prototypes (2026-11-24, branch `etcd-safe-d4b/2026-11-24`; awaiting the owner's sign-off).**
-D4a: `fsSemWithS`'s `initLocal st _ := FsInit st` (`Premises.lean`), `fs_init_compatS` (`FilteredSem.lean`),
+D4a: `fsSemWithS`'s `initLocal st _ := FsInit st` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)), `fs_init_compatS` (`FilteredSem.lean`),
 `etcdNetExts_initR` (no `FsInit` premise). No proof proves `extsInitLocal`, so nothing breaks; the `FsInit`
 in `ServerStart`/`ClientStart`, putget's `MemberFiles` and bboltfs's `bootCrashRobust.spec` becomes
 redundant (dropping it is a statement change, not done). D4b, as designed above but with tombstones in place

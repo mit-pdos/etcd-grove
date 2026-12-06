@@ -202,7 +202,34 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, `specRestartAtM` statement session; branch `b4r-r4/2026-12-05`; merged `lean` at `9dbbdf2376`;
+**START HERE (2026-12-06, the B7′ fold session; branch `b4r-r4/2026-12-05`; merged `lean` at `deab4ab773`; the fold is
+a proposal of the upamanyus worker, ledger 2026-12-06 "(C1′) folded onto B7′'s one `Open.spec`").**
+- **Done: `lean` merged (B7′: one canonical `bbolt.Open.spec` over `hd : OpenHold`, `Open.specC` deleted), and (C1′)
+  folded into it.** `bbolt.openHold`'s holder `inv` is now an `osAUnc` at `boltAuMaskC N` (outcome one triple `(γ, oc,
+  i)`; mask, N1's whole claim at `qo = none`, `osCrOwn`, `openFileC` all B7′'s). No `Open.specC` anywhere. `Open.wp_proof`
+  takes `os.OpenFile.specCreateSnc` (the plain holder gets `specCreateS` from it). Callers re-proved: `kvGlue_OpenC`
+  (reads the log's bound off the caller's `osAUnc` under `wp_ncfupd`: B7′ moved it to the caller), `srvOpen0Lent` and
+  `srvOpen1Lent` (B7′'s `newFileM` takes `fileHoldsMDurCI`: the opening hands the settled file as its left case, the
+  abort refutes the empty case by the payload's images, `srvKBWF_live_ne`). `newFileM`'s crash arm keeps (C1′)'s
+  `osAUnc` and (P1)'s payload inside the update, at `fileHoldsMDurCI`.
+- **WIP, NOT GREEN (pushed to `b4r-fold-wip/2026-12-06`, not over `b4r-r4/2026-12-05`).** Built green in isolation:
+  `Proof.os.OpenFileS`, `Proof.go_etcd_io.bbolt.Open`, `…storage.backend.newBackend`, `…dist.crash.KBStep`. The full VM
+  build (exit 1, 46041/48047) stops first at
+  `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/crash/CrashImageKRFHolds.lean:320:6: iexact: cannot unify
+  bbolt.fileHoldsMDurCI i0 D' and bbolt.fileHoldsMDurC i0 D'`: our branch's module (not in `lean`) still expects the
+  pre-B7′ `fileHoldsMDurC` where a B7′ lemma (`dbCrash`/`CrashImageK`) now gives `fileHoldsMDurCI`; refute the
+  empty case with the payload's images as B7′'s `BackendKeep` does (`bkImgAny_not_fresh`, or `srvKBWF_live_ne`).
+  Modules after it in the build were not reached: rebuild in full after the fix.
+- **Left:** that fix and any further B7′ fallout; full build; `tcb-report --check`, `axiom-tok-check --check`; the
+  `nomention` reach scan (scratch collection `scratch-fold-reach.txt` in the worktree root, not committed: `roots .`,
+  `axioms ^$`, `nomention` `Perennial.EtcdGrove.bbolt.Open.spec`, `Perennial.Fs.osAUnc`,
+  `Perennial.EtcdGrove.backend.newFileM`, `Perennial.EtcdGrove.bootstrapBackend.specRestartAtM`,
+  `Perennial.EtcdGrove.{bootBackendRowsRX,bootBackendNewM,bootIcLaw,bkRecParts}`); then push over
+  `b4r-r4/2026-12-05`. Local gates already ok: tier 202, bounds 379, api backend 0 errors.
+- **Next:** etcd-grove-03's confirmation of (C1′) with the fold; then the items of the previous START HERE below (its
+  "Also left: merge `lean`" item is this session's).
+
+**Earlier START HERE (2026-12-06, `specRestartAtM` statement session; branch `b4r-r4/2026-12-05`; merged `lean` at `9dbbdf2376`;
 the statement is a proposal of the upamanyus worker, ledger 2026-12-06 "`bootstrapBackend.specRestartAtM`").**
 - **Done: the statement, not the proof.** `bootstrapBackend.specRestartAtM nt Fw Ph Tk`
   (`Spec/…/etcdserver/bootstrapBackendRestartAt.lean`), with its vocabulary in the same file: `bootBackendRowsRX` (the

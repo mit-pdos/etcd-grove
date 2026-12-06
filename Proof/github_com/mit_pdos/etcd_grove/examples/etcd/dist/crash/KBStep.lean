@@ -128,6 +128,25 @@ theorem srvBkRow_renameStep (γ : SrvRaft) (B : SrvRowsB GF) (KT : IProp GF) (j 
     iframe Hs Hf0 Hfs Hn HK
   · iapply (lc_split (n := 1) (m := 1)).2; iframe Hl1 Hl2
 
+/-- **A live payload's data is not empty** (#88 B7: `newFileM`'s `fileHoldsMDurCI` back to `fileHoldsMDurC` at the
+lent opens' aborts): its retired arm refuted by the live token, its images (`bkPayload`) are of no empty data
+(`bkImgAny_not_fresh`). -/
+theorem srvKBWF_live_ne (γ : SrvRaft) (ρo : ReqNames) (γm γf γr : GName) (D0 Dl Dn : Data) :
+    srvKBWF (GF := GF) γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr ⊢
+      ⌜Dn ≠ ∅⌝ ∗ srvKBWF γ ρo γm γf γr D0 Dl Dn ∗ srvLive γr := by
+  unfold srvKBWF bkPayload
+  iintro ⟨⟨Hp, Hc, Hf⟩, Hv⟩
+  icases Hp with (#Hr | ⟨⟨#H1, #H2⟩, %hD⟩)
+  · iexfalso; iapply srvLive_retired γr $$ [$Hv $Hr]
+  by_cases h0 : Dn = ∅
+  · iexfalso; iapply bkImgAny_not_fresh γ ρo Dn (Or.inl h0) $$ H2
+  iframe Hv Hc Hf
+  isplitr
+  · ipureintro; exact h0
+  iright
+  iframe H1 H2
+  ipureintro; exact hD
+
 /-- **An image's settled file is the crash-mode open's settled file** (step 4, item 2): a settled file
 (`fileHoldsMDurS`, what the snapshot directory keeps and `os.Rename` hands the lent update, (a)) of an image's data is
 `fileHoldsMDurC`, the data being non-empty (`bkImgAny_not_fresh`, `fileHoldsMDurS_C`). -/
@@ -435,11 +454,20 @@ theorem srvOpen1Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [Hn Hfs HK]
-  · iframe Hn Hfs HK
+  · iframe Hn HK
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hfs
   iframe Hnc0
   isplit
   · -- abort: the rows closed at `.renamed j`, unchanged
     iintro ⟨Hn, Hfs, HK⟩
+    -- the settled file back from `fileHoldsMDurCI`: the open payload's data is an image (#88 B7)
+    icases srvKBWF_live_ne γ B.ρo B.γm B.γf B.γr1 B.Dn Ds Ds $$ [$HK $Hv1] with ⟨%hDs, HK, Hv1⟩
+    ihave Hfs : bbolt.fileHoldsMDurC is Ds $$ [Hfs]
+    · unfold bbolt.fileHoldsMDurCI
+      icases Hfs with (Hfs | ⟨%h0, -⟩)
+      · iexact Hfs
+      · exact absurd h0 hDs
     imod Hmcl with -
     ihave HK := HKb $$ HK
     icases (hsplit h0).1 $$ Hn with ⟨Hn, Hn0⟩
@@ -584,11 +612,22 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     from Std.LawfulSet.empty_subset)) with Hmcl
   imodintro
   isplitl [Hn Hf0 HK]
-  · iframe Hn Hf0 HK
+  · iframe Hn HK
+    unfold bbolt.fileHoldsMDurCI
+    ileft; iexact Hf0
   iframe Hnc0
   isplit
   · -- abort: the rows closed at `.settled`, unchanged
     iintro ⟨Hn, Hf0, HK⟩
+    -- the settled file back from `fileHoldsMDurCI`: the row's data is an image (`bkPayload`, #88 B7)
+    ihave Hf0 : bbolt.fileHoldsMDurC B.i0 B.Dn $$ [Hf0]
+    · unfold bbolt.fileHoldsMDurCI
+      icases Hf0 with (Hf0 | ⟨%h0, -⟩)
+      · iexact Hf0
+      · iexfalso
+        unfold bkPayload
+        icases HKP with ⟨#HI, -⟩
+        iapply bkImgAny_not_fresh γ B.ρo B.Dn (Or.inl h0) $$ HI
     imod Hmcl with -
     ihave HKC := srvKBWF_counters γ B.ρo B.γm B.γf B.γr B.Dn B.Dn B.Dn $$ HK
     icases (hsplit h0).1 $$ Hn with ⟨Hn, Hn0⟩

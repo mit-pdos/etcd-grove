@@ -34,7 +34,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 open Classical in
 /-- **An ordinary commit point in crash mode** (G1): with the crash-mode commit invariant, the batch lock's half of
 `boltState` at `D`, its quarter of the open flag (which rules out the stopped case), the readers' lower bound at
-the new data `S` and the arming frame, bbolt's versioned commit update: on commit the batch lock's half is at `S`,
+the new data `S` and the arming frame, bbolt's versioned commit update (its commit's pre-version synced mark, B8′,
+dropped): on commit the batch lock's half is at `S`,
 the record at `S` (its fallback `D` unless the commit kept the data), every registration armed there and the
 counter up by one (as `kvGlue_Tx__Commit_kv`'s ordinary case). -/
 theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
@@ -46,7 +47,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     cmtInvKc γ P W Pk i0 KB IC gic γt ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ∗ certK γ P W Pk F S IC ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
-        <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
+        <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) }> := by
   iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hi, #Hlb, Hcert⟩ Hnc
@@ -108,7 +109,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iexact Hs
   · -- commit: the halves at `S` (one version up), the record stepped (K-15: by the step law, with the
     -- certificate of `S`), the registrations armed
-    iintro ⟨-, Hw⟩
+    iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
     imod certK_get γ P W Pk F S IC $$ [$Hlaw $Hcert $Hi] with ⟨Hi, #Hic⟩
@@ -204,7 +205,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     cmtInvKc γ P W Pk i0 KB IC gic γt ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ∗ F ∗ certK γ P W Pk F S IC ⊢
       notCrashed -∗ AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
-        <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
+        <{ ⌜D' = D⌝ ∗ bbolt.boltSynced γ.db ν ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
            COMM notCrashed ∗ bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ ∗ F }> := by
   iintro ⟨#Hinv, Hs, Hopn, Hsp, HF, Hcert⟩ Hnc
   iauintro
@@ -264,7 +265,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iexists ν'
     iexact Hs
   · -- the stop: the backend stopped, the record stepped to `S` kept beside it
-    iintro ⟨-, Hw⟩
+    iintro ⟨-, -, Hw⟩
     imod Hcl with -
     imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
     imod certK_get γ P W Pk F S IC $$ [$Hlaw $Hcert $HF] with ⟨HF, #Hic⟩

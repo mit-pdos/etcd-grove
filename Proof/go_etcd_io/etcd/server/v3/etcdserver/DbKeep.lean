@@ -82,7 +82,7 @@ theorem durSt_crashed {m : OsMeta} {bs : List w8} {f : OsFile} (hlo : m.lo = bs.
     simp [CSt.taken, durSt]
   have hm : (durSt m bs).vmeta = m := by simp [CSt.vmeta, durSt]
   rw [hm] at hc
-  exact backend.fileCrashed_dur hlo hhi (fileCrashedR_sub hsub hc)
+  exact _root_.Perennial.fileCrashed_dur hlo hhi (fileCrashedR_sub hsub hc)
 
 /-- **The row at the start of the generation**, from `dbLeft` (or no `db`) at a settled claim. -/
 theorem dbKeepF_alloc (L : GooseLocalGS GF) [sem : @go.Semantics _ L.goose_go_local_context _] (js : Ino) (hs : NamesH) (blank : Bool) (hset : namesSettled js hs) (E : CoPset) :

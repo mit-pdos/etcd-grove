@@ -2,7 +2,7 @@
 
 # `k8s/dist`: the distributed Kubernetes theorem's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `k8s_robust_nocrash.spec`
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `k8s_robust_nocrash.spec`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness.lean`) hold together with
 `Robust`'s antecedents, at the deployment `witnessDeployment`: etcd-dist's witness cluster (the member
 `putgetd` alone; its bootstrap log `etcd_dist.witnessDeployment_boot`), a store workload of two clients at one
@@ -10,7 +10,7 @@ API server and a compactor workload of one round. The start states are etcd-dist
 `clientStates`), every machine a fresh process in its extensions' initial state.
 
 **Left out** (`etc/premise-witness-baseline.txt`, class `opaque`), as etcd-dist's: `Henv` (`EtcdEnv`, the
-opaque environment propositions), `HEnv` (`EtcdVerifyOff`) and `Hfips` (`GodebugFips140Off`).
+opaque environment propositions), `HEnv` (`EtcdVerifyOff`), `Hfips` (`GodebugFips140Off`) and `Hmux` (`httpmuxgo121`, #85 S4).
 
 Checked by `etc/premise-witness.py`.
 -/
@@ -68,7 +68,7 @@ theorem robustStart_nocrash [GoGlobalContext] [GoLocalContext] [GoSemanticsFunct
     fun m hm => (etcd_dist.start_state (machine_state d hn (by simpa using hm))).2⟩
 
 theorem k8s_robust_nocrash.premisesSat :
-    premise_sat% k8s_robust_nocrash.spec without [Henv, Hfips] := by
+    assumption_sat% k8s_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, etcd_dist.witnessDeployment_boot,
     etcd_dist.serverStates witnessDeployment.cluster, etcd_dist.clientStates orchCount,

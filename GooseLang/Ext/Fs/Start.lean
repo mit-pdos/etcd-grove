@@ -8,7 +8,7 @@ Lean-first (no Rocq counterpart).
 directory, and nothing else; `fsInit_fsOneRoot` proves it initial. Perennial asks each extension's
 initial states to be satisfiable (`ExtSemantics.initLocal`'s docstring, `Lang.lean`); this is that
 witness for the file extension, which the top-level statements' witnesses
-(`Robustness/PremiseSat.lean`) build on. Untrusted: nothing uses it but the witnesses.
+(`Robustness/AssumptionSat.lean`) build on. Untrusted: nothing uses it but the witnesses.
 
 Also: lookups in such a state (`lookup_root_or_none`: with every directory empty, a path names
 something only if it is a root; `fsOneRoot_lookup_append`, `fsOneRoot_lookup_joinPath`: nothing is
@@ -17,7 +17,7 @@ below the root), and the multi-root state `fsRoots rs` (one empty root per path 
 -/
 module
 
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 public import GooseLang.Ext.Fs.Impl
 public import GooseLang.Ext.Fs.PathFitsLemmas
 
@@ -26,9 +26,10 @@ public import GooseLang.Ext.Fs.PathFitsLemmas
 noncomputable section
 
 namespace Perennial
-namespace Robustness
+namespace Fs
 
-open Fs
+open Robustness
+
 
 /-- The file extension's state with one root, the path `r`, an empty directory of inode `0`, and no
 file. -/
@@ -270,7 +271,7 @@ theorem fsRoots_lookup_none (rs : List GoString) (p : GoString) (hp : p ∉ rs) 
   · exact h
   · exact absurd (hpr ▸ rootsFrom_mem_fst hm) hp
 
-end Robustness
+end Fs
 end Perennial
 
 end

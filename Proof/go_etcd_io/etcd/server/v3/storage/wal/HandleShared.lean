@@ -27,7 +27,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleRoom
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.SaveHandle
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.FilteredSem
 
 @[expose] public section

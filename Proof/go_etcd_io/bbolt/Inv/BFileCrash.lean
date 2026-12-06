@@ -92,7 +92,7 @@ theorem bfile_alloc_sy (path : GoString) (i : Ino) (gc : GName) (N : Namespace) 
   have hval : bRFacts H0 C.txid a := by
     obtain ⟨hph, hcur, hprev⟩ := ha
     refine ⟨by rw [hcur]; exact hH0, by rw [hprev]; exact hH0, ?_, by rw [hprev]; exact Nat.le_refl _,
-      .inr (hprev.trans hcur.symm), by rw [hph]; intro h; cases h⟩
+      .inr (hprev.trans hcur.symm), BRInit.of_ne (by rw [hph]; intro h; cases h)⟩
     intro k d hk
     rw [hcur]
     by_cases hkc : k = C.txid

@@ -2,10 +2,10 @@
 
 # `raft/kvraft`: its top-level statements' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `kvraft_robust` (lean's statement)
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `kvraft_robust` (lean's statement)
 and of `kvraft_robust_example` hold together with `Robust`'s antecedents. Every machine is fresh,
 with no listener (the net extension's initial state) and a file system whose only root is
-`/var/lib/kvraft`, an empty directory (`Robustness/FsStart.lean`), so nothing is below it
+`/var/lib/kvraft`, an empty directory (`GooseLang/Ext/Fs/Start.lean`), so nothing is below it
 (`fsOneRoot_lookup_joinPath`); the network has no connection. For `kvraft_robust`: one replica at
 `10.0.0.1:7001`, the example's options with one bootstrap voter (the cluster's options and addresses
 are checked in Go since P8, so the statement has no premise on them).
@@ -17,7 +17,7 @@ is the witnesses' hypothesis `hfips`: the premises hold together when the settin
 module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.TopLevelRobustness
-public import Robustness.FsStart
+public import GooseLang.Ext.Fs.Start
 
 @[expose] public section
 
@@ -43,7 +43,7 @@ def oneVoterConfig : ClusterConfig := { exampleConfig with voters := 1 }
 
 theorem kvraft_robust.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% kvraft_robust.spec := by
+    assumption_sat% kvraft_robust.spec := by
   intros
   refine ⟨oneVoterConfig, go!"/var/lib/kvraft",
     [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))],
@@ -62,7 +62,7 @@ theorem kvraft_robust.premisesSat
 
 theorem kvraft_robust_example.premisesSat
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
-    premise_sat% kvraft_robust_example.spec := by
+    assumption_sat% kvraft_robust_example.spec := by
   intros
   refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
     freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),

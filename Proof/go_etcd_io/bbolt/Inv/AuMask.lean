@@ -1,7 +1,7 @@
 /-
 **The mask of a commit point inside an atomic update over `⊤ \ ↑N`** (W5, moved here by W6): the
 mask inside (`closeMask N`, the database's namespace), its crash invariant's namespace in it, and the
-update's opening and closing from and to `⊤`. `DB.Close.specC`'s and `Open.specC`'s commit points.
+update's opening and closing from and to `⊤`. `DB.Close.specC`'s and `Open.spec` (crash mode)'s commit points.
 Lean-first (no Rocq counterpart).
 -/
 module

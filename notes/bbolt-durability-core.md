@@ -10,8 +10,10 @@ The gaps are netscw's (`notes/bbolt-netscw-proof-plan.md` §3) and are mapped in
 **Nothing here is built or proved yet.** The specs are posted for review before any proof.
 
 Design rules:
-- **No frozen text changes.** Each change is a new variant beside a frozen spec (`Open.specC`, `Tx.Commit.spec`,
-  `DB.Begin.spec`), proved by the same proof, with the frozen spec a corollary. So no caller breaks.
+- **One canonical spec per function** (#88 7410821635; superseding this note's first rule, "no frozen text changes,
+  a new variant beside each frozen spec"): a change generalizes the function's one spec in place, its callers moved
+  once; no variants, no adapter corollaries. A spec covering several holders of a resource (the caller, a crash
+  invariant) is a case split on its input (`Open.spec`'s `OpenHold`, B7′).
 - **The crash vocabulary is `ApiCrash.lean`'s**, extended by two predicates and three laws.
 - **Each addition gets a ledger entry** (`notes/specs-only/ledger.md`) before it is written.
 
@@ -79,6 +81,31 @@ abbrev Tx.Commit.specV : Prop :=
 - **Risk** (netscw §4, spike 3): the phase's return to `idle` must be visible where `Commit` returns. With the F1 fix it
   happens under `metalock`, before `close`.
 
+## B8′: the pre-version's mark in `Commit`'s update
+
+**Status (2026-12-06): implemented** on `i88-b8p/2026-12-06`, pending coordinator-E (#88 7448289931; ledger
+2026-12-06 "B8′"). The gap (#88 7448226247 item 1): an empty commit `k+1` can land before commit `k`'s thread uses
+its post's mark, and `boltCrashRec_putStep` keeps the old fallback on an unchanged commit, so the record is at
+`ν_k + 1` with fallback `D_{k-1}` and `boltCrashRec_synced` (at `ν_k`) no longer applies.
+
+- **The spec**, generalized in place: `Tx.Commit.spec`'s update (in the pre and in the error arm's returned update)
+  is `<{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>`; the success post is
+  unchanged. Internally `Tx.Commit_err.spec` the same (mark `syncedB (bnsOf γ.gs) ν`).
+- **Proof:** the commit point (`commitStep_commit`, under `metalock`) holds `metaR`'s mark of the committed version
+  `C.txid` (B9's conjunct, default `S := syncedB B`); `commitAU` (`Commit/Step.lean`) and `au_commit_fire(_nc)`
+  (`Commit/Fire.lean`) take `syncedB B ν` and hand it to the commit; `cpFired_intro`, `cpFired_land` and
+  `cp_fire_crash` pass it from `#Hsyn`.
+- **The law** a client uses: `boltCrashHole_synced` (`ApiCrash.lean`): `boltCrashHole γ i0 Dl Dn ν ∗ boltSynced γ ν ⊢
+  boltCrashHole γ i0 Dn Dn ν`. At its commit the client holds the hole (its half went into the update), not the half
+  at `ν`, so `boltCrashRec_synced` does not apply there; after this law, `boltCrashRec_putStep` gives fallback `Dn`.
+- **Callers:** etcd's backend drops the mark (`CommitK.lean`'s `cmtK_commitAU`/`cmtK_stopAU`; `batchTx__commit.lean`
+  through `commitAU_of_unversioned`). `boltState_commit_au` and `commitAU_of_unversioned` moved from `Api.lean` to
+  `ApiCrash.lean` (beside `boltSynced`); their internal forms (`Inv/State.lean`) drop any `R ν` the commit hands over.
+- **Remark (found while implementing):** the hole alone already gives the stronger record: `boltCrashHole γ i0 Dl Dn ν
+  ∗ boltStateV γ ½ S (ν + 1) ⊢ boltCrashRec γ i0 Dn S` holds for every `S` (the evidence's right disjunct with
+  `P := Dn`, the hole's `histE ν Dn`, needs `P = Dn ∨ P = S`, true at `P = Dn`). `boltCrashRec_putStep`'s
+  `if S = Dn then Dl else Dn` is a needless weakening; with the stronger law the gap closes without any mark.
+
 ## B9: the reader's synced view
 
 **Status (2026-12-04): proved** on `i88-b9/2026-12-04`, as for B8 (#88 7410821635, one spec per function): not a
@@ -118,6 +145,22 @@ abbrev DB.Begin.specV : Prop :=
 - `DB.Begin.spec` follows at `Q (D, _) := Q₀ D`, through `boltState_eq_V`.
 
 ## B7: the crash-aware first `Open`
+
+**Status (2026-12-05): proved, one canonical `Open.spec`** (`i88-b7/2026-12-05`; B7′, approved coordinator-E #88
+7447663077). Not `Open.specC` generalized but both `Open.spec` and `Open.specC` replaced by ONE `Open.spec`, a case
+split on who holds the file (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`): `caller sy` (the old plain spec,
+literally) or `inv qo r Q` (crash mode: the caller's part `qo` of the claim on `b`, `os.OpenFile.specCreateS`'s own
+split: `none` is N1, the whole claim in the update and `b` a file, the caller supplying `osLogLb h.next`; `some q` is B7,
+`q + r = 1` and `b` a file or absent; the update over `osNames r h ∗ openFileC h b D` at `boltAuMaskC N`, committed with
+`boltCrashRec γ i D D ∗ crOut j b h r oc`, `Q γ i`). Why `qo` and not N1's whole claim at an absent name: that form is
+false (`os.OpenFile`'s retry after a create and `EINTR` reopens whatever `b` names then, after the commit gave the claim
+back to the caller; ledger "2026-12-05: bbolt's `Open` has two specs"). `boltCrashRec_crash` generalized in place to
+`fileHoldsMDurCI`; no record-dropping law (affine). `os.OpenFile.specCreateS` hands over the new file's `OsMeta`
+(`crMeta`) at its update's commit (done in place). Proof: `Open.wp_proof` by cases on `hd` (`Open.wp_proofG`;
+`Open.wp_proofGC` over `openFileDbC_shared`, an existing file at any split, or `openFileDbCN_shared`, the created one).
+Callers: etcd backend's `newBackend` (`newFileM`'s crash update now over `fileHoldsMDurCI`); dist/crash `BackendKeep`
+refutes the torn-`init` case of `dbCrash` by its payload (`bkImgAny_not_fresh`: no image is the empty data). The
+statement history below (the variants, then `Open.specC` generalized) is superseded.
 
 **Vocabulary** (`ApiCrash.lean`):
 ```lean

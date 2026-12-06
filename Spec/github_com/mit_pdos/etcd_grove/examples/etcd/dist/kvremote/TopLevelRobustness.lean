@@ -3,8 +3,8 @@
 # `etcd/dist/kvremote`: M1, `etcd_kv_safe_nocrash`, stated
 
 **`etcd_kv_safe_nocrash.spec` is `etcd_robust_nocrash.spec` (`etcd_safe_nocrash`,
-`Spec/.../etcd/dist/TopLevelRobustness.lean`) with one more premise, the scope `Hscope : KvOnly d ∧
-d.cfg.auth = false`.** Its binders, premises and conclusion are the full statement's, in the same
+`Spec/.../etcd/dist/TopLevelRobustness.lean`) with one more assumption, the scope `Hscope : KvOnly d ∧
+d.cfg.auth = false`.** Its binders, assumptions and conclusion are the full statement's, in the same
 order, written with the same definitions (`TopLevelDefs.lean`: `BootFacts`, `EtcdEnv`, `ServerStart`,
 `ClientStart`, `machines`, `etcdThreads`, `etcdSteps`). `etcd_kv_safe_nocrash_of_full`
 (`Proof/.../dist/kvremote/TopLevelRobustness.lean`) proves that the full statement implies this one, so
@@ -14,8 +14,11 @@ the two cannot drift apart. It is the weaker variant, so it has the longer name.
 machine of its own, and per workload (all of kind `kv`) an orchestrator machine (`client.Orchestrator`:
 `kvremote.Orch`, porcupine's check of txnlin's model) and its client machines (`client.NodeDeployment`:
 `kvremote.Node`, each a clientv3 client of the members' client addresses). No machine crashes. **In every
-execution** of Perennial's distributed semantics over `etcdNetExts` with fewer than `etcdSteps` steps,
-along which every machine keeps fewer than `etcdThreads` live threads, **no thread of any machine is stuck
+execution** of Perennial's distributed semantics over `etcdNetExts` (each extension's own semantics,
+`etcdNetExtsReal`) with fewer than `etcdSteps` steps, along which every machine keeps fewer than
+`etcdThreads` live threads and every step satisfies etcd's environment assumptions (`etcdEnvAssumption`,
+the full statement's: among them, no file reaches ext4's 16 TiB limit, so the covered executions exclude a
+WAL or bbolt file reaching it), **no thread of any machine is stuck
 or has an unrecovered panic**. The orchestrator panics if its linearizability check fails, so the check
 never fails.
 
@@ -25,7 +28,8 @@ never fails.
 - `d.cfg.auth = false`: the members run with auth off (`deployment.ServerCfg.Auth`). The kv calls rest
   on etcd's table's KV entries (`etcdSvc`) and `Serve_dist`, which are for members with auth off.
 
-No other premise is added. The deployment is still checked by the programs, not by a premise: a
+No other assumption is added (the launch condition `Hmux`, `GODEBUG`'s `httpmuxgo121` not `1`, is the full
+statement's, #85 S4, as its other initial-state assumptions). The deployment is still checked by the programs, not by an assumption: a
 malformed deployment of the scope is covered too, with every machine returning after its check.
 -/
 module
@@ -43,8 +47,8 @@ namespace etcd_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`etcd_kv_safe_nocrash`** (M1; see the file header): `etcd_robust_nocrash.spec` at the deployments
 whose workloads are all `kv` and whose members run with auth off. -/
@@ -52,7 +56,7 @@ def etcd_kv_safe_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment)
-    -- M1's scope (the only premise beyond `etcd_robust_nocrash.spec`'s)
+    -- M1's scope (the only assumption beyond `etcd_robust_nocrash.spec`'s)
     (Hscope : KvOnly d ∧ d.cfg.auth = false)
     (boot : List LogEntry) (Hbf : BootFacts d boot)
     (Henv : EtcdEnv d)
@@ -67,8 +71,14 @@ def etcd_kv_safe_nocrash.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, which
     -- the programs' check of the deployment computes the member ids with, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (machines d σs σc σn) g (threads := etcdThreads) (bound := etcdSteps)
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
+    RobustWithAssumption etcdEnvAssumption [] (machines d σs σc σn) g (threads := etcdThreads)
+      (bound := etcdSteps)
 
 end etcd_dist
 end EtcdGrove

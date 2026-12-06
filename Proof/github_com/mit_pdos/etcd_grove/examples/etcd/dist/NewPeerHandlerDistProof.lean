@@ -10,8 +10,8 @@ per-request resource `Rs_peer = peerReqRes γn τ ∗ threadTok`, each route's n
 (`etcdhttp/PeerLend.lean`) and its protocol premise discharged at `raftProto`.
 
 What separates it from replacing the axiom (the hypotheses beyond the callees' own specs):
-* the premise `NewPeerHandler_dist.specG` adds to `NewPeerHandler_dist.spec`: `net.http.godebugHttpmuxgo121 ≠ go!"1"`
-  (S4). (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
+* none of premises any more: `NewPeerHandler_dist.specG` is `NewPeerHandler_dist.spec` since S4 (2026-12-05, #85
+  7436961410) put `net.http.godebugHttpmuxgo121 ≠ go!"1"` into the latter. (h39, 2026-12-05: the thread bound, `srvLevels` and `dirHostsDistinct γn.dir` are premises of
   `NewPeerHandler_dist.spec` itself now, coordinator-E #85 7432141209. h40: the `/version` route's
   `etcdhttp.verSrvOk` comes from `srvPeerServeOk_ver`, h36's `i85-pso`, no longer a hypothesis `hVer`.)
 * `hLease`: `EtcdServer.LeaseHandler.spec` as on `i85-lease-route/2026-12-05` (its proof rests on
@@ -135,10 +135,11 @@ local instance handlerOk_persistent' (H : http.HttpNet GF) (a : GoString) (Rs : 
     Persistent (http.handlerOk H a Rs h) := by
   unfold http.handlerOk; infer_instance
 
-/-- **`NewPeerHandler_dist.spec` under the premise its proof needs** (h37, 2026-12-05; h39: the statement's other
-premises moved into `NewPeerHandler_dist.spec`, coordinator-E #85 7432141209): the run's `httpmuxgo121` setting (S4). -/
+/-- **`NewPeerHandler_dist.spec`, as this proof states it** (h37, 2026-12-05; h39: the statement's other
+premises moved into `NewPeerHandler_dist.spec`, coordinator-E #85 7432141209; S4, 2026-12-05, #85 7436961410: the
+run's `httpmuxgo121` setting too, so the two are now the same). -/
 abbrev NewPeerHandler_dist.specG : Prop :=
-  net.http.godebugHttpmuxgo121 ≠ go!"1" → NewPeerHandler_dist.spec (GF := GF) (hG := hG)
+  NewPeerHandler_dist.spec (GF := GF) (hG := hG)
 
 /-- **`NewPeerHandler` on a started member, from its routes** (not linked; see the file header). -/
 theorem NewPeerHandler_dist.wp_proofG
@@ -152,7 +153,7 @@ theorem NewPeerHandler_dist.wp_proofG
     (hPro : etcdhttp.peerMemberPromoteHandler.ServeHTTP.specRaft (GF := GF) (hG := hG))
     (hVerH : etcdhttp.versionHandler.specRaft (GF := GF) (hG := hG)) :
     NewPeerHandler_dist.specG (GF := GF) (hG := hG) := by
-  intro hgo _ HL lg s γn id τ on E ρ pa hDd hdir
+  intro _ HL lg s γn id τ on E ρ pa hDd hdir hgo
   have hown : (netRh γn).owner pa = id := by
     rw [netRh_owner]; exact netOwner_of_mem γn.dir hDd id pa hdir
   have hMR : ∀ γ n, Timeless (mvcc.api.mvccReaders (GF := GF) γ n) := hMvccP.2.2.2.2.2.2.2.1

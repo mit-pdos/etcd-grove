@@ -126,7 +126,7 @@ generation's `notCrashed` and gives it back: a client's update can then open an 
 crash branch only `notCrashed` excludes (the WAL's `walInv`, `walInv_open`) for the whole step, and
 commit or abort with it open. A spec taking `osAUnc` gives every `osAU` spec (`osAU_osAUnc`).
 Its outer mask `M` is a parameter, `osAuMask` by default (B4-R (C1′), 2026-12-05: bbolt's crash-mode
-`Open.specC` takes one at `boltAuMaskC N`; `osAUnc_mask_weaken` widens it, `osAUnc_au` turns one
+`Open.spec` takes one at `boltAuMaskC N` (its holder `inv`); `osAUnc_mask_weaken` widens it, `osAUnc_au` turns one
 opened with the token into a plain `AU`). -/
 
 /-- The accessor of `osAUnc`, with `Ψ` the update itself (for the abort). -/
