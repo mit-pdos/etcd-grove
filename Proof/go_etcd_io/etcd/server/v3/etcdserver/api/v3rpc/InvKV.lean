@@ -326,6 +326,59 @@ theorem errMsgP_mono (err : GoInterface) (P P' : GoString → Prop) (hP : ∀ m,
   iapply HΦ
   ipureintro; exact hP msg Hm
 
+/-- **`err.Error()` returns a message with `P`, if `err` is no key of `togRPCError`'s map**
+(persistent; kvscw, #84, 2026-12-05): what `togRPCError` needs of its argument's message, which it
+reads only in its fallback (`status.Error(codes.Unknown, err.Error())`, for an error the map does
+not have), so that the description `grpcErrOut`'s fallback records is the error's own message. The
+map's keys include the values of `grpcErrKeyGlobals` (`grpcErrMap`), so an error that is the value
+of one of them never reaches the fallback: the premise. (A KV error answer may be
+`errors.ErrKeyNotFound` itself, whose message is the key-not-found refusal's description; it is a
+key, so `KVAns.errP` can exclude the KV refusals' descriptions.) -/
+def errMsgUnlisted (err : GoInterface) (P : GoString → Prop) : IProp GF :=
+  iprop(□ ((∀ g : GoString,
+      ⌜g ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals⌝ →
+        (globalAddr g ↦□ err : IProp GF) -∗ False) -∗ errMsgP err P))
+
+instance errMsgUnlisted_persistent (err : GoInterface) (P : GoString → Prop) :
+    Persistent (errMsgUnlisted (GF := GF) err P) := by
+  unfold errMsgUnlisted; infer_instance
+
+open Iris.ProofMode in
+theorem errMsgUnlisted_of_errMsgP (err : GoInterface) (P : GoString → Prop) :
+    errMsgP (GF := GF) err P ⊢ errMsgUnlisted err P := by
+  iintro #H
+  iunfold errMsgUnlisted
+  iintro !> -
+  iexact H
+
+open Iris.ProofMode in
+/-- `errMsgUnlisted` is monotone in its property. -/
+theorem errMsgUnlisted_mono (err : GoInterface) (P P' : GoString → Prop) (hP : ∀ m, P m → P' m) :
+    errMsgUnlisted (GF := GF) err P ⊢ errMsgUnlisted err P' := by
+  iintro #H
+  iunfold errMsgUnlisted at H
+  iunfold errMsgUnlisted
+  iintro !> Hn
+  iapply errMsgP_mono err P P' hP
+  iapply H $$ Hn
+
+/-- `errMsgUnlisted` of an error `togRPCError` can take, at a property that always holds. -/
+theorem errMsgUnlisted_of_srvErrIs_of (err : GoInterface) (P : GoString → Prop) (hP : ∀ m, P m) :
+    srvErrIs (GF := GF) err ⊢ errMsgUnlisted err P :=
+  (errMsgP_of_srvErrIs_of err P hP).trans (errMsgUnlisted_of_errMsgP err P)
+
+open Iris.ProofMode in
+/-- An error that is the value of a variable of `grpcErrKeyGlobals` has `errMsgUnlisted` at any
+property (its premise fails). -/
+theorem errMsgUnlisted_of_listed (g : GoString) (err : GoInterface) (P : GoString → Prop)
+    (hg : g ∈ go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrKeyGlobals) :
+    (globalAddr g ↦□ err : IProp GF) ⊢ errMsgUnlisted err P := by
+  iintro #Hg
+  iunfold errMsgUnlisted
+  iintro !> Hn
+  iexfalso
+  iapply Hn $$ %g %hg Hg
+
 /-- **Why `togRPCError` passed `err` through** (persistent; k8s etcd3 7c-2 part 2, G1-a′): its
 `errors.Is` checks said `err` is (wraps) `context.Canceled` or `DeadlineExceeded`; for a leaf
 without an `Is` method (an error tree of itself alone) that is: `err` is one of the two values. -/
@@ -344,8 +397,11 @@ instance ctxPassed_persistent (err : GoInterface) : Persistent (ctxPassed (GF :=
 which grpc's server converts; why, `ctxPassed`: k8s etcd3 7c-2 part 2, G1-a′), the map's value at
 `err`, or, for an error the map does not have, an error whose description has `P`
 (`status.Error(codes.Unknown, err.Error())`, of description `err.Error()`: `errMsgP err P`; errdesc
-stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `errDesc e`). -/
-def grpcErrOut (P : GoString → Prop) (err e : GoInterface) : IProp GF :=
+stage 2b, 2026-11-21: some description `m`, `descIs e m`, until then the pure `errDesc e`).
+(kvscw, #84, 2026-12-05) Passed through only if not `L`, the caller's pure hint, of which
+`togRPCError` was given that `err` is then no context error (`notCtxTree`): protobuf's marshal
+errors, which are no leaves, so that `ctxPassed` says nothing of them. -/
+def grpcErrOut (P : GoString → Prop) (err e : GoInterface) (L : Prop := False) : IProp GF :=
   iprop(∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc ka : GoInterface),
     globalAddr go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.toGRPCErrorMap ↦□ mp ∗
     (letI := EtcdGrove.v3rpc.errKeys; (mp ↦$□ M : IProp GF)) ∗
@@ -354,11 +410,11 @@ def grpcErrOut (P : GoString → Prop) (err e : GoInterface) : IProp GF :=
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk M kf kc ∗
     globalAddr go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled ↦□ ka ∗
     go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapAuthOk M kf kc ka ∗
-    ((⌜e = err⌝ ∗ ctxPassed err) ∨ ⌜M !! err = some e⌝ ∨
+    ((⌜e = err⌝ ∗ ctxPassed err ∗ ⌜¬ L⌝) ∨ ⌜M !! err = some e⌝ ∨
       (⌜M !! err = none⌝ ∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗ ⌜P m⌝)))
 
-instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) :
-    Persistent (grpcErrOut (GF := GF) P err e) := by
+instance grpcErrOut_persistent (P : GoString → Prop) (err e : GoInterface) (L : Prop) :
+    Persistent (grpcErrOut (GF := GF) P err e L) := by
   unfold grpcErrOut; infer_instance
 
 /-- **`err` is none of the three auth errors whose gRPC errors are refusals** (persistent; #84 (ii)
@@ -376,9 +432,9 @@ open Iris.ProofMode in
 (ii) step 2a, 2026-12-05), when a passed-through `err` has none (`ctxPassed`: a context error) and the
 fallback's message avoids them (`P`): by `grpcErrOut`'s arm, `err` itself; the map's value, which has a
 refusal's description only at an auth key (`grpcErrMapOk_refusal`); or the fallback's. -/
-theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface)
+theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface) {L : Prop}
     (hP : ∀ m, P m → m ∉ go_etcd_io.etcd.cache.v3.refusalDescs) (hne : e ≠ GoInterface.nil) :
-    grpcErrOut (GF := GF) P err e ⊢ notAuthKey err -∗
+    grpcErrOut (GF := GF) P err e L ⊢ notAuthKey err -∗
       □ (ctxPassed err -∗ ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
         ⌜m ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) -∗
       go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs e := by
@@ -388,7 +444,7 @@ theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface)
   iunfold go_etcd_io.etcd.cache.v3.notDescIn
   isplitr
   · ipureintro; exact hne
-  icases Hbr with (⟨%Hee, #Hcp⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
+  icases Hbr with (⟨%Hee, #Hcp, -⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
   · subst Hee
     iapply Hct $$ Hcp
   · ihave ⟨%mv, #Dv, Hr⟩ := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk_refusal $$ HM %Hmap
@@ -481,6 +537,10 @@ structure KVAns [GooseExts] (GF : BundledGFunctors) where
   /-- What an error answer's `Error()` returns (k8s etcd3 7c-2 part 2, S5: what `togRPCError`'s
   fallback makes the gRPC error's description of, `grpcErrOut`). -/
   errP : KVReq → GoString → Prop := fun _ _ => True
+  /-- Of which error answers the server says they are no context error (`notCtxTree`; kvscw, #84,
+  2026-12-05: protobuf's marshal errors, no leaves), so that `togRPCError` never passed them through
+  (`grpcErrOut`'s hint). -/
+  passL : KVReq → GoInterface → Prop := fun _ _ => False
   /-- What the KV's `Rev()` needs and gives back. -/
   revR : IProp GF
 
@@ -492,12 +552,13 @@ variable [sem : go.Semantics]
 
 /-- **The server's answer** to `q` (`hf`: the address of the response's `Header` field): no
 error and a response whose header the handler can fill, or an error `togRPCError` can take
-whose `Error()` returns a message with `A.errP q` (and any response: the handler returns `nil`; a read-only `Txn` whose context is done returns
+whose `Error()` returns a message with `A.errP q` if it is no key of the error map (`errMsgUnlisted`) (and any response: the handler returns `nil`; a read-only `Txn` whose context is done returns
 its partly filled response with the error, 2026-10-12, unit 3b). -/
 def kvAnswer (A : KVAns GF) (q : KVReq) (hf resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (r : w64),
       hf ↦□ h ∗ hdrW h ∗ hdrRevIn A.revR h r ∗ A.ok q resp h r) ∨
-    (srvErrIs err ∗ errMsgP err (A.errP q) ∗ A.err q err))
+    (srvErrIs err ∗ □ (⌜A.passL q err⌝ -∗ notCtxTree err) ∗ errMsgUnlisted err (A.errP q) ∗
+      A.err q err))
 
 /-- **The handler's answer** to `q` past its check (`cid`, `mid`: its header's ids): the
 server's answer with the header filled, or `nil` and a non-nil error: what `togRPCError` made of
@@ -507,7 +568,48 @@ def kvOut (A : KVAns GF) (cid mid : w64) (q : KVReq) (hf resp : Loc) (err : GoIn
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ ∃ (h : Loc) (r r' : w64),
       hf ↦□ h ∗ hdrFilled h cid mid ∗ hdrRevOut A.revR h r r' ∗ A.ok q resp h r) ∨
     (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface, ⌜e ≠ GoInterface.nil⌝ ∗ A.err q e ∗
-      grpcErrOut (A.errP q) e err))
+      grpcErrOut (A.errP q) e err (A.passL q e)))
+
+open Iris.ProofMode in
+/-- **A check's error has its variable's description** (kvscw P4, #84): `rpctypesInit`'s facts
+(`error.go`), `CheckErr.desc`. -/
+theorem checkErr_descIs (e : CheckErr) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes ⊢
+      txn.errVarIs e.var err -∗ go_etcd_io.etcd.cache.v3.descIs err e.desc := by
+  iintro #Hpkg #Hv
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  iunfold txn.errVarIs at Hv
+  icases Hv with ⟨%x, #Hx, %He⟩
+  subst He
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H0, #H1, #H2, #H3, #H4, #H5, -, #H7, -⟩
+  cases e <;> simp only [CheckErr.var, CheckErr.desc]
+  · icases H0 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H7 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H2 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H3 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H4 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H1 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+  · icases H5 with ⟨%y, #Hy, #Dy⟩; icombine Hx Hy gives %h; rw [h]; iexact Dy
+
+/-- A put's check error has no KV refusal's description (`putCheck`: empty key, value or lease
+provided). -/
+theorem putCheck_desc {o : OpFull} {e : CheckErr} (h : putCheck o = some e) :
+    e.desc ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+  have hd : ∀ e' : CheckErr, (e' = .emptyKey ∨ e' = .valueProvided ∨ e' = .leaseProvided) →
+      e'.desc ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs := by
+    rintro e' (rfl | rfl | rfl) <;>
+      (unfold go_etcd_io.etcd.cache.v3.kvRefusalDescs go_etcd_io.etcd.cache.v3.keyNotFoundDesc
+        go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc CheckErr.desc; decide)
+  apply hd
+  unfold putCheck at h
+  split at h
+  · cases h; exact Or.inl rfl
+  split at h
+  · cases h; exact Or.inr (Or.inl rfl)
+  split at h
+  · cases h; exact Or.inr (Or.inr rfl)
+  · cases h
 
 /-- A handler's check error: the `rpctypes` variable of `e` holds it, no response. -/
 def checkOut (e : CheckErr) (resp : Loc) (err : GoInterface) : IProp GF :=

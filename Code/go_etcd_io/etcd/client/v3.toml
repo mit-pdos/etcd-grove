@@ -119,6 +119,8 @@ translate = [
   "tTxn",
   "OpTxn",
   "WithIgnoreLease",
+  # examples/lib/txnwork: a put keeping the key's value
+  "WithIgnoreValue",
   "WithKeysOnly",
   "WithLastRev",
   "SortByModRevision",

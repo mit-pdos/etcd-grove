@@ -701,7 +701,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀, (W64 0),
               bootKV
             isplitr
-            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo⟩
+            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo, rfl⟩
             isplitl [Hstk]
             · iexact Hstk
             isplitr
@@ -1120,7 +1120,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               (srvEr ρ E₀ (W64 0) (W64 0) (MemberDir.startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
                 (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV false ρ.rd.kv A'
             isplitr
-            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo⟩
+            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo, rfl⟩
             isplitl [Hstk]
             · iexact Hstk
             isplitr

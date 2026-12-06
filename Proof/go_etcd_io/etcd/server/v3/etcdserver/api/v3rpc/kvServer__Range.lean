@@ -69,7 +69,7 @@ theorem v3rpc.kvServer.Range.wp_proof
     wp_apply HPut $$ [Hcall] as %resp %err' Hans
     · iframe; iframe #; ipureintro; exact ⟨hc, Hpre⟩
     iunfold v3rpc.kvAnswer at Hans
-    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hmp, HA⟩)
+    icases Hans with (⟨%Hok, %h, %rv, #Hhf, Hw, Hrev, HA⟩ | ⟨#Hse, #Hpl, #Hmp, HA⟩)
     · obtain ⟨He, Hrn⟩ := Hok
       subst He
       wp_auto
@@ -94,7 +94,7 @@ theorem v3rpc.kvServer.Range.wp_proof
       | nil => exact absurd rfl Hen
       | ok ei =>
         wp_auto
-        wp_apply hTog (A.errP (.range o)) _ $$ [] as %e ⟨%He, #HSe, #Hgo⟩
+        wp_apply hTog (A.errP (.range o)) (A.passL (.range o) (GoInterface.ok ei)) (GoInterface.ok ei) $$ [] as %e ⟨%He, #HSe, #Hgo⟩
         · iframe #
         iapply HΦ
         iframe HSe

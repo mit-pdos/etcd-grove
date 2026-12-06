@@ -38,7 +38,8 @@ set_option linter.iris.dupNamespace false in
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. The pending premise only for a write
 transaction, `ro = false → σ.pending = none`, decided by the coordinator, 2026-11-05: a read
 transaction's state may have a pending revision.) At a context that may be canceled (read-only),
-a zap logger: `txn` logs the error through it (premise fixes 6). -/
+a zap logger: `txn` logs the error through it (premise fixes 6); the error is `executeTxn`'s
+(`txn.txnRangeErr`; kvscw, #84, 2026-12-06). -/
 abbrev txn.txn.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (γ : MvccName) (trace : Loc) (te : Bool) (tw : GoInterface) (ro : Bool) (σ : MvccState)
@@ -73,7 +74,8 @@ abbrev txn.txn.spec : Prop :=
           txn.leasesKnown L (mvcc.applyChanges (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) ∗
         (⌜ro = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.applyChanges
           (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) w)) ∨
-      (⌜nd = false⌝ ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ mvcc.api.mvccTxn tw γ trace k ∗
+      (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗
+        mvcc.api.mvccTxn tw γ trace k ∗
         txn.txnRespShell resp ∗ txn.roTxnRespRd resp ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))) }}
 
