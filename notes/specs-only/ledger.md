@@ -20151,3 +20151,68 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `grpcUpM[At] … wl …`. Claims less (identical offering at `none`).
 - **Decision.** Upamanyu/coordinator-E as above (7450193460, 7450481623; the check 7450653761). The trusted texts
   (S-10..S-13, `Serve_dist`) are a separate entry, landing only after coordinator-E's OK on 7450653761.
+
+### The linked statements over the handler contract (C2; coordinator-E #81 7451031247, option (a))
+
+- **Defect / evidence.** The handler contract `srvKVAns(M) … wl …` carries the pin `kvWlIsM on ρ.kv wl` in its `call`
+  and a put's / writing transaction's `KVOp.inWO wl op` in its `pre` (`kvDepPreML`, `v3rpc.kvReqInWO`), so every
+  proved linking statement over it names its workload (#81 7451020424, the 37 of `grpc/s13w/exported-hits-lines.txt`).
+  **Change** (each statement): binder `wl : Option KVWl`; `srvKVAns(M) … γr wl …` and `grpcUp … γr wl …` at it; the
+  premise `kvWlIsM E.authOn ρ.kv wl` (`kvWlIs ρ.kv wl` where the statement is auth-off only: `srvKVAns`, `grpcUp`) where
+  the statement builds a call, and for the triples that take the call in their precondition (put/txn
+  `_end_to_end(M)`), `⌜KVOp.inWO wl (.put o)⌝` / `⌜kvReqInWO wl (.txn cs ts es)⌝` (the `ML` forms read it off
+  `kvDepPreML … wl …`); the registrations given at `wl`: `Put`/`Txn` at their bounded specs (`client.etcdPutSpecWl`,
+  `etcdTxnSpecWl`, `etcdPutSpecMWl`, `etcdTxnSpecMWl`, `etcdPutSpecVW`, `etcdTxnSpecVW`; `etcdstart.etcdKVAtW`,
+  `client.kvRegsW`), each `⌜inWO wl op⌝ ∗` the unbounded spec, so at `none` the unbounded one (`…_none` laws: the
+  registration at `etcdPutSpecWl … none` gives the one at `etcdPutSpec`, by `isGrpcRpc_mono`). The unbounded kept
+  names (`etcdPutSpec`, `etcdPutSpecM(W)`, `etcdPutSpecV`, `kvRegsAt`, `kvRegsV`, `isKv`, `etcdKVAt`, …) are
+  **unchanged definitions** (not re-defined as the bounded form at `none`, as the texts §1.2 had them: the bounded
+  form is defined over the kept one instead, so no axiom or spec over a kept name moves at all). `raftKV_serverM`/
+  `raftKV_server` take the binder only (the call carries the pin). **Direction**: stronger premise, a registration
+  at a stronger client precondition (weaker offering at `some w`, identical at `none` up to `inWO none ⊣⊢ True`):
+  each claims less. **Reach**: no axiom (linking modules).
+- **The statements** (file:line at the branch's head, under `Proof/`; `examples/lib/` = `github_com/mit_pdos/etcd_grove/examples/lib/`,
+  the others under `go_etcd_io/etcd/`):
+  - `examples/lib/etcdstart/ServedLeaseLinked.lean:381` `kv_lease_served`
+  - `examples/lib/etcdstart/ServedLeaseLinked.lean:410` `kv_lease_served_go`
+  - `examples/lib/etcdstart/ServedLeaseLinked.lean:446` `kv_lease_served_watch`
+  - `examples/lib/etcdstart/ServedLeaseLinked.lean:517` `kv_lease_served_false`
+  - `examples/lib/etcdstart/ServedLinked.lean:36` `kv_served_tbl_go`
+  - `examples/lib/etcdstart/ServedLinked.lean:85` `kv_served_tbl`
+  - `examples/lib/etcdstart/ServedLinked.lean:103` `kv_served`
+  - `examples/lib/etcdstart/ServedLinked.lean:121` `kv_served_go`
+  - `examples/lib/etcdstart/WatchServedLinked.lean:36` `kvWatch_served_tbl`
+  - `examples/lib/etcdstart/WatchServedLinked.lean:105` `kvWatch_served`
+  - `cache/v3/Results.lean:239` `etcd_cache_served`
+  - `client/v3/Results.lean:990` `etcd_putHandlerM`
+  - `client/v3/Results.lean:1175` `etcd_rangeHandlerM`
+  - `client/v3/Results.lean:1350` `etcd_deleteHandlerM`
+  - `client/v3/Results.lean:1502` `etcd_compactHandlerOk`
+  - `client/v3/Results.lean:1694` `etcd_txnHandlerM`
+  - `client/v3/Results.lean:2150` `etcd_compactMethodM`
+  - `client/v3/Results.lean:2304` `etcd_kvRunOksM`
+  - `client/v3/Results.lean:2442` `etcd_kvRunOksV`
+  - `client/v3/Results.lean:2524` `etcd_kv_servedM_with`
+  - `client/v3/Results.lean:2619` `etcd_kv_served_with`
+  - `client/v3/Results.lean:2688` `etcd_kv_served`
+  - `client/v3/Results.lean:3689` `etcd_kv_started_with`
+  - `client/v3/Results.lean:3775` `etcd_kv_started`
+  - `client/v3/Results.lean:4364` `etcd_kv_lease_served`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:161` `raftKV_serverM`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:175` `raftKV_server`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:194` `put_end_to_end`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:240` `deleteRange_end_to_end`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:290` `range_end_to_end`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:342` `txn_end_to_end`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:398` `put_end_to_endML`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:449` `put_end_to_endM`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:481` `deleteRange_end_to_endM`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:533` `range_end_to_endM`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:596` `txn_end_to_endML`
+  - `server/v3/etcdserver/api/v3rpc/Results.lean:658` `txn_end_to_endM`
+- **Beyond the 37**: `etcdserver/Results.lean` `txn_applied` (a linked result over `EtcdServer.Txn.spec`, which
+  s13w's scan missed: it searched the handler contract's names): binder `wl`, premise `kvWlIs ρ.kv wl ∗
+  ⌜KVOp.inWO wl (.txn t)⌝` (S-2's writing arm). Same class and direction; flagged to the lead (not in 7451031247's
+  list). `client/v3/ServeLaws.lean` `raftKV_serverM.law` (the law form of `raftKV_serverM`, a defs module): binder
+  `wl`, as the statement.
+- **Decision.** coordinator-E #81 7451031247 (the 37); `txn_applied`: pending the lead.
