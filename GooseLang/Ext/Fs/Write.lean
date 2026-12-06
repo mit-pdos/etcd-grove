@@ -660,6 +660,19 @@ def pwTok (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsMeta) (xs : Li
   iprop(osTok (L := L) t ⟨p, .write off data, n, m, pwAnn data n xs⟩ ∗
     ⌜off ≤ m.size ∧ data ≠ [] ∧ xs.length = min (off + data.length) m.size - off⌝)
 
+/-- `pwTok`'s facts, the token kept. -/
+theorem pwTok_facts (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsMeta) (xs : List ByteG)
+    (n : Nat) :
+    pwTok (L := L) t p off data m xs n ⊢ pwTok (L := L) t p off data m xs n ∗
+      ⌜off ≤ m.size ∧ data ≠ [] ∧ xs.length = min (off + data.length) m.size - off⌝ := by
+  unfold pwTok
+  iintro ⟨Ht, %h⟩
+  isplitl [Ht]
+  · isplitl [Ht]
+    · iexact Ht
+    · ipureintro; exact h
+  · ipureintro; exact h
+
 /-- A `pwrite` of `data` at `off` of the file `p` between its two steps, the change number `n`,
 anywhere (past the end too: `pwTok` is the case `off ≤ size`): what its first step took (the
 `OsMeta` `m`, whole, the bytes `xs` of its range below the size, `[min off size, min (off + n)

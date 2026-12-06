@@ -212,48 +212,58 @@ theorem pwTok_inflight (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m : OsM
   exact ⟨c, hct, hckind⟩
 
 /-- **`pwrite`'s end with no errno** (`wp_osPWriteFinishK` under `NoIoErr`, every inode covered,
-the write's offset below `maxBytes`): `k` bytes written, errno 0. -/
+the write's offset below `maxBytes`): `k` bytes written, errno 0. The token is in `W`, which the
+accessor opens (mask `E` to `Ei`), as `wp_osPWriteFinishK`'s; the peek (`hpeek`, persistent) opens
+it and closes it unchanged, at the step, where the state shows the write in flight (`wp_ext_postS`).
+The commit closes `W` for every outcome; the errno is 0 after it (a `W` the caller holds: `acc_self`
+for the peek). -/
 theorem wp_osPWriteFinishKNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, Sio.ino st i)
     (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data : List w8)
-    (m : OsMeta) (xs : List ByteG) (n : Nat) (hoff : off < maxBytes) (hE : ↑osN ⊆ E)
-    (Φ : val → IProp GF) :
-    ⊢ osInv (L := L) -∗ pwTok (L := L) t p off data m xs n -∗
-      (∀ k : Nat, ∀ zs : List Cands,
-        ⌜k ≤ data.length ∧ (k = data.length ∨ 0 < k) ∧
+    (m : OsMeta) (xs : List ByteG) (n : Nat) (hoff : off < maxBytes) {Ei : CoPset} (hE : ↑osN ⊆ Ei)
+    (W : IProp GF) (Φ : val → IProp GF) :
+    ⊢ osInv (L := L) -∗ W -∗
+      □ (W -∗ notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗
+          pwTok (L := L) t p off data m xs n ∗ (pwTok (L := L) t p off data m xs n ={Ei, E}=∗ W)) -∗
+      (W -∗ notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ pwTok (L := L) t p off data m xs n ∗
+        ((pwTok (L := L) t p off data m xs n ={Ei, E}=∗ True) ∧
+      (∀ k : Nat, ∀ e : w64, ∀ zs : List Cands,
+        ⌜k ≤ data.length ∧ ((k = data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
           zs.length = pwSize m.size off k - m.size ∧
           ∀ j z, m.zf = some z → z ≤ m.size + j → j < zs.length → zs[j]? = some [(0, 0)]⌝ -∗
         ⌜∀ j c, m.pc (m.size + j) = some c → j < zs.length → zs[j]? = some c⌝ -∗
         ⌜PwCut off data.length k⌝ -∗
         osMeta (L := L) p (DFrac.own 1) (pwPostK keep m off data k n) -∗
         osBytes (L := L) p off (DFrac.own 1) (pwBytes m.size off data k n xs zs) -∗
-        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) -∗
-        Φ (PairV (#(W64 k)) (#(0 : w64)))) -∗
+        mcells m.maps off (off + data.length) (pwCell m.size off data k xs) ={Ei, E}=∗
+        (⌜e = 0⌝ -∗ Φ (PairV (#(W64 k)) (#e)))))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
-  iintro #Hinv Ht HΦ
+  iintro #Hinv HW #Hpeek Hacc
   iapply wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic])
     (pwTok (L := L) t p off data m xs n)
     (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
     (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
     stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
-      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) _ _ $$ [Ht]
-  · iapply acc_self $$ Ht
-  iintro Ht
+      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) Ei W $$ [HW]
+  · iapply Hpeek $$ HW
+  iintro HW
   iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv
-  iapply acc_trivial $$ Ht
+  iintro Hnc
+  imod Hacc $$ HW Hnc with ⟨Hnc, Ht, HΦ⟩
+  imodintro
+  iframe Hnc Ht
+  isplit
+  · icases HΦ with ⟨Hab, -⟩
+    iexact Hab
+  icases HΦ with ⟨-, HΦ⟩
   iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc
+  imod HΦ $$ %k %e %zs %h %hpc %hcut Hm Hbs Hc with HΦ
   imodintro
   iintro %he
   obtain ⟨r0, hr0⟩ := he
   injection hr0 with _ he0
   have he0 : e = 0 := go.intoVal_inj he0
-  subst he0
-  obtain ⟨hk, hke, hz⟩ := h
-  have hke' : k = data.length ∨ 0 < k := by
-    rcases hke with ⟨h1, -⟩ | h1
-    · exact h1
-    · exact absurd rfl h1
-  have hall : k ≤ data.length ∧ (k = data.length ∨ 0 < k) ∧ _ := ⟨hk, hke', hz⟩
-  iapply HΦ $$ %k %zs %hall %hpc %hcut Hm Hbs Hc
+  iapply HΦ
+  ipureintro; exact he0
 
 /-- **`pwrite`'s end, its error witnessed** (`wp_osPWriteFinish`, wal-fsfix2): an errno only when the
 file system can fail on an inode or the write starts at or past `maxBytes`. -/

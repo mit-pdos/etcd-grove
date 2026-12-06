@@ -206,6 +206,16 @@ theorem wp_tailPWriteStart (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStrin
   unfold walTailFl
   iframe Hk Hv Hp1 Hs1
 
+/-- A segment's part in the invariant while a `pwrite` (no truncate) is in flight on it. -/
+theorem segResF_flW (F : GMap Ino SegFl) (g : SegG) (fl : SegFl) (hF : some fl = F !! g.ino)
+    (hrz : fl.rz = none) :
+    segResF (GF := GF) F g = iprop(pwTok fl.t g.ino fl.off fl.data fl.m
+        (cfRange fl.m fl.bs fl.off fl.data.length) fl.n ∗
+      osBytes g.ino 0 (DFrac.own (1 : Qp).half) (fl.bs.take (cfLo fl.m fl.off)) ∗
+      osBytes g.ino (cfHi fl.m fl.off fl.data.length) (DFrac.own (1 : Qp).half)
+        (fl.bs.drop (cfHi fl.m fl.off fl.data.length)) ∗ ⌜fl.Ok g⌝) := by
+  unfold segResF; rw [← hF]; dsimp only; rw [hrz]
+
 /-- **The second step of a `pwrite` on the tail** (see the file header): the `k` bytes written, the
 write position past them (or where it was, for a retry below it), the file idle; the write's range
 carries its candidate, stamped positive (a retry from it is past the synced bytes). -/
@@ -233,20 +243,18 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   icases Hfl with ⟨Hk, Hv, Hp1, Hs1⟩
   unfold walAreaOk
   icases Harea with ⟨#Hinv, #Hos, -⟩
-  iapply (wp_atomic_nc (E1 := ⊤) (E2 := (⊤ : CoPset) \ ↑walN) _ _ rfl)
+  iapply wp_osPWriteFinishK false fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
+    fl.n osN_sub_nwal $$ Hos
   iintro Hnc
   imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   icases walInvBody_tail walCodec walCodec_ok Mr R jr r s dir γ _ fl.m $$ Hb Hk Hv [] with
     ⟨%F, %dw, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', -, Hclose⟩
   · dsimp only [tailHeld]; iempintro
-  obtain ⟨hdw, hs, htg, ⟨ents, habs⟩, hcut0⟩ := hp
+  obtain ⟨hdw, hs, htg0, ⟨ents, habs⟩, hcut0⟩ := hp
+  have htg := htg0
   simp only [tailG, Prod.mk.injEq] at htg
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htg
-  unfold segResF
-  rw [← hF]
-  dsimp only
-  rw [hrz]
-  dsimp only
+  rw [segResF_flW F g0 fl hF hrz]
   icases Hseg with ⟨Htok, Hp2, Hs2, %hok⟩
   have hok' := hok
   obtain ⟨-, hd, hl, hmc, hom, hbs, hoff0⟩ := hok'
@@ -254,17 +262,45 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   have hlo : cfLo fl.m fl.off = fl.off := cfLo_in hin
   have hhi : cfHi fl.m fl.off fl.data.length = fl.off + fl.data.length := cfHi_in hin
   subst hino
-  unfold pwTok
-  icases Htok with ⟨Htok, %hgap⟩
+  icases pwTok_facts _ _ _ _ _ _ _ $$ Htok with ⟨Htok, %hgap⟩
   obtain ⟨hgap, -, -⟩ := hgap
-  imod (fupd_mask_subseteq (show (⊤ : CoPset) \ ↑walN ⊆ (⊤ : CoPset) \ ↑walN from fun _ h => h)) with Hid
+  have hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z := by
+    intro z hz
+    rw [hom] at hz
+    simp only [cfMeta, announce_zf, Option.map_eq_some_iff] at hz
+    obtain ⟨z0, hz0, rfl⟩ := hz
+    have h1 := hm.2.2.1.ge z0 hz0
+    have h2 : g0.bs.length = fl.m.size := by
+      rw [hbs]; simp only [List.length_append, List.length_take, List.length_drop, pwAnn_length]
+      rw [cfRange_length hin hl, hlo, hhi]; omega
+    rw [h2]; split <;> omega
+  have hgl : g0.bs.length = fl.m.size := by
+    rw [hbs]; simp only [List.length_append, List.length_take, List.length_drop, pwAnn_length]
+    rw [cfRange_length hin hl, hlo, hhi]; omega
+  have hmlo := hm.2.2.2.1
+  have hmhi := hm.2.2.2.2.1
+  have hT : max fl.m.size (fl.off + fl.data.length) = fl.m.size := by omega
+  have hex0 : SegExact g0 := by
+    refine ⟨?_, ?_⟩ <;> rw [hom, hgl] <;> simp only [cfMeta, announce_lo, announce_hi, hT] <;> omega
   imodintro
-  iframe Hnc
-  iapply wp_osPWriteFinish fl.t g0.ino fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
-    fl.n osN_sub_nwal $$ Hos [Htok]
-  · unfold pwTok; iframe; ipureintro
-    exact ⟨hgap, hd, by rw [cfRange_length hin hl]; omega⟩
-  iintro %k %e %zs %hke %- Hm Hrg -
+  iframe Hnc Htok
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Htok
+    ihave Hv' : tailVar (W := W) γ (tailG dw lay g0.ino (F !! g0.ino)) $$ [Hv']
+    · rw [← htg0]; iexact Hv'
+    ihave Hb := Hclose $$ %g0 %lay.wr %F [] [Htok Hp2 Hs2] [Hv']
+    · ipureintro
+      exact ⟨rfl, hcut0, rfl, ⟨hzf0, hex0, hex0⟩, fun ents' h => by rw [tailLay_self hs]; exact h,
+        fun _ _ => rfl, rfl⟩
+    · rw [segResF_flW F g0 fl hF hrz]; iframe; ipureintro; exact hok
+    · rw [tailLay_self hs]; iexact Hv'
+    imod Hcl $$ [Hb]
+    · iexists s; iexact Hb
+    imodintro
+    ipureintro; trivial
+  iintro %k %e %zs %hke %- %- Hm Hrg -
+  rw [pwPostK_false]
   have hk := hke.1
   have hps : pwSize fl.m.size fl.off k = fl.m.size := by unfold pwSize; split <;> omega
   have hflen : (finBytes fl.m fl.bs fl.off fl.data k fl.n zs).length = fl.m.size := by
@@ -293,24 +329,6 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   let F' : GMap Ino SegFl := GMap.delete g0.ino F
   imod tailVar_update γ _ _ (tailG dw (tailLay lay pre g' (max lay.wr (fl.off + k))) g'.ino
     (F' !! g'.ino)) $$ Hv Hv' with ⟨Hv, Hv'⟩
-  have hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z := by
-    intro z hz
-    rw [hom] at hz
-    simp only [cfMeta, announce_zf, Option.map_eq_some_iff] at hz
-    obtain ⟨z0, hz0, rfl⟩ := hz
-    have h1 := hm.2.2.1.ge z0 hz0
-    have h2 : g0.bs.length = fl.m.size := by
-      rw [hbs]; simp only [List.length_append, List.length_take, List.length_drop, pwAnn_length]
-      rw [cfRange_length hin hl, hlo, hhi]; omega
-    rw [h2]; split <;> omega
-  have hgl : g0.bs.length = fl.m.size := by
-    rw [hbs]; simp only [List.length_append, List.length_take, List.length_drop, pwAnn_length]
-    rw [cfRange_length hin hl, hlo, hhi]; omega
-  have hmlo := hm.2.2.2.1
-  have hmhi := hm.2.2.2.2.1
-  have hT : max fl.m.size (fl.off + fl.data.length) = fl.m.size := by omega
-  have hex0 : SegExact g0 := by
-    refine ⟨?_, ?_⟩ <;> rw [hom, hgl] <;> simp only [cfMeta, announce_lo, announce_hi, hT] <;> omega
   have hexF : SegExact g' := by
     refine ⟨?_, ?_⟩ <;> simp only [g', segFin, hflen, pwPost, announce_lo, announce_hi, hT] <;> omega
   ihave Hb := Hclose $$ %g' %(max lay.wr (fl.off + k)) %F' [] [Hm2 Hb2] Hv'
@@ -324,7 +342,6 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
     unfold segRes
     dsimp only [g', segFin]
     iframe Hm2 Hb2
-  imod Hid
   imod Hcl $$ [Hb]
   · iexists s; iexact Hb
   imodintro
