@@ -510,3 +510,8 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **The change** (`HandleShared.lean`): `walHdl`'s covered arm becomes `⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI P Mr w dir i`, in place of `walOpenWFR … walFreshRoom i`.
 - **Why:** it's the per-handle fact layer 1 has, so the four layer-1 specs keep their texts. `walOpenWS_alloc`'s caller (step 4) supplies it from `a.satM`.
 - **The docstring edits** of the seven layer-0 spec files, describing the new premise: accepted.
+
+### Approved (Frans, 2026-12-06): step 3, which reaches six axioms
+- **The approval:** Frans approved step 3 after the non-author review (`notes/axiom-review/wal-hdl-room-step3.md`, same-or-less for all six).
+- **The six:** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`.
+- **Still needed:** Upamanyu's sign-off via coordinator-E.
