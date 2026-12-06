@@ -529,6 +529,18 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   `add` reaches three resolutions (`Lock`, `append`, `Unlock`), not eight, and nothing needs `|ops| < 2^60`
   (only `c < 2^63`, for the clock).
 
+- **Four blockers found at the proof stage** (H15, 2026-12-06; each awaits the reviewer, nothing
+  changed): (1) `roundTrip` is unprovable over `recv.spec`: its failure post says nothing of `dv.b'`
+  (the code returns `dec{}`), while `roundTrip`'s failure post needs `a.b' ↦* []`; fix: `recv`'s `ok =
+  false` case gives `dv.b' ↦* []`. (2) `roundWitness.law` is false: `RoundFacts` relates an event-less
+  known record's (a defragmentation's) call and return not at all (two such records at call 10, return
+  1 are not linearizable); fix: `r.call ≤ r.ret` in `recOut`'s and `rec_known`'s defrag case. (3) A
+  known record's `ret ≠ neverN` (`recOut`) does not follow from `history.now`'s post (`t = 2^63-1` is
+  allowed); fix: drop it from `recOut` and `rec_known` (the witness never uses it). (4) `WellFormed` has
+  no spec, which `Check` needs.
+- **Proved over their callees' specs** (H15): `client`, `randomOneShot`, `audit`; laws `tok_issue`,
+  `tok_noCommit`, `tok_askCommit` (Ghost), `conv_register` (Proto), `hist_return_add`.
+
 Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
 (`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
 (`tokUndecided ⊢ askedCommit`/`noCommit`, `askedCommit ∗ noCommit ⊢ False`, `askedCommit_agree`), the event appends
