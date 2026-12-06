@@ -989,17 +989,37 @@ theorem openFileC_none (h : Fs.NamesH) (b : GoString) (D : Data) :
 theorem srvN_sub_open : (↑srvN : CoPset) ⊆ bbolt.boltAuMaskC dbN := by
   unfold bbolt.boltAuMaskC srvN dbN etcdapiN Fs.osN Fs.osShN; solve_ndisj
 
+/-- **The law's update is `Open`'s holder** `.inv (some ½) ½ Q`, `Q γ i := srvCell sn ½ (.opening γ i)`, with the
+caller's half of the claim (`osCrOwn`): `openHold`'s `.inv` case, by `unfold`. -/
+theorem srvOpenAU_hold (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) :
+    osCrOwn sn.dir dbName h (some (1 : Qp).half) ∗
+      Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+          bbolt.openFileC h dbName (stEnd evs))
+        (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
+          iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
+            bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
+            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+        (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN) ⊢
+    bbolt.openHold (GF := GF) (.inv (some (1 : Qp).half) (1 : Qp).half
+        (fun γ i => srvCell sn (1 : Qp).half (.opening γ i))) dbN sn.dir dbName h (stEnd evs) := by
+  unfold bbolt.openHold
+  iintro H
+  iexact H
+
 /-- **`Open`'s update at the boot** (`srvOpenAU.law`) given that a crash-left database file is timeless
 (`fileHoldsMDurCI`: an `OsMeta`, bytes and receipts, all timeless, but `fileInitC` and `boltImageRcpt` are
 `@[no_expose]` in bbolt and no instance is exported): the update's precondition, `openFileC h db D_n`, is in
-`srvCtx`'s boot phase, under a later, and an atomic update must hand it over at once. -/
+`srvCtx`'s boot phase, under a later, and each opening must hand it over at once (`osAUnc_coiter`, the boot cell
+kept across the aborts). -/
 theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF := GF) i D)) :
     srvOpenAU.law (GF := GF) := by
   intro g sn evs h
   unfold srvCtx srvInv
-  iintro ⟨#Hsrv, Hcell⟩ Hnc
-  iauintro
-  unfold atomic_acc
+  iintro ⟨#Hsrv, Hcell⟩
+  iapply Fs.osAUnc_coiter _ _ _ (srvCell sn (1 : Qp).half (.boot evs h)) (bbolt.boltAuMaskC dbN) $$ [] Hcell
+  iintro !> Hcell
+  unfold Fs.osAUncPre
+  iintro Hnc
   ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_open $$ Hsrv
   imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
   unfold srvLive srvCell
@@ -1014,12 +1034,11 @@ theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF :=
     unfold bbolt.openFileC; split <;> infer_instance
   unfold srvPhase dbClaim
   icases Hp with ⟨>%hb, >Hcl, HnC, >Hf⟩
-  obtain ⟨rfl, hδ⟩ := hb
+  obtain ⟨rfl, hδ, hdir⟩ := hb
   icases keep_pure (openFileC_none h dbName (stEnd evs')) $$ Hf with ⟨Hf, %hD0⟩
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmc
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iframe Hcl Hf
+  iframe Hcl Hf Hnc
   isplit
   · iintro ⟨Hcl, Hf⟩
     imod Hmc with -
@@ -1029,10 +1048,12 @@ theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF :=
       iframe Hg Hc
       dsimp only
       iframe Hcl HnC Hf
-      ipureintro; exact ⟨rfl, hδ⟩
+      ipureintro; exact ⟨rfl, hδ, hdir⟩
     imodintro
-    iframe Hcell Hnc
-  · iintro %γ %oc %i ⟨%hγ, Hrec, Hout⟩
+    iframe Hcell
+  · iintro %x ⟨%hγ, Hrec, Hout⟩
+    obtain ⟨γ, oc, i⟩ := x
+    dsimp only at hγ ⊢
     imod Hmc with -
     imod ghostVar_update_halves (SrvCell.opening γ i) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
     obtain ⟨hns, hci⟩ := hγ
@@ -1052,7 +1073,7 @@ theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF :=
         · ipureintro; exact hci
         iapply dbNameCrash_mono sn.dir h _ _ (fun v hv => .inl (hv.trans hci)) $$ HnC
       imodintro
-      iframe Hcell Hnc
+      iframe Hcell
     · dsimp only [crOut, crIno] at hci ⊢
       subst hci
       icases Hout with ⟨%hcr, -, Hout⟩
@@ -1070,7 +1091,7 @@ theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF :=
         · ipureintro; exact GMap.lookup_insert _ _ _
         iapply dbNameCrash_create sn.dir h x s i (stEnd evs') hcr.1 (hD0 hcr.1) $$ HnC
       imodintro
-      iframe Hcell Hnc
+      iframe Hcell
 
 
 theorem srvCommit_law_holds : srvCommit.law (GF := GF) :=
@@ -1272,7 +1293,8 @@ theorem srvRec_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
     (c : DbCfg) (evs : List Ev) (δ : Nat) :
     ⊢ Fs.osSharedInv (L := L) R -∗ srvRec (hG := ⟨G, L⟩) j c evs δ -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ={⊤}=∗
-      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs⌝ ∗ newDb L' V' j (stOf evs j') ∗
+      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs ∧ ∀ J, V'.now.entry j dbName ≠ some (.dir J)⌝ ∗
+        newDb L' V' j (stOf evs j') ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' := by
   iintro #Hsh Hrec Hr
   unfold srvRec
@@ -1286,13 +1308,13 @@ theorem srvRec_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
   · iexists jx, [c.i]
     iframe Hr
     isplitr
-    · ipureintro; exact ⟨hjx.1, hjx.2.1⟩
+    · ipureintro; exact ⟨hjx.1, hjx.2.1, fun J h' => by rw [hent] at h'; cases h'⟩
     unfold newDb; rw [hent]; iexact Hf
   · iexists nCommits evs, [c.i]
     rw [stOf_nCommits]
     iframe Hr
     isplitr
-    · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+    · ipureintro; exact ⟨by omega, Nat.le_refl _, fun J h' => by rw [hent] at h'; cases h'⟩
     unfold newDb; rw [hent]; iexact Hf
 
 /-- **The phase across a crash** (§B): the data the new generation's `db` holds is the state after
@@ -1305,14 +1327,15 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
     (evs : List Ev) (δ : Nat) (c : SrvCell) (hδ : δ ≤ nCommits evs) :
     ⊢ Fs.osSharedInv (L := L) R -∗ srvPhase (hG := ⟨G, L⟩) j evs δ c -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ={⊤}=∗
-      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs⌝ ∗ newDb L' V' j (stOf evs j') ∗
+      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs ∧ ∀ J, V'.now.entry j dbName ≠ some (.dir J)⌝ ∗
+        newDb L' V' j (stOf evs j') ∗
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' := by
   cases c with
   | boot evs0 h =>
     iintro #Hsh Hp Hr
     unfold srvPhase
     icases Hp with ⟨%hb, Hcl, #Hnc, Hf⟩
-    obtain ⟨rfl, hδn⟩ := hb
+    obtain ⟨rfl, hδn, hdir⟩ := hb
     imod dbName_crash Q L L' [] false V' R j h (· = h.cur !! dbName) $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
     try simp only at hent
     icases openFileC_crash hCI Q L L' V' j h (stEnd evs) hent $$ Hr Hf with ⟨%Dx, Hf, Hr⟩
@@ -1320,7 +1343,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
     iexists nCommits evs, Dx
     rw [stOf_nCommits]
     iframe Hf Hr
-    ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+    ipureintro; exact ⟨by omega, Nat.le_refl _, fun J h' => by rw [hent] at h'; exact hdir J h'⟩
   | opening γ i =>
     iintro #Hsh Hp Hr
     unfold srvPhase
@@ -1337,7 +1360,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
       rw [stOf_nCommits]
       iframe Hr
       isplitr
-      · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+      · ipureintro; exact ⟨by omega, Nat.le_refl _, fun J h' => by rw [hent] at h'; cases h'⟩
       unfold newDb; rw [hent]; iexact Hf
     · iclear Hcr
       imodintro
@@ -1345,7 +1368,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
       rw [stOf_nCommits]
       iframe Hr
       isplitr
-      · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+      · ipureintro; exact ⟨by omega, Nat.le_refl _, fun J h' => by rw [hent] at h'; cases h'⟩
       unfold newDb; rw [hent]; ipureintro; exact h0
   | live c =>
     iintro #Hsh Hp Hr
@@ -1374,7 +1397,7 @@ theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsStat
     rw [stOf_nCommits]
     iframe Hr
     isplitr
-    · ipureintro; exact ⟨hδ, Nat.le_refl _⟩
+    · ipureintro; exact ⟨hδ, Nat.le_refl _, fun J h' => by rw [hent] at h'; cases h'⟩
     unfold newDb; rw [hent]; iexact Hf
 
 /-- A claim `.except X` split into `.except (X ++ l)` and one `.only [b]` per name of `l`, the
@@ -1461,7 +1484,7 @@ theorem srvCrash_holds_bb (hCI : fileHoldsMDurCI_crash.law (G := G)) : srvCrash.
   imod logCtx_dur_le ⊤ CoPset.subseteq_top g evs δ $$ Hlog Hg with ⟨Hg, %hδ⟩
   -- the phase's crash, then the log's
   imod srvPhase_crash hCI Q L L' hQ V' R sn.dir evs δ c hδ $$ Hsh Hp Hr with ⟨%j', %Dx, %hj, Hnew, Hr⟩
-  imod logCtx_crash ⊤ CoPset.subseteq_top g evs δ j' hj.1 hj.2 $$ Hlog Hg with Hg
+  imod logCtx_crash ⊤ CoPset.subseteq_top g evs δ j' hj.1 hj.2.1 $$ Hlog Hg with Hg
   -- the new tree
   imod Fs.crashRest_treeWf' Q L L' Dx false V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%htwf, Hr⟩
   imod Fs.crashRest_treeS' Q L L' Dx V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%hV2, Hosh, Hr⟩
@@ -1503,7 +1526,9 @@ theorem srvCrash_holds_bb (hCI : fileHoldsMDurCI_crash.law (G := G)) : srvCrash.
     · unfold srvCell; iexact Hc1
     unfold srvPhase
     isplitr
-    · ipureintro; exact ⟨rfl, (nCommits_durPre evs j' hj.2).symm⟩
+    · ipureintro
+      refine ⟨rfl, (nCommits_durPre evs j' hj.2.1).symm, fun J => ?_⟩
+      rw [srv_namesOf_cur]; exact hj.2.2 J
     isplitl [Hdb1]
     · unfold dbClaim; iexact Hdb1
     isplitr

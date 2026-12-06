@@ -559,7 +559,7 @@ Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptio
   `durPre_mono`, `prefix_durPre`, `durPre_idem`, `LogWf.raise`, `LogWf.truncate` (the crash's log), the `_append` lemmas.
   **Stated, not proved** (`.law`): `srvRead` (read LP, an `ncAUd` read update for `Begin(false)`), `srvRaise`,
   `srvReset` (writer's reset with its read), `srvCommit` (commit LP, an `ncAUd` commit update with B8′'s mark),
-  `srvOpenAU` (boot to opening, in the `ncAU` form, see below), `srvCrash` (in `Net.CrashBootWpGT`'s crash-update form).
+  `srvOpenAU` (boot to opening, in the `osAUnc` form, see below), `srvCrash` (in `Net.CrashBootWpGT`'s crash-update form).
   Not stated yet: opening to live (needs ask 2), the first generation's allocation, the defrag phases' steps.
 - **Checked by hand against the landed bbolt specs: no law is false.** Commit: `take`, agreement with the half, B8′'s
   mark, `boltCrashHole_synced`, `putStep` give `(D_n, S)` whatever commits overtook. Raise: `n = k` uses
@@ -570,7 +570,8 @@ Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptio
   which commits the create on configuration C); (3, statement) the top-level bounds `2 ^ 30`/`2 ^ 63` exceed `Open`'s
   `2 ^ 29`/`2 ^ 62` (pending Upamanyu). **Levels (B10, not landed)**: `s.mu` at level 0, `db` at 1, `sdb` at 2; no text
   here names a level yet.
-- **Ask (1) landed, `srvOpenAU.law` to restate (H21, 2026-12-06; pending review, not committed).** b4r-r4 (`a9044a91f7`) made
+- **Ask (1) landed, `srvOpenAU.law` to restate (H21, 2026-12-06; decided: coordinator-E OK on #88 request 7452877193,
+  committed by H22, see "W3a laws as proved").** b4r-r4 (`a9044a91f7`) made
   `openHold`'s `.inv` update an `osAUnc` at `boltAuMaskC N` (`Proof/os/SharedAu.lean`): each opening receives `notCrashed`
   and gives it back at once; the commit gives `Q x.1 x.2.2` of the outcome `x = (γ, oc, i)`. The law as stated (`notCrashed -∗
   AU <…> COMM notCrashed ∗ srvCell ½ (.opening γ i)`) holds the token across the whole update; `osAUnc_au` goes only from
@@ -608,7 +609,18 @@ lemmas (`LogWf_snoc_read`/`_commit`, `evOks_clk`, `lpR_fresh`/`lpC_fresh`, `durP
   later, bbolt exports no `Timeless` instance, and `boltCrashRec_new` must run outside the later because it takes
   and returns the caller's `boltTx`. The premise is dropped once bbolt exports the instances.
 - `srvOpenAU_holds_tl`: proved given `∀ i D, Timeless (fileHoldsMDurCI i D)`. The update's precondition is in the
-  boot phase, under a later. The statement is unchanged until bbolt exports the instance.
+  boot phase, under a later. The hypothesis goes once bbolt exports the instance (pending on `i88-apilaws`).
+  **Decided (H22, 2026-12-06; coordinator-E OK on #88 request 7452877193, `posts/w3a-openau.md`):** the law is restated
+  in the `osAUnc` form above (H21's text, verbatim), and the proof is `osAUnc_coiter` with the boot cell kept across
+  the aborts. `srvOpenAU_hold` proves the holder identity: `osCrOwn sn.dir db h (some ½)` with the law's update gives
+  `openHold (.inv (some ½) ½ (fun γ i => srvCell sn ½ (.opening γ i))) dbN sn.dir db h (stEnd evs)`, by `unfold`.
+- **The boot phase knows `db` is not a directory** (H22, 2026-12-06; same OK). `srvPhase .boot evs h`'s pure fact
+  gains `∀ J, h.cur !! dbName ≠ some (.dir J)`, which is `Open.spec`'s `.inv` `openPrem` conjunct. Without it
+  `openFileC` at a directory is only `⌜D = ∅⌝`. `srvGen0_alloc` (`Start.lean`) gets the fact from the start condition:
+  the tree's entry is `none`. `srvCrash_holds_bb` gets it from `srvPhase_crash` and `srvRec_crash`, which now also
+  return `∀ J, V'.now.entry j db ≠ some (.dir J)`: a crash leaves `db` naming a file or nothing in every phase. The
+  boot phase re-checks its own fact through the name's crash promise. `srvCrash.law`'s post did not need the
+  approved extra conjunct: the fact lives in the new `srvCtx`'s boot phase, which the post already gives.
 - `srvCrash` (H12): restated as coordinator-E OK'd it (#88 7451237260; proposal 7451224457) and proved as
   `srvCrash_holds_bb`, given bbolt's crash law for a crash-left database file, `fileHoldsMDurCI_crash.law`
   (stated in `SrvLaws.lean` exactly as the backend's `fileHoldsMDurCI_crash`; `srvCrash_law_holds` once bbolt

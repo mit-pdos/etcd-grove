@@ -21841,3 +21841,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (ask W2: into `opOk`; the checker meets it). No Go bug, no reachable server panic.
 - **Decision.** Pending (a reviewer, then coordinator-E).
 - **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+
+## 2026-12-06 — `srvOpenAU.law` in the `osAUnc` form; the boot phase knows `db` is not a directory (W3a; #88 workload lead, helper H22; decided, coordinator-E OK on #88 7452877193)
+
+- **Spec.** `Proof/.../etcdapi/SrvInv.lean`: `srvOpenAU.law` (defs-tier law, the vocabulary of `Server.spec`'s proof) and
+  `srvPhase .boot`. No `Spec/` text changes.
+- **Defect.** (1) The law's plain AU, `notCrashed -∗ AU … COMM notCrashed ∗ srvCell ½ (.opening γ i)`, cannot feed the
+  landed `Open.spec`. b4r-r4 (`a9044a91f7`) made `openHold`'s `.inv` update an `osAUnc`, and `osAUnc_au` converts only
+  from `osAUnc` to the AU, never back. (2) `Open.spec`'s `.inv` premise `openPrem` needs `∀ J, h.cur !! db ≠ some
+  (.dir J)`. The boot phase did not carry it: its `openFileC` at a directory is only `⌜D = ∅⌝`.
+- **Evidence.** `Spec/go_etcd_io/bbolt/ApiOpen.lean` (`openPrem`, `openHold`); H21's checked scratch proof
+  (`notes/bbolt-etcdapi-proof.md`, "Ask (1) landed").
+- **Change.** (1) The law is restated as `srvCtx g sn ∗ srvCell ½ (.boot evs h) ⊢ osAUnc (osNames … ½ h ∗ openFileC h db
+  (stEnd evs)) β (fun x => srvCell ½ (.opening x.1 x.2.2)) (boltAuMaskC dbN)`. `srvOpenAU_hold` shows it is `openHold
+  (.inv (some ½) ½ _)` with `osCrOwn`. `srvOpenAU_holds_tl` is still proved under bbolt's pending `Timeless
+  (fileHoldsMDurCI)`. (2) The fact is added to `srvPhase .boot`. `srvGen0_alloc` gets it from the start condition and
+  `srvCrash_holds_bb` from `srvPhase_crash`, strengthened inside. `srvCrash.law` is unchanged: the approved post
+  conjunct was not needed.
+- **Decision.** Decided: OK (coordinator-E, #88, reply to 7452877193, 2026-12-06).

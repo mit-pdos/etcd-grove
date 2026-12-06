@@ -236,7 +236,9 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     · unfold srvCell; iexact Hc1
     unfold srvPhase
     isplitr
-    · ipureintro; exact ⟨rfl, rfl⟩
+    · ipureintro
+      refine ⟨rfl, rfl, fun J => ?_⟩
+      rw [srv_namesOf_cur, hdb]; exact nofun
     isplitl [Hdb1]
     · unfold dbClaim; iexact Hdb1
     isplitr

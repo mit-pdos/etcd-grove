@@ -309,7 +309,7 @@ def srvRec (j : Fs.Ino) (c : DbCfg) (evs : List Ev) (δ : Nat) : IProp GF :=
 
 /-- **The phase's resources** (see the file header), of the log `evs` with `δ` commits durable. -/
 def srvPhase (j : Fs.Ino) (evs : List Ev) (δ : Nat) : SrvCell → IProp GF
-  | .boot evs0 h => iprop(⌜evs = evs0 ∧ δ = nCommits evs⌝ ∗ dbClaim j h ∗
+  | .boot evs0 h => iprop(⌜evs = evs0 ∧ δ = nCommits evs ∧ ∀ J, h.cur !! dbName ≠ some (.dir J)⌝ ∗ dbClaim j h ∗
       dbNameCrash j h (· = h.cur !! dbName) ∗ bbolt.openFileC h dbName (stEnd evs))
   | .opening γ i => iprop(⌜δ = nCommits evs ∧ γ.ns = dbN⌝ ∗
       bbolt.boltCrashRec γ i (stEnd evs) (stEnd evs) ∗
@@ -440,19 +440,21 @@ abbrev srvCommit.law : Prop :=
       commitAUOf c.γ Db S (commitPost sn g c q tok t Db)
 
 /-- **`Open`'s update at the boot** (boot to opening): the update `Open.spec` takes at the holder
-`.inv (some ½) ½ Q`, given the generation's `notCrashed` (to open `srvCtx`) and handing it back at
-its commit. **`Open.spec`'s update is a plain atomic update, which no invariant of the form
-`P ∨ crashed ∗ _` supplies: this is the `ncAU` form, an ask to the bbolt lead** (the note's "W3a as
-built"). -/
+`.inv (some ½) ½ Q`, `Q γ i := srvCell sn ½ (.opening γ i)` (`openHold`'s `.inv` update less the caller's
+`osCrOwn`, by `unfold`: `srvOpenAU_hold`), an `osAUnc` at `boltAuMaskC dbN`: each opening receives the
+generation's `notCrashed` (to open `srvCtx`) and gives it back at once; the commit gives the opening cell
+of the outcome `x = (γ, oc, i)`. (Restated for b4r-r4's `osAUnc` holder: #88 request 7452877193,
+coordinator-E OK.) -/
 abbrev srvOpenAU.law : Prop :=
   ∀ (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH),
     srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.boot evs h) ⊢
-      notCrashed -∗ AU <{ Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
-          bbolt.openFileC h dbName (stEnd evs) }> @ bbolt.boltAuMaskC dbN, ∅
-        <{ ∀∀ (γ : bbolt.BoltName) (oc : Option (Nat × Nat × Fs.Ino)) (i : Fs.Ino),
-             ⌜γ.ns = dbN ∧ crIno dbName h oc i⌝ ∗ bbolt.boltCrashRec γ i (stEnd evs) (stEnd evs) ∗
-             crOut sn.dir dbName h (DFrac.own (1 : Qp).half) oc,
-           COMM notCrashed ∗ srvCell sn (1 : Qp).half (.opening γ i) }>
+      Fs.osAUnc iprop(Fs.osNames sn.dir (.only [dbName]) (DFrac.own (1 : Qp).half) h ∗
+          bbolt.openFileC h dbName (stEnd evs))
+        (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
+          iprop(⌜x.1.ns = dbN ∧ crIno dbName h x.2.1 x.2.2⌝ ∗
+            bbolt.boltCrashRec x.1 x.2.2 (stEnd evs) (stEnd evs) ∗
+            crOut sn.dir dbName h (DFrac.own (1 : Qp).half) x.2.1))
+        (fun x => srvCell sn (1 : Qp).half (.opening x.1 x.2.2)) (bbolt.boltAuMaskC dbN)
 
 end defs
 
