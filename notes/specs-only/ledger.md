@@ -40,6 +40,20 @@ One entry per defect, newest first, in this format:
   us ↦*□ u` (was `⌜r ≠ null⌝`), proved of the decoder's store (`pbAuthEnableRequestT_reqSat`: the fresh struct's nil
   cell, persisted) and of the frozen instance (`authEnableReq_recvU_recv`, from `pbMsg`).
   The 18 other proposers build the five `nil`.
+- **Reach (`etc/tcb-report.py` `nomention`, all 10268 roots, after the full build; log
+  `/shared/tmp/zeldovich-coordinator/kvscw/r1d-nomention.log`).** New names: `presentUfIs`, `ufRoIs`,
+  `irrMarshalExtraIs`, `internalRaftRequestFullIs`, `compactionPhysIs`, `downgradeVersionTestIs` and (newly for it)
+  `EtcdPb.pbUfRo` are mentioned by `proto.MarshalIRR.wp_proof` alone, in its pre (claims less). One more axiom
+  moves: **`pbAuthEnableRequestT_reg`** (`client/v3/PerTypeAuth.lean`, the registration of `AuthEnableRequest`'s
+  request model in grpc's opaque registry), through `pbAuthEnableRequest`'s changed `recv`. Through the registry,
+  grpc's trusted server side (`grpcDecOk`: the decoded request satisfies the registered model's `recv`) now claims
+  more of a decoded `AuthEnableRequest`: its `unknownFields` cell read-only at some value. That is what the
+  registration's obligation `ReqSat` (re-proved, `pbAuthEnableRequestT_reqSat`: the decoder's store into a fresh
+  zero struct gives it) is there to justify, and it is true of Go (grpc decodes into a fresh struct no one else
+  holds; nothing writes its `unknownFields` after). Pre-existing, unchanged definitions: `irrUfIs`/`pbUfRo`/
+  `presentIs` in `txn.WarnOf{Expensive,Failed}Request` (pre) and in the four server axioms `leaseTimeToLive`,
+  `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (through `apply.uberKVC`/`irrWrapperIs`); none of them mentions a
+  new name. `irrNoHdrIs`, `authEnable_end_to_end_on`, `EtcdServer.AuthEnable.spec`/`specOn`: no axiom.
 - **Not taken: `apply.irrUfIs`** (the review's "uniform" option, which the `Warn*` axioms take): it also needs every
   level's unknown fields of the KV requests, which `EtcdServer.Put`/`Txn`/... do not own (`txn.putRequestIs`, ...):
   their public specs would move.

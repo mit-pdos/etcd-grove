@@ -52,7 +52,7 @@ request: the same program crashes them.
   9/10 and 10/10). `irrMarshalExtraIs` now also owns their `unknownFields` read-only (`apply.presentUfIs`/`ufRoIs`),
   and `EtcdServer.AuthEnable`/`AuthDisable`/`AuthStatus`/`UserList`/`RoleList` (and `AuthEnable.specOn`) take it of
   their request (the Go code passes the caller's struct); for `AuthEnable`, gRPC's decoded request gives it
-  (`pbAuthEnableRequest.recv` now owns its `unknownFields` read-only; `v3rpc.authEnable_end_to_end_on`'s pre likewise). Not owned still: the `unknownFields` of every message with an
+  (`pbAuthEnableRequest.recv` now owns its `unknownFields` read-only; `v3rpc.authEnable_end_to_end_on`'s pre likewise); so the registration axiom `pbAuthEnableRequestT_reg` now claims, through grpc's `grpcDecOk`, that a decoded `AuthEnableRequest`'s `unknownFields` are read-only, backed by its re-proved `ReqSat`; `nomention`: no other axiom moves, ledger). Not owned still: the `unknownFields` of every message with an
   owned exported field, and the `state`/`sizeCache` cells (no spec writes them without the whole struct, by a grep).
 - **The warnings, open:** they run on the applier side, so the same fix moves the server state's uber-applier
   contracts (`apply.uberKVC`/`uberAdmC` in `srvUberOn`), triples in the pre of four server axioms (`leaseTimeToLive`,

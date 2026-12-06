@@ -44,7 +44,9 @@ five entry points that pass the caller's request (`EtcdServer.AuthEnable`, `Auth
 gRPC callers take them as contracts, `authInnerOk`). `AuthEnable`'s gRPC path does (`v3rpc.authEnable_end_to_end_on`,
 whose pre gains the same conjunct, and `etcd_authEnableHandlerOk`, unchanged): it gets the cell from the decoded
 request, whose wire model `pbAuthEnableRequest.recv` now says the `unknownFields` are read-only at some value (proved
-of the decoder's store: the fresh struct's nil slice, persisted).
+of the decoder's store: the fresh struct's nil slice, persisted). That moves one axiom: `pbAuthEnableRequestT_reg`,
+the model's registration, through which grpc's trusted `grpcDecOk` now claims the decoded request's `unknownFields`
+read-only; its obligation `ReqSat` is re-proved, and it is true of Go (a fresh struct, written only by the decoder).
 
 Why not `apply.irrUfIs` (the review's "uniform" option, which the `Warn*` axioms take): it also covers every
 level's unknown fields of the KV requests, which the proposers' public specs (`EtcdServer.Put`'s `txn.putRequestIs`,
