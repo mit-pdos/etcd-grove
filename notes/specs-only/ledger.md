@@ -19547,3 +19547,48 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
   trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
   mirror test) gates the landing.
+## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
+
+- **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
+  model's `send`, registered by the axiom `v3rpc.pbWatchRequestT_reg`). `recv` (`watchReqRecv`), `tree`, `wireLen`
+  (`watchReqWireLen`) and `own` do not change; nor does the restated `watchReqSendU` (`WatchReqCodec.lean`), which
+  already has `watchReqNoUf` at the same four levels. The producer law R1 `pbWatchRequest_send_intro` (and R1p through
+  it, `WatchIface.lean`) keeps the literal's nil unknown fields instead of clearing them; its statement is unchanged.
+  The docstrings of `ProtoMsg.wireLen` (`grpc/InvGrpcBase.lean`) and `StreamMsg.wireLen` (`grpc/InvGrpcStream.lean`)
+  drop `pbWatchRequest` from the bounded sends with free levels.
+- **Defect.** F10 class (`notes/axiom-review/f10-sweep.md`, the `v3rpc.pbWatchRequestT_reg` row): the old `send` held
+  the request field by field and left `unknownFields` free at the outer `WatchRequest` and at the create, cancel and
+  progress members. A sender's record of a declared field number there is decoded by the server as that field (the
+  sweep's Go test turns a create into a cancel), so `recv` at the sent model was false (Go-side: `SetUnknown` is not
+  translated); and `watchReqWireLen` did not count those bytes.
+- **Evidence.** Every producer reaches `send` through R1 from `watchReqLit` (the client's `toPB` literals and `run`'s
+  cancel literal), which already holds `unknownFields' = slice.nil` at the outer level and at the member, at all three
+  members; no proof outside `WatchIface.lean` unfolds `watchReqSend`/`createReqSend` (`PerTypeWatch.lean`'s
+  `send null m ⊢ False` reads only `⌜l ≠ null⌝`). Requests are built only by the client and never relayed (no grpcproxy
+  path is verified), so `[]` is provable and true. grpc's marshal never writes `unknownFields`, so the persistent
+  `↦□ slice.nil` stays true across `Send`.
+- **Change (done).**
+  - `watchReqSend l m`: before `⌜l ≠ null⌝ ∗ ∃ u, RequestUnion ↦□ u ∗ match m with | .create c => ∃ cr, oneofCreate u cr
+    ∗ createReqSend cr c | .cancel id => ∃ cr, ⌜cr ≠ null⌝ ∗ oneofCancel u cr ∗ WatchCancelRequest.WatchId ↦□ id |
+    .progress => ∃ cr, ⌜cr ≠ null⌝ ∗ oneofProgress u cr | .other => ⌜u = nil⌝`; after `⌜l ≠ null⌝ ∗
+    WatchRequest.unknownFields ↦□ slice.nil ∗ ∃ u, RequestUnion ↦□ u ∗ match m with | .create c => (unchanged) |
+    .cancel id => ∃ cr, ⌜cr ≠ null⌝ ∗ oneofCancel u cr ∗ WatchCancelRequest.unknownFields ↦□ slice.nil ∗
+    WatchCancelRequest.WatchId ↦□ id | .progress => ∃ cr, ⌜cr ≠ null⌝ ∗ oneofProgress u cr ∗
+    WatchProgressRequest.unknownFields ↦□ slice.nil | .other => ⌜u = nil⌝` (the outer pin in every case, `.other`
+    included: free outer bytes could make an `other` decode as a create).
+  - `createReqSend cr c`: after `⌜cr ≠ null⌝`, gains `WatchCreateRequest.unknownFields ↦□ slice.nil ∗` (the rest
+    unchanged).
+  - `watchReqSend`'s docstring: `[]`, not `ufWire`, only because watch requests are built locally and never relayed;
+    if a relaying path (e.g. grpcproxy's watch) is ever verified, the pin must become `ufWire` (as C2b's).
+  - Direction: `send` only, stronger. It is what a sender gives up (a pre of the client stream's `Send`/`SendMsg`), so
+    the registration claims less; `Server.Serve`'s receive (`recv`) is unchanged; nothing claims more. Reach
+    (`reach4m.py watchReqSend createReqSend` at `5e9bb6e2d5`): 18 axioms. `v3rpc.pbWatchRequestT_reg` (through `send`);
+    and, through `isNewClient` → … → `client.watchConnFacts`' `isGrpcStreamsMd (Req := pbWatchRequest)` (the chain
+    D-W's took), the 17 dist axioms `RequestProgress_dist`, `Watch_dist`, `WatchOn_dist`, `New_user_dist` (post: the
+    send capability it gives asks more of the client, so it claims less) and in their pre `Auth_{AuthEnable,RoleAdd,
+    RoleGrantPermission,UserAdd,UserGrantRole}_dist`, `KV_{Delete,Get,Put}On_dist`, `Lease_{Grant,Leases,Revoke,
+    TimeToLive}On_dist`, `Txn_CommitOn_dist`: both sides of the address fact move together (the shared argument).
+    `etc/tcb-baseline.txt` unchanged (same names).
+- **Decision.** OK: coordinator-E #81 7446942333 (texts 1–6, the shared argument; a short fresh non-author review with
+  Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
+  of every admitted message).
