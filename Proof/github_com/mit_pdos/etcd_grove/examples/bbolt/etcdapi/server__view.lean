@@ -51,24 +51,26 @@ theorem server.view.wp_proof
   wp_start as ⟨Hs, #Hsnap, Hlp, Hcall, Hops, Htt⟩
   icases Hcall with ⟨%τc, #Hcall⟩
   unfold srvShare
-  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell⟩
+  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell, Hkey, %Rk, %dirk, %jk, %γs, #Hsa⟩
   ihave #Hgen' := Hgen
   unfold srvGenCtx
   icases Hgen' with ⟨#Hsrv, #Hlog, #Hclk, %hγ, -, -⟩
   icases (threadTokFrom_lend12 h3).1 $$ Htt with ⟨H1, H2, H3⟩
   ihave Hau := hRead g sn c q.half tok τc hγ.1 $$ [$Hsrv $Hlog $Hclk $Hcell $Hlp $Hcall]
-  ihave Hau := readAUOf_frame c.γ _ iprop(opsl ↦*{dq} ops ∗ levelTok 2) $$ [$Hau $Hops $H2]
+  ihave Hau := readAUOf_frame c.γ _ iprop(opsl ↦*{dq} ops ∗ levelTok 2 ∗ ghostVar sn.key q.half false)
+    $$ [$Hau $Hops $H2 $Hkey]
   ihave H1 : levelTok c.γ.lvl $$ [H1]
   · rw [hγ.2]; iexact H1
   try wp_auto
   wp_apply (hView true db c.γ _
-      (fun Dν => iprop(readPost sn g c q.half tok Dν ∗ (opsl ↦*{dq} ops ∗ levelTok 2)))
+      (fun Dν => iprop(readPost sn g c q.half tok Dν ∗
+        (opsl ↦*{dq} ops ∗ levelTok 2 ∗ ghostVar sn.key q.half false)))
       (fun err => iprop(⌜err = GoInterface.nil⌝ ∗ srvCell sn q.half (.live c) ∗ opsl ↦*{dq} ops ∗
-        levelTok 2 ∗ ∃ (rsl : GoSlice) (rs : List ResA), rs_ptr ↦ rsl ∗
+        levelTok 2 ∗ ghostVar sn.key q.half false ∗ ∃ (rsl : GoSlice) (rs : List ResA), rs_ptr ↦ rsl ∗
           resultsOwn (DFrac.own 1) rsl rs ∗
           (⌜txnGood cOK ops rs⌝ → knownEv tok ⟨false, ops, false⟩ rs))))
     $$ [$Hbolt $H1 $Hau s ops rs] as %err ⟨H1, Hr⟩
-  · iintro %tx %D %ν #Htxdb Htx ⟨HP, Hops, H2⟩ #Hsyn
+  · iintro %tx %D %ν #Htxdb Htx ⟨HP, Hops, H2, Hkey⟩ #Hsyn
     unfold readPost
     icases HP with ⟨Hcell, %es0, %τ, #Hlb, #Hτ, %hD⟩
     try wp_auto
@@ -109,8 +111,12 @@ theorem server.view.wp_proof
       · iframe; ipureintro; exact Ho_lookup
       try wp_auto
       have hoo := hok o (List.mem_of_getElem? Ho_lookup)
-      wp_apply wp_runOp s tx c.γ (1 : Qp).half (bbolt.TxView.ro D) false o hoo hoo.2.2.2.2.2 rfl
-        (fun h => by cases h) (fun _ => rfl) hv $$ [$Hsnap $Htx $H2] as %r ⟨H2, %T', %rA, Htx, Hr, %hT'⟩
+      wp_apply wp_runOp s tx c.γ (1 : Qp).half (bbolt.TxView.ro D) false o sn q.half hoo hoo.2.2.2.2.2 rfl
+        (fun h => by cases h) (fun _ => rfl) hv $$ [$Hsnap $Htx $H2 Hkey]
+        as %r ⟨H2, Hrd, %T', %rA, Htx, Hr, %hT'⟩
+      · unfold srvRd; iexists Rk, dirk, jk, γs; iframe Hsa Hkey
+      iunfold srvRd at Hrd
+      icases Hrd with ⟨%R', %d', %j', %γ', -, Hkey⟩
       obtain ⟨-, -, -, hTT, -, hrA⟩ := hT'
       rw [hTT rfl]
       try wp_auto
@@ -156,15 +162,16 @@ theorem server.view.wp_proof
       unfold runTxnA
       rw [← hD.1]
       exact ResRel_good false D ops rsA Hrel hgood.2.2
-  icases Hr with (⟨%Herr, Hcell, Hops, H2, %rsl, %rs, Hrs, Hres, Hgood⟩ | ⟨%Herr, -, Hau⟩)
+  icases Hr with (⟨%Herr, Hcell, Hops, H2, Hkey, %rsl, %rs, Hrs, Hres, Hgood⟩ | ⟨%Herr, -, Hau⟩)
   · subst Herr
     try simp only [codeOK, codeErr]
     try wp_auto
     iapply HΦ
-    isplitl [Hdb Hcell]
+    isplitl [Hdb Hcell Hkey]
     · try unfold srvShare
       iexists db
-      iframe Hdb Hbolt Hgen Hcell
+      iframe Hdb Hbolt Hgen Hcell Hkey
+      iexists Rk, dirk, jk, γs; iexact Hsa
     ihave H1 : levelTok 1 $$ [H1]
     · rw [← hγ.2]; iexact H1
     isplitl [H1 H2 H3]
@@ -179,7 +186,7 @@ theorem server.view.wp_proof
     unfold ncfupd
     iintro Hnc
     ihave Hself := readAUOf_self c.γ _ $$ Hau
-    imod Hself $$ Hnc with ⟨Hnc, %Dν, Hcell, Hops, H2⟩
+    imod Hself $$ Hnc with ⟨Hnc, %Dν, Hcell, Hops, H2, Hkey⟩
     unfold readPost
     icases Hcell with ⟨Hcell, -⟩
     imodintro
@@ -190,10 +197,11 @@ theorem server.view.wp_proof
       | ok ei => exact ⟨ei, rfl⟩
     try wp_auto
     iapply HΦ
-    isplitl [Hdb Hcell]
+    isplitl [Hdb Hcell Hkey]
     · try unfold srvShare
       iexists db
-      iframe Hdb Hbolt Hgen Hcell
+      iframe Hdb Hbolt Hgen Hcell Hkey
+      iexists Rk, dirk, jk, γs; iexact Hsa
     isplitl [H1 H2 H3]
     · ihave H1 : levelTok 1 $$ [H1]
       · rw [← hγ.2]; iexact H1
