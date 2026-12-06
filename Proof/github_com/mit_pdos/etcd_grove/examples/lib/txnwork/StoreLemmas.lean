@@ -76,6 +76,39 @@ theorem goStringLe_iff_not_lt (a b : GoString) : go.GoStringLe a b ↔ ¬ go.GoS
     · exact Or.inr h'
     · exact Or.inl (go.goStringLt_eq_of_not_lt h' h)
 
+theorem mergeL_nil_left (t o : w64) (ys : List KV) : mergeL t o [] ys = ys := by
+  unfold mergeL; rfl
+
+theorem mergeL_nil_right (t o : w64) (xs : List KV) : mergeL t o xs [] = xs := by
+  cases xs <;> (unfold mergeL; rfl)
+
+theorem mergeL_cons (t o : w64) (x y : KV) (xs ys : List KV) :
+    mergeL t o (x :: xs) (y :: ys) =
+      (if (if o = W64 2 then (tgtCmpL y x t).swap else tgtCmpL y x t) = .lt then
+        y :: mergeL t o (x :: xs) ys else x :: mergeL t o xs (y :: ys)) := by
+  rw [mergeL]
+
+/-- `mergeL` from the places `i`, `j` on: an element, then the rest. -/
+theorem mergeL_drop (t o : w64) (a b : List KV) (i j : Nat) (x y : KV)
+    (hx : a[i]? = some x) (hy : b[j]? = some y) :
+    mergeL t o (a.drop i) (b.drop j) =
+      (if (if o = W64 2 then (tgtCmpL y x t).swap else tgtCmpL y x t) = .lt then
+        y :: mergeL t o (a.drop i) (b.drop (j + 1)) else x :: mergeL t o (a.drop (i + 1)) (b.drop j)) := by
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.1 hx
+  obtain ⟨hj, rfl⟩ := List.getElem?_eq_some_iff.1 hy
+  rw [List.drop_eq_getElem_cons hi, List.drop_eq_getElem_cons hj, mergeL_cons]
+
+theorem ordW_swap (o : Ordering) : ordW o.swap = W64 0 - ordW o := by
+  cases o <;> decide
+
+theorem sortKVsL_short (kvs : List KV) (t o : w64) (h : kvs.length ≤ 1) : sortKVsL kvs t o = kvs := by
+  rw [sortKVsL, dif_pos h]
+
+theorem sortKVsL_long (kvs : List KV) (t o : w64) (h : ¬ kvs.length ≤ 1) :
+    sortKVsL kvs t o = mergeL t o (sortKVsL (kvs.take (kvs.length / 2)) t o)
+      (sortKVsL (kvs.drop (kvs.length / 2)) t o) := by
+  rw [sortKVsL, dif_neg h]
+
 end pure
 
 section heap
