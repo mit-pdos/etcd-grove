@@ -40,11 +40,16 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.samePa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameResult
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameResults
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameState
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.send
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upTo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.writes
 public import Net.Proof.net.Conn__Read
+public import Net.Proof.net.Conn__Write
+public import Net.Proof.net.Conn__SetWriteDeadline
+public import Net.Proof.net.Conn__SetReadDeadline
+public import Perennial.Proof.time.Link
 
 @[expose] public section
 
@@ -215,6 +220,10 @@ theorem wp_modelFrom :
 theorem wp_readFull :
     EtcdGrove.bbolt_etcdapi.readFull.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.readFull.wp_proof net.Conn.Read.wp_proof
+
+theorem wp_send :
+    EtcdGrove.bbolt_etcdapi.send.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.send.wp_proof enc.wp_u64 _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetWriteDeadline.wp_proof _root_.Perennial.net.Conn.Write.wp_proof
 
 theorem wp_stateOf :
     EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
