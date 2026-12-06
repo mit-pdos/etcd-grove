@@ -258,13 +258,18 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext] [GoLocalCo
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **The client's content of a watch request, auth off** (`v3rpc.watchUp` at an auth-off server: the
-request restricted, `watchReqOk`; a create's `authPubLbM .off` is `True`). -/
-def watchUpV (_i : Nat) (m : v3rpc.WatchReqM) : IProp GF := iprop(⌜v3rpc.watchReqOk m⌝)
+/-- **The client's content of a watch request, auth off** (`v3rpc.watchUp` at a member of a deployment with
+auth off: the request restricted, `watchReqOk`, and a create's ghost bound on the auth store's published revision
+`0`, which the member's `authPubLbM` at any mode holds, `authPubLbM_zero`). (No-mode N3 m5a, 2026-12-06: the
+members run their auth store, `.on γa`, kept disabled; until then the member was at `.off`, whose `authPubLbM` is
+`True`, and the bound was free.) -/
+def watchUpV (_i : Nat) (m : v3rpc.WatchReqM) : IProp GF :=
+  iprop(⌜v3rpc.watchReqOk m ∧ (match m with | .create c => c.bound = 0 | _ => True)⌝)
 
 /-- **A member's watch server `R` and watch facts `W`, bound to the view's KV `γk`** (persistent,
-heap-free; no raft or member ghost state): `R` is the member `mid`'s, in auth mode `off` (its tag's
-mode, `auth.modeTag`, which `watchAuthedT` reads); a log `W` certifies (`W.histLb`) is a prefix of a
+heap-free; no raft or member ghost state): `R` is the member `mid`'s, in an auth mode `.on γa` (its tag's
+mode, `auth.modeTag`, which `watchAuthedT` reads; no-mode N3 m5a, 2026-12-06: every member runs its auth store,
+kept disabled in a deployment with auth off; until then the mode `off`); a log `W` certifies (`W.histLb`) is a prefix of a
 state of `γk`'s KV that any read update at `γk` fires at (`client.srvKVFacts_fire`'s statement, at
 `γk`); a compaction revision `W` permits (`W.crevOk`) is `-1` or `γk`'s permit (`srvKVFacts_cmp`'s); and
 `W.histLb` is persistent (`v3rpc.srvWOk`'s law `□ ∀ L, W.histLb L -∗ □ W.histLb L`). The last is what makes the
@@ -275,7 +280,7 @@ meets the fire law vacuously and its server sends invented events (axiom review 
 trigger (2): "the entry must bind the handler to `Γ`'s members"); a member at KV names `kvSame` to
 `γk` has it from `srvKVFacts`. -/
 def watchSrvAtV (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF) : IProp GF :=
-  iprop(⌜R.mid = mid ∧ R.E.authMode = .off⌝ ∗ auth.modeTag R.tag .off ∗
+  iprop(⌜R.mid = mid⌝ ∗ (∃ γa : auth.AuthNames, ⌜R.E.authMode = .on γa⌝ ∗ auth.modeTag R.tag (.on γa)) ∗
     (□ ∀ (L : mvcc.Log) (Q : KVState → IProp GF), □ W.histLb L -∗
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) -∗
@@ -289,8 +294,10 @@ instance watchSrvAtV_persistent (γk : KVNames) (mid : w64) (R : v3rpc.WSrv GF) 
 
 /-- **The server's content of the `j`-th response `m` of a watch stream `γs` at the view** (not persistent:
 `watchDnT` holds the response's exclusive tokens, `idTok`/`ansTok`): the in-process `v3rpc.watchDn` (over `watchDnT`, at the stream's token `auth.mdTokenOf md`) of some
-member `mid`'s watch server and facts bound to `γk` (`watchSrvAtV`). The TLS fact is `True`:
-`watchAuthedT` reads it only in an auth-on mode, and `watchSrvAtV` fixes the mode `off`. -/
+member `mid`'s watch server and facts bound to `γk` (`watchSrvAtV`). The TLS fact is `True`, so that a
+check's principal bound (`infoBoundT`, which `watchAuthedT` reads in an auth-on mode) holds of any caller: a client
+of a deployment with auth off learns nothing from it. (Until no-mode N3 m5a, 2026-12-06, `watchSrvAtV` fixed the
+mode `off`, where `watchAuthedT` does not read it.) -/
 def etcdWatchDnV (γk : KVNames) (mid : w64) (md : GrpcMd) (γs : StreamNames) (j : Nat)
     (m : v3rpc.WatchRespM) : IProp GF :=
   iprop(∃ (R : v3rpc.WSrv GF) (W : v3rpc.SrvW GF), watchSrvAtV γk mid R W ∗
