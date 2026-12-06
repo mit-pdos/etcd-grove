@@ -32,6 +32,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CloLemmas
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxLemmas
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.RangeRefine
 
 @[expose] public section
 
@@ -50,31 +51,6 @@ open Classical
 section pure
 variable [GooseExts]
 
-/-! ## Sorting keeps the key-values -/
-
-theorem mergeL_perm' (t o : w64) : ∀ (xs ys : List KV), (mergeL t o xs ys).Perm (xs ++ ys)
-  | [], ys => by rw [mergeL_nil_left]; rfl
-  | x :: xs, [] => by rw [mergeL_nil_right, List.append_nil]
-  | x :: xs, y :: ys => by
-    rw [mergeL_cons]
-    by_cases hc : (if o = W64 2 then (tgtCmpL y x t).swap else tgtCmpL y x t) = .lt
-    · rw [if_pos hc]
-      exact ((mergeL_perm' t o (x :: xs) ys).cons y).trans (List.perm_middle (l₁ := x :: xs)).symm
-    · rw [if_neg hc]
-      exact (mergeL_perm' t o xs (y :: ys)).cons x
-termination_by xs ys => xs.length + ys.length
-
-theorem sortKVsL_perm' (t o : w64) (kvs : List KV) : (sortKVsL kvs t o).Perm kvs := by
-  by_cases h : kvs.length ≤ 1
-  · rw [sortKVsL_short kvs t o h]
-  · rw [sortKVsL_long kvs t o h]
-    have h1 := sortKVsL_perm' t o (kvs.take (kvs.length / 2))
-    have h2 := sortKVsL_perm' t o (kvs.drop (kvs.length / 2))
-    refine (mergeL_perm' t o _ _).trans ((h1.append h2).trans ?_)
-    rw [List.take_append_drop]
-termination_by kvs.length
-decreasing_by all_goals (simp only [List.length_take, List.length_drop]; omega)
-
 /-! ## A range's key-values -/
 
 /-- The most bytes of a value the far side's store holds. -/
@@ -90,7 +66,7 @@ def KVOf (es : List entry) (kv : KV) : Prop :=
 theorem sortIf_perm (c : Prop) [Decidable c] (l : List KV) (t o : w64) :
     (if c then sortKVsL l t o else l).Perm l := by
   split
-  · exact sortKVsL_perm' _ _ _
+  · exact sortKVsL_perm _ _ _
   · exact List.Perm.refl _
 
 theorem rangeAllL_of (es : List entry) (key e : GoString) (o : ROpt) :
