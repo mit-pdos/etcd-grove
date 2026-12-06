@@ -703,7 +703,7 @@ theorem kvLeasesOn_nil (γk : KVNames) : kvLeases γk [] = [] := rfl
 /-- **At the lease mode `none` the table is empty** (Draft rev 4 §4, r4's named lemma): a log of the mode-`on`
 log at `none` grants no lease. -/
 theorem kvLeasesOn_none (γk : KVNames) (L : List EntryModel)
-    {cmp : Bool} (h : plainLogOn .none L) : kvLeases γk L = [] := by
+    (h : plainLogOn .none L) : kvLeases γk L = [] := by
   unfold kvLeases kvFold; rw [kvRaftOfOn_table_none _ _ _ L h]
 
 /-- A log of no normal entries (the bootstrap log's configuration changes) has the empty table. -/

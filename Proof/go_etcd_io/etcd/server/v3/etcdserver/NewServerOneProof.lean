@@ -1,7 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
 **The one `NewServer` triple's proof** (the one-spec plan's M2, step 2, `notes/etcd-one-spec-plan.md` §1.4):
-`NewServer.wp_proof … κ ds on cmp hU : NewServer.specCase κ ds on cmp`, by cases on the custody and the data
+`NewServer.wp_proof … κ ds on hU : NewServer.specCase κ ds on`, by cases on the custody and the data
 directory's state (Go's `haveWAL` branches):
 - `(solo, fresh ctxs)`: the first start's core `NewServer.specGAtA` (the hypothesis `hF`, `NewServer.wp_proofGAtA`'s),
   behind the bundles' elim laws;
@@ -48,7 +48,8 @@ theorem srvMemberDir_solo_stopped (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd 
 theorem bootContract_stopped (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (w : DirImage) :
     MemberDir.bootContract (GF := GF) R cfg U γ id N dir (.stopped w) ⊢
-      (letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapRestartContract cfg U γ id N dir) := by
+      (letI : MemStorReg GF := ⟨γ.reg⟩
+       iprop(bootstrapRestartContract cfg U γ id N dir ∗ ⌜cfg.AutoCompactionRetention' = W64 0⌝)) := by
   unfold MemberDir.bootContract; exact .rfl
 
 theorem envOk_elim :
@@ -61,7 +62,7 @@ theorem envOk_elim :
 theorem kvMember_elim (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) :
     MemberDir.kvMember on ρ E₀ ⊢
       ⌜ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain on false false ∧ ρ.rd.kv.log0 = [[], []] ∧
-        E₀.cmp = ρ.rd.kv.cmp ∧ E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
+        E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
       kvInvM on ρ.rd.raft ρ.rd.kv ∗ srvApi.newServerStoreFreshA E₀.γs ∗
       ghostMapAuth ρ.rd.kv.cok 1 (∅ : GMap w64 mvcc.Log) ∗ ghostMapAuth E₀.γrev 1 (∅ : GMap w64 Unit) ∗
       srvReadNamesFreshNK ρ.rd := by
@@ -121,10 +122,10 @@ theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
   exact .rfl
 
 /-- **`(solo, stopped w)`**: the graceful restart's core `NewServer.specRAt`, behind the bundles' elim laws. -/
-theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)) (w : DirImage) (on cmp : Bool) :
-    NewServer.specCase (GF := GF) (hG := hG) .solo (.stopped w) on cmp := by
+theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)) (w : DirImage) (on : Bool) :
+    NewServer.specCase (GF := GF) (hG := hG) .solo (.stopped w) on := by
   intro cfg U γ id ρ E₀ N γn dir m γl γa R hmode
-  obtain ⟨rfl, rfl⟩ : on = false ∧ cmp = false := hmode
+  obtain rfl : on = false := hmode
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, -, Hnet, HR⟩ HΦ
   icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
@@ -132,27 +133,27 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, -, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, Hfnc, Hdwd, -, Hfgp⟩ := hc1
-  obtain ⟨Hcb, Hcrc, -, -, -, Hlbc⟩ := hc2
+  obtain ⟨Hcb, -, Hlbc⟩ := hc2
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
-  ihave #HbootR := (bootContract_stopped R cfg U γ id N dir w).trans
-    (bootstrapAtR_of_restart cfg U γ id N dir w.σ w.i w.A w.D w.M) $$ Hboot
+  icases bootContract_stopped R cfg U γ id N dir w $$ Hboot with ⟨#Hboot, %Hret0⟩
+  ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir w.σ w.i w.A w.D w.M $$ Hboot
   icases srvMemberDir_solo_stopped γ ρ id cfg.DataDir' w $$ Hdir with ⟨%hd, Himg⟩
   obtain ⟨HrN, Hnsm⟩ := hd
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
   icases kvMember_elim false ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd⟩
-  obtain ⟨Hc0, Hch0, Hlog0, HEcmp, HNx0⟩ := hkv
+  obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
   have h' := hR cfg U γ id ρ w.ρo E₀ N (fun _ => srvFloorFact E₀) γn dir m w.S w.σ w.i w.A w.D w.mb w.M γl
     HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto
-    -- (the `cmp` removal's Stage A1) the auto-compactor off: a compactor needs compaction mode (`srvModeOk`;
-    -- `cfgOk`'s coupling since Stage B)
-    (Classical.byContradiction fun hr => Bool.false_ne_true (Hcrc hr))
-    HEcmp HNx0 Hbnd Hrb HrbN Hblen
+    -- (the `cmp` removal's Stage A1) the auto-compactor off: a stop's image restarts with retention 0
+    -- (`bootContract`'s stopped case, Stage B′)
+    Hret0
+    HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hlbc Hbco Hfnc Hdwd Hbwb
   iapply h' $$ [-HΦ HR]
   · isplitl [Hlslot]
@@ -208,9 +209,9 @@ theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γ
   unfold srvMemberDir; exact .rfl
 
 /-- **The cases outside `dsProved`**: the gated law, but at `(gen, stopped)`, where the directory is `False`. -/
-theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on cmp : Bool)
-    (hn : ¬ dsProved κ ds) (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds on cmp) :
-    NewServer.specCase (GF := GF) (hG := hG) κ ds on cmp := by
+theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on : Bool)
+    (hn : ¬ dsProved κ ds) (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds on) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds on := by
   cases κ with
   | solo =>
     cases ds with
@@ -331,9 +332,9 @@ theorem namesFresh_ite (on : Bool) (γa : auth.AuthNames) :
   · simp only [↓reduceIte]; exact (MemberDir.namesFresh_true_iff_srv γa).1
 
 /-- **`(solo, fresh ctxs)`**: the first start's core `NewServer.specGAtA`, behind the bundles' elim laws. -/
-theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp)
-    (ctxs : List (List w8)) (on cmp : Bool) :
-    NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) on cmp := by
+theorem NewServer.wp_proof_fresh (hF : ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on)
+    (ctxs : List (List w8)) (on : Bool) :
+    NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) on := by
   intro cfg U γ id ρ E₀ N γn dir m γl γa R _
   letI : MemStorReg GF := ⟨γ.reg⟩
   iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
@@ -342,7 +343,7 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF
   iunfold MemberDir.cfgOk at Hcfg
   icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
   obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
-  obtain ⟨Hcb, -, -, Hkcmp, Hatok, Hlbc⟩ := hc2
+  obtain ⟨Hcb, Hatok, Hlbc⟩ := hc2
   obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
   obtain ⟨HrbN, Hbwb⟩ := hc4
   ihave #Hboot := bootContract_fresh R cfg U γ id N dir ctxs $$ Hboot
@@ -353,14 +354,14 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF
   icases srvReqIds_elim ρ E₀ id $$ Hids with
     ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
   icases kvMember_elim on ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd⟩
-  obtain ⟨Hc0, Hch0, Hlog0, HEcmp, HNx0⟩ := hkv
+  obtain ⟨Hc0, Hch0, Hlog0, HNx0⟩ := hkv
   ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
   ihave Hγa := namesFresh_ite on γa $$ Hauth
   icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
   obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
   have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
-  have h' := hF on cmp cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R
-    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb (HEcmp.trans Hkcmp) HNx0 Hbnd Hrb HrbN Hblen
+  have h' := hF on cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R
+    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hcbl Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hblen
     Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
   iapply h' $$ [-HΦ]
   · isplitl [Hγa]
@@ -413,20 +414,20 @@ theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF
 
 /-- **The one triple** (§1.4): the cores' cases (`(solo, fresh)`: `hF`, `NewServer.wp_proofGAtA`'s spec;
 `(solo, stopped)`: `hR`, `NewServer.wp_proofRG`'s), `False` at `(gen, stopped)`, the gated law `hU` elsewhere. -/
-theorem NewServer.wp_proof (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp)
+theorem NewServer.wp_proof (hF : ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on)
     (hR : NewServer.specRAt (GF := GF) (hG := hG))
-    (κ : SrvCustody GF) (ds : DirState) (on cmp : Bool)
-    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds on cmp) :
-    NewServer.specCase (GF := GF) (hG := hG) κ ds on cmp := by
+    (κ : SrvCustody GF) (ds : DirState) (on : Bool)
+    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds on) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds on := by
   by_cases hd : dsProved κ ds
   · cases κ with
     | gen X L γph γt kr KbL KbcL => cases ds <;> exact (hd : False).elim
     | solo =>
       cases ds with
-      | fresh ctxs => exact NewServer.wp_proof_fresh hF ctxs on cmp
-      | stopped w => exact NewServer.wp_proof_stopped hR w on cmp
+      | fresh ctxs => exact NewServer.wp_proof_fresh hF ctxs on
+      | stopped w => exact NewServer.wp_proof_stopped hR w on
       | crashed w => exact (hd : False).elim
-  · exact NewServer.wp_proof_gated κ ds on cmp hd hU
+  · exact NewServer.wp_proof_gated κ ds on hd hU
 
 end proof
 
