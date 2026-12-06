@@ -252,14 +252,14 @@ theorem EtcdServer.Put.wp_proof
         · ipureintro; exact ⟨rfl, Hne⟩
         isplitr
         · iexact HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨#HpE, Hdep⟩)
         · ileft
           iexists hm
           have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           iframe Herr
           iunfold hdrBoundM; ipureintro; trivial
-        · iright; iexact Hdep
+        · iright; iframe HpE Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok2' : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
@@ -342,7 +342,7 @@ theorem EtcdServer.Put.wp_proof
         · ipureintro; exact ⟨rfl, Hne⟩
         isplitr
         · iexact HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
         · ileft
           iexists hm
           have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
@@ -350,7 +350,7 @@ theorem EtcdServer.Put.wp_proof
           ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           iframe Herr
           iexact Hhb
-        · iright; iexact Hdep
+        · iright; iframe HpE Hdep
       · exact absurd rfl Hne
 
 end proof

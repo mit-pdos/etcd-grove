@@ -637,7 +637,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     iunfold putErrOk
     iframe Hrd
     iunfold putErr
-    icases Hfail with (⟨%hm, Herr, -⟩ | Hdep)
+    icases Hfail with (⟨%hm, Herr, -⟩ | ⟨-, Hdep⟩)
     · ileft; iexists hm; iexact Herr
     · iright; iexact Hdep
 

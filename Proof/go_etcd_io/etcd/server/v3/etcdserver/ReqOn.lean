@@ -385,19 +385,21 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
 
 /-- **A request applied with the error `err`, in the auth mode `on`** (auth-mediation M4):
 `appliedErr`'s, at a committed prefix `L` before the entry, with the result as `resultIsM` gives it
-(with auth on, an admin request refused at apply: why, at the auth state `L` reaches). -/
+(with auth on, an admin request refused at apply: why, at the auth state `L` reaches); and (kvscw
+P3, #84, 2026-12-05) the proposal's result `Q` at `L` (`□ Q L`: the update fired whatever the apply's
+error, as on success; a refused put's or txn's caller reads its refusal at the state of `L`). -/
 def appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
-    (err : GoInterface) : IProp GF :=
+    (err : GoInterface) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ (ar : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel),
-    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L)
+    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L ∗ □ Q L)
 
 /-- `appliedErrM` forgets to `appliedErr` at every mode. -/
 theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
-    (F : mvcc.Log) (err : GoInterface) :
-    appliedErrM (GF := GF) on E ρ rq' F err ⊢ appliedErr E rq' F err := by
+    (F : mvcc.Log) (err : GoInterface) {Q : List EntryModel → IProp GF} :
+    appliedErrM (GF := GF) on E ρ rq' F err Q ⊢ appliedErr E rq' F err := by
   iunfold appliedErrM
   iunfold appliedErr
-  iintro ⟨%ar, %v, %L, #Hv, %He, -, Hr⟩
+  iintro ⟨%ar, %v, %L, #Hv, %He, -, Hr, -⟩
   iexists ar, v
   iframe Hv
   isplitr
@@ -415,18 +417,18 @@ theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : a
 `ar` read with the error `err`, the committed prefix `L`, and the step's outcome `out` with its
 result, receipts and admin tie. -/
 theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
-    (F : mvcc.Log) (err : GoInterface) (ar : Loc)
+    (F : mvcc.Log) (err : GoInterface) (Q : List EntryModel → IProp GF) (ar : Loc)
     (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel)
     (y y' : apply.ApplyKV) (out : apply.ApplyOut) (hv : v.Err' = err) (hnn : ar ≠ null)
     (hs : apply.applyStep rq' true y y' out ∧ apply.applyFloorOk rq' true F y.log out ∧
       out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
-      appliedErrM (GF := GF) on E ρ rq' F err := by
-  iintro #HL #Hv Hres Hc Hm Ht
+      □ Q L -∗ appliedErrM (GF := GF) on E ρ rq' F err Q := by
+  iintro #HL #Hv Hres Hc Hm Ht #HQ
   iunfold appliedErrM
   iexists ar, v, L
-  iframe Hv HL
+  iframe Hv HL HQ
   isplitr
   · ipureintro; exact hv
   iunfold resultIsM
@@ -562,7 +564,8 @@ instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
 
 /-- **A writing transaction's error, in the auth mode `on`**: the wire transaction `tw` either
 applied with an error (`appliedErr`, at the header the server stamped, bound to the context with
-auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`). It replaces `txnErrOkOn`. It
+auth on: `hdrBoundM on`) or was deposited (`srvMaybeDeposited`; kvscw P2: with which error,
+`propErrIs`). It replaces `txnErrOkOn`. It
 implies `txnErrOk` at every mode (`txnErrOkM_elim`). -/
 def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (F : mvcc.Log) (t : TxnModel) (err : GoInterface) : IProp GF :=
@@ -570,13 +573,13 @@ def txnErrOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : O
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
       ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err ∗
         hdrBoundM on s E tok hm) ∨
-    srvMaybeDeposited ρ (irrTxn tw)))
+    (propErrIs err ∗ srvMaybeDeposited ρ (irrTxn tw))))
 
 theorem txnErrOkM_elim (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (F : mvcc.Log) (t : TxnModel) (err : GoInterface) :
     txnErrOkM (GF := GF) on s E ρ tok F t err ⊢ txnErrOk E ρ F t err := by
   unfold txnErrOkM txnErrOk
-  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -⟩ | Hd)⟩
+  iintro ⟨%tw, %Ht, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨-, Hd⟩)⟩
   · iexists tw; isplitr
     · ipureintro; exact Ht
     ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw

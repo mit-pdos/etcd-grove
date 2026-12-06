@@ -41,7 +41,12 @@ local macro "ppce_exit" : tactic => `(tactic| (
   isplitl [HRd]
   · iexists v.tr; iexists Rd; iframe HRd; iframe #
   isplitr; · ipureintro; simp
-  first | iexact HaTOLF | iexact HaTOCL | iexact HaTO | iexact HaCan))
+  isplitr
+  · first | iexact HaTOLF | iexact HaTOCL | iexact HaTO | iexact HaCan
+  first
+    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOLF
+    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOCL
+    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTO))
 
 set_option hygiene false in
 /-- After the leader-failure test: the leader's connectivity. -/
@@ -162,7 +167,9 @@ theorem EtcdServer.parseProposeCtxErr.wp_proof
   · rw [decide_eq_true rfl]
     (try wp_auto)
     iapply HΦ; iframe Hrd; isplitr; · ipureintro; simp
-    iexact HaCan
+    isplitr
+    · iexact HaCan
+    iapply propErrIs_var _ (by simp [propErrVars]) $$ HeCan
 
 end proof
 

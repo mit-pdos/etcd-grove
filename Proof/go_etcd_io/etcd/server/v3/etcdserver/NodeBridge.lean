@@ -222,6 +222,28 @@ theorem applyErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInt
   · iapply applyErrIs_of_nodeErr cd err $$ Hpkg Hn
   · iapply applyErrIs_of_stepErr err $$ Hpkg Hs
 
+/-- **The error of a proposal, identified** (`nodePropErrIs`; kvscw P2, #84): `nil`, raft's
+`ErrStopped`, a done context's error (`context.isCtxErr`) or raft's `ErrProposalDropped`. -/
+theorem nodePropErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+    ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver -∗
+      propErr cd err -∗ nodePropErrIs err := by
+  iintro #Hpkg #Herr
+  iunfold propErr at Herr
+  iunfold nodePropErrIs
+  icases Herr with (#Hn | #Hs)
+  · ihave #Hr := nodeReadErrIs_of_nodeErr cd err $$ Hpkg Hn
+    iunfold nodeReadErrIs at Hr
+    icases Hr with (%Hnil | #Hst | #Hc)
+    · ileft; ipureintro; exact Hnil
+    · iright; ileft; iexact Hst
+    · iright; iright; iright; iexact Hc
+  · iunfold stepErr at Hs
+    icases Hs with (%Hnil | #Hpd)
+    · ileft; ipureintro; exact Hnil
+    · iunfold errProposalDropped at Hpd
+      icases Hpd with ⟨#He, -⟩
+      iright; iright; ileft; iexact He
+
 /-! ## The entries -/
 
 /-- The server's `entriesAt` as raft's list of read-only entries (the converse of
@@ -357,7 +379,9 @@ theorem raftPropose_of_isNode (E : RNEnv GF) (γ : RNNames GF)
     iexists γQ, γt
     iframe Hel HQ HQinv
   · ihave #Herr' := propErrS_propErr _ _ _ cd err $$ Herr
-    iapply applyErrIs_of_propErr cd err $$ Hpkg Herr'
+    isplitl
+    · iapply applyErrIs_of_propErr cd err $$ Hpkg Herr'
+    · iapply nodePropErrIs_of_propErr cd err $$ Hpkg Herr'
 
 /-- **The node meets `raftApplyCC`** (D43 M3; 2026-10-27: over the node API; 2026-10-30, the
 repair: `node.ApplyConfChange.spec`, the decision the cluster's rule's by `confPolicy_decide`

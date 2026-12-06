@@ -40,7 +40,8 @@ the update's step committed the put, not `leaseMissing`'s identity); with auth o
 the grant at the committed log `L` before the entry (`grantedAt`), the auth state after it
 published (`pubAfterM`). Failure: no response and an error the gRPC layer can take
 (`applyErrIs`): the apply's (`appliedErr`, at a header bound to the context with auth on), or the
-proposal's (made or not; if made, deposited: it may still be applied). Its clients take it at
+proposal's (made or not; if made, deposited: it may still be applied), and which error
+(`propErrIs`: kvscw P2, #84, 2026-12-05; never the apply's `errors.ErrKeyNotFound`). Its clients take it at
 `E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`). -/
 abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
@@ -71,7 +72,7 @@ abbrev EtcdServer.Put.spec : Prop :=
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
             hdrBoundM E.authOn s E tok hm) ∨
-          srvMaybeDeposited ρ (irrPut op)))) }}
+          (propErrIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
 
 end spec
 

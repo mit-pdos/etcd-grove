@@ -2758,6 +2758,17 @@ instance batchWaitOk_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ms : List E
 
 /-! ## The raft contract -/
 
+/-- **The errors the server's raft node's `Propose` returns** (kvscw P2, #84, 2026-12-05): raft's
+`propErr` (`ApiCtx.lean`): `nil`, raft's `ErrStopped`, the context's `Err()` (`context.isCtxErr`),
+or the proposal's own result, `ErrProposalDropped` (`stepErr`). -/
+def nodePropErrIs (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ (globalAddr go_etcd_io.raft.v3.ErrStopped ↦□ err : IProp GF) ∨
+    (globalAddr go_etcd_io.raft.v3.ErrProposalDropped ↦□ err : IProp GF) ∨ context.isCtxErr err)
+
+instance nodePropErrIs_persistent (err : GoInterface) :
+    Persistent (nodePropErrIs (GF := GF) err) := by
+  unfold nodePropErrIs; infer_instance
+
 /-- **The server's raft node `n`** (persistent; the `Node` field of the server's `raftNode`):
 its `Propose(ctx, data)`, from any goroutine, at any context, with `data`'s slice read-only, is
 the verified `node.Propose`'s statement over the server's ghost names (see the file header), and
@@ -2779,7 +2790,7 @@ def raftPropose (γ : ServerRaftNames) (n : GoInterface) : IProp GF :=
           srvPropArg γ data Q ∗ £ 1 }}
         (App (App (Val #(methods ni.ty go!"Propose" ni.v)) (Val #(GoInterface.ok ctx)))
           (Val #data_sl))
-      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err }}))
+      {{ (err : GoInterface), RET #err; srvPropRes γ data Q ∗ applyErrIs err ∗ nodePropErrIs err }}))
 
 instance raftPropose_persistent (γ : ServerRaftNames) (n : GoInterface) :
     Persistent (raftPropose (GF := GF) γ n) := by
@@ -3258,6 +3269,55 @@ instance readErrIs_persistent (err : GoInterface) : Persistent (readErrIs (GF :=
 
 theorem readErrIs_nil : ⊢ readErrIs (GF := GF) GoInterface.nil := by
   iunfold readErrIs; ileft; ipureintro; rfl
+
+/-- **`etcdserver/errors`' variables the proposal path returns** (kvscw P2): its own
+(`ErrTooManyRequests`, `ErrRequestTooLarge`, `ErrStopped`: `v3_server.go`
+`processInternalRaftRequestOnce`) and `parseProposeCtxErr`'s (`ErrCanceled`, `ErrTimeout`,
+`ErrTimeoutDueToLeaderFail`, `ErrTimeoutDueToConnectionLost`: `server.go`). -/
+def propErrVars : List GoString :=
+  [go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCanceled,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToLeaderFail,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToConnectionLost]
+
+/-- **Which error `processInternalRaftRequestOnce` returns without a result** (kvscw P2, #84,
+2026-12-05; as `readErrIs` for the read path): raft's `Propose`'s (`nodePropErrIs`), the auth
+store's (`authErrVarIs`, `AuthInfoFromCtx`), protobuf's marshal error (`proto.marshalErrIs`, its
+message `proto.marshalErrMsg`), or one of `propErrVars` (the request limit, the size limit, the
+server's stop, `parseProposeCtxErr`'s). Never the apply's `errors.ErrKeyNotFound`: what the gRPC
+layer needs to tell a proposal's failure from the apply's refusal. -/
+def propErrIs (err : GoInterface) : IProp GF :=
+  iprop(nodePropErrIs err ∨ authErrVarIs err ∨
+    (⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg) ∨
+    ∃ X : GoString, ⌜X ∈ propErrVars⌝ ∗ (globalAddr X ↦□ err : IProp GF))
+
+instance propErrIs_persistent (err : GoInterface) : Persistent (propErrIs (GF := GF) err) := by
+  unfold propErrIs; infer_instance
+
+theorem propErrIs_var (X : GoString) (hX : X ∈ propErrVars) (err : GoInterface) :
+    (globalAddr X ↦□ err : IProp GF) ⊢ propErrIs (GF := GF) err := by
+  iintro #H
+  iunfold propErrIs; iright; iright; iright; iexists X; iframe H; ipureintro; exact hX
+
+theorem propErrIs_auth (err : GoInterface) :
+    authApplyErrIs (GF := GF) err ⊢ propErrIs err := by
+  iintro #H
+  iunfold authApplyErrIs at H
+  icases H with ⟨-, #Ha⟩
+  iunfold propErrIs; iright; ileft; iexact Ha
+
+theorem propErrIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
+    v3rpc.errMsgP (GF := GF) err proto.marshalErrMsg ⊢ propErrIs err := by
+  iintro #H
+  iunfold propErrIs; iright; iright; ileft; iframe H; ipureintro; exact h
+
+theorem propErrIs_node (err : GoInterface) :
+    nodePropErrIs (GF := GF) err ⊢ propErrIs err := by
+  iintro #H
+  iunfold propErrIs; ileft; iexact H
 
 /-- **The `*read.Read` `r`** (persistent; `read.NewRead`'s result, `read/Results.lean`, the request
 path's unit 4a): `LinearizableReadNotify(ctx)`, with a reader slot of `r.mux` (`readReader`, given

@@ -387,7 +387,7 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErr E rq' F err) ∨
-          srvMaybeDeposited ρ rq))) }}
+          (propErrIs err ∗ srvMaybeDeposited ρ rq)))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -473,7 +473,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       iexists L
       iframe HL HQ
       ipureintro; exact Hst.2.2.2
-    · iright; iexact Herr
+    · icases Herr with ⟨%Hr, #HaE, -, Hdep⟩
+      iright; iframe HaE Hdep; ipureintro; exact Hr
 
 /-- The mode-off `raftRequest` from the spec. -/
 theorem EtcdServer.raftRequest.spec_off
@@ -514,14 +515,16 @@ theorem EtcdServer.raftRequest.spec_off
     iframe HL HQ
     ipureintro; exact Hst.2.2.2.1
   · iright
-    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | Hdep)⟩
+    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨#HpE, Hdep⟩)⟩
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
       ihave Ha := appliedErr_of_M _ E ρ rq' F _ $$ Ha
       ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
-    · iframe HaE Hdep
-      ipureintro; exact Hr
+    · iframe HaE
+      isplitr
+      · ipureintro; exact Hr
+      iright; iframe HpE Hdep
 
 /-- The mode-off `doSerialize` from the spec (the auth info's binding dropped). -/
 theorem EtcdServer.doSerialize.spec_off
