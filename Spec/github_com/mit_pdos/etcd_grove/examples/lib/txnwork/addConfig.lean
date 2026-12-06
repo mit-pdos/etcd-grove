@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- See the file header. -/
 abbrev addConfig.spec : Prop :=
   ∀ (sl : GoSlice) (cs : List mcfg) (gs : List GCfg) (c : mcfg) (g : GCfg),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ sl ↦* cs ∗ ownSliceCap mcfg sl (DFrac.own 1) ∗ ([∗list] c';g' ∈ cs;gs, cfgOwn c' g') ∗ cfgOwn c g ∗ ⌜CfgSorted gs ∧ gs.length + 1 < 2 ^ 63⌝ }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ sl ↦* cs ∗ ownSliceCap mcfg sl (DFrac.own 1) ∗ ([∗list] c';g' ∈ cs;gs, cfgOwn c' g') ∗ cfgOwn c g ∗ ⌜CfgSorted gs⌝ }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.addConfig)) (Val #sl)) (Val #c))
   {{ (sl' : GoSlice) (cs' : List mcfg), RET #sl'; sl' ↦* cs' ∗ ownSliceCap mcfg sl' (DFrac.own 1) ∗ [∗list] c';g' ∈ cs';addConfigL gs g, cfgOwn c' g' }}
 

@@ -53,7 +53,7 @@ theorem addConfig.wp_proof (wp_cmpConfig : cmpConfig.spec (GF := GF) (hG := hG))
     addConfig.spec (GF := GF) (hG := hG) := by
   intro s cs gs c g
   wp_start as ⟨Hs, Hcap, #Hcs, #Hc, %Hpre⟩
-  obtain ⟨Hsort, Hglen⟩ := Hpre
+  have Hsort := Hpre
   ihave %Hl := ownSlice_len $$ Hs
   ihave %Hlen := BigSepL2.bigSepL2_length $$ Hcs
   wp_auto
