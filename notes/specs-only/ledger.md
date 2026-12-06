@@ -22237,3 +22237,36 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   - No `TopLevelRobustness`/`TopLevelDefs` text moves. Their consumers (`kvremote/Start.lean` `kvOrchPre` intro,
     `MembersStart`'s `kvSys_boot`, `AdequacyClient`, dist `Start.lean`'s cache workload over `kvSys … γc`) are to be ported.
 - **Decision.** Proof-internal restatement of kvremote's own specs to the store approved for #84 (lead's tw15 brief).
+
+## 2026-12-06: lintest's `decApplySpec` and remote's `lin` commit the state step only; the answer is chosen at return (kvscw-tw16, #84; coordinator-E 7457510251, option (A))
+
+- **Spec.** lintest `decApplySpec` (`Proof/.../examples/lib/lintest/Defs.lean`, with `LinFam`) and remote `lin`/`linF`
+  (`Net/Proof/.../examples/lib/remote/Defs.lean`); internally lintest's `runClient.spec`.
+- **Defect.** Both committed the operation's answer at the linearization point (`decApplySpec`: a decoding
+  `d = (input, answer)` with `F.M.step s d = some s'`; `lin`: `∀∀ o, ⌜ansOk st o⌝ ∗ …, COMM Φ o`). etcd's read update
+  does not have the answer when it commits: `kv.Get.spec`'s AU commits at `σ` and the reply is related to `σ` only in
+  the post (`srvRangeOk`; the server's sort is unstable on ties). So a range, and a Txn with a nested range, could not be
+  linearized through txnwork's in-process `Apply` nor kvremote's `lin`. In `txnFam`'s model the next state also depends
+  on the answer (`tSeq` keeps only the configurations where it is valid), so "commit `F.M.next s i`" is false there.
+- **Evidence.** kvscw-tw15 (kvremote `NodeUpd`: put/del commit, ranges cannot); kvscw-tw16 design
+  (`/shared/tmp/zeldovich-coordinator/kvscw/defer.md`).
+- **Change (before → after).**
+  - `LinFam`: new fields `le` (default `Eq`), `le_refl`, `le_trans`, `mono` (all defaulted: every existing family is
+    unchanged); `txnFam` sets `le := ⊆` with `mono := tSeq_mono`.
+  - `decApplySpec`'s update: `<<{ ∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝ }>> {{ (o), RET #o; F.dOk i o d ∗
+    threadTok }}` → `<<{ ∃∃ s', libState s' }>> {{ (o) (d : F.D), RET #o; F.dOk i o d ∗ ⌜∃ u, F.M.step s d = some u ∧
+    F.le s' u⌝ ∗ threadTok }}`. The old text is kept as `decApplySpecC` (`decApplySpecC_A : decApplySpecC ⊢
+    decApplySpec`); `applySpec_const`'s statement is unchanged.
+  - remote `lin`: `<{ ∀∀ o, ⌜R.ansOk (R.mi i) st o⌝ ∗ R.sysState (R.B.step (R.mi i) st).1, COMM Φ o }>` →
+    `<{ R.sysState (R.B.step (R.mi i) st).1, COMM ansFor R i st Φ }>`, with `ansFor R i st Φ := □ ∀ o, ⌜R.ansOk (R.mi
+    i) st o⌝ ={⊤∖Eop}=∗ Φ o`; `linF` likewise. The old text is kept as `linA` (`lin_linA`). `lin_linF`, `lin_linFD`,
+    `linF_read_lin`, `slotUpd`, `RBase.svc`: statements unchanged.
+  - `RBase.ansOk_read` deleted (only kvremote's `Store` set it; `StoreAns.kvAns_read` deleted if dead).
+  - Internal `runClient.spec`: `linInv (liftM F.M)`/`clientTok (α := OpV × F.D)` → `linInv (liftP F)`/`clientTok (α :=
+    OpV × (F.D ⊕ (σ × σ)))` (a record logged at the commit as `.inr (s, s')`, swapped to `.inl d` at return).
+- **Meaning of unchanged texts.** The lintest Spec files (Run, RunLin, RunLin2, RunLin2Chk) and the remote Spec files
+  (Do, counter Client, Check, Run) keep their text, but `decApplySpec` is now a weaker hypothesis (their theorems are
+  stronger), and under `lin` the far side's obligation is weaker while the dialer's is stronger. No
+  `TopLevelRobustness`, `TopLevelDefs`, `models/` or trusted text moves.
+- **Decision.** Approved by coordinator-E (#84 7457510251): (A) as drafted; delete `ansOk_read`; keep the C-forms
+  (`decApplySpecC`, `linA`) with a docstring naming their remaining users (remote's node 0, the C-form libraries).
