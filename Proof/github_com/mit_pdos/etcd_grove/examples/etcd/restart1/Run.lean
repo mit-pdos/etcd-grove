@@ -162,7 +162,7 @@ theorem Run.wp_proof
     icases Hf with ⟨%Hρ, -⟩
     ipureintro; rw [Hρ.1]
   have Hb1 : ρ.rd.raft.raft.boot.length ≤ 1 := by rw [Hρr, hboot]; simp [LogEntry.toEntries, hblen0]
-  have Hsc : E.authOn = false := HE.2
+  have Hsc : ρ.rd.kv.au = false := HE.2
   wp_apply (wp_stop s E E ρ id dd γn Hb1 Hsc) $$ [Hsr Hrds] as Hrr
   · iframe; iframe #
   rw [Hρr]

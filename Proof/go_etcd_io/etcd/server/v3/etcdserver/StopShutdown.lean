@@ -131,11 +131,8 @@ theorem kvRunM_lbR (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List En
     (x : apply.ApplyKV) (st : auth.AuthState) :
     kvRunM (GF := GF) γr ai₀ c₀ A x st ⊢ srvRLogLb γr.raft A ∗ kvRunM γr ai₀ c₀ A x st := by
   refine (persistent_entails_left ?_).trans sep_comm.1
-  cases on
-  · unfold kvRunM kvRun kvApplied kvAppliedL
-    iintro ⟨⟨⟨#H, -⟩, -⟩, -⟩; iexact H
-  · unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
-    iintro ⟨⟨⟨#H, -⟩, -⟩, -⟩; iexact H
+  unfold kvRunM kvRunAtOn kvAppliedOn kvAppliedLOn
+  iintro ⟨⟨⟨#H, -⟩, -⟩, -⟩; iexact H
 
 /-! ## The census (gap 4): every reader of the store retired, the backend's whole open token -/
 
@@ -311,11 +308,11 @@ theorem stop_imageConf (γ : ServerRaftNames) (γk : KVNames) (A : List EntryMod
     · exact absurd h0 hne
     · exact hmem e hin h1 cc hd
   -- the `members` bucket is the rest model's
-  obtain ⟨-, -, ⟨f, -, hf⟩⟩ := himg
+  obtain ⟨f, -, hf⟩ := imageRestAt_rest himg
   have hD : D.lookup go!"members" =
       (restModel (W64 0) γ.raft.boot (γ.raft.boot.map EntryModel.ofM ++ R)).bk.lookup
         go!"members" := by
-    rw [hf go!"members" (by simp [mvcc.restBuckets]), restLeasesWith_lookup_other _ _ _ _
+    rw [hf go!"members" (by simp [mvcc.restBuckets]) (by simp [auth.authBkts]), restLeasesWith_lookup_other _ _ _ _
       (by decide), hpre, List.nil_append, hR, hc0]
   have h := restModel_confState γ.raft.vs γ.raft.boot R hvs.2 hvs.1 Hurl hbcc hcc D hD
   exact h
@@ -592,7 +589,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold srvAuthApplyResB at HAR
   icases HAR with ⟨%stl', %d4, %Pk4, %hd4, #Hsf, Har, -, -⟩
   have hd4' : d4 = d := srvBkTie_inj d4 d (hd4.1.symm.trans hBT)
-  subst hd4'
+  subst d4
   ihave Har : authApplyResB (GF := GF) (.on γa) stl' sa d Pk4 B.E.f B.E.RD $$ [Har]
   · rw [← hBam]; iexact Har
   simp only [authApplyResB]
@@ -609,7 +606,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     iframe Hhalf HoAuth
   icombine Hstla Hsf gives %Hstl
   obtain rfl : stl' = stl := by
-    have h := Hstl.2
+    have h := Hstl
     simp only [auth.authIface, interface.mkOk, GoInterface.ok.injEq] at h
     first | exact h.symm | (simp at h; exact h.symm) | (cases h; rfl) | exact (to_val_inj h).symm
   -- the census (gap 4): the slot's reader tokens with the compactor's, the caller's, the apply
