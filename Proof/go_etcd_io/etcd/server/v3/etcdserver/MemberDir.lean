@@ -14,7 +14,7 @@
   `NewServer.crashAware_dist.law`), and the keep rows after the call (`srvDirRun`, `srvDirErr`);
 - the §2/§3 bundles over today's pieces, in namespace `MemberDir` (decision 5: `srvEnvOk`/`srvCfgOk` are other
   definitions already): `envOk`, `cfgOk` (with `ρ`; the `bootGo` ties stay in `bootContract` until M2), `bootContract`
-  (today's bootstrap contracts by the state), `reqIds`, `kvMember` (the lessor's, auth names and network: their
+  (today's bootstrap contracts by the state), `kvMember` (the lessor's, auth names and network: their
   owners' sealed `lease.lessorFresh`, `auth.namesFresh`, `rafthttp.memberNet`, M1), and
   the post's `srvBuiltS`, `srvServed`, `netUp`, `srvLeaseRun`.
 
@@ -46,6 +46,9 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorFresh
 public import Proof.go_etcd_io.etcd.server.v3.auth.NamesFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.DirFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvReqIds
+public import Proof.go_etcd_io.raft.v3.NodeStartAt
 
 @[expose] public section
 
@@ -128,14 +131,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- The member's snapshot directory's names, fresh (`specGAtA`'s `Hsloc`/`Hsdir` with the binder `γd`; §2.1's
-`snap.dirFresh`, here until M1 puts it in snap's API). -/
-def MemberDir.snapDirFresh (γ : SrvRaft) (id : w64) : IProp GF :=
-  iprop(∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
-
 /-- **The member's data directory `dd` in state `ds`, held per `κ`** (DRAFT, §2.1's cases over today's pieces):
-- `solo, fresh ctxs`: `specGAtA`'s `Hwdf` less its WAL-directory tie (in `MemberDir.cfgOk`), `Hnboot`, `Hsloc`/`Hsdir`
-  and `Hrauth`;
+- `solo, fresh ctxs`: `specGAtA`'s `Hwdf` less its WAL-directory tie (in `MemberDir.cfgOk`), `Hnboot` (raft's sealed
+  `raft.nodeStartAt … (.boot ctxs)`, M1), `Hsloc`/`Hsdir` (snap's sealed `snap.dirFresh`, M1) and `Hrauth`;
 - `solo, stopped w`: `specR`'s image with its premises `restartNames`, `¬ clusterNoSnap`;
 - `solo, crashed w`: `specC`'s image with its premises `restartNames`, `¬ clusterNoSnap`, `M = ∅`, G7;
 - `gen …, fresh ctxs`: `crashAware_dist.law`'s fresh `Pre` (`wal.bootResK` less its tie) with the rows of
@@ -147,9 +145,8 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
   letI : MemStorReg GF := ⟨γ.reg⟩
   match κ, ds with
   | .solo, .fresh ctxs =>
-      iprop(memberAreasFresh dd ∗
-        nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
-        MemberDir.snapDirFresh γ id ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec))
+      iprop(memberAreasFresh dd ∗ raft.nodeStartAt γ.cl srvClusterN γ.vs id (.boot ctxs) ∗
+        snap.dirFresh (γ.snapLoc id) ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec))
   | .solo, .stopped w =>
       iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗
         srvDiskImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
@@ -253,14 +250,8 @@ def bootContract (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         srvBootLogOk γ.vs γ.boot ∧ id = bootGo.id cfg U ∧ bootGo.idRaftOk cfg U ∧
         (∀ f ∈ γ.vs, ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs = some (dir f))⌝)
 
-/-- **The request-id machinery** (§2.3, `idutil.idMember`'s rows inline until M1). `Φs` is dropped: today's premise
-`Φs ρ.ids.pfx = srvFloorFact E₀` constrains a binder nothing else mentions. -/
-def reqIds (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64) : IProp GF :=
-  iprop(⌜ρ.ids.pfx = idPfxOf (W16 (uint.Z id))⌝ ∗
-    idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
-    idPfxInv ρ.ids.gen ρ.ids.pfx ∗ idKeyFactAt ρ.ids.fs ρ.ids.key E₀.γs.slog ∗ idNoZero ρ.ids ∗
-    idShare ρ.ids ∗ idWaitTok ρ.ids ∗
-    srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued)
+/-! The request-id machinery (§2.3) is etcdserver's sealed `srvReqIds ρ E₀ id` (M1, `InvReqIds.lean`, over idutil's
+`idutil.idMember`). -/
 
 /-- This incarnation's fresh store names (§2.4's `srvKVFresh`). -/
 def kvFresh (γr : ReadNames) (E₀ : apply.AEnv GF) : IProp GF :=

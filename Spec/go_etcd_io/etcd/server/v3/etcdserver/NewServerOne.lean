@@ -49,7 +49,7 @@ abbrev NewServer.specOne : Prop :=
      "Htok" ∷ threadTok ∗
      "Hdir" ∷ srvMemberDir κ γ ρ id cfg.DataDir' ds ∗
      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
-     "Hids" ∷ MemberDir.reqIds ρ E₀ id ∗
+     "Hids" ∷ srvReqIds ρ E₀ id ∗
      "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
      "Hlease" ∷ lease.lessorFresh γl ∗
      "Hauth" ∷ auth.namesFresh on γa ∗
