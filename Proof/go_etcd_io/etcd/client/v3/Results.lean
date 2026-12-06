@@ -1581,13 +1581,8 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   subst Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
-  obtain ⟨Hr1, Hph, Hkc⟩ := Hpre
-  simp only at Hr1 Hph Hkc
-  -- the server's mode: compaction (the readers' view's tie)
-  ihave #Hkvi := srvKVInvs_of_read s E γr $$ Hsrd
-  iunfold srvKVInvs at Hkvi
-  icases Hkvi with ⟨-, -, -, -, %Htie, -⟩
-  have hEc : E.cmp = true := by rw [← Htie.1, ← hρ]; exact Hkc
+  obtain ⟨Hr1, Hph⟩ := Hpre
+  simp only at Hr1 Hph
   -- the guard's facts: the admin guard `aa` and the server's auth fields
   ihave #Hau := srvAuthAt_of_views s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
@@ -1625,13 +1620,17 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq⟩, Hrd, -⟩ HΨ'
     ihave #Hsrd' : isServerRead s E ρ.rd $$ []
     · rw [hρ]; iexact Hsrd
+    -- the server's views in its auth mode (`Compact.spec`'s, the `cmp` removal's Stage B): off here
+    ihave %HaOff := isServerReq_authOn s E ρ $$ Hsrv
+    ihave #HsrvM : isServerReqM E.authOn s E ρ $$ []
+    · rw [HaOff, isServerReqM_false]; iexact Hsrv
+    ihave #HsrdM : isServerReadM E.authOn s E ρ.rd $$ []
+    · rw [HaOff, isServerReadM_false]; iexact Hsrd'
     iapply wp_fupd
     iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') Hr1) $$
       [Hlt Hlg Hrd Hsr Hid Hreq]
     · iframe #
       iframe Hlt Hlg Hrd Hid
-      isplitr
-      · ipureintro; exact hEc
       isplitl [Hsr]
       · iExactEq Hsr; rfl
       iapply compactReqIs_of r req (sint.Z req.Revision') ⟨rfl, Hph⟩

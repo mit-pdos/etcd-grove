@@ -266,6 +266,41 @@ theorem wk_read_au (γk : KVNames) (γc : GName) (P : List (GoString × GoString
     iframe Hlb
     ipureintro; exact HW
 
+/-- **The plan's read update** (`etcdstart.srvOnce_of_plan`'s, the member's watch condition; the `cmp`
+removal's Stage B, 2026-12-06, in place of `client.srvOnce_noCmp`): `wk_read_au`'s without the changes'
+witness. -/
+theorem wk_read_au_W (γk : KVNames) (γc : GName) (P : List (GoString × GoString)) :
+    wkInv (GF := GF) γk γc P ⊢ kvReadAu γk (fun σ => iprop(⌜wkW P σ.changes⌝)) := by
+  have Hm := wkN_mask
+  iintro #Hinv
+  unfold kvReadAu kvAu
+  imodintro
+  iauintro
+  unfold atomic_acc
+  iunfold wkInv at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%σ, Hσ, Hc, %HW⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑wkN from
+    Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists σ
+  iframe Hσ
+  isplit
+  · iintro Hσ
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ Hc] with -
+    · inext; iexists σ; iframe; ipureintro; exact HW
+    imodintro
+    iempintro
+  · iintro ⟨Hσ, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hσ Hc] with -
+    · inext; iexists σ; iframe; ipureintro; exact HW
+    imodintro
+    imodintro
+    ipureintro; exact HW
+
 /-! ## The check -/
 
 /-- **The check's premise** (`CheckOk`), from what `collect` returns at `upTo` (`collectOk` at

@@ -667,7 +667,9 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
     (hao : γs.raft.authOn = true)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (auth-lease S3a) the grant prefixes' condition of the names, as `kvInv_alloc_boot`'s
-    (hpo : kvPfxOk γk) :
+    (hpo : kvPfxOk γk)
+    -- (N3 3a-ii) the KV names' requested log raft's (`kvInvOn`'s tie, as `kvInv`'s)
+    (hrl : γk.rlog = γs.raft.log := by first | rfl | assumption) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
       ghostVar γk.st 1 (kvStateOf (kvModel γk (bootEntries γs.raft.boot))) -∗
       monoListAuthOwn γk.hist 1 [srvAuthSt0] ={E}=∗
@@ -706,9 +708,9 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (bootEntries bootLog) ∧
       srvIdxOkW γs.ai0 (bootEntries bootLog) ∧
       uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γs.raft.authOn = true ∧
+      (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ γs.raft.authOn = true ∧
       kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk γk.cmp (bootEntries bootLog) := by
-    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
+    refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hrl, hao, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
       fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide)⟩
     · intro m hm h0
       rw [hty m hm] at h0
@@ -749,8 +751,8 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
       ⌜plainLogOn γk.cmp γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γs.raft.authOn = true ∧ kvLogSmall γk L ∧
-        cmpLogOk γk γk.cmp L⌝ ∗
+        (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ γs.raft.authOn = true ∧
+        kvLogSmall γk L ∧ cmpLogOk γk γk.cmp L⌝ ∗
       kvWorkOn γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1 Hh] with #Hinv
   · inext

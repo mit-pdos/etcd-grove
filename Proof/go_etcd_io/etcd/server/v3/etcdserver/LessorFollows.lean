@@ -305,7 +305,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
     iunfold srvKVInvsOn at H'
     icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, %Hm2, #Ht⟩
     iframe Hk Ht
-    ipureintro; exact ⟨Hm.2, HNx, Hm2.2.1⟩
+    ipureintro; exact ⟨Hm.2, HNx, Hm2.1⟩
 
 /-- The reader's view's KV invariants (`srvReadFieldsAtM`'s). -/
 theorem srvKVInvsM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :

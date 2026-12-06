@@ -43,7 +43,7 @@ theorem cell_grantAuD (γk : KVNames) (γc : CellNames) (P : Option GoString) (t
   iintro #Hinv
   imodintro
   iintro %id
-  ihave #Hau := cell_writeAu γk γc (.leaseGrant id ttl) (opGrantD γk P (.leaseGrant id ttl) L₀)
+  ihave #Hau := cell_writeAu (hop := etcd_auth.opOnce_grant _ _) γk γc (.leaseGrant id ttl) (opGrantD γk P (.leaseGrant id ttl) L₀)
     (gsHas γc id) $$ [Hinv]
   · isplitl []
     · iexact Hinv

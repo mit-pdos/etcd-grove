@@ -563,8 +563,6 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 have := uint_nat_eq ai'; omega
               have hpos : 0 < uint.Z ai' := Int.lt_of_lt_of_le Hsnp hsentLe
               (try wp_auto)
-              -- (with auth on) the apply thread's compaction revision `-1`, for the image's certificate
-              imod srvApplyKVC_crev C s γ ci TM E ρ γr ρ.wait x' sa' $$ Hsrv HKV with ⟨HKV, %Hcr⟩
               -- (S2's `mergedCreate_window`) the commit's and the snapshot's contracts
               icases srvApplyKVC_coreA C s E ρ.wait x' sa' $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
               -- the component lends its buckets to the window (none off)
@@ -638,7 +636,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
                   □ (srvNet (GF := GF) γr.raft.raft).img ai' D $$ [Hka]
               · iapply (merged_imageC C s γ ci TM E ρ γr ai' (A ++ unapplied ai ms) x' sa' D hM hlenZ
-                  Hkv0 Hcr)
+                  Hkv0)
                 iframe Hsrv Hka Hmimg
                 ipureintro; exact Hst3.1
               imod Hmi with ⟨Hka, #Himg⟩
@@ -678,7 +676,6 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 rw [hbootLog] at hbootCt
                 omega
               rw [hghost, srvRestRM_in C.isOn E γr rp _ hw]
-              imod srvApplyKVC_crev C s γ ci TM E ρ γr ρ.wait x' sa' $$ Hsrv HKV with ⟨HKV, %Hcr⟩
               icases srvApplyKVC_coreA C s E ρ.wait x' sa' $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
               icases kvAppliedM_rev C.isOn γr rp.A₀ x' sa' $$ Hka with ⟨Hka, %hrevC⟩
               ihave HL := acRes_lend C s E ua sa' hM hrevC $$ HAr
@@ -747,7 +744,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 · iframe Hrli' HlbDisk Hsm Hct
                 ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv rp.A₀ x' sa' ∗
                     □ (srvNet (GF := GF) γr.raft.raft).img (ciEff γ st''.k) D $$ [Hka]
-                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0 Hcr
+                · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0
                   iframe Hsrv Hka Hmimg
                   ipureintro; exact Hst3.1
                 imod Hmi with ⟨Hka, #Himg⟩
