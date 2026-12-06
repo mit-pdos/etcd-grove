@@ -188,8 +188,10 @@ theorem srvRevokeBuilt_intro (s : Loc) (E : apply.AEnv GF) (stl : Loc) :
   ipureintro; exact Hb
 
 /-- **The revocation's persistent bundle** (sealed): `srvRevokeBuilt`, the outer pool at `start`'s
-names, with auth off the request side's and the reader's views (from which `srvAuthAt`,
-`srvAuthAt_of_views`, and `WithRoot`'s premise, `srvRevokeCtx_withRoot`), the request names'
+names, at the deployment's auth setting `false` the request side's and the reader's views keyed on
+it, and the store's mode `.on γa` (from which `srvAuthAt`, `srvAuthAt_of_viewsM`, and `WithRoot`'s
+premise, `srvRevokeCtx_withRoot`; no-mode N3 m5a, 2026-12-06: until then with auth off the views of the
+mode `off`), the request names'
 credential, and the server context's contract (`s.ctx`, `WithRoot`'s argument and `LeaseRevoke`'s).
 A conjunct of `isServerRunC` in both auth modes (the off-mode part guarded: with auth on the
 revocation never runs, `srvRevokesLeases`). (Review round 1, NIT 3.3, 2026-11-06: until then also
@@ -197,7 +199,8 @@ revocation never runs, `srvRevokesLeases`). (Review round 1, NIT 3.3, 2026-11-06
 @[no_expose] def srvRevokeCtx (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) : IProp GF :=
   iprop(srvRevokeBuilt s E ∗ srvRevokeOuterPool s γr γg ∗
-    □ (⌜E.authOn = false⌝ → isServerReq s E ρ ∗ isServerRead s E γr) ∗
+    (□ (⌜ρ.kv.au = false⌝ → isServerReqM false s E ρ ∗ isServerReadM false s E γr) ∗
+      ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝) ∗
     □ (|==> idCred ρ.ids 1) ∗
     (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
       srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
@@ -211,7 +214,8 @@ instance srvRevokeCtx_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (
 theorem srvRevokeCtx_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) :
     srvRevokeBuilt (GF := GF) s E ∗ srvRevokeOuterPool s γr γg ∗
-      □ (⌜E.authOn = false⌝ → isServerReq s E ρ ∗ isServerRead s E γr) ∗
+      (□ (⌜ρ.kv.au = false⌝ → isServerReqM false s E ρ ∗ isServerReadM false s E γr) ∗
+        ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝) ∗
       □ (|==> idCred ρ.ids 1) ∗
       (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
         srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
@@ -358,32 +362,130 @@ theorem srvRevokeCtx_bound (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   ipureintro
   word
 
-/-- With auth off, the request side's and the reader's views. -/
+/-- **Along a log with no `AuthEnable`, every state the auth history records is disabled**
+(`admStatesR`'s fold, from a disabled state; `kvRaftOfOn_disabled` one entry at a time). -/
+theorem admStatesR_disabled (c₀ : w64) (ch : apply.Chain) :
+    ∀ (A : List EntryModel) (acc : OnState × List auth.AuthState),
+      acc.1.1.enabled = false → (∀ x ∈ acc.2, x.enabled = false) → noAuthEnable c₀ A →
+      ∀ x ∈ (A.foldl (admStep c₀ ch) acc).2, x.enabled = false
+  | [], _, _, h2, _ => h2
+  | m :: A, acc, h1, h2, hA => by
+    rw [List.foldl_cons]
+    have hm : (kvEntryOn c₀ ch acc.1 m).1.enabled = false :=
+      (kvRaftOfOn_disabled c₀ ch acc.1 [m] h1
+        (noAuthEnable_sub c₀ (fun m' hm' => by
+          rw [List.mem_singleton] at hm'; subst hm'; exact List.mem_cons_self) hA)).1
+    refine admStatesR_disabled c₀ ch A (admStep c₀ ch acc m) hm ?_
+      (noAuthEnable_sub c₀ (fun m' hm' => List.mem_cons_of_mem _ hm') hA)
+    intro x hx
+    unfold admStep at hx
+    split at hx
+    · rw [List.mem_append, List.mem_singleton] at hx
+      rcases hx with hx | rfl
+      · exact h2 x hx
+      · exact hm
+    · exact h2 x hx
+
+/-- **With no `AuthEnable` committed, the auth history along the log is disabled.** -/
+theorem admStates_disabled (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
+    ∀ x ∈ admStates γk L, x.enabled = false := by
+  unfold admStates admStatesR
+  refine admStatesR_disabled γk.c0 γk.ch0 L _ srvAuthSt0_enabled ?_ h
+  intro x hx
+  rw [List.mem_singleton] at hx
+  subst hx
+  exact srvAuthSt0_enabled
+
+/-- **At the deployment's auth setting `false`, every state the auth store records is disabled**
+(no-mode N3 m5a, 2026-12-06; `authStateAt_setup`'s path): the state is below the cap
+(`auth.authStateAt_capped`), which the tie keeps at the history of a committed log (`authHistTie`),
+a prefix of the KV invariant's log, along which no `AuthEnable` has committed (`kvInv`'s
+`γk.au = false → noAuthEnable`), so the history is disabled (`admStates_disabled`). -/
+theorem authStateAt_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames) (i : Nat)
+    (st : auth.AuthState) (hγa : E.authMode = .on γa) (hau : γr.kv.au = false) :
+    srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗ authHistTie E γr ∗ auth.authStateAt γa i st
+      ={⊤}=∗ ⌜st.enabled = false⌝ := by
+  have hT : ∀ (N : Namespace), (↑N : CoPset) ⊆ ⊤ := fun _ _ _ => CoPset.mem_full
+  unfold authHistTie
+  rw [hγa]
+  iintro ⟨#Hrl, #Hkv, ⟨⟨%stl, %R, #Hinv⟩, #Htinv⟩, #Hs⟩
+  imod auth.authStateAt_capped stl R γa i st ⊤ (hT _) $$ [Hinv Hs] with ⟨%C, #HC, %hC⟩
+  · isplitl []
+    · iexact Hinv
+    · iexact Hs
+  iinv Htinv with Hi Hclose
+  icases Hi with ⟨%A₀, >#HA₀, >Hcap⟩
+  ihave %p1 := auth.capAuth_lb_prefix γa _ C $$ [$Hcap $HC]
+  imod Hclose $$ [Hcap] with -
+  · inext; iexists A₀; iframe HA₀; iexact Hcap
+  imod srvReqLogLb_of_rlogLb γr.raft ⊤ (hT _) A₀ $$ Hrl HA₀ with ⟨%L₀, #HL₀, %heqv⟩
+  iunfold kvInv at Hkv
+  icases Hkv with ⟨#Hki, -⟩
+  have HkvM := kvMainN_sub_of (hT kvN)
+  iinv Hki with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  ihave ⟨HL, %Hp⟩ := srvReqLogLb_prefix γr.raft L L₀ $$ [HL HL₀]
+  · iframe HL HL₀
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  obtain ⟨-, -, -, hc, -, -, -, -, -, hnae⟩ := Hok
+  have he : admStates γr.kv A₀ = admStates γr.kv L₀ := admStates_eqv γr.raft γr.kv A₀ L₀ heqv hc
+  have hall : ∀ x ∈ auth.bootState :: admStates γr.kv A₀, x.enabled = false := by
+    intro x hx
+    rcases List.mem_cons.1 hx with rfl | hx
+    · rfl
+    · rw [he] at hx
+      exact admStates_disabled γr.kv L₀
+        (noAuthEnable_sub _ (fun m hm => Hp.subset hm) (hnae hau)) x hx
+  obtain ⟨t, ht⟩ := p1
+  exact hall st (by rw [← ht]; exact List.mem_append_left _ (List.mem_of_getElem? hC))
+
+/-- At the deployment's auth setting `false`, the request side's and the reader's views (no-mode N3
+m5a, 2026-12-06: until then with auth off, `E.authOn = false`, and the views of the mode `off`). -/
 theorem srvRevokeCtx_views (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γg : GoNames) (h : E.authOn = false) :
-    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ isServerReq s E ρ ∗ isServerRead s E γr := by
+    (γg : GoNames) (h : ρ.kv.au = false) :
+    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ isServerReqM false s E ρ ∗ isServerReadM false s E γr := by
   iintro #H
   iunfold srvRevokeCtx at H
-  icases H with ⟨-, -, #Hv, -, -⟩
+  icases H with ⟨-, -, ⟨#Hv, -⟩, -, -⟩
   iapply Hv
   ipureintro; exact h
 
-/-- **`WithRoot`'s premise** (review round 1, S3, 2026-11-06): with auth off, the auth store's
-pointer and its `IsAuthEnabled` contract with the verdict of the mode `off`, at `E.RD` (the store's
-contract, `srvAuthAt`, at the pointer `NewServer` recorded). (Review round 2, N1, 2026-11-06: until
-then the verdict at `E.authMode`, which the caller equated with `.off`; the bridge,
-`AuthMode.isOn_false_iff`, as in `apply.AEnv.authMode_off_of_authOn`, is now here, under this law's
-gate `E.authOn = false`.) -/
+/-- The server's auth store runs in the mode `on` (every built server's, `start`'s premise). -/
+theorem srvRevokeCtx_authOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γg : GoNames) :
+    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢ ⌜∃ γa : auth.AuthNames, E.authMode = .on γa⌝ := by
+  iintro #H
+  iunfold srvRevokeCtx at H
+  icases H with ⟨-, -, ⟨-, %h⟩, -, -⟩
+  ipureintro; exact h
+
+/-- **`WithRoot`'s premise** (review round 1, S3, 2026-11-06): at the deployment's auth setting
+`false`, the auth store's pointer and its `IsAuthEnabled` contract with the verdict of the mode
+`off`, at `E.RD` (the store's contract, `srvAuthAt`, at the pointer `NewServer` recorded). (No-mode
+N3 m5a, 2026-12-06: until then with auth off, the verdict the store's contract gave at `.off`; now the
+store runs at `.on γa` and its verdict, a recorded state's flag, is `false` because no `AuthEnable`
+has committed: `authStateAt_disabled`.) -/
 theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (γg : GoNames) (h : E.authOn = false) :
+    (γg : GoNames) (h : ρ.kv.au = false) :
     srvRevokeCtx (GF := GF) s E ρ γr γg ⊢
       ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
         □ ({{ E.RD }} (App (Val (stl @!! go.GoType.PointerType
             go_etcd_io.etcd.server.v3.auth.authStore.ty @!! go!"IsAuthEnabled")) (Val #()))
           {{ (b : Bool), RET #b; E.RD ∗ auth.enabledVerdict .off b }}) := by
   iintro #H
-  ihave #Hvw := srvRevokeCtx_views s E ρ γr γg h $$ H
-  ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ Hvw
+  ihave ⟨#Hq, #Hr⟩ := srvRevokeCtx_views s E ρ γr γg h $$ H
+  ihave %hon := srvRevokeCtx_authOn s E ρ γr γg $$ H
+  obtain ⟨γa, hγa⟩ := hon
+  ihave #Hauth := srvAuthAt_of_viewsM false s E ρ γr $$ [$Hq $Hr]
+  ihave %hau := isServerReadM_au false s E γr $$ Hr
+  ihave #Hki := srvKVInvsM_of_readM false s E γr $$ Hr
+  ihave #Hkv : srvKVInvs E γr $$ []
+  · iunfold srvKVInvsU at Hki; icases Hki with ⟨#Hk, -⟩; iexact Hk
+  iunfold srvKVInvs at Hkv
+  icases Hkv with ⟨#Hkvi, -, #Hrl, #Htie, -⟩
   iunfold srvRevokeCtx at H
   icases H with ⟨#Hb, -, -, -, -⟩
   iunfold srvRevokeBuilt at Hb
@@ -394,10 +496,19 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   iexists stl
   iframe Hauf
   ihave #HEn := apply.isAuthStore_isAuthEnabled $$ HAS
-  -- `apply.AEnv.authMode_off_of_authOn`'s content: that law carries `apply.Assumptions` (a section
-  -- instance of `Chain.lean`), which this module does not have
-  rw [E.authOff h]
-  iexact HEn
+  iintro !> %Φ HRD HΦ
+  iapply wp_fupd
+  wp_apply HEn $$ [HRD] as %b ⟨HRD, #Hv⟩
+  ihave #Hv' : auth.enabledVerdict (.on γa) b $$ [Hv]
+  · rw [← hγa]; iexact Hv
+  iunfold auth.enabledVerdict at Hv'
+  icases Hv' with ⟨%i, %sa, #Hsa, %hb⟩
+  imod authStateAt_disabled E γr γa i sa hγa hau $$ [$Hrl $Hkvi $Htie $Hsa] with %hen
+  imodintro
+  iapply HΦ
+  iframe HRD
+  iunfold auth.enabledVerdict
+  ipureintro; rw [hb]; exact hen
 
 /-- The request names' credential (`LeaseRevoke`'s). -/
 theorem srvRevokeCtx_cred (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)

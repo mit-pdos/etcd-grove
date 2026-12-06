@@ -665,8 +665,15 @@ theorem EtcdServer.start.wp_proof
     isplitr
     · iapply srvRevokeOuterPool_intro s γr γg γB $$ HBp
     isplitr
-    · iintro !> %Hoff
-      rw [hon] at Hoff; cases Hoff
+    · -- (no-mode N3 m5a) at the deployment's auth setting `false`, the views keyed on it; the store
+      -- runs at `.on γa`
+      isplitr
+      · iintro !> %Hoff
+        have hk : γr.kv.au = false := by subst Hρrd; exact Hoff
+        isplitl
+        · rw [← hk]; iexact Hreq
+        · rw [← hk]; iexact Hrd
+      ipureintro; exact ⟨γa, hm⟩
     iframe HNR
     iexists cctx, _
     iframe Hctx Hcctx Hclib Hcspan Hcst
