@@ -21203,6 +21203,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   handler error is attributable to the view; the refusal facts are stated only for `dup = false`.
 - **SpecPlan.** Its `kv.Put.spec` is over `Cluster`/`etcdState`, a different vocabulary; no convergence now.
 - **Decision.** The kvscw lead's brief to srv12 (#84).
+## 2026-12-06 — `kv.Put.spec`'s error arm excludes a transaction's refusal descriptions (#84 kvscw, helper call3; proved, no trust change)
+
+- **Spec.** `kv.Put.spec` (and `kv.Do.spec`'s put arm), `Spec/go_etcd_io/etcd/client/v3/`; the def `putErrV` (`KVService.lean`).
+- **Defect.** srv12's error arm gave, for `dup = false`, only `∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)`: it did not
+  exclude `d = dupKeyDesc`/`tooManyOpsDesc`. txnwork's `callPut` runs `failOf(err)` on every error, so by the specs a put
+  could answer `Fail 2`/`Fail 3`, which the model (`mrunL`, kind 1) never does: `call`/`Call` could not prove the put arm.
+- **Evidence.** T2's `etcdPutSpecV` gives the error outcome only at descriptions outside `kvRefusalDescs` or at
+  key-not-found's; etcd answers `ErrDuplicateKey`/`ErrTooManyOps` only from `kvServer.Txn`'s checks.
+- **Change** (`W := putWireOf (opPutModel key val opts)`):
+  - `kv.Put.spec` post error arm: `(⌜dup = false⌝ -∗ ∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ, Q σ ∗ ⌜putRefusedAt
+    W σ⌝))` → `(⌜dup = false⌝ -∗ ∃ d, descIs err d ∗ ⌜d ≠ dupKeyDesc ∧ d ≠ tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ ∃ σ,
+    Q σ ∗ ⌜putRefusedAt W σ⌝))`.
+  - `kv.Do.spec` post: `∃ d, descIs err d ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)` → `∃ d, descIs err d ∗ ⌜d ≠ dupKeyDesc ∧ d ≠
+    tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)` (inside the `⌜op_m.t = W64 2 ∧ dup = false ∧ err ≠ nil⌝ -∗` arm).
+  - `putErrV o Q d`: `⌜d = keyNotFoundDesc⌝ -∗ …` → `⌜d ≠ dupKeyDesc ∧ d ≠ tooManyOpsDesc⌝ ∗ (⌜d = keyNotFoundDesc⌝ -∗ …)`
+    (`putPre_V` proves it from `etcdPutSpecV`'s two arms; `kv.Do.wp_proof`: outside `handlerDescs` neither holds).
+  - Callers: none edited (every user drops the arm); built green: `kv__Put`, `kv__Do`, `kv__Get`, `kv__Delete`, `KMPut`,
+    `ClientPutGet` and the leaves `RunCompact`, `RunDurable`, `RunPutGet`, `WatchLinked`, `putget.TopLevelRobustness`
+    (`SeedShared`, `kvremote.CallDistLinked`: blocked on this branch by txnwork's stale `Enc`/old Spec texts, unrelated).
+- **SpecPlan.** Its `kv.Put.spec` is over `Cluster`/`etcdState`; no convergence now.
+- **Decision.** Approved by the kvscw lead (#84), brief to helper call3.
 ## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
 
 - **Spec.** `pbTxnRequest.send` (`client/v3/InvKVConn.lean`, the old trusted Txn request model, registered by the

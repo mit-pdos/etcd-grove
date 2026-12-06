@@ -3063,10 +3063,13 @@ theorem isKv_kvObjAt (api : Loc) (γ : KVNames) (dup : Bool) :
 /-! ### The callers' preconditions at the view specs -/
 
 /-- **A put's error outcome at the view** (kvscw, #84; what `kv.Do.wp_proof` asks of the view's `Put`
-at the error's description `d`): at key-not-found's, the update fired at a state where the put is
-refused (`putRefusedAt`, T2's arm). -/
+at the error's description `d`): not a transaction's refusal (duplicate-key's, too-many-operations':
+T2's view answers a put only at a description outside `kvRefusalDescs` or at key-not-found's; kvscw,
+2026-12-06), and at key-not-found's, the update fired at a state where the put is refused
+(`putRefusedAt`, T2's arm). -/
 def putErrV (o : OpFull) (Q : KVState → IProp GF) (d : GoString) : IProp GF :=
-  iprop(⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝)
+  iprop(⌜d ≠ go_etcd_io.etcd.cache.v3.dupKeyDesc ∧ d ≠ go_etcd_io.etcd.cache.v3.tooManyOpsDesc⌝ ∗
+    (⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗ ∃ σ : KVState, Q σ ∗ ⌜putRefusedAt o σ⌝))
 
 /-- **A transaction's error outcome at the view** (kvscw, #84; what `txn.Commit.wp_proof` asks of the
 view's `Txn` at the error's description `d`): at key-not-found's, the update fired at a state where
@@ -3090,6 +3093,10 @@ theorem putPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
   isplitr
   · imodintro; iintro %d %hd
     unfold putErrV
+    isplitr
+    · ipureintro
+      constructor <;> intro he <;> subst he <;> apply hd <;>
+        simp [go_etcd_io.etcd.cache.v3.kvRefusalDescs]
     iintro %he
     subst he
     exfalso; apply hd
@@ -3104,6 +3111,11 @@ theorem putPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
     iapply (putStOkV_K γ o Q m) $$ Hm
   · iintro H
     unfold putErrV
+    isplitr
+    · ipureintro
+      unfold go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc
+        go_etcd_io.etcd.cache.v3.tooManyOpsDesc
+      decide
     iintro -
     iexact H
 

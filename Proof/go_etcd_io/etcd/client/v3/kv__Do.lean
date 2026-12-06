@@ -446,13 +446,19 @@ theorem kv.Do.wp_proof
   icases Hp with ⟨%d, #Hd, Hp⟩
   iexists d
   iframe Hd
-  iintro %hd
-  subst hd
   ihave #Hnr' := kvDupNR_noRefusal addrs go!"/etcdserverpb.KV/Put" (.inl rfl) $$ Hnr
-  ihave H := Hp $$ %kvMethod_put Hnr' %keyNotFoundDesc_mem_handlerDescs
-  iunfold putErrV at H
-  iapply H
-  ipureintro; rfl
+  by_cases hdh : d ∈ handlerDescs
+  · ihave H := Hp $$ %kvMethod_put Hnr' %hdh
+    iunfold putErrV at H
+    iexact H
+  · isplitr
+    · ipureintro
+      constructor <;> (intro he; subst he)
+      · exact hdh dupKeyDesc_mem_handlerDescs
+      · exact hdh tooManyOpsDesc_mem_handlerDescs
+    iintro %hd
+    subst hd
+    exact absurd keyNotFoundDesc_mem_handlerDescs hdh
 
 end proof
 
