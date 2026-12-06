@@ -66,6 +66,19 @@ theorem RoundFacts.call_le_ret {ρ : Nat} {abs : List Rec} {evs es_a : List Ev} 
       omega
     · omega
 
+/-- The records the next round keeps pending (unknown, writable, committing), as pairs. -/
+def keepPs (l : List Rec) : List (Tok × TxnA) :=
+  (l.filter fun r => !r.out.known && r.t.writable && r.t.commit).map fun r => (r.tok, r.t)
+
+theorem keepPs_snoc (l : List Rec) (r : Rec) :
+    keepPs (l ++ [r]) =
+      keepPs l ++ (if (!r.out.known && r.t.writable && r.t.commit) = true then [(r.tok, r.t)] else []) := by
+  unfold keepPs
+  rw [List.filter_append, List.map_append]
+  by_cases h : (!r.out.known && r.t.writable && r.t.commit) = true
+  · simp [h]
+  · simp [h]
+
 end pure
 
 section ghost
