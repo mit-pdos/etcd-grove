@@ -5668,4 +5668,6 @@ and `server.snapshot` of the etcd-API workload, which writes a snapshot to a `*o
 only up to the model's bound (`io.writerStream`'s `lim`, `o0 + lim < 2 ^ 62`). Kept here beside `io.writerOk`
 (`Proof/io/SectionReader.lean`: `io.writerOkLe`, `io.writerOk_le`). **The general fix**, to be proposed to Perennial
 separately (designed on its own, not shaped by this proof): `io.Writer` contracts in Perennial's `io` with a length
-bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands.
+bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
+final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
+7458132819).
