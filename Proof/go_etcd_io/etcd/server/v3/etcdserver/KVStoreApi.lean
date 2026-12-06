@@ -469,7 +469,7 @@ names'; and (xreview §6c) the store handle the watchable store at `wsl` (`New`'
 `PW` conjunct then gives `NewWatchStream`'s contract, which `isMvcc` alone does not). -/
 def srvKVInvsA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (wsl : Loc) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ srvRaftLogInv γr.raft ∗ kvStoreInv E.kv E.γ γr on E.γs ∗
-    ⌜E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr ∧ γr.kv.cmp = E.cmp ∧
+    ⌜E.kv = wsIfaceA wsl ∧ E.Nx = kvNx γr on ∧ E.Cp = crevOk γr ∧
       γr.kv.cret = E.cret⌝)
 
 /-- **The client model's laws over `histLb`** (xreview §6b; today's `watchLaws_srv` over `evLog`,

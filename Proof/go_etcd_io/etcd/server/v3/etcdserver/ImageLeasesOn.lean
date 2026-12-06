@@ -81,8 +81,8 @@ theorem kvRaftOfOn_table_nodup (c0 : w64) (ch : apply.Chain) :
     · rw [he]; exact kvTableOf_nodup c0 ch [m] s.2.2 h
 
 /-- **In the monotone mode no lease leaves the mode-`on` table** (no revocation is admitted). -/
-theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) {cmp : Bool} :
-    ∀ (B : List EntryModel) (s : OnState), plainLogOn cmp .mono B →
+theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) :
+    ∀ (B : List EntryModel) (s : OnState), plainLogOn .mono B →
       ∀ p ∈ s.2.2, p ∈ (kvRaftOfOn c0 ch s B).2.2 := by
   intro B
   induction B with
@@ -138,13 +138,13 @@ theorem appliedTableM_ids_granted (on : Bool) (γr : ReadNames) (hpre : γr.raft
 on) keeps every lease of the applied table in the snapshot's. -/
 theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
-    (hpl : if on then plainLogOn γr.kv.cmp .mono A' else plainLogM γr.kv.cmp .mono A') :
+    (hpl : if on then plainLogOn .mono A' else plainLogM .mono A') :
     ∀ p ∈ appliedTableM on γr A, p ∈ appliedTableM on γr A' := by
   cases on
   · simp only [appliedTableM_false]
     exact appliedTable_mono_mem γr hpre (by simpa using hpl)
   · obtain ⟨B, rfl⟩ := hpre
-    have hpl' : plainLogOn γr.kv.cmp .mono (A ++ B) := by simpa using hpl
+    have hpl' : plainLogOn .mono (A ++ B) := by simpa using hpl
     intro p hp
     rw [appliedTableM_true_append]
     rw [appliedTableM_true] at hp
@@ -152,7 +152,7 @@ theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryM
 
 theorem appliedTableM_mono_sub (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
-    (hpl : if on then plainLogOn γr.kv.cmp .mono A' else plainLogM γr.kv.cmp .mono A') :
+    (hpl : if on then plainLogOn .mono A' else plainLogM .mono A') :
     ∀ id ∈ (appliedTableM on γr A).ids, id ∈ (appliedTableM on γr A').ids := by
   intro id h
   obtain ⟨p, hp, rfl⟩ := List.mem_map.1 h

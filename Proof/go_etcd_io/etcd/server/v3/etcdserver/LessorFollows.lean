@@ -298,7 +298,7 @@ theorem srvKVInvsM_lawParts (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, #Hk, %Hm, %HNx, %Hlm, #Ht⟩
     iframe Hk Ht
-    ipureintro; exact ⟨Hm.2.2.2, HNx, Hlm⟩
+    ipureintro; exact ⟨Hm.2.2, HNx, Hlm⟩
   · iintro #H
     iunfold srvKVInvsM at H
     icases H with ⟨#H', -⟩

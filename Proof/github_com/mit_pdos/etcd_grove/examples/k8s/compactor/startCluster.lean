@@ -2,7 +2,7 @@
 Proof of `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/startCluster.lean`
 (`notes/k8s-compactor-n-plan.md`). Lean-first (no Rocq counterpart). The k8s etcd3 driver's
 `startCluster.wp_proof` (`k8s/etcd3/startCluster.lean`), at these members, in compaction mode
-(`allocN` at `cmp = true`, retention `0`), ending with the bridges' addresses' slice in place of its
+(`allocN` at retention `0`), ending with the bridges' addresses' slice in place of its
 `kubernetes.New`.
 -/
 module
@@ -108,23 +108,23 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (etcd_putgetN.dirN (members k) ids)
       (k8s_etcd3N.startOf (members k)) Hdok.1
       (fun i h hm => by rw [k8s_etcd3N.startOf_peers]; exact etcd_putgetN.dirN_host _ ids i h hm)
-      (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h) true 0)
+      (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h) 0)
       $$ Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, hkc, hkr⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, hkr⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- every member's client address's listen right, out of its fresh bundle (to `Serve`)
   icases k8s_etcd3N.freshRes_split (members k) γn $$ Hfrs with ⟨Hcfree, Hfrs⟩
   -- each member's raft read names its boot names' (for `memberOf`)
-  ihave ⟨%Hraft, Hbs⟩ := k8s_etcd3N.memberBoots_raft ctxs Φs true .none gs $$ Hbs
+  ihave ⟨%Hraft, Hbs⟩ := k8s_etcd3N.memberBoots_raft ctxs Φs .none gs $$ Hbs
   -- each member with its ghost names and its premises
   ihave Hbps' : [∗list] m; id ∈ members k; ids, etcdstart.bootPremise N ps (LogEntry.toEntries boot 0)
       ctxs (etcd_putgetN.dirN (members k) ids) k8s_compactorN.token m.Name' (urlsN (members k) m) id $$ []
   · iexact Hbps
   ihave Hpres := k8s_etcd3N.memberPres_of N k8s_compactorN.token (members k) ps (LogEntry.toEntries boot 0) ctxs
-    (etcd_putgetN.dirN (members k) ids) Φs γn .none (members k) gs ids hgids hglen true $$ Hbps' Hnet Hbs Hfrs
+    (etcd_putgetN.dirN (members k) ids) Φs γn .none (members k) gs ids hgids hglen $$ Hbps' Hnet Hbs Hfrs
   have hxs1 : ((members k).zip gs).map (·.1) = members k := List.map_fst_zip (by omega)
   have hutf : ∀ x ∈ (members k).zip gs, utf8Valid x.1.Name' :=
     fun x hx => members_names_utf8 k _ (List.of_mem_zip hx).1
@@ -165,7 +165,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
   (try wp_auto)
   wp_apply (wp_StartMembers N k8s_compactorN.token (W64 1) (W64 1) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (etcd_putgetN.dirN (members k) ids) Φs γn .none true Htb Hrb48 HrbN HwbN
+      (etcd_putgetN.dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN
       (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
@@ -471,7 +471,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     iframe; iframe #
     obtain ⟨-, -, -, -, hlog0, hks0, -⟩ := hgok g0 hg0
     ipureintro
-    exact ⟨⟨hssk, hsvk, hlog, hkc, hkr, hsv⟩, hks0, by rw [hlog0, hlog], hmo⟩
+    exact ⟨⟨hssk, hsvk, hlog, hkr, hsv⟩, hks0, by rw [hlog0, hlog], hmo⟩
 
 end proof
 
