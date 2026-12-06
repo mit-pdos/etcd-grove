@@ -2409,7 +2409,7 @@ theorem putErrDesc_of_grpcErrOut (o : OpFull) (Q : KVState → IProp GF) (e err 
   iunfold putErrDesc
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
   iunfold grpcErrOut at G
   icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
   icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
@@ -2534,7 +2534,7 @@ theorem txnRoErrDesc_of_grpcErrOut (L : Prop) (e err : GoInterface) (hne : e ≠
   iintro #Pv #Pm #Pa #Pe #H #G
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
   iunfold grpcErrOut at G
   icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, #Hkf, #Hkc, #HM, -, -, #Hbr⟩
   ihave %HM0 : ⌜(M !! kf).isSome ∧ (M !! kc).isSome⌝ $$ []
@@ -2634,7 +2634,7 @@ theorem txnErrDesc_of_grpcErrOut (t : TxnModel) (Q : KVState → IProp GF) (L : 
   iunfold txnErrDesc
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
   iunfold grpcErrOut at G
   icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
   icases Hbr with (⟨%Hee, #Hcp, %HnL⟩ | %Hmap | ⟨-, %mfb, #Dfb, %Hfb⟩)
