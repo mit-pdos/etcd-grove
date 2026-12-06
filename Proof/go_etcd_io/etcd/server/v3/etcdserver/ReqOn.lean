@@ -1410,7 +1410,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   iunfold appliedErrM at H
   icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
   iunfold resultIsM at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1419,7 +1419,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrPut, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
@@ -1840,7 +1840,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   iunfold appliedErrM at H
   icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
   iunfold resultIsM at Hr
-  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, Hres, -⟩
+  icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
   rcases out with _ | _ | ⟨o, skip⟩
   · simp only [apply.applyResultIs]
@@ -1849,7 +1849,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   · exfalso
     have h1 := Hstep.1
     simp [apply.needAdminPermission, apply.withHeader, irrTxn, apply.irrEmpty] at h1
-  simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
+  simp only [apply.applyResultIs, apply.dispatchResult, _root_.or_true, ↓reduceIte]
   icases Hres with ⟨-, %v', #Hv', Hans, -⟩
   icombine Hv Hv' gives %hvv
   subst hvv
