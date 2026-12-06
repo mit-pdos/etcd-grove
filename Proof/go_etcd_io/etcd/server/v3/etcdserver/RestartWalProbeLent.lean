@@ -96,7 +96,7 @@ theorem walRowAt_auNc {Ph : Type} [LE Ph] [Std.IsPreorder Ph] (Nk : Namespace) (
     ipureintro; exact ⟨d, rfl, hd⟩
 
 /-- A history that is not blank is not empty. -/
-theorem walHist_ne_nil_of_not_blank {H : WalHist} (h : ¬ WalFs.walBlank (H.map WalOpG.toM)) : H ≠ [] := by
+theorem walHist_ne_nil_of_not_blank {H : List (WalOpG WalEnt)} (h : ¬ WalFs.walBlank (H.map WalOpG.toM)) : H ≠ [] := by
   rintro rfl
   exact h (fun o ho => by simp at ho)
 

@@ -47,7 +47,7 @@ theorem walDiskAtI_auNc [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [
   · iintro Hd
     imod Hclose with -
     imodintro
-    iexact Hd
+    iframe Hnc; iunfold WalFs.walDiskAtI; iexact Hd
   · iintro Hd
     imod Hclose with -
     imodintro
