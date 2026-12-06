@@ -25,6 +25,7 @@ with its normalizing store `txnReqTree`, and `pbTxnRequestT_reqSat : pbTxnReques
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKV
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenView
 
 @[expose] public section
 

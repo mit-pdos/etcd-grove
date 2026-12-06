@@ -55,6 +55,7 @@ module
 
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.Requests
+public import Proof.go_etcd_io.etcd.client.v3.TxnReqModelBase
 public import Proof.go_etcd_io.etcd.client.v3.ClientErr
 public import Perennial.Proof.context
 public import Proof.google_golang_org.grpc.InvGrpc

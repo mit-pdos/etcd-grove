@@ -66,44 +66,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ## The model read off the content (heap-free) -/
 
-mutual
-/-- **A `*pb.TxnRequest`'s model, read off its content.** -/
-def txnReqToM : TxnReqC → TxnModel
-  | .mk cs ss fs _ => ⟨cs.map cmpToM, reqOpsToM ss, reqOpsToM fs⟩
-/-- **A `*pb.RequestOp`'s model, read off its content** (one without a member, which the old model has no
-case for, read as an empty nested transaction: `reqOpOkM` rules it out). -/
-def reqOpToM : ReqOpC → TxnOp
-  | ⟨none, _⟩ => .txn [] [] []
-  | ⟨some (.range r), _⟩ => .get (rangeReqToM r)
-  | ⟨some (.put r), _⟩ => txn.putTxnOp (putReqToM r)
-  | ⟨some (.delRange r), _⟩ => .delete (delRangeReqToM r)
-  | ⟨some (.txn t), _⟩ => .txn (txnReqToM t).cmps (txnReqToM t).thenOps (txnReqToM t).elseOps
-/-- Each operation's model. -/
-def reqOpsToM : List ReqOpC → List TxnOp
-  | [] => []
-  | c :: cs => reqOpToM c :: reqOpsToM cs
-end
-
-mutual
-/-- **The content facts the old model holds**, at every level: comparisons `cmpOkM`, every `RequestOp` with a
-member, no put that ignores the value and carries one. -/
-def txnReqOkM : TxnReqC → Prop
-  | .mk cs ss fs _ => (∀ c ∈ cs, cmpOkM c) ∧ reqOpsOkM ss ∧ reqOpsOkM fs
-def reqOpOkM : ReqOpC → Prop
-  | ⟨none, _⟩ => False
-  | ⟨some (.range _), _⟩ => True
-  | ⟨some (.put r), _⟩ => r.ignoreValue = true → r.value = []
-  | ⟨some (.delRange _), _⟩ => True
-  | ⟨some (.txn t), _⟩ => txnReqOkM t
-def reqOpsOkM : List ReqOpC → Prop
-  | [] => True
-  | c :: cs => reqOpOkM c ∧ reqOpsOkM cs
-end
-
-/-- **No unknown fields at any level** (the outer request's, each comparison's, each operation's and its
-member's, recursively). -/
-def txnReqUfNil (t : TxnReqC) : Prop := ∀ p ∈ txnReqLevels t, p.2 = []
-
 theorem txnReqUfOk_of_nil {t : TxnReqC} (h : txnReqUfNil t) : txnReqUfOk t := by
   intro p hp
   rw [h p hp]
