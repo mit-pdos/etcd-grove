@@ -21828,12 +21828,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **S-1/S-2 `EtcdServer.Put.spec`, `EtcdServer.Txn.spec`**: binder `wl : Option KVWl`; Put's pre gains
   `kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝`, Txn's writing arm the same at `.txn t`. Claims less.
 - **S-3/S-4/S-5 `kv.Put.spec`, `kv.Do.spec`, `txn.Commit.spec`**: binder `wl`; `isKv kv γ dup` becomes
-  `isKvW kv γ wl dup`; the put / writing-txn premise gains `KVOp.inWO wl op`. Claims less. **Follow-up** (not in this branch;
-  coordinator-E #81 7452991731): S-3, S-4, S-5.
+  `isKvW kv γ wl dup`; the put / writing-txn premise gains `KVOp.inWO wl op`. Claims less. **Applied** 2026-12-06
+  (branch `grpc-fitc/2026-12-06`, helper s13c; was the follow-up of coordinator-E #81 7452991731): S-3, S-4, S-5 as
+  the texts. The proofs make the RPC through `isKvW`'s registrations (`kvRegsVW_rpcPut`/`…Txn`, `putPre_VW`,
+  `txnPre_VW`; `txnAu_W` takes the writing arm's `inWO` out of `□?dup`); every caller is at `wl := none`
+  (`isKv_W`, `KVOp.inWO_none`).
 - **S-6/S-7 `Client.OptimisticPut.spec`, `.specV`**: binder `wl`; premise `KVOp.inWO wl (.txn (optPutTxn …))`;
   `kvRegsAtW wl x` for the members; `specV` over `W.txnLaws wl`. Claims less. `OptimisticDelete` unchanged (writes
-  no key-value). **Follow-up** (not in this branch; coordinator-E #81 7452991731): S-6, S-7. S-3..S-7 must land
-  before step 5 pins any server at `some w`.
+  no key-value). **Applied** 2026-12-06 (branch `grpc-fitc/2026-12-06`, helper s13c; was the follow-up of
+  coordinator-E #81 7452991731): S-6, S-7 as the texts (S-6's premise first, as inserted at `:46`; S-7's after
+  `opts.LeaseID'`). `ClientView.txnLaws W (wl := none)`: the binder has the default `none`, so
+  `OptimisticDelete.specV`'s text (`W.txnLaws`) is unchanged and means `W.txnLaws none` (its commit law's premise
+  gains `⌜KVOp.inWO none …⌝`, which holds). The in-process `OptimisticPut.wp_proof` at any `wl` needs a commit over the
+  members' registrations within `wl`: new, not spec texts, the parallel `…W` forms of the members' path, each the old
+  one's proof at `kvRegsAtW wl` (`client.kvTxnSpecWl`, `kvRegsW_rpcTxn`, `txnSpecW_of`; `txn.Commit.specMW`
+  (`KVMembers.lean`) and `txn.Commit.wp_membersW`, linked `v3.txn.wp_CommitMW`; `client_txn_anyW`;
+  `etcd_txnlin.txn_Commit_stW(.law)`, `txn_Commit_stW_law_holds`; `kubernetes.inProcViewW`, `inProc_kvFieldW`,
+  `inProc_txnLawsW`); the old `client_txn_any` and `txn_Commit_st` are now their instances at `none` (statements
+  unchanged). No axiom, `sorry` or top-level statement moves. S-3..S-7 must land before step 5 pins any server at
+  `some w`.
 - **S-8/S-9 `etcdstart.Serve.spec`, `.specAt`**: binder `wl`; premise `kvWlIsM E.authOn ρ.kv wl`; continuation over
   `grpcUpM[At] … wl …`. Claims less (identical offering at `none`).
 - **Decision.** Upamanyu/coordinator-E as above (7450193460, 7450481623; the check 7450653761). The trusted texts

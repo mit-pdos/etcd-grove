@@ -226,7 +226,12 @@ theorem inProcEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
     intro _ _ kc ci cd key vsl val rev opts Q h1 h2 h3
     simp only [inProcEtcd, BigAndL.bigAndL_map]
     iintro %Φ ⟨#P1, #P2, Hlt, ⟨#Hnc, #Hwo, #Hregs⟩, #Hctx, #Hce, #Hv, Hau⟩ HΦ
-    iapply (wp_OptimisticPut kc ms V ci cd key vsl val rev opts Q h1 h2 h3) $$ [Hlt Hau] [HΦ]
+    ihave #HregsW : iprop([∗list] x ∈ ms, client.kvRegsAtW none x) $$ [Hregs]
+    · iapply BigSepL.bigSepL_mono ?_ $$ Hregs
+      intro _ x _
+      exact client.kvRegsAt_W none x
+    iapply (wp_OptimisticPut kc ms none V ci cd key vsl val rev opts Q (KVOp.inWO_none _) h1 h2 h3)
+      $$ [Hlt Hau] [HΦ]
     · iframe Hlt Hau
       iframe #
     · iexact HΦ

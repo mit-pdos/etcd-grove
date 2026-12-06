@@ -127,7 +127,8 @@ theorem kv.Delete.wp_proof
   wp_auto
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
-  wp_apply wp_Do api γ dup ci cd opv (opDeleteModel key gs) Q $$ [Hlt Hrun]
+  ihave #HkvW := isKv_W api γ none dup $$ Hkv
+  wp_apply wp_Do api γ none dup ci cd opv (opDeleteModel key gs) Q $$ [Hlt Hrun]
     as %r %err ⟨Hlt, Hout⟩
   · iframe #
     iframe Hlt
