@@ -19899,3 +19899,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `checkRound.spec` and `Check.spec` take `[ThreadBoundLe GF (2 ^ 30)]` and `levelTok 0` in the pre and the post, as
   `etcd/dist/client`'s `CallAll.spec` (the wait group is `sync.tokJoinL` at level `0`); W4 discharges them from the
   statement's `2^30 - 1` with no new premise. `Check` re-proved. Decided: OK (coordinator-E, #88 7454443186).
+- **Ninth (H31, H34; request: H31's finding 3).** `checkRound` calls `porcupine.CheckOperations(modelFrom(r.start), h.ops)`,
+  whose spec needs `HistOk ops` (`ops.length < 2^60`, and `call ≤ return` per record), but the only bound on the
+  round's history was the receipts' `receiptBound GF ≤ 2^63` (`|ops| < 2^63`). Counter-model: `receiptBound GF = 2^63`,
+  a round whose clients make `2^60` one-shots (`c + |ops| ≈ 2^61` receipts): `HistOk` fails, porcupine's spec does not
+  apply. Change (texts, only the premise): `checkRound.spec` and `Check.spec` take `receiptBound GF ≤ 2 ^ 60` instead
+  of `2 ^ 63`; proof-internal, `histOpen` keeps `c + |ops| < receiptBound GF`. Rejected for now: weakening porcupine's
+  `HistOk` (a re-proof of porcupine's bounds). The top level's `TopLevelDefs.etcdapiStepBound` (`2^63`) is not edited
+  here (with Upamanyu). Decided-interim: OK at `2^60` on the branch (reviewer, #88 7454548154).

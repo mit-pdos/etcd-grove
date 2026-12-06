@@ -266,7 +266,7 @@ theorem tok_reissue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, %hob, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     unfold histSeal
     icases Hseal with (Hns | ⟨%pre, %post, Hs, -, -, -⟩)
@@ -301,6 +301,8 @@ theorem tok_reissue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr
       · ipureintro; exact hc'
       isplitr
       · ipureintro; exact hcb
+      isplitr
+      · ipureintro; exact hob
       iframe Hf Hcur Habs' Hrecs Htoks HI HU
       isplitr
       · iexact Hsl'
@@ -340,7 +342,7 @@ theorem hist_seal (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c, %sl, %ops, %abs, %I, %U, %hc, %hcb, Hf, #Hsl, Hcur, Habs, #Hrecs, Htoks,
+    icases Hi with ⟨%c, %sl, %ops, %abs, %I, %U, %hc, %hcb, %hob, Hf, #Hsl, Hcur, Habs, #Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     by_cases hU : ∃ k q, U !! k = some q
     · obtain ⟨k, q, hk⟩ := hU
@@ -361,6 +363,8 @@ theorem hist_seal (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
       · ipureintro; exact hc
       isplitr
       · ipureintro; exact hcb
+      isplitr
+      · ipureintro; exact hob
       iframe Hf Hcur Habs Htoks HI HU HUw
       isplitr
       · iexact Hsl
@@ -404,7 +408,7 @@ theorem hist_close (ρ : Nat) (h : Loc) (γr : RoundNames) (pre : List Rec) :
       ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗
       ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
       ghostMapAuth γr.iss 1 I ∗ ([∗list] tok ∈ post, noCommit tok) ∗
-      ⌜c < 2 ^ 63 ∧ (∀ r ∈ abs, r.call < neverN) ∧ (∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok) ∧
+      ⌜c < 2 ^ 63 ∧ (∀ r ∈ abs, r.call < neverN) ∧ ops.length < receiptBound GF ∧ (∀ tok, (I !! tok).isSome → tok ∈ abs.map Rec.tok) ∧
         pre <+: abs ∧ ∀ tok, (I !! tok).isSome → tok ∈ pre.map Rec.tok ∨ tok ∈ post⌝ := by
   iintro ⟨Hlc, #Hinv, Hw, Hsc⟩
   iinv Hinv with Hi Hclose
@@ -412,7 +416,7 @@ theorem hist_close (ρ : Nat) (h : Loc) (γr : RoundNames) (pre : List Rec) :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c, %sl, %ops, %abs, %I, %U, %hc, %hcb, Hf, #Hsl, Hcur, Habs, Hrecs, Htoks,
+    icases Hi with ⟨%c, %sl, %ops, %abs, %I, %U, %hc, %hcb, %hob, Hf, #Hsl, Hcur, Habs, Hrecs, Htoks,
       HI, HU, HUw, %HIU, Hseal⟩
     by_cases hU : ∃ k q, U !! k = some q
     · obtain ⟨k, q, hk⟩ := hU
@@ -435,7 +439,7 @@ theorem hist_close (ρ : Nat) (h : Loc) (γr : RoundNames) (pre : List Rec) :
       isplitr
       · iexact Hsl
       ipureintro
-      refine ⟨hc, hcb, fun tok htok => ?_, Hsp.1, Hsp.2⟩
+      refine ⟨hc, hcb, hob, fun tok htok => ?_, Hsp.1, Hsp.2⟩
       rcases HIU tok htok with h1 | h1
       · exact h1
       · exfalso
