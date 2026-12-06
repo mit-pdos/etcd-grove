@@ -1,0 +1,25 @@
+# The functions linked in `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/Link.lean`
+# (all Lean-first), read by `etc/gen-link.py --etcdapi`:
+# `<fn>: <callees in the order of <fn>.wp_proof's hypotheses>`.
+#
+# the sequential model (examples/bbolt/etcdapi/model.go, notes/bbolt-etcdapi-proof.md W1)
+etcdapi_writes:
+etcdapi_hashString:
+etcdapi_copyBucket:
+etcdapi_copyState:
+etcdapi_sortStrings:
+etcdapi_samePairs:
+etcdapi_sameBucket:
+etcdapi_pairs: etcdapi_sortStrings
+etcdapi_dump: etcdapi_sortStrings etcdapi_pairs
+etcdapi_stateOf:
+etcdapi_rangeOf: etcdapi_pairs
+etcdapi_upTo: etcdapi_pairs
+etcdapi_sameDump: etcdapi_samePairs
+etcdapi_sameResult: etcdapi_samePairs etcdapi_sameDump
+etcdapi_sameResults: etcdapi_sameResult
+etcdapi_sameState: etcdapi_sameBucket
+etcdapi_hashState: etcdapi_hashString
+etcdapi_apply: etcdapi_writes etcdapi_dump etcdapi_copyState etcdapi_copyBucket etcdapi_rangeOf etcdapi_upTo etcdapi_pairs
+etcdapi_runTxn: etcdapi_apply
+etcdapi_modelFrom: etcdapi_runTxn etcdapi_sameResults etcdapi_sameState etcdapi_hashState

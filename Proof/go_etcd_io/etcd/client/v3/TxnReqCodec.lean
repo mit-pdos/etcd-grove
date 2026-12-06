@@ -66,50 +66,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ## The model read off the content (heap-free) -/
 
-/-- A comparison target's code read back (`CmpTarget.code`'s inverse; any other code read as `VERSION`, which
-`cmpOkM` rules out). -/
-def cmpTargetOfCode (x : w32) : CmpTarget :=
-  if x = W32 1 then .create else if x = W32 2 then .mod else if x = W32 3 then .value
-  else if x = W32 4 then .lease else .version
-
-/-- A comparison operator's code read back (`CmpOp.code`'s inverse; any other code read as `EQUAL`). -/
-def cmpOpOfCode (x : w32) : CmpOp :=
-  if x = W32 1 then .gt else if x = W32 2 then .lt else if x = W32 3 then .neq else .eq
-
-/-- The numeric operand of a comparison's oneof (`0` without one, or for a value). -/
-def cmpTUNum : Option CmpTU → w64
-  | some (.version v) => v
-  | some (.createRevision v) => v
-  | some (.modRevision v) => v
-  | some (.lease v) => v
-  | _ => W64 0
-
-/-- The value operand of a comparison's oneof (empty without one, or for a number). -/
-def cmpTUVal : Option CmpTU → GoString
-  | some (.value bs) => bs
-  | _ => []
-
-/-- **A `*pb.Compare`'s model, read off its content.** -/
-def cmpToM (c : CmpC) : CmpModel :=
-  { key := c.key, rangeEnd := c.rangeEnd, target := cmpTargetOfCode c.target, op := cmpOpOfCode c.result,
-    num := cmpTUNum c.targetUnion, val := cmpTUVal c.targetUnion }
-
-/-- The oneof's member is the target's (or none): `compareUnionAt`'s shape. -/
-def cmpTUFits : CmpTarget → Option CmpTU → Prop
-  | _, none => True
-  | .version, some (.version _) => True
-  | .create, some (.createRevision _) => True
-  | .mod, some (.modRevision _) => True
-  | .value, some (.value _) => True
-  | .lease, some (.lease _) => True
-  | _, _ => False
-
-/-- **The content facts of a comparison the old model holds**: its codes in the enumerations, its oneof's
-member the target's. -/
-def cmpOkM (c : CmpC) : Prop :=
-  (cmpTargetOfCode c.target).code = c.target ∧ (cmpOpOfCode c.result).code = c.result ∧
-    cmpTUFits (cmpTargetOfCode c.target) c.targetUnion
-
 mutual
 /-- **A `*pb.TxnRequest`'s model, read off its content.** -/
 def txnReqToM : TxnReqC → TxnModel

@@ -77,6 +77,50 @@ One entry per defect, newest first, in this format:
   crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-06: `NewServer.specR`/`specRAt`/`specC`/`specCanon`'s crash arm, `crashAware_dist.law`'s crash arm, `srvStop.scope`, `etcdBootCOff_holds`'s class -- a restart, a crash and a stop exclude a compacted store (`cmp = false`), though the floor is modelled (`crevOf`) (the `cmp` removal's Stage A; decided: coordinator-E #84 7448274403, T1's form #84 7448364803)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`specR`), `Proof/.../etcdserver/NewServerRAt.lean`
+  (`specRAt`), `Spec/.../etcdserver/NewServerCrash.lean` (`specC`), `Spec/.../etcdserver/NewServerCanonical.lean` (its restart
+  premises and the `.crash` arm), `Spec/.../examples/etcd/dist/NewServerCDist.lean`, `.../dist/NewServerDistCanonical.lean`
+  (its restart premises and both `.crash` arms, `crashAware_dist.law`'s); `Proof/.../etcdserver/InvRestart.lean`
+  (`srvStop.scope`, `srvStopReq`), `StopApi.lean` (`srvStop.censusPart`, sealed), `StopShutdown.lean`
+  (`stopCleanupImage.spec`'s `C.E.cmp = false`); `Proof/.../examples/etcd/dist/crash/EtcdBootCOff.lean`
+  (`etcdBootCOff_holds`'s `Hcls`). The spec plan's `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:79-82`
+  states a mode-free `NewServer`.
+- **Defect.** Each takes `ρ.rd.kv.cmp = false` (the committed log holds no compaction entry), `E₀.cmp = false` and
+  `v3compactor.bootCfg … false …` (which, at `false`, is the retention `= 0`), or, for the stop, `E.cmp = false`. So a member
+  of a cluster whose clients compacted can be neither stopped nor restarted nor crashed in the proofs, and etcd_safe's
+  crash class excludes compacting clients (`(cmpOf d).1 = false`). The floor these exclude is modelled already: the
+  server's `crevOf γk A` (`crevOf_mono`, `crevOf_permit`), the store's `crevAuth`/`imageOk`, and `restartStore_holds` is
+  generic in it. What `cmp = false` is load-bearing for is (a) `wp_proofRG`'s `Hcr1 : crevOf = -1` (`NewServerR.lean:1111`),
+  (b) the restart compactor's arms (`:1305-1320`, `:2300-2310`, `:2535-2541`), which need only the retention `= 0`, and
+  (c) the stop's census (`srvStop.census_readers`), which needs only "no compactor".
+- **Evidence.** The survey of the design (#84 7448245266, §1-§2); the uses listed (`grep` of `cmp = false` in the restart
+  and stop proofs).
+- **Proposed change.**
+  (T2) `specR`, `specRAt`, `specC`, `specCanon`'s and the dist canonical spec's restart premises, and `NewServerCDist`: the
+  three premises `ρ.rd.kv.cmp = false`, `v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false
+  ρ.rd.kv.cret`, `E₀.cmp = false` become `cfg.AutoCompactionRetention' = W64 0` and `E₀.cmp = ρ.rd.kv.cmp` (the proved
+  specs claim more); `wp_proofRG`'s `Hcr1` from `crevOf_permit`.
+  (T3) the `.crash` arms of `NewServer.specCanon` and of the dist canonical spec (`crashAware_dist.law`'s): `on = false →
+  cmp = false → NewServer.specArmC… ` becomes `on = false → NewServer.specArmC…` (a stronger law to discharge).
+  (T1) `srvStop.scope (E) : Prop := E.authOn = false ∧ E.cmp = false` becomes `srvStop.scope (s) (E) : IProp GF :=
+  ⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0`; `srvStopReq` holds it (was
+  `⌜srvStop.scope E⌝`); `srvStop.censusPart`'s right disjunct `⌜cp ≠ nil ∧ E.cmp = true⌝` becomes `⌜cp ≠ nil⌝ ∗ ∃ r,
+  srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ r ∗ ⌜r ≠ W64 0⌝`; `stopCleanupImage.spec`'s `C.E.cmp = false`
+  dropped (its scope is the request's); the `NewServer` variants' posts give
+  `srvCfgFieldAddr srv go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention'`. Reach: `etcd_dist.Serve_dist.wp_proof`'s
+  precondition reaches `srvStopReq` through `memberUpL`'s `srvStopRight` (its stop channel's message); `etcdstart.Serve`
+  never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
+  (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
+  in).
+- **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
+  review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
+  `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
+  A1's one deviation from T1's OK'd text: the `NewServer` posts' text is unchanged, and the field
+  `AutoCompactionRetention ↦□ cfg.AutoCompactionRetention'` comes out of the sealed `srvStop.keep` through a new
+  law `srvStop.retention` (disclosed in #84 7448686904).
+
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,
@@ -16377,7 +16421,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   entry's rendering. (2) Wait for #85's T3a (escape decoding), after which the fold is defined over the full decoder.
   (3) A Perennial change modelling `reflect.New`/`Zero`/`Value.Set` (and a slice grow) over `reflectcore`, or jsongen
   per-target methods (`JSONModelUnmarshalPtr` on `*T` for `**T`; nothing found for `*[]*T` without a registry).
-- **Decision.** Pending (coordinator-E). Nothing applied.
+- **Decision.** OK: coordinator-E, #88 7447875331 (`hashState`'s post stays "some `w64`": its only use is porcupine's `Hash`, whose cache is sound for any hash). Nothing applied.
 ## 2026-12-04: `grpcFieldsMd`'s `-bin` clause stated through the server's decoder (H2)
 
 - **Spec.** `grpcFieldsMd` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), and through it `callDeposit`,
@@ -19381,6 +19425,100 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Applied (coordinator-E #81 7444218492: items 1–3 together on `f10-wirelen/2026-12-05`); `notes/audit.md`
   row `grpc.ClientConn.Invoke` (the size) gains "false again"; regression for S6's review:
   `TestTxnSizeAmplifiedByUnknownFields`.
+
+## 2026-12-05 — Txn requests frozen at birth: the client's comparisons, operations and builder hold protobuf's frozen messages (#81, S6's producer side; worker-b57933be; design approved: coordinator-E #81 7444389945, grpc lead 7444396214; texts approved: coordinator-E #81 7444829383)
+
+- **Defect.** The client's Txn request vocabulary (`cmpAt` → `compareAt`; `txnObjAt`'s `comparesAt`/`reqOpsAt`;
+  `Op.toRequestOp`'s `reqOpAt`, `Op.toTxnRequest`'s `txnReqFieldsAt`; `kVClient.Txn`'s/`retryKVClient.Txn`'s pre
+  `txnReqAt req t`) holds plain read-only cells without protobuf's runtime invariant (`pbMsg`) and with every nested
+  level's unknown fields free. So (F10 sweep, `notes/axiom-review/f10-sweep.md`) the registered `TxnRequest` model's
+  `recv` is false of what `send` holds (an unknown record of a declared field number overrides it), and the size bound
+  is false (`TestTxnSizeAmplifiedByUnknownFields`: `proto.Size` ≈ 2^48 under `txnSizeOk`, a `makeslice` panic in grpc's
+  codec), both Go-side; and the switch to the instance-backed `pbTxnRequestU` (S6) has no producer: a frozen message
+  cannot be built from plain cells (`TxnReqCodec.lean`'s header).
+- **Evidence (Go, fork pin `d60ae0595`).** Every `*pb.Compare` that reaches a request is fresh: the constructors
+  (`compare.go:97-117`) build literals, `Compare`/`WithRange`/`WithPrefix` (`:73-93`, `:154-167`) write a
+  `cloneCompare` (`proto.Clone`, `:189-194`), `OpTxn` (`op.go:330-336`) and `toTxnRequest` (`op.go:201-216`) clone
+  again; every `RequestOp` is a fresh literal (`toRequestOp`, `op.go:218-233`), and `txn.Commit` (`txn.go:142`) a fresh
+  outer `TxnRequest`. No code writes an `Op`'s or `Cmp`'s message after it is built (`namespace/kv.go:199-209` writes
+  its own clones); reuse is sequential only (#81 7444371619). So each element can be frozen when built, with no
+  unknown fields, and is never written again.
+- **Check (a), done before the edit** (both leads' condition): `proto.ClonePb.spec` (proved, `ClonePb.lean`) with
+  `PbCodecOk pbCmpC` (proved from the generated methods, `PbCompareCodecOk.lean`, linked in
+  `PbCompareCodecOkLinked.lean`) takes `cmpRoC l c` with `c.uf = []` to `cmpOwnC l' c` (`pbCmpM.marshals` is `True`, so
+  the clone's content is `c`; `cmpDecC_own`), mechanically checked (a scratch lemma, 0 errors). So `cloneCompare` is
+  proved over it and the `Compare` case of the `proto.Clone` axiom loses its last user (its text stays: removing the
+  case is a separate trust-base shrink). No fallback, no trust growth. Instantiation: `PbCodecOk pbCmpC` is at
+  `HasLC.hasLC`; `cloneCompare`'s and its callers' links move to the Link's `hasLC` section (every instantiation in
+  the repository is `hasLC`).
+- **Spec.** Seven texts and two definition bodies change, all in `client/v3` but `kVClient.Txn` (package
+  `etcdserverpb`, whose only user is `retryKVClient.Txn`'s proof). New definitions (defs, no trust):
+  - `InvCmp.lean` (with `cmpTargetOfCode`, `cmpOpOfCode`, `cmpTUNum`, `cmpTUVal`, `cmpToM`, `cmpTUFits`, `cmpOkM`
+    moved down from `TxnReqCodec.lean`, names and texts unchanged):
+    `def compareFrozenAt (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpRoC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`;
+    `def compareOwnFresh (p : Loc) (m : CmpModel) : IProp GF := iprop(∃ c : CmpC, cmpOwnC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)`.
+  - `TxnFrozen.lean` (a new defs module over `TxnReqCodec.lean`; placed there, not in `InvKVConn.lean` as first
+    written, so that the protobuf maps stay where they are):
+    `def cmpsFrozenAt (ps : List Loc) (ms : List CmpModel) : IProp GF := iprop(∃ cs : List CmpC, ([∗list] q;x ∈ ps;cs, cmpRoC q x) ∗ ⌜cs.map cmpToM = ms ∧ ∀ x ∈ cs, cmpOkM x ∧ x.uf = []⌝)`;
+    `def reqOpFrozenAt (p : Loc) (op : TxnOp) : IProp GF := iprop(∃ r : ReqOpC, reqOpRoC p r ∗ ⌜reqOpToM r = op ∧ reqOpOkM r ∧ ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
+    `def reqOpsFrozenAt (ps : List Loc) (ops : List TxnOp) : IProp GF := iprop(∃ rs : List ReqOpC, reqOpsRoC ps rs ∗ ⌜reqOpsToM rs = ops ∧ reqOpsOkM rs ∧ ∀ r ∈ rs, ∀ q ∈ reqOpLevels r, q.2 = []⌝)`;
+    `def txnReqFrozenFieldsAt (r : Loc) (cs : List CmpModel) (ts es : List TxnOp) : IProp GF := iprop(∃ c : TxnReqC, txnReqRoC r c ∗ ⌜txnReqToM c = ⟨cs, ts, es⟩ ∧ txnReqOkM c ∧ txnReqUfNil c⌝)`.
+    (`reqOpToM`, `reqOpsToM`, `txnReqToM`, `reqOpOkM`, `reqOpsOkM`, `txnReqOkM`, `txnReqUfNil` stay in
+    `TxnReqCodec.lean`, which `TxnFrozen.lean` imports: no move needed.)
+  - `txnReqFrozenAt` (`TxnIface.lean`, on `txn-sb/2026-12-05`) moves down beside them, unchanged.
+  - Laws (defs tier, no trust): `InvCmpFrozen.lean` (a clone freezes, `compareOwnFresh_freeze`; a `Compare` literal or
+    struct is `compareFrozenAt`) and `TxnFrozenLaws.lean` (nil/snoc of the arrays; each `RequestOp` member literal,
+    a `TxnRequest` literal and `txn.Commit`'s value frozen), from protobuf's intro and freeze laws.
+
+  Changed (before → after):
+  1. `cmpAt` (`InvCmp.lean`, body): `iprop(⌜c.c' ≠ null⌝ ∗ compareAt c.c' m)` →
+     `iprop(⌜c.c' ≠ null⌝ ∗ compareFrozenAt c.c' m)`. `cmpsAt`'s text unchanged (its three unfolds outside
+     `client/v3`, `authwork/WorkCalls.lean:899,913`, `txnwork/cmpsFor.lean:119`, `etcd3/Compact.lean:140`, use only
+     its outer form, `cmpAt` abstract).
+  2. `txnObjAt` (`InvTxnBuilder.lean`, body): `comparesAt cps b.model.cmps` → `cmpsFrozenAt cps b.model.cmps`;
+     `reqOpsAt sps (b.model.thenOps.map opWire)` → `reqOpsFrozenAt sps (b.model.thenOps.map opWire)`; the same for
+     `fps`/`elseOps`. The rest unchanged.
+  3. `Cmp.Clone.spec` (post): `⌜c'.c' ≠ null⌝ ∗ compareOwn c'.c' m` → `⌜c'.c' ≠ null⌝ ∗ compareOwnFresh c'.c' m`.
+  4. `cloneCompare.spec`: pre `compareAt p m ∗ ⌜p ≠ null⌝` → `compareFrozenAt p m`; post
+     `⌜p' ≠ null⌝ ∗ compareOwn p' m` → `⌜p' ≠ null⌝ ∗ compareOwnFresh p' m`. Proof: over `proto.ClonePb.spec` and
+     `PbCodecOk pbCmpC` (callees), no longer `proto.Clone.spec`.
+  5. `Op.toRequestOp.spec` (post): `reqOpAt p (OpT.wire t)` → `reqOpFrozenAt p (OpT.wire t)`.
+  6. `Op.toTxnRequest.spec` (post): `⌜r ≠ null⌝ ∗ txnReqFieldsAt r cs (OpT.wireL ts) (OpT.wireL es)` →
+     `⌜r ≠ null⌝ ∗ txnReqFrozenFieldsAt r cs (OpT.wireL ts) (OpT.wireL es)`.
+  7. `kVClient.Txn.spec` (`Spec/go_etcd_io/etcd/api/v3/etcdserverpb/`) and `retryKVClient.Txn.spec` (pre):
+     `inp ↦ req ∗ txnReqAt req t` → `inp ↦ req ∗ txnReqFrozenAt req t`; the pure premises unchanged.
+
+  Unchanged: `compareAt`, `compareOwn` (the `proto.Clone` axiom's text names them), `comparesAt`, `reqOpAt`,
+  `reqOpsAt`, `txnReqFieldsAt`, `txnReqAt` (the old registered model's vocabulary, until S6 retires it), and the texts
+  of every other spec (`Compare`, the constructors, `Cmp.WithRange`/`WithPrefix`, `OpTxn`, `txn.If`/`Then`/`Else`/
+  `Commit`, ...), whose meaning moves through `cmpAt`/`txnObjAt`. `FromCompare` has no spec (not proved): nothing to
+  restate; a future spec takes a frozen source (`compareFrozenAt`), as its only caller's message is
+  `compare.go`'s own. SpecPlan: none (its client specs are over opaque predicates).
+- **Direction.** Posts 3–6 and the producers' meaning through `cmpAt`/`txnObjAt` claim more (proved specs, re-proved).
+  The pre 7 asks more (`txnReqFrozenAt` ⊢ `txnReqAt`, `txnReqFrozenAt_txnReqAt`, `txn-sb/2026-12-05`), so the two
+  Txn triples claim less; their one caller, `txn.Commit`, gets it from `txnObjAt` (2). Outside `client/v3`, no module
+  unfolds `cmpAt`, `txnObjAt` or the changed specs' posts (`etc/importers.py --uses`, every hit read).
+- **Axioms reached** (an axiom whose statement, or the spec it states, names a changed definition or `isEtcdTxnKV`/`txnBuilderSpec`/`isEtcdMutexClient`, the vocabulary one level up):
+  `etcd_dist.authd.Txn_CommitOn_dist.wp_proof` (`TxnCommitOnDist.lean`), the only one; `txnObjAt` in its precondition only (consumed, not given
+  back): its pre is stronger, it claims less. The transitive reach (through definitions' bodies) is taken by
+  `etc/tcb-report.py`'s `nomention cmpAt`/`nomention txnObjAt` criterion at the branch's own build, posted with the
+  land request (`reach4.py` is not on this host; a textual closure over-matches, as the 2026-12-05 correction entry
+  records).
+- **Decision.** OK (coordinator-E, #81 7444829383): texts 1–7 and the moves, applied on `freeze-birth/2026-12-05`.
+- **Found while applying (2026-12-05): leasing's `cmpSetAt`.** `leasing/InvLeaseEval.lean`'s `cmpSetAt_cmpAt` derived
+  `cmpAt` from `cmpSetAt`'s plain cells (the uses check had counted `client/v3/leasing` as inside `client/v3`, so
+  it was not read): no longer possible with text 1. Change (definition body, defs; no trust): `cmpSetAt c m`'s
+  existential gains a last conjunct `∗ compareFrozenAt c.c' m` (the plain cells and the operand facts unchanged, so
+  `evalCmp`/`leaseCache.evalCmp`'s field reads are as before; their patterns gain one `-`). Direction: the four
+  leasing specs whose pre takes it (`leasing.evalCmp`, `leaseCache.evalCmp`, `txnLeasing.If`, `leasingKV.Do`) ask
+  more and claim less; no module outside `client/v3/leasing` names `cmpSetAt`/`cmpsSetAt` (the leasing builder's
+  own `cmpsOwn` carries it from `If`'s pre). Reported to coordinator-E with the land request.
+- **Reach, measured (2026-12-05, the branch's full build):** `etc/tcb-report.py` over all 10198 roots with
+  `nomention` of `cmpAt`, `txnObjAt`, `cmpSetAt`, `cmpsSetAt` and the seven new names: one axiom,
+  `etcd_dist.authd.Txn_CommitOn_dist.wp_proof`, through `txnObjAt` (and `cmpsFrozenAt`/`reqOpsFrozenAt`, its body),
+  as predicted; nothing else. **Trust base shrinks:** `proto.Clone.wp_proof` is no longer reached by any result
+  (`cloneCompare` was its last user), removed from `etc/tcb-baseline.txt` and ten collections' baselines
+  (`--check --update`, one line each); the axiom's text stays in its file, unused (deleting it is the follow-up).
 ## 2026-12-05 — F9: the old trusted `LeaseTimeToLiveResponse` model (`leaseTTLRespMsg`, `send` = `recv`) holds the `Keys` elements and their bytes read-only (#81 lead 11, helper s11f9; decided, coordinator-E #81 7443754981 item 1 (a), fix-first)
 
 - **Spec.** `leaseTTLRespMsg` (`Proof/go_etcd_io/etcd/client/v3/InvLeaseRead.lean`), the `send` and the `recv` of the
@@ -19756,6 +19894,145 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
 
+## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
+  `EtcdServer.DeleteRange.spec` (`Spec/…/etcdserver/`), `txn.Txn.specRead` (`Spec/…/etcdserver/txn/Txn.lean`);
+  `leaseRevokedResp` (`etcdserver/LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `rangeReadOk`, `txnReadOk`,
+  `txnAppliedOk` (`etcdserver/InvRead.lean`; the last in `EtcdServer.Txn.spec`'s post); `rangeReadOkM`, `txnReadOkM`
+  (`etcdserver/ReadOn.lean`; in `EtcdServer.Range.spec`'s/`EtcdServer.Txn.spec`'s posts, texts unchanged);
+  `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut` (`api/v3rpc/InvLease.lean`); `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+  `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns` (`api/v3rpc/ServerKV.lean`, through `srvKVAns(M)`; the
+  `kvServer.*` spec texts are generic in `KVAns`, unchanged). SpecPlan: no counterpart (its server specs are over opaque
+  predicates). The txn package's `txn.*Rt` definitions are **not** changed (they reach the seven R-W axioms through
+  `dispatchAnswer`).
+- **Defect.** Too weak for the producers of the frozen reply sends of S6R (next entry): the server's answers forget the
+  reply's hidden cells (`state`, `sizeCache`, `unknownFields`) at every level and the frozen nested messages, which the
+  apply/txn layer's answers already have (R-W D5'/D6'/D7: `apply.revokeRespIs`'s `pbMsg LeaseRevokeResponse r []`;
+  `apply.putAnswerIs`/`deleteAnswerIs`/`txnAnswerIs`'s `txn.putRespRt`/`delRangeRespRt`/`txnRespRt`; `txn.Range.spec`'s
+  `txn.rangeRtIf`; `txn.txn.spec`'s `txn.txnRespRt`, which `specRead` dropped). Compaction and KeepAlive need no change
+  (`compactOutIs` has both `pbMsg`s; the keep-alive handler builds its own literal).
+- **Evidence.** Go: the replies are the applier's and the txn package's literals (`backend.go`'s `LeaseRevoke`, `txn.put`,
+  `txn.deleteRange`, `txn.Range`, `newTxnResp`: unknown fields `nil`); nothing between them and the handler's return writes
+  any hidden cell (the handlers only `fill` the header's ids; `dispatch`'s deferred `proto.Size` is accounted for by
+  `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `EtcdServer.Put.spec`, success arm: `… ∗ apply.appliedHdr x.log (…PutResponse.Header resp) ∗ srvApi.kvLogLb …` →
+    `… ∗ apply.appliedHdr x.log (…) ∗ txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter
+    x.log) else none) ∗ srvApi.kvLogLb …`.
+  - `EtcdServer.DeleteRange.spec`, success arm: likewise after `appliedHdr`, `txn.delRangeRespRt resp (if
+    op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else [])`.
+  - `txn.Txn.specRead`, success arm: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.txnRespRt resp`.
+  - `leaseRevokedResp E resp`: `… ∗ pbMsg etcdserverpb.ResponseHeader h []` → `… ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse resp []`.
+  - `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut`, success arm: `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp)` →
+    `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp) ∗ pbMsg etcdserverpb.LeaseRevokeResponse resp []` (as D11g's grant).
+  - `rangeReadOk`, `rangeReadOkM`: `… ∗ txn.respHdrOwn (…RangeResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.rangeRespRt resp`; `txnReadOk`, `txnReadOkM`: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗
+    txn.respHdrOwn (…) ∗ txn.txnRespRt resp`.
+  - `txnAppliedOk`: `… ∗ apply.appliedHdr x.log (…TxnResponse.Header resp) ∗ srvApi.kvLogLb …` → `… ∗ apply.appliedHdr
+    x.log (…) ∗ txn.txnRespRt resp ∗ srvApi.kvLogLb …`.
+  - `v3rpc.putApplied`: after `apply.putOutcomeIs x.log o resp nil (.applied l false) ∗` add `txn.putRespRt resp (if
+    o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗`; `v3rpc.deleteApplied`: after
+    `apply.deleteOutcomeIs …` add `txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op'
+    else []) ∗`; `v3rpc.txnAppliedAns`: after `apply.txnOutcomeIs …` add `txn.txnRespRt resp ∗`; `v3rpc.rangeAnsOkM`:
+    `… ∗ (∃ crev, txn.rangeResult …)` → `… ∗ (∃ crev, txn.rangeResult …) ∗ txn.rangeRespRt resp`; `v3rpc.txnReadAnsM`:
+    `… ∗ txn.txnResponseIs false resp …` → `… ∗ txn.txnResponseIs false resp … ∗ txn.txnRespRt resp`.
+  Every change gives more; the producers (`EtcdServer.Put/DeleteRange/Range/Txn/LeaseRevoke`, `txn.Txn`'s `specRead`
+  proof, `kv*Ok_of_serverM`, `lessorRevokeOk_of_server`, `LeaseServer.LeaseRevoke`) pass on what they already held; the
+  consumers (`client/v3/Results.lean`, `LeaseGrantServed.lean`, `v3rpc/Results.lean`, `etcdserver/Results.lean`, the
+  `restart*` examples) drop it until the next entry. New proof-internal lemmas, no trust
+  (`client/v3/ReplySend.lean`): `txn.kvIs_agree`/`txn.kvsIs_agree`/`kvsRoC_kvsIs_agree`, `txn.putResponseIs_agree`,
+  `txn.rangeResponseIs_agree`, the tie of a frozen `ResponseOp`/`TxnResponse` with the old view
+  (`respOpRoC_tie`/`txnRespRoC_tie`/`respOpsRoC_tie`), and the server's reply depth (`txnModelDepth_eq_msgDepth`,
+  `txnRespDepth_le_of_depthOk`).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` over the
+  changed definitions; output `grpc/s12i/reach-d12.txt`): none (as the plan's `reach-producers.txt`, `reach-chain2.txt`).
+  `EtcdServer.*`, `txn.Txn` are not axioms (`etc/tcb-baseline.txt`).
+- **Decision.** OK: coordinator-E, #81 7447266530 (D12r, D12kv; the `txn.*Rt` definitions unchanged, the ties in new
+  proof-internal lemmas).
+
+## 2026-12-05 — S6R: the seven remaining reply models' `send` frozen (the instance's `roC`) (trusted; #81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §1.3)
+
+- **Spec.** Trusted: the models `pbPutResponse`, `pbRangeResponse`, `pbDeleteRangeResponse`, `pbCompactionResponse`,
+  `pbTxnResponse` (`Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean`), `pbLeaseRevokeResponse` (`client/v3/InvLease.lean`),
+  `pbLeaseKeepAliveResponse` (`api/v3/etcdserverpb/LeaseKeepAliveMsg.lean`, a `StreamMsg`), read by the registrations
+  `pbPutResponseT_reg`, `pbDeleteRangeResponseT_reg`, `pbTxnResponseT_reg`, `pbCompactionResponseT_reg`
+  (`PerTypeKVRest.lean`), `pbRangeResponseT_reg` (`PerTypeKV.lean`), `pbLeaseRevokeResponseT_reg` (`PerTypeLease.lean`),
+  `pbLeaseKeepAliveResponseT_reg` (`etcdserverpb/PerTypeLeaseKeepAlive.lean`); their texts unchanged. Moved, texts
+  unchanged: `hdrMOfC`, `optHdrM`, `kvOfC` (from `RespCodecBase.lean`), `putRespToM`, `delRespToM`, `compactRespToM`
+  (from `KVRespCodec.lean`), `rangeRespToM` (`RangeRespCodec.lean`), the mutual `txnRespToM`/`respOpToM`/`respOpsToM` and
+  `txnRespOkM`/`respOpOkM`/`respOpsOkM` (`TxnRespCodec.lean`) to `InvKVConn.lean`; `leaseRevokeRespToM`
+  (`LeaseRespCodec.lean`) to `InvLease.lean`; `kaRespToM` (`LeaseKeepAliveRespCodec.lean`) to `LeaseKeepAliveMsg.lean`.
+  New: `putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`, `leaseRevokeRespSend`,
+  `kaRespSend` (each with a `Persistent` instance). SpecPlan: none (its replies are opaque).
+- **Defect.** F10 (F10 sweep `notes/axiom-review/f10-sweep.md`, `notes/audit.md`'s rows): the seven `send`s held the
+  reply field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of
+  a declared field (`SetUnknown`, Go-side) is decoded by the client as another message (`TestUnknownKnownField`,
+  `f10-sweep-gotest/test.out`: Put `.`/`.header.`/`.prev_kv.`, Range `.`/`.header.`/`.kvs[0].`, DeleteRange, Compaction,
+  Txn at every nested level, LeaseRevoke `.`/`.header.`, LeaseKeepAlive `.` (ID 7→8)/`.header.`).
+- **Evidence.** The `…U` models (`KVRespCodec.lean`, `RangeRespCodec.lean`, `TxnRespCodec.lean`, `LeaseRespCodec.lean`,
+  `LeaseKeepAliveRespCodec.lean`; `CodecAtE` proved) hold exactly the instance's frozen message; each new `send` is the
+  `…U` model's (`putRespMsgU`, `rangeRespSendU`, `delRespMsgU`, `compactRespMsgU`, `txnRespMsgU`, `leaseRevokeRespMsgU`,
+  `kaRespSendU`) with `(pbXC).data.roC` unfolded to `EtcdPb.xRoC`. `ufWire` (the instance's `roC`, not `[]`: P1) is
+  F10's safety condition: a record of an undeclared number, or of a declared number with a wire type the decoder
+  refuses, stays unknown (`internal/impl/decode.go`, `errUnknown`); no verified path relays a decoded reply of these
+  types (plan §1.2), grpcproxy (unverified) does. `recv`, `recvOwn`, `M`, `tree`, `blank`, `own`, `wireLen` unchanged (P2).
+- **Change (before → after).**
+  - `pbPutResponse`: `send := putRespMsg` → `send := putRespSend`, `putRespSend l m := ∃ c : EtcdPb.PutRespC,
+    EtcdPb.putRespRoC l c ∗ ⌜putRespToM c = m ∧ c.header.isSome = true⌝`; `recv := putRespMsg` unchanged.
+  - `pbRangeResponse`: `send := rangeRespMsg` → `send := rangeRespSend`, `rangeRespSend l m := ∃ c : EtcdPb.RangeRespC,
+    EtcdPb.rangeRespRoC l c ∗ ⌜rangeRespToM c = m ∧ c.header.isSome = true⌝`; `recv := rangeRespRecv`, `recvOwn :=
+    rangeRespKvsOwn` unchanged.
+  - `pbDeleteRangeResponse`: `send := delRespMsg` → `send := delRespSend`, `delRespSend l m := ∃ c :
+    EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC l c ∗ ⌜delRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbCompactionResponse`: `send := compactRespMsg` → `send := compactRespSend`, `compactRespSend l m := ∃ c :
+    EtcdPb.CompactRespC, EtcdPb.compactRespRoC l c ∗ ⌜compactRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbTxnResponse`: `send := txnRespMsg` → `send := txnRespSend`, `txnRespSend l m := ∃ t : EtcdPb.TxnRespC,
+    EtcdPb.txnRespRoC l t ∗ ⌜txnRespToM t = m ∧ txnRespOkM t ∧ EtcdPb.txnRespDepth t ≤ EtcdPb.pbRecursionLimit⌝`;
+    `recv := txnRespMsg` unchanged.
+  - `pbLeaseRevokeResponse`: `send := leaseRevokeRespMsg` → `send := leaseRevokeRespSend`, `leaseRevokeRespSend l m := ∃
+    c : EtcdPb.LeaseRevokeRespC, EtcdPb.leaseRevokeRespRoC l c ∗ ⌜leaseRevokeRespToM c = m ∧ c.header.isSome = true⌝`;
+    `recv := leaseRevokeRespMsg` unchanged.
+  - `pbLeaseKeepAliveResponse`: `send := keepAliveRespMsg` → `send := kaRespSend`, `kaRespSend l m := ∃ c :
+    EtcdPb.LeaseKeepAliveRespC, EtcdPb.leaseKeepAliveRespRoC l c ∗ ⌜kaRespToM c = m⌝` (no header-presence conjunct:
+    the model carries no header and `recv` claims only `Header ↦□ h`); `recv := keepAliveRespMsg` unchanged.
+  - Docstrings: each record's and the file headers ("held read-only by the server's response and the client's decoded
+    reply alike" → "the sender's frozen (the instance's `roC`), the receiver's decoded copy field by field").
+  Proved obligations re-proved: the seven `RepSat`s (the `send null ⊢ False` bullet from `roC`'s `⌜l ≠ null⌝`; the
+  store bullet builds `recv`, unchanged); the producers (`client/v3/Results.lean`'s Put, Range, DeleteRange, Compact,
+  Txn (read-only and writing) and LeaseRevoke handlers, `LeaseGrantServed.lean`'s auth-on LeaseRevoke handler) through
+  the proof-internal `putRespSend_of_server`, `rangeRespSend_of_server`, `delRespSend_of_server`,
+  `compactRespSend_of_cells` (`client/v3/ReplySend.lean`), `txnRespSend_of_server` (`Results.lean`: the tie
+  `respOpsRoC_tie` and the depth `txnRespDepth_le_of_depthOk` from the handler's check), `leaseRevokeRespSend_of_cells`
+  (`LeaseRespCodec.lean`), over D12r/D12kv's runtime cells and, for Compact, the handler's own `Q` carrying
+  `compactOutIs`'s two `pbMsg`s; KeepAlive's K2 (`LeaseKeepAliveIface.lean`) now proved as `LeaseKeepAliveIfaceU.lean`'s,
+  through `kaRespSendU_of_lit` (#37's intro and freeze laws, landed) and `kaRespSendU_eq`. The `…U` codec models and their
+  bridges are unchanged (their `…ToM` read from the new place).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` at the branch
+  head, over the seven records, the seven `…Send`s and the moved maps; output `grpc/s12i/reach-s6r.txt`): each record and
+  its `…Send` reach only its own `_reg` (the plan's §3); through `send`, in the handler's obligation of
+  `grpc.Server.Serve.wp_proof` (`grpcMethodOkMd`'s success post), the served run of `grpcInvokerOk` and, for KeepAlive,
+  the stream `Send`'s pre (given back unchanged in its post): all seven `_reg` **claim less**. The moved maps (`hdrMOfC`,
+  `optHdrM`, `kvOfC`) also reach (b)'s three lease `_reg` (as before the move: texts unchanged). The dist axioms
+  `KV_PutOn_dist`, `KV_GetOn_dist`, `KV_DeleteOn_dist`, `Txn_CommitOn_dist`, `Lease_RevokeOn_dist` name the old
+  field-wise predicates in their posts (the client's decoded reply): neither text nor meaning moves. `etc/tcb-baseline.txt`
+  unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
+  trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
+  mirror test) gates the landing.
+## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,
+  `copyState`, `copyBucket`, `sortStrings`, `pairs`, `dump`, `stateOf`, `rangeOf`, `upTo`, `apply`, `runTxn`, `samePairs`,
+  `sameDump`, `sameResult`, `sameResults`, `sameBucket`, `sameState`, `hashString`, `hashState`, `modelFrom`, over the
+  vocabulary of `Proof/.../etcdapi/ModelDefs.lean` (the model's state is bbolt's `Data`; `TxnA`/`ResA`/`OutA`; a decoder
+  `dec` of porcupine's operations, since a boxed `Txn` holds slice headers). SpecPlan: none (no etcdapi specs there).
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program; `notes/bbolt-etcdapi-proof.md`, "W1".
+- **Change.** Add the 20 texts. No axiom, no trusted text.
+- **Decision.** Pending (coordinator-E).
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
@@ -19911,6 +20188,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Implements the reviewed (O5) (fd2397cc 7443003056), (W-real) at bbolt's commit point (etcd-grove-03
   7443017096) and B1 (reviews (a)-(c), coordinator-E #50); proposed as built, for a fresh non-author review of the
   as-built texts (they are §13.2-13.4's verbatim but the masks' parentheses).
+
+## 2026-12-06 — B2's link and the narrower mover, as built (first part of B2; **proposed**; branch `imgrow6/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.10.4, §13.10.7's open item; as built §13.12)
+
+- **Spec.** Untrusted, server-internal statements only (no `Spec/` file, no axiom's text, no SpecPlan text):
+  `ci_load_store_au`, `ci_get_au`, `wp_ci_getAt` (`InvApply.lean`, `InvServer.lean`) take `hM : lkMoveK γ Lk M`
+  instead of `lkMove γ Lk M`; `wp_ci_get` gains `(Lk := TLink.triv) (hM : lkMoveK γ Lk True)`; `hook_set_au`,
+  `skip_doneR`, `ci_advance_au`, `wp_ci_hookSet`, `wp_ci_advance` gain `(Lk := TLink.triv) (hL : lkStep …)` (default
+  `lkStep_triv`); `writes_doneR` gains `(Lk) (R) (hL)` and the premise `R` (its one caller, `writes_done`, passes
+  `True`). New: `lkMoveK` and `lkStep` with their trivial and boot instances; the new module `etcdserver/SrvLink.lean`
+  (`SrvLate` and its countability, `latePub`, `ixLinkOk`, `ixLinkAt`, `srvLink`, the link's steps, `srvLink_publish`,
+  `srvLink_open`).
+- **Defect.** `lkMove γ (srvLink …) True` is false as stated (`∀ s s'`): `ixLinkAt` reads `eff`, `p` and `pending`
+  (review (g), d6 §13.10.7). And the apply thread's state movers closed `consInv` at `consLk_triv`, so no link but the
+  trivial one could be kept at runtime.
+- **Evidence.** d6 §13.10.7's open item; the movers' texts before this change.
+- **Proposed change.** As above: a mover of `k` alone for the steps that change only `k`, and a per-step link
+  obligation for the steps that move the state, each defaulting to the trivial link, so that no caller changes until
+  the server instantiates `srvLink`.
+- **Found while building (design, not decided).** Q3 (d6 §13.5) is short: skipped entries (`skip_doneR`) move `p`
+  but not the linked prefix, so a later non-bumped close needs every entry between the prefix's end and `i` to be a KV
+  identity, not entry `i` alone (d6 §13.12, item 2, options (a)/(b)). B3's half share changes `kvBk`, reached by four
+  axioms (d6 §13.7): stopped there for coordinator-E's sign-off (d6 §13.12, item 3).
+- **Reach / checks.** d6 §13.12: VM full build exit 0; tcb `--check` (313 axioms, 0 `sorry`s, 63 opaques, unchanged),
+  axiom-tok, tier and bounds ok; no new or changed name is mentioned by any axiom.
+- **Decision.** Proposed as built.
 ## 2026-12-06: `Tx.Commit.spec`'s update does not hand over the pre-version's synced mark: an empty commit can overtake a commit's mark (B8′, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s update, in its pre and in the error arm's
