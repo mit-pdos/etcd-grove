@@ -2705,9 +2705,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · iExactEq HbkP; rfl
       isplitl [HrtA]
       · iexact HrtA
-      isplitl [Hlv]
-      · iExactEq Hlv; rfl
-      iExactEq HshS; rfl
+      iExactEq Hlv; rfl
     isplitl [Hrev]
     · unfold revAuth
       iexists ∅

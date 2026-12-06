@@ -427,7 +427,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   obtain ⟨hc0a, hpre, hai0⟩ := hEr.2.2
   have hc00 : C.c₀ = W64 0 := by rw [hai0] at hc0a; word
   -- the current backend's environment is the start's on another backend
-  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, hEB⟩ := hB
+  obtain ⟨-, pB, PB, fB, cB, ROB, RWB, γlB, hEB⟩ := hB
   have hBbe : B.E.γbe = C.E.γbe := by rw [hEB]; rfl
   have hBlv : B.E.γlv = C.E.γlv := by rw [hEB]; rfl
   have hBam : B.E.authMode = .off := by rw [hEB]; exact hM

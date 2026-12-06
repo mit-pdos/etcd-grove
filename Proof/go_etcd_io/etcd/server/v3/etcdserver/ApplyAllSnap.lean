@@ -268,10 +268,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
     ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
     · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-        obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+        obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
       iexact Hrdk
     have hoff' : E'.authMode = auth.AuthMode.off := by
-      obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
+      obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
     -- `s.applyEntries(ep, apply)`: no entries
     wp_apply hAE s ep ap es $$ []
     · iframe #
@@ -516,7 +516,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           (try wp_auto)
           wp_if_destruct
           · -- The message belongs to the term of this apply batch.
-            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %trivial Hcursor
+            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
             (try wp_auto)
             -- Installing this snapshot already established the backend index at the apply cursor.
             -- (S2's `mergedCreate_window`) the commit's and the snapshot's contracts
@@ -826,10 +826,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-      obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+      obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
-    obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
+    obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
   ihave HKV : srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
@@ -1082,7 +1082,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         (try wp_auto)
         wp_if_destruct
         · -- The message belongs to the term of this apply batch.
-          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %trivial Hcursor
+          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
           (try wp_auto)
           -- Installing this snapshot already established the backend index at the apply cursor.
           ihave #HW' : srvWTPool E' γp $$ []
