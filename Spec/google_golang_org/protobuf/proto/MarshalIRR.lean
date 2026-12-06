@@ -83,8 +83,12 @@ under `-race`, `size mismatch` errors without it). No spec of this repository ha
 `proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the whole struct), so the statement is not
 exploitable from the repository's specs; but a spec with `Merge`'s real footprint, provable from the translated bodies,
 would make it false. Audit row `notes/axiom-review/README.md`, "marshalirr-walk" (`notes/axiom-review/marshalirr-walk.md`,
-F1; ledger 2026-12-06, "the final walk review"); the follow-up is a mechanical spec check (no spec writes a message's
-`unknownFields` without owning the whole struct), then owning every level's `unknownFields`.
+F1; ledger 2026-12-06, "the final walk review"). Guarded since kvscw-ufcheck (2026-12-06) by the mechanical spec check
+`etc/ufwrite-check.py` (`etc/gates.sh`, section `ufwrite`): every triple of a call to a writer of `unknownFields` (the
+translated functions that store to it, and the protobuf functions that call them) owns the whole struct or nothing
+writable, no other triple or axiom holds a writable `unknownFields` without the rest of its struct, and the reviewed
+exceptions are in `etc/ufwrite-allow.txt`; a spec with `Merge`'s real footprint fails the gate. The follow-up left is
+owning every level's `unknownFields`.
 
 **Benign exception (F2):** `sizeCache` and `state` are not owned either; a concurrent `Marshal` or `proto.Size` of the
 same request (allowed: the precondition is persistent) writes them, atomically and to a value fixed by the content
