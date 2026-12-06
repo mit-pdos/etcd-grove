@@ -137,6 +137,18 @@ theorem io.writerOk_le (w : GoInterfaceOk) (L : Nat) (Wr : Bool → List w8 → 
   iapply Hw $$ %p %dq %chunk %bs %c Hpre
   iexact HΦ
 
+/-- **A writer bounded at `L` is bounded at any `L' ≤ L`.** -/
+theorem io.writerOkLe_mono (w : GoInterfaceOk) (L L' : Nat) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF) (h : L' ≤ L) : io.writerOkLe w L Wr E ⊢ io.writerOkLe w L' Wr E := by
+  iintro #Hw
+  iunfold io.writerOkLe at Hw
+  iunfold io.writerOkLe
+  imodintro
+  iintro %p %dq %chunk %bs %c %hle %Φ !> Hpre HΦ
+  have hle' : bs.length + chunk.length ≤ L := Nat.le_trans hle h
+  iapply Hw $$ %p %dq %chunk %bs %c %hle' Hpre
+  iexact HΦ
+
 /-- **The writer's contract at a weaker error predicate** (F2b-2 (c), 2026-12-05). -/
 theorem io.writerOk_weaken (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
     (E E' : GoInterface → IProp GF) :
