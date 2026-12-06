@@ -119,6 +119,8 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
     auth.authStore.RoleRevokePermission.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r role key rangeEnd b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hrolelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eRNF, #HeRNF⟩
   icases authErrVar_of_init .permissionNotGranted $$ Hpkg with ⟨%ePNG, #HePNG⟩
   simp only [AuthErr.var]
@@ -424,7 +426,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
       rw [hz]; iexact Hkept
     ipureintro
     exact ⟨by decide, show 0 < rr.name.length by
-        rw [Hrrn]; exact List.length_pos_iff.2 ((Hok st0 Hl0).2.2.2.2 role (by rw [Hlook]; rfl)),
+        rw [Hrrn]; exact List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 role (by rw [Hlook]; rfl)),
       show rr.name.length ≤ _ by rw [Hrrn]; exact Hrolelen st0 Hl0 role (by rw [Hlook]; rfl), hps', Hsrt0.filter _⟩
   inext
   iintro ⟨HL, Hsw, Huu⟩
@@ -435,7 +437,7 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
   have hstep : roleRevokePermissionR role key rangeEnd st0 (.next (bump (putRole st0 role ps'))) := by
     simp only [roleRevokePermissionR, Hlook, hsome, ↓reduceIte, hps'eq]
-  obtain ⟨Hrevfit, Hfit, -⟩ := Hok st0 Hl0
+  obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
   have Hfit' := (Hfit _ _ hstep rfl).1
   ihave #Hcn := capNextM_use M hs _ st0 (bump (putRole st0 role ps')) Hl0 hstep $$ Hcap
   wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 role ps') Post hs st0)
@@ -443,8 +445,8 @@ theorem auth.authStore.RoleRevokePermission.wp_tieB
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2)
       (fun p hp => Hpk st0 Hl0 h1 h2 role ps Hlook p (by rw [hps'eq] at hp; exact (List.mem_filter.mp hp).1)), ?_⟩
-    intro hM; subst hM; exact Hl0
-  have Hl1 := histLast_after M hs (putRole st0 role ps') rev (fun h => by subst h; exact Hl0) Hrev
+    intro hM; exact absurd hM (by simp [HMon])
+  have Hl1 := histLast_after M hs (putRole st0 role ps') rev (fun h => absurd h (by simp [HMon])) Hrev
   imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
   (try wp_auto)
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))

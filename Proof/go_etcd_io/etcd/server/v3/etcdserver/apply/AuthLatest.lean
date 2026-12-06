@@ -45,14 +45,14 @@ theorem latestOk_mono (M : auth.AuthMode) (hs : List auth.AuthState) (P Q : auth
     (h : ∀ stl, P stl → Q stl) (hp : latestOk M hs P) : latestOk M hs Q := by
   cases M with
   | on γa => intro stl hl; exact h stl (hp stl hl)
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem latestOk_and (M : auth.AuthMode) (hs : List auth.AuthState) (P Q : auth.AuthState → Prop)
     (hp : latestOk M hs P) (hq : latestOk M hs Q) : latestOk M hs (fun s => P s ∧ Q s) := by
   cases M with
   | on γa => intro stl hl; exact ⟨hp stl hl, hq stl hl⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- **One permission granted at the state `stl`** to the principal `ai` (`kvGranted`'s form for
@@ -77,7 +77,7 @@ theorem passedL_nil (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.Au
     passedL M hs ai [] := by
   cases M with
   | on γa => intro stl _ x hx; cases hx
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem passedL_append (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
@@ -89,7 +89,7 @@ theorem passedL_append (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth
     rcases List.mem_append.1 hx with hx | hx
     · exact h1 stl hl x hx
     · exact h2 stl hl x hx
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem refusedL_append_right (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
@@ -99,7 +99,7 @@ theorem refusedL_append_right (M : auth.AuthMode) (hs : List auth.AuthState) (ai
     intro stl hl
     obtain ⟨x, hx, hn⟩ := h stl hl
     exact ⟨x, List.mem_append_right l1 hx, hn⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem refusedL_append_left (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM)
@@ -109,7 +109,7 @@ theorem refusedL_append_left (M : auth.AuthMode) (hs : List auth.AuthState) (ai 
     intro stl hl
     obtain ⟨x, hx, hn⟩ := h stl hl
     exact ⟨x, List.mem_append_left l2 hx, hn⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- **One check's latest verdict, in `granted1`'s form** (every request, N1b-1): a pass is the
@@ -130,7 +130,7 @@ theorem verdictL_one (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.A
       refine ⟨(k, e, op), List.mem_singleton.2 rfl, ?_⟩
       intro hg
       exact herr ((auth.permVerdictL_granted γa hs ai k e op err stl hl hv).2 hg)
-  | off => exact ⟨fun _ => trivial, fun _ => trivial⟩
+  | offN _ => exact ⟨fun _ => trivial, fun _ => trivial⟩
   | any => exact ⟨fun _ => trivial, fun _ => trivial⟩
 
 /-! ### The lease part of a check at the latest state (auth-lease S2, `notes/auth-lease-s2-draft.md`) -/
@@ -157,7 +157,7 @@ theorem leasePassedL_of_none (M : auth.AuthMode) (hs : List auth.AuthState) (ai 
     (h : ∀ k : GoString, I.lookup ⟨k⟩ ≠ some id) : leasePassedL M hs ai I id := by
   cases M with
   | on γa => intro stl _; right; intro k hk; exact absurd hk (h k)
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- A lease attaching no key is not refused, so a refusal of it gives anything. -/

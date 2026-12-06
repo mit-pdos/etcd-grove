@@ -112,7 +112,8 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
 `auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
-`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`). -/
+`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
+admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
@@ -168,9 +169,8 @@ theorem srvRestRWH_lessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   iunfold srvRestRWH at Hrw
   iunfold srvObjsOn at Hrw
   icases Hrw with ⟨Hrw, -, -, Hle, -⟩
-  iunfold srvRestRW at Hrw
-  icases Hrw with ⟨%r, Hrw, -⟩
-  ihave ⟨Hrw, -⟩ := (backend.rbOwn_split (GF := GF) γB (fun n : GoString => n = go!"lease") r).1 $$ Hrw
+  ihave ⟨%r, Hrw, -, -⟩ := srvRestRW_lend (GF := GF) γB (fun n : GoString => n = go!"lease")
+    [go!"lease"] (fun n => by simp) (fun n hn => by subst hn; unfold auth.authBkts; decide) $$ Hrw
   iframe Hle
   iexists r
   iexact Hrw
@@ -266,14 +266,17 @@ right hold the rest buckets present, and the members' client URLs are read-only.
 rows claimed a return where Go panics or is fatal; they still do above bbolt's `MaxValueSize`, as
 `isCluster` says.) (The auth-on snapshot plan's P5, 2026-11-03, the user's approval: at every auth
 mode `M`, the rest resource's part `srvRestOwn M` mode-indexed; true of Go: the rows write only the
-cluster's buckets and in-memory members, never the part's buckets.) -/
+cluster's buckets and in-memory members, never the part's buckets.) (#89 step 1c-A, 2026-12-05,
+coordinator-E #89 7442619791) The write right lends only the cluster's buckets, present (`srvClusterRW`;
+until then the whole `srvRestRW`, which now holds the auth buckets idle and decodable): the rows write
+only them (`SetDowngradeInfo`, `cluster`). -/
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF := GF) c) := by
@@ -290,7 +293,7 @@ def clusterApplyRest (c : Loc) : IProp GF :=
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyRest_persistent (c : Loc) : Persistent (clusterApplyRest (GF := GF) c) := by
@@ -515,9 +518,8 @@ instance srvSnapRO_persistent (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 
 /-- (2026-11-01, J8a-1, item 7) **The auth store's contract mode off, from auth off**: `authOn` is the
 mode's `isOn`, which only `.off` is not (`specSnapM`'s `hoff` from the run's `authOn = false`). -/
-theorem authMode_off_of (E : apply.AEnv GF) (h : E.authOn = false) : E.authMode = auth.AuthMode.off := by
-  unfold apply.AEnv.authOn at h
-  cases hm : E.authMode <;> simp_all [auth.AuthMode.isOn]
+theorem authMode_off_of (E : apply.AEnv GF) (h : E.authOn = false) : E.authMode = auth.AuthMode.off :=
+  E.authOff h
 
 /-- (2026-11-01, J8a-1, item 5) **The bundle at the next backend**: `srvSnapRO` at the environment
 `E'` a snapshot install moves to (`beSucc`: the store's handle and names, the auth store's reader

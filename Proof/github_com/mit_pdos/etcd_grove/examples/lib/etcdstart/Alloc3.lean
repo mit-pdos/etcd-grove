@@ -104,6 +104,89 @@ theorem srvRdCtxInv_reg (γ : SrvRaft) (r : GName) (issued : GName) :
 cluster's names `γ` with the member's own storage registry `reg` (2026-10-27, the server port: the
 server's `SrvRaft` names one registry, and each member's `bootstrap` joins its own; the cluster's
 invariants do not read it, so they hold at `{γ with reg}` as at `γ`). -/
+theorem memberBoot_ofK (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
+    (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
+    (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
+    (Hx : x = γs.slog)
+    (Hiss : γk.ids.issued = issued) (Hwn : γk.ids.wn = wn) (Hfs : γk.ids.fs = fs)
+    (Hgen : γk.ids.gen = gen)
+    (Hc0 : γk.c0 = W64 0)
+    (Hch : γk.ch0 = apply.alarmChain false false false) (Hlog : γk.log0 = [[], []])
+    (Hvs : γ.vs = ps) (cmp : Bool) (Hkc : γk.cmp = cmp)
+    -- (lease-mono3, 2026-11-06, Scope §1) the cluster's lease mode `lm`; (step 2, 2026-11-14;
+    -- until then `lm ≠ .revocable`) in the revocable mode the member's prefix one of the cluster's
+    -- grant prefixes, which meet their condition (`kvPfxOk`)
+    (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
+    (Hklg : γk.lm = lm) (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps)
+    (hpo : kvPfxOk γk)
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode
+    (Hns : ¬ clusterNoSnap γ.cl) (n : Nat) :
+    ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
+      idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
+      srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
+      ((idPfxOf (W16 (uint.Z id)), n) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
+        idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), n) x ∗
+        (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
+          nodeVacant γ.cl id) ∗
+        ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit)) -∗
+      idWaitTokAt wn (idPfxOf (W16 (uint.Z id)), n) -∗
+      ghostMapAuth reg 1 (∅ : GMap Loc MemStorNamesRec) -∗
+      srvApi.newServerStoreFreshA γs -∗ ghostMapAuth cok 1 (∅ : GMap w64 mvcc.Log) -∗
+      ghostMapAuth rev 1 (∅ : GMap w64 Unit) -∗
+      -- (etcd-dist D7) its prefix's generators' facts, on its machine
+      idPfxInv gen (idPfxOf (W16 (uint.Z id))) ==∗
+      ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
+        ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk ∧ ρ.ids.gen = γk.ids.gen⌝ ∗
+        memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
+          lm := by
+  subst Hx
+  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
+  ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
+  -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
+  ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
+  · rw [Hiss, Hwn, Hfs, Hgen]; iexact Hcl
+  ihave #Hpik : idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) $$ []
+  · rw [Hgen]; iexact Hpi
+  ihave #Hkfk : idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), n) γs.slog $$ []
+  · rw [Hfs]; iexact Hkf
+  ihave #H0k : idNoZero γk.ids $$ []
+  · iunfold idNoZero; rw [Hiss]; iexact H0
+  imod (srvMemberBoot_allocK (GF := GF) { γ with reg := reg } cnt γk id cok γs.slog n
+    (fun h => hpfx (Hklg.symm.trans h)) hpo) $$ Hkv' Hclk Hpik Hkfk H0k Hp
+    [Hwt0] with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
+  · rw [Hwn]; iexact Hwt0
+  obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hkc', hrl', hcr', hklg', hwn', hfs', hinc',
+    hgen', hcg⟩ := Hρ
+  icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
+  imodintro
+  iexists ρ
+  isplitr
+  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hkc', hcr'⟩, hcg, hgen'⟩
+  iunfold memberBoot
+  simp only [env₀]
+  rw [hiss', hcnt, hraft, Hiss]
+  rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', Hiss])]
+  ihave #Hsrl' := srvRaftLogInv_reg γ reg $$ Hsrl
+  ihave #Hpm' := srvPropMint_reg γ reg γk.ids $$ Hpm
+  ihave #Hrc' := srvRdCtxInv_reg γ reg issued $$ Hrc
+  ihave Hnb' : nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
+      nodeVacant γ.cl id $$ [Hnb]
+  · rw [Hvs]; iexact Hnb
+  rw [hcok]
+  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hkvρ Hwt Hsd Hreg
+  isplitr
+  · ipureintro
+    refine ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
+      hpfx, ?_, trivial, by rw [hkc', Hkc], trivial,
+      (by rw [hklg', Hklg]; exact hrun)⟩
+    rw [hpfx]; exact HΦ
+  isplitr
+  · ipureintro; exact Hns
+  iexact H0'
+
+/-- **`memberBoot` from the allocations, at the prefix's first key** (`memberBoot_ofK` at the incarnation `0`). -/
 theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (reg : GName)
     (issued cnt wn fs gen : GName) (γk : KVNames) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (id : w64) (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (cok rev : GName) (x : GName)
@@ -141,50 +224,14 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
         ρ.rd.kv.log0 = γk.log0 ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
         memberBoot { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp) Φs id cmp
           lm := by
-  subst Hx
-  iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
-  ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
-  -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
-  ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
-  · rw [Hiss, Hwn, Hfs, Hgen]; iexact Hcl
-  ihave #Hpik : idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) $$ []
-  · rw [Hgen]; iexact Hpi
-  ihave #Hkfk : idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), 0) γs.slog $$ []
-  · rw [Hfs]; iexact Hkf
-  ihave #H0k : idNoZero γk.ids $$ []
-  · iunfold idNoZero; rw [Hiss]; iexact H0
-  imod (srvMemberBoot_alloc (GF := GF) { γ with reg := reg } cnt γk id cok γs.slog
-    (fun h => hpfx (Hklg.symm.trans h)) hpo) $$ Hkv' Hclk Hpik Hkfk H0k Hp
-    [Hwt0] with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
-  · rw [Hwn]; iexact Hwt0
-  obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hkc', hrl', hcr', hklg', hwn', hfs', hinc',
-    hgen', hcg⟩ := Hρ
-  icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
+  iintro #H1 #H2 #H3 #H4 #H5 #H6 Hs Hw Hr Hi Hc Hv #Hp
+  imod (memberBoot_ofK γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0 Hch
+    Hlog Hvs cmp Hkc lm hrun Hklg hpfx hpo HΦ Hns 0) $$ H1 H2 H3 H4 H5 H6 Hs Hw Hr Hi Hc Hv Hp with ⟨%ρ, %Hρ, Hmb⟩
   imodintro
   iexists ρ
-  isplitr
-  · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hkc', hcr'⟩, hcg⟩
-  iunfold memberBoot
-  simp only [env₀]
-  rw [hiss', hcnt, hraft, Hiss]
-  rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', Hiss])]
-  ihave #Hsrl' := srvRaftLogInv_reg γ reg $$ Hsrl
-  ihave #Hpm' := srvPropMint_reg γ reg γk.ids $$ Hpm
-  ihave #Hrc' := srvRdCtxInv_reg γ reg issued $$ Hrc
-  ihave Hnb' : nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ raftState γ.cl id RaftState.init ∗
-      nodeVacant γ.cl id $$ [Hnb]
-  · rw [Hvs]; iexact Hnb
-  rw [hcok]
-  iframe Hnb' Hsrl' Hcl' Hpi' Hkf' Hpm' Hrc' Hsh Hidx Hcok Hrev Hnk Hkvρ Hwt Hsd Hreg
-  isplitr
-  · ipureintro
-    refine ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
-      hpfx, ?_, trivial, by rw [hkc', Hkc], trivial,
-      (by rw [hklg', Hklg]; exact hrun)⟩
-    rw [hpfx]; exact HΦ
-  isplitr
-  · ipureintro; exact Hns
-  iexact H0'
+  iframe Hmb
+  ipureintro
+  exact ⟨Hρ.1, Hρ.2.1, Hρ.2.2.1, Hρ.2.2.2.1, Hρ.2.2.2.2.1, Hρ.2.2.2.2.2.1⟩
 
 /-- **The cluster's ghost state, from the peers' unregistered HTTP protocols** (`alloc3`'s
 allocation, on the start bundles' pieces; until hub step 7's steps 7-8 also used directly by the

@@ -99,7 +99,7 @@ recorded at an index at least `n`, and a refusal names why (`adminRefusalFrom`);
 def adminVerdictFromO (M : AuthMode) (n : Nat) (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (err : GoInterface) : IProp GF :=
   match M with
-  | .off => iprop(⌜err = GoInterface.nil⌝)
+  | .offN _ => iprop(⌜err = GoInterface.nil⌝)
   | .any => iprop(True)
   | .on γa => iprop((∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗
         ⌜n ≤ i ∧ (err = GoInterface.nil → adminOk st (oinfo.map authInfoM))⌝) ∗

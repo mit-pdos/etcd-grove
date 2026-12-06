@@ -285,7 +285,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iunfold leaseGrantedResp
         icases Hgr with ⟨%gl, #Hgl, #Hgreq⟩
         iexists i, t, e, gi, hh, rv
-        iframe Hh Hrv Hown Hid' Ht He
+        iframe Hh Hrv Hown Hid' Ht He Hhpb Hrpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         isplitr
@@ -377,7 +377,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iunfold leaseGrantedResp
         icases Hgr with ⟨%gl, #Hgl, #Hgreq⟩
         iexists i, t, e, gi, hh, rv
-        iframe Hh Hrv Hown Hid' Ht He
+        iframe Hh Hrv Hown Hid' Ht He Hhpb Hrpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         isplitr

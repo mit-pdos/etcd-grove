@@ -249,7 +249,7 @@ either
     (2026-11-04: `init` writes its current meta with txid 1, the fork's `init` is crash-safe,
     a commit only raises it, and `WriteTo` copies a database of txid at least 1; a reader of
     txid 0 would make `ReleasePendingPages` release pages a reader sees,
-    `nonissues/bbolt-txid0-reader-release.md`).
+    `issues/bbolt-init-torn-meta-reader-pages-reused.md`).
   (Round 1's clause "no user value holds a valid meta at a probed offset" is gone: D18's fork
   change makes it unnecessary, and no `Commit` could keep it, since `Put` takes arbitrary bytes.
   The one valid meta this list requires stops the probe at page 0 or page 1.)
@@ -495,21 +495,17 @@ theorem boltState_read_au (γ : BoltName) (D : Data) :
         <{ boltState γ q D', COMM boltState γ 1 D ∗ ⌜D' = D⌝ }> := by
   unfold boltState; exact boltState_read_au' _ _ _
 
-/-- The same for a commit from `D` to `S` (the versioned update `Tx.Commit` takes). -/
-theorem boltState_commit_au (γ : BoltName) (D S : Data) :
-    boltState (GF := GF) γ 1 D ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = D⌝ ∗ boltStateV γ 1 S (ν + 1), COMM boltState γ 1 S }> := by
-  unfold boltState boltStateV; exact boltState_commit_au' _ _ _ _
+-- `boltState_commit_au` and `commitAU_of_unversioned` (the commit update `Tx.Commit` takes, whose commit hands
+-- over `boltSynced`, B8′): `ApiCrash.lean`, beside `boltSynced`.
 
-/-- **A commit update over `boltState` is one over `boltStateV`** (what a caller holding the
-unversioned update gives `Tx.Commit`). -/
-theorem commitAU_of_unversioned (γ : BoltName) (Db Dn : Data) (Q : IProp GF) :
-    AU <{ ∃∃ (D' : Data), boltState (GF := GF) γ 1 D' }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = Db⌝ ∗ boltState γ 1 Dn, COMM Q }> ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = Db⌝ ∗ boltStateV γ 1 Dn (ν + 1), COMM Q }> := by
-  unfold boltState boltStateV; exact commitAU_versioned _ _ _ _ _
+/-- **A read update over `boltState` is one over `boltStateV`** (B9: what a caller holding the
+unversioned read update gives `DB.Begin`, whose update is a family over `(D, ν)`, at `Q (D, _) := Q₀ D`). -/
+theorem readAU_of_unversioned (γ : BoltName) (Q : Data → IProp GF) :
+    AU <{ ∃∃ (q : Qp) (D : Data), boltState (GF := GF) γ q D }> @ ⊤ \ ↑γ.ns, ∅
+        <{ boltState γ q D, COMM Q D }> ⊢
+      AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ boltStateV γ q D ν, COMM Q D }> := by
+  unfold boltState boltStateV; exact readAU_versioned _ _ _
 
 /-- **A commit update, crash-aware or not** (K-8c, `notes/specs-only/ledger.md` 2026-12-03): with
 `nc = false` the update `A Q` itself; with `nc = true` an update that opens only given the
@@ -601,6 +597,19 @@ theorem boltImageRcpt_gen (G : GooseGlobalGS hlc GF) (L L' : GooseLocalGS GF) (b
     boltImageRcpt (hG := ⟨G, L⟩) bs ⊢ boltImageRcpt (hG := ⟨G, L'⟩) bs := by
   unfold boltImageRcpt fileRcpt
   exact .rfl
+
+/-- **A non-empty database's image is not empty** ((iii′), B4-R R4, 2026-12-05; etcd-grove-03 #50 7439081520,
+coordinator-E 7439045295): `boltImage`'s first case is the empty file of `∅` (`boltImage [] ∅` holds, an empty
+file is what `Open` initializes), and a well-formed file is no empty byte string (`fileImage_nil_not`). What
+upgrades a settled durable file (`fileHoldsMDurS`, `ApiCrash.lean`) to the crash-mode `Open`'s `fileHoldsMDurC`
+when its data is known non-empty. -/
+theorem boltImage_pos {bs : List w8} {D : Data} (h : boltImage bs D) (hD : D ≠ ∅) : 0 < bs.length := by
+  unfold boltImage at h
+  rcases h.2 with ⟨-, hD0⟩ | ⟨C, hi, hm, -⟩
+  · exact absurd hD0 hD
+  · cases bs with
+    | nil => exact absurd hm (fileImage_nil_not C hi)
+    | cons _ _ => simp
 
 end vocab
 

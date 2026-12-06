@@ -77,7 +77,7 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
-    (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     (lm : lease.Mode) (Hlm : lm = .mono → lease.leasesNoExpiry)
     (Hauth : d.cfg.auth = true → lm = .revocable → lease.leasesNoExpiry)
     (i : Nat) (m : Member) (hm : d.members[i]? = some m) (σ : state) (Hσ : ServerStart m σ)
@@ -148,8 +148,8 @@ theorem member_boot_dist [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sem
           _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange
           (fun {_} {_} => _root_.Perennial.EtcdGrove.bootstrap.wp_proof_dist)
           mvcc.api.mvccApi_names_nonempty_law_holds))
-      v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hbf (BootGoD.of_wf Hd) Hrun HLv
-      Henv.authRecords Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
+      v d i m (distPs d) (distCtxs d) boot lm hm Hauth Hfips Hmux Hbf (BootGoD.of_wf Hd) Hrun HLv
+      Henv.underQuota Henv.repliesFit Henv.disk inferInstance)
     $$ [Htok Hwa Hshare]
   · iframe; iframe #
     iintro -

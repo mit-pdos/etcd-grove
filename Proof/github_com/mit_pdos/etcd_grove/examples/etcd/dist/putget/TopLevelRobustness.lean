@@ -38,6 +38,7 @@ public import Net.Statement.DistBridgeExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyClient
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -87,7 +88,7 @@ def PutgetBoot : Prop :=
     [_root_.Perennial.fmt.Assumptions] [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (peer client : GoString)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (_Hbf : etcdstart.BootFacts id ctxs boot)
-    (_Haf : authRecordsFit) (_Hbuq : apply.backendUnderQuota) (_Hrf : grpcRepliesFit)
+    (_Hbuq : apply.backendUnderQuota) (_Hrf : grpcRepliesFit)
     (_Hdbo : storage.diskOk)
     (_Hbg : etcdstart.BootGo1 name peer client id ctxs boot) (_Hfips : crypto.fips140.GodebugFips140Off)
     (σm σc : state) (_Hm : MemberFiles σm) (_Hc : ClientFiles σc)
@@ -104,11 +105,12 @@ def PutgetBoot : Prop :=
 /-- **`putget_safe` from the two machines' boot WPs** (see the file header), by the all-stable bridge
 over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), with each machine's `FsInit` from the statement. -/
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
-  intro _ _ _ _ peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc g
+  intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv Hbinlog
+  refine etcdNetExts_robust ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
-    (fun hb => HS peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
+    (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc
       Hlp Hlc HEnv Hbinlog hb) (startAddrs_nodup peer client) (startAddrs_ok peer client)
   refine etcdNetExts_initP g _ ?_
   intro m hm
@@ -227,7 +229,7 @@ proved (`member_boot`), the client's boot is proved (`client_boot`), the bridge 
 the client's `Put`/`Get` by the client's specs since stage B′). -/
 theorem putget_safe : putget_safe.spec := by
   refine putget_safe_of_boot ?_
-  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm σc
+  intro _ _ _ _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc
     Hm Hc Hlp Hlc HEnv Hbinlog G hb
   iintro Hs
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
@@ -241,7 +243,7 @@ theorem putget_safe : putget_safe.spec := by
     match i, hm with
     | 0, hm =>
       simp only [system, List.getElem?_cons_zero, Option.some.injEq] at hm; subst hm
-      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Haf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
+      exact member_boot peer client Hlp Hlc id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm Hm HEnv
         (Hbinlog σm (by simp)) c
     | 1, hm => simp only [system, List.getElem?_cons_succ, List.getElem?_cons_zero,
         Option.some.injEq] at hm; subst hm; exact client_boot Hfips client Hlc σc (Hbinlog σc (by simp)) c.view id

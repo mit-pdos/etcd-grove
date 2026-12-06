@@ -2,13 +2,13 @@
 
 # Its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the statement of `Net/Spec/github_com/mit_pdos/etcd_grove/examples/net/shutdown/TopLevelRobustness.lean` has premises that hold
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the statement of `Net/Spec/github_com/mit_pdos/etcd_grove/examples/net/shutdown/TopLevelRobustness.lean` has premises that hold
 together with `Robust`'s antecedents: every machine fresh with no listener, and no connection (`Robust`'s `extsInitGlobal`). Checked by `etc/premise-witness.py`.
 -/
 module
 
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.net.shutdown.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 open Robustness
 
-theorem shutdown_crash_robust.premisesSat : premise_sat% shutdown_crash_robust.spec := by
+theorem shutdown_crash_robust.premisesSat : assumption_sat% shutdown_crash_robust.spec := by
   intros
   refine ⟨freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0, robustStart_same (σ := freshState ((default : Net.NetLocal), ((), ()))) (by simp [system]) (fresh_freshState _)
     (by exts_init) (by exts_init)⟩

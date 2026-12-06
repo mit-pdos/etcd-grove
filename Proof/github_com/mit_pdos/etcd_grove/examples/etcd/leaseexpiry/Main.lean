@@ -87,7 +87,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   have wp_Grant := lessor.Grant.specP_of wp_Grant
   have wp_TimeToLive := lessor.TimeToLive.specP_of wp_TimeToLive
   have wp_Leases := lessor.Leases.specP_of wp_Leases
-  intro N id ctxs boot Hbf Htb Hlev Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo HlP Hms hAs
+  intro N id ctxs boot Hbf Htb Hlev Hrb48 HrbN HwbN Hbuq Hrf Hdbo HlP Hms hAs
   wp_start as ⟨Hstart, Htok, #Hprem⟩
   -- (hub step 7) the client address's listen right, out of the member's start bundle (to `Serve`)
   icases etcdstart.memberStartRes_client _ _ _ rfl $$ Hstart with ⟨Haddr, Hstart⟩
@@ -141,7 +141,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   wp_apply (wp_StartServer N go!"leaseexpiry" go!"127.0.0.1:23986" go!"127.0.0.1:23976" lg
       (LogEntry.toEntries boot 0) ctxs (leaseexpiryDir id) id γ ρ E₀ Φs γn .revocable Htb Hrb48
       HrbN HwbN hvs hrule hboot hblen hγn1 hγn2 Hdirok
-      (by simp [leaseexpiryDir, dirOne]) (rafthttp.bootCfg_dirOne id _) (by decide) (by decide) (by decide) (by decide) Haf Hbuq
+      (by simp [leaseexpiryDir, dirOne]) (rafthttp.bootCfg_dirOne id _) (by decide) (by decide) (by decide) (by decide) Hbuq
       Hdbo) $$ [Htok Hmb Hfresh]
     as %srv %err Hr
   · iframe; iframe #

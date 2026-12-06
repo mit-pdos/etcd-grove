@@ -249,7 +249,8 @@ backend's batch session admits only `Unlock` after an `UnsafeDelete`, and the de
 at `End`: the review of round 14): what comes back is `End` for the transaction, as
 `Txn.End.contract` states it at a write view, **once** (2026-11-06: a one-shot wand, until then a
 Hoare triple, which is persistent: it would let `End` run twice on one transaction, whose second
-`Unlock` of the batch lock panics, so the law was false; `lessor.Revoke` calls it once). -/
+`Unlock` of the batch lock panics, so the law was false; `lessor.Revoke` calls it once). ((O5), 2026-12-05) `End`'s batch-lock invariant comes from the caller's update
+`|={⊤}=> Pk ∗ Z`, as in `Txn.End.contract`. -/
 abbrev mvccTxn_leaseDelete.law : Prop :=
   ∀ (tw : GoInterfaceOk) γ trace σ pend (q : Qp) (bk : KBReal) (Pk : IProp GF) (t : Loc)
     (b : GoInterface) (key : GoSlice) (k : GoString) (dq : DFrac) (S : GoString → Prop)
@@ -260,14 +261,14 @@ abbrev mvccTxn_leaseDelete.law : Prop :=
     globalAddr go_etcd_io.etcd.server.v3.storage.schema.Lease ↦□ b ∗ key ↦*{dq} k ∗
     backend.rbPart bk.γB S r ∗
     ▷ (mvccBackend γ q (etcdStorage bk) Pk -∗ key ↦*{dq} k -∗ backend.rbPart bk.γB S (rbDel r leaseName k) -∗
-        (∀ (Q : IProp GF) (Ψ : val → IProp GF),
+        (∀ (Q Z : IProp GF) (Ψ : val → IProp GF),
           isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-              mvccBackend γ q (etcdStorage bk) Pk ∗ Pk ∗
+              mvccBackend γ q (etcdStorage bk) Pk ∗ (|={⊤}=> Pk ∗ Z) ∗
               AU <{ ∃∃ (σ1 : MvccState), mvccState γ σ1 }> @ ⊤ \ ↑mvccN, ∅
                 <{ ⌜σ1 = σ⌝ ∗ mvccState γ (σ1.notify pend) ∗ ⧖ (logCh (σ1.log ++ [pend])), COMM
                     AU <{ ∃∃ (σ2 : MvccState), mvccState γ σ2 }> @ ⊤ \ ↑mvccN, ∅
                       <{ ⌜σ2 = σ.notify pend⌝ ∗ mvccState γ σ2.commitPending, COMM Q }> }> -∗
-            ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Q -∗ Ψ #()) -∗
+            ▷ (mvccReaders γ 1 ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ Q ∗ Z -∗ Ψ #()) -∗
             WP (App (Val #(methods tw.ty go!"End" tw.v)) (Val #())) {{ Ψ }}) -∗ Φ #()) ⊢
   WP (App (App (Val #(methods (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete" #t))
@@ -392,18 +393,24 @@ abbrev mvccStLb_prefix.law : Prop :=
   ∀ (bk : KBReal) (L : Log) (c : Int) (L' : Log) (c' : Int),
   mvccStLb (GF := GF) bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
 
-/-- **At a commit, the backend's data is the image of the client's state** (`mvccImage_commit.law`
-at the apply thread's state `σ`, nothing pending: holding the lock's resource, no write transaction
-is open, so the writer's history is `σ`'s): the resources given back. -/
-abbrev mvccImage_commitSt.law : Prop :=
-  ∀ (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal) (Pk : IProp GF)
-    (S : backend.Data) (X : backend.VData),
-  isMvcc kv γ ∗ mvccState γ σ ∗ ⌜σ.pending = none⌝ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗
-    mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
-    backend.fkdOwn bk.γB (backend.fkVals S) ={⊤}=∗
+/-- **At a commit, the backend's data is the image of the client's state, at any mask holding
+mvcc's** (`mvccImage_commit.law` at the apply thread's state `σ`; 2026-12-05,
+`notes/specs-only/ledger.md`): with a fraction `q` of the store's backend share (which excludes the
+frozen and the restoring writer and pins the store's backend to `bk`) and the lock's resource (which
+excludes an open write transaction), nothing is pending, the store is registered at `bk`, and `S` is
+the image of `σ`'s history compacted at `σ.crev`; the resources given back. It runs inside bbolt's
+commit accessor, whose mask leaves `mvccN` open. -/
+abbrev mvccImage_commitE.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+    (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+  ↑mvccN ⊆ E →
+  isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
   mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
     backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
-    backend.fkdOwn bk.γB (backend.fkVals S) ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+    backend.fkdOwn bk.γB (backend.fkVals S) ∗
+    ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
 
 end commit
 

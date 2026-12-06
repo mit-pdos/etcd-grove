@@ -25,17 +25,21 @@ of `etc/goose.py`.
 
 ## Proof
 
-no, by an environment assumption (Upamanyu's choice (a), via coordinator-E, #50 7436803699, 2026-12-05):
-`etcdEnvAssumption` excludes a covered `pwrite`/`ftruncate`/`fallocate` failing with `EFBIG` at `maxBytes`,
-so the executions the robustness theorem covers never have a WAL or bbolt file reach ext4's 16 TiB limit,
-and this panic is outside them. Before the decision it blocked the proof: the theorem counts an exit
-(`Fatal`) as safe and a panic as a failure, and under the no-I/O-error assumption alone (`NoIoErr`,
-`walCov`) `EFBIG` stayed reachable (the reopened tail can be arbitrarily long,
-`notes/wal-units/noioerr.md`). The WAL unit `wal-stuck`, whose stuck-handle design rested on only the raft
-loop writing the WAL, is retired (`notes/wal-units/stuck.md`; branch `wal-stuck/2026-12-04`, kept).
+no, since 2026-12-05: the robustness theorem counts an exit (`Fatal`) as safe and a panic as a failure, and
+under the no-I/O-error environment assumption alone (`NoIoErr`, `walCov`) `EFBIG` stays reachable (the
+reopened tail can be arbitrarily long, `notes/wal-units/noioerr.md`), so this panic was reachable in the
+model and no WAL specification refutes it: the apply goroutine's `SaveSnapshot` really can fail there. The
+WAL unit `wal-stuck`'s writer-token design (only the raft loop writes) rested on a false premise (branch
+`wal-stuck/2026-12-04`, `notes/wal-units/stuck.md`, "Second blocker found 2026-12-05"). Upamanyu chose (a)
+(#50 7436803699): the statements over `etcdEnvAssumption` (and the WAL tester's) now assume that no file
+reaches ext4's largest file size (`NoFileMax`, `GooseLang/Ext/Fs/Assumptions.lean`: no `pwrite` starts at or
+past `maxBytes`, no resize targets past it). The panic needs the WAL tail at that size, so it is outside the
+executions those theorems cover: a precondition the environment, not etcd, meets. The proofs see it through
+the restricted semantics with a proof-only stall at `maxBytes` (`GooseLang/Ext/Fs/Stall.lean`).
 
 ## Notes
 
-Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). Decided 2026-12-05: (a), the environment
-assumption, on `robust-assume` (#50 7436803699). Not (b), a fork change bounding the WAL tail, nor (c), a
-named known limitation.
+Found 2026-12-05 by the `wal-stuck` unit (#50 7430256877). Options were (a) an environment assumption
+excluding `EFBIG` at the maximum file size (etcd-grove-03 and the worker supported it, #50 7430282682), (b) a
+fork change bounding the WAL tail, or (c) a named known limitation; Upamanyu chose (a) (#50 7436803699,
+branch `robust-assume/2026-12-04`).

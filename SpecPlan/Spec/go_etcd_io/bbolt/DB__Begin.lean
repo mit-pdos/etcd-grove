@@ -57,22 +57,25 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
   `boltOpened_closed`) or a failed commit lost its mapping (`dbBroken`: the client's state then
   says `broken`, `dbBroken_state`); no transaction; the token and the update come back.
 With `nc = true` the read update is crash-aware (`ncAUd`: it opens given the generation's
-`notCrashed`, ledger 2026-12-03). -/
+`notCrashed`, ledger 2026-12-03).
+The read update commits to the whole state `σ` read (`Q σ`, not only `σ.data`), so that a client
+learns what `σ` says of the version's durability (ledger 2026-12-04, B9: the reader's synced view;
+`Spec/`'s `DB.Begin.spec` gives `boltSynced γ ν`, true by the fork's F1 fix `9084601`). -/
 def DB.Begin.spec : Prop :=
-  ∀ [HasExt osFsExt] (nc : Bool) (db : Loc) (γ : BoltName) (ns w : Bool) (Q : Data → IProp GF),
+  ∀ [HasExt osFsExt] (nc : Bool) (db : Loc) (γ : BoltName) (ns w : Bool) (Q : BoltSt → IProp GF),
   {{ isBolt (GF := GF) db γ ns ∗
       (if w then emp else iprop(threadTok ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
-          <{ boltState γ q σ, COMM Q' σ.data }>)) Q)) }}
+          <{ boltState γ q σ, COMM Q' σ }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
   {{ (tx : Loc) (err : GoInterface), RET (PairV #tx #err);
       (⌜err = GoInterface.nil⌝ ∗ txDB tx db ∗ txLive tx 1 ∗ ∃ D : Data,
         (if w then iprop(boltTx tx γ 1 (TxView.wr D false ns) ∗ [∗list] p ∈ D.bktPaths, bktOwn tx γ p none 1)
-         else iprop(boltTx tx γ 1 (TxView.ro D false ns) ∗ Q D))) ∨
+         else iprop(∃ σ : BoltSt, ⌜σ.data = D⌝ ∗ boltTx tx γ 1 (TxView.ro D false ns) ∗ Q σ))) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ (dbClosed db ∨ dbBroken γ) ∗
         (if w then emp else iprop(threadTok ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
-            <{ boltState γ q σ, COMM Q' σ.data }>)) Q))) }}
+            <{ boltState γ q σ, COMM Q' σ }>)) Q))) }}
 
 end spec
 

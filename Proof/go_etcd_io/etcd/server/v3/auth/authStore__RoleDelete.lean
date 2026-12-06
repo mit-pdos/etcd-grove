@@ -109,20 +109,22 @@ theorem auth.authStore.RoleDelete.wp_tieB
     auth.authStore.RoleDelete.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r role en sc0 be
   wp_start as ⟨#Hinv, #Hr, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap, %Hnames⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .roleNotFound $$ Hpkg with ⟨%eRNF, #HeRNF⟩
   icases authErrVar_of_init .invalidAuthMgmt $$ Hpkg with ⟨%eIAM, #HeIAM⟩
   simp only [AuthErr.var]
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
-  iunfold tokenProviderOk at Htpok
+  ihave Htpok := tokenProviderOk_F _ _ HMon $$ Htpok; iunfold tokenProviderOkF at Htpok
   icases Htpok with ⟨%Atp, %tpi, %Htpi, -, -, -, #HInval, -, -⟩
   subst Htpi
   iunfold roleDeleteReqIs at Hr
   icases Hr with ⟨%Hrnn, #HN⟩
   iunfold authWRxB at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
-  iunfold flagAt at Hen
+  ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
@@ -162,7 +164,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
     isplitl [Hcs]
     · iapply csContract_noWriteF P f Pre Q Post (by nofun) $$ Hcs
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -220,7 +222,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     isplitr
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun _ => rfl, fun h => by cases h⟩
@@ -448,10 +450,10 @@ theorem auth.authStore.RoleDelete.wp_tieB
         iframe Huu Hunm Hupw Hsl' Huo
       ipureintro
       refine ⟨Hws, hsorted', by
-          rw [Hurn]; exact List.length_pos_iff.2 ((Hok true st0 Hl0).2.2.2.1 nm (by simp [hlook0])),
+          rw [Hurn]; exact List.length_pos_iff.2 ((stepOk_at (Hok true) st0 Hl0).2.2.2.1 nm (by simp [hlook0])),
         by rw [Hurn]; exact hnmlen, fun x hx => ?_⟩
       rw [hroles'] at hx
-      exact (Hok true st0 Hl0).2.2.1 nm roles hlook0 x (Hurr ▸ (List.mem_filter.1 hx).1)
+      exact (stepOk_at (Hok true) st0 Hl0).2.2.1 nm roles hlook0 x (Hurr ▸ (List.mem_filter.1 hx).1)
     inext
     iintro ⟨HL, Hsw, -⟩
     (try wp_auto)
@@ -492,7 +494,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
   have hstep : roleDeleteF en role st0 = .next (bump (delRole st0 role)) := by
     simp [roleDeleteF, hnr, Hrr.1]
-  obtain ⟨Hrevfit, Hfit, -⟩ := Hok en st0 Hl0
+  obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at (Hok en) st0 Hl0
   have Hfit' := (Hfit _ _ rfl hstep).1
   ihave #Hcap1 := Hcap
   ihave #Hcn := capNextM_step M hs (roleDeleteF en role) st0 (bump (delRole st0 role)) Hl0
@@ -501,8 +503,8 @@ theorem auth.authStore.RoleDelete.wp_tieB
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_delRole _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
-    intro hM; subst hM; exact Hl0
-  have Hl1 := histLast_after M hs (delRole st0 role) rev (fun h => by subst h; exact Hl0) Hrev
+    intro hM; exact absurd hM (by simp [HMon])
+  have Hl1 := histLast_after M hs (delRole st0 role) rev (fun h => absurd h (by simp [HMon])) Hrev
   imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
   (try wp_auto)
   wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -555,7 +557,7 @@ theorem auth.authStore.RoleDelete.wp_tieB
   isplitl [HPost]
   · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hsnap; iframe Hbe Hbeok
   isplitl [Header state sizeCache unknownFields]
   · iunfold respOk; isplitr
     · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩

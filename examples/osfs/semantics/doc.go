@@ -2,7 +2,7 @@
 // file extension's trusted semantics (GooseLang/Ext/Fs/{Impl,Tree,Paths}.lean,
 // with the trusted models TrustedCode/{os,syscall}.lean and
 // TrustedCode/golang_org/x/sys/unix.lean) and of the client premises a theorem
-// may state beyond it (GooseLang/Ext/Fs/Premises.lean).
+// may state beyond it (GooseLang/Ext/Fs/Assumptions.lean).
 //
 // Each file is one decision: its doc comment says what the model does, the
 // Lean names that encode it, the outcome it allows or excludes, and why
@@ -109,7 +109,7 @@
 //	locks_blocking.go             blocking requests wait (a step     LockStep (nb, self), ErrnoZero "OfdLock",
 //	                              to itself, 2026-11-20) or fail     MapLockOk "Flock"
 //	locks_spurious_eagain.go      EAGAIN with no conflict in the     LockStep (failure arm), Close's comment;
-//	                              model, non-blocking (2026-11-19)   Premises.lean: IoCovers (blocking OFD only),
+//	                              model, non-blocking (2026-11-19)   Assumptions.lean: IoCovers (blocking OFD only),
 //	                                                                 MapLockOk "Flock" (2026-11-20)
 //	locks_close_crash.go          released at close and at a crash   Close, MachineCrash, FsInit
 //	locks_mmap_close.go           a mapping keeps them past close    MapDesc, ProcState.mapDesc, Close,
@@ -147,21 +147,46 @@
 //	model_os_copy_file_range.go   io.Copy of files: copy_file_range  os.lean: model.copyFileRangeRound,
 //	                              as PRead + PWrite (pending review) pollCopyFileRange, File.copyFileRange.impl
 //
+// etcd's first start over a crashed WAL (2026-12-04): the trace-level assumptions of the interim
+// trust-boundary axiom bootstrap.wp_proof_dist over wal.bootResLeftD (BootLeft.lean's
+// memberAreasLeft, three cases; notes/etcd-crash-b4-trusted.md, "Case (C)"), condition 1 of #50
+// comment 7416967665. Measured by walcrash/ (main.go: etcd's real NewServer, a ptrace kill at the
+// entry of the first fsync after the first rename; run-on-c.sh: kills K, power losses P0/P1 on
+// fs-config's C filesystems); results in notes/axiom-review/b4-walcrash/results.md:
+//
+//	walcrash: create-{K,P0,P1}    wal.Create killed between rename   allowed and covered: case (C), walAreaUnnamedA
+//	                              and the parent's fsync; the        (walAreaBlankA without WalFs.walNamed) with
+//	                              restart takes the fresh branch,    dataAreaLeftA … false; bootOk as at a fresh
+//	                              its state equal to a fresh start's start (measured on C, 2026-12-04: K, P0, P1)
+//	walcrash: discard-{K,P0,P1}   wal.Discard (bootstrap's) killed   allowed and covered: case (C) (Discard's AU₁,
+//	                              between rename and syncDir; the    unnamed at ic+1, db removed first); same
+//	                              same check                         (measured on C, 2026-12-04: K, P0, P1)
+//	walcrash: wn1                 WN-1: a populated db, Create, a    excluded: case (C) pairs walAreaUnnamedA with
+//	                              Discard killed after its rename:   dataAreaLeftA … false only; dropping walNamed
+//	                              Exist false, no removal, the       from walAreaBlankA (case (B), any db) would
+//	                              populated db kept by the fresh     admit it (measured on C, 2026-12-04: a
+//	                              branch (Key bucket non-empty)      counterexample, the outcome is FS-independent)
+//	walcrash: wt1                 WT-1: a blank WAL whose first      excluded: walAreaBlankA's never-torn wand
+//	                              state record's Type byte is torn   □ (walTornI dir i -∗ False) stays (measured
+//	                              (built: C's whole sectors and one  on C, 2026-12-04: Unsaved errors, the WAL is
+//	                              page never give this tear): the    kept, RecoverSnapshotBackend fails,
+//	                              restart branch, Logger.Panic       Logger.Panic, exit 2)
+//
 // Client premises (not part of the semantics; a theorem states them):
 //
-//	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
-//	premise_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
-//	premise_w1_one_moment.go      an accepted WAL frame's core (but  W1, W1Bytes, AsOfOne, AsOfW,
+//	assumption_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
+//	assumption_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
+//	assumption_w1_one_moment.go      an accepted WAL frame's core (but  W1, W1Bytes, AsOfOne, AsOfW,
 //	                              its Type, bytes 8-9) is as of one  frameCore, acceptsFiles, W1Sat
 //	                              moment (etcd's WAL; approved       (wal/W1.lean)
 //	                              2026-11-29; Type exempt, 2026-12-01;
 //	                              in etcd's crash premise etcdCQ,    etcdCQ, etcdFsSem, w1_durCrash
 //	                              2026-12-03)                        (lib/etcdstart/FsExts.lean)
-//	premise_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
+//	assumption_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
 //	                              (assumed; user, 2026-11-15)        (NoIoErr.lean: noIoErr_keeps)
 //	                              + OFD lock requests, dir reads     IoCovers "OfdLock"/"DirReadNext",
 //	                              (assumed, measured as support:     ErrnoZero "DirReadNext" (ENOENT kept)
-//	                              premise_no_io_err_test.go; user,
+//	                              assumption_no_io_err_test.go; user,
 //	                              2026-11-19)
 //	                              + errnos of a failing unlink/rmdir PathErrno (ENOENT, EISDIR, ENOTEMPTY;
 //	                              (assumed, measured as support:     NoIoErr.lean: noIoErr_good)
@@ -189,7 +214,7 @@
 //	                              TestNoIoErrEmfile; user, 2026-11-19)
 //	                              - flock (NoMapLockErr's: one       IoCovers (no "Flock")
 //	                              premise per call; user, 2026-11-20)
-//	premise_no_map_lock_err.go    no flock/mmap/munmap/madvise error NoMapLockErr, MapLockCovers, MapLockOk
+//	assumption_no_map_lock_err.go    no flock/mmap/munmap/madvise error NoMapLockErr, MapLockCovers, MapLockOk
 //	                              on chosen files (mmap: a mapping,  (NoMapLockErr.lean: noMapLockErr_keeps,
 //	                              or no return with no room left);   isFsStep_open_eintr)
 //	                              open with no free fd does not

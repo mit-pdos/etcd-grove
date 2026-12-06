@@ -14,7 +14,7 @@ loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping
 not yet taken, settled again at the new generation).
 
 **The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the first conjunct of the run's crash
-premise `etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
+premise `etcdCQ`; `Spec/go_etcd_io/bbolt/CrashAssumption.lean`: for the files the crash's tree names `db`, a torn meta page
 that validates is one change's, FNV-64a collision aside; `dbCrash`'s file is named `db`, `hN`), never vacuous at a
 crash (`boltCrashDb_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
 exists only for a database past `Open` (`issues/bbolt-init-not-crash-safe.md`).
@@ -27,7 +27,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 public import Spec.go_etcd_io.bbolt.ApiCrash
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import GooseLang.Ext.Fs.CrashTok
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.FileDur
 public import GooseLang.Ext.Fs.Tests
@@ -43,7 +43,7 @@ namespace backend
 open Iris Iris.BI Iris.ProofMode
 
 /-- (C-I1) **The crash premise** (`dbCrash`'s `hQ`): bbolt's `BoltCrashWhole`
-(`Spec/go_etcd_io/bbolt/CrashPremise.lean`, which states it and its evidence; one definition). The
+(`Spec/go_etcd_io/bbolt/CrashAssumption.lean`, which states it and its evidence; one definition). The
 checksum bytes are as of a change no later than the fields' (review `notes/axiom-review/c-i1-monotone.md`). -/
 abbrev BoltCrashWhole (I : Fs.Ino → Prop) (st st' : Fs.OsState) : Prop :=
   bbolt.BoltCrashWhole I st st'
@@ -169,11 +169,12 @@ database's inode `i0`, from the old generation's record `(i0, Dl, Dn)`, its `cra
 system's crash rest (with the files `Dx` other crash lemmas took, not `i0`) of a crash whose durable tree
 still names `i0` (`Named`): the inode `i0` holds `Dl` or `Dn` at the new generation, whole, with its
 txid's receipt, every byte durable, its size settled, no sync cut and its crash sizes known, as the
-crash-mode `Open` (`Open.specC`) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDurC_dur` gives
-`fileHoldsMDur`), and the crash rest with
+crash-mode `Open` (`Open.spec` (crash mode)) takes it (`bbolt.fileHoldsMDurC`; `fileHoldsMDurC_dur` gives
+`fileHoldsMDur`), or, a crash in `Open`'s `init` (B7), partly initialized at the empty data
+(`bbolt.fileHoldsMDurCI`), and the crash rest with
 `i0` taken. The mask holds bbolt's crash invariant's namespace (`hE`). From bbolt's
 `boltCrashRec_crash`, the record's instances being the program's (`HasExt.sem_eq`). -/
-theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
+theorem dbCrash {tt : Bool} [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.fsExt] [G : GooseGlobalGS HasLC.hasLC GF]
     (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : DBNames)
     (i0 : Fs.Ino) (Dl Dn : Data)
@@ -181,10 +182,10 @@ theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.f
     (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : bbolt.DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(bbolt.crashN γ.ns) : CoPset) ⊆ E := by simp) :
     ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
-      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' ={E}=∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx tt V' ={E}=∗
       ∃ D' : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
-        bbolt.fileHoldsMDurC (hG := ⟨G, L'⟩) i0 D' ∗
-        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) false V' := by
+        bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i0 D' ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i0 :: Dx) tt V' := by
   unfold dbCrashKeep onFs
   split
   · rename_i c _
@@ -206,7 +207,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 open Fs in
 /-- **A settled durable file the new tree names, at the new generation, settled again** (W6;
 `fileHoldsMDur_crash` with the new generation's `OsMeta`, `initMeta`: no sync cut, the crash sizes
-the size): what a crash leaves of a file the crash-mode `Open` (`Open.specC`) has not yet taken, which
+the size): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not yet taken, which
 it can then take. -/
 theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
     (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
@@ -235,6 +236,24 @@ theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLoc
     exact ⟨rfl, hfs, hfs, hfs, hpos, rfl, ⟨[f.size], rfl, fun x hx => by
       rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
   iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+
+open Fs in
+/-- **What a crash left of a database's file, the new tree naming it, at the new generation, the same**
+(B7): a settled durable database (`fileHoldsMDurC_crash`) or a partly initialized one
+(`bbolt.fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not
+yet taken, which it can then take. -/
+theorem fileHoldsMDurCI_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold bbolt.fileHoldsMDurCI
+  iintro Hr (Hf | ⟨%hD, Hf⟩)
+  · icases fileHoldsMDurC_crash Q L L' D tt V' i hi hn Dt $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; ileft; iexact Hf
+  · icases bbolt.fileInitC_crash Q L L' D tt V' i hi hn $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; iright; iframe Hf; ipureintro; exact hD
 
 end crash
 

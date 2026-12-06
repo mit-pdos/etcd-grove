@@ -11,11 +11,11 @@ once, the **restart part**: restartN on `k₅` members (a follower stopped and r
 write lost) and restart1 (the one member stopped and restarted), each on a cluster of its own.
 
 Each panics if its check fails; so no check fails, for every value of the program's argument
-(`MainChecked`, `TopLevelDefs.lean`'s `etcdProgram`; the pure-premises plan's P4, 2026-11-24): it runs the
+(`MainChecked`, `TopLevelDefs.lean`'s `etcdProgram`; the pure-assumptions plan's P4, 2026-11-24): it runs the
 examples when the member count is in the range the proof covers (`ParamsOk`: `3 ≤ k₅ ≤ 300`), and
 otherwise returns at once. The Go test `TestMainCheckedRun` (`examples/etcd/all/checked_test.go`) shows
 the check passes and the part runs at `k₅ = 3`, and `TestParamsOk` that `ParamsOk` agrees with the former
-premise around its bounds. restartN's own theorem claimed `k ≤ 1000`; here it runs on at most 300
+assumption around its bounds. restartN's own theorem claimed `k ≤ 1000`; here it runs on at most 300
 members (the user's decision N2: with the tokens searched for `Hlow`).
 
 **Until 2026-11-27** the program also ran the KV part (txnlinfaultsN, partition's watches, compactwatch,
@@ -31,16 +31,23 @@ the net swap (2026-11-22) as `etcd_robust`, whose name the distributed theorem t
 (`Spec/.../examples/etcd/dist/`), and restored under this name. Since the swap `net` is the net extension's
 (`GooseLang/Ext/Net`): the program runs over `etcdNetExts` (`[idIssueExt, fsExt, netExt]`,
 `Proof/.../examples/lib/etcdstart/NetExts.lean`), the network starting with no connection and no listener
-(`Robust`'s premises on the extensions' initial states). (It took Net's hand-stated field facts of `net`'s
+(`Robust`'s assumptions on the extensions' initial states). (It took Net's hand-stated field facts of `net`'s
 structs, `net.FieldAssumptions`, until the Go-model overlays S6, 2026-11-24, translated `net`'s structs.)
 `HAs` (`addrsUnclaimed`) is as before the swap: (a) no other process binds or dials the addresses (the
 models' gRPC and HTTP traffic does not go through the net extension, so its closed network does not
 cover it), (b) the program's own connections to them are its verified or trust-boundary clients'.
 
-**What the file semantics assumes** (`etcdNetExts`, `Proof/.../examples/lib/etcdstart/NetExts.lean` and
-`FsExts.lean`, and the file extension's `GooseLang/Ext/Fs/Impl.lean`; not premises of the statement, part
-of the semantics it is stated over): no file operation fails with an I/O error (no `ENOSPC`, no `EIO`), and at
-every `open(2)` the process holds fewer descriptors than its `RLIMIT_NOFILE`. At the bound the process
+**The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
+every step of the execution; the statement is over each extension's own semantics, `etcdNetExtsReal`, and
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (no `ENOSPC`, no `EIO`: `NoIoErr`), **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after), no `flock`/`mmap`/`munmap` error
+(`NoMapLockErr`), and at
+every `open(2)` the process holds fewer descriptors than its `RLIMIT_NOFILE` (the crash conditions,
+`etcdCQ`, are vacuous: the machine does not crash). At the bound the process
 runs up to 301 members in one process, so a deployment the theorem describes has room for every
 member's WAL (each preallocates a 64 MB segment, `wal.SegmentSizeBytes`: about 19 GB at the bound, plus
 the members' bbolt files) and a descriptor limit above all members' files and sockets (rafthttp keeps
@@ -50,25 +57,25 @@ the semantics, and the theorem says nothing of it; measured only at `k = 3` (`Te
 This file only states it (to audit); the proof is to be in
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/all/TopLevelRobustness.lean`.
 
-**The premises** are the union of the two drivers' theorems': each cluster's member ids and bootstrap
-log (`BootFacts`), the server's opaque workload and environment premises once (`Haf`, `Hbuq`, `Hdbo`),
+**The assumptions** are the union of the two drivers' theorems': each cluster's member ids and bootstrap
+log (`BootFacts`), the server's opaque workload and environment assumptions once (`Haf`, `Hbuq`, `Hdbo`),
 the program's addresses and data directories (both clusters', concatenated), the
 file system's initial state and the members' WAL areas (`HWal`, both clusters'); two initial-state assumptions, plain conditions on the machine's initial state written in the statement (`HEnv`: `ETCD_VERIFY` unset or empty; `Hbinlog`: `GRPC_BINARY_LOG_FILTER` unset or empty, gRPC's binary logging off); and one
-premise of the composition, `Hlow`: the 16 low bits of the ids of the process's every member (both
+assumption of the composition, `Hlow`: the 16 low bits of the ids of the process's every member (both
 clusters') are distinct, the precondition of the trusted model of etcd's request-id generator
 (`TrustedCode/go_etcd_io/etcd/pkg/v3/idutil.lean`: no two generators of the process issue one id),
 checked at the bound by `examples/etcd/all`'s `TestMemberIDs`. The proof does not use it: it states the
 condition under which that trusted model is faithful (each cluster's own `BootFacts` states it for that
 cluster, `BootCore.lowNodup`).
-**`bootstrap`'s contracts** (premises to axioms, 2026-11-27; until then the Iris premises `Hprem₅` and
-`HpremR`, each cluster's named premises): every first start and restart is `bootstrap`'s interim axioms'
+**`bootstrap`'s contracts** (assumptions to axioms, 2026-11-27; until then the Iris assumptions `Hprem₅` and
+`HpremR`, each cluster's named assumptions): every first start and restart is `bootstrap`'s interim axioms'
 (`bootstrap.wp_proofOne` for restart1's first start, `bootstrap.wp_proofUnserved` for restartN's, whose
 `startMembers` builds every member before it serves any, so that no first boot's `GET /members` finds a
 listener; `bootstrap.wp_proofRestart` for both clusters' restarts; at Go's values), so the statement takes the
 pure facts that the ids, peers, contexts and directories it names are what `bootstrap` computes (`Hbg₅`,
 `HbgR`: putget's `BootGo1` per member) and `GODEBUG` `fips140` off (`Hfips`, `crypto/sha1`'s setting, as the
-distributed statements). No Iris premise is left.
-The count is the program's `uint64` argument, any value: the premises indexed by it (`Hlen₅`, `Hbf₅`,
+distributed statements). No Iris assumption is left.
+The count is the program's `uint64` argument, any value: the assumptions indexed by it (`Hlen₅`, `Hbf₅`,
 `Hlow`) are stated at `uint.nat k₅`, and the addresses and data directories (`HAs`, `HDs`,
 `HWal`) are `etcdProgAddrs`/`etcdProgDirs` (`TopLevelDefs.lean`): the clusters' at a count in range,
 none outside, where `MainChecked` starts no member.
@@ -109,16 +116,16 @@ open Iris Iris.BI go_etcd_io.raft.v3
 
 section adequacy
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 variable [go_gctx : GoGlobalContext]
 
 /-- **`etcd_restart_safe_single_process` as a robustness statement** (`Robustness.Robust`, `Robustness/Statement.lean`; see
 the file header): the program alone on one machine that never crashes, a fresh Go process (`Robust`'s
-premise), under `etcd_restart_safe_single_process`'s other hypotheses: in every execution of fewer than `2 ^ 48` steps
-along which fewer than `2 ^ 28` threads are live, no thread is stuck and none has an unrecovered
-panic. -/
+assumption), under `etcd_restart_safe_single_process`'s other hypotheses: in every execution of fewer than `2 ^ 48` steps
+along which fewer than `2 ^ 28` threads are live and every step satisfies etcd's environment assumptions
+(`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic. -/
 def etcd_restart_robust_single_process.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.all.Assumptions]
@@ -128,14 +135,14 @@ def etcd_restart_robust_single_process.spec : Prop :=
     (Hbf₅ : etcd_restartN.BootFacts ids₅ ps₅ ctxs₅ boot₅)
     (rId : w64) (ctxsR : List (List w8)) (bootR : List LogEntry)
     (HbfR : etcd_restart1.BootFacts rId ctxsR bootR)
-    -- (premises to axioms, 2026-11-27) `bootstrap`'s values are Go's: restartN's members' and restart1's
+    -- (assumptions to axioms, 2026-11-27) `bootstrap`'s values are Go's: restartN's members' and restart1's
     -- member's ids, peers, contexts and directories, as `bootstrap` computes them from each configuration
     (Hbg₅ : etcd_restartN.BootGoN (uint.nat k₅) ids₅ ps₅ ctxs₅)
     (HbgR : etcd_restart1.BootGo rId ctxsR bootR)
     -- the process's every member: their ids' 16 low bits distinct (idutil's trusted model)
     (Hlow : ((ids₅ ++ [rId]).map (fun id => uint.Z id % 2 ^ 16)).Nodup)
     -- the server's workload and environment
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
+    (Hbuq : apply.backendUnderQuota) (Hdbo : storage.diskOk)
     -- the program's addresses, data directories and environment
     (HAs : addrsUnclaimed (etcdProgram k₅) (etcdProgAddrs k₅))
     (HDs : dataDirsAbsent (etcdProgram k₅) (etcdProgDirs k₅))
@@ -157,7 +164,7 @@ def etcd_restart_robust_single_process.spec : Prop :=
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     -- (wal-link P2) the members' WAL areas exist at start and hold no WAL
     (HWal : etcdWalAreasInit (extLocal Fs.fsExt σ.world) (etcdProgDirs k₅)),
-    Robustness.Robust [] [(etcdProgram k₅, σ)] g
+    Robustness.RobustWithAssumption etcdEnvAssumption [] [(etcdProgram k₅, σ)] g
       (threads := 2 ^ 28) (bound := 2 ^ 48)
 
 end adequacy

@@ -4,7 +4,7 @@
 moved into M0 by the M0 decisions, item 3; agent OS-M0b, 2026-12-05): the rows a run over the member's keep slot
 `srvKeepInv` (`SrvKeep.lean`) holds outside the slot, moved down from dist's `NewServerDistCanonical.lean` (names and
 statements unchanged) so that etcdserver's `MemberDir.lean` can name them: the fresh WAL area and slot without the
-area's crash token (`walAreaFreshK`, `wal.bootResK`), a crash image without the slot's rows (`srvCrashImageRest`) and
+area's crash token (`walAreaFreshK`, `wal.bootResK`; with a first start's leftovers, `wal.bootResLeftK`, merged from lean's B4 S3), a crash image without the slot's rows (`srvCrashImageRest`) and
 the keep row's facts (`srvKeepRowF`). Definitions only.
 -/
 module
@@ -15,6 +15,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPair
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalAreaFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BootLeftS
 
 @[expose] public section
 
@@ -36,21 +37,37 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The fresh WAL area without its crash token** (`walAreaFresh`'s rows but `WalFs.walCrashTok`, which a run over
-the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`). -/
+/-- **The fresh WAL area without its crash token and disk fragment** (`walAreaFresh`'s rows but `WalFs.walCrashTok`,
+which a run over the keep slot finds in the slot's `srvWalKeep`, at the slot's `.first false false false`; B4 S4,
+2026-12-04: and but `WalFs.walAbsent a.dir`, which the slot's `walNoSaveF` holds). -/
 def walAreaFreshK (dir : GoString) : IProp GF :=
   iprop(∃ a : WalA GF, ⌜a.dir = dir ∧ WalFs.InArea a.r a.dir go!"wal" ∧ cleanAbsPath a.r ∧ a.Sio.path a.dir⌝ ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
      iprop(WalFs.walAreaOk walCodec walSrvMr a.R a.jr a.r ∗ WalFs.dirDurable a.r ∗
       Fs.osPathS a.R a.r (DFrac.own 1) a.jr ∗ WalFs.walAreaRes a.jr ∗
-      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok ∗
-      WalFs.walAbsent a.dir)))
+      Fs.osCallPerm (Fs.callKey a.R a.r) 1 ∗ WalFs.walUnlockedTok)))
 
 /-- **The WAL's fresh slot over the keep slot** (`wal.bootRes cfg`'s rows, `wal.bootRes_iff`, with the WAL area's
 crash token in the keep slot: `walAreaFreshK`). -/
 def wal.bootResK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗ walAreaFreshK (srvWalDirOf cfg.DataDir') ∗
     dataAreaFresh cfg.DataDir')
+
+/-- **The WAL's slot over the keep slot, with a first start's leftovers** (B4 S3, 2026-12-04;
+`notes/etcd-crash-b4-trusted.md` §2.2): `wal.bootResLeftD cfg`'s rows in the keep slot's form, as `wal.bootResK` is
+`wal.bootRes`'s: (A) the WAL area fresh (`walAreaFreshK`) and the data directory with leftovers from before
+`wal.Create`, or (B) the WAL area holding `Create`'s blank WAL (`walAreaBlankK`) and the data directory with any
+first start's leftovers; the area's crash token in the keep slot. `wal.bootResK` is an instance
+(`wal.bootResK_bootResLeftK`). (B4 S10, 2026-12-04, `notes/etcd-crash-b4.md` §10.1) The data directory with half of
+each claim on its names (`dataAreaLeftK`; was `dataAreaLeft`, the whole claims): the other halves are in the keep slot's
+`.first false` row (`dataKeepF`), in a shape every crash keeps as a first start's leftovers. (B4 S17, 2026-12-04, WN-1
+Q4) Or (C) the WAL area holding a blank WAL whose name may not be durable (`walAreaUnnamedK`) and the data directory
+with leftovers from before `wal.Create`. -/
+def wal.bootResLeftK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
+  iprop(⌜cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'⌝ ∗
+    ((walAreaFreshK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false) ∨
+     (walAreaBlankK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' true) ∨
+     (walAreaUnnamedK (srvWalDirOf cfg.DataDir') ∗ dataAreaLeftK cfg.DataDir' false)))
 
 /-- **A crash image over the keep slot**: `srvCrashImageAt`'s rows but the exclusive durable ones the slot holds
 at `.restart false false` in its own form (raft's durable state `raftState … S` and the vacancy's crash token, until

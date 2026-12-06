@@ -45,17 +45,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): `HasRole` (it
-reads `u.Roles` of an axiomatized `authpb.User`) and the admin requests, each a `csContract`
+/-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): the admin requests, each a `csContract`
 (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests: their write side is not
 translated), with the write right `RW` of the auth buckets (D22, 2026-10-23), admitted in the mode
-`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`). -/
+`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`; since
+#89 step 1d.0, 2026-12-05, in every mode). -/
 def isAuthStoreAdmin (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
-    □ (∀ (u r : GoString),
-      {{ ⌜adminAdmitted M⌝ }} (App (App (Val #(methods ai.ty go!"HasRole" ai.v)) (Val #u)) (Val #r))
-      {{ (b : Bool), RET #b; True }}) ∗
     □ (∀ (B : mvcc.KBReal) (Pre Q Post : IProp GF),
       {{ ⌜adminAdmitted M⌝ ∗ ⌜M.isOn = true⌝ ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗
           bkRT B ∗ BT B ∗ RW }}
@@ -307,22 +304,20 @@ theorem permVerdict_isOn (M : auth.AuthMode) (info : auth.AuthInfo) (key rangeEn
   iintro H
   ihave %Hoff := auth.permVerdict_off M info key rangeEnd op err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 theorem adminVerdict_isOn (M : auth.AuthMode) (ai : Option auth.AuthInfo) (err : GoInterface) :
     auth.adminVerdict (GF := GF) M ai err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   iintro H
   ihave %Hoff := auth.adminVerdict_off M ai err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 /-- **The apply package's `isAuthStore`, of the real store** at `st` (`auth.authInv st R M`) in
 its mode `M`, with the reader resource `auth.authRd st R M`: the permission checks,
 `IsAdminPermitted` (on a message and on `nil`), `IsAuthEnabled` and `Revision` from the store's
 proofs, with their verdicts (the auth plan's S3, 2026-10-23: until then the derivation was in the
-mode `any`); `HasRole` and the admin requests from the contract `isAuthStoreAdmin` (see the file
+mode `any`); the admin requests from the contract `isAuthStoreAdmin` (see the file
 header). -/
 theorem isAuthStore_of_authInv
     (hPut : auth.authStore.IsPutPermitted.spec (GF := GF) (hG := hG))
@@ -338,7 +333,7 @@ theorem isAuthStore_of_authInv
       isAuthStore (auth.authIface st) Pk f BT (auth.authRd st R M) M RW := by
   iintro ⟨#Hpkg, #Hinv, #Hadm⟩
   iunfold isAuthStoreAdmin at Hadm
-  icases Hadm with ⟨%ai', %Hai', #HHas, #HAE, #HAD, #HAu, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
+  icases Hadm with ⟨%ai', %Hai', #HAE, #HAD, #HAu, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     #H9, #H10, #H11, #H12, #H13⟩
   have Hai'' : ai' = interface.mk (go.GoType.PointerType auth.authStore.ty) #st := by
     unfold auth.authIface at Hai'; cases Hai'; rfl
@@ -401,7 +396,6 @@ theorem isAuthStore_of_authInv
     isplitl []
     · iapply adminVerdict_isOn M (some info) err $$ Hv
     · iexact Hv
-  iframe HHas
   isplitr
   · iintro !> %Φ !> Hrd HΦ
     iunfold auth.authRd at Hrd
@@ -473,7 +467,7 @@ theorem isAuthStore_isAuthEnabled (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f 
         {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdict M b }}) := by
   iintro #H
   iunfold isAuthStore at H
-  icases H with ⟨%ai, %Hai, -, -, -, -, -, #HEn, -⟩
+  icases H with ⟨%ai, %Hai, -, -, -, -, #HEn, -⟩
   have Hai' : ai = interface.mk (go.GoType.PointerType auth.authStore.ty) #st := by
     unfold auth.authIface at Hai; cases Hai; rfl
   subst Hai'

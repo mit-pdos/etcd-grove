@@ -1,0 +1,229 @@
+host: 7.0.0-1018-aws, go1.27.1
+== reference: a fresh first start
+  check: /home/ubuntu/grove/ev/work/ref.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  exist(wal)=false
+  branch=fresh
+  newserver: returned
+  dir  member
+  dir  member/snap
+  dir  member/wal
+  file member/snap/db
+  file member/wal/0.tmp
+  wal  member/wal/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+  bucket alarm            keys=0 sha=e3b0c44298fc
+  bucket auth             keys=1 sha=944ded757e23
+  bucket authRoles        keys=0 sha=e3b0c44298fc
+  bucket authUsers        keys=0 sha=e3b0c44298fc
+  bucket cluster          keys=0 sha=e3b0c44298fc
+  bucket key              keys=0 sha=e3b0c44298fc
+  bucket lease            keys=0 sha=e3b0c44298fc
+  bucket members          keys=0 sha=e3b0c44298fc
+  bucket members_removed  keys=0 sha=e3b0c44298fc
+  bucket meta             keys=0 sha=e3b0c44298fc
+== create/K
+  check: /home/ubuntu/grove/ev/work/create-K.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- the crashing run (NewServer under trace)
+    exist(wal)=false
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 10: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal
+    file member/snap/db
+    file member/wal/0.tmp
+    wal  member/wal/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+  -- restart (NewServer)
+    exist(wal)=true
+    {"level":"warn","ts":1796401393.994075,"msg":"slow fdatasync","took":1.151948649,"expected-duration":1}
+    event=removeBackendDurably
+    event=Discard
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) create-K: PASS (fresh branch; final state equals a fresh start's)
+== create/P0
+  check: /home/ubuntu/grove/ev/work/create-P0.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=300,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- the crashing run (NewServer under trace)
+    exist(wal)=false
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 10: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal.tmp
+    file member/snap/db
+    wal  member/wal.tmp/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+  -- restart (NewServer)
+    exist(wal)=false
+    {"level":"warn","ts":1796401394.7701607,"msg":"Failed to detect storage schema version. Please wait till wal snapshot before upgrading cluster."}
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) create-P0: PASS (fresh branch; final state equals a fresh start's)
+== create/P1
+  check: /home/ubuntu/grove/ev/work/create-P1.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=1,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- the crashing run (NewServer under trace)
+    exist(wal)=false
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 9: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal
+    file member/snap/db
+    file member/wal/0.tmp
+    wal  member/wal/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+  -- restart (NewServer)
+    exist(wal)=true
+    event=removeBackendDurably
+    event=Discard
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) create-P1: PASS (fresh branch; final state equals a fresh start's)
+== discard/K
+  check: /home/ubuntu/grove/ev/work/discard-K.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- setup: a first start that exits before raft's first Save (Create returned)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+  -- the crashing run (NewServer under trace)
+    exist(wal)=true
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 4: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal.tmp
+    file member/wal.tmp/0.tmp
+    wal  member/wal.tmp/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+    db: absent
+  -- restart (NewServer)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) discard-K: PASS (fresh branch; final state equals a fresh start's)
+== discard/P0
+  check: /home/ubuntu/grove/ev/work/discard-P0.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=300,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- setup: a first start that exits before raft's first Save (Create returned)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+  -- the crashing run (NewServer under trace)
+    exist(wal)=true
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 4: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal
+    file member/wal/0.tmp
+    wal  member/wal/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+    db: absent
+  -- restart (NewServer)
+    exist(wal)=true
+    event=Discard
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) discard-P0: PASS (fresh branch; final state equals a fresh start's)
+== discard/P1
+  check: /home/ubuntu/grove/ev/work/discard-P1.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=1,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- setup: a first start that exits before raft's first Save (Create returned)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+  -- the crashing run (NewServer under trace)
+    exist(wal)=true
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 4: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal.tmp
+    file member/wal.tmp/0.tmp
+    wal  member/wal.tmp/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+    db: absent
+  -- restart (NewServer)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+VERDICT (on C: yes) discard-P1: PASS (fresh branch; final state equals a fresh start's)
+== wn1/K
+  check: /home/ubuntu/grove/ev/work/wn1.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- setup: NewServer, Start, Put wn1-key, Stop (a populated backend); the WAL removed; wal.Create
+    {"level":"warn","ts":1796401409.5265632,"msg":"apply request took too long","took":0.010695269,"expected-duration":0,"prefix":"","request":"header:{ID:9660681079470480641}  cluster_member_attr_set:{member_ID:12920128706501707281  member_attributes:{name:\"node0\"  client_urls:\"http://127.0.0.1:2379\"}}","response":""}
+    {"level":"warn","ts":1796401409.543756,"msg":"apply request took too long","took":0.000116381,"expected-duration":0,"prefix":"","request":"header:<ID:9660681079470480642> put:<key:\"wn1-key\" value_size:1 >","response":"size:4"}
+    {"level":"warn","ts":1796401409.6020827,"msg":"apply request took too long","took":0.046460662,"expected-duration":0,"prefix":"","request":"header:{ID:9660681079470480643}  cluster_version_set:{ver:\"3.8.0\"}","response":""}
+    serveput: put wn1-key
+    create: returned
+  -- wal.Discard under trace
+    trace: the first rename returned
+    trace: stopped at the entry of the fsync after the rename (fd 4: member)
+    trace: killed (SIGKILL) before that fsync ran
+  -- the crash state
+    dir  member
+    dir  member/snap
+    dir  member/wal.tmp
+    file member/snap/db
+    file member/wal.tmp/0.tmp
+    wal  member/wal.tmp/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+    bucket alarm            keys=0 sha=e3b0c44298fc
+    bucket auth             keys=1 sha=944ded757e23
+    bucket authRoles        keys=0 sha=e3b0c44298fc
+    bucket authUsers        keys=0 sha=e3b0c44298fc
+    bucket cluster          keys=1 sha=4d4269659741
+    bucket key              keys=1 sha=c46c57bc1f9c
+    bucket lease            keys=0 sha=e3b0c44298fc
+    bucket members          keys=1 sha=1070648d420b
+    bucket members_removed  keys=0 sha=e3b0c44298fc
+    bucket meta             keys=5 sha=49847c379baa
+  -- restart (NewServer)
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+    dir  member
+    dir  member/snap
+    dir  member/wal
+    file member/snap/db
+    file member/wal/0.tmp
+    wal  member/wal/0000000000000000-0000000000000000.wal 64000000 sha=0bc58dbeef29
+    bucket alarm            keys=0 sha=e3b0c44298fc
+    bucket auth             keys=1 sha=944ded757e23
+    bucket authRoles        keys=0 sha=e3b0c44298fc
+    bucket authUsers        keys=0 sha=e3b0c44298fc
+    bucket cluster          keys=1 sha=4d4269659741
+    bucket key              keys=1 sha=c46c57bc1f9c
+    bucket lease            keys=0 sha=e3b0c44298fc
+    bucket members          keys=1 sha=1070648d420b
+    bucket members_removed  keys=0 sha=e3b0c44298fc
+    bucket meta             keys=5 sha=49847c379baa
+VERDICT (on C: yes) wn1: COUNTEREXAMPLE REPRODUCED (Exist false, backend kept, Key bucket non-empty after a fresh-branch start)
+== wt1
+  check: /home/ubuntu/grove/ev/work/wt1.mnt is C (kernel 7.0.0-1018-aws, ext4, block size 4096, options,rw,bsddf,nogrpid,block_validity,dioread_nolock,nodiscard,delalloc,nowarn_on_error,journal_checksum,barrier,auto_da_alloc,user_xattr,acl,noquota,resuid=0,resgid=0,errors=continue,commit=5,min_batch_time=0,max_batch_time=15000,i_version,stripe=0,data=ordered,inode_readahead_blks=32,init_itable=10,max_dir_size_kb=0,prefetch_block_bitmaps)
+  -- setup: a first start that exits before raft's first Save
+    exist(wal)=false
+    branch=fresh
+    newserver: returned
+  -- Save(Commit 1), Save(Commit 5), SaveSnapshot(Index 5); A's Type byte set to 0
+    tornsaves: Type byte of the first state record (frame at 80) set to 0
+    tornsaves: wal.Unsaved = false, unexpected block type 0
+    tornsaves: wal.ValidSnapshotEntries = [(0,0) (5,0)], <nil>
+  -- restart (NewServer)
+    exist(wal)=true
+    {"level":"warn","ts":1796401411.4023077,"msg":"cannot tell whether the WAL holds saved state; keeping it","wal-dir":"/home/ubuntu/grove/ev/work/wt1.mnt/d/member/wal","error":"unexpected block type 0"}
+    {"level":"warn","ts":1796401411.4080346,"msg":"failed to find [SNAPSHOT-INDEX].snap.db","snapshot-index":5,"snapshot-file-path":"/home/ubuntu/grove/ev/work/wt1.mnt/d/member/snap/0000000000000005.snap.db","error":"snap: snapshot file doesn't exist"}
+    {"level":"panic","ts":1796401411.4080493,"msg":"failed to recover v3 backend from snapshot","error":"failed to find database snapshot file (snap: snapshot file doesn't exist)"}
+    panic: failed to recover v3 backend from snapshot
+    
+    goroutine 1 [running]:
+    go.uber.org/zap/zapcore.CheckWriteAction.OnWrite(0x1?, 0x0?, {0x0?, 0x0?, 0x31dfd0d40be0?})
+    go.uber.org/zap/zapcore.(*CheckedEntry).Write(0x31dfd0d5a0e0, {0x31dfd0d70600?, 0xce386e?, 0x2a?})
+    go.uber.org/zap.(*Logger).Panic(0x40?, {0xce386e?, 0x0?}, {0x31dfd0d70600, 0x1, 0x1})
+    go.etcd.io/etcd/server/v3/etcdserver.recoverSnapshot({{0xcb9d16, 0x5}, {{{0x0, 0x0, 0x0}, 0x0, 0x0, 0x0, 0x0, 0x0, ...}, ...}, ...}, ...)
+    go.etcd.io/etcd/server/v3/etcdserver.bootstrapBackend({{0xcb9d16, 0x5}, {{{0x0, 0x0, 0x0}, 0x0, 0x0, 0x0, 0x0, 0x0, ...}, ...}, ...}, ...)
+    exit status 2
+VERDICT (on C: yes) wt1: COUNTEREXAMPLE REPRODUCED (WAL kept, restart branch, RecoverSnapshotBackend error, Logger.Panic)

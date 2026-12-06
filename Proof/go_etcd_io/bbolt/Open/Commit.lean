@@ -1,17 +1,17 @@
 /-
-**The crash-mode `Open`'s commit point** (W6; `Open.specC`, the dual of `DB.Close.specC`'s; Lean-first, no
+**The crash-mode `Open`'s commit point** (W6; `Open.spec` (crash mode), the dual of `DB.Close.specC`'s; Lean-first, no
 Rocq counterpart). Right after `os.OpenFile`, before `Open` uses the file, the atomic update over the
-caller's settled durable file (`fileHoldsMDurC`) is opened and committed in one step at `⊤`
-(`open_commit`): the file goes into bbolt's crash invariant (`bfile_alloc_sy`), idle at the file's
+caller's file is opened and committed in one step at `⊤` (`Open/CommitInit.open_commitC`, which splits on
+whether `needsInit` re-initializes the file). This module holds the ghost part for a file `Open` keeps
+(`open_alloc_idle`): the file goes into bbolt's crash invariant (`bfile_alloc_sy`), idle at the file's
 committed state `C` with its own bytes as the reference image (`open_bDurC`: every byte durable, no
-sync cut, the crash sizes the size), all of the database's ghost names are allocated (`openNames`;
-the update's post names the database, so its name is fixed here), and the update gets bbolt's crash
-record at `(D, D)` (at the version `C.txid`, its evidence the synced mark of `C.txid`); `Open` keeps the
-client's half of the committed data, the file's resources in crash mode and the core phase's names.
+sync cut, the crash sizes the size), all of the database's ghost names are allocated (`openNames`),
+and the crash record at `(D, D)` (at the version `C.txid`, its evidence the synced mark of `C.txid`);
+`Open` keeps the client's half of the committed data, the file's resources in crash mode and the core
+phase's names.
 
-The reference image's zero meta tails come with the settled file's `boltImage` (its `fileOK`'s
-`metaOk`, W7). If the commit point moves (C★: a repair before crash mode), only this lemma is
-re-proved.
+The reference image's zero meta tails come with the committed state's `metaOk` (W7). If the commit point
+moves (C★: a repair before crash mode), only `open_commitC` is re-proved.
 -/
 module
 
@@ -149,57 +149,29 @@ variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- **The crash-mode `Open`'s commit point** (see the file header): the atomic update over the
-settled durable file `i` of `D`, opened and committed at `⊤`, gives the database's names `B`, the file
-`p` (its path `path`, crash names `c`) in its crash invariant (`bCsInv`, the crash names registered
-under `B.cn`) idle at its committed state `C` (`openOK`), the writer's share of its `OsMeta` `m` and
-bbolt's share of its bytes `xs`, `C.txid`'s receipt, the core phase's names (`openNames`), the
-client's half of the committed data and the update's `Q`. -/
-theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
-    (Q : BoltName → IProp GF) (hfs : FsNoErr) :
-    AU <{ fileHoldsMDurC (GF := GF) i D }> @ ⊤ \ ↑N, ∅
-      <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ }> ⊢
-    |={⊤}=> ∃ (B : BNs) (c : CsN) (C : CommitSt) (m : OsMeta) (xs : List ByteG),
-      ⌜c.gc = B.bq ∧ c.N = crashN N ∧ openOK C D m xs ∧ m.maps = ∅ ∧ xs.length = m.size ∧
-        8192 ≤ m.size ∧ m.size < 2 ^ 62 ∧ m.size % 4096 = 0 ∧ m.size ≤ 0xFFFFFFFFFFFF ∧
-        m.lo = m.size ∧ m.hi = m.size⌝ ∗
-      bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
-      bMeta { path := path, ino := i, cs := some c } C [] m ∗
-      bBytes { path := path, ino := i, cs := some c } 0 (DFrac.own 1) xs ∗
-      ⧖ C.txid ∗ openNames B C ∗ boltStateDef B (1 : Qp).half (treeData C) ∗
-      Q ⟨mkGs B, N⟩ := by
-  iintro Hau
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  ihave Hacc := fupd_open_closeMask N _ $$ Hacc
-  imod Hacc with Hacc
-  try isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨Hf, Hucl⟩
-  -- the settled durable file: its facts, its committed state `C`
-  unfold fileHoldsMDurC boltImageRcpt
-  icases Hf with ⟨%m, %bs, Hm, Hb, %hm, #Hrc⟩
-  obtain ⟨hmaps, hsz, hlo, hhi, hpos, hcut, hxs, himg, hlen⟩ := hm
-  unfold boltImage at himg
-  obtain ⟨⟨hlt, hal⟩, hfok⟩ := himg
-  obtain ⟨C, hC1, hC2, hC3, hC4, hC5, hC6, hC7, hC8⟩ :
-      ∃ C, fileImage bs C ∧ C.metaOk ∧ treeOK C ∧ flFileOK bs C ∧ C.hwm * 4096 ≤ bs.length ∧
-        1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧ treeData C = D := by
-    rcases hfok with ⟨h0, -⟩ | h
-    · omega
-    · exact h
-  have hxf : (bs.map durB).map Prod.fst = bs := by simp [List.map_map, Function.comp_def]
+/-- **A settled durable database file into its crash invariant, idle** (the crash-mode `Open`'s
+commit point's ghost part for a file it opens as a database; see the file header): the file `p` (its
+path `path`, crash names `c`) in its crash invariant (`bCsInv`, the crash names registered under
+`B.cn`) idle at its committed state `C` (`openOK`), the writer's share of its `OsMeta` `m` and bbolt's
+share of its bytes, the core phase's names (`openNames`), the client's half of the committed data, and
+the crash record of `(D, D)` (at the version `C.txid`, its evidence the synced mark). -/
+theorem open_alloc_idle (N : Namespace) (path : GoString) (i : Ino) (D : Data) (C : CommitSt)
+    (m : OsMeta) (bs : List w8) (E : CoPset) (hfs : FsNoErr) (hok : openOK C D m (bs.map durB))
+    (hsz : m.size = bs.length) (h8 : 8192 ≤ m.size) (hlo : m.lo = m.size) (hhi : m.hi = m.size)
+    (hcut : m.cut = none) (hxsm : ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size) (hal : m.size % 4096 = 0) :
+    ⊢ ⧖ C.txid -∗ osMeta (GF := GF) i (DFrac.own 1) m -∗ osBytes i 0 (DFrac.own 1) (bs.map durB) ={E}=∗
+      ∃ (B : BNs) (c : CsN), ⌜c.gc = B.bq ∧ c.N = crashN N⌝ ∗
+        bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
+        bMeta { path := path, ino := i, cs := some c } C [] m ∗
+        bBytes { path := path, ino := i, cs := some c } 0 (DFrac.own 1) (bs.map durB) ∗
+        openNames B C ∗ boltStateDef B (1 : Qp).half (treeData C) ∗
+        boltCrashRec ⟨mkGs B, N⟩ i D D := by
+  iintro #HrcC Hm Hb
   have hxl : (bs.map durB).length = m.size := by rw [List.length_map, hsz]
-  have hroot := treeOK_root' C hC3
-  have h8 : 8192 ≤ m.size := by rw [hsz]; omega
-  have hok : openOK C D m (bs.map durB) :=
-    ⟨by rw [hxf]; exact hC1, hC2, hC3, by rw [hxf]; exact hC4, by rw [hsz]; exact hC5, hC6, hC7, hC8⟩
   have hdur : ∀ y ∈ bs.map durB, y = durB y.1 := by
     intro y hy
     obtain ⟨x, -, rfl⟩ := List.mem_map.1 hy
     rfl
-  have hxsm : ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size := by
-    obtain ⟨l, hl, hall⟩ := hxs
-    exact ⟨l, hl, fun x hx => (hall x hx).trans hsz.symm⟩
   have hone : XsOne m := by
     intro l hl x hx
     obtain ⟨l', hl', hall⟩ := hxsm
@@ -208,19 +180,17 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
     exact hall x hx
   have hD : BDur ⟨C, C, (bs.map durB).map Prod.fst, (bs.map durB).map Prod.fst, .idle⟩
       ⟨m, bs.map durB, 0, 0, .idle⟩ :=
-    open_bDurC C D m (bs.map durB) hok hxl h8 hdur (by rw [hlo, hsz])
-      (by rw [hhi, hsz]) hxsm (by rw [hsz]; exact hal)
-  ihave #HrcC := fileRcpt_get bs C hC1 hC2 $$ Hrc
+    open_bDurC C D m (bs.map durB) hok hxl h8 hdur hlo hhi hxsm hal
   -- the file into its crash invariant, with its synced mark
   imod ghostVar_alloc (GF := GF) () with ⟨%γbq, Hbq⟩
   imod bfile_alloc_sy path i γbq (crashN N) C m (bs.map durB)
-    ⟨C, C, (bs.map durB).map Prod.fst, (bs.map durB).map Prod.fst, .idle⟩ (closeMask N) hxl hcut
+    ⟨C, C, (bs.map durB).map Prod.fst, (bs.map durB).map Prod.fst, .idle⟩ E hxl hcut
     ⟨rfl, rfl, rfl⟩ (fun _ => hD) hdur hfs hone $$ Hm Hb HrcC
     with ⟨%c, %hc, #Hci, Hm, Hb, Hcv, #Hh, #Hsy⟩
   -- the crash names registered, the database's names
   imod dghostVar_alloc (GF := GF) (some c.cg) with ⟨%gcn, Hreg⟩
   imod dghostVar_persist gcn 1 (some c.cg) $$ Hreg with #Hreg
-  imod openNames_alloc (GF := GF) γbq gcn C (closeMask N) with ⟨%B, %HB, Hnames, Hst⟩
+  imod openNames_alloc (GF := GF) γbq gcn C E with ⟨%B, %HB, Hnames, Hst⟩
   obtain ⟨hBbq, hBcn⟩ := HB
   rw [← hBbq, ← hBcn]
   have hcgc : c.gc = B.bq := hc.1.trans hBbq.symm
@@ -231,6 +201,7 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
   ihave #Hinv := (show bCsInv (GF := GF) { path := path, ino := i, cs := some c } ⊢
       csInvIR c.N i c.g c.ga c.gc bCsOk (bR c.cg) from by unfold bCsInv; exact .rfl) $$ Hci
   -- the record at `(D, D)`, version `C.txid`, its evidence the synced mark
+  have hC8 : treeData C = D := hok.2.2.2.2.2.2.2
   ihave Hrec : boltCrashRec (GF := GF) ⟨mkGs B, N⟩ i D D $$ [Hst1 Hbq1 Hcv1]
   · unfold boltCrashRec boltStateV boltStateVDef cRecDef
     rw [bnsOf_mkGs]
@@ -251,23 +222,11 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
     isplitr
     · unfold cnReg; iexact Hreg
     ileft; iexact Hsy
-  -- commit
-  icases Hucl with ⟨-, Hcommit⟩
-  try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
-  ihave Hc := Hcommit $$ %(⟨mkGs B, N⟩ : BoltName) [Hrec]
-  · isplitr
-    · ipureintro; rfl
-    · iexact Hrec
-  imod (fupd_close_closeMask N _) $$ Hc with HQ
   imodintro
-  iexists B, c, C, m, bs.map durB
+  iexists B, c
   isplitr
-  · ipureintro
-    refine ⟨hcgc, hc.2, hok, hmaps, hxl, h8, by rw [hsz]; exact hlt, by rw [hsz]; exact hal, ?_,
-      by rw [hlo, hsz], by rw [hhi, hsz]⟩
-    unfold boltMaxMapSize at hlen
-    rw [hsz]; exact hlen
-  iframe Hci Hm Hb HrcC Hnames HQ
+  · ipureintro; exact ⟨hcgc, hc.2⟩
+  iframe Hci Hm Hb Hnames Hrec
   isplitr
   · unfold cnReg; iexact Hreg
   unfold boltStateDef boltStateVDef

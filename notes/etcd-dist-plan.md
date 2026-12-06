@@ -1327,7 +1327,7 @@ member's machine: it must be re-established at each generation from the global `
 ghost-level `idIncarnation_alloc`, `idutil/Defs.lean:1011`, exists for the graceful restart).
 
 **D4a/D4b prototypes (2026-11-24, branch `etcd-safe-d4b/2026-11-24`; awaiting the owner's sign-off).**
-D4a: `fsSemWithS`'s `initLocal st _ := FsInit st` (`Premises.lean`), `fs_init_compatS` (`FilteredSem.lean`),
+D4a: `fsSemWithS`'s `initLocal st _ := FsInit st` (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)), `fs_init_compatS` (`FilteredSem.lean`),
 `etcdNetExts_initR` (no `FsInit` premise). No proof proves `extsInitLocal`, so nothing breaks; the `FsInit`
 in `ServerStart`/`ClientStart`, putget's `MemberFiles` and bboltfs's `bootCrashRobust.spec` becomes
 redundant (dropping it is a statement change, not done). D4b, as designed above but with tombstones in place
@@ -2331,7 +2331,7 @@ axioms in F7 step 3 (`eb138f6f8c`). Not linked yet: `RunAuthLease` is the first 
 
 | Axiom (`<F>`) | Retired by (the in-process contract it mirrors, through grpc's server at the member) |
 |---|---|
-| `New_user_dist` (`NewUserDist`) | S2's client side: `clientv3.New.spec` over `Invoke`, `etcdSvc`'s `Authenticate` entry (`CheckPassword`) |
+| `New_user_dist` (`NewUserDist`) | S2's client side: `clientv3.New.spec` over `Invoke`, `etcdSvc`'s `Authenticate` entry (`CheckPassword`); since C1 (#84 7439829191, ledger 2026-12-05) its post carries `userTokAt`, which also needs R1 restated with `tokIdxPos` (`tokIssued (Γ.au mid) t u ∗ ⌜tokIdxPos t⌝ ⊢ tokLogD Γ.kv.rlog t u`) at every member, by M1 (`ciEff` pinned) and M2 (token provenance; `WithRoot`'s index-0 tokens not log-issued): `notes/p2-AO.md` |
 | `KV_PutOn_dist` (`KVPutOnDist`) | `client_put_on` / `etcdPutSpecOn` as an `etcdSvc` entry (`T := False`, the principal by name) |
 | `KV_DeleteOn_dist` (`KVDeleteOnDist`) | `client_delete_on` / `etcdDeleteSpecOn` |
 | `Txn_CommitOn_dist` (`TxnCommitOnDist`) | `client_txn_on` / `etcdTxnSpecOn` |

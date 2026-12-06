@@ -419,7 +419,7 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
   iintro H
   iunfold etcdstart.memberBuiltL at H
   icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff, Hmr,
-    Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep⟩
+    Hrc, #Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
@@ -456,7 +456,9 @@ theorem memberBuiltL_split (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg 
     · iapply memberPeerServeRes_true γn τ
     isplitl [Hlr]
     · iexact Hlr
-    iexact Hkeep
+    isplitl [Hkeep]
+    · iexact Hkeep
+    iexact Hcca
   · isplitr
     · iexact Hrr
     iexists τ

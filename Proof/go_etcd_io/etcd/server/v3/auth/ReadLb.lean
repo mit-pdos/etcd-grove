@@ -51,11 +51,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` for a reader holding a lower bound `i` of the published index: the locked
-read transaction is at a state no older than `i` (`authReadTxLockedFrom`). -/
+read transaction is at a state no older than `i` (`authReadTxLockedFrom`). Not in the off modes (#89 1d.2
+N1). -/
 abbrev auth.authStore.lockedReadTx.specLb : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (i : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beRd st R M ∗ R ∗ authPubLbM M i }}
+      beRd st R M ∗ R ∗ authPubLbM M i ∗ ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
   {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedFrom tx R M i }}
 
@@ -71,7 +72,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_lb :
     auth.authStore.lockedReadTx.specLb (GF := GF) (hG := hG) := by
   intro st R M i
-  wp_start as ⟨#Hinv, Hrd, HR, #Hlb⟩
+  wp_start as ⟨#Hinv, Hrd, HR, #Hlb, %HMon⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -84,7 +85,7 @@ theorem auth.authStore.lockedReadTx.wp_lb :
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
   icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
-  ihave #Hbeok' := Hbeok
+  ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
   subst Hbi

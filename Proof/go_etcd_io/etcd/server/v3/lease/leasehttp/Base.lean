@@ -15,6 +15,9 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import Proof.go_etcd_io.etcd.server.v3.lease.Base
 public import Proof.errors.NewVar
 public import Proof.net.http.Base
+public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
+public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.context.Base
 public import Proof.google_golang_org.protobuf.PkgInit
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.io.Base
@@ -44,6 +47,9 @@ abbrev leasehttpInit : IProp GF :=
   iprop(globalAddr LeasePrefix ↦□ go!"/leases" ∗
     globalAddr LeaseInternalPrefix ↦□ go!"/leases/internal" ∗ (∃ d : w64, globalAddr applyTimeout ↦□ d) ∗
     EtcdGrove.errorsNewVar ErrLeaseHTTPTimeout
+      go!"waiting for node to catch up its applied index has timed out" ∗
+    -- (T5(b), 2026-12-05, ledger) its message cell, so it is apart from `lease.ErrLeaseNotFound`
+    EtcdGrove.errVarCell ErrLeaseHTTPTimeout
       go!"waiting for node to catch up its applied index has timed out")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp :=

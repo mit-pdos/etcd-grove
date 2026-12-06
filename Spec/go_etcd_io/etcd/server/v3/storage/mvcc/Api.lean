@@ -286,11 +286,28 @@ private def isMvccWatchStreamRest (ws : GoInterface) (γ : MvccName) (ι : WsNam
 /-- **The stream's state is `S`** (exclusive, timeless; the client's). -/
 @[no_expose] def wsState (ι : WsName) (S : StreamState) : IProp GF := api.wsStateI ι S
 
+end vocab
+
+section vocabG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
 /-- **The stream has sent at least `n` responses** (persistent; round 14, A1): `Watch` gives it at
 the watcher's stamp `k`, so that a client can match a stream-wide progress response (the `j`-th
 received, `j ≥ k`) with the watchers registered before it; the non-blocking receive's empty case
-bounds it by what was received (`wsChan_recv`). -/
+bounds it by what was received (`wsChan_recv`). (#84 W(c), 2026-12-04: stated over the
+global ghost state `GooseGlobalGS`, which is all its body reads, as `mvccImage`, so that the
+watch stream's content can sit in a service table; meaning unchanged.) -/
 @[no_expose] def wsSentLb (ι : WsName) (n : Nat) : IProp GF := api.wsSentLbI ι n
+
+end vocabG
+
+section vocab
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- **The consumer has received `rs`**, in order (exclusive, timeless). -/
 @[no_expose] def wsRecv (ι : WsName) (rs : List WResp) : IProp GF := api.wsRecvI ι rs
@@ -778,13 +795,15 @@ too); a write transaction's commits in two steps of
 the caller's updates at the state it began at (`σ₀`), with the batch lock's invariant `P` back. The
 notify step gives the update the receipt of the history it makes (`⧖ (logCh ..)`, round 16: what the
 caller's model of the history needs, client/v3's `kvLogOk`, at the step that makes it; `Put`,
-`DeleteRange` and `Restore` too). -/
+`DeleteRange` and `Restore` too). ((O5), 2026-12-05, d6 §13.2) The batch lock's invariant `P` comes from the caller's
+update `|={⊤}=> P ∗ Z`, which `End` runs after the caller's step(s) (in the change case, after the bump) and before
+the batch transaction's `Unlock`; its `Z` is the caller's again. -/
 abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
-  ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q : IProp GF),
+  ∀ (γ : MvccName) (trace : Loc) (k : MTxn) (q : Qp) (B : MvccStorage) (P Q Z : IProp GF),
   {{ pkgInit ∗ mvccTxn (interface.mkOk ty v) γ trace k ∗
       match k with
       | .read _ => iprop(True)
-      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ P ∗
+      | .write σ₀ pend => iprop(mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
                 AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
@@ -793,7 +812,7 @@ abbrev Txn.End.contract (ty : go.GoType) (v : val) : Prop :=
   {{ RET #(); mvccReaders γ 1 ∗
       match k with
       | .read _ => iprop(True)
-      | .write _ _ => iprop(mvccBackend γ q B P ∗ Q) }}
+      | .write _ _ => iprop(mvccBackend γ q B P ∗ Q ∗ Z) }}
 
 /-! ### `WatchStream` -/
 

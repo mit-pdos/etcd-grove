@@ -19,6 +19,12 @@ crash lemmas over the file extension's restart resources (`crashRest`).
   not yet synced: `v = none ∨ v = some (.file i)`); `fileFreeDur path` (`fileFreeF` with
   `nameCrash (· = none)`). Each gives today's `fileAt`/`fileFree` (`fileAtCrash_fileAt`,
   `fileFreeDur_fileFree`).
+* ((iii′), 2026-12-05) `fileAtCrashFS path D P`: `fileAtCrashF` with the settled file `fileHoldsMDurS` (no sync
+  cut, the crash sizes known); `fileAtDurS` at `durNamed`, what the snapshot directory keeps a saved index's file
+  as (`snapFileAt`) and the sealed take `storage.snapHeld` holds. `fileHoldsMDurS_crash`: a durable file the new
+  tree names comes back settled. ((α), 2026-12-05) `nameAtFQH path q j b h i`: the claim on `path` at the
+  fraction `q`, its directory `j`, name `b` and history `h` named (what `snap.Snapshotter.DBFilePath`'s axiom
+  takes and gives back); `fileAtCrashFS_split`/`_join` take it out of a durable file and put it back.
 -/
 module
 
@@ -42,7 +48,7 @@ namespace backend
 open Iris Iris.BI Iris.ProofMode Fs
 
 -- bbolt's durable database file (`Spec/go_etcd_io/bbolt/ApiCrash.lean`), under the backend's names.
-export bbolt (fileHoldsMDur fileHoldsMDur_holds)
+export bbolt (fileHoldsMDur fileHoldsMDur_holds fileHoldsMDurS fileHoldsMDurS_dur)
 
 /-! ### What a crash leaves of a name (pure) -/
 
@@ -78,22 +84,6 @@ theorem crashLeaves_mono {h : NamesH} {j : Ino} {b : GoString} {P P' : Option No
     (hc : CrashLeaves h j b P n) (hP : ∀ v, P v → P' v) : CrashLeaves h j b P' n :=
   fun K hK => hP _ (hc K hK)
 
-/-- A crash leaves the bytes of a file whose bytes are all durable and whose size cannot move. -/
-theorem fileCrashed_dur {m : OsMeta} {dq : DFrac} {bs : List w8} {f : OsFile}
-    (hlo : m.lo = bs.length) (hhi : m.hi = bs.length)
-    (hc : FileCrashedR m [(0, dq, bs.map durB)] (some f)) : f.contents = bs := by
-  obtain ⟨-, h1, h2, hr, -, -⟩ := hc f rfl
-  have hs : f.size = bs.length := by omega
-  apply List.ext_getElem
-  · simp [OsFile.contents, hs]
-  · intro k hk1 hk2
-    simp only [OsFile.contents, List.getElem_map, List.getElem_range]
-    have hk : k < (bs.map durB).length := by simpa using hk2
-    rcases hr _ (List.mem_singleton_self _) k hk (by simp; omega) with ⟨s, hs'⟩ | ⟨hl, -⟩
-    · simp only [List.getElem_map, List.mem_singleton, Prod.mk.injEq] at hs'
-      simpa using hs'.1
-    · simp at hk hl; omega
-
 end pure
 
 /-! ### Durable names and files -/
@@ -123,6 +113,24 @@ def fileAtCrashF (path : GoString) (D : Data) (P : Ino → Option Node → Prop)
     osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
     osNames j (.only [b]) (DFrac.own 1) h ∗ nameCrash h j b (P i) ∗ fileHoldsMDur i D)
 
+/-- **`fileAtCrashF` with the file settled** ((iii′), 2026-12-05; see the file header): the file
+`fileHoldsMDurS` (no sync cut, the crash sizes known) in place of `fileHoldsMDur`. -/
+def fileAtCrashFS (path : GoString) (D : Data) (P : Ino → Option Node → Prop) : IProp GF :=
+  iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (i : Ino),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗
+    osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
+    osNames j (.only [b]) (DFrac.own 1) h ∗ nameCrash h j b (P i) ∗ fileHoldsMDurS i D)
+
+/-- **The claim on the name `path` at the fraction `q`, naming the inode `i`, its directory `j`, name `b` and
+history `h` named** ((α), 2026-12-05; etcd-grove-03 #50 7439081520, coordinator-E 7439080696): `nameAtF`'s claim
+(the path of `j`, a share of the call permission, the claim on `b`) at `q`, with the claim's identity as
+parameters, so that what is kept beside it (a crash promise `nameCrash h j b _`, the file of `i`) can be put back
+with it. What `snap.Snapshotter.DBFilePath`'s axiom takes and gives back. -/
+def nameAtFQH (path : GoString) (q : Qp) (j : Ino) (b : GoString) (h : NamesH) (i : Ino) : IProp GF :=
+  iprop(∃ (R : Roots) (d : GoString) (dq : DFrac) (qc : Qp),
+    ⌜path = child d b ∧ NameOk b ∧ h.cur !! b = some (.file i) ∧ PathFits path⌝ ∗ osInv ∗ osSharedInv R ∗
+    osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h)
+
 /-- **The name `path` is free, after every crash too**, at the instances. -/
 def fileFreeDurF (path : GoString) : IProp GF :=
   iprop(∃ (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH),
@@ -140,6 +148,58 @@ theorem fileAtCrashF_fileAtF (path : GoString) (D : Data) (P : Ino → Option No
     iframe Hp Hc Hn Hinv Hsh
     ipureintro; exact hp
   iapply fileHoldsMDur_holds $$ Hf
+
+omit sem in
+theorem fileAtCrashFS_F (path : GoString) (D : Data) (P : Ino → Option Node → Prop) :
+    fileAtCrashFS (GF := GF) path D P ⊢ fileAtCrashF path D P := by
+  unfold fileAtCrashFS fileAtCrashF fileHoldsMDurS fileHoldsMDur
+  iintro ⟨%R, %d, %b, %dq, %j, %qc, %h, %i, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc, ⟨%m, %bs, Hm, Hb, %hf, Hr⟩⟩
+  obtain ⟨h1, h2, h3, h4, -, -, h7, h8⟩ := hf
+  iexists R, d, b, dq, j, qc, h, i
+  iframe Hp Hc Hn Hinv Hsh Hnc
+  isplitr
+  · ipureintro; exact hp
+  iexists m, bs
+  iframe Hm Hb Hr
+  ipureintro; exact ⟨h1, h2, h3, h4, h7, h8⟩
+
+omit sem in
+/-- ((α)) A settled durable file's name claim taken out, with what stays beside it. -/
+theorem fileAtCrashFS_split (path : GoString) (D : Data) (P : Ino → Option Node → Prop) :
+    fileAtCrashFS (GF := GF) path D P ⊢
+      ∃ (j : Ino) (b : GoString) (h : NamesH) (i : Ino),
+        nameAtFQH path 1 j b h i ∗ nameCrash h j b (P i) ∗ fileHoldsMDurS i D := by
+  unfold fileAtCrashFS nameAtFQH
+  iintro ⟨%R, %d, %b, %dq, %j, %qc, %h, %i, %hp, #Hinv, #Hsh, Hp, Hc, Hn, #Hnc, Hf⟩
+  iexists j, b, h, i
+  iframe Hf Hnc
+  iexists R, d, dq, qc
+  iframe Hp Hc Hn Hinv Hsh
+  ipureintro; exact hp
+
+omit sem in
+/-- ((α)) The name claim put back. -/
+theorem fileAtCrashFS_join (path : GoString) (D : Data) (P : Ino → Option Node → Prop) (j : Ino)
+    (b : GoString) (h : NamesH) (i : Ino) :
+    nameAtFQH (GF := GF) path 1 j b h i ∗ nameCrash h j b (P i) ∗ fileHoldsMDurS i D ⊢
+      fileAtCrashFS path D P := by
+  unfold fileAtCrashFS nameAtFQH
+  iintro ⟨⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩, #Hnc, Hf⟩
+  iexists R, d, b, dq, j, qc, h, i
+  iframe Hp Hc Hn Hinv Hsh Hnc Hf
+  ipureintro; exact hp
+
+omit sem in
+/-- ((α)) The whole name claim with the file is the plain `fileAtF`. -/
+theorem nameAtFQH_fileAtF (path : GoString) (D : Data) (j : Ino) (b : GoString) (h : NamesH) (i : Ino) :
+    nameAtFQH (GF := GF) path 1 j b h i ∗ bbolt.fileHoldsM i D ⊢ fileAtF path D := by
+  unfold nameAtFQH fileAtF nameAtF
+  iintro ⟨⟨%R, %d, %dq, %qc, %hp, #Hinv, #Hsh, Hp, Hc, Hn⟩, Hf⟩
+  iexists i
+  iframe Hf
+  iexists R, d, b, dq, j, qc, h
+  iframe Hp Hc Hn Hinv Hsh
+  ipureintro; exact hp
 
 theorem fileFreeDurF_fileFreeF (path : GoString) :
     fileFreeDurF (GF := GF) path ⊢ fileFreeF path := by
@@ -166,8 +226,15 @@ def pendNamed (i : Ino) (v : Option Node) : Prop := v = none ∨ v = some (.file
 /-- **The file at `path` holds `D`, durably** (exclusive; see the file header). -/
 def fileAtDur (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashF path D durNamed)
 
-/-- **The file at `path` holds `D`, its bytes durable, its name not yet** (exclusive). -/
-def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashF path D pendNamed)
+/-- **The file at `path` holds `D`, its bytes durable and settled, its name not yet** (exclusive). ((iii′)'s pending
+arm, coordinator-E #50 7439731848, 2026-12-05) The file `fileHoldsMDurS` (no sync cut, the crash sizes known), as
+`fileAtDurS`'s: so the snapshot directory's step from a pending file to a saved one (`SaveDBFrom`'s kept-file path)
+keeps facts it already has instead of asserting new ones. -/
+def fileAtPend (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS path D pendNamed)
+
+/-- **The file at `path` holds `D`, durably and settled** (exclusive; (iii′), 2026-12-05): `fileAtDur` with
+the file `fileHoldsMDurS`. -/
+def fileAtDurS (path : GoString) (D : Data) : IProp GF := onFs (fileAtCrashFS path D durNamed)
 
 /-- **The name `path` is free, after every crash too** (exclusive). -/
 def fileFreeDur (path : GoString) : IProp GF := onFs (fileFreeDurF path)
@@ -179,12 +246,60 @@ theorem fileAtDur_fileAt (path : GoString) (D : Data) :
   | none => rw [onFs_none hc, onFs_none hc]
   | some c => rw [onFs_some hc, onFs_some hc]; exact @fileAtCrashF_fileAtF _ _ _ _ c.S c.ok c.has _ _ _ _ _ _ _
 
+theorem fileAtDurS_fileAtDur (path : GoString) (D : Data) :
+    fileAtDurS (GF := GF) path D ⊢ fileAtDur path D := by
+  unfold fileAtDurS fileAtDur
+  cases hc : theFs GF with
+  | none => rw [onFs_none hc, onFs_none hc]
+  | some c =>
+    obtain ⟨S, ok, has, ne⟩ := c
+    letI := S; letI := ok; letI := has
+    simp only [onFs_some hc]
+    exact fileAtCrashFS_F path D durNamed
+
+theorem fileAtDurS_fileAt (path : GoString) (D : Data) :
+    fileAtDurS (GF := GF) path D ⊢ fileAt path D :=
+  (fileAtDurS_fileAtDur path D).trans (fileAtDur_fileAt path D)
+
+/-- ((α), 2026-12-05) **A settled durable file's name claim lent** (`snap.Snapshotter.DBFilePath`'s axiom takes
+and gives back `nameAtFQH`): the claim out, and with it back, the durable settled file again or the plain `fileAt`
+(the rest, its crash promise and file, kept here). -/
+theorem fileAtDurS_name (path : GoString) (D : Data) :
+    fileAtDurS (GF := GF) path D ⊢ ∃ (j : Ino) (b : GoString) (h : NamesH) (i : Ino),
+      onFs (nameAtFQH path 1 j b h i) ∗
+        (onFs (nameAtFQH path 1 j b h i) -∗ (fileAtDurS path D ∧ fileAt path D)) := by
+  unfold fileAtDurS fileAt
+  cases hc : theFs GF with
+  | none =>
+    simp only [onFs_none hc]
+    iintro H; iexfalso; iexact H
+  | some c =>
+    obtain ⟨S, ok, has, ne⟩ := c
+    letI := S; letI := ok; letI := has
+    simp only [onFs_some hc]
+    iintro H
+    icases fileAtCrashFS_split path D durNamed $$ H with ⟨%j, %b, %h, %i, Hn, #Hnc, Hf⟩
+    iexists j, b, h, i
+    iframe Hn
+    iintro Hn
+    isplit
+    · iapply fileAtCrashFS_join path D durNamed j b h i
+      iframe Hn Hnc Hf
+    · iapply nameAtFQH_fileAtF path D j b h i
+      iframe Hn
+      iapply fileHoldsMDur_holds
+      iapply fileHoldsMDurS_dur $$ Hf
+
 theorem fileAtPend_fileAt (path : GoString) (D : Data) :
     fileAtPend (GF := GF) path D ⊢ fileAt path D := by
   unfold fileAtPend fileAt
   cases hc : theFs GF with
   | none => rw [onFs_none hc, onFs_none hc]
-  | some c => rw [onFs_some hc, onFs_some hc]; exact @fileAtCrashF_fileAtF _ _ _ _ c.S c.ok c.has _ _ _ _ _ _ _
+  | some c =>
+    obtain ⟨S, ok, has, ne⟩ := c
+    letI := S; letI := ok; letI := has
+    simp only [onFs_some hc]
+    exact (fileAtCrashFS_F path D pendNamed).trans (fileAtCrashF_fileAtF path D pendNamed)
 
 theorem fileFreeDur_fileFree (path : GoString) :
     fileFreeDur (GF := GF) path ⊢ fileFree path := by
@@ -251,6 +366,37 @@ theorem fileHoldsMDur_crash (Q : OsState → OsState → Prop) (L L' : GooseLoca
   · ipureintro
     have hfs : f.size = f.contents.length := by simp [OsFile.contents]
     exact ⟨rfl, hfs, hfs, hfs, himg, hlen⟩
+  iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
+
+/-- **A durable file the new tree names, at the new generation, settled** ((iii′), 2026-12-05): `fileHoldsMDur_crash`
+with the new generation's `OsMeta`'s bookkeeping (`initMeta`: no sync cut, the crash sizes the size), a stronger
+post of the same proof. -/
+theorem fileHoldsMDurS_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      fileHoldsMDur (hG := ⟨G, L⟩) i Dt -∗
+      fileHoldsMDurS (hG := ⟨G, L'⟩) i Dt ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold fileHoldsMDur fileHoldsMDurS
+  iintro Hr ⟨%m, %bs, Hm, Hb, %hm, Hrc⟩
+  obtain ⟨hmaps, hsize, hlo, hhi, himg, hlen⟩ := hm
+  icases osCrash_take_runs_keep Q L L' D tt V' i hi (DFrac.own 1) m [(0, DFrac.own 1, bs.map durB)]
+    $$ Hr Hm [Hb] with ⟨%fo, %hfo, Hf, Hr, -, -⟩
+  · iapply BigSepL.bigSepL_singleton.2; iexact Hb
+  obtain ⟨hfc, hnm, -⟩ := hfo
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm hn)
+  have hct : f.contents = bs := fileCrashed_dur hlo hhi hfc
+  subst hct
+  unfold osFileStartO osFileStart
+  icases Hf with ⟨Hm', Hb'⟩
+  iframe Hr
+  iexists initMeta f, f.contents
+  iframe Hm' Hb'
+  isplitr
+  · ipureintro
+    have hfs : f.size = f.contents.length := by simp [OsFile.contents]
+    exact ⟨rfl, hfs, hfs, hfs, rfl, ⟨[f.size], rfl, fun x hx => by
+      rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
   iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
 
 end crash

@@ -50,20 +50,28 @@ theorem revisionVerdictFrom_verdict (M : AuthMode) (i : Nat) (x : w64) :
     simp only [revisionVerdictFrom, revisionVerdict]
     iintro ⟨%j, %st, #H, %Hp⟩
     iexists j, st; iframe H; ipureintro; exact Hp.2
-  | off => simp only [revisionVerdictFrom, revisionVerdict]; iintro -; itrivial
+  | offN _ => simp only [revisionVerdictFrom, revisionVerdict]; iintro -; itrivial
   | any => simp only [revisionVerdictFrom, revisionVerdict]; iintro -; itrivial
 
 /-- **`IsAuthEnabled`'s answer no older than the index `i`** in the mode `M` (persistent): in
 `on γa`, the flag of a state recorded at an index at least `i`; as `enabledVerdict` otherwise. -/
 def enabledVerdictFrom (M : AuthMode) (i : Nat) (b : Bool) : IProp GF :=
   match M with
-  | .off => iprop(⌜b = false⌝)
+  | .offN _ => iprop(⌜b = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ (j : Nat) (st : AuthState), authStateAt γa j st ∗ ⌜i ≤ j ∧ b = st.enabled⌝)
 
 instance enabledVerdictFrom_persistent (M : AuthMode) (i : Nat) (b : Bool) :
     Persistent (enabledVerdictFrom (GF := GF) M i b) := by
   unfold enabledVerdictFrom; cases M <;> infer_instance
+
+/-- `IsAuthEnabled` answered `true`: not an off mode. -/
+theorem enabledVerdictFrom_true_isOn (M : AuthMode) (i : Nat) :
+    enabledVerdictFrom (GF := GF) M i true ⊢ ⌜M.isOn = true⌝ := by
+  cases M with
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
+  | any => iintro -; ipureintro; rfl
+  | on γa => iintro -; ipureintro; rfl
 
 /-- A verdict no older than an index is a verdict. -/
 theorem enabledVerdictFrom_verdict (M : AuthMode) (i : Nat) (b : Bool) :
@@ -73,7 +81,7 @@ theorem enabledVerdictFrom_verdict (M : AuthMode) (i : Nat) (b : Bool) :
     simp only [enabledVerdictFrom, enabledVerdict]
     iintro ⟨%j, %st, #H, %Hp⟩
     iexists j, st; iframe H; ipureintro; exact Hp.2
-  | off => simp only [enabledVerdictFrom, enabledVerdict]; iintro H; iexact H
+  | offN _ => simp only [enabledVerdictFrom, enabledVerdict]; iintro H; iexact H
   | any => simp only [enabledVerdictFrom, enabledVerdict]; iintro -; itrivial
 
 end defs
@@ -100,7 +108,7 @@ theorem revFresh_from (M : AuthMode) (i : Nat) (r : w64) :
     isplitl [Hp Hen]
     · iexists p; iframe Hp Hsp Hen; iexists j, s; iframe Hs; ipureintro; exact Hj
     · iexists j, s; iframe Hs; ipureintro; exact ⟨by omega, Hj.2⟩
-  | off => simp only [revFresh, revisionVerdictFrom]; iintro H -; iframe H
+  | offN _ => simp only [revFresh, revisionVerdictFrom]; iintro H -; iframe H
   | any => simp only [revFresh, revisionVerdictFrom]; iintro H -; iframe H
 
 /-- **The flag read under `enabledMu`, no older than the reader's lower bound** (the auth plan's
@@ -148,7 +156,7 @@ theorem enG_fresh (st : Loc) (R : IProp GF) (M : AuthMode) (i : Nat) (q : Qp) (b
     iexists j, s
     iframe Hs
     ipureintro; exact ⟨by omega, Hj.2⟩
-  | off =>
+  | offN _ =>
     iintro - Hg #Hv -
     imodintro
     iframe Hg
@@ -183,10 +191,10 @@ theorem authPublish (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List AuthStat
     iintro #Hinv Hpr Hown Hfl Hca
     iunfold authPubRes at Hpr
     icases Hpr with ⟨#Hlife, HT, Htok⟩
-    iunfold flagAt at Hfl
+    ihave Hfl := flagAt_F _ _ _ rfl $$ Hfl
     icases Hfl with ⟨Hfp, Hfq⟩
     iunfold enG at Hfq
-    iunfold cacheAt at Hca
+    ihave Hca := cacheAt_F _ _ _ rfl $$ Hca
     icases Hca with ⟨%mp, %Mp, Hcp, #HM, #Hof, Hcq⟩
     iunfold caA at Hcq
     icases Hcq with ⟨%jc, %sjc, Hcq, #Hsjc, %Hpv⟩
@@ -259,12 +267,12 @@ theorem authPublish (st : Loc) (R : IProp GF) (M : AuthMode) (hs : List AuthStat
       · iexact Hhh
       iexists stl''; iunfold authCurHalf; iframe Hcur'; ipureintro; exact Hl''
     isplitl [Hfp Hfq]
-    · iunfold flagAt; iframe Hfp; iunfold enG; iexact Hfq
+    · iapply flagAt_of_F _ _ _ rfl; iframe Hfp; iunfold enG; iexact Hfq
     isplitl [Hcp Hcq]
-    · iunfold cacheAt; iexists mp, Mp; iframe Hcp HM Hof; iunfold caA; iexists jc, sjc; iframe Hcq Hsjc
+    · iapply cacheAt_of_F _ _ _ rfl; iexists mp, Mp; iframe Hcp HM Hof; iunfold caA; iexists jc, sjc; iframe Hcq Hsjc
       ipureintro; exact Hpv
     simp only [authPubLbM]; iexact Hlb
-  | off =>
+  | offN _ =>
     simp only [authPubLbM]
     iintro - Hpr Hown Hfl Hca
     imodintro

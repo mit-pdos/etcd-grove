@@ -31,7 +31,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
-variable {tt : GoString → Prop}
+variable {tt : Bool → GoString → Prop}
 
 /-- **The parked halves with a tail replaced** by one of the same inode (any length), the changes in
 flight changed on the tail only, which is out. -/
@@ -184,7 +184,7 @@ theorem walTailKeyLB_tt (T : GMap GoString GName) (Ls : GMap GoString WalLay) (d
     (γ : GName) (ok : Option (Nat × Bool)) (bt : Bool) (hT : T !! dir ≠ none) :
     ⊢ walTailKeyLB (W := W) dir γ ok bt -∗ walLentRes (W := W) T Ls tt -∗
       walTailKeyLB (W := W) dir γ ok bt ∗
-        walLentRes (W := W) T Ls (fun d => (d ≠ dir ∨ ((∃ k, ok = some (k, true)) ∧ bt = true)) ∧ tt d) := by
+        walLentRes (W := W) T Ls (tcIf (fun d => d ≠ dir ∨ ((∃ k, ok = some (k, true)) ∧ bt = true)) tt) := by
   rcases ok with _ | ⟨k, _ | _⟩
   · rw [walTailKeyLB_of_ne _ _ _ _ (fun _ h => by cases h), walTailKeyL_none]
     exact walLentRes_tt_key dir γ hT _ (fun d e h => ⟨Or.inl e, h⟩)
@@ -368,7 +368,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   isplitl [HTa HTm Hvn HLw]
   · iexists T
     ihave HL : walLentRes (W := W) T (<[dir := tailLay lay pre g wr']> Ls)
-        (fun d => (d ≠ dir ∨ ((∃ k, ok = some (k, true)) ∧ bt = true)) ∧ tornIn C Mr s Ls d) $$ [HLw]
+        (tcIf (fun d => d ≠ dir ∨ ((∃ k, ok = some (k, true)) ∧ bt = true)) (tornClean C Mr s Ls)) $$ [HLw]
     · iapply HLw
       ipureintro
       exact ⟨rfl, id,
@@ -377,7 +377,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           | some (_, false), _, hR' => hR'
           | some (_, true), _, hR' => hR'),
         (fun h => absurd h (by rw [HT]; simp)), hR'⟩
-    ihave HL := walLentRes_tt (W := W) (tornIn C Mr s (<[dir := tailLay lay pre g wr']> Ls))
+    ihave HL := walLentRes_tt (W := W) (tornClean C Mr s (<[dir := tailLay lay pre g wr']> Ls))
       (fun d' ⟨hor, ht⟩ => by
         by_cases e : d' = dir
         · subst e
@@ -387,7 +387,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           rw [hd] at h1; cases h1
           exact ⟨d, tailLay lay pre g wr', hd, GMap.lookup_insert _ _ _, h3.congr_lay rfl rfl rfl,
             hTH k hk hb h3 h4⟩
-        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht) $$ HL
+        · exact tornIn_of_eq rfl (GMap.lookup_insert_ne _ _ (Ne.symm e)) ht) (cleanZ_lay (lay' := tailLay lay pre g wr') hl rfl rfl) $$ HL
     iframe HTa HL
     isplitr
     · ipureintro

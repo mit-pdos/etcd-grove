@@ -9,6 +9,7 @@ streaming a database snapshot to the transport).
 module
 
 public import Proof.io.Defs
+public import Proof.errors.ErrStr
 public import Perennial.Code.io
 
 @[expose] public section
@@ -30,14 +31,16 @@ variable [sem : go.Semantics]
 reader `pr` (as an `io.ReadCloser`, read by one reader whose complete streams satisfy `Φ`:
 `readerStreams`, and closed by anyone holding its close contract `rcCloseOk`: both given for `T`;
 sweep repairs 1, S1, 2026-11-08) and the writer `pw`, with the writer's contract (`writerOk` over
-`pipeW pw Φ T`) at no bytes written and no `Write` returned. -/
+`pipeW pw Φ T`) at no bytes written and no `Write` returned, whose `Write` error is `errStrOk`
+(F2b-2 (c), 2026-12-05: `ErrClosedPipe`, the reader end being closed only by `Close`; review
+`notes/axiom-review/pipe-write-errstr.md`). -/
 abbrev io.Pipe.spec : Prop :=
   ∀ (Φ : List w8 → Prop) (T : IProp GF),
   {{ (True : IProp GF) }}
     (App (Val (@! _root_.Perennial.io.Pipe)) (Val #()))
   {{ (pr pw : Loc), RET (PairV #pr #pw);
-      backend.writerOk ⟨go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty, #pw⟩
-        (io.pipeW pw Φ T) ∗
+      io.writerOk ⟨go.GoType.PointerType _root_.Perennial.io.PipeWriter.ty, #pw⟩
+        (io.pipeW pw Φ T) http.errStrOk ∗
       io.pipeW pw Φ T false [] ∗
       (T -∗ backend.readerStreams
           (interface.mkOk (go.GoType.PointerType _root_.Perennial.io.PipeReader.ty) #pr) Φ ∗

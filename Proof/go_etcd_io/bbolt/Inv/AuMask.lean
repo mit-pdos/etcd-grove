@@ -1,7 +1,7 @@
 /-
 **The mask of a commit point inside an atomic update over `⊤ \ ↑N`** (W5, moved here by W6): the
 mask inside (`closeMask N`, the database's namespace), its crash invariant's namespace in it, and the
-update's opening and closing from and to `⊤`. `DB.Close.specC`'s and `Open.specC`'s commit points.
+update's opening and closing from and to `⊤`. `DB.Close.specC`'s and `Open.spec` (crash mode)'s commit points.
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -52,6 +52,31 @@ theorem fupd_close_closeMask (N : Namespace) (P : IProp GF) :
     (Ef := (⊤ : CoPset) \ ((⊤ : CoPset) \ ↑N)) LawfulSet.disjoint_empty_left
   rwa [LawfulSet.union_empty_left, LawfulSet.subset_union_diff (s₁ := (⊤ : CoPset) \ ↑N)
     (s₂ := (⊤ : CoPset)) (fun _ _ => CoPset.mem_full)] at h
+
+open Iris.Std in
+/-- An update over any mask `E` opened from `⊤` (as `fupd_open_closeMask`, for `E` not `⊤ \ ↑N`). -/
+theorem fupd_open_maskE (E : CoPset) (P : IProp GF) :
+    (|={E, ∅}=> P) ⊢ |={⊤, (⊤ : CoPset) \ E}=> P := by
+  have h := fupd_mask_frame_right (P := P) (E1 := E) (E2 := ∅)
+    (Ef := (⊤ : CoPset) \ E) LawfulSet.disjoint_diff_right
+  rwa [LawfulSet.subset_union_diff (s₁ := E) (s₂ := (⊤ : CoPset)) (fun _ _ => CoPset.mem_full),
+    LawfulSet.union_empty_left] at h
+
+open Iris.Std in
+/-- Its closing, back to `⊤` (as `fupd_close_closeMask`). -/
+theorem fupd_close_maskE (E : CoPset) (P : IProp GF) :
+    (|={∅, E}=> P) ⊢ |={(⊤ : CoPset) \ E, ⊤}=> P := by
+  have h := fupd_mask_frame_right (P := P) (E1 := ∅) (E2 := E)
+    (Ef := (⊤ : CoPset) \ E) LawfulSet.disjoint_empty_left
+  rwa [LawfulSet.union_empty_left, LawfulSet.subset_union_diff (s₁ := E) (s₂ := (⊤ : CoPset))
+    (fun _ _ => CoPset.mem_full)] at h
+
+/-- Inside an update over `E ⊆ ⊤ \ ↑N`, `N`'s mask is available. -/
+theorem closeMask_sub_diff (N : Namespace) (E : CoPset) (hE : E ⊆ (⊤ : CoPset) \ ↑N) :
+    closeMask N ⊆ (⊤ : CoPset) \ E := by
+  intro x hx
+  refine CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun he => ?_⟩
+  exact (CoPset.in_diff.1 hx).2 (hE x he)
 
 end mask
 

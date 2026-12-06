@@ -200,11 +200,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 namespace MemberDir
 
-/-- **The environment** (§2.9): `Hpkg`, `Hcci`, `Hvoff`, `Haufit` (unconditional, §1.5.4), `Hbuq`, `Hdisk` and the two
+/-- **The environment** (§2.9): `Hpkg`, `Hcci`, `Hvoff`, `Hbuq` (`Haufit` gone with `authRecordsFit`, #89), `Hdisk` and the two
 bound premises. -/
 def envOk : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ context.isClosedchanInit ∗
-    ⌜EtcdVerifyOff (GF := GF) ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 48 ∧ authRecordsFit ∧
+    ⌜EtcdVerifyOff (GF := GF) ∧ threadBound GF ≤ backend.rdPoolN ∧ receiptBound GF ≤ 2 ^ 48 ∧
       apply.backendUnderQuota ∧ storage.diskOk⌝)
 
 /-- **The configuration's well-formedness** (§3, with `ρ`: M0 decision 5): the configuration's own fields, the

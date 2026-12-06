@@ -38,7 +38,8 @@ abbrev auth.authStore.setRevision.spec : Prop :=
       (□ ∀ x, ⌜x ∈ opt⌝ -∗ capNext M (hs ++ N) x) ∗
       ⌜histLast M (hs ++ N ++ opt) stl ∧ uint.nat rev = stl.revision ∧ opt.length ≤ 1 ∧
         (N ≠ [] → opt = []) ∧
-        (∀ x ∈ opt, (M.isOn = true → M ≠ .any → permKeysOk x) ∧ (M = .off → x.enabled = false))⌝ }}
+        (∀ x ∈ opt, (M.isOn = true → M ≠ .any → permKeysOk x) ∧
+          (M.isOn = false → M ≠ .any → x.enabled = false))⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"setRevision")) (Val #rev))
   {{ RET #(); authOwn M (hs ++ N ++ opt) ∗
       (if opt.isEmpty then iprop(True) else authLockShare M (hs ++ N ++ opt)) }}

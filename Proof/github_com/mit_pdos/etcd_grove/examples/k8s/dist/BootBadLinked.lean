@@ -8,11 +8,11 @@
   `CompactorRegistry`), evaluate the deployment's literal, and their entry point (`Orchestrator`, through
   `MainDeployment`, and `NodeDeployment`) calls `WellFormed` first and returns on its non-nil error
   (`orchBootBad`, `nodeBootBad`, from `True`);
-* the members run etcd-dist's member program on the cluster: when the cluster is well-formed, etcd-dist's
-  start at `d.cluster` from its addresses (`badAddrs d`) gives every member its share (etcd-dist's
-  `EtcdBootNC`, `etcdBootNC_of_split` of its three proved classes; its orchestrators' and client machines'
-  start states are copies of an orchestrator's here, and their shares are dropped); otherwise etcd-dist's
-  malformed boot (`etcdBootNCBad_holds`), from `True`.
+* the members run etcd-dist's member program on the cluster: when the cluster is well-formed, the members
+  alone boot at the lease mode `.none` (`etcdMembersBootNC_none`: the cluster's start at `d.cluster` from the
+  members' addresses of `badAddrs d`, each member's `member_boot_dist` at `.none`), since only they run (no
+  etcd client grants a lease), so no premise on the cluster's workloads (`leasesNoExpiry`, #89 step 3);
+  otherwise etcd-dist's malformed boot (`etcdBootNCBad_holds`), from `True`.
 
 No hypothesis, no axiom of its own. A linking module: it applies `dist`'s `wp_initialize'` and etcd-dist's
 linked boots.
@@ -238,10 +238,10 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
   BigSepL.bigSepL_intro (P := (emp : PROP)) fun _ _ _ => true_intro
 
 /-- **`K8sBootNCBad`** (see the file header): the k8s machines by `orchBootBad`/`nodeBootBad`; the members by
-etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestrators and client machines started
-in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
+the members-only boot at `.none` at `d.cluster` when it is well-formed (`etcdMembersBootNC_none`), by
+`etcdBootNCBad_holds` otherwise. -/
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
-  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
       ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
@@ -253,25 +253,8 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
   by_cases Hc : d.cluster.WellFormed
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]
-    have h0 : 0 < σo.length := by rw [Hσo.1]; decide
-    have Hσ0 : etcd_dist.ClientStart σo[0] := Hσo.2 _ (List.getElem_mem h0)
-    let σc := List.replicate d.cluster.workloads.length σo[0]
-    let σn' := List.replicate d.cluster.nodeList.length σo[0]
-    have HE := etcd_dist.etcdBootNC_of_split etcd_dist.etcdBootNCOff_holds etcd_dist.etcdAuthBootNC_holds
-      etcd_dist.etcdAuthLeaseBootNC_holds d.cluster Hc σs σc σn'
-      ⟨boot, Hbf, Henv, Hσs,
-        ⟨by simp [σc], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩,
-        ⟨by simp [σn'], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩, HEnv,
-        fun σ hσ => by
-          have hσ0 : σo[0] ∈ σs ++ σo ++ σn := List.mem_append_left _ (List.mem_append_right _ (List.getElem_mem h0))
-          simp only [List.mem_append] at hσ
-          rcases hσ with (hσ | hσ) | hσ
-          · exact Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))
-          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0
-          · rw [List.eq_of_mem_replicate hσ]; exact Hbinlog _ hσ0⟩ Hfips hb
-    have e1 : etcd_dist.machines d.cluster σs σc σn' =
-        etcd_dist.servers d.cluster σs ++ (etcd_dist.clients d.cluster σc ++ etcd_dist.nodeMachines d.cluster σn') := by
-      simp only [etcd_dist.machines, List.append_assoc]
+    have HE := etcd_dist.etcdMembersBootNC_none d.cluster Hc boot Hbf Henv σs Hσs HEnv
+      (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))) Hfips Hmux hb
     have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
         (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
       simp only [machines, etcd_dist.servers, serverProg, List.append_assoc]
@@ -284,14 +267,17 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
     · ipureintro
       intro i m hm
       have hbl := Hbinlog m.2 (machines_env (List.mem_of_getElem? hm))
-      rcases machines_split (σc := σc) (σn' := σn') hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
+      rcases machines_split (σc := []) (σn' := []) hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
       · simp only [hi, ite_true]
+        have hl : i < (etcd_dist.servers d.cluster σs).length := by simpa [etcd_dist.servers] using hi
+        simp only [etcd_dist.machines, List.append_assoc] at hm'
+        rw [List.getElem?_append_left hl] at hm'
         exact HPs i m hm'
       · simp only [hi, ite_false]
         exact Hk m hbl hk
     · rw [e2]
-      iapply (Hsh Ps _ _ _ σs.length (by simp [etcd_dist.servers]))
-      rw [← e1]
+      iapply (Hsh Ps _ [] _ σs.length (by simp [etcd_dist.servers]))
+      rw [List.append_nil]
       iexact HPsL
   · have hba : badAddrs d = [] := by simp [badAddrs, Hc]
     rw [hba]

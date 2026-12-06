@@ -63,8 +63,8 @@ theorem schema.unsafeGetUser.wp_proof
     · iframe Hvs; ipureintro; rfl
     (try wp_auto)
     icases Hacc $$ HH with ⟨%dq, Hs, HHback⟩
-    have hx := hwf name v hl; subst hx
-    wp_apply (hUnm s (dU name) _ _ dq) $$ [$Hs $«$r0»] as ⟨Hs, Hu⟩
+    obtain ⟨hx, hu8⟩ := hwf name v hl; subst hx
+    wp_apply (hUnm s (dU name) _ _ dq hu8) $$ [$Hs $«$r0»] as ⟨Hs, Hu⟩
     ihave HH := HHback $$ Hs
     (try wp_auto)
     iapply HΦ

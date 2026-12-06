@@ -41,6 +41,8 @@ theorem auth.authStore.UserAdd.wp_tie
     auth.authStore.UserAdd.specT (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name nob b0 sc0
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userEmpty $$ Hpkg with ⟨%eUE, #HeUE⟩
   icases authErrVar_of_init .userAlreadyExist $$ Hpkg with ⟨%eUAE, #HeUAE⟩
   icases authErrVar_of_init .noPasswordUser $$ Hpkg with ⟨%eNPU, #HeNPU⟩
@@ -185,7 +187,7 @@ theorem auth.authStore.UserAdd.wp_tie
   (try wp_auto)
   ihave #Hom := Hopts'
   iunfold userOptsIs at Hom
-  icases Hom with (%Hn | ⟨-, %uf, %u, -, #NoPassword, -, -, -⟩)
+  icases Hom with (%Hn | ⟨-, %uf, %u, %Hsome, #NoPassword, -, -, -⟩)
   · exact absurd Hn.1 Ho'nn.1
   (try wp_auto)
   cases b
@@ -227,11 +229,11 @@ theorem auth.authStore.UserAdd.wp_tie
     | nil =>
       (try wp_auto)
       ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-      have Hstep := (Hok st0 Hl0)
+      have Hstep := (stepOk_at Hok st0 Hl0)
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2⟩
+      let urN : UserRec := ⟨name, pwb, [], false, ou, Ho'nn.2, nofun⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -260,8 +262,8 @@ theorem auth.authStore.UserAdd.wp_tie
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
-        intro hM; subst hM; exact Hl0
-      have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => by subst h; exact Hl0) Hrev
+        intro hM; exact absurd hM (by simp [HMon])
+      have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
         (Val #(GoInterface.ok ti)))
@@ -327,11 +329,11 @@ theorem auth.authStore.UserAdd.wp_tie
   · -- a no-password user: none
     (try wp_auto)
     ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-    have Hstep := (Hok st0 Hl0)
+    have Hstep := (stepOk_at Hok st0 Hl0)
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2⟩
+    let urN : UserRec := ⟨name, [], [], true, ou, Ho'nn.2, fun _ => by rw [Hsome]; exact Option.some_ne_none _⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
@@ -360,8 +362,8 @@ theorem auth.authStore.UserAdd.wp_tie
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putUserRec _ _ (Hpk st0 Hl0 h1 h2), ?_⟩
-      intro hM; subst hM; exact Hl0
-    have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => by subst h; exact Hl0) Hrev
+      intro hM; exact absurd hM (by simp [HMon])
+    have Hl1 := histLast_after M hs (putUserRec st0 urN) rev (fun h => absurd h (by simp [HMon])) Hrev
     imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
     wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
       (Val #(GoInterface.ok ti)))
