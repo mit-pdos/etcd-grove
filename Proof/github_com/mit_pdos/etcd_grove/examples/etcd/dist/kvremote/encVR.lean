@@ -45,6 +45,9 @@ theorem encVR.wp_proof (wp_Str : Enc.Str.spec (GF := GF) (hG := hG)) (wp_I64 : E
   wp_apply wp_I64 _ _ x.Ver' $$ [He] as He
   · iframe
   try wp_auto
+  wp_apply wp_I64 _ _ x.Create' $$ [He] as He
+  · iframe
+  try wp_auto
   iapply HΦ
   simp only [vrBytes, List.append_assoc]
   iexact He
