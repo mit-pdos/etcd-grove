@@ -1,5 +1,5 @@
 /-
-**The crash-mode `Open`'s commit point** (W6; `Open.spec` (crash mode), the dual of `DB.Close.specC`'s; Lean-first, no
+**The crash-mode `Open`'s commit point** (W6; `Open.spec` (crash mode), the dual of `DB.Close.spec`'s at `inv`; Lean-first, no
 Rocq counterpart). Right after `os.OpenFile`, before `Open` uses the file, the atomic update over the
 caller's file is opened and committed in one step at `⊤` (`Open/CommitInit.open_commitC`, which splits on
 whether `needsInit` re-initializes the file). This module holds the ghost part for a file `Open` keeps

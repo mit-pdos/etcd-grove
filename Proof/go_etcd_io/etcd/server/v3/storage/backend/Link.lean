@@ -661,7 +661,7 @@ theorem wp_New :
 
 theorem backend.wp_Close :
     EtcdGrove.backend.backend.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close bbolt.DB.wp_CloseC
+  EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close
 
 theorem backend.wp_Snapshot :
     EtcdGrove.backend.backend.Snapshot.spec (GF := GF) (hG := hG) :=

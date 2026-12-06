@@ -11,9 +11,9 @@ bbolt's file while `Open` poisons an invalid meta slot (T1b, bbolt `c7bf5a9`'s
   with the value (`bR_toCur`: the value's previous state is set to its current one).
 * `wp_bWritePoisonC`: the page's `WriteAt` in crash mode (`os.File.WriteAt.specCrashILR`, the
   obligation from `bDur_write_poison`); it lands whole (crash mode records `FsNoErr`).
-* `wp_bFdatasyncPz`: `Open`'s `fdatasync` in crash mode (`syscall.Fdatasync.specCrashILAR`: the value
-  moves to idle at `C.setSlot (pzSlot C) pg` as the sync lands, `bDur_sync_poison`), back to
-  `bMeta p (C.setSlot (pzSlot C) pg) [] m'`: the same data and txid (`treeData_setSlot`).
+`Open`'s `fdatasync` in crash mode (the value moves to idle at `C.setSlot (pzSlot C) pg` as the sync
+lands, `bDur_sync_poison`, back to `bMeta p (C.setSlot (pzSlot C) pg) [] m'`: the same data and txid,
+`treeData_setSlot`) is `fdatasync.wp_Pz` (`Inv/SyncUses.lean`, over `fdatasync`'s one spec, #88).
 -/
 module
 
@@ -295,129 +295,6 @@ theorem wp_bWritePoisonC (hWC : os.File.WriteAt.specCrashILR (GF := GF) (hG := h
   iframe Hys
   rw [show pg.length = xs.length by omega]
   iexact Hg
-
-/-! ## `Open`'s sync -/
-
-/-- **`Open`'s `fdatasync` after the poisoning, in crash mode** (see the file header): the poisoned
-page's bytes (its slot, written whole) the only ones not durable; the value moves to idle at
-`C.setSlot (pzSlot C) pg`. -/
-theorem wp_bFdatasyncPz (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
-    (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (c : CsN) (hc : p.cs = some c)
-    (C : CommitSt) (pg : List w8) (m : OsMeta) (o : Nat) (ys : List ByteG) (hd : d.ino = p.ino)
-    (hns : bNsOk p) (ho : o = 4096 * pzSlot C) (hys : ys.map Prod.fst = pg) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd (GF := GF) fd dq d ∗ bMetaPz p C pg [(o, 4096)] m ∗
-        bBytes p o (DFrac.own 1) ys }}
-      (App (Val (@! syscall.Fdatasync)) (Val #fd))
-    {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗ ⌜e = 0⌝ ∗
-        ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p (C.setSlot (pzSlot C) pg) [] m' ∗
-          bBytes p o (DFrac.own 1) ys' ∗
-          ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }} := by
-  iintro %Φ ⟨#Hos, #Hinv, Hfd, Hm, Hys⟩ HΦ
-  ihave #Hci := bCsInv_some p c hc $$ Hinv
-  icases bMetaPz_own p c hc C pg [(o, 4096)] m $$ Hm with ⟨%bs, %a, Hown, Ha, %Hf⟩
-  obtain ⟨hph, hcur, hprev, hpgx, hdur, hfs⟩ := Hf
-  imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-    $$ Hci Hown with ⟨Hown, %Hok⟩
-  have hD : BDur a ⟨m, bs, 0, 0, .idle⟩ := Hok.1 hfs
-  have hbl : bs.length = m.size := hD.1.1
-  have hPk := ((bDur_poison_iff hph).1 hD).2
-  have hRc := hPk.1
-  have h3 := refImg_hwm hRc
-  have hXl := hRc.len
-  have hXnl := hPk.2.1
-  have hsz : 12288 ≤ m.size := by
-    have := Nat.mul_le_mul_right 4096 h3
-    have : a.cur.hwm * 4096 ≤ m.lo := hPk.2.2.2.2.2.2.2.1
-    have : m.lo ≤ m.size := hD.1.2.2.1
-    omega
-  have hp2 : pzSlot C < 2 := Nat.mod_lt _ (by omega)
-  rw [hcur] at h3 hXl
-  have hpl : pg.length = 4096 := by rw [← hpgx]; exact bytesAt_length' _ _ _ (by omega)
-  have hyl : ys.length = 4096 := by
-    have := congrArg List.length hys; simp only [List.length_map] at this
-    rw [this, hpl]
-  have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
-  let R : List (Nat × List ByteG) := [(o, ys)]
-  have hin : ∀ r ∈ R, r.1 + r.2.length ≤ m.size := by
-    intro r hr; simp only [R, List.mem_singleton] at hr; subst hr; show o + ys.length ≤ _; omega
-  ihave HR : bRanges p R $$ [Hys]
-  · unfold bRanges; simp only [R]; iapply BigSepL.bigSepL_singleton.2; iexact Hys
-  icases (bRanges_os p R).1 $$ HR with ⟨HR, HG⟩
-  rw [hdq]
-  imod ranges_agree c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-    (DFrac.own (1 : Qp).half) R (fun r hr => by show _ ≤ bs.length; rw [hbl]; exact hin r hr)
-    $$ Hci Hown HR with ⟨Hown, HR, %hag⟩
-  have hdisj : RDisj R := List.pairwise_singleton _ _
-  have hruns : ∀ r ∈ R, r.1 + r.2.length ≤ bs.length ∧ r.2 = (bs.drop r.1).take r.2.length :=
-    fun r hr => ⟨by rw [hbl]; exact hin r hr, hag r hr⟩
-  have hys' : ys = (bs.drop o).take 4096 := by
-    have := hag (o, ys) List.mem_cons_self; rw [hyl] at this; exact this
-  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) bs R hruns hdisj).1 $$ HR
-  have hw : ∀ k < 4096, (bs[4096 * pzSlot a.cur + k]?).map Prod.fst =
-      some (xb a.xprev (4096 * pzSlot a.cur + k)) := by
-    intro k hk
-    have h1 : (bs[o + k]?).map Prod.fst = pg[k]? := by
-      rw [← hys, List.getElem?_map, hys', List.getElem?_take, if_pos hk, List.getElem?_drop]
-    have hxb : o + k < a.xprev.length := by
-      have := Nat.mul_le_mul_right 4096 h3; omega
-    rw [hcur, ← ho, h1, ← hpgx, ← ho, bytesAt_getElem? _ _ _ _ hk]
-    exact (xb_some _ _ hxb).symm
-  let a' : BAbs := ⟨C.setSlot (pzSlot C) pg, C.setSlot (pzSlot C) pg, a.xprev, a.xprev, .idle⟩
-  have hok : bCsOk a' (csSynced m [] [] bs 0 0) := fun _ => by
-    have h := bDur_sync_poison a hph m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using hD)
-      (by simpa using hw)
-    rw [hcur, hpgx] at h
-    exact (bDur_idle_iff rfl).2 ((bDur_idle_iff rfl).1 h)
-  have hcov' : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
-      rMask R b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1 := by
-    intro b hb _ _
-    by_cases hL : o ≤ b ∧ b < o + 4096
-    · left; exact rMask_true.2 ⟨(o, ys), List.mem_cons_self, by show o ≤ b ∧ b < o + ys.length; omega⟩
-    · right
-      have hb' : b < bs.length := by omega
-      refine ⟨bs[b], List.getElem?_eq_getElem hb', ?_⟩
-      refine hdur b bs[b] (List.getElem?_eq_getElem hb') fun r hr => ?_
-      simp only [List.mem_singleton] at hr; subst hr; omega
-  have hni : a.phase ≠ .init := by rw [hph]; intro h; cases h
-  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) hd (hns c hc) hcov' hok
-    (bR_cur c.cg a a' (by show treeData (C.setSlot _ _) = _; rw [treeData_setSlot, hcur])
-      (by show (C.setSlot _ _).txid = _; rw [setSlot_txid, hcur]) (by rw [hprev, hcur]) rfl hni
-      (by intro h; cases h)))
-    $$ [Hfd Hown HR]
-  · iframe; iframe #
-  inext
-  iintro %e ⟨Hfd, Hr⟩
-  iapply HΦ $$ %e
-  iframe Hfd
-  icases Hr with (⟨%he, Hown, HR⟩ | ⟨%he, -, -⟩)
-  rotate_left
-  · exact absurd hfs he.2
-  isplitr
-  · ipureintro; exact he
-  iexists m.synced, ys.map (fun x => durB x.1)
-  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) (bs.map (fun x => durB x.1)) (rDur R)
-    (rDur_runs bs R hruns) (RDisj_rDur R hdisj)).2 $$ [HR]
-  · have e : rMask (rDur R) = rMask R := by
-      funext k
-      simp [rMask, rDur, List.any_map, rIn, Function.comp_def]
-    rw [e]; iexact HR
-  isplitl [Hown Ha]
-  · iapply bMeta_of_own p c hc (C.setSlot (pzSlot C) pg) [] m.synced (bs.map (fun x => durB x.1)) a'
-      ⟨rfl, rfl, fun k x hk _ => by
-        obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? hk); rfl, hfs, xsOne_synced m⟩
-      $$ [Hown Ha]
-    iframe
-  isplitl [HR HG]
-  · simp only [R, rDur, List.map_cons, List.map_nil]
-    iapply (bBytes_os p o (DFrac.own 1) _).2
-    rw [hdq]
-    simp only [List.length_map]
-    icases BigSepL.bigSepL_singleton.1 $$ HR with HR
-    icases BigSepL.bigSepL_singleton.1 $$ HG with HG
-    iframe
-  ipureintro
-  refine ⟨rfl, rfl, ?_⟩
-  simp only [List.map_map]; rfl
 
 end res
 
