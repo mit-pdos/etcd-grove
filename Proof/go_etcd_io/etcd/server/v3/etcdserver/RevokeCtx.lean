@@ -461,7 +461,7 @@ theorem authStateAt_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     · rfl
     · rw [he] at hx
       exact admStates_disabled γr.kv L₀
-        (noAuthEnable_sub _ (fun m hm => Hp.subset hm) (hnae hau)) x hx
+        (noAuthEnable_sub _ (fun m hm => Hp.subset hm) (noAuthEnable_of_noAdminAbove _ _ (hnae hau))) x hx
   obtain ⟨t, ht⟩ := p1
   exact hall st (by rw [← ht]; exact List.mem_append_left _ (List.mem_of_getElem? hC))
 

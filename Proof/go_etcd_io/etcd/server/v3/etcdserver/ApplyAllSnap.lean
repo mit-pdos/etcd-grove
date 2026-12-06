@@ -227,11 +227,11 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega)
       al ast lp cl x A r0 hRO A' u HxA Hif.hst
-      (by rw [hon]; exact Hif.nolease) hbr hlp γp hrb stp γd γt
+      (by first | exact Hif.nolease | (rw [hon]; exact Hif.nolease)) hbr hlp γp hrb stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg Hpeer Hvot γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
       cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
-      Hif.pre (by rw [hon]; exact Hif.hA') (by rw [hon]; exact Hif.hlease) (by rw [hraft]) Hmo hany
+      Hif.pre (by first | exact Hif.hA' | (rw [hon]; exact Hif.hA')) (by first | exact Hif.hlease | (rw [hon]; exact Hif.hlease)) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
       γnc γn q hns (rtMax rtm rt) hrtP
@@ -257,7 +257,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   wp_apply (wp_ci_setRaftTerm hSRT γr.raft.raft.cl γ ci rtm rt) $$ [Hrtm] as Hrtm
   · iframe HisCIG Hrtm
   (try wp_auto)
-  rw [hon] at hS
+  try rw [hon] at hS
   simp only [srvApplyKVM_true] at hS
   -- (recover-proof, 2026-12-04) the cluster id, read-only (`srvApRes`'s): `Recover`'s
   ihave #Hcidc : ∃ cid : w64, membership.clusterCid (GF := GF) cl cid $$ []
@@ -326,7 +326,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iunfold kvAppliedOn
     isplitl
     · rw [hxm]; iexact HkaL
-    ipureintro; exact ⟨by rw [hxch, hon, hch], hxcr⟩
+    ipureintro; exact ⟨by first | (rw [hxch, hon, hch]; done) | (rw [hxch, hch]; done) | (rw [hxch, hon]; done) | simp only [hxch, hon, hch], hxcr⟩
   imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   imod applied_jumpM s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
@@ -555,7 +555,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           -- (auth-lease S3a §5) the window at the mode's table
           have HE'on : E'.authOn = true := by unfold apply.AEnv.authOn; rw [hM']; rfl
           ihave HRS : srvRestM E' γr A' $$ [HRS]
-          · rw [HE'on]; iexact HRS
+          · first | iexact HRS | (rw [HE'on]; iexact HRS)
           -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
           ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft A' (ciEff γ' st'.k)
             (by have hp0 : γr.raft.pre = [] := by rw [hraft]
@@ -588,7 +588,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
           simp only [hci']
           ihave HRS : srvRestM E' γr A' $$ [HRS]
-          · rw [← HE'on]; iexact HRS
+          · first | iexact HRS | (rw [← HE'on]; iexact HRS)
           ihave HKV := HKVk $$ HKVc HAr
           iunfold apply.applyTok at HthT
           irename HthT => Hrdk
