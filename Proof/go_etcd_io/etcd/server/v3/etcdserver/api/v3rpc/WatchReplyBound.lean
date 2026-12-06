@@ -167,6 +167,10 @@ def wsRecvBatchOk : Prop :=
     ∀ x ∈ rs, List.Sublist x.evs (mvcc.logEvents σ.notifiedLog 0 σ.notifiedLog.length) ∧
       (mvcc.api.evRevs x.evs).length ≤ mvcc.api.watchBatchMax
 
+/-- W5 landed the fact in `wsRecvOk`'s item 1: `wsRecvBatchOk` holds. -/
+theorem wsRecvBatchOk_holds : wsRecvBatchOk :=
+  fun _ _ _ h x hx => (h.1 x hx).2.2.2.2.2.2
+
 /-! ## Pure lemmas -/
 
 /-- Two prefix-comparable logs have the same state at a revision both hold. -/
@@ -269,7 +273,7 @@ theorem mvccOk_replyLe (hP : mvcc.api.persistent.law (GF := GF)) (hB : wsRecvBat
   obtain ⟨hin, hrevs⟩ := Hir
   have hx : x ∈ pre ++ [x] := List.mem_append_right _ (List.mem_singleton_self x)
   obtain ⟨hsub, hcnt⟩ := hB σ S (pre ++ [x]) Hrok.1 x hx
-  have hpos := (Hrok.1.1 x hx).2.2.2.2.2
+  have hpos := (Hrok.1.1 x hx).2.2.2.2.2.1
   -- the events' previous key-values, through `evsSentOk`
   ihave %Hpk : ⌜∀ (k : Nat) (ev0 ev : mvcc.EvM), x.evs[k]? = some ev0 → m.evs[k]? = some ev →
       ev.kv = ev0.kv ∧ ∀ kv, ev.prevKv = some kv → mvcc.KvIn w.keys w.valMax kv⌝ $$ []
