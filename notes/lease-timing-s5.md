@@ -1,6 +1,6 @@
 # S5 design: the lease-timing proof (etcd-grove#90), draft for review
 
-A design note, not a plan of record until coordinator-E OKs it on #90. It depends on S2's clock (the
+A design note: coordinator-E OK'd its shape (#90 7460573631) with the fixes folded in below. It depends on S2's clock (the
 global reading log, 7460445850), S3's drift condition (`DriftOk`, 7460436798) and the S4 fork fixes (whose
 diffs decide the revoke part, §5).
 
@@ -24,8 +24,9 @@ satisfy `DriftOk ρ` on every prefix (S3). In a failing run the log contains, in
 
 **Lemma `drift_chain`** (pure; `ℚ`): if `DriftOk ρ log`, `i0 < ia < in < i2`, `ia` and `in` on one
 `(machine, boot)`, `i0` and `i2` on one `(machine, boot)`, and `value(in) − value(ia) ≥ TTL`, then
-`value(i2) − value(i0) ≥ TTL·(1 − ρ)/(1 + ρ)`; and with `margin ≥ 2ρ/(1 + ρ)`,
-`value(i2) − value(i0) ≥ TTL·(1 − margin)`, i.e. `t2 ≥ deadline`.
+`value(i2) − value(i0) ≥ TTL·(1 − ρ)/(1 + ρ)`. It names no margin. A separate lemma `margin_ok` says
+that `margin ≥ 2ρ/(1 + ρ)` gives `TTL·(1 − ρ)/(1 + ρ) ≥ TTL·(1 − margin)`, i.e. `t2 ≥ deadline`. So a
+change of ρ (pending Upamanyu: 500 or 1000 ppm) re-checks only the constant.
 *Proof:* from `τ`: `τ(in) − τ(ia) ≥ TTL/(1 + ρ)` (leader's upper drift); monotone `τ` gives
 `τ(i2) − τ(i0) ≥ TTL/(1 + ρ)`; the client's lower drift gives `t2 − t0 ≥ (1 − ρ)·TTL/(1 + ρ)`.
 
@@ -59,11 +60,12 @@ the execution's causality.
 | `Grant` (apply, primary) | `refresh(0)`: `now + TTL` | the apply's `Now` is the anchor; `ia > i0` by the request's `logLb` |
 | `Grant` (apply, not primary) | forever | no primary clause |
 | `Renew` (primary) | `now + TTL` | new anchor for the renewal's claim; earlier claims: expiry only grows, since `now` ≥ earlier anchors on the same clock, monotone within a boot by `DriftOk` |
-| `Promote` | `now + TTL + ET` for every lease | the new primary `(m', b')` reads `now` after applying every earlier entry, so after every claim's `i0`; a new anchor |
+| `Promote` | `now + TTL + ET` for every lease | **depends on the window-2 fix** (§5). Grants are raft entries, so their claims' `i0` precede the `Promote` reading in the log. Renewals are not: a `Renew` on the old primary is ordered with the new primary's `Promote` reading only by real time, so a claim with `i0` after that reading can be minted while the old lessor still acts as primary. The anchor exists only if the fix makes that order causal (renewals through raft, or a renewal reply that carries a log fact from the current primary); a leadership check alone does not, under arbitrary pauses |
 | `Demote` | forever | primary clause dropped; `expired` never holds |
-| checkpoints | `remainingTTL` persisted | **off** in the deployment (`ServerConfig` has no checkpointing); the invariant asks the config to be off, checked as a deployment fact |
+| checkpoints | `remainingTTL` persisted | **off, as a fact of the Go code**, not a premise: the member program (`examples/etcd/dist/server`) builds its gate with `features.NewDefaultServerFeatureGate`, where `LeaseCheckpoint` is `Default: false`, so `EtcdServer` never calls `SetCheckpointer`. `InvLessor`'s `lessorExtra` already carries `cp = nil` from that code |
 | `Lease.expired` | reads `Now`, compares with expiry | yields `goneAfter id in` when true (retires `Lease.expired.wp_proof`'s axiom) |
-| revoke apply | deletes lease and keys | carries `goneAfter`; see §5 |
+| revoke apply | deletes lease and keys | by expiry: carries `goneAfter`, see §5 |
+| client `Revoke` (the workload's own) | deletes lease and keys | the workload clears `timed` before sending it (`leasetiming.revoke`), so such a lease leaves the timing checks. The proof takes this from the client's own state, never from `goneAfter` |
 
 Clocks reset at reboot: an anchor names its `boot`; a restarted member is a new `(m, b')`, never primary
 for a lease until `Promote`, which re-anchors. `ttl` is the granted TTL (after `minLeaseTTL`).
@@ -76,9 +78,12 @@ for a lease until `Promote`, which re-anchors. `ttl` is the granted TTL (after `
   "a revoke carries its proposer's term and is ignored when applied in another term", the apply checks
   the term, and an applied revoke's `goneAfter` is on the primary of the term that applied it, which
   holds the live anchors. **The revoke spec is written after that fix.**
-- **Window 2** (a renewal acknowledged by a stale leader through `leasehttp`): the anchor is minted on
-  a non-primary lessor. The fix (renewals through raft, or `ensureLeadership` in the handler) decides
-  where `leaseClaim` is minted.
+- **Window 2** (a renewal acknowledged by a stale leader through `leasehttp`), generalised by
+  coordinator-E's review: **any** renewal concurrent with an election, direct or forwarded. The anchor
+  is minted on a lessor that is no longer primary, and `Promote`'s row (§4) needs the claim's `i0`
+  before the new primary's reading. Only a fix that makes that order causal serves the proof (renewals
+  through raft); `ensureLeadership` alone checks leadership at one instant, and a pause after the check
+  defeats it.
 - **Window 3** (`leaseTimeToLive`'s not-found arm before `Demoted()`): the client's check reads
   "not found" without a revoke; the fix makes a not-found answer carry `goneAfter` (or an error).
   `leaseTimeToLive`'s names-only axiom is replaced by a proof that gives it.
@@ -88,8 +93,10 @@ for a lease until `Promote`, which re-anchors. `ttl` is the granted TTL (after `
 
 ## 6. Order of work
 
-1. `drift_chain` and `DriftOk`'s pure lemmas (needs only S3's definition; `ℚ`).
-2. With S2: `time.Now`'s transferred spec under `Clock.EnvAssumption` (S3).
+1. `drift_chain`, `margin_ok` and `DriftOk`'s pure lemmas (needs only S3's definition; `ℚ`).
+2. With S2, right after 1 (the riskiest step, new in kind): `time.Now`'s transferred spec under
+   `Clock.EnvAssumption` (S3), the `DriftOk` fact for every prefix the reader can name, as
+   `Fs.EnvAssumption`'s `fsSemWithS`.
 3. `logLb` through the request path (gRPC → proposal → apply): the largest piece; reuses the
    request-receipt plumbing.
 4. The anchor invariant in `InvLessor`, `Grant`/`Renew`/`Promote`/`Demote`/`Lease.expired` re-proved.
@@ -98,4 +105,4 @@ for a lease until `Promote`, which re-anchors. `ttl` is the granted TTL (after `
    side; land with the fixes.
 
 Each new or changed spec gets its ledger entry first (`notes/specs-only/ledger.md`), and the remaining
-axioms are tracked in `etc/tcb-collections/lease-timing.txt`.
+axioms are tracked in `etc/tcb-collections/lease-timing.txt` from the first Lean commit.
