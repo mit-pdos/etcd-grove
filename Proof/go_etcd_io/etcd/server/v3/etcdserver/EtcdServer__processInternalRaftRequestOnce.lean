@@ -237,7 +237,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     imod kv_prop_au_M on ρ.raft ρ.kv bs (hdrBoundM true s E tok) rq rq'
       ⟨id, hv.Username', hv.AuthRevision'⟩ Qh
       (Hbsne (by simp [apply.withHeader])) Hdec Hwire Hk id γf Hidrq ⊤
-      CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top
+      CoPset.subseteq_top CoPset.subseteq_top CoPset.subseteq_top HauOn
       $$ Hclog Hkci HrLog Hclaim Hireg Hgb Hok with ⟨Hau, #Hqi⟩
     rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Propose")]
     -- (2026-10-27) a later credit for the node API's `Propose` (its registry's invariant)
@@ -337,14 +337,14 @@ local macro "piro_tail" : tactic => `(tactic| (
             ihave %Hbad := dghostVar_agree _ _ _ _ _ $$ Hcons' Hc2
             cases Hbad
           cases on
-          · -- the mode off: `resultΨ`, the mode-off model
-            rw [resultΨM_false]
-            iunfold resultΨ at Hres
-            icases Hres with ⟨%ar, %lb, %Hx, HTr, Hri, #HeW⟩
+          · -- (no-mode N3 m5a) at the auth setting `false`: the one result `resultΨOn`, the model's log `kvModel`
+            rw [resultΨM_true]
+            iunfold resultΨOn at Hres
+            icases Hres with ⟨%ar, %lb, %st, %ltw, %Hx, HTr, Hri, #HeW⟩
             subst Hx
             wp_auto_lc 3
-            iunfold entryWit at HeW
-            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew⟩
+            iunfold entryWitOn at HeW
+            icases HeW with ⟨%Lw, %mw, %ew, %idw, %γw, #HLw, #Hclw, %Hew, #HpA⟩
             obtain ⟨hlk, het, hdecw, hidw, hlbw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
@@ -376,23 +376,24 @@ local macro "piro_tail" : tactic => `(tactic| (
             isplitl [Hri]
             rotate_left
             · unfold pubAfterM; itrivial
-            iunfold resultIsW at Hri
-            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr8, %Hr9, Hg, Hv⟩
+            iunfold resultIsWOn at Hri
+            icases Hri with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, #Hr6, Hr7, #Hr8, %Hr9, Hg, Hv⟩
             iunfold resPostM
             isplitr
             · ipureintro; exact Hnn
             iexists y, y', out
-            iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hg Hv
+            iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hg Hv
             isplitr
             · ipureintro
-              refine ⟨Hst.1, Hst.2.1, Hst.2.2.2, ?_⟩
-              show kvModel ρ.kv _ = _
-              rw [Hst.2.2.1]; exact hlbw
+              refine ⟨Hst.1, Hst.2.1, Hst.2.2.2.1, ?_⟩
+              show (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (Lw.take mw)).2.1 = _
+              rw [hlbw, Hst.2.2.1]
             isplitr
             · ipureintro; exact Hao
             simp only [adminTieM, authnArM]
             isplitr
             · itrivial
+            iframe Hr8
             isplitr
             · itrivial
             ipureintro; exact Hr9
@@ -487,7 +488,10 @@ local macro "piro_tail" : tactic => `(tactic| (
           wp_apply hPE cerr start Hcerr $$ [Hrd] as %perr ⟨Hrd, %Hperr, #HaE, #HcP⟩
           · iframe Hrd
             isplitl
-            · iapply (isServerReqM_split _ _ _ _).2; iframe HsrvB; iexists v; iexact Hv
+            · iapply (isServerReqM_split _ _ _ _).2; iframe HsrvB
+              isplit
+              · iexists v; iexact Hv
+              ipureintro; exact HauOn
             iexact Hcerrv
           (try wp_auto)
           ihave #HpF := propFailIs_ctx _ $$ HcP
@@ -549,7 +553,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hirr, Hok, ⟨%h0, Hhdr⟩, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
+  ihave ⟨⟨%v, #Hv⟩, #HsrvB, %HauOn⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
   ihave #Hv' := Hv
   iunfold srvReqFieldsAtM at Hv'
   icases Hv' with ⟨#Hgen, #HidGen, #Hw, #Hwi, #Hrn, #Hmrb, #Hfgf, #Hfg, #Hcca, #Het, #Htm,
