@@ -44,7 +44,7 @@ theorem srvRangeOk_getKey (key : GoString) (s kvs : List EtcdKv) (more : Bool)
   have hpre : txn.srvPre (getKeyOp key) s = s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, inRange, hr]
     apply List.filter_congr
     intro v _

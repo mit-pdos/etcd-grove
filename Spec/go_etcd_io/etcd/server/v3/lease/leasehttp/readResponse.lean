@@ -6,6 +6,7 @@ module
 
 public import Proof.net.http.Boundary
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.Base
+public import Spec.fmt.ErrorfPlain
 public import Proof.errors.NewVarCell
 
 @[expose] public section
@@ -47,7 +48,8 @@ abbrev leasehttp.readResponse.spec : Prop :=
           □ (H.proto R.host).resp R γk st bs) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err ∗ http.readErrOf rd err) ∨
       (∃ (x : Loc) (msg : GoString),
-        ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x⌝ ∗
+        ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x ∧
+          fmt.litPrefix go!"lease: response body exceeds %d bytes limit" <+: msg⌝ ∗
         errStrCell x msg ∗
         □ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
           WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)

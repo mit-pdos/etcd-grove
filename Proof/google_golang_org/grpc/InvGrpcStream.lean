@@ -119,9 +119,9 @@ structure StreamMsg (GF : BundledGFunctors) where
   tree : M → VTree
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** of every message `send` holds at `m`
-  (as `ProtoMsg.wireLen`, read the same way: known false where `send` leaves a level's unknown
-  fields free, among the stream models `pbWatchRequest`'s create, cancel and progress levels, F10
-  sweep; fixed by the switch S6). `grpcMsgMax` or more: no bound known (the default; responses), so the
+  (as `ProtoMsg.wireLen`, read the same way: every wire field must be pinned by `send`, unknown fields
+  included; `pbWatchRequest`'s `send` pins them nil at every level since 2026-12-05, #81 lead 12, the
+  F10 sweep). `grpcMsgMax` or more: no bound known (the default; responses), so the
   message cannot be sent (`cliStreamIs`). Part of the instance's trusted wire model. -/
   wireLen : M → Nat := fun _ => grpcMsgMax
   recv : Loc → M → IProp GF
@@ -264,6 +264,17 @@ def upLb {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
 instance upLb_persistent {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) :
     Persistent (upLb (GF := GF) γ L) := by
   unfold upLb; infer_instance
+
+/-- The receiver's token knows the request at each position it received: the last one, `q` at
+`L.length`. -/
+theorem srvRecvTok_upAt {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (q : Req.M) :
+    srvRecvTok (GF := GF) (Req := Req) γ (L ++ [q]) ⊢
+      srvRecvTok (Req := Req) γ (L ++ [q]) ∗ upAt (Req := Req) γ L.length q := by
+  unfold srvRecvTok upAt monoListIdxOwn
+  iintro ⟨H1, #H2⟩
+  iframe H1 H2
+  ipureintro
+  simp
 
 /-- The client closed the up queue after the requests `L` (persistent). -/
 def upClosed {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=

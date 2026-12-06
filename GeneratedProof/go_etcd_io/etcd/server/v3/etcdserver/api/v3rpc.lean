@@ -718,6 +718,97 @@ noncomputable instance headerFillingRangeStream_access_store_hdr (l : Loc) (v : 
 end def_
 end headerFillingRangeStream
 
+namespace nestedIntervals
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+noncomputable instance nestedIntervals_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals where
+  typedPointstoDef l v dq := iprop(
+    "putsThen" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsThen" l) v.putsThen' dq ∗
+    "putsElse" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsElse" l) v.putsElse' dq ∗
+    "delsThen" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsThen" l) v.delsThen' dq ∗
+    "delsElse" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsElse" l) v.delsElse' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance nestedIntervals_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance nestedIntervals_access_load_putsThen (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsThen" l) v.putsThen' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsThen" l) v.putsThen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_store_putsThen (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (putsThen' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsThen" l) v.putsThen' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsThen" l) putsThen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with putsThen' := putsThen' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_load_putsElse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsElse" l) v.putsElse' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsElse" l) v.putsElse' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_store_putsElse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (putsElse' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsElse" l) v.putsElse' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"putsElse" l) putsElse' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with putsElse' := putsElse' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_load_delsThen (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsThen" l) v.delsThen' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsThen" l) v.delsThen' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_store_delsThen (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (delsThen' : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsThen" l) v.delsThen' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsThen" l) delsThen' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with delsThen' := delsThen' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_load_delsElse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsElse" l) v.delsElse' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsElse" l) v.delsElse' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance nestedIntervals_access_store_delsElse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (delsElse' : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsElse" l) v.delsElse' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals go!"delsElse" l) delsElse' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with delsElse' := delsElse' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end nestedIntervals
+
 namespace LeaseServer
 section def_
 

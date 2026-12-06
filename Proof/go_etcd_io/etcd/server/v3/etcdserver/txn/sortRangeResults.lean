@@ -11,6 +11,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.sortRangeResults
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsDefaultOrdering
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeSortOrder
 public import Spec.sort.Sort
 public import Spec.sort.Reverse
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.kvSort__Len
@@ -211,7 +212,8 @@ theorem txn.sortRangeResults.wp_proof
     (hVer : txn.kvSortByVersion.Less.spec (GF := GF) (hG := hG))
     (hCre : txn.kvSortByCreate.Less.spec (GF := GF) (hG := hG))
     (hMod : txn.kvSortByMod.Less.spec (GF := GF) (hG := hG))
-    (hVal : txn.kvSortByValue.Less.spec (GF := GF) (hG := hG)) :
+    (hVal : txn.kvSortByValue.Less.spec (GF := GF) (hG := hG))
+    (hSO : txn.rangeSortOrder.spec (GF := GF) (hG := hG)) :
     txn.sortRangeResults.spec (GF := GF) (hG := hG) := by
   intro rr r lg o rev count vs
   wp_start as ⟨Hrr, #Hr, %Hvalid, %Hprem⟩
@@ -223,17 +225,14 @@ theorem txn.sortRangeResults.wp_proof
   iunfold txn.kvsOwnAt at Hsl
   icases Hsl with ⟨Hs, Hkv⟩
   wp_auto
-  wp_join iprop(∃ so : w32, sortOrder_ptr ↦ so ∗
-      ⌜so = if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order⌝) with [sortOrder]
-    as ⟨%so, sortOrder, %Hso⟩
-  · iexists order; iframe; ipureintro; simp
-  · wp_if_destruct
-    · isplitl []
-      · ipureintro; trivial
-      iexists (W32 1); iframe; ipureintro; exact (ite_eq_left ⟨Hif, trivial⟩).symm
-    · isplitl []
-      · ipureintro; trivial
-      iexists order; iframe; ipureintro; exact (ite_eq_right (fun h => Hif h.2)).symm
+  wp_apply (hSO r DFrac.discard o) $$ [] as -
+  · iframe #; iapply (txn.rangeRequestIs_at r o).mp $$ Hr
+  have Hso : W32 (sint.Z (txn.rangeSortOrderOf o)) =
+      if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order := by
+    rw [txn.rangeSortOrderOf_sext o target order (by subst Ho; rfl) (by subst Ho; rfl)]
+    generalize (if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order) = x
+    word
+  generalize W32 (sint.Z (txn.rangeSortOrderOf o)) = so at Hso ⊢
   wp_apply hIsDef
   have Heff : o.effSortOrder =
       if so = W32 0 ∨ (target = W32 0 ∧ so = W32 1) then W64 0 else W64 (sint.Z so) := by
