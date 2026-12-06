@@ -109,6 +109,11 @@ structure WResp where
 def recvEvs (rs : List WResp) (id : w64) : List EvM :=
   ((rs.filter fun r => decide (r.id = id)).map WResp.evs).flatten
 
+/-- `watchBatchMaxRevs` (`watcher_group.go:28`): the most revisions one watch response's events span. -/
+@[word_unfold] def watchBatchMax : Nat := 1000
+/-- The distinct revisions of events. -/
+def evRevs (evs : List EvM) : List w64 := (evs.map fun ev => ev.kv.modRev).eraseDups
+
 /-- **A watcher, in the stream's state**: its range, its filters' predicates (an event a predicate
 holds of is not sent), its first revision, the number of responses the stream had sent when it
 registered, and whether it is live (not cancelled). -/
