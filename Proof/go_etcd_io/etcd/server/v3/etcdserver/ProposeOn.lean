@@ -531,7 +531,10 @@ revocable lease mode) a leased put or transaction, a grant (with its id's claim 
 or a revocation (`writePropOk`), every one carrying its client's update. Or (E3m) an admin request meeting `adminPropOk`, `Qr` its
 step's determinacy at the commit (`adminPropRes`): one needing no admin permission (C1's
 `Authenticate`) with nothing else; one needing it (5b) with its client's update of the auth
-history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). -/
+history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). Or (the `cmp` removal's Stage B,
+2026-12-06; until then no compaction in the mode `on`) a compaction, `reqPropOk`'s form at the
+stamped request: in M2's scope, at a reached revision at least the cluster's retention behind a
+reached one (`kvRevLbZ`), its result trivial. -/
 def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) : IProp GF :=
@@ -553,7 +556,10 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
         apply.needAdminPermission (apply.withHeader rq₀ hm) = true ∧
         Qr = fun L => iprop(adminPropRes γk (apply.withHeader rq₀ hm) L ∗
           adminRecRes γk (apply.withHeader rq₀ hm) Q L)⌝ ∗
-      histAu γ γk Gb rq₀ Q))
+      histAu γ γk Gb rq₀ Q) ∨
+    (⌜compactPropOk (apply.withHeader rq₀ hm) ∧ rqShape γk.lm (apply.withHeader rq₀ hm) ∧
+        Qr = fun _ => iprop(True)⌝ ∗
+      ∃ r : w64, ⌜(apply.withHeader rq₀ hm).compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)))
 
 end defs
 
@@ -823,7 +829,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         iright
         ipureintro; exact hg
   · -- an admin request: the KV state kept, the step determinate at the commit
-    icases Had with (%Had | ⟨%Qh, %Had, #Hha⟩)
+    icases Had with (%Had | ⟨%Qh, %Had, #Hha⟩ | ⟨%Hcp, %r, %hr, #Hr⟩)
     · -- (C1's A3) an `Authenticate`: needing no admin permission, out of the history
       obtain ⟨hadm, hna0, hQr⟩ := Had
       subst hQr
@@ -1030,6 +1036,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           iframe HhL
           iright
           ipureintro; exact hr
+    · -- (the `cmp` removal's Stage B) a compaction (`reqPropOkOn`'s last form): the joint 3a-ii's
+      -- on-mode proposal update (the on-mode `kv_prop_au_cmp`) replaces this interim
+      sorry
 
 /-- **A result predicate of the mode-`on` model of the log is one the server's two logs agree on**
 (2026-10-27; `kv_qinv`'s): the mode-`on` KV invariant keeps the start's consistent index at most
@@ -1062,7 +1071,7 @@ theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
   ihave %Hsh : ⌜∃ Q : OnState → List auth.AuthState → IProp GF,
       Qr = fun L => Q (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L) (admStates γk L)⌝ $$ [Hok]
   · iunfold reqPropOkOn at Hok
-    icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, -⟩ | (%Had | ⟨%Qh, %Had, -⟩))
+    icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, -⟩ | (%Had | ⟨%Qh, %Had, -⟩ | ⟨%Hc, -⟩))
     · ipureintro; exact ⟨fun _ _ => iprop(True), Hno.2.2.2⟩
     · ipureintro
       refine ⟨fun x _ => iprop((⌜kvGrantedL x.1 (mvcc.leaseItemsOf (mvcc.stateAfter x.2.1))
@@ -1080,6 +1089,7 @@ theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
           ⌜¬ (auth.adminOk x.1 (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
             adminNext (apply.withHeader rq₀ hm) x.1 ≠ x.1)⌝)), ?_⟩
       rw [Had.2.2]; rfl
+    · ipureintro; exact ⟨fun _ _ => iprop(True), Hc.2.2⟩
   obtain ⟨Q, rfl⟩ := Hsh
   iframe Hok
   iintro #Hinv

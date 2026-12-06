@@ -647,7 +647,6 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvKVInvsOn at Hkvi2
   icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, -, %Hkvp, -, %Hcmlg, -⟩
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
-  have Hcmf := Hcmlg.1
   -- the cluster runs auth on, the member's KV invariant says
   imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI0 with %hao
   -- the applied auth state is the applied log's
@@ -718,7 +717,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   imod kv_log_plainOn γr.raft γr.kv A $$ HkI0 Hrli HA0 with %HplA
   imod srvApplyKVOn_crev s E γr ρ.wait x _ $$ Hkvi HKV with ⟨HKV, %Hxc⟩
   have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
-    refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A (Hcmf ▸ HplA)]⟩
+    refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A HplA]⟩
     unfold kvModel kvFold; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
@@ -1139,7 +1138,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           irename HthT => Hrdk
           -- the apply thread's compaction revision `-1` (the image's log's, a mode-on one)
           imod kv_log_plainOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %HplA'
-          have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' (Hcmf ▸ HplA')
+          have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' HplA'
           -- the merged message sent: of a term committed through the applied index (the batch's
           -- term, `rnRtOk`; not `0`, a `MsgSnap`'s term), certified at the voters' conf state
           iunfold rnRtOk at Hrt

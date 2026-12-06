@@ -113,7 +113,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   iunfold dbImageOn
   iexists A, u
   iframe HA'
-  rw [← hxl, crevOf_plainOn γr.kv A (Hrows1.1 ▸ Hpl), ← hcr]
+  rw [← hxl, crevOf_plainOn γr.kv A Hpl, ← hcr]
   iframe Him
   ipureintro
   have hpre : γr.raft.pre = [] := by rw [hraft]

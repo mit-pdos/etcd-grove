@@ -372,7 +372,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
+  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' Hpl
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -425,9 +425,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   -- the compaction revision's permit: `-1`
   rw [Hw.2, hcrev]
   iunfold kvCpOk
-  isplitl
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  ileft; ipureintro; rfl
 
 end recvR
 

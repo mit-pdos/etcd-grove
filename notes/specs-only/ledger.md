@@ -21794,6 +21794,12 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Decision: coordinator-E #84 7453045847, conditional on three fresh reviews. All three were SOUND:
   `monitorClusterVersions`, `Serve_dist` and the 17 dist client axioms
   (`notes/axiom-review/nocmp-b-srvkvinvson.md`, round 2).
+- **`reqPropOkOn`'s compaction form** (#84 7453431141; agreed by the N3 lead, 7453466303): the mode-`on` proposal
+  admission gains `reqPropOk`'s compaction form at the stamped request (`compactPropOk ∧ rqShape ∧ Qr` trivial, the
+  `kvRevLbZ γk (r + cret)` permit). Until then the mode `on` had no compaction. It is reached only by
+  `monitorClusterVersions` (round 2: SOUND; it proposes no compaction). A new premise-side disjunct is easier for that
+  axiom to meet and claims nothing about Go. B writes it for the compactor's on-mode contract; 3a-ii proves its
+  consumer (the on-mode `kv_prop_au_cmp`, interim `sorry` in `ProposeOn`).
 
 ## 2026-12-06: `authlease.run.spec` -- the start state's `changesOnce` (the `cmp` removal's Stage B, Stage D)
 

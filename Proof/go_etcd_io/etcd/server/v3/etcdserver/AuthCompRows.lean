@@ -1029,7 +1029,7 @@ theorem isServerC_lm (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : Me
     ihave #Hkvi := srvKVInvsM_true s E γr $$ HkM
     iunfold srvKVInvsOn at Hkvi
     icases Hkvi with ⟨-, -, -, -, -, -, -, %Hrows, -⟩
-    ipureintro; exact ⟨h, Hrows.2.1⟩
+    ipureintro; exact ⟨h, Hrows.1⟩
 
 /-- (auth-lease S4, 2026-11-16) **In the cluster's no-snapshot mode the raft node's restart log is
 empty** (`rnRestartOk_mode`). -/

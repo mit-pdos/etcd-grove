@@ -207,7 +207,7 @@ theorem kv_entry_pre_on (E : apply.AEnv GF) (γr : ReadNames)
       split at h <;> rename_i hkd <;> simp_all [apply.isKVKind]
   have hna : apply.needAdminPermission rq = false := (plainReqL_facts _ rq hp).2.1
   have hlm : E.lg = false → γr.kv.lm = .none := fun hg => by
-    rw [Hrows.2.1]; exact apply.AEnv.lm_of_lg_false hg
+    rw [Hrows.1]; exact apply.AEnv.lm_of_lg_false hg
   ihave #Hinvs'' := Hinvs
   iunfold srvKVInvsOn at Hinvs''
   icases Hinvs'' with ⟨#HkI, -, #HrI, -⟩

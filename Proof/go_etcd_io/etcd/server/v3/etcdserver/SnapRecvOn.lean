@@ -89,7 +89,7 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         split
         · exact growsOk_refl _
         · split
-          · rcases hm ht hd rq hdec with h | ⟨-, hc⟩
+          · rcases hm ht hd rq hdec with h | hc
             · rcases plainEntryOn_none m (fun _ _ rq' hrq' => Or.inl (by
                   rw [hdec] at hrq'; cases hrq'; exact h)) ht hd rq hdec with hp | ⟨ha, -⟩
               · exact chainLog_growsOk rq lt log hp.1 hl ch
@@ -668,7 +668,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
-  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' (Hrows1.1 ▸ Hpl)
+  have hcrev : crevOf γr.kv A' = -1 := crevOf_plainOn γr.kv A' Hpl
   -- (auth-lease S3a, Draft rev 5 §5) the image's leased keys' leases are live in the mode's table
   have hl0 : mvcc.LogNoLease ([[], []] : mvcc.Log) := by
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -717,9 +717,7 @@ theorem snapRecv_imageOn (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i
   -- the compaction revision's permit: `-1`
   rw [Hw.2, hcrev]
   iunfold kvCpOk
-  isplitl
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  ileft; ipureintro; rfl
 
 /-- **The apply thread's KV ghost state jumps to a longer committed log, in the mode `on`**
 (`kv_cert_jump`'s counterpart): certified, at the mode-on model's state after `A'`. -/

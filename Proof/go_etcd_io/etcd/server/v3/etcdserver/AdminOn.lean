@@ -226,6 +226,7 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   iright
   iright
   iright
+  ileft
   iexists Q
   iframe Hha
   ipureintro
