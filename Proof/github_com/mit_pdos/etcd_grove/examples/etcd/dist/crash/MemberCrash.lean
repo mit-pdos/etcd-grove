@@ -409,44 +409,6 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
   · imod rnTakenK_stop (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h E hE $$ Hinv Htaken Hst with %hF
     exact hF.elim
 
-/-- **The WAL area's crash** (`walInv_crash` at the member's WAL; the files `D` taken before it, none in
-the area's directories): from `srvWalKeep` at the old generation `L`, its `crashed` and the crash rest
-(whose premise `Q` gives W1, `hQ`), a new generation `W'` of the WAL's names with the crash view and
-its lock token (`memberWalCrashW`, at `L'`), the crashed tree well formed, and the crash rest with the
-area's files taken. (The new generation's area resources, `walStart` and its boot files, are dropped:
-`memberGen`'s restart case holds only the files, `srvFilesC`; the restarted server's WAL area is
-`bootstrap`'s crash contract's.) -/
-theorem memberWal_crash (L L' : GooseLocalGS GF) (h : WalH GF) (Q : Fs.OsState → Fs.OsState → Prop)
-    (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Fs.Hist) (D : List Fs.Ino)
-    (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now h.jr i) (E : CoPset)
-    (hE : ↑WalFs.walN ⊆ E) (hE' : ↑Fs.osShN ⊆ E) :
-    letI := h.ext; letI := h.semOk; letI := h.has;
-    ⊢ srvWalKeep (hG := ⟨G, etcd_dist.atCtx L⟩) h -∗
-      crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
-      Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
-        D false V' ={E}=∗
-      ∃ (W' : WalFs.WalGS GF) (D' : List Fs.Ino),
-        memberWalCrashW (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' ∗
-        ⌜W'.roots = h.R ∧ Fs.TreeWf h.R V'.now ∧ ∀ i ∈ D', WalFs.InAreaDir V'.now h.jr i⌝ ∗
-        Fs.crashRest Q (Fs.gooseOsGS (L := etcd_dist.atCtx L)) (Fs.gooseOsGS (L := etcd_dist.atCtx L'))
-          (D' ++ D) false V' := by
-  letI := h.ext; letI := h.semOk; letI := h.has
-  iintro Hk Hcr Hrest
-  iunfold srvWalKeep at Hk
-  icases Hk with ⟨#Hok, Hct⟩
-  iunfold WalFs.walAreaOk at Hok
-  icases Hok with ⟨#Hinv, -, #Hsh, -⟩
-  imod WalFs.walInv_crash walCodec walCodec_ok walSrvMr Q hQ ⟨G.gooseAllG⟩ (etcd_dist.atCtx L)
-    (etcd_dist.atCtx L') h.W h.R h.jr h.r V' D hD E hE hE' $$
-    Hinv Hcr Hct Hsh Hrest with ⟨%W', %s', %D', Hcw, %hp, -, -, Hu, -, -, Hrest⟩
-  imodintro
-  iexists W', D'
-  iframe Hrest
-  isplitl [Hcw Hu]
-  · iunfold memberWalCrashW
-    iframe Hcw Hu
-  · ipureintro; exact ⟨hp.1, hp.2.2.2.2.2.1, hp.2.2.2.2.2.2.2.2⟩
-
 /-- **The cluster's facts are the same at any generation** (persistent ghost and invariant facts). -/
 theorem memberClusterFacts_gen (L L' : GooseLocalGS GF) (C : etcd_dist.MemberCl) :
     memberClusterFacts (hG := ⟨G, etcd_dist.atCtx L⟩) C ⊣⊢

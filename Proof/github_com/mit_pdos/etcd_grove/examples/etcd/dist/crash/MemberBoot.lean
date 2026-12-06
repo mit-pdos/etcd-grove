@@ -30,6 +30,7 @@ here is reached by a result. The deployment-specific statements (`memberDistFact
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.BackendImage
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.TreeSplitK
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__HardStop
 
 @[expose] public section
@@ -258,23 +259,23 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     simp only [List.mem_singleton] at hi
     subst hi
     exact notInArea hwf h1 h2 hrR hdb
-  imod memberWal_crash ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ Q hQ V' [i0] hDw ⊤ (by simp) (by simp) $$ [Hwi Hwt] Hcr Hrest
-    with ⟨%W', %Dw, HwC, %hwp, Hrest⟩
-  · iunfold srvWalKeep; iframe Hwok Hwt
-  -- the new generation's tree
-  imod crashRest_treeS' Q ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ (Dw ++ [i0]) V' R ⊤ (by simp) $$ Hsh Hrest with ⟨%hV2, Hsh', Hrest⟩
-  iunfold osShared at Hsh'
-  icases Hsh' with ⟨#Hsh1, -, Hperms, -, Hall⟩
-  imod snapClaims_new (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R V' cfg.DataDir' (config.snapDirOf cfg.DataDir') jd jm J ⊤ (by simp)
-    hwf hRok hdR hsd h1 h2 $$ Hsh1 Hall with ⟨Hp, HJ⟩
-  icases osCallPerms_two (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R cfg.DataDir' r (config.snapDirOf cfg.DataDir') dir jd jr hRok hdR
-    hrR hrne.symm (by rw [hsd]; exact isUnder_joinPath _ _) hunder $$ Hperms with ⟨Hcs, Hcw⟩
-  icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcw with ⟨Hcw1, Hcw2⟩
+  -- the tree split, with the WAL area kept (`treeSplitKW`: T5's crash, the new generation's tree, the area's crash
+  -- boot, the snapshot directory's claims)
+  imod treeSplitKW ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩
+      ⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩ Q hQ V' [i0] hDw hrR cfg.DataDir'
+      (config.snapDirOf cfg.DataDir') jd jm J hdR hrne.symm hsd h1 h2 hfit ⊤ (by simp) (by simp)
+      $$ Hwok Hwt Hcr Hosi Hrest
+    with ⟨%W', %Dw, Hcw, Hunl, -, -, -, -, #Hsh1, Hcp, %htw, Hslots, ⟨%q', %qc', Hp', Hcs', Hex⟩, -, Hdbn, Hrest⟩
+  obtain ⟨-, -, hV2, hwpD⟩ := htw
+  -- the WAL directory's half call permission (the area root's: `r/wal` is under `r`)
+  have hck : callKey R dir = callKey R r :=
+    (Fs.callKey_eq (rj := (r, jr)) hRok hrR hunder).trans (Fs.callKey_eq (rj := (r, jr)) hRok hrR (.inl rfl)).symm
+  icases osCallPerm_halve (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ $$ Hcp with ⟨-, Hcw2⟩
+  ihave Hcw2 : osCallPerm (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R dir) (1 : Qp).half $$ [Hcw2]
+  · rw [hck]; iexact Hcw2
   -- the snapshot directory's claims at the new generation (D-T7-4)
   have hfs' := backend.theFs_eq GF (S := Sc) (ok := okc)
     (has := hasc) (ne := nec)
-  imod snapDir_split (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) R (config.snapDirOf cfg.DataDir') J V' 1 1 ⊤ (by simp) hfit
-    $$ Hosi Hsh1 Hp Hcs HJ with ⟨Hslots, Hdbn, %q', %qc', Hp', Hcs', Hex⟩
   rw [← Qp.half_add_half q', ← Qp.half_add_half qc']
   icases (osPathS_frac (L := ⟨fl', lc', nh', gs', th', cr'⟩) R _ q'.half q'.half J).1 $$ Hp' with ⟨Hpa, Hpb⟩
   icases (osCallPerm_split (L := ⟨fl', lc', nh', gs', th', cr'⟩) (callKey R (config.snapDirOf cfg.DataDir')) qc'.half qc'.half).1
@@ -308,7 +309,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   have hD : ∀ x ∈ Dw ++ [i0], ∀ i, V'.now.entry J (snap.snapDBName i) ≠ some (.file x) := by
     intro x hx i hxi
     rcases List.mem_append.1 hx with hx | hx
-    · exact notInArea hwf h1 h2 hrR hxi (hwp.2.2 x hx)
+    · exact notInArea hwf h1 h2 hrR hxi (hwpD x hx)
     · simp only [List.mem_singleton] at hx
       subst hx
       obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi hdb
@@ -319,7 +320,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   have hDt : ∀ x ∈ Dw ++ [i0], V'.now.entry J go!".touch" ≠ some (.file x) := by
     intro x hx hxi
     rcases List.mem_append.1 hx with hx | hx
-    · exact notInArea hwf h1 h2 hrR hxi (hwp.2.2 x hx)
+    · exact notInArea hwf h1 h2 hrR hxi (hwpD x hx)
     · simp only [List.mem_singleton] at hx
       subst hx
       obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi hdb
@@ -353,7 +354,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
   imod memberDur_crash (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ id cid νk ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ W' hmd ⊤ CoPset.subseteq_top
     (fun x h => mask_ndot_ne' nroot "raft_commit" "rnDurK" (by decide) x (srvClusterN_sub x h))
     $$ Hdur Hcl Hlc Hcr [HwC Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hwh, Hdg, Hdo⟩
-  · iunfold memberWalCrash; iframe HwC Hcw2
+  · iunfold memberWalCrash; iunfold memberWalCrashW; iframe Hcw Hunl Hcw2
   -- the backend's image (T10's second phase)
   ispecialize Hcont $$ %S %σ %l %(q'.half) %(qc'.half) Hdo Hpb Hcb Hdbn Hosi Hsh1
     %(bkImage.pathFits_backendPathOf_of_snapDB hfit)

@@ -481,8 +481,10 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   imod treeSplitKW L L' B.a Q hQ V' [] (by simp) hrR dd (config.snapDirOf dd) jd jm B.J hdR
       (fun h => hrne h.symm) hsd h1 h2 hfit ⊤ (by simp) (by simp) $$ Hao Hwt Hcr HosiA HrestA
     with ⟨%W', %D', Hcw, Hunl, Hct', #Hao', Hres', -, #Hsh', Hcp, %htw, Hslots, ⟨%q', %qc', Hp', Hcs', Hex⟩,
-      #Hspd', Hnm, Hrest⟩
+      #Hspd', Hdbn, Hrest⟩
   obtain ⟨-, hwf, hV2, hD'⟩ := htw
+  imod osCommitLb_zero (L := etcd_dist.atCtx L') with #Hlb
+  ihave Hnm := bkNameF_fresh (hG := ⟨G, etcd_dist.atCtx L'⟩) B.a.R V' hV2 B.J $$ Hsh' Hlb Hdbn
   -- the WAL row's files at the new generation
   ispecialize Hwc $$ %W' Hcw
   icases Hwc with ⟨%Hs', %hHs', Hfk⟩

@@ -2,7 +2,7 @@
 
 # The WAL area's crash boot at a first start's crash (B4 S19, 2026-12-04)
 
-`notes/etcd-crash-b4.md` (F0, the WAL half): `memberWal_crash` (`MemberCrash.lean`) drops the new generation's area
+`notes/etcd-crash-b4.md` (F0, the WAL half): `memberWal_crash` (deleted 2026-12-06, B4R-W4: the restart case uses `treeSplitKW`) dropped the new generation's area
 resources, since the restart case needs only the files. A crash inside a member's first start needs them: the next
 boot's `bootstrap` takes `wal.bootResLeftD`'s WAL area at the new generation. `memberWal_crashBoot` keeps them:
 `walInv_crash`, then the tree's crash (`crashRest_treeS'`: the new generation's shared mode, every directory's whole
@@ -35,7 +35,7 @@ variable {GF : BundledGFunctors} {G : GooseGlobalGS HasLC.hasLC GF}
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **The WAL area's crash boot** (B4 S19): `memberWal_crash` keeping the new generation's area. From `srvWalKeep` at
+/-- **The WAL area's crash boot** (B4 S19): `walInv_crash` at the member's WAL, keeping the new generation's area. From `srvWalKeep` at
 the old generation `L`, its `crashed`, the new generation's `osInv` and the crash rest (premise `Q` giving W1, the
 files `D` taken before, none under the area): a new generation `W'` of the WAL's names with the crash view, its lock
 and crash tokens, the area's invariant and resources at `W'` (`walBootCrash`), the area root's claim on its other

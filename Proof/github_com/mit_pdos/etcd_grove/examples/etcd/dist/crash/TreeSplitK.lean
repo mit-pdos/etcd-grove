@@ -267,8 +267,9 @@ crash (`crashRest_treeS'`), then the area's crash boot (`walBootCrash`, which ta
 gives back `bootRest`), then the snapshot directory's claims out of `bootRest` (the spine is under the data directory's
 root, not the area's: `spine_bootRest`). It gives the WAL's new generation `W'` (crash view, lock and crash tokens, the
 area at `W'`, the area root's claim on its other names), the new shared mode, the area root's whole call permission,
-the snapshot directory's slots and pieces, the `bkNameF@L'` wand, and the crash rest switched with the area's files
-taken. -/
+the snapshot directory's slots and pieces, the whole claim on its name `db` (raw; `bkNameF_fresh` makes it the
+`bkNameF@L'` wand, B4R-W4 2026-12-06: so that `memberKeepR_crash_law_holds` can hand it to T10's second phase), and the
+crash rest switched with the area's files taken. -/
 theorem treeSplitKW (L L' : GooseLocalGS GF) (a : WalA GF) (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st') (V' : Hist) (D : List Ino)
     (hD : ∀ i ∈ D, ¬ WalFs.InAreaDir V'.now a.jr i) (hr : (a.r, a.jr) ∈ a.R)
@@ -295,8 +296,7 @@ theorem treeSplitKW (L L' : GooseLocalGS GF) (a : WalA GF) (Q : OsState → OsSt
           osNames (L := etcd_dist.atCtx L') J (.except snap.snapDirNames) (DFrac.own 1)
             (namesOf V' J (.except snap.snapDirNames))) ∗
         osSpineDur (hG := ⟨G, etcd_dist.atCtx L'⟩) jd [go!"member", go!"snap"] J ∗
-        (∀ i' : Ino, ⌜V'.now.entry J go!"db" = some (.file i')⌝ -∗
-          bkNameF (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R J i') ∗
+        osNames (L := etcd_dist.atCtx L') J (.only [go!"db"]) (DFrac.own 1) (namesOf V' J (.only [go!"db"])) ∗
         crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (D' ++ D) true V' := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro #Hok Hct Hcr #Hosi Hrest
@@ -330,7 +330,7 @@ theorem treeSplitKW (L L' : GooseLocalGS GF) (a : WalA GF) (Q : OsState → OsSt
   isplitr; · ipureintro; exact ⟨hWR, hwf, hV2, hD'⟩
   isplitl [Hp' Hcs' Hex]
   · iexists q', qc'; iframe Hp' Hcs' Hex
-  iapply (bkNameF_fresh (hG := ⟨G, etcd_dist.atCtx L'⟩) a.R V' hV2 J) $$ Hsh1 Hlb Hdbn
+  iexact Hdbn
 
 end joint
 
