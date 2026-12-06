@@ -37,6 +37,8 @@ theorem kvInv_ch0_off (γ : ServerRaftNames) (γk : KVNames) :
     ⊢ kvInv (GF := GF) γ γk ={⊤}=∗ ⌜γk.ch0 = apply.alarmChain false false false⌝ := by
   iintro #Hinv
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, #HinvSh⟩
+  have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ HG] with -

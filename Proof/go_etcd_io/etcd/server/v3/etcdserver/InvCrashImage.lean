@@ -374,7 +374,7 @@ def bkRenNameF [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (R : Roots) (J i0 i
     ∃ (r : Qp) (h : NamesH), osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durOldNew i0 is))
 
 /-- **The backend row of an image in keep form** (T10's closed keep without the payload): the settled durable file
-(`fileHoldsMDurC`, what a crash leaves of a settled file, `backend.fileHoldsMDurC_crash`, and what the crash-mode open takes) and its name. -/
+(`fileHoldsMDurC`, what a crash leaves of a settled file, `bbolt.fileHoldsMDurC_crash`, and what the crash-mode open takes) and its name. -/
 def bkImgRow (R : Roots) (J i0 : Fs.Ino) (D : Data) : IProp GF :=
   iprop(⌜∃ c, theFs GF = some c⌝ ∗ onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF R J i0))
 
