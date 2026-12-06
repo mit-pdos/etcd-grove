@@ -167,7 +167,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        -- (keepfix (c) step 1, #50) the mirror, and the image's stored pair committed: the reload's store
        ciRaftTerm γ.ci rt ∗ □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM E.authOn s γ ci TM E ρ γr ∗
+       isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
          iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗

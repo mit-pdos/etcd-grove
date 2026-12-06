@@ -118,21 +118,17 @@ theorem appliedTableM_true_append (γr : ReadNames) (A B : List EntryModel) :
 
 theorem appliedTableM_nodup (on : Bool) (γr : ReadNames) (A : List EntryModel) :
     (appliedTableM γr A).ids.Nodup := by
-  cases on
-  · rw [appliedTableM_false]; exact appliedTable_nodup γr A
-  · rw [appliedTableM_true]; unfold kvLeases kvFold
-    exact kvRaftOfOn_table_nodup _ _ _ _ List.nodup_nil
+  rw [appliedTableM_true]; unfold kvLeases kvFold
+  exact kvRaftOfOn_table_nodup _ _ _ _ List.nodup_nil
 
 /-- **A lease of the snapshot's table (either mode) is granted in its log** (an empty prefix). -/
 theorem appliedTableM_ids_granted (on : Bool) (γr : ReadNames) (hpre : γr.raft.pre = [])
     (A' : List EntryModel) (u : w64) (hu : u ∈ (appliedTableM γr A').ids) : u ∈ srvGrantLog A' := by
-  cases on
-  · rw [appliedTableM_false] at hu; exact appliedTable_ids_granted γr hpre A' u hu
-  · rw [appliedTableM_true, hpre, List.nil_append] at hu
-    obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
-    rcases kvRaftOfOn_table_mem _ _ A' _ q hq with h | h
-    · cases h
-    · exact h
+  rw [appliedTableM_true, hpre, List.nil_append] at hu
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.1 hu
+  rcases kvRaftOfOn_table_mem _ _ A' _ q hq with h | h
+  · cases h
+  · exact h
 
 /-- **The monotone mode, at either auth mode**: the mode's plain log (`plainLogM` off, `plainLogOn`
 on) keeps every lease of the applied table in the snapshot's. -/
@@ -140,15 +136,12 @@ theorem appliedTableM_mono_mem (on : Bool) (γr : ReadNames) {A A' : List EntryM
     (hpre : A <+: A')
     (hpl : if on then plainLogOn .mono A' else plainLogM .mono A') :
     ∀ p ∈ appliedTableM γr A, p ∈ appliedTableM γr A' := by
-  cases on
-  · simp only [appliedTableM_false]
-    exact appliedTable_mono_mem γr hpre (by simpa using hpl)
-  · obtain ⟨B, rfl⟩ := hpre
-    have hpl' : plainLogOn .mono (A ++ B) := by simpa using hpl
-    intro p hp
-    rw [appliedTableM_true_append]
-    rw [appliedTableM_true] at hp
-    exact kvRaftOfOn_table_mono _ _ B _ (fun e he => hpl' e (List.mem_append_right _ he)) p hp
+  obtain ⟨B, rfl⟩ := hpre
+  have hpl' : plainLogOn .mono (A ++ B) := by simpa using hpl
+  intro p hp
+  rw [appliedTableM_true_append]
+  rw [appliedTableM_true] at hp
+  exact kvRaftOfOn_table_mono _ _ B _ (fun e he => hpl' e (List.mem_append_right _ he)) p hp
 
 theorem appliedTableM_mono_sub (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A')
@@ -162,17 +155,15 @@ theorem appliedTableM_mono_sub (on : Bool) (γr : ReadNames) {A A' : List EntryM
 theorem appliedTableM_rev_mem (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A') (hnd : (srvGrantLog A').Nodup) (q : w64 × w64)
     (hu : q.1 ∈ srvGrantLog A) (hq : q ∈ appliedTableM γr A') : q ∈ appliedTableM γr A := by
-  cases on
-  · simp only [appliedTableM_false] at hq ⊢; exact appliedTable_rev_mem γr hpre hnd q hu hq
-  · obtain ⟨B, rfl⟩ := hpre
-    rw [appliedTableM_true_append] at hq
-    rcases kvRaftOfOn_table_mem _ _ B _ q hq with h | h
-    · rw [appliedTableM_true]; exact h
-    · exfalso
-      have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
-        unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
-      rw [he] at hnd
-      exact (List.nodup_append.1 hnd).2.2 _ hu _ h rfl
+  obtain ⟨B, rfl⟩ := hpre
+  rw [appliedTableM_true_append] at hq
+  rcases kvRaftOfOn_table_mem _ _ B _ q hq with h | h
+  · rw [appliedTableM_true]; exact h
+  · exfalso
+    have he : srvGrantLog (A ++ B) = srvGrantLog A ++ srvGrantLog B := by
+      unfold srvGrantLog logRevGrantIds; rw [List.filter_append, List.filterMap_append]
+    rw [he] at hnd
+    exact (List.nodup_append.1 hnd).2.2 _ hu _ h rfl
 
 theorem appliedTableM_granted_live (on : Bool) (γr : ReadNames) {A A' : List EntryModel}
     (hpre : A <+: A') (hnd : (srvGrantLog A').Nodup) (u : w64)

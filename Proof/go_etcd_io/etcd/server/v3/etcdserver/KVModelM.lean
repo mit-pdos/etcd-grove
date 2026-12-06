@@ -31,18 +31,14 @@ def logShapeM (lm : lease.Mode) (L : List EntryModel) : Prop :=
 /-- The shapes of either mode give a conf change's id `0`. -/
 theorem logShapeM_cc (on : Bool) (lm : lease.Mode) (L : List EntryModel) (h : logShapeM lm L) :
     ∀ m ∈ L, m.typ ≠ W32 0 → ccIdOf m.data = W64 0 := by
-  cases on
-  · exact fun m hm => (h m hm).2
-  · exact fun m hm => (h m hm).2
+  exact fun m hm => (h m hm).2
 
 
 theorem logShapeM_true (lm : lease.Mode) (L : List EntryModel) : logShapeM lm L = logShapeOn lm L := rfl
 
 theorem logShapeM_append (on : Bool) (lm : lease.Mode) (A B : List EntryModel) (h : logShapeM lm (A ++ B)) :
     logShapeM lm A := by
-  cases on
-  · exact fun m hm => h m (List.mem_append_left _ hm)
-  · exact fun m hm => h m (List.mem_append_left _ hm)
+  exact fun m hm => h m (List.mem_append_left _ hm)
 
 /-- **`srvRest`'s lease table in the auth mode `on`** (auth-lease S3a, Draft rev 5 §4): the off table
 `appliedTable` (`kvLeases` over the raft prefix and the applied entries, which ignores the auth layer)
@@ -72,7 +68,7 @@ theorem kvModelM_merged (on : Bool) (γk : KVNames) (L : List EntryModel) :
     (match on with
       | false => kvModel γk L
       | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := by
-  cases on <;> rfl
+  rfl
 
 /-- The old `kvModelM false γk L` (`kvModel γk L`) is `kvModel γk L`. -/
 theorem kvModelM_merged_false (γk : KVNames) (L : List EntryModel) :
@@ -115,12 +111,10 @@ def srvRestM (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) : IProp
 /-- In a cluster that grants none, the mode does not matter. -/
 theorem srvRestM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel)
     (h : E.lg = false) : srvRestM (GF := GF) E γr A = srvRest E γr A := by
-  cases on
-  · rfl
-  · unfold srvRestM; rw [srvRest_eq_T]; exact srvRestT_lg_false E γr _ _ A h
+  unfold srvRestM; rw [srvRest_eq_T]; exact srvRestT_lg_false E γr _ _ A h
 
 /-- `srvRestRp` in the auth mode `on` (Draft rev 5 §4, review r3 F2). -/
-def srvRestRpM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
+def srvRestRpM (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTableM γr A₀) r ∗ srvEver E A₀) else E.RO r
 
@@ -128,22 +122,18 @@ def srvRestRpM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List En
 fresh start's `srvRest` is `srvRestM`'s. -/
 theorem srvRestM_nil (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (h : γr.raft.pre = []) :
     srvRestM (GF := GF) E γr [] = srvRest E γr [] := by
-  cases on
-  · rfl
-  · unfold srvRestM; rw [srvRest_eq_T]; unfold srvRestT appliedTableM appliedTable kvLeases
-    simp only [h, List.append_nil, ↓reduceIte]; rfl
+  unfold srvRestM; rw [srvRest_eq_T]; unfold srvRestT appliedTableM appliedTable kvLeases
+  simp only [h, List.append_nil, ↓reduceIte]; rfl
 
 /-- A conf change (a non-normal entry) leaves the mode's table (`appliedTable_cc`'s). -/
 theorem appliedTableM_cc (on : Bool) (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (ht : m.typ ≠ W32 0) : appliedTableM γr (A ++ [m]) = appliedTableM γr A := by
-  cases on
-  · simp only [appliedTableM_false]; exact appliedTable_cc γr A m ht
-  · simp only [appliedTableM_true]
-    unfold kvLeases kvFold
-    rw [← List.append_assoc, kvRaftOfOn_snoc]
-    unfold kvEntryOn
-    rw [if_neg (fun h => ht h.1)]
-    unfold kvTable; rw [if_neg ht]
+  simp only [appliedTableM_true]
+  unfold kvLeases kvFold
+  rw [← List.append_assoc, kvRaftOfOn_snoc]
+  unfold kvEntryOn
+  rw [if_neg (fun h => ht h.1)]
+  unfold kvTable; rw [if_neg ht]
 
 open Iris.ProofMode in
 /-- **`srvRestT` as its two parts** (`srvRest_eq_at`'s, at any table). -/
@@ -167,9 +157,7 @@ theorem srvRestT_eq_at (E : apply.AEnv GF) (γr : ReadNames) (T : LeaseTable) (A
 theorem srvRestM_eq_at (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     srvRestM E γr A ⊣⊢ srvRestAt E (appliedTableM γr A)
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)) ∗ srvEver E A := by
-  cases on
-  · rw [srvRestM_false, appliedTableM_false, srvRest_eq_T]; exact srvRestT_eq_at E γr _ A
-  · exact srvRestT_eq_at E γr _ A
+  exact srvRestT_eq_at E γr _ A
 
 open Iris.ProofMode in
 /-- **`srvRestM` opened** (`srvRest_open` at the mode's table). -/
@@ -223,7 +211,7 @@ theorem leaseItems_of_noLease (l : mvcc.Log) (h : mvcc.LogNoLease l) (k : GoStri
   cases hk
 
 /-- **The server's image row in the mode `on`** (T10 step 3): `srvImgRowT` over the mode's models
-(`srvImgModel` off, `srvImgModelOn` on), the row `isServerM on` keeps in the apply protocol. -/
+(`srvImgModel` off, `srvImgModelOn` on), the row `isServerM` keeps in the apply protocol. -/
 def srvImgRowM (γr : ReadNames) : TRow GF :=
   srvImgRowT γr.raft (srvImgModelOn γr)
 

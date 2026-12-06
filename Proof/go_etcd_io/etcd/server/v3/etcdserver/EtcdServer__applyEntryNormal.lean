@@ -1606,7 +1606,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       · iexists x, apply.ApplyOut.skipped
         iframe HKV
         ipureintro; unfold entryStep; rw [ite_eq_left hnil]; exact ⟨rfl, rfl⟩
-      ihave HRS : srvRestRpM true E γr A₀ (restEntryV2 m r) $$ [HRS]
+      ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS]
       · rw [restEntryV2_nodata m r Htyp hnil]; iexact HRS
       wp_apply hN fv.firstCommit
       · iexact Hnot
@@ -1719,7 +1719,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         rw [restOutA_false E.lm rq x x' out _ t _ hpl Hstep,
           apply.restLeasesWith_comm (apply.restAfter rq false) (apply.restAfter_restGrantT rq false),
           ← restEntryV2_req m rq r Htyp hdata hdec]
-        ihave HRS : srvRestRpM true E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv]
+        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv]
         · iapply (srvRestRpM_eq_at true E γr A₀ _).2
           isplitl [HRS HLt]
           · iapply (srvRestAt_open E _ _).2
@@ -1762,7 +1762,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         obtain ⟨h1, h2⟩ := adminKindOk_noCluster rq hadm
         have hR : restEntryV2 m r = r := by
           rw [restEntryV2_req m rq r Htyp hdata hdec, apply.restAfter_other rq _ _ h1 h2]
-        ihave HRS : srvRestRpM true E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv]
+        ihave HRS : srvRestRpM E γr A₀ (restEntryV2 m r) $$ [HRS HLt HEv]
         · rw [hR]
           iapply (srvRestRpM_eq_at true E γr A₀ _).2
           isplitl [HRS HLt]

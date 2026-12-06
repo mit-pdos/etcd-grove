@@ -37,7 +37,7 @@ applied (through `apply.Apply`, or not at all if it has no data) and, after it, 
 processed-through index are both `i`. **The KV**: the apply thread's applier state in the mode
 (`srvApplyKVM`, the model's auth state `sa`), with the entry's premise in the mode
 (`entryOkM`: with auth on, an admitted admin request too), goes to `x'` by `entryStep m true x x'
-out`. **The wait**: the server's wait is the registry, in the mode (`isServerM E.authOn`: with auth
+out`. **The wait**: the server's wait is the registry, in the mode (`isServerM`: with auth
 on the results carry the auth layer's verdict, `resultΨOn`), the entry normal (`m.typ = 0`) and its
 id claimed for its data (`entryWaitOk`). It spends one write-back token of the backend (`srvWT E`; strict
 M1: until then mvcc's `storeWT`). **The delivery**: to a caller that knows the entry's id registered (`entryRegd ρ.wait m (some
@@ -87,7 +87,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       (if E.authOn then iprop(⧗ 1 ∗ apply.adminWTs E) else iprop(True)) ∗
       ⌜E.authOn = true → receiptBound GF ≤ 2 ^ 48⌝ ∗
       (if v3 then iprop(
-        isServerM E.authOn s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
@@ -103,10 +103,10 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
             uint.Z (ciEff γ st.k) < uint.Z m.index ∧ stLoaded γ st = st⌝) ∗
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM E.authOn s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM s E ρ.wait x sa ∗
         srvWT E ∗ srvFS s ∗
-        committedAtLeast γr m.index ∗ srvRestRpM E.authOn E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
+        committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗ srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkM E.lm x m ∧ m.typ = W32 0 ∧
           uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧
           (E.authOn = true → x.chain = γr.kv.ch0) ∧
@@ -126,7 +126,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVM s E ρ.wait x' sa ∗
           ⌜entryStep m false x x' out⌝) ∗
-        srvRestRpM E.authOn E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
+        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 end spec
 

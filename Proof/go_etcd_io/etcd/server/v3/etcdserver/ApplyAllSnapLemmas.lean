@@ -264,9 +264,9 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (hpeers : ∀ k, (r0.mem !! k).map apply.MemberM.peerURLs =
       ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).map apply.MemberM.peerURLs) :
     ⊢ srvKVInvs E γr -∗ srvImageOn γ i D -∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM true E γr A r0 -∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
-      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestRpM true E γr A r0 ∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestRpM E γr A r0 ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗

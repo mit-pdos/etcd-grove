@@ -91,7 +91,7 @@ theorem snap_backendOptsOk {γL : GName}
       opts'.RaftStatus' = interface.mkOk EtcdServer.ty.PointerType #s ∧
       opts'.SnapshotServer' = interface.mkOk EtcdServer.ty.PointerType #s) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerM E.authOn s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
+      isServerM s γ ci TM E ρ γr ∗ srvLgAddr s ↦□ lg ∗
       isServerCI s (snapγ γ π0 γB) ci γr.raft.raft.cl ∗
       backend.isBackend d'.γB d'.P W (batchLockInv (snapγ γ π0 γB) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB P)) d'.be ∗
       backend.plHookRO γB g ∗

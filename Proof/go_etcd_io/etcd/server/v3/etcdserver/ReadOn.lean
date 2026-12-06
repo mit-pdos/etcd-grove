@@ -78,7 +78,7 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) ∗
     (∃ log₀ : mvcc.Log, srvApi.kvLogLb E.γs log₀ ∗
       ⌜2 ≤ log₀.length ∧ mvcc.LogPutsLe etcdKeyMax log₀⌝) ∗
-    srvAppliedInvM on s E γr ∗ srvKVInvsU s E γr ∗ srvCommittedInv s γr ∗
+    srvAppliedInvM s E γr ∗ srvKVInvsU s E γr ∗ srvCommittedInv s γr ∗
     srvApplyWaitAddr s ↦□ v.aw ∗ isWaitTime v.aw (appliedAtLeast γr) ∗
     srvLeaderChangedAddr s ↦□ v.lc ∗ srvFirstCommitAddr s ↦□ v.fc ∗
     srvStoppingAddr s ↦□ v.stopping ∗ stopChan v.stopping ∗
@@ -924,7 +924,7 @@ theorem srvAuthLb_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) :
 
 /-- `readIndexOk_log` over the mode's applied index's invariant. -/
 theorem readIndexOk_logM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ readIndexOk γr c ={⊤}=∗
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readIndexOk γr c ={⊤}=∗
       ∃ (ci₀ : w64) (L₀ : mvcc.Log), ⌜uint.Z c ≤ uint.Z ci₀⌝ ∗ appliedLogAt γr ci₀ L₀ ∗
         srvApi.kvLogLb E.γs L₀ ∗ appliedPubM E γr ci₀ := by
   iintro #Hinv #Hok
@@ -950,7 +950,7 @@ theorem readIndexOk_logM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
 /-- `readIndexOk_logR` over the mode's applied index's invariant. -/
 theorem readIndexOk_logRM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (log₀ : mvcc.Log) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ readIndexOk γr c -∗ srvApi.kvLogLb E.γs log₀ ={⊤}=∗
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readIndexOk γr c -∗ srvApi.kvLogLb E.γs log₀ ={⊤}=∗
       ∃ logR : mvcc.Log, srvApi.kvLogLb E.γs logR ∗ ⌜log₀ <+: logR⌝ ∗ readLogOk γr c logR ∗
         appliedPubFrom on E γr c := by
   iintro #Hinv #Hri #Hc0
@@ -1023,7 +1023,7 @@ theorem authFloor_of_pubFrom (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
 /-- `readServed_logR` over the mode's applied index's invariant. -/
 theorem readServed_logRM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (g : GName) (Q : List EntryModel → IProp GF) (log₀ : mvcc.Log) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ readServed γr c g -∗ savedPredOwn g DFrac.discard Q -∗
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ readServed γr c g -∗ savedPredOwn g DFrac.discard Q -∗
       srvApi.kvLogLb E.γs log₀ ={⊤}=∗
       ∃ logR : mvcc.Log, srvApi.kvLogLb E.γs logR ∗ ⌜log₀ <+: logR⌝ ∗ readLogOk γr c logR ∗
         readWitAt γr Q g logR ∗ appliedPubFrom on E γr c := by
@@ -1064,7 +1064,7 @@ mode-`on` witness (`kvNxOn`), extending the log `L₀` applied through `i`, is t
 a committed raft log through an index at least `i`. (Strict M1, 2026-11-06: over the witness, as
 `kv_read_log`.) -/
 theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Log) (hp : L₀ <+: l) :
-    ⊢ kvLogAtM (GF := GF) true γr i L₀ -∗ kvNxOn γr.raft γr.kv l ={E}=∗
+    ⊢ kvLogAtM (GF := GF) γr i L₀ -∗ kvNxOn γr.raft γr.kv l ={E}=∗
       ∃ A, srvRLogLb γr.raft A ∗
         ⌜kvModel γr.kv A = l ∧ uint.Z i ≤ uint.Z γr.raft.ai0 + A.length⌝ := by
   iintro #Hat #Hc
@@ -1097,7 +1097,7 @@ mode-`on` model of a committed raft log `L`, and raft's witness gives the client
 (Strict M1, 2026-11-06: the witness `E.Nx l`, which `srvKVInvs` ties to `kvNxOn`.) -/
 theorem readWit_fireOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (Q : List EntryModel → IProp GF) (g : GName) (l : mvcc.Log) :
-    ⊢ srvAppliedInvM (GF := GF) true s E γr -∗ srvKVInvsU s E γr -∗ readWitAt γr Q g l -∗
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvKVInvsU s E γr -∗ readWitAt γr Q g l -∗
       E.Nx l -∗ £ 6
       ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = l⌝ ∗ □ Q L := by
   iintro #Hainv #Hkvi Hw Hc Hlc

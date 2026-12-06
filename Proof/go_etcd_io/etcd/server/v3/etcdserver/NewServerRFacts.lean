@@ -314,7 +314,7 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
       monoNatAuthOwn γr.applied 1 0 -∗ monoNatAuthOwn γr.committed 1 0 -∗
       ghostMapAuth γr.logs 1 (∅ : GMap w64 mvcc.Log) -∗ ghostVar γr.pend 1 false -∗
       srvApi.kvLogLb E.γs (kvModel γr.kv A) -∗ srvRLogLb γr.raft A ={Ec}=∗
-      srvAppliedInvM false s E γr ∗ srvAppliedOwn γr i ∗ appliedLogAt γr i (kvModel γr.kv A) ∗
+      srvAppliedInvM s E γr ∗ srvAppliedOwn γr i ∗ appliedLogAt γr i (kvModel γr.kv A) ∗
       srvCommittedInv s γr ∗ srvCommittedOwn γr (W64 0) ∗
       inv srvN (∃ t : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) t) := by
   iintro Hai Hci Hti Hap Hcm Hlogs Hpend #Hcert #HL
@@ -339,7 +339,7 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
     iexists A
     iframe HL
     ipureintro; rw [hai]; word
-  imod inv_alloc srvN Ec (srvAppliedBodyM false s E γr)
+  imod inv_alloc srvN Ec (srvAppliedBodyM s E γr)
     $$ [Hai Hap1 Hlogs Hp1] with #Hainv
   · inext
     iunfold srvAppliedBodyM

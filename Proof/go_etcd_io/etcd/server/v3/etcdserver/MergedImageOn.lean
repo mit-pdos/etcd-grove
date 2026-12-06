@@ -62,7 +62,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     (hM : E.authMode = .on γa) (hlen : uint.Z ai = A.length)
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
-      isServerM true s γ ci TM E ρ γr ∗
+      isServerM s γ ci TM E ρ γr ∗
       kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
       |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by

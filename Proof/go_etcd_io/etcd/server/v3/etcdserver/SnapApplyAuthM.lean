@@ -214,7 +214,7 @@ theorem wp_authRecoverM
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
     (hRecOn : E.authOn = true → authRecoverOn.spec (GF := GF) (hG := hG)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
-        srvAtomicsM E.authOn s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
+        srvAtomicsM s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
         authBeOn ast d.be ∗ kvAuthM s E ua (kvAuth γr.kv A) ∗
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be ∗

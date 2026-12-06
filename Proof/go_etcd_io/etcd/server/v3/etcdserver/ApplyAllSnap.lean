@@ -520,7 +520,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             (try wp_auto)
             -- Installing this snapshot already established the backend index at the apply cursor.
             -- (S2's `mergedCreate_window`) the commit's and the snapshot's contracts
-            ihave #HsrvM : isServerM false s γ' ci TM' E' ρ γr $$ []
+            ihave #HsrvM : isServerM s γ' ci TM' E' ρ γr $$ []
             · rw [isServerM_false]; iexact Hsrv1
             ihave #HW' : srvWTPool E' γp $$ []
             · obtain ⟨-, p, P, f, cc, RO, RW, γl, hE⟩ := hbs
@@ -860,7 +860,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length := by
     rw [hraft]; have := Hif.len; word
   have hxm : x'.log = kvModel γr.kv A' := by rw [hxl] <;> rfl
-  ihave #HkL : kvLogAtM true γr sv.Metadata'.Index' x'.log $$ []
+  ihave #HkL : kvLogAtM γr sv.Metadata'.Index' x'.log $$ []
   · iunfold kvLogAtM; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, hxm⟩
   ihave Hka : kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
       (kvLeases γr.kv A')

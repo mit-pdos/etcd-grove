@@ -304,7 +304,7 @@ def srvBuiltS (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) 
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel)
     (N : Nat) (LW : IProp GF) : IProp GF :=
   srvBuiltRC (if on then .on γa else .off) srv γA ci TM E ρ ρ.rd
-    (srvErM on ρ E₀ (W64 0) (W64 0) (startKV on ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
+    (srvErM ρ E₀ (W64 0) (W64 0) (startKV on ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) at₀ (W64 0) (startKV on ρ.rd.kv A') N LW
 
 /-- **The served rows** (§1.2's `srvServed`): the serve stock, watch, serve-built, storage version, monitors, ready

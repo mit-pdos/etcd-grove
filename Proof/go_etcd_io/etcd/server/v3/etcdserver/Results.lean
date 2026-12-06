@@ -2701,8 +2701,8 @@ apply thread deposits the log after the next entry, the mode's model of the comm
 theorem server_applied_predeposit_on (on : Bool) (s : Loc) (E : EtcdGrove.apply.AEnv GF)
     (γr : ReadNames) (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1)
     (hp : L₀ <+: L) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM on γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
+      kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L :=
   applied_predepositM on s E γr v v' L₀ L hv hp
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]

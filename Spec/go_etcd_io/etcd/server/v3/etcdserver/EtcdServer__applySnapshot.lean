@@ -71,7 +71,7 @@ whichever backend (`alarmApplyOk`, `authApplyOkM`, `lessorApplyOk`, `clusterAppl
 
 (F9, the user's decision of 2026-11-03: one spec over `E.authMode`; until 2026-11-03 also the
 mode-off twin `specSnap`, this statement's `off` case) The mode-dependent parts are indexed by
-`E.authMode`: the server's and the applier's rows (`isServerM E.authOn`,
+`E.authMode`: the server's and the applier's rows (`isServerM`,
 `srvApplyKVM` at the applied log's auth state), the rest model's buckets (`snapRestImgM`: on, all
 but the auth ones), the image's auth facts (`snapAuthImgM`: off, `hauthb`; on, the auth buckets at
 the state after the image's log `A'`), `Recover`'s facts (`snapAuthResM`: off,
@@ -193,7 +193,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        -- (keepfix (c) step 1, #50) the image's stored pair is committed (its image certificate's term row,
        -- `srvImage`): the reload's `ConsistentIndex()` stores it at the mirror
        □ srvCIPair γr.raft.raft.cl sv.Metadata'.Index' tI ∗
-       isServerM E.authOn s γ ci TM E ρ γr ∗
+       isServerM s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
        -- above the snapshot's index (what `Release` takes)
@@ -221,7 +221,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        storage.isBackendHooks hk
          ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩ lgh ∗
        applyThread γ st ∗ applyBackend γ ci b ∗
-       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ srvRestRpM E.authOn E γr A r0 ∗
+       srvApplyKVM s E ρ.wait x (kvAuth γr.kv A) ∗ srvRestRpM E γr A r0 ∗
        -- (S2–S4, review r1 F1) in either auth mode, the image's log committed (until then the `on`
        -- arm's alone, `snapAuthResM`)
        srvRLogLb γr.raft A' ∗

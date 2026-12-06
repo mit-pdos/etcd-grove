@@ -113,7 +113,7 @@ theorem srvBuiltR_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
     (γrn : RNNames GF) (b : GoInterface) (at₀ : w64) (A' : List EntryModel) (N : Nat)
     (hlog : ρ.rd.kv.log0 = [[], []]) (hch : ρ.rd.kv.ch0 = apply.alarmChain false false false) :
     srvBuiltR srv γA ci TM E ρ ρ.rd
-        (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
+        (srvErM ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ⊢
       MemberDir.srvBuiltS false γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
@@ -277,7 +277,7 @@ theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyN
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat)
     (hon : E.authOn = on) (hC : on = true → E.authMode = .on γa) :
     srvBuiltG on srv γA ci TM E ρ ρ.rd
-        (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+        (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
         γrn b (W64 0) (W64 0) (bootKVOf on) N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
       MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b (W64 0) [] N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by

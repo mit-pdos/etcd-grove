@@ -40,34 +40,34 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The KV log `L` applied through the index `i` is the mode's KV model of a committed raft
 log** (persistent; `kvLogAt` at `false`). -/
-def kvLogAtM (on : Bool) (γr : ReadNames) (i : w64) (L : mvcc.Log) : IProp GF :=
+def kvLogAtM (γr : ReadNames) (i : w64) (L : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
     ⌜uint.Z i = uint.Z γr.raft.ai0 + A.length ∧ L = kvModel γr.kv A⌝)
 
 instance kvLogAtM_persistent (on : Bool) (γr : ReadNames) (i : w64) (L : mvcc.Log) :
-    Persistent (kvLogAtM (GF := GF) on γr i L) := by
+    Persistent (kvLogAtM (GF := GF) γr i L) := by
   unfold kvLogAtM; infer_instance
 
 theorem kvLogAtM_false (γr : ReadNames) (i : w64) (L : mvcc.Log) :
-    kvLogAtM (GF := GF) false γr i L = kvLogAt γr i L := rfl
+    kvLogAtM (GF := GF) γr i L = kvLogAt γr i L := rfl
 
 /-- **The applied logs are the mode's KV models of committed raft logs** (`kvLogsOk` at
 `false`). -/
-def kvLogsOkM (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) : IProp GF :=
+def kvLogsOkM (γr : ReadNames) (M : GMap w64 mvcc.Log) : IProp GF :=
   iprop(∃ Lb : List EntryModel, srvRLogLb γr.raft Lb ∗
     ⌜∀ k L, M.lookup k = some L → ∃ A, A <+: Lb ∧
       uint.Z k = uint.Z γr.raft.ai0 + A.length ∧ L = kvModel γr.kv A⌝)
 
 instance kvLogsOkM_persistent (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) :
-    Persistent (kvLogsOkM (GF := GF) on γr M) := by
+    Persistent (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
 
 instance kvLogsOkM_timeless (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) :
-    Timeless (kvLogsOkM (GF := GF) on γr M) := by
+    Timeless (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
 
 theorem kvLogsOkM_false (γr : ReadNames) (M : GMap w64 mvcc.Log) :
-    kvLogsOkM (GF := GF) false γr M = kvLogsOk γr M := rfl
+    kvLogsOkM (GF := GF) γr M = kvLogsOk γr M := rfl
 
 /-- **The auth state at the log applied through `i` is published** (persistent; the auth plan's
 E3u, 2026-10-27): in the mode `on`, a committed raft log `A` through `i` whose model's auth state is
@@ -81,35 +81,31 @@ def appliedPubM (E : apply.AEnv GF) (γr : ReadNames) (i : w64) : IProp GF :=
 
 instance appliedPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
     Persistent (appliedPubM (GF := GF) E γr i) := by
-  cases on <;> unfold appliedPubM <;> infer_instance
+  unfold appliedPubM <;> infer_instance
 
 instance appliedPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
     Timeless (appliedPubM (GF := GF) E γr i) := by
-  cases on <;> unfold appliedPubM <;> infer_instance
+  unfold appliedPubM <;> infer_instance
 
 /-- **The applied logs, and in the mode `on` the auth state at the current one published**
-(`kvLogsOk` at `false`, by definition; `kvLogsOkM on` and `appliedPubM` of the current applied
+(`kvLogsOk` at `false`, by definition; `kvLogsOkM` and `appliedPubM` of the current applied
 index `a`, `kvLogsPubM_iff`). -/
 def kvLogsPubM (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log) (a : w64) :
     IProp GF :=
-  iprop(kvLogsOkM true γr M ∗ appliedPubM E γr a)
+  iprop(kvLogsOkM γr M ∗ appliedPubM E γr a)
 
 instance kvLogsPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
     (M : GMap w64 mvcc.Log) (a : w64) : Persistent (kvLogsPubM (GF := GF) E γr M a) := by
-  cases on <;> unfold kvLogsPubM <;> infer_instance
+  unfold kvLogsPubM <;> infer_instance
 
 instance kvLogsPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
     (M : GMap w64 mvcc.Log) (a : w64) : Timeless (kvLogsPubM (GF := GF) E γr M a) := by
-  cases on <;> unfold kvLogsPubM <;> infer_instance
+  unfold kvLogsPubM <;> infer_instance
 
 theorem kvLogsPubM_iff (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a : w64) :
-    kvLogsPubM (GF := GF) E γr M a ⊣⊢ kvLogsOkM on γr M ∗ appliedPubM E γr a := by
-  cases on
-  · show kvLogsOk γr M ⊣⊢ kvLogsOkM false γr M ∗ iprop(True)
-    rw [kvLogsOkM_false]
-    exact ⟨by iintro H; iframe H, by iintro ⟨H, -⟩; iexact H⟩
-  · exact .rfl
+    kvLogsPubM (GF := GF) E γr M a ⊣⊢ kvLogsOkM γr M ∗ appliedPubM E γr a := by
+  exact .rfl
 
 /-- `kvLogsPubM` at a new current applied index `a'`, with the auth state there published (E3u;
 `setAppliedIndex`). -/
@@ -126,21 +122,19 @@ empty). -/
 theorem appliedPubM_zero (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
     (hai : γr.raft.ai0 = W64 0) :
     srvRLogLb (GF := GF) γr.raft [] ⊢ authPubAt E.authMode srvAuthSt0 -∗ appliedPubM E γr (W64 0) := by
-  cases on
-  · iintro - -; unfold appliedPubM; itrivial
-  · iintro #HL #Hp
-    unfold appliedPubM
-    iexists []
-    iframe HL
-    isplitr
-    · ipureintro; rw [hai]; simp
-    simp only [kvRaftOfOn_nil]
-    iexact Hp
+  iintro #HL #Hp
+  unfold appliedPubM
+  iexists []
+  iframe HL
+  isplitr
+  · ipureintro; rw [hai]; simp
+  simp only [kvRaftOfOn_nil]
+  iexact Hp
 
 /-- **The applied index's invariant's body in the mode `on`** (`srvAppliedBody` at `false`): its
 applied logs the mode's KV models and, with auth on, the auth state at the current one published
 (`kvLogsPubM`, E3u). -/
-def srvAppliedBodyM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+def srvAppliedBodyM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ (v a : w64) (L : mvcc.Log) (M : GMap w64 mvcc.Log) (p : Bool),
     sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) v ∗
     monoNatAuthOwn γr.applied (1 : Qp).half (uint.nat a) ∗
@@ -149,18 +143,18 @@ def srvAppliedBodyM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
     appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM E γr M a)
 
 theorem srvAppliedBodyM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAppliedBodyM (GF := GF) false s E γr = srvAppliedBody s E γr := rfl
+    srvAppliedBodyM (GF := GF) s E γr = srvAppliedBody s E γr := rfl
 
 /-- **The applied index's invariant in the mode `on`** (`srvAppliedInv` at `false`). -/
-def srvAppliedInvM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  inv srvN (srvAppliedBodyM on s E γr)
+def srvAppliedInvM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  inv srvN (srvAppliedBodyM s E γr)
 
 instance srvAppliedInvM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (srvAppliedInvM on s E γr) := by
+    Persistent (srvAppliedInvM s E γr) := by
   unfold srvAppliedInvM; infer_instance
 
 theorem srvAppliedInvM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAppliedInvM (GF := GF) false s E γr = srvAppliedInv s E γr := rfl
+    srvAppliedInvM (GF := GF) s E γr = srvAppliedInv s E γr := rfl
 
 end appliedM
 
@@ -174,7 +168,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- The applied logs of `kvLogsPubM` (E3u). -/
 theorem kvLogsPubM_ok (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
-    (a : w64) : kvLogsPubM (GF := GF) E γr M a ⊢ kvLogsOkM on γr M := by
+    (a : w64) : kvLogsPubM (GF := GF) E γr M a ⊢ kvLogsOkM γr M := by
   iintro H
   icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨H, -⟩
   iexact H
@@ -183,7 +177,7 @@ theorem kvLogsPubM_ok (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMa
 (`appliedLogAt_kvLogAt`'s counterpart). -/
 theorem appliedLogAt_kvLogAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (i : w64) (L1 : mvcc.Log) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ appliedLogAt γr i L1 ={⊤}=∗ kvLogAtM on γr i L1 := by
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ appliedLogAt γr i L1 ={⊤}=∗ kvLogAtM γr i L1 := by
   iintro #Hinv #H1
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
@@ -273,7 +267,7 @@ def srvKVInvsU (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
 
 instance srvKVInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsU (GF := GF) s E γr) := by
-  cases on <;> unfold srvKVInvsU <;> infer_instance
+  unfold srvKVInvsU <;> infer_instance
 
 
 /-- **A committed raft prefix's model has short keys, at the server's KV invariants in either auth
@@ -282,18 +276,12 @@ theorem srvKVInvsM_keysA (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
     (A : List EntryModel) :
     ⊢ srvKVInvsU (GF := GF) s E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
-  cases on
-  · iintro #Hk #HA
-    iunfold srvKVInvsU at Hk
-    iunfold srvKVInvsOff at Hk
-    icases Hk with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInv_keysA γr A) $$ HkI HrI HA
-  · iintro #Hk #HA
-    iunfold srvKVInvsU at Hk
-    icases Hk with ⟨#Hk, -⟩
-    iunfold srvKVInvs at Hk
-    icases Hk with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
+  iintro #Hk #HA
+  iunfold srvKVInvsU at Hk
+  icases Hk with ⟨#Hk, -⟩
+  iunfold srvKVInvs at Hk
+  icases Hk with ⟨#HkI, -, #HrI, -⟩
+  iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
 /-- `srvKVInvsU`'s KV invariants. -/
 theorem srvKVInvsM_true (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
@@ -304,11 +292,9 @@ theorem srvKVInvsM_true (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 environment's and the raft prefix empty. -/
 theorem srvKVInvsM_rows (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢ ⌜on = true → γr.kv.lm = E.lm ∧ γr.raft.pre = []⌝ := by
-  cases on
-  · iintro -; ipureintro; intro h; cases h
-  · unfold srvKVInvsU srvKVInvs
-    iintro ⟨⟨-, -, -, -, -, -, -, %h, -⟩, -⟩
-    ipureintro; intro _; exact ⟨h.1, h.2.1⟩
+  unfold srvKVInvsU srvKVInvs
+  iintro ⟨⟨-, -, -, -, -, -, -, %h, -⟩, -⟩
+  ipureintro; intro _; exact ⟨h.1, h.2.1⟩
 
 /-- `srvKVInvsU`'s uber-applier contracts. -/
 theorem srvKVInvsM_uberOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :

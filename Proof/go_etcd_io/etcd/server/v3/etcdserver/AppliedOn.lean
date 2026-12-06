@@ -48,7 +48,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem kvLogsOkM_insert (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) (v : w64)
     (L : mvcc.Log) :
-    kvLogsOkM (GF := GF) on γr M ∗ kvLogAtM on γr v L ⊢ kvLogsOkM on γr (M.insert v L) := by
+    kvLogsOkM (GF := GF) γr M ∗ kvLogAtM γr v L ⊢ kvLogsOkM γr (M.insert v L) := by
   unfold kvLogAtM
   iunfold kvLogsOkM
   iintro ⟨⟨%Lb, #Hlb, %Hm⟩, ⟨%A, #HA, %Ha⟩⟩
@@ -76,7 +76,7 @@ theorem kvLogsOkM_insert (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) (
 /-- `kvLogsOkM_insert` under `kvLogsPubM` (E3u; the current applied index unchanged). -/
 theorem kvLogsPubM_insert (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log)
     (a v : w64) (L : mvcc.Log) :
-    kvLogsPubM (GF := GF) E γr M a ∗ kvLogAtM on γr v L ⊢ kvLogsPubM E γr (M.insert v L) a := by
+    kvLogsPubM (GF := GF) E γr M a ∗ kvLogAtM γr v L ⊢ kvLogsPubM E γr (M.insert v L) a := by
   iintro ⟨H, #HA⟩
   icases (kvLogsPubM_iff on E γr M a).1 $$ H with ⟨#Hk, #Hp⟩
   iapply (kvLogsPubM_iff on E γr _ a).2
@@ -89,8 +89,8 @@ counterpart): the apply thread deposits a log `L` extending its current one as t
 through `v' = v + 1`, `L` the mode's model of the committed raft log through `v'`. -/
 theorem applied_predepositM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v v' : w64) (L₀ L : mvcc.Log) (hv : uint.Z v' = uint.Z v + 1) (hp : L₀ <+: L) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
-      kvLogAtM on γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr v -∗ appliedLogAt γr v L₀ -∗
+      kvLogAtM γr v' L ={⊤}=∗ srvAppliedPre γr v v' L := by
   iintro #Hinv Hown #HL₀ #HkA
   iunfold srvAppliedInvM at Hinv
   iinv Hinv with Hi Hclose
@@ -149,8 +149,8 @@ image's log, `srvApplyKVOn_appliedPub`), the apply thread raises the ghost index
 publishes `L`, the mode's KV model of the committed log through `i`. -/
 theorem applied_jumpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (a i : w64)
     (L₀ L : mvcc.Log) (hi : uint.Z a < uint.Z i) (hp : L₀ <+: L) :
-    ⊢ srvAppliedInvM (GF := GF) on s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
-      kvLogAtM on γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i ={⊤}=∗
+    ⊢ srvAppliedInvM (GF := GF) s E γr -∗ srvAppliedOwn γr a -∗ appliedLogAt γr a L₀ -∗
+      kvLogAtM γr i L -∗ srvApi.kvLogLb E.γs L -∗ appliedPubM E γr i ={⊤}=∗
       srvAppliedOwn γr i ∗ appliedAtLeast γr i ∗ appliedLogAt γr i L := by
   iintro #Hinv Hown #HL₀ #HkA #HcL #Hpub
   iunfold srvAppliedInvM at Hinv
@@ -221,24 +221,24 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The server's atomics in the mode `on`** (`srvAtomics` at `false`): the applied index's
 invariant over the mode's model (`srvAppliedInvM`) and the KV invariants in the mode
 (`srvKVInvsU`). -/
-def srvAtomicsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(srvAppliedInvM on s E γr ∗
+def srvAtomicsM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(srvAppliedInvM s E γr ∗
     inv srvN (∃ v : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) v) ∗
     srvKVInvsU s E γr)
 
 instance srvAtomicsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (srvAtomicsM (GF := GF) on s E γr) := by
+    Persistent (srvAtomicsM (GF := GF) s E γr) := by
   unfold srvAtomicsM; infer_instance
 
 theorem srvAtomicsM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAtomicsM (GF := GF) false s E γr = srvAtomics s E γr := rfl
+    srvAtomicsM (GF := GF) s E γr = srvAtomics s E γr := rfl
 
 /-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
 (`waitInvM`, E3b: its results carry the auth layer's verdict). -/
-def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
+def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
-      srvWAddr s ↦□ v.w ∗ waitInvM on v.w ρ E ∗
+      srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
       hookSpec γ ci cl TM v.hook ∗
       srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
@@ -252,31 +252,31 @@ def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluste
 
 instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    Persistent (srvFieldsAtM on s γ ci cl TM E ρ v) := by
+    Persistent (srvFieldsAtM s γ ci cl TM E ρ v) := by
   unfold srvFieldsAtM; infer_instance
 
 theorem srvFieldsAtM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    srvFieldsAtM (GF := GF) false s γ ci cl TM E ρ v = srvFieldsAt s γ ci cl TM E ρ v := rfl
+    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v = srvFieldsAt s γ ci cl TM E ρ v := rfl
 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
-def isServerM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAtM on s γ ci γr.raft.raft.cl TM E ρ v) ∗
-    srvAtomicsM on s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
+    srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝)
 
 instance isServerM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    Persistent (isServerM on s γ ci TM E ρ γr) := by
+    Persistent (isServerM s γ ci TM E ρ γr) := by
   unfold isServerM; infer_instance
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
 theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ ∃ B : mvcc.KBReal,
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ∃ B : mvcc.KBReal,
       ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
   iintro #H
   iunfold isServerM at H
@@ -287,13 +287,13 @@ theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
 
 theorem isServerM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) false s γ ci TM E ρ γr = isServer s γ ci TM E ρ γr := rfl
+    isServerM (GF := GF) s γ ci TM E ρ γr = isServer s γ ci TM E ρ γr := rfl
 
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/
 theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Bool) (s : Loc) (γ : ApplyNames)
     (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, #Hat, -⟩
@@ -314,7 +314,7 @@ prefix `L ++ [m]` of the server's log gives the consistent index's pair predicat
 (`srvRLogLb_ciPair`, the start index from the KV invariants' `srvRaftLogInv`). -/
 theorem isServerM_ciPair (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
-    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
       srvCIPair γr.raft.raft.cl m.index m.term := by
   iintro #Hsrv #HL
   iunfold isServerM at Hsrv
@@ -341,12 +341,12 @@ theorem isServer_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → 
 
 /-- **The server's atomics in the mode `on` from `start`'s construction premise** (E3k): the
 applied index's invariant over the mode's model is allocated at the boot (`srvIndices_allocM`), so
-`isServerBuiltOn` carries `srvAtomicsM true`'s three invariants. -/
+`isServerBuiltOn` carries `srvAtomicsM`'s three invariants. -/
 theorem srvAtomicsM_of_builtOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat) :
     isServerBuiltOn (GF := GF) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N ⊢
-      srvAtomicsM true s E γr := by
+      srvAtomicsM s E γr := by
   unfold isServerBuiltOn srvAtomicsM
   iintro ⟨-, -, -, -, -, -, -, #Hai, #Hkvi, #Hti, -⟩
   iframe Hai Hkvi Hti

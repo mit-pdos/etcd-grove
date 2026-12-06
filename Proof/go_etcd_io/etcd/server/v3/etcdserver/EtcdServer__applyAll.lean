@@ -429,7 +429,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
         applyThread γ stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
         srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait x' sa' -∗
         kvAppliedM γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
-        srvRestRM C.isOn E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
+        srvRestRM E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
     · iintro %stF %HF #HsupF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
       ihave Hcs : epConfState ep cs' $$ [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
@@ -682,7 +682,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               icases Hkv with ⟨%kv, #Hkvf, #Hkvi, -⟩
               ihave HthT : apply.applyTok (GF := GF) E $$ [Hmr]
               · iunfold apply.applyTok; iexact Hmr
-              ihave HRS : srvRestRpM E.authOn E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
+              ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
               · rw [hon]; iexact HRS
               -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft rp.A₀ (ciEff γ st''.k)
@@ -733,7 +733,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               · ihave Hgr : srvGoRes s $$ [HgrW HgT]
                 · iunfold srvGoRes; iframe HgrW HgT
                 imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
-                ihave HRS : srvRestRpM C.isOn E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
+                ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
                 · rw [← hon]; iexact HRS
                 ihave HKV := HKVk $$ HKVc HAr
                 iunfold apply.applyTok at HthT

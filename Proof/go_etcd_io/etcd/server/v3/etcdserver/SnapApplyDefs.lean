@@ -149,38 +149,24 @@ theorem srvKVInvsM_kvStoreInvW (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : 
     srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
         ⌜E.Cp = srvApi.crevOk γr ∧ E.Nx = srvApi.kvNx γr on⌝ := by
-  cases on
-  · iintro #H
-    iunfold srvKVInvsU at H
-    iunfold srvKVInvsOff at H
-    icases H with ⟨-, -, -, #Hk, %Hm, %HNx, -⟩
-    iframe Hk
-    ipureintro; exact ⟨Hm.2.2, HNx⟩
-  · iintro #H
-    ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvs at H'
-    icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, -⟩
-    iframe Hk
-    ipureintro; exact ⟨Hm.2, HNx⟩
+  iintro #H
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨-, -, -, -, #Hk, %Hm, %HNx, -⟩
+  iframe Hk
+  ipureintro; exact ⟨Hm.2, HNx⟩
 
 /-- **The lessor-window tie and the witness's facts, at the server's KV invariants in either auth mode** (auth-lease
 S4 item 7b F4: what the snapshot path's free marker and the apply thread's window push take). -/
 theorem srvKVInvsM_winTie (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢
       srvApi.winTieRes E (clusterNoSnap γr.raft.raft.cl → E.lg = false) ∗ ⌜envWitOk E⌝ := by
-  cases on
-  · iintro #H
-    iunfold srvKVInvsU at H
-    iunfold srvKVInvsOff at H
-    icases H with ⟨-, -, -, -, %Hm, -, -, #Ht⟩
-    iframe Ht
-    ipureintro; exact Hm.2.1
-  · iintro #H
-    ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvs at H'
-    icases H' with ⟨-, -, -, -, -, %Hm, -, -, #Ht⟩
-    iframe Ht
-    ipureintro; exact Hm.1
+  iintro #H
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨-, -, -, -, -, %Hm, -, -, #Ht⟩
+  iframe Ht
+  ipureintro; exact Hm.1
 
 /-- **An applier's options' builders** (`apply.envAus`, `backendOptsOk`'s): what the new applier's
 options need of the store, which the old applier's give (R4, 2026-11-07). -/
@@ -334,7 +320,7 @@ def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) 
       x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L)⌝ ∗
-    isServerM on s γ' ci TM' E' ρ γr ∗
+    isServerM s γ' ci TM' E' ρ γr ∗
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗

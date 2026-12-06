@@ -25,13 +25,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- `s.getAppliedIndex()`, any goroutine: an index the applied index has reached
 (`appliedAtLeast`; the applied index's invariant, the request path's unit 4b), whichever auth mode
-the invariant's KV model is in (`srvAppliedInvM on`; the auth plan's E3r, 2026-10-27: the function
+the invariant's KV model is in (`srvAppliedInvM`; the auth plan's E3r, 2026-10-27: the function
 reads none of the mode's state, so the mode stays a parameter; one spec since the auth-mode merge's
 step 5, 2026-10-29). -/
 abbrev EtcdServer.getAppliedIndex.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvAppliedInvM on s E γr }}
+      srvAppliedInvM s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"getAppliedIndex")) (Val #()))
   {{ (v : w64), RET #v; appliedAtLeast γr v }}
 

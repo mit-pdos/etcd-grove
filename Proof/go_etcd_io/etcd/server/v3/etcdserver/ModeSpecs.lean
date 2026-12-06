@@ -132,7 +132,7 @@ abbrev EtcdServer.applyEntryNormal.specOff : Prop :=
         srvRestRp E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 /-- **`spec` in the auth mode `on`** (a corollary, `spec_on`) (the auth plan's E3o, 2026-10-27; `notes/decisions.md`, "E3o of
-the auth plan"): the server as the apply thread sees it with auth on (`isServerM true`: the wait's
+the auth plan"): the server as the apply thread sees it with auth on (`isServerM`: the wait's
 results `resultΨOn`, the applied logs the mode-`on` model's, `srvKVInvs`), the environment's
 mode `on γa`; the applier state with the auth row at the model's auth state `sa`
 (`srvApplyKVOn`), the apply thread at the mode-`on` model of `A` (`kvAppliedOn`, from the server's
@@ -140,7 +140,7 @@ start state `srvAuthSt0`); the entry's premise `entryOkOn` (an admitted admin re
 server's lessor finding no lease, `srvLessorNil`); one time
 receipt (an admin step's cost, E2l) under the receipts' bound. After the entry, as `spec`'s, the
 apply thread at the model's state after `A ++ [m]` (its auth state `sa'`), the log deposited as the
-mode-`on` model's (`srvAppliedPre`, `kvLogAtM true`), and a registered proposer's result handed
+mode-`on` model's (`srvAppliedPre`, `kvLogAtM`), and a registered proposer's result handed
 over with the auth layer's verdict the model's (`resultΨOn`). -/
 abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -150,7 +150,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
   E.authMode = .on γa → rt ≠ W64 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ciRaftTerm γ.ci rt ∗
       (if v3 then iprop(
-        isServerM true s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait x sa ∗ srvWT E ∗ srvFS s ∗
         ⧗ 1 ∗ apply.adminWTs E ∗ srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
@@ -165,9 +165,9 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
         -- (C1's A1, 2026-10-28) the rights to issue tokens at the consistent index
         srvTokRights E (ciEff γ st.k))
       else iprop(
-        isServerM true s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
+        isServerM s γ ci TM E ρ γr ∗ entryWaitOk ρ E m ∗ entryAt e m ∗ applyThread γ st ∗
         applyBackend γ ci b ∗ srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait x sa ∗
-        srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM true E γr A₀ r ∗
+        srvWT E ∗ srvFS s ∗ ⧗ 1 ∗ apply.adminWTs E ∗ committedAtLeast γr m.index ∗ srvRestRpM E γr A₀ r ∗
         srvRLogLb γr.raft A₀ ∗ ⌜m ∈ A₀⌝ ∗
         ⌜st.pending = false ∧ entryOkOn E.lm x m ∧ m.typ = W32 0 ∧
           uint.Z m.index ≤ uint.Z (ciEff γ st.k) ∧ receiptBound GF ≤ 2 ^ 48 ∧ x.chain = γr.kv.ch0 ∧
@@ -186,7 +186,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
       else iprop(
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut), srvApplyKVOn s E ρ.wait x' sa ∗
           ⌜entryStep m false x x' out⌝) ∗
-        srvRestRpM true E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
+        srvRestRpM E γr A₀ (restEntryV2 m r) ∗ applyThread γ st)) }}
 
 /-- **`specOff`**, `spec` with auth off (the auth-mode merge's corollary). -/
 theorem EtcdServer.applyEntryNormal.spec_off
@@ -270,7 +270,7 @@ KV invariant's `c0 ≤ ai0`, in either mode (`kvInvOff`, `kvInv`). So every entr
 index is above `c0`: `applyEntryNormal.spec`'s `v3` case is the only one `apply` reaches. -/
 theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    ⊢ isServerM on s γ ci TM E ρ γr ={⊤}=∗ ⌜uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0⌝ := by
+    ⊢ isServerM s γ ci TM E ρ γr ={⊤}=∗ ⌜uint.Z γr.kv.c0 ≤ uint.Z γr.raft.ai0⌝ := by
   iintro #Hsrv
   iunfold isServerM at Hsrv
   icases Hsrv with ⟨-, -, -, #Hat, -⟩

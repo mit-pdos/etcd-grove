@@ -331,9 +331,9 @@ theorem EtcdServer.apply.wp_proofOff
   ihave #Hat' := Hat
   iunfold srvAtomics at Hat'
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
-  ihave #HatM : srvAtomicsM E.authOn s E γr $$ []
+  ihave #HatM : srvAtomicsM s E γr $$ []
   · rw [hAuthOff, srvAtomicsM_false]; iexact Hat
-  ihave #HainvM : srvAppliedInvM E.authOn s E γr $$ []
+  ihave #HainvM : srvAppliedInvM s E γr $$ []
   · rw [hAuthOff, srvAppliedInvM_false]; iexact Hainv
   ihave #Hkvi2 := Hkvi
   iunfold srvKVInvsOff at Hkvi2
@@ -1341,7 +1341,7 @@ theorem EtcdServer.apply.wp_proofOn
   ihave #Hat' := Hat
   iunfold srvAtomicsM at Hat'
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
-  ihave #HatM : srvAtomicsM E.authOn s E γr $$ []
+  ihave #HatM : srvAtomicsM s E γr $$ []
   · rw [hAuthOn]; iexact Hat
   ihave #Hkvi : srvKVInvs E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
@@ -1403,7 +1403,7 @@ theorem EtcdServer.apply.wp_proofOn
       -- (AR-9) the consistent index's load supply
       "#Hld" ∷ ciLoadSup γr.raft.raft.cl γ st' ∗
       "Hka" ∷ kvAppliedOn γr.raft γr.kv Γ xj saj (kvLeases γr.kv Γ) ∗
-      "HRS" ∷ srvRestRM true E γr rp (A ++ ms.take (sint.nat j)) ∗
+      "HRS" ∷ srvRestRM E γr rp (A ++ ms.take (sint.nat j)) ∗
       "HAR" ∷ srvApRes s γr Γ ∗
       "Hdv" ∷ dvView ρ.raft dv Γ ∗
       "Hrun" ∷ srvRunH ρ.raft dv ∗
@@ -1421,7 +1421,7 @@ theorem EtcdServer.apply.wp_proofOn
             ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
             kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
               (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
-            srvRestRM true E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
+            srvRestRM E γr rp (A ++ ms)) ∗ ciLoadSup γr.raft.raft.cl γ st' ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
             (ms.getLast?).map EntryModel.term = some appliedt ∧
@@ -1734,7 +1734,7 @@ theorem EtcdServer.apply.wp_proofOn
         · have hci0 : ciEff γ m.index = m.index := by
             unfold ciEff; rw [ite_eq_right (by intro h; rw [h] at hgt; revert hgt; word)]
           rw [hci0]; iexact HtokR
-        ihave HRS : srvRestRM true E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
+        ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
         · rw [srvRestRM_past true E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
           iexact HRS
         wp_for_post
@@ -2045,7 +2045,7 @@ theorem EtcdServer.apply.wp_proofOn
           rw [← ccRest_restLeasesWith]
           iframe HRS HLt HGI HRq
           ipureintro; exact Hfbt
-        ihave HRS : srvRestRM true E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
+        ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
         · rw [srvRestRM_past true E γr rp _ (by have := hpast; simp only [List.length_append, List.length_singleton] at this ⊢; omega)]
           iexact HRS
         cc_kv_appliedOn
@@ -2143,14 +2143,14 @@ theorem EtcdServer.apply.wp_proofOn
         have hmA : uint.Z m.index ≤ uint.Z aw := by omega
         have hbG : rp.b ≤ (A ++ ms.take (sint.nat j)).length := by
           have := HkB.2.1; rw [hlenA]; omega
-        ihave HRS : srvRestRpM true E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ [HRS]
+        ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ ms.take (sint.nat j))) $$ [HRS]
         · rw [← srvRestRM_in true E γr rp _ hW]; iexact HRS
         imod restReplay_closeI γr rp ⊤ CoPset.subseteq_top HkB.2.2.2.1 HkB.2.2.2.2.1 $$ [$Hrli $HlbA0]
           with %Hclose
         -- the rest buckets after the replay: inside the window, or closed (`restReplay_close`)
-        have hRS : srvRestRpM (GF := GF) true E γr rp.A₀
+        have hRS : srvRestRpM (GF := GF) E γr rp.A₀
             (restEntryV2 m (restReplay γr rp (A ++ ms.take (sint.nat j)))) =
-            srvRestRM true E γr rp (A ++ ms.take (sint.nat j) ++ [m]) := by
+            srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) := by
           by_cases hlt : (A ++ ms.take (sint.nat j) ++ [m]).length < rp.A₀.length
           · rw [srvRestRM_in true _ _ _ _ hlt, restReplay_snoc _ _ _ _ hbG]
           · have heq : A ++ ms.take (sint.nat j) ++ [m] = rp.A₀ :=
@@ -2207,7 +2207,7 @@ theorem EtcdServer.apply.wp_proofOn
           wp_apply hGT $$ [He] as -
           · iframe He
           (try wp_auto)
-          ihave HRS : srvRestRM true E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
+          ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
           · rw [← hRS]; iexact HRS
           wp_for_post
           iframe
@@ -2273,7 +2273,7 @@ theorem EtcdServer.apply.wp_proofOn
           · iframe He
           wp_apply hSet2 $$ [$HatM]
           (try wp_auto)
-          ihave HRS : srvRestRM true E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
+          ihave HRS : srvRestRM E γr rp (A ++ ms.take (sint.nat j) ++ [m]) $$ [HRS]
           · rw [← hRS, restEntryV2_conf m _ (by rw [h1]; decide)]; iexact HRS
           subst Hsb Hrem
           (
@@ -2318,7 +2318,7 @@ theorem EtcdServer.apply.wp_proofOn
     have htkF : ms.take (sint.nat j) = ms := by rw [hjn, List.take_of_length_le (Nat.le_refl _)]
     have hΓF : Γ = ghostOf rp (A ++ ms) := by rw [HΓ, htkF]
     subst hΓF
-    ihave HRS : srvRestRM true E γr rp (A ++ ms) $$ [HRS]
+    ihave HRS : srvRestRM E γr rp (A ++ ms) $$ [HRS]
     · rw [show A ++ ms = A ++ ms.take (sint.nat j) by rw [htkF]]; iexact HRS
     iapply Hphi
     iframe Hfs Hrtm

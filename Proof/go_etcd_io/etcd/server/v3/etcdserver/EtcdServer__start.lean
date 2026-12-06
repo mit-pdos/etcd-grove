@@ -164,7 +164,7 @@ theorem EtcdServer.start.wp_proof
   ipersist Hsc
   ipersist Hscu
   -- `s.w = wait.New()`
-  wp_apply hWN ρ.ids (reqWaitRM C.isOn ρ E) as %w ⟨%γw, %RD, #Hwait, HRD⟩
+  wp_apply hWN ρ.ids (reqWaitRM ρ E) as %w ⟨%γw, %RD, #Hwait, HRD⟩
   -- (linkv-txn stage B1) the member's registry, in the cluster's registries' map
   imod idWaitTok_set ρ.ids γw $$ Hwtok with #Hwn
   icases Hw with ⟨%w0, Hw⟩
@@ -439,7 +439,7 @@ theorem EtcdServer.start.wp_proof
       · iunfold waitInvM
         isplitr
         · iexists RD
-          have hwr : reqWaitRM (GF := GF) C.isOn { ρ with wait := γw } E = reqWaitRM C.isOn ρ E := rfl
+          have hwr : reqWaitRM (GF := GF) { ρ with wait := γw } E = reqWaitRM ρ E := rfl
           rw [hwr]
           iexact Hwait
         iexact Hwn
@@ -544,7 +544,7 @@ theorem EtcdServer.start.wp_proof
     · iunfold waitInvM
       isplitr
       · iexists RD
-        have hwr : reqWaitRM (GF := GF) C.isOn { ρ with wait := γw } E = reqWaitRM C.isOn ρ E := rfl
+        have hwr : reqWaitRM (GF := GF) { ρ with wait := γw } E = reqWaitRM ρ E := rfl
         rw [hwr]
         iexact Hwait
       iexact Hwn

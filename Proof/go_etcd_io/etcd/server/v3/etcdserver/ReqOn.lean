@@ -442,38 +442,38 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
   ipureintro; exact hao
 
 /-- **The server's registration condition, in the auth mode `on`** (`reqWaitR` with `resultΨM`). -/
-def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
+def reqWaitRM (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
     (Ψ : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log), idClaim ρ.ids id d γf ∗
     floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
 
 theorem reqWaitRM_false (ρ : ReqNames) (E : apply.AEnv GF) :
-    reqWaitRM (GF := GF) false ρ E = reqWaitR ρ E := rfl
+    reqWaitRM (GF := GF) ρ E = reqWaitR ρ E := rfl
 
 /-- **The server's wait, in the auth mode `on`** (`waitInv` with `reqWaitRM`). -/
-def waitInvM (on : Bool) (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=
-  iprop((∃ RD : IProp GF, isWait w ρ.ids ρ.wait (reqWaitRM on ρ E) RD) ∗
+def waitInvM (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=
+  iprop((∃ RD : IProp GF, isWait w ρ.ids ρ.wait (reqWaitRM ρ E) RD) ∗
     idWaitIs ρ.ids ρ.ids.key ρ.wait)
 
 instance waitInvM_persistent (on : Bool) (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) :
-    Persistent (waitInvM (GF := GF) on w ρ E) := by
+    Persistent (waitInvM (GF := GF) w ρ E) := by
   unfold waitInvM; infer_instance
 
 theorem waitInvM_false (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) :
-    waitInvM (GF := GF) false w ρ E = waitInv w ρ E := rfl
+    waitInvM (GF := GF) w ρ E = waitInv w ρ E := rfl
 
 /-- **The applied and committed indices' invariants in the auth mode `on`** (`srvIndexInvs` at
 `false`, by definition; the auth plan's E3r, 2026-10-27: with auth on the server's applied index's
-invariant is `srvAppliedInvM true`, the only one at its atomic). -/
-def srvIndexInvsM (on : Bool) (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(∃ γr : ReadNames, srvAppliedInvM on s E γr ∗ srvCommittedInv s γr)
+invariant is `srvAppliedInvM`, the only one at its atomic). -/
+def srvIndexInvsM (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ γr : ReadNames, srvAppliedInvM s E γr ∗ srvCommittedInv s γr)
 
 instance srvIndexInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
-    Persistent (srvIndexInvsM (GF := GF) on s E) := by
+    Persistent (srvIndexInvsM (GF := GF) s E) := by
   unfold srvIndexInvsM; infer_instance
 
 theorem srvIndexInvsM_false (s : Loc) (E : apply.AEnv GF) :
-    srvIndexInvsM (GF := GF) false s E = srvIndexInvs s E := rfl
+    srvIndexInvsM (GF := GF) s E = srvIndexInvs s E := rfl
 
 /-- **The server as a proposer sees it, in the auth mode `on`** (`srvReqFieldsAt` with `waitInvM`,
 `kvInv` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
@@ -481,7 +481,7 @@ the certificates' invariant `kvCertInv`; the compaction mode's tie `kvTieM` went
 def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
-    structFieldRef EtcdServer go!"w" s ↦□ v.w ∗ waitInvM on v.w ρ E ∗
+    structFieldRef EtcdServer go!"w" s ↦□ v.w ∗ waitInvM v.w ρ E ∗
     srvRaftNode s ρ.raft ∗
     srvCfgFieldAddr s go!"MaxRequestBytes" ↦□ v.maxReq ∗
     srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ v.fg ∗ isFeatureGate v.fg ∗
@@ -496,7 +496,7 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
     structFieldRef raftNodeConfig go!"transport"
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
-    srvIndexInvsM on s E ∗
+    srvIndexInvsM s E ∗
     srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗
     kvCertInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)

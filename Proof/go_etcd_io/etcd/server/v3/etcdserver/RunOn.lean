@@ -7,7 +7,7 @@ apply thread's mode-`on` rows.
   from `srvAuthSt0`), at the auth state `sa` the applier row holds (`kvRun`'s; `StartOn`'s
   `kvRunOn` hides `sa`, which the loop must share with the row);
 - `applyResOn`, `applyStartOn`: `applyRes` and `applyStart` with the server with auth on
-  (`isServerM true`), the row `srvApplyKVOn` and `kvRunAtOn` at one auth state;
+  (`isServerM`), the row `srvApplyKVOn` and `kvRunAtOn` at one auth state;
 - (until 2026-11-07) `isServerRunOn`, `run`'s mode-on premise: deleted, with `InvRun.lean`'s
   `isServerRun`, once `isServerRunC` (`AuthCompRows.lean`) stopped using them (R2d'a swap batch 5;
   the hub owner's call).
@@ -54,7 +54,7 @@ def kvRunAtOn (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : ap
 def applyResOn (C : ApplyCtx GF) (A : List EntryModel) : IProp GF :=
   iprop(∃ (B : ApplyBe GF) (st : ApplyState) (ai at' a t : w64) (cs : Loc) (x : apply.ApplyKV)
       (sa : auth.AuthState),
-    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerM true C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
+    ⌜beSucc C.γ C.E B.γ B.E⌝ ∗ isServerM C.s B.γ C.ci B.TM B.E C.ρ C.γr ∗
     epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗ epConfState C.ep cs ∗ epCsAt C.ρ.raft A cs ∗
     srvSnapState C.s C.ep C.ms C.γs ai (W64 0) ∗ applyThread B.γ st ∗ applyBackend B.γ C.ci B.b ∗ ciApplying C.ci a t ∗
     srvLgReader C.s ∗ srvBemuReaderAt C.s C.E.γbe C.E.γlv ∗ srvWgReader C.s ∗ mvcc.api.mvccReaders B.E.γ 1 ∗ srvApplyKVOn C.s B.E C.γw x sa ∗
