@@ -23722,24 +23722,6 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   does not touch (it is only the crash contract's plain-form instance, `Fw := fun _ => walFilesRT`).
 - **Decision.** Decided by the task (G-R13a's proposal (i)+(ii), restated in place under the one-spec rule); applied.
 
-## 2026-12-06: `proto.MarshalIRR.spec`'s pre after R1: the final walk review (kvscw-r1, #84)
-
-- **Spec.** `proto.MarshalIRR.spec` (axiom), pre `apply.internalRaftRequestFullIs p rq` as of `fb34d98ff9`.
-- **Finding (latent).** A fresh non-author walk of protobuf-go v1.36.12's marshal (`notes/axiom-review/marshalirr-walk.md`)
-  confirms every exported field Marshal reads is owned read-only at every depth, but the `unknownFields` of 31 message types
-  (the request's own included) and `state`/`sizeCache` at most levels are unowned. Today no spec lets a thread write a
-  request's `unknownFields` without the whole struct (no `proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the
-  whole struct), so the axiom is not exploitable from the repository's specs. But `proto.Merge(dst, src)` with an
-  unknown-only `src` writes only `dst.unknownFields` (`internal/impl/merge.go:106-112`; Go: a data race under `-race`,
-  25 `size mismatch` errors over 3 runs without), and a spec with that footprint could be proved from the verified bodies.
-  `sizeCache`/`state`: accessed atomically, content-determined: benign in Go, but outside the pre (the axiom's model body
-  could not be proved without a per-level size-cache invariant).
-- **Proposed change (follow-up, not in R1).** Either own every level's `unknownFields` read-only (as `irrUfIs` does; needs the
-  KV proposers' public specs to own them), or state the rule "no spec writes a message's `unknownFields` without owning the
-  whole struct" with a mechanical check (as `etc/cachedsize-check.py`). Docstring fixes: `MarshalIRR.lean`'s header (protobuf
-  is no longer names-only: `proto.Marshal` has a translated body), the `PutRequest` size cache (`putSizeCacheInv`), and the
-  `sizeCache`/`state` argument.
-- **Decision.** Pending coordinator-E (#84).
 ## 2026-12-06 — `bootstrapCrashContractK`: the handle's one-shot `srvHdlShot B.γhw h` in both posts, and a fourth law `□ srvRevLaw` (the torn revival) in both cases (B4-R R15; rulings etcd-grove-03 #50 7457331248 (b) and #50 7457857806)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/CrashContractK.lean` (`bootstrapCrashContractK.kept`,
@@ -23833,6 +23815,56 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Proposed change.** As above; no row shape, axiom or contract changed. Reach scan in START HERE.
 - **Decision.** Within R12's Task B plan (coordinator-E on #50, R12's START HERE); a new lent form beside the plain
   spec, as R9's.
+
+## 2026-12-06 — new lent forms `openWALFromSnapshot.wp_filesLent`, `bootstrapWALFromSnapshot.wp_filesLent` (beside the plain specs, unchanged), and the hypothesis law `bootstrap.walHandleStepK.law` (B4-R R18, R13's step 4)
+
+- **Spec.** New: `Proof/go_etcd_io/etcd/server/v3/etcdserver/CrashCoreLaws.lean` (defs tier: `bootstrap.walHandleStepK.law`,
+  an `abbrev … .law : Prop`, R13's (H2)), and `RestartWalBootLent.lean` (defs tier: the two lent forms and the handle
+  step on the lent rows, `walHandleStepLent`; callee specs and the law as hypotheses; not linked yet). No existing
+  spec text changed.
+- **Defect.** None: `bootstrapCrashContractK`'s cores call `bootstrapWALFromSnapshot` on lent rows (`srvFilesLent`),
+  which no form covered; the `.files true → .handle` step (allocating the shared handle's room) is proved by no spec.
+- **Evidence.** The plain pre's `walFilesSnapT` is `walFilesK … false` (the row) plus `walFilesH` (code's) plus the
+  persistent newest-or-torn fact; the plain loop holds the files only as `Hdisk`; R16's lent `Open`/`ReadAll`/`Repair`
+  and R13a's lent `RecordSnapshotDrop` cover each WAL call. The handle step's missing fact is the plain
+  `wal.Reopen.specSrv.law`'s (the handle's fresh room, `WalReopenLaw.lean`'s header).
+- **Statement.** `notes/etcd-crash-b4r-r4.md`, "R18". The law: `walFilesK a id cid iw σ Hs true ∗ (walOpenWFI … w a.dir
+  iw ∗ walPurgeW ∗ walSyncedLb/walLenLb at |walRestartHist Hs| ∗ walAreaOk ∗ osCallPerm ½ ∗ osPathS (own qp) ∗
+  walAreaRes) ⊢ |={E}=> ∃ h, walHistH h (walRestartHist Hs) true ∗ ⌜h.toWalA = a ∧ h.γ.inc = iw ∧ h.md = walMetaEnc id
+  cid⌝ ∗ wal.restartOkL cfg id cid w h σ Hs ∗ osPathS ∗ walAreaRes` (premises `a.dir = cfg.DedicatedWALDir'`,
+  `walReadFacts σ`): what `srvWalRow_filesHandle`'s wand needs beyond code's synced mark and the one-shot
+  (`srvHdl_shoot`, proved). The lent forms: the plain specs at `B`'s fields with `walReadFacts B.σ` added, the files
+  as `walFilesH B.a ∗ □ newest-or-torn ∗ Wt ⟨.files false, b⟩ ∗ srvFilesLent …`, and `walReopened` in the post as the
+  read's pure fact plus `Wt ⟨.handle, b⟩ ∗ ∃ h, srvHdlShot B.γhw h ∗ ⌜tie⌝ ∗ wal.restartOkL …`.
+- **Proposed change.** As above; no row shape, axiom, `Link` variable or contract changed. The law is a hypothesis
+  until etcd-grove-03's `wal-hdl-room` proves it (their step 5).
+- **Decision.** Within R13's order of work, step 4 (the upamanyus worker's task, session 94365971).
+- **Amendment (2026-12-06, R19, proved).** Both statements as above, proved in `RestartWalBootLent.lean`. One
+  presentation change: `bootstrapWALFromSnapshot.wp_filesLent` takes `openWALFromSnapshot.wp_filesLent`'s callee
+  hypotheses and the law `hStep` (and applies that theorem) instead of a hypothesis `hOpen` "the lent form": the lent
+  open is a theorem with no `Prop` of its own to take, and stating one would restate the triple. Pre and post unchanged.
+- **Amendment (2026-12-06, R19; etcd-grove-03's check, #50 7460914758).** The law's post gives back the half call
+  permission `Fs.osCallPerm (Fs.callKey a.R a.r) ½` beside the path share and reservation (it consumed it and returned
+  nothing, but `walAreaHeld`, which `wal.restartOkL_bundle` needs, holds it); `walHandleStepLent` and both lent forms'
+  posts pass it through (`osCallPerm ½ ∗ osPathS ∗ walAreaRes`).
+## 2026-12-06: `proto.MarshalIRR.spec`'s pre after R1: the final walk review (kvscw-r1, #84)
+
+- **Spec.** `proto.MarshalIRR.spec` (axiom), pre `apply.internalRaftRequestFullIs p rq` as of `fb34d98ff9`.
+- **Finding (latent).** A fresh non-author walk of protobuf-go v1.36.12's marshal (`notes/axiom-review/marshalirr-walk.md`)
+  confirms every exported field Marshal reads is owned read-only at every depth, but the `unknownFields` of 31 message types
+  (the request's own included) and `state`/`sizeCache` at most levels are unowned. Today no spec lets a thread write a
+  request's `unknownFields` without the whole struct (no `proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the
+  whole struct), so the axiom is not exploitable from the repository's specs. But `proto.Merge(dst, src)` with an
+  unknown-only `src` writes only `dst.unknownFields` (`internal/impl/merge.go:106-112`; Go: a data race under `-race`,
+  25 `size mismatch` errors over 3 runs without), and a spec with that footprint could be proved from the verified bodies.
+  `sizeCache`/`state`: accessed atomically, content-determined: benign in Go, but outside the pre (the axiom's model body
+  could not be proved without a per-level size-cache invariant).
+- **Proposed change (follow-up, not in R1).** Either own every level's `unknownFields` read-only (as `irrUfIs` does; needs the
+  KV proposers' public specs to own them), or state the rule "no spec writes a message's `unknownFields` without owning the
+  whole struct" with a mechanical check (as `etc/cachedsize-check.py`). Docstring fixes: `MarshalIRR.lean`'s header (protobuf
+  is no longer names-only: `proto.Marshal` has a translated body), the `PutRequest` size cache (`putSizeCacheInv`), and the
+  `sizeCache`/`state` argument.
+- **Decision.** Pending coordinator-E (#84).
 - **Follow-up, step 1: done** (2026-12-06, kvscw-ufcheck; coordinator-E's order, #84). The rule is a gate:
   `etc/ufwrite-check.py` (in `etc/gates.sh`, section `ufwrite`, with its selftest) finds the writers of `unknownFields`
   in the translated code (the generated `PbModelDecodeField`/`PbModelMergeFrom` and their callers, protobuf-go's
