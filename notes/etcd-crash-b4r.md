@@ -17,6 +17,38 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W3, option A stages, 2026-12-06; B4R-W2's below)
+
+- **Stage 1 written, build RED (stopped at budget, no fixes tried).** Commit `3fde038c1f`. `pur = 0` needs no change to
+  `srvDurKeep`/`rnDurInvK`: their body's `walHistH h Hs true` already carries `d.cut = 0 ∧ d.pur = 0` (b57933be's 3(a)).
+  What was missing was the crash lemma, so:
+  - `walHistH_crashRT` moved from `OpenWalDefs.lean` (it had no users) to `InvCrashImage.lean` (after `walFilesK_crash`;
+    `import all …storage.WalRecsH` added there) and restated: inputs `walCrashWal ∗ walHistH ∗ walSyncedLb n`, output
+    `walHistH ∗ ∃ j, … ∀ σ', ⌜…⌝ -∗ walFilesK {h.toWalA with W := W'} id cid 0 σ' (Hs.take j) false` (via
+    `walFilesK_crash`; the lock token and call permission are left to the caller).
+  - `memberDur_crash` (`MemberCrash.lean`) outputs `walFilesK … 0 σ Hc false ∗ walFilesH {…W'}` in place of `walFilesC … true`.
+  - `memberKeepR_crash_law_holds` (`MemberBoot.lean`) converts back to `walFilesC` for `crashImage_ofR` (`walFilesK_RT`,
+    `walFilesRT_walFilesC`).
+- **Build (fk-lean2, pin e52e; targets MemberBoot, CrashImageKRFHolds, OpenWalDefs): exit 1.** `InvCrashImage`/`OpenWalDefs`
+  compiled. First errors: `MemberCrash.lean:369:18` and `:377:33`, `Invalid argument name hG for function UPred.holds`.
+  These are the `walFilesK (hG := ⟨G, etcd_dist.atCtx L'⟩) …` / `walFilesH (hG := …)` applications in `memberDur_crash`'s
+  statement and callback. `InvCrashImage`'s section binds the instance as `[hG : HeapGS HasLC.hasLC GF]`, so check how
+  `walFilesK` elaborates (maybe the `iprop` coercion parses `walFilesK (hG := …)` as an argument of `UPred.holds`). Likely fix:
+  `letI : HeapGS _ GF := ⟨G, etcd_dist.atCtx L'⟩` around those two, or `@walFilesK _ … ⟨G, …⟩`. MemberBoot was not
+  reached (unverified).
+- **Stage 2 survey (not started).** `memberWal_crashBoot` (`MemberWalBoot.lean:44`) already keeps W''s area (`walAreaOk`,
+  `walAreaRes`, the crash token), so "restate `memberWal_crash`" means `memberKeepR_crash_law_holds` switching to it, or to
+  `treeSplitKW` (`TreeSplitK.lean:272`, what `srvKeepRF_crash_law_holds` uses), and deleting `memberWal_crash` (no twins).
+  **Obstacle:** both need `ReceiptBoundLe GF (2^62)` (for `walBootCrash`); `treeSplitKW` takes it from `walAreaOk` at `L`.
+  `memberKeepR_crash_law_holds` has no such instance and `srvWalKeep` holds only `walInv ∗ walCrashTok ∗ osSharedInv`
+  (truncated from `walAreaOk` by `storage_walOpen_keep`, `DataDir.lean:52`). `henc` is the lemma `walSrvMr_encState_lt`. There
+  are two routes. (i) Strengthen `srvWalKeep` to `walAreaOk ∗ walCrashTok`. This is internal keep vocabulary, the same class as
+  option A. Its producers are `storage_walOpen_keep` and `MemberSlotAlloc.lean:250,314,383`, and its consumers are
+  `MemberBoot`, `MemberWalBoot`, `memberWal_crash`. (ii) Add a `ReceiptBoundLe` premise, which is forbidden. **Needs 03's call: (i)?**
+  Then `memberKeepR_crash_law_holds` uses `treeSplitKW` (it replaces the `memberWal_crash`/`crashRest_treeS'`/
+  `snapClaims_new`/`osCallPerms_two`/`snapDir_split` block) and builds `walAreaHeld` the way `srvKeepRF_crash_law_holds:632` does.
+- Stages 3 and 4 were not started.
+
 ## START HERE (agent B4R-W2, decision stages 1-2, 2026-12-06; B4R-W1's below)
 
 - **Stage 1 DONE.** The `srvKeepRF` move (`702ada026f`) builds green as is, with no fixes (fk-lean2, pin e52e, targets
