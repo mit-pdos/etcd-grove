@@ -144,9 +144,9 @@ the model's new state: a granted write steps the KV state by its request (`kvMod
 an admin entry or a refused one keeps it (`kvModelOn_snoc_admin`, `kvModelOn_snoc_refused`). -/
 
 /-- **What a newly committed entry `m` must be, after the committed log `L`, in the mode `on`**:
-admitted and determinate at the model's state after `L`. (N3 m3b: admitted outside the compaction mode,
-`plainEntryOn false`: the mode-`on` proposers propose no compaction yet; the invariant's log admits one in
-compaction mode, whose proposer and apply arm come with 3a-ii.) -/
+admitted and determinate at the model's state after `L`. (`plainEntryOn`'s mode argument is unused since the
+`cmp` removal's Stage B, 2026-12-06: a compaction is admitted in either mode, proposed by `kv_prop_au_cmp_on`
+and applied by `applyEntryNormal`'s compaction arm, 3a-ii's; until then the mode-`on` proposers proposed none.) -/
 def commitOkOn (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
     (L : List EntryModel) (m : EntryModel) : Prop :=
   plainEntryOn false lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
