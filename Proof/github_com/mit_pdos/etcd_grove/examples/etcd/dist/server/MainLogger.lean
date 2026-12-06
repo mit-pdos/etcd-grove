@@ -120,7 +120,7 @@ theorem MainLogger.wp_proof
   iunfold memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, Hau⟩
   obtain ⟨Hcok, Hbcfg, Hinj⟩ := Hsh
-  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps⟩ := Hcok
+  obtain ⟨hvs, hrule, hboot, hc0, hch, hlog, hiss, hwn, hfs, hgen, hkr, hklg, hpo, hns, hgps, hcau⟩ := Hcok
   rw [members_getD d i m Hm]
   generalize hidm : d.ids.getD i (W64 0) = idm
   have hidm' : idm = memberId (go!"http://" ++ m.peer) d.token := by
@@ -182,13 +182,12 @@ theorem MainLogger.wp_proof
   have γm : mvcc.api.MvccName := Classical.choice hne.1
   cases hau : d.cfg.auth
   · -- auth off (the members serve without a token provider)
-    rw [hau] at hch
-    iclear Hau
+    rw [hau] at hcau
     imod (etcdstart.memberBoot_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg idm)
         c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog)
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
-        Hx hiss hwn hfs hgen hc0 hch hlog hvs lm Hrun hklg (fun h => hgps idm hidmem h)
+        Hx hiss hwn hfs hgen hc0 hch hlog hcau hvs lm Hrun hklg (fun h => hgps idm hidmem h)
         hpo rfl hns) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's
     have Hcg : kvCongr ρ.rd.kv c.view.kv := Hρ.2.2.2.2.2
@@ -271,7 +270,7 @@ theorem MainLogger.wp_proof
       iunfold memberBoot at Hmb
       icases Hmb with ⟨%Hρb, %Hnsn, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
         Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg⟩ := Hρb
+      obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
       have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
         show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
       have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =
@@ -285,6 +284,10 @@ theorem MainLogger.wp_proof
       · isplitl [Hlh]
         · iexact Hlh
         iexact Hlslot
+      -- (no-mode N3 m5a) the member's auth names `c.au idm` (the member is built at `.on (c.au idm)`)
+      ihave Hγa : authNamesFreshD (GF := GF) (c.au idm) $$ [Hau]
+      · iapply (authNamesFreshG_iff (c.au idm)).1
+        iexact Hau
       -- (#84 S4) the member's network's HTTP side, from the start's peer facts
       ihave #Hnet : netHttpOk γn idm $$ []
       · rw [hγn]
@@ -294,13 +297,17 @@ theorem MainLogger.wp_proof
         iexact Hnp
       letI : MemStorReg GF := ⟨c.reg idm⟩
       have wpNS : NewServer.specG_dist (GF := GF) (hG := hG) false := wp_NewServer_dist false
-      simp only [NewServer.specG_dist, kvInvM_false, srvErM_false, srvBuiltG_false, bootKVOf_false] at wpNS
       (try wp_auto)
-      wp_apply (wpNS _ ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
+      wp_apply (wpNS (memberCfg
+            ({ Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
+               CompactorMode' := d.cfg.compactorMode, Retention' := d.cfg.retention,
+               SnapCount' := d.cfg.snapCount, CatchUp' := d.cfg.catchUp, Auth' := false } : server.Config)
+            lg cluster pu cu
+            (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
           { c.γ with reg := c.reg idm } idm ctxs ρ
           (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
           (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
-          hraft hrule' (fun h => absurd h Hnsn) hc0' hch' hlog'
+          hraft hrule' (fun h => absurd h Hnsn) hc0' hch' hrau hlog'
           (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
           (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
             simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -308,11 +315,11 @@ theorem MainLogger.wp_proof
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
           (raftNode.bootCfg_of _ rfl) Hbc'
-          (fun h => absurd h Bool.false_ne_true)
+          (memberCfg_tokenOk _ _ _ _ _ _)
           (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
           (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
           ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
-        $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hwa Hls] as %srv %err Hres
+        $$ [Htok Hnboot Hids Hwtok Hidx Hcok Hrev Hnk Hreg Hsdir Hwa Hls Hγa] as %srv %err Hres
       · iunfold bootPremiseDist at Hbp
         iframe
         iframe #
@@ -354,11 +361,8 @@ theorem MainLogger.wp_proof
         · ipureintro; exact Hbuq
         isplitr
         · ipureintro; exact Hdbo
-        isplitr
-        · ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
-        -- `Hγa` at auth off
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        itrivial
+        -- (`Hγa`, the member's fresh auth names, framed above)
+        ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
         Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, Hkeep⟩)
       · -- `NewServer` failed
@@ -370,9 +374,9 @@ theorem MainLogger.wp_proof
         · ipureintro; exact Herr
         iexact Htok
       subst Herr
-      obtain ⟨HEa, HEon, -, HEl⟩ := HE
+      obtain ⟨HEa, -, HEam, HEl⟩ := HE
       -- `NewServer`'s post as `memberBuilt` (as `etcdstart.newServerMode`)
-      ihave Hsb := isServerBuilt_of_gap srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKV
+      ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _
           (2 ^ 48 - 1) $$ [Hbuilt Hgap]
       · iframe
       iunfold srvMonitorCfg at Hmon
@@ -397,7 +401,7 @@ theorem MainLogger.wp_proof
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
-        iexists γA, ci, TM, E, γrn, b, _, γk, τ
+        iexists γA, ci, TM, E, γrn, b, _, γk, τ, c.au idm
         isplitr
         rotate_left
         isplitl [Hstk]
@@ -405,7 +409,7 @@ theorem MainLogger.wp_proof
         isplitr
         · iexact Hwb
         isplitl [Hsb]
-        · iexact Hsb
+        · iExactEq Hsb; rfl
         isplitl [Hserve]
         · iexact Hserve
         isplitl [Hsv]
@@ -428,7 +432,7 @@ theorem MainLogger.wp_proof
         isplitl [Hkeep]
         · iexact Hkeep
         iexact Hcca0'
-        ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, rfl⟩
+        ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
       imod (memberBuiltL_K srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm (2 ^ 48 - 1) false lm (c.ls idm)) $$ Hmb with Hmb
@@ -449,14 +453,14 @@ theorem MainLogger.wp_proof
     -- auth names `c.au idm` to `NewServer_dist`, `Start` through the auth-on chain (`memberBuiltOnL`), and
     -- `Serve_dist` at the view `c.view true`
     (try (first | wp_func_call | (wp_method_call; (try wp_call)))); (try wp_call)
-    rw [hau] at hch
+    rw [hau] at hcau
     -- the member's `memberBootOn`, from its slice (in the revocable mode no lease expiring: the scope)
     imod (etcdstart.memberBootOn_of_slice c.γ ps ctxs (LogEntry.toEntries boot 0) (c.reg idm)
         c.issued c.cnt c.wn c.fs c.gen c.γk (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog)
         idm γm (c.idx idm) (c.cok idm) (c.rev idm)
         (xsOf d.ids c.idx (idPfxOf (W16 (uint.Z idm))))
         Hx hiss hwn hfs hgen hc0 hch hlog hvs lm Hrun (Hauth hau) hklg (fun h => hgps idm hidmem h)
-        hpo rfl) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
+        hpo rfl hcau) $$ Hmarsh Hcf Hsl with ⟨%ρ, %Hρ, Hmb⟩
     -- the request names' KV names agree with the cluster's view's, and so does their history
     have Hcg : kvCongr ρ.rd.kv (c.view true).kv := Hρ.2.2.2.2.2.2.2
     have Hhist : ρ.rd.kv.hist = (c.view true).kv.hist := Hρ.2.2.2.2.1
@@ -515,7 +519,7 @@ theorem MainLogger.wp_proof
     iunfold memberBootOn at Hmb
     icases Hmb with ⟨%Hρb, Hnboot, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx,
       Hids, Hwtok, Hidx, Hcok, Hrev, Hnk, #Hkvinv, Hreg, %γd, %Hsloc, Hsdir⟩
-    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp⟩ := Hρb
+    obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hnoexp, hrau⟩ := Hρb
     have hblen' : ({ c.γ with reg := c.reg idm } : SrvRaft).boot.length ≤ 2 ^ 60 := by
       show c.γ.boot.length ≤ 2 ^ 60; rw [hboot]; exact Hbl
     have hrule' : ({ c.γ with reg := c.reg idm } : SrvRaft).rule =
@@ -554,7 +558,7 @@ theorem MainLogger.wp_proof
         { c.γ with reg := c.reg idm } idm ctxs ρ
         (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) (2 ^ 48 - 1)
         (fun _ => srvFloorFacts (GF := GF) (c.idx idm).slog) γn (dirD d) γd lm (c.au idm) (c.ls idm)
-        hraft hrule' (fun h => absurd h hns) hc0' hch' hlog'
+        hraft hrule' (fun h => absurd h hns) hc0' hch' hrau hlog'
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
@@ -562,7 +566,7 @@ theorem MainLogger.wp_proof
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
         (raftNode.bootCfg_of _ rfl) Hbc'
-        (fun _ => memberCfg_tokenOk _ _ _ _ _ _ rfl)
+        (memberCfg_tokenOk _ _ _ _ _ _)
         (lease.bootCfg_of_run hslg (fun _ => hnoexp))
         (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
         ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩ HwbN)
@@ -620,7 +624,7 @@ theorem MainLogger.wp_proof
       (try wp_auto)
       iapply HΦ; itrivial
     subst Herr
-    obtain ⟨HEa, HEon, HEam, HEl⟩ := HE
+    obtain ⟨HEa, -, HEam, HEl⟩ := HE
     -- `NewServer`'s post as `memberBuiltOnL`
     ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0)
         _ (2 ^ 48 - 1) $$ [Hbuilt Hgap]
@@ -650,8 +654,7 @@ theorem MainLogger.wp_proof
       · iexact Htls
       iExactEq Hcca; rfl
     ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
-    · iapply HBF
-      ipureintro; trivial
+    · iexact HBF
     ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
         (2 ^ 48 - 1) false (c.au idm) lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
     · iunfold memberBuiltOnL
@@ -688,7 +691,7 @@ theorem MainLogger.wp_proof
       isplitr
       · iexact Hntls
       iexact Hbon
-      ipureintro; exact ⟨HEa, HEam trivial, rfl, rfl, rfl, HEl⟩
+      ipureintro; exact ⟨HEa, HEam, rfl, rfl, rfl, HEl, hrau⟩
     -- split before `Start`: the ready channel's receiver share, the peer handler's server's resources
     icases memberBuiltOnL_split srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd)) lg γn idm
       (2 ^ 48 - 1) (c.au idm) lm (c.ls idm) $$ Hmb with ⟨Hmb, #Hrr, %τ', #Hnm', Hsr⟩
