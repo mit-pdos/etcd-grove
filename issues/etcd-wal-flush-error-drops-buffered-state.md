@@ -75,7 +75,7 @@ At restart, `ValidSnapshotEntries` drops snapshot records above the durable comm
 
 ## Proof
 
-no: the file extension's premise "no I/O error on the files `S` covers" (`GooseLang/Ext/Fs/Premises.lean`,
+no: the file extension's premise "no I/O error on the files `S` covers" (`GooseLang/Ext/Fs/Assumptions.lean`,
 `noIoErr`) excludes `ENOSPC`, `EDQUOT` and `EIO` on a write that could land a byte, and `EFBIG` at
 `maxBytes` is excluded with it (the proposed `maxBytes` stall, etcd-grove-03 #50 7422093252, pending the
 user's OK; until then the fork's cuts, fixes 0007 and 0009, keep the tail far below it). The failing

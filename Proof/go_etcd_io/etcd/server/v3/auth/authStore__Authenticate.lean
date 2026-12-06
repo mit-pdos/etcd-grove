@@ -69,9 +69,6 @@ theorem auth.authStore.Authenticate.wp_core
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp, #Htp, #Htpok⟩, -, -⟩
-  iunfold tokenProviderOk at Htpok
-  icases Htpok with ⟨%Atp, %tpi, %Htpi, -, -, -, -, #HAssign, -⟩
-  subst Htpi
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, -, -, #HRds⟩
@@ -92,6 +89,11 @@ theorem auth.authStore.Authenticate.wp_core
     · iright; iexists .authNotEnabled; iexact HfNE
     iunfold authenticated
     ileft; ipureintro; exact ⟨by simp, rfl⟩
+  -- enabled: not an off mode, so the provider's contract (#89 1d.2)
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev
+  ihave Htpok := tokenProviderOk_F _ _ HMon $$ Htpok; iunfold tokenProviderOkF at Htpok
+  icases Htpok with ⟨%Atp, %tpi, %Htpi, -, -, -, -, #HAssign, -⟩
+  subst Htpi
   (try wp_auto)
   -- `GetUser` is the backend's read transaction: the hook does not run (`Pre` kept)
   ihave HPost := csContract_noWrite P f Pre Q Post $$ Hcs

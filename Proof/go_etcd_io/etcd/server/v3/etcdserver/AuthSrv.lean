@@ -216,7 +216,8 @@ abbrev authSrvTP (on : Bool) : Prop :=
       ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
       (⌜err = GoInterface.nil⌝ -∗ |==> ∃ M : auth.AuthMode,
         ⌜M.isOn = on ∧ (on = true → ∃ γa, M = .on γa) ∧
-          (∀ γa : auth.AuthNames, M = .on γa → γa.rdy = γy)⌝ ∗ authStoreKit M tp) }}
+          (∀ γa : auth.AuthNames, M = .on γa → γa.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
+          authStoreKit M tp) }}
 
 
 /-- **The auth names' fresh authorities the token provider and the auth store take** (#50 F7 S2, P-A1): the
@@ -249,7 +250,8 @@ abbrev authSrvTPAt (on : Bool) : Prop :=
       ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
       (⌜err = GoInterface.nil⌝ -∗ |==> ∃ M : auth.AuthMode,
         ⌜M.isOn = on ∧ (on = true → M = .on γa) ∧
-          (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy)⌝ ∗ authStoreKit M tp) }}
+          (∀ γa' : auth.AuthNames, M = .on γa' → γa'.rdy = γy) ∧ (on = false → M = .off)⌝ ∗
+          authStoreKit M tp) }}
 
 /-- **The server's auth store's cost field** (persistent; authkv's Main, 2026-10-30): the server's
 `authStore` field is a `*authStore` whose `bcryptCost` field is read-only, what `BcryptCost()`
@@ -404,7 +406,7 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   imodintro
   iexists .off
   isplitr
-  · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), fun _ h => by cases h⟩
+  · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), (fun _ h => by cases h), fun _ => rfl⟩
   iapply (authStoreKit_off h30 tp) $$ Htpo
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
@@ -435,8 +437,8 @@ theorem authSrvTPAt_of_TP (on : Bool) (hon : on = false) (h : authSrvTP (GF := G
   iexists M
   isplitr
   · ipureintro
-    obtain ⟨h1, -, h3⟩ := HM
-    exact ⟨h1, fun hc => absurd hc (by decide), h3⟩
+    obtain ⟨h1, -, h3, h4⟩ := HM
+    exact ⟨h1, fun hc => absurd hc (by decide), h3, h4⟩
   iexact Hkit
 
 /-- **Fresh auth names, allocated** (#50 F7 S2, P-A1): what `NewServer.wp_proofGAt` allocates to call
@@ -779,7 +781,7 @@ theorem authStoreKit_on
     ipureintro; rfl
   iintro !> -
   iframe Hbc
-  iapply authnStoreOk_of_authInv hCP hGT h_Revision stp R (.on γa) $$ [$Hpkg $Hinv]
+  iapply authnStoreOk_of_authInv hCP hGT h_Revision stp R (.on γa) rfl $$ [$Hpkg $Hinv]
 
 /-! ### The kit's resources at `NewServer` (the Prove step's P5), by the mode -/
 
@@ -833,11 +835,11 @@ theorem authKitOut_join (M : auth.AuthMode) (d : mvcc.KBReal) (r : GMap GoString
     iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun n => ¬ authBkts n) (kitSet (.on γa)) _
       (fun n => Iff.rfl)).1
     iexact Hn
-  | off =>
+  | offN γo =>
     simp only [authKitOut]
     ihave H := (backend.rbOwnIn_split_compl (GF := GF) d.γB authBkts _).2 $$ [Hk Hn]
     · iframe Hk Hn
-    iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun _ => True) (kitSet .off) _
+    iapply (backend.rbOwnIn_set (GF := GF) d.γB (fun _ => True) (kitSet (.offN γo)) _
       (fun n => Iff.rfl)).1
     iexact H
   | any =>

@@ -41,6 +41,8 @@ theorem auth.authStore.AuthEnable.wp_tieB
     auth.authStore.AuthEnable.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post en sc0 be
   wp_start as ⟨#Hinv, %HisOn, Hown, HWR, Hw1, Hw2, Hw3, Htpa, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   icases authErrVar_of_init .rootUserNotExist $$ Hpkg with ⟨%eRUN, #HeRUN⟩
@@ -49,7 +51,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, #Hguard, -⟩
-  iunfold tpAdmin at Htpa
+  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -57,7 +59,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   subst Htpi
   iunfold authWRxB at HWR
   icases HWR with ⟨⟨Hbe, #Hbeok⟩, HT, Hen, #Hev, Hca, #Hcsn⟩
-  iunfold flagAt at Hen
+  ihave Hen := flagAt_F _ _ _ HMon $$ Hen
   icases Hen with ⟨Hen, HenQ⟩
   ihave #Hbeok' := Hbeok
   iunfold authWBackendOk at Hbeok'
@@ -68,6 +70,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hguard] as ⟨Hlk, HP⟩
   iunfold enabledP at HP
+  rw [guardQ_ne_off M _ HMon]
   icases HP with ⟨%en', Hen', #Hev', Hg⟩
   icombine Hen Hen' gives %Heq
   subst Heq
@@ -83,16 +86,16 @@ theorem auth.authStore.AuthEnable.wp_tieB
     (try wp_auto)
     ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
-    · inext; iunfold enabledP; iexists true; iframe Hen' Hg; iexact Hev
+    · inext; iunfold enabledP; rw [guardQ_ne_off M _ HMon]; iexists true; iframe Hen' Hg; iexact Hev
     (try wp_auto)
     iapply HΦ
     iexists true, sc0
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists true
     isplitr
     · ipureintro; rfl
@@ -126,7 +129,7 @@ theorem auth.authStore.AuthEnable.wp_tieB
   inext
   iintro ⟨%st0, HL, Hsw, Hown, %Hl0⟩
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-  have Hstep := (Hok false st0 Hl0)
+  have Hstep := (stepOk_at (Hok false) st0 Hl0)
   ihave #HRd' := HRd $$ %Post
   iunfold authReaderOk at HRd'
   icases HRd' with ⟨#HUG, -, -, #HRR, -⟩
@@ -150,16 +153,16 @@ theorem auth.authStore.AuthEnable.wp_tieB
     (try wp_auto)
     ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
-    · inext; iunfold enabledP; iexists false; iframe Hen' Hg; iexact Hev
+    · inext; iunfold enabledP; rw [guardQ_ne_off M _ HMon]; iexists false; iframe Hen' Hg; iexact Hev
     (try wp_auto)
     iapply HΦ
     iexists false, sc0
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
     isplitr
     · ipureintro; rfl
@@ -199,16 +202,16 @@ theorem auth.authStore.AuthEnable.wp_tieB
     (try wp_auto)
     ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
-    · inext; iunfold enabledP; iexists false; iframe Hen' Hg; iexact Hev
+    · inext; iunfold enabledP; rw [guardQ_ne_off M _ HMon]; iexists false; iframe Hen' Hg; iexact Hev
     (try wp_auto)
     iapply HΦ
     iexists false, sc0
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [Hbe HT Hen HenQ Hca]
-    · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
+    · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
     isplitr
     · ipureintro; rfl
@@ -245,15 +248,15 @@ theorem auth.authStore.AuthEnable.wp_tieB
   iintro HA
   (try wp_auto)
   -- the new state appended (the revision unchanged), and recorded
-  have hoff : M = .off → ({ st0 with enabled := true } : AuthState).enabled = false := by
-    intro h; subst h; cases HisOn
+  have hoff : M.isOn = false → ({ st0 with enabled := true } : AuthState).enabled = false := by
+    intro h; exact absurd h (by simp [HMon])
   imod (authOwnF_append_same st R M hs st0 { st0 with enabled := true } Hl0 rfl
     (fun h1 h2 => permKeysOk_enabled _ _ (Hpk st0 Hl0 h1 h2)) hoff) $$ Hinv Hown [] with Hown
   · iapply (capNextM_step M hs (authEnableF false) st0 _ Hl0 hstep) $$ Hcap
   have Hl1 : histLast M (hs ++ [{ st0 with enabled := true }]) { st0 with enabled := true } := by
     cases M with
     | on γa => simp [histLast]
-    | off => cases HisOn
+    | offN _ => cases HisOn
     | any => trivial
   imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
   ihave #Hev2 := enabledVerdict_of_snap M _ $$ Hsnap
@@ -325,16 +328,16 @@ theorem auth.authStore.AuthEnable.wp_tieB
         Option.some.injEq] at hl
       subst hl; rfl)) $$ Hinv Hown Hg HenQ with ⟨Hown, Hg, HenQ⟩
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
-  · inext; iunfold enabledP; iexists true; iframe Hen' Hg; iexact Hev2
+  · inext; iunfold enabledP; rw [guardQ_ne_off M _ HMon]; iexists true; iframe Hen' Hg; iexact Hev2
   (try wp_auto)
   iapply HΦ
   iexists true, ({ st0 with enabled := true } : AuthState)
 
   isplitl [HA]
 
-  · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+  · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
   isplitl [Hbe HT Hen HenQ Hca]
-  · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev2 Hca Hsnap; iframe Hbe Hbeok
+  · iunfold authWRxB; rw [flagAt_ne_off _ _ _ HMon]; iframe HT Hen HenQ Hev2 Hca Hsnap; iframe Hbe Hbeok
   iexists false
   isplitr
   · ipureintro; rfl

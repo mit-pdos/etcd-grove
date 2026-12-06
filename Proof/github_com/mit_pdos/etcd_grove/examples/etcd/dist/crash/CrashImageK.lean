@@ -241,7 +241,8 @@ theorem nameCrash2_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
 record instead of the commit invariant): the name `db`'s crash promise gives the crashed tree's entry (the file
 `i0`); the row's credits and token give the record or the commit invariant it moved to (`bkRecAt_crash`), and bbolt's
 crash (`backend.dbCrash`, under the crash premise `hQ`) or the settled file's (`fileHoldsMDurC_crash`) gives the file
-at the new generation, settled, at a data `D'` the payload covers (`D' ∈ {Dl, Dn}` with `KB Dl Dn`: for the slot's
+at the new generation, as a crash leaves bbolt's file (`fileHoldsMDurCI`, #88 B7: settled, or at `D' = ∅` a torn
+`init`, which the slot's payload refutes), at a data `D'` the payload covers (`D' ∈ {Dl, Dn}` with `KB Dl Dn`: for the slot's
 `srvKBW`, `srvKBW_at` reads it at `(D', D')`, whose `bkPayload` makes `D'` a committed image); the crash rest with
 `i0` taken; back, the old generation's shared mode and its claim on `db`. -/
 theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : OsState → OsState → Prop)
@@ -251,7 +252,7 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) Dx tt V' ={⊤}=∗
       ⌜V'.now.entry J go!"db" = some (.file i0)⌝ ∗
       (∃ D' Dl Dn : Data, ⌜D' = Dl ∨ D' = Dn⌝ ∗
-        bbolt.fileHoldsMDurC (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗ KB Dl Dn) ∗
+        bbolt.fileHoldsMDurCI (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗ KB Dl Dn) ∗
       crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) (i0 :: Dx) tt V' ∗
       osSharedInv (L := etcd_dist.atCtx L) R ∗
       ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) J (.only [go!"db"]) (DFrac.own 1) h := by
@@ -285,7 +286,12 @@ theorem bkOpenRow_crash {tt : Bool} (L L' : GooseLocalGS GF) (V' : Hist) (Q : Os
     imodintro
     isplitr; · ipureintro; exact hdb
     isplitl [Hf' HK]
-    · iexists Dn, Dl, Dn; iframe Hf' HK; ipureintro; exact Or.inr rfl
+    · iexists Dn, Dl, Dn
+      iframe HK
+      isplitr
+      · ipureintro; exact Or.inr rfl
+      unfold bbolt.fileHoldsMDurCI
+      ileft; iexact Hf'
     iframe Hrest Hsh
     iexists h; iexact Hn
 

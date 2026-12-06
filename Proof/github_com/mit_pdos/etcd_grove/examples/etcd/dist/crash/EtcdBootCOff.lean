@@ -69,7 +69,8 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
     [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] [go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
-    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off) :
+    (σs σc σn : List state) (Hp : BootPremises d σs σc σn) (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") :
     letI := etcdNetExtsCrashInterpD4b
     ∀ [G : GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
     (∀ [π : NetProtoGS] (boot : List LogEntry) (c : ClusterNames) (i : Nat),
@@ -125,7 +126,7 @@ theorem etcdBootCOff_holds [GoGlobalContext] [lctx : GoLocalContext] [sem : go.S
   imod netProto_alloc ⊤ with ⟨%π, #Hreg⟩
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips hb (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))
+  have hcs := clusterStartDCC d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv Hfips Hmux hb (bkImage.KeepB (G := G)) (bkImage.KeepBc (G := G))
     (fun c i L => memberGen_boot_law_holds (hG := ⟨G, atCtx L⟩) _ _ _) (hcrash boot) hNS hServe
     (fun L => _root_.Perennial.EtcdGrove.proto.wp_MarshalBootConfChange (hG := ⟨G, atCtx L⟩))
     (fun L => bootstrap.wp_proof_dist (hG := ⟨G, atCtx L⟩)) hCrashC

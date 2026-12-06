@@ -1,5 +1,5 @@
 /-
-Proof of `Spec/.../dist/client/NodeMainWatch.lean` (#50 N10a). Lean-first (no Rocq counterpart).
+Proof of `Spec/.../dist/client/NodeMainWatch.lean` (#50 N10a; the watch kind only since #84). Lean-first (no Rocq counterpart).
 
 M1's `NodeMain.wp_proof` up to the arm (the guards, `NodeCount`, `Rotate`), then the watch arm:
 `newClient(Rotate(eps, c))` (its failure returns), the client a KV client of the share's view
@@ -62,7 +62,7 @@ theorem NodeMainWatch.wp_proof
   wp_start as ⟨%Hp, #Heps, HNP⟩
   obtain ⟨Hk, Hb⟩ := Hp
   have hnc : w.goNodeCount = w.clients := by
-    rcases Hk with Hk | Hk <;> simp [Workload.goNodeCount, Hk]
+    simp [Workload.goNodeCount, Hk]
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
   ihave #Prem : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
@@ -87,7 +87,6 @@ theorem NodeMainWatch.wp_proof
   iunfold nodeWatchPre at HNP
   icases HNP with ⟨Hlt, %Γ, %Hpp, #Hms, #Haddr⟩
   obtain ⟨hauth, hV, htb, hpl, hAs⟩ := Hpp
-  rcases Hk with Hk | Hk <;>
   (
     simp only [Workload.val, Hk]
     wp_auto

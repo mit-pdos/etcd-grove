@@ -38,6 +38,7 @@ public import Net.Statement.DistBridgeExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyMember
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.AdequacyClient
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -106,6 +107,7 @@ over `etcdNetExts` with `Robust`'s thread bound (`Net.robust_of_distBootIT`), wi
 theorem putget_safe_of_boot (HS : PutgetBoot) : putget_safe.spec := by
   intro _ _ _ _ peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc g
     Hm Hc Hlp Hlc HEnv Hbinlog
+  refine etcdNetExts_robust ?_
   refine Net.robust_of_distBootIT (GF := putgetGF) (startAddrs peer client) (system peer client σm σc) g
     putgetThreads putgetSteps ?_
     (fun hb => HS peer client id ctxs boot Hbf Hbuq Hrf Hdbo Hbg Hfips σm σc Hm Hc

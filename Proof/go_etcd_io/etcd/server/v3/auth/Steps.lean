@@ -354,38 +354,122 @@ theorem permKeysOk_of_perm {ps ps' : Role} (hp : ps'.Perm ps)
 section ghost
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 
+/-- **The off mode's revision tie** at a share `q`, at the revision `r` (#89 1d.2, B1 option (a),
+2026-12-05), in two phases: while the store's constructor owns the store, the share `q` of the ghost
+variable `γo.rev` at `r` and of the one-shot `γo.frz`'s authority unshot (at `0`); afterwards the
+one-shot shot (`tpShot γo.frz`) and the revision `1` ("revision stays 1 at off": `Recover` sets the
+boot state's `1`, `AuthEnable` is vacuous off, `commitRevision` and a `setRevision` that appends need
+the owning phase; an auth on/off switch, which would move the revision of a store built off, revisits
+the frozen phase). The store's revision invariant holds a half (`revCur`), the authority (`authOwn`) a
+quarter, the batch lock's share (`authLockShare`) the last quarter. -/
+def offTie (γo : OffNames) (q : Qp) (r : Nat) : IProp GF :=
+  iprop((ghostVar γo.rev q r ∗ monoNatAuthOwn γo.frz q 0) ∨ (tpShot γo.frz ∗ ⌜r = 1⌝))
+
+instance offTie_timeless (γo : OffNames) (q : Qp) (r : Nat) : Timeless (offTie (GF := GF) γo q r) := by
+  unfold offTie tpShot; infer_instance
+
+/-- A share of a mono-nat's authority as two halves, both ways. -/
+theorem monoNat_split_half (γ : GName) (q : Qp) (n : Nat) :
+    (monoNatAuthOwn (GF := GF) γ q n : IProp GF) ⊣⊢ monoNatAuthOwn γ q.half n ∗ monoNatAuthOwn γ q.half n := by
+  conv => lhs; rw [← Qp.half_add_half q]
+  exact (monoNatAuthOwn_fractional γ n).fractional _ _
+
+/-- The shot refutes an unshot share of the one-shot's authority. -/
+theorem offFrz_shot (γo : OffNames) (q : Qp) :
+    monoNatAuthOwn (GF := GF) γo.frz q 0 ∗ tpShot γo.frz ⊢ False := by
+  unfold tpShot
+  iintro ⟨Hm, #Hs⟩
+  ihave %h := monoNatLbOwn_valid γo.frz q 0 1 $$ Hm Hs
+  exact absurd h.2 (by decide)
+
+/-- Two copies of the tie agree on the revision (both owning: the ghost variable's shares; both
+frozen: `1`; one of each: the shot refutes the unshot authority). -/
+theorem offTie_agree (γo : OffNames) (q1 q2 : Qp) (r1 r2 : Nat) :
+    offTie (GF := GF) γo q1 r1 ∗ offTie γo q2 r2 ⊢ ⌜r1 = r2⌝ := by
+  unfold offTie
+  iintro ⟨(⟨H1, Hm1⟩ | ⟨#Hs1, %h1⟩), (⟨H2, Hm2⟩ | ⟨#Hs2, %h2⟩)⟩
+  · icombine H1 H2 gives %h; ipureintro; exact h.2
+  · iexfalso; iapply offFrz_shot γo q1 $$ [Hm1 Hs2]; iframe Hm1 Hs2
+  · iexfalso; iapply offFrz_shot γo q2 $$ [Hm2 Hs1]; iframe Hm2 Hs1
+  · ipureintro; omega
+
+/-- A copy of the tie with the owning phase's other share is in the owning phase. -/
+theorem offTie_owning (γo : OffNames) (q q' : Qp) (r : Nat) :
+    offTie (GF := GF) γo q r ∗ monoNatAuthOwn γo.frz q' 0 ⊢
+      ghostVar γo.rev q r ∗ monoNatAuthOwn γo.frz q 0 ∗ monoNatAuthOwn γo.frz q' 0 := by
+  unfold offTie
+  iintro ⟨(⟨H, Hm⟩ | ⟨#Hs, -⟩), Hm'⟩
+  · iframe H Hm Hm'
+  · iexfalso; iapply offFrz_shot γo q' $$ [Hm' Hs]; iframe Hm' Hs
+
+/-- `offTie_agree`, keeping both copies. -/
+theorem offTie_agreeK (γo : OffNames) (q1 q2 : Qp) (r1 r2 : Nat) :
+    offTie (GF := GF) γo q1 r1 ∗ offTie γo q2 r2 ⊢ offTie γo q1 r1 ∗ offTie γo q2 r2 ∗ ⌜r1 = r2⌝ := by
+  unfold offTie
+  iintro ⟨(⟨H1, Hm1⟩ | ⟨#Hs1, %h1⟩), (⟨H2, Hm2⟩ | ⟨#Hs2, %h2⟩)⟩
+  · icombine H1 H2 gives %h
+    isplitl [H1 Hm1]; · ileft; iframe H1 Hm1
+    isplitl [H2 Hm2]; · ileft; iframe H2 Hm2
+    ipureintro; exact h.2
+  · iexfalso; iapply offFrz_shot γo q1 $$ [Hm1 Hs2]; iframe Hm1 Hs2
+  · iexfalso; iapply offFrz_shot γo q2 $$ [Hm2 Hs1]; iframe Hm2 Hs1
+  · isplitl []; · iright; iframe Hs1; ipureintro; exact h1
+    isplitl []; · iright; iframe Hs2; ipureintro; exact h2
+    ipureintro; omega
+
+/-- The owning phase's shares against a copy of the tie: the copy is owning too, at the same revision. -/
+theorem offTie_agreeO (γo : OffNames) (q q' : Qp) (l r : Nat) :
+    ghostVar (GF := GF) γo.rev q l ∗ monoNatAuthOwn γo.frz q 0 ∗ offTie γo q' r ⊢
+      ⌜l = r⌝ ∗ ghostVar γo.rev q l ∗ monoNatAuthOwn γo.frz q 0 ∗ ghostVar γo.rev q' r ∗
+        monoNatAuthOwn γo.frz q' 0 := by
+  iintro ⟨Hg, Hm, Ht⟩
+  icases offTie_owning γo q' q r $$ [Ht Hm] with ⟨Hg', Hm', Hm⟩
+  · iframe Ht Hm
+  icombine Hg Hg' gives %h
+  iframe Hg Hm Hg' Hm'
+  ipureintro; exact h.2
+
 /-- **The admin side's authority** in the mode `M`, the history `hs` (see the file header):
 `on γa`, the admin side's half of the history and half the latest state's ghost variable (the
-other half is the store's revision invariant's, `InvAuth.lean`); `off`, the states disabled (and
-one at least); `any`, nothing. -/
+other half is the store's revision invariant's, `InvAuth.lean`); `offN γo`, the states disabled (and
+one at least), with a quarter of the revision tie at the latest state's revision (`offTie`; #89 1d.2);
+`any`, nothing. -/
 def authOwn (M : AuthMode) (hs : List AuthState) : IProp GF :=
   match M with
   | .on γa => iprop(authHistHalf γa hs ∗ ∃ st : AuthState, ⌜hs.getLast? = some st⌝ ∗ authCurHalf γa st)
-  | .off => iprop(⌜hs ≠ [] ∧ ∀ st ∈ hs, st.enabled = false⌝)
+  | .offN γo => iprop(⌜hs ≠ [] ∧ ∀ st ∈ hs, st.enabled = false⌝ ∗
+      ∃ l : AuthState, ⌜hs.getLast? = some l⌝ ∗ offTie γo (1 : Qp).half.half l.revision)
   | .any => iprop(True)
 
 /-- **The batch lock's share of the authority** (the auth plan's S4f): `on γa`, the lock's half
-of the history; in the other modes nothing. -/
+of the history; `offN γo` (#89 1d.2), the last quarter of the revision tie's owning phase at the latest
+state's revision (so the tie is owned while the share is out: only the store's constructor commits
+off); `any`, nothing. -/
 def authLockShare (M : AuthMode) (hs : List AuthState) : IProp GF :=
   match M with
   | .on γa => authLockQ γa hs
-  | _ => iprop(True)
+  | .offN γo => iprop(∃ l : AuthState, ⌜hs.getLast? = some l⌝ ∗
+      ghostVar γo.rev (1 : Qp).half.half l.revision ∗ monoNatAuthOwn γo.frz (1 : Qp).half.half 0)
+  | .any => iprop(True)
 
 /-- **The authority inside a batch transaction** (the auth plan's S4f): `on γa`, the history's
 whole authority (the admin side's half joined with the lock's, `authOwnF_split`) and half the
-latest state's ghost variable; the other modes as `authOwn`. -/
+latest state's ghost variable; `offN γo`, the states disabled with half the revision tie, in its owning
+phase only (#89 1d.2: the authority's quarter and the lock's); `any`, nothing. -/
 def authOwnF (M : AuthMode) (hs : List AuthState) : IProp GF :=
   match M with
   | .on γa => iprop(authHist γa hs ∗ ∃ st : AuthState, ⌜hs.getLast? = some st⌝ ∗ authCurHalf γa st)
-  | .off => iprop(⌜hs ≠ [] ∧ ∀ st ∈ hs, st.enabled = false⌝)
+  | .offN γo => iprop(⌜hs ≠ [] ∧ ∀ st ∈ hs, st.enabled = false⌝ ∗
+      ∃ l : AuthState, ⌜hs.getLast? = some l⌝ ∗ ghostVar γo.rev (1 : Qp).half l.revision ∗
+        monoNatAuthOwn γo.frz (1 : Qp).half 0)
   | .any => iprop(True)
 
 /-- The state the backend's batch transaction finds, given the authority `hs`: `on γa`, the
-latest; `off`, a disabled one; `any`, any. -/
+latest; `offN _`, a disabled one at the latest state's revision (#89 1d.2); `any`, any. -/
 def histLast (M : AuthMode) (hs : List AuthState) (st : AuthState) : Prop :=
   match M with
   | .on _ => hs.getLast? = some st
-  | .off => st.enabled = false
+  | .offN _ => st.enabled = false ∧ ∀ l, hs.getLast? = some l → st.revision = l.revision
   | .any => True
 
 theorem authOwn_any (hs : List AuthState) : ⊢ authOwn (GF := GF) .any hs := by
@@ -406,11 +490,26 @@ theorem authOwnF_split (M : AuthMode) (hs : List AuthState) :
       iframe H1 Hc H2
     · iintro ⟨⟨H1, Hc⟩, H2⟩
       iframe Hc; iapply (authHist_split γa hs).2; iframe H1 H2
-  | off =>
+  | offN γo =>
     simp only [authOwnF, authOwn, authLockShare]
     constructor
-    · iintro H; iframe H
-    · iintro ⟨H, -⟩; iexact H
+    · iintro ⟨%H, %l, %Hl, Hg, Hm⟩
+      icases (ghostVar_split_half γo.rev _ l.revision).1 $$ Hg with ⟨Hg1, Hg2⟩
+      icases (monoNat_split_half γo.frz _ 0).1 $$ Hm with ⟨Hm1, Hm2⟩
+      isplitl [Hg1 Hm1]
+      · isplitr; ipureintro; exact H
+        iexists l; isplitr; ipureintro; exact Hl
+        unfold offTie; ileft; iframe Hg1 Hm1
+      · iexists l; iframe Hg2 Hm2; ipureintro; exact Hl
+    · iintro ⟨⟨%H, %l, %Hl, Ht⟩, %l', %Hl', Hg2, Hm2⟩
+      rw [Hl] at Hl'; cases Hl'
+      icases offTie_owning γo _ _ _ $$ [Ht Hm2] with ⟨Hg1, Hm1, Hm2⟩
+      · iframe Ht Hm2
+      isplitr; ipureintro; exact H
+      iexists l; isplitr; ipureintro; exact Hl
+      isplitl [Hg1 Hg2]
+      · iapply (ghostVar_split_half γo.rev _ l.revision).2; iframe Hg1 Hg2
+      · iapply (monoNat_split_half γo.frz _ 0).2; iframe Hm1 Hm2
   | any =>
     simp only [authOwnF, authOwn, authLockShare]
     constructor
@@ -439,11 +538,29 @@ theorem authOwn_lockI_join (M : AuthMode) (hs : List AuthState) (st : AuthState)
     · iapply (authOwnF_split (.on γa) hs).2
       simp only [authOwn, authLockShare]; iframe Hh Hc Hsh
     · ipureintro; exact Hl
-  | off =>
+  | offN γo =>
+    simp only [histLast] at Hl ⊢
+    iunfold authOwn at Hown
+    iunfold authLockShare at Hsh
+    icases Hown with ⟨%H, %l, %Hl0, Ht⟩
+    icases Hsh with ⟨%l', %Hl', Hg', Hm'⟩
+    icases offTie_owning γo _ _ _ $$ [Ht Hm'] with ⟨Hg, Hm, Hm'⟩
+    · iframe Ht Hm'
+    icombine Hg Hg' gives %Hag
+    obtain ⟨-, Hrev⟩ := Hag
     isplitl
-    · iapply (authOwnF_split .off hs).2; iframe Hown
-      simp only [authLockShare]; itrivial
-    · ipureintro; simp only [histLast] at Hl ⊢; exact Hl
+    · iapply (authOwnF_split (.offN γo) hs).2
+      simp only [authOwn, authLockShare]
+      isplitl [Hg Hm]
+      · isplitr; ipureintro; exact H
+        iexists l; isplitr; ipureintro; exact Hl0
+        unfold offTie; ileft; iframe Hg Hm
+      · iexists l; isplitr; ipureintro; exact Hl0
+        rw [Hrev]; iframe Hg' Hm'
+    · ipureintro
+      refine ⟨Hl.1, fun l2 h2 => ?_⟩
+      rw [Hl0] at h2; cases h2
+      rw [Hl.2 l' Hl', Hrev]
   | any =>
     isplitl
     · iapply authOwnF_any
@@ -552,7 +669,7 @@ theorem capNextM_authEnableOwn_at (M : AuthMode) (hs : List AuthState) (b0 : Boo
     have he := h γa rfl st hh.1
     show _ = authEnableF st.enabled st
     rw [he]; exact hh.2
-  | off => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
+  | offN _ => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
   | any => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
 
 /-- **A flag-reading step at the state's own flag** (nomode D3, 2026-11-28; `authEnableOwnR`'s
@@ -583,7 +700,7 @@ theorem capNextM_ownFlag_at (M : AuthMode) (hs : List AuthState) (F : Bool → A
     have he := h γa rfl st hh.1
     show _ = F st.enabled st
     rw [he]; exact hh.2
-  | off => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
+  | offN _ => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
   | any => iintro -; unfold capNextM capNext; iintro !> %_ %_ -; itrivial
 
 /-- `capNextM_use` for a step function. -/
@@ -592,7 +709,8 @@ theorem capNextM_step (M : AuthMode) (hs : List AuthState) (f : AuthState → Ou
     capNextM (GF := GF) M hs (stepOf f) ⊢ capNext M hs st' :=
   capNextM_use M hs (stepOf f) st st' hl h.symm
 
-theorem capNextM_off (hs : List AuthState) (R : StepRel) : ⊢ capNextM (GF := GF) .off hs R := by
+theorem capNextM_off {γo : OffNames} (hs : List AuthState) (R : StepRel) :
+    ⊢ capNextM (GF := GF) (.offN γo) hs R := by
   unfold capNextM capNext; iintro !> %_ %_ -; itrivial
 
 theorem capNextM_any (hs : List AuthState) (R : StepRel) : ⊢ capNextM (GF := GF) .any hs R := by
@@ -658,12 +776,39 @@ theorem adminOut_keep (M : AuthMode) (hs : List AuthState) (R : StepRel) (extra 
 revision fits a `uint64` after the bump, a `next` state's permissions fit the cache's trees, and
 (S0's F4, 2026-11-12) the users' roles are valid UTF-8 there and in a `next` state (what
 `UnsafePutUser` needs of the roles it writes), and (the re-review's m1) the stored names are
-non-empty there (what `UnsafePutUser`/`UnsafePutRole` need of a stored record's name). -/
+non-empty there (what `UnsafePutUser`/`UnsafePutRole` need of a stored record's name). In the off
+modes `False` (#89 1d.2: the admin writes are vacuous off; until then false of a disabled state at
+revision `2^64-1`, which `histLast` no longer reaches once it ties the revision). -/
 def stepOk (M : AuthMode) (hs : List AuthState) (R : StepRel) : Prop :=
-  ∀ st : AuthState, histLast M hs st →
+  match M with
+  | .offN _ => False
+  | _ => ∀ st : AuthState, histLast M hs st →
     st.revision + 1 < 2 ^ 64 ∧
       (∀ (o : Outcome) (st' : AuthState), R st o → o = .next st' → permsFit st' ∧ rolesUtf8 st') ∧
       rolesUtf8 st ∧ namesOk st
+
+/-- No step is admitted off. -/
+theorem stepOk_off_false {γo : OffNames} {hs : List AuthState} {R : StepRel} :
+    ¬ stepOk (.offN γo) hs R := fun h => h
+
+/-- A step admitted: not an off mode. -/
+theorem stepOk_isOn {M : AuthMode} {hs : List AuthState} {R : StepRel} (h : stepOk M hs R) :
+    M.isOn = true := by
+  cases M with
+  | offN _ => exact absurd h stepOk_off_false
+  | any => rfl
+  | on _ => rfl
+
+/-- A step's premises, at a state the transaction finds. -/
+theorem stepOk_at {M : AuthMode} {hs : List AuthState} {R : StepRel} (h : stepOk M hs R)
+    (st : AuthState) (hl : histLast M hs st) :
+    st.revision + 1 < 2 ^ 64 ∧
+      (∀ (o : Outcome) (st' : AuthState), R st o → o = .next st' → permsFit st' ∧ rolesUtf8 st') ∧
+      rolesUtf8 st ∧ namesOk st := by
+  cases M with
+  | offN _ => exact absurd h stepOk_off_false
+  | any => exact h st hl
+  | on γa => exact h st hl
 
 end res
 

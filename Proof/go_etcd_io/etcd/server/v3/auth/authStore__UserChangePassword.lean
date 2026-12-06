@@ -43,13 +43,15 @@ theorem auth.authStore.UserChangePassword.wp_tie
     auth.authStore.UserChangePassword.specT (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
   icases authErrVar_of_init .noPasswordUser $$ Hpkg with ⟨%eNPU, #HeNPU⟩
   simp only [AuthErr.var]
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, -, -⟩
-  iunfold tpAdmin at Htpa
+  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -98,7 +100,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -128,7 +130,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hup
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-  have Hstep := (Hok st0 Hl0)
+  have Hstep := (stepOk_at Hok st0 Hl0)
   (try wp_auto)
   wp_join (Q := fun v => iprop(⌜v = #(decide (ur.noPassword = false))⌝ ∗ user_ptr ↦ u ∗
       structFieldRef authpb.User go!"Options" u ↦ uo))
@@ -168,7 +170,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
       isplitl [HA]
 
-      · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -233,8 +235,8 @@ theorem auth.authStore.UserChangePassword.wp_tie
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
-        intro hM; subst hM; exact Hl0
-      have Hl1 := histLast_after M hs st0 rev (fun h => by subst h; exact Hl0) Hrev
+        intro hM; exact absurd hM (by simp [HMon])
+      have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       (try wp_auto)
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -294,7 +296,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
       isplitl [HA]
 
-      · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -355,8 +357,8 @@ theorem auth.authStore.UserChangePassword.wp_tie
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
-      intro hM; subst hM; exact Hl0
-    have Hl1 := histLast_after M hs st0 rev (fun h => by subst h; exact Hl0) Hrev
+      intro hM; exact absurd hM (by simp [HMon])
+    have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
     imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
     (try wp_auto)
     wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -416,7 +418,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -446,13 +448,15 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     auth.authStore.UserChangePassword.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name pw hpw b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Htpa, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .userNotFound $$ Hpkg with ⟨%eUNF, #HeUNF⟩
   icases authErrVar_of_init .noPasswordUser $$ Hpkg with ⟨%eNPU, #HeNPU⟩
   simp only [AuthErr.var]
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, ⟨%lg, #Hlg, #Hlgnn⟩, -, ⟨%tp0, -, -⟩, -, -⟩
-  iunfold tpAdmin at Htpa
+  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
@@ -501,7 +505,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
@@ -531,7 +535,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
   simp only [TypedPointsto.typedPointstoDef]
   iNamed Hup
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-  have Hstep := (Hok st0 Hl0)
+  have Hstep := (stepOk_at Hok st0 Hl0)
   (try wp_auto)
   wp_join (Q := fun v => iprop(⌜v = #(decide (ur.noPassword = false))⌝ ∗ user_ptr ↦ u ∗
       structFieldRef authpb.User go!"Options" u ↦ uo))
@@ -571,7 +575,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
       isplitl [HA]
 
-      · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -636,8 +640,8 @@ theorem auth.authStore.UserChangePassword.wp_tieB
         $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
-        intro hM; subst hM; exact Hl0
-      have Hl1 := histLast_after M hs st0 rev (fun h => by subst h; exact Hl0) Hrev
+        intro hM; exact absurd hM (by simp [HMon])
+      have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       (try wp_auto)
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -697,7 +701,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
       isplitl [HA]
 
-      · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+      · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
       isplitl [HPost]
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
@@ -758,8 +762,8 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
     · ipureintro
       refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => Hpk st0 Hl0 h1 h2, ?_⟩
-      intro hM; subst hM; exact Hl0
-    have Hl1 := histLast_after M hs st0 rev (fun h => by subst h; exact Hl0) Hrev
+      intro hM; exact absurd hM (by simp [HMon])
+    have Hl1 := histLast_after M hs st0 rev (fun h => absurd h (by simp [HMon])) Hrev
     imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
     (try wp_auto)
     wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))
@@ -819,7 +823,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
 
     isplitl [HA]
 
-    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     isplitl [HPost]
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]

@@ -79,19 +79,19 @@ instance enabledP_fractional (st : Loc) (M : AuthMode) :
     Fractional (enabledP (GF := GF) st M) := by
   unfold enabledP
   exact fractional_exists_agree
-    (fun (b : Bool) q => iprop(aF go!"enabled" st ↦{DFrac.own q.half} b ∗ enabledVerdict M b ∗
+    (fun (b : Bool) q => iprop(aF go!"enabled" st ↦{DFrac.own (guardQ M q)} b ∗ enabledVerdict M b ∗
       enG M q.half b))
     (fun b => ⟨fun q1 q2 => by
-      rw [Qp.half_add]
+      rw [Qp.half_add, guardQ_add]
       constructor
       · iintro ⟨H, #Hv, Hg⟩
-        icases (typedPointsto_frac_add _ _ q1.half q2.half).1 $$ H with ⟨H1, H2⟩
+        icases (typedPointsto_frac_add _ _ (guardQ M q1) (guardQ M q2)).1 $$ H with ⟨H1, H2⟩
         icases (enG_split M q1.half q2.half b).1 $$ Hg with ⟨Hg1, Hg2⟩
         iframe H1 H2 Hv Hg1 Hg2
       · iintro ⟨⟨H1, #Hv, Hg1⟩, ⟨H2, -, Hg2⟩⟩
         iframe Hv
         isplitl [H1 H2]
-        · iapply (typedPointsto_frac_add _ _ q1.half q2.half).2 $$ [$H1 $H2]
+        · iapply (typedPointsto_frac_add _ _ (guardQ M q1) (guardQ M q2)).2 $$ [$H1 $H2]
         · iapply (enG_split M q1.half q2.half b).2 $$ [$Hg1 $Hg2]⟩)
     (fun x y q1 q2 => by
       iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
@@ -104,7 +104,7 @@ instance beP_fractional (st : Loc) (R : IProp GF) (M : AuthMode) :
   unfold beP
   exact fractional_exists_agree
     (fun (be : AuthBackend) q => iprop(∃ γc : AuthBkNames,
-      aF go!"be" st ↦{DFrac.own q.half} be ∗ authBackendOk be R M γc ∗ beCurM M q γc))
+      aF go!"be" st ↦{DFrac.own q.half} be ∗ beOkM be R M γc ∗ beCurM M q γc))
     (fun b => ⟨fun q1 q2 => by
       rw [Qp.half_add]
       constructor
@@ -131,22 +131,22 @@ instance cacheP_fractional (st : Loc) (M : AuthMode) :
   unfold cacheP
   exact fractional_exists_agree
     (fun (mp : GoMap) q => iprop(∃ Mp : GMap GoString Loc,
-      aF go!"rangePermCache" st ↦{DFrac.own q.half} mp ∗ mp ↦${DFrac.discard} Mp ∗ cacheOk M Mp ∗
+      aF go!"rangePermCache" st ↦{DFrac.own (guardQ M q)} mp ∗ mp ↦${DFrac.discard} Mp ∗ cacheOk M Mp ∗
         caGM M q.half mp Mp))
     (fun mp => fractional_exists_agree
-      (fun (Mp : GMap GoString Loc) q => iprop(aF go!"rangePermCache" st ↦{DFrac.own q.half} mp ∗
+      (fun (Mp : GMap GoString Loc) q => iprop(aF go!"rangePermCache" st ↦{DFrac.own (guardQ M q)} mp ∗
         mp ↦${DFrac.discard} Mp ∗ cacheOk M Mp ∗ caGM M q.half mp Mp))
       (fun Mp => ⟨fun q1 q2 => by
-        rw [Qp.half_add]
+        rw [Qp.half_add, guardQ_add]
         constructor
         · iintro ⟨H, #Hm, #Hv, Hg⟩
-          icases (typedPointsto_frac_add _ _ q1.half q2.half).1 $$ H with ⟨H1, H2⟩
+          icases (typedPointsto_frac_add _ _ (guardQ M q1) (guardQ M q2)).1 $$ H with ⟨H1, H2⟩
           icases (caGM_split M q1.half q2.half mp Mp).1 $$ Hg with ⟨Hg1, Hg2⟩
           iframe H1 H2 Hm Hv Hg1 Hg2
         · iintro ⟨⟨H1, #Hm, #Hv, Hg1⟩, ⟨H2, -, -, Hg2⟩⟩
           iframe Hm Hv
           isplitl [H1 H2]
-          · iapply (typedPointsto_frac_add _ _ q1.half q2.half).2 $$ [$H1 $H2]
+          · iapply (typedPointsto_frac_add _ _ (guardQ M q1) (guardQ M q2)).2 $$ [$H1 $H2]
           · iapply (caGM_split M q1.half q2.half mp Mp).2 $$ [$Hg1 $Hg2]⟩)
       (fun x y q1 q2 => by
         iintro ⟨⟨-, H1, -⟩, ⟨-, H2, -⟩⟩
@@ -218,8 +218,10 @@ theorem authWRAt_authWR (st : Loc) (M : AuthMode) (P : IProp GF) (f : GoFunc) (T
 /-- The provider's contract with its admin resource gives the invariant's. -/
 theorem tokenProviderOk_of_A (tp : GoInterface) (M : AuthMode) (A : IProp GF) :
     tokenProviderOkA (GF := GF) tp M A ⊢ tokenProviderOk tp M := by
-  unfold tokenProviderOkA tokenProviderOk
+  unfold tokenProviderOkA
   iintro ⟨%ti, %Hti, #H1, #H2, #H3, #H4, #H5, #H6⟩
+  iapply tokenProviderOk_of_F
+  iunfold tokenProviderOkF
   iexists A, ti
   iframe #
   ipureintro; exact Hti
@@ -409,7 +411,8 @@ theorem newAuthStore_on
   · iunfold authCurInv; iexact Hci
   imod (sync.init_RWMutex (beP «$r0_ptr» R (.on γa)) (aF go!"beMu" «$r0_ptr») (E := ⊤))
     $$ [Hbe1 Hbk] beMu with HbeS
-  · inext; iunfold beP; iexists _, γc; iframe Hbe1 Hrdok; simp only [beCurM]; iframe Hbk Hci'
+  · ihave #Hrdok' := beOkM_of_ok _ _ _ _ $$ Hrdok
+    inext; iunfold beP; iexists _, γc; iframe Hbe1 Hrdok'; simp only [beCurM]; iframe Hbk Hci'
   -- (E3h) the field's ghost variable at the flag read: half the guard's, a quarter the admin
   -- side's, a quarter the store's freshness
   imod (ghostVar_update b γa.fen b0) $$ Hfe with Hfe
@@ -417,7 +420,7 @@ theorem newAuthStore_on
   icases (ghostVar_split_half γa.fen (1 : Qp).half b).1 $$ Hfe2 with ⟨HfeA, HfeI⟩
   imod (sync.init_RWMutex (enabledP «$r0_ptr» (.on γa)) (aF go!"enabledMu" «$r0_ptr») (E := ⊤))
     $$ [Hen1 HfeG] enabledMu with HenS
-  · inext; iunfold enabledP; iexists _; iframe Hen1
+  · inext; iunfold enabledP; iexists _; simp only [guardQ]; iframe Hen1
     isplitl []
     · iunfold enabledVerdict; iexists _, st0; iframe Hst0; ipureintro; exact Hb
     · iunfold enG; iexact HfeG
@@ -435,7 +438,7 @@ theorem newAuthStore_on
   icases (ghostVar_split_half γa.fca (1 : Qp).half (mp, ie)).1 $$ Hfc2 with ⟨HfcA, HfcI⟩
   imod (sync.init_RWMutex (cacheP «$r0_ptr» (.on γa)) (aF go!"rangePermCacheMu" «$r0_ptr»)
     (E := ⊤)) $$ [Hca1 HfcG] rangePermCacheMu with HcaS
-  · inext; iunfold cacheP; iexists mp, ∅; iframe Hca1 HM
+  · inext; iunfold cacheP; iexists mp, ∅; simp only [guardQ]; iframe Hca1 HM
     isplitl []
     · iunfold cacheOk; iexists ie, se; iframe Hse
       isplitr
@@ -445,7 +448,7 @@ theorem newAuthStore_on
   ihave Hca : (cacheHalf (GF := GF) «$r0_ptr» (.on γa)) $$ [Hca2 HfcA]
   · iunfold cacheHalf; iexists se
     isplitl [Hca2 HfcA]
-    · iunfold cacheAt; iexists mp, ∅; iframe Hca2 HM Hof
+    · rw [cacheAt_ne_off _ _ _ rfl]; iexists mp, ∅; iframe Hca2 HM Hof
       iunfold caA; iexists ie, se; iframe HfcA Hse; ipureintro; rfl
     · iunfold authSnap; iexists ie; iexact Hse
   ihave ⟨HbeS, #Gbe⟩ := sync.ownRWMutex_slots_guard _ _ $$ HbeS
@@ -512,7 +515,7 @@ theorem newAuthStore_on
   iunfold authOwnOpt at Hown
   ihave Hown := (authOwnF_split (.on γa) hs).2 $$ [Hown Hsh]
   · iframe Hown Hsh
-  have hxr : uint.nat xr = st0.revision := Hxr hs st0 rfl Hl0 rfl (by simp)
+  have hxr : uint.nat xr = st0.revision := Hxr hs st0 rfl Hl0 (by simp)
   (try wp_auto)
   wp_join iprop(∃ (sta : AuthState) (hs' : List AuthState), tx_ptr ↦ GoInterface.ok ti ∗
       as_ptr ↦ «$r0_ptr» ∗ Lk sta Post ∗ authOwnF (.on γa) hs' ∗
@@ -593,10 +596,10 @@ theorem newAuthStore_on
     · iframe Hbe2 Hwok
     · iunfold enabledHalf; iexists b
       isplitl [Hen2 HfeA]
-      · iunfold flagAt; iframe Hen2; iunfold enG; iexact HfeA
+      · rw [flagAt_ne_off _ _ _ rfl]; iframe Hen2; iunfold enG; iexact HfeA
       iunfold enabledVerdict; iexists _, st0; iframe Hst0; ipureintro; exact Hb
   isplitl [HA]
-  · iunfold tpAdmin; iexists (GoInterface.ok tpi), A; iframe tokenProvider HtpA HA
+  · rw [tpAdmin_ne_off _ _ rfl]; iexists (GoInterface.ok tpi), A; iframe tokenProvider HtpA HA
   isplitr
   · ipureintro; exact Hsta.2.2
   isplitr

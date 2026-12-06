@@ -161,7 +161,7 @@ end boot
 then each machine's boot from its share: members by `member_boot_dist` (lease mode `.none`), orchestrators by
 `orchBootK`, client machines by `nodeBootK`. -/
 theorem k8sBootNC_holds : K8sBootNC := by
-  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb
   have hV := etcd_putget_dist.wenv_nonempty (GF := etcd_dist.etcdDistGF) mvcc.api.mvccApi_names_nonempty_law_holds
@@ -221,7 +221,7 @@ theorem k8sBootNC_holds : K8sBootNC := by
         ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
       show Net.DistBootWpSLT _ _ _ _ _ (if i < m then MS i else _)
       rw [ite_eq_left hi]
-      exact etcd_dist.server.member_boot_dist d.cluster Hd.1 boot Hbf Henv Hfips lease.Mode.none (nomatch ·)
+      exact etcd_dist.server.member_boot_dist d.cluster Hd.1 boot Hbf Henv Hfips Hmux lease.Mode.none (nomatch ·)
         (fun h => by rw [hauth] at h; cases h) i d.cluster.members[i] (List.getElem?_eq_getElem hi') σs[i] Hst
         (HEnv σs[i] (List.getElem_mem hiσ)) hbl
     · rcases Nat.lt_or_ge i (m + orchCount) with hi2 | hi2

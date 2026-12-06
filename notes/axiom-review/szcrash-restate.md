@@ -55,11 +55,11 @@ hand there; the diff covers only what lies outside `Impl.lean`:
 - **Covered** (41, both trees, by `--file` for the two `crash_robust`): unchanged but for one
   docstring, `XsAl` (`bbolt/Crash/Dur.lean`, "mirrors `OsFile.szCrash`" → "`OsFile.crashSizes`"), in
   `putget_safe`, `etcd_kv_safe_nocrash`, `k8s_robust_single_process`. `crash_robust` (walfs,
-  crashlog): TCBs identical. `BoltCrashWhole` (`CrashPremise.lean`, changed, (2)) is in none of the 41
+  crashlog): TCBs identical. `BoltCrashWhole` (`CrashPremise.lean` (renamed 2026-12-05: `CrashAssumption.lean`), changed, (2)) is in none of the 41
   TCBs.
 - **Not covered** (theorem-tcb finds no theorem: statements without a proof yet): `etcd_robust`,
   `etcd_robust_nocrash` (`etcd/dist`), `putgetK_safe` (`etcd/dist/putgetk`), `hraft_robust`
-  (Dsverify `hraftnet`). The first three import `CrashPremise.lean` and `bbolt/Crash/Dur.lean`; what
+  (Dsverify `hraftnet`). The first three import `CrashPremise.lean` (renamed 2026-12-05: `CrashAssumption.lean`) and `bbolt/Crash/Dur.lean`; what
   they can see changed is (1)'s trusted text, `BoltCrashWhole`'s premise and `XsAl`'s docstring
   ((2)'s list), nothing else (`git diff feaf2f0790` touches no other definition outside the
   extension that a statement names). `hraft_robust` reaches `Impl.lean` only (net programs, no file).
@@ -97,7 +97,7 @@ and proves, on every pair reached from a boot:
   `notes/axiom-review/fs-szcrash-evidence.md`).
 
 Statement-vocabulary changes outside the extension (to report in the vocab diff):
-- `Spec/go_etcd_io/bbolt/CrashPremise.lean`, `BoltCrashWhole`'s premise
+- `Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`), `BoltCrashWhole`'s premise
   `f.sizeLo = f.size → f.sizeHi = f.size →` becomes `(∀ s, f.crashSizes s → s = f.size) →`:
   equivalent on reachable states (both say no size other than the current one since the sync).
 - `Tests.durFile` (the witness of `boltCrashWhole_exists`, `p1_crash_exists`) takes the file's size

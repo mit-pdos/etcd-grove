@@ -115,7 +115,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
-    (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hboot : ∀ (c : ClusterNames) (i : Nat) (L : GooseLocalGS etcdDistGF),
@@ -190,7 +190,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok KeepB KeepBc
+    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok KeepB KeepBc
       (hboot c i) (hcrash c i) (hNS i) hServe wp_MarshalBoot wp_bootstrap_dist hCrashC Hγb
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs

@@ -81,7 +81,7 @@ invariant".
 
 ## 3. Per-client migration (the clean end state)
 
-No trusted change: `Impl.lean`, `Tree.lean`, `Paths.lean`, `Premises.lean` and Perennial's adequacy
+No trusted change: `Impl.lean`, `Tree.lean`, `Paths.lean`, `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`) and Perennial's adequacy
 stay as they are. No top-level statement changes, and these stay as they are:
 - `TopLevelRobustness` specs;
 - the osfs/netfs/bbolt `Results` statements (all execution-level);

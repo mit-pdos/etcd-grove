@@ -63,19 +63,25 @@ commit point; `nc = false` is the plain update.
 synced mark"): the update's commit is a family over the version it makes (`ncAUd`, `COMM Q' (ν + 1)`), and on
 success the post holds the synced mark of that version (`boltSynced`: the commit's second `fdatasync`, the meta
 page's, is done), with which `boltCrashRec_synced` drops the crash record's fallback: an acknowledged commit
-survives a crash. A caller with a constant update takes `Q := fun _ => Q₀` and drops the mark. -/
+survives a crash. A caller with a constant update takes `Q := fun _ => Q₀` and drops the mark.
+**The pre-version's mark** (B8′, ledger 2026-12-06): the update's commit also hands over `boltSynced γ ν`, the
+mark of the version the commit starts from (the writer holds `rwlock` from `Begin(true)` on, and at the commit
+point `metalock`'s resource holds the committed version's mark: the fork's F1, `upamanyus/bbolt@9084601`). With it
+a client applies `boltCrashHole_synced` before `boltCrashRec_putStep`, so its record's
+fallback is the data before the commit even when an empty commit lands before the client uses the post's mark. A
+caller that needs neither drops it (`commitAU_of_unversioned`). -/
 abbrev Tx.Commit.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView)
     (Q : Nat → IProp GF),
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q }}
+        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ boltSynced γ ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
          ((∃ ν, Q ν) ∨ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-                <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q))) }}
+                <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q))) }}
 
 end spec
 

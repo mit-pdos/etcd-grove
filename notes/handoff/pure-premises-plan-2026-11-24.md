@@ -216,7 +216,7 @@ which that branch also edits). Build on that branch once it is pushed. Do not ra
 Rows (ii) and (iii) need none.
 
 ## 4. The witness gate (phase 2, branch `premise-witness/2026-11-24`)
-- **Lean:** `Robustness/PremiseSat.lean`, a term elaborator `premise_sat% X.spec`. It unfolds the
+- **Lean:** `Robustness/PremiseSat.lean` (renamed 2026-12-05: `Robustness/AssumptionSat.lean`), a term elaborator `premise_sat% X.spec`. It unfolds the
   definition and walks its `∀` telescope, building a goal:
   - instance binders (`[sem : go.Semantics]`, …) and the definition's own parameters stay `∀`;
   - data binders (`σ`, `g`, `k`, `ids`, …) become `∃`;
