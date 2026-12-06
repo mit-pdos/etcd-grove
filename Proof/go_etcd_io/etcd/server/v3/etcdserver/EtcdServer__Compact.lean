@@ -141,16 +141,18 @@ theorem compactResultIs_ofM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq 
     apply.resTrace (GF := GF) res ∗ resPostM on E ρ rq' F res L ⊢ compactResultIs res := by
   iintro ⟨Htr, Hp⟩
   iunfold resPostM at Hp
-  icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, Hr8, %Hr9, Hr6⟩
+  icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hch, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, Hr8, %Hr9, Hr6, Hr7⟩
   iapply compactResultIs_of E ρ.rd rq rq' hm F res y.log hc hw
   iframe Htr
   iunfold resultIsW
   isplitr
   · ipureintro; exact Hnn
   iexists y, y', out
-  iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hr6
+  iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hr6 Hr7
   isplitr
   · ipureintro; exact ⟨Hst.1, Hst.2.1, rfl, Hst.2.2.1⟩
+  isplitr
+  · ipureintro; exact Hch
   ipureintro; exact Hr9
 
 set_option hygiene false in
