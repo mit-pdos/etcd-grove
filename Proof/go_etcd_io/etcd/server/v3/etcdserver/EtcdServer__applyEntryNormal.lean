@@ -2323,6 +2323,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
           iapply kv_certPre_cmpOn E γr.raft γr.kv HNx x.chain rq x.log hcp
+          iapply apply.nxPair_of E HNx (srvEnvOk_nxT HEo)
           have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by rw [hkeepM]
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)

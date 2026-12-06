@@ -166,13 +166,15 @@ counterpart): every outcome leaves the log (`chainStep_cmp_log`), which has the 
 theorem kv_certPre_cmpOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
     (hc : compactPropOk rq) :
-    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
-  iintro #Hc
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT log ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
   unfold apply.certPre
   imodintro
   iintro %oc %hs
   rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 log c oc hs, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 /-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
 counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
