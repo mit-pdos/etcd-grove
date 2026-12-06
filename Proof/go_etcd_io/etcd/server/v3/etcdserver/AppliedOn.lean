@@ -26,6 +26,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnKVL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnAdminL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.FieldsOn
 
 @[expose] public section
 
@@ -230,27 +231,6 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
     Persistent (srvAtomicsM (GF := GF) s E γr) := by
   unfold srvAtomicsM; infer_instance
 
-/-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
-(`waitInvM`, E3b: its results carry the auth layer's verdict). -/
-def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
-  iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
-      srvWAddr s ↦□ v.w ∗ waitInvM v.w ρ E ∗
-      ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
-      hookSpec γ ci cl TM v.hook ∗
-      srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
-      srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
-      srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
-      srvQuotaAddr s ↦□ v.quota ∗
-      srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
-      cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
-      cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
-
-instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
-    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    Persistent (srvFieldsAtM s γ ci cl TM E ρ v) := by
-  unfold srvFieldsAtM; infer_instance
 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/

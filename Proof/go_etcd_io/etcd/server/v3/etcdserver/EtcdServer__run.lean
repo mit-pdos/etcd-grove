@@ -1567,7 +1567,7 @@ theorem EtcdServer.run.wp_proofG
     iexact H
   -- `leases := <-expiredLeaseC` (the lease-expiry plan's X1, 2026-11-04; until then dead in every
   -- mode): a slice of expired leases under the server's grant guard (`lessorOk`), so the cluster
-  -- grants leases and auth is off; by the lease mode (`lease.runCfg`): `none` grants none (dead),
+  -- grants leases and the deployment never enables auth (`ρ.kv.au = false`); by the lease mode (`lease.runCfg`): `none` grants none (dead),
   -- `mono` lets none expire (dead: `leasesNoExpiry`), `revocable` revokes them
   -- (`revokeExpiredLeases`, through the open premise `srvRevokeOpen`)
   iapply BigAndL.bigAndL_cons.2
@@ -1581,18 +1581,40 @@ theorem EtcdServer.run.wp_proofG
     iapply bag_recv_au γel elc _ _ $$ [$Hlc1 $Hlc2] Helc
     inext
     iintro %ls ⟨%Hnx, #Hls⟩
-    -- (auth-lease S3c) auth off from the payload's `¬ leasesNoExpiry` and the slice's guard
-    ihave %Hg := srvGrantGuard_expired_off E.lg E.authMode.isOn ls $$ []
+    -- (auth-lease S3c; no-mode N3 m5a: keyed on the deployment's auth setting `ρ.kv.au`, the fields' grant
+    -- guard `lessorOk E.lg ρ.kv.au`) the deployment never enables auth, from the payload's `¬ leasesNoExpiry`
+    -- and the slice's guard
+    ihave %Hg := srvGrantGuard_expired_off E.lg ρ.kv.au ls $$ []
     · iframe Hls; ipureintro; exact Hnx
-    -- (no-mode N3 m5a) dead: the slice's guard is the fields' `lessorOk E.lg E.authMode.isOn`, whose
-    -- delivery says auth off (`Hg.2`), and the server runs with auth on (`isServerM_isOn`).
-    -- m5a STOP-DESIGN: once the fields' guard is keyed on the deployment's `ρ.kv.au` (as `lease.bootCfg`'s
-    -- is, m5a-texts §B′), this arm is live at `au = false` and revokes through `revokeExpiredLeases`
-    -- (whose spec then takes `srvFieldsAtM`).
-    ihave #HsrvM := (isServerM_C C s γ ci TM E ρ γr).2 $$ Hsrv
-    ihave %Hon := isServerM_isOn s γ ci TM E ρ γr $$ HsrvM
-    iexfalso; ipureintro
-    rw [Hg.2] at Hon; exact Bool.false_ne_true Hon
+    ihave %Hlgt := isServerC_lm C s γ ci TM E ρ γr $$ Hsrv
+    obtain ⟨mo, Hmo⟩ := Hslg
+    cases mo with
+    | none =>
+      have h1 : γr.kv.lg = false := by rw [KVNames.lg_eq, lease.runCfg_lm Hmo]; rfl
+      have h2 : γr.kv.lg = E.lg := by simp only [KVNames.lg, apply.AEnv.lg, Hlgt.2]
+      iexfalso; ipureintro
+      rw [h1, Hg.1] at h2
+      exact Bool.false_ne_true h2
+    | mono =>
+      iexfalso; ipureintro
+      exact Hnx (lease.runCfg_noExpiry Hmo)
+    | revocable =>
+      -- (revoke-open, 2026-11-06) the revocation with `#Hrvk` and the loop's thread token
+      obtain ⟨hlev, hrevo⟩ := lease.runCfg_revoke Hmo
+      have hrev := srvRevokeOpen_spec hrevo
+      have hlm : ρ.rd.kv.lm = .revocable := by rw [Hlgt.1]; exact lease.runCfg_lm Hmo
+      ihave #Hpe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
+      · iPkgInit
+      (try wp_auto)
+      wp_apply hrev s γ ci γr.raft.raft.cl TM E ρ fv γr γg γcx v _ ls $$ [Htok] as Htok
+      · iframe #; iframe Htok
+        ipureintro; exact ⟨hlm, hlev, Hg.2⟩
+      (try wp_auto)
+      wp_for_post
+      iframe
+      iexists A, Ps, pl, Q, R
+      iframe
+      iframe #
   -- `err := <-s.errorc`: nothing is sent on it (D19m: `apply` never asks `stopWithDelay` to
   -- stop the server, the transport has no peer that reports this member removed)
   iapply BigAndL.bigAndL_cons.2

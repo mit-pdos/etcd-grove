@@ -272,11 +272,11 @@ theorem revGetterOk_server (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (kv : GoInterface) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      srvKVAddr s ↦□ kv ∗ isServerReadM E.authOn s E γr ⊢
+      srvKVAddr s ↦□ kv ∗ isServerReadM γr.kv.au s E γr ⊢
       v3compactor.revGetterOk (srvRevLb E) kv (srvCompactR s E) := by
   haveI := Hp.1
   iintro ⟨#Pmv, #HkvA0, #Hsrd⟩
-  ihave #Hkvi := isServerReadM_kvInvs E.authOn s E γr $$ Hsrd
+  ihave #Hkvi := isServerReadM_kvInvs γr.kv.au s E γr $$ Hsrd
   ihave ⟨#HkS, %Hwit⟩ := srvKVInvsM_kvStoreInv s E γr $$ Hkvi
   haveI := Hwit.1
   haveI := Hwit.2.1

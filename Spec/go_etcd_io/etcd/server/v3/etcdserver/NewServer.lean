@@ -139,7 +139,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- **`NewServer(cfg)`** (see the file header), in the auth mode `on`:
+/-- **`NewServer(cfg)`** (see the file header), the server at auth on (no-mode N3 m5a, 2026-12-06: until then in
+the auth mode `on`, a parameter; every server now runs the auth applier, and the lease premise is keyed on
+the deployment's auth setting `ρ.rd.kv.au`):
 the one written-out triple (step 6 of `notes/spec-first-plan.md`'s hubs, 2026-11-03: until then
 `NewServer.spec` and `NewServer.specM` were full copies of it at fixed modes, each about 200 lines,
 and every change to the construction was made three times; they are its instances below). The
@@ -149,7 +151,7 @@ auth-lease S3c, 2026-11-15, in a granting cluster no lease expiring; until then 
 `srvErM`, `srvBuiltG`, `ServerOn.lean`; at `on = false` today's: `kvInvM_false`, ...). With auth
 on, the proof (`NewServer.wp_proofG`) takes the auth store's construction as the contract
 `authSrvTP true` (`AuthSrv.lean`). -/
-abbrev NewServer.specG (on : Bool) : Prop :=
+abbrev NewServer.specG : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -172,7 +174,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
   -- `SnapshotCatchUpEntries` at least `2^48`, the receipts' bound below (the log compacted at index
   -- `1` only)
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
-  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
   ρ.rd.kv.log0 = [[], []] →
   -- the configuration (`mvcc.New`'s premise on the batch limit: unit N1, 2026-10-17;
   -- `nonissues/etcd-compaction-negative-batch-limit.md`)
@@ -233,8 +235,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
   raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
   -- (the auth plan's E2i) with auth on, the simple token provider with a positive TTL that fits
   -- `time.Duration(cfg.TokenTTL) * time.Second`
-  (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧
-    uint.Z cfg.TokenTTL' < 2 ^ 32) →
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
   -- (2026-11-04, the lease-expiry plan's Part C; the slot convention) the lease subsystem's boot
   -- premise at the mode `m` (`lease.bootCfg`, `LeaseApi.lean`): the KV names' grant flag the mode's,
   -- in a granting cluster no lease expiring, in either auth mode (auth-lease S3c, 2026-11-15: until
@@ -243,7 +244,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
   -- D2); until 2026-11-12 also the lessor's checkpointer's effects (the opaque `ckptEffectsOk`,
   -- `NewLessor`'s premise; D14e, unit N4), deleted: no checkpointer is installed (`Hlcp`), so it
   -- covered no call
-  lease.bootCfg (GF := GF) ρ.rd.kv.lm m on →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   -- (2026-11-03, the whole-`bootOk` review, A and C) what `bootstrap`'s contract asks: the
   -- configurations it covers (`bootCfgOk`, `bootCfgFresh`: a mappable quota, a batch
   -- limit the backend's model admits, no bootstrap defragmentation, raft's timing, a new cluster, no
@@ -345,16 +346,16 @@ abbrev NewServer.specG (on : Bool) : Prop :=
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
           -- (the auth plan's E3zb, 2026-10-28) with auth on, the mode `.on γa` (`Start.spec`'s at `.on γa`)
-          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → ∃ γa, E.authMode = .on γa)⌝ ∗
+          ⌜envAgree E E₀ ∧ ∃ γa, E.authMode = .on γa⌝ ∗
           -- (per-type stage B2, 2026-11-11, r5 §4.2) the raw serving stocks: the revocation's built
           -- part, the gRPC run pool's store tokens with `bemu` slots
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- (D22 J1b, 2026-11-01, the user's decision) the KV's closer and the backend file's
           -- directory entry are in the built part (`srvSnapBoot`'s `srvSnapRes`)
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf on) N ∗
+            (W64 0) (bootKVOf true) N ∗
           -- (D17d, 2026-10-18) `run`'s snapshot contract, from the storage's snapshot token
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           -- (D19g (b), 2026-10-18) what serving needs: `v3rpc.Server`'s configuration fields and
@@ -391,7 +392,7 @@ abbrev NewServer.specG (on : Bool) : Prop :=
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction
@@ -402,7 +403,7 @@ the in-process spec): `NewServer.specG` (its comments there) with the binder `γ
 `γl`'s lessor map authority at `∅` and the start's slot `lease.lessorSlot γl`, what `lease.NewLessor.specAt`
 takes), first in the precondition, and in the post `mvcc.api.mvccLeases E.γ = γl`. `NewServer.wp_proofGAt`
 proves it; `NewServer.wp_proofG` derives `specG` from it by allocating the slot (`lease.lessorSlot_alloc`). -/
-abbrev NewServer.specGAt (on : Bool) : Prop :=
+abbrev NewServer.specGAt : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -414,7 +415,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   γ.rule = srvRule (W64 0) γ.boot →
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
-  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
   ρ.rd.kv.log0 = [[], []] →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
@@ -431,9 +432,8 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
   raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
-  (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧
-    uint.Z cfg.TokenTTL' < 2 ^ 32) →
-  lease.bootCfg (GF := GF) ρ.rd.kv.lm m on →
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
   letI : MemStorReg GF := ⟨γ.reg⟩
   {{ -- (F7 step 2) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
@@ -473,13 +473,13 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
-          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → ∃ γa, E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ (∃ γa, E.authMode = .on γa) ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf on) N ∗
+            (W64 0) (bootKVOf true) N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
@@ -490,7 +490,7 @@ abbrev NewServer.specGAt (on : Bool) : Prop :=
           lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **`NewServer(cfg)` with the lessor and the auth names at the caller's** (#50 F7 S2, P-A1, 2026-11-26; as F2's P-L1
@@ -503,7 +503,7 @@ boot ones and the readiness cell), first in the precondition, and in the post th
 boots) With a frame `R` that `bootstrap`'s contract borrows for the call (`bootstrapContractF R`, in place of
 `bootstrapContract`): the caller gives `R` and gets it back in the post, on every path; `specGAt` is the case
 `R = emp`. -/
-abbrev NewServer.specGAtA (on : Bool) : Prop :=
+abbrev NewServer.specGAtA : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (γ : SrvRaft)
     (id : w64) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF) (N : Nat)
     (Φs : w64 → w64 → List w8 → GName → IProp GF)
@@ -519,7 +519,7 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
   ρ.rd.raft = ⟨γ, [], W64 0⟩ →
   γ.rule = srvRule (W64 0) γ.boot →
   (clusterNoSnap γ.cl → 2 ^ 48 ≤ uint.Z cfg.SnapshotCatchUpEntries') →
-  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain on false false →
+  ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false →
   ρ.rd.kv.log0 = [[], []] →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
@@ -536,13 +536,12 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
   peerURLsDir dir id U.peer →
   etcdURLsFit U.peer → etcdURLsFit U.client →
   raftNode.bootCfg cfg → rafthttp.bootCfg dir γ.vs →
-  (on = true → cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧
-    uint.Z cfg.TokenTTL' < 2 ^ 32) →
-  lease.bootCfg (GF := GF) ρ.rd.kv.lm m on →
+  cfg.AuthToken' = go!"simple" ∧ 0 < uint.Z cfg.TokenTTL' ∧ uint.Z cfg.TokenTTL' < 2 ^ 32 →
+  lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au →
   bootCfgOk cfg → bootCfgFresh cfg U → N + 7 + bootWB ≤ backend.wbInit →
   letI : MemStorReg GF := ⟨γ.reg⟩
-  {{ -- (#50 F7 S2, P-A1) with auth on, `γa`'s fresh authorities (`srvAuthNamesFresh`)
-      "Hγa" ∷ (if on then srvAuthNamesFresh γa else iprop(True)) ∗
+  {{ -- (#50 F7 S2, P-A1; no-mode N3 m5a: every server) `γa`'s fresh authorities (`srvAuthNamesFresh`)
+      "Hγa" ∷ srvAuthNamesFresh γa ∗
       -- (F7 step 2) half of `γl`'s ghost map authority at `∅` and the slot holding the other half
       "Hlslot" ∷ (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl) ∗
       "#Hpkg" ∷ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -580,13 +579,13 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
           (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF),
-          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf on) N ∗
+            (W64 0) (bootKVOf true) N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
@@ -597,25 +596,8 @@ abbrev NewServer.specGAtA (on : Bool) : Prop :=
           lease.srvInv srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
+          □ srvAuthStoreOn srv E.authMode E.RD ∗
           srvStop.keep srv cfg E γrn γk) }}
-
-/-- **`NewServer(cfg)` with auth off**: `NewServer.specG` at `on = false` (`NewServer.wp_proofOff`). (One-spec M2
-step 0, 2026-12-06: until then `NewServer.spec`, renamed so that the name is the one triple's below; the same text.
-The name stays only for the generated Link, until M4 moves its users.) -/
-abbrev NewServer.specOff : Prop := NewServer.specG (GF := GF) (hG := hG) false
-
-/-- **`NewServer` with auth off and the lessor at the caller's name** (F7 step 2): `NewServer.specGAt` at
-`on = false` (`NewServer.wp_proofAt`; `etcdstart.newServerMode.specAt`'s callee). -/
-abbrev NewServer.specAt : Prop := NewServer.specGAt (GF := GF) (hG := hG) false
-
-/-- **`NewServer` with auth off, the lessor and the auth names at the caller's, and `bootstrap`'s contract
-with a frame** (2026-11-27): `NewServer.specGAtA` at `on = false`
-(`NewServer.wp_proofAtA`; `etcdstart.newServerMode.specF`'s callee). -/
-abbrev NewServer.specAtA : Prop := NewServer.specGAtA (GF := GF) (hG := hG) false
-
-/-- **`NewServer(cfg)` in the auth mode `on`**: `NewServer.specG` (`NewServer.wp_proofM`; the auth plan's E2i). -/
-abbrev NewServer.specM (on : Bool) : Prop := NewServer.specG (GF := GF) (hG := hG) on
 
 /-- **`NewServer(cfg)`, one case of the one triple** (one-spec M2, 2026-12-06; drafted as `NewServer.specOne`,
 M0): for the custody `κ` and the data directory's state `ds` (§1.1), in the
@@ -646,7 +628,7 @@ abbrev NewServer.specCase (κ : SrvCustody GF) (ds : DirState) (on : Bool) : Pro
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (γrn : RNNames GF)
           (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64) (A' : List EntryModel) (D' : backend.Data),
-          ⌜envAgree E E₀ ∧ E.authOn = on ∧ (on = true → E.authMode = .on γa) ∧
+          ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧
             mvcc.api.mvccLeases E.γ = γl ∧ dsStart ds A' D'⌝ ∗
           MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗

@@ -268,9 +268,8 @@ theorem NewServer.wp_proofRG
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
-  -- (m5a) the lease premise at auth on: the same at a mode other than `revocable` (`Hlmr`)
-  have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m true :=
-    lease.bootCfg_of_run (lease.bootCfg_run Hlbc) (fun _ h => absurd ((lease.bootCfg_lm Hlbc).trans h) Hlmr)
+  -- (m5a) the lease premise at the deployment's auth setting (`Hau`), the lessor's grant guard's key
+  have HlbcOn : lease.bootCfg (GF := GF) ρ.rd.kv.lm m ρ.rd.kv.au := by rw [Hau]; exact Hlbc
   replace Hbnd : threadBound GF ≤ 2 ^ 28 := Hbnd
   -- (srvloops2, 2026-11-21) `tickMu`'s pool of reader slots (the installer's)
   have HtickB : threadBound GF ≤ 2 ^ 29 := by omega
@@ -956,7 +955,7 @@ theorem NewServer.wp_proofRG
     · right; exact List.Perm.eq_nil (by rw [← Hng hlg]; exact hperm)
     · left; rfl
   wp_apply (h24 cfg.Logger' _ _ d (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) (1 : Qp).half
-      (srvGrantGuard ρ.rd.kv.lg true) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
+      (srvGrantGuard ρ.rd.kv.lg ρ.rd.kv.au) (fun _ => True) (backend.rbData d.P D) (decide (m = .mono))
       recs (tableReq (appliedTableM ρ.rd A)) (appliedTableM ρ.rd A).ids γl trivial HlP hrecs hreq
       hperm.symm)
     $$ [Hopen Hwl Hrbo Hlslot]
@@ -1988,14 +1987,13 @@ theorem NewServer.wp_proofRG
   iunfold isRaftNode at Hrn'
   iNamedPrefix Hrn' "N"
   -- the lessor
-  -- (the lease-expiry plan's X4) at the environment's grant flag and auth mode (`M.isOn = on`)
+  -- (the lease-expiry plan's X4) at the environment's grant flag and the deployment's auth setting
+  -- (no-mode N3 m5a)
   -- (prove-ps2-promote) the bounds `Promote`'s sort needs, from the construction's
   have Hb30 : threadBound GF ≤ 2 ^ 30 - 1 := by omega
   have Hr62 : receiptBound GF ≤ 2 ^ 62 := Nat.le_trans Hrb (Nat.pow_le_pow_right (by decide) (by decide))
-  ihave #Hlok : lessorOk ρ.rd.kv.lg M.isOn (lease.lessorIface lp) $$ []
-  · icases HM with %HM'
-    rw [HM'.1]
-    iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hr62 lp γl ρ.rd.kv.lg true
+  ihave #Hlok : lessorOk ρ.rd.kv.lg ρ.rd.kv.au (lease.lessorIface lp) $$ []
+  · iapply lessorOk_of_lessorInv h57 h58 h59 Hb30 Hr62 lp γl ρ.rd.kv.lg ρ.rd.kv.au
     iframe Hlexp Hlcfg Hlinv Hlspkg
   -- (R8) the lessor's and the auth store's apply contracts at the store's backend and the frozen
   -- hook (`snap_isApplyLessor`, `snap_isAuthStore`, as the snapshot walk's)
