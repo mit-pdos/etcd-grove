@@ -774,6 +774,27 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     · exact cacheOk_metaEnd h k
     · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
     · exact cacheOk_metaEnd h k
+  next => -- Unlinkat
+    obtain ⟨fd0, b0, df0, k, start, p0, -, -, -, -, hr⟩ := hs
+    dsimp only at hr
+    rcases hr with ⟨-, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
+    · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
+    · exact cacheOk_metaEnd h k
+    · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
+    · exact cacheOk_metaEnd h k
+  next => -- Rmdirat
+    obtain ⟨fd0, b0, df0, k, start, p0, -, -, -, -, hr⟩ := hs
+    dsimp only at hr
+    rcases hr with ⟨-, -, -, -, ⟨rfl, -⟩ | ⟨e, -, -, rfl | rfl⟩⟩ | ⟨e, -, -, rfl⟩
+    · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
+    · exact cacheOk_metaEnd h k
+    · exact cacheOk_metaDo (cacheOk_metaEnd h k) _ _
+    · exact cacheOk_metaEnd h k
+  next => -- Openat
+    obtain ⟨fd0, b0, df0, -, -, -, hr⟩ := hs
+    rcases hr with ⟨-, -, -, -, -, rfl, -⟩ | ⟨e, -, rfl, -⟩
+    · exact cacheOk_setProc h _ rfl
+    · exact h
   next => -- Mkdir
     obtain ⟨p0, k, start, -, -, -, hr⟩ := hs
     dsimp only at hr
