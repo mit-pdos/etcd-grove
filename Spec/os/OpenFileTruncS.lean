@@ -63,7 +63,7 @@ abbrev os.OpenFile.specCreateTruncS : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH)
     (q r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
-  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1 →
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1 → perm &&& W32 0o600 = W32 0o600 →
   NameOk b → h.cur !! b = none → q + r = 1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b]) (DFrac.own q) h ∗
@@ -84,7 +84,7 @@ abbrev os.OpenFile.specCreateTruncSnc : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH)
     (q r qc : Qp) (Q : Option (Nat × Nat × Ino) → IProp GF),
   OpenFlagsOk (flag ||| W64 0x80000).toNat → (flag ||| W64 0x80000).toNat / O_CREAT % 2 = 1 →
-  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1 →
+  (flag ||| W64 0x80000).toNat / O_TRUNC % 2 = 1 → perm &&& W32 0o600 = W32 0o600 →
   NameOk b → h.cur !! b = none → q + r = 1 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osNames j (.only [b]) (DFrac.own q) h ∗

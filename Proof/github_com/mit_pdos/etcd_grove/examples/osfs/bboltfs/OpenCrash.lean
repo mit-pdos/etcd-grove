@@ -409,7 +409,7 @@ theorem Open.wp_proof_crash (wp_OpenFile : os.OpenFile.specCrashS (GF := GF) (hG
     rcases hs0 with rfl | ⟨i, vs, sz, rfl, -⟩
     · exact .inl rfl
     · exact .inr ⟨_, _, _, _, _, rfl⟩
-  wp_apply wp_OpenFile d b (W32 438) dbCrashN R q γc Good dbOk s0 hb hshape dbCrashN_disj
+  wp_apply wp_OpenFile d b (W32 438) dbCrashN R q γc Good dbOk s0 hb (by decide) hshape dbCrashN_disj
       dbCrashN_disjS (fun _ i => start_okS (i := i) openStart_new) $$ [Hperm Hown]
     as %f %err ⟨-, (⟨%fd, %i, %Hfd, Hf, Hfdo, Hown⟩ | ⟨%Herr, Hown⟩)⟩
   · iframe; iframe #

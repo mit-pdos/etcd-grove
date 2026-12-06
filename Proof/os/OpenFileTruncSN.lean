@@ -30,10 +30,11 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 theorem os.OpenFile.wp_proofCreateTruncSncN : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG) := by
-  intro d b flag perm R j N dq h q r qc Q hfl hcr htr hb hN hn hq
+  intro d b flag perm R j N dq h q r qc Q hfl hcr htr hpm hb hN hn hq
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   have hnd : ∀ J, h.cur !! b ≠ some (.dir J) := by intro J; rw [hn]; simp
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
