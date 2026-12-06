@@ -202,7 +202,64 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, (P1) and (G1) = (B1) session; branch `b4r-r4/2026-12-05`; (G2) = (P1) decided locally by the
+**START HERE (2026-12-06, `specRestartAtM` statement session; branch `b4r-r4/2026-12-05`; merged `lean` at `9dbbdf2376`;
+the statement is a proposal of the upamanyus worker, ledger 2026-12-06 "`bootstrapBackend.specRestartAtM`").**
+- **Done: the statement, not the proof.** `bootstrapBackend.specRestartAtM nt Fw Ph Tk`
+  (`Spec/…/etcdserver/bootstrapBackendRestartAt.lean`), with its vocabulary in the same file: `bootBackendRowsRX` (the
+  rows with the path row `Hp` a parameter; `bootBackendRowsR_X`, rfl), `bootBackendNewM` (tag; `bootBackendNew_M`, rfl),
+  `bootIcLaw cl P md` (the certificate law `kbIcM … md` at the server's batch lock for every `γA π γB gx Ir'`),
+  `bkRecParts cfg j Dj γo t c2 s2 bm Qc Qr P W Pk` (`rsbRecPreM`'s `∃ J, bPathQ … ∗ (recClosedM -∗ renStep …) ∗ (∀ is,
+  fileAtID … -∗ renamedDur … -∗ newFileM … (bm is))` row), and `bkRecParts_plain` (`bPath ⊢ bkRecParts … none 1 none
+  (fun _ => .plain) True (fun i => onFs (fileHoldsMDurS i Dj))`, proved: the plain instance's recovery law). Nothing
+  uses the spec yet; no theorem states it is true, so nothing rests on it (no axiom, no `sorry`).
+- **The shape** (see the docstring and the ledger): binders `Fx md0 Qc0 Qs Kp c2 s2 bmJ QcJ QrJ`; premises `fracRest c2
+  s2` and `Fx`'s `Exist` triple; pre `Fx`, `Fx -∗ ∀ P W Pk, newFileM … D Qc0 P W Pk md0`, `bootIcLaw … md0`, `□ ∀ j Dj
+  is, bootIcLaw … (bmJ j Dj is)`, the stop `□ (Qc0 -∗ |NC={⊤}=> Qs)`, `Kp`, the recovery law `□ ∀ γo P0 W0 Pk0 P W Pk,
+  ⌜m0.1 < base⌝ -∗ Kp -∗ openOutM … Qs md0 -∗ bkRecParts cfg base Ds γo md0.tagOf … (bmJ base Ds) (QcJ base) (QrJ base
+  Ds) P W Pk`, the take's update also returning `∀ γo …, Kp -∗ openOutM … Qs md0 -∗ bkRecParts cfg j Dj …` (the revival's
+  bundle at the taken data: the crash take can make its image fact there). Posts: kept `Kp ∗ bootBackendRowsRX …
+  (openOutM … Qc0 md0) ∗ bootBackendNewM … md0.tagOf`; recovered `∃ is, bootBackendRowsRX … (openOutM … (QcJ base)
+  (bmJ base Ds is)) ∗ bootBackendNewM … (bmJ base Ds is).tagOf`.
+- **Also done:** `bootBackendRowsRX_mono` (monotone in the path row). `specRestartAt_of_M` is drafted, not compiling
+  (`notes/etcd-crash-b4r-r4-ofm-draft.txt`: the pre side builds but one leftover `False` goal before the take; the post's
+  `icases` patterns): finish it first, as the check that the statement's plain instance is exactly `specRestartAt`.
+- **Note (N1 review, `notes/axiom-review/b4r-n1-cmtinvkc.md`):** no proof may assume two crash-mode `isBackend`s of one
+  backend agree on `KB`/`γt` (only `IC` is pinned): after a crash-mode `Close` a second one can be built from the
+  persistent `bStopped ∗ recClosed`.
+- **Also left: merge `lean` at `deab4ab773` (B7: canonical `Open.spec` over `hd : OpenHold`, `Open.specC` deleted)** and fold
+  (C1′)'s `osAUnc` shape (notCrashed in, back at commit and abort, mask parameter) into its crash-holding case (ledger the
+  fold, before/after against B7's text; adopt B7's if it already carries `notCrashed`); then full build, gates, push, and a
+  `nomention Open.spec` scan. Do not edit `cmtInvKc`/`isBackend`'s body (T1, d74d66dc13, under review).
+- **Next: the proof `bootstrapBackend.wp_proofRestartAtM`**, a copy of `wp_proofRestartAt` (`Proof/…/bootstrapBackend.lean`
+  lines 69-1180) with `hRS : recoverSnapshot.specAtM nt Fw Ph Tk` and without `hExH`:
+  1. line 136, `hExH … $$ Hfile` → the spec's `Exist` premise on `Fx`;
+  2. lines 183-196, `OpenBackend.spec_plain` → `hOB cfg … md0 Qc0` with `newFileM` from the `Fx` wand and `openPre`'s
+     update from `freshK`-like framing of `Hcreate` with `bootIcLaw … md0` instantiated at `γ0 π0 _ gx Ir0`; the
+     post's `Hpath` is now `openOutM … Qc0 md0` (and `newPostKM … md0.tagOf`: the `newPostK` unfolds at lines 197-198
+     become `newPostKM` at the tag);
+  3. before `hRS` (line 335): by cases on `m0.1 < base`; on the recovery branch run the stop inside `wp_ncfupd` (a
+     `openOutM_Qc_mono` lemma by cases on `md0`, to move `Qc0` to `Qs`); put `(⌜rec⌝ ∗ openOutM … Qs md0) ∨ (⌜¬rec⌝ ∗
+     openOutM … Qc0 md0)` and `Kp` into `Rh` in `Hpath`'s place;
+  4. the recovery wand (lines 363-405): `iunfold recSnapPreM rsbRecPreM`, the recovery law applied to `Kp` and the
+     stopped output gives the `∃ J` row; `openPre` at `bmJ base Ds is` for every `is` from the `□` law (the
+     `freshK_plain` call becomes the same framing with the law);
+  5. the revival (lines 412-475): after `Htw` (now also returning the bundle wand), in the `¬rec` case run the stop
+     (we are under the take's `|NC={⊤}=>`), then the bundle wand; `recoverSnapshot.specAtM`'s `bmR QcR QrR` are
+     `fun p D1 => bmJ p.1 D1`, `fun p => QcJ p.1`, `fun p D1 => QrJ p.1 D1`, `c2 s2` the spec's;
+  6. posts (lines 509-990): `Hpath` sites 545, 683 (kept: `openOutM … Qc0 md0`, plus `Kp`), 805, 944 (recovered:
+     `openOutM … (QcJ base) (bmJ base Ds is)`, `∃ is` from `specAtM`'s post), into `bootBackendRowsRX` and
+     `bootBackendNewM`;
+  then `bootstrapBackend.specRestartAt_of_M : specRestartAtM nt Fw Ph Tk → specRestartAt nt Fw Ph Tk` (instance:
+  `Fx := fileHolds`, all modes `.plain`, `Qc0 = Qs = Kp = True`, `c2 = 1`, `s2 = none`, `QrJ j Dj := fun i => onFs
+  (fileHoldsMDurS i Dj)`; `hEx` from `existHolds`, `bootIcLaw … .plain` trivial (`kbIcM` is `emp`), the recovery and
+  take laws from `bkRecParts_plain`, posts by `bootBackendRowsR_X`/`bootBackendNew_M` dropping `dbOpts`), and
+  `wp_proofRestartAt := specRestartAt_of_M (wp_proofRestartAtM …)` with `hRS` lifted by `recoverSnapshot.specAt`… (note:
+  `wp_proofRestartAt` takes `hRS : specAt`; it needs `specAtM`, which the Link has as `recoverSnapshot.wp_proofAtM`:
+  pass it, or keep `wp_proofRestartAt` taking `specAtM`, adjusting `Link` only through `etc/gen-link.py`).
+  Then the crash bundle and `bootstrap`'s crash-mode caller to `bootOkRK … (some _)`.
+- **Also left (from the (B1) review, `notes/axiom-review/b4r-b1-hpath.md`):** `maybeDefragBackend` and the `Defragment` RPC rename onto `db` while running; in crash mode they need the rows' half (as `renStep` borrows it).
+
+**Earlier START HERE (2026-12-06, (P1) and (G1) = (B1) session; branch `b4r-r4/2026-12-05`; (G2) = (P1) decided locally by the
 upamanyus worker, (G1) = (B1) decided by coordinator-E #50 7448393024; a non-author `axiom` review of (B1) comes before
 landing, arranged by coordinator-E).**
 - **(P1) done (no spec text).** `crashK.srvOpen0Lent` (`KBStep.lean`) now returns, in its `Qc`, code's half of the

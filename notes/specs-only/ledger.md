@@ -20671,6 +20671,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** `os.Stat.wp_fileAnySW` takes any fraction of the entry's claim and fails only off `FsNoErrAt`, which
   `theFs`'s `FsNoErrAll` gives on the fitting path (`existHolds`' file case, at a fraction).
 - **Decision.** Proposed by 94365971; new statement of a proved spec, nothing trusted.
+## 2026-12-06 — `bootstrapBackend.specRestartAtM`: `bootstrapBackend`'s restart arm with the backend's opens in any mode (new spec, to be proved; `bootstrapBackend.specRestartAt` its plain instance, text unchanged) (B4-R R4, the crash-mode `bootstrapBackend` arm; follows (M1), (P1), (G1) = (B1))
+
+- **Spec.** New: `bootstrapBackend.specRestartAtM nt Fw Ph Tk` and its vocabulary `bootBackendRowsRX` (`bootBackendRowsR`
+  with the path row a parameter, `bootBackendRowsR_X` rfl), `bootBackendNewM` (`bootBackendNew` at a mode tag,
+  `bootBackendNew_M` rfl), `bootIcLaw` (the opens' certificate law at the server's batch lock, every protocol name the
+  arm allocates), `bkRecParts` (`rsbRecPreM`'s mode-specific row) in
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`. Not yet proved (no theorem uses it, so
+  nothing rests on it); the proof generalizes `wp_proofRestartAt`, and `specRestartAt` is then derived
+  (`specRestartAt_of_M`) so that `Link` is unchanged. SpecPlan: none.
+- **Defect.** `specRestartAt` takes the whole `backend.fileHolds (backendPathOf dd) D` and opens the backend plain
+  (`OpenBackend.spec_plain`); its posts carry the whole claim `bPath` (`bootBackendRowsR`'s `Hpath`) and the plain tag.
+  The crash-mode arm holds code's half of the claim (`nameAtFQJ … srvRowShare B.i0 B.J`, (T3a)), opens in crash mode
+  (`srvOpen0Lent`), stops the old backend before the recovery (`srvStopLent`), recovers through
+  `recoverSnapshot.specAtM` (`srvRecBundleK`), and its caller ends at `bootOkRK … (some _)` ((B1)). No spec covers it.
+- **Change (new text).** `specRestartAt`'s binders plus `(Fx : IProp) (md0 : BMode) (Qc0 Qs Kp : IProp) (c2 : Qp)
+  (s2 : Option Qp) (bmJ : w64 → Data → Fs.Ino → BMode) (QcJ : w64 → IProp) (QrJ : w64 → Data → Fs.Ino → IProp)`;
+  premises `fracRest c2 s2` and `Fx`'s `Exist` triple (`RET #b; Fx ∗ ⌜b = false → D = ∅⌝`); pre: `Fx` in place of
+  `fileHolds`, `Fx -∗ ∀ P W Pk, newFileM … D Qc0 P W Pk md0`, `bootIcLaw … md0`, `□ ∀ j Dj is, bootIcLaw … (bmJ j Dj
+  is)`, `□ (Qc0 -∗ |NC={⊤}=> Qs)`, `Kp`, the recovery law `□ ∀ γo P0 W0 Pk0 P W Pk, ⌜m0.1 < base⌝ -∗ Kp -∗ openOutM … Qs
+  md0 -∗ bkRecParts cfg base Ds γo md0.tagOf c2 s2 (bmJ base Ds) (QcJ base) (QrJ base Ds) P W Pk`, and the take's
+  update returning also `∀ γo P0 W0 Pk0 P W Pk, Kp -∗ openOutM … Qs md0 -∗ bkRecParts cfg j Dj …`. Posts: the
+  write-back token and snapshot as before; kept: `Kp`, `bootBackendRowsRX … (openOutM … Qc0 md0)`, `bootBackendNewM …
+  md0.tagOf`; recovered: `∃ is, bootBackendRowsRX … (openOutM … (QcJ base) (bmJ base Ds is)) ∗ bootBackendNewM …
+  (bmJ base Ds is).tagOf`; the torn case unchanged.
+- **Evidence.** The plain instance (`Fx := fileHolds`, every mode `.plain`, `Qc0 = Qs = Kp = True`, `c2 = 1`, `s2 =
+  none`) is `specRestartAt`: `newFileM … .plain = fileHolds`, `kbIcM … .plain = emp`, `openOutM … .plain` is `bPath ∗
+  (nf = false -∗ dbOpts)` and `bkRecParts` at it follows from `bPath` as in `rsbRecPre_M`. The crash instance's pieces
+  are proved: `bootstrapBackendExistNamed` (`Exist`), `srvOpen0Lent` (file input; `Qc0 = Wt ⟨w, .open0⟩ ∗ onFs
+  (nameAtFQJ …)`), `srvStopLent` (stop; `Qs` at `.stopped`), `srvRecLent` with `srvBPathQ_of_open0` (`bkRecParts`), and
+  `openOutM … md0`'s `Qc0` gives (B1)'s `bPathQ … srvRowShare B.J` on the kept path (`srvBPathQ_of_open0`). The stop runs
+  before `recoverSnapshot` on the recovery branch (a pure fact, `m0.1 < base`) because `recoverSnapshot.specAtM`'s
+  recovery wand is not an update.
+- **Decision.** Proposed by 94365971; new statement of a spec to be proved, nothing trusted.
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request
