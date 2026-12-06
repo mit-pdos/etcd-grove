@@ -19894,7 +19894,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
 
-## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; proposed)
+## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; decided, coordinator-E #88 7450568060)
 
 - **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`
   `history__now`, `history__add`, `dial`, `roundTrip`, `oneShot`, `randomOneShot`, `session`, `defrag`, `client`, `audit`,
@@ -19911,7 +19911,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `askedCommit tok t`; (3) a commit event does not store its state (`stOf` is computed by `runTxnA`).
 - **Evidence.** The Go program (`check.go`, `wire.go`, `server.go`); the note's W2/W3 design.
 - **Change.** Add the 12 texts and the four modules. No axiom, no trusted text, no `sorry`.
-- **Decision.** Pending (reviewer, then coordinator-E).
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+- **Amendments in the proof** (H10, 2026-12-06, the reviewer's OK, #88 7451779258): `convDeposit` also holds `∃ τ, tokCall k.tok τ` (the server's read linearization point needs it); `opFits` (bbolt's length limits) folded into `opOk`. The latter closes a protocol gap: `reqsOk` admitted a request that makes the server panic (a key over `MaxKeySize`, whose `Put` fails), though the checker never sends one (`genOp_opOk`). Also a vocabulary fix the lead decided: `histOpen`'s halves of `h.clock`/`h.ops` are lent to the lock's holder (`histFields`, `RoundNames.lend`), since the stores to them are not atomic and `history.now`/`add` were unprovable.
 
 ## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
 
@@ -20259,7 +20260,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
 
-## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s wire and generators (W2; #88 workload lead, helper H7; proposed)
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s wire and generators (W2; #88 workload lead, helper H7; decided, coordinator-E #88 7450568060)
 
 - **Spec.** New texts, no existing spec changes, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
   `enc__{u64,byte1,bool1,str,op,pairs,result}` (`enc.X.spec`: the buffer `encOwn e bs` becomes `encOwn e (bs ++ encX x)`),
@@ -20343,3 +20344,4 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (3) a law `srvVals.law` for `valsNE` of the data read; (4) `opOk` bounds no length, so `runOp` takes `opFits`
   (ask W2: into `opOk`; the checker meets it). No Go bug, no reachable server panic.
 - **Decision.** Pending (a reviewer, then coordinator-E).
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).

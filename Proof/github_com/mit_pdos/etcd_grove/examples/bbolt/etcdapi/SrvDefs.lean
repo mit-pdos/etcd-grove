@@ -77,14 +77,7 @@ end addrs
 section pure
 variable [GooseExts]
 
-/-- **The operation `o` is within bbolt's limits** (see the file header): a created bucket's name at
-most `MaxKeySize` bytes (`Tx.CreateBucketIfNotExists.spec`'s premise); a put's key at most
-`MaxKeySize` bytes and its entry at most `bboltEntryMax` (`Bucket.Put.spec` fails above them, and
-`runOp` panics on a failed `Put`). -/
-def opFits (o : EOp) : Prop :=
-  (o.Kind' = kCreateBucket → o.Bucket'.length ≤ bbolt.maxKeySize) ∧
-  (o.Kind' = kPut → o.Key'.length ≤ bbolt.maxKeySize ∧
-    o.Key'.length + o.Val'.length ≤ bbolt.bboltEntryMax)
+-- `opFits` is defined in `Proto.lean` (folded into `opOk`, reviewer OK #88 7451779258).
 
 end pure
 

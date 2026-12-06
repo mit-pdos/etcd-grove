@@ -587,6 +587,65 @@ theorem stateOfA_take_succ (d : List (GoString × List BoltEnt)) (j : Nat)
     stateOfA (d.take (j + 1)) = GMap.insert e.1 (bktOfA e.2) (stateOfA (d.take j)) := by
   unfold stateOfA; rw [List.take_add_one, h]; simp [List.foldl_append]
 
+section foldIns
+variable {V W : Type}
+
+/-- Inserting a list's entries leaves a key none of them has as it was. -/
+theorem foldl_insert_lookup_nmem (f : V → W) (k : GoString) :
+    ∀ (l : List (GoString × V)) (m0 : GMap GoString W), k ∉ l.map Prod.fst →
+    (l.foldl (fun m p => GMap.insert p.1 (f p.2) m) m0) !! k = m0 !! k
+  | [], _, _ => rfl
+  | p :: l, m0, h => by
+    simp only [List.map_cons, List.mem_cons, not_or] at h
+    rw [List.foldl_cons, foldl_insert_lookup_nmem f k l _ h.2]
+    exact GMap.lookup_insert_ne m0 (f p.2) (fun e => h.1 e.symm)
+
+/-- Inserting a list's entries, its keys distinct, maps each key to its entry's value. -/
+theorem foldl_insert_lookup_mem (f : V → W) (k : GoString) (v : V) :
+    ∀ (l : List (GoString × V)) (m0 : GMap GoString W), (l.map Prod.fst).Nodup → (k, v) ∈ l →
+    (l.foldl (fun m p => GMap.insert p.1 (f p.2) m) m0) !! k = some (f v)
+  | [], _, _, h => absurd h List.not_mem_nil
+  | p :: l, m0, hnd, h => by
+    rw [List.map_cons, List.nodup_cons] at hnd
+    rw [List.foldl_cons]
+    rcases List.mem_cons.1 h with e | h'
+    · subst e
+      rw [foldl_insert_lookup_nmem f k l _ hnd.1]
+      exact GMap.lookup_insert _ _ _
+    · exact foldl_insert_lookup_mem f k v l _ hnd.2 h'
+
+/-- Rebuilding a map from its sorted entries, each value through `f`. -/
+theorem lookup_foldl_sortedEnts (f : V → W) (m : GMap GoString V) (k : GoString) :
+    ((sortedEnts m).foldl (fun s p => GMap.insert p.1 (f p.2) s) ∅) !! k = (m !! k).map f := by
+  have hnd : ((sortedEnts m).map Prod.fst).Nodup :=
+    (((List.mergeSort_perm m.toList _).map Prod.fst).nodup_iff).2 (GMap.toList_keys_nodup m)
+  cases h : m !! k with
+  | some v => exact foldl_insert_lookup_mem f k v _ ∅ hnd ((mem_sortedEnts m (k, v)).2 h)
+  | none =>
+    rw [foldl_insert_lookup_nmem f k _ ∅ ?_]
+    · rfl
+    · intro hk
+      obtain ⟨e, he, hek⟩ := List.mem_map.1 hk
+      have := (mem_sortedEnts m e).1 he
+      rw [hek, h] at this
+      cases this
+
+end foldIns
+
+/-- A bucket rebuilt from its entries is the bucket. -/
+theorem bktOfA_bktEnts (b : BktData) : bktOfA (bktEnts b) = b := by
+  apply GMap.map_eq; intro k
+  unfold bktOfA
+  exact (lookup_foldl_sortedEnts id b k).trans Option.map_id'
+
+/-- **A state rebuilt from its dump is the state** (`stateOf(dump(D))`). -/
+theorem stateOfA_dumpA (D : Data) : stateOfA (dumpA D) = D := by
+  apply GMap.map_eq; intro k
+  unfold stateOfA
+  rw [dumpA_eq, List.foldl_map]
+  refine (lookup_foldl_sortedEnts (fun b => bktOfA (bktEnts b)) D k).trans ?_
+  cases D !! k <;> simp [bktOfA_bktEnts]
+
 /-! ## Maps -/
 
 /-- A map included in another of the same size is equal to it. -/

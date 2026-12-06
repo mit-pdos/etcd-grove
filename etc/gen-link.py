@@ -706,7 +706,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # (prove-ps2-rqb, 2026-11-22) Perennial's `math.Float64bits` (zap's `Float64`, `=` callee)
                  "--client": ["Perennial.Proof.math.Link"],
                  # Perennial's `time.After` (the compactor's watch loop, `=` callee)
-                 "--k8s-etcd3": ["Perennial.Proof.time.Link"],
+                 "--k8s-etcd3": ["Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Perennial.Proof.sync.Link"],
                  # Perennial's linked results `sets.List`'s proof takes as terms (`=` callees)
                  "--k8scache": ["Perennial.Proof.slices.Link", "Perennial.Proof.cmp.Link"],
                  # the informer factory's package (its assumptions, the section's variable)
@@ -714,7 +714,7 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                                     "Proof.k8s_io.client_go.Base"],
                  # Perennial's linked results the model's proofs take as terms (`=` callees)
                  "--apimodel": ["Perennial.Proof.sync.Link", "Perennial.Proof.errors.Link",
-                                "Perennial.Proof.time.Link"],
+                                "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Perennial.Proof.sync.Link"],
                  # (the `origin/lean` merge, 2026-11-07) mvcc's API laws the watch proofs take
                  # as terms (`=mvcc.api.*` callees)
                  "--v3rpc": ["Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Base", "Perennial.Proof.errors.Link",
@@ -801,8 +801,9 @@ if ALIAS is None:
 EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProcLinked"]
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
-# (#88 W3b) the etcd-API workload's server specs are stated with the net extension and the protocol's
-# names in their sections (as W2's, which adds the same two lines): the sections take them
+# (#88 W2) the etcd-API workload's checker talks over the net extension: its wire proofs take
+# `net.Conn.Read`/`Write`'s proofs (`=`-callees) and the sections its `HasExt` and protocol names.
+EXTRA_IMPORTS["--etcdapi"] = EXTRA_IMPORTS.get("--etcdapi", []) + ["Net.Proof.net.Conn__Read", "Net.Proof.net.Conn__Write", "Net.Proof.net.Conn__SetWriteDeadline", "Net.Proof.net.Conn__SetReadDeadline", "Perennial.Proof.time.Link", "Perennial.Proof.math.rand.Link", "Net.Proof.net.DialTimeout", "Perennial.Proof.sync.Link"]
 EXTS["--etcdapi"] = "[HasExt Net.netExt]"
 PKG_ASMS["--etcdapi"] = "[π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]"
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]

@@ -515,6 +515,20 @@ checkRound,Check}.lean`. What differs from the design above, and why:
 - **`Check`'s address**: `⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server'` (a case split on the input), post
   `⌜addrOk d.Server' = false⌝`.
 
+- **The history's fields are lent, not split for good** (H10, 2026-12-06, the lead's decision): the
+  stores to `h.clock` (`now`) and `h.ops` (`add`) are not atomic (GooseLang's `PrepareWrite` and
+  `FinishStore`), so the lock's holder needs the whole points-tos across each, which a half kept in
+  `histInv` for good forbade (`history.now`/`add` were unprovable). `histOpen` now holds its halves as
+  `histFields`: at rest, or lent to the lock's holder (`RoundNames.lend`, `ghostVar` of
+  `Option (Qp × Nat × GoSlice)`, halves in `histR` and `histOpen`), which parks a fraction of its share
+  of the round's permission; the checker, with the whole permission, finds them at rest for its unlocked
+  read of `h.ops`. `histOpen` also keeps `c < 2^63` (the receipts' bound, so that the lent clock's
+  value is the lock's). Laws: `hist_lend`, `hist_return_now` (with `clk_bump`), `hist_return_add` (the
+  record appended, its token's parked fraction back).
+- **One receipt per record** (H15, 2026-12-06): `histR` holds `⧗ (c + |ops|)`, not `⧗ (c + 8·|ops|)`:
+  `add` reaches three resolutions (`Lock`, `append`, `Unlock`), not eight, and nothing needs `|ops| < 2^60`
+  (only `c < 2^63`, for the clock).
+
 Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
 (`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
 (`tokUndecided ⊢ askedCommit`/`noCommit`, `askedCommit ∗ noCommit ⊢ False`, `askedCommit_agree`), the event appends

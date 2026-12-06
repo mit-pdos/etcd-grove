@@ -268,16 +268,20 @@ structure RoundNames where
   w : GName
   /-- the abstract records (`ghostVar`, halves) -/
   abs : GName
+  /-- the lend of the history's fields (`ghostVar` of `Option (Qp × Nat × GoSlice)`, halves: `histR`,
+  `histOpen`): `some (q, c, sl)` while the lock's holder borrows `histOpen`'s halves of `h.clock`
+  (at `c`) and `h.ops` (at `sl`), parking `q` of the round's permission -/
+  lend : GName
 deriving DecidableEq
 
 instance RoundNames.countable : Pos.Countable RoundNames :=
-  .ofInjective (fun t => Pos.Countable.encode (t.iss, t.un, t.w, t.abs))
+  .ofInjective (fun t => Pos.Countable.encode (t.iss, t.un, t.w, t.abs, t.lend))
     (fun a b h => by
       have h := Pos.encode_inj h
       cases a; cases b
       simp only [Prod.mk.injEq] at h
-      obtain ⟨h1, h2, h3, h4⟩ := h
-      subst h1 h2 h3 h4; rfl)
+      obtain ⟨h1, h2, h3, h4, h5⟩ := h
+      subst h1 h2 h3 h4 h5; rfl)
 
 section recs
 variable [GooseExts]
@@ -464,19 +468,29 @@ def opRec (ρ : Nat) (o : Operation) (r : Rec) : IProp GF :=
     ⌜sint.Z o.Call' = (r.call : Int) ∧ sint.Z o.Return' = (r.ret : Int)⌝ ∗ recOk ρ r)
 
 /-- **What `h.mu` guards**: half of the clock `c` and of `ops` (with their spare capacity and their
-records, read-only), the time receipts bounding both, half of the records. -/
+records, read-only), the time receipts bounding both, half of the records, half of the lend (none:
+the lock's holder returns what it borrowed before it unlocks). -/
 def histR (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec),
     hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ∗
-    sl ↦*□ ops ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ ⧗ (c + 8 * ops.length) ∗
-    ghostVar γr.abs (1 : Qp).half abs)
+    sl ↦*□ ops ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ ⧗ (c + ops.length) ∗
+    ghostVar γr.abs (1 : Qp).half abs ∗ ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)))
+
+/-- `histOpen`'s halves of the fields, at rest (`h.clock` at `c`, `h.ops` at `sl`), or lent to the
+lock's holder, who parked `q` of the round's permission (so the checker, with the whole permission,
+finds them at rest: its unlocked read of `h.ops`). The stores to the fields, under the lock, need the
+whole points-tos, and are not atomic. -/
+def histFields (h : Loc) (γr : RoundNames) (c : Nat) (sl : GoSlice) : IProp GF :=
+  iprop((hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ∗
+      ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice))) ∨
+    (∃ q : Qp, ghostVar γr.lend (1 : Qp).half (some (q, c, sl)) ∗ ghostVar γr.w q ()))
 
 /-- The round's open state: the other halves, the clock's current value `(ρ, c)`, every record's
 facts and `recTok`, the issued tokens (each recorded or parked). -/
 def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec)
       (I : GMap Tok Unit) (U : GMap Tok Qp),
-    hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ∗
+    ⌜c < 2 ^ 63⌝ ∗ histFields h γr c sl ∗
     sl ↦*□ ops ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ghostVar γr.abs (1 : Qp).half abs ∗
     ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
     ghostMapAuth γr.iss 1 I ∗ ghostMapAuth γr.un 1 U ∗ ([∗map] _tok ↦ q ∈ U, ghostVar γr.w q ()) ∗
@@ -540,7 +554,256 @@ instance opRec_persistent ρ o r : Persistent (opRec (GF := GF) ρ o r) := by
 instance isHist_persistent h ρ γr : Persistent (isHist (GF := GF) h ρ γr) := by
   unfold isHist; infer_instance
 
+/-! ### Laws: the clock's bump -/
+
+theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
+  unfold clkLt at *; omega
+
+/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
+theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
+    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
+  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
+    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
+    · subst h; cases hl
+    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
+      exact ⟨L0, List.concat_eq_append ..⟩
+  rw [List.mem_append, List.mem_singleton] at hτ
+  rcases hτ with hτ | hτ
+  · right
+    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
+  · left; exact hτ
+
+/-- **`history.now`'s bump** (`clkInv` opened with round `ρ`'s half of `γcur`): the clock moves from
+`(ρ, c)` to `(ρ, c+1)`, a reading after every earlier one. -/
+theorem clk_bump (E : CoPset) (ρ c : Nat) (τ0 : Clk) :
+    clkInv (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ clkLb τ0 ⊢ |={E}=>
+      clkInv (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c + 1) : Clk) ∗ clkLb ((ρ, c + 1) : Clk) ∗
+        ⌜clkLt τ0 ((ρ, c + 1) : Clk)⌝ := by
+  unfold clkInv clkLb
+  iintro ⟨⟨%L, %cur, Ha, Hc, %hL⟩, Hc', ⟨%L0, Hlb, %hτ0⟩⟩
+  ihave %Hpre := mono_list_auth_lb_valid eg.clk 1 L L0 $$ Ha Hlb
+  ihave %Hcur := ghostVar_agree eg.cur cur (1 : Qp).half ((ρ, c) : Clk) (1 : Qp).half $$ Hc Hc'
+  subst Hcur
+  have hlt : ∀ a ∈ L, clkLt a ((ρ, c + 1) : Clk) := by
+    intro a ha
+    rcases clk_le_last hL.1 hL.2 ha with rfl | h
+    · unfold clkLt; right; exact ⟨rfl, Nat.lt_succ_self _⟩
+    · exact clkLt_trans h (by unfold clkLt; right; exact ⟨rfl, Nat.lt_succ_self _⟩)
+  imod monoListAuthOwn_update_app (GF := GF) (γ := eg.clk) (l := L) [((ρ, c + 1) : Clk)] $$ Ha
+    with ⟨Ha, Hlb'⟩
+  imod ghostVar_update_halves ((ρ, c + 1) : Clk) eg.cur _ _ $$ Hc Hc' with ⟨Hc, Hc'⟩
+  imodintro
+  isplitl [Ha Hc]
+  · iexists L ++ [((ρ, c + 1) : Clk)], ((ρ, c + 1) : Clk)
+    iframe
+    ipureintro
+    refine ⟨List.getLast?_concat .., ?_⟩
+    rw [List.pairwise_append]
+    exact ⟨hL.2, List.pairwise_singleton _ _, fun a ha b hb => by
+      rw [List.mem_singleton] at hb; subst hb; exact hlt a ha⟩
+  iframe Hc'
+  isplitl
+  · iexists L ++ [((ρ, c + 1) : Clk)]
+    iframe
+    ipureintro; simp
+  · ipureintro; exact hlt τ0 (Hpre.2.subset hτ0)
+
 end defs
+
+theorem clkN_sub : (↑clkN : CoPset) ⊆ ⊤ \ ↑histN := by
+  intro x hx
+  rw [Iris.Std.LawfulSet.mem_diff]
+  refine ⟨CoPset.mem_full, fun h' => ?_⟩
+  unfold clkN at hx; unfold histN at h'
+  exact ndot_ne_disjoint etcdapiN (show "clk" ≠ "hist" by decide) x ⟨hx, h'⟩
+
+theorem qp_add_one_not_le (q : Qp) (h : q + 1 ≤ 1) : False := by
+  rw [Qp.le_iff, Qp.val_add, Qp.val_one] at h
+  have := q.2
+  grind
+
+section lend
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [eg : EtcdapiGS]
+
+/-! ### Laws: the lend of the history's fields -/
+
+/-- **The lend** (the lock's holder, with its share `q` of the round's permission and the lock's
+halves of the fields, borrows `histOpen`'s halves, parking `q/2`). -/
+theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
+    (c : Nat) (sl : GoSlice) (hc : c < 2 ^ 63) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ ghostVar γr.w q () ∗
+      ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)) ∗
+      hClock h ↦{DFrac.own (1 : Qp).half} (W64 c) ∗ hOps h ↦{DFrac.own (1 : Qp).half} sl ⊢ |={E}=>
+    hClock h ↦ (W64 c) ∗ hOps h ↦ sl ∗ ghostVar γr.w q.half () ∗
+      ghostVar γr.lend (1 : Qp).half (some (q.half, c, sl)) := by
+  iintro ⟨Hlc, #Hinv, Hw, Hl, Hc, Ho⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hrest⟩
+    unfold histFields
+    icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q', Hl', Hw'⟩)
+    · ihave ⟨%Heq, Hc⟩ := typedPointsto_half_combine (hClock h) (W64 c') (W64 c) 1 $$ [Hc' Hc]
+      · iframe
+      ihave ⟨%Heqo, Ho⟩ := typedPointsto_half_combine (hOps h) sl' sl 1 $$ [Ho' Ho]
+      · iframe
+      have hcc : c' = c := by
+        have h1 : (W64 (c' : Int) : w64).toNat = c' := by word
+        have h2 : (W64 (c : Int) : w64).toNat = c := by word
+        rw [← h1, ← h2, Heq]
+      subst hcc Heqo
+      icases ghostVar_split γr.w () q.half q.half $$ [Hw] with ⟨Hw1, Hw2⟩
+      · rw [Qp.half_add_half]; iexact Hw
+      imod ghostVar_update_halves (some (q.half, c', sl')) γr.lend _ _ $$ Hl Hl' with ⟨Hl, Hl'⟩
+      imod Hclose $$ [Hrest Hl' Hw2] with -
+      · inext
+        ileft
+        iexists c', sl', ops, abs, I, U
+        isplitr
+        · ipureintro; exact hc'
+        iframe Hrest
+        iright
+        iexists q.half
+        iframe
+      imodintro
+      iframe
+    · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
+      cases Hag
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **`history.now`'s return** of the fields (borrowed at `c`, the clock now at `c + 1`): the clock's
+bump (`clk_bump`, with `histOpen`'s half of `γcur`), the parked fraction back. -/
+theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c : Nat) (sl : GoSlice)
+    (τ0 : Clk) (hc : c + 1 < 2 ^ 63) :
+    £ 1 ∗ £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ clkCtx ∗ ghostVar γr.w q () ∗
+      ghostVar γr.lend (1 : Qp).half (some (q', c, sl)) ∗
+      hClock h ↦ (W64 ((c + 1 : Nat) : Int)) ∗ hOps h ↦ sl ∗ clkLb τ0 ⊢ |={⊤}=>
+    ghostVar γr.w (q + q') () ∗ ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)) ∗
+      hClock h ↦{DFrac.own (1 : Qp).half} (W64 ((c + 1 : Nat) : Int)) ∗
+      hOps h ↦{DFrac.own (1 : Qp).half} sl ∗ clkLb ((ρ, c + 1) : Clk) ∗ ⌜clkLt τ0 ((ρ, c + 1) : Clk)⌝ := by
+  iintro ⟨Hlc1, Hlc2, #Hinv, #Hclk, Hw, Hl, Hc, Ho, #Hτ0⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hsl, Hcur, Hrest⟩
+    unfold histFields
+    icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q'', Hl', Hw'⟩)
+    · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
+      cases Hag
+    · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
+      cases Hag
+      unfold clkCtx
+      imod inv_acc (E := ⊤ \ ↑histN) clkN_sub $$ Hclk with ⟨Hci, Hclose2⟩
+      imod lc_fupd_elim_later $$ Hlc2 Hci with Hci
+      imod clk_bump _ ρ c τ0 $$ [Hci Hcur] with ⟨Hci, Hcur, #Hlb, %Hlt⟩
+      · iframe; iexact Hτ0
+      imod Hclose2 $$ [Hci] with -
+      · inext; iexact Hci
+      icases (typedPointsto_half_split (hClock h) (W64 ((c + 1 : Nat) : Int)) 1).1 $$ Hc with ⟨Hc1, Hc2⟩
+      icases (typedPointsto_half_split (hOps h) _ 1).1 $$ Ho with ⟨Ho1, Ho2⟩
+      imod ghostVar_update_halves (none : Option (Qp × Nat × GoSlice)) γr.lend _ _ $$ Hl Hl' with ⟨Hl, Hl'⟩
+      imod Hclose $$ [Hrest Hsl Hcur Hl' Hc2 Ho2] with -
+      · inext
+        ileft
+        iexists c + 1, _, ops, abs, I, U
+        isplitr
+        · ipureintro; exact hc
+        iframe
+        ileft
+        iframe
+      imodintro
+      iframe Hl Hc1 Ho1 Hlb
+      isplitl [Hw Hw']
+      · iframe Hw Hw'
+      · ipureintro; exact Hlt
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **`history.add`'s return** of the fields (borrowed at `c` and `sl0`, `h.ops` now `sl`, holding
+`ops ++ [o]`): the record `r` of `o` appended to the abstract records, its `recTok` kept, its token's
+parked fraction `q''` back (out of the unrecorded map: recorded now). -/
+theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) (c : Nat)
+    (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
+      ghostVar γr.lend (1 : Qp).half (some (q', c, sl0)) ∗
+      hClock h ↦ (W64 (c : Int)) ∗ hOps h ↦ sl ∗ sl0 ↦*□ ops ∗ sl ↦*□ (ops ++ [o]) ∗
+      ghostVar γr.abs (1 : Qp).half abs ∗ opRec ρ o r ∗ recTok r.tok ∗ tokUnrec ρ r.tok q'' ⊢ |={⊤}=>
+    ghostVar γr.w (q + q' + q'') () ∗ ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)) ∗
+      hClock h ↦{DFrac.own (1 : Qp).half} (W64 (c : Int)) ∗
+      hOps h ↦{DFrac.own (1 : Qp).half} sl ∗ ghostVar γr.abs (1 : Qp).half (abs ++ [r]) := by
+  iintro ⟨Hlc1, #Hinv, #Hround, Hw, Hl, Hc, Ho, #Hsl0, #Hsl, Habs, #Hrec, Htok, Hun⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+      HI, HU, HUw, %HIU⟩
+    unfold histFields
+    icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q3, Hl', Hw'⟩)
+    · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
+      cases Hag
+    · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
+      cases Hag
+      ihave %Hops := ownSlice_agree sl0 _ _ ops ops' $$ Hsl0 Hsl'
+      subst Hops
+      ihave %Habs := ghostVar_agree γr.abs _ _ _ _ $$ Habs Habs'
+      subst Habs
+      unfold tokUnrec
+      icases Hun with ⟨%γr', #Hround', Hun⟩
+      unfold roundIs
+      ihave %Hγ := mono_list_idx_agree eg.rounds ρ γr γr' $$ Hround Hround'
+      subst Hγ
+      ihave %HUt := ghost_map_lookup $$ HU Hun
+      imod ghost_map_delete $$ HU Hun with HU
+      icases (BigSepM.bigSepM_delete HUt).1 $$ HUw with ⟨Hw'', HUw⟩
+      icases (typedPointsto_half_split (hClock h) (W64 (c : Int)) 1).1 $$ Hc with ⟨Hc1, Hc2⟩
+      icases (typedPointsto_half_split (hOps h) _ 1).1 $$ Ho with ⟨Ho1, Ho2⟩
+      imod ghostVar_update_halves (none : Option (Qp × Nat × GoSlice)) γr.lend _ _ $$ Hl Hl' with ⟨Hl, Hl'⟩
+      imod ghostVar_update_halves (abs ++ [r]) γr.abs _ _ $$ Habs Habs' with ⟨Habs, Habs'⟩
+      imod Hclose $$ [Hcur Hrecs Htoks HI HU HUw Hl' Hc2 Ho2 Habs' Htok] with -
+      · inext
+        ileft
+        iexists c, sl, ops ++ [o], abs ++ [r], I, U.delete r.tok
+        isplitr
+        · ipureintro; exact hc'
+        isplitl [Hl' Hc2 Ho2]
+        · ileft; iframe
+        isplitr
+        · iexact Hsl
+        iframe Hcur Habs' HI HU HUw
+        isplitl [Hrecs]
+        · iapply BigSepL2.bigSepL2_snoc.2
+          iframe Hrecs
+          iexact Hrec
+        isplitl [Htoks Htok]
+        · iapply BigSepL.bigSepL_snoc.2
+          iframe
+        ipureintro
+        intro tok htok
+        rcases HIU tok htok with h1 | h1
+        · left; simp only [List.map_append, List.mem_append]; exact Or.inl h1
+        · by_cases ht : tok = r.tok
+          · subst ht; left; simp
+          · right; rw [GMap.lookup_delete_ne _ (Ne.symm ht)]; exact h1
+      imodintro
+      iframe Hl Hc1 Ho1 Habs
+      iframe Hw''
+      iframe Hw Hw'
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+end lend
 
 end bbolt_etcdapi
 end EtcdGrove
