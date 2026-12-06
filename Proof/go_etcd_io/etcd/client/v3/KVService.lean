@@ -1237,6 +1237,19 @@ theorem kvRegs_rpcTxn (ms : List (SrvAt GF)) :
     kvRegs ms ⊢ isGrpcRpcs (ms.map SrvAt.addr) go!"/etcdserverpb.KV/Txn" (kvTxnSpec ms) :=
   (kvRegs_txn ms).trans (isGrpcRpcs_anySpec ms SrvAt.addr _ _)
 
+/-- **etcd's `Txn` at a connection to the members `ms`, within the workload `wl`** (FIT (A) step 2, #81):
+the members' bounded specs' conjunction. -/
+def kvTxnSpecWl (ms : List (SrvAt GF)) (wl : Option KVWl) : GrpcSpec (GF := GF) pbTxnRequest pbTxnResponse :=
+  anySpec ms fun x => etcdTxnSpecWl x.E x.γr x.γr wl x.cid x.mid
+
+/-- The members' registrations within `wl` register `Txn` at the bounded conjunction. -/
+theorem kvRegsW_rpcTxn (wl : Option KVWl) (ms : List (SrvAt GF)) :
+    kvRegsW wl ms ⊢ isGrpcRpcs (ms.map SrvAt.addr) go!"/etcdserverpb.KV/Txn" (kvTxnSpecWl ms wl) := by
+  refine .trans ?_ (isGrpcRpcs_anySpec ms SrvAt.addr _ _)
+  unfold kvRegsW
+  exact BigSepL.bigSepL_mono fun _ => by
+    iintro #H; iunfold kvRegsAtW at H; icases H with ⟨-, -, -, #H1, -⟩; iexact H1
+
 /-- **The caller's floor at the members** (persistent): each member's certificate of the log
 `F` (`[]` is free, `monoListLbOwn_nil`). -/
 def floorsAt (ms : List (SrvAt GF)) (F : mvcc.Log) : IProp GF :=
@@ -1546,6 +1559,21 @@ theorem txnSpec_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (t : TxnModel
       iexists x
       iframe Hm Hrv
       ipureintro; exact hx)
+
+/-- `txnSpec_of` within the workload `wl`: a writing transaction's writes within it. -/
+theorem txnSpecW_of (ms : List (SrvAt GF)) (wl : Option KVWl) (c : w64) (F : mvcc.Log) (t : TxnModel)
+    (Q : KVState → IProp GF) (hp : TxnModel.plain t) (hin : txnModelIn t)
+    (hw : txn.txnReadonly t = false → KVOp.inWO wl (.txn t)) :
+    knownAt ms c F ∗ txnUpd ms t Q ⊢ kvTxnSpecWl ms wl t (txnAns ms c F t Q) := by
+  refine (txnSpec_of ms c F t Q hp hin).trans ?_
+  unfold kvTxnSpec kvTxnSpecWl anySpec
+  refine BigAndL.bigAndL_mono fun _ x _ => ?_
+  show etcdTxnSpec x.E x.γr x.γr x.cid x.mid t _ ⊢ etcdTxnSpecWl x.E x.γr x.γr wl x.cid x.mid t _
+  unfold etcdTxnSpecWl
+  iintro H
+  isplitl []
+  · ipureintro; exact hw
+  iexact H
 
 /-! ### One server over its endpoints (`srvsAt`)
 
@@ -2021,6 +2049,56 @@ theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IP
       isplitr
       · ipureintro; exact H
       iexact Ha)
+
+/-- A pure fact of what is persistent if `dup` is one outright. -/
+theorem ifBox_sep_pure (dup : Bool) (P P' : IProp GF) (φ : Prop) (h : P' ⊢ P ∗ ⌜φ⌝) :
+    (□?dup P' : IProp GF) ⊢ □?dup P ∗ ⌜φ⌝ := by
+  cases dup
+  · exact h
+  · show (□ P' : IProp GF) ⊢ □ P ∗ ⌜φ⌝
+    iintro #H
+    ihave ⟨-, %Hφ⟩ := h $$ H
+    isplitl []
+    · imodintro
+      ihave ⟨HP, -⟩ := h $$ H
+      iexact HP
+    · ipureintro; exact Hφ
+
+/-- **`txn.Commit`'s update within the workload `wl`** (FIT (A) step 2, #81, S-5): the writing arm's
+`KVOp.inWO wl` taken out, as a fact of a writing transaction. -/
+theorem txnAu_W (dup : Bool) (γ : KVNames) (wl : Option KVWl) (t : TxnModel) (Q : KVState → IProp GF) :
+    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ KVOp.inWO wl (.txn t)⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
+    iprop(□?dup (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
+      (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
+        □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
+        AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+          <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∗
+      ⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝) :=
+  ifBox_sep_pure dup _ _ _ (by
+    iintro (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
+    · isplitl []
+      · ileft; ipureintro; exact H
+      · ipureintro; intro h; simp [H.1] at h
+    · isplitl []
+      · iright; ileft
+        isplitr
+        · ipureintro; exact H
+        iexact Ha
+      · ipureintro; intro h; simp [H.1] at h
+    · isplitl [Ha]
+      · iright; iright
+        isplitr
+        · ipureintro; exact ⟨H.1, H.2.1⟩
+        iexact Ha
+      · ipureintro; exact fun _ => H.2.2)
 
 /-- A write's update, by the client's kind, is a `*kv`'s precondition at the endpoints `addrs`. -/
 theorem kvReqPre_of_upd (api : Loc) (addrs : List GoString) (dup : Bool) (P P' : IProp GF)
@@ -2958,6 +3036,62 @@ theorem txnPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (t : TxnModel) (Q : K
   · iapply (txnUpdK_V γ t Q) $$ Hu
   iintro %m Hm
   iapply (txnStOkV_K γ t Q m) $$ Hm
+
+/-! ### Within the cluster's workload `wl` (FIT (A) step 2, #81: `isKvW`'s registrations) -/
+
+theorem kvRegsVW_rpcPut (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbPutRequest) (Rep := pbPutResponse) addrs go!"/etcdserverpb.KV/Put"
+        (etcdPutSpecVW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨H, -, -, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcRange (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbRangeRequest) (Rep := pbRangeResponse) addrs
+        go!"/etcdserverpb.KV/Range" (etcdRangeSpecV γ) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, H, -, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcDelete (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) addrs
+        go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV γ) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, -, H, -, -⟩; iexact H) addrs
+
+theorem kvRegsVW_rpcTxn (addrs : List GoString) (γ : KVNames) (wl : Option KVWl) :
+    ([∗list] a ∈ addrs, kvRegsVW (GF := GF) a γ wl) ⊢
+      isGrpcRpcsMd (Req := pbTxnRequest) (Rep := pbTxnResponse) addrs go!"/etcdserverpb.KV/Txn"
+        (etcdTxnSpecVW γ wl) :=
+  isGrpcRpcsMd_of_each _ _ _ (fun a => by unfold kvRegsVW; iintro ⟨-, -, -, H, -⟩; iexact H) addrs
+
+/-- A put's update at `γ`, within `wl`, is the bounded view's `Put` precondition at every attempt. -/
+theorem putPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (o : OpFull)
+    (Q : KVState → IProp GF) (hl : o.leaseID = W64 0) (hw : KVOp.inWO wl (.put o)) :
+    kvOpAu1 γ (.put o) Q ⊢ attemptPre (Req := pbPutRequest) (Rep := pbPutResponse) conn om
+      (etcdPutSpecVW γ wl) o (putStOk γ o Q) := by
+  iintro Hau
+  ihave H := putPre_V conn om γ o Q hl $$ Hau
+  unfold attemptPre etcdPutSpecVW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact hw
+  ispecialize H $$ %md Hc
+  iexact H
+
+/-- A transaction's update at `γ`, its writes within `wl`, is the bounded view's `Txn` precondition at
+every attempt. -/
+theorem txnPre_VW (conn : Loc) (om : GrpcMd) (γ : KVNames) (wl : Option KVWl) (t : TxnModel)
+    (Q : KVState → IProp GF) (hp : TxnModel.plain t) (hin : txnModelIn t)
+    (hw : txn.txnReadonly t = false → KVOp.inWO wl (.txn t)) :
+    txnUpdK γ t Q ⊢ attemptPre (Req := pbTxnRequest) (Rep := pbTxnResponse) conn om
+      (etcdTxnSpecVW γ wl) t (txnStOk γ t Q) := by
+  iintro Hu
+  ihave H := txnPre_V conn om γ t Q hp hin $$ Hu
+  unfold attemptPre etcdTxnSpecVW
+  iintro %md Hc
+  isplitr
+  · ipureintro; exact hw
+  ispecialize H $$ %md Hc
+  iexact H
 
 end view
 

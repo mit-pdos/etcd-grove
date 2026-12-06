@@ -356,7 +356,7 @@ theorem txn.executeTxn.wp_proof
             ⌜EtcdPb.respOpUfNil ⟨some (.range c), []⟩⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
-            mvcc.ctxErrorf e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
+            mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
         have hget : GetOk stn o := hokn.1
@@ -407,9 +407,8 @@ theorem txn.executeTxn.wp_proof
           rw [show (go!"applyTxn: failed Range: %w" : GoString) = go!"applyTxn: failed Range: " ++ go!"%w" from rfl]
           wp_apply (hWrap go!"applyTxn: failed Range: " _ x (DFrac.own 1) (by decide))
             $$ [$Hfmt $Hasl $Hxs] as %e0 ⟨-, #Hw⟩
-          ihave #He' : mvcc.ctxErrorf (GoInterface.ok e0) $$ []
-          · iunfold mvcc.ctxErrorf
-            iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap2 $$ Hw He2
+          ihave #He' : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
+          · iapply mvcc.ctxErrorfAt_wrap $$ Hw He
           iright
           iexists (GoInterface.ok e0)
           isplitr
