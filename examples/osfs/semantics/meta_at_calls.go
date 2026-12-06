@@ -76,7 +76,10 @@ package semantics
 // TestAtRemoveAllChunks: Go's RemoveAll of a directory of 2000 files, with
 // another thread creating x as soon as f0 is gone, removes x while old names
 // are still there in some trials (those where f0 was in the first 1024-name
-// chunk): the run the chunked passes allow.
+// chunk): the run the chunked passes allow (measured on C 2026-12-06, same
+// configuration: 32 of 40 trials, x removed while 485 to 755 old names were
+// still there; 1 after every old name; 6 with x left, created after the last
+// read; notes/axiom-review/fs-r2-pathfits/measure-chunks-dirread.txt).
 // Documented: do_unlinkat and do_rmdir (fs/namei.c) look the last component up
 // in the directory of the fd (filename_parentat from the fd, LOOKUP_PARENT,
 // no further walk), after getname's PATH_MAX check of the string passed,
