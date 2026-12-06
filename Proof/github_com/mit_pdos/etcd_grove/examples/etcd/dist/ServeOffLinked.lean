@@ -676,7 +676,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by
-  intro h_kvNR h_unaryNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hoff hls hk HL Hfit
+  intro h_kvNR Hms _ _ π s a ρ E cfg mid Γ wl γn gs lis cid mid' R hauth hP hoff hls hk HL Hfit
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have Hrb62 : receiptBound GF ≤ 2 ^ 62 :=
     Nat.le_trans Hrb48 (Nat.pow_le_pow_right (by decide) (by decide))
@@ -694,7 +694,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
-    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, -, Hlis, #Hlu, #Hics⟩
+    Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hnr, #Hims, #His, -, -, -, Hlis, #Hlu, -⟩
   obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
@@ -712,14 +712,6 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   · rw [← isServerReqM_false, ← hoff]; iexact HreqM
   ihave #Hrd : isServerRead s E ρ.rd $$ []
   · rw [← isServerReadM_false, ← hoff]; iexact HrdM
-  -- etcd's own unary interceptor, refusing nothing on its own (`unaryNR.law`, at the chain's identity)
-  iunfold v3rpc.etcdUnaryIcs at Hics
-  icases Hics with ⟨%il', %im', %iu', %hics, -, #Hui⟩
-  obtain ⟨hics, -⟩ := hics
-  simp only [List.cons.injEq, and_true] at hics
-  obtain ⟨-, -, rfl⟩ := hics
-  ihave #Hnr := h_unaryNR s E ρ ρ.rd iu hoff $$ []
-  · iframe #
   -- the KV entries
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
   ihave #HpinM : kvWlIsM E.authOn ρ.kv wl $$ []

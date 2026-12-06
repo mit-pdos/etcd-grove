@@ -8,6 +8,9 @@ written are an image of the transaction's data (`boltImage`) whose txid is at mo
 the caller named before the write (`boltTxLe tx γ T`, from `boltTx_le` with `⧖ T`: #88, the fix of
 `SaveDBFrom`'s receipt, so that a stream's contract, fixed before the write, can carry it); with
 `⧖ T` that is their txid's receipt (`boltImageRcpt_of_le`, what `fileHolds_of_image` takes).
+(#88, 2026-12-06, coordinator-E #88 7454063464 (a)) They are at most `boltMaxMapSize` long (the
+high-water mark's pages, inside `maxMapSize` by the reader's committed state, `rdxC`), so that the dump
+reopens with `Open` (`fileHoldsM_of_image`'s `hlen`).
 Proof: `Proof/go_etcd_io/bbolt/Tx__WriteTo.lean`.
 -/
 module
@@ -45,7 +48,7 @@ abbrev Tx.WriteTo.spec : Prop :=
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, boltTx tx γ q (TxView.ro D) ∗ Wr true (bs₀ ++ bs) ∗
-        (⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T⌝ ∨
+        (⌜err = GoInterface.nil ∧ boltImage bs D ∧ boltImageLe bs T ∧ bs.length ≤ boltMaxMapSize⌝ ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ http.errStrOk err)) }}
 
 end spec
