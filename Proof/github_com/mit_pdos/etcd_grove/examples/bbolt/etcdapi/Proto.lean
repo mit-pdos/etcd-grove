@@ -96,10 +96,6 @@ def reqsOk : List Req → Prop
   | .begin w :: rest => sessOk w rest
   | _ => False
 
-/-- The requests `rs` ask to commit: a writable transaction that commits, or a writable session's end
-that commits. -/
-def asksCommit (rs : List Req) : Prop :=
-  (∃ ops, rs.head? = some (.txn true true ops)) ∨ (rs.head? = some (.begin true) ∧ Req.fin true ∈ rs)
 
 /-- A session's flag (`Begin(w)`), if `rs` is a session. -/
 def sessW (rs : List Req) : Option Bool :=
@@ -112,6 +108,17 @@ def sessOps (rs : List Req) : List EOp :=
   rs.filterMap fun r => match r with
     | .op o => some o
     | _ => none
+
+/-- The transaction the requests `rs` ask to commit, if they do: a writable transaction that commits,
+or a writable session whose end commits (its operations up to the end). -/
+def commitTxn (rs : List Req) : Option TxnA :=
+  match rs with
+  | [.txn true true ops] => some ⟨true, ops, true⟩
+  | .begin true :: rest =>
+    match rest.getLast? with
+    | some (.fin true) => some ⟨true, sessOps rest, true⟩
+    | _ => none
+  | _ => none
 
 /-- An answer to a transaction of the operations `ops` is a success: `cOK`, a result per operation,
 none of them a failure of the environment. -/
@@ -185,9 +192,9 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- The session's base is `B` (persistent). -/
 def baseIs (k : ConvNames) (B : Data) : IProp GF := monoListIdxOwn k.base 0 B
 
-/-- A commit request carries its token's `askedCommit` (persistent). -/
+/-- A commit request carries its token's `askedCommit` of its transaction (persistent). -/
 def commitAsked (k : ConvNames) (rs : List Req) : IProp GF :=
-  iprop(⌜asksCommit rs⌝ → askedCommit k.tok)
+  iprop(∀ t, ⌜commitTxn rs = some t⌝ → askedCommit k.tok t)
 
 /-- **The deposit** the checker hands the server: both events' tokens, the answers' and the base's
 authorities. -/

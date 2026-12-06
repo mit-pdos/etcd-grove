@@ -29,7 +29,9 @@ truncation at a crash, the round's close) are the proof stage's (W2a), listed in
 One `Tok` per recorded operation, allocated between its call reading and its first request: fresh
 ghost names. `tokCall tok τ` (persistent: its call time, a clock reading, and the round's issued
 set holds it), `lpR tok`/`lpC tok` (exclusive: spent by its read and commit events), `askedCommit`/
-`noCommit` (persistent, exclusive of each other: a decision `tok.a`, `tokUndecided` before it),
+`noCommit` (persistent, exclusive of each other: a decision `tok.a`, `tokUndecided` before it; the
+decision to commit names the transaction, `askedCommit tok t`, so that a commit event's transaction is
+the one its client records),
 `recTok tok` (exclusive: the history records a token once).
 
 ## The clock (`clkInv`, §A.2)
@@ -142,7 +144,7 @@ structure Tok where
   r : GName
   /-- `lpC`: spent by its commit event -/
   m : GName
-  /-- the commit decision (`askedCommit`/`noCommit`: a monotone list, empty then one `Bool`) -/
+  /-- the commit decision (`askedCommit`/`noCommit`: a monotone list, empty then one `Option TxnA`) -/
   a : GName
   /-- `recTok`: the history records it once -/
   h : GName
@@ -384,14 +386,14 @@ def lpC (tok : Tok) : IProp GF := token tok.m
 def recTok (tok : Tok) : IProp GF := token tok.h
 
 /-- `tok`'s client has not decided whether it asks to commit (exclusive). -/
-def tokUndecided (tok : Tok) : IProp GF := monoListAuthOwn (A := Bool) tok.a 1 []
+def tokUndecided (tok : Tok) : IProp GF := monoListAuthOwn (A := Option TxnA) tok.a 1 []
 
-/-- **`tok`'s client asked to commit** (persistent; a commit event needs it). -/
-def askedCommit (tok : Tok) : IProp GF :=
-  iprop(monoListIdxOwn tok.a 0 true ∗ ∃ τ, tokCall tok τ)
+/-- **`tok`'s client asked to commit `t`** (persistent; a commit event of `t` needs it). -/
+def askedCommit (tok : Tok) (t : TxnA) : IProp GF :=
+  iprop(monoListIdxOwn tok.a 0 (some t) ∗ ∃ τ, tokCall tok τ)
 
 /-- **`tok`'s client sends no commit request, ever** (persistent; exclusive of `askedCommit`). -/
-def noCommit (tok : Tok) : IProp GF := monoListIdxOwn tok.a 0 false
+def noCommit (tok : Tok) : IProp GF := monoListIdxOwn tok.a 0 (none : Option TxnA)
 
 /-! ### The event log -/
 
@@ -400,7 +402,7 @@ token asked to commit. -/
 def evOk (e : Ev) : IProp GF :=
   iprop(clkLb (evClk e) ∗ (∃ c, tokCall (evTok e) c ∗ ⌜clkLe c (evClk e)⌝) ∗
     match e with
-    | .commit tok _ _ => askedCommit tok
+    | .commit tok t _ => askedCommit tok t
     | .read _ _ => True)
 
 /-- The token an event spent. -/
@@ -447,11 +449,12 @@ def recOut (ρ : Nat) (r : Rec) : IProp GF :=
   else iprop(⌜r.ret = neverN⌝)
 
 /-- **A record of round `ρ`'s history** (persistent): called in the round (or an earlier round's
-pending transaction, at `0`, unknown), a writable transaction that commits or one that never asks
-to, and its outcome's facts. -/
+pending transaction, at `0`, unknown), a writable transaction that commits (and asked to) or one
+that never asks to, and its outcome's facts. -/
 def recOk (ρ : Nat) (r : Rec) : IProp GF :=
   iprop((tokCall r.tok (ρ, r.call) ∨ ⌜r.call = 0 ∧ r.out.known = false⌝) ∗
-    (⌜r.t.writable = true ∧ r.t.commit = true⌝ ∨ noCommit r.tok) ∗ recOut ρ r)
+    ((⌜r.t.writable = true ∧ r.t.commit = true⌝ ∗ askedCommit r.tok r.t) ∨ noCommit r.tok) ∗
+    recOut ρ r)
 
 /-- **The recorded operation `o` is the record `r`** (persistent). -/
 def opRec (ρ : Nat) (o : Operation) (r : Rec) : IProp GF :=
@@ -508,7 +511,7 @@ instance issuedIn_persistent tok ρ : Persistent (issuedIn (GF := GF) tok ρ) :=
   unfold issuedIn; infer_instance
 instance tokCall_persistent tok τ : Persistent (tokCall (GF := GF) tok τ) := by
   unfold tokCall; infer_instance
-instance askedCommit_persistent tok : Persistent (askedCommit (GF := GF) tok) := by
+instance askedCommit_persistent tok t : Persistent (askedCommit (GF := GF) tok t) := by
   unfold askedCommit; infer_instance
 instance noCommit_persistent tok : Persistent (noCommit (GF := GF) tok) := by
   unfold noCommit; infer_instance
