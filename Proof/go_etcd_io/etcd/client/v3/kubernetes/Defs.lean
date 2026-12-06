@@ -86,7 +86,7 @@ theorem srvRangeOk_getKey1 (key : GoString) (rev : w64) (s kvs : List EtcdKv) (m
   have hpre : txn.srvPre (getKey1Op key rev) s = (s.filter (fun v => decide (v.key = key))).take 2 := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, txn.isDefaultOrd, mvcc.limitOf, mvcc.takeLimit,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, txn.isDefaultOrd, mvcc.limitOf, mvcc.takeLimit,
       txn.fastKeysOnly, rangeIn, inRange, hr]
     have h2 : sint.Z (2#64) = 2 := by decide
     rw [h2]

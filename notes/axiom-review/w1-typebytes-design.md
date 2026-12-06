@@ -2083,7 +2083,7 @@ Total 4.5-5 sessions (one or two full builds: after step 3 and after step 5).
 
 ### 43.5 Go semantics examples that change
 
-W1 has **no example of its own** today: `examples/osfs/semantics/doc.go:140-142` lists it under `premise_p1.go`
+W1 has **no example of its own** today: `examples/osfs/semantics/doc.go:140-142` lists it under `premise_p1.go` (renamed 2026-12-05: `assumption_p1.go`)
 ("(etcd's crash theorems; pending review, D6 Q2, 2026-11-24) AsOfOne, AsOfW, W1Sat"), whose text is minibolt's P1
 only. With the trusted edit (CLAUDE.md: same commit): a new `premise_w1.go` (`W1Premise`): a frame appended over
 preallocated zeros, then a crash; Decision (not part of the semantics; a client premise of the WAL's crash
@@ -2092,7 +2092,7 @@ of the sync (zeros), the intended frame, any mix the reader rejects, and the int
 of their states (its type torn to 0: accepted as `Type` 0, proved harmless); **excluded**: a mix of the length word,
 CRC field and `Data` (bytes other than 8-9) that the reader accepts and that is no one moment's; **why**: the WAL
 relies on CRC32-C to reject a torn `Data` (`decoder.go:133-150`); assumed (W3), with the W4c CP1 runs as support,
-nothing assumed of bytes 8-9. `doc.go`'s row moves from `premise_p1.go` to `premise_w1.go`. No data/meta example
+nothing assumed of bytes 8-9. `doc.go`'s row moves from `premise_p1.go` (renamed 2026-12-05: `assumption_p1.go`) to `premise_w1.go`. No data/meta example
 changes (the semantics is untouched). Optional evidence for `dec_typ_set` beside `record_typ0_test.go`
 (`examples/stdlib/walpb/`): `proto.Unmarshal` of `08 t …` and `08 00 …` succeed together.
 
@@ -2612,7 +2612,7 @@ become `      have h1' : AsOfWB f.cand f'.cache (W1BytesG p.2 (frameCore f'.cont
 
 ### 50.4 The Go semantics example (same commit, CLAUDE.md)
 
-New `examples/osfs/semantics/premise_w1.go`, `func W1Premise(dir string, rec []byte)` in `premise_p1.go`'s form:
+New `examples/osfs/semantics/premise_w1.go`, `func W1Premise(dir string, rec []byte)` in `premise_p1.go` (renamed 2026-12-05: `assumption_p1.go`)'s form:
 a `.wal` file preallocated (zeros) and synced, a frame (length word, record `08 t …`, CRC inside the record,
 padding) written over it, then a crash. Comment: **Decision**: not part of the semantics; a client premise of
 the WAL's crash theorems (`etcd_wal_safe.spec`'s `tQ`). **Lean**: `W1.lean`: `W1`, `W1Bytes`, `AsOfW`, `AsOfOne`,
@@ -2622,7 +2622,7 @@ from any of their states (its type torn to 0: accepted as `Type` 0, proved harml
 length word, CRC field and `Data` (the core's bytes other than 8-9) that the reader accepts and that is no one
 moment's. Without the premise (the semantics): any mix. **Why**: the WAL relies on CRC32-C to reject a torn
 `Data` (`decoder.go:133-150`); assumed (the WAL W3 decision), the W4c CP1 runs as support; nothing assumed of
-bytes 8-9. `doc.go`'s rows `:140-142`: `premise_p1.go`'s second line pair "(etcd's crash theorems; pending
+bytes 8-9. `doc.go`'s rows `:140-142`: `premise_p1.go` (renamed 2026-12-05: `assumption_p1.go`)'s second line pair "(etcd's crash theorems; pending
 review, D6 Q2, 2026-11-24) AsOfOne, AsOfW, W1Sat" moves to a new row
 `premise_w1.go  a torn WAL frame's core (but its Type)  W1, W1Bytes, AsOfW, AsOfOne, W1Sat (W1.lean)`
 `               does not pass the reader (assumed, W3)`.
@@ -2670,7 +2670,7 @@ axioms, 0 sorries, 86 opaques); collections `wal-fsext` (12/0/2), `wal-safe` (18
 ## 52. W1T-47 (2026-12-01): lean merged, gates green (landing summary, brief)
 
 Merged lean `8781ffdcc7` (pin `d76fe0fd5` both sides) as `aca9664153`. One conflict, `examples/osfs/semantics/doc.go`:
-resolved by etcd-grove-03's decision: lean's `premise_w1_one_moment.go` (`W1OneMoment`) kept and updated to the new W1
+resolved by etcd-grove-03's decision: lean's `premise_w1_one_moment.go` (renamed 2026-12-05: `assumption_w1_one_moment.go`) (`W1OneMoment`) kept and updated to the new W1
 (core but bytes 8-9, `W1Bytes`; a torn type allowed and proved harmless, the user's decision 2026-12-01; only the
 zeros-over-zeros crash still excluded; allowed-outcome line for torn bytes 8-9 and the `record_typ0_test.go`
 measurement folded in from ours); our `premise_w1.go` and its row deleted; gofmt, go vet clean. No other conflict.
@@ -2678,6 +2678,6 @@ measurement folded in from ours); our `premise_w1.go` and its row deleted; gofmt
 Gates: `etc/gates.sh` all passed, log `/shared/tmp/w1type/gates47.log` (build ok, 32575 jobs, 1722s; tier, links,
 goose, issues, bounds ok). TCB: matches `etc/tcb-baseline.txt` (355 axioms, 0 sorries, 86 opaques); collections 73
 match, 0 differ. Since lean: 60 commits ahead; trusted diff = `W1.lean` + the example (`doc.go`,
-`premise_w1_one_moment.go`); spec texts: `ValidSnapshotEntries`, `validSnapshotEntries`, `WAL__ReadAll`,
+`premise_w1_one_moment.go` (renamed 2026-12-05: `assumption_w1_one_moment.go`)); spec texts: `ValidSnapshotEntries`, `validSnapshotEntries`, `WAL__ReadAll`,
 `ReadAllTailCallees` (the ledger's 2026-11-30 entry and its 2026-12-01 amendment); top-level statements: no diff.
 The rest of the summary: the coordinator.

@@ -36,7 +36,7 @@ FAIL
 
 ## Proof
 
-yes: it makes the property a top-level adequacy test over this code checks false for a workload such a test may use, and no fix is in the goosed fork yet; the proof sidesteps it: the txn run and the client's get model take the premise that a get's sort is not cut early by
+yes: the proof needed the fork fix b05777695 (branch `goose-lean-kvfixes/2026-12-05` of upamanyus/etcd, on d60ae0595; etc/goose.py's etcd pin since 2026-12-05), the cherry-pick of our fix 6cb3f6108 (#22616, open): `rangeLimit` reads the range whole when `sortRangeResults` will sort it ascending. #22615 (open) would instead change `IsDefaultOrdering`, which `RangeStream` calls too. Before the fix, the proof sidestepped the bug: the txn run and the client's get model take the premise that a get's sort is not cut early by
 its limit (`cutEarly`, `Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/TxnRun.lean`), which etcd does
 not enforce.
 
@@ -44,6 +44,8 @@ not enforce.
 
 **Branch**: `fix/etcd-range-sort-none-limit` in `~/etcd-fixes/etcd-range-sort-none-limit` (upamanyus/etcd, pushed): 1f10b22ed test, 6cb3f6108 fix
 **Base**: etcd-io/etcd@22cc5d9acd4a5953dfdfc2594dbeb53da89bb0d4
+
+**In the goosed fork**: b05777695 (`goose-lean-kvfixes/2026-12-05`, on d60ae0595, 2026-12-05; approved by the user, #84 7445988085), the cherry-pick of 6cb3f6108. `etcd-rangestream-sort-none` is not fixed there.
 
 The PR is open (#22616).
 

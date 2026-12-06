@@ -92,7 +92,7 @@ theorem MainLogger.wp_proof
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -218,7 +218,7 @@ theorem MainLogger.wp_proof
         iexact Ha
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
-        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv false (· = c.ls idm)
+        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot]
     · isplitr
@@ -352,7 +352,7 @@ theorem MainLogger.wp_proof
         simp only [Bool.false_eq_true, ↓reduceIte]
         itrivial
       icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE,
-        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+        Hstk, #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca0, -, Hkeep⟩)
       · -- `NewServer` failed
         (try wp_auto)
         imodintro
@@ -383,6 +383,9 @@ theorem MainLogger.wp_proof
         iExactEq Hmw; rfl
       ihave #Hlr : srvLeaseRd srv E lm $$ []
       · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+      -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
+      ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+      · iExactEq Hcca0 <;> rfl
       ihave Hmb : memberBuiltL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd false) cmp) lg γn idm
           (2 ^ 48 - 1) false lm (c.ls idm) $$ [Hstk Hsb Hserve Hsv Hlgm Hrc Htokp HServeR Hkeep]
       · iunfold memberBuiltL
@@ -414,7 +417,9 @@ theorem MainLogger.wp_proof
           iexact HServeR
         isplitr
         · iexact Hlr
-        iexact Hkeep
+        isplitl [Hkeep]
+        · iexact Hkeep
+        iexact Hcca0'
         ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl⟩
       -- the run at the keep mode `K = false` (P4-9): `memberBuiltLK false` (`memberBuiltL_K`), `Start` and `Serve` over
       -- `memberUpLK false`
@@ -711,7 +716,7 @@ theorem MainLogger.wp_proof
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
     wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
-        (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+        (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · isplitr
       · iexact Hzlg
       isplitr

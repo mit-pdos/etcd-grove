@@ -24,6 +24,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.A
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -55,8 +56,8 @@ theorem kvOnly_noExpiry {d : Deployment} (h : KvOnly d) :
 `etcd_kv_safe_nocrash`. The proof applies the full statement to M1's arguments and drops the scope, so it
 fails to compile if the two statements differ in anything but `Hscope`. -/
 theorem etcd_kv_safe_nocrash_of_full (H : etcd_robust_nocrash.spec) : etcd_kv_safe_nocrash.spec := by
-  intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
-  exact H d boot Hbf Henv (kvOnly_noExpiry _Hscope.1) σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  intro _ _ _ _ _ d _Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  exact H d boot Hbf Henv (kvOnly_noExpiry _Hscope.1) σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
 
 /-- **The machines' boot WPs, for a well-formed deployment of M1's scope**: `EtcdBootNC` with the scope
 `KvOnly d ∧ d.cfg.auth = false` as one more hypothesis. -/
@@ -65,7 +66,7 @@ def EtcdKvBootNC : Prop :=
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions] [client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
     (d : Deployment) (_Hd : d.WellFormed) (_Hscope : KvOnly d ∧ d.cfg.auth = false)
     (σs σc σn : List state) (_Hp : BootPremises d σs σc σn)
-    (_Hfips : crypto.fips140.GodebugFips140Off),
+    (_Hfips : crypto.fips140.GodebugFips140Off) (_Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
     ∀ [GooseGlobalGS .hasLC etcdDistGF], receiptBound etcdDistGF ≤ etcdSteps →
       ⊢ ([∗list] a ∈ d.addrs, Net.addrUnset a) ={⊤}=∗
         ∃ Ps : Nat → IProp etcdDistGF,
@@ -77,7 +78,8 @@ def EtcdKvBootNC : Prop :=
 `etcd_safe_nocrash_of_boot`'s bridge, with the scope passed to `EtcdKvBootNC` and the malformed case from
 `etcdBootNCBad_holds`. -/
 theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.spec := by
-  intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips
+  intro _ _ _ _ _ d Hscope boot Hbf Henv σs σc σn g Hσs Hσc Hσn HEnv Hbinlog Hfips Hmux
+  refine etcdNetExts_robust ?_
   have HI := etcdNetExts_initP g (machines d σs σc σn)
     (fun m hm => machines_fsInit Hσs.2 Hσc.2 Hσn.2 Hσs.1 hm)
   intro hfresh hg hl
@@ -87,7 +89,7 @@ theorem etcd_kv_safe_nocrash_of_boot (HS : EtcdKvBootNC) : etcd_kv_safe_nocrash.
   by_cases Hd : d.WellFormed
   · exact Net.robust_of_distBootILT (GF := etcdDistGF) d.addrs (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
-      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, kvOnly_noExpiry Hscope.1, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips hb)
+      (fun _ hb => HS d Hd Hscope σs σc σn ⟨boot, Hbf, Henv, kvOnly_noExpiry Hscope.1, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ Hfips Hmux hb)
       ⟨Hd.addrs.1, Hd.addrs.2, Hnet.1, Hnet.2⟩ hfresh hg hl
   · refine Net.robust_of_distBootILT (GF := etcdDistGF) [] (machines d σs σc σn) g
       etcdThreads etcdSteps 0 (Nat.zero_le _) HI
@@ -109,7 +111,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
     (d : Deployment) (Hd : d.WellFormed) (_Hscope : KvOnly d ∧ d.cfg.auth = false)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
-    (Hfips : crypto.fips140.GodebugFips140Off) (σs : List state)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (σs : List state)
     (Hσs : σs.length = d.members.length ∧ ∀ p ∈ d.members.zip σs, ServerStart p.1 p.2)
     (HEnv : ∀ σ ∈ σs, (extLocal Fs.fsExt σ.world).env go!"ETCD_VERIFY" = go!"")
     (i : Nat) (σ : state) (hi : σs[i]? = some σ) (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
@@ -120,7 +122,7 @@ theorem kvMemberBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   have hl : i < d.members.length := Hσs.1 ▸ hiσ
   have Hst := Hσs.2 (d.members[i], σs[i]) (List.mem_iff_getElem.mpr
     ⟨i, by simp [List.length_zip]; omega, by simp [List.getElem_zip]⟩)
-  exact server.member_boot_dist d Hd boot Hbf Henv Hfips .none (fun h => nomatch h)
+  exact server.member_boot_dist d Hd boot Hbf Henv Hfips Hmux .none (fun h => nomatch h)
     (fun _ h => nomatch h) i d.members[i]
     (List.getElem?_eq_getElem hl) σs[i] Hst (HEnv σs[i] (List.getElem_mem hiσ)) Hbl
 
@@ -316,7 +318,7 @@ end shares
   `memberShareD` (`kvMemberBoot`), the orchestrator's from `kvOrchPre` (`kvOrchBoot`), each client machine's from its
   `kvNodePre` (`kvNodeBoot`), built from the members' address facts and its address's `remoteAddr`. -/
 theorem etcdKvBootNC_holds : EtcdKvBootNC := by
-  intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips G hb
+  intro gctx lctx sem srvA clA d Hd Hscope σs σc σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, -, Hσs, Hσc, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcdDistGF ≤ 2 ^ 60 := by unfold etcdSteps at hb; omega
   have hsl : (servers d σs).length = d.members.length := by simp [servers, Hσs.1]
@@ -344,7 +346,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
       simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil, servers,
         List.getElem?_mapIdx] at hm
       obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
-      exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips σs Hσs HEnv i σ hσ hbl
+      exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
     · simp only [machines, clients, nodeMachines, List.mapIdx_nil, List.append_nil]
       iapply (bigSepL_idx' (fun i => iprop(∃ c : ClusterNames,
         memberShareD (GF := etcdDistGF) c .none d (distPs d) (distCtxs d) boot i)) d.members (servers d σs) hsl.symm)
@@ -406,7 +408,7 @@ theorem etcdKvBootNC_holds : EtcdKvBootNC := by
         rw [List.getElem?_mapIdx] at hm
         obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.1 hm
         rw [kvShares_member hi]
-        exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips σs Hσs HEnv i σ hσ hbl
+        exact kvMemberBoot d Hd Hscope boot Hbf Henv Hfips Hmux σs Hσs HEnv i σ hσ hbl
       · subst hi
         rw [List.getElem?_append_left (by omega), List.getElem?_append_right (by omega),
           hsl, Nat.sub_self] at hm

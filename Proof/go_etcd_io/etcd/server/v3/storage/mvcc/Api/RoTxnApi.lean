@@ -108,7 +108,7 @@ theorem ro_End (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) (n :
     ihave Hx : txnEndX γ (.read log rev) crev iprop(True) iprop(True) iprop(True) $$ []
     · simp only [txnEndX]; itrivial
     iapply (hEnd trace mw s γ (.read log rev) crev iprop(True) iprop(True) iprop(True) iprop(True)
-        iprop(True)) $$ [Hte Hep Hx] [HΦ]
+        iprop(True) iprop(True)) $$ [Hte Hep Hx] [HΦ]
     · iframe Hpkg Hte Hep Hx
     inext
     iintro ⟨Hrd, -, -, -, -⟩
@@ -220,7 +220,7 @@ theorem ro_FirstRev (hFR : mvcc.metricsTxnWrite.FirstRev.spec (GF := GF) (hG := 
 /-- **`Txn.End.contract` at `*txnReadWrite`.** -/
 theorem txnReadWrite.End.wp_api (hEnd : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG)) :
     txnReadWrite.End.spec (GF := GF) := by
-  intro t0 (γ : mvcc.StoreNames) trace k q B P Q
+  intro t0 (γ : mvcc.StoreNames) trace k q B P Q Z
   iintro %Φ ⟨#Hpkg, Htx, Hk⟩ HΦ
   iapply wp_fupd
   iunfold mvccTxn at Htx

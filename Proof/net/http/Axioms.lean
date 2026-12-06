@@ -2,7 +2,7 @@
 **The HTTP boundary's axioms** (rafthttp stage 4e, 2026-10-23; D38a, D38b, D38c): the statements
 of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration of an address's
 protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
-statement's docstring in `Boundary.lean`); the specs not listed (`respRead_spec`, `HeaderGet_spec`)
+statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
 here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
 (`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
@@ -128,6 +128,9 @@ axiom WithContext_ok : WithContext_spec (GF := GF)
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok (H : HttpNet GF) : ReadAll_resp_spec H
+
+/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`). -/
+axiom respRead_ok (H : HttpNet GF) : respRead_spec H
 
 /-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d). -/
 axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H

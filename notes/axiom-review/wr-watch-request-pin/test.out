@@ -1,0 +1,35 @@
+=== RUN   TestF10Excluded
+    wr_test.go:288: outer(create) +cancel_request{watch_id:7}      pin violated (unknownFields 4 bytes); unpinned: decoded unlike m=true, size 16 > wireLen 258 = false
+    wr_test.go:288: outer(create) +create_request{key:"injected"}  pin violated (unknownFields 12 bytes); unpinned: decoded unlike m=true, size 24 > wireLen 258 = false
+    wr_test.go:288: outer(cancel) +create_request{}                pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 6 > wireLen 256 = false
+    wr_test.go:288: outer(progress) +cancel_request{watch_id:7}    pin violated (unknownFields 4 bytes); unpinned: decoded unlike m=true, size 6 > wireLen 256 = false
+    wr_test.go:288: outer(other) +create_request{}                 pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 2 > wireLen 256 = false
+    wr_test.go:288: create +key "injected"                         pin violated (unknownFields 10 bytes); unpinned: decoded unlike m=true, size 22 > wireLen 258 = false
+    wr_test.go:288: create +start_revision 4                       pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 14 > wireLen 258 = false
+    wr_test.go:288: create +filters [NODELETE]                     pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 14 > wireLen 258 = false
+    wr_test.go:288: create +prev_kv true                           pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 14 > wireLen 258 = false
+    wr_test.go:288: create +watch_id 9                             pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 14 > wireLen 258 = false
+    wr_test.go:288: cancel +watch_id 2                             pin violated (unknownFields 2 bytes); unpinned: decoded unlike m=true, size 6 > wireLen 256 = false
+    wr_test.go:288: progress +field100 (1 MiB, undeclared)         pin violated (unknownFields 1048581 bytes); unpinned: decoded unlike m=true, size 1048585 > wireLen 256 = true
+    wr_test.go:288: outer(other) +field100 (1 MiB, undeclared)     pin violated (unknownFields 1048581 bytes); unpinned: decoded unlike m=true, size 1048581 > wireLen 256 = true
+--- PASS: TestF10Excluded (0.06s)
+=== RUN   TestAdmittedDecodesToModel
+    wr_test.go:376: 200000 random admitted messages: decoded = m, min wireLen - size = 217
+--- PASS: TestAdmittedDecodesToModel (5.76s)
+=== RUN   TestSizeExtremes
+    wr_test.go:414: create, every field max, empty key         proto.Size         30  encoded         30  wireLen        256  slack 226
+    wr_test.go:414: create, 1 filter MinInt32                  proto.Size         42  encoded         42  wireLen        266  slack 224
+    wr_test.go:414: create, 1 filter -1                        proto.Size         42  encoded         42  wireLen        266  slack 224
+    wr_test.go:414: create, 2^20 filters MinInt32              proto.Size   10485798  encoded   10485798  wireLen   10486016  slack 218
+    wr_test.go:414: create, key+end 2^24 each, 2^16 filters    proto.Size   34209839  encoded   34209839  wireLen   34210048  slack 209
+    wr_test.go:414: create, key 2^28                           proto.Size  268435496  encoded  268435496  wireLen  268435712  slack 216
+    wr_test.go:414: cancel MinInt64                            proto.Size         13  encoded         13  wireLen        256  slack 243
+    wr_test.go:414: cancel -1                                  proto.Size         13  encoded         13  wireLen        256  slack 243
+    wr_test.go:414: progress                                   proto.Size          2  encoded          2  wireLen        256  slack 254
+    wr_test.go:414: other                                      proto.Size          0  encoded          0  wireLen        256  slack 256
+--- PASS: TestSizeExtremes (4.71s)
+=== RUN   TestGrpcSendKeepsPins
+    wr_test.go:534: 8 streams x 64 shared admitted messages over real gRPC (etcd's server codec): pins kept, decoded = m
+--- PASS: TestGrpcSendKeepsPins (0.08s)
+PASS
+ok  	wrwatchreqpin.test/gotest	11.854s

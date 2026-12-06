@@ -80,6 +80,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRespCodec
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVService
@@ -2627,7 +2628,7 @@ theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
   ihave %hon := isServerReq_authOn s E ρ $$ Hsrv
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n rfl]
@@ -3909,9 +3910,9 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -3927,12 +3928,13 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
     iexists (LeaseGrantRespM.mk (HdrM.mk cid mid rv t ld) id ttl e)
     isplitl []
     · simp only [pbLeaseGrantResponse]
-      unfold leaseGrantRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hok.2
-      iexists h
-      iframe #
-      ipureintro; exact Hhn
+      iapply (leaseGrantRespSend_of_cells resp h cid mid rv t ld id ttl e Hok.2)
+      iframe Hhf Hid Httl He Hrpb
+      unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+      isplitr
+      · ipureintro; exact Hhn
+      iframe Hcid Hmid Hrev Ht Hl Hhpb
+      ipureintro; exact ufWire_nil _
     · iunfold etcdLeaseGrantSpecAny, etcdLeaseGrantSpecAnyW at Hspec
       iapply Hspec
       · ipureintro; exact Hid0
@@ -3974,7 +3976,7 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iunfold v3rpc.leaseRevokeOut at Hout
   icases Hout with (⟨%Hok, Hh⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid

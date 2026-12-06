@@ -2,7 +2,7 @@
 
 # Its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the statement of
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the statement of
 `Net/Spec/github_com/mit_pdos/etcd_grove/examples/net/rpcdriver/TopLevelRobustness.lean` has premises that
 hold together with `Robust`'s antecedents: two fresh machines (the server and the client) with no
 listener, no connection, and `DistDeploy`'s addresses (`rpcAddrs`, distinct and valid, by evaluation).
@@ -11,7 +11,7 @@ Checked by `etc/premise-witness.py`.
 module
 
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.net.rpcdriver.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 open Robustness
 
-theorem rpcdriver_robust.premisesSat : premise_sat% rpcdriver_robust.spec := by
+theorem rpcdriver_robust.premisesSat : assumption_sat% rpcdriver_robust.spec := by
   intros
   have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), ()))) (freshState ((default : Net.NetLocal), ((), ()))) → m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [system]
   refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),

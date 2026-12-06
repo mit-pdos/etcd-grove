@@ -28,6 +28,25 @@ so the load after it is stuck, not a panic. The proof needs the protocol to say 
 `/leases/internal` request carries the field (as the raft protocol says of a member's `X-PeerURLs`,
 `etcd-rafthttp-addremote-bad-peerurls-panic.md`); until then that case is a `sorry`.
 
+**Why the protocol cannot simply say so (2026-12-05, #85 7439174663).** A request clause "a `POST` to
+`/leases/internal` carries `LeaseTimeToLiveRequest`" contradicts `raftProto_namesOnlyOk`. The handler
+checks no cluster id, so the clause cannot be gated on `clusterHdrOk` as the other clauses are, and the
+names-only peer senders are admitted at any path:
+- `leasehttp.RenewHTTP` (an axiom; `Content-Type: application/protobuf`, as `TimeToLiveHTTP` sends);
+- `promoteMemberHTTP` (`promoteHTTPOk`; a nil body).
+
+Measured with protobuf-go against etcd v3.7.2: `RenewHTTP`'s body (`ID` = 0, 5, 2^40) and the empty body
+each decode as a `LeaseInternalRequest` with no error and `LeaseTimeToLiveRequest == nil`. (Field 1's
+wire type does not match, so it is kept as an unknown field.) The route decided (coordinator-E, #89
+7439197748: option 1, no interim axiom):
+- `TimeToLiveHTTP` and `RenewHTTP` become proved senders (the `ttlhttp` stage's T1);
+- `namesOnlyReq` is narrowed, so a names-only `POST` to `/leases/internal` must carry a body decoding
+  with the field set;
+- `promoteHTTPOk` gains its fixed path, discharged from the pathless peer URLs (`types.plainPeerURL`);
+- the handler is proved over the clause.
+
+Owner: the `ttlhttp` stage (fd2397cc).
+
 ## Notes
 
 Found by code reading (2026-12-04); no test. A test would POST an empty body to `/leases/internal` of a

@@ -4,3 +4,6 @@
 # take them as `@` callees.
 fmt_Errorf:
 fmt_Printf:
+# (F2b-2 (a), 2026-12-05) fmt.Errorf of a format with no w directive (an *errors.errorString), shared:
+# the server, k8s and bbolt (`Tx.WriteTo`) use it
+fmt_ErrorfPlain:

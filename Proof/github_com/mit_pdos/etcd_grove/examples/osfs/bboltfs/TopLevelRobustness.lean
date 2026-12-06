@@ -11,6 +11,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs.Results
 public import Robustness.CrashBelow
+public import GooseLang.Ext.Fs.EnvTransfer
 
 @[expose] public section
 
@@ -45,6 +46,7 @@ variable [GoGlobalContext] {GF : BundledGFunctors}
 (`Spec/github_com/mit_pdos/etcd_grove/examples/osfs/bboltfs/TopLevelRobustness.lean`). -/
 theorem bootCrashRobust : bootCrashRobust.spec := by
   intro lctx sem package_sem dir σ g Hinit Hdir Hnone
+  refine Fs.fsExts_robust AnyStep P1 ?_
   refine Robustness.Robust.of_single_crashing_below fun hf n κs t2 σ2 b _ Hsteps => ?_
   exact bootCrashSafety_bounded (GF := fsGF) (n + 1) (2 ^ 30) (Nat.le_refl _) σ g dir hf.1 hf.2.1
     Hinit Hdir Hnone n κs t2 σ2 b Hsteps (by omega) hf.2.2

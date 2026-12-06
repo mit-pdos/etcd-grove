@@ -177,6 +177,8 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
     auth.authStore.RoleGrantPermission.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name w b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hnamelen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   ihave #Htn : auth.typeNamesOk (GF := GF) $$ []
   · iapply auth.typeNamesOk_of_init
     iPkgInit
@@ -540,14 +542,14 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       wp_bind (App (Val #(methods ti.ty go!"UnsafePutRole" ti.v)) (Val #rl))
       iapply HPutR $$ %st0 %Post %rl %rr' %(grantPerms ps w) %AuthSess.init [HL Hrc Hsw Hrm]
       · iframe HL Hrc Hsw Hrm; ipureintro; rw [hrn]
-        exact ⟨by decide, List.length_pos_iff.2 ((Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
+        exact ⟨by decide, List.length_pos_iff.2 ((stepOk_at Hok st0 Hl0).2.2.2.2 name (by rw [Hlook]; rfl)),
           Hnamelen st0 Hl0 name (by rw [Hlook]; rfl), hgp, auth.grantPerms_sorted ps w Hsrt0⟩
       inext
       iintro ⟨HL, Hsw, Hrr⟩
       (try wp_auto)
       ihave HL : Lk (putRole st0 name (grantPerms ps w)) Post $$ [HL]
       · iExactEq HL; rw [hrn]
-      obtain ⟨Hrevfit, Hfit, -⟩ := Hok st0 Hl0
+      obtain ⟨Hrevfit, Hfit, -⟩ := stepOk_at Hok st0 Hl0
       have Hfit' := (Hfit _ _ hstep rfl).1
       ihave #Hcn := capNextM_use M hs _ st0 _ Hl0 hstep $$ Hcap
       wp_apply (h_commitRevision st R M P f T Wb ti Lk Sw (putRole st0 name (grantPerms ps w)) Post hs st0)
@@ -555,9 +557,9 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
       · ipureintro
         refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 =>
           permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2) (hkeys h1 h2), ?_⟩
-        intro hM; subst hM; exact Hl0
+        intro hM; exact absurd hM (by simp [HMon])
       have Hl1 := histLast_after M hs (putRole st0 name (grantPerms ps w)) rev
-        (fun h => by subst h; exact Hl0) Hrev
+        (fun h => absurd h (by simp [HMon])) Hrev
       imod (authSnapF_of_last M _ _ Hl1) $$ Hown with ⟨Hown, #Hsnap⟩
       (try wp_auto)
       wp_bind (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"refreshRangePermCache"))

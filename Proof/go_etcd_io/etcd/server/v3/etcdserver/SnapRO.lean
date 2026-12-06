@@ -112,7 +112,8 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
 `auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
-`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`). -/
+`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
+admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
@@ -517,9 +518,8 @@ instance srvSnapRO_persistent (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 
 /-- (2026-11-01, J8a-1, item 7) **The auth store's contract mode off, from auth off**: `authOn` is the
 mode's `isOn`, which only `.off` is not (`specSnapM`'s `hoff` from the run's `authOn = false`). -/
-theorem authMode_off_of (E : apply.AEnv GF) (h : E.authOn = false) : E.authMode = auth.AuthMode.off := by
-  unfold apply.AEnv.authOn at h
-  cases hm : E.authMode <;> simp_all [auth.AuthMode.isOn]
+theorem authMode_off_of (E : apply.AEnv GF) (h : E.authOn = false) : E.authMode = auth.AuthMode.off :=
+  E.authOff h
 
 /-- (2026-11-01, J8a-1, item 5) **The bundle at the next backend**: `srvSnapRO` at the environment
 `E'` a snapshot install moves to (`beSucc`: the store's handle and names, the auth store's reader

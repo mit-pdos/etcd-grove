@@ -220,7 +220,7 @@ needs a candidate the model drops.
 - `data_durable_zeros.go`: "Excluded: size 4096 holding anything else than the page or zeros":
   any byte-wise mix of MAGIC's page and zeros is allowed; say "a byte that is neither".
 - `valAt`'s docstring (`Impl.lean:153-154`): F5's condition.
-- `SemOk.lean:5`: "e.g. `NoTear.lean`" (deleted); now `Premises.lean`'s `SectorWhole`.
+- `SemOk.lean:5`: "e.g. `NoTear.lean`" (deleted); now `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)'s `SectorWhole`.
 - `TrustedCode/os.lean:300`: "`PWriteFinish` writes all of the data with errno 0, or a prefix with a
   nonzero errno": it also writes a non-empty prefix with errno 0 (a short write), which the loop
   handles; the sentence after says so. Older than this commit.
@@ -269,7 +269,7 @@ unchanged since round 6 and were not re-attacked.
   - `data_inflight_changes.go` is rewritten: one change per file; any value seen by a racing read;
     the `Mmap` moved before the write.
   - `data_durable_zeros.go` now allows any byte-wise mix, excluding only a byte that is neither.
-  - `SemOk.lean` now points to `Premises.lean`.
+  - `SemOk.lean` now points to `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`).
   - `TrustedCode/os.lean` now mentions the short write with errno 0.
   - The `Tests.lean` header now describes `CacheOk`.
   - Stale Lean names are fixed in the other examples.

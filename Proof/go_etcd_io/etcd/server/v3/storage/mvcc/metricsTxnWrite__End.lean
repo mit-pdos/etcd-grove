@@ -29,7 +29,7 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
     (hEnd : mvcc.storeTxnRead.End.spec (GF := GF) (hG := hG))
     (hEndW : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG)) :
     mvcc.metricsTxnWrite.End.spec (GF := GF) (hG := hG) := by
-  intro trace mw s γ kind crev Z Y G R Tr
+  intro trace mw s γ kind crev Z Y G R Tr Zu
   wp_start as ⟨Htx, Hpre, Hx⟩
   ihave Hmi : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -98,12 +98,12 @@ theorem mvcc.metricsTxnWrite.End.wp_proof
       wp_apply HcdA
       (try wp_auto)
       -- the deferred `tw.TxnWrite.End()`: `storeTxnWrite.End`
-      wp_apply (hEndW trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R)
+      wp_apply (hEndW trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R Zu)
         $$ [$Htw $Hhook $HP $Hok $Hq $HG $HFG $Hcb]
-        as ⟨Hrd, #HZ, #Hcert, HqP, HG, HR⟩
+        as ⟨Hrd, #HZ, #Hcert, HqP, HG, HR, HZu⟩
       (try wp_auto)
       iapply HΦ
-      iframe Hrd HZ Hcert Htrc HqP HG HR
+      iframe Hrd HZ Hcert Htrc HqP HG HR HZu
 
 end proof
 

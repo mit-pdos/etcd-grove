@@ -33,7 +33,7 @@ import (
 // page at any time between writes, so any intermediate value can be on disk.
 // The candidates of a byte are exactly the values it can have on disk; the
 // stamps record which values existed together, for the premises of the
-// clients that need more (premise_sector_whole.go; bbolt's P1).
+// clients that need more (assumption_sector_whole.go; bbolt's P1).
 func CrashCandidates(dir string) {
 	f, _ := os.Create(dir + "/f")
 	f.WriteAt(fill(1024, 'Z'), 0)

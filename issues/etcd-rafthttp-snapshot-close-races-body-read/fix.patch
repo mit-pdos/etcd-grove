@@ -1,0 +1,51 @@
+diff --git a/pkg/ioutil/readcloser.go b/pkg/ioutil/readcloser.go
+--- a/pkg/ioutil/readcloser.go
++++ b/pkg/ioutil/readcloser.go
+@@ -17,6 +17,7 @@ package ioutil
+ import (
+ 	"fmt"
+ 	"io"
++	"sync/atomic"
+ )
+
+ // ReaderAndCloser implements io.ReadCloser interface by combining
+@@ -33,6 +34,9 @@ var (
+
+ // NewExactReadCloser returns a ReadCloser that returns errors if the underlying
+ // reader does not read back exactly the requested number of bytes.
++//
++// Close may be called concurrently with Read, as net/http does with a
++// request body.
+ func NewExactReadCloser(rc io.ReadCloser, totalBytes int64) io.ReadCloser {
+ 	return &exactReadCloser{rc: rc, totalBytes: totalBytes}
+ }
+@@ -40,16 +44,16 @@ func NewExactReadCloser(rc io.ReadCloser, totalBytes int64) io.ReadCloser {
+ type exactReadCloser struct {
+ 	rc         io.ReadCloser
+-	br         int64
++	br         atomic.Int64
+ 	totalBytes int64
+ }
+
+ func (e *exactReadCloser) Read(p []byte) (int, error) {
+ 	n, err := e.rc.Read(p)
+-	e.br += int64(n)
+-	if e.br > e.totalBytes {
++	br := e.br.Add(int64(n))
++	if br > e.totalBytes {
+ 		return 0, ErrExpectEOF
+ 	}
+-	if e.br < e.totalBytes && n == 0 {
++	if br < e.totalBytes && n == 0 {
+ 		return 0, ErrShortRead
+ 	}
+ 	return n, err
+@@ -59,7 +63,7 @@ func (e *exactReadCloser) Close() error {
+ 	if err := e.rc.Close(); err != nil {
+ 		return err
+ 	}
+-	if e.br < e.totalBytes {
++	if e.br.Load() < e.totalBytes {
+ 		return ErrShortRead
+ 	}
+ 	return nil

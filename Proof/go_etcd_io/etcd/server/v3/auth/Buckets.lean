@@ -68,7 +68,15 @@ and back (auth-schema-fix, the review's MAJ-2: without them one record had two e
 `zz_review_optsuf_test.go`); a nil `Options` (`UnsafePutUser` of a message without one) is encoded
 without field 4, unlike an empty one, hence the `Option`. Every later put of the user copies the
 stored message (`UserChangePassword`, `UserGrantRole`, `UserRevokeRole`, `RoleDelete`), so the
-stored value carries on. -/
+stored value carries on.
+
+(#89, 2026-12-05, coordinator-E #89 7444500563; `notes/axiom-review/unmarshaluser-utf8.md`, H1)
+`npOk`: a no-password user has an `Options` message. `NoPassword` is a field of `UserAddOptions`
+(`api/v3/authpb/auth.proto`: `User.options`, `UserAddOptions.no_password`), so no Go `authpb.User` has
+`NoPassword` set with a nil `Options`; until then such a record was a `UserRec`, `ownUser`/`ownUserX`
+of it unsatisfiable (`userOptsIs o true none` is false), and `proto.MarshalUser.spec` and
+`proto.UnmarshalUser.spec` held of it only vacuously or by reading the opaque `userEncode` of a record
+with no message. -/
 structure UserRec where
   name : GoString
   password : GoString
@@ -76,8 +84,9 @@ structure UserRec where
   noPassword : Bool
   optsUF : Option GoString
   optsOk : userOptsUfOk optsUF
+  npOk : noPassword = true → optsUF ≠ none
 
-instance : Inhabited UserRec := ⟨⟨[], [], [], false, none, userOptsUfOk_none⟩⟩
+instance : Inhabited UserRec := ⟨⟨[], [], [], false, none, userOptsUfOk_none, nofun⟩⟩
 
 /-- An `authpb.Permission` as data, its type as the `int32` on the wire (`permOfWire`). -/
 structure PermW where
@@ -452,7 +461,7 @@ theorem roleOutX_persist (E : CoPset) (r : Loc) (st : AuthState) (name : GoStrin
 `on γa`, a recorded state of the history. -/
 def authSnap (M : AuthMode) (st : AuthState) : IProp GF :=
   match M with
-  | .off => iprop(⌜st.enabled = false⌝)
+  | .offN _ => iprop(⌜st.enabled = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ i : Nat, authStateAt γa i st)
 
@@ -493,7 +502,7 @@ variable [sem : go.Semantics]
 `authSnap`, in `on γa` recorded at an index at least `i`. -/
 def authSnapFrom (M : AuthMode) (i : Nat) (st : AuthState) : IProp GF :=
   match M with
-  | .off => iprop(⌜st.enabled = false⌝)
+  | .offN _ => iprop(⌜st.enabled = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ j : Nat, authStateAt γa j st ∗ ⌜i ≤ j⌝)
 

@@ -26,18 +26,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 theorem rafthttp.NewRoundTripper.wp_proof
     (hNTT : transport.NewTimeoutTransport.spec (GF := GF) (hG := hG)) :
     rafthttp.NewRoundTripper.spec (GF := GF) (hG := hG) := by
-  intro H tls dt Htls
+  intro tls dt Htls
   wp_start
   ihave #Htp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport $$ []
   · iPkgInit
   wp_auto
-  wp_apply hNTT H tls dt (W64 0) (W64 0) Htls as %tr %err Hres
+  wp_apply hNTT tls dt (W64 0) (W64 0) Htls as %tr %err Hres
   iapply HΦ
   icases Hres with (%Hne | ⟨%He, #Hrt⟩)
   · ileft; ipureintro; exact Hne
-  · iright; iframe #; isplitl
+  · iright; isplitl
     · ipureintro; exact He
-    · ipureintro; exact ⟨tr, rfl⟩
+    · iunfold transport.peerRtOk; isplitl
+      · ipureintro; exact ⟨tr, rfl⟩
+      · iexact Hrt
 
 end proof
 

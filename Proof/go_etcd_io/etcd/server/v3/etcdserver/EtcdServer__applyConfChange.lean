@@ -315,7 +315,8 @@ local macro "succ_tail" : tactic => `(tactic| (
       backend.rbPart d.γB membership.clusterBkts rs.bk)
     iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
       (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
-    (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)) $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
+    (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
+    $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
     try simp only [↓reduceIte]
@@ -510,7 +511,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
   intro s cc ep m cs v3 ci ua E γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
-    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz Hcfg Hv3p
+    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -641,7 +642,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl membership.rcStatic rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
       cid ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-      iprop(True) iprop(True) (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)) $$ [Hcm Hm Hbef]
+      iprop(True) iprop(True) (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
+      (fun h => absurd h Bool.false_ne_true)) $$ [Hcm Hm Hbef]
       as ⟨Hbef, Hpost⟩
     · iframe #; iframe
       simp only [Bool.false_eq_true, ↓reduceIte]

@@ -111,7 +111,6 @@ public import Proof.k8s_io.apimachinery.pkg.api.errors.NewInternalError
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.New
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__Watch
 public import Proof.k8s_io.apimachinery.pkg.fields.Set__Get
-public import Proof.fmt.ErrorfPlain
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.getNewItemFunc
 public import Proof.go_etcd_io.etcd.client.v3.getPrefix
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.getTypeName
@@ -372,10 +371,6 @@ theorem «attribute».wp_Int :
 theorem «attribute».wp_String :
     EtcdGrove.«attribute».String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.«attribute».String.wp_proof
-
-theorem fmt.wp_ErrorfPlain :
-    EtcdGrove.fmt.ErrorfPlain.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.fmt.ErrorfPlain.wp_proof
 
 theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=

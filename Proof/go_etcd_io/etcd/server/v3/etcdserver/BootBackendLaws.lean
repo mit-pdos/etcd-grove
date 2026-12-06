@@ -87,13 +87,13 @@ backend's committed keys (`ReadTx`) and the batch transaction's buffered ones (t
 hook's keys (`CindexBackend.lean`), nor from the protocol's invariant, which keeps only bounds of the
 stored index, not this history. -/
 abbrev bootstrapBackend.metaSnap.law : Prop :=
-  ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF), inv applyN (consInv (GF := GF) γA Rw) ⊢
+  ∀ (cl : Cluster) (γA : ApplyNames) (Rw : TRow GF) (Lk : TLink GF), inv applyN (consInv (GF := GF) γA Rw Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗
           bootMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b))
 
@@ -101,25 +101,25 @@ abbrev bootstrapBackend.metaSnap.law : Prop :=
 in `InvRunRes.lean`): at the trivial image row, the meta reads with a reader slot the caller pays
 (`applyMetaAt`, `applyMetaAt_of_boot`). -/
 theorem bootstrapBackend.metaSnap.rows (hMS : bootstrapBackend.metaSnap.law (GF := GF)) (cl : Cluster)
-    (γA : ApplyNames) :
-    inv applyN (consInv (GF := GF) γA) ⊢
+    (γA : ApplyNames) (Lk : TLink GF := TLink.triv) :
+    inv applyN (consInv (GF := GF) γA TRow.triv Lk) ⊢
     □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗ metaSlot γB P b -∗
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P Ir')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) := by
   iintro #Hinv
-  ihave #H := hMS cl γA TRow.triv $$ Hinv
+  ihave #H := hMS cl γA TRow.triv Lk $$ Hinv
   iintro !> %π %γB %P %D %Hp Hk Hf
   icases H $$ %π %γB %P %D %Hp Hk Hf with ⟨Hk, Hf, HW⟩
   iframe Hk Hf
-  iintro %W %b Hb Hsl
+  iintro %Ir' %W %b Hb Hsl
   iapply applyMetaAt_of_boot
   iframe Hsl
-  iapply HW $$ Hb
+  iapply HW $$ %Ir' %W %b Hb
 
 end laws
 

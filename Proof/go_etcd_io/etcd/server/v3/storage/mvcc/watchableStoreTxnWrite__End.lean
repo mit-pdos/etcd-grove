@@ -153,7 +153,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     (hRev : mvcc.storeTxnWrite.Rev.spec (GF := GF) (hG := hG))
     (hNotify : mvcc.watchableStore.notify.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG) := by
-  intro trace tw s st γ ilog pend puts deletes putSize P crev ld G R Tr
+  intro trace tw s st γ ilog pend puts deletes putSize P crev ld G R Tr Zu
   wp_start as ⟨Hw, #Hhook, HPh, #HokN, HG, #HFG, Hcb⟩
   iunfold mvcc.isWatchTxnWriteT at Hw
   iNamed Hw
@@ -191,7 +191,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       iapply Hcore; iexact HYc
     ihave Hcb := (mvcc.wsEndCbY_nil_iff γ ilog crev R).1 $$ Hcb
     wp_apply (hEnd trace mw st γ.st (.write ilog [] puts deletes putSize) crev iprop(True)
-        (mvcc.slotYc γ.st ilog crev) G R Tr) $$ [$Hte HPh HG Hcb]
+        (mvcc.slotYc γ.st ilog crev) G R Tr Zu) $$ [$Hte HPh HG Hcb]
       as ⟨Hrd, -, Hpost, Htrc, HX⟩
     · isplitl [HPh]
       · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh; rw [mvcc.logQPre_nil]
@@ -202,10 +202,10 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       iframe HG HFG Hcb
     simp only [mvcc.txnEndPostH, mvcc.txnEndXPost, mvcc.commitLog, ↓reduceIte, mvcc.logQPost_nil]
     icases Hpost with ⟨#Hc, -⟩
-    icases HX with ⟨HG, HR⟩
+    icases HX with ⟨HG, HR, HZu⟩
     (try wp_auto)
     iapply HΦ
-    iframe Hrd Hc Htrc HG HR
+    iframe Hrd Hc Htrc HG HR HZu
   have hne : pend ≠ [] := fun h => Hif (hpend.1 h)
   (try wp_auto)
   rw [method_unfold (t := go.GoType.PointerType watchableStoreTxnWrite.ty) (m := go!"Rev")]; wp_call
@@ -322,24 +322,16 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv =
           ⟨true, { kv with modRev := W64 (ilog.length : Int) }, none⟩ := by
         unfold mvcc.evOfKv; rw [if_pos Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc { kv with modRev := W64 (ilog.length : Int) }
+        DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, slice.nil, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]
@@ -390,23 +382,14 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv = ⟨false, kv, none⟩ := by
         unfold mvcc.evOfKv; rw [if_neg Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc kv DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, Bool.false_eq_true, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, slice.nil, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, Bool.false_eq_true, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]
@@ -504,7 +487,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
   -- the lock's outer quarter of the committed log's authority, lent to the commit (unit W-K)
   icases mvcc.body_commit s γ σ' $$ HP with ⟨Hq, Hcommit⟩
   wp_apply (hEnd trace mw st γ.st (.write ilog pend puts deletes putSize) crev iprop(True) Y G
-      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr) $$ [$Hte HPh Hq HG Hcb]
+      iprop(mvcc.wsSlot γ 1 (ilog ++ [pend]) ∗ R) Tr Zu) $$ [$Hte HPh Hq HG Hcb]
     as ⟨Hrd, -, Hpost, Htrc, HX⟩
   · isplitl [HPh Hq]
     · simp only [mvcc.txnEndPreH]; iexists P; iframe Hhook HPh HokN
@@ -512,7 +495,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     simp only [mvcc.txnEndX]
     iframe HG HFG Hcb
   simp only [mvcc.txnEndXPost]
-  icases HX with ⟨HG, Hslot, HR⟩
+  icases HX with ⟨HG, ⟨Hslot, HR⟩, HZu⟩
   have hcl : mvcc.commitLog ilog pend = ilog ++ [pend] := by
     unfold mvcc.commitLog; rw [if_neg hne]
   simp only [mvcc.txnEndPostH, hcl, mvcc.logQPost_ne γ.st ilog pend hne Hwq]
@@ -552,7 +535,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     exact ⟨hs'', hsr'', hur''⟩
   (try wp_auto)
   iapply HΦ
-  iframe Hrd Hc Htrc HG HR
+  iframe Hrd Hc Htrc HG HR HZu
 
 end proof
 

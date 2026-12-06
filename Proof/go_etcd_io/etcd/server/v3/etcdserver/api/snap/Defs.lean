@@ -207,7 +207,7 @@ name is. It is what lets `RemoveMatchFile`'s `filepath.Join(sd, name)` of a name
 the names etcd writes in this claim are `os.CreateTemp(s.dir, "tmp")`'s temporary files (`snap/db.go:40`: `tmp`
 and a decimal number) and the probe's `.touch`; the canonical `%016x.snap.db` names are not this claim's; and ext4 on
 configuration C refuses a path component over 255 bytes (`ENAMETOOLONG`, `TestNoIoErrNameTooLong`,
-`examples/osfs/semantics/premise_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
+`examples/osfs/semantics/assumption_no_io_err.go`), so no longer name ever exists there. At the committed bound, as the
 no-directory fact, so that a first start's carve establishes it (the claim of a reused inode keeps old entries).
 
 (F1 option 2, 2026-12-04, #50 7422122844) At the claim's directory `J` and history `h`: `snapDirOwnAt p J h`, which
@@ -260,9 +260,22 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
+/-- **What the exact-size reader's `Close` returns** (F2b-1, 2026-12-05; `examples/axiomcx/pipeclose`):
+`pkg/ioutil`'s `exactReadCloser.Close` returns `rc.Close()`'s error (the pipe reader's: `nil`,
+`io.rcCloseOk`), then `ErrShortRead` if fewer than the total bytes were read, else `nil`. `ErrShortRead`
+is `fmt.Errorf("ioutil: short read")`, which without a verb is `errors.New`: an `*errors.errorString`
+whose `Error()` returns its message. -/
+def closeErr (err : GoInterface) : IProp GF :=
+  iprop(⌜err = GoInterface.nil⌝ ∨ ∃ (x : Loc) (msg : GoString),
+    ⌜err = interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #x⌝ ∗
+    □ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType _root_.Perennial.errors.errorString.ty)
+        go!"Error" #x)) (Val #())) {{ Φ }})
+
 /-- `m`'s fields, read-only (see the file header; opaque until 2026-11-19, when `CloseWithError` was
 translated and proved): the raft message `ml`; the total size, not negative; the reader, an
-exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns; `closeC`, a
+exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns `snap.closeErr` (F2b-1,
+2026-12-05: `nil`, or `ioutil.ErrShortRead` after a short stream, an `*errors.errorString`); `closeC`, a
 channel of booleans whose receives carry nothing (`isChanBag` at `True`); and (prove-grpcsmall,
 2026-11-20) the raft message `ml` itself, read-only at some content (`NewMessage`'s read-only
 argument, which the promoted getters read). `NewMessage` makes it
@@ -277,7 +290,7 @@ def msgRO (m ml : Loc) (rc : GoInterface) : IProp GF :=
       □ (∀ Φ : List w8 → Prop, backend.readerStreams rc Φ -∗ backend.readerStreams rd Φ) ∗
       □ {{ (True : IProp GF) }}
           (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-        {{ (err : GoInterface), RET #err; True }}) ∗
+        {{ (err : GoInterface), RET #err; closeErr err }}) ∗
     (∃ (c : Loc) (γc : ChanNames),
       structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message go!"closeC" m ↦□ c ∗
       isChanBag γc c (V := Bool) (fun _ => iprop(True))) ∗

@@ -48,7 +48,8 @@ variable [sem : go.Semantics]
 /-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): the admin requests, each a `csContract`
 (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests: their write side is not
 translated), with the write right `RW` of the auth buckets (D22, 2026-10-23), admitted in the mode
-`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`). -/
+`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`; since
+#89 step 1d.0, 2026-12-05, in every mode). -/
 def isAuthStoreAdmin (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
@@ -303,16 +304,14 @@ theorem permVerdict_isOn (M : auth.AuthMode) (info : auth.AuthInfo) (key rangeEn
   iintro H
   ihave %Hoff := auth.permVerdict_off M info key rangeEnd op err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 theorem adminVerdict_isOn (M : auth.AuthMode) (ai : Option auth.AuthInfo) (err : GoInterface) :
     auth.adminVerdict (GF := GF) M ai err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   iintro H
   ihave %Hoff := auth.adminVerdict_off M ai err $$ H
   ipureintro
-  intro h
-  exact Hoff ((auth.AuthMode.isOn_false_iff M).1 h)
+  exact Hoff
 
 /-- **The apply package's `isAuthStore`, of the real store** at `st` (`auth.authInv st R M`) in
 its mode `M`, with the reader resource `auth.authRd st R M`: the permission checks,

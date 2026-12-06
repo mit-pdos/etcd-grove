@@ -2295,6 +2295,17 @@ theorem isWatchableStore_agree
   simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at Heq2
   exact GoGlobalContext.intoVal_inj_loc Heq2
 
+
+/-- **A key-value a range returned, fixed for good** (`sendWatch`'s `PrevKv`): `kvPtrIs true` (fresh, owned,
+its unknown fields nil) as `kvPtrFixed`. -/
+theorem kvPtrIs_fixed (p : Loc) (kv : EtcdKv) (E : CoPset) :
+    kvPtrIs (GF := GF) true p kv ⊢ |={E}=> kvPtrFixed p kv := by
+  unfold kvPtrIs
+  simp only [↓reduceIte]
+  iintro ⟨%ks, %st, %sc, #Hks, %vs, #Hvs, Hp⟩
+  iapply (kvPtrFixed_intro p st ks vs sc kv DFrac.discard DFrac.discard E)
+  iframe Hp Hks Hvs
+
 end reprs
 
 end mvcc
