@@ -209,7 +209,7 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
   unfold bodyStream
   icases Hs with ⟨Hs, %Hpre⟩
   cases rd with
-  | nil => exact absurd rfl Hpre.2
+  | nil => exact absurd rfl Hpre.2.1
   | ok ri =>
   ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
   unfold _root_.Perennial.io.isInit

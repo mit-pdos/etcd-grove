@@ -87,7 +87,8 @@ abbrev snap.Snapshotter.SaveDBFrom.spec : Prop :=
     (img : w64 → backend.Data → IProp GF) (Rm : w64 → IProp GF) (T : Nat),
   (∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T) →
   {{ isSnapshotter (GF := GF) ss sd ∗ snapDirInvH sd γd img Rm ∗
-      http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T }}
+      http.streamReaderOk rd Src Pre Φ e ∗ http.ioEOF e ∗ Src r0 ∗ □ img id D ∗ ⧖ T ∗
+      ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝ }}
     (App (App (Val (ss @!! go.GoType.PointerType
         _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty @!!
         go!"SaveDBFrom")) (Val #rd)) (Val #id))

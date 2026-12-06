@@ -1126,9 +1126,18 @@ reads stay in `Pre`; `EOF` only at a complete stream, in `Φ` (`bodyStreamRead_s
 2026-11-21) What it has read is in `Pre`, and the reader is not `nil` (Go's server gives a handler a
 request whose `Body` is never `nil`, go1.27.3 `net/http/request.go:181`: "For server requests, the
 Request Body is always non-nil"): until then opaque, now
-the raw fact with those two, what `io.ReadFull` of it needs (`ReadFull_stream_ok`, proved). -/
+the raw fact with those two, what `io.ReadFull` of it needs (`ReadFull_stream_ok`, proved).
+(#88 F1, 2026-12-06, coordinator-E #88 7454061123; review `notes/axiom-review/savedbfrom-writeto.md`)
+**Once it has yielded a byte, its dynamic type has no `WriteTo` method**, which `io.Copy` would call
+in place of `Read` (go1.27.3 `io/io.go:410`; `snap.Snapshotter.SaveDBFrom` copies the body with it).
+True of go1.27.3's server: a request's `Body` is `*http.body` (`transfer.go`, `readTransfer`), wrapped
+in `*expectContinueReader` (`server.go`, `Expect: 100-continue`) or `*maxBytesReader`
+(`MaxBytesReader`); none has a `WriteTo`. The one body with a `WriteTo`, `http.NoBody` (`http.go:196`,
+set for an empty body), never yields a byte (`Read` is `(0, io.EOF)`), so the clause holds of it
+vacuously; stated with `r ≠ []` so as not to name it. -/
 def bodyStream (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) : IProp GF :=
-  iprop(bodyStreamRaw rd Pre Φ r ∗ ⌜Pre r ∧ rd ≠ GoInterface.nil⌝)
+  iprop(bodyStreamRaw rd Pre Φ r ∗ ⌜Pre r ∧ rd ≠ GoInterface.nil ∧
+    (r ≠ [] → ∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none)⌝)
 
 /-- **A received request's body** (D42): the request's bytes for a request its protocol does not
 stream (`bodyReader`); for one it does, a stream in `Pre` and `Φ` of the protocol's contract
@@ -2052,6 +2061,16 @@ theorem bodyReader_readerOkUntil (hR : bodyRead_spec (GF := GF)) (ri : GoInterfa
       · ileft; iexact Hs
       · iright; iexact Hs
   ipureintro; exact Hty
+
+/-- (#88 F1) A streamed request body that has yielded a byte has no `WriteTo` (`bodyStream`). -/
+theorem bodyStream_noWriteTo (rd : GoInterface) (Pre Φ : List w8 → Prop) (r : List w8) (hr : r ≠ []) :
+    bodyStream (GF := GF) rd Pre Φ r ⊢ bodyStream rd Pre Φ r ∗
+      ⌜∀ ri : GoInterfaceOk, rd = GoInterface.ok ri → methodSet ri.ty !! go!"WriteTo" = none⌝ := by
+  unfold bodyStream
+  iintro ⟨Hs, %H⟩
+  iframe Hs
+  ipureintro
+  exact ⟨H, H.2.2 hr⟩
 
 /-- A streamed request body's reader keeps the stream contract (`bodyStreamRead_spec`; D42). -/
 theorem bodyStream_streamReaderOk (hR : bodyStreamRead_spec (GF := GF)) (rd : GoInterface)
