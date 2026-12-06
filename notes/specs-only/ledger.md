@@ -18556,3 +18556,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `CacheFacts`/`CacheGetFacts` lemmas get `_src` versions over the sources at any prefix, and the old names
   are their instances, so the single-process cache example is unchanged.
 - **Decision.** Proof-internal (cachelin helper C); reported to the lead.
+
+## 2026-12-05 — `cacheGet` takes the level-`0` token; the readers' store readers from a pool (cachelin step 5)
+
+- **Spec.** `cacheGet.spec` (`Spec/.../dist/client/cacheGet.lean`, internal to `RunCache`, new on this branch):
+  `threadTok` in its pre and post becomes `levelTok 0`.
+- **Defect (too strong, not false).** `cacheGet` needs a cache store reader (`cacheReader`) per call, and
+  `cacheHistory`'s readers run through perclient's `History`, which hands each call its resource `P` up front and
+  passes nothing from one call of a client to the next. A reader per call would bound `w · nops` by `New`'s
+  `2^30 - 2` readers, in no bound of the deployment. Lending the readers for thread tokens (as Perennial's
+  `threadPool`) needs the call's level-`1` token, which the whole `threadTok` in `cacheGet`'s pre kept.
+- **Evidence.** `cacheGet.wp_proof` uses only `levelTok 0` (the cache's `Get` takes it); its proof is unchanged
+  but for that.
+- **Change.** As above: a weaker pre (the caller keeps `threadTokFrom 1`). `cacheHistory`'s apply closure splits the
+  call's thread token, borrows a reader from `CacheRdPool.lean`'s pool with its level-`1` token (the orchestrator's own
+  level-`1` token deposited in the pool, so `threadBound GF ≤ 2^30`, `RunCache.spec`'s premise, suffices for
+  `2^30 - 2` readers), and gives it back after `cacheGet`. Per-slot tickets let `RunCache` close the pool after
+  `History` (its token and a reader back for its own `Get`).
+- **Decision.** Proof-internal (cachelin helper E); reported to the lead.

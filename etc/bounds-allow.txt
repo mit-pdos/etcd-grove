@@ -254,6 +254,9 @@ spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/RunAu
 # than `receiptBound`, one receipt per iteration) and `RunWatch`'s and `RunCache`'s `receiptBound GF ≤ 2 ^ 56`. Discharged at the
 # machine's boot from the start's `receiptBound ≤ etcdSteps`, not a top-level premise (as kvremote's `Orch`).
 spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(GenAllR|RunWatch|RunCache)\.lean$
+# (#84 cachelin, 2026-12-05) `cacheHistory`'s `receiptBound GF ≤ 2 ^ 63`: lintest's counter clock's (`CounterClock`), as
+# kvremote's `Orch` (`kvOrchPre`); from the cache workload's share (`cacheShare`), itself from the start, not a top-level premise.
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory\.lean$
 
 # (F8, 2026-11-26) the full dispatch's machine-level pure facts (`orchMachinePure`, `nodeMachinePure`): the logic's
 # thread bound (`newClient`'s, the `Run*` arms') and the receipt bound (`RunWatch`/`RunCache`'s `GenAll` receipts),

@@ -166,38 +166,15 @@ def cacheQ (γ : PendHNames) (γp : RdNames) (id : w64) (i : GoInterface) : IPro
   iprop(∃ (j : Nat) (x : Input), ⌜i = boxIn x⌝ ∗ slotUsed γ (sint.nat id) j x ∗
     rdDone γp (sint.nat id, j))
 
-theorem bigSepL_true {α : Type} : ∀ l : List α, ⊢ ([∗list] _x ∈ l, (iprop(True) : IProp GF))
-  | [] => BigSepL.bigSepL_nil.2
-  | _ :: l => by
-    iapply BigSepL.bigSepL_cons.2
-    isplitl []
-    · itrivial
-    · iapply bigSepL_true l
-
-/-- `n * m` units are `n` calls' worth of `m` (remote's `budUnits_calls`, at a list). -/
-theorem budUnits_rep (a : GoString) (r : Nat) : ∀ n,
-    budUnits (Gg := hG.goose_globalGS) a (n * r) ⊢
-      [∗list] _x ∈ List.replicate n (), budUnits (Gg := hG.goose_globalGS) a r
-  | 0 => by
-    iintro -
-    simp only [List.replicate]
-    iapply BigSepL.bigSepL_nil.2; iempintro
-  | n + 1 => by
-    rw [Nat.succ_mul]
-    iintro H
-    ihave ⟨Hn, Hm⟩ := budUnits_split (Gg := hG.goose_globalGS) a r (n * r) $$ H
-    simp only [List.replicate]
-    iapply BigSepL.bigSepL_cons.2
-    iframe Hm
-    iapply budUnits_rep a r n $$ Hn
+/-- Client `c`'s budget for `n` calls (`readTries` units each, a writer's; nothing for a reader). -/
+def cacheBud (ns : List GoString) (c n : Nat) : IProp GF :=
+  if c < ns.length then budUnits (Gg := hG.goose_globalGS) (ns.getD c default) (n * readTries)
+  else iprop(True)
 
 /-- **`nops` calls of client `c`** from its slots `l` and its budget. -/
 theorem cacheCalls_intro (γ : PendHNames) (γp : RdNames) (ns : List GoString) (m c : Nat) :
     ∀ l : List Nat, (∀ j ∈ l, j < m) →
-      ([∗list] j ∈ l, slotTok γ c j ∗ rdTicket γp (c, j)) ∗
-        ([∗list] _x ∈ List.replicate l.length (),
-          if c < ns.length then budUnits (Gg := hG.goose_globalGS) (ns.getD c default) readTries
-          else (iprop(True) : IProp GF)) ⊢
+      ([∗list] j ∈ l, slotTok γ c j ∗ rdTicket γp (c, j)) ∗ cacheBud ns c l.length ⊢
       perclient.calls (cacheP γ γp ns m c) l.length
   | [], _ => by
     iintro -
@@ -205,10 +182,19 @@ theorem cacheCalls_intro (γ : PendHNames) (γp : RdNames) (ns : List GoString) 
     itrivial
   | j :: l, hl => by
     iintro ⟨Hs, Hb⟩
-    simp only [List.length_cons, List.replicate]
+    simp only [List.length_cons]
     rw [perclient.calls_succ]
     icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨⟨Ht, Hk⟩, Hs⟩
-    icases BigSepL.bigSepL_cons.1 $$ Hb with ⟨Hb1, Hb⟩
+    ihave ⟨Hb1, Hb⟩ : (if c < ns.length then budUnits (Gg := hG.goose_globalGS) (ns.getD c default) readTries
+        else (iprop(True) : IProp GF)) ∗ cacheBud ns c l.length $$ [Hb]
+    · unfold cacheBud
+      by_cases hc : c < ns.length
+      · simp only [hc, ↓reduceIte]
+        rw [Nat.succ_mul]
+        ihave ⟨Hn, Hm⟩ := budUnits_split (Gg := hG.goose_globalGS) _ readTries (l.length * readTries) $$ Hb
+        iframe Hn Hm
+      · simp only [hc, ↓reduceIte]
+        isplitl [] <;> itrivial
     isplitl [Ht Hk Hb1]
     · iunfold cacheP
       iexists j
@@ -273,11 +259,8 @@ theorem cacheCalls (γ : PendHNames) (γp : RdNames) (ns : List GoString) (m : N
   rw [List.length_range] at hl
   iapply hl
   iframe Hs
-  by_cases hc : c < ns.length
-  · simp only [hc, ↓reduceIte]
-    iapply budUnits_rep $$ Hb
-  · simp only [hc, ↓reduceIte]
-    iapply bigSepL_true
+  unfold cacheBud
+  iexact Hb
 
 end calls
 
