@@ -186,6 +186,29 @@ theorem TxnOpW.toOps_append (l l' : List TxnOpW) :
     TxnOpW.toOps (l ++ l') = TxnOpW.toOps l ++ TxnOpW.toOps l' := by
   simp only [TxnOpW.toOps_eq_map, List.map_append]
 
+/-- **A put's request names the lease `0` under `IgnoreLease`** (kvscw P5, #84, 2026-12-06): what
+`checkPutRequest` (`api/v3rpc/key.go:189`, `ErrGRPCLeaseProvided`) checks of every put of a request
+before it is proposed. The model's `putKeep`/`putIgnVal _ none` forget the request's lease, which
+`checkLease` still looks up; this fact makes the lookup the one of the lease `0` (skipped). -/
+def putWireOk (o : OpFull) : Prop := o.ignoreLease = true → o.leaseID = W64 0
+
+mutual
+/-- **Every put of a wire operation, at any depth, is `putWireOk`.** -/
+def TxnOpW.wireOk : TxnOpW → Prop
+  | .put o => putWireOk o
+  | .txn _ ts es => TxnOpW.opsWireOk ts ∧ TxnOpW.opsWireOk es
+  | _ => True
+
+/-- Every wire operation `wireOk`. -/
+def TxnOpW.opsWireOk : List TxnOpW → Prop
+  | [] => True
+  | op :: ops => op.wireOk ∧ TxnOpW.opsWireOk ops
+end
+
+/-- **Every put of a wire transaction, at any depth, names the lease `0` under `IgnoreLease`**
+(`putWireOk`; kvscw P5). -/
+def TxnModelW.wireOk (t : TxnModelW) : Prop := TxnOpW.opsWireOk t.thenOps ∧ TxnOpW.opsWireOk t.elseOps
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -285,7 +308,9 @@ instance comparesIs_persistent (ps : List Loc) (cms : List CmpModel) :
 mutual
 /-- **The `*pb.RequestOp` `p` denotes the operation `op`** (read-only): not nil, its `Request`
 oneof the wrapper of the operation's kind, holding a non-nil request that denotes it; a nested
-transaction recursively (`txnFieldsIs`). -/
+transaction recursively (`txnFieldsIs`). A put's request names the lease `0` under `IgnoreLease`
+(`putWireOk`, kvscw P5, #84, 2026-12-06: `checkPutRequest`'s, which every proposer's request passed; the
+apply has it of a decoded entry from the KV invariant, `apply.rqOk`). -/
 def requestOpIs (p : Loc) : TxnOp → IProp GF
   | .txn cs ts es => iprop(□ (⌜p ≠ null⌝ ∗ ∃ (w r : Loc),
       structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
@@ -308,7 +333,7 @@ def requestOpIs (p : Loc) : TxnOp → IProp GF
        (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
           op = putTxnOp o⌝ ∗
         structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
-        putRequestIs r o) ∨
+        putRequestIs r o ∗ ⌜putWireOk o⌝) ∨
        (⌜u = interface.mkOk
             (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
           op = .delete o⌝ ∗
@@ -584,7 +609,7 @@ theorem requestOpIs_req (p : Loc) (op : TxnOp) :
     isplitr; · ipureintro; exact Hp
     iexists u, w
     iframe Hu
-    icases H with (⟨⟨%Hu', -⟩, #Hw, #Hr⟩ | ⟨⟨%Hu', -⟩, #Hw, #Hr⟩ | ⟨⟨%Hu', -⟩, #Hw, #Hr⟩)
+    icases H with (⟨⟨%Hu', -⟩, #Hw, #Hr⟩ | ⟨⟨%Hu', -⟩, #Hw, #Hr, -⟩ | ⟨⟨%Hu', -⟩, #Hw, #Hr⟩)
     · ileft; isplitr; · ipureintro; exact Hu'
       iexists r, o; iframe #
     · iright; ileft; isplitr; · ipureintro; exact Hu'
@@ -620,7 +645,7 @@ theorem requestOpIs_cases (p : Loc) (op : TxnOp) :
               GoInterface) ∗
           structFieldRef etcdserverpb.RequestOp_RequestRange go!"RequestRange" w ↦□ r ∗
           rangeRequestIs r o) ∨
-       (∃ (w r : Loc) (o : OpFull), ⌜op = putTxnOp o⌝ ∗
+       (∃ (w r : Loc) (o : OpFull), ⌜op = putTxnOp o ∧ putWireOk o⌝ ∗
           structFieldRef etcdserverpb.RequestOp go!"Request" p ↦□
             (interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w :
               GoInterface) ∗
@@ -657,13 +682,13 @@ theorem requestOpIs_cases (p : Loc) (op : TxnOp) :
     iframe #
   all_goals
     unfold requestOpIs
-    iintro #⟨%Hpn, %u, %w, %r, %o, #HR, (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩)⟩
+    iintro #⟨%Hpn, %u, %w, %r, %o, #HR, (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr, %Hz⟩ | ⟨%Hu, #Hw, #Hr⟩)⟩
     all_goals
       obtain ⟨rfl, hop⟩ := Hu
       isplitl []
       · ipureintro; exact Hpn
     · ileft; iexists w, r, o; iframe #; ipureintro; exact hop
-    · iright; ileft; iexists w, r, o; iframe #; ipureintro; exact hop
+    · iright; ileft; iexists w, r, o; iframe #; ipureintro; exact ⟨hop, Hz⟩
     · iright; iright; ileft; iexists w, r, o; iframe #; ipureintro; exact hop
 
 /-! ## The wire transaction and the model's (E3e) -/
@@ -733,7 +758,7 @@ theorem requestOpIs_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ .t
        (⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.RequestOp_RequestPut.ty) #w ∧
           op = putTxnOp o⌝ ∗
         structFieldRef etcdserverpb.RequestOp_RequestPut go!"RequestPut" w ↦□ r ∗
-        putRequestIs r o) ∨
+        putRequestIs r o ∗ ⌜putWireOk o⌝) ∨
        (⌜u = interface.mkOk
             (go.GoType.PointerType etcdserverpb.RequestOp_RequestDeleteRange.ty) #w ∧
           op = .delete o⌝ ∗
@@ -745,13 +770,13 @@ theorem requestOpIs_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ .t
 
 /-- A non-transaction operation's wire operation. -/
 theorem requestOpIs_W_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ .txn cs ts es) :
-    requestOpIs (GF := GF) p op ⊢ ∃ ow : TxnOpW, ⌜ow.toOp = op⌝ ∗ requestOpIsW p ow := by
+    requestOpIs (GF := GF) p op ⊢ ∃ ow : TxnOpW, ⌜ow.toOp = op ∧ ow.wireOk⌝ ∗ requestOpIsW p ow := by
   rw [requestOpIs_nontxn p op hnt]
   iintro #⟨%Hpn, %u, %w, %r, %o, #Hu, H⟩
-  icases H with (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr⟩)
+  icases H with (⟨%Hc, #Hw, #Hr⟩ | ⟨%Hc, #Hw, #Hr, %Hz⟩ | ⟨%Hc, #Hw, #Hr⟩)
   · obtain ⟨rfl, rfl⟩ := Hc
     iexists .get o
-    isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact ⟨rfl, trivial⟩
     unfold requestOpIsW
     imodintro
     isplitr; · ipureintro; exact Hpn
@@ -759,7 +784,7 @@ theorem requestOpIs_W_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ 
     iframe Hu Hw Hr
   · obtain ⟨rfl, rfl⟩ := Hc
     iexists .put o
-    isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact ⟨rfl, Hz⟩
     unfold requestOpIsW
     imodintro
     isplitr; · ipureintro; exact Hpn
@@ -767,7 +792,7 @@ theorem requestOpIs_W_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ 
     iframe Hu Hw Hr
   · obtain ⟨rfl, rfl⟩ := Hc
     iexists .delete o
-    isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact ⟨rfl, trivial⟩
     unfold requestOpIsW
     imodintro
     isplitr; · ipureintro; exact Hpn
@@ -775,10 +800,11 @@ theorem requestOpIs_W_nontxn (p : Loc) (op : TxnOp) (hnt : ∀ cs ts es, op ≠ 
     iframe Hu Hw Hr
 
 mutual
-/-- **A wire operation denotes its model's operation** (`requestOpIs` of `toOp`). -/
-theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW),
+/-- **A wire operation denotes its model's operation** (`requestOpIs` of `toOp`), when its puts name
+the lease `0` under `IgnoreLease` (`wireOk`, kvscw P5). -/
+theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW), op.wireOk →
     requestOpIsW (GF := GF) p op ⊢ requestOpIs p op.toOp
-  | p, .get o => by
+  | p, .get o, _ => by
     unfold requestOpIsW
     simp only [TxnOpW.toOp]
     unfold requestOpIs
@@ -790,7 +816,7 @@ theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW),
     ileft
     iframe Hw Hr
     ipureintro; exact ⟨rfl, rfl⟩
-  | p, .put o => by
+  | p, .put o, hz => by
     unfold requestOpIsW
     simp only [TxnOpW.toOp]
     rw [requestOpIs_nontxn p _ (putTxnOp_ne_txn o)]
@@ -801,8 +827,10 @@ theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW),
     iframe HR
     iright; ileft
     iframe Hw Hr
-    ipureintro; exact ⟨rfl, rfl⟩
-  | p, .delete o => by
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    · ipureintro; exact hz
+  | p, .delete o, _ => by
     unfold requestOpIsW
     simp only [TxnOpW.toOp]
     unfold requestOpIs
@@ -814,14 +842,14 @@ theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW),
     iright; iright
     iframe Hw Hr
     ipureintro; exact ⟨rfl, rfl⟩
-  | p, .txn cs ts es => by
+  | p, .txn cs ts es, hz => by
     unfold requestOpIsW
     simp only [TxnOpW.toOp]
     unfold requestOpIs
     iintro #⟨%Hpn, %w, %r, #HR, #Hw, %Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm,
       #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
-    ihave #Hsm' := requestOpsIsW_plain sps ts $$ Hsm
-    ihave #Hfm' := requestOpsIsW_plain fps es $$ Hfm
+    ihave #Hsm' := requestOpsIsW_plain sps ts hz.1 $$ Hsm
+    ihave #Hfm' := requestOpsIsW_plain fps es hz.2 $$ Hfm
     imodintro
     isplitr; · ipureintro; exact Hpn
     iexists w, r
@@ -831,30 +859,30 @@ theorem requestOpIsW_plain : ∀ (p : Loc) (op : TxnOpW),
     iframe #
 
 /-- Wire operations denote their model's operations. -/
-theorem requestOpsIsW_plain : ∀ (ps : List Loc) (ops : List TxnOpW),
+theorem requestOpsIsW_plain : ∀ (ps : List Loc) (ops : List TxnOpW), TxnOpW.opsWireOk ops →
     requestOpsIsW (GF := GF) ps ops ⊢ requestOpsIs ps (TxnOpW.toOps ops)
-  | [], [] => by
+  | [], [], _ => by
     unfold requestOpsIsW
     simp only [TxnOpW.toOps]
     unfold requestOpsIs
     iintro -; itrivial
-  | [], _ :: _ => by unfold requestOpsIsW; iintro H; iexfalso; iexact H
-  | _ :: _, [] => by unfold requestOpsIsW; iintro H; iexfalso; iexact H
-  | p :: ps, op :: ops => by
+  | [], _ :: _, _ => by unfold requestOpsIsW; iintro H; iexfalso; iexact H
+  | _ :: _, [], _ => by unfold requestOpsIsW; iintro H; iexfalso; iexact H
+  | p :: ps, op :: ops, hz => by
     unfold requestOpsIsW
     simp only [TxnOpW.toOps]
     unfold requestOpsIs
     iintro ⟨H, Hs⟩
     isplitl [H]
-    · iapply requestOpIsW_plain p op $$ H
-    · iapply requestOpsIsW_plain ps ops $$ Hs
+    · iapply requestOpIsW_plain p op hz.1 $$ H
+    · iapply requestOpsIsW_plain ps ops hz.2 $$ Hs
 end
 
 mutual
 /-- **An operation's request, as the wire has it** (`requestOpIsW`, with the put's `PrevKv`): the
 heap holds one whose model is the operation. -/
 theorem requestOpIs_W : ∀ (p : Loc) (op : TxnOp),
-    requestOpIs (GF := GF) p op ⊢ ∃ ow : TxnOpW, ⌜ow.toOp = op⌝ ∗ requestOpIsW p ow
+    requestOpIs (GF := GF) p op ⊢ ∃ ow : TxnOpW, ⌜ow.toOp = op ∧ ow.wireOk⌝ ∗ requestOpIsW p ow
   | p, .get o => requestOpIs_W_nontxn p _ (by intro _ _ _ h; cases h)
   | p, .put k v l => requestOpIs_W_nontxn p _ (by intro _ _ _ h; cases h)
   | p, .putKeep k v => requestOpIs_W_nontxn p _ (by intro _ _ _ h; cases h)
@@ -864,10 +892,10 @@ theorem requestOpIs_W : ∀ (p : Loc) (op : TxnOp),
     unfold requestOpIs
     iintro #⟨%Hpn, %w, %r, #HR, #Hw, %Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm,
       #Hs, #Hss, #Hsm, #Hf, #Hfs, #Hfm⟩
-    ihave #⟨%ts', %Hts, #Hsm'⟩ := requestOpsIs_W sps ts $$ Hsm
-    ihave #⟨%es', %Hes, #Hfm'⟩ := requestOpsIs_W fps es $$ Hfm
+    ihave #⟨%ts', ⟨%Hts, %Hzt⟩, #Hsm'⟩ := requestOpsIs_W sps ts $$ Hsm
+    ihave #⟨%es', ⟨%Hes, %Hze⟩, #Hfm'⟩ := requestOpsIs_W fps es $$ Hfm
     iexists .txn cs ts' es'
-    isplitr; · ipureintro; simp only [TxnOpW.toOp, Hts, Hes]
+    isplitr; · ipureintro; exact ⟨by simp only [TxnOpW.toOp, Hts, Hes], Hzt, Hze⟩
     unfold requestOpIsW
     imodintro
     isplitr; · ipureintro; exact Hpn
@@ -879,55 +907,69 @@ theorem requestOpIs_W : ∀ (p : Loc) (op : TxnOp),
 
 /-- Operations' requests, as the wire has them. -/
 theorem requestOpsIs_W : ∀ (ps : List Loc) (ops : List TxnOp),
-    requestOpsIs (GF := GF) ps ops ⊢ ∃ ows : List TxnOpW, ⌜TxnOpW.toOps ows = ops⌝ ∗ requestOpsIsW ps ows
+    requestOpsIs (GF := GF) ps ops ⊢ ∃ ows : List TxnOpW,
+      ⌜TxnOpW.toOps ows = ops ∧ TxnOpW.opsWireOk ows⌝ ∗ requestOpsIsW ps ows
   | [], [] => by
     unfold requestOpsIs
     iintro -
     iexists []
-    isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact ⟨rfl, trivial⟩
     unfold requestOpsIsW; itrivial
   | [], _ :: _ => by unfold requestOpsIs; iintro H; iexfalso; iexact H
   | _ :: _, [] => by unfold requestOpsIs; iintro H; iexfalso; iexact H
   | p :: ps, op :: ops => by
     unfold requestOpsIs
     iintro ⟨H, Hs⟩
-    ihave ⟨%ow, %How, H'⟩ := requestOpIs_W p op $$ H
-    ihave ⟨%ows, %Hows, Hs'⟩ := requestOpsIs_W ps ops $$ Hs
+    ihave ⟨%ow, ⟨%How, %Hz⟩, H'⟩ := requestOpIs_W p op $$ H
+    ihave ⟨%ows, ⟨%Hows, %Hzs⟩, Hs'⟩ := requestOpsIs_W ps ops $$ Hs
     iexists ow :: ows
-    isplitr; · ipureintro; simp only [TxnOpW.toOps, How, Hows]
+    isplitr; · ipureintro; exact ⟨by simp only [TxnOpW.toOps, How, Hows], Hz, Hzs⟩
     simp only [requestOpsIsW]
     iframe H' Hs'
 end
 
-/-- **A wire transaction denotes its model** (`txnRequestIs` of `toModel`). -/
-theorem txnRequestIsW_plain (rt : Loc) (t : TxnModelW) :
+/-- **A wire transaction denotes its model** (`txnRequestIs` of `toModel`), when its puts name the
+lease `0` under `IgnoreLease` (`wireOk`, kvscw P5). -/
+theorem txnRequestIsW_plain (rt : Loc) (t : TxnModelW) (hz : t.wireOk) :
     txnRequestIsW (GF := GF) rt t ⊢ txnRequestIs rt t.toModel := by
   unfold txnRequestIsW txnRequestIs txnFieldsIs
   iintro #⟨%Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm, #Hf, #Hfs,
     #Hfm⟩
-  ihave #Hsm' := requestOpsIsW_plain sps t.thenOps $$ Hsm
-  ihave #Hfm' := requestOpsIsW_plain fps t.elseOps $$ Hfm
+  ihave #Hsm' := requestOpsIsW_plain sps t.thenOps hz.1 $$ Hsm
+  ihave #Hfm' := requestOpsIsW_plain fps t.elseOps hz.2 $$ Hfm
   simp only [TxnModelW.toModel]
   isplitr; · ipureintro; exact Hrn
   iexists csl, ssl, fsl, cps, sps, fps
   iframe #
 
 /-- **A transaction's request, as the wire has it** (`txnRequestIsW`): the heap holds one whose
-model is the transaction (E3e: what a proposer of `irrTxn` needs). -/
-theorem txnRequestIs_W (rt : Loc) (t : TxnModel) :
-    txnRequestIs (GF := GF) rt t ⊢ ∃ tw : TxnModelW, ⌜tw.toModel = t⌝ ∗ txnRequestIsW rt tw := by
+model is the transaction, its puts `wireOk` (E3e: what a proposer of `irrTxn` needs; kvscw P5 the
+`wireOk`, which `apply.rqOk` keeps). -/
+theorem txnRequestIs_Wz (rt : Loc) (t : TxnModel) :
+    txnRequestIs (GF := GF) rt t ⊢ ∃ tw : TxnModelW, ⌜tw.toModel = t ∧ tw.wireOk⌝ ∗ txnRequestIsW rt tw := by
   obtain ⟨cs, ts, es⟩ := t
   unfold txnRequestIs txnFieldsIs
   iintro #⟨%Hrn, %csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, #Hcs, #Hcm, #Hs, #Hss, #Hsm, #Hf, #Hfs,
     #Hfm⟩
-  ihave #⟨%ts', %Hts, #Hsm'⟩ := requestOpsIs_W sps ts $$ Hsm
-  ihave #⟨%es', %Hes, #Hfm'⟩ := requestOpsIs_W fps es $$ Hfm
+  ihave #⟨%ts', ⟨%Hts, %Hzt⟩, #Hsm'⟩ := requestOpsIs_W sps ts $$ Hsm
+  ihave #⟨%es', ⟨%Hes, %Hze⟩, #Hfm'⟩ := requestOpsIs_W fps es $$ Hfm
   iexists { cmps := cs, thenOps := ts', elseOps := es' }
-  isplitr; · ipureintro; simp only [TxnModelW.toModel, Hts, Hes]
+  isplitr; · ipureintro; exact ⟨by simp only [TxnModelW.toModel, Hts, Hes], Hzt, Hze⟩
   unfold txnRequestIsW
   isplitr; · ipureintro; exact Hrn
   iexists csl, ssl, fsl, cps, sps, fps
   iframe #
+
+/-- **A transaction's request, as the wire has it** (`txnRequestIsW`): the heap holds one whose
+model is the transaction (E3e: what a proposer of `irrTxn` needs). `txnRequestIs_Wz` also gives its
+puts' `wireOk`. -/
+theorem txnRequestIs_W (rt : Loc) (t : TxnModel) :
+    txnRequestIs (GF := GF) rt t ⊢ ∃ tw : TxnModelW, ⌜tw.toModel = t⌝ ∗ txnRequestIsW rt tw := by
+  iintro #H
+  ihave #⟨%tw, ⟨%Ht, -⟩, #HW⟩ := txnRequestIs_Wz rt t $$ H
+  iexists tw
+  iframe HW
+  ipureintro; exact Ht
 
 end lemmas
 
