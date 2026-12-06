@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__u
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.failed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.history__now
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.key
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.pairs
@@ -59,6 +60,7 @@ public import Net.Proof.net.Conn__SetReadDeadline
 public import Perennial.Proof.time.Link
 public import Perennial.Proof.math.rand.Link
 public import Net.Proof.net.DialTimeout
+public import Perennial.Proof.sync.Link
 
 @[expose] public section
 
@@ -205,6 +207,10 @@ theorem wp_hashString :
 theorem wp_hashState :
     EtcdGrove.bbolt_etcdapi.hashState.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.hashState.wp_proof wp_hashString
+
+theorem history.wp_now :
+    EtcdGrove.bbolt_etcdapi.history.now.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.history.now.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
 
 theorem wp_key :
     EtcdGrove.bbolt_etcdapi.key.spec (GF := GF) (hG := hG) :=

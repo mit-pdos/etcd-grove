@@ -382,6 +382,14 @@ theorem kind_w_hi (x : w64) (h : 0 ≤ sint.Z x ∧ sint.Z x < sint.Z (W64 (uint
   · have := congrArg (fun v : w8 => uint.Z v) he
     omega
 
+/-- `history.now`'s clock: the increment of a reading `c` below `2^63 - 1`. -/
+theorem w64_add_one (c : Nat) : (W64 (c : Int) + W64 1 : w64) = W64 ((c + 1 : Nat) : Int) := by
+  word
+
+theorem w64_succ_facts (c : Nat) (hc : c + 1 < 2 ^ 63) :
+    (W64 ((c + 1 : Nat) : Int) : w64).toNat = c + 1 ∧ 0 < sint.Z (W64 ((c + 1 : Nat) : Int) : w64) := by
+  constructor <;> word
+
 section ops
 variable [GooseExts]
 
