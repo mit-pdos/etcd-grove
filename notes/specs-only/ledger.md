@@ -23860,7 +23860,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   create/mkdir/chmod (2026-12-06): perms 0o600, 0o644, 0o666; modes 0o700, 0o750; no translated chmod. So every
   caller discharges the premise from a literal.
 - **Strength.** Weaker specs (one more premise), met by every verified program.
-- **Decision.** pending E.
+- **Decision.** Approved by coordinator-E (#88 7462278731); applied. After `lean`'s merge the new callers in
+  etcdapi's `server.snapshot` (`wp_createSnap`, `bolt.Open`, both 0o600) discharge them by `decide`.
 ## 2026-12-06 — `bootstrapCrashContractK`: the handle's one-shot `srvHdlShot B.γhw h` in both posts, and a fourth law `□ srvRevLaw` (the torn revival) in both cases (B4-R R15; rulings etcd-grove-03 #50 7457331248 (b) and #50 7457857806)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/CrashContractK.lean` (`bootstrapCrashContractK.kept`,
