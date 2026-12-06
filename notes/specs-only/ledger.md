@@ -24035,3 +24035,25 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   on every path, nothing handed back), so it does not change.
 - **Decision.** OK'd by coordinator-E (#88 7457087572), condition: every uncommitted error path decides before the
   update is opened (met: `Tx.Commit_err.spec`'s carrier), and a `nomention` on `Tx.Commit.spec` at the head.
+
+## 2026-12-06 — `Open.spec` gains `openDur` (#88 ask 2, the created `db` name's durability; helper H55)
+
+- **Spec.** `bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`), a theorem; vocabulary in `ApiOpen.lean`.
+- **Defect.** At the crash invariant's holder, when `os.OpenFile` created `b` (outcome `some (x, s, i)`), the post says
+  nothing of the create's durability: a caller (the etcdapi server's opening → live step, `srvOpened.law`) cannot show
+  that a crash keeps the name `db`. `osCommitLb n` (a committed prefix) cannot express it: `Open`'s `fdatasync` of the
+  new file commits the create's entry `x` (and what it follows), not the prefix up to `x`.
+- **Evidence.** bbolt never syncs the directory (`nonissues/bbolt-create-dir-not-synced.md`); on configuration C a
+  file's fdatasync commits the journal transaction that created its name, and the trusted `Fsync` step models it
+  (`OsState.commitCreated`, `Impl.lean`; `examples/osfs/semantics/meta_file_fsync.go`, measured). Design:
+  `/shared/tmp/zeldovich-coordinator/issue88w/h53/DESIGN.md` (route A).
+- **Proposed change.** The success arm gains `openDur hd oc`: `osCommitted x` at the holder `inv` when `oc = some
+  (x, _, _)`, `emp` otherwise (a strengthening of a proved spec, in place). New proved Fs vocabulary: `osCommitted x`
+  (persistent: the log's entry `x` is committed), a committed set in `commitRes`, the Fsync step's commit of a create
+  entry (`wp_os_stepFsyncCm`), and the crash lemma `crashRest_regionX'` (`RegionCrashed`, `crashRest_region'`
+  unchanged).
+- **Dependency.** The `Fsync` step's `commitCreated` (`meta_file_fsync.go`) is **pending the user's review**; route A
+  builds on it, and is revisited if that review changes the `Fsync` step.
+- **Decision.** OK'd by coordinator-E (#88 7464058068: route A, `openDur` in `Open.spec`'s success arm,
+  `srvOpened.law` as written in DESIGN.md §a; building on `commitCreated` now, the dependency listed in the land
+  packet).
