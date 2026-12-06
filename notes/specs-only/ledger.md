@@ -23157,3 +23157,56 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
+## 2026-12-06 — kvscw (#84) merged with FIT (A) step 2 (#81): the union registrations and `txn.Commit.spec`'s bound (helper kvscw-srvmerge; decided, coordinator-E on #84 7457786392)
+
+- **Specs.** `client/v3/KVService.lean` (`etcdPutSpecEWl`, `etcdTxnSpecEWl`, `kvRegsAtW`), `client/v3/Results.lean`
+  (`etcd_kv_served`, `etcd_kv_served_with`, `etcd_kv_started`, `etcd_kv_started_with`, `etcd_txnHandlerM`,
+  `etcd_kvRunOksM`, `etcd_kvRunOksV`, `etcd_kv_servedM_with`), `examples/lib/etcdstart/Served.lean` (`etcdKVAtW`),
+  `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean`.
+- **Defect.** The two branches rewrote the same exported registrations incompatibly: kvscw registered `Put`/`Txn` at
+  the error-outcome specs `etcdPutSpecE`/`etcdTxnSpecE` (`isGrpcRpcMd`) and added `hn : sint.Z n = etcdMaxTxnOps` to the
+  txn handler's chain; lean registered them at the workload-bounded plain specs `etcdPutSpecWl`/`etcdTxnSpecWl`
+  (`isGrpcRpc`) with `wl` and `kvWlIs` premises. And the textual union of `txn.Commit.spec`'s pre,
+  `⌜txnRefusal t ≠ none⌝ ∨ □?dup(… ∨ (⌜¬ro ∧ plain ∧ KVOp.inWO wl (.txn t)⌝ ∗ AU))`, gives no `inWO` for a refused
+  writing transaction, which every registration at `wl` (`etcdTxnSpecVW`/`Wl`/`MWl`) demands: `txn.Commit.wp_proof`
+  was not provable from it.
+- **Evidence.** The merge `029d6774eb` (kvscw-srv/2026-12-05 with lean `0cb7b2785a`); the write-up in
+  `srv-status.md`'s "srvmerge" section.
+- **Change (applied).**
+  1. New `etcdPutSpecEWl E γr wl cid mid := fun md o Φ Ψe => ⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecE E γr cid mid md o Φ Ψe`
+     and `etcdTxnSpecEWl E γw γr wl cid mid := fun md t Φ Ψe => ⌜txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗
+     etcdTxnSpecE E γw γr cid mid md t Φ Ψe` (the bound exactly where `…Wl` has it). Before (kvscw):
+     `isGrpcRpcMd a "/KV/Put" (etcdPutSpecE E ρ.rd cid mid)`, `isGrpcRpcMd a "/KV/Txn" (etcdTxnSpecE E ρ.rd γr cid mid)`;
+     before (lean): `isGrpcRpc a "/KV/Put" (etcdPutSpecWl E ρ.rd wl cid mid)`, `isGrpcRpc a "/KV/Txn" (etcdTxnSpecWl E
+     ρ.rd γr wl cid mid)`; after: `isGrpcRpcMd a "/KV/Put" (etcdPutSpecEWl E ρ.rd wl cid mid)`, `isGrpcRpcMd a "/KV/Txn"
+     (etcdTxnSpecEWl E ρ.rd γr wl cid mid)`, in each statement listed, which take both lean's `wl`/`kvWlIs`/`kvWlIsM`
+     premises and kvscw's `hn`. At `wl = none` the registration is equivalent to kvscw's (`etcdPutSpecEWl_none`,
+     `etcdPutSpecEWl_E`, and the `Txn` pair: `KVOp.inWO none` holds), not syntactically equal (a conjunct `⌜inWO none …⌝`).
+     Bridges: `etcdPutSpecWl_EWl`/`etcdTxnSpecWl_EWl` (registration at `EWl` gives lean's plain `Wl`),
+     `etcdPutSpecEWl_M`/`etcdTxnSpecEWl_M` (to the mode specs at auth off).
+  2. (a) `txn.Commit.spec`'s pre: before (union) `… ∗ (⌜txnRefusal ≠ none⌝ ∨ □?dup(… ∨ (⌜¬ro ∧ plain ∧ KVOp.inWO wl (.txn
+     t)⌝ ∗ AU)))`; after `… ∗ ⌜txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗ (⌜txnRefusal ≠ none⌝ ∨ □?dup(… ∨
+     (⌜¬ro ∧ plain⌝ ∗ AU)))`. Lean's server specs and proofs unchanged; `txnAu_W`/`ifBox_sep_pure` retired.
+- **Not done (ledgered).** "One canonical spec per registration": `etcdPutSpecE`/`etcdTxnSpecE` stay (`kvRegsAt`,
+  `etcdKVAt`, the `isKv` producers at `none` use them) and `etcdPutSpecWl`/`etcdTxnSpecWl` stay (lean's `kvTxnSpecWl`,
+  `txn.Commit.specMW`); fold each pair into `…EWl` at a later cleanup (the `_none`/`_E` bridges make it mechanical).
+- **Decision.** Decided: OK (coordinator-E, #84 7457786392).
+
+## 2026-12-06 — kvscw follow-ups tracked at the merge (not decided; helper kvscw-srvmerge)
+
+- **Redundant pairs the union left** (each proved on its own side; converge to one): `propErrIs`/`propFailIs` (the
+  proposal path's error, server specs `processInternalRaftRequestOnce`, `raftRequest`, `Put`, `ModeSpecs`, `ReqOn`);
+  `propErrIs`/`ctxPropErrIs` (`parseProposeCtxErr`'s post); `txnRangeErr`/`mvcc.ctxErrorfAt "applyTxn: failed Range: "`
+  (the read-only Txn's context arm, `txn`, `executeTxn`, `Txn`).
+- **From the non-author review** (`/shared/tmp/zeldovich-coordinator/kvscw/review-refusal.md`, E OK 7457632260):
+  - (medium) the Txn budget in the KV's names: `γk.maxTxnOps`, `txnRefusal n t`, members' `sint.Z cfg.MaxTxnOps' =
+    γk.maxTxnOps` in place of `etcdMaxTxnOps = 128` baked into `etcdTxnSpecV`/`isKv`;
+  - (medium, a weakening) drop `txnNestOk`'s two conjuncts now that lean's pin `a86c6b486` fixes both bugs
+    (`OpsNoCut`: `b05777695`'s `rangeLimit`; `txnSibSafeL`: implied by `txnRefusal = none` through `revOk`);
+  - (low) fold `txn.Commit.spec`'s two refusal-dependent conjuncts into one; state the converse refusal margin;
+    `etcdTxnSpecV`/`txnRefusal` docstrings "if the handler answers, it answers `e.desc`"; `kv.Put.spec`'s error arm
+    could exclude dup-key/too-many-ops; `kv.Do`'s `∃ d` shape; `handlerDescs`' docstring (`checkRequestOp`'s empty
+    operation, `kvServer.Txn`'s checks); `MarshalIRR`'s file header on why `notCtxTree` and `applyErrIs` both;
+  - (low) the `More` Go test's missing cases: a get nested in a writing transaction, a negative limit, an `Else`
+    branch, a get after a delete in the same transaction, sort `NONE` with a non-key target.
+- **Decision.** Open.
