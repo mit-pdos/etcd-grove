@@ -68,6 +68,7 @@ abbrev NewServer.specC : Prop :=
   -- (no-mode N3 m5a) every server runs the auth applier (`kvInv`'s chain); the restart in the stop's scope, a
   -- deployment that never enables auth (`srvStop.scope`)
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain true false false → ρ.rd.kv.au = false →
+  ρ.rd.kv.lm ≠ .revocable →
   ρ.rd.kv.log0 = [[], []] →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →

@@ -264,7 +264,7 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlog0 Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M γl γa HρRaft HrN Hrule Hnsm Hc0 Hch0 Hau Hlmr Hlog0 Hcbl
     Hmrb Hmto Hcb HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hauthcfg Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -1115,21 +1115,23 @@ theorem NewServer.wp_proofRG
   -- resumed through the unset hook (`plHook d.γB nil`, as `applySnapshot`'s `Restore`), given back
   ihave #HAr : srvRLogLb ρ.rd.raft A $$ []
   · rw [HρRaft]; iexact HA0
-  imod kv_log_plain ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with %Hpl0
+  -- (m5a) the merged `kvInv`'s log at the lease mode, not `revocable` (the restart specs' premise `Hlmr`)
+  imod kv_log_plainOn ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with %Hpl0
   have hnl : mvcc.LogNoLease (kvModel ρ.rd.kv A) := by
     have hl0 : mvcc.LogNoLease ρ.rd.kv.log0 := by
       rw [Hlog0]; intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
       rcases hcs with rfl | rfl <;> simp at hc
-    rw [kvModel_offM _ A Hpl0.1]; exact (kvRaftOf_restorable _ _ _ A Hpl0.1 hl0).1
+    unfold kvModel kvFold
+    exact (kvRaftOfOn_restorableNR _ _ Hlmr (srvAuthSt0, ρ.rd.kv.log0, []) A Hpl0 hl0).1
   have hpi : mvcc.pendItems (kvModel ρ.rd.kv A) [] = ∅ := by
     rw [mvcc.api.pendItems_nil]
     exact mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)
   -- (the `cmp` removal's Stage A, 2026-12-06) the restored floor: none, or a compaction's permit (until then
   -- `crevOf = -1`, at `cmp = false`)
-  imod crevOf_permit ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with #Hcper
+  imod crevOf_permitOn ρ.rd.raft ρ.rd.kv A $$ HkvI Hsrl HAr with #Hcper
   have Hreach : mvcc.api.MvccReachable (srvApi.stAt (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)) := by
     rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; exact Hist.1
-  imod kvInv_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
+  imod kvInvOn_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
   have h0A : ([[], []] : mvcc.Log) <+: kvModel ρ.rd.kv A := by
     have := kvModel_prefix ρ.rd.kv [] A (List.nil_prefix)
     rwa [show kvModel ρ.rd.kv [] = ρ.rd.kv.log0 from rfl, Hlog0] at this

@@ -28,6 +28,99 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.raft.v3
 
+/-! ## (m5a, h12) The mode-on model at a lease mode other than `revocable` attaches no key to a lease
+
+`kvRaftOfOn_restorable`'s, at any `lm ≠ .revocable` (a grant writes nothing, a revocation cannot occur): the
+restart's `LogNoLease` (the lessor restarts with no items) at the restart specs' premise `lm ≠ .revocable`. -/
+
+/-- A mode-on plain entry's write is restorable (`kvEntry_growsOk`'s, an admin entry writing
+nothing). -/
+theorem kvEntry_growsOkOnNR [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable)
+    (log : mvcc.Log) (m : EntryModel) {lm : lease.Mode} (hlm : lm ≠ .revocable) (hm : plainEntryOn lm m) (hl : mvcc.LogNoLease log) :
+    growsOk log (kvEntry c₀ ch lt log m) := by
+  unfold kvEntry
+  split
+  · rename_i ht
+    split
+    · exact growsOk_refl _
+    · rename_i hd
+      split
+      · rename_i rq hdec
+        unfold dispatchLog
+        split
+        · exact growsOk_refl _
+        · split
+          · rcases hm ht hd rq hdec with h | hc
+            · rcases h with ((hp | hg | hr) | ⟨ha, -⟩)
+              · rcases hp with hp | ⟨hr, -⟩
+                · exact chainLog_growsOk rq lt log hp.1 hl ch
+                · exact absurd hr hlm
+              · exact chainLog_growsOk_lease rq lt log (Or.inl hg.2.1) ch
+              · exact chainLog_growsOk_lease rq lt log (Or.inr hr.2.1) ch
+              · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
+                exact growsOk_refl _
+            · rw [chainLog_nonwrite rq lt log (by rw [hc.1.1]; simp [writeKind]) ch]
+              exact growsOk_refl _
+          · exact growsOk_refl _
+      · exact growsOk_refl _
+  · exact growsOk_refl _
+
+/-- A mode-on plain entry's step of the mode-on model is restorable. -/
+theorem kvEntryOn_growsOkNR [GooseExts] (c₀ : w64) (ch : apply.Chain)
+    (s : OnState) (m : EntryModel) {lm : lease.Mode} (hlm : lm ≠ .revocable) (hm : plainEntryOn lm m)
+    (hl : mvcc.LogNoLease s.2.1) : growsOk s.2.1 (kvEntryOn c₀ ch s m).2.1 := by
+  unfold kvEntryOn
+  split
+  · split
+    · split
+      · exact growsOk_refl _
+      · split
+        · exact growsOk_refl _
+        · split
+          · exact growsOk_refl _
+          · exact kvEntry_growsOkOnNR c₀ ch s.2.2 s.2.1 m hlm hm hl
+    · exact growsOk_refl _
+  · exact kvEntry_growsOkOnNR c₀ ch s.2.2 s.2.1 m hlm hm hl
+
+/-- **The mode-on model of a mode-on log, from a lease-free start, is restorable**
+(`kvRaftSt_restorable`'s). -/
+theorem kvRaftOfOn_restorableNR [GooseExts] (c₀ : w64) (ch : apply.Chain) {lm : lease.Mode} (hlm : lm ≠ .revocable) :
+    ∀ (s₀ : OnState) (A : List EntryModel), plainLogOn lm A →
+      mvcc.LogNoLease s₀.2.1 →
+      mvcc.LogNoLease (kvRaftOfOn c₀ ch s₀ A).2.1 ∧
+        ∀ cs ∈ (kvRaftOfOn c₀ ch s₀ A).2.1.drop s₀.2.1.length, cs ≠ []
+  | s₀, [], _, hl => ⟨hl, by simp [kvRaftOfOn_nil]⟩
+  | s₀, m :: A, hA, hl => by
+    have hm : plainEntryOn lm m := hA m (by simp)
+    have hA' : plainLogOn lm A := fun m' h => hA m' (by simp [h])
+    have hk : kvRaftOfOn c₀ ch s₀ (m :: A) = kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s₀ m) A := rfl
+    rw [hk]
+    rcases kvEntryOn_growsOkNR c₀ ch s₀ m hlm hm hl with he | ⟨cs, ⟨hne, hcs⟩, he⟩
+    · have h := kvRaftOfOn_restorableNR c₀ ch hlm (kvEntryOn c₀ ch s₀ m) A hA' (by rw [he]; exact hl)
+      rw [he] at h; exact h
+    · have hl' : mvcc.LogNoLease (s₀.2.1 ++ [cs]) := by
+        intro cs' h
+        rcases List.mem_append.1 h with h | h
+        · exact hl cs' h
+        · simp only [List.mem_singleton] at h; subst h; exact hcs
+      obtain ⟨h1, h2⟩ := kvRaftOfOn_restorableNR c₀ ch hlm (kvEntryOn c₀ ch s₀ m) A hA'
+        (by rw [he]; exact hl')
+      rw [he] at h2
+      refine ⟨h1, ?_⟩
+      obtain ⟨T, hT⟩ := kvRaftOfOn_extends c₀ ch (kvEntryOn c₀ ch s₀ m) A
+      rw [he] at hT
+      rw [← hT] at h2 ⊢
+      intro cs' h
+      rw [List.drop_append_of_le_length (by simp)] at h
+      rcases List.mem_append.1 h with h | h
+      · rw [List.drop_append_of_le_length (Nat.le_refl _), List.drop_length] at h
+        simp only [List.nil_append, List.mem_singleton] at h
+        subst h; exact hne
+      · apply h2
+        rw [List.drop_append_of_le_length (Nat.le_refl _), List.drop_length]
+        simpa using h
+
+
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
