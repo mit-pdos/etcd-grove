@@ -21756,3 +21756,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06: `plainEntryM`, `plainEntryOn`, `cmpEntryOk`, `kvCpOk`, `srvKVInvsOn`, `acModesOk`, `v3compactor.bootCfg`, the Compact specs and every `NewServer` variant's `cmp = true → on = false` -- a run-wide compaction mode, fixed at boot, decides whether a compaction may be proposed, and excludes compaction under auth (the `cmp` removal's Stage B; decided: coordinator-E #84 7452828035, the draft `notes/nocmp-b-draft.md`)
+
+- **Spec.** `Proof/.../etcdserver/KVModelDefs.lean` (`plainEntryM`), `KVAuthModel.lean` (`plainEntryOn`), `InvRequest.lean`
+  (`cmpEntryOk`, `kvCpOk`), `KVApplyOn.lean` (`srvKVInvsOn`), `AuthComp.lean` (`acModesOk`), `api/v3compactor/BootCfg.lean`
+  (`v3compactor.bootCfg`, sealed); `Spec/.../etcdserver/EtcdServer__Compact.lean`, `Spec/.../client/v3/kv__Compact.lean`, the
+  k8s compactor specs (`Spec/github_com/.../k8s/compactor/`, `Spec/k8s_io/apiserver/pkg/storage/etcd3/`); the `NewServer`
+  variants (`Spec/.../etcdserver/NewServer.lean` `specG`/`specGAt`/`specGAtA`, `NewServerCanonical.lean`, the dist
+  `NewServerDist.lean`, `NewServerDistK.lean`, `NewServerDistCanonical.lean`); the dist deployment check (T7,
+  `examples/etcd/dist/deployment/deployment.go`). The spec plan's `SpecPlan/.../etcdserver/NewServer.lean:79-82` states a
+  mode-free `NewServer`.
+- **Defect.** `KVNames.cmp` gates the admission of a compaction (`cmp = true ∧ compactPropOk rq`), forces the compaction
+  floor to `-1` outside it (`kvCpOk`'s `γk.cmp = false → c = -1`), and with `cmp = true → on = false` in every `NewServer`
+  variant and `srvKVInvsOn`'s `γr.kv.cmp = false` excludes compaction under auth. Real etcd decides per request (a compaction
+  at or below the floor errs `ErrCompacted`, above the store's revision `ErrFutureRev`), and composes auth with compaction:
+  the auto-compactor's `srv.Compact` (`server.go:384`, `v3_server.go:382`) proposes with no token, and `Compaction` is in
+  neither `needAdminPermission` nor `authApplierV3`'s overrides. So the auth workloads of the dist example cannot run beside
+  a compactor (`deployment.go:437-442`).
+- **Evidence.** The design (#84 7448245266 §1, §3); Stage A (the restart, crash and stop arms at any mode); the bound against
+  the floor is already `cmpEntryOk`'s `sint.Z r + γk.cret < |kvModel|`; the nomention reach (`notes/nocmp-b-draft.md` §4: 24
+  axioms reach the gates, ax32's set; `bootCfg` and `acModesOk` none; `srvKVInvsOn` four, reviewed afresh).
+- **Proposed change.** (T5) `bootCfg` drops its `cmp` argument and the `cmp = true ∧`. (T6) the gates drop `cmp = true ∧`
+  (the `cmp` parameters stay, unused, until the field drop B′); `kvCpOk` drops its second conjunct; `srvKVInvsOn` drops
+  `γr.kv.cmp = false`; `acModesOk` goes. (T8) the Compact specs drop `cmp = true`. The `NewServer` variants drop `cmp = true
+  → on = false`. (T7) the dist check accepts the token provider beside a compactor. The on-mode apply side (the compaction
+  arm, its claim, `x.crev = crevOf γk A` in `kvAppliedOn`) is the no-mode plan's 3a-ii, joint (#84 7452749787).
+- **Decision.** coordinator-E #84 7452828035 ("OK to B's trusted part as drafted"; T7 approved by Upamanyu, #84 7450873051);
+  the four `srvKVInvsOn` axioms reviewed before B's edits land.

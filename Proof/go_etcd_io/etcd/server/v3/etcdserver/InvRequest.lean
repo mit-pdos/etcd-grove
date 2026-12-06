@@ -602,11 +602,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 /-- **What a committed compaction entry `m` after the log `A` claims** (pure; M2's apply side,
-item 5): in the cluster's compaction mode only, in M2's scope (`compactPropOk`: neither skipped nor
-rejected by `Apply`; review round 1's F-4), at a revision of the model of `A` (no `ErrFutureRev`). -/
-def cmpEntryOk (γk : KVNames) (cmp : Bool) (A : List EntryModel) (m : EntryModel) : Prop :=
+item 5): in M2's scope (`compactPropOk`: neither skipped nor rejected by `Apply`; review round 1's
+F-4), at a revision of the model of `A` (no `ErrFutureRev`). (The `cmp` removal's Stage B, 2026-12-06:
+at any mode; `_cmp` unused until the field goes.) -/
+def cmpEntryOk (γk : KVNames) (_cmp : Bool) (A : List EntryModel) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    apply.dispatchKind rq = .compaction → cmp = true ∧ compactPropOk rq ∧
+    apply.dispatchKind rq = .compaction → compactPropOk rq ∧
       ∀ r, rq.compaction = some r → sint.Z r + γk.cret < (kvModel γk A).length
 
 /-- **Every compaction of `L` claims at the model before it.** -/
@@ -1703,9 +1704,10 @@ def kvCmpPermit (γk : KVNames) (c : Int) : IProp GF :=
 
 /-- **The compaction revision `c` is permitted** (persistent; strict M1, 2026-11-06: what the
 server's chain permit `E.Cp` is, `srvKVInvs`/`srvKVInvsOn`; `KVStoreApi`'s `crevOk γr` is it at
-`γr.kv`): never compacted (`-1`) or a cluster permit, and `-1` in a cluster that never compacts. -/
+`γr.kv`): never compacted (`-1`) or a cluster permit. (The `cmp` removal's Stage B, 2026-12-06: no
+longer `-1` in a cluster of compaction mode `false`.) -/
 def kvCpOk (γk : KVNames) (c : Int) : IProp GF :=
-  iprop((⌜c = -1⌝ ∨ kvCmpPermit γk c) ∗ ⌜γk.cmp = false → c = -1⌝)
+  iprop(⌜c = -1⌝ ∨ kvCmpPermit γk c)
 
 end kvGhostHF
 

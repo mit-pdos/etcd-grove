@@ -187,13 +187,14 @@ decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its 
 condition on its range ends, Go's verdict being exact for every request), or to a grant
 or a revocation the mode admits
 (`grantPropOk`, `revokePropOk`), or to an admitted admin request (`apply.adminKindOk`) without a read
-field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or, in the cluster's compaction mode
-`cmp`, a compaction in M2's scope (`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the
-auth-off and auth-on logs). At `cmp = false` it means what it meant (`plainEntryOn_false`). -/
-def plainEntryOn (cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
+field (`noSideEffect` false, E3o); (the no-mode plan's N3 m3b, 2026-12-04) or a compaction in M2's scope
+(`compactPropOk`, `plainEntryM`'s disjunct: the log is the union of the auth-off and auth-on logs; Compact
+needs no permission under auth, and the auto-compactor proposes with no token; at any mode since the `cmp`
+removal's Stage B, 2026-12-06, `_cmp` unused until the field goes). -/
+def plainEntryOn (_cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
     ((plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
-      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ (cmp = true ∧ compactPropOk rq)
+      (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)) ∨ compactPropOk rq
 
 /-- Every entry of the mode-`on` log at the compaction mode `cmp` and the lease mode `lm`. -/
 def plainLogOn (cmp : Bool) (lm : lease.Mode) (A : List EntryModel) : Prop :=

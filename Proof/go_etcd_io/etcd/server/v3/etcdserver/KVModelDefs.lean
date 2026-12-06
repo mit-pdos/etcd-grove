@@ -194,14 +194,14 @@ def revokePropOk (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
 theorem revokePropOk_none (rq : apply.IRRModel) : ¬ revokePropOk .none rq := fun h => by
   cases h.1
 
-/-- **A plain entry in the cluster's compaction mode `cmp`** (M2's apply side, item 5): a plain
-request, or, in compaction mode, a compaction in M2's scope; (the lease-grant stage, B1/B2 commit 3,
+/-- **A plain entry** (M2's apply side, item 5): a plain request, or a compaction in M2's scope
+(the `cmp` removal's Stage B, 2026-12-06: at any mode; `_cmp` unused until the field goes); (the lease-grant stage, B1/B2 commit 3,
 2026-11-02) or, in a cluster that grants leases (`lg`), a grant (`grantPropOk`); (the lease-expiry
 plan's X7) or, in the revocable mode, a revocation (`revokePropOk`). At `lg = false` it means what it
 meant (`plainEntryM_lg_false`). -/
-def plainEntryM (cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
+def plainEntryM (_cmp : Bool) (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    plainReq rq ∨ (cmp = true ∧ compactPropOk rq) ∨ grantPropOk lm rq ∨ revokePropOk lm rq
+    plainReq rq ∨ compactPropOk rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq
 
 /-- **A plain log in the modes `cmp`, `lg`**: every entry plain in the modes. -/
 def plainLogM (cmp : Bool) (lm : lease.Mode) (A : List EntryModel) : Prop := ∀ m ∈ A, plainEntryM cmp lm m
