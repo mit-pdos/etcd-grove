@@ -35,9 +35,9 @@
      `cf_open` (`⊤ → ⊤ \ ↑N`, `hN : ↑osN ⊆ ⊤ \ ↑N`). Abort closes with the unchanged contents; commit is the rest of the
      current proof. WAL `TailWriter{,W,WNE}` and `lib/durable/Write.lean`: the same with `walInv` opened by `notCrashed`
      (`inv_nc_acc`).
-- **Build state at the stop (WHR-4):** `lake build GooseLang.Ext.Fs.World` with the WHR-4 edits ran under the shared lock;
-  its output file came back empty (no `error`/`Build completed` line captured), so the result is UNKNOWN: nothing in this
-  commit is checked. First thing next: build `GooseLang.Ext.Fs.World`, then `Write`, `Truncate`, `TruncateBig`, `Falloc`.
+- **Build state at the stop (WHR-4):** `lake build GooseLang.Ext.Fs.World` GREEN (2179 jobs) with the WHR-4 edits
+  (`wp_extStepNC`, `wp_os_stepXS`/`S` generalized). The four users (`Write`, `Truncate`, `TruncateBig`, `Falloc`) with the
+  trivial accessor are NOT built yet: build them first next.
 - WHR-3's findings below still hold (soundness of the target; the stall arms).
 
 ### Earlier START HERE (WHR-3)
