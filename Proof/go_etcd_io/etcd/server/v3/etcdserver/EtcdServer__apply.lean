@@ -159,7 +159,7 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
           HKV Hka
       with ⟨HKV, Hka, #HpubI⟩
     wp_apply (hSet1 s E γr aw m.index xj.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
-    · rw [hAuthOn]; iframe #; iframe Hpre
+    · (try rw [hAuthOn]); iframe #; iframe Hpre
     (try wp_auto)
     wp_apply hGT $$ [He] as -
     · iframe He
@@ -299,7 +299,7 @@ theorem EtcdServer.apply.wp_proofOn
   iunfold srvAtomicsM at Hat'
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
   ihave #HatM : srvAtomicsM s E γr $$ []
-  · rw [hAuthOn]; iexact Hat
+  · (try rw [hAuthOn]); iexact Hat
   ihave #Hkvi : srvKVInvs E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi2 := Hkvi
@@ -412,7 +412,7 @@ theorem EtcdServer.apply.wp_proofOn
   wp_for HI
   wp_if_destruct
   · -- the `j`-th entry
-    have hjl : sint.nat j < ms.length := by rw [Hlen]; word
+    have hjl : sint.nat j < ms.length := by rw [Hlen]; (try simp at Hif); word
     list_elem ents (sint.nat j) as e
     list_elem ms (sint.nat j) as m
     -- (S5) the first entry applied is the first boot entry
@@ -669,7 +669,7 @@ theorem EtcdServer.apply.wp_proofOn
           HKV Hka
           with ⟨HKV, Hka, #HpubI⟩
         wp_apply (hSet1 s E γr aw m.index x1.log) $$ [Hpre] as ⟨Hao, -, #Hlog'⟩
-        · rw [hAuthOn]; iframe #; iframe Hpre
+        · (try rw [hAuthOn]); iframe #; iframe Hpre
         (try wp_auto)
         wp_apply hGT $$ [He] as -
         · iframe He
@@ -1153,7 +1153,7 @@ theorem EtcdServer.apply.wp_proofOn
           wp_apply hGI $$ [He] as -
           · iframe He
           wp_apply (hSet1R s E γr aw m.index xj.log) $$ [Hao] as Hao
-          · rw [hAuthOn]; iframe #; iframe Hao; ipureintro; exact hmA
+          · (try rw [hAuthOn]); iframe #; iframe Hao; ipureintro; exact hmA
           (try wp_auto)
           wp_apply hGT $$ [He] as -
           · iframe He
@@ -1224,7 +1224,7 @@ theorem EtcdServer.apply.wp_proofOn
           wp_apply hGI $$ [He] as -
           · iframe He
           wp_apply (hSet1R s E γr aw m.index xj.log) $$ [Hao] as Hao
-          · rw [hAuthOn]; iframe #; iframe Hao; ipureintro; exact hmA
+          · (try rw [hAuthOn]); iframe #; iframe Hao; ipureintro; exact hmA
           (try wp_auto)
           wp_apply hGT $$ [He] as -
           · iframe He
@@ -1261,7 +1261,10 @@ theorem EtcdServer.apply.wp_proofOn
       have hlt := hkbm.2 (by have := HkB.2.2.2.1; omega)
       omega
   · -- the loop is done
-    have hjn : sint.nat j = ms.length := by rw [Hlen]; word
+    have Hif' : ¬ sint.Z j < sint.Z es.len := by first | exact Hif | simpa using Hif
+    simp only [Hif', decide_false, decide_true, ↓reduceIte]
+    (try wp_auto)
+    have hjn : sint.nat j = ms.length := by rw [Hlen]; (try simp at Hif); word
     have hjZ : sint.Z j = (ms.length : Int) := by
       rw [← hjn]; unfold sint.nat; rw [Int.toNat_of_nonneg Hj.1]
     have hnpos : 0 < ms.length := List.length_pos_iff.mpr hne
@@ -1335,7 +1338,8 @@ theorem EtcdServer.apply.wp_proof
   | offN γo =>
     -- (no-mode N3 m5a) every server runs its store (`isServerM`'s `E.authMode.isOn`)
     have hio : E.authMode.isOn = false := by rw [hm]; rfl
-    iintro %_ %_ %_ %_ %_ %_ %_ %Φ ⟨-, -, #Hsrv, -⟩ -
+    intro _ _ _ _ _ _ _ _
+    iintro %Φ ⟨-, -, #Hsrv, -⟩ -
     iapply (isServerM_off s γ ci TM E ρ γr _ hio) $$ Hsrv
   | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩
 
