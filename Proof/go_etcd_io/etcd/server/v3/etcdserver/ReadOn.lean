@@ -22,7 +22,7 @@ mode-`on` model's (`kvInv`), so the deposits are at `kvModelSt`.
 (Strict M1, 2026-11-06: restated as `InvRead`'s read path, over mvcc's API: the reader's view's KV
 a store handle, the floors `kvLogLb`, the witness `E.Nx` with the read's receipt and `LogWf'`; the
 store's certificates gone, so the KV core's fire and key-length laws take the witness `E.Nx L` alone
-(`srvKVInvsOff`/`srvKVInvs` tie it to the mode's model, `kvNxOff`/`kvNxOn`); `srvKVCoreM_cperm`
+(`srvKVInvs` ties it to the model, `kvNxOn`); `srvKVCoreM_cperm`
 deleted, mvcc's permit invariant being gone. It imports `ServerOnDefs`, not `ServerOn` and
 `AppliedOn`: the read side does not need the built part.)
 
@@ -84,14 +84,13 @@ def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     srvStoppingAddr s ↦□ v.stopping ∗ stopChan v.stopping ∗
     □ (⌜E.authMode.isOn = true⌝ → isReqAuthBound v.auth E.RD E.authMode) ∗
     -- (srvloops2, 2026-11-21) what the leadership check reads (`ensureLeadership`)
-    srvLeadCheckOk s)
+    srvLeadCheckOk s ∗
+    -- (no-mode N3 m5a, 2026-12-06) the view's key: the deployment's auth setting
+    ⌜γr.kv.au = on⌝)
 
 instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
   unfold srvReadFieldsAtM; infer_instance
-
-theorem srvReadFieldsAtM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFields) :
-    srvReadFieldsAtM (GF := GF) false s E γr v = srvReadFieldsAt s E γr v := rfl
 
 /-- **The server, as a reader sees it, in the auth mode `on`** (persistent). -/
 def isServerReadM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
@@ -100,9 +99,6 @@ def isServerReadM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : 
 instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (isServerReadM (GF := GF) on s E γr) := by
   unfold isServerReadM; infer_instance
-
-theorem isServerReadM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    isServerReadM (GF := GF) false s E γr = isServerRead s E γr := rfl
 
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's
 E3s, 2026-10-27; persistent): the server's `authStore` field and `authStoreLbM` of it (with auth on,
@@ -466,18 +462,16 @@ theorem authFloorAt_off (γr : ReadNames) (c : w64) (m : Nat) :
 `notes/decisions.md`, "G2's freeze: `srvKVFacts` in either auth mode"): the KV invariant, the
 certificates', raft's committed log's, and the store's certificates at the KV's names; at `true` the
 mode-`on` invariants from the server's start state `srvAuthSt0`: what a reader of the KV state needs
-to fire an update at a certified log (`srvKVCoreM_fire`). `srvKVInvsOff` at `false`
-(`srvKVCoreM_false`); a part of `srvKVInvsU` (`srvKVInvsM_core`), without the apply side's
+to fire an update at a certified log (`srvKVCoreM_fire`); a part of `srvKVInvsU` (`srvKVInvsM_core`), without the apply side's
 conjuncts (the auth history's tie, the uber-applier contracts). -/
 def srvKVCore (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(kvInv γr.raft γr.kv ∗ kvCertInv γr.raft γr.kv ∗
       srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ ∗
       ⌜E.Nx = kvNxOn γr.raft γr.kv⌝)
 
-instance srvKVCoreM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
+instance srvKVCoreM_persistent (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVCore (GF := GF) E γr) := by
-  cases on <;> unfold srvKVCore <;> infer_instance
-
+  unfold srvKVCore; infer_instance
 
 theorem srvKVCoreM_true (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVCore (GF := GF) E γr =
@@ -492,28 +486,26 @@ theorem srvKVInvsM_onPart (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   unfold srvKVInvsU; iintro ⟨#H, -⟩; iexact H
 
 /-- `srvKVInvsU`'s KV core. -/
-theorem srvKVInvsM_core (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+theorem srvKVInvsM_core (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢ srvKVCore E γr := by
-  cases on
-  · unfold srvKVInvsU srvKVCore; exact .rfl
-  · rw [srvKVCoreM_true]
-    iintro #H
-    ihave #Hon := srvKVInvsM_onPart s E γr $$ H
-    iunfold srvKVInvs at Hon
-    icases Hon with ⟨#Hk, #Hc, #Hr, -, #Hs, %Hw, %HNx, -⟩
-    isplitl []
-    · iexact Hk
-    isplitl []
-    · iexact Hc
-    isplitl []
-    · iexact Hr
-    isplitl []
-    · iexact Hs
-    isplitl []
-    · ipureintro; exact Hw.1
-    ipureintro; exact HNx
+  rw [srvKVCoreM_true]
+  iintro #H
+  ihave #Hon := srvKVInvsM_onPart s E γr $$ H
+  iunfold srvKVInvs at Hon
+  icases Hon with ⟨#Hk, #Hc, #Hr, -, #Hs, %Hw, %HNx, -⟩
+  isplitl []
+  · iexact Hk
+  isplitl []
+  · iexact Hc
+  isplitl []
+  · iexact Hr
+  isplitl []
+  · iexact Hs
+  isplitl []
+  · ipureintro; exact Hw.1
+  ipureintro; exact HNx
 
-/-- The read view's KV core in its mode (`srvReadFieldsAtM`'s `srvKVInvsU`, `srvKVInvsM_core`). -/
+/-- The read view's KV core (`srvReadFieldsAtM`'s `srvKVInvsU`, `srvKVInvsM_core`). -/
 theorem srvKVCoreM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     isServerReadM (GF := GF) on s E γr ⊢ srvKVCore E γr := by
   iintro #Hsrd
@@ -521,22 +513,30 @@ theorem srvKVCoreM_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Rea
   icases Hsrd with ⟨%v, Hsrd⟩
   iunfold srvReadFieldsAtM at Hsrd
   icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩
-  iapply srvKVInvsM_core on s E γr $$ Hkvi
+  iapply srvKVInvsM_core s E γr $$ Hkvi
 
-/-- **With auth on at the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
+/-- The read view's key: the deployment's auth setting is the view's `on`. -/
+theorem isServerReadM_au (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ ⌜γr.kv.au = on⌝ := by
+  iintro #Hsrd
+  iunfold isServerReadM at Hsrd
+  icases Hsrd with ⟨%v, Hsrd⟩
+  iunfold srvReadFieldsAtM at Hsrd
+  icases Hsrd with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hau⟩
+  ipureintro; exact Hau
+
+/-- **At the lease mode `none`, a committed raft log's lease table is empty** (auth-lease
 S3a, rev 6: the read side of the guard `on = false ∨ lm = none → lt = []`; `kv_log_plain_on`,
 `kvLeasesOn_none`). -/
 theorem srvKVCoreM_leases_none (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L : List EntryModel) :
     ⊢ srvKVCore E γr -∗ srvRLogLb γr.raft L ={⊤}=∗
       ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ := by
-  cases on
-  · iintro - - !>; ipureintro; intro h; cases h
-  · rw [srvKVCoreM_true]
-    iintro ⟨#HkI, -, #HrI, -⟩ #HL
-    imod kv_log_plain_on γr.raft γr.kv L $$ HkI HrI HL with %Hpc
-    imodintro; ipureintro
-    intro _ hlm
-    exact kvLeasesOn_none _ _ (hlm ▸ Hpc.1)
+  rw [srvKVCoreM_true]
+  iintro ⟨#HkI, -, #HrI, -⟩ #HL
+  imod kv_log_plain_on γr.raft γr.kv L $$ HkI HrI HL with %Hpc
+  imodintro; ipureintro
+  intro _ hlm
+  exact kvLeasesOn_none _ _ (hlm ▸ Hpc.1)
 
 /-- **A read deposit's result row with the guard** (`srvKVCoreM_leases_none` under the row's
 serializable branch): what `rangeAnsOkM`/`txnReadAnsM` take from `rangeReadOkM`'s. -/
@@ -559,15 +559,17 @@ theorem depQ_leases_none (on b : Bool) (E : apply.AEnv GF) (γr : ReadNames) (lo
   · simp only [ite_true]
     iintro - - !>; itrivial
 
-/-- **A read update fired at a certified log, in either auth mode** (G2's follow-up, 2026-10-30;
-until then `client.watch_fire`, auth off only): with the KV core in the mode `on` and a log `L`
-with the store's witness (`E.Nx L`), the caller's persistent read update of `γ`'s state (the KV
-invariant's state variable) fires at the committed state, the state of a log `C` that `L` is a
-prefix of: `L` is the mode's model of a committed raft prefix (the witness, tied to the mode's model
-by the KV core; `srvRLog_lb`). (Strict M1, 2026-11-06: over the witness in place of mvcc's
-`certOk` and the sealed logs, whose short case is gone.) -/
+/-- **A read update fired at a certified log** (G2's follow-up, 2026-10-30; until then
+`client.watch_fire`, auth off only): with the KV core and a log `L` with the store's witness
+(`E.Nx L`), the caller's persistent read update of `γ`'s state (the KV invariant's state variable)
+fires at the committed state, the state of a log `C` that `L` is a prefix of: `L` is the model of a
+committed raft prefix (the witness, tied to the model by the KV core; `srvRLog_lb`). With auth off
+(`γr.kv.au = false`, the view's key) the client's half refutes a granting cluster (the share
+invariant, `kvSt_client_lg`), so the table is empty. (Strict M1, 2026-11-06: over the witness in
+place of mvcc's `certOk` and the sealed logs, whose short case is gone. No-mode N3 m5a, 2026-12-06:
+over the one `kvInv`, `on` the deployment's auth setting.) -/
 theorem srvKVCoreM_fire (on : Bool)
-    (E : apply.AEnv GF) (γr : ReadNames) (γ : KVNames) (hst : γ.st = γr.kv.st)
+    (E : apply.AEnv GF) (γr : ReadNames) (γ : KVNames) (hst : γ.st = γr.kv.st) (hau : γr.kv.au = on)
     (L : mvcc.Log) (Q : KVState → IProp GF) :
     ⊢ srvKVCore E γr -∗ E.Nx L -∗
       □ (AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
@@ -579,30 +581,33 @@ theorem srvKVCoreM_fire (on : Bool)
     rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff] at hp
     rw [Iris.Std.LawfulSet.mem_diff]
     exact ⟨CoPset.mem_full, hp.2⟩
+  have HkvM := kvMainN_sub
+  rw [srvKVCoreM_true]
+  iintro #Hinvs Hc #Hau
+  icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx⟩
+  rw [HNx]
+  iunfold kvNxOn at Hc
+  icases Hc with ⟨%A, #HA, %hA⟩
+  obtain ⟨hA, -⟩ := hA
+  iunfold kvInv at HkI
+  icases HkI with ⟨#HkI, #HkISh0⟩
+  iinv HkI with >Hi Hclose
+  icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
+  -- `L` is a prefix of the committed log's model
+  imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
+    Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
+  ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
+  have HpL : L <+: kvModel γr.kv Lf := by
+    obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
+      (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
+    rw [← hA]
+    unfold kvModel kvFold
+    rw [hAL]
+    exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
   cases on
-  · rw [srvKVCoreM_false]
-    iintro #Hinvs Hc #Hau
-    iunfold srvKVInvsOff at Hinvs
-    icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx, -⟩
-    rw [HNx]
-    iunfold kvNxOff at Hc
-    icases Hc with ⟨%A, #HA, %hA⟩
-    obtain ⟨hA, -⟩ := hA
-    iunfold kvInvOff at HkI
-    icases HkI with ⟨#HkI, #HkISh⟩
-    have HkvM := kvMainN_sub
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', %Hok', #Hw, HG⟩
-    -- `L` is a prefix of the committed log's model
-    imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
-      Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
-    ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
-    have HpL : L <+: kvModel γr.kv Lf := by
-      -- (2026-10-27) `A`'s requested entries are a prefix of the server's log's
-      obtain ⟨A', hA'L, hA'⟩ := srv_eqv_prefix γr.raft A Lf HAi Hp.1 Hp.2.1 Hp.2.2
-      rw [← hA, (kvModel_eqv γr.raft γr.kv A A' hA' Hok'.2.2.1).1]
-      exact kvModel_prefix _ A' Lf hA'L
-    -- the update, fired at the committed state
+  · -- auth off: the client's half refutes a granting cluster
+    ihave #HkISh : □ (⌜γr.kv.lg = true⌝ → kvShareInv γr.kv) $$ []
+    · iintro !> %h; iapply HkISh0; ipureintro; exact ⟨h, hau⟩
     imod kvShare_open γr.kv ⊤ (fun _ _ => CoPset.mem_full) $$ HkISh with ⟨Hso, Hsb⟩
     imod (fupd_mask_subseteq Hsub) with Hback
     ihave Hacc := aupd_aacc $$ Hau
@@ -620,41 +625,21 @@ theorem srvKVCoreM_fire (on : Bool)
     imod Hcommit $$ [Hc2] with #HQ0
     · iunfold etcdKV; rw [hst]; isplitl [Hc2]
       · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_model γr.kv Lf Hok'.2.2.2.2.2.2.2.2
+      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
     imod Hback with -
     imod Hsb $$ Hso with -
-    imod Hclose $$ [HLf Hσ' HG] with -
-    · inext; iexists Lf; iframe HLf Hσ' Hw HG; ipureintro; exact Hok'
+    imod Hclose $$ [HLf Hσ' Hh HG] with -
+    · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
     imodintro
-    iexists kvModel γr.kv Lf, []
-    rw [← kvModelSt_plain γr.kv Lf (KVNames.lm_of_lg_false Hlg ▸ Hok'.1), Hag]
+    iexists kvModel γr.kv Lf, kvLeases γr.kv Lf
+    rw [Hag]
     iframe HQ0
-    ipureintro; exact ⟨fun _ => rfl, HpL⟩
-  · rw [srvKVCoreM_true]
-    iintro #Hinvs Hc #Hau
-    icases Hinvs with ⟨#HkI, -, #HrI, -, -, %HNx⟩
-    rw [HNx]
-    iunfold kvNxOn at Hc
-    icases Hc with ⟨%A, #HA, %hA⟩
-    obtain ⟨hA, -⟩ := hA
-    iunfold kvInv at HkI
-    icases HkI with ⟨#HkI, -⟩
-    have HkvM := kvMainN_sub
-    iinv HkI with >Hi Hclose
-    icases Hi with ⟨%Lf, HLf, Hσ', Hh, %Hok', #Hw, HG⟩
-    -- `L` is a prefix of the committed log's mode-`on` model
-    imod srvRLog_lb γr.raft (⊤ \ ↑kvMainN) srvRaftN_kvMainN
-      Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
-    ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
-    have HpL : L <+: kvModel γr.kv Lf := by
-      obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
-        (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
-      rw [← hA]
-      unfold kvModel kvFold
-      rw [hAL]
-      exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
-    -- the update, fired at the committed state
-    imod (fupd_mask_subseteq Hsub) with Hback
+    ipureintro
+    exact ⟨fun _ => kvLeasesOn_none _ _ (KVNames.lm_of_lg_false Hlg ▸ Hok'.1), HpL⟩
+  · -- auth on
+    have Hsub' : ((⊤ \ ↑srvRaftN) \ ↑kvN : CoPset) ⊆ ⊤ \ ↑kvMainN :=
+      fun p hp => kvN_diff_main ⊤ p (Hsub p hp)
+    imod (fupd_mask_subseteq Hsub') with Hback
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
     imod Hacc with Hacc
@@ -669,7 +654,7 @@ theorem srvKVCoreM_fire (on : Bool)
     imod Hcommit $$ [Hc2] with #HQ0
     · iunfold etcdKV; rw [hst]; isplitl [Hc2]
       · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.2.1
+      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2.1
     imod Hback with -
     imod Hclose $$ [HLf Hσ' Hh HG] with -
     · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
@@ -683,47 +668,30 @@ theorem srvKVCoreM_fire (on : Bool)
     · cases h
     · exact kvLeasesOn_none _ _ (h ▸ Hok'.1)
 
-
-/-- **A committed raft prefix's KV model has short keys, in either auth mode** (R8, 2026-11-07:
+/-- **A committed raft prefix's KV model has short keys** (R8, 2026-11-07:
 `srvKVCoreM_keys` at a raft prefix `A` in place of the witness, which now carries the key bound:
 what the witness's producers prove it with). -/
-theorem srvKVCoreM_keysA (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
+theorem srvKVCoreM_keysA (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     ⊢ srvKVCore E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
       ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
-  cases on
-  · rw [srvKVCoreM_false]
-    iintro #Hinvs #HA
-    iunfold srvKVInvsOff at Hinvs
-    icases Hinvs with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInv_keysA γr A) $$ HkI HrI HA
-  · rw [srvKVCoreM_true]
-    iintro #Hinvs #HA
-    icases Hinvs with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
+  rw [srvKVCoreM_true]
+  iintro #Hinvs #HA
+  icases Hinvs with ⟨#HkI, -, #HrI, -⟩
+  iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
-/-- **A log with the store's witness has short keys, in either auth mode** (2026-10-30,
-`notes/keylen.md`): with the KV core in the mode `on`, a log `l` with the witness `E.Nx l` is the
-mode's model of a committed raft prefix (the KV core's tie), whose entries the KV invariant keeps
-short (`kvWorkOff`'s `logPutsOk`, from the start log's). (Strict M1, 2026-11-06: over the witness in
+/-- **A log with the store's witness has short keys** (2026-10-30, `notes/keylen.md`): with the KV
+core, a log `l` with the witness `E.Nx l` is the model of a committed raft prefix (the KV core's
+tie), whose entries the KV invariant keeps short. (Strict M1, 2026-11-06: over the witness in
 place of mvcc's sealed logs and `certOk`; the short case, and with it the floor `B`, gone.) -/
-theorem srvKVCoreM_keys (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (l : mvcc.Log) :
+theorem srvKVCoreM_keys (E : apply.AEnv GF) (γr : ReadNames) (l : mvcc.Log) :
     ⊢ srvKVCore E γr -∗ E.Nx l ={⊤}=∗ ⌜mvcc.LogPutsLe etcdKeyMax l⌝ := by
-  cases on
-  · rw [srvKVCoreM_false]
-    iintro #Hinvs Hc
-    iunfold srvKVInvsOff at Hinvs
-    icases Hinvs with ⟨-, -, -, -, -, %HNx, -⟩
-    rw [HNx]
-    iunfold kvNxOff at Hc
-    icases Hc with ⟨%A, -, %hA⟩
-    imodintro; ipureintro; exact hA.2
-  · rw [srvKVCoreM_true]
-    iintro #Hinvs Hc
-    icases Hinvs with ⟨-, -, -, -, -, %HNx⟩
-    rw [HNx]
-    iunfold kvNxOn at Hc
-    icases Hc with ⟨%A, -, %hA⟩
-    imodintro; ipureintro; exact hA.2
+  rw [srvKVCoreM_true]
+  iintro #Hinvs Hc
+  icases Hinvs with ⟨-, -, -, -, -, %HNx⟩
+  rw [HNx]
+  iunfold kvNxOn at Hc
+  icases Hc with ⟨%A, -, %hA⟩
+  imodintro; ipureintro; exact hA.2
 
 /-- **A log the server certified has short keys** (2026-10-30, `notes/keylen.md`): what a request
 handler holds of the log it read or wrote (the store's witness `E.Nx l`; strict M1: mvcc's
@@ -732,12 +700,7 @@ theorem readM_keys (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (
     ⊢ isServerReadM on s E γr -∗ E.Nx l ={⊤}=∗ ⌜mvcc.LogPutsLe etcdKeyMax l⌝ := by
   iintro #Hsrd Hok
   ihave #Hcore := srvKVCoreM_of_readM on s E γr $$ Hsrd
-  iapply (srvKVCoreM_keys on E γr l) $$ Hcore Hok
-
-/-- `readM_keys` in the mode `off` (`isServerRead`). -/
-theorem read_keys (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (l : mvcc.Log) :
-    ⊢ isServerRead s E γr -∗ E.Nx l ={⊤}=∗ ⌜mvcc.LogPutsLe etcdKeyMax l⌝ :=
-  readM_keys false s E γr l
+  iapply (srvKVCoreM_keys E γr l) $$ Hcore Hok
 
 end defs
 
@@ -861,7 +824,9 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
+  imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hb0
   imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
+  imod Hb0 with -
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -1124,22 +1089,15 @@ theorem readWit_fireOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
 /-- **The store invariant from the reader's KV invariants** (either auth mode; the `lean` merge,
 2026-11-06): what a request path's read of the store (`KV.Rev`, `KV.Range`, `KV.Read`) builds its
 update from (`au_read`), with the witness's and permit's facts. -/
-theorem srvKVInvsM_kvStoreInv (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+theorem srvKVInvsM_kvStoreInv (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊢
       □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ := by
-  cases on
-  · iintro #H
-    iunfold srvKVInvsU at H
-    iunfold srvKVInvsOff at H
-    icases H with ⟨-, -, -, #Hk, %Hm, -⟩
-    iframe Hk
-    ipureintro; exact Hm.2.1
-  · iintro #H
-    ihave #H' := srvKVInvsM_true s E γr $$ H
-    iunfold srvKVInvs at H'
-    icases H' with ⟨-, -, -, -, #Hk, %Hm, -⟩
-    iframe Hk
-    ipureintro; exact Hm.1
+  iintro #H
+  ihave #H' := srvKVInvsM_true s E γr $$ H
+  iunfold srvKVInvs at H'
+  icases H' with ⟨-, -, -, -, #Hk, %Hm, -⟩
+  iframe Hk
+  ipureintro; exact Hm.1
 
 /-- **The server's auth fields, from the proposer's and the reader's views in the auth mode `on`**
 (`srvAuthAt_of_views`' at any mode; auth-lease S3c, Draft §7.3: the auth-on lease registrations'
@@ -1148,9 +1106,7 @@ theorem srvAuthAt_of_viewsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqN
     isServerReqM on s E ρ ∗ isServerReadM on s E γr ⊢ srvAuthAt s E := by
   iintro ⟨#Hq, #Hr⟩
   ihave ⟨%vq, #Hq'⟩ : ∃ v : ReqFields, srvReqFieldsAtM on s E ρ v $$ [Hq]
-  · cases on
-    · iunfold isServerReqM at Hq; icases Hq with ⟨#H, -⟩; iexact H
-    · iunfold isServerReqM at Hq; icases Hq with ⟨#H, -⟩; iexact H
+  · iunfold isServerReqM at Hq; icases Hq with ⟨#H, -⟩; iexact H
   iunfold srvReqFieldsAtM at Hq'
   icases Hq' with ⟨-, -, -, -, -, -, -, -, #Hcca, -, -, #Has, #Hreq, -⟩
   iunfold isServerReadM at Hr
