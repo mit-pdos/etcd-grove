@@ -2382,7 +2382,8 @@ private theorem openFileDbC_shared
       iframe Hfd
       isplitl [HQ]
       rotate_right
-      · iapply osCreatedAtO_none
+      · dsimp only [Option.map_none]
+        iapply osCreatedAtO_none
       unfold openedC
       ileft
       iexists openFileC (GF := GF) h b D, osNames j (.only [b]) (DFrac.own r) h, boltAuMaskC N
@@ -2440,17 +2441,19 @@ private theorem crOut_createdAt (R : Roots) (j : Ino) (b : GoString) (h : NamesH
   | some (x, s, i) => by
     iintro #Hsi Ho
     dsimp only [crOut]
+    unfold osLogged
     icases Ho with ⟨%hh, ⟨%hst, #Hle, #Hlb⟩, Hn⟩
-    iframe Hn
-    isplitr
-    · ipureintro; exact hh
-    isplitr
-    · iframe #; ipureintro; exact hst
+    isplitl [Hn]
+    · iframe Hn Hle Hlb
+      isplitr
+      · ipureintro; exact hh
+      ipureintro; exact hst
     imodintro
     iintro %x' %s' %i' %hx
     cases hx
     unfold osCreatedAtO osCreatedAt
     iexists R, j, b, s
+    unfold crEnt at *
     iframe #
 
 /-- **The shared mode's open of an absent name** as `openFileDbC.spec`, the file system not failing,
@@ -2511,7 +2514,8 @@ private theorem openFileDbCN_shared
         iright
         dsimp only [openCreated]
         iexact HQ
-      iapply Hcd $$ %x %s %i1 %rfl
+      dsimp only [Option.map_some]
+      iapply Hcd $$ %x %s %i %rfl
     · iapply fmtErrorOkOrNil_nil
   · iframe Hok
     iright; ipureintro
@@ -2596,12 +2600,12 @@ theorem Open.wp_proof [sync.Assumptions]
     iframe
   iexists oc
   iframe Ho
-  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hr⟩ | %He)
+  icases Hr with (⟨%Hne, %γ, %i, %Hg, Hb, Hi, Hs, Hc, Hy⟩ | %He)
   · ileft
     isplitr
     · ipureintro; exact Hne
     iexists γ, i
-    iframe Hr
+    iframe Hb Hi Hs Hc Hy
     isplitr
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩ <;> (unfold openDur; iempintro)
@@ -2670,7 +2674,9 @@ theorem Open.wp_proof [sync.Assumptions]
     · ipureintro; exact Hg
     rcases oc with _ | ⟨x, s, i0⟩
     · unfold openDur; iempintro
-    · unfold openDur; iexact HC
+    · dsimp only [openDur, Option.map_some]
+      unfold osCommittedO
+      iexact HC
   · iright; ipureintro; exact ⟨He.1, Or.inr He.2⟩
 
 end canonC
