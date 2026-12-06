@@ -244,7 +244,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     iframe HEv
     ipureintro; exact hUok
   ihave HRest := snap_srvRest (γL := γL) E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB d.P) ci g d'.γB d' γr al ast lp
-    cl _ memI A' rfl f E.authOn hbkG hmem hf
+    cl _ memI A' rfl f hbkG hmem hf
     $$ [Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HEv]
   · iframe Hrb Hrn Hcm Halb Haub Hclb Hleb HLt2 HGI HRqT HEv
   -- step 7: the rest, framed
