@@ -84,11 +84,11 @@ theorem lPathFrom_ord (X : WX) (bl : Loc) (B : BRec) (bnd : Loc → Bnd) (hok : 
     simpa using this
 
 /-- **A writer path's leaf bounds are ordered.** -/
-theorem pathBnd_ord (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
+theorem pathBnd_ord (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (nl : Loc → Option (Loc × Nat))
     (els : List elemRef) (pids : List Nat) (hp : sPathR nl X.v bl rt els pids) :
     ordB (pathBnd X.v pids els) := by
-  obtain ⟨hlp, hlt⟩ := sPathR_lPath X n bl rt B hc hB nl els pids hp
+  obtain ⟨hlp, hlt⟩ := sPathR_lPath X S bl rt B hc hB nl els pids hp
   have hlen : pids.length = els.length := hp.2.1
   obtain ⟨-, -, hbnd, -⟩ := curRefs_index X B pids els hlen
   have hrt : (pids.map fun (p : Nat) => W64 (p : Int)).map (·.toNat) = pids := by
@@ -357,7 +357,7 @@ theorem sLeafOK_snoc (v : View) (ipg : List w8) (es : List BoltEnt) (E : List el
 open Classical in
 /-- **The descent's new stack is at `next`'s target** (`stackPos_nextR`), on an entry of its leaf
 or in an empty leaf at index `0`. -/
-theorem found (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X n bl rt)
+theorem found (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt)
     (hB : X.t.bs !! bl = some B) (es : List BoltEnt) (nl : Loc → Option (Loc × Nat))
     (E T : List elemRef) (e e' : elemRef) (P U : List Nat) (p : Nat) (hPE : P.length = E.length)
     (hp : sPathR nl X.v bl rt (E ++ e :: T) (P ++ p :: U))
@@ -402,7 +402,7 @@ theorem found (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec) (hc : wCu
   have hend : E.length + 1 < (E ++ e :: T).length →
       sEndBelow X.v es (P ++ p :: U) (E ++ e :: T) E.length :=
     fun _ => ⟨fun j pid x hpj hx hdj hj => (hs j x pid (by omega) hx hpj).1 hj, hle,
-      pathBnd_ord X n bl rt B hc hB nl _ _ hp⟩
+      pathBnd_ord X S bl rt B hc hB nl _ _ hp⟩
   obtain ⟨h1, h2⟩ := stackPos_nextR nl X.v es bl rt _ _ _ _ E.length hp hp2 hsucc hlenI hend
   by_cases hT : T = []
   · subst hT

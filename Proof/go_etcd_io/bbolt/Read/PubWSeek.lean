@@ -114,14 +114,14 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     WBridge.lPath_seek X n b C hok hctx.2.1 hbrl hctx.2.2.1 hC Hbase els' pids kb hp hrt
   rw [hrt0] at hpath
   subst hes
-  icases WSeek.wtxWQ_lPath_own K tx r true q X n b (wRoot X.v T n) C hctx hC Hmax Hbase els' pids hp
+  icases WSeek.wtxWQ_lPath_own K tx r true q X (.bkt n) b (wRoot X.v T n) C hctx hC Hmax Hbase els' pids hp
     $$ Hw with ⟨Hw, #Hown'⟩
   -- the stack's top
   have hne : els' ≠ [] := hp.1
   obtain ⟨E, e, hEe⟩ : ∃ E e, els' = E ++ [e] :=
     ⟨els'.dropLast, els'.getLast hne, (List.dropLast_concat_getLast hne).symm⟩
   subst hEe
-  have hcnt : leafCnt X.v (wEs X n) (pids.map (·.toNat)) (E ++ [e]) = (lLeaf X b pids).length := by
+  have hcnt : leafCnt X.v (wEs X (.bkt n)) (pids.map (·.toNat)) (E ++ [e]) = (lLeaf X b pids).length := by
     unfold leafCnt; rw [← hents, List.length_map]
   have hwl := Write.wsIdx_le (lLeaf X b pids) kb
   have hli' : leafIdx (E ++ [e]) = e.index'.toNat := by exact WKVs.leafIdx_append E e
@@ -137,11 +137,11 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (by rw [hidx2]; simp) $$ Hs with ⟨He, Hsback⟩
   rw [hidx2]
   wp_auto
-  wp_apply WNext.wp_lvl_count hCnt K tx r true q X n b (wRoot X.v T n) C.ipg (WGoFirst.nlX X)
+  wp_apply WNext.wp_lvl_count hCnt K tx r true q X (.bkt n) b (wRoot X.v T n) C.ipg (WGoFirst.nlX X)
     (E ++ [e]) (pids.map (fun x : w64 => x.toNat)) hctx hpath hlo E.length (by simp) e (by simp) _
     $$ [Hw He] as ⟨Hw, He, %H63⟩
   · iframe; iframe #
-  rw [WNext.cntAt_leaf X.v (wEs X n) _ _ E.length (by simp), hcnt] at H63 ⊢
+  rw [WNext.cntAt_leaf X.v (wEs X (.bkt n)) _ _ E.length (by simp), hcnt] at H63 ⊢
   have hix : sint.Z e.index' = (wsIdx (lLeaf X b pids) kb : Int) := by
     have h1 : e.index'.toNat = wsIdx (lLeaf X b pids) kb := by rw [← hli', hli]
     have h2 : e.index'.toNat < 2 ^ 63 := by omega
@@ -150,7 +150,7 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     word
   obtain ⟨pl, ws, ⟨jl, hjl⟩, hL, hle⟩ := WOpen.lPath_leaf X b C hC hloc (E ++ [e]) pids hp
   have hI := WOpen.lPath_posI X b C hC hloc (E ++ [e]) pids hp jl pl hjl
-  have hlt_iff : leafIdx (E ++ [e]) < leafCnt X.v (wEs X n) (pids.map (fun x : w64 => x.toNat))
+  have hlt_iff : leafIdx (E ++ [e]) < leafCnt X.v (wEs X (.bkt n)) (pids.map (fun x : w64 => x.toNat))
       (E ++ [e]) ↔ wsIdx (lLeaf X b pids) kb < (lLeaf X b pids).length := by rw [hli, hcnt]
   ihave Hs := Hsback $$ He
   rw [show (E ++ [e]).set (↑E.length : Int).toNat e = E ++ [e] by simp]
@@ -168,21 +168,21 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     have hwm' : w ∈ ws := by rw [← hle]; exact hwm
     obtain ⟨hlks, hlvs⟩ := WOpen.leaf_live X b C hC hloc pl hI ws hL w hwm'
     have hfl := hplain w hwm
-    have hget : (wEs X n)[seekIdx (wEs X n) kb]? = some (w.key, w.value) := by
+    have hget : (wEs X (.bkt n))[seekIdx (wEs X (.bkt n)) kb]? = some (w.key, w.value) := by
       rw [← hsp]
       have h := WKVs.stackPos_get X.v (((wtxData X) !! n).getD ∅) (pids.map (fun x : w64 => x.toNat))
         (E ++ [e]) (hlt_iff.2 hlt)
       refine h.trans ?_
       unfold wEs at hents
       rw [← hents, hli, List.getElem?_map, hw]; rfl
-    ihave #Hkv : wEntKV X.v (wEs X n) (seekIdx (wEs X n) kb) k vl w.flags $$ []
+    ihave #Hkv : wEntKV X.v (wEs X (.bkt n)) (seekIdx (wEs X (.bkt n)) kb) k vl w.flags $$ []
     · unfold wEntKV; rw [hget]
       isplitr
       · ipureintro; exact ⟨Hkn, hfl⟩
       isplitl
       · iapply WKVs.srcOwn_ent X.v k _ w.key (WOpen.leafSrc_live X b C hC hloc _ hlks) $$ Hks
       · iapply WKVs.srcOwn_ent X.v vl _ w.value (WOpen.leafSrc_live X b C hC hloc _ hlvs) $$ Hvs
-    icases wEntKV_curAt γ tx r X (wEs X n) (seekIdx (wEs X n) kb) k vl w.flags $$ [Hkv] with
+    icases wEntKV_curAt γ tx r X (wEs X (.bkt n)) (seekIdx (wEs X (.bkt n)) kb) k vl w.flags $$ [Hkv] with
       ⟨#Hca, -⟩
     · iframe #
     wp_auto
@@ -192,7 +192,7 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     simp only [Bool.not_true]
     wp_auto
     iapply HΦ
-    ihave Hfin := Hcl $$ %stk' %(E ++ [e]) %(WGoFirst.nlX X) %C.ipg %(some (seekIdx (wEs X n) kb))
+    ihave Hfin := Hcl $$ %stk' %(E ++ [e]) %(WGoFirst.nlX X) %C.ipg %(some (seekIdx (wEs X (.bkt n)) kb))
       Hw Hc Hs Hcap Hown'
     ihave Hfin := Hfin $$ []
     · ipureintro; exact ⟨_, hpath, hlo, Or.inl ⟨hlt_iff.2 hlt, hsp.symm⟩⟩
@@ -208,38 +208,38 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rw [decide_eq_true hc]
     icases Hkv with %Hnil
     wp_auto
-    have hstk : wStk (WGoFirst.nlX X) X.v (wEs X n) b (wRoot X.v T n) C.ipg (E ++ [e])
+    have hstk : wStk (WGoFirst.nlX X) X.v (wEs X (.bkt n)) b (wRoot X.v T n) C.ipg (E ++ [e])
         (pids.map (fun x : w64 => x.toNat)) :=
       ⟨hpath, hlo, by rw [hli, hcnt]; exact hwl⟩
-    have hto : wNextTo X.v (wEs X n) (pids.map (fun x : w64 => x.toNat)) (E ++ [e]) =
-        seekIdx (wEs X n) kb := by
+    have hto : wNextTo X.v (wEs X (.bkt n)) (pids.map (fun x : w64 => x.toNat)) (E ++ [e]) =
+        seekIdx (wEs X (.bkt n)) kb := by
       unfold wNextTo; rw [if_neg (fun h => hge (hlt_iff.1 h)), hsp]
-    wp_apply hnx K tx r true q X n b (wRoot X.v T n) C.ipg (WGoFirst.nlX X) c stk' (E ++ [e])
+    wp_apply hnx K tx r true q X (.bkt n) b (wRoot X.v T n) C.ipg (WGoFirst.nlX X) c stk' (E ++ [e])
       (pids.map (fun x : w64 => x.toNat)) hctx hstk $$ [Hw Hc Hs Hcap]
       as %k2 %vl2 %fl2 ⟨%stk3, %els3, %nl3, Hw, Hc, Hs, Hcap, #Hown3, %Hpost, #Hkv2⟩
     · iframe; iframe #
     rw [hto] at Hpost ⊢
-    icases wEntKV_curAt γ tx r X (wEs X n) (seekIdx (wEs X n) kb) k2 vl2 fl2 $$ [Hkv2] with
+    icases wEntKV_curAt γ tx r X (wEs X (.bkt n)) (seekIdx (wEs X (.bkt n)) kb) k2 vl2 fl2 $$ [Hkv2] with
       ⟨#Hca, %Hfl2⟩
     · iframe #
-    have hcp : wCurAt nl3 X.v (wEs X n) b (wRoot X.v T n) C.ipg els3
-        (some (seekIdx (wEs X n) kb)) := by
+    have hcp : wCurAt nl3 X.v (wEs X (.bkt n)) b (wRoot X.v T n) C.ipg els3
+        (some (seekIdx (wEs X (.bkt n)) kb)) := by
       obtain ⟨pids', hp', hlf', hcase⟩ := Hpost
       rcases hcase with ⟨-, hli3, hst3⟩ | ⟨hle3, hcase⟩
       · exact ⟨pids', hp', hlf', Or.inl ⟨hli3, hst3.symm⟩⟩
       · rcases hcase with ⟨-, -, hbad⟩ | hend
         · exact absurd hbad (fun h => hge (hlt_iff.1 h))
         · exact ⟨pids', hp', hlf', Or.inr ⟨hend, Or.inl (by
-            have := seekIdx_le' (wEs X n) kb; omega)⟩⟩
+            have := seekIdx_le' (wEs X (.bkt n)) kb; omega)⟩⟩
     try wp_auto
     by_cases hk : k2 = slice.nil
     · subst hk
-      ihave %Hv := curAt_nil_key γ tx (wEs X n) _ vl2 $$ Hca
+      ihave %Hv := curAt_nil_key γ tx (wEs X (.bkt n)) _ vl2 $$ Hca
       subst Hv
       try rw [decide_eq_true (rfl : (slice.nil : GoSlice) = slice.nil)]
       wp_auto
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk3 %els3 %nl3 %C.ipg %(some (seekIdx (wEs X n) kb))
+      ihave Hfin := Hcl $$ %stk3 %els3 %nl3 %C.ipg %(some (seekIdx (wEs X (.bkt n)) kb))
         Hw Hc Hs Hcap Hown3
       ihave Hfin := Hfin $$ []
       · ipureintro; exact hcp
@@ -252,7 +252,7 @@ theorem Cursor.Seek.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
       simp only [Bool.not_true]
       wp_auto
       iapply HΦ
-      ihave Hfin := Hcl $$ %stk3 %els3 %nl3 %C.ipg %(some (seekIdx (wEs X n) kb))
+      ihave Hfin := Hcl $$ %stk3 %els3 %nl3 %C.ipg %(some (seekIdx (wEs X (.bkt n)) kb))
         Hw Hc Hs Hcap Hown3
       ihave Hfin := Hfin $$ []
       · ipureintro; exact hcp

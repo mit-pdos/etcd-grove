@@ -34,11 +34,11 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- `c.prev()` of a writer's cursor in `Last`'s loop, in the top-level bucket `n` (handle `bl`,
 root `rt`). -/
 abbrev Cursor.prev_w.specQ : Prop :=
-  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
-  wCurCtx X n bl rt → wLastInv nl X.v (wEs X n) bl rt ipg els pids → 1 < els.length →
-  leafCnt X.v (wEs X n) pids els = 0 →
+  wCurCtx X S bl rt → wLastInv nl X.v (wEs X S) bl rt ipg els pids → 1 < els.length →
+  leafCnt X.v (wEs X S) pids els = 0 →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ wStkOwn r nl X.v rt ipg els }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"prev")) (Val #()))
@@ -47,7 +47,7 @@ abbrev Cursor.prev_w.specQ : Prop :=
         (nl' : Loc → Option (Loc × Nat)) (ipg' : List w8),
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg' els' ∗
-      ⌜wLastInv nl' X.v (wEs X n) bl rt ipg' els' pids'⌝ }}
+      ⌜wLastInv nl' X.v (wEs X S) bl rt ipg' els' pids'⌝ }}
 
 end spec
 

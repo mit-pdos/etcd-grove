@@ -31,21 +31,21 @@ section stkTop
 variable [GooseExts]
 
 /-- **The top of a writer cursor's stack** (pure): its leaf position holds the plain entries
-`entsIn (wEs X n) (pathBnd …)` of the logical tree, and a node reference there is the bucket's
+`entsIn (wEs X S) (pathBnd …)` of the logical tree, and a node reference there is the bucket's
 current leaf node. -/
-theorem wStk_top (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem wStk_top (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (nl : Loc → Option (Loc × Nat)) (els : List elemRef) (pids : List Nat)
     (hp : sPathR nl X.v bl rt els pids)
     (hnl : ∀ e ∈ els, e.node' ≠ null → nl e.node' = X.nloc !! e.node')
     (e : elemRef) (pid : Nat) (he : els.getLast? = some e) (hpid : pids.getLast? = some pid) :
     ∃ ws, ltree X bl (W64 (pid : Int)) = some (true, ws) ∧
-      ws.map (fun w => (w.key, w.value)) = entsIn (wEs X n) (pathBnd X.v pids els) ∧
-      ws.length = leafCnt X.v (wEs X n) pids els ∧ (∀ w ∈ ws, ¬ isBktFlag w.flags) ∧
+      ws.map (fun w => (w.key, w.value)) = entsIn (wEs X S) (pathBnd X.v pids els) ∧
+      ws.length = leafCnt X.v (wEs X S) pids els ∧ (∀ w ∈ ws, ¬ isBktFlag w.flags) ∧
       (e.node' ≠ null → resolve B (W64 (pid : Int)) = some e.node' ∧
         ∃ rn, B.ns !! e.node' = some rn ∧ rn.ws = ws ∧ rn.nv.isLeaf' = true) := by
   obtain ⟨hok, hb, hnlc, hroot, hbr⟩ := hc
-  obtain ⟨hlp, hlt⟩ := sPathR_lPath X n bl rt B ⟨hok, hb, hnlc, hroot, hbr⟩ hB nl els pids hp
+  obtain ⟨hlp, hlt⟩ := sPathR_lPath X S bl rt B ⟨hok, hb, hnlc, hroot, hbr⟩ hB nl els pids hp
   have hlen : pids.length = els.length := hp.2.1
   obtain ⟨-, -, hbnd, -⟩ := curRefs_index X B pids els hlen
   have hrt : (pids.map fun (p : Nat) => W64 (p : Int)).map (·.toNat) = pids := by
@@ -56,7 +56,7 @@ theorem wStk_top (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     have := hlt p hp'
     simp only [Function.comp, id]
     simp; omega
-  obtain ⟨-, -, hents, hplain⟩ := lPath_wStk X n bl B hok hb hbr hnlc hB hbase _ _ hlp
+  obtain ⟨-, -, hents, hplain⟩ := lPath_wStkC X S bl rt B ⟨hok, hb, hnlc, hroot, hbr⟩ hB hbase _ _ hlp
   rw [hrt, hbnd] at hents
   have hpos : 0 < els.length := by
     cases els with
@@ -85,7 +85,7 @@ theorem wStk_top (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     obtain ⟨h1, -⟩ := hp.2.2.2 _ e pid he' hpj
     have hx := h1 hnn
     rw [hnl e (List.mem_of_getElem? he') hnn] at hx
-    have hres := nodeRef_current X n bl rt B ⟨hok, hb, hnlc, hroot, hbr⟩ hB _ pid hnn hx
+    have hres := nodeRef_current X S bl rt B ⟨hok, hb, hnlc, hroot, hbr⟩ hB _ pid hnn hx
     refine ⟨hres, ?_⟩
     unfold ltree at hL
     rw [hB] at hL

@@ -24,14 +24,40 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.comm
 section wcurPure
 variable [GooseExts]
 
-/-- **The writer's facts a cursor move of the top-level bucket `n` (handle `bl`) reads under**:
-`X` well-formed, `bl` its opened bucket, its registry current (`nlocCur`), its root position
-`rt` (U6y's F5), and not the root bucket (U6aa: a leaf node's entries are plain, `leafShape`). -/
-def wCurCtx (X : WX) (n : GoString) (bl : Loc) (rt : Nat) : Prop :=
-  wOK X ∧ bktLoc X n = some bl ∧ nlocCur X ∧ (X.rootPid bl).toNat = rt ∧ bl ≠ X.rl
+/-- **Which bucket a writer cursor walks** (B3): the top-level bucket `n` (a handle's,
+`Bucket.Cursor`) or the root bucket (`Tx.Cursor`). -/
+inductive CurB where
+  | bkt (n : GoString)
+  | root
 
-/-- The entries of the top-level bucket `n` of the writer, in order (`boltCur`'s `es`). -/
-def wEs (X : WX) (n : GoString) : List BoltEnt := bktEnts (((wtxData X) !! n).getD ∅)
+/-- **Where the bucket `S` is opened**: the handle `bl` of the top-level bucket `n`, or the root
+bucket's record (`X.rl`, `tx.root`). -/
+def curLoc (X : WX) : CurB → Loc → Prop
+  | .bkt n, bl => bktLoc X n = some bl
+  | .root, bl => bl = X.rl
+
+/-- **The writer's facts a cursor move of the bucket `S` (record `bl`) reads under**:
+`X` well-formed, `bl` where `S` is opened, its registry current (`nlocCur`), its root position
+`rt` (U6y's F5), and not the root bucket (U6aa: a leaf node's entries are plain, `leafShape`). -/
+def wCurCtx (X : WX) (S : CurB) (bl : Loc) (rt : Nat) : Prop :=
+  wOK X ∧ curLoc X S bl ∧ nlocCur X ∧ (X.rootPid bl).toNat = rt ∧ bl ≠ X.rl
+
+/-- The entries of the bucket `S` of the writer, in order (`boltCur`'s `es`): the top-level bucket
+`n`'s, or the root's bucket names with empty values (`rootCurEnts`). -/
+def wEs (X : WX) : CurB → List BoltEnt
+  | .bkt n => bktEnts (((wtxData X) !! n).getD ∅)
+  | .root => rootCurEnts (wtxData X)
+
+theorem wEs_bkt (X : WX) (n : GoString) : wEs X (.bkt n) = bktEnts (((wtxData X) !! n).getD ∅) := rfl
+
+/-- The bucket of a writer cursor's facts (while the root's cursor is not a writer stack): a
+top-level bucket's handle. -/
+theorem wCurCtx_bkt {X : WX} {S : CurB} {bl : Loc} {rt : Nat} (hc : wCurCtx X S bl rt) :
+    ∃ n, S = .bkt n ∧ bktLoc X n = some bl := by
+  obtain ⟨-, hl, -, -, hne⟩ := hc
+  cases S with
+  | bkt n => exact ⟨n, rfl, hl⟩
+  | root => exact absurd hl hne
 
 /-- **Where `next` goes from a stack**: one past its position on an entry of its leaf, its position
 (the next leaf's first entry) past its leaf's end. -/

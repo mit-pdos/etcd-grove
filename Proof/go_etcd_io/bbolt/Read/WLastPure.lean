@@ -34,8 +34,8 @@ theorem pidKeys_length (v : View) (pid : Nat) (pg : List w8) (h : v.pages !! pid
 /-- **The reference `pageNode` returns for a branch's child `c`** (a view page; the bucket has a
 root page): its logical entries `ws`; a node reference is a live node of the bucket with them, a page
 reference the view page at its location; a branch is not empty. -/
-theorem child_ref (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem child_ref (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (h0 : B.ib.root' ≠ W64 0) (c : Nat) (pgc0 : List w8) (hpgc0 : X.v.pages !! c = some pgc0)
     (hclt : c < 2 ^ 64) (p' n' : Loc)
     (hpn : match resolve B (W64 (c : Int)) with
@@ -97,8 +97,8 @@ theorem top_branch_last (v : View) (hv : viewWF v) (es : List BoltEnt) (pids : L
 `pageNode` returns for its child `c`, at index `count - 1` (`ws` its entries), keeps `last`'s loop
 invariant: a prefix, its top at its last index, its leaf page's entries; the levels from `k` on at
 their last index if they were and the old top is (when at least `k` deep). -/
-theorem push_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem push_last (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (ipg : List w8) (els : List elemRef) (pids : List Nat)
     (hp : sPrefix (nlX X) X.v bl rt els pids) (k : Nat)
     (hbl : ∀ j pid e0, pids[j]? = some pid → els[j]? = some e0 → k ≤ j → j + 1 < els.length →
@@ -119,9 +119,9 @@ theorem push_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     sPrefix (nlX X) X.v bl rt (els ++ [e']) (pids ++ [c]) ∧
     (∀ j pid e0, (pids ++ [c])[j]? = some pid → (els ++ [e'])[j]? = some e0 → k ≤ j →
       j + 1 < (els ++ [e']).length → e0.index'.toNat + 1 = (pidKeys X.v pid).length) ∧
-    sTopLast X.v (wEs X n) (pids ++ [c]) (els ++ [e']) ∧
+    sTopLast X.v (wEs X S) (pids ++ [c]) (els ++ [e']) ∧
     (sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [c]) →
-      sLeafOK X.v ipg (wEs X n) (pids ++ [c]) (els ++ [e'])) := by
+      sLeafOK X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e'])) := by
   intro e' c
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
@@ -193,12 +193,12 @@ theorem push_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
           · omega
           · exact ⟨pg', hpg', Or.inl hl'⟩
   have hleafOK : sPathR (nlX X) X.v bl rt (els ++ [e']) (pids ++ [c]) →
-      sLeafOK X.v ipg (wEs X n) (pids ++ [c]) (els ++ [e']) := by
+      sLeafOK X.v ipg (wEs X S) (pids ++ [c]) (els ++ [e']) := by
     intro hpath e0 p0 h1 h2 hnull
     rw [hlast] at h1; cases h1
     rw [hplast] at h2; cases h2
     obtain ⟨ws0, hL0, hents, -, hplain, -⟩ :=
-      wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
+      wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
     rw [hL] at hL0
     simp only [Option.some.injEq, Prod.mk.injEq] at hL0
     obtain ⟨-, rfl⟩ := hL0
@@ -235,7 +235,7 @@ theorem push_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
           · exact Or.inl h
           · exact Or.inr h)
       obtain ⟨ws0, hL0, -, hcnt0, -, -⟩ :=
-        wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
+        wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) e' c hlast hplast
       rw [hL] at hL0
       simp only [Option.some.injEq, Prod.mk.injEq] at hL0
       obtain ⟨-, rfl⟩ := hL0
@@ -250,29 +250,29 @@ theorem push_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
 a prefix whose leaf page, once a path, holds its bounds' entries; the pushed levels below the top
 at their last index; the top at its last if it was pushed; and every branch and the top at their
 last if the prefix's were. -/
-def lastInv (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (ipg : List w8) (els : List elemRef)
+def lastInv (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (ipg : List w8) (els : List elemRef)
     (pids : List Nat) (R : List elemRef) (Q : List Nat) : Prop :=
   sPrefix (nlX X) X.v bl rt (els ++ R) (pids ++ Q) ∧
   (sPathR (nlX X) X.v bl rt (els ++ R) (pids ++ Q) →
-    sLeafOK X.v ipg (wEs X n) (pids ++ Q) (els ++ R)) ∧
+    sLeafOK X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧
   (∀ j pid e, (pids ++ Q)[j]? = some pid → (els ++ R)[j]? = some e → els.length ≤ j →
     j + 1 < (els ++ R).length → e.index'.toNat + 1 = (pidKeys X.v pid).length) ∧
-  (R ≠ [] → sTopLast X.v (wEs X n) (pids ++ Q) (els ++ R)) ∧
-  (sBrLast X.v pids els → sTopLast X.v (wEs X n) pids els →
-    sBrLast X.v (pids ++ Q) (els ++ R) ∧ sTopLast X.v (wEs X n) (pids ++ Q) (els ++ R))
+  (R ≠ [] → sTopLast X.v (wEs X S) (pids ++ Q) (els ++ R)) ∧
+  (sBrLast X.v pids els → sTopLast X.v (wEs X S) pids els →
+    sBrLast X.v (pids ++ Q) (els ++ R) ∧ sTopLast X.v (wEs X S) (pids ++ Q) (els ++ R))
 
-theorem lastInv_init (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (ipg : List w8)
+theorem lastInv_init (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (ipg : List w8)
     (els : List elemRef) (pids : List Nat) (hp : sPrefix (nlX X) X.v bl rt els pids)
-    (hlo : sPathR (nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X n) pids els) :
-    lastInv X n bl rt ipg els pids [] [] := by
+    (hlo : sPathR (nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els) :
+    lastInv X S bl rt ipg els pids [] [] := by
   refine ⟨by simpa using hp, by simpa using hlo, fun j pid e _ _ h1 h2 => by simp at h2; omega,
     fun h => absurd rfl h, fun h1 h2 => by simpa using And.intro h1 h2⟩
 
 /-- **A step of `last`'s loop**: the last child of a branch top pushed at `count - 1`. -/
-theorem lastInv_step (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem lastInv_step (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (ipg : List w8) (els : List elemRef) (pids : List Nat) (R : List elemRef) (Q : List Nat)
-    (hI : lastInv X n bl rt ipg els pids R Q) (e : elemRef) (p : Nat)
+    (hI : lastInv X S bl rt ipg els pids R Q) (e : elemRef) (p : Nat)
     (he : (els ++ R).getLast? = some e) (hpl : (pids ++ Q).getLast? = some p) (pg : List w8)
     (hpg : X.v.pages !! p = some pg) (hf : pageFlags pg = branchPageFlag)
     (hi : e.index'.toNat < pageCount pg) (h0 : B.ib.root' ≠ W64 0) (p' n' : Loc)
@@ -282,12 +282,12 @@ theorem lastInv_step (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     (hbr : lf = false → ∃ pgx, X.v.pages !! (branchPgid pg e.index'.toNat) = some pgx ∧
         pageFlags pgx = branchPageFlag ∧ ws.length = pageCount pgx ∧ 0 < pageCount pgx)
     (hwl : ws.length < 2 ^ 63) :
-    lastInv X n bl rt ipg els pids (R ++ [⟨p', n', W64 ((ws.length : Int) - 1)⟩])
+    lastInv X S bl rt ipg els pids (R ++ [⟨p', n', W64 ((ws.length : Int) - 1)⟩])
       (Q ++ [branchPgid pg e.index'.toNat]) := by
   have hv : viewWF X.v := hc.1.2.2.2.2.2.2.2
   obtain ⟨hp, hlo, hnl, htl, hold⟩ := hI
   have hlen : (pids ++ Q).length = (els ++ R).length := hp.2.1
-  have P := fun k hbl hil => push_last X n bl rt B hc hB hbase ipg (els ++ R) (pids ++ Q) hp k hbl
+  have P := fun k hbl hil => push_last X S bl rt B hc hB hbase ipg (els ++ R) (pids ++ Q) hp k hbl
     e p he hpl pg hpg hf hi hil h0 p' n' lf ws hL hra hbr hwl
   obtain ⟨hpre, hnl', htl', hlo'⟩ := P els.length hnl (fun hk => by
     have hR : R ≠ [] := by intro h; subst h; simp at hk; have := List.length_pos_iff.2 hp.1; simp at this; omega

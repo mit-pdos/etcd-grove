@@ -65,7 +65,7 @@ theorem Cursor.First.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   ihave Hw := Hwdb $$ Hdb
   have hand : ∀ f : w32, ¬ isBktFlag f → f &&& W32 1 = W32 0 := by
     intro f h; unfold isBktFlag at h; exact Classical.not_not.1 h
-  wp_apply hfirst K tx r true q X n b (wRoot X.v T n) c stk els hctx $$ [Hw Hc Hs Hcap]
+  wp_apply hfirst K tx r true q X (.bkt n) b (wRoot X.v T n) c stk els hctx $$ [Hw Hc Hs Hcap]
     as %k %vl %fl ⟨%stk', %els', %nl', %ipg', Hw, Hc, Hs, Hcap, #Hown', %Hcur, #Hkv⟩
   · iframe
   rw [← hes] at Hcur

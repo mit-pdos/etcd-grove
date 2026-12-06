@@ -33,8 +33,8 @@ variable [GooseExts]
 
 /-- **The root reference's logical entries**: a node reference is a live node with them, a page
 reference the page `wpageAt` names (its bytes at least a header). -/
-theorem root_ws (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem root_ws (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (p nd : Loc)
     (hpn : match resolve B B.ib.root' with
       | some l => p = null ∧ nd = l
@@ -88,17 +88,17 @@ theorem root_ws (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
 /-- **The root reference at its last index** (what `Last` pushes on the emptied stack, its count's
 entries `ws`): a one-element prefix (a branch's index on its last entry) whose leaf page, once a
 path, holds its entries, at its last index (`sTopLast`; `-1` in an empty leaf). -/
-theorem root_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
+theorem root_last (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (hbase : 0 < X.v.base.addr)
     (p nd : Loc) (lf : Bool) (ws : List WEntry) (hL : ltree X bl B.ib.root' = some (lf, ws))
     (hra : ∀ i, refAt X bl B.ib.root' ⟨p, nd, i⟩) (hwl : ws.length < 2 ^ 63) :
     sPrefix (nlX X) X.v bl rt [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] [rt] ∧
     (sPathR (nlX X) X.v bl rt [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] [rt] →
-      sLeafOK X.v B.ipg (wEs X n) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩]) ∧
-    sTopLast X.v (wEs X n) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] := by
+      sLeafOK X.v B.ipg (wEs X S) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩]) ∧
+    sTopLast X.v (wEs X S) [rt] [⟨p, nd, W64 ((ws.length : Int) - 1)⟩] := by
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
-  have hrt := WFirst.root_rt X n bl rt B hc hB
+  have hrt := WFirst.root_rt X S bl rt B hc hB
   obtain ⟨P1, P2, P3, P4, P5⟩ := pos_facts X bl B hok hB hc.2.2.1 hbase _
     ⟨p, nd, W64 ((ws.length : Int) - 1)⟩ lf ws (hra _) hL (fun h => h)
   rw [hrt] at P1 P2 P3 P4 P5
@@ -138,7 +138,7 @@ theorem root_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [hlast] at h1; cases h1
     rw [hplast] at h2; cases h2
     obtain ⟨ws0, hL0, hents, -, hplain, -⟩ :=
-      wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) _ rt hlast hplast
+      wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) _ rt hlast hplast
     rw [hrw, hL] at hL0
     simp only [Option.some.injEq, Prod.mk.injEq] at hL0
     obtain ⟨-, rfl⟩ := hL0
@@ -165,7 +165,7 @@ theorem root_last (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
           · exact Or.inl h
           · exact Or.inr h)
       obtain ⟨ws0, hL0, -, hcnt0, -, -⟩ :=
-        wStk_top X n bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) _ rt hlast hplast
+        wStk_top X S bl rt B hc hB hbase (nlX X) _ _ hpath (fun _ _ _ => rfl) _ rt hlast hplast
       rw [hrw, hL] at hL0
       simp only [Option.some.injEq, Prod.mk.injEq] at hL0
       obtain ⟨-, rfl⟩ := hL0
@@ -188,8 +188,8 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- **The root reference's count**: its logical entries' number, below `2 ^ 63`. -/
 theorem wp_root_count
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
-    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
-    (rt : Nat) (B : BRec) (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
+    (rt : Nat) (B : BRec) (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (hmax : ∀ id pg, X.v.pages !! id = some pg → id * 4096 < 0xFFFFFFFFFFFF)
     (p nd : Loc) (ws : List WEntry)
     (hnode : nd ≠ null → ∃ rn, B.ns !! nd = some rn ∧ nd ∈ X.live ∧ rn.ws = ws)
@@ -204,7 +204,7 @@ theorem wp_root_count
   iintro %Φ ⟨Hw, He⟩ HΦ
   by_cases hnn : nd = null
   · obtain ⟨hres, pg, hw, hws, h16⟩ := hpage hnn
-    obtain ⟨pa, pg', hw', hsrc, hpa, -⟩ := WFirst.root_pn_pre X n bl rt B hc hB hmax hres
+    obtain ⟨pa, pg', hw', hsrc, hpa, -⟩ := WFirst.root_pn_pre X S bl rt B hc hB hmax hres
     rw [hw] at hw'
     simp only [Option.some.injEq, Prod.mk.injEq] at hw'
     obtain ⟨rfl, rfl⟩ := hw'

@@ -32,19 +32,19 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- `c.keyValue()` of a writer's cursor in the top-level bucket `n` (handle `bl`, root `rt`): the
 entry at the stack's position if its leaf index is on an entry, else nil, nil, `0`. -/
 abbrev Cursor.keyValue_ws.specQ : Prop :=
-  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
-  wCurCtx X n bl rt → sPathR nl X.v bl rt els pids → sLeafOK X.v ipg (wEs X n) pids els →
-  (leafIdx els ≤ leafCnt X.v (wEs X n) pids els ∨ wEndAt X.v (wEs X n) pids els ∨
-    (leafCnt X.v (wEs X n) pids els = 0 ∧ ∃ e, els.getLast? = some e ∧ e.index' = W64 (-1))) →
+  wCurCtx X S bl rt → sPathR nl X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els →
+  (leafIdx els ≤ leafCnt X.v (wEs X S) pids els ∨ wEndAt X.v (wEs X S) pids els ∨
+    (leafCnt X.v (wEs X S) pids els = 0 ∧ ∃ e, els.getLast? = some e ∧ e.index' = W64 (-1))) →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       wStkOwn r nl X.v rt ipg els }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"keyValue")) (Val #()))
   {{ (k vl : GoSlice) (fl : w32), RET (PairV (PairV #k #vl) #fl); wtxWQ K tx r m q X ∗
       c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
-      wEntKV X.v (wEs X n) (if leafIdx els < leafCnt X.v (wEs X n) pids els
-        then stackPos X.v (wEs X n) pids els else (wEs X n).length) k vl fl }}
+      wEntKV X.v (wEs X S) (if leafIdx els < leafCnt X.v (wEs X S) pids els
+        then stackPos X.v (wEs X S) pids els else (wEs X S).length) k vl fl }}
 
 end spec
 

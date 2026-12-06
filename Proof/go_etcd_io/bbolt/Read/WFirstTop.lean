@@ -44,18 +44,18 @@ theorem wEntKV_flag (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (f
 /-- **The count of a writer stack's top**: its leaf's entries. -/
 theorem wp_top_count
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
-    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els0 : List elemRef)
-    (e : elemRef) (pids : List Nat) (ptr : Loc) (hc : wCurCtx X n bl rt)
+    (e : elemRef) (pids : List Nat) (ptr : Loc) (hc : wCurCtx X S bl rt)
     (hp : sPathR nl X.v bl rt (els0 ++ [e]) pids)
-    (hlo : sLeafOK X.v ipg (wEs X n) pids (els0 ++ [e])) :
+    (hlo : sLeafOK X.v ipg (wEs X S) pids (els0 ++ [e])) :
   {{ wtxWQ (GF := GF) K tx r m q X ∗ ptr ↦ e ∗ wStkOwn r nl X.v rt ipg (els0 ++ [e]) }}
     (App (Val (ptr @!! go.GoType.PointerType elemRef.ty @!! go!"count")) (Val #()))
-  {{ RET #(W64 (leafCnt X.v (wEs X n) pids (els0 ++ [e]) : Int)); wtxWQ K tx r m q X ∗ ptr ↦ e ∗
-      ⌜leafCnt X.v (wEs X n) pids (els0 ++ [e]) < 2 ^ 63⌝ }} := by
+  {{ RET #(W64 (leafCnt X.v (wEs X S) pids (els0 ++ [e]) : Int)); wtxWQ K tx r m q X ∗ ptr ↦ e ∗
+      ⌜leafCnt X.v (wEs X S) pids (els0 ++ [e]) < 2 ^ 63⌝ }} := by
   have hok := hc.1
   have hvw : viewWF X.v := hok.2.2.2.2.2.2.2
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   have hpl : pids.length = els0.length + 1 := by have := hp.2.1; simpa using this
   obtain ⟨pid, hpid⟩ : ∃ pid, pids.getLast? = some pid := by
     cases h : pids.getLast? with
@@ -70,10 +70,10 @@ theorem wp_top_count
   icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase0, Hcells0, Hwb0⟩
   ihave Hw := Hwb0 $$ Hcells0
   obtain ⟨ws, hL, hents, hcnt, hplain, hnode⟩ :=
-    WBridge.wStk_top X n bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
+    WBridge.wStk_top X S bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
   by_cases hnn : e.node' = null
   · obtain ⟨pg, hpg, hplainp, hpe, hinlg⟩ := hlo e pid he hpid hnn
-    have hcnt' : leafCnt X.v (wEs X n) pids (els0 ++ [e]) = pageCount pg := by
+    have hcnt' : leafCnt X.v (wEs X S) pids (els0 ++ [e]) = pageCount pg := by
       unfold leafCnt; rw [← hpe]; simp [pgEnts, pageWs]
     have h16 : 16 ≤ pg.length := by
       by_cases hp0 : pid = 0

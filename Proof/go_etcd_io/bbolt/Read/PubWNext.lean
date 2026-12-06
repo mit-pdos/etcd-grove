@@ -73,7 +73,7 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   cases pos with
   | none =>
     have hel : els = [] := hpos
-    wp_apply hnxe K tx r true q X n b (wRoot X.v T n) ipg nl c stk els [] hctx (Or.inl hel)
+    wp_apply hnxe K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els [] hctx (Or.inl hel)
       $$ [Hw Hc Hs] as ⟨Hw, Hc, Hs, -⟩
     · iframe; iframe #
     try wp_auto
@@ -92,11 +92,11 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     rcases hst with ⟨hli, hi⟩ | ⟨hend, hie⟩
     · -- on an entry: `next` to `i + 1`
       have hlt := stackPos_lt X.v es pids els hli
-      have hstk : wStk nl X.v (wEs X n) b (wRoot X.v T n) ipg els pids := by
+      have hstk : wStk nl X.v (wEs X (.bkt n)) b (wRoot X.v T n) ipg els pids := by
         rw [← hes]; exact ⟨hp, hlf, Nat.le_of_lt hli⟩
-      have hto : wNextTo X.v (wEs X n) pids els = i + 1 := by
+      have hto : wNextTo X.v (wEs X (.bkt n)) pids els = i + 1 := by
         unfold wNextTo; rw [← hes, if_pos hli, hi]
-      wp_apply hnx K tx r true q X n b (wRoot X.v T n) ipg nl c stk els pids hctx hstk
+      wp_apply hnx K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els pids hctx hstk
         $$ [Hw Hc Hs Hcap] as %k %vl %fl ⟨%stk', %els', %nl', Hw, Hc, Hs, Hcap, #Hown', %Hpost, #Hkv⟩
       · iframe; iframe #
       rw [hto, ← hes] at Hpost
@@ -127,9 +127,9 @@ theorem Cursor.Next.wp_writerW [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
         icases Hfin with ⟨Ht, Hc⟩
         iframe; iframe #
     · -- at the end: nothing moves
-      have hend' : wEndAt X.v (wEs X n) pids els := by rw [← hes]; exact hend
-      have hlf2 : sLeafOK X.v ipg (wEs X n) pids els := by rw [← hes]; exact hlf
-      wp_apply hnxe K tx r true q X n b (wRoot X.v T n) ipg nl c stk els pids hctx
+      have hend' : wEndAt X.v (wEs X (.bkt n)) pids els := by rw [← hes]; exact hend
+      have hlf2 : sLeafOK X.v ipg (wEs X (.bkt n)) pids els := by rw [← hes]; exact hlf
+      wp_apply hnxe K tx r true q X (.bkt n) b (wRoot X.v T n) ipg nl c stk els pids hctx
         (Or.inr ⟨hp, hlf2, hend'⟩) $$ [Hw Hc Hs] as ⟨Hw, Hc, Hs, -⟩
       · iframe; iframe #
       try wp_auto

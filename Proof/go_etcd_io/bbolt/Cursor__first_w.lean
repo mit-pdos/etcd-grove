@@ -46,9 +46,9 @@ theorem Cursor.first_w.wp_proofQ
     (hRP : internal.common.InBucket.RootPage.spec (GF := GF) (hG := hG))
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG)) :
     Cursor.first_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt c stk els hc
+  intro K tx r m q X S bl rt c stk els hc
   have hok := hc.1
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   have hlive : bl ∈ X.liveB := hok.2.2.2.2.2.1.2.2.1 bl B hB
   have hcl := Write.wOK_bktClean X hok bl B hB
   wp_start as ⟨Hw, Hc, Hs, Hcap⟩
@@ -79,7 +79,7 @@ theorem Cursor.first_w.wp_proofQ
   · iexact Hib
   ihave Hw := Hback $$ [HIB Htx Hbks Hpage Hroot Hnodes Hib Hnm Hbm Hpo]
   · isimp only [objOwn]; iframe
-  have hpre := WFirst.root_pn_pre X n bl rt B hc hB Hmax
+  have hpre := WFirst.root_pn_pre X S bl rt B hc hB Hmax
   wp_apply hpn K tx r m q X bl B B.ib.root' hB hlive (fun h => h) (fun h => absurd h Hnodes)
     (fun c l h => (hcl.2.2.2.2.1 c l h).1)
     (fun h => by obtain ⟨pa, pg, h1, h2, -, h4⟩ := hpre h; exact ⟨pa, pg, h1, h2, h4⟩) $$ [Hw]
@@ -92,10 +92,10 @@ theorem Cursor.first_w.wp_proofQ
   iintro %sl ⟨Hsl', -⟩
   wp_apply wp_slice_append $$ [$Hs $Hcap $Hsl'] as %s1 ⟨Hs, Hcap, -⟩
   try wp_auto
-  obtain ⟨hpre1, hlok1, hnl1⟩ := WFirst.root_push X n bl rt B hc hB Hbase ⟨p, nd, W64 0⟩ rfl Hpn
-  icases WFirst.root_own K tx r m q X n bl rt B hc hB Hmax ⟨p, nd, W64 0⟩ hnl1 Hpn $$ Hw
+  obtain ⟨hpre1, hlok1, hnl1⟩ := WFirst.root_push X S bl rt B hc hB Hbase ⟨p, nd, W64 0⟩ rfl Hpn
+  icases WFirst.root_own K tx r m q X S bl rt B hc hB Hmax ⟨p, nd, W64 0⟩ hnl1 Hpn $$ Hw
     with ⟨Hw, #Hown⟩
-  wp_apply hg K tx r m q X n bl rt B.ipg (WGoFirst.nlX X) c s1 [⟨p, nd, W64 0⟩] [rt] hc hpre1 hlok1
+  wp_apply hg K tx r m q X S bl rt B.ipg (WGoFirst.nlX X) c s1 [⟨p, nd, W64 0⟩] [rt] hc hpre1 hlok1
     $$ [Hw Hc Hs Hcap Hown] as ⟨%stk2, %R, %Q, %nl2, Hw, Hc, Hs, Hcap, #Hown2, %Hpost⟩
   · iframe; iframe #
   obtain ⟨hp2, hlo2, hall2⟩ := Hpost
@@ -120,23 +120,23 @@ theorem Cursor.first_w.wp_proofQ
     (by rw [hidx']; simp) $$ Hs with ⟨He, Hsback⟩
   rw [hidx']
   try wp_auto
-  wp_apply WFirst.wp_top_count hCnt K tx r m q X n bl rt B.ipg nl2 els0 e2 P _ hc hp2 hlo2
+  wp_apply WFirst.wp_top_count hCnt K tx r m q X S bl rt B.ipg nl2 els0 e2 P _ hc hp2 hlo2
     $$ [Hw He] as ⟨Hw, He, %H63⟩
   · iframe; iframe #
   ihave Hs := Hsback $$ He
   rw [show (els0 ++ [e2]).set (↑els0.length : Int).toNat e2 = els0 ++ [e2] by simp]
   try wp_auto
-  by_cases hc0 : leafCnt X.v (wEs X n) P (els0 ++ [e2]) = 0
-  · rw [decide_eq_true (show W64 (leafCnt X.v (wEs X n) P (els0 ++ [e2]) : Int) = W64 0 by
+  by_cases hc0 : leafCnt X.v (wEs X S) P (els0 ++ [e2]) = 0
+  · rw [decide_eq_true (show W64 (leafCnt X.v (wEs X S) P (els0 ++ [e2]) : Int) = W64 0 by
       rw [hc0]; rfl)]
     wp_auto
-    obtain ⟨hwstk, hnext⟩ := WFirst.first_next nl2 X.v (wEs X n) bl rt B.ipg _ P hp2 hlo2 hallF hc0
-    wp_apply hnx K tx r m q X n bl rt B.ipg nl2 c stk2 (els0 ++ [e2]) P hc hwstk
+    obtain ⟨hwstk, hnext⟩ := WFirst.first_next nl2 X.v (wEs X S) bl rt B.ipg _ P hp2 hlo2 hallF hc0
+    wp_apply hnx K tx r m q X S bl rt B.ipg nl2 c stk2 (els0 ++ [e2]) P hc hwstk
       $$ [Hw Hc Hs Hcap] as %k0 %vl0 %fl0 ⟨%stk3, %els3, %nl3, Hw, Hc, Hs, Hcap, #Hown3, %Hnp, -⟩
     · iframe; iframe #
     obtain ⟨pids3, hp3, hlo3, hpre3, hcur3, hidx3⟩ := hnext nl3 els3 Hnp
     try wp_auto
-    wp_apply hkv K tx r m q X n bl rt B.ipg nl3 c stk3 els3 pids3 hc hp3 hlo3 (Or.imp_right Or.inl hpre3)
+    wp_apply hkv K tx r m q X S bl rt B.ipg nl3 c stk3 els3 pids3 hc hp3 hlo3 (Or.imp_right Or.inl hpre3)
       $$ [Hw Hc Hs] as %k %vl %fl ⟨Hw, Hc, Hs, #Hkv⟩
     · iframe; iframe #
     rw [hidx3]
@@ -149,12 +149,12 @@ theorem Cursor.first_w.wp_proofQ
     iexists stk3, els3, nl3, B.ipg
     iframe; iframe #
     ipureintro; exact hcur3
-  · rw [decide_eq_false (show ¬ W64 (leafCnt X.v (wEs X n) P (els0 ++ [e2]) : Int) = W64 0 by
+  · rw [decide_eq_false (show ¬ W64 (leafCnt X.v (wEs X S) P (els0 ++ [e2]) : Int) = W64 0 by
       intro h; apply hc0; have := congrArg BitVec.toNat h; simp at this; omega)]
     wp_auto
-    obtain ⟨hcur2, hidx2, hpre2⟩ := WFirst.first_landed nl2 X.v (wEs X n) bl rt B.ipg _ P hp2 hlo2
+    obtain ⟨hcur2, hidx2, hpre2⟩ := WFirst.first_landed nl2 X.v (wEs X S) bl rt B.ipg _ P hp2 hlo2
       hallF hc0
-    wp_apply hkv K tx r m q X n bl rt B.ipg nl2 c stk2 (els0 ++ [e2]) P hc hp2 hlo2 (Or.imp_right Or.inl hpre2)
+    wp_apply hkv K tx r m q X S bl rt B.ipg nl2 c stk2 (els0 ++ [e2]) P hc hp2 hlo2 (Or.imp_right Or.inl hpre2)
       $$ [Hw Hc Hs] as %k %vl %fl ⟨Hw, Hc, Hs, #Hkv⟩
     · iframe; iframe #
     rw [hidx2]

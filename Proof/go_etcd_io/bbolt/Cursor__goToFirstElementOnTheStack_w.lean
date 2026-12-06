@@ -47,16 +47,16 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
     (hBP : internal.common.branchPageElement.Pgid.spec (GF := GF) (hG := hG))
     (hIP : internal.common.Inode.Pgid.spec (GF := GF) (hG := hG)) :
     Cursor.goToFirstElementOnTheStack_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt ipg nl c stk els pids hc hpre hlok
+  intro K tx r m q X S bl rt ipg nl c stk els pids hc hpre hlok
   wp_start as ⟨Hw, Hc, Hs, Hcap, #Ho⟩
-  obtain ⟨B, hB⟩ := WGoFirst.wCurCtx_B X n bl rt hc
+  obtain ⟨B, hB⟩ := WGoFirst.wCurCtx_B X S bl rt hc
   icases wtxWQ_pkgInit K tx r m q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
   icases WGoFirst.wtxWQ_wStkOwn_agree K tx r m q X nl X.v rt ipg els $$ [Hw Ho] with ⟨Hw, %Hag⟩
   · iframe; iframe #
   have hpre' := WGoFirst.sPrefix_congr nl (WGoFirst.nlX X) X.v bl rt els pids Hag hpre
-  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X n) pids els :=
+  have hlok' : sPathR (WGoFirst.nlX X) X.v bl rt els pids → sLeafOK X.v ipg (wEs X S) pids els :=
     fun h => hlok (WGoFirst.sPathR_congr _ nl X.v bl rt els pids
       (fun e he hn => (Hag e he hn).symm) h)
   ihave #Ho' := WGoFirst.wStkOwn_congr r nl (WGoFirst.nlX X) X.v rt ipg els Hag $$ Ho
@@ -67,7 +67,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       "Ho" ∷ wStkOwn r (WGoFirst.nlX X) X.v rt ipg (els ++ R) ∗
       "%Hinv" ∷ ⌜sPrefix (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q) ∧
         (sPathR (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q) →
-          sLeafOK X.v ipg (wEs X n) (pids ++ Q) (els ++ R)) ∧ sAllFirst R⌝ : IProp GF)
+          sLeafOK X.v ipg (wEs X S) (pids ++ Q) (els ++ R)) ∧ sAllFirst R⌝ : IProp GF)
       $$ [Hw c Hc Hs Hcap]
   · iexists stk, [], []
     simp only [named, List.append_nil]
@@ -109,7 +109,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
          (p1 ≠ 0 ∧ B.ib.root' ≠ W64 0 ∧ e1.page' = pageLoc X.v p1 ∧ X.v.pages !! p1 = some pg ∧
           ((pageFlags pg = leafPageFlag ∧ sPathR (WGoFirst.nlX X) X.v bl rt (els ++ R) (pids ++ Q)) ∨
            (pageFlags pg = branchPageFlag ∧ e1.index'.toNat < pageCount pg)))) := by
-      rcases WGoFirst.top_page X n bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn with
+      rcases WGoFirst.top_page X S bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn with
         ⟨hp0, hels, hrt, -, hpath⟩ | ⟨hp0, h0, hloc, pg, hpg, hk⟩
       · obtain ⟨pg, hlp, -, -, hg⟩ := hlk1 hpath e1 p1 he1 hp1l hn
         subst hp0
@@ -216,7 +216,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       ihave %Hmax := wtxWQ_page_maxMap K tx r m q X $$ Hw
       obtain ⟨pgc, hpgc⟩ : ∃ pgc, X.v.pages !! branchPgid pg e1.index'.toNat = some pgc :=
         WBridge.viewWF_child _ hc.1.2.2.2.2.2.2.2 _ _ hpg hf _ hi
-      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X n bl rt B hc hB Hmax h0 _ pgc hpgc
+      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X S bl rt B hc hB Hmax h0 _ pgc hpgc
         (WBridge.branchPgid_lt _ _)
       wp_apply hpn K tx r m q X bl B _ hB hlive hz (fun h => absurd h Hnodes) hnmnn hpnpre $$ [Hw]
         as %pp %nd ⟨Hw, %Hpn⟩
@@ -229,7 +229,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       wp_apply wp_slice_append $$ [$Hs $Hcap $Hsl] as %s1 ⟨Hs, Hcap, -⟩
       try wp_auto
       wp_for_post
-      have hpush := WGoFirst.push X n bl rt B hc hB Hbase ipg (els ++ R) (pids ++ Q) hp1 e1 p1 he1
+      have hpush := WGoFirst.push X S bl rt B hc hB Hbase ipg (els ++ R) (pids ++ Q) hp1 e1 p1 he1
         hp1l pg hpg hf hi h0 { page' := pp, node' := nd, index' := W64 0 } rfl Hpn
       icases (show wtxWQ K tx r m q X ⊢ wtxWQ K tx r m q X ∗
           nodeLoc r (WGoFirst.nlX X) ({ page' := pp, node' := nd, index' := W64 0 } : elemRef) by
@@ -268,7 +268,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       · simp at h; rw [h]; rfl
 
   · -- a node reference
-    obtain ⟨rn, hrn, hlv, hleafT, hbrF⟩ := WGoFirst.top_node X n bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn
+    obtain ⟨rn, hrn, hlv, hleafT, hbrF⟩ := WGoFirst.top_node X S bl rt B hc hB _ _ hp1 e1 p1 he1 hp1l hn
     rw [decide_eq_false hn]
     wp_auto
     icases wtxWQ_node_cells_acc K tx r m q X bl B e1.node' rn hB hrn hlv $$ Hw
@@ -332,7 +332,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       ihave %Hmax := wtxWQ_page_maxMap K tx r m q X $$ Hw
       obtain ⟨pgc, hpgc⟩ : ∃ pgc, X.v.pages !! branchPgid pg e1.index'.toNat = some pgc :=
         WBridge.viewWF_child _ hc.1.2.2.2.2.2.2.2 _ _ hpg hf _ hi
-      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X n bl rt B hc hB Hmax h0 _ pgc hpgc
+      obtain ⟨hlive, hz, hnmnn, hpnpre⟩ := WGoFirst.pn_pre X S bl rt B hc hB Hmax h0 _ pgc hpgc
         (WBridge.branchPgid_lt _ _)
       wp_apply hpn K tx r m q X bl B _ hB hlive hz (fun h => absurd h Hnodes) hnmnn hpnpre $$ [Hw]
         as %pp %nd ⟨Hw, %Hpn⟩
@@ -345,7 +345,7 @@ theorem Cursor.goToFirstElementOnTheStack_w.wp_proofQ
       wp_apply wp_slice_append $$ [$Hs $Hcap $Hsl] as %s1 ⟨Hs, Hcap, -⟩
       try wp_auto
       wp_for_post
-      have hpush := WGoFirst.push X n bl rt B hc hB Hbase ipg (els ++ R) (pids ++ Q) hp1 e1 p1 he1
+      have hpush := WGoFirst.push X S bl rt B hc hB Hbase ipg (els ++ R) (pids ++ Q) hp1 e1 p1 he1
         hp1l pg hpg hf hi h0 { page' := pp, node' := nd, index' := W64 0 } rfl Hpn
       icases (show wtxWQ K tx r m q X ⊢ wtxWQ K tx r m q X ∗
           nodeLoc r (WGoFirst.nlX X) ({ page' := pp, node' := nd, index' := W64 0 } : elemRef) by

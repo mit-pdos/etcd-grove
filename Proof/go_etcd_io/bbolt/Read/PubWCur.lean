@@ -80,7 +80,7 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
       wtxWQ K tx r true q X ∗ c ↦ Cursor.mk b stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ wStkOwn r nl X.v (wRoot X.v T n) ipg els ∗
       reg tx B r ∗ viewOf r X.v ∗
-      ⌜wCurCtx X n b (wRoot X.v T n) ∧ es = wEs X n ∧ b ≠ X.rl ∧
+      ⌜wCurCtx X (.bkt n) b (wRoot X.v T n) ∧ es = wEs X (.bkt n) ∧ b ≠ X.rl ∧
         wCurAt nl X.v es b (wRoot X.v T n) ipg els pos⌝ ∗
       (∀ (stk' : GoSlice) (els' : List elemRef) (nl' : Loc → Option (Loc × Nat))
           (ipg' : List w8) (pos' : Option Nat),
@@ -145,7 +145,7 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
       rw [hR] at hbl
       simp only [Option.bind_some] at hbl
       exact hwr.2.2 R hR n b hbl e
-  have hesX : es = wEs X n := by rw [hes, hcur]; rfl
+  have hesX : es = wEs X (.bkt n) := by rw [hes, hcur]; rfl
   iexists K, r', X, n, b, stk, els, nl, ipg
   iframe Hw Hc Hs Hcap
   isplitr
