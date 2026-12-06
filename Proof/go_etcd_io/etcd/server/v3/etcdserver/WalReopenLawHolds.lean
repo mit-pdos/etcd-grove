@@ -13,7 +13,8 @@
   call permission and `walAreaOk`, the pure facts from the premises and the area's `fits`).
 
 The open WAL is `{ a with inj, w, γ, md := d'.metadata, γh }`, so `h.toWalA = a`. A defs module: no linked result is
-used; it unseals `wal.restartOk` (`WalApi`) and `walHistH` (`WalRecsH`), as the package's own proofs do. The server's
+used; it builds `wal.restartOk` (`WalApi`, sealed) by its intro law `wal.restartOk_intro`, and unseals `walHistH`
+(`WalRecsH`), as the package's own proofs do. The server's
 Link passes it to the restart's core (`=wal.Reopen.specSrv.law_holds`).
 -/
 module
@@ -21,7 +22,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalReopenLaw
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestartWalDropLent
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleShared
-import all Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
+import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsH
 
 @[expose] public section
@@ -47,7 +48,7 @@ variable [wal_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 theorem wal.Reopen.specSrv.law_holds : wal.Reopen.specSrv.law (GF := GF) (hG := hG) := by
   intro inj cfg a id cid w σ σr Hs s qp hdir hrf hin hca
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W; letI := inj
-  unfold walReopened wal.restartOk
+  unfold walReopened
   try dsimp only
   iintro ⟨⟨%i, %d, %d', Hwf, Hpur, Hdisk, Hnamed, Hsyn, Hlen, #Hao, Hcp, %hf, -⟩, Hpath, Hres⟩
   obtain ⟨hfc, hH, hmd, hsz, hcut, hpur, -, hcut0, hpur0⟩ := hf
@@ -72,6 +73,7 @@ theorem wal.Reopen.specSrv.law_holds : wal.Reopen.specSrv.law (GF := GF) (hG := 
   ihave Hsyn' := WalFs.walSyncedLb_mono (W := a.W) a.dir γ.inc d'.H.length (walRestartHist Hs).length
     (Nat.le_of_eq hlen) $$ Hsyn
   imodintro
+  iapply wal.restartOk_intro
   isplitl
   · iexists ({ toWalA := a, inj := inj, w := w, γ := γ, md := d'.metadata, γh := γh } : WalH GF)
     isplitr
