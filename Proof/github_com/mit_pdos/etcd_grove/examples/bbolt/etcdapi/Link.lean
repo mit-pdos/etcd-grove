@@ -13,6 +13,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyBu
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.etcdOptions
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.fileWriter__Write
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.forEach
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.hashString
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.modelFrom
@@ -27,8 +29,11 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sameState
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.sortStrings
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.stateOf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.unsafeRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upTo
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.upToKey
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.writes
+public import Proof.go_etcd_io.bbolt.Link
 
 @[expose] public section
 
@@ -41,22 +46,24 @@ namespace bbolt_etcdapi
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi
 
 section links
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
 
 end links
 
 /-! The specs stated at `HeapGS HasLC.hasLC GF`: those using channels, `sync.Once` or
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [π : Net.NetProtoGS] [package_sem_net : net.Assumptions] [eg : EtcdGrove.bbolt_etcdapi.EtcdapiGS] [σ : Net.NetSlotGS]
 
 theorem wp_writes :
     EtcdGrove.bbolt_etcdapi.writes.spec (GF := GF) (hG := hG) :=
@@ -97,6 +104,14 @@ theorem wp_apply :
 theorem wp_etcdOptions :
     EtcdGrove.bbolt_etcdapi.etcdOptions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.etcdOptions.wp_proof
+
+theorem fileWriter.wp_Write :
+    EtcdGrove.bbolt_etcdapi.fileWriter.Write.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.fileWriter.Write.wp_proof
+
+theorem wp_forEach :
+    EtcdGrove.bbolt_etcdapi.forEach.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.forEach.wp_proof bbolt.Bucket.wp_ForEach
 
 theorem wp_hashString :
     EtcdGrove.bbolt_etcdapi.hashString.spec (GF := GF) (hG := hG) :=
@@ -141,6 +156,14 @@ theorem wp_modelFrom :
 theorem wp_stateOf :
     EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.stateOf.wp_proof
+
+theorem wp_unsafeRange :
+    EtcdGrove.bbolt_etcdapi.unsafeRange.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.unsafeRange.wp_proof bbolt.Cursor.wp_Seek bbolt.Cursor.wp_Next
+
+theorem wp_upToKey :
+    EtcdGrove.bbolt_etcdapi.upToKey.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.upToKey.wp_proof bbolt.Cursor.wp_First bbolt.Cursor.wp_Next
 
 end links_hasLC
 

@@ -25,3 +25,12 @@ etcdapi_runTxn: etcdapi_apply
 etcdapi_modelFrom: etcdapi_runTxn etcdapi_sameResults etcdapi_sameState etcdapi_hashState
 # the server (W3a)
 etcdapi_etcdOptions:
+# the server's readers (W3b, H14): bbolt's canonical specs (`@`, linked in Proof/go_etcd_io/bbolt/Link.lean)
+bbolt_Bucket__ForEach: @
+bbolt_Cursor__First: @
+bbolt_Cursor__Next: @
+bbolt_Cursor__Seek: @
+etcdapi_forEach: bbolt_Bucket__ForEach
+etcdapi_unsafeRange: bbolt_Cursor__Seek bbolt_Cursor__Next
+etcdapi_upToKey: bbolt_Cursor__First bbolt_Cursor__Next
+etcdapi_fileWriter__Write:
