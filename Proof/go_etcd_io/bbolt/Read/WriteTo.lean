@@ -9,6 +9,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Inv.WriteToImage
+public import Proof.go_etcd_io.bbolt.Inv.TxLe
 
 @[expose] public section
 
@@ -270,6 +271,7 @@ theorem rdTx_wt_acc (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxView) :
       ∃ (K : BC) (v : View) (mv : Meta) (k : Nat) (m : Loc) (l : Nat)
         (fx : Option (Nat × List w8)),
       ⌜K.B = B ∧ K.N = N ∧ T = TxView.ro v.data⌝ ∗ K.core ∗
+      (∃ r : TxReg, reg tx B r ∗ viewOf r v) ∗
       tx.[Tx, go!"WriteFlag"] ↦{DFrac.own q} (W64 0) ∗ tx.[Tx, go!"meta"] ↦{DFrac.own q} m ∗
       m ↦{DFrac.own q} mv ∗ tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db ∗
       rdxC v mv fx ∗ k ↪[K.B.rds]{DFrac.own q.half} (⟨v, fx⟩ : RdInfo) ∗
@@ -283,7 +285,7 @@ theorem rdTx_wt_acc (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxView) :
         rdTx B N tx .loan q T) := by
   unfold rdTx rtxFrac
   iintro ⟨%db, %p, %sp, %t0, %r, %c, %v, %mv, %k, %Hc, #Hreg, #Hcore, Hv, Hex,
-    ⟨%t, Hw, Hmg, Hme, Hrb, Hfp, Hpg, Hch, Hwf, Hdb, Hmv, Hvc, ⟨%l, Hmap, Hmf, %Hl⟩, Hvo,
+    ⟨%t, Hw, Hmg, Hme, Hrb, Hfp, Hpg, Hch, Hwf, Hdb, Hmv, Hvc, ⟨%l, Hmap, Hmf, %Hl⟩, #Hvo,
       Hrdx, %Hf⟩, Hpool⟩
   unfold rdx
   icases Hrdx with ⟨⟨%fx, #HC, Hk⟩, Hfile⟩
@@ -293,7 +295,11 @@ theorem rdTx_wt_acc (B : BNs) (N : Namespace) (tx : Loc) (q : Qp) (T : TxView) :
   · ipureintro; exact ⟨rfl, rfl, Hf.1⟩
   rw [hdb]
   unfold BC.core
-  iframe Hcore Hwf Hme Hmv Hdb HC Hk Hfile Hmap
+  isplitr
+  · iexact Hcore
+  isplitr
+  · iexists r; iframe Hreg Hvo
+  iframe Hwf Hme Hmv Hdb HC Hk Hfile Hmap
   iintro Hwf Hme Hmv Hdb Hk Hfile Hmap
   iexists db, p, sp, t0, r, c, v, mv, k
   isplitr
