@@ -587,7 +587,7 @@ private theorem bbolt.kvGlue_OpenC
       dsimp only [osCrOutO]
       iexfalso; iexact Ho
     | none =>
-    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, Hst, Hcl, #Hri, HQc⟩ | %Hbad)
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, Hst, Hcl, -, #Hri, HQc⟩ | %Hbad)
     rotate_left
     · exact Hbad.2.elim (absurd hne) (absurd hfit)
     obtain ⟨hns, hci⟩ := hg

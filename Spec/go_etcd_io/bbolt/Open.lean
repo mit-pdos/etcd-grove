@@ -67,11 +67,12 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   name, `os.OpenFile`'s create (B7); it gives back bbolt's crash record of the new database `γ` at `(D, D)`
   (`boltCrashRec`: half of the committed data and the file in bbolt's crash invariant) with the
   invariant's share of the claim as the outcome left it, so a crash before it finds the file, one after it
-  the record (C-I1's `dbCrash`). The options sync (`optsAtSyncs`: `NoSync` and `NoGrowSync` off, no
-  `boltSyncs` in the post: crash mode syncs by them). `FsNoErr` is a premise (every crash-mode caller has
+  the record (C-I1's `dbCrash`). The options sync (`optsAtSyncs`: `NoSync` and `NoGrowSync` off, so
+  the post gives `boltSyncs γ`, as the caller's at `sy = true`; #88 7448226247). `FsNoErr` is a premise (every crash-mode caller has
   it, its records living under `onFs`; without it `Open` could not commit, and, the file being the
   caller's, could not run without committing), and `b` is no directory. On success half of the committed
-  data (`boltState γ ½ D`; the record holds the other half), the closer token and the update's `Q γ i`.
+  data (`boltState γ ½ D`; the record holds the other half), the closer token, `boltSyncs γ` and the
+  update's `Q γ i`.
   - The caller's part `qo` of the claim (`osCrOwn`, `osCrSplit`, `osCrOutO`: `os.OpenFile.specCreateS`'s own
     split): `none` (B4-R N1, 2026-12-05): the whole claim is the update's (`r = 1`), lent to `os.OpenFile`
     one step at a time and given back at the commit, so a caller keeping the name in a crash slot never

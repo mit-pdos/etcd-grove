@@ -1291,7 +1291,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     {{ (db : Loc) (err : GoInterface), RET (PairV #db #err); optsAt opts dq o ∗ W ∗
         (∃ x : X, Back x ∗
           ((⌜err = GoInterface.nil⌝ ∗ ∃ (γ : BoltName) (i : Ino), ⌜γ.ns = N ∧ Good x i⌝ ∗
-              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ Q γ i) ∨
+              isBolt db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗ boltSyncs γ ∗
+              Q γ i) ∨
            ⌜err ≠ GoInterface.nil ∧ Ek⌝)) }} := by
   wp_start as ⟨#Hos, %HN, Hph, Hopts, HW, %Hok, Hlgr⟩
   ihave %Hoptnn := optsAt_nonnull _ _ _ $$ Hopts
@@ -1993,8 +1994,12 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   iframe Hclo
   isplitr
   · iexact Hbolt
-  iexists _
-  iapply isBoltCoreP_t0At $$ Hcore
+  isplitr
+  · iexists _
+    iapply isBoltCoreP_t0At $$ Hcore
+  -- (#88 B7′) crash mode's options sync: `NoSync`, `NoGrowSync` stored off
+  iapply open_boltSyncs $$ [Hcore NoSync NoGrowSync]
+  iframe #
 
 /-! ## The shared mode's open, and `Open.spec` (session S3f: the one spec of `Open`) -/
 

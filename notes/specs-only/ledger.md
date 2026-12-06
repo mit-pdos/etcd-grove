@@ -287,7 +287,8 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   a file, the caller supplying only `osCrOwn … none = osLogLb h.next`; `some q`: B7, the name a file or absent), the
   update over `osNames r h ∗ openFileC h b D` (`fileHoldsMDurCI` at a file, `⌜D = ∅⌝` absent) at `boltAuMaskC N`,
   committed with `∀∀ γ oc i, ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗ boltCrashRec γ i D D ∗ crOut j b h r oc`, `Q γ i`; the
-  error arm uniform (`¬ FsNoErr ∨ ¬ PathFits`), no `boltSyncs` in the crash case. `Open.specC` deleted. Callers:
+  error arm uniform (`¬ FsNoErr ∨ ¬ PathFits`); the crash case's success gives `boltSyncs γ` too (its options
+  sync, `optsAtSyncs`; the #88 lead's addition for the workload lead's ask 3, #88 7448226247: STATEMENT2 had none). `Open.specC` deleted. Callers:
   etcd backend's `newBackend` (`kvGlue_Open` at `caller`, `kvGlue_OpenC` at `inv none 1`; `newFileM`'s crash update
   now over `fileHoldsMDurCI`).
 
