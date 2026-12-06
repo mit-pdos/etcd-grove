@@ -122,7 +122,20 @@
 //     not): measured none on C so far. Assumed.
 //   - a VM pause the guest does not see (the TSC stops or jumps): assumed.
 //
-// # Recommendation on rho
+// # Decision on rho (Upamanyu, etcd-grove#90 7461295694, 2026-12-06)
+//
+// rho = 10% (100000 ppm), with C unchanged: the range in which chronyd itself sets
+// CLOCK_MONOTONIC's rate (ADJ_TICK ±10%), which bounds its default maxslewrate (83333 ppm) on top of
+// the oscillator's error. C's chrony.conf is not changed. Still ASSUMED: chronyd is the only adjtimex
+// writer, no kernel PLL beyond chronyd's use, no suspension within a boot, and each machine's
+// oscillator error plus chronyd's correction stays within rho. The lease margin follows,
+// ⌈2ρ/(1−ρ)⌉ = 222223 ppm. rho is one named constant: a tighter value (a slew cap on C, or a
+// measured bound) is a one-line change of it and of the workload's margin, with no re-proof.
+//
+// The analysis below led to the decision (its recommendation, 1000 ppm with a slew cap of 500 on C,
+// was not taken: it changes the target configuration).
+//
+// # Analysis of rho
 //
 // The kernel bound (~22.6%) is useless for leases and chronyd's default
 // (~8.3%) nearly so, so the assumption is necessarily about the deployment.
@@ -146,8 +159,8 @@
 // rho stays a named constant either way, so a statement over it is reused.
 package clockdrift
 
-// RhoPPM is the recommended value of the planned Lean constant `rho`, in ppm.
-const RhoPPM = 1000.0
+// RhoPPM is the decided value of the Lean constant `rho`, in ppm (10%).
+const RhoPPM = 100000.0
 
 // LeaseHeld illustrates the decision. A lease holder starts a lease of ttl
 // at its own CLOCK_MONOTONIC reading start and believes it held while its
@@ -155,10 +168,11 @@ const RhoPPM = 1000.0
 // c2-c1 < ttl·(1-rho) implies real time τ2-τ1 ≤ (c2-c1)/(1-rho) < ttl:
 // the lease has really not expired.
 //
-// Allowed: with rho = 1000 ppm and a 10 s lease, the holder believes the
-// lease held while its clock reads below 9.99 s, i.e. less than
-// 9.99/(1-0.001) = 10 s of real time; on C as measured (0.007 ppm after
-// chronyd's correction) the real time is within 70 ns of the reading.
+// Allowed: with rho = 10% and a 10 s lease, the holder believes the lease
+// held while its clock reads below 9 s, i.e. less than 9/(1-0.1) = 10 s of
+// real time; on C as measured (0.007 ppm after chronyd's correction) the
+// real time is within 70 ns of the reading, so the 1 s given up is the price
+// of assuming only chronyd's range.
 //
 // Excluded (assumed, not guaranteed by Linux): chronyd slewing a 0.5 s offset
 // at its default 83333 ppm, during which 6 s of real time reads as about 6.5 s

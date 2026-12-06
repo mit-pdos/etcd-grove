@@ -60,7 +60,7 @@
 // nothing sleeps: a lease expires only when wall-clock time passes during the steps.
 //
 // margin covers the drift of two monotonic clocks, the client's and the leader's, each within ρ of
-// real time (rhoPpm: Linux slews CLOCK_MONOTONIC by at most 500 ppm). The client's deadline is
+// real time (rhoPpm: 10%, chronyd's range on the target configuration; examples/clockdrift). The client's deadline is
 // t·(1 − margin) on its clock, at most t·(1 − margin)/(1 − ρ) of real time after t0; the leader's
 // expiry is t on its clock after it applies the request (after t0), at least t/(1 + ρ) of real
 // time. So margin ≥ 2ρ/(1 + ρ) suffices; marginPpm is ⌈2ρ/(1 − ρ)⌉, slightly more (etcd-grove#90).
@@ -97,11 +97,16 @@ const Prefix = "lt/"
 // Grant of more is refused.
 const MaxLeaseTTL = 9000000000
 
-// rhoPpm is ρ, a monotonic clock's largest drift from real time, in parts per million: Linux's
-// NTP slew of CLOCK_MONOTONIC is at most 500 ppm (adjtimex's MAXFREQ).
-const rhoPpm = 500
+// rhoPpm is ρ, a monotonic clock's largest drift from real time, in parts per million: 10%, the
+// range in which chronyd sets CLOCK_MONOTONIC's rate (ADJ_TICK) on the target configuration, as it
+// is configured (Upamanyu, etcd-grove#90 7461295694; the evidence and what is assumed:
+// examples/clockdrift/doc.go). Not a kernel guarantee: the kernel bounds no rate below ~22%. A
+// tighter ρ (a slew cap on the machines, or a measured bound) changes only this constant: the proof's
+// chain is margin-free (GooseLang/Ext/Clock/DriftLemmas.lean).
+const rhoPpm = 100000
 
-// marginPpm is margin in parts per million: ⌈2ρ/(1−ρ)⌉ (1001 at ρ = 500 ppm), rounded up so that
+// marginPpm is margin in parts per million: ⌈2ρ/(1−ρ)⌉ (222223 at ρ = 10%: a client relies on a 10 s
+// lease for about 7.78 s of its own clock), rounded up so that
 // marginPpm·(10⁶ − rhoPpm) ≥ 2·rhoPpm·10⁶ holds exactly.
 const marginPpm = (2*rhoPpm*1000000 + (1000000 - rhoPpm) - 1) / (1000000 - rhoPpm)
 

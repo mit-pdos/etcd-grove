@@ -179,8 +179,8 @@ func TestMargin(t *testing.T) {
 	if marginPpm*(m-rhoPpm) < 2*rhoPpm*m || (marginPpm-1)*(m-rhoPpm) >= 2*rhoPpm*m {
 		t.Errorf("marginPpm %d is not ⌈2ρ/(1−ρ)⌉ at ρ = %d ppm", marginPpm, rhoPpm)
 	}
-	if marginPpm != 1001 {
-		t.Errorf("marginPpm %d, expected 1001", marginPpm)
+	if marginPpm != 222223 {
+		t.Errorf("marginPpm %d, expected 222223", marginPpm)
 	}
 }
 
