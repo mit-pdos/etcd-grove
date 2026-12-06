@@ -1,6 +1,23 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-12, 2026-12-06: layer 0 swapped and GREEN; layer 1 STOPPED on a `walHdl` ruling)
+## START HERE (WHR-13, 2026-12-06: layer 1 done, FULL build GREEN, cheap checks OK; nomention scan NOT run)
+
+- **Done** (`75548a20fc`): `walHdl`'s covered arm is `⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI …`
+  (`HandleShared.lean`); `walHdl_open` gives, and `walHdl_close` takes, `walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))`
+  in place of the room. `Save` (and `save_post`), `SaveSnapshot`, `Sync`, `Close`, `ReleaseLockTo` pass it to the
+  `walCov_*` lemmas, `wp_syncNE`, `wp_cut`; `Save`'s loop invariant lost its room conjunct, its state join lost the
+  room. `save_room_small`, `walOpenWFR` (and its laws) and `walFreshRoom` removed; `HandleRoom.lean` STAYS (its pure
+  `cutHdrs_room`/`createStream_room` are used by `cut`, `Create`), header rewritten. `wal.Create.specSrv` docstring
+  item 2 rewritten (no longer a gap: the area's `a.satM`).
+- **Full build green**: `/shared/tmp/whr13-b1.log`, 74553 jobs. `etc/tier-check.py`, `bounds-check.py`,
+  `copy-part.py`, `gen-raft-tla.py`, `gen-init.py` `--check`: all OK.
+- **Next**: (1) the nomention scan (task 5 of WHR-12's list: `/shared/tmp/whr-nomention.txt`, `roots .`, `axioms ^$`,
+  `nomention` lines for the eight changed spec names plus `walHdl`, `WalA`; `etc/tcb-report.py --collection`, under the
+  flock and MemoryMax), recorded in the ledger entry. (2) Stale docstrings that still name `walOpenWFR … walFreshRoom`
+  (left: law/defs text, not decided): `etcdserver/WalReopenLaw.lean:13-19`, `etcdserver/OpenWalDefs.lean:19`,
+  `Spec/.../wal/WAL__Save.lean:10,100`: step 4 rewrites them when it proves the law. (3) Step 4.
+
+### Earlier START HERE (WHR-12, 2026-12-06: layer 0 swapped and GREEN; layer 1 STOPPED on a `walHdl` ruling)
 
 - **Done, built green** (`/shared/tmp/whr12-b1.log`, 6467 jobs: targets `encoder__encodeTailNoErr`, `WAL__saveEntryNoErr`,
   `WAL__encodeStateNoErr`, `WAL__saveStateNoErr`, `WAL__syncNoErr`, `WAL__syncCut`, `WAL__cut`, `CalleeCov`; NOT a full build).
