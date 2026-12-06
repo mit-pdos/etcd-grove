@@ -93,13 +93,6 @@ theorem batchStep_cmp (c₀ : w64) (m : EntryModel) (x x' : apply.ApplyKV)
   cases hdec'
   exact applyStep_cmp rq hc _ x x' out h
 
-/-- **An admitted admin request is no compaction** (`adminKindOk` admits only admin kinds). -/
-theorem adminKindOk_nonCmp (rq : apply.IRRModel) (h : apply.adminKindOk rq) :
-    apply.dispatchKind rq ≠ .compaction := by
-  intro hk
-  unfold apply.adminKindOk at h
-  split at h <;> simp_all
-
 /-- **A compaction in M2's scope is one the generic apply arms cover** (N3 3a-ii;
 `applyEntryNormal`'s `plainOrCmpG_of_entryOn` for `plainEntryOn`'s compaction disjunct): `plainOrCmp`'s
 compaction, and no admin request. -/

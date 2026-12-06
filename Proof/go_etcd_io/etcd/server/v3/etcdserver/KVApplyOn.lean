@@ -165,12 +165,12 @@ theorem logOn_snoc {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain
 section cmpSnoc
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
-/-- **The compactions' claims, one committed entry on** (N3 m3b): an entry meeting the committer's
-obligation compacts nothing, so it claims nothing. -/
-theorem cmpLogOn_snoc (γk : KVNames) {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
-    (s₀ : OnState) (L : List EntryModel) (m : EntryModel) (h : cmpLogOk γk cmp L)
-    (hc : commitOkOn lm c₀ ch s₀ L m) : cmpLogOk γk cmp (L ++ [m]) :=
-  cmpLogOk_snoc γk cmp L m h (fun ht hd rq hrq hk => absurd hk (plainEntryOn_false_nonCmp hc.1 ht hd rq hrq))
+/-- **An entry of a request other than a compaction claims nothing** (N3 3a-ii: the committer's obligation
+`commitOkOn` admits a compaction since the `cmp` removal's Stage B, so a commit's claim is the proposer's). -/
+theorem cmpEntryOk_nonCmp (γk : KVNames) (cmp : Bool) (L : List EntryModel) (m : EntryModel) (d : List w8)
+    (rq : apply.IRRModel) (hed : m.data = d) (hdec : apply.irrDecode d = some rq)
+    (hk : apply.dispatchKind rq ≠ .compaction) : cmpEntryOk γk cmp L m :=
+  fun _ _ rq' h hk' => by rw [hed, hdec] at h; cases h; exact absurd hk' hk
 
 end cmpSnoc
 

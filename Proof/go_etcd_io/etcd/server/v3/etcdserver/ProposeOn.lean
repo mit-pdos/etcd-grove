@@ -87,6 +87,14 @@ theorem writePropOk_noAdmin (lm : lease.Mode) (rq : apply.IRRModel) (h : writePr
   · exact h.2.2.1
   · exact h.2.2.1
 
+/-- A write form's request is no compaction. -/
+theorem writePropOk_nonCmp (lm : lease.Mode) (rq : apply.IRRModel) (h : writePropOk lm rq) :
+    apply.dispatchKind rq ≠ .compaction := by
+  rcases h with h | ⟨-, hg, -⟩ | ⟨-, hr, -⟩
+  · exact plainReqL_nonCmp _ rq h
+  · rw [hg]; decide
+  · rw [hr]; decide
+
 /-- A write form's request with a KV operation, other than a grant, is of a kind the auth layer
 checks. -/
 theorem writePropOk_authKV (rq : apply.IRRModel) (op : KVOp) (h : reqKVOp rq = some op)
@@ -690,7 +698,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         iframe HL Hσ Hh Hw' HG
         ipureintro
         exact kvInvOn_facts_snoc γ γk L e Hok hidx'
-          (commitOkOn_plain _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain) (by omega)
+          (commitOkOn_plain _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
+          (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (plainReq_nonCmp _ hplain)) (by omega)
       imodintro
       iintro !>
       itrivial
@@ -738,7 +747,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
       have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx'
-        (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain) (by omega)
+        (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain)
+        (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (writePropOk_nonCmp _ _ hplain)) (by omega)
       by_cases hg : grantedAt γk (apply.withHeader rq₀ hm) L
       · -- granted: the client's update fires at the commit
         icases Hucl with ⟨-, Hcommit⟩
@@ -892,7 +902,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
             (by rw [hed]; exact hdec) hna0]
           iframe HL Hσ Hh Hw' HG
           ipureintro
-          exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc (by omega)
+          exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc
+            (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
         imodintro
         iintro !>
         iunfold adminPropRes
@@ -955,7 +966,8 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           rw [hed]; exact hdec
         have hsrt := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L hadm.2.2.2
         have hdet := authDet_of_sorted (apply.withHeader rq₀ hm) _ hsrt hadm.2.2.1
-        have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx' hc (by omega)
+        have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx' hc
+          (cmpEntryOk_nonCmp γk γk.cmp L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
         by_cases hr : admRec γk (apply.withHeader rq₀ hm) L
         · -- recorded: the history grows by the state after the entry
           have hae := (admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).2 hr
