@@ -67,7 +67,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, #Hlu, #Hics⟩
-  obtain ⟨HCA, -, Hregs, Hwreg, hRs, hRE, -, -, Hnd⟩ := HC
+  obtain ⟨HCA, -, Hregs, Hwreg, hRs, hRE, -, -, Hnd, HCn⟩ := HC
   -- the run pools, built from `memberUp`'s stocks
   imod (kvServeStocks_pools s E γr ⊤) $$ Hstk with ⟨#Hrp, #Hb⟩
   -- (phase 7's switch, SW1) the `Watch` stream's run contract, which the start registers, when the
@@ -170,7 +170,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
           rcases hm with rfl | rfl <;> simp)
         (by intro x hx; simp only [List.mem_map] at hx; obtain ⟨W, -, rfl⟩ := hx; exact Hwreg)
         (by cases Wo <;> simp)
-        Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
+        Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn)) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
       iintro !>
       imodintro
@@ -248,7 +248,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
           rcases hm with rfl | rfl | rfl <;> simp)
         (by intro x hx; simp only [List.mem_map] at hx; obtain ⟨W, -, rfl⟩ := hx; exact Hwreg)
         (by cases Wo <;> simp)
-        Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
+        Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn)) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
       iintro !>
       imodintro
@@ -329,7 +329,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
           rcases hm with rfl | rfl | rfl <;> simp)
         (by intro x hx; simp only [List.mem_map] at hx; obtain ⟨W, -, rfl⟩ := hx; exact Hwreg)
         (by cases Wo <;> simp)
-        Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
+        Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn)) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
       iintro !>
       imodintro

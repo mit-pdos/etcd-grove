@@ -1262,7 +1262,7 @@ theorem EtcdServer.apply.wp_proofOn
       omega
   · -- the loop is done
     have Hif' : ¬ sint.Z j < sint.Z es.len := by first | exact Hif | simpa using Hif
-    rw [if_pos (by simp [Hif'])]
+    (try rw [if_pos (by simp [Hif'])])
     (try wp_auto)
     have hjn : sint.nat j = ms.length := by rw [Hlen]; (try simp at Hif); word
     have hjZ : sint.Z j = (ms.length : Int) := by

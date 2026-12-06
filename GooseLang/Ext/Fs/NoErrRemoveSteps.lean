@@ -122,7 +122,7 @@ theorem openDir_noErrAt {p : GoString} {J : Ino} {k : Nat} (hne : FsNoErrAt p)
     have hfl' : fl = W64 0x80000 := (go.intoVal_inj hv3).symm
     subst hk hp' hfl'
     refine ⟨_, .inl ⟨p', W64 0x80000, t, s0, rfl, htp, hfl, hcall, ⟨fun h0 => absurd h0 (by decide),
-      .inl ⟨st.metaEnd t, .dir J, fd', ?_, hfree, rfl, rfl⟩⟩⟩⟩
+      .inl ⟨fun hx => absurd hx (by decide), st.metaEnd t, .dir J, fd', ?_, hfree, rfl, rfl⟩⟩⟩⟩
     unfold OpenEffect
     have hl0 : (st.metaEnd t).lookup p' = some (.dir J) := hl
     rw [hl0]

@@ -66,7 +66,7 @@ def apply.uberAdmC (ua : GoInterface) (E : apply.AEnv GF) (W : IProp GF)
     □ ∀ (x : apply.ApplyKV) (r : Loc) (rq : apply.IRRModel) (skip v3 : Bool)
       (Pre Q Post : IProp GF) (γa : auth.AuthNames) (hs : List auth.AuthState),
     {{ ⌜∀ h, Own γa h ∗ W ⊢ L h ∗ (L h -∗ Own γa h ∗ W)⌝ ∗
-        apply.irrWrapperIs r rq skip ∗ apply.uberOwn E p x.chain ∗
+        apply.irrWrapperFullIs r rq skip ∗ apply.uberOwn E p x.chain ∗
         apply.kvOwnPre v3 E x.log Pre Q Post ∗ apply.applyTok E ∗
         ⌜E.authMode = .on γa ∧ apply.adminKindOk rq ∧ apply.dispatchOk E.authOn rq ∧
           receiptBound GF ≤ 2 ^ 48⌝ ∗ ⌜skip = true → rq.txn.isSome = true⌝ ∗

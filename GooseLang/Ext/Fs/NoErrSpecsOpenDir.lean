@@ -35,8 +35,8 @@ theorem openDir_succ {st : OsState} {p : GoString} {j : Ino} {k s0 : Nat}
       ∃ st'', IsFsStep "Open" (PairV (osTokV k) (PairV (#p) (#flRO))) st (osRes (#fd) 0) st'' := by
   intro fd hfree
   have hl0 : (st.metaEnd k).lookup p = some (.dir j) := hl
-  refine ⟨_, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, flRO_ok, hcall,
-    fun h => absurd h (by decide), .inl ⟨st.metaEnd k, .dir j, fd, ?_, hfree, rfl, rfl⟩⟩⟩
+  refine ⟨_, .inl ⟨p, flRO, k, s0, rfl, treePath_of_lookup hl, .inl flRO_ok, hcall,
+    fun h => absurd h (by decide), .inl ⟨fun hx => absurd hx (by decide), st.metaEnd k, .dir j, fd, ?_, hfree, rfl, rfl⟩⟩⟩
   unfold OpenEffect
   rw [hl0]
   exact ⟨by decide, by decide, by decide, rfl, rfl⟩

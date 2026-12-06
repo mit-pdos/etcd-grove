@@ -75,14 +75,14 @@ theorem txn.txn.wp_proof
     intro hr op hop
     rw [hkr] at hr
     exact readonly_branch t (hro hr) _ op hop
-  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hrrt, #Hknown', Hown⟩ | ⟨%Hndf, #He, Htw, #Hros⟩)⟩
+  icases Hres with ⟨Htrc, (⟨⟨%Herr, -, %Hrun⟩, Htw, #Hrs, #Hrrt, #Hknown', Hown⟩ | ⟨%Hndf, #He, #HeA, Htw, #Hros⟩)⟩
   rotate_left
   · -- the context done during a range: logged, the response returned with the error
     have hro1 := hndro Hndf
     ihave #Hlg : zapLoggerOk lg $$ [Hlgo]
     · subst Hndf; simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hlgo
     subst hro1
-    ihave ⟨%x, %Hx⟩ := mvcc.ctxErrorfAt_ok _ _ $$ He
+    ihave ⟨%x, %Hx⟩ := mvcc.ctxErrorfAt_ok _ _ $$ HeA
     subst Hx
     ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
     · iPkgInit
@@ -106,7 +106,7 @@ theorem txn.txn.wp_proof
     iright
     isplitr
     · ipureintro; exact Hndf
-    iframe He Htw
+    iframe He HeA Htw
     isplitr
     · iunfold txnRespShell
       isplitr

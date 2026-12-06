@@ -32,7 +32,7 @@ applied index's waiters triggered at the new applied index, under raft's no-snap
 `applied_log_at` (each `setAppliedIndex` publishes the KV log after its entry as the log applied
 through that index, `appliedLogAt`, which agrees; since unit C2a, 2026-10-14, the log is deposited
 ahead, `applied_predeposit`, before the entry's result reaches its proposer, and the applied logs
-grow with the index, `appliedMono`); with `range_linearizable`, a linearizable read
+grow with the index, `appliedMono`); with `EtcdServer.Range.spec`, a linearizable read
 at the committed index `c` returns the state of a log extending the one applied through some
 index `ci₀ ≥ c`, and that log is exactly the apply thread's after the entry `ci₀`. The read
 loop's contracts are met by the server's objects: `read_server` (`isReadServer` for `*EtcdServer`)
@@ -220,12 +220,12 @@ then the batch took `winNoMergedSendR` over a borrowed `T` and `srvSnapBagN`. -/
 theorem applyAll_model [HasExt reflectExt] : EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_applyAll
 
-/-- **The applied logs** (the apply-side half of `range_linearizable`'s log; the request path's
+/-- **The applied logs** (the apply-side half of a linearizable read's log, `EtcdServer.Range.spec`; the request path's
 unit 4b): `setAppliedIndex` (linked), right after the entry at index `v'` with mvcc's certificate
 of the KV log `L`, publishes `L` as the log applied through `v'` (`appliedLogAt γr v' L`; deposited
 ahead since unit C2a, 2026-10-14, `srvAppliedPre`, `applied_predeposit`); `apply`
 (linked) does it for every entry, so its result's index has the KV's log after the batch; and the
-log applied through an index is unique. Together with `range_linearizable`: a linearizable read at
+log applied through an index is unique. Together with `EtcdServer.Range.spec`: a linearizable read at
 the committed index `c` returns the state of a log extending the one applied through some index
 `ci₀ ≥ c`, and that log is exactly the apply thread's after the entry at `ci₀`. (R2d'a swap batch 3,
 2026-11-06) `apply.spec` is the restart form (`apply.specAt (· ≠ .any)`: the applied index `g` the

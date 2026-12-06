@@ -165,7 +165,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   (try wp_auto)
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctl, #HLR⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   -- `v3rpc.Server(s, nil, nil, opt)`: its configuration from `NewServer`'s and `Start`'s
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hzlg
@@ -231,7 +231,8 @@ theorem StartMember.wp_proof [HasExt reflectExt]
       iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
       iframe; iframe #
       ipureintro
-      exact ⟨HC.1, HC.2, Hregs.1, Hregs.2.1, hRs, by rw [hRE, HC.2], hRw, hRγ, Hregs.2.2.2.2.2⟩
+      exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, Hregs.2.2.2.2.2,
+        by rw [HC.2.2]; exact HEmto⟩
     -- (R9) the watch path's server facts
     haveI := v3rpc.srvWOk_persistent hP (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN
     ihave #HWok : v3rpc.srvWOk (etcdstart.srvWOf E ρ.rd false) R.wsl v3rpc.wsN $$ []
@@ -285,7 +286,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   imod (etcdstart.kvServeStocks_pools srv E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
   -- (W2) the watch server's environment is the server's
   obtain ⟨hRs, hRE, hRw, hRγ, -⟩ := HR
-  rw [HC.2] at hRE
+  rw [HC.2.1] at hRE
   ihave #Hkva := EtcdGrove.client.kvServerAt_of_is p srv C.A cid mid C.n $$ Hkvs
   rw [HC.1]
   -- (D29) the member never refuses: authentication off, a voter (the members' axiom); (phase 7's
@@ -314,7 +315,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
       cid mid C.n il im iu ims is svcs regs sregs
       [EtcdGrove.v3rpc.watchMethod pw R (etcdstart.srvWOf E ρ.rd false)] Hregs.1
       (by intro x hx; simp only [List.mem_singleton] at hx; subst hx; exact Hregs.2.1) (by simp)
-      Hrf Hregs.2.2.2.2.2 rfl HLv)
+      Hrf Hregs.2.2.2.2.2 rfl HLv (EtcdGrove.client.sint_etcdMaxTxnOps (by rw [HC.2.2]; exact HEmto)))
     $$ [Hgsn Hcleft] with ⟨Hserv, #Hss, #HPut, #HRange, #HDel, #HTxn, #HCmp, #Hsat, #Htab⟩
   · iframe Hgsn Hcleft
     iframe Pv3 Psrv Hreq Hrd Hkva Hq Hil Him Hiu Hrp Hrb Hwr
@@ -336,9 +337,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     imod Htab $$ %a Ha with ⟨#Hsa, #G1, #G2, #G3, #G4, #G5⟩
     ihave #Hwa := BigSepL.bigSepL_singleton.1 $$ Hsa
     try simp only [EtcdGrove.v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
-    ihave #G1' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ G1
+    ihave #G1' := isGrpcRpcMd_mono_upd _ _ _ _ (EtcdGrove.client.etcdPutSpecEWl_none E _ cid mid) $$ G1
     ihave #G3' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ G3
-    ihave #G4' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ G4
+    ihave #G4' := isGrpcRpcMd_mono_upd _ _ _ _ (EtcdGrove.client.etcdTxnSpecEWl_none E _ _ cid mid) $$ G4
     imodintro
     iunfold memberRegs
     simp only [servedRegs, etcdstart.etcdKVAt_eq]
@@ -353,9 +354,9 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   iright
   isplitr; · ipureintro; rfl
   iexists E, γw, cid, mid
-  ihave #HPut' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdPutSpecWl_none E _ cid mid) $$ HPut
+  ihave #HPut' := isGrpcRpcMd_mono_upd _ _ _ _ (EtcdGrove.client.etcdPutSpecEWl_none E _ cid mid) $$ HPut
   ihave #HDel' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdDeleteSpecWl_none E _ cid mid) $$ HDel
-  ihave #HTxn' := isGrpcRpc_mono _ _ _ _ (EtcdGrove.client.etcdTxnSpecWl_none E _ _ cid mid) $$ HTxn
+  ihave #HTxn' := isGrpcRpcMd_mono_upd _ _ _ _ (EtcdGrove.client.etcdTxnSpecEWl_none E _ _ cid mid) $$ HTxn
   iframe Hgo2 HPut' HRange HDel' HTxn' HCmp Hctl
   iframe #
   isplitl []

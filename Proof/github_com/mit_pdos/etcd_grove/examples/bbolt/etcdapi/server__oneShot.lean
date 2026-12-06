@@ -54,7 +54,7 @@ theorem server.oneShot.wp_proof
   wp_start as ⟨Hs, #Hsnap, Hlp, HlpC, Hcall, Hask, Hops, Htt⟩
   icases Hcall with ⟨%τc, #Hcall⟩
   unfold srvShare
-  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell⟩
+  icases Hs with ⟨%db, Hdb, #Hbolt, #Hgen, Hcell, Hkey, %Rk, %dirk, %jk, %γs, #Hsa⟩
   ihave #Hgen' := Hgen
   unfold srvGenCtx
   icases Hgen' with ⟨#Hsrv, #Hlog, #Hclk, %hγ, -, -⟩
@@ -157,8 +157,11 @@ theorem server.oneShot.wp_proof
       · iframe; ipureintro; exact Ho_lookup
       try wp_auto
       have hoo := (hok o (List.mem_of_getElem? Ho_lookup)).1
-      wp_apply wp_runOp s tx c.γ 1 T w o hoo hoo.2.2.2.2.2 HT.1 (fun _ => rfl) HT.2.2.2.1 HT.2.2.2.2
-        $$ [$Hsnap $Htx $H2] as %r ⟨H2, %T', %rA, Htx, Hr, %hT'⟩
+      wp_apply wp_runOp s tx c.γ 1 T w o sn q.half hoo hoo.2.2.2.2.2 HT.1 (fun _ => rfl) HT.2.2.2.1 HT.2.2.2.2
+        $$ [$Hsnap $Htx $H2 Hkey] as %r ⟨H2, Hrd, %T', %rA, Htx, Hr, %hT'⟩
+      · unfold srvRd; iexists Rk, dirk, jk, γs; iframe Hsa Hkey
+      iunfold srvRd at Hrd
+      icases Hrd with ⟨%R', %d', %j', %γ', -, Hkey⟩
       obtain ⟨hrw', hbase', hcur', hro', hv', hrA⟩ := hT'
       try wp_auto
       wp_apply wp_slice_literal (V := EResult) [r]
@@ -199,10 +202,11 @@ theorem server.oneShot.wp_proof
         try simp only [codeOK, codeErr]
         try wp_auto
         iapply HΦ
-        isplitl [Hdb Hcell]
+        isplitl [Hdb Hcell Hkey]
         · try unfold srvShare
           iexists db
-          iframe Hdb Hbolt Hgen Hcell
+          iframe Hdb Hbolt Hgen Hcell Hkey
+          iexists Rk, dirk, jk, γs; iexact Hsa
         isplitl [H1 H2 H3]
         · ihave H1 : levelTok 1 $$ [H1]
           · rw [← hγ.2]; iexact H1
@@ -236,10 +240,11 @@ theorem server.oneShot.wp_proof
           try simp only [codeOK, codeErr]
           try wp_auto
           iapply HΦ
-          isplitl [Hdb Hcell]
+          isplitl [Hdb Hcell Hkey]
           · try unfold srvShare
             iexists db
-            iframe Hdb Hbolt Hgen Hcell
+            iframe Hdb Hbolt Hgen Hcell Hkey
+            iexists Rk, dirk, jk, γs; iexact Hsa
           isplitl [H1 H2 H3]
           · ihave H1 : levelTok 1 $$ [H1]
             · rw [← hγ.2]; iexact H1
@@ -281,10 +286,11 @@ theorem server.oneShot.wp_proof
           try simp only [codeOK, codeErr]
           try wp_auto
           iapply HΦ
-          isplitl [Hdb Hcell]
+          isplitl [Hdb Hcell Hkey]
           · try unfold srvShare
             iexists db
-            iframe Hdb Hbolt Hgen Hcell
+            iframe Hdb Hbolt Hgen Hcell Hkey
+            iexists Rk, dirk, jk, γs; iexact Hsa
           isplitl [H1 H2 H3]
           · ihave H1 : levelTok 1 $$ [H1]
             · rw [← hγ.2]; iexact H1
@@ -337,10 +343,11 @@ theorem server.oneShot.wp_proof
     try simp only [codeOK, codeErr]
     try wp_auto
     iapply HΦ
-    isplitl [Hdb Hcell]
+    isplitl [Hdb Hcell Hkey]
     · try unfold srvShare
       iexists db
-      iframe Hdb Hbolt Hgen Hcell
+      iframe Hdb Hbolt Hgen Hcell Hkey
+      iexists Rk, dirk, jk, γs; iexact Hsa
     isplitl [H1 H2 H3]
     · ihave H1 : levelTok 1 $$ [H1]
       · rw [← hγ.2]; iexact H1

@@ -134,7 +134,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           id ∈ (appliedTableM γr A').ids := by
         intro k id h
         have hnl' := hnl
-        rw [hon] at hnl'
+        rw [apply.AEnv.authOn_eq, hon] at hnl'
         simp only [↓reduceIte] at hnl'
         exact hnl' k id h
       ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono → plainLogOn .mono A') ∧

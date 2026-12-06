@@ -35,13 +35,20 @@ theorem v3rpc.togRPCError.wp_proof
     (hDE : errors.IsDeadlineExceeded.spec (GF := GF) (hG := hG))
     (hErr : status.Error.spec (GF := GF) (hG := hG)) :
     v3rpc.togRPCError.spec (GF := GF) (hG := hG) := by
-  intro P err
-  wp_start as ⟨#Herr, #HP⟩
+  intro P L err
+  wp_start as ⟨#Herr, #HP, #HL⟩
   iunfold v3rpc.srvErrIs at Herr
   icases Herr with ⟨%Hnn, #HIs, %Hsafe, %ei, %Hei, -⟩
   -- (nonleaf-status-errs, 2026-11-26) `srvErrOk`, or no context error (`notCtxTree`), which the two
   -- `errors.Is` below then answer `false` of
-  ihave #HSv := applyErrIs_srv err $$ HIs
+  -- (kvscw, #84) under the hint `L`, the latter (and so never passed through)
+  ihave #HSv : iprop((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨ notCtxTree err) $$ []
+  · by_cases hL : L
+    · iright; iapply HL; ipureintro; exact hL
+    · ihave #HSv0 := applyErrIs_srv err $$ HIs
+      icases HSv0 with (#HS0 | #HN0)
+      · ileft; iframe HS0; ipureintro; exact hL
+      · iright; iexact HN0
   ihave #Perr : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
   · iPkgInit
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -69,7 +76,7 @@ theorem v3rpc.togRPCError.wp_proof
       ⌜S0 err ∧ _root_.Perennial.errors.TreeTyped S0 (GoInterface.ok ec) ∧
         ((∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧ _root_.Perennial.errors.isLeafError ei ∧ methodSet ei.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool])) → ∀ ii, S0 (GoInterface.ok ii) →
           (GoInterface.ok ii = GoInterface.ok ec ∨ M0 ii) → err = GoInterface.ok ec)⌝ ∗
-      (go_etcd_io.etcd.cache.v3.srvErrOk err ∨
+      ((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨
         ⌜∀ ii, S0 (GoInterface.ok ii) → ¬ (GoInterface.ok ii = GoInterface.ok ec ∨ M0 ii)⌝)) $$ []
   · icases HSv with (#HSe | #Hnc)
     rotate_left
@@ -116,7 +123,7 @@ theorem v3rpc.togRPCError.wp_proof
   · iframe #; ipureintro; exact HS0.1
   wp_if_destruct
   rotate_left
-  · icases HSe0 with (#HSe | %Hno)
+  · icases HSe0 with (⟨#HSe, %HnL⟩ | %Hno)
     rotate_left
     · exfalso
       obtain ⟨ii, hS0, hor⟩ := Hw1 ec rfl Hecp Hnn (by first | rfl | assumption | simp_all)
@@ -131,6 +138,9 @@ theorem v3rpc.togRPCError.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
+    isplitl
+    rotate_left
+    · ipureintro; exact HnL
     iunfold v3rpc.ctxPassed
     iintro !> %ei %Hl
     ileft
@@ -145,7 +155,7 @@ theorem v3rpc.togRPCError.wp_proof
       _root_.Perennial.errors.errorIsTree (GF := GF) S1 M1 de ∗
       ⌜S1 err ∧ ((∃ ei : GoInterfaceOk, err = GoInterface.ok ei ∧ _root_.Perennial.errors.isLeafError ei ∧ methodSet ei.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool])) → ∀ ii, S1 (GoInterface.ok ii) →
           (GoInterface.ok ii = de ∨ M1 ii) → err = de) ∧ deTyped S1⌝ ∗
-      (go_etcd_io.etcd.cache.v3.srvErrOk err ∨
+      ((go_etcd_io.etcd.cache.v3.srvErrOk err ∗ ⌜¬ L⌝) ∨
         ⌜∀ ii, S1 (GoInterface.ok ii) → ¬ (GoInterface.ok ii = de ∨ M1 ii)⌝)) $$ []
   · icases HSv with (#HSe | #Hnc)
     rotate_left
@@ -191,7 +201,7 @@ theorem v3rpc.togRPCError.wp_proof
   · iframe #; ipureintro; exact ⟨HS1.1, HS1.2.2⟩
   wp_if_destruct
   rotate_left
-  · icases HSe1 with (#HSe | %Hno)
+  · icases HSe1 with (⟨#HSe, %HnL⟩ | %Hno)
     rotate_left
     · exfalso
       obtain ⟨ii, hS1, hor⟩ := Hw2 (by first | rfl | assumption | simp_all)
@@ -206,6 +216,9 @@ theorem v3rpc.togRPCError.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
+    isplitl
+    rotate_left
+    · ipureintro; exact HnL
     iunfold v3rpc.ctxPassed
     iintro !> %ei %Hl
     iright
@@ -234,6 +247,13 @@ theorem v3rpc.togRPCError.wp_proof
     simp only [Option.getD_none, Option.isSome_none]
     wp_auto
     subst Hei
+    -- (kvscw, #84) unmapped, so the value of no variable of `grpcErrKeyGlobals` (each a key)
+    ihave #HP : v3rpc.errMsgP (GF := GF) (GoInterface.ok ei) P $$ []
+    · iunfold v3rpc.errMsgUnlisted at HP
+      iapply HP
+      iintro %g %hg #Hg
+      ihave %Hin := HMK $$ %g %(GoInterface.ok ei) %hg Hg
+      simp [hk] at Hin
     iunfold v3rpc.errMsgP at HP
     icases HP with ⟨%ei', %Hei', #HPM⟩
     cases Hei'

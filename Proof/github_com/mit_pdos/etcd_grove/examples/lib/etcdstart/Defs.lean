@@ -409,7 +409,8 @@ def memberBuilt (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
       (γk : GName) (τ : SrvTr GF),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+      cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuilt s γA ci TM E ρ ρ.rd (srvEr ρ E₀ ai₀ c₀ x₀ id (srvTrKey γn γk) (srvTrStopK γk))
@@ -482,7 +483,8 @@ def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : 
     (id : w64) (m : lease.Mode := .none) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+      cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
@@ -543,10 +545,10 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl :
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
   iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
       (regs sregs : List (GoString × GoFunc × GoInterface)),
-    ⌜C.A = v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none ∧ C.E = E ∧
+    ⌜C.A = v3rpc.srvKVAnsM ρ.kv.au s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ v3rpc.watchSReg pw ∈ sregs ∧
       R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧
-      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+      ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
     ((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
       (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝)) ∗
@@ -622,7 +624,8 @@ def memberUpOn (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn 
     (id : w64) (γa : auth.AuthNames) (m : lease.Mode := .none) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-      cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+      cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
     srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
     isServerReqM true s E { ρ with wait := γw } ∗ isServerReadM true s E ρ.rd ∗ srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -649,7 +652,7 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
     ⌜C.A = v3rpc.srvKVAnsOn s E ρ γr (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ (∀ x ∈ v3rpc.authRegs pa, x ∈ regs) ∧
       v3rpc.watchSReg pw ∈ sregs ∧ R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧
-      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+      ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
     grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
     v3rpc.quotaKVServerAt q
@@ -676,7 +679,7 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ (∀ x ∈ v3rpc.authRegs pa, x ∈ regs) ∧
       v3rpc.watchSReg pw ∈ sregs ∧ R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧
-      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+      ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
     grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
     v3rpc.quotaKVServerAt q
@@ -705,7 +708,7 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr wl (W64 0) [] .none 0 none ∧ C.E = E ∧
       (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ (∀ x ∈ v3rpc.authRegs pa, x ∈ regs) ∧
       v3rpc.watchSReg pw ∈ sregs ∧ R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid ∧
-      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+      ((regs ++ sregs).map Prod.fst).Nodup ∧ C.n = W64 128⌝ ∗
     v3rpc.grpcCfgOk s C ∗
     grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
     v3rpc.quotaKVServerAt q
@@ -723,12 +726,12 @@ def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : R
     v3rpc.etcdUnaryIcs s [il, im, iu])
 
 open Iris.ProofMode in
-/-- **`grpcUpM` with auth off is `grpcUp`** (a bridge): the configuration, the `*kvServer` and the
-Lease service moved to the off answers (`grpcCfgOk_A`, `kvServerIs_mono`, `leaseServerAt_revR`,
-through `raftKV_srvKVAnsM_false`); the Auth service dropped. -/
+/-- **`grpcUpM` at the deployment's auth setting is `grpcUp`** (a bridge; no-mode N3 m5a: both at
+the KV answers `srvKVAnsM ρ.kv.au`, until then `grpcUpM false` moved to the off answers): the Auth
+service dropped. -/
 theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) :
-    grpcUpM false s E ρ γr wl gs lis addr cid mid R ⊢ grpcUp s E ρ γr wl gs lis addr cid mid R := by
+    grpcUpM ρ.kv.au s E ρ γr wl gs lis addr cid mid R ⊢ grpcUp s E ρ γr wl gs lis addr cid mid R := by
   iintro H
   iunfold grpcUpM at H
   icases H with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hc,
@@ -738,25 +741,11 @@ theorem grpcUpM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadN
       (grpcSrvAtLis gs lis addr [il, im, iu] [ims, is] svcs regs sregs ∗ ⌜noRefusalAt addr⌝))
     $$ [Hn Hlis]
   · ileft; iframe Hn Hlis
-  have hk : v3rpc.raftKV s C.A ⊢ v3rpc.raftKV s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) := by
-    rw [hA]; exact v3rpc.raftKV_srvKVAnsM_false s E ρ γr wl (W64 0) [] .none
-  have hR : C.A.revR = (v3rpc.srvKVAns (GF := GF) s E ρ γr wl (W64 0) [] .none).revR := by
-    rw [hA]; rfl
   iunfold grpcUp
-  iexists { C with A := v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none }, q, p, pw, il, im, iu, ims, is,
-    svcs, regs, sregs
+  iexists C, q, p, pw, il, im, iu, ims, is, svcs, regs, sregs
   isplitr
-  · ipureintro; exact ⟨rfl, hE, hkv, hw, h6, h7, h8, h9⟩
-  isplitr
-  · iapply v3rpc.grpcCfgOk_A s C _ hk $$ Hc
-  ihave #Hk' := v3rpc.kvServerIs_mono p s C.A _ cid mid C.n hR hk $$ Hk
+  · ipureintro; exact ⟨hA, hE, hkv, hw, h6, h7, h8, h9⟩
   iframe; iframe #
-  have hl : ∀ pl lcid lmid, v3rpc.leaseServerAt (GF := GF) pl s C.A lcid lmid =
-      v3rpc.leaseServerAt pl s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) lcid lmid :=
-    fun pl lcid lmid => v3rpc.leaseServerAt_revR pl s _ _ lcid lmid hR
-  unfold grpcLeaseUp
-  simp only [hl]
-  iexact Hlu
 
 open Iris.ProofMode in
 /-- **`grpcUpM` with auth on is `grpcUpOn`** (a bridge): the configuration, the `*kvServer` and
@@ -791,24 +780,6 @@ theorem grpcUpM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
   simp only [hl]
   iexact Hlu
 
-
-open Iris.ProofMode in
-/-- **An auth-off server's views in its mode** (what `Serve.spec` takes of an auth-off member,
-`memberUp`'s): auth off, the mode not `.any`, the views at `E.authOn` and the store's range check
-(`srvAuthLb_off`). -/
-theorem serveViews_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerReq s E ρ ∗ isServerRead s E γr ⊢
-      ⌜E.authOn = false ∧ E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗
-        isServerReadM E.authOn s E γr ∗ srvAuthLb s E := by
-  iintro ⟨#Hq, #Hd⟩
-  ihave %hon := isServerReq_authOn s E ρ $$ Hq
-  ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
-  have hM : E.authMode = .off := by
-    unfold apply.AEnv.authOn at hon
-    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
-  rw [hon, isServerReqM_false, isServerReadM_false]
-  iframe #
-  ipureintro; exact ⟨rfl, by rw [hM]; simp⟩
 
 /-! ### A served address's table, for its bridges (phase 7's switch, SW1, 2026-11-24)
 

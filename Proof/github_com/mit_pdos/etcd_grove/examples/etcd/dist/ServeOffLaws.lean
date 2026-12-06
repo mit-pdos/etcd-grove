@@ -52,7 +52,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 abbrev Serve_dist.kvNR.law : Prop :=
   ∀ (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid n : w64)
     (il im iu : GoFunc) (γk : KVNames), E.authOn = false → ρ.rd = γr → kvSame γr.kv γk →
-    receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) →
+    receiptBound GF ≤ 2 ^ 62 → srvLevels (GF := GF) → sint.Z n = (client.etcdMaxTxnOps : Int) →
     (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗

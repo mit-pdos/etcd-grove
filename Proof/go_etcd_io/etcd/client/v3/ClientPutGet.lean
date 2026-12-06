@@ -601,13 +601,13 @@ theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : B
     ipureintro; exact hsz
   iapply HΦ
   iframe Hlt
-  icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, #Hrv⟩ | ⟨%Herr, #Hke⟩)
+  icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, #Hrv⟩ | ⟨%Herr, #Hke, -⟩)
   · ileft
     isplitl []
     · ipureintro; exact Herr
     iexists m, σ
     iframe Hm HQ Hrv
-    ipureintro; exact ⟨Hs.1, Hs.2.2.1, Hs.2.2.2⟩
+    ipureintro; exact ⟨Hs.1, Hs.2.2.1, Hs.2.2.2.1, Hs.2.2.2.2.1⟩
   · iright
     isplitl []
     · ipureintro; exact Herr.1

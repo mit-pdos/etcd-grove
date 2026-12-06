@@ -69,7 +69,12 @@ the request's `ID` is `0` (clientv3's `Grant` always sends `0`), so the lease id
 member's generator's: a revoked lease's id is never granted again (the plan's "absent stays absent").
 A weaker spec (a premise more); the other modes as before. (Auth-lease S4, Freeze §10 H1, D-h) For a caller's lower bound `n` of the published auth index
 (`auth.authPubLbM`), a success also carries `requireAuthInfo`'s `authedFrom … n` (auth disabled at a
-state no older than `n`, or a principal bound to the context). -/
+state no older than `n`, or a principal bound to the context).
+(No-mode N3 m5a, 2026-12-06) The token premise is keyed on the deployment's auth setting `ρ.kv.au`
+(every server runs its auth store, at `.on γa`); at `au = false` the spec also takes that the store
+never reads enabled (an `enabledVerdictFrom … true` is refuted), which `requireAuthInfo` needs of a
+disabled store and which the request view alone cannot give (it has no tie to the auth history; the
+read view has, and `revokeExpiredLeases` takes it from there). -/
 abbrev EtcdServer.LeaseGrant.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))

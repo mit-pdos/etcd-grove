@@ -41,7 +41,13 @@ local macro "ppce_exit" : tactic => `(tactic| (
   isplitl [HRd]
   · iexists v.tr; iexists Rd; iframe HRd; iframe #
   isplitr; · ipureintro; simp
-  isplitr; · first | iexact HaTOLF | iexact HaTOCL | iexact HaTO | iexact HaCan
+  isplitr
+  · first | iexact HaTOLF | iexact HaTOCL | iexact HaTO | iexact HaCan
+  isplitr
+  · first
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOLF
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOCL
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTO
   unfold ctxPropErrIs txn.errVarIs
   first
     | (ileft; iexists eCan; iframe HeCan; ipureintro; rfl)
@@ -168,7 +174,10 @@ theorem EtcdServer.parseProposeCtxErr.wp_proof
   · rw [decide_eq_true rfl]
     (try wp_auto)
     iapply HΦ; iframe Hrd; isplitr; · ipureintro; simp
-    isplitr; · iexact HaCan
+    isplitr
+    · iexact HaCan
+    isplitr
+    · iapply propErrIs_var _ (by simp [propErrVars]) $$ HeCan
     unfold ctxPropErrIs txn.errVarIs
     ileft; iexists eCan; iframe HeCan; ipureintro; rfl
 
