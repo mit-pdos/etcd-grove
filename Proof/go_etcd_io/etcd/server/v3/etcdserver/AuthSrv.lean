@@ -590,8 +590,7 @@ theorem authStoreKit_on
     %Htp, %Hab, #Habbe, #Hablg, #HB, Hopen, Hhook, Hwb, Hrbo, HkIn, %Hr, %Hhas⟩ HΦ
   -- (no-mode N3 m5a, item 2) the boot authorities at the history the buckets hold: `[bootState]` over
   -- empty buckets (a first start), `[bootState, bump bootState]` over a restart's (`authBucketsAt srvAuthSt0`)
-  ihave ⟨%hs0, %st0, %Hst0, Hown, Hcur, HI, Hcap, #Hcn, ⟨%γ0, Hbk⟩, Hsucc, HpubQ⟩ :
-      |==> ∃ (hs0 : List auth.AuthState) (st0 : auth.AuthState),
+  ihave Hst : |==> ∃ (hs0 : List auth.AuthState) (st0 : auth.AuthState),
         ⌜hs0.getLast? = some st0 ∧ ((hs0 = [auth.bootState] ∧ st0 = auth.bootState ∧
             (r.lookup go!"auth").getD ∅ = ∅ ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
             (r.lookup go!"authRoles").getD ∅ = ∅) ∨
@@ -622,6 +621,7 @@ theorem authStoreKit_on
       isplitr
       · iintro %h; exfalso; simp [auth.bump] at h
       unfold auth.authSucc; iexact Hsucc
+  imod Hst with ⟨%hs0, %st0, %Hst0, Hown, Hcur, HI, Hcap, #Hcn, ⟨%γ0, Hbk⟩, Hsucc, HpubQ⟩
   simp only [authKitIn]
   icases HkIn with ⟨HopQ, Hslots0, Hwb3, Hwb4⟩
   -- (auth-schema-fix F1) the boot's four write-back tokens: the kit's two and `authKitIn`'s two
