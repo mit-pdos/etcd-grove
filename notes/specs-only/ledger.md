@@ -23300,6 +23300,11 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Not done (ledgered).** "One canonical spec per registration": `etcdPutSpecE`/`etcdTxnSpecE` stay (`kvRegsAt`,
   `etcdKVAt`, the `isKv` producers at `none` use them) and `etcdPutSpecWl`/`etcdTxnSpecWl` stay (lean's `kvTxnSpecWl`,
   `txn.Commit.specMW`); fold each pair into `…EWl` at a later cleanup (the `_none`/`_E` bridges make it mechanical).
+- **Rule #8: `nomention handlerDescs`** (the five-description list since T1; `etc/tcb-report.py` over every root, head `a6386f2e94`): 20 axioms mention it. Polarity read by hand (a larger list makes the statement claim more where membership occurs negatively):
+  - `grpc.ClientConn.Invoke.wp_proof`: post (`grpcInvokerOk`'s error arm, `⌜d ∈ handlerDescs⌝ -∗ Ψe d`): **claims more**: the client gets the handler's `Ψe` for an error with one of the three new descriptions, which is sound only if no error of grpc's own or an interceptor's carries one (the relay E named).
+  - `grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof`: post (`srvInterceptorOk`'s refusal continuation takes `notHandlerErr`): claims more, vacuously (the interceptor never refuses: `promUnaryIc`).
+  - `grpc.Server.Serve.wp_proof`: pre only (the handlers' run contracts' `handlerErrOut`, the interceptors' `srvInterceptorOk`): claims less.
+  - `etcd_dist.authd.New_user_dist.wp_proof`: post (`isNewClient`, the client's call contracts): claims more as `Invoke` does; the other 16 `etcd_dist` axioms (`RequestProgress_dist`, `Watch_dist`, the `authd` KV/Lease/Auth/Txn/Watch `…On_dist`) take the client in their pre only: claims less. (The dist paths are read off the statements' vocabulary, not traced mechanically: `tcb-report` has no polarity.)
 - **Decision.** Decided: OK (coordinator-E, #84 7457786392).
 
 ## 2026-12-06 — kvscw follow-ups tracked at the merge (not decided; helper kvscw-srvmerge)
