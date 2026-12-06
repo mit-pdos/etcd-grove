@@ -814,6 +814,114 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
   · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
     exact (qp_add_one_not_le q Hv.1).elim
 
+/-- A fresh token's names avoid those of the keys of `I` and `U`. -/
+theorem tok_fresh_none {V W : Type} (I : GMap Tok V) (U : GMap Tok W) (tok : Tok)
+    (h : tok.h ∉ I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h)) :
+    I !! tok = none ∧ U !! tok = none := by
+  constructor
+  · cases hI : I !! tok with
+    | none => rfl
+    | some v =>
+      exact absurd (List.mem_append_left _ (List.mem_map.2 ⟨(tok, v), (GMap.mem_toList I tok v).2 hI, rfl⟩)) h
+  · cases hU : U !! tok with
+    | none => rfl
+    | some v =>
+      exact absurd (List.mem_append_right _ (List.mem_map.2 ⟨(tok, v), (GMap.mem_toList U tok v).2 hU, rfl⟩)) h
+
+/-- **A token's issue** (after the call reading `τ`, of round `ρ`): fresh names, issued in the round,
+unrecorded, parking half of the client's share `q` of the round's permission. -/
+theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
+    (τ : Clk) (hτ : τ.1 = ρ) :
+    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗ clkLb τ ⊢ |={E}=>
+    ∃ tok, ghostVar γr.w q.half () ∗ tokFresh ρ tok τ q.half := by
+  iintro ⟨Hlc, #Hinv, #Hround, Hw, #Hτ⟩
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  unfold histInv
+  icases Hi with (Hi | Hcl)
+  · unfold histOpen
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+      HI, HU, HUw, %HIU⟩
+    imod mono_list_own_alloc (GF := GF) [τ] with ⟨%γc, -, #Hc⟩
+    imod token_alloc (GF := GF) with ⟨%γlr, Hlr⟩
+    imod token_alloc (GF := GF) with ⟨%γlc, Hlcm⟩
+    imod mono_list_own_alloc (GF := GF) ([] : List (Option TxnA)) with ⟨%γa, Ha, -⟩
+    imod token_alloc_strong (GF := GF)
+      (· ∉ I.toList.map (fun p => p.1.h) ++ U.toList.map (fun p => p.1.h))
+      (pred_infinite_not_mem _) with ⟨%γh, %Hfresh, Hh⟩
+    have hn := tok_fresh_none I U ⟨γc, γlr, γlc, γa, γh⟩ Hfresh
+    imod ghost_map_insert_persist (⟨γc, γlr, γlc, γa, γh⟩ : Tok) () hn.1 $$ HI with ⟨HI, #Hiss⟩
+    imod ghost_map_insert (⟨γc, γlr, γlc, γa, γh⟩ : Tok) q.half hn.2 $$ HU with ⟨HU, Hun⟩
+    icases ghostVar_split γr.w () q.half q.half $$ [Hw] with ⟨Hw1, Hw2⟩
+    · rw [Qp.half_add_half]; iexact Hw
+    imod Hclose $$ [Hf Hcur Habs' Hrecs Htoks HI HU HUw Hw2] with -
+    · inext
+      ileft
+      iexists c', sl', ops', abs', I.insert ⟨γc, γlr, γlc, γa, γh⟩ (),
+        U.insert ⟨γc, γlr, γlc, γa, γh⟩ q.half
+      isplitr
+      · ipureintro; exact hc'
+      iframe Hf Hcur Habs' Hrecs Htoks HI HU
+      isplitr
+      · iexact Hsl'
+      isplitl [HUw Hw2]
+      · iapply (BigSepM.bigSepM_insert hn.2).2
+        iframe
+      ipureintro
+      intro tok htok
+      by_cases ht : tok = ⟨γc, γlr, γlc, γa, γh⟩
+      · subst ht; right; rw [GMap.lookup_insert]; rfl
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)] at htok
+        rcases HIU tok htok with h1 | h1
+        · left; exact h1
+        · right; rw [GMap.lookup_insert_ne _ _ (Ne.symm ht)]; exact h1
+    imodintro
+    iexists ⟨γc, γlr, γlc, γa, γh⟩
+    iframe Hw1
+    unfold tokFresh tokCall issuedIn tokUnrec lpR lpC tokUndecided recTok
+    isplitr
+    · ipureintro; exact hτ
+    isplitr
+    · isplitr
+      · unfold monoListIdxOwn
+        iexists [τ]
+        iframe Hc
+        ipureintro; rfl
+      iframe Hτ
+      iexists γr
+      rw [hτ]
+      iframe Hround Hiss
+    iframe
+    iexact Hround
+  · ihave %Hv := ghostVar_valid_2 γr.w () q () 1 $$ Hw Hcl
+    exact (qp_add_one_not_le q Hv.1).elim
+
+/-- **The decision never to commit** (`tok`'s client sends no commit request). -/
+theorem tok_noCommit (tok : Tok) : tokUndecided (GF := GF) tok ⊢ |==> noCommit tok := by
+  unfold tokUndecided noCommit
+  iintro Ha
+  imod monoListAuthOwn_update_app (GF := GF) [(none : Option TxnA)] $$ Ha with ⟨-, #Hlb⟩
+  imodintro
+  unfold monoListIdxOwn
+  iexists [] ++ [(none : Option TxnA)]
+  iframe Hlb
+  ipureintro; rfl
+
+/-- **The decision to commit `t`** (`tok`'s client asks to commit it). -/
+theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) :
+    tokUndecided (GF := GF) tok ∗ tokCall tok τ ⊢ |==> askedCommit tok t := by
+  unfold tokUndecided askedCommit
+  iintro ⟨Ha, #Hc⟩
+  imod monoListAuthOwn_update_app (GF := GF) [(some t : Option TxnA)] $$ Ha with ⟨-, #Hlb⟩
+  imodintro
+  isplitr
+  · unfold monoListIdxOwn
+    iexists [] ++ [(some t : Option TxnA)]
+    iframe Hlb
+    ipureintro; rfl
+  · iexists τ
+    iexact Hc
+
 end lend
 
 end bbolt_etcdapi
