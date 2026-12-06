@@ -77,11 +77,15 @@ file** while `Open` runs (`hd : OpenHold`, `Spec/go_etcd_io/bbolt/ApiOpen.lean`)
   caller's, could not run without committing), and `b` is no directory. On success half of the committed
   data (`boltState γ ½ D`; the record holds the other half), the closer token, `boltSyncs γ` and the
   update's `Q γ i`.
+  - (B4-R (C1′), folded 2026-12-06) The update is an `osAUnc` at `boltAuMaskC N` (`openHold`): each opening
+    receives the generation's `notCrashed` and gives it back at once, so that a caller's update can open an
+    invariant whose crash branch only `notCrashed` excludes (the restart's lent rows, `srvFilesLent`). `Open`
+    opens it at each of `os.OpenFile`'s attempts (`os.OpenFile.specCreateSnc`) and at the commit.
   - The caller's part `qo` of the claim (`osCrOwn`, `osCrSplit`, `osCrOutO`: `os.OpenFile.specCreateS`'s own
     split): `none` (B4-R N1, 2026-12-05): the whole claim is the update's (`r = 1`), lent to `os.OpenFile`
     one step at a time and given back at the commit, so a caller keeping the name in a crash slot never
     holds it outside; the caller supplies only the log's lower bound `osLogLb h.next` (persistent: open the
-    update, `osNames_next`, abort), and the name must already hold a file. `some q` (B7): the caller keeps
+    update with the token, `osNames_next`, abort), and the name must already hold a file. `some q` (B7): the caller keeps
     `q` outside (`q + r = 1`) and the name may be absent. The name must hold a file when the caller keeps
     nothing because `os.OpenFile` retries an attempt that created the file and returned `EINTR`, reopening
     whatever `b` names then: at an absent name the update commits at the create, after which `Open` holds

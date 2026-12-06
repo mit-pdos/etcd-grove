@@ -515,11 +515,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- (G1 (β), the crash-mode `New`) **A fresh commit invariant's parts**, which the constructor allocates and
 its mode's commit invariant takes: the registry's names (`cmtNames`) with an empty registry and a zero commit
-counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's token (`recTok`;
+counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's whole token (`recTokF`;
 the plain mode drops it). -/
 def cmtFresh (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
   iprop(∃ gm gc : GName, cmtNames γ gm gc ∗ ghostMapAuth gm 1 (∅ : GMap Nat (GName × GName × Nat)) ∗
-    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTok γ)
+    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTokF γ)
 
 /-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts. -/
 theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) :
@@ -571,7 +571,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
     have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
     grind
   · -- the crash handler took the record: the commit invariant on its crashed side
-    imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+    imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB γt ∨ (crashed ∗ token γt))
       $$ [Hcr Htk] with #Hinv
     rotate_left
     · imod Hclose $$ [Htok] with -
@@ -584,7 +584,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
       imodintro
       iframe Hks Hl Hg Hsp Hinv
     inext; iright; iframe Hcr Htk
-  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB γt ∨ (crashed ∗ token γt))
     $$ [Hb Hregm Hregc Hrt] with #Hinv
   rotate_left
   · imod Hclose $$ [Htok] with -
@@ -690,7 +690,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
   -- (G1 (β)) the mode tag, with the crash record's token's name
-  imod ghostVar_alloc (GF := GF) () with ⟨%gkt, Hgkt⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%gkt, Hgkt⟩
   imod dghostVar_alloc ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) with ⟨%gtag, Hgtag⟩
   imod dghostVar_persist gtag 1 ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) $$ Hgtag
     with #Hgtag
@@ -918,7 +918,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     · unfold cmtNames; iexists gtag; iexact Hgtxb
     isplitr
     · iexact Hfkr
-    unfold recTok
+    unfold recTokF recTokD
     iexists gregm, gregc, gtag, md.tagOf, gkt, md.gicOr gkt
     iframe Hgtxb Hgtag Hgkt
   -- the backend

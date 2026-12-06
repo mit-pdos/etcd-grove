@@ -711,6 +711,25 @@ theorem gElem_split (γ : GName) (k : K) (q1 q2 : Qp) (v : V) :
   unfold gElem; letI := hL.osAllG
   exact (ghostMapElem_fractional k γ v).fractional q1 q2
 
+/-- **An entry splits at any `DFrac` composition** (`gElem_split` is the case `own (q1 + q2)`). LOCAL COPY of a fact
+about Perennial's own `ghostMapElem` (its `ghostMapElem_combine` is the `←` direction; the `→` direction, a general
+`ghostMapElem_op`, belongs in Perennial: `notes/perennial-changes.md`, "`ghostMapElem_op`"). Used for the
+spine's claims at a general `DFrac` (`osSpine_dfracHalf`). -/
+theorem gElem_op (γ : GName) (k : K) (dq1 dq2 : DFrac) (v : V) :
+    gElem hL γ k (dq1 • dq2) v ⊣⊢ gElem hL γ k dq1 v ∗ gElem hL γ k dq2 v := by
+  unfold gElem; letI := hL.osAllG
+  constructor
+  · unfold ghostMapElem
+    have h : (HeapView.Frag (H := GMap Pos) (Pos.Countable.encode k) (dq1 • dq2) (encV v)) =
+        (HeapView.Frag (H := GMap Pos) (Pos.Countable.encode k) dq1 (encV v) •
+          HeapView.Frag (H := GMap Pos) (Pos.Countable.encode k) dq2 (encV v) : HeapView _ _ _) := by
+      rw [← HeapView.frag_op_eqv, Agree.idemp]
+    rw [h]
+    exact (own_op γ _ _).1
+  · iintro ⟨H1, H2⟩
+    icases ghostMapElem_combine k γ dq1 dq2 v v $$ H1 H2 with ⟨H, -⟩
+    iexact H
+
 theorem gVar_agree (q1 q2 : Qp) (a1 a2 : GMap Loc (Option w8 × Bool) × Nat) :
     ⊢ gVar hL q1 a1 -∗ gVar hL q2 a2 -∗ ⌜a1 = a2⌝ := by
   unfold gVar; letI := hL.osAllG

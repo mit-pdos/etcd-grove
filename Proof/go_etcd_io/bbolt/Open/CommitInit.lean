@@ -185,13 +185,14 @@ def openCreated (N : Namespace) (lv : Nat) (path : GoString) (D : Data) (Q : Bol
   | some (_, _, i) => openCreatedI N lv path D Q i
 
 /-- **What the crash-mode `Open` holds of the file `i` it opened**: the caller's update over the
-file as a crash leaves it (`fileHoldsMDurCI`, through any `P` that gives it), not yet committed (`open_commitC` commits it), or the created file
+file as a crash leaves it (`fileHoldsMDurCI`, through any `P` that gives it), not yet committed (`open_commitC` commits it;
+an `osAUnc`, B4-R (C1′): opened with the generation's token, `osAUnc_au`), or the created file
 (`openCreatedI`: the update committed at the create). -/
 def openedC (N : Namespace) (lv : Nat) (path : GoString) (D : Data) (Q : BoltName → Ino → IProp GF) (i : Ino) :
     IProp GF :=
   iprop((∃ (P Xf : IProp GF) (E : CoPset), ⌜E ⊆ (⊤ : CoPset) \ ↑N⌝ ∗ ⌜P ⊢ fileHoldsMDurCI (GF := GF) i D⌝ ∗
-      AU <{ Xf ∗ P }> @ E, ∅
-        <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ Xf, COMM Q γ i }>) ∨
+      osAUnc iprop(Xf ∗ P) (fun γ : BoltName => iprop(⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D ∗ Xf))
+        (fun γ => Q γ i) E) ∨
     openCreatedI N lv path D Q i)
 
 /-- **The crash-mode `Open`'s file after its commit point**, of `OsMeta` `m` and bytes `xs`: idle
@@ -409,39 +410,46 @@ theorem boltAuMaskC_sub_au (N : Namespace) : boltAuMaskC N ⊆ osAuMask := by
   unfold osAuMask
   exact CoPset.in_diff.2 ⟨CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, hos⟩, hsh⟩
 
-/-- **The caller's update over an absent name, as `os.OpenFile.specCreateS`'s** (see the file
+/-- **The caller's update over an absent name, as `os.OpenFile.specCreateSnc`'s** (see the file
 header; `Open.spec`'s update at the holder `inv (some q) r Q`, the name absent, so `openFileC` is
 `⌜D = ∅⌝`): the share `r` of the claim on `b` goes to `os.OpenFile`'s step; at the create, the caller's
 update commits with the new file's crash record (`open_alloc_init`, from the new file's `OsMeta`), the
-claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. -/
+claim as `crOut` leaves it; at an outcome without a create, it aborts and is dropped. (B4-R (C1′), folded
+2026-12-06) Both updates are `osAUnc`s: each opening of `os.OpenFile`'s passes its token to the caller's
+(`osAUnc_coiter`), at the caller's mask `boltAuMaskC N` inside `osAuMask`. -/
 theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (b : GoString) (h : NamesH)
     (r : Qp) (D : Data) (Q : BoltName → Ino → IProp GF) (hfs : FsNoErr) (hn : h.cur !! b = none) :
     ⧖ initC.txid ∗
-      AU <{ osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D }> @ boltAuMaskC N, ∅
-        <{ ∀∀ (γ : BoltName) (oc : Option (Nat × Nat × Ino)) (i : Ino), ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗
-             boltCrashRec γ i D D ∗ crOut j b h (DFrac.own r) oc, COMM Q γ i }> ⊢
-    osAU (osNames j (.only [b]) (DFrac.own r) h)
+      osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ openFileC h b D)
+        (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
+          boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+        (fun x => Q x.1 x.2.2) (boltAuMaskC N) ⊢
+    osAUnc (osNames j (.only [b]) (DFrac.own r) h)
       (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) (openCreated N lv path D Q) := by
   have hf : openFileC (GF := GF) h b D = iprop(⌜D = ∅⌝) := by unfold openFileC; rw [hn]
   rw [hf]
-  refine (BI.sep_mono_right (atomic_update_mask_weaken (boltAuMaskC_sub_au N))).trans ?_
-  unfold osAU
-  refine tac_aupd_intro .rfl (by iintro #H; imodintro; iexact H) ?_
   iintro ⟨#Hrc, Hau⟩
-  ihave Hacc := aupd_aacc $$ Hau
-  unfold atomic_acc
-  imod Hacc with Hacc
-  try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
-  icases Hacc with ⟨⟨Hn, %hD⟩, Hcl⟩
+  iapply osAUnc_coiter _ _ _ iprop(osAUnc iprop(osNames j (.only [b]) (DFrac.own r) h ∗ ⌜D = ∅⌝)
+      (fun x : BoltName × Option (Nat × Nat × Ino) × Ino => iprop(⌜x.1.ns = N ∧ crIno b h x.2.1 x.2.2⌝ ∗
+        boltCrashRec x.1 x.2.2 D D ∗ crOut j b h (DFrac.own r) x.2.1))
+      (fun x => Q x.1 x.2.2) (boltAuMaskC N)) $$ [] Hau
+  iintro !> Hau
+  unfold osAUncPre
+  iintro Hnc
+  ihave Hacc := osAUnc_unfold _ _ _ (boltAuMaskC N) $$ Hau
+  unfold osAUncPre
+  imod (fupd_mask_subseteq (boltAuMaskC_sub_au N)) with Hclose
+  imod Hacc $$ Hnc with ⟨⟨Hn, %hD⟩, Hnc, Hcl⟩
   imodintro
-  try isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iframe Hn
+  iframe Hn Hnc
   isplit
   · iintro Hn
     icases Hcl with ⟨Hab, -⟩
-    iapply Hab
-    iframe Hn
-    ipureintro; exact hD
+    imod Hab $$ [Hn] with Hau
+    · iframe Hn; ipureintro; exact hD
+    imod Hclose
+    imodintro
+    iexact Hau
   · iintro %o Hβ
     cases o with
     | none =>
@@ -450,6 +458,7 @@ theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (b
       icases Hcl with ⟨Hab, -⟩
       imod Hab $$ [Hn] with -
       · iframe Hn; ipureintro; exact hD
+      imod Hclose
       imodintro; itrivial
     | some xsi =>
       obtain ⟨x, s, i⟩ := xsi
@@ -457,11 +466,12 @@ theorem open_au_create (N : Namespace) (lv : Nat) (path : GoString) (j : Ino) (b
       icases Hβ with ⟨Ho, Hm⟩
       imod open_alloc_init N lv path i ∅ hfs $$ Hrc Hm with ⟨%B, %c, %Hc, #Hci, #Hreg, Hfi, Hnames, Hst, Hrec⟩
       icases Hcl with ⟨-, Hco⟩
-      try isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hco
       subst hD
-      imod Hco $$ %(⟨mkGs B, N, B.lvl⟩ : BoltName) %(some (x, s, i)) %i [Ho Hrec] with HQ
+      imod Hco $$ %(((⟨mkGs B, N, B.lvl⟩ : BoltName), some (x, s, i), i) : BoltName × Option (Nat × Nat × Ino) × Ino)
+          [Ho Hrec] with HQ
       · iframe Ho Hrec
         ipureintro; exact ⟨rfl, rfl⟩
+      imod Hclose
       imodintro
       unfold openCreatedI
       iexists B, c
