@@ -446,8 +446,23 @@ theorem srvKVFacts_of_off (V : WEnv GF) (γr : ReadNames)
     (hs : kvSame γr.kv V.kv) (hlog : γr.kv.log0 = [[], []]) (hrb : receiptBound GF ≤ 2 ^ 62)
     (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs) (hC : V.W.crevOk = srvApi.crevOk γr) :
     srvKVInvs V.R.E γr ⊢ srvKVFacts V := by
-  rw [← srvKVCoreM_false]
-  exact srvKVFacts_intro V false γr hs hlog hrb hH hC
+  -- (no-mode N3 m5a) the merged KV invariants (`srvKVInvs`, the auth-on body) carry the core
+  iintro #Hon
+  iapply srvKVFacts_intro V false γr hs hlog hrb hH hC
+  iunfold srvKVInvs at Hon
+  icases Hon with ⟨#Hk, #Hc, #Hr, -, #Hs, %Hw, %HNx, -⟩
+  rw [srvKVCoreM_true]
+  isplitl []
+  · iexact Hk
+  isplitl []
+  · iexact Hc
+  isplitl []
+  · iexact Hr
+  isplitl []
+  · iexact Hs
+  isplitl []
+  · ipureintro; exact Hw.1
+  ipureintro; exact HNx
 
 /-- **A compaction permit of a member's watch facts is the cluster's** (strict M1, in place of
 `srvKVFacts_cperm`): none (`-1`) or `kvCmpPermit` of the cluster's KV names. -/

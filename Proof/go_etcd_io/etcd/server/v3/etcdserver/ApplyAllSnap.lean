@@ -555,7 +555,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           -- (auth-lease S3a §5) the window at the mode's table
           have HE'on : E'.authOn = true := by unfold apply.AEnv.authOn; rw [hM']; rfl
           ihave HRS : srvRestM E' γr A' $$ [HRS]
-          · rw [HE'on]; iexact HRS
+          · iexact HRS
           -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
           ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft A' (ciEff γ' st'.k)
             (by have hp0 : γr.raft.pre = [] := by rw [hraft]
@@ -588,7 +588,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
           simp only [hci']
           ihave HRS : srvRestM E' γr A' $$ [HRS]
-          · rw [← HE'on]; iexact HRS
+          · iexact HRS
           ihave HKV := HKVk $$ HKVc HAr
           iunfold apply.applyTok at HthT
           irename HthT => Hrdk
