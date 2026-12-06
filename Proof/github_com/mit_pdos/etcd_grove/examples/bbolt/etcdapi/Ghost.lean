@@ -505,11 +505,12 @@ def histFields (h : Loc) (γr : RoundNames) (c : Nat) (sl : GoSlice) : IProp GF 
     (∃ q : Qp, ghostVar γr.lend (1 : Qp).half (some (q, c, sl)) ∗ ghostVar γr.w q ()))
 
 /-- The round's open state: the other halves, the clock's current value `(ρ, c)`, every record's
-facts and `recTok`, the issued tokens (each recorded or parked). -/
+facts and `recTok`, the issued tokens (each recorded or parked); every call is before `never` (the
+time receipts' bound, kept from `history.add`). -/
 def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(∃ (c : Nat) (sl : GoSlice) (ops : List Operation) (abs : List Rec)
       (I : GMap Tok Unit) (U : GMap Tok Qp),
-    ⌜c < 2 ^ 63⌝ ∗ histFields h γr c sl ∗
+    ⌜c < 2 ^ 63⌝ ∗ ⌜∀ r ∈ abs, r.call < neverN⌝ ∗ histFields h γr c sl ∗
     sl ↦*□ ops ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ghostVar γr.abs (1 : Qp).half abs ∗
     ([∗list] o;r ∈ ops;abs, opRec ρ o r) ∗ ([∗list] r ∈ abs, recTok r.tok) ∗
     ghostMapAuth γr.iss 1 I ∗ ghostMapAuth γr.un 1 U ∗ ([∗map] _tok ↦ q ∈ U, ghostVar γr.w q ()) ∗
@@ -651,6 +652,53 @@ variable [eg : EtcdapiGS]
 
 /-! ### Laws: the lend of the history's fields -/
 
+/-- A reading of the clock is at most its current value. -/
+theorem clkLb_le_cur (E : CoPset) (hE : ↑clkN ⊆ E) (cur τ : Clk) :
+    £ 1 ∗ clkCtx (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half cur ∗ clkLb τ ⊢ |={E}=>
+      ghostVar eg.cur (1 : Qp).half cur ∗ ⌜clkLe τ cur⌝ := by
+  iintro ⟨Hlc, #Hclk, Hc', #Hlb⟩
+  unfold clkCtx
+  imod inv_acc (E := E) hE $$ Hclk with ⟨Hci, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hci with Hci
+  unfold clkInv clkLb
+  icases Hci with ⟨%L, %cur', Ha, Hc, %hL⟩
+  icases Hlb with ⟨%L0, Hlb, %hτ⟩
+  ihave %Hpre := mono_list_auth_lb_valid eg.clk 1 L L0 $$ Ha Hlb
+  ihave %Hcur := ghostVar_agree eg.cur cur' (1 : Qp).half cur (1 : Qp).half $$ Hc Hc'
+  subst Hcur
+  imod Hclose $$ [Ha Hc] with -
+  · inext
+    iexists L, cur'
+    iframe
+    ipureintro; exact hL
+  imodintro
+  iframe Hc'
+  ipureintro
+  rcases clk_le_last hL.1 hL.2 (Hpre.2.subset hτ) with h | h
+  · subst h; unfold clkLe; omega
+  · unfold clkLe; unfold clkLt at h; omega
+
+/-- A record's call is at most the clock's current value (a reading of the round, or `0`). -/
+theorem opRec_call_le (E : CoPset) (hE : ↑clkN ⊆ E) (ρ c : Nat) (o : Operation) (r : Rec) :
+    £ 1 ∗ clkCtx (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ opRec ρ o r ⊢ |={E}=>
+      ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ ⌜r.call ≤ c⌝ := by
+  iintro ⟨Hlc, #Hclk, Hc, #Hrec⟩
+  unfold opRec recOk
+  icases Hrec with ⟨-, -, (Hcall | %Hz), -, -⟩
+  · unfold tokCall
+    icases Hcall with ⟨-, #Hlb, -⟩
+    imod clkLb_le_cur E hE _ _ $$ [$Hlc $Hclk $Hc $Hlb] with ⟨Hc, %Hle⟩
+    imodintro
+    iframe Hc
+    ipureintro
+    unfold clkLe at Hle
+    simp only at Hle
+    omega
+  · imodintro
+    iframe Hc
+    ipureintro
+    omega
+
 /-- **The lend** (the lock's holder, with its share `q` of the round's permission and the lock's
 halves of the fields, borrows `histOpen`'s halves, parking `q/2`). -/
 theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr : RoundNames) (q : Qp)
@@ -666,7 +714,7 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q', Hl', Hw'⟩)
     · ihave ⟨%Heq, Hc⟩ := typedPointsto_half_combine (hClock h) (W64 c') (W64 c) 1 $$ [Hc' Hc]
@@ -687,6 +735,8 @@ theorem hist_lend (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
         iexists c', sl', ops, abs, I, U
         isplitr
         · ipureintro; exact hc'
+        isplitr
+        · ipureintro; exact hcb
         iframe Hrest
         iright
         iexists q.half
@@ -714,7 +764,7 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', Hf, Hsl, Hcur, Hrest⟩
+    icases Hi with ⟨%c', %sl', %ops, %abs, %I, %U, %hc', %hcb, Hf, Hsl, Hcur, Hrest⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q'', Hl', Hw'⟩)
     · ihave %Hag := ghostVar_agree γr.lend _ _ _ _ $$ Hl Hl'
@@ -737,6 +787,8 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
         iexists c + 1, _, ops, abs, I, U
         isplitr
         · ipureintro; exact hc
+        isplitr
+        · ipureintro; exact hcb
         iframe
         ileft
         iframe
@@ -752,21 +804,22 @@ theorem hist_return_now (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' : Qp) (c :
 `ops ++ [o]`): the record `r` of `o` appended to the abstract records, its `recTok` kept, its token's
 parked fraction `q''` back (out of the unrecorded map: recorded now). -/
 theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) (c : Nat)
-    (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec) :
-    £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
+    (sl0 sl : GoSlice) (ops : List Operation) (abs : List Rec) (o : Operation) (r : Rec)
+    (hc : c + 1 < 2 ^ 63) :
+    £ 1 ∗ £ 1 ∗ inv histN (histInv (GF := GF) ρ h γr) ∗ clkCtx ∗ roundIs ρ γr ∗ ghostVar γr.w q () ∗
       ghostVar γr.lend (1 : Qp).half (some (q', c, sl0)) ∗
       hClock h ↦ (W64 (c : Int)) ∗ hOps h ↦ sl ∗ sl0 ↦*□ ops ∗ sl ↦*□ (ops ++ [o]) ∗
       ghostVar γr.abs (1 : Qp).half abs ∗ opRec ρ o r ∗ recTok r.tok ∗ tokUnrec ρ r.tok q'' ⊢ |={⊤}=>
     ghostVar γr.w (q + q' + q'') () ∗ ghostVar γr.lend (1 : Qp).half (none : Option (Qp × Nat × GoSlice)) ∗
       hClock h ↦{DFrac.own (1 : Qp).half} (W64 (c : Int)) ∗
       hOps h ↦{DFrac.own (1 : Qp).half} sl ∗ ghostVar γr.abs (1 : Qp).half (abs ++ [r]) := by
-  iintro ⟨Hlc1, #Hinv, #Hround, Hw, Hl, Hc, Ho, #Hsl0, #Hsl, Habs, #Hrec, Htok, Hun⟩
+  iintro ⟨Hlc1, Hlc2, #Hinv, #Hclk, #Hround, Hw, Hl, Hc, Ho, #Hsl0, #Hsl, Habs, #Hrec, Htok, Hun⟩
   iinv Hinv with Hi Hclose
   imod lc_fupd_elim_later $$ Hlc1 Hi with Hi
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU⟩
     unfold histFields
     icases Hf with (⟨Hc', Ho', Hl'⟩ | ⟨%q3, Hl', Hw'⟩)
@@ -778,6 +831,7 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
       subst Hops
       ihave %Habs := ghostVar_agree γr.abs _ _ _ _ $$ Habs Habs'
       subst Habs
+      imod opRec_call_le (⊤ \ ↑histN) clkN_sub ρ c o r $$ [$Hlc2 $Hclk $Hcur $Hrec] with ⟨Hcur, %Hcle⟩
       unfold tokUnrec
       icases Hun with ⟨%γr', #Hround', Hun⟩
       unfold roundIs
@@ -796,6 +850,13 @@ theorem hist_return_add (ρ : Nat) (h : Loc) (γr : RoundNames) (q q' q'' : Qp) 
         iexists c, sl, ops ++ [o], abs ++ [r], I, U.delete r.tok
         isplitr
         · ipureintro; exact hc'
+        isplitr
+        · ipureintro
+          intro r' hr'
+          rw [List.mem_append, List.mem_singleton] at hr'
+          rcases hr' with hr' | hr'
+          · exact hcb r' hr'
+          · subst hr'; unfold neverN; omega
         isplitl [Hl' Hc2 Ho2]
         · ileft; iframe
         isplitr
@@ -848,7 +909,7 @@ theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
   unfold histInv
   icases Hi with (Hi | Hcl)
   · unfold histOpen
-    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
+    icases Hi with ⟨%c', %sl', %ops', %abs', %I, %U, %hc', %hcb, Hf, #Hsl', Hcur, Habs', Hrecs, Htoks,
       HI, HU, HUw, %HIU⟩
     imod mono_list_own_alloc (GF := GF) [τ] with ⟨%γc, -, #Hc⟩
     imod token_alloc (GF := GF) with ⟨%γlr, Hlr⟩
@@ -869,6 +930,8 @@ theorem tok_issue (E : CoPset) (hE : ↑histN ⊆ E) (ρ : Nat) (h : Loc) (γr :
         U.insert ⟨γc, γlr, γlc, γa, γh⟩ q.half
       isplitr
       · ipureintro; exact hc'
+      isplitr
+      · ipureintro; exact hcb
       iframe Hf Hcur Habs' Hrecs Htoks HI HU
       isplitr
       · iexact Hsl'
