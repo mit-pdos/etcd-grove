@@ -487,7 +487,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
             lease.srvInv on srv E m ∗
             leaseTTLRowR srv γ.vs ∗
             srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-            □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+            □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
             srvStop.keep srv cfg E γrn γk) }} := by
   haveI := Hp.1
   intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γl γa R HρRaft Hrule Hscum Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcon Hcmp0 HNx0
@@ -2178,7 +2178,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     -- (E3n) and so does the rest resource, at the same rest value
     iapply roLends_authBeOn
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
-  ihave #HBF : iprop(□ (⌜on = true⌝ → srvAuthStoreOn s RD)) $$ []
+  ihave #HBF : iprop(□ (⌜on = true⌝ → srvAuthStoreOn s M RD)) $$ []
   · iintro !> %hon
     icases HM with %HM
     ihave ⟨⟨%c, #Hc⟩, #Hau⟩ := Hbc $$ %(by rw [HM.1]; exact hon)

@@ -2250,7 +2250,7 @@ theorem NewServer.wp_proofRG
     -- (E3n) and so does the rest resource, at the same rest value
     iapply roLends_authBeOn
   -- (authkv's Main) with auth on, the store's cost field; (C1's A4) and its `Authenticate` side
-  ihave #HBF : iprop(□ (⌜false = true⌝ → srvAuthStoreOn s RD)) $$ []
+  ihave #HBF : iprop(□ (⌜false = true⌝ → srvAuthStoreOn s M RD)) $$ []
   · iintro !> %hon
     icases HM with %HM
     ihave ⟨⟨%c, #Hc⟩, #Hau⟩ := Hbc $$ %(by rw [HM.1]; exact hon)

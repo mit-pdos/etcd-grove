@@ -397,6 +397,35 @@ Ledger entries first (drafted, `notes/specs-only/ledger.md`, "pending coordinato
 VM build, gates → the fresh non-author `axiom` review (scope: 7444878029 and §2 above). Estimate: two days, (a7) and the
 helper lemma the uncertain part. `etcdSvcRest` then holds only `LeaseTimeToLive` (#81's (b) with the keys).
 
+## 5. What changed from §0 during the edit (2026-12-06)
+
+- **(a1) as drafted.** `notEnabled` and its laws `notEnabled_nil`, `notEnabled_of_verdict` and `notEnabled_of_authErr`
+  are in `auth/Reads.lean`. `authErrOf_apart` moved there from `etcdserver/AuthWhy.lean`, with the same name and
+  statement, now at any `hlc`. That move is what lets the auth package's proofs tell `ErrAuthFailed` and
+  `ErrNoPasswordUser` from `ErrAuthNotEnabled`.
+- **A consequence of (a1)/(a2): `authnStoreOk` takes the mode.** This is the server's view of the store's
+  `CheckPassword` (`AuthnStore.lean`).
+  - `authnStoreOk M st RD`'s `CheckPassword` post gains `auth.passwordChecked M name rev err ∗ auth.notEnabled M err`.
+    Until then it had only `RD ∗ applyErrIs err`, so (a2) could not see (a1).
+  - `srvAuthStoreOn s M RD` gets the same mode. Every user passes `E.authMode E.RD`, including NewServer's specs and
+    the dist and etcdstart modules.
+  - It is a vocabulary change and a stronger post of a proved spec (`authnStoreOk_of_authInv`). No axiom states either
+    predicate.
+- **(a4) is blocked on (iii).** In the store's `Authenticate`, the token provider's error branch runs with auth enabled
+  (`IsAuthEnabled` answered `true`). The contract `tokenProviderOkA` allows `assign` to return any `AuthErr`,
+  `ErrAuthNotEnabled` included. So no form of (a4) is provable there until (iii) narrows the contract. §3's claim that
+  "the other errors (… the token provider's) are distinct variables" was wrong under the contract as it is.
+- **(a4)'s form.** §3's `histLast` form needs the flag tied to `hs` (`IsAuthEnabled.specL`, with `flagAt` and
+  `latestTie`), which `wp_core` does not have: the flag is in its generic frame `F`. The plain `auth.notEnabled M err` is
+  what (a5)'s approved text needs under (P), and it follows from the `IsAuthEnabled` read the proof already makes.
+  Proposed: (a4) is `∗ auth.notEnabled M err` in `authenticated`'s error arm.
+- **(a6) is blocked on (i).** On `lean`, `MarshalIRR`'s error post is only `applyErrIs err`, so nothing excludes the
+  marshal's error being `ErrAuthNotEnabled`'s value. The kvscw lead's `proto.marshalErrIs` excludes it: a pointer to a
+  type other than `errors.errorString`, so never an `errors.New` variable's value. The error is reachable: `Authenticate`
+  with an invalid-UTF-8 name fails the marshal. So (a6), and with it (a2)'s error arm, waits for kvscw on `lean`, as
+  (S1) does.
+- **(a5) and (a2)** wait for (a4) and (a6).
+
 ## 6. (A): the description `authNotEnabledDesc` only for `ErrAuthNotEnabled` — callee-spec drafts (pending coordinator-E)
 
 coordinator-E chose (A) (#84 7448009070). (a1), (a2) and (a4)-(a6) go as in §0. `authWrapOut` must relate the gRPC

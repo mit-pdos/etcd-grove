@@ -100,7 +100,7 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
         □ (|==> idCred ρ.ids 1) ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
-        authnStoreOk (GoInterface.ok ast) E.RD ⊢
+        authnStoreOk E.authMode (GoInterface.ok ast) E.RD ⊢
       grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"Authenticate")
         (authnSlot s E γr) (GrpcSpec.md (etcdAuthenticateSpec γa)) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #Hrdv, #HNR, #Hast, #Hauthn⟩
@@ -309,7 +309,7 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         v3rpc.authServerIs pa s ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ∗
-        authnStoreOk (GoInterface.ok ast) E.RD ∗
+        authnStoreOk E.authMode (GoInterface.ok ast) E.RD ∗
         srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
         srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
         srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗

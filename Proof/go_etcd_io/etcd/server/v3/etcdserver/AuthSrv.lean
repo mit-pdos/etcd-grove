@@ -196,7 +196,7 @@ def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         -- side (`authnStoreOk`, of its invariant: `authnStoreOk_of_authInv`)
         □ (⌜M.isOn = true⌝ →
           (∃ c : w64, structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"bcryptCost" stl ↦□ c) ∗
-          authnStoreOk st RD) }})
+          authnStoreOk M st RD) }})
 
 /-- **`NewTokenProvider` at the server, with auth on or off** (see the file header): with auth on
 (`on = true`) its options `"simple"`, its TTL positive and the index waiter `iw` returning, once the
@@ -265,18 +265,18 @@ instance srvBcryptField_persistent (s : Loc) : Persistent (srvBcryptField (GF :=
 cost field, and the store's `Authenticate` side at the server's reader resource `RD`
 (`authnStoreOk`: `CheckPassword`, `GenTokenPrefix`, `Revision`, what `EtcdServer.Authenticate`
 calls). `NewServer.specM true`'s. -/
-def srvAuthStoreOn (s : Loc) (RD : IProp GF) : IProp GF :=
+def srvAuthStoreOn (s : Loc) (M : auth.AuthMode) (RD : IProp GF) : IProp GF :=
   iprop(∃ (stl : Loc) (c : w64),
     structFieldRef go_etcd_io.etcd.server.v3.etcdserver.EtcdServer go!"authStore" s ↦□ auth.authIface stl ∗
     structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"bcryptCost" stl ↦□ c ∗
-    authnStoreOk (auth.authIface stl) RD)
+    authnStoreOk M (auth.authIface stl) RD)
 
-instance srvAuthStoreOn_persistent (s : Loc) (RD : IProp GF) :
-    Persistent (srvAuthStoreOn (GF := GF) s RD) := by
+instance srvAuthStoreOn_persistent (s : Loc) (M : auth.AuthMode) (RD : IProp GF) :
+    Persistent (srvAuthStoreOn (GF := GF) s M RD) := by
   unfold srvAuthStoreOn; infer_instance
 
-theorem srvBcryptField_of_authStoreOn (s : Loc) (RD : IProp GF) :
-    srvAuthStoreOn (GF := GF) s RD ⊢ srvBcryptField s := by
+theorem srvBcryptField_of_authStoreOn (s : Loc) (M : auth.AuthMode) (RD : IProp GF) :
+    srvAuthStoreOn (GF := GF) s M RD ⊢ srvBcryptField s := by
   iintro H
   iunfold srvAuthStoreOn at H
   icases H with ⟨%stl, %c, #Hf, #Hc, -⟩

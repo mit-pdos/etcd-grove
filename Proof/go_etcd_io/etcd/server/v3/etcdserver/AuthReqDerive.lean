@@ -379,7 +379,7 @@ theorem authnStoreOk_of_authInv
     (hRev : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (st : Loc) (R : IProp GF) (M : auth.AuthMode) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
-      authnStoreOk (auth.authIface st) (auth.authRd st R M) := by
+      authnStoreOk M (auth.authIface st) (auth.authRd st R M) := by
   iintro ⟨#Hpkg, #Hinv⟩
   iunfold authnStoreOk
   iexists (interface.mk (go.GoType.PointerType auth.authStore.ty) #st)
@@ -391,14 +391,28 @@ theorem authnStoreOk_of_authInv
     icases Hrd with ⟨Hen, Hca, Hbe, HR⟩
     iapply (hCP st R M name pw) $$ [Hen Hbe HR]
     · iframe; iframe #
-    iintro !> %rev %err ⟨Hen, Hbe, HR, Hck⟩
+    iintro !> %rev %err ⟨Hen, Hbe, HR, Hck, #HnE⟩
     iapply HΦ
     isplitl [Hen Hca Hbe HR]
     · iunfold auth.authRd; iframe
+    iframe HnE
     iunfold auth.passwordChecked at Hck
-    icases Hck with (⟨-, %e, #He⟩ | ⟨%He, -⟩)
-    · iapply EtcdGrove.apply.authErrOf_applyErrIs e err $$ [$Hpkg $He]
-    · subst He; iapply applyErrIs_nil
+    icases Hck with (⟨%Hne, %e, #He⟩ | ⟨%He, Hrest⟩)
+    · isplitl []
+      · iapply EtcdGrove.apply.authErrOf_applyErrIs e err $$ [$Hpkg $He]
+      · iunfold auth.passwordChecked
+        ileft
+        isplitr
+        · ipureintro; exact Hne
+        · iexists e; iexact He
+    · subst He
+      isplitl []
+      · iapply applyErrIs_nil
+      · iunfold auth.passwordChecked
+        iright
+        isplitr
+        · ipureintro; rfl
+        · iexact Hrest
   isplitr
   · iintro !> %Φ !> - HΦ
     iapply (hGT st R M) $$ []

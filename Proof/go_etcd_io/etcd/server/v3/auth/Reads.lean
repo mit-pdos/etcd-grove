@@ -96,8 +96,88 @@ instance roleNameAt_persistent (r : Loc) (n : GoString) :
     Persistent (roleNameAt (GF := GF) r n) := by
   unfold roleNameAt; infer_instance
 
+/-- **What an `ErrAuthNotEnabled` error says** (#84 part 2, (P), coordinator-E #84 7447546812): if
+`err` is `ErrAuthNotEnabled`, auth was off at some recorded state of the mode `M`
+(`enabledVerdict M false`); a fact about `err` only, so an answer that carries it makes no claim when
+`err` is another error. -/
+def notEnabled (M : AuthMode) (err : GoInterface) : IProp GF :=
+  iprop(□ (authErrOf .authNotEnabled err -∗ enabledVerdict M false))
+
+instance notEnabled_persistent (M : AuthMode) (err : GoInterface) :
+    Persistent (notEnabled (GF := GF) M err) := by
+  unfold notEnabled; infer_instance
+
+/-- No error is not `ErrAuthNotEnabled`. -/
+theorem notEnabled_nil (M : AuthMode) : ⊢ notEnabled (GF := GF) M GoInterface.nil := by
+  unfold notEnabled authErrOf
+  iintro !> ⟨%ei, -, %H⟩
+  cases H
+
+/-- Auth off is what `ErrAuthNotEnabled` says. -/
+theorem notEnabled_of_verdict (M : AuthMode) (err : GoInterface) :
+    enabledVerdict (GF := GF) M false ⊢ notEnabled M err := by
+  unfold notEnabled
+  iintro #Hv !> -
+  iexact Hv
+
 end defs
 
 end auth
+
+open Iris Iris.BI Iris.ProofMode
+section apart
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- **Two auth error variables of different messages are different errors** (the variables'
+message cells, the auth package's facts: `errVarCells authErrMsgs`). (Moved down from
+`etcdserver/AuthWhy.lean` for `notEnabled`'s proofs in the auth package, 2026-12-06; the statement
+unchanged.) -/
+theorem authErrOf_apart (e e' : auth.AuthErr) (m m' : GoString)
+    (he : (e.var, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (he' : (e'.var, m') ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) (hm : m ≠ m')
+    (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf e err -∗ auth.authErrOf e' err -∗ False := by
+  iintro #Hpkg #H1 #H2
+  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
+  ihave #Hc1 := EtcdGrove.errVarCells_mem he $$ HVC
+  ihave #Hc2 := EtcdGrove.errVarCells_mem he' $$ HVC
+  ihave #Hap := EtcdGrove.errVarApart_of e.var e'.var m m' hm $$ Hc1 Hc2
+  iunfold EtcdGrove.errVarApart at Hap
+  icases Hap with ⟨%e1, %e2, #Hg1, #Hg2, %Hne⟩
+  iunfold auth.authErrOf at H1
+  icases H1 with ⟨%ei, #Hei, %Hei'⟩
+  iunfold auth.authErrOf at H2
+  icases H2 with ⟨%ej, #Hej, %Hej'⟩
+  icombine Hg1 Hei gives %Heq1
+  icombine Hg2 Hej gives %Heq2
+  subst Hei'
+  injection Hej' with Hij
+  injection Heq1 with Heq1
+  injection Heq2 with Heq2
+  ipureintro
+  exact Hne (by rw [Heq1, Heq2, Hij])
+
+/-- **An auth error of another message says nothing about auth being off**: it is not
+`ErrAuthNotEnabled` (`authErrOf_apart`), so `notEnabled` holds of it in every mode. -/
+theorem auth.notEnabled_of_authErr (M : auth.AuthMode) (e : auth.AuthErr) (m : GoString)
+    (he : (e.var, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
+    (hm : m ≠ go!"auth: authentication is not enabled") (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf e err -∗ auth.notEnabled M err := by
+  iintro #Hpkg #He
+  unfold auth.notEnabled
+  iintro !> #Hne
+  iexfalso
+  iapply (authErrOf_apart e .authNotEnabled m go!"auth: authentication is not enabled" he
+    (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) hm err) $$ Hpkg He Hne
+
+end apart
+
 end EtcdGrove
 end Perennial

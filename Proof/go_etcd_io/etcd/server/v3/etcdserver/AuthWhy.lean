@@ -453,36 +453,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **Two auth error variables of different messages are different errors** (the variables'
-message cells, the auth package's facts: `errVarCells authErrMsgs`). -/
-theorem authErrOf_apart (e e' : auth.AuthErr) (m m' : GoString)
-    (he : (e.var, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
-    (he' : (e'.var, m') ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) (hm : m ≠ m')
-    (err : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      auth.authErrOf e err -∗ auth.authErrOf e' err -∗ False := by
-  iintro #Hpkg #H1 #H2
-  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
-  ihave #Hc1 := EtcdGrove.errVarCells_mem he $$ HVC
-  ihave #Hc2 := EtcdGrove.errVarCells_mem he' $$ HVC
-  ihave #Hap := EtcdGrove.errVarApart_of e.var e'.var m m' hm $$ Hc1 Hc2
-  iunfold EtcdGrove.errVarApart at Hap
-  icases Hap with ⟨%e1, %e2, #Hg1, #Hg2, %Hne⟩
-  iunfold auth.authErrOf at H1
-  icases H1 with ⟨%ei, #Hei, %Hei'⟩
-  iunfold auth.authErrOf at H2
-  icases H2 with ⟨%ej, #Hej, %Hej'⟩
-  icombine Hg1 Hei gives %Heq1
-  icombine Hg2 Hej gives %Heq2
-  subst Hei'
-  injection Hej' with Hij
-  injection Heq1 with Heq1
-  injection Heq2 with Heq2
-  ipureintro
-  exact Hne (by rw [Heq1, Heq2, Hij])
-
 /-- An auth error variable's error is an `*errorString` whose cell holds one of the package's
 messages. -/
 theorem authErrVarIs_cell (err : GoInterface) (hne : err ≠ GoInterface.nil) :

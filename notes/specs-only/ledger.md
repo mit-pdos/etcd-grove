@@ -19180,3 +19180,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence:** `simple_token.go:215-226` (no such error); `store.go:339,367` (its only sources).
 - **Change:** `∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err` (notes/p2-authn.md §6 (iii)).
 - **Decision:** pending coordinator-E.
+
+## 2026-12-06 — (a1)/(a2) consequence: `authnStoreOk` and `srvAuthStoreOn` take the store's mode (#84 part 2)
+
+- **Spec:** `etcdserver/AuthnStore.lean`'s `authnStoreOk M st RD` and `etcdserver/AuthSrv.lean`'s `srvAuthStoreOn s M RD`.
+  These are the vocabulary of `Spec/…/etcdserver/EtcdServer__Authenticate.lean`, `NewServer*.lean` and the dist
+  `NewServerDist*.lean`, where every use is `E.authMode E.RD`.
+- **Defect:** the server's view of the store's `CheckPassword` kept only `RD ∗ applyErrIs err`, so (a1)'s
+  `passwordChecked`/`notEnabled` could not reach (a2).
+- **Change:** `CheckPassword`'s post in `authnStoreOk` gains `∗ auth.passwordChecked M name rev err ∗ auth.notEnabled M err`.
+  It is proved (`authnStoreOk_of_authInv`, from (a1)), and no axiom states either predicate.
+- **Decision:** follows (a1)/(a2) (approved, #84 7447546812). Applied 2026-12-06 and reported to the coordinator for
+  coordinator-E's confirmation.
