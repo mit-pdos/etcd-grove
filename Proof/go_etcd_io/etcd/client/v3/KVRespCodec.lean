@@ -35,9 +35,6 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ### `PutResponse` (its header and its `PrevKv`) -/
 
-/-- **A `*pb.PutResponse`'s model, read off its content**: its header and its previous key-value. -/
-def putRespToM (c : PutRespC) : PutRespM := ⟨optHdrM c.header, c.prevKv.map kvOfC⟩
-
 /-- **The encodings of a `*pb.PutResponse` holding `m`** (heap-free). -/
 def putRespRepEnc : PutRespM → List w8 → Prop :=
   wireEncRel putRespToM (fun c => putRespUfValid c ∧ c.header.isSome = true) putRespEnc
@@ -187,9 +184,6 @@ end defs
 
 /-! ### `DeleteRangeResponse` (its header, `Deleted` and `PrevKvs`) -/
 
-/-- **A `*pb.DeleteRangeResponse`'s model, read off its content.** -/
-def delRespToM (c : DelRangeRespC) : DelRespM := ⟨optHdrM c.header, c.deleted, c.prevKvs.map kvOfC⟩
-
 /-- **The encodings of a `*pb.DeleteRangeResponse` holding `m`** (heap-free). -/
 def delRespRepEnc : DelRespM → List w8 → Prop :=
   wireEncRel delRespToM (fun c => delRangeRespUfValid c ∧ c.header.isSome = true) delRangeRespEnc
@@ -328,9 +322,6 @@ theorem pbDeleteRangeResponseU_codecAt (hfz : delRangeRespFreezeLaw (GF := GF)) 
 end defs
 
 /-! ### `CompactionResponse` (its header only) -/
-
-/-- **A `*pb.CompactionResponse`'s model, read off its content**: its header. -/
-def compactRespToM (c : CompactRespC) : CompactRespM := ⟨optHdrM c.header⟩
 
 /-- **The encodings of a `*pb.CompactionResponse` holding `m`** (heap-free): `compactRespEnc` of a content whose model is
 `m`, with valid unknown fields and a header. -/

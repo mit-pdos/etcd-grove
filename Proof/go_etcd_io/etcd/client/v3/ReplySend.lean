@@ -140,8 +140,8 @@ theorem txn.kvsIs_agree : ∀ (ps : List Loc) (a b : List EtcdKv),
 
 /-- **Frozen `KeyValue`s and a read-only view of the same cells**: the frozen contents' models are the view's. -/
 theorem kvsRoC_kvsIs_agree (ps : List Loc) (cs : List KvC) (kvs : List EtcdKv) :
-    ([∗list] p;k ∈ ps;cs, kvRoC (GF := GF) p k) ∗ txn.kvsIs ps kvs ⊢ ⌜cs.map kvOfC = kvs⌝ := by
-  iintro ⟨#Hc, #Hk⟩
+    ([∗list] p;k ∈ ps;cs, kvRoC (GF := GF) p k) ⊢ txn.kvsIs ps kvs -∗ ⌜cs.map kvOfC = kvs⌝ := by
+  iintro #Hc #Hk
   ihave #Hc' := kvsRoC_kvsIs ps cs $$ Hc
   iapply (txn.kvsIs_agree ps (cs.map kvOfC) kvs) $$ Hc' Hk
 
@@ -444,6 +444,175 @@ theorem respOpsRoC_tie : ∀ (ps : List Loc) (cs : List RespOpC) (ms : List OpRe
     ipureintro
     exact ⟨by rw [a1.1, a2.1], a1.2, a2.2⟩
 end
+
+/-! ## The handlers' routes to the registered frozen sends (#81 S6R) -/
+
+/-- A key-value's model of its frozen content is itself. -/
+theorem kvOfC_kvCOf (kv : EtcdKv) : kvOfC (mvcc.kvCOf kv) = kv := rfl
+
+theorem map_kvOfC_kvCOf (l : List EtcdKv) : (l.map mvcc.kvCOf).map kvOfC = l := by
+  simp [List.map_map, Function.comp_def, kvOfC_kvCOf]
+
+theorem optMap_kvOfC_kvCOf (o : Option EtcdKv) : (o.map mvcc.kvCOf).map kvOfC = o := by
+  cases o <;> rfl
+
+/-- **A header's five fields read-only, its hidden cells in protobuf's invariant with no unknown fields**: the
+header frozen. -/
+theorem hdrRoC_of_ro (h : Loc) (hn : h ≠ null) (cid mid rv t ld : w64) :
+    structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ cid ⊢
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ mid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rv -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ ld -∗
+      pbMsg (GF := GF) etcdserverpb.ResponseHeader h [] -∗ hdrRoC h ⟨cid, mid, rv, t, ld, []⟩ := by
+  iintro #H1 #H2 #H3 #H4 #H5 #Hp
+  unfold hdrRoC hdrCells hdrFields
+  isplitr
+  · ipureintro; exact hn
+  iframe H1 H2 H3 H4 H5 Hp
+  ipureintro; exact ufWire_nil _
+
+/-- **The Put handler's route to the registered `send`**: the server's reply (the shared view `txn.putResponseIs`,
+its runtime cells `txn.putRespRt`, D12kv) with the header's four ids read-only (the handler's filled header). -/
+theorem putRespSend_of_server (resp h : Loc) (rev : w64) (prev : Option EtcdKv) (cid mid t ld : w64) :
+    txn.putResponseIs (GF := GF) resp rev prev ⊢ txn.putRespRt resp prev -∗
+      structFieldRef etcdserverpb.PutResponse go!"Header" resp ↦□ h -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ cid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ mid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ ld -∗
+      putRespSend resp ⟨⟨cid, mid, rev, t, ld⟩, prev⟩ := by
+  iintro #Hv #Hrt #HH #H1 #H2 #H4 #H5
+  iunfold txn.putResponseIs at Hv
+  icases Hv with ⟨%Hn, %h2, %pk2, #HH2, %Hhn, #HR, -⟩
+  iunfold txn.putRespRt at Hrt
+  icases Hrt with ⟨#Hpb, %h3, %pk, #HH3, #Hpbh, #HP, #Hok⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
+  subst h2
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3
+  subst h3
+  ihave #Hhr := hdrRoC_of_ro h Hhn cid mid rev t ld $$ H1 H2 HR H4 H5 Hpbh
+  unfold putRespSend
+  iexists (⟨some ⟨cid, mid, rev, t, ld, []⟩, prev.map mvcc.kvCOf, []⟩ : PutRespC)
+  isplitl
+  · unfold putRespRoC putRespSubs
+    isplitr
+    · ipureintro; exact Hn
+    isplitl
+    · iexists h, pk
+      iframe HH HP Hok
+      simp only [optHdr]
+      iexact Hhr
+    iframe Hpb
+    ipureintro; exact ufWire_nil _
+  · ipureintro
+    exact ⟨by simp only [putRespToM, optMap_kvOfC_kvCOf]; rfl, rfl⟩
+
+/-- **The DeleteRange handler's route to the registered `send`** (as `putRespSend_of_server`). -/
+theorem delRespSend_of_server (resp h : Loc) (rev : w64) (n : Nat) (prevs : List EtcdKv) (cid mid t ld : w64) :
+    txn.deleteRangeResponseIs (GF := GF) resp rev n prevs ⊢ txn.delRangeRespRt resp prevs -∗
+      structFieldRef etcdserverpb.DeleteRangeResponse go!"Header" resp ↦□ h -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ cid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ mid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ ld -∗
+      delRespSend resp ⟨⟨cid, mid, rev, t, ld⟩, W64 (n : Int), prevs⟩ := by
+  iintro #Hv #Hrt #HH #H1 #H2 #H4 #H5
+  iunfold txn.deleteRangeResponseIs at Hv
+  icases Hv with ⟨%Hn, %h2, %sl2, %ps2, #HH2, %Hhn, #HR, #HD, -⟩
+  iunfold txn.delRangeRespRt at Hrt
+  icases Hrt with ⟨#Hpb, %h3, %sl, %ps, #HH3, #Hpbh, #HS, #HL, #Hok⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
+  subst h2
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3
+  subst h3
+  ihave #Hhr := hdrRoC_of_ro h Hhn cid mid rev t ld $$ H1 H2 HR H4 H5 Hpbh
+  unfold delRespSend
+  iexists (⟨some ⟨cid, mid, rev, t, ld, []⟩, W64 (n : Int), prevs.map mvcc.kvCOf, []⟩ : DelRangeRespC)
+  isplitl
+  · unfold delRangeRespRoC delRangeRespSubs
+    isplitr
+    · ipureintro; exact Hn
+    isplitl
+    · iexists h, sl, ps
+      iframe HH HD HS HL Hok
+      simp only [optHdr]
+      iexact Hhr
+    iframe Hpb
+    ipureintro; exact ufWire_nil _
+  · ipureintro
+    exact ⟨by simp only [delRespToM, map_kvOfC_kvCOf]; rfl, rfl⟩
+
+/-- **The Range handler's route to the registered `send`**: the server's reply (the shared view
+`txn.rangeResponseIs`, its runtime cells `txn.rangeRespRt`, D12kv: the frozen key-values hold the view's, by
+`kvsRoC_kvsIs_agree`) with the header's four ids read-only. -/
+theorem rangeRespSend_of_server (resp h : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64)
+    (cid mid t ld : w64) :
+    txn.rangeResponseIs (GF := GF) resp rev kvs more count ⊢ txn.rangeRespRt resp -∗
+      structFieldRef etcdserverpb.RangeResponse go!"Header" resp ↦□ h -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ cid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ mid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ ld -∗
+      rangeRespSend resp ⟨⟨cid, mid, rev, t, ld⟩, kvs, more, count⟩ := by
+  iintro #Hv #Hrt #HH #H1 #H2 #H4 #H5
+  iunfold txn.rangeResponseIs at Hv
+  icases Hv with ⟨%Hn, %h2, %sl2, %ps2, #HH2, %Hhn, #HR, #HS2, #HL2, #HK, #HM, #HC⟩
+  iunfold txn.rangeRespRt at Hrt
+  icases Hrt with ⟨#Hpb, %h3, %sl, %ps, %cs, #HH3, #Hpbh, #HS, #HL, #Hok⟩
+  ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
+  subst h2
+  ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3
+  subst h3
+  ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS2
+  subst sl2
+  ihave %e4 := ownSlice_agree _ _ _ _ _ $$ HL HL2
+  subst ps2
+  ihave %Hcs := kvsRoC_kvsIs_agree ps cs kvs $$ Hok HK
+  ihave #Hhr := hdrRoC_of_ro h Hhn cid mid rev t ld $$ H1 H2 HR H4 H5 Hpbh
+  unfold rangeRespSend
+  iexists (⟨some ⟨cid, mid, rev, t, ld, []⟩, cs, more, count, []⟩ : RangeRespC)
+  isplitl
+  · unfold rangeRespRoC rangeRespSubs
+    isplitr
+    · ipureintro; exact Hn
+    isplitl
+    · iexists h, sl, ps
+      iframe HH HS HL HM HC Hok
+      simp only [optHdr]
+      iexact Hhr
+    iframe Hpb
+    ipureintro; exact ufWire_nil _
+  · ipureintro
+    exact ⟨by simp only [rangeRespToM, Hcs]; rfl, rfl⟩
+
+/-- **The Compact handler's route to the registered `send`**: the reply's header field read-only, the header's
+five fields read-only, both levels' hidden cells in protobuf's invariant with no unknown fields (`compactOutIs`'s). -/
+theorem compactRespSend_of_cells (resp h : Loc) (cid mid rv t ld : w64) (hn : resp ≠ null) (hh : h ≠ null) :
+    structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h ⊢
+      structFieldRef etcdserverpb.ResponseHeader go!"ClusterId" h ↦□ cid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"MemberId" h ↦□ mid -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"Revision" h ↦□ rv -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"RaftTerm" h ↦□ t -∗
+      structFieldRef etcdserverpb.ResponseHeader go!"LeaderId" h ↦□ ld -∗
+      pbMsg (GF := GF) etcdserverpb.ResponseHeader h [] -∗ pbMsg etcdserverpb.CompactionResponse resp [] -∗
+      compactRespSend resp ⟨⟨cid, mid, rv, t, ld⟩⟩ := by
+  iintro #HH #H1 #H2 #H3 #H4 #H5 #Hpbh #Hpb
+  ihave #Hhr := hdrRoC_of_ro h hh cid mid rv t ld $$ H1 H2 H3 H4 H5 Hpbh
+  unfold compactRespSend
+  iexists (⟨some ⟨cid, mid, rv, t, ld, []⟩, []⟩ : CompactRespC)
+  isplitl
+  · unfold compactRespRoC compactRespSubs
+    isplitr
+    · ipureintro; exact hn
+    isplitl
+    · iexists h
+      iframe HH
+      simp only [optHdr]
+      iexact Hhr
+    iframe Hpb
+    ipureintro; exact ufWire_nil _
+  · ipureintro; exact ⟨rfl, rfl⟩
 
 end lemmas
 

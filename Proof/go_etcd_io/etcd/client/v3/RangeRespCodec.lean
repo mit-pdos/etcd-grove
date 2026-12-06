@@ -35,9 +35,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
-/-- **A `*pb.RangeResponse`'s model, read off its content.** -/
-def rangeRespToM (c : RangeRespC) : RangeRespM := ⟨optHdrM c.header, c.kvs.map kvOfC, c.more, c.count⟩
-
 /-- **The encodings of a `*pb.RangeResponse` holding `m`** (heap-free): `rangeRespEnc` of a content whose model
 is `m`, with valid unknown fields at every level and a header. -/
 def rangeRespRepEnc : RangeRespM → List w8 → Prop :=

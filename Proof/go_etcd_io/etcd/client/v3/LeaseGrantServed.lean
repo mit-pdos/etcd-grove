@@ -301,7 +301,7 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · icases Hg with (%Hne | ⟨Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -316,12 +316,13 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
       iexists (LeaseRevokeRespM.mk (HdrM.mk cid mid rv t ld))
       isplitl []
       · simp only [pbLeaseRevokeResponse]
-        unfold leaseRevokeRespMsg hdrFull
-        isplitl []
-        · ipureintro; exact Hok.2
-        iexists h
-        iframe #
-        ipureintro; exact Hhn
+        iapply (leaseRevokeRespSend_of_cells resp h cid mid rv t ld Hok.2)
+        iframe Hhf Hrpb
+        unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+        isplitr
+        · ipureintro; exact Hhn
+        iframe Hcid Hmid Hrev Ht Hl Hhpb
+        ipureintro; exact ufWire_nil _
       · ihave #Hre := v3rpc.etcdReached_of_srvRevLb E ρ.rd E.authOn rv hNx $$ Hreach
         iapply Hk $$ [] [Hres] []
         · iexact Hre
