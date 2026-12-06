@@ -1577,13 +1577,8 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   subst Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
-  obtain ⟨Hr1, Hph, Hkc⟩ := Hpre
-  simp only at Hr1 Hph Hkc
-  -- the server's mode: compaction (the readers' view's tie)
-  ihave #Hkvi := srvKVInvs_of_read s E γr $$ Hsrd
-  iunfold srvKVInvs at Hkvi
-  icases Hkvi with ⟨-, -, -, -, %Htie, -⟩
-  have hEc : E.cmp = true := by rw [← Htie.1, ← hρ]; exact Hkc
+  obtain ⟨Hr1, Hph⟩ := Hpre
+  simp only at Hr1 Hph
   -- the guard's facts: the admin guard `aa` and the server's auth fields
   ihave #Hau := srvAuthAt_of_views s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
@@ -1632,8 +1627,6 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
       [Hlt Hlg Hrd Hsr Hid Hreq]
     · iframe #
       iframe Hlt Hlg Hrd Hid
-      isplitr
-      · ipureintro; exact hEc
       isplitl [Hsr]
       · iExactEq Hsr; rfl
       iapply compactReqIs_of r req (sint.Z req.Revision') ⟨rfl, Hph⟩

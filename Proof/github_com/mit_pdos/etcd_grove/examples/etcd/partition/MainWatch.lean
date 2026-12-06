@@ -105,6 +105,17 @@ theorem checkOkK_of (γ : client.KMNames) (trs : List wkv) (upTo : w64) (evs : L
 
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 8192 in
+/-- **A watchkv log writes each key once per revision** (the watch condition's plan, `cluster3.memberOnce_of_plan`;
+`etcd_watch.WkLog.noDup`'s, for partition's copy of `WkLog`). -/
+theorem WkLog.keysNodup {P : List (GoString × GoString)} {L : mvcc.Log} (h : WkLog P L) :
+    ∀ cs ∈ L, (cs.map mvcc.Change.key).Nodup := by
+  intro cs hcs
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem hcs
+  rcases Nat.lt_or_ge j 2 with h2 | h2
+  · rw [h.1 j cs h2 hj]; simp
+  · obtain ⟨k, v, -, rfl⟩ := h.2 j cs h2 hj
+    simp
+
 theorem MainWatch.wp_proof [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -247,7 +258,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     iframe Hwl₁
     iapply (cluster3.memberOnce_of_plan R₁ s₁ E₁ ρ₁.rd HR₁.2 hlog₁ (by omega) γ.kv
       (by rw [hγk]) γ.W (fun ch hw cs hcs => by
-        rw [hγW] at hw; exact hw.1.noDup cs (List.mem_cons_of_mem _ hcs)))
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
     isplitl []
     · iexact Hrd₁
     iexact HWau
@@ -262,7 +273,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     iframe Hwl₂
     iapply (cluster3.memberOnce_of_plan R₂ s₂ E₂ ρ₂.rd HR₂.2 hlog₂ (by omega) γ.kv
       (by rw [hγk]; exact hst₂.1.symm) γ.W (fun ch hw cs hcs => by
-        rw [hγW] at hw; exact hw.1.noDup cs (List.mem_cons_of_mem _ hcs)))
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
     isplitl []
     · iexact Hrd₂
     iexact HWau
@@ -277,7 +288,7 @@ theorem MainWatch.wp_proof [HasExt reflectExt]
     iframe Hwl₃
     iapply (cluster3.memberOnce_of_plan R₃ s₃ E₃ ρ₃.rd HR₃.2 hlog₃ (by omega) γ.kv
       (by rw [hγk]; exact hst₃.1.symm) γ.W (fun ch hw cs hcs => by
-        rw [hγW] at hw; exact hw.1.noDup cs (List.mem_cons_of_mem _ hcs)))
+        rw [hγW] at hw; exact WkLog.keysNodup hw.1 cs (List.mem_cons_of_mem _ hcs)))
     isplitl []
     · iexact Hrd₃
     iexact HWau
