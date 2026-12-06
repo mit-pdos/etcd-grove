@@ -129,7 +129,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [cache: the cache never becomes ready again after a compaction cancels its upstream watch](cache-ready-after-retry.md) | no | etcd-io/etcd#22614 issue open; etcd-io/etcd#22618 pr open; etcd-io/etcd#22408 pr open; etcd-io/etcd#21536 issue closed; etcd-io/etcd#20691 pr merged |
 | [Go: `x.(T)` and `==` fail on an interface value read through a `*I1` to `*I2` conversion](go-itab-reinterpret-assert.md) | no | golang/go#82470 issue open; golang/go#18595 issue closed; golang/go#26094 issue closed |
 
-## Reported by others (34)
+## Reported by others (35)
 
 | Issue | Blocks proof | Upstream links |
 |---|---|---|
@@ -142,6 +142,7 @@ The bugs with a valid failing Go test (format: [README.md](README.md)); the find
 | [etcdserver: a txn may put a key in one nested txn and delete it in a later sibling, though it may not modify a key twice](etcd-txn-check-intervals-sibling.md) | yes | etcd-io/etcd#16380 issue closed; etcd-io/etcd#16395 pr closed; etcd-io/etcd#22395 pr open |
 | [etcdserver: a txn that deletes from a key on and then puts it with IgnoreValue panics every member, permanently](etcd-txn-delete-then-ignore-put.md) | yes | etcd-io/etcd#22395 pr open; etcd-io/etcd#22445 issue closed; etcd-io/etcd#22446 pr closed |
 | [server: a request arriving as the member's own removal is applied can crash the member](etcd-unary-interceptor-learner-removed.md) | yes | etcd-io/etcd#21966 issue open; etcd-io/etcd#22188 pr open; etcd-io/etcd#22205 pr open; etcd-io/etcd#21967 pr closed; etcd-io/etcd#18606 pr merged |
+| [wal: a member restarted after its own snapshot can vote out a committed write](etcd-wal-own-snapshot-resurrects-truncated-tail.md) | yes | etcd-io/etcd#22442 issue open; etcd-io/etcd#22443 pr open |
 | [clientv3: a progress notification right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-progress-closed-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open; etcd-io/etcd#21981 pr closed |
 | [clientv3: a reconnect right after a watch is canceled can crash the client with "send on closed channel"](etcd-watch-resume-closing-substream.md) | yes | etcd-io/etcd#21969 issue closed; etcd-io/etcd#22191 pr open |
 | [raft: a crash inside `InstallSnapshot` keeps the log the install was to discard, and a restarted leader replicates conflicting entries](hraft-installsnapshot-crash-keeps-log.md) | yes | hashicorp/raft#721 issue open; hashicorp/raft#735 pr open |
