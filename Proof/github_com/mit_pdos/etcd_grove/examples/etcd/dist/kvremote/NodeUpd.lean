@@ -13,20 +13,23 @@ that update is turned into the atomic update the call of that kind hands etcd's 
   a write's commit steps by a law (`T σ ∗ ⌜kvRoom σ⌝ ==∗ T (srvStep x σ)`): the cache workload's change
   list (B1, kvscw lead, 2026-12-06); `kvSys γk` is `kvSysT` with none. **The mask** `kvEop`: the server's invariants
   the call's update may have open (`(⊤ \ srvRaftN) \ kvN`, `kvEop_mask`).
-- **A put or a delete** (`lin_writeAu`, `lin_putAu`, `lin_delAu`): `lin` is opened at the state
-  `gstOf σ` and committed at the server's step, then answered (`ansFor`) with the model's output
-  there (the answer is determined: `outEqualL` accepts it against itself, `kvAns_plain`): the step is the model's
-  (`mrunL_putIn`, `mrunL_delIn`), `kvGood` is kept (`mrunL_kvGood`). The result `nodeQ x Φ σ` holds
-  `Φ` of that output; with the reply's `outOwn` it gives remote's answer (`nodeQ_out`).
-- **A range** (kind 0, `lin_readAu`): `lin` is opened and committed at `gstOf σ`, unchanged (a read),
-  and its answer is chosen after the commit (remote's `ansFor`, lintest's (A)): the result
-  `nodeRQ γk x Φ σ` holds `ansFor` at `gstOf σ` (persistent, as `callRange`'s `□ Q σ`), which the reply,
-  related to `σ` only in `callRange`'s post (`outOkAt`, relational), then answers.
-- **A transaction** (kind 3) is not here (`callTxn`'s `txnUpd` arms, and the keep-lease puts: P5).
+- **A write** (a put, a delete, a writing transaction `txnPlain` admits; `lin_writeAu`, `lin_opAu`): `lin`
+  is opened at the state `gstOf σ` and committed at the server's step of `opOfM x` (the model's,
+  `opOfM_state`; the extension stepped by its law), `kvGood` kept (`mrunL_kvGood`); its answers are chosen
+  after the commit (`nodeRQ`: `ansFor` at `gstOf σ`, persistent).
+- **A read** (a range, a read-only transaction; `lin_readAu`): `lin` is opened and committed at `gstOf σ`,
+  unchanged, its answers chosen after the commit (`nodeRQ`, as `callRange`'s `□ Q σ`).
+- **A transaction the handler's check refuses** (`lin_stay`): no client update fires; the node fires `lin`
+  itself, at some good state (the model leaves every state).
+- **The answer** (`node_answer`): a reply the model allows at the update's state (`outOkAt`), of `call`'s
+  shape (`outShape`), is a store output (it fits a slice, `outBytes_lt`) that `ansFor` answers.
+- **A writing transaction with a keep-lease put** is not here (P5: `NodeKeep.lean`).
+(Rewritten 2026-12-06, kvscw-tw22: until then a write's commit took the model's output as its answer, `nodeQ`.)
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.Store
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote.ReplyBound
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.TxnWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.ApplySteps
@@ -62,52 +65,6 @@ theorem kvEop_mask : (⊤ \ kvEop : CoPset) = (⊤ \ ↑srvRaftN) \ ↑kvN := by
 
 section pure
 variable [GooseExts]
-
-/-- **A plain output**: not a failed call's, with no results and no key-values (a put's, a
-delete's), and no operations to compare results by. -/
-def PlainOut (x : InM) (st : GSt) : Prop :=
-  (mrunL x st).2.1.err = false ∧ (mrunL x st).2.1.res = [] ∧ (mrunL x st).2.1.kvs = [] ∧
-    (mrunL x st).2.2 = []
-
-theorem outputBytes_plain (o : OutM) (h1 : o.res = []) (h2 : o.kvs = []) :
-    (outputBytes o).length < 2 ^ 63 := by
-  simp [outputBytes, kvsBytes, encU64_length, encBool, h1, h2]
-
-/-- A plain output as a `VOut`. -/
-def plainV (x : InM) (st : GSt) (h : PlainOut x st) : VOut :=
-  ⟨(mrunL x st).2.1, h.1, outputBytes_plain _ h.2.1 h.2.2.1⟩
-
-/-- **A put's or a delete's output is its own answer** (`outEqualL` accepts it against itself). -/
-theorem kvAns_plain (x : InM) (st : GSt) (h : PlainOut x st)
-    (hk : x.kind = W64 1 ∨ x.kind = W64 2) : kvAns x st (plainV x st h) := by
-  unfold kvAns plainV outEqualL
-  have he := h.1
-  rcases hk with hk | hk
-  · simp [he, hk]
-  · simp [he, hk]
-
-/-- A put's step, at `gstOf σ`. -/
-theorem putIn_step (x : InM) (hk : x.kind = W64 1) (hx : GenIn x) (σ : KVState) :
-    (mrunL x (gstOf σ)).1 =
-        gstOf (kvOpStep (.put (putWireOf (opPutModel x.key x.val (putOptsM x.ign)))) σ) ∧
-      PlainOut x (gstOf σ) := by
-  obtain ⟨⟨-, -, -, hp, -⟩, -⟩ := hx
-  obtain ⟨-, h0, h4, -⟩ := hp hk
-  rw [PlainOut, mrunL_putIn_kind _ _ hk, mrunL_putIn σ _ _ _ ⟨h0, h4⟩]
-  refine ⟨rfl, ?_⟩
-  split
-  · exact ⟨rfl, rfl, rfl, rfl⟩
-  · exact ⟨rfl, rfl, rfl, rfl⟩
-
-/-- A delete's step, at `gstOf σ` (a good store). -/
-theorem delIn_step (x : InM) (hk : x.kind = W64 2) (hx : GenIn x) (σ : KVState)
-    (hg : GoodSt (gstOf σ)) :
-    (mrunL x (gstOf σ)).1 = gstOf (kvOpStep (.deleteRange (delW x.key x.end_)) σ) ∧
-      PlainOut x (gstOf σ) := by
-  obtain ⟨⟨-, -, -, -, hd, -⟩, -⟩ := hx
-  obtain ⟨hkey, -⟩ := hd hk
-  rw [PlainOut, mrunL_delIn_kind _ _ hk, mrunL_delIn σ _ _ (wks_ne _ hkey) (goodSt_len σ hg)]
-  exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 /-- **The server's step for the input `x`** (the state a call of `x` leaves when its update fires and
 writes): `call`'s operation `opOfM x` (a put's, a delete's, a transaction's); a read leaves the state.
@@ -162,22 +119,27 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 variable [π : NetProtoGS] [ρ : RemoteGS]
 variable {G : InM → Prop}
 
-/-- **A write's result** (see the file header): `Φ` of the model's output at `gstOf σ`, which is
-good. -/
-def nodeQ (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) : IProp GF :=
-  iprop(∃ o : VOut, ⌜o.1 = (mrunL x.1 (gstOf σ)).2.1 ∧ kvGood (gstOf σ)⌝ ∗ Φ o)
+/-- **A call's result** (see the file header): the answers `lin` allows at `gstOf σ` (`ansFor`, chosen
+after the commit), which is good (persistent). -/
+def nodeRQ (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) :
+    IProp GF :=
+  iprop(ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x (gstOf σ) Φ ∗
+    ⌜kvGood (gstOf σ)⌝)
 
-/-- **A put's or a delete's update** (see the file header), at the server's step `step`, which is the
-model's (`hstep`) with a plain output. -/
+instance nodeRQ_persistent (γk : KVNames) (T : KVState → IProp GF) (x : VIn G)
+    (Φ : VOut → IProp GF) (σ : KVState) : Persistent (nodeRQ γk T x Φ σ) := by
+  unfold nodeRQ; infer_instance
+
+/-- **A write's update** (see the file header): `lin` is opened at `gstOf σ` and committed at the server's
+step `step σ`, which is the model's (`hstep`) and which the extension follows (`hT`); its answers are
+chosen after the commit (`nodeRQ`). -/
 theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
     (step : KVState → KVState)
-    (hk : x.1.kind = W64 1 ∨ x.1.kind = W64 2)
-    (hstep : ∀ σ, kvGood (gstOf σ) →
-      (mrunL x.1 (gstOf σ)).1 = gstOf (step σ) ∧ PlainOut x.1 (gstOf σ))
+    (hstep : ∀ σ, kvGood (gstOf σ) → (mrunL x.1 (gstOf σ)).1 = gstOf (step σ))
     (hT : ∀ σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (step σ)) :
     lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
       AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γk (step σ) ∗ ⌜kvRoom σ⌝, COMM nodeQ x Φ σ }> := by
+        <{ etcdKV γk (step σ) ∗ ⌜kvRoom σ⌝, COMM nodeRQ γk T x Φ σ }> := by
   unfold lin
   simp only [kvR]
   rw [kvEop_mask]
@@ -206,10 +168,10 @@ theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ :
       iframe Hσ HT
       ipureintro; rfl
     · ipureintro; exact hg
-  · -- commit: `lin` commits at the server's step, then answers the model's output
+  · -- commit: `lin` commits at the server's step; its answers are chosen later
     iintro ⟨Hσ, %hroom⟩
     icases HL with ⟨-, HL⟩
-    obtain ⟨hs, hp⟩ := hstep σ hg
+    have hs := hstep σ hg
     have hg' : kvGood (mrunL x.1 (gstOf σ)).1 := mrunL_kvGood x.1 x.2.1 _ hg
     imod (hT σ) $$ [HT] with HT
     · iframe HT; ipureintro; exact hroom
@@ -220,62 +182,40 @@ theorem lin_writeAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ :
         iframe Hσ HT
         ipureintro; exact hs.symm
       · ipureintro; exact hg'
-    iunfold ansFor at HA
-    icases HA with #HA
-    dsimp only
-    rw [kvEop_mask]
-    imod HA $$ %(plainV x.1 (gstOf σ) hp) %(kvAns_plain x.1 _ hp hk) with HΦ
     imodintro
-    iunfold nodeQ
-    iexists (plainV x.1 (gstOf σ) hp)
-    iframe HΦ
-    ipureintro; exact ⟨rfl, hg⟩
+    iunfold nodeRQ
+    simp only [kvR]
+    iframe HA
+    ipureintro; exact hg
 
-/-- **A put's update**: `callPut`'s, at the put `x` describes. -/
-theorem lin_putAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
-    (hk : x.1.kind = W64 1) (hT : ∀ σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) :
+/-- **A write's update, by its operation** (a put, a delete, a transaction the handler's check does not
+refuse): `call`'s `kvOpAu1` of `opOfM`, the server's step `srvStep` (which the extension follows). -/
+theorem lin_opAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
+    (hk0 : x.1.kind ≠ W64 0) (hr : x.1.kind = W64 3 → client.txnRefusal (txW x.1) = none)
+    (hT : ∀ σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) :
     lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
-      AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γk (kvOpStep (.put (putWireOf (opPutModel x.1.key x.1.val (putOptsM x.1.ign)))) σ) ∗
-          ⌜kvRoom σ⌝, COMM nodeQ x Φ σ }> :=
-  lin_writeAu γk T x Φ _ (Or.inl hk) (fun σ _ => putIn_step x.1 hk x.2.1 σ)
-    (fun σ => by have h := hT σ; rw [srvStep_put x.1 hk] at h; exact h)
-
-/-- **A delete's update**: `callDel`'s, at the delete `x` describes. -/
-theorem lin_delAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
-    (hk : x.1.kind = W64 2) (hT : ∀ σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) :
-    lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
-      AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-        <{ etcdKV γk (kvOpStep (.deleteRange (delW x.1.key x.1.end_)) σ) ∗ ⌜kvRoom σ⌝,
-          COMM nodeQ x Φ σ }> :=
-  lin_writeAu γk T x Φ _ (Or.inr hk) (fun σ hg => delIn_step x.1 hk x.2.1 σ hg.1)
-    (fun σ => by have h := hT σ; rw [srvStep_del x.1 hk] at h; exact h)
-
-/-- **A range's result** (see the file header): the answers `lin` allows at `gstOf σ` (`ansFor`, chosen
-after the commit), which is good (persistent). -/
-def nodeRQ (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF) (σ : KVState) :
-    IProp GF :=
-  iprop(ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x (gstOf σ) Φ ∗
-    ⌜kvGood (gstOf σ)⌝)
-
-instance nodeRQ_persistent (γk : KVNames) (T : KVState → IProp GF) (x : VIn G)
-    (Φ : VOut → IProp GF) (σ : KVState) : Persistent (nodeRQ γk T x Φ σ) := by
-  unfold nodeRQ; infer_instance
+      kvOpAu1 γk (opOfM x.1) (nodeRQ γk T x Φ) := by
+  unfold kvOpAu1 kvAu1
+  refine lin_writeAu γk T x Φ (kvOpStep (opOfM x.1))
+    (fun σ hg => (opOfM_state x.1 x.2.1 hk0 hr σ hg.1).symm) (fun σ => ?_)
+  have h := hT σ
+  unfold srvStep at h
+  rw [if_neg hk0] at h
+  exact h
 
 /-- A range `Gen` returns is a read of the store. -/
 theorem isWriteK_range (x : VIn G) (hk : x.1.kind = W64 0) : isWriteK x.1 = false := by
   have hw : WorkIn x.1 := x.2.1.1.2.2.2.2.2.1
   simp [isWriteK, hk, hw]
 
-/-- **A range's update** (see the file header): `lin` is opened at `gstOf σ` and committed there (a read
+/-- **A read's update** (see the file header): `lin` is opened at `gstOf σ` and committed there (a read
 does not step the store: `mrunL_read`), its answers chosen after the commit (`nodeRQ`): `callRange`'s
-update, at the range `x` describes. -/
+update and a read-only transaction's, at the read `x` describes. -/
 theorem lin_readAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
-    (hk : x.1.kind = W64 0) :
+    (hrd : isWriteK x.1 = false) :
     lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
       AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ nodeRQ γk T x Φ σ }> := by
-  have hrd := isWriteK_range x hk
   unfold lin
   simp only [kvR]
   rw [kvEop_mask]
@@ -323,17 +263,50 @@ theorem lin_readAu (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : 
     iframe HA
     ipureintro; exact hg
 
-/-- **A write's result, with the reply, is remote's answer**: `Φ` of a store output that the reply's
-value describes, when the reply is the model's output at a good `gstOf σ` (`callPut`, `callDel`). -/
-theorem nodeQ_out (Sys : GSt → IProp GF) (Eop : CoPset) (x : VIn G) (Φ : VOut → IProp GF)
-    (σ : KVState) (y : Output) (ym : OutM) (hy : GoodSt (gstOf σ) → ym = (mrunL x.1 (gstOf σ)).2.1) :
-    nodeQ x Φ σ -∗ outOwn y ym -∗
-      ∃ o, (kvR (GF := GF) G Sys Eop).ovAt (boxOut y) o ∗ Φ o := by
-  unfold nodeQ
-  iintro ⟨%o, %ho, HΦ⟩ Hy
-  obtain ⟨ho, hg⟩ := ho
-  have hym : ym = o.1 := by rw [hy hg.1, ho]
-  subst hym
+/-- **An input that leaves every store** (a transaction the handler's check refuses): `lin` fired by the
+node itself, at some good state `st` (no client update fires for it). -/
+theorem lin_stay (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
+    (hst : ∀ st, (mrunL x.1 st).1 = st) :
+    lin (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ ⊢
+      |={⊤ \ (kvR (GF := GF) G (kvSysT γk T) kvEop).Eop}=> ∃ st,
+        ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x st Φ ∗ ⌜kvGood st⌝ := by
+  iintro HL
+  ihave HL := lin_acc (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x Φ $$ HL
+  imod HL with ⟨%st, Hs, HL⟩
+  icases HL with ⟨-, HL⟩
+  have hs : ((kvR (GF := GF) G (kvSysT γk T) kvEop).B.step
+      ((kvR (GF := GF) G (kvSysT γk T) kvEop).mi x) st).1 = st := hst st
+  isimp only [kvR] at Hs
+  icases Hs with ⟨Hs, %hg⟩
+  imod HL $$ [Hs] with #HA
+  · rw [hs]
+    simp only [kvR]
+    iframe Hs
+    ipureintro; exact hg
+  imodintro
+  iexists st
+  iframe HA
+  ipureintro; exact hg
+
+/-- **A call's answer**: `ansFor` at a good `st`, and a reply `ym` the model allows there with `call`'s
+shape, give `Φ` of a store output (`ym` fits a slice: `outBytes_lt`) that the reply's value describes. -/
+theorem node_answer (γk : KVNames) (T : KVState → IProp GF) (x : VIn G) (Φ : VOut → IProp GF)
+    (st : GSt) (y : Output) (ym : OutM) (hg : kvGood st) (ho : outOkAt x.1 st ym)
+    (hs : outShape x.1 ym) :
+    ansFor (Gg := hG.goose_globalGS) (kvR (GF := GF) G (kvSysT γk T) kvEop) x st Φ -∗ outOwn y ym -∗
+      |={⊤}=> ∃ o, (kvR (GF := GF) G (kvSysT γk T) kvEop).ovAt (boxOut y) o ∗ Φ o := by
+  have herr : ym.err = false := by
+    unfold outOkAt outEqualL at ho
+    by_cases h : ym.err = true
+    · rw [if_pos (Or.inl h)] at ho; cases ho
+    · simpa using h
+  let o : VOut := ⟨ym, herr, outBytes_lt x.1 x.2.1 st hg ym ho hs⟩
+  iintro #HA #Hy
+  iapply fupd_mask_mono (E1 := ⊤ \ (kvR (GF := GF) G (kvSysT γk T) kvEop).Eop) CoPset.subseteq_top
+  iunfold ansFor at HA
+  icases HA with #HA
+  imod HA $$ %o %ho with HΦ
+  imodintro
   iexists o
   iframe HΦ
   simp only [kvR]

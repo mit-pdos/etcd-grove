@@ -108,25 +108,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
-/-- **The unknown output** (`Output{Err: true}`). -/
-def errOut : Output := { (zero_val Output) with Err' := true }
+/-- **The unknown output** (`Output{Err: true}`: txnwork's `errOutput`, what `Call` returns on an unknown
+outcome). -/
+abbrev errOut : Output := errOutput
 
 /-- The unknown output holds `errM`. -/
-theorem outOwn_errOut : ⊢ outOwn (GF := GF) errOut errM := by
-  have h1 : errOut.Res' = slice.nil := rfl
-  have h2 : errOut.KVs' = slice.nil := rfl
-  have h3 : errM.kvs = [] := rfl
-  have h4 : errM.res = [] := rfl
-  unfold outOwn
-  rw [h1, h2, h3, h4]
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  isplitr
-  · iexists []
-    isplitr
-    · iapply (ownSlice_nil (V := TRes) DFrac.discard)
-    · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
-  · iapply (ownSlice_nil (V := KV) DFrac.discard)
+theorem outOwn_errOut : ⊢ outOwn (GF := GF) errOut errM := outOwn_errOutput
 
 /-- **The cluster's KV as `remote`'s store** (see the file header). -/
 def kvR (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF GSt InM (VIn G) VOut where
@@ -242,6 +229,10 @@ def kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF G
   encUnk_len _ := errM_len
   reads_stay := kvB_reads_stay
   ansOk := kvAns
+
+instance kvRG_timeless (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset)
+    [h : ∀ st, Timeless (sys st)] (st : GSt) : Timeless ((kvRG G sys Eop).sysState st) := by
+  simp only [kvRG]; infer_instance
 
 /-- `txnFam`'s model at the global ghost state (no values: `txnModelG`'s `rep` is `False`). -/
 def txnModelG : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet GSt InM) where

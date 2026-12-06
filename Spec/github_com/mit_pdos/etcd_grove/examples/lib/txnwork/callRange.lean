@@ -45,10 +45,10 @@ abbrev callRange.spec : Prop :=
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>)) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.callRange))
       (Val #cl)) (Val #key)) (Val #e)) (Val #o))
-  {{ (y : Output), RET #y; levelTok 0 ∗ (outOwn y errOutM ∨
+  {{ (y : Output), RET #y; levelTok 0 ∗ (⌜y = errOutput⌝ ∨
       ∃ (σ : KVState) (ym : OutM), □ Q σ ∗ outOwn y ym ∗
-        ⌜GoodSt (gstOf σ) → outEqualL (rangeInM key e o) [] ym
-          (mrunL (rangeInM key e o) (gstOf σ)).2.1 = true⌝) }}
+        ⌜ym.res = [] ∧ (GoodSt (gstOf σ) → outEqualL (rangeInM key e o) [] ym
+          (mrunL (rangeInM key e o) (gstOf σ)).2.1 = true)⌝) }}
 
 end spec
 
