@@ -51,8 +51,8 @@ abbrev NewServer.specOne : Prop :=
      "#Hsrl" ∷ srvRaftLogInv ρ.rd.raft ∗
      "Hids" ∷ MemberDir.reqIds ρ E₀ id ∗
      "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
-     "Hlease" ∷ MemberDir.lessorFresh γl ∗
-     "Hauth" ∷ MemberDir.authNamesFresh on γa ∗
+     "Hlease" ∷ lease.lessorFresh γl ∗
+     "Hauth" ∷ auth.namesFresh on γa ∗
      "Hnet" ∷ MemberDir.memberNet γn γ id dir ∗ "HR" ∷ R }}
     (App (Val (@! NewServer)) (Val #cfg))
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (

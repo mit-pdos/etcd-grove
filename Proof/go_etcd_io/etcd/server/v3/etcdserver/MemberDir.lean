@@ -14,7 +14,8 @@
   `NewServer.crashAware_dist.law`), and the keep rows after the call (`srvDirRun`, `srvDirErr`);
 - the §2/§3 bundles over today's pieces, in namespace `MemberDir` (decision 5: `srvEnvOk`/`srvCfgOk` are other
   definitions already): `envOk`, `cfgOk` (with `ρ`; the `bootGo` ties stay in `bootContract` until M2), `bootContract`
-  (today's bootstrap contracts by the state), `reqIds`, `kvMember`, `lessorFresh`, `authNamesFresh`, `memberNet`, and
+  (today's bootstrap contracts by the state), `reqIds`, `kvMember`, `memberNet` (the lessor's and auth names: their
+  owners' sealed `lease.lessorFresh`, `auth.namesFresh`, M1), and
   the post's `srvBuiltS`, `srvServed`, `memberNetUp`, `srvLeaseRun`.
 
 Definitions only, not sealed yet (M1 seals them in their owners' modules, with their laws); nothing uses them but the
@@ -43,6 +44,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVStoreApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuiltRestart
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorFresh
+public import Proof.go_etcd_io.etcd.server.v3.auth.NamesFresh
 
 @[expose] public section
 
@@ -270,13 +273,15 @@ def kvMember (on : Bool) (ρ : ReqNames) (E₀ : apply.AEnv GF) : IProp GF :=
       E₀.cmp = ρ.rd.kv.cmp ∧ E₀.Nx = srvApi.kvNx ρ.rd on⌝ ∗
     kvInvM on ρ.rd.raft ρ.rd.kv ∗ kvFresh ρ.rd E₀)
 
-/-- **The lessor's name** (§2.5): `Hlslot`. -/
-def lessorFresh (γl : GName) : IProp GF :=
-  iprop(ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl)
+/-! The lessor's name (§2.5) and the auth names (§2.6) are their owners' sealed `lease.lessorFresh` and
+`auth.namesFresh` (M1, `LessorFresh.lean`, `NamesFresh.lean`). -/
 
-/-- **The auth names** (§2.6): `Hγa`. -/
-def authNamesFresh (on : Bool) (γa : auth.AuthNames) : IProp GF :=
-  if on then srvAuthNamesFresh γa else iprop(True)
+/-- `auth.namesFresh` with auth on is `srvAuthNamesFresh` (what today's `NewServer` arms take), until M5 deletes the
+latter. -/
+theorem namesFresh_true_iff_srv (γa : auth.AuthNames) :
+    auth.namesFresh (GF := GF) true γa ⊣⊢ srvAuthNamesFresh γa := by
+  unfold srvAuthNamesFresh authNamesFreshTP
+  exact auth.namesFresh_on_iff γa
 
 /-- **The network** (§2.7; the frame `R` stays explicit, §1.5.2). -/
 def memberNet (γn : NetNames GF) (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) : IProp GF :=
