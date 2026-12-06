@@ -23037,3 +23037,21 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Proposed change.** `osErrKnown` variants of both, proved in `OffLong.lean` from `os.File.Write`'s spec (no spec
   text changes; lemmas).
 - **Decision.** Proof-only, fine (coordinator-E, #88 7458132819).
+
+## 2026-12-06 — the W/B writer contract's error arm does not bound the count (#88 W3e; helper H42; pending, to coordinator-E)
+
+- **Spec.** `io.writerOkLe w L Wr B E` (`Proof/io/SectionReader.lean`) as OK'd on #88 7458132819, and through it
+  `io.CopyN.spec`/`Tx.WriteTo.spec`'s success posts.
+- **Defect.** The OK'd error arm leaves `B bs chunk` for any returned count. A `Write` may return `(len(chunk), err)`
+  (`io.Writer`'s contract only requires an error when `n < len(p)`); on the last chunk Go's `io.copyBuffer` then
+  stops with `written = n` and `io.CopyN` returns `(n, nil)` (`io.go`, `CopyN`: `if written == n { return n, nil }`),
+  so `Tx.WriteTo` returns `nil` (bbolt `tx.go`, `WriteTo`'s data copy) while the client holds only `B`: the success
+  posts (`Wr true (bs₀ ++ bs)`) are unprovable. Upstream behavior recorded in
+  `nonissues/go-io-copyn-success-after-full-write-error.md`.
+- **Evidence.** H42's log (`/shared/tmp/zeldovich-coordinator/issue88w/h42/LOG.md`); Go 1.27.3 `io/io.go` `CopyN`,
+  `copyBuffer`.
+- **Proposed change.** The error arm splits on the count: `err ≠ nil` with either `n < len(chunk)` and `B bs chunk`, or
+  `n = len(chunk)` and `Wr true (bs ++ chunk)`. `io.writerOk_le` stays provable (the old contract's `k = len` case is
+  the second disjunct); a `*os.File` writer meets both cases (a full count after an error is the file holding all of
+  `chunk`).
+- **Decision.** Pending (coordinator-E, #88).
