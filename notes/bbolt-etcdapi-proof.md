@@ -489,3 +489,35 @@ W2 needs nothing new from bbolt: the server's side of the protocol is stated in 
 - **`fileWriter`:** check that its `os` errors meet `Tx.WriteTo`'s `http.errStrOk`.
 - **No case is assumed away:** under `FsNoErr`, the workload handles every error arm `Begin`, `Commit` and `Open`
   have left.
+
+## W2, the checker's side, as built (2026-12-06, helper H6: definitions and spec texts, no proofs)
+
+Modules (defs tier, `Proof/.../examples/bbolt/etcdapi/`): `WireDefs` (pure encoders: `encU64` ... `encResult`,
+`encOps`, `Req`/`encReq`, `Ans`/`encAns`, `frame`/`frames` = `remote`'s), `Ghost` (§A), `Proto` (§D), `Witness` (§C).
+Spec texts: `Spec/.../etcdapi/{history__now,history__add,dial,roundTrip,oneShot,randomOneShot,session,defrag,client,audit,
+checkRound,Check}.lean`. What differs from the design above, and why:
+
+- **A commit event stores no state** (`Ev.commit tok t τ`): `stOf es k`/`stEnd es` are `runTxnA`'s fold over the
+  commits, so `LogWf` has no state clause, and indices are derived (`durPre` is the prefix before the `δ+1`-th commit).
+- **`askedCommit tok t` names the transaction** (the decision `tok.a` is a one-element list of `Option TxnA`,
+  `noCommit` is `none`). A pending transaction's commit can land in a later round's window; the witness must run the
+  recorded `t`, which nothing tied to the event's `t` before.
+- **The round's issued tokens** (`RoundNames.iss`, keys persistent; `tokCall` includes `issuedIn tok τ.1`) **and the
+  parked fractions** (`RoundNames.un`, `tokUnrec ρ tok q`): issuing a token parks a fraction `q` of the client's
+  permission in `histInv`; `history.add` gives it back. With the whole permission back, no token is issued and
+  unrecorded, so the closed round's issued set is its recorded set, which `roundInv` keeps for good
+  (`roundClosed`: each issued token settled). The note's `issuedLb S` had no such completeness argument. An earlier
+  round's pending transaction is issued again by the checker at the round's start, so every record spends a `tokUnrec`.
+- **No `chk ρ`**: `roundInv` holds the checker's exclusive parts (the rounds' names' authority, half of the clock);
+  `Check` starts from `chkStart`.
+- **`isHist` owns the receipt bound** (`receiptBound GF ≤ 2^63`, `notes/bounds-plan.md`): `history.now` takes no
+  premise; `checkRound` and `Check` take it.
+- **`Check`'s address**: `⌜addrOk d.Server' = false⌝ ∨ etcdapiAddr d.Server'` (a case split on the input), post
+  `⌜addrOk d.Server' = false⌝`.
+
+Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
+(`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
+(`tokUndecided ⊢ askedCommit`/`noCommit`, `askedCommit ∗ noCommit ⊢ False`, `askedCommit_agree`), the event appends
+(read LP, commit LP, raise, the writer's reset, truncation: §B), `durPre` monotone (`durPre (durPre evs j') δ = durPre
+evs δ` for `δ ≤ j'`), the round's close, the slot's registration (`dialed` with `tokFresh` to `convC c k [] []`), the
+conversation steps (`reqP`/`ansP` over `send`/`recv`), and `roundWitness.law`.
