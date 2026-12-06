@@ -57,8 +57,9 @@ outEqual: rangeMatch resEqual
 removeAt:
 addConfig: cmpConfig
 closure: addConfig mstep removeAt
+maxRev:
 step: isWrite mrun outEqual
-txnwork_Model: step addConfig closure configEqual
+txnwork_Model: step addConfig closure maxRev configEqual
 #
 # `Apply` and its callees (examples/lib/txnwork/txnwork.go: `call`, one function per kind, and the
 # client's builders; linkv-txn stage F); the clientv3 functions linked here as the leasing

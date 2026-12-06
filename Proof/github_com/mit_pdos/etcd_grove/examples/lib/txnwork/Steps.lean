@@ -19,8 +19,9 @@ that may still take effect (`pend`, a list of `Input`s). Here are the pure forms
 - `tpost`, `tSeq`: the model's state is the set of configurations the history may have reached;
   `tM dec`, the model on porcupine's operations through a decoder.
 
-A Go state represents a model state (`GOk gs S`): its configurations, closed under late effects,
-are `S`'s up to the order of the pending writes (`setOf`); `Bounded n g` is what a configuration of
+A Go state represents a model state (`GOk gs S`): `S` is what its configurations reach by late
+effects (`reachOf`; `Step` adds the ones it needs, `closure` up to the answer's revision);
+`Bounded n g` is what a configuration of
 a value made by `n` steps keeps (a store sorted by key, its revision and pending writes at most
 `n`, its pending writes of the workload's size).
 -/
@@ -157,21 +158,25 @@ def absCfg (g : GCfg) : MC := ⟨g.st, g.pend⟩
 /-- The same store, and the same pending inputs up to order. -/
 def CfgEquiv (a b : MC) : Prop := a.st = b.st ∧ a.pend.Perm b.pend
 
-/-- The set a Go state represents. -/
-def setOf (gs : List GCfg) : linkv.PSet GSt InM := fun c => ∃ g ∈ gs, CfgEquiv (absCfg g) c
+/-- The set a Go state represents: the configurations its own reach by late effects (pending
+writes taking effect, `PReach`; up to the order of the pending writes, a `PReach` step too). -/
+def reachOf (gs : List GCfg) : linkv.PSet GSt InM := fun c => ∃ g ∈ gs, linkv.PReach TS (absCfg g) c
 
-/-- A Go state is closed under pending writes taking effect. -/
-def GClosed (gs : List GCfg) : Prop :=
-  ∀ g ∈ gs, ∀ c, linkv.PReach TS (absCfg g) c → ∃ g' ∈ gs, CfgEquiv (absCfg g') c
+/-- The Go state `gs` represents `S`. -/
+def GOk (gs : List GCfg) (S : linkv.PSet GSt InM) : Prop := S = reachOf gs
 
-/-- The Go state `gs` represents `S`, and is closed. -/
-def GOk (gs : List GCfg) (S : linkv.PSet GSt InM) : Prop := GClosed gs ∧ S = setOf gs
+/-- `maxRev(out)`: the highest revision a configuration may be at to answer an output with `Fail`
+`fail` and `Rev` `rev`: `rev` unless a refusal (any: the largest `int64`). -/
+def maxRevL (fail rev : w64) : w64 := if fail ≠ W64 0 then W64 9223372036854775807 else rev
 
-/-- What `closure(s)` returns of the configurations `gs` of `s`: configurations reached from
-`gs`, and (up to equivalence) every configuration reached from `gs`. -/
-def ClosureOk (gs out : List GCfg) : Prop :=
+/-- A configuration's revision is at most `m` (signed, as `closure`'s `st.rev <= max`). -/
+def RevLe (m : w64) (c : MC) : Prop := sint.Z c.st.rev ≤ sint.Z m
+
+/-- What `closure(s, max)` returns of the configurations `gs` of `s`: configurations reached from
+`gs`, and (up to equivalence) every configuration reached from `gs` at a revision at most `m`. -/
+def ClosureOk (gs out : List GCfg) (m : w64) : Prop :=
   (∀ g' ∈ out, ∃ g ∈ gs, linkv.PReach TS (absCfg g) (absCfg g')) ∧
-  (∀ g ∈ gs, ∀ c, linkv.PReach TS (absCfg g) c → ∃ g' ∈ out, CfgEquiv (absCfg g') c)
+  (∀ g ∈ gs, ∀ c, linkv.PReach TS (absCfg g) c → RevLe m c → ∃ g' ∈ out, CfgEquiv (absCfg g') c)
 
 /-- A store sorted strictly by key (what `find`'s binary search needs), of workload keys. -/
 def GoodSt (st : GSt) : Prop := KeysSorted st.kvs ∧ ∀ e ∈ st.kvs, e.key' ∈ wksL

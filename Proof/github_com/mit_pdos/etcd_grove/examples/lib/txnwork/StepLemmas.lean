@@ -6,9 +6,11 @@ Lean-first (no Rocq counterpart).
 - `step` against the model's one operation (`stepL_sound`, `stepL_complete`: `stepL`'s three cases
   are `TStep.ok`/`errW`/`errR`, up to the order of the pending inputs), and the bound it keeps
   (`stepL_bounded`);
-- `Step`'s loops (`stepAllL`, `mem_stepAllL`, `sorted_foldl_stepOneL`, `stepAllL_bounded`), then
-  `closure`: the result represents `tpost` (`step_closure_ok`), empty only when `tpost` is
-  (`setOf_nonempty`), so `Step`'s verdict and next state are the model's (`step_result`);
+- `Step`'s loops (`stepAllL`, `mem_stepAllL`, `sorted_foldl_stepOneL`, `stepAllL_bounded`) on
+  the candidates (the state itself for an error, `err_complete`; `closure`'s up to the answer's
+  revision otherwise, `ok_complete`): the result represents `tpost` (`step_lazy_ok`), empty only
+  when `tpost` is (`reachOf_nonempty`), so `Step`'s verdict and next state are the model's
+  (`step_result`);
 - `Init`'s configuration (`bounded_gInit`, `gok_init`).
 -/
 module
@@ -154,36 +156,132 @@ theorem stepAllL_bounded (n : Nat) (hn : n < 2 ^ 63) (gs : List GCfg) (x : InM)
 
 /-! ## `Step` -/
 
-/-- **`Step`'s result**: the `closure` `out` of `stepAllL gs x y` represents
-`tpost S x (ansOf y)` and is closed. -/
-theorem step_closure_ok (gs out : List GCfg) (S : linkv.PSet GSt InM) (x : InM) (y : OutM)
-    (hS : GOk gs S) (hc : ClosureOk (stepAllL gs x y) out) (hcl : GClosed out) :
-    GOk out (tpost S x (ansOf y)) := by
-  refine ⟨hcl, ?_⟩
-  obtain ⟨hgs, rfl⟩ := hS
+/-- Late effects lift past a new pending write. -/
+theorem reach_cons (x : InM) {a b : MC} (h : linkv.PReach TS a b) :
+    linkv.PReach TS ⟨a.st, x :: a.pend⟩ ⟨b.st, x :: b.pend⟩ := by
+  induction h with
+  | refl => exact .refl _
+  | @step c₀ c₁ c₂ hs _ ih =>
+    refine linkv.PReach.trans ?_ ih
+    cases hs with
+    | apply i hm =>
+      have hm' : i ∈ x :: c₀.pend := List.mem_cons_of_mem x hm
+      refine .step (.apply _ i hm') (linkv.PReach.single (.perm _ _ ?_))
+      by_cases hx : x = i
+      · subst hx
+        rw [List.erase_cons_head]
+        exact (List.perm_cons_erase hm).symm
+      · rw [List.erase_cons_tail (by simpa using hx)]
+    | perm p hp => exact linkv.PReach.single (.perm _ _ (hp.cons x))
+
+/-- **`Step`'s result**: `stepAllL cands x y` represents `tpost S x (ansOf y)` when the
+candidates `cands` are reached from `S`'s configurations `gs`, and every configuration reached
+from `gs` that steps by `(x, ansOf y)` steps to one reached from `stepAllL cands x y`. -/
+theorem step_lazy_ok (gs cands : List GCfg) (S : linkv.PSet GSt InM) (x : InM) (y : OutM)
+    (hS : GOk gs S)
+    (hsound : ∀ g' ∈ cands, ∃ g ∈ gs, linkv.PReach TS (absCfg g) (absCfg g'))
+    (hcomp : ∀ g ∈ gs, ∀ c c₁, linkv.PReach TS (absCfg g) c → TStep c x (ansOf y) c₁ →
+      ∃ g₁ ∈ stepAllL cands x y, linkv.PReach TS (absCfg g₁) c₁) :
+    GOk (stepAllL cands x y) (tpost S x (ansOf y)) := by
+  unfold GOk at hS ⊢
+  subst hS
   funext c'
   apply propext
   constructor
-  · rintro ⟨c₀, c, c₁, ⟨g₀, hg₀, he₀⟩, hr₀, hs, hr₁⟩
-    obtain ⟨g, hg, he⟩ := hgs g₀ hg₀ c (he₀.reach.trans hr₀)
-    obtain ⟨g₁, hg₁, he₁⟩ := stepL_complete g x y c c₁ he hs
-    have hm : g₁ ∈ stepAllL gs x y := (mem_stepAllL gs x y g₁).2 ⟨g, hg, hg₁⟩
-    exact hc.2 g₁ hm c' (he₁.reach.trans hr₁)
-  · rintro ⟨g', hg', he'⟩
-    obtain ⟨g₁, hg₁, hr⟩ := hc.1 g' hg'
-    obtain ⟨g, hg, hs⟩ := (mem_stepAllL gs x y g₁).1 hg₁
-    have hcs := stepL_sound g x y g₁ hs
-    exact ⟨absCfg g, absCfg g, absCfg g₁, ⟨g, hg, CfgEquiv.refl _⟩, .refl _, hcs,
-      hr.trans he'.reach⟩
+  · rintro ⟨c₀, c, c₁, ⟨g, hg, hr₀⟩, hr, hs, hr₁⟩
+    obtain ⟨g₁, hg₁, hr'⟩ := hcomp g hg c c₁ (hr₀.trans hr) hs
+    exact ⟨g₁, hg₁, hr'.trans hr₁⟩
+  · rintro ⟨g₁, hg₁, hr⟩
+    obtain ⟨g', hg', hs⟩ := (mem_stepAllL cands x y g₁).1 hg₁
+    obtain ⟨g, hg, hr₀⟩ := hsound g' hg'
+    exact ⟨absCfg g, absCfg g', absCfg g₁, ⟨g, hg, .refl _⟩, hr₀, stepL_sound g' x y g₁ hs, hr⟩
+
+/-- An error's step needs no late effect first: the candidates are the configurations
+themselves. -/
+theorem err_complete (gs : List GCfg) (x : InM) (y : OutM) (he : y.err = true) :
+    ∀ g ∈ gs, ∀ c c₁, linkv.PReach TS (absCfg g) c → TStep c x (ansOf y) c₁ →
+      ∃ g₁ ∈ stepAllL gs x y, linkv.PReach TS (absCfg g₁) c₁ := by
+  intro g hg c c₁ hr hs
+  have hO : ansOf y = .err := (ansOf_err y).2 he
+  rw [hO] at hs
+  generalize hA : (linkv.Ans.err : linkv.Ans OutM) = a at hs
+  cases hs with
+  | ok o h => cases hA
+  | errW hw =>
+    obtain ⟨g₁, hg₁, he₁⟩ := stepL_complete g x y (absCfg g) ⟨g.st, x :: g.pend⟩
+      (CfgEquiv.refl _) (hO ▸ TStep.errW (absCfg g) x hw)
+    exact ⟨g₁, (mem_stepAllL gs x y g₁).2 ⟨g, hg, hg₁⟩, he₁.reach.trans (reach_cons x hr)⟩
+  | errR hw =>
+    obtain ⟨g₁, hg₁, he₁⟩ := stepL_complete g x y (absCfg g) (absCfg g)
+      (CfgEquiv.refl _) (hO ▸ TStep.errR (absCfg g) x hw)
+    exact ⟨g₁, (mem_stepAllL gs x y g₁).2 ⟨g, hg, hg₁⟩, he₁.reach.trans hr⟩
+
+/-- An answer that is not a refusal carries the model's revision. -/
+theorem outEqualL_rev {x : InM} {ops : List TOp} {a b : OutM} (h : outEqualL x ops a b = true)
+    (hf : a.fail = W64 0) : b.fail = W64 0 ∧ a.rev = b.rev := by
+  unfold outEqualL at h
+  by_cases h1 : (a.err = true ∨ b.err = true ∨ a.fail ≠ b.fail)
+  · rw [if_pos h1] at h; cases h
+  rw [if_neg h1] at h
+  have hfe : a.fail = b.fail := Classical.byContradiction fun hne => h1 (Or.inr (Or.inr hne))
+  rw [if_neg (by rw [hf]; exact fun h' => h' rfl)] at h
+  by_cases h3 : a.rev ≠ b.rev
+  · rw [if_pos h3] at h; cases h
+  · exact ⟨hfe ▸ hf, Classical.not_not.1 h3⟩
+
+/-- The model's output, not a refusal, is at the store's revision after the call. -/
+theorem mrunL_out_rev (x : InM) (st : GSt) (h : (mrunL x st).2.1.fail = W64 0) :
+    (mrunL x st).2.1.rev = (mrunL x st).1.rev := by
+  revert h
+  unfold mrunL
+  repeat' (first | split | simp only)
+  all_goals first | trivial | (intro _; trivial)
+
+/-- An answer's step needs only the late effects up to its revision (`maxRevL`): the candidates
+are `closure`'s, bounded by it. -/
+theorem ok_complete (gs cands : List GCfg) (n : Nat) (hn : n < 2 ^ 62) (x : InM) (y : OutM)
+    (he : y.err = false) (hb : ∀ g ∈ gs, Bounded n g)
+    (hc : ClosureOk gs cands (maxRevL y.fail y.rev)) :
+    ∀ g ∈ gs, ∀ c c₁, linkv.PReach TS (absCfg g) c → TStep c x (ansOf y) c₁ →
+      ∃ g₁ ∈ stepAllL cands x y, linkv.PReach TS (absCfg g₁) c₁ := by
+  intro g hg c c₁ hr hs
+  have hR : RevLe (maxRevL y.fail y.rev) c := by
+    unfold RevLe maxRevL
+    by_cases hf : y.fail ≠ W64 0
+    · rw [if_pos hf]
+      word
+    · rw [if_neg hf]
+      have hf0 : y.fail = W64 0 := Classical.not_not.1 hf
+      have hO : ansOf y = .ok y := by unfold ansOf; simp [he]
+      rw [hO] at hs
+      generalize hA : (linkv.Ans.ok y : linkv.Ans OutM) = a at hs
+      cases hs with
+      | ok o heq =>
+        cases hA
+        obtain ⟨hbf, hrv⟩ := outEqualL_rev heq hf0
+        have hr2 := mrunL_out_rev x c.st hbf
+        obtain ⟨-, hcb⟩ := reach_rev hr n hn (hb g hg).2.2
+        rw [hrv, hr2]
+        rcases mrunL_rev x c.st with e | e
+        · rw [e]; exact Int.le_refl _
+        · rw [e]
+          have : uint.nat (c.st.rev + W64 1) = uint.nat c.st.rev + 1 := by word
+          rw [sint_rev c.st.rev (by omega), sint_rev (c.st.rev + W64 1) (by omega)]
+          omega
+      | errW hw => cases hA
+      | errR hw => cases hA
+  obtain ⟨g', hg', heq⟩ := hc.2 g hg c hr hR
+  obtain ⟨g₁, hg₁, he₁⟩ := stepL_complete g' x y c c₁ heq hs
+  exact ⟨g₁, (mem_stepAllL cands x y g₁).2 ⟨g', hg', hg₁⟩, he₁.reach⟩
 
 /-- A representation is empty only when its list is. -/
-theorem setOf_nonempty (gs : List GCfg) : (∃ c, setOf gs c) ↔ gs ≠ [] := by
+theorem reachOf_nonempty (gs : List GCfg) : (∃ c, reachOf gs c) ↔ gs ≠ [] := by
   constructor
   · rintro ⟨c, g, hg, -⟩ h; subst h; cases hg
   · intro h
     cases gs with
     | nil => exact absurd rfl h
-    | cons g _ => exact ⟨absCfg g, g, List.mem_cons_self, CfgEquiv.refl _⟩
+    | cons g _ => exact ⟨absCfg g, g, List.mem_cons_self, .refl _⟩
 
 /-- The table's entry for `io` (`linkvtxnS`'s `ioOk`) is its decoding. -/
 theorem decL_of_find (L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)))
@@ -200,15 +298,14 @@ theorem decL_of_find (L : List (github_com.anishathalye.porcupine.OpV × (InM ×
     rw [h]
 
 /-- **`Step`'s verdict and next state** on an operation the table decodes as `(x, ansOf y)`:
-the model's, from `closure`'s result `out` on `stepAllL gs x y`. -/
+the model's, from `Step`'s result `out`, which represents `tpost S x (ansOf y)`. -/
 theorem step_result (L : List (github_com.anishathalye.porcupine.OpV × (InM × OutM)))
-    (io : github_com.anishathalye.porcupine.OpV) (gs out : List GCfg) (S : linkv.PSet GSt InM)
-    (x : InM) (y : OutM) (hd : decL L io = some (x, ansOf y)) (hS : GOk gs S)
-    (hc : ClosureOk (stepAllL gs x y) out) (hcl : GClosed out) :
+    (io : github_com.anishathalye.porcupine.OpV) (out : List GCfg) (S : linkv.PSet GSt InM)
+    (x : InM) (y : OutM) (hd : decL L io = some (x, ansOf y))
+    (hok : GOk out (tpost S x (ansOf y))) :
     ((tM (decL L)).step S io).isSome = decide (out ≠ []) ∧
     ∀ S', (tM (decL L)).step S io = some S' → GOk out S' := by
-  have hok := step_closure_ok gs out S x y hS hc hcl
-  have hpost : tpost S x (ansOf y) = setOf out := hok.2
+  have hpost : tpost S x (ansOf y) = reachOf out := hok
   have hst : (tM (decL L)).step S io = tSeq.step S (x, ansOf y) := by
     simp [tM, hd]
   rw [hst]
@@ -217,9 +314,9 @@ theorem step_result (L : List (github_com.anishathalye.porcupine.OpV × (InM × 
     split
     · next h =>
       rw [hpost] at h
-      simp [(setOf_nonempty out).1 h]
+      simp [(reachOf_nonempty out).1 h]
     · next h =>
-      have : ¬ out ≠ [] := fun hne => h (hpost ▸ (setOf_nonempty out).2 hne)
+      have : ¬ out ≠ [] := fun hne => h (hpost ▸ (reachOf_nonempty out).2 hne)
       simp only [Option.isSome_none]
       exact (decide_eq_false this).symm
   · intro S' h
@@ -238,23 +335,14 @@ theorem bounded_gInit : Bounded 1 gInit := by
 
 /-- The initial state: one configuration. -/
 theorem gok_init : GOk [gInit] (linkv.pInit TS) := by
-  have hset : linkv.pInit TS = setOf [gInit] := by
-    funext c
-    apply propext
-    simp only [linkv.pInit, setOf, List.mem_singleton, exists_eq_left, CfgEquiv]
-    constructor
-    · rintro rfl; exact ⟨rfl, List.Perm.refl _⟩
-    · rintro ⟨h1, h2⟩
-      have : c = ⟨c.st, c.pend⟩ := rfl
-      rw [this, ← h1, ← List.Perm.eq_nil h2.symm]
-      rfl
-  refine ⟨?_, hset⟩
-  intro g hg c hr
-  simp only [List.mem_singleton] at hg
-  subst hg
-  have hc : linkv.pInit TS c := linkv.pInit_closed _ _ rfl hr
-  refine ⟨gInit, List.mem_singleton_self _, ?_⟩
-  rw [hc]; exact CfgEquiv.refl _
+  unfold GOk
+  funext c
+  apply propext
+  simp only [reachOf, List.mem_singleton, exists_eq_left]
+  constructor
+  · rintro rfl; exact .refl _
+  · intro hr
+    exact linkv.pInit_closed _ _ rfl hr
 
 end pure
 

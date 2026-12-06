@@ -7,7 +7,8 @@ Lean-first (no Rocq counterpart).
   workload keys, `WorkIn`) and moves its revision by at most one (`mrunL_rev`);
 - a configuration's successors (`succAt`: a pending input takes effect) are reached from it
   (`reach_succAt`) and keep its bound (`succAt_bounded`); a list holding its configurations'
-  successors is closed (`closed_of_succ`);
+  successors at a revision at most a bound holds every configuration reached at such a revision
+  (`closedB_of_succ`: late effects never lower the revision, `reach_rev`);
 - `CloInv`, `closure`'s loop invariant on `out` and `work`, and its steps (`cloInv_init`,
   `cloInv_skip`, `cloInv_add`, `cloInv_congr`, `cloInv_done`).
 -/
@@ -239,32 +240,81 @@ theorem reach_succAt (g : GCfg) (i : Nat) (hi : i < g.pend.length) :
   refine .step (.apply _ _ hm) (CfgEquiv.reach ⟨rfl, ?_⟩)
   exact (removeAt_perm g i hi _ (List.Perm.refl _) hm).symm
 
-/-! ## `closure`: a closed list -/
+/-! ## `closure`: every configuration reached up to the bound -/
 
-/-- A list whose configurations' successors are in it is closed. -/
-theorem closed_of_succ (out : List GCfg)
-    (hs : ∀ g ∈ out, ∀ i < g.pend.length, succAt g i ∈ out) : GClosed out := by
-  intro g hg c hr
-  suffices H : ∀ a b, linkv.PReach TS a b → ∀ g ∈ out, CfgEquiv (absCfg g) a →
-      ∃ g' ∈ out, CfgEquiv (absCfg g') b from H _ _ hr g hg (CfgEquiv.refl _)
+/-- Late effects never lower the revision, and keep `rev + pending ≤ n` (so the revision never
+wraps). -/
+theorem reach_rev {a b : MC} (h : linkv.PReach TS a b) (n : Nat) (hn : n < 2 ^ 62) :
+    uint.nat a.st.rev + a.pend.length ≤ n →
+    uint.nat a.st.rev ≤ uint.nat b.st.rev ∧ uint.nat b.st.rev + b.pend.length ≤ n := by
+  induction h with
+  | refl => exact fun ha => ⟨Nat.le_refl _, ha⟩
+  | @step c₀ c₁ c₂ hs _ ih =>
+    intro ha
+    have h1 : uint.nat c₀.st.rev ≤ uint.nat c₁.st.rev ∧
+        uint.nat c₁.st.rev + c₁.pend.length ≤ n := by
+      cases hs with
+      | apply i hm =>
+        have hl : (c₀.pend.erase i).length = c₀.pend.length - 1 := List.length_erase_of_mem hm
+        have hp : 0 < c₀.pend.length := List.length_pos_of_mem hm
+        show uint.nat c₀.st.rev ≤ uint.nat (mrunL i c₀.st).1.rev ∧
+          uint.nat (mrunL i c₀.st).1.rev + (c₀.pend.erase i).length ≤ n
+        rw [hl]
+        rcases mrunL_rev i c₀.st with e | e
+        · rw [e]; omega
+        · rw [e]
+          have : uint.nat (c₀.st.rev + W64 1) = uint.nat c₀.st.rev + 1 := by word
+          omega
+      | perm p hp =>
+        show uint.nat c₀.st.rev ≤ uint.nat c₀.st.rev ∧ uint.nat c₀.st.rev + p.length ≤ n
+        rw [hp.length_eq]; exact ⟨Nat.le_refl _, ha⟩
+    obtain ⟨h2, h3⟩ := ih h1.2
+    exact ⟨Nat.le_trans h1.1 h2, h3⟩
+
+/-- A revision below `2 ^ 63` is the same signed. -/
+theorem sint_rev (r : w64) (h : uint.nat r < 2 ^ 63) : sint.Z r = uint.nat r := by word
+
+/-- Within a list whose configurations' successors at a revision at most `m` are in it, every
+configuration reached at a revision at most `m` is in it (up to equivalence): the revisions on
+the way are at most the last's. -/
+theorem closedB_of_succ (out : List GCfg) (m : w64) (n : Nat) (hn : n < 2 ^ 62)
+    (hb : ∀ g ∈ out, Bounded n g)
+    (hs : ∀ g ∈ out, ∀ i < g.pend.length, RevLe m (absCfg (succAt g i)) → succAt g i ∈ out) :
+    ∀ g ∈ out, ∀ c, linkv.PReach TS (absCfg g) c → RevLe m c →
+      ∃ g' ∈ out, CfgEquiv (absCfg g') c := by
+  intro g hg c hr hm
+  suffices H : ∀ a b, linkv.PReach TS a b → RevLe m b → ∀ g ∈ out, CfgEquiv (absCfg g) a →
+      ∃ g' ∈ out, CfgEquiv (absCfg g') b from H _ _ hr hm g hg (CfgEquiv.refl _)
   intro a b hr
   induction hr with
-  | refl => exact fun g hg he => ⟨g, hg, he⟩
-  | @step c₀ c₁ c₂ hs1 _ ih =>
-    intro g hg he
+  | refl => exact fun _ g hg he => ⟨g, hg, he⟩
+  | @step c₀ c₁ c₂ hs1 hr2 ih =>
+    intro hm2 g hg he
     cases hs1 with
     | apply j hm =>
       have hm' : j ∈ g.pend := he.2.mem_iff.2 hm
-      obtain ⟨m, hmi, hgi⟩ := List.getElem_of_mem hm'
-      have hpi : pendAt g m = j := by rw [pendAt_eq g m hmi, hgi]
-      refine ih (succAt g m) (hs g hg m hmi) ⟨?_, ?_⟩
-      · show (mstepL (pendAt g m) g.st).1 = (TS.step j c₀.st).1
-        rw [hpi, show g.st = c₀.st from he.1] <;> rfl
-      · have := removeAt_perm g m hmi c₀.pend he.2 (by rw [hpi]; exact hm)
-        rw [hpi] at this
-        exact this
+      obtain ⟨k, hki, hgi⟩ := List.getElem_of_mem hm'
+      have hpi : pendAt g k = j := by rw [pendAt_eq g k hki, hgi]
+      have he1 : CfgEquiv (absCfg (succAt g k)) ⟨(TS.step j c₀.st).1, c₀.pend.erase j⟩ := by
+        refine ⟨?_, ?_⟩
+        · show (mstepL (pendAt g k) g.st).1 = (TS.step j c₀.st).1
+          rw [hpi, show g.st = c₀.st from he.1] <;> rfl
+        · have := removeAt_perm g k hki c₀.pend he.2 (by rw [hpi]; exact hm)
+          rw [hpi] at this
+          exact this
+      have hbs : Bounded n (succAt g k) := succAt_bounded n g k (hb g hg) (by omega) hki
+      have hr1 := reach_rev hr2 n hn (by rw [← he1.1, ← he1.2.length_eq]; exact hbs.2.2)
+      have hlem : RevLe m (absCfg (succAt g k)) := by
+        unfold RevLe at hm2 ⊢
+        have e1 : (absCfg (succAt g k)).st.rev = (succAt g k).st.rev := rfl
+        rw [e1, sint_rev _ (by have := hbs.2.2; omega)]
+        rw [sint_rev _ (by omega)] at hm2
+        have : (succAt g k).st.rev = (⟨(TS.step j c₀.st).1, c₀.pend.erase j⟩ : MC).st.rev :=
+          congrArg GSt.rev he1.1
+        rw [this]; omega
+      exact ih hm2 (succAt g k) (hs g hg k hki hlem) he1
     | perm p hp =>
-      exact ih g hg ⟨he.1, he.2.trans hp.symm⟩
+      exact ih hm2 g hg ⟨he.1, he.2.trans hp.symm⟩
 
 theorem succsUpTo_succ (g : GCfg) (j : Nat) :
     succsUpTo g (j + 1) = succsUpTo g j ++ [succAt g j] := by
@@ -274,14 +324,38 @@ theorem mem_succsUpTo (g h : GCfg) (j : Nat) :
     h ∈ succsUpTo g j ↔ ∃ i < j, succAt g i = h := by
   simp [succsUpTo]
 
+/-- The successors `closure` pushes for `g`'s first `j` pending inputs: those at a revision at
+most `m`. -/
+def succsB (g : GCfg) (j : Nat) (m : w64) : List GCfg :=
+  (succsUpTo g j).filter fun h => decide (RevLe m (absCfg h))
+
+theorem succsB_zero (g : GCfg) (m : w64) : succsB g 0 m = [] := by
+  simp [succsB, succsUpTo]
+
+theorem succsB_succ (g : GCfg) (j : Nat) (m : w64) :
+    succsB g (j + 1) m =
+      succsB g j m ++ (if RevLe m (absCfg (succAt g j)) then [succAt g j] else []) := by
+  unfold succsB
+  rw [succsUpTo_succ, List.filter_append]
+  congr 1
+  by_cases h : RevLe m (absCfg (succAt g j)) <;> simp [h]
+
+theorem mem_succsB (g h : GCfg) (j : Nat) (m : w64) :
+    h ∈ succsB g j m ↔ ∃ i < j, succAt g i = h ∧ RevLe m (absCfg h) := by
+  unfold succsB
+  rw [List.mem_filter, mem_succsUpTo]
+  constructor
+  · rintro ⟨⟨i, hi, rfl⟩, hd⟩; exact ⟨i, hi, rfl, of_decide_eq_true hd⟩
+  · rintro ⟨i, hi, rfl, hd⟩; exact ⟨⟨i, hi, rfl⟩, decide_eq_true hd⟩
+
 /-- `closure`'s loop invariant, on `out` and `work` (see `closure.lean`). -/
-def CloInv (gs : List GCfg) (n : Nat) (out work : List GCfg) : Prop :=
+def CloInv (gs : List GCfg) (n : Nat) (m : w64) (out work : List GCfg) : Prop :=
   (∀ g ∈ out ++ work, (∃ g₀ ∈ gs, linkv.PReach TS (absCfg g₀) (absCfg g)) ∧ Bounded n g) ∧
   (∀ g₀ ∈ gs, g₀ ∈ out ++ work) ∧
-  (∀ g ∈ out, ∀ i < g.pend.length, succAt g i ∈ out ++ work)
+  (∀ g ∈ out, ∀ i < g.pend.length, RevLe m (absCfg (succAt g i)) → succAt g i ∈ out ++ work)
 
-theorem cloInv_init (gs : List GCfg) (n : Nat) (hb : ∀ g ∈ gs, Bounded n g) :
-    CloInv gs n [] gs := by
+theorem cloInv_init (gs : List GCfg) (n : Nat) (m : w64) (hb : ∀ g ∈ gs, Bounded n g) :
+    CloInv gs n m [] gs := by
   refine ⟨?_, ?_, ?_⟩
   · intro g hg
     simp only [List.nil_append] at hg
@@ -290,8 +364,8 @@ theorem cloInv_init (gs : List GCfg) (n : Nat) (hb : ∀ g ∈ gs, Bounded n g) 
   · intro g hg; cases hg
 
 /-- A configuration already in `out`: dropped. -/
-theorem cloInv_skip (gs : List GCfg) (n : Nat) (out work : List GCfg) (h : GCfg)
-    (hI : CloInv gs n out (work ++ [h])) (hm : h ∈ out) : CloInv gs n out work := by
+theorem cloInv_skip (gs : List GCfg) (n : Nat) (m : w64) (out work : List GCfg) (h : GCfg)
+    (hI : CloInv gs n m out (work ++ [h])) (hm : h ∈ out) : CloInv gs n m out work := by
   obtain ⟨h1, h2, h3⟩ := hI
   have sub : ∀ g, g ∈ out ++ (work ++ [h]) → g ∈ out ++ work := by
     intro g hg
@@ -308,12 +382,13 @@ theorem cloInv_skip (gs : List GCfg) (n : Nat) (out work : List GCfg) (h : GCfg)
     · exact Or.inl hg
     · exact Or.inr (Or.inl hg)
   · intro g₀ hg₀; exact sub _ (h2 g₀ hg₀)
-  · intro g hg i hi; exact sub _ (h3 g hg i hi)
+  · intro g hg i hi hr; exact sub _ (h3 g hg i hi hr)
 
-/-- A configuration not yet in `out`: added, and its successors pushed. -/
-theorem cloInv_add (gs : List GCfg) (n : Nat) (hn : n < 2 ^ 63) (out work : List GCfg)
-    (h : GCfg) (hI : CloInv gs n out (work ++ [h])) (hm : h ∉ out) :
-    CloInv gs n (out ++ [h]) (work ++ succsUpTo h h.pend.length) := by
+/-- A configuration not yet in `out`: added, and its successors at a revision at most `m`
+pushed. -/
+theorem cloInv_add (gs : List GCfg) (n : Nat) (m : w64) (hn : n < 2 ^ 63) (out work : List GCfg)
+    (h : GCfg) (hI : CloInv gs n m out (work ++ [h])) (hm : h ∉ out) :
+    CloInv gs n m (out ++ [h]) (work ++ succsB h h.pend.length m) := by
   obtain ⟨h1, h2, h3⟩ := hI
   have hh := h1 h (by simp)
   refine ⟨?_, ?_, ?_⟩
@@ -323,7 +398,7 @@ theorem cloInv_add (gs : List GCfg) (n : Nat) (hn : n < 2 ^ 63) (out work : List
     · exact h1 g (by simp [hg])
     · exact hh
     · exact h1 g (by simp [hg])
-    · obtain ⟨i, hi, rfl⟩ := (mem_succsUpTo h g _).1 hg
+    · obtain ⟨i, hi, rfl, -⟩ := (mem_succsB h g _ m).1 hg
       obtain ⟨⟨g₀, hg₀, hr⟩, hb⟩ := hh
       exact ⟨⟨g₀, hg₀, hr.trans (reach_succAt h i hi)⟩, succAt_bounded n h i hb hn hi⟩
   · intro g₀ hg₀
@@ -333,34 +408,34 @@ theorem cloInv_add (gs : List GCfg) (n : Nat) (hn : n < 2 ^ 63) (out work : List
     · exact Or.inl (Or.inl h')
     · exact Or.inr (Or.inl h')
     · exact Or.inl (Or.inr rfl)
-  · intro g hg i hi
+  · intro g hg i hi hr
     simp only [List.mem_append, List.mem_singleton] at hg ⊢
     rcases hg with hg | rfl
-    · have := h3 g hg i hi
+    · have := h3 g hg i hi hr
       simp only [List.mem_append, List.mem_singleton] at this
       rcases this with h' | h' | rfl
       · exact Or.inl (Or.inl h')
       · exact Or.inr (Or.inl h')
       · exact Or.inl (Or.inr rfl)
-    · exact Or.inr (Or.inr ((mem_succsUpTo _ _ _).2 ⟨i, hi, rfl⟩))
+    · exact Or.inr (Or.inr ((mem_succsB _ _ _ m).2 ⟨i, hi, rfl, hr⟩))
 
 /-- `closure`'s loop invariant is about `out`'s members only (`addConfig` inserts in order). -/
-theorem cloInv_congr (gs : List GCfg) (n : Nat) (out out' work : List GCfg)
-    (he : ∀ g, g ∈ out' ↔ g ∈ out) (hI : CloInv gs n out work) : CloInv gs n out' work := by
+theorem cloInv_congr (gs : List GCfg) (n : Nat) (m : w64) (out out' work : List GCfg)
+    (he : ∀ g, g ∈ out' ↔ g ∈ out) (hI : CloInv gs n m out work) : CloInv gs n m out' work := by
   obtain ⟨h1, h2, h3⟩ := hI
   have sub : ∀ g, g ∈ out ++ work ↔ g ∈ out' ++ work := by
     intro g; simp only [List.mem_append, he]
   refine ⟨fun g hg => h1 g ((sub g).2 hg), fun g₀ hg₀ => (sub g₀).1 (h2 g₀ hg₀),
-    fun g hg i hi => (sub _).1 (h3 g ((he g).1 hg) i hi)⟩
+    fun g hg i hi hr => (sub _).1 (h3 g ((he g).1 hg) i hi hr)⟩
 
-/-- At the end of `closure`'s loop (`work` empty): `ClosureOk`, closed, bounded. -/
-theorem cloInv_done (gs : List GCfg) (n : Nat) (out : List GCfg) (hI : CloInv gs n out []) :
-    ClosureOk gs out ∧ GClosed out ∧ ∀ g ∈ out, Bounded n g := by
+/-- At the end of `closure`'s loop (`work` empty): `ClosureOk`, bounded. -/
+theorem cloInv_done (gs : List GCfg) (n : Nat) (m : w64) (hn : n < 2 ^ 62) (out : List GCfg)
+    (hI : CloInv gs n m out []) : ClosureOk gs out m ∧ ∀ g ∈ out, Bounded n g := by
   obtain ⟨h1, h2, h3⟩ := hI
   simp only [List.append_nil] at h1 h2 h3
-  have hc : GClosed out := closed_of_succ out h3
-  exact ⟨⟨fun g hg => (h1 g hg).1, fun g₀ hg₀ c hr => hc g₀ (h2 g₀ hg₀) c hr⟩, hc,
-    fun g hg => (h1 g hg).2⟩
+  have hb : ∀ g ∈ out, Bounded n g := fun g hg => (h1 g hg).2
+  have hc := closedB_of_succ out m n hn hb h3
+  exact ⟨⟨fun g hg => (h1 g hg).1, fun g₀ hg₀ c hr hm => hc g₀ (h2 g₀ hg₀) c hr hm⟩, hb⟩
 
 end pure
 
