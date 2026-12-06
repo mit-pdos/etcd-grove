@@ -463,7 +463,7 @@ theorem EtcdServer.start.wp_proof
       iexists vq0.gen
       iframe G1 G2
     iframe G3
-    ipureintro; exact Hbound
+    ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
   ihave #Hsa : isServerApplyAll s γr $$ []
   · iunfold isServerApplyAll
     iunfold srvApplyAllBuilt at Hsab

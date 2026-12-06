@@ -455,8 +455,20 @@ theorem kvRunM_nil_on (γr : ReadNames) (ai₀ c₀ : w64) (x : apply.ApplyKV) :
 theorem srvApplyKVM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (st : auth.AuthState) :
     srvApplyKVM (GF := GF) s E γw x st ⊣⊢ srvApplyKVC C s E γw x st := by
-  refine (srvApplyKVM_open s E γw x st).trans ?_
-  exact .rfl
+  have h := srvApplyKVM_open (GF := GF) s E γw x st
+  refine h.trans ?_
+  unfold srvApplyKVC kvAuthM
+  constructor
+  · iintro ⟨%ua, H1, H2, H3, H4, H5, H6, H7⟩
+    iexists ua; iframe H1 H2 H3 H4 H5
+    isplitl [H6]
+    · iapply (acRes_eq C s E ua st).2; iexact H6
+    · iexact H7
+  · iintro ⟨%ua, H1, H2, H3, H4, H5, H6, H7⟩
+    iexists ua; iframe H1 H2 H3 H4 H5
+    isplitl [H6]
+    · iapply (acRes_eq C s E ua st).1; iexact H6
+    · iexact H7
 
 theorem srvKVInvsM_C (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVInvsU (GF := GF) s E γr ⊣⊢ srvKVInvsC C s E γr := by
