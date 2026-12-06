@@ -107,7 +107,7 @@ theorem NodeDeployment.wp_proofKv (NP : w64 → GoString → List GoString → I
       · iframe #
         iframe
         ipureintro
-        refine ⟨hk, fun _ _ => ?_⟩
+        refine ⟨Or.inl hk, fun _ _ => ?_⟩
         rw [List.length_map]
         omega
       iapply HΦ; ipureintro; trivial

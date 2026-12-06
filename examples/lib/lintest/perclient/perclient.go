@@ -35,8 +35,18 @@ func runClient(id int, ops int, gen func(int) any, apply func(int, any) any, clo
 }
 
 // Run runs clients clients concurrently, each running ops operations through apply(id, ·), and
-// checks their trace against model with porcupine (lintest.Run's, with apply told the id).
+// checks their trace against model with porcupine (lintest.Run's, with apply told the id): the check
+// of History's trace.
 func Run(model porcupine.Model, apply func(int, any) any, gen func(int) any, clock lintest.Clock, clients int, ops int, timeout time.Duration) porcupine.CheckResult {
+	operations := History(apply, gen, clock, clients, ops)
+	result, _ := porcupine.CheckOperationsVerbose(model, operations, timeout)
+	return result
+}
+
+// History runs clients clients concurrently, each running ops operations through apply(id, ·), and
+// returns their trace (client 0's operations in order, then client 1's, ...), unchecked: for a
+// caller that reads the trace as well as checking it (etcd-dist's cache workload).
+func History(apply func(int, any) any, gen func(int) any, clock lintest.Clock, clients int, ops int) []porcupine.Operation {
 	histories := make([][]porcupine.Operation, clients)
 	var wg sync.WaitGroup
 	for id := 0; id < clients; id++ {
@@ -51,6 +61,5 @@ func Run(model porcupine.Model, apply func(int, any) any, gen func(int) any, clo
 	for _, h := range histories {
 		operations = append(operations, h...)
 	}
-	result, _ := porcupine.CheckOperationsVerbose(model, operations, timeout)
-	return result
+	return operations
 }

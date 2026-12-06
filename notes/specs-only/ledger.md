@@ -19417,6 +19417,135 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
 
+## 2026-12-05 — `Cache.serverRevision.spec`/`Cache.Get.spec` give no real-time order: a linearizable `Get`'s server revision is not known to be at least a revision etcd reached before the call (cachelin, #84 7444865098; decided: coordinator-E #84 7445161758 item 5)
+
+- **Specs.** `Cache.serverRevision.spec`, `Cache.Get.spec` (with `cacheGetOk`/`cacheGetResult`), the internal `Cache.get` (`Spec/go_etcd_io/etcd/cache/v3/`), all proved.
+- **Defect (too weak, not false).** For a default (linearizable) `Get`, `cacheGetOk` gives `etcdHasState serverRev cf.pfx` with `o.rev ≤ serverRev ≤ st.latestRev`, but nothing ties `serverRev` to the time of the call. The cache workload's linearizability proof (cachelin: a cache `Get` linearizes when etcd's revision becomes the header revision `r`, registered when etcd is at `ρ`) needs `ρ ≤ serverRev ≤ r`.
+- **Evidence.** `serverRevision` makes a count-only `Get` through `c.kv`. `isEtcdKV`'s `Get` already takes `etcdReached lo` and answers at a revision of at least `lo` (`kvGetResult pfx lo …`). `serverRevision` passes `lo = 0` in today's proof.
+- **Change.** `Cache.serverRevision.spec`: new binder `r1 : w64`, pre `∗ etcdReached r1`, success arm `⌜err = nil⌝ ∗ etcdHasState r cf.pfx ∗ ⌜sint.Z r1 ≤ sint.Z r⌝`. `Cache.Get.spec`: new binder `r1`, pre `∗ etcdReached r1`, `cacheGetOk`'s non-serializable arm `⌜sint.Z o.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z st.latestRev⌝`, `cacheGetResult`/`cacheGetOk` take `r1`. These are stronger proved specs, so they are re-proved. Callers pass `r1 = 0` with `etcdReached_zero` where they have nothing better. `Cache.get` (the watch loop's bootstrap get) does not use `cacheGetOk`: it is unchanged.
+- **Decision.** coordinator-E #84 7445161758 item 5: OK, ledger first, and a reach check (`nomention Cache.Get`: no axiom may name either spec).
+- **Amended 2026-12-05 (before the edit).** The pre is `etcdReached r1`, not `etcdReadAt r1` as first proposed. Nothing derives `etcdReached` from `etcdReadAt`: `etcdRead` adds it separately, and two `EtcdModel` instances define `etcdReadAt` as `False`, so `etcdReadAt 0` is not free. `isEtcdKV`'s `Get` takes `etcdReached lo`, and `etcdReached_zero` is free. The leasing callers (`leaseCache.Get`) and the `SpecPlan/` copies change with it. Reported to coordinator-E on #84.
+
+## 2026-12-05 — kvremote's store takes every wire input, but the cache workload's far side must take only puts: a transaction with duplicate keys has a put's abstract effect with other changes (cachelin step 1b, helper A; OK coordinator-E, #84 7445634471)
+
+- **Specs.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Node.lean` (`kvNodePre`, `kvNodePreL`, `Node.spec`), `.../kvremote/Codec.lean` (`Codec.spec`), `.../kvremote/Orch.lean` (`kvOrchPre`), all proved. They are written over `Proof/.../dist/kvremote/Store.lean`'s store `kvR γk γc`, whose wire inputs are `VIn := {x : Input // GenIn x}`.
+- **Defect (too weak for the cache, not false).** The cache workload (`dist/client/PendH`) has to read a revision's changes off its abstract effect: a revision whose effect is `k := v` changed exactly `[put k v]`. Over every `GenIn` input this does not hold. The transaction `[put k v1, del k, put k v]` has the same abstract effect as `put k v` with different changes, and `kvscw/2026-12-05` adds transactions with duplicate keys to txnwork.
+- **Evidence.** The changes `kvOpStep` commits for a transaction are `srvRunTxn`'s run of all its operations (`KVModelDefs.lean`, `kvOpStep`'s `.txn` case), while `linkv.absSt` keeps only the final key-values. This is helper B's finding while proving `pendH_choice`.
+- **Proposed change (a generalization).** Parametrize the store by an input predicate `G : Input → Prop`: `VIn G := {x : Input // GenIn x ∧ G x}`, with `ChangesGen G`, `kvSys G γk γc`, `kvR G γk γc` over it. `kvNodePre G`/`kvNodePreL G` take `G` as a parameter, `Node.spec` and `Codec.spec` hold `∀ G`, and `kvOrchPre` stays at `G := kvAll` (`fun _ => True`). The kv workload uses `kvAll`, which keeps today's meaning. The cache workload will use `isPut` (`∃ k v, decIn x = some (.put k v)`). With this, kvSys also records `σ.compacted = 0 ∧ σ.base = bootBase`, a fact of every state the far side reaches, so that PendH can compute `σ.at r` after a commit.
+- **Decision.** OK, coordinator-E (#84 7445634471): a generalization (at `G := kvAll` the specs say what they said before).
+
+## 2026-12-05 — (7) `perclient.History.spec` returns only persistent facts per operation, so the cache workload cannot show that every attempted write reached the history (cachelin, #84 7445400118; decided: coordinator-E #84 7445415301)
+
+- **Specs.** `perclient.applySpecId` (`Proof/.../lib/lintest/perclient/Defs.lean`), `perclient.History.spec`, `perclient.runClient.spec`, and `perclient.Run.spec` (`Spec/.../lib/lintest/perclient/`), all proved. `remote.Run.spec` uses them.
+- **Defect (too weak, not false).** `etcdstart.Check` panics unless every watched put is in `tried` (`Attempted`), and `tried` is computed from the history `hs` that `History` returns. So `RunCache`'s proof must show that every input a writer sent to the KV is the input of some operation of `hs`. The post gives only persistent facts per operation (`□ inOk`, `opsIoOk`). Those say each operation of `hs` is good, not that each attempt reached `hs`.
+- **Evidence.** #84 7445400118. The cache's argument is a counting argument over exclusive per-call slot tokens: `P c` hands each call one of `ops` slots, and `apply` returns the slot's exclusive element as `Q`. The `2w·o` operations of `hs` then hold all `2w·o` slots, so every attempted slot is in `hs`.
+- **Change.** `applySpecId S inOk Q libState Eapp clients P f` gets a new parameter `Q : w64 → GoInterface → GoInterface → IProp GF` after `inOk`, and its post becomes `⌜…⌝ ∗ S.ioOk i o' ∗ Q id i o' ∗ threadTok` (exclusive, not boxed).
+  - `History.spec`: new binder `Q` after `inOk`, premise `applySpecId S inOk Q libState …`, and the post gains `([∗list] o ∈ hs, Q o.ClientId' o.Input' o.Output') ∗` after the `□ inOk` list.
+  - `runClient.spec` likewise, with `([∗list] o ∈ hc, Q id o.Input' o.Output')`.
+  - `Run.spec`'s premise is `applySpecId S inOk (fun _ _ _ => iprop(True)) libState …`, and `remote.Run` passes `True`. Their meaning is unchanged.
+- **Decision.** OK, coordinator-E #84 7445415301.
+
+## 2026-12-05 — the cache kind's node runs `kvremote.Node` (cachelin step 6a)
+
+- **Specs.** `NodeMain.specKv` (`Spec/.../dist/client/`): its kind premise `w.kind = W64 0` becomes `w.kind = W64 0 ∨ w.kind = W64 2`; `NodeMainWatch.spec`: its kind premise narrows to `w.kind = W64 1`; `wlNodeShare`'s cache arm is `kvNodePre isPut c addr (rotateL eps c)`.
+- **Defect.** After phase 1 (`cachelin/2026-12-05`, approved by Upamanyu), Go's `NodeMain` dispatches `deployment.KV, deployment.Cache` both to `kvremote.Node` (`examples/etcd/dist/client/nodes.go`); the old specs described the cache kind's writers as the watch kind's.
+- **Evidence.** The retranslation; `NodeMainWatch.lean:101` failed against the new code.
+- **Proposed change.** As above; `NodeMain.wp_proof` takes `kvremote.Node`'s spec at every `G` (used at `kvAll` and `isPut`).
+- **Decision.** Follows the approved Go change and coordinator-E's OK of the cache's store at `isPut` (#84 7445634471); reported in the land request.
+
+## 2026-12-05 — the cache's watch helpers over the adapter's sources (cachelin step 3)
+
+- **Specs.** `cacheCollect.spec`, `awaitProgress.spec` (`Spec/.../dist/client/`, internal helpers of `RunCache`).
+  Their premise `γk.W = etcd_watch.wkW P` and their pre's `client.kmInv γk` become `kmSrc γk P`
+  (`dist/client/KmSrc.lean`: the read update from a lower bound, and every log the client saw a prefix of a
+  watchkv log of `P`). They now quantify the watch's prefix `pfx` instead of naming `etcd_cache.ckPfx`.
+- **Defect (too strong, not false).** In the cache workload the KV state lives in the pending-writes invariant
+  (`PendH.lean`), not in `kmInv`, so no `kmInv` exists to pass. Also, Go's `cachePrefix` is now
+  `txnwork.KeyPrefix` (`"k"`, 1488aea276), not `"ck/"`.
+- **Evidence.** `kmInv γ` is used only through `kmLog_W` and `km_read_au`, and `kmSrc_of_kmInv` gives
+  `kmSrc` from them. The pending-writes invariant gives it too (`kmSrc_of_pendH`, for a `P` holding every
+  attempted Put).
+- **Change.** As above. This is a weaker pre: the old statement is an instance of the new one. The
+  `CacheFacts`/`CacheGetFacts` lemmas get `_src` versions over the sources at any prefix, and the old names
+  are their instances, so the single-process cache example is unchanged.
+- **Decision.** Proof-internal (cachelin helper C); reported to the lead.
+
+## 2026-12-05 — `cacheGet` takes the level-`0` token; the readers' store readers from a pool (cachelin step 5)
+
+- **Spec.** `cacheGet.spec` (`Spec/.../dist/client/cacheGet.lean`, internal to `RunCache`, new on this branch):
+  `threadTok` in its pre and post becomes `levelTok 0`.
+- **Defect (too strong, not false).** `cacheGet` needs a cache store reader (`cacheReader`) per call, and
+  `cacheHistory`'s readers run through perclient's `History`, which hands each call its resource `P` up front and
+  passes nothing from one call of a client to the next. A reader per call would bound `w · nops` by `New`'s
+  `2^30 - 2` readers, in no bound of the deployment. Lending the readers for thread tokens (as Perennial's
+  `threadPool`) needs the call's level-`1` token, which the whole `threadTok` in `cacheGet`'s pre kept.
+- **Evidence.** `cacheGet.wp_proof` uses only `levelTok 0` (the cache's `Get` takes it); its proof is unchanged
+  but for that.
+- **Change.** As above: a weaker pre (the caller keeps `threadTokFrom 1`). `cacheHistory`'s apply closure splits the
+  call's thread token, borrows a reader from `CacheRdPool.lean`'s pool with its level-`1` token (the orchestrator's own
+  level-`1` token deposited in the pool, so `threadBound GF ≤ 2^30`, `RunCache.spec`'s premise, suffices for
+  `2^30 - 2` readers), and gives it back after `cacheGet`. Per-slot tickets let `RunCache` close the pool after
+  `History` (its token and a reader back for its own `Get`).
+- **Decision.** Proof-internal (cachelin helper E); reported to the lead.
+
+## 2026-12-05 — perclient `History`/`Run`: the trace's `2^60` from the step bound as well (cachelin bound (6), first half)
+
+- **Spec.** `perclient.History.spec` and `perclient.Run.spec` (`Spec/.../lintest/perclient/{History,Run}.lean`): the
+  premise `sint.Z clients * sint.Z ops < 2^60` becomes `sint.Z clients * sint.Z ops < 2^60 ∨ receiptBound GF ≤ 2^60`.
+  `runClient.spec`'s post also returns `⧗ (sint.nat ops)` (a receipt per operation). `cacheHistory.spec`
+  (`Spec/.../dist/client/cacheHistory.lean`) relays the same disjunction at `2w` clients.
+- **Defect (too strong, not false).** The `2^60` is porcupine's (`HistOk`, the trace's length, which its check takes), not
+  the Go code's: perclient.go computes no product `clients * ops`, and its `append`s get their own `< 2^63`. A trace
+  as long as the step bound is beyond the executions the theorems cover, so `receiptBound GF ≤ 2^60` gives it too.
+  `RunCache.spec` gives `ns.length * nops < 2^63` (and `receiptBound GF ≤ 2^56`), not `2 * ns.length * nops < 2^60`.
+- **Evidence.** In `runClient`'s loop, each iteration's `append` resolution step gives a time receipt
+  (`wp_take_receipt`). `History` collects `⧗ hs.length`, and `receipt_lt` gives `hs.length < receiptBound GF`.
+- **Change.** As above. This is a weaker pre (every old caller's proof passes `Or.inl`: `remote.Run`'s spec is
+  unchanged). `RunCache` passes `Or.inr` from `receiptBound GF ≤ 2^56`. Its held `sorry` is now only
+  `2 * ns.length < 2^31`, which is `wg.Add`'s (perclient.go:53, `WaitGroup`'s `int32` counter over-approximated by
+  the `Add`s). That is still open (#84 7448922102).
+- **Decision.** A generalization per coordinator-E/Upamanyu, #84 7448747328 (cachelin helper F).
+
+## 2026-12-05 — perclient `History`: `wg.Add`'s counter bounded by live goroutines; `apply` lent levels `0`–`1` (cachelin bound (6), second half)
+
+- **Spec.**
+  - `perclient.applySpecId` (`Proof/.../lintest/perclient/Defs.lean`, part of `History.spec`/`Run.spec`/`runClient.spec`):
+    `threadTok` in apply's pre and post becomes `applyTok := levelTok 0 ∗ levelTok 1`.
+  - `History.spec`: the premise `sint.Z clients < 2^31` becomes `addBudget thr clients` (new `∀ thr : Bool`), given
+    back in the post as `addBudgetBack thr`. `addBudget false clients` is `⌜sint.Z clients < 2^31⌝`;
+    `addBudget true clients` is `levelTok 0 ∗ ⌜2 * threadBound GF ≤ 2^31⌝`.
+  - `Run.spec`: text unchanged (it takes `thr = false`). `remote.Run.spec`: unchanged.
+  - `cacheHistory.spec`: `2 * ns.length < 2^31` becomes `2 * threadBound GF ≤ 2^31 → 2 * ns.length < 2^63`, with
+    `levelTok 0` in the pre and the post.
+- **Defect (too strong, not false).** `clients < 2^31` stood for `wg.Add`'s `int32` counter (perclient.go:53), but it
+  bounded the `Add`s in all (Perennial's `WaitGroupJoin`), not the goroutines outstanding. `RunCache.spec` gives no
+  bound on `2w` below `2^31`.
+- **Evidence.** The counter is bounded by the live goroutines through thread tokens (`TokJoinLS.lean`, a local copy of
+  `sync.tokJoinL` with the slot's level `s` a parameter; `notes/perennial-changes.md`), at pending level `0` and slot
+  level `2`. The goroutines keep levels `0`, `1` for `apply`. Both providers of `applySpecId` use only those:
+  `remote.Run`'s apply frames the token, and the cache readers use level `0` for `cacheGet` and level `1` for the
+  pool borrow. `RunCache` passes its idle level-`0` token and `2 * threadBound GF ≤ 2^31` from `threadBound GF ≤ 2^30`.
+  The pending level is `0`, not `2` (#84 7449021080 named `levelTok 2`): at the `go` statement, the fresh token's
+  level `0` besides the pending one gives `2 < threadBound GF` (`pending_two`), which splitting off level `2` needs,
+  and `RunCache` cannot prove `2 < threadBound GF`.
+- **Change.** As above: an apply spec that is lent less (both providers fit) and a `History` precondition with an
+  alternative. `RunCache`'s held `sorry` is now `2 * ns.length < 2^63`: watch.go:179's `2*w` (an `int`) overflows
+  from `w = 2^62` on, and `RunCache.spec`'s `w * nops < 2^63` bounds nothing when `nops = 0`. The deployment's
+  `w < 2^31` (`Workload.BoundsOk`) would give it; that is a statement question for Upamanyu.
+- **Decision.** Per coordinator-E, #84 7448942926 (option (a)), the lead's plan #84 7449021080 (cachelin helper F).
+
+## 2026-12-05 — `RunCache.spec`: `2 * w` within `int` (cachelin bound (6), last part)
+
+- **Spec.** `RunCache.spec` (`Spec/.../dist/client/RunCache.lean`) gains the premise `2 * ns.length < 2 ^ 63`, beside
+  its `ns.length * sint.Z nops < 2 ^ 63`.
+- **Defect (false without it).** watch.go:179 runs `perclient.History(..., 2*w, nops)` with `2*w` an `int`, which wraps
+  from `w = 2^62` on (negative), and `History`'s `make` of its per-client slices then panics. `RunCache.spec`'s
+  `w * nops < 2^63` bounds nothing when `nops = 0`.
+- **Evidence.** examples/etcd/dist/client/watch.go:179 (`2*w`); perclient's `History` allocates by its `clients`.
+- **Change.** The premise, used for `cacheHistory`'s `2 * ns.length < 2^63`; `MainReady`'s cache arm discharges it
+  from `wlPure`'s `goNodeCount < 2 ^ 31` (the deployment's `Workload.BoundsOk` cache arm `w < 2 ^ 31`, through
+  `Workload.Encodes`). No change to `BoundsOk`, `wlPure`, `MainReady.spec` or any top-level statement.
+- **Decision.** OK coordinator-E, #84 7449374236 (cachelin helper G).
 ## 2026-12-05 — #89 1d.2: `auth.authInv st R .off` becomes the small off invariant, through its components' off arms (decided: coordinator-E #89 7444500563 items 2/5, 7445746014)
 - **Spec.** `auth.authInv` (`Proof/.../auth/InvAuth.lean`), the store's invariant every `authStore.*` spec and the axioms
   `auth.NewAuthStore.wp_proof` and `AuthInfoFromTLS` are stated over. Its text is unchanged; its components get off arms.

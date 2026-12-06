@@ -11,7 +11,7 @@ the boot's), under the net extension's registry `π` and the remote library's na
   |---|---|
   | 0 `kv` | `kvOrchPre ns w.ops` (M1) |
   | 1 `watch` | `watchShare writersShare eps ns` (N10a) |
-  | 2 `cache` | `cacheShare eps ns` (F6; the same as watch's) |
+  | 2 `cache` | `cacheShare eps ns w.ops` (`client/CacheShareH.lean`; kv-style over `PendH`, #84) |
   | 3 `compact` | `compactShare eps` (F5) |
   | 4 `putget` | `putgetShare eps` (N9a) |
   | 5 `auth` | `authShare eps ns` (`client/AuthShares.lean`; F7 S14) |
@@ -23,9 +23,10 @@ the boot's), under the net extension's registry `π` and the remote library's na
   | other | `True` |
 
 - `wlNodeShare w c addr eps`: client machine `c` of workload `w`, at `addr`, `eps` the members' client addresses
-  (not rotated; F7 S13), `eps'` those rotated by `c`: `kv` `kvNodePre c addr eps'` (M1); `watch`, `cache`
-  `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its machine-local and pure parts,
-  `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
+  (not rotated; F7 S13), `eps'` those rotated by `c`: `kv` `kvNodePre kvAll c addr eps'` (M1); `cache`
+  `kvNodePre isPut c addr eps'` (its writer machines are `kvremote.Node` too, serving the store restricted to puts,
+  `kvR isPut`; #84); `watch` `writerNodePre addr eps'` (the writer machine's share: `nodeWatchPre` without its
+  machine-local and pure parts, `nodeWatchPre_of`); `auth` `authNodePre addr eps` (`client/AuthShares.lean`, at the endpoints unrotated, as
   `NodeMain` hands them to `principalOp`; F7 S13, linked by `wp_NodeMainAuth`); other kinds `True` (they have no client machine: `NodeMain` returns).
 - `orchShareF d j`, `nodeShareF d n`: those at the arguments the dispatch computes from the deployment (as M1's
   `orchShare`/`nodeShare`, `client/KvDefs.lean`), with their `_eq` laws.
@@ -41,6 +42,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KvD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterWire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheWorkDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheShareH
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CompactWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KVWorkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
@@ -181,7 +183,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS
 def leaseShare (P : DistView → Prop) (eps : List GoString) : IProp GF :=
   iprop(∃ Γ : DistView, ⌜Γ.auth = false ∧ P Γ⌝ ∗ [∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a)
 
-/-- **A writer machine's share** (watch's and cache's client machines, at the global ghost state): a view `Γ`
+/-- **A writer machine's share** (watch's client machines, at the global ghost state): a view `Γ`
 with auth off whose members serve every endpoint, and `addr` serving the writer service at `Γ`. The machine's
 local and pure parts of `nodeWatchPre` are the boot's (`nodeWatchPre_of`). -/
 def writerNodePre (addr : GoString) (eps : List GoString) : IProp GF :=
@@ -192,7 +194,7 @@ def writerNodePre (addr : GoString) (eps : List GoString) : IProp GF :=
 def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
   if w.kind = W64 0 then kvOrchPre (Gg := Gg) ns w.ops
   else if w.kind = W64 1 then watchShare (Gg := Gg) (writersShare (Gg := Gg)) eps ns
-  else if w.kind = W64 2 then cacheShare (Gg := Gg) eps ns
+  else if w.kind = W64 2 then cacheShare (Gg := Gg) eps ns w.ops
   else if w.kind = W64 3 then compactShare (Gg := Gg) eps
   else if w.kind = W64 4 then putgetShare (Gg := Gg) eps
   else if w.kind = W64 5 then authShare (Gg := Gg) eps ns
@@ -210,8 +212,9 @@ def wlShare (w : Workload) (eps ns : List GoString) : IProp GF :=
 their machines); the auth arm `authNodePre addr eps` at `eps` itself (what `NodeMain` hands `principalOp`;
 `NodeMainAuth`, linked in `DispatchLinked`). -/
 def wlNodeShare (w : Workload) (c : w64) (addr : GoString) (eps : List GoString) : IProp GF :=
-  if w.kind = W64 0 then kvNodePre (Gg := Gg) c addr (rotateL eps (sint.nat c))
-  else if w.kind = W64 1 ∨ w.kind = W64 2 then writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c))
+  if w.kind = W64 0 then kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c))
+  else if w.kind = W64 1 then writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c))
+  else if w.kind = W64 2 then kvNodePre (Gg := Gg) isPut c addr (rotateL eps (sint.nat c))
   else if w.kind = W64 5 then authNodePre (Gg := Gg) addr eps
   else iprop(True)
 
@@ -227,7 +230,8 @@ theorem wlShare_watch (h : w.kind = W64 1) :
     wlShare (Gg := Gg) w eps ns = watchShare (Gg := Gg) (writersShare (Gg := Gg)) eps ns := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlShare_cache (h : w.kind = W64 2) : wlShare (Gg := Gg) w eps ns = cacheShare (Gg := Gg) eps ns := by
+theorem wlShare_cache (h : w.kind = W64 2) :
+    wlShare (Gg := Gg) w eps ns = cacheShare (Gg := Gg) eps ns w.ops := by
   unfold wlShare; rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlShare_compact (h : w.kind = W64 3) : wlShare (Gg := Gg) w eps ns = compactShare (Gg := Gg) eps := by
@@ -266,22 +270,27 @@ theorem wlShare_other (h : ¬ kindKnown w.kind) : wlShare (Gg := Gg) w eps ns = 
 variable {c : w64} {addr : GoString}
 
 theorem wlNodeShare_kv (h : w.kind = W64 0) :
-    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) c addr (rotateL eps (sint.nat c)) := by
+    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) kvAll c addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare; rw [if_pos h]
 
-theorem wlNodeShare_writer (h : w.kind = W64 1 ∨ w.kind = W64 2) :
+theorem wlNodeShare_watch (h : w.kind = W64 1) :
     wlNodeShare (Gg := Gg) w c addr eps = writerNodePre (Gg := Gg) addr (rotateL eps (sint.nat c)) := by
   unfold wlNodeShare
-  rw [if_neg (by rcases h with h | h <;> rw [h] <;> decide), if_pos h]
+  rw [if_neg (by rw [h]; decide), if_pos h]
+
+theorem wlNodeShare_cache (h : w.kind = W64 2) :
+    wlNodeShare (Gg := Gg) w c addr eps = kvNodePre (Gg := Gg) isPut c addr (rotateL eps (sint.nat c)) := by
+  unfold wlNodeShare
+  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
 theorem wlNodeShare_auth (h : w.kind = W64 5) :
     wlNodeShare (Gg := Gg) w c addr eps = authNodePre (Gg := Gg) addr eps := by
   unfold wlNodeShare
-  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
+  rw [if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_neg (by rw [h]; decide), if_pos h]
 
-theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h12 : ¬ (w.kind = W64 1 ∨ w.kind = W64 2))
+theorem wlNodeShare_other (h0 : w.kind ≠ W64 0) (h1 : w.kind ≠ W64 1) (h2 : w.kind ≠ W64 2)
     (h5 : w.kind ≠ W64 5) : wlNodeShare (Gg := Gg) w c addr eps = iprop(True) := by
-  unfold wlNodeShare; rw [if_neg h0, if_neg h12, if_neg h5]
+  unfold wlNodeShare; rw [if_neg h0, if_neg h1, if_neg h2, if_neg h5]
 
 end arms
 

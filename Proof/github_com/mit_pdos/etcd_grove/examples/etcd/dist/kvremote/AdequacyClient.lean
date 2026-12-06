@@ -98,15 +98,15 @@ theorem kvNodeBoot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (ρ : RemoteGS) :
     Net.DistBootWpSLT etcdThreads 0 etcdSteps (nodeProg d n) σ
-      (kvNodePre (GF := etcdDistGF) (ρ := ρ) (W64 c) a (rotateL (d.members.map Member.client) c)) := by
+      (kvNodePre (GF := etcdDistGF) (ρ := ρ) kvAll (W64 c) a (rotateL (d.members.map Member.client) c)) := by
   intro hG hGG hL hlo hrb hT
   obtain ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩ := hG
   simp only at hGG hL
   subst hGG hL
   letI hG : HeapGS .hasLC etcdDistGF := ⟨G', ⟨fl, lc, nh, gs, th, cr⟩⟩
   haveI : ThreadBoundLe etcdDistGF (2 ^ 30) := ⟨by rw [hT]; unfold etcdThreads; omega⟩
-  have hNode : Node.specWith (GF := etcdDistGF) (hG := hG) (kvNodePreL (GF := etcdDistGF) (ρ := ρ)) :=
-    EtcdGrove.kvremote.wp_Node (ρ := ρ)
+  have hNode : Node.specWith (GF := etcdDistGF) (hG := hG) (kvNodePreL (GF := etcdDistGF) (ρ := ρ) kvAll) :=
+    EtcdGrove.kvremote.wp_Node (ρ := ρ) kvAll
   have hnZ : sint.Z (W64 n) = n := by word
   have hnN : sint.nat (W64 n) = n := by word
   have htb : threadBound etcdDistGF ≤ 2 ^ 30 := by rw [hT]; unfold etcdThreads; omega

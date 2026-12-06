@@ -18,8 +18,7 @@ cluster's KV `Γ.kv` (the watch workload's adapter, `WatchWorkDefs.lean`) instea
     error with `fmt.Printf`'s `%v` (`getWatchLoop`, `isEtcdKVE`'s `errStrOk`); `kv.Get.spec`'s `kvErr` gives it.
 * `wkW_eq`: the writers' plan property (`etcd_partition.wkW`, the writer wire's `kmOf`) is the cache example's
   (`etcd_watch.wkW`, which its helpers' specs name): the same definition, copied.
-* `cacheShare addrs ns`: the orchestrator's share, the watch workload's (`watchShare writersShare`): the cache
-  workload is its deployment's sole writer too, and its writers are the watch workload's.
+* The orchestrator's share `cacheShare addrs ns nops` is in `CacheShareH.lean` (kv-style, over `PendH`).
 -/
 module
 
@@ -131,6 +130,24 @@ theorem ck_watch_opts :
   refine ⟨?_, ?_, ?_⟩ <;>
     simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, h]
 
+/-- The cache's `Get` options (`WithPrefix()`, `WithRev(m)`) at a nonempty prefix: the prefix's range, at
+revision `m`; `OpGet` does not panic. -/
+theorem pfx_get_opts (pfx : GoString) (hp : pfx ≠ []) (m : w64) :
+    (opGetModel pfx [withPrefixM, withRevM m]).base.rangeEnd = prefixRangeEnd pfx ∧
+      (opGetModel pfx [withPrefixM, withRevM m]).base.rev = m ∧
+      ¬ opGetPanics [withPrefixM, withRevM m] := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp [opGetModel, opGetPanics, op_simps, hp]
+
+/-- The cache watch's options (`WithPrefix()`, `WithRev(2)`) at a nonempty prefix: the prefix's range, from
+revision `2`; `OpWatch` does not panic. -/
+theorem pfx_watch_opts (pfx : GoString) (hp : pfx ≠ []) :
+    (opWatchModel pfx [withPrefixM, withRevM (W64 2)]).base.rangeEnd = prefixRangeEnd pfx ∧
+      (opWatchModel pfx [withPrefixM, withRevM (W64 2)]).base.rev = W64 2 ∧
+      ¬ opWatchPanics pfx [withPrefixM, withRevM (W64 2)] := by
+  refine ⟨?_, ?_, ?_⟩ <;>
+    simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, hp]
+
 end pure
 
 section client
@@ -156,7 +173,7 @@ theorem kv_get_km_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetPro
     (Hlin : (opGetModel key gs).base.serializable = false) (Hsz : opSizeOk (opGetModel key gs)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         kvClientAt cl api eps V Γ ∗
-        kmInv γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
+        kmReadSrc γ ∗ sortNamesIf (opGetModel key gs).base.sortSet ∗ ctxOk ci cd ∗
         ctxErrClient ci cd ∗ optsAtRes sl gs R ∗ R ∗ etcdReached (EM := etcdModelOfKV γ) lo }}
       (App (App (App (Val #(methods (kvIfaceOf api).ty go!"Get" (kvIfaceOf api).v))
         (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
@@ -168,7 +185,7 @@ theorem kv_get_km_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : NetPro
     rw [(wire_fields _).2.2.2.2.2.2.1]; exact Hlin
   -- the floor: changes the client saw, `lo` of them or more, and the read update after them
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
-  ihave #Hau := km_read_au γ l0 $$ [$Hinv $Hl0]
+  ihave #Hau := kmReadSrc_au γ l0 $$ [$Hinv $Hl0]
   ihave #Hik := isKv_of_kvClientAt cl api eps V Γ hauth $$ Hkv
   iapply (wp_Get api Γ.kv false ci cd key sl gs R (kmSeenQ γ l0)) $$ [Hlt HR]
   · iframe #
@@ -297,7 +314,7 @@ theorem isEtcdKVE_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG)) [π : Net
     (γ : KMNames) (hγ : γ.kv = Γ.kv)
     (pfx : GoString) (hpfx : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ kvClientAt cl api eps V Γ ∗
-        kmInv γ ∗ ctxErrClientAllW ⊢
+        kmReadSrc γ ∗ ctxErrClientAllW ⊢
       isEtcdKVE (EM := etcdModelOfKV γ) (kvIfaceOf api) pfx := by
   iintro ⟨#Pc, #Hkv, #Hinv, #Hall⟩
   unfold isEtcdKVE
@@ -353,7 +370,7 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ ctxErrClientAllW ∗
-      kvClientAt cl api eps V Γ ∗ watchClientAt cl w eps V Γ ∗ kmInv γ ⊢
+      kvClientAt cl api eps V Γ ∗ watchClientAt cl w eps V Γ ∗ kmReadSrc γ ⊢
     isEtcdClient (EM := etcdModelOfKV γ) cl pfx := by
   iintro ⟨#P1, #P2, #P3, #Hall, #Hkv, #Hwc, #Hinv⟩
   ihave #Hkw0 := kvWatcherW_of_dist wp_Watch cl w eps V Γ $$ [P1 P2 P3 Hwc]
@@ -373,26 +390,12 @@ theorem isEtcdClient_of_dist (wp_Get : kv.Get.spec (GF := GF) (hG := hG))
   · iapply isEtcdKVE_of_dist wp_Get cl api eps V Γ hauth γ hγ pfx hp
     iframe #
   isplitr
-  · iapply isEtcdWatcher_of_kmW w γ pfx hp
+  · iapply isEtcdWatcher_of_kmR w γ pfx hp
     iframe #
   iapply isEtcdProgressNotifier_of_dist wp_RP cl w eps V Γ
   iframe #
 
 end client
-
-/-! ## The orchestrator's share (global) -/
-
-section shares
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
-variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [ρ : RemoteGS]
-
-/-- **The cache workload's orchestrator share** at the endpoints `addrs` and the writer machines `ns`: the
-watch workload's (`watchShare` at the writers' share `writersShare`; see the file header). -/
-abbrev cacheShare (addrs ns : List GoString) : IProp GF :=
-  watchShare (Gg := Gg) (writersShare (Gg := Gg)) addrs ns
-
-end shares
 
 end etcd_dist_client
 end EtcdGrove
