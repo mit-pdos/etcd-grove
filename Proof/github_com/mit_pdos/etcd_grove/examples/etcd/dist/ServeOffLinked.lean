@@ -540,7 +540,12 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
   ihave #Hauth := srvAuthAt_of_viewsM ρ.kv.au s E ρ γr $$ []
   · iframe #
   ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ []
-  · ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au s E γr $$ HrdM
+  · ihave #Hinvs : srvKVInvs E γr $$ []
+    · iunfold isServerReadM at HrdM
+      icases HrdM with ⟨%v, Hv⟩
+      iunfold srvReadFieldsAtM at Hv
+      icases Hv with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HU, -⟩
+      iapply srvKVInvsM_onPart s E γr $$ HU
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨-, -, -, -, -, -, %h, -⟩
     ipureintro; rw [h]; rfl
