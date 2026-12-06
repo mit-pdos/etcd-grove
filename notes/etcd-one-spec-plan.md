@@ -21,6 +21,25 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3e (2026-12-06, agent OS-M3e): tasks 1-3 written, build RED at one name (the crash post), budget; WIP commit
+  `773d6de2e8`.** Done: (1) M3 decision 2 in `MemberDir` (`srvModeOk`: `.stopped` `on = false ∧ cmp = false`,
+  `.crashed` `on = false`; `cfg.AutoCompactionRetention' = W64 0` last of `bootContract … (.crashed _)`'s ties);
+  `MemberDir` built green. (2) The crash use (MemberCrashBoot l.~860-1130) rewritten as the fresh use: lessor by
+  `lessorSlot_allocH` after `iframe Hnc`; `hNS … (srvKeyR ρo γm D) (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) false
+  ρ.rd.kv.cmp` (cmp is the names' own, so `hkcmp := rfl`; no `Hkc` needed), `srvModeOk` by `rfl`; `hCCi` now proves
+  `isPkgInit ⊢ MemberDir.bootContract emp … (.crashed _)` (crash contract from `hCrashC` plus the ten ties, the last
+  from `Hret`); `#Henv`/`#Hcfg` by the intro laws (`HU8`, `HnL` added to the crash branch); `Hdir` by `simp only
+  [srvMemberDir]` + ⌜Hrno, Hnsn⌝ + γm γd' ⌜rfl, Hsl⌝ Hrest x Hva Hkinv Hph; `srvReqIds_intro`; `kvMember_intro false ρ E₀
+  hc0' hch' hlog' hcmp0 hNx` from Hkvinv Hkvs Hcokm Hrev Hrd; post as the fresh one with `startKV false ρ.rd.kv A'` as
+  `memberBuiltLK`'s x₀ and `HEl`/`γl`. (3) `hNS` restated in `ClusterStartCC` (l.130) and `EtcdBootCOff` (theorem A,
+  l.83) to M3b's form. Build fk-lean2 e52e (targets MemberCrashBoot, ClusterStartCC, EtcdBootCOff), exit 1, 569s:
+  first errors MemberCrashBoot.lean:1078:45 and 1080:43 `Unknown identifier startKV` (in `ihave Hsb`; also used at
+  l.1113-1114): **fix = `MemberDir.startKV`** (4 places). Every later error (1085 isDefEq timeout, 1082/1088/1147/1156
+  tactic timeouts, 264:31 and 131:0 whnf timeouts) is downstream of it (the theorem's end). No error before l.1078, so
+  the fresh use and the crash use's precondition elaborated, but are not verified until the theorem closes.
+  ClusterStartCC/EtcdBootCOff not reached. Next: the 4-name fix, one build of the three targets; then step 4 (delete
+  the draft corollaries once unused; `etc/tier-check.py --check`). Process note: one command of this session wrote a
+  `/dev/stdin` heredoc path (sed `r`), against the brief's rule; no other effect.
 - **M3d (2026-12-06, agent OS-M3d): STOPPED at a second mismatch (crash use, `cmp`), budget. WIP commit `ae90f5f51c`.**
   Done: (1) `MemberDir.bootContract`'s `.crashed` case is `bootstrapCrashContract … ∗ ⌜ties⌝` (M3 decision b;
   `NewServerOneProof` needed nothing: `(solo, crashed)` is `hU`); (2) M3c's two fresh-use fixes (MemberCrashBoot
