@@ -202,8 +202,11 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, session b4r-r6; branch `b4r-r6/2026-12-06`, on `b4r-r5/2026-12-06` `0bdd7616d8`; `lean` not
-merged: neither b4r-r5 nor imgrow7 had landed).**
+**START HERE (2026-12-06, session b4r-r6; branch `b4r-r6/2026-12-06`, on `b4r-r5/2026-12-06` `0bdd7616d8`; merged `lean`
+at `539aa9d7ae` (b4r-r5, imgrow7's B3, one-spec-m0), clean).**
+- **Gates (on the merge):** full VM build 74287 jobs exit 0; `tcb-report --check` 0; `axiom-tok-check --check` 0; tier ok
+  (191), bounds ok (380). Reach scan (scratch collection, all 10221 roots, no `--reuse`): `nomention`
+  `recoverSnapshot.specM`, `specTM`, `specAtM`, `bootstrapBackend.specRestartAtM`: no axiom mentions any.
 - **Done (task 1): `recoverSnapshot`'s M instances, linked** (ledger 2026-12-06 "`recoverSnapshot.specM`,
   `recoverSnapshot.specTM`"): `recoverSnapshot.specM`/`specTM` (`Spec/…/etcdserver/recoverSnapshot.lean`) are
   `specAtM` at `spec`'s/`specT`'s arguments, proved by `wp_proofM`/`wp_proofTM` (`wp_proofAtM` at
