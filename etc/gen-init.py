@@ -2775,6 +2775,17 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
             'ipersist HErrGRPCNotSupportedForLearner', 'ipersist HErrNoLeader', 'ipersist HErrAuthNotEnabled',
             # (kvscw, #84, 2026-12-05) the client-side KV refusals
             'ipersist HErrKeyNotFound', 'ipersist HErrDuplicateKey', 'ipersist HErrTooManyOps',
+            # (kvscw-tw20, #84, 2026-12-06) `ErrInvalidSortOption`, an `EtcdError` grpc's `status` accepts
+            # (its `statusErrOk` only inside `HISO`: a bare `statusErrOk` hypothesis misleads `iframe #`)
+            'ipersist HErrInvalidSortOption',
+            'ihave #HISO : iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
+            '    globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrInvalidSortOption ↦□',
+            '      interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
+            '    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF)',
+            '      (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) $$ []',
+            '· iexists xErrInvalidSortOption; iframe HErrInvalidSortOption',
+            '  iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc',
+            '    xErrInvalidSortOption)',
             'ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗',
             '    go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []',
             '· iintro !> %e He',

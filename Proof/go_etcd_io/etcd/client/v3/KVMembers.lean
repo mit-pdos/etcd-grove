@@ -403,7 +403,7 @@ theorem callErr_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.Type
       (ifcErrOut method addr Ψe err ∨ go_etcd_io.etcd.cache.v3.ctxErrIs err) -∗
       Ψe go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
   iintro Hri
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
   iapply (callErr_of_etcdErrorVar method addr Ψe err _ _ (by unfold handlerDescs; simp))
   unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
   iexact H
@@ -466,7 +466,7 @@ theorem refusalOut_tooManyOps [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.T
       (∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗ R d) -∗
       R go_etcd_io.etcd.cache.v3.tooManyOpsDesc := by
   iintro Hri
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
   iapply (refusalOut_of_etcdErrorVar _ _ err R)
   unfold go_etcd_io.etcd.cache.v3.tooManyOpsDesc
   iexact H

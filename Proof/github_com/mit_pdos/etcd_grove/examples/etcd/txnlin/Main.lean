@@ -17,6 +17,7 @@ module
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Main
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KvCliNew
 public import Spec.go_uber_org.zap.NewNop
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.StartServer
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve
@@ -193,8 +194,19 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- the instance's invariant, at the server's start store (empty)
   imod (linkvInv_alloc_boot ρ.rd.kv hlog (fun _ _ => True) [id] (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) ⊤) $$ Hetcd
     with ⟨%γl, #Hlinv, Hst⟩
+  -- (kvscw-tw20) the client is a KV client of the member's KV names (`kvCli_of_newClient`)
+  ihave ⟨%api, #Hkvc⟩ := (kvCli_of_newClient cl [(⟨go!"127.0.0.1:23796", E, ρ.rd, cid, mid⟩ : client.SrvAt GF)]
+      [go!"127.0.0.1:23796"]
+      (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23796" [] null null [] null default)
+      ρ.rd.kv rfl
+      (fun _ hx => by simp only [List.mem_singleton] at hx; subst hx; exact kvSame_refl _)
+      (by omega)) $$ []
+  · iframe #
+    iapply BigSepL.bigSepL_singleton.2
+    iunfold client.kvRegsAt
+    iframe #
   -- `Check(cli, clients, ops, 0)`
-  wp_apply (wp_Check γl cl go!"127.0.0.1:23796" _ E ρ.rd cid mid clients ops (W64 0) hAs
+  wp_apply (wp_Check γl cl api ρ.rd.kv clients ops (W64 0) hAs
       (by omega) H0 H31 Hops Hmul) $$ [Hst] as %r %Hr
   · iframe; iframe #
   obtain ⟨-, Hok⟩ := Hr

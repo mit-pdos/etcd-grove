@@ -37,7 +37,7 @@ theorem failOf.wp_proof : failOf.spec (GF := GF) (hG := hG) := by
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hrpc
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xK, #HK, %HdK⟩, ⟨%xD, #HD, %HdD⟩, ⟨%xT, #HT, %HdT⟩⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xK, #HK, %HdK⟩, ⟨%xD, #HD, %HdD⟩, ⟨%xT, #HT, %HdT⟩, -⟩
   wp_auto
   cases err with
   | nil =>

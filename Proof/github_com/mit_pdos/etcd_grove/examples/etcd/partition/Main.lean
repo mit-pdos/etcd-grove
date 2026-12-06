@@ -21,6 +21,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Alloc
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Partitioner
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.partition.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.KvCliNew
 public import Spec.go_uber_org.zap.NewNop
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
@@ -148,10 +149,6 @@ theorem Main.wp_proof
   imod (etcd_txnlin.linkvInv_alloc_boot ρ₁.rd.kv hlog₁ (fun _ _ => True) ps
       (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) ⊤) $$ Hetcd
     with ⟨%γl, #Hlinv, Hst⟩
-  ihave #Hlinv₂ : etcd_txnlin.linkvInv γl ρ₂.rd.kv $$ []
-  · rw [linkvInv_congr γl ρ₂.rd.kv ρ₁.rd.kv hst₂.1]; iexact Hlinv
-  ihave #Hlinv₃ : etcd_txnlin.linkvInv γl ρ₃.rd.kv $$ []
-  · rw [linkvInv_congr γl ρ₃.rd.kv ρ₁.rd.kv hst₃.1]; iexact Hlinv
   -- every client's members: the three, at their bridges' addresses
   let ms : List (EtcdGrove.client.SrvAt GF) :=
     [⟨bridgeAddr₁, E₁', ρ₁.rd, cid₁, mid₁⟩, ⟨bridgeAddr₂, E₂', ρ₂.rd, cid₂, mid₂⟩,
@@ -196,15 +193,6 @@ theorem Main.wp_proof
       iexact BCmp₃
     iapply BigSepL.bigSepL_nil.2
     itrivial
-  ihave #Hinvs : ([∗list] sv ∈ ms, etcd_txnlin.linkvInv γl sv.γr.kv) $$ []
-  · iapply BigSepL.bigSepL_cons.2
-    iframe Hlinv
-    iapply BigSepL.bigSepL_cons.2
-    iframe Hlinv₂
-    iapply BigSepL.bigSepL_cons.2
-    iframe Hlinv₃
-    iapply BigSepL.bigSepL_nil.2
-    itrivial
   -- (D29) the bridges' addresses are refusal-free, as their members' are: every client's writes
   -- are sent at most once, whatever its retry bound
   have hnr : ∀ a ∈ [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃], noRefusalAt a := by
@@ -223,28 +211,30 @@ theorem Main.wp_proof
   ihave #Hwo₃ : EtcdGrove.client.clientWriteOnce (GF := GF) cl₃
       [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃] $$ []
   · iunfold EtcdGrove.client.clientWriteOnce; ipureintro; exact hnr
+  -- (kvscw-tw20) each client is a KV client of the first member's KV names (the members' the same,
+  -- `kvSame`), with the instance's invariant there
+  ihave ⟨%api₁, #Hkvc₁⟩ := (etcd_txnlin.kvCli_of_newClient cl₁ ms [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃]
+      (cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []) ρ₁.rd.kv hms
+      (fun x hx => by simp only [ms, List.mem_cons, List.not_mem_nil, _root_.or_false] at hx; rcases hx with rfl | rfl | rfl <;> first | exact kvSame_refl _ | exact hst₂ | exact hst₃) (by omega)) $$ []
+  · iframe #
+  ihave ⟨%api₂, #Hkvc₂⟩ := (etcd_txnlin.kvCli_of_newClient cl₂ ms [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃]
+      (cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []) ρ₁.rd.kv hms
+      (fun x hx => by simp only [ms, List.mem_cons, List.not_mem_nil, _root_.or_false] at hx; rcases hx with rfl | rfl | rfl <;> first | exact kvSame_refl _ | exact hst₂ | exact hst₃) (by omega)) $$ []
+  · iframe #
+  ihave ⟨%api₃, #Hkvc₃⟩ := (etcd_txnlin.kvCli_of_newClient cl₃ ms [bridgeAddr₁, bridgeAddr₂, bridgeAddr₃]
+      (cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []) ρ₁.rd.kv hms
+      (fun x hx => by simp only [ms, List.mem_cons, List.not_mem_nil, _root_.or_false] at hx; rcases hx with rfl | rfl | rfl <;> first | exact kvSame_refl _ | exact hst₂ | exact hst₃) (by omega)) $$ []
+  · iframe #
   ihave #Hok : ([∗list] cl ∈ [cl₁, cl₂, cl₃], clientOk γl cl) $$ []
   · iapply (BigSepL.bigSepL_cons (Φ := fun _ cl => clientOk (GF := GF) γl cl)).2
     isplitr
-    · iunfold clientOk
-      iexists ms, cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []
-      rw [hms]
-      iframe #
-      ipureintro; simp [ms]
+    · iunfold clientOk; iexists api₁, ρ₁.rd.kv; iframe #
     iapply (BigSepL.bigSepL_cons (Φ := fun _ cl => clientOk (GF := GF) γl cl)).2
     isplitr
-    · iunfold clientOk
-      iexists ms, cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []
-      rw [hms]
-      iframe #
-      ipureintro; simp [ms]
+    · iunfold clientOk; iexists api₂, ρ₁.rd.kv; iframe #
     iapply (BigSepL.bigSepL_cons (Φ := fun _ cl => clientOk (GF := GF) γl cl)).2
     isplitr
-    · iunfold clientOk
-      iexists ms, cluster3.watchEnv clusterCfg R₁ R₂ R₃ (etcdstart.srvWOf E₁' ρ₁.rd false) (etcdstart.srvWOf E₂' ρ₂.rd false) (etcdstart.srvWOf E₃' ρ₃.rd false) ρ₁.rd []
-      rw [hms]
-      iframe #
-      ipureintro; simp [ms]
+    · iunfold clientOk; iexists api₃, ρ₁.rd.kv; iframe #
     iapply BigSepL.bigSepL_nil.2
     itrivial
   -- `Check(clis, clients, ops, 0)`

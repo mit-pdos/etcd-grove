@@ -268,7 +268,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       "Hobs" ∷ ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
       "#Hregs" ∷ ([∗list] sv ∈ svs, client.kvRegsAt sv) ∗
       "%Hj" ∷ ⌜uint.nat j ≤ k ∧ bs.length = uint.nat j ∧ svs.map client.SrvAt.addr = bridges (uint.nat j) ∧
-        (∀ sv ∈ svs, sv.γr.kv.st = γk.st ∧ noRefusalAt sv.addr) ∧
+        (∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr) ∧
         (uint.nat j = 0 ∨ Nonempty (client.WEnv GF))⌝ : IProp GF)
       $$ [i Hbrsl Hbasl Hups Hcfree Hbfree]
   · iexists W64 0, [], []
@@ -315,7 +315,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     isimp only [drop_cons_of_getElem? (members k) _ xj.1 hmj] at Hcfree
     ihave Hcfree := BigSepL.bigSepL_cons.1 $$ Hcfree
     icases Hcfree with ⟨Hcj, Hcfree⟩
-    obtain ⟨⟨r, hr⟩, hstj, -, -, -, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
+    obtain ⟨⟨r, hr⟩, hstj, -, -, -, hksj⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
     obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
@@ -480,7 +480,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       · exact Hj.2.2.2.1 sv h
       · simp only [List.mem_singleton] at h
         subst h
-        exact ⟨hstj, Hnrb⟩
+        exact ⟨hksj, Hnrb⟩
   · -- every member served: the second loop, `k` clients of every bridge
     have hjk : uint.nat j = k := by
       have : ¬ (uint.nat j < k) := by rw [← hkn]; word
