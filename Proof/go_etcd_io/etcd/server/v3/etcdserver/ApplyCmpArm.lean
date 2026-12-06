@@ -36,7 +36,7 @@ def plainOrCmp (rq : apply.IRRModel) : Prop := plainCover rq ∨ compactPropOk r
 theorem plainOrCmp_of_entryM (cmp : Bool) (m : EntryModel) (h : plainEntryM cmp .none m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
     (hdec : apply.irrDecode m.data = some rq) : plainOrCmp rq := by
-  rcases plainEntryM_lg_false cmp m h ht hd rq hdec with h | ⟨-, h⟩
+  rcases plainEntryM_lg_false cmp m h ht hd rq hdec with h | h
   · exact Or.inl h.1
   · exact Or.inr h
 
@@ -102,7 +102,7 @@ theorem batchStep_plainM (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (m : EntryM
     exact applyStep_cmp rq hc _ x x' out h
   · have hpl : plainEntry m := by
       intro ht hd rq hdec
-      rcases plainEntryM_lg_false cmp m hp ht hd rq hdec with h | ⟨-, hc⟩
+      rcases plainEntryM_lg_false cmp m hp ht hd rq hdec with h | hc
       · exact h
       · exact absurd ⟨rq, ht, hd, hdec, hc⟩ hcm
     exact batchStep_plain c₀ lt m x x' hpl hoff h
@@ -1241,26 +1241,6 @@ theorem srvEver_applyPreN (E : apply.AEnv GF) (A : List EntryModel) (rq : apply.
   isplitl []
   · iapply apply.grantFresh_of_not_grant E rq U hk
   ipureintro; exact Hok
-
-/-- **Off, a committed log has no compaction** (`kv_log_plain`, `crevOf_plain`). -/
-theorem crevOf_off (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (hcm : γk.cmp = false) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ ⌜crevOf γk A = -1⌝ := by
-  iintro #Hinv #Hr #HA
-  imod kv_log_plain γ γk A $$ Hinv Hr HA with %Hp
-  imodintro
-  ipureintro
-  rw [hcm] at Hp
-  exact crevOf_plainM_off γk _ A Hp.1
-
-/-- The mode-off fact for a committed log, in either mode. -/
-theorem crevOf_offM (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
-      ⌜γk.cmp = false → crevOf γk A = -1⌝ := by
-  iintro #Hinv #Hr #HA
-  cases hm : γk.cmp
-  · imod crevOf_off γ γk A hm $$ Hinv Hr HA with %h
-    imodintro; ipureintro; exact fun _ => h
-  · imodintro; ipureintro; intro h; cases h
 
 /-- **The committed log's compaction revision is the cluster's permit** (#7-cmp's Freeze, the
 user's approval of the review's `CrevPermitLaw`): `-1`, or the revision of a committed compaction,

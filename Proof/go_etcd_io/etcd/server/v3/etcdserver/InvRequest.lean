@@ -1483,24 +1483,6 @@ theorem crevOf_plain (γk : KVNames) (A : List EntryModel) (h : plainLog A) : cr
       exact ih (fun m' hm' => hB m' (List.mem_cons_of_mem _ hm')) c
   exact key A h c₀
 
-/-- With the compaction mode off, a log plain in the modes has no compaction (`crevOf_plain`'s,
-at `plainLogM false lg`: a grant leaves the revision, the lease-grant stage). -/
-theorem crevOf_plainM_off (γk : KVNames) (lm : lease.Mode) (A : List EntryModel)
-    (h : plainLogM false lm A) : crevOf γk A = -1 := by
-  unfold crevOf kvCrevOf
-  generalize hc : (-1 : Int) = c₀
-  have key : ∀ (B : List EntryModel), plainLogM false lm B → ∀ c,
-      B.foldl (kvCrevEntry γk.c0 γk.ch0) c = c := by
-    intro B
-    induction B with
-    | nil => intro _ c; rfl
-    | cons m B ih =>
-      intro hB c
-      simp only [List.foldl_cons]
-      rw [kvCrevEntry_plainM_off _ _ lm _ _ (hB m (List.mem_cons_self))]
-      exact ih (fun m' hm' => hB m' (List.mem_cons_of_mem _ hm')) c
-  exact key A h c₀
-
 /-- **The compaction revision of an admitted log is `-1` or at least `1`** (Q7 (a)'s scope limit, at
 the model: with `mvcc.recsPos_crev` of the image, #8's `c ≤ c'` has no `Compact(0)` corner). -/
 theorem crevOf_pos (γk : KVNames) (cmp : Bool) (A : List EntryModel) (h : plainLogM cmp .none A) :
