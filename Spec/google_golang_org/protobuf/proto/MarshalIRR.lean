@@ -1,6 +1,7 @@
 /-
 `proto.Marshal` of an `*etcdserverpb.InternalRaftRequest`: the trust boundary
-(`google.golang.org/protobuf` is names-only; the decoding `apply.irrDecode` is opaque,
+(`proto.Marshal` has a translated model body, `Code/google_golang_org/protobuf/proto.lean`'s
+`Marshal.impl`, but this statement is assumed, not proved from it; the decoding `apply.irrDecode` is opaque,
 `apply/InvRequest.lean`). Lean-first (no Rocq counterpart); the request path
 (`notes/decisions.md`, "The request path"). A second statement about `proto.Marshal`, for
 another message type than mvcc's `KeyValue` (`Marshal.lean`): kept apart because this one names
@@ -75,6 +76,20 @@ each sub-message with an exported field, at any depth), and the `state` and `siz
 unknown fields, and the only writers of unknown fields in this repository's specs are decoders, which leave
 well-formed bytes. A grep (kvscw-r1d) found no spec of this repository
 that writes an `etcdserverpb` request's `unknownFields` without its whole struct; the claim rests on that.
+
+**Known exception (F1, latent):** that argument is not true of protobuf-go itself. `proto.Merge(dst, src)` with a
+`src` holding only unknown fields writes `dst.unknownFields` alone (`internal/impl/merge.go:106-112`; Go: a data race
+under `-race`, `size mismatch` errors without it). No spec of this repository has that footprint today (there is no
+`proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the whole struct), so the statement is not
+exploitable from the repository's specs; but a spec with `Merge`'s real footprint, provable from the translated bodies,
+would make it false. Audit row `notes/axiom-review/README.md`, "marshalirr-walk" (`notes/axiom-review/marshalirr-walk.md`,
+F1; ledger 2026-12-06, "the final walk review"); the follow-up is a mechanical spec check (no spec writes a message's
+`unknownFields` without owning the whole struct), then owning every level's `unknownFields`.
+
+**Benign exception (F2):** `sizeCache` and `state` are not owned either; a concurrent `Marshal` or `proto.Size` of the
+same request (allowed: the precondition is persistent) writes them, atomically and to a value fixed by the content
+(`internal/impl/encode.go:56,67,123,128`, `pointer_unsafe.go:204-208`), so no fault: a 4×2-goroutine
+`Marshal`/`Size` test is clean under `-race` and every output equals the sequential encoding (`marshalirr-walk.md`, F2).
 History: until kvscw-r1 it was `apply.internalRaftRequestIs`, which owns neither `CompactionRequest.Physical` nor
 `DowngradeVersionTestRequest.Ver`, and the statement was false: a torn concurrent write of `Ver` faults `Marshal`,
 which it said returns (`notes/axiom-review/marshalirr-errarm.md`, `notes/specs-only/ledger.md`); kvscw-r1 added
@@ -85,8 +100,8 @@ added their `unknownFields`, at some value.
 
 The size caches protobuf-go stores in the messages (atomically) are outside the model:
 `internalRaftRequestIs` and the KV requests' predicates do not own them; except a user addition's
-`Options` and a permission grant's `Permission`, whose caches are in invariants (`auth.userOptsIs`,
-`auth.ownPermW`; auth-schema-srv A3), which this call stores.
+`Options`, a permission grant's `Permission` and a `PutRequest`'s, whose caches are in invariants (`auth.userOptsIs`,
+`auth.ownPermW`; auth-schema-srv A3; `txn.putRequestIs`'s `putSizeCacheInv`), which this call stores.
 -/
 module
 
