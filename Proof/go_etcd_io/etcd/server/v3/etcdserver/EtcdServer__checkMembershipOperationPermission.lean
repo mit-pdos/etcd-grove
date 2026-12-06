@@ -32,8 +32,9 @@ theorem EtcdServer.checkMembershipOperationPermission.wp_proof
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG)) :
     EtcdServer.checkMembershipOperationPermission.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok n
-  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD⟩
+  intro s E ctx cd tok au n
+  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   ihave #Hnil := srvAdminNilOk_of_srvAuthAt s E $$ Hau
   iunfold srvAuthAt at Hau
   icases Hau with ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #Hast⟩

@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseLe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__newHeader
 public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Leases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheckLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RevokeCtx
 
 @[expose] public section
 
@@ -48,8 +49,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
     EtcdServer.LeaseLeases.spec (GF := GF) (hG := hG) := by
   intro s E γr γl ctx cd tok r mid cid n m
   wp_start as ⟨#Hsr, #Hhf, Hst, Hrk, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, HRD, #Hpool, %Hb1, %Hb2⟩
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
-  · iintro !> %h; iapply HtokC; ipureintro; exact h
+  ihave #Hdis := isServerReadM_disabledGate γr.kv.au s E γr $$ Hsr
   ihave #Htx : mvcc.txnCtx (GF := GF) ctx cd $$ []
   · iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hlr' := Hlr
@@ -64,8 +64,8 @@ theorem EtcdServer.LeaseLeases.wp_proof
   ihave ⟨#Hobj, #Hid⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hls
   (try wp_auto)
   -- `if err := s.checkLeaseLeases(ctx, ls); err != nil { return nil, err }`
-  wp_apply (hChk s E γl ctx cd tok sl ls (DFrac.own 1) n li) $$ [$HRD $Hst $Hsl]
-      as %err ⟨HRD, Hst, Hsl, %Hoff, #Herr, Hok⟩
+  wp_apply (hChk s E γl ctx cd tok γr.kv.au sl ls (DFrac.own 1) n li) $$ [$HRD $Hst $Hsl]
+      as %err ⟨HRD, Hst, Hsl, #Hoff, #Herr, Hok⟩
   · iframe #
     isplitr
     · ipureintro; exact Hb1
@@ -73,7 +73,15 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iframe Hobj Hlive
   (try wp_auto)
   rcases err with ei | _
-  · (try wp_auto)
+  · -- (no-mode N3 m5a) an error means the store answered enabled; at `au = false` it never does
+    have hne : (GoInterface.ok ei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
+    ihave #Hen := Hoff $$ %hne
+    rcases Bool.eq_false_or_eq_true γr.kv.au with hau | hon
+    rotate_left
+    · ihave Hf := isServerReadM_enabledFrom_true _ s E γr n hon $$ [$Hsr $Hen]
+      imod Hf with %hf
+      exact hf.elim
+    (try wp_auto)
     iapply HΦ
     iframe HRD Hst Hrk
     iright
@@ -82,11 +90,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iframe Herr
     isplitr
     · ipureintro
-      refine ⟨rfl, ?_, ?_⟩
-      · intro h; cases h
-      · cases hon : γr.kv.au
-        · cases Hoff hon
-        · rfl
+      exact ⟨rfl, (by intro h; cases h), hau⟩
     ihave #Hap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
     · iPkgInit
     iapply authErrVarIs_leaseNotFound_absurd $$ [$Hap $Hlp $Hev]
@@ -114,9 +118,10 @@ theorem EtcdServer.LeaseLeases.wp_proof
       iapply BigSepL.bigSepL_nil.2; itrivial
   wp_for IH
   wp_if_destruct
-  · have hjl : (sint.Z j).toNat < ls.length := by unfold sint.nat at Hsll; word
+  · have Hif' : sint.Z j < sint.Z sl.len := by first | exact Hif | simpa using Hif
+    have hjl : (sint.Z j).toNat < ls.length := by unfold sint.nat at Hsll; word
     obtain ⟨x, Hx⟩ : ∃ x, ls[(sint.Z j).toNat]? = some x := ⟨_, List.getElem?_eq_getElem hjl⟩
-    have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj.1, Hif⟩
+    have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj.1, Hif'⟩
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z j) _ _ x.1 Hj.1 $$ [Hsl] as Hsl
     · iframe; ipureintro; simp only [List.getElem?_map, Hx, Option.map_some]
@@ -146,8 +151,9 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iexists _, x.2
     iframe
     ipureintro
-    simp only [List.length_take, List.getElem?_map, and_true]
+    simp only [List.length_take, List.getElem?_map, _root_.and_true]
     rw [Nat.min_eq_left (Nat.le_of_lt hjp), Hx]; rfl
+  have Hif' : ¬ sint.Z j < sint.Z sl.len := by first | exact Hif | simpa using Hif
   have hall : ps.take (sint.nat j) = ps := by
     apply List.take_of_length_le; rw [Hj.2.2]; unfold sint.nat at *; word
   rw [hall] at *

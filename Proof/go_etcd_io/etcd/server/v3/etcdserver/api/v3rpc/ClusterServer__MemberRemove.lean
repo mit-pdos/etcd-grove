@@ -39,15 +39,16 @@ theorem v3rpc.ClusterServer.MemberRemove.wp_proof
     (hM2P : v3rpc.membersToProtoMembers.spec (GF := GF) (hG := hG))
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.ClusterServer.MemberRemove.spec (GF := GF) (hG := hG) := by
-  intro p s cl E ctx cd tok r dq id Pin Pm Qm Qin n
-  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokC, HRD, HPin, HPm, Hr, #Hmay, #Hconf⟩
+  intro p s cl E ctx cd tok au r dq id Pin Pm Qm Qin n
+  wp_start as ⟨#Hcs, #Hh, #Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD, HPin, HPm, Hr, #Hmay, #Hconf⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   ihave #Hcs' := Hcs
   iunfold v3rpc.clusterServerIs at Hcs'
   icases Hcs' with ⟨#Hcl, #Hsv⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hRM s E ctx cd tok id Pin Pm (memChkAns Qm) (memCfgAns Qin) n) $$ [$HRD $HPin $HPm]
+  wp_apply (hRM s E ctx cd tok au id Pin Pm (memChkAns Qm) (memCfgAns Qin) n) $$ [$HRD $HPin $HPm]
     as %sl %err ⟨HRD, Hout⟩
   · iframe #
   (try wp_auto)

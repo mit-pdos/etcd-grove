@@ -70,7 +70,9 @@ abbrev EtcdServer.LeaseRevoke.spec : Prop :=
       isServerReqM ρ.kv.au s E ρ ∗ srvAuthAt s E ∗ auth.authPubLbM E.authMode n ∗
       srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜ρ.kv.au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗
+      trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
       leaseRevokeReqRO r id ∗
       leaseRevokePermitM ρ.kv.au ρ.raft ρ.kv (hdrBoundM true s E tok) id Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseRevoke"))

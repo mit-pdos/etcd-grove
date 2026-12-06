@@ -463,7 +463,7 @@ theorem EtcdServer.start.wp_proof
       iexists vq0.gen
       iframe G1 G2
     iframe G3
-    ipureintro; exact Hbound
+    ipureintro; exact ⟨Hbound, by rw [hm]; rfl⟩
   ihave #Hsa : isServerApplyAll s γr $$ []
   · iunfold isServerApplyAll
     iunfold srvApplyAllBuilt at Hsab
@@ -604,7 +604,7 @@ theorem EtcdServer.start.wp_proof
     · iapply readBound_of_read C s E vd.auth hm $$ [$HaR $R6 $Hrdy]
     isplitr
     · iexact Hlck
-    ipureintro; rfl
+    ipureintro; exact ⟨rfl, γa, hm⟩
   -- `go s.run()`, with the write budget backed by time receipts (D19b; made by `NewServer` since
   -- M2's item 15, stage B3)
   iunfold srvWTBudget at HWB
@@ -665,8 +665,15 @@ theorem EtcdServer.start.wp_proof
     isplitr
     · iapply srvRevokeOuterPool_intro s γr γg γB $$ HBp
     isplitr
-    · iintro !> %Hoff
-      rw [hon] at Hoff; cases Hoff
+    · -- (no-mode N3 m5a) at the deployment's auth setting `false`, the views keyed on it; the store
+      -- runs at `.on γa`
+      isplitr
+      · iintro !> %Hoff
+        have hk : γr.kv.au = false := by subst Hρrd; exact Hoff
+        isplitl
+        · rw [← hk]; iexact Hreq
+        · rw [← hk]; iexact Hrd
+      ipureintro; exact ⟨γa, hm⟩
     iframe HNR
     iexists cctx, _
     iframe Hctx Hcctx Hclib Hcspan Hcst
