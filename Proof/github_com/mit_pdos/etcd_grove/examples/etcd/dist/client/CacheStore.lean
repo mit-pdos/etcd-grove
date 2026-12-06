@@ -155,6 +155,28 @@ instance cacheInOk_persistent (w : Nat) (id : w64) (i : GoInterface) :
     Persistent (cacheInOk (GF := GF) w id i) := by
   unfold cacheInOk; infer_instance
 
+/-- An `Input` whose slices are nil holds the model input of its scalar fields (`cacheGen`'s literals). -/
+theorem inOwn_cacheLeaf (x : Input) (m : InM) (hc : x.Cmps' = slice.nil) (ht : x.Then' = slice.nil)
+    (he : x.Else' = slice.nil) (hs : x.Subs' = slice.nil)
+    (hm : m = ⟨x.Kind', x.Key', x.Val', x.End', x.Ign', x.Opt', [], [], [], []⟩) :
+    ⊢ inOwn (GF := GF) x m := by
+  subst hm
+  unfold inOwn
+  rw [hc, ht, he, hs]
+  iintro
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  isplitl []
+  · iapply ownSlice_nil
+  isplitl []
+  · iapply ownSlice_nil
+  isplitl []
+  · iapply ownSlice_nil
+  iexists []
+  isplitl []
+  · iapply ownSlice_nil
+  iapply BigSepL2.bigSepL2_nil.2; iempintro
+
 end inputs
 
 end etcd_dist_client

@@ -165,3 +165,4 @@ genFrom: genAny liveBugShape
 Full:
 txnwork_Gen: Full genFrom
 txnwork_Keys: workloadKeys
+txnwork_Vals: valName

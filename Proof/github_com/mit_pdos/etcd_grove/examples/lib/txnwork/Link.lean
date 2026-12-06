@@ -128,6 +128,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Keys
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Model
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Vals
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.union
 public import Proof.go_etcd_io.etcd.client.v3.Compare
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.valName
@@ -596,6 +597,10 @@ theorem wp_Keys :
 theorem wp_Model :
     EtcdGrove.etcd_txnlin.Model.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Model.wp_proof wp_step wp_addConfig wp_closure wp_configEqual
+
+theorem wp_Vals :
+    EtcdGrove.etcd_txnlin.Vals.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.Vals.wp_proof wp_valName
 
 end links
 
