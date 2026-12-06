@@ -842,7 +842,7 @@ theorem kvTable_plainM (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (cmp : 
         unfold dispatchTable
         split
         · rfl
-        · rcases plainEntryM_lg_false cmp m hp ht hd rq hdec with h | ⟨-, h⟩
+        · rcases plainEntryM_lg_false cmp m hp ht hd rq hdec with h | h
           · exact chainTable_plain rq lt h.1 ch
           · exact chainTable_nonwrite rq lt (compactPropOk_nonwrite rq h) ch
       · rfl

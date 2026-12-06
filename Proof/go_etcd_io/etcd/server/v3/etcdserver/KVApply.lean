@@ -236,7 +236,7 @@ theorem batchStep_crev (c₀ : w64) (cmp : Bool) (lm : lease.Mode) (m : EntryMod
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | ⟨-, hc⟩ | hg | hr
+        rcases hm ht hd rq hdec with hp | hc | hg | hr
         · exact absurd hk (plainReq_nonCmp rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk

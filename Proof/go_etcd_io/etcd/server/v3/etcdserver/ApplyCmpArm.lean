@@ -177,7 +177,7 @@ def plainOrCmpG (lm : lease.Mode) (rq : apply.IRRModel) : Prop :=
 theorem plainOrCmpG_of_entryM (cmp : Bool) (lm : lease.Mode) (m : EntryModel) (h : plainEntryM cmp lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel)
     (hdec : apply.irrDecode m.data = some rq) : plainOrCmpG lm rq := by
-  rcases h ht hd rq hdec with h | ⟨-, h⟩ | h | h
+  rcases h ht hd rq hdec with h | h | h | h
   · exact Or.inl (Or.inl h.1)
   · exact Or.inl (Or.inr h)
   · exact Or.inr (Or.inl h)
@@ -414,7 +414,7 @@ theorem backendStep_kvEntryM (c₀ : w64) (lt : LeaseTable) (cmp : Bool) (lm : l
     (hb : apply.backendStep rq log oc) :
     oc.logAfter log = kvEntry c₀ (apply.alarmChain false false false) lt log m := by
   have hb' : apply.chainStep apply.backendStep .backend rq log oc := hb
-  rcases hp ht hd rq hdec with hpl | ⟨-, hc⟩ | hg | hr
+  rcases hp ht hd rq hdec with hpl | hc | hg | hr
   · rw [backendStep_plain lt rq log oc hpl.1 hb]
     have hng : apply.dispatchKind rq ≠ .leaseGrant := by
       intro hk; have h := hpl.1; unfold plainCover at h; rw [hk] at h; exact h

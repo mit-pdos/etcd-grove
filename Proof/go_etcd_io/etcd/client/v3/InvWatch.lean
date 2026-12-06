@@ -475,7 +475,6 @@ theorem srvKVFacts_cmp (V : WEnv GF) (c : Int) :
   icases Hk with ⟨%on, %γr, -, -, %Hs, %Ht⟩
   rw [Ht.2]
   iunfold srvApi.crevOk at Hc
-  icases Hc with ⟨Hc, -⟩
   rw [kvCmpPermit_same γr.kv V.kv Hs]
   iexact Hc
 

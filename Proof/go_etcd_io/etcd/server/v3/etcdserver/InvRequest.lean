@@ -1849,20 +1849,6 @@ theorem reqPropOk_of_W (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMod
     reqPropOkW (GF := GF) γk rq Qr ⊢ reqPropOk γk rq Qr := by
   iintro H; iunfold reqPropOk; ileft; iexact H
 
-/-- **Off, only the write forms** (the compaction form needs the mode on, the grant form a cluster
-that grants leases). -/
-theorem reqPropOk_off (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF)
-    (h : γk.cmp = false) (hl : γk.lg = false) :
-    reqPropOk (GF := GF) γk rq Qr ⊢ reqPropOkW γk rq Qr := by
-  unfold reqPropOk
-  iintro (H | ⟨%hc, -⟩ | ⟨%hg, -⟩)
-  · iexact H
-  · rw [h] at hc; exact absurd hc.1 (by decide)
-  · have hn : γk.lm = .none := by simpa [KVNames.lg_eq] using hl
-    rcases hg.1 with hg | hr
-    · exact absurd hn hg.1
-    · rw [hn] at hr; exact absurd hr.1 (by decide)
-
 /-! ### Reads: a client's deposit and the results of a list of clients -/
 
 /-- **The KV state of the committed log `L` in the auth mode `off`** (its model's, as the KV
