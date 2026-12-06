@@ -154,7 +154,8 @@ theorem isReqAuth_of_authInv
     imod (authPubLbM_zero (GF := GF) M) with #Hlb0
     iapply (hCtx st R M 0 ctx (auth.mdTokenOf md)) $$ [Hen]
     · iframe; iframe #
-      iintro !> %_
+      iintro !> %_ -
+      imodintro
       iapply auth.ctxToken_of_ctxInMD ctx md $$ Hmd
     iintro !> %a %err ⟨Hen, #Ha, #Herr, -, -, -, -⟩
     iapply HΦ

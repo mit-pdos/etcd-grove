@@ -153,6 +153,7 @@ section tokgate
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
 
 /-- **The token gate keyed on the store's own verdict** (no-mode N3 m5a, 2026-12-06): the context
 carries the token `tok` once `IsAuthEnabled` has answered `true` (`authStore.AuthInfoFromCtx` reads
@@ -175,7 +176,8 @@ theorem auth.tokGate_of_au (au : Bool) (M : auth.AuthMode) (ctx : GoInterface)
       □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗ auth.ctxToken ctx tok) := by
   iintro ⟨#Ht, #Hd⟩ !> %i #Hv
   cases au
-  · imod (Hd $$ %rfl %i Hv) with %hf
+  · ihave Hf := Hd $$ %rfl %i Hv
+    imod Hf with %hf
     exact hf.elim
   · imodintro; iapply Ht; ipureintro; rfl
 
