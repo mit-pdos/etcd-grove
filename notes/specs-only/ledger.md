@@ -22209,6 +22209,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `reqP_anss_le`/`reqP_anss_le_succ` (from `reqP` of `n + 1` requests and the authority at `ans`, `n ≤ ans.length`).
   No spec text changes; `roundTrip` re-proved from `convC`'s lower bound (`ans.length = rs.length`), `oneShot`,
   `session`, `defrag` unchanged (they write through `roundTrip`). Decided: OK (coordinator-E, #88 7454638768).
+- **Tenth (H36; finding (C) of W3d).** `reqP` bounded no request's encoding, so a frame's header (its body's length
+  mod `2^64`) did not determine its body, and the server could not parse what it read. Counter-model: `k.reqs =
+  [begin false, op o]`, `o` a `kRange` with `Bucket = "b"`, `Key = "a"`, `End` of length `2^64` starting `"a\0"` (`opOk`
+  bounds no `End`); the stream `frames [begin false] ++ frame (encReq (op o))` meets `□ reqP`; the server reads the
+  header `u64 44` and a 44-byte strict prefix of `encReq (op o)`, `dec.op` decodes `End = []` (unbounded) and `ok`,
+  `runOp` answers both keys of `b = {a, b}` where `ansFor`'s `op` row needs `o`'s `[a]`: `send`'s `□ ansP` is false.
+  The same for `serve`'s first request. Change (definitions, `Proto.lean`): `reqP` carries
+  `⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝` (as `ansP`, fifth bullet), and so does `convC` (what `roundTrip` needs for
+  the requests before; `conv_register` at `[]`); `roundTrip` gets the new request's bound from `send`'s slice
+  (`ownSlice_len`). No spec text changes. Decided: OK (coordinator-E, #88 7454989840).
 
 ## 2026-12-06 — `server.serveSession`'s post gives the connection, not the conversation (W3d; #88 workload lead, helpers H32/H36; decided, coordinator-E OK on #88 7454609551 (A))
 

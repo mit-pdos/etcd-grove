@@ -320,11 +320,13 @@ def convSlot (cn : Nat) (γs : SlotNames) (k : ConvNames) : IProp GF :=
 /-- **What the checker writes on `cn`**: the frames of its conversation's requests, request `i+1`
 only once it holds the answers `0..i` (a lower bound of `k.anss` at least `rs.length - 1` long: the
 server, whose authority of `k.anss` is at the answers it wrote, never reads a request past an answer
-it failed to send; `reqP_anss_le`). -/
+it failed to send; `reqP_anss_le`); each request's body shorter than `2^63` (a Go slice's, so that a
+frame's header determines its body: #88 7454989840). -/
 def reqP : Proto GF := fun cn W =>
   iprop(∃ (γs : SlotNames) (k : ConvNames) (rs : List Req), convSlot cn γs k ∗
     monoListLbOwn k.reqs rs ∗ ⌜W = frames (rs.map encReq) ∧ reqsOk rs⌝ ∗ commitAsked k rs ∗
-    ∃ ans : List Ans, monoListLbOwn k.anss ans ∗ ⌜rs.length ≤ ans.length + 1⌝)
+    ∃ ans : List Ans, monoListLbOwn k.anss ans ∗ ⌜rs.length ≤ ans.length + 1⌝ ∗
+    ⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝)
 
 /-- The answer `a` to the `i`-th request `r` of `rs`, of the conversation `k` (the table of the file
 header). -/
@@ -366,14 +368,16 @@ def etcdapiAddr (a : GoString) : IProp GF :=
   iprop(addrProto (Gg := hG.goose_globalGS) a reqP ansP ∗ depSlotsCtx (Gg := hG.goose_globalGS))
 
 /-- **The checker's end of a conversation** (see the file header): the connection `c`, registered
-with `k`, its requests `rs` written and each answered (`ans`, read). -/
+with `k`, its requests `rs` written (each body shorter than `2^63`, for `reqP`) and each answered
+(`ans`, read). -/
 def convC (c : GoInterface) (k : ConvNames) (rs : List Req) (ans : List Ans) : IProp GF :=
   iprop(∃ (cn : Nat) (a : GoString) (γs : SlotNames) (b : Bool),
     net.isConn c cn false a ∗ convSlot cn γs k ∗ monoListAuthOwn k.reqs 1 rs ∗ ⌜reqsOk rs⌝ ∗
     commitAsked k rs ∗
     connEnd (Gg := hG.goose_globalGS) cn false reqP ansP (frames (rs.map encReq)) (frames (ans.map encAns)) ∗
     rdlTok (Gg := hG.goose_globalGS) cn false b ∗ ⌜ans.length = rs.length⌝ ∗
-    monoListLbOwn k.anss ans ∗ [∗list] i ↦ x ∈ ans, ansOk k i x)
+    monoListLbOwn k.anss ans ∗ ([∗list] i ↦ x ∈ ans, ansOk k i x) ∗
+    ⌜∀ r ∈ rs, (encReq r).length < 2 ^ 63⌝)
 
 /-- A connection the checker gave up on: enough to close it. -/
 def convDead (c : GoInterface) : IProp GF :=
@@ -447,8 +451,10 @@ theorem conv_register (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (c : GoIn
     exact absurd Ht (by simp [commitTxn])
   isplitr
   · ipureintro; rfl
-  simp
-  itrivial
+  isplitr
+  · simp
+    itrivial
+  ipureintro; simp
 
 /-- **The server's bound from the requests read** (for `serveSession`): the requests `rs` of a prefix
 `W` the protocol allows on the connection `cn` of slot `γs`, keyed `k`, are at most one more than the
@@ -460,7 +466,7 @@ theorem reqP_anss_le (cn : Nat) (γs : SlotNames) (k : ConvNames) (ans : List An
         ⌜W = frames (rs.map encReq) ∧ reqsOk rs ∧ rs.length ≤ ans.length + 1⌝ := by
   iintro #Hof Ha HP
   unfold reqP
-  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, -, %ans', #Halb, %Hle⟩
+  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, -, %ans', #Halb, %Hle, -⟩
   unfold convSlot
   icases Hslot with ⟨#Hof', -⟩
   icases depSlotOf_agree (Gg := hG.goose_globalGS) cn γs γs' k k' $$ Hof Hof' with %Hag

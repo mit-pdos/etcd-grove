@@ -47,7 +47,15 @@ theorem roundTrip.wp_proof (wp_send : send.spec (GF := GF) (hG := hG))
   wp_start as ⟨Hc, Hb, #Hca⟩
   unfold convC
   icases Hc with ⟨%cn, %a, %γs, %rb, #Hconn, #Hslot, Hreqs, %Hrok, #Hasked, Hend, Hrdl, %Hlen,
-    #Hanslb, #Hansok⟩
+    #Hanslb, #Hansok, %Hbnd⟩
+  ihave %Hbl := ownSlice_len $$ Hb
+  have hr63 : (encReq r).length < 2 ^ 63 := by
+    rw [Hbl.1]; have := Hbl.2; word
+  have Hbnd' : ∀ x ∈ rs ++ [r], (encReq x).length < 2 ^ 63 := by
+    intro x hx
+    rcases List.mem_append.1 hx with hx | hx
+    · exact Hbnd x hx
+    · rw [List.mem_singleton.1 hx]; exact hr63
   unfold connEnd
   icases Hend with ⟨Hsend, Hrecv⟩
   iapply fupd_wp
@@ -64,7 +72,7 @@ theorem roundTrip.wp_proof (wp_send : send.spec (GF := GF) (hG := hG))
     iexists ans
     iframe Hanslb
     ipureintro
-    simp [Hlen]
+    exact ⟨by simp [Hlen], Hbnd'⟩
   try wp_auto
   wp_apply wp_send c cn false a reqP (frames (rs.map encReq)) b (encReq r) dq $$ [Hb Hsend]
     as %okS ⟨%w, Hb, Hsend, %Hw⟩
@@ -148,8 +156,10 @@ theorem roundTrip.wp_proof (wp_send : send.spec (GF := GF) (hG := hG))
   · ipureintro; simp [Hlen]
   isplitr
   · iapply monoListLbOwn_le _ hpre $$ Hlb'
-  iapply BigSepL.bigSepL_snoc.2
-  iframe Hansok Hx
+  isplitl
+  · iapply BigSepL.bigSepL_snoc.2
+    iframe Hansok Hx
+  ipureintro; exact Hbnd'
 
 end proof
 
