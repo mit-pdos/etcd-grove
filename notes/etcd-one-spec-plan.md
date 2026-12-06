@@ -143,6 +143,27 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   goal is `▷ (…)`. Fix: `inext` before that `iintro` (as `wp_proofC` does). `NewServerR`/`NewServerCrash` not reached
   yet (they import `NewServerRAt`); wp_proofC's same post code already has its `inext`.
   Next: that fix and a rebuild of the same targets; then task 3 (M2 steps 0–1) and step 2 as planned above.
+- **M2d (2026-12-06, agent OS-M2d): steps 0-1 committed (`761f5c5f3f`), build launched** (fk-lean2, seed e52e, the 45
+  `--leaves` of `Spec/…/NewServer.lean` + `NewServerArm.lean`; result: see the next entry). Step 0: plan's `wp_NewServerG`
+  did not exist, so today's `NewServer.spec` is **renamed** `NewServer.specOff` (same text; the generated Link needs a
+  spec name), its proof `NewServer.wp_proofOff : ∀ cmp, NewServer.specG false cmp`, `newServerMode.wp_proof` takes `∀ cmp,
+  NewServer.specG false cmp`; lists: `etcdserver_NewServer+Off` (server, common `@`); Links regenerated. Step 1:
+  `NewServer.specCase κ ds on cmp` (specOne's body) and `NewServer.spec := ∀ κ ds on cmp, specCase …` in
+  `Spec/…/NewServer.lean` (imports `MemberDir`); `NewServerOne.lean` deleted; `NewServerArm.lean` (defs): `dsProved` (a
+  match: `(solo, fresh|stopped)` True), `abbrev NewServer.arm.law := specCase`. Tier check ok. No trust/premise/statement
+  change. **Step 2 not written** (budget). What it needs, found: (1) post, `(solo, fresh)`: `srvBuiltG ∗ srvBuildGap` ⊢
+  `isServerBuiltM` (`isServerBuilt_of_gapM`, StartOn) ⊢ `srvBuiltRC`: `isServerBuiltM_C` (AuthCompRows) only frames its
+  `srvStop.slot`, but the slot's `∃ cfg γk` loses `γk`, so a slot-free copy `isServerBuiltM_RC` (its proof less `iframe
+  Hsk`) is needed (a lemma in the proof file or AuthCompRows); its `hC : E.authMode = C.mode` from `E.authOn = on`
+  (`AEnv.authOn := authMode.isOn`) and `on → authMode = .on γa`; then `MemberDir.srvBuiltS … []` is it at `startKV on kv [] =
+  bootKVOf on` (definitional), `at₀ = 0`, `LW = rnWalTokLM false … = rnWalTokL` (`bif`). (2) `srvLeaseRun … (.fresh _) ∅`:
+  `recs = ls = []`, `lease.srvInv` is `srvInvAt … (∅,∅,∅)` (sealed: `lease.srvInv` unfold needs `import all` of LeaseApi, or
+  a law `srvInv_iff_at` there), with `recMap [] = ∅`, `recTTLs mt [] = ∅` to check. (3) pre: `wal.bootRes_intro` (WalApi)
+  from `memberAreasFresh cfg.DataDir'` and `cfgOk`'s WAL tie; `raft.nodeStartAt_boot_iff`, `snap.dirFresh_elim` (γd),
+  `srvReqIds_elim` (gives `ρ.ids.pfx`; `Φs := fun _ _ _ _ => srvFloorFact E₀`-style choice for `Φs ρ.ids.pfx = srvFloorFact
+  E₀`), `lease.lessorFresh_elim`, `auth.namesFresh_on_iff`/`_off`, `rafthttp.memberNet_elim` (netHttpOk, `γn.N/dir`,
+  `netDirOk`, `rafthttp.bootCfg`). (4) Link (step 3): `etc/gen-link.py` emits `theorem r : spec := wp_proof args` with
+  instance binders only (SEM_PREMISES), no ordinary hypothesis; so `hU` needs the plan's hand-written linking module.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
