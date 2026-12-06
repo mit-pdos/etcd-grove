@@ -85,7 +85,7 @@ theorem bR_toCur (g : CsG) (a a' : BAbs) (hd : treeData a'.cur = treeData a.cur)
   iframe Hv Hr
   iexists H, y; iframe; ipureintro
   obtain ⟨hc, -, hle, hy, hpc, -⟩ := Hf
-  refine ⟨hc, hc, hle, ?_, .inr rfl, hi'⟩
+  refine ⟨hc, hc, hle, ?_, .inr rfl, BRInit.of_ne hi'⟩
   rcases hpc with h | h
   · omega
   · rw [h] at hy; exact hy

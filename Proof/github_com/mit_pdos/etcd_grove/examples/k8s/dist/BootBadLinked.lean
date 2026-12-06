@@ -241,7 +241,7 @@ theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l :
 the members-only boot at `.none` at `d.cluster` when it is well-formed (`etcdMembersBootNC_none`), by
 `etcdBootNCBad_holds` otherwise. -/
 theorem k8sBootNCBad_holds : K8sBootNCBad := by
-  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips G hb
+  intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have Hk : ∀ m : Expr × state, (extLocal Fs.fsExt m.2.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"" →
       ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
@@ -254,7 +254,7 @@ theorem k8sBootNCBad_holds : K8sBootNCBad := by
   · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
     rw [hba]
     have HE := etcd_dist.etcdMembersBootNC_none d.cluster Hc boot Hbf Henv σs Hσs HEnv
-      (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))) Hfips hb
+      (fun σ hσ => Hbinlog σ (List.mem_append_left _ (List.mem_append_left _ hσ))) Hfips Hmux hb
     have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
         (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
       simp only [machines, etcd_dist.servers, serverProg, List.append_assoc]

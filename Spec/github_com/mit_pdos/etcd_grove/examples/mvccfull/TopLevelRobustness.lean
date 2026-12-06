@@ -34,16 +34,17 @@ open Iris Iris.BI
 
 section adequacy
 
-attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue
-  etcdFsExts_hasFs etcdFsSem etcdFsSemOk etcdFsNoErr
+attribute [local instance] etcdFsExts etcdFsExtsReal etcdFsExtsInterp etcdFsExtsReal_hasIdIssue
+  etcdFsExtsReal_hasFs
 
 variable [go_gctx : GoGlobalContext]
 
-/-- **`mvccfull_safe` as a robustness statement** (`Robustness.Robust`,
+/-- **`mvccfull_safe` as a robustness statement** (`Robustness.RobustWithAssumption`,
 `Robustness/Statement.lean`): the program alone on one machine that never crashes, a fresh Go
-process (`Robust`'s premise): in every execution of fewer than `mvccfullSteps` (`2 ^ 48`) steps along
-which fewer than `mvccfullThreads` (`2 ^ 28`) threads are live, no thread is stuck and none has an
-unrecovered panic, so none of the tester's checks fails.
+process (`Robust`'s assumption): in every execution of fewer than `mvccfullSteps` (`2 ^ 48`) steps along
+which fewer than `mvccfullThreads` (`2 ^ 28`) threads are live and every step satisfies etcd's
+environment assumptions (`etcdEnvAssumption`), no thread is stuck and none has an unrecovered panic, so
+none of the tester's checks fails.
 
 **The program** (`mvccfullProgram r`, `TopLevelDefs.lean`): `mvccfull`'s initialization, then
 `MainAt(r)`, which returns at once unless the directory `r` fits (`dirFits`); draws a configuration
@@ -63,9 +64,18 @@ positive: `HashByRev`, `Hashes`, and `Run`'s final `hashes()`, excluded until st
 stores' reader tokens are sized for `2 ^ 28` threads), not a limit of the code. `mvccfullSteps`: the
 proof's cap, the run's receipt budget (`n` steps take `n + 1` receipts).
 
-**The premises.** The package assumptions of the translations (`mvccfull`'s, the server's, the
+**The assumptions.** The package assumptions of the translations (`mvccfull`'s, the server's, the
 cache's) and the `os` structs' field layouts, trusted; the file system at start (`Hfs`, `Fs.FsInit`) with `r` one of its roots (`Hr`). The extensions
-are the etcd examples' (`etcdFsExts`), with no file I/O error (`etcdFsNoErr`). And the initial-state assumptions, plain conditions on the
+are the etcd examples' (`etcdFsExts`), each with its own semantics (`etcdFsExtsReal`).
+
+**The environment assumptions** (`etcdEnvAssumption`, `Proof/.../examples/lib/etcdstart/FsExts.lean`, on
+every step of the execution; an execution that takes a step they exclude is covered up to that step;
+until 2026-12-04 the file extension's semantics restricted by them, `etcdFsSem`, #50): no file operation
+returns an I/O error where it could succeed (`NoIoErr`), **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after), and no `flock`/`mmap`/`munmap`
+error (`NoMapLockErr`); the crash conditions (`etcdCQ`) are vacuous: the machine does not crash. And the initial-state assumptions, plain conditions on the
 machine's initial state written in the statement: `ETCD_VERIFY` unset or empty (`HEnv`), gRPC's binary
 logging off (`Hbinlog`, `GRPC_BINARY_LOG_FILTER` unset or empty), and, the line before the conclusion, the process is launched with `GODEBUG`'s
 `fips140` setting unset or `off` (`crypto.fips140.godebugFips140`, Perennial's opaque text of the
@@ -85,8 +95,8 @@ def mvccfull_robust.spec : Prop :=
     (Hbinlog : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"") (j0 : Fs.Ino)
     (Hr : (r, j0) ∈ (extLocal Fs.fsExt σ.world).fs.roots),
     (crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") →
-    Robustness.Robust [] [(mvccfullProgram r, σ)] g (threads := mvccfullThreads)
-      (bound := mvccfullSteps)
+    Robustness.RobustWithAssumption etcdEnvAssumption [] [(mvccfullProgram r, σ)] g
+      (threads := mvccfullThreads) (bound := mvccfullSteps)
 
 end adequacy
 end EtcdGrove

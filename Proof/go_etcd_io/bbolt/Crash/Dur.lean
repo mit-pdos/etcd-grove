@@ -140,11 +140,23 @@ def CommitOk (C P : CommitSt) (Xc Xp : List w8) (s : CSt) : Prop :=
     P.hwm * 4096 ≤ s.m.lo ∧ C.hwm * 4096 ≤ s.m.lo ∧ s.m.size % 4096 = 0 ∧
     s.vmeta.lo = s.m.size ∧ s.vmeta.hi = s.m.size ∧ WrIn s
 
+/-- **Pages 2 and 3 are `init`'s, durably** (the init ordering's second case): a crash leaves at
+least four pages, and every candidate of pages 2 and 3 is `init`'s byte. -/
+def InitRight (s : CSt) : Prop :=
+  16384 ≤ s.vmeta.lo ∧
+    ∀ b, 8192 ≤ b → b < 16384 → ∃ c, crashCands s b = some c ∧ ∀ q ∈ c, q.1 = initByte b
+
+/-- **The init ordering** (#88 B7, the lead's option (i)): the fork's `init` writes and syncs its
+freelist and root pages (pages 2 and 3) with zero meta pages before it writes any meta byte; so either
+every candidate of the two meta pages is zero, or pages 2 and 3 are `init`'s durably (`InitRight`). -/
+def InitOrd (s : CSt) : Prop :=
+  (∀ b < 8192, ∀ c, crashCands s b = some c → ∀ q ∈ c, q.1 = 0) ∨ InitRight s
+
 /-- **The init facts**: every candidate of the first four pages zero or `init`'s byte, the page
-cache too, and at most four pages. -/
+cache too, at most four pages, and the init ordering (`InitOrd`). -/
 def InitOk (s : CSt) : Prop :=
   (∀ b < 16384, ∃ c, crashCands s b = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte b) ∧
-    (∀ b x, s.bs[b]? = some x → x.1 = 0 ∨ x.1 = initByte b) ∧ s.vmeta.hi ≤ 16384
+    (∀ b x, s.bs[b]? = some x → x.1 = 0 ∨ x.1 = initByte b) ∧ s.vmeta.hi ≤ 16384 ∧ InitOrd s
 
 /-- The slot `Open` poisons while `C` is committed: the one not `C`'s current meta's. -/
 abbrev pzSlot (C : CommitSt) : Nat := (C.txid + 1) % 2

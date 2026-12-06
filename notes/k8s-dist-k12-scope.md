@@ -495,7 +495,7 @@ history counted by an Observer); store API servers are `nvStoreNode` (StoreNode 
 - `RawOK` skip: 0 answers lost of 27,605; never the skip reason (removing it changes no observed run).
 
 **FsInit** is *not* redundant today: `etcdFsSem = Fs.fsSemWithS etcdSQ (fun _ _ => True)`, and `fsSemWithS`
-(`GooseLang/Ext/Fs/Premises.lean`) sets no `initLocal`, so it keeps `ExtSemantics`'s default `True`
+(`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`)) sets no `initLocal`, so it keeps `ExtSemantics`'s default `True`
 (Perennial `Lang.lean`); only `Fs.fs_semantics` has `initLocal := FsInit`. `NetExts.lean`'s header says so.
 
 ## Coordinator note (etcd-grove-03, 2026-11-29, after K10-8)

@@ -214,7 +214,7 @@ past the size is covered too). Measured on C
 candidates were the stale `53` and the written `43`). **Pending the user's review** (P1 of
 `eof-page.md`, 2026-11-13).
 
-**Client premises** (`Premises.lean`, never part of these semantics): a theorem may assume of its
+**Client premises** (`Assumptions.lean`, never part of these semantics): a theorem may assume of its
 crashes more than this rule gives, as a stated premise on its executions. `SectorWhole` is one:
 each 512-byte sector of the files it covers comes back as one state of that sector (`valAt` at one
 stamp). It is false of Linux in general (the measurements above) and a known limitation, stated

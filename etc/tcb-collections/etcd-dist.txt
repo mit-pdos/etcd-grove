@@ -147,6 +147,7 @@ axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
+opaque Perennial.net.http.godebugHttpmuxgo121
 opaque apply.backendUnderQuota
 opaque auth.roleEncode
 opaque auth.userEncode

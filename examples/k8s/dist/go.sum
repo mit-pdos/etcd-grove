@@ -108,8 +108,8 @@ github.com/upamanyus/bbolt v0.0.0-20261125221737-2f6fcfff7e4b h1:M1RVFcEBzyxBtpv
 github.com/upamanyus/bbolt v0.0.0-20261125221737-2f6fcfff7e4b/go.mod h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk=
 github.com/upamanyus/bbolt v0.0.0-20261126165151-2c660eec26ad h1:CKm4BNDjBNQiia8FyFM6MViNlj/nuxqvK0yZfnSpMb0=
 github.com/upamanyus/bbolt v0.0.0-20261126165151-2c660eec26ad/go.mod h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk=
-github.com/upamanyus/bbolt v0.0.0-20261204004040-908460147c60 h1:cwBxIQvU22HutjxNuXlj1GtteDhv8jvQpZD1U0uJHUg=
-github.com/upamanyus/bbolt v0.0.0-20261204004040-908460147c60/go.mod h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk=
+github.com/upamanyus/bbolt v0.0.0-20261205174812-8ca0aa7c0435 h1:zKduZeHYiBTG3TEbpE7mD4pCFh5mhrl2y6yDujyYtKY=
+github.com/upamanyus/bbolt v0.0.0-20261205174812-8ca0aa7c0435/go.mod h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk=
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261128085012-be2e2542fe89 h1:76QxpuuGb0POBDFU9QmvzJH37bZ42RQRlYUnUCsBmSk=
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261128085012-be2e2542fe89/go.mod h1:/DuZ/osddKIES1LfZeye/OS8B5pOfQ1XkTzP6Z/t8Gk=
 github.com/upamanyus/etcd/api/v3 v3.0.0-20261205215301-a86c6b48653c h1:+jRm5r9ztrE1tBaA1PTJKJ63MLDCnzZIbCb2z9TZryc=

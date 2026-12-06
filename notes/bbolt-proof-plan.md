@@ -149,7 +149,7 @@ frozen public statement changed):
    `store_release` takes that (`releaseRange(minid, t - 1)` wraps at `t = 0`, and `t + 1` must not
    wrap). **Open gap for U11:** `fileHolds`' `metaOk` allows a current meta of txid 0 (meta 1
    invalid), which bbolt then serves to readers; this is a real (edge) bbolt behavior,
-   `nonissues/bbolt-txid0-reader-release.md`. U11 must establish `1 ≤ C.txid` at `Open`: it needs
+   `issues/bbolt-init-torn-meta-reader-pages-reused.md` (was `nonissues/bbolt-txid0-reader-release.md`). U11 must establish `1 ≤ C.txid` at `Open`: it needs
    a premise (a frozen statement) or a code fix. Reported, not decided here.
 7. `0 < n` on `alloc` (as a hypothesis of `mvccView_alloc`/`storeOK_alloc`/`store_alloc`, not in
    `canAlloc`: `Interface__Allocate`'s spec is frozen; `allocRes` and `Tx.allocate` give it).
@@ -342,7 +342,8 @@ items 4 and 5 and need the same edits.
    after `init` (D22 excludes an in-process tear, the fork's `init` is crash-safe, `WriteTo`
    copies a database of txid at least 1). `fileHolds_new` is unaffected (a fresh file is the
    `size = 0` case). U11 gets `1 ≤ C.txid` for `metaR` (U3's fix 6) from `fileHolds_decode`;
-   `nonissues/bbolt-txid0-reader-release.md` is now `blocks-proof: no`.
+   `nonissues/bbolt-txid0-reader-release.md` was then `blocks-proof: no` (2026-12-05: superseded by
+   `issues/bbolt-init-torn-meta-reader-pages-reused.md`, `blocks-proof: yes`: a torn `init` leaves it).
 2. **`wdbOK_free`** (U8's `Rebalance/Free.lean`) is proved, over `Model/Store`'s new public
    `pendSlots_freePages`, `pendingIds_freePages_perm`, `freePages_pending_lookup`,
    `freePages_pending_mono`, `mem_pagesSlots_iff`, `runIds_mem_toNat`, `toNat_W64_of_lt` (public
