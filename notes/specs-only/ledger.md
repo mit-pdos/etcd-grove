@@ -22870,3 +22870,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
+
+## 2026-12-06 — `Tx.WriteTo.spec` takes a bounded writer, `io.writerOkLe w boltMaxMapSize` (#88 W3e, `server.snapshot`; decided, coordinator-E OK on #88 7457573510)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean`; new vocabulary `io.writerOkLe`, `io.writerOk_le`
+  (`Proof/io/SectionReader.lean`, beside `io.writerOk`).
+- **Defect.** `Tx.WriteTo.spec` takes `io.writerOk w Wr http.errStrOk`: the writer's `Write` for any chunk after any
+  prefix, unbounded. No spec gives that of a `*os.File`: the file's stream (`io.writerStream`, `os.File.Write.wp_long`)
+  accepts at most `lim` bytes in all, `o0 + lim < 2 ^ 62` (the file model's bound). So `server.snapshot`
+  (`tx.WriteTo(fileWriter{f})`) cannot call it (the note's W3c, item 3 (b)).
+- **Evidence.** `WriteTo` writes the two meta pages, then `io.CopyN` of `tx.Size() - 2·pageSize` bytes of the file:
+  every prefix it writes is at most the image's length, `tx.Size() = hwm·pageSize ≤ boltMaxMapSize`, which the post
+  already gives (`bs.length ≤ boltMaxMapSize`, i88-wtlen).
+- **Proposed change.** `io.writerOkLe w L Wr E`: `io.writerOk` whose `Write` is promised only when
+  `bs.length + chunk.length ≤ L`; `io.writerOk_le : io.writerOk w Wr E ⊢ io.writerOkLe w L Wr E` (every `L`).
+  `Tx.WriteTo.spec`'s premise becomes `io.writerOkLe w boltMaxMapSize Wr http.errStrOk` (weaker premise: a
+  strengthening of a proved spec); the backend's `snapshot.WriteTo` (a pipe writer, unbounded) adapts through
+  `io.writerOk_le`, its spec unchanged.
+- **Decision.** Decided: OK (coordinator-E, #88 7457573510); the #88 workload lead updates `Tx.WriteTo`'s proof
+  (coordinator's assignment, the #88 lead idle). `io.writerOkLe` stays here until a separate Perennial proposal lands
+  (`notes/perennial-changes.md`).
