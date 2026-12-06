@@ -34,7 +34,6 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.Clus
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.DeploymentClass
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberKeepSlot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberSlotAlloc
-public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.NewServerDistCanonical
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MemberDirLaws
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CrashInterim
