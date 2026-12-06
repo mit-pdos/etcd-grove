@@ -1,5 +1,55 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
+## START HERE (WHR-2, 2026-12-06, step 1 in progress, WIP commit: build RED below `World`)
+
+- **Task 0 answered: the os model's `Write` loop retries** (`models/os/model.go:313-353`, `(*File).Write`):
+  `pwrite`s at `off + nn` until all of `b` is written or one fails; no `io.ErrShortWrite` (Go's is
+  always overridden by the errno, the model's comment cites `internal/poll/fd_unix.go:391-404`). A
+  crossing write lands its prefix (errno 0), and the retry starts at `maxBytes`, where it only stalls
+  under `NoFileMax`. Step 3's plan stands.
+- **Design change from the plan: the stall steps to `stallLoop`, not to itself.** `stallLoop`
+  (`SemOk.lean`) is `(rec f _ := f #()) #()`, which only steps to itself; `wp_stallLoop` (`World.lean`)
+  holds of any postcondition with no resource. Why: a self-step forces each caller's continuation to
+  rebuild its own precondition for a Löb IH after it has already split its resources; with the loop the
+  stall arm only gives the files' world back unchanged and `iapply wp_stallLoop`. `fsSemStall`
+  (`Stall.lean`, untrusted) changed accordingly; `fsExts_robust_stall` and `EnvTransfer` need only
+  `fsSemStall_step_ex` (the stall's target is irrelevant to them).
+- **Done (built green: `GooseLang.Ext.Fs.World`, `.Stall`):** `StallOp` moved to `SemOk.lean`;
+  `FsSelfStep o v h st e' h' st' := StallOp o ∧ e' = stallLoop ∧ h' = h ∧ st' = st`; `FsSemOk`'s field is
+  now `step_or_self` (FsStep ∨ FsSelfStep), with `FsSemOk.step_sub` a theorem of the old shape plus an
+  autoParam `hn : ¬ StallOp o` (so the 27 call sites with a literal non-stall op compile unchanged);
+  `FsStepSat`'s field `sat_or_self`, `FsStepSat.sat` the same way; `fsStepSat_and_left/right`,
+  `HandleShared`'s two instances, `noIoErr_step`/`noIoErr_pathErrno`/`noMapLockErr_step` (autoParam
+  `hn`); `fsSemStall_ok` (from `StepKeepsNS SQ`: keeps every non-`StallOp` step) and `fsSemStall_sat`;
+  the lifting lemmas `wp_os_stepXF/X/step/LX/L`, `wp_fs_stepMX/M` take `hn` (autoParam), and the stall
+  forms `wp_os_stepXS`/`wp_os_stepS` (continuation gets `FsStepV ∨ FsSelfStep`); `wp_ext_stallS`
+  (`WpPost.lean`: a call every step of which goes to `e0` has `e0`'s WP); the payoff rule
+  `wp_pwFinish_stall` (`NoErrSpecsOpen.lean`, not yet compiled: under `FsStepSat (NoFileMax Sio)` a
+  covered `PWriteFinish` of a write at `off ≥ maxBytes` has WP of anything). Generic callers given `hn`:
+  `Locks.lean` (`wp_osLockStepP`, `wp_osLockStep`), `TreeSharedStep.lean` (`wp_callEndS`),
+  `TreeSharedLog.lean` (the `wp_fs_stepMX op` caller).
+- **Users of `FsSemOk.step_sub`: 27 call sites in 11 files** besides `SemOk.lean` (`World` 4,
+  `NoIoErrSpecs` 4, `NoMapLockErrSpecs` 5, `NoErrRemoveSteps` 3, `NoIoErrResize` 2, `NoErrSpecsOpen` 2,
+  `Specs` 1, `TreeSharedOut` 1, `Proof/os/{OpenAbsentNE 1, RemoveAllNE 3, CrashFile 1}`); all but the
+  `StallOp` ones and the generic ones compile unchanged through the autoParam.
+- **Next (in order):** (1) `Write.lean:1265` `wp_osPWriteFinishKG`: switch to `wp_os_stepS`; right after
+  `iintro %e' %h' %st' %Hst`, `rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩`, and in the stall arm give the
+  world back: re-join `Htok` with `(BigSepM.bigSepM_delete … Hti).2` from `Hm Hbs Htok` (split at line
+  1292; `htm`/`htlo` rewrote their types), frame `HAb HAm HAf HAt Hcells Hσ`, `⌜⟨hwf, hcoh⟩⟩`, then
+  `iapply wp_stallLoop` (drop `Ht`). Same for the `FtruncateFinish` callers (`TruncateBig.lean:40`,
+  `Truncate.lean:1348`) and `FallocFinish` (`Falloc.lean:114`). (2) `Proof/os/CrashFile.lean`'s
+  `FsRetOp`/`fsOp_atomic`: a `StallOp` is no longer atomic (its stall steps to a non-value): add a field
+  `ne_stall : ¬ StallOp o` (pass it to `step_sub`) and drop the three `StallOp` instances; see what used
+  their atomicity. (3) The `*_noErr` lemmas on `StallOp`s (`pwFinish_noErr`, `ftFinish_noErr`,
+  `fallocFinish_noErr`): conclude `(∃ r, e' = Val r ∧ …) ∨ e' = stallLoop`, and their WP wrappers
+  (`wp_pwFinish_postNE`, `NoIoErrSpecs.lean:218/258`, `NoIoErrResize.lean:117`, `Proof/os/ResizeAu`,
+  `CrashStIL`, `CrashStILG`) need a `wp_ext_postS` that admits that arm (in its proof, the `stallLoop`
+  case is `wp_stallLoop`; `WpPost` must not import the fs files: take `e0` and its WP as arguments, as
+  `wp_ext_stallS`). (4) Build `GooseLang.Ext.Fs` + `Proof/os` + importers' leaves
+  (`etc/importers.py --leaves`), `etc/tier-check.py --check`. Step 2 (`etcdFsExtsStall`) not started;
+  `fsSemStall_ok` needs `StepKeepsNS (etcdSQ ∧ NoFileMax allIo)`: `noIoErr_noMapLockErr_keeps` plus
+  "`NoFileMax` holds of every non-`StallOp` step" (its two clauses are about `StallOp`s only).
+
 Scope probe WHR-1 (etcd-grove-03), read only, no Lean changed. Branch `wal-hdl-room/2026-12-06` off `lean`
 `6bab3b55d2`; the lent rows read on `b4r-wire/2026-12-06` (`52e22dfe9b`).
 

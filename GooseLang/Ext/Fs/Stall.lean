@@ -9,8 +9,8 @@ resize past it (the semantics has only `EFBIG` there). The semantics restricted 
 (`fsSemWithS SQ Q`: step `FsStep ∧ SQ`) then has a thread stuck where the real one is not, which no
 proof can show not stuck. `fsSemStall SQ Q` is that semantics with one step more, **a proof-only
 stall**: at the second step of a `pwrite`, `ftruncate` or `fallocate` (`StallOp`) from a state where the
-real semantics has a step and none satisfies `SQ`, the call steps to itself, nothing changing
-(`FsStallStep`). It is Upamanyu's choice on #50 (a stall, not `AngelicExit`).
+real semantics has a step and none satisfies `SQ`, the call steps to `stallLoop`, a pure expression
+that only ever steps to itself, nothing changing (`FsStallStep`). It is Upamanyu's choice on #50 (a stall, not `AngelicExit`).
 
 It is not a step of the real semantics and never a covered one: a covered step satisfies `SQ`, so it is a
 step of `fsSemStall`'s first kind (`fsExtsStall_extStep_env`). What the transfer needs of it is only
@@ -20,9 +20,8 @@ stuck in the real semantics (`Robustness.noPanics_ex`). So `fsExts_robust_stall`
 (`RobustWithAssumption.of_filtered_ex`, `Robustness/Transfer.lean`); `etcdstart/EnvTransfer.lean` does
 the same for the etcd deployments' extensions (`etcdNetExts_robust_stall`, `etcdFsExts_robust_stall`).
 
-Untrusted: a proof device. Nothing here is part of a statement. (Today's proofs are over `fsSemWithS`,
-where `NoFileMax` is not a filter; the program logic over `fsSemStall`, whose `FsSemOk` would have to
-admit the stall, is the WAL proofs' to add when they drop the `EFBIG` case.)
+Untrusted: a proof device. Nothing here is part of a statement. (The program logic admits the stall since 2026-12-06,
+`FsSemOk`'s `FsSelfStep` arm: `fsSemStall_ok`, `fsSemStall_sat`.)
 -/
 module
 
@@ -40,19 +39,15 @@ namespace Fs
 open Robustness
 
 
-/-- The calls a stall may stop: the second steps of `pwrite`, `ftruncate` and `fallocate`, where
-`NoFileMax` may leave no step. -/
-def StallOp (o : String) : Prop := o = "PWriteFinish" ∨ o = "FtruncateFinish" ∨ o = "FallocFinish"
-
 /-- **The proof-only stall**: the call `o` on `v` (one of `StallOp`'s), from a state where the real
-semantics has a step (`FsStep`) and none satisfies `SQ`, steps to itself, the heap and the state
-unchanged. -/
+semantics has a step (`FsStep`) and none satisfies `SQ`, steps to `stallLoop` (`SemOk.lean`: an
+expression that only ever steps to itself), the heap and the state unchanged. -/
 def FsStallStep [GooseExts] [GoGlobalContext] (SQ : StepAssumption) (o : String) (v : val)
     (h : GMap Loc (NonAtomic val)) (st : OsState) (e' : Expr) (h' : GMap Loc (NonAtomic val))
     (st' : OsState) : Prop :=
   StallOp o ∧ (∃ e0 h0 st0, FsStep o v h st () e0 h0 st0 ()) ∧
     (∀ e0 h0 st0, FsStep o v h st () e0 h0 st0 () → ¬ SQ o v st e0 st0) ∧
-    e' = ExternalOp fsExt.name o (Val v) ∧ h' = h ∧ st' = st
+    e' = stallLoop ∧ h' = h ∧ st' = st
 
 /-- **The semantics restricted by `SQ` and `Q`, with the proof-only stall**: `fsSemWithS SQ Q`'s steps
 (`FsStep ∧ SQ`) and `FsStallStep SQ`; its crashes and initial states are `fsSemWithS`'s. -/
@@ -73,6 +68,48 @@ theorem fsSemStall_step_ex [GooseExts] [GoGlobalContext] (SQ : StepAssumption) (
   rcases hs with ⟨hs, -⟩ | ⟨-, hex, -⟩
   · exact ⟨_, _, _, hs⟩
   · exact hex
+
+/-- `SQ` keeps a step of every call but a `StallOp`'s (`StepKeeps` off the stalls): where the stall stands
+in for the steps `SQ` excludes. -/
+def StepKeepsNS (SQ : StepAssumption) : Prop :=
+  ∀ [GooseExts] [GoGlobalContext] (o : String) (v : val) (h : GMap Loc (NonAtomic val))
+    (st : OsState) (e' : Expr) (h' : GMap Loc (NonAtomic val)) (st' : OsState), ¬ StallOp o →
+    (∀ l i b i' b', MapsTo st l i b → MapsTo st l i' b' → i = i' ∧ b = b') →
+    FsStep o v h st () e' h' st' () →
+      ∃ e'' h'' st'', FsStep o v h st () e'' h'' st'' () ∧ SQ o v st e'' st''
+
+/-- **The program logic holds of `fsSemStall SQ Q`** when `SQ` keeps every call's step but a
+`StallOp`'s: a step of it is an `FsStep` or a stall (`FsSelfStep`), and where `FsStep` has a step it
+has one, the stall when no step satisfies `SQ`. -/
+theorem fsSemStall_ok (SQ : StepAssumption) (Q : OsState → OsState → Prop) (hk : StepKeepsNS SQ) :
+    letI := fsSemStall SQ Q; FsSemOk := by
+  letI := fsSemStall SQ Q
+  refine ⟨?_, ?_⟩
+  · intro _ _ _ o v h st g e' h' st' g' hs
+    cases g; cases g'
+    rcases hs with ⟨hs, -⟩ | ⟨ho, -, -, he, hh, hst⟩
+    · exact .inl hs
+    · exact .inr ⟨ho, he, hh, hst⟩
+  · intro _ _ _ o v h st g e' h' st' g' hd hs
+    cases g; cases g'
+    by_cases ho : StallOp o
+    · by_cases hq : ∃ e'' h'' st'', FsStep o v h st () e'' h'' st'' () ∧ SQ o v st e'' st''
+      · obtain ⟨e'', h'', st'', h1, h2⟩ := hq
+        exact ⟨e'', h'', st'', (), .inl ⟨h1, h2⟩⟩
+      · exact ⟨_, _, _, (), .inr ⟨ho, ⟨_, _, _, hs⟩,
+          fun e0 h0 st0 h1 h2 => hq ⟨e0, h0, st0, h1, h2⟩, rfl, rfl, rfl⟩⟩
+    · obtain ⟨e'', h'', st'', h1, h2⟩ := hk o v h st e' h' st' ho hd hs
+      exact ⟨e'', h'', st'', (), .inl ⟨h1, h2⟩⟩
+
+/-- Every step of `fsSemStall SQ Q` satisfies `SQ` or is a stall. -/
+theorem fsSemStall_sat (SQ : StepAssumption) (Q : OsState → OsState → Prop) :
+    letI := fsSemStall SQ Q; FsStepSat SQ := by
+  letI := fsSemStall SQ Q
+  refine ⟨fun o v h st g e' h' st' g' hs => ?_⟩
+  cases g; cases g'
+  rcases hs with ⟨-, hq⟩ | ⟨ho, -, -, he, hh, hst⟩
+  · exact .inl hq
+  · exact .inr ⟨ho, he, hh, hst⟩
 
 /-- The semantics of a program with Linux files, the file extension's restricted by `SQ` and `Q`, with
 the proof-only stall. -/

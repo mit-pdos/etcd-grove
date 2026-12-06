@@ -1156,7 +1156,8 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
       (∃ rj ∈ R, IsUnder rj.1 pc ∧ ∀ c ∈ cl, ReachFrom st.tree rj.2 c.1))
     (hE : ↑osN ⊆ E) (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF)
     (hO : op ≠ "OutClose" := by decide)
-    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide) :
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osSharedInv (L := L) R -∗ F -∗
       ([∗list] c ∈ cl, osNames (L := L) c.1 c.2.1 (DFrac.own 1) c.2.2.1) -∗
       osCallSG (L := L) k s0 pc q gd -∗
@@ -1171,7 +1172,7 @@ theorem wp_logStepSWGQ (op : String) (v : val) (hv : v.isPanic = false) (R : Roo
       WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv #Hsi HF Hcl Hk HΦ1
   icases osCallSG_split k s0 pc q gd $$ Hk with ⟨Hk, Hgd⟩
-  iapply wp_fs_stepMX op _ Φ hv hE hO hl hM $$ Hinv
+  iapply wp_fs_stepMX op _ Φ hv hE hO hl hM hn $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw Ht
   ihave HΦ : (∀ w, osCallPerm (L := L) (callKey R pc) q -∗ osGuardOpt (L := L) gd -∗ F -∗
         ((⌜W w false⌝ ∗ G st.fs.nextIno w false ∗

@@ -176,6 +176,29 @@ theorem wp_pwFinish_postNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st 
   obtain ⟨r1, rfl⟩ := hr
   exact (go.intoVal_inj (val.PairV.inj he).2).symm
 
+/-- **`pwrite`'s end at or past `maxBytes` only stalls** (`NoFileMax`, the write covered;
+`notes/wal-hdl-room.md`, step 1): no step of the semantics there satisfies `NoFileMax`, so every step
+is the stall (`FsStepSat`'s `FsSelfStep` arm, the semantics `fsSemStall`), and the call has the
+weakest precondition of any postcondition (`wp_ext_stallS`, `wp_stallLoop`); the given weakest
+precondition only says that it can step. -/
+theorem wp_pwFinish_stall {Sio : IoSet} [hsat : FsStepSat (NoFileMax Sio)]
+    (t : Nat) (off : Nat) (data : List w8) (hoff : maxBytes ≤ off) (T : IProp GF)
+    (hT : ∀ st : OsState, iprop(T ∗ ExtInterp.localCtx (E := fsExt) (extLocalGS fsExt) st) ⊢
+      ⌜∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data ∧
+        IoCovers Sio "PWriteFinish" (osTokV t) st⌝)
+    (Φ Ψ : val → IProp GF) :
+    ⊢ T -∗ (T -∗ WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Ψ }}) -∗
+      WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
+  iintro HT H
+  iapply wp_ext_stallS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) T
+    (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data ∧
+        IoCovers Sio "PWriteFinish" (osTokV t) st)
+    hT stallLoop
+    (fun h st g e' h' st' g' ⟨c, hc, hk, hcov⟩ hs =>
+      ((hsat.sat_or_self _ _ _ _ _ _ _ _ _ hs).resolve_left (fun hq => by
+        have := (hq hcov t c rfl hc).1 rfl off data hk; omega)).2.1)
+    Φ Ψ (wp_stallLoop Φ) $$ HT H
+
 end specs
 
 end Fs

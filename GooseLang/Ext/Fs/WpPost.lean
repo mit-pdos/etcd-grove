@@ -140,6 +140,62 @@ theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : Has
   iapply Hwp
   ipureintro; exact hr
 
+/-- **A call every step of which goes to `e0`** (from a state that `P` pins down, `R`) has the
+weakest precondition of `e0`, any postcondition: the given weakest precondition of the call only
+says that it can step (as `wp_ext_postS`). The file extension's stalls (`stallLoop`,
+`World.lean`'s `wp_stallLoop`) are the case: a call that only stalls. -/
+theorem wp_ext_stallS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
+    (o : String) (v : val) (hv : v.isPanic = false) (P : IProp GF) (R : X.LocalState → Prop)
+    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (e0 : Expr)
+    (h0 : ∀ {tf : GoTypeFns} h σ g e' h' σ' g', R σ →
+      ExtSemantics.step (E := X) tf o v h σ g e' h' σ' g' → e' = e0)
+    (Φ Ψ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) :
+    ⊢ P -∗ (P -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ Ψ }}) -∗
+      WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
+  have h' : ToVal.toVal (Val := val) (ExternalOp X.name o (Val v)) = none := rfl
+  iintro HP Hwp
+  iapply wp_unfold.2
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  rcases σ₁ with ⟨σ, c⟩
+  icases (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  icases (goose_stateInterp_eq σ ns (obs ++ obs') nt).1 $$ Hσ with
+    ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
+  icases HasExt.localCtx_acc (X := X) _ $$ Hext with ⟨Hl, Hlclose⟩
+  icases persistent_entails_right (hP (hX.mem.get σ.1.world)) $$ [HP Hl] with ⟨%hR, HP, Hl⟩
+  · iframe
+  ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
+    [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
+  · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2
+    iframe Hc Ht Hnc
+    iapply (goose_stateInterp_eq σ ns (obs ++ obs') nt).2
+    ihave Hl := Hlclose $$ Hl
+    rw [ExtIn.set_get]
+    iframe
+    ipureintro; exact Hlctx
+  ihave Hwp := Hwp $$ HP
+  ihave Hwp := wp_unfold.1 $$ Hwp
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  imod Hwp $$ %(σ, c) %ns %obs %obs' %nt Hσ with ⟨%Hred, H⟩
+  imodintro
+  isplitr
+  · ipureintro; exact Hred
+  iintro %e₂ %σ₂ %eₜ %Hstep Hcred
+  obtain ⟨tf, h, g, h', σ', g', Hst⟩ := extOp_step_inv o v hv Hstep
+  have he := h0 _ _ _ _ _ _ _ hR Hst
+  rw [he] at Hstep
+  ihave H := H $$ %e0 %σ₂ %eₜ %Hstep Hcred
+  iapply step_fupdN_wand $$ H
+  iintro H
+  imod H with ⟨Hσ, -, Hefs⟩
+  imodintro
+  iframe Hσ Hefs
+  iapply He0
+
 end post
 
 end Perennial

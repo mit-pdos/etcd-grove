@@ -83,8 +83,9 @@ theorem walCov_ioNone : ¬ walCov ioNone := fun h => h default 0
 theorem noErr_ioNone {A : Prop} : (∀ st i, ioNone.ino st i) → A := fun h => absurd h walCov_ioNone
 
 instance fsStepSat_ioNone [ExtSemantics fsExt] : FsStepSat (NoIoErr ioNone) where
-  sat := by
-    intro _ _ _ o v _ st _ e' _ _ _ _ hc
+  sat_or_self := by
+    intro _ _ _ o v _ st _ e' _ _ _ _
+    left; intro hc
     exfalso
     unfold IoCovers at hc
     split at hc <;> simp_all [ioNone]
@@ -92,8 +93,9 @@ instance fsStepSat_ioNone [ExtSemantics fsExt] : FsStepSat (NoIoErr ioNone) wher
 /-- `NoMapLockErr ioNone` holds of every step too (no file or path covered): a client at `ioNone` (WalTester's,
 `Create`'s `SaveSnapshot` call) takes the specs that assume it. -/
 instance fsStepSat_ioNoneL [ExtSemantics fsExt] : FsStepSat (NoMapLockErr ioNone) where
-  sat := by
-    intro _ _ _ o v _ st _ e' _ _ _ _ hc
+  sat_or_self := by
+    intro _ _ _ o v _ st _ e' _ _ _ _
+    left; intro hc
     exfalso
     unfold MapLockCovers at hc
     split at hc <;> simp_all [ioNone]
