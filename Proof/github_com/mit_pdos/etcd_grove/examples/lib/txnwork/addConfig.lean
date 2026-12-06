@@ -30,10 +30,30 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 
+omit package_sem in
+/-- Configurations with one inserted at `lo` (`addConfig`'s insertion). -/
+theorem cfgOwn_insert (cs : List mcfg) (gs : List GCfg) (lo : Nat) (c : mcfg) (g : GCfg)
+    (hlen : cs.length = gs.length) :
+    ([∗list] c';g' ∈ cs;gs, cfgOwn (GF := GF) c' g') ∗ cfgOwn c g ⊢
+      [∗list] c';g' ∈ cs.take lo ++ c :: cs.drop lo;gs.take lo ++ g :: gs.drop lo, cfgOwn c' g' := by
+  conv => lhs; rw [← List.take_append_drop lo cs, ← List.take_append_drop lo gs]
+  have hl : (cs.take lo).length = (gs.take lo).length := by simp [hlen]
+  iintro ⟨H, Hc⟩
+  icases (BigSepL2.bigSepL2_append (Φ := fun _ c' g' => cfgOwn (GF := GF) c' g')
+    (Or.inl hl)).1 $$ H with ⟨H1, H2⟩
+  iapply (BigSepL2.bigSepL2_append (Φ := fun _ c' g' => cfgOwn (GF := GF) c' g') (Or.inl hl)).2
+  isplitl [H1]
+  · iexact H1
+  · iapply BigSepL2.bigSepL2_cons.2
+    isplitl [Hc]
+    · iexact Hc
+    · iexact H2
+
 theorem addConfig.wp_proof (wp_cmpConfig : cmpConfig.spec (GF := GF) (hG := hG)) :
     addConfig.spec (GF := GF) (hG := hG) := by
   intro s cs gs c g
-  wp_start as ⟨Hs, Hcap, #Hcs, #Hc, %Hsort⟩
+  wp_start as ⟨Hs, Hcap, #Hcs, #Hc, %Hpre⟩
+  obtain ⟨Hsort, Hglen⟩ := Hpre
   ihave %Hl := ownSlice_len $$ Hs
   ihave %Hlen := BigSepL2.bigSepL2_length $$ Hcs
   wp_auto
