@@ -434,6 +434,22 @@ at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
 
+**START HERE (2026-12-06, session b4r-r18; branch `b4r-r18/2026-12-06`, on `b4r-r17/2026-12-06` `240c8ad231` with
+`b4r-r16/2026-12-06` merged). R13's step 4, PARTIAL: the design ("R18" above, ledger entry), the law and the handle
+step are in; the two lent forms are not written yet (budget).**
+- **Done:** `CrashCoreLaws.lean` (`bootstrap.walHandleStepK.law`, R13's (H2)); `RestartWalBootLent.lean`:
+  `walHandleStepLent` (`.files true → .handle` on the lent rows: open `srvFilesLent`, `srvWalRow_filesHandle`, the law,
+  `srvHdl_shoot`, close), `srvRowsP_handle`, `rowPh_filesTrue_handle`. Full VM build exit 0.
+- **Next:** `openWALFromSnapshot.wp_filesLent` in `RestartWalBootLent.lean`, statement as in "R18": copy the plain proof
+  (`openWALFromSnapshot.lean:75-442`) with the loop invariant's `Hdisk`/`%hf0` (`:179`) replaced by `Wt ⟨.files false, b⟩`;
+  the `au_own`/`au_ownPorPfix`/`au_ownP` + `hOpen`/`hReadAll`/`hRepair`/`hDrop` calls (`:193`, `:237`, `:319`, `:369`)
+  replaced by `wal.Open.wp_filesLent`/`wal.WAL.ReadAll.wp_filesLent`/`wal.Repair.wp_filesLent` at `srvRowsT_unl id B KT KB
+  false b` and `wal.WAL.RecordSnapshotDrop.wp_filesLent` at `srvRowsT_drop`/`srvRowsP_drop`; then, before `unmarshalWALMetadata`
+  or the return, `iapply wp_notCrashed_acc _ _ rfl` and `walHandleStepLent` (the synced/length bounds at
+  `|walRestartHist B.Hs|` from the drop's `d.H.length + 1`, or `ReadAll`'s `d.H.length` when `walPendDrop B.Hs = none`:
+  a small pure lemma on `walRestartHist`'s length). Then `bootstrapWALFromSnapshot.wp_filesLent`: the plain proof with
+  `hOpen` the lent form (`walReopened_read`'s fact from the post's `⌜∃ d, Pf d ∧ walReadAllOk …⌝`, `walReopenRead_eq`).
+
 **START HERE (2026-12-06, session b4r-r17; branch `b4r-r17/2026-12-06`, off `origin/lean` `9a3605b846` (with
 etcd-grove-03's `b4r-prefix`)). R15/R15b/R15c's `CrashContractK.lean` (from `b4r-r15/2026-12-06` `60ade5b8f1`) and
 R13a's `RestartWalDropLent.lean` (from `b4r-r13a-wip/2026-12-06` `062fdb9f2f`) are on `lean`'s line without
