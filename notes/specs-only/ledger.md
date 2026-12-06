@@ -8,38 +8,42 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
-## 2026-12-06: `proto.MarshalIRR.spec` (trusted) is false: its pre `apply.internalRaftRequestIs` owns neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, which `proto.Marshal` reads; its pre (and the two `txn.Warn*` axioms') take the new `apply.internalRaftRequestFullIs`, which owns both read-only; the applier's view is unchanged (fix R1, narrowed: coordinator-E #84 7455451582, 7455878479; option (b), 7456728670)
+## 2026-12-06: `proto.MarshalIRR.spec` (trusted) is false: its pre `apply.internalRaftRequestIs` owns neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, which `proto.Marshal` reads; its pre takes the new `apply.internalRaftRequestFullIs`, which owns both read-only; nothing else moves (fix R1, narrowed: coordinator-E #84 7455451582, 7455878479; option (b′), 7457326070). `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` are false the same way: recorded, open
 
-- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom), and
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom). Recorded, not changed:
   `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms: the stringer's
   `String()` formats the whole request, so the same two fields). SpecPlan: no predicate of the request's fields;
   nothing to converge.
 - **Defect.** `proto.Marshal` reads every field of every reachable message; the pre owned all but two exported
   ones. A torn concurrent write of `DowngradeVersionTestRequest.Ver` (`""` / a 64 MiB string) faults `Marshal`
   (5/5, `fatal error: fault`), which the triple, proved race-free in the model (it never reads `Ver`), says returns;
-  a concurrent write of `CompactionRequest.Physical` makes it fail with a `size mismatch` error.
+  a concurrent write of `CompactionRequest.Physical` makes it fail with a `size mismatch` error. The warnings: the
+  same torn write crashes `String()` (10/10, `unsafe.String: ptr is nil and len is not zero`; controls return).
 - **Evidence.** The non-author review `notes/axiom-review/marshalirr-errarm.md` (branch `p2-a3/2026-12-06`), its
   follow-up (field-by-field audit of the 38 reachable message types: only these two exported fields unowned) and
-  Go module; #84 7455434276, 7455867029.
-- **Change (before → after).** The three axioms' `apply.internalRaftRequestIs p rq` → `apply.internalRaftRequestFullIs
+  Go module; #84 7455434276, 7455867029. The warnings: `notes/axiom-review/warn-torn-ver.md` and its Go module
+  `warn-torn-ver-gotest/`; audit rows in `notes/audit.md` (its last section).
+- **Change (before → after).** `MarshalIRR`'s pre `apply.internalRaftRequestIs p rq` → `apply.internalRaftRequestFullIs
   p rq := internalRaftRequestIs p rq ∗ irrMarshalExtraIs p rq` (`Proof/.../etcdserver/apply/InvRequest.lean`), where
   `irrMarshalExtraIs p rq` is the `Compaction` field's `optReqIs l rq.compaction (fun c _ => compactionPhysIs c)`
   (`compactionPhysIs c := ∃ phys : Bool, c.Physical ↦□ phys`) and the `DowngradeVersionTest` field's
   `downgradeVersionTestIs l rq.downgradeVersionTest` (`false`: `⌜l = null⌝`; `true`: `⌜l ≠ null⌝ ∗ ∃ v, l.Ver ↦□ v`).
-  Existential: the model (`IRRModel`) keeps neither value. A stronger pre: the three axioms claim less.
-  `internalRaftRequestIs`, `compactionIs` and `irrWrapperIs` are unchanged (`internalRaftRequestFullIs_weak`,
-  `irrWrapperFullIs_weak`: full ⊢ weak). The applier's view stays weak: `applierTriples` (its `cmpTriple` and `Apply`
-  clauses, inside the server state `uberOwn` → `applierSpecW`, so in four server axioms' preconditions, where a
-  stronger predicate would make them claim more: `post-r1.md`, `notes/p2-authn.md` §7's polarity note), and every
-  chain-level spec (`authApplierV3.Apply`, `applierV3backend.Compaction`, ...). The uber-applier's own proved specs, above
-  the chain, take the full wrapper `irrWrapperFullIs` (`uberApplier.Apply`/`dispatch` and their KV/admin variants,
-  `apply.Apply`'s method contract): `dispatch`'s deferred warnings need the full predicate. Builders: the decoder
-  (`pbutil.MustUnmarshalMessage.specIRR`'s post, proved: the decoded request's frozen cells give both), the proposers
-  (`irrNoHdrIs`'s two fields, `irrIs_of_noHdr`): `EtcdServer.Compact` (the caller's request's `Physical`, made
-  read-only as its `Revision` was), the other 22 build both fields `nil`.
-- **Decision.** R1 narrowed, coordinator-E #84 7455878479; option (b), 7456728670 (a first version strengthened
-  `compactionIs`/`internalRaftRequestIs` themselves, which moved the four server axioms: held, `post-r1.md`); lands
-  first and alone, before the strengthened error arm.
+  Existential: the model (`IRRModel`) keeps neither value. A stronger pre: the axiom claims less. Every other
+  statement is unchanged, `internalRaftRequestIs`, `compactionIs`, `irrWrapperIs` included
+  (`internalRaftRequestFullIs_weak`: full ⊢ weak). Builders: the proposers only (`irrNoHdrIs`'s two fields,
+  `irrIs_of_noHdr`, `processInternalRaftRequestOnce`): `EtcdServer.Compact` (the caller's request's `Physical`, made
+  read-only as its `Revision` was), the other 22 build both fields `nil`. The reach check (`etc/tcb-report.py`
+  `nomention` of the six new names): `MarshalIRR` only, in its pre.
+- **Not changed: the warnings.** They run in `uberApplier.dispatch`'s defers, on the applier side: the full
+  predicate would have to reach `dispatch` through `uberApplier.Apply` and the server state's packaged contracts
+  `apply.uberKVC`/`uberAdmC` (`srvUberOn`), triples in the precondition of four server axioms
+  (`EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`), which would then claim
+  more (`notes/p2-authn.md` §7's polarity note). Their fix (option (a′), the r1b branch `kvscw-r1aprime/2026-12-06`)
+  needs that new claim reviewed. Exposure as `MarshalIRR`'s; etcd never races here.
+- **Decision.** R1 narrowed, coordinator-E #84 7455878479; option (b′), 7457326070 (a first version strengthened
+  `compactionIs`/`internalRaftRequestIs` themselves, and option (b) threaded the full predicate to the warnings
+  through the uber-applier's contracts: both moved the four server axioms, held, `post-r1.md`); lands first and
+  alone, before the strengthened error arm.
 
 ## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
 

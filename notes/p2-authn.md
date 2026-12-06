@@ -750,4 +750,6 @@ each occurrence by its position: owned directly in a pre (claims less), in a pos
 triple's or wand's hypothesis in a pre (flipped: claims more); and it follows the definitions down to the triple
 before it decides. The table above records its occurrences as direct conjuncts (`authInv`, `memberUpOn`'s
 `srvAuthStoreOn`; "never the hypothesis of a wand inside one"); that is the check this note asks for, not one this
-note redid. R1 kept the applier's view unchanged (option (b)) so that none of the four moves.
+note redid. R1 kept the applier's view unchanged so that none of the four moves: option (b) for the chain's triples; then option (b′),
+7457326070, for `srvUberOn`'s `apply.uberKVC`/`uberAdmC` too (the same polarity, one level up: triples of the
+uber-applier's `Apply`), which leaves the `txn.Warn*` axioms' defect open (`notes/axiom-review/warn-torn-ver.md`).
