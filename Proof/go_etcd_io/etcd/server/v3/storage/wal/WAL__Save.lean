@@ -5,16 +5,15 @@ cleanup), the laws of the client's raft messages (`WalPbIn.IsEmptyLaw`, `WalPbIn
 `WalPbIn.ZeroLaw`: the part cannot import the main tree's raft specs, plan §10), `WAL.tail`, and
 Perennial's `Mutex`. One proof since wal-link L1a (2026-11-17, `notes/wal-link-scope.md` §8; the former
 `wp_proof` and `wp_proofNoErr` merged). After the lock, the deferred `Unlock`'s resolution gives the later
-credit with which the share gives the handle (`walOpenWS_acquire`, `walHdl_open`: with the fresh room when
-`walCov Sio`); the update commits at the next resolution (`walHandleIn_append`; that step raises the WALs'
+credit with which the share gives the handle (`walOpenWS_acquire`, `walHdl_open`: with `NoFileMax`'s step
+guarantee when `walCov Sio`); the update commits at the next resolution (`walHandleIn_append`; that step raises the WALs'
 step bound read at a look, `walHandleIn_steps`, which the commit deposits); then (S/wal.go:1093-1135): the
 shortcut (an empty state and no entries: nothing written, the committed handle quiescent already), the nil
 states replaced by fresh zero ones (`ZeroLaw`), `MustSync`, the entries' records (the loop's invariant
-`SaveSt`, `SavePure.lean`, with the room left for the batch's remaining frames when covered), the state's,
+`SaveSt`, `SavePure.lean`), the state's,
 the tail's offset (`Seek`, always the encoder's offset), then `sync` if `MustSync` and the tail is below
 `SegmentSizeBytes`, `cut` if it is not (its pipeline bound from a step's receipt and the handle's,
-`walPc_bound`). The room after: the tail below `SegmentSizeBytes`, or the cut's fresh segment, both within
-`walFreshRoom`. Before the unlock the handle goes back (`walOpenWS_release`), or, after an error (only when
+`walPc_bound`). Before the unlock the handle goes back (`walOpenWS_release`), or, after an error (only when
 not covered, and then with the whole share), the whole share is spent (`walOpenWS_finish`). Lean-first.
 -/
 module
@@ -72,11 +71,11 @@ theorem save_slen_zero (sl : GoSlice) (xs : List Loc) (h1 : xs.length = sint.nat
     word
 
 /-- **`Save`'s success post** from a quiescent handle (`hc.Done`) and the sync's wand: the handle for the
-lock (`walHdl`, the fresh room when covered). -/
+lock (`walHdl`, with `NoFileMax`'s step guarantee when covered). -/
 theorem save_post (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) (hs : HardStateM)
     (es : List EntryM) (Q : WalDur → IProp GF) (h hc : WalHS)
     (hD : hc.Done) (hmd : hc.md.length < 2 ^ 41)
-    (hroom : walCov Sio → hc.o0 + hc.out.length + hc.pend.length + walFreshRoom ≤ maxBytes)
+    (hsat : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio)))
     (hinc : hc.inc = γ.inc) :
     ⊢ walHandleIn (W := W) P Mr w dir hc TailMetaW -∗ walRcp P Mr w hc.pc -∗
       WalFs.walLenLb w dir γ.inc (h.H.length + 1) -∗
@@ -86,7 +85,7 @@ theorem save_post (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) 
         (⌜walMustSync (d.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1))) := by
   iintro Hh Hr #Hlb ⟨%d, HQ, %hd⟩ Hs
   isplitl [Hh Hr]
-  · iapply walHdl_close Sio P Mr w dir hc hD hmd hroom _ hinc
+  · iapply walHdl_close Sio P Mr w dir hc hD hmd hsat _ hinc
     iframe Hh Hr
   iexists d
   rw [hd]
@@ -237,7 +236,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc
   imodintro
-  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hinc⟩
   icases walHandleIn_idx P Mr w dir h TailMetaW $$ Hh with ⟨Hh, %hix⟩
   icases walHandleIn_pkgInit P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hwpk0⟩
   have hix0 := hix.1 hD.1
@@ -281,12 +280,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     · have := (List.getElem?_eq_some_iff.1 h1).1; simp at this; omega
     · have := (List.getElem?_eq_some_iff.1 h1).1; simp at this; omega
   have hs0 := SaveSt.init Mr h hs es
-  have hroom1 : walCov Sio →
-      ({ h with H := h.H ++ [(WalOpG.save hs es).toRaw], rest := (opDs Mr (wop h.H (WalOpG.save hs es).toRaw)).length } : WalHS).o0 +
-      ({ h with H := h.H ++ [(WalOpG.save hs es).toRaw], rest := (opDs Mr (wop h.H (WalOpG.save hs es).toRaw)).length } : WalHS).out.length +
-      ({ h with H := h.H ++ [(WalOpG.save hs es).toRaw], rest := (opDs Mr (wop h.H (WalOpG.save hs es).toRaw)).length } : WalHS).pend.length +
-      walFreshRoom ≤ maxBytes := hroom
-  generalize ({ h with H := h.H ++ [(WalOpG.save hs es).toRaw], rest := (opDs Mr (wop h.H (WalOpG.save hs es).toRaw)).length } : WalHS) = h1 at hs0 hroom1 ⊢
+  generalize ({ h with H := h.H ++ [(WalOpG.save hs es).toRaw], rest := (opDs Mr (wop h.H (WalOpG.save hs es).toRaw)).length } : WalHS) = h1 at hs0 ⊢
   (try wp_auto)
   -- the shortcut's test
   wp_apply (wp_empty hp hs) $$ [] as %b %hb
@@ -311,7 +305,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hf := SaveSt.finEmpty hs0 hD ⟨rfl, hse⟩
     rw [← hs0.pc]
     ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs [] Q h h1 hf.done
-      (by rw [hf.md]; exact hmd) hroom1 (hf.inc.trans hinc) $$ Hh Hr Hlb HQ []
+      (by rw [hf.md]; exact hmd) hsat (hf.inc.trans hinc) $$ Hh Hr Hlb HQ []
     · iintro %hm
       exfalso
       rcases hm with hm | ⟨hm, -⟩
@@ -390,33 +384,17 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   rename_i _ i_ptr_1
   have hst1 : h1.st = walLastHS (h.H.map WalOpG.toM) := hs0.st.trans hD.2
   have hsl : sint.nat sl.len = es.length := by omega
-  have hk : walCov Sio → saveRoom Mr (saveHS (walLastHS (h.H.map WalOpG.toM)) hs es) es ≤ walFreshRoom :=
-      fun _ => by
-    have h1 := hfit
-    have h2 := hS (saveHS (walLastHS (h.H.map WalOpG.toM)) hs es)
-    unfold saveRoom walFreshRoom maxBytes
-    unfold saveBatchBytes maxSaveBatch at h1
-    omega
-  -- the entries' records: after `j` of them, the handle at `SaveSt … j`, with room for the rest when covered
+  -- the entries' records: after `j` of them, the handle at `SaveSt … j`
   ihave HI : (∃ (j k0 : w64) (hc : WalHS),
       "i" ∷ i_ptr ↦ j ∗ "i0" ∷ i_ptr_1 ↦ k0 ∗ "Hh" ∷ walHandleIn P Mr w dir hc TailMetaW ∗
       "%Hs" ∷ ⌜SaveSt Mr h hs es (sint.nat j) hc⌝ ∗
-      "%Hroom" ∷ ⌜walCov Sio → hc.o0 + hc.out.length + hc.pend.length +
-        (((es.drop (sint.nat j)).map (fun e => (Mr.encEntry e).length + 64)).sum +
-          ((Mr.encState (saveHS (walLastHS (h.H.map WalOpG.toM)) hs es)).length + 64)) ≤ maxBytes⌝ ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.nat j ≤ es.length⌝ ∗ "%Hnil" ∷ ⌜hc.stNil = false⌝ : IProp GF)
     $$ [-HΦ Hr HQ Hheld «$res0» w defer ents st mustSync]
   · iexists W64 0, _, { h1 with stNil := false }
     iframe
     ipureintro
-    refine ⟨⟨hs0.H, hs0.md, hs0.cuts, hs0.rest, hs0.st, hs0.snapi, hs0.pc, hs0.inc, hs0.enti0, hs0.entiS⟩, ?_,
+    exact ⟨⟨hs0.H, hs0.md, hs0.cuts, hs0.rest, hs0.st, hs0.snapi, hs0.pc, hs0.inc, hs0.enti0, hs0.entiS⟩,
       ⟨by decide, Nat.zero_le _⟩, rfl⟩
-    intro hc
-    have := hk hc
-    have := hroom1 hc
-    unfold saveRoom at *
-    simp only [show sint.nat (W64 0) = 0 from rfl, List.drop_zero]
-    omega
   wp_for HI
   by_cases Hlt : sint.Z j < sint.Z sl.len
   · -- an entry
@@ -444,7 +422,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hei : uint.nat e.Index' < 2 ^ 64 - 1 := hidx e (List.mem_of_getElem? he)
     have hdrop := save_drop_sum Mr es (sint.nat j) e he
     wp_apply (walCov_saveEntry P Mr wp_saveEntry wp_saveEntryNE R jr r w dir hc l e hpos hei
-      (hsz e (List.mem_of_getElem? he)) hlast hrec (fun hc => by have := Hroom hc; omega)) $$ [Hh]
+      (hsz e (List.mem_of_getElem? he)) hlast hrec hsat) $$ [Hh]
       as %err Hres
     · iframe Harea Hh Hel
     icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
@@ -456,9 +434,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       iframe
       have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
       ipureintro
-      refine ⟨?_, ?_, ⟨?_, ?_⟩, Hnil⟩
+      refine ⟨?_, ⟨?_, ?_⟩, Hnil⟩
       · rw [hj1]; exact Hs.step e he out' pend' sz'
-      · intro hc; have := Hroom hc; have := hlen' hc; rw [hj1]; simp only; omega
       · word
       · omega
     · rcases err with ei | _
@@ -488,15 +465,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have : sint.nat j = (sint.Z j).toNat := rfl
     have : sint.nat sl.len = (sint.Z sl.len).toNat := rfl
     omega
-  rw [hje] at Hs Hroom
-  simp only [List.drop_length, List.map_nil, List.sum_nil, Nat.zero_add] at Hroom
+  rw [hje] at Hs
   (try wp_auto)
   -- the state's record (fork `2bd3048d7`): `if len(ents) > 0 { if IsEmptyHardState(st) { st = w.state };
   -- encodeState(st) } else { saveState(st) }`, joined at the handle after it or the error's return
   have hpre := Hs.statePre hcut hix0 hix.2 hne
   wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ w_ptr ↦ w ∗ (∃ e0 : GoInterface, «$res0_ptr» ↦ e0) ∗
       ∃ hc2 : WalHS, walHandleIn P Mr w dir hc2 TailMetaW ∗
-        ⌜SaveFin h hs es hc2 ∧ (walCov Sio → hc2.o0 + hc2.out.length + hc2.pend.length ≤ maxBytes)⌝) ∨
+        ⌜SaveFin h hs es hc2⌝) ∨
       (⌜v = returnVal #()⌝ ∗ w_ptr ↦ w ∗ ∃ err : GoInterface, «$res0_ptr» ↦ err ∗
         ⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝))) at next
     with [Hh st w «$res0»]
@@ -550,7 +526,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
           · ipureintro; trivial
           iexists sp2; rw [← hst2]; iframe st w Hh Hst2f; ipureintro; exact hn2
       wp_apply (walCov_encodeState P Mr wp_encodeState wp_encodeStateNE R jr r w dir hc hp2 _
-          hpre.1 hpre.2.1 hpre.2.2 Hroom) $$ [Hh] as %err Hres
+          hpre.1 hpre.2.1 hpre.2.2 hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh Hst2; ipureintro; exact hp2n
       icases Hres with (⟨%herr, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
       · subst herr
@@ -562,8 +538,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         isplitl [«$res0»]
         · iexists _; iexact «$res0»
         iexists _; iframe Hh; ipureintro
-        exact ⟨Hs.finState hne out' pend' sz', fun hc => by
-          have := Hroom hc; have := hlen' hc; simp only; omega⟩
+        exact Hs.finState hne out' pend' sz'
       · rcases err with ei | _
         rotate_left
         · exact absurd rfl herr.1
@@ -581,9 +556,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       subst hes
       have hse : ¬ hsEmptyP hs := fun h0 => hne ⟨rfl, h0⟩
       have hsv : saveHS (walLastHS (h.H.map WalOpG.toM)) hs [] = hs := by unfold saveHS; simp
-      rw [hsv] at hpre Hroom
+      rw [hsv] at hpre
       wp_apply (walCov_saveState P Mr wp_saveState wp_saveStateNE R jr r w dir hc hp' hs
-        (fun _ => hpre) Hroom) $$ [Hh] as %err Hres
+        (fun _ => hpre) hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh Hhs'; ipureintro; exact hp'n
       icases Hres with (⟨⟨%herr, %hse'⟩, Hh⟩ | ⟨⟨%herr, %-⟩, %out', %pend', %sz', Hh, %hlen'⟩ | %herr)
       · exact absurd hse' hse
@@ -598,7 +573,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         iexists _; iframe Hh; ipureintro
         have hf := Hs.finState hne out' pend' sz'
         rw [hsv] at hf
-        exact ⟨hf, fun hc => by have := Hroom hc; have := hlen' hc; simp only; omega⟩
+        exact hf
       · rcases err with ei | _
         rotate_left
         · exact absurd rfl herr.1
@@ -628,7 +603,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     icases HQ with ⟨%d, HQ, -⟩
     iexists d; iexact HQ
   subst Hv
-  obtain ⟨hf, hroom2⟩ := hf2
+  have hf := hf2
   (try wp_auto)
   -- the tail's offset
   icases walHandleIn_pure P Mr w dir hc2 TailMetaW $$ Hh with ⟨Hh, %hpu2⟩
@@ -656,8 +631,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     · -- no sync due
       ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h hc2 hf.done
         (by rw [hf.md]; exact hmd)
-        (fun hc => save_room_small _ _ _ (by
-          have := save_hif hc2.o0 hc2.out.length ho3 Hif; have := hroom2 hc; omega))
+        hsat
         (hf.inc.trans hinc) $$ Hh Hr Hlb HQ []
       · iintro %hm
         exfalso
@@ -686,7 +660,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       isplitr
       · ipureintro; rfl
       iframe Hw Hpost
-    · wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir hc2 hf.rest hroom2) $$ [Hh] as %err Hres
+    · wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir hc2 hf.rest hsat) $$ [Hh] as %err Hres
       · iframe Harea Hh
       icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
       · subst herr
@@ -694,10 +668,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h
           { hc2 with out := hc2.out ++ hc2.pend, pend := [], sz := max hc2.sz (hc2.o0 + hc2.out.length + hc2.pend.length) }
           ⟨hf.rest, hf.st⟩ (by simp only; rw [hf.md]; exact hmd)
-          (fun hc => save_room_small _ _ _ (by
-            have := save_hif hc2.o0 hc2.out.length ho3 Hif
-            have := hroom2 hc
-            simp only [List.length_append, List.length_nil]; omega))
+          hsat
           (hf.inc.trans hinc) $$ Hh Hr Hlb HQ []
         · iintro -
           rw [hlenH, ← hinc, ← hf.inc]; iexact Hsyn
@@ -747,7 +718,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hsz2 : hc2.md.length + (Mr.encState hc2.st).length < 2 ^ 42 := by
       have := hS hc2.st; rw [hf.md]; omega
     wp_apply (wp_cut R jr r w dir hc2 hf.rest hf.st hpc hcuts hpw hcpos
-      (by rw [hf.H]; simp) hsz2 hcov hroom2) $$ [Hh Hdrop] as %err Hres
+      (by rw [hf.H]; simp) hsz2 hcov hsat) $$ [Hh Hdrop] as %err Hres
     · iframe Harea Hh Hdrop
     icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
     · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
@@ -758,7 +729,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
       · iframe
       ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h h'
         ⟨hrest', by rw [hst', hH']; exact hf.st⟩
-        (by rw [hmd', hf.md]; exact hmd) (fun _ => save_room_small _ _ _ hroom') (hinc'.trans (hf.inc.trans hinc)) $$ Hh Hr2 Hlb HQ []
+        (by rw [hmd', hf.md]; exact hmd) hsat (hinc'.trans (hf.inc.trans hinc)) $$ Hh Hr2 Hlb HQ []
       · iintro -
         rw [hlenH, ← hinc, ← hf.inc]; iexact Hsyn
       iapply fupd_wp

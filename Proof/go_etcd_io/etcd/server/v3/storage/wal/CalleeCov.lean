@@ -293,12 +293,6 @@ theorem walCov_encodeTail (Mr : WalMarshal)
 /-! ### The tail's offset test, shared by `Save` and `SaveSnapshot` (both cut once the tail passes
 `SegmentSizeBytes`) -/
 
-/-- A small stream leaves the fresh room. -/
-theorem save_room_small (a b c : Nat) (h : a + b + c ≤ 2 ^ 43) : a + b + c + walFreshRoom ≤ maxBytes := by
-  unfold walFreshRoom
-  have : (2 : Nat) ^ 43 ≤ maxBytes := by decide
-  omega
-
 /-- An offset below ext4's maximum, as a signed word (`cut`'s `cut_off_toInt`). -/
 theorem save_off_toInt (a b : Nat) (h : a + b ≤ 0xffffffff000) :
     0 ≤ (W64 ((a : Int) + (b : Int))).toInt ∧ (W64 ((a : Int) + (b : Int))).toInt ≤ 0xffffffff000 ∧

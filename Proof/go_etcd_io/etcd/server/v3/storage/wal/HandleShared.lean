@@ -17,11 +17,11 @@ C2, `examples/wallink/link_test.go`). So the specs of those five methods take a 
   `walHeld γ := γ.γl ↦ true`; before `Unlock` it swaps back (`walOpenWS_release`); `Close`, with the whole
   share, leaves the whole token (`walOpenWS_finish`), so no later share finds a handle.
 * `walHdl Sio …`: the handle (`walOpenWF`) when the no-I/O-error set `Sio` does not cover every inode, else
-  the handle with the fresh room (`walOpenWFR … walFreshRoom`: the no-error specs need the pending bytes to end
-  before `maxBytes`, where a write fails with `EFBIG` whatever the premise). Every method that writes leaves
-  the tail below `SegmentSizeBytes` or cuts (`Save`, and `SaveSnapshot` since the fork's fix 0007), so the room
-  is fresh again at every unlock. The specs' one form, parameterised by `Sio`, is error-free exactly when
-  `walCov Sio` (§8). `walOpenWS_alloc` shares a handle given as `walHdl`.
+  the handle with `NoFileMax`'s step guarantee (`Nonempty (FsStepSat (NoFileMax Sio))`: the no-error specs
+  need that no write fails with `EFBIG` at `maxBytes`, which the deployments' environment assumption gives,
+  `notes/wal-hdl-room.md`; it replaced the fresh room `walOpenWFR … walFreshRoom` on 2026-12-06). The specs'
+  one form, parameterised by `Sio`, is error-free exactly when `walCov Sio` (§8). `walOpenWS_alloc` shares a
+  handle given as `walHdl`.
 -/
 module
 
@@ -135,7 +135,8 @@ def walPbNone : WalPbIn GF := ⟨fun _ _ => iprop(True), fun _ _ => iprop(True),
 (`walOpenWS_alloc`'s input). -/
 def walHdl (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) :
     IProp GF :=
-  iprop((⌜¬ walCov Sio⌝ ∗ walOpenWFI (W := W) P Mr w dir i) ∨ walOpenWFR (W := W) P Mr w dir walFreshRoom i)
+  iprop((⌜¬ walCov Sio⌝ ∗ walOpenWFI (W := W) P Mr w dir i) ∨
+    (⌜Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗ walOpenWFI (W := W) P Mr w dir i))
 
 /-- `walHdl` of a handle, when `Sio` does not cover every inode. -/
 theorem walHdl_of_wf (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
@@ -147,13 +148,13 @@ theorem walHdl_of_wf (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) 
   iframe Hw
   ipureintro; exact hc
 
-/-- **The handle a lock holder finds, unfolded**: a quiescent handle, with the fresh room when `Sio` covers
-every inode. -/
+/-- **The handle a lock holder finds, unfolded**: a quiescent handle, with `NoFileMax`'s step guarantee when
+`Sio` covers every inode. -/
 theorem walHdl_open (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (i : Nat) :
     walHdl (W := W) Sio P Mr w dir i ⊢
       ∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-        walRcp P Mr w h.pc ∗ ⌜walCov Sio → h.o0 + h.out.length + h.pend.length + walFreshRoom ≤ maxBytes⌝ ∗
+        walRcp P Mr w h.pc ∗ ⌜walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))⌝ ∗
         ⌜h.inc = i⌝ := by
   unfold walHdl
   iintro Hw
@@ -162,25 +163,28 @@ theorem walHdl_open (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (
     iexists h
     iframe Hh Hr
     ipureintro; exact ⟨hD, hmd, fun h => absurd h hc, hi⟩
-  · icases (walOpenWFR_iff P Mr w dir _ _).1 $$ Hw with ⟨%h, Hh, %hD, %hmd, Hr, %hb, %hi⟩
+  · icases Hw with ⟨%hs, Hw⟩
+    icases (walOpenWFI_iff P Mr w dir i).1 $$ Hw with ⟨%h, Hh, %hD, %hmd, %hi, Hr⟩
     iexists h
     iframe Hh Hr
-    ipureintro; exact ⟨hD, hmd, fun _ => hb, hi⟩
+    ipureintro; exact ⟨hD, hmd, fun _ => hs, hi⟩
 
 /-- **The handle given back to the lock** (`walHdl_open`'s converse). -/
 theorem walHdl_close (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString)
     (h : WalHS) (hD : h.Done) (hmd : h.md.length < 2 ^ 41)
-    (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length + walFreshRoom ≤ maxBytes) (i : Nat)
+    (hsat : walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) (i : Nat)
     (hi : h.inc = i) :
     walHandleIn (W := W) P Mr w dir h TailMetaW ∗ walRcp P Mr w h.pc ⊢ walHdl (W := W) Sio P Mr w dir i := by
   iintro ⟨Hh, Hr⟩
   unfold walHdl
   by_cases hc : walCov Sio
   · iright
-    iapply (walOpenWFR_iff P Mr w dir _ _).2
+    isplitr
+    · ipureintro; exact hsat hc
+    iapply (walOpenWFI_iff P Mr w dir i).2
     iexists h
     iframe Hh Hr
-    ipureintro; exact ⟨hD, hmd, hroom hc, hi⟩
+    ipureintro; exact ⟨hD, hmd, hi⟩
   · ileft
     isplitr
     · ipureintro; exact hc
@@ -195,9 +199,9 @@ theorem walHdl_wf (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (di
     walHdl (W := W) Sio P Mr w dir i ⊢ walOpenWFI (W := W) P Mr w dir i := by
   unfold walHdl
   iintro Hw
-  icases Hw with (⟨-, Hw⟩ | Hw)
+  icases Hw with (⟨-, Hw⟩ | ⟨-, Hw⟩)
   · iexact Hw
-  · iapply walOpenWFR_wf P Mr w dir _ _ $$ Hw
+  · iexact Hw
 
 /-- **The shared handle's invariant** (see the file header). -/
 def walShInv (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (γ : WalShN) :
@@ -293,11 +297,11 @@ theorem walOpenWS_alloc (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Lo
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal))
     $$ [Hh]
-  · icases walHdl_open Sio P Mr w dir i $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hi⟩
+  · icases walHdl_open Sio P Mr w dir i $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hi⟩
     icases walHandleIn_lockFacts P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hm, #Hp, #Hs⟩
     icases walHandleIn_pkgInit P Mr w dir h TailMetaW $$ Hh with ⟨Hh, #Hwp⟩
     iframe Hm Hp Hs Hwp
-    iapply walHdl_close Sio P Mr w dir h hD hmd hroom i hi
+    iapply walHdl_close Sio P Mr w dir h hD hmd hsat i hi
     iframe Hh Hr
   imod inv_alloc walShN E (walShInv (W := W) Sio P Mr w dir ⟨γt, γl, i⟩) $$ [Hh Hl] with #Hinv
   · inext
