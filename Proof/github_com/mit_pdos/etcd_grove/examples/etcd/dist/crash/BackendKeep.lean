@@ -352,7 +352,7 @@ theorem memberBackend_law_KeepB (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
         icases HK with ⟨⟨#Hi, -⟩, -⟩
         iapply bkImgAny_not_fresh k.γ k.ρo D' (Or.inl h0) $$ Hi
     · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
           ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
       imodintro
       iexists Dn
@@ -454,7 +454,7 @@ theorem memberBackendF_law_KeepB : memberBackendF.law (KeepB (G := G)) := by
         icases HK with ⟨⟨#Hi, -⟩, -⟩
         iapply bkImgAny_not_fresh k.γ k.ρo D' (Or.inl h0) $$ Hi
     · isimp only [dbFileDurC, backend.onFs_some hfs'] at Hfd
-      icases fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
+      icases bbolt.fileHoldsMDurC_crash Q (etcd_dist.atCtx L) (etcd_dist.atCtx L') [] false V' k.i0 (by simp)
           ⟨k.J, go!"db", hdb⟩ Dn $$ Hrest Hfd with ⟨Hf', Hrest⟩
       imodintro
       iexists Dn

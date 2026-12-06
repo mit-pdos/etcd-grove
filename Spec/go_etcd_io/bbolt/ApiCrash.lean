@@ -329,7 +329,7 @@ theorem fileHoldsMDur_holds (i : Ino) (D : Data) :
 `Open.spec` (crash mode), takes): as `fileHoldsMDur`, not empty (an empty file is initialized by `Open`, which
 writes it), and the `OsMeta` has no sync cut (`cut = none`: the byte resources' candidates are the
 state's, as after a crash or a sync with the bytes) and knows the crash sizes, each the size (`xs`). What `bbolt`'s crash invariant needs of a file it takes in: a settled
-file after a crash has it (`backend.fileHoldsMDurC_crash`), and so has the file `DB.Close.spec` at `inv` gives back; a
+file after a crash has it (`fileHoldsMDurC_crash`), and so has the file `DB.Close.spec` at `inv` gives back; a
 settled file of known non-empty data (`fileHoldsMDurS_C`). ((iii′), 2026-12-05: the citation was of a
 `fileHoldsMDur_crashC` that never existed.) -/
 def fileHoldsMDurC (i : Ino) (D : Data) : IProp GF :=
@@ -371,6 +371,11 @@ initializes it again, or opens it when both of its metas validate (then it is `i
 (`fileHoldsMDurC`) or, at the empty data, a partly initialized durable file (`fileInitC`). -/
 def fileHoldsMDurCI (i : Ino) (D : Data) : IProp GF :=
   iprop(fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i))
+
+/-- `fileHoldsMDurCI` is timeless (#88 W3a, coordinator-E 7451237260: so a client keeping a crash-left file
+under an invariant's later hands it over at once, as `srvOpenAU` does). -/
+instance fileHoldsMDurCI_timeless (i : Ino) (D : Data) : Timeless (fileHoldsMDurCI (GF := GF) i D) := by
+  unfold fileHoldsMDurCI fileHoldsMDurC fileInitC boltImageRcpt fileRcpt; infer_instance
 
 /-- **`fileHoldsMDur` with the file's crash bookkeeping settled, possibly empty** ((iii′), B4-R R4, 2026-12-05;
 etcd-grove-03 #50 7439081520, coordinator-E 7439045295): `fileHoldsMDurC` without `0 < length`. No sync cut
@@ -571,7 +576,7 @@ theorem boltCrashRec_crash_one {tt : Bool} (Q : OsState → OsState → Prop) (L
 
 
 /-- **A partly initialized file the new tree names, at the new generation, again one** (B7; the `init`
-half of the backend's `fileHoldsMDurCI_crash`): every byte durable and the size settled, the crash
+half of `fileHoldsMDurCI_crash`): every byte durable and the size settled, the crash
 leaves the bytes (`fileCrashed_dur`); past the size, in the size's last page, each byte is one of the
 candidates the old `OsMeta` knew (`crashSeen_past`), zero or `initImg`'s; the new generation's
 `OsMeta` is `initMeta`'s. -/
@@ -637,6 +642,56 @@ theorem fileInitC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS 
   exact ⟨rfl, hfs, hfs, hfs, hlen, rfl, ⟨[f.size], rfl, fun x hx => by
     rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, hbs,
     fun k hk _ => initMeta_pc_init hI k (by omega), initImg_ord hI⟩
+
+/-- **A settled durable file the new tree names, at the new generation, settled again** (W6, moved here
+from `backend/CrashLaws.lean` by #88 W3a, text unchanged; `fileHoldsMDur_crash` with the new generation's
+`OsMeta`, `initMeta`: no sync cut, the crash sizes the size): what a crash leaves of a file the crash-mode
+`Open` (`Open.spec` (crash mode)) has not yet taken, which it can then take. -/
+theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      fileHoldsMDurC (hG := ⟨G, L⟩) i Dt -∗
+      fileHoldsMDurC (hG := ⟨G, L'⟩) i Dt ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold fileHoldsMDurC
+  iintro Hr ⟨%m, %bs, Hm, Hb, %hm, Hrc⟩
+  obtain ⟨hmaps, hsize, hlo, hhi, hpos, -, -, himg, hlen⟩ := hm
+  icases osCrash_take_runs_keep Q L L' D tt V' i hi (DFrac.own 1) m [(0, DFrac.own 1, bs.map durB)]
+    $$ Hr Hm [Hb] with ⟨%fo, %hfo, Hf, Hr, -, -⟩
+  · iapply BigSepL.bigSepL_singleton.2; iexact Hb
+  obtain ⟨hfc, hnm, -⟩ := hfo
+  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm hn)
+  have hct : f.contents = bs := fileCrashed_dur hlo hhi hfc
+  subst hct
+  unfold osFileStartO osFileStart
+  icases Hf with ⟨Hm', Hb'⟩
+  iframe Hr
+  iexists initMeta f, f.contents
+  iframe Hm' Hb'
+  isplitr
+  · ipureintro
+    have hfs : f.size = f.contents.length := by simp [OsFile.contents]
+    exact ⟨rfl, hfs, hfs, hfs, hpos, rfl, ⟨[f.size], rfl, fun x hx => by
+      rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
+  iapply boltImageRcpt_gen G L L' f.contents $$ Hrc
+
+/-- **What a crash left of a database's file, the new tree naming it, at the new generation, the same**
+(B7; moved here from `backend/CrashLaws.lean` by #88 W3a, text unchanged, so that clients other than the
+backend use it): a settled durable database (`fileHoldsMDurC_crash`) or a partly initialized one
+(`fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not
+yet taken, which it can then take. -/
+theorem fileHoldsMDurCI_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
+    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
+    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
+      fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
+      fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
+        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
+  unfold fileHoldsMDurCI
+  iintro Hr (Hf | ⟨%hD, Hf⟩)
+  · icases fileHoldsMDurC_crash Q L L' D tt V' i hi hn Dt $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; ileft; iexact Hf
+  · icases fileInitC_crash Q L L' D tt V' i hi hn $$ Hr Hf with ⟨Hf, Hr⟩
+    iframe Hr; iright; iframe Hf; ipureintro; exact hD
 
 /-- **C-I1's `dbCrash` under C★'s scoped premise** (2026-11-29): `boltCrashRec_crash_one` with the crash
 premise `BoltCrashDb` (bbolt's premise for the files the crashed tree names `db`) and a crash whose tree names

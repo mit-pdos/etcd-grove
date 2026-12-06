@@ -10,7 +10,7 @@ sealed crash record (`Spec/go_etcd_io/bbolt/ApiCrash.lean`: `boltCrashRec`, `bol
 record from a fresh write transaction, under `dbOpts`), `_take`, `_putSame`, `_putStep` (the half lent
 for one update and put back at the same or the next version), `_close`, and `dbCrash` (after a power
 loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping settled:
-`bbolt.fileHoldsMDurC`, what the crash-mode `Open` takes); also `fileHoldsMDurC_crash` (a settled file
+`bbolt.fileHoldsMDurC`, what the crash-mode `Open` takes); also, now in bbolt's API, `bbolt.fileHoldsMDurC_crash` (a settled file
 not yet taken, settled again at the new generation).
 
 **The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the first conjunct of the run's crash
@@ -198,64 +198,8 @@ theorem dbCrash {tt : Bool} [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has :
 
 end laws
 
-section crash
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
-
-open Fs in
-/-- **A settled durable file the new tree names, at the new generation, settled again** (W6;
-`fileHoldsMDur_crash` with the new generation's `OsMeta`, `initMeta`: no sync cut, the crash sizes
-the size): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not yet taken, which
-it can then take. -/
-theorem fileHoldsMDurC_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
-    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
-    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
-      bbolt.fileHoldsMDurC (hG := ⟨G, L⟩) i Dt -∗
-      bbolt.fileHoldsMDurC (hG := ⟨G, L'⟩) i Dt ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
-  unfold bbolt.fileHoldsMDurC
-  iintro Hr ⟨%m, %bs, Hm, Hb, %hm, Hrc⟩
-  obtain ⟨hmaps, hsize, hlo, hhi, hpos, -, -, himg, hlen⟩ := hm
-  icases osCrash_take_runs_keep Q L L' D tt V' i hi (DFrac.own 1) m [(0, DFrac.own 1, bs.map durB)]
-    $$ Hr Hm [Hb] with ⟨%fo, %hfo, Hf, Hr, -, -⟩
-  · iapply BigSepL.bigSepL_singleton.2; iexact Hb
-  obtain ⟨hfc, hnm, -⟩ := hfo
-  obtain ⟨f, rfl⟩ := Option.isSome_iff_exists.1 (hnm hn)
-  have hct : f.contents = bs := fileCrashed_dur hlo hhi hfc
-  subst hct
-  unfold osFileStartO osFileStart
-  icases Hf with ⟨Hm', Hb'⟩
-  iframe Hr
-  iexists initMeta f, f.contents
-  iframe Hm' Hb'
-  isplitr
-  · ipureintro
-    have hfs : f.size = f.contents.length := by simp [OsFile.contents]
-    exact ⟨rfl, hfs, hfs, hfs, hpos, rfl, ⟨[f.size], rfl, fun x hx => by
-      rw [List.mem_singleton] at hx; rw [hx]; exact hfs⟩, himg, hlen⟩
-  iapply bbolt.boltImageRcpt_gen G L L' f.contents $$ Hrc
-
-open Fs in
-/-- **What a crash left of a database's file, the new tree naming it, at the new generation, the same**
-(B7): a settled durable database (`fileHoldsMDurC_crash`) or a partly initialized one
-(`bbolt.fileInitC_crash`): what a crash leaves of a file the crash-mode `Open` (`Open.spec` (crash mode)) has not
-yet taken, which it can then take. -/
-theorem fileHoldsMDurCI_crash (Q : OsState → OsState → Prop) (L L' : GooseLocalGS GF) (D : List Ino)
-    (tt : Bool) (V' : Hist) (i : Ino) (hi : i ∉ D) (hn : Named V'.now i) (Dt : Data) :
-    ⊢ crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) D tt V' -∗
-      bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
-      bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
-        crashRest Q (gooseOsGS (L := L)) (gooseOsGS (L := L')) (i :: D) tt V' := by
-  unfold bbolt.fileHoldsMDurCI
-  iintro Hr (Hf | ⟨%hD, Hf⟩)
-  · icases fileHoldsMDurC_crash Q L L' D tt V' i hi hn Dt $$ Hr Hf with ⟨Hf, Hr⟩
-    iframe Hr; ileft; iexact Hf
-  · icases bbolt.fileInitC_crash Q L L' D tt V' i hi hn $$ Hr Hf with ⟨Hf, Hr⟩
-    iframe Hr; iright; iframe Hf; ipureintro; exact hD
-
-end crash
+-- `fileHoldsMDurC_crash` and `fileHoldsMDurCI_crash` moved to bbolt's API (`Spec/go_etcd_io/bbolt/ApiCrash.lean`,
+-- `bbolt.fileHoldsMDurC_crash`, `bbolt.fileHoldsMDurCI_crash`; #88 W3a, 2026-12-06), texts unchanged.
 
 end backend
 end EtcdGrove
