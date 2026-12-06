@@ -2,7 +2,10 @@
 `Tx.WriteTo` (bbolt), for a read transaction (session S4, D-I6 of
 `notes/bbolt-integration-plan.md`): the transaction's whole database written to an `io.Writer`
 (two meta pages, then the file's pages below the high-water mark, read through the database's
-`*os.File`). The writer's contract is `io.writerOk` (`Proof/io/SectionReader.lean`), with no
+`*os.File`). The writer's contract is `io.writerOkLe w (bs₀.length + boltMaxMapSize)` (`Proof/io/SectionReader.lean`: `Write`
+promised only while the bytes written past the writer's first `bs₀` fit in `boltMaxMapSize`, as every prefix of the image does; #88 W3e,
+coordinator-E 7457573510, so that a `*os.File`'s bounded stream is one; an unbounded `io.writerOk` is one by
+`io.writerOk_le`), with no
 `ReadFrom` method (`io.writerPlain`: `io.CopyN` would hand it the reader). On success the bytes
 written are an image of the transaction's data (`boltImage`) whose txid is at most the bound `T`
 the caller named before the write (`boltTxLe tx γ T`, from `boltTx_le` with `⧖ T`: #88, the fix of
@@ -43,7 +46,7 @@ abbrev Tx.WriteTo.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (D : Data)
     (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8) (T : Nat),
   io.writerPlain w →
-  {{ boltTx (GF := GF) tx γ q (TxView.ro D) ∗ boltTxLe tx γ T ∗ io.writerOk w Wr http.errStrOk ∗
+  {{ boltTx (GF := GF) tx γ q (TxView.ro D) ∗ boltTxLe tx γ T ∗ io.writerOkLe w (bs₀.length + boltMaxMapSize) Wr http.errStrOk ∗
       Wr c bs₀ }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);

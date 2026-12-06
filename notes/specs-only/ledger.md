@@ -23005,3 +23005,58 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   metadata equalities in place of `walDurLe`; `openWALFromSnapshot` passes the raise at `d1`, which it fixes
   (`au_ownPorPfix`, `OpenWalDefs.lean`). No axiom mentions `WAL.ReadAll.spec` (reach scan in STATUS/START HERE).
 - **Decision.** Decided: coordinator-E's (S2) on #50 7457181938 (option (b) of R11's finding (2)); applied.
+## 2026-12-06 — `Tx.WriteTo.spec` takes a bounded writer, `io.writerOkLe w boltMaxMapSize` (#88 W3e, `server.snapshot`; decided, coordinator-E OK on #88 7457573510)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean`; new vocabulary `io.writerOkLe`, `io.writerOk_le`
+  (`Proof/io/SectionReader.lean`, beside `io.writerOk`).
+- **Defect.** `Tx.WriteTo.spec` takes `io.writerOk w Wr http.errStrOk`: the writer's `Write` for any chunk after any
+  prefix, unbounded. No spec gives that of a `*os.File`: the file's stream (`io.writerStream`, `os.File.Write.wp_long`)
+  accepts at most `lim` bytes in all, `o0 + lim < 2 ^ 62` (the file model's bound). So `server.snapshot`
+  (`tx.WriteTo(fileWriter{f})`) cannot call it (the note's W3c, item 3 (b)).
+- **Evidence.** `WriteTo` writes the two meta pages, then `io.CopyN` of `tx.Size() - 2·pageSize` bytes of the file:
+  every prefix it writes is at most the image's length, `tx.Size() = hwm·pageSize ≤ boltMaxMapSize`, which the post
+  already gives (`bs.length ≤ boltMaxMapSize`, i88-wtlen).
+- **Proposed change.** `io.writerOkLe w L Wr E`: `io.writerOk` whose `Write` is promised only when
+  `bs.length + chunk.length ≤ L`; `io.writerOk_le : io.writerOk w Wr E ⊢ io.writerOkLe w L Wr E` (every `L`).
+  `Tx.WriteTo.spec`'s premise becomes `io.writerOkLe w boltMaxMapSize Wr http.errStrOk` (weaker premise: a
+  strengthening of a proved spec); the backend's `snapshot.WriteTo` (a pipe writer, unbounded) adapts through
+  `io.writerOk_le`, its spec unchanged.
+- **Refinements found while applying it (to coordinator-E with the land request).** (1) `Tx.WriteTo` writes after the
+  writer's first bytes `bs₀` (its pre's `Wr c bs₀`), and `io.writerOkLe`'s bound is on the whole stream, so the premise
+  is `io.writerOkLe w (bs₀.length + boltMaxMapSize) …` (at `bs₀ = []`, the OK'd text; every caller's `bs₀` is `[]`).
+  (2) `Tx.WriteTo`'s data pages go through `io.CopyN`, whose spec took `io.writerOk`: `io.CopyN.spec` takes
+  `io.writerOkLe w (bs₀.length + n.toNat) …` likewise (weaker premise, its only caller `Tx.WriteTo`; its proof's
+  `copyBuffer` loop already bounds the bytes written by `n`).
+- **Decision.** Decided: OK (coordinator-E, #88 7457573510); the #88 workload lead updates `Tx.WriteTo`'s proof
+  (coordinator's assignment, the #88 lead idle). `io.writerOkLe` stays here until a separate Perennial proposal lands
+  (`notes/perennial-changes.md`).
+
+## 2026-12-06 — `Tx.WriteTo.spec` does not tie a failed `Write` to a failed `WriteTo` (#88 W3e, `server.snapshot`; helper H41; pending, to coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean` (and `io.CopyN.spec`), over the writer contract `io.writerOkLe`
+  (`Proof/io/SectionReader.lean`).
+- **Defect.** The contract's `Write`, failed or not, leaves `Wr true (bs ++ chunk.take k)`: the client's state is the
+  same shape after an error as after a success, and `Tx.WriteTo`'s success post (`Wr true (bs₀ ++ bs) ∗ boltImage bs D`)
+  does not say that no `Write` failed. A `*os.File` writer's state after a failed write is not "the file holds
+  `bs ++ chunk.take k`" (`os.File.Write.wp_long`'s error post: the file as the failed write left it, `io.writerStream`'s
+  `B out xs`), so a file writer's `Wr` must admit that broken state; then a `WriteTo` that returns `nil` gives only
+  `Wr`'s weaker disjunction, not that the file holds the image, and `server.snapshot` cannot get `fileHoldsM` for the
+  reopen. True of the code: `WriteTo` returns the first `Write` error (the meta pages' `w.Write`, `CopyN`'s), so on
+  `nil` every `Write` succeeded.
+- **Evidence.** H41's log (`/shared/tmp/zeldovich-coordinator/issue88w/h41/LOG.md`, 13:00:41Z); the failing goal is
+  `snapshot`'s reopen after `WriteTo` returns `nil`.
+- **Proposed change.** The writer contract in `io.writerStream`'s W/B shape: `Write` from `Wr c bs` either returns
+  `nil` with all of `chunk` written, `Wr true (bs ++ chunk)`, or an error with the client's broken state `B bs chunk`
+  (`E err`); `Tx.WriteTo.spec`/`io.CopyN.spec`'s posts give `Wr true (bs₀ ++ bs)` on success and `Wr … ∨ B …` on an
+  error. The old contract is the instance `B bs chunk := ∃ k ≤ chunk.length, Wr true (bs ++ chunk.take k)` (the
+  backend's pipe writer, unchanged).
+- **Decision.** Pending (coordinator-E, #88).
+
+## 2026-12-06 — `os.File.Write.wp_long`/`wp_empty` lack `osErrKnown` variants (#88 W3e, `server.snapshot`; helper H41; pending, lemma level)
+
+- **Spec.** `Proof/os/OffLong.lean` (`os.File.Write.wp_long`, `wp_empty`: lemmas over `os.File.Write`'s spec).
+- **Defect.** Their error posts do not give `osErrKnown err` (what `os`'s other specs give of a `*fs.PathError`), from
+  which `server.snapshot` gets the writer's `http.errStrOk`/`fmtErrorOkOrNil`.
+- **Proposed change.** `osErrKnown` variants of both, proved in `OffLong.lean` from `os.File.Write`'s spec (no spec
+  text changes; lemmas).
+- **Decision.** Pending (coordinator-E, #88), after the item above.
