@@ -19141,7 +19141,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `P := True`); (a3)'s `authNotEnabledDesc` clause cannot be proved.
 - **Evidence:** `v3rpc/util.go:39-108` (one map entry with `rpctypes.ErrGRPCAuthNotEnabled`, `:88`); `rpctypes/error.go:72`.
 - **Change:** notes/p2-authn.md §6 (W1)-(W3), exact before/after.
-- **Decision:** pending coordinator-E.
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
 
 ## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
 
@@ -19170,7 +19170,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence:** raft `raft.go` `ErrStopped = errors.New("raft: stopped")`, `node.go`
   `ErrProposalDropped = errors.New("raft proposal dropped")`.
 - **Change:** notes/p2-authn.md §6 (ii).
-- **Decision:** pending coordinator-E.
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
 
 ## 2026-12-06 — (iii) the token contract's `assign` error: not `ErrAuthNotEnabled` (#84 part 2, (A))
 
@@ -19179,7 +19179,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Defect:** the error clause `∃ e : AuthErr, authErrOf e err` allows `ErrAuthNotEnabled`, which (a4) must exclude.
 - **Evidence:** `simple_token.go:215-226` (no such error); `store.go:339,367` (its only sources).
 - **Change:** `∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err` (notes/p2-authn.md §6 (iii)).
-- **Decision:** pending coordinator-E.
+- **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
 
 ## 2026-12-06 — (a1)/(a2) consequence: `authnStoreOk` and `srvAuthStoreOn` take the store's mode (#84 part 2)
 

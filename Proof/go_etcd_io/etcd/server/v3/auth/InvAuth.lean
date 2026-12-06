@@ -772,7 +772,9 @@ falsifies, `isValidSimpleToken` selecting on a nil context's `Done()`,
 has started, so the simple provider's index waiter, which reads `s.applyWait`, may be called;
 auth-schema-fix S1 option A, decided by etcd-grove-81, 2026-11-12). The simple provider meets it (`auth/TokenSimple.lean`, S5b-S5d;
 `tokenSimple_okA`, given its index waiter's contract `simpleWaitOk`); the JWT provider's binding is its signature's, and it does not meet `assign`'s error clause (its
-`ErrVerifyOnly` and its signing errors are not the package's variables): out of scope. -/
+`ErrVerifyOnly` and its signing errors are not the package's variables): out of scope. `assign`'s error
+is never `ErrAuthNotEnabled` (#84 part 2 (iii), coordinator-E #84 7448598929; `store.go:339,367` are its only
+sources), what the store's `Authenticate` needs for its `ErrAuthNotEnabled` to say auth is off. -/
 def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜tp = GoInterface.ok ti⌝ ∗
     □ (∀ (ci : GoInterfaceOk) (token : GoString) (rev : w64),
@@ -791,7 +793,7 @@ def tokenProviderOkA (tp : GoInterface) (M : AuthMode) (A : IProp GF) : IProp GF
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))
@@ -820,7 +822,7 @@ def tokenProviderOk (tp : GoInterface) (M : AuthMode) : IProp GF :=
           (Val #user)) (Val #rev))
       {{ (t : GoString) (err : GoInterface), RET (PairV #t #err);
           (⌜err = GoInterface.nil⌝ ∗ tokOk M t user) ∨
-            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, authErrOf e err) }}) ∗
+            (⌜err ≠ GoInterface.nil⌝ ∗ ∃ e : AuthErr, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err) }}) ∗
     □ ({{ True }} (App (Val #(methods ti.ty go!"genTokenPrefix" ti.v)) (Val #()))
       {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
           ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}))

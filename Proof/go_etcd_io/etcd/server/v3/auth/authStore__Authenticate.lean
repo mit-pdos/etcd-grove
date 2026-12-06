@@ -135,7 +135,7 @@ theorem auth.authStore.Authenticate.wp_core
     (try wp_auto)
     cases err with
     | ok ei =>
-      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, #He⟩)
+      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, %HeNE, #He⟩)
       · cases Hn
       (try wp_auto)
       iapply HΦ
@@ -248,7 +248,7 @@ theorem auth.authStore.Authenticate.wp_core
     (try wp_auto)
     cases err with
     | ok ei =>
-      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, #He⟩)
+      icases Htok with (⟨%Hn, -⟩ | ⟨-, %e, %HeNE, #He⟩)
       · cases Hn
       (try wp_auto)
       iapply HΦ
