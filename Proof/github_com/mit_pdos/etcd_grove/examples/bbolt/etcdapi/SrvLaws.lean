@@ -127,6 +127,8 @@ theorem LogWf_snoc_read {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok
     · simp at hm
   vals := fun k hk => by
     rw [stOf_snoc_read]; rw [nCommits_snoc_read] at hk; exact h.vals k hk
+  fits := fun k hk => by
+    rw [stOf_snoc_read]; rw [nCommits_snoc_read] at hk; exact h.fits k hk
   reads_nodup := by
     rw [readToks_append]; simp only [readToks]
     exact List.nodup_append.2 ⟨h.reads_nodup, (by simp),
@@ -145,7 +147,8 @@ theorem LogWf_snoc_read {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok
 a writable transaction that commits, whose state holds no empty value. -/
 theorem LogWf_snoc_commit {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : Tok) (t : TxnA)
     (τ : Clk) (hfr : tok ∉ commitToks evs) (hτ : ∀ e ∈ evs, clkLe (evClk e) τ)
-    (hwc : t.writable = true ∧ t.commit = true) (hv : valsNE (runTxnA (stEnd evs) t).1) :
+    (hwc : t.writable = true ∧ t.commit = true) (hv : valsNE (runTxnA (stEnd evs) t).1)
+    (hf : dataFits (runTxnA (stEnd evs) t).1) :
     LogWf (evs ++ [Ev.commit tok t τ]) δ where
   dur_le := by rw [nCommits_snoc_commit]; have := h.dur_le; omega
   commit_wc := fun tok' t' τ' hm => by
@@ -159,6 +162,12 @@ theorem LogWf_snoc_commit {evs : List Ev} {δ : Nat} (h : LogWf evs δ) (tok : T
     · rw [stOf_snoc_commit_le _ _ _ _ _ hk']; exact h.vals k hk'
     · have : k = nCommits (evs ++ [Ev.commit tok t τ]) := by rw [nCommits_snoc_commit]; omega
       rw [this, stOf_nCommits, stEnd_snoc_commit]; exact hv
+  fits := fun k hk => by
+    rw [nCommits_snoc_commit] at hk
+    by_cases hk' : k ≤ nCommits evs
+    · rw [stOf_snoc_commit_le _ _ _ _ _ hk']; exact h.fits k hk'
+    · have : k = nCommits (evs ++ [Ev.commit tok t τ]) := by rw [nCommits_snoc_commit]; omega
+      rw [this, stOf_nCommits, stEnd_snoc_commit]; exact hf
   reads_nodup := by
     rw [readToks_append]; simpa [readToks] using h.reads_nodup
   commits_nodup := by
@@ -567,7 +576,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     icases evOks_clk L evs $$ [HL Hoks] with ⟨HL, Hoks, %hτ⟩
     · iframe HL Hoks
     unfold askedCommit
-    icases Hask with ⟨#Hai, %τ0, #Hcall⟩
+    icases Hask with ⟨#Hai, %hkf, %τ0, #Hcall⟩
     ihave #Hcall' := Hcall
     iunfold tokCall at Hcall'
     icases Hcall' with ⟨-, #Hlb0, -⟩
@@ -579,6 +588,7 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
     subst hDb
     have hwf' := LogWf_snoc_commit hwf tok t cur hfr
       (fun e he => clkLe_last hL.1 hL.2 (hτ e he)) hwc (hS ▸ hv)
+      (hkf _ (by rw [← stOf_nCommits]; exact hwf.fits _ (Nat.le_refl _)))
     -- the log's updates
     imod monoListAuthOwn_update_app [Ev.commit tok t cur] $$ Hev with ⟨Hev, #Hevlb⟩
     imod monoListAuthOwn_update (durPre (evs ++ [Ev.commit tok t cur]) δ)
@@ -611,6 +621,8 @@ theorem srvCommit_holds_ns (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
         · iexists τ0; iframe Hcall
           ipureintro; exact clkLe_last hL.1 hL.2 hτ0
         iframe Hai
+        isplitr
+        · ipureintro; exact hkf
         iexists τ0; iframe Hcall
       · iapply BigSepL.bigSepL_snoc.2
         iframe Hsp
@@ -1472,9 +1484,10 @@ theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
     unfold srvPhase
     icases Hp with ⟨Hrec, -⟩
     iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hrec Hr
-  | lent c =>
+  | lent c evs0 =>
     iintro #Hsh Hp Hr
     unfold srvPhase
+    icases Hp with ⟨-, Hp⟩
     iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hp Hr
   | closed evs0 h =>
     iintro #Hsh Hp Hr
@@ -1486,8 +1499,6 @@ theorem srvPhase_crash (Q : Fs.OsState → Fs.OsState → Prop)
     obtain ⟨i, hi, hent⟩ := hent
     icases (BigSepL.bigSepL_perm (List.perm_cons_erase hi)).1 $$ Hfs with Hfs
     icases BigSepL.bigSepL_cons.1 $$ Hfs with ⟨Hf, -⟩
-    ihave Hf : bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i (stEnd evs) $$ [Hf]
-    · unfold bbolt.fileHoldsMDurCI; ileft; iexact Hf
     icases bbolt.fileHoldsMDurCI_crash Q L L' [] false V' i (by simp) ⟨j, dbName, hent⟩ (stEnd evs) $$ Hr Hf with ⟨Hf, Hr⟩
     imodintro
     iexists nCommits evs, [i]

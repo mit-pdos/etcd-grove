@@ -104,6 +104,101 @@ def opOk (w : Bool) (o : EOp) : Prop :=
   (o.Kind' = kPut → o.Val' ≠ [] ∧ o.Val'.length ≤ maxVal) ∧
   opFits o
 
+/-- `dataFits` after a bucket `n` within the limits is set to one whose entries are. -/
+theorem dataFits_insert (D : Data) (n : GoString) (b : BktData) (hD : dataFits D)
+    (hn : 0 < n.length ∧ n.length ≤ bbolt.maxKeySize)
+    (hb : ∀ k v, b !! k = some v →
+      0 < k.length ∧ k.length ≤ bbolt.maxKeySize ∧ k.length + v.length ≤ bbolt.bboltEntryMax) :
+    dataFits (GMap.insert n b D) := by
+  intro n' b' h1
+  rw [GMap.lookup_insert_Some] at h1
+  rcases h1 with ⟨rfl, rfl⟩ | ⟨-, h1⟩
+  · exact ⟨hn.1, hn.2, hb⟩
+  · exact hD n' b' h1
+
+/-- `dataFits` after a bucket is deleted. -/
+theorem dataFits_delete (D : Data) (n : GoString) (hD : dataFits D) : dataFits (GMap.delete n D) := by
+  intro n' b' h1
+  rw [GMap.lookup_delete_Some] at h1
+  exact hD n' b' h1.2
+
+/-- **An `opOk` operation keeps `dataFits`** (R5 of the defrag spec): it creates a bucket of a non-empty name
+within `MaxKeySize`, puts a non-empty key within `MaxKeySize` and an entry within `bboltEntryMax`, or
+deletes. -/
+theorem applyA_fits (D : Data) (w : Bool) (o : EOp) (hD : dataFits D) (ho : opOk w o) :
+    dataFits (applyA D w o).1 := by
+  obtain ⟨-, -, -, hnb, -, hcb, hput⟩ := ho
+  have hlen : ∀ s : GoString, s ≠ [] → 0 < s.length := fun s hs => List.length_pos_iff.2 hs
+  unfold applyA
+  split
+  next => exact hD
+  next =>
+  split
+  next => exact hD
+  next =>
+  split
+  next hc =>
+    have hne := hnb ⟨by rw [hc]; decide, by rw [hc]; decide⟩
+    split
+    next => exact hD
+    next => exact dataFits_insert _ _ _ hD ⟨hlen _ hne.1, hcb hc⟩ (fun k v h => by simp at h)
+  next =>
+  split
+  next =>
+    split
+    next => exact dataFits_delete _ _ hD
+    next => exact hD
+  next =>
+  split
+  next => exact hD
+  next b hb =>
+  have hbf := hD _ _ hb
+  split
+  next => exact hD
+  next =>
+  split
+  next => exact hD
+  next =>
+  split
+  next => exact hD
+  next =>
+  split
+  next => exact hD
+  next =>
+  split
+  next hc =>
+    have hne := hnb ⟨by rw [hc]; decide, by rw [hc]; decide⟩
+    obtain ⟨hk1, hk2⟩ := hput hc
+    refine dataFits_insert _ _ _ hD ⟨hbf.1, hbf.2.1⟩ (fun k v h => ?_)
+    rw [GMap.lookup_insert_Some] at h
+    rcases h with ⟨rfl, rfl⟩ | ⟨-, h⟩
+    · exact ⟨hlen _ hne.2, hk1, hk2⟩
+    · exact hbf.2.2 k v h
+  next =>
+  split
+  next =>
+    refine dataFits_insert _ _ _ hD ⟨hbf.1, hbf.2.1⟩ (fun k v h => ?_)
+    rw [GMap.lookup_delete_Some] at h
+    exact hbf.2.2 k v h.2
+  next => exact hD
+
+/-- `runOpsA` of `opOk` operations keeps `dataFits`. -/
+theorem runOpsA_fits (w : Bool) : ∀ (ops : List EOp) (D : Data), dataFits D → (∀ o ∈ ops, opOk w o) →
+    dataFits (runOpsA D w ops).1
+  | [], _, hD, _ => hD
+  | o :: ops, D, hD, hok => by
+    simp only [runOpsA]
+    exact runOpsA_fits w ops _ (applyA_fits D w o hD (hok o List.mem_cons_self))
+      (fun o' h => hok o' (List.mem_cons_of_mem _ h))
+
+/-- **A transaction of `opOk` operations keeps `dataFits`** (what `tok_askCommit` takes). -/
+theorem txnKeepsFits_of_opOk (t : TxnA) (h : ∀ o ∈ t.ops, opOk t.writable o) : txnKeepsFits t := by
+  intro D hD
+  unfold runTxnA
+  split
+  · exact runOpsA_fits _ _ _ hD h
+  · exact hD
+
 /-- `randomOp`'s operations are ones the checker may send. -/
 theorem genOp_opOk (w : Bool) (o : EOp) (h : genOp w o) : opOk w o := by
   obtain ⟨hk, ⟨bc, hbc, hb⟩, ⟨hkl, -⟩, hv, -⟩ := h
