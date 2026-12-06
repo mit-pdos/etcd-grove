@@ -195,19 +195,18 @@ theorem bootstrapContract_of_spec [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF
   iintro #Hpkg
   iunfold bootstrapContract
   imodintro
-  iintro %Φ !> Hpre HΦ
+  iintro %Lk %Ir %Φ !> Hpre HΦ
   icases Hpre with ⟨%Hpure, Hrest⟩
   have hnf : cfg.UnsafeNoFsync' = false := by
     obtain ⟨⟨-, -, -, -, -, -, h⟩, -⟩ := Hpure; exact h
-  iapply (hb cfg U γ N TLink.triv (fun _ => iprop(True)) hnf hidr hune hplain hfips hiok hvs hbl hmem)
+  iapply (hb cfg U γ N Lk Ir hnf hidr hune hplain hfips hiok hvs hbl hmem)
     $$ [Hrest] HΦ
   isplitr
   · iexact Hpkg
   · isplitr
     · ipureintro; exact Hpure
-    · icases Hrest with ⟨H1, H2, H3, H4, H5, H6, H7⟩
-      iframe H1 H2 H3 H4 H5 H6 H7
-      first | (iintro %_; itrivial) | (isplitr; (· itrivial); iintro %_; itrivial)
+    · icases Hrest with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩
+      iframe H1 H2 H3 H4 H5 H6 H7 H8 H9
 
 /-- **`bootPremise` from `bootstrap.spec`** (see the file header): for member `name` of the cluster
 with token `token`, at the peers `ps`, bootstrap log `bootLog`, contexts `ctxs`, directory `dir` and

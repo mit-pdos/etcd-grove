@@ -134,8 +134,10 @@ theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
       go!"/etcdserverpb.KV/Range" (etcdSvc (GF := GF) Γ mid) (client.etcdRangeSpecV Γ.kv) true
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv))) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcMd_of_addr (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
-      (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) (client.etcdDeleteSpecV Γ.kv)
+  · iapply (isGrpcRpcMd_mono (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) _ _ _ _
+      (client.etcdDeleteSpecVW_none Γ.kv))
+    iapply (isGrpcRpcMd_of_addr (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse)
+      (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) (client.etcdDeleteSpecVW Γ.kv none)
       true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _
@@ -143,9 +145,7 @@ theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
     iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
       go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVW Γ.kv none) true
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
-  · imodintro
-    iintro -
-    iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
+  · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
       (σ := σ) a go!"/etcdserverpb.KV/Compact" (etcdSvc (GF := GF) Γ mid) (client.etcdCompactSpecV Γ.kv)
       true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_compact Γ.kv))) $$ Ha
 

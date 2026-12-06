@@ -660,13 +660,15 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, -⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
   subst Hci
   ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
+  wp_apply hDel s E ρ wl ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe #; iframe Hrd Hard Hcred
+    isplitr
+    · ipureintro; exact hd.2
     -- the gate is `DeleteRange.spec`'s, as in the put
     iapply deletePermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb wl hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm

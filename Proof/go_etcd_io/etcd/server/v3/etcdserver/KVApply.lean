@@ -182,17 +182,6 @@ theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
   ipureintro
   exact Hok.2.2.2.2.1.2
 
-/-- **Off, the committed log is plain** (M2's apply side, item 5: the law in place of `kvInvD_off`
-for the callers whose mode is off). -/
-theorem kv_log_plain_off (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel)
-    (h : γk.cmp = false) (hl : γk.lg = false) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
-      ⌜plainLog B ∧ γk.ch0 = apply.alarmChain false false false⌝ := by
-  iintro #Hinv #Hr #HB
-  imod kv_log_plain γ γk B $$ Hinv Hr HB with %Hp
-  rw [h, KVNames.lm_of_lg_false hl, plainLogM_false] at Hp
-  imodintro; ipureintro; exact Hp
-
 /-- The apply thread's KV ghost state gives its log's raft witness. -/
 theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) (l : mvcc.Log)
     (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
@@ -213,8 +202,8 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (lt : LeaseTable) (x : apply.ApplyKV) (m : EntryModel) (rq : apply.IRRModel) (v3 : Bool)
     (hp : plainCover rq) (hoff : x.chain.kvExact = true) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : v3 = decide (uint.Z c₀ < uint.Z m.index)) :
-    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
-  iintro #Hc
+    kvNxOff (GF := GF) γ γk (kvEntry c₀ x.chain lt x.log m) ∗ □ E.NxT (kvEntry c₀ x.chain lt x.log m) ⊢ apply.certPreV v3 E x.chain rq x.log := by
+  iintro ⟨#Hc, #HcT⟩
   cases v3
   · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
   · have hv' : uint.Z c₀ < uint.Z m.index := of_decide_eq_true hv.symm
@@ -225,7 +214,10 @@ theorem kv_certPre (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     rcases chainStep_plain lt x.chain rq x.log oc hp hs with h | ⟨-, h⟩
     · rw [h, kvEntry_chainLog c₀ x.chain lt x.log m rq ht hd hdec hv'
         (fun hk => by unfold plainCover at hp; rw [hk] at hp; exact hp)]
-      rw [hNx]; iexact Hc
+      rw [hNx]
+      isplitl []
+      · iexact Hc
+      · iexact HcT
     · rw [hoff] at h; cases h
 
 /-- **The apply thread's compaction revision follows the model's** (`kvCrevEntry`) on an entry
@@ -247,7 +239,7 @@ theorem batchStep_crev (c₀ : w64) (cmp : Bool) (lm : lease.Mode) (m : EntryMod
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | ⟨-, hc⟩ | hg | hr
+        rcases hm ht hd rq hdec with hp | hc | hg | hr
         · exact absurd hk (plainReq_nonCmp rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk

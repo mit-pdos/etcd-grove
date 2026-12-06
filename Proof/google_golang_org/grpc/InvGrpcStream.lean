@@ -311,6 +311,18 @@ instance downLb_persistent {Rep : StreamMsg GF} (γ : StreamNames) (L : List Rep
     Persistent (downLb (GF := GF) γ L) := by
   unfold downLb; infer_instance
 
+omit [_root_.Perennial.context.Assumptions] in
+/-- The empty lower bound of the down queue holds of any stream. -/
+theorem downLb_nil {Rep : StreamMsg GF} (γ : StreamNames) :
+    ⊢ |==> downLb (GF := GF) (Rep := Rep) γ [] := by
+  unfold downLb; exact monoListLbOwn_nil γ.down
+
+omit [_root_.Perennial.context.Assumptions] in
+/-- Two lower bounds of the down queue are comparable: one is a prefix of the other. -/
+theorem downLb_comparable {Rep : StreamMsg GF} (γ : StreamNames) (L1 L2 : List Rep.M) :
+    ⊢ downLb (GF := GF) (Rep := Rep) γ L1 -∗ downLb (Rep := Rep) γ L2 -∗ ⌜L1 <+: L2 ∨ L2 <+: L1⌝ := by
+  unfold downLb; exact mono_list_lb_valid γ.down L1 L2
+
 /-- The server's handler returned after sending the responses `L`: the down queue is closed
 (persistent). -/
 def downClosed {Rep : StreamMsg GF} (γ : StreamNames) (L : List Rep.M) : IProp GF :=

@@ -244,7 +244,7 @@ theorem deleteRange_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv G
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txn.deleteRangeRequestIs r o ∗
         kvDepOwn ρ γr d ∗ ⌜kvDepPre d (.deleteRange o)⌝ ∗
-        kvWlIs ρ.kv wl }}
+        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -257,12 +257,12 @@ theorem deleteRange_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv G
               srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin, %Hwl⟩ HΦ
   ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
   · iframe #
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAns s E ρ γr wl c F d) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, trivial⟩
+  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, Hwl⟩
   inext
   iintro %resp %err ⟨Hpost, -⟩
   iapply HΦ
@@ -487,7 +487,7 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.deleteRangeRequestIs r o ∗
         kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreM E.authOn d (.deleteRange o)⌝ ∗
         □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl }}
+        kvWlIsM E.authOn ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -502,13 +502,13 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, %Hwl⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
+    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -740,7 +740,8 @@ theorem deleteRange_end_to_end_model (op op' : OpFull) (hm : apply.HeaderModel)
   · cases ha; exact ⟨hlog, rfl⟩
   · cases ha
 
-/-- **`AuthServer.AuthEnable` with auth on, end to end** (the auth plan's E3y, 2026-10-27): the handler's
+/-- **`AuthServer.AuthEnable` with auth on, end to end** (the auth plan's E3y, 2026-10-27; kvscw-r1d: the request's
+`unknownFields` read-only, as `EtcdServer.AuthEnable.spec`'s): the handler's
 contract discharged by the server's `AuthEnable` with auth on (`server_auth_enable_on`): the handler's `(resp, nil)` is
 the request applied at the committed prefix before its entry, its admin step succeeding there
 (`adminOutOn`'s `appliedOkM true`, `adminDoneM`); its error, `togRPCError`'s of the apply thread's
@@ -750,22 +751,25 @@ theorem authEnable_end_to_end_on (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (Qa : List auth.AuthState → IProp GF) (r : Loc) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa) }}
+        v3rpc.authServerIs p s ∗ ⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa) }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable"))
         (Val #(GoInterface.ok ctx))) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
         v3rpc.authWrapOut (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa)
           etcdserverpb.AuthEnableResponse.ty) resp err }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, HP⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, #Has, %Hr, #Huf, HP⟩ HΦ
   ihave #Hin : v3rpc.authInnerOk s go!"AuthEnable" (GoInterface.ok ctx) r
-      iprop(⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
+      iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iunfold v3rpc.authInnerOk
-    iintro !> %Ψ ⟨%Hr', HP'⟩ HΨ
+    iintro !> %Ψ ⟨%Hr', #Huf', HP'⟩ HΨ
     iapply (server_auth_enable_on s E ρ ctx tok cd Qa r F) $$ [HP'] HΨ
     iframe # HP'
     try (ipureintro; assumption)
-  iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
+  iapply (AuthServer.wp_AuthEnable p s ctx r iprop(⌜r ≠ null⌝ ∗ apply.ufRoIs etcdserverpb.AuthEnableRequest r ∗
+        adminPreOn s E ρ ctx tok cd F (adminHistAu s E ρ tok irrAuthEnable Qa))
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty)) $$ [HP] HΦ
   iframe # HP
   try (ipureintro; assumption)
@@ -1246,6 +1250,10 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  -- (kvscw-r1d) the decoded request's unknown fields, read-only (`pbAuthEnableRequest.recv`)
+  icases Hr with ⟨#Hrn, %u, %us, #Hu1, #Hu2⟩
+  ihave #Huf : apply.ufRoIs etcdserverpb.AuthEnableRequest r $$ []
+  · unfold apply.ufRoIs EtcdPb.pbUfRo; iexists u, us; iframe Hu1 Hu2
   iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     iframe; iframe #
@@ -1732,7 +1740,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
         ⌜EtcdStateWf pfx (underPfx pfx (stateAfter log))⌝ ∗
         etcdReached (EM := etcdModelOfServer E γr false) r ∗
         (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-        txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
+        txn.txnResponseIs false (W64 (log.length : Int)) (stateAfter log) resp (W64 ((log.length : Int) - 1)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).1
           (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).2.2 := by
   iintro ⟨#Hsrd, Hok⟩

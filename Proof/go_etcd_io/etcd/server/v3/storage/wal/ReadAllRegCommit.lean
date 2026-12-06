@@ -210,17 +210,21 @@ theorem walInvRegisterPendLaw_holds (C : WalCodec) (Mr : WalMarshal) (R : Roots)
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
 
 /-- **`ReadAll`'s update committed and its tail registered at one look** (see the file header):
-`walInv_readCommit`'s post with the pending registration's (`walInvRegisterPendLaw`'s), the client's
-state `dc` below the registered record's `d` (`walDurLe dc d`: the same history, cut and metadata). -/
+`walInv_readCommit`'s post with the pending registration's (`walInvRegisterPendLaw`'s). The update
+raises `unl` to `pf` of the client's state `dc` (`ReadAll`: `walOpenPos` at its base; as `Open`'s,
+`walInvBody_unl`: no part of the invariant reads `unl`), so the read segments' range, below `pf dc`
+(`hPre`), is registered below `unl`; the raised client state `dc` lies below the registered record's
+`d` (`walDurLe`: the same history, cut and metadata). (Until 2026-12-06 the client's premise gave
+`segStart … ≤ d.unl`: ledger, "`ReadAll` raises `unl`".) -/
 theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (w : Loc) (dir : GoString) (sn : w64 × w64) (j : Ino) (X : List GoString) (hj0 : NamesH)
     (gs : List SegG) (gl : SegG)
     (hnm : ∀ g ∈ gs, hj0.cur !! g.name = some (.file g.ino))
     (hdrop : ∃ kk, (walNames hj0.cur).drop kk = gs.map (·.name))
     (hsz : ∀ g ∈ gs, g.om.size = g.bs.length) (hgl : gs.getLast? = some gl)
-    (Pre Pre2 : WalDur → Prop) (Q : WalDur → IProp GF) (ic : Nat)
-    (hPre : ∀ dc d lay kk, Pre dc → walDurLe dc d → WalAbsD C Mr d lay hj0.cur → lay.segs.drop kk = gs →
-      segStart lay.cuts (lay.first + kk) ≤ d.unl) :
+    (Pre Pre2 : WalDur → Prop) (pf : WalDur → Nat) (Q : WalDur → IProp GF) (ic : Nat)
+    (hPre : ∀ dc d lay kk, Pre dc → walDurLe { dc with unl := max dc.unl (pf dc) } d →
+      WalAbsD C Mr d lay hj0.cur → lay.segs.drop kk = gs → segStart lay.cuts (lay.first + kk) ≤ pf dc) :
     ⊢ walInv (L := hG.goose_localGS) (W := W) C Mr R jr r -∗ osSharedInv (L := hG.goose_localGS) R -∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ walDirKey (W := W) dir ic j X -∗
       osNames (L := hG.goose_localGS) j (.except X) (DFrac.own (1 : Qp).half) hj0 -∗
@@ -230,7 +234,8 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
       walOpening (W := W) w dir sn ic -∗
       (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗ AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir ic d ∗ ⌜Pre d⌝ ∗ (⌜Pre2 d⌝ ∨ walTornI (W := W) dir ic) }>
         @ walAuMask, ∅
-        <{ walDiskAtI (W := W) dir ic d, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) ={⊤}=∗
+        <{ walDiskAtI (W := W) dir ic { d with unl := max d.unl (pf d) },
+          COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q d }>) ={⊤}=∗
       notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       osNames (L := hG.goose_localGS) j (.except X) (DFrac.own (1 : Qp).half) hj0 ∗
       ([∗list] g ∈ gs, osMeta (L := hG.goose_localGS) g.ino (DFrac.own (1 : Qp).half) g.om ∗
@@ -247,7 +252,7 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
           (<[dir := segStart lay.cuts (lay.first + kk)]> (∅ : GMap GoString Nat)) ∗
         walPendTok (W := W) dir γ lay.old.length ∗
         (letI := walAllG (W := W); ghostVar γ (1 : Qp).half (tailG d lay gl.ino none)) ∗
-        ⌜Pre dc ∧ walDurLe dc d ∧ s.wal !! dir = some d ∧ lay.j = j ∧ WalAbsD C Mr d lay hj0.cur ∧
+        ⌜Pre dc ∧ walDurLe { dc with unl := max dc.unl (pf dc) } d ∧ s.wal !! dir = some d ∧ lay.j = j ∧ WalAbsD C Mr d lay hj0.cur ∧
           TailExact lay ∧ lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
           lay.segs.drop kk = gs ∧ TailMetaR gl.om gl.bs ∧ TailZ0 lay ∧ lay.old.length = gl.om.size ∧
           InArea r dir nm ∧ NameOk nm ∧ hn.cur !! nm = some (.dir j) ∧
@@ -265,6 +270,26 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   imod Hacc with Hacc
   isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
   icases Hacc with ⟨%dc, ⟨Hdc, %hpre, #Hz⟩, Hucl⟩
+  -- the update's raise of `unl` (`walInvBody_unl`, as `Open`'s): the client's state follows it
+  unfold walDiskAtI
+  unfold walDirIsI
+  icases Hdc with ⟨%M0, %I00, HM0, HI0, %HMd0, %hic0⟩
+  imod walInvBody_unl C Mr R jr r s dir (pf dc) M0 $$ Hb HM0 with ⟨%hMs0, Hb, HM0, -⟩
+  obtain ⟨ds, hsd, hles⟩ : ∃ ds, s.wal !! dir = some ds ∧ walDurLe dc ds := by
+    obtain ⟨d00, hM00, hle00⟩ := (walOptLe_some_iff _ _).1 HMd0
+    have h1 := hMs0 dir
+    rw [hM00] at h1
+    obtain ⟨ds, hds, hle1⟩ := (walOptLe_some_iff _ _).1 h1
+    exact ⟨ds, hds, walDurLe_trans hle00 hle1⟩
+  have hsd' := unlSt_lookup_self s dir (pf dc) ds hsd
+  ihave Hdc : walDirIsI (W := W) dir ic (some { dc with unl := max dc.unl (pf dc) }) $$ [HM0 HI0]
+  · iunfold walDirIsI
+    iexists (unlSt s dir (pf dc)).wal, I00
+    iframe HM0 HI0
+    ipureintro
+    exact ⟨(walOptLe_some_iff _ _).2 ⟨_, hsd', walDurLe_unl _ hles⟩, hic0⟩
+  clear hsd'
+  generalize unlSt s dir (pf dc) = s
   icases walOpening_incQ (W := W) w dir sn ic $$ Ho with ⟨%IQ, HIQ, %hIQ, Ho⟩
   imod walInvBody_readReg (L := hG.goose_localGS) C Mr R jr r s dir ic IQ hIQ j X hj0 gs gl hnm hdrop hsz hgl
     (Pre2 dc) $$ Hb Hk HIQ Hn Htf Hh Hz with ⟨%d, %lay, %kk, %γ, %hrs, %hz2, Hb, -, HIQ, Hn, Htf, Hpt, Hv, Hh⟩
@@ -272,13 +297,12 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   imod walInvBody_nameClaim C Mr R jr r s dir ic IQ hIQ j X Lo $$ Hb Hnf Hk HIQ
     with ⟨Hb, HIQ, %nm, %q, %hn, Hnf, Hnn, %hnc⟩
   ihave Ho := Ho $$ HIQ
-  unfold walDiskAtI
-  imod walInvBody_pastAt C Mr R jr r s dir ic (some dc) $$ Hb Hdc with ⟨Hb, Hdc, %I0, %hI0, #HpI⟩
+  imod walInvBody_pastAt C Mr R jr r s dir ic (some { dc with unl := max dc.unl (pf dc) }) $$ Hb Hdc with ⟨Hb, Hdc, %I0, %hI0, #HpI⟩
   unfold walDirIsI
   icases Hdc with ⟨%M, %I, HM, HI, %HMd, %hic⟩
   icases walInvBody_mapLe (L := hG.goose_localGS) C Mr R jr r s M $$ Hb HM with ⟨%HMs, Hb, HM⟩
   obtain ⟨d0, hM0, hle0⟩ := (walOptLe_some_iff _ _).1 HMd
-  have hle : walDurLe dc d := by
+  have hle : walDurLe { dc with unl := max dc.unl (pf dc) } d := by
     have h1 := HMs dir
     rw [hM0, hrs.1] at h1
     obtain ⟨ds, hds, hle1⟩ := (walOptLe_some_iff _ _).1 h1
@@ -289,14 +313,17 @@ theorem walInv_readCommitReg {Lo : List (GoString × Qp)} (C : WalCodec) (Mr : W
   imod Hcommit $$ [HM HI] with ⟨Hnc, HQ⟩
   · iexists M, I; iframe HM HI; ipureintro; exact ⟨HMd, hic⟩
   -- the read segments' range registered (unit `locks`, session 5)
-  have hbu : segStart lay.cuts (lay.first + kk) ≤ d.unl :=
-    hPre dc d lay kk hpre hle hrs.2.2.1 hrs.2.2.2.2.2.1
+  have hbu : segStart lay.cuts (lay.first + kk) ≤ d.unl := by
+    have hu : max dc.unl (pf dc) = d.unl := hle.2.1
+    rw [← hu]
+    exact Nat.le_trans (hPre dc d lay kk hpre hle hrs.2.2.1 hrs.2.2.2.2.2.1) (Nat.le_max_right _ _)
   imod walInvBody_lksSet (L := hG.goose_localGS) C Mr R jr r s _ ∅ _ (LksOk.single hrs.1 hbu)
     $$ Hb Htf with ⟨Hb, Htf⟩
   imod Hcl $$ [Hb] with -
   · iexists s; iexact Hb
   ihave ⟨Ho, #Hlen⟩ := walOpening_lenLb (W := W) w dir sn ic s I0 d dc.H.length hrs.1
-    (by rw [hle.1]; exact Nat.le_refl _) $$ Ho HpI
+    (by have hH : dc.H = d.H := hle.1
+        rw [hH]; exact Nat.le_refl _) $$ Ho HpI
   rw [hI0]
   imod osNames_next (L := hG.goose_localGS) R jr _ _ hn CoPset.subseteq_top $$ Hsi Hnn
     with ⟨Hnn, #Hlb⟩

@@ -242,10 +242,13 @@ def lmOf (d : Deployment) : lease.Mode :=
   else if d.hasKind (W64 8) then .mono else .none
 
 /-- **The KV's compaction mode and the cluster's retention** (D4, §27.2's table): `(true, 1)` with a `compact`
-workload (kind 3); otherwise by the compactor: off (the retention `0`) `(false, 0)`, revision mode at the
-retention `r` `(true, r)`, periodic mode `(true, 0)`. -/
+workload (kind 3); `(false, 0)` with the token provider (whose workloads compact nothing: the server's compactor,
+if any, needs no retention, `v3compactor.bootCfg`; the `cmp` removal's Stage B, 2026-12-06); otherwise by the
+compactor: off (the retention `0`) `(false, 0)`, revision mode at the retention `r` `(true, r)`, periodic mode
+`(true, 0)`. -/
 def cmpOf (d : Deployment) : Bool × Nat :=
   if d.hasKind (W64 3) then (true, 1)
+  else if d.cfg.auth then (false, 0)
   else if sint.Z d.cfg.retention = 0 then (false, 0)
   else if d.cfg.compactorMode = go!"revision" then (true, (sint.Z d.cfg.retention).toNat)
   else (true, 0)
@@ -565,19 +568,24 @@ theorem cmpOf_bootCfg {d : Deployment} (Hd : d.WellFormed) :
     obtain ⟨h1, -⟩ := hs
     rw [hm]
     split
-    · exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
+    · exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
+    split
+    · exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
     · rw [if_neg (by omega), if_pos rfl]
-      exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
+      exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
   · rw [hcm] at hc hs hF5
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
     rw [hm]
     split
     · next h3 => exact absurd (hF5 (hcw h3)) (by simp [typed.Compactor.isPeriodic])
+    split
+    · exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
     · rw [if_neg (by omega), if_neg (by decide)]
-      exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
+      exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
 
-/-- **With auth on, no compaction** (`clusterAllocN`'s `Hon`): the compactor is off and no workload compacts. -/
+/-- **With auth on, no compaction mode** (`clusterAllocN`'s `Hon`): no workload compacts, and `cmpOf` chooses
+`(false, 0)` (the server's compactor, if any, compacts in either mode since the `cmp` removal's Stage B). -/
 theorem cmpOf_auth {d : Deployment} (Hd : d.WellFormed) :
     d.cfg.auth = true → (cmpOf d).1 = false ∧ (cmpOf d).2 = 0 := by
   intro ha
@@ -587,7 +595,7 @@ theorem cmpOf_auth {d : Deployment} (Hd : d.WellFormed) :
     have hm : W64 3 ∈ d.workloads.map (·.kind) := List.mem_map.2 ⟨w, hw, e⟩
     rcases auth_class Hd ha with h | h <;> rw [h] at hm <;> simp at hm <;> exact absurd hm (by decide)
   unfold cmpOf
-  rw [h3, if_neg (by decide), if_pos (Hd.authCompactorOff ha)]
+  rw [h3, if_neg (by decide), if_pos ha]
   exact ⟨rfl, rfl⟩
 
 end compactor

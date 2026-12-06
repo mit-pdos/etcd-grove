@@ -1149,3 +1149,20 @@ exported results, `etcdSvcOn` and `authon.etcdAuthenticateSpecV` are each mentio
     `Watch_dist`, `WatchOn_dist`;
   - through `watchClientAt`: `RequestProgress_dist` (missing from 9.4's list).
   - `New_user_dist`'s and the `*On_dist`'s `servedBy` posts are copies of the precondition's fact (9.4).
+
+**Polarity note (added 2026-12-06, kvscw-r1; coordinator-E #84 7456728670).** "A positive conjunct of a precondition:
+claims less" holds only for a predicate the precondition owns *directly*. A predicate that sits inside a **triple**
+(or any wand's hypothesis) held in an axiom's precondition has the opposite polarity: strengthening it weakens the
+nested triple, so it weakens the axiom's precondition, and the axiom then **claims more**. The kvscw-r1 reach check
+found this case (`/shared/tmp/zeldovich-coordinator/kvscw/r1-nomention.log`, `post-r1.md`): strengthening
+`apply.compactionIs` and `internalRaftRequestIs` reached the same four server axioms as above (`leaseTimeToLive`,
+`rangeStream`, `NewPeerHandler_dist`, `Serve_dist`) through `uberOwn` → `applierSpecW` → `applierTriples`, whose
+`cmpTriple` and `Apply` clauses are triples with those predicates in their preconditions. For those four, the same
+`nomention` table would have read "claims less" in this section's style and been wrong. So a reach check classes
+each occurrence by its position: owned directly in a pre (claims less), in a post (claims more), or under a nested
+triple's or wand's hypothesis in a pre (flipped: claims more); and it follows the definitions down to the triple
+before it decides. The table above records its occurrences as direct conjuncts (`authInv`, `memberUpOn`'s
+`srvAuthStoreOn`; "never the hypothesis of a wand inside one"); that is the check this note asks for, not one this
+note redid. R1 kept the applier's view unchanged so that none of the four moves: option (b) for the chain's triples; then option (b′),
+7457326070, for `srvUberOn`'s `apply.uberKVC`/`uberAdmC` too (the same polarity, one level up: triples of the
+uber-applier's `Apply`), which leaves the `txn.Warn*` axioms' defect open (`notes/axiom-review/warn-torn-ver.md`).

@@ -2321,7 +2321,7 @@ theorem server_new_auth_on
     backend.batchTxBuffered.wp_UnsafeDelete 
     
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
-    bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+    bootstrappedServer.wp_Close EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
 true cmp`, in either compaction mode, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
@@ -2379,7 +2379,7 @@ theorem wp_NewServerGAtA_authOn :
     bootstrappedServer.wp_Close
     (fun _ => backend.backend.wp_LockForSafeRangeDelete)
     (fun _ => backend.backend.wp_UnlockForSafeRangeDelete)
-    (fun _ => backend.batchTxBuffered.wp_UnsafePut) (fun _ => EtcdServer.wp_Compact)
+    (fun _ => backend.batchTxBuffered.wp_UnsafePut) EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on cmp` for every `on` and
@@ -2654,7 +2654,8 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63) :
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63)
+    (hNxT : E.NxT = E.Nx) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
@@ -2663,7 +2664,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
           (.quota .backend) rq x.log (kvLeases γr.kv A).ids) ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) :=
-  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen
+  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen hNxT
 
 /-- **After `apply.Apply` on a KV entry with auth on** (E3f): the apply thread's state is the
 model's (`kvOn_after_kv`). -/

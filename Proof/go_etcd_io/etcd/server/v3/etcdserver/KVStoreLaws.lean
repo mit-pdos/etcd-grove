@@ -1,6 +1,6 @@
 /-
 **The server's store invariant's laws** (strict M1, 2026-11-05): the draft's `kvAus.law`,
-`kvPeek.law`, `crevOk_off.law`, `histLb_boot.law` and `bootStore.law` (`KVStoreApi.lean`), each the
+`kvPeek.law`, `histLb_boot.law` and `bootStore.law` (`KVStoreApi.lean`), each the
 generic one of `KVStoreCore.lean` at the raft witness `kvNx γr on` and the compaction permit
 `crevOk γr` (`kvStoreInv_eq`, by `rfl`), over mvcc's API laws as hypotheses (`persistent.law`,
 `mvccState_reachable.law`).
@@ -46,14 +46,6 @@ theorem kvPeek_holds (Hp : persistent.law (GF := GF)) (Hr : mvccState_reachable.
   simp only [histLb_eq]
   exact kvPeekG (kvNx γr on) (crevOk γr) Hp Hr kv γ γs E hE
 
-/-- **The never-compacting cluster's compaction revision** (`crevOk_off.law`). -/
-theorem crevOk_off_holds : crevOk_off.law (GF := GF) := by
-  intro γr c h
-  iintro H
-  iunfold crevOk at H
-  icases H with ⟨-, %H⟩
-  ipureintro; exact H h
-
 /-- **The boot's bound** (`histLb_boot.law`). -/
 theorem histLb_boot_holds (Hp : persistent.law (GF := GF))
     (Hr : mvccState_reachable.law (GF := GF)) : histLb_boot.law (GF := GF) := by
@@ -81,9 +73,7 @@ theorem bootStore_holds (Hp : persistent.law (GF := GF)) : bootStore.law (GF := 
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hk
   iunfold crevOk
-  isplitl []
-  · ileft; ipureintro; rfl
-  ipureintro; intro _; rfl
+  ileft; ipureintro; rfl
 
 /-- The mode-off raft witness is `KVApply`'s `kvNxOff` (by `rfl`). -/
 theorem kvNx_off (γr : ReadNames) : kvNx (GF := GF) γr false = kvNxOff γr.raft γr.kv := rfl

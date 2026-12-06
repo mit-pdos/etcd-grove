@@ -7,7 +7,8 @@ The counterparts of `ApplyCmpArm.lean`'s auth-off arm: a compaction leaves the K
 table, auth state and admin history: `kvEntryOn_cmp`, `kvFold_snoc_cmp`, `admStates_snoc_cmp`), its raft
 entry's step keeps the chain and the applied log (`batchStep_cmp`, at any chain), and at the auth-on
 start chain `alarmChain true false false` it is applied (`dispatchStep_startOn_cmp`) with a result that
-is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). Proof-only; nothing uses them yet.
+is not `ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). `applyEntryNormal.wp_proofOn`'s compaction
+arms use them (3a-ii).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -92,6 +93,13 @@ theorem batchStep_cmp (c₀ : w64) (m : EntryModel) (x x' : apply.ApplyKV)
   cases hdec'
   exact applyStep_cmp rq hc _ x x' out h
 
+/-- **A compaction in M2's scope is one the generic apply arms cover** (N3 3a-ii;
+`applyEntryNormal`'s `plainOrCmpG_of_entryOn` for `plainEntryOn`'s compaction disjunct): `plainOrCmp`'s
+compaction, and no admin request. -/
+theorem plainOrCmpG_of_cmpOn (lm : lease.Mode) (rq : apply.IRRModel) (hc : compactPropOk rq) :
+    (plainOrCmpG lm rq ∨ kvCover rq) ∧ ¬ apply.adminKindOk rq :=
+  ⟨Or.inl (Or.inl (Or.inr hc)), fun h => adminKindOk_nonCmp rq h hc.1.1⟩
+
 /-- **A compaction dispatched at the auth-on start's chain is applied** (the auth layer does not
 check a compaction, `authChecks`; the chain reaches the backend). -/
 theorem dispatchStep_startOn_cmp (rq : apply.IRRModel) (hc : compactPropOk rq) (log : mvcc.Log)
@@ -152,6 +160,106 @@ theorem applyResultIs_notNoSpace_cmpOn (rq : apply.IRRModel) (x x' : apply.Apply
     iframe Hn
     iapply apply.result_err_ro
     iexact Hvv
+
+/-- **The certificates `apply.Apply` asks of a compaction, with auth on** (N3 3a-ii; `kv_certPre_keep`'s
+counterpart): every outcome leaves the log (`chainStep_cmp_log`), which has the mode's raft witness. -/
+theorem kv_certPre_cmpOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
+    (hNx : E.Nx = kvNxOn γ γk) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
+    (hc : compactPropOk rq) :
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT log ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
+  unfold apply.certPre
+  imodintro
+  iintro %oc %hs
+  rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 log c oc hs, hNx]
+  isplitl []
+  · iexact Hc
+  · iexact HcT
+
+/-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
+counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
+(`cmpEntryOk`), at the invariant's compaction mode. The auto-compactor's entries (an empty principal:
+the auth layer checks no permission of a compaction) are covered as any other: the claim is the
+committer's, not the requester's. At `⊤`, as `kv_log_plain_on`. -/
+theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
+    (A : List EntryModel) (m : EntryModel) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+      ⌜cmpEntryOk γk γk.cmp A m⌝ := by
+  iintro #Hinv #Hr #HB
+  iunfold kvInvOn at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod srvRLog_lb γ (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
+    L (A ++ [m]) $$ Hr HL HB with ⟨HL, %Hp⟩
+  ihave %HBi := srvRLogLb_idx γ (A ++ [m]) $$ HB
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  ipureintro
+  obtain ⟨-, -, -, hc0, -, -, -, -, -, hcl⟩ := Hok
+  exact cmpEntryOk_transfer γ γk γk.cmp A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
+
+/-- **A revision of the auth-on KV model of a committed prefix is reached** (N3 3a-ii;
+`kv_revLbZ_of_rlogLb`'s counterpart, over `kvInvOn`'s tie `γk.rlog = γ.raft.log` and `c0 ≤ ai0`). -/
+theorem kv_revLbZ_of_rlogLb_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (n : Int)
+    (hn : n < (kvModel γk A).length) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
+  iintro #Hinv #Hr #HA
+  imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
+  iunfold kvInvOn at Hinv
+  iinv Hinv with >Hi Hclose
+  icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
+  imod Hclose $$ [HL Hσ Hh HG] with -
+  · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+  imodintro
+  have hm := (kvModel_eqv γ γk A L₀ Heqv Hok.2.2.2.1).1
+  iunfold kvRevLbZ
+  iexists L₀
+  isplitr
+  · rw [Hok.2.2.2.2.2.2.1]; iunfold srvReqLogLb at HL0; iexact HL0
+  ipureintro; rw [← hm]; exact hn
+
+/-- **The committed log's compaction revision is the store's permit, with auth on** (N3 3a-ii;
+`crevOf_permit`'s counterpart, `kvCpOk` whole): `-1`, or the revision of a committed compaction, whose
+claim (`kv_entry_claim_on`) puts it at a positive revision at least the retention below the model before
+it, which the cluster reached (`kv_revLbZ_of_rlogLb_on`), in the compaction mode (the claim's). -/
+theorem crevOf_cpOk_on (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvCpOk γk (crevOf γk A) := by
+  suffices h : ∀ L : List EntryModel, ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+      srvRLogLb γ L.reverse ={⊤}=∗ kvCpOk γk (crevOf γk L.reverse) by
+    have := h A.reverse; rw [List.reverse_reverse] at this; exact this
+  intro L
+  induction L with
+  | nil =>
+    iintro - - -
+    imodintro
+    iunfold kvCpOk
+    ileft; ipureintro; rfl
+  | cons m L ih =>
+    rw [List.reverse_cons]
+    generalize L.reverse = B at ih ⊢
+    iintro #Hinv #Hr #HA
+    ihave #HB : srvRLogLb (GF := GF) γ B $$ []
+    · iapply srvRLogLb_mono γ B (B ++ [m]) (List.prefix_append _ _) $$ HA
+    imod ih $$ Hinv Hr HB with Hih
+    imod kv_entry_claim_on γ γk B m $$ Hinv Hr HA with %Hcl
+    rw [crevOf_snoc]
+    rcases kvCrevEntry_cases γk.c0 γk.ch0 (crevOf γk B) m with heq | ⟨rq, r, ht, hd, hdec, hk, hrc, heq⟩
+    · rw [heq]; imodintro; iexact Hih
+    · obtain ⟨hc, hrl⟩ := Hcl ht hd rq hdec hk
+      have h1 : 1 ≤ sint.Z r := by
+        obtain ⟨⟨-, r', hr', h1⟩, -⟩ := hc
+        rw [hrc] at hr'; cases hr'; exact h1
+      have h2 := hrl r hrc
+      rw [heq]
+      imod kv_revLbZ_of_rlogLb_on γ γk B (sint.Z r + γk.cret) h2 $$ Hinv Hr HB with #Hlb
+      imodintro
+      iunfold kvCpOk
+      iright
+      iunfold kvCmpPermit
+      isplitr
+      · ipureintro; omega
+      iexact Hlb
 
 end lemmas
 

@@ -195,8 +195,6 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
   -- revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval;
   -- until then inline, the compactor on exactly in compaction mode)
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  -- compaction with auth off (M2's scope; a coupling of the auth mode and the KV's)
-  (cmp = true → on = false) →
   -- the stand-in's mode the server's (`envAgree`'s `E.γ.cm = E.cmp` reads it off the post)
   E₀.cmp = cmp →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s
@@ -428,7 +426,6 @@ abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  (cmp = true → on = false) →
   E₀.cmp = cmp →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →
@@ -536,7 +533,6 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  (cmp = true → on = false) →
   E₀.cmp = cmp →
   E₀.Nx = srvApi.kvNx ρ.rd on →
   threadBound GF ≤ backend.rdPoolN →

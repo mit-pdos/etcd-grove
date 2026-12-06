@@ -10,7 +10,7 @@ compactor's watch loop runs, `ListFromCacheSnapshot` being on by default; Q1 (b)
 endpoints for the cluster (`epOf`, at `recorded := True`: the registry's compactor is one of `γk`),
 the example's invariant (`cinv`) and the KV invariant of the cluster (`kvInv`, for the read-side
 law: a reached revision is at most a read's), `apiserver` returns: no check panics and no compactor
-round panics. In compaction mode with etcd's compactor off (`γk.cmp`, `γk.cret = 0`).
+round panics. With etcd's compactor off (`γk.cret = 0`).
 -/
 module
 
@@ -42,7 +42,7 @@ abbrev apiserver.spec : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (ms : List (client.SrvAt GF)) (V : client.WEnv GF) (γr : ServerRaftNames)
     (γk : KVNames) (γ : CNames) (shared : Bool),
-  (∀ x ∈ ms, kvSame x.γr.kv γk) → γk.cmp = true → γk.cret = 0 →
+  (∀ x ∈ ms, kvSame x.γr.kv γk) → γk.cret = 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗ levelTok 0 ∗ (isNewClient cl (ms.map client.SrvAt.addr) V ∗
       client.clientWriteOnce cl (ms.map client.SrvAt.addr) ∗ ([∗list] x ∈ ms, client.kvRegsAt x) ∗
       ([∗list] x ∈ ms, client.srvStart x) ∗ clientKvOk cl γk ∗ clientWatchOk cl γk ∗

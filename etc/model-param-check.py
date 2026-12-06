@@ -34,10 +34,11 @@ run can depend on (`cache_key`):
 - the run's command line after `lean --run`: the part options, `--selftest`, and its modules in
   order (so also the registration modules `reg_modules` found, the groups `proof_roots` formed);
 - the content of every built module the run imports, transitively: the import closure read off
-  Lake's `.trace` files (the imports each module was built with), and for each module the
-  SHA-256 of its `.olean`, `.olean.server`, `.olean.private` and `.ilean` (missing ones
+  each module's `.ilean` (`directImports`, written by the compile that wrote its `.olean`; Lake's
+  `.trace` files list no imports when restored from its artifact cache), and for each module the
+  SHA-256 of its `.olean`, `.olean.server`, `.olean.private`, `.ilean` and `.ir` (missing ones
   recorded as missing), whichever package it is in (this repository, Perennial, Iris, ...);
-  a module of a package with no `.trace`, other than the toolchain's own, refuses the cache;
+  a module without `.olean` or `.ilean`, other than the toolchain's own, refuses the cache;
 - the toolchain: `lean-toolchain`, `lean --version`, the SHA-256 of the `lean` binary and of every
   `.olean` under its `lib/lean`;
 - this script, `etc/ModelParamCheck.lean`, `etc/proof_roots.py`, `etc/goose.py`,
@@ -111,7 +112,7 @@ def reg_modules():
     return sorted(mods)
 
 
-CACHE_VERSION = "model-param-cache 1"
+CACHE_VERSION = "model-param-cache 2"  # 2: the closure from the .ileans
 CACHE_SCRIPTS = ("model-param-check.py", "ModelParamCheck.lean", "proof_roots.py", "goose.py",
                  "lean_cache.py")
 CACHE_TAG = "model-param"
