@@ -90,7 +90,9 @@
 //	                              with no effect, atomically
 //	meta_perm_owner.go            modes denying the owner: a create  os.modelCreatePerm, syscall.Mkdir's mode
 //	                              without owner rw, a mkdir without  check, os.CreatePermOk (stuck; measured as
-//	                              owner rwx, are stuck (#88)         nobody 2026-12-06; pending review)
+//	                              owner rwx, are stuck (#88); the    nobody 2026-12-06; pending review);
+//	                              umask and default ACLs (initial    env_config.go's permissions clause
+//	                              state, contrasts measured)
 //
 // link(2), which the semantics does not model (no Link step): the assumptions
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of

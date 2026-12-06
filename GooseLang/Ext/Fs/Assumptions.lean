@@ -235,7 +235,14 @@ a non-root user, such modes give `EACCES` on the later `open` or walk). The proc
 bits (`umask & 0o700 = 0`), so the modes the models allow keep the owner's access (measured as a contrast:
 `TestPermOwnerUmask`); no translated code can change the umask (`syscall.Umask`, `unix.Umask` are names
 only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own `syscall`
-translation too).
+translation too). No covered directory has a default ACL whose `user::` entry lacks rwx (under a default
+ACL the kernel ignores the umask and masks the mode with the ACL's entries: a `0o600` create or `0o700`
+`mkdir` below one with `user::r-x` gives `0o400` or `0o500`; measured as a contrast: `TestPermOwnerDefaultACL`;
+a directory the program makes inherits its parent's default ACL, so this holds of it too); like the umask,
+initial state: no translated code can set an ACL (`syscall.Setxattr`, `syscall.Removexattr`,
+`unix.Setxattr`, `unix.Lsetxattr`, `unix.Fsetxattr` and the raw `syscall.Syscall`/`Syscall6`/`RawSyscall`
+are names only: `Code/syscall/chunk0.lean`, `Code/golang_org/x/sys/unix/chunk0.lean`; Perennial's own
+`syscall` translation too, `Perennial/Code/syscall/chunk0.lean`).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
 findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:
