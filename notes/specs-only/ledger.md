@@ -19315,6 +19315,63 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `axiom` review with the torn-marshal program as regression (it must be unprovable: the handler cannot keep a write
   permission to `kbs[0]` after giving `ks ↦*□ ss`). Subsumed later by (b).
 
+## 2026-12-05 — #89 1d.2: `auth.authInv st R .off` becomes the small off invariant, through its components' off arms (decided: coordinator-E #89 7444500563 items 2/5, 7445746014)
+- **Spec.** `auth.authInv` (`Proof/.../auth/InvAuth.lean`), the store's invariant every `authStore.*` spec and the axioms
+  `auth.NewAuthStore.wp_proof` and `AuthInfoFromTLS` are stated over. Its text is unchanged; its components get off arms.
+- **Defect.** At `.off`, `authInv` asked for a backend read contract over a real reader `R`, a token-provider contract
+  (`tokenProviderOk`, unprovable for JWT) and half-field guards whose other halves only the admin side holds: no off-mode
+  store could establish it, so the generic method specs were unusable at `.off` and the off constructor stayed an axiom.
+- **Evidence.** Survey `issue89/1d2-design.md` (§0–§2): the constructor at `.off` cannot build `beP`'s `authBackendOk`
+  without `R`, nor `tokenProviderOk` for every provider the pre allows.
+- **Change.** New `guardQ M q` (`.off`: `q`, else `q.half`): `enabledP`/`cacheP` hold `guardQ M q` of the field, so at
+  `.off` `enabledMu` holds `enabled ↦ false` whole and `rangePermCacheMu` the cache whole; `flagAt .off b := ⌜b = false⌝`;
+  `cacheAt .off`, `tpAdmin .off`, `tokenProviderOk .off` := `True` (old bodies elsewhere); `beP`'s contract becomes
+  `beOkM be R M γc` (`.off`: `True`, else `authBackendOk be R M γc`), so `R` is unused at `.off`. Other modes unchanged.
+- **Reach.** Weaker `authInv .off`: specs over it as a pre claim more at `.off`. Axioms: `auth.NewAuthStore.wp_proof`
+  (target) and `AuthInfoFromTLS` (fresh non-author review, incl. `isReqAuth`'s use); `nomention` over all roots at the
+  implementing head.
+- **Decision.** coordinator-E 7444500563 (no `specOff` variants; redefine the off arm) and 7445746014 (components' arms).
+
+## 2026-12-05 — #89 1d.2 (B2, R19): `recoverFit`'s off arm was false; the non-on read contract promises the fit (decided: coordinator-E #89 7445746014 item 2)
+- **Spec.** `auth.recoverFit` (`InvAuth.lean`, premise of `authStore.Recover.spec`) and `auth.authReadTxOk`'s non-on
+  authority clause.
+- **Defect (FALSE, unreachable).** `recoverFit .off` was `⌜N = []⌝ ∗ □ (∀ s, authSnap .off s -∗ ⌜permsFit s⌝)`, and
+  `authSnap .off s` is only `s.enabled = false`: it claims every disabled state fits. Unreachable: no non-on realizer of
+  `authReadTxOk` exists, and `Recover.spec` was unusable at `.off`.
+- **Change.** `authReadTxOk`'s non-on clause `⌜histLast M hs st⌝` → `⌜histLast M hs st ∧ (M = .off → permsFit st)⌝`;
+  `recoverFit .off := ⌜N = []⌝`; `.any` unchanged. Consumers re-proved (`authReadTxOk_latest`/`_rd`/`_recover`,
+  `Recover`'s off case). Audit row added.
+- **Decision.** coordinator-E 7445746014 item 2 (R19, not R1).
+
+## 2026-12-05 — #89 1d.2 (N1–N3): `lockedReadTx.spec`, `authInfoFromToken.spec`, `GenTokenPrefix.spec` take `⌜M ≠ .off⌝` (decided: coordinator-E #89 7445746014 item 3)
+- **Specs.** `Spec/.../auth/authStore__lockedReadTx.lean`, `…authInfoFromToken.lean`, `…GenTokenPrefix.lean`, and the
+  proof-internal `lockedReadTx.specL`/`.specLb`, `isRangeOpPermitted.specL`.
+- **Defect.** Over the new off arm (no backend read contract, no provider contract; JWT's `info`/`genTokenPrefix`
+  untranslated) they cannot be proved at `.off`.
+- **Change.** Pre gains `⌜M ≠ .off⌝` (a narrowing). Every caller reaches them only after `IsAuthEnabled` returned true
+  and discharges it with `enabledVerdict_true_ne_off`; Go: `isOpPermitted`, `IsAdminPermitted`, `AuthInfoFromCtx`,
+  `CheckPassword` return early when auth is disabled. `authnStoreOk_of_authInv` gains `M ≠ .off` (used at `.on` only).
+- **Decision.** coordinator-E 7445746014 item 3.
+
+## 2026-12-05 — #89 1d.2 (B1, option (a)): the off mode gets ghost names, `AuthMode.offN γo` with `AuthMode.off := .offN default`; `Revision.spec`'s exact tie holds at off; `commitRevision.spec`/`setRevision.spec` reworded (decided: coordinator-E #89 7445746014 item 1, 7445932684)
+- **Specs.** `auth.AuthMode` (`.off` becomes `.offN (γo : OffNames)`, `abbrev AuthMode.off := .offN default`);
+  `Spec/.../auth/authStore__Revision.lean` (S1), `authStore__commitRevision.lean` (S2), `authStore__setRevision.lean` (S3).
+- **Defect.** At `.off` the revision specs gave no value (`Revision`'s tie gated on `M.isOn`, `revisionVerdict`/`revCur`/
+  `revFresh`/`revAfter .off` all `True`), so the constructor could not decide `if as.Revision() == 0` (store.go:998): in
+  boot case 2 the commit branch would save revision 2 and the post's `rbOwnIn … authBoot` is unprovable.
+- **Evidence.** `issue89/1d2-design.md` §0 (B1) and §6.
+- **Change.** S1: `M.isOn = true → M ≠ .any → uint.nat x = stl.revision` → `M ≠ .any → uint.nat x = stl.revision` (claims
+  more at off; re-proved). S2/S3: `(M = .off → x.enabled = false)` → `(M.isOn = false → M ≠ .any → x.enabled = false)`
+  (same meaning over three modes). Off meaning moves (defs): `histLast (.offN _) hs st` also ties `st.revision` to the
+  last state's; `revAfter (.offN _) := rev = sta.revision + 1`; `stepOk (.offN _) := False` (admin writes stay vacuous);
+  `authLockShare (.offN _) := False`; `revCur`/`authOwn` at `.offN γo` hold the two-phase tie (owning: half a ghost var at
+  the revision plus half an unfired one-shot `γo.frz`; frozen: the one-shot fired and the revision 1); `authOwnF` exists
+  in the owning phase only. The frozen phase relies on the off store's revision staying 1 (`Recover` sets `authBoot`'s 1,
+  `AuthEnable` vacuous at off, `commitRevision` needs the owning phase): an auth on/off switch revisits it (docstring,
+  audit row). Every server-level `.off` keeps its text (fixed names); `isAuthStore_offN` carries the constructor's
+  contracts from `.offN γo` to `.off`.
+- **Reach.** No axiom text changes (all 308 checked); `nomention` over all roots at the implementing head.
+- **Decision.** coordinator-E 7445746014 item 1 ((a), not (b)) and 7445932684 (S1–S3 and the form OK).
 ## 2026-12-05 — C2b: the Watch reply models' `send` pins the unknown fields to `[]` at every level (`v3rpc.watchRespMsg`, `v3rpc.watchRespSendU`) (#81 D-W, helper s11w of grpc lead 11; decided, coordinator-E #81 7445198853)
 
 - **Spec.** `v3rpc.watchRespMsg` (`v3rpc/InvWatchStream.lean`, the old trusted Watch reply model's `send`, registered

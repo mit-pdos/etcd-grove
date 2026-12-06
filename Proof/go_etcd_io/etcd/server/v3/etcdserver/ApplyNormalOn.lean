@@ -66,7 +66,7 @@ theorem latestOk_all (M : auth.AuthMode) (hs : List auth.AuthState) (P : auth.Au
     (h : ∀ stl, P stl) : apply.latestOk M hs P := by
   cases M with
   | on γa => intro stl _; exact h stl
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 /-- **An entry at or below the start's consistent index leaves the mode-`on` model's state**
