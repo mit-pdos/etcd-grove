@@ -6,7 +6,7 @@ read transaction), `backend.Snapshot` (`:386`), defrag (`:801, 812, 869, 883, 96
 and `Update` (this file's siblings). Snippets: `ReqBackendBatch`, `ReqBackendRead`.
 
 **Proof sketch.** Read: take `metalock`, then a reader slot of `mmaplock` (lent by the pool for the
-caller's `threadTok`), check `opened` and `data != nil`; copy the current meta (the linearization
+caller's `levelTok γ.lvl`), check `opened` and `data != nil`; copy the current meta (the linearization
 point: under `metalock`, which every commit's meta write holds, the meta is the one of `σ.data`:
 open the client's update, read `σ`, close it with `Q σ.data`), register the transaction, release
 `metalock`. Write: take `rwlock` (held until `close`), `metalock`, check, copy the meta with its
@@ -47,7 +47,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `db.Begin(w)`, from any goroutine.
-- **Read**: the caller lends its `threadTok` (the transaction's reader slot, until `Rollback`) and
+- **Read**: the caller lends its `levelTok γ.lvl` (B10; until then its `threadTok`) (the transaction's reader slot, until `Rollback`) and
   a read update, fired at the meta copy: the transaction reads the committed data `D` of that
   moment for its whole life.
 - **Write**: blocks until no other write transaction is live, then begins at the committed `D`
@@ -64,7 +64,7 @@ learns what `σ` says of the version's durability (ledger 2026-12-04, B9: the re
 def DB.Begin.spec : Prop :=
   ∀ [HasExt osFsExt] (nc : Bool) (db : Loc) (γ : BoltName) (ns w : Bool) (Q : BoltSt → IProp GF),
   {{ isBolt (GF := GF) db γ ns ∗
-      (if w then emp else iprop(threadTok ∗
+      (if w then emp else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltState γ q σ, COMM Q' σ }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
@@ -73,7 +73,7 @@ def DB.Begin.spec : Prop :=
         (if w then iprop(boltTx tx γ 1 (TxView.wr D false ns) ∗ [∗list] p ∈ D.bktPaths, bktOwn tx γ p none 1)
          else iprop(∃ σ : BoltSt, ⌜σ.data = D⌝ ∗ boltTx tx γ 1 (TxView.ro D false ns) ∗ Q σ))) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ (dbClosed db ∨ dbBroken γ) ∗
-        (if w then emp else iprop(threadTok ∗
+        (if w then emp else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltState γ q σ, COMM Q' σ }>)) Q))) }}
 

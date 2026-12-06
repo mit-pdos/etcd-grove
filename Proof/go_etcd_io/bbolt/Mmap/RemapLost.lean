@@ -169,7 +169,7 @@ theorem wdbLost'_intro (fr : Bool) (K : BC) (tx : Loc) (v : View) (w : WDb) (hok
       osFd w.fd (DFrac.own (1 : Qp).half) (dbFd K.p.ino) -∗
       metaOsBytes K.p (DFrac.own 1) w.C -∗
       wBytesX K.p w.W (flxS w.C w.fl w.wb) w.wb w.m.size -∗
-      junkRes K.B j -∗ flPgOwn w.fli w.fl -∗ sparePair K.B K.db K.sp -∗ receipt (w.C.txid - K.t0) -∗
+      junkRes K.B j -∗ flPgOwn w.fli w.fl -∗ sparePair K.B K.db K.sp -∗ ⧖ w.C.txid -∗
       fbTok K.B w.C w.fl (wLive v0 w.C) F -∗
       wdbLost' fr K tx v (w.lost m' j) := by
   iintro Hcur Hfl Hmap Hout Hwv Hfli Hopen Hwa Hrw Hfile Hpath Hdsz Hmf Hosm Hfo Hfd Hmob Hwb Hj

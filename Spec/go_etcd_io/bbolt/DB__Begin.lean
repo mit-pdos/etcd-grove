@@ -34,8 +34,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `db.Begin(writable)`, from any goroutine.
-- **Read** (`writable = false`): the caller lends its `threadTok` (the transaction's reader slot
-  of `mmaplock`, held until `Rollback` gives it back) and a read update; at the linearization
+- **Read** (`writable = false`): the caller lends its level-`γ.lvl` token (`levelTok γ.lvl`,
+  the transaction's reader slot of `mmaplock`, held until `Rollback` gives it back) and a read update; at the linearization
   point (the meta copy under `metalock`) the snapshot `D` at version `ν` is the committed data, and
   the update is fired there (a family over `(D, ν)`): the transaction reads `D` for its whole life
   (`TxView.ro D`), whatever commits after; and `ν` is synced (`boltSynced γ ν`: the commit that made
@@ -61,7 +61,7 @@ abbrev DB.Begin.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (w : Bool)
     (Q : Data × Nat → IProp GF),
   {{ isBolt (GF := GF) db γ ∗
-      (if w then emp else iprop(threadTok ∗
+      (if w then emp else iprop(levelTok γ.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
           <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q)) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Begin")) (Val #w))
@@ -70,7 +70,7 @@ abbrev DB.Begin.spec : Prop :=
         (if w then boltTx tx γ 1 (TxView.wr D)
          else iprop(boltTx tx γ 1 (TxView.ro D) ∗ ∃ ν, Q (D, ν) ∗ boltSynced γ ν))) ∨
       (⌜err ≠ GoInterface.nil ∧ tx = null⌝ ∗ fmtErrorOk err ∗
-        (if w then emp else iprop(threadTok ∗
+        (if w then emp else iprop(levelTok γ.lvl ∗
           ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
             <{ boltStateV γ q D ν, COMM Q' (D, ν) }>)) Q))) }}
 

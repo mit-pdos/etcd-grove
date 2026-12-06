@@ -47,7 +47,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 /-- `db.View(fn)`, from any goroutine: `DB.Begin(false)`'s read with `fn` run inside it.
-- The caller lends its `threadTok` (the transaction's reader slot, given back by `View`'s own
+- The caller lends its `levelTok γ.lvl` (the transaction's reader slot, given back by `View`'s own
   `Rollback`) and a read update `P`, fired at `Begin`'s linearization point at the snapshot `D` of
   version `ν` (crash-aware with `nc = true`, as `DB.Begin.spec`).
 - `fn` is called once, on the fresh transaction `tx` of `db` (`txDB`), with half of it at the view
@@ -57,12 +57,12 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 - `View` returns `fn`'s error (its own `Rollback` returns nil), with `R err`; or, if `Begin` failed
   (the database closed, or its mapping lost), `fn` is not called and `Begin`'s error comes back (`fmt`
   formats it) with the update.
-Either way the `threadTok` comes back. The margin: `fn` must not panic (`View` re-raises a panic
+Either way the `levelTok γ.lvl` comes back. The margin: `fn` must not panic (`View` re-raises a panic
 after its deferred rollback; a WP excludes it). -/
 abbrev DB.View.spec : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (nc : Bool) (db : Loc) (γ : BoltName) (fn : GoFunc)
     (P : Data × Nat → IProp GF) (R : GoInterface → IProp GF),
-  {{ isBolt (GF := GF) db γ ∗ threadTok ∗
+  {{ isBolt (GF := GF) db γ ∗ levelTok γ.lvl ∗
       ncAUd nc (fun P' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅
         <{ boltStateV γ q D ν, COMM P' (D, ν) }>)) P ∗
       (∀ (tx : Loc) (D : Data) (ν : Nat),
@@ -70,7 +70,7 @@ abbrev DB.View.spec : Prop :=
         WP (App (Val #fn) (Val #tx)) {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗
           boltTx tx γ (1 : Qp).half (TxView.ro D) ∗ R err }}) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"View")) (Val #fn))
-  {{ (err : GoInterface), RET #err; threadTok ∗
+  {{ (err : GoInterface), RET #err; levelTok γ.lvl ∗
       (R err ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗
         ncAUd nc (fun P' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateV γ q D ν }> @ ⊤ \ ↑γ.ns, ∅

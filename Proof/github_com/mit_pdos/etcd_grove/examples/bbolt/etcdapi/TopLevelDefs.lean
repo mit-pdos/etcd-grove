@@ -100,12 +100,15 @@ end programs
 incremented once per reading) wraps at `2 ^ 63` readings, which no execution of fewer steps reaches. -/
 def etcdapiStepBound : Nat := 2 ^ 63
 
-/-- **The thread bound** (`Robustness.rwmutexMaxReaders`, `2 ^ 30`): every read transaction holds a
-reader's slot of bbolt's `DB.mmaplock`, and every connection's transaction one of the server's `mu`,
-both `sync.RWMutex`es, which admit fewer than `2 ^ 30` readers at once; the server serves each
+/-- **The thread bound** (`Robustness.rwmutexMaxReaders - 1`, `2 ^ 30 - 1`): every read transaction
+holds a reader's slot of bbolt's `DB.mmaplock`, and every connection's transaction one of the server's
+`mu`, both `sync.RWMutex`es, which admit fewer than `2 ^ 30` readers at once; the server serves each
 connection in a goroutine of its own and the checker forks clients without end, so the code's own
-limit is Go's. -/
-def etcdapiThreads : Nat := Robustness.rwmutexMaxReaders
+limit is Go's. One fewer than Go's limit, an artifact of Perennial's `RWMutex` model: bbolt's writer
+takes one more reader slot of `mmaplock` beyond the live threads (the read lock of `freepages`' internal
+read transaction, at a rollback under `NoFreelistSync`), which the model counts against the readers
+although Go admits it (no writer can be pending then; B10, #88, approved by Upamanyu). -/
+def etcdapiThreads : Nat := Robustness.rwmutexMaxReaders - 1
 
 end bbolt_etcdapi
 end EtcdGrove

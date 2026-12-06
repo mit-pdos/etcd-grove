@@ -158,7 +158,7 @@ namespace, the committed data's other half (at `Dn`), the registration if `dur`,
 and the file (`closeOut`), back to `⊤` with `Q`. -/
 def closeCommit0 (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
   iprop(|={⊤, closeMask γ.ns}=> ∃ (dur : Bool) (Dn : Data), boltState γ (1 : Qp).half Dn ∗
-    closeEv (bnsOf γ.gs) dur ∗ (⌜Dn = D⌝ ∗ closeOut i D dur ={closeMask γ.ns, ⊤}=∗ Q))
+    closeEv (bnsOf γ.gs γ.lvl) dur ∗ (⌜Dn = D⌝ ∗ closeOut i D dur ={closeMask γ.ns, ⊤}=∗ Q))
 
 /-- **`Close`'s commit point** (W5; K-9): given the generation's `notCrashed`, `closeCommit0` giving
 it back with `Q` (a crash-aware update, `ncAU`, opens with it). -/
@@ -187,7 +187,7 @@ theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) :
 /-- The crash record's half of the committed data, and the crash names' registration it holds. -/
 private theorem boltCrashRec_half (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
     boltCrashRec (GF := GF) γ i0 Dl Dn ⊢
-      boltState γ (1 : Qp).half Dn ∗ ∃ g : CsG, cnReg (bnsOf γ.gs) (some g) := by
+      boltState γ (1 : Qp).half Dn ∗ ∃ g : CsG, cnReg (bnsOf γ.gs γ.lvl) (some g) := by
   unfold boltCrashRec cRecDef
   iintro ⟨%ν, %c, Hs, %hc, -, #Hreg, -⟩
   isplitl [Hs]
@@ -210,7 +210,7 @@ private theorem closeCommit0_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp 
   icases Hacc with ⟨%Dl, %Dn, Hrec, Hucl⟩
   -- the record under a later: its half and registration, both timeless
   ihave Hrec := later_mono (boltCrashRec_half γ i Dl Dn) $$ Hrec
-  haveI : ∀ g : CsG, Timeless (cnReg (GF := GF) (bnsOf γ.gs) (some g)) := fun g => by
+  haveI : ∀ g : CsG, Timeless (cnReg (GF := GF) (bnsOf γ.gs γ.lvl) (some g)) := fun g => by
     unfold cnReg; infer_instance
   icases Hrec with ⟨>Hs, >Hev⟩
   imodintro
@@ -340,7 +340,7 @@ private theorem DB.Close.wp_core
   subst hmsE
   ihave Hmf := (mapFields_join2 db w.ms).1 $$ [Hmf Hpmf]
   · iframe
-  icases pmFile_join (bnsOf γ.gs) db w.f w.fd p.path p.ino t0 w.ms $$ [Hfile Hfo Hfd Hpf] with
+  icases pmFile_join (bnsOf γ.gs γ.lvl) db w.f w.fd p.path p.ino t0 w.ms $$ [Hfile Hfo Hfd Hpf] with
     ⟨Hfile, Hfo, Hfd⟩
   · iframe; iunfold t0At at Ht0a; iexact Ht0a
   simp only [Bool.not_false]
@@ -419,9 +419,9 @@ private theorem DB.Close.wp_core
     iclear Hwb
     iclear Hmob
     iclear Hosm0
-    ihave Hjk : junkRes (GF := GF) (bnsOf γ.gs) w.junk $$ [Hjk]
+    ihave Hjk : junkRes (GF := GF) (bnsOf γ.gs γ.lvl) w.junk $$ [Hjk]
     · unfold junkRes; iexact Hjk
-    imod junkRes_shut ⊤ (bnsOf γ.gs) w.junk $$ Hjk with #Hnf
+    imod junkRes_shut ⊤ (bnsOf γ.gs γ.lvl) w.junk $$ Hjk with #Hnf
     wp_apply hOwned db lg DFrac.discard w.fli _ p.path w.ms p w.f Ht0.2.1 $$ [Hop Hfli Hwa Hpath Hmf
       Hdsz Hres Hfile Hfo Hfd Htok]
       as %cerr ⟨-, Hop, Hfli, Hwa, Hpath, Hmf, Hdsz, Hfile⟩
@@ -443,7 +443,7 @@ private theorem DB.Close.wp_core
         try (iexists _; iframe)
     icases (mapFields_join2 db (none : MapSt)).2 $$ Hmf with ⟨Hmf1, Hmf2⟩
     icases pt_split _ _ $$ Hfile with ⟨Hfile, -⟩
-    ihave Hpf := pmFile_null (bnsOf γ.gs) db (DFrac.own (1 : Qp).half) (t0, p.ino) none rfl
+    ihave Hpf := pmFile_null (bnsOf γ.gs γ.lvl) db (DFrac.own (1 : Qp).half) (t0, p.ino) none rfl
       $$ [Hfile]
     · iframe; iunfold t0At at Ht0a; iexact Ht0a
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml Hpmap Hmf1 Hptok Hpf]
@@ -452,7 +452,7 @@ private theorem DB.Close.wp_core
     icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
     icases pt_split _ _ $$ Hfli with ⟨Hfli, Hfl'⟩
     icases pt_split _ _ $$ Hwa with ⟨Hwa, Hwa'⟩
-    wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
+    wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
         Hop' Hfl' Hwa' Hmlk Hfa]
     · iunfold metaR; iexists w.C, F, true, interface.nil, func.nil
       iframe Hrcm Hsyn
@@ -461,7 +461,7 @@ private theorem DB.Close.wp_core
       ipureintro
       exact ⟨by simp, by simp, HF⟩
     try wp_auto
-    wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
+    wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
       Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
     · iunfold rwR; iright; iunfold closedR
       iframe Hcls Hclo
@@ -481,7 +481,7 @@ private theorem DB.Close.wp_core
   try wp_auto
   icases (mapFields_join2 db (none : MapSt)).2 $$ Hmf with ⟨Hmf1, Hmf2⟩
   icases pt_split _ _ $$ Hfile with ⟨Hfile, -⟩
-  ihave Hpf := pmFile_null (bnsOf γ.gs) db (DFrac.own (1 : Qp).half) (t0, p.ino) none rfl
+  ihave Hpf := pmFile_null (bnsOf γ.gs γ.lvl) db (DFrac.own (1 : Qp).half) (t0, p.ino) none rfl
     $$ [Hfile]
   · iframe; iunfold t0At at Ht0a; iexact Ht0a
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hsync $Hmml Hpmap Hmf1 Hptok Hpf]
@@ -490,7 +490,7 @@ private theorem DB.Close.wp_core
   icases pt_split _ _ $$ Hop with ⟨Hop, Hop'⟩
   icases pt_split _ _ $$ Hfli with ⟨Hfli, Hfl'⟩
   icases pt_split _ _ $$ Hwa with ⟨Hwa, Hwa'⟩
-  wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
+  wp_apply sync.Mutex.wp_Unlock _ (metaR (bnsOf γ.gs γ.lvl) db p) $$ [$Hsync $Hml $Hlk Hcur' Hst' Hcls'
       Hop' Hfl' Hwa' Hmlk Hfa]
   · iunfold metaR; iexists w.C, F, true, interface.nil, func.nil
     iframe Hrcm Hsyn
@@ -499,12 +499,12 @@ private theorem DB.Close.wp_core
     ipureintro
     exact ⟨by simp, by simp, HF⟩
   try wp_auto
-  ihave Hjk : junkRes (GF := GF) (bnsOf γ.gs) w.junk $$ [Hjk]
+  ihave Hjk : junkRes (GF := GF) (bnsOf γ.gs γ.lvl) w.junk $$ [Hjk]
   · unfold junkRes; iexact Hjk
   rcases hj : w.junk with _ | ⟨jb, jl⟩
   rotate_left
   · -- a mapping leaked: excluded, the leak recorded a failure the premises refute (session S3f)
-    ihave %hfs := junkRes_some_fs (bnsOf γ.gs) (some (jb, jl)) jb jl rfl $$ Hjk
+    ihave %hfs := junkRes_some_fs (bnsOf γ.gs γ.lvl) (some (jb, jl)) jb jl rfl $$ Hjk
     exact absurd hne hfs
   -- whole pages and mappable (`wdbSz`, session S3g: under the premises a failed write ends at
   -- `maxBytes`, page-aligned; the mapping lies below `maxAddr`)
@@ -585,7 +585,7 @@ private theorem DB.Close.wp_core
     unfold boltState boltStateDef boltStateVDef
     icases HsT with ⟨%νT, HsT1, HbqT, -⟩
     icombine Hs1 HsT1 gives % ⟨_, hDn⟩
-    ihave Hbq := (ghostVar_split_half (bnsOf γ.gs).bq 1 ()).2 $$ [Hbq HbqT]
+    ihave Hbq := (ghostVar_split_half (bnsOf γ.gs γ.lvl).bq 1 ()).2 $$ [Hbq HbqT]
     · iframe
     imod bfile_out_dur _ _ _ _ p w.C [] m xs hxl (closeMask γ.ns) (crash_sub_closeMask γ.ns)
       $$ Hmode Hm Hxs Hbq with ⟨Hm, Hxs, %hdur⟩
@@ -608,7 +608,7 @@ private theorem DB.Close.wp_core
         simp only [closeOut, closeEv]
         icases Hev with ⟨%g, #Hreg⟩
         ihave #Hreg' := bMode_cnReg _ _ _ _ $$ Hmode
-        ihave %hreg := cnReg_agree (bnsOf γ.gs) (some g) (p.cs.map CsN.cg) $$ [Hreg Hreg']
+        ihave %hreg := cnReg_agree (bnsOf γ.gs γ.lvl) (some g) (p.cs.map CsN.cg) $$ [Hreg Hreg']
         · iframe #
         have hcs : p.cs ≠ none := by
           intro h; simp [h] at hreg
@@ -649,7 +649,7 @@ private theorem DB.Close.wp_core
   imodintro
   iframe Hnc
   -- the file given back; the caller's validity token kept by the closed database
-  wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
+  wp_apply sync.Mutex.wp_Unlock _ (rwR (bnsOf γ.gs γ.lvl) db p sp t0) $$ [$Hsync $Hrw $Hrwl Hcls Hcur
     Hstw Hgfl Hgmap Hmf2 Hgout Hgwv Hop Hfli Hwa Hclo]
   · iunfold rwR; iright; iunfold closedR
     iframe Hcls Hclo

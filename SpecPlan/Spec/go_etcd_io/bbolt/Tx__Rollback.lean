@@ -6,7 +6,7 @@ readers' wait group), `snapshot.Close` (`backend.go:1132`), defrag (`:807, 816, 
 975`), `View` and `Update`. Snippets: `ReqBackendRead`, `ReqSnapshot`.
 
 **Proof sketch.** Read: `removeTx` (under `mmaplock`'s read side: the slot returned to the pool,
-hence the caller's `threadTok`; the transaction unregistered under `metalock`: 4d's
+hence the caller's `levelTok γ.lvl`; the transaction unregistered under `metalock`: 4d's
 `RemoveReadonlyTXID`, `R.erase txid`, which keeps `readersOk`). Write: 4d's
 `freelist.Rollback(txid)` (`canRollback` from `boltTx`'s invariant, `Internal.lean`, "The
 freelist's side"; `FLState.rollback`: the pages it freed are no longer pending, back in the
@@ -52,7 +52,7 @@ def Tx.Rollback.spec : Prop :=
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
       (match o with
-       | some T => iprop(⌜err = GoInterface.nil⌝ ∗ (if T.rw then emp else threadTok))
+       | some T => iprop(⌜err = GoInterface.nil⌝ ∗ (if T.rw then emp else levelTok γ.lvl))
        | none => isErr go_etcd_io.bbolt.errors.ErrTxClosed err) }}
 
 end spec

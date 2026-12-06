@@ -65,11 +65,11 @@ private instance cRecDef_persistent (B : BNs) (N : Namespace) (i0 : Ino) (c : Cs
 back to (see the file header). -/
 @[no_expose] def boltCrashRec (γ : BoltName) (i0 : Ino) (Dl Dn : Data) : IProp GF :=
   iprop(∃ (ν : Nat) (c : CsN), boltStateV γ (1 : Qp).half Dn ν ∗
-    cRecDef (bnsOf γ.gs) γ.ns i0 c Dl Dn ν)
+    cRecDef (bnsOf γ.gs γ.lvl) γ.ns i0 c Dl Dn ν)
 
 /-- **The crash record with its half lent at version `ν`** (C-I1's `dbCrashHole`). -/
 @[no_expose] def boltCrashHole (γ : BoltName) (i0 : Ino) (Dl Dn : Data) (ν : Nat) : IProp GF :=
-  iprop(∃ c : CsN, cRecDef (bnsOf γ.gs) γ.ns i0 c Dl Dn ν ∗ histE c.cg ν Dn)
+  iprop(∃ c : CsN, cRecDef (bnsOf γ.gs γ.lvl) γ.ns i0 c Dl Dn ν ∗ histE c.cg ν Dn)
 
 variable [sem : go.Semantics]
 
@@ -78,7 +78,7 @@ mode, B8 of `notes/bbolt-durability-core.md`): the synced mark's lower bound at 
 names. What `Tx.Commit.spec`'s success post gives; `boltCrashRec_synced` drops the record's fallback
 with it. -/
 @[no_expose] def boltSynced (γ : BoltName) (ν : Nat) : IProp GF :=
-  syncedB (bnsOf γ.gs) ν
+  syncedB (bnsOf γ.gs γ.lvl) ν
 
 @[instance] theorem boltSynced_persistent (γ : BoltName) (ν : Nat) :
     Persistent (boltSynced (GF := GF) γ ν) := by
@@ -178,9 +178,9 @@ theorem boltCrashRec_take (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
       ∃ ν, boltStateV γ (1 : Qp).half Dn ν ∗ boltCrashHole γ i0 Dl Dn ν := by
   unfold boltCrashRec boltCrashHole boltStateV boltStateVDef
   iintro ⟨%ν, %c, ⟨Hs, Hbq, Hcp⟩, #Hrec⟩
-  ihave #Hreg : cnReg (GF := GF) (bnsOf γ.gs) (some c.cg) $$ []
+  ihave #Hreg : cnReg (GF := GF) (bnsOf γ.gs γ.lvl) (some c.cg) $$ []
   · unfold cRecDef; icases Hrec with ⟨-, -, $, -⟩
-  icases crashPart_histE (bnsOf γ.gs) c.cg _ Dn ν $$ [Hcp] with ⟨Hcp, #He⟩
+  icases crashPart_histE (bnsOf γ.gs γ.lvl) c.cg _ Dn ν $$ [Hcp] with ⟨Hcp, #He⟩
   · iframe; iframe #
   iexists ν
   iframe Hs Hbq Hcp

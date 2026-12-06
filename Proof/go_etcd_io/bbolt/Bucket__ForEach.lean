@@ -42,7 +42,7 @@ private theorem boltTx_db_nn [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx :
   unfold boltTx boltTxDef
   split
   · iintro ⟨%db, %p, %sp, %t0, %r, %c, %X, %Hc, #Hreg, #Hb, Hv, Hex, Hw⟩
-    ihave #Hcore : BC.core (GF := GF) ⟨bnsOf γ.gs, γ.ns, db, p, sp, t0⟩ $$ []
+    ihave #Hcore : BC.core (GF := GF) ⟨bnsOf γ.gs γ.lvl, γ.ns, db, p, sp, t0⟩ $$ []
     · unfold BC.core; unfold isBoltP; icases Hb with ⟨$, -⟩
     ihave %Hnn := BC.core_db_nonnull _ $$ Hcore
     unfold wtxFrac

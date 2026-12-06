@@ -99,7 +99,7 @@ variable [sem : go.Semantics]
 bound on the txid of every well-formed committed state the bytes `xs` are an image of (or there
 is none: an empty file). bbolt's txids count commits, each of them a counted step of the program
 (`Commit`'s meta write raises `metaR`'s receipt), so a txid is below `receiptBound GF`: what lets
-`Close` give a file back after commits (`fileOK`'s `txid < 2 ^ 62` from `receiptBound GF ≤ 2 ^ 62`,
+`Close` give a file back after commits (`fileOK`'s `txid < 2 ^ 63` from `receiptBound GF ≤ 2 ^ 63`,
 `Open`'s premise), where a bare bound would not survive an open, commits and a close. -/
 def fileRcpt (xs : List w8) : IProp GF :=
   iprop(⌜∀ C, fileImage xs C → ¬ C.metaOk⌝ ∨
@@ -135,7 +135,7 @@ writes txid 1 as the current meta, a commit only raises it; batch 6). -/
 def fileOK (xs : List w8) (size : Nat) (D : Data) : Prop :=
   (size = 0 ∧ D = ∅) ∨
   ∃ C, fileImage xs C ∧ C.metaOk ∧ treeOK C ∧ flFileOK xs C ∧ C.hwm * 4096 ≤ size ∧
-    1 ≤ C.txid ∧ C.txid < 2 ^ 62 ∧ treeData C = D
+    1 ≤ C.txid ∧ C.txid < 2 ^ 63 ∧ treeData C = D
 
 /-- **The file of inode `i` holds a database with the data `D`** (what `fileHolds` is sealed
 to): its whole `OsMeta`, with no mapping, and all of its page-cache bytes, whose values are an
