@@ -81,7 +81,12 @@ import (
 //     stuck on a create whose perm lacks owner rw or a mkdir whose mode
 //     lacks owner rwx (etcd-grove#88, 2026-12-06; meta_perm_owner.go:
 //     measured as nobody, such modes give EACCES on the later open or
-//     walk).
+//     walk). The process umask has no owner bits (umask & 0o700 = 0), so
+//     the modes the models allow keep the owner's access (measured as a
+//     contrast in meta_perm_owner_test.go, TestPermOwnerUmask); no
+//     translated code can change the umask (syscall.Umask, unix.Umask are
+//     names only: Code/syscall/chunk0.lean,
+//     Code/golang_org/x/sys/unix/chunk0.lean; Perennial's syscall too).
 //
 // Outside C (xfs, data=journal, 1-2 KiB blocks, other kernels): not
 // described until tested on their own.
