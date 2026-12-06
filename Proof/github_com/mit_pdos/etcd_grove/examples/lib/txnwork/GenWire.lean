@@ -376,6 +376,88 @@ theorem genIn_readonly_imp (m : InM) (hx : ChkOk m) (hk : m.kind = W64 3)
   rw [h0]
   simp
 
+/-! ## No sort cut early, at every depth -/
+
+theorem opsNoCut_iff : ∀ ops : List TxnOp, txn.OpsNoCut ops ↔ ∀ o ∈ ops, txn.OpNoCut o
+  | [] => by simp [txn.OpsNoCut]
+  | o :: ops => by simp [txn.OpsNoCut, opsNoCut_iff ops]
+
+theorem wOne_noCut (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    txn.OpNoCut (wOne x fr op) := by
+  rcases wOne_leaf x fr op hg k3 with ⟨-, h⟩ | ⟨-, h⟩ | ⟨k0, h⟩
+  · rw [h]; unfold txn.putTxnOp; split
+    · simp [txn.OpNoCut]
+    · split <;> simp [txn.OpNoCut]
+  · rw [h]; simp [txn.OpNoCut]
+  · rw [h]
+    obtain ⟨hkey, -, hopt⟩ := hg.2.2.1 k0
+    exact rangeW_noCut _ _ _ (wks_ne _ hkey) hopt
+
+/-- **No get of a generated transaction, at any depth, is a sort cut early.** -/
+theorem genIn_noCut (m : InM) (hx : ChkOk m) :
+    txn.OpsNoCut (txW m).thenOps ∧ txn.OpsNoCut (txW m).elseOps := by
+  have h := wTop_all m hx txn.OpNoCut
+    (fun fr op hop k3 => wOne_noCut m fr op (hx.ops op hop) k3)
+    (fun cs ts es _ ht he => by
+      show txn.OpsNoCut ts ∧ txn.OpsNoCut es
+      exact ⟨(opsNoCut_iff ts).2 ht, (opsNoCut_iff es).2 he⟩)
+  rw [show txW m = _ from txnWireOf_txnOfIn m]
+  exact ⟨(opsNoCut_iff _).2 h.1, (opsNoCut_iff _).2 h.2⟩
+
+/-! ## The bytes -/
+
+theorem cmpM_bytes (c : Cmp) (hc : cmpOkG c) : (cmpM c).bytesLe 5 := by
+  obtain ⟨-, -, -, -, hk, hv, -⟩ := hc
+  have h1 := wks_len _ hk
+  have h2 := vals_len _ hv
+  unfold cmpM CmpModel.bytesLe
+  repeat' split
+  all_goals simp [compareM, cmpKeyM, h1, h2]
+
+theorem wOne_bytes (x : InM) (fr : Int) (op : TOp) (hg : opOkG op) (k3 : op.Kind' ≠ W64 3) :
+    (wOne x fr op).bytesLe 5 := by
+  rcases wOne_leaf x fr op hg k3 with ⟨k1, h⟩ | ⟨k2, h⟩ | ⟨k0, h⟩
+  · rw [h, putWireOf_putOpts]
+    obtain ⟨hkey, hiv⟩ := hg.2.2.2.1 k1
+    have h1 := wks_len _ hkey
+    have h2 := ignVal_len hiv
+    unfold txn.putTxnOp
+    split
+    · simp [TxnOp.bytesLe, h1]
+    · split <;> simp [TxnOp.bytesLe, h1] <;> omega
+  · rw [h]
+    obtain ⟨hkey, he⟩ := hg.2.2.2.2 k2
+    have h1 := wks_len _ hkey
+    have h2 := endOk_len _ he
+    obtain ⟨e1, e2⟩ := deleteWireOf_delOpts op.Key' op.End' (wks_ne _ hkey)
+    simp only [TxnOp.bytesLe, delW]
+    rw [e1, e2]
+    simp [deleteWireOf, txn.deleteOpOf, OpFull.newOp, h1]
+    omega
+  · rw [h]
+    obtain ⟨hkey, he, -⟩ := hg.2.2.1 k0
+    have h1 := wks_len _ hkey
+    have h2 := endOk_len _ he
+    rw [rangeW_eq _ _ _ (wks_ne _ hkey)]
+    simp [TxnOp.bytesLe, txn.rangeOpOf, OpFull.newOp, h1]
+    omega
+
+/-- **Every key, range end, operand and value of a generated transaction is at most 5 bytes.** -/
+theorem genIn_bytes (m : InM) (hx : GenShape m) (hk : m.kind = W64 3) : (txW m).bytesLe 5 := by
+  have hc := chkOk_of_gen m hx hk
+  obtain ⟨-, -, -, -, -, -, h3⟩ := hx
+  obtain ⟨-, -, -, -, hcs, -, -, -⟩ := h3 hk
+  have h := wTop_all m hc (TxnOp.bytesLe 5)
+    (fun fr op hop k3 => wOne_bytes m fr op (hc.ops op hop) k3)
+    (fun cs ts es hcs' ht he => (TxnOp.bytesLe_txn 5 _ ts es).2
+      ⟨fun c hcm => by
+        obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hcm
+        exact cmpM_bytes c' (hcs c' (hcs' c' hc')), ht, he⟩)
+  rw [show txW m = _ from txnWireOf_txnOfIn m]
+  refine ⟨fun c hcm => ?_, h.1, h.2⟩
+  obtain ⟨c', hc', rfl⟩ := List.mem_map.1 hcm
+  exact cmpM_bytes c' (hcs c' (List.mem_append_left _ hc'))
+
 end pure
 
 end etcd_txnlin
