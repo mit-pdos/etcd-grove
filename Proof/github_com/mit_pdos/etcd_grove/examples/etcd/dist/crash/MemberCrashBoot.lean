@@ -1075,9 +1075,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E false _) $$ Hli
             ihave Hsb : isServerBuiltC .off srv γA ci TM E ρ ρ.rd
-                (srvEr ρ E₀ (W64 0) (W64 0) (startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
+                (srvEr ρ E₀ (W64 0) (W64 0) (MemberDir.startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
                   (srvTrStopK γk))
-                γrn b (W64 0) at₀ (W64 0) (startKV false ρ.rd.kv A') (2 ^ 48 - 1)
+                γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV false ρ.rd.kv A') (2 ^ 48 - 1)
                 (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
@@ -1110,8 +1110,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
-              (srvEr ρ E₀ (W64 0) (W64 0) (startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
-                (srvTrStopK γk)), at₀, (W64 0), startKV false ρ.rd.kv A'
+              (srvEr ρ E₀ (W64 0) (W64 0) (MemberDir.startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
+                (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV false ρ.rd.kv A'
             isplitr
             · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo⟩
             isplitl [Hstk]
