@@ -1,0 +1,46 @@
+/- Lean-first (no Rocq counterpart).
+
+`checkRound(d, r)`: one round, its clients, its audit and porcupine's check. Over the server's
+address, the log's and the clock's invariants, and what round `ρ + 1` starts from (`roundInv ρ r`,
+`Witness.lean`), under the time receipts' bound that keeps the round's clock from wrapping: it does not
+panic, and returns what round `ρ + 2` starts from (the history it also returns is not specified: `Check`
+drops it).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Witness
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace bbolt_etcdapi
+
+open Iris Iris.BI Net
+open github_com.anishathalye.porcupine
+open bbolt (Data BktData BoltEnt bktEnts)
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [package_sem' : net.Assumptions]
+variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
+
+/-- See the file header. -/
+abbrev checkRound.spec : Prop :=
+  ∀ (d : EDeployment) (ρ : Nat) (r : ERound),
+  receiptBound GF ≤ 2 ^ 63 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ etcdapiAddr d.Server' ∗ logCtx ∗ clkCtx ∗ roundInv ρ r }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.checkRound)) (Val #d)) (Val #r))
+  {{ (r' : ERound) (hs : GoSlice), RET (PairV #r' #hs); roundInv (ρ + 1) r' }}
+
+end spec
+
+end bbolt_etcdapi
+end EtcdGrove
+end Perennial

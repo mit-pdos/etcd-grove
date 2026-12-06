@@ -28,7 +28,7 @@ known operation that has no event (a defragmentation) at its call; its fields ar
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Ghost
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Proto
 
 @[expose] public section
 
@@ -141,6 +141,12 @@ def roundInv (ρ : Nat) (r : ERound) : IProp GF :=
     monoListAuthOwn eg.rounds 1 rounds ∗ ⌜rounds.length = ρ + 1⌝ ∗
     ([∗list] γr ∈ rounds, roundClosed ps (nCommits es_a) γr) ∗
     ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk))
+
+/-- **The checker's start**: round `0`'s names (an empty round, closed), half of the clock at
+`(0, 0)`; with an empty log prefix and no pending transaction, `roundInv 0` of `Check`'s first round. -/
+def chkStart : IProp GF :=
+  iprop(∃ γ0 : RoundNames, monoListAuthOwn eg.rounds 1 [γ0] ∗ roundClosed [] 0 γ0 ∗
+    ghostVar eg.cur (1 : Qp).half ((0, 0) : Clk))
 
 instance commitDurLe_persistent tok a : Persistent (commitDurLe (GF := GF) tok a) := by
   unfold commitDurLe; infer_instance

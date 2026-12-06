@@ -19627,6 +19627,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
 
+## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; proposed)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`
+  `history__now`, `history__add`, `dial`, `roundTrip`, `oneShot`, `randomOneShot`, `session`, `defrag`, `client`, `audit`,
+  `checkRound`, `Check` (`check.go`; the wire's and the generators' are H7's), over new defs-tier vocabulary in
+  `Proof/.../etcdapi/`: `WireDefs` (the wire's pure encoders, `encReq`/`encAns`, `remote`'s frame), `Ghost` (the event
+  log `logInv`, the tokens, the clock `clkInv`, the round's history `histInv`/`histOwn`/`recOk`), `Proto` (the
+  conversation protocol over the net library's deposit slots: `reqP`/`ansP`/`ansOk`, the checker's end `convC`) and
+  `Witness` (`roundInv`, the witness's pure statement `roundWitness.law` over `RoundFacts`). SpecPlan: none.
+- **Defect.** None: no spec existed. Three gaps of the design (`notes/bbolt-etcdapi-proof.md`, §A/§C/§D) closed in the
+  vocabulary: (1) the note's `issuedLb S` had no argument that every token able to commit is in the round's history: the
+  round now keeps its issued tokens (`γr.iss`) and each unrecorded one parks a fraction of the round's permission
+  (`tokUnrec`), so that the closed round's issued set is its recorded set; (2) `askedCommit tok` did not tie a commit
+  event's transaction to the one the client records (a pending transaction's commit lands in a later round's window):
+  `askedCommit tok t`; (3) a commit event does not store its state (`stOf` is computed by `runTxnA`).
+- **Evidence.** The Go program (`check.go`, `wire.go`, `server.go`); the note's W2/W3 design.
+- **Change.** Add the 12 texts and the four modules. No axiom, no trusted text, no `sorry`.
+- **Decision.** Pending (reviewer, then coordinator-E).
+
 ## 2026-12-05 — new: the specs of `examples/bbolt/etcdapi`'s model (`model.go`), stage W1 of the workload proof (#88 7447368476, workload lead; awaiting coordinator-E)
 
 - **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/` `writes`,

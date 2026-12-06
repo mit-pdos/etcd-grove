@@ -64,6 +64,23 @@ open bbolt (Data BktData BoltEnt bktEnts)
 section pure
 variable [GooseExts]
 
+/-- Go's `etcdapi.Deployment`. -/
+abbrev EDeployment := github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Deployment
+/-- Go's `etcdapi.dec`. -/
+abbrev EDec := github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec
+
+/-- How a transaction runs (`Txn.How`: `howOneShot`, ..., `howDefrag`, `iota` from 0). -/
+def hwOneShot : w8 := W8 0
+def hwView : w8 := W8 1
+def hwShared : w8 := W8 2
+def hwSession : w8 := W8 3
+def hwDefrag : w8 := W8 4
+
+/-- A transaction `oneShot` runs, by `how`: a one-shot transaction (`reqTxn`), or a view or shared
+view (`reqView`, `reqShared`, which carry no flags) of a read-only transaction that does not commit. -/
+def oneShotHow (how : w8) (t : TxnA) : Prop :=
+  how = hwOneShot ∨ ((how = hwView ∨ how = hwShared) ∧ t.writable = false ∧ t.commit = false)
+
 /-- The values `randomValue` makes are at most this long (`largeValue`, 4 pages). -/
 def maxVal : Nat := 16384
 

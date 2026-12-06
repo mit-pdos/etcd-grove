@@ -484,23 +484,29 @@ def histOpen (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
 def histInv (ρ : Nat) (h : Loc) (γr : RoundNames) : IProp GF :=
   iprop(histOpen ρ h γr ∨ ghostVar γr.w 1 ())
 
-/-- **`h` is round `ρ`'s history** (persistent): its names, its lock, its invariant, the clock's. -/
+/-- **`h` is round `ρ`'s history** (persistent): its names, its lock, its invariant, the clock's,
+and the time receipts' bound under which its clock does not wrap (the history owns the bound,
+`notes/bounds-plan.md`). -/
 def isHist (h : Loc) (ρ : Nat) (γr : RoundNames) : IProp GF :=
-  iprop(roundIs ρ γr ∗ sync.isMutex (hMu h) (histR h γr) ∗ inv histN (histInv ρ h γr) ∗ clkCtx)
+  iprop(⌜receiptBound GF ≤ 2 ^ 63⌝ ∗ roundIs ρ γr ∗ sync.isMutex (hMu h) (histR h γr) ∗
+    inv histN (histInv ρ h γr) ∗ clkCtx)
 
 /-- **A client's handle of round `ρ`'s history `h`**: the fraction `q` of the round's permission. -/
 def histOwn (h : Loc) (ρ : Nat) (q : Qp) : IProp GF :=
   iprop(∃ γr, isHist h ρ γr ∗ ghostVar γr.w q ())
 
-/-- A token issued in round `ρ` and not yet recorded (exclusive): its parked fraction is in the
-round's invariant. -/
-def tokUnrec (ρ : Nat) (tok : Tok) : IProp GF :=
-  iprop(∃ (γr : RoundNames) (q : Qp), roundIs ρ γr ∗ ghostMapElem γr.un tok (DFrac.own 1) q)
+/-- A token issued in round `ρ` and not yet recorded (exclusive): the fraction `q` of the round's
+permission its client parked in the round's invariant, which its record gives back. Every record
+spends one: a client's issued token, or an earlier round's pending transaction, issued again by the
+checker at the round's start. -/
+def tokUnrec (ρ : Nat) (tok : Tok) (q : Qp) : IProp GF :=
+  iprop(∃ γr : RoundNames, roundIs ρ γr ∗ ghostMapElem γr.un tok (DFrac.own 1) q)
 
 /-- **A fresh operation's token**, as a client holds it from its issue (after the call reading `τ`)
 to its record: its call, both events still to come, its decision open, its record still to make. -/
-def tokFresh (ρ : Nat) (tok : Tok) (τ : Clk) : IProp GF :=
-  iprop(⌜τ.1 = ρ⌝ ∗ tokCall tok τ ∗ lpR tok ∗ lpC tok ∗ tokUndecided tok ∗ recTok tok ∗ tokUnrec ρ tok)
+def tokFresh (ρ : Nat) (tok : Tok) (τ : Clk) (q : Qp) : IProp GF :=
+  iprop(⌜τ.1 = ρ⌝ ∗ tokCall tok τ ∗ lpR tok ∗ lpC tok ∗ tokUndecided tok ∗ recTok tok ∗
+    tokUnrec ρ tok q)
 
 instance clkLb_persistent τ : Persistent (clkLb (GF := GF) τ) := by unfold clkLb; infer_instance
 instance clkCtx_persistent : Persistent (clkCtx (GF := GF)) := by unfold clkCtx; infer_instance
