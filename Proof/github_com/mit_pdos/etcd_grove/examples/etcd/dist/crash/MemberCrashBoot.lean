@@ -832,7 +832,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 false false
                 (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) :=
               hNS ⟨fl, lctx, nh, gs, th, cr⟩ (.crash ρo S σ ix A D mb Mi) false false
-            have wpNS := hNSa ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) rfl rfl
+            have wpNS := hNSa ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) rfl
             simp only [NewServer.specArmC_distK, kvInvM_false, srvErM_false] at wpNS
             (try wp_auto)
             rw [show memberCfg
@@ -856,11 +856,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
                 ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1) Φs γn (dirD d) .none
-                hraft Hrno Hγb.2 Hnsn hc0' hch' hlog' hkcmp
+                hraft Hrno Hγb.2 Hnsn hc0' hch' hlog'
                 (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                 (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                   simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ Hret) hcmp0 hNx Htb
+                v3rpc.maxTxnOpsOk_default (by simp only [memberCfg]; simpa [configOf] using Hret) (hcmp0.trans hkcmp.symm) hNx Htb
                 Hrb48 HrbN (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs
                 ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                 (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit)

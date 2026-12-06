@@ -46,7 +46,12 @@ One entry per defect, newest first, in this format:
   never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
   (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
   in).
-- **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1's form brought back (#84 7448364803): pending.
+- **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
+  review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
+  `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
+  A1's one deviation from T1's OK'd text: the `NewServer` posts' text is unchanged, and the field
+  `AutoCompactionRetention ↦□ cfg.AutoCompactionRetention'` comes out of the sealed `srvStop.keep` through a new
+  law `srvStop.retention` (disclosed in #84 7448686904).
 
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 

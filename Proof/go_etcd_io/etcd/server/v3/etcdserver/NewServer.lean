@@ -1175,7 +1175,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   ipersist kv
   wp_join iprop(err_ptr ↦ GoInterface.nil ∗ srv_ptr ↦ s ∗ ∃ cpv : GoInterface,
       s.[EtcdServer, go!"compactor"] ↦ cpv ∗ compactorOk cpv ∗
-      (⌜cpv = GoInterface.nil⌝ ∨ ⌜cmp = true⌝ ∗
+      (⌜cpv = GoInterface.nil⌝ ∨ ⌜cmp = true ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝ ∗
         -- (K1, 2026-11-04) the mode's permit, from the compactor's slot where it is built
         ⌜if cfg.AutoCompactionMode' = go!"revision" then
             0 ≤ sint.Z cfg.AutoCompactionRetention' ∧
@@ -1229,7 +1229,8 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     · iunfold compactorOk; iright; iexists T, _; iexact Hcpo
     iright
     isplitr
-    · ipureintro; rfl
+    · ipureintro
+      exact ⟨rfl, by first | exact Hif | simpa using Hif | (intro h; exact Hif (by simp [h]))⟩
     isplitr
     · ipureintro; exact Hcrm
     iexists T, γf
@@ -2249,7 +2250,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
   -- compactor's (R2c-2: a compactor only in compaction mode)
   icases newServer_cmp_peek $$ Hcpt with ⟨%Hcpc, Hcpt⟩
   ihave ⟨HcpK, HwrC⟩ : iprop(((⌜cpv = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders γm 1) ∨
-      ⌜cpv ≠ GoInterface.nil ∧ E₀.cmp = true⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
+      ⌜cpv ≠ GoInterface.nil ∧ cfg.AutoCompactionRetention' ≠ W64 0⌝) ∗ (⌜cpv = GoInterface.nil⌝ ∨ mvcc.api.mvccReaders γm 1))
       $$ [HrdC]
   · by_cases hc : cpv = GoInterface.nil
     · isplitl [HrdC]
@@ -2257,7 +2258,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       · ileft; ipureintro; exact hc
     · isplitr
       · iright; ipureintro
-        exact ⟨hc, by rw [Hcmp0]; exact Hcpc.resolve_left hc⟩
+        exact ⟨hc, (Hcpc.resolve_left hc).2⟩
       · iright; iexact HrdC
   ihave HStopK : srvStop.keep (GF := GF) s cfg
       (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, γlv := γlv, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF)
@@ -2278,6 +2279,9 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     iNamed HfixS
     isplitl [HrdKeep]
     · iexact HrdKeep
+    -- (the `cmp` removal's Stage A) the configuration's retention, for the stop's scope
+    isplitr
+    · iexact AutoCompactionRetentionS
     isplitl [HcpK]
     · iexists cpv
       iframe compactor HcpK
@@ -2472,7 +2476,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
     iexists cpv
     iframe compactor
     iunfold compactorRun
-    icases Hcpt with (%Hn | ⟨%Hcm, %Hcrm, %T, %γf, #Hcpo, HT⟩)
+    icases Hcpt with (%Hn | ⟨%Hcm2, %Hcrm, %T, %γf, #Hcpo, HT⟩)
     · ileft; ipureintro; exact Hn
     -- (2026-11-05) a compactor, so its reader was not kept for the stop
     icases HwrC with (%Hnil | HwrC)
@@ -2481,6 +2485,7 @@ theorem NewServer.wp_proofGAtA_keeps (on cmp : Bool)
       icases Hcpo with ⟨%ci, %Hci, -⟩
       rw [Hnil] at Hci; cases Hci
     iright
+    obtain ⟨Hcm, -⟩ := Hcm2
     subst Hcm
     -- (K1) auth off in compaction mode; the mode's permit carried from where the compactor is built
     have Hon : on = false := Hcon rfl
