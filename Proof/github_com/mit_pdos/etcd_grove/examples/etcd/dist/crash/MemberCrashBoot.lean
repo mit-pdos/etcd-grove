@@ -177,12 +177,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       etcdCQ)
     -- (one-spec M3, 2026-12-06) `NewServer`'s one triple at the generation's keep slot (`NewServer.arm.law` at the
     -- custody `.gen … L …` tied to the instance's `L`); until then `NewServer.crashAware_dist.law`
-    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
-      (on : Bool),
+    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
         (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-        ds on)
+        ds)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -458,7 +457,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               ⟨rfl, rfl, fun n => by rw [Hdom n, peerOf_names, ← gms_names], rfl⟩
             ihave #Hsls' : [∗map] n ↦ sl ∈ M, sl ↦*□ iuOf (gmsD d) n $$ []
             · rw [← iuP_peerOf]; iexact Hsls
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -483,8 +482,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
                 (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-                (.fresh (distCtxs d)) false :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs d)) false
+                (.fresh (distCtxs d)) :=
+              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs d))
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory
@@ -500,6 +499,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                     CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
+            -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
+            imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
             have wpNS2 := hNSa (memberCfg
                   { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
@@ -508,7 +509,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp)) ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
-                γn (dirD d) .none γl (c.au (memberIdD d i)) iprop(emp) trivial
+                γn (dirD d) .none γl γa iprop(emp) trivial
             -- (P4-30) the configuration an atom, so that `wp_apply`'s unification does not unfold its value
             generalize hcfgv : memberCfg
                     { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
@@ -517,7 +518,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                       Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                       CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                     (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) = cfgv at wpNS2 ⊢
-            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls]
+            iapply wpNS2 $$ [Htok Hnb Hids Hwtok Hidx Hcokm Hrev Hnk Hreg Hwa Hva Hph Hlh Hls Hγa]
             · iunfold bootPremiseDist at Hbp
               subst hcfgv
               -- (P4-30) framed one by one (a bare `iframe` on this context does not finish); the bundles by their
@@ -531,7 +532,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · iapply (MemberDir.cfgOk_intro (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
                   ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { (memberClD c d boot).γ with reg := r }
-                  (memberIdD d i) (dirD d) ρ false .none (2 ^ 48 - 1)
+                  (memberIdD d i) (dirD d) ρ .none (2 ^ 48 - 1)
                   (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
                   ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -540,8 +541,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
-                  (fun h => absurd h Bool.false_ne_true)
-                  (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+                  (memberCfg_tokenOk _ _ _ _ _ _)
+                  (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                   (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
@@ -610,7 +611,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iexact Hpmint
                 iexact Hrdctx
               isplitl [Hidx Hcokm Hrev Hnk]
-              · iapply (MemberDir.kvMember_intro false ρ E₀ hc0' hch' hlog' hNx)
+              · iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
                 isplitr
                 · (try simp only [kvInvM_false])
                   iexact Hkvinv
@@ -626,8 +627,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitl [Hlh]
                 · iexact Hlh
                 iexact Hls
-              isplitr
-              · iapply (auth.namesFresh_off (c.au (memberIdD d i)))
+              isplitl [Hγa]
+              · iexact Hγa
               isplitr
               · iapply (rafthttp.memberNet_intro γn _ _ (memberIdD d i) (dirD d) Hγn0.1 Hγn0.2 Hdok
                   (by show rafthttp.bootCfg (dirD d) (memberClD c d boot).γ.vs; rw [Hcok.2.2.2.2.2.2.2.1]; exact Hbc))
@@ -652,10 +653,9 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · ipureintro; exact Herr
               iexact Htok
             subst Herr
-            obtain ⟨HEa, HEon, -, HEl, HdsS⟩ := HE
+            obtain ⟨HEa, HEam, HEl, HdsS⟩ := HE
             simp only [dsStart] at HdsS
             obtain ⟨rfl, rfl⟩ := HdsS
-            have hmo : E.authMode = AuthC.off.mode := authMode_off_of E HEon
             iunfold MemberDir.srvServed at Hserved
             icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
             iunfold MemberDir.netUp at Hnetup
@@ -663,10 +663,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold MemberDir.srvLeaseRun at Hlrun
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
-            · iapply (srvLeaseRd_of_srvInvAt srv E false _) $$ Hli
-            ihave Hsb : isServerBuiltC .off srv γA ci TM E ρ ρ.rd
-                (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
-                γrn b (W64 0) at₀ (W64 0) bootKV (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
+            · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+                (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
+                γrn b (W64 0) at₀ (W64 0) (bootKVOf true) (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+                $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
               · iunfold MemberDir.srvBuiltS at Hbuilt
@@ -698,10 +699,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
-              (srvEr ρ E₀ (W64 0) (W64 0) bootKV (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀, (W64 0),
-              bootKV
+              (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
+              (W64 0), (bootKVOf true), γa
             isplitr
-            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo, rfl⟩
+            · ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
             isplitl [Hstk]
             · iexact Hstk
             isplitr
@@ -784,7 +785,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               hCrashC ⟨fl, lctx, nh, gs, th, cr⟩
             -- (P4-34) `NewServer` by the crash-aware law's crash arm, at auth off and no compaction, the key
             -- `srvKeyR ρo γm D` (as the first arm: the law at `hG`, the configuration explicit, `generalize`, `iapply`)
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hNx, hslg, hrau⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -870,8 +871,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
                 (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D)
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
-                (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) false :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) false
+                (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩) :=
+              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyR ρo γm D) (.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩)
             (try wp_auto)
             rw [show memberCfg
                   { Name' := m.name, Peer' := m.peer, Client' := m.client, Cluster' := cl, Token' := d.token,
@@ -885,6 +886,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     Retention' := (configOf d m cl).Retention', SnapCount' := (configOf d m cl).SnapCount',
                     CatchUp' := (configOf d m cl).CatchUp', Auth' := false } lg cluster pu cu
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp) from rfl]
+            -- (no-mode N3 m5a) this generation's fresh auth names (every server is built at `.on γa`)
+            imod (auth.namesFresh_alloc (GF := etcdDistGF)) with ⟨%γa, Hγa⟩
             have wpNS2 := hNSa (memberCfg
                   { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
                     Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
@@ -894,7 +897,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   (interface.mkOk go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty.PointerType #fgp))
                 ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩
                 { (memberClD c d boot).γ with reg := r } (memberIdD d i) ρ E₀ (2 ^ 48 - 1)
-                γn (dirD d) .none γl (c.au (memberIdD d i)) iprop(emp) rfl
+                γn (dirD d) .none γl γa iprop(emp)
+                ⟨hrau, by
+                  have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+                  rw [h]; decide⟩
             generalize hcfgv : memberCfg
                     { Name' := (configOf d m cl).Name', Peer' := (configOf d m cl).Peer',
                       Client' := (configOf d m cl).Client', Cluster' := (configOf d m cl).Cluster',
@@ -950,7 +956,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                     ((memBoot c.γ.boot).lookup f).map apply.MemberM.peerURLs = some (dirD d f)
                 rw [Hvs]; exact Hpdir'
               · exact Hrt
-            iapply wpNS2 $$ [Htok Hids Hwtok Hkvs Hcokm Hrev Hrd Hrest Hva Hph Hlh Hls]
+            iapply wpNS2 $$ [Htok Hids Hwtok Hkvs Hcokm Hrev Hrd Hrest Hva Hph Hlh Hls Hγa]
             · subst hcfgv
               isplitr
               · iapply (MemberDir.envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk)
@@ -961,7 +967,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · iapply (MemberDir.cfgOk_intro (memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                     (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp))
                   ⟨[httpURL m.peer], [httpURL m.client], M, iuOf (gmsD d)⟩ { (memberClD c d boot).γ with reg := r }
-                  (memberIdD d i) (dirD d) ρ false .none (2 ^ 48 - 1)
+                  (memberIdD d i) (dirD d) ρ .none (2 ^ 48 - 1)
                   (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl)
                   ⟨rfl, discoveryZero_len, HU8, dirFits_memberDataDir m.name HnL⟩
                   (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
@@ -970,8 +976,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                   v3rpc.maxTxnOpsOk_default (raftNode.bootCfg_of _ rfl) (storage.openMmapOk_of_quota_zero _ rfl rfl)
                   rfl hwd (fun h => absurd h Hnsn) ⟨fgp, Hfgp, rfl⟩
                   (v3compactor.bootCfg_off _ _ _ Hret)
-                  (fun h => absurd h Bool.false_ne_true)
-                  (lease.bootCfg_of_run hslg (fun h => absurd h Bool.false_ne_true))
+                  (memberCfg_tokenOk _ _ _ _ _ _)
+                  (lease.bootCfg_of_run hslg (fun h => absurd (hrau.symm.trans h) Bool.false_ne_true))
                   hraft Hγb.2 (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl)
                   (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                   (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit) HrbN HwbN)
@@ -1029,7 +1035,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 · iexact Hpmint
                 iexact Hrdctx
               isplitl [Hkvs Hcokm Hrev Hrd]
-              · iapply (MemberDir.kvMember_intro false ρ E₀ hc0' hch' hlog' hNx)
+              · iapply (MemberDir.kvMember_intro ρ E₀ hc0' hch' hlog' hNx)
                 isplitr
                 · (try simp only [kvInvM_false])
                   iexact Hkvinv
@@ -1045,8 +1051,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 isplitl [Hlh]
                 · iexact Hlh
                 iexact Hls
-              isplitr
-              · iapply (auth.namesFresh_off (c.au (memberIdD d i)))
+              isplitl [Hγa]
+              · iexact Hγa
               isplitr
               · iapply (rafthttp.memberNet_intro γn _ _ (memberIdD d i) (dirD d) Hγn0.1 Hγn0.2 Hdok
                   (by show rafthttp.bootCfg (dirD d) (memberClD c d boot).γ.vs; rw [Hcok.2.2.2.2.2.2.2.1]; exact Hbc))
@@ -1071,8 +1077,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               · ipureintro; exact Herr
               iexact Htok
             subst Herr
-            obtain ⟨HEa, HEon, -, HEl, -⟩ := HE
-            have hmo : E.authMode = AuthC.off.mode := authMode_off_of E HEon
+            obtain ⟨HEa, HEam, HEl, -⟩ := HE
             iunfold MemberDir.srvServed at Hserved
             icases Hserved with ⟨Hstk, #Hwb, Hserve, Hsv, Hmon, Hrc, #Hcca, -⟩
             iunfold MemberDir.netUp at Hnetup
@@ -1080,11 +1085,11 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold MemberDir.srvLeaseRun at Hlrun
             icases Hlrun with ⟨⟨%recs, %ls, %mt, -, Hli⟩, -⟩
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
-            · iapply (srvLeaseRd_of_srvInvAt srv E false _) $$ Hli
-            ihave Hsb : isServerBuiltC .off srv γA ci TM E ρ ρ.rd
-                (srvEr ρ E₀ (W64 0) (W64 0) (MemberDir.startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
+            · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
+            ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
+                (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
                   (srvTrStopK γk))
-                γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV false ρ.rd.kv A') (2 ^ 48 - 1)
+                γrn b (W64 0) at₀ (W64 0) (MemberDir.startKV ρ.rd.kv A') (2 ^ 48 - 1)
                 (rnWalTokLM true γrn (srvRAddr srv)) $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
@@ -1117,10 +1122,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
-              (srvEr ρ E₀ (W64 0) (W64 0) (MemberDir.startKV false ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
-                (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV false ρ.rd.kv A'
+              (srvErM ρ E₀ (W64 0) (W64 0) (MemberDir.startKV ρ.rd.kv A') (memberIdD d i) (srvTrKey γn γk)
+                (srvTrStopK γk)), at₀, (W64 0), MemberDir.startKV ρ.rd.kv A', γa
             isplitr
-            · ipureintro; exact ⟨HEa, HEon, rfl, rfl, rfl, HEl, hmo, rfl⟩
+            · ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
             isplitl [Hstk]
             · iexact Hstk
             isplitr

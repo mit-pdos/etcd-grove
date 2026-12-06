@@ -221,7 +221,7 @@ theorem MainLogger.wp_proof
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
-      $$ [Htok Hmb Hwa Hlh Hlslot]
+      $$ [Htok Hmb Hwa Hlh Hlslot Hau]
     · isplitr
       · iexact Hpkg
       isplitr
@@ -394,7 +394,7 @@ theorem MainLogger.wp_proof
           iexact Hfgc
         iExactEq Hmw; rfl
       ihave #Hlr : srvLeaseRd srv E lm $$ []
-      · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+      · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
       -- (#84 part 2, B) the TLS fallback off: `memberCfg` leaves `ClientCertAuthEnabled` false
       ihave #Hcca0' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
       · iExactEq Hcca0 <;> rfl
@@ -644,7 +644,7 @@ theorem MainLogger.wp_proof
         iexact Hfgc
       iExactEq Hmw; rfl
     ihave #Hlr : srvLeaseRd srv E lm $$ []
-    · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+    · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
     -- no TLS identity (`memberCfg` leaves `ClientCertAuthEnabled` false), and the auth store's view
     ihave #Hntls : □ (srvTLSId srv -∗ False) $$ []
     · imodintro

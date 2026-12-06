@@ -89,8 +89,8 @@ theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
     bkImgAny (GF := GF) γ ρ D ⊢ False := by
   unfold bkImgAny bkImg
   iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
-  obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
-  have hm := bkRestAtL_other hL go!"members" (by decide) (by decide)
+  obtain ⟨-, ⟨-, -, hL, -⟩, -, -⟩ := h
+  have hm := bkRestAtNAL_other hL go!"members" (by decide) (by simp [auth.authBkts]) (by decide)
   have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
     (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
       (by decide : go!"cluster" ≠ go!"members")])
@@ -222,12 +222,12 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   have e3 : snapDirKeep (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
       snapDirKeep (config.snapDirOf dd) k.γd
-        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (srvImageM { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
   have e3p : snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
       snapDirPre (config.snapDirOf dd) k.γd
-        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (srvImageM { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
   have e4 : ∀ c, snapRowB2 (GF := GF) k.γ dd σ i k.γd c ⊢
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
