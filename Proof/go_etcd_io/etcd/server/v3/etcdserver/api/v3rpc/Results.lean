@@ -244,7 +244,7 @@ theorem deleteRange_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv G
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServerAt p s (srvKVAns s E ρ γr wl c F d) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ txn.deleteRangeRequestIs r o ∗
         kvDepOwn ρ γr d ∗ ⌜kvDepPre d (.deleteRange o)⌝ ∗
-        kvWlIs ρ.kv wl }}
+        kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -257,12 +257,12 @@ theorem deleteRange_end_to_end [HasExt reflectExt] (p s : Loc) (E : apply.AEnv G
               srvRdCall s E γr c ∗ deleteAppliedOk s E ρ.rd F o (opDepQ d) resp rv) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e) }} := by
-  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, Hc, Hc0, #HF, #Hr, Hdep, %Hpre, #Hpin, %Hwl⟩ HΦ
   ihave #HKV := raftKV_server s E ρ γr wl c F d $$ []
   · iframe #
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAns s E ρ γr wl c F d) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, trivial⟩
+  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF Hpin; ipureintro; exact ⟨trivial, Hpre, Hwl⟩
   inext
   iintro %resp %err ⟨Hpost, -⟩
   iapply HΦ
@@ -495,7 +495,7 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txn.deleteRangeRequestIs r o ∗
         kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreM E.authOn d (.deleteRange o)⌝ ∗
         □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) ∗
-        kvWlIsM E.authOn ρ.kv wl }}
+        kvWlIsM E.authOn ρ.kv wl ∗ ⌜kvReqInWO wl (.deleteRange o)⌝ }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"DeleteRange")) (Val #ctx))
         (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
@@ -510,13 +510,13 @@ theorem deleteRange_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv 
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ deleteErrOk s E ρ F o e)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
-  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin⟩ HΦ
+  iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC, #Hpin, %Hwl⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr wl c F d na tok $$ []
   · iframe #; ipureintro; exact Hany
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_DeleteRange p s (srvKVAnsM E.authOn s E ρ γr wl c F d na tok) cid mid n ctx r o) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC Hpin; ipureintro
-    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre trivial)⟩
+    first | exact ⟨trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => rfl, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩ | exact ⟨fun _ => trivial, trivial, (kvDepPreML_of_M _ _ _ _ _ Hpre Hwl)⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ

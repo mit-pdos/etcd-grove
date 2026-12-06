@@ -102,6 +102,7 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
   ihave #Hwl := client.srvWLaws_of_ok V.W V.R.wsl v3rpc.wsN $$ HW
   ihave #Hlaws := client.watchLaws_srv V false γr hWM hWL hH $$ Hwl
   ihave #Hput' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdPutSpecEWl_none E _ cid mid) $$ Hput
+  ihave #Hdel' := isGrpcRpc_mono _ _ _ _ (client.etcdDeleteSpecWl_none E _ cid mid) $$ Hdel
   ihave #Htxn' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdTxnSpecEWl_none E _ _ cid mid) $$ Htxn
   imodintro
   isplitl [Htok']

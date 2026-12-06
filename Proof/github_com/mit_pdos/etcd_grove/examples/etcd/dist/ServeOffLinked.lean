@@ -165,7 +165,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecV (GF := GF) γk) ∗
+          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -208,7 +208,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbDeleteRangeRequestT pbDeleteRangeResponseT
-      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecV (GF := GF) γk) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
+      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
     iintro #⟨-, -, #H3, -, -⟩
     iexact H3
   split at he

@@ -87,14 +87,15 @@ instance etcdKVAt_persistent (addr : GoString) (E : apply.AEnv GF) (ρ : ReqName
     (γr : ReadNames) (cid mid : w64) : Persistent (etcdKVAt (GF := GF) addr E ρ γr cid mid) := by
   unfold etcdKVAt; infer_instance
 
-/-- **`etcdKVAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put` and `Txn` at
-their specs within `wl` (`client.etcdPutSpecEWl`, `client.etcdTxnSpecEWl`, with the error outcome), what a server whose handlers run at
-`wl` registers. At `none`, `etcdKVAt` (`etcdKVAtW_none`). -/
+/-- **`etcdKVAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put`, `DeleteRange`
+(#81 7457510385) and `Txn` at their specs within `wl` (`client.etcdPutSpecEWl`, `client.etcdDeleteSpecWl`,
+`client.etcdTxnSpecEWl`, `Put`'s and `Txn`'s with the error outcome), what a server whose handlers run at `wl`
+registers. At `none`, `etcdKVAt` (`etcdKVAtW_none`). -/
 def etcdKVAtW (wl : Option KVWl) (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : IProp GF :=
   iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecEWl E ρ.rd wl cid mid) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
-    isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
+    isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpecWl E ρ.rd wl cid mid) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecEWl E ρ.rd γr wl cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid))
 
@@ -112,6 +113,8 @@ theorem etcdKVAtW_none (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γ
   iframe #
   isplitl []
   · iapply (isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdPutSpecEWl_none E ρ.rd cid mid)) $$ H1
+  isplitl []
+  · iapply (isGrpcRpc_mono _ _ _ _ (client.etcdDeleteSpecWl_none E ρ.rd cid mid)) $$ H3
   iapply (isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdTxnSpecEWl_none E ρ.rd γr cid mid)) $$ H4
 
 omit [HasExt idIssueExt] in
