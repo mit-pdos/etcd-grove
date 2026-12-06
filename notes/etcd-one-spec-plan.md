@@ -1235,3 +1235,12 @@ Decision (etcd-grove-03): P4-2's option (ii), one `NewServer` text. Done:
   user needs it.
 - **`peerAddrsOk` is provable at both producers** (`MemberSplit.netHttpOk_of_facts`, `AllocN`'s `netHttpOk_of_dir`) from
   facts they already have: new proof text only, no premise.
+
+### M1 decisions 2 (etcd-grove-03, 2026-12-06), OS-M1b's three layering mismatches
+All three follow the same rule as `memberNet`: the owner's predicate is parameterized over what only etcdserver knows,
+and etcdserver passes it.
+1. `idutil.idMember ids key pfx Φs`; etcdserver passes `srvFloorFacts`.
+2. `dirFresh (loc : Option GName) := ∃ γd, ⌜loc = some γd⌝ ∗ ghostMapAuth γd 1 ∅`, owned beside `snapDirKeep` (rafthttp's
+   `Net.lean`, or snap if it has a module low enough); the server writes `dirFresh (γ.snapLoc id)`.
+3. `raft.nodeStartAt cl N vs id st`; etcdserver passes `srvClusterN …` and `vs`. It's added to raft's importable list
+   `etc/api/raft.txt`: an API change, recorded here as the plan's §4 M1 row already foresaw.
