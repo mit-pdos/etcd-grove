@@ -54,3 +54,24 @@ def DriftOk (rhoPpm : Int) (log : List Reading) : Prop :=
 
 end Clock
 end Perennial
+
+namespace Perennial
+namespace Clock
+
+/-- **The step form** of the drift condition: the same labelling, but the bound asked only of
+*consecutive* readings of one machine in one boot (no reading of that machine and boot between
+them). This is the form a semantics can check reading by reading, with real time recorded at
+each reading (`notes/lease-timing-s5.md` §10); `driftOk_iff_step` (`DriftLemmas.lean`) shows it is
+exactly as strong as `DriftOk`. -/
+def DriftStepOk (rhoPpm : Int) (log : List Reading) : Prop :=
+  ∃ (D : Int) (τ : Nat → Int), 0 < D ∧
+    (∀ i j, i ≤ j → j < log.length → τ i ≤ τ j) ∧
+    ∀ i j (ri rj : Reading), log[i]? = some ri → log[j]? = some rj → i < j →
+      ri.machine = rj.machine → ri.boot = rj.boot →
+      (∀ k (rk : Reading), i < k → k < j → log[k]? = some rk →
+        ¬ (rk.machine = ri.machine ∧ rk.boot = ri.boot)) →
+        (ppm - rhoPpm) * (τ j - τ i) ≤ ppm * D * (rj.value - ri.value) ∧
+        ppm * D * (rj.value - ri.value) ≤ (ppm + rhoPpm) * (τ j - τ i)
+
+end Clock
+end Perennial

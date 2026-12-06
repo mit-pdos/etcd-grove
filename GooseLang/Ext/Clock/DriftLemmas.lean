@@ -186,3 +186,64 @@ theorem drift_chain_confirm {rhoPpm : Int} {log : List Reading} (hρ0 : 0 ≤ rh
 
 end Clock
 end Perennial
+
+namespace Perennial
+namespace Clock
+
+/-- **The step form is no stronger than the trace form** (#90 7462479379): a labelling bounds every
+pair of readings of one machine and boot iff it bounds every consecutive pair. Bounds on two
+adjacent spans add up to the bound on their union, since the condition is linear in the
+differences. -/
+theorem driftOk_iff_step (rhoPpm : Int) (log : List Reading) :
+    DriftOk rhoPpm log ↔ DriftStepOk rhoPpm log := by
+  constructor
+  · rintro ⟨D, τ, hD, hmono, hpair⟩
+    exact ⟨D, τ, hD, hmono, fun i j ri rj hi hj hij hm hb _ =>
+      hpair i j ri rj hi hj (Nat.le_of_lt hij) hm hb⟩
+  · rintro ⟨D, τ, hD, hmono, hstep⟩
+    refine ⟨D, τ, hD, hmono, ?_⟩
+    -- strong induction on the span j − i
+    suffices H : ∀ n i j (ri rj : Reading), j - i ≤ n → log[i]? = some ri → log[j]? = some rj →
+        i ≤ j → ri.machine = rj.machine → ri.boot = rj.boot →
+        (ppm - rhoPpm) * (τ j - τ i) ≤ ppm * D * (rj.value - ri.value) ∧
+        ppm * D * (rj.value - ri.value) ≤ (ppm + rhoPpm) * (τ j - τ i) by
+      intro i j ri rj hi hj hij hm hb
+      exact H (j - i) i j ri rj (Nat.le_refl _) hi hj hij hm hb
+    intro n
+    induction n with
+    | zero =>
+      intro i j ri rj hn hi hj hij hm hb
+      have heq : j = i := by omega
+      subst heq
+      rw [hi] at hj; cases hj
+      simp
+    | succ n ihn =>
+      have ih : ∀ m, m < n + 1 → ∀ i j (ri rj : Reading), j - i ≤ m → log[i]? = some ri →
+          log[j]? = some rj → i ≤ j → ri.machine = rj.machine → ri.boot = rj.boot →
+          (ppm - rhoPpm) * (τ j - τ i) ≤ ppm * D * (rj.value - ri.value) ∧
+          ppm * D * (rj.value - ri.value) ≤ (ppm + rhoPpm) * (τ j - τ i) :=
+        fun m hm i j ri rj hji => ihn i j ri rj (by omega)
+      intro i j ri rj hn hi hj hij hm hb
+      rcases Nat.eq_or_lt_of_le hij with heq | hlt
+      · subst heq
+        rw [hi] at hj; cases hj
+        simp
+      · by_cases hmid : ∃ k rk, i < k ∧ k < j ∧ log[k]? = some rk ∧
+            rk.machine = ri.machine ∧ rk.boot = ri.boot
+        · obtain ⟨k, rk, hik, hkj, hk, hkm, hkb⟩ := hmid
+          have h1 := ih (k - i) (by omega) i k ri rk (Nat.le_refl _) hi hk (Nat.le_of_lt hik)
+            hkm.symm hkb.symm
+          have h2 := ih (j - k) (by omega) k j rk rj (Nat.le_refl _) hk hj (Nat.le_of_lt hkj)
+            (by rw [hkm]; exact hm) (by rw [hkb]; exact hb)
+          have e1 : (ppm - rhoPpm) * (τ j - τ i) =
+              (ppm - rhoPpm) * (τ k - τ i) + (ppm - rhoPpm) * (τ j - τ k) := by grind
+          have e2 : ppm * D * (rj.value - ri.value) =
+              ppm * D * (rk.value - ri.value) + ppm * D * (rj.value - rk.value) := by grind
+          have e3 : (ppm + rhoPpm) * (τ j - τ i) =
+              (ppm + rhoPpm) * (τ k - τ i) + (ppm + rhoPpm) * (τ j - τ k) := by grind
+          omega
+        · exact hstep i j ri rj hi hj hlt hm hb (fun k rk hik hkj hk ⟨hkm, hkb⟩ =>
+            hmid ⟨k, rk, hik, hkj, hk, hkm, hkb⟩)
+
+end Clock
+end Perennial
