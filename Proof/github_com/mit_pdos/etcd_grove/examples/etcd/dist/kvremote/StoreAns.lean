@@ -545,6 +545,110 @@ theorem kvAns_read (x : InM) (st : GSt) (hg : kvGood st) (h : kvB.isWrite x = fa
   refine ⟨⟨ansW x st, herr, outputBytes_cutOut_lt x _ _ st.kvs hs hk hkv hres hlt⟩, ?_⟩
   exact outEqualL_cutOut x _ _ st.kvs hs herr hcase
 
+/-! ## A step keeps a store good -/
+
+/-- Values at most `N` bytes. -/
+def ValsLe (N : Nat) (es : List entry) : Prop := ∀ e ∈ es, e.r'.Val'.length ≤ N
+
+theorem valsLe_setKey {N : Nat} {es : List entry} (h : ValsLe N es) (k : GoString) (r : VR)
+    (hr : r.Val'.length ≤ N) : ValsLe N (setKeyL es k r) := by
+  intro e he
+  unfold setKeyL at he
+  simp only [List.mem_append, List.mem_cons] at he
+  rcases he with he | rfl | he
+  · exact h e (List.mem_of_mem_take he)
+  · exact hr
+  · exact h e (List.mem_of_mem_drop he)
+
+theorem lookupL_val_le {N : Nat} {es : List entry} (h : ValsLe N es) (k : GoString) :
+    (lookupL es k).1.Val'.length ≤ N := by
+  unfold lookupL
+  split
+  · rename_i e he
+    split
+    · exact h e (List.mem_of_getElem? he)
+    · simp [zVR]
+  · simp [zVR]
+
+theorem valsLe_putIgn {N : Nat} {es : List entry} (h : ValsLe N es) (r : w64) (k v : GoString)
+    (ign : w64) (hv : v.length ≤ N) : ValsLe N (putIgnL es r k v ign) := by
+  unfold putIgnL putL
+  split
+  · exact valsLe_setKey h _ _ (lookupL_val_le h k)
+  · exact valsLe_setKey h _ _ hv
+
+theorem valsLe_delRange {N : Nat} {es : List entry} (h : ValsLe N es) (key e : GoString) :
+    ValsLe N (delRangeL es key e).1 := fun x hx => h x (List.mem_filter.1 hx).1
+
+/-- A value `Gen` puts: at most two bytes. -/
+theorem ignVal_le {ign : w64} {v : GoString} (h : ignValOkG ign v) : v.length ≤ 2 := by
+  obtain ⟨-, -, h⟩ := h
+  split at h
+  · rw [h]; simp
+  · obtain ⟨n, -, rfl⟩ := List.mem_map.1 h; simp [valNameL]
+
+/-- A run of a transaction whose puts are of short values keeps the values short. -/
+theorem runTxL_vals (x : InM) (pre : List entry) (r : w64) (N : Nat)
+    (hops : ∀ op ∈ allOps x, op.Kind' = W64 1 → op.Val'.length ≤ N) :
+    ∀ (t : TxM), TxOps x t → ∀ (kvs : List entry), ValsLe N kvs →
+      ValsLe N (runTxL x pre kvs r t).1 := by
+  intro t
+  induction hn : txMeasure x t using Nat.strongRecOn generalizing t with
+  | _ n IH =>
+  intro ht kvs hk
+  rw [runTxL_unfold]
+  dsimp only
+  apply foldl_inv (fun b : RunAcc => ValsLe N b.1)
+  · exact hk
+  intro b op hmem hb
+  have hop : op ∈ allOps x := ht op (by split at hmem <;> simp [hmem])
+  unfold runStepL
+  split
+  · rename_i h1
+    exact valsLe_putIgn hb _ _ _ _ (hops op hop h1)
+  split
+  · exact valsLe_delRange hb _ _
+  split
+  · exact hb
+  split
+  · have hlt : txMeasure x (nodeTxL x t.idx (sint.Z op.Sub')) < n := by
+      rw [← hn]; exact txMeasure_lt x t _ (ne_of_mem_ite hmem)
+    exact IH _ hlt _ rfl (txOps_node x _ _) b.1 hb
+  · exact hb
+
+/-- **A step of an input `Gen` returns keeps a store good** (the far side's `kvGood`). -/
+theorem mrunL_kvGood (x : InM) (hx : GenIn x) (st : GSt) (hg : kvGood st) :
+    kvGood (mrunL x st).1 := by
+  obtain ⟨⟨h0, h4, -, h1, -, hw, h3⟩, -⟩ := hx
+  refine ⟨mrunL_good x hw st hg.1, ?_⟩
+  have hv : ValsLe valMax st.kvs := hg.2
+  show ValsLe valMax (mrunL x st).1.kvs
+  unfold mrunL
+  rcases kind_cases x ⟨h0, h4⟩ with hk | hk | hk | hk
+  · rw [if_pos hk]; exact hv
+  · rw [if_neg (by rw [hk]; decide), if_pos hk]
+    split
+    · exact hv
+    · exact valsLe_putIgn hv _ _ _ _ (Nat.le_trans (ignVal_le (h1 hk).2) (by decide))
+  · rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide), if_pos hk]
+    dsimp only
+    split
+    · exact valsLe_delRange hv _ _
+    · exact hv
+  · rw [if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide), if_neg (by rw [hk]; decide)]
+    dsimp only
+    split
+    · exact hv
+    split
+    · exact hv
+    split
+    · exact hv
+    · obtain ⟨-, -, -, -, -, hops, -⟩ := h3 hk
+      refine runTxL_vals x st.kvs _ valMax ?_ (topTxL x) (txOps_top x) st.kvs hv
+      intro op hop hk1
+      have := (hops op (by simpa [allOps, nodeOps] using hop)).2.2.2.1 hk1
+      exact Nat.le_trans (ignVal_le this.2) (by decide)
+
 end pure
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
