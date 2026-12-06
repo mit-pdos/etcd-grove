@@ -125,7 +125,7 @@ namespace gryff.examples.gryffnet
 open EtcdGrove EtcdGrove.linkv github_com.mit_pdos.etcd_grove.examples.lib.remote Perennial.gryff
 open gryff.boot (gryffGlobals bootProph)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 /-! ## The machines' shares -/

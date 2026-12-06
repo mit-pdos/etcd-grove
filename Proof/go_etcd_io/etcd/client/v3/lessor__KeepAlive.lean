@@ -26,6 +26,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -40,6 +41,7 @@ theorem lessor.KeepAlive.wp_proof
     lessor.KeepAlive.spec (GF := GF) (hG := hG) := by
   intro l addr ctx cd id
   wp_start as ⟨#Hl, #Hstr, #Heof, #Hall, #Htg, #Hctx, #HctxO⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hl' := Hl
   iunfold lessorAt at Hl'
   icases Hl' with ⟨%dc, %γd, %sc, %scd, %lg, %d, %γr, #Hdc, #Hdcu, #Hsc, ⟨#Hscc, #HscO⟩, #Hlg, #Hlgok, #Hd,
@@ -141,10 +143,10 @@ theorem lessor.KeepAlive.wp_proof
       · ipureintro; rfl
       iintro %ctxsl ⟨Hctxsl, Hctxscap⟩
       (try wp_auto)
-      wp_apply time.wp_Now as %t1 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t1 -
       wp_apply time.Time.wp_Add as %t2 -
       (try wp_auto)
-      wp_apply time.wp_Now as %t3 -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %t3 -
       (try wp_auto)
       wp_apply chan.wp_make1 (V := Unit) as %kd %γkd ⟨#Hkdc, %_, Hkdoc⟩
       imod alloc_broadcast_chan iprop(True) γkd kd $$ Hkdc Hkdoc with Hkpend

@@ -38,7 +38,7 @@ open github_com.mit_pdos.etcd_grove.examples.etcd.dist
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 set_option maxHeartbeats 1600000 in
 /-- **A: the first class boots with crashing members** (design §4.5, task A): `EtcdBootCAt`'s body at a

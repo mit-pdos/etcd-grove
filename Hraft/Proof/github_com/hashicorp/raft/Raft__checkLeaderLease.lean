@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -44,6 +45,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
     github_com.hashicorp.raft.Raft.checkLeaderLease.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
   wp_start as ⟨#Hr, Hm, Hl, Htok⟩
+  imod machineClockLb_min with #Hmclk
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
@@ -60,7 +62,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
   ihave ⟨#Hshared, Hstops⟩ := (replMain_split r γ i s.term rmap).1 $$ Hrmap
   wp_auto
   wp_apply (wp_config r γ rc i) $$ [$Hr] as %c %Hc
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   ihave %Hsslen := ownSlice_len $$ Hss
   ihave HI : (∃ (k : Nat) (cn : w64) (sv : Server) (md : w64),
       "i" ∷ i_ptr ↦ W64 k ∗ "contacted" ∷ contacted_ptr ↦ cn ∗ "server" ∷ server_ptr ↦ sv ∗

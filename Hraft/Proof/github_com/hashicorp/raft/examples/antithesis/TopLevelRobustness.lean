@@ -173,7 +173,7 @@ end shares
 /-! ## The shares at a machine's heap -/
 
 section startAt
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet GooseGlobalGS.gooseInvGS
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet GooseGlobalGS.gooseInvGS netExts_hasClock
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 variable [lctx : GoLocalContext] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
@@ -228,7 +228,7 @@ def trivProto {GF : BundledGFunctors} [GooseExts] : EtcdGrove.HraftCollect.Repor
     fun _ _ _ _ => by infer_instance, fun _ _ _ => by infer_instance, fun _ _ => by infer_instance⟩
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 /-- **`hraft_antithesis_robust_nocrash`, given the tracer's caller laws** (`antSrvLaws.law`). -/

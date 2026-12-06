@@ -21,13 +21,13 @@ namespace goose_prophkv
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.mit_pdos.etcd_grove.examples.goose.prophkv
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasClock
 
 open Robustness
 
 theorem goose_prophkv_robust.premisesSat : assumption_sat% goose_prophkv_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩, 0,
+  exact ⟨freshState ((∅ : IdIssueState), ((), default, ())), ⟨((), ((), default, ())), ∅⟩, 0,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end goose_prophkv

@@ -59,7 +59,7 @@ theorem wp_SetTimeoutFuntion : SetTimeoutFuntion_spec (GF := GF) (hG := hG) := b
   iframe
   isplitl [] <;> iassumption
 
-theorem wp_Start : Start_spec (GF := GF) (hG := hG) := by
+theorem wp_Start [HasExt clockExt] : Start_spec (GF := GF) (hG := hG) := by
   intro t d f
   wp_start as ⟨Ht, Hwp⟩
   iunfold timerOwn at Ht

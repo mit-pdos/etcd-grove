@@ -34,6 +34,7 @@ open Iris Iris.BI Iris.ProofMode backend storage
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -51,6 +52,7 @@ theorem storage.OpenBackend.wp_proof
     storage.OpenBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg h P D W Pk K md Qc
   wp_start as ⟨Hfile, Hpre⟩
+  imod machineClockLb_min with #Hmclk
   iunfold openPre at Hpre
   icases Hpre with ⟨%Hc, #Hzl, #Hg, #Hh, Hmk, %Hvoff⟩
   ihave #Hcfgp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.config $$ []
@@ -68,7 +70,7 @@ theorem storage.OpenBackend.wp_proof
   iStructNamed Hcf
   wp_apply (wp_BackendPath _ _ _ Hdd) $$ [$DataDir] as -
   (try wp_auto)
-  wp_apply wp_Now as %now -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %now -
   wp_apply chan.wp_make1 (V := GoInterface) as %ch %γ ⟨#Hch, -, Hoc⟩
   imod start_handshake (V := GoInterface) ch
     (fun v => iprop(∃ (b : Loc) (γB : BNames),
@@ -119,7 +121,7 @@ theorem storage.OpenBackend.wp_proof
     (try wp_auto)
     repeat (any_goals (first
       | (wp_apply wp_String as %_ -)
-      | (wp_apply wp_Since as %_ -)
+      | (wp_apply (wp_Since _) $$ [$Hmclk] as %_ -)
       | (wp_apply wp_Duration as %_ -)
       | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
          iintro %_ -)
@@ -139,7 +141,7 @@ theorem storage.OpenBackend.wp_proof
   (try wp_auto)
   repeat (any_goals (first
     | (wp_apply wp_String as %_ -)
-    | (wp_apply wp_Since as %_ -)
+    | (wp_apply (wp_Since _) $$ [$Hmclk] as %_ -)
     | (wp_apply wp_Duration as %_ -)
     | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
        iintro %_ -)
@@ -150,7 +152,7 @@ theorem storage.OpenBackend.wp_proof
   (try wp_auto)
   repeat (any_goals (first
     | (wp_apply wp_String as %_ -)
-    | (wp_apply wp_Since as %_ -)
+    | (wp_apply (wp_Since _) $$ [$Hmclk] as %_ -)
     | (wp_apply wp_Duration as %_ -)
     | (wp_apply wp_slice_literal; isplitr; · ipureintro; rfl
        iintro %_ -)

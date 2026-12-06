@@ -53,7 +53,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos.examples.swiftnet
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect netShaExts_hasClock
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet

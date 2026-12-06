@@ -70,7 +70,7 @@ theorem bootG_ant : BootG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 8000000 in
 /-- **`rpctransport`'s first initialization** (`antithesis`'s first import): through net/rpc's first run,
 net/rpc's codec unregistered. -/
-theorem boot_rpctransport [HasExt reflectExt] :
+theorem boot_rpctransport [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootT (getIsPkgInit (GF := GF))) }}
       (App (Val examples.hraftnet.rpctransport.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗ isPkgInit (PROP := IProp GF) rptPkg ∗
@@ -113,7 +113,7 @@ theorem boot_rpctransport [HasExt reflectExt] :
 set_option maxHeartbeats 8000000 in
 /-- **`antithesis`'s first initialization**: `rpctransport`'s first run (net/rpc's inside it), every other
 import at the program's table. -/
-theorem boot_antithesis [HasExt reflectExt] :
+theorem boot_antithesis [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootA (getIsPkgInit (GF := GF))) }}
       (App (Val antithesis.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗ isPkgInit (PROP := IProp GF) antPkg ∗

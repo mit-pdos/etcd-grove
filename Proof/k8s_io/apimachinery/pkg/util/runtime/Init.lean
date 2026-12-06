@@ -41,7 +41,7 @@ variable [package_sem : _root_.Perennial.k8s_io.apimachinery.pkg.util.runtime.As
 
 namespace k8s_io.apimachinery.pkg.util.runtime
 
-theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.util.runtime get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -71,7 +71,8 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_func_call
   wp_call
   try wp_auto
-  wp_apply _root_.Perennial.time.wp_Now as %t0 -
+  imod machineClockLb_min with #Hmclk
+  wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
   try wp_auto
   repeat (wp_alloc_anon; try wp_auto)
   wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %se -
@@ -80,7 +81,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt clockExt] [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.util.runtime get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

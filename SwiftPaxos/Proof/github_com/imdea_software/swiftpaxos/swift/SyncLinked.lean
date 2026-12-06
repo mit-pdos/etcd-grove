@@ -45,7 +45,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos
 open Iris Iris.BI Iris.ProgramLogic Net Dsv
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 section helpers
 variable [go_gctx : GoGlobalContext]

@@ -79,6 +79,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.comm
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -212,7 +213,7 @@ private theorem cm_keep_pure {Q : IProp GF} {P : Prop} (h : Q ⊢ ⌜P⌝) : Q �
   ipureintro; exact HP
 
 set_option maxHeartbeats 1600000 in
-theorem Tx.Commit_err.wp_proof'
+theorem Tx.Commit_err.wp_proof' [HasExt clockExt]
     (wp_Assert : internal.common.Assert.spec (GF := GF) (hG := hG))
     (wp_ID : Tx.ID.spec (GF := GF) (hG := hG))
     (wp_rebalance : Bucket.rebalance.spec (GF := GF) (hG := hG))
@@ -240,6 +241,7 @@ theorem Tx.Commit_err.wp_proof'
   have wp_rollback := Tx.rollback.spec_of_f wp_rollback_f
   intro nc tx γ T Q P hP
   wp_start as ⟨Ht, %hrw, Hau⟩
+  imod machineClockLb_min with #Hmclk
   unfold boltTx
   icases (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, -, Hv, Hw, Hst, %Hf⟩
   obtain ⟨hB, hN, hT⟩ := HK
@@ -392,7 +394,7 @@ theorem Tx.Commit_err.wp_proof'
   wp_auto
   rw [hwr]
   wp_auto
-  wp_apply time.wp_Now as %t0 -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %t0 -
   try wp_auto
   -- `rebalance`: the working state in mode `false`
   ihave Hw : wtxW K tx r false X $$ [Hvc Hmf Hfills Hbk Hnl Hdb Hd Hrf Hobj Hbobj Hwr Hmg Hme Hpgs Hch
@@ -434,7 +436,7 @@ theorem Tx.Commit_err.wp_proof'
     startTime_ptr ↦ t0 ∗ tx_ptr ↦ tx))) $$ [Hst1 startTime tx]
   · wp_if_destruct
     · try wp_auto
-      wp_apply time.wp_Since as %d -
+      wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
       try wp_auto
       wp_apply wp_IncRebalanceTime K tx r false 1 $$ [Hst1] as %_ Hst1
       · iframe; iframe #
@@ -456,7 +458,7 @@ theorem Tx.Commit_err.wp_proof'
   have eX1 : X1.withMv X1.t.mv = X1 := rfl
   rw [eX1]
   try wp_auto
-  wp_apply +noauto time.wp_Now as %t1 -
+  wp_apply +noauto (time.wp_Now _) $$ [$Hmclk] as %t1 -
   -- the writer's receipt `⧖ c`, raised by the next resolution (`spill`'s; B10, R1: for `htx63`
   -- below)
   icases wdbW_preceipt K tx _ (w.withFl fl1) $$ Hwdb with ⟨Hwdb, #Hrw⟩
@@ -505,7 +507,7 @@ theorem Tx.Commit_err.wp_proof'
     obtain ⟨hspOK, hC2, hderef2, hfresh2, hreach2, hmap2, hbufs2, htt2, hrl2e, hrl2, hmv2, hnp2,
       hmc2, hsrc2, hwb2⟩ := Hsp
     try wp_auto
-    wp_apply time.wp_Since as %d -
+    wp_apply (time.wp_Since _) $$ [$Hmclk] as %d -
     try wp_auto
     icases cm_stats_acc K tx r false X2 $$ Hw with ⟨-, -, Hst2, Hwb⟩
     wp_apply wp_IncSpillTime K tx r false 1 $$ [Hst2] as %_ Hst2
@@ -922,7 +924,7 @@ theorem Tx.Commit_err.wp_proof'
       · subst hv
         try wp_auto
         -- `write`: the dirty pages, possibly past the file's end
-        wp_apply time.wp_Now as %t2 -
+        wp_apply (time.wp_Now _) $$ [$Hmclk] as %t2 -
         try wp_auto
         have hpre' := cmPubPre_congr T.cur Xt wt wg Hgr.1 Hgr.2.1 hpre
         icases (cm_keep_pure (cm_wdbW'_ok fr K tx Xt.v wg)) $$ Hwdb with ⟨Hwdb, %Hwgok⟩
@@ -1053,7 +1055,7 @@ theorem Tx.Commit_err.wp_proof'
           · subst He5
             icases Hpost with (⟨Hwl, Hstq, HQ, #Hsyn⟩ | ⟨%Hne, -⟩)
             · try wp_auto
-              wp_apply time.wp_Since as %d5 -
+              wp_apply (time.wp_Since _) $$ [$Hmclk] as %d5 -
               try wp_auto
               icases cm_stats_acc K tx r false _ $$ Hw with ⟨-, -, Hst5, Hwb⟩
               wp_apply wp_IncWriteTime K tx r false 1 $$ [Hst5] as %_ Hst5

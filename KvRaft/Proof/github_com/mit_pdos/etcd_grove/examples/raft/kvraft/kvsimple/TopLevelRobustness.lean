@@ -39,7 +39,7 @@ open kvsimple_dist
 /-! ## The deployment's literal -/
 
 section lit
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasClock
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -75,7 +75,7 @@ end lit
 /-! ## The programs' WPs -/
 
 section progs
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasReflect
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasReflect kvraftExts_hasClock
   kvraftExts_hasNet kvraftExts_hasFs
 
 variable [go_gctx : GoGlobalContext] [go.IntoValInj GoString] [go.BasicIntoValInj]
@@ -266,7 +266,7 @@ end progs
 
 section gen
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [G : GooseGlobalGS .hasLC GF]
 variable [π : Net.NetProtoGS]
 variable [lctx : GoLocalContext] [sem : go.Semantics]
@@ -450,7 +450,7 @@ open raft_kvreconf (bootVoters)
 open kvsimple_dist
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS kvraftExts_hasClock
 
 /-- **kvsimple is robust** (`kvsimple_robust.spec`; see the file header). -/
 theorem kvsimple_robust :

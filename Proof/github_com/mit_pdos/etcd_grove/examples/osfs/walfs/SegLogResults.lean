@@ -23,7 +23,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open Fs DSBase
   github_com.mit_pdos.etcd_grove.examples.osfs.walfs
 
-attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp
+attribute [local instance] fsExts fsExtsSemantics fsExtsInterp fsExts_hasFs fsExtsCrashInterp fsExts_hasClock
 
 /-- `seglog`'s boot program: initialize the package, then call `Run(dir)`. -/
 def bootLog [GoGlobalContext] (dir : GoString) : Expr :=

@@ -34,6 +34,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api go_etc
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -62,6 +63,7 @@ theorem rafthttp.pipeline.handle.wp_proof
     rafthttp.pipeline.handle.spec (GF := GF) (hG := hG) := by
   intro Rh p to R
   wp_start as ⟨#Hh, Hdone⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hh' := Hh
   iunfold pipeHandleOk at Hh'
   icases Hh' with ⟨#Hs, %ps, %fs, %r, %id, %γd, %mc, %γm, #Hps, #Hpsok, #Hfs, #Hfso, #Hr, #Hraft,
@@ -110,7 +112,7 @@ theorem rafthttp.pipeline.handle.wp_proof
     obtain ⟨Hw0, hlenc, Hu⟩ := Hp hm' (by omega)
     rw [hcm] at Hw0
     (try wp_auto)
-    wp_apply wp_Now as %t0 -
+    wp_apply (wp_Now _) $$ [$Hmclk] as %t0 -
     (try wp_auto)
     have wpM := hMarshal pbMessageC hMsg ml c hm' (by simp; omega)
     simp only [pbMessageC_ty, pbMessageC_roC, pbEncC_pbMessageC] at wpM
@@ -118,7 +120,7 @@ theorem rafthttp.pipeline.handle.wp_proof
     (try wp_auto)
     wp_apply hPost Rh p to d _ st Hw0 ⟨c, hcm, Hu, hcu, rfl, hcsz⟩ Hst.2.1 Hst.2.2.1 Hst.2.2.2 $$ [$Hs $Hd $HP $HO] as %err #Herr
     (try wp_auto)
-    wp_apply wp_Now as %t1 -
+    wp_apply (wp_Now _) $$ [$Hmclk] as %t1 -
     (try wp_auto)
     subst Hri
     cases err with

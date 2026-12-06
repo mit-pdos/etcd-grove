@@ -29,7 +29,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness EtcdG
 
 namespace github_com.mit_pdos.etcd_grove.examples.net.rpcdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect netExts_hasClock
   GooseGlobalGS.gooseInvGS
 
 section start
@@ -65,8 +65,8 @@ end start
 theorem rpcdriver_robust : rpcdriver_robust.spec := by
   intro _ lctx sem srv_sem cli_sem _ σs σc g hd
   refine robust_of_distBootIT (GF := netGF) rpcAddrs (system σs σc) g rpcThreads rpcSteps
-    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ hg,
-      fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
+    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, clock_init_compat, trivial⟩ hg,
+      fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, clock_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
   intro G hrb
   iintro Hs
   unfold rpcAddrs

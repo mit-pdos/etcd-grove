@@ -18,7 +18,7 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 section ax
 variable [go_gctx : GoGlobalContext]

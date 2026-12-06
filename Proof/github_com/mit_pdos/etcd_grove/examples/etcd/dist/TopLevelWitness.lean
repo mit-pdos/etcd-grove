@@ -40,7 +40,7 @@ namespace etcd_dist
 open Robustness
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
 
 /-- (#89 step 3) The interim premise `Hexp` at `witnessDeployment`: none of its workloads needs that no
 lease expires (`witnessDeployment_noExpiry`). -/

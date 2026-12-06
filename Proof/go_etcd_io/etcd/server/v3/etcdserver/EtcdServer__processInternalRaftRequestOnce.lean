@@ -42,6 +42,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -61,7 +62,8 @@ set_option hygiene false in
 strconv.FormatBool(success)).Observe(time.Since(start).Seconds())`). -/
 local macro "run_metrics" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply time.wp_Since as %_ -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %_ -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply hSec as %_ -
   (try wp_auto)
@@ -144,7 +146,8 @@ local macro "piro_tail" : tactic => `(tactic| (
   wp_apply hRT p rq $$ []
   · iframe #
   (try wp_auto)
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [Hmclk] as %start -
+  all_goals try iexact Hmclk
   (try wp_auto)
   ihave ⟨Hhv, %Hhvn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hhv
   iStructNamed Hhv
@@ -547,6 +550,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   have hPE := hPE s E ρ
   generalize E.authOn = on at hPE ⊢
   wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hirr, Hok, ⟨%h0, Hhdr⟩, #HF⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv

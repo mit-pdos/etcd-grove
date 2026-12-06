@@ -25,6 +25,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -38,6 +39,7 @@ theorem parseEvent.wp_proof
     parseEvent.spec (GF := GF) (hG := hG) := by
   intro p e ev o σ
   wp_start as ⟨⟨%Hp, %Hkvn⟩, #Hea, #Heis, #Hpk, #Hpko⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Pmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.mvccpb $$ []
   · iPkgInit
   ihave #Pti : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
@@ -70,7 +72,7 @@ theorem parseEvent.wp_proof
     (try wp_auto)
     wp_apply wp_IsCreate p e.kv e.typ ev.kv.createRev ev.kv.modRev $$ []
     · iframe #; ipureintro; exact ⟨Hp, Hkvn⟩
-    wp_apply _root_.Perennial.time.wp_Now as %t0 -
+    wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
     (try wp_auto)
     ihave %Hpn : ⌜e.prevKv = null⌝ $$ [Hpko]
     · iunfold prevKvOk at Hpko
@@ -147,7 +149,7 @@ theorem parseEvent.wp_proof
       (try wp_auto)
       wp_apply wp_IsCreate p e.kv e.typ ev.kv.createRev ev.kv.modRev $$ []
       · iframe #; ipureintro; exact ⟨Hp, Hkvn⟩
-      wp_apply _root_.Perennial.time.wp_Now as %t0 -
+      wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %t0 -
       (try wp_auto)
       have Hpnn : e.prevKv ≠ null := Hif
       wp_if_destruct

@@ -31,7 +31,7 @@ open Iris Iris.BI go_etcd_io.raft.v3
 section adequacy
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdNetExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 

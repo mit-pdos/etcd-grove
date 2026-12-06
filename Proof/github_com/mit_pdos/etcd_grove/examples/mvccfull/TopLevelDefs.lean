@@ -51,7 +51,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue
-  etcdFsExts_hasFs etcdFsSem etcdFsSemOk etcdFsNoErr
+  etcdFsExts_hasFs etcdFsSem etcdFsSemOk etcdFsNoErr etcdFsExts_hasClock
 
 section adequacy
 

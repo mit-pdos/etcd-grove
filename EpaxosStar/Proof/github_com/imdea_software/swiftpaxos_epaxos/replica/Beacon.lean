@@ -28,6 +28,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt clockExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [EpCfg]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
@@ -268,6 +269,7 @@ theorem replica.Replica.SendBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spec
     replica.Replica.SendBeacon.spec (GF := GF) := by
   intro γ r id L p Rext t
   wp_start as ⟨%Ht, #Hfw⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hfw' := isReplicaFw_def $$ Hfw
   iunfold isReplicaFwDef at Hfw'
   icases Hfw' with ⟨#Hro, #Hfz, #Hmu, #Hph1, #Hph2⟩
@@ -354,7 +356,7 @@ theorem replica.Replica.SendBeacon.spec_holds (hPrintf : dlog.Logger.Printf.spec
       have hd : (if side = true then t else id) = dialerOf id t side := rfl
       rw [hd]
       iapply hppc.pre cid _ _ (prefix_of_eq hfull0) $$ HQ0
-    wp_apply hNow as %tm _
+    wp_apply (hNow _) $$ [$Hmclk] as %tm _
     wp_apply hNano as %ts _
     have hm : (Msg.beacon ts).wf := by simp [Msg.wf]
     ihave ⟨Hs, #HQ⟩ := slot_beacon_ok γ id L t cid side wsm (Msg.beacon ts) Ht.1 HL.2 hL5 hwf hm

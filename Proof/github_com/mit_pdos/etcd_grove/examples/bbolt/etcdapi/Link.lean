@@ -155,7 +155,7 @@ theorem enc.wp_u64 :
     EtcdGrove.bbolt_etcdapi.enc.u64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.enc.u64.wp_proof
 
-theorem wp_send :
+theorem wp_send [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.send.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.send.wp_proof enc.wp_u64 _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetWriteDeadline.wp_proof _root_.Perennial.net.Conn.Write.wp_proof
 
@@ -167,11 +167,11 @@ theorem dec.wp_u64 :
     EtcdGrove.bbolt_etcdapi.dec.u64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.u64.wp_proof
 
-theorem wp_recv :
+theorem wp_recv [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.recv.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.recv.wp_proof _root_.Perennial.time.wp_Now _root_.Perennial.time.Time.wp_Add _root_.Perennial.net.Conn.SetReadDeadline.wp_proof wp_readFull dec.wp_u64
 
-theorem wp_roundTrip :
+theorem wp_roundTrip [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.roundTrip.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.roundTrip.wp_proof wp_send wp_recv
 
@@ -215,23 +215,23 @@ theorem dec.wp_result :
     EtcdGrove.bbolt_etcdapi.dec.result.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.result.wp_proof dec.wp_byte1 dec.wp_bool1 dec.wp_str dec.wp_pairs dec.wp_u64
 
-theorem wp_oneShot :
+theorem wp_oneShot [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.oneShot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.oneShot.wp_proof wp_dial history.wp_now wp_roundTrip history.wp_add wp_failed enc.wp_byte1 enc.wp_bool1 enc.wp_u64 enc.wp_op dec.wp_byte1 dec.wp_u64 dec.wp_result _root_.Perennial.net.Conn.Close.wp_proof
 
-theorem wp_randomOneShot :
+theorem wp_randomOneShot [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.randomOneShot.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.randomOneShot.wp_proof _root_.Perennial.math.rand.wp_Intn wp_randomOp wp_oneShot
 
-theorem wp_session :
+theorem wp_session [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.session.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.session.wp_proof _root_.Perennial.math.rand.wp_Intn wp_dial history.wp_now wp_roundTrip history.wp_add wp_randomOp enc.wp_byte1 enc.wp_bool1 enc.wp_op dec.wp_byte1 dec.wp_result _root_.Perennial.net.Conn.Close.wp_proof
 
-theorem wp_defrag :
+theorem wp_defrag [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.defrag.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.defrag.wp_proof _root_.Perennial.math.rand.wp_Intn wp_dial history.wp_now wp_roundTrip history.wp_add enc.wp_byte1 enc.wp_u64 dec.wp_byte1 _root_.Perennial.net.Conn.Close.wp_proof
 
-theorem wp_client :
+theorem wp_client [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.client.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.client.wp_proof _root_.Perennial.math.rand.wp_Intn wp_randomOneShot wp_session wp_defrag
 
@@ -239,7 +239,7 @@ theorem wp_stateOf :
     EtcdGrove.bbolt_etcdapi.stateOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.stateOf.wp_proof
 
-theorem wp_audit :
+theorem wp_audit [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.audit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.audit.wp_proof wp_oneShot wp_stateOf
 
@@ -319,11 +319,11 @@ theorem wp_modelFrom :
     EtcdGrove.bbolt_etcdapi.modelFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.modelFrom.wp_proof wp_runTxn wp_sameResults wp_sameState wp_hashState
 
-theorem wp_checkRound :
+theorem wp_checkRound [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.checkRound.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.checkRound.wp_proof history.wp_add wp_client wp_audit wp_modelFrom _root_.Perennial.math.rand.wp_Intn _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done _root_.Perennial.sync.WaitGroup.wp_Wait _root_.Perennial.EtcdGrove.porcupine.wp_CheckOperations roundWitness_law_holds
 
-theorem wp_Check :
+theorem wp_Check [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.Check.wp_proof wp_WellFormed wp_checkRound
 
@@ -335,7 +335,7 @@ theorem enc.wp_result :
     EtcdGrove.bbolt_etcdapi.enc.result.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.enc.result.wp_proof enc.wp_byte1 enc.wp_bool1 enc.wp_str enc.wp_pairs enc.wp_u64
 
-theorem wp_answer :
+theorem wp_answer [HasExt clockExt] :
     EtcdGrove.bbolt_etcdapi.answer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.answer.wp_proof enc.wp_byte1 enc.wp_u64 enc.wp_result wp_send
 

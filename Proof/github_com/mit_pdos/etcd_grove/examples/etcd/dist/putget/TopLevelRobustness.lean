@@ -54,7 +54,7 @@ namespace etcd_putget_dist
 open Iris Iris.BI Iris.ProgramLogic Robustness go_etcd_io.raft.v3 Net
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdNetExts_hasClock
 
 /-- **The addresses the start sets**: the peer address if the member's check passes (`AddrOk` of both,
 distinct), the client address if the client's does; distinct and valid by construction

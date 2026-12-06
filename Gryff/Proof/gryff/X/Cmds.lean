@@ -40,7 +40,7 @@ variable {k : Fin model.nR} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 set_option goose.wp.extras true
 
 /-- `findSCC(root)`: a search from an empty stack; the root is executed after it. -/
-theorem wp_findSCC (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
+theorem wp_findSCC [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev) (xs : XS)
     (S : List Node) (vn : Node) (v : Loc) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
         sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs S ∗
@@ -105,7 +105,7 @@ theorem wp_findSCC (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : L
     simp [XS.toT] at this
 
 /-- `executeCommand(q, i)`: `true` when instance `(q, i)` is executed after it. -/
-theorem wp_executeCommand (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev)
+theorem wp_executeCommand [HasExt clockExt] (L : ExecLaws (GF := GF) k ρ r h p) (gR mtx ex : Loc) (t : List Ev)
     (xs : XS) (q i : w32) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.gryff.src.gryff ∗ L.isExecG gR mtx ex ∗
         sync.ownMutex mtx ∗ L.LA t xs ∗ execPrivG ρ h xs [] ∗

@@ -35,7 +35,7 @@ open Iris Iris.BI
 section adequacy
 
 attribute [local instance] etcdFsExts etcdFsExtsReal etcdFsExtsInterp etcdFsExtsReal_hasIdIssue
-  etcdFsExtsReal_hasFs
+  etcdFsExtsReal_hasFs etcdFsExts_hasClock
 
 variable [go_gctx : GoGlobalContext]
 

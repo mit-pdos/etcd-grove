@@ -27,6 +27,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api v3comp
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -39,7 +40,8 @@ local macro "rev_ok" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply hInt64 as %g1 -
   wp_apply hInt64 as %g2 -
-  wp_apply _root_.Perennial.time.wp_Since as %dur -
+  wp_apply (_root_.Perennial.time.wp_Since _) $$ [Hmclk] as %dur -
+  all_goals try iexact Hmclk
   wp_apply hDuration as %g3 -
   wp_apply wp_slice_literal
   try (isplitr; (ipureintro; rfl))
@@ -81,6 +83,7 @@ theorem v3compactor.Revision.Run.wp_proof
     v3compactor.Revision.Run.spec (GF := GF) (hG := hG) := by
   intro rc E ret
   wp_start as ⟨#Hrc, Hpre⟩
+  imod machineClockLb_min with #Hmclk
   iunfold isRevision at Hrc
   icases Hrc with ⟨%lg, %clk, %rt, %ctx, %cd, %γctx, %cancel, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hrt, %Hrt,
     #Hrg, #Hc, #Hctxf, #Hctx, #Htrc, #Hspc, #Hclib, #Hcancelf, #Hcs, #Hmu⟩
@@ -182,7 +185,7 @@ theorem v3compactor.Revision.Run.wp_proof
         iexists _; iframe
       (try wp_auto)
       -- the log line before the compaction
-      wp_apply _root_.Perennial.time.wp_Now as %now -
+      wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
       wp_apply hInt64 as %f1 -
       wp_apply hInt64 as %f2 -

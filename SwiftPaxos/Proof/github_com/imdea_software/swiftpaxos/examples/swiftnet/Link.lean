@@ -103,7 +103,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Net Dsv
 open Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
+  GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256 netShaExts_hasClock
 
 -- The kit's hypotheses on its callees, closed (`lib/LibDepsLinked.lean`,
 -- `InternalDepsLinked.lean`; CLAUDE.md, "Import tiers").

@@ -62,16 +62,16 @@ variable [PxCfg]
 theorem wp_Model : Model.spec (GF := GF) (hG := hG) := Model.wp_proof
 theorem wp_Codec : Codec.spec (GF := GF) (hG := hG) := Codec.wp_proof
 theorem wp_Gen : Gen.spec (GF := GF) (hG := hG) := Gen.wp_proof wp_digits
-theorem wp_Orch : Orch.spec (GF := GF) (hG := hG) :=
+theorem wp_Orch [HasExt clockExt] : Orch.spec (GF := GF) (hG := hG) :=
   Orch.wp_proof wp_WellFormed wp_Model wp_serveAddrs wp_Codec wp_Gen wp_attempt
     EtcdGrove.remote.wp_Check
-theorem wp_runClient : runClient.spec (GF := GF) (hG := hG) :=
+theorem wp_runClient [HasExt clockExt] : runClient.spec (GF := GF) (hG := hG) :=
   runClient.wp_proof wp_PaxosAddrs EtcdGrove.dsvpaxos.wp_NewNetCluster EtcdGrove.dsvpaxos.wp_Propose
     wp_Codec wp_attempt EtcdGrove.remote.wp_ServeClient
-theorem wp_Client : Client.spec (GF := GF) (hG := hG) := Client.wp_proof wp_WellFormed wp_runClient
-theorem wp_Acceptor : Acceptor.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [HasExt clockExt] : Client.spec (GF := GF) (hG := hG) := Client.wp_proof wp_WellFormed wp_runClient
+theorem wp_Acceptor [HasExt clockExt] : Acceptor.spec (GF := GF) (hG := hG) :=
   Acceptor.wp_proof wp_WellFormed wp_PaxosAddrs EtcdGrove.dsvpaxos.wp_RunServer
-theorem wp_Learner : Learner.spec (GF := GF) (hG := hG) :=
+theorem wp_Learner [HasExt clockExt] : Learner.spec (GF := GF) (hG := hG) :=
   Learner.wp_proof wp_WellFormed wp_PaxosAddrs EtcdGrove.dsvpaxos.wp_RunServer
 
 end good

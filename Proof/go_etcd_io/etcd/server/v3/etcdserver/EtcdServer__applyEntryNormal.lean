@@ -1527,7 +1527,7 @@ theorem adminEntryOn_win (h : adminEntryOn.spec (GF := GF) (hG := hG)) :
     h lg e m ua w v3 { E with win := wn } Pre Q Post x rq id RD K G ot γa stl bel T Pk Wb st rs hs hM hn hPk
 
 set_option maxHeartbeats 3200000 in
-theorem EtcdServer.applyEntryNormal.wp_proofOn
+theorem EtcdServer.applyEntryNormal.wp_proofOn [HasExt clockExt]
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
@@ -2804,7 +2804,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
 
 /-- **`applyEntryNormal.spec`**, in the environment's auth mode (step 6 of the auth-mode merge,
 2026-10-30): with auth off `wp_proofOff`'s, with auth on `wp_proofOn`'s, each case by case on `v3`. -/
-theorem EtcdServer.applyEntryNormal.wp_proof
+theorem EtcdServer.applyEntryNormal.wp_proof [HasExt clockExt]
     (hGI : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (hGT : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
     (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))

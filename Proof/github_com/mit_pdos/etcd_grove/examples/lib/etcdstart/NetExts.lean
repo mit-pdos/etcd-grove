@@ -19,6 +19,7 @@ valid addresses, `netAddrFree`, from the net extension's listening tokens in `ex
 module
 
 public import Perennial.GooseLang.Ext.Reflect.Specs
+public import Perennial.GooseLang.Ext.Clock.Specs
 public import Robustness.Statement
 public import Perennial.GooseLang.InitAdequacy
 public import GooseLang.Ext.Net.Ghost
@@ -42,17 +43,17 @@ the Linux file extension (the member's WAL, backend and snapshots; every machine
 initializer) and the net extension (the member's listener, the client's connection): the etcd
 examples' `etcdFsExts` with the net extension (`notes/etcd-dist-plan.md`, D2's `net` half, option (i)). Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt, reflectExt]⟩
+@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt, reflectExt, clockExt]⟩
 
 attribute [local instance] etcdNetExts
 
 /-- Their semantics: the issue record's, the file extension's restricted by `etcdSQ` (`etcdFsSem`: no
 file system call fails), the net extension's own (every fault it allows). -/
 @[reducible] def etcdNetExtsSemantics : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSem, Net.net_semantics, reflect_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, etcdFsSem, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 /-- **The etcd deployments' semantics, as their statements take it**: each extension's own (the request
 ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, the net extension's, reflection's),
@@ -60,7 +61,7 @@ no step removed; the statements cover the executions that satisfy `etcdEnvAssump
 `etcdNetExtsSemantics`, the file extension restricted by it, is the proofs' device,
 `etcdstart/EnvTransfer.lean`). -/
 @[reducible] def etcdNetExtsReal : GooseSemantics :=
-  ⟨(idIssue_semantics, Fs.fs_semantics, Net.net_semantics, reflect_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, Fs.fs_semantics, Net.net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
 set_option linter.defProp false in
 /-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
@@ -112,7 +113,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdNetExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def etcdNetExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdNetExts_hasReflect etcdNetExts_hasClock
 
 /-- **The interpretations' conditions on the machines' initial states**, for `etcdNetExts`: the network's
 from `Robust`'s `extsInitGlobal` (no connection), each machine's files from `FsInit` (the issue record's
@@ -121,7 +130,7 @@ theorem etcdNetExts_initP (g : GlobalState) (nodes : List (Expr × state))
     (Hfs : ∀ m, m ∈ nodes → Fs.FsInit (extLocal Fs.fsExt m.2.world)) :
     extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
       extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld :=
-  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩⟩
+  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial, trivial⟩⟩
 
 /-- **The interpretations' conditions on the machines' initial states, from `Robust`'s alone** (etcd-dist
 D4a, 2026-11-24): `etcdFsSem`'s `initLocal` is `FsInit` (`Fs.fsSemWithS`'s), so `extsInitLocal` gives each
@@ -130,8 +139,8 @@ with the premise it no longer needs). -/
 theorem etcdNetExts_initR (g : GlobalState) (nodes : List (Expr × state)) :
     extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
       extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld :=
-  fun hg hl => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial⟩,
-    fun m hm => ⟨trivial, (hl m hm).2.1, trivial, trivial, trivial⟩⟩
+  fun hg hl => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial, trivial⟩,
+    fun m hm => ⟨trivial, (hl m hm).2.1, trivial, trivial, trivial, trivial⟩⟩
 
 
 section start

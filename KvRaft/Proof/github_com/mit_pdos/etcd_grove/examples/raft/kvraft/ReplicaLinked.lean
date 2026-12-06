@@ -29,7 +29,7 @@ namespace kvraft
 open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic Net go_etcd_io.raft.v3
 
 section replica
-attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp NetFs.kvraftExts_hasReflect
+attribute [local instance] NetFs.kvraftExts NetFs.kvraftExtsSemantics NetFs.kvraftExtsInterp NetFs.kvraftExts_hasReflect NetFs.kvraftExts_hasClock
   NetFs.kvraftExts_hasNet NetFs.kvraftExts_hasFs
 
 variable [go_gctx : GoGlobalContext] [go.IntoValInj GoString] [go.BasicIntoValInj]

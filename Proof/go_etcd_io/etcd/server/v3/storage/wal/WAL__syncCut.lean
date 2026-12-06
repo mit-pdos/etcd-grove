@@ -34,6 +34,7 @@ open Fs WalEnc WalFs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
@@ -112,6 +113,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
           ∃ (rd : Bool) (lo lk : Option Bool), os.ownFile f fd name (DFrac.own 1) ∗
             osFd fd (DFrac.own 1) ⟨h.ino, rd, true, lo, lk⟩ ∗ fdLocks fd ⟨h.ino, rd, true, lo, lk⟩) }} := by
   wp_start as ⟨#Harea, Hlg, #Hzap, Hns, He, Henc, Htw, Hlocks, Hls, #Hltf, #Henv, #Hwpk, Hopen⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hzpk : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   obtain ⟨ls, rfl⟩ := List.getLast?_eq_some_iff.1 Hlt
@@ -144,7 +146,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
   ihave #Hlt0 := Hltf
@@ -167,7 +169,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCut
   have hmb : maxBytes = 0xffffffff000 := rfl
   simp only [List.length_append] at hbx
   have hbx' : max h.sz (h.o0 + h.out.length + h.pend.length) ≤ 0xffffffff000 := by omega
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   try wp_auto
   by_cases Hif : sint.Z (W64 1000000000) < sint.Z dur
   all_goals first | simp only [decide_eq_true Hif] | simp only [decide_eq_false Hif]
@@ -278,6 +280,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
           locks ↦* lfs ∗ WalFs.walOpenWI (W := W) w dir h.inc ∗ WalFs.walSyncedLb dir h.inc h.H.length ∗
           ⌜max h.sz (h.o0 + h.out.length + h.pend.length) ≤ 0xffffffff000⌝ }} := by
   wp_start as ⟨#Harea, Hlg, #Hzap, Hns, He, Henc, Htw, Hlocks, Hls, #Hltf, #Henv, #Hwpk, Hopen⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hzpk : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   obtain ⟨ls, rfl⟩ := List.getLast?_eq_some_iff.1 Hlt
@@ -310,7 +313,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
   iunfold wal.metricsInit at Hmet
   icases Hmet with ⟨⟨%hs, #Hhs, #Hhspec⟩, -, -⟩
   iunfold wal.histSpec at Hhspec
-  wp_apply wp_Now as %t -
+  wp_apply (wp_Now _) $$ [$Hmclk] as %t -
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
   ihave #Hlt0 := Hltf
@@ -333,7 +336,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreCutNE
   have hmb : maxBytes = 0xffffffff000 := rfl
   simp only [List.length_append] at hbx
   have hbx' : max h.sz (h.o0 + h.out.length + h.pend.length) ≤ 0xffffffff000 := by omega
-  wp_apply wp_Since as %dur -
+  wp_apply (wp_Since _) $$ [$Hmclk] as %dur -
   try wp_auto
   by_cases Hif : sint.Z (W64 1000000000) < sint.Z dur
   all_goals first | simp only [decide_eq_true Hif] | simp only [decide_eq_false Hif]

@@ -32,7 +32,7 @@ namespace k8s_dist
 open Robustness
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
 
 /-- The witness deployment: etcd-dist's witness cluster, two store clients of ten operations at one API
 server machine, the compactor's one round. -/

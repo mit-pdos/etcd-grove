@@ -200,7 +200,7 @@ last entry), and the apply thread's KV taken from `x` to `x'` by `entriesStep c 
 log, the ghost rows at `ghostOf rp A`, `kvBatchR`, `srvRestR`), in place of the first-start form,
 its instance at `rp = RestartPt.first`, `g = ai`; stronger at every caller with `ai0 ≤ ciEff` (every
 existing caller). -/
-theorem applyEntries_model [HasExt reflectExt] : EtcdServer.applyEntries.spec (GF := GF) (hG := hG) :=
+theorem applyEntries_model [HasExt clockExt] [HasExt reflectExt] : EtcdServer.applyEntries.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_applyEntries
 
 /-- **The apply loop's step** (`s.applyAll(ep, ap)`, linked; the request path's unit 4b):
@@ -217,7 +217,7 @@ rows at `ghostOf rp`, `kvBatchR`, `srvRestR`), in place of the first-start form,
 `rp = RestartPt.first`, `g = ai`, given `ai0 ≤ ciEff` (every existing caller). (restart3 A1,
 2026-11-15) No window row: the fork's merge defers a merged snapshot inside the replay window; until
 then the batch took `winNoMergedSendR` over a borrowed `T` and `srvSnapBagN`. -/
-theorem applyAll_model [HasExt reflectExt] : EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
+theorem applyAll_model [HasExt clockExt] [HasExt reflectExt] : EtcdServer.applyAll.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_applyAll
 
 /-- **The applied logs** (the apply-side half of `range_linearizable`'s log; the request path's
@@ -232,7 +232,7 @@ the committed index `c` returns the state of a log extending the one applied thr
 ghost's, `appliedLogAt γr g'` after), in place of the first-start form, its instance at
 `rp = RestartPt.first`, `g = f0 - 1`; stronger at every caller with `ai0 ≤ ciEff` (every existing
 caller). -/
-theorem applied_log_at [HasExt reflectExt] :
+theorem applied_log_at [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG) ∧
     EtcdServer.apply.spec (GF := GF) (hG := hG) ∧
     ∀ (γr : ReadNames) (i : w64) (L L' : mvcc.Log),
@@ -313,7 +313,7 @@ address `NewServer` copies the struct to, from the new cluster's ghost allocatio
 registered `MemoryStorage`, the server's own invariants and the trust-boundary premises
 (`NodeStart.lean`'s header classifies them). `PreVote` and `CheckQuorum` either way (etcd's
 default configuration) since 2026-10-17. -/
-theorem server_raft_node_start :
+theorem server_raft_node_start [HasExt clockExt] :
     NodeStartSpec (GF := GF) :=
   raftNode_of_StartNode bootstrappedRaft.wp_newRaftNode srvApi_wp_MemInitialState
     srvApi_wp_MemSnapshot srvApi_wp_MemLastIndex srvApi_wp_MemFirstIndex srvApi_wp_MemTerm
@@ -337,7 +337,7 @@ the WAL's linked results at the server's message model (whose hard-state marshal
 Under `os`'s field assumptions (the WAL's). Since wal-nostorageok
 (2026-11-21) the server's `Link` passes it to `bootstrappedRaft.newRaftNode` (until then its spec's premise
 `rnNewStorageOk`), and the results reaching it take those two classes. -/
-theorem new_storage_contract
+theorem new_storage_contract [HasExt clockExt]
      : rnNewStorageOk.law (GF := GF) (hG := hG) :=
   rnNewStorageOk_law_holds raftpb.SnapshotMetadata.wp_GetIndex
 
@@ -461,15 +461,15 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The handoff** (see the section header). -/
-theorem request_handoff : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) :=
+theorem request_handoff [HasExt clockExt] : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_processInternalRaftRequestOnce
 
 /-- **`put_applied` and `put_err`** (see the section header). -/
-theorem put_applied : EtcdServer.Put.spec (GF := GF) (hG := hG) :=
+theorem put_applied [HasExt clockExt] : EtcdServer.Put.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_Put
 
 /-- **`deleteRange_applied`** (see the section header). -/
-theorem deleteRange_applied : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
+theorem deleteRange_applied [HasExt clockExt] : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_DeleteRange
 
 /-- **`request_delivered`** (the request path's unit 4d; linked `applyEntryNormal` at a known
@@ -489,7 +489,7 @@ through `m.index` (`srvAppliedPre`), the witness the result carries. (D22 S8d, 2
 `applyEntryNormal`'s premise, `notes/decisions.md`.) (2026-11-02, the cluster-rows stage, the
 user's approval: the voters members of the rest state at `A`, `srvMemCover`, which `dispatch`'s
 `restReqOk` needs of a member attributes request; the apply loop's `srvApRes` holds it.) -/
-theorem request_delivered (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem request_delivered [HasExt clockExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (b : GoInterface) (e : Loc) (m : EntryModel)
     (st : ApplyState) (v3 : Bool) (x : apply.ApplyKV) (γr : ReadNames) (rq : apply.IRRModel)
     (id : w64) (t : GName) (v : w64) (A : List EntryModel) (hne : m.data ≠ [])
@@ -664,7 +664,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open go_etcd_io.etcd.api.v3
 
 /-- **`range_linearizable`** (see the section header). -/
-theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem range_linearizable [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hlin : o.base.serializable = false) :
@@ -730,7 +730,7 @@ theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
 /-- **`range_serializable`** (see the section header): in the client model's terms, for a
 request whose sort is not cut early (a serializable one's whole answer: it takes no read index;
 a linearizable one's adds `range_linearizable`'s `readIndexOk`). -/
-theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem range_serializable [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hcut : ¬ txn.cutEarly o) :
@@ -794,7 +794,7 @@ theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
     ipureintro; exact Hn
 
 /-- **`txn_readonly`** (see the section header). -/
-theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+theorem txn_readonly [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hro : txn.txnReadonly t = true) :
@@ -843,7 +843,7 @@ theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
   · iright; iframe HE; ipureintro; exact Hne
 
 /-- **`txn_applied`** (see the section header). -/
-theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
+theorem txn_applied [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
     (Q : KVState → IProp GF) (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hw : txn.txnReadonly t = false) (hd : apply.txnDepthOk t) :
@@ -952,7 +952,7 @@ data the empty history's image: no key, no compaction recorded), its storage ope
 reader slots. (mvccfull's Freeze, 2026-11-10) The lessor's owner part with no lease
 (`lease.leaseOwn γl [] ∅`, `NewLessor`'s post) is lent and given back: `NewStore` on any image
 re-attaches the restored keys' leases through it. -/
-theorem server_kv_backend (lg : Loc) (le : GoInterface)
+theorem server_kv_backend [HasExt clockExt] (lg : Loc) (le : GoInterface)
     (cfg : go_etcd_io.etcd.server.v3.storage.mvcc.StoreConfig)
     (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P) (hlp : mvcc.leaseParams d.P) (hcm : d.cm = true)
     (Pk K : backend.BNames → IProp GF) (D : backend.Data)
@@ -1023,7 +1023,7 @@ theorem server_kv_backend (lg : Loc) (le : GoInterface)
 /-- **The server's KV over the real backend: `mvcc.New`'s watchable store** (restated over mvcc's
 API, R8, 2026-11-07; until then over mvcc's internals, `txn.isKV`/`kvWriter`/`isWatchableStore` at a
 non-compacting instance): as `server_kv_backend`, for `New` (`isMvcc` at `*watchableStore`). -/
-theorem server_kv_watchable (lg : Loc) (le : GoInterface)
+theorem server_kv_watchable [HasExt clockExt] (lg : Loc) (le : GoInterface)
     (cfg : go_etcd_io.etcd.server.v3.storage.mvcc.StoreConfig)
     (d : mvcc.KBReal) (hP : mvcc.bridgeParams d.P) (hlp : mvcc.leaseParams d.P) (hcm : d.cm = true)
     (Pk K : backend.BNames → IProp GF) (D : backend.Data)
@@ -1100,7 +1100,7 @@ hook step (`hookStep`) and gives the resource back, the meta keys at what the co
 For backend parameters whose hook's own keys are the consistent index's two (`ciKeys`: a real
 instance's, `ciKeys_of`, for a hook's bound of at least 2). Its trust base: bbolt's contract,
 the backend's and schema's, and the consistent index's (`verify.Verify`, `binary`). -/
-theorem cindex_hook_backend (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams)
+theorem cindex_hook_backend [HasExt clockExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams)
     (W Pk : IProp GF) (b t : Loc) (hP : ciKeys P) (st : backend.BSess) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -1123,7 +1123,7 @@ theorem cindex_hook_backend (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : b
 transaction (etcd's `BackendHooks.OnPreCommitUnsafe` does, then saves the `confState` when it
 is dirty: `storage/hooks.go`, not translated), the hooks' resource the server's batch-lock
 resource. -/
-theorem cindex_hookFnSpec (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams)
+theorem cindex_hookFnSpec [HasExt clockExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames) (P : backend.BParams)
     (W Pk : IProp GF) (b t : Loc) (hP : ciKeys P) (f : GoFunc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -1149,7 +1149,7 @@ into `Meta`), by Löb induction. For backend parameters whose hook's own keys ar
 index's (`ciKeys`) and that let the hook save the `confState` (`hooksParams`: `Meta` a hook's
 bucket, its `confState` key not a hook's own key, `hookMax ≥ 3`). Its trust base adds
 `schema.MustUnsafeSaveConfStateToBackend` (its `json.Marshal`) to the consistent index's. -/
-theorem backend_server_hooks [HasExt reflectExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
+theorem backend_server_hooks [HasExt clockExt] [HasExt reflectExt] (cl : Cluster) (γA : ApplyNames) (ci : Loc) (γ : backend.BNames)
     (P : backend.BParams) (W : IProp GF) (b bh lgh : Loc) (hP : ciKeys P)
     (hH : storage.hooksParams P) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
@@ -1222,7 +1222,7 @@ theorem lessor_txn_contract (lp : Loc) (γl : GName) :
 lease-grant plan's D1) meets `lessorOk`: `ExpiredLeasesC` proved,
 `Demote` proved (prove-ps2-lease, 2026-11-21), `Promote` proved (prove-ps2-promote, 2026-11-21),
 under the bounds its sort needs. -/
-theorem lessor_server_contract (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
+theorem lessor_server_contract [HasExt clockExt] (hb : threadBound GF ≤ 2 ^ 30 - 1) (hr : receiptBound GF ≤ 2 ^ 62)
     (lp : Loc) (γl : GName) (lg on : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lease.lessorInv lp γl ∗
       lease.lessorCfg lp ∗ lease.lessorExpiredC lp (srvGrantGuard lg on) ⊢
@@ -1241,7 +1241,7 @@ triple, was `isApplyLessor`'s `Lookup` clause, which no proof used and none over
 code read-locks the lessor's `mu`, which the model bounds by reader slots); the clause is deleted, and the
 premise kept unused so that this statement stays as it was (its conclusion loses exactly the conjunct the
 premise restates). -/
-theorem lessor_apply_contract (lp : Loc) (γ : mvcc.api.MvccName) (Pk : mvcc.KBReal → IProp GF)
+theorem lessor_apply_contract [HasExt clockExt] (lp : Loc) (γ : mvcc.api.MvccName) (Pk : mvcc.KBReal → IProp GF)
     (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RO : EtcdGrove.apply.RestM → IProp GF)
     (RW : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
@@ -1273,7 +1273,7 @@ the token provider `auth.tpAdmin st M` (S5d), from S4's proofs of
 `AuthEnable`, `AuthDisable`, `UserAdd`, `UserDelete`, `UserChangePassword`, `RoleAdd`, and S4b's of
 `UserRevokeRole`, `RoleRevokePermission`, `RoleDelete`, S4c's of `UserGrantRole` and S4d's of
 `RoleGrantPermission`. -/
-theorem auth_apply_steps (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc)
+theorem auth_apply_steps [HasExt clockExt] (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc)
     (T Wb : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       EtcdGrove.apply.isAuthSteps (auth.authIface st) P f M
@@ -1290,49 +1290,49 @@ theorem auth_apply_steps (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IPro
 /-- **The apply layer's admin requests perform the model's step** (`apply/AuthSteps.lean`):
 `applierV3backend.X` from the backend's options' `isAuthSteps`, the admin side's authority and
 the store's write resource. -/
-theorem apply_AuthEnable_step :
+theorem apply_AuthEnable_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthEnable.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_AuthDisable_step :
+theorem apply_AuthDisable_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthDisable.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_UserAdd_step :
+theorem apply_UserAdd_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserAdd.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_UserDelete_step :
+theorem apply_UserDelete_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserDelete.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_UserChangePassword_step :
+theorem apply_UserChangePassword_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserChangePassword.wp_step
     EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_RoleAdd_step :
+theorem apply_RoleAdd_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleAdd.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_UserGrantRole_step :
+theorem apply_UserGrantRole_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGrantRole.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_RoleGrantPermission_step :
+theorem apply_RoleGrantPermission_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_UserRevokeRole_step :
+theorem apply_UserRevokeRole_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_RoleRevokePermission_step :
+theorem apply_RoleRevokePermission_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_step
     EtcdGrove.apply.applierV3backend.wp_newHeader
 
-theorem apply_RoleDelete_step :
+theorem apply_RoleDelete_step [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.stepSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleDelete.wp_step EtcdGrove.apply.applierV3backend.wp_newHeader
 
@@ -1512,7 +1512,7 @@ theorem auth_admin_permitted_lb : auth.authStore.IsAdminPermitted.specLb (GF := 
 (no token, or auth disabled at a state no older than the bound) or an error (a token the context
 carries), and `IsAdminPermitted` of a `nil` auth info or not with its refusal half, every callee
 linked. -/
-theorem auth_ctx_lb : auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=
+theorem auth_ctx_lb [HasExt clockExt] : auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=
   auth.authStore.wp_AuthInfoFromCtx
 
 theorem auth_op_permitted_lbR : auth.authStore.isOpPermitted.specLbR (GF := GF) :=
@@ -1609,7 +1609,7 @@ theorem apply_lease_revoke_latest :
 each operation's spec with the admin side's halves of the flag and the cache exposed
 (`authWRx`), carried from the latest state before to the latest state after (`tieStep`), every
 callee linked. -/
-theorem auth_auth_enable_tie :
+theorem auth_auth_enable_tie [HasExt clockExt] :
     auth.authStore.AuthEnable.specT (GF := GF) (hG := hG) :=
   auth.authStore.AuthEnable.wp_tie auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision auth.wp_hasRootRole zap.Logger.wp_Info
 
@@ -1617,23 +1617,23 @@ theorem auth_auth_disable_tie :
     auth.authStore.AuthDisable.specT (GF := GF) (hG := hG) :=
   auth.authStore.AuthDisable.wp_tie auth.authStore.wp_commitRevision zap.Logger.wp_Info
 
-theorem auth_user_add_tie :
+theorem auth_user_add_tie [HasExt clockExt] :
     auth.authStore.UserAdd.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserAdd.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.Logger.wp_Info
 
-theorem auth_user_delete_tie :
+theorem auth_user_delete_tie [HasExt clockExt] :
     auth.authStore.UserDelete.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserDelete.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
-theorem auth_user_change_password_tie :
+theorem auth_user_change_password_tie [HasExt clockExt] :
     auth.authStore.UserChangePassword.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserChangePassword.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String zap.wp_Strings zap.Logger.wp_Info
 
-theorem auth_user_grant_role_tie :
+theorem auth_user_grant_role_tie [HasExt clockExt] :
     auth.authStore.UserGrantRole.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserGrantRole.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Warn zap.Logger.wp_Info
 
-theorem auth_user_revoke_role_tie :
+theorem auth_user_revoke_role_tie [HasExt clockExt] :
     auth.authStore.UserRevokeRole.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserRevokeRole.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
@@ -1641,15 +1641,15 @@ theorem auth_role_add_tie :
     auth.authStore.RoleAdd.specT (GF := GF) (hG := hG) :=
   auth.authStore.RoleAdd.wp_tie auth.authStore.wp_commitRevision zap.wp_String zap.Logger.wp_Info
 
-theorem auth_role_delete_tie :
+theorem auth_role_delete_tie [HasExt clockExt] :
     auth.authStore.RoleDelete.specT (GF := GF) (hG := hG) :=
   auth.authStore.RoleDelete.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Error zap.Logger.wp_Info
 
-theorem auth_role_grant_permission_tie :
+theorem auth_role_grant_permission_tie [HasExt clockExt] :
     auth.authStore.RoleGrantPermission.specT (GF := GF) (hG := hG) :=
   auth.authStore.RoleGrantPermission.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache auth.wp_isValidPermissionRange zap.wp_String zap.wp_ByteString zap.Logger.wp_Info
 
-theorem auth_role_revoke_permission_tie :
+theorem auth_role_revoke_permission_tie [HasExt clockExt] :
     auth.authStore.RoleRevokePermission.specT (GF := GF) (hG := hG) :=
   auth.authStore.RoleRevokePermission.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info
 
@@ -1657,7 +1657,7 @@ theorem auth_role_revoke_permission_tie :
 /-- **The real store's five `SetUp` admin steps with the tie** (the auth plan's E2v,
 `apply/AuthStepsX.lean`): `isAuthStepsX` with the halves tied to the history (`auth.tieRes`),
 from E2s's tie-keeping specs. -/
-theorem apply_auth_steps_tie (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc)
+theorem apply_auth_steps_tie [HasExt clockExt] (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : IProp GF) (f : GoFunc)
     (T Wb : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       EtcdGrove.apply.isAuthStepsX (auth.authIface st) P f M (auth.tieRes st M)
@@ -1694,63 +1694,63 @@ theorem apply_auth_steps_tie (st : Loc) (R : IProp GF) (M : auth.AuthMode) (P : 
       auth.authStore.wp_refreshRangePermCache zap.wp_String zap.Logger.wp_Info)
     st R M P f T Wb
 
-theorem apply_UserAdd_fuelX :
+theorem apply_UserAdd_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserAdd.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserAdd.wp_fuelX
     (EtcdGrove.apply.applierV3backend.UserAdd.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_RoleAdd_fuelX :
+theorem apply_RoleAdd_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleAdd.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleAdd.wp_fuelX
     (EtcdGrove.apply.applierV3backend.RoleAdd.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_UserGrantRole_fuelX :
+theorem apply_UserGrantRole_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserGrantRole.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserGrantRole.wp_fuelX
     (EtcdGrove.apply.applierV3backend.UserGrantRole.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_RoleGrantPermission_fuelX :
+theorem apply_RoleGrantPermission_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleGrantPermission.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_fuelX
     (EtcdGrove.apply.applierV3backend.RoleGrantPermission.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_AuthEnable_fuelX :
+theorem apply_AuthEnable_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthEnable.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthEnable.wp_fuelX
     (EtcdGrove.apply.applierV3backend.AuthEnable.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_AuthDisable_fuelX :
+theorem apply_AuthDisable_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.AuthDisable.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.AuthDisable.wp_fuelX
     (EtcdGrove.apply.applierV3backend.AuthDisable.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_UserDelete_fuelX :
+theorem apply_UserDelete_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserDelete.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserDelete.wp_fuelX
     (EtcdGrove.apply.applierV3backend.UserDelete.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_UserChangePassword_fuelX :
+theorem apply_UserChangePassword_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserChangePassword.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserChangePassword.wp_fuelX
     (EtcdGrove.apply.applierV3backend.UserChangePassword.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_UserRevokeRole_fuelX :
+theorem apply_UserRevokeRole_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.UserRevokeRole.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_fuelX
     (EtcdGrove.apply.applierV3backend.UserRevokeRole.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_RoleDelete_fuelX :
+theorem apply_RoleDelete_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleDelete.wp_fuelX
     (EtcdGrove.apply.applierV3backend.RoleDelete.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
-theorem apply_RoleRevokePermission_fuelX :
+theorem apply_RoleRevokePermission_fuelX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_fuelX
     (EtcdGrove.apply.applierV3backend.RoleRevokePermission.wp_stepX EtcdGrove.apply.applierV3backend.wp_newHeader)
 
 /-- **The backend applier's `Authenticate` with auth on** (C1's A2, `apply/AuthStepsX.lean`). -/
-theorem apply_Authenticate_specX :
+theorem apply_Authenticate_specX [HasExt clockExt] :
     EtcdGrove.apply.applierV3backend.Authenticate.specX (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.Authenticate.wp_specX context.wp_WithValue
     EtcdGrove.apply.applierV3backend.wp_newHeader
@@ -1802,7 +1802,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`UserAdd` of a request whose password choice cannot fail** (the auth plan's E2u,
 `auth/authStore__UserAdd_sure.lean`): no `ErrNoPasswordUser`, the outcome the step's alone, every
 callee linked (`selectPassword`'s boundary says a base64 encoding decodes without an error). -/
-theorem auth_user_add_sure :
+theorem auth_user_add_sure [HasExt clockExt] :
     auth.authStore.UserAdd.specSure (GF := GF) (hG := hG) :=
   auth.authStore.UserAdd.wp_sure auth.authStore.wp_commitRevision
     auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
@@ -1822,7 +1822,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`UserAdd` keeping the tie, of a request whose password choice cannot fail** (the auth plan's
 E2y, `auth/authStore__UserAdd_tieSure.lean`): E2s's `specT` and E2u's `specSure` in one triple,
 every callee linked. -/
-theorem auth_user_add_tie_sure :
+theorem auth_user_add_tie_sure [HasExt clockExt] :
     auth.authStore.UserAdd.specTSure (GF := GF) (hG := hG) :=
   auth.authStore.UserAdd.wp_tieSure auth.authStore.wp_commitRevision
     auth.authStore.wp_refreshRangePermCache auth.authStore.wp_selectPassword zap.wp_String
@@ -1887,7 +1887,7 @@ theorem server_uber_auth_steps_on (s : Loc) (ua : GoInterface) (E : EtcdGrove.ap
 
 /-- **`dispatch` on a KV request, the verdict at the latest state** (the auth plan's E2y,
 `apply/DispatchKVL.lean`), every callee linked. -/
-theorem apply_dispatch_kv_latest :
+theorem apply_dispatch_kv_latest [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.dispatch.kvSpecL (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_kvL Perennial.EtcdGrove.apply.errors.wp_Is
     Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
@@ -1971,7 +1971,7 @@ theorem apply_applier_admin_latest (E : EtcdGrove.apply.AEnv GF) (c : EtcdGrove.
 
 /-- **`dispatch` on an admitted admin request** (the auth plan's E2n, `apply/DispatchAdmin.lean`),
 every callee linked. -/
-theorem apply_dispatch_admin :
+theorem apply_dispatch_admin [HasExt clockExt] :
     EtcdGrove.apply.uberApplier.dispatch.adminSpec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.uberApplier.dispatch.wp_admin Perennial.EtcdGrove.apply.errors.wp_Is
     Perennial.EtcdGrove.txn.wp_ApplySecObserve Perennial.EtcdGrove.apply.txn.wp_WarnOfExpensiveRequest
@@ -2002,7 +2002,7 @@ over the install in the mode (the linked `applySnapshot`'s `specSnapM`). (The au
 2, 2026-11-04) The linked `applyAll`'s snapshot half. (R2d'a swap batch 2, 2026-11-06) In restart
 form: Go's applied index at most the ghost one, the rest buckets at an image with the model's ids;
 at a first start (the ghost index Go's, the image the model) the statement before the swap. -/
-theorem server_apply_all_snap_m [HasExt reflectExt] :
+theorem server_apply_all_snap_m [HasExt clockExt] [HasExt reflectExt] :
     EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG) :=
   EtcdServer.wp_applyAll.2
 
@@ -2083,7 +2083,7 @@ theorem token_simple_new (lg : Loc) (iw : GoFunc) (ttl : time.Duration) (hpos : 
 takes a context with `auth.ctxDoneAny` since auth-schema-fix S1; until then the context-premised
 form `tokenProviderOkCtx`, S5e), in the mode `on γa`, with the admin side's share, and no
 hypothesis on the provider (the keeper's goroutine proved, `keeper_run`). -/
-theorem token_simple_ok (p : Loc) (γa : auth.AuthNames) :
+theorem token_simple_ok [HasExt clockExt] (p : Loc) (γa : auth.AuthNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.simpleOk p γa.tok γa.fresh ∗
         auth.simpleWaitOk p γa.rdy ⊢
       auth.tokenProviderOkA (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p)
@@ -2097,7 +2097,7 @@ store's invariant, the admin side's write resource, the provider's share, the au
 first revision committed if the backend's state had none) and the readers' slots. (The auth-on
 snapshot plan's Prove step, 2026-11-03, the user's approval: at the backend's names `γc`, with the
 lock's half of the current backend and its whole currency.) -/
-theorem auth_store_new_on (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk)
+theorem auth_store_new_on [HasExt clockExt] (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk)
     (γa : auth.AuthNames) (γc : auth.AuthBkNames) (R P : IProp GF) (f : GoFunc) (T Wb A Pre Q Post : IProp GF)
     (hs : List auth.AuthState) (stl : auth.AuthState) (hlast : hs.getLast? = some stl)
     (hfit : auth.permsFit stl) (hempty : ∃ s ∈ hs, s.users = ∅) :
@@ -2137,7 +2137,7 @@ handed to the backend, whose contracts for the new names are the named premise D
 (`auth.authSchemaBoot`); the store's invariant, the admin side's write resource, the provider's
 share, the admin side's authority at `[bootState, bump bootState]` and the cap of the history at it
 (H5); the names' readiness cell at the caller's `γy` (auth-schema-fix S1). -/
-theorem auth_store_boot_on (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk)
+theorem auth_store_boot_on [HasExt clockExt] (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : GoInterfaceOk)
     (γt γf γy : GName) (R P : IProp GF) (f : GoFunc) (T Wb A Pre Q Post : IProp GF) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ zapLoggerOk lg ∗
         ⌜ab = GoInterface.ok bi⌝ ∗ auth.authSchemaBoot ab bi γt γf R P f T Wb ∗
@@ -2160,7 +2160,7 @@ theorem auth_store_boot_on (lg : Loc) (ab tp : GoInterface) (cost : w64) (bi : G
 `srvAuthBound_of_authInv`, `AuthBound.lean`): `srvAuthBound` from the store's invariant in the
 server's mode, the guards' bound variants' premise; once the token provider is ready
 (`auth.tpReady`, the token contract's `info` premise: auth-schema-fix S1 option A). -/
-theorem srv_auth_bound_of_inv (s stp : Loc) (R : IProp GF) (E : apply.AEnv GF)
+theorem srv_auth_bound_of_inv [HasExt clockExt] (s stp : Loc) (R : IProp GF) (E : apply.AEnv GF)
     (hRD : E.RD = auth.authRd stp R E.authMode) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ auth.authIface stp ∗
@@ -2193,7 +2193,7 @@ vacuous: `apply.adminAdmitted`), its backend's contracts `authSchemaSrv`'s, prov
 caller's, once the server has started (`auth.tpShot`; auth-schema-fix S1 option A, 2026-11-12: no
 longer `isValidSimpleToken`'s spec for any context, `auth.ValidSpec`, which was false). What `NewServer`'s proof takes with auth on (`notes/decisions.md`, "E2i
 of the auth plan"). -/
-theorem srv_auth_tp_on : authSrvTPAt (GF := GF) (hG := hG) true :=
+theorem srv_auth_tp_on [HasExt clockExt] : authSrvTPAt (GF := GF) (hG := hG) true :=
   authSrvTPAt_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
     zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision

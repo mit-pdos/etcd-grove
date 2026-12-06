@@ -75,7 +75,7 @@ end lessorAlloc
 section crash
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
+  etcdNetExts_hasReflect etcdNetExts_hasClock etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS etcdFsSemOk
 
 open BootGoD in
 /-- (P4-34) **The deployment's facts `bootstrap.specCrashContract` takes** (with `BootGoD.go`'s), at the cluster's peers `distPs d`, its

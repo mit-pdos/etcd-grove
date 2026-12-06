@@ -24,7 +24,7 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp tExtsSem tFsSem tFsSemOk tHasFs tHasReflect tSat tSatL
+attribute [local instance] fsExts fsExtsInterp tExtsSem tFsSem tFsSemOk tHasFs tHasReflect tHasClock tSat tSatL
 
 section statement
 variable [GoGlobalContext]

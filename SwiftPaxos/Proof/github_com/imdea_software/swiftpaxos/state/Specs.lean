@@ -33,7 +33,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Net Dsv
 open github_com.emirpasic.gods.maps (treemap.cmpOk treemap.lookupE
   treemap.Entries)
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasClock
 
 section defs
 variable [go_gctx : GoGlobalContext]

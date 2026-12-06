@@ -48,7 +48,7 @@ namespace etcd_dist
 open Robustness go_etcd_io.raft.v3
 
 attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
-  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet etcdNetExts_hasClock
 
 /-- **`etcd_kv_safe_nocrash`** (M1; see the file header): `etcd_robust_nocrash.spec` at the deployments
 whose workloads are all `kv` and whose members run with auth off. -/

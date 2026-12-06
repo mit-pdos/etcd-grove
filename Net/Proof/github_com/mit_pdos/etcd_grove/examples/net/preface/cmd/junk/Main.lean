@@ -31,7 +31,7 @@ variable [go.BasicIntoValInj]
 
 /-- The junk node: given preface's protocol and the plan's entry for `SrvAddr` (at any host `h`),
 it writes fewer random bytes than a preface and waits for a reply (`wp_SendJunk`). -/
-theorem wp_main
+theorem wp_main [HasExt clockExt]
     (wp_RandomInt : wire.RandomInt.spec (GF := GF) (hG := hG))
     (wp_RandomBytes : wire.RandomBytes.spec (GF := GF) (hG := hG))
     (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))

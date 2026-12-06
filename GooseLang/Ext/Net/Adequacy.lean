@@ -1,5 +1,5 @@
 /-
-The closed list of extensions of a networked program over TCP (`[netExt, reflectExt]`, `netExts`: Go's reflection, stateless, last), its
+The closed list of extensions of a networked program over TCP (`[netExt, reflectExt, clockExt]`, `netExts`: Go's reflection, stateless, last), its
 semantics, ghost state and crash interpretation, and ghost state `netGF` for it: what a
 distributed program's adequacy theorem (`goose_dist_crash_adequacy`, Perennial's
 `DistAdequacy.lean`) is instantiated with.
@@ -15,6 +15,7 @@ node's listeners (none, for a node that starts with none).
 module
 
 public import Perennial.GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Clock.CrashInterp
 public import Perennial.GooseLang.DistAdequacy
 public import GooseLang.Ext.Net.Specs
 
@@ -48,17 +49,17 @@ instance net_crash_interp : ExtCrashInterp netExt where
 
 /-- The extensions of a networked program over TCP. Last, Go's reflection (`reflectExt`, stateless: it steps only on
 `internal/reflectcore`'s primitive calls), as for every Go program. -/
-@[reducible] def netExts : GooseExts := ⟨[netExt, reflectExt]⟩
+@[reducible] def netExts : GooseExts := ⟨[netExt, reflectExt, clockExt]⟩
 
 attribute [local instance] netExts
 
-@[reducible] def netExtsSemantics : GooseSemantics := ⟨(net_semantics, reflect_semantics, ⟨⟩)⟩
+@[reducible] def netExtsSemantics : GooseSemantics := ⟨(net_semantics, reflect_semantics, clock_semantics, ⟨⟩)⟩
 
-@[reducible] def netExtsInterp : GooseInterp := ⟨(net_interp, reflect_interp, ⟨⟩)⟩
+@[reducible] def netExtsInterp : GooseInterp := ⟨(net_interp, reflect_interp, clock_interp, ⟨⟩)⟩
 
 attribute [local instance] netExtsSemantics netExtsInterp
 
-@[reducible] def netExtsCrashInterp : GooseCrashInterp := ⟨(net_crash_interp, reflect_crash_interp, ⟨⟩)⟩
+@[reducible] def netExtsCrashInterp : GooseCrashInterp := ⟨(net_crash_interp, reflect_crash_interp, clock_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] netExtsCrashInterp
 
@@ -76,7 +77,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] netExts_hasNet netExts_hasReflect
+set_option linter.defProp false in
+/-- The programs have the clock extension (`clockExt`, Perennial's: the machines' monotonic
+clocks, which `time.now` reads; by computation). -/
+@[reducible] def netExts_hasClock : HasExt clockExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] netExts_hasNet netExts_hasReflect netExts_hasClock
 
 /-- Ghost state for a networked program over TCP: one slot for each camera that `GooseGpreS`
 needs for `[netExt]` (the extension needs only the universal camera, `AllG`, at slot 0), so that a
@@ -96,7 +105,7 @@ noncomputable instance netGpreS : GooseGpreS netGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), (allGOfSlot 0 rfl), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 

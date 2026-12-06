@@ -37,6 +37,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -60,6 +61,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
     github_com.hashicorp.raft.Raft.runFollower.spec (GF := GF) (hG := hG) :=
   fun r γ rc i tid => by
   wp_start as ⟨#Hr, Hm, Htok⟩
+  imod machineClockLb_min with #Hmclk
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   ihave #Hch := isRaft_chans r γ rc i $$ Hr
   unfold raftChans
@@ -272,7 +274,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
       wp_apply (wp_config r γ rc i) $$ [$Hr] with %c' %Hc'
       wp_apply wp_randomTimeout with %hb' Hhb'
       wp_apply (wp_LastContact r γ rc i) $$ [$Hr $Htok] with %lc Htok
-      wp_apply wp_Since with %d -
+      wp_apply (wp_Since _) $$ [$Hmclk] with %d -
       wp_if_destruct
       · wp_for_post
         iframe; iexists hb', b; iframe

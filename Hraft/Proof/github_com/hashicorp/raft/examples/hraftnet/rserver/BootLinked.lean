@@ -45,7 +45,7 @@ open github_com.hashicorp.raft.examples.hraftnet
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section first
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect kvraftExts_hasClock
   kvraftExts_hasFs
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 variable [lctx : GoLocalContext] [sem : go.Semantics]
@@ -196,7 +196,7 @@ theorem wp_rserverProg (wp_ServerR : ServerR.spec (GF := GF) (hG := hG))
 end progs
 
 section crashBoot
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect kvraftExts_hasFs
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect kvraftExts_hasClock kvraftExts_hasFs
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions]
@@ -243,7 +243,7 @@ theorem rserverBad_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 end crashBoot
 
 section final
-attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect kvraftExts_hasFs
+attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet kvraftExts_hasReflect kvraftExts_hasClock kvraftExts_hasFs
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions] [bvi : go.BasicIntoValInj]

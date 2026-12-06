@@ -54,6 +54,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -228,7 +229,8 @@ local macro "range_defer_c" : tactic => `(tactic| (
   wp_apply hLong trc teL _ $$ [HownL]
   · iexact HownL
   (try wp_auto)
-  wp_apply time.wp_Since as %_ -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %_ -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply hSec as %_ -
   (try wp_auto)
@@ -783,6 +785,7 @@ theorem EtcdServer.Range.wp_proof
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
   wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
+  imod machineClockLb_min with #Hmclk
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hrd' := Hrd
@@ -918,7 +921,7 @@ theorem EtcdServer.Range.wp_proof
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
   (try wp_auto)
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [$Hmclk] as %start -
   (try wp_auto)
   ipersist s
   ipersist r

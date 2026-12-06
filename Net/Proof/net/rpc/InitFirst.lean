@@ -74,7 +74,7 @@ omit [HasExt Net.netExt] [π : NetProtoGS] in
 initialized, `hdone` gives the post from what the table `gA` holds. With net/http's initializer
 (which it runs after `go/token`'s and `sync`'s, and before its other imports') as a premise
 (`Hhttp`, from the table `gB` to `gC`, returning `X`). -/
-theorem wp_init_gen [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_init_gen [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (gA gB gC : GoString → IProp GF) (X R : IProp GF)
     (hdone : iprop(ownInitializing gA ∗ gA pkg_id.net.rpc) ⊢
       iprop(ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ R))
@@ -187,7 +187,7 @@ omit [HasExt Net.netExt] [π : NetProtoGS] in
 /-- net/rpc's initializer, run when net/rpc is not initialized (`hA`), with net/http's
 initializer (which it runs after `go/token`'s and `sync`'s, and before its other imports') as a
 premise (`Hhttp`, from the table `gB` to `gC`, returning `X`): `wp_init_gen`. -/
-theorem wp_init_core [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_init_core [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (gA gB gC : GoString → IProp GF) (X : IProp GF)
     (hA : gA pkg_id.net.rpc ⊢ iprop(False)) (hAB : ∀ p, gA p ⊢ gB p)
     (heq : gC pkg_id.net.rpc = isPkgInit (PROP := IProp GF) pkg_id.net.rpc)
@@ -208,7 +208,7 @@ omit [HasExt Net.netExt] [π : NetProtoGS] in
 /-- **net/rpc's `wp_initialize'`, given `NewServer.spec_owned`** (Perennial's form: net/rpc
 initialized or not; the nested run of net/http's initializer by net/http's `wp_initialize'`).
 `InitLinked.lean` passes `NewServer`'s proof. -/
-theorem wp_initialize'_of [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_initialize'_of [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.net.rpc get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }} (App (Val initialize') (Val #()))
@@ -233,7 +233,7 @@ theorem wp_initialize'_of [HasExt reflectExt] (wp_NewServer : NewServer.spec_own
 omit [HasExt Net.netExt] [π : NetProtoGS] in
 /-- **net/rpc's first initialization** (see the file header): net/rpc not initialized (`hnot`); the
 nested run of net/http's initializer by net/http's `wp_initialize'`. -/
-theorem wp_init_first [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_init_first [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (g g' : GoString → IProp GF)
     (hnot : g pkg_id.net.rpc ⊢ iprop(False))
     (Hinit : GetIsPkgInitProp pkg_id.net.rpc g')
@@ -265,7 +265,7 @@ initialized (`hnot`, `hnoth`); on a machine of at most `2 ^ 30` threads (net/htt
 `net.http.wp_init_first`), it also returns net/http's fact and the right to register on
 `DefaultServeMux`, no pattern registered, and the server's variables (`httpSrvEnv`;
 `net.http.wp_init_first_mux`). -/
-theorem wp_init_first_http [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+theorem wp_init_first_http [HasExt clockExt] [HasExt reflectExt] (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (g g' : GoString → IProp GF)
     (hnot : g pkg_id.net.rpc ⊢ iprop(False)) (hnoth : g pkg_id.net.http ⊢ iprop(False))
     (Hinit : GetIsPkgInitProp pkg_id.net.rpc g')

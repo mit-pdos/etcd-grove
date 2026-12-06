@@ -61,6 +61,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -144,7 +145,8 @@ local macro "txn_defer" : tactic => `(tactic| (
   wp_apply hLong trc teL _ $$ [HownL]
   · iexact HownL
   (try wp_auto)
-  wp_apply time.wp_Since as %_ -
+  wp_apply (time.wp_Since _) $$ [Hmclk] as %_ -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply hSec as %_ -
   (try wp_auto)
@@ -183,7 +185,8 @@ set_option hygiene false in
 /-- The read-only transaction from the deferred closure's registration on (`HriO`: the read
 index unless serializable). -/
 local macro "txn_tail" : tactic => `(tactic| (
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [Hmclk] as %start -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply (hDS s E ρ γr ctx2 _ _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
@@ -441,7 +444,8 @@ set_option hygiene false in
 /-- `txn_tail` with auth on (E3v): the checks at the bound `nA` (`HauR`, E3m's
 `CheckTxnAuth.specLb`), the read at the mode-`on` model. -/
 local macro "txn_tailOnR" : tactic => `(tactic| (
-  wp_apply time.wp_Now as %start -
+  wp_apply (time.wp_Now _) $$ [Hmclk] as %start -
+  all_goals try iexact Hmclk
   (try wp_auto)
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
@@ -738,6 +742,7 @@ theorem EtcdServer.Txn.wp_proof
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  imod machineClockLb_min with #Hmclk
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -896,7 +901,7 @@ theorem EtcdServer.Txn.wp_proof
       have hRR := EtcdServer.raftRequest.spec_off hRR
       simp only [isServerReqM_false, isServerReadM_false]
       (try wp_auto)
-      wp_apply time.wp_Now as %now -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
       wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, -, #Hdel3⟩
       · ipureintro; right; right; left; rfl
@@ -1096,7 +1101,7 @@ theorem EtcdServer.Txn.wp_proof
       iunfold txnPermitOn at Hnp
       icases Hnp with ⟨%Ht, Hau⟩
       (try wp_auto)
-      wp_apply time.wp_Now as %now -
+      wp_apply (time.wp_Now _) $$ [$Hmclk] as %now -
       (try wp_auto)
       wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, -, #Hdel3⟩
       · ipureintro; right; right; left; rfl

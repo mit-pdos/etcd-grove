@@ -48,7 +48,7 @@ namespace etcd_putget_dist
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver Wire Robustness Fs
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdNetExts_hasClock
 
 /-! ## The deployment's values -/
 
@@ -296,9 +296,9 @@ theorem putget_safe.premisesSat :
     assumption_sat% putget_safe.spec without [Hbuq, Hrf, Hdbo, Hfips] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
-    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),
-    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), ())),
-    ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
+    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), default, ())),
+    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), default, ())),
+    ⟨((), (), (default : Net.NetGlobal), ((), default, ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
     by unfold peerA; decide +kernel, by unfold clientA; decide +kernel,
     -- (env80) `HEnv` and `Hbinlog`: both machines are `freshState`s, whose environment is empty
@@ -313,9 +313,9 @@ theorem putget_safe.premisesSat :
     simp only [system, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl
-    · exact ⟨trivial, memberRoots_init, by first | trivial | rfl | (simp <;> trivial), (by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
+    · exact ⟨trivial, memberRoots_init, by first | trivial | rfl | (simp <;> trivial), (by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
     · exact ⟨trivial, fsInit_fsOneRoot _ tmp_rootForm, by first | trivial | rfl | (simp <;> trivial),
-        (by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
+        (by first | trivial | exact ⟨trivial, ⟨rfl, rfl, rfl, rfl⟩, trivial⟩ | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
 
 end etcd_putget_dist
 end EtcdGrove

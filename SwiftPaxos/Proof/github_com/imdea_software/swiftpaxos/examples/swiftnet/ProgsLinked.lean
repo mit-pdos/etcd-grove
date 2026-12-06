@@ -132,7 +132,7 @@ namespace github_com.imdea_software.swiftpaxos.examples.swiftnet
 
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote github_com.imdea_software.swiftpaxos
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect netShaExts_hasClock
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-! ## The machines' shares -/

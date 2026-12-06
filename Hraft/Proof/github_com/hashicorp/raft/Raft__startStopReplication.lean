@@ -33,6 +33,7 @@ open proto gprot
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -127,7 +128,7 @@ variable [htb : ThreadBoundLe GF (2 ^ 28)]
 open github_com.hashicorp.raft proto gprot
 
 set_option maxHeartbeats 4000000 in
-theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
+theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof [HasExt clockExt]
     (wp_getLastIndex : github_com.hashicorp.raft.raftState.getLastIndex.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_goFunc : github_com.hashicorp.raft.raftState.goFunc.spec (GF := GF) (hG := hG))
@@ -138,6 +139,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     github_com.hashicorp.raft.Raft.startStopReplication.spec (GF := GF) (hG := hG) := by
   intro r γ rc i s tid
   wp_start as ⟨#Hr, Hm, Hl, Htok, #Hled⟩
+  imod machineClockLb_min with #Hmclk
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Hcells := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
@@ -244,7 +246,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
         wp_apply (chan.wp_make2 (V := Loc) (W64 1)) as %tde %γtde ⟨#Htdech, %Hγtde, Htdeown⟩
         · ipureintro; word
         wp_apply (wp_getCurrentTerm.1 r γ rc i s) $$ [$Hsrv $HInv $HtermC $Hdur] as Hsrv
-        wp_apply wp_Now as %tnow -
+        wp_apply (wp_Now _) $$ [$Hmclk] as %tnow -
         wp_apply (wp_map_make1 (K := Loc) (V := Unit) (go.GoType.PointerType verifyFuture.ty)
           (go.GoType.StructType [])) as %nmap Hnmap
         wp_apply (lc := 1) (chan.wp_make2 (V := Unit) (W64 1)) as %notif %γnf ⟨#Hnfch, %Hγnf, Hnfown⟩

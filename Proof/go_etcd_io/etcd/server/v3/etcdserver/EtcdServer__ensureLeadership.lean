@@ -33,6 +33,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt clockExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -54,6 +55,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
     EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr l
   wp_start as ⟨#Hq, #Hr, Hlgr, Hrrd, Hl, %Hlok⟩
+  imod machineClockLb_min with #Hmclk
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf
   iunfold srvReqFieldsAtM at Hrf'
@@ -99,7 +101,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
     (try wp_auto)
     wp_apply hZT as %f1 -
     (try wp_auto)
-    wp_apply _root_.Perennial.time.wp_Now as %now -
+    wp_apply (_root_.Perennial.time.wp_Now _) $$ [$Hmclk] as %now -
     (try wp_auto)
     wp_apply hZT as %f2 -
     (try wp_auto)
