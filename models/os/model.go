@@ -682,9 +682,47 @@ func modelPrefixPath(pe *PathError, pre string) {
 	pe.Path = pre + "/" + pe.Path
 }
 
-// modelRemoveAllFrom is removeAllFrom(parentFd, base) (removeall_at.go), with the entry named by its
-// path parent + "/" + base instead of base under the fd of parent (RemoveAll says why that is
-// faithful): a *PathError (nil for success) whose Path is relative to parent, as Go's. Go:
+// modelUnlinkatLoop is unlinkat(fd, name, 0) (os's removefileat), each attempt after its own
+// CallBegin of label (the entry's path, not read by the step), EINTR retried: the errno.
+func modelUnlinkatLoop(fd int, name, label string) uintptr {
+	for {
+		e := fsUnlinkat(fd, name, label)
+		if e != 4 {
+			return e
+		}
+	}
+}
+
+// modelRmdiratLoop is unlinkat(fd, name, AT_REMOVEDIR) (os's removedirat), each attempt after its
+// own CallBegin of label, EINTR retried: the errno.
+func modelRmdiratLoop(fd int, name, label string) uintptr {
+	for {
+		e := fsRmdirat(fd, name, label)
+		if e != 4 {
+			return e
+		}
+	}
+}
+
+// modelOpenDirAtLoop is openDirAt(fd, name)'s openat (os's rootOpenDir: O_NOFOLLOW|O_CLOEXEC|
+// O_DIRECTORY), EINTR retried: (fd', errno). Its symlink check (on ELOOP or ENOTDIR, a readlinkat
+// of name) only turns the error of a symlink into errSymlink; the roots' trees have no symlinks, so
+// it keeps the errno.
+func modelOpenDirAtLoop(fd int, name string) (int, uintptr) {
+	for {
+		nfd, e := fsOpenDirAt(fd, name)
+		if e != 4 {
+			return nfd, e
+		}
+	}
+}
+
+// modelRemoveAllFrom is removeAllFrom(parentFd, base) (removeall_at.go), over the calls relative to
+// the directory fd parentFd that Go makes (2026-12-06, #88: until then each entry was named by its
+// path, which the extension fails on a path that does not fit, where Go's calls, which check only
+// the name's length, succeed): a *PathError (nil for success) whose Path is relative to the
+// directory of parentFd, as Go's. parent is the entry's directory's path, used only as the label of
+// the unlinkat calls (fsUnlinkat). Go:
 //
 //	err := removefileat(parentFd, base)            // unlinkat(parentFd, base, 0), EINTR retried
 //	if err == nil || IsNotExist(err) { return nil }
@@ -707,24 +745,23 @@ func modelPrefixPath(pe *PathError, pre string) {
 //	if recurseErr != nil { return recurseErr }
 //	return &PathError{"unlinkat", base, unlinkError}
 //
-// The unlinkats are the extension's Unlink and Rmdir of the path, and openDirAt its Open of the path
-// (O_RDONLY|O_CLOEXEC: the extension does not take O_DIRECTORY; an fd of a file is closed and
-// answered as ENOTDIR, which Linux returns without opening). The reads of a pass are all of the
-// directory (DirReadNext until the end, EINTR retried; an error is &PathError{"readdirnames", base,
-// &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose names are then removed. Go's pass
-// reads a chunk of up to 1024 names, removes them, closes and reopens the directory, so under a
-// concurrent creation a later pass reads new entries mixed with old ones not yet removed (measured;
-// notes/wal-fsext-models-review.md, finding 3). The model still has each such run, for a reason that
-// is load-bearing: the extension's Unlink and Rmdir may fail with any errno and no effect, ENOENT
-// included, and ENOENT is success here (IsNotExist, no error recorded). So the model's first pass may
-// read every name and remove only Go's first chunk, and each later pass reads what Go's next one
-// reads and does the same. A tightening of the extension's failure branches (ENOENT only when there
-// is no entry) would make this model unsound. Whether another pass follows is a choice: Go makes one
-// more exactly when a chunk was full, which depends on the directory's size and on entries added
-// meanwhile. Errnos: ENOENT 2, ENOTDIR 20, EISDIR 21, EPERM 1, EACCES 13.
-func modelRemoveAllFrom(parent, base string) *PathError {
+// The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. The reads of a pass are
+// all of the directory (DirReadNext until the end, EINTR retried; an error is
+// &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose
+// names are then removed. Go's pass reads a chunk of up to 1024 names, removes them, closes and
+// reopens the directory, so under a concurrent creation a later pass reads new entries mixed with
+// old ones not yet removed (measured; notes/wal-fsext-models-review.md, finding 3). The model still
+// has each such run, for a reason that is load-bearing: the extension's Unlinkat and Rmdirat may
+// fail with any errno and no effect, ENOENT included, and ENOENT is success here (IsNotExist, no
+// error recorded). So the model's first pass may read every name and remove only Go's first chunk,
+// and each later pass reads what Go's next one reads and does the same. A tightening of the
+// extension's failure branches (ENOENT only when there is no entry) would make this model unsound.
+// Whether another pass follows is a choice: Go makes one more exactly when a chunk was full, which
+// depends on the directory's size and on entries added meanwhile. Errnos: ENOENT 2, ENOTDIR 20,
+// EISDIR 21, EPERM 1, EACCES 13.
+func modelRemoveAllFrom(parentFd int, parent, base string) *PathError {
 	p := parent + "/" + base
-	e := modelUnlinkLoop(p)
+	e := modelUnlinkatLoop(parentFd, base, p)
 	if e == 0 || e == 2 {
 		return nil
 	}
@@ -733,7 +770,7 @@ func modelRemoveAllFrom(parent, base string) *PathError {
 	}
 	var rerr *PathError
 	for {
-		fd, oe := modelOpenLoop(p)
+		fd, oe := modelOpenDirAtLoop(parentFd, base)
 		if oe != 0 {
 			if oe == 2 {
 				return nil
@@ -743,10 +780,6 @@ func modelRemoveAllFrom(parent, base string) *PathError {
 			}
 			rerr = modelPathErrorPtr("openfdat", base, modelErrno(oe))
 			break
-		}
-		if fsFdKind(fd) == 0 {
-			fsClose(fd)
-			return modelPathErrorPtr("unlinkat", base, modelErrno(e))
 		}
 		names := []string{}
 		var re uintptr
@@ -774,7 +807,7 @@ func modelRemoveAllFrom(parent, base string) *PathError {
 		}
 		n := len(names)
 		for k := 0; k < n; k++ {
-			pe := modelRemoveAllFrom(p, names[k])
+			pe := modelRemoveAllFrom(fd, p, names[k])
 			modelPrefixPath(pe, base)
 			if rerr == nil {
 				rerr = pe
@@ -785,7 +818,7 @@ func modelRemoveAllFrom(parent, base string) *PathError {
 			break
 		}
 	}
-	e4 := modelRmdirLoop(p)
+	e4 := modelRmdiratLoop(parentFd, base, p)
 	if e4 == 0 || e4 == 2 {
 		return nil
 	}
@@ -812,19 +845,16 @@ func modelRemoveAllFrom(parent, base string) *PathError {
 //	}
 //	return nil
 //
-// Below Remove it is over the *at system calls (unlinkat, openat relative to a directory's fd),
-// which the extension does not have (its steps name paths). The model is that body over paths:
-// Remove inlined (for its errno), the parent opened as OpenFile does (and closed), and removeAllFrom
-// with each entry named by its path (modelRemoveAllFrom). A path and a name under an open
-// directory's fd name the same entry as long as no directory above it is moved: the model holds a
-// CallBegin of path from its start to its return (fsWithCall), so that every rename of a directory
-// in path's root's tree by another thread is stuck while it runs (the extension's Rename), and the
-// proved programs, which are never stuck, have no such rename. What is left is a directory above it
-// removed and another made in its place by another thread (Go's *at calls then act on the removed
-// one, which no path names, and fail or change nothing a path can see; the model's calls on the new
-// one may fail with any errno and no effect, the outcome Linux's leave visible). path must be
-// strictly below a root and canonical: the model is stuck on any other (as every path step).
-// examples/osfs/semantics/model_os_removeall.go.
+// The model is that body: Remove inlined (for its errno), the parent opened as OpenFile does (and
+// closed), and removeAllFrom over the calls relative to the parent's fd (modelRemoveAllFrom), as
+// Go's (2026-12-06, #88). It is stuck where the parent's fd is not a directory's of the roots' trees
+// (fsFdKind not 1: a parent that is a file, where Go's unlinkat fails with ENOTDIR), which the model
+// does not cover. It also holds a CallBegin of path from its start to its return (fsWithCall), so
+// that every rename of a directory in path's root's tree by another thread is stuck while it runs
+// (the extension's Rename): the model is no more defined for it, and the proved programs, which are
+// never stuck, have no such rename. path must be strictly below a root and canonical: the model is
+// stuck on any other (as every path step). examples/osfs/semantics/model_os_removeall.go,
+// meta_at_calls.go.
 func RemoveAll(path string) error {
 	if path == "" {
 		return nil
@@ -855,8 +885,11 @@ func RemoveAll(path string) error {
 		if oe != 0 {
 			return modelPathError("open", parentDir, modelErrno(oe))
 		}
-		pe := modelRemoveAllFrom(parentDir, base)
-		modelCloseFd(fd)
+		if fsFdKind(fd) != 1 {
+			gomodel.Stuck()
+		}
+		pe := modelRemoveAllFrom(fd, parentDir, base)
+		fsDirClose(fd)
 		if pe == nil {
 			return nil
 		}

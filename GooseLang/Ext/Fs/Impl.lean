@@ -90,7 +90,10 @@ with no claim on what that makes durable, and closes).
   a path longer than Linux accepts (`PATH_MAX`, `NAME_MAX`) fails, with any nonzero errno (Linux's
   `ENAMETOOLONG`, or `ENOENT`/`ENOTDIR` from the walk first), and has no effect: `Open` (both cases),
   `Rename` (either path), `Mkdir`, `Unlink`, `Rmdir` have no success and no effect on such a path.
-  Nothing else is assumed of it (`examples/osfs/semantics/meta_path_too_long.go`).
+  Nothing else is assumed of it (`examples/osfs/semantics/meta_path_too_long.go`). The calls relative
+  to a directory fd (`Unlinkat`, `Rmdirat`, `Openat`; 2026-12-06, #88, pending review) check only
+  their name's length (`PathFits` of the name), as Linux does: an entry whose path does not fit is
+  still removed through its directory's fd (`examples/osfs/semantics/meta_at_calls.go`).
 * *Environmental failure is a nondeterministic errno*: every step that makes a system call may fail
   with any nonzero errno (but `ENOENT` from `open` of a path that resolves, or from `getdents` of a
   directory still in the tree: `ENOENT`, 2026-11-14, pending review); on failure, the changes listed
@@ -815,7 +818,8 @@ component, `ext4_lookup`'s check, unless an earlier component is missing or not 
 `ENOTDIR` first). A path call on a path that does not fit has no success and no effect (`IsFsStep`'s
 `Open`, `Rename`, `Mkdir`, `Unlink`, `Rmdir`; 2026-12-06, Upamanyu's decision R2 on #88, in its most
 conservative form: any nonzero errno, `ENAMETOOLONG` among them, nothing else assumed;
-`examples/osfs/semantics/meta_path_too_long.go`, measured on C: `TestPathTooLong`). Until then the
+`examples/osfs/semantics/meta_path_too_long.go`, measured on C: `TestPathTooLong`). Of a name (no `/`),
+at most 255 bytes: the check of the calls relative to a directory fd (`Unlinkat`, `Rmdirat`, `Openat`). Until then the
 semantics did not bound lengths (a longer path was given the outcomes of a short one). `NoIoErr` covers
 only the paths that fit (2026-11-19, the user's decision on the attack's finding A1), so it never
 excludes that failure (`examples/osfs/semantics/assumption_no_io_err.go`: `TestNoIoErrNameTooLong`). -/
@@ -1138,7 +1142,10 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
   the errno. **Pending the user's review** (2026-11-13). -/
   | "OutClose" => ∃ (fd e : w64), v = #fd ∧ st.proc.ofds !! fd = some () ∧ st' = st.delOfd fd ∧
       e' = Val (#e)
-  /- The start of a system call on a path (`open`, `rename`, `unlink`, `rmdir`, `mkdir`, `lstat`):
+  /- The start of a system call on a path (`open`, `rename`, `unlink`, `rmdir`, `mkdir`, `lstat`), or
+  on a name relative to a directory fd (`unlinkat`: `Unlinkat`, `Rmdirat`; 2026-12-06, #88: there `p`
+  is a label the step does not read, which only makes renames wait, see below; `os.RemoveAll`'s model
+  passes the entry's path):
   `#p ↦ tok`, `p` the path the call's step names, a token recording the length of the log now (the operations that have taken effect
   before the call began: the journal has them before it, and the call's walk of its path sees them).
   The call's step ends it, and names `p` (else it is stuck). Not a system call; calls overlap
@@ -1247,6 +1254,53 @@ def IsFsStep (op : String) (v : val) (st : OsState) (e' : Expr) (st' : OsState) 
            ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
             (st' = st0 ∨ st' = st0.metaDo (.remove j b (.dir j')) start))) ∨
        (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
+  /- **The calls relative to a directory fd** (2026-12-06, #88, coordinator-E's decision (a) on R2,
+  **pending review**; Go example `examples/osfs/semantics/meta_at_calls.go`, measured on C): Go's
+  `os.RemoveAll` below its top entry (`removeall_at.go`) names each entry by its name under an open
+  fd of its directory, never by its path. Each acts on the entry `b` of the fd's directory itself
+  (`df.ino`, which it follows across renames, and which is empty once removed), with no walk, so
+  Linux checks only `b`'s length (`NAME_MAX`, 255 bytes: `PathFits b` of a name), not the length of
+  any path to the directory. `b` must be a name (`NameOk`; any other is
+  stuck: the model makes no claim of a path relative to an fd).
+  Each `unlinkat` is a call (`tok`, from `CallBegin`), for the log's order (`LogEntry.start`); the
+  path `CallBegin` took is not read (any path: as a call's, it only makes a directory's rename in its
+  root's tree wait, `Rename`, so the model is no more defined for it).
+  `unlinkat(fd, b, 0)`: `(tok, #fd, #b) ↦ #errno`. As
+  `Unlink`: a file's name is removed (its fds keep the file); any case may fail, a failure with or
+  without the effect; no success and no effect unless `PathFits b`. -/
+  | "Unlinkat" => ∃ (fd : w64) (b : GoString) (df : OsDirFd) (k start : Nat) (p : GoString),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ NameOk b ∧ st.proc.dfds !! fd = some df ∧
+      st.proc.calls !! k = some (start, p) ∧
+      let st0 := st.metaEnd k
+      ((PathFits b ∧ ∃ i, st.tree.entry df.ino b = some (.file i) ∧
+          (st' = st0.metaDo (.remove df.ino b (.file i)) start ∧ e' = Val (#(0 : w64)) ∨
+           ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
+            (st' = st0 ∨ st' = st0.metaDo (.remove df.ino b (.file i)) start))) ∨
+       (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
+  /- `unlinkat(fd, b, AT_REMOVEDIR)` of a call (`tok`, from `CallBegin`, its path not read):
+  `(tok, #fd, #b) ↦ #errno`. As `Rmdir`: an empty directory is removed (an fd on it keeps it, empty); any case may fail,
+  a failure with or without the effect; no success and no effect unless `PathFits b`. -/
+  | "Rmdirat" => ∃ (fd : w64) (b : GoString) (df : OsDirFd) (k start : Nat) (p : GoString),
+      v = PairV (osTokV k) (PairV (#fd) (#b)) ∧ NameOk b ∧ st.proc.dfds !! fd = some df ∧
+      st.proc.calls !! k = some (start, p) ∧
+      let st0 := st.metaEnd k
+      ((PathFits b ∧ ∃ j', st.tree.entry df.ino b = some (.dir j') ∧
+          (∀ c, st.tree.entry j' c = none) ∧
+          (st' = st0.metaDo (.remove df.ino b (.dir j')) start ∧ e' = Val (#(0 : w64)) ∨
+           ∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧
+            (st' = st0 ∨ st' = st0.metaDo (.remove df.ino b (.dir j')) start))) ∨
+       (∃ e : w64, e ≠ 0 ∧ e' = Val (#e) ∧ st' = st0))
+  /- `openat(fd, b, O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)` (Go's `openDirAt`): `(#fd, #b) ↦
+  (#fd', #errno)`. A fresh fd of the directory the entry `b` names (its read not begun), only if `b`
+  is a directory and `PathFits b`; or a failure (any nonzero errno, the fd `-1`), nothing changing. It
+  logs nothing, so it takes no call. -/
+  | "Openat" => ∃ (fd : w64) (b : GoString) (df : OsDirFd), v = PairV (#fd) (#b) ∧ NameOk b ∧
+      st.proc.dfds !! fd = some df ∧
+      ((PathFits b ∧ ∃ (j' : Ino) (fd' : w64), st.tree.entry df.ino b = some (.dir j') ∧
+          FdFree st fd' ∧
+          st' = st.setProc { st.proc with dfds := <[fd' := ⟨j', .idle⟩]> st.proc.dfds } ∧
+          e' = osRes (#fd') 0) ∨
+       (∃ e : w64, e ≠ 0 ∧ st' = st ∧ e' = osRes (#(-1 : w64)) e))
   /- `mkdir(2)` of a metadata call: `(tok, #p) ↦ #errno`. A new directory of a fresh inode where
   nothing is, in an existing directory; any case may fail, a failure with or without the effect. No
   success and no effect on a path that does not fit (`PathFits`, 2026-12-06). -/

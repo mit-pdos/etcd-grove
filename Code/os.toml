@@ -74,6 +74,8 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "modelOpenLoop", "modelOtherBits", "modelPathError", "modelPathErrorPtr",
   "modelPollCopyFileRange", "modelPrefixPath", "modelRemoveAllFrom", "modelRmdirLoop",
   "modelSeekMax", "modelStat", "modelStatAbove", "modelUnlinkLoop", "modelWrapErrno",
+  # (2026-12-06, #88) RemoveAll's calls relative to a directory fd
+  "modelUnlinkatLoop", "modelRmdiratLoop", "modelOpenDirAtLoop",
   # the declarations the model replaces (its Go, translated)
   "file", "OpenFile", "File.Close", "File.ReadAt", "File.WriteAt", "File.Seek", "File.Write",
   "File.Read", "File.Stat", "File.Truncate", "File.Sync", "Rename", "File.Readdirnames", "Stat",
@@ -93,6 +95,8 @@ imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "s
 trusted = ["fsOpen", "fsPRead", "fsPWrite", "fsFdKind", "fsClose", "fsDirClose", "fsOutClose",
   "fsFstat", "fsFtruncate", "fsFsync", "fsDirSync", "fsOutSync", "fsLstatDir", "fsRename",
   "fsUnlink", "fsRmdir", "fsDirReadNext", "fsPathKind", "fsWithCall",
+  # (2026-12-06, #88) the calls relative to a directory fd, for RemoveAll's model
+  "fsUnlinkat", "fsRmdirat", "fsOpenDirAt",
   # (2026-11-07) `runtime_args`, a linkname into the runtime with no Go body (goose: "unsupported:
   # external function"): an arbitrary `[]string` (TrustedCode/os.lean). A primitive, not a Go model:
   # a model body would replace the runtime's in gc builds, whose programs (and os's own tests) need

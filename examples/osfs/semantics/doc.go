@@ -91,6 +91,10 @@
 //	                              measured)
 //	meta_open_excl.go             O_CREAT|O_EXCL: create or fail     O_EXCL, OpenExclOk, Open (pending review)
 //	                              with no effect, atomically
+//	meta_at_calls.go              unlinkat/openat under a dir fd:    Unlinkat, Rmdirat, Openat, CallBegin,
+//	                              only the name's length checked     NoIoErr's IoCovers, PathErrno
+//	                              (2026-12-06, #88 (a); measured;    (pending review)
+//	                              pending review)
 //
 // link(2), which the semantics does not model (no Link step): the assumptions
 // of the trust-boundary axiom snap.Snapshotter.SaveDBFrom.wp_proof and of
@@ -143,7 +147,8 @@
 //	model_os_stat_above.go        Stat/Lstat above a root, no step   Impl.lean: PathKind, AboveRoot; os.lean: statAbove
 //	model_os_open_above.go        Open/Sync/Close above a root       Impl.lean: Open (OpenOutside), OutSync, OutClose
 //	model_os_filestat_name.go     fileStat.Name: base of the path    os.lean: fileStat, model.base; os.toml
-//	model_os_removeall.go         RemoveAll over paths, rename-free  os.lean: RemoveAll.impl, removeAllFrom
+//	model_os_removeall.go         RemoveAll over dir-fd calls        model.go: RemoveAll, modelRemoveAllFrom;
+//	                              (2026-12-06), rename-free          Unlinkat, Rmdirat, Openat
 //	model_os_writefile.go         WriteFile; an empty Write          os.lean: File.Write.impl; WriteFile
 //	model_os_write_error.go       a failed Write: the landed count,  os.lean: File.Write.impl
 //	                              the offset moved past it

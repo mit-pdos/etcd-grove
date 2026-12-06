@@ -6,26 +6,32 @@ import (
 	"os"
 )
 
-// os.RemoveAll as Go's removeall_at.go body over paths (trusted model; a draft
-// pending review, 2026-11-13).
+// os.RemoveAll as Go's removeall_at.go body (trusted model; a draft pending
+// review, 2026-11-13; over the calls relative to a directory fd since
+// 2026-12-06, #88, meta_at_calls.go).
 //
-// Decision: Go's RemoveAll (removeall_at.go) names entries under open
-// directory fds (unlinkat, openat); the extension's steps name paths. The
-// model is Go's body with each entry named by its path: Remove(path) first
-// (unlink, then rmdir), ENOENT being success; then the parent opened; then
-// removeAllFrom: unlink the entry; on EISDIR, EPERM or EACCES, passes of
-// "open the directory, read all its names, remove each (recursively), close"
-// (the number of passes arbitrary: Go makes another exactly when a 1024-name
-// chunk was full), then rmdir; Go's errors (*PathError, with the paths
-// prefixed as Go does). A CallBegin taken at the start and ended at the return
-// (by a LstatDir without effect) makes every directory rename by another
-// thread stuck while RemoveAll runs, so that a path names what the fd-relative
-// name would.
+// Decision: the model is Go's body: Remove(path) first (unlink, then rmdir,
+// by path), ENOENT being success; then the parent opened (by path); then
+// removeAllFrom over the parent's fd, as Go's: unlinkat the entry; on EISDIR,
+// EPERM or EACCES, passes of "openat the directory, read all its names, remove
+// each (recursively, under the directory's fd), close" (the number of passes
+// arbitrary: Go makes another exactly when a 1024-name chunk was full), then
+// unlinkat(AT_REMOVEDIR); Go's errors (*PathError, with the paths prefixed as
+// Go does). Stuck where the parent's fd is not a directory's (a parent that is
+// a file). A CallBegin taken at the start and ended at the return (by a
+// LstatDir without effect) makes every directory rename by another thread
+// stuck while RemoveAll runs (the model less defined than Go: no proved
+// program has such a rename). Until 2026-12-06 the entries below the top were
+// named by their paths, which under R2 (meta_path_too_long.go) fail where the
+// path does not fit and Go's fd-relative calls do not.
 //
-// Lean: LinuxFs/TrustedCode/os.lean: RemoveAll.impl, model.removeAllFrom,
-// model.unlinkLoop, model.rmdirLoop, model.openLoop, model.pathErrorPtr,
-// model.prefixPath; the translated splitPath and endsWithDot; Impl.lean:
-// CallBegin, LstatDir, Rename (the stuck clause: meta_dir_rename_stuck.go).
+// Lean: models/os/model.go: RemoveAll, modelRemoveAllFrom, modelUnlinkLoop,
+// modelRmdirLoop, modelOpenLoop, modelUnlinkatLoop, modelRmdiratLoop,
+// modelOpenDirAtLoop, modelPathErrorPtr, modelPrefixPath (translated,
+// Code/os.lean); the stubs fsUnlinkat, fsRmdirat, fsOpenDirAt, fsWithCall
+// (TrustedCode/os.lean); the translated splitPath and endsWithDot; Impl.lean:
+// CallBegin, LstatDir, Unlinkat, Rmdirat, Openat, Rename (the stuck clause:
+// meta_dir_rename_stuck.go).
 //
 // Allowed: below, after RemoveAll returns nil, d and everything under it
 // gone; after a crash, any prefix of the unlinks and rmdirs in the journal's
@@ -37,14 +43,12 @@ import (
 // another thread during the call (stuck: never in a proved program).
 //
 // Why: documented (go1.27.3 src/os/removeall_at.go, removeAll and
-// removeAllFrom; src/os/root_unix.go, rootOpenDir, removefileat, removedirat).
-// The fd-relative and path names agree while no directory above the entry is
-// moved, which the CallBegin guarantees; a directory above it removed and
-// remade by another thread is left: Go's calls then act on the removed one,
-// which no path names, and the model's may fail with no effect, the outcome
-// Linux leaves visible. etcd's wal.Create removes a stale dir.tmp with
-// RemoveAll (and defers another), and its renameWAL removes the WAL
-// directory before renaming dir.tmp to it.
+// removeAllFrom; src/os/root_unix.go, rootOpenDir, removefileat, removedirat);
+// measured on C for entries whose path does not fit (meta_at_calls_test.go,
+// TestAtRemoveAllModel; meta_path_too_long_test.go, TestPathTooLongRemoveAll).
+// etcd's wal.Create removes a stale dir.tmp with RemoveAll (and defers
+// another), and its renameWAL removes the WAL directory before renaming
+// dir.tmp to it.
 func RemoveAllTree(dir string) {
 	os.MkdirAll(dir+"/d/e", 0o755)
 	f, _ := os.Create(dir + "/d/e/f")

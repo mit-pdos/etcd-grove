@@ -72,10 +72,13 @@ import (
 // works through unlinkat/openat relative to a directory fd, with names of at
 // most 255 bytes, so it removes entries whose full path does not fit
 // (measured: TestPathTooLongRemoveAll, RemoveAll of a directory holding a file
-// at a full path of more than 4096 bytes returns nil and removes it). The
-// model (models/os/model.go, modelRemoveAllFrom; model_os_removeall.go)
-// names each entry by its full path, so under this decision its calls on such
-// an entry fail with no effect, and the model's RemoveAll cannot remove it.
+// at a full path of more than 4096 bytes returns nil and removes it). Until
+// the same day the model (models/os/model.go, modelRemoveAllFrom;
+// model_os_removeall.go) named each entry by its full path, so under this
+// decision it could not remove such an entry. Resolved (coordinator-E's
+// decision (a)): the extension has the calls relative to a directory fd
+// (meta_at_calls.go), which check only the name's length, and the model's
+// removeAllFrom uses them as Go's does (TestAtRemoveAllModel).
 //
 // Who needs it: a client whose paths are built from a directory of unbounded
 // length (the #88 workload's defrag: bolt.Open(dir/db.tmp) then

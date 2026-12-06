@@ -995,6 +995,15 @@ noncomputable def modelCloseFd [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def modelPrefixPath [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.modelPrefixPath"
 
+noncomputable def modelUnlinkatLoop [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.modelUnlinkatLoop"
+
+noncomputable def modelRmdiratLoop [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.modelRmdiratLoop"
+
+noncomputable def modelOpenDirAtLoop [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.modelOpenDirAtLoop"
+
 noncomputable def modelRemoveAllFrom [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.modelRemoveAllFrom"
 
@@ -1057,6 +1066,15 @@ noncomputable def fsUnlink [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def fsRmdir [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.fsRmdir"
+
+noncomputable def fsUnlinkat [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.fsUnlinkat"
+
+noncomputable def fsRmdirat [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.fsRmdirat"
+
+noncomputable def fsOpenDirAt [GooseExts] [GoGlobalContext] : GoString :=
+  go!"os.fsOpenDirAt"
 
 noncomputable def fsDirReadNext [GooseExts] [GoGlobalContext] : GoString :=
   go!"os.fsDirReadNext"
@@ -3589,21 +3607,18 @@ noncomputable def MkdirAll.impl [GooseExts] [GoGlobalContext] : val :=
     	}
     	return nil
 
-    Below Remove it is over the *at system calls (unlinkat, openat relative to a directory's fd),
-    which the extension does not have (its steps name paths). The model is that body over paths:
-    Remove inlined (for its errno), the parent opened as OpenFile does (and closed), and removeAllFrom
-    with each entry named by its path (modelRemoveAllFrom). A path and a name under an open
-    directory's fd name the same entry as long as no directory above it is moved: the model holds a
-    CallBegin of path from its start to its return (fsWithCall), so that every rename of a directory
-    in path's root's tree by another thread is stuck while it runs (the extension's Rename), and the
-    proved programs, which are never stuck, have no such rename. What is left is a directory above it
-    removed and another made in its place by another thread (Go's *at calls then act on the removed
-    one, which no path names, and fail or change nothing a path can see; the model's calls on the new
-    one may fail with any errno and no effect, the outcome Linux's leave visible). path must be
-    strictly below a root and canonical: the model is stuck on any other (as every path step).
-    examples/osfs/semantics/model_os_removeall.go.
+    The model is that body: Remove inlined (for its errno), the parent opened as OpenFile does (and
+    closed), and removeAllFrom over the calls relative to the parent's fd (modelRemoveAllFrom), as
+    Go's (2026-12-06, #88). It is stuck where the parent's fd is not a directory's of the roots' trees
+    (fsFdKind not 1: a parent that is a file, where Go's unlinkat fails with ENOTDIR), which the model
+    does not cover. It also holds a CallBegin of path from its start to its return (fsWithCall), so
+    that every rename of a directory in path's root's tree by another thread is stuck while it runs
+    (the extension's Rename): the model is no more defined for it, and the proved programs, which are
+    never stuck, have no such rename. path must be strictly below a root and canonical: the model is
+    stuck on any other (as every path step). examples/osfs/semantics/model_os_removeall.go,
+    meta_at_calls.go.
 
-    go: model.go:828:6 -/
+    go: model.go:858:6 -/
 noncomputable def RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -3649,9 +3664,11 @@ noncomputable def RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "parentDir"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
-  (App (App (App (Val (GoInstruction (FuncResolve modelRemoveAllFrom []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "parentDir"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelRemoveAllFrom []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "pe" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PathError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PathError.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3678,9 +3695,15 @@ noncomputable def RemoveAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
-  (App (App (Val (GoInstruction (FuncResolve modelCloseFd []))) (Val #())) (Var "$a0")))))))
+  (App (App (Val (GoInstruction (FuncResolve fsDirClose []))) (Val #())) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType PathError.ty)))) (Pair (Var "pe") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (App (App (Val (GoInstruction (FuncResolve fsFdKind []))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.internal.gomodel.Stuck []))) (Val #())) (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "oe")) (Val #(W64 0))))))
   (Let "$r0" (Let "$a0" (Val #(go!"open"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "parentDir"))
@@ -4498,7 +4521,7 @@ noncomputable def File.spliceToFile.impl [GooseExts] [GoGlobalContext] : val :=
     their kernel offsets, which poll.FD does not hold). Go reads the function from the package
     variable pollCopyFileRange, which only os's tests reassign.
 
-    go: model.go:976:16 -/
+    go: model.go:1009:16 -/
 noncomputable def File.copyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "r"
@@ -5397,9 +5420,132 @@ noncomputable def modelPrefixPath.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- modelRemoveAllFrom is removeAllFrom(parentFd, base) (removeall_at.go), with the entry named by its
-    path parent + "/" + base instead of base under the fd of parent (RemoveAll says why that is
-    faithful): a *PathError (nil for success) whose Path is relative to parent, as Go's. Go:
+/-- modelUnlinkatLoop is unlinkat(fd, name, 0) (os's removefileat), each attempt after its own
+    CallBegin of label (the entry's path, not read by the step), EINTR retried: the errno.
+
+    go: model.go:687:6 -/
+noncomputable def modelUnlinkatLoop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fd"
+  (Lam "name"
+  (Lam "label"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "label" (App (Val (GoInstruction (GoAlloc go.string))) (Var "label"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (Var "fd"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "label"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve fsUnlinkat []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e")) (Val #(W64 4))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "e") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "$res0")))))))
+
+/-- modelRmdiratLoop is unlinkat(fd, name, AT_REMOVEDIR) (os's removedirat), each attempt after its
+    own CallBegin of label, EINTR retried: the errno.
+
+    go: model.go:698:6 -/
+noncomputable def modelRmdiratLoop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fd"
+  (Lam "name"
+  (Lam "label"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "label" (App (Val (GoInstruction (GoAlloc go.string))) (Var "label"))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (Var "fd"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "label"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve fsRmdirat []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e")) (Val #(W64 4))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "e") (Var "$r0")))))))))
+  (Lam BAnon
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "$res0")))))))
+
+/-- modelOpenDirAtLoop is openDirAt(fd, name)'s openat (os's rootOpenDir: O_NOFOLLOW|O_CLOEXEC|
+    O_DIRECTORY), EINTR retried: (fd', errno). Its symlink check (on ELOOP or ENOTDIR, a readlinkat
+    of name) only turns the error of a symlink into errSymlink; the roots' trees have no symlinks, so
+    it keeps the errno.
+
+    go: model.go:711:6 -/
+noncomputable def modelOpenDirAtLoop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fd"
+  (Lam "name"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (Var "name"))
+  (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (Var "fd"))
+  (App (App (App (Val doFor) (Lam BAnon
+  (Val #true))) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))
+  (App (App (App (Val (GoInstruction (FuncResolve fsOpenDirAt []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "e" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
+  (Let "nfd" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e")) (Val #(W64 4))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "nfd"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "e") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nfd") (Var "$r0"))))))))))))))
+  (Lam BAnon
+  (Val #()))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "$res1"))))))))
+
+/-- modelRemoveAllFrom is removeAllFrom(parentFd, base) (removeall_at.go), over the calls relative to
+    the directory fd parentFd that Go makes (2026-12-06, #88: until then each entry was named by its
+    path, which the extension fails on a path that does not fit, where Go's calls, which check only
+    the name's length, succeed): a *PathError (nil for success) whose Path is relative to the
+    directory of parentFd, as Go's. parent is the entry's directory's path, used only as the label of
+    the unlinkat calls (fsUnlinkat). Go:
 
     	err := removefileat(parentFd, base)            // unlinkat(parentFd, base, 0), EINTR retried
     	if err == nil || IsNotExist(err) { return nil }
@@ -5422,43 +5568,48 @@ noncomputable def modelPrefixPath.impl [GooseExts] [GoGlobalContext] : val :=
     	if recurseErr != nil { return recurseErr }
     	return &PathError{"unlinkat", base, unlinkError}
 
-    The unlinkats are the extension's Unlink and Rmdir of the path, and openDirAt its Open of the path
-    (O_RDONLY|O_CLOEXEC: the extension does not take O_DIRECTORY; an fd of a file is closed and
-    answered as ENOTDIR, which Linux returns without opening). The reads of a pass are all of the
-    directory (DirReadNext until the end, EINTR retried; an error is &PathError{"readdirnames", base,
-    &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose names are then removed. Go's pass
-    reads a chunk of up to 1024 names, removes them, closes and reopens the directory, so under a
-    concurrent creation a later pass reads new entries mixed with old ones not yet removed (measured;
-    notes/wal-fsext-models-review.md, finding 3). The model still has each such run, for a reason that
-    is load-bearing: the extension's Unlink and Rmdir may fail with any errno and no effect, ENOENT
-    included, and ENOENT is success here (IsNotExist, no error recorded). So the model's first pass may
-    read every name and remove only Go's first chunk, and each later pass reads what Go's next one
-    reads and does the same. A tightening of the extension's failure branches (ENOENT only when there
-    is no entry) would make this model unsound. Whether another pass follows is a choice: Go makes one
-    more exactly when a chunk was full, which depends on the directory's size and on entries added
-    meanwhile. Errnos: ENOENT 2, ENOTDIR 20, EISDIR 21, EPERM 1, EACCES 13.
+    The calls are the extension's Unlinkat, Openat and Rmdirat on parentFd. The reads of a pass are
+    all of the directory (DirReadNext until the end, EINTR retried; an error is
+    &PathError{"readdirnames", base, &PathError{"readdirent", base, Errno(e)}}, as Go's), all of whose
+    names are then removed. Go's pass reads a chunk of up to 1024 names, removes them, closes and
+    reopens the directory, so under a concurrent creation a later pass reads new entries mixed with
+    old ones not yet removed (measured; notes/wal-fsext-models-review.md, finding 3). The model still
+    has each such run, for a reason that is load-bearing: the extension's Unlinkat and Rmdirat may
+    fail with any errno and no effect, ENOENT included, and ENOENT is success here (IsNotExist, no
+    error recorded). So the model's first pass may read every name and remove only Go's first chunk,
+    and each later pass reads what Go's next one reads and does the same. A tightening of the
+    extension's failure branches (ENOENT only when there is no entry) would make this model unsound.
+    Whether another pass follows is a choice: Go makes one more exactly when a chunk was full, which
+    depends on the directory's size and on entries added meanwhile. Errnos: ENOENT 2, ENOTDIR 20,
+    EISDIR 21, EPERM 1, EACCES 13.
 
-    go: model.go:725:6 -/
+    go: model.go:762:6 -/
 noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "parent"
+  (LamV "parentFd"
+  (Lam "parent"
   (Lam "base"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PathError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PathError.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "base" (App (Val (GoInstruction (GoAlloc go.string))) (Var "base"))
   (Let "parent" (App (Val (GoInstruction (GoAlloc go.string))) (Var "parent"))
+  (Let "parentFd" (App (Val (GoInstruction (GoAlloc go.int))) (Var "parentFd"))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "parent")) (Val #(go!"/")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))))
   (Let "p" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
-  (App (App (Val (GoInstruction (FuncResolve modelUnlinkLoop []))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "parentFd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelUnlinkatLoop []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "e" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "rerr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PathError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PathError.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
-  (App (App (Val (GoInstruction (FuncResolve modelRmdirLoop []))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "parentFd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelRmdiratLoop []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "e4" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5495,15 +5646,15 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "e4") (Var "$r0")))))))))
   (App (App (App (Val doFor) (Lam BAnon
   (Val #true))) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
-  (App (App (Val (GoInstruction (FuncResolve modelOpenLoop []))) (Val #())) (Var "$a0")))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "parentFd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
+  (App (App (App (Val (GoInstruction (FuncResolve modelOpenDirAtLoop []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
   (Let "$r1" (Var "$ret1")
   (Let "oe" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
   (Let "fd" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5531,9 +5682,10 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))
-  (App (App (App (Val (GoInstruction (FuncResolve modelRemoveAllFrom []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "p"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve modelRemoveAllFrom []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "pe" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType PathError.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType PathError.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5637,24 +5789,6 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "names") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
-  (App (App (Val (GoInstruction (FuncResolve fsFdKind []))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Val #(go!"unlinkat"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "base"))
-  (Let "$a2" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "e"))
-  (App (App (Val (GoInstruction (FuncResolve modelErrno []))) (Val #())) (Var "$a0")))
-  (App (App (App (App (Val (GoInstruction (FuncResolve modelPathErrorPtr []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType PathError.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.int))) (Var "fd"))
-  (App (App (Val (GoInstruction (FuncResolve fsClose []))) (Val #())) (Var "$a0")))))
-  (App (Val doExecute)
-  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uintptr))) (Pair (App (Val (GoInstruction (GoLoad go.uintptr))) (Var "oe")) (Val #(W64 0))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5722,8 +5856,8 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uintptr))) (Pair (Var "e") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "p") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PathError.ty)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "p") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType PathError.ty)))) (Var "$res0")))))))
 
 /-- modelCopyFileRangeRound is one copy_file_range(src, NULL, dst, NULL, max, 0) (poll.copyFileRange's
     unix.CopyFileRange, file offsets used and updated) between the files dst and src: (n, errno). On
@@ -5738,7 +5872,7 @@ noncomputable def modelRemoveAllFrom.impl [GooseExts] [GoGlobalContext] : val :=
     modelled: a closed file, an unknown offset, offsets reaching modelOffMax.
     examples/osfs/semantics/model_os_copy_file_range.go.
 
-    go: model.go:880:6 -/
+    go: model.go:913:6 -/
 noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"
@@ -5885,7 +6019,7 @@ noncomputable def modelCopyFileRangeRound.impl [GooseExts] [GoGlobalContext] : v
 /-- modelHandleCopyFileRangeErr is internal/poll's handleCopyFileRangeErr (copy_file_range_linux.go),
     copied verbatim: os cannot call poll's unexported function.
 
-    go: model.go:912:6 -/
+    go: model.go:945:6 -/
 noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Lam "copied"
@@ -5968,7 +6102,7 @@ noncomputable def modelHandleCopyFileRangeErr.impl [GooseExts] [GoGlobalContext]
     copyFileRange's writeLock/readLock (fdMutex, failing only on a closed file) are not modelled (as
     Read/Write do not lock either); one round is modelCopyFileRangeRound, EINTR retried.
 
-    go: model.go:944:6 -/
+    go: model.go:977:6 -/
 noncomputable def modelPollCopyFileRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dst"
   (Lam "src"
@@ -6087,7 +6221,7 @@ noncomputable def modelPollCopyFileRange.impl [GooseExts] [GoGlobalContext] : va
 
 /-- modelGcErrno is the errno of a system call's error (0 for nil), for the stubs' Go bodies.
 
-    go: stubs.go:17:6 -/
+    go: stubs.go:18:6 -/
 noncomputable def modelGcErrno.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uintptr))) (App (Val (GoInstruction (GoZeroVal go.uintptr))) (Val #())))
@@ -7675,6 +7809,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   modelOpenLoop_unfold : FuncUnfold modelOpenLoop [] modelOpenLoop.impl
   modelCloseFd_unfold : FuncUnfold modelCloseFd [] modelCloseFd.impl
   modelPrefixPath_unfold : FuncUnfold modelPrefixPath [] modelPrefixPath.impl
+  modelUnlinkatLoop_unfold : FuncUnfold modelUnlinkatLoop [] modelUnlinkatLoop.impl
+  modelRmdiratLoop_unfold : FuncUnfold modelRmdiratLoop [] modelRmdiratLoop.impl
+  modelOpenDirAtLoop_unfold : FuncUnfold modelOpenDirAtLoop [] modelOpenDirAtLoop.impl
   modelRemoveAllFrom_unfold : FuncUnfold modelRemoveAllFrom [] modelRemoveAllFrom.impl
   modelCopyFileRangeRound_unfold : FuncUnfold modelCopyFileRangeRound [] modelCopyFileRangeRound.impl
   modelHandleCopyFileRangeErr_unfold : FuncUnfold modelHandleCopyFileRangeErr [] modelHandleCopyFileRangeErr.impl
@@ -7696,6 +7833,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   fsRename_unfold : FuncUnfold fsRename [] fsRename.impl
   fsUnlink_unfold : FuncUnfold fsUnlink [] fsUnlink.impl
   fsRmdir_unfold : FuncUnfold fsRmdir [] fsRmdir.impl
+  fsUnlinkat_unfold : FuncUnfold fsUnlinkat [] fsUnlinkat.impl
+  fsRmdirat_unfold : FuncUnfold fsRmdirat [] fsRmdirat.impl
+  fsOpenDirAt_unfold : FuncUnfold fsOpenDirAt [] fsOpenDirAt.impl
   fsDirReadNext_unfold : FuncUnfold fsDirReadNext [] fsDirReadNext.impl
   fsPathKind_unfold : FuncUnfold fsPathKind [] fsPathKind.impl
   fsWithCall_unfold : FuncUnfold fsWithCall [] fsWithCall.impl
@@ -7780,6 +7920,9 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.modelOpenLoop_unfold
   Assumptions.modelCloseFd_unfold
   Assumptions.modelPrefixPath_unfold
+  Assumptions.modelUnlinkatLoop_unfold
+  Assumptions.modelRmdiratLoop_unfold
+  Assumptions.modelOpenDirAtLoop_unfold
   Assumptions.modelRemoveAllFrom_unfold
   Assumptions.modelCopyFileRangeRound_unfold
   Assumptions.modelHandleCopyFileRangeErr_unfold
@@ -7801,6 +7944,9 @@ attribute [instance] Assumptions.readdirMode_instance
   Assumptions.fsRename_unfold
   Assumptions.fsUnlink_unfold
   Assumptions.fsRmdir_unfold
+  Assumptions.fsUnlinkat_unfold
+  Assumptions.fsRmdirat_unfold
+  Assumptions.fsOpenDirAt_unfold
   Assumptions.fsDirReadNext_unfold
   Assumptions.fsPathKind_unfold
   Assumptions.fsWithCall_unfold
