@@ -21,6 +21,27 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3d (2026-12-06, agent OS-M3d): STOPPED at a second mismatch (crash use, `cmp`), budget. WIP commit `ae90f5f51c`.**
+  Done: (1) `MemberDir.bootContract`'s `.crashed` case is `bootstrapCrashContract … ∗ ⌜ties⌝` (M3 decision b;
+  `NewServerOneProof` needed nothing: `(solo, crashed)` is `hU`); (2) M3c's two fresh-use fixes (MemberCrashBoot
+  l.554 `simp only [MemberDir.bootContract]` before `iapply bootstrapContractF_of`; l.572 `⟨trivial, Hsloc⟩`).
+  Build: fk-lean2 e52e, exit 1; `MemberDir`, `MemberDirLaws`, `NewServerOneProof` built green; the only errors
+  MemberCrashBoot.lean:851:46 `Unknown constant Iris.GName.crash` / `Nat.crash` (the crash use's old `hNS … (.crash …)`).
+  MemberCrashBoot failed in 6.5s, so the theorem's tactic block was likely not elaborated: the fresh use (both fixes
+  and everything M3c listed as unverified) is still UNVERIFIED; rewrite the crash use, then rebuild.
+  Crash use (l.~850) NOT rewritten. **Mismatch (hard stop, decision needed):** `srvModeOk (.crashed _) on cmp` is
+  `on = false ∧ cmp = false`, and `cfgOk` ties `ρ.rd.kv.cmp = cmp` (`hkcmp`), so the crash use needs
+  `ρ.rd.kv.cmp = false`, i.e. `(memberClD c d boot).γk.cmp = false` (via `Hkc.1`'s `kvCongr`). Nothing gives it:
+  theorem A sets `c.γk.cmp = (cmpOf d).1`, which is `true` for a deployment with a `compact` workload (kind 3) even at
+  retention 0 (`Hcls` has only `auth = false`, `lmOf d = .none`, retention 0). The old crash arm
+  (`specArmC_distK`) took any `ρ.rd.kv.cmp` with `cfg.AutoCompactionRetention' = W64 0`. Proposed (no premise added,
+  coverage = the old law's): `srvModeOk`'s `.crashed` case `on = false` (cmp free; `.stopped` unchanged, so the proved
+  `(solo, stopped)` is untouched), and `cfg.AutoCompactionRetention' = W64 0` added to `bootContract … (.crashed _)`'s
+  ⌜ties⌝ (the compactor off, which the old law required). Before: `| _, on, cmp => on = false ∧ cmp = false`; after:
+  `| .stopped _, on, cmp => on = false ∧ cmp = false | .crashed _, on, _ => on = false`. Alternative: add a premise
+  `¬ d.hasKind 3` (rejected by the rules here: a premise). Then the crash use per M3b's map (lessor: allocate as the
+  fresh use does, `lessorSlot_allocH`, l.374; `kvMember_intro … Hkvs … Hrd`; `cmp := (memberClD c d boot).γk.cmp`,
+  `hkcmp := Hkc.1.2.2.2.2.2.2.1`). Steps 3 (`EtcdBootCOff`/`ClusterStartCC` hNS) and 4 not started.
 - **M3c (2026-12-06, agent OS-M3c): STOPPED at a mismatch (crash use), budget. WIP commit `01fb808afe`, RED.**
   Written: `member_crash_boot`'s `hNS` restated (MemberCrashBoot.lean l.181: `∀ L γph γt kr (ds : DirState) on cmp,
   NewServer.arm.law (hG := ⟨G, atCtx L⟩) (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr (memberKbOf …)
