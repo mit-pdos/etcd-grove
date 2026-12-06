@@ -254,6 +254,9 @@ questions, (G1) and (G2) below, for 03 / coordinator-E; (Q2) still open with 03/
   law; `Hpath` (lines 335-405, 545, 683, 805, 944) → `openOutM … md0` and, on the recovery branch, the `|NC` wand run
   in a `wp_ncfupd` before `hRS`'s call; `hRS` → `recoverSnapshot.specAtM`), then `specRestartAt_of_M`; then a crash
   bundle beside `RecPreK.lean` (`srvOpen0Lent`, `srvStopLent`, `srvRsbRecPreK`, `existNamed`) and `bootstrap`'s caller.
+- **Build and gates (2026-12-06, after merging `lean`):** full VM build 74049 jobs, exit 0; `tcb-report --check` matches
+  (313 axioms, 0 `sorry`s, 63 opaques: `lean`'s T5(b) added 4 and 2); tier ok (202); bounds ok (379). Fresh reach scan, all
+  10204 roots, `nomention bootstrapBackend.existNamed.law bootstrapBackendExistNamed.spec`: no axiom mentions them.
 
 **Earlier START HERE (2026-12-05, (M1) session; branch `b4r-r4/2026-12-05`; (Q1) = (M1) decided by coordinator-E #50 7447471832;
 (Q2) still open with 03/b57933be).**
