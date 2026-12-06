@@ -61,13 +61,14 @@ theorem callDel.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Delete api γ false cctx ccd key sl (delOptsM e) Q) $$ [Hlt Hau]
+  ihave #HkvW := client.isKv_W api γ none false $$ Hkv
+  wp_apply (wp_Delete api γ none false cctx ccd key sl (delOptsM e) Q) $$ [Hlt Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      exact ⟨delOptsM_ok key e, delModel_t key e⟩
+      exact ⟨delOptsM_ok key e, delModel_t key e, KVOp.inWO_none _⟩
     isplitl [Hau]
     · iexact Hau
     ipureintro; exact hsz

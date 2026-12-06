@@ -484,7 +484,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       · exact Hj.2.2.2.1 sv h
       · simp only [List.mem_singleton] at h
         subst h
-        exact ⟨hksj, Hnrb⟩
+        exact ⟨hksj.1, Hnrb⟩
   · -- every member served: the second loop, `k` clients of every bridge
     have hjk : uint.nat j = k := by
       have : ¬ (uint.nat j < k) := by rw [← hkn]; word

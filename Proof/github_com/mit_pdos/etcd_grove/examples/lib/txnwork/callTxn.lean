@@ -138,13 +138,16 @@ theorem callTxn.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   · iExactEq Hobj
     simp [TxnModel.empty, txnOfIn]
   (try wp_auto)
-  wp_apply (wp_Commit tp addrs api γ false cctx ccd ⟨txnOfIn m, true, true, true⟩ Q) $$
+  ihave #HkvW := client.isKv_W api γ none false $$ Hkv
+  wp_apply (wp_Commit tp addrs api γ none false cctx ccd ⟨txnOfIn m, true, true, true⟩ Q) $$
       [Hlt Hobj Hupd]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt Hobj
     iframe #
     isplitl []
     · ipureintro; exact ⟨hdepth, hnest⟩
+    isplitl []
+    · ipureintro; exact fun _ => KVOp.inWO_none _
     isplitl [Hupd]
     · iunfold txnUpd at Hupd
       iexact Hupd

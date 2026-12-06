@@ -73,13 +73,14 @@ theorem callPut.wp_proof (hWT : context.WithTimeoutBackground.spec (GF := GF) (h
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Put api γ false cctx ccd key val sl (putOptsM ign) Q) $$ [Hlt Hau]
+  ihave #HkvW := client.isKv_W api γ none false $$ Hkv
+  wp_apply (wp_Put api γ none false cctx ccd key val sl (putOptsM ign) Q) $$ [Hlt Hau]
     as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨putOptsM_ok key val ign, putModel_t key val ign, ?_⟩
+      refine ⟨putOptsM_ok key val ign, putModel_t key val ign, ?_, KVOp.inWO_none _⟩
       rw [putWireOf_putOpts]; rfl
     isplitl [Hau]
     · iexact Hau
