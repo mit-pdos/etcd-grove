@@ -54,7 +54,8 @@ private theorem bbolt.kvGlue_Tx__Bucket_kvw (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq, backend.bktEnts_eq, backend.seekIdx_eq,
       onFs_some hfs]
     iintro %Φ ⟨-, Hl, Hn⟩ HΦ
-    have h' := h tx γ 1 (wView D S G) name n dq
+    have h' := h tx γ 1 (wView D S G) name n dq false
+    simp only [Bool.false_eq_true, ↓reduceIte] at h'
     try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
     wp_apply h' $$ [$Hl $Hn] as %b ⟨Hl, Hn, Hr⟩
     · ipureintro; first | trivial | exact fun _ => rfl
