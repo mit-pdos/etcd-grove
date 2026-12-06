@@ -20,6 +20,7 @@ module
 public import Spec.go_etcd_io.bbolt.Open
 public import Spec.go_etcd_io.bbolt.Options__String
 public import Spec.go_etcd_io.bbolt.DB__Begin
+public import Spec.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.Tx__Commit_err
 public import Proof.go_etcd_io.bbolt.Open.CloseTok
 public import Spec.go_etcd_io.bbolt.fdatasync
@@ -314,8 +315,11 @@ macro "open_tx_exit" : tactic => `(tactic| (
   · iexact Hsl
   · open_args
   try wp_auto
-  wp_apply hClose dbl ⟨mkGs B, N⟩ $$ [Hclo]
-  · unfold isBolt boltCloser; rw [bnsOf_mkGs]; iframe Hclo; iexact Hbolt
+  wp_apply hClose CloseHold.tok dbl ⟨mkGs B, N⟩ p.ino D $$ [Hclo]
+  · simp only [closeHold]; unfold isBolt boltIno boltCloser; rw [bnsOf_mkGs]; iframe Hclo
+    isplitr
+    · iexact Hbolt
+    iexists _; iapply isBoltCoreP_t0At $$ Hcore
   iintro %cerr -
   ihave ⟨-, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl $$ [Hdpi Hs Hst']
   · iframe; iframe #
@@ -388,7 +392,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     (hPoison : DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
     (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
     (hCommit : Tx.Commit_err.spec (GF := GF) (hG := hG))
-    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
+    (hClose : DB.Close.spec (GF := GF) (hG := hG))
     (hclose : DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
@@ -2482,7 +2486,7 @@ theorem Open.wp_proof [sync.Assumptions]
       DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
     (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
     (hCommit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Tx.Commit_err.spec (GF := GF) (hG := hG))
-    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
+    (hClose : DB.Close.spec (GF := GF) (hG := hG))
     (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))

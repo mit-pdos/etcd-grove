@@ -10,12 +10,12 @@ most `maxMapSize` (`wdbSz`, session S3g: `fileHoldsM`); a leaked mapping (the ju
 `¬ FsNoErr`, refuted here.
 
 W5: `Close` syncs the file first (the fork's `1710e5c`: `fdatasync.specR`, in crash mode the size's
-crash bounds collapsed), and both `DB.Close.spec` and the crash-mode `DB.Close.specC` are proved from
+crash bounds collapsed), and `DB.Close.spec`'s cases `caller` and `inv` (crash mode) are proved from
 one core (`DB.Close.wp_core`), generic in what its commit point (`closeCommit`, where the file leaves
 its mode: `bfile_out_dur`) is given: the other half of the committed data, and either nothing
-(`DB.Close.spec`: the file given back as `fileHoldsM`) or, from the crash record that `specC`'s atomic
-update opens, the crash names' registration, which puts the file in crash mode, so that it comes out
-every byte durable (`fileHoldsMDur`).
+(`caller`: the file given back as `fileHoldsM`) or, from the crash record that `inv`'s atomic update
+opens, the crash names' registration, which puts the file in crash mode, so that it comes out every
+byte durable (`fileHoldsMDur`). The case `tok` is `DB.Close.wp_tok` (`Open/CloseTok.lean`).
 -/
 module
 
@@ -164,7 +164,7 @@ it back with `Q` (a crash-aware update, `ncAU`, opens with it). -/
 def closeCommit (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) : IProp GF :=
   iprop(notCrashed -∗ closeCommit0 γ i D iprop(notCrashed ∗ Q))
 
-/-- `DB.Close.spec`'s commit point: the closer's other half, the file as `fileHoldsM`. -/
+/-- `DB.Close.spec`'s commit point at `caller`: the closer's other half, the file as `fileHoldsM`. -/
 theorem closeCommit_plain (γ : BoltName) (i : Ino) (D : Data) :
     boltState (GF := GF) γ (1 : Qp).half D ⊢ closeCommit γ i D (fileHoldsM i D) := by
   unfold closeCommit closeCommit0
@@ -228,7 +228,7 @@ private theorem closeCommit0_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp 
   · ipureintro; exact hD
   · iexact Hf
 
-/-- `DB.Close.specC`'s commit point (K-9): its update, crash-aware (`nc = true`: opened with the
+/-- `DB.Close.spec`'s commit point at `inv nc Q` (K-9): its update, crash-aware (`nc = true`: opened with the
 commit point's `notCrashed`, which its commit gives back) or not (the token framed around it). -/
 theorem closeCommit_au (nc : Bool) (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
     ncAU nc (fun Q' => iprop(AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec (GF := GF) γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
@@ -662,6 +662,8 @@ private theorem DB.Close.wp_core
   iexact HQ
 
 omit [ExtSemantics fsExt] [FsSemOk] hos in
+/-- **`DB.Close.spec`**, by cases on the holder: `caller` and `inv` over `DB.Close.wp_core` (their
+commit points, `closeCommit_plain` and `closeCommit_au`), `tok` over `DB.Close.wp_tok`. -/
 theorem DB.Close.wp_proof
     (hOwned : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.close.spec_owned (GF := GF) (hG := hG))
@@ -670,40 +672,44 @@ theorem DB.Close.wp_proof
     (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       fdatasync.specR (GF := GF) (hG := hG)) :
     DB.Close.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ db γ i D
-  iintro %Φ ⟨#Hdb, #Hino, Hst, Hclo⟩ HΦ
-  have hsplit : boltState (GF := GF) γ 1 D ⊣⊢
-      boltState γ (1 : Qp).half D ∗ boltState γ (1 : Qp).half D := by
-    have h := (boltState_fractional (GF := GF) γ D).fractional (1 : Qp).half (1 : Qp).half
-    rw [Qp.half_add_half] at h
-    exact h
-  icases hsplit.1 $$ Hst with ⟨Hst, Hst2⟩
-  ihave Hcc := closeCommit_plain γ i D $$ Hst2
-  iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D (fileHoldsM i D) $$ [Hdb Hino Hst Hclo Hcc]
-  · iframe; iframe #
-  inext
-  iintro %err Hpost
-  iapply HΦ
-  iexact Hpost
-
-omit [ExtSemantics fsExt] [FsSemOk] hos in
-theorem DB.Close.wp_proofC
-    (hOwned : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.close.spec_owned (GF := GF) (hG := hG))
-    (hOwnedM : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      DB.close.spec_ownedNoErrM (GF := GF) (hG := hG))
-    (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
-      fdatasync.specR (GF := GF) (hG := hG)) :
-    DB.Close.specC (GF := GF) (hG := hG) := by
-  intro _ _ _ nc db γ i D Q
-  iintro %Φ ⟨#Hdb, #Hino, Hst, Hclo, Hau⟩ HΦ
-  ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
-  iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q $$ [Hdb Hino Hst Hclo Hcc]
-  · iframe; iframe #
-  inext
-  iintro %err Hpost
-  iapply HΦ
-  iexact Hpost
+  intro _ _ _ hd db γ i D
+  cases hd with
+  | caller =>
+    simp only [closeHold, closeGot, closeErr]
+    iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst⟩ HΦ
+    have hsplit : boltState (GF := GF) γ 1 D ⊣⊢
+        boltState γ (1 : Qp).half D ∗ boltState γ (1 : Qp).half D := by
+      have h := (boltState_fractional (GF := GF) γ D).fractional (1 : Qp).half (1 : Qp).half
+      rw [Qp.half_add_half] at h
+      exact h
+    icases hsplit.1 $$ Hst with ⟨Hst, Hst2⟩
+    ihave Hcc := closeCommit_plain γ i D $$ Hst2
+    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D (fileHoldsM i D) $$ [Hdb Hino Hst Hclo Hcc]
+    · iframe; iframe #
+    inext
+    iintro %err Hpost
+    iapply HΦ
+    iexact Hpost
+  | inv nc Q =>
+    simp only [closeHold, closeGot, closeErr]
+    iintro %Φ ⟨#Hdb, #Hino, Hclo, Hst, Hau⟩ HΦ
+    ihave Hcc := closeCommit_au nc γ i D Q $$ Hau
+    iapply DB.Close.wp_core hOwned hOwnedM hSyncR db γ i D Q $$ [Hdb Hino Hst Hclo Hcc]
+    · iframe; iframe #
+    inext
+    iintro %err Hpost
+    iapply HΦ
+    iexact Hpost
+  | tok =>
+    simp only [closeHold, closeGot, closeErr]
+    iintro %Φ ⟨#Hdb, -, Hclo, -⟩ HΦ
+    iapply DB.Close.wp_tok hOwned hSyncR db γ $$ [Hclo]
+    · iframe; iframe #
+    inext
+    iintro %err -
+    iapply HΦ
+    iright
+    itrivial
 
 end proof
 
