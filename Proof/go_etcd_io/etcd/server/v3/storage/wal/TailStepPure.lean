@@ -38,6 +38,11 @@ variable [GooseExts]
 def tailLay (lay : WalLay) (pre : List SegG) (g : SegG) (wr : Nat) : WalLay :=
   { lay with segs := pre ++ [g], wr := wr }
 
+/-- The layout with its own last segment and write position. -/
+theorem tailLay_self {lay : WalLay} {pre : List SegG} {g : SegG} (hs : lay.segs = pre ++ [g]) :
+    tailLay lay pre g lay.wr = lay := by
+  cases lay; simp only [tailLay] at hs ⊢; rw [hs]
+
 /-- A tail step of the full layout is the full layout of the tail step. -/
 theorem tailLay_unpurge (pg : List SegG) (lay : WalLay) (pre : List SegG) (g : SegG) (wr : Nat) :
     tailLay (unpurge pg lay) (pg ++ pre) g wr = unpurge pg (tailLay lay pre g wr) := by

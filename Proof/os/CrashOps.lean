@@ -321,19 +321,27 @@ theorem wp_osPWriteFinish_cf (t : Nat) (i : Ino) (off : Nat) (data : List w8) (n
   unfold cfOwn
   dsimp only [thrRes]
   iintro #Hos #Hinv ⟨%j0, %b0, %h0, Hv, ⟨Hp1, Hs1⟩, Ht, %Hwf⟩ HΦ
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply wp_osPWriteFinishK false t i off data m (cfRange m bs off data.length) n hN $$ Hos
+  iintro Hnc
   imod cf_open N p R γ Good _ $$ Hinv Hv with ⟨Hv, Hr, Hv', %j, %b, %h, %hfa, %Hok', Hti, Hclose⟩
   dsimp only [invRes]
   icases Hr with ⟨Htok, Hp2, Hs2⟩
   unfold pwTok
-  icases Htok with ⟨Htok, %hgap⟩
-  obtain ⟨hgap, hd, -⟩ := hgap
+  icases Htok with ⟨Htok, %hpw⟩
+  obtain ⟨hgap, hd, -⟩ := id hpw
   imodintro
-  iapply wp_osPWriteFinish t i off data m (cfRange m bs off data.length) n hN $$ Hos [Htok]
-  · unfold pwTok; iframe; ipureintro
-    refine ⟨hgap, hd, ?_⟩
-    have := Hwf.1.1; unfold cfRange cfLo cfHi; simp only [List.length_take, List.length_drop]; omega
-  iintro %k %e %zs %hke %- Hm Hrg -
+  iframe Hnc
+  isplitl [Htok]
+  · iframe Htok; ipureintro; exact hpw
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Htok
+    iapply Hclose $$ %_ %h Hv' [Htok Hp2 Hs2] Hti %Hok'
+    dsimp only [invRes]
+    try unfold pwTok
+    iframe
+  iintro %k %e %zs %hke %- %- Hm Hrg -
+  rw [pwPostK_false]
   have hk := hke.1
   have hwl := Hwf.1.1
   have hlen : (finBytes m bs off data k n zs).length = (pwPost m off data.length k).size :=

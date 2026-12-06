@@ -20,6 +20,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailWriter
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailFinW
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailAccW
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RzWals
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TruncSupPure
 
 @[expose] public section
 
@@ -300,7 +301,8 @@ theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStr
   icases Hfl with ⟨Hk, Hv, Hp1, Hs1⟩
   unfold walAreaOk
   icases Harea with ⟨#Hinv, #Hos, -⟩
-  iapply (wp_atomic_nc (E1 := ⊤) (E2 := (⊤ : CoPset) \ ↑walN) _ _ rfl)
+  iapply wp_osPWriteFinishK true fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
+    fl.n osN_sub_nwal $$ Hos
   iintro Hnc
   imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   ihave Hk := (show walTailKey (W := W) dir γ ⊢ walTailKeyLB (W := W) dir γ none false by
@@ -310,32 +312,37 @@ theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStr
   · dsimp only [tailHeld]; iempintro
   ihave Hk := (show walTailKeyLB (W := W) dir γ none false ⊢ walTailKey (W := W) dir γ by
     rw [walTailKeyLB_none]) $$ Hk
-  obtain ⟨hdw, hl, hs, htg, hW, ⟨ents, habs⟩, hcut0, hZ, hB, -⟩ := hp
+  obtain ⟨hdw, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZ, hB, -⟩ := hp
+  have htg := htg0
   simp only [tailG, Prod.mk.injEq] at htg
   obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htg
-  unfold segResF
-  rw [← hF]
-  dsimp only
-  rw [hrz]
-  dsimp only
+  rw [segResF_flW F g0 fl hF hrz]
   icases Hseg with ⟨Htok, Hp2, Hs2, %hok⟩
   have hok' := hok
   obtain ⟨-, hd, hl', hmc, hom, -, -⟩ := hok'
   subst hino
-  unfold pwTok
-  icases Htok with ⟨Htok, %hgap⟩
+  icases pwTok_facts _ _ _ _ _ _ _ $$ Htok with ⟨Htok, %hgap⟩
   obtain ⟨hgap, -, -⟩ := hgap
   have hlo : cfLo fl.m fl.off = fl.off := by unfold cfLo; omega
   have hrl : (cfRange fl.m fl.bs fl.off fl.data.length).length =
       min (fl.off + fl.data.length) fl.m.size - fl.off := by
     unfold cfRange; rw [hlo]; simp only [List.length_take, List.length_drop, cfHi]; omega
-  imod (fupd_mask_subseteq (show (⊤ : CoPset) \ ↑walN ⊆ (⊤ : CoPset) \ ↑walN from fun _ h => h)) with Hid
   imodintro
-  iframe Hnc
-  iapply wp_osPWriteFinishK true fl.t g0.ino fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
-    fl.n osN_sub_nwal $$ Hos [Htok]
-  · unfold pwTok; iframe; ipureintro
-    exact ⟨hgap, hd, hrl⟩
+  iframe Hnc Htok
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Htok
+    have hp := walsOk_self (g := g0) hW hl hs
+    ihave Hv' : tailVar (W := W) γ (tailG dw lay g0.ino (F !! g0.ino)) $$ [Hv']
+    · rw [← htg0]; iexact Hv'
+    ihave Hb := Hclose $$ %g0 %lay.wr %F [] [Htok Hp2 Hs2] [Hv']
+    · ipureintro; exact ⟨rfl, rfl, fun _ _ => rfl, Or.inl rfl, hp.1, hp.2, trivial, fun _ h => by cases h⟩
+    · rw [segResF_flW F g0 fl hF hrz]; iframe; ipureintro; exact hok
+    · rw [tailLay_self hs]; iexact Hv'
+    imod Hcl $$ [Hb]
+    · iexists s; iexact Hb
+    imodintro
+    ipureintro; trivial
   iintro %k %e %zs %hke %hzc %hcut Hm Hrg -
   obtain ⟨hk, hke2, hzl, -⟩ := hke
   have hdl : 0 < fl.data.length := List.length_pos_iff.2 hd
@@ -393,12 +400,12 @@ theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStr
     exact ⟨rfl, rfl, fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), Or.inr hZ,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp only [g', segFinW]; rw [pwPostK_cut]; exact hmc) habs' hstep,
       fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ h => by cases h⟩
-  · rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
+  · unfold segResF
+    rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only
     unfold segRes
     dsimp only [g', segFinW]
     iframe Hm2 Hb2
-  imod Hid
   imod Hcl $$ [Hb]
   · iexists s; iexact Hb
   imodintro

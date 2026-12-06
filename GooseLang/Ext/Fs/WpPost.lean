@@ -80,18 +80,103 @@ theorem wp_ext_post {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasExt X
   iapply Hwp
   ipureintro; exact hr
 
-/-- **`wp_ext_post` with a fact of the state** from a resource `P` the caller holds at the call
+/-- The accessor that opens nothing: a resource the caller holds (`wp_ext_postS`). -/
+theorem acc_self (P : IProp GF) :
+    ⊢ P -∗ (notCrashed (GF := GF) -∗ |={E, E}=> notCrashed (GF := GF) ∗ P ∗ (P ={E, E}=∗ P)) := by
+  iintro HP Hnc
+  imodintro
+  iframe Hnc HP
+  iintro HP
+  imodintro
+  iexact HP
+
+/-- **`wp_ext_post` with a fact of the state** from a resource `P` an accessor opens at the call
 (`hP`: `P` and the extension's interpretation of its state `σ` give `R σ`); the step from such a
-state ends in a value with `Ψ`. `P` goes to the proof of the operation's spec, after the fact is
-read off the state the step starts from (the operation being one step, the state is the step's). -/
+state ends in a value with `Ψ`, or goes to `e0`, whose weakest precondition holds (`He0`: the file
+extension's stall, `e0 = stallLoop`, `World.lean`'s `wp_stallLoop`). The accessor (given
+`notCrashed`, which it gives back; mask `E` to `Ei`) is opened, the fact read off the state the step
+starts from (the operation being one step, the state is the step's), and closed with `P` unchanged,
+giving `Q`, which goes to the proof of the operation's spec. A `P` the caller holds is the accessor
+that opens nothing (`acc_self`, `Ei = E`, `Q = P`); a `P` in an invariant or an atomic update is
+read without committing it. -/
 theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
     (o : String) (v : val) (hv : v.isPanic = false) (P : IProp GF) (R : X.LocalState → Prop)
-    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (Ψ : val → Prop)
+    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (Ψ : val → Prop) (e0 : Expr)
     (hΨ : ∀ {tf : GoTypeFns} h σ g e' h' σ' g', R σ →
       ExtSemantics.step (E := X) tf o v h σ g e' h' σ' g' →
-      ∃ r, e' = Val r ∧ Ψ r)
-    (Φ : val → IProp GF) :
-    ⊢ P -∗ (P -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
+      (∃ r, e' = Val r ∧ Ψ r) ∨ e' = e0)
+    (Φ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) (Ei : CoPset) (Q : IProp GF) :
+    ⊢ (notCrashed (GF := GF) -∗ |={E, Ei}=> notCrashed (GF := GF) ∗ P ∗ (P ={Ei, E}=∗ Q)) -∗
+      (Q -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
+      WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
+  have h' : ToVal.toVal (Val := val) (ExternalOp X.name o (Val v)) = none := rfl
+  iintro Hacc Hwp
+  iapply wp_unfold.2
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  rcases σ₁ with ⟨σ, c⟩
+  icases (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).1 $$ Hσ with ⟨Hσ, Hc, Ht, Hnc⟩
+  icases (goose_stateInterp_eq σ ns (obs ++ obs') nt).1 $$ Hσ with
+    ⟨Hheap, Hext, Hgs, %Hlctx, Hgext, Hproph⟩
+  icases HasExt.localCtx_acc (X := X) _ $$ Hext with ⟨Hl, Hlclose⟩
+  imod Hacc $$ Hnc with ⟨Hnc, HP, Hclose⟩
+  icases persistent_entails_right (hP (hX.mem.get σ.1.world)) $$ [HP Hl] with ⟨%hR, HP, Hl⟩
+  · iframe
+  imod Hclose $$ HP with HP
+  ihave Hσ : stateInterp (GF := GF) ((σ, c) : BcfgState) ns (obs ++ obs') nt $$
+    [Hheap Hl Hlclose Hgs Hgext Hproph Hc Ht Hnc]
+  · iapply (goose_bstateInterp_eq σ c ns (obs ++ obs') nt).2
+    iframe Hc Ht Hnc
+    iapply (goose_stateInterp_eq σ ns (obs ++ obs') nt).2
+    ihave Hl := Hlclose $$ Hl
+    rw [ExtIn.set_get]
+    iframe
+    ipureintro; exact Hlctx
+  ihave Hwp := Hwp $$ HP
+  ihave Hwp := wp_unfold.1 $$ Hwp
+  unfold wp.pre
+  rw [h']
+  dsimp only
+  imod Hwp $$ %(σ, c) %ns %obs %obs' %nt Hσ with ⟨%Hred, H⟩
+  imodintro
+  isplitr
+  · ipureintro; exact Hred
+  iintro %e₂ %σ₂ %eₜ %Hstep Hcred
+  obtain ⟨tf, h, g, h', σ', g', Hst⟩ := extOp_step_inv o v hv Hstep
+  rcases hΨ _ _ _ _ _ _ _ hR Hst with ⟨r, rfl, hr⟩ | he
+  · ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
+    iapply step_fupdN_wand $$ H
+    iintro H
+    imod H with ⟨Hσ, Hwp, Hefs⟩
+    imodintro
+    iframe Hσ Hefs
+    iapply wp_value_fupd'.2
+    imod wp_value_fupd'.1 $$ Hwp with Hwp
+    imodintro
+    iapply Hwp
+    ipureintro; exact hr
+  · subst he
+    ihave H := H $$ %_ %σ₂ %eₜ %Hstep Hcred
+    iapply step_fupdN_wand $$ H
+    iintro H
+    imod H with ⟨Hσ, -, Hefs⟩
+    imodintro
+    iframe Hσ Hefs
+    iapply He0
+
+/-- **A call every step of which goes to `e0`** (from a state that `P` pins down, `R`) has the
+weakest precondition of `e0`, any postcondition: the given weakest precondition of the call only
+says that it can step (as `wp_ext_postS`). The file extension's stalls (`stallLoop`,
+`World.lean`'s `wp_stallLoop`) are the case: a call that only stalls. -/
+theorem wp_ext_stallS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
+    (o : String) (v : val) (hv : v.isPanic = false) (P : IProp GF) (R : X.LocalState → Prop)
+    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (e0 : Expr)
+    (h0 : ∀ {tf : GoTypeFns} h σ g e' h' σ' g', R σ →
+      ExtSemantics.step (E := X) tf o v h σ g e' h' σ' g' → e' = e0)
+    (Φ Ψ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) :
+    ⊢ P -∗ (P -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ Ψ }}) -∗
       WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
   have h' : ToVal.toVal (Val := val) (ExternalOp X.name o (Val v)) = none := rfl
   iintro HP Hwp
@@ -127,18 +212,15 @@ theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : Has
   · ipureintro; exact Hred
   iintro %e₂ %σ₂ %eₜ %Hstep Hcred
   obtain ⟨tf, h, g, h', σ', g', Hst⟩ := extOp_step_inv o v hv Hstep
-  obtain ⟨r, rfl, hr⟩ := hΨ _ _ _ _ _ _ _ hR Hst
-  ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
+  have he := h0 _ _ _ _ _ _ _ hR Hst
+  subst he
+  ihave H := H $$ %_ %σ₂ %eₜ %Hstep Hcred
   iapply step_fupdN_wand $$ H
   iintro H
-  imod H with ⟨Hσ, Hwp, Hefs⟩
+  imod H with ⟨Hσ, -, Hefs⟩
   imodintro
   iframe Hσ Hefs
-  iapply wp_value_fupd'.2
-  imod wp_value_fupd'.1 $$ Hwp with Hwp
-  imodintro
-  iapply Hwp
-  ipureintro; exact hr
+  iapply He0
 
 end post
 

@@ -9,15 +9,13 @@ Why it is true of Go: `wal.restartOk`'s body is the reopened WAL seen through a 
 `walOpenWS`, which `walOpenWS_alloc` makes from the handle by allocating its invariant), its history (`walHistH`) the
 files' history with the drop record `RecordSnapshotDrop` appended (`walRestartHist Hs`: `walReopened`'s `d'.H`,
 `walReopened_hist`), synced, named, the purge right, the metadata `walMetaEnc id cid`, the reader's records `σ`
-(`walFilesFactsC`'s `walRead Hs = some σ`) and their read facts (the premise). The one fact no proved spec gives is
-the handle's room: `walOpenWS_alloc` takes `walHdl Sio …`, which under the area's `walCov Sio` is `walOpenWFR …
-walFreshRoom i` (the handle's tail offset plus `walFreshRoom` within `maxBytes`, i.e. the reopened segment's tail
-below `2^43` bytes: Go's segments are cut at `SegmentSizeBytes`, 64 MB, and a record is far below `2^43` bytes), and
-neither `WAL.ReadAll.spec`'s nor `RecordSnapshotDrop.spec`'s post states it. **Discharged by WAL layer-1 work** (option
-(b)): once `walInv` carries a per-file size bound, so that `ReadAll`/`Open` return `walOpenWFR … walFreshRoom` (the WAL
-owner's list, with `Create`'s item 2; the open decision in `notes/wal-units/noioerr.md`), this is proved in `WalApi`'s
-package. A fancy update (`|={⊤}=>`), not a basic one: the shared handle's invariant is allocated.
-A hypothesis of the restart's core proof, passed by the server's link once that proof uses it. Lean-first.
+(`walFilesFactsC`'s `walRead Hs = some σ`) and their read facts (the premise). The handle's room is no
+longer needed (wal-hdl-room step 3, 2026-12-06): `walOpenWS_alloc` takes `walHdl Sio …`, whose covered arm (the
+area's `walCov Sio`) is `walOpenWFI` with `NoFileMax`'s step guarantee, which the area carries (`a.satM`: the
+environment assumption `NoFileMax allIo` excludes `EFBIG` at `maxBytes`). **Proved** (wal-hdl-room step 4,
+2026-12-06): `wal.Reopen.specSrv.law_holds` (`WalReopenLawHolds.lean`), assembly from `walReopened`, passed by the
+server's link. A fancy update (`|={⊤}=>`), not a basic one: the shared handle's invariant is allocated.
+A hypothesis of the restart's core proof (`hReo`), which the server's link discharges with the theorem. Lean-first.
 
 (AR-10 graceful rows, option A, 2026-12-03; coordinator-E's explicit OKs, #50 7391591173 and 7392699907) The post's
 `wal.restartOk` now also holds the WAL area's share at the reopened handle's area (`∃ qp, walAreaHeld h.toWalA qp`,
