@@ -53,7 +53,7 @@ theorem restLeasesWith_lease_isSome (f : w64 → w64) (ids : List w64) (r : appl
 (`snapRestImgM_bk` with the image's lease bucket the records'): what `srvSnapApplied_of_walk`'s
 `hbkG` takes. -/
 theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
-    (A' : List EntryModel) (hany : M ≠ .any) (h : snapRestImgM γr P D A')
+    (A' : List EntryModel) (hany : M ≠ .any) (hon : M.isOn = true) (h : snapRestImgM γr P D A')
     (f : w64 → w64) (ids : List w64)
     (hl : ((backend.rbData P D).lookup go!"lease").getD ∅ =
       ((apply.restLeasesWith f ids
@@ -64,7 +64,7 @@ theorem snap_bkG (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
       (<[go!"alarm" := ∅]> (<[go!"lease" := ((backend.rbData P D).lookup go!"lease").getD ∅]>
         (backend.rbData P D))).lookup n := by
   intro n hn
-  have h0 := snapRestImgM_bk M γr P D A' hany h n hn
+  have h0 := snapRestImgM_bk M γr P D A' hany hon h n hn
   have e : mvcc.leaseName = go!"lease" := rfl
   by_cases hnl : n = go!"lease"
   · subst hnl

@@ -81,7 +81,6 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
   imod (kvInvOn_ch0 γr.raft γr.kv) $$ HkI with %hch
-  imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI with %hao
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hal, %Hch'⟩
   iunfold kvAppliedLOn at Hal
@@ -103,7 +102,7 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
   iintro !>
   simp only [srvNet]
-  rw [hao, srvImageM_on]
+  rw [srvImageM_on]
   iunfold srvImageOn
   -- (keepfix (c) step 1, G5) the term row, the window's (`mergedImgM`)
   iframe Hrow

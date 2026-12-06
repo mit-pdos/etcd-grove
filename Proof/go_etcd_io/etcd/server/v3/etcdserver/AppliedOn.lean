@@ -259,12 +259,32 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
   iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAtM s γ ci γr.raft.raft.cl TM E ρ v) ∗
     srvAtomicsM s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
-    ⌜threadBound GF ≤ backend.rdPoolN⌝)
+    ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
+    -- (no-mode N3 m5a) every server runs the auth applier (`NewServer.spec`'s `E.authMode = .on γa`)
+    ⌜E.authMode.isOn = true⌝)
 
 instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     Persistent (isServerM s γ ci TM E ρ γr) := by
   unfold isServerM; infer_instance
+
+/-- (no-mode N3 m5a) **A server runs with auth on.** -/
+theorem isServerM_isOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ ⌜E.authMode.isOn = true⌝ := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨-, -, -, -, -, -, -, %h⟩
+  ipureintro; exact h
+
+/-- (no-mode N3 m5a) **No server runs with auth off**: an `isServerM` at a mode-off environment is
+absurd (the `AuthC.off` arms). -/
+theorem isServerM_off (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (P : IProp GF) (h : E.authMode.isOn = false) :
+    isServerM (GF := GF) s γ ci TM E ρ γr ⊢ P := by
+  iintro #H
+  ihave %h' := isServerM_isOn s γ ci TM E ρ γr $$ H
+  rw [h] at h'; cases h'
 
 /-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
 theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)

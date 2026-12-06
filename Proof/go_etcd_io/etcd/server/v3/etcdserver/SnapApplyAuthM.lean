@@ -92,14 +92,14 @@ theorem snapAuthImgR_of (M : auth.AuthMode) (γr : ReadNames) (P : backend.BPara
 /-- **The rest model's buckets after the image's log at the ones the rest resource holds**
 (`snapRestImgM`'s): the image's, at the cluster's buckets and the rest part's (`restSet`). -/
 theorem snapRestImgM_bk (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams)
-    (D : backend.Data) (A' : List EntryModel) (hany : M ≠ .any)
+    (D : backend.Data) (A' : List EntryModel) (hany : M ≠ .any) (hon : M.isOn = true)
     (h : snapRestImgM γr P D A') :
     ∀ n, membership.clusterBkts n ∨ restSet M n →
       (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).bk.lookup n =
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n := by
   intro n hn
   cases M with
-  | offN _ => simp only [snapRestImgM, auth.AuthMode.isOn_off] at h; rw [h]
+  | offN _ => simp [auth.AuthMode.isOn] at hon
   | any => exact absurd rfl hany
   | on γa =>
     simp only [snapRestImgM, auth.AuthMode.isOn] at h
@@ -134,27 +134,24 @@ theorem srvApplyKVM_open (on : Bool) (s : Loc) (E : apply.AEnv GF) (γw : GName)
         (∃ (w : GoInterface) (RD : IProp GF), srvWAddr s ↦□ w ∗
           waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) ∗ RD) ∗
         (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ)) := by
-  cases on with
-  | false => exact .rfl
-  | true =>
-    simp only [srvApplyKVM, srvApplyKVOn, kvAuthM]
-    constructor
-    · iintro ⟨%ua, Ha, #Hb, Hf, Hk, Hbe, Hr, Hres, Hw, Hrd⟩
-      iexists ua
-      iframe Ha Hf Hk Hbe Hr
-      isplitl [Hres]
-      · iframe Hres; iexact Hb
-      isplitl [Hw]
-      · iexact Hw
-      iexact Hrd
-    · iintro ⟨%ua, Ha, Hf, Hk, Hbe, Hr, ⟨#Hb, Hres⟩, Hw, Hrd⟩
-      iexists ua
-      iframe Ha Hf Hk Hbe Hr Hres
-      isplitr
-      · iexact Hb
-      isplitl [Hw]
-      · iexact Hw
-      iexact Hrd
+  simp only [srvApplyKVM, srvApplyKVOn, kvAuthM]
+  constructor
+  · iintro ⟨%ua, Ha, #Hb, Hf, Hk, Hbe, Hr, Hres, Hw, Hrd⟩
+    iexists ua
+    iframe Ha Hf Hk Hbe Hr
+    isplitl [Hres]
+    · iframe Hres; iexact Hb
+    isplitl [Hw]
+    · iexact Hw
+    iexact Hrd
+  · iintro ⟨%ua, Ha, Hf, Hk, Hbe, Hr, ⟨#Hb, Hres⟩, Hw, Hrd⟩
+    iexists ua
+    iframe Ha Hf Hk Hbe Hr Hres
+    isplitr
+    · iexact Hb
+    isplitl [Hw]
+    · iexact Hw
+    iexact Hrd
 
 /-- **The install's auth row after `Recover`, by the mode**: off, the old auth resource (it does
 not name the backend); on, the base applier's auth layer and the auth resource on the new backend
@@ -208,7 +205,7 @@ theorem wp_authRecoverM
     (s ast abl lg : Loc) (E : apply.AEnv GF) (γr : ReadNames) (ua : GoInterface)
     (A A' : List EntryModel) (d dn : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
     (r : GMap GoString backend.BktData)
-    (hkb : E.BkTie = srvBkTie d) (hany : E.authMode ≠ .any) (hr : snapAuthImgR E.authMode γr r A A') (hAA' : A <+: A')
+    (hkb : E.BkTie = srvBkTie d) (hany : E.authMode ≠ .any) (hon : E.authMode.isOn = true) (hr : snapAuthImgR E.authMode γr r A A') (hAA' : A <+: A')
     (hhas : dn.P.has mvcc.authBI ∧ dn.P.has mvcc.authUsersBI ∧ dn.P.has mvcc.authRolesBI)
     (hlg : lg ≠ null) (hf : f ≠ func.nil)
     -- (2026-11-03) the store's `Recover` with auth on only (the mode off's path rests on no glue)
@@ -234,39 +231,15 @@ theorem wp_authRecoverM
     with ⟨HnRA, HnRB⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | offN γo =>
-    obtain rfl := E.offN_default hM
-    have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
-    rw [hM] at hr
-    simp only [snapAuthImgR] at hr
-    try rw [hM]
-    try rw [hon]
-    simp only [snapAuthResM]
-    icases HauR with #HauR
-    iunfold authRecoverOk at HauR
-    iunfold ablOn at Habl
-    icases Habl with ⟨#Hab1, #Hab2⟩
-    ihave #HauR' := HauR $$ %d.be %abl %lg %dn %W %Pk %((1 : Qp).half) %r
-    wp_apply HauR' $$ [Hbe HnO HnPl HthT HnRA] as ⟨Hbe, HnO, HnPl, HthT, HnRA⟩
-    · iframe Hbe HnO HnPl HthT HnRA; iframe #
-      ipureintro; exact ⟨hlg, ⟨hr.1, hr.2.1⟩, hhas⟩
-    iapply HΦ
-    simp only [srvOpenQ]
-    iframe Hbe HnO HnPl HthT HoO
-    simp only [snapAuthRowM, kvAuthM]
-    iframe Hkv
-    iapply (backend.rbOwnIn_set (GF := GF) dn.γB (snapKeepS .off) (fun _ => True) r
-      (fun _ => Iff.rfl)).2
-    iapply (backend.rbOwnIn_split_compl (GF := GF) dn.γB auth.authBkts r).2
-    iframe HnRA HnRB
+  | offN γo => simp [hM, auth.AuthMode.isOn] at hon
   | on γa =>
-    have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
+    have hon' : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
     rw [hM] at hr
     simp only [snapAuthImgR] at hr
     obtain ⟨hbk, hlen⟩ := hr
     have hpre := hAA'
     try rw [hM]
-    try rw [hon]
+    try rw [hon']
     simp only [snapAuthResM]
     icases HauR with #Hsok
     iunfold srvAuthSnapOk at Hsok

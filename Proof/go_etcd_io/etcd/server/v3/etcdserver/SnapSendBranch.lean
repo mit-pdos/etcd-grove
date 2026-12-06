@@ -536,18 +536,12 @@ theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
   icases H with ⟨-, -, -, #Hat, -⟩
   iunfold srvAtomicsM at Hat
   icases Hat with ⟨-, -, #Hk⟩
-  cases on
-  · iunfold srvKVInvsU at Hk
-    iunfold srvKVInvsOff at Hk
-    icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
-    iframe Hk
-    ipureintro; exact Hw.2.1
-  · iunfold srvKVInvsU at Hk
-    icases Hk with ⟨#Hk, -⟩
-    iunfold srvKVInvs at Hk
-    icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
-    iframe Hk
-    ipureintro; exact Hw.1
+  iunfold srvKVInvsU at Hk
+  icases Hk with ⟨#Hk, -⟩
+  iunfold srvKVInvs at Hk
+  icases Hk with ⟨-, -, -, -, #Hk, %Hw, -⟩
+  iframe Hk
+  ipureintro; exact Hw.1
 
 /-- **(S2) The merged snapshot's window** (`createMergedSnapshotMessage`'s premise): with the
 apply thread at the applied index `ai`, its consistent index (`loopOk`, `ciEff γ st.k = ai`), its
@@ -857,7 +851,7 @@ theorem mergedCreate_window_replay
       · iexact Hra
       iexact Hw
     isplitl [Hrc Hrn Hcl HH HLt HEv]
-    · iapply srvRestRpM_close
+    · iapply (srvRestRpM_close true)
       iframe HLt HGI HRq HEv
       iexists f
       isplitr
@@ -917,7 +911,7 @@ theorem mergedCreate_window
           loopOk γ st' ai ∧ ciEff γ st'.k = ciEff γ st.k ∧
           -- (AR-9, 2026-12-02) the state unchanged, so its load supply too
           st' = st⌝) := by
-  simpa only [srvRestRpM_model] using
+  simpa only [srvRestRpM_model true] using
     mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
       on s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ rfl hok hTP tk SA QA RA hSA
 
@@ -976,78 +970,6 @@ theorem bkRestAtL_of_M_off {γk : KVNames} {bootLog : List EntryM} {L : List Ent
     exact bkRestAtL_of_nil (hn rfl) hall
   · simp only [↓reduceIte] at hall hb
     exact ⟨f, hb, hall⟩
-
-/-- **(S2) The merged snapshot's image** (the network's image certificate, `srvNet`'s `img`, which
-the bundle carries): the snapshot's image `mergedImgM` (auth off) at the applied index `ai` of the
-applied log `A`, at the apply thread's history and compaction revision, which `kvApplied` ties to
-the model's (`kvModel`, `crevOf`), of the server with the KV's start values
-(`isServerApplyAll`'s): `dbImage` at the fresh cluster's start (the raft log's invariant's names,
-`srvRaftLogInv_fresh`; the KV invariant's start chain, `kvInv_ch0_off`), so the network's
-`srvImage`; its rest buckets the leased image (`bkRestAtL_of_M_off`: in a cluster that grants no
-lease the committed log grants none, `kv_log_plain`). (Strict M1, 2026-11-06: the image is mvcc's
-`mvccImage`, in either compaction mode; until then `mergedObs`'s key image by the store's mode and
-the sole writer's receipt. R4, 2026-11-07: from `mergedImgM`, the leased rest image, as `lean`'s.)
-With the auth mode off; with auth on, `merged_imageOn` (`MergedImageOn.lean`). Reach the image only
-through these lemmas. -/
-theorem merged_image (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai : w64) (A : List EntryModel)
-    (x : apply.ApplyKV) (D : backend.Data) (hM : E.authMode = .off) (hlen : uint.Z ai = A.length)
-    (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) :
-    mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ isServer s γ ci TM E ρ γr ∗
-      kvApplied γr.raft γr.kv A x ⊢
-      |={⊤}=> kvApplied γr.raft γr.kv A x ∗ □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
-  iintro ⟨#Hmi, #Hsrv, Hka⟩
-  iunfold isServer at Hsrv
-  icases Hsrv with ⟨-, -, -, Hat, -, -⟩
-  iunfold srvAtomics at Hat
-  icases Hat with ⟨-, -, Hki⟩
-  iunfold srvKVInvsOff at Hki
-  icases Hki with ⟨#Hki, -, #Hrl, -, -, -, %Hlmk, -⟩
-  ihave %hraft := srvRaftLogInv_fresh γr.raft $$ Hrl
-  imod (kvInv_ch0_off γr.raft γr.kv) $$ Hki with %hch
-  imod (kvInv_authOn γr.raft γr.kv) $$ Hki with %hao
-  iunfold kvApplied at Hka
-  icases Hka with ⟨Hka, %hx⟩
-  iunfold kvAppliedL at Hka
-  icases Hka with ⟨#HA, Hhi, Hcert, %hlog⟩
-  imod kv_log_plain γr.raft γr.kv A $$ Hki Hrl HA with %Hpl0
-  imodintro
-  isplitl [Hhi Hcert]
-  · iunfold kvApplied
-    iunfold kvAppliedL
-    iframe HA Hhi Hcert
-    ipureintro; exact ⟨hlog, hx⟩
-  ihave #HA' : srvRLogLb (GF := GF) ⟨γr.raft.raft, [], W64 0⟩ A $$ []
-  · rw [← hraft]; iexact HA
-  iintro !>
-  simp only [srvNet]
-  rw [hao, srvImageM_off]
-  iapply (srvImage_of_dbImage (γk := γr.kv) h0.1 hch h0.2)
-  iunfold mergedImgM at Hmi
-  icases Hmi with ⟨%hmi, ⟨%u, #Him⟩, #Hrow⟩
-  iframe Hrow
-  obtain ⟨hci', hterm, hrest, hre⟩ := hmi
-  rw [hM] at hrest
-  simp only [auth.AuthMode.isOn, appliedTableM_false] at hrest
-  unfold appliedTable at hrest
-  have hpre : γr.raft.pre = [] := by rw [hraft]
-  have hn : E.lg = false → (kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)).ids = [] := by
-    intro hlg
-    have hpl : plainLogM .none A := by
-      have := Hpl0.1
-      rw [Hlmk, apply.AEnv.lm_of_lg_false hlg] at this
-      exact this
-    rw [hpre, List.nil_append, kvTableOf_plainM _ _ A hpl]; rfl
-  have hrestL := bkRestAtL_of_M_off E.lg hn hrest
-  iunfold dbImage
-  iexists A, u
-  iframe HA'
-  rw [← hlog, ← hx.2]
-  iframe Him
-  ipureintro
-  have hz : uint.Z (W64 0) = 0 := rfl
-  refine ⟨by simp only []; omega, ⟨hci', hterm, by simpa [hpre] using hrestL⟩, ?_⟩
-  exact hre
 
 end proof
 

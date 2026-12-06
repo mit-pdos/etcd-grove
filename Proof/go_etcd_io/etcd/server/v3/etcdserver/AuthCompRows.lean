@@ -921,11 +921,8 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
-    dsimp only [AuthC.isOn]
-    rw [kvAppliedM_false, isServerM_false]
-    iintro ⟨#Hmi, -, #Hsrv, Hka⟩
-    iapply (merged_image s γ ci TM E ρ γr ai A x D (by simpa [AuthC.mode] using hC) hlen h0)
-    iframe Hmi Hsrv Hka
+    iintro ⟨-, -, #Hsrv, -⟩
+    iapply (isServerM_off s γ ci TM E ρ γr _ (by simp [hC, AuthC.mode, auth.AuthMode.isOn])) $$ Hsrv
   | on γa =>
     dsimp only [AuthC.isOn]
     rw [kvAppliedM_true]
