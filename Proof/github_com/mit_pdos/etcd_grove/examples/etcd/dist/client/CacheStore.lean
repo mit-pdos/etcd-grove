@@ -8,11 +8,12 @@ The cache workload's writers' Puts go to the client machines (`kvremote.Node.spe
 - `cacheG x`: the writers' inputs, a Put with no flags (`Input{Kind: KPut, Key, Val}`: `cachePutM`).
 - `cacheT γc σ`: the extension of the KV state the cache keeps (B1's `T`): the authority of the change
   list `γc` at `σ.changes` (the cache's model of etcd, `client.etcdModelOfKV`, reads it through
-  `monoListLbOwn γc`), every revision empty or one put with no lease (`ChangesPut`), and `σ` never
-  compacted, its base the boot's (`BootForm`).
+  `monoListLbOwn γc`), every revision empty or one put with no lease (`ChangesPut`), `σ` never
+  compacted, its base the boot's (`BootForm`), and its revision below `2 ^ 63` (so that the store's
+  `w64` revision, `gstOf`'s, tells it).
 - `cacheT_law`: B1's law, `cacheT γc σ ∗ ⌜kvRoom σ⌝ ==∗ cacheT γc (srvStep x σ)` for a writer's input `x`:
   the server's step of a Put with no options appends its one change (`kvOpStep_putKeyOp_changes`) and keeps
-  the compaction and the base.
+  the compaction and the base (and the revision's bound, from `kvRoom`).
 - `cacheInOk w id i`: `cacheGen w`'s inputs (lintest's `inOk`), as an `IProp` (an `Input` holds slices).
 -/
 module
@@ -107,7 +108,7 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The cache's extension of the KV state** (see the file header). -/
 def cacheT (γc : GName) (σ : KVState) : IProp GF :=
-  iprop(monoListAuthOwn γc 1 σ.changes ∗ ⌜ChangesPut σ ∧ BootForm σ⌝)
+  iprop(monoListAuthOwn γc 1 σ.changes ∗ ⌜ChangesPut σ ∧ BootForm σ ∧ σ.rev < 2 ^ 63⌝)
 
 instance cacheT_timeless (γc : GName) (σ : KVState) : Timeless (cacheT (GF := GF) γc σ) := by
   unfold cacheT monoListAuthOwn; infer_instance
@@ -115,10 +116,12 @@ instance cacheT_timeless (γc : GName) (σ : KVState) : Timeless (cacheT (GF := 
 /-- **B1's law at the cache's extension** (see the file header). -/
 theorem cacheT_law (γc : GName) (x : InM) (hx : cacheG x) (σ : KVState) :
     cacheT (GF := GF) γc σ ∗ iprop(⌜kvRoom σ⌝) ⊢ |==> cacheT γc (srvStep x σ) := by
-  iintro ⟨Ht, -⟩
+  iintro ⟨Ht, %Hroom⟩
   iunfold cacheT at Ht
   icases Ht with ⟨Ha, %Hok⟩
-  obtain ⟨hch, hb, hc⟩ := cache_step x hx σ Hok.2 Hok.1
+  obtain ⟨hch, hb, hc⟩ := cache_step x hx σ Hok.2.1 Hok.1
+  have hrev : (srvStep x σ).rev = σ.rev + 1 := by
+    rw [hb.rev, Hok.2.1.rev, hch, List.length_append, List.length_singleton]
   unfold cacheT
   rw [hch]
   imod monoListAuthOwn_update_app (GF := GF) (γ := γc)
@@ -126,7 +129,10 @@ theorem cacheT_law (γc : GName) (x : InM) (hx : cacheG x) (σ : KVState) :
   imodintro
   iframe Ha
   ipureintro
-  exact ⟨hc, hb⟩
+  refine ⟨hc, hb, ?_⟩
+  rw [hrev]
+  unfold kvRoom at Hroom
+  omega
 
 end ghost
 
