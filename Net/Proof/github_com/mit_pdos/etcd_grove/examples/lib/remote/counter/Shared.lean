@@ -93,8 +93,15 @@ theorem lin_mono (R : RBase GF St J I O) (i : I) (Φ Ψ : O → IProp GF) :
   · iintro H
     iexact H
   · isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iintro %st %o H
-    iapply h $$ H
+    iintro %st H
+    iunfold ansFor at H
+    iunfold ansFor
+    icases H with #H
+    imodintro
+    iintro %o %ho
+    imod H $$ %o %ho with HΦ
+    imodintro
+    iapply h $$ HΦ
 
 end lin
 

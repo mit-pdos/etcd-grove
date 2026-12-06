@@ -15,16 +15,20 @@ committed as pending, and may take effect later, at most once, or never.
   and `M`'s keys are below `nx`.
 - **The updates** (`pend_choice`): given lintest's linearization point for the input `iv i`
   (`linAU`, the atomic triple's update) and a later credit, node 0's `apply` makes `Do`'s choice:
-  * an answer will come (`known`), with bytes `bs` (`Do`'s second prophecy): for a write, the
-    update `lin R i Φ` with `Φ o` lintest's continuation at `ov o`; when the far side opens it, it
-    opens the invariant and hands over `sysState st`; an abort closes the invariant unchanged, and the
-    commit (at the far side's linearization point) commits lintest's update with `(i, ok o)` at the
-    step (`pendOk_ok`, `pend_commit_core`). For a read, a
-    persistent update (the far side may fire it several times): a read commit invariant at `readN`
-    holds lintest's update and a credit until the first firing whose output's bytes are `bs`, which
-    commits there and records the output (persistently, `dghostVar`) with the continuation; every
-    firing gives `Φb o := (encOut (ov o) = bs → recorded o)` (the same output: `hinj`), and at
-    `Do`'s return the answered output, whose bytes are `bs`, takes the continuation out (a token);
+  * an answer will come (`known`), with bytes `bs` (`Do`'s second prophecy). The far side's `lin`
+    commits the state step only, and its answer comes after (`ansFor`, 2026-12-06), so the commit
+    chooses the answer: the one `bs` decodes to (`hinj`), if it is valid at the commit's state. A
+    commit invariant at `readN` holds lintest's update and a credit until it commits, then records
+    the output (persistently, `dghostVar`) with the continuation; the slot's `Φb o := (encOut (ov o) =
+    bs → recorded o)`, and at `Do`'s return the answered output, whose bytes are `bs`, takes the
+    continuation out (a token). For a write, the update `lin R i Φb` fires once (a token `γf`); when
+    the far side opens it, it opens the invariants and hands over `sysState st`; an abort closes them
+    unchanged; the commit commits lintest's update with `(i, ok o)` at the step (`pendOk_ok`,
+    `pend_commit_core`) if `o` with the bytes `bs` is valid at `st`, and otherwise with the unknown
+    output, as a pending write that takes effect at once (`pend_commit_errW`; the answer that comes
+    then would have the bytes `bs` and be valid at `st`: impossible, `ansFor_none`). For a read, a
+    persistent update (the far side may fire it several times), which commits at the first firing at
+    whose state the answer with the bytes `bs` is valid;
   * no answer will: lintest's update commits at once with `unk i`: as pending for a write
     (`pendOk_errW`, minting the write's token), as nothing for a read (`pendOk_errR`); the
     continuation is `Ψ`, and the update with no result fires the pending write (`pend_fire`,
@@ -411,6 +415,48 @@ theorem pend_alloc (E : CoPset) (S : ModelSpec GF (linkv.PSet St J))
       pendLib (Gg := Gg) (lintest.LinFam.const S) γ S.M.init :=
   pend_allocF R E (lintest.LinFam.const S) hinit
 
+omit hT in
+/-- `lin`'s commit, for an update with no result. -/
+theorem ansFor_true (i : I) (st : St) : ⊢ ansFor (Gg := Gg) R i st (fun _ => iprop(True)) := by
+  iunfold ansFor
+  imodintro
+  iintro %o %-
+  imodintro
+  itrivial
+
+omit hT in
+/-- `lin`'s commit, for a slot whose answer has the bytes `bs` (`pend_choice`), once the answer `o`
+with those bytes is recorded at `γc`: every answer valid at the commit with the bytes `bs` is `o`. -/
+theorem ansFor_rec (hinj : ∀ o o', R.encOut o = R.encOut o' → o = o') (γc : GName) (bs : List w8)
+    (i : I) (st : St) (o : O) (hb : R.encOut o = bs) :
+    dghostVar (GF := GF) γc DFrac.discard (some o) ⊢
+      ansFor (Gg := Gg) R i st
+        (fun o' => iprop(⌜R.encOut o' = bs⌝ → dghostVar γc DFrac.discard (some o'))) := by
+  iintro #Hγ
+  iunfold ansFor
+  imodintro
+  iintro %o' %-
+  imodintro
+  iintro %hb'
+  have ho : o' = o := hinj _ _ (hb'.trans hb.symm)
+  rw [ho]
+  iexact Hγ
+
+omit hT in
+/-- `lin`'s commit, for a slot whose answer has the bytes `bs` (`pend_choice`), when no answer valid
+at the commit has them. -/
+theorem ansFor_none (γc : GName) (bs : List w8) (i : I) (st : St)
+    (hno : ¬ ∃ o, R.encOut o = bs ∧ R.ansOk (R.mi i) st o) :
+    ⊢ ansFor (Gg := Gg) R i st
+        (fun o' => iprop(⌜R.encOut o' = bs⌝ → dghostVar (GF := GF) γc DFrac.discard (some o'))) := by
+  iunfold ansFor
+  imodintro
+  iintro %o' %ha'
+  imodintro
+  iintro %hb'
+  exfalso
+  exact hno ⟨o', hb', ha'⟩
+
 /-- **A read's update with no result**, persistently: it changes nothing. -/
 theorem readNoopF (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam GF (linkv.PSet St J))
     (γ : PendNames) (i : I) (hw : R.B.isWrite (R.mi i) = false) :
@@ -428,7 +474,7 @@ theorem readNoopF (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
   iintro Hclose2
   iexists st
   iframe Hs
-  iintro %o %- Hs
+  iintro Hs
   imod Hclose2 with -
   rw [R.reads_stay (R.mi i) st hw]
   imod Hclose $$ [Hv Hs Hm] with -
@@ -438,7 +484,7 @@ theorem readNoopF (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
     iframe Hv Hs Hm
     ipureintro; exact Hok
   imodintro
-  itrivial
+  iapply ansFor_true
 
 /-- `readNoopF` at one model `S` (its constant family). -/
 theorem readNoop (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (S : ModelSpec GF (linkv.PSet St J))
@@ -478,7 +524,7 @@ theorem pend_fire (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
       ipureintro; exact Hok
     imodintro
     iexact Htok
-  iintro %o ⟨%-, Hs⟩
+  iintro Hs
   imod Hclose2 with -
   imod ghost_map_delete $$ Hm Htok with Hm
   imod Hclose $$ [Hv Hs Hm] with -
@@ -488,7 +534,7 @@ theorem pend_fire (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam
     iframe Hv Hs Hm
     ipureintro; exact ⟨Hok.1, pendOk_fire Hok.2 n (R.mi i) hn⟩
   imodintro
-  itrivial
+  iapply ansFor_true
 
 /-- lintest's update committed at the step of `i` from the invariant's state: the commit branch of
 the update `lin` (its abort closes the invariant unchanged), with lintest's continuation at the step's
@@ -532,12 +578,59 @@ theorem pend_commit_core (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest
   iexact HK
 
 
+/-- lintest's update committed with the unknown output `.err` as a pending write, which takes effect
+at once (`pendOk_errW`, `pendOk_fire`): the commit of a write's `lin` at a state where no answer with
+the prophesied bytes is valid (`pend_choice`; the answer that comes then is impossible). -/
+theorem pend_commit_errW (F : lintest.LinFam GF (linkv.PSet St J))
+    (dec : I → linkv.Ans O → F.D) (hS : PendDec R F dec) (γ : PendNames) (i : I)
+    (hw : R.B.isWrite (R.mi i) = true) (K : F.D → IProp GF)
+    (E : CoPset) (hsub : ⊤ \ (R.Eop ∪ ↑pendN) ⊆ E) (st : St) (h : List F.D) (s0 : linkv.PSet St J)
+    (M : GMap Nat J) (nx : Nat) (Hok : run F.M F.M.init h = some s0 ∧ PendOk R.B s0 st M nx)
+    (hg : R.good st) :
+    ⊢ linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K -∗ ghostVar γ.s (1 : Qp).half h -∗
+      ghostMapAuth γ.p 1 M -∗
+      |={E, ∅}=> ∃ h' s' M' nx', ghostVar γ.s (1 : Qp).half h' ∗ ghostMapAuth γ.p 1 M' ∗
+        ⌜run F.M F.M.init h' = some s' ∧ PendOk R.B s' (R.B.step (R.mi i) st).1 M' nx'⌝ ∗
+        |={∅, E}=> K (dec i .err) := by
+  iintro HU Hv Hm
+  imod (fupd_mask_subseteq hsub) with Hclose3
+  unfold linAU
+  imod HU with ⟨%s, Hl, HU⟩
+  unfold pendLib
+  icases Hl with ⟨%h0, Hl, %Hr0⟩
+  ihave %Heq := ghostVar_agree γ.s h (1 : Qp).half h0 (1 : Qp).half $$ Hv Hl
+  subst Heq
+  have Hs0 : s = s0 := Option.some.inj (Hr0.symm.trans Hok.1)
+  subst Hs0
+  obtain ⟨S', Hst, Hok'⟩ := hS.pendOk_errW Hok.2 hg i hw
+  have Hr' := run_snoc F.M F.M.init h s S' _ Hok.1 Hst
+  imod ghostVar_update_halves (h ++ [dec i .err]) γ.s h h $$ Hv Hl with ⟨Hv, Hl⟩
+  imod ghost_map_insert nx (R.mi i) (Hok.2.fresh nx (Nat.le_refl _)) $$ Hm with ⟨Hm, Htok⟩
+  icases ghost_map_lookup $$ Hm Htok with %hn
+  imod ghost_map_delete $$ Hm Htok with Hm
+  imodintro
+  iexists _, S', _, nx + 1
+  iframe Hv Hm
+  isplitr
+  · ipureintro; exact ⟨Hr', pendOk_fire Hok' nx (R.mi i) hn⟩
+  imod HU $$ %S' %(dec i .err) [Hl] with HK
+  · isplitl [Hl]
+    · iexists _
+      iframe Hl
+      ipureintro; exact Hr'
+    · ipureintro; exact Hst
+  imod Hclose3 with -
+  imodintro
+  iexact HK
+
 /-- **Node 0's choice** for `Do` (see the file header): from lintest's update for `iv i` (with a
 later credit), and the bytes `bs` `Do`'s prophecy says the answer will have, a slot update
 committing it at the far side's step if an answer will come (a write's at its one firing; a read's,
-which may fire several times, at the first firing whose output's bytes are `bs`: the read commit
-invariant at `readN`, with the continuation kept until `Do` returns), or a commit now and an update
-with no result if none will. -/
+which may fire several times, at the first firing at whose state an answer with the bytes `bs` is
+valid: the commit invariant at `readN`, with the continuation kept until `Do` returns; the far side's
+answer comes after its commit, `ansFor`, so the commit chooses the answer `bs` decodes to, and a
+write's firing at a state where it is not valid commits the unknown output, the answer that comes then
+being impossible), or a commit now and an update with no result if none will. -/
 theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinFam GF (linkv.PSet St J))
     (dec : I → linkv.Ans O → F.D) (hS : PendDec R F dec)
     (hinj : ∀ o o', R.encOut o = R.encOut o' → o = o')
@@ -573,12 +666,26 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
     simp only [↓reduceIte]
     cases hw : R.B.isWrite (R.mi i) with
     | true =>
-      -- a write: its one firing commits lintest's update with its answer
-      imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤)
-        (P := linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K)) $$ Hlc HU with HU
+      -- a write: its one firing (`γf`, exclusive) commits lintest's update, with the answer of the
+      -- bytes `bs` if one is valid at the firing's state (recorded at `γc`, the continuation kept
+      -- until `Do` returns), and otherwise with the unknown output, as a pending write that takes
+      -- effect at once (the answer that comes then is impossible: `ansFor_none`)
+      imod dghostVar_alloc (GF := GF) (none : Option O) with ⟨%γc, Hγc⟩
+      imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
+      imod token_alloc (GF := GF) with ⟨%γf, Hf⟩
+      imod inv_alloc readN ⊤ (iprop(
+          (linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K ∗ £ 1 ∗
+            dghostVar γc (DFrac.own 1) (none : Option O)) ∨
+          (token γf ∗ dghostVar γc (DFrac.own 1) (none : Option O)) ∨
+          (∃ o : O, ⌜R.encOut o = bs⌝ ∗ dghostVar γc DFrac.discard (some o) ∗ token γf ∗
+            (K (dec i (.ok o)) ∨ token γt)))) $$ [HU Hlc Hγc]
+        with #Hci
+      · iintro !>
+        ileft
+        iframe HU Hlc Hγc
       imodintro
-      iexists (fun o => K (dec i (.ok o)))
-      isplitl [HU]
+      iexists (fun o => iprop(⌜R.encOut o = bs⌝ → dghostVar γc DFrac.discard (some o)))
+      isplitl [Hf]
       · rw [slotUpd_write R hw]
         unfold lin
         iauintro
@@ -588,6 +695,8 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
         iunfold pendBody at Hi
         icases Hi with ⟨%h, %s0, %st, %M, %nx, Hv, Hs, Hm, %Hok⟩
         icases sysState_keep R st $$ Hs with ⟨Hs, %hg⟩
+        iinv Hci with Hc Hclosec
+        try (exact hreadN)
         iapply fupd_mask_intro Std.LawfulSet.empty_subset
         iintro Hclose2
         isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -597,6 +706,8 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
         · -- abort: nothing moved
           iintro Hs
           imod Hclose2 with -
+          imod Hclosec $$ [Hc] with -
+          · inext; iexact Hc
           imod Hclose $$ [Hv Hs Hm] with -
           · inext
             unfold pendBody
@@ -604,25 +715,93 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
             iframe Hv Hs Hm
             ipureintro; exact Hok
           imodintro
-          iexact HU
-        iintro %o ⟨%ha, Hs⟩
+          iexact Hf
+        iintro Hs
         imod Hclose2 with -
-        imod pend_commit_core R hE F dec hS γ i K _ hsub st h s0 M nx Hok hg o ha $$ HU Hv
-          with ⟨%h', %s', Hv, %Hok', HK⟩
-        imod HK with HK
-        imod Hclose $$ [Hv Hs Hm] with -
-        · inext
-          unfold pendBody
-          iexists h', s', (R.B.step (R.mi i) st).1, M, nx
-          iframe Hv Hs Hm
-          ipureintro; exact Hok'
-        imodintro
-        iexact HK
-      · iintro %o - HK -
-        imodintro
-        iexact HK
+        icases Hc with (⟨HU, >Hlc, >Hγc⟩ | ⟨>Hf', -⟩ | Hc)
+        · imod (lc_fupd_elim_later (PROP := IProp GF) (E := ((⊤ \ R.Eop) \ ↑pendCtxN) \ ↑readN)
+            (P := linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K)) $$ Hlc HU with HU
+          by_cases hb : ∃ o, R.encOut o = bs ∧ R.ansOk (R.mi i) st o
+          · obtain ⟨o, hb, ha⟩ := hb
+            imod pend_commit_core R hE F dec hS γ i K _ hsubR st h s0 M nx Hok hg o ha $$ HU Hv
+              with ⟨%h', %s', Hv, %Hok', HK⟩
+            imod HK with HK
+            imod dghostVar_update (some o) γc none $$ Hγc with Hγc
+            imod dghostVar_persist γc 1 (some o) $$ Hγc with #Hγc
+            imod Hclosec $$ [HK Hf] with -
+            · inext
+              iright
+              iright
+              iexists o
+              iframe Hγc Hf
+              isplit
+              · ipureintro; exact hb
+              ileft; iexact HK
+            imod Hclose $$ [Hv Hs Hm] with -
+            · inext
+              unfold pendBody
+              iexists h', s', (R.B.step (R.mi i) st).1, M, nx
+              iframe Hv Hs Hm
+              ipureintro; exact Hok'
+            imodintro
+            iapply ansFor_rec R hinj γc bs i st o hb $$ Hγc
+          · imod pend_commit_errW R F dec hS γ i hw K _ hsubR st h s0 M nx Hok hg $$ HU Hv Hm
+              with ⟨%h', %s', %M', %nx', Hv, Hm, %Hok', HK⟩
+            imod HK with -
+            imod Hclosec $$ [Hf Hγc] with -
+            · inext
+              iright
+              ileft
+              iframe Hf Hγc
+            imod Hclose $$ [Hv Hs Hm] with -
+            · inext
+              unfold pendBody
+              iexists h', s', (R.B.step (R.mi i) st).1, M', nx'
+              iframe Hv Hs Hm
+              ipureintro; exact Hok'
+            imodintro
+            iapply ansFor_none R γc bs i st hb
+        · iexfalso
+          iapply token_exclusive γf $$ Hf Hf'
+        · imod (later_exists_except0 (PROP := IProp GF)) $$ Hc with ⟨%o', Hc⟩
+          icases Hc with ⟨-, -, >Hf', -⟩
+          iexfalso
+          iapply token_exclusive γf $$ Hf Hf'
+      · -- `Do`'s return: the answer's bytes are `bs`, so it is the committed output
+        iintro %o %hbo HΦ Hlc
+        ihave #Hγo := HΦ $$ %hbo
+        iinv Hci with Hc Hclosec
+        try (exact hreadT)
+        icases Hc with (⟨-, -, >Hγc⟩ | ⟨-, >Hγc⟩ | Hc)
+        · icases dghostVar_agree γc (none : Option O) (DFrac.own 1) (some o) DFrac.discard
+            $$ Hγc Hγo with %h
+          cases h
+        · icases dghostVar_agree γc (none : Option O) (DFrac.own 1) (some o) DFrac.discard
+            $$ Hγc Hγo with %h
+          cases h
+        · imod (later_exists_except0 (PROP := IProp GF)) $$ Hc with ⟨%o', Hc⟩
+          icases Hc with ⟨>%hbo', >#Hγo', >Hf', HK⟩
+          icases dghostVar_agree γc (some o') DFrac.discard (some o) DFrac.discard
+            $$ Hγo' Hγo with %h
+          cases h
+          icases HK with (HK | >Htok')
+          · imod (lc_fupd_elim_later (PROP := IProp GF) (E := ⊤ \ ↑readN) (P := K (dec i (.ok o)))) $$ Hlc HK
+              with HK
+            imod Hclosec $$ [Htok Hf'] with -
+            · inext
+              iright
+              iright
+              iexists o
+              iframe Hγo' Hf'
+              isplit
+              · ipureintro; exact hbo'
+              iright; iexact Htok
+            imodintro
+            iexact HK
+          · iexfalso
+            iapply token_exclusive γt $$ Htok Htok'
     | false =>
-      -- a read: it commits at the first firing whose output's bytes are `bs`
+      -- a read: it commits at the first firing at whose state an answer with the bytes `bs` is valid
       imod dghostVar_alloc (GF := GF) (none : Option O) with ⟨%γc, Hγc⟩
       imod token_alloc (GF := GF) with ⟨%γt, Htok⟩
       imod inv_alloc readN ⊤ (iprop(
@@ -654,11 +833,12 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
         iintro Hclose2
         iexists st
         iframe Hs
-        iintro %o %ha Hs
+        iintro Hs
         imod Hclose2 with -
-        by_cases hb : R.encOut o = bs
-        · icases Hc with (⟨HU, >Hlc, >Hγc⟩ | Hc)
-          · -- the first firing with the answer's bytes: commit here
+        by_cases hb : ∃ o, R.encOut o = bs ∧ R.ansOk (R.mi i) st o
+        · obtain ⟨o, hb, ha⟩ := hb
+          icases Hc with (⟨HU, >Hlc, >Hγc⟩ | Hc)
+          · -- the first firing where the answer with the bytes `bs` is valid: commit here
             imod (lc_fupd_elim_later (PROP := IProp GF) (E := ((⊤ \ R.Eop) \ ↑pendCtxN) \ ↑readN)
               (P := linAU (Gg := Gg) F γ (R.Eop ∪ ↑pendN) K)) $$ Hlc HU with HU
             imod pend_commit_core R hE F dec hS γ i K _ hsubR st h s0 M nx Hok hg o ha $$ HU Hv
@@ -681,12 +861,10 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
               iframe Hv Hs Hm
               ipureintro; exact Hok'
             imodintro
-            iintro -
-            iexact Hγc
+            iapply ansFor_rec R hinj γc bs i st o hb $$ Hγc
           · -- committed before, with the same bytes: the same output
             imod (later_exists_except0 (PROP := IProp GF)) $$ Hc with ⟨%o', Hc⟩
             icases Hc with ⟨>%hbo', >#Hγo, HK⟩
-            have ho : o = o' := hinj _ _ (hb.trans hbo'.symm)
             imod Hclosec $$ [HK] with -
             · inext
               iright
@@ -701,9 +879,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
               iframe Hv Hs Hm
               ipureintro; exact Hok
             imodintro
-            iintro %hb'
-            rw [ho]
-            iexact Hγo
+            iapply ansFor_rec R hinj γc bs i st o' hbo' $$ Hγo
         · -- another output: nothing to commit
           imod Hclosec $$ [Hc] with -
           · inext; iexact Hc
@@ -715,8 +891,7 @@ theorem pend_choice (hE : (↑pendN : CoPset) ⊆ ⊤ \ R.Eop) (F : lintest.LinF
             iframe Hv Hs Hm
             ipureintro; exact Hok
           imodintro
-          iintro %hb'
-          exfalso; exact hb hb'
+          iapply ansFor_none R γc bs i st hb
       · -- `Do`'s return: the answer's bytes are `bs`, so it is the committed output
         iintro %o %hbo HΦ Hlc
         ihave #Hγo := HΦ $$ %hbo

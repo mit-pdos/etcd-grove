@@ -13,7 +13,7 @@ records through `inOwn`/`outOwn`):
   value describes it when it boxes an `Output` holding it (`outOwn`). Its bytes are `outputBytes`.
 - **The base store** `kvB` and **the answers** `kvAns` (`StoreAns.lean`): the state steps by
   `mrun`, and the far side may answer any output `outEqualL` accepts against the model's
-  (`TStep.ok`'s premise); a read has one at every good state (`kvAns_read`).
+  (`TStep.ok`'s premise), chosen after `lin`'s commit (`ansFor`).
 - **The state** `sys st ∗ ⌜kvGood st⌝`, for a predicate `sys` of the store's states (the
   cluster's KV state, abstracted, at the deployment), and the mask `Eop` of its invariants.
 - The unknown output: `Output{Err: true}` (`errOut`), its bytes `errM`'s.

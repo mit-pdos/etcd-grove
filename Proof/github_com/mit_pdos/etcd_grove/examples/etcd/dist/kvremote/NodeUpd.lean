@@ -12,8 +12,8 @@ that update is turned into the atomic update the call of that kind hands etcd's 
   `st = gstOf σ` (txnwork's refinement, `Refine.lean`). **The mask** `kvEop`: the server's invariants
   the call's update may have open (`(⊤ \ srvRaftN) \ kvN`, `kvEop_mask`).
 - **A put or a delete** (`lin_writeAu`, `lin_putAu`, `lin_delAu`): `lin` is opened at the state
-  `gstOf σ` and committed at the server's step, with the model's output there (the answer is
-  determined: `outEqualL` accepts it against itself, `kvAns_plain`): the step is the model's
+  `gstOf σ` and committed at the server's step, then answered (`ansFor`) with the model's output
+  there (the answer is determined: `outEqualL` accepts it against itself, `kvAns_plain`): the step is the model's
   (`mrunL_putIn`, `mrunL_delIn`), `kvGood` is kept (`mrunL_kvGood`). The result `nodeQ x Φ σ` holds
   `Φ` of that output; with the reply's `outOwn` it gives remote's answer (`nodeQ_out`).
 - **A range** (kind 0) and **a transaction** (kind 3) are not here. A range's answer is relational
@@ -180,20 +180,23 @@ theorem lin_writeAu (γk : KVNames) (x : VIn G) (Φ : VOut → IProp GF) (step :
       iframe Hσ
       ipureintro; rfl
     · ipureintro; exact hg
-  · -- commit: `lin` commits at the server's step, with the model's output
+  · -- commit: `lin` commits at the server's step, then answers the model's output
     iintro ⟨Hσ, %-⟩
     icases HL with ⟨-, HL⟩
     obtain ⟨hs, hp⟩ := hstep σ hg
     have hg' : kvGood (mrunL x.1 (gstOf σ)).1 := mrunL_kvGood x.1 x.2.1 _ hg
-    imod HL $$ %(plainV x.1 (gstOf σ) hp) [Hσ] with HΦ
-    · isplitr
-      · ipureintro; exact kvAns_plain x.1 _ hp hk
-      isplitl [Hσ]
+    imod HL $$ [Hσ] with #HA
+    · isplitl [Hσ]
       · iunfold kvSys
         iexists (step σ)
         iframe Hσ
         ipureintro; exact hs.symm
       · ipureintro; exact hg'
+    iunfold ansFor at HA
+    icases HA with #HA
+    dsimp only
+    rw [kvEop_mask]
+    imod HA $$ %(plainV x.1 (gstOf σ) hp) %(kvAns_plain x.1 _ hp hk) with HΦ
     imodintro
     iunfold nodeQ
     iexists (plainV x.1 (gstOf σ) hp)

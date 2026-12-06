@@ -22,10 +22,12 @@ The pure part of kvremote's store (`Store.lean`) over txnwork's model (`ModelLem
   `valMax` bytes.
 - **The answers** `kvAns x st o`: `outEqualL` accepts `o` against the model's output at `st` (what
   `TStep.ok` takes): a range's key-values sorted by a target other than the key may come in any
-  order among ties (`rangeMatchL`). **A read has an answer at every good state** (`kvAns_read`):
-  the model's output with each range's key-values cut to the limit (`ansW`; the model's own
-  output keeps them all), whose bytes fit a slice (`outputBytes_ansW_lt`: at most `sizeIn x < 2^32`
-  results of at most `1024` key-values each, `runTxL_top_res_le_size`, `kvs_length_le_wks`).
+  order among ties (`rangeMatchL`). A read has an answer at every good state: the model's output
+  with each range's key-values cut to the limit (`ansW`; the model's own output keeps them all),
+  whose bytes fit a slice (`outputBytes_cutOut_lt`, `outEqualL_cutOut`: at most `sizeIn x < 2^32`
+  results of at most `1024` key-values each, `runTxL_top_res_le_size`, `kvs_length_le_wks`). (Until
+  2026-12-06 `kvAns_read` stated it, for remote's `RBase.ansOk_read`: `lin`'s commit took the
+  answer, and a read's abort fired it at the same state; its commit now takes none, `ansFor`.)
 -/
 module
 
@@ -503,23 +505,6 @@ theorem outputBytes_cutOut_lt (x : InM) (ops : List TOp) (m : OutM) (es : List e
   unfold cutOut
   simp only [outputBytes, List.length_append, encU64_length, encBool, List.length_singleton]
   omega
-
-/-! ## A read has an answer -/
-
-/-- **A read has an answer at every good state** (see the file header). -/
-theorem kvAns_read (x : InM) (st : GSt) (hg : kvGood st) (h : kvB.isWrite x = false) :
-    ∃ o, kvAns x st o := by
-  obtain ⟨⟨hs, hkeys⟩, hvals⟩ := hg
-  have hk : ∀ e ∈ st.kvs, e.key' ∈ wksL ∧ e.r'.Val'.length ≤ valMax :=
-    fun e he => ⟨hkeys e he, hvals e he⟩
-  have hw : WorkIn x := by
-    unfold kvB isWriteK at h
-    simp only [Bool.not_eq_false', Bool.and_eq_true, decide_eq_true_eq] at h
-    exact h.1
-  obtain ⟨herr, hcase, hkv, hres, hrl⟩ := mrunL_readOut x st hs h
-  have hlt : (mrunL x st).2.1.res.length < 2 ^ 32 := Nat.lt_of_le_of_lt hrl hw.2.1
-  refine ⟨⟨ansW x st, herr, outputBytes_cutOut_lt x _ _ st.kvs hs hk hkv hres hlt⟩, ?_⟩
-  exact outEqualL_cutOut x _ _ st.kvs hs herr hcase
 
 /-! ## A step keeps a store good -/
 
