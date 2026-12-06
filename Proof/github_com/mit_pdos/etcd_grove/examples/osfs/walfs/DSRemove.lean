@@ -663,7 +663,7 @@ theorem wp_rmNoDir (R : Roots) (d b c : GoString) (j : Ino) (dq dqn : DFrac) (h 
 /-- **`os.Mkdir(d/b)`** with the whole claim on `b`: an error and the claim as it was, or a new,
 empty directory there with its whole claim (the error then either). -/
 theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH) (perm : w32)
-    (hb : NameOk b) :
+    (hb : NameOk b) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
         osCallPerm (callKey R d) 1 ∗ osNames j (.only [b]) (DFrac.own 1) h }}
       (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
@@ -679,7 +679,7 @@ theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
   cases hcb : h.cur !! b with
   | some n =>
     have hsome : (h.cur !! b).isSome := by rw [hcb]; rfl
-    wp_apply os.Mkdir.wp_takenS d b perm R j (.only [b]) dq (DFrac.own 1) h 1 hb hbN hsome
+    wp_apply os.Mkdir.wp_takenS d b perm R j (.only [b]) dq (DFrac.own 1) h 1 hb hbN hsome hmo
       $$ [Hp Hn Hperm] as %err ⟨Hp, Hn, Hperm, %hne, -⟩
     · iframe; iframe #
     iapply HΦ
@@ -701,7 +701,7 @@ theorem wp_mkAny (R : Roots) (d b : GoString) (j : Ino) (dq : DFrac) (h : NamesH
       ∃ h', osNames j (.only [b]) (DFrac.own 1) h' ∗
         (⌜h' = h ∧ e ≠ 0⌝ ∨ ∃ J hJ, ⌜h'.cur !! b = some (.dir J) ∧ hJ.cur = ∅⌝ ∗
           osNames J (.except []) (DFrac.own 1) hJ)))
-    hpin htn) $$ [Hp Hperm Hn] as %err ⟨-, %e, ⟨Hp, Hperm, %h', Hn, Hr⟩, %he⟩
+    hpin htn hmo) $$ [Hp Hperm Hn] as %err ⟨-, %e, ⟨Hp, Hperm, %h', Hn, Hr⟩, %he⟩
   · iframe Hsys Hos Hsi Hp Hperm
     isplitl [Hn]
     · ileft; iexact Hn

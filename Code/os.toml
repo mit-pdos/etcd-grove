@@ -69,7 +69,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # syscall's `Getenv` (its Go model over the environment primitive `envGet`, Code/syscall.toml)
   "Getenv",
   # the model's own declarations (its Go, translated)
-  "modelCloseFd", "modelCopyFileRangeRound", "modelErrno", "modelGcErrno",
+  "modelCloseFd", "modelCopyFileRangeRound", "modelCreatePerm", "modelErrno", "modelGcErrno",
   "modelHandleCopyFileRangeErr", "modelMaxRW", "modelMode", "modelOffMax", "modelOpenFlags",
   "modelOpenLoop", "modelOtherBits", "modelPathError", "modelPathErrorPtr",
   "modelPollCopyFileRange", "modelPrefixPath", "modelRemoveAllFrom", "modelRmdirLoop",

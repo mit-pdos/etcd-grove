@@ -148,6 +148,7 @@ theorem os.OpenFile.wp_absentErrSW (d b : GoString) (flag : w64) (perm : w32) (R
         ∃ e : w64, ⌜e ≠ 0 ∧ f = null ∧ (FsNoErrAt (child d b) → e = ENOENT)⌝ ∗
           os.errnoPathErr err e }} := by
   wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
+  wp_create_perm (os.CreatePermOk_of_noCreat perm hcr)
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl hcr htr ⊢
   imod osNames_next R j _ _ h CoPset.subseteq_top $$ Hsi Hn with ⟨Hn, #Hlb⟩
   wp_for_bind

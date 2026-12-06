@@ -54,7 +54,7 @@ variable [os.Assumptions]
 abbrev os.OpenFile.specCreateExclS : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (q r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
-  OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 →
+  OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 → perm &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
       osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
       osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
@@ -71,7 +71,7 @@ abbrev os.OpenFile.specCreateExclS : Prop :=
 abbrev os.OpenFile.specCreateExclSnc : Prop :=
   ∀ (d b : GoString) (flag : w64) (perm : w32) (R : Roots) (j : Ino) (dq : DFrac) (h : NamesH) (q r qc : Qp)
     (Q : Option (Nat × Nat × Ino) → IProp GF),
-  OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 →
+  OpenExclOk (flag ||| W64 0x80000).toNat → NameOk b → q + r = 1 → perm &&& W32 0o600 = W32 0o600 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
       osCallPerm (callKey R d) qc ∗ osNames j (.only [b]) (DFrac.own q) h ∗
       osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}

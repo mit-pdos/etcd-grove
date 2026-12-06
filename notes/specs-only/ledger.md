@@ -23835,6 +23835,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   does not touch (it is only the crash contract's plain-form instance, `Fw := fun _ => walFilesRT`).
 - **Decision.** Decided by the task (G-R13a's proposal (i)+(ii), restated in place under the one-spec rule); applied.
 
+## 2026-12-06 — `os.OpenFile`/`os.Mkdir`/`os.MkdirAll` specs: a premise on `perm` (the model's permission checks, #88)
+
+- **Specs.** `Spec/os/OpenFileS.lean` (`os.OpenFile.specCreateS`, `specCreateSnc`), `Spec/os/OpenFileTruncS.lean`
+  (`specCreateTruncS`, `specCreateTruncSnc`), `Spec/os/OpenFileTruncSN.lean` (`specCreateTruncSncN`), `Spec/os/Crash.lean`
+  (`os.OpenFile.specCrash`), `Spec/os/CrashSt.lean` (`specCrashS`): new premise `perm &&& W32 0o600 = W32 0o600`.
+  `Spec/os/Mkdir.lean` (`os.Mkdir.specS`, `specSnc`), `Spec/os/MkdirAll.lean` (`os.MkdirAll.specS`),
+  `Spec/os/MkdirAllDir.lean` (`specDirS`): new premise `perm &&& W32 0o700 = W32 0o700`. The `OpenFile` lemmas whose
+  `flag` may create (`os.OpenFile.wp_fileS`, `wp_fileSN`, `wp_truncS`) take `os.CreatePermOk flag perm`
+  (`Proof/os/CreatePerm.lean`); `os.Mkdir.wp_tree`, `wp_takenS`, `os.MkdirAll.wp_spineS` take the `0o700` premise;
+  `os.wp_syscallMode`'s post now says the owner bits are kept.
+  Also `os.OpenFile.specCreateExclS`/`specCreateExclSnc` (`Spec/os/OpenFileExclS.lean`, from `lean` at the merge),
+  `os.WriteFile.specEmptyS`, `specEmptySncN`, `specTruncS` (`Spec/os/WriteFile*.lean`) and
+  `go_etcd_io.bbolt.Open.spec` (`Spec/go_etcd_io/bbolt/Open.lean`: `mode &&& W32 0o600 = W32 0o600`, after `NameOk b`;
+  its callers pass the literal mode). Lemmas with a generic `perm` that gained the premise: `DurFs.durTmpOpen`
+  (WalTester's durable, and its part copies), `os.OpenFile.wp_snapTouch`/`os.WriteFile.wp_snapTouch` (etcdserver),
+  `touch_writeFile` (wal), `wp_openLog` (walfs SegLogOps), `wp_mkAny` (walfs DSRemove), bbolt's
+  `openFileDb_shared`/`openFileDbC_shared`/`openFileDbCN_shared`.
+- **Defect.** Not a spec defect: the trusted model changed (coordinator-E, #88 7460073313, option (a)): a create
+  whose `perm` lacks owner read or write and a `mkdir` whose mode lacks owner read, write or search are stuck, because
+  a non-root program making one falsifies configuration C's permissions clause by its own action (EACCES on its next
+  open or walk), which made its theorems vacuous. The specs now carry what the model needs.
+- **Evidence.** `examples/osfs/semantics/meta_perm_owner.go` (measured as nobody on C). Sweep of every translated
+  create/mkdir/chmod (2026-12-06): perms 0o600, 0o644, 0o666; modes 0o700, 0o750; no translated chmod. So every
+  caller discharges the premise from a literal.
+- **Strength.** Weaker specs (one more premise), met by every verified program.
+- **Decision.** Approved by coordinator-E (#88 7462278731); applied. After `lean`'s merge the new callers in
+  etcdapi's `server.snapshot` (`wp_createSnap`, `bolt.Open`, both 0o600) discharge them by `decide`.
 ## 2026-12-06 — `bootstrapCrashContractK`: the handle's one-shot `srvHdlShot B.γhw h` in both posts, and a fourth law `□ srvRevLaw` (the torn revival) in both cases (B4-R R15; rulings etcd-grove-03 #50 7457331248 (b) and #50 7457857806)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/CrashContractK.lean` (`bootstrapCrashContractK.kept`,

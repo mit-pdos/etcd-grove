@@ -2083,9 +2083,9 @@ private theorem boltOpenFd (i : Ino) :
 private theorem openFile_specCreateS_of_Snc
     (hCS : os.OpenFile.specCreateSnc (GF := GF) (hG := hG)) :
     os.OpenFile.specCreateS (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq
+  intro d b flag perm R j dq h qo r qc Q hfl hcr htr hpm hb hnd hq
   iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
-  iapply hCS d b flag perm R j dq h qo r qc Q hfl hcr htr hb hnd hq $$ [Hp Hperm Hn Hau] HΦ
+  iapply hCS d b flag perm R j dq h qo r qc Q hfl hcr htr hpm hb hnd hq $$ [Hp Hperm Hn Hau] HΦ
   iframe Hpkg Hos Hsi Hp Hperm Hn
   iapply osAU_osAUnc $$ Hau
 
@@ -2095,7 +2095,7 @@ whole; the file the open left at the name, mappable. -/
 private theorem openFileDb_shared
     (hCS : os.OpenFile.specCreateS (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
-    (D : Data) (hb : NameOk b) :
+    (D : Data) (hb : NameOk b) (hpm : perm &&& W32 0o600 = W32 0o600) :
     openFileDb.spec (GF := GF) (hG := hG) (¬ FsNoErr ∨ ¬ PathFits (child d b)) (· ≤ 0xFFFFFFFFFFFF)
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
         osNames j (.only [b]) (DFrac.own 1) h ∗ nameHolds h b D)
@@ -2110,7 +2110,7 @@ private theorem openFileDb_shared
     (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
     (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
   wp_apply hCS d b (W64 0x42) perm R j dq h (some (1 : Qp).half) (1 : Qp).half qc
-    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd (Qp.half_add_half 1)
+    (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hpm hb hnd (Qp.half_add_half 1)
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, Hr⟩
   ihave Ho := os.crOut_join j b h oc $$ [$Ho1 $Ho2]
@@ -2251,7 +2251,7 @@ private theorem openFileDbC_shared
     (hCS : os.OpenFile.specCreateSnc (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
     (N : Namespace) (lv : Nat) (D : Data) (Q : BoltName → Ino → IProp GF) (qo : Option Qp) (r : Qp)
-    (i : Ino) (hb : NameOk b) (hi : h.cur !! b = some (.file i)) (hsp : osCrSplit h b qo r)
+    (i : Ino) (hb : NameOk b) (hpm : perm &&& W32 0o600 = W32 0o600) (hi : h.cur !! b = some (.file i)) (hsp : osCrSplit h b qo r)
     (hfs : FsNoErr) :
     openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
@@ -2334,7 +2334,7 @@ private theorem openFileDbC_shared
         imodintro
         iexact Hau
   ihave Hoau := osAUnc_mask_weaken _ _ _ (boltAuMaskC_sub_au N) $$ Hoau'
-  wp_apply hCS d b (W64 0x42) perm R j dq h qo r qc _ hfl hcr htr hb hnd hsp
+  wp_apply hCS d b (W64 0x42) perm R j dq h qo r qc _ hfl hcr htr hpm hb hnd hsp
     $$ [Hp Hperm Hown Hoau]
     as %f %err ⟨Hp, Hperm, %oc, HQ, Ho, Hr⟩
   · iframe; iframe #
@@ -2428,7 +2428,7 @@ private theorem openFileDbCN_shared
     (hCS : os.OpenFile.specCreateSnc (GF := GF) (hG := hG))
     (R : Roots) (d b : GoString) (dq : DFrac) (j : Ino) (qc : Qp) (h : NamesH) (perm : w32)
     (N : Namespace) (lv : Nat) (D : Data) (Q : BoltName → Ino → IProp GF) (q r : Qp)
-    (hb : NameOk b) (hn : h.cur !! b = none) (hqr : q + r = 1) (hfs : FsNoErr) :
+    (hb : NameOk b) (hpm : perm &&& W32 0o600 = W32 0o600) (hn : h.cur !! b = none) (hqr : q + r = 1) (hfs : FsNoErr) :
     openFileDbC.spec (GF := GF) (hG := hG) (X := Option (Nat × Nat × Ino)) (¬ PathFits (child d b))
       iprop(isPkgInit (PROP := IProp GF) pkg_id.os ∗ osSharedInv R ∗ osPathS R d dq j ∗
         osCallPerm (callKey R d) qc ∗ osCrOwn j b h (some q) ∗
@@ -2445,7 +2445,7 @@ private theorem openFileDbCN_shared
     intro J hJ; rw [hn] at hJ; cases hJ
   ihave Hau := open_au_create N lv (child d b) j b h r D Q hfs hn $$ [Hau]
   · iframe Hau; iexact Hrc
-  wp_apply hCS d b (W64 0x42) perm R j dq h (some q) r qc (openCreated N lv (child d b) D Q) hfl hcr htr hb hnd hqr
+  wp_apply hCS d b (W64 0x42) perm R j dq h (some q) r qc (openCreated N lv (child d b) D Q) hfl hcr htr hpm hb hnd hqr
     $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     as %f %err ⟨Hp, Hperm, %oc, HQ, Ho, Hr⟩
   iapply HΦ
@@ -2518,7 +2518,7 @@ theorem Open.wp_proof [sync.Assumptions]
       DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
     (hInitC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.specC (GF := GF) (hG := hG)) :
     Open.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ _ _ hd N l R d b dq j qc h mode opts dqo o D hb hprem
+  intro _ _ _ _ _ hd N l R d b dq j qc h mode opts dqo o D hb hpm hprem
   cases hd with
   | caller sy =>
   dsimp only [openHold, openOpts, openOut, openGot]
@@ -2535,7 +2535,7 @@ theorem Open.wp_proof [sync.Assumptions]
     (optsW_mmap _ opts (dfHalf dqo) v hv.2) (sy = true)
     (fun dqx x => optsW_nsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).1) dqx x)
     (fun dqx x => optsW_ngsS opts (dfHalf dqo) v sy (fun h => (hvs.2.2 h).2) dqx x)
-    (openFileDb_shared (openFile_specCreateS_of_Snc hCS) R d b dq j qc h mode D hb) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
+    (openFileDb_shared (openFile_specCreateS_of_Snc hCS) R d b dq j qc h mode D hb hpm) $$ [Hp Hperm Hn Hnh Hv1 Hv2 Hlgr]
   · iframe; iframe #
     isplitr
     · ipureintro; exact HN
@@ -2573,8 +2573,8 @@ theorem Open.wp_proof [sync.Assumptions]
     rcases hcur : h.cur !! b with _ | ⟨i⟩ | ⟨J⟩
     · cases qo with
       | none => obtain ⟨-, i, hi⟩ := hsp; rw [hcur] at hi; cases hi
-      | some q => exact openFileDbCN_shared hCS R d b dq j qc h mode N l D Q q r hb hcur hsp hfs
-    · exact openFileDbC_shared hCS R d b dq j qc h mode N l D Q qo r i hb hcur hsp hfs
+      | some q => exact openFileDbCN_shared hCS R d b dq j qc h mode N l D Q q r hb hpm hcur hsp hfs
+    · exact openFileDbC_shared hCS R d b dq j qc h mode N l D Q qo r i hb hpm hcur hsp hfs
     · exact absurd hcur (hnd J)
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hown, Hau⟩, Hopts, %Hok, Hlgr⟩ HΦ
   icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩

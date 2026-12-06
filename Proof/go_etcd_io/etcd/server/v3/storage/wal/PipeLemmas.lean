@@ -381,7 +381,7 @@ theorem wp_createTmp
       iapply wp_open dir b (wal.walOpenFlag true) (W32 384) R j dq h (1 : Qp).half
         (1 : Qp).half (1 : Qp).half.half
         (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half.half) o ∗ walPipeKey (W := W) dir j))
-        hfl hcr htr hb hcur
+        hfl hcr htr (by decide) hb hcur
         (Qp.half_add_half 1) $$ [$Hosp $Hos $Hsi $Hp $Hperm $Hn $Hau]
       inext
       iintro %f %err ⟨Hp, Hperm, %o, ⟨Ho1, Hkey⟩, Ho2, Htr, Hr⟩
@@ -488,7 +488,7 @@ theorem wp_createTmp
         unfold fileutil.OpenTriple
         iintro %Ψ ⟨#Hosp, #Hos, #Hsi, Hp, Hn, Hperm, Htr⟩ HΨ
         iapply os.OpenFile.wp_truncS dir b (wal.walOpenFlag true) (W32 384) R j i (.only [b]) dq
-          (DFrac.own qTmp) h (1 : Qp).half.half hfl htr hb (by simp [NameSet.Mem]) hcur
+          (DFrac.own qTmp) h (1 : Qp).half.half hfl htr (os.CreatePermOk_of_perm _ (by decide)) hb (by simp [NameSet.Mem]) hcur
           $$ [$Hosp $Hos $Hsi $Hp $Hn $Hperm $Htr]
         inext
         iintro %f %err ⟨Hp, Hn, Hperm, Htr, Hr⟩

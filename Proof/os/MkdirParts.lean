@@ -74,7 +74,7 @@ macro "wp_pathErrorAlloc_ok" he:term : tactic => `(tactic| (
 not return `EINTR`; its errno `e` gives the result: `nil` for 0, else a `*PathError` (one `fmt`
 formats, given `syscall`'s package fact `syscall.errnoOk`: `fmtErrorOkOrNil`). -/
 theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) (Ψ : w64 → IProp GF)
-    (hpin : PathIn R p) (htn : RootsTreeName R p) :
+    (hpin : PathIn R p) (htn : RootsTreeName R p) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ I ∗ □ os.mkdirAttempt p I Ψ }}
       (App (App (Val (@! os.Mkdir)) (Val #p)) (Val #perm))
     {{ (err : GoInterface), RET #err; fmtErrorOkOrNil err ∗
@@ -93,13 +93,17 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
     rw [← recv_eq_func_mk]
     wp_call
     try wp_auto
-    wp_apply os.wp_syscallMode as %m _
+    wp_apply os.wp_syscallMode as %m %hm
     try wp_auto
     wp_func_call; wp_call
     try wp_auto
     wp_stub syscall.fsPathKind.impl
     wp_apply wp_osPathKindS R p hpin CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi as %k %hk
     obtain ⟨-, rfl⟩ := hk.resolve_right (fun h => h.1 htn)
+    try wp_auto
+    -- the model's check (`mode&0o700 != 0o700`: stuck) passes: `syscallMode` keeps the owner bits
+    have hm7 : m &&& W32 0o700 = W32 0o700 := by rw [hm]; exact hmo
+    simp only [hm7, decide_true, Bool.not_true]
     try wp_auto
     iunfold os.mkdirAttempt at Hat
     wp_apply Hat $$ HI as %e' Hr
@@ -109,7 +113,7 @@ theorem os.Mkdir.wp_tree (R : Roots) (p : GoString) (perm : w32) (I : IProp GF) 
     iapply HΦ'
     icases Hr with (⟨%he, HI⟩ | ⟨%he, HΨ⟩)
     · ileft; iframe; ipureintro; exact he
-    · iright; dsimp only; iframe; ipureintro; exact ⟨he, he⟩
+    · iright; (try dsimp only); iframe; ipureintro; exact ⟨he, he⟩
   by_cases h0 : e = 0
   · subst h0
     simp only [errnoErr, ↓reduceIte]
@@ -196,7 +200,7 @@ theorem os.Mkdir.wp_notTree (R : Roots) (p : GoString) (perm : w32)
 a fraction of the call permission: an error (one `fmt` formats), no effect. -/
 theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (N : NameSet)
     (dq dqn : DFrac) (h : NamesH) (qc : Qp) (hb : NameOk b) (hN : N.Mem b)
-    (hi : (h.cur !! b).isSome) :
+    (hi : (h.cur !! b).isSome) (hmo : perm &&& W32 0o700 = W32 0o700) :
     {{ syscall.errnoOk (GF := GF) ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗
         osNames j N dqn h ∗ osCallPerm (callKey R d) qc }}
       (App (App (Val (@! os.Mkdir)) (Val #(child d b))) (Val #perm))
@@ -210,7 +214,7 @@ theorem os.Mkdir.wp_takenS (d b : GoString) (perm : w32) (R : Roots) (j : Ino) (
   wp_apply (os.Mkdir.wp_tree R (child d b) perm
     iprop(osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc)
     (fun e => iprop(⌜e ≠ 0⌝ ∗ osPathS R d dq j ∗ osNames j N dqn h ∗ osCallPerm (callKey R d) qc))
-    hpin htn) $$ [Hp Hn Hperm] as %err ⟨#Hok, %e, ⟨%he0, Hp, Hn, Hperm⟩, %he⟩
+    hpin htn hmo) $$ [Hp Hn Hperm] as %err ⟨#Hok, %e, ⟨%he0, Hp, Hn, Hperm⟩, %he⟩
   · iframe; iframe #
     iintro !>
     unfold os.mkdirAttempt

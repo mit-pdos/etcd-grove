@@ -100,6 +100,23 @@ func modelMode(ty FileMode) FileMode {
 	return ty | FileMode(gomodel.ChooseUint64())&modelOtherBits
 }
 
+// modelCreatePerm is stuck (gomodel.Stuck) on an open with O_CREATE whose perm lacks owner read or
+// write (perm&0o600 != 0o600), whether or not the name exists; otherwise it does nothing. Go creates
+// such a file (open(2) applies perm, under the umask, only to the new inode; the creating fd keeps
+// the access mode it asked for), but every later open of it for reading and writing by a non-root
+// process fails with EACCES: the program itself would falsify configuration C's permissions clause
+// (the process may read and write every file of the roots' trees; env_config.go,
+// GooseLang/Ext/Fs/Assumptions.lean's NoIoErr), on which the extension's semantics rests. Stuck, the
+// model has no behaviour for such a program, so no theorem about it can be proved (etcd-grove#88,
+// coordinator-E 7460073313, option (a)). Every translated create passes 0o600, 0o644 or 0o666 (the
+// sweep of 2026-12-06, #88).
+// examples/osfs/semantics/meta_perm_owner.go.
+func modelCreatePerm(flag int, perm FileMode) {
+	if flag&O_CREATE != 0 && perm&0o600 != 0o600 {
+		gomodel.Stuck()
+	}
+}
+
 // MODEL: OpenFile (file.go, file_unix.go's openFileNolog and newFile). Go's body is
 // `testlog.Open(name)` (a no-op outside go test's logging), then open(2) of name with
 // flag|O_CLOEXEC (O_LARGEFILE is 0 on amd64), EINTR retried, an error being
@@ -110,9 +127,11 @@ func modelMode(ty FileMode) FileMode {
 // number); the model's fd stays open. appendMode is
 // flag&O_APPEND, false since the extension refuses O_APPEND. fsOpen is the extension's Open after its
 // own CallBegin, each attempt. perm matters only to a created file's mode, which the extension does
-// not model. A name with a NUL byte (Go: EINVAL without a system call) is not a path of the roots'
-// trees: the extension is stuck on it.
+// not model, except that a create whose perm denies the owner read or write is stuck
+// (modelCreatePerm). A name with a NUL byte (Go: EINVAL without a system call) is not a path of the
+// roots' trees: the extension is stuck on it.
 func OpenFile(name string, flag int, perm FileMode) (*File, error) {
+	modelCreatePerm(flag, perm)
 	for {
 		fd, e := fsOpen(name, flag|modelOpenFlags, syscallMode(perm))
 		if e == 0 {
