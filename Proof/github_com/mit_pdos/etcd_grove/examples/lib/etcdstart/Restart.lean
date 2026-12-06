@@ -72,31 +72,6 @@ def memberBuiltR (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     memberPeerServeRes γn τ served ∗
     srvLeaseRd s E .none ∗ srvStop.keep s cfg E γrn γk)
 
-/-- **The cluster's persistent facts a restart reuses** (restart S7.4, P4-a of
-`notes/restart-s7-probe.md`, approved by etcd-grove-81 2026-11-14): the persistent part of
-`memberBoot` at the stopped incarnation's names `ρ` (auth off, the lease mode `none`, any compaction
-mode: the `cmp` removal's A2, 2026-12-06, dropped `ρ.rd.kv.cmp = false`): its pure facts but the stand-in environment's (a restart picks a new one), the server's raft
-invariant, the cluster's ids invariant and its id `0` unclaimed, the proposals' mint and the read
-contexts' invariant (each over raft's names and the issued map only, which `restartNames` keeps:
-`srvPropMint` holds an exclusive authority, so a restart must reuse the stopped one's), and the KV
-invariant (`kvInv_restartNames`); (restart S7.4, 2026-11-14) and the stopped incarnation's key
-registered (`idKeyFactAt`), from which the claims' invariant gives its prefix good (`idPfxOk`,
-`idKeyFact_pfxOk`), what a new incarnation's key needs (`idIncarnation_alloc`). What
-`BuildServer.specRestart` takes beside the image; a driver keeps it from the cluster's allocation
-(`memberBoot_restartFacts`). -/
-def memberRestartFacts (γ : SrvRaft) (ρ : ReqNames) (id : w64) : IProp GF :=
-  iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
-      ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
-      ρ.rd.kv.log0 = [[], []] ∧ ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧
-      lease.runCfg (GF := GF) ρ.rd.kv.lm .none⌝ ∗
-    -- (auth-lease S4, 2026-11-16) the cluster outside raft's no-snapshot mode (`RestartNode`'s)
-    ⌜¬ clusterNoSnap γ.cl⌝ ∗
-    srvRaftLogInv ρ.rd.raft ∗
-    idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts ∗
-    idPfxInv ρ.ids.gen ρ.ids.pfx ∗ idNoZero ρ.ids ∗
-    srvPropMint ρ.rd.raft ρ.ids ∗ srvRdCtxInv ρ.rd.raft ρ.ids.issued ∗ kvInv ρ.rd.raft ρ.rd.kv ∗
-    ∃ x : GName, idKeyFactAt ρ.ids.fs ρ.ids.key x)
-
 instance memberRestartFacts_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) :
     Persistent (memberRestartFacts (GF := GF) γ ρ id) := by
   unfold memberRestartFacts; infer_instance

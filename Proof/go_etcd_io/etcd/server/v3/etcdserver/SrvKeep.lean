@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrash
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCrashImage
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvKeepPayload
 public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Inv
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.UnsavedDefs
@@ -300,6 +301,55 @@ def srvKeyAt (kr : SrvKeepKey GF) (ph : SrvKeepPh) (ρo : ReqNames) (γm : GName
 theorem srvKeyR_at (ρo : ReqNames) (γm : GName) (D : backend.Data) (ph : SrvKeepPh) :
     srvKeyAt (GF := GF) (srvKeyR ρo γm D) ph ρo γm D :=
   fun _ h1 h2 h3 => ⟨h1, h2, fun _ _ => h3⟩
+
+
+/-- **The slot's phase of a rows' phase** (`srvFilesLent_keep`'s `phOf`): a restart before `newRaftNode`, the backend
+opened once its row has left `settled`. -/
+def RowPh.slotPh (o : RowPh) : SrvKeepPh := .restart false o.b.opened
+
+namespace crashK
+open bkImage
+
+/-- **What the slot's `.restart false _` arm holds beside the rows** (every phase): raft's state `Sr` with the vacancy's
+crash token, the snapshot directory's keep at the member's names `γd'` and the removal counter `B.γm`, the key at
+`(B.ρo, B.γm, B.Dn)` in both backend phases, the image's persistent rows at `(B.σ, i, A, B.Dn, m)`, the restart's facts
+at the writer (gap 1), the WAL snapshot's durability at the snapshot hook `srvSnapSd γd' B.γf` (gap 2), the snapshot
+directory's geometry (gap 5), the WAL directory's place and the area's pure facts (lifted out of the WAL row), and the
+dangling snapshots' validity at the files' history. -/
+def srvKeepRest (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (B : SrvRowsB GF) :
+    IProp GF :=
+  iprop(∃ (γd' : GName) (i : w64) (A : List EntryModel) (m : Membership),
+    ⌜γ.snapLoc id = some γd' ∧ ∀ b, srvKeyAt kr (.restart false b) B.ρo B.γm B.Dn⌝ ∗
+    raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
+    snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
+    ⌜B.ρo.rd.raft.raft = γ ∧ uint.Z i = uint.Z B.ρo.rd.raft.ai0 + A.length ∧
+      imageRestAt B.ρo.rd.kv γ.boot i (B.ρo.rd.raft.pre ++ A) B.Dn⌝ ∗
+    srvRLogLb B.ρo.rd.raft A ∗ confAt γ.cl (uint.nat i) m ∗ wal.crashImageR γ.cl Sr B.σ ∗
+    etcdstart.memberRestartFacts γ B.ρo id ∗ walSnapDur (srvSnapSd γd' B.γf) B.σ ∗
+    ⌜config.snapDirOf dd = joinPath dd [go!"member", go!"snap"] ∧
+      ∀ j, PathFits (snap.snapDBPath (config.snapDirOf dd) j)⌝ ∗
+    ⌜B.a.dir = srvWalDirOf dd ∧ walAreaFacts B.a⌝ ∗
+    walDanglingValid γ.cl (γ.snapLoc id) B.Hs)
+
+/-- **The slot's `.restart false b` contents** (draft of `srvKeepAt`'s arm; R4 point 1, 2026-12-05,
+`srvArmLends_template`'s shape): at some rows' phase `o` whose slot phase is `.restart false b`, the slot's half of
+the rows' phase variable `γp` (code holds the other, `srvFilesLent_keep`'s witness), the rows of phase `o` over the
+outer binders `B` (`srvRowsT`, timeless: the WAL row `walFilesK`/the open WAL's history with the area's crash token,
+the backend row settled with the payload's counters `srvKBC`, the credits and `token B.γt`, or opened), their
+persistent part (`srvRowsP`: the area's invariant, the durable spine, the shared mode, and settled the payload's images
+`bkPayload`, opened the open's record over the floored payload `srvKBWF … B.Dn` at the generation's name, point 4, R2), and the rest
+(`srvKeepRest`). It lends its rows (`srvKeepRF_lends`). The code-held files part (`walFilesH`) and the area's share are
+not in the slot. (Until R4 point 1: the rows' binders were existential here, the WAL row was `walImgRow` with the share,
+and the backend row `if o then bkOpenRow … (srvKBW …) else bkImgRow … ∗ srvKBW … Dn Dn ∗ £ 1 ∗ £ 1`; the rows convert
+to those, `srvWalRow_files`, `srvBkRow_settled`, `srvBkRow_open0`, `srvKBW_split`.) -/
+def srvKeepRF (γ : SrvRaft) (id : w64) (dd : GoString) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName)
+    (B : SrvRowsB GF) (b : Bool) : IProp GF :=
+  iprop(∃ o : RowPh, ⌜o.slotPh = .restart false b⌝ ∗ ghostVar γp (1 : Qp).half o ∗
+    srvRowsT id B (srvKBC B.γm B.γf B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) o ∗
+    □ srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn) o ∗
+    srvKeepRest γ id dd Sr kr B)
+
+end crashK
 
 /-- What the slot holds at phase `ph`, for member `id` of raft names `γ` with data directory `dd`, over the backend's
 open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never binders) and the key `kr`; `Sr` is

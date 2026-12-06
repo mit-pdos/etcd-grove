@@ -48,14 +48,6 @@ variable [sem : go.Semantics]
 
 open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
-/-- **The consistent index stored in the data `D`** (as `metaTermOf` reads the term): `0` when the `meta` bucket
-has no `consistent_index` key, otherwise its value's first 8 bytes, big-endian. The stored index of an image at
-`i` (`imageRestAt`'s first row) is `i` (`metaIdxOf_encMeta`). -/
-def metaIdxOf (D : Data) : w64 :=
-  match dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
-      go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes with
-  | none => W64 0
-  | some v => beToU64 (v.take 8)
 
 /-- **The stored index of data whose meta `consistent_index` key is `encMeta i`** is `i`. -/
 theorem metaIdxOf_encMeta {D : Data} {i : w64}
@@ -68,13 +60,6 @@ theorem metaIdxOf_encMeta {D : Data} {i : w64}
   · subst h0; simp
   · simp only [h0, ↓reduceIte]
     rw [List.take_of_length_le (Nat.le_of_eq (u64Be_length _)), beToU64_u64Be]
-
-/-- **The snapshot index `j` is safe to restart from** (K-4, 2026-12-03; the server's `WalNamesK.sd`, the WAL's
-hook for its snapshot records, `walSnapDur`): its `.snap.db` is saved in the member's directory `γd` (a received
-snapshot), or the backend's durable-index floor `γf` reached `j` (the apply thread's own snapshot, made after the
-backend committed at `j`). -/
-def srvSnapSd [HeapGS HasLC.hasLC GF] (γd γf : GName) (j : w64) : IProp GF :=
-  iprop(snapSaved γd j ∨ monoNatLbOwn γf (uint.nat j))
 
 /-- **The server's backend payload** (the crash mode's `KB`): the image of each data a crash can leave; the
 snapshot counter's authority, at most one past the stored index of each data (`snapRowB2`'s `c ≤ i + 1`; K-3's

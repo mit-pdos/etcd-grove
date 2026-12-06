@@ -17,6 +17,33 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W1, Q6 wiring, 2026-12-06; b57933be's item 5 below)
+
+Branch `b4r-wire/2026-12-06` (off lean `28ee45d838`). Task: `srvKeepAt`'s `.restart false b` arm := `srvKeepRF … γp B b`,
+and `srvKeepRestart_alloc` forming the rows at `RowPh.init` (`srvBkRow_init`/`bkNameH_split`).
+- **Survey.** Today's arm (`SrvKeep.lean`): `∃ ρo γm γd' Dn`, the key, `raftState Sr`, the crash token, `snapDirKeep`,
+  `£ 1 ∗ £ 1` while closed: no rows. `srvKeepRestart_alloc` (`MemberSlotAlloc.lean`) takes exactly those from
+  `srvCrashImage_splitK` of the **old-form** image `srvCrashImageAt` (`srvFilesRTA` rows), which `MemberCrashBoot`'s
+  restart branch gets from `hboot` (`memberGen_boot.law`'s restart arm: `memberRestart`, `MemberGen.lean:134`, over
+  `srvCrashImage`). `srvKeepRF` needs `SrvRowsB`'s rows at `RowPh.init`: `walFilesK`, the area's crash token and
+  `walAreaOk`, `bkImgRow`'s file/claim split by `srvBkRow_init` (with code's `nameDirF (backendPathOf dd) B.J db`),
+  `srvKBC`, `bkPayload`, `token B.γt`, `srvLive B.γr/γr1`, `srvSnapPending B.γs`, `ghostVar γp ½ RowPh.init`, and
+  `srvKeepRest` (incl. `etcdstart.memberRestartFacts`, `walSnapDur (srvSnapSd γd' B.γf)`): all from the **keep-form**
+  image `srvCrashImageAtK` (and its `walFilesH`, `walAreaHeld`, which go to code).
+- **Blocker 1 (layering), DONE here:** `srvKeepRF` (and `srvKeepRest`, `srvKBC`, `srvKBWF`, `bkPayload`/`bkImgAny`/`bkImg`/
+  `bkTermRow`, `metaIdxOf`, `srvSnapSd`, `etcdstart.memberRestartFacts`) sat above `SrvKeep.lean` (dist/crash,
+  lib/etcdstart). Moved unchanged (names, bodies, section variables; only `memberRestartFacts` lost the unused
+  `v3rpc_sem` variable): the payload into the new `etcdserver/SrvKeepPayload.lean`, `RowPh.slotPh` (from
+  `SrvFilesLent.lean`), `crashK.srvKeepRest` and `crashK.srvKeepRF` into `SrvKeep.lean` just before `srvKeepAt`.
+- **Blocker 2 (source), STOPPED (design, for 03):** with the arm := `srvKeepRF`, the slot's restart allocation needs the
+  keep-form image, which `MemberCrashBoot` does not have: `hboot` gives `memberRestart` (old form), produced by the crash
+  laws (`hR`'s `memberFirstCrash.law` and the `.restart true`/stopped keeps' crash laws, T7's `crashImage_ofR`). So the
+  wiring is not separable from switching `memberRestart`/`memberGen_boot.law`'s restart arm to `memberRestartK`
+  (`srvCrashImageK`) and every producer to the keep form (`srvKeepRF_crash.law` already gives `srvCrashImageK@L'`;
+  the `.restart true`/stopped crash laws do not). Wiring the arm alone leaves `srvKeepRestart_alloc`/`MemberCrashBoot`
+  red (no `sorry` allowed). Also `srvKeepAt` gaining `γp B` reaches `srvKeepInv` and `srvMemberDir`'s `gen` cases
+  (`SrvCustody.gen` would carry `γp B` beside `γph γt kr`): NewServer.spec's vocabulary.
+
 ## START HERE (worker-b57933be, B4-R item 5, 2026-12-05; item 2's below)
 
 Branch `b4r-split/2026-12-05` (`94da0f9c81`). The R4-free part of item 5: `srvKeepRF` at a crash gives the next start's

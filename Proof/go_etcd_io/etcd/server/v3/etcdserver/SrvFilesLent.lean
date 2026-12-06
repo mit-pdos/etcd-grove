@@ -271,10 +271,5 @@ end keep
 
 `WalPh`, `BkPh`, `RowPh` and their order moved to `InvCrashImage.lean` (the rows `srvRowsT`/`srvRowsP` are indexed by
 them). -/
-
-/-- **The slot's phase of a rows' phase** (`srvFilesLent_keep`'s `phOf`): a restart before `newRaftNode`, the backend
-opened once its row has left `settled`. -/
-def RowPh.slotPh (o : RowPh) : SrvKeepPh := .restart false o.b.opened
-
 end EtcdGrove
 end Perennial
