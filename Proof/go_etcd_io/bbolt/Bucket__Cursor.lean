@@ -34,7 +34,7 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
     Bucket.Cursor.spec (GF := GF) (hG := hG) := by
   intro _ _ _ tx γ q T b n m
   iintro %Φ ⟨Ht, #Hb, %Hm⟩ HΦ
-  unfold boltTx boltBkt boltCur boltTxDef boltBktDef boltCurDef at *
+  unfold boltTx boltBkt boltCur boltTxDef boltBktDef boltCurDef boltCurBktDef at *
   icases Hb with ⟨%r', #Hreg', #Hbtx, #Hh, Hrb⟩
   split
   · rename_i hrw
@@ -62,6 +62,7 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
       unfold reg
       iframe; iframe #
       ipureintro; exact ⟨Hc, Hfacts⟩
+    ileft
     iexists r, b, n, (T.gen n), stk, [], X.v
     unfold reg
     iframe; iframe #
@@ -103,6 +104,7 @@ theorem Bucket.Cursor.wp_proof (hcur : ∀ [ExtSemantics fsExt] [FsSemOk] [HasEx
       ipureintro; exact ⟨rfl, rfl⟩
     isimp only [Hro, Bool.false_eq_true, ↓reduceIte] at Hrb
     icases Hrb with ⟨%v', %bv, #Hvo', #Hrbk, %Hbe⟩
+    ileft
     iexists r, b, n, (T.gen n), stk, [], v'
     unfold reg
     iframe; iframe #

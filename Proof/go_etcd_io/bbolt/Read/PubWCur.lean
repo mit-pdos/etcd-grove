@@ -101,6 +101,23 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
   have hnp : ∀ (r' : TxReg) (nl : Loc → Option (Loc × Nat)) (e : elemRef),
       Persistent (nodeLoc (GF := GF) r' nl e) := fun r' nl e => by
     unfold nodeLoc; split <;> infer_instance
+  icases Hc with (Hc | Hc)
+  rotate_left
+  · -- a root cursor: none in a writer yet (B3's writer half)
+    unfold boltCurRootDef
+    icases Hc with ⟨%r', %stk, %els, %v', #Hreg', Hc, Hs, Hcap, #Hvo', %Hes, Hbr⟩
+    icases wtxWQ_reg_rw K tx r true q X $$ Hw with ⟨Hw, #Hreg, %Hrw⟩
+    ihave #Hreg'' : reg (GF := GF) tx K.B r' $$ []
+    · rw [hKB]; iexact Hreg'
+    iunfold reg at Hreg Hreg''
+    icases Hreg with ⟨#Hreg, -⟩
+    icases Hreg'' with ⟨#Hreg'', -⟩
+    icombine Hreg Hreg'' gives %hr
+    obtain ⟨-, rfl⟩ := hr
+    isimp only [Hrw, ↓reduceIte] at Hbr
+    icases Hbr with %Hf
+    exact Hf.elim
+  unfold boltCurBktDef
   icases Hc with ⟨%r', %b, %n, %g, %stk, %els, %v', #Hreg', #Hh, Hc, Hs, Hcap, #Hvo', %Hes, Hbr⟩
   obtain ⟨hes, hg⟩ := Hes
   subst hg
@@ -144,6 +161,7 @@ theorem wrCur_open (B : BNs) (N : Namespace) (tx c : Loc) (q : Qp) (T : TxView)
     iexists K, r', cv, X
     iframe; iframe #
     ipureintro; exact ⟨⟨rfl, hKN, hTc⟩, hok, hcur, hbase, hgens, hwr, hwc⟩
+  ileft
   iexists r', b, n, (T.gen n), stk', els', X.v
   iframe; iframe #
   isplitr
