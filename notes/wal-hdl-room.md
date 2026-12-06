@@ -511,7 +511,7 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **The text change:** in `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean` (lines 141–147), `letI := etcdNetExtsSemantics;` becomes `letI := etcdNetExtsStall;`, twice. The comments at lines 59 and 141 are updated, and an import of `lib/etcdstart/EnvTransfer` is added.
 - **What stays:** the conclusion stays over the real semantics, and nothing else changes.
 - **Why:** this is step 2 of the plan. Once the WAL writers drop their room premises (step 3), their specs hold only over the stall semantics.
-- **Still needed:** Upamanyu's sign-off via coordinator-E.
+- **Upamanyu signed off** (coordinator-E, #50 7461262404, 2026-12-06 17:03Z).
 
 ### Decision on WHR-10's question (etcd-grove-03, 2026-12-06): `NoFileMax`'s step guarantee as a `WalA` field, beside `cov`
 - **The field:** `WalA` gains `satM : Nonempty (FsStepSat (NoFileMax Sio))`, next to `cov : WalFs.walCov Sio`, which every server area already carries.
@@ -535,4 +535,4 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 ### Approved (Frans, 2026-12-06): step 3, which reaches six axioms
 - **The approval:** Frans approved step 3 after the non-author review (`notes/axiom-review/wal-hdl-room-step3.md`, same-or-less for all six).
 - **The six:** `bootstrap.wp_proofOne`, `wp_proofRestart`, `wp_proofUnserved`, `wp_proof_dist`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`.
-- **Still needed:** Upamanyu's sign-off via coordinator-E.
+- **Upamanyu signed off** (coordinator-E, #50 7463314344, 2026-12-06 19:21Z).
