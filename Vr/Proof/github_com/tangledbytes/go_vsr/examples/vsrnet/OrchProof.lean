@@ -126,15 +126,17 @@ theorem Orch.wp_proof
     have : (N : Int) * sint.Z (W64 1 + x) ≤ 8192 * 8 :=
       Int.mul_le_mul (by omega) hx8 hx0 (by omega)
     omega
-  wp_apply wp_Check (kvR γ.gn) kvS γp m addrs VsrWire.Cfg.cfgD.serveAddrs cd _ (W64 1 + x) d
-    pendN_vsr lintestN_vsr (kvS_pendDec γ.gn) (kvR_encOut_inj γ.gn) (fun st => kvR_timeless γ.gn st)
+  ihave #Hm' := EtcdGrove.lintest.isModel_const kvS m $$ Hm
+  wp_apply wp_Check (kvR γ.gn) (EtcdGrove.lintest.LinFam.const kvS) (kvR.vals γ.gn).dec γp m addrs
+    VsrWire.Cfg.cfgD.serveAddrs cd _ (W64 1 + x) d
+    pendN_vsr lintestN_vsr (PendDecV.toF (kvS_pendDec γ.gn)) (kvR_encOut_inj γ.gn) (fun st => kvR_timeless γ.gn st)
     hrb hb1 hx0 hb3 24 (by simp only [readTries]; word)
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
     iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
         (functions github_com.tangledbytes.go_vsr.examples.vsrnet.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (kvR (Gg := hG.goose_globalGS) γ.gn).iv i⌝)) from wp_Gen)
+        (fun x => iprop(∃ i, ⌜x = (kvR.vals (Gg := hG.goose_globalGS) γ.gn).iv i⌝)) from wp_Gen)
   iapply HΦ
   itrivial
 
