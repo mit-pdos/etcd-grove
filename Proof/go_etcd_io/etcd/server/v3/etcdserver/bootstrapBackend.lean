@@ -264,7 +264,7 @@ theorem bootstrapBackend.wp_proofRestartAt (nt : Bool)
   ihave HmB := HmetaN $$ HnB Hsl
   wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCIP cl γ0.reg γ0.dn) γA cil γB
       (bootP (storage.openLimit cfg)) b _ (W64 0) ⟨W64 0, m0.1, W64 0, false⟩ rfl (Lk := Lk) (M := bootTok γA)
-      (hM := lkMove_boot γA Lk))
+      (hM := lkMoveK_boot γA Lk))
     $$ [Hst Hown HmB Hrt0 Hbtok] as ⟨Hst, Hown, HmB, Hrt, Hbtok⟩
   · iframe Hst Hown HmB Hrt0 Hbtok; isplitr; · iexact HisCI0
     isplitr
@@ -1349,7 +1349,7 @@ theorem bootstrapBackend.wp_proof
     ihave HmB := HmetaN $$ HnB Hsl
     wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCIP cl γ0.reg γ0.dn) (γ0.withPh π') cil γB
         (bootP (storage.openLimit cfg)) b _ (W64 0) ⟨W64 0, W64 0, W64 0, false⟩ rfl (Lk := Lk)
-        (M := bootTok γ0) (hM := lkMove_boot (γ0.withPh π') Lk))
+        (M := bootTok γ0) (hM := lkMoveK_boot (γ0.withPh π') Lk))
       $$ [Hst Hown HmB Hrt0 Hbtok] as ⟨Hst, Hown, HmB, Hrt, Hbtok⟩
     · iframe Hst Hown HmB Hrt0 Hbtok; isplitr; · iexact HisCI0
       isplitr

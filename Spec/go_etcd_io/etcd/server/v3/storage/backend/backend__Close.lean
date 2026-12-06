@@ -37,7 +37,7 @@ the data `D`: what the stopped batch lock held comes back at `D` (`bStopView`: i
 backend's file (`bFile`) holds `D` (bbolt's `DB.Close_kv`, the database taken from the stop's
 escrow, `bDoneEsc`). (G1 (β), 2026-11-28) At the backend's mode tag `t` (`isStopChansM`; `isStopChans` is the
 plain tag's): the file given back is `bClosedM γ t D`, the plain file at `none` and, in crash mode, the
-durable file of bbolt's crash-mode `DB.Close.specC` (the crash record, kept in the backend's commit invariant,
+durable file of bbolt's crash-mode `DB.Close.spec` at `inv` (the crash record, kept in the backend's commit invariant,
 handed to bbolt at its commit point) with its commit witness `recClosed γ` (T1, B4-R R4 point 3, 2026-12-05: the
 record's token discarded at `Close`'s commit, what `cmtKc_take` needs; until then over `γ.db`, without it). -/
 abbrev backend.backend.Close.spec : Prop :=

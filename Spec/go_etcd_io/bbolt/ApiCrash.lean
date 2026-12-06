@@ -16,7 +16,7 @@ the history's element of `ν` (`Dn`), which the next commit's record takes as it
   `fileHoldsMDur` is this one): bbolt's `fileHoldsM i D` with every byte durable (`durB`) and the
   size's crash bounds collapsed (`lo = hi = size`), written over bbolt's public API (`boltImage`,
   `boltImageRcpt`), so no new bbolt law is needed for it (`fileHoldsMDur_holds`, by
-  `fileHoldsM_of_image`). What the crash-mode `DB.Close` (`DB.Close.specC`) hands over in the record's
+  `fileHoldsM_of_image`). What the crash-mode `DB.Close` (`DB.Close.spec` at `inv`) hands over in the record's
   place; `backend.fileHoldsMDur_crash`: a file the new tree names comes back whole at the new
   generation.
 -/
@@ -329,7 +329,7 @@ theorem fileHoldsMDur_holds (i : Ino) (D : Data) :
 `Open.spec` (crash mode), takes): as `fileHoldsMDur`, not empty (an empty file is initialized by `Open`, which
 writes it), and the `OsMeta` has no sync cut (`cut = none`: the byte resources' candidates are the
 state's, as after a crash or a sync with the bytes) and knows the crash sizes, each the size (`xs`). What `bbolt`'s crash invariant needs of a file it takes in: a settled
-file after a crash has it (`backend.fileHoldsMDurC_crash`), and so has the file `DB.Close.specC` gives back; a
+file after a crash has it (`backend.fileHoldsMDurC_crash`), and so has the file `DB.Close.spec` at `inv` gives back; a
 settled file of known non-empty data (`fileHoldsMDurS_C`). ((iii′), 2026-12-05: the citation was of a
 `fileHoldsMDur_crashC` that never existed.) -/
 def fileHoldsMDurC (i : Ino) (D : Data) : IProp GF :=

@@ -1019,8 +1019,7 @@ theorem watchGRPCStream.run.wp_proof
             · -- (D25) a substream stopped for good, re-created after a reconnection: its dispatch fails
               ihave #Hu1 := Hup
               iunfold client.upAtOpt at Hupi
-              iunfold v3rpc.upAtW at Hu1 Hupi
-              ihave %Hceq := mono_list_idx_agree _ _ _ _ $$ Hu1 Hupi
+              ihave %Hceq := v3rpc.upAtW_agree _ _ _ _ $$ Hu1 Hupi
               have hc : c = client.createOfB P B := by injection Hceq
               subst hc
               by_cases hfail : addFails m.watchId m.canceled m.cancelReason
@@ -1282,8 +1281,7 @@ theorem watchGRPCStream.run.wp_proof
 
             ihave #Hu1 := Hup
             iunfold client.upAtOpt at Hupi
-            iunfold v3rpc.upAtW at Hu1 Hupi
-            ihave %Hceq := mono_list_idx_agree _ _ _ _ $$ Hu1 Hupi
+            ihave %Hceq := v3rpc.upAtW_agree _ _ _ _ $$ Hu1 Hupi
             have hc : c = client.createOfB P B := by injection Hceq
             subst hc
             by_cases hfail : addFails m.watchId m.canceled m.cancelReason

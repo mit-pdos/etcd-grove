@@ -74,7 +74,7 @@ public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.newSequential
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.newUniqueEphemeralKV
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.newUniqueEphemeralKey
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.newUniqueKV
-public import Proof.google_golang_org.protobuf.proto.Clone
+public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.putNewKV
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Error
@@ -86,6 +86,7 @@ public import Proof.go_etcd_io.etcd.client.v3.Compare
 public import Proof.go_etcd_io.etcd.client.v3.WithLease
 public import Proof.go_etcd_io.etcd.client.v3.experimental.recipes.waitEvents
 public import Proof.go_etcd_io.etcd.client.v3.withTop
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompareCodecOkLinked
 
 @[expose] public section
 
@@ -109,17 +110,9 @@ theorem v3.wp_Version :
     EtcdGrove.Version.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Version.wp_proof
 
-theorem proto.wp_Clone :
-    EtcdGrove.proto.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.proto.Clone.wp_proof
-
-theorem v3.wp_cloneCompare :
-    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.cloneCompare.wp_proof proto.wp_Clone
-
-theorem v3.Cmp.wp_Clone :
-    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+theorem proto.wp_ClonePb :
+    EtcdGrove.proto.ClonePb.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.proto.ClonePb.wp_proof
 
 theorem v3.Cmp.wp_ensureCompare :
     EtcdGrove.Cmp.ensureCompare.spec (GF := GF) (hG := hG) :=
@@ -132,10 +125,6 @@ theorem v3.wp_mustInt64 :
 theorem v3.wp_mustInt64orLeaseID :
     EtcdGrove.mustInt64orLeaseID.spec (GF := GF) (hG := hG) :=
   EtcdGrove.mustInt64orLeaseID.wp_proof v3.wp_mustInt64
-
-theorem v3.wp_Compare :
-    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem v3.wp_WithLease :
     EtcdGrove.WithLease.spec (GF := GF) (hG := hG) :=
@@ -268,6 +257,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptions]
 variable [EM : EtcdModel GF]
+
+theorem v3.wp_cloneCompare :
+    EtcdGrove.cloneCompare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.cloneCompare.wp_proof proto.wp_ClonePb pbCmpC_codecOk_linked
+
+theorem v3.Cmp.wp_Clone :
+    EtcdGrove.Cmp.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Cmp.Clone.wp_proof v3.wp_cloneCompare
+
+theorem v3.wp_Compare :
+    EtcdGrove.Compare.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.Compare.wp_proof v3.Cmp.wp_Clone v3.Cmp.wp_ensureCompare v3.wp_mustInt64 v3.wp_mustInt64orLeaseID
 
 theorem wp_putNewKV :
     EtcdGrove.recipes.putNewKV.spec (GF := GF) (hG := hG) :=

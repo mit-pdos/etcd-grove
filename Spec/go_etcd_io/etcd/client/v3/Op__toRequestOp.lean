@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozen
 
 @[expose] public section
 
@@ -33,7 +34,7 @@ abbrev Op.toRequestOp.spec : Prop :=
       ⌜∀ o ∈ t.leaves, (o.t = W64 1 ∨ o.t = W64 2 ∨ o.t = W64 3) ∧
         (o.t = W64 2 → o.ignoreValue = true → o.val = [])⌝ }}
     (App (Val (opv @!! go_etcd_io.etcd.client.v3.Op.ty @!! go!"toRequestOp")) (Val #()))
-  {{ (p : Loc), RET #p; reqOpAt p (OpT.wire t) }}
+  {{ (p : Loc), RET #p; reqOpFrozenAt p (OpT.wire t) }}
 
 end spec
 

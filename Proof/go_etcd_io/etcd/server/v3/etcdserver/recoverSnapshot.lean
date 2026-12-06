@@ -596,7 +596,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       · iframe Hslot HbM
       try wp_auto
       wp_apply (wp_ci_getAt hCIg CP γA cil γo Po bo (rsbBe bo) rt { s with k := W64 0 } hws.1 Lk
-          (bootTok γA) (lkMove_boot γA Lk))
+          (bootTok γA) (lkMoveK_boot γA Lk))
         $$ [Hst Hown Hat Hrt Htok] as ⟨Hst, Hown, Hat, Hrt, Htok⟩
       · iframe Hst Hown Hat Hrt Htok; iframe #
         icases Hsup with (%h | #h)
@@ -784,7 +784,7 @@ theorem recoverSnapshot.wp_proofAtM (nt : Bool)
       · iapply Hsp; iexact Hbi
       wp_apply (wp_ci_getAt hCIg CP (γA.withPh (futPhys π1 γB)) cil γB Pn b (rsbBe b) rt
           ⟨W64 0, π1.m0.1, W64 0, false⟩ rfl Lk (bootTok (γA.withPh (futPhys π1 γB)))
-          (lkMove_boot (γA.withPh (futPhys π1 γB)) Lk))
+          (lkMoveK_boot (γA.withPh (futPhys π1 γB)) Lk))
         $$ [Hst Hown HmB Hrt Htok] as ⟨Hst, Hown, HmB, Hrt, Htok⟩
       · iframe Hst Hown HmB Hrt Htok
         isplitr

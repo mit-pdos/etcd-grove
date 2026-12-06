@@ -2,7 +2,7 @@
 The proof of `Spec/go_etcd_io/bbolt/Open.lean` (U11g, `notes/bbolt-proof-plan.md`; design §3.11
 "Open"): the fields `Open` sets, the file opened and locked, initialized when empty (`DB.init`)
 or its page size read (`getPageSize`), unless `NoSync` the whole file synced with its bytes
-(`fdatasync.specS`; bbolt `c5a6065`, before the mapping since `2f6fcff`:
+(`fdatasync.wp_S`; bbolt `c5a6065`, before the mapping since `2f6fcff`:
 issues/bbolt-open-unsynced-meta-kill-then-power-loss.md; on an error, `db.close()`), the page pool,
 the mapping (`mmapUnlocked`, owned), the freelist loaded (`DB.loadFreelist.spec_open`: the core
 phase, `Open/Core`), the writer phase (`Open/Core.open_writer`), and, for a file with no synced
@@ -20,10 +20,11 @@ module
 public import Spec.go_etcd_io.bbolt.Open
 public import Spec.go_etcd_io.bbolt.Options__String
 public import Spec.go_etcd_io.bbolt.DB__Begin
+public import Spec.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.Tx__Commit_err
 public import Proof.go_etcd_io.bbolt.Open.CloseTok
 public import Spec.go_etcd_io.bbolt.fdatasync
-public import Proof.go_etcd_io.bbolt.Open.FdatasyncW
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.os.File__Stat
 public import Spec.os.OpenFileS
 public import Proof.os.WriteFileLemmas
@@ -314,8 +315,11 @@ macro "open_tx_exit" : tactic => `(tactic| (
   · iexact Hsl
   · open_args
   try wp_auto
-  wp_apply hClose dbl ⟨mkGs B, N⟩ $$ [Hclo]
-  · unfold isBolt boltCloser; rw [bnsOf_mkGs]; iframe Hclo; iexact Hbolt
+  wp_apply hClose CloseHold.tok dbl ⟨mkGs B, N⟩ p.ino D $$ [Hclo]
+  · simp only [closeHold]; unfold isBolt boltIno boltCloser; rw [bnsOf_mkGs]; iframe Hclo
+    isplitr
+    · iexact Hbolt
+    iexists _; iapply isBoltCoreP_t0At $$ Hcore
   iintro %cerr -
   ihave ⟨-, Hlk⟩ := open_lock B N γs 1 _ db_ptr dbl $$ [Hdpi Hs Hst']
   · iframe; iframe #
@@ -384,11 +388,11 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
     (hMmap : DB.mmapUnlocked.spec_own (GF := GF) (hG := hG))
     (hLoad : DB.loadFreelist.spec_open (GF := GF) (hG := hG))
     (hSync : DB.hasSyncedFreelist.spec (GF := GF) (hG := hG))
-    (hFds : fdatasync.specS (GF := GF) (hG := hG))
+    (hFds : fdatasync.spec (GF := GF) (hG := hG))
     (hPoison : DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
     (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
     (hCommit : Tx.Commit_err.spec (GF := GF) (hG := hG))
-    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
+    (hClose : DB.Close.spec (GF := GF) (hG := hG))
     (hclose : DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
@@ -879,7 +883,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
   -- moved before the mapping by `2f6fcff`; the poisoning since the fork's c7bf5a9, T1b): an
   -- invalid meta slot poisoned when the other is valid (`DB.poisonInvalidMeta.spec`, the file an
   -- image of `D` with `C`'s current slot, `openOK_poison`), then the whole file synced, its bytes
-  -- with it (`fdatasync.specS`); on an error, `db.close()` (no lock or mapping is held yet)
+  -- with it (`fdatasync.wp_S`); on an error, `db.close()` (no lock or mapping is held yet)
   obtain ⟨hmaps', hxl', hsz', hC, hBm'⟩ := HC
   wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗
       ∃ (C2 : CommitSt) (m2 : OsMeta) (xs2 : List ByteG),
@@ -929,7 +933,7 @@ private theorem Open.wp_proofG [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk]
       obtain ⟨C', hCp, hCtx⟩ : ∃ C' : CommitSt, openOK C' D m'' xs'' ∧ C'.txid = C.txid :=
         ⟨_, openOK_poison C D m' m'' xs' xs'' hC hxl' hpx hps, rfl⟩
       try wp_auto
-      wp_apply hFds dbl f fd p p.ino m'' xs'' (DFrac.own 1) (DFrac.own 1)
+      wp_apply fdatasync.wp_S hFds dbl f fd p p.ino m'' xs'' (DFrac.own 1) (DFrac.own 1)
         (OsMeta.covers_whole m'' hpl) $$ [file Hf Hfdo Hfm Hxs]
         as %serr ⟨file, Hf, Hfdo, Hsr⟩
       · iframe file Hf Hfdo Hfm Hxs; iframe #
@@ -1253,7 +1257,7 @@ set_option maxHeartbeats 4000000 in
 the file is in its crash invariant from then on and every later error is refuted (crash mode records
 `FsNoErr`); the reads (`Stat`, `needsInit`, `getPageSize`) take fractions of bbolt's shares,
 a file `needsInit` keeps is not re-initialized (its condition `initRedo` refuted at the commit, or
-`openOK_metaOverPages`), one it re-initializes is initialized in crash mode (`DB.init.specC`), the sync is `fdatasync.specR`'s, the mapping `mmapUnlocked.spec_ownB`'s,
+`openOK_metaOverPages`), one it re-initializes is initialized in crash mode (`DB.init.specC`), the sync is `fdatasync.wp_R`'s, the mapping `mmapUnlocked.spec_ownB`'s,
 and the core phase starts from the names the commit allocated. -/
 private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 62)]
@@ -1265,9 +1269,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     (hGPS : DB.getPageSize.spec_own (GF := GF) (hG := hG))
     (hMmapB : DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
     (hLoad : DB.loadFreelist.spec_open (GF := GF) (hG := hG))
-    (hFdsR : fdatasync.specR (GF := GF) (hG := hG))
+    (hFds : fdatasync.spec (GF := GF) (hG := hG))
     (hPzC : DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
-    (hFdsPz : fdatasync.specPz (GF := GF) (hG := hG))
     (hclose : DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
@@ -1750,8 +1753,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   obtain ⟨hok, hmaps, hxl, h8, hlt, hal, hmx, hmlo, hmhi, hCD⟩ := Hj
   try wp_auto
   -- `poisonInvalidMeta` (bbolt `c7bf5a9`, T1b), then `fdatasync` (`NoSync` off): either nothing
-  -- was written since the last sync (`fdatasync.specR`, `L = []`), or the poisoned slot's page alone
-  -- (`fdatasync.specPz`); either way idle at a committed state `C2` of the same data and txid
+  -- was written since the last sync (`fdatasync.wp_R`, `L = []`), or the poisoned slot's page alone
+  -- (`fdatasync.wp_Pz`); either way idle at a committed state `C2` of the same data and txid
   wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∗
       ∃ (C2 : CommitSt) (m2 : OsMeta) (xs2 : List ByteG),
         bMeta p C2 [] m2 ∗ bBytes p 0 (DFrac.own 1) xs2 ∗ openNames B C2 ∗ ⧖ C2.txid ∗
@@ -1770,7 +1773,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     try wp_auto
     icases Hr with (⟨Hm, Hb⟩ | ⟨%pg, %m', %ys, %Hpz, Hm, Hys, Hb0, Hb2⟩)
     · -- both metas valid, nothing written: nothing to sync but what was (`L = []`)
-      wp_apply hFdsR dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hns
+      wp_apply fdatasync.wp_R hFds dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hns
           (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [file Hf Hfdo Hm] as %serr ⟨file, Hf, Hfdo, -, Hsr⟩
       · iframe; iframe #
@@ -1791,7 +1794,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
       obtain ⟨hpgz, hsz', hmp', hys⟩ := Hpz
       imod openNames_cur B C (C.setSlot (pzSlot C) pg) (treeData_setSlot _ _ _) (setSlot_txid _ _ _)
         $$ Hnames with Hnames
-      wp_apply hFdsPz dbl f fd p c C pg m' (4096 * pzSlot C) ys (DFrac.own 1) (DFrac.own 1) hpc hns
+      wp_apply fdatasync.wp_Pz hFds dbl f fd p c C pg m' (4096 * pzSlot C) ys (DFrac.own 1) (DFrac.own 1) hpc hns
         rfl hys $$ [file Hf Hfdo Hm Hys] as %serr ⟨file, Hf, Hfdo, %hse, %m2, %ys', Hm, Hys, %Hm2⟩
       · iframe; iframe #
       subst hse
@@ -2499,22 +2502,20 @@ theorem Open.wp_proof [sync.Assumptions]
     (hMmap : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.mmapUnlocked.spec_own (GF := GF) (hG := hG))
     (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
     (hSync : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.hasSyncedFreelist.spec (GF := GF) (hG := hG))
-    (hFds : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specS (GF := GF) (hG := hG))
+    (hFds : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.spec (GF := GF) (hG := hG))
     (hPoison : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.poisonInvalidMeta.spec (GF := GF) (hG := hG))
     (hBegin : DB.Begin.spec (GF := GF) (hG := hG))
     (hCommit : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], Tx.Commit_err.spec (GF := GF) (hG := hG))
-    (hClose : DB.Close.specTok (GF := GF) (hG := hG))
+    (hClose : DB.Close.spec (GF := GF) (hG := hG))
     (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
     (hModeStr : fs.FileMode.String.spec (GF := GF) (hG := hG))
     (hMmapB : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
-    (hFdsR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG))
     (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
-    (hFdsPz : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specPz (GF := GF) (hG := hG))
     (hInitC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.init.specC (GF := GF) (hG := hG)) :
     Open.spec (GF := GF) (hG := hG) := by
   intro _ _ _ _ _ hd N R d b dq j qc h mode opts dqo o D hb hprem
@@ -2578,7 +2579,7 @@ theorem Open.wp_proof [sync.Assumptions]
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, ⟨Hown, Hau⟩, Hopts, %Hok, Hlgr⟩ HΦ
   icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
-  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsR hPzC hFdsPz hclose
+  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFds hPzC hclose
     hLogger hOptStr hModeStr hInitC _ _ _ N (child d b) mode opts (dfHalf dqo) o D Q
     (¬ PathFits (child d b)) (opts ↦{dfHalf dqo} v) hfs
     (optsW_timeout False opts (dfHalf dqo) v hv.2.1)

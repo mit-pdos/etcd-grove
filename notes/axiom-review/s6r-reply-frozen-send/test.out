@@ -1,0 +1,74 @@
+=== RUN   TestSchemasAreDecoderRouting
+    s6r_test.go:520: etcdserverpb.ResponseHeader          schema map[1:[0] 2:[0] 3:[0] 4:[0] 5:[0]] == the decoder's routing for numbers 1..7, wire types 0,1,2,3,5
+    s6r_test.go:520: mvccpb.KeyValue                      schema map[1:[2] 2:[0] 3:[0] 4:[0] 5:[2] 6:[0]] == the decoder's routing for numbers 1..8, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.PutResponse             schema map[1:[2] 2:[2]] == the decoder's routing for numbers 1..4, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.RangeResponse           schema map[1:[2] 2:[2] 3:[0] 4:[0]] == the decoder's routing for numbers 1..6, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.DeleteRangeResponse     schema map[1:[2] 2:[0] 3:[2]] == the decoder's routing for numbers 1..5, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.CompactionResponse      schema map[1:[2]] == the decoder's routing for numbers 1..3, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.TxnResponse             schema map[1:[2] 2:[0] 3:[2]] == the decoder's routing for numbers 1..5, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.ResponseOp              schema map[1:[2] 2:[2] 3:[2] 4:[2]] == the decoder's routing for numbers 1..6, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.LeaseRevokeResponse     schema map[1:[2]] == the decoder's routing for numbers 1..3, wire types 0,1,2,3,5
+    s6r_test.go:520: etcdserverpb.LeaseKeepAliveResponse  schema map[1:[2] 2:[0] 3:[0]] == the decoder's routing for numbers 1..5, wire types 0,1,2,3,5
+--- PASS: TestSchemasAreDecoderRouting (0.00s)
+=== RUN   TestF10InjectionsExcluded
+    s6r_test.go:617: PutResponse                  3 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: RangeResponse                4 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: DeleteRangeResponse          4 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: CompactionResponse           2 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: TxnResponse                  34 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: LeaseRevokeResponse          2 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: LeaseKeepAliveResponse       2 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:617: LeaseKeepAliveResponse/nohdr 1 levels, every declared field of each injected: none ufWire-admissible
+    s6r_test.go:619: 229 injections (every declared field of every level), 229 override the client's decode, 0 admitted
+--- PASS: TestF10InjectionsExcluded (0.03s)
+=== RUN   TestUfWireMirrorVsDecoder
+    s6r_test.go:782: 10002-deep group: ufWire=false decoder err=proto: cannot parse invalid wire-format data
+    s6r_test.go:786: 36417 admitted byte strings (random + mutated + 10001-deep groups): every one kept verbatim as unknown, no known field set, no error (0 mismatches)
+--- PASS: TestUfWireMirrorVsDecoder (0.32s)
+=== RUN   TestAdmissibleHarmless
+    s6r_test.go:854: PutResponse                  3 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: RangeResponse                4 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: DeleteRangeResponse          4 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: CompactionResponse           2 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: TxnResponse                  34 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: LeaseRevokeResponse          2 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: LeaseKeepAliveResponse       2 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:854: LeaseKeepAliveResponse/nohdr 1 levels x 300 random admissible fillings x 2 senders: known fields and model unchanged, bytes kept at their level
+    s6r_test.go:856: 4800 round trips
+--- PASS: TestAdmissibleHarmless (0.56s)
+=== RUN   TestRecvAtFrozen
+    s6r_test.go:978: Put             3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: Range           3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: DeleteRange     3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: Compaction      3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: Txn             3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: LeaseRevoke     3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+    s6r_test.go:978: LeaseKeepAlive  3000 random frozen replies (half with admissible uf at every level, shared elements): decode's xToM == sent's, presences kept
+--- PASS: TestRecvAtFrozen (0.78s)
+=== RUN   TestTxnDepthBoundary
+    s6r_test.go:1071: txnRespDepth= 9998 (goDepth  9998) etcd-v1: encode ok (98134 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth= 9998 (goDepth  9998) grpc-v2: encode ok (98134 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth= 9999 (goDepth  9999) etcd-v1: encode ok (98141 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth= 9999 (goDepth  9999) grpc-v2: encode ok (98141 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth=10000 (goDepth 10000) etcd-v1: encode ok (98154 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth=10000 (goDepth 10000) grpc-v2: encode ok (98154 bytes), client decode err=<nil>
+    s6r_test.go:1071: txnRespDepth=10001 (goDepth 10001) etcd-v1: encode ok (98161 bytes), client decode err=proto: exceeded maximum recursion depth
+    s6r_test.go:1071: txnRespDepth=10001 (goDepth 10001) grpc-v2: encode ok (98161 bytes), client decode err=proto: exceeded maximum recursion depth
+    s6r_test.go:1071: txnRespDepth=10002 (goDepth 10002) etcd-v1: encode ok (98174 bytes), client decode err=proto: exceeded maximum recursion depth
+    s6r_test.go:1071: txnRespDepth=10002 (goDepth 10002) grpc-v2: encode ok (98174 bytes), client decode err=proto: exceeded maximum recursion depth
+    s6r_test.go:1096: depth 10000 + a 10001-deep unknown group at the innermost level: decode err=<nil>
+    s6r_test.go:1108: 2000 random Txn shapes: txnRespDepth == the decoder's message nesting
+--- PASS: TestTxnDepthBoundary (4.39s)
+=== RUN   TestGrpcEndToEnd
+    s6r_test.go:1238: 200 calls of each of Put, Range, DeleteRange, Compact, Txn, LeaseRevoke and 200 KeepAlive replies, random frozen replies with admissible uf at every level: the client's decode is recv at the sent model
+    s6r_test.go:1245: Txn reply of txnRespDepth 10000 through grpc: err=<nil>
+    s6r_test.go:1245: Txn reply of txnRespDepth 10001 through grpc: err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestGrpcEndToEnd (1.03s)
+=== RUN   TestConcurrentSharedSends
+    s6r_test.go:1309: 16 goroutines x 50: concurrent grpc Txn replies of one shared (DAG) frozen reply + concurrent direct marshals: all decode to 497-byte model
+--- PASS: TestConcurrentSharedSends (0.11s)
+=== RUN   TestRangeKvsFreshAtReceiver
+    s6r_test.go:1328: a sent Kvs repeating one pointer decodes to three distinct fresh KeyValues in a fresh slice
+--- PASS: TestRangeKvsFreshAtReceiver (0.00s)
+PASS
+ok  	s12rs.test/s6r	7.232s

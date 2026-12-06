@@ -31,7 +31,6 @@ axiom pbTxnRequestT_reg
 axiom pbTxnResponseT_reg
 axiom promSrvMetrics
 axiom prometheus.HistogramVec.WithLabelValues.wp_proof
-axiom proto.Clone.wp_proof
 axiom proto.EqualStatus.wp_proof
 axiom proto.Marshal.wp_proof
 axiom proto.MarshalIRR.wp_proof

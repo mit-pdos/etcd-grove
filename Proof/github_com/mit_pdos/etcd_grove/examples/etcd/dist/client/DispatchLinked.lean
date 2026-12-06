@@ -13,7 +13,7 @@ kind, their callees' proofs linked:
   `Auth_*` admin axioms), authLease `wp_RunAuthLease` (F7 fork, `RunAuthLeaseLinked`: `RunAuthLease` over the
   authd interim contracts, the `Lease_*On_dist` ones among them).
 - `wp_NodeDeploymentFull : NodeDeployment.spec`: `NodeDeployment`, `NodeMain` (F8's proofs) with the kv arm M1's
-  (`NodeMain.wp_proofKv`, `kvremote.wp_Node`), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
+  (`NodeMain.wp_proofKv`, `kvremote.wp_Node`, at `kvAll` for kv and `isPut` for cache), the writer arm `wp_NodeMainWatch` (N10a, `WatchLinked`) and the auth
   arm `wp_NodeMainAuth` (F7 S13, `PrincipalsLinked`: the principal machines, over the authd interim contracts).
 
 No hypothesis, no `sorry`; the axioms are the workloads' interim contracts (`#print axioms` below).
@@ -89,8 +89,8 @@ theorem wp_NodeDeploymentFull [HasExt reflectExt] [ThreadBoundLe GF (2 ^ 30)] : 
   NodeDeployment.wp_proof wp_WellFormed Deployment.wp_Endpoints Deployment.wp_Node
     (NodeMain.wp_proof wp_NodeCount
       (by
-        intro π ρ
-        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_Node (ρ := ρ)))
+        intro π ρ G
+        exact NodeMain.wp_proofKv _ wp_NodeCount Rotate.wp_proof (EtcdGrove.kvremote.wp_Node (ρ := ρ) G))
       wp_NodeMainWatch wp_NodeMainAuth)
 
 end links

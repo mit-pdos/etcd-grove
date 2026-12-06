@@ -70,7 +70,7 @@ theorem Cursor.Last.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
   ihave #Hpkg := (rdTxK_pkgInit _ tx .loan q T v) $$ Hk
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
   · iPkgInit
-  icases rdTxK_flags_acc K tx .loan q T v $$ Hk with ⟨Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
+  icases rdTxK_flags_acc K tx .loan q T v $$ Hk with ⟨%mg, -, Hmg, Hdb, Hw, -, %Hdbn, Hkcl⟩
   unfold rBktP
   icases Hb with ⟨#HIB, #Htx, #Hbks, #Hpage, #Hroot, #Hnodes, #Hhdr, #Hil⟩
   wp_auto

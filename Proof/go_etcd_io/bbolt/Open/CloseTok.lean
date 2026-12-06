@@ -1,6 +1,6 @@
 /-
-`DB.Close` by the closer token's holder, an internal spec (`DB.Close.specTok`, session S3f) and the pieces the
-canonical `DB.Close.spec`'s proof (`DB__Close.lean`) shares (U11d, `notes/bbolt-proof-plan.md`): `rwlock`,
+`DB.Close` by the closer token's holder (`DB.Close.wp_tok`, session S3f: `DB.Close.spec`'s case `tok`) and the
+pieces the other cases' proof (`DB__Close.lean`) shares (U11d, `notes/bbolt-proof-plan.md`): `rwlock`,
 `metalock` and `mmaplock` (through its guard, `Pm 1`), deferred unlocks, then `db.close()`. Closed
 already (`rwR`'s `closedR`): `close` sees `opened` false (`DB.close.spec_closed`). Open: the writer
 side idle (`wdbOwn`), `metaR`'s and `Pm 1`'s halves join the fields, the mapping's cells are
@@ -18,6 +18,7 @@ public import Proof.go_etcd_io.bbolt.Mmap.RemapGather
 public import Proof.go_etcd_io.bbolt.Mmap.RemapLost
 public import Perennial.Proof.sync.Results
 public import Spec.go_etcd_io.bbolt.fdatasync
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Proof.go_etcd_io.bbolt.Open.Facts
 import all Spec.go_etcd_io.bbolt.Api
 
@@ -220,7 +221,7 @@ database returns `nil`): the error returned is `close`'s, or the sync's before i
 `1710e5c`), which only a failing file system gives. -/
 private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.nil)
     (hOwned : DB.close.spec_ownedQ (GF := GF) (hG := hG) Q)
-    (hSyncR : fdatasync.specR (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
     {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
       (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
     {{ (err : GoInterface), RET #err; ⌜Q err ∨ ¬ FsNoErr⌝ }} := by
@@ -307,7 +308,7 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
     cases nos
     · -- `NoSync` false: the sync
       try wp_auto
-      wp_apply hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
+      wp_apply fdatasync.wp_R hSyncR db w.f w.fd p w.C [] w.m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hnsp
           (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
         $$ [Hfile Hfo Hfd Hosm] as %serr ⟨Hfile, Hfo, Hfd, -, Hsr⟩
       · iframe; iframe #
@@ -400,21 +401,15 @@ private theorem DB.Close.wp_proofQ (Q : GoInterface → Prop) (hQ : Q interface.
   iapply HΦ
   ipureintro; exact hv
 
-/-- **`db.Close()` by the closer token's holder, nothing about the file** (an internal spec, session
-S3f: `Open`'s error exits after the database is built close it while keeping the client's
-`boltState`, which `DB.Close.spec`, the canonical spec, consumes). -/
-abbrev DB.Close.specTok : Prop :=
-  ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName),
-  {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
-    (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err; True }}
-
-omit [ExtSemantics fsExt] [FsSemOk] hos in
-theorem DB.Close.wp_proofTok
-    (hOwned : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
-    (hSyncR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG)) :
-    DB.Close.specTok (GF := GF) (hG := hG) := by
-  intro _ _ _ db γ
+/-- **`db.Close()` by the closer token's holder, nothing about the file**: `DB.Close.spec`'s case
+`tok` (session S3f: `Open`'s error exits after the database is built close it while keeping the
+client's `boltState`), from `DB.Close.wp_proofQ` at `Q := fun _ => True`. -/
+theorem DB.Close.wp_tok
+    (hOwned : DB.close.spec_owned (GF := GF) (hG := hG))
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG)) (db : Loc) (γ : BoltName) :
+    {{ isBolt (GF := GF) db γ ∗ boltCloser γ }}
+      (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
+    {{ (err : GoInterface), RET #err; True }} := by
   iintro %Φ Hpre HΦ
   iapply DB.Close.wp_proofQ (fun _ => True) trivial (DB.close.spec_ownedQ_of hOwned) hSyncR db γ $$ Hpre
   inext

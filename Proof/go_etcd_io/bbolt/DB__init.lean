@@ -19,7 +19,7 @@ public import Proof.go_etcd_io.bbolt.Mmap.Infra
 public import Proof.go_etcd_io.bbolt.Commit.MetaPage
 public import Spec.go_etcd_io.bbolt.DB__pageInBuffer
 public import Spec.go_etcd_io.bbolt.fdatasync
-public import Proof.go_etcd_io.bbolt.Open.FdatasyncW
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetId
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetFlags
 public import Spec.go_etcd_io.bbolt.internal.common.Page__SetCount
@@ -150,7 +150,7 @@ theorem osBytes_app (p : BFile) (off : Nat) (dq : DFrac) (xs ys : List ByteG) :
 theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hImage : DB.initImage.spec (GF := GF) (hG := hG))
     (hWriteAt : os.File.WriteAt.spec (GF := GF) (hG := hG))
-    (hSync : fdatasync.specW (GF := GF) (hG := hG)) :
+    (hSync : fdatasync.spec (GF := GF) (hG := hG)) :
     DB.init.spec (GF := GF) (hG := hG) := by
   intro db f fd p lg m xs dqf dqw hdb hsz hxl hmaps
   wp_start as ⟨#Hos, #Hps, #Hlg, #Hlgok, Hwa, Hf, Hfo, Hfd, Hm, Hxs⟩
@@ -278,7 +278,7 @@ theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     -- the first sync
     ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
     · rw [fileOwn_eq]; iexact Hfo
-    wp_apply hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
+    wp_apply fdatasync.wp_W hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
       as %e2 ⟨Hf, Hfo, Hfd, ⟨%m2, Hm, %Hm2⟩, Hr⟩
     · iframe #; iframe
     icases Hr with (%He | ⟨%He, #Hfe⟩)
@@ -408,7 +408,7 @@ theorem DB.init.wp_proof (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       -- the second sync
       ihave Hfo : fileOwn f fd p.path (DFrac.own 1) $$ [Hfo]
       · rw [fileOwn_eq]; iexact Hfo
-      wp_apply hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
+      wp_apply fdatasync.wp_W hSync db f fd p p.ino _ dqf (DFrac.own 1) $$ [Hf Hfo Hfd Hm]
         as %e3 ⟨Hf, Hfo, Hfd, ⟨%m3, Hm, %Hm3⟩, Hr⟩
       · iframe #; iframe
       icases Hr with (%He | ⟨%He, #Hfe⟩)

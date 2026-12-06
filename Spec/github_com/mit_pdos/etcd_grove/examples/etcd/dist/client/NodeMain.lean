@@ -4,10 +4,11 @@ endpoints `eps`.
 - `NodeMain.spec` (F8, `notes/etcd-dist-plan.md` §27.3): **every arm**, from the client machine's share
   `wlNodeShare w c addr eps` (`client/Shares.lean`; its kv and writer arms at `Rotate(eps, c)`, its auth arm
   `authNodePre` at `eps`: F7 S13), its level token, and the pure facts the dispatch and the boot give (`wlPure w`: the client
-  count's bound; at most `typed.maxMembers` endpoints; the endpoints plain; `nodeMachinePure`). kv: `kvremote.Node`; watch,
-  cache: the writer (`NodeMainWatch.spec`); auth: the principal machine (`NodeMainAuth.spec`); the other kinds
+  count's bound; at most `typed.maxMembers` endpoints; the endpoints plain; `nodeMachinePure`). kv and cache:
+  `kvremote.Node` (`NodeMain.specKv`, at `kvNodePreL kvAll` and `kvNodePreL isPut`); watch: the writer
+  (`NodeMainWatch.spec`); auth: the principal machine (`NodeMainAuth.spec`); the other kinds
   have no client machine (it returns).
-- `NodeMain.specKv` (M1): **the kv arm only**: of a `kv` workload, when `c` is one of its
+- `NodeMain.specKv` (M1): **the kv arm only** (kinds `KV`, 0, and `Cache`, 2, which share it): of such a workload, when `c` is one of its
   client machines and `eps` is not empty, `kvremote.Node(c, addr, Rotate(eps, c))`; otherwise it returns.
 Proved for any precondition `NP` of `Node`. `Rotate`'s index
 arithmetic needs `c + len(eps)` within `int`, for a `c` that passes the guard (`0 ≤ c < clients`): the
@@ -39,12 +40,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : client.Assumptions]
 
-/-- Of a `kv` workload, from `Node`'s precondition at `c`, `addr` and the rotated endpoints, `NodeMain`
+/-- Of a `kv` or `cache` workload, from `Node`'s precondition at `c`, `addr` and the rotated endpoints, `NodeMain`
 does not panic. -/
 abbrev NodeMain.specKv (NP : w64 → GoString → List GoString → IProp GF) : Prop :=
   ∀ (w : Workload) (c : w64) (addr : GoString) (eps : GoSlice) (epsL : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      ⌜w.kind = W64 0 ∧
+      ⌜(w.kind = W64 0 ∨ w.kind = W64 2) ∧
         (0 ≤ sint.Z c → sint.Z c < sint.Z w.clients → sint.Z c + epsL.length ≤ 2 ^ 63)⌝ ∗ eps ↦*□ epsL ∗ NP c addr (rotateL epsL (sint.nat c)) }}
     (App (App (App (App (Val (@! client.NodeMain)) (Val #w.val)) (Val #c)) (Val #addr)) (Val #eps))
   {{ RET #(); True }}

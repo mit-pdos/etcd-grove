@@ -5613,6 +5613,27 @@ under that later until the give-back; `giveBackL` takes `R`. Worked around local
 copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
 `giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
 
+## A leveled wait-group join with the slot's level as a parameter (`tokJoinL` at slot level `s`) (2026-12-05, #84 cachelin bound (6))
+
+**Needed by** perclient's `History` (`Proof/.../lintest/perclient/History.lean`): it runs one goroutine per client,
+`wg.Add(1); go ...` (perclient.go:52-58). `WaitGroup`'s counter is an `int32` of the goroutines added and not done,
+and the cache workload has `2w` clients with no bound below `2^31` (`RunCache.spec`; coordinator-E/Upamanyu, #84
+7448747328, 7448942926). So the counter has to be bounded by the live goroutines (thread tokens), as Perennial's
+`sync.tokJoinL` does. But `tokJoinL`'s slot keeps the fresh token's level `0` (the goroutine runs with
+`threadTokFrom 1`), and `History`'s client goroutines lend `apply` their levels `0` and `1` (`perclient.applyTok`):
+the cache's `Get` (with the client v3 specs) takes level `0`, and the cache workload's reader pool level `1`.
+
+**Workaround** (temporary): `Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/perclient/TokJoinLS.lean`, a proved
+copy of `Perennial/Proof/sync/WaitGroupTokJoinL.lean` (namespace `sync.tokJoinLS`) with the slot's level a
+parameter `s`. The invariant holds the started goroutines' level-`s` tokens, `start` takes a level-`s` token, and
+`Done` returns one. `start_threadTok`/`wp_fork` are not copied (the caller splits the fresh token). There is one new
+lemma, `pending_two`: a level-`p` token besides a pending one gives `2 < threadBound GF`, so a caller can split levels
+up to `2` off the fresh token. `History` uses it at pending level `0` (the adder's) and slot level `2`.
+
+**The general fix**: parametrize `sync.tokJoinL` by the slot level (`tokJoinL` today is `s = 0`), with `start` at
+level `s`, `wp_fork` splitting the fresh token at `s` (a `threadTok ⊣⊢ levelTok s ∗ (the other levels)` lemma in
+`GooseLang/Threads.lean`), and `pending_two`. Existing users are unchanged at `s = 0`. Then `TokJoinLS.lean` goes,
+and `History` names Perennial's join.
 ## `bytes.Reader`'s functions translated (`NewReader`, `Len`, `Read`) (2026-12-05, T5(b) of `notes/ttlhttp-plan.md`)
 
 **Needed by** `leasehttp.TimeToLiveHTTP` and `RenewHTTP`: each sends `http.NewRequest(POST, url, bytes.NewReader(lreq))`.

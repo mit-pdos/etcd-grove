@@ -21,6 +21,7 @@ vocab Spec.go_etcd_io.bbolt.CrashAssumption
 vocab Spec.go_etcd_io.bbolt.ApiCrash
 vocab Spec.go_etcd_io.bbolt.ApiInitLeft
 vocab Spec.go_etcd_io.bbolt.ApiOpen
+vocab Spec.go_etcd_io.bbolt.ApiClose
 
 ## The API: the vocabulary (pure data, the sealed predicates and their laws), the logger contract,
 ## the options and their trust-boundary axioms
@@ -35,6 +36,9 @@ importable Spec.go_etcd_io.bbolt.ApiInitLeft
 importable Spec.go_etcd_io.bbolt.ApiCrash
 # #88 B7′ (2026-12-05): the vocabulary of the one Open.spec (who holds the file: OpenHold)
 importable Spec.go_etcd_io.bbolt.ApiOpen
+# #88 (2026-12-05, coordinator-E 7449513246): the vocabulary of the one DB.Close.spec (who holds the
+# other half of the committed data: CloseHold)
+importable Spec.go_etcd_io.bbolt.ApiClose
 importable Spec.go_etcd_io.bbolt.Logger
 importable Spec.go_etcd_io.bbolt.Options
 importable Proof.go_etcd_io.bbolt.Options
@@ -43,6 +47,8 @@ importable Proof.go_etcd_io.bbolt.Options
 importable Spec.go_etcd_io.bbolt.Open
 importable Spec.go_etcd_io.bbolt.DB__Close
 importable Spec.go_etcd_io.bbolt.DB__Begin
+# #88 B2 (2026-12-06): `View`, a managed read transaction (the callback gets half of it)
+importable Spec.go_etcd_io.bbolt.DB__View
 importable Spec.go_etcd_io.bbolt.DB__Info
 importable Spec.go_etcd_io.bbolt.DB__Stats
 importable Spec.go_etcd_io.bbolt.Tx__Commit

@@ -47,7 +47,7 @@ theorem build.wp_proof (wp_BuildServer : etcdstart.BuildServer.specF (GF := GF) 
   (try wp_auto)
   iapply HΦ
   isplitl [HR]; · iexact HR
-  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -, #Hdd⟩)
+  icases Hres with (⟨%Herr, Htok⟩ | ⟨%Herr, Htok, Hmb, -, #Hdd, #Hret⟩)
   · ileft; iframe Htok; ipureintro; exact Herr
   · iright; iframe; iframe #; ipureintro; exact Herr
 

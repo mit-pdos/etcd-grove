@@ -28,7 +28,10 @@
 // Clients on separate machines (the plan's §2, the user's decision; stage D8): a workload with
 // several clients (kv, watch, cache, auth) runs each client on a machine of its own, which serves
 // the orchestrator's calls through examples/lib/remote (NodeMain, nodes.go), and the orchestrating
-// part (generating the operations, recording the history, the check) on this machine.
+// part (generating the operations, recording the history, the check) on this machine. Two
+// workloads check a history with porcupine against txnlin's model (txnwork.Model): kv's (its
+// clients' operations) and cache's (its writers' Puts, each a call to a client machine, with the
+// default, linearizable, cache Gets of readers on this machine, which owns the cache).
 package client
 
 import (
@@ -45,26 +48,32 @@ import (
 
 // Result is how a workload ended without a panic: Checked if its checks ran (and passed: a failed
 // check is a panic), otherwise Why names the step that ended it (an error, a stream that ended, a
-// lease never seen gone): the specs allow every step to fail.
+// lease never seen gone): the specs allow every step to fail. Note is what a checked workload reports
+// of the history it checked, for the test to see that the check was not vacuous (the cache
+// workload's counts); it checks nothing.
 type Result struct {
 	Checked bool
 	Why     string
+	Note    string
 }
 
 // checked and ended are a workload's results.
 func checked() Result         { return Result{Checked: true} }
 func ended(why string) Result { return Result{Why: why} }
 func (r Result) String() string {
+	if r.Checked && r.Note != "" {
+		return "checked (" + r.Note + ")"
+	}
 	if r.Checked {
 		return "checked"
 	}
 	return "ended: " + r.Why
 }
 
-// The prefixes of the workloads that write keys under a prefix of their own (see the package doc).
+// The prefixes of the workloads that write keys under a prefix of their own (see the package doc;
+// the cache workload's, cachePrefix, is txnwork's key space, watch.go).
 const (
 	watchPrefix   = "wk/"
-	cachePrefix   = "ck/"
 	compactPrefix = "cw/"
 	putgetPrefix  = "pg/"
 	durablePrefix = "du/"

@@ -265,7 +265,7 @@ theorem wr_names_alloc (c : TxViewC) (x : TxX) (v : View) (hb : v.base ≠ null)
     rw [GMap.lookup_insert_ne _ _ hb]; exact GMap.lookup_empty _
   imod (ghost_map_insert_persist (GF := GF) null v hnb) $$ Hw with ⟨Hw, #Hf0⟩
   imodintro
-  iexists ⟨γv, γe, γb, default, γn, γd, γp, γw⟩
+  iexists ⟨γv, γe, γb, default, γn, γd, γp, γw, default⟩
   iframe
   iframe #
   unfold vwOwn
