@@ -147,9 +147,9 @@ theorem cut_flush {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (Mr : WalMarshal)
   · ihave Hws := wal.tailWriterWNE hc Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz $$ Harea
     wp_apply (wp_flushNE e (wal.fileWi f)
         (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz) (fun _ _ => iprop(False))
-        (tailOkWNE Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
+        (tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
         (fun _ _ hp hy => tailOkWNE_prefix hp hy)
-        ⟨hokW, by have := hroom hc; simp only [List.length_append]; omega⟩) $$ [Hws]
+        ⟨hokW, Or.inl (by have := hroom hc; simp only [List.length_append]; omega)⟩) $$ [Hws]
         [Henc Htw] as %err ⟨Henc, Hres⟩
     · iexact Hws
     · iframe; iframe #

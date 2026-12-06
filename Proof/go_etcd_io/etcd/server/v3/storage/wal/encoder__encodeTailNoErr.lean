@@ -37,14 +37,15 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.wp_proofTailNoErr
   iintro %Φ ⟨#Harea, #Henv, Henc, HW, Hrec⟩ HΦ
   icases ownEncoder_pend_le e (wal.fileWi f) c pend $$ Henc with ⟨%hpl, Henc⟩
   have hfr := frame_walRecEnc_lt ⟨t, hash.crc32.crc32c c d, d⟩ hrs
-  have hok : tailOkWNE Mr H md cuts o0 (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)) := by
-    refine ⟨⟨hpre, ?_⟩, hroom⟩
+  have hok : tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr H md cuts o0
+      (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)) := by
+    refine ⟨⟨hpre, ?_⟩, Or.inl hroom⟩
     simp only [List.length_append] at hroom ⊢
     have : maxBytes = 0xffffffff000 := rfl
     omega
   ihave #Hwr := wal.tailWriterWNE (W := W) hS0 Mr R jr r f fd name dir γ i H md cuts o0 sz $$ Harea
   ihave #Hsp := wp_encode e (wal.fileWi f) (walTailWS (W := W) f fd name dir γ i H md cuts o0 sz)
-    (fun _ _ => iprop(False)) (tailOkWNE Mr H md cuts o0) out pend c rp t d hrs
+    (fun _ _ => iprop(False)) (tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr H md cuts o0) out pend c rp t d hrs
     (fun _ _ hp hy => tailOkWNE_prefix hp hy) hok $$ Hwr
   wp_apply Hsp $$ [Henc HW Hrec] as %err ⟨%pend', Henc, Hro, Hres⟩
   · iframe Henv Henc Hrec

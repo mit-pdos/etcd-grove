@@ -80,9 +80,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
   simp only [decide_eq_false Hen]
   wp_auto
   icases ownEncoder_pend_le e (wal.fileWi f) (h.crc Mr) h.pend $$ Henc with ⟨%hpl, Henc⟩
-  have hokW : tailOkWNE Mr h.H h.md h.cuts h.o0 (h.out ++ h.pend) :=
+  have hokW : tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr h.H h.md h.cuts h.o0 (h.out ++ h.pend) :=
     ⟨⟨by rw [(WalHS.split_rest0 hsplit hrest).1]; exact List.prefix_refl _,
-      by simp only [List.length_append]; omega⟩, by simp only [List.length_append]; omega⟩
+      by simp only [List.length_append]; omega⟩, Or.inl (by simp only [List.length_append]; omega)⟩
   ihave Htw := (show walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW ⊢
       walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out by
     unfold walTailWS; rw [Nat.max_eq_left hoff]
@@ -90,7 +90,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
   ihave Hws := wal.tailWriterWNE hS0 Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz $$ Harea
   wp_apply (wp_flush e (wal.fileWi f)
       (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz) (fun _ _ => iprop(False))
-      (tailOkWNE Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
+      (tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
       (fun _ _ hp hy => tailOkWNE_prefix hp hy) hokW) $$ [Hws]
       [Henc Htw] as %err ⟨Henc, Hres⟩
   · iexact Hws

@@ -4,7 +4,9 @@
 
 `wp_tailPWriteFinishWNE`: `wp_tailPWriteFinishW` (`TailWriterW.lean`) over a semantics whose steps satisfy
 the premise **no I/O error on chosen files** (every inode covered), at an offset below `maxBytes`: the
-same proof with `wp_osPWriteFinishKNE` in place of `wp_osPWriteFinishK`, the errno 0. The first brick of
+same proof with `wp_osPWriteFinishKNE` in place of `wp_osPWriteFinishK`, the errno 0. Under `NoFileMax`
+(`FsStepSat (NoFileMax Sio)`, the semantics with the stall, `notes/wal-hdl-room.md`) at any offset: a write
+at or past `maxBytes` only stalls (`wp_ext_postS` with no value outcome). The first brick of
 an error-free tail writer (the rest: `notes/wal-units/noioerr.md`, "What is left").
 -/
 module
@@ -32,7 +34,7 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **`wp_tailPWriteFinishW` with no errno** (`NoIoErr`, every inode covered; the write's offset below
-`maxBytes`): as `wp_tailPWriteFinishW`, the `k`
+`maxBytes`, or `NoFileMax`, where a write at or past it only stalls): as `wp_tailPWriteFinishW`, the `k`
 bytes written (`wp_osPWriteFinishK true`), the write position past them (or where it was), the file idle;
 the size `pwSize` (below `maxBytes` if it grew: `PwCut`); the program's tail facts `TailMetaL`, and
 `TailMetaW` after a write of all of its data up to `E`; the write's range carries its candidate on every
@@ -41,7 +43,8 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
     (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino)
     (fl : SegFl) (E : Nat) (Φ : val → IProp GF) (hrz : fl.rz = none) (hn : 0 < fl.n)
     (hm : TailMetaL fl.m fl.bs E) (hoffl : fl.off ≤ fl.m.size) (hwrf : fl.off ≤ wr)
-    (hE : fl.off + fl.data.length ≤ E) (hoffM : fl.off < maxBytes) (hS : fl.data <+: (tailStream Mr H md cuts).drop fl.off) :
+    (hE : fl.off + fl.data.length ≤ E) (hoffM : fl.off < maxBytes ∨ Nonempty (FsStepSat (NoFileMax Sio)))
+    (hS : fl.data <+: (tailStream Mr H md cuts).drop fl.off) :
     ⊢ walAreaOk walCodec Mr R jr r -∗
       walTailFlW dir γ (H, md, cuts, wr, i, some fl) i fl -∗
       (∀ (k : Nat) (zs : List Cands),
@@ -65,7 +68,8 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
   iintro #Harea Hfl HΦ
   unfold walTailFlW
   icases Hfl with ⟨Hk, Hv, Hp1, Hs1⟩
-  unfold walAreaOk
+  ihave #HareaC := Harea
+  iunfold walAreaOk at Harea
   icases Harea with ⟨#Hinv, #Hos, -⟩
   -- the peek: the invariant opened, the token lent, the invariant closed unchanged
   ihave #Hpeek : □ (iprop(walTailKey (W := W) dir γ ∗
@@ -105,8 +109,31 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
     · iexists s; iexact Hb
     imodintro
     iframe
+  by_cases hoffL : fl.off < maxBytes
+  case neg =>
+    -- at or past `maxBytes`: under `NoFileMax` every step of the call is the stall
+    obtain ⟨hsatM⟩ := hoffM.resolve_left hoffL
+    iapply wp_ext_postS "PWriteFinish" (osTokV fl.t) (by simp [val.isPanic])
+      (pwTok fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length) fl.n)
+      (fun (st : OsState) => ∃ c, st.proc.inflight !! fl.t = some c ∧ c.kind = .write fl.off fl.data)
+      (pwTok_inflight fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length) fl.n)
+      (fun _ => False) stallLoop
+      (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => Or.inr
+        ((hsatM.sat_or_self _ _ _ _ _ _ _ _ _ hs).resolve_left (fun hq => by
+          have := (hq (by simp only [IoCovers]; exact ⟨fl.t, c, rfl, hc, hS0 _ _⟩) fl.t c rfl hc).1 rfl
+            fl.off fl.data hk
+          omega)).2.1)
+      Φ (wp_stallLoop _) _ _ $$ [Hk Hv]
+    · iapply Hpeek $$ [Hk Hv]
+      iframe
+    iintro ⟨Hk, Hv⟩
+    iapply wp_tailPWriteFinishW Mr R jr r dir γ H md cuts wr i fl E _ hrz hn hm hoffl hwrf hE hS
+      $$ HareaC [Hk Hv Hp1 Hs1]
+    · unfold walTailFlW; iframe
+    iintro %k %e %zs %hk Hk Hv Hm Hb %hf
+    exact hf.elim
   iapply wp_osPWriteFinishKNE hS0 true fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
-    fl.n hoffM osN_sub_nwal (iprop(walTailKey (W := W) dir γ ∗
+    fl.n hoffL osN_sub_nwal (iprop(walTailKey (W := W) dir γ ∗
       tailVar (W := W) γ ((H, md, cuts, wr, i, some fl) : TailG))) _ $$ Hos [Hk Hv] Hpeek
   · iframe
   iintro ⟨Hk, Hv⟩ Hnc
@@ -244,7 +271,8 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
   iexact Hb1
 
 /-- **`wp_tailWriteW` with no error** (`NoIoErr`, every inode covered; the write's end at most
-`maxBytes`, so that every attempt starts below it): the same loop over `wp_tailPWriteFinishWNE`, every
+`maxBytes`, so that every attempt starts below it, or `NoFileMax`, where an attempt at or past it only
+stalls): the same loop over `wp_tailPWriteFinishWNE`, every
 attempt's errno 0 (no `EINTR`, no error exit): only the success arm. -/
 theorem wp_tailWriteWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (r : GoString) (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8)
@@ -254,7 +282,7 @@ theorem wp_tailWriteWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Ro
     (hwrn : o.toNat = wr) (hn : 0 < data.length) (hin : wr ≤ m.size)
     (hmax : o.toInt + data.length < 2 ^ 62)
     (hS : data <+: (tailStream Mr H md cuts).drop wr) (hm : TailMetaW m bs) (hlw : LoWr m wr)
-    (hmaxb : wr + data.length ≤ maxBytes) :
+    (hmaxb : wr + data.length ≤ maxBytes ∨ Nonempty (FsStepSat (NoFileMax Sio))) :
     {{ walAreaOk walCodec Mr R jr r ∗ os.ownFile f fd name dqf ∗ os.ownOff f o ∗
         sl ↦*{dqs} data ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗
@@ -431,7 +459,7 @@ theorem wp_tailWriteWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Ro
     wp_apply wp_tailPWriteFinishWNE hS0 Mr R jr r dir γ H md cuts wr d.ino
       ⟨t, (o + nnv).toNat, chunk, nst, m', bs', none⟩ (o.toNat + data.length) _ rfl hfr.1 hm2.1 hin'
       (by show (o + nnv).toNat ≤ wr; rw [hoffv]; exact hwa) hE'
-      (by show (o + nnv).toNat < maxBytes; rw [hoffv]; omega) hS'
+      (hmaxb.imp_left fun hb => by show (o + nnv).toNat < maxBytes; rw [hoffv]; omega) hS'
       $$ Harea Hfl as %k %zs %hke Hk Hv Hm Hb
     generalize he00 : (0 : w64) = e
     dsimp only at hke
@@ -507,24 +535,25 @@ theorem wp_tailWriteWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Ro
 
 /-- **The tail's guard with no error** (`wal.tailWriterWNE`): `tailOkW` and the stream's end at most
 `maxBytes` (ext4's `s_maxbytes`, `fsExt`'s file size bound: a write reaching it fails with `EFBIG`, which
-`NoIoErr` does not exclude, since no write can succeed there). -/
-def tailOkWNE (Mr : WalMarshal) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 : Nat)
-    (ys : List w8) : Prop :=
-  tailOkW Mr H md cuts o0 ys ∧ o0 + ys.length ≤ maxBytes
+`NoIoErr` does not exclude, since no write can succeed there), or `M` (the writer's `NoFileMax`, where a
+write at or past `maxBytes` only stalls). -/
+def tailOkWNE (M : Prop) (Mr : WalMarshal) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
+    (o0 : Nat) (ys : List w8) : Prop :=
+  tailOkW Mr H md cuts o0 ys ∧ (o0 + ys.length ≤ maxBytes ∨ M)
 
-theorem tailOkWNE_prefix {Mr : WalMarshal} {H : List (WalOpG WalEnt)} {md : List w8}
+theorem tailOkWNE_prefix {M : Prop} {Mr : WalMarshal} {H : List (WalOpG WalEnt)} {md : List w8}
     {cuts : List Nat} {o0 : Nat} {xs ys : List w8} (h : xs <+: ys)
-    (hy : tailOkWNE Mr H md cuts o0 ys) : tailOkWNE Mr H md cuts o0 xs :=
-  ⟨tailOkW_prefix h hy.1, Nat.le_trans (Nat.add_le_add_left h.length_le _) hy.2⟩
+    (hy : tailOkWNE M Mr H md cuts o0 ys) : tailOkWNE M Mr H md cuts o0 xs :=
+  ⟨tailOkW_prefix h hy.1, hy.2.imp_left fun hb => Nat.le_trans (Nat.add_le_add_left h.length_le _) hb⟩
 
 /-- **The tail's writer with no error** (`wal.tailWriterW` under `NoIoErr`, every inode covered): every
 non-empty `Write` of the encoder's bytes (`io.writerStreamPNE`: the page writer never writes an empty
-slice) up to `maxBytes` succeeds; no broken state (`B` false). -/
+slice) up to `maxBytes` (any, under `NoFileMax`) succeeds; no broken state (`B` false). -/
 theorem wal.tailWriterWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
     (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64) (name dir : GoString) (γ : GName) (i : Ino)
     (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz : Nat) :
     ⊢ walAreaOk walCodec Mr R jr r -∗
-      io.writerStreamPNE (wal.fileWi f) (tailOkWNE Mr H md cuts o0)
+      io.writerStreamPNE (wal.fileWi f) (tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio))) Mr H md cuts o0)
         (walTailWS (W := W) f fd name dir γ i H md cuts o0 sz) (fun _ _ => iprop(False)) := by
   iintro #Harea
   unfold io.writerStreamPNE
@@ -550,7 +579,7 @@ theorem wal.tailWriterWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
   have hin : o0 + out.length ≤ m.size := by rw [hsz]; exact Nat.le_max_right _ _
   wp_apply (wp_tailWriteWNE hS0 Mr R jr r dir γ H md cuts f fd name (DFrac.own 1) p xs dqp
       (W64 ((o0 + out.length : Nat) : Int)) (o0 + out.length) (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ m bs hfd0
-      rfl (by rw [hoI]; omega) hoN hn hin (by rw [hoI]; omega) hS hm hlw (by omega))
+      rfl (by rw [hoI]; omega) hoN hn hin (by rw [hoI]; omega) hS hm hlw (hmx.imp_left fun hb => by omega))
     $$ [Harea Hf Ho Hp Hfd Hk Hv Hm Hb] as %n %err ⟨Hf, Hp, Hres⟩
   · unfold tailVar; iframe; iexact Harea
   iapply HΦ
@@ -610,7 +639,7 @@ theorem wal.tailWriterWE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     ihave #Hw := wal.tailWriterWNE (Sio := Sio') hi Mr R jr r f fd name dir γ i H md cuts o0 sz $$ Harea
     iunfold io.writerStreamPNE at Hw
     iintro !> %Φ Hpre HΦ
-    have hok' : tailOkWNE Mr H md cuts o0 (out ++ xs) := ⟨hok, hb⟩
+    have hok' : tailOkWNE (Nonempty (FsStepSat (NoFileMax Sio'))) Mr H md cuts o0 (out ++ xs) := ⟨hok, Or.inl hb⟩
     ihave Hw2 := Hw $$ %out %p %xs %dqp %hok' %hx
     iapply Hw2 $$ [Hpre]
     · iexact Hpre
