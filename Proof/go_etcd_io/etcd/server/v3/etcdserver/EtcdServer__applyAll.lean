@@ -531,7 +531,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
           (try wp_auto)
           wp_if_destruct
           · -- The message belongs to the term of this apply batch.
-            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
+            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by first | assumption | (exact Eq.symm ‹_›) | trivial) Hcursor
             have hsentLe : uint.Z sn.Metadata'.Index' ≤ uint.Z ai' := by
               have := uint_nat_eq sn.Metadata'.Index'
               have := uint_nat_eq ai'
@@ -605,7 +605,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
               simp only [hciE]
               ihave HRS : srvRestM E γr (A ++ unapplied ai ms) $$ [HRS]
-              · rw [← hon]; iexact HRS
+              · (try rw [← hon]); iexact HRS
               ihave HKV := HKVk $$ HKVc HAr
               iunfold apply.applyTok at HthT
               irename HthT => Hmr
@@ -734,7 +734,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 · iunfold srvGoRes; iframe HgrW HgT
                 imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
                 ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
-                · rw [← hon]; iexact HRS
+                · (try rw [← hon]); iexact HRS
                 ihave HKV := HKVk $$ HKVc HAr
                 iunfold apply.applyTok at HthT
                 irename HthT => Hmr
