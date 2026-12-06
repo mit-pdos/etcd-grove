@@ -20216,3 +20216,37 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   list). `client/v3/ServeLaws.lean` `raftKV_serverM.law` (the law form of `raftKV_serverM`, a defs module): binder
   `wl`, as the statement.
 - **Decision.** coordinator-E #81 7451031247 (the 37); `txn_applied`: pending the lead.
+
+### Intermediate example specs and definitions given the pin (coordinator-E #81 7451435417, decision (1))
+
+- **Defect / evidence.** The server's specs over `wl` (S-1/S-2, S-8/S-9, the linked statements) take the pin
+  `kvWlIs ρ.kv wl`; an intermediate example spec that starts or serves a member with no allocation in its scope has
+  no way to produce it. **Change**: the premise `kvWlIs ρ.kv none` (no restriction; auth on: `kvWlIsM on ρ.kv none`,
+  which holds outright), given by the caller from the cluster's allocation (`srvClusterBoot_allocGW` at `none`;
+  `etcdstart.alloc1W`/`alloc3W`/`allocNW`, `clusterAllocN`'s `clusterFacts`). **Direction**: a stronger premise, each
+  claims less. **Reach**: no axiom (example specs, proved; their callers' statements unchanged: no top-level theorem
+  moves). The specs (file:line at the branch's head):
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restart/put.lean:44` `put.spec`: `kvWlIs ρ.kv none ∗` after
+    `isServerReq s E ρ`.
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restart1/put.lean:42` `put.spec`: the same.
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/restartN/put.lean:45` `put.spec`: the same.
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartMember.lean:91` `StartMember.spec`:
+    `kvWlIs ρ.kv none ∗` after `memberBoot …`.
+  - `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/leaseN/run.lean:51` `run.spec`: `□ ([∗list] x ∈ xs, kvWlIs
+    x.2.ρ.rd.kv none)` (each member's pin).
+- **Definitions used by specs.**
+  - `etcdstart.clusterFacts` (`examples/lib/etcdstart/AllocN.lean`; used by the dist member specs through
+    `clusterFactsOf`, `memberShare`, `memberShareD`, `memberClusterFacts`): gains the conjunct `kvWlIsM on γk none`
+    (persistent). Stronger in the members' premises (claims less), and owed by `clusterAllocN`, which allocates it
+    (`srvClusterBoot_allocGW` at `none`). Reach: no axiom.
+  - `etcdstart.memberGOk` (`AllocN.lean`, the allocation's per-member fact; proof-only): gains `g.ρ.rd.kv.wlg =
+    γk.wlg`.
+  - `MainLogger.serveStepC`, `MainLogger.wp_runC`'s precondition (`dist/server/MainLoggerRun.lean`, proof-tier):
+    `kvWlIs Γ.kv none ∗` (the serve step's pin; `MainLogger` and the crash boot give it from `clusterFacts`).
+  - `etcdKvSvc γk` (`dist/S2Interim.lean`) is now `etcdKvSvcW γk none` (and `etcdSvc`/`etcdAddrAt` equal
+    `etcdSvcW … none …`/`etcdAddrAtW … none …` by `rfl`): its `Put`/`Txn` entries' client premise gains
+    `⌜KVOp.inWO none op⌝` (`⊣⊢ True`). Needed because the address protocol is one table shared by the server
+    (`Serve_dist`, at `etcdSvcW Γ wl mid`) and the clients (over `etcdAddrAt`): at `wl = none` the two must be the
+    same table. Reach: `Serve_dist.wp_proof` and the dist client axioms over `etcdAddrAt`/`membersAt`, meaning
+    unchanged up to the trivial conjunct.
+- **Decision.** coordinator-E #81 7451435417 (1).
