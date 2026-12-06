@@ -130,7 +130,7 @@ theorem wdbCore_lf (B : BNs) (db : Loc) (p : BFile) (w : WDb) (hnone : w.C.flpg 
 theorem ofInit_loadOK (C : CommitSt) (ids : List w64) (hnd : ids.Nodup)
     (h2 : ∀ x ∈ ids, 2 ≤ x.toNat) (hlt : ∀ x ∈ ids, x.toNat < C.hwm)
     (hcov : ∀ x ∈ ids, ¬ coversSlot C.pages x.toNat) (hhwm : C.hwm < 2 ^ 62)
-    (htx : C.txid < 2 ^ 62) :
+    (htx : C.txid < 2 ^ 63) :
     (FLPg.ofInit ids).WF ∧ (FLPg.ofInit ids).pending = ∅ ∧ flBelow (FLPg.ofInit ids) C none ∧
       (∀ x ∈ (FLPg.ofInit ids).free, ¬ coversSlot C.pages x.toNat) ∧
       (FLPg.ofInit ids).allocs = ∅ := by

@@ -204,8 +204,8 @@ theorem MainLogger.wp_proof
     -- from `Serve_dist` (`memberUpLK_false`), the `NewServer` step from `NewServer_dist` (below)
     have hServe : ∀ γl, γl = c.ls idm → MainLogger.serveStepC (GF := GF) (hG := hG) false γl lg m idm lm c.view := by
       rintro γl rfl s ρ' E₀' γn' Hcg'
-      wp_start_folded as ⟨#Hz, Hup, #Ha⟩
-      wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
+      wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
+      wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
         as %serr -
       · isplitr
         · iexact Hz
@@ -215,7 +215,9 @@ theorem MainLogger.wp_proof
         · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
           simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
           iapply memberUpLK_false $$ Hup
-        iexact Ha
+        isplitr
+        · iapply kvWlIsM_none; iexact Hpin
+        rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
         wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
@@ -237,6 +239,12 @@ theorem MainLogger.wp_proof
       · iexact Hown
       isplitr
       · iexact Hat
+      isplitr
+      · -- (FIT (A) step 2) the cluster's workload pin, out of its facts
+        simp only [ClusterNames.view]
+        rw [← kvWlIsM_false]
+        iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
+        iexact Hcf
       -- the `NewServer` step: `NewServer_dist` at auth off, its post made `memberBuiltLK false`
       iunfold MainLogger.nsStepC
       iintro %cfg %cluster %M %pu %cu %fgp %Φ' ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦ'
@@ -752,7 +760,7 @@ theorem MainLogger.wp_proof
     -- `etcdstart.Serve(s, c.Client)` on a member machine, at the view `c.view true` (distinct auth names from
     -- the start's `NamesInj`, the request names' history the view's)
     wp_apply (wp_Serve_dist srv m.client ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn
-        idm (c.view true) (fun _ => Hinj.2)) $$ [Hup] as %serr -
+        idm (c.view true) none (fun _ => Hinj.2)) $$ [Hup] as %serr -
     · isplitr
       · iexact Hzlg
       isplitr
@@ -761,7 +769,9 @@ theorem MainLogger.wp_proof
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]
         iexact Hup
-      iexact Hat
+      isplitr
+      · iapply (kvWlIsM_on_none (GF := GF) (on := (c.view true).auth) rfl)
+      rw [← etcdAddrAt_eq_W]; iexact Hat
     cases serr with
     | ok ei =>
       (try wp_auto)

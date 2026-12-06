@@ -147,14 +147,14 @@ theorem crashPart_fractional (B : BNs) (D : Data) (ν : Nat) :
     iapply ((cpart_fractional (GF := GF) o1 D ν).fractional p q).2; iframe
 
 /-- **The committed data is `D` at version `ν`**, at fraction `q` (`boltStateV γ q D ν`, with
-`B = bnsOf γ.gs`): the version is the committed state's txid (`metaR`'s and the writer's quarters
+`B = bnsOf γ.gs γ.lvl`): the version is the committed state's txid (`metaR`'s and the writer's quarters
 hold `(treeData C, C.txid)`), so it moves by exactly one at each commit point; with the crash part
 (W3: in crash mode the version variable the crash invariant's client resource agrees with, and the
 history's element of the version). -/
 def boltStateVDef (B : BNs) (q : Qp) (D : Data) (ν : Nat) : IProp GF :=
   iprop(ghostVar B.st q.half (D, ν) ∗ ghostVar B.bq q () ∗ crashPart B q D ν)
 
-/-- **The committed data is `D`**, at fraction `q` (`boltState γ q D`, with `B = bnsOf γ.gs`), at
+/-- **The committed data is `D`**, at fraction `q` (`boltState γ q D`, with `B = bnsOf γ.gs γ.lvl`), at
 some version. -/
 def boltStateDef (B : BNs) (q : Qp) (D : Data) : IProp GF :=
   iprop(∃ ν : Nat, boltStateVDef B q D ν)

@@ -41,23 +41,27 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 private theorem bbolt.kvGlue_Tx__Rollback_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
   ∀ (tx : Loc) (γ : DBNames) (D : backend.Data),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ txLive tx γ 1 (bbolt.TxView.ro D) }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ txLive tx γ 1 (bbolt.TxView.ro D) ∗ rdRest γ }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Rollback")) (Val #()))
   {{ RET #GoInterface.nil; backend.txDone tx ∗ threadTok }} := by
   intro tx γ D
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
       backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, onFs_none hfs]
-    iintro %Φ ⟨-, H⟩ HΦ
+    iintro %Φ ⟨-, H, -⟩ HΦ
     iexfalso; iexact H
   · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
       backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq, backend.bktEnts_eq, backend.seekIdx_eq,
       onFs_some hfs]
-    iintro %Φ ⟨-, Hl⟩ HΦ
+    iintro %Φ ⟨-, Hl, Hrs⟩ HΦ
     have h' := h tx γ (TxView.ro D)
     try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
     wp_apply h' $$ [$Hl] as ⟨#Hd, Ht⟩
-    iapply HΦ; iframe Ht; iexact Hd
+    iapply HΦ; iframe Hd
+    iapply rdRest_join γ
+    isplitl [Ht]
+    · iexact Ht
+    · iexact Hrs
 
 theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     (hRollback : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -216,8 +220,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   -- transaction (or the post, at the stop); the rollback goroutine exits with the old one's
   wp_apply wp_fork_tok_self $$ [Hrb] as Htok
   · wp_auto
-    wp_apply (wp_rollback_Wait γ rtx wg) $$ [$Hrb] as ⟨%D, Hl1⟩
-    wp_apply (hRollback rtx γ.db D) $$ [$Hl1] as ⟨-, Htok⟩
+    wp_apply (wp_rollback_Wait γ rtx wg) $$ [$Hrb] as ⟨%D, Hl1, Hrs⟩
+    wp_apply (hRollback rtx γ.db D) $$ [$Hl1 $Hrs] as ⟨-, Htok⟩
     iframe Htok
     itrivial
   wp_apply (hReset rt st'.R cm rtx wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
@@ -303,6 +307,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
+      ihave Hrd2 : iprop(txLive txr γ.db 1 (bbolt.TxView.ro st'.C) ∗ rdRest γ.db) $$ [Hrd]
+      · iexact Hrd
+      icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.C, st'.R.reset)) L'
           else thinV γ (vData P (st'.C, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
       · rw [(commit_final (tx' := st'.tx) (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inr ⟨HA.1, rfl⟩)).2.2, hC, hR,
@@ -318,10 +325,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.C st'.R win false txr cm' wg' Lb L'
         iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
-        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd]
+        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd Hrs]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Hrd; isplitr; · iexists db0; iexact Hdb0
+        iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
       imod (commit_ghost γ P (st.setHw true) st' st'.C st'.tx m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
@@ -352,6 +359,9 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
+      ihave Hrd2 : iprop(txLive txr γ.db 1 (bbolt.TxView.ro st'.S) ∗ rdRest γ.db) $$ [Hrd]
+      · iexact Hrd
+      icases Hrd2 with ⟨Hrd, Hrs⟩
       ihave Hpre2 : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
           else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
       · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,
@@ -367,10 +377,10 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_closeX γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
         iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
-        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd]
+        [$Hci $HrtX $Hvr $Hrvs $Hv $Hth $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre2 $Hupd Hrd Hrs]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
-        iframe Hrd; isplitr; · iexists db0; iexact Hdb0
+        iframe Hrd Hrs; isplitr; · iexists db0; iexact Hdb0
         iframe #
       imod (commit_ghost γ P (st.setHw true) st' st'.S tx' m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg

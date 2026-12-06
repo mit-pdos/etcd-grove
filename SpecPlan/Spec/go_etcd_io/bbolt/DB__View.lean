@@ -45,7 +45,7 @@ back. -/
 def DB.View.spec : Prop :=
   ∀ [HasExt osFsExt] (db : Loc) (γ : BoltName) (ns : Bool) (fn : GoFunc) (P : Data → IProp GF)
     (Q : Data → GoInterface → IProp GF),
-  {{ isBolt (GF := GF) db γ ns ∗ threadTok ∗
+  {{ isBolt (GF := GF) db γ ns ∗ levelTok γ.lvl ∗
       AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅
         <{ boltState γ q σ, COMM P σ.data }> ∗
       (∀ (tx : Loc) (D : Data) (Φ : val → IProp GF),
@@ -55,7 +55,7 @@ def DB.View.spec : Prop :=
           Φ #err) -∗
         WP (App (Val #fn) (Val #tx)) {{ Φ }}) }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"View")) (Val #fn))
-  {{ (err : GoInterface), RET #err; threadTok ∗
+  {{ (err : GoInterface), RET #err; levelTok γ.lvl ∗
       ((∃ D : Data, Q D err) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗
          AU <{ ∃∃ (q : Qp) (σ : BoltSt), boltState γ q σ }> @ ⊤ \ ↑γ.ns, ∅

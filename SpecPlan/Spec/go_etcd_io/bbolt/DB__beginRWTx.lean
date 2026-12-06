@@ -5,7 +5,7 @@
 **Proof sketch (the freelist, integration I7).** Under `rwlock` (`flOwn`) and `metalock`
 (`flReaders fl R`, `R` the registered readers' txids), 4d's `Interface.ReleasePendingPages`:
 `readersOk R` (each a committed txid, `≥ 1` by `fileHolds`, `< 2 ^ 63` by the file's bound plus
-`Open`'s `2 ^ 62` receipts), `R.length < 2 ^ 62` (one per `threadTok`, `2 ^ 29`), `F.count <
+`Open`'s receipt bound), `R.length < 2 ^ 62` (one per `levelTok γ.lvl`, `2 ^ 30 - 1`), `F.count <
 flMaxIds` (ids below the high-water mark, `≤ 2 ^ 36`); every released page is `releasable` (no
 registered reader's snapshot reaches it), which is what keeps every live read transaction's pages
 unwritten; released pages are unreachable, so the reload invariant (`Internal.lean`, "The

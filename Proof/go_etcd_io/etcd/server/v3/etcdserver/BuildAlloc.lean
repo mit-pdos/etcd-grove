@@ -166,13 +166,15 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     (hrl : γk.rlog = γs.raft.log) (hao : γs.raft.authOn = false)
     (hsm : γk.log0.length ≤ 2 ^ 61 ∧ γs.raft.boot.length ≤ 2 ^ 61)
     -- (lease-mono3 step 2) the grant prefixes' condition of the names
-    (hpo : kvPfxOk γk) :
+    (hpo : kvPfxOk γk)
+    -- (FIT (A) step 2) the cluster's workload pin, its start log within it
+    (wl : Option KVWl) (hwl : ∀ w, wl = some w → mvcc.LogIn w.keys w.valMax γk.log0) :
     ⊢ srvRLog (GF := GF) γs (bootEntries γs.raft.boot) -∗
-      ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) ={E}=∗
+      ghostVar γk.st 1 (kvModelSt γk (bootEntries γs.raft.boot)) -∗ kvWlIs γk wl ={E}=∗
       kvInv γs γk ∗
         (if γk.lg then iprop(True) else etcdKV γk (kvModelSt γk (bootEntries γs.raft.boot))) := by
   generalize hbl : γs.raft.boot = bootLog at hboot hcc hsm ⊢
-  iintro HL Hv
+  iintro HL Hv #Hpin
   icases buildGhostVarHalves γk.st _ $$ Hv with ⟨Hv1, Hv2⟩
   -- (the no-mode plan's N3 m4) the other half: the share invariant's in a granting cluster, else
   -- the clients'
@@ -280,10 +282,14 @@ theorem kvInv_alloc_boot (γs : ServerRaftNames) (γk : KVNames) (ps : List w64)
     rotate_left
     · iapply kvGrantIds_nil γk _ (logRevGrantIds_none _ _ hconf) hpo
     iunfold kvWork
-    iframe Hcl
-    ipureintro
-    exact ⟨logShape_mono _ _ hshape, hccl, fun m hm => entryPutsOk_conf m (hconf m hm), hlk,
-      fun m hm => attrEntryOk_conf _ m (hconf m hm)⟩
+    isplitr
+    · ipureintro
+      exact ⟨logShape_mono _ _ hshape, hccl, fun m hm => entryPutsOk_conf m (hconf m hm), hlk,
+        fun m hm => attrEntryOk_conf _ m (hconf m hm)⟩
+    isplitr
+    · iexact Hcl
+    · iexists wl; iframe Hpin; ipureintro
+      exact fun w hw => ⟨hwl w hw, fun m hm => entryInW_conf w m (hconf m hm)⟩
   imodintro
   iframe Hinv Hsh
   iexact Hv2

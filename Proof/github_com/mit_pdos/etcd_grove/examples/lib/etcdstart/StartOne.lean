@@ -77,6 +77,8 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
     {{ (s : Loc) (err : GoInterface), RET (PairV #s #err);
         (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ ∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF),
+          -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction (`alloc1_falseW`)
+          kvWlIs ρ.kv none ∗
           memberUp s ρ E₀ lg γn id ∗
           etcdKV ρ.rd.kv (kvStateOf (kvModel ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))))) }} := by
   iintro %Φ ⟨#Hpkg, #Hlgz, Htok, #Hprem, #Hcci, Hstart⟩ HΦ
@@ -92,9 +94,9 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
       (fun _ h => h) (fun _ h => h) $$ Hboot
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (alloc1_false hne id ctxs boot Hbf (dir1 peer id) (dirOne_member id _)
+  imod (alloc1_falseW hne id ctxs boot Hbf (dir1 peer id) (dirOne_member id _)
       (by omega) (by omega)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -116,7 +118,7 @@ theorem wp_StartServer1 (wp_StartServer : StartServer.spec (GF := GF) (hG := hG)
     isplitr
     · ipureintro; exact Herr
     iexists ρ, E₀, γn
-    iframe
+    iframe; iframe #
 
 end proof
 

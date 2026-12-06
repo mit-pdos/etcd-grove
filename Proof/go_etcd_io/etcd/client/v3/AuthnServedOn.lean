@@ -439,8 +439,10 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
   · iframe #
   -- the KV methods in the server's mode (`etcd_kv_servedM_with`), at auth on
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsOn s E ρ γr (W64 0) [] .none 0 none)
-    (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n rfl]
-  imod (etcd_kv_servedM_with addr p q s E ρ γr cid mid n il im iu regs sms
+    (v3rpc.srvKVAnsM E.authOn s E ρ γr none (W64 0) [] .none 0 none) cid mid n rfl]
+  ihave #HpinM : kvWlIsM E.authOn ρ.kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) hon ρ.kv)
+  imod (etcd_kv_servedM_with addr p q s E ρ γr none cid mid n il im iu regs sms
     (v3rpc.etcdAuthMethods pa s E ρ ++ [etcdAuthnMethod pa γa])
     (fun x hx => hregs x (List.mem_append_left _ hx))
     (by
@@ -461,10 +463,14 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
     iframe #
     ipureintro; rw [hγa]; simp
   rw [hon]
-  ihave #H1' := isGrpcRpcMd_mono _ _ _ _ (etcdPutSpecM_true (srvTLSId s) E ρ cid mid) $$ H1
+  ihave #H1' := isGrpcRpcMd_mono _ _ _ _ (fun md o Φ Ψe =>
+    (etcdPutSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
+      (etcdPutSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H1
   ihave #H2' := isGrpcRpcMd_mono _ _ _ _ (etcdRangeSpecM_true (srvTLSId s) E γr cid mid) $$ H2
   ihave #H3' := isGrpcRpcMd_mono _ _ _ _ (etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid) $$ H3
-  ihave #H4' := isGrpcRpcMd_mono _ _ _ _ (etcdTxnSpecM_true (srvTLSId s) E ρ γr cid mid) $$ H4
+  ihave #H4' := isGrpcRpcMd_mono _ _ _ _ (fun md t Φ Ψe =>
+    (etcdTxnSpecM_true (srvTLSId s) E ρ γr cid mid md t Φ Ψe).trans
+      (etcdTxnSpecMWl_none true (srvTLSId s) E ρ γr cid mid md t Φ Ψe)) $$ H4
   simp only [v3rpc.etcdAuthMethods, etcdAuthnMethod, List.cons_append, List.nil_append, pbAuthUserAddRequestT, pbAuthUserAddResponseT, pbAuthUserGrantRoleRequestT, pbAuthUserGrantRoleResponseT, pbAuthRoleAddRequestT, pbAuthRoleAddResponseT, pbAuthRoleGrantPermissionRequestT, pbAuthRoleGrantPermissionResponseT, pbAuthEnableRequestT, pbAuthEnableResponseT, pbAuthenticateRequestT, pbAuthenticateResponseT]
   icases Hms with ⟨#H5, #H6, #H7, #H8, #H9, #H10, -⟩
   imodintro
