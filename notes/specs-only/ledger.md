@@ -8,6 +8,28 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: etcdapi's `snap` claim split like `db`'s: half in `srvInv` with a crash promise, half in `snapRes`/`srvBoot` with "not a directory" (#88 W3e, `server.snapshot`; helper H44; decided, OK coordinator-E #88 7459993874 for the fact, 7460114673 for the db-shaped carrying)
+
+- **Spec.** Definitions only, `Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`: `snapRes`, `srvSnap`
+  (`SrvDefs.lean`), `srvLive`/`srvBoot` and the new `snapNameOk` (`SrvInv.lean`). No spec text changes
+  (`server.snapshot.spec`, `Server.spec`, the top level read them unchanged); no axiom or trust change.
+- **Defect.** `snapshot`'s first `os.Remove(d.Dir/snap)` has no spec on a name holding a directory (`Spec/os/
+  RemoveAbsentS.lean`: the shared mode's `rmdir` needs the directory's own names' claim), and `snapRes` allowed "absent
+  or any" node. Adding `∀ J, hs.cur !! snapName ≠ some (.dir J)` (route (a)) holds at the first start (the empty
+  directory) and is kept by `snapshot` (it only creates and removes files), but cannot be carried across a crash: the
+  only lemma reading a name's entry after a crash, `Fs.crashRest_region'`, takes the claim itself, and `snap`'s whole
+  claim sat in `s.snapMu`'s resource, which the crash law never sees.
+- **Evidence.** `srvCrash_law_holds` reads `db` through `dbName_crash`, from `srvPhase`'s half `dbClaim` and its
+  promise `dbNameCrash`; `os.OpenFile.specCreateExclSnc` and `os.Remove.specFileSnc` take the claim at `q` plus an
+  `osAUnc` on `r` (`q + r = 1`), so a claim split with an invariant is usable by the snapshot's calls.
+- **Change (before → after).** `srvLive` gains `∃ hs, Fs.osNames sn.dir (.only [snapName]) (own ½) hs ∗
+  ⌜snapNameOk sn.dir hs⌝` (`snapNameOk j hs`: neither `hs.cur` nor any crash's `hs.valAfter j K` puts a directory at
+  `snap`). `srvBoot`'s and `snapRes`'s claim on `snap`: `own 1` → `own ½`, beside `⌜∀ J, hs.cur !! snapName ≠ some
+  (.dir J)⌝`. `srvSnap s` gains `∃ g sn, srvCtx g sn ∗ ⌜sn.dir = j⌝` (the invariant the calls' updates open).
+  `Start.lean` and `srvCrash_law_holds` hand out the halves (first start: the empty directory; a crash: `snap`'s
+  entry read as `db`'s, through the invariant's half).
+- **Decision.** OK coordinator-E #88 7459993874 (the fact), 7460114673 (the db-shaped carrying); applied.
+
 ## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: s13k3, nothing false, D1 open)
 
 - **Spec.** `KVWl`, `TxnOp.inW`/`TxnOps.inW`, `KVOp.inW` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVWorkload.lean`,
