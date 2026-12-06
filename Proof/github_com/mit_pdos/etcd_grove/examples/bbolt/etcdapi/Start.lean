@@ -18,7 +18,7 @@ crashing machine's first generation), proved.
 - `srvGen0_alloc`: the first generation, from a generation's file start resources (`Fs.osInv`,
   `Fs.osShared` of the tree as on disk: `Net.fsStartResG` without the files) and the statement's start
   condition (`dir` a root, nothing under it), with `eg.gen`'s half: the directory's whole claim split into
-  `db` (halved: the boot phase's and `srvBoot`'s), `snap` (halved: `snapLive`'s and `srvBoot`'s, absent) and `db.tmp`; the boot phase at the empty log
+  `db` (halved: the boot phase's and `srvBoot`'s), `snap` and `db.tmp`; the boot phase at the empty log
   (no `db`, so `openFileC` holds of the empty data; the crash promise at the log's bound `0`).
 -/
 module
@@ -175,7 +175,6 @@ theorem lookup_root_child (st : Fs.OsState) (hlog : st.fs.metaLog = []) (hR : Fs
   cases (Fs.Hist.now (st.fs.treeDur, [])).entry j c <;> rfl
 
 theorem dbName_ok : NameOk dbName := by unfold dbName; decide
-theorem snapName_ok : NameOk snapName := by unfold snapName; decide
 
 /-- A history with nothing logged is its tree. -/
 theorem hist_now_nil (m : Fs.Tree) : Fs.Hist.now (m, []) = m := rfl
@@ -196,9 +195,7 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
   have htwf : Fs.TreeWf st.fs.roots st.fs.treeDur := hinit.2.2.2.2.1
   have hdb : (Fs.Hist.now (st.fs.treeDur, [])).entry j dbName = none := by
     rw [← lookup_root_child st hinit.2.1 hR hrj dbName_ok]; exact hemp _
-  have hsn0 : (Fs.Hist.now (st.fs.treeDur, [])).entry j snapName = none := by
-    rw [← lookup_root_child st hinit.2.1 hR hrj snapName_ok]; exact hemp _
-  generalize hV : ((st.fs.treeDur, []) : Fs.Hist) = V at hdb hsn0 ⊢
+  generalize hV : ((st.fs.treeDur, []) : Fs.Hist) = V at hdb ⊢
   have hV2 : V.2 = [] := by rw [← hV]
   have hVn : Fs.Hist.now V = st.fs.treeDur := by rw [← hV]; rfl
   iintro #Hosi Hosh Hgen
@@ -222,18 +219,6 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     (Fs.namesOf V j (.only [dbName]))
   rw [Qp.half_add_half] at hfr
   icases hfr.1 $$ Hdb with ⟨Hdb1, Hdb2⟩
-  have hfs := Fs.osNames_frac (L := L) j (.only [snapName]) (1 : Qp).half (1 : Qp).half
-    (Fs.namesOf V j (.only [snapName]))
-  rw [Qp.half_add_half] at hfs
-  icases hfs.1 $$ Hsn with ⟨Hsn1, Hsn2⟩
-  have hsc : ∀ J, (Fs.namesOf V j (.only [snapName])).cur !! snapName ≠ some (.dir J) := by
-    intro J; rw [srv_namesOf_cur, hsn0]; exact nofun
-  ihave Hsl : snapLive (hG := ⟨G, L⟩) j $$ [Hsn1]
-  · unfold snapLive
-    iexists Fs.namesOf V j (.only [snapName])
-    iframe Hsn1
-    ipureintro
-    exact ⟨hsc, fun K J => by rw [srv_namesOf_nil_valAfter V hV2, hsn0]; exact nofun⟩
   icases Fs.osCallPerms_root (L := L) st.fs.roots dir' j hR hrj $$ Hperms with ⟨Hcp, -⟩
   ihave Hlb0 := Fs.osCommitLb_zero (L := L)
   imod Hlb0 with #Hlb0
@@ -242,13 +227,10 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     (SrvCell.boot [] (Fs.namesOf V j (.only [dbName])))) with ⟨%γc, Hcell⟩
   icases (ghostVar_split_half γc 1 _).1 $$ Hcell with ⟨Hc1, Hc2⟩
   imod (token_alloc (GF := GF)) with ⟨%γd, Hd⟩
-  imod inv_alloc srvN ⊤ (srvInv 0 ⟨γc, γd, j⟩) $$ [Hgen Hc1 Hdb1 Hsl] with #Hinv
+  imod inv_alloc srvN ⊤ (srvInv 0 ⟨γc, γd, j⟩) $$ [Hgen Hc1 Hdb1] with #Hinv
   · inext
     unfold srvInv
     ileft
-    isplitr [Hsl]
-    rotate_left
-    · iexact Hsl
     unfold srvLive
     iexists [], 0, SrvCell.boot [] (Fs.namesOf V j (.only [dbName]))
     iframe Hgen
@@ -277,13 +259,13 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
   iexists ⟨γc, γd, j⟩, st.fs.roots, DFrac.own 1
   isplitr
   · unfold srvCtx; iexact Hinv
-  isplitl [Hc2 Hdb2 Hsn2 Htm Hcp]
+  isplitl [Hc2 Hdb2 Hsn Htm Hcp]
   · unfold srvBoot
     iexists [], Fs.namesOf V j (.only [dbName]), st.fs.roots, DFrac.own 1, (1 : Qp),
       Fs.namesOf V j (.only [snapName]), Fs.namesOf V j (.only [tmpName])
     isplitl [Hc2]
     · unfold srvCell; iexact Hc2
-    iframe Hosi Hsh Hcp Hsn2 Htm %hsc
+    iframe Hosi Hsh Hcp Hsn Htm
     isplitr
     · iapply osPathS_root L st.fs.roots dir' (DFrac.own 1) j hR hrj
     unfold dbClaim; iexact Hdb2

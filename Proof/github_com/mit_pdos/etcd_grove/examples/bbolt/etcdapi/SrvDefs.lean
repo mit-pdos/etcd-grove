@@ -12,10 +12,9 @@ only: no law, no proof). Over `SrvInv.lean` (the generation's invariant and its 
   does not bound lengths, so a request `reqsOk` admits a key over `MaxKeySize`, whose `Put` fails and
   the server panics; the checker never sends one (its names are one letter, its keys one or two, its
   values at most `maxVal`). The note's "W3b–e texts" asks for `opFits` in `reqsOk`.
-* `srvSnap s` (persistent): the server's directory, a generation's invariant there, and its snapshot
-  lock `s.snapMu`, whose resource (`snapRes`) is half of the claim on the name `snap` (absent or any
-  file; the other half is the invariant's, `snapLive`), with the directory's path and a share of its
-  call permission.
+* `srvSnap s` (persistent): the server's directory and its snapshot lock `s.snapMu`, whose resource
+  (`snapRes`) is the claim on the name `snap` (absent or any file), with the directory's path and a
+  share of its call permission.
 * `srvGenCtx g sn c` (persistent): generation `g`'s invariants (`srvCtx`, `logCtx`, `clkCtx`) and the
   facts of the open database `c` (`c.γ.ns = dbN`, the laws' premise; `boltSyncs`, `boltIno`, which
   `srvReset.law` took until H24 dropped its interim premise, 2026-12-06, and no law takes now).
@@ -100,22 +99,17 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 variable [package_sem' : net.Assumptions]
 variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
-/-- **`s.snapMu`'s resource**: half of the claim on the name `snap` of the directory `j` (the other
-half is the generation's invariant's, `snapLive`), which holds no directory (absent, or any file: a
-crash or a failed snapshot may leave one), the directory's path `dir` and a share of its call
+/-- **`s.snapMu`'s resource**: the claim on the name `snap` of the directory `j` (absent, or any
+file: a crash or a failed snapshot may leave one), the directory's path `dir` and a share of its call
 permission. -/
 def snapRes (R : Fs.Roots) (dir : GoString) (j : Fs.Ino) : IProp GF :=
-  iprop(∃ (hs : Fs.NamesH) (dq : DFrac) (qc : Qp),
-    Fs.osNames j (.only [snapName]) (DFrac.own (1 : Qp).half) hs ∗
-    ⌜∀ J, hs.cur !! snapName ≠ some (.dir J)⌝ ∗
+  iprop(∃ (hs : Fs.NamesH) (dq : DFrac) (qc : Qp), Fs.osNames j (.only [snapName]) (DFrac.own 1) hs ∗
     Fs.osPathS R dir dq j ∗ Fs.osCallPerm (Fs.callKey R dir) qc)
 
 /-- **The server `s`'s snapshot side** (persistent): its directory `s.dir` (read-only), OsFs's
-invariants, a generation's invariant at the directory (whose half of the claim on `snap` the calls'
-updates take), and the snapshot lock with its resource. -/
+invariants, and the snapshot lock with its resource. -/
 def srvSnap (s : Loc) : IProp GF :=
   iprop(∃ (dir : GoString) (j : Fs.Ino) (R : Fs.Roots), sDir s ↦□ dir ∗ Fs.osInv ∗ Fs.osSharedInv R ∗
-    (∃ (g : Nat) (sn : SrvNames), srvCtx g sn ∗ ⌜sn.dir = j⌝) ∗
     sync.isMutex (sSnapMu s) (snapRes R dir j))
 
 /-- **Generation `g`'s server context at the open database `c`** (persistent): the invariants the
