@@ -539,6 +539,65 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-06: `lease.Lease.expired.spec` (an axiom) says nothing of the clock; proved over `Remaining.spec` with a real-time payload, its `leasesNoExpiry` part narrowed to `lease.leasesNoExpiryUntil.spec` (S5 stage A, #90, `notes/lease-timing-s5.md` §11)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean` (axiom `lease.Lease.expired.wp_proof`). SpecPlan's
+  `Lease.expired` (if any) is over opaque predicates: no edit now; it converges at stage B.
+- **Defect.** The post `⌜b = true → ¬ leasesNoExpiry⌝` is the only thing it says: a `true` result carries no fact about
+  real time, so the lease-timing proof (S5) cannot use the expiry loop's decision (§10's table, "expiry pass"). And it is
+  an axiom over the whole function, where only the deployment premise needs trust.
+- **Evidence.** §10: the expiry pass's linearization point is its `Now` read, at which `τ_n ≥ E` must be recorded. The
+  premise `leasesNoExpiry` is opaque and in top-level statements (`examples/etcd/dist`, ...): its meaning cannot be
+  derived from a clock model, so its part stays trusted, but only at the code it is about (`time.Until` of a lease's
+  expiry field, `Remaining`).
+- **Proposed change.** Indexed by the lease's expiry and anchor: pre `leaseMeta id l q` → `leaseMetaAt id l q e oa`
+  (`leaseMeta_at`: `leaseMeta ⊣⊢ ∃ e oa, leaseMetaAt …`); post adds `⌜b = false⌝ ∨ ∃ τn, realTimeLb τn ∗
+  ⌜∀ E, realExpiry e oa = some E → E ≤ τn⌝`, keeps `⌜b = true → ¬ leasesNoExpiry⌝`. Proved over `Remaining.spec`; the
+  new axiom `lease.leasesNoExpiryUntil.wp_proof` (under `leasesNoExpiry`, `time.Until` of a non-zero value of a
+  `Lease`'s `expiry` field is positive). Only consumer: `findExpiredLeases` (converts with `leaseMeta_at`, uses the old
+  payload as before).
+- **Decision.** Applied (S5 stage A, by the brief of #90's coordinator); the real-time payload's consumer is stage B. The new trust-boundary statement `leasesNoExpiryUntil` (a narrowing of the old axiom: it says only what `leasesNoExpiry` says, at `Remaining`'s `Until`) awaits the user's review.
+
+## 2026-12-06: `lease.Lease.Remaining.spec` gives "some duration": no clock fact; adds the expiry read and `remainingOf` (S5 stage A, #90)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean`; SpecPlan's `Lease__Remaining.lean`
+  (opaque): no edit now.
+- **Defect.** No relation between the result and the expiry or the clock, so `expired` cannot be proved from it.
+- **Evidence.** `Lease__expired.lean`'s proof needs the expiry read to be the lessor's `e` and `d ≤ 0` to give a real
+  time past `e`'s bound.
+- **Proposed change.** New parameters `oe : Option (DFrac × Time)` (a lent share of `l.expiry`, pre/post
+  `expiryFrag l oe`) and `oa` (an anchor, pre `leaseAnchor oa`); post adds `∃ e, ⌜∀ p, oe = some p → p.2 = e⌝ ∗
+  remainingOf e oa d` (`d > 0`, or `¬ leasesNoExpiry` and `realTimeLb τn` past `realExpiry e oa`). Callers that need
+  nothing pass `none none` (`Renew`, `Promote`, `leasesByExpiry.Less`, `leaseHandler.ServeHTTP`). Proved over
+  `time.Until.atomicSpec` (interim axiom), `leasesNoExpiryUntil` and the drift law `Clock.readingDrift.law`
+  (interim axiom: S3's pairwise drift, which S2's per-read step cannot give the lease).
+- **Decision.** Applied (S5 stage A).
+
+## 2026-12-06: `time.Time.IsZero.spec` gives "some boolean"; `Lease.Remaining` needs the expiry it calls `Until` on to be non-zero (S5 stage A, #90)
+
+- **Spec.** `Spec/time/Time__IsZero.lean` (proved over Perennial's `Time.IsZero.spec`).
+- **Defect.** The result is unrelated to `t`, so `Remaining`'s `Until` branch does not know `l.expiry` is non-zero,
+  which `lease.leasesNoExpiryUntil.spec` takes (a zero expiry is a `forever` lease's, for which `Until` is negative).
+- **Evidence.** Perennial's spec returns `decide (t.wall = 0 ∧ t.ext = 0)`; `Lease__Remaining.lean`'s proof.
+- **Proposed change.** Post `p ↦{dq} t` → `⌜b = decide (t.wall' = W64 0 ∧ t.ext' = W64 0)⌝ ∗ p ↦{dq} t`.
+  Callers `isConnectedSince`, `watchGRPCStream.startBufWait`/`recordBufWait` drop the fact (patterns only).
+- **Decision.** Applied (S5 stage A).
+
+## 2026-12-06: `lease.Lease.refresh.spec` sets "some expiry": no anchor; the `Now()` read becomes a linearization point with the caller's atomic update (S5 stage A, #90)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/Lease__refresh.lean`; SpecPlan's `Lease__refresh.lean`: no edit now.
+- **Defect.** The new expiry is unrelated to any clock reading, so no real-time bound on it exists (§10: the lessor's
+  `E = τ_a + (expiry + startNano − mono_a)/(1+ρ)` from the anchor reading).
+- **Evidence.** §10's table (grant apply, renewal, `Promote`: each refresh's `Now` is the linearization point).
+- **Proposed change.** New parameter `Q` and pre `Clock.readAU clockMinReading Q` (the caller's update at the
+  read, S2's `wp_clockNowAU` shape plus S3's drift step; stage B mints promises there); post `∃ e', expiry ↦½ e'`
+  → `∃ e' a, expiry ↦½ e' ∗ leaseAnchor (some a) ∗ Q a.τ a.n a.mono` (`a` the anchor: the boot's `a.n`-th
+  reading `a.mono` at `a.τ`, `startNano` `a.s`; `realExpiry e' (some a)` is the bound). Callers (`Grant`,
+  `Renew`, `Promote`) pass `Q := True` (`readAU_true`) and store `some a` as the lease's anchor in `leaseMeta`
+  (whose expiry conjunct gains `∃ oa, … ∗ leaseAnchor oa`). Relating `e'.ext` to `v_a + extend + TTL` (needs `Time.Add`'s monotonic reading) is
+  stage B's.
+- **Decision.** Applied (S5 stage A).
+
 ## 2026-12-05: bbolt's `Open` has two specs (plain `Open.spec`, crash-mode `Open.specC`); the N1+B7 crash form is false at an absent name (#88 B7′, approved coordinator-E #88 7447663077)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Open.lean`: `Open.spec` (the caller holds the file) and `Open.specC` (the file in

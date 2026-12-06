@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__refresh
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__getRemainingTTL
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorLemmas
+public import Spec.time.NowAtomic
 
 @[expose] public section
 
@@ -27,16 +28,30 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.Lease.refresh.wp_proof
-    (hGRT : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG)) :
+    (hGRT : lease.Lease.getRemainingTTL.spec (GF := GF) (hG := hG))
+    (hNow : time.Now.atomicSpec (GF := GF) (hG := hG)) :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) := by
-  intro l d r t dq1 dq2 e
-  wp_start as ⟨Hr, Ht, He, #Hmu⟩
+  intro l d r t dq1 dq2 e Q
+  wp_start as ⟨Hr, Ht, He, #Hmu, HAU⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_apply wp_with_defer as %defer defer
   wp_apply hGRT $$ [$Hr $Ht] as ⟨Hr, Ht⟩
   (try wp_auto)
-  wp_apply _root_.Perennial.time.wp_Now as %now -
+  ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+  · iPkgInit
+  -- the clock read: the caller's update, and the reading noted
+  imod Clock.machineClockLb_min with #Hmin
+  wp_apply (hNow Clock.clockMinReading
+      (fun τ' n mono => iprop(Q τ' n mono ∗ Clock.machineReadingAt n (mono, τ'))))
+      $$ [$Htime $Hmin HAU] as %now ⟨%mono, %s, %τ', %n, ⟨HQ, #Hn⟩, #Hlb, -, #Hs, -⟩
+  · iunfold Clock.readAU
+    iintro %mono %τ' %n %Hr #Hn Hprev Ho
+    iunfold Clock.readAU at HAU
+    imod HAU $$ %mono %τ' %n %Hr Hn Hprev Ho with ⟨Ho, HQ⟩
+    imodintro
+    dsimp only
+    iframe Ho HQ Hn
   (try wp_auto)
   wp_apply _root_.Perennial.time.Time.wp_Add as %e' -
   (try wp_auto)
@@ -53,7 +68,14 @@ theorem lease.Lease.refresh.wp_proof
     iexists _
     iexact He2
   iapply HΦ
-  iframe
+  iframe Hr Ht
+  iexists _, ⟨n, mono, τ', s⟩
+  isplitl [He]
+  · iexact He
+  isplitr
+  · iapply leaseAnchor_some_intro
+    iframe Hn Hlb Hs
+  iexact HQ
 
 end proof
 

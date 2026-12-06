@@ -29,6 +29,7 @@ public import Perennial.Ghost.GhostVar
 public import Perennial.Ghost.Token
 public import Perennial.Proof.ThreadPool
 public import Spec.go_uber_org.zap.Defs
+public import GooseLang.Ext.Clock.RealTime
 
 @[expose] public section
 
@@ -1112,6 +1113,55 @@ def leaseItemsOwn (l : Loc) (I : GMap LeaseItem w64) (id : w64) : IProp GF :=
   iprop(∃ (sm : Loc) (S : GMap LeaseItem Unit), lsF go!"itemSet" l ↦{DFrac.own (1 : Qp).half} sm ∗
     sm ↦${DFrac.own (1 : Qp).half} S ∗ ⌜itemsFor I id S⌝)
 
+/-- **A lease's expiry anchor** (S5 stage A, 2026-12-06; persistent): `none`, or the `Now()` reading
+`refresh` computed the expiry from: this boot's `a.n`-th reading of this machine's clock, `a.mono` at
+real time `a.τ` (`Clock.machineReadingAt`), a bound of the clock (`Clock.machineClockLb a.mono`), and
+`time`'s `startNano` `a.s`. With the expiry `e` it bounds below the real time at which the clock
+reaches `e`: `realExpiry e oa` (`LeaseRealTime.lean`). Kept in `leaseMeta` beside the lessor's half
+of `l.expiry` (`notes/lease-timing-s5.md` §11 for how stage B extends it). -/
+def leaseAnchor (oa : Option Clock.ClockAnchor) : IProp GF :=
+  match oa with
+  | none => iprop(True)
+  | some a => iprop(Clock.machineReadingAt a.n (a.mono, a.τ) ∗ Clock.machineClockLb a.mono ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s)
+
+instance leaseAnchor_persistent (oa : Option Clock.ClockAnchor) :
+    Persistent (leaseAnchor (GF := GF) oa) := by
+  cases oa <;> unfold leaseAnchor <;> infer_instance
+
+theorem leaseAnchor_none_intro : ⊢ leaseAnchor (GF := GF) none := by
+  show ⊢ iprop(True)
+  itrivial
+
+theorem leaseAnchor_some_elim (a : Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) (some a) ⊢ Clock.machineReadingAt a.n (a.mono, a.τ) ∗
+      Clock.machineClockLb a.mono ∗ globalAddr _root_.Perennial.time.startNano ↦□ a.s := by
+  simp only [leaseAnchor]
+  iintro H
+  iexact H
+
+theorem leaseAnchor_some_intro (a : Clock.ClockAnchor) :
+    Clock.machineReadingAt a.n (a.mono, a.τ) ∗ Clock.machineClockLb a.mono ∗
+      globalAddr _root_.Perennial.time.startNano ↦□ a.s ⊢ leaseAnchor (GF := GF) (some a) := by
+  simp only [leaseAnchor]
+  iintro H
+  iexact H
+
+/-- The bound of this machine's clock an anchor gives (`int64`'s minimum without one). -/
+def anchorBound : Option Clock.ClockAnchor → w64
+  | none => Clock.clockMinReading
+  | some a => a.mono
+
+theorem leaseAnchor_bound (oa : Option Clock.ClockAnchor) :
+    leaseAnchor (GF := GF) oa ⊢ |==> Clock.machineClockLb (anchorBound oa) := by
+  rcases oa with _ | a <;> simp only [anchorBound]
+  · iintro -
+    iapply Clock.machineClockLb_min
+  · iintro H
+    icases leaseAnchor_some_elim a $$ H with ⟨-, #Hlb, -⟩
+    imodintro
+    iexact Hlb
+
 /-- What `l.expiryMu` guards at `q`: half of `l.expiry` at `q` (the other half is the lessor's,
 in `leaseMeta`). -/
 def leaseExpiry (l : Loc) (q : Qp) : IProp GF :=
@@ -1226,8 +1276,39 @@ def leaseMeta (id : w64) (l : Loc) (q : Qp) : IProp GF :=
   iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
     (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
     (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
-    (∃ e : _root_.Perennial.time.Time, lsF go!"expiry" l ↦{DFrac.own q.half} e) ∗
+    (∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
+      lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa) ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
+
+/-- `leaseMeta` at its expiry `e` and anchor `oa` (S5 stage A, 2026-12-06): what `Lease.expired`'s
+real-time payload is about (`leaseMeta_at`). -/
+def leaseMetaAt (id : w64) (l : Loc) (q : Qp) (e : _root_.Perennial.time.Time)
+    (oa : Option Clock.ClockAnchor) : IProp GF :=
+  iprop(lsF go!"ID" l ↦□ id ∗ (∃ t : w64, lsF go!"ttl" l ↦□ t) ∗
+    (∃ c : GoChan, lsF go!"revokec" l ↦□ c ∗ revokeRecv c) ∗
+    (∃ r : w64, lsF go!"remainingTTL" l ↦{DFrac.own q} r) ∗
+    (lsF go!"expiry" l ↦{DFrac.own q.half} e ∗ leaseAnchor oa) ∗
+    sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l))
+
+theorem leaseMeta_at (id : w64) (l : Loc) (q : Qp) :
+    leaseMeta (GF := GF) id l q ⊣⊢ ∃ e oa, leaseMetaAt id l q e oa := by
+  unfold leaseMeta leaseMetaAt
+  constructor
+  · iintro ⟨#H1, H2, H3, H4, ⟨%e, %oa, H5⟩, #H6⟩
+    iexists e, oa
+    isplitr; · iexact H1
+    isplitl [H2]; · iexact H2
+    isplitl [H3]; · iexact H3
+    isplitl [H4]; · iexact H4
+    isplitl [H5]; · iexact H5
+    iexact H6
+  · iintro ⟨%e, %oa, #H1, H2, H3, H4, H5, #H6⟩
+    isplitr; · iexact H1
+    isplitl [H2]; · iexact H2
+    isplitl [H3]; · iexact H3
+    isplitl [H4]; · iexact H4
+    isplitl [H5]; · iexists e, oa; iexact H5
+    iexact H6
 
 /-! ### `demotec`, the primary's channel (prove-ps2-lease, 2026-11-21)
 

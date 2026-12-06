@@ -120,7 +120,7 @@ theorem lease.lessor.Demote.wp_proof
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) Ho).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
-    icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, Hexp⟩, #HexG⟩
+    icases Hml with ⟨#HID, #Httl, #Hrc, Hrem, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
     wp_apply (hForever o e) $$ [$Hexp $HexG] as Hexp
     (try wp_auto)
     unfold forMapPostcondition
@@ -132,7 +132,10 @@ theorem lease.lessor.Demote.wp_proof
     iapply Hmeta
     iunfold leaseMeta
     iframe HID Httl Hrc Hrem HexG
-    iexists _; iexact Hexp
+    iexists _, none
+    isplitl [Hexp]
+    · iexact Hexp
+    · iapply leaseAnchor_none_intro
   iintro HP HM
   iNamed HP
   wp_auto
@@ -144,7 +147,7 @@ theorem lease.lessor.Demote.wp_proof
   icases Hdt with ⟨%γr, #Hpr, Hgv, #Hout⟩
   by_cases hdc : dc = chan.nil
   · subst hdc
-    simp only [decide_true, Bool.not_true]
+    simp only [_root_.decide_true, Bool.not_true]
     (try wp_auto)
     imod (notif_wclose lp γl np' ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp

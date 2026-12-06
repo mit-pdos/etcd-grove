@@ -665,8 +665,12 @@ theorem leasehttp.leaseHandler.ServeHTTP.wp_proof
             -- `&pb.ResponseHeader{}`, frozen at once
             imod leasehttp.emptyHdr_freeze _ ⊤ $$ «$v0» with #Hhdr
             -- `int64(l.Remaining().Seconds())`
-            wp_apply hRem γl l $$ [Htok] as %dr Htok
-            · iframe #; iframe Htok; ipureintro; exact Hb
+            wp_apply hRem γl l none none $$ [Htok] as %dr ⟨Htok, -, -⟩
+            · iframe #; iframe Htok; isplitr
+              · ipureintro; exact Hb
+              isplitr
+              · simp only [lease.expiryFrag]; itrivial
+              iapply lease.leaseAnchor_none_intro
             wp_apply hSec dr as %fs -
             try wp_auto
             wp_apply wp_ArbitraryInt as %x -

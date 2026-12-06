@@ -1,22 +1,25 @@
 /-
-The trust boundary: `(*Lease).expired()`'s payload (prove-ps2-newlessor3, 2026-11-21; the user's
-choice "(a)"): why the statement is true of the Go code is in its spec's docstring
-(`Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean`) and
-`notes/axiom-review/lease-expired-payload.md`. It replaced `lease.NewLessor.wp_proof`, whose
-`expiredC` payload (`¬ leasesNoExpiry`) it is the only source of.
+Proof of `Spec/go_etcd_io/etcd/server/v3/lease/Lease__expired.lean` (S5 stage A, 2026-12-06): over
+`Remaining.spec`, with the lessor's share of `l.expiry` lent to it (so the expiry it reads is the
+lessor's `e`) and the lease's anchor. Until then the trust boundary `lease.Lease.expired.wp_proof`
+(an axiom, prove-ps2-newlessor3, 2026-11-21); what is left of it is
+`lease.leasesNoExpiryUntil.wp_proof` (`LeasesNoExpiryUntil.lean`), which `Remaining`'s proof takes.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__expired
+public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
 
 @[expose] public section
+
+set_option linter.unusedSectionVars false
 
 noncomputable section
 
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.lease lease
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -25,7 +28,41 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
-axiom lease.Lease.expired.wp_proof : lease.Lease.expired.spec (GF := GF) (hG := hG)
+theorem lease.Lease.expired.wp_proof
+    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG)) :
+    lease.Lease.expired.spec (GF := GF) (hG := hG) := by
+  intro γl l id q e oa
+  wp_start as ⟨#Hlo, Hml, Htt, %Hb⟩
+  iunfold leaseMetaAt at Hml
+  icases Hml with ⟨#HID, #Ht, #Hrc, Hr, ⟨He, #Hanc⟩, #Hg⟩
+  wp_auto
+  wp_apply (hRem γl l (some (DFrac.own q.half, e)) oa) $$ [$Hpkg $Hlo $Htt He $Hanc]
+    as %d ⟨Htt, He, %e', %Htie, Hrem⟩
+  · isplitr
+    · ipureintro; exact Hb
+    simp only [expiryFrag]; iexact He
+  have he : e = e' := Htie _ rfl
+  subst he
+  simp only [expiryFrag]
+  (try wp_auto)
+  iapply HΦ
+  iframe Htt
+  isplitl [Hr He]
+  · iunfold leaseMetaAt
+    isplitr; · iexact HID
+    isplitr; · iexact Ht
+    isplitr; · iexact Hrc
+    isplitl [Hr]; · iexact Hr
+    isplitl [He]; · iframe He; iexact Hanc
+    iexact Hg
+  iunfold remainingOf at Hrem
+  icases Hrem with (%Hpos | ⟨%hNE, %τn, #Hτ, %HE⟩)
+  · isplitr
+    · ipureintro; intro hb; simp at hb; omega
+    · ileft; ipureintro; simp; omega
+  · isplitr
+    · ipureintro; intro _; exact hNE
+    · iright; iexists τn; iframe Hτ; ipureintro; exact HE
 
 end proof
 
