@@ -17,6 +17,34 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W4, stages 1-2, 2026-12-06; B4R-W3's below)
+
+- **Stage 1 DONE (green).** `memberKeepR_crash_law_holds` converts `walFilesK`/`walFilesH` back to `walFilesC` at the new
+  generation's `⟨G, atCtx L'⟩` via a local `hconv` (`walFilesK_RT.trans walFilesRT_walFilesC`, which also reduces the
+  `if false = true`). Build fk-lean2 (MemberBoot, CrashImageKRFHolds): exit 0. Commit `838645477e` ("the conversion at Hc").
+- **Stage 2a DONE (verified, except MemberBoot, below).** Route (i): `srvWalKeep h := walAreaOk ∗ walCrashTok`
+  (`SrvKeep.lean`). `storage_walOpen_keep` (`DataDir.lean`) frames `walAreaOk` whole. `MemberSlotAlloc` x3 frame `Hok`.
+  `MemberWalBoot` (two sites) and `MemberBoot` take `walInv`/`osSharedInv` out of `walAreaOk`. Built green: DataDir,
+  NewServer (161s), MemberSlotAlloc, MemberWalBoot, CrashImageKRFHolds. MemberBoot failed only at the old
+  `memberWal_crash` call, which 2b replaces.
+- **Stage 2b WRITTEN, build RED (one error, not fixed: out of budget).** Changes:
+  - `treeSplitKW` (`TreeSplitK.lean`) now outputs `db`'s raw claim `osNames J (.only [db]) 1 (namesOf V' J …)` in
+    place of the `bkNameF` wand. `srvKeepRF_crash_law_holds` rebuilds the wand itself (`osCommitLb_zero` +
+    `bkNameF_fresh`). Green: TreeSplitK, CrashImageKRFHolds.
+  - `memberKeepR_crash_law_holds` now uses `treeSplitKW` (with `D = [i0]`, `hDw`) in place of the
+    `memberWal_crash`/`crashRest_treeS'`/`snapClaims_new`/`osCallPerms_two`/`snapDir_split` block. The WAL directory's
+    half call permission comes from the area root's (`Fs.callKey_eq` with `hunder`, `rw [hck]`). `memberWalCrash` is
+    framed from `Hcw Hunl Hcw2`. The new area's rows (`walCrashTok`, `walAreaOk`, `walAreaRes`, the `osNames jr`, and
+    `osSpineDur@L'`) are dropped for now: stage 4 uses them. `import …crash.TreeSplitK` added to MemberBoot.
+  - `memberWal_crash` deleted (`MemberCrash.lean`; MemberCrash and MemberWalBoot green).
+  - **First error:** `MemberBoot.lean:264:7: Unknown identifier treeSplitKW`. It lives in `namespace crashK`, so the
+    fix is `crashK.treeSplitKW` (or `open crashK`). Errors after it are unknown. Fix it, then rebuild MemberBoot,
+    MemberBootHolds, MemberCrashBoot. Points to check next: `$$ Hcp` into `osCallPerm_halve (hG := ⟨G, ⟨fl',…⟩⟩)`
+    (Hcp is at `atCtx L'`), and the `rw [hck]` goal.
+- **Stage 3 not started; note for it:** `memberBackend.law`'s second phase takes `osNames J (.only [db])` at `namesOf V'`
+  (what 2b passes, `Hdbn`). Restating it to give `bkImgRow` also moves `crashImage_ofR`'s input (stage 4), because it
+  consumes `memberImageRowsR`, so do 3 and 4 together. Stage 4 not started.
+
 ## START HERE (agent B4R-W3, option A stages, 2026-12-06; B4R-W2's below)
 
 - **Stage 1 written, build RED (stopped at budget, no fixes tried).** Commit `3fde038c1f`. `pur = 0` needs no change to
