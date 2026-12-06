@@ -97,7 +97,7 @@ theorem srvReadFieldsAtM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (
 def isServerReadM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(∃ v : ReadFields, srvReadFieldsAtM on s E γr v)
 
-instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+instance isServerReadM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (isServerReadM (GF := GF) on s E γr) := by
   unfold isServerReadM; infer_instance
 
@@ -419,7 +419,7 @@ index's invariant (`appliedPubM`). -/
 def appliedPubFrom (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) : IProp GF :=
   iprop(∃ i : w64, ⌜uint.Z c ≤ uint.Z i⌝ ∗ appliedPubM E γr i)
 
-instance appliedPubFrom_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+instance appliedPubFrom_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
     Persistent (appliedPubFrom (GF := GF) on E γr c) := by
   unfold appliedPubFrom; infer_instance
 
@@ -474,7 +474,7 @@ def srvKVCore (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
       srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ ∗
       ⌜E.Nx = kvNxOn γr.raft γr.kv⌝)
 
-instance srvKVCoreM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
+instance srvKVCoreM_persistent (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVCore (GF := GF) E γr) := by
   cases on <;> unfold srvKVCore <;> infer_instance
 
@@ -861,7 +861,7 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
-  imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.2.1) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
+  imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask

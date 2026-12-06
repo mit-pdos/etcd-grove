@@ -226,7 +226,7 @@ def srvAtomicsM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
     inv srvN (∃ v : w64, sync.atomic.ownUint64 (srvTermAddr s) (DFrac.own 1) v) ∗
     srvKVInvsU s E γr)
 
-instance srvAtomicsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvAtomicsM (GF := GF) s E γr) := by
   unfold srvAtomicsM; infer_instance
 
@@ -250,7 +250,7 @@ def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : Met
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
       isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
 
-instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
+instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
     Persistent (srvFieldsAtM s γ ci cl TM E ρ v) := by
   unfold srvFieldsAtM; infer_instance
@@ -268,7 +268,7 @@ def isServerM (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝)
 
-instance isServerM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+instance isServerM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     Persistent (isServerM s γ ci TM E ρ γr) := by
   unfold isServerM; infer_instance

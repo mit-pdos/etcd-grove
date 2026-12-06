@@ -68,7 +68,7 @@ theorem kvModelM_merged (on : Bool) (γk : KVNames) (L : List EntryModel) :
     (match on with
       | false => kvModel γk L
       | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := by
-  rfl
+  cases on <;> rfl
 
 /-- The old `kvModelM false γk L` (`kvModel γk L`) is `kvModel γk L`. -/
 theorem kvModelM_merged_false (γk : KVNames) (L : List EntryModel) :

@@ -143,9 +143,7 @@ instance srvImageOn_persistent (γ : SrvRaft) (i : w64) (D : backend.Data) :
     Persistent (srvImageOn (GF := GF) γ i D) := by
   unfold srvImageOn; infer_instance
 
-theorem srvImageM_off (γ : SrvRaft) : srvImageM (GF := GF) γ = srvImage γ := rfl
-
-instance srvImageM_persistent (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.Data) :
+instance srvImageM_persistent (γ : SrvRaft) (i : w64) (D : backend.Data) :
     Persistent (srvImageM (GF := GF) γ i D) := by
   simp only [srvImageM]; infer_instance
 
@@ -167,8 +165,8 @@ global ghost state (the log's lower bound) and pure facts, and mvcc's `mvccImage
 instances. -/
 theorem srvImageM_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF) (on : Bool)
     (γ : SrvRaft) (i : w64) (D : backend.Data) :
-    srvImageM (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) on γ i D ⊢
-      srvImageM (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) on γ i D := by
+    srvImageM (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ i D ⊢
+      srvImageM (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) γ i D := by
   unfold srvImageM srvImageOn dbImageOn
   -- (keepfix-d, 7i) the term row: raft's committed log, the same at every generation
   exact sep_mono (exists_mono fun γk => sep_mono .rfl <| exists_mono fun A => exists_mono fun u =>

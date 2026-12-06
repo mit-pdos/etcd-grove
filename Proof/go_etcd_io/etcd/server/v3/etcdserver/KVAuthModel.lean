@@ -879,7 +879,7 @@ state stays disabled. At `kvMainN`; beside it (m4) the share invariant, in a clu
 may revoke without a client (`lg`, auth never enabled: Q5 pass 1's D2). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
-    srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
+    srvRLog γ L ∗ ghostVar γk.st (1 : Qp).half (kvStateOf (kvModel γk L) (kvLeases γk L)) ∗
     monoListAuthOwn γk.hist (1 : Qp).half (admStates γk L) ∗
     ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
@@ -976,7 +976,7 @@ theorem kvInvOn_alloc (γ : ServerRaftNames) (γk : KVNames) (E : CoPset)
   iapply inv_alloc
   inext
   iexists []
-  rw [show kvModelSt γk [] = kvStateOf γk.log0 [] from rfl]
+  rw [show kvStateOf (kvModel γk []) (kvLeases γk []) = kvStateOf γk.log0 [] from rfl]
   isplitl [HL]
   · iexact HL
   isplitl [Hσ]

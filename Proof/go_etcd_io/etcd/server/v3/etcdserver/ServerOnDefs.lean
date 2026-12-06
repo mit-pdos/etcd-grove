@@ -44,7 +44,7 @@ def kvLogAtM (γr : ReadNames) (i : w64) (L : mvcc.Log) : IProp GF :=
   iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
     ⌜uint.Z i = uint.Z γr.raft.ai0 + A.length ∧ L = kvModel γr.kv A⌝)
 
-instance kvLogAtM_persistent (on : Bool) (γr : ReadNames) (i : w64) (L : mvcc.Log) :
+instance kvLogAtM_persistent (γr : ReadNames) (i : w64) (L : mvcc.Log) :
     Persistent (kvLogAtM (GF := GF) γr i L) := by
   unfold kvLogAtM; infer_instance
 
@@ -58,11 +58,11 @@ def kvLogsOkM (γr : ReadNames) (M : GMap w64 mvcc.Log) : IProp GF :=
     ⌜∀ k L, M.lookup k = some L → ∃ A, A <+: Lb ∧
       uint.Z k = uint.Z γr.raft.ai0 + A.length ∧ L = kvModel γr.kv A⌝)
 
-instance kvLogsOkM_persistent (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) :
+instance kvLogsOkM_persistent (γr : ReadNames) (M : GMap w64 mvcc.Log) :
     Persistent (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
 
-instance kvLogsOkM_timeless (on : Bool) (γr : ReadNames) (M : GMap w64 mvcc.Log) :
+instance kvLogsOkM_timeless (γr : ReadNames) (M : GMap w64 mvcc.Log) :
     Timeless (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
 
@@ -79,11 +79,11 @@ def appliedPubM (E : apply.AEnv GF) (γr : ReadNames) (i : w64) : IProp GF :=
       ⌜uint.Z i = uint.Z γr.raft.ai0 + A.length⌝ ∗
       authPubAt E.authMode (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1)
 
-instance appliedPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
+instance appliedPubM_persistent (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
     Persistent (appliedPubM (GF := GF) E γr i) := by
   unfold appliedPubM <;> infer_instance
 
-instance appliedPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
+instance appliedPubM_timeless (E : apply.AEnv GF) (γr : ReadNames) (i : w64) :
     Timeless (appliedPubM (GF := GF) E γr i) := by
   unfold appliedPubM <;> infer_instance
 
@@ -94,11 +94,11 @@ def kvLogsPubM (E : apply.AEnv GF) (γr : ReadNames) (M : GMap w64 mvcc.Log) (a 
     IProp GF :=
   iprop(kvLogsOkM γr M ∗ appliedPubM E γr a)
 
-instance kvLogsPubM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
+instance kvLogsPubM_persistent (E : apply.AEnv GF) (γr : ReadNames)
     (M : GMap w64 mvcc.Log) (a : w64) : Persistent (kvLogsPubM (GF := GF) E γr M a) := by
   unfold kvLogsPubM <;> infer_instance
 
-instance kvLogsPubM_timeless (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
+instance kvLogsPubM_timeless (E : apply.AEnv GF) (γr : ReadNames)
     (M : GMap w64 mvcc.Log) (a : w64) : Timeless (kvLogsPubM (GF := GF) E γr M a) := by
   unfold kvLogsPubM <;> infer_instance
 
@@ -149,7 +149,7 @@ theorem srvAppliedBodyM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 def srvAppliedInvM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   inv srvN (srvAppliedBodyM s E γr)
 
-instance srvAppliedInvM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+instance srvAppliedInvM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvAppliedInvM s E γr) := by
   unfold srvAppliedInvM; infer_instance
 
@@ -265,7 +265,7 @@ uber-applier contracts (`srvUberOn s`). -/
 def srvKVInvsU (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   iprop(srvKVInvs E γr ∗ srvUberOn s)
 
-instance srvKVInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+instance srvKVInvsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsU (GF := GF) s E γr) := by
   unfold srvKVInvsU <;> infer_instance
 

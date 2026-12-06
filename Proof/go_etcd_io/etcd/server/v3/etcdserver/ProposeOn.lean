@@ -655,6 +655,7 @@ theorem kv_prop_au_cmp_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
   have HkvM := kvMainN_sub_of hE
   have HkvM' := kvMainN_sub_of kvN_raftN
   iinv Hinv with >Hi Hclose
+  all_goals try exact HkvM'
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   -- the revision's bound, on the cluster's requested log (the invariant's tie), below the log
   have hrl : γk.rlog = γ.raft.log := Hok.2.2.2.2.2.2.1
@@ -772,8 +773,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     iunfold kvInv at Hinv
     icases Hinv with ⟨#Hinv, -⟩
     have HkvM := kvMainN_sub_of hE
-  have HkvM' := kvMainN_sub_of kvN_raftN
+    have HkvM' := kvMainN_sub_of kvN_raftN
     iinv Hinv with >Hi Hclose
+    all_goals try exact HkvM'
     icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
@@ -831,12 +833,14 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     iunfold kvInv at Hinv
     icases Hinv with ⟨#Hinv, -⟩
     have HkvM := kvMainN_sub_of hE
-  have HkvM' := kvMainN_sub_of kvN_raftN
+    have HkvM' := kvMainN_sub_of kvN_raftN
     iinv Hinv with >Hi Hclose
+    all_goals try exact HkvM'
     icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
     -- (step 5) the client's lower bound is a prefix of the log before the entry
     ihave ⟨HL, %HL₀p⟩ := srvReqLogLb_prefix γ L L₀ $$ [HL HL₀]
     · iframe HL HL₀
+    imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hmb
     ihave Hacc := aupd_aacc $$ Hau
     unfold atomic_acc
     imod Hacc with Hacc
@@ -853,6 +857,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       icases Hucl with ⟨Habort, -⟩
       imod Habort $$ [Hc] with Hau
       · iunfold etcdKV; iexact Hc
+      imod Hmb with -
       imod Hclose $$ [HL Hσ Hh HG] with -
       · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
       imodintro
@@ -897,7 +902,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
         · iunfold etcdKV
           iframe Hc
           isplitr
-          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.2.1
+          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2.1
           -- (step 5) the update told its grant, and (5b) the history along `L`
           iunfold writeGrantG
           iexists hm, L
@@ -914,6 +919,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           rw [kvModelOn_snoc_granted γk L e (apply.withHeader rq₀ hm) Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
             (by rw [hed]; exact hdec) hidxe hna (fun _ => hg), Hag]
           unfold kvReqStep; rw [hop]
+        imod Hmb with -
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
           iexists L ++ [e]
@@ -943,6 +949,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           kvLeasesOn_snoc_refused γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
             hkv hg
         ihave HG := kvGrantIds_snoc γk L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
+        imod Hmb with -
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
           iexists L ++ [e]
@@ -968,8 +975,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       iunfold kvInv at Hinv
       icases Hinv with ⟨#Hinv, -⟩
       have HkvM := kvMainN_sub_of hE
-  have HkvM' := kvMainN_sub_of kvN_raftN
+      have HkvM' := kvMainN_sub_of kvN_raftN
       iinv Hinv with >Hi Hclose
+      all_goals try exact HkvM'
       icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
       iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
@@ -1025,7 +1033,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ipureintro
           exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc
             (cmpEntryOk_nonCmp γk L e d _ hed hdec (adminKindOk_nonCmp _ hadm.1)) (by omega)
-          (fun h => by rw [hau] at h; cases h)
+            (fun h => by rw [hau] at h; cases h)
         imodintro
         iintro !>
         iunfold adminPropRes
@@ -1042,8 +1050,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
       iunfold kvInv at Hinv
       icases Hinv with ⟨#Hinv, -⟩
       have HkvM := kvMainN_sub_of hE
-  have HkvM' := kvMainN_sub_of kvN_raftN
+      have HkvM' := kvMainN_sub_of kvN_raftN
       iinv Hinv with >Hi Hclose
+      all_goals try exact HkvM'
       icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
       isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
       iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
@@ -1104,6 +1113,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ihave #HlbL := monoListLbOwn_le L (List.prefix_append L [e]) $$ Hlbe
           ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk L) $$ Hh
           iunfold histAu at Hha
+          imod (fupd_mask_subseteq (kvN_diff_main (⊤ \ ↑srvRaftN))) with Hmb
           ihave Hacc := aupd_aacc $$ Hha
           unfold atomic_acc
           imod Hacc with Hacc
@@ -1131,6 +1141,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
           ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
+          imod Hmb with -
           imod Hclose $$ [HL Hσ Hh HG] with -
           · inext
             iexists L ++ [e]

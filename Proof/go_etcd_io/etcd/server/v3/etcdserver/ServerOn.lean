@@ -65,7 +65,7 @@ def srvCM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.A
   iprop(⌜srvIdxOk ai₀ L ∧ logShapeM ρ.kv.lm L ∧ logPutsOk L⌝ ∗ batchWaitOk ρ E L ∗
     srvRLogLb ρ.raft L)
 
-instance srvCM_persistent (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
+instance srvCM_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
     (x₀ : apply.ApplyKV) (L : List EntryModel) :
     Persistent (srvCM (GF := GF) ρ E ai₀ c₀ x₀ L) := by
   unfold srvCM; infer_instance
@@ -89,7 +89,7 @@ def clusterWorkloadOkM (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=
   iprop(□ ∀ L : List EntryModel, srvRLogLb ρ.raft L ={⊤}=∗ ⌜logShapeM ρ.kv.lm L ∧ logPutsOk L⌝ ∗
     batchWaitOk ρ E L)
 
-instance clusterWorkloadOkM_persistent (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) :
+instance clusterWorkloadOkM_persistent (ρ : ReqNames) (E : apply.AEnv GF) :
     Persistent (clusterWorkloadOkM (GF := GF) ρ E) := by
   unfold clusterWorkloadOkM; infer_instance
 
@@ -117,7 +117,7 @@ def srvReqBuiltM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
-instance srvReqBuiltM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+instance srvReqBuiltM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (v : ReqFields) : Persistent (srvReqBuiltM (GF := GF) s E ρ v) := by
   unfold srvReqBuiltM; infer_instance
 
