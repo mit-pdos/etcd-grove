@@ -130,7 +130,7 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
     iapply HΨ'
     iframe HaE
     iunfold authEntryOut
-    icases Hout with (⟨%He, %v, Hv, %Hvu, #Ht⟩ | %Hre)
+    icases Hout with (⟨%He, ⟨%v, Hv, %Hvu, #Ht⟩, -⟩ | ⟨%Hre, -, -⟩)
     · subst He
       ileft
       isplitr

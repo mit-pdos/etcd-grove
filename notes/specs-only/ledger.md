@@ -21515,6 +21515,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change:** success `∗ ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil`; error `∗ auth.notEnabled (.on γa)
   err`. From (a1), (a5), (a6).
 - **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+- **As built (2026-12-06, `p2-a3/2026-12-06`; with (S2), coordinator-E #84 7455392381):** success arm
+  `⌜err = nil⌝ ∗ (∃ c, …) ∗ ∃ rev, auth.passwordChecked (.on γa) name rev nil` (the last round's `CheckPassword`); error
+  arm `⌜resp = null ∧ err ≠ nil⌝ ∗ auth.notEnabled (.on γa) err ∗ authnErrIs err`. Sources: the read index's
+  (`notEnabled_of_readErrIs`, `readErrIs_authErrVarIs`), `CheckPassword`'s (`authnStoreOk`), the proposal's
+  (`authnRaft_on`, `AuthnOn.lean`: (a6)'s conjunct, `notEnabled_of_authNA`), the apply's (below).
+  **Deviation from §8:** (a5)'s tie did not reach the proposer. `appliedErrM`'s `resultIsM` carries `adminTieM`, not
+  `authnArM`, so the apply's `authnOut` was dropped on `raftRequest`'s error arm (§6's "the tie needs no new piece" was
+  wrong). Added: `authnErrM on E rq err` (`ReqOn.lean`, persistent; off and at other modes `True`; at `.on γa`, unless
+  the request is not an `Authenticate` or needs an admin permission, `(∃ e, authErrOf e err) ∗ auth.notEnabled (.on γa)
+  err`) as `appliedErrM`'s last conjunct, built by `raftRequest`'s proof from `authnArM` (`authnErrM_of_ar`) or, for a
+  rejected request, from its admin permission (`authnErrM_of_admin`). A stronger post of a proved spec; no axiom
+  states `appliedErrM`.
 
 ## 2026-12-05 — (a3) the auth-on `Authenticate` contract and entry, in the metadata form (#84 part 2 follow-up (a))
 
@@ -21565,6 +21577,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `AuthInfoFromCtx`'s spec (any request but `Authenticate`) allows `ErrAuthNotEnabled` (`authErrVarIs`), and raft's
   `ErrStopped`/`ErrProposalDropped` have no message cells. Proposed: `propFailIs err ∗ srvMaybeDeposited ρ rq ∗
   □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False)` (claims less), with (iv) below.
+- **Revision approved:** coordinator-E, #84 7455392381.
+- **As built (2026-12-06, `p2-a3/2026-12-06`):** the conditioned conjunct on both specs' arm and on their `ModeSpecs.lean`
+  twins (`specOff`), as §8. Proof: `processInternalRaftRequestOnce`'s exits through `authNA` (`InvProposer.lean`, an
+  abbrev of the conjunct) and one lemma per source (`authNA_errVar` for `ErrTooManyRequests`/`ErrRequestTooLarge`/
+  `ErrStopped`, `authNA_raft`, `authNA_ctxProp`, `authNA_marshal`, and `authNA_notAuthn` at `rq.authenticate = none`
+  for `AuthInfoFromCtx`'s), in `InvProposer.lean` (not `AuthWhy.lean`: the proof imports `InvProposer`). The arm's
+  destructurers (`Put`/`DeleteRange`/`Txn`, `AdminOn`, `ModeSpecs`) drop it.
 
 ## 2026-12-05 — (a7) `raftRequest.spec`: the entry after a committed prefix the caller held (#84 part 2 follow-up (a); NOT TAKEN)
 
@@ -21602,7 +21621,12 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (coordinator, 2026-12-06: option (a)). **Redrafted 2026-12-06 against `lean` (with `i84ii-errmap`) and the kvscw
   `MarshalIRR` arm: notes/p2-authn.md §8.** (S1) is now only `marshalErrIs` narrowed (`propFailIs` already landed); (S2)
   `authnErrIs` with `errMsgP_of_authnErrIs`; `authNotEnabled_of_grpcErrOut` over it.
-- **Decision:** pending coordinator-E.
+- **Decision:** (S1), (S2) approved by coordinator-E, #84 7455392381.
+- **As built (2026-12-06, `p2-a3/2026-12-06`):** (S1) `marshalErrIs err := applyErrIs err ∗ notCtxTree err ∗
+  ⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg` (`InvProposer.lean`); `propFailIs_marshal` takes
+  the last three and the `⌜⌝` as a hypothesis (the marshal exit binds them). (S2) `authnErrIs` (`InvProposer.lean`) in
+  (a2)'s error arm; `errMsgP_of_authnErrIs` (`v3rpc/ServerKVOn.lean`, beside `errMsgP_of_rangeErrOut`, with
+  `errMsgP_notAuthnDesc_{var,errVarIs,authErrVarIs}`). `authNotEnabled_of_grpcErrOut` is (a3)'s, not built here.
 
 ## 2026-12-06 — (i) protobuf marshal's message: the kvscw lead's `proto.MarshalIRR.spec`, a named law until it lands (#84 part 2, (A))
 
@@ -21632,7 +21656,7 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   proposal dropped")`; `errors.New` never rewrites `s` (`NewVarCell.lean`).
 - **Change:** notes/p2-authn.md §8 (iv). Proofs: raft's `Init` (main, `RaftTla/`, `RaftNoAx/`) via
   `wp_New_errorString_cell`; generated copies regenerated. No axiom.
-- **Decision:** pending coordinator-E.
+- **Decision:** approved by coordinator-E, #84 7455392381; as built, the entry below.
 ## 2026-12-06 — (iv) raft's `ErrStopped`/`ErrProposalDropped` with their message cells (#84 part 2, (A); extends (ii))
 
 - **Spec:** `isInitialized` (`Proof/go_etcd_io/raft/v3/Base.lean`, sealed; and `RaftNoAx`'s own `Base.lean`) gains

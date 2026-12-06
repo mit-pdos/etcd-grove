@@ -1080,12 +1080,12 @@ theorem EtcdServer.Txn.wp_proof
           iunfold txnErrOkM
           iexists tw
           isplitr; · ipureintro; rfl
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨HpF0, Hdep, -⟩)
           · ileft; iexists hm, rq'; iframe Herr
             isplitr
             · ipureintro; exact Hwire
             iunfold hdrBoundM; itrivial
-          · iright; iexact Hdep
+          · iright; iframe HpF0 Hdep
         · exact absurd rfl Hne
     · -- auth on
       have hRR := hRR s E ρ
@@ -1293,13 +1293,13 @@ theorem EtcdServer.Txn.wp_proof
           iunfold txnErrOkM
           iexists tw
           isplitr; · ipureintro; rfl
-          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+          icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨HpF0, Hdep, -⟩)
           · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
             ileft; iexists hm, rq'; iframe Herr
             isplitr
             · ipureintro; exact Hwire
             iexact Hhb
-          · iright; iexact Hdep
+          · iright; iframe HpF0 Hdep
         · exact absurd rfl Hne
   · -- read-only: as `Range`, through `doSerialize`; the modes differ from the auth check on
     have Hg := Hgets hro

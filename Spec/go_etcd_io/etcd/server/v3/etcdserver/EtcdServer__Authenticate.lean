@@ -47,7 +47,11 @@ take (`applyErrIs`); on `nil` an `*AuthenticateResponse`, frozen (`EtcdPb.authen
 invariant; no unknown fields: the backend wrote its last field, and the handler sends it as it is),
 whose token was issued to `name` (`auth.tokIssued`). The premise `E.authMode = .on γa` is a scope restriction, not one the code
 needs (with auth off `CheckPassword` returns `ErrAuthNotEnabled`): the store's contract
-`authnStoreOk` is had only with auth on (`notes/decisions.md`, "C1's A4"). -/
+`authnStoreOk` is had only with auth on (`notes/decisions.md`, "C1's A4"). (#84 part 2 (a2), 2026-12-06)
+On success, the password was checked by the store with auth on (`auth.passwordChecked … nil`, the last
+round's `CheckPassword`); on an error, `ErrAuthNotEnabled` only with auth off at some recorded state
+(`auth.notEnabled`: `CheckPassword`'s, the apply's; the read index's and the proposal's are never it);
+(S2) and which error (`authnErrIs`: the read index's, an auth error variable's, the proposal's). -/
 abbrev EtcdServer.Authenticate.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γa : auth.AuthNames)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (ast : GoInterfaceOk)
@@ -69,9 +73,10 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw' ∗
         ⌜err = GoInterface.nil → pw' = []⌝) ∗
       applyErrIs err ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ∃ c : EtcdPb.AuthenticateRespC,
-          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
-       ⌜resp = null ∧ err ≠ GoInterface.nil⌝) }}
+      ((⌜err = GoInterface.nil⌝ ∗ (∃ c : EtcdPb.AuthenticateRespC,
+          EtcdPb.authenticateRespRoC resp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∗
+          ∃ rev : w64, auth.passwordChecked (.on γa) name rev GoInterface.nil) ∨
+       (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err ∗ authnErrIs err)) }}
 
 end spec
 

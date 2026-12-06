@@ -890,6 +890,127 @@ theorem errMsgP_of_rangeErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNames)
       (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide)
       (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)
 
+/-- No `etcdserver/errors` message is `ErrAuthNotEnabled`'s gRPC description (#84 part 2 (S2)). -/
+theorem errorsMsgs_ne_authNotEnabledDesc :
+    ∀ p ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
+      p.2 ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
+  exact errorsMsgs_ne_of _ (by simp only [go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs,
+    go_etcd_io.etcd.cache.v3.authNotEnabledDesc, List.map_cons, List.map_nil]; decide)
+
+open Iris.ProofMode in
+/-- An `etcdserver/errors` variable's `Error()` is not `ErrAuthNotEnabled`'s gRPC description. -/
+theorem errMsgP_notAuthnDesc_var (X : GoString)
+    (hX : X ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.fst) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      globalAddr X ↦□ err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+  obtain ⟨⟨X', msg⟩, hmem, rfl⟩ := List.mem_map.1 hX
+  iintro #Pe #HX
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, #Hev, -⟩
+  ihave #Hnv := EtcdGrove.errorsNewVars_mem hmem $$ Hev
+  iapply errMsgP_of_newVar X' msg (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) (errorsMsgs_ne_authNotEnabledDesc _ hmem) $$ Hnv HX
+
+open Iris.ProofMode in
+/-- An `etcdserver/errors` variable's error (`txn.errVarIs`), as `errMsgP_notAuthnDesc_var`. -/
+theorem errMsgP_notAuthnDesc_errVarIs (X : GoString)
+    (hX : X ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs.map Prod.fst) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      txn.errVarIs X err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+  iintro #Pe #H
+  unfold txn.errVarIs
+  icases H with ⟨%e, #HX, %He⟩
+  subst He
+  iapply errMsgP_notAuthnDesc_var X hX _ $$ Pe HX
+
+open Iris.ProofMode in
+/-- An auth error variable's `Error()` (`auth: …`) is not `ErrAuthNotEnabled`'s gRPC description
+(`etcdserver: …`). -/
+theorem errMsgP_notAuthnDesc_authErrVarIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      authErrVarIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+  iintro #Pa #Hau
+  ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pa
+  iunfold authErrVarIs at Hau
+  icases Hau with (%Hn | ⟨%g, %e, %Hg, #Hge, %He⟩)
+  · exact absurd Hn hne
+  subst He
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  ihave #Hcell := EtcdGrove.errVarCells_mem hmem $$ HAC
+  ihave #Hnv := errorsNewVar_of_errVarCell _ _ $$ Hcell
+  have hm1 : m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := fun h =>
+    go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+      (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) _ hmem h
+  iapply errMsgP_of_newVar g' m (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) hm1 $$ Hnv Hge
+
+open Iris.ProofMode in
+/-- **The `Error()` of each of `Authenticate`'s errors** (`authnErrIs`; #84 part 2 (S2), 2026-12-06) is
+not `ErrAuthNotEnabled`'s gRPC description (`"etcdserver: authentication is not enabled"`): the auth
+package's start with `auth: `, `etcdserver/errors`' are none of it, the context's are `context …`,
+raft's `raft: stopped` and `raft proposal dropped`, the marshal's `proto…` or `string field …`. -/
+theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 -∗
+      authnErrIs err -∗ errMsgP err (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+  iintro #Pa #Pe #Pr #H
+  have hctx : (go!"context canceled" ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) ∧
+      (go!"context deadline exceeded" ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) := by
+    unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
+  unfold authnErrIs
+  icases H with (#Hrd | #Hau | #Hpf)
+  · iunfold readErrIs at Hrd
+    icases Hrd with (%Hn | #Hc | #Hs | #Hl | #Ht)
+    · exact absurd Hn hne
+    · iapply errMsgP_of_isCtxErr _ hctx $$ Hc
+    · iapply errMsgP_notAuthnDesc_var go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hs
+    · iapply errMsgP_notAuthnDesc_var go_etcd_io.etcd.server.v3.etcdserver.errors.ErrLeaderChanged
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hl
+    · iapply errMsgP_notAuthnDesc_var go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Ht
+  · iapply errMsgP_notAuthnDesc_authErrVarIs err hne $$ Pa Hau
+  · unfold propFailIs
+    icases Hpf with (#H1 | #H2 | #H3 | #H4 | #H5 | #H6 | #H7)
+    · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe H1
+    · iapply errMsgP_notAuthnDesc_authErrVarIs err hne $$ Pa H2
+    · unfold marshalErrIs
+      icases H3 with ⟨-, -, -, #Hm⟩
+      have hP : ∀ m, proto.marshalErrMsg m → m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc := by
+        intro m hm heq
+        subst heq
+        unfold proto.marshalErrMsg go_etcd_io.etcd.cache.v3.authNotEnabledDesc at hm
+        rcases hm with h | h <;> revert h <;> decide
+      iapply errMsgP_mono err _ _ hP $$ Hm
+    · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe H4
+    · ihave ⟨#HnS, #HnP, -, -⟩ := raft.errVarMsgs $$ Pr
+      unfold raftPropErrIs
+      icases H5 with (%Hn | #Hs | #Hd | #Hc)
+      · exact absurd Hn hne
+      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
+          (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) $$ HnS Hs
+      · iapply errMsgP_of_newVar go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc)
+          (by unfold go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide) $$ HnP Hd
+      · iapply errMsgP_of_isCtxErr _ hctx $$ Hc
+    · unfold ctxPropErrIs
+      icases H6 with (#Ha | #Hb | #Hc | #Hd)
+      · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCanceled
+          (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Ha
+      · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout
+          (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hb
+      · iapply errMsgP_notAuthnDesc_errVarIs
+          go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToLeaderFail
+          (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hc
+      · iapply errMsgP_notAuthnDesc_errVarIs
+          go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToConnectionLost
+          (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe Hd
+    · iapply errMsgP_notAuthnDesc_errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped
+        (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) _ $$ Pe H7
+
 open Iris.ProofMode in
 /-- **An error `Range` returns other than mvcc's two** (`rangeErrOut`'s last three cases; k8s etcd3
 7c-2 part 2, S5): neither of mvcc's read errors (the variables' message cells differ, or, for the

@@ -8,13 +8,18 @@ history update):
 - `appliedOkM_authn`: the law that reads an `Authenticate`'s answer out of `raftRequest`'s success
   (`appliedOkM true`'s `authnAnsM` at `.on γa`): an `*AuthenticateResponse` whose token was issued
   to the request's user.
-- `authnRaft_on`: one round, `raftRequest.spec` with auth on on the request: on `nil` that response.
+- `authnRaft_on`: one round, `raftRequest.spec` with auth on on the request: on `nil` that response;
+  (#84 part 2 (a2), (S2), 2026-12-06) on an error, which (`authnErrIs`), and `ErrAuthNotEnabled` only
+  with auth off (`auth.notEnabled`).
+- `authErrVarIs_of_authErrOf`, `notEnabled_of_readErrIs`, `notEnabled_of_authNA`: the error facts the
+  sources give, as `Authenticate`'s post states them.
 Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AdminOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthWhy
 
 @[expose] public section
 
@@ -100,10 +105,62 @@ theorem appliedOkM_authn (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNam
   iframe Hrp Ht
   ipureintro; exact Hvu
 
+/-- **An auth error variable's error** (#84 part 2 (S2)): `authErrOf`'s, as `authErrVarIs`. -/
+theorem authErrVarIs_of_authErrOf (e : auth.AuthErr) (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf e err -∗ authErrVarIs err := by
+  iintro #Hpkg #Ha
+  ihave #Hv := apply.authErrVar_of_pkg e $$ Hpkg
+  iunfold go_etcd_io.etcd.server.v3.auth.authErrVar at Hv
+  icases Hv with ⟨%e', #He', %Hl, -⟩
+  unfold auth.authErrOf
+  icases Ha with ⟨%ei, #Hei, %Herr⟩
+  icombine He' Hei gives %Heq
+  cases Heq
+  iunfold authErrVarIs
+  iright
+  iexists e.var, e'
+  iframe He'
+  ipureintro
+  exact ⟨⟨by cases e <;> simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], Hl⟩, Herr⟩
+
+/-- **A read-index error is not `ErrAuthNotEnabled`** (#84 part 2 (a2)): `readErrIs`'s and the auth
+package's are told apart (`readErrIs_authErrVarIs`). -/
+theorem notEnabled_of_readErrIs (M : auth.AuthMode) (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      readErrIs err -∗ auth.notEnabled M err := by
+  iintro #Hpa #Hpe #Hr
+  unfold auth.notEnabled
+  iintro !> #Ha
+  ihave #Hv := authErrVarIs_of_authErrOf _ err $$ Hpa Ha
+  ihave #Hpp : (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors) $$ []
+  · isplitl []
+    · iexact Hpa
+    · iexact Hpe
+  ihave %Hn := readErrIs_authErrVarIs err $$ Hpp Hr Hv
+  exact absurd Hn hne
+
+/-- **A proposal's error, for an `Authenticate`, is not `ErrAuthNotEnabled`** (#84 part 2 (a2)):
+`raftRequest`'s (a6) conjunct, at a request with an `Authenticate`. -/
+theorem notEnabled_of_authNA (M : auth.AuthMode) (rq : apply.IRRModel) (err : GoInterface)
+    (h : rq.authenticate ≠ none) :
+    □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False) ⊢
+      auth.notEnabled (GF := GF) M err := by
+  iintro #H
+  unfold auth.notEnabled
+  iintro !> #Ha
+  ihave HF := H $$ %h Ha
+  iexfalso
+  iexact HF
+
 /-- **One round of `Authenticate`'s proposal** (`raftRequest.spec` with auth on, on `irrAuthenticate`):
 the run's slots back, the error one the gRPC layer can take, and on `nil` an
 `*AuthenticateResponse`, frozen (`EtcdPb.authenticateRespRoC`, no unknown fields; #81 R-W D10), whose token
-was issued to `name`. -/
+was issued to `name`; (#84 part 2 (a2), (S2), 2026-12-06) on an error, `ErrAuthNotEnabled` only with auth
+off (the apply's verdict, (a5)'s tie; the proposal's, never, (a6)), and which (`authnErrIs`: the
+apply's an auth error variable's, the proposal's `propFailIs`). -/
 theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (p : Loc) (name pre : GoString)
@@ -121,7 +178,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (rp : Loc) (c : EtcdPb.AuthenticateRespC),
             ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
             EtcdPb.authenticateRespRoC rp c ∗ ⌜c.uf = []⌝ ∗ auth.tokIssued γa c.token name) ∨
-         ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝) }} := by
+         ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err ∗
+           authnErrIs err) }} := by
   iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
   -- (perheap C1a) some token of the context (`libCtxOk`'s incoming part): `Authenticate` reads none
   -- (`processInternalRaftRequestOnce` skips `AuthInfoFromCtx`), its header's user empty
@@ -135,7 +193,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]
     as %resp %err ⟨Hlt, Hrd, Hres⟩
   · iframe; iframe #
-  icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
+  icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, Hx⟩)
   · subst Herr
     have hrq := Hwire
     have hk : apply.dispatchKind rq' = .authenticate := by
@@ -162,7 +220,31 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   · iapply HΦ
     iframe Hlt Hrd HaE
     iright
-    ipureintro; exact Hre
+    isplitr
+    · ipureintro; exact Hre
+    ihave #Pauth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    icases Hx with (⟨%hm, %rq', %Hw, Happ, -⟩ | ⟨#HpF, -, #HnA⟩)
+    · have hk : apply.dispatchKind rq' = .authenticate := by
+        rw [Hw]; exact dispatchKind_irrAuthenticate name pre hm
+      have hn : apply.needAdminPermission rq' = false := by
+        rw [Hw]; simp [apply.needAdminPermission, apply.withHeader, irrAuthenticate, apply.irrEmpty]
+      ihave #HaT := authnErrM_of_appliedErrM true E ρ rq' F err $$ Happ
+      ihave ⟨⟨%e, #HaO⟩, #HnE⟩ := authnErrM_on E γa hγa rq' err hk hn $$ HaT
+      iframe HnE
+      unfold authnErrIs
+      iright; ileft
+      iapply authErrVarIs_of_authErrOf e err $$ Pauth HaO
+    · isplitr
+      · -- (a6)'s conjunct, its premise met by the request's `Authenticate`
+        unfold auth.notEnabled
+        iintro !> #Ha
+        iexfalso
+        iapply HnA
+        all_goals first | iexact Ha | (ipureintro; trivial) |
+          (ipureintro; simp [irrAuthenticate, apply.irrEmpty])
+      unfold authnErrIs
+      iright; iright; iexact HpF
 
 end lemmas
 

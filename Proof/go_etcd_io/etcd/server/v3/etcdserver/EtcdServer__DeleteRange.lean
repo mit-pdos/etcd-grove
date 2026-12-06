@@ -224,12 +224,12 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨HpF0, Hdep, -⟩)
         · ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire
           iunfold hdrBoundM; ipureintro; trivial
-        · iright; iexact Hdep
+        · iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok1 : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
@@ -318,13 +318,13 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨HpF0, Hdep, -⟩)
         · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire
           iexact Hhb
-        · iright; iexact Hdep
+        · iright; iframe HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof
