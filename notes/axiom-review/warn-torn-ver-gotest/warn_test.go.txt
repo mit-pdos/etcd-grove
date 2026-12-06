@@ -1,0 +1,79 @@
+// Package warntornver: txn.WarnOfExpensiveRequest / WarnOfFailedRequest (etcd fork a86c6b48653c,
+// server/etcdserver/txn/util.go:29-53,92-103) format the whole request through
+// (*pb.InternalRaftStringer).String() (api/etcdserverpb/raft_internal_stringer.go: its default branch is
+// as.Request.String(), the prototext of every field, DowngradeVersionTestRequest.Ver included). A concurrent
+// writer of Ver (a field apply.internalRaftRequestIs does not own) tears the string header the formatter
+// reads: the process dies (a runtime panic or fault), where the axioms (pre: internalRaftRequestIs ∗ irrUfIs) say
+// they return. The -control runs, without the writer, return.
+package warntornver
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/etcdserver/txn"
+	"go.uber.org/zap"
+)
+
+func child(t *testing.T, which string) {
+	long := strings.Repeat("a", 64<<20)
+	dv := &pb.DowngradeVersionTestRequest{}
+	r := &pb.InternalRaftRequest{ID: 9, DowngradeVersionTest: dv}
+	if !strings.HasSuffix(which, "-control") {
+		go func() {
+			tog := false
+			for {
+				tog = !tog
+				if tog {
+					dv.Ver = long
+				} else {
+					dv.Ver = ""
+				}
+			}
+		}()
+	}
+	lg := zap.NewNop()
+	err := errors.New("x")
+	for i := 0; i < 20000; i++ {
+		s := &pb.InternalRaftStringer{Request: r}
+		if strings.HasPrefix(which, "expensive") {
+			// time.Since(now) > 0: the warning is taken
+			txn.WarnOfExpensiveRequest(lg, 0, time.Now().Add(-time.Second), s, nil, err)
+		} else {
+			txn.WarnOfFailedRequest(lg, time.Now(), s, nil, err)
+		}
+	}
+	println("WARN-RESULT returned 20000 times")
+}
+
+func TestWarnTornChild(t *testing.T) {
+	w := os.Getenv("WARN_TORN")
+	if w == "" {
+		t.Skip("child only")
+	}
+	child(t, w)
+}
+
+func TestWarnTorn(t *testing.T) {
+	for _, w := range []string{"expensive", "failed", "expensive-control", "failed-control"} {
+		for i := 0; i < 5; i++ {
+			cmd := exec.Command(os.Args[0], "-test.run=^TestWarnTornChild$", "-test.count=1", "-test.v")
+			cmd.Env = append(os.Environ(), "WARN_TORN="+w, "GOMAXPROCS=4")
+			out, err := cmd.CombinedOutput()
+			res := ""
+			for _, l := range strings.Split(string(out), "\n") {
+				if strings.HasPrefix(l, "WARN-RESULT") || strings.HasPrefix(l, "fatal error") ||
+					strings.HasPrefix(l, "panic:") || strings.HasPrefix(l, "unexpected fault") ||
+					strings.HasPrefix(l, "runtime: ") {
+					res += l + " | "
+				}
+			}
+			t.Logf("%s run %d: exit=%v %s", w, i, err, res)
+		}
+	}
+}

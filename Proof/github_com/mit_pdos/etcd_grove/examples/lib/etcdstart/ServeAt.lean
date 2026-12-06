@@ -44,7 +44,7 @@ theorem Serve.wp_proofAt
     Serve.specAt (GF := GF) (hG := hG) := by
   intro hX π s addr P P' E ρ γr wl cfg Q
   wp_start as ⟨#Hzlg, %Hpure, #Haddr, #Hreq, #Hpin, #Hrd, #Hlb, #Hsf, HWR, Hlg3, Hbemu, Hgo, HG⟩
-  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩ := Hpure
+  obtain ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩ := Hpure
   haveI : ThreadBoundLe GF (2 ^ 30) := ⟨Nat.le_trans Htb (by decide)⟩
   ihave #Hwp := srvServeFacts_interval s E cfg $$ Hsf
   ihave #Heof : v3rpc.eofVar (GF := GF) $$ []
@@ -108,7 +108,7 @@ theorem Serve.wp_proofAt
     iexists C, q, p, pw, pa, il, im, iu, ims, is, svcs, regs, sregs
     iframe; iframe #
     ipureintro
-    exact ⟨HC.1, HC.2, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2], hRw, hRγ, hRm, Hregs.2.2.2.2.2⟩
+    exact ⟨HC.1, HC.2.1, Hregs.1, Hregs.2.2.1, Hregs.2.1, hRs, by rw [hRE, HC.2.1], hRw, hRγ, hRm, Hregs.2.2.2.2.2, by rw [HC.2.2]; exact Hmto⟩
   imod HG $$ %gs %lis %cid %mid %R Hup with ⟨⟨%Svc, Hserv⟩, HQ⟩
   wp_apply wp_fork $$ [Hserv]
   · wp_apply (wp_Serve gs lis addr Svc) $$ [$Hserv] as %serr -

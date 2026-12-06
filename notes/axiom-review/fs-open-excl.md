@@ -130,3 +130,8 @@ absent, excludes a concurrent create, which is what makes "both fail" true.
 This reviewer was asked not to edit `notes/axiom-review/README.md`, so its index row
 ("fs-open-excl (no report yet) ... review pending") still needs updating to point here, with the
 verdict **survives**.
+
+
+## Lead's note on caveat 2 (2026-12-06)
+
+Configuration C does not say the process runs as root (`notes/axiom-review/fs-config/README.md`, `env_config.go`'s permissions clause state the permissions as a property of the environment, not a uid). So caveat 2 is a finding on the existing model, recorded in `notes/audit.md` ("The file model ignores `perm`"); coordinator-E decided its fix on #88 (7460073313: the os model stuck on a create below `0o600`, a mkdir below `0o700`; 7460198442: C's environment states `umask & 0o700 = 0`), on its own branch.

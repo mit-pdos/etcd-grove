@@ -541,7 +541,7 @@ theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     iunfold srvKVInvs at Hk
     icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
     iframe Hk
-    ipureintro; exact Hw.2.2.1
+    ipureintro; exact Hw.2.1
   · iunfold srvKVInvsM at Hk
     icases Hk with ⟨#Hk, -⟩
     iunfold srvKVInvsOn at Hk
@@ -1033,11 +1033,11 @@ theorem merged_image (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPr
   have hpre : γr.raft.pre = [] := by rw [hraft]
   have hn : E.lg = false → (kvTableOf γr.kv.c0 γr.kv.ch0 [] (γr.raft.pre ++ A)).ids = [] := by
     intro hlg
-    have hpl : plainLogM γr.kv.cmp .none A := by
+    have hpl : plainLogM .none A := by
       have := Hpl0.1
       rw [Hlmk, apply.AEnv.lm_of_lg_false hlg] at this
       exact this
-    rw [hpre, List.nil_append, kvTableOf_plainM _ _ _ A hpl]; rfl
+    rw [hpre, List.nil_append, kvTableOf_plainM _ _ A hpl]; rfl
   have hrestL := bkRestAtL_of_M_off E.lg hn hrest
   iunfold dbImage
   iexists A, u

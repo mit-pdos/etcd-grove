@@ -177,17 +177,16 @@ instance peerAddrFactsAt_persistent (gr : GName) (dir : w64 → List GoString) (
 
 /-- **Member `i`'s share of the cluster's start** (of the deployment `d`, at the cluster's names `c`): the
 names as the start chose them (`ClusterOk`, at the lease mode `lm`, the deployment's auth mode (#50 F7 S2 step 4),
-and at a compaction mode `cmp` and retention
-`cret` whose compactor slot the deployment's configuration meets), the cluster's facts, every member's peer address fact
+and at a retention `cret` whose compactor slot the deployment's configuration meets), the cluster's facts, every member's peer address fact
 (`peerAddrFactsAt`, of `c`'s cluster and stream registry `c.net`), member `i`'s slice, and its client address set to serve etcd's table for its
 id at the cluster's view (`etcdAddrAt … c.view …`; O1 option B, `notes/etcd-dist-plan.md` §18.3, no publication),
 and (#50 F7, L4) its lessor and auth names (`memberNamesShare` at `c.ls id`, `c.au id`), distinct per member
 (`ClusterNames.NamesInj`). putgetK's `memberShareK` at the deployment's members. -/
 def memberShareD (c : ClusterNames) (lm : lease.Mode) (d : Deployment) (ps : List w64) (ctxs : List (List w8))
     (boot : List LogEntry) (i : Nat) : IProp GF :=
-  iprop(∃ (cmp : Bool) (cret : Nat),
-    ⌜ClusterOk c ps boot lm cmp cret d.ids d.cfg.auth ∧
-      v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret ∧ c.NamesInj⌝ ∗
+  iprop(∃ cret : Nat,
+    ⌜ClusterOk c ps boot lm cret d.ids d.cfg.auth ∧
+      v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cret ∧ c.NamesInj⌝ ∗
     clusterFactsOf c d.cfg.auth ∗ peerAddrFactsAt c.net (dirD d) c.γ (cmsD d) ∗
     memberSliceOf c d.ids ps ctxs (LogEntry.toEntries boot 0) (d.ids.getD i (W64 0)) ∗
     etcdAddrAt ((d.members.getD i ⟨go!"", go!"", go!""⟩).client) (c.view d.cfg.auth) (d.ids.getD i (W64 0)) ∗

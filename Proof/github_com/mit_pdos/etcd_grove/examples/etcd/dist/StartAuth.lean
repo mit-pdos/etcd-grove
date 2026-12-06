@@ -4,7 +4,7 @@
 
 `etcd_startAuth`: `etcd_start`'s conclusion (every machine's share, `startShares`) for a well-formed deployment whose
 one workload is `auth` (`class_auth`: auth on, one node list of the four principals' machines). In order:
-- the cluster (`clusterStartDC` at `lmOf d` and `cmpOf d`), whose auth-on arm gives the KV names' raft log tie
+- the cluster (`clusterStartDC` at `lmOf d` and `cretOf d`), whose auth-on arm gives the KV names' raft log tie
   (`c.γk.rlog = c.γ.log`), the client's `etcdKV` at the boot state and the auth history view at `[srvAuthSt0]`;
 - at the view `Γ := c.view true` and the raft names `γR := ⟨c.γ, [], W64 0⟩`: the members' `membersAt` and
   `leaseMember`s (`leaseMembers_of` at `on = true`), the KV invariant `kvInvOn` (`kvInvOn_of_clusterFacts`), the empty
@@ -124,15 +124,15 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
     | zero => exact absurd rfl hne
     | succ k => simp at h
   let eps := d.members.map Member.client
-  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cmpOf d).1 (cmpOf d).2
-      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)
+  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
+      (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
   rw [hns, List.flatten_cons, List.flatten_nil, List.append_nil]
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
-  obtain ⟨hlog, -, -, -, hinj⟩ := Hc
+  obtain ⟨hlog, -, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
   ihave #Hmem : membersAt (Gg := Gg) eps Γ $$ []
@@ -227,14 +227,14 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
   have hnl : d.nodeList = [] := nodeList_nil (by rw [hns]; simp)
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
-  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cmpOf d).1 (cmpOf d).2
-      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)
+  have hcs := clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
+      (cretOf_bootCfg Hd) (cretOf_auth Hd)
   simp only [hon, ↓reduceIte] at hcs
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, -⟩
   imod hcs $$ Hreg Hm with ⟨%c, %Hc, #Hcf, ⟨%hrl, Hetcd, Hview⟩, #Hcs, #Hsl, Hms⟩
-  obtain ⟨hlog, hlm, -, -, hinj⟩ := Hc
+  obtain ⟨hlog, hlm, -, hinj⟩ := Hc
   let Γ : DistView := c.view true
   let γR : ServerRaftNames := ⟨c.γ, [], W64 0⟩
   ihave #Hlm := leaseMembers_of (Gg := Gg) d Hd c true $$ [Hcs Hsl]

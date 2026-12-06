@@ -559,16 +559,15 @@ theorem EtcdServer.start.wp_proof
     have hmint : srvMintInv (GF := GF) { ρ with wait := γw } = srvMintInv ρ := rfl
     rw [hmint]
     iframe Q17
-    -- (M2's apply side, item 19) the KV names' mode and the certificates' invariant, the apply
-    -- side's (`srvKVInvs`)
+    -- (M2's apply side, item 19) the certificates' invariant, the apply side's (`srvKVInvs`)
     ihave #Hkvt := Hkvi
     iunfold srvKVInvsC at Hkvt
-    icases Hkvt with ⟨-, #HkcI, -, -, -, -, %Hktie, -, -⟩
+    icases Hkvt with ⟨-, #HkcI, -, -, -, -, -, -, -⟩
     have hkv : ({ ρ with wait := γw } : ReqNames).kv = γr.kv := by subst Hρrd; rfl
     have hrf : ({ ρ with wait := γw } : ReqNames).raft = γr.raft := by subst Hρrd; rfl
     rw [hkv, hrf]
     iframe HkcI
-    ipureintro; exact ⟨kvTieM_of_names _ E γr Hktie, Q19⟩
+    ipureintro; exact Q19
   icases Hrdb with ⟨%vd, #Hvd⟩
   iunfold srvReadBuilt at Hvd
   icases Hvd with ⟨#R1, #R2, %R3, #R4, #R5, #R6, #R7, #R8, #R9, #R10, #R11, #R12, #R13⟩
