@@ -77,6 +77,36 @@ One entry per defect, newest first, in this format:
   crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-06: bbolt's bounds (B10, #88): `Open.spec` asks `ThreadBoundLe GF (2 ^ 29)`/`ReceiptBoundLe GF (2 ^ 62)`, which the top levels (`2 ^ 30` threads, `2 ^ 63` steps) do not meet, and a read transaction lends the whole `threadTok`, so two databases' read transactions cannot nest on one goroutine
+
+- **Spec.** `Spec/go_etcd_io/bbolt/{Api,ApiOpen,Open,DB__Begin,Tx__Rollback,DB__View}.lean` (`BoltName`, `statSlot`,
+  `Open.spec`, `DB.Begin.spec`, `Tx.Rollback.spec`, `DB.View.spec`); `etcdapiThreads`/`netscwThreads`
+  (`Proof/.../examples/bbolt/{etcdapi,netscw}/TopLevelDefs.lean`); the SpecPlan counterparts
+  (`SpecPlan/Spec/go_etcd_io/bbolt/{Api,Open,DB__Begin,Tx__Rollback,DB__View,DB__Stats}.lean`).
+- **Defect.** (T) `Open`'s readers' pool needs `threadBound GF ≤ 2 ^ 30 - 1`: `mmaplock` has `2 ^ 30 - 1` reader slots, one
+  of which is the writer's spare (`freepages`' internal read transaction, `db.go:1483`), so `2 ^ 30` threads cannot be met
+  in Perennial's `RWMutex` model (Go is fine: no writer can be pending then); the spec asked the power of two below, `2 ^ 29`.
+  (R) `fileOK`'s `txid < 2 ^ 62` and the writer's `⧗ (c - t0)` budget needed `receiptBound GF ≤ 2 ^ 62`, a bound of the
+  proof, not of Go (a `uint64` txid). (L) `Begin(false)` takes the caller's whole `threadTok`, so the workload's
+  `sdb.View` inside `db`'s read transaction (`examples/bbolt/etcdapi/server.go`) has no token left.
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/issue88/bounds/STATEMENT.md` §1-§2 (`Open/Core.lean`'s pool,
+  `Inv/Bolt.lean`'s `receipt_txid_lt`), workload plan finding 2.
+- **Change (before → after).** (T1) `Open.spec`: `[ThreadBoundLe GF (2 ^ 29)]` → `[ThreadBoundLe GF (2 ^ 30 - 1)]`
+  (`ApiOpen.lean`'s instance from `2 ^ 29` keeps the callers); `etcdapiThreads`/`netscwThreads`:
+  `Robustness.rwmutexMaxReaders` → `Robustness.rwmutexMaxReaders - 1` (the 1 an artifact of the `RWMutex` model). (R1)
+  `[ReceiptBoundLe GF (2 ^ 62)]` → `[ReceiptBoundLe GF (2 ^ 63)]`; internally `fileOK`'s `txid < 2 ^ 62` → `< 2 ^ 63`
+  (so `Close`'s and `WriteTo`'s files promise only `< 2 ^ 63`), the writer side keeps `⧖ C.txid` in place of
+  `⧗ (C.txid - t0)` and `Commit` raises it to bound the next txid. (L) `BoltName` gains `lvl : Nat`; `Open.spec` takes a
+  caller-chosen `(l : Nat)` and gives `γ.lvl = l`; `DB.Begin.spec` (read case, pre and error post), `Tx.Rollback.spec`
+  (a reader's return), `DB.View.spec` and `statSlot γ none`: `threadTok` → `levelTok γ.lvl`; the pool is
+  `isThreadPoolL` at `γ.lvl`. etcd's backend keeps `threadTok` in its specs and opens at `l = 0`, its read
+  transactions holding `threadTokFrom 1`. SpecPlan: `BoltName.lvl` (opaque), the same `threadTok` → `levelTok γ.lvl`
+  and instances. Polarity: `Open.spec` stronger (weaker instances, caller-chosen level); `Begin`/`Rollback`/`View`/
+  `statSlot`: pre weaker, post weaker (a `levelTok` back, not a `threadTok`); `fileOK` weaker (fewer constraints), so
+  `boltImage`/`fileHolds` from `Close`/`WriteTo` promise less and those taken in a pre ask less.
+- **Decision.** Approved: levels and R1 by coordinator-E (#88 7450687869), T1 by Upamanyu (#88 7450872896), summary
+  7451932739. Implemented on `i88-bounds/2026-12-06`.
+
 ## 2026-12-06: `NewServer.specR`/`specRAt`/`specC`/`specCanon`'s crash arm, `crashAware_dist.law`'s crash arm, `srvStop.scope`, `etcdBootCOff_holds`'s class -- a restart, a crash and a stop exclude a compacted store (`cmp = false`), though the floor is modelled (`crevOf`) (the `cmp` removal's Stage A; decided: coordinator-E #84 7448274403, T1's form #84 7448364803)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`specR`), `Proof/.../etcdserver/NewServerRAt.lean`

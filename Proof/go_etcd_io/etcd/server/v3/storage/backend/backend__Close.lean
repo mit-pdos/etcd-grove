@@ -54,7 +54,7 @@ private theorem bbolt.kvGlue_DB__Close
     ihave Hst := (backend.boltState_halves γ D).2 $$ [Hst Hh]
     · iframe Hst Hh
     unfold dbRestF
-    icases Hrest with ⟨%i, #Hino, Hcl⟩
+    icases Hrest with ⟨%i, #Hino, Hcl, -⟩
     have h2 := h' bbolt.CloseHold.caller db γ i D
     simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr] at h2
     wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
@@ -92,7 +92,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath'
     iintro %Φ ⟨-, #Hdb, ⟨-, Hst, Hrest⟩, #Hinv, Htok, #Hino0, Hlc⟩ HΦ
     unfold dbRestF
-    icases Hrest with ⟨%i, #Hino, Hcl⟩
+    icases Hrest with ⟨%i, #Hino, Hcl, -⟩
     ihave %hi := bbolt.boltIno_agree γ.db i i0 $$ [Hino Hino0]
     · iframe Hino Hino0
     subst hi

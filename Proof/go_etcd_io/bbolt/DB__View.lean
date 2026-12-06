@@ -60,7 +60,7 @@ theorem DB.View.wp_proof
   · -- `Begin` succeeded
     subst He
     unfold boltTx
-    ihave ⟨Ha, Hb⟩ := ((boltTxDef_fractional (bnsOf γ.gs) γ.ns tx (TxView.ro D)).fractional
+    ihave ⟨Ha, Hb⟩ := ((boltTxDef_fractional (bnsOf γ.gs γ.lvl) γ.ns tx (TxView.ro D)).fractional
       (1 : Qp).half (1 : Qp).half).1 $$ [Ht]
     · rw [Qp.half_add_half]; iexact Ht
     icases boltTxDef_mg_open _ _ tx _ _ rfl $$ Ha with ⟨%r, %m1, #Hr1, Hm1, Hc1⟩
@@ -118,7 +118,7 @@ theorem DB.View.wp_proof
     · iunfold mgOwn; isimp only [Bool.false_eq_true, ↓reduceIte]; iframe; iframe #
     ihave Ha := Hc3 $$ %false Hma
     ihave Hb := Hc2 $$ %false Hmb
-    ihave Ht := ((boltTxDef_fractional (bnsOf γ.gs) γ.ns tx (TxView.ro D)).fractional
+    ihave Ht := ((boltTxDef_fractional (bnsOf γ.gs γ.lvl) γ.ns tx (TxView.ro D)).fractional
       (1 : Qp).half (1 : Qp).half).2 $$ [Ha Hb]
     · iframe
     isimp only [Qp.half_add_half] at Ht

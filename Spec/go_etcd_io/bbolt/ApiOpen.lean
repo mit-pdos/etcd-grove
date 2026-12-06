@@ -111,6 +111,12 @@ def openGot (hd : OpenHold GF) (γ : BoltName) (i : Ino) (D : Data) : IProp GF :
 
 end vocab
 
+/-- **`2 ^ 29` threads meet `Open.spec`'s `2 ^ 30 - 1`** (B10, #88): the instance for callers stated
+under the B1 power of two (etcd's backend, `mvccfull`). -/
+instance threadBoundLe_open {GF : BundledGFunctors} [ThreadGS GF] [ThreadBoundLe GF (2 ^ 29)] :
+    ThreadBoundLe GF (2 ^ 30 - 1) :=
+  ThreadBoundLe.weaken (2 ^ 29) (by decide)
+
 end bbolt
 end EtcdGrove
 end Perennial

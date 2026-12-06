@@ -100,11 +100,11 @@ at the commit point). -/
 abbrev Tx.Commit_err.spec : Prop :=
   ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q : Nat → IProp GF) (P : IProp GF),
   (P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
+        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs) ν) ∨
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs γ.lvl) ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
 
 end spec
@@ -456,6 +456,9 @@ theorem Tx.Commit_err.wp_proof'
   have eX1 : X1.withMv X1.t.mv = X1 := rfl
   rw [eX1]
   try wp_auto
+  -- the writer's receipt `⧖ c`, raised by the next step (B10, R1: for `htx63` below)
+  icases wdbW_preceipt K tx _ (w.withFl fl1) $$ Hwdb with ⟨Hwdb, #Hrw⟩
+  wp_raise_receipt Hrw
   wp_apply time.wp_Now as %t1 -
   try wp_auto
   -- `spill`
@@ -472,9 +475,13 @@ theorem Tx.Commit_err.wp_proof'
     cm_root_children T X X1 Hf.2.2.2.1 Hf.2.2.2.2.1.2.2 hrbOK.2.2.2.2.1 hbm1
   have hstart1 : spillStartOK X1 (w.withFl fl1) :=
     ⟨Hflv.2.2, by rw [hmv1, Hmeta.2.2.2.1]; exact Nat.le_refl _, hroot1⟩
-  -- the writer's txid below `2 ^ 63` (the receipts' budget, maintainer 12, item 1)
-  icases wdbW_txid_lt K tx _ (w.withFl fl1) $$ [Hwdb] with ⟨Hwdb, %Htxl⟩
-  · iframe; iframe #
+  -- the writer's txid below `2 ^ 63` (maintainer 12, item 1; B10: its raised receipt)
+  ihave #Hcore2 : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
+  · unfold BC.core; iexact Hkc
+  ihave %Htxl := isBoltCoreP_preceipt_lt K.B K.N K.db K.p K.sp K.t0 _ $$ [Hcore2 Hrw]
+  · isplitl [Hcore2]
+    · iexact Hcore2
+    · iexact Hrw
   icases (cm_keep_pure (cm_wdbW_ok K tx _ (w.withFl fl1))) $$ Hwdb with ⟨Hwdb, %Hw1ok⟩
   have hopg : X1.t.mv.pgid'.toNat = w.C.hwm := by rw [hmv1, Hmeta.2.2.2.1]
   have htx63 : X1.t.mv.txid'.toNat < 2 ^ 63 := by

@@ -33,7 +33,7 @@ def Tx.close.spec : Prop :=
   ∀ [HasExt osFsExt] (tx : Loc) (γ : BoltName) (T : TxView),
   {{ boltTx (GF := GF) tx γ 1 T ∗ txLive tx 1 }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"close")) (Val #()))
-  {{ RET #(); txDone tx ∗ (if T.rw then emp else threadTok) }}
+  {{ RET #(); txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }}
 
 end spec
 

@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/Tx__Rollback.lean` (U5, `notes/bbolt-proof-plan.md`): a reader
-is `Tx.Rollback_r` on its `rdTxK` (a pool loan: its `threadTok` back); a writer takes its
+is `Tx.Rollback_r` on its `rdTxK` (a pool loan: its `levelTok γ.lvl` back); a writer takes its
 exclusive part out, rolls the freelist back (`Interface.Rollback`, `store_rollback`) and closes
 (`Tx.close_w.spec`).
 -/
@@ -42,7 +42,7 @@ theorem Tx.Rollback.wp_reader [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
     (tx : Loc) (γ : BoltName) (T : TxView) (hro : T.rw = false) :
     {{ boltTx (GF := GF) tx γ 1 T }}
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
-    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else threadTok) }} := by
+    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }} := by
   iintro %Φ Ht HΦ
   unfold boltTx
   ihave Ht := (boltTx_rdTx _ _ tx 1 T hro).1 $$ Ht
@@ -91,7 +91,7 @@ theorem Tx.Rollback.wp_writer [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (hga
     (tx : Loc) (γ : BoltName) (T : TxView) (hrw : T.rw = true) :
     {{ boltTx (GF := GF) tx γ 1 T }}
       (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Rollback")) (Val #()))
-    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else threadTok) }} := by
+    {{ RET #GoInterface.nil; txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }} := by
   wp_start as Ht
   unfold boltTx
   icases (boltTxDef_wtxW _ _ tx T hrw).1 $$ Ht with ⟨%K, %r, %c, %X, %HK, #Hfull, -, Hv, Hw, Hst, %Hf⟩

@@ -9,7 +9,7 @@ and who took them: `notes/bbolt-spec-decisions.md`; `notes/decisions.md`, "bbolt
 **The predicates** (`isBolt`, `boltState`, `boltTx`, `txDB`, `txDone`, `boltBkt`, `boltCur`,
 `txBytes`, `fileHolds`) are sealed: each is a `@[no_expose]` definition over a non-public import
 of `Proof/go_etcd_io/bbolt/Inv/` (U0a, `notes/bbolt-proof-plan.md`: `isBolt db γ` is
-`isBoltDef (bnsOf γ.gs) γ.ns db`, and so on), with the statements they had as `opaque`s (their
+`isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db`, and so on), with the statements they had as `opaque`s (their
 ambient instance arguments now include the heap's, which their bodies use). Each takes OsFs's
 `[ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]` in its signature. **The laws** are proved from their `…Def` versions in
 `Inv/`, whose `sorry`s are the proof's planned work.
@@ -61,16 +61,21 @@ names mean is the implementation's, sealed: a client only stores and passes them
   the implementation's business);
 - `ns`: the namespace the client chose at `Open` (round 2: in place of a fixed `boltN`). bbolt's
   invariants live in it, and the masks of its atomic updates are `⊤ \ ↑γ.ns`. `Open`'s post says
-  `γ.ns = N`. -/
+  `γ.ns = N`;
+- `lvl`: the readers' level the client chose at `Open` (B10, #88; `Open`'s post says `γ.lvl = l`):
+  a read transaction's reader slot is lent for the caller's `levelTok γ.lvl` (`DB.Begin.spec`), so a
+  goroutine can hold read transactions of databases at different levels at once. -/
 structure BoltName where
   gs : List GName
   ns : Namespace
+  lvl : Nat
   deriving Inhabited, DecidableEq
 
-/-- Countable through its fields (`List GName` and `Namespace = List Pos` both are), as mvcc's
+/-- Countable through its fields (`List GName`, `Namespace = List Pos` and `Nat` all are), as mvcc's
 `dbNames_countable` does for the old `DBNames`. -/
 instance boltName_countable : Pos.Countable BoltName :=
-  countableOfLeftInverse (fun x : BoltName => (x.gs, x.ns)) (fun p => ⟨p.1, p.2⟩) (fun _ => rfl)
+  countableOfLeftInverse (fun x : BoltName => (x.gs, x.ns, x.lvl)) (fun p => ⟨p.1, p.2.1, p.2.2⟩)
+    (fun _ => rfl)
 
 section vocab
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -85,7 +90,7 @@ variable [sem : go.Semantics]
 /-- **`db` is the database `γ`** (persistent): open, or closed by a `Close` (after which `Begin`
 fails). It carries bbolt's package initialization and its invariants: the locks, the memory map,
 the file, the freelist, the readers' pool of `mmaplock` reader slots (the owner's protocol of
-`notes/bounds-plan.md`: each slot is lent for a `threadTok`; one spare slot kept in `rwlock`'s
+`notes/bounds-plan.md`: each slot is lent for a `levelTok γ.lvl`; one spare slot kept in `rwlock`'s
 resource for the writer's `freepages`, see `Open.spec`), the commit counter backed by time
 receipts, and the authority of the committed data.
 It also owns **`DB`'s exported fields** (`StrictMode`, `NoSync`, `NoGrowSync`, `NoFreelistSync`,
@@ -94,32 +99,32 @@ must not write them after `Open` (Go lets it; the specs do not, since no client 
 points-to). `StrictMode = true` alone would change `Commit` (it runs `tx.Check()`: goroutines,
 read transactions, a panic on any report). etcd writes none of them. -/
 @[no_expose] def isBolt [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName) : IProp GF :=
-  isBoltDef (bnsOf γ.gs) γ.ns db
+  isBoltDef (bnsOf γ.gs γ.lvl) γ.ns db
 
 /-- **The database `γ`'s file is the inode `i`** (persistent; session bbolt-inv): the file `Open`
 opened (`Open.spec` gives it), which a closer owning the data gets back
 (`DB.Close.spec`). -/
 @[no_expose] def boltIno [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (i : Ino) : IProp GF :=
-  iprop(∃ t0 : Nat, t0At (GF := GF) (bnsOf γ.gs) t0 i)
+  iprop(∃ t0 : Nat, t0At (GF := GF) (bnsOf γ.gs γ.lvl) t0 i)
 
 /-- **The database `γ` is closed only by the holder of this token** (exclusive, timeless; session
 S3f): `Open` gives it, `DB.Close` (and its variants) consumes it. So a holder knows the database open
 (no other thread can close it), which `DB.Close.spec` needs to give the file back. -/
 @[no_expose] def boltCloser [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
-  ghostVar (bnsOf γ.gs).clo 1 ()
+  ghostVar (bnsOf γ.gs γ.lvl).clo 1 ()
 
 /-- **The committed data of `γ` is `D`**, at fraction `q`: the client's view, which the
 atomic updates of `Begin(false)` and `Commit` act on (fractional: a read needs some fraction, a
 commit all of it). Survives `Close` (the data then stays `D`). -/
 @[no_expose] def boltState [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (D : Data) : IProp GF :=
-  boltStateDef (bnsOf γ.gs) q D
+  boltStateDef (bnsOf γ.gs γ.lvl) q D
 
 /-- **The database `γ` syncs** (persistent): `γ`'s `DB` (`dblAt`) has `NoSync = false` and
 `NoGrowSync = false` (fields `Open` sets from its options and never writes again, `dbFixed`), so every
 `Tx.Commit` `fdatasync`s after its pages and after its meta, `DB.grow` `fsync`s after its `Truncate`, and a
 writable `Open` `fdatasync`s before it returns. What C-I1's `dbOpts` is (the crash laws need it). -/
 @[no_expose] def boltSyncs [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : IProp GF :=
-  iprop(∃ db : Loc, dblAt (bnsOf γ.gs) db ∗ db.[DB, go!"NoSync"] ↦□ false ∗
+  iprop(∃ db : Loc, dblAt (bnsOf γ.gs γ.lvl) db ∗ db.[DB, go!"NoSync"] ↦□ false ∗
     db.[DB, go!"NoGrowSync"] ↦□ false)
 
 /-- **The namespace of the crash invariant of `γ`'s file** (under `γ.ns`): what a crash law over the
@@ -131,14 +136,14 @@ version, the committed txid, which moves by exactly one at each commit (`Tx.Comm
 gives the data back at `ν + 1`). -/
 @[no_expose] def boltStateV [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) (q : Qp) (D : Data)
     (ν : Nat) : IProp GF :=
-  boltStateVDef (bnsOf γ.gs) q D ν
+  boltStateVDef (bnsOf γ.gs γ.lvl) q D ν
 
 /-- **`tx` is a transaction of `γ`, live, with the view `T`**, at fraction `q`. A read
 transaction's whole (`q = 1`) holds the reader slot `Begin(false)` took for the caller's
-`threadTok` (given back by `Rollback`); its fractions may be shared between goroutines for
+`levelTok γ.lvl` (given back by `Rollback`); its fractions may be shared between goroutines for
 reads. A write transaction's operations that change it need all of it. -/
 @[no_expose] def boltTx [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (q : Qp) (T : TxView) : IProp GF :=
-  boltTxDef (bnsOf γ.gs) γ.ns tx q T
+  boltTxDef (bnsOf γ.gs γ.lvl) γ.ns tx q T
 
 -- Round 6: `txSnap` (and `boltTx_snap`, `txSnap_agree`) dropped (review 5, finding 5): with no
 -- name it needs a registry keyed by `tx`, which D19 rejected, and no caller needs it (the backend
@@ -147,7 +152,7 @@ reads. A write transaction's operations that change it need all of it. -/
 /-- `tx` is a transaction of the database `db` named `γ` (persistent; what `Tx.DB` returns).
 Takes `γ` (batch 21, approved by the user, 2026-11-04; the D-C precedent of `boltBkt`/`boltCur`). -/
 @[no_expose] def txDB [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (db : Loc) : IProp GF :=
-  txDBDef (bnsOf γ.gs) γ.ns tx db
+  txDBDef (bnsOf γ.gs γ.lvl) γ.ns tx db
 
 /-- `tx` was committed or rolled back (persistent): its statistics can be read. -/
 @[no_expose] def txDone [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) : IProp GF :=
@@ -157,7 +162,7 @@ Takes `γ` (batch 21, approved by the user, 2026-11-04; the D-C precedent of `bo
 need `n` at generation `g` in the transaction's view: a deleted bucket's handle is never current
 again (a re-created bucket of the name gets a new generation). -/
 @[no_expose] def boltBkt [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (b : Loc) (n : GoString) (g : Nat) : IProp GF :=
-  boltBktDef (bnsOf γ.gs) tx b n g
+  boltBktDef (bnsOf γ.gs γ.lvl) tx b n g
 
 /-- `c` is a cursor of `tx`, made at the view `T`, over the entries `es`, at position `pos`
 (`none`: not positioned; `some i`, `i ≤ es.length`: at the `i`-th entry, or past the last at
@@ -165,13 +170,13 @@ again (a re-created bucket of the name gets a new generation). -/
 change of the transaction, a cursor made before it is not usable (Go: "You must reposition your
 cursor after mutating data"; the spec does not let it be repositioned). -/
 @[no_expose] def boltCur [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) : IProp GF :=
-  boltCurDef (bnsOf γ.gs) tx c T es pos
+  boltCurDef (bnsOf γ.gs γ.lvl) tx c T es pos
 
 /-- The slice `s` holds `b` while `tx` is live (persistent; read with `txBytes_acc`): a key or
 value bbolt returned, pointing into the memory map (unmapped by a remap or `Close`, which wait
 for the transaction) or into the transaction's nodes. -/
 @[no_expose] def txBytes [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (tx : Loc) (γ : BoltName) (s : GoSlice) (b : GoString) : IProp GF :=
-  txBytesDef (bnsOf γ.gs) tx s b
+  txBytesDef (bnsOf γ.gs γ.lvl) tx s b
 
 /-- **The file at `path` holds a database with the data `D`** (exclusive): what `Open` reads.
 Defined over the Linux file extension (`GooseLang/Ext/OsFs`: the file's whole `osMeta`, with no
@@ -244,8 +249,9 @@ either
   - an inline bucket's value longer than its header, its page (inside the value) a **leaf** page
     whose elements and bytes lie **within the value** (round 6; `pageNode` panics on a non-leaf
     inline page);
-  - its txid below `2 ^ 62` (round 3: the invariant `Commit` keeps is `txid < t₀ + receipts <
-    2 ^ 63`, with `t₀ < 2 ^ 62` the opened file's: what "no wrap" needs), and at least `1`
+  - its txid below `2 ^ 63` (B10, #88: a committed txid has its persistent receipt, so it is
+    below `receiptBound GF ≤ 2 ^ 63`; `Commit` raises the receipt a step before it writes the next
+    txid: what "no wrap" needs; until B10 `2 ^ 62`), and at least `1`
     (2026-11-04: `init` writes its current meta with txid 1, the fork's `init` is crash-safe,
     a commit only raises it, and `WriteTo` copies a database of txid at least 1; a reader of
     txid 0 would make `ReleasePendingPages` release pages a reader sees,
@@ -625,7 +631,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-/-- What pays for `statlock`'s reader slot in `DB.Stats`: the caller's `threadTok` (`none`), or
+/-- What pays for `statlock`'s reader slot in `DB.Stats`: the caller's `levelTok γ.lvl` (`none`), or
 the whole of a transaction (`some (tx, T)`, S1a of `notes/bbolt-integration-plan.md`: a read or a
 write transaction), whose slot covers `statlock` too: for a caller whose token a transaction
 holds, as the backend's `begin` right after `Begin` (`notes/bbolt-spec-decisions.md`, D2). Sound
@@ -636,7 +642,7 @@ inside `Commit`, when no caller holds the transaction), whose `statlock` token c
 It needs all of the transaction, since two holders of fractions calling `Stats` at once would need
 two `statlock` tokens. -/
 def statSlot [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (γ : BoltName) : Option (Loc × TxView) → IProp GF
-  | none => threadTok
+  | none => levelTok γ.lvl
   | some (tx, T) => boltTx tx γ 1 T
 
 end stat

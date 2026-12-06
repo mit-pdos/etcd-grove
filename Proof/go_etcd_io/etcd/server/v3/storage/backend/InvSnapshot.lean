@@ -161,7 +161,7 @@ def snapAt (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) : IProp GF :=
     structFieldRef snapshot go!"Tx" sp ↦□ tx ∗ structFieldRef snapshot go!"stopc" sp ↦□ sc ∗
     structFieldRef snapshot go!"donec" sp ↦□ dc ∗
     ownBroadcastChan sc γsc iprop(True) .Unknown ∗ ownBroadcastChan dc γdc iprop(True) .Unknown ∗
-    inv snapN iprop(ownBroadcastChan sc γsc iprop(True) .Pending ∨ ghostVar γ 1 (tx, γd)))
+    inv snapN iprop((ownBroadcastChan sc γsc iprop(True) .Pending ∗ rdRest γd) ∨ ghostVar γ 1 (tx, γd)))
 
 instance snapAt_persistent (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) :
     Persistent (snapAt (GF := GF) sp γ tx γd) := by

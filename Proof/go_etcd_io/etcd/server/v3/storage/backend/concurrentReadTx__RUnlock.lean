@@ -47,7 +47,7 @@ theorem backend.wp_rdDone (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw �
   iintro Hmask
   inext
   unfold wgBody
-  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, %Hn, Hw⟩ | ⟨Hoa, -⟩)
+  icases Hb with (⟨%n, %outs, %pool, Hwgo, Hoa, Hpool, Htoks, Hrr, %Hn, Hw⟩ | ⟨Hoa, -⟩)
   rotate_left
   · icombine Hoa Hrc gives %Hl
     simp at Hl
@@ -68,7 +68,7 @@ theorem backend.wp_rdDone (γ : BNames) (rtx : Loc) (D : Data) (wg : Loc) (γw �
   imod ghost_map_delete $$ Hoa Hrc with Hoa
   ihave Hpool := (txLive_fractional rtx γ.db (bbolt.TxView.ro D)).fractional pool q |>.2 $$ [Hpool Hlive]
   · iframe
-  imod Hclose $$ [Hwgo Hoa Hpool Htoks Hw] with -
+  imod Hclose $$ [Hwgo Hoa Hpool Htoks Hrr Hw] with -
   · inext
     ileft
     iexists n - W32 1, outs.delete k, pool + q

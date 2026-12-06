@@ -404,13 +404,21 @@ def bStopped (γ : BNames) : IProp GF := dghostVar γ.opn DFrac.discard true
 instance bStopped_timeless (γ : BNames) : Timeless (bStopped (GF := GF) γ) := by
   unfold bStopped; infer_instance
 
-/-- (2026-11-04, R2b-3c) **The backend's bbolt database is `db`, the file at `path`** (persistent). -/
+/-- (2026-11-04, R2b-3c) **The backend's bbolt database is `db`, the file at `path`** (persistent),
+opened at level `0` (B10, #88: its read transactions' reader slots are `levelTok 0`, `rdRest`). -/
 def bDBAt (γ : BNames) (db : Loc) (path : GoString) : IProp GF :=
-  dghostVar γ.dbf DFrac.discard ((db, path) : Loc × GoString)
+  iprop(dghostVar γ.dbf DFrac.discard ((db, path) : Loc × GoString) ∗ ⌜γ.db.lvl = 0⌝)
 
 instance bDBAt_persistent (γ : BNames) (db : Loc) (path : GoString) :
     Persistent (bDBAt (GF := GF) γ db path) := by
   unfold bDBAt; infer_instance
+
+/-- The backend's database was opened at level `0` (B10). -/
+theorem bDBAt_lvl (γ : BNames) (db : Loc) (path : GoString) :
+    bDBAt (GF := GF) γ db path ⊢ ⌜γ.db.lvl = 0⌝ := by
+  unfold bDBAt
+  iintro ⟨-, %h⟩
+  ipureintro; exact h
 
 /-- (R2b-3c) The backend's bbolt database is `db` (persistent). -/
 def bDB (γ : BNames) (db : Loc) : IProp GF := iprop(∃ path : GoString, bDBAt γ db path)
@@ -428,7 +436,7 @@ instance bFile_persistent (γ : BNames) (path : GoString) : Persistent (bFile (G
 theorem bDBAt_agree (γ : BNames) (db db' : Loc) (p p' : GoString) :
     bDBAt (GF := GF) γ db p ∗ bDBAt γ db' p' ⊢ ⌜db = db' ∧ p = p'⌝ := by
   unfold bDBAt
-  iintro ⟨H1, H2⟩
+  iintro ⟨⟨H1, -⟩, ⟨H2, -⟩⟩
   ihave %H := dghostVar_agree _ _ _ _ _ $$ H1 H2
   ipureintro
   simp only [Prod.mk.injEq] at H
@@ -1085,7 +1093,7 @@ def wgBody (γ : BNames) (rtx : Loc) (D : Data) (γwg : sync.WaitGroupNames) (γ
     IProp GF :=
   iprop((∃ (n : w32) (outs : GMap Nat Qp) (pool : Qp),
       sync.ownWaitGroup γwg n ∗ ghostMapAuth γo 1 outs ∗ txLive rtx γ.db pool (bbolt.TxView.ro D) ∗
-      ownToks γ.rdt (sint.nat n) ∗
+      ownToks γ.rdt (sint.nat n) ∗ rdRest γ.db ∗
       ⌜sint.Z n = (GMap.size outs : Int) ∧ (pool : Rat) + qsum outs = 1 / 2⌝ ∗
       (sync.ownWaitGroupWaiters γwg 0 ∨ wgOpen γw 1)) ∨
     (ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ wgOpen γw 1 ∗ ghostVar γt 1 ()))
@@ -1112,7 +1120,7 @@ theorem wgBody_later (db : Loc) (γ : BNames) (rtx : Loc) (D : Data) (γwg : syn
   · imod later_exists_except0 $$ Hb with ⟨%n, Hb⟩
     imod later_exists_except0 $$ Hb with ⟨%outs, Hb⟩
     imod later_exists_except0 $$ Hb with ⟨%pool, Hb⟩
-    icases Hb with ⟨>Hwg, >Ha, Hl, >Ht, >%Hp, >Hw⟩
+    icases Hb with ⟨>Hwg, >Ha, Hl, >Ht, >Hrr, >%Hp, >Hw⟩
     ihave Hl := txLive_later db rtx γ.db pool (bbolt.TxView.ro D) $$ Hdb Hl
     imod Hl
     imodintro

@@ -293,17 +293,17 @@ theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : 
 theorem wgInv_alloc (γ : BNames) (rtx : Loc) (D : Data) (db wg : Loc) (γw γo γt : GName) :
     ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
-      ownToks γ.rdt 0 ∗ isDB db γ.db ⊢
+      ownToks γ.rdt 0 ∗ rdRest γ.db ∗ isDB db γ.db ⊢
       |={⊤}=> wgInv γ rtx D wg γw γo γt := by
-  iintro ⟨#Ha, Hwg, Ho, Hl, Ht, #Hdb⟩
+  iintro ⟨#Ha, Hwg, Ho, Hl, Ht, Hrr, #Hdb⟩
   imod sync.init_WaitGroup (bN.@"wg") wg $$ Hwg with ⟨%γwg, #Hiwg, Hc, Hws⟩
-  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht] with #Hinv
+  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht Hrr] with #Hinv
   · inext
     unfold wgBody
     ileft
     iexists (W32 0), ∅, (1 : Qp).half
     rw [show sint.nat (W32 0) = 0 from rfl]
-    iframe Hc Ho Hl Ht
+    iframe Hc Ho Hl Ht Hrr
     isplitr
     · ipureintro
       simp only [qsum, GMap.map_size_empty]
@@ -649,7 +649,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
     ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
       sync.rwmutex.ownRLockToken γrw) ∗
-    rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗
+    rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd ∗
     rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
     structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
       ({ buckets' := m } : txBuffer) ∗
@@ -666,9 +666,10 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
       bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md := by
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
-    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
+    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive, Hrdr,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
     #Hdcc, Hdco, Hsr⟩
+  icases rdRest_lvl γd $$ Hrdr with ⟨Hrdr, %hl0⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
   imod ghost_map_alloc_empty (K := Nat) (V := Qp) with ⟨%go, Hgo⟩
@@ -744,7 +745,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     iexists gregm, gregc, gtag, md.tagOf, gkt
     iframe Hgtxb Hgtag
   ihave #Hdbat : bDBAt γ db path $$ []
-  · unfold bDBAt; iexact Hdbf
+  · unfold bDBAt; iframe Hdbf; ipureintro; exact hl0
   ihave #Hbdb : bDB γ db $$ []
   · unfold bDB; iexists path; iexact Hdbat
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
@@ -853,7 +854,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   · rw [Qp.half_add_half]; iexact Hlive
   imod intvInv_alloc γ P rtx cm D $$ [Hcmm] with #Hintv
   · iframe
-  imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0] with #Hwgi
+  imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0 Hrdr] with #Hwgi
   · iframe
     iframe #
   ihave Hrt1 := rtRes_init γ P rt rtx wg m cm D gw go gt $$
