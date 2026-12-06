@@ -22151,3 +22151,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   relational form. kvremote sets `B := TS`, `ansOk x st o := outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true`,
   with `ansOk_read` proved (the `take n` witness), not assumed.
 - **Decision.** Approved by coordinator-E (#84 7456369126: Option 1 with the `linFD` twin; kvremote's `ansOk_read` proved).
+
+## 2026-12-06: remote's unknown-answer decoding (`wireOk`: `ok = true → x = v`) is false for kvremote's codec (kvscw-tw14, #84)
+
+- **Spec.** The shared remote library's `wireOk` (`Net/Proof/.../lib/remote/Defs.lean`), its last triple: `DecOut` on an
+  unknown answer's bytes `encUnk v` returns exactly `v` when it accepts; hence kvremote's `Codec.spec` (`codecOk (kvR …)`).
+- **Defect.** kvremote's `DecOutput` builds the output's slices with `make([]txnwork.TRes, 0, n)` and `decKVs`, and
+  Perennial's `make` of capacity 0 returns an arbitrary non-null address (`wp_slice_make3`). So decoding the bytes of
+  `Output{Err: true}` (nil slices) returns an `Output` with fresh slice fields, not the value `boxOut errOut`: the
+  triple's postcondition fails. A fixed-value store (`RVals`) decodes to its value; an owned one (slices) cannot.
+- **Evidence.** `examples/etcd/dist/kvremote/kvremote.go` `DecOutput`; `.lake/packages/perennial/Perennial/Golang/Theory/
+  Slice.lean` `wp_slice_make3` (cap = 0 case). Found while porting kvremote's store to `txnFam` (owned values).
+- **Proposed change.** Describe the unknown answer by an owned predicate, as `ovRcv` does outputs: e.g. an `RSvc`/`RBase`
+  field `unkRcv : I → GoInterface → IProp GF` (persistent; default `⌜v = unk i⌝`), `wireOk`'s last triple giving
+  `unkRcv i x`, and `PendDec.dOk_err` over it (kvremote: `∃ y, x = boxOut y ∗ outOwn y errM`). No change at the default.
+- **Decision.** Pending (for the lead / coordinator-E). Until then kvremote's `Codec.wp_proof` is not ported.
