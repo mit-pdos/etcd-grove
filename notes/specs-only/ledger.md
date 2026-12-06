@@ -215,7 +215,9 @@ One entry per defect, newest first, in this format:
   - Client: `txnUpdKV`, `etcdTxnSpecW` and the other auth-off views of `KVService.lean` (so `etcdTxnSpecV`/`VW`, served
     only at `au = false`, client `Results` `hon`): `txnPlain` → `txnPlainK`; the M view `etcdTxnSpecM on`: `+ (on = false ∧
     txnPlainK t)`; `txn.Commit.spec`'s writing arm: `txnPlain` → `txnPlainK`. New `putOfOp_wireOk` (the client sends lease
-    `0` under `IgnoreLease`).
+    `0` under `IgnoreLease`). The codec registry's `client.pbTxnRequest.recv`: `txn.txnRequestIs` → `txn.txnRequestIs0`
+    (the pre-P5 body under a new name: a sender may set `IgnoreLease` with a lease, so `recv` must not claim
+    `putWireOk`; the handler has it from its own check). `pbTxnRequestT_reg`'s meaning is unchanged.
   - txnwork: `txnUpd` at `txnPlainK`; new `genIn_plainK` (every generated transaction, at every depth); `txnKeepW` is
     `¬ txnPlainK` and empty (`not_txnKeepW`): **Apply's `sorry txnKeepWrite_pending` and its law are gone**; kvremote's
     `nodeKeepWrite_pending_law_holds` (`Link.lean`) is vacuous by `not_txnKeepW`.
