@@ -648,17 +648,6 @@ theorem winTgt_of_log (wn : Option lease.LWin) (rq : apply.IRRModel) (log Lt : m
   intro s T hs oc hb he
   rw [hw s T hs, h oc hb he]
 
-/-- `kvAppliedL`'s raft witness (`kvAppliedL_nx`), the state kept. -/
-theorem kvAppliedL_nx' (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) (l : mvcc.Log)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
-    kvAppliedL (GF := GF) γ γk B l ⊢ kvAppliedL γ γk B l ∗ kvNxOff γ γk l := by
-  iintro H
-  iunfold kvAppliedL at H
-  icases H with ⟨#HB, Hhi, #Hc, %Hl⟩
-  isplitl
-  · iunfold kvAppliedL; iframe HB Hhi Hc; ipureintro; exact Hl
-  · iunfold kvNxOff; iexists B; iframe HB; ipureintro; exact ⟨Hl.symm, Hl ▸ hk⟩
-
 /-- `kvAppliedLOn`'s raft witness in the mode `on` (`kvNxOn`), the state kept. -/
 theorem kvAppliedLOn_nx (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) (s : OnState)
