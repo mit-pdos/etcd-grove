@@ -521,3 +521,40 @@ Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clk
 (read LP, commit LP, raise, the writer's reset, truncation: §B), `durPre` monotone (`durPre (durPre evs j') δ = durPre
 evs δ` for `δ ≤ j'`), the round's close, the slot's registration (`dialed` with `tokFresh` to `convC c k [] []`), the
 conversation steps (`reqP`/`ansP` over `send`/`recv`), and `roundWitness.law`.
+
+## W3a as built (2026-12-06, helper H8: definitions, law statements and two spec texts, no Go proofs)
+
+Module `SrvInv.lean` (defs tier); spec texts `Spec/.../etcdapi/{Server,etcdOptions}.lean`. What differs from §B/§E:
+
+- **The tie to the log.** `logInv`'s half of `ghostVar eg.gen` is now of `(g, evs, δ)`, not `g`; `srvLive g sn` holds
+  the other half, so the server's phase is stated over the log itself (`D_k = stOf evs k`, `n = nCommits evs`).
+- **Per-generation names** `SrvNames` (`cell`, `dead`, `dir`): `srvCtx g sn := inv srvN (srvLive g sn ∨ crashed ∗
+  srvDead sn)`; the crash update holds `srvDead sn` (the token refutes the crashed side when it opens the invariant).
+  The cell (`srvCell sn ½ c`, a `ghostVar` of `SrvCell`) is the phase both the invariant and the thread (then `s.mu`)
+  agree on; the boot cell carries the log and the claim's history `h` that `Open`'s update must be given up front.
+- **The version offset** is `DbCfg.ν0`/`n0` (the version when the log had `n0` commits; index `k` is version
+  `ν0 + (k - n0)`, `n0 ≤ δ`), not an integer `off`.
+- **Phases**: `boot evs h` (claim half, `dbNameCrash`, `openFileC h db D_n`, `δ = n`); `opening γ i` (Open committed,
+  not returned: record `(D_n, D_n)`, the name maybe lost if `D_n = ∅`); `live c` (record `(D_jx, D_n)` with `δ ≤ jx ≤ n ≤
+  jx + 1`, half at `ν0 + (n - n0)`, `boltIno`, `boltSyncs`, the name durable); `lent c` (as `live`, the half lent to
+  defragmentation's `Close.specC`); `closed evs h` (the name `db` names, after every crash, one of the files `I`, each
+  `fileHoldsMDurC` of `D_n`: after `Close`, across the rename and `syncDir`). `lent`/`closed` are declared for
+  `server.defrag` (W3e/W5), minimal: what a crash finds, nothing of `defrag`'s steps; reopening goes back to `opening`.
+- **The name's crash promise** `dbNameCrash j h P` restates the backend's `nameCrash` at `db` (no backend import).
+- **Proved (pure)**: `commitsOf_durPre`, `stEnd_durPre`, `nCommits_durPre`, `stOf_durPre`, `durPre_prefix`,
+  `durPre_mono`, `prefix_durPre`, `durPre_idem`, `LogWf.raise`, `LogWf.truncate` (the crash's log), the `_append` lemmas.
+  **Stated, not proved** (`.law`): `srvRead` (read LP, an `ncAUd` read update for `Begin(false)`), `srvRaise`,
+  `srvReset` (writer's reset with its read), `srvCommit` (commit LP, an `ncAUd` commit update with B8′'s mark),
+  `srvOpenAU` (boot to opening, in the `ncAU` form, see below), `srvCrash` (in `Net.CrashBootWpGT`'s crash-update form).
+  Not stated yet: opening to live (needs ask 2), the first generation's allocation, the defrag phases' steps.
+- **Checked by hand against the landed bbolt specs: no law is false.** Commit: `take`, agreement with the half, B8′'s
+  mark, `boltCrashHole_synced`, `putStep` give `(D_n, S)` whatever commits overtook. Raise: `n = k` uses
+  `boltCrashRec_synced` with the half (version pinned by `ν + n0 = ν0 + k`); `n > k` has `jx ≥ n - 1 ≥ k`. Crash: `D'
+  ∈ {D_jx, D_n}`, `j' ∈ {jx, n} ≥ δ`, new log `durPre evs j'` (`stEnd_durPre`), dur list grows to it (`durPre_mono`).
+- **Asks for the bbolt lead** (also in the ledger entry): (1) `Open.spec`'s `.inv` update as `ncAU` (a plain AU cannot
+  be built over `P ∨ crashed ∗ _`); (2) at an absent name, the create's durability in `Open`'s post (it syncs the file,
+  which commits the create on configuration C); (3, statement) the top-level bounds `2 ^ 30`/`2 ^ 63` exceed `Open`'s
+  `2 ^ 29`/`2 ^ 62` (pending Upamanyu). **Levels (B10, not landed)**: `s.mu` at level 0, `db` at 1, `sdb` at 2; no text
+  here names a level yet.
+- **`Server.spec`'s post is `True`**: `Listen`'s error is unconstrained, so "returns only if …" is no state fact; the
+  spec's content is safety in every generation and the invariant kept for the crash.

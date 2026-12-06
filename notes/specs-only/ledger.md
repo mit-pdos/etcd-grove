@@ -19831,3 +19831,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   and do not restate the protocol fact (`recvTokL`'s laws give it); `recv` takes and returns `rdlTok` at an unknown
   deadline; the decoders take the buffer at any fraction `dq`, and `u64`/`byte1`/`bool1` are exact.
 - **Decision.** Pending (a reviewer, then coordinator-E).
+
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s server boot and crash (W3a; #88 workload lead, helper H8; proposed)
+
+- **Spec.** New texts, no existing spec changed: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/Server.lean`
+  (`Server.spec`, one generation: pre `isPkgInit ∗ logCtx ∗ clkCtx ∗ srvCtx g sn ∗ srvBoot sn d.Dir' ∗ (⌜addrOk = false⌝ ∨
+  etcdapiAddr)`, premises `FsNoErr` and the bounds `Open.spec` needs, post `True`) and `etcdOptions.lean`
+  (`optsAtSyncs opts (own 1) etcdOptsM ∗ ⌜etcdOptsM.ok⌝`). Vocabulary: the new defs module
+  `Proof/.../etcdapi/SrvInv.lean` (the generation invariant `srvCtx g sn` with its phases boot / opening / live / lent /
+  closed, the cell `srvCell`, the start `srvBoot`, and the laws `srvRead`, `srvRaise`, `srvReset`, `srvCommit`,
+  `srvOpenAU`, `srvCrash` as `.law` statements; the log's truncation and raise proved, pure). `Ghost.lean`'s `logInv`
+  holds half of `ghostVar eg.gen (g, evs, δ)` (was `g`), so that the server's phase names the log. SpecPlan: none.
+- **Defect.** None: no spec existed.
+- **Evidence.** `examples/bbolt/etcdapi/server.go`; `notes/bbolt-etcdapi-proof.md`, "W2/W3 design" §B, §E, §F and "W3a
+  as built"; bbolt's `Open.spec` (B7′), `Tx.Commit.spec` (B8′, `boltCrashHole_synced`), `ApiCrash.lean`.
+- **Change.** Add the two texts and the defs module. No axiom, no trusted text. Found on the way (for the bbolt lead):
+  (1) `Open.spec`'s `.inv` update is a plain atomic update, which an invariant `P ∨ crashed ∗ _` cannot supply (no
+  `notCrashed`): ask for the `ncAU` form, as `Begin`/`Commit`/`Close.specC`; `srvOpenAU.law` is stated in that form.
+  (2) At an absent name `Open` creates the file and syncs it (which commits the create, `meta_file_fsync.go`), but its
+  post gives no durability of the name: ask for it (`osCommitLb` past the create, or a crash promise), needed before the
+  first commit can be acknowledged (`opening` to `live`). (3) The top-level statement's bounds (`2 ^ 30` threads,
+  `2 ^ 63` steps) exceed `Open.spec`'s (`ThreadBoundLe 2 ^ 29`, `ReceiptBoundLe 2 ^ 62`): a statement change, pending
+  Upamanyu. No law is false with the landed specs (B8′ is what makes the commit LP and the raise go through).
+- **Decision.** Pending (a reviewer, then coordinator-E).
