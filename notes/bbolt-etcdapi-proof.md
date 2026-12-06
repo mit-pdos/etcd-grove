@@ -704,6 +704,34 @@ under the new name, `Open` back to `opening`/`live` with a fresh `DbCfg`); a rea
 store, and `os.Rename` over the claims (`db.tmp` to `db`); post: `code` unconstrained, the phase back at `live c'` with
 the same data, `s.db` the new database. `serve`'s proof waits for it (its `reqDefrag` arm).
 
+## W3 after B10 (2026-12-06, helper H28)
+
+`lean` merged with B10 (`e18ff6c91c`: `BoltName.lvl`, `Open`'s caller-chosen level, reader specs at `levelTok
+γ.lvl`, `Open.spec` at `ThreadBoundLe GF (2 ^ 30 - 1)`/`ReceiptBoundLe GF (2 ^ 63)`); clean, nothing broke.
+
+- **Placeholders filled** (pre-approved, #88 7450687869, 7451779258, 7450869310): `rollback.spec` and `«end».spec`
+  lose the parameter `l`, the slot is `levelTok γ.lvl` / `levelTok c.γ.lvl`; `Server.spec`'s instances are
+  `Open.spec`'s. Nothing else: the other `-- B10:` markers are not pure swaps (below).
+- **Proved and linked**: `rollback` (over `Tx.Rollback.spec`), `answer` (over `enc.byte1`/`u64`/`result`, `send`).
+- **Not provable as stated** (texts to revise; no Go bug):
+  1. `server.view`, `server.shared`, `server.oneShot`: the pre lends `threadTokFrom 1`, from which `View`/`Begin(false)`
+     need `levelTok c.γ.lvl`, and nothing relates `c.γ.lvl` to 1 (`srvGenCtx`/`srvShare` carry `c.γ.ns = dbN` only).
+     Same for `serveSession` (its writable `levelTok 1` as `levelTok cfg.γ.lvl`: its post `threadTokFrom 1` needs a
+     read-only session's `Rollback` to give back level 1). Proposed: `c.γ.lvl = 1` beside `c.γ.ns = dbN` in `srvGenCtx`
+     (and in the `opening`/`live` phases, from `Server`'s `Open` at `l = 1`); the texts then stay as written.
+  2. The same functions (and `serveSession`, `threadTokFrom 2`) hand `runOp` a `levelTok 2` beside level 1, which
+     `threadTokFrom 1` gives only if `2 < threadBound GF`; `ThreadGS` gives `1 < threadBound GF`, and at `threadBound
+     GF = 2` level 2 does not exist (an `opSnapshot` is `opOk false`). Proposed: a premise `3 ≤ threadBound GF` (as
+     `restart`'s `threadTok_lend2`), up to `Server.spec`, discharged by the top-level's choice of `T`.
+  3. `server.snapshot`: (a) `Open` at `.caller` needs `nameHolds`, a mappable file (`fileHoldsM`, at most
+     `boltMaxMapSize` bytes), but `Tx.WriteTo.spec`'s post bounds the image only by `boltImage` (`< 2 ^ 62`): ask bbolt
+     for `bs.length ≤ boltMaxMapSize` in it (true: the pages below the high-water mark, inside the mapping, as
+     `fileHoldsM`'s docstring says). (b) `Tx.WriteTo` takes `io.writerOk` (every `Write`, any chunk); no spec builds one
+     over `*os.File`: `os.File.Write.wp_long`/`os.File.writerStream` need the write to end below `2 ^ 62` (`WriteAt`'s
+     below `2 ^ 63`). Needed: an `os` spec of `Write` past that (an error), or `Tx.WriteTo` over a bounded writer. (c)
+     open question 5 (the file's errors as `http.errStrOk`) is unchecked.
+- `runOp` (callee of the above) uses `tx.Bucket`: blocked with `hashRead` on the pending `Tx.Bucket` change.
+
 ## W4 design (2026-12-06, helper H19: design only, nothing built)
 
 **No statement change is needed beyond T1.** T1 is already approved (Upamanyu, #88 7450872896) and lands with B10:
