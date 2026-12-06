@@ -17,6 +17,46 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W2, decision stages 1-2, 2026-12-06; B4R-W1's below)
+
+- **Stage 1 DONE.** The `srvKeepRF` move (`702ada026f`) builds green as is, with no fixes (fk-lean2, pin e52e, targets
+  `…etcdserver.SrvKeep`, `…dist.crash.{CrashImageK,CrashImageKRFHolds,KBStep,MemberCrashBoot}`, `…etcdstart.Restart`:
+  28417 jobs, exit 0). `etc/tier-check.py --check`: ok.
+- **Stage 2: the laws that produce the next generation's old-form image** (`srvCrashImageAt`/`srvCrashImage`, inside
+  `memberRestart`), all in `dist/crash/`:
+  1. `bkImage.crashImage_ofR` (`BackendImage.lean:174`): `srvCrashImageAt` from `memberDurOut`, `memberImageRowsR`,
+     `walFilesC … true`, `walDanglingValid`, `snapDirKeep`, `snapDirPre`, the fresh registry. The only leaf.
+  2. `memberKeepR_crash_law_holds` (`MemberBoot.lean:214`): `memberGen_crash.law` at `memberKeepRK … KB`. It builds
+     `memberRestart` via (1); it is both the `.restart true` (running, `KB = KeepB`) and the stopped (`KB = KeepBc`) keeps' law.
+  3. `memberGen_crash_law_holds` (`:415`) and 4. `memberGenS_crash_law_holds` (`:453`): case splits that apply (2)
+     (and `hB4`/`hP`, `memberFirstCrash.law`, for the first-start cases). They follow (2) with no change of their own.
+  5. Already keep form: `crashK.srvKeepRF_crash.law` (`CrashImageKRF.lean:42`, proved in `CrashImageKRFHolds.lean:442`).
+  (2)-(4) conclude `memberGen`. Their keep-form output only shows up when stage 3 switches `memberRestart` to
+  `memberRestartK`, so the stage-2 law to restate is (1), with (2) supplying its new inputs.
+- **Stage 2 STOPPED at (1): none switched.** The keep form `srvCrashImageAtK`'s files row,
+  `∃ Hs a J i0 cid iw, ⌜a.dir = srvWalDirOf dd⌝ ∗ walImgRow dd id cid iw σ Hs false a J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗
+  walDanglingValid … Hs ∗ bkImgRow a.R J i0 D`, needs rows that (2)'s keep `memberKeepR` (`MemberCrash.lean:758`:
+  `srvDurKeep`, `srvWalKeep`, `srvSnapKeepK`, `osSpineDur`, `KB`) does not hold, or that its crash lemmas drop:
+  - `walFilesK a id cid iw σ Hs false` needs `⌜… ∧ d.cut = 0 ∧ d.pur = 0⌝` and `walSyncedLb a.dir iw Hs.length`. The
+    running keep's durability side gives only `walFilesC {h.toWalA with W := W'} id cid σ Hc true`
+    (`memberDur_crash`, `MemberCrash.lean:~362`; `walFilesC`, `WalRecsCrash.lean:89`: no `cut`/`pur` facts, no synced
+    mark). `rnDurInvK` carries no `d.cut = 0 ∧ d.pur = 0`. **This row is missing from the keep.**
+  - `walAreaOk … a.R a.jr a.r`, `walCrashTok (W := a.W)` and `walAreaHeld a qp` at the new names `W'`, plus
+    `srvSpineRow`: the keep holds the old ones (`srvWalKeep`'s `walInv`/`walCrashTok`), but `memberWal_crash`
+    (`MemberCrash.lean:410`) drops the new generation's area resources ("`walStart` and its boot files, are dropped").
+    That needs `memberWal_crash` restated, not a new row.
+  - `bkImgRow a.R J i0 D` = `onFs (bbolt.fileHoldsMDurC i0 D) ∗ onFs (bkNameF a.R J i0)`: T10's
+    `bkImage.memberBackend.law` (`BackendImage.lean:288`, proved `BackendKeep.lean:243,271`) outputs
+    `memberImageRowsR`, i.e. plain `backend.fileHolds (config.backendPathOf dd) D`. `KB` has the durable file
+    (`memberBackendF.law` gets `fileHoldsMDur i0 D'` and `db`'s `osNames` out of it), so this needs
+    `memberBackend.law` restated (a law, two proofs), not a new row.
+  - (Note) `srvCrashImageAtK` has no `snapDirPre` row, but `srvCrashImageAt` does (its docstring says to add it "the same
+    way"). The producer can drop it, but stages 3-5's consumer (`bootstrap`'s restart arm) needs it.
+- **Decision for 03:** the running/stopped keeps' WAL row is `srvDurKeep`'s `walFilesC`, which has no `cut = 0 ∧ pur = 0`
+  and no synced mark. One option is to add them to `rnDurInvK`/`srvDurKeep`: "the server never purges"
+  (`MaxWALFiles = 0`), but that changes `NewServer`'s keep. The other is a keep-form files row without them. Then
+  restate `memberWal_crash` (keep W''s area resources) and `memberBackend.law` (output `bkImgRow`) before (1).
+
 ## START HERE (agent B4R-W1, Q6 wiring, 2026-12-06; b57933be's item 5 below)
 
 Branch `b4r-wire/2026-12-06` (off lean `28ee45d838`). Task: `srvKeepAt`'s `.restart false b` arm := `srvKeepRF … γp B b`,
