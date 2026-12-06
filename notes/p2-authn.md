@@ -713,3 +713,26 @@ After:
 
 (a1)-(a6) now (approved). After coordinator-E's OK: (iii), (ii), (W1)-(W3). Once `i84ii-errmap` and the kvscw
 `marshalErrMsg` are on `lean`: (S1)-(S2), then (a3)'s description obligation and the table arm.
+
+## 7. The `nomention` record for the land request (2026-12-06, at `42e57ba7a5`)
+
+Asked by coordinator-E: for (iii), #84 7448598929; for the mode argument, #84 7449032889. The run was
+`etc/tcb-report.py --collection` with roots `.` (all 10198 exported results), `axioms ^$`, and
+`nomention tokenProviderOk`, `tokenProviderOkA`, `authnStoreOk`, `srvAuthStoreOn`. It ran after a VM build of every
+proof root. Five axioms mention them (definitions unfolded), 11 pairs:
+
+| axiom | names | where | polarity |
+|---|---|---|---|
+| `auth.authStore.AuthInfoFromTLS.wp_proof` | `tokenProviderOk` | pre: `authInv st R M`; post `authInfoRO a` | precondition invariant: claims less |
+| `EtcdServer.leaseTimeToLive.wp_proof` | `tokenProviderOk`, `…OkA` | pre: `isServerReqM`/`isServerReadM` (the server's `authInv`); post: lessor and reply facts only | precondition: claims less |
+| `EtcdServer.rangeStream.wp_proof` | `tokenProviderOk`, `…OkA` | pre: `isServerReqM`/`isServerReadM`; post: readers, trace, `Ξ`, `applyErrIs`/`rangeReadErr` | precondition: claims less |
+| `etcd_dist.NewPeerHandler_dist.wp_proof` | `tokenProviderOk`, `…OkA` | pre: `isServerReqM on s E ρ`; post `http.handlerOk … ∗ srvLgReader s` | precondition: claims less |
+| `etcd_dist.Serve_dist.wp_proof` | `tokenProviderOk`, `…OkA`, **`authnStoreOk`, `srvAuthStoreOn`** | pre: `memberUpOnL`/`memberUpL` → `etcdstart.memberUpOn`'s conjunct `srvAuthStoreOn s E.authMode E.RD` (`etcdstart/Defs.lean:674`), and the server's `authInv`; post `True` | precondition: claims less |
+
+- **No axiom has any of the four names in a post.** Every occurrence is a positive conjunct of a precondition, never
+  the hypothesis of a wand inside one. So (iii)'s narrower `assign` contract, and `authnStoreOk`'s stronger
+  `CheckPassword` post with its mode, only strengthen what the axioms demand.
+- No fresh review is needed by this rule. `AuthInfoFromTLS` is already in the pending review.
+- **For coordinator-E (their condition, 7449032889): `Serve_dist.wp_proof` does reach `authnStoreOk` and
+  `srvAuthStoreOn`.** It does so through `memberUpOn`'s `srvAuthStoreOn s E.authMode E.RD`, in its precondition, so the
+  axiom claims less. The condition says to bring this back before landing; it is brought back with this record.
