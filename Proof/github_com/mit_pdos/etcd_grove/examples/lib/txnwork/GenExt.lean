@@ -262,7 +262,7 @@ theorem sum_map_one_add (l : List NodeM) :
   | nil => simp
   | cons n l ih => simp only [List.map_cons, List.sum_cons, List.length_cons, ih, nsize]; omega
 
-theorem allRefs_eq (x : InM) : allRefs x = refsOps x.thn ++ refsOps x.els ++ refsOf x.subs := by
+theorem allRefs_eq_refs (x : InM) : allRefs x = refsOps x.thn ++ refsOps x.els ++ refsOf x.subs := by
   simp [allRefs, refsOf, refsOps]
 
 theorem genShape_txn (x : InM) (hk : x.kind = W64 3)
@@ -286,7 +286,7 @@ theorem genShape_txn (x : InM) (hk : x.kind = W64 3)
     · obtain ⟨n, hn, hop⟩ := List.mem_flatMap.1 hop
       exact (hsh n hn).2 op hop
   have hwork : WorkIn x := by
-    refine ⟨by rw [allRefs_eq]; exact hnd, ?_, ?_⟩
+    refine ⟨by rw [allRefs_eq_refs]; exact hnd, ?_, ?_⟩
     · have h1 := refsOps_length_le x.thn
       have h2 := refsOps_length_le x.els
       have h3 := refsOf_length_le x.subs

@@ -114,16 +114,21 @@ context_ErrAny: @
 # methods (`@`, the client's `Link.lean`) and the laws of the client's linked calls (`=`,
 # `ClientPutGet.lean`'s and `CallsLinked.lean`'s `*_law_holds`)
 txn__If: @
+kv__Get: @
+kv__Put: @
+kv__Delete: @
+kv__Txn: @
+txn__Commit: @
 txn__Then: @
 txn__Else: @
 # proved (kvscw-call3, 2026-12-06): callPut, callDel
-callPut: context_WithTimeoutBackground context_ErrAny putOpts @kv.Put failOf
-callDel: context_WithTimeoutBackground context_ErrAny delOpts @kv.Delete
+callPut: context_WithTimeoutBackground context_ErrAny putOpts kv__Put failOf
+callDel: context_WithTimeoutBackground context_ErrAny delOpts kv__Delete
 # proved (kvscw-call4, 2026-12-06): callRange
-callRange: context_WithTimeoutBackground context_ErrAny rangeOpts @kv.Get kvsFrom
+callRange: context_WithTimeoutBackground context_ErrAny rangeOpts kv__Get kvsFrom
 # proved (kvscw-call9, 2026-12-06): callTxn, at the wire level, over the builder's `kv.Txn.spec` and
 # `txn.{If,Then,Else,Commit}.spec` through the `KV` field
-callTxn: context_WithTimeoutBackground context_ErrAny topTx cmpsFor opsOf @kv.Txn txn__If txn__Then txn__Else @txn.Commit txnRes failOf
+callTxn: context_WithTimeoutBackground context_ErrAny topTx cmpsFor opsOf kv__Txn txn__If txn__Then txn__Else txn__Commit txnRes failOf
 # not yet proved: `call` needs the model comparison of a transaction's results (`outEqualL` of
 # `txnResL` against `mrunL`; a nested range's `More` waits on the trusted More change)
 #   call: callRange callPut callDel callTxn
