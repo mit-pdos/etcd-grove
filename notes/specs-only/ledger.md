@@ -21787,6 +21787,48 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Fold done by 94365971 on the branch, as the (C1′) review asked (one `Open.spec`, B7′'s, with (C1′)'s
   shape); pending etcd-grove-03's confirmation with (C1′) itself (nothing lands before review).
 
+## 2026-12-06 — Q3 at skipped entries: `skip_doneR` re-links (option (a)); B3's placement gaps (branch `imgrow7/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.12.1)
+
+- **Spec.** Untrusted, server-internal: `skip_doneR` (`etcdserver/InvApply.lean`). Before: `(Lk := TLink.triv)
+  (hL : lkStep γ Lk iprop(True) s {s with p := i})`, `inv applyN (consInv γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR
+  s.eff i) -∗ applyThread γ s ={⊤}=∗ applyThread γ {s with p := i}`. After: `(Lk := TLink.triv) (R := iprop(True))
+  (hL : lkStep γ Lk R s {s with p := i})`, `… -∗ R -∗ applyThread γ s ={⊤}=∗ …`. New: `lkStep_srvLink_skipId`
+  (`etcdserver/SrvLink.lean`). No axiom, `Spec/` or SpecPlan text.
+- **Defect.** d6 §13.12 item 2: a skip that keeps the link leaves the linked prefix's end behind `p`, so a later
+  non-bumped close needs every entry in between to be a KV identity, not only its own (13.5's Q3 too short).
+- **Evidence.** `skip_doneR` moves `p` and not `eff`; `ixLinkOk`'s first disjunct admits any end in `[eff, p]`.
+- **Change.** As above (option (a)): the skip re-links through `lkStep_srvLink_relink` with the skipped entry's
+  identity fact as `R`, keeping the end at `p` whenever nothing is in flight.
+- **Found (B3, not built).** The half share's placement has two gaps (d6 §13.12.1, G1/G2): before the boot
+  backend's row is published there is no arm to allocate the share's invariant with, and F1's retire-token fix returns
+  `token E.γl` at the old backend's `Close`, which `applySnapshot` runs in a goroutine after the new `kvBk` needs it.
+  Proposed: allocate the share's invariant where `kvBk` is built (and after `Restore`), and a lend token per backend
+  (`AEnv.onBe` takes a fresh `γl`, review (b)'s first F1 fix), dropping the retired arm. `kvBk`'s approved text is
+  unchanged by either.
+- **Decision.** Q3 (a): approved (coordinator-E, 2026-12-06), built. B3: stopped for coordinator-E (G1/G2).
+
+## 2026-12-06 — B3: `kvBk` holds half the backend's share and a lend token; the share invariant beside the backend (branch `imgrow7/2026-12-06`; design `notes/etcd-dist-d6.md` §13.10.4, §13.12.1 G1/G2; approved by coordinator-E on condition of a later fresh review)
+
+- **Spec.** `apply.kvBk` (`etcdserver/apply/Chain.lean`), reached by four axioms (`EtcdServer.leaseTimeToLive.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`; 13.7),
+  and the structure `apply.AEnv` (24 axioms name it, 13.12.1's scan). Before:
+  `kvBk E := ∃ B, mvccBackend E.γ 1 B (E.Pk B) ∗ hookIs B E.f ∗ E.BkTie B`. After:
+  `kvBk E := ∃ B, mvccBackend E.γ (1 : Qp).half B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, with a new field
+  `AEnv.γl : GName := 0` (the lend token's name; the default keeps every stand-in environment as it was). No axiom's
+  text changes: the four mention `kvBk` by name and quantify over `E`.
+- **Defect.** B3's row (13.10.4) needs the server to own half of the backend's share; `kvBk` held all of it.
+- **Evidence.** 13.6, 13.10.4; review (b) found the four axioms sound with the half (`b1-b-server.md` §3.2).
+- **Change (as built).** Server-internal, untrusted: `shareN`, `srvShare γm bk γl := (∃ Pk', mvccBackend γm ½
+  (etcdStorage bk) Pk') ∨ token γl` (no retired arm, G2), `srvBeOwn` gains `inv shareN (srvShare E.γ d E.γl)` (G1),
+  `srvShare_alloc` (where `kvBk` is built: `NewServer`/`NewServerR` after `mvcc.New`, and `srvSnapApplied_of_walk`
+  after `Restore`, at a fresh `token_alloc` name), `srvShare_lend` (the whole share for `Restore`, the merged
+  snapshot's freeze and the stop), `srvShare_return` (the freeze gives the half back); `AEnv.onBe` and `snapE` take the
+  new backend's `γl`. Two new mvcc API laws, proved (`mvcc/Api/SnapLaws.lean`, linked in `ApiResults.lean`):
+  `mvccBackend_join.law : mvccBackend γ q1 B P1 ∗ ▷ mvccBackend γ q2 B P2 ⊢ ◇ mvccBackend γ (q1+q2) B P1` and
+  `mvccBackend_excl.law : mvccBackend γ 1 B P ∗ ▷ mvccBackend γ q B' P' ⊢ ◇ False` (the later absorbed by the timeless
+  token and fragment, so no window needs a credit), taken by `applySnapshot`, `applyAll` and `run`.
+- **Decision.** Approved (coordinator-E, 2026-12-06), conditional on a later fresh review. Built on
+  `imgrow7/2026-12-06`.
 ## 2026-12-06: `DB.View.spec` (B2, #88) gives the callback half of an unmanaged read transaction, where SpecPlan's gives the whole with a `managed` flag in `TxView`
 
 - **Spec.** `Spec/go_etcd_io/bbolt/DB__View.lean` (new, B2 of `notes/bbolt-etcdapi-gap.md`) against

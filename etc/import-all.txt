@@ -65,6 +65,9 @@ sealed Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
 # the two slots.
 sealed Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRun
 allow Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRun Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
+# (one-spec M2, 2026-12-06) one law over the sealed slot, `lease.srvInv_srvInvAt` (a first start's slot is
+# `lease.srvInvAt` at the empty snapshot), kept out of `LeaseApi` itself, which ~1660 modules import
+allow Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApiFirst
 
 # (K1 of `notes/k8s-compactor-plan.md`, 2026-11-04) the compactor's configuration slot.
 sealed Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.BootCfg

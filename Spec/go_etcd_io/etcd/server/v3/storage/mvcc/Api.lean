@@ -1169,6 +1169,21 @@ abbrev mvccStorageFor_rest.law : Prop :=
 abbrev mvccBackend_agree.law : Prop :=
   ∀ γ q q' B B' (Pk Pk' : IProp GF), mvccBackend (GF := GF) γ q B Pk ∗ mvccBackend γ q' B' Pk' ⊢ ⌜B = B'⌝
 
+/-- **Two shares of the store's backend join, at the first one's batch-lock invariant** (d6 §13.10.4, B3,
+2026-12-06): a share `q1` at `P1` and, a step later, a share `q2` at `P2` of the same store's backend `B` are a share
+`q1 + q2` at `P1` (up to `◇`). What the server's whole-share windows (`Restore`, the snapshot freeze, the stop) use to
+join the apply thread's half (at its environment's `Pk`) with the half its share invariant keeps (at some `Pk'`, the
+invariant being inside `Pk`), the latter read out of the invariant under a later. Sound: the second share's
+invariant-dependent parts are persistent facts the first already carries, and its other parts are timeless. -/
+abbrev mvccBackend_join.law : Prop :=
+  ∀ γ (q1 q2 : Qp) B (P1 P2 : IProp GF),
+    mvccBackend (GF := GF) γ q1 B P1 ∗ ▷ mvccBackend γ q2 B P2 ⊢ ◇ mvccBackend γ (q1 + q2) B P1
+
+/-- **The whole share excludes any other** (B3, 2026-12-06): the whole share and, a step later, any share of the same
+store contradict. What the server's freeze window uses to find its share invariant lent when it gives the half back. -/
+abbrev mvccBackend_excl.law : Prop :=
+  ∀ γ (q : Qp) B B' (P P' : IProp GF), mvccBackend (GF := GF) γ 1 B P ∗ ▷ mvccBackend γ q B' P' ⊢ ◇ False
+
 abbrev mvccState_reachable.law : Prop :=
   ∀ kv γ σ, isMvcc (GF := GF) kv γ ∗ mvccState γ σ ⊢ ⌜MvccReachable σ ∧ σ.log.length + 3 ≤ 2 ^ 63⌝
 

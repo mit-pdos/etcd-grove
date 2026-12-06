@@ -66,6 +66,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hWA : mvcc.api.mvccW_alloc.law (GF := GF)) (hOpen : mvcc.api.etcdStorage_open.law (GF := GF))
     (hRest : mvcc.api.backendRest_open.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (s ep ap sn : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ai at0 dsi : w64) (nc : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (ss hk : Loc)
     (hi : uint.Z ai < uint.Z sv.Metadata'.Index')
@@ -512,11 +513,16 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold apply.kvOwn at HkvOwn
   icases HkvOwn with ⟨⟨%c0, HwSt⟩, HkBk, HlLive, HERD⟩
   iunfold apply.kvBk at HkBk
-  icases HkBk with ⟨%B0, HmB, -, HB0⟩
+  icases HkBk with ⟨%B0, HmB, Htk, -, HB0⟩
   rw [hkb]
   iunfold srvBkTie at HB0
   icases HB0 with %HB0
   subst B0
+  -- (B3, d6 §13.12.1) `Restore` takes the old backend's whole share: its share invariant's half, lent for good (G2)
+  icases srvBeOwn_share s E $$ Hbo with ⟨Hbo, %dS, %hdS, #HshO⟩
+  have hdS : dS = d := srvBkTie_inj dS d (hdS.symm.trans hkb)
+  subst dS
+  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ HshO HmB Htk with HmB
   ihave HwSt' := HwSt
   iunfold srvApi.wStQ at HwSt'
   icases HwSt' with ⟨HwSt1, HwSt2⟩

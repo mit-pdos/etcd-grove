@@ -572,6 +572,7 @@ theorem mergedCreate_window_replay
     (hPers : mvcc.api.persistent.law (GF := GF))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF))
     (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -658,7 +659,7 @@ theorem mergedCreate_window_replay
   icases HKV with ⟨Hua, #Hap, Hakv, Hbo, Hra, Hw⟩
   icases srvApplyKVW_open E ua x $$ Hakv with ⟨%p, %c, %Hp, Hub, Hws, Hkb, Hcmo, Hakv⟩
   iunfold apply.kvBk at Hkb
-  icases Hkb with ⟨%B2, HmB, #Hhi, HtB⟩
+  icases Hkb with ⟨%B2, HmB, Htk, #Hhi, HtB⟩
   ihave %HB2 : ⌜B2 = B'⌝ $$ [HtB]
   · rw [hBT]; iunfold srvBkTie at HtB; iexact HtB
   subst B2
@@ -674,9 +675,11 @@ theorem mergedCreate_window_replay
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv⟩
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv, #Hsh⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
+  -- (B3, d6 §13.12.1) the window takes the whole share: the share invariant's half, lent for the token
+  imod srvShare_lend hj E.γ d E.γl (E.Pk d) $$ Hsh HmB Htk with HmB
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨Hrdt, Hopn⟩
   -- the lent buckets (#7-on: the auth buckets, with auth on)
@@ -814,6 +817,8 @@ theorem mergedCreate_window_replay
   · iintro ⟨Hmr, HmB, HY, -⟩
     iframe Hmr HmB Hopn Ht1 Hrdt HY Hrb Hws
   · iintro %D ⟨Hmr, Hopn, Hrdt, ⟨HY, Hrb⟩, HmB⟩ ⟨Hws, #Hmi, %Hra'⟩ Hbe
+    -- (B3) the half back to the share invariant, the lend token back
+    imod srvShare_return hPers hx E.γ d E.γl (E.Pk d) $$ Hsh HmB with ⟨HmB, Htk⟩
     icases Hrb with ⟨Hrc, Hrn, Hpa⟩
     imod Hlb $$ Hpa with HRA
     imod unfreeze γ st $$ Hinv HY with Hst
@@ -822,17 +827,17 @@ theorem mergedCreate_window_replay
     iframe Hst Hab Hca Hmi
     isplitl [Hmr]
     · iunfold apply.applyTok; iframe Hmr
-    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv]
+    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Htk Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv]
     · iunfold srvApplyKVCore
       isplitl [Hua]
       · iexact Hua
       isplitr
       · iexact Hap
-      isplitl [Hub Hop Hcr Hws HmB Hakv]
-      · iapply Hakv $$ %x.crev Hub Hws [HmB] [Hop Hcr]
+      isplitl [Hub Hop Hcr Hws HmB Htk Hakv]
+      · iapply Hakv $$ %x.crev Hub Hws [HmB Htk] [Hop Hcr]
         · iunfold apply.kvBk
           iexists d
-          iframe HmB Hhi
+          iframe HmB Htk Hhi
           rw [hBT]
           iunfold srvBkTie
           ipureintro; rfl
@@ -847,7 +852,7 @@ theorem mergedCreate_window_replay
         isplitr
         · ipureintro; exact hd
         iunfold apply.bkRT
-        iframe Hrdt Hopn Hlv
+        iframe Hrdt Hopn Hlv Hsh
       isplitl [Hra]
       · iexact Hra
       iexact Hw
@@ -875,6 +880,7 @@ theorem mergedCreate_window
     (hPers : mvcc.api.persistent.law (GF := GF))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF))
     (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -912,7 +918,7 @@ theorem mergedCreate_window
           -- (AR-9, 2026-12-02) the state unchanged, so its load supply too
           st' = st⌝) := by
   simpa only [srvRestRpM_model] using
-    mergedCreate_window_replay hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe
+    mergedCreate_window_replay hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe
       on s γ ci TM E ρ γr b st ai a t A x γw γp ua kv _ rfl hok hTP tk SA QA RA hSA
 
 /-- When the backend is at or below the apply cursor, the sender retains the
