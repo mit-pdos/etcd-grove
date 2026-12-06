@@ -21732,10 +21732,12 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **S-1/S-2 `EtcdServer.Put.spec`, `EtcdServer.Txn.spec`**: binder `wl : Option KVWl`; Put's pre gains
   `kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.put op)⌝`, Txn's writing arm the same at `.txn t`. Claims less.
 - **S-3/S-4/S-5 `kv.Put.spec`, `kv.Do.spec`, `txn.Commit.spec`**: binder `wl`; `isKv kv γ dup` becomes
-  `isKvW kv γ wl dup`; the put / writing-txn premise gains `KVOp.inWO wl op`. Claims less.
+  `isKvW kv γ wl dup`; the put / writing-txn premise gains `KVOp.inWO wl op`. Claims less. **Follow-up** (not in this branch;
+  coordinator-E #81 7452991731): S-3, S-4, S-5.
 - **S-6/S-7 `Client.OptimisticPut.spec`, `.specV`**: binder `wl`; premise `KVOp.inWO wl (.txn (optPutTxn …))`;
   `kvRegsAtW wl x` for the members; `specV` over `W.txnLaws wl`. Claims less. `OptimisticDelete` unchanged (writes
-  no key-value).
+  no key-value). **Follow-up** (not in this branch; coordinator-E #81 7452991731): S-6, S-7. S-3..S-7 must land
+  before step 5 pins any server at `some w`.
 - **S-8/S-9 `etcdstart.Serve.spec`, `.specAt`**: binder `wl`; premise `kvWlIsM E.authOn ρ.kv wl`; continuation over
   `grpcUpM[At] … wl …`. Claims less (identical offering at `none`).
 - **Decision.** Upamanyu/coordinator-E as above (7450193460, 7450481623; the check 7450653761). The trusted texts
@@ -21852,6 +21854,13 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   auth on `kvWlIsM true` forces `wl = none` and `etcdSvc` reads no `wl`. Required by H1 (texts §2.1): the member's
   invariant and the clients' offering at the same `wl`.
 - **Decision.** coordinator-E #81 7450685587 (the trusted part OK'd); texts `grpc/s13f/FIT-A2-TEXTS.md` §2.1.
+
+### The mode-check ratchet raises (`etc/mode-baseline.txt`)
+
+- `match-mode go_etcd_io/etcd/server/v3/etcdserver` + 1 (`kvWlIsM`'s `match on with`, classified `model` in
+  `etc/mode-allow.txt`), `lit-mode go_etcd_io/etcd/client/v3` + 2 (`etcdPutSpecMWl_false`, `etcdTxnSpecMWl_false`),
+  `lit-mode go_etcd_io/etcd/server/v3/etcdserver` + 1 (`kvWlIsM_false`): **approved, coordinator-E #81 7452991731**
+  (with landing step 2 without S-3..S-7).
 ## 2026-12-06 — (C1′) folded onto B7′'s one `Open.spec`: the holder `inv`'s update an `osAUnc` (each opening takes the generation's `notCrashed` and gives it back) (B4-R R4, the merge of `lean` at `deab4ab773` into `b4r-r4/2026-12-05`; nothing lands before review)
 
 - **Specs.** `bbolt.Open.spec` through its vocabulary `bbolt.openHold`'s `inv` case (`Spec/go_etcd_io/bbolt/ApiOpen.lean`,
