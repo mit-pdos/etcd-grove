@@ -19148,6 +19148,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence:** `v3rpc/util.go:39-108` (one map entry with `rpctypes.ErrGRPCAuthNotEnabled`, `:88`); `rpctypes/error.go:72`.
 - **Change:** notes/p2-authn.md §6 (W1)-(W3), exact before/after.
 - **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
+- **As built (2026-12-06; coordinator-E #84 7450086293: "the deviations are all fine"):**
+  - (W1) is a separate predicate `grpcErrMapAuthOk M kf kc ka` beside `grpcErrMapOk`, not a third key inside it. A
+    description fact is not unique, so the auth clause repeats the two read-error clauses. `grpcErrMap`/`grpcErrOut`
+    carry `ka`; `etc/gen-init.py` proves the clause per map entry.
+  - (W3) `AuthServer.Authenticate.spec`'s premise also gives the caller `srvErrIs e0`, which is easier to meet; the
+    table lemma `authNotEnabled_of_grpcErrOut` moves to (S2), since its pass-through case needs `authnErrIs`.
+  - `nomention` record (notes/p2-authn.md §7): `AuthInfoFromTLS`, `leaseTimeToLive`, `rangeStream`,
+    `NewPeerHandler_dist` and `Serve_dist` reach the changed contracts in preconditions only, so each claims less; no new
+    review (7450086293).
 
 ## 2026-12-06 — (S) `processInternalRaftRequestOnce`, `raftRequest`, `EtcdServer.Authenticate`: which error (#84 part 2, (A))
 
