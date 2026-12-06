@@ -1,0 +1,29 @@
+"""List every def/abbrev/axiom (not theorem/instance) whose text mentions one of the target names.
+
+usage: direct.py SRC_ROOT TARGET[,TARGET...]
+"""
+import os, re, sys
+
+root = sys.argv[1]
+targets = sys.argv[2].split(',')
+decl_re = re.compile(
+    r'^(?:@\[[^\]]*\]\s*)?(?:noncomputable\s+|private\s+|protected\s+)*'
+    r'(def|abbrev|axiom|theorem|instance|structure|inductive|opaque)\s+([^\s:(\[{]+)', re.M)
+tre = re.compile(r"(?<![A-Za-z0-9_'])(?:[A-Za-z_]+\.)*(%s)(?![A-Za-z0-9_'])" % '|'.join(targets))
+for dp, _, fs in sorted(os.walk(root)):
+    for f in sorted(fs):
+        if not f.endswith('.lean'):
+            continue
+        p = os.path.join(dp, f)
+        t = open(p).read()
+        t = re.sub(r'/-.*?-/', '', t, flags=re.S)
+        t = re.sub(r'--.*', '', t)
+        ms = list(decl_re.finditer(t))
+        for i, m in enumerate(ms):
+            if m.group(1) in ('theorem', 'instance'):
+                continue
+            end = ms[i + 1].start() if i + 1 < len(ms) else len(t)
+            body = t[m.end():end]
+            hits = sorted(set(x.group(1) for x in tre.finditer(body)))
+            if hits:
+                print(m.group(1), m.group(2), os.path.relpath(p, root), hits)

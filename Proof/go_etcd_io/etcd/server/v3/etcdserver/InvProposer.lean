@@ -821,10 +821,11 @@ theorem authNA_notAuthn (rq : apply.IRRModel) (err : GoInterface) (h : rq.authen
   exact (hne h).elim
 
 /-- **`Authenticate`'s errors** (persistent; #84 part 2 (S2), 2026-12-06): the read index's
-(`readErrIs`), `CheckPassword`'s or the apply's (auth error variables, `authErrVarIs`), the
+(`readErrIs`), `CheckPassword`'s or the apply's (auth error variables, `ErrAuthNotEnabled` included:
+`authErrVarAnyIs`, #84 part 2 (A)), the
 proposal's (`propFailIs`). -/
 def authnErrIs (err : GoInterface) : IProp GF :=
-  iprop(readErrIs err ∨ authErrVarIs err ∨ propFailIs err)
+  iprop(readErrIs err ∨ authErrVarAnyIs err ∨ propFailIs err)
 
 instance authnErrIs_persistent (err : GoInterface) : Persistent (authnErrIs (GF := GF) err) := by
   unfold authnErrIs; infer_instance
