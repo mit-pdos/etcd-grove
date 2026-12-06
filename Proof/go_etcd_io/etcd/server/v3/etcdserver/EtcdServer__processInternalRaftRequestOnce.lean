@@ -404,7 +404,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             iframe Hr8
             isplitr
             · itrivial
-            ipureintro; exact Hr9
+            ipureintro; first | exact Hr9 | exact Hr9.2
           · -- the mode on: `resultΨOn`, the mode-`on` model and the auth layer's verdict
             rw [resultΨM_true]
             iunfold resultΨOn at Hres
@@ -472,7 +472,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               iexact Hr6
             -- (C1's A3) an `Authenticate`'s response
             iframe Hr7 Hr8
-            ipureintro; exact Hr9
+            ipureintro; first | exact Hr9 | exact Hr9.2
         iapply BigAndL.bigAndL_cons.2
         isplit
         · -- the context done: give up
