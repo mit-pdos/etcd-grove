@@ -510,9 +510,10 @@ def boltCurBktDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos :
 
 /-- **A cursor over the root bucket** (B3, `Tx.Cursor`): on the transaction's `root` field (no
 handle), its entries the bucket names of `T.cur` (`rootCurEnts`), its stack's position relative to
-the view: a reader's `rCurPos` over the root's value (the root is never inline: its page field is
-nil), its root bucket's fields being the transaction's (`rtxFrac`'s, lent at each move); a writer's,
-as a bucket handle's, `wCurAt` in the root's mode (its leaves' entries flagged, their values left
+the view (the root is never inline, its page field nil, for readers and writers alike): a reader's
+`rCurPos` over the root's value, its root bucket's fields being the transaction's (`rtxFrac`'s, lent at
+each move); a writer's, as a bucket handle's, `wCurAt` in the root's mode (a non-inline root's
+`wInlOwn`) (its leaves' entries flagged, their values left
 out) from the root bucket's root position, the view's root page (`wrCurFacts`' last clause). -/
 def boltCurRootDef (B : BNs) (tx c : Loc) (T : TxView) (es : List BoltEnt) (pos : Option Nat) :
     IProp GF :=
