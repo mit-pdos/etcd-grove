@@ -1221,3 +1221,14 @@ Decision (etcd-grove-03): P4-2's option (ii), one `NewServer` text. Done:
 4. **`ctxs`:** `DirState.fresh ctxs` carries the boot contexts. The `(solo, fresh)` case reads them from there.
 5. **`srvCfgOk`:** takes `ρ`. The `bootGo` ties stay inside the bootstrap contract until M2, then move into it. The
    new bundles go in a namespace of their own (`MemberDir.`), avoiding the existing `srvEnvOk`/`srvCfgOk`.
+
+### M1 decision: `memberNet`'s owner and signature (etcd-grove-03, 2026-12-06)
+- **rafthttp owns** `rafthttp.memberNet γn N vs id dir := netHttpOk γn id ∗ peerAddrsOk γn ∗ ⌜γn.N = N ∧ γn.dir = dir ∧
+  netDirOk dir ∧ rafthttp.bootCfg dir vs⌝`. OS-M1a's proposal; it names nothing of etcdserver.
+- **`netDirOk` moves down into rafthttp**, same name and statement.
+- **The triple writes** `rafthttp.memberNet γn (srvNet γ) γ.vs id dir`.
+- **`memberNetUp` stays in etcdserver** (`InvRaftHandler`), as `MemberDir.netUp`, since `srvNetMember` is stated over the
+  server's own fields. Splitting off a rafthttp part (`trState`, the `transportTok` rows) can come later, when a second
+  user needs it.
+- **`peerAddrsOk` is provable at both producers** (`MemberSplit.netHttpOk_of_facts`, `AllocN`'s `netHttpOk_of_dir`) from
+  facts they already have: new proof text only, no premise.
