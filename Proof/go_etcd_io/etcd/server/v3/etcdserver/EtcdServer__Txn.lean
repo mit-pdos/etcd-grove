@@ -480,6 +480,8 @@ theorem EtcdServer.Txn.wp_proof
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  -- (no-mode N3 m5a) the store runs (every built server is `.on γa`)
+  ihave %hEon0 := isServerReqM_authOn _ s E ρ $$ Hsrv
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -1052,7 +1054,7 @@ theorem EtcdServer.Txn.wp_proof
     -- (no-mode N3 m5a, 2026-12-06) one path at either auth setting `ρ.kv.au`: the store runs at
     -- `.on γa` (the proposer's view; the premise excludes `.any`); with `ρ.kv.au = false` no token
     -- is needed (`doSerialize.spec`'s gate, `infoBoundM false`)
-    ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
+    have hEon := hEon0
     obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
       cases hM : E.authMode with
       | offN γo => rw [apply.AEnv.authOn_eq, hM] at hEon; cases hEon
@@ -1104,7 +1106,7 @@ theorem EtcdServer.Txn.wp_proof
         icombine Hread Hrd0 gives %Hrdeq
         subst Hrdeq
         imod saved_pred_alloc Qr DFrac.discard trivial with ⟨%g, #Hg⟩
-        ihave #Hdep : kvDep (GF := GF) γr.kv Qr (kvStM true γr.kv) $$ [Hnp]
+        ihave #Hdep : kvDep (GF := GF) γr.kv Qr (kvStM ρ.kv.au γr.kv) $$ [Hnp]
         · iexact Hnp
         wp_apply HisRead' $$ %ctx2 %_ %c %g %Qr [Hrr]
           as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
