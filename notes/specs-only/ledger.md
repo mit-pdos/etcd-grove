@@ -20250,3 +20250,16 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
     same table. Reach: `Serve_dist.wp_proof` and the dist client axioms over `etcdAddrAt`/`membersAt`, meaning
     unchanged up to the trivial conjunct.
 - **Decision.** coordinator-E #81 7451435417 (1).
+
+### The trusted `Serve_dist` texts (C2t; S-10..S-13)
+
+- **S-10 `Serve_dist.spec`, `specOff`, `specOn`** (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeDist.lean`,
+  `spec` the axiom `Serve_dist.wp_proof`): binder `(wl : Option KVWl)` after `Γ`; the precondition gains
+  `kvWlIsM Γ.auth Γ.kv wl ∗` (`:93`, `:116`, `:137`) and its address obligation becomes `etcdAddrAtW a Γ wl mid`.
+- **S-11 `Serve_dist.specCanon`** (`ServeDistCanonical.lean:99`), **S-12 `serve_dist.spec`** (`ServeK.lean:73`),
+  **S-13 `Serve_distR.spec`** (`ServeDistR.lean:68`), drafts (no axiom asserts them): the same.
+- **Direction.** The premise is stronger (the pin) and the address obligation weaker (the KV write entries' client
+  premises stronger by `⌜inWO wl op⌝`): the axiom claims less. At `wl = none` today's statement plus the pin; with
+  auth on `kvWlIsM true` forces `wl = none` and `etcdSvc` reads no `wl`. Required by H1 (texts §2.1): the member's
+  invariant and the clients' offering at the same `wl`.
+- **Decision.** coordinator-E #81 7450685587 (the trusted part OK'd); texts `grpc/s13f/FIT-A2-TEXTS.md` §2.1.

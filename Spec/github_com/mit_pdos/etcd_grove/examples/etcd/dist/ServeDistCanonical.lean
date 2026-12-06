@@ -57,7 +57,7 @@ one raft log's ghost state (unverified). -/
 abbrev Serve_dist.specCanon : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView)
+    (mid : w64) (Γ : DistView) (wl : Option KVWl)
     -- (option (3), AR-2) the member's lessor name, free; tied to the view's where an axiom reads it (Condition L)
     (γl : GName)
     -- (P4-9, decided by etcd-grove-03 2026-12-02) the run's keep mode: the auth-off member's stop right is at
@@ -95,7 +95,9 @@ abbrev Serve_dist.specCanon : Prop :=
       -- the member's auth names `Γ.au mid` (auth on), its lessor `Γ.ls mid`, its lease mode `Γ.kv.lm`
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm γl
         else etcdstart.memberUpLK K s ρ E₀ lg γn mid Γ.kv.lm γl) ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
       (Val #a))
   {{ (err : GoInterface), RET #err; True }}
@@ -114,12 +116,12 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 the unconditional `grpcRepliesFit` gives the guarded one; `memberUpL` is `memberUpLK false`, `etcdstart.memberUpL_K`). -/
 theorem Serve_dist.specCanon_inst (h : Serve_dist.specCanon (GF := GF) (hG := hG)) :
     Serve_dist.spec (GF := GF) (hG := hG) := by
-  intro _ _ π s a ρ E₀ lg γn mid Γ Hau
+  intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   wp_start_folded as Hpre
-  icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
-  iapply (h s a ρ E₀ lg γn mid Γ (Γ.ls mid) false (fun _ => rfl) Hau) $$ [Hz Hm Ha]
+  icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
+  iapply (h s a ρ E₀ lg γn mid Γ wl (Γ.ls mid) false (fun _ => rfl) Hau) $$ [Hz Hm Ha]
   · isplitr; · iassumption
-    iframe Hz Ha
+    iframe Hz Ha Hpin
     isplitr
     · ipureintro
       obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp

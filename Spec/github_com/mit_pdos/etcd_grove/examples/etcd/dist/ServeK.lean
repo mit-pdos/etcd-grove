@@ -61,7 +61,7 @@ right to stop its etcd server. -/
 abbrev serve_dist.spec (f : val) (G : Loc → apply.AEnv GF → IProp GF) : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)]
     [π : NetProtoGS] (s : Loc) (a : GoString) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (mid : w64) (Γ : DistView),
+    (mid : w64) (Γ : DistView) (wl : Option KVWl),
   (Γ.auth = true → ∀ a b : w64, Γ.au a = Γ.au b → a = b) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server ∗
       zapLoggerOk lg ∗
@@ -69,7 +69,9 @@ abbrev serve_dist.spec (f : val) (G : Loc → apply.AEnv GF → IProp GF) : Prop
         kvCongr ρ.rd.kv Γ.kv ∧ (Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)⌝ ∗
       (if Γ.auth then etcdstart.memberUpOnL s ρ E₀ lg γn mid (Γ.au mid) Γ.kv.lm (Γ.ls mid)
         else etcdstart.memberUpL s ρ E₀ lg γn mid Γ.kv.lm (Γ.ls mid)) ∗
-      etcdAddrAt (Gg := hG.goose_globalGS) a Γ mid }}
+      -- (FIT (A) step 2, #81) the cluster's KV workload: auth off, its pin; on, none
+      kvWlIsM Γ.auth Γ.kv wl ∗
+      etcdAddrAtW (Gg := hG.goose_globalGS) a Γ wl mid }}
     (App (App (Val f) (Val #s)) (Val #a))
   {{ (gs : Loc) (err : GoInterface), RET (PairV #gs #err);
       ⌜err ≠ GoInterface.nil⌝ ∨
