@@ -157,13 +157,16 @@ theorem backend.backend.begin.wp_proof
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hdbp] as Hmu
   · inext; iexact Hdbp
   ihave Hl : (∃ T, txLive tx γd 1 T ∗ (txLive tx γd 1 T -∗ (if w then ownWTx tx γd D D else
-      txLive tx γd 1 (bbolt.TxView.ro D)))) $$ [Htx]
+      txLive tx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd))) $$ [Htx]
   · cases w
     · simp only [Bool.false_eq_true, ↓reduceIte]
+      ihave Htx2 : iprop(txLive tx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd) $$ [Htx]
+      · iexact Htx
+      icases Htx2 with ⟨Htx, Hrr⟩
       iexists (bbolt.TxView.ro D)
       iframe Htx
       iintro Hl
-      iexact Hl
+      iframe Hl Hrr
     · simp only [↓reduceIte]
       iapply ownWTx_live $$ Htx
   icases Hl with ⟨%T, Hlive, Hback⟩

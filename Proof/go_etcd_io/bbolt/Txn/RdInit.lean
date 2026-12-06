@@ -69,7 +69,7 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
       mapFields K.db (DFrac.own sync.rfrac.half) (some (b, l) : MapSt) ∗
       (null ↪[n.vw]□ View.ofC b C) ∗ ⧖ C.txid ∗ rdxFile K.B K.db (DFrac.own sync.rfrac.half) ∗
       k ↪[K.B.rds]{DFrac.own (1 : Qp).half} (⟨View.ofC b C, fx⟩ : RdInfo) ∗
-      (if src = .loan then threadPool.isThreadPool (poolN K.N) K.B.pool (rdPair K.B K.db K.sp)
+      (if src = .loan then threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp)
        else ghostVar K.B.spr (1 : Qp).half (some k)) ∗
       dghostVar n.mg (DFrac.own 1) () ⊢
     |==> rdTxK K tx src 1 (TxView.ro (View.ofC b C).data) (View.ofC b C) := by
