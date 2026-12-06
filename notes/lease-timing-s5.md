@@ -131,3 +131,9 @@ axioms are tracked in `etc/tcb-collections/lease-timing.txt` from the first Lean
   with raft's owners.
 - **Order:** `drift_chain`/`margin_ok` (done: `GooseLang/Ext/Clock/{Drift,DriftLemmas}.lean`, only
   Lean's axioms), the transferred `time.Now` spec (on S2's pin branch), then S5a, then the lessor.
+- **Scope limit: no membership change** (coordinator-E, 7460991194). S5a's `win_know` holds in raft's
+  static mode (`γ.reDyn = none`), so the lease-timing result covers deployments without membership
+  change, which is etcd_safe's dist today. When membership change comes into etcd_safe (#84's
+  deferred item), the dynamic-mode `win_know` (doom-style witnesses, `rqRecOk_confirm_dyn`) is a named
+  gap to close. S5a's plan (`notes/lease-timing-s5a.md`) is OK'd as design (C); its gates add
+  `etc/gen-link.py --check` for raft's and RaftTla's Links.
