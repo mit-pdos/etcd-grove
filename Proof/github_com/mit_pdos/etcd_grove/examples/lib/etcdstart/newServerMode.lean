@@ -53,7 +53,7 @@ theorem newServerMode.wp_proof
       ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp) :
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
-    bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
+    bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
     HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
@@ -182,7 +182,7 @@ theorem newServerMode.wp_proofAt
       NewServer.specAt (GF := GF) (hG := hG)) :
     newServerMode.specAt (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
-    bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm γl Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
+    bootLog ctxs dir id γ ρ E₀ Φs γn lm γl Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
     HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨Hlslot, #Hpkg0, #Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
@@ -316,7 +316,7 @@ theorem newServerMode.wp_proofF
       NewServer.specAtA (GF := GF) (hG := hG)) :
     newServerMode.specF (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
-    bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm R ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
+    bootLog ctxs dir id γ ρ E₀ Φs γn lm R ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
     HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)

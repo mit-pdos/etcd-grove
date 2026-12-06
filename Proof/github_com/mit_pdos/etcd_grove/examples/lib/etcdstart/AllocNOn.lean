@@ -76,7 +76,7 @@ theorem memberBootsOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
         ghostMapAuth (reg id) 1 (∅ : GMap Loc MemStorNamesRec)) -∗
       ([∗list] id ∈ L, idPfxInv gen (idPfxOf (W16 (uint.Z id)))) ==∗
       ∃ gs : List (MemberG GF), ⌜gs.map (·.id) = L ∧ ∀ g ∈ gs, memberGOkOn γ γk g⌝ ∗
-        [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id false lm := by
+        [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm := by
   induction L with
   | nil =>
     iintro #_ #_ #_ #_ #_ #_ _ _ _ _
@@ -143,7 +143,7 @@ theorem allocNOnM (hne : mvcc.api.names_nonempty.law) (ids ps : List w64) (hperm
       -- (auth-lease S4, D-k) the members' cluster in raft's no-snapshot mode exactly when `ns`
       ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
       (□ ∀ lid : w64, netHttpOk γn lid) ∗
-      ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id false lm) ∗
+      ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm) ∗
       ([∗list] m ∈ ms, memberFreshRes m.1 ⟨some m.2.1, m.2.2⟩ γn) ∗
       etcdKV γk (kvStateOf (kvModel γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
       authHistView γk [srvAuthSt0] := by
@@ -242,7 +242,7 @@ theorem memberPresOn_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : Li
     ⊢ ([∗list] m; id ∈ ms; ids,
         bootPremiseOn N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
       (□ ∀ lid : w64, netHttpOk γn lid) -∗
-      ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id false m) -∗
+      ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id m) -∗
       ([∗list] m ∈ ms, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn) -∗
       [∗list] x ∈ ms.zip gs, memberPreOn N tok ms0 ps bootLog ctxs dir Φs γn x m := by
   induction ms generalizing gs ids with
@@ -275,8 +275,8 @@ theorem memberPresOn_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : Li
 `lease.runCfg`). -/
 theorem memberBootsOn_lm (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (lm : lease.Mode) (gs : List (MemberG GF)) :
-    ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id false lm) ⊢
-      ⌜∀ g ∈ gs, g.ρ.rd.kv.lm = lm⌝ ∗ [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id false lm := by
+    ([∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm) ⊢
+      ⌜∀ g ∈ gs, g.ρ.rd.kv.lm = lm⌝ ∗ [∗list] g ∈ gs, memberBootOn g.γ ctxs g.ρ g.E Φs g.id lm := by
   induction gs with
   | nil =>
     iintro H
@@ -301,7 +301,7 @@ theorem memberBootsOn_lm (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 
     iframe H1
     ipureintro; exact Hp
 
-/-- The client's half of the KV state at the cluster's KV names is the one at a member's. -/
+/-- client's half of the KV state at the cluster's KV names is the one at a member's. -/
 theorem etcdKV_member (γ : SrvRaft) (γk : KVNames) (g : MemberG GF) (h : memberGOkOn γ γk g)
     (σ : KVState) : etcdKV (GF := GF) γk σ ⊢ etcdKV g.ρ.rd.kv σ := by
   obtain ⟨-, -, -, h1, -⟩ := h

@@ -112,7 +112,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
     dirOne_ok id _ (by intro h; apply Hbf.idLow; rw [h]; decide) hpl
   ihave Hfresh := memberStartRes_fresh _ _ γn rfl $$ Hstart
   wp_apply (wp_StartServer N name peer client lg (LogEntry.toEntries boot 0) ctxs (dir1 peer id) id
-      { c.γ with reg := c.reg id } ρ (env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false) false)
+      { c.γ with reg := c.reg id } ρ (env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false))
       (fun _ => srvFloorFacts (GF := GF) (c.idx id).slog) γn .none γl Htb Hrb48 HrbN HwbN hvs hrule hboot
       hblen Hγn.1 Hγn.2 Hdirok (by simp [dir1, dirOne]) (rafthttp.bootCfg_dirOne id _) hu hn hpf hcf Hbuq Hdbo)
     $$ [Hlslot Htok Hmb Hfresh] as %srv %err Hr
@@ -124,7 +124,7 @@ theorem wp_StartServer1_slice (wp_StartServer : StartServer.specAt (GF := GF) (h
   · iright
     isplitr
     · ipureintro; exact Herr
-    iexists ρ, env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false) false, γn
+    iexists ρ, env₀ γm (c.idx id) (c.rev id) (srvApi.kvNx ρ.rd false), γn
     iframe Hup
     ipureintro; exact Hρ.2.2.2.2.2
 

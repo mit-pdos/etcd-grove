@@ -59,7 +59,7 @@ theorem StartCluster.wp_proof
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     StartCluster.spec (GF := GF) (hG := hG) := by
-  intro cfg N id₁ id₂ id₃ ps ctxs boot lg cmp lm Hcfg Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf
+  intro cfg N id₁ id₂ id₃ ps ctxs boot lg lm Hcfg Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf
     Hdbo Hmux Hms Hrun Hap HlP
   -- (lease-mono3) the mode: `alloc3` at it, `StartMember` at it, `etcdKV` in the mode `none` only
   wp_start as ⟨#Hzlg, Hstart, Htok, #Hprem⟩
@@ -145,12 +145,12 @@ theorem StartCluster.wp_proof
   -- the three members, each served
   iunfold memberBoot at Hmb₁
   icases Hmb₁ with ⟨%Hp₁, Hmb₁⟩
-  ihave Hmb₁ : memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ cmp lm $$ [Hmb₁]
+  ihave Hmb₁ : memberBoot { γ with reg := reg₁ } ctxs ρ₁ E₁ Φs id₁ lm $$ [Hmb₁]
   · iunfold memberBoot; iframe; ipureintro; exact Hp₁
   wp_apply (wp_StartMember cfg N cfg.Name1' cfg.Peer1' cfg.Client1' (slice.mk peer₁ (W64 1) (W64 1)) pm lg
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
-      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₁ { γ with reg := reg₁ } ρ₁ E₁ Φs γn cmp lm
+      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₁ { γ with reg := reg₁ } ρ₁ E₁ Φs γn lm
       Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
       Hdok (by simp [dir3])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len1 Hcfg.fp1 Hcfg.fc1 Hbuq Hrf Hdbo Hmux Hms HlP) $$ [Hfr₁ Htok Hmb₁] as %s₁ %err₁ Hr₁
@@ -170,12 +170,12 @@ theorem StartCluster.wp_proof
   icases Hgo₁ with ⟨-, Htok⟩
   iunfold memberBoot at Hmb₂
   icases Hmb₂ with ⟨%Hp₂, Hmb₂⟩
-  ihave Hmb₂ : memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ cmp lm $$ [Hmb₂]
+  ihave Hmb₂ : memberBoot { γ with reg := reg₂ } ctxs ρ₂ E₂ Φs id₂ lm $$ [Hmb₂]
   · iunfold memberBoot; iframe; ipureintro; exact Hp₂
   wp_apply (wp_StartMember cfg N cfg.Name2' cfg.Peer2' cfg.Client2' (slice.mk peer₂ (W64 1) (W64 1)) pm lg
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
-      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₂ { γ with reg := reg₂ } ρ₂ E₂ Φs γn cmp lm
+      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₂ { γ with reg := reg₂ } ρ₂ E₂ Φs γn lm
       Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
       Hdok (by simp [dir3, Ne.symm hn12])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len2 Hcfg.fp2 Hcfg.fc2 Hbuq Hrf Hdbo Hmux Hms HlP)
@@ -196,12 +196,12 @@ theorem StartCluster.wp_proof
   icases Hgo₂ with ⟨-, Htok⟩
   iunfold memberBoot at Hmb₃
   icases Hmb₃ with ⟨%Hp₃, Hmb₃⟩
-  ihave Hmb₃ : memberBoot { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ cmp lm $$ [Hmb₃]
+  ihave Hmb₃ : memberBoot { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ lm $$ [Hmb₃]
   · iunfold memberBoot; iframe; ipureintro; exact Hp₃
   wp_apply (wp_StartMember cfg N cfg.Name3' cfg.Peer3' cfg.Client3' (slice.mk peer₃ (W64 1) (W64 1)) pm lg
       (slice.mk peer₁ (W64 1) (W64 1)) (slice.mk peer₂ (W64 1) (W64 1))
       (slice.mk peer₃ (W64 1) (W64 1)) ps
-      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₃ { γ with reg := reg₃ } ρ₃ E₃ Φs γn cmp lm
+      (LogEntry.toEntries boot 0) ctxs (dir3 cfg id₁ id₂ id₃) id₃ { γ with reg := reg₃ } ρ₃ E₃ Φs γn lm
       Hcfg Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen hγn1 hγn2
       Hdok (by simp [dir3, Ne.symm hn13, Ne.symm hn23])
       (dir3_dirsOk cfg id₁ id₂ id₃ ps Hbf.perm) Hcfg.len3 Hcfg.fp3 Hcfg.fc3 Hbuq Hrf Hdbo Hmux Hms HlP)

@@ -116,8 +116,8 @@ open Iris.ProofMode in
 compaction mode `cmp`), the bundle kept. -/
 theorem memberBoot_restartFacts (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames)
     (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) {cmp : Bool} :
-    memberBoot γ ctxs ρ E₀ Φs id cmp .none ⊢
-      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id cmp .none := by
+    memberBoot γ ctxs ρ E₀ Φs id .none ⊢
+      memberRestartFacts γ ρ id ∗ memberBoot γ ctxs ρ E₀ Φs id .none := by
   iintro H
   iunfold memberBoot at H
   icases H with ⟨%Hρ, %Hnsn, Hnb, #Hsrl, #Hidc, #Hpfxi, #Hkf, #Hnz, #Hpm, #Hrc, Hsh, Hwt, Hfr, Hcok, Hrev,
@@ -251,7 +251,7 @@ theorem memberRestartFacts_alloc (hne : mvcc.api.names_nonempty.law) (γ : SrvRa
   have hR := restartReqNames_restartNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc
   imodintro
   iexists restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc,
-    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false) ρ.rd.kv.cmp,
+    env₀ γm γs rev (srvApi.kvNx (restartReqNames ρ cursor γa γc γn γl γp cok γhi γsl γpd inc).rd false),
     (fun _ => srvFloorFacts γs.slog)
   isplitr
   · ipureintro; exact ⟨hR, rfl⟩

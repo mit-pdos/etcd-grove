@@ -88,7 +88,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
     (hP : mvcc.api.persistent.law (GF := GF)) (hR : mvcc.api.mvccState_reachable.law (GF := GF)) :
     StartMember.spec (GF := GF) (hG := hG) := by
   intro cfg N name peerAddr client peer cluster lg sl₁ sl₂ sl₃ ps bootLog ctxs dir id γ ρ E₀
-    Φs γn cmp lm Hcfg
+    Φs γn lm Hcfg
     Htb HLv Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps HnL Hpf Hcf Hbuq Hrf Hdbo Hmux Hms
     HlP
   -- `Serve`'s thread bound, from the member's
@@ -99,7 +99,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   iunfold memberBoot at Hmb
   icases Hmb with ⟨%Hp, Hmb⟩
   have hm : ρ.rd.kv.lm = lm := lease.runCfg_lm Hp.2.2.2.2.2.2.2.2.2
-  ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id cmp lm $$ [Hmb]
+  ihave Hmb : memberBoot γ ctxs ρ E₀ Φs id lm $$ [Hmb]
   · iunfold memberBoot; iframe; ipureintro; exact Hp
   -- the client address's listen right, out of the fresh bundle (to the client listener); the rest
   -- to `NewMember`
@@ -132,7 +132,7 @@ theorem StartMember.wp_proof [HasExt reflectExt]
   wp_apply (wp_NewMember N name peerAddr client cfg.Token' cfg.SnapCount' cfg.SnapCatchUp' peer
       cluster lg
       (GMap.insert cfg.Name3' sl₃ (GMap.insert cfg.Name2' sl₂ (GMap.insert cfg.Name1' sl₁ ∅)))
-      (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm
+      (initURLs3 cfg) (urlsOk cfg peerAddr client) ps bootLog ctxs dir id γ ρ E₀ Φs γn lm
       (by omega) Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
       ⟨rfl, rfl, ⟨_, _, _, rfl⟩, rfl⟩ Hpf Hcf
       (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf3 (etcdstart.utf8Keys_insert _ _ _ Hcfg.utf2

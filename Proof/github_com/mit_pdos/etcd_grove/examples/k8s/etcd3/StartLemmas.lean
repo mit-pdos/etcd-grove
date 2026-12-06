@@ -59,7 +59,7 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
     ⊢ ([∗list] m; id ∈ ms; ids,
         etcdstart.bootPremise N ps bootLog ctxs dir tok m.Name' (urlsN ms0 m) id) -∗
       (□ ∀ lid : w64, netHttpOk γn lid) -∗
-      ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id cmp lm) -∗
+      ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id lm) -∗
       ([∗list] m ∈ ms, memberFreshRes m.Name' ⟨some m.Peer', none⟩ γn) -∗
       [∗list] x ∈ ms.zip gs, memberPre N tok ms0 ps bootLog ctxs dir Φs γn lm x cmp := by
   induction ms generalizing gs ids with
@@ -91,8 +91,8 @@ theorem memberPres_of (N : Nat) (tok : GoString) (ms0 : List GMember) (ps : List
 /-- A member's raft read names are its boot names' (`memberBoot`'s first fact). -/
 theorem memberBoot_raft (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
     (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (cmp : Bool) (m : lease.Mode) :
-    memberBoot γ ctxs ρ E₀ Φs id cmp m ⊢
-      ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩⌝ ∗ memberBoot γ ctxs ρ E₀ Φs id cmp m := by
+    memberBoot γ ctxs ρ E₀ Φs id m ⊢
+      ⌜ρ.rd.raft = ⟨γ, [], W64 0⟩⌝ ∗ memberBoot γ ctxs ρ E₀ Φs id m := by
   unfold memberBoot
   iintro ⟨%h, H⟩
   isplitr
@@ -103,9 +103,9 @@ theorem memberBoot_raft (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (
 /-- **Every member's raft read names are its boot names'** (`memberBoot_raft` over the list). -/
 theorem memberBoots_raft (ctxs : List (List w8)) (Φs : w64 → w64 → List w8 → GName → IProp GF)
     (cmp : Bool) (m : lease.Mode) :
-    ∀ gs : List (MemberG GF), ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id cmp m) ⊢
+    ∀ gs : List (MemberG GF), ([∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id m) ⊢
       ⌜∀ g ∈ gs, g.ρ.rd.raft = ⟨g.γ, [], W64 0⟩⌝ ∗
-        [∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id cmp m
+        [∗list] g ∈ gs, memberBoot g.γ ctxs g.ρ g.E Φs g.id m
   | [] => by
     iintro H
     isplitr

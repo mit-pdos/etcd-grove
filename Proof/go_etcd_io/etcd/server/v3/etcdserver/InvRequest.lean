@@ -1252,7 +1252,7 @@ theorem kvInv_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     kvInv (GF := GF) γs γk = kvInv γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw, h13⟩ := h
   unfold kvInv kvWork kvGrantIds idUnclaimed entryClaim kvModelSt kvLeases kvModel kvFold idRegdAt idWaitIs cmpLogOk
-    cmpEntryOk kvModel KVNames.lg kvLogSmall kvShareInv kvWlIs
+    cmpEntryOk kvModel kvFold KVNames.lg kvLogSmall kvShareInv kvWlIs
   rw [propext h13, h1, h2, h3, h4, h6, h7, h9, h10, h11, h12, hw]
 
 end kvGhost
@@ -1741,7 +1741,7 @@ omit raftAsm in
 /-- The same cluster's KV names agree on the revisions reached. -/
 theorem kvRevLbZ_same (γk γk' : KVNames) (h : kvSame γk γk') (n : Int) :
     kvRevLbZ (GF := GF) γk n ⊢ kvRevLbZ γk' n := by
-  obtain ⟨-, h2, h3, h4, h5, -, -⟩ := h
+  obtain ⟨-, h2, h3, h4, h5, -⟩ := h
   unfold kvRevLbZ kvModel kvFold
   rw [h2, h3, h4, h5]
 
@@ -1832,8 +1832,8 @@ omit raftAsm in
 /-- The same cluster's KV names have one compaction permit (C3's watch side). -/
 theorem kvCmpPermit_same (γk γk' : KVNames) (h : kvSame γk γk') :
     kvCmpPermit (GF := GF) γk = kvCmpPermit γk' := by
-  have hc : γk.cret = γk'.cret := h.2.2.2.2.2.2
-  obtain ⟨-, h2, h3, h4, h5, -, -⟩ := h
+  have hc : γk.cret = γk'.cret := h.2.2.2.2.2
+  obtain ⟨-, h2, h3, h4, h5, -⟩ := h
   funext c
   unfold kvCmpPermit kvRevLbZ kvModel kvFold
   rw [h2, h3, h4, h5, hc]

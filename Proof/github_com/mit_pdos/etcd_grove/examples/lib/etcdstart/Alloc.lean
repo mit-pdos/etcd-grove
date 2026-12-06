@@ -56,7 +56,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp m ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       (if decide (lm ≠ .none) then iprop(True) else
         etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
   have Hlow : uint.Z id % 2 ^ 16 ≠ 0 := Hbc.lowNz id (List.mem_singleton_self id)
@@ -107,7 +107,7 @@ theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Lis
   ihave #Hnet := netHttpOk_single γn id
     (fun f hf => Hone f (by rw [Hγn.2] at hf; exact hf)) $$ HregN
   imodintro
-  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp, Φs, γn
+  iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd false), Φs, γn
   iframe Hnet
   isplitr
   · simp only [ReqNames.kv]; rw [kvWlIs_congr hkcg.wlg]; iexact Hpin
@@ -147,7 +147,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp m ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id m ∗ netHttpOk γn id ∗
       (if decide (lm ≠ .none) then iprop(True) else
         etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
   iintro #Hmarsh
@@ -171,7 +171,7 @@ theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : Lis
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
         ρ.rd.kv.cret = cret⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret .none
     .none lease.runCfg_none
@@ -197,7 +197,7 @@ theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
         ρ.rd.kv.cret = cret⌝ ∗
-      memberBoot γ ctxs ρ E₀ Φs id cmp ∗ netHttpOk γn id ∗
+      memberBoot γ ctxs ρ E₀ Φs id ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
   iintro #Hmarsh
   imod (alloc1_falseW hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret) $$ Hmarsh
