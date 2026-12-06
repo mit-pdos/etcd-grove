@@ -324,14 +324,28 @@ def kvDepPre (d : KVDep GF) : KVReq → Prop
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
+/-- **A request's writes within the cluster's workload `wl`** (FIT (A) step 2, #81): a put's, a writing
+transaction's (`KVOp.inWO`); a range and a delete write no key-value. -/
+def kvReqInWO (wl : Option KVWl) : KVReq → Prop
+  | .put o => KVOp.inWO wl (.put o)
+  | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t → txn.txnReadonly t = false → KVOp.inWO wl (.txn t)
+  | _ => True
+
+theorem kvReqInWO_none (q : KVReq) : kvReqInWO none q := by
+  cases q with
+  | put o => exact KVOp.inWO_none _
+  | txn cs ts es => exact fun t _ _ => KVOp.inWO_none _
+  | _ => trivial
+
 /-- **The server's parameters of `raftKV`** (see the file header), with the caller's floor `F`
 (the vertical slice's unit V2) and the client's deposit `d` (2026-10-14, unit T1). -/
-def srvKVAns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+def srvKVAns (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64)
     (F : mvcc.Log) (d : KVDep GF) : KVAns GF where
-  call ctx := iprop(srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d ∗ srvApi.kvLogLb E.γs F)
+  call ctx := iprop(srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwn ρ γr d ∗ srvApi.kvLogLb E.γs F ∗
+    kvWlIs ρ.kv wl)
   pre q := (match q with
     | .txn cs ts es => txnInModel cs ts es
-    | _ => True) ∧ kvDepPre d q
+    | _ => True) ∧ kvDepPre d q ∧ kvReqInWO wl q
   ok q resp _h r := iprop(srvRdCall s E γr c ∗ match q with
     | .put o => putAppliedOk s E ρ.rd F o (opDepQ d) resp r
     | .deleteRange o => deleteAppliedOk s E ρ.rd F o (opDepQ d) resp r

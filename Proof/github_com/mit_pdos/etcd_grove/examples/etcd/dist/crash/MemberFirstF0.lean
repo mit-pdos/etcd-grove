@@ -108,7 +108,7 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   obtain ⟨hsl, hpok⟩ := hids
   iunfold memberClusterFacts at Hcf
   iunfold etcdstart.clusterFacts at Hcf
-  icases Hcf with ⟨#Hsrl, #Hidc, -, -, -, -⟩
+  icases Hcf with ⟨#Hsrl, #Hidc, -, -, -, -, -⟩
   ihave #Hcl : isCluster C.γ.cl srvClusterN $$ []
   · iunfold srvRaftLogInv at Hsrl
     icases Hsrl with ⟨-, Hok, -⟩

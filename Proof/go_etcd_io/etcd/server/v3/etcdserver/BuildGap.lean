@@ -142,7 +142,7 @@ theorem clusterWorkloadOk_of (ρ : ReqNames) (E : apply.AEnv GF) :
   imod Hclose $$ [HL' Hσ HG] with -
   · inext; iexists L'; iframe HL' Hσ Hw HG; ipureintro; exact Hok
   iunfold kvWork at Hw
-  icases Hw with ⟨%Hsh, #Hcl⟩
+  icases Hw with ⟨%Hsh, #Hcl, -⟩
   obtain ⟨Hsh, Hccl, Hpk, -, Hatt⟩ := Hsh
   -- (S1b) the committed log's puts are short: the server's log's entries, or fillers without data
   have hpkL : logPutsOk L := by

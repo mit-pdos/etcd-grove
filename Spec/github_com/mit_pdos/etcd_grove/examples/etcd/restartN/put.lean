@@ -40,7 +40,10 @@ abbrev put.spec : Prop :=
     [ReceiptBoundLe GF (2 ^ 48)],
   i < r3NPuts → E.authOn = false → srvLevels (GF := GF) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-      isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+      isServerReq s E ρ ∗
+      -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+      kvWlIs ρ.kv none ∗
+      srvRevokeBuilt s E ∗ threadTok ∗
       r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half i }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
       (Val #s)) (Val #(W64 (i : Int))))

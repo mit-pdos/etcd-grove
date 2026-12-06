@@ -732,7 +732,7 @@ theorem EtcdServer.Txn.wp_proof
     (hSize : proto.Size.spec (GF := GF) (hG := hG))
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr c ctx cd tok r t Q Qr ot te F n
+  intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
@@ -975,6 +975,8 @@ theorem EtcdServer.Txn.wp_proof
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
       (try isimp only [hro, Bool.false_eq_true, ↓reduceIte] at Hnp)
+      icases Hnp with ⟨#Hpin, %Hwl, Hnp⟩
+      iunfold kvWlIsM at Hpin
       ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
@@ -983,7 +985,10 @@ theorem EtcdServer.Txn.wp_proof
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply txnPermit_reqPropOk ρ.kv tw Q γc
+        · iapply txnPermit_reqPropOk ρ.kv tw Q γc wl
+          iframe Hpin
+          isplitr
+          · ipureintro; exact Hwl
           iunfold txnPermit
           iframe Hnp
           ipureintro; exact Htp
@@ -1082,6 +1087,7 @@ theorem EtcdServer.Txn.wp_proof
       have hRR := hRR s E ρ
       rw [hon] at hRR
       (try isimp only [Bool.false_eq_true, ↓reduceIte] at Hnp)
+      icases Hnp with ⟨-, -, Hnp⟩
       ihave Hnp := (txnPermitM_true _ _ _ _ _).1 $$ Hnp
       iunfold txnPermitOn at Hnp
       icases Hnp with ⟨%Ht, Hau⟩

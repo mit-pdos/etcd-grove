@@ -29,13 +29,15 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (GF := GF) (hG := hG))
     (hOff : Serve_dist.specOff (GF := GF) (hG := hG)) : Serve_dist.spec (GF := GF) (hG := hG) := by
-  intro _ _ π s a ρ E₀ lg γn mid Γ Hau
+  intro _ _ π s a ρ E₀ lg γn mid Γ wl Hau
   cases hA : Γ.auth
   · wp_start_folded as Hpre
-    icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
+    icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     obtain ⟨h1, h2, h3, h4, h5, -⟩ := Hp
-    iapply (hOff s a ρ E₀ lg γn mid Γ hA hlp) $$ [Hz Hm Ha]
-    · iframe Hpkg Hz Ha
+    ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
+    · rw [hA]; iexact Hpin
+    iapply (hOff s a ρ E₀ lg γn mid Γ wl hA hlp) $$ [Hz Hm Ha]
+    · iframe Hpkg Hz Ha Hpin'
       isplitr
       · ipureintro; exact ⟨h1, h2, h3, h4, h5⟩
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -44,14 +46,16 @@ theorem Serve_dist.spec_of_split (hlp : leasePeersOk) (hOn : Serve_dist.specOn (
     iapply HΦ
     ipureintro; trivial
   · wp_start_folded as Hpre
-    icases Hpre with ⟨Hz, %Hp, Hm, Ha⟩
+    icases Hpre with ⟨Hz, %Hp, Hm, #Hpin, Ha⟩
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := Hp
     have h6' : ρ.rd.kv.hist = Γ.kv.hist := by
       rcases h6 with h | h
       · exact absurd h (by decide)
       · exact h
-    iapply (hOn s a ρ E₀ lg γn mid Γ hA (Hau hA)) $$ [Hz Hm Ha]
-    · iframe Hpkg Hz Ha
+    ihave #Hpin' : kvWlIsM Γ.auth Γ.kv wl $$ []
+    · rw [hA]; iexact Hpin
+    iapply (hOn s a ρ E₀ lg γn mid Γ wl hA (Hau hA)) $$ [Hz Hm Ha]
+    · iframe Hpkg Hz Ha Hpin'
       isplitr
       · ipureintro; exact ⟨h1, h2, h3, h4, h5, h6'⟩
       simp only [↓reduceIte]

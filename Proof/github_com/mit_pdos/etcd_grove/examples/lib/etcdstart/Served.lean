@@ -87,6 +87,33 @@ instance etcdKVAt_persistent (addr : GoString) (E : apply.AEnv GF) (ρ : ReqName
     (γr : ReadNames) (cid mid : w64) : Persistent (etcdKVAt (GF := GF) addr E ρ γr cid mid) := by
   unfold etcdKVAt; infer_instance
 
+/-- **`etcdKVAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `Put` and `Txn` at
+their specs within `wl` (`client.etcdPutSpecWl`, `client.etcdTxnSpecWl`), what a server whose handlers run at
+`wl` registers. At `none`, `etcdKVAt` (`etcdKVAtW_none`). -/
+def etcdKVAtW (wl : Option KVWl) (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (cid mid : w64) : IProp GF :=
+  iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecWl E ρ.rd wl cid mid) ∗
+    isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
+    isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
+    isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecWl E ρ.rd γr wl cid mid) ∗
+    isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid))
+
+instance etcdKVAtW_persistent (wl : Option KVWl) (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (cid mid : w64) : Persistent (etcdKVAtW (GF := GF) wl addr E ρ γr cid mid) := by
+  unfold etcdKVAtW; infer_instance
+
+/-- At `none`, `etcdKVAtW` gives `etcdKVAt`. -/
+theorem etcdKVAtW_none (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
+    etcdKVAtW (GF := GF) none addr E ρ γr cid mid ⊢ etcdKVAt addr E ρ γr cid mid := by
+  iintro #H
+  iunfold etcdKVAtW at H
+  icases H with ⟨#H1, #H2, #H3, #H4, #H5⟩
+  unfold etcdKVAt
+  iframe #
+  isplitl []
+  · iapply (isGrpcRpc_mono _ _ _ _ (client.etcdPutSpecWl_none E ρ.rd cid mid)) $$ H1
+  iapply (isGrpcRpc_mono _ _ _ _ (client.etcdTxnSpecWl_none E ρ.rd γr cid mid)) $$ H4
+
 omit [HasExt idIssueExt] in
 /-- **`etcdKVAt` is its five registrations** (`rfl`; lease-mono3's review r2, N1: the law a client
 rewrites with, in place of unfolding the definition). -/
@@ -115,11 +142,11 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
 
 /-- **The member never refuses** (see the file header): `etcd_noRefusal` at `grpcUp`'s gRPC
 server and listener. -/
-theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs : Loc)
+theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
     (HEo : E.authOn = false) :
-    isServerReq s E ρ ∗ grpcUp s E ρ γr gs lis addr cid mid R ⊢
-      grpcUp s E ρ γr gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
+    isServerReq s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
+      grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
   iintro ⟨#Hreq, Hup⟩
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,

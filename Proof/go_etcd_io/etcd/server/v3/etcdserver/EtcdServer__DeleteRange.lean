@@ -150,6 +150,9 @@ theorem EtcdServer.DeleteRange.wp_proof
   cases hon : E.authOn
   · -- auth off
     have hRR := EtcdServer.raftRequest.spec_off hRR
+    -- (FIT (A) step 2) the cluster's workload pin, for the proposal's permission
+    imod (isServerReq_pin s E ρ ⊤ (by simp)) $$ [] with ⟨%wl, #Hpin⟩
+    · rw [← isServerReqM_false]; iexact Hsrv
     wp_apply hRR s E ρ ctx1 _ «$a1_ptr» (irrDeleteRange op)
         (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
@@ -158,7 +161,8 @@ theorem EtcdServer.DeleteRange.wp_proof
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hnp]
-      · iapply deletePermit_reqPropOk ρ.kv op Q γc $$ Hnp
+      · iapply deletePermit_reqPropOk ρ.kv op Q γc wl $$ [Hnp]
+        iframe Hpin Hnp
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)

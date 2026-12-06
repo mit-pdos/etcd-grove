@@ -42,7 +42,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **What a one-member `Main` takes of the ghost state, for its member** (see the file header). -/
-theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
+theorem alloc1W (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbc : BootCore [id] ctxs boot)
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
     (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
@@ -51,6 +51,8 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
     ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
       ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
         (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
+      -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+      kvWlIs ρ.kv none ∗
       ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
         γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
         ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
@@ -71,7 +73,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
       (by simp) (by simpa using Hid0.symm) cmp cret lm (idPfxOf (W16 (uint.Z id)))
       [idPfxOf (W16 (uint.Z id))] (fun _ => ⟨List.mem_singleton_self _, (by simp)⟩))
       $$ Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, %HnoSnap, #Hsrl, #Hkv, #Hpin, Hetcd, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
   obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hkc, hkr, hklg, hgp, hgps⟩ := Hγ
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
@@ -86,7 +88,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
     with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hkc', -, hkr', hklg', hwn', hfs', hinc',
-    hgen', -⟩ := Hρ
+    hgen', hkcg⟩ := Hρ
   -- (R2c) the member's first key, its store's index registered, at its names
   ihave #Hkf' : idKeyFactAt ρ.ids.fs ρ.ids.key γs.slog $$ []
   · simp only [IdNames.key]; rw [hpfx, hinc', hfs', hfs]; iexact Hkf
@@ -102,6 +104,8 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
   imodintro
   iexists γ, ρ, env₀ γm γs rev (srvApi.kvNx ρ.rd false) cmp, Φs, γn
   iframe Hnet
+  isplitr
+  · simp only [ReqNames.kv]; rw [kvWlIs_congr hkcg.wlg]; iexact Hpin
   isplitr
   · ipureintro
     exact ⟨hvs, hrule, hboot, Hγn.1, Hγn.2, by rw [hlog', hlog], by rw [hkc', hkc],
@@ -126,8 +130,59 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
   rw [hiss', hiss]
   iexact H0
 
+/-- **What a one-member `Main` takes of the ghost state, for its member** (`alloc1W` without the
+workload pin). -/
+theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
+    (Hbc : BootCore [id] ctxs boot)
+    (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
+    (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
+    (cmp : Bool) (cret : Nat) (lm : lease.Mode) (m : lease.Mode)
+    (hlg : lease.runCfg (GF := GF) lm m) :
+    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+      ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
+        (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
+      ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
+        γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
+        ρ.rd.kv.cret = cret ∧ ρ.rd.kv.lm = lm⌝ ∗
+      memberBoot γ ctxs ρ E₀ Φs id cmp m ∗ netHttpOk γn id ∗
+      (if decide (lm ≠ .none) then iprop(True) else
+        etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)))) := by
+  iintro #Hmarsh
+  imod (alloc1W hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret lm m hlg) $$ Hmarsh
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
+  imodintro
+  iexists γ, ρ, E₀, Φs, γn
+  iexact H
+
 /-- **`alloc1` at KV names that grant no lease** (its post before the lease-grant plan's 2.3: the
 clients' half of the KV state returned). -/
+theorem alloc1_falseW (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
+    (Hbc : BootCore [id] ctxs boot)
+    (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
+    (Hrb : receiptBound GF ≤ 2 ^ 64 - 2) (Hrb2 : receiptBound GF + boot.length ≤ 2 ^ 61)
+    (cmp : Bool := false) (cret : Nat := 0) :
+    ⊢ bootMarshal (GF := GF) [id] ctxs (LogEntry.toEntries boot 0) ={⊤}=∗
+      ∃ (γ : SrvRaft) (ρ : ReqNames) (E₀ : apply.AEnv GF)
+        (Φs : w64 → w64 → List w8 → GName → IProp GF) (γn : NetNames GF),
+      kvWlIs ρ.kv none ∗
+      ⌜γ.vs = [id] ∧ γ.rule = srvRule (W64 0) (LogEntry.toEntries boot 0) ∧ γ.boot = LogEntry.toEntries boot 0 ∧
+        γn.N = srvNet γ ∧ γn.dir = dir ∧ ρ.rd.kv.log0 = [[], []] ∧ ρ.rd.kv.cmp = cmp ∧
+        ρ.rd.kv.cret = cret⌝ ∗
+      memberBoot γ ctxs ρ E₀ Φs id cmp ∗ netHttpOk γn id ∗
+      etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
+  have h := alloc1W (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret .none
+    .none lease.runCfg_none
+  simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at h
+  iintro #Hmarsh
+  imod h $$ Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, Hnet, Hetcd⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := Hal
+  imodintro
+  iexists γ, ρ, E₀, Φs, γn
+  iframe Hpin Hmb Hnet Hetcd
+  ipureintro
+  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+
+/-- `alloc1_falseW` without the workload pin. -/
 theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (Hbc : BootCore [id] ctxs boot)
     (dir : w64 → List GoString) (Hone : ∀ f, dir f ≠ [] → f = id)
@@ -141,17 +196,12 @@ theorem alloc1_false (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List
         ρ.rd.kv.cret = cret⌝ ∗
       memberBoot γ ctxs ρ E₀ Φs id cmp ∗ netHttpOk γn id ∗
       etcdKV ρ.rd.kv (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) := by
-  have h := alloc1 (GF := GF) hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret .none
-    .none lease.runCfg_none
-  simp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at h
   iintro #Hmarsh
-  imod h $$ Hmarsh with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, Hnet, Hetcd⟩
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -⟩ := Hal
+  imod (alloc1_falseW hne id ctxs boot Hbc dir Hone Hrb Hrb2 cmp cret) $$ Hmarsh
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, -, H⟩
   imodintro
   iexists γ, ρ, E₀, Φs, γn
-  iframe Hmb Hnet Hetcd
-  ipureintro
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+  iexact H
 
 end alloc
 
