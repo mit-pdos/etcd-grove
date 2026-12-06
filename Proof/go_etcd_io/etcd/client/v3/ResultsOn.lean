@@ -83,7 +83,8 @@ theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T 
   iapply (v3.kv.wp_PutG api conn [addr] ci om cd key val sl gs (etcdPutSpecOn T E ρ cid mid)
     (fun m => iprop(putReplied E ρ.rd F (putWireOf (opPutModel key val gs)) Q cid mid m ∗
       ∃ md, clientAttemptMd conn om md ∗
-        v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut (putWireOf (opPutModel key val gs)))))) $$ [Hlt Hau]
+        v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrPut (putWireOf (opPutModel key val gs)))))
+    (fun _ => iprop(True))) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
     isplitl []
@@ -132,7 +133,7 @@ theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T 
       inext
       iexact Hau
   inext
-  iintro %resp %err ⟨Hlt, Hout⟩
+  iintro %resp %err ⟨Hlt, -, Hout⟩
   iapply HΦ
   iframe Hlt
   iunfold putCallOut at Hout
@@ -418,7 +419,8 @@ theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) 
   iapply (v3.txn.wp_CommitG tp api conn [addr] ci om cd b (etcdTxnSpecOn T E ρ γr cid mid)
     (fun m => iprop(txnReplied E ρ.rd γr c F (txnWireOf b.model) Q cid mid m ∗
       ∃ md, clientAttemptMd conn om md ∗
-        txnAuthOn T E ρ γr c n (auth.mdTokenOf md) (txnWireOf b.model)))) $$ [Hlt Hobj Hnp]
+        txnAuthOn T E ρ γr c n (auth.mdTokenOf md) (txnWireOf b.model)))
+    (fun _ => iprop(True))) $$ [Hlt Hobj Hnp]
   · iframe Hobj
     iframe Hlt
     iframe #
@@ -441,7 +443,7 @@ theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) 
       inext
       iexact Hu
   inext
-  iintro %resp %err ⟨Hlt, Hout⟩
+  iintro %resp %err ⟨Hlt, -, Hout⟩
   iapply HΦ
   iframe Hlt
   iunfold txnCallOut at Hout

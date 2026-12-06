@@ -326,6 +326,8 @@ def withTopM (target order : w64) : List (OpFull → OpFull) :=
 def withKeysOnlyM (o : OpFull) : OpFull := { o with keysOnly := true }
 /-- `WithIgnoreLease()` -/
 def withIgnoreLeaseM (o : OpFull) : OpFull := { o with ignoreLease := true }
+/-- `WithIgnoreValue()` -/
+def withIgnoreValueM (o : OpFull) : OpFull := { o with ignoreValue := true }
 /-- `OpTxn(cmps, thenOps, elseOps)`'s `Op` (`Op{t: tTxn, cmps, thenOps, elseOps}`): no key, no
 value, no option (the lists are `OpT`'s, `InvEtcdTxnOwn.lean`). -/
 def OpFull.txnInit : OpFull := { OpFull.newOp with t := W64 4 }
@@ -462,7 +464,7 @@ attribute [op_simps] opFold OpFull.newOp OpModel.zero opGetModel OpFull.getInit 
   opPutModel OpFull.putInit withLimitM withRevM withSerializableM withCountOnlyM
   withProgressNotifyM withCreatedNotifyM withRangeM withFromKeyM withPrefixM withLeaseM
   withMaxCreateRevM withMaxModRevM withMinModRevM withSortM withTopM withKeysOnlyM
-  withIgnoreLeaseM
+  withIgnoreLeaseM withIgnoreValueM
 
 
 /-! ## Lemmas about the option models -/
@@ -626,6 +628,9 @@ theorem withKeysOnlyM_keep {K E V : Nat} :
   optKeep_of_eq _ (fun _ => ⟨rfl, rfl, rfl⟩)
 theorem withIgnoreLeaseM_keep {K E V : Nat} :
     ∀ o, OpShape K E V o → OpShape K E V (withIgnoreLeaseM o) :=
+  optKeep_of_eq _ (fun _ => ⟨rfl, rfl, rfl⟩)
+theorem withIgnoreValueM_keep {K E V : Nat} :
+    ∀ o, OpShape K E V o → OpShape K E V (withIgnoreValueM o) :=
   optKeep_of_eq _ (fun _ => ⟨rfl, rfl, rfl⟩)
 
 theorem withPrefixM_keep {K E V : Nat} (hK : 1 ≤ K) (hKE : K ≤ E) :

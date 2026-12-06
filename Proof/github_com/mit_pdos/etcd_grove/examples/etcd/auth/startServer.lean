@@ -230,7 +230,7 @@ theorem startServer.wp_proof
       iExactEq Hcca; rfl
     -- (auth-lease S4) the lessor's reader side `Hlr` is framed by `iframe #` above
     iapply HBF; ipureintro; first | rfl | trivial
-  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl⟩
+  ipureintro; exact ⟨hagree, hγa, rfl, rfl, rfl, rfl⟩
 
 end proof
 

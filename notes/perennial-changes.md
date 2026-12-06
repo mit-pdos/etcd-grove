@@ -5671,3 +5671,13 @@ separately (designed on its own, not shaped by this proof): `io.Writer` contract
 bound, and their bridge from `*os.File`'s `Write`; move these definitions there when it lands. Propose it in its
 final W/B form (`io.writerOkLe w L Wr B E`: a failed `Write` leaves the client's broken state `B`; coordinator-E #88
 7458132819).
+
+## `Fs`: rmdir of an empty directory takes the parent's whole call permission (2026-12-06, #88 W3e; for later, not this item)
+
+**Found by** `server.snapshot` of the etcd-API workload (directory-claim route, coordinator-E #88 7460783217, option 3):
+`wp_osRmdirS` (`GooseLang/Ext/Fs/TreeShared.lean`) needs `osCallPerm (callKey R d) 1` and `osCallS … 1`, where
+unlink and the non-empty rmdir (`wp_osRmdirS_nonemptyW`) take any share. Linux needs less: removing an empty
+directory `d/b` changes only the resolution of paths through `d/b`, which the caller's whole claim on `b`'s names
+(`osNames J (.except []) (own 1)`) already covers. **The general fix**, an `Fs` change designed and reviewed on its own
+(trusted-semantics-adjacent: the call log's `WholeG`): an empty-rmdir rule over a share of the parent's key plus the
+directory's whole names claim. Not proposed yet; this item proceeds without it.

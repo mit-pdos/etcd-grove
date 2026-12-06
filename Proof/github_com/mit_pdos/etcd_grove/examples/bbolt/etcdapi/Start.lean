@@ -209,7 +209,9 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     | none => have := (GMap.mem_iff _ _).1 hj; rw [he] at this; cases this
     | some d => exact List.mem_map.2 ⟨(j, d), (GMap.mem_toList _ _ _).2 he, rfl⟩
   icases (BigSepL.bigSepL_perm (List.perm_cons_erase hmem)).1 $$ Hall with Hall
-  icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hj, -⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hj, Hall⟩
+  have htwfV : Fs.TreeWf st.fs.roots (Fs.Hist.now V) := by rw [hVn]; exact htwf
+  ihave Hsd := srv_snapDirClaim L st.fs.roots V dir' j htwfV hrj $$ Hall
   imod srv_osNames_split_only L st.fs.roots V j ⊤ CoPset.subseteq_top [dbName, snapName, tmpName] []
     srvNames_nodup (by simp) $$ Hsh Hj with ⟨-, Hl⟩
   icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Hdb, Hl⟩
@@ -227,7 +229,8 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     (SrvCell.boot [] (Fs.namesOf V j (.only [dbName])))) with ⟨%γc, Hcell⟩
   icases (ghostVar_split_half γc 1 _).1 $$ Hcell with ⟨Hc1, Hc2⟩
   imod (token_alloc (GF := GF)) with ⟨%γd, Hd⟩
-  imod inv_alloc srvN ⊤ (srvInv 0 ⟨γc, γd, j⟩) $$ [Hgen Hc1 Hdb1] with #Hinv
+  imod (ghostVar_alloc (GF := GF) false) with ⟨%γk, Hkey⟩
+  imod inv_alloc srvN ⊤ (srvInv 0 ⟨γc, γd, j, γk⟩) $$ [Hgen Hc1 Hdb1] with #Hinv
   · inext
     unfold srvInv
     ileft
@@ -256,16 +259,16 @@ theorem srvGen0_alloc (L : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_
     ipureintro; rfl
   imodintro
   unfold srvGen
-  iexists ⟨γc, γd, j⟩, st.fs.roots, DFrac.own 1
+  iexists ⟨γc, γd, j, γk⟩, st.fs.roots, DFrac.own 1
   isplitr
   · unfold srvCtx; iexact Hinv
-  isplitl [Hc2 Hdb2 Hsn Htm Hcp]
+  isplitl [Hc2 Hdb2 Hsn Htm Hcp Hsd Hkey]
   · unfold srvBoot
-    iexists [], Fs.namesOf V j (.only [dbName]), st.fs.roots, DFrac.own 1, (1 : Qp),
+    iexists [], Fs.namesOf V j (.only [dbName]), st.fs.roots, DFrac.own 1,
       Fs.namesOf V j (.only [snapName]), Fs.namesOf V j (.only [tmpName])
     isplitl [Hc2]
     · unfold srvCell; iexact Hc2
-    iframe Hosi Hsh Hcp Hsn Htm
+    iframe Hosi Hsh Hcp Hsn Htm Hsd Hkey
     isplitr
     · iapply osPathS_root L st.fs.roots dir' (DFrac.own 1) j hR hrj
     unfold dbClaim; iexact Hdb2

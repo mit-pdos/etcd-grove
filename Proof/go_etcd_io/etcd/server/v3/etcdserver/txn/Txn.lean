@@ -168,7 +168,7 @@ theorem txn.Txn_sole
     rw [List.append_nil]; iexact Hsl
   icases Hu with (Hf | Hu)
   · iexfalso; iexact Hf
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, #Hce⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨#Hce, -⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended, nothing written
     obtain ⟨Hne, rfl, Hnp⟩ := Herr
@@ -424,7 +424,7 @@ theorem txn.Txn_read
     isplitl []
     · ileft; ipureintro; rfl
     rw [List.append_nil]; iexact Hsl
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, #Hce⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨-, #Hce'⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended
     obtain ⟨Hne, rfl, Hnp⟩ := Herr
@@ -440,6 +440,7 @@ theorem txn.Txn_read
       isplitl []
       · ipureintro; exact Hreachr
       ileft
+      ihave #Hce := Hce' $$ %hro
       iframe Hce
       isplitr
       · ipureintro; exact ⟨rfl, rfl, Hne⟩
@@ -476,9 +477,9 @@ theorem txn.Txn_read
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨
-       (mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ roTxnRespRd resp ∗
+       (txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ roTxnRespRd resp ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)))) $$ [Hres]
-  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, #Hrtc, -⟩ | ⟨-, #He, Hro, #Hshell, #Hrd, Hhdr⟩)
+  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, #Hrtc, -⟩ | ⟨-, #He, #HeA, Hro, #Hshell, #Hrd, Hhdr⟩)
     · iframe Hro
       have hwr : (W64 (mvcc.writeRev σr.log (txn.txnChs σr.log t) : Int) : w64) =
           W64 (σr.rev : Int) := by
@@ -504,7 +505,7 @@ theorem txn.Txn_read
       simp only [srvRunTxn]
       iexact Hresp
     · iframe Hro Hshell
-      iright; iframe He Hrd Hhdr
+      iright; iframe He HeA Hrd Hhdr
   wp_apply (txn.end_read hEndW γ trace σr) $$ [$Hro] as ⟨Hrd⟩
   ihave #Hshell2 := Hshell
   iunfold txnRespShell at Hshell2
@@ -525,7 +526,7 @@ theorem txn.Txn_read
   iframe HQ
   isplitl []
   · ipureintro; exact Hreachr
-  icases Hout with (⟨%Herr, #Hresp, Hhdr, #Hrtc⟩ | ⟨#He, #Hrd, Hhdr⟩)
+  icases Hout with (⟨%Herr, #Hresp, Hhdr, #Hrtc⟩ | ⟨#He, #HeA, #Hrd, Hhdr⟩)
   · iright; ileft
     isplitr
     · ipureintro; exact ⟨Herr, Htr⟩
@@ -541,7 +542,7 @@ theorem txn.Txn_read
     · iexists false; iexact Htrc
     isplitr
     · ipureintro; exact Hteq
-    iframe He Hrd Hhdr
+    iframe He HeA Hrd Hhdr
 
 theorem txn.Txn.wp_proof
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))

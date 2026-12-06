@@ -359,7 +359,8 @@ theorem txn.executeTxn.wp_proof
             ⌜EtcdPb.respOpUfNil ⟨some (.range c), []⟩⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
-            mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
+            txn.txnRangeErr e' ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " e' ∗
+            mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
         have hget : GetOk stn o := hokn.1
@@ -410,7 +411,11 @@ theorem txn.executeTxn.wp_proof
           rw [show (go!"applyTxn: failed Range: %w" : GoString) = go!"applyTxn: failed Range: " ++ go!"%w" from rfl]
           wp_apply (hWrap go!"applyTxn: failed Range: " _ x (DFrac.own 1) (by decide))
             $$ [$Hfmt $Hasl $Hxs] as %e0 ⟨-, #Hw⟩
-          ihave #He' : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
+          ihave #He' : mvcc.ctxErrorf (GoInterface.ok e0) $$ []
+          · iunfold mvcc.ctxErrorf
+            iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap2 $$ Hw He2
+          ihave #He'' := txn.txnRangeErr_intro e0 _ $$ He' Hw
+          ihave #HeA : mvcc.ctxErrorfAt go!"applyTxn: failed Range: " (GoInterface.ok e0) $$ []
           · iapply mvcc.ctxErrorfAt_wrap $$ Hw He
           iright
           iexists (GoInterface.ok e0)
@@ -418,7 +423,7 @@ theorem txn.executeTxn.wp_proof
           · ipureintro; rfl
           isplitr
           · ipureintro; exact hndf
-          iframe He' txns err Htrc
+          iframe He'' HeA txns err Htrc
           iapply (txn.mvccTxn_append_read _ γ trace kt _ (Hpre.2.2.2 hndf)) $$ Htw
         subst Herr
         -- the reply frozen (its header's ids made read-only: a nested range's header is never filled)
@@ -504,7 +509,7 @@ theorem txn.executeTxn.wp_proof
         · iexists rv
           iexact Hrr0
         iexists rc; iexact Hrc
-      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', Htw, Htrc⟩)
+      iintro (⟨%Hv0, %rr0, %e1, resp, err, txnWrite, ctx, lg, tv, txns, Htw, Htrc, ⟨%rev1, Hrr0⟩, %rc, #Hrc, %Hrcu⟩ | ⟨%e', %Hv0, %Hndf, txns, err, #He', #HeA, Htw, Htrc⟩)
       rotate_left
       · -- the context error, returned, with the responses so far (read-only: `roRespsRd`)
         subst Hv0
@@ -526,7 +531,7 @@ theorem txn.executeTxn.wp_proof
         iapply HΦ
         iframe Htrc
         iright
-        iframe He'
+        iframe He' HeA
         isplitr
         · ipureintro; exact Hndf
         isplitl [Htw]

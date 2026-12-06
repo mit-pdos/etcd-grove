@@ -40,7 +40,10 @@ the update's step committed the put, not `leaseMissing`'s identity); with auth o
 the grant at the committed log `L` before the entry (`grantedAt`), the auth state after it
 published (`pubAfterM`). Failure: no response and an error the gRPC layer can take
 (`applyErrIs`): the apply's (`appliedErr`, at a header bound to the context with auth on), or the
-proposal's (made or not; if made, deposited: it may still be applied). Its clients take it at
+proposal's (made or not; if made, deposited: it may still be applied), and which error
+(`propErrIs`: kvscw P2, #84, 2026-12-05; never the apply's `errors.ErrKeyNotFound`); the apply's
+error, if `errors.ErrKeyNotFound`'s at lease `0`, with `Q` at a state where the put is refused
+(`putRefusedRes`: kvscw P3, the update fired there). Its clients take it at
 `E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`).
 (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells (`txn.putRespRt`: both
 levels' `pbMsg`, its `PrevKv` frozen; `apply.putAnswerIs`'s), so that the handler's reply can be frozen for the
@@ -77,8 +80,8 @@ abbrev EtcdServer.Put.spec : Prop :=
             pubAfterM true E ρ (apply.withHeader (irrPut op) hm) L)) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
-            hdrBoundM ρ.kv.au s E tok hm) ∨
-          (propFailIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
+            hdrBoundM ρ.kv.au s E tok hm ∗ putRefusedRes op Q err) ∨
+          (propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
 
 end spec
 

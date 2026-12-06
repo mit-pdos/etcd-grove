@@ -1,0 +1,133 @@
+// Package warnfix: txn.WarnOfExpensiveRequest / WarnOfFailedRequest (etcd fork a86c6b48653c,
+// server/etcdserver/txn/util.go) before and after the kvscw-r1a fix (#84, option (a′)).
+//
+// Before (TestWarnBefore): the program warn-torn-ver.md describes, which the old pre
+// (apply.internalRaftRequestIs ∗ irrUfIs, which owns nothing of DowngradeVersionTestRequest.Ver) admits:
+// a writer of Ver races the formatter; the process dies.
+//
+// After (TestWarnAfter): a program the new pre (apply.internalRaftRequestFullIs ∗ irrUfIs) admits, as the
+// apply thread meets it: the request is decoded (proto.Unmarshal into a fresh struct, as
+// pbutil.MustUnmarshalMessage in apply.Apply), with a 64 MiB Ver, a Compaction with Physical and a
+// presence-only AuthEnable, then only read: four goroutines format it with the warnings at once and a
+// fifth reads Ver, Physical and the AuthEnable pointer (read-only sharing, which ↦□ allows); no writer.
+// The warnings return; TestWarnAfterRace, the same with a 64 KiB Ver, under -race: no report.
+package warnfix
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/server/v3/etcdserver/txn"
+	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
+)
+
+var sink int
+
+func before() {
+	long := strings.Repeat("a", 64<<20)
+	dv := &pb.DowngradeVersionTestRequest{}
+	r := &pb.InternalRaftRequest{ID: 9, DowngradeVersionTest: dv}
+	go func() {
+		tog := false
+		for {
+			tog = !tog
+			if tog {
+				dv.Ver = long
+			} else {
+				dv.Ver = ""
+			}
+		}
+	}()
+	lg, err := zap.NewNop(), errors.New("x")
+	for i := 0; i < 20000; i++ {
+		s := &pb.InternalRaftStringer{Request: r}
+		txn.WarnOfFailedRequest(lg, time.Now(), s, nil, err)
+		txn.WarnOfExpensiveRequest(lg, 0, time.Now().Add(-time.Second), s, nil, err)
+	}
+	println("WARN-RESULT returned")
+}
+
+func after(iters, verLen int) {
+	src := &pb.InternalRaftRequest{ID: 9,
+		DowngradeVersionTest: &pb.DowngradeVersionTestRequest{Ver: strings.Repeat("a", verLen)},
+		Compaction:           &pb.CompactionRequest{Revision: 3, Physical: true},
+		AuthEnable:           &pb.AuthEnableRequest{}}
+	data, err := proto.Marshal(src)
+	if err != nil {
+		panic(err)
+	}
+	var raftReq pb.InternalRaftRequest // fresh, as apply.Apply's
+	if err := proto.Unmarshal(data, &raftReq); err != nil {
+		panic(err)
+	}
+	r := &raftReq
+	lg, e := zap.NewNop(), errors.New("x")
+	var wg sync.WaitGroup
+	for g := 0; g < 4; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < iters; i++ {
+				s := &pb.InternalRaftStringer{Request: r}
+				if g%2 == 0 {
+					txn.WarnOfExpensiveRequest(lg, 0, time.Now().Add(-time.Second), s, nil, e)
+				} else {
+					txn.WarnOfFailedRequest(lg, time.Now(), s, nil, e)
+				}
+			}
+		}(g)
+	}
+	wg.Add(1)
+	go func() { // a concurrent reader: allowed by the read-only cells
+		defer wg.Done()
+		for i := 0; i < 4*iters; i++ {
+			sink += len(r.DowngradeVersionTest.Ver)
+			if r.Compaction.Physical && r.AuthEnable != nil {
+				sink++
+			}
+		}
+	}()
+	wg.Wait()
+	println("WARN-RESULT returned")
+}
+
+func TestWarnChild(t *testing.T) {
+	switch os.Getenv("WARN_FIX") {
+	case "before":
+		before()
+	case "after":
+		after(200, 64<<20)
+	case "after-race":
+		after(50, 64<<10) // -race: a 64 KiB Ver, fewer rounds (the race detector is ~10x slower)
+	default:
+		t.Skip("child only")
+	}
+}
+
+func runChildren(t *testing.T, which string, n int) {
+	for i := 0; i < n; i++ {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestWarnChild$", "-test.count=1", "-test.v")
+		cmd.Env = append(os.Environ(), "WARN_FIX="+which, "GOMAXPROCS=4")
+		out, err := cmd.CombinedOutput()
+		res := ""
+		for _, l := range strings.Split(string(out), "\n") {
+			if strings.HasPrefix(l, "WARN-RESULT") || strings.HasPrefix(l, "fatal error") ||
+				strings.HasPrefix(l, "panic:") || strings.HasPrefix(l, "unexpected fault") ||
+				strings.HasPrefix(l, "WARNING: DATA RACE") || strings.HasPrefix(l, "runtime: ") {
+				res += l + " | "
+			}
+		}
+		t.Logf("%s run %d: exit=%v %s", which, i, err, res)
+	}
+}
+
+func TestWarnBefore(t *testing.T)    { runChildren(t, "before", 10) }
+func TestWarnAfter(t *testing.T)     { runChildren(t, "after", 10) }
+func TestWarnAfterRace(t *testing.T) { runChildren(t, "after-race", 10) } // run with -race
