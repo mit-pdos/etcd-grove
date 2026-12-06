@@ -129,11 +129,11 @@ def srvLog (γr : ReadNames) (on : Bool) (log : Log) : IProp GF :=
   iprop(∃ L' : Log, srvApi.kvNx γr on L' ∗
     ⌜log <+: L' ∧ LogWf' log ∧ log.length < 2 ^ 63 ∧ LogSmall log ∧ mvcc.LogPutsLe etcdKeyMax log⌝)
 
-instance srvLog_persistent (γr : ReadNames) (log : Log) :
+instance srvLog_persistent (on : Bool) (γr : ReadNames) (log : Log) :
     Persistent (srvLog (GF := GF) γr on log) := by
   unfold srvLog; infer_instance
 
-instance srvLog_timeless (γr : ReadNames) (log : Log) :
+instance srvLog_timeless (on : Bool) (γr : ReadNames) (log : Log) :
     Timeless (srvLog (GF := GF) γr on log) := by
   unfold srvLog; infer_instance
 
@@ -150,7 +150,7 @@ the KV model of a committed raft log has revision `r`. -/
 def srvReachedAt (γr : ReadNames) (on : Bool) (r : w64) : IProp GF :=
   srvApi.srvRevLbA γr on (sint.Z r)
 
-instance srvReachedAt_timeless (γr : ReadNames) (r : w64) :
+instance srvReachedAt_timeless (on : Bool) (γr : ReadNames) (r : w64) :
     Timeless (srvReachedAt (GF := GF) γr on r) := by
   unfold srvReachedAt srvApi.srvRevLbA; infer_instance
 
@@ -177,11 +177,11 @@ def srvStep (γr : ReadNames) (on : Bool) (r0 r1 : w64) (pfx : GoString) (evs : 
       (∀ x : Nat, sint.Z r0 < x → x < sint.Z r1 → revEvs log pfx x = []) ∧
       revEvs log pfx (sint.Z r1).toNat = evs⌝)
 
-instance srvStep_persistent (γr : ReadNames) (r0 r1 : w64) (pfx : GoString)
+instance srvStep_persistent (on : Bool) (γr : ReadNames) (r0 r1 : w64) (pfx : GoString)
     (evs : List EtcdEv) : Persistent (srvStep (GF := GF) γr on r0 r1 pfx evs) := by
   unfold srvStep; infer_instance
 
-instance srvStep_timeless (γr : ReadNames) (r0 r1 : w64) (pfx : GoString)
+instance srvStep_timeless (on : Bool) (γr : ReadNames) (r0 r1 : w64) (pfx : GoString)
     (evs : List EtcdEv) : Timeless (srvStep (GF := GF) γr on r0 r1 pfx evs) := by
   unfold srvStep; infer_instance
 

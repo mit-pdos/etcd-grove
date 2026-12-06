@@ -9,9 +9,10 @@ for root in sys.argv[1:]:
             if not f.endswith('.lean'): continue
             p = os.path.join(d, f); s = open(p, encoding='utf-8').read()
             def fix(m):
-                head = m.group(0)
-                rest = head.replace('(on : Bool) ', '', 1)
-                return head if re.search(r"(?<![\w.'])on(?![\w'])", rest.split(':=')[0]) else rest
-            t = re.sub(r"^instance [^\n]*\(on : Bool\) (?:.|\n)*?:= (?:by)?", fix, s, flags=re.M)
+                blk = m.group(0)
+                if '(on : Bool) ' not in blk.split('\n')[0]: return blk
+                rest = blk.replace('(on : Bool) ', '', 1)
+                return blk if re.search(r"(?<![\w.'])on(?![\w'])", rest) else rest
+            t = re.sub(r"^instance [^\n]*\n(?:[^\n]+\n)*", fix, s, flags=re.M)
             if t != s: open(p, 'w', encoding='utf-8').write(t); n += 1
 print(n, 'files')

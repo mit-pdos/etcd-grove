@@ -226,7 +226,7 @@ def adminTieM (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L : List EntryM
     let st := (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
     adminTieAr ar rq st (adminNext rq st) out
 
-instance adminTieM_persistent (γk : KVNames) (rq : apply.IRRModel)
+instance adminTieM_persistent (on : Bool) (γk : KVNames) (rq : apply.IRRModel)
     (L : List EntryModel) (ar : Loc) (out : apply.ApplyOut) :
     Persistent (adminTieM (GF := GF) on γk rq L ar out) := by
   cases on <;> unfold adminTieM <;> infer_instance
@@ -284,7 +284,7 @@ def pubAfterM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRMo
       ⌜e.typ = W32 0 ∧ e.data ≠ [] ∧ apply.irrDecode e.data = some rq'⌝ ∗
       authPubAt E.authMode (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1)
 
-instance pubAfterM_persistent (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
+instance pubAfterM_persistent (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
     (L : List EntryModel) : Persistent (pubAfterM (GF := GF) on E ρ rq' L) := by
   cases on <;> unfold pubAfterM <;> infer_instance
 
@@ -501,7 +501,7 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
     kvCertInv ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
-instance srvReqFieldsAtM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) on s E ρ v) := by
   unfold srvReqFieldsAtM; infer_instance
 
@@ -517,7 +517,7 @@ def srvAuthBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   | false => iprop(⌜E.authOn = false⌝)
   | true => iprop(srvAuthBound s E ∗ ⌜E.authOn = true⌝)
 
-instance srvAuthBoundM_persistent (s : Loc) (E : apply.AEnv GF) :
+instance srvAuthBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvAuthBoundM (GF := GF) on s E) := by
   cases on <;> unfold srvAuthBoundM <;> infer_instance
 
@@ -535,7 +535,7 @@ def hdrBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
       principalBound (srvTLSId s) E.authMode tok
         (some (go_etcd_io.etcd.server.v3.auth.AuthInfo.mk hm.username hm.authRevision)))
 
-instance hdrBoundM_persistent (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
+instance hdrBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
     (hm : apply.HeaderModel) : Persistent (hdrBoundM (GF := GF) on s E tok hm) := by
   cases on <;> unfold hdrBoundM <;> infer_instance
 
@@ -549,7 +549,7 @@ def infoBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
   | true => iprop(⌜info.Username' = (zeroValDef : GoString)⌝ ∨
       principalBound (srvTLSId s) E.authMode tok (some info))
 
-instance infoBoundM_persistent (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
+instance infoBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : Option GoString)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     Persistent (infoBoundM (GF := GF) on s E tok info) := by
   cases on <;> unfold infoBoundM <;> infer_instance
@@ -630,7 +630,7 @@ def isServerReqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IPr
   | true => iprop((∃ v : ReqFields, srvReqFieldsAtM true s E ρ v) ∗ srvAuthBound s E ∗
       ⌜E.authOn = true⌝)
 
-instance isServerReqM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+instance isServerReqM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     Persistent (isServerReqM (GF := GF) on s E ρ) := by
   cases on <;> unfold isServerReqM <;> infer_instance
 

@@ -80,12 +80,12 @@ def histLb (γr : ReadNames) (on : Bool) (γs : KVSNames) (L : mvcc.Log) : IProp
     ⧖ (mvcc.logCh L') ∗ ⌜L'.length ≤ mvcc.logCh L' + 2⌝)
 
 omit package_sem in
-instance kvNx_persistent (γr : ReadNames) (log : mvcc.Log) :
+instance kvNx_persistent (on : Bool) (γr : ReadNames) (log : mvcc.Log) :
     Persistent (kvNx (GF := GF) γr on log) := by
   unfold kvNx; infer_instance
 
 omit package_sem in
-instance kvNx_timeless (γr : ReadNames) (log : mvcc.Log) :
+instance kvNx_timeless (on : Bool) (γr : ReadNames) (log : mvcc.Log) :
     Timeless (kvNx (GF := GF) γr on log) := by
   unfold kvNx; infer_instance
 
@@ -98,12 +98,12 @@ instance crevOk_timeless (γr : ReadNames) (c : Int) : Timeless (crevOk (GF := G
   unfold crevOk; infer_instance
 
 omit package_sem in
-instance histLb_persistent (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
+instance histLb_persistent (on : Bool) (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
     Persistent (histLb (GF := GF) γr on γs L) := by
   unfold histLb; infer_instance
 
 omit package_sem in
-instance histLb_timeless (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
+instance histLb_timeless (on : Bool) (γr : ReadNames) (γs : KVSNames) (L : mvcc.Log) :
     Timeless (histLb (GF := GF) γr on γs L) := by
   unfold histLb; infer_instance
 
@@ -150,7 +150,7 @@ def kvReadAt (γr : ReadNames) (on : Bool) (γs : KVSNames) (L₀ : mvcc.Log) (�
     crevOk γr σ.crev ∗ ⌜MvccReachable σ ∧ σ.log.length + 3 ≤ 2 ^ 63⌝)
 
 omit package_sem in
-instance kvReadAt_persistent (γr : ReadNames) (γs : KVSNames) (L₀ : mvcc.Log)
+instance kvReadAt_persistent (on : Bool) (γr : ReadNames) (γs : KVSNames) (L₀ : mvcc.Log)
     (σ : MvccState) : Persistent (kvReadAt (GF := GF) γr on γs L₀ σ) := by
   unfold kvReadAt; infer_instance
 

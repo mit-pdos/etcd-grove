@@ -654,11 +654,11 @@ theorem kvWlIsM_on_none {on : Bool} (h : on = true) (γk : KVNames) :
     ⊢ kvWlIsM (GF := GF) on γk none := by
   subst h; unfold kvWlIsM; iintro; ipureintro; rfl
 
-instance kvWlIsM_persistent (γk : KVNames) (wl : Option KVWl) :
+instance kvWlIsM_persistent (on : Bool) (γk : KVNames) (wl : Option KVWl) :
     Persistent (kvWlIsM (GF := GF) on γk wl) := by
   cases on <;> unfold kvWlIsM <;> infer_instance
 
-instance kvWlIsM_timeless (γk : KVNames) (wl : Option KVWl) :
+instance kvWlIsM_timeless (on : Bool) (γk : KVNames) (wl : Option KVWl) :
     Timeless (kvWlIsM (GF := GF) on γk wl) := by
   cases on <;> unfold kvWlIsM <;> infer_instance
 
