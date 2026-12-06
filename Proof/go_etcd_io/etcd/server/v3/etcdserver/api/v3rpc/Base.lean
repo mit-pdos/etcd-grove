@@ -471,7 +471,7 @@ refusals' (`kvRefusalDescs`): the handlers' descriptions (`handlerDescs`). -/
 abbrev notReadDesc (err : GoInterface) : IProp GF :=
   go_etcd_io.etcd.cache.v3.notDescIn [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
     go_etcd_io.etcd.cache.v3.keyNotFoundDesc, go_etcd_io.etcd.cache.v3.dupKeyDesc,
-    go_etcd_io.etcd.cache.v3.tooManyOpsDesc] err
+    go_etcd_io.etcd.cache.v3.tooManyOpsDesc, go_etcd_io.etcd.cache.v3.authNotEnabledDesc] err
 
 /-- **The interceptor's errors are neither read error** (k8s etcd3 7c-2 part 2, S7):
 `ErrGRPCNotCapable`, `ErrGRPCNotSupportedForLearner`, `ErrGRPCInvalidClientAPIVersion` and
@@ -498,24 +498,24 @@ theorem interceptorErrsNotRead :
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D44; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    iexists _; iframe D44; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
   isplitl []
   · iexists e8; iframe H8
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D8; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    iexists _; iframe D8; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
   isplitl []
   · iexists e40; iframe H40
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D40; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    iexists _; iframe D40; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
   · iexists e43; iframe H43
     unfold notReadDesc go_etcd_io.etcd.cache.v3.notDescIn
     isplitr
     · ipureintro; exact nofun
-    iexists _; iframe D43; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc; decide
+    iexists _; iframe D43; ipureintro; unfold go_etcd_io.etcd.cache.v3.futureRevDesc go_etcd_io.etcd.cache.v3.compactedDesc go_etcd_io.etcd.cache.v3.keyNotFoundDesc go_etcd_io.etcd.cache.v3.dupKeyDesc go_etcd_io.etcd.cache.v3.tooManyOpsDesc go_etcd_io.etcd.cache.v3.authNotEnabledDesc; decide
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc
 
