@@ -424,6 +424,48 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-12-06 — remote's store and perclient over owned values: `RBase` extends `RWire`, `PendDec` over lintest's `LinFam`, perclient's `Run`/`History` over a family (#84 kv scw, approved by coordinator-E 7454673676)
+
+- **Spec.** `Net/Spec/.../examples/lib/remote/`: `Run.spec`, `Check.spec`, `Do.spec` (`Do.spec_svc` unchanged);
+  `Spec/.../examples/lib/lintest/perclient/`: `Run.spec`, `History.spec`, the internal `runClient.spec`. The vocabulary in
+  `Net/Proof/.../lib/remote/{Defs,Pend}.lean` (`RBase`, `RBase.svc`, `codecOk`, `opMaybe`, `PendDec`, `pendLib`, `pendBody`,
+  `pendCtx`, `linAU`, `pend_commit_core`, `pend_choice`) and `Proof/.../lintest/perclient/Defs.lean` (`decApplySpecId`). No
+  SpecPlan counterpart.
+- **Defect.** `RBase` fixed every input and output to one Go value (`iv i`, `ov o`, `ivAt x i := ⌜x = iv i⌝`), and `PendDec`
+  checked porcupine's one model on those values. kvremote's inputs and outputs are txnwork's `Input`/`Output`, which hold
+  slices: a model value is described by a Go value through memory, and porcupine can read it only through a table of
+  decodings chosen after the run (lintest's D1, the entry below). Neither can be stated over fixed values.
+- **Evidence.** kvremote's store (`examples/etcd/dist/kvremote`) over txnwork's `Input`/`Output`; the ledger entry
+  2026-11-25 ("`remote.PendDec` ... cannot describe txnlin's model"); the texts and the draft
+  (`/shared/tmp/zeldovich-coordinator/kvscw/remote-redesign.md`, `tw2-status.md` "## tw10").
+- **Change (before → after).** As approved (`remote-redesign.md`, "Exact texts"):
+  - `RBase GF St J I O` extends `RWire GF I O` (owned, persistent `ivAt`/`ovAt`/`ovRcv`, bytes `encIn i`/`encOut o` of the
+    model values); `unk i` stays a fixed Go value, with its bytes `encUnk`. `RBase.svc` takes its wire.
+  - The fixed-value store is `RVals` (the old `RBase`, field for field) with `abbrev RVals.toR`, whose wire is
+    `RWire.ofValues`; a pure user's `X` becomes `X.vals : RVals` and `abbrev X := (X.vals …).toR`, so every name the
+    `TopLevelRobustness` files use is kept.
+  - `codecOk R cd`: `wireOk (RBase.svc R) cd` and `IsRead`/`Unknown` over `R.ivAt x i`, `IsUnknown` false over `R.ovRcv v o`,
+    true on `unk i`. `opMaybe` is `svcOp (RBase.svc R)`'s text (given `R.ivAt x i`, returns `R.ovAt v o` or `unk i`).
+  - `PendDec R F dec` over lintest's family `F : LinFam GF (PSet St J)` and a decoding `dec : I → Ans O → F.D`: `ok`/`errW`/
+    `errR` over `F.M.step s (dec i …)`, and two owned laws `dOk_ok : R.ivAt x i ∗ R.ovRcv v o ⊢ F.dOk x v (dec i (.ok o))`,
+    `dOk_err : R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)` (for `ioOk_ok`/`ioOk_err`). `pendLib`/`pendBody`/`pendCtx`/`linAU`
+    over `F` (history `List F.D`); `linAU`'s continuation takes the decoding committed.
+  - The twins `RVals`, `codecOkV`, `opMaybeV`, `PendDecV` (the old texts over `RVals`) with the bridges `codecOk_ofValues`,
+    `opMaybe_ofValues`, `PendDecV.toF : PendDecV R S → PendDec R.toR (LinFam.const S) R.dec`; `pend_alloc`/`readNoop` keep
+    their `ModelSpec` signature (the family forms `pend_allocF`/`readNoopF`); `Coe (ModelSpec GF σ) (LinFam GF σ)`. The twins
+    are definitions and bridges, not second specs, kept for the pure users' existing proofs and to be retired when those
+    proofs move to the owned forms (coordinator-E's condition).
+  - remote `Run`/`Check`: `(S : ModelSpec)` → `(F : LinFam) (dec)`; `PendDec R S` → `PendDec R F dec`; `hinj` over
+    `R.encOut o`; pre `isModel S m` → `□ ∀ L, isModel (F.S L) m`, `genSpec gen (∃ i, ⌜x = R.iv i⌝)` → `(∃ i, R.ivAt x i)`,
+    `pendCtx R F γ ∗ pendLib F γ F.M.init`. Post unchanged. `Do`: takes `x` with `R.ivAt x i`; answers `R.ovRcv v o`.
+  - perclient: `decApplySpecId F` (lintest's `decApplySpec` with the client index; `applySpecId_const` from `applySpecId S`);
+    `Run`: `(F : LinFam)`, `□ ∀ L, isModel (F.S L) m`, `decApplySpecId F …`, `libState F.M.init`; `History`: the same pre, the
+    post `∃ L : F.T, … opsIoOk (F.S L) hs ∗ … Linearizable (F.S L).M (histOf hs) …`; `runClient` as lintest's under D1.
+  - Every pure user takes `LinFam.const S`, `X.vals.dec`, `PendDecV.toF`, `isModel_const`, `applySpecId_const`; no
+    `TopLevelRobustness` text (Spec or Proof) and no trusted text changes.
+- **Decision.** Approved by coordinator-E (#84 7454673676), with the twins and the `Coe`, the twins marked for retirement.
+  Branch `kvscw-tw/2026-12-05`.
+
 ## 2026-12-06 — lintest D1 as built: the run logs decodings (`LinFam`, `decApplySpec`), not operations against a table that holds them (departs from post-d1's text; #84 kv scw, approved as built by coordinator-E 7454070616)
 
 - **Spec.** `Spec/.../examples/lib/lintest/`: `Run.spec`, `RunLin.spec`, `RunLin2.spec`, `RunLin2.specChk`, and the

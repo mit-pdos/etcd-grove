@@ -86,32 +86,20 @@ instance doCodecOk_persistent (cd : remote.Codec) : Persistent (doCodecOk (hG :=
 /-- A store's codec is its `Do` service's. -/
 theorem codecOk_doCodecOk (cd : remote.Codec) :
     codecOk (hG := hG) R cd ⊢ doCodecOk (RBase.doSvc (Gg := hG.goose_globalGS) R) cd := by
-  iintro #H
-  ihave #Hw : wireOk (RBase.svc (Gg := hG.goose_globalGS) R) cd $$ []
-  · iapply (codecOk_wireOk R cd); iexact H
-  unfold doCodecOk
-  iunfold codecOk at H
-  icases H with ⟨-, -, -, -, #HIsRead, #HUnk, #HIsUnkO, #HIsUnkU⟩
+  unfold codecOk doCodecOk
+  iintro ⟨#Hw, #HIsRead, #HUnk, #HIsUnkO, #HIsUnkU⟩
   isplitr
   · iexact Hw
   isplitr
-  · iintro %x %i !> %Φ %Hx HΦ
-    subst Hx
-    wp_apply HIsRead $$ %i []
-    iapply HΦ
-    ipureintro; trivial
+  · iexact HIsRead
   isplitr
-  · iintro %x %i !> %Φ %Hx HΦ
-    subst Hx
-    wp_apply HUnk $$ %i []
+  · iintro %x %i !> %Φ Hx HΦ
+    wp_apply HUnk $$ %x %i [Hx]
+    · iexact Hx
     iapply HΦ
     ipureintro; rfl
   isplitr
-  · iintro %v %o !> %Φ %Hv HΦ
-    subst Hv
-    wp_apply HIsUnkO $$ %o []
-    iapply HΦ
-    ipureintro; trivial
+  · iexact HIsUnkO
   · iintro %i %v %Hv !> %Φ - HΦ
     subst Hv
     wp_apply HIsUnkU $$ %i []

@@ -81,6 +81,53 @@ instance applySpecId_persistent (S : ModelSpec GF σ) (inOk : w64 → GoInterfac
     Persistent (applySpecId S inOk Q libState Eapp clients P f) := by
   unfold applySpecId; infer_instance
 
+/-- **A library operation told its client's index, against a model family** (lintest's
+`decApplySpec`, `lintest/Defs.lean`): at its linearization point it commits a decoding `d` the
+family's model `F.M` steps, and it returns an output `o` with `F.dOk i o d`. (`applySpecId S` gives it
+at `LinFam.const S`: `applySpecId_const`.) -/
+def decApplySpecId (F : LinFam GF σ) (inOk : w64 → GoInterface → IProp GF)
+    (Q : w64 → GoInterface → GoInterface → IProp GF) (libState : σ → IProp GF)
+    (Eapp : CoPset) (clients : w64) (P : Nat → IProp GF) (f : GoFunc) : IProp GF :=
+  iprop(∀ (id : w64) (i : GoInterface),
+    {{ ⌜0 ≤ sint.Z id ∧ sint.Z id < sint.Z clients⌝ ∗ inOk id i ∗ applyTok ∗ P (sint.nat id) }}
+      <<{ ∀∀ s, libState s }>> (App (App (Val #f) (Val #id)) (Val #i)) @@ Eapp
+    <<{ ∃∃ s' d, libState s' ∗ ⌜F.M.step s d = some s'⌝ }>>
+    {{ (o : GoInterface), RET #o; F.dOk i o d ∗ Q id i o ∗ applyTok }})
+
+instance decApplySpecId_persistent (F : LinFam GF σ) (inOk : w64 → GoInterface → IProp GF)
+    (Q : w64 → GoInterface → GoInterface → IProp GF) (libState : σ → IProp GF) (Eapp : CoPset)
+    (clients : w64) (P : Nat → IProp GF) (f : GoFunc) :
+    Persistent (decApplySpecId F inOk Q libState Eapp clients P f) := by
+  unfold decApplySpecId; infer_instance
+
+/-- `applySpecId S` is `decApplySpecId` at the constant family. -/
+theorem applySpecId_const (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF)
+    (Q : w64 → GoInterface → GoInterface → IProp GF) (libState : σ → IProp GF) (Eapp : CoPset)
+    (clients : w64) (P : Nat → IProp GF) (f : GoFunc) :
+    applySpecId S inOk Q libState Eapp clients P f ⊢
+      decApplySpecId (LinFam.const S) inOk Q libState Eapp clients P f := by
+  iintro #Ha
+  unfold decApplySpecId
+  iintro %id %i !> %Φ Hpre HAU
+  iunfold applySpecId at Ha
+  iapply Ha $$ %id %i Hpre
+  inext
+  imod HAU with ⟨%s, Hlib, Hk⟩
+  imodintro
+  iexists s
+  iframe Hlib
+  iintro %s' %o ⟨Hlib, %Hstep⟩
+  imod Hk $$ %s' %(i, o) [Hlib] with Hk
+  · iframe; ipureintro; exact Hstep
+  imodintro
+  iintro %o' ⟨%Heq, Hio, HQ, Htt⟩
+  iapply Hk
+  iframe HQ Htt
+  dsimp only [LinFam.const]
+  iframe Hio
+  ipureintro
+  exact Heq
+
 /-- The input generator, told the client's index: `gen(id)` returns an input with `inOk id`. -/
 def genSpecId (f : GoFunc) (inOk : w64 → GoInterface → IProp GF) : IProp GF :=
   iprop(∀ id : w64,
