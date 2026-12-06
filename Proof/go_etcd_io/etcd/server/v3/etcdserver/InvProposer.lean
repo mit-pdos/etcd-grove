@@ -512,6 +512,8 @@ theorem kvInv_pin (γ : ServerRaftNames) (γk : KVNames) (M : CoPset) (hM : ↑k
     ⊢ kvInv (GF := GF) γ γk ={M}=∗ ∃ wl, kvWlIs γk wl := by
   iintro #Hinv
   iunfold kvInv at Hinv
+  icases Hinv with ⟨#Hinv, -⟩
+  have HkvM : (↑kvMainN : CoPset) ⊆ M := fun p hp => hM p (kvMainN_sub p hp)
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
   ihave #Hpin : iprop(∃ wl, kvWlIs (GF := GF) γk wl) $$ []
