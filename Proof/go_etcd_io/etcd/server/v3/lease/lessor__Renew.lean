@@ -169,8 +169,12 @@ theorem lease.lessor.Renew.wp_proof
     wp_method_call
     wp_call
     (try wp_auto)
-    wp_apply (hRem γl l) $$ [$Hpkg $Hlo $Htt] as %d Htt
-    · ipureintro; exact Hb
+    wp_apply (hRem γl l none none) $$ [$Hpkg $Hlo $Htt] as %d ⟨Htt, -, -⟩
+    · isplitr
+      · ipureintro; exact Hb
+      isplitr
+      · simp only [expiryFrag]; itrivial
+      iapply leaseAnchor_none_intro
     (try wp_auto)
     wp_if_destruct
     · -- expired: wait for the revocation, the demotion or the stop
@@ -276,10 +280,11 @@ theorem lease.lessor.Renew.wp_proof
       icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM').1 $$ Hmeta
         with ⟨Hml, Hmeta⟩
       iunfold leaseMeta at Hml
-      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, Hexp⟩, #HexG⟩
+      icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
       (try wp_auto)
-      wp_apply (hRefresh l' (W64 0) r t (DFrac.own 1) DFrac.discard e) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', Hexp⟩
+      wp_apply (hRefresh l' (W64 0) r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+      · iapply Clock.readAU_true
       (try wp_auto)
       iStructNamed «$r0»
       ipersist id
@@ -295,7 +300,7 @@ theorem lease.lessor.Renew.wp_proof
         · iexists t; iexact Httl
         isplitl [Hrem]
         · iexists r; iexact Hrem
-        iexists e'; iexact Hexp
+        iexists e', (some ra); iframe Hexp; iexact Hra
       imod (notif_wclose lp γl np ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hnp $Hnot $Hntk] with ⟨Hnp, Hnot⟩
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hlm HM Him HI Hrdf Ha Hg Hdc Hnp Hnot Hh Hhq Hcp
           Hmeta Hbl Hdt Hhist]

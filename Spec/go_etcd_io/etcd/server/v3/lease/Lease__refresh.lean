@@ -1,6 +1,7 @@
 /-
 `(*Lease).refresh` (`server/lease/lease.go`). Lean-first (no Rocq counterpart); see
-`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`.
+`Proof/go_etcd_io/etcd/server/v3/lease/InvLessor.lean`; the clock read: S5 stage A
+(2026-12-06, `notes/lease-timing-s5.md` §11).
 -/
 module
 
@@ -23,17 +24,23 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- `l.refresh(extend)`, with the lessor's half of `l.expiry` (the caller holds `le.mu`): sets the
-expiry to some time (`time.Now()` plus `extend` and the remaining TTL), under `l.expiryMu`. -/
+expiry to `time.Now()` plus `extend` and the remaining TTL, under `l.expiryMu`. (S5 stage A,
+2026-12-06) The `Now()` is a clock read: the caller's atomic update `readAU clockMinReading Q`
+runs at it (its linearization point), and the post gives the reading as the anchor `a` of the new
+expiry `e'` (`leaseAnchor (some a)`: the boot's `a.n`-th reading, `a.mono` at real time `a.τ`, and
+`startNano` `a.s`), with `Q a.τ a.n a.mono`: the real time at which the clock reaches `e'` is at
+least `realExpiry e' (some a)`. -/
 abbrev lease.Lease.refresh.spec : Prop :=
   ∀ (l : Loc) (d : _root_.Perennial.time.Duration) (r t : w64) (dq1 dq2 : DFrac)
-    (e : _root_.Perennial.time.Time),
+    (e : _root_.Perennial.time.Time) (Q : Rat → Nat → w64 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗
       lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
       lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗
-      sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) }}
+      sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗ Clock.readAU Clock.clockMinReading Q }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"refresh")) (Val #d))
   {{ RET #(); lsF go!"remainingTTL" l ↦{dq1} r ∗ lsF go!"ttl" l ↦{dq2} t ∗
-      ∃ e' : _root_.Perennial.time.Time, lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' }}
+      ∃ (e' : _root_.Perennial.time.Time) (a : Clock.ClockAnchor),
+        lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e' ∗ leaseAnchor (some a) ∗ Q a.τ a.n a.mono }}
 
 end spec
 

@@ -182,15 +182,26 @@ theorem lease.lessor.Grant.wp_proof
     ipersist Httl
     wp_apply (hPrim lp dc (DFrac.own 1)) $$ [$Hdc] as Hdc
     wp_join iprop(l_ptr ↦ l ∗ lsF go!"remainingTTL" l ↦ (W64 0) ∗
-        ∃ e : _root_.Perennial.time.Time, lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e)
-      with [l Hrem Hexp] as ⟨l, Hrem, %e, Hexp⟩
+        ∃ (e : _root_.Perennial.time.Time) (oa : Option Clock.ClockAnchor),
+          lsF go!"expiry" l ↦{DFrac.own (1 : Qp).half} e ∗ leaseAnchor oa)
+      with [l Hrem Hexp] as ⟨l, Hrem, %e, %oa, Hexp, #Hanc⟩
     · (try wp_auto)
       wp_apply (hForever l _) $$ [$Hpkg $Hexp $HexG] as Hexp
       wp_join_done
+      iframe l Hrem
+      iexists _, none
+      iframe Hexp
+      iapply leaseAnchor_none_intro
     · (try wp_auto)
-      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _) $$
-        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, Hexp⟩
+      wp_apply (hRefresh l (W64 0) (W64 0) (grantTTL mt ttl) (DFrac.own 1) DFrac.discard _
+        (fun _ _ _ => iprop(True))) $$
+        [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+      · iapply Clock.readAU_true
       wp_join_done
+      iframe l Hrem
+      iexists e', some ra
+      iframe Hexp
+      iexact Hra
     wp_apply (wp_mapInsert LeaseID.ty lm M id l) $$ HM as HM
     -- the live set grows; the lessor's state and its history with the new lease
     iapply fupd_wp
@@ -249,7 +260,7 @@ theorem lease.lessor.Grant.wp_proof
       · iexists rc; iframe Hrc Hrr
       isplitl [Hrem]
       · iexists _; iexact Hrem
-      iexists _; iexact Hexp
+      iexists _, oa; iframe Hexp Hanc
     ihave Hmeta := (BigSepM.bigSepM_insert (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).2
       $$ [$Hml $Hmeta]
     ihave #Hls' := (BigSepM.bigSepM_insert (Φ := fun _ x => isLeaseObj (GF := GF) γl x) hM).2

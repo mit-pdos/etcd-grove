@@ -904,6 +904,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
 public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
+public import Proof.time.NowAtomicInterim
+public import Proof.time.UntilAtomicInterim
+public import Proof.time.ClockDriftInterim
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
@@ -1247,7 +1251,7 @@ theorem lease.leasesByExpiry.wp_Len :
 
 theorem lease.Lease.wp_Remaining :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero
+  lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.interim_atomic_wp_proof _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
 
 theorem lease.leasesByExpiry.wp_Less :
     lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
@@ -1295,7 +1299,7 @@ theorem lease.Lease.wp_getRemainingTTL :
 
 theorem lease.Lease.wp_refresh :
     lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL
+  lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.interim_atomic_wp_proof
 
 theorem lease.LeaseQueue.wp_Len :
     lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -2187,7 +2191,7 @@ theorem lease.LeaseQueue.wp_Pop :
 
 theorem lease.Lease.wp_expired :
     lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  lease.Lease.expired.wp_proof
+  lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
 
 theorem lease.lessor.wp_findDueScheduledCheckpoints :
     lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=

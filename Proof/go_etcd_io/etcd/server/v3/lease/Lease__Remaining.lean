@@ -1,12 +1,15 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean`. Lean-first (no Rocq
-counterpart); the lease-read plan (2026-10-31).
+counterpart); the lease-read plan (2026-10-31); the clock (S5 stage A, 2026-12-06): `time.Until` as a
+clock read (`time.Until.atomicSpec`), and the premise `leasesNoExpiry` at it (`leasesNoExpiryUntil`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
 public import Spec.time.Time__IsZero
 public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Spec.time.UntilAtomic
+public import Spec.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 
 @[expose] public section
 
@@ -27,10 +30,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 theorem lease.Lease.Remaining.wp_proof
-    (hIZ : time.Time.IsZero.spec (GF := GF) (hG := hG)) :
+    (hIZ : time.Time.IsZero.spec (GF := GF) (hG := hG))
+    (hUntil : time.Until.atomicSpec (GF := GF) (hG := hG))
+    (hNoExp : lease.leasesNoExpiryUntil.spec (GF := GF) (hG := hG))
+    (hDrift : Clock.readingDrift.law (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
-  intro γl l
-  wp_start as ⟨#Hlo, Htt, %Hb⟩
+  intro γl l oe oa
+  wp_start as ⟨#Hlo, Htt, %Hb, Hfrag, #Hanc⟩
   iunfold isLeaseObj at Hlo
   icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
   icases Hpe $$ %Hb with ⟨%γe, #Hpe⟩
@@ -48,20 +54,11 @@ theorem lease.Lease.Remaining.wp_proof
   wp_apply (sync.RWMutex.wp_RLock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hslot] as ⟨Hlk, HR⟩
   iunfold leaseExpiry at HR
   icases HR with ⟨%e, He⟩
-  wp_apply hIZ $$ [$He] as %b He
+  -- the caller's share of `l.expiry`, if lent, is at the value read
+  icases expiryFrag_agree l oe _ e $$ [$Hfrag $He] with ⟨%Htie, Hfrag, He⟩
+  wp_apply hIZ $$ [$He] as %b ⟨%Hbz, He⟩
+  subst Hbz
   wp_if_destruct
-  · -- the expiry set: the time until it
-    wp_apply _root_.Perennial.time.wp_Until as %d -
-    iapply wp_fupd
-    wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
-    · inext; iunfold leaseExpiry; iexists e; iexact He
-    imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
-      ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
-    · iframe #; iframe
-    imodintro
-    (try wp_auto)
-    iapply HΦ
-    iexact Htt
   · -- the expiry unset: `MaxInt64`
     iapply wp_fupd
     wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
@@ -72,7 +69,80 @@ theorem lease.Lease.Remaining.wp_proof
     imodintro
     (try wp_auto)
     iapply HΦ
-    iexact Htt
+    iframe Htt Hfrag
+    iexists e
+    isplitr
+    · ipureintro; exact Htie
+    iunfold remainingOf; ileft; ipureintro; decide
+  · -- the expiry set: the time until it, a clock read
+    by_cases hNE : leasesNoExpiry
+    · -- under the premise: positive
+      wp_apply (hNoExp hNE l _ e) $$ [$Htime $He] as %d ⟨He, %Hd⟩
+      · ipureintro; exact Hif
+      iapply wp_fupd
+      wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
+      · inext; iunfold leaseExpiry; iexists e; iexact He
+      imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
+        ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
+      · iframe #; iframe
+      imodintro
+      (try wp_auto)
+      iapply HΦ
+      iframe Htt Hfrag
+      iexists e
+      isplitr
+      · ipureintro; exact Htie
+      iunfold remainingOf; ileft; ipureintro; exact Hd
+    · -- otherwise: the read, within the drift bound of the anchor
+      imod leaseAnchor_bound oa $$ Hanc with #Hlb
+      wp_apply (hUntil (anchorBound oa) e (fun τ' n mono => iprop(Clock.realTimeLb τ' ∗
+          ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝)))
+          $$ [$Htime $Hlb] as %d ⟨%mono, %s, %τ', %n, ⟨#Hτ, %Hp⟩, -, %Hr, #Hs, %Hd⟩
+      · iunfold Clock.readAU
+        iintro %mono %τ' %n %Hr #Hn Hprev Ho
+        ihave #Hτ := Clock.ownRealTime_lb τ' $$ Ho
+        ihave %Hp : ⌜∀ a, oa = some a → Clock.clockPairOk (a.mono, a.τ) (mono, τ')⌝ $$ []
+        · rcases oa with _ | a
+          · ipureintro; intro a h; cases h
+          · icases leaseAnchor_some_elim a $$ Hanc with ⟨#Ha, -, -⟩
+            ihave %Hd := hDrift a.n n (a.mono, a.τ) (mono, τ') $$ [Ha Hn]
+            · isplitl; · iexact Ha
+              · iexact Hn
+            ipureintro; intro a' h; cases h; exact Hd
+        imodintro
+        dsimp only
+        iframe Ho Hτ
+        ipureintro; exact Hp
+      -- the anchor's `startNano` is the one `Until` read
+      ihave %Hsa : ⌜∀ a, oa = some a → s = a.s⌝ $$ []
+      · rcases oa with _ | a
+        · ipureintro; intro a h; cases h
+        · icases leaseAnchor_some_elim a $$ Hanc with ⟨-, -, #Ha⟩
+          icombine Hs Ha gives %Heq
+          ipureintro; intro a' h; cases h; exact Heq
+      iapply wp_fupd
+      wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
+      · inext; iunfold leaseExpiry; iexists e; iexact He
+      imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
+        ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
+      · iframe #; iframe
+      imodintro
+      (try wp_auto)
+      iapply HΦ
+      iframe Htt Hfrag
+      iexists e
+      isplitr
+      · ipureintro; exact Htie
+      iunfold remainingOf
+      by_cases hpos : 0 < sint.Z d
+      · ileft; ipureintro; exact hpos
+      · iright
+        isplitr
+        · ipureintro; exact hNE
+        iexists τ'
+        iframe Hτ
+        ipureintro
+        exact realExpiry_le (fun a h => ⟨Hp a h, by subst h; exact Hr, Hsa a h⟩) Hd (by omega)
 
 end proof
 

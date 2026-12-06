@@ -1,10 +1,11 @@
 /-
 `(*Lease).Remaining` (`server/lease/lease.go`). Lean-first (no Rocq counterpart); the lease-read plan
-(`notes/lease-read-plan.md`, 2026-10-31).
+(`notes/lease-read-plan.md`, 2026-10-31); the clock (S5 stage A, 2026-12-06, `notes/lease-timing-s5.md`
+§11; ledger `notes/specs-only/ledger.md`).
 -/
 module
 
-public import Proof.go_etcd_io.etcd.server.v3.lease.InvLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeaseRealTime
 
 @[expose] public section
 
@@ -24,15 +25,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- `l.Remaining()` (read-locks `l.expiryMu`), on any goroutine, with the level-0 token of the
 lease's leveled pool (`levelTok leaseLvl`), with which it borrows a reader slot of `l.expiryMu` from
-that pool (at most `2^30 - 1` live threads): some
-duration (the time until the expiry, read off the clock, or `MaxInt64` if the expiry is unset); no
-claim on it (it changes with the clock and with `refresh`). -/
+that pool (at most `2^30 - 1` live threads): the time until the expiry `e` it reads, off the clock
+(`MaxInt64` if the expiry is unset). (S5 stage A) What it says of the clock, for an anchor `oa` the
+caller holds (`leaseAnchor`): `remainingOf e oa d`, the result is positive, or real time has passed
+`e`'s real-time expiry bound from `oa` (and `leasesNoExpiry` is false). The caller may lend its share
+of `l.expiry` (`oe`, at `e0`): then `e` is `e0`. -/
 abbrev lease.Lease.Remaining.spec : Prop :=
-  ∀ (γl : GName) (l : Loc),
+  ∀ (γl : GName) (l : Loc) (oe : Option (DFrac × _root_.Perennial.time.Time))
+    (oa : Option Clock.ClockAnchor),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ isLeaseObj γl l ∗
-      levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ }}
+      levelTok leaseLvl ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ expiryFrag l oe ∗ leaseAnchor oa }}
     (App (Val (l @!! go.GoType.PointerType Lease.ty @!! go!"Remaining")) (Val #()))
-  {{ (d : _root_.Perennial.time.Duration), RET #d; levelTok leaseLvl }}
+  {{ (d : _root_.Perennial.time.Duration), RET #d; levelTok leaseLvl ∗ expiryFrag l oe ∗
+      ∃ e : _root_.Perennial.time.Time, ⌜∀ p, oe = some p → p.2 = e⌝ ∗ remainingOf e oa d }}
 
 end spec
 

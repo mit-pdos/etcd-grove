@@ -185,6 +185,10 @@ public import Perennial.Proof.time.Link
 public import Proof.sort.SortAnyLessLinked
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiCompactChanResults
 public import Proof.errors.IsPathErrnoNotExist
+public import Proof.time.NowAtomicInterim
+public import Proof.time.UntilAtomicInterim
+public import Proof.time.ClockDriftInterim
+public import Proof.go_etcd_io.etcd.server.v3.lease.LeasesNoExpiryUntil
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.Link
 
 @[expose] public section
@@ -378,9 +382,17 @@ theorem lease.LeaseExpiredNotifier.wp_RegisterOrUpdate :
     EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.LeaseExpiredNotifier.RegisterOrUpdate.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Fix heap.wp_Push
 
+theorem time.Time.wp_IsZero :
+    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.time.Time.IsZero.wp_proof
+
+theorem lease.Lease.wp_Remaining :
+    EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero _root_.Perennial.EtcdGrove.time.Until.interim_atomic_wp_proof _root_.Perennial.EtcdGrove.lease.leasesNoExpiryUntil.wp_proof _root_.Perennial.Clock.interim_readingDrift_law
+
 theorem lease.Lease.wp_expired :
     EtcdGrove.lease.Lease.expired.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.expired.wp_proof
+  EtcdGrove.lease.Lease.expired.wp_proof lease.Lease.wp_Remaining
 
 theorem lease.lessor.wp_findDueScheduledCheckpoints :
     EtcdGrove.lease.lessor.findDueScheduledCheckpoints.spec (GF := GF) (hG := hG) :=
@@ -413,14 +425,6 @@ theorem lease.lessor.wp_unsafeLeases :
 theorem lease.leasesByExpiry.wp_Len :
     EtcdGrove.lease.leasesByExpiry.Len.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.leasesByExpiry.Len.wp_proof
-
-theorem time.Time.wp_IsZero :
-    EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.time.Time.IsZero.wp_proof
-
-theorem lease.Lease.wp_Remaining :
-    EtcdGrove.lease.Lease.Remaining.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.Remaining.wp_proof time.Time.wp_IsZero
 
 theorem lease.leasesByExpiry.wp_Less :
     EtcdGrove.lease.leasesByExpiry.Less.spec (GF := GF) (hG := hG) :=
@@ -512,7 +516,7 @@ theorem lease.Lease.wp_getRemainingTTL :
 
 theorem lease.Lease.wp_refresh :
     EtcdGrove.lease.Lease.refresh.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL
+  EtcdGrove.lease.Lease.refresh.wp_proof lease.Lease.wp_getRemainingTTL _root_.Perennial.EtcdGrove.time.Now.interim_atomic_wp_proof
 
 theorem lease.Lease.wp_forever :
     EtcdGrove.lease.Lease.forever.spec (GF := GF) (hG := hG) :=

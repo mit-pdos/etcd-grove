@@ -124,9 +124,10 @@ theorem lease.lessor.Promote.wp_proof
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) Ho).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
-    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, Hexp⟩, #HexG⟩
-    wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e) $$
-      [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', Hexp⟩
+    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
+    wp_apply (hRefresh o d r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+      [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+    · iapply Clock.readAU_true
     (try wp_auto)
     iStructNamed «$r0»
     ipersist id
@@ -151,7 +152,7 @@ theorem lease.lessor.Promote.wp_proof
     · iexists t; iexact Httl
     isplitl [Hrem]
     · iexists r; iexact Hrem
-    iexists e'; iexact Hexp
+    iexists e', (some ra); iframe Hexp; iexact Hra
   iintro HP HM
   iNamed HP
   icases Hh with ⟨%h1, %hx1, Hh, Hhq⟩
@@ -240,8 +241,12 @@ theorem lease.lessor.Promote.wp_proof
     $$ [$Hsl] as Hsl
   · ipureintro; rw [List.getElem?_map]; show (ls'[0]?).map _ = _; rw [Ha0]; rfl
   ihave #Ho0 := BigSepL.bigSepL_lookup Ha0 $$ Hobjs'
-  wp_apply (hRem γl a0.1) $$ [$Hpkg $Ho0 $Htt] as %rem0 Htt
-  · ipureintro; exact Hb
+  wp_apply (hRem γl a0.1 none none) $$ [$Hpkg $Ho0 $Htt] as %rem0 ⟨Htt, -, -⟩
+  · isplitr
+    · ipureintro; exact Hb
+    isplitr
+    · simp only [expiryFrag]; itrivial
+    iapply leaseAnchor_none_intro
   (try wp_auto)
   ipersist targetExpiresPerSecond
   -- the pass over the sorted leases
@@ -267,8 +272,12 @@ theorem lease.lessor.Promote.wp_proof
     · ipureintro; rw [List.getElem?_map]; show (ls'[sint.nat n]?).map _ = _; rw [Ha]; rfl
     ihave #Hoa := BigSepL.bigSepL_lookup Ha $$ Hobjs'
     (try wp_auto)
-    wp_apply (hRem γl a.1) $$ [$Hpkg $Hoa $Htt] as %rem Htt
-    · ipureintro; exact Hb
+    wp_apply (hRem γl a.1 none none) $$ [$Hpkg $Hoa $Htt] as %rem ⟨Htt, -, -⟩
+    · isplitr
+      · ipureintro; exact Hb
+      isplitr
+      · simp only [expiryFrag]; itrivial
+      iapply leaseAnchor_none_intro
     (try wp_auto)
     wp_if_destruct
     · -- past the window: a new window from this lease
@@ -299,10 +308,11 @@ theorem lease.lessor.Promote.wp_proof
     icases (BigSepM.bigSepM_lookup_acc (Φ := fun i x => leaseMeta (GF := GF) i x 1) hM).1 $$ Hmeta
       with ⟨Hml, Hmeta⟩
     iunfold leaseMeta at Hml
-    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, Hexp⟩, #HexG⟩
+    icases Hml with ⟨#HID, ⟨%t, #Httl⟩, #Hrc, ⟨%r, Hrem⟩, ⟨%e, %oa0, Hexp, -⟩, #HexG⟩
     icases Hh with ⟨%h2, %hx2, Hh, Hhq⟩
-    wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e) $$
-      [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', Hexp⟩
+    wp_apply (hRefresh a.1 _ r t (DFrac.own 1) DFrac.discard e (fun _ _ _ => iprop(True))) $$
+      [$Hpkg $Hrem $Httl $Hexp $HexG] as ⟨Hrem, -, %e', %ra, Hexp, #Hra, -⟩
+    · iapply Clock.readAU_true
     (try wp_auto)
     iStructNamed «$r0»
     ipersist id
@@ -321,7 +331,7 @@ theorem lease.lessor.Promote.wp_proof
       · iexists t; iexact Httl
       isplitl [Hrem]
       · iexists r; iexact Hrem
-      iexists e'; iexact Hexp
+      iexists e', (some ra); iframe Hexp; iexact Hra
     wp_for_post
     iframe
     iexists n + W64 1, bw, _, ex + W64 1, a.1
