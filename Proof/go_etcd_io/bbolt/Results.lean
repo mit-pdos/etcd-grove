@@ -31,6 +31,7 @@ set_option pp.fullNames true
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_CloseC
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Info
 #print axioms Perennial.EtcdGrove.bbolt.DB.wp_Stats
+#print axioms Perennial.EtcdGrove.bbolt.DB.wp_View
 #print axioms Perennial.EtcdGrove.bbolt.Options.wp_String
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_Bucket
 #print axioms Perennial.EtcdGrove.bbolt.Tx.wp_Commit
