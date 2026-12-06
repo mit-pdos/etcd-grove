@@ -344,7 +344,7 @@ def rdx (B : BNs) (r : TxReg) (q : Qp) (v : View) (mv : Meta) (k : Nat) : IProp 
 /-- **A reader's `managed` field with its token** (B2, `DB.View`): the field at `q`, the discarded
 share of the reader's `mg` token, and of its owned part all of the share `q` when the field is set,
 half of it when not. `View` sets the field while it lends half of the transaction to its callback and
-keeps the other half without the token (`boltTx_mg_open`), so a whole reader has `managed = false`
+keeps the other half without the token (`boltTxDef_mg_open`), so a whole reader has `managed = false`
 (the whole of the owned part is invalid with the discarded share), which `Rollback`'s assertion
 needs. -/
 def mgOwn (r : TxReg) (tx : Loc) (q : Qp) (m : Bool) : IProp GF :=
