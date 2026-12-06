@@ -19508,3 +19508,86 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E #81 7446942333 (texts 1–6, the shared argument; a short fresh non-author review with
   Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
   of every admitted message).
+## 2026-12-05 — (O5), (W-real) and B1 as built: the caller's update at `Txn.End`, the window's wand applied for real at the commit point, the certificate law with a witness-preserving update (implements the reviewed d6 §13.2-13.4/§13.8; reviews `notes/axiom-review/b1-{a,b,c}-*.md`; decided, coordinator-E #50; branch `imgrow5/2026-12-05`)
+
+- **Spec.** (O5): `Txn.End.contract` (`Spec/…/storage/mvcc/Api.lean`), `mvccTxn_leaseDelete.law`'s restated `End`
+  (`Spec/…/mvcc/EtcdBackend.lean`), the internal `storeTxnWrite.End.spec`, `metricsTxnWrite.End.spec`,
+  `watchableStoreTxnWrite.End.spec` (`Spec/…/mvcc/*__End.lean`) and `mvcc.txnEndPreH`/`txnEndXPost`
+  (`Proof/…/mvcc/Api/TxnSteps.lean`). (W-real): `backend.batchTxBuffered.commit.spec`, `….unsafeCommit.spec`
+  (`Spec/…/storage/backend/`). B1: `kbIcLaw`, `certK`, `certK_get`, `obsInW` (deleted), `obsInX`, `obsIn_eq`,
+  `kbIcLawOld`, `kbIcLaw_old_new` (`Proof/…/storage/backend/InvBackend.lean`). SpecPlan: no counterpart (its mvcc and
+  backend specs are over opaque predicates and say nothing of the commit point's frame).
+- **Defect.** As d6 §13.2-13.4 record: (O5) the caller cannot build the batch lock's invariant `P` from the state after
+  its own step (the server's image row needs the bump); (W-real) the window's `W` existed at the commit point only as
+  the caller's wand, so the certificate law needed a second input (`obsInW`) built hypothetically; B1 the old law
+  derived `□ IC S` with no update, which no server certificate can satisfy (§13.8).
+- **Evidence.** §13.2 (`kvstore_txn.go:214-216`: `currentRev++` before `tx.Unlock()`), §13.3 (checks 1-3; the commit
+  point under `readTx.Lock()`, `batch_tx.go:376-404`), §13.4/§13.8 (the masks at `cmtK_commitAU`).
+- **Change (before → after), exactly as reviewed.**
+  - `Txn.End.contract`: binders `(P Q : IProp GF)` → `(P Q Z : IProp GF)`; write arm `mvccBackend γ q B P ∗ P ∗ AU…` →
+    `mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗ AU…`; write post `mvccBackend γ q B P ∗ Q` → `mvccBackend γ q B P ∗ Q ∗ Z`.
+  - `mvccTxn_leaseDelete.law`'s `End`: `∀ (Q : IProp GF) (Ψ …)` → `∀ (Q Z : IProp GF) (Ψ …)`;
+    `mvccBackend γ q (etcdStorage bk) Pk ∗ Pk ∗` → `mvccBackend γ q (etcdStorage bk) Pk ∗ (|={⊤}=> Pk ∗ Z) ∗`;
+    `… ∗ Q -∗ Ψ #()` → `… ∗ Q ∗ Z -∗ Ψ #()`.
+  - Internal (proved specs, no axiom names them): `storeTxnWrite.End.spec` `(Y G R)` → `(Y G R Zu)`, `hookP γ P ∗ P` →
+    `hookP γ P ∗ (|={⊤}=> P ∗ Zu)`, post `G ∗ R` → `G ∗ R ∗ Zu`; `watchableStoreTxnWrite.End.spec` the same (`Tr ∗ G ∗
+    R ∗ Zu`); `metricsTxnWrite.End.spec` `(Z Y G R Tr)` → `(Z Y G R Tr Zu)` over `txnEndPreH γ kind Zu` (write arm
+    `∃ P, hookP γ P ∗ (|={⊤}=> P ∗ Zu) ∗ …`) and `txnEndXPost kind G R Zu` (write arm `G ∗ R ∗ Zu`), both `Zu := True`
+    by default. `storeTxnWrite.End`'s proof runs the update after the caller's steps (the change case after the bump,
+    the no-change path before `Unlock`), keeps `hookP_agree_lc2` at entry and applies `HPPw` to the `P` the update
+    yields. Every old caller passes `Z := True` (the update `|={⊤}=> P ∗ True` from its `P`).
+  - `batchTxBuffered.commit.spec`/`unsafeCommit.spec`, the post (pre unchanged; `Unlock.spec`'s text unchanged):
+    ```lean
+    -- before
+             rbData P st'.S = rbData P st.S⌝ ∗
+             (if win then bView γ 1 L' else iprop(True)))) ∗
+          (if stop then (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
+            (if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W))) }}
+    -- after
+             rbData P st'.S = rbData P st.S⌝)) ∗
+          (if stop then (if win then iprop(W ∗ Qw) else W) else iprop(cntLb γ (n + 1) ∗
+            (if win then iprop(W ∗ Qw) else W))) }}
+    ```
+  - `obsInW` deleted (its text: d6 §13.3's block).
+  - B1 (`InvBackend.lean`):
+    ```lean
+    -- before
+    def kbIcLaw (γ) (P) (W Pk) (IC : Data → IProp GF) : IProp GF :=
+      iprop(□ ∀ S : Data, (obsIn γ P W Pk S ∨ obsInW γ P W Pk S) -∗ □ IC S)
+    def certK (γ) (P) (W Pk) (F : IProp GF) (S : Data) (IC) : IProp GF :=
+      iprop(⌜F ⊢ obsIn γ P W Pk S ∨ obsInW γ P W Pk S⌝ ∨ □ IC S)
+    theorem certK_get … : kbIcLaw γ P W Pk IC ∗ certK γ P W Pk F S IC ∗ F ==∗ F ∗ □ IC S
+    -- after
+    def obsInX (γ) (P) (W Pk) (S : Data) (X : VData) : IProp GF :=
+      iprop(W ∗ Pk ∗ viewAtD γ P (sData P S) X ∗ dlsOwn γ X ∗
+        hkOwn γ (hkData P S) ∗ rbOwn γ (rbData P S) ∗ fkdOwn γ (fkVals S))
+    theorem obsIn_eq … : obsIn γ P W Pk S ⊣⊢ ∃ X : VData, obsInX γ P W Pk S X
+    def kbIcLaw (γ) (P) (W Pk) (IC : Data → IProp GF) : IProp GF :=
+      iprop(□ ∀ (S : Data) (X : VData), obsInX γ P W Pk S X -∗
+        |={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=> obsInX γ P W Pk S X ∗ □ IC S)
+    def certK (γ) (P) (W Pk) (F : IProp GF) (S : Data) (IC) : IProp GF :=
+      iprop((∃ (X : VData) (R : IProp GF),
+        ⌜(F ⊢ obsInX γ P W Pk S X ∗ R) ∧ (obsInX γ P W Pk S X ∗ R ⊢ F)⌝) ∨ □ IC S)
+    theorem certK_get … : kbIcLaw γ P W Pk IC ∗ certK γ P W Pk F S IC ∗ F ={(⊤ \ ↑γ.db.ns) \ ↑cmtN}=∗ F ∗ □ IC S
+    def kbIcLawOld (γ) (P) (W Pk) (IC) : IProp GF := iprop(□ ∀ S : Data, obsIn γ P W Pk S -∗ □ IC S)
+    theorem kbIcLaw_old_new … : kbIcLawOld γ P W Pk IC ⊢ kbIcLaw γ P W Pk IC
+    ```
+    (`(⊤ \ a) \ b` is `⊤ \ a \ b`, parenthesized because the mask notation does not parse a second `\`.)
+- **The proofs.** `unsafeCommit` (`batchTxBuffered__unsafeCommit.lean`): after `readTx.reset()` and before
+  `batchTx.commit`, `rtCm_prep` (`ReadSide.lean`) does the window's move for real (`rtCm_win_move`: `cacheInv`
+  opened, the clients' half taken, `view_upd3` to `L'`, the caller's wand applied, the cache's current state advanced
+  to `(ver, idx + 1)` out of a window and `cacheInv` closed on its no-window side; `rtCmV` the rest of `readTx.mu`'s
+  ghost state); out of a window it takes the readers' quarter out (`rtCm_viewOut`). The frame is
+  `obsInX γ P W Pk st'.S (dlR P st'.dl) ∗ obsRest γ P st'` (`RegWindow.lean`: `obsInX_of_lock`; `obsRest` keeps
+  `rbSide`'s way back, `rbSide_own_split` in `TrackedLemmas.lean`, whose authority pins the returned part's pending
+  flags), so `certK`'s left disjunct holds with `⟨.rfl, .rfl⟩` and `armStep_of_obsIn` arms through `obsIn_eq`; after
+  the commit `lock_of_obsInX` gets the pieces back (`viewAtD`'s witness pinned by the readers' quarter) and
+  `rtRes_cm_closeX` ends the interval (`rtRes_cm_closeV` in a window). `obsIn_win`, `armStep_win`,
+  `cached_cmtMask` deleted. `Unlock`'s `bu_commit` gets `W ∗ Q` (its `icases HWc $$ Hbv2` gone); `Commit`, `run` drop
+  the post's `True`. The backend's two users of the law (`CommitK.lean:114`/`:269`, `imod certK_get`) build
+  unchanged: the mask there is `(⊤ \ ↑γ.db.ns) \ ↑cmtN`. `NewAlloc.lean:559` passes the law opaquely, unchanged.
+  The server's law is not redone (`kbIcLaw_old_new` is the bridge for a proof of the old one).
+- **Checks / reach.** VM full build of `ba4300bb10` exit 0 (73997 jobs); `etc/tcb-report.py --check` exit 0 (309 axioms, 0 `sorry`s, 61 opaques: the baseline, unchanged); `etc/tier-check.py --check` ok (202 known), `etc/bounds-check.py --check` ok (379). Reach (`etc/tcb-report.py` on the VM, a scratch collection `roots .`, `axioms ^$`, one `nomention` per name; not committed): 81 pairs, exactly the 27 axioms of §13.7 (`EtcdServer.{leaseTimeToLive,monitorStorageVersion,rangeStream}`, `auth.NewAuthStore`, the four `bootstrap.wp_proof*`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, the 15 `etcd_dist.authd.*_dist`), each mentioning `kbIcLaw`, `obsInX` and `isBackend`; `obsIn` (no longer in `kbIcLaw`'s text), `kbIcLawOld`, `obsRest`, `certK`, `cmtCert`, `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `batchTxBuffered.{commit,unsafeCommit}.spec`, the three internal `End` specs, `txnEndPreH` and `txnEndXPost` reach none. As expected (§13.7-13.8): `obsInW`'s place in the 27 is taken by `obsInX`.
+- **Decision.** Implements the reviewed (O5) (fd2397cc 7443003056), (W-real) at bbolt's commit point (etcd-grove-03
+  7443017096) and B1 (reviews (a)-(c), coordinator-E #50); proposed as built, for a fresh non-author review of the
+  as-built texts (they are §13.2-13.4's verbatim but the masks' parentheses).

@@ -5779,3 +5779,47 @@ changes; the rest (the `∀ Ir'` of `HmetaSnap`/`srvMetaSnap`/`specSnapM`, `meta
   `ixLinkAt` depends on `eff`, `p` and `pending`. `ci_load_store_au` changes only `k`, and the runtime reaches it after
   a snapshot swap's `SetBackend`. So once the server's link is in place, `wp_ci_get` needs a narrower mover that only
   changes `k` (e.g. `lkMoveK γ Lk M := □ ∀ s k, M -∗ consLk γ Lk s -∗ M ∗ consLk γ Lk {s with k}`).
+
+**13.11 As built: (O5), (W-real) and B1** (2026-12-05, branch `imgrow5/2026-12-05` off `bootlk/2026-12-05`; ledger
+"(O5), (W-real) and B1 as built"). The texts are 13.2-13.4's verbatim, but `kbIcLaw`'s and `certK_get`'s mask written
+`(⊤ \ ↑γ.db.ns) \ ↑cmtN` (the mask notation does not parse a second `\`; the same set). Not in this stage: B2/B3, the
+server's late slot, the half share `kvBk`, the server's law (`kbIcLaw_srvICF`).
+
+- **(O5).** `Txn.End.contract`'s write arm takes `(|={⊤}=> P ∗ Z)` and returns `Z`; `mvccTxn_leaseDelete.law`'s
+  restated `End` the same. Inside mvcc the update flows through `watchableStoreTxnWrite.End` and
+  `metricsTxnWrite.End` (`txnEndPreH γ kind Zu`, `txnEndXPost kind G R Zu`, default `True`) to `storeTxnWrite.End`,
+  which runs it after the caller's step(s): with a change after the bump (`currentRev++`), on the no-change path before
+  `Unlock`; `hookP_agree_lc2` stays at entry and `HPPw` is applied to the `P` the update gives. Callers at `Z := True`:
+  txn's `end_write`, `lessor.Revoke`, the API wrappers (`EndApi`, `LeaseDelApi`, `RoTxnApi`, `WatchTxnApi`,
+  `WriteViewApi`), mvccfull's `endCb_txnEnd` and its read `End`s, `ReaderSpecs`' readers' statements.
+- **(W-real).** The commit specs' posts return `(if win then W ∗ Qw else W)` and no `bView`. The move happens in
+  `unsafeCommit`'s proof after `readTx.reset()` and before `batchTx.commit` (Go: under `readTx.Lock()`,
+  `batch_tx.go:376`, after the reset `:397`, before the commit `:400`, so before `certK_get` too):
+  - `rtCm_win_move` (`ReadSide.lean`): `cacheInv` opened (the window open, by `rtCm`'s half of `γ.cur`), the clients'
+    half taken, `view_upd3` to `L'`, the caller's wand applied (`W ∗ Qw`); `γ.cur` advanced to `((ver, idx + 1),
+    false)`, fresh in the marks (`fresh_next_idx`), and `cacheInv` closed on its no-window side. What is left of
+    `readTx.mu`'s ghost state is `rtCmV` (`rtCm` without the readers' quarter, `γ.cur` already advanced).
+  - Out of a window, `rtCm_viewOut` takes the readers' quarter out (pinned to the batch lock's `Lb`). Both cases:
+    `rtCm_prep`, `rtCmX`.
+  - After the commit, `rtRes_cm_closeX` (`rtRes_cm_closeV` in a window: no `cacheInv` open, the new interval and the
+    history as in `rtRes_cm_close`'s window case, `cacheValid` at `idx + 1` by the poison mark at `idx = 0`).
+  - `obsIn_win`, `armStep_win` and `cached_cmtMask` deleted (`RegWindow.lean` now holds the frame's lemmas).
+  - `Unlock`'s `bu_commit` gets `W ∗ Q` from the commit (`icases HWc $$ Hbv2` gone); `Commit` and `run` drop the post's
+    `True`.
+- **B1.** `obsInX`, `obsIn_eq`, `kbIcLaw` (an update at the commit point's mask, the inputs given back), `certK`'s
+  frame-split left disjunct, `certK_get` an update at that mask, `kbIcLawOld` and `kbIcLaw_old_new` (old ⊢ new).
+  - The frame (`unsafeCommit`): `obsInX γ P W Pk st'.S (dlR P st'.dl) ∗ obsRest γ P st'` (`RegWindow.lean`), so the
+    certificate input is `certK`'s left with `⟨.rfl, .rfl⟩` and the arming step is `armStep_of_obsIn` through `obsIn_eq`.
+    `obsInX_of_lock` builds it from `W`, `Pk`, the batch lock's quarter at the logical view the commit leaves, the
+    thinness, `trkSide` and `fkHalf`.
+  - **The surprise: the way back pins two witnesses.** `obsInX` hides two existentials, `viewAtD`'s logical view and
+    `rbOwn`'s pending flags, and the law's update may hand back other witnesses. `lock_of_obsInX` pins the first by
+    the readers' quarter (kept outside the frame), and `obsRest` keeps `rbSide`'s way back as a wand
+    (`rbSide_own_split`, `TrackedLemmas.lean`): `rbSide`'s authority `γ.rbk`, kept in the wand, agrees with both the
+    lent and the returned part (`rbEls_auth`), so the returned flags are the lent ones and `rbSide`'s fact on idle
+    buckets holds again.
+  - The backend's users of the law, `CommitK.lean:114`/`:269` (`imod certK_get`), build unchanged; `NewAlloc.lean:559`
+    passes it opaquely.
+- **Not enforced by the spec text (as reviewed):** `End`'s spec does not say *when* it runs the caller's update; the
+  proof runs it after the bump, which the server's row needs, but a caller cannot rely on the timing from the text.
+- **Checks.** VM full build of `ba4300bb10` exit 0 (73997 jobs); `etc/tcb-report.py --check` exit 0 (309 axioms, 0 `sorry`s, 61 opaques: the baseline, unchanged); `etc/tier-check.py --check` ok (202 known), `etc/bounds-check.py --check` ok (379). Reach (`etc/tcb-report.py` on the VM, a scratch collection `roots .`, `axioms ^$`, one `nomention` per name; not committed): 81 pairs, exactly the 27 axioms of §13.7 (`EtcdServer.{leaseTimeToLive,monitorStorageVersion,rangeStream}`, `auth.NewAuthStore`, the four `bootstrap.wp_proof*`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, the 15 `etcd_dist.authd.*_dist`), each mentioning `kbIcLaw`, `obsInX` and `isBackend`; `obsIn` (no longer in `kbIcLaw`'s text), `kbIcLawOld`, `obsRest`, `certK`, `cmtCert`, `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `batchTxBuffered.{commit,unsafeCommit}.spec`, the three internal `End` specs, `txnEndPreH` and `txnEndXPost` reach none. As expected (§13.7-13.8): `obsInW`'s place in the 27 is taken by `obsInX`.
