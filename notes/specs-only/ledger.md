@@ -22896,3 +22896,33 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
 - **Decision.** Decided: OK (coordinator-E, #88 7457573510); the #88 workload lead updates `Tx.WriteTo`'s proof
   (coordinator's assignment, the #88 lead idle). `io.writerOkLe` stays here until a separate Perennial proposal lands
   (`notes/perennial-changes.md`).
+
+## 2026-12-06 — `Tx.WriteTo.spec` does not tie a failed `Write` to a failed `WriteTo` (#88 W3e, `server.snapshot`; helper H41; pending, to coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean` (and `io.CopyN.spec`), over the writer contract `io.writerOkLe`
+  (`Proof/io/SectionReader.lean`).
+- **Defect.** The contract's `Write`, failed or not, leaves `Wr true (bs ++ chunk.take k)`: the client's state is the
+  same shape after an error as after a success, and `Tx.WriteTo`'s success post (`Wr true (bs₀ ++ bs) ∗ boltImage bs D`)
+  does not say that no `Write` failed. A `*os.File` writer's state after a failed write is not "the file holds
+  `bs ++ chunk.take k`" (`os.File.Write.wp_long`'s error post: the file as the failed write left it, `io.writerStream`'s
+  `B out xs`), so a file writer's `Wr` must admit that broken state; then a `WriteTo` that returns `nil` gives only
+  `Wr`'s weaker disjunction, not that the file holds the image, and `server.snapshot` cannot get `fileHoldsM` for the
+  reopen. True of the code: `WriteTo` returns the first `Write` error (the meta pages' `w.Write`, `CopyN`'s), so on
+  `nil` every `Write` succeeded.
+- **Evidence.** H41's log (`/shared/tmp/zeldovich-coordinator/issue88w/h41/LOG.md`, 13:00:41Z); the failing goal is
+  `snapshot`'s reopen after `WriteTo` returns `nil`.
+- **Proposed change.** The writer contract in `io.writerStream`'s W/B shape: `Write` from `Wr c bs` either returns
+  `nil` with all of `chunk` written, `Wr true (bs ++ chunk)`, or an error with the client's broken state `B bs chunk`
+  (`E err`); `Tx.WriteTo.spec`/`io.CopyN.spec`'s posts give `Wr true (bs₀ ++ bs)` on success and `Wr … ∨ B …` on an
+  error. The old contract is the instance `B bs chunk := ∃ k ≤ chunk.length, Wr true (bs ++ chunk.take k)` (the
+  backend's pipe writer, unchanged).
+- **Decision.** Pending (coordinator-E, #88).
+
+## 2026-12-06 — `os.File.Write.wp_long`/`wp_empty` lack `osErrKnown` variants (#88 W3e, `server.snapshot`; helper H41; pending, lemma level)
+
+- **Spec.** `Proof/os/OffLong.lean` (`os.File.Write.wp_long`, `wp_empty`: lemmas over `os.File.Write`'s spec).
+- **Defect.** Their error posts do not give `osErrKnown err` (what `os`'s other specs give of a `*fs.PathError`), from
+  which `server.snapshot` gets the writer's `http.errStrOk`/`fmtErrorOkOrNil`.
+- **Proposed change.** `osErrKnown` variants of both, proved in `OffLong.lean` from `os.File.Write`'s spec (no spec
+  text changes; lemmas).
+- **Decision.** Pending (coordinator-E, #88), after the item above.
