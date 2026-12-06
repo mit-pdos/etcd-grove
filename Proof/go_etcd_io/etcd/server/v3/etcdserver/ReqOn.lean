@@ -30,6 +30,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ServerOnDefs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ProposeOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVPropOff
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFromCtx
@@ -466,9 +467,11 @@ instance srvIndexInvsM_persistent (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvIndexInvsM (GF := GF) s E) := by
   unfold srvIndexInvsM; infer_instance
 
-/-- **The server as a proposer sees it, in the auth mode `on`** (`srvReqFieldsAt` with `waitInvM`,
-`kvInv` from the server's start state, `srvAuthSt0`, and (E3r) `srvIndexInvsM`; M2's apply side, item 19:
-the certificates' invariant `kvCertInv`; the compaction mode's tie `kvTieM` went with the field, Stage B′). -/
+/-- **The server as a proposer sees it** (`srvReqFieldsAt` with `waitInvM`, the merged `kvInv`, and (E3r)
+`srvIndexInvsM`; M2's apply side, item 19: the certificates' invariant `kvCertInv`; the compaction mode's tie
+`kvTieM` went with the field, Stage B′). (No-mode N3 m5a, 2026-12-06) Every built server runs the auth store
+(`.on γa`), so the fields are one form; the Bool `au`, the deployment's auth setting, is recorded by
+`isServerReqM` (`⌜ρ.kv.au = au⌝`) and unused here. -/
 def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
     IProp GF :=
   iprop(structFieldRef EtcdServer go!"reqIDGen" s ↦□ v.gen ∗ idGen ρ.ids v.gen (srvFloorFact E) ∗
@@ -496,21 +499,9 @@ instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (�
     (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) on s E ρ v) := by
   unfold srvReqFieldsAtM; infer_instance
 
-theorem srvReqFieldsAtM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
-    srvReqFieldsAtM (GF := GF) false s E ρ v = srvReqFieldsAt s E ρ v := rfl
-
-/-- **The server's store's bound request side, in the auth mode `on`** (persistent): off, the
-environment's auth off (the auth-mode merge's step 5); on, `srvAuthBound` (`AuthInfoFromCtx`'s auth info bound to the request context's token; the auth
-plan's E3zb), and the environment's auth on (the auth-mode merge, 2026-10-29: `AuthInfoFromCtx`'s
-binding is gated by the mode). -/
-def srvAuthBoundM (on : Bool) (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  match on with
-  | false => iprop(⌜E.authOn = false⌝)
-  | true => iprop(srvAuthBound s E ∗ ⌜E.authOn = true⌝)
-
-instance srvAuthBoundM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) :
-    Persistent (srvAuthBoundM (GF := GF) on s E) := by
-  cases on <;> unfold srvAuthBoundM <;> infer_instance
+/-- The fields do not depend on the deployment's auth setting. -/
+theorem srvReqFieldsAtM_au (au au' : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
+    srvReqFieldsAtM (GF := GF) au s E ρ v = srvReqFieldsAtM au' s E ρ v := rfl
 
 /-- **The header a request is stamped with names its context's principal, in the auth mode `on`**
 (persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one (the
@@ -611,19 +602,19 @@ theorem infoBoundM_of_ctxBound (on : Bool) (s : Loc) (E : apply.AEnv GF) (tok : 
     iright
     iapply principalBound_of_ctxBoundOrTLS s E.authMode tok a user rev $$ [$Hb' $Hai]
 
-/-- **The server, as a proposer sees it, in the auth mode `on`** (persistent): its fields
-(`srvReqFieldsAtM`) and, with auth on, its store's bound request side (`srvAuthBound`, E3zb: the
-header a request is stamped with names its context's principal). Off, `isServerReq` by
-definition. -/
-def isServerReqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
-  match on with
-  | false => iprop((∃ v : ReqFields, srvReqFieldsAtM false s E ρ v) ∗ ⌜E.authOn = false⌝)
-  | true => iprop((∃ v : ReqFields, srvReqFieldsAtM true s E ρ v) ∗ srvAuthBound s E ∗
-      ⌜E.authOn = true⌝)
+/-- **The server, as a proposer sees it, at the deployment's auth setting `au`** (persistent): its fields
+(`srvReqFieldsAtM`), its store's bound request side (`srvAuthBound`, E3zb: the header a request is stamped
+with names its context's principal), the auth store running (`E.authMode.isOn`: every built server is
+`.on γa`), and (no-mode N3 m5a, 2026-12-06) the cluster's auth setting `au` (`ρ.kv.au`, `KVNames.au`): at
+`false` no `AuthEnable` commits (`kvInv`), so the store stays disabled and the off arms of the specs keyed on
+it hold. -/
+def isServerReqM (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) : IProp GF :=
+  iprop((∃ v : ReqFields, srvReqFieldsAtM au s E ρ v) ∗
+    (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝)
 
-instance isServerReqM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    Persistent (isServerReqM (GF := GF) on s E ρ) := by
-  cases on <;> unfold isServerReqM <;> infer_instance
+instance isServerReqM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    Persistent (isServerReqM (GF := GF) au s E ρ) := by
+  unfold isServerReqM; infer_instance
 
 /-- The server's built part's store has the bound request side (`srvUberBase`'s, E3zb), once the
 token provider is ready (`auth.tpReady`, auth-schema-fix S1 option A). -/
@@ -639,27 +630,23 @@ theorem srvAuthBound_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF
   iapply HbB $$ [] Hrdy
   ipureintro; exact h
 
-theorem isServerReqM_split (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊣⊢
-      (∃ v : ReqFields, srvReqFieldsAtM on s E ρ v) ∗ srvAuthBoundM on s E := by
-  cases on <;> unfold isServerReqM srvAuthBoundM <;> constructor <;> (iintro #H; iexact H)
+theorem isServerReqM_split (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊣⊢
+      (∃ v : ReqFields, srvReqFieldsAtM au s E ρ v) ∗
+        (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ ⌜ρ.kv.au = au⌝ := by
+  unfold isServerReqM; exact .rfl
 
-theorem isServerReqM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) false s E ρ = isServerReq s E ρ := rfl
+/-- The proposer's view records the deployment's auth setting. -/
+theorem isServerReqM_au (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ ⌜ρ.kv.au = au⌝ := by
+  unfold isServerReqM
+  iintro ⟨-, -, %h⟩; ipureintro; exact h
 
-/-- The proposer's view at the mode `on` fixes the environment's mode (the auth-mode merge's step 5:
-a spec over `E.authOn` gives its instance at `on`, `ModeSpecs.lean`). -/
-theorem isServerReqM_authOn (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReqM (GF := GF) on s E ρ ⊢ ⌜E.authOn = on⌝ := by
-  cases on <;> unfold isServerReqM
-  · iintro ⟨-, %h⟩; ipureintro; exact h
-  · iintro ⟨-, -, %h⟩; ipureintro; exact h
-
-/-- The mode-off proposer's view has auth off (`isServerReqM_authOn` at `false`; the auth
-component's stage 3: the mode-off corollaries read it). -/
-theorem isServerReq_authOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
-    isServerReq (GF := GF) s E ρ ⊢ ⌜E.authOn = false⌝ :=
-  isServerReqM_authOn false s E ρ
+/-- The proposer's view has the auth store running (every built server is `.on γa`). -/
+theorem isServerReqM_authOn (au : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
+    isServerReqM (GF := GF) au s E ρ ⊢ ⌜E.authOn = true⌝ := by
+  unfold isServerReqM
+  iintro ⟨-, ⟨-, %h⟩, -⟩; ipureintro; exact h
 
 /-- **What a proposal of `rq` needs, in the auth mode `on`, with its result at the stamped header**
 (see the file header): off, `reqPropOk` with a result `Qr` the header does not change (`Qh` constant);
@@ -772,37 +759,35 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **A proposal's update in the auth mode `on`, at the request the wire decodes** (`kv_prop_au`
-off, `kv_prop_au_on` on; see the file header): for data `d` decoding to `rq'`, the encoding of `rq`
-stamped with the header `hm`, claimed under `rq'`'s id; the result `Qh hm`. With auth on, the
-header bound as the caller's binding `Gb` says (the write's grant, step 5). -/
+/-- **A proposal's update at the deployment's auth setting `on`, at the request the wire decodes**
+(`kv_prop_au_off` at `false`, `kv_prop_au_on` at `true`, both over the one `kvInv`; see the file header):
+for data `d` decoding to `rq'`, the encoding of `rq` stamped with the header `hm`, claimed under `rq'`'s
+id; the result `Qh hm`. With auth on, the header bound as the caller's binding `Gb` says (the write's
+grant, step 5). (No-mode N3 m5a) `hau`: the KV names' auth setting is `on` (`isServerReqM`'s). -/
 theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (Gb : apply.HeaderModel → IProp GF) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some rq') (hw : rq' = apply.withHeader rq hm)
     (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (γf : GName) (hid : apply.irrId rq' = some id)
-    (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) :
+    (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) (hau : γk.au = on) :
     ⊢ kvInv (GF := GF) γ γk -∗ kvCertInv γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
       reqPropOkM on γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
   cases on
-  · rw [kvInvM_false]
-    simp only [kvCertInv]
-    iintro #Hinv #Hci #Hrl #Hcl #Hreg - Hok
+  · iintro #Hinv - - #Hcl #Hreg - Hok
     iunfold reqPropOkM at Hok
     icases Hok with ⟨⟨%Qr, Hok, %HQh⟩, %Ha⟩
     subst HQh
     ihave Hok' := reqPropOk_wire γk rq rq' hm Qr hw $$ Hok
-    ihave ⟨Hok', Hq⟩ := reqPropOk_qinv γ γk rq' Qr $$ Hok'
-    imod kv_prop_au γ γk d rq' Qr hd hdec hk id γf hid (attrIdOk_wire _ rq rq' hm hw Ha)
-      E hE hE1 hE2 $$ Hinv Hci Hrl Hcl Hreg Hok'
+    ihave ⟨Hok', Hq⟩ := reqPropOk_qinvOn γ γk rq' Qr $$ Hok'
+    imod kv_prop_au_off γ γk d rq' Qr hd hdec hk id γf hid (attrIdOk_wire _ rq rq' hm hw Ha)
+      E hE hau $$ Hinv Hcl Hreg Hok'
       with Hau
     imodintro
     iframe Hau
     iapply Hq $$ Hinv
-  · rw [kvInvM_true]
-    iintro #Hinv - - #Hcl #Hreg #Hgb Hok
+  · iintro #Hinv - - #Hcl #Hreg #Hgb Hok
     ihave #Hgb' : □ Gb hm $$ []
     · iintro !>; iapply Hgb; ipureintro; rfl
     iunfold reqPropOkM at Hok
@@ -811,7 +796,7 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     ispecialize Hok $$ %hm
     subst hw
     ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk Gb rq hm (Qh hm) $$ Hok
-    imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE
+    imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE hau
       $$ Hinv Hcl Hreg Hgb' Hok with Hau
     imodintro
     iframe Hau
@@ -843,7 +828,7 @@ theorem adminDoneM_of_tie (on : Bool) (γk : KVNames) (rq : apply.IRRModel) (L :
 
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] in
 /-- **`AuthInfoFromCtx` in the auth mode `on`, read with a lower bound `n`** (E3zb; G4, `doSerialize`):
-its spec, and with auth on, over the store's bound request side (`srvAuthBoundM`), the auth info bound
+its spec, and with auth on, over the store's bound request side (`srvAuthBound`, the store running), the auth info bound
 to the token `tok` the context carries (`ctxBoundOrTLS`), why it gave no principal or an error, and
 that a principal comes with the flag read `true` at a state no older than `n` or from the TLS
 fallback. The context's metadata is needed only with auth on (perheap C1a, 2026-11-18). -/
@@ -853,7 +838,7 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     (cd : context.ContextDesc (IProp GF)) (n : Nat) (tok : Option GoString) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st E.RD ∗
-      srvAuthBoundM on s E ∗ □ auth.authPubLbM E.authMode n ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗ □ auth.authPubLbM E.authMode n ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ mvcc.txnCtx ctx cd ∗
       context.libCtxOk ctx ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       E.RD }}
@@ -886,7 +871,6 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       · iintro !> %h; cases h
       · iintro !> %h; cases h
   · iintro %Φ ⟨#Hpkg, #Hst, #Hauth, #Hbd, #Hlb, #Hcca, #Hctx, #Hlib, #Htok, Hrd⟩ HΦ
-    unfold srvAuthBoundM
     icases Hbd with ⟨#Hbd, %hon⟩
     ihave #Hbd2 : □ (⌜E.authOn = true⌝ → srvAuthBound s E) $$ []
     · iintro !> -; iexact Hbd
@@ -914,7 +898,7 @@ theorem EtcdServer.AuthInfoFromCtx.wpM (on : Bool)
     (cd : context.ContextDesc (IProp GF)) (tok : Option GoString) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ st ∗ isReqAuth st E.RD ∗
-      srvAuthBoundM on s E ∗
+      (srvAuthBound s E ∗ ⌜E.authMode.isOn = true⌝) ∗
       srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ cca ∗ mvcc.txnCtx ctx cd ∗
       context.libCtxOk ctx ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       E.RD }}
