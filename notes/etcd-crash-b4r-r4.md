@@ -202,7 +202,29 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, the B7′ fold's green-up session; branch `b4r-r4/2026-12-05`, a fast-forward of `fa94d8be98`
+**START HERE (2026-12-06, merge session b4r-m3; branch `b4r-r4/2026-12-05`; merged `lean` at `bb932a04c8`, with #88's
+i88-sync (one `DB.Close.spec` over `CloseHold` caller/inv/tok, one bbolt `fdatasync.spec`) and i88-view (`DB.View`)).**
+- **Done: `lean` merged.** Three conflicts: (1) `Spec/…/backend/backend__Close.lean`, docstring: ours kept (`bClosedM γ t D`,
+  `recClosed γ`, T1), naming `lean`'s `DB.Close.spec` at `inv` for `DB.Close.specC`; (2) `Proof/…/backend/backend__Close.lean`
+  (`kvGlue_DB__CloseK`): `h (bbolt.CloseHold.inv true iprop(recClosed γ)) db γ.db i C` with `lean`'s `simp only
+  [closeHold, closeGot, closeErr, ncAU]`, our `iframe Hnc Hrc` kept (`CloseHold.inv nc Q`'s `Q` is the old `specC`'s `Q`:
+  `closeGot (.inv _ Q) = Q`); (3) `Proof/go_etcd_io/bbolt/Link.lean` regenerated (`etc/gen-link.py --bbolt` on the VM): it
+  differs from `lean`'s only by our `os.wp_OpenFileCreateSnc` for `wp_OpenFileCreateS` in `wp_Open`. `Open.lean` merged
+  without a conflict and needed no change: `lean`'s side already took one `fdatasync.spec` and one `DB.Close.spec` (the
+  error exits at `CloseHold.tok`), our side's (C1′) fold over `specCreateSnc` is untouched. No spec statement changed (no
+  ledger entry), no axiom, `sorry`, opaque or trusted text; `cmtInvKc`, `isBackend`, `bootOkRK` untouched.
+- **Gates:** full VM build 74253 jobs exit 0; `tcb-report --check` matches (312 axioms, 0 sorries, 63 opaques); `axiom-tok-check
+  --check` ok (303 Prop axioms walked: 255 pass, 48 by an entry or pair); tier ok (200), bounds ok (379), api-check backend 0
+  errors. Reach scan (`scratch-fold-reach.txt`, not committed, all roots; the earlier list plus `bbolt.CloseHold`,
+  `bbolt.closeHold`, `backend.recClosed`): no axiom mentions `CloseHold`/`closeHold` or any earlier name; 27 axioms mention
+  `backend.recClosed` (`bootstrap.wp_proofRestart`/`One`/`Unserved`/`_dist`, `auth.NewAuthStore`, three `EtcdServer` ones,
+  and the `etcd_dist` ones). Not from this merge (it changed only docstrings in the backend's invariants): `recClosed` is in
+  the `some` arm of T1's `bClosedM`/`recClosedM` (`InvStop.lean`, on the branch since 2026-12-05), which the scanner walks
+  without reducing the match; T1's sessions did not scan for it. To review with T1 (whether those axioms name `bClosedM` only
+  at `none`).
+- **Next:** as the fold session's "Next" below.
+
+**Earlier START HERE (2026-12-06, the B7′ fold's green-up session; branch `b4r-r4/2026-12-05`, a fast-forward of `fa94d8be98`
 through `b4r-fold-wip/2026-12-06`'s `0217d09c5d`).**
 - **Done: the full build is green** (VM, 74091 jobs, exit 0). Two fixes, no statement, def, axiom, `sorry` or opaque
   changed:
