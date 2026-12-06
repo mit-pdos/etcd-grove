@@ -266,7 +266,7 @@ theorem bootG_own : BootG (getIsPkgInit (GF := netDistGF)) := by
 
 /-- The machine's boot (`boot_swiftnet` at `swiftnet`'s package table), from its empty package
 state. -/
-theorem wp_boot (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem wp_boot [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val examples.swiftnet.initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ bootRes }} := by
@@ -319,7 +319,7 @@ section good
 variable [SwCfg]
 
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Orch : examples.swiftnet.Orch.spec (hG := hG))
     (γ : SwiftNames netDistGF) (γk : GName) (γp : PendNames)
     (hrb : receiptBound netDistGF ≤ 2 ^ 63) :
@@ -340,7 +340,7 @@ theorem wp_orchProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!
   ipureintro; rfl
 
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Client : examples.swiftnet.Client.spec (hG := hG))
     (γ : SwiftNames netDistGF) (γk : GName) (c : Nat) (hc : c < nClients)
     (hrb : receiptBound netDistGF ≤ 2 ^ 64) :
@@ -373,7 +373,7 @@ theorem wp_clientProg [ρ : RemoteGS] (Hfips : crypto.fips140.godebugFips140 = g
   exact hF.elim
 
 /-- **The master's machine** (see the file header). -/
-theorem wp_masterProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_masterProg [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Master : examples.swiftnet.Master.spec (hG := hG))
     (γ : SwiftNames netDistGF)
     (hb : threadBound netDistGF ≤ 2 ^ 31 ∧ receiptBound netDistGF ≤ 2 ^ 64) :
@@ -395,7 +395,7 @@ theorem wp_masterProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.
   ipureintro; rfl
 
 /-- **Replica `i`'s machine** (see the file header). -/
-theorem wp_replicaProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_replicaProg [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Replica : examples.swiftnet.Replica.spec (hG := hG))
     (γ : SwiftNames netDistGF) (i : Nat) (hi : i < nReplicas)
     (hb : threadBound netDistGF ≤ 2 ^ 31 ∧ receiptBound netDistGF ≤ 2 ^ 64) :
@@ -419,7 +419,7 @@ theorem wp_replicaProg (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto
 end good
 
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_orchProg_bad [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Orch : examples.swiftnet.Orch.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -436,7 +436,7 @@ theorem wp_orchProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypt
   ipureintro; rfl
 
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_clientProg_bad [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Client : examples.swiftnet.Client.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -453,7 +453,7 @@ theorem wp_clientProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ cry
   ipureintro; rfl
 
 /-- **The master's machine on a malformed deployment** (see the file header). -/
-theorem wp_masterProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_masterProg_bad [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Master : examples.swiftnet.Master.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -470,7 +470,7 @@ theorem wp_masterProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ cry
   ipureintro; rfl
 
 /-- **Replica `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_replicaProg_bad (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
+theorem wp_replicaProg_bad [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (wp_Replica : examples.swiftnet.Replica.specBad (hG := hG))
     (d : swiftpaxos_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗

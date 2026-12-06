@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### The clock extension: per-machine monotonic clocks, a log of readings (2026-12-06, #90; Perennial branch `lease-clock/2026-12-06`, `195c7a6bd`)
+
+- **What.** `time.now` (behind `time.Now`, `Since`, `Until` and the timers) was three `ArbitraryInt`s, so no
+  spec could relate two readings and no execution assumption could constrain the clocks (etcd's leases need a
+  drift bound, #90). Perennial's branch makes it the operation `now` of an extension `clockExt` (`"time"`):
+  each machine's monotonic readings do not go back within a boot, the wall clock is any value (normalized
+  nanoseconds), a model-only real time advances at each reading and is recorded with it, every reading is
+  logged with its machine and boot in the shared state (`clockLog`), and no drift is bounded;
+  `runtimeIsBubbled` is `false`; the specs chain `machineClockLb`, and `wp_clockNowAU` gives real time.
+- **Here.** Every closed extension list gains `clockExt` (branch `lease-clock-pin/2026-12-06`, pinned at the
+  Perennial branch's head); the drift assumption over `clockLog` is S3's.
+- **Status.** Perennial branch reviewed in shape by the coordinator, not landed; the pin moves to its landed
+  commit when it lands.
+
 ### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
 
 - **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps

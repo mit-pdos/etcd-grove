@@ -45,7 +45,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The auth-off `Watch` entry, served by a real member** (see the file header). -/
-theorem watchEnt_served [HasExt reflectExt] (s pw : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+theorem watchEnt_served [HasExt clockExt] [HasExt reflectExt] (s pw : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (C : v3rpc.GrpcCfg GF) (R : v3rpc.WSrv GF)
     (mid : w64) (γk : KVNames) (ics : List GoFunc) (ims is : GoFunc)
     (regs sregs : List (GoString × GoFunc × GoInterface))
@@ -510,7 +510,7 @@ theorem leaseEnts_rev [EM : EtcdModel GF] (γl : GName) (R : IProp GF) (ql : Loc
 handlers' run contracts at the member's specs in its lease mode `lm` (as `etcdstart.kv_lease_served`'s,
 from the lease service `grpcLeaseUp` registered, the lease reads' and grant's server contracts and the
 run pools), then the view's entries from them (`leaseEnts_none`/`_mono`/`_rev`). -/
-theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem leaseEnts_served [HasExt clockExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (A : v3rpc.KVAns GF) (sics : List GoFunc) (regs sregs : List (GoString × GoFunc × GoInterface))
     (il im iu : GoFunc) (lm : lease.Mode) (hρ : ρ.rd = γr) (hm : γr.kv.lm = lm)
     (hA : A.revR = mvcc.api.mvccReaders E.γ 1) (hoff : E.authOn = false)
@@ -672,7 +672,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
 `kvNR.law` (`kvEnts_served`), the Lease entries from the member's run contracts in its mode
 (`leaseEnts_served`), the `Watch` entry from the watch chain (`watchEnt_served`) at the member id the peer
 control and the server's configuration agree on. -/
-theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
+theorem Serve_dist.servesOff_law_holds [HasExt clockExt] [HasExt netExt] [HasExt reflectExt]
     [github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [go_etcd_io.etcd.client.v3.Assumptions] :
     Serve_dist.servesOff.law (GF := GF) (hG := hG) := by

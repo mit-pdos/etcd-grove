@@ -237,7 +237,7 @@ local notation "gnetPkg" => pkg_id.gryff.examples.gryffnet
 include hT in
 /-- The machine's boot (`Boot.lean`'s `wp_initialize'_own`, with Net's proof of
 `net.rpc.NewServer`), from its empty package state. -/
-theorem wp_boot :
+theorem wp_boot [HasExt clockExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val examples.gryffnet.initialize') (Val #()))
     {{ RET #(); isPkgInit (PROP := IProp GF) gnetPkg ∗ gryffGlobals ∗ bootProph ∗ serverBoot (GF := GF) }} := by
@@ -253,7 +253,7 @@ variable [Perennial.gryff.model.GrN] [GryffCfg]
 
 include hT in
 /-- **The orchestrator's machine** (see the file header). -/
-theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG))
+theorem wp_orchProg [HasExt clockExt] [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG))
     (γ : ProtoNames) (γp : PendNames) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ orchMach (G := hG.goose_globalGS) γ γp -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -273,7 +273,7 @@ theorem wp_orchProg [ρ : RemoteGS] (wp_Orch : Orch.spec (GF := GF) (hG := hG))
 
 include hT in
 /-- **Client `c`'s machine** (see the file header). -/
-theorem wp_clientProg [ρ : RemoteGS] [RpcHttpAddr GF]
+theorem wp_clientProg [HasExt clockExt] [ρ : RemoteGS] [RpcHttpAddr GF]
     (wp_Client : Client.spec (GF := GF) (hG := hG))
     (γ : GryffNames GF) (c : Nat) (hc : c < GryffCfg.cfgD.clients.length) :
     ⊢ clientMach (G := hG.goose_globalGS) γ c -∗
@@ -299,7 +299,7 @@ theorem wp_clientProg [ρ : RemoteGS] [RpcHttpAddr GF]
 
 include hT in
 /-- **The master's machine** (see the file header). -/
-theorem wp_masterProg [RpcHttpAddr GF] (wp_Master : Master.spec (GF := GF) (hG := hG))
+theorem wp_masterProg [HasExt clockExt] [RpcHttpAddr GF] (wp_Master : Master.spec (GF := GF) (hG := hG))
     (γ : GryffNames GF) (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
     ⊢ serverShare γ 0 -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
@@ -318,7 +318,7 @@ theorem wp_masterProg [RpcHttpAddr GF] (wp_Master : Master.spec (GF := GF) (hG :
 
 include hT in
 /-- **Replica `i`'s machine** (see the file header). -/
-theorem wp_replicaProg [RpcHttpAddr GF] (wp_Replica : Replica.spec (GF := GF) (hG := hG))
+theorem wp_replicaProg [HasExt clockExt] [RpcHttpAddr GF] (wp_Replica : Replica.spec (GF := GF) (hG := hG))
     (γ : GryffNames GF) (i : Nat) (hi : i < model.nR)
     (hb : threadBound GF ≤ 2 ^ 31 ∧ receiptBound GF ≤ 2 ^ 64) :
     ⊢ serverShare γ (i + 1) -∗
@@ -340,7 +340,7 @@ end good
 
 include hT in
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
-theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
+theorem wp_orchProg_bad [HasExt clockExt] (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
     (d : gryff_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (gryff_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -357,7 +357,7 @@ theorem wp_orchProg_bad (wp_Orch : Orch.specBad (GF := GF) (hG := hG))
 
 include hT in
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
+theorem wp_clientProg_bad [HasExt clockExt] (wp_Client : Client.specBad (GF := GF) (hG := hG))
     (d : gryff_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (gryff_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -374,7 +374,7 @@ theorem wp_clientProg_bad (wp_Client : Client.specBad (GF := GF) (hG := hG))
 
 include hT in
 /-- **The master's machine on a malformed deployment** (see the file header). -/
-theorem wp_masterProg_bad (wp_Master : Master.specBad (GF := GF) (hG := hG))
+theorem wp_masterProg_bad [HasExt clockExt] (wp_Master : Master.specBad (GF := GF) (hG := hG))
     (d : gryff_dist.Deployment) (hd : ¬ d.WF) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (gryff_dist.masterProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -391,7 +391,7 @@ theorem wp_masterProg_bad (wp_Master : Master.specBad (GF := GF) (hG := hG))
 
 include hT in
 /-- **Replica `i`'s machine on a malformed deployment** (see the file header). -/
-theorem wp_replicaProg_bad (wp_Replica : Replica.specBad (GF := GF) (hG := hG))
+theorem wp_replicaProg_bad [HasExt clockExt] (wp_Replica : Replica.specBad (GF := GF) (hG := hG))
     (d : gryff_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (gryff_dist.replicaProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by

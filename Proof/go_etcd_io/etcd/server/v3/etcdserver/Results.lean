@@ -577,7 +577,7 @@ theorem request_delivered [HasExt clockExt] (s : Loc) (γ : ApplyNames) (ci : Lo
     iexact Hg
 
 /-- **The wait registry** (`pkg/wait`'s `New`, linked). -/
-theorem wait_new : wait.New.spec (GF := GF) (hG := hG) :=
+theorem wait_new [HasExt clockExt] : wait.New.spec (GF := GF) (hG := hG) :=
   wait.wp_New
 
 /-- **The id generator** (`pkg/idutil`, linked). -/
@@ -1426,7 +1426,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `auth/Latest.lean`): with the admin side's authority `hs` and its halves of the flag and the
 cache tied to the latest state (`latestTie`), `isOpPermitted`'s verdict is the latest state's
 (`permVerdictL`), every callee linked. -/
-theorem auth_op_permitted_latest :
+theorem auth_op_permitted_latest [HasExt clockExt] :
     auth.authStore.isOpPermitted.specL (GF := GF) (hG := hG) :=
   auth.authStore.isOpPermitted.wp_latest auth.authStore.IsAuthEnabled.wp_latest
     auth.authStore.wp_Revision zap.wp_Uint64 zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn
@@ -1437,15 +1437,15 @@ theorem auth_op_permitted_latest :
 /-- **`IsPutPermitted`, `IsRangePermitted`, `IsDeleteRangePermitted` on the apply thread at the
 latest state** (the auth plan's E2r): the verdict of their one permission at the latest state
 (`permVerdictL`; in `kvGranted`'s form for every request, `auth.permVerdictL_granted`). -/
-theorem auth_put_permitted_latest :
+theorem auth_put_permitted_latest [HasExt clockExt] :
     auth.authStore.IsPutPermitted.specL (GF := GF) (hG := hG) :=
   auth.authStore.IsPutPermitted.wp_latest auth_op_permitted_latest
 
-theorem auth_range_permitted_latest :
+theorem auth_range_permitted_latest [HasExt clockExt] :
     auth.authStore.IsRangePermitted.specL (GF := GF) (hG := hG) :=
   auth.authStore.IsRangePermitted.wp_latest auth_op_permitted_latest
 
-theorem auth_delete_range_permitted_latest :
+theorem auth_delete_range_permitted_latest [HasExt clockExt] :
     auth.authStore.IsDeleteRangePermitted.specL (GF := GF) (hG := hG) :=
   auth.authStore.IsDeleteRangePermitted.wp_latest auth_op_permitted_latest
 
@@ -1481,11 +1481,11 @@ theorem auth_revision_lb : auth.authStore.Revision.specLb (GF := GF) :=
 theorem auth_enabled_lb : auth.authStore.IsAuthEnabled.specLb (GF := GF) :=
   auth.authStore.IsAuthEnabled.wp_lb
 
-theorem auth_range_op_permitted_lb : auth.authStore.isRangeOpPermitted.specLb (GF := GF) :=
+theorem auth_range_op_permitted_lb [HasExt clockExt] : auth.authStore.isRangeOpPermitted.specLb (GF := GF) :=
   auth.authStore.isRangeOpPermitted.wp_lb zap.wp_String zap.Logger.wp_Error
     auth.wp_checkKeyInterval auth.wp_checkKeyPoint
 
-theorem auth_op_permitted_lb : auth.authStore.isOpPermitted.specLb (GF := GF) :=
+theorem auth_op_permitted_lb [HasExt clockExt] : auth.authStore.isOpPermitted.specLb (GF := GF) :=
   auth.authStore.isOpPermitted.wp_lb auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
     auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
@@ -1493,13 +1493,13 @@ theorem auth_op_permitted_lb : auth.authStore.isOpPermitted.specLb (GF := GF) :=
 /-- **The read wrappers no older than a reader's lower bound** (the auth plan's E3j,
 `auth/FreshWrap.lean`): `IsRangePermitted` (the read path's check), `IsPutPermitted`,
 `IsDeleteRangePermitted` over `isOpPermitted.specLb`, every callee linked. -/
-theorem auth_range_permitted_lb : auth.authStore.IsRangePermitted.specLb (GF := GF) :=
+theorem auth_range_permitted_lb [HasExt clockExt] : auth.authStore.IsRangePermitted.specLb (GF := GF) :=
   auth.authStore.IsRangePermitted.wp_lb auth_op_permitted_lb
 
-theorem auth_put_permitted_lb : auth.authStore.IsPutPermitted.specLb (GF := GF) :=
+theorem auth_put_permitted_lb [HasExt clockExt] : auth.authStore.IsPutPermitted.specLb (GF := GF) :=
   auth.authStore.IsPutPermitted.wp_lb auth_op_permitted_lb
 
-theorem auth_delete_range_permitted_lb : auth.authStore.IsDeleteRangePermitted.specLb (GF := GF) :=
+theorem auth_delete_range_permitted_lb [HasExt clockExt] : auth.authStore.IsDeleteRangePermitted.specLb (GF := GF) :=
   auth.authStore.IsDeleteRangePermitted.wp_lb auth_op_permitted_lb
 
 /-- **`IsAdminPermitted` no older than a reader's lower bound** (the lease-src plan,
@@ -1515,12 +1515,12 @@ linked. -/
 theorem auth_ctx_lb [HasExt clockExt] : auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) :=
   auth.authStore.wp_AuthInfoFromCtx
 
-theorem auth_op_permitted_lbR : auth.authStore.isOpPermitted.specLbR (GF := GF) :=
+theorem auth_op_permitted_lbR [HasExt clockExt] : auth.authStore.isOpPermitted.specLbR (GF := GF) :=
   auth.authStore.isOpPermitted.wp_lbR auth_enabled_lb auth_revision_lb zap.wp_Uint64
     zap.wp_ByteString zap.wp_Error zap.Logger.wp_Warn zap.wp_String zap.Logger.wp_Error
     auth.wp_hasRootRole auth.authStore.lockedReadTx.wp_lb auth_range_op_permitted_lb
 
-theorem auth_range_permitted_lbR : auth.authStore.IsRangePermitted.specLbR (GF := GF) :=
+theorem auth_range_permitted_lbR [HasExt clockExt] : auth.authStore.IsRangePermitted.specLbR (GF := GF) :=
   auth.authStore.IsRangePermitted.wp_lbR auth_op_permitted_lbR
 
 theorem auth_admin_permitted_lbO :
@@ -1561,7 +1561,7 @@ theorem auth_admin_permitted_latest :
 plan's E2s, `apply/AuthLatest.lean`): `isAuthStoreL` of the store's interface, with the reader
 resource `authRd` and the apply thread's `latestResC` (with its write token on the backend names
 `γc`; the auth-on snapshot plan's Prove step, 2026-11-03, the user's approval). -/
-theorem apply_auth_store_latest (st : Loc) (R : IProp GF) (M : auth.AuthMode) (γc : auth.AuthBkNames) :
+theorem apply_auth_store_latest [HasExt clockExt] (st : Loc) (R : IProp GF) (M : auth.AuthMode) (γc : auth.AuthBkNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ⊢
       EtcdGrove.apply.isAuthStoreL (auth.authIface st) (auth.authRd st R M) M
         (auth.latestResC st M γc) :=
@@ -1613,7 +1613,7 @@ theorem auth_auth_enable_tie [HasExt clockExt] :
     auth.authStore.AuthEnable.specT (GF := GF) (hG := hG) :=
   auth.authStore.AuthEnable.wp_tie auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision auth.wp_hasRootRole zap.Logger.wp_Info
 
-theorem auth_auth_disable_tie :
+theorem auth_auth_disable_tie [HasExt clockExt] :
     auth.authStore.AuthDisable.specT (GF := GF) (hG := hG) :=
   auth.authStore.AuthDisable.wp_tie auth.authStore.wp_commitRevision zap.Logger.wp_Info
 
@@ -1637,7 +1637,7 @@ theorem auth_user_revoke_role_tie [HasExt clockExt] :
     auth.authStore.UserRevokeRole.specT (GF := GF) (hG := hG) :=
   auth.authStore.UserRevokeRole.wp_tie auth.authStore.wp_commitRevision auth.authStore.wp_refreshRangePermCache zap.wp_String zap.wp_Strings zap.Logger.wp_Error zap.Logger.wp_Info
 
-theorem auth_role_add_tie :
+theorem auth_role_add_tie [HasExt clockExt] :
     auth.authStore.RoleAdd.specT (GF := GF) (hG := hG) :=
   auth.authStore.RoleAdd.wp_tie auth.authStore.wp_commitRevision zap.wp_String zap.Logger.wp_Info
 
@@ -2383,7 +2383,7 @@ theorem wp_NewServerGAtA_authOn [HasExt clockExt] :
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on` for every `on`; at auth off `wp_NewServerAtA` (the generated Link's), at auth on `wp_NewServerGAtA_authOn`. -/
-theorem wp_NewServerGAtA :
+theorem wp_NewServerGAtA [HasExt clockExt] :
     ∀ on : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on
   | false => wp_NewServerAtA
   | true => wp_NewServerGAtA_authOn
@@ -2499,17 +2499,17 @@ v3/etcdserver/EtcdServer__run.lean`): from `isServerRunC` (`start`'s), it applie
 commits through the FIFO scheduler, the apply thread's resources chained from job to job, and
 shuts down. (The auth component's stage 2, 2026-11-04) In both auth modes: over the component `C`
 (`isServer…C`). -/
-theorem server_run [HasExt reflectExt] : EtcdServer.run.spec (GF := GF) (hG := hG) := EtcdServer.wp_run
+theorem server_run [HasExt clockExt] [HasExt reflectExt] : EtcdServer.run.spec (GF := GF) (hG := hG) := EtcdServer.wp_run
 
 /-- **The server's `start`** (the request path's unit 4c; `Spec/.../EtcdServer__start.lean`): from
 the construction premise `isServerBuilt` alone, the server's views and `run` started. (The auth component's stage 2, 2026-11-04) In both auth modes: over the component `C`
 (`isServer…C`). -/
-theorem server_start [HasExt reflectExt] : EtcdServer.start.spec (GF := GF) (hG := hG) := EtcdServer.wp_start
+theorem server_start [HasExt clockExt] [HasExt reflectExt] : EtcdServer.start.spec (GF := GF) (hG := hG) := EtcdServer.wp_start
 
 /-- **The server's `Start`** (the request path's unit 4c; `Spec/.../EtcdServer__Start.lean`):
 `start`, then the read loop and nine names-only monitors through `GoAttach`. (The auth component's stage 2, 2026-11-04) In both auth modes: over the component `C`
 (`isServer…C`). -/
-theorem server_Start [HasExt reflectExt] : EtcdServer.Start.spec (GF := GF) (hG := hG) := EtcdServer.wp_Start
+theorem server_Start [HasExt clockExt] [HasExt reflectExt] : EtcdServer.Start.spec (GF := GF) (hG := hG) := EtcdServer.wp_Start
 
 /-- **`start` gives the request path's views** (the request path's unit 4c): from the construction
 premise, `start` returns the views `range_linearizable`, `txn_applied` and the v3rpc results take
@@ -2521,7 +2521,7 @@ on `isServerBuilt` and the stop's slot (`srvStop.slot`, R2c-3) alone (and each c
 resources). The slot is what `NewServer` keeps for the stop (`NewServer.specG`'s post, the sealed
 `srvStop.keep`), at the raft environment `Er` whose transport stop right is that slot's
 (`srvEr`'s `ST`, `srvTrStopK γk`; `srvStop.slot_intro`). -/
-theorem start_gives_views [HasExt reflectExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem start_gives_views [HasExt clockExt] [HasExt reflectExt] (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
     (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
     (Hrb : receiptBound GF ≤ N + 1) (Hrb48 : receiptBound GF ≤ 2 ^ 48) (Hai0 : ai₀ = W64 0) :
@@ -2604,7 +2604,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 `server_raft_request_on`, its instance at auth on), every callee linked: the proposal's result at
 the header the server stamps, in the mode `E.authOn` (`appliedOkM`, `pubAfterM`, `hdrBoundM`).
 The handoff it rests on is `request_handoff`. -/
-theorem server_raft_request :
+theorem server_raft_request [HasExt clockExt] :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) :=
   EtcdServer.wp_raftRequest
 
@@ -2612,19 +2612,19 @@ theorem server_raft_request :
 `UserAdd`, `RoleAdd`, `UserGrantRole` and (E3z) `RoleGrantPermission`, their contract `raftRequest` in the mode `on`
 (`authRaftOk_on`): a success is the request applied at the committed prefix before its entry, the
 auth state after it published, its step determinate there. Every callee linked. -/
-theorem server_auth_enable_on : EtcdServer.AuthEnable.specOn (GF := GF) (hG := hG) :=
+theorem server_auth_enable_on [HasExt clockExt] : EtcdServer.AuthEnable.specOn (GF := GF) (hG := hG) :=
   EtcdServer.AuthEnable.spec_on EtcdServer.wp_AuthEnable server_raft_request
 
-theorem server_user_add_on : EtcdServer.UserAdd.specOn (GF := GF) (hG := hG) :=
+theorem server_user_add_on [HasExt clockExt] : EtcdServer.UserAdd.specOn (GF := GF) (hG := hG) :=
   EtcdServer.UserAdd.spec_on EtcdServer.wp_UserAdd server_raft_request
 
-theorem server_role_add_on : EtcdServer.RoleAdd.specOn (GF := GF) (hG := hG) :=
+theorem server_role_add_on [HasExt clockExt] : EtcdServer.RoleAdd.specOn (GF := GF) (hG := hG) :=
   EtcdServer.RoleAdd.spec_on EtcdServer.wp_RoleAdd server_raft_request
 
-theorem server_user_grant_role_on : EtcdServer.UserGrantRole.specOn (GF := GF) (hG := hG) :=
+theorem server_user_grant_role_on [HasExt clockExt] : EtcdServer.UserGrantRole.specOn (GF := GF) (hG := hG) :=
   EtcdServer.UserGrantRole.spec_on EtcdServer.wp_UserGrantRole server_raft_request
 
-theorem server_role_grant_permission_on :
+theorem server_role_grant_permission_on [HasExt clockExt] :
     EtcdServer.RoleGrantPermission.specOn (GF := GF) (hG := hG) :=
   EtcdServer.RoleGrantPermission.spec_on EtcdServer.wp_RoleGrantPermission server_raft_request
 
@@ -2632,7 +2632,7 @@ theorem server_role_grant_permission_on :
 `CheckPassword`, `GenTokenPrefix` and one proposal in the mode `on` (`server_raft_request`); on
 `nil` an `*AuthenticateResponse` whose token was issued to the request's user. Every callee
 linked; the auth store's side is the premise `authnStoreOk`. -/
-theorem server_authenticate_on : EtcdServer.Authenticate.spec (GF := GF) (hG := hG) :=
+theorem server_authenticate_on [HasExt clockExt] : EtcdServer.Authenticate.spec (GF := GF) (hG := hG) :=
   EtcdServer.Authenticate.wp_proof server_raft_request EtcdServer.wp_Logger EtcdServer.wp_AuthStore
     zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error errors.wp_Is
 
@@ -2754,7 +2754,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The real store's range check no older than a reader's lower bound, as the apply package's
 interface** (the auth plan's E3m, `apply/AuthCheckTxnLb.lean`), every callee linked. -/
-theorem apply_auth_store_range_lb (st : Loc) (R : IProp GF) (M : auth.AuthMode) (n : Nat) :
+theorem apply_auth_store_range_lb [HasExt clockExt] (st : Loc) (R : IProp GF) (M : auth.AuthMode) (n : Nat) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ auth.authInv st R M ∗
       auth.authPubLbM M n ⊢
       EtcdGrove.apply.isAuthStoreRangeLb (auth.authIface st) (auth.authRd st R M) M n :=

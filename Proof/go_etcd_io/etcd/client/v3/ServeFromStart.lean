@@ -52,7 +52,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`v3rpc.Server`'s `grpcCfgOk`, from `Start`'s and `NewServer`'s postconditions** (see the
 file header). -/
-theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem grpcCfgOk_of_started [HasExt clockExt] [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)
     :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
@@ -194,7 +194,7 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
 theorem grpcCfgOk_of_startedM_law_holds : grpcCfgOk_of_startedM.law (GF := GF) (hG := hG) :=
   grpcCfgOk_of_startedM
 
-theorem raftKV_serverM_law_holds [HasExt reflectExt] : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG) :=
+theorem raftKV_serverM_law_holds [HasExt clockExt] [HasExt reflectExt] : v3rpc.raftKV_serverM.law (GF := GF) (hG := hG) :=
   v3rpc.raftKV_serverM
 
 end start

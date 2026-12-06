@@ -29,7 +29,7 @@ section adequacy
 variable [go_gctx : GoGlobalContext]
 
 /-- `Main`'s linked result at `kvGF` (whose `NaInvG` slot porcupine's results take). -/
-theorem kv_wp_Main_kvGF : kvMainSpec := by
+theorem kv_wp_Main_kvGF [HasExt clockExt] : kvMainSpec := by
   intros
   exact raft_kvwitness.wp_Main
 
@@ -39,7 +39,7 @@ initialization, then `Main()`, which starts the 3-node raft cluster, runs the ra
 linearizability test and panics unless porcupine answers `Ok`) from a fresh state with one
 thread, of `n < 2^63` steps: the main thread's result, if any, is `#()`; no thread is stuck; no
 thread has ended in a panic. -/
-theorem kv_adequate [lctx : GoLocalContext] [sem : go.Semantics]
+theorem kv_adequate [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)
@@ -52,7 +52,7 @@ theorem kv_adequate [lctx : GoLocalContext] [sem : go.Semantics]
   kv_adequate_of kv_wp_Main_kvGF hfips σ g Hlctx Hinit Hthreads n Hn κs t2 σ2 Hsteps
 
 /-- `MainWitness`'s linked result at `kvGF`. -/
-theorem kv_wp_MainWitness_kvGF : kvMainWitnessSpec := by
+theorem kv_wp_MainWitness_kvGF [HasExt clockExt] : kvMainWitnessSpec := by
   intros
   exact raft_kvwitness.wp_MainWitness
 
@@ -62,7 +62,7 @@ theorem kv_wp_MainWitness_kvGF : kvMainWitnessSpec := by
 cluster of two voters and a witness, runs the randomized linearizability test and panics unless
 porcupine answers `Ok`) from a fresh state with one thread, of `n < 2^63` steps: the main
 thread's result, if any, is `#()`; no thread is stuck; no thread has ended in a panic. -/
-theorem raft_kvwitness_adequate [lctx : GoLocalContext] [sem : go.Semantics]
+theorem raft_kvwitness_adequate [HasExt clockExt] [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Assumptions]
     (hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off")
     (σ : state) (g : GlobalState) (Hlctx : σ.goState.goLctx = lctx) (Hinit : IsInit σ)

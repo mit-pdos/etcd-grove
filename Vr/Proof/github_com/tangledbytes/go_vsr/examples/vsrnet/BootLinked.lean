@@ -73,7 +73,7 @@ set_option goose.wp.extras true
 
 /-- **encoding/json's first initialization**: the registry allocated, `codecMu`'s mutex made over
 `codecInv` (half of `codec`'s nil), the other half returned: `codecFresh`. -/
-theorem boot_json [HasExt reflectExt] :
+theorem boot_json [HasExt clockExt] [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS4 G) }}
       (App (Val encoding.json.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) jsonPkg ∗

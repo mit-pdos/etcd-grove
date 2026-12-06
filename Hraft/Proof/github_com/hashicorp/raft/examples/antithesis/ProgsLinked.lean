@@ -207,7 +207,7 @@ local macro "bad_finish" : tactic => `(tactic|
     | wp_auto))
 
 /-- **The orchestrator's machine**, from its share of the start if the deployment is well formed. -/
-theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
+theorem wp_orchProgA [HasExt clockExt] [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
     (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (D : hraft_ant.Deployment) :
     ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ ∃ (K : HCluster GF) (γp : PendNames), ⌜D.cluster = K.D⌝ ∗ orchShare K γp) -∗
       ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -233,7 +233,7 @@ theorem wp_orchProgA [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG 
   ipureintro; rfl
 
 /-- **Client `c`'s machine**, on a well-formed deployment, from its share of the start. -/
-theorem wp_clientProgA [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
+theorem wp_clientProgA [HasExt clockExt] [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HCluster GF)
     (D : hraft_ant.Deployment) (hK : D.cluster = K.D) (hwf : hraft_ant.wellFormed D) (c : Nat) (hc : c < K.D.nc)
     (hrb : receiptBound GF ≤ 2 ^ 64) :
     ⊢ antCliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -265,7 +265,7 @@ theorem wp_clientProgA [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :
   exact hF.elim
 
 /-- **Client `c`'s machine on a malformed deployment**: it returns after its check. -/
-theorem wp_clientProgA_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
+theorem wp_clientProgA_bad [HasExt clockExt] (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (D : hraft_ant.Deployment) (hd : ¬ hraft_ant.wellFormed D) (c : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_ant.clientProg D c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
@@ -287,7 +287,7 @@ theorem wp_clientProgA_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG
 
 /-- **Server `k`'s machine** (raft server `k + 1`), from its share of the start if the deployment is well
 formed and `k` a server's index. -/
-theorem wp_serverProgA (wp_Server : Server.spec (GF := GF) (hG := hG))
+theorem wp_serverProgA [HasExt clockExt] (wp_Server : Server.spec (GF := GF) (hG := hG))
     [htb : ThreadBoundLe GF (2 ^ 28)] (D : hraft_ant.Deployment) (k : Nat)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
     ⊢ (⌜hraft_ant.wellFormed D ∧ uint.nat (W64 (k : Int)) < D.cluster.ns⌝ -∗
@@ -319,7 +319,7 @@ theorem wp_serverProgA (wp_Server : Server.spec (GF := GF) (hG := hG))
   ipureintro; rfl
 
 /-- **The collector's machine**, from its share of the start if the deployment is well formed. -/
-theorem wp_collectorProgA (wp_Collector : Collector.spec (GF := GF) (hG := hG))
+theorem wp_collectorProgA [HasExt clockExt] (wp_Collector : Collector.spec (GF := GF) (hG := hG))
     (P : EtcdGrove.HraftCollect.ReportProto GF) (W : net.rpc.RpcWorld GF) (D : hraft_ant.Deployment)
     (htb : threadBound GF ≤ 2 ^ 31) :
     ⊢ (⌜hraft_ant.wellFormed D⌝ -∗ collShare P W D) -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗

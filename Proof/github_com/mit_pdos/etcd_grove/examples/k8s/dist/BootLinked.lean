@@ -46,7 +46,7 @@ variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
   [k8s_sem : dist.Assumptions]
 
 /-- **An orchestrator machine on a well-formed deployment**, from its share as `k8s_startG` gives it. -/
-theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
+theorem orchBootK [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
@@ -92,7 +92,7 @@ theorem orchBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (j
 
 /-- **A client machine on a well-formed deployment**, from its share as `k8s_startG` gives it: the machine's
 registry authority, allocated here, feeds the share's update. -/
-theorem nodeBootK (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
+theorem nodeBootK [HasExt clockExt] (d : Deployment) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat) (σ : state)
     (Hbl : (extLocal Fs.fsExt σ.world).env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] [π : NetProtoGS] :
     Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
@@ -160,7 +160,7 @@ end boot
 /-- **`K8sBootNC`** (see the file header): the start `k8s_startG` at `localDummy` (its updates are global),
 then each machine's boot from its share: members by `member_boot_dist` (lease mode `.none`), orchestrators by
 `orchBootK`, client machines by `nodeBootK`. -/
-theorem k8sBootNC_holds : K8sBootNC := by
+theorem k8sBootNC_holds [HasExt clockExt] : K8sBootNC := by
   intro gctx lctx sem srvA k8sA d Hd σs σo σn Hp Hfips Hmux G hb
   obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv, Hbinlog⟩ := Hp
   have hrb : receiptBound etcd_dist.etcdDistGF ≤ 2 ^ 48 := by unfold etcd_dist.etcdSteps at hb; exact hb

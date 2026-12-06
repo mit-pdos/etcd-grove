@@ -102,7 +102,7 @@ include hk
 set_option goose.wp.extras true
 
 /-- `concurrent-map`'s first initialization: `SHARD_COUNT ↦ 32`, owned. -/
-theorem boot_cmap :
+theorem boot_cmap [HasExt clockExt] :
     {{ ownInitializing (gOff bootSC G) }}
       (App (Val github_com.orcaman.concurrent_map.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) cmapPkg ∗
@@ -129,7 +129,7 @@ theorem boot_cmap :
 
 omit hk in
 /-- `NewGhost()` (GHOST): a new ghost, its mutex at its zero value, its prophecy fresh. -/
-theorem client_wp_NewGhost :
+theorem client_wp_NewGhost [HasExt clockExt] :
     {{ True }} (App (Val (@! github_com.imdea_software.swiftpaxos.client.NewGhost)) (Val #()))
     {{ (g : Loc), RET #g; ∃ (p : proph_id) (pvs : List val), ⌜g ≠ null⌝ ∗
         structFieldRef github_com.imdea_software.swiftpaxos.client.Ghost go!"p" g ↦ p ∗
@@ -228,7 +228,7 @@ local macro "client_post_G" : tactic => `(tactic| (
 set_option maxHeartbeats 4000000 in
 /-- `client`'s initialization when it is not its first (`swift` imports it, after `client`'s first run):
 its package fact is `True`, and the ghost a run would make is dropped. -/
-theorem init_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem init_client [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing G }}
       (App (Val github_com.imdea_software.swiftpaxos.client.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) clientPkg }} := by
@@ -248,7 +248,7 @@ theorem init_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fi
 set_option maxHeartbeats 4000000 in
 /-- `client`'s first initialization (net/rpc's first run inside it, `RpcFirstInit`): the node's
 fresh ghost and net/rpc's boot resources. -/
-theorem boot_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem boot_client [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootS2 G) }}
       (App (Val github_com.imdea_software.swiftpaxos.client.initialize') (Val #()))
     {{ RET #(); ownInitializing (gOff bootSW G) ∗ isPkgInit (PROP := IProp netDistGF) clientPkg ∗
@@ -286,7 +286,7 @@ theorem boot_client (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fi
 set_option maxHeartbeats 8000000 in
 /-- `swift`'s first initialization: the mutable globals at their initial values and, through
 concurrent-map's first initialization, `SHARD_COUNT` (`swift.mutGlobalsInit`). -/
-theorem boot_swift (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem boot_swift [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootSW G) }}
       (App (Val github_com.imdea_software.swiftpaxos.swift.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftPkg ∗
@@ -397,7 +397,7 @@ theorem boot_swift (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fip
 set_option maxHeartbeats 8000000 in
 /-- **`swiftnet`'s first initialization**: through `client`'s and `swift`'s, the machine's boot
 resources. -/
-theorem boot_swiftnet (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
+theorem boot_swiftnet [HasExt clockExt] (Hfips : crypto.fips140.godebugFips140 = go!"" ∨ crypto.fips140.godebugFips140 = go!"off") :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.swiftnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp netDistGF) swiftnetPkg ∗ bootRes }} := by

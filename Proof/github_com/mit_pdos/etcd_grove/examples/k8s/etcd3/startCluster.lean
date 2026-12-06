@@ -47,7 +47,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 set_option maxHeartbeats 4000000 in
-theorem startCluster.wp_proof [HasExt reflectExt]
+theorem startCluster.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_Members : etcdstart.Members.spec (GF := GF) (hG := hG))
     (wp_StartMembers : etcdstart.StartMembers.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))

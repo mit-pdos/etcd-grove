@@ -51,7 +51,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.lease.Assum
 
 set_option maxHeartbeats 800000 in
 /-- See the file header. -/
-theorem Main.wp_proof [HasExt reflectExt]
+theorem Main.wp_proof [HasExt clockExt] [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_holdToken : holdToken.spec (GF := GF) (hG := hG))
     (wp_StartServer : etcdstart.StartServer.spec (GF := GF) (hG := hG))

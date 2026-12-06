@@ -93,7 +93,7 @@ theorem ownInitializing_start [hG : HeapGS .hasLC GF]
 
 /-- The server node's program, from a spec of its command's `main` with precondition `P` (and the
 command's package initialized). -/
-theorem wp_boot_server [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_server [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [package_sem : cmd.server.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
             pkg_id.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.server ∗ P }}
@@ -110,7 +110,7 @@ theorem wp_boot_server [hG : HeapGS .hasLC GF] [sem : go.Semantics]
   ipureintro; rfl
 
 /-- The client node's program, from a spec of its command's `main`. -/
-theorem wp_boot_client [hG : HeapGS .hasLC GF] [sem : go.Semantics]
+theorem wp_boot_client [HasExt clockExt] [hG : HeapGS .hasLC GF] [sem : go.Semantics]
     [package_sem : cmd.client.Assumptions] (P : IProp GF)
     (Hf : {{ isPkgInit (PROP := IProp GF)
             pkg_id.github_com.mit_pdos.etcd_grove.examples.net.acceptloop.cmd.client ∗ P }}

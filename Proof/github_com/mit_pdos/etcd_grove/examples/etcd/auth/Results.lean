@@ -71,7 +71,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assump
 (`server_new_auth_on`) and `Start.spec` (`server_Start`) at the auth slot's
 `on γa`. (The auth component's stage 3, 2026-11-04: until then `Start.specOn`, `server_Start_on`,
 which also took `ErrorStringLeaf`.) -/
-theorem authkv_startServer [HasExt reflectExt] :
+theorem authkv_startServer [HasExt clockExt] [HasExt reflectExt] :
     etcd_auth.startServer.spec (GF := GF) (hG := hG) :=
   etcd_auth.startServer.wp_proof etcdstart.features.wp_NewDefaultServerFeatureGate
     server_new_auth_on server_Start
@@ -81,7 +81,7 @@ member's start with auth on
 (`authkv_startServer`, 2026-10-30: `Link.lean` links only `.spec`s) and hypotheses on the
 semantics (`ErrorStringLeaf`). `Main.spec`'s named workload premises
 include `grpcRepliesFit` (2026-10-31, `grpcServeTok`'s: the replies' encoded size). -/
-theorem authkv_Main [HasExt reflectExt]
+theorem authkv_Main [HasExt clockExt] [HasExt reflectExt]
     [EtcdGrove.ErrorStringLeaf] :
     etcd_auth.Main.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_Main authkv_startServer
@@ -103,13 +103,13 @@ theorem authkv_checkTxnReads : etcd_auth.checkTxnReads.spec (GF := GF) (hG := hG
   etcd_auth.wp_checkTxnReads
 
 /-- **A request's context** (`Link.lean`'s `etcd_auth.wp_reqCtx`; E2f). -/
-theorem authkv_reqCtx [HasExt reflectExt] : etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
+theorem authkv_reqCtx [HasExt clockExt] [HasExt reflectExt] : etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_reqCtx
 
 /-- **The set-up** (`Link.lean`'s `etcd_auth.wp_SetUp`; E2h, 5b): the puts, then the admin calls
 through the client's Auth API at etcd's Auth specs (`setupAuthServed`); on success the auth
 history frozen at `setupSt r`, published. -/
-theorem authkv_SetUp [HasExt reflectExt] : etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
+theorem authkv_SetUp [HasExt clockExt] [HasExt reflectExt] : etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_SetUp
 
 /-- **The bad principal's request has no principal** (`ClientAuth.lean`'s `badCtx_unbound`;
@@ -140,7 +140,7 @@ theorem authkv_badToken_not_issued {GF : BundledGFunctors} [AllG GF] (γa : auth
   etcd_auth.tokIssued_badToken γa u
 
 /-- **A token is issued to one user** (`Tokens.lean`'s `auth.tokIssued_agree`; E2c). -/
-theorem authkv_token_one_user {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
+theorem authkv_token_one_user [HasExt clockExt] {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
     (t u1 u2 : GoString) : auth.tokIssued (GF := GF) γa t u1 ∗ auth.tokIssued γa t u2 ⊢ ⌜u1 = u2⌝ :=
   auth.tokIssued_agree γa t u1 u2
 

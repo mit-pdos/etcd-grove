@@ -211,7 +211,7 @@ variable [go_gctx : GoGlobalContext]
 
 /-- **`Main`'s spec at `tcGF`, from `HarnessOpen`**: `Main`'s callees, the harness and the
 checker, linked. -/
-theorem tcMainSpec_of (h : HarnessOpen) : tcMainSpec := by
+theorem tcMainSpec_of [HasExt clockExt] (h : HarnessOpen) : tcMainSpec := by
   intro hG _ _
   exact Main.wp_proof DefaultCConfig.wp_proof below.wp_proof (tc_wp_RunConcurrent h)
     (Cluster.Events.wp_proof (SyncRecorder.Events.wp_proof sync.Mutex.wp_Lock sync.Mutex.wp_Unlock))

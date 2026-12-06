@@ -137,7 +137,7 @@ local macro "bad_finish" : tactic => `(tactic|
     | wp_auto))
 
 /-- **Server `i`'s machine on a malformed deployment** (see the file header), given `WellFormed`'s spec. -/
-theorem wp_rserverProg_bad_of (wp_WellFormed : hraftnet.WellFormed.spec (GF := GF) (hG := hG))
+theorem wp_rserverProg_bad_of [HasExt clockExt] (wp_WellFormed : hraftnet.WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.rserverProg d i) @ Stuckness.NotStuck; ⊤
       {{ v, ⌜v = #()⌝ }} := by
@@ -163,7 +163,7 @@ variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 
 /-- **Server `i`'s machine in a generation** (raft server `i + 1`; see the file header), from the generation's
 resources, given `ServerR`'s spec. -/
-theorem wp_rserverProg (wp_ServerR : ServerR.spec (GF := GF) (hG := hG))
+theorem wp_rserverProg [HasExt clockExt] (wp_ServerR : ServerR.spec (GF := GF) (hG := hG))
     [htb : ThreadBoundLe GF (2 ^ 28)] (K : HCluster GF) (i : Nat) (hi : i < K.D.ns) (rg : RG)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
     ⊢ srvShareP K (i + 1) -∗ threadTok -∗ rgInv K (i + 1) rg -∗ rgMain rg -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
@@ -204,7 +204,7 @@ variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumpt
 set_option maxHeartbeats 4000000 in
 /-- **Every generation of server `i`'s machine** (raft server `i + 1`; see the file header), given `ServerR`'s
 spec at every heap of the statement's Go context (the kit's Link). -/
-theorem rsrvPc_crashBoot_spec [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+theorem rsrvPc_crashBoot_spec [HasExt clockExt] [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HCluster GF) (i : Nat) (hi : i < K.D.ns)
     (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
@@ -219,7 +219,7 @@ theorem rsrvPc_crashBoot_spec [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [h
 
 /-- **Every generation of server `i`'s machine on a malformed deployment** (see the file header), given
 `WellFormed`'s spec at every heap of the statement's Go context (the kit's Link). -/
-theorem rserverBad_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+theorem rserverBad_crashBoot_of [HasExt clockExt] [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat)
     (HW : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
@@ -249,7 +249,7 @@ variable [lctx : GoLocalContext] [sem : go.Semantics]
 variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions] [bvi : go.BasicIntoValInj]
 
 /-- **Every generation of server `i`'s machine** (`CrashBootWpT`, over the kit's linked `ServerR`). -/
-theorem rsrvPc_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+theorem rsrvPc_crashBoot [HasExt clockExt] [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HCluster GF) (i : Nat) (hi : i < K.D.ns) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg K.D i) (rsrvPc K (i + 1)) :=
   rsrvPc_crashBoot_spec K i hi (fun Lexts Lheap Lgs Lthr Lcr htb =>
@@ -258,7 +258,7 @@ theorem rsrvPc_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : 
 
 /-- **Every generation of server `i`'s machine on a malformed deployment** (`CrashBootWpT`, over the kit's linked
 `WellFormed`). -/
-theorem rserverBad_crashBoot [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
+theorem rserverBad_crashBoot [HasExt clockExt] [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     CrashBootWpT hraftThreadBound (hraft_dist.rserverProg d i)
       (fun L : GooseLocalGS GF => ownGoState (hG := L.goose_go_stateGS) ∅) :=
@@ -274,7 +274,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantic
 variable [rsrv_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions] [π : NetProtoGS]
 
 /-- **Server `i`'s machine on a malformed deployment** (over the kit's linked `WellFormed`). -/
-theorem wp_rserverProg_bad (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
+theorem wp_rserverProg_bad [HasExt clockExt] (d : hraft_dist.Deployment) (hd : ¬ d.WF) (i : Nat) :
     ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.rserverProg d i) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} :=
   wp_rserverProg_bad_of EtcdGrove.hraftnet.wp_WellFormed d hd i
 
