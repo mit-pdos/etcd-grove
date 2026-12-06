@@ -499,10 +499,6 @@ instance srvReqFieldsAtM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
     (v : ReqFields) : Persistent (srvReqFieldsAtM (GF := GF) s E ρ v) := by
   unfold srvReqFieldsAtM; infer_instance
 
-/-- The fields do not depend on the deployment's auth setting. -/
-theorem srvReqFieldsAtM_au (au au' : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
-    srvReqFieldsAtM (GF := GF) s E ρ v = srvReqFieldsAtM au' s E ρ v := rfl
-
 /-- **The header a request is stamped with names its context's principal, in the auth mode `on`**
 (persistent; the auth plan's E3zb): `True` off; on, the header's user is the empty one (the
 header of an `Authenticate`, or of a context without a user: the apply thread then grants it no
