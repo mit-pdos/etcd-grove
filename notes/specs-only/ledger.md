@@ -22308,3 +22308,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
+
+## 2026-12-06 — `bbolt_etcd_robust`'s step bound `etcdapiStepBound`: `2 ^ 63` → `2 ^ 60` (#88 W2; a top-level statement change, decided by Upamanyu: coordinator-E #88 7454979800)
+
+- **Spec.** `TopLevelDefs.etcdapiStepBound`, the step bound of `Spec/.../examples/bbolt/etcdapi/TopLevelRobustness.lean`'s
+  `bbolt_etcd_robust.spec` (`RobustWithAssumption … etcdapiThreads etcdapiStepBound`). Before: `def etcdapiStepBound : Nat :=
+  2 ^ 63`; after: `2 ^ 60`. The theorem now covers executions of fewer than `2 ^ 60` steps (weaker). No premise added.
+- **Defect.** The checker's `checkRound` calls `porcupine.CheckOperations(modelFrom(r.start), h.ops)`, whose spec needs
+  `HistOk ops` (`ops.length < 2 ^ 60`). The history's only length bound is the time receipts' (`receiptBound GF`), so at
+  `2 ^ 63` a round of `2 ^ 60` one-shots (`≈ 2 ^ 61` receipts) leaves `CheckOperations`' spec inapplicable (#88
+  7454525234, helper H31's finding 3). `checkRound.spec`/`Check.spec` take `[ReceiptBoundLe GF (2 ^ 60)]` (landed with W2);
+  this makes the statement's bound match.
+- **Decision.** (a) accepted, interim (Upamanyu via coordinator-E, #88 7454979800). **Follow-up (b), tracked:** raise
+  porcupine's `HistOk` to its Go code's limit `|ops| < 2 ^ 62` (`makeEntries`' slice of `2·|ops|` entries, #88
+  7454555138), with `2·|ops| ≤ receipts` (each record costs a `now` at its call), and bring the bound back to `2 ^ 63`
+  (bounds at the code's limits). `notes/STATUS.md` records it.

@@ -46,7 +46,7 @@ The machines (`bbolt_etcdapi.crashing d σs`, `bbolt_etcdapi.stable d σc`; `Top
   is sound with an ever-growing number of rounds, and every round checks the durability of every
   earlier round's acknowledged commits, through the audit chain.
 
-So in every execution of fewer than `etcdapiStepBound` (`2 ^ 63`) steps along which each machine keeps
+So in every execution of fewer than `etcdapiStepBound` (`2 ^ 60`) steps along which each machine keeps
 fewer than `etcdapiThreads` (`2 ^ 30 - 1`) live threads and every step satisfies the environment assumptions below, no thread of either machine is
 stuck and none has an unrecovered panic (`RobustWithAssumption`, `Robustness/Statement.lean`, judged
 against the extensions' own semantics): every round's history is strictly
@@ -56,8 +56,9 @@ panics, under every crash and restart of the server and every fault the net exte
 Safety only: a round whose client never gets an answer keeps the checker waiting, which the theorem
 allows.
 
-**The bounds** (`TopLevelDefs.lean`): steps below `2 ^ 63`, where the checker's `int64` history clock
-would wrap; threads below `Robustness.rwmutexMaxReaders - 1` (`2 ^ 30 - 1`): a `sync.RWMutex` admits
+**The bounds** (`TopLevelDefs.lean`): steps below `2 ^ 60`, where porcupine's verified check stops
+applying (`HistOk`: a round's history shorter than `2 ^ 60`; interim, below the checker's `int64` clock's
+`2 ^ 63`, #88 7454979800); threads below `Robustness.rwmutexMaxReaders - 1` (`2 ^ 30 - 1`): a `sync.RWMutex` admits
 `2 ^ 30 - 1` readers (bbolt's `mmaplock`, held by every read transaction, and the server's `mu`, held by
 every connection's transaction), a limit of the code since both programs fork without end, and one fewer
 for bbolt's writer's own read lock of `mmaplock` (`freepages`), which Perennial's `RWMutex` model counts.

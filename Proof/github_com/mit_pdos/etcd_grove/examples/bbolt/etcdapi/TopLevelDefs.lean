@@ -96,9 +96,12 @@ end programs
 
 /-! ## The bounds -/
 
-/-- **The step bound** (`2 ^ 63`): the checker's history clock (`history.clock`, an `int64` read and
-incremented once per reading) wraps at `2 ^ 63` readings, which no execution of fewer steps reaches. -/
-def etcdapiStepBound : Nat := 2 ^ 63
+/-- **The step bound** (`2 ^ 60`): porcupine's verified `CheckOperations` needs a history of fewer than
+`2 ^ 60` operations (`HistOk`), and a round's history grows by at most one operation per step (the time
+receipts). Interim (Upamanyu, #88 7454979800): the checker's own limit is its `int64` history clock's
+`2 ^ 63`, and porcupine's Go code's `|ops| < 2 ^ 62`; raising `HistOk` to that limit (with `2·|ops| ≤`
+receipts) brings the bound back to `2 ^ 63`, a tracked follow-up (`notes/STATUS.md`). -/
+def etcdapiStepBound : Nat := 2 ^ 60
 
 /-- **The thread bound** (`Robustness.rwmutexMaxReaders - 1`, `2 ^ 30 - 1`): every read transaction
 holds a reader's slot of bbolt's `DB.mmaplock`, and every connection's transaction one of the server's
