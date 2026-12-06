@@ -12,12 +12,15 @@ In order (§27.2): the cluster (`clusterStartDC` at `lmOf d` and `cmpOf d`), the
 (`membersAt`, every member's `leaseMember`, `leaseMembers_of`; the cluster's KV invariant, `kvInv_of_clusterFacts`),
 then by the deployment's class (`class_authOff`):
 - E, Ls: the lease workloads' shares only (`lease_arm`); the KV half dropped;
-- S, kv: M1's `kv_start` over `kvSys_boot` (the store `kvR` at the boot state); the client machines' `kvNodePre`;
+- S, kv: M1's `kv_start` over `kvSys_boot` (the store `kvRG kvAll (kvSys γk) kvEop` at the boot state); the client
+  machines' `kvNodePre kvAll`;
 - S, watch: `watch_start` (the KV half whole, `σ₀.changes = [[]]` at the boot state, `bootSt_facts`; the
   writers' slot map with one call each, `mapCtx_alloc`, every client machine's address set to the writer service);
   the client machines' `writerNodePre`;
-- S, cache: `cache_start` over `kvSys_boot isPut` (kv-style, the store of Put inputs, with the cache's pending
-  writes `pendH_alloc`); the client machines' `kvNodePre isPut`;
+- S, cache: `cache_start` (kv-style: the store of the writers' inputs `cacheG`, over the cache's extension
+  `cacheT γc` of the KV state at a change list `γc` it allocates at the boot state's changes `[[]]`,
+  `bootSt_cache`; with the cache's pending writes `pendH_alloc`); the client machines'
+  `∃ γc, kvNodePreT cacheG (cacheT γc)`;
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
   `kvPfxShare`, compact's `compactShare` once the cluster compacts at retention `1`, `cmpOf_compact`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
@@ -112,6 +115,28 @@ theorem bootSt_facts (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64
   refine ⟨?_, rfl, ?_⟩
   · rw [kvStateOf_kvs]; rfl
   · rw [kvStateOf_rev]; rfl
+
+/-- **The boot state's pinned fields** (the cache's `BootForm`) and its model state (`gSt0`). -/
+theorem bootSt_cache (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
+    (hb : srvBootLogOk ps bl) :
+    BootForm (kvModelSt γk (bootEntries bl)) ∧ gstOf (kvModelSt γk (bootEntries bl)) = gSt0 := by
+  have h : kvModel γk (bootEntries bl) = [[], []] := by
+    rw [kvModel_bootE _ ps bl hb, hlog]
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · unfold kvModelSt; exact kvStateOf_compacted _
+  · unfold kvModelSt kvStateOf; rw [h]; rfl
+  · unfold kvModelSt gstOf gSt0
+    rw [h, kvStateOf_kvs, kvStateOf_rev]
+    rfl
+
+/-- A list of one empty revision: its revisions are empty. -/
+theorem changesPut_boot (σ : KVState) (h : σ.changes = [[]]) : ChangesPut σ := by
+  have hl : ∀ l : List (List mvcc.Change), l = [[]] → ∀ i (hi : i < l.length), l[i] = [] := by
+    rintro l rfl i hi
+    simp only [List.length_singleton, Nat.lt_one_iff] at hi
+    subst hi
+    rfl
+  exact fun i hi => Or.inl (hl _ h i hi)
 
 /-- The shared KV's disciplines (F5): compact's (`cwOk`) at `cw/`, none elsewhere. -/
 def pfxOk (p : GoString) : mvcc.Change → Prop :=
@@ -393,37 +418,57 @@ theorem watch_start (Γ : DistView) (σ₀ : KVState) (hσ : σ₀.changes = [[]
   · unfold svcAddr; iexact Ha
 
 /-- **The cache workload's start** (#84, kv-style): from the registry, the writer machines' addresses `ns` unset,
-the members at the endpoints `eps` and the store of Put inputs at the boot state (`kvSys_boot`'s, with its change
-list's lower bound), the slot map with `nops · readTries` calls per writer machine (`mapCtx_alloc`), the cache's
-pending writes with their call slots (`pendH_alloc` at `cacheSlots (2 · len(ns)) nops`), and every writer
-machine's address set to serve the store: the orchestrator's `cacheShare eps ns nops`, every writer address's
-`remoteAddr`. -/
-theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (γc : GName) (eps ns : List GoString) (nops : w64)
+the members at the endpoints `eps` and the cluster's KV at a state `σ₀` of one empty revision, nothing compacted,
+the boot's base (`BootForm`), at the model's start (`gSt0`): a change list `γc` at `σ₀`'s changes (`[[]]`), the store
+of the writers' inputs over the cache's extension `cacheT γc` at the model's start, the slot map with
+`nops · readTries` calls per writer machine (`mapCtx_alloc`), the cache's pending writes with their call slots
+(`pendH_alloc` at `cacheSlots (2 · len(ns)) nops`), and every writer machine's address set to serve the store: the
+orchestrator's `cacheShare eps ns nops`, every writer address's `remoteAddr`. -/
+theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (σ₀ : KVState)
+    (hσ : σ₀.changes = [[]] ∧ BootForm σ₀ ∧ gstOf σ₀ = gSt0) (eps ns : List GoString) (nops : w64)
     (hnd : ns.Nodup) (hrb : receiptBound GF ≤ 2 ^ 63) :
     ⊢ regCtx (Gg := Gg) -∗ ([∗list] a ∈ ns, addrUnset (Gg := Gg) a) -∗ membersAt (Gg := Gg) eps Γ -∗
-      (kvR (GF := GF) isPut Γ.kv γc).sysState (kvR (GF := GF) isPut Γ.kv γc).B.init -∗
+      etcdKV (GF := GF) Γ.kv σ₀ ={⊤}=∗
+      ∃ (ρ : RemoteGS) (γc : GName), cacheShare (Gg := Gg) (ρ := ρ) eps ns nops ∗
+        [∗list] a ∈ ns,
+          remoteAddr (Gg := Gg) (ρ := ρ) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) Γ.kv (cacheT γc)) kvEop) a := by
+  obtain ⟨hch, hbf, hgst⟩ := hσ
+  iintro #Hreg Hs #Hm Hkv
+  imod (mono_list_own_alloc (GF := GF) ([[]] : List (List mvcc.Change))) with ⟨%γc, Ha, #Hlb⟩
+  let γkm : client.KMNames := ⟨Γ.kv, γc, γc, fun _ => True⟩
+  ihave Hsys : iprop(kvSysT (Gg := Gg) Γ.kv (cacheT γc) gSt0 ∗ ⌜kvGood gSt0⌝) $$ [Hkv Ha]
+  · isplitl
+    · iunfold kvSysT
+      iexists σ₀
+      iframe Hkv
+      isplitl
+      · iunfold cacheT
+        rw [hch]
+        iframe Ha
+        ipureintro
+        refine ⟨changesPut_boot σ₀ hch, hbf, ?_⟩
+        rw [hbf.rev, hch]
+        first | decide | simp
+      · ipureintro; exact hgst
+    · ipureintro
+      exact ⟨⟨List.Pairwise.nil, fun e he => by cases he⟩, fun e he => by cases he⟩
+  imod mapCtx_alloc (Gg := Gg) (I := VIn cacheG) ⊤ ns (sint.nat nops * readTries) hnd with ⟨%ρ, -, #Hmc, Hu⟩
+  have hal : ⊢ iprop(kvSysT (Gg := Gg) Γ.kv (cacheT γc) gSt0 ∗ ⌜kvGood gSt0⌝) -∗
       monoListLbOwn (GF := GF) γc ([[]] : List (List mvcc.Change)) ={⊤}=∗
-      ∃ ρ : RemoteGS, cacheShare (Gg := Gg) (ρ := ρ) eps ns nops ∗
-        [∗list] a ∈ ns, remoteAddr (Gg := Gg) (ρ := ρ) (kvR (GF := GF) isPut Γ.kv γc) a := by
-  iintro #Hreg Hs #Hm Hsys #Hlb
-  imod mapCtx_alloc (Gg := Gg) (I := VIn isPut) ⊤ ns (sint.nat nops * readTries) hnd with ⟨%ρ, -, #Hmc, Hu⟩
-  have hal : ⊢ (kvR (GF := GF) isPut Γ.kv γc).sysState (kvR (GF := GF) isPut Γ.kv γc).B.init -∗
-      monoListLbOwn (GF := GF) γc ([[]] : List (List mvcc.Change)) ={⊤}=∗
-      ∃ γ : PendHNames, pendCtxH (Gg := Gg) ⟨Γ.kv, γc, γc, fun _ => True⟩ γ ∗
-        pendLibH (Gg := Gg) ⟨Γ.kv, γc, γc, fun _ => True⟩ γ MH.init ∗
+      ∃ γ : PendHNames, pendCtxH (Gg := Gg) γkm γ ∗ pendLibH (Gg := Gg) γ tSeq.init ∗
         slotsCtx (Gg := Gg) γ (cacheSlots (2 * ns.length) (sint.nat nops)) ∗
         [∗list] k ∈ cacheSlots (2 * ns.length) (sint.nat nops), slotTok (Gg := Gg) γ k.1 k.2 :=
-    pendH_alloc (Gg := Gg) ⟨Γ.kv, γc, γc, fun _ => True⟩ (cacheSlots (2 * ns.length) (sint.nat nops))
-      (cacheSlots_nodup _ _)
+    pendH_alloc (Gg := Gg) γkm (cacheSlots (2 * ns.length) (sint.nat nops)) (cacheSlots_nodup _ _)
   imod hal $$ Hsys Hlb with ⟨%γ, #Hp, Hl, #Hsl, Ht⟩
   imod addrs_set_proto (Gg := Gg) ⊤
-      (fun a => reqP (Gg := Gg) (ρ := ρ) (kvR (GF := GF) isPut Γ.kv γc).svc a)
-      (fun _ => repP (Gg := Gg) (ρ := ρ) (kvR (GF := GF) isPut Γ.kv γc).svc) ns $$ Hreg Hs with #Ha
+      (fun a => reqP (Gg := Gg) (ρ := ρ) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) Γ.kv (cacheT γc)) kvEop).svc a)
+      (fun _ => repP (Gg := Gg) (ρ := ρ) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) Γ.kv (cacheT γc)) kvEop).svc)
+      ns $$ Hreg Hs with #Ha
   imodintro
-  iexists ρ
+  iexists ρ, γc
   isplitl [Hl Ht Hu]
   · iunfold cacheShare
-    iexists Γ, ⟨Γ.kv, γc, γc, fun _ => True⟩, γ
+    iexists Γ, γkm, γ
     isplitr
     · ipureintro; exact ⟨hauth, rfl, hrb⟩
     isplitr
@@ -674,8 +719,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
       exact hlease k x hx (Or.inl (hoth k x hx hkj))
     rcases hsk with hk0 | hk12
     · -- kv: M1's start of the store
-      imod kvSys_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd with ⟨%γc, Hsys, -⟩
-      imod (kv_start (Gg := Gg) c.γk γc ns s.ops hnsnd ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
+      ihave Hsys := kvSys_boot (Gg := Gg) kvAll c.γk hlog (distPs d) _ hbl $$ Hetcd
+      imod (kv_start (Gg := Gg) c.γk ns s.ops hnsnd ⟨by omega, hsb.1, hsb.2.2.1, hsb.2.2.2.2 hk0⟩) $$ Hreg Hn Hsys
         with ⟨%ρ, Ho, #Ha⟩
       imodintro
       iexists ρ
@@ -689,13 +734,15 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         rw [wlShare_kv hk0]
         iexact Ho
       · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
-            membersAt (Gg := Gg) eps c.view ∗ remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll c.γk γc) a ⊢
+            membersAt (Gg := Gg) eps c.view ∗
+                remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) c.γk) kvEop) a ⊢
               wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
           intro c' a _
           rw [wlNodeShare_kv hk0]
           iintro ⟨#Hm', #Ha'⟩
           iunfold kvNodePre
-          iexists c.view, γc
+          iunfold kvNodePreT
+          iexists c.view
           isplitr
           · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
           isplitl []
@@ -703,7 +750,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · rw [show c.view.kv = c.γk from rfl]
             iexact Ha'
         iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
-          (fun a => remoteAddr (Gg := Gg) (kvR (GF := GF) kvAll c.γk γc) a) hX)
+          (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) kvAll (kvSys (Gg := Gg) c.γk) kvEop) a) hX)
         imodintro
         isplitl []
         · iexact Hmem
@@ -744,10 +791,10 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           · iexact Hmem
           · iexact Ha
       · -- cache: the store of Put inputs at the boot state (kv-style), the cache's pending writes
-        imod kvSys_boot (Gg := Gg) isPut c.γk hlog (distPs d) _ hbl $$ Hetcd with ⟨%γc, Hsys, #Hlb⟩
-        have hcs := cache_start (Gg := Gg) c.view rfl γc eps ns s.ops hnsnd (by omega)
+        obtain ⟨hbf, hgst⟩ := bootSt_cache c.γk hlog (distPs d) _ hbl
+        have hcs := cache_start (Gg := Gg) c.view rfl _ ⟨hch, hbf, hgst⟩ eps ns s.ops hnsnd (by omega)
         rw [show c.view.kv = c.γk from rfl] at hcs
-        imod hcs $$ Hreg Hn Hmem Hsys Hlb with ⟨%ρ, Ho, #Ha⟩
+        imod hcs $$ Hreg Hn Hmem Hetcd with ⟨%ρ, %γc, Ho, #Ha⟩
         imodintro
         iexists ρ
         isplitl [Ho]
@@ -760,13 +807,15 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
           rw [wlShare_cache hk2]
           iexact Ho
         · have hX : ∀ (c' : Nat) (a : GoString), a ∈ ns →
-              membersAt (Gg := Gg) eps c.view ∗ remoteAddr (Gg := Gg) (kvR (GF := GF) isPut c.γk γc) a ⊢
+              membersAt (Gg := Gg) eps c.view ∗
+                  remoteAddr (Gg := Gg) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) c.γk (cacheT γc)) kvEop) a ⊢
                 wlNodeShare (Gg := Gg) (ρ := ρ) s (W64 c') a eps := by
             intro c' a _
             rw [wlNodeShare_cache hk2]
             iintro ⟨#Hm', #Ha'⟩
-            iunfold kvNodePre
-            iexists c.view, γc
+            iexists γc
+            iunfold kvNodePreT
+            iexists c.view
             isplitr
             · ipureintro; exact ⟨rfl, rotateL_plain Hd _, hAs, hV⟩
             isplitl []
@@ -774,7 +823,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
             · rw [show c.view.kv = c.γk from rfl]
               iexact Ha'
           iapply (nodes_of_sole (ρ := ρ) boot hj hns hnoth (membersAt (Gg := Gg) eps c.view)
-            (fun a => remoteAddr (Gg := Gg) (kvR (GF := GF) isPut c.γk γc) a) hX)
+            (fun a => remoteAddr (Gg := Gg) (kvRG (GF := GF) cacheG (kvSysT (Gg := Gg) c.γk (cacheT γc)) kvEop) a) hX)
           imodintro
           isplitl []
           · iexact Hmem
