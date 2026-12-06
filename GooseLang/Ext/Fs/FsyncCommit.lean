@@ -57,6 +57,9 @@ instance osCreatedAtO_persistent (i : Ino) (xo : Option Nat) :
 instance osCommittedO_persistent (xo : Option Nat) : Persistent (osCommittedO (L := L) xo) := by
   cases xo <;> unfold osCommittedO <;> infer_instance
 
+theorem osCreatedAtO_none (i : Ino) : ⊢ osCreatedAtO (L := L) i none := by
+  unfold osCreatedAtO; iempintro
+
 /-- The entry an `osCreatedAtO` names is in the log, as it created the file. -/
 theorem osCreatedAtO_log (st : OsState) (i : Ino) (xo : Option Nat) (hE' : ↑osShN ⊆ E) :
     ⊢ osCreatedAtO (L := L) i xo -∗ treeCtx (gooseOsGS (L := L)) st -∗
