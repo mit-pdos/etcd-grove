@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_proof :
     auth.authStore.lockedReadTx.spec (GF := GF) (hG := hG) := by
   intro st R M
-  wp_start as ⟨#Hinv, Hrd, HR⟩
+  wp_start as ⟨#Hinv, Hrd, HR, %HMon⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -40,7 +40,7 @@ theorem auth.authStore.lockedReadTx.wp_proof :
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
   icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
-  ihave #Hbeok' := Hbeok
+  ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
   subst Hbi

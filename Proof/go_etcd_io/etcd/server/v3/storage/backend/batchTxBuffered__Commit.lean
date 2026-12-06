@@ -71,7 +71,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
     try iframe #
   try simp only [Bool.false_eq_true, ↓reduceIte]
   icases Hcnt with ⟨#Hlb', HWv⟩
-  icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin, -⟩
+  icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin⟩
   wp_method_call
   wp_call
   unfold batchPhys

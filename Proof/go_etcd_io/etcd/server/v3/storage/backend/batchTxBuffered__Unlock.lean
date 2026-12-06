@@ -170,7 +170,7 @@ local macro "bu_commit" S:term:max vw:term:max L:term:max : tactic => `(tactic| 
       try iframe Hlb0
       try iexact HWc
     try simp only [Bool.false_eq_true, ↓reduceIte]
-    icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin, Hbv2⟩
+    icases Hpost with ⟨%st2, %db2, Hown, Hph2, Hg2, %Hfin⟩
     icases Hcnt with ⟨-, HWc⟩
   ))
 
@@ -407,7 +407,7 @@ private theorem unlock_coreC
             bufRc_congr rfl rfl
           ihave #HbrW2 := hbrW2 $$ Hbrw
           bu_commit ({ wbSt P st with win := true }) true (relog P vd st)
-          icases HWc $$ Hbv2 with ⟨HWv, HQ⟩
+          icases HWc with ⟨HWv, HQ⟩
           bu_release
         wp_if_destruct
         · ihave HWc : iprop(bView γ 1 (relog P vd st) -∗ W ∗ Q) $$ [HQw]
@@ -416,7 +416,7 @@ private theorem unlock_coreC
             bufRc_congr rfl rfl
           ihave #HbrW2 := hbrW2 $$ Hbrw
           bu_commit ({ wbSt P st with win := true }) true (relog P vd st)
-          icases HWc $$ Hbv2 with ⟨HWv, HQ⟩
+          icases HWc with ⟨HWv, HQ⟩
           bu_release
         exfalso
         rcases hcond with h | h

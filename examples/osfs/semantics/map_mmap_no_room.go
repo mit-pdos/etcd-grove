@@ -39,7 +39,7 @@ import (
 // (runtime/malloc.go, throw("out of memory")), so no proof claims anything
 // of an execution that runs out of address space.
 //
-// Why: the premise NoMapLockErr (premise_no_map_lock_err.go) excludes mmap's
+// Why: the premise NoMapLockErr (assumption_no_map_lock_err.go) excludes mmap's
 // errors on covered files, ENOMEM included, so that bbolt's Open (its mmap)
 // and a growing commit's remap return no error, where etcd's backend panics on
 // one (backend.go: "cannot open database"). A premise on steps sees the

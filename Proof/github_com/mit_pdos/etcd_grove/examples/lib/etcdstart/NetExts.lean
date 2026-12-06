@@ -54,6 +54,33 @@ file system call fails), the net extension's own (every fault it allows). -/
 /-- Their ghost state: each extension's own. -/
 @[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, ⟨⟩)⟩
 
+/-- **The etcd deployments' semantics, as their statements take it**: each extension's own (the request
+ids' issue record's, the Linux file extension's, `Fs.fs_semantics`, the net extension's, reflection's),
+no step removed; the statements cover the executions that satisfy `etcdEnvAssumption` (2026-12-04, #50;
+`etcdNetExtsSemantics`, the file extension restricted by it, is the proofs' device,
+`etcdstart/EnvTransfer.lean`). -/
+@[reducible] def etcdNetExtsReal : GooseSemantics :=
+  ⟨(idIssue_semantics, Fs.fs_semantics, Net.net_semantics, reflect_semantics, ⟨⟩)⟩
+
+set_option linter.defProp false in
+/-- The statements' programs have the Linux file extension, at its own semantics (by computation). -/
+@[reducible] def etcdNetExtsReal_hasFs :
+    letI := etcdNetExtsReal; letI := etcdNetExtsInterp; letI : ExtSemantics Fs.fsExt := Fs.fs_semantics; HasExt Fs.fsExt :=
+  letI := etcdNetExtsReal; letI := etcdNetExtsInterp; letI : ExtSemantics Fs.fsExt := Fs.fs_semantics
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The statements' programs have the issue record (by computation). -/
+@[reducible] def etcdNetExtsReal_hasIdIssue : letI := etcdNetExtsReal; letI := etcdNetExtsInterp; HasExt idIssueExt :=
+  letI := etcdNetExtsReal; letI := etcdNetExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The statements' programs have the net extension (by computation). -/
+@[reducible] def etcdNetExtsReal_hasNet : letI := etcdNetExtsReal; letI := etcdNetExtsInterp; HasExt Net.netExt :=
+  letI := etcdNetExtsReal; letI := etcdNetExtsInterp
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 attribute [local instance] etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
 
 set_option linter.defProp false in

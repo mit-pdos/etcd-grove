@@ -32387,7 +32387,7 @@ excluded by every spec, unfolded in `raftNode.start`/`onStop` instead of a law.
 
 **Decision:** the Linux file extension (`GooseLang/Ext/Fs/Impl.lean`) gives each file byte a list of
 crash candidates stamped with change numbers; a crash leaves each byte any candidate, independently.
-Client-specific guarantees beyond that are premises the client's theorem states (`Premises.lean`:
+Client-specific guarantees beyond that are premises the client's theorem states (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`):
 `SectorWhole` for etcd's WAL, a known limitation; bbolt's P1), never rules of the semantics.
 
 **Why:** the sector-level rule (`notes/fs-semantics-v2.md`, V5) and the NoTear premise were refuted on
@@ -40172,7 +40172,7 @@ assumption of every crash theorem; `fsExt` needs no change for it.
 - **`durableExt`** (`GooseLang/Ext/Durable`) goes: `examples/lib/durable` is reimplemented over `os`
   (write a temporary file, fsync, rename, fsync the directory) and its specs proved over `fsExt`.
 - The WAL's world assumptions become `fsExt`'s configuration C plus "no CRC32-Castagnoli collision on
-  torn data" (a premise of the WAL's theorems). Whether `SectorWhole` (`GooseLang/Ext/Fs/Premises.lean`)
+  torn data" (a premise of the WAL's theorems). Whether `SectorWhole` (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`))
   is needed is decided by the proof; the target is to need it for no safety statement (a read of a
   crash image outside `walImg` may fail, which every read spec allows).
 
@@ -40516,7 +40516,7 @@ fail, and `fsExt` lets every system call fail, so those panics are reachable. Th
 environment assumption, "no I/O errors on these files", made on executions (not an opaque `diskOk`, and
 not "no panic at these sites", which would assume the conclusion).
 
-**Decision.** A premise on steps, `NoIoErr S` (`GooseLang/Ext/Fs/Premises.lean`), a filter of
+**Decision.** A premise on steps, `NoIoErr S` (`GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`)), a filter of
 `fsSemWithS` like minibolt's P1: for the calls on a file or path `S : IoSet` covers (files by inode at the
 step, paths by the call's argument), the errno is 0 **whenever the semantics has an outcome with errno 0
 for that call from that state**. Phrasing it relative to the semantics' own successes, rather than
@@ -40525,7 +40525,7 @@ that success) and makes it exclude nothing the configuration's limits force: `EF
 `EMFILE`, a path call that cannot succeed, stay. The lock calls are not covered (independent of the lock
 semantics being added on `wal-c-locks`). In Iris, `FsStepSat (NoIoErr S)` with `wp_ext_post`/`wp_ext_postS`
 (`WpPost.lean`) turns the existing specs into error-free ones without re-proving them. Go example:
-`examples/osfs/semantics/premise_no_io_err.go` (evidence: assumed).
+`examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`) (evidence: assumed).
 
 **Open** (`notes/wal-units/noioerr.md`): the Iris specs so far take every inode covered; restricting to the
 WAL's files needs a data-step lifting that sees the tree. Recommended for the server's theorem: every
@@ -40567,8 +40567,8 @@ only for a removed directory, as Linux does, and a premise excluding it there wo
 Not covered, though named in the approval: `LstatDir` (its outcome `isDir = 0` is both a non-directory and a
 failed `lstat` of a directory, so there is no success to name; the WAL never reaches it on a directory) and
 the queries `PathKind`, `FdKind` (one answer from each state; "covering" them would add text and exclude
-nothing). Go example: `premise_no_io_err.go` (assumed; measured as support on C:
-`premise_no_io_err_test.go`).
+nothing). Go example: `premise_no_io_err.go` (renamed 2026-12-05: `assumption_no_io_err.go`) (assumed; measured as support on C:
+`premise_no_io_err_test.go` (renamed 2026-12-05: `assumption_no_io_err_test.go`)).
 
 **Not an I/O error: `EFBIG` at `maxBytes`** (unit `noioerr`, second session). A write that reaches ext4's
 `s_maxbytes` fails whatever the premise (no success exists there), so an error-free flush needs the tail's
@@ -40766,11 +40766,11 @@ success, or any nonzero errno, `ENOMEM` included (Linux's `ENOMEM` for want of a
 `mm/mmap.c`; the non-returning outcome assumed, as Perennial's, and matching Go's runtime, which ends
 a program whose heap finds no room with a fatal error).
 
-**Decision (premise, `GooseLang/Ext/Fs/Premises.lean`).** `MapLockOk "Mmap"` is now errno 0 or the
+**Decision (premise, `GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`)).** `MapLockOk "Mmap"` is now errno 0 or the
 step to itself (`e' = ExternalOp fsExt.name "Mmap" (Val v)`), no longer `ENOMEM`: a covered `mmap`
 returns a mapping or does not return. `noMapLockErr_keeps` is still proved: from a failing `mmap`,
 the success where the heap has room (`heapRendered_map`, the given failure's heap with the new
-cells), the stall where it has none. Go example: `premise_no_map_lock_err.go` (updated).
+cells), the stall where it has none. Go example: `premise_no_map_lock_err.go` (renamed 2026-12-05: `assumption_no_map_lock_err.go`) (updated).
 
 **What it cost.** An operation of the extension was atomic (every step a value); `mmap` no longer is.
 `fsOp_atomic` takes `[FsRetOp o]` (an instance per operation but `"Mmap"`); the lifting lemmas
@@ -40782,7 +40782,7 @@ an accessor opened at each step and closed again with its resource when the call
 opens the invariant through the accessor instead of `wp_atomic`. No closed theorem's statement
 changed.
 
-**Rejected.** A premise that sees the heap (a change to `fsSemWithS`'s `StepPrem` type, every premise
+**Rejected.** A premise that sees the heap (a change to `fsSemWithS`'s `StepPrem` (renamed 2026-12-05: `StepAssumption`) type, every premise
 and proof over it); a named premise "no `ENOMEM`" on the closed theorems (false of a full address
 space, unlike Go's own allocator, which the model already treats as not returning); the stall as a
 special errno the trusted `unix.Mmap` model retries on (the trusted Go model, not the semantics,
@@ -40796,7 +40796,7 @@ nonnegative fds, and from such a state it has no success, so `NoIoErr` keeps eve
 (`EMFILE`). bbolt-inv found `madvise` the reason `DB.Close_ownNoErr` keeps its escape: its trusted
 model returned an arbitrary errno with no step of the extension, so no premise on steps constrains it.
 
-**Decision 1 (premise, `GooseLang/Ext/Fs/Premises.lean`; no change to the semantics).**
+**Decision 1 (premise, `GooseLang/Ext/Fs/Premises.lean` (renamed 2026-12-05: `GooseLang/Ext/Fs/Assumptions.lean`); no change to the semantics).**
 `NoMapLockErr` (pending review already) gets a clause for `open`: `MapLockCovers "Open"` is an `open` of
 a covered path (`S.path`) from a state with no free fd; `MapLockOk "Open"` is `EINTR` with fd `-1` (or
 errno 0, which the semantics does not have there). Every model of `open` in `TrustedCode/os.lean`
@@ -40806,7 +40806,7 @@ call does not return when the model is out of fds: fd exhaustion treated as memo
 of an accepted `open`: `isFsStep_open_eintr`) and `noIoErr_noMapLockErr_keeps` (no longer through
 disjointness alone: with no free fd both premises name `open`; the kept step is the outcome with errno 0
 if the semantics has one, else `EINTR`, where `NoIoErr` says nothing) are proved. Go example:
-`examples/osfs/semantics/premise_no_map_lock_err.go` (updated; evidence: `EMFILE` at
+`examples/osfs/semantics/premise_no_map_lock_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_map_lock_err.go`) (updated; evidence: `EMFILE` at
 `RLIMIT_NOFILE` documented, open(2); the non-returning outcome assumed).
 
 *Why a premise and not a stall rule in `FsStep`* (the task's first suggestion, as S3b's `MmapStall`):
@@ -43120,11 +43120,11 @@ term-0 case can make raft panic (`notes/specs-only/ledger.md`, 2026-11-29, #64).
 
 The user's rulings are in CLAUDE.md, "Top-level results and trust" (that section binds; this entry
 only records what they superseded). The premise-witness gate (`etc/premise-witness.py`, its baseline,
-`premise_sat%` witnesses required of every top-level statement, 2026-11-24) is gone: "we should not
+`premise_sat%` (renamed 2026-12-05: `assumption_sat%`) witnesses required of every top-level statement, 2026-11-24) is gone: "we should not
 need witnesses for 'premise' satisfiability"; a statement takes no premise on its deployment (checked
 in Go by `WellFormed`), unproved assumptions are named axioms, and the evidence that a theorem is not
 vacuous is a Go test running the real programs on concrete deployments. The existing
-`TopLevelWitness.lean` files and `Robustness/PremiseSat.lean` stay until their owners remove them
+`TopLevelWitness.lean` files and `Robustness/PremiseSat.lean` (renamed 2026-12-05: `Robustness/AssumptionSat.lean`) stay until their owners remove them
 (vr's is deleted). `Proof/<example>/TopLevelDefs.lean` (2026-11-18) is superseded for new examples by
 the statement file holding the trusted definitions (vr's); older examples convert over time (#76).
 

@@ -49,9 +49,9 @@ package initialization (which gives `etcdserver`'s and `leasehttp`'s), the serve
 lessor `leasehttp.NewHandler` takes, the read view `ApplyWaitCommit` takes, the cluster and KV fields of the hashKV and
 downgrade handlers, and, #85 h36, the `/version` handler's cluster field and its `Version()` contract,
 `etcdhttp.verSrvOk`), and a reader slot of `s.lgMu` (`srvLgReader s`, which `HashKVHandler` and
-`DowngradeEnabledHandler` borrow for `s.Logger()`), given back. **Deferred** (#85 7430678351): the approved text also
-takes `net.http.godebugHttpmuxgo121 ≠ go!"1"` (the mux's axioms and `RaftHandler.spec` do); the dist line's callers get
-it only with the top-level change S4, so it is not a premise yet (its slot is marked in the statement). Stronger
+`DowngradeEnabledHandler` borrow for `s.Logger()`), given back. It also takes
+`net.http.godebugHttpmuxgo121 ≠ go!"1"` (the mux's axioms and `RaftHandler.spec` do; #85 S4, 2026-12-05, approved by
+Upamanyu, 7436961410: deferred until the top-level statements carry the launch condition, #85 7430678351). Stronger
 than the statement it replaced (#84 S4 track B, 2026-12-04: whose post was the opaque `peerHandlerOf`, which only
 `PeerServe_dist`'s axiom read; both deleted):
 it says every answer of etcd's peer handler keeps `raftProto`, and that serving every request `raftProto` admits
@@ -82,7 +82,8 @@ abbrev NewPeerHandler_dist.spec : Prop :=
   ∀ (lg s : Loc) (γn : NetNames GF) (id : w64) (τ : SrvTr GF) (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames)
     (pa : GoString),
   dirHostsDistinct γn.dir → go!"http://" ++ pa ∈ γn.dir id →
-  -- (#85 S2, deferred to S4, #85 7430678351: `net.http.godebugHttpmuxgo121 ≠ go!"1" →`)
+  -- the launch's `httpmuxgo121` GODEBUG setting not `1` (#85 S4, approved 7436961410)
+  net.http.godebugHttpmuxgo121 ≠ go!"1" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.etcdhttp ∗
       zapLoggerOk lg ∗ srvNetMember γn s id τ ∗ isServerReqM on s E ρ ∗ srvPeerServeOk s E ρ ∗
       srvLgReader s }}
