@@ -2,7 +2,8 @@
 Lean-first (no Rocq counterpart).
 
 The proof of `roundTrip`: the request appended to the conversation's requests (`k.reqs`), its frame
-allowed by `reqP`; `send`, then `recv` (a failure of either gives the connection up, `convDead`). The
+allowed by `reqP` (the answers read so far, `convC`'s lower bound of `k.anss`, as many as the requests
+before it); `send`, then `recv` (a failure of either gives the connection up, `convDead`). The
 frame read is the server's next answer: `ansP`'s fact of what was read (its slot the conversation's,
 `depSlotOf_agree`; its answers comparable with those read, `mono_list_lb_valid`), parsed by
 `ans_parse` (the answers' bodies shorter than `2 ^ 63`, so a frame's header determines its body).
@@ -57,8 +58,13 @@ theorem roundTrip.wp_proof (wp_send : send.spec (GF := GF) (hG := hG))
     unfold reqP
     iexists γs, k, rs ++ [r]
     iframe Hslot Hrlb Hca
+    isplitr
+    · ipureintro
+      exact ⟨by rw [List.map_append, List.map_singleton, frames_snoc], Hok⟩
+    iexists ans
+    iframe Hanslb
     ipureintro
-    exact ⟨by rw [List.map_append, List.map_singleton, frames_snoc], Hok⟩
+    simp [Hlen]
   try wp_auto
   wp_apply wp_send c cn false a reqP (frames (rs.map encReq)) b (encReq r) dq $$ [Hb Hsend]
     as %okS ⟨%w, Hb, Hsend, %Hw⟩

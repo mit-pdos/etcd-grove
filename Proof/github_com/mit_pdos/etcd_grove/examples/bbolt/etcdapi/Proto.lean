@@ -317,10 +317,14 @@ def convSlot (cn : Nat) (γs : SlotNames) (k : ConvNames) : IProp GF :=
   iprop(depSlotOf (Gg := hG.goose_globalGS) cn γs k ∗
     depSlotInv (Gg := hG.goose_globalGS) cn γs convReady (convDeposit k) (fun (_ : Unit) => iprop(True)))
 
-/-- **What the checker writes on `cn`**: the frames of its conversation's requests. -/
+/-- **What the checker writes on `cn`**: the frames of its conversation's requests, request `i+1`
+only once it holds the answers `0..i` (a lower bound of `k.anss` at least `rs.length - 1` long: the
+server, whose authority of `k.anss` is at the answers it wrote, never reads a request past an answer
+it failed to send; `reqP_anss_le`). -/
 def reqP : Proto GF := fun cn W =>
   iprop(∃ (γs : SlotNames) (k : ConvNames) (rs : List Req), convSlot cn γs k ∗
-    monoListLbOwn k.reqs rs ∗ ⌜W = frames (rs.map encReq) ∧ reqsOk rs⌝ ∗ commitAsked k rs)
+    monoListLbOwn k.reqs rs ∗ ⌜W = frames (rs.map encReq) ∧ reqsOk rs⌝ ∗ commitAsked k rs ∗
+    ∃ ans : List Ans, monoListLbOwn k.anss ans ∗ ⌜rs.length ≤ ans.length + 1⌝)
 
 /-- The answer `a` to the `i`-th request `r` of `rs`, of the conversation `k` (the table of the file
 header). -/
@@ -445,6 +449,42 @@ theorem conv_register (E : CoPset) (hE : (↑netSlotN : CoPset) ⊆ E) (c : GoIn
   · ipureintro; rfl
   simp
   itrivial
+
+/-- **The server's bound from the requests read** (for `serveSession`): the requests `rs` of a prefix
+`W` the protocol allows on the connection `cn` of slot `γs`, keyed `k`, are at most one more than the
+answers of the server's authority of `k.anss` (kept). With `rs.length = n + 1`: `n ≤ ans.length`. -/
+theorem reqP_anss_le (cn : Nat) (γs : SlotNames) (k : ConvNames) (ans : List Ans) (W : List w8) :
+    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗ monoListAuthOwn k.anss 1 ans -∗
+      reqP (GF := GF) cn W -∗
+      monoListAuthOwn k.anss 1 ans ∗ ∃ rs : List Req, monoListLbOwn k.reqs rs ∗
+        ⌜W = frames (rs.map encReq) ∧ reqsOk rs ∧ rs.length ≤ ans.length + 1⌝ := by
+  iintro #Hof Ha HP
+  unfold reqP
+  icases HP with ⟨%γs', %k', %rs, #Hslot, #Hlb, ⟨%Hw, %Hok⟩, -, %ans', #Halb, %Hle⟩
+  unfold convSlot
+  icases Hslot with ⟨#Hof', -⟩
+  icases depSlotOf_agree (Gg := hG.goose_globalGS) cn γs γs' k k' $$ Hof Hof' with %Hag
+  obtain ⟨rfl, rfl⟩ := Hag
+  ihave %Hv := mono_list_auth_lb_valid (GF := GF) k.anss 1 ans ans' $$ Ha Halb
+  have hl := Hv.2.length_le
+  iframe Ha
+  iexists rs
+  iframe Hlb
+  ipureintro
+  exact ⟨Hw, Hok, by omega⟩
+
+/-- `reqP_anss_le` for a prefix `W` of `n + 1` requests (every request list whose frames are `W` is
+`n + 1` long: what the server's parse of `W` gives): `n ≤ ans.length`. -/
+theorem reqP_anss_le_succ (cn : Nat) (γs : SlotNames) (k : ConvNames) (ans : List Ans) (W : List w8)
+    (n : Nat) (hW : ∀ rs : List Req, W = frames (rs.map encReq) → rs.length = n + 1) :
+    ⊢ depSlotOf (Gg := hG.goose_globalGS) cn γs k -∗ monoListAuthOwn k.anss 1 ans -∗
+      reqP (GF := GF) cn W -∗ monoListAuthOwn k.anss 1 ans ∗ ⌜n ≤ ans.length⌝ := by
+  iintro #Hof Ha HP
+  icases reqP_anss_le cn γs k ans W $$ Hof Ha HP with ⟨Ha, %rs, -, ⟨%Hw, -, %Hle⟩⟩
+  iframe Ha
+  ipureintro
+  have := hW rs Hw
+  omega
 
 end register
 

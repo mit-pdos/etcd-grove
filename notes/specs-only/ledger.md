@@ -19899,3 +19899,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `checkRound.spec` and `Check.spec` take `[ThreadBoundLe GF (2 ^ 30)]` and `levelTok 0` in the pre and the post, as
   `etcd/dist/client`'s `CallAll.spec` (the wait group is `sync.tokJoinL` at level `0`); W4 discharges them from the
   statement's `2^30 - 1` with no new premise. `Check` re-proved. Decided: OK (coordinator-E, #88 7454443186).
+- **Ninth (H35; request #88 w3-reqp, the lead's (B)).** W3's `serveSession` could not exclude a branch where an op's
+  `send` failed (the answer not written, `k.anss`'s authority unchanged) and the next `recv` returned another request:
+  `reqP` let the checker write request `i+1` without holding answer `i`. Change (a definition, `Proto.lean`): `reqP`
+  carries `∃ ans, monoListLbOwn k.anss ans ∗ ⌜rs.length ≤ ans.length + 1⌝`; the server's side is
+  `reqP_anss_le`/`reqP_anss_le_succ` (from `reqP` of `n + 1` requests and the authority at `ans`, `n ≤ ans.length`).
+  No spec text changes; `roundTrip` re-proved from `convC`'s lower bound (`ans.length = rs.length`), `oneShot`,
+  `session`, `defrag` unchanged (they write through `roundTrip`). Decided: OK (coordinator-E, #88 7454638768).

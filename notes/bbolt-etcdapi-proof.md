@@ -574,6 +574,10 @@ checkRound,Check}.lean`. What differs from the design above, and why:
   caller's `levelTok 0` at each `Add`), and `checkRound.spec`/`Check.spec` have neither (only
   `receiptBound`); fix: both take `threadBound GF ≤ 2 ^ 30` (or `[ThreadBoundLe GF (2 ^ 30)]`) and `levelTok 0`
   in the pre and post, as `etcd/dist/client`'s `CallAll.spec`.
+- **`reqP` waits for the answers** (H35, 2026-12-06; #88 7454638768, ledger W2 "Ninth"): `reqP` carries a lower
+  bound `ans` of `k.anss` with `rs.length ≤ ans.length + 1` (request `i+1` written only once answers `0..i` are held),
+  so `serveSession`, its authority of `k.anss` at the answers it wrote, cannot read a request past a failed `send`
+  (`Proto.reqP_anss_le`, `reqP_anss_le_succ`); on the checker's side only `roundTrip` changed (`convC`'s lower bound).
 
 Laws left for the proof stage (W2a/W2c): allocation (`EtcdapiGS`, `logInv`, `clkInv`, round 0), the clock's bump
 (`now`, the round's start), a token's issue (`histOwn q ⊢ histOwn (q/2) ∗ tokFresh … (q/2)`), the decisions
