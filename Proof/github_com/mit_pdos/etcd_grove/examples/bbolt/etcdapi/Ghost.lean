@@ -133,6 +133,14 @@ instance : DecidableRel clkLt := fun a b => by unfold clkLt; infer_instance
 /-- `never` (`1<<63 - 1`), the return time of an operation whose outcome is unknown. -/
 def neverN : Nat := 2 ^ 63 - 1
 
+/-- Go's `never` is `neverN`. -/
+theorem sint_never : sint.Z (W64 9223372036854775807) = ((neverN : Nat) : Int) := by
+  unfold neverN; rfl
+
+/-- A non-negative `int64` is its `Nat`. -/
+theorem sint_eq_toNat (w : w64) (h : 0 ≤ sint.Z w) : sint.Z w = ((w.toNat : Nat) : Int) := by
+  word
+
 /-! ## Tokens and events -/
 
 /-- A recorded operation's token: fresh ghost names, allocated between its call reading and its
@@ -921,6 +929,29 @@ theorem tok_askCommit (tok : Tok) (t : TxnA) (τ : Clk) :
     ipureintro; rfl
   · iexists τ
     iexact Hc
+
+/-- **Some reading of the clock** (a client's first `history.now` needs an earlier reading). -/
+theorem clk_lb_any :
+    £ 1 ∗ clkCtx (GF := GF) ⊢ |={⊤}=> ∃ τ, clkLb (GF := GF) τ := by
+  iintro ⟨Hlc, #Hclk⟩
+  unfold clkCtx
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hclk with ⟨Hci, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hci with Hci
+  unfold clkInv
+  icases Hci with ⟨%L, %cur, Ha, Hc, %hL⟩
+  ihave #Hlb := monoListLbOwn_get eg.clk 1 L $$ Ha
+  imod Hclose $$ [Ha Hc] with -
+  · inext
+    iexists L, cur
+    iframe
+    ipureintro; exact hL
+  imodintro
+  iexists cur
+  unfold clkLb
+  iexists L
+  iframe Hlb
+  ipureintro
+  exact List.mem_of_getLast? hL.1
 
 end lend
 
