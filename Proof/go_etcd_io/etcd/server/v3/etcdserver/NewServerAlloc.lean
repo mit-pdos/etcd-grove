@@ -584,8 +584,15 @@ theorem srvMemberBoot_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w
     iframe Hcursor Ha Hc Hl Hpd Hhi
     iexists _
     iexact Hn
-  iapply (idutil.idMember_intro _ x (idPfxOf (W16 (uint.Z id))) srvFloorFacts rfl)
-  iframe Hcl Hpi Hkf
+  iapply (idutil.idMember_intro (GF := GF)
+    (⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩ : IdNames)
+    x (idPfxOf (W16 (uint.Z id))) srvFloorFacts rfl)
+  isplitr
+  · iexact Hcl
+  isplitr
+  · iexact Hpi
+  isplitr
+  · iexact Hkf
   isplitr
   · iunfold idNoZero
     iexact H0
