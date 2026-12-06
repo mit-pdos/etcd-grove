@@ -553,7 +553,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨-, -, -, -, -, %h, -⟩
     ipureintro; rw [h]; rfl
-  ihave #HaLL := srvAuthLeaseLb_of_server s E γr (Or.inl hM) $$ []
+  ihave #HaLL := srvAuthLeaseLb_of_server E.authOn s E γr (Or.inl hM) $$ []
   · iframe #
   icases v3rpc.srvHeaderFacts_server E.authOn s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := etcdstart.srvLeaseRd_lessorRd s E lm $$ Hlr
