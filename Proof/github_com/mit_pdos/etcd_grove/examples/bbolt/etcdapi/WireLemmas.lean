@@ -106,6 +106,30 @@ theorem encEnts_append (a b : List BoltEnt) : encEnts (a ++ b) = encEnts a ++ en
 theorem encEnts_singleton (x : BoltEnt) : encEnts [x] = encStr x.1 ++ encStr x.2 := by
   simp [encEnts]
 
+/-- Decoding an encoded string's header: its 8 bytes are the length. -/
+theorem encStr_dec {bs y rest : List w8} (h : bs = encStr y ++ rest) (hb : bs.length < 2 ^ 63) :
+    8 ≤ bs.length ∧ leToU64 (bs.take 8) = W64 y.length ∧ bs.drop 8 = y ++ rest ∧
+      y.length < 2 ^ 63 := by
+  subst h
+  have hl : (u64Le (W64 y.length)).length = 8 := by simp [u64Le_length]
+  simp only [encStr, encU64, List.append_assoc] at hb ⊢
+  refine ⟨by rw [List.length_append, hl]; omega, ?_, ?_, ?_⟩
+  · rw [List.take_left' hl, u64Le_to_word]
+  · rw [List.drop_left' hl]
+  · simp [hl] at hb; omega
+
+/-- What `dec.u64` leaves, as `dec.str`/`dec.pairs`/... use it. -/
+theorem u64_dec_facts {bs rest1 : List w8} {n : w64} {ok ok1 : Bool}
+    (Hn : if 8 ≤ bs.length then n = leToU64 (bs.take 8) ∧ rest1 = bs.drop 8 ∧ ok1 = ok
+      else n = W64 0 ∧ rest1 = bs ∧ ok1 = false) :
+    rest1 <:+ bs ∧ (ok1 = true → ok = true) ∧
+      (8 ≤ bs.length → n = leToU64 (bs.take 8) ∧ rest1 = bs.drop 8 ∧ ok1 = ok) := by
+  split at Hn
+  · obtain ⟨h1, rfl, rfl⟩ := Hn
+    exact ⟨List.drop_suffix _ _, id, fun _ => ⟨h1, rfl, rfl⟩⟩
+  · obtain ⟨_, rfl, rfl⟩ := Hn
+    exact ⟨List.suffix_refl _, (fun h => by cases h), (fun h => absurd h (by assumption))⟩
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial

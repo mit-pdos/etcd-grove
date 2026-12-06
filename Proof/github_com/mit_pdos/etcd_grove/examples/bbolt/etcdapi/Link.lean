@@ -11,7 +11,9 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyBucket
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copyState
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__bool1
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__byte1
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__u64
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dump
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc__bool1
@@ -106,9 +108,17 @@ theorem dec.wp_byte1 :
     EtcdGrove.bbolt_etcdapi.dec.byte1.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.byte1.wp_proof
 
+theorem dec.wp_bool1 :
+    EtcdGrove.bbolt_etcdapi.dec.bool1.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.bool1.wp_proof dec.wp_byte1
+
 theorem dec.wp_u64 :
     EtcdGrove.bbolt_etcdapi.dec.u64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.u64.wp_proof
+
+theorem dec.wp_str :
+    EtcdGrove.bbolt_etcdapi.dec.str.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.str.wp_proof dec.wp_u64
 
 theorem enc.wp_byte1 :
     EtcdGrove.bbolt_etcdapi.enc.byte1.spec (GF := GF) (hG := hG) :=
