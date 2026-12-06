@@ -1171,8 +1171,10 @@ func removeAt(pend []Input, i int) []Input {
 	return append(out, pend[i+1:]...)
 }
 
-// closure adds to s every configuration reachable by pending writes taking effect.
-func closure(s state) state {
+// closure adds to s every configuration reachable by pending writes taking effect at a revision
+// of at most max: a pending write never lowers the revision, so a configuration above max is
+// skipped with every one reachable from it.
+func closure(s state, max int64) state {
 	out := state{}
 	work := append([]mcfg{}, s...)
 	for len(work) > 0 {
@@ -1185,10 +1187,22 @@ func closure(s state) state {
 		}
 		for i, w := range c.pend {
 			st, _ := mstep(w, c.st)
-			work = append(work, mcfg{st: st, pend: removeAt(c.pend, i)})
+			if st.rev <= max {
+				work = append(work, mcfg{st: st, pend: removeAt(c.pend, i)})
+			}
 		}
 	}
 	return out
+}
+
+// maxRev is the highest revision a configuration may be at to answer out, an answer (not an
+// error: Model's Step): one that is not a refusal carries the store's revision after the call,
+// which is at least the configuration's; a refusal carries none (any revision: the largest int64).
+func maxRev(out Output) int64 {
+	if out.Fail != FNone {
+		return 1<<63 - 1
+	}
+	return out.Rev
 }
 
 // step returns the configurations c steps to by (in, out): a call that returned no error took
@@ -1215,19 +1229,29 @@ func step(c mcfg, in Input, out Output) []mcfg {
 // returned no error took effect at once and answered as the model; a call refused
 // deterministically (Output.Fail) did nothing and was refused as the model refuses it; a failed
 // write may take effect at any later time, or never; a failed read constrains nothing.
+//
+// A state stands for the configurations reachable from its own by pending writes taking effect
+// (TxnModel.lean's model state): Step first adds those it needs (closure, only those at a
+// revision the answer allows: maxRev), then steps each, so that a state holds no configuration
+// only a late effect reaches (a history with p failed writes that never took effect would
+// otherwise carry about p! configurations, each a copy of the store, in every state). An error's
+// step needs none: a failed write becomes pending, a failed read does nothing.
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return state{mcfg{st: store{rev: 1}}} },
 		Step: func(st, input, output any) (bool, any) {
 			in := input.(Input)
 			out := output.(Output)
+			cs := st.(state)
+			if !out.Err {
+				cs = closure(cs, maxRev(out))
+			}
 			next := state{}
-			for _, c := range st.(state) {
+			for _, c := range cs {
 				for _, d := range step(c, in, out) {
 					next = addConfig(next, d)
 				}
 			}
-			next = closure(next)
 			return len(next) > 0, next
 		},
 		Equal: func(a, b any) bool {
