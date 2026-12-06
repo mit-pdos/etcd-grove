@@ -91,7 +91,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalCon
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 
 /-- **The far side's store**: the paxos register (see the file header). -/
-def woR (Γ : Names) : RBase GF (Option GoString) BStr BStr BStr where
+def woR.vals (Γ : Names) : RVals GF (Option GoString) BStr BStr BStr where
   B := woB
   sysState σ := own_state Γ σ
   Eop := paxosEop
@@ -111,9 +111,12 @@ def woR (Γ : Names) : RBase GF (Option GoString) BStr BStr BStr where
       omega
     · simp
 
+/-- The store, its values fixed (the `⌜x = iv i⌝` instance). -/
+abbrev woR (Γ : Names) : RBase GF (Option GoString) BStr BStr BStr := (woR.vals Γ).toR
+
 instance woR_timeless (Γ : Names) (σ : Option GoString) :
     Timeless ((woR (GF := GF) Γ).sysState σ) := by
-  unfold woR; simp only; infer_instance
+  unfold woR woR.vals; simp only; infer_instance
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
@@ -123,7 +126,7 @@ theorem lin_opAU [NetProtoGS] [RemoteGS] (Γ : Names) (i : BStr) (Φ : BStr → 
     lin (Gg := Gg) (woR Γ) i Φ ⊢ opAU Γ i.1 (fun w => Φ (bnd w i)) := by
   refine (lin_linF (woR Γ) i Φ).trans ?_
   unfold linF opAU
-  simp only [woR, woB, woStep_eq]
+  simp only [woR, woR.vals, woB, woStep_eq]
   exact .rfl
 
 end base

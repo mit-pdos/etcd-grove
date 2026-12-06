@@ -180,7 +180,8 @@ theorem Codec.wp_proof : Codec.spec (GF := GF) (hG := hG) := by
   wp_func_lits
   wp_auto
   iapply HΦ
-  unfold codecOk woR
+  iapply codecOk_ofValues
+  unfold codecOkV woR.vals
   simp only
   isplitr
   · -- EncIn
@@ -339,17 +340,16 @@ theorem lintestN_paxos :
 
 /-- Distinct outputs have distinct bytes. -/
 theorem woR_encOut_inj (Γ : Names) (o o' : BStr)
-    (h : (woR (Gg := hG.goose_globalGS) Γ).encOut ((woR (Gg := hG.goose_globalGS) Γ).ov o) =
-      (woR (Gg := hG.goose_globalGS) Γ).encOut ((woR (Gg := hG.goose_globalGS) Γ).ov o')) :
+    (h : (woR (Gg := hG.goose_globalGS) Γ).encOut o = (woR (Gg := hG.goose_globalGS) Γ).encOut o') :
     o = o' := by
-  simp only [woR, encOutV_outV, encOutB] at h
+  simp only [woR, woR.vals, RVals.toR, RWire.ofValues, encOutV_outV, encOutB] at h
   exact Subtype.ext (List.cons.inj h).2
 
 /-- The empty string, bounded. -/
 def bEmpty : BStr := ⟨[], by simp⟩
 
 /-- **porcupine's model is the pending-writes model** of the far side's store `woR Γ`. -/
-theorem woS_pendDec (Γ : Names) : PendDec (woR (Gg := hG.goose_globalGS) Γ) (woS (GF := GF)) :=
+theorem woS_pendDec (Γ : Names) : PendDecV (woR.vals (Gg := hG.goose_globalGS) Γ) (woS (GF := GF)) :=
   .ofTotal (fun _ => rfl) {
   init := rfl
   ok s i o := linkv.pM_step woB woDec s _ i _ (woDec_box i false o)
@@ -439,14 +439,16 @@ theorem Orch.wp_proof
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hlen' : sint.Z addrs.len = (github_com.xiang90.paxos.nC : Int) := by
     have := Hal.1; rw [serveAddrs_length] at this; word
-  wp_apply wp_Check (woR Γ) woS γp m addrs cfgD.serveAddrs cd _ (W64 1) d pendN_paxos
-    lintestN_paxos (woS_pendDec Γ) (woR_encOut_inj Γ) (fun st => woR_timeless Γ st) hrb
+  ihave #Hm' := EtcdGrove.lintest.isModel_const woS m $$ Hm
+  wp_apply wp_Check (woR Γ) (EtcdGrove.lintest.LinFam.const woS) (woR.vals Γ).dec γp m addrs
+    cfgD.serveAddrs cd _ (W64 1) d pendN_paxos
+    lintestN_paxos (PendDecV.toF (woS_pendDec Γ)) (woR_encOut_inj Γ) (fun st => woR_timeless Γ st) hrb
     (by rw [hlen']; omega) (by decide) (by rw [hlen']; simp; omega) 3 (by decide) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
     iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
         (functions github_com.xiang90.paxos.examples.paxosnet.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (woR (Gg := hG.goose_globalGS) Γ).iv i⌝)) from wp_Gen)
+        (fun x => iprop(∃ i, ⌜x = (woR.vals (Gg := hG.goose_globalGS) Γ).iv i⌝)) from wp_Gen)
   iapply HΦ
   itrivial
 
@@ -516,7 +518,8 @@ theorem runClient.wp_proof
   isplit
   · -- the operation: client `c`'s proposal
     iapply opMaybe_svcOp
-    unfold opMaybe
+    iapply opMaybe_ofValues
+    unfold opMaybeV
     iintro %sys %i %Φo
     iintro !> %Φr ⟨%Hsys, HL, -⟩ HΦr
     subst Hsys
