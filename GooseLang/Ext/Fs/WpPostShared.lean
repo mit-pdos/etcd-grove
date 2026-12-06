@@ -29,11 +29,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
 variable {s : Stuckness} {E : CoPset}
 
 /-- The tree's interpretation, with the shared invariant, gives the fact
-`QP` the caller's resources `F` give through the claims' authority (`hF`), and the state's
-well-formedness and roots. -/
-theorem treeCtx_readS (R : Roots) (F : IProp GF) (QP : OsState → Prop)
-    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
-      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜QP st⌝)
+`QP` the caller's resources `F` give through the claims' and the directory fds' authorities (`hF`),
+and the state's well-formedness and roots. -/
+theorem treeCtx_readSD (R : Roots) (F : IProp GF) (QP : OsState → Prop)
+    (hF : ∀ st Γn (Γdf : GMap w64 (Ino × DirPhS)), st.fs.roots = R →
+      NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      (∀ fd, (Γdf !! fd).map (·.1) = (st.proc.dfds !! fd).map (·.ino)) →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗
+        gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γdfS Γdf -∗ F -∗ ⌜QP st⌝)
     (st : OsState) (hE' : ↑osShN ⊆ E) :
     ⊢ osSharedInv (L := L) R -∗ F -∗ treeCtx (gooseOsGS (L := L)) st -∗
       |={E}=> ⌜QP st ∧ FsTreeWf st ∧ st.fs.roots = R⌝ ∗ F ∗ treeCtx (gooseOsGS (L := L)) st := by
@@ -48,7 +51,7 @@ theorem treeCtx_readS (R : Roots) (F : IProp GF) (QP : OsState → Prop)
   icases gAuth_lookup _ _ _ _ _ _ $$ Has Hs with %hVs
   simp only [histMap, GMap.lookup_singleton_eq, Option.some.injEq, Prod.mk.injEq] at hVs
   obtain ⟨hR, rfl⟩ := hVs
-  icases hF st Γn hR hcoh.2 $$ HAn HF with %hP
+  icases hF st Γn Γdf hR hcoh.2 hns.2.fds $$ HAn Hadfs HF with %hP
   imod Hclose $$ [Hs HAn Halen HAlog] with -
   · inext; iexists _, Γn; iframe; ipureintro; exact hcoh
   imodintro
@@ -63,12 +66,25 @@ theorem treeCtx_readS (R : Roots) (F : IProp GF) (QP : OsState → Prop)
   iframe
   ipureintro; exact hns
 
-/-- **A weakest precondition of a file-system call in the shared mode, strengthened by its steps
-from the states the caller's resources `F` read** (see the file header). -/
-theorem wp_fs_postSh (o : String) (v : val) (hv : v.isPanic = false) (R : Roots) (F : IProp GF)
-    (QP : OsState → Prop)
+/-- `treeCtx_readSD` for a fact the claims alone give. -/
+theorem treeCtx_readS (R : Roots) (F : IProp GF) (QP : OsState → Prop)
     (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
       ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜QP st⌝)
+    (st : OsState) (hE' : ↑osShN ⊆ E) :
+    ⊢ osSharedInv (L := L) R -∗ F -∗ treeCtx (gooseOsGS (L := L)) st -∗
+      |={E}=> ⌜QP st ∧ FsTreeWf st ∧ st.fs.roots = R⌝ ∗ F ∗ treeCtx (gooseOsGS (L := L)) st := by
+  exact treeCtx_readSD R F QP
+    (fun st Γn _ hR hcoh _ => by iintro HA _ HF; iapply hF st Γn hR hcoh $$ HA HF) st hE'
+
+/-- **A weakest precondition of a file-system call in the shared mode, strengthened by its steps
+from the states the caller's resources `F` read** (see the file header); `hF` also sees the directory fds' authority. -/
+theorem wp_fs_postShD (o : String) (v : val) (hv : v.isPanic = false) (R : Roots) (F : IProp GF)
+    (QP : OsState → Prop)
+    (hF : ∀ st Γn (Γdf : GMap w64 (Ino × DirPhS)), st.fs.roots = R →
+      NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      (∀ fd, (Γdf !! fd).map (·.1) = (st.proc.dfds !! fd).map (·.ino)) →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗
+        gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γdfS Γdf -∗ F -∗ ⌜QP st⌝)
     (Ψ : val → Prop)
     (hΨ : ∀ {tf : GoTypeFns} h st g e' h' st' g', QP st → FsTreeWf st → st.fs.roots = R →
       ExtSemantics.step (E := fsExt) tf o v h st g e' h' st' g' → ∃ r, e' = Val r ∧ Ψ r)
@@ -91,7 +107,7 @@ theorem wp_fs_postSh (o : String) (v : val) (hv : v.isPanic = false) (R : Roots)
   icases (os_local_ctx_eq _).mp $$ Hl with ⟨%HenvL, Hl⟩
   unfold osCtx
   icases Hl with ⟨Hf, Htr, Hof, Hlk⟩
-  imod treeCtx_readS R F QP hF _ hE' $$ Hsi HP Htr with ⟨%hR, HP, Htr⟩
+  imod treeCtx_readSD R F QP hF _ hE' $$ Hsi HP Htr with ⟨%hR, HP, Htr⟩
   ihave Hl := (os_local_ctx_eq _).mpr $$ [Hf Htr Hof Hlk]
   · isplitl []
     · ipureintro; exact HenvL
@@ -128,6 +144,21 @@ theorem wp_fs_postSh (o : String) (v : val) (hv : v.isPanic = false) (R : Roots)
   imodintro
   iapply Hwp
   ipureintro; exact hr
+
+/-- `wp_fs_postShD` for a fact the claims alone give. -/
+theorem wp_fs_postSh (o : String) (v : val) (hv : v.isPanic = false) (R : Roots) (F : IProp GF)
+    (QP : OsState → Prop)
+    (hF : ∀ st Γn, st.fs.roots = R → NamesCoh (st.fs.treeDur, st.fs.metaLog) Γn →
+      ⊢ gAuth (gooseOsGS (L := L)) (gooseOsGS (L := L)).γn Γn -∗ F -∗ ⌜QP st⌝)
+    (Ψ : val → Prop)
+    (hΨ : ∀ {tf : GoTypeFns} h st g e' h' st' g', QP st → FsTreeWf st → st.fs.roots = R →
+      ExtSemantics.step (E := fsExt) tf o v h st g e' h' st' g' → ∃ r, e' = Val r ∧ Ψ r)
+    (hE' : ↑osShN ⊆ E) (Φ : val → IProp GF) :
+    ⊢ osSharedInv (L := L) R -∗ F -∗
+      (F -∗ WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
+      WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ Φ }} := by
+  exact wp_fs_postShD o v hv R F QP
+    (fun st Γn _ hR hcoh _ => by iintro HA _ HF; iapply hF st Γn hR hcoh $$ HA HF) Ψ hΨ hE' Φ
 
 end specs
 
