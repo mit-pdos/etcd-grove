@@ -308,7 +308,7 @@ def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.c
   iprop(srvServeStock srv E ∗ srvWatchBuilt srv E ∗ srvServeBuilt srv E cfg ∗ srvSVRes srv E ∗
     srvMonitorCfg srv cfg ∗ srvReadyCloser srv E ∗
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-    □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD))
+    □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD))
 
 /-- **The network after the call** (§2.7's post; etcdserver's, since `srvNetMember` is stated over the server's own
 fields: "M1 decision"). -/
