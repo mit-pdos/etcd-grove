@@ -85,7 +85,7 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
       · iapply leaseRevokeResT_false
       · iapply leaseRevokeResT_true s E ρ tok id Q $$ Hres
     iunfold leaseRevokedResp at Hresp
-    icases Hresp with ⟨%hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hhpb⟩
+    icases Hresp with ⟨%hh, %rv, #Hh, #Hrv, %Hrv0, #Hlb, Hown, #Hhpb, #Hrpb⟩
     iunfold txn.respHdrOwn at Hown
     icases Hown with ⟨%h', #Hh', %Hnn', %c, %mm, %t, %l, Hc, Hm, Ht, Hl⟩
     icombine Hh Hh' gives %Hhh
@@ -94,6 +94,7 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
     ileft
     isplitr
     · ipureintro; exact ⟨rfl, hnn⟩
+    iframe Hrpb
     iunfold leaseHdrAns
     iexists hh, rv
     iframe Hh Hrv Hlb Hhpb

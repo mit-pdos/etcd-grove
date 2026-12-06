@@ -24,8 +24,10 @@ postcondition `Φ`; etcd's server's specs and handler proofs are in `client/v3/R
 server's own predicate (`txn.putRequestIs`, `txn.rangeRequestIs`); a response's model is every
 field the wire carries (`PutRespM`, `RangeRespM`: its header (`hdrFull`, the five fields), a put's
 previous key-value (`txn.kvIs`, the six fields), a range's key-values (`txn.kvsIs`), `More`,
-`Count`), held read-only (`putRespMsg`, `rangeRespMsg`) by the server's response and by the
-client's decoded reply alike (a slice's contents, not whether it is `nil`).
+`Count`; a slice's contents, not whether it is `nil`): the sender's frozen (the instance's `roC`, `xSend`:
+`putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`; #81 S6R, 2026-12-05), the
+receiver's decoded copy field by field (`putRespMsg`, `delRespMsg`, `compactRespMsg`, `txnRespMsg`; Range's
+`rangeRespRecv` with its owned `Kvs`).
 
 **Call options** (`callOptOk`, `callOptsOk`): what the client passes in a call's `opts`: grpc's own
 option values that hold only scalars (`StaticMethodCallOption`, `FailFastCallOption`,
@@ -62,6 +64,9 @@ public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.google_golang_org.grpc.InvDial
 public import Proof.google_golang_org.grpc.InvGrpcStreamer
 public import Proof.google_golang_org.grpc.metadata.Outgoing
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRangeResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompactionResponse
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponse
 
 @[expose] public section
 
@@ -664,6 +669,66 @@ instance TxnModel.msgCountable : Pos.Countable TxnModel :=
       cases a; cases b; simp_all)
 
 end model
+
+/-! ## The replies' models read off their protobuf contents (#81 K-a2's, moved here at S6R, 2026-12-05) -/
+
+/-- **A `ResponseHeader`'s model, read off its content** (its unknown fields dropped). -/
+def hdrMOfC (h : EtcdPb.HdrC) : HdrM := ⟨h.clusterId, h.memberId, h.revision, h.raftTerm, h.leaderId⟩
+
+/-- **The header model of an optional `ResponseHeader`** (the empty header's if absent; the restated
+replies' `recv` says it is present). -/
+def optHdrM (o : Option EtcdPb.HdrC) : HdrM := hdrMOfC (o.getD EtcdPb.hdrEmpty)
+
+/-- **A `KeyValue`'s model, read off its content.** -/
+def kvOfC (k : EtcdPb.KvC) : EtcdKv := ⟨k.key, k.createRevision, k.modRevision, k.version, k.value, k.lease⟩
+
+/-- **A `*pb.PutResponse`'s model, read off its content**: its header and its previous key-value. -/
+def putRespToM (c : EtcdPb.PutRespC) : PutRespM := ⟨optHdrM c.header, c.prevKv.map kvOfC⟩
+
+/-- **A `*pb.RangeResponse`'s model, read off its content.** -/
+def rangeRespToM (c : EtcdPb.RangeRespC) : RangeRespM := ⟨optHdrM c.header, c.kvs.map kvOfC, c.more, c.count⟩
+
+/-- **A `*pb.DeleteRangeResponse`'s model, read off its content.** -/
+def delRespToM (c : EtcdPb.DelRangeRespC) : DelRespM := ⟨optHdrM c.header, c.deleted, c.prevKvs.map kvOfC⟩
+
+section txnRespToM
+open EtcdPb
+
+mutual
+/-- **A `*pb.TxnResponse`'s model, read off its content.** -/
+def txnRespToM : TxnRespC → TxnRespM
+  | .mk h s rs _ => ⟨optHdrM h, s, respOpsToM rs⟩
+/-- **A `*pb.ResponseOp`'s model, read off its content** (a nested header by its revision; a `ResponseOp`
+without a member, which the old model has no case for, read as an empty range: `respOpOkM` rules it out). -/
+def respOpToM : RespOpC → OpRespM
+  | ⟨none, _⟩ => .range 0 [] false 0
+  | ⟨some (.range r), _⟩ => .range (optHdrM r.header).revision (r.kvs.map kvOfC) r.more r.count
+  | ⟨some (.put r), _⟩ => .put (optHdrM r.header).revision (r.prevKv.map kvOfC)
+  | ⟨some (.delRange r), _⟩ => .delete (optHdrM r.header).revision r.deleted (r.prevKvs.map kvOfC)
+  | ⟨some (.txn t), _⟩ => .txn (txnRespToM t).hdr.revision (txnRespToM t).succeeded (txnRespToM t).resps
+/-- Each operation's response's model. -/
+def respOpsToM : List RespOpC → List OpRespM
+  | [] => []
+  | c :: cs => respOpToM c :: respOpsToM cs
+end
+
+mutual
+/-- **The content facts the old model holds**: every header present (outer and nested), every
+`ResponseOp` with a member. -/
+def txnRespOkM : TxnRespC → Prop
+  | .mk h _ rs _ => h.isSome = true ∧ respOpsOkM rs
+def respOpOkM : RespOpC → Prop
+  | ⟨none, _⟩ => False
+  | ⟨some (.range r), _⟩ => r.header.isSome = true
+  | ⟨some (.put r), _⟩ => r.header.isSome = true
+  | ⟨some (.delRange r), _⟩ => r.header.isSome = true
+  | ⟨some (.txn t), _⟩ => txnRespOkM t
+def respOpsOkM : List RespOpC → Prop
+  | [] => True
+  | c :: cs => respOpOkM c ∧ respOpsOkM cs
+end
+
+end txnRespToM
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -1519,24 +1584,59 @@ def pbRangeRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.RangeRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.PutResponse`** on the wire (see the file header). -/
+/-- **A sender's `*pb.PutResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.putRespRoC`: every field read-only, the header `hdrRoC`, the previous key-value `kvRoC`; every level's
+hidden cells in protobuf's invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a content
+whose model is `m`, with a header. -/
+def putRespSend (l : Loc) (m : PutRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.PutRespC, EtcdPb.putRespRoC l c ∗ ⌜putRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance putRespSend_persistent (l : Loc) (m : PutRespM) : Persistent (putRespSend (GF := GF) l m) := by
+  unfold putRespSend; infer_instance
+
+/-- **A sender's `*pb.RangeResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.rangeRespRoC`: every field read-only, the header `hdrRoC`, the key-values `kvRoC`; every level's hidden
+cells in protobuf's invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a content whose
+model is `m`, with a header. -/
+def rangeRespSend (l : Loc) (m : RangeRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC l c ∗ ⌜rangeRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance rangeRespSend_persistent (l : Loc) (m : RangeRespM) : Persistent (rangeRespSend (GF := GF) l m) := by
+  unfold rangeRespSend; infer_instance
+
+/-- **A sender's `*pb.DeleteRangeResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.delRangeRespRoC`: every field read-only, the header `hdrRoC`, the previous key-values `kvRoC`; every
+level's hidden cells in protobuf's invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a
+content whose model is `m`, with a header. -/
+def delRespSend (l : Loc) (m : DelRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC l c ∗ ⌜delRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance delRespSend_persistent (l : Loc) (m : DelRespM) : Persistent (delRespSend (GF := GF) l m) := by
+  unfold delRespSend; infer_instance
+
+/-- **A `*pb.PutResponse`** on the wire (see the file header): the sender's frozen (`putRespSend`), the receiver's
+decoded copy field by field (`putRespMsg`). Until 2026-12-05 the sender's was the field-wise `putRespMsg`, which
+pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbPutResponse : ProtoMsg GF where
   ty := etcdserverpb.PutResponse.ty
   M := PutRespM
   tree := putRespTree
-  send := putRespMsg
+  send := putRespSend
   recv := putRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.PutResponse))
   own l := iprop(∃ v : etcdserverpb.PutResponse, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.RangeResponse`** on the wire (see the file header). -/
+/-- **A `*pb.RangeResponse`** on the wire (see the file header): the sender's frozen (`rangeRespSend`), the
+receiver's decoded copy (`rangeRespRecv`, its owned `Kvs` `rangeRespKvsOwn`). Until 2026-12-05 the sender's was the
+field-wise `rangeRespMsg`, which pinned no level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R,
+ledger 2026-12-05). -/
 def pbRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.RangeResponse.ty
   M := RangeRespM
   tree := rangeRespTree
-  send := rangeRespMsg
+  send := rangeRespSend
   recv := rangeRespRecv
   recv_persistent _ _ := inferInstance
   recvOwn := rangeRespKvsOwn
@@ -1560,12 +1660,14 @@ def pbDeleteRangeRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.DeleteRangeRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.DeleteRangeResponse`** on the wire. -/
+/-- **A `*pb.DeleteRangeResponse`** on the wire: the sender's frozen (`delRespSend`), the receiver's decoded copy
+field by field (`delRespMsg`). Until 2026-12-05 the sender's was the field-wise `delRespMsg`, which pinned no
+level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbDeleteRangeResponse : ProtoMsg GF where
   ty := etcdserverpb.DeleteRangeResponse.ty
   M := DelRespM
   tree := delRespTree
-  send := delRespMsg
+  send := delRespSend
   recv := delRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.DeleteRangeResponse))
@@ -1600,13 +1702,27 @@ def pbTxnRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.TxnResponse`** on the wire (the vertical slice's unit V2; as `pbPutResponse`):
-`txnRespMsg`, every field the wire carries (the header, `Succeeded`, the responses, nested). -/
+/-- **A sender's `*pb.TxnResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.txnRespRoC`: every field read-only, the header `hdrRoC`, the key-values `kvRoC`, nested `ResponseOp`s
+`respOpRoC`; every level's hidden cells in protobuf's invariant (`pbMsg`); every level's unknown fields `ufWire` at
+its schema) at a content whose model is `m`, with a header, nested within protobuf-go's recursion limit (the strict
+send clause, coordinator-E #81 7427255871). -/
+def txnRespSend (l : Loc) (m : TxnRespM) : IProp GF :=
+  iprop(∃ t : EtcdPb.TxnRespC, EtcdPb.txnRespRoC l t ∗
+    ⌜txnRespToM t = m ∧ txnRespOkM t ∧ EtcdPb.txnRespDepth t ≤ EtcdPb.pbRecursionLimit⌝)
+
+instance txnRespSend_persistent (l : Loc) (m : TxnRespM) : Persistent (txnRespSend (GF := GF) l m) := by
+  unfold txnRespSend; infer_instance
+
+/-- **A `*pb.TxnResponse`** on the wire (the vertical slice's unit V2; as `pbPutResponse`): the sender's frozen
+(`txnRespSend`), the receiver's decoded copy field by field (`txnRespMsg`: the header, `Succeeded`, the responses,
+nested). Until 2026-12-05 the sender's was the field-wise `txnRespMsg`, which pinned no level's unknown fields
+(F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbTxnResponse : ProtoMsg GF where
   ty := etcdserverpb.TxnResponse.ty
   M := TxnRespM
   tree := txnRespTree
-  send := txnRespMsg
+  send := txnRespSend
   recv := txnRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnResponse))
@@ -1676,12 +1792,29 @@ def pbCompactionRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.CompactionRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.CompactionResponse`** on the wire. -/
+/-- **A `*pb.CompactionResponse`'s model, read off its content**: its header (#81 K-a2's, moved here at S6R,
+2026-12-05). -/
+def compactRespToM (c : EtcdPb.CompactRespC) : CompactRespM := ⟨optHdrM c.header⟩
+
+/-- **A sender's `*pb.CompactionResponse` holding `m`** (#81 S6R, 2026-12-05, ledger of that date; F10): frozen
+(`EtcdPb.compactRespRoC`: every field read-only, the header `hdrRoC`; every level's hidden cells in protobuf's
+invariant (`pbMsg`); every level's unknown fields `ufWire` at its schema) at a content whose model is `m`, with a
+header. -/
+def compactRespSend (l : Loc) (m : CompactRespM) : IProp GF :=
+  iprop(∃ c : EtcdPb.CompactRespC, EtcdPb.compactRespRoC l c ∗ ⌜compactRespToM c = m ∧ c.header.isSome = true⌝)
+
+instance compactRespSend_persistent (l : Loc) (m : CompactRespM) :
+    Persistent (compactRespSend (GF := GF) l m) := by
+  unfold compactRespSend; infer_instance
+
+/-- **A `*pb.CompactionResponse`** on the wire: the sender's frozen (`compactRespSend`), the receiver's decoded copy
+field by field (`compactRespMsg`). Until 2026-12-05 the sender's was the field-wise `compactRespMsg`, which pinned no
+level's unknown fields (F10, `notes/axiom-review/f10-sweep.md`; #81 S6R, ledger 2026-12-05). -/
 def pbCompactionResponse : ProtoMsg GF where
   ty := etcdserverpb.CompactionResponse.ty
   M := CompactRespM
   tree := compactRespTree
-  send := compactRespMsg
+  send := compactRespSend
   recv := compactRespMsg
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionResponse))

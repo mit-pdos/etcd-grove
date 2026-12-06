@@ -19777,6 +19777,134 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the sweep's Txn cases, `TestTxnEndToEnd`, `TestTxnSizeAmplifiedByUnknownFields`, random shared-DAG size controls,
   the 10001-deep rejection). On landing, `notes/audit.md` marks `grpc.ClientConn.Invoke` (the size) fixed and
   `pbTxnRequestT_reg` fixed in the F10 row.
+## 2026-12-05 — D12r/D12kv: the Revoke, Put, DeleteRange, Range and Txn answers keep the reply's runtime cells (`pbMsg`, frozen key-values, frozen `ResponseOp`s) up to the handler (#81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §2.2-2.4)
+
+- **Spec.** Proved specs and the definitions they name, none named by a trusted statement: `EtcdServer.Put.spec`,
+  `EtcdServer.DeleteRange.spec` (`Spec/…/etcdserver/`), `txn.Txn.specRead` (`Spec/…/etcdserver/txn/Txn.lean`);
+  `leaseRevokedResp` (`etcdserver/LeaseRevoke.lean`, in `EtcdServer.LeaseRevoke.spec`'s post); `rangeReadOk`, `txnReadOk`,
+  `txnAppliedOk` (`etcdserver/InvRead.lean`; the last in `EtcdServer.Txn.spec`'s post); `rangeReadOkM`, `txnReadOkM`
+  (`etcdserver/ReadOn.lean`; in `EtcdServer.Range.spec`'s/`EtcdServer.Txn.spec`'s posts, texts unchanged);
+  `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut` (`api/v3rpc/InvLease.lean`); `v3rpc.putApplied`, `v3rpc.deleteApplied`,
+  `v3rpc.rangeAnsOkM`, `v3rpc.txnReadAnsM`, `v3rpc.txnAppliedAns` (`api/v3rpc/ServerKV.lean`, through `srvKVAns(M)`; the
+  `kvServer.*` spec texts are generic in `KVAns`, unchanged). SpecPlan: no counterpart (its server specs are over opaque
+  predicates). The txn package's `txn.*Rt` definitions are **not** changed (they reach the seven R-W axioms through
+  `dispatchAnswer`).
+- **Defect.** Too weak for the producers of the frozen reply sends of S6R (next entry): the server's answers forget the
+  reply's hidden cells (`state`, `sizeCache`, `unknownFields`) at every level and the frozen nested messages, which the
+  apply/txn layer's answers already have (R-W D5'/D6'/D7: `apply.revokeRespIs`'s `pbMsg LeaseRevokeResponse r []`;
+  `apply.putAnswerIs`/`deleteAnswerIs`/`txnAnswerIs`'s `txn.putRespRt`/`delRangeRespRt`/`txnRespRt`; `txn.Range.spec`'s
+  `txn.rangeRtIf`; `txn.txn.spec`'s `txn.txnRespRt`, which `specRead` dropped). Compaction and KeepAlive need no change
+  (`compactOutIs` has both `pbMsg`s; the keep-alive handler builds its own literal).
+- **Evidence.** Go: the replies are the applier's and the txn package's literals (`backend.go`'s `LeaseRevoke`, `txn.put`,
+  `txn.deleteRange`, `txn.Range`, `newTxnResp`: unknown fields `nil`); nothing between them and the handler's return writes
+  any hidden cell (the handlers only `fill` the header's ids; `dispatch`'s deferred `proto.Size` is accounted for by
+  `pbMsg`'s invariant, R-W D7/F1).
+- **Change (before → after).**
+  - `EtcdServer.Put.spec`, success arm: `… ∗ apply.appliedHdr x.log (…PutResponse.Header resp) ∗ srvApi.kvLogLb …` →
+    `… ∗ apply.appliedHdr x.log (…) ∗ txn.putRespRt resp (if op.base.prevKV then mvcc.findKey op.key (mvcc.stateAfter
+    x.log) else none) ∗ srvApi.kvLogLb …`.
+  - `EtcdServer.DeleteRange.spec`, success arm: likewise after `appliedHdr`, `txn.delRangeRespRt resp (if
+    op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op' else [])`.
+  - `txn.Txn.specRead`, success arm: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.txnRespRt resp`.
+  - `leaseRevokedResp E resp`: `… ∗ pbMsg etcdserverpb.ResponseHeader h []` → `… ∗ pbMsg etcdserverpb.ResponseHeader h [] ∗
+    pbMsg etcdserverpb.LeaseRevokeResponse resp []`.
+  - `v3rpc.leaseRevokeAns`, `v3rpc.leaseRevokeOut`, success arm: `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp)` →
+    `… ∗ leaseHdrAns/leaseHdrOut E … (…Header resp) ∗ pbMsg etcdserverpb.LeaseRevokeResponse resp []` (as D11g's grant).
+  - `rangeReadOk`, `rangeReadOkM`: `… ∗ txn.respHdrOwn (…RangeResponse.Header resp)` → `… ∗ txn.respHdrOwn (…) ∗
+    txn.rangeRespRt resp`; `txnReadOk`, `txnReadOkM`: `… ∗ txn.respHdrOwn (…TxnResponse.Header resp)` → `… ∗
+    txn.respHdrOwn (…) ∗ txn.txnRespRt resp`.
+  - `txnAppliedOk`: `… ∗ apply.appliedHdr x.log (…TxnResponse.Header resp) ∗ srvApi.kvLogLb …` → `… ∗ apply.appliedHdr
+    x.log (…) ∗ txn.txnRespRt resp ∗ srvApi.kvLogLb …`.
+  - `v3rpc.putApplied`: after `apply.putOutcomeIs x.log o resp nil (.applied l false) ∗` add `txn.putRespRt resp (if
+    o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none) ∗`; `v3rpc.deleteApplied`: after
+    `apply.deleteOutcomeIs …` add `txn.delRangeRespRt resp (if op'.base.prevKV then rangeIn (mvcc.stateAfter x.log) op'
+    else []) ∗`; `v3rpc.txnAppliedAns`: after `apply.txnOutcomeIs …` add `txn.txnRespRt resp ∗`; `v3rpc.rangeAnsOkM`:
+    `… ∗ (∃ crev, txn.rangeResult …)` → `… ∗ (∃ crev, txn.rangeResult …) ∗ txn.rangeRespRt resp`; `v3rpc.txnReadAnsM`:
+    `… ∗ txn.txnResponseIs false resp …` → `… ∗ txn.txnResponseIs false resp … ∗ txn.txnRespRt resp`.
+  Every change gives more; the producers (`EtcdServer.Put/DeleteRange/Range/Txn/LeaseRevoke`, `txn.Txn`'s `specRead`
+  proof, `kv*Ok_of_serverM`, `lessorRevokeOk_of_server`, `LeaseServer.LeaseRevoke`) pass on what they already held; the
+  consumers (`client/v3/Results.lean`, `LeaseGrantServed.lean`, `v3rpc/Results.lean`, `etcdserver/Results.lean`, the
+  `restart*` examples) drop it until the next entry. New proof-internal lemmas, no trust
+  (`client/v3/ReplySend.lean`): `txn.kvIs_agree`/`txn.kvsIs_agree`/`kvsRoC_kvsIs_agree`, `txn.putResponseIs_agree`,
+  `txn.rangeResponseIs_agree`, the tie of a frozen `ResponseOp`/`TxnResponse` with the old view
+  (`respOpRoC_tie`/`txnRespRoC_tie`/`respOpsRoC_tie`), and the server's reply depth (`txnModelDepth_eq_msgDepth`,
+  `txnRespDepth_le_of_depthOk`).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` over the
+  changed definitions; output `grpc/s12i/reach-d12.txt`): none (as the plan's `reach-producers.txt`, `reach-chain2.txt`).
+  `EtcdServer.*`, `txn.Txn` are not axioms (`etc/tcb-baseline.txt`).
+- **Decision.** OK: coordinator-E, #81 7447266530 (D12r, D12kv; the `txn.*Rt` definitions unchanged, the ties in new
+  proof-internal lemmas).
+
+## 2026-12-05 — S6R: the seven remaining reply models' `send` frozen (the instance's `roC`) (trusted; #81 S6R, helper s12i of grpc lead 12; decided, coordinator-E #81 7447266530, the plan `grpc/s12p/S6R-PLAN.md` §1.3)
+
+- **Spec.** Trusted: the models `pbPutResponse`, `pbRangeResponse`, `pbDeleteRangeResponse`, `pbCompactionResponse`,
+  `pbTxnResponse` (`Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean`), `pbLeaseRevokeResponse` (`client/v3/InvLease.lean`),
+  `pbLeaseKeepAliveResponse` (`api/v3/etcdserverpb/LeaseKeepAliveMsg.lean`, a `StreamMsg`), read by the registrations
+  `pbPutResponseT_reg`, `pbDeleteRangeResponseT_reg`, `pbTxnResponseT_reg`, `pbCompactionResponseT_reg`
+  (`PerTypeKVRest.lean`), `pbRangeResponseT_reg` (`PerTypeKV.lean`), `pbLeaseRevokeResponseT_reg` (`PerTypeLease.lean`),
+  `pbLeaseKeepAliveResponseT_reg` (`etcdserverpb/PerTypeLeaseKeepAlive.lean`); their texts unchanged. Moved, texts
+  unchanged: `hdrMOfC`, `optHdrM`, `kvOfC` (from `RespCodecBase.lean`), `putRespToM`, `delRespToM`, `compactRespToM`
+  (from `KVRespCodec.lean`), `rangeRespToM` (`RangeRespCodec.lean`), the mutual `txnRespToM`/`respOpToM`/`respOpsToM` and
+  `txnRespOkM`/`respOpOkM`/`respOpsOkM` (`TxnRespCodec.lean`) to `InvKVConn.lean`; `leaseRevokeRespToM`
+  (`LeaseRespCodec.lean`) to `InvLease.lean`; `kaRespToM` (`LeaseKeepAliveRespCodec.lean`) to `LeaseKeepAliveMsg.lean`.
+  New: `putRespSend`, `rangeRespSend`, `delRespSend`, `compactRespSend`, `txnRespSend`, `leaseRevokeRespSend`,
+  `kaRespSend` (each with a `Persistent` instance). SpecPlan: none (its replies are opaque).
+- **Defect.** F10 (F10 sweep `notes/axiom-review/f10-sweep.md`, `notes/audit.md`'s rows): the seven `send`s held the
+  reply field by field and left every level's `unknownFields` (and `state`/`sizeCache`) free: a reply with a record of
+  a declared field (`SetUnknown`, Go-side) is decoded by the client as another message (`TestUnknownKnownField`,
+  `f10-sweep-gotest/test.out`: Put `.`/`.header.`/`.prev_kv.`, Range `.`/`.header.`/`.kvs[0].`, DeleteRange, Compaction,
+  Txn at every nested level, LeaseRevoke `.`/`.header.`, LeaseKeepAlive `.` (ID 7→8)/`.header.`).
+- **Evidence.** The `…U` models (`KVRespCodec.lean`, `RangeRespCodec.lean`, `TxnRespCodec.lean`, `LeaseRespCodec.lean`,
+  `LeaseKeepAliveRespCodec.lean`; `CodecAtE` proved) hold exactly the instance's frozen message; each new `send` is the
+  `…U` model's (`putRespMsgU`, `rangeRespSendU`, `delRespMsgU`, `compactRespMsgU`, `txnRespMsgU`, `leaseRevokeRespMsgU`,
+  `kaRespSendU`) with `(pbXC).data.roC` unfolded to `EtcdPb.xRoC`. `ufWire` (the instance's `roC`, not `[]`: P1) is
+  F10's safety condition: a record of an undeclared number, or of a declared number with a wire type the decoder
+  refuses, stays unknown (`internal/impl/decode.go`, `errUnknown`); no verified path relays a decoded reply of these
+  types (plan §1.2), grpcproxy (unverified) does. `recv`, `recvOwn`, `M`, `tree`, `blank`, `own`, `wireLen` unchanged (P2).
+- **Change (before → after).**
+  - `pbPutResponse`: `send := putRespMsg` → `send := putRespSend`, `putRespSend l m := ∃ c : EtcdPb.PutRespC,
+    EtcdPb.putRespRoC l c ∗ ⌜putRespToM c = m ∧ c.header.isSome = true⌝`; `recv := putRespMsg` unchanged.
+  - `pbRangeResponse`: `send := rangeRespMsg` → `send := rangeRespSend`, `rangeRespSend l m := ∃ c : EtcdPb.RangeRespC,
+    EtcdPb.rangeRespRoC l c ∗ ⌜rangeRespToM c = m ∧ c.header.isSome = true⌝`; `recv := rangeRespRecv`, `recvOwn :=
+    rangeRespKvsOwn` unchanged.
+  - `pbDeleteRangeResponse`: `send := delRespMsg` → `send := delRespSend`, `delRespSend l m := ∃ c :
+    EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC l c ∗ ⌜delRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbCompactionResponse`: `send := compactRespMsg` → `send := compactRespSend`, `compactRespSend l m := ∃ c :
+    EtcdPb.CompactRespC, EtcdPb.compactRespRoC l c ∗ ⌜compactRespToM c = m ∧ c.header.isSome = true⌝`; `recv` unchanged.
+  - `pbTxnResponse`: `send := txnRespMsg` → `send := txnRespSend`, `txnRespSend l m := ∃ t : EtcdPb.TxnRespC,
+    EtcdPb.txnRespRoC l t ∗ ⌜txnRespToM t = m ∧ txnRespOkM t ∧ EtcdPb.txnRespDepth t ≤ EtcdPb.pbRecursionLimit⌝`;
+    `recv := txnRespMsg` unchanged.
+  - `pbLeaseRevokeResponse`: `send := leaseRevokeRespMsg` → `send := leaseRevokeRespSend`, `leaseRevokeRespSend l m := ∃
+    c : EtcdPb.LeaseRevokeRespC, EtcdPb.leaseRevokeRespRoC l c ∗ ⌜leaseRevokeRespToM c = m ∧ c.header.isSome = true⌝`;
+    `recv := leaseRevokeRespMsg` unchanged.
+  - `pbLeaseKeepAliveResponse`: `send := keepAliveRespMsg` → `send := kaRespSend`, `kaRespSend l m := ∃ c :
+    EtcdPb.LeaseKeepAliveRespC, EtcdPb.leaseKeepAliveRespRoC l c ∗ ⌜kaRespToM c = m⌝` (no header-presence conjunct:
+    the model carries no header and `recv` claims only `Header ↦□ h`); `recv := keepAliveRespMsg` unchanged.
+  - Docstrings: each record's and the file headers ("held read-only by the server's response and the client's decoded
+    reply alike" → "the sender's frozen (the instance's `roC`), the receiver's decoded copy field by field").
+  Proved obligations re-proved: the seven `RepSat`s (the `send null ⊢ False` bullet from `roC`'s `⌜l ≠ null⌝`; the
+  store bullet builds `recv`, unchanged); the producers (`client/v3/Results.lean`'s Put, Range, DeleteRange, Compact,
+  Txn (read-only and writing) and LeaseRevoke handlers, `LeaseGrantServed.lean`'s auth-on LeaseRevoke handler) through
+  the proof-internal `putRespSend_of_server`, `rangeRespSend_of_server`, `delRespSend_of_server`,
+  `compactRespSend_of_cells` (`client/v3/ReplySend.lean`), `txnRespSend_of_server` (`Results.lean`: the tie
+  `respOpsRoC_tie` and the depth `txnRespDepth_le_of_depthOk` from the handler's check), `leaseRevokeRespSend_of_cells`
+  (`LeaseRespCodec.lean`), over D12r/D12kv's runtime cells and, for Compact, the handler's own `Q` carrying
+  `compactOutIs`'s two `pbMsg`s; KeepAlive's K2 (`LeaseKeepAliveIface.lean`) now proved as `LeaseKeepAliveIfaceU.lean`'s,
+  through `kaRespSendU_of_lit` (#37's intro and freeze laws, landed) and `kaRespSendU_eq`. The `…U` codec models and their
+  bridges are unchanged (their `…ToM` read from the new place).
+- **Axioms reaching the changed definitions** (`/shared/tmp/zeldovich-proving-3/grpc/s11w/py/reach4m.py` at the branch
+  head, over the seven records, the seven `…Send`s and the moved maps; output `grpc/s12i/reach-s6r.txt`): each record and
+  its `…Send` reach only its own `_reg` (the plan's §3); through `send`, in the handler's obligation of
+  `grpc.Server.Serve.wp_proof` (`grpcMethodOkMd`'s success post), the served run of `grpcInvokerOk` and, for KeepAlive,
+  the stream `Send`'s pre (given back unchanged in its post): all seven `_reg` **claim less**. The moved maps (`hdrMOfC`,
+  `optHdrM`, `kvOfC`) also reach (b)'s three lease `_reg` (as before the move: texts unchanged). The dist axioms
+  `KV_PutOn_dist`, `KV_GetOn_dist`, `KV_DeleteOn_dist`, `Txn_CommitOn_dist`, `Lease_RevokeOn_dist` name the old
+  field-wise predicates in their posts (the client's decoded reply): neither text nor meaning moves. `etc/tcb-baseline.txt`
+  unchanged (same names).
+- **Decision.** OK: coordinator-E, #81 7447266530 (§1.3 texts, P1 `ufWire` = the instance's `roC`, P2 `send` only, the
+  trust effect). The fresh non-author review (the sweep's `TestUnknownKnownField` cases for the seven types and s11rb's
+  mirror test) gates the landing.
 ## 2026-12-05 — The Watch request model's `send` pins the unknown fields to `[]` at every level (`v3rpc.watchReqSend`, `v3rpc.createReqSend`) (#81, grpc lead 12; decided, coordinator-E #81 7446942333)
 
 - **Spec.** `v3rpc.watchReqSend` and `v3rpc.createReqSend` (`v3rpc/InvWatchStream.lean`, the old trusted Watch request

@@ -124,10 +124,12 @@ def leaseGrantAns (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp G
       leaseGrantFields resp ∗ pbMsg etcdserverpb.LeaseGrantResponse resp []) ∨
     srvErrIs err)
 
-/-- **The server's answer to a revoke** (see the file header). -/
+/-- **The server's answer to a revoke** (see the file header); (#81 D12r, 2026-12-05) the response's hidden
+cells in protobuf's invariant (`pbMsg`). -/
 def leaseRevokeAns (E : apply.AEnv GF) (resp : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
-      leaseHdrAns E (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp)) ∨
+      leaseHdrAns E (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp) ∗
+      pbMsg etcdserverpb.LeaseRevokeResponse resp []) ∨
     srvErrIs err)
 
 /-! ## The handlers' answers -/
@@ -148,11 +150,12 @@ def leaseGrantOut (E : apply.AEnv GF) (cid mid : w64) (resp : Loc) (err : GoInte
       leaseGrantFields resp ∗ pbMsg etcdserverpb.LeaseGrantResponse resp []) ∨
     ⌜resp = null ∧ err ≠ GoInterface.nil⌝)
 
-/-- **`LeaseServer.LeaseRevoke`'s answer** (as `leaseGrantOut`). -/
+/-- **`LeaseServer.LeaseRevoke`'s answer** (as `leaseGrantOut`; #81 D12r, 2026-12-05: with the response's `pbMsg`). -/
 def leaseRevokeOut (E : apply.AEnv GF) (cid mid : w64) (resp : Loc) (err : GoInterface) :
     IProp GF :=
   iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
-      leaseHdrOut E cid mid (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp)) ∨
+      leaseHdrOut E cid mid (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" resp) ∗
+      pbMsg etcdserverpb.LeaseRevokeResponse resp []) ∨
     ⌜resp = null ∧ err ≠ GoInterface.nil⌝)
 
 /-! ## The objects -/
