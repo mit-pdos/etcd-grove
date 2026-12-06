@@ -122,6 +122,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.topTx
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txHasRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txWrites
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.txnRes
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Apply
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Call
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Gen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.IsWrite
@@ -667,6 +668,10 @@ theorem wp_callTxn [HasExt reflectExt] :
 theorem wp_call [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.call.wp_proof wp_callRange wp_callPut wp_callDel wp_callTxn
+
+theorem wp_Apply [HasExt reflectExt] :
+    EtcdGrove.etcd_txnlin.Apply.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.etcd_txnlin.Apply.wp_proof wp_call wp_isWrite
 
 theorem wp_Call [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Call.spec (GF := GF) (hG := hG) :=

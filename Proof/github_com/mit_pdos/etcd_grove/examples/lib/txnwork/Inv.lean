@@ -28,8 +28,8 @@ store is the model's initial one (`gstOf σ = gSt0`).
 
 (Until 2026-12-06 this file was over the old model, `linkv.PSet MS MI`, `decIn`, `outAt`, with the steps
 `Apply`'s proof took at its commits: `write_ok_au`, `write_pend_au`, `write_err_commit`,
-`read_err_commit`, `read_ok_au`, `callInv`. Those go with `Apply`'s port to the extended model, which is
-not done: kvscw-tw18's status.)
+`read_err_commit`, `read_ok_au`, `callInv`. Their counterparts over the extended model are
+`ApplySteps.lean`'s, kvscw-tw19.)
 -/
 module
 

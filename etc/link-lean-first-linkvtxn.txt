@@ -132,9 +132,10 @@ callTxn: context_WithTimeoutBackground context_ErrAny topTx cmpsFor opsOf kv__Tx
 # proved (kvscw-tw18, 2026-12-06): call, over the extended model (its premises from `GenIn`,
 # `GenWire.lean`; a transaction's results compared by `txn_outEqual`)
 call: callRange callPut callDel callTxn
-# not yet proved: `Apply` (over lintest's commit-then-answer `decApplySpec`; its invariant `Inv.lean`
-# is still the old model's)
-#   txnwork_Apply: call isWrite
+# proved (kvscw-tw19, 2026-12-06): Apply, over lintest's commit-then-answer `decApplySpec` and the
+# extended model (`ApplySteps.lean`), but for one case, `txnKeepWrite_pending` (a `sorry`: a writing
+# transaction with an IgnoreLease put, which `txn.Commit.spec` has no update for; P5 pending)
+txnwork_Apply: call isWrite
 # remote's client machine (etcd-dist kv, examples/etcd/dist/kvremote): call without prophecies; isWrite exported
 txnwork_Call: call
 txnwork_IsWrite: isWrite
