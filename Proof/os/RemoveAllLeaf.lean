@@ -1,9 +1,8 @@
 /-
-`os.RemoveAll`'s model on an entry of the directory it removes (`TrustedCode/os.lean`,
-`model.removeAllFrom` on a name holding a file or nothing), in the tree's shared mode, for
-`Proof/os/RemoveAll.lean`: the `unlink`, `open` and `rmdir` loops on such a name, and the whole
-`removeAllFrom` on it, which never reaches the passes' reads (an fd of a file is closed, `FdKind`).
-Lean-first; untrusted.
+`os.RemoveAll`'s model on its top entry (`TrustedCode/os.lean`) holding a file or nothing, in the
+tree's shared mode, for `Proof/os/RemoveAll.lean`: the `unlink` and `rmdir` loops on such a name by
+its path (`model.removeAllFrom` below it is `RemoveAllAt.lean`'s, over the calls relative to the
+parent's fd). Lean-first; untrusted.
 -/
 module
 
@@ -135,97 +134,6 @@ theorem os.model.wp_unlinkLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq d
     wp_for_post
     iapply HΦ
     iframe
-
-theorem os.flRO_ok : OpenFlagsOk flRO.toNat ∧ flRO.toNat / O_TRUNC % 2 = 0 ∧
-    flRO.toNat / O_CREAT % 2 = 0 := by
-  refine ⟨?_, ?_, ?_⟩
-  · unfold OpenFlagsOk; decide
-  · decide
-  · decide
-
-/-- `open` loop (read-only) on a name holding a file or nothing (a fraction of the claim on it):
-an error, or an fd of the file. -/
-theorem os.model.wp_openLoop_leaf (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)
-    (hc : NamesH) (qc : Qp) (hcN : NameOk c) (hcf : ∀ J', hc.cur !! c ≠ some (.dir J')) :
-    {{ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R p dq J ∗
-        osNames J (.only [c]) dqn hc ∗ osCallPerm (callKey R p) qc }}
-      (App (Val (@! os.modelOpenLoop)) (Val #(child p c)))
-    {{ (fd e : w64), RET (PairV #fd #e); osPathS R p dq J ∗ osNames J (.only [c]) dqn hc ∗
-        osCallPerm (callKey R p) qc ∗ ⌜hc.cur !! c = none → e ≠ 0⌝ ∗
-        (⌜e ≠ 0⌝ ∨ ⌜e = 0⌝ ∗ ∃ i, osFd fd (DFrac.own 1) (openFd i flRO)) }} := by
-  wp_start as ⟨#Hos, #Hsi, Hp, Hn, Hperm⟩
-  have hcN' : (NameSet.only [c]).Mem c := by simp [NameSet.Mem]
-  obtain ⟨hfl, htr, hcr⟩ := os.flRO_ok
-  imod osLogLb_0 with #Hlb
-  wp_for_bind
-  iloeb as IH generalizing Hperm Hp Hn HΦ
-  wp_for_step
-  icases osCallPerm_child R p c _ _ _ $$ Hp Hperm with ⟨Hp, Hperm⟩
-  try wp_auto
-  wp_open_stub
-  wp_apply +noauto wp_osCallBeginS R _ qc 0 CoPset.subseteq_top CoPset.subseteq_top
-    $$ Hos Hsi Hperm Hlb as %t %s0 %hs Hk Hls
-  iclear Hls
-  try wp_auto
-  rcases hcur : hc.cur !! c with _ | n
-  · wp_apply +noauto wp_osOpenAbsentS R p c J (.only [c]) dq dqn hc t s0 qc flRO hfl hcr htr hcN
-      hcN' hcur CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk as %e %he Hperm Hp Hn
-    try wp_auto
-    by_cases he4 : e = W64 4
-    · rw [decide_eq_true he4]
-      try wp_auto
-      wp_for_post
-      inext
-      iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$]
-    rw [decide_eq_false he4]
-    try wp_auto
-    wp_for_post
-    iapply HΦ
-    iframe
-    isplitr
-    · ipureintro; intro _; exact he
-    ileft; ipureintro; exact he
-  · obtain ⟨i, rfl⟩ : ∃ i, n = .file i := by
-      cases n with
-      | file i => exact ⟨i, rfl⟩
-      | dir J' => exact absurd hcur (hcf J')
-    wp_apply +noauto wp_osOpenFileS R p c J i (.only [c]) dq dqn hc t s0 qc flRO hfl htr hcN hcN'
-      hcur CoPset.subseteq_top CoPset.subseteq_top $$ Hos Hsi Hp Hn Hk
-      as %fd %e %hres Hperm Hp Hn Hfd
-    try wp_auto
-    by_cases he0 : e = W64 0
-    · subst he0
-      ihave Hfd := (show (if W64 0 = (0 : w64) then osFd (GF := GF) fd (DFrac.own 1)
-          (openFd i flRO) else emp) ⊢ osFd fd (DFrac.own 1) (openFd i flRO)
-        by split
-           · iintro H; iexact H
-           · exact absurd rfl ‹_›) $$ Hfd
-      rw [decide_eq_false (show W64 0 ≠ W64 4 by decide)]
-      try wp_auto
-      wp_for_post
-      iapply HΦ
-      iframe
-      isplitr
-      · ipureintro; intro h; cases h
-      iright
-      isplitr
-      · ipureintro; rfl
-      iexists i; iframe
-    · iclear Hfd
-      by_cases he4 : e = W64 4
-      · rw [decide_eq_true he4]
-        try wp_auto
-        wp_for_post
-        inext
-        iapply IH $$ Hperm Hp Hn HΦ [$] [$] [$]
-      rw [decide_eq_false he4]
-      try wp_auto
-      wp_for_post
-      iapply HΦ
-      iframe
-      isplitr
-      · ipureintro; intro h; cases h
-      ileft; ipureintro; exact he0
 
 /-- `rmdir` loop on a name holding no directory (a fraction of the claim on it): an errno. -/
 theorem os.model.wp_rmdirLoop_none (p c : GoString) (R : Roots) (J : Ino) (dq dqn : DFrac)
