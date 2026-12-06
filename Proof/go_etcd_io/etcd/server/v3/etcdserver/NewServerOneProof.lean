@@ -16,8 +16,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRows
--- `lease.srvInv` at a first start is `lease.srvInvAt` at the empty recovery (`srvLeaseRun_fresh`)
-import all Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApiFirst
 
 @[expose] public section
 
@@ -95,12 +94,12 @@ theorem srvServed_off (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.ser
   iintro %h
   cases h
 
-theorem srvLeaseRun_stopped (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64) (w : DirImage)
-    (D' : backend.Data) :
+theorem srvLeaseRun_stopped (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+    (w : DirImage) (D' : backend.Data) :
     (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
       ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧ ls.length = recs.length⌝ ∗
-      lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ⊢
-      MemberDir.srvLeaseRun (GF := GF) false srv E m vs (.stopped w) D' := by
+      lease.srvInvAt on srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ⊢
+      MemberDir.srvLeaseRun (GF := GF) on srv E m vs (.stopped w) D' := by
   unfold MemberDir.srvLeaseRun
   iintro H
   isplitl [H]
@@ -190,7 +189,7 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
   · iunfold MemberDir.netUp
     iframe Hnm Htt Hres
   isplitl [Hls]
-  · iapply srvLeaseRun_stopped srv E m γ.vs w D' $$ Hls
+  · iapply srvLeaseRun_stopped _ srv E m γ.vs w D' $$ Hls
   isplitl [Hsk]
   · iexact Hsk
   iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
@@ -281,10 +280,10 @@ theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyN
   unfold MemberDir.srvBuiltS
   cases on with
   | false =>
-    exact isServerBuiltM_RC .off srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf false) N _
+    exact isServerBuiltM_RC .off srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _
       (E.authMode_off_of_authOn hon)
   | true =>
-    exact isServerBuiltM_RC (.on γa) srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N _
+    exact isServerBuiltM_RC (.on γa) srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _
       (hC rfl)
 
 /-- A first start's lease rows are the one triple's at the empty data (no recovered lease). -/
@@ -292,8 +291,9 @@ theorem srvLeaseRun_fresh (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease
     (ctxs : List (List w8)) :
     lease.srvInv on srv E m ∗ leaseTTLRowR srv vs ⊢
       MemberDir.srvLeaseRun (GF := GF) on srv E m vs (.fresh ctxs) ∅ := by
-  unfold MemberDir.srvLeaseRun lease.srvInv
+  unfold MemberDir.srvLeaseRun
   iintro ⟨#Hi, Hr⟩
+  ihave #Hi := lease.srvInv_srvInvAt on srv E m $$ Hi
   isplitl []
   · iexists [], [], (W64 0)
     isplitr
