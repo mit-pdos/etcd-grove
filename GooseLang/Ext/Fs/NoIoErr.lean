@@ -90,7 +90,7 @@ theorem lockStep_maps {st : OsState} {k : LockKind} {fd : w64} {d : OsFd} {req :
 theorem isFsStep_open_maps {v : val} {st : OsState} {e' : Expr} {st' : OsState}
     (hs : IsFsStep "Open" v st e' st') : st'.proc.maps = st.proc.maps := by
   simp only [IsFsStep] at hs
-  rcases hs with ⟨p, fl, t, start, -, -, -, -, -, ⟨st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩⟩ |
+  rcases hs with ⟨p, fl, t, start, -, -, -, -, -, ⟨-, st1, tgt, fd, he, -, rfl, -⟩ | ⟨e, -, -, -, rfl | ⟨tgt, he⟩⟩⟩ |
     ⟨p, fl, t, start, -, -, -, -, -, ⟨fd, -, rfl, -⟩ | ⟨e, -, rfl, -⟩⟩
   · have : st1.proc.maps = st.proc.maps := (openEffect_maps he).trans rfl
     cases tgt <;> exact this

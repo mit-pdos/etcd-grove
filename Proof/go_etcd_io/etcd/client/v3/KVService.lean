@@ -1143,7 +1143,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **etcd's spec of the KV service's `Compact`** (the client's `kv.Compact`, 2026-11-01): a caller
 asking a compaction at a revision past `0` (M2's scope) at least the cluster's retention behind
 one the KV has reached (`kvRevLbZ`, C3's server stage, 2026-11-02), not
-physical, on a compacting server (`γr.kv.cmp`, M2's scope), gets a reply message with the
+physical (M2's scope), gets a reply message with the
 member's header. A compaction is not a state change of the clients' KV (M2's A4): no update. -/
 def etcdCompactSpecW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     CompactReqM → (CompactRespM → IProp GF) → IProp GF :=
@@ -3822,7 +3822,7 @@ theorem etcdCompactSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : 
   · isplitr
     · ipureintro; exact Ho
     isplitr [Hk]
-    · rw [hk.2.2.2.2.2.2]
+    · rw [hk.2.2.2.2.2]
       iapply (kvRevLbZ_same γk γr.kv (kvSame_symm hk))
       iexact Hr
     iintro %m -

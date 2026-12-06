@@ -1,7 +1,7 @@
 /-
 **A decoded `InternalRaftRequest` holds its request** (#37 IRR step 2a-ii, 2026-12-05): the bridge from the decoded
 message, before its final freeze (`irrDecSt`, `InternalRaftRequest.PbModelUnmarshal.specDec`'s post), to the apply
-package's `internalRaftRequestIs` of its content read as the model (`irrOfC`), for a content the model holds
+package's `internalRaftRequestFullIs` (kvscw-r1: with `Physical` and `Ver`) of its content read as the model (`irrOfC`), for a content the model holds
 (`irrRepr`) whose unknown fields are as the decoder leaves them (`irrUfValid`): `irrDecSt_is`, which
 `pbutil.MustUnmarshalMessage`'s `InternalRaftRequest` case applies.
 
@@ -459,6 +459,63 @@ theorem optDecO_present {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option
       ipureintro; simp [hp]
     · simp only [optUfRo]; iapply (hU x); iexact H
 
+/-- As `optDecO_present`, for the `DowngradeVersionTest` field (kvscw-r1): a present one's `Ver`, read-only. -/
+theorem optDecO_dvt {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C)
+    (U : Loc → W.C → IProp GF) (E : CoPset) (hv : ∀ x, o = some x → lvOk (W.levels x))
+    (hU : ∀ x, S.roC p x ⊢ U p x)
+    (hV : ∀ x, S.roC p x ⊢
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" p ↦□ v) :
+    optDecO S p o ⊢ |={E}=> downgradeVersionTestIs p o.isSome ∗ optUfRo U p o := by
+  iintro H
+  icases optDecO_cases S p o $$ H with (⟨%e, %hp⟩ | ⟨%x, ⟨%e, %hp⟩, H⟩)
+  · subst e
+    imodintro
+    isplitl
+    · simp only [Option.isSome, downgradeVersionTestIs]
+      ipureintro; exact hp
+    · simp only [optUfRo]; ipureintro; exact hp
+  · subst e
+    imod (S.freeze p x E (hv x rfl)) $$ H with #H
+    imodintro
+    isplitr
+    · simp only [Option.isSome, downgradeVersionTestIs]
+      isplitr
+      · ipureintro; exact hp
+      · iapply (hV x); iexact H
+    · simp only [optUfRo]; iapply (hU x); iexact H
+
+/-- As `optDecO_present`, for a presence-only field (kvscw-r1a): a present one's `unknownFields`, read-only
+(`presentUfIs`). -/
+theorem optDecO_presentUf (T : Type) {W : SubW} (S : SubO (GF := GF) W) (p : Loc) (o : Option W.C)
+    (U : Loc → W.C → IProp GF) (E : CoPset) (hv : ∀ x, o = some x → lvOk (W.levels x))
+    (hU : ∀ x, S.roC p x ⊢ U p x) (hV : ∀ x, S.roC p x ⊢ ufRoIs T p) :
+    optDecO S p o ⊢ |={E}=> presentUfIs T p o.isSome ∗ optUfRo U p o := by
+  iintro H
+  icases optDecO_cases S p o $$ H with (⟨%e, %hp⟩ | ⟨%x, ⟨%e, %hp⟩, H⟩)
+  · subst e
+    imodintro
+    isplitl
+    · simp only [Option.isSome, presentUfIs]
+      ipureintro; exact hp
+    · simp only [optUfRo]; ipureintro; exact hp
+  · subst e
+    imod (S.freeze p x E (hv x rfl)) $$ H with #H
+    imodintro
+    isplitr
+    · simp only [Option.isSome, presentUfIs]
+      isplitr
+      · ipureintro; exact hp
+      · iapply (hV x); iexact H
+    · simp only [optUfRo]; iapply (hU x); iexact H
+
+theorem dvt_ro (p : Loc) (x : DowngradeVersionTestReqC) :
+    downgradeVersionTestReqRoC (GF := GF) p x ⊢
+      ∃ v : GoString, structFieldRef etcdserverpb.DowngradeVersionTestRequest go!"Ver" p ↦□ v := by
+  unfold downgradeVersionTestReqRoC downgradeVersionTestReqCells downgradeVersionTestReqFields
+  iintro ⟨-, #H, -, -⟩
+  iexists x.ver
+  iexact H
+
 theorem hdr_ro (p : Loc) (x : ReqHeaderC) : reqHeaderRoC (GF := GF) p x ⊢ headerIs p (headerOfC x) := by
   iintro H
   icases reqHeaderRoC_elim p x $$ H with ⟨%h, ⟨#A, #B, #C⟩⟩
@@ -476,6 +533,20 @@ theorem compact_ro (p : Loc) (x : CompactReqC) :
   isplitr
   · ipureintro; exact h
   iframe A
+
+/-- The compaction's `compactionIs` and its `Physical` (`compactionPhysIs`, kvscw-r1: `internalRaftRequestFullIs`). -/
+theorem compact_ro_full (p : Loc) (x : CompactReqC) :
+    compactReqRoC (GF := GF) p x ⊢ iprop(compactionIs p x.revision ∗ compactionPhysIs p) := by
+  iintro H
+  icases compactReqRoC_elim p x $$ H with ⟨%h, ⟨#A, #B⟩⟩
+  isplitr
+  · iapply compactionIs_intro
+    isplitr
+    · ipureintro; exact h
+    iframe A
+  iunfold compactionPhysIs
+  iexists x.physical
+  iexact B
 
 theorem leaseGrant_ro (p : Loc) (x : LeaseGrantReqC) :
     leaseGrantReqRoC (GF := GF) p x ⊢ leaseGrantIs p { id := x.id, ttl := x.ttl } := by
@@ -816,7 +887,7 @@ set_option maxHeartbeats 4000000 in
 /-- **A decoded `InternalRaftRequest` holds its request** (see the file header): the decoded message before its
 final freeze, for a content the model holds whose unknown fields are as the decoder leaves them. -/
 theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E : CoPset) :
-    irrDecSt (GF := GF) l c ⊢ |={E}=> internalRaftRequestIs l (irrOfC c) ∗ irrUfRo l c := by
+    irrDecSt (GF := GF) l c ⊢ |={E}=> internalRaftRequestFullIs l (irrOfC c) ∗ irrUfRo l c := by
   iintro H
   imod (irrDecSt_elim l c E) $$ H with ⟨%Hl0, -, #HUf, #ID, ⟨%fHeader, #Header, DHeader⟩, ⟨%fRange, #Range, DRange⟩, ⟨%fPut, #Put, DPut⟩, ⟨%fDeleteRange, #DeleteRange, DDeleteRange⟩, ⟨%fTxn, #Txn, DTxn⟩, ⟨%fCompaction, #Compaction, DCompaction⟩, ⟨%fLeaseGrant, #LeaseGrant, DLeaseGrant⟩, ⟨%fLeaseRevoke, #LeaseRevoke, DLeaseRevoke⟩, ⟨%fAlarm, #Alarm, DAlarm⟩, ⟨%fLeaseCheckpoint, #LeaseCheckpoint, DLeaseCheckpoint⟩, ⟨%fAuthEnable, #AuthEnable, DAuthEnable⟩, ⟨%fAuthDisable, #AuthDisable, DAuthDisable⟩, ⟨%fAuthStatus, #AuthStatus, DAuthStatus⟩, ⟨%fAuthenticate, #Authenticate, DAuthenticate⟩, ⟨%fAuthUserAdd, #AuthUserAdd, DAuthUserAdd⟩, ⟨%fAuthUserDelete, #AuthUserDelete, DAuthUserDelete⟩, ⟨%fAuthUserGet, #AuthUserGet, DAuthUserGet⟩, ⟨%fAuthUserChangePassword, #AuthUserChangePassword, DAuthUserChangePassword⟩, ⟨%fAuthUserGrantRole, #AuthUserGrantRole, DAuthUserGrantRole⟩, ⟨%fAuthUserRevokeRole, #AuthUserRevokeRole, DAuthUserRevokeRole⟩, ⟨%fAuthUserList, #AuthUserList, DAuthUserList⟩, ⟨%fAuthRoleList, #AuthRoleList, DAuthRoleList⟩, ⟨%fAuthRoleAdd, #AuthRoleAdd, DAuthRoleAdd⟩, ⟨%fAuthRoleDelete, #AuthRoleDelete, DAuthRoleDelete⟩, ⟨%fAuthRoleGet, #AuthRoleGet, DAuthRoleGet⟩, ⟨%fAuthRoleGrantPermission, #AuthRoleGrantPermission, DAuthRoleGrantPermission⟩, ⟨%fAuthRoleRevokePermission, #AuthRoleRevokePermission, DAuthRoleRevokePermission⟩, ⟨%fClusterVersionSet, #ClusterVersionSet, DClusterVersionSet⟩, ⟨%fClusterMemberAttrSet, #ClusterMemberAttrSet, DClusterMemberAttrSet⟩, ⟨%fDowngradeInfoSet, #DowngradeInfoSet, DDowngradeInfoSet⟩, ⟨%fDowngradeVersionTest, #DowngradeVersionTest, DDowngradeVersionTest⟩⟩
   imod (optDecO_reqRo irrOHeader fHeader c.header headerOfC headerIs (fun q (x : irrWHeader.C) => pbUfRo etcdserverpb.RequestHeader q (ReqHeaderC.uf x)) E (irrUfValid_header hu) (fun x => by
@@ -829,8 +900,9 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     rw [irrODeleteRange_decSt]; exact delRangeReqDecSt_is fDeleteRange x (irrRepr_deleteRange hr x hx) E)) $$ DDeleteRange with ⟨#DDeleteRange, UDeleteRange⟩
   imod (optDecO_req irrOTxn fTxn c.txn txnOfC txn.txnRequestIsW (fun q (x : irrWTxn.C) => txnReqUfRo q x) E (fun x hx _ => by
     rw [irrOTxn_decSt]; exact txnReqDecSt_isW fTxn E x (irrUfValid_txnOk hu x hx) (irrRepr_txn hr x hx))) $$ DTxn with ⟨#DTxn, UTxn⟩
-  imod (optDecO_reqRo irrOCompaction fCompaction c.compaction CompactReqC.revision compactionIs (fun q (x : irrWCompaction.C) => pbUfRo etcdserverpb.CompactionRequest q (CompactReqC.uf x)) E (irrUfValid_compaction hu) (fun x => by
-    rw [irrOCompaction_roC]; exact compact_ro fCompaction x) (fun x => by rw [irrOCompaction_roC]; exact compactReqRoC_ufRo fCompaction x)) $$ DCompaction with ⟨#DCompaction, UCompaction⟩
+  imod (optDecO_reqRo irrOCompaction fCompaction c.compaction CompactReqC.revision (fun l r => iprop(compactionIs l r ∗ compactionPhysIs l)) (fun q (x : irrWCompaction.C) => pbUfRo etcdserverpb.CompactionRequest q (CompactReqC.uf x)) E (irrUfValid_compaction hu) (fun x => by
+    rw [irrOCompaction_roC]; exact compact_ro_full fCompaction x) (fun x => by rw [irrOCompaction_roC]; exact compactReqRoC_ufRo fCompaction x)) $$ DCompaction with ⟨#DCompaction, UCompaction⟩
+  ihave ⟨#DCompaction, #DCompactionP⟩ := optReqIs_sep _ _ _ _ $$ DCompaction
   imod (optDecO_reqRo irrOLeaseGrant fLeaseGrant c.leaseGrant _ _ (fun q (x : irrWLeaseGrant.C) => pbUfRo etcdserverpb.LeaseGrantRequest q (LeaseGrantReqC.uf x)) E (irrUfValid_leaseGrant hu) (fun x => by
     rw [irrOLeaseGrant_roC]; exact leaseGrant_ro fLeaseGrant x) (fun x => by rw [irrOLeaseGrant_roC]; exact leaseGrantReqRoC_ufRo fLeaseGrant x)) $$ DLeaseGrant with ⟨#DLeaseGrant, ULeaseGrant⟩
   imod (optDecO_reqRo irrOLeaseRevoke fLeaseRevoke c.leaseRevoke LeaseRevokeReqC.id leaseRevokeIs (fun q (x : irrWLeaseRevoke.C) => pbUfRo etcdserverpb.LeaseRevokeRequest q (LeaseRevokeReqC.uf x)) E (irrUfValid_leaseRevoke hu) (fun x => by
@@ -839,9 +911,9 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     rw [irrOAlarm_roC]; exact alarm_ro fAlarm x) (fun x => by rw [irrOAlarm_roC]; exact alarmReqRoC_ufRo fAlarm x)) $$ DAlarm with ⟨#DAlarm, UAlarm⟩
   imod (optDecO_reqRo irrOLeaseCheckpoint fLeaseCheckpoint c.leaseCheckpoint _ _ (fun q (x : irrWLeaseCheckpoint.C) => leaseCheckpointReqUfRo q x) E (irrUfValid_leaseCheckpoint hu) (fun x => by
     rw [irrOLeaseCheckpoint_roC]; exact leaseCheckpoint_ro fLeaseCheckpoint x) (fun x => by rw [irrOLeaseCheckpoint_roC]; exact leaseCheckpointReqRoC_ufRo fLeaseCheckpoint x)) $$ DLeaseCheckpoint with ⟨#DLeaseCheckpoint, ULeaseCheckpoint⟩
-  imod (optDecO_present irrOAuthEnable fAuthEnable c.authEnable (fun q (x : irrWAuthEnable.C) => pbUfRo etcdserverpb.AuthEnableRequest q (AuthEnableReqC.uf x)) E (irrUfValid_authEnable hu) (fun x => by rw [irrOAuthEnable_roC]; exact authEnableReqRoC_ufRo fAuthEnable x)) $$ DAuthEnable with ⟨#DAuthEnable, UAuthEnable⟩
-  imod (optDecO_present irrOAuthDisable fAuthDisable c.authDisable (fun q (x : irrWAuthDisable.C) => pbUfRo etcdserverpb.AuthDisableRequest q (AuthDisableReqC.uf x)) E (irrUfValid_authDisable hu) (fun x => by rw [irrOAuthDisable_roC]; exact authDisableReqRoC_ufRo fAuthDisable x)) $$ DAuthDisable with ⟨#DAuthDisable, UAuthDisable⟩
-  imod (optDecO_present irrOAuthStatus fAuthStatus c.authStatus (fun q (x : irrWAuthStatus.C) => pbUfRo etcdserverpb.AuthStatusRequest q (AuthStatusReqC.uf x)) E (irrUfValid_authStatus hu) (fun x => by rw [irrOAuthStatus_roC]; exact authStatusReqRoC_ufRo fAuthStatus x)) $$ DAuthStatus with ⟨#DAuthStatus, UAuthStatus⟩
+  imod (optDecO_presentUf etcdserverpb.AuthEnableRequest irrOAuthEnable fAuthEnable c.authEnable (fun q (x : irrWAuthEnable.C) => pbUfRo etcdserverpb.AuthEnableRequest q (AuthEnableReqC.uf x)) E (irrUfValid_authEnable hu) (fun x => by rw [irrOAuthEnable_roC]; exact authEnableReqRoC_ufRo fAuthEnable x) (fun x => by rw [irrOAuthEnable_roC]; iintro H; iunfold ufRoIs; iexists (AuthEnableReqC.uf x); iapply authEnableReqRoC_ufRo fAuthEnable x; iexact H)) $$ DAuthEnable with ⟨#DAuthEnable, UAuthEnable⟩
+  imod (optDecO_presentUf etcdserverpb.AuthDisableRequest irrOAuthDisable fAuthDisable c.authDisable (fun q (x : irrWAuthDisable.C) => pbUfRo etcdserverpb.AuthDisableRequest q (AuthDisableReqC.uf x)) E (irrUfValid_authDisable hu) (fun x => by rw [irrOAuthDisable_roC]; exact authDisableReqRoC_ufRo fAuthDisable x) (fun x => by rw [irrOAuthDisable_roC]; iintro H; iunfold ufRoIs; iexists (AuthDisableReqC.uf x); iapply authDisableReqRoC_ufRo fAuthDisable x; iexact H)) $$ DAuthDisable with ⟨#DAuthDisable, UAuthDisable⟩
+  imod (optDecO_presentUf etcdserverpb.AuthStatusRequest irrOAuthStatus fAuthStatus c.authStatus (fun q (x : irrWAuthStatus.C) => pbUfRo etcdserverpb.AuthStatusRequest q (AuthStatusReqC.uf x)) E (irrUfValid_authStatus hu) (fun x => by rw [irrOAuthStatus_roC]; exact authStatusReqRoC_ufRo fAuthStatus x) (fun x => by rw [irrOAuthStatus_roC]; iintro H; iunfold ufRoIs; iexists (AuthStatusReqC.uf x); iapply authStatusReqRoC_ufRo fAuthStatus x; iexact H)) $$ DAuthStatus with ⟨#DAuthStatus, UAuthStatus⟩
   imod (optDecO_reqRo irrOAuthenticate fAuthenticate c.authenticate _ _ (fun q (x : irrWAuthenticate.C) => pbUfRo etcdserverpb.InternalAuthenticateRequest q (InternalAuthReqC.uf x)) E (irrUfValid_authenticate hu) (fun x => by
     rw [irrOAuthenticate_roC]; exact authenticate_ro fAuthenticate x) (fun x => by rw [irrOAuthenticate_roC]; exact internalAuthReqRoC_ufRo fAuthenticate x)) $$ DAuthenticate with ⟨#DAuthenticate, UAuthenticate⟩
   imod (optDecO_req irrOAuthUserAdd fAuthUserAdd c.authUserAdd _ _ (fun q (x : irrWAuthUserAdd.C) => authUserAddReqUfRo q x) E (fun x hx hn => by
@@ -856,8 +928,8 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     rw [irrOAuthUserGrantRole_roC]; exact grantRole_ro fAuthUserGrantRole x) (fun x => by rw [irrOAuthUserGrantRole_roC]; exact authUserGrantRoleReqRoC_ufRo fAuthUserGrantRole x)) $$ DAuthUserGrantRole with ⟨#DAuthUserGrantRole, UAuthUserGrantRole⟩
   imod (optDecO_reqRo irrOAuthUserRevokeRole fAuthUserRevokeRole c.authUserRevokeRole _ _ (fun q (x : irrWAuthUserRevokeRole.C) => pbUfRo etcdserverpb.AuthUserRevokeRoleRequest q (AuthUserRevokeRoleReqC.uf x)) E (irrUfValid_authUserRevokeRole hu) (fun x => by
     rw [irrOAuthUserRevokeRole_roC]; exact revokeRole_ro fAuthUserRevokeRole x) (fun x => by rw [irrOAuthUserRevokeRole_roC]; exact authUserRevokeRoleReqRoC_ufRo fAuthUserRevokeRole x)) $$ DAuthUserRevokeRole with ⟨#DAuthUserRevokeRole, UAuthUserRevokeRole⟩
-  imod (optDecO_present irrOAuthUserList fAuthUserList c.authUserList (fun q (x : irrWAuthUserList.C) => pbUfRo etcdserverpb.AuthUserListRequest q (AuthUserListReqC.uf x)) E (irrUfValid_authUserList hu) (fun x => by rw [irrOAuthUserList_roC]; exact authUserListReqRoC_ufRo fAuthUserList x)) $$ DAuthUserList with ⟨#DAuthUserList, UAuthUserList⟩
-  imod (optDecO_present irrOAuthRoleList fAuthRoleList c.authRoleList (fun q (x : irrWAuthRoleList.C) => pbUfRo etcdserverpb.AuthRoleListRequest q (AuthRoleListReqC.uf x)) E (irrUfValid_authRoleList hu) (fun x => by rw [irrOAuthRoleList_roC]; exact authRoleListReqRoC_ufRo fAuthRoleList x)) $$ DAuthRoleList with ⟨#DAuthRoleList, UAuthRoleList⟩
+  imod (optDecO_presentUf etcdserverpb.AuthUserListRequest irrOAuthUserList fAuthUserList c.authUserList (fun q (x : irrWAuthUserList.C) => pbUfRo etcdserverpb.AuthUserListRequest q (AuthUserListReqC.uf x)) E (irrUfValid_authUserList hu) (fun x => by rw [irrOAuthUserList_roC]; exact authUserListReqRoC_ufRo fAuthUserList x) (fun x => by rw [irrOAuthUserList_roC]; iintro H; iunfold ufRoIs; iexists (AuthUserListReqC.uf x); iapply authUserListReqRoC_ufRo fAuthUserList x; iexact H)) $$ DAuthUserList with ⟨#DAuthUserList, UAuthUserList⟩
+  imod (optDecO_presentUf etcdserverpb.AuthRoleListRequest irrOAuthRoleList fAuthRoleList c.authRoleList (fun q (x : irrWAuthRoleList.C) => pbUfRo etcdserverpb.AuthRoleListRequest q (AuthRoleListReqC.uf x)) E (irrUfValid_authRoleList hu) (fun x => by rw [irrOAuthRoleList_roC]; exact authRoleListReqRoC_ufRo fAuthRoleList x) (fun x => by rw [irrOAuthRoleList_roC]; iintro H; iunfold ufRoIs; iexists (AuthRoleListReqC.uf x); iapply authRoleListReqRoC_ufRo fAuthRoleList x; iexact H)) $$ DAuthRoleList with ⟨#DAuthRoleList, UAuthRoleList⟩
   imod (optDecO_reqRo irrOAuthRoleAdd fAuthRoleAdd c.authRoleAdd AuthRoleAddReqC.name authRoleAddIs (fun q (x : irrWAuthRoleAdd.C) => pbUfRo etcdserverpb.AuthRoleAddRequest q (AuthRoleAddReqC.uf x)) E (irrUfValid_authRoleAdd hu) (fun x => by
     rw [irrOAuthRoleAdd_roC]; exact roleAdd_ro fAuthRoleAdd x) (fun x => by rw [irrOAuthRoleAdd_roC]; exact authRoleAddReqRoC_ufRo fAuthRoleAdd x)) $$ DAuthRoleAdd with ⟨#DAuthRoleAdd, UAuthRoleAdd⟩
   imod (optDecO_reqRo irrOAuthRoleDelete fAuthRoleDelete c.authRoleDelete AuthRoleDeleteReqC.role authRoleDeleteIs (fun q (x : irrWAuthRoleDelete.C) => pbUfRo etcdserverpb.AuthRoleDeleteRequest q (AuthRoleDeleteReqC.uf x)) E (irrUfValid_authRoleDelete hu) (fun x => by
@@ -874,7 +946,7 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     rw [irrOClusterMemberAttrSet_decSt]; exact memberAttrSetDecSt_is fClusterMemberAttrSet x ((clusterMemberAttrSetReqLevels_valid x).1 (irrUfValid_clusterMemberAttrSet hu x hx)) (irrRepr_clusterMemberAttrSet hr x hx) E)) $$ DClusterMemberAttrSet with ⟨#DClusterMemberAttrSet, UClusterMemberAttrSet⟩
   imod (optDecO_reqRo irrODowngradeInfoSet fDowngradeInfoSet c.downgradeInfoSet _ _ (fun q (x : irrWDowngradeInfoSet.C) => pbUfRo membershippb.DowngradeInfoSetRequest q (DowngradeInfoSetReqC.uf x)) E (irrUfValid_downgradeInfoSet hu) (fun x => by
     rw [irrODowngradeInfoSet_roC]; exact downgradeInfoSet_ro fDowngradeInfoSet x) (fun x => by rw [irrODowngradeInfoSet_roC]; exact downgradeInfoSetReqRoC_ufRo fDowngradeInfoSet x)) $$ DDowngradeInfoSet with ⟨#DDowngradeInfoSet, UDowngradeInfoSet⟩
-  imod (optDecO_present irrODowngradeVersionTest fDowngradeVersionTest c.downgradeVersionTest (fun q (x : irrWDowngradeVersionTest.C) => pbUfRo etcdserverpb.DowngradeVersionTestRequest q (DowngradeVersionTestReqC.uf x)) E (irrUfValid_downgradeVersionTest hu) (fun x => by rw [irrODowngradeVersionTest_roC]; exact downgradeVersionTestReqRoC_ufRo fDowngradeVersionTest x)) $$ DDowngradeVersionTest with ⟨#DDowngradeVersionTest, UDowngradeVersionTest⟩
+  imod (optDecO_dvt irrODowngradeVersionTest fDowngradeVersionTest c.downgradeVersionTest (fun q (x : irrWDowngradeVersionTest.C) => pbUfRo etcdserverpb.DowngradeVersionTestRequest q (DowngradeVersionTestReqC.uf x)) E (irrUfValid_downgradeVersionTest hu) (fun x => by rw [irrODowngradeVersionTest_roC]; exact downgradeVersionTestReqRoC_ufRo fDowngradeVersionTest x) (fun x => by rw [irrODowngradeVersionTest_roC]; exact dvt_ro fDowngradeVersionTest x)) $$ DDowngradeVersionTest with ⟨#DDowngradeVersionTest, UDowngradeVersionTest⟩
   ihave #Huf : iprop(irrUfRo (GF := GF) l c) $$ [UHeader URange UPut UDeleteRange UTxn UCompaction ULeaseGrant ULeaseRevoke UAlarm ULeaseCheckpoint UAuthEnable UAuthDisable UAuthStatus UAuthenticate UAuthUserAdd UAuthUserDelete UAuthUserGet UAuthUserChangePassword UAuthUserGrantRole UAuthUserRevokeRole UAuthUserList UAuthRoleList UAuthRoleAdd UAuthRoleDelete UAuthRoleGet UAuthRoleGrantPermission UAuthRoleRevokePermission UClusterVersionSet UClusterMemberAttrSet UDowngradeInfoSet UDowngradeVersionTest]
   · unfold irrUfRo irrUfField
     dsimp only
@@ -942,33 +1014,82 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
     iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iexact UDowngradeVersionTest
   imodintro
   iframe Huf
-  iapply internalRaftRequestIs_intro
-  simp only [irrOfC_id, irrOfC_header, irrOfC_range, irrOfC_put, irrOfC_deleteRange, irrOfC_txnW, irrOfC_compaction, irrOfC_leaseGrant, irrOfC_leaseRevoke, irrOfC_alarm, irrOfC_leaseCheckpoint, irrOfC_authEnable, irrOfC_authDisable, irrOfC_authStatus, irrOfC_authenticate, irrOfC_authUserAdd, irrOfC_authUserDelete, irrOfC_authUserGet, irrOfC_authUserChangePassword, irrOfC_authUserGrantRole, irrOfC_authUserRevokeRole, irrOfC_authUserList, irrOfC_authRoleList, irrOfC_authRoleAdd, irrOfC_authRoleDelete, irrOfC_authRoleGet, irrOfC_authRoleGrantPermission, irrOfC_authRoleRevokePermission, irrOfC_clusterVersionSet, irrOfC_clusterMemberAttrSet, irrOfC_downgradeInfoSet, irrOfC_downgradeVersionTest]
-  dsimp only [irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWHeader_C, irrWCompaction_C, irrWLeaseRevoke_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWClusterVersionSet_C]
+  iunfold internalRaftRequestFullIs
   isplitr
-  · ipureintro; exact Hl0
+  · iapply internalRaftRequestIs_intro
+    simp only [irrOfC_id, irrOfC_header, irrOfC_range, irrOfC_put, irrOfC_deleteRange, irrOfC_txnW, irrOfC_compaction, irrOfC_leaseGrant, irrOfC_leaseRevoke, irrOfC_alarm, irrOfC_leaseCheckpoint, irrOfC_authEnable, irrOfC_authDisable, irrOfC_authStatus, irrOfC_authenticate, irrOfC_authUserAdd, irrOfC_authUserDelete, irrOfC_authUserGet, irrOfC_authUserChangePassword, irrOfC_authUserGrantRole, irrOfC_authUserRevokeRole, irrOfC_authUserList, irrOfC_authRoleList, irrOfC_authRoleAdd, irrOfC_authRoleDelete, irrOfC_authRoleGet, irrOfC_authRoleGrantPermission, irrOfC_authRoleRevokePermission, irrOfC_clusterVersionSet, irrOfC_clusterMemberAttrSet, irrOfC_downgradeInfoSet, irrOfC_downgradeVersionTest]
+    dsimp only [irrWRange_C, irrWPut_C, irrWDeleteRange_C, irrWTxn_C, irrWHeader_C, irrWCompaction_C, irrWLeaseRevoke_C, irrWAuthUserDelete_C, irrWAuthUserGet_C, irrWAuthRoleAdd_C, irrWAuthRoleDelete_C, irrWAuthRoleGet_C, irrWClusterVersionSet_C]
+    isplitr
+    · ipureintro; exact Hl0
+    isplitr
+    · iexact ID
+    isplitr
+    · iexists fHeader; iframe Header; iexact DHeader
+    isplitr
+    · iexists fRange; iframe Range; iexact DRange
+    isplitr
+    · iexists fPut; iframe Put; iexact DPut
+    isplitr
+    · iexists fDeleteRange; iframe DeleteRange; iexact DDeleteRange
+    isplitr
+    · iexists fTxn; iframe Txn; iexact DTxn
+    isplitr
+    · iexists fCompaction; iframe Compaction; iexact DCompaction
+    isplitr
+    · iexists fLeaseGrant; iframe LeaseGrant; iexact DLeaseGrant
+    isplitr
+    · iexists fLeaseRevoke; iframe LeaseRevoke; iexact DLeaseRevoke
+    isplitr
+    · iexists fAlarm; iframe Alarm; iexact DAlarm
+    isplitr
+    · iexists fLeaseCheckpoint; iframe LeaseCheckpoint; iexact DLeaseCheckpoint
+    isplitr
+    · iexists fAuthEnable; iframe AuthEnable; iapply presentUfIs_present; iexact DAuthEnable
+    isplitr
+    · iexists fAuthDisable; iframe AuthDisable; iapply presentUfIs_present; iexact DAuthDisable
+    isplitr
+    · iexists fAuthStatus; iframe AuthStatus; iapply presentUfIs_present; iexact DAuthStatus
+    isplitr
+    · iexists fAuthenticate; iframe Authenticate; iexact DAuthenticate
+    isplitr
+    · iexists fAuthUserAdd; iframe AuthUserAdd; iexact DAuthUserAdd
+    isplitr
+    · iexists fAuthUserDelete; iframe AuthUserDelete; iexact DAuthUserDelete
+    isplitr
+    · iexists fAuthUserGet; iframe AuthUserGet; iexact DAuthUserGet
+    isplitr
+    · iexists fAuthUserChangePassword; iframe AuthUserChangePassword; iexact DAuthUserChangePassword
+    isplitr
+    · iexists fAuthUserGrantRole; iframe AuthUserGrantRole; iexact DAuthUserGrantRole
+    isplitr
+    · iexists fAuthUserRevokeRole; iframe AuthUserRevokeRole; iexact DAuthUserRevokeRole
+    isplitr
+    · iexists fAuthUserList; iframe AuthUserList; iapply presentUfIs_present; iexact DAuthUserList
+    isplitr
+    · iexists fAuthRoleList; iframe AuthRoleList; iapply presentUfIs_present; iexact DAuthRoleList
+    isplitr
+    · iexists fAuthRoleAdd; iframe AuthRoleAdd; iexact DAuthRoleAdd
+    isplitr
+    · iexists fAuthRoleDelete; iframe AuthRoleDelete; iexact DAuthRoleDelete
+    isplitr
+    · iexists fAuthRoleGet; iframe AuthRoleGet; iexact DAuthRoleGet
+    isplitr
+    · iexists fAuthRoleGrantPermission; iframe AuthRoleGrantPermission; iexact DAuthRoleGrantPermission
+    isplitr
+    · iexists fAuthRoleRevokePermission; iframe AuthRoleRevokePermission; iexact DAuthRoleRevokePermission
+    isplitr
+    · iexists fClusterVersionSet; iframe ClusterVersionSet; iexact DClusterVersionSet
+    isplitr
+    · iexists fClusterMemberAttrSet; iframe ClusterMemberAttrSet; iexact DClusterMemberAttrSet
+    isplitr
+    · iexists fDowngradeInfoSet; iframe DowngradeInfoSet; iexact DDowngradeInfoSet
+    iexists fDowngradeVersionTest; iframe DowngradeVersionTest
+    iapply downgradeVersionTestIs_present; iexact DDowngradeVersionTest
+  iunfold irrMarshalExtraIs
+  simp only [irrOfC_compaction, irrOfC_authEnable, irrOfC_authDisable, irrOfC_authStatus, irrOfC_authUserList, irrOfC_authRoleList, irrOfC_downgradeVersionTest]
+  dsimp only [irrWCompaction_C]
   isplitr
-  · iexact ID
-  isplitr
-  · iexists fHeader; iframe Header; iexact DHeader
-  isplitr
-  · iexists fRange; iframe Range; iexact DRange
-  isplitr
-  · iexists fPut; iframe Put; iexact DPut
-  isplitr
-  · iexists fDeleteRange; iframe DeleteRange; iexact DDeleteRange
-  isplitr
-  · iexists fTxn; iframe Txn; iexact DTxn
-  isplitr
-  · iexists fCompaction; iframe Compaction; iexact DCompaction
-  isplitr
-  · iexists fLeaseGrant; iframe LeaseGrant; iexact DLeaseGrant
-  isplitr
-  · iexists fLeaseRevoke; iframe LeaseRevoke; iexact DLeaseRevoke
-  isplitr
-  · iexists fAlarm; iframe Alarm; iexact DAlarm
-  isplitr
-  · iexists fLeaseCheckpoint; iframe LeaseCheckpoint; iexact DLeaseCheckpoint
+  · iexists fCompaction; iframe Compaction; iexact DCompactionP
   isplitr
   · iexists fAuthEnable; iframe AuthEnable; iexact DAuthEnable
   isplitr
@@ -976,39 +1097,9 @@ theorem irrDecSt_is (l : Loc) (c : IrrC) (hr : irrRepr c) (hu : irrUfValid c) (E
   isplitr
   · iexists fAuthStatus; iframe AuthStatus; iexact DAuthStatus
   isplitr
-  · iexists fAuthenticate; iframe Authenticate; iexact DAuthenticate
-  isplitr
-  · iexists fAuthUserAdd; iframe AuthUserAdd; iexact DAuthUserAdd
-  isplitr
-  · iexists fAuthUserDelete; iframe AuthUserDelete; iexact DAuthUserDelete
-  isplitr
-  · iexists fAuthUserGet; iframe AuthUserGet; iexact DAuthUserGet
-  isplitr
-  · iexists fAuthUserChangePassword; iframe AuthUserChangePassword; iexact DAuthUserChangePassword
-  isplitr
-  · iexists fAuthUserGrantRole; iframe AuthUserGrantRole; iexact DAuthUserGrantRole
-  isplitr
-  · iexists fAuthUserRevokeRole; iframe AuthUserRevokeRole; iexact DAuthUserRevokeRole
-  isplitr
   · iexists fAuthUserList; iframe AuthUserList; iexact DAuthUserList
   isplitr
   · iexists fAuthRoleList; iframe AuthRoleList; iexact DAuthRoleList
-  isplitr
-  · iexists fAuthRoleAdd; iframe AuthRoleAdd; iexact DAuthRoleAdd
-  isplitr
-  · iexists fAuthRoleDelete; iframe AuthRoleDelete; iexact DAuthRoleDelete
-  isplitr
-  · iexists fAuthRoleGet; iframe AuthRoleGet; iexact DAuthRoleGet
-  isplitr
-  · iexists fAuthRoleGrantPermission; iframe AuthRoleGrantPermission; iexact DAuthRoleGrantPermission
-  isplitr
-  · iexists fAuthRoleRevokePermission; iframe AuthRoleRevokePermission; iexact DAuthRoleRevokePermission
-  isplitr
-  · iexists fClusterVersionSet; iframe ClusterVersionSet; iexact DClusterVersionSet
-  isplitr
-  · iexists fClusterMemberAttrSet; iframe ClusterMemberAttrSet; iexact DClusterMemberAttrSet
-  isplitr
-  · iexists fDowngradeInfoSet; iframe DowngradeInfoSet; iexact DDowngradeInfoSet
   iexists fDowngradeVersionTest; iframe DowngradeVersionTest; iexact DDowngradeVersionTest
 
 end bridge

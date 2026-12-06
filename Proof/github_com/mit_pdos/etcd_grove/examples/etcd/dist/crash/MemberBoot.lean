@@ -72,8 +72,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **The pure relations a member's boot reads of its cluster's names** (`memberBoot_of_slice`'s hypotheses on
-the names, at the start's `ClusterOk`, lease mode `.none`, auth off; the compaction mode is the names' own, `C.γk.cmp`, since
-the `cmp` removal's A2, 2026-12-06): the KV names' request-id
+the names, at the start's `ClusterOk`, lease mode `.none`, auth off): the KV names' request-id
 names the cluster's, their start values, the peers, the modes, the prefixes' apartness, a cluster outside
 raft's no-snapshot mode. -/
 def memberClOk (C : MemberCl) : Prop :=
@@ -85,7 +84,7 @@ def memberClOk (C : MemberCl) : Prop :=
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:
 * a first start (`memberFirstL`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
-  at the names' compaction mode `C.γk.cmp` (until the `cmp` removal's A2: off), lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD0 cfg`, settled, B4 S10;
+  lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD0 cfg`, settled, B4 S10;
   B4 S3, 2026-12-04: until then a first start's fresh areas, `wal.bootRes cfg`, at the prefix's first key);
 * a restart (`memberRestart`): `memberRestartBoot` at the restarted names `ρ` (`restartNames ρo ρ`) of the
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
@@ -107,7 +106,7 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
         ⌜memberNmOk C.γk ρ⌝ ∗
-        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id C.γk.cmp .none ∗ wal.bootResLeftD0 cfg) ∨
+        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id .none ∗ wal.bootResLeftD0 cfg) ∨
     (∃ (ρo ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γ' : SrvRaft),
         ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧

@@ -2,7 +2,7 @@
 # The checks a branch passes before it lands on `lean`, in one run (the ones CI runs, plus the
 # trust base's and every generator's): the full build, every generated Link.lean, the trust base
 # and every collection, the axiom-tok gate, the translations (and the examples' go.mod pins), the generated
-# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
+# initializers, the issues' front matter, the bounds, auth-mode and client-port mediation checks, the unknown-fields writers' check, the packages' imports and the import tiers. Prints one line per check and exits 1 if any fails.
 #
 #   etc/gates.sh                     in a checkout whose .lake/packages holds the pinned Perennial
 #   LAKE_PACKAGES=.lake/manifest-stdinit.json PERENNIAL_CHECKOUT=/shared/perennial-std-init \
@@ -541,6 +541,22 @@ python3 etc/cachedsize-check.py || fail=1
 return $fail
 }
 
+sec_ufwrite() {
+fail=0
+# 7e. no spec writes a protobuf message's unknownFields without owning the whole struct (#84; F1 of
+# notes/axiom-review/marshalirr-walk.md: proto.MarshalIRR leaves most unknownFields unowned, sound only
+# while every writer's spec takes the whole struct): the writers from the translated code, their specs'
+# preconditions, the generic instances, the reviewed exceptions in etc/ufwrite-allow.txt; and its
+# selftest (a synthetic uf-only proto.Merge spec must be refused). Reads the sources only; seconds.
+if python3 etc/ufwrite-check.py --check > "$tmp/ufw.log" 2>&1; then
+  echo "$(tail -1 "$tmp/ufw.log")"
+else
+  echo "ufwrite: FAILED"; head -20 "$tmp/ufw.log"; fail=1
+fi
+python3 etc/ufwrite-check.py --selftest > "$tmp/ufws.log" 2>&1 || { echo "ufwrite selftest: FAILED"; grep "FAIL" "$tmp/ufws.log" | head -10; fail=1; }
+return $fail
+}
+
 sec_bounds() {
 fail=0
 # 7. the bound reasoning stays with its owners (notes/bounds-plan.md, B0; reads the sources only)
@@ -726,12 +742,12 @@ fi
 return $fail
 }
 
-secs=(links tcb goose models issues bounds mode api premisefix k8s7e)
+secs=(links tcb goose models issues bounds mode ufwrite api premisefix k8s7e)
 # sections that read the build: tcb (Lean runs, tcb.json), models (model-param's and pbschema's Lean
 # runs); the others read only the sources and the Go code.
 # With PERENNIAL_CHECKOUT, the translations need .lake/packages/perennial linked, which the build
 # must not see: then every section waits for the build, as before.
-early=(links goose issues bounds mode api premisefix k8s7e)
+early=(links goose issues bounds mode ufwrite api premisefix k8s7e)
 [ -n "${PERENNIAL_CHECKOUT:-}" ] && early=()
 declare -A spid
 run_sec() {

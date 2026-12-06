@@ -260,35 +260,28 @@ theorem bootPremise_of (N : Nat) (ps : List w64) (bootLog : List EntryM) (ctxs :
   exact ⟨Hc cfg hc, Hu U hu, h1, h2, h3⟩
 
 /-- **The stand-in apply environment** (`NewServer.spec`'s `E₀`): the server's names of the store's
-state `γs`, the revisions' map `rev`, the store's witness `Nx` and (M2, the storage side, review
-round 2's N1) the member's compaction mode (`cmp`, `false` by default); `envAgree` reads nothing
-else. (R9, 2026-11-07, the `lean` merge: until then the store's index names and certificate map,
+state `γs`, the revisions' map `rev` and the store's witness `Nx`; `envAgree` reads nothing
+else (until the `cmp` removal's Stage B′ also the member's compaction mode). (R9, 2026-11-07, the `lean` merge: until then the store's index names and certificate map,
 `idx`/`cok`, gone with mvcc's internals; the store's name `γm` is any, `envAgree` does not read it.) -/
-def env₀ (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (rev : GName) (Nx : mvcc.Log → IProp GF)
-    (cmp : Bool := false) : apply.AEnv GF :=
+def env₀ (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (rev : GName) (Nx : mvcc.Log → IProp GF) :
+    apply.AEnv GF :=
   { kv := GoInterface.nil, γ := γm, γs := γs, Nx := Nx, Pk := fun _ => iprop(True),
     f := func.nil, RD := iprop(True), γrev := rev, authMode := .off,
     FS := iprop(True), ciC := fun _ _ => True, RO := fun _ => iprop(True), RW := iprop(True),
-    γbe := 0, Cp := fun _ => iprop(True), BkTie := fun _ => iprop(True), cmp := cmp }
-
-theorem env₀_cmp (γm : mvcc.api.MvccName) (γs : srvApi.KVSNames) (rev : GName)
-    (Nx : mvcc.Log → IProp GF) (cmp : Bool) :
-    (env₀ (GF := GF) γm γs rev Nx cmp).cmp = cmp := rfl
+    γbe := 0, Cp := fun _ => iprop(True), BkTie := fun _ => iprop(True) }
 
 /-- **What member `id`'s `NewServer` takes of the ghost state** (its pure facts, the cluster's
 resources at its names, its share): `NewServer.spec`'s precondition but the network's and the
-premises'; and (M2, the storage side, review round 2's N1, the approval's item 12) the member's
-compaction mode `cmp` (default `false`), recorded as the stand-in's (`E₀.cmp = cmp`); (the
+premises'; and (the
 lease-expiry plan's X2, 2026-11-04, the user's (a)) the member's lease mode `m` (default `none`), the
 mode of its lease subsystem's sealed premise (`lease.runCfg`), which each example picks. -/
 def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (cmp : Bool := false) (m : lease.Mode := .none) : IProp GF :=
+    (m : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain false false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
-      ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧ E₀.cmp = cmp ∧
-      ρ.rd.kv.cmp = cmp ∧
+      ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
       E₀.Nx = srvApi.kvNx ρ.rd false ∧
@@ -321,22 +314,6 @@ def memberBoot (γ : SrvRaft) (ctxs : List (List w8))
     -- (2026-10-26, D22 J2, R-loc) the member's snapshot directory, empty, at the names the
     -- cluster gives it (`SrvRaft.snapLoc`, `NewServer`'s)
     ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
-
-/-- **The member's compaction mode, read off its boot bundle** (M2, the storage side, N1: what a
-`Main` keeps before `newServer` takes the bundle; `newServer` gives it to `NewServer.spec`'s
-premise). -/
-theorem memberBoot_cmp (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (cmp : Bool) (m : lease.Mode := .none) :
-    memberBoot γ ctxs ρ E₀ Φs id cmp m ⊢ ⌜E₀.cmp = cmp⌝ ∗ memberBoot γ ctxs ρ E₀ Φs id cmp m := by
-  iintro H
-  iunfold memberBoot at H
-  icases H with ⟨%Hρ, Hr⟩
-  isplitr
-  · ipureintro; exact Hρ.2.2.2.2.2.2.1
-  iunfold memberBoot
-  isplitr
-  · ipureintro; exact Hρ
-  iexact Hr
 
 /-- **The lease subsystem's part of the built server, at the lease mode `m`** (persistent; the
 closed lease example, 2026-11-02, `notes/lease-ex-plan.md`): (the lease-expiry plan's X2,
@@ -519,7 +496,7 @@ def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : 
 /-- **A started member that will not serve, split for its stop** (R2c review F4, 2026-11-06): the
 request view and the `GoAttach` resources (what `AppliedIndex()` and the goroutines need), and what a
 stop request takes of it: the right to stop it (`srvStopRight`) at its apply environment `E`, which
-has auth off and `E₀`'s compaction mode, with its unused serving stocks (`srvStopReaders`; per-type
+has auth off, with its unused serving stocks (`srvStopReaders`; per-type
 stage B2, with the gRPC run pool's raw store tokens, `srvServeStock`'s). The rest of `memberUp` (its
 serving stocks' other parts) is dropped. -/
 theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc) (ρ : ReqNames)
@@ -527,7 +504,7 @@ theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       (∃ (E : apply.AEnv GF) (γw : GName), isServerReq s E { ρ with wait := γw } ∗ srvGoRes s) ∗
       ∃ (E : apply.AEnv GF) (dd : GoString), srvStopRight s E ρ.rd.raft.raft ρ id dd ∗
-        ⌜E.authOn = false ∧ E.cmp = E₀.cmp⌝ ∗ srvStopReaders E := by
+        ⌜E.authOn = false⌝ ∗ srvStopReaders E := by
   iintro Hup
   iunfold memberUp at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, -, #Hreq, -, Hgo, -, -, -, -, -, -, -, %dd, Hr⟩
@@ -537,7 +514,7 @@ theorem memberUp_stop (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (s : Loc
   iexists E, dd
   iframe Hr
   isplitr
-  · ipureintro; exact ⟨HEc.2.1, HEc.1.2.2.2⟩
+  · ipureintro; exact HEc.2.1
   iapply srvStopReaders_intro hRS s E $$ Hstk
 
 /-- **The Lease service `v3rpc.Server` registered** (persistent; the closed lease example,
@@ -604,12 +581,11 @@ enabled and the KV invariant in the mode `on` from the auth store's start state 
 `srvAuthSt0`). -/
 def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64)
-    (cmp : Bool := false) (m : lease.Mode := .none) : IProp GF :=
+    (m : lease.Mode := .none) : IProp GF :=
   iprop(⌜ρ.rd.raft = ⟨γ, [], W64 0⟩ ∧
       ρ.rd.kv.c0 = W64 0 ∧ ρ.rd.kv.ch0 = apply.alarmChain true false false ∧
       ρ.rd.kv.log0 = [[], []] ∧
-      ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧ E₀.cmp = cmp ∧
-      ρ.rd.kv.cmp = cmp ∧
+      ρ.ids.pfx = idPfxOf (W16 (uint.Z id)) ∧ Φs ρ.ids.pfx = srvFloorFact E₀ ∧
       -- (R9, 2026-11-07, the `lean` merge) the stand-in's store witness the server's at the read
       -- names (`NewServer.specG`'s premise)
       E₀.Nx = srvApi.kvNx ρ.rd true ∧
@@ -638,20 +614,6 @@ def memberBootOn (γ : SrvRaft) (ctxs : List (List w8))
     srvReadNamesFreshNK ρ.rd ∗ kvInvM true ρ.rd.raft ρ.rd.kv ∗
     ghostMapAuth γ.reg 1 (∅ : GMap Loc MemStorNamesRec) ∗
     ∃ γd : GName, ⌜γ.snapLoc id = some γd⌝ ∗ ghostMapAuth γd 1 (∅ : GMap w64 Unit))
-
-/-- **The member's compaction mode, read off its boot bundle with auth on** (`memberBoot_cmp`'s). -/
-theorem memberBootOn_cmp (γ : SrvRaft) (ctxs : List (List w8)) (ρ : ReqNames) (E₀ : apply.AEnv GF)
-    (Φs : w64 → w64 → List w8 → GName → IProp GF) (id : w64) (cmp : Bool) (m : lease.Mode := .none) :
-    memberBootOn γ ctxs ρ E₀ Φs id cmp m ⊢ ⌜E₀.cmp = cmp⌝ ∗ memberBootOn γ ctxs ρ E₀ Φs id cmp m := by
-  iintro H
-  iunfold memberBootOn at H
-  icases H with ⟨%Hρ, Hr⟩
-  isplitr
-  · ipureintro; exact Hρ.2.2.2.2.2.2.1
-  iunfold memberBootOn
-  isplitr
-  · ipureintro; exact Hρ
-  iexact Hr
 
 /-- **A member started with auth on** (the auth plan's E3zb, 2026-10-28; `memberUp`'s, from
 `NewServer.specM true` and `Start.spec` at `.on γa`): at an apply environment in the mode `.on γa`, the

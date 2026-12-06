@@ -9,7 +9,7 @@ output `warn-torn-ver-gotest/test-output.txt`. No Lean run: the counterexample's
 
 ## Verdict
 
-**FALSE, open** (the same class as `MarshalIRR`'s, which R1 fixes). Both axioms' pre owns the request as
+**FALSE** (the same class as `MarshalIRR`'s, which R1 fixes); **fixed** 2026-12-06 by kvscw-r1a, option (a′) (pre `apply.internalRaftRequestFullIs`; the Go evidence for what it moves: [warn-fix-full-wrapper](warn-fix-full-wrapper.md)), pending the non-author review. Both axioms' pre owns the request as
 `∃ rq, apply.internalRaftRequestIs p rq ∗ apply.irrUfIs p rq`; `internalRaftRequestIs` owns nothing of a
 `DowngradeVersionTest` request (`presentIs`: only whether the pointer is nil) and not `CompactionRequest.Physical`.
 Both warnings call `reqStringer.String()` (`server/etcdserver/txn/util.go:49,98`, evaluated before `lg.Warn`, at any

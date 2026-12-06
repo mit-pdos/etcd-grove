@@ -165,7 +165,7 @@ theorem Main.wp_proof [HasExt reflectExt]
       $$ Hmarsh Hss
     with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
     rw [Hmlen, ← hgids, List.length_map]
   -- member `0`'s client address's listen right, out of its fresh bundle (to `Serve`)
@@ -225,7 +225,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   wp_apply (wp_StartMembers N token (W64 10000) (W64 281474976710656) msl lg ((members k).zip gs) ps
       (LogEntry.toEntries boot 0) ctxs
-      (dirN (members k) ids) Φs γn .none false Htb Hrb48 HrbN HwbN (by simp [LogEntry.toEntries, hblen]; omega)
+      (dirN (members k) ids) Φs γn .none Htb Hrb48 HrbN HwbN (by simp [LogEntry.toEntries, hblen]; omega)
       hγn2 Hdok Hbc hnd hutf hnlen haf hxok Hbuq Hdbo Hmux) $$ [Htok Hpres] as %ssl %serr Hsr
   · rw [hxs1]
     iframe; iframe #

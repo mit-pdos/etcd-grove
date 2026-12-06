@@ -149,34 +149,34 @@ admitted and determinate at the model's state after `L`. (`plainEntryOn`'s mode 
 and applied by `applyEntryNormal`'s compaction arm, 3a-ii's; until then the mode-`on` proposers proposed none.) -/
 def commitOkOn (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (s₀ : OnState)
     (L : List EntryModel) (m : EntryModel) : Prop :=
-  plainEntryOn false lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
+  plainEntryOn lm m ∧ entryDetOn c₀ (kvRaftOfOn c₀ ch s₀ L) m
 
 /-- **The committed log stays a mode-`on` log, determinate**, extended by an entry meeting the
 committer's obligation. -/
-theorem logOn_snoc {cmp : Bool} (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
+theorem logOn_snoc (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
     (s₀ : OnState) (L : List EntryModel) (m : EntryModel)
-    (hp : plainLogOn cmp lm L) (hd : detLogOn c₀ ch s₀ L) (hc : commitOkOn lm c₀ ch s₀ L m) :
-    plainLogOn cmp lm (L ++ [m]) ∧ detLogOn c₀ ch s₀ (L ++ [m]) := by
+    (hp : plainLogOn lm L) (hd : detLogOn c₀ ch s₀ L) (hc : commitOkOn lm c₀ ch s₀ L m) :
+    plainLogOn lm (L ++ [m]) ∧ detLogOn c₀ ch s₀ (L ++ [m]) := by
   refine ⟨fun x hx => ?_, detLogOn_snoc c₀ ch s₀ L m hd hc.2⟩
   rcases List.mem_append.1 hx with h | h
   · exact hp x h
-  · simp only [List.mem_singleton] at h; subst h; exact plainEntryOn_of_false hc.1
+  · simp only [List.mem_singleton] at h; subst h; exact hc.1
 
 section cmpSnoc
 variable [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 
 /-- **An entry of a request other than a compaction claims nothing** (N3 3a-ii: the committer's obligation
 `commitOkOn` admits a compaction since the `cmp` removal's Stage B, so a commit's claim is the proposer's). -/
-theorem cmpEntryOk_nonCmp (γk : KVNames) (cmp : Bool) (L : List EntryModel) (m : EntryModel) (d : List w8)
+theorem cmpEntryOk_nonCmp (γk : KVNames) (L : List EntryModel) (m : EntryModel) (d : List w8)
     (rq : apply.IRRModel) (hed : m.data = d) (hdec : apply.irrDecode d = some rq)
-    (hk : apply.dispatchKind rq ≠ .compaction) : cmpEntryOk γk cmp L m :=
+    (hk : apply.dispatchKind rq ≠ .compaction) : cmpEntryOk γk L m :=
   fun _ _ rq' h hk' => by rw [hed, hdec] at h; cases h; exact absurd hk' hk
 
 end cmpSnoc
 
 /-- **A compaction of the mode-`on` log is in M2's scope** (N3 m3a-ii; any compaction mode `cmp`): the
 other disjuncts of `plainEntryOn` compact nothing. -/
-theorem plainEntryOn_cmpOk {cmp : Bool} {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn cmp lm m)
+theorem plainEntryOn_cmpOk {lm : lease.Mode} {m : EntryModel} (h : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (rq : apply.IRRModel) (hrq : apply.irrDecode m.data = some rq)
     (hk : apply.dispatchKind rq = .compaction) : compactPropOk rq := by
   rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc
@@ -240,8 +240,8 @@ theorem crevOf_snoc_nodata (γk : KVNames) (A : List EntryModel) (m : EntryModel
   rw [crevOf_snoc]; unfold kvCrevEntry; split <;> simp [hd]
 
 /-- `crevOf_entryStepOn` for an entry of the mode-`on` log (`plainEntryOn`, any compaction mode). -/
-theorem crevOf_entryStepOn_plain {cmp : Bool} {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
-    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hp : plainEntryOn cmp lm m)
+theorem crevOf_entryStepOn_plain {lm : lease.Mode} (γk : KVNames) (A : List EntryModel)
+    (m : EntryModel) (x x' : apply.ApplyKV) (out : apply.ApplyOut) (hp : plainEntryOn lm m)
     (ht : m.typ = W32 0) (hv : uint.Z γk.c0 < uint.Z m.index) (h : entryStep m true x x' out)
     (hch : x.chain = γk.ch0) (hcr : x.crev = crevOf γk A) : x'.crev = crevOf γk (A ++ [m]) :=
   crevOf_entryStepOn γk A m x x' out (fun hd rq hrq hk => plainEntryOn_cmpOk hp ht hd rq hrq hk) ht hv h hch hcr
@@ -601,7 +601,7 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
     (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m).2.1.length < 2 ^ 63) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
+      ⌜plainEntryOn γr.kv.lm m ∧ entryDetOn γr.kv.c0 (st, x.log, lt) m ∧ x.chain = γr.kv.ch0 ∧
         x.chain = apply.alarmChain true false false ∧ x.crev = crevOf γr.kv A⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, lt) m) := by
   iintro #Hinvs Ha #Hlb
@@ -639,7 +639,7 @@ theorem kv_applied_out_on (E : apply.AEnv GF) (γr : ReadNames)
       outcomeOn γr.kv.c0 x.chain (st, x.log, lt) m o) :
     ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st lt -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
-      ⌜plainEntryOn γr.kv.cmp γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
+      ⌜plainEntryOn γr.kv.lm m ∧ x.chain = apply.alarmChain true false false⌝ ∗
       kvAppliedLOn γr.raft γr.kv (A ++ [m]) o := by
   iintro #Hinvs Ha #Hlb
   imod kv_applied_step_on E γr A m x st lt hlen $$ Hinvs Ha Hlb with ⟨%Hp, Ha⟩

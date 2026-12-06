@@ -1135,7 +1135,7 @@ theorem srvKVInvsM_kvStoreInv (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : R
     iunfold srvKVInvs at H
     icases H with ⟨-, -, -, #Hk, %Hm, -⟩
     iframe Hk
-    ipureintro; exact Hm.2.2.1
+    ipureintro; exact Hm.2.1
   · iintro #H
     ihave #H' := srvKVInvsM_true s E γr $$ H
     iunfold srvKVInvsOn at H'
