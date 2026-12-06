@@ -1610,7 +1610,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
     have Hpe : plainEntryOn false E.lm m := by
-      obtain ⟨hcmE, hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hcmE, hlmE] at h; exact h
+      obtain ⟨hlmE, -⟩ := Hrows; have h := Hpc0.1 m HmA; rw [hlmE] at h; exact h
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
     imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
       ⟨HKV, #Hcx, -, -, %Hwf⟩
@@ -1842,8 +1842,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   iunfold srvKVInvsOn at Hkvi'
   icases Hkvi' with ⟨#HkI', -, #HrI', -, -, -, -, %Hrows', -⟩
   -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
-  have hlmE : γr.kv.lm = E.lm := Hrows'.2.1
-  have hpreE : γr.raft.pre = [] := Hrows'.2.2
+  have hlmE : γr.kv.lm = E.lm := Hrows'.1
+  have hpreE : γr.raft.pre = [] := Hrows'.2.1
   have Hpe : plainEntryOn false E.lm m := by rw [← hlmE]; exact Hpe
   imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
   icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩

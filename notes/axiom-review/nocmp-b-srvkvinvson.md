@@ -88,5 +88,10 @@ loses `⌜cmp = false → c = -1⌝`; `etcdCompactSpecV/W` lose `cmp = true`; `r
 
 No etcd bug found. (The tombstone-at-the-compaction-revision bug is fixed at the pin.)
 
+**The final `srvKVInvsOn` text** (coordinator-E #84 7453827298) also has `γr.kv.cret = E.cret` in its pure part
+(`⌜γr.kv.lm = E.lm ∧ γr.raft.pre = [] ∧ γr.kv.cret = E.cret⌝`, the mirror of `srvKVInvs`'s tie, added for the
+compactor with auth on). The verdicts above cover it: the conjunct only strengthens the four axioms'
+preconditions, and none of their arguments uses the retention.
+
 In-process, the deleted conjunct's only user was `client.srvOnce_noCmp`. Stage D replaces it by the workloads'
 plans (`etcdstart.srvOnce_of_plan`; authkv's history invariant and authlease's cell now carry `changesOnce`).

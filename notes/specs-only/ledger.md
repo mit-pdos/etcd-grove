@@ -21800,6 +21800,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `monitorClusterVersions` (round 2: SOUND; it proposes no compaction). A new premise-side disjunct is easier for that
   axiom to meet and claims nothing about Go. B writes it for the compactor's on-mode contract; 3a-ii proves its
   consumer (the on-mode `kv_prop_au_cmp`, interim `sorry` in `ProposeOn`).
+- **`srvKVInvsOn` gains `γr.kv.cret = E.cret`** (#84 7453805681; decided: coordinator-E 7453827298, no separate
+  review): the mirror of `srvKVInvs`'s tie. The compactor with auth on moves its permit `srvRevLb E (r + E.cret)` to
+  the proposal's `kvRevLbZ ρ.kv (r + ρ.kv.cret)` (`CompactEnv`), and the on-mode views had no `cret` tie. It sits only
+  in the four reaching axioms' preconditions, so they claim less. Its one producer, on-mode `NewServer`, has it by
+  `rfl`. The four axioms' reviews (`notes/axiom-review/nocmp-b-srvkvinvson.md`) are of the text with it.
+- **`EtcdServer.Compact.spec` in the environment's auth mode** (not trusted: proved, named by no axiom): the views
+  `isServerReqM E.authOn`/`isServerReadM E.authOn` in place of `isServerReq`/`isServerRead`, no new premise (the
+  context's token is whatever `libCtxOk`'s metadata holds; the on-mode proposal is `reqPropOkOn`'s compaction form,
+  which reads no principal). With it `compactorRun` loses `E.authOn = false` and its wand takes the mode views.
 
 ## 2026-12-06: `authlease.run.spec` -- the start state's `changesOnce` (the `cmp` removal's Stage B, Stage D)
 
