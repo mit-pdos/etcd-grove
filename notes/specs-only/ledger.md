@@ -22216,11 +22216,19 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   every handler post that carries `txnResponseIs`); inside the server's invariants (via `txnOutcomeIs →
   apply.txnAnswerIs → … → applyResultIs`, and the read paths' `txnReadOk`) the stored results get the same stronger
   fact.
-- **Reach.** The 9 axioms of the previous entry's check (`EtcdServer.leaseTimeToLive`, `rangeStream`,
-  `monitorClusterVersions`, `monitorStorageVersion`, `etcd_noRefusal`, `NewPeerHandler_dist`, `Serve_dist`,
-  `etcd_noOtherRefusal`, `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft`), from `reach4m.py
-  txn.responseOpIs` and the `nomention` report over all roots at the gated head (its output in the land request).
-  Non-author check: pending.
+- **Reach.** 9 axioms. The `tcb-report` `nomention` report over all roots at the gated head (`76d9847266`) lists 7,
+  each through `responseOpsIs`/`respsIs`/`txnRespFieldsIs`/`txnResponseIs` (none names `responseOpIs` directly):
+  `EtcdServer.leaseTimeToLive`, `rangeStream`, `monitorClusterVersions`, `monitorStorageVersion`, `etcd_noRefusal`,
+  `NewPeerHandler_dist`, `Serve_dist`; `reach4m.py` finds the same 7. Two more axioms, which no root reaches (so
+  neither the report nor `etc/tcb-baseline.txt` has them), name the definitions through `isServerReqM` in a premise:
+  `etcd_noOtherRefusal` and `etcdhttp.peerMemberPromoteHandler.ServeHTTP.wp_proofRaft`.
+  Non-author check (helper s13k2, 2026-12-06): all 9 OK. The changed definitions sit in premise position only (the
+  wait route `resultIsW → waitInv → isServerReq(M)`, where only proved code triggers with a result, and the applier
+  route, `uberKVC`'s post inside `srvUberOn`, established by proved code); no axiom's post hands out a Txn response,
+  result or wait registration; the producers are proved (`executeTxn`, `txn`, `Txn`, `EtcdServer.Txn`) and each use
+  site passes the state its `srvRunTxn` runs on; against Go, `getPrevKV` reads through the txn's write view
+  (`put.go:51`, `PrevKv` only when asked and present: hence `none ∨ findKey`) and `delete.go:44-55` ranges before
+  deleting only when `PrevKv` is set; no top-level statement changes meaning.
 - **Decision.** OK to (A), (B) only if (A) proves infeasible (coordinator-E, #81 7454609716).
 ## 2026-12-06 — `recoverSnapshot.specM`, `recoverSnapshot.specTM`: `recoverSnapshot.specAtM`'s instances at the restart's files (not torn) and at the crash contract's files (new proved specs, instances only; B4-R R6, so that `recoverSnapshot.wp_proofAtM` is linked)
 
