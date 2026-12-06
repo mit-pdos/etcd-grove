@@ -230,9 +230,6 @@ instance srvAtomicsM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) 
     Persistent (srvAtomicsM (GF := GF) s E γr) := by
   unfold srvAtomicsM; infer_instance
 
-theorem srvAtomicsM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAtomicsM (GF := GF) s E γr = srvAtomics s E γr := rfl
-
 /-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
 (`waitInvM`, E3b: its results carry the auth layer's verdict). -/
 def srvFieldsAtM (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
@@ -254,10 +251,6 @@ instance srvFieldsAtM_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cl
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
     Persistent (srvFieldsAtM s γ ci cl TM E ρ v) := by
   unfold srvFieldsAtM; infer_instance
-
-theorem srvFieldsAtM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    srvFieldsAtM (GF := GF) s γ ci cl TM E ρ v = srvFieldsAt s γ ci cl TM E ρ v := rfl
 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
@@ -284,10 +277,6 @@ theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
   iunfold srvFieldsAtM at Hf
   icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iapply srvBeHooked_names $$ Hbh
-
-theorem isServerM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
-    isServerM (GF := GF) s γ ci TM E ρ γr = isServer s γ ci TM E ρ γr := rfl
 
 /-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
 KV invariants' raft log invariant, in either auth mode). -/

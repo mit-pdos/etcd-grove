@@ -63,10 +63,6 @@ def srvRestRp (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r 
     IProp GF :=
   if E.lg then iprop(srvRestAt E (appliedTable γr A₀) r ∗ srvEver E A₀) else E.RO r
 
-theorem srvRestRpM_false (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel) (r : apply.RestM) :
-    srvRestRpM (GF := GF) E γr A₀ r = srvRestRp E γr A₀ r := by
-  unfold srvRestRpM srvRestRp; rw [appliedTableM_false]
-
 theorem srvRestRpM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A₀ : List EntryModel)
     (r : apply.RestM) (h : E.lg = false) : srvRestRpM (GF := GF) E γr A₀ r = srvRestRp E γr A₀ r := by
   unfold srvRestRpM srvRestRp; rw [h]; rfl
@@ -152,10 +148,6 @@ theorem srvRestR_in (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : 
     (h : G.length < rp.A₀.length) :
     srvRestR E γr rp G = srvRestRp E γr rp.A₀ (restReplay γr rp G) := by
   unfold srvRestR; rw [if_pos h]
-
-theorem srvRestRM_false (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt) (G : List EntryModel) :
-    srvRestRM (GF := GF) E γr rp G = srvRestR E γr rp G := by
-  unfold srvRestRM srvRestR; rw [srvRestRpM_false, srvRestM_false]
 
 theorem srvRestRM_lg_false (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (rp : RestartPt)
     (G : List EntryModel) (h : E.lg = false) : srvRestRM (GF := GF) E γr rp G = srvRestR E γr rp G := by

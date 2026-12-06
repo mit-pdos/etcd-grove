@@ -70,18 +70,11 @@ instance srvCM_persistent (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64)
     Persistent (srvCM (GF := GF) ρ E ai₀ c₀ x₀ L) := by
   unfold srvCM; infer_instance
 
-theorem srvCM_false (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) :
-    srvCM (GF := GF) ρ E ai₀ c₀ x₀ = srvC ρ E ai₀ c₀ x₀ := rfl
-
 /-- **The server's raft environment in the auth mode `on`** (`srvEr` with `srvCM`). -/
 def srvErM (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
     (id : w64) (S ST : IProp GF) : RNEnv GF :=
   ⟨srvCM ρ E ai₀ c₀ x₀, fun m => iprop(srvMsgNet ρ.raft.raft id m ∗ srvMsgNoSnap m),
     iprop(True), ρ.rd, srvRQ ρ.rd.raft, S, ST⟩
-
-theorem srvErM_false (ρ : ReqNames) (E : apply.AEnv GF) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV)
-    (id : w64) (S ST : IProp GF) :
-    srvErM (GF := GF) ρ E ai₀ c₀ x₀ id S ST = srvEr ρ E ai₀ c₀ x₀ id S ST := rfl
 
 /-- **The cluster's workload in the auth mode `on`** (`clusterWorkloadOk` with the mode's
 shapes). -/
@@ -120,9 +113,6 @@ def srvReqBuiltM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
 instance srvReqBuiltM_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (v : ReqFields) : Persistent (srvReqBuiltM (GF := GF) s E ρ v) := by
   unfold srvReqBuiltM; infer_instance
-
-theorem srvReqBuiltM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :
-    srvReqBuiltM (GF := GF) s E ρ v = srvReqBuilt s E ρ v := rfl
 
 /-- **`applyBuiltNA` in the auth mode `on`** (the auth plan's E3c): the apply thread's auth
 resource at the store's start state (`srvAuthApplyResB` at `srvAuthSt0`, the latest state of the

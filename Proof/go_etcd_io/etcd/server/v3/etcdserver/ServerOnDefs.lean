@@ -48,9 +48,6 @@ instance kvLogAtM_persistent (γr : ReadNames) (i : w64) (L : mvcc.Log) :
     Persistent (kvLogAtM (GF := GF) γr i L) := by
   unfold kvLogAtM; infer_instance
 
-theorem kvLogAtM_false (γr : ReadNames) (i : w64) (L : mvcc.Log) :
-    kvLogAtM (GF := GF) γr i L = kvLogAt γr i L := rfl
-
 /-- **The applied logs are the mode's KV models of committed raft logs** (`kvLogsOk` at
 `false`). -/
 def kvLogsOkM (γr : ReadNames) (M : GMap w64 mvcc.Log) : IProp GF :=
@@ -65,9 +62,6 @@ instance kvLogsOkM_persistent (γr : ReadNames) (M : GMap w64 mvcc.Log) :
 instance kvLogsOkM_timeless (γr : ReadNames) (M : GMap w64 mvcc.Log) :
     Timeless (kvLogsOkM (GF := GF) γr M) := by
   unfold kvLogsOkM; infer_instance
-
-theorem kvLogsOkM_false (γr : ReadNames) (M : GMap w64 mvcc.Log) :
-    kvLogsOkM (GF := GF) γr M = kvLogsOk γr M := rfl
 
 /-- **The auth state at the log applied through `i` is published** (persistent; the auth plan's
 E3u, 2026-10-27): in the mode `on`, a committed raft log `A` through `i` whose model's auth state is
@@ -142,9 +136,6 @@ def srvAppliedBodyM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :
     ⌜uint.Z v ≤ uint.Z a ∧ appliedKeysOk M a p ∧ appliedMonoMap M⌝ ∗
     appliedLogAt γr a L ∗ srvApi.kvLogLb E.γs L ∗ kvLogsPubM E γr M a)
 
-theorem srvAppliedBodyM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAppliedBodyM (GF := GF) s E γr = srvAppliedBody s E γr := rfl
-
 /-- **The applied index's invariant in the mode `on`** (`srvAppliedInv` at `false`). -/
 def srvAppliedInvM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   inv srvN (srvAppliedBodyM s E γr)
@@ -152,9 +143,6 @@ def srvAppliedInvM (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
 instance srvAppliedInvM_persistent (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvAppliedInvM s E γr) := by
   unfold srvAppliedInvM; infer_instance
-
-theorem srvAppliedInvM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvAppliedInvM (GF := GF) s E γr = srvAppliedInv s E γr := rfl
 
 end appliedM
 
