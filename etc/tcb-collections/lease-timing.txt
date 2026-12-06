@@ -22,4 +22,8 @@ axioms ^GooseLang/Ext/Clock/
 # (S5 stage A, 2026-12-06) the interim clock axioms (`time.Now`/`time.Until` as clock reads), replaced by S2.
 axioms ^Proof/time/.*Interim
 axioms ^Proof/go_etcd_io/raft/v3/Protocol/
+# The lease-timing theorem must not rest on `leasesNoExpiry` (an opaque premise that no lease expires;
+# stage A narrowed its axiom to `lease.leasesNoExpiryUntil.wp_proof`): no axiom of the trust base may
+# mention it (#90 7465041541). Its `mention` lines below are what is left to remove, `--update` only shrinks them.
+nomention leasesNoExpiry
 # Baseline: written by the first `--check --update` on a built tree (no build on this branch yet).
