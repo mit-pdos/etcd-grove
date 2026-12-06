@@ -1,0 +1,180 @@
+package marshalerrarm
+
+import (
+	"context"
+	stderrors "errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"reflect"
+	"sort"
+	"strings"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/protobuf/proto"
+)
+
+// Coordinator's check 1: irrUtf8Ok's first conjunct. DowngradeVersionTest with an invalid ver fails
+// (¬irrUtf8Ok holds of it, by the first conjunct); with a valid ver it marshals (¬irrUtf8Ok holds too,
+// but the success arm is the one taken: the error arm constrains failures only).
+func TestDowngradeVersionTest(t *testing.T) {
+	_, err := proto.Marshal(&pb.InternalRaftRequest{DowngradeVersionTest: &pb.DowngradeVersionTestRequest{Ver: "\xff"}})
+	t.Logf("DowngradeVersionTest{Ver:\"\\xff\"}: err=%T %q", err, errStr(err))
+	if err == nil || fmt.Sprintf("%T", err) != "impl.errInvalidUTF8" {
+		t.Errorf("want errInvalidUTF8")
+	}
+	bs, err := proto.Marshal(&pb.InternalRaftRequest{DowngradeVersionTest: &pb.DowngradeVersionTestRequest{Ver: "3.6.0"}})
+	t.Logf("DowngradeVersionTest{Ver:\"3.6.0\"}: err=%v, %d bytes", err, len(bs))
+	if err != nil {
+		t.Errorf("valid ver failed")
+	}
+	_, err = proto.Marshal(&pb.InternalRaftRequest{DowngradeVersionTest: &pb.DowngradeVersionTestRequest{}})
+	if err != nil {
+		t.Errorf("empty ver failed")
+	}
+}
+
+func errStr(e error) string {
+	if e == nil {
+		return "<nil>"
+	}
+	return e.Error()
+}
+
+// Coordinator's checks 2 and 3: the three node types' real method sets, their Unwrap and Is, and
+// the exact Error() strings.
+func TestNodeMethodSets(t *testing.T) {
+	errs := realErrors(t)
+	nodes := map[string]error{
+		"errInvalidUTF8": errs["fast"],
+		"*prefixError":   errs["slow"],
+		"sentinel":       stderrors.Unwrap(errs["fast"]),
+	}
+	for _, n := range []string{"errInvalidUTF8", "*prefixError", "sentinel"} {
+		e := nodes[n]
+		ty := reflect.TypeOf(e)
+		var ms []string
+		for i := 0; i < ty.NumMethod(); i++ {
+			m := ty.Method(i)
+			ms = append(ms, m.Name+strings.TrimPrefix(m.Type.String(), "func("+ty.String()+")"))
+		}
+		sort.Strings(ms)
+		t.Logf("%-15s %%T=%-24s methods=%v", n, fmt.Sprintf("%T", e), ms)
+		if ty.Kind() == reflect.Struct {
+			pms := reflect.PointerTo(ty)
+			var pm []string
+			for i := 0; i < pms.NumMethod(); i++ {
+				pm = append(pm, pms.Method(i).Name)
+			}
+			t.Logf("%-15s pointer method set: %v", n, pm)
+		}
+		for _, bad := range []string{"As", "GRPCStatus", "Format", "Is"} {
+			if _, ok := ty.MethodByName(bad); ok {
+				t.Errorf("%s has %s", n, bad)
+			}
+		}
+		u := stderrors.Unwrap(e)
+		t.Logf("%-15s Unwrap() = %T %q (== sentinel: %v); Error() x3 = %q %q %q (% x)", n, u, errStr(u),
+			u != nil && u == nodes["sentinel"], e.Error(), e.Error(), e.Error(), []byte(e.Error())[:min(8, len(e.Error()))])
+		if n != "sentinel" && u != nodes["sentinel"] {
+			t.Errorf("%s does not unwrap to the sentinel", n)
+		}
+		if n == "sentinel" && u != nil {
+			t.Errorf("sentinel unwraps")
+		}
+		if !marshalErrMsg(e.Error()) && n != "sentinel" {
+			t.Errorf("%s: marshalErrMsg false", n)
+		}
+		if stderrors.Is(e, context.Canceled) || stderrors.Is(e, context.DeadlineExceeded) {
+			t.Errorf("%s: Is a context error", n)
+		}
+	}
+}
+
+// --- Check 4: the attack. compactionIs (InvRequest.lean:222) owns only CompactionRequest.Revision;
+// Physical is outside the premise's footprint, so another goroutine may own and write it while
+// Marshal runs. The request has no string field (irrUtf8Ok holds), yet Marshal fails.
+
+// attackMain is the counterexample program: it panics when Marshal fails.
+func attackMain(rounds int) {
+	c := &pb.CompactionRequest{Revision: 5}
+	r := &pb.InternalRaftRequest{ID: 1, Compaction: c}
+	done := make(chan struct{})
+	go func() { // owns c.Physical
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			c.Physical = !c.Physical // (two stores true;false would be merged by the compiler)
+		}
+	}()
+	for i := 0; i < rounds; i++ {
+		_, err := proto.Marshal(r)
+		if err != nil {
+			// MarshalIRR.spec's error arm says ¬ irrUtf8Ok rq here, which is false of rq
+			// (no header, no string field, no DowngradeVersionTest): unreachable in the proof.
+			panic(fmt.Sprintf("Marshal failed on a request with no string field: %T %v", err, err))
+		}
+	}
+	close(done)
+}
+
+func TestAttackChild(t *testing.T) {
+	if os.Getenv("MARSHAL_ATTACK") != "1" {
+		t.Skip("child only")
+	}
+	attackMain(10_000_000)
+}
+
+func TestAttackPanics(t *testing.T) {
+	fired := 0
+	const runs = 20
+	var last string
+	for i := 0; i < runs; i++ {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestAttackChild$", "-test.count=1")
+		cmd.Env = append(os.Environ(), "MARSHAL_ATTACK=1", "GOMAXPROCS=4")
+		out, err := cmd.CombinedOutput()
+		if err != nil && strings.Contains(string(out), "panic: Marshal failed") {
+			fired++
+			for _, l := range strings.Split(string(out), "\n") {
+				if strings.HasPrefix(l, "panic: ") {
+					last = l
+				}
+			}
+		}
+	}
+	t.Logf("unrecovered panic in %d/%d runs; e.g. %s", fired, runs, last)
+	if fired == 0 {
+		t.Errorf("attack did not fire")
+	}
+	// The error, caught in-process, with its type.
+	c := &pb.CompactionRequest{Revision: 5}
+	r := &pb.InternalRaftRequest{Compaction: c}
+	stop := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			c.Physical = !c.Physical
+		}
+	}()
+	n := 0
+	var e error
+	for i := 0; i < 200_000; i++ {
+		if _, err := proto.Marshal(r); err != nil {
+			n++
+			e = err
+		}
+	}
+	close(stop)
+	if e != nil {
+		t.Logf("in-process: %d/200000 Marshal calls failed; err %T %q; marshalErrMsg=%v; Unwrap=%v",
+			n, e, e.Error(), marshalErrMsg(e.Error()), stderrors.Unwrap(e))
+	}
+}
