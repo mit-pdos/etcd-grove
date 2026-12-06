@@ -6,7 +6,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLease
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+public import Proof.go_etcd_io.etcd.client.v3.LeaseReadServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseOn
 
 @[expose] public section

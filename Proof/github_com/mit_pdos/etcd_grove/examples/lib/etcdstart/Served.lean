@@ -8,7 +8,7 @@ and `go gs.Serve(l)`, once, for `Serve`'s caller's ghost step (`Serve.spec`'s `G
   started member leaves (`memberUp`'s raw stocks; the run pools built from them, per-type stage B3), the right
   to serve and etcd's `Put`, `Range`, `DeleteRange` and `Txn` at the address
   (`client.etcd_kv_started`);
-* `grpcUp_noRefusal`: the member never refuses (authentication off, a voter: the members' axiom
+* `grpcUp_noRefusal`: the member never refuses (the deployment's authentication off, `ρ.kv.au = false`, a voter: the members' axiom
   `etcd_noRefusal`, D29), which the examples whose clients retry take before `kv_served`.
 -/
 module
@@ -147,8 +147,8 @@ theorem etcdKVAt_regs (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr
 server and listener. -/
 theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (gs : Loc)
     (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
-    (HEo : E.authOn = false) :
-    isServerReq s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
+    (hau : ρ.kv.au = false) :
+    isServerReqM ρ.kv.au s E ρ ∗ grpcUp s E ρ γr wl gs lis addr cid mid R ⊢
       grpcUp s E ρ γr wl gs lis addr cid mid R ∗ ⌜noRefusalAt addr⌝ := by
   iintro ⟨#Hreq, Hup⟩
   iunfold grpcUp at Hup
@@ -161,7 +161,7 @@ theorem grpcUp_noRefusal (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
       ⌜noRefusalAt addr⌝) $$ [Hgsn]
   · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
     · iapply (EtcdGrove.etcd_noRefusal addr gs q p s lis E ρ [il, im, iu]
-        [ims, is] svcs regs sregs HC.2.2.1 HEo)
+        [ims, is] svcs regs sregs HC.2.2.1 hau)
       iframe Hgsn Hlis; iframe #
     · iexact Hb
   ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr) ∨
