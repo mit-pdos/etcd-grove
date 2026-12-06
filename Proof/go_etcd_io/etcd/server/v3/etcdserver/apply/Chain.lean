@@ -226,7 +226,7 @@ def backendStep (rq : IRRModel) (log : mvcc.Log) (o : Outcome) : Prop :=
   | .range => o = .applied log false
   | .txn => ∃ t, rq.txn = some t ∧
       ((o = .rejected .backend ∧
-          (txn.txnPlain t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
+          (txn.txnPlainK t → ¬ txn.PathsIgnOk (mvcc.stateAfter log)
             (t.branch (txn.txnOk (mvcc.stateAfter log) t)))) ∨
        (o = .applied (mvcc.commitLog log
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) false ∧
