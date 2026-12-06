@@ -550,6 +550,12 @@ def etcdDeleteSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqName
     GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
   etcdDeleteSpecMW on T E ρ cid mid
 
+/-- **`etcdDeleteSpecM` within the cluster's workload `wl`** (FIT (A), #81 7457510385): the delete within `wl`,
+what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
+def etcdDeleteSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse :=
+  fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.deleteRange o)⌝ ∗ etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe)
+
 end defs
 
 section defsHF
@@ -812,6 +818,14 @@ theorem etcdPutSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ :
   unfold etcdPutSpecMWl
   iintro H; iframe H; ipureintro; exact KVOp.inWO_none _
 
+/-- `etcdDeleteSpecMWl` at no restriction is `etcdDeleteSpecM` (#81 7457510385). -/
+theorem etcdDeleteSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdDeleteSpecM (GF := GF) on T E ρ cid mid md o Φ Ψe ⊢
+      etcdDeleteSpecMWl on T E ρ none cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdDeleteSpecMWl
+  iintro H; iframe H; ipureintro; exact KVOp.inWO_none _
+
 /-- `etcdTxnSpecMWl` at no restriction is `etcdTxnSpecM` (FIT (A) step 2). -/
 theorem etcdTxnSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) :
@@ -906,6 +920,18 @@ theorem etcdPutSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
   unfold GrpcSpec.md etcdPutSpecWl etcdPutSpecMWl
   iintro ⟨⟨%Hw, H⟩, #HΨe⟩
   imod (etcdPutSpecM_false T E ρ cid mid md o Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- `etcdDeleteSpecM_false` within the workload (#81 7457510385). -/
+theorem etcdDeleteSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, GrpcSpec.md (etcdDeleteSpecWl (GF := GF) E ρ.rd wl cid mid) md o Φ Ψe ⊢
+      |==> etcdDeleteSpecMWl false T E ρ wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold GrpcSpec.md etcdDeleteSpecWl etcdDeleteSpecMWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (etcdDeleteSpecM_false T E ρ cid mid md o Φ Ψe) $$ [H] with H
   · unfold GrpcSpec.md; iframe H; iexact HΨe
   imodintro; iframe H; ipureintro; exact Hw
 

@@ -36,7 +36,7 @@ the proposal's. Its clients take it at `E.authOn` (the auth component's stage 4 
 modes' former specs). (#81 D12kv, 2026-12-05, ledger of that date) On success, also the reply's runtime cells
 (`txn.delRangeRespRt`, `apply.deleteAnswerIs`'s), as `Put.spec`'s. -/
 abbrev EtcdServer.DeleteRange.spec : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
+  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (r : Loc) (op : OpFull) (Q : KVState → IProp GF)
     (F : mvcc.Log),
@@ -44,7 +44,10 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
       isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
-      txn.deleteRangeRequestIs r op ∗ deletePermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
+      txn.deleteRangeRequestIs r op ∗
+      -- (FIT (A), #81 7457510385) the cluster's workload `wl` (auth off: its pin; on: `none`), the delete within it
+      kvWlIsM E.authOn ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗
+      deletePermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"DeleteRange"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗

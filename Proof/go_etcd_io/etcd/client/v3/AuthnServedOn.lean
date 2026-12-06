@@ -467,7 +467,9 @@ theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s :
     (etcdPutSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
       (etcdPutSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H1
   ihave #H2' := isGrpcRpcMd_mono _ _ _ _ (etcdRangeSpecM_true (srvTLSId s) E γr cid mid) $$ H2
-  ihave #H3' := isGrpcRpcMd_mono _ _ _ _ (etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid) $$ H3
+  ihave #H3' := isGrpcRpcMd_mono _ _ _ _ (fun md o Φ Ψe =>
+    (etcdDeleteSpecM_true (srvTLSId s) E ρ cid mid md o Φ Ψe).trans
+      (etcdDeleteSpecMWl_none true (srvTLSId s) E ρ cid mid md o Φ Ψe)) $$ H3
   ihave #H4' := isGrpcRpcMd_mono _ _ _ _ (fun md t Φ Ψe =>
     (etcdTxnSpecM_true (srvTLSId s) E ρ γr cid mid md t Φ Ψe).trans
       (etcdTxnSpecMWl_none true (srvTLSId s) E ρ γr cid mid md t Φ Ψe)) $$ H4

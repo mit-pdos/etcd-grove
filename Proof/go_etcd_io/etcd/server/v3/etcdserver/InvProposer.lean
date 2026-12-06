@@ -275,12 +275,12 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
 /-- **A delete's permission is its proposal's** (2026-10-15, unit T2). -/
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
     (γc : GName) (wl : Option KVWl) :
-    kvWlIs (GF := GF) γk wl ∗ deletePermit γk op Q ⊢
+    kvWlIs (GF := GF) γk wl ∗ ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermit γk op Q ⊢
       reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold deletePermit
   have hk : apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
     simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty]
-  iintro ⟨#Hpin, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
+  iintro ⟨#Hpin, %Hwl, H⟩; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
   iintro Hau
   iright; iright
   iexists .deleteRange op, Q, γc
@@ -288,7 +288,7 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
   isplitr
   rotate_left
   · iexists wl; iframe Hpin; ipureintro
-    exact fun w _ => reqInW_of_kind w _ (by rw [hk]; decide) (by rw [hk]; decide)
+    exact reqInWO_of_op (by unfold reqKVOp; rw [hk]; rfl) Hwl
   ipureintro
   have hpl : plainCover (irrDeleteRange op) := by
     unfold plainCover
