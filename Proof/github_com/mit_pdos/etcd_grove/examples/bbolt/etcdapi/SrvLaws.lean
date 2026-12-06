@@ -889,6 +889,146 @@ theorem srvReset_holds_ext (g : Nat) (sn : SrvNames) (c : DbCfg) (q : Qp) (tok :
   · unfold clkLb; iexists L; iframe HLlb; ipureintro; exact hcurL
   ipureintro; rfl
 
+
+/-- An entry not kept leaves what a crash leaves of a name as it was. -/
+theorem srv_valAfter_skip (h : Fs.NamesH) (j : Fs.Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+    (e : Fs.LogEntry) (c' : Fs.Ents) (hn : ¬ K x) :
+    (h.log x e c').valAfter j K b = h.valAfter j K b := by
+  classical
+  unfold Fs.NamesH.valAfter Fs.NamesH.log
+  simp [List.filter_append, hn]
+
+/-- A kept last entry writing a name leaves the name as right after it. -/
+theorem srv_valAfter_last (h : Fs.NamesH) (j : Fs.Ino) (K : Nat → Prop) (b : GoString) (x : Nat)
+    (e : Fs.LogEntry) (c' : Fs.Ents) (hK : K x) (hw : e.op.Writes j b) :
+    (h.log x e c').valAfter j K b = c' !! b := by
+  classical
+  unfold Fs.NamesH.valAfter Fs.NamesH.log
+  simp [List.filter_append, hK, hw]
+
+/-- A weaker crash promise. -/
+theorem dbNameCrash_mono (j : Fs.Ino) (h : Fs.NamesH) (P P' : Option Fs.Node → Prop)
+    (hP : ∀ v, P v → P' v) : dbNameCrash (GF := GF) j h P ⊢ dbNameCrash j h P' := by
+  unfold dbNameCrash
+  iintro ⟨%n, #Hlb, %hp⟩
+  iexists n; iframe Hlb
+  ipureintro; exact fun K hK => hP _ (hp K hK)
+
+/-- **The crash promise after the create** of the file `i` at an absent `db`: every crash leaves `db` naming
+the file, or nothing (and then the data was empty). -/
+theorem dbNameCrash_create (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino) (D : Data)
+    (hn : h.cur !! dbName = none) (hD : D = ∅) :
+    dbNameCrash (GF := GF) j h (· = h.cur !! dbName) ⊢
+      dbNameCrash j (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur))
+        (fun v => v = some (Fs.Node.file i) ∨ (v = none ∧ D = ∅)) := by
+  unfold dbNameCrash
+  iintro ⟨%n, #Hlb, %hp⟩
+  iexists n; iframe Hlb
+  ipureintro
+  intro K hK
+  by_cases hKx : K x
+  · left
+    rw [srv_valAfter_last _ _ _ _ _ _ _ hKx (.inl (by simp [crEnt, Fs.MetaOp.slots]))]
+    exact GMap.lookup_insert _ _ _
+  · right
+    rw [srv_valAfter_skip _ _ _ _ _ _ _ hKx]
+    refine ⟨?_, hD⟩
+    rw [hp K (fun xe hxe hlt => hK xe (by simp [Fs.NamesH.log, hxe]) hlt), hn]
+
+/-- What `openFileC` knows at an absent name. -/
+theorem openFileC_none (h : Fs.NamesH) (b : GoString) (D : Data) :
+    bbolt.openFileC (GF := GF) h b D ⊢ ⌜h.cur !! b = none → D = ∅⌝ := by
+  unfold bbolt.openFileC
+  split
+  · rename_i i hi; iintro -; ipureintro; intro hn; rw [hi] at hn; cases hn
+  · iintro %hD; ipureintro; intro _; exact hD
+
+theorem srvN_sub_open : (↑srvN : CoPset) ⊆ bbolt.boltAuMaskC dbN := by
+  unfold bbolt.boltAuMaskC srvN dbN etcdapiN Fs.osN Fs.osShN; solve_ndisj
+
+/-- **`Open`'s update at the boot** (`srvOpenAU.law`) given that a crash-left database file is timeless
+(`fileHoldsMDurCI`: an `OsMeta`, bytes and receipts, all timeless, but `fileInitC` and `boltImageRcpt` are
+`@[no_expose]` in bbolt and no instance is exported): the update's precondition, `openFileC h db D_n`, is in
+`srvCtx`'s boot phase, under a later, and an atomic update must hand it over at once. -/
+theorem srvOpenAU_holds_tl (hT : ∀ i D, Timeless (bbolt.fileHoldsMDurCI (GF := GF) i D)) :
+    srvOpenAU.law (GF := GF) := by
+  intro g sn evs h
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell⟩ Hnc
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_open $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  haveI : Timeless (bbolt.openFileC (GF := GF) h dbName (stEnd evs')) := by
+    unfold bbolt.openFileC; split <;> infer_instance
+  unfold srvPhase dbClaim
+  icases Hp with ⟨>%hb, >Hcl, HnC, >Hf⟩
+  obtain ⟨rfl, hδ⟩ := hb
+  icases keep_pure (openFileC_none h dbName (stEnd evs')) $$ Hf with ⟨Hf, %hD0⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iframe Hcl Hf
+  isplit
+  · iintro ⟨Hcl, Hf⟩
+    imod Hmc with -
+    imod Hclose $$ [Hg Hc Hcl HnC Hf] with -
+    · inext
+      iexists evs', δ, SrvCell.boot evs' h
+      iframe Hg Hc
+      dsimp only
+      iframe Hcl HnC Hf
+      ipureintro; exact ⟨rfl, hδ⟩
+    imodintro
+    iframe Hcell Hnc
+  · iintro %γ %oc %i ⟨%hγ, Hrec, Hout⟩
+    imod Hmc with -
+    imod ghostVar_update_halves (SrvCell.opening γ i) sn.cell _ _ $$ Hcell Hc with ⟨Hcell, Hc⟩
+    obtain ⟨hns, hci⟩ := hγ
+    rcases oc with _ | ⟨x, s, i'⟩
+    · dsimp only [crOut, crIno] at hci ⊢
+      imod Hclose $$ [Hg Hc Hrec Hout HnC] with -
+      · inext
+        iexists evs', δ, SrvCell.opening γ i
+        iframe Hg Hc
+        dsimp only
+        iframe Hrec
+        isplitr
+        · ipureintro; exact ⟨hδ, hns⟩
+        iexists h
+        iframe Hout
+        isplitr
+        · ipureintro; exact hci
+        iapply dbNameCrash_mono sn.dir h _ _ (fun v hv => .inl (hv.trans hci)) $$ HnC
+      imodintro
+      iframe Hcell Hnc
+    · dsimp only [crOut, crIno] at hci ⊢
+      subst hci
+      icases Hout with ⟨%hcr, -, Hout⟩
+      imod Hclose $$ [Hg Hc Hrec Hout HnC] with -
+      · inext
+        iexists evs', δ, SrvCell.opening γ i
+        iframe Hg Hc
+        dsimp only
+        iframe Hrec
+        isplitr
+        · ipureintro; exact ⟨hδ, hns⟩
+        iexists h.log x (crEnt sn.dir dbName i s) (<[dbName := Fs.Node.file i]> h.cur)
+        iframe Hout
+        isplitr
+        · ipureintro; exact GMap.lookup_insert _ _ _
+        iapply dbNameCrash_create sn.dir h x s i (stEnd evs') hcr.1 (hD0 hcr.1) $$ HnC
+      imodintro
+      iframe Hcell Hnc
+
 end laws
 
 end bbolt_etcdapi
