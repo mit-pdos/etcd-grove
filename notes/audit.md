@@ -895,3 +895,9 @@ The remaining baseline and the two generated admissions have not been discharged
 snapshot directory invariant's `snapDirOwn` claim. Not covered today (no spec; `Serve_dist` serves no `Defragment`);
 must be revisited if `Defragment` is ever served under `Serve_dist`. Also in `notes/rafthttp-plan.md`, after
 `SaveDBFrom`'s paragraph.
+
+### `SaveDBFrom` mints a time receipt for any stream (2026-12-06, #88 B10's review; review `notes/axiom-review/b10.md` §1.3; coordinator-E #88 7453045710)
+
+| axiom | verdict | reason |
+|---|---|---|
+| `snap.Snapshotter.SaveDBFrom.wp_proof` (its post restores `snapDirBody`'s new file at `fileAtPend`/`fileAtDurS` → `fileHoldsMDurS i D`, which holds `bbolt.boltImageRcpt bs`: a persistent `⧖ t` with every valid meta's txid `≤ t`) | **suspect (likely false); counterexample being built** | Its pre supplies no receipt: only the pure premise `∀ t, Φ (r0 ++ t) → boltImage t D` and `□ img id D` (`img` universally quantified). For the real caller (`snapshotHandler.ServeHTTP`, a peer's `Tx.WriteTo` image) the receipt is true; for a crafted reader (`bytes.NewReader(X)`, X a valid image at txid `2^61`, `streamReaderOk`/`readerHas`) it claims more steps than the execution took. Sketch: set up the directory as `bootstrapSnapshot` does, `SaveDBFrom` X, `snapDir_take` → `snapHeld` (`import all`) → `fileHoldsMDurS`; Go panics if the meta's txid `≥ 2^60`, while `fileRcpt_get` + `preceipt_lt` under etcd's `ReceiptBoundLe GF (2^60)` prove the branch unreachable. Older than B10: B10 (R1, `fileOK`'s bound `2^63`) widens the crafted-txid window from `[receiptBound, 2^62)` to `[receiptBound, 2^63)`. Fix owned by the #88 lead (coordinator-E 7453045710): the receipt in the pre (e.g. `□ (∀ t, ⌜Φ (r0 ++ t)⌝ -∗ bbolt.boltImageRcpt t)`), sourced preferably from something proved, else from the snapshot message's network contract (trusted text, to coordinator-E with a review that receipts are global across machines). |
