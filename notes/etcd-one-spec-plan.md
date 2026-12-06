@@ -60,13 +60,19 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   `etcd_dist.peerAddrsOk_of_facts` (MemberSplit) and `etcdstart.netHttp_reserveLP` (AllocN; `netHttp_reserveL` its
   corollary, callers unchanged). `MemberDir.memberNet` deleted, `memberNetUp` renamed `MemberDir.netUp`; `specOne` writes
   `rafthttp.memberNet γn (srvNet γ) γ.vs id dir`. No trust/premise/statement change; tier check ok.
-  **Left of M1, three layering mismatches with §2's text (need E's decision)**: (1) §2.3's `idutil.idMember` bakes in
-  `srvFloorFacts` (etcdserver, `InvRequest`): idutil cannot name it; proposed `idutil.idMember ids key pfx Φs`, etcdserver
-  instantiating `srvFloorFacts`. (2) §2.1's `snap.dirFresh γ id` takes `γ : SrvRaft` (etcdserver `SrvRaftLog`); proposed
-  snap/rafthttp owns `dirFresh (loc : Option GName) := ∃ γd, ⌜loc = some γd⌝ ∗ ghostMapAuth γd 1 ∅`, the server writes
-  `dirFresh (γ.snapLoc id)`. (3) §2.1's `raft.nodeStartAt cl id st` names `srvClusterN` (etcdserver) and `vs`; proposed
-  `raft.nodeStartAt cl N vs id st` (an `etc/api/raft.txt` change). Then `srvReqIds`, and the alloc lemmas restated to
-  return the bundles.
+  Its three layering mismatches were decided ("M1 decisions 2") and done in M1c.
+- **M1c (2026-12-06, agent OS-M1c), built green** (fk-lean2, seed e52e; commits `a0d9ccb377`..HEAD): sealed, with
+  intro/elim laws: `idutil.idMember ids key pfx Φs` (`pkg/idutil/IdMember.lean`), `srvReqIds ρ E₀ id` (etcdserver
+  `InvReqIds.lean`, passing `srvFloorFacts`), `snap.dirFresh loc` (`api/snap/DirFresh.lean`), `raft.nodeStartAt cl N
+  vs id st` over `raft.NodeStart` (`raft/v3/NodeStartAt.lean`, added to `etc/api/raft.txt`, api-check ok). `srvMemberDir`'s
+  `(solo, fresh)` case and `specOne` use them; `MemberDir.reqIds`/`snapDirFresh` deleted. `srvClusterBoot_alloc`'s
+  member row now returns `raft.nodeStartAt … (.boot ctxs) ∗ snap.dirFresh (γ.snapLoc id)`; today's users (`Alloc`,
+  `Alloc3`) unbundle it with `srvBootRow_unbundle` (NewServerAlloc). Tier check ok. No trust/premise/statement change.
+  **Left of M1**: `srvMemberBoot_alloc` returning `srvReqIds` is not done: it needs the cluster's persistent rows as
+  inputs and an `E₀` whose `γs.slog` is the key's fact, and its users build `E₀ = env₀ … (srvApi.kvNx ρ.rd …)`
+  from the `ρ` the lemma returns (circular); proposed: state it over the key `x : GName` and let M4's users apply
+  `srvReqIds_intro`, or take `E₀.γs` only. The `gen` cases still name `nodeBoot`/`nodeVacantA` and the raw `γd`.
+  **M2 needs**: the triple and one proof over these bundles (elim laws in the solo arms' preludes).
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
