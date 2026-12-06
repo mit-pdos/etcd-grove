@@ -53,6 +53,9 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%hr, #HID, #HLU⟩
+  ihave #HLU0 := HLU
+  icases HLU0 with ⟨%ulu, #HLU0⟩
+  ihave #HLUf := apply.ufRoIs_intro _ _ _ $$ HLU0
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   wp_auto
@@ -157,14 +160,24 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
       unfold rqSmall at hs; rw [Hk] at hs; exact hs
     exact (apply.rqOk_leaseRevoke _ _ _ Hk).2 ⟨hlm, Hrk, hput.1, hput.2⟩
+  ipersist unknownFields
+  ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
   ihave #HirrNo : irrNoHdrIs «$a1_ptr» rq $$ []
   · iunfold irrNoHdrIs
+    isplitr
+    · simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
+      isplitr
+      · ipureintro; exact Hirrn
+      isplitr
+      · have h0 : (W64 0 : w64) = 0 := by decide
+        rw [h0]; iexact ID
+      repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
+      iexists _; iframe #; try (ipureintro; first | exact hr | simp)
+    -- every `unknownFields` (F1's fix): the request's own, then each field's
+    iunfold apply.irrUfNoHdrIs
     simp only [rq, irrLeaseRevoke, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField, apply.leaseRevokeIs]
     isplitr
-    · ipureintro; exact Hirrn
-    isplitr
-    · have h0 : (W64 0 : w64) = 0 := by decide
-      rw [h0]; iexact ID
+    · iexact Hpu0
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; first | exact hr | simp))
     iexists _; iframe #; try (ipureintro; first | exact hr | simp)
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HF0

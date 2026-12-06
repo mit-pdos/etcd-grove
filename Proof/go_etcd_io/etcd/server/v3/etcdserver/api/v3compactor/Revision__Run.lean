@@ -212,7 +212,7 @@ theorem v3compactor.Revision.Run.wp_proof
           · ipureintro; have h0 : ¬ sint.Z (v - rt) ≤ 0 := by simpa using Hpos
             omega
           rw [hsum]; iexact Hv
-        iapply compactReqIs_of _ _ _ ⟨rfl, rfl⟩ $$ «$a1»
+        iapply compactReqIs_of_nil _ _ _ ⟨rfl, rfl⟩ rfl $$ «$a1»
       (try wp_auto)
       -- `err == nil || errors.Is(err, mvcc.ErrCompacted)`: `ErrCompacted` is an `errors.New` error
       ihave #Pmvcc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []

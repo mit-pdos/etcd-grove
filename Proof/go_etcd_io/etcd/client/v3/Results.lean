@@ -1583,8 +1583,8 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
     iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
-      ⌜o = ⟨req.Revision', req.Physical'⟩⌝) from rfl]
-  icases Hown with ⟨%req, Hreq, %Ho⟩
+      ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u) from rfl]
+  icases Hown with ⟨%req, Hreq, %Ho, Hru⟩
   subst Ho
   iunfold etcdCompactSpec, etcdCompactSpecW at Hspec
   icases Hspec with ⟨%Hpre, #Hrv, Hk⟩
@@ -1614,7 +1614,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   · iexact Hrv
   -- the server's `Compact`, guarded: the caller's readers, credit and request in, back out
   let Pin : IProp GF := iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    idCred ρ.ids 1 ∗ r ↦ req)
+    idCred ρ.ids 1 ∗ r ↦ req ∗ (∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u))
   -- (#81 S6R) with the reply's and its header's hidden cells, for the frozen send
   let Q : Loc → IProp GF := fun resp =>
     iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
@@ -1624,7 +1624,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #Hcok : v3rpc.compactOk s E (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) Pin
       (GoInterface.ok ci) r Q $$ []
   · iunfold v3rpc.compactOk
-    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq⟩, Hrd, -⟩ HΨ'
+    iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq, Hru⟩, Hrd, -⟩ HΨ'
     ihave #Hsrd' : isServerRead s E ρ.rd $$ []
     · rw [hρ]; iexact Hsrd
     -- the server's views in its auth mode (`Compact.spec`'s, the `cmp` removal's Stage B): off here
@@ -1635,13 +1635,13 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     · rw [HaOff, isServerReadM_false]; iexact Hsrd'
     iapply wp_fupd
     iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') Hr1) $$
-      [Hlt Hlg Hrd Hsr Hid Hreq]
+      [Hlt Hlg Hrd Hsr Hid Hreq Hru]
     · iframe #
       iframe Hlt Hlg Hrd Hid
       isplitl [Hsr]
       · iExactEq Hsr; rfl
       iapply compactReqIs_of r req (sint.Z req.Revision') ⟨rfl, Hph⟩
-      iexact Hreq
+      iframe Hreq Hru
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     iunfold compactOutIs at Hout
@@ -1707,7 +1707,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
   ihave #HtokC : iprop(□ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok)) $$ []
   · iintro !> -; iexact HtokC0
   iapply (v3rpc.kvServer.wp_Compact p s (v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none) cid mid n aa E
-    ci cd tok r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq]
+    ci cd tok r Pin Q 0) $$ [Hrd Hlt Hlg Hsr Hid Hreq Hru]
   · iframe #
     iframe Hrd
     isplitr

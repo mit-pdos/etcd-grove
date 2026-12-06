@@ -23491,3 +23491,14 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `MarshalIRR`, the proposer specs and the `_reg` axioms; a non-author review of the `_reg` claims with Go (is a
   server-decoded request's `unknownFields`, at every level, a fresh cell no other goroutine holds, in particular under the
   gRPC codec's buffer reuse); Txn first; the PerType files free (zeldovich-coordinator for grpc lead 13, #84 7460676561).
+- **Amendment (the same day, the implementation).** What the change touched beyond the list above:
+  `EtcdServer.Compact.spec`'s `compactReqIs` (the request is owned whole, so its unknown fields' bytes come with it, at
+  some fraction, `∃ du u, v.unknownFields' ↦*{du} u`; the gRPC `pbCompactionRequest.recvOwn` gives them, its ReqSat from
+  the decoder's fresh nil slice, the compactor's literals by `compactReqIs_of_nil`); the internal proposers, which own
+  their allocations (`publishV3`'s member attributes, `apply.memberAttrUfIs`; `Authenticate`'s
+  `InternalAuthenticateRequest`); the header, allocated by `processInternalRaftRequestOnce` (its join keeps
+  `hv.unknownFields' = nil`), as `irrIs_of_noHdr`'s new premise. Shapes: `irrNoHdrIs` is the old conjunction `∗
+  apply.irrUfNoHdrIs p rq`; `irrMarshalExtraIs` gains `irrUfNoHdrIs` and the header's `ufRoIs`; a user addition's
+  options and a permission grant's permission need no tree (their requests' predicates own them already,
+  `auth.userOptsAt`, `auth.ownPermW`); Lease's `recv` and predicates take the cell inline (`∃ u, EtcdPb.pbUfRo …`), the
+  auth proposer specs a separate `apply.ufRoIs` conjunct, Put/DeleteRange/Txn the `txn.*IsU` forms.

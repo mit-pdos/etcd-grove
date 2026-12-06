@@ -76,9 +76,13 @@ theorem pbCompactionRequestT_reqSat : (pbCompactionRequestT (GF := GF)).ReqSat :
   iframe Hs
   isplitr
   · ipureintro; trivial
+  ihave Hun := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
   iexists _
   iframe Hl
-  ipureintro; rfl
+  isplitr
+  · ipureintro; rfl
+  iexists (DFrac.own 1), []
+  iexact Hun
 
 /-- **`pbCompactionResponse` with its store.** -/
 def pbCompactionResponseT : ProtoMsgT GF :=

@@ -113,16 +113,17 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 
 /-- The request with its header set (and the header field read-only from then on), with every exported
 field `proto.Marshal` reads and the presence-only sub-messages' unknown fields (`internalRaftRequestFullIs`,
-kvscw-r1, kvscw-r1d). -/
+kvscw-r1, kvscw-r1d; F1's fix: every `unknownFields`, the header's from the caller). -/
 theorem irrIs_of_noHdr (p h : Loc) (rq : apply.IRRModel) (hm : apply.HeaderModel) :
     irrNoHdrIs (GF := GF) p rq ∗
-      structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦□ h ∗ apply.headerIs h hm ⊢
+      structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦□ h ∗ apply.headerIs h hm ∗
+      apply.ufRoIs etcdserverpb.RequestHeader h ⊢
     apply.internalRaftRequestFullIs p (apply.withHeader rq hm) := by
-  iintro ⟨Hno, #Hh, #Hhm⟩
+  iintro ⟨Hno, #Hh, #Hhm, #Hhuf⟩
   iunfold irrNoHdrIs at Hno
-  icases Hno with ⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #H10f, #H11f, #H12f,
+  icases Hno with ⟨⟨%Hpn, #HID, #H1, #H2, #H3, #H4, #H5f, #H6, #H7, #H8, #H9, #H10f, #H11f, #H12f,
     #H13, #H14, #H15, #H16, #H17, #H18, #H19, #H20f, #H21f, #H22, #H23, #H24, #H25, #H26, #H27,
-    #H28, #H29, #H30f⟩
+    #H28, #H29, #H30f⟩, #Huf⟩
   -- the presence-only sub-messages (kvscw-r1d): their presence for the applier's view, their unknown fields for
   -- `irrMarshalExtraIs`
   ihave #H10 := apply.irrField_presentUf _ _ _ _ $$ H10f
@@ -154,11 +155,19 @@ theorem irrIs_of_noHdr (p h : Loc) (rq : apply.IRRModel) (hm : apply.HeaderModel
     simp only [apply.optReqIs]
     iexact Hhm
   iunfold apply.irrMarshalExtraIs
+  rw [show apply.irrUfNoHdrIs (GF := GF) p (apply.withHeader rq hm) = apply.irrUfNoHdrIs p rq from rfl]
   simp only [apply.withHeader]
   isplitr
   · iexists lc; iframe Hc; iexact Hcp
   iframe H10f H11f H12f H20f H21f
-  iexact H30f
+  isplitr
+  · iexact H30f
+  isplitr
+  · iexact Huf
+  iexists h
+  iframe Hh
+  simp only [apply.optReqIs]
+  iexact Hhuf
 
 end heap
 

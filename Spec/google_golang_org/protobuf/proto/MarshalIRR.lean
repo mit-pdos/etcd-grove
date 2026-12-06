@@ -66,29 +66,17 @@ has the heap's shape). Marshalling has no depth check: the code also returns byt
 request (up to Go's stack), which then do not decode; this statement claims nothing of it (no
 caller has a use for such bytes).
 
-**What the precondition owns** (kvscw-r1, 2026-12-06; kvscw-r1d, the same day), read-only
-(`apply.internalRaftRequestFullIs`): every exported field `proto.Marshal` reads, and the hidden `unknownFields` of
-the five presence-only sub-messages (`AuthEnable`, `AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`,
-which have no exported field; `apply.presentUfIs`). So every message the request reaches has at least one owned
-cell, and no spec that writes a message whole (`proto.UnmarshalPbReuse`, proved, the `PbModel*` specs) can run on
-one concurrently. Not owned: the `unknownFields` of every other message of the request (its own, its header's,
-each sub-message with an exported field, at any depth), and the `state` and `sizeCache` cells; the model keeps no
-unknown fields, and the only writers of unknown fields in this repository's specs are decoders, which leave
-well-formed bytes. A grep (kvscw-r1d) found no spec of this repository
-that writes an `etcdserverpb` request's `unknownFields` without its whole struct; the claim rests on that.
-
-**Known exception (F1, latent):** that argument is not true of protobuf-go itself. `proto.Merge(dst, src)` with a
-`src` holding only unknown fields writes `dst.unknownFields` alone (`internal/impl/merge.go:106-112`; Go: a data race
-under `-race`, `size mismatch` errors without it). No spec of this repository has that footprint today (there is no
-`proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the whole struct), so the statement is not
-exploitable from the repository's specs; but a spec with `Merge`'s real footprint, provable from the translated bodies,
-would make it false. Audit row `notes/axiom-review/README.md`, "marshalirr-walk" (`notes/axiom-review/marshalirr-walk.md`,
-F1; ledger 2026-12-06, "the final walk review"). Guarded since kvscw-ufcheck (2026-12-06) by the mechanical spec check
-`etc/ufwrite-check.py` (`etc/gates.sh`, section `ufwrite`): every triple of a call to a writer of `unknownFields` (the
-translated functions that store to it, and the protobuf functions that call them) owns the whole struct or nothing
-writable, no other triple or axiom holds a writable `unknownFields` without the rest of its struct, and the reviewed
-exceptions are in `etc/ufwrite-allow.txt`; a spec with `Merge`'s real footprint fails the gate. The follow-up left is
-owning every level's `unknownFields`.
+**What the precondition owns** (kvscw-r1, 2026-12-06; kvscw-r1d, the same day; F1's fix, the same day,
+coordinator-E #84 7460644362, `notes/specs-only/ledger.md`), read-only (`apply.internalRaftRequestFullIs`): every
+exported field `proto.Marshal` reads, and the hidden `unknownFields` of every message the request reaches (its own,
+its header's, every sub-message's at any depth: `apply.presentUfIs` for the five presence-only ones, `AuthEnable`,
+`AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`, `apply.irrUfNoHdrIs` for the rest). So no spec that
+writes any cell `Marshal` reads but `state` and `sizeCache`, a message whole (`proto.UnmarshalPbReuse`, proved, the
+`PbModel*` specs) or its `unknownFields` alone (protobuf-go's `proto.Merge(dst, src)` with a `src` holding only
+unknown fields, `internal/impl/merge.go:106-112`: audit row `notes/axiom-review/README.md`, "marshalirr-walk",
+F1), can run on the request concurrently. The mechanical spec check `etc/ufwrite-check.py` (`etc/gates.sh`, section
+`ufwrite`, kvscw-ufcheck) still guards the footprint of the writers of `unknownFields`, with its reviewed exceptions
+in `etc/ufwrite-allow.txt`.
 
 **Benign exception (F2):** `sizeCache` and `state` are not owned either; a concurrent `Marshal` or `proto.Size` of the
 same request (allowed: the precondition is persistent) writes them, atomically and to a value fixed by the content

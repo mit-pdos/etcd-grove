@@ -116,14 +116,24 @@ theorem EtcdServer.UserAdd.wp_proof
     ipersist ClusterMemberAttrSet
     ipersist DowngradeInfoSet
     ipersist DowngradeVersionTest
+    ipersist unknownFields
+    ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
     ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
     · iunfold irrNoHdrIs
+      isplitr
+      · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+        isplitr
+        · ipureintro; exact Hirrn
+        isplitr
+        · have h0 : (W64 0 : w64) = 0 := by decide
+          rw [h0]; iexact ID
+        repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+        iexists _; iframe #; try (ipureintro; simp)
+      -- every `unknownFields` (F1's fix): the request's own, then each field's
+      iunfold apply.irrUfNoHdrIs
       simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
       isplitr
-      · ipureintro; exact Hirrn
-      isplitr
-      · have h0 : (W64 0 : w64) = 0 := by decide
-        rw [h0]; iexact ID
+      · iexact Hpu0
       repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
       iexists _; iframe #; try (ipureintro; simp)
     iunfold authRaftOk at Hr1
@@ -226,14 +236,24 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1
@@ -306,14 +326,24 @@ theorem EtcdServer.UserAdd.wp_proof
       ipersist ClusterMemberAttrSet
       ipersist DowngradeInfoSet
       ipersist DowngradeVersionTest
+      ipersist unknownFields
+      ihave #Hpu0 := apply.ufRoIs_of_eq_nil etcdserverpb.InternalRaftRequest _ _ rfl $$ unknownFields
       ihave #HirrNo : irrNoHdrIs «$a1_ptr» (irrUserAdd _) $$ []
       · iunfold irrNoHdrIs
+        isplitr
+        · simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
+          isplitr
+          · ipureintro; exact Hirrn
+          isplitr
+          · have h0 : (W64 0 : w64) = 0 := by decide
+            rw [h0]; iexact ID
+          repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
+          iexists _; iframe #; try (ipureintro; simp)
+        -- every `unknownFields` (F1's fix): the request's own, then each field's
+        iunfold apply.irrUfNoHdrIs
         simp only [irrUserAdd, apply.irrEmpty, apply.optReqIs, apply.presentIs, apply.downgradeVersionTestIs, apply.presentUfIs, apply.irrField]
         isplitr
-        · ipureintro; exact Hirrn
-        isplitr
-        · have h0 : (W64 0 : w64) = 0 := by decide
-          rw [h0]; iexact ID
+        · iexact Hpu0
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
       iunfold authRaftOk at Hr1

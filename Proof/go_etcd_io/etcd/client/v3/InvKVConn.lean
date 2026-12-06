@@ -1776,7 +1776,7 @@ def compactRespTree (m : CompactRespM) : VTree :=
 /-- **A `*pb.CompactionRequest`** on the wire: the sender's whole message (no unknown fields), at
 most 13 bytes encoded (the `Revision` field's tag and varint, at most 1 + 10 bytes; `Physical`'s
 tag and byte, 2); the receiver owns the decoded message (`EtcdServer.Compact` hands it to the
-raft proposal: `compactReqIs`). -/
+raft proposal: `compactReqIs`), its unknown fields' bytes included (F1's fix). -/
 def pbCompactionRequest : ProtoMsg GF where
   ty := etcdserverpb.CompactionRequest.ty
   M := CompactReqM
@@ -1787,7 +1787,7 @@ def pbCompactionRequest : ProtoMsg GF where
   recv _ _ := iprop(True)
   recv_persistent _ _ := inferInstance
   recvOwn r o := iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
-    ⌜o = ⟨req.Revision', req.Physical'⟩⌝)
+    ⌜o = ⟨req.Revision', req.Physical'⟩⌝ ∗ ∃ (du : DFrac) (u : List w8), req.unknownFields' ↦*{du} u)
   blank l := iprop(l ↦ (zero_val etcdserverpb.CompactionRequest))
   own l := iprop(∃ v : etcdserverpb.CompactionRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H

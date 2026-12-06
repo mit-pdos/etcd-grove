@@ -262,6 +262,29 @@ def ufRoIs (T : Type) (l : Loc) : IProp GF :=
 instance ufRoIs_persistent (T : Type) (l : Loc) : Persistent (ufRoIs (GF := GF) T l) := by
   unfold ufRoIs; infer_instance
 
+/-- A nil `unknownFields` cell, read-only, gives `ufRoIs` (a message the program allocates). -/
+theorem ufRoIs_of_eq_nil (T : Type) (l : Loc) (s : GoSlice) (hs : s = slice.nil) :
+    (l.[T, go!"unknownFields"] ↦□ s) ⊢ ufRoIs (GF := GF) T l := by
+  iintro #H
+  ihave #Hp := EtcdPb.pbUfRo_of_eq_nil T l s hs $$ H
+  unfold ufRoIs
+  iexists _
+  iexact Hp
+
+theorem ufRoIs_intro (T : Type) (l : Loc) (u : List w8) :
+    EtcdPb.pbUfRo (GF := GF) T l u ⊢ ufRoIs T l := by
+  iintro #H
+  unfold ufRoIs
+  iexists u
+  iexact H
+
+theorem ufRoIs_of_cells (T : Type) (l : Loc) (s : GoSlice) (u : List w8) :
+    (l.[T, go!"unknownFields"] ↦□ s) ∗ s ↦*□ u ⊢ ufRoIs (GF := GF) T l := by
+  iintro ⟨#H, #Hs⟩
+  unfold ufRoIs EtcdPb.pbUfRo
+  iexists u, s
+  iframe H Hs
+
 /-- A presence-only request field `l` of Go struct type `T` (kvscw-r1d, 2026-12-06): `nil` unless set (`b`), and if
 set its `unknownFields` read-only (`ufRoIs`): what `proto.Marshal` reads of it beyond `presentIs`. -/
 def presentUfIs (T : Type) (l : Loc) (b : Bool) : IProp GF :=
@@ -472,6 +495,16 @@ def memberAttrSetIs (c : Loc) (m : MemberAttrModel) : IProp GF :=
     ⌜a ≠ null⌝ ∗ structFieldRef membershippb.Attributes go!"Name" a ↦□ m.name ∗
     structFieldRef membershippb.Attributes go!"ClientUrls" a ↦□ sl ∗ sl ↦*□ m.clientURLs)
 
+/-- **A `*membershippb.ClusterMemberAttrSetRequest`'s and its `MemberAttributes`' `unknownFields`, read-only** (F1's
+fix, 2026-12-06; the attributes' pointer read-only too): what `proto.Marshal` reads of it beyond `memberAttrSetIs`. -/
+def memberAttrUfIs (l : Loc) : IProp GF :=
+  iprop(ufRoIs membershippb.ClusterMemberAttrSetRequest l ∗
+    ∃ a : Loc, structFieldRef membershippb.ClusterMemberAttrSetRequest go!"MemberAttributes" l ↦□ a ∗
+      ufRoIs membershippb.Attributes a)
+
+instance memberAttrUfIs_persistent (l : Loc) : Persistent (memberAttrUfIs (GF := GF) l) := by
+  unfold memberAttrUfIs; infer_instance
+
 /-- The `*membershippb.DowngradeInfoSetRequest` `d` (not nil): its `Enabled` and `Ver`,
 read-only. -/
 def downgradeInfoSetIs (d : Loc) (dm : DowngradeModel) : IProp GF :=
@@ -599,16 +632,71 @@ theorem optReqIs_sep {α : Type} (l : Loc) (o : Option α) (P Q : Loc → α →
     · iexact H1
     · iexact H2
 
+/-- **Every level's `unknownFields` of the request `p` holding `rq`, but its header's, read-only** (F1's fix, 2026-12-06,
+coordinator-E #84 7460644362, option A; `notes/specs-only/ledger.md`): the request's own (`ufRoIs`), and for each
+set sub-request its own and its nested messages' (the transaction's every level, `EtcdPb.txnReqUfRo`; a lease
+checkpoint's checkpoints, `EtcdPb.leaseCheckpointReqUfRo`; a member's attributes, `memberAttrUfIs`; a user addition's
+options and a permission grant's permission are their requests' predicates', `auth.userOptsAt`, `auth.ownPermW`), and
+`DowngradeVersionTest`'s (`presentUfIs`); the five presence-only sub-messages' are `irrNoHdrIs`'s already. What `proto.Marshal`
+reads (and copies) of every reachable message beyond its exported fields; with it no spec writing a lone
+`unknownFields` can run concurrently with `proto.MarshalIRR`. The proposer allocates the request and owns its own
+cell; each sub-request's come from the gRPC request model (`recv`) or from the proposer's own allocation. -/
+def irrUfNoHdrIs (p : Loc) (rq : IRRModel) : IProp GF :=
+  iprop(ufRoIs etcdserverpb.InternalRaftRequest p ∗
+    irrField p go!"Range" (fun l => optReqIs l rq.range (fun l _ => ufRoIs etcdserverpb.RangeRequest l)) ∗
+    irrField p go!"Put" (fun l => optReqIs l rq.put (fun l _ => ufRoIs etcdserverpb.PutRequest l)) ∗
+    irrField p go!"DeleteRange" (fun l => optReqIs l rq.deleteRange (fun l _ => ufRoIs etcdserverpb.DeleteRangeRequest l)) ∗
+    irrField p go!"Txn" (fun l => optReqIs l rq.txnW (fun l _ => ∃ c, EtcdPb.txnReqUfRo l c)) ∗
+    irrField p go!"Compaction" (fun l => optReqIs l rq.compaction (fun l _ => ufRoIs etcdserverpb.CompactionRequest l)) ∗
+    irrField p go!"LeaseGrant" (fun l => optReqIs l rq.leaseGrant (fun l _ => ufRoIs etcdserverpb.LeaseGrantRequest l)) ∗
+    irrField p go!"LeaseRevoke" (fun l => optReqIs l rq.leaseRevoke (fun l _ => ufRoIs etcdserverpb.LeaseRevokeRequest l)) ∗
+    irrField p go!"Alarm" (fun l => optReqIs l rq.alarm (fun l _ => ufRoIs etcdserverpb.AlarmRequest l)) ∗
+    irrField p go!"LeaseCheckpoint" (fun l => optReqIs l rq.leaseCheckpoint
+      (fun l _ => ∃ x, EtcdPb.leaseCheckpointReqUfRo l x)) ∗
+    irrField p go!"Authenticate" (fun l => optReqIs l rq.authenticate
+      (fun l _ => ufRoIs etcdserverpb.InternalAuthenticateRequest l)) ∗
+    irrField p go!"AuthUserAdd" (fun l => optReqIs l rq.authUserAdd
+      (fun l _ => ufRoIs etcdserverpb.AuthUserAddRequest l)) ∗
+    irrField p go!"AuthUserDelete" (fun l => optReqIs l rq.authUserDelete
+      (fun l _ => ufRoIs etcdserverpb.AuthUserDeleteRequest l)) ∗
+    irrField p go!"AuthUserGet" (fun l => optReqIs l rq.authUserGet (fun l _ => ufRoIs etcdserverpb.AuthUserGetRequest l)) ∗
+    irrField p go!"AuthUserChangePassword" (fun l => optReqIs l rq.authUserChangePassword
+      (fun l _ => ufRoIs etcdserverpb.AuthUserChangePasswordRequest l)) ∗
+    irrField p go!"AuthUserGrantRole" (fun l => optReqIs l rq.authUserGrantRole
+      (fun l _ => ufRoIs etcdserverpb.AuthUserGrantRoleRequest l)) ∗
+    irrField p go!"AuthUserRevokeRole" (fun l => optReqIs l rq.authUserRevokeRole
+      (fun l _ => ufRoIs etcdserverpb.AuthUserRevokeRoleRequest l)) ∗
+    irrField p go!"AuthRoleAdd" (fun l => optReqIs l rq.authRoleAdd (fun l _ => ufRoIs etcdserverpb.AuthRoleAddRequest l)) ∗
+    irrField p go!"AuthRoleDelete" (fun l => optReqIs l rq.authRoleDelete
+      (fun l _ => ufRoIs etcdserverpb.AuthRoleDeleteRequest l)) ∗
+    irrField p go!"AuthRoleGet" (fun l => optReqIs l rq.authRoleGet (fun l _ => ufRoIs etcdserverpb.AuthRoleGetRequest l)) ∗
+    irrField p go!"AuthRoleGrantPermission" (fun l => optReqIs l rq.authRoleGrantPermission
+      (fun l _ => ufRoIs etcdserverpb.AuthRoleGrantPermissionRequest l)) ∗
+    irrField p go!"AuthRoleRevokePermission" (fun l => optReqIs l rq.authRoleRevokePermission
+      (fun l _ => ufRoIs etcdserverpb.AuthRoleRevokePermissionRequest l)) ∗
+    irrField p go!"ClusterVersionSet" (fun l => optReqIs l rq.clusterVersionSet
+      (fun l _ => ufRoIs membershippb.ClusterVersionSetRequest l)) ∗
+    irrField p go!"ClusterMemberAttrSet" (fun l => optReqIs l rq.clusterMemberAttrSet
+      (fun l _ => memberAttrUfIs l)) ∗
+    irrField p go!"DowngradeInfoSet" (fun l => optReqIs l rq.downgradeInfoSet
+      (fun l _ => ufRoIs membershippb.DowngradeInfoSetRequest l)) ∗
+    irrField p go!"DowngradeVersionTest"
+      (fun l => presentUfIs etcdserverpb.DowngradeVersionTestRequest l rq.downgradeVersionTest))
+
+instance irrUfNoHdrIs_persistent (p : Loc) (rq : IRRModel) :
+    Persistent (irrUfNoHdrIs (GF := GF) p rq) := by
+  unfold irrUfNoHdrIs; infer_instance
+
 /-- **What `proto.Marshal` reads of the request `p` beyond `internalRaftRequestIs`** (kvscw-r1, 2026-12-06;
 kvscw-r1d, the same day): read-only at some value, its compaction's `Physical` (`compactionPhysIs`), its
 `DowngradeVersionTest`'s `Ver` (`downgradeVersionTestIs`), and the `unknownFields` of its five presence-only
 sub-messages (`presentUfIs`: `AuthEnable`, `AuthDisable`, `AuthStatus`, `AuthUserList`, `AuthRoleList`, which have
-no exported field). With `internalRaftRequestIs`, every exported field `Marshal` reads is owned, and every
-reachable message has at least one owned cell, so no spec that writes a message whole (`proto.UnmarshalPbReuse`,
-the `PbModel*` specs) can run on one concurrently. What it does not own: the `unknownFields` of the messages that
-have an exported field owned (the request's own, its header's, every non-presence-only sub-message's, at any
-depth), and the `state` and `sizeCache` cells; a grep (kvscw-r1d) found no spec of this repository that writes
-an `etcdserverpb` request's `unknownFields` without the whole struct. The reviews: `notes/axiom-review/marshalirr-errarm.md` (a torn concurrent write of `Ver` faults
+no exported field), and (F1's fix, 2026-12-06, coordinator-E #84 7460644362, `notes/specs-only/ledger.md`) the
+`unknownFields` of every other message the request reaches: its own and every sub-message's (`irrUfNoHdrIs`), and
+its header's. With `internalRaftRequestIs`, every exported field and every `unknownFields` `Marshal` reads is owned,
+so no spec that writes any of them, a message whole or its `unknownFields` alone (protobuf-go's `proto.Merge` of a
+message holding only unknown fields), can run on the request concurrently. What it does not own: the `state` and
+`sizeCache` cells, which a concurrent `Marshal` or `proto.Size` writes atomically to a value fixed by the content. The reviews: `notes/axiom-review/marshalirr-errarm.md` (a torn concurrent write of `Ver` faults
 `Marshal`), `notes/axiom-review/marshalirr-uf-gotest/` (a concurrent `proto.Unmarshal` into an `AuthEnableRequest`
 does). -/
 def irrMarshalExtraIs (p : Loc) (rq : IRRModel) : IProp GF :=
@@ -618,7 +706,9 @@ def irrMarshalExtraIs (p : Loc) (rq : IRRModel) : IProp GF :=
     irrField p go!"AuthStatus" (fun l => presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
     irrField p go!"AuthUserList" (fun l => presentUfIs etcdserverpb.AuthUserListRequest l rq.authUserList) ∗
     irrField p go!"AuthRoleList" (fun l => presentUfIs etcdserverpb.AuthRoleListRequest l rq.authRoleList) ∗
-    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest))
+    irrField p go!"DowngradeVersionTest" (fun l => downgradeVersionTestIs l rq.downgradeVersionTest) ∗
+    irrUfNoHdrIs p rq ∗
+    irrField p go!"Header" (fun l => optReqIs l rq.header (fun l _ => ufRoIs etcdserverpb.RequestHeader l)))
 
 instance irrMarshalExtraIs_persistent (p : Loc) (rq : IRRModel) :
     Persistent (irrMarshalExtraIs (GF := GF) p rq) := by
