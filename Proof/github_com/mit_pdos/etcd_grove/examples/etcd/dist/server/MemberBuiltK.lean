@@ -72,18 +72,18 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %γa, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
     Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N (hC := HE.2.1)
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := HE.2.1)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
-      (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   imodintro
   iunfold memberBuiltLK
   iexists γA, ci, TM, E, γrn, b, cfg, τ,
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
-    (bootKVOf true), γa
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)), (W64 0), (W64 0),
+    bootKVOn, γa
   isplitr
   · ipureintro; exact HE
   isplitl [Hstk]

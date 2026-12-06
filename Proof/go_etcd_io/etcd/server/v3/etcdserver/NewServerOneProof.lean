@@ -262,11 +262,11 @@ theorem srvBuiltG_S (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : 
     (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat)
     (hC : E.authMode = .on γa) :
     srvBuiltG srv γA ci TM E ρ ρ.rd
-        (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
-        γrn b (W64 0) (W64 0) (bootKVOf true) N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+        γrn b (W64 0) (W64 0) bootKVOn N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
       MemberDir.srvBuiltS γa srv γA ci TM E ρ E₀ id γn γk γrn b (W64 0) [] N
         (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
-  refine (isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N).trans ?_
+  refine (isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N).trans ?_
   unfold MemberDir.srvBuiltS
   exact isServerBuiltM_RC γa srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) _ N _ hC
 

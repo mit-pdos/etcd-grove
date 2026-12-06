@@ -93,12 +93,13 @@ instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
   unfold srvReadFieldsAtM; infer_instance
 
-/-- **The server, as a reader sees it, in the auth mode `on`** (persistent). -/
-def isServerReadM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(∃ v : ReadFields, srvReadFieldsAtM on s E γr v)
+/-- **The server, as a reader sees it, at the deployment's auth setting `au`** (persistent; no-mode N3
+m5a, 2026-12-06: the view's key `γr.kv.au = au`, the server at `.on γa`; until then at the auth mode `on`). -/
+def isServerReadM (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
+  iprop(∃ v : ReadFields, srvReadFieldsAtM au s E γr v)
 
-instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    Persistent (isServerReadM (GF := GF) on s E γr) := by
+instance isServerReadM_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    Persistent (isServerReadM (GF := GF) au s E γr) := by
   unfold isServerReadM; infer_instance
 
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's

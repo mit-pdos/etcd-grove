@@ -135,7 +135,7 @@ theorem newServerMode.wp_proof
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon
@@ -266,7 +266,7 @@ theorem newServerMode.wp_proofAt
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon
@@ -417,7 +417,7 @@ theorem newServerMode.wp_proofF
     ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
   -- what `Start` takes: the built server, the monitors off
-  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N
+  ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
     $$ [Hbuilt Hgap]
   · iframe
   iunfold srvMonitorCfg at Hmon

@@ -431,9 +431,9 @@ theorem NewServer.wp_proofGAtA_keeps
             srvKeepRowP γ id cfg.DataDir' cfg.DedicatedWALDir' γrn ∗
             srvServeStock srv E ∗
             srvWatchBuilt srv E ∗
-            srvBuiltGK srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+            srvBuiltGK srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
               γrn b (W64 0)
-              (W64 0) (bootKVOf true) N ∗
+              (W64 0) bootKVOn N ∗
             srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
             srvServeBuilt srv E cfg ∗
             srvSVRes srv E ∗
@@ -604,7 +604,7 @@ theorem NewServer.wp_proofGAtA_keeps
     iunfold srvClusterOk at Hcl0
     icases Hcl0 with ⟨-, -, -, -, -, -, -, -, -, -, %H⟩
     ipureintro; simpa [HρRaft] using H.1
-  wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
+  wp_apply (hNS γ (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
     bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs hw pv ps ctxs ρ.ids.issued)
     $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwrec]
     as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc, #Hdur, Hwstop, Hwapp, Hwtk, Hnct⟩
@@ -1809,8 +1809,8 @@ theorem NewServer.wp_proofGAtA_keeps
   -- (D19i part 2) the storage version monitor's
   icases replicate_take1 _ _ (by rw [hPv]; omega) $$ Hbmslots with ⟨HbmSV, -⟩
   -- the raft node, its transport installed
-  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
-  · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) (bootKVOf true) γrn
+  ihave #Henv : rnEnvOk (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn $$ []
+  · iapply (rnEnvOk_of_clusterM ρ E₀ (W64 0) (W64 0) bootKVOn γrn
       (by rw [Hrn1, hργ]) (by rw [Hrn6]; simp only [ReqNames.raft, HρRaft])
       (by rw [Hrn6]; simp [ReqNames.raft, HρRaft]) (by simp only [ReqNames.raft, HρRaft])
       (by rw [Hrn1, Hrule, Hc0]) id (srvTrKey γn γk) (srvTrStopK γk)
@@ -1832,11 +1832,11 @@ theorem NewServer.wp_proofGAtA_keeps
   · iexact Hreplay
   · -- (D21 M2) the raft wrapper's messages carry their bundle into the network
     ihave #Htrall' : netTransport γn id (transportIface t)
-        (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)).S
-        (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
-    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S
+        (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST $$ []
+    · rw [show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).S = srvTrKey γn γk
         from rfl,
-        show (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
+        show (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)).ST = srvTrStopK γk
         from rfl]
       -- (R2b-3d stage 5c) its `Stop` at the server's stop right (`srvTrStop`), the apply thread's
       -- live transport (until then `False`, `Htrall`'s)
@@ -2543,7 +2543,7 @@ theorem NewServer.wp_proofGAtA_keeps
     refine ⟨?_, rfl, ⟨Int.le_refl _, Hrn6, rfl⟩, Hrna0, Hrnt0⟩
     unfold srvErM
     simp only
-    exact (srvCM_agree ρ _ E₀ (W64 0) (W64 0) (bootKVOf true) hγs).symm
+    exact (srvCM_agree ρ _ E₀ (W64 0) (W64 0) bootKVOn hγs).symm
   isplitl [Hrunh]
   · iunfold named; iExactEq Hrunh; rfl
   isplitl [Hwth]
@@ -2659,7 +2659,7 @@ theorem NewServer.wp_proofGAtA_keeps
     isplitl [Hrdat]
     · iExactEq Hrdat; simp [Hγl]
     isplitr
-    · simp only [bootKVOf]; rw [← Hlog0]; iexact Hal0
+    · simp only [bootKVOn]; rw [← Hlog0]; iexact Hal0
     isplitr [Hrbo Hmem HalOn HauthOn HleOn HclBe Htlive HltS HlEv]
     · unfold kvRun kvApplied kvAppliedL kvCert
       iframe Hrlb
@@ -2668,11 +2668,11 @@ theorem NewServer.wp_proofGAtA_keeps
         · isplitl [Hkhi2]
           · first
               | iexact Hkhi2
-              | (simp only [bootKVOf]; rw [← Hlog0]; iexact Hkhi2)
+              | (simp only [bootKVOn]; rw [← Hlog0]; iexact Hkhi2)
           isplitr
-          · ileft; ipureintro; simp [Hlog0, bootKVOf]
-          ipureintro; simp [kvModel_nil, Hlog0, bootKVOf]
-        ipureintro; simp [bootKVOf, Hch0, crevOf, kvCrevOf]
+          · ileft; ipureintro; simp [Hlog0, bootKVOn]
+          ipureintro; simp [kvModel_nil, Hlog0, bootKVOn]
+        ipureintro; simp [bootKVOn, Hch0, crevOf, kvCrevOf]
       ipureintro; exact ⟨Hc0, by simp [ReqNames.raft, HρRaft]⟩
     · -- (D22, 2026-10-23) the rest buckets and the members at the start: the boot state; (the
       -- lease-grant stage, 2.13) the apply thread's half of the live set at `[]`, and in a cluster
@@ -2948,7 +2948,7 @@ theorem NewServer.wp_proofGAtA_keeps
   isplitr
   · ipureintro; exact Hwb
   iunfold apply.applyKV
-  simp only [bootKVOf]
+  simp only [bootKVOn]
   iexists up
   isplitr
   · ipureintro; exact Hua

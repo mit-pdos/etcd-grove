@@ -56,21 +56,21 @@ theorem wp_Start_built (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- (no-mode N3 m5a) `Start.spec` at the slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N (hC := hγa)
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
-      (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N
   simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N $$ Hsb with ⟨Hsb, #HmidS, -⟩
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N $$ Hsb with ⟨Hsb, #HmidS, -⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -121,25 +121,25 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- (no-mode N3 m5a) `Start.spec` at the slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N (hC := hγa)
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
-      (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N
   simp only [srvStopReqK, rnWalTokLM, cond_false] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N $$ Hsb with ⟨Hsb, #HmidS, -⟩
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N $$ Hsb with ⟨Hsb, #HmidS, -⟩
   -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
   icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
-    (W64 0) (W64 0) (W64 0) (bootKVOf true) N $$ Hsb with ⟨Hsb, #Hcvo⟩
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk)) γrn b
+    (W64 0) (W64 0) (W64 0) bootKVOn N $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -180,7 +180,7 @@ theorem wp_Start_builtL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG))
 
 /-- **`memberBuiltL` with auth on, at the auth names `γa`** (#50 F7 S2 step 4): `memberBuiltL`'s body with
 `E.authMode = .on γa` for `E.authOn = false`, the built part in the mode of the auth slot `AuthC.on γa`
-(`isServerBuiltM`, at the boot state `bootKVOf (AuthC.on γa).isOn`: the auth-on mode, as
+(`isServerBuiltM`, at the boot state `bootKVOn`: the auth-on mode, as
 `isServerBuiltM_C` takes it), and what `memberUpOnL` takes besides: the TLS fallback off and the auth store's
 `Authenticate` side. `Start` turns it into `memberUpOnL` (`wp_Start_builtOnL`). -/
 def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -195,9 +195,9 @@ def memberBuiltOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
-      (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
-      γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N ∗
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
@@ -245,27 +245,27 @@ theorem wp_Start_builtOnL (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   -- `Start.spec` at the slot's `on γa`: the built part as the slot's row
   have hB := isServerBuiltM_C (GF := GF) γa s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N (hC := hγa)
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N (hC := hγa)
   ihave Hsb := hB $$ [Hsb Hkeep]
   · iframe Hsb
     iapply (srvStop.slot_intro (γk := γk)
-      (Er := srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
+      (Er := srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
         (srvTrStopK γk))
       (h := by rfl)) $$ Hkeep
   have h' := wp_Start false s γA ci TM γa E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N
   simp only [srvStopReqK, rnWalTokLM, cond_false, hau] at h'
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N $$ Hsb
     with ⟨Hsb, #HmidS, -⟩
   -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
   icases isServerBuiltC_cv (.on γa) s γA ci TM E ρ ρ.rd
-    (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) id (srvTrKey γn γk)
-      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) (bootKVOf (AuthC.on γa).isOn) N $$ Hsb
+    (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk)
+      (srvTrStopK γk)) γrn b (W64 0) (W64 0) (W64 0) bootKVOn N $$ Hsb
     with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'

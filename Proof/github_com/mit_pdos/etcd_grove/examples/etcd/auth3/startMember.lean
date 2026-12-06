@@ -175,7 +175,7 @@ theorem startMember.wp_proof
   obtain ⟨hagree, γa, hγa⟩ := HE
   -- what `Start` takes: the built part with auth on (at the boot state `x₀` and the read loop's
   -- environment `Er`, named once), the monitors off
-  obtain ⟨x₀, hx₀⟩ : ∃ x, x = bootKVOf true := ⟨_, rfl⟩
+  obtain ⟨x₀, hx₀⟩ : ∃ x, x = bootKVOn := ⟨_, rfl⟩
   obtain ⟨Er, hEr⟩ : ∃ Er, Er = srvErM ρ E₀ (W64 0) (W64 0) x₀ id (srvTrKey γn γk) (srvTrStopK γk) := ⟨_, rfl⟩
   ihave Hsb := isServerBuilt_of_gapM srv γA ci TM E ρ ρ.rd Er γrn b (W64 0) (W64 0) (W64 0) x₀ N
       $$ [Hbuilt Hgap]

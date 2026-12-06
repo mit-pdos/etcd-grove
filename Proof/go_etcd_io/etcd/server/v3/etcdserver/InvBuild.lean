@@ -75,11 +75,12 @@ def envAgree (E E' : apply.AEnv GF) : Prop :=
 base chain with auth disabled and no alarm, no compaction yet (`-1`). -/
 def bootKV : apply.ApplyKV := ⟨[[], []], apply.alarmChain false false false, -1⟩
 
-/-- **The start with auth on or off** (the auth plan's E2i, 2026-10-26): the base chain's auth
-layer enabled when `on` (`NewServer.specM`); `bootKV` is its mode off (`bootKVOf_false`). -/
-def bootKVOf (on : Bool) : apply.ApplyKV := ⟨[[], []], apply.alarmChain on false false, -1⟩
-
-theorem bootKVOf_false : bootKVOf false = bootKV := rfl
+/-- **The start of a server's apply thread** (the auth plan's E2i, 2026-10-26; no-mode N3 m5a,
+2026-12-06): `bootKV` with the base chain's auth layer on, the layer of every built server (each at
+`.on γa`; with the deployment's auth off, `KVNames.au = false`, the store stays disabled,
+`noAuthEnable`). Until then `bootKVOf on`, at the mode `on`, whose argument
+was `true` at every use once every server was at `.on γa`. -/
+def bootKVOn : apply.ApplyKV := ⟨[[], []], apply.alarmChain true false false, -1⟩
 
 /-- The bootstrap log as the server's entries. -/
 def bootEntries (bootLog : List EntryM) : List EntryModel := bootLog.map EntryModel.ofM

@@ -288,17 +288,17 @@ theorem namesFresh_true_iff_srv (γa : auth.AuthNames) :
 
 /-! ### The post's bundles -/
 
-/-- The apply thread's KV state at the start point (§1.5.1: two cases until `restartKV kv [] = bootKVOf true` is
+/-- The apply thread's KV state at the start point (§1.5.1: two cases until `restartKV kv [] = bootKVOn` is
 checked; no-mode N3 m5a: at the auth applier's chain, every server's). -/
 def startKV (kv : KVNames) : List EntryModel → apply.ApplyKV
-  | [] => bootKVOf true
+  | [] => bootKVOn
   | A' => restartKV kv A'
 
 /-- A restart at an empty applied log is at the first start's KV state, under `kvMember`'s facts ("M2 decisions",
 `startKV`): what `startKV`'s `[]` case gives the image cases (no-mode N3 m5a: at the auth applier's chain). -/
 theorem restartKV_nil (kv : KVNames) (hlog : kv.log0 = [[], []])
-    (hch : kv.ch0 = apply.alarmChain true false false) : restartKV kv [] = bootKVOf true := by
-  simp [restartKV, crevOf, kvCrevOf, kvModel_nil, hlog, hch, bootKVOf]
+    (hch : kv.ch0 = apply.alarmChain true false false) : restartKV kv [] = bootKVOn := by
+  simp [restartKV, crevOf, kvCrevOf, kvModel_nil, hlog, hch, bootKVOn]
 
 /-- **The built part at the start point** (§1.2's `srvBuiltS`: `isServerBuiltC`'s form, `srvBuiltRC`, at the auth
 component `.on γa`, every server's since no-mode N3 m5a, the loop's WAL token `LW`). -/

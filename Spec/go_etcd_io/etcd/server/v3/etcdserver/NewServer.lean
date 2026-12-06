@@ -353,9 +353,9 @@ abbrev NewServer.specG : Prop :=
           srvWatchBuilt srv E ∗
           -- (D22 J1b, 2026-11-01, the user's decision) the KV's closer and the backend file's
           -- directory entry are in the built part (`srvSnapBoot`'s `srvSnapRes`)
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf true) N ∗
+            (W64 0) bootKVOn N ∗
           -- (D17d, 2026-10-18) `run`'s snapshot contract, from the storage's snapshot token
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           -- (D19g (b), 2026-10-18) what serving needs: `v3rpc.Server`'s configuration fields and
@@ -477,9 +477,9 @@ abbrev NewServer.specGAt : Prop :=
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf true) N ∗
+            (W64 0) bootKVOn N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
@@ -583,9 +583,9 @@ abbrev NewServer.specGAtA : Prop :=
             mvcc.api.mvccLeases E.γ = γl⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
-          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
+          srvBuiltG srv γA ci TM E ρ ρ.rd (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
             γrn b (W64 0)
-            (W64 0) (bootKVOf true) N ∗
+            (W64 0) bootKVOn N ∗
           srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗

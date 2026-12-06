@@ -230,8 +230,8 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     srvServeStock s E ∗
     srvWatchBuilt s E ∗
     isServerBuiltM s γA ci TM E ρ ρ.rd
-      (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) id (srvTrKey γn γk) (srvTrStopK γk))
-      γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N ∗
+      (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn id (srvTrKey γn γk) (srvTrStopK γk))
+      γrn b (W64 0) (W64 0) (W64 0) bootKVOn N ∗
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗

@@ -406,7 +406,7 @@ parameter `K`, `True` unless given, and `memberBuiltS` the member with the slot)
 64-stocks: the gRPC runs borrow the run pools.) -/
 def memberBuilt (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (N : Nat) (served : Bool) (ai₀ at₀ c₀ : w64 := W64 0)
-    (x₀ : apply.ApplyKV := bootKVOf true) (m : lease.Mode := .none) :
+    (x₀ : apply.ApplyKV := bootKVOn) (m : lease.Mode := .none) :
     IProp GF :=
   iprop(∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
       (γrn : RNNames GF) (b : GoInterface) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)

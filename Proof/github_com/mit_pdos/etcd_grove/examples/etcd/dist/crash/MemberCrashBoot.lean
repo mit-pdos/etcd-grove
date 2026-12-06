@@ -665,8 +665,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             ihave Hlr : srvLeaseRd srv E .none $$ [Hli]
             · iapply (srvLeaseRd_of_srvInvAt srv E true _) $$ Hli
             ihave Hsb : isServerBuiltC (.on γa) srv γA ci TM E ρ ρ.rd
-                (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
-                γrn b (W64 0) at₀ (W64 0) (bootKVOf true) (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
+                (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk))
+                γrn b (W64 0) at₀ (W64 0) bootKVOn (2 ^ 48 - 1) (rnWalTokLM true γrn (srvRAddr srv))
                 $$ [Hbuilt Hkeep]
             · iunfold isServerBuiltC
               isplitl [Hbuilt]
@@ -699,8 +699,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold memberBuiltLK
             iexists γA, ci, TM, E, γrn, b, memberCfg { configOf d m cl with Auth' := false } lg cluster pu cu
                 (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp), τ,
-              (srvErM ρ E₀ (W64 0) (W64 0) (bootKVOf true) (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
-              (W64 0), (bootKVOf true), γa
+              (srvErM ρ E₀ (W64 0) (W64 0) bootKVOn (memberIdD d i) (srvTrKey γn γk) (srvTrStopK γk)), at₀,
+              (W64 0), bootKVOn, γa
             isplitr
             · ipureintro; exact ⟨HEa, HEam, hrau, rfl, rfl, rfl, HEl, rfl⟩
             isplitl [Hstk]
