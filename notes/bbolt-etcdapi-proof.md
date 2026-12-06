@@ -988,3 +988,17 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
 | W4b | `Start.lean`: `etcdapiGS_alloc`; `srvGen0_alloc` (the claim split is the fiddly part); `wp_deploymentLit` | 1 |
 | W4c | `TopLevelFrom.lean`: the adequacy instantiation, the two machines, the case split on the address, the crash wand | 1 |
 | W4d | linking, collection, interfaces, STATUS | 0.5 |
+
+## W3d: `serveSession` after the reqP conjunct (H36, 2026-12-06)
+
+- **(C), closed**: `reqP` bounded no request's body, so a frame's header did not determine its body (a `kRange`
+  whose `End` is `2^64` long parses as one with `End = []`). `reqP` and `convC` now carry `∀ r ∈ rs, (encReq r).length <
+  2 ^ 63` (#88 7454989840; ledger, the W2 findings' tenth bullet).
+- **(D), open**: the ninth bullet's conjunct does not close (B). `send`'s `□ ansP (frames (ans ++ [x]))` needs
+  `monoListLbOwn k.anss (ans ++ [x])`, so the server raises the authority before it sends `x`. A peer that reads a
+  partial frame of `x` gets `protoPrefix`'s `□ ansP ext` with `ext ⊇` what it read, so it holds a lower bound with
+  `x`. `reqP` then allows the next request, the server's `recv` returns it, and the next `send` needs `ansP` of
+  `frames ans ++ partial ++ frame bs`, which is false. Proposed: the Go fix `if !send(c, e.b) { rollback(tx); return }`
+  (H32's (B)), or `reqP` gated on the server end's actual bytes (`sentLb cn true (frames ans)`).
+- `server.defrag` is an interim axiom (W3e, #88 7454673781). `Server` needs `PathFits (d.Dir/db.tmp)` (R2) and the
+  opening→live step.
