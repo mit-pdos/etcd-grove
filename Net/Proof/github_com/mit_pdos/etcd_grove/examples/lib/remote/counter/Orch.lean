@@ -57,14 +57,16 @@ theorem Orch.wp_proof
     lintestN_disj
   have hlen' : sint.Z addrs.len = 2 := by
     have := Hal.1; rw [hlen] at this; word
-  wp_apply wp_Check (cR γs) cS γp m addrs addrL cd _ (W64 20) d hE hL (cS_pendDec γs) (cR_encOut_inj γs)
+  ihave #Hm' := EtcdGrove.lintest.isModel_const cS m $$ Hm
+  wp_apply wp_Check (cR γs) (EtcdGrove.lintest.LinFam.const cS) (cR.vals γs).dec γp m addrs addrL cd _
+    (W64 20) d hE hL (PendDecV.toF (cS_pendDec γs)) (cR_encOut_inj γs)
     (fun st => cR_timeless γs st) hrb (by rw [hlen']; decide) (by decide)
     (by rw [hlen']; decide) 60 (by decide) $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
     iapply (show ⊢ EtcdGrove.lintest.genSpec (GF := GF)
         (functions github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Gen [])
-        (fun x => iprop(∃ i, ⌜x = (cR (GF := GF) γs).iv i⌝)) from wp_Gen)
+        (fun x => iprop(∃ i, ⌜x = (cR.vals (GF := GF) γs).iv i⌝)) from wp_Gen)
   iapply HΦ
   itrivial
 

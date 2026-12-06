@@ -111,7 +111,7 @@ instance RWire.ovRcv_pers {GF : BundledGFunctors} {I O : Type} (W : RWire GF I O
 
 /-- **The fixed-value wire**: an input `i` is the Go value `iv i`, an output `o` the value `ov o`,
 their bytes those of the values (a report whose values are fixed, e.g. a string in, a bool out). -/
-def RWire.ofValues {GF : BundledGFunctors} {I O : Type} (iv : I → GoInterface) (ov : O → GoInterface)
+@[reducible] def RWire.ofValues {GF : BundledGFunctors} {I O : Type} (iv : I → GoInterface) (ov : O → GoInterface)
     (encIn : I → List w8) (encOut : GoInterface → List w8) (encIn_len : ∀ i, (encIn i).length < 2 ^ 63)
     (encOut_len : ∀ v, (encOut v).length < 2 ^ 63) : RWire GF I O where
   ivAt x i := iprop(⌜x = iv i⌝)
@@ -981,6 +981,7 @@ instance codecOkV_persistent (R : RVals GF St J I O) (cd : remote.Codec) :
     Persistent (codecOkV (hG := hG) R cd) := by
   unfold codecOkV; infer_instance
 
+omit ρ in
 /-- **The fixed-value instance's codec**: `codecOkV R` is `R.toR`'s `codecOk`. -/
 theorem codecOk_ofValues (R : RVals GF St J I O) (cd : remote.Codec) :
     codecOkV (hG := hG) R cd ⊢ codecOk R.toR cd := by
