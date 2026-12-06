@@ -16,6 +16,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthCompRows
+-- `lease.srvInv` at a first start is `lease.srvInvAt` at the empty recovery (`srvLeaseRun_fresh`)
+import all Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
 
 @[expose] public section
 
@@ -223,6 +225,203 @@ theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on cmp : 
       iexfalso
       iapply srvMemberDir_gen_stopped X L γph γt kr KbL KbcL γ ρ id cfg.DataDir' w
       iexact Hdir
+
+/-- **`start`'s construction premise less the stop's slot** (`isServerBuiltM_C`'s rows without `srvStop.slot`,
+whose `∃ cfg γk` would lose the post's `γk`): the one triple's built part `srvBuiltRC`. -/
+theorem isServerBuiltM_RC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF)
+    (b : GoInterface) (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat)
+    (LW : IProp GF := rnWalTokL γn (srvRAddr s))
+    (hC : E.authMode = C.mode) :
+    isServerBuiltM (GF := GF) C.isOn s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW ⊢
+      srvBuiltRC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N LW := by
+  have hK := srvKVInvsM_C (GF := GF) C s E γr
+  cases C with
+  | off =>
+    have hA := applyBuilt_C (GF := GF) s γ ci b E γr ai₀ c₀ x₀ hC
+    dsimp only [AuthC.isOn, srvKVInvsM] at hK
+    unfold isServerBuiltM isServerBuilt srvBuiltRC
+    simp only [AuthC.isOn, srvReqBuiltM_false, srvAppliedInvM_false, srvCM_false]
+    iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩
+    obtain ⟨h1, h2, h3, h4⟩ := HEr
+    ihave Happ := hA.1 $$ Happ
+    ihave HBr := srvBuiltRestartR_first .off s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
+      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
+    · iframe Hsnap Hloop Happly Happ Hsnapb
+    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+    isplitr
+    · iapply hK.1 $$ Hkvi
+    ipureintro; exact ⟨h1, h2, h3⟩
+  | on γa =>
+    have hA := applyBuiltOn_C (GF := GF) γa s γ ci b E γr ai₀ c₀ x₀ hC
+    dsimp only [AuthC.isOn] at hK
+    unfold isServerBuiltM isServerBuiltOn srvBuiltRC
+    simp only [AuthC.isOn]
+    iintro ⟨#Hci, #Hfb, #Hreqb, #Hrdb, #Hrunb, Hcrun, #Hsab, #Hai, #Hkvi, #Hti, #Hci', #Hrn, %HEr, Hrunh, Hwth, Hwtl, #Hdisk, #Hslg, #Hρrd, #Hmid, #Hmidc, #HmetaSnap, Hsnap, Hloop, Hsend, Happly, Hrdone, #HNR, #Hcv, #Hcci, #Hwci, #Hbound, #Hrvkb, Hw, Haw, Htpp, Hdone, Hstop, Hstopping, Hctx, Hcancel, Hread, Hlc, Hsc, Hscu, Hwg, HwgMu, Hcomm, Hnot, Happ, Hlr, Hlrl, Hfcr, HWB, Hwtok, Hsnapb⟩
+    obtain ⟨h1, h2, h3, h4⟩ := HEr
+    ihave Happ := hA.1 $$ Happ
+    ihave HBr := srvBuiltRestartR_first (.on γa) s γ ci b E γr γn ai₀ at₀ c₀ x₀ h4.1 h3.2.2
+      (by have := h3.1; have := h3.2.2; subst ai₀; word) h4.2 $$ [Hsnap Hloop Happly Happ Hsnapb]
+    · iframe Hsnap Hloop Happly Happ Hsnapb
+    iframe Hci Hfb Hreqb Hrdb Hrunb Hcrun Hsab Hai Hti Hci' Hrn Hrunh Hwth Hwtl Hdisk Hslg Hρrd Hmid Hmidc HmetaSnap HBr Hsend Hrdone HNR Hcv Hcci Hwci Hbound Hrvkb Hw Haw Htpp Hdone Hstop Hstopping Hctx Hcancel Hread Hlc Hsc Hscu Hwg HwgMu Hcomm Hnot Hlr Hlrl Hfcr HWB Hwtok
+    isplitr
+    · iapply hK.1 $$ Hkvi
+    ipureintro; exact ⟨h1, h2, h3⟩
+
+/-- A first start's built part is the one triple's at the start point `[]`, `at₀ = 0`. -/
+theorem srvBuiltG_S (on : Bool) (γa : auth.AuthNames) (srv : Loc) (γA : ApplyNames) (ci : Loc)
+    (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (E₀ : apply.AEnv GF) (id : w64)
+    (γn : NetNames GF) (γk : GName) (γrn : RNNames GF) (b : GoInterface) (N : Nat)
+    (hon : E.authOn = on) (hC : on = true → E.authMode = .on γa) :
+    srvBuiltG on srv γA ci TM E ρ ρ.rd
+        (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk))
+        γrn b (W64 0) (W64 0) (bootKVOf on) N ∗ srvBuildGap srv γrn ρ.rd.cursor (W64 0) (W64 0) ⊢
+      MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b (W64 0) [] N
+        (rnWalTokLM (SrvCustody.keeps (GF := GF) .solo) γrn (srvRAddr srv)) := by
+  refine (isServerBuilt_of_gapM on srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf on) N).trans ?_
+  unfold MemberDir.srvBuiltS
+  cases on with
+  | false =>
+    exact isServerBuiltM_RC .off srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf false) N _
+      (E.authMode_off_of_authOn hon)
+  | true =>
+    exact isServerBuiltM_RC (.on γa) srv γA ci TM E ρ ρ.rd _ γrn b (W64 0) (W64 0) (W64 0) (bootKVOf true) N _
+      (hC rfl)
+
+/-- A first start's lease rows are the one triple's at the empty data (no recovered lease). -/
+theorem srvLeaseRun_fresh (on : Bool) (srv : Loc) (E : apply.AEnv GF) (m : lease.Mode) (vs : List w64)
+    (ctxs : List (List w8)) :
+    lease.srvInv on srv E m ∗ leaseTTLRowR srv vs ⊢
+      MemberDir.srvLeaseRun (GF := GF) on srv E m vs (.fresh ctxs) ∅ := by
+  unfold MemberDir.srvLeaseRun lease.srvInv
+  iintro ⟨#Hi, Hr⟩
+  isplitl []
+  · iexists [], [], (W64 0)
+    isplitr
+    · ipureintro
+      refine ⟨?_, rfl⟩
+      have hLe : ((∅ : backend.Data).lookup go!"lease").getD ∅ = ∅ := rfl
+      rw [hLe]; simp [backend.bktEnts]
+    iexact Hi
+  iexact Hr
+
+theorem srvMemberDir_solo_fresh (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (ctxs : List (List w8)) :
+    srvMemberDir (GF := GF) .solo γ ρ id dd (.fresh ctxs) ⊢
+      (letI : MemStorReg GF := ⟨γ.reg⟩
+       iprop(memberAreasFresh dd ∗ raft.nodeStartAt γ.cl srvClusterN γ.vs id (.boot ctxs) ∗
+        snap.dirFresh (γ.snapLoc id) ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec))) := by
+  unfold srvMemberDir; exact .rfl
+
+theorem bootContract_fresh (R : IProp GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
+    (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (ctxs : List (List w8)) :
+    MemberDir.bootContract (GF := GF) R cfg U γ id N dir (.fresh ctxs) ⊢
+      (letI : MemStorReg GF := ⟨γ.reg⟩; bootstrapContractF R cfg U γ id ctxs N dir) := by
+  unfold MemberDir.bootContract; exact .rfl
+
+theorem namesFresh_ite (on : Bool) (γa : auth.AuthNames) :
+    auth.namesFresh (GF := GF) on γa ⊢ (if on then srvAuthNamesFresh γa else iprop(True)) := by
+  cases on
+  · simp only [Bool.false_eq_true, ↓reduceIte]; exact true_intro
+  · simp only [↓reduceIte]; exact (MemberDir.namesFresh_true_iff_srv γa).1
+
+/-- **`(solo, fresh ctxs)`**: the first start's core `NewServer.specGAtA`, behind the bundles' elim laws. -/
+theorem NewServer.wp_proof_fresh (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp)
+    (ctxs : List (List w8)) (on cmp : Bool) :
+    NewServer.specCase (GF := GF) (hG := hG) .solo (.fresh ctxs) on cmp := by
+  intro cfg U γ id ρ E₀ N γn dir m γl γa R _
+  letI : MemStorReg GF := ⟨γ.reg⟩
+  iintro %Φ ⟨Henv, Hcfg, Hboot, Htok, Hdir, #Hsrl, Hids, Hkv, Hlease, Hauth, Hnet, HR⟩ HΦ
+  icases envOk_elim $$ Henv with ⟨#Hpkg, #Hcci, %henv⟩
+  obtain ⟨Hvoff, Hbnd, Hrb, Haufit, Hbuq, Hdisk⟩ := henv
+  iunfold MemberDir.cfgOk at Hcfg
+  icases Hcfg with ⟨%hc1, %hc2, %hc3, %hc4, #Hfg, #Hlcp, #Hzlg, #Hcfgro⟩
+  obtain ⟨Hbco, Hbcf, Hcbl, Hmrb, Hmto, Hrnc, Hmmap, -, Hdwd, Hnsc, Hfgp⟩ := hc1
+  obtain ⟨Hcb, Hcmpon, Hkcmp, Hatok, Hlbc⟩ := hc2
+  obtain ⟨HρRaft, Hrule, Hblen, HpU, HfU, HfC⟩ := hc3
+  obtain ⟨HrbN, Hbwb⟩ := hc4
+  ihave #Hboot := bootContract_fresh R cfg U γ id N dir ctxs $$ Hboot
+  icases srvMemberDir_solo_fresh γ ρ id cfg.DataDir' ctxs $$ Hdir with ⟨Hareas, Hns, Hsd, Hrauth⟩
+  ihave Hwdf := wal.bootRes_intro cfg cfg.DataDir' rfl Hdwd $$ Hareas
+  ihave Hnboot := (raft.nodeStartAt_boot_iff γ.cl srvClusterN γ.vs id ctxs).1 $$ Hns
+  icases snap.dirFresh_elim (γ.snapLoc id) $$ Hsd with ⟨%γd, %Hsloc, Hsdir⟩
+  icases srvReqIds_elim ρ E₀ id $$ Hids with
+    ⟨%Hpfx, #Hidc, #Hpfxi, #Hidk, #HNZ0, Hids, Hwtok, #Hpmint, #Hrdctx⟩
+  icases kvMember_elim on ρ E₀ $$ Hkv with ⟨%hkv, #Hkvinv, Hkvs, Hcok, Hrev, Hrd⟩
+  obtain ⟨Hc0, Hch0, Hlog0, HEcmp, HNx0⟩ := hkv
+  ihave Hlslot := lease.lessorFresh_elim γl $$ Hlease
+  ihave Hγa := namesFresh_ite on γa $$ Hauth
+  icases rafthttp.memberNet_elim γn (srvNet γ) γ.vs id dir $$ Hnet with ⟨#Hnet, -, %hn⟩
+  obtain ⟨Hγn1, Hγn2, Hdirok, Hrdirs⟩ := hn
+  have Hγn : γn.N = srvNet γ ∧ γn.dir = dir := ⟨Hγn1, Hγn2⟩
+  have h' := hF on cmp cfg U γ id ctxs ρ E₀ N (fun _ => srvFloorFact E₀) γn dir γd m γl γa R
+    HρRaft Hrule Hnsc Hc0 Hch0 Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmpon (HEcmp.trans Hkcmp) HNx0 Hbnd Hrb HrbN Hblen
+    Hpfx rfl Hfgp Hdirok HpU HfU HfC Hrnc Hrdirs Hatok Hlbc Hbco Hbcf Hbwb
+  iapply h' $$ [-HΦ]
+  · isplitl [Hγa]
+    · iexact Hγa
+    isplitl [Hlslot]
+    · iexact Hlslot
+    iframe
+    iframe %Hγn
+    iframe %Hsloc
+    iframe %Hvoff
+    iframe %Haufit
+    iframe %Hbuq
+    iframe %Hdisk
+    iframe %Hmmap
+    iframe #
+  inext
+  iintro %srv %err ⟨HR, Hpost⟩
+  iapply HΦ
+  isplitl [HR]
+  · iexact HR
+  icases Hpost with (⟨%He, Htok⟩ | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %Hq,
+    Hss, Hwb, Hbuilt, Hgap, Hsb, Hsv, Hmc, Hrc, Hnm, Htt, Hres, #Hli, Httl, #Hcc, #Hao, Hsk⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iframe Htok
+    iapply (srvDirErr_solo (GF := GF))
+  iright
+  isplitr
+  · ipureintro; exact He
+  iframe Htok
+  iexists γA, ci, TM, E, γrn, b, γk, τ, (W64 0), ([] : List EntryModel), (∅ : backend.Data)
+  isplitr
+  · ipureintro
+    exact ⟨Hq.1, Hq.2.1, Hq.2.2.1, Hq.2.2.2, rfl, rfl⟩
+  isplitl [Hbuilt Hgap]
+  · iapply srvBuiltG_S on γa srv γA ci TM E ρ E₀ id γn γk γrn b N Hq.2.1 Hq.2.2.1 $$ [Hbuilt Hgap]
+    iframe Hbuilt Hgap
+  isplitl [Hss Hwb Hsb Hsv Hmc Hrc]
+  · iunfold MemberDir.srvServed
+    iframe Hss Hwb Hsb Hsv Hmc Hrc Hcc Hao
+  isplitl [Hnm Htt Hres]
+  · iunfold MemberDir.netUp
+    iframe Hnm Htt Hres
+  isplitl [Httl]
+  · iapply srvLeaseRun_fresh on srv E m γ.vs ctxs $$ [Httl]
+    iframe Hli Httl
+  isplitl [Hsk]
+  · iexact Hsk
+  iapply (srvDirRun_solo (GF := GF) γ id cfg.DataDir' γrn)
+
+/-- **The one triple** (§1.4): the cores' cases (`(solo, fresh)`: `hF`, `NewServer.wp_proofGAtA`'s spec;
+`(solo, stopped)`: `hR`, `NewServer.wp_proofRG`'s), `False` at `(gen, stopped)`, the gated law `hU` elsewhere. -/
+theorem NewServer.wp_proof (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF) (hG := hG) on cmp)
+    (hR : NewServer.specRAt (GF := GF) (hG := hG))
+    (κ : SrvCustody GF) (ds : DirState) (on cmp : Bool)
+    (hU : ¬ dsProved κ ds → NewServer.arm.law (GF := GF) (hG := hG) κ ds on cmp) :
+    NewServer.specCase (GF := GF) (hG := hG) κ ds on cmp := by
+  by_cases hd : dsProved κ ds
+  · cases κ with
+    | gen X L γph γt kr KbL KbcL => cases ds <;> exact (hd : False).elim
+    | solo =>
+      cases ds with
+      | fresh ctxs => exact NewServer.wp_proof_fresh hF ctxs on cmp
+      | stopped w => exact NewServer.wp_proof_stopped hR w on cmp
+      | crashed w => exact (hd : False).elim
+  · exact NewServer.wp_proof_gated κ ds on cmp hd hU
 
 end proof
 
