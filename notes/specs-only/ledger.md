@@ -56,6 +56,25 @@ One entry per defect, newest first, in this format:
   `robust-assume/2026-12-04` (one branch for both statement changes). `etcd_kv_safe_nocrash` and `k8s_robust_nocrash`
   need the same line (their proofs reach `NewPeerHandler_dist` through `member_boot_dist`): asked on #50/#85 with the
   diffs. `NewPeerHandler_dist.wp_proofG` stays unlinked (the lease route's `sorry`s).
+## 2026-12-05: `DB.needsInit.spec` says a re-initialized file has no valid meta over its pages, false of the fork's 8ca0aa7 (#88 B7, decision (a); i88-txid0 helper)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/DB__needsInit.lean` (`DB.needsInit.spec`), its post's third conjunct
+  `z = true → ∀ i < 2, ¬ metaOverPages B i` (`B = xs.map Prod.fst`). No `SpecPlan/` counterpart.
+- **Defect.** The bbolt pin moves to `upamanyus/bbolt@8ca0aa7` (branch `goose-lean-init-torn`, approved: #88 7442579941),
+  whose `needsInit` also re-initializes a file of at most four pages, every byte zero or `init`'s, not `init`'s whole
+  image, when one of its two meta pages is not in the file or does not validate, before it tests `validMetaOverPages`.
+  Such a file can have a valid meta over its pages in the other slot (a torn `init` whose meta 0 is whole), so the
+  conjunct no longer holds.
+- **Evidence.** The fork's `db.go` `needsInit` (`issues/bbolt-init-torn-meta-reader-pages-reused.md`,
+  `TestOpen_TornInitMetaReaderPagesKept`); the retranslated `DB.needsInit.impl`.
+- **Change (done).** The conjunct becomes `z = true → (∃ i < 2, ¬ (i < B.length / 4096 ∧ metaValid (metaOf (bytesAt B
+  (4096 * i) 4096)))) ∨ ∀ i < 2, ¬ metaOverPages B i`. Its users: `Open.wp_proofG` uses only the first two conjuncts
+  (unchanged); `Open.wp_proofGC` (crash-mode `Open` of an existing file) refuted re-initialization by
+  `openOK_metaOverPages`, which no longer suffices: an `openOK` file can be re-initialized (below, OPEN).
+- **Open.** `initImg` with one byte of meta 0's checksum zeroed is `openOK initC ∅` (`openOK_init`'s facts; slot 0 is
+  not the current slot, `metaOk` allows it invalid), `initPartial`, not the whole image, and its slot 0 does not
+  validate: the fork's `needsInit` re-initializes it, and `fileHoldsMDurC i ∅` admits it, so `Open.wp_proofGC` needs a
+  crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
 ## <date>: <spec> -- <one-line defect>
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
@@ -328,6 +347,30 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-12-05: bbolt's `Open` has two specs (plain `Open.spec`, crash-mode `Open.specC`); the N1+B7 crash form is false at an absent name (#88 B7′, approved coordinator-E #88 7447663077)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Open.lean`: `Open.spec` (the caller holds the file) and `Open.specC` (the file in
+  the caller's crash invariant, reached through an atomic update). No `SpecPlan/` counterpart.
+- **Defect.** Two specs for one function, against the rule of one canonical spec per function (#88 7410821635;
+  Upamanyu 7446776284). And the crash form as first OK'd for B7 (N1's whole claim on the name inside the update, with
+  B7's absent name allowed) is **false** at an absent name: the update must commit at the create inside
+  `os.OpenFile`, after which `Open` holds no claim; the model's `open` may create the file and return `EINTR`, and
+  `os.OpenFile` retries, reopening whatever `b` names then, so another thread of the caller may have unlinked `b`
+  and the retry creates and opens a second file: `Open` returns a database on an inode other than the record's
+  (`boltIno γ i` and the committed crash record name the first). This is why `os.OpenFile.specCreateS`'s
+  `qo := none` requires `b` to hold a file (`osCrSplit h b none r := r = 1 ∧ ∃ i, h.cur !! b = some (.file i)`).
+- **Evidence.** `os.OpenFile.specCreateS` (`Spec/os/OpenFileS.lean`, its retry note); the B7 helper's finding,
+  `/shared/tmp/zeldovich-coordinator/issue88/b7/STATEMENT2.md`.
+- **Change (done, 2026-12-05).** One `Open.spec` over a holder `hd : OpenHold` (`Spec/go_etcd_io/bbolt/ApiOpen.lean`):
+  `caller sy` is the old plain spec literally; `inv qo r Q` keeps `os.OpenFile`'s own split `qo` (`none`: N1, the name
+  a file, the caller supplying only `osCrOwn … none = osLogLb h.next`; `some q`: B7, the name a file or absent), the
+  update over `osNames r h ∗ openFileC h b D` (`fileHoldsMDurCI` at a file, `⌜D = ∅⌝` absent) at `boltAuMaskC N`,
+  committed with `∀∀ γ oc i, ⌜γ.ns = N ∧ crIno b h oc i⌝ ∗ boltCrashRec γ i D D ∗ crOut j b h r oc`, `Q γ i`; the
+  error arm uniform (`¬ FsNoErr ∨ ¬ PathFits`); the crash case's success gives `boltSyncs γ` too (its options
+  sync, `optsAtSyncs`; the #88 lead's addition for the workload lead's ask 3, #88 7448226247: STATEMENT2 had none). `Open.specC` deleted. Callers:
+  etcd backend's `newBackend` (`kvGlue_Open` at `caller`, `kvGlue_OpenC` at `inv none 1`; `newFileM`'s crash update
+  now over `fileHoldsMDurCI`).
 
 ## 2026-12-05: `client.etcdLeaseTTLSpecMdW` and its wire model `LeaseTTLRespM` omit the reply's keys, which `Lease_TimeToLiveOn_dist`'s keys conjunct needs (#84 part 2, AO2 group 4a; pending)
 
@@ -16244,11 +16287,70 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   such a file (the fork's crash-safe `init`, `openOK_initPartial`). `memberFirstCrash.law` (etcd's crash line) needs the
   same.
 - **Evidence.** `notes/bbolt-netscw-proof-plan.md` B7; `notes/bbolt-durability-core.md`, "B7".
-- **Proposed change.** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the crash law over the `init`
-  phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name absent: the record
-  allocated at the create, phase `init`), with a law that drops a record whose inode the crash does not name.
-  `Open.specC` is unchanged and is a corollary.
+- **Proposed change (2026-12-04, superseded).** Add `fileInitC`, `fileHoldsMDurCI`, the law `boltCrashRec_crashI` (the
+  crash law over the `init` phase), and new variants `Open.specCI` (over `fileHoldsMDurCI`) and `Open.specCN` (the name
+  absent: the record allocated at the create, phase `init`), with a law that drops a record whose inode the crash does
+  not name. `Open.specC` is unchanged and is a corollary.
+- **Correction (2026-12-05, #88 7410821635, the standing rule of one canonical spec per function: no variants, no adapter
+  corollaries).** `Open.specC` itself is generalized in place; `Open.specCI`/`Open.specCN` are not added.
+- **Proposed change (2026-12-05, in place).**
+  - Vocabulary (`ApiCrash.lean`): `fileInitC i` (sealed: a partly initialized durable file, every byte zero or
+    `initImg`'s, at most four pages, settled, no sync cut; the empty file is one) and `fileHoldsMDurCI i D :=
+    fileHoldsMDurC i D ∨ (⌜D = ∅⌝ ∗ fileInitC i)`.
+  - `Open.specC`, one triple, a case split on the input `h.cur !! b` inside it: the caller gives a share `q` of the
+    claim on `b`, and the update takes the other share `r` with the file (`openFileC h b D`: `fileHoldsMDurCI i D` when
+    `b` holds the file `i`, `⌜D = ∅⌝` when `b` is absent). The update commits right after `os.OpenFile` for an existing
+    file, and at the create step inside `os.OpenFile` when `b` is absent; it gives the record `boltCrashRec γ i D D`
+    and the share `r` as `crOut` leaves it (the create logged), `crIno b h oc i` naming the inode. The success post
+    gives the share `q` as `crOut` leaves it.
+  - The crash law `boltCrashRec_crash` generalized in place: its file is `fileHoldsMDurCI i0 D'`, so it covers a record
+    in `init` (the `init` phase's crash images, `bCrash`: `bGoodInit` or `bGood ∅`, give `fileInitC`); internally
+    `bR`'s phase restriction is lifted.
+  - `fileHoldsMDurCI_crash`: a `fileHoldsMDurCI` file not yet taken survives a crash (replacing the backend's
+    `fileHoldsMDurC_crash` on such files).
+  - A crash before the creation is durable leaves no `db`. No bbolt law is needed for it: the record is dropped
+    (affine), and the caller reads `b`'s absence off its share of the claim (`crOut`'s logged create, the names'
+    crash law). After the creation is durable, the generalized `boltCrashRec_crash` applies.
+  - Prerequisite found (2026-12-05): the record must exist from the create step on, since a crash right after the
+    create may leave `b` naming the new empty file, whose new-generation resources no one could claim otherwise. So
+    the create step's commit must hand over the new file's `OsMeta` (`crMeta`), which `os.OpenFile.specCreateS` gives
+    only in its post. That is an in-place generalization of `os.OpenFile.specCreateS`/`specCreateSnc` (the update's
+    outcome resource `crOut o ∗ crMeta o`, `crMeta` dropped from the post), proved locally in
+    `Proof/os/OpenFileS.lean` (the meta is in hand at the commit). Its callers (the WAL, bbolt's shared open,
+    fileutil's lock files, walfs) take `crMeta` from their update's post. Pending review with the statement.
 - **Decision.** Posted for review, #88 7404187727 (cc etcd-grove-03 on #50 7404187993); proof before landing, no axiom.
+  The in-place form: statement sent to the #88 lead for review (2026-12-05).
+  Approved (coordinator-E, #88 7437308762). Applied so far: `os.OpenFile.specCreateS`/`specCreateSnc` in place
+  (`crMeta` in the update's outcome, out of the post; callers moved), `i88-b7` `d58a28b087`.
+- **Finding (2026-12-05, proof, B7 third helper): the kept partial file.** The fork's `needsInit` keeps (returns false
+  on) a non-whole zero/`initImg` mixture when a slot validates over its pages. A reachable crash image of `init` (a crash
+  in the meta `pwrite` after the pages' sync) has slot 0 init's whole meta (txid 0), slot 1 torn, pages 2 and 3 whole:
+  Go opens it as a database at txid 0. bbolt's proof needs `1 ≤ C.txid` throughout (`openOK`, `RefImg.tx1`, the lock and
+  tx invariants, read txids `1 ≤ t`), and `fileInitC` keeps neither "a validating slot is init's whole meta"
+  (`BoltCrashWhole`) nor "a slot that can validate ⇒ pages 2, 3 whole". `Open.specC`'s statement is true of the code;
+  its proof on that branch needs (1) txid-0 databases in bbolt's proof and those two facts in `fileInitC`, or (2) a fork
+  change: `needsInit` re-initializes every ≤ 4-page mixture but init's whole image (such a file holds `∅`,
+  `openOK_initPartial`), or (3) a fork change to `init`'s meta order (slot 1, sync, slot 0), which still needs the two
+  facts. Pending the lead (recommended: (2)).
+- **Correction (2026-12-05, #88 7444423560, coordinator-E option 1): `Open.specC`'s error arm.** The text approved in
+  7437308762 returns `osNames j (.only [b]) (DFrac.own q) h` unchanged on `¬ PathFits (child d b)`; unprovable at an absent
+  name, since `os.OpenFile.specCreateS`'s error arm does not exclude a create (`wp_oldCreateS` in the `¬ PathFits` case).
+  The arm becomes `∃ oc, crOut j b h (DFrac.own q) oc` (as `Open.wp_proofCN` states it). Not yet in the public text
+  (step E).
+- **Step C decision (2026-12-05, the #88 lead): option (i), no further fork change.** `needsInit` keeps a ≤ 4-page
+  zero/`initImg` mixture whose two metas validate and one of which is over its pages; its proof needs (a) the init
+  ordering (some meta byte nonzero ⇒ pages 2 and 3 are `init`'s whole pages: the fork's `init` syncs them before any
+  meta byte) and (b) a validating mixed meta is `init`'s (a kernel-checked FNV-64a computation over the ≤ 2^5
+  zero-subsets). `fileInitC` gains the ordering conjunct (its body is sealed: the approved statement's shape is
+  unchanged; the crash law gives the stronger form). Not yet applied.
+- **Step C applied (2026-12-05, B7 seventh helper).** (C1) `DB.needsInit.spec` gains a converse conjunct in its
+  `err = nil` arm (a strengthening; the post's other conjuncts unchanged): `ro = false → (xs.length = 0 ∨ (initPartial X ∧
+  ∃ i < 2, ¬ (i < X.length / 4096 ∧ metaValid (metaOf (bytesAt X (4096 * i) 4096))))) → z = true` (`X = xs.map Prod.fst`),
+  proved over the fork's 8ca0aa7 `needsInit`. (C4) the init ordering: `InitOk` gains `InitOrd`, `InitImg` and the sealed
+  `fileInitC` the ordering conjunct (meta pages zero, or four pages with pages 2/3 `init`'s), proved through the phase
+  lemmas; `fdatasync.specI` (internal, this branch's) gains the premise that pages 2/3 are `init`'s bytes;
+  `initMv_mix` (a validating zero-or-`init` meta is `init`'s) by a kernel computation (`Open/MetaMix.lean`). (C2/C3) the
+  crash-mode `Open`'s commit point splits on `needsInit`'s condition (`open_commitC`).
 ## 2026-12-04: B3's approved restatements (`memberEnc`, `membersOf`, `ccValidOn`) not applied: `memberEnc := memberJson` is unsound, and the read is outside the model decoder's subset (Recover B3)
 
 - **Spec.** `apply.memberEnc` (opaque, `apply/RestModel.lean`) in `schema.membershipBackend.MustSaveMemberToBackend.spec`

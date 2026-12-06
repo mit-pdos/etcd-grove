@@ -20,6 +20,7 @@ vocab Spec.go_etcd_io.bbolt.ApiIno
 vocab Spec.go_etcd_io.bbolt.CrashAssumption
 vocab Spec.go_etcd_io.bbolt.ApiCrash
 vocab Spec.go_etcd_io.bbolt.ApiInitLeft
+vocab Spec.go_etcd_io.bbolt.ApiOpen
 
 ## The API: the vocabulary (pure data, the sealed predicates and their laws), the logger contract,
 ## the options and their trust-boundary axioms
@@ -32,6 +33,8 @@ importable Spec.go_etcd_io.bbolt.CrashAssumption
 importable Spec.go_etcd_io.bbolt.ApiInitLeft
 # W3: the crash record (C-I1's dbCrashKeep/dbCrashHole), sealed, and its laws
 importable Spec.go_etcd_io.bbolt.ApiCrash
+# #88 B7′ (2026-12-05): the vocabulary of the one Open.spec (who holds the file: OpenHold)
+importable Spec.go_etcd_io.bbolt.ApiOpen
 importable Spec.go_etcd_io.bbolt.Logger
 importable Spec.go_etcd_io.bbolt.Options
 importable Proof.go_etcd_io.bbolt.Options
