@@ -22296,3 +22296,50 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `limit < 2^63-1 → more = (!countOnly && srvMore o (rangeSel s o))`. Proved by the server (`rangeResult_txn`,
   `executeTxn`), not assumed; no axiom changes.
 - **Decision.** Approved by coordinator-E (#84 7456646718, texts of `post-more.md`).
+## 2026-12-06: txnwork `call`/`Call` over the extended model (kvscw-tw18, #84)
+
+- **Spec.** `call.spec`, `Call.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/{call,Call}.lean`);
+  txnwork-internal (no trusted, `TopLevel*` or `models/` text). New defs `callUpdM`, `callResM`, `outOkAt`,
+  `staticRef` (`Proof/.../txnwork/CallInDefs.lean`). No SpecPlan counterpart.
+- **Defect.** Both were stated over the old model (`decIn x = some i`, old `GenIn x`, `callUpd`/`callRes` over `MI`,
+  `outAt i σ`, `New`'s client `isNewClient`/`clientWriteOnce`/`kvRegsAt` of members `ms`), which the extended model
+  (kvscw D1) replaced; their callees (`callRange`, `callPut`, `callDel`, `callTxn`, restated by kvscw-call3..9) take
+  `kvCli cl api γ` and an `InM` held by `inOwn`.
+- **Evidence.** The callee specs; `call`'s Go body (a dispatch on `in.Kind`). Proved (`call.wp_proof`, `Call.wp_proof`).
+- **Change (before → after).** `call.spec`: binders `(cl : Loc) (ms : List (client.SrvAt GF)) (V : client.WEnv GF)`,
+  `(x : Input) (i : MI) (Q)`, premises `decIn x = some i → GenIn x`, pre `isNewClient cl (ms.map addr) V ∗
+  clientWriteOnce cl .. ∗ [∗list] kvRegsAt ∗ [∧list] sv ∈ ms, callUpd sv.γr.kv i Q`, post `⌜y = errOut⌝ ∨ ∃ σ, callRes
+  i Q σ ∗ ⌜y.Err' = false ∧ kvRevFits σ.rev ∧ (GoodKV σ → y = outAt i σ)⌝` →
+  binders `(cl api : Loc) (γ : KVNames) (x : Input) (m : InM) (Q)`, premise `GenIn m`, pre `inOwn x m ∗ kvCli cl api γ ∗
+  sortNamesOk ∗ callUpdM γ m Q`, post `outOwn y errOutM ∨ ∃ ym, outOwn y ym ∗ (⌜staticRef m ∧ ∀ st, (mrunL m st).1 = st
+  ∧ outOkAt m st ym⌝ ∨ ∃ σ, callResM m Q σ ∗ ⌜¬ staticRef m → GoodSt (gstOf σ) → outOkAt m (gstOf σ) ym⌝)`.
+  `callUpdM γ m Q`: by kind, `callRange`'s `□ (⌜Q trivial⌝ ∨ read AU)`, `callPut`'s and `callDel`'s AU, `callTxn`'s
+  `txnUpd γ (txW m) Q`; `callResM`: `□ Q σ`, `Q σ`, `txnResAt (txW m) Q σ`. `outOkAt m st ym := outEqualL m (mrunL m
+  st).2.2 ym (mrunL m st).2.1 = true` (`TStep.ok`'s premise); `staticRef m := m.kind = W64 3 ∧ txnRefusal (txW m) ≠
+  none` (the handler's check refuses it: the model's `Fail 2` at every store). `Call.spec`: the same, its input
+  `boxIn x`, its post `∃ y, ⌜v = boxOut y⌝ ∗ (call's)` (before: `⌜v = boxOut errOut⌝ ∨ ∃ y σ, callRes i Q σ ∗ ⌜v =
+  boxOut y ∧ …⌝`). The premises `callTxn`, `callRange`, `callPut`, `callDel` take of the input (`txnDepthOk`,
+  `txnNestOk`, `txnModelIn`, `txnSizeOk`, `opSizeOk`, ...) are derived from `GenIn` (`GenWire.lean`).
+- **Decision.** The obvious restatement over the extended model (brief of kvscw-tw18); `¬ staticRef m →` in the
+  fired arm because `callTxn.spec`'s key-not-found arm does not exclude a statically refused transaction (its update is
+  then none, and `Apply` gives such a call a `Q` that never holds).
+## 2026-12-06: txnwork `Apply` over the extended model and lintest's (A) (kvscw-tw18, #84)
+
+- **Spec.** `Apply.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/lib/txnwork/Apply.lean`); txnwork-internal
+  (no trusted, `TopLevel*` or `models/` text); its users `txnlin.Check`, `partition.Apply` (later rounds, not changed).
+  `linkvState`/`linkvInv` restated with it (`Proof/.../txnwork/Inv.lean`). Not yet proved.
+- **Defect.** Stated over the old model (`linkvtxnS`'s step committed with the output, `linkvInOk`) in `applySpec`'s
+  form, which lintest's commit-then-answer `decApplySpec` (design (A), `defer.md`) replaced; and over `New`'s client of
+  members `ms`, where `call` (its only callee) now takes `kvCli cl api γk` (its callees' premise, kvscw-call3..9).
+- **Evidence.** `lintest/Defs.lean`'s `decApplySpec`; `call.spec` (2026-12-06 entry above).
+- **Change (before → after).** Binders `(γ) (cl) (ms : List (client.SrvAt GF)) (V)`, premises `AsTarget → ms ≠ [] →`,
+  persistent pre `isNewClient cl (ms.map addr) V -∗ clientWriteOnce cl .. -∗ [∗list] kvRegsAt -∗ [∗list] sv ∈ ms,
+  linkvInv γ sv.γr.kv`, triple `{{ linkvInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cl i @@ linkvE
+  <<{ ∃∃ S' o, linkvState γ S' ∗ ⌜linkvtxnS.M.step S (i, o) = some S'⌝ }>> {{ RET #o; linkvtxnS.ioOk i o ∗ levelTok 0 }}`
+  → binders `(γ) (cl api : Loc) (γk : KVNames)`, premise `AsTarget →`, persistent pre `kvCli cl api γk -∗ sortNamesOk
+  -∗ linkvInv γ γk`, triple `{{ genInOk i ∗ levelTok 0 }} <<{ ∀∀ S, linkvState γ S }>> Apply cl i @@ linkvE
+  <<{ ∃∃ S', linkvState γ S' }>> {{ (o) (d : InM × linkv.Ans OutM), RET #o; txnDOk i o d ∗ ⌜∃ u, tSeq.step S d = some
+  u ∧ ∀ c, S' c → u c⌝ ∗ levelTok 0 }}` (`decApplySpec txnFam genInOk (linkvState γ) linkvE`, unfolded).
+  `linkvState γ S := ∃ c₀, ghostVar γ.h ½ c₀ ∗ ⌜S = reach c₀⌝` (`reach c₀ := PReach TS c₀`).
+- **Decision.** The obvious restatement (brief of kvscw-tw18). The client premise follows `call`'s: `Check` (later
+  round) owes `kvCli`/`sortNamesOk` of `New`'s client where it owed `isNewClient`/`kvRegsAt`, at one KV name `γk`.
