@@ -293,6 +293,48 @@ theorem dump_exit {r rest : List w8} {y E : List (GoString × List BoltEnt)} {k 
   subst hk; rw [List.take_length] at hE; rw [List.drop_length] at hr
   exact ⟨hE, by simpa [encBkts] using hr⟩
 
+section ops
+variable [GooseExts]
+
+theorem encOp_length_ge (o : EOp) : 1 ≤ (encOp o).length := by
+  simp [encOp, encByte]
+
+theorem encOpsL_length_ge (y : List EOp) : y.length ≤ ((y.map encOp).flatten).length := by
+  induction y with
+  | nil => simp
+  | cons a t ih =>
+    simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons]
+    have := encOp_length_ge a; omega
+
+/-- `dec.ops`'s count, on an encoding. -/
+theorem ops_init {bs rest1 rest : List w8} {y : List EOp} {n : w64} {ok ok1 : Bool}
+    (D : DecStep encU64 bs ok n rest1 ok1) (hb : bs.length < 2 ^ 63) (h : bs = encOps y ++ rest) :
+    ok1 = ok ∧ n = W64 y.length ∧ rest1 = (y.map encOp).flatten ++ rest ∧ y.length < 2 ^ 63 := by
+  have hl := encOpsL_length_ge y
+  have hbl : ((y.map encOp).flatten).length ≤ bs.length := by rw [h]; simp [encOps]; omega
+  simp only [encOps, List.append_assoc] at h
+  obtain ⟨h1, h2, h3⟩ := D.2.2 _ _ h
+  exact ⟨h3, h1, h2, by omega⟩
+
+/-- `dec.ops`'s loop: one more operation read on an encoding. -/
+theorem ops_step {r r1 rest : List w8} {y E : List EOp} {k : Nat} {okc o1 : Bool} {x : EOp}
+    (hk : k < y.length) (hE : E = y.take k) (hr : r = ((y.drop k).map encOp).flatten ++ rest)
+    (D1 : DecStep encOp r okc x r1 o1) :
+    o1 = okc ∧ E ++ [x] = y.take (k + 1) ∧ r1 = ((y.drop (k + 1)).map encOp).flatten ++ rest := by
+  have hd : y.drop k = y[k] :: y.drop (k + 1) := List.drop_eq_getElem_cons hk
+  rw [hd] at hr
+  simp only [List.map_cons, List.flatten_cons, List.append_assoc] at hr
+  obtain ⟨rfl, rfl, rfl⟩ := D1.2.2 _ _ hr
+  refine ⟨rfl, ?_, rfl⟩
+  rw [hE, List.take_add_one, List.getElem?_eq_getElem hk]; rfl
+
+theorem ops_exit {r rest : List w8} {y E : List EOp} {k : Nat} (hk : k = y.length)
+    (hE : E = y.take k) (hr : r = ((y.drop k).map encOp).flatten ++ rest) : E = y ∧ r = rest := by
+  subst hk; rw [List.take_length] at hE; rw [List.drop_length] at hr
+  exact ⟨hE, by simpa using hr⟩
+
+end ops
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial

@@ -14,6 +14,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.copySt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__bool1
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__byte1
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__op
+public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__ops
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__pairs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__result
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec__str
@@ -126,6 +127,10 @@ theorem dec.wp_str :
 theorem dec.wp_op :
     EtcdGrove.bbolt_etcdapi.dec.op.spec (GF := GF) (hG := hG) :=
   EtcdGrove.bbolt_etcdapi.dec.op.wp_proof dec.wp_byte1 dec.wp_str dec.wp_u64
+
+theorem dec.wp_ops :
+    EtcdGrove.bbolt_etcdapi.dec.ops.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.bbolt_etcdapi.dec.ops.wp_proof dec.wp_u64 dec.wp_op
 
 theorem dec.wp_pairs :
     EtcdGrove.bbolt_etcdapi.dec.pairs.spec (GF := GF) (hG := hG) :=
