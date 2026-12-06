@@ -106,3 +106,28 @@ for a lease until `Promote`, which re-anchors. `ttl` is the granted TTL (after `
 
 Each new or changed spec gets its ledger entry first (`notes/specs-only/ledger.md`), and the remaining
 axioms are tracked in `etc/tcb-collections/lease-timing.txt` from the first Lean commit.
+
+## 7. Rulings since the design (#90)
+
+- **The fixes** (coordinator-E, 7460809385): fork `upamanyus/etcd` `lease-fix/2026-12-06` = `ddf6873d5b`,
+  one commit on the pin; the pin moves with S5. Window 1: expiry revokes are proposed as a `MsgProp`
+  tagged with `leaseTerm` (the term whose empty entry's apply ran `Promote`), appended only by the
+  leader of that term, never forwarded. Window 2: `leaseRenewAsLeader` = `Renew`, then
+  `confirmLeadership(leaseTerm)` (a ReadIndex after the refresh, and still leader of that term), then
+  the acknowledgement; the peer handler calls the same. Window 3: `leaseTimeToLiveAsLeader` confirms
+  leadership before the lookup (`ErrLeaderChanged` otherwise), which also covers the commit-lag
+  variant. `lessor.Renew` re-checks expiry under `le.mu`. A second `Promote` in one leadership (an
+  older term's empty entry applied while this member leads) is possible: the invariant says so, and
+  between the two `leaseTerm` names the older term (renewals refused, revokes ignored).
+- **Window 2 stays the ReadIndex fix** (7460852988): no raft-log fallback, since the code does not
+  change to make the proof easier. The proof's cost is **S5a**, a raft sub-stage, in this order:
+  - (b) a generic monotone knowledge payload on `Protocol/`'s ghost, carried ack → vote → win, with
+    the existing results instantiating it trivially and their statements unchanged;
+  - (a) `readOk` widened in its post with `isLeader γ id T` and the confirmation; `MsgProp.Term`'s
+    premise becomes "Term 0, or a local proposal in the proposer's term", over `isLeader_unique`;
+  - (c) `isLeader` tied to `Status`/`SoftState` by proved specs.
+
+  The plan for (b) is posted before any edit, and `Protocol/` is reopened only after coordinating
+  with raft's owners.
+- **Order:** `drift_chain`/`margin_ok` (done: `GooseLang/Ext/Clock/{Drift,DriftLemmas}.lean`, only
+  Lean's axioms), the transferred `time.Now` spec (on S2's pin branch), then S5a, then the lessor.
