@@ -67,7 +67,7 @@ theorem Compact.wp_proof
     (wp_Infof : EtcdGrove.klog.Verbose.Infof.spec (GF := GF) (hG := hG))
     (h_client_Compact_kv : client.client_Compact_kv.law (GF := GF) (hG := hG)) :
     Compact.spec (GF := GF) (hG := hG) := by
-  intro _ cl K γk ci cd Seen recorded _ _ ev rev hsame hcmp hcret
+  intro _ cl K γk ci cd Seen recorded _ _ ev rev hsame hcret
   wp_start as ⟨Hlt, #HK, #Hko, #Hctx, #Hce, #Hcas, #Hev, #Hrev⟩
   iunfold k8sClient at HK
   icases HK with ⟨%hK, #Hh⟩
@@ -333,7 +333,7 @@ theorem Compact.wp_proof
     ihave #Hko' := Hko
     iunfold clientKvOk at Hko'
     icases Hko' with ⟨%api', %dup, #Hkvf', #HkvOk⟩
-    wp_apply (h_client_Compact_kv cl api' γk dup ci cd rev (by word) hcmp) $$ [$Hlt]
+    wp_apply (h_client_Compact_kv cl api' γk dup ci cd rev (by word)) $$ [$Hlt]
       as %cresp %cerr ⟨Hlt, Hcout⟩
     · iframe #
       rw [hcret]

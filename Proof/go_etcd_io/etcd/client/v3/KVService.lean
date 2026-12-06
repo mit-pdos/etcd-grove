@@ -2631,6 +2631,8 @@ instance kvRegsV_persistent (a : GoString) (γ : KVNames) : Persistent (kvRegsV 
     go!"/etcdserverpb.KV/DeleteRange" (etcdDeleteSpecV (GF := GF) γ)
   have := isGrpcRpcMd_persistent (Req := pbTxnRequest (GF := GF)) (Rep := pbTxnResponse (GF := GF)) a
     go!"/etcdserverpb.KV/Txn" (etcdTxnSpecV (GF := GF) γ)
+  have := isGrpcRpcMd_persistent (Req := pbCompactionRequest (GF := GF)) (Rep := pbCompactionResponse (GF := GF)) a
+    go!"/etcdserverpb.KV/Compact" (etcdCompactSpecV (GF := GF) γ)
   unfold kvRegsV; infer_instance
 
 /-- **The `*kv` `api` is a client of etcd's KV `γ`** (persistent; see the section header). -/
@@ -2973,9 +2975,7 @@ theorem etcdCompactSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : 
   imodintro
   isplitl [Hk]
   · isplitr
-    · ipureintro
-      obtain ⟨h1, h2, h3⟩ := Ho
-      exact ⟨h1, h2, by rw [hk.2.2.2.2.2.1]; exact h3⟩
+    · ipureintro; exact Ho
     isplitr [Hk]
     · rw [hk.2.2.2.2.2.2]
       iapply (kvRevLbZ_same γk γr.kv (kvSame_symm hk))
@@ -3002,8 +3002,6 @@ theorem kvRegsV_of_regsAt (x : SrvAt GF) (γk : KVNames) (hk : kvSame x.γr.kv �
   isplitr
   · iapply (isGrpcRpcMd_mono_upd (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _ (etcdTxnSpecV_plain x.E x.γr x.cid x.mid γk hk hrb))
     iapply (isGrpcRpc_md _ _ _).1; iexact Ht
-  imodintro
-  iintro %_
   iapply (isGrpcRpcMd_mono_upd (Req := pbCompactionRequest) (Rep := pbCompactionResponse) _ _ _ _ (etcdCompactSpecV_plain x.E x.γr x.cid x.mid γk hk))
   iapply (isGrpcRpc_md _ _ _).1; iexact Hc
 

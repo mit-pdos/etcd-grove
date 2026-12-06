@@ -796,9 +796,9 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
   · iapply (kv_prop_auW γ γk d rq Qr hd hdec hk id γf hid ha E hE) $$ Hinv Hcl Hreg Hok
-  · obtain ⟨hc, hcp, hs, hQ⟩ := Hc
+  · obtain ⟨hcp, hs, hQ⟩ := Hc
     subst hQ
-    iapply (kv_prop_au_cmp γ γk d rq hdec hk id γf hid ha E hE1 hE2 r hr ⟨hc, hcp, hs⟩)
+    iapply (kv_prop_au_cmp γ γk d rq hdec hk id γf hid ha E hE1 hE2 r hr ⟨hcp, hs⟩)
       $$ Hinv Hci Hrl Hcl Hreg Hr
   · obtain ⟨hg, hs, hQ⟩ := Hg
     subst hQ
@@ -831,7 +831,7 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩)
   rotate_left
-  · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2⟩
   · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
@@ -1070,9 +1070,9 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
-    obtain ⟨hc, hcp, hs, hQ⟩ := Hc
+    obtain ⟨hcp, hs, hQ⟩ := Hc
     isplitr
-    · ipureintro; exact ⟨hc, hcp, hs, hQ⟩
+    · ipureintro; exact ⟨hcp, hs, hQ⟩
     iexists r
     iframe Hr
     ipureintro; exact hr

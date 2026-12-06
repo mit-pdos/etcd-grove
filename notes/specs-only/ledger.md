@@ -21794,3 +21794,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Decision: coordinator-E #84 7453045847, conditional on three fresh reviews. All three were SOUND:
   `monitorClusterVersions`, `Serve_dist` and the 17 dist client axioms
   (`notes/axiom-review/nocmp-b-srvkvinvson.md`, round 2).
+
+## 2026-12-06: `authlease.run.spec` -- the start state's `changesOnce` (the `cmp` removal's Stage B, Stage D)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/run.lean`, `run.spec` (an example's internal
+  function; untrusted).
+- **Defect.** After T6 a member with auth on may compact. So its watch condition `v3rpc.srvOnce` no longer follows
+  from the mode (`client.srvOnce_noCmp`, deleted). It comes from the workload's plan instead
+  (`etcdstart.srvOnce_of_plan`): no revision writes a key twice. authlease's cell (`cellInv`) is allocated in `run`
+  from the client's half at `σ0`, about which the spec says only that `a/x` is absent.
+- **Evidence.** B's build (`auth/MainServe.lean`'s `ak_served_watch`, `srvOnce_noCmp` gone).
+- **Change.** The premise `etcd_auth.changesOnce σ0.changes`. The caller `Main` proves it from the boot state
+  (`changesOnce_boot`). The cell carries `γc.p0 → changesOnce σ.changes` (`CellNames.p0`, set at allocation), so dist's
+  `RunAuthLease`, which needs no watch condition, is unchanged.
+- **Decision.** Within coordinator-E's OK to B (#84 7452828035, Stage D inside B, 7452907307); listed in B's land
+  packet.
