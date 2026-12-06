@@ -538,6 +538,60 @@ instance opRec_persistent ρ o r : Persistent (opRec (GF := GF) ρ o r) := by
 instance isHist_persistent h ρ γr : Persistent (isHist (GF := GF) h ρ γr) := by
   unfold isHist; infer_instance
 
+/-! ### Laws: the clock's bump -/
+
+theorem clkLt_trans {a b c : Clk} (h1 : clkLt a b) (h2 : clkLt b c) : clkLt a c := by
+  unfold clkLt at *; omega
+
+/-- A reading of a clock whose readings are increasing and end at `cur` is `cur` or before it. -/
+theorem clk_le_last {L : List Clk} {cur τ : Clk} (hl : L.getLast? = some cur)
+    (hp : L.Pairwise clkLt) (hτ : τ ∈ L) : τ = cur ∨ clkLt τ cur := by
+  obtain ⟨L0, rfl⟩ : ∃ L0, L = L0 ++ [cur] := by
+    rcases List.eq_nil_or_concat L with h | ⟨L0, b, h⟩
+    · subst h; cases hl
+    · subst h; rw [List.concat_eq_append, List.getLast?_concat] at hl; cases hl
+      exact ⟨L0, List.concat_eq_append ..⟩
+  rw [List.mem_append, List.mem_singleton] at hτ
+  rcases hτ with hτ | hτ
+  · right
+    exact (List.pairwise_append.1 hp).2.2 τ hτ cur (List.mem_singleton_self _)
+  · left; exact hτ
+
+/-- **`history.now`'s bump** (`clkInv` opened with round `ρ`'s half of `γcur`): the clock moves from
+`(ρ, c)` to `(ρ, c+1)`, a reading after every earlier one. -/
+theorem clk_bump (E : CoPset) (ρ c : Nat) (τ0 : Clk) :
+    clkInv (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c) : Clk) ∗ clkLb τ0 ⊢ |={E}=>
+      clkInv (GF := GF) ∗ ghostVar eg.cur (1 : Qp).half ((ρ, c + 1) : Clk) ∗ clkLb ((ρ, c + 1) : Clk) ∗
+        ⌜clkLt τ0 ((ρ, c + 1) : Clk)⌝ := by
+  unfold clkInv clkLb
+  iintro ⟨⟨%L, %cur, Ha, Hc, %hL⟩, Hc', ⟨%L0, Hlb, %hτ0⟩⟩
+  ihave %Hpre := mono_list_auth_lb_valid eg.clk 1 L L0 $$ Ha Hlb
+  ihave %Hcur := ghostVar_agree eg.cur cur (1 : Qp).half ((ρ, c) : Clk) (1 : Qp).half $$ Hc Hc'
+  subst Hcur
+  have hlt : ∀ a ∈ L, clkLt a ((ρ, c + 1) : Clk) := by
+    intro a ha
+    rcases clk_le_last hL.1 hL.2 ha with rfl | h
+    · unfold clkLt; right; exact ⟨rfl, Nat.lt_succ_self _⟩
+    · exact clkLt_trans h (by unfold clkLt; right; exact ⟨rfl, Nat.lt_succ_self _⟩)
+  imod monoListAuthOwn_update_app (GF := GF) (γ := eg.clk) (l := L) [((ρ, c + 1) : Clk)] $$ Ha
+    with ⟨Ha, Hlb'⟩
+  imod ghostVar_update_halves ((ρ, c + 1) : Clk) eg.cur _ _ $$ Hc Hc' with ⟨Hc, Hc'⟩
+  imodintro
+  isplitl [Ha Hc]
+  · iexists L ++ [((ρ, c + 1) : Clk)], ((ρ, c + 1) : Clk)
+    iframe
+    ipureintro
+    refine ⟨List.getLast?_concat .., ?_⟩
+    rw [List.pairwise_append]
+    exact ⟨hL.2, List.pairwise_singleton _ _, fun a ha b hb => by
+      rw [List.mem_singleton] at hb; subst hb; exact hlt a ha⟩
+  iframe Hc'
+  isplitl
+  · iexists L ++ [((ρ, c + 1) : Clk)]
+    iframe
+    ipureintro; simp
+  · ipureintro; exact hlt τ0 (Hpre.2.subset hτ0)
+
 end defs
 
 end bbolt_etcdapi
