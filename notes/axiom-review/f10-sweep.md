@@ -75,7 +75,7 @@ Every `U` is F10-safe. None is registered yet.
 
 | registration | send (file:line) | unpinned levels | verdict | `U` (file:line) | reached by (beyond `Serve`/`Invoke`/stream axioms) |
 |---|---|---|---|---|---|
-| `pbTxnRequestT_reg` | `txnReqAt` IKV:945 (`comparesAt`, `reqOpAt`, `rangeReqAt`, `putReqAt`, `deleteReqAt`) | outer pinned; **every nested level**: `Compare`, `RequestOp`, Range/Put/DeleteRange, nested `TxnRequest`, recursively | **false**; fixed 2026-12-05 (S6T: `send` over `txnReqFrozenAt`, in place; review pending) | `pbTxnRequestU` TxnReqCodec:480 (`txnReqUfNil`) | `_KV_Txn_Handler`; `NewLoggableTxnRequest` (recv only) |
+| `pbTxnRequestT_reg` | `txnReqAt` IKV:945 (`comparesAt`, `reqOpAt`, `rangeReqAt`, `putReqAt`, `deleteReqAt`) | outer pinned; **every nested level**: `Compare`, `RequestOp`, Range/Put/DeleteRange, nested `TxnRequest`, recursively | **false**; fixed 2026-12-05 (S6T: `send` over `txnReqFrozenAt`, in place; review survives, `s6t-txn-request-frozen-send.md`) | `pbTxnRequestU` TxnReqCodec:480 (`txnReqUfNil`) | `_KV_Txn_Handler`; `NewLoggableTxnRequest` (recv only) |
 | `pbPutResponseT_reg` | `putRespMsg` IKV:679 | outer, header (`hdrFull`), `PrevKv` (`txn.kvIs`) | **false** | `pbPutResponseU` KVRespCodec:59 | **`KV_PutOn_dist`** |
 | `pbRangeResponseT_reg` | `rangeRespMsg` IKV:692 | outer, header, `Kvs[i]` | **false** | `pbRangeResponseU` RangeRespCodec:71 | **`KV_GetOn_dist`** |
 | `pbDeleteRangeResponseT_reg` | `delRespMsg` IKV:739 | outer, header, `PrevKvs[i]` | **false** | `pbDeleteRangeResponseU` KVRespCodec:212 | **`KV_DeleteOn_dist`** |
