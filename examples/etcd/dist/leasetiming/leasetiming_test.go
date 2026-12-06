@@ -103,8 +103,8 @@ func awaitLeader(t *testing.T, eps []string) {
 // nonVacuous fails the test unless n reached every check.
 func nonVacuous(t *testing.T, what string, n Counts) {
 	t.Logf("%s: %s", what, n)
-	if n.Grants == 0 || n.Renewals == 0 || n.LiveChecks == 0 || n.Expired == 0 || n.Revoked == 0 ||
-		n.ExpiryChecks == 0 {
+	if n.Grants == 0 || n.Attached == 0 || n.Renewals == 0 || n.LiveChecks == 0 || n.Expired == 0 ||
+		n.Revoked == 0 || n.ExpiryChecks == 0 {
 		t.Errorf("%s: a check was never reached: %s", what, n)
 	}
 }
@@ -158,7 +158,7 @@ func TestNonVacuity(t *testing.T) {
 func TestGuaranteed(t *testing.T) {
 	t0 := time.Now()
 	d, ok := guaranteed(t0, 10)
-	if !ok || d.Sub(t0) != 10*time.Second-10*time.Millisecond {
+	if !ok || d.Sub(t0) != 10*time.Second-10*time.Second/1000000*marginPpm {
 		t.Errorf("TTL 10: %v %v", d.Sub(t0), ok)
 	}
 	for _, ttl := range []int64{0, -1, MaxLeaseTTL + 1} {
@@ -172,6 +172,18 @@ func TestGuaranteed(t *testing.T) {
 	}
 }
 
+// TestMargin checks marginPpm against ρ: margin·(1 − ρ) ≥ 2ρ exactly, and it is the least such
+// whole number of ppm.
+func TestMargin(t *testing.T) {
+	const m = 1000000
+	if marginPpm*(m-rhoPpm) < 2*rhoPpm*m || (marginPpm-1)*(m-rhoPpm) >= 2*rhoPpm*m {
+		t.Errorf("marginPpm %d is not ⌈2ρ/(1−ρ)⌉ at ρ = %d ppm", marginPpm, rhoPpm)
+	}
+	if marginPpm != 1001 {
+		t.Errorf("marginPpm %d, expected 1001", marginPpm)
+	}
+}
+
 // TestCodec round-trips the client machines' call.
 func TestCodec(t *testing.T) {
 	cd := Codec()
@@ -180,7 +192,7 @@ func TestCodec(t *testing.T) {
 	if !ok || in.(Params) != p {
 		t.Errorf("Params: %v %v", in, ok)
 	}
-	n := Counts{1, 2, 3, 4, 5, 6}
+	n := Counts{1, 2, 3, 4, 5, 6, 7}
 	out, ok := cd.DecOut(cd.EncOut(n))
 	if !ok || out.(Counts) != n {
 		t.Errorf("Counts: %v %v", out, ok)
