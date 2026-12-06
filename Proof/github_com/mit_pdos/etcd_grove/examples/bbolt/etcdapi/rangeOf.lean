@@ -1,7 +1,9 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `rangeOf` (unfinished).
+The proof of `rangeOf` (UNFINISHED: the break branches are `sorry`): the loop over `pairs(b)`; what is left of the pure loop `rangeLoop` (Go's,
+case for case) from the index on, after the entries collected, is the whole loop's result, which is
+`rangeA` (`rangeLoop_rangeA`).
 -/
 module
 
@@ -33,7 +35,62 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 
 theorem rangeOf.wp_proof (wp_pairs : pairs.spec (GF := GF) (hG := hG)) :
     rangeOf.spec (GF := GF) (hG := hG) := by
-  sorry
+  intro l b dq op
+  wp_start as Hm
+  try wp_auto
+  wp_apply wp_pairs l b dq $$ [$Hm] as %psl ⟨Hm, Hpo⟩
+  unfold pairsOwn
+  icases Hpo with ⟨%pls, Hpls, %Hpe⟩
+  ihave %Hlp := ownSlice_len $$ Hpls
+  try wp_auto
+  ihave HI : (∃ (j : w64) (asl : GoSlice) (acc : List EPair) (pv : EPair),
+      "i" ∷ i_ptr ↦ j ∗ "ps" ∷ ps_ptr ↦ asl ∗ "p" ∷ p_ptr ↦ pv ∗
+      "Hacc" ∷ asl ↦* acc ∗ "Hcap" ∷ ownSliceCap EPair asl (DFrac.own 1) ∗
+      "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z psl.len ∧
+        rangeLoop op (acc.map entOf) ((pls.drop (sint.nat j)).map entOf) = rangeA b op⌝ : IProp GF)
+      $$ [i ps p]
+  · iexists W64 0, _, [], _
+    iframe
+    isplitl; · iapply ownSlice_nil
+    isplitl; · iapply ownSliceCap_nil
+    ipureintro
+    refine ⟨by word, by word, ?_⟩
+    rw [show sint.nat (W64 0) = 0 from rfl, List.drop_zero, Hpe, List.map_nil, rangeLoop_rangeA]
+  wp_for HI
+  by_cases Hif : sint.Z j < sint.Z psl.len
+  · (try simp only [decide_eq_true Hif, ↓reduceIte]); wp_pures; cleanup_bool_decide
+    (try wp_auto); cleanup_bool_decide
+    have Hb' : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z psl.len := ⟨Hj.1, Hif⟩
+    try simp only [Hb', _root_.and_self, ↓reduceIte]
+    list_elem pls (sint.nat j) as pp
+    wp_apply wp_load_slice_index psl (sint.Z j) pls _ pp Hj.1 $$ [Hpls] as Hpls
+    · iframe; ipureintro; exact Hpp_lookup
+    try wp_auto
+    have Hloop := Hj.2.2
+    rw [drop_map_cons entOf pls _ pp Hpp_lookup] at Hloop
+    wp_if_destruct
+    · wp_for_post
+      iframe
+      iexists j + W64 1, asl, acc, pp
+      iframe
+      ipureintro
+      refine ⟨by word, by word, ?_⟩
+      rw [← Hloop, show sint.nat (j + W64 1) = sint.nat j + 1 by word]
+      conv => rhs; unfold rangeLoop
+      rw [if_pos (by simp only [entOf]; exact Hif)]
+    · have Hnlt := Hif; clear Hif
+      try wp_auto
+      repeat' wp_if_destruct
+      all_goals sorry
+  · (try simp only [decide_eq_false Hif, Bool.false_eq_true, ↓reduceIte]); wp_pures
+    cleanup_bool_decide; (try wp_auto); cleanup_bool_decide
+    have hnil : pls.drop (sint.nat j) = [] := List.drop_of_length_le (by word)
+    have Hloop := Hj.2.2
+    rw [hnil, List.map_nil] at Hloop
+    iapply HΦ
+    iframe
+    ipureintro
+    rw [← Hloop]; rfl
 
 end proof
 
