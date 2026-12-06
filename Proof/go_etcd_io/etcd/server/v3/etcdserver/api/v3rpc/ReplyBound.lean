@@ -3,11 +3,15 @@
 `grpc/s12f/FIT-A-DESIGN.md` §1, §3, §4.1; step 2's pin `kvWlIs`, `grpc/s13f/FIT-A2-TEXTS.md` §4). Lean-first (no
 Rocq counterpart). Proof-internal: no trust, no spec, no statement of an existing spec changes.
 
-**The largest reply** (`kvReplyMax w`): at a cluster whose KV workload is `w` (the pin `kvWlIs γk (some w)`), the
-largest of a Range, a Put, a DeleteRange, a Compaction and a flat Txn of at most `v3rpc.maxTxnOpsCap` operations
-(the server's scope restriction `v3rpc.maxTxnOpsOk`, `maxTxnOpsOk_iff`), each at most `w.keys.length` key-values of
-at most `EtcdPb.kvRecMax w.keyMax w.valMax` bytes. The content-level bounds (`putResp_le_kvReplyMax`, ...) are step
-1's (`ReplySize.lean`) at the workload's key and value bounds.
+**The largest reply** (`kvReplyMax w n`): at a cluster whose KV workload is `w` (the pin `kvWlIs γk (some w)`)
+and whose servers' transaction budget is `n` (the configured `MaxTxnOps`, as the `Txn` handler's own check
+`txnAllCheck (sint.Z n)` sees it: `txnBranches_le_of_check`), the largest of a Range, a Put, a DeleteRange, a
+Compaction and a flat Txn of at most `n` operations, each at most `w.keys.length` key-values of at most
+`EtcdPb.kvRecMax w.keyMax w.valMax` bytes. Every real server configures `MaxTxnOps` 128 (dist's `server.go`,
+etcdstart's `common.go`), far below the scope restriction's cap `v3rpc.maxTxnOpsCap` (4999, `maxTxnOpsOk_iff`); the
+bound grows with the budget (`kvReplyMax_mono`), so the cap's is the largest any admitted server sends
+(`kvReplyMax_le_cap`). The content-level bounds (`putResp_le_kvReplyMax`, ...) are step 1's (`ReplySize.lean`) at the
+workload's key and value bounds.
 
 **The certified log is within the workload** (`kvInv_inA`, beside `kvInv_keysA`): the KV invariant's `kvWork` keeps
 every committed entry within the pinned workload (`kvWlOk`), so the KV model of every committed raft prefix is within
@@ -15,7 +19,7 @@ it (`kvModel_in`); with auth off the store's witness `E.Nx` is that model's (`sr
 post certifies is within it (`srvKVInvs_logIn`).
 
 **The handler-level bounds**, over S6R's posts (their runtime cells, D12kv): a frozen reply at the post's response
-(any content `c` with the reply type's `…RoC resp c`, as the registered `send` holds it) is at most `kvReplyMax w`:
+(any content `c` with the reply type's `…RoC resp c`, as the registered `send` holds it) is at most `kvReplyMax w n`:
 `putApplied_replyLe` (Put), `deleteApplied_replyLe` (DeleteRange), `compactResp_replyLe` (Compaction, from
 `compactOut`'s cells; at most `hdrRecMax`, any workload). The contents' unknown fields are read off the runtime
 cells (`pbMsg … []`) by agreement (`pbMsg_uf_agree`).
@@ -23,13 +27,18 @@ cells (`pbMsg … []`) by agreement (`pbMsg_uf_agree`).
 **Range and read-only Txn** (step 3a continued, ledger 2026-12-06: the runtime cells `txn.rangeRespRt`,
 `txn.respsRt` pin their frozen contents' unknown fields): `rangeAnsOkM_replyLe` (Range: the key-values the server's
 answer of a state of the certified log, `srvRangeOk_in`, read off the shared view by `kvsRoC_kvsIs_kv`) and
-`txnReadAnsM_replyLe` (a read-only Txn, each branch at most `v3rpc.maxTxnOpsCap` operations: the handler's own checks;
+`txnReadAnsM_replyLe` (a read-only Txn, each branch at most `n` operations: the handler's own checks;
 every member a get's answer, `respOpsRoC_gets_flat`, the members' size the runtime cells' by `respOpsFz_agree`).
 
 **The writing Txn** (step 3a, ledger 2026-12-06: `txn.responseOpIs` ties a put's previous key-value and a delete's
 previous key-values to the state the operation ran on): `txnAppliedAns_replyLe` (each branch flat and of at most
-`v3rpc.maxTxnOpsCap` operations: the handler's own checks; every state of the server's run sorted and within the
+`n` operations: the handler's own checks; every state of the server's run sorted and within the
 workload, `txnApplied_log`, `mvcc.applyChanges_in`; every member flat within it, `respOpsRoC_flat`).
+
+**The budget `n`** (2026-12-06, FIT step-5 draft §6.2 item 1): the Txn lemmas take each branch at most `n`
+operations, which the `Txn` handler's post gives at its own budget (`kvServer.Txn.spec`'s `none` arm of
+`txnAllCheck (sint.Z n)` and the `ok` post's `txnModelOf cs ts es = some t`: `txnBranches_le_of_check`), so the
+bound is at the server's configured `MaxTxnOps`, not at the scope restriction's cap.
 -/
 module
 
@@ -57,7 +66,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v
 namespace v3rpc
 
 /-- **The largest transaction budget the server's scope admits** (`maxTxnOpsOk`, `RecvLimit.lean`: a `MaxTxnOps`
-of at most 4999), as a named constant for the reply bound (`kvReplyMax`). -/
+of at most 4999), as a named constant: the largest budget `kvReplyMax` is taken at (`kvReplyMax_le_cap`). -/
 @[word_unfold] def maxTxnOpsCap : Nat := 4999
 
 /-- The scope restriction, over the named constant (`maxTxnOpsOk`'s own text unchanged). -/
@@ -65,39 +74,84 @@ theorem maxTxnOpsOk_iff (n : Int) : maxTxnOpsOk n ↔ n ≤ (maxTxnOpsCap : Int)
   unfold maxTxnOpsOk maxTxnOpsCap
   constructor <;> intro h <;> omega
 
+/-- The transaction model of checked operations has one operation per request operation. -/
+theorem toTxnOps_length : ∀ (us : List ReqOp) (ts : List TxnOp), ReqOp.toTxnOps us = some ts → ts.length = us.length
+  | [], ts, h => by
+    simp only [ReqOp.toTxnOps, Option.some.injEq] at h
+    subst h; rfl
+  | u :: us, ts, h => by
+    cases h1 : ReqOp.toTxnOp u <;> cases h2 : ReqOp.toTxnOps us <;>
+      simp only [ReqOp.toTxnOps, h1, h2, reduceCtorEq, Option.some.injEq] at h
+    subst h
+    simp [toTxnOps_length us _ h2]
+
+/-- **A checked transaction's model has each branch within the budget**: past `txnAllCheck m` (the `Txn` handler's
+checks at its budget `m`, the `none` arm of `kvServer.Txn.spec`'s post), each branch of its model
+(`txnModelOf`, the handler's `ok` post) has at most `m` operations (`checkTxnRequest`'s width check). -/
+theorem txnBranches_le_of_check {m : Int} {cs : List CmpModel} {ts es : List ReqOp} {t : TxnModel}
+    (hck : txnAllCheck m cs ts es = none) (hm : txnModelOf cs ts es = some t) :
+    t.thenOps.length ≤ m.toNat ∧ t.elseOps.length ≤ m.toNat := by
+  have hc : txnReqOk m cs ts es := by
+    unfold txnAllCheck at hck
+    unfold txnReqOk
+    split at hck
+    · cases hck
+    · assumption
+  have hw := ((txnCheck_ok_iff m cs ts es).1 hc).1
+  obtain ⟨ts', es', h1, h2, h3⟩ := txnModelOf_of_check hc
+  rw [hm, Option.some.injEq] at h3
+  subst h3
+  have l1 := toTxnOps_length ts ts' h1
+  have l2 := toTxnOps_length es es' h2
+  unfold txnWidth at hw
+  simp only [l1, l2]
+  omega
+
 end v3rpc
 
 /-! ## The largest reply -/
 
-/-- **The largest KV reply** (FIT (A), #81) a member of a cluster with the workload `w` sends, at a transaction
-budget of at most `v3rpc.maxTxnOpsCap`: the largest of Range, DeleteRange, Put, and a flat Txn of that many
-operations, each at most `w.keys.length` key-values of `EtcdPb.kvRecMax w.keyMax w.valMax` bytes (a Compaction's,
-a header, is below each). -/
-def kvReplyMax (w : KVWl) : Nat :=
+/-- **The largest KV reply** (FIT (A), #81) a member of a cluster with the workload `w` sends, at the transaction
+budget `n` (the server's configured `MaxTxnOps`): the largest of Range, DeleteRange, Put, and a flat Txn of at most
+`n` operations, each at most `w.keys.length` key-values of `EtcdPb.kvRecMax w.keyMax w.valMax` bytes (a
+Compaction's, a header, is below each). -/
+def kvReplyMax (w : KVWl) (n : Nat) : Nat :=
   max (max (EtcdPb.hdrRecMax + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax + 13)
         (EtcdPb.hdrRecMax + 11 + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax))
       (max (EtcdPb.hdrRecMax + EtcdPb.kvRecMax w.keyMax w.valMax)
-        (EtcdPb.hdrRecMax + 2 + v3rpc.maxTxnOpsCap *
+        (EtcdPb.hdrRecMax + 2 + n *
           EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)))
 
-theorem kvReplyMax_range (w : KVWl) :
-    EtcdPb.hdrRecMax + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax + 13 ≤ kvReplyMax w :=
+theorem kvReplyMax_range (w : KVWl) (n : Nat) :
+    EtcdPb.hdrRecMax + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax + 13 ≤ kvReplyMax w n :=
   Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)
 
-theorem kvReplyMax_del (w : KVWl) :
-    EtcdPb.hdrRecMax + 11 + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax ≤ kvReplyMax w :=
+theorem kvReplyMax_del (w : KVWl) (n : Nat) :
+    EtcdPb.hdrRecMax + 11 + w.keys.length * EtcdPb.kvRecMax w.keyMax w.valMax ≤ kvReplyMax w n :=
   Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)
 
-theorem kvReplyMax_put (w : KVWl) : EtcdPb.hdrRecMax + EtcdPb.kvRecMax w.keyMax w.valMax ≤ kvReplyMax w :=
+theorem kvReplyMax_put (w : KVWl) (n : Nat) :
+    EtcdPb.hdrRecMax + EtcdPb.kvRecMax w.keyMax w.valMax ≤ kvReplyMax w n :=
   Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
 
-theorem kvReplyMax_txn (w : KVWl) :
-    EtcdPb.hdrRecMax + 2 + v3rpc.maxTxnOpsCap *
-      EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length) ≤ kvReplyMax w :=
+theorem kvReplyMax_txn (w : KVWl) (n : Nat) :
+    EtcdPb.hdrRecMax + 2 + n *
+      EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length) ≤ kvReplyMax w n :=
   Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
 
-theorem kvReplyMax_hdr (w : KVWl) : EtcdPb.hdrRecMax ≤ kvReplyMax w :=
-  Nat.le_trans (Nat.le_add_right _ _) (kvReplyMax_put w)
+theorem kvReplyMax_hdr (w : KVWl) (n : Nat) : EtcdPb.hdrRecMax ≤ kvReplyMax w n :=
+  Nat.le_trans (Nat.le_add_right _ _) (kvReplyMax_put w n)
+
+/-- The bound grows with the budget. -/
+theorem kvReplyMax_mono (w : KVWl) {n m : Nat} (h : n ≤ m) : kvReplyMax w n ≤ kvReplyMax w m := by
+  unfold kvReplyMax
+  have := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h
+  omega
+
+/-- **At a budget the server's scope admits** (`maxTxnOpsOk`), the bound is at most the cap's. -/
+theorem kvReplyMax_le_cap (w : KVWl) {n : Int} (h : v3rpc.maxTxnOpsOk n) :
+    kvReplyMax w n.toNat ≤ kvReplyMax w v3rpc.maxTxnOpsCap :=
+  kvReplyMax_mono w (by rw [v3rpc.maxTxnOpsOk_iff] at h; omega)
 
 /-! ## Key-values within the workload -/
 
@@ -120,36 +174,36 @@ theorem kvIn_kvCOf (w : KVWl) (v : EtcdKv) (h : mvcc.KvIn w.keys w.valMax v) :
 
 /-! ## The content-level bounds at a workload -/
 
-theorem putResp_le_kvReplyMax (w : KVWl) (c : EtcdPb.PutRespC) (hu : EtcdPb.putRespUfNil c)
-    (hk : ∀ k, c.prevKv = some k → EtcdPb.kvIn w.keyMax w.valMax k) : EtcdPb.putRespSize c ≤ kvReplyMax w :=
-  Nat.le_trans (EtcdPb.putRespSize_le c hu hk) (kvReplyMax_put w)
+theorem putResp_le_kvReplyMax (w : KVWl) (n : Nat) (c : EtcdPb.PutRespC) (hu : EtcdPb.putRespUfNil c)
+    (hk : ∀ k, c.prevKv = some k → EtcdPb.kvIn w.keyMax w.valMax k) : EtcdPb.putRespSize c ≤ kvReplyMax w n :=
+  Nat.le_trans (EtcdPb.putRespSize_le c hu hk) (kvReplyMax_put w n)
 
-theorem delRangeResp_le_kvReplyMax (w : KVWl) (c : EtcdPb.DelRangeRespC) (hu : EtcdPb.delRangeRespUfNil c)
+theorem delRangeResp_le_kvReplyMax (w : KVWl) (n : Nat) (c : EtcdPb.DelRangeRespC) (hu : EtcdPb.delRangeRespUfNil c)
     (hk : ∀ k ∈ c.prevKvs, EtcdPb.kvIn w.keyMax w.valMax k) (hn : c.prevKvs.length ≤ w.keys.length) :
-    EtcdPb.delRangeRespSize c ≤ kvReplyMax w := by
+    EtcdPb.delRangeRespSize c ≤ kvReplyMax w n := by
   have h1 := EtcdPb.delRangeRespSize_le c hu hk
   have h2 := Nat.mul_le_mul_right (EtcdPb.kvRecMax w.keyMax w.valMax) hn
-  have h3 := kvReplyMax_del w
+  have h3 := kvReplyMax_del w n
   omega
 
-theorem rangeResp_le_kvReplyMax (w : KVWl) (c : EtcdPb.RangeRespC) (hu : EtcdPb.rangeRespUfNil c)
+theorem rangeResp_le_kvReplyMax (w : KVWl) (n : Nat) (c : EtcdPb.RangeRespC) (hu : EtcdPb.rangeRespUfNil c)
     (hk : ∀ k ∈ c.kvs, EtcdPb.kvIn w.keyMax w.valMax k) (hn : c.kvs.length ≤ w.keys.length) :
-    EtcdPb.rangeRespSize c ≤ kvReplyMax w := by
+    EtcdPb.rangeRespSize c ≤ kvReplyMax w n := by
   have h1 := EtcdPb.rangeRespSize_le c hu hk
   have h2 := Nat.mul_le_mul_right (EtcdPb.kvRecMax w.keyMax w.valMax) hn
-  have h3 := kvReplyMax_range w
+  have h3 := kvReplyMax_range w n
   omega
 
-theorem compactResp_le_kvReplyMax (w : KVWl) (c : EtcdPb.CompactRespC) (hu : EtcdPb.compactRespUfNil c) :
-    EtcdPb.compactRespSize c ≤ kvReplyMax w :=
-  Nat.le_trans (EtcdPb.compactRespSize_le c hu) (kvReplyMax_hdr w)
+theorem compactResp_le_kvReplyMax (w : KVWl) (n : Nat) (c : EtcdPb.CompactRespC) (hu : EtcdPb.compactRespUfNil c) :
+    EtcdPb.compactRespSize c ≤ kvReplyMax w n :=
+  Nat.le_trans (EtcdPb.compactRespSize_le c hu) (kvReplyMax_hdr w n)
 
-theorem txnResp_le_kvReplyMax (w : KVWl) (t : EtcdPb.TxnRespC)
+theorem txnResp_le_kvReplyMax (w : KVWl) (n : Nat) (t : EtcdPb.TxnRespC)
     (h : EtcdPb.txnRespFlatIn w.keyMax w.valMax w.keys.length t)
-    (hn : t.responses.length ≤ v3rpc.maxTxnOpsCap) : EtcdPb.txnRespSize t ≤ kvReplyMax w := by
+    (hn : t.responses.length ≤ n) : EtcdPb.txnRespSize t ≤ kvReplyMax w n := by
   have h1 := EtcdPb.txnRespSize_le_flat t h
   have h2 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) hn
-  have h3 := kvReplyMax_txn w
+  have h3 := kvReplyMax_txn w n
   omega
 
 /-- **A state's key-value found by key, within the workload**. -/
@@ -345,15 +399,15 @@ theorem optHdr_uf_nil (p : Loc) (o : Option EtcdPb.HdrC) :
 
 /-! ## The handler-level bounds -/
 
-/-- **A successful `Put`'s reply is at most `kvReplyMax w`** (auth off, the pin at `some w`): any frozen content at
+/-- **A successful `Put`'s reply is at most `kvReplyMax w n`** (auth off, the pin at `some w`): any frozen content at
 the post's response (`putRespRoC`, as the registered `send` holds it) has no unknown fields (the runtime cells,
 `txn.putRespRt`) and its previous key-value the state's (within the workload: the log the put met is a prefix of
 the certified log after, `applyStep_prefix`). The post is given back. -/
 theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (o : OpFull)
-    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) :
+    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat) :
     ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.putApplied E γw F o Q resp r ={⊤}=∗
       v3rpc.putApplied E γw F o Q resp r ∗
-      □ ∀ c : EtcdPb.PutRespC, EtcdPb.putRespRoC resp c -∗ ⌜EtcdPb.putRespSize c ≤ kvReplyMax w⌝ := by
+      □ ∀ c : EtcdPb.PutRespC, EtcdPb.putRespRoC resp c -∗ ⌜EtcdPb.putRespSize c ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hap
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
@@ -388,7 +442,7 @@ theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.L
   ihave #Hf2 := EtcdPb.optKv_fz pk _ $$ Hok0
   ihave %hk := EtcdPb.optKvFz_agree pk _ _ $$ Hf1 Hf2
   ipureintro
-  apply putResp_le_kvReplyMax w c ⟨hu, hh⟩
+  apply putResp_le_kvReplyMax w n c ⟨hu, hh⟩
   intro k hkc
   rw [hkc] at hk
   split at hk
@@ -401,14 +455,14 @@ theorem putApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.L
       exact kvIn_kvCOf w v (findKey_in o.key Hs v hf)
   · simp at hk
 
-/-- **A successful `DeleteRange`'s reply is at most `kvReplyMax w`** (as `putApplied_replyLe`): its previous
+/-- **A successful `DeleteRange`'s reply is at most `kvReplyMax w n`** (as `putApplied_replyLe`): its previous
 key-values the deleted range of the state (a sublist of it: at most `w.keys.length`, each within the workload). -/
 theorem deleteApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (o : OpFull)
-    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) :
+    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat) :
     ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.deleteApplied E γw F o Q resp r ={⊤}=∗
       v3rpc.deleteApplied E γw F o Q resp r ∗
       □ ∀ c : EtcdPb.DelRangeRespC, EtcdPb.delRangeRespRoC resp c -∗
-        ⌜EtcdPb.delRangeRespSize c ≤ kvReplyMax w⌝ := by
+        ⌜EtcdPb.delRangeRespSize c ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hap
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
@@ -453,7 +507,7 @@ theorem deleteApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
     split
     · exact List.filter_sublist
     · exact List.nil_sublist _
-  apply delRangeResp_le_kvReplyMax w c ⟨hu, hh⟩
+  apply delRangeResp_le_kvReplyMax w n c ⟨hu, hh⟩
   · intro k hkm
     rw [hk] at hkm
     obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hkm
@@ -461,15 +515,15 @@ theorem deleteApplied_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
   · rw [hk, List.length_map]
     exact Nat.le_trans hsub.length_le Hlen
 
-/-- **A successful `Compact`'s reply is at most `kvReplyMax w`** (at most a header's record, any workload): from
+/-- **A successful `Compact`'s reply is at most `kvReplyMax w n`** (at most a header's record, any workload): from
 `compactOut`'s runtime cells (both levels' hidden cells with no unknown fields), any frozen content at the response
 has none. -/
-theorem compactResp_replyLe (resp h : Loc) (w : KVWl) :
+theorem compactResp_replyLe (resp h : Loc) (w : KVWl) (n : Nat) :
     ⊢ pbMsg (GF := GF) etcdserverpb.CompactionResponse resp [] -∗
       structFieldRef etcdserverpb.CompactionResponse go!"Header" resp ↦□ h -∗
       pbMsg etcdserverpb.ResponseHeader h [] -∗
       □ ∀ c : EtcdPb.CompactRespC, EtcdPb.compactRespRoC resp c -∗
-        ⌜EtcdPb.compactRespSize c ≤ kvReplyMax w⌝ := by
+        ⌜EtcdPb.compactRespSize c ≤ kvReplyMax w n⌝ := by
   iintro #Hpb0 #HH0 #Hpbh !> %c #Hc
   iunfold EtcdPb.compactRespRoC at Hc
   icases Hc with ⟨-, Hs', #Hpb, -⟩
@@ -480,7 +534,7 @@ theorem compactResp_replyLe (resp h : Loc) (w : KVWl) :
   ihave %hu := pbMsg_uf_agree _ resp _ _ $$ Hpb Hpb0
   ihave %hh := optHdr_uf_nil ph c.header $$ Hpbh Hoh
   ipureintro
-  exact compactResp_le_kvReplyMax w c ⟨hu, hh⟩
+  exact compactResp_le_kvReplyMax w n c ⟨hu, hh⟩
 
 /-! ## Range and read-only Txn -/
 
@@ -537,16 +591,16 @@ theorem kvsRoC_kvsIs_kv : ∀ (ps : List Loc) (cs : List EtcdPb.KvC) (kvs : List
     ihave %h := BigSepL2.bigSepL2_length $$ H
     simp at h
 
-/-- **A successful `Range`'s reply is at most `kvReplyMax w`** (the pin at `some w`): any frozen content at the
+/-- **A successful `Range`'s reply is at most `kvReplyMax w n`** (the pin at `some w`): any frozen content at the
 post's response (`rangeRespRoC`, as the registered `send` holds it) has no unknown fields (the runtime cells,
 `txn.rangeRespRt`) and its key-values the server's answer of a state of the certified log (within the workload:
 `srvKVInvs_logIn`), so at most `w.keys.length` of them, each within its bounds. The post is given back. -/
 theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames) (c : w64) (F : mvcc.Log)
-    (o : OpFull) (resp : Loc) (r : w64) (Q : List EntryModel → IProp GF) (w : KVWl) :
+    (o : OpFull) (resp : Loc) (r : w64) (Q : List EntryModel → IProp GF) (w : KVWl) (n : Nat) :
     ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.rangeAnsOkM on E γq c F o resp r Q ={⊤}=∗
       v3rpc.rangeAnsOkM on E γq c F o resp r Q ∗
       □ ∀ cc : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC resp cc -∗
-        ⌜EtcdPb.rangeRespSize cc ≤ kvReplyMax w⌝ := by
+        ⌜EtcdPb.rangeRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
@@ -595,7 +649,7 @@ theorem rangeAnsOkM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   ipureintro
   obtain ⟨hl, hin⟩ := srvRangeOk_in o _ kvs more (mvcc.stateAt_in Hin _) Hok
   have Hsl := mvcc.stateAt_length_le Hin (sint.nat (mvcc.rangeRev (W64 ((log.length : Int) - 1)) o.base.rev))
-  apply rangeResp_le_kvReplyMax w cc ⟨hu, hh⟩
+  apply rangeResp_le_kvReplyMax w n cc ⟨hu, hh⟩
   · intro k hk
     rw [hkc] at hk
     obtain ⟨v, hv, he1, he2⟩ := forall₂_mem Hfa k hk
@@ -704,19 +758,19 @@ theorem respOpsRoC_gets_flat (km vm N : Nat) (s0 : List EtcdKv) (rv : w64) (s : 
         · exact a hu.1
         · exact b.2 hu.2 c' hc'
 
-/-- **A successful read-only `Txn`'s reply is at most `kvReplyMax w`** (the pin at `some w`; the handler's own
-checks: the transaction read-only, each branch at most `v3rpc.maxTxnOpsCap` operations, `maxTxnOpsOk`): any frozen
+/-- **A successful read-only `Txn`'s reply is at most `kvReplyMax w n`** (the pin at `some w`; the handler's own
+checks: the transaction read-only, each branch at most `n` operations, `txnBranches_le_of_check`): any frozen
 content at the post's response (`txnRespRoC`, as the registered `send` holds it) has no unknown fields at its top
 level (the runtime cells, `txn.txnRespRt`) and its members' size is that of the frozen elements of the runtime cells
 (`respOpsFz_agree`), each a get's answer of the certified log's state, flat within the workload's bounds
 (`txn.respsRt`'s `respOpsUfNil`). The post is given back. -/
 theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames) (c : w64) (F : mvcc.Log)
-    (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (w : KVWl)
+    (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat)
     (hro : txn.txnReadonly t = true)
-    (hn : t.thenOps.length ≤ v3rpc.maxTxnOpsCap ∧ t.elseOps.length ≤ v3rpc.maxTxnOpsCap) :
+    (hn : t.thenOps.length ≤ n ∧ t.elseOps.length ≤ n) :
     ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnReadAnsM on E γq c F t Q resp r ={⊤}=∗
       v3rpc.txnReadAnsM on E γq c F t Q resp r ∗
-      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w⌝ := by
+      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
@@ -792,12 +846,12 @@ theorem txnReadAnsM_replyLe (on : Bool) (E : apply.AEnv GF) (γr γq : ReadNames
   have h1 := EtcdPb.optHdrSize_le cc.header hh
   have h2 := EtcdPb.txnBoolSize_le cc.succeeded
   have h3 := EtcdPb.respOpsSize_le_flat cs (hfl.2 Hcu)
-  have h4 : cs.length ≤ v3rpc.maxTxnOpsCap := by
+  have h4 : cs.length ≤ n := by
     rw [hfl.1]; unfold TxnModel.branch; split
     · exact hn.1
     · exact hn.2
   have h5 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h4
-  have h6 := kvReplyMax_txn w
+  have h6 := kvReplyMax_txn w n
   rw [EtcdPb.txnRespSize_eq, hu, List.length_nil, hsz]
   unfold EtcdPb.hdrOptSize
   omega
@@ -1071,8 +1125,8 @@ theorem respOpsRoC_flat (w : KVWl) (s0 : List EtcdKv) (rv : w64) :
         · exact a hu.1
         · exact b.2 hu.2 c' hc'
 
-/-- **A successful writing `Txn`'s reply is at most `kvReplyMax w`** (auth off, the pin at `some w`; the handler's
-own checks: each branch flat and of at most `v3rpc.maxTxnOpsCap` operations): any frozen content at the post's
+/-- **A successful writing `Txn`'s reply is at most `kvReplyMax w n`** (auth off, the pin at `some w`; the handler's
+own checks: each branch flat and of at most `n` operations, `txnBranches_le_of_check`): any frozen content at the post's
 response (`txnRespRoC`, as the registered `send` holds it) has no unknown fields at its top level (the runtime cells,
 `txn.txnRespRt`) and its members' size is that of the frozen elements of the runtime cells (`respOpsFz_agree`), each
 the answer of an operation of the server's run at the state it ran on (`txn.responseOpIs`): every such state is the
@@ -1080,12 +1134,12 @@ state of the log the transaction met with a prefix of the run's changes applied,
 log the transaction met within it, a prefix of the certified log after; the run's changes a revision of that log,
 `txnApplied_log`). The post is given back. -/
 theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvcc.Log) (t : TxnModel)
-    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl)
+    (Q : KVState → IProp GF) (resp : Loc) (r : w64) (w : KVWl) (n : Nat)
     (hfl : txn.opsFlat t.thenOps ∧ txn.opsFlat t.elseOps)
-    (hn : t.thenOps.length ≤ v3rpc.maxTxnOpsCap ∧ t.elseOps.length ≤ v3rpc.maxTxnOpsCap) :
+    (hn : t.thenOps.length ≤ n ∧ t.elseOps.length ≤ n) :
     ⊢ srvKVInvs E γr -∗ kvWlIs γr.kv (some w) -∗ v3rpc.txnAppliedAns E γw F t Q resp r ={⊤}=∗
       v3rpc.txnAppliedAns E γw F t Q resp r ∗
-      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w⌝ := by
+      □ ∀ cc : EtcdPb.TxnRespC, EtcdPb.txnRespRoC resp cc -∗ ⌜EtcdPb.txnRespSize cc ≤ kvReplyMax w n⌝ := by
   iintro #Hinvs #Hpin Hans
   ihave #Hinvs0 := Hinvs
   iunfold srvKVInvs at Hinvs0
@@ -1138,7 +1192,7 @@ theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
     unfold TxnModel.branch; split
     · exact hfl.1
     · exact hfl.2
-  have hlen : (t'.branch (txn.txnOk s t')).length ≤ v3rpc.maxTxnOpsCap := by
+  have hlen : (t'.branch (txn.txnOk s t')).length ≤ n := by
     unfold TxnModel.branch; split
     · exact hn.1
     · exact hn.2
@@ -1177,9 +1231,9 @@ theorem txnAppliedAns_replyLe (E : apply.AEnv GF) (γr γw : ReadNames) (F : mvc
   have h1 := EtcdPb.optHdrSize_le cc.header hh
   have h2 := EtcdPb.txnBoolSize_le cc.succeeded
   have h3 := EtcdPb.respOpsSize_le_flat cs (hfl'.2 Hcu)
-  have h4 : cs.length ≤ v3rpc.maxTxnOpsCap := by rw [hfl'.1]; exact hlen
+  have h4 : cs.length ≤ n := by rw [hfl'.1]; exact hlen
   have h5 := Nat.mul_le_mul_right (EtcdPb.msgLen (EtcdPb.respOpFlatMax w.keyMax w.valMax w.keys.length)) h4
-  have h6 := kvReplyMax_txn w
+  have h6 := kvReplyMax_txn w n
   rw [EtcdPb.txnRespSize_eq, hu, List.length_nil, hsz]
   unfold EtcdPb.hdrOptSize
   omega
