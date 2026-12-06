@@ -21066,6 +21066,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
 
+## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; decided, coordinator-E #88 7450568060)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`
+  `history__now`, `history__add`, `dial`, `roundTrip`, `oneShot`, `randomOneShot`, `session`, `defrag`, `client`, `audit`,
+  `checkRound`, `Check` (`check.go`; the wire's and the generators' are H7's), over new defs-tier vocabulary in
+  `Proof/.../etcdapi/`: `WireDefs` (the wire's pure encoders, `encReq`/`encAns`, `remote`'s frame), `Ghost` (the event
+  log `logInv`, the tokens, the clock `clkInv`, the round's history `histInv`/`histOwn`/`recOk`), `Proto` (the
+  conversation protocol over the net library's deposit slots: `reqP`/`ansP`/`ansOk`, the checker's end `convC`) and
+  `Witness` (`roundInv`, the witness's pure statement `roundWitness.law` over `RoundFacts`). SpecPlan: none.
+- **Defect.** None: no spec existed. Three gaps of the design (`notes/bbolt-etcdapi-proof.md`, §A/§C/§D) closed in the
+  vocabulary: (1) the note's `issuedLb S` had no argument that every token able to commit is in the round's history: the
+  round now keeps its issued tokens (`γr.iss`) and each unrecorded one parks a fraction of the round's permission
+  (`tokUnrec`), so that the closed round's issued set is its recorded set; (2) `askedCommit tok` did not tie a commit
+  event's transaction to the one the client records (a pending transaction's commit lands in a later round's window):
+  `askedCommit tok t`; (3) a commit event does not store its state (`stOf` is computed by `runTxnA`).
+- **Evidence.** The Go program (`check.go`, `wire.go`, `server.go`); the note's W2/W3 design.
+- **Change.** Add the 12 texts and the four modules. No axiom, no trusted text, no `sorry`.
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+- **Amendments in the proof** (H10, 2026-12-06, the reviewer's OK, #88 7451779258): `convDeposit` also holds `∃ τ, tokCall k.tok τ` (the server's read linearization point needs it); `opFits` (bbolt's length limits) folded into `opOk`. The latter closes a protocol gap: `reqsOk` admitted a request that makes the server panic (a key over `MaxKeySize`, whose `Put` fails), though the checker never sends one (`genOp_opOk`). Also a vocabulary fix the lead decided: `histOpen`'s halves of `h.clock`/`h.ops` are lent to the lock's holder (`histFields`, `RoundNames.lend`), since the stores to them are not atomic and `history.now`/`add` were unprovable.
+
 ## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
 
 - **Spec.** `pbTxnRequest.send` (`client/v3/InvKVConn.lean`, the old trusted Txn request model, registered by the
@@ -21839,6 +21859,102 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s wire and generators (W2; #88 workload lead, helper H7; decided, coordinator-E #88 7450568060)
+
+- **Spec.** New texts, no existing spec changes, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
+  `enc__{u64,byte1,bool1,str,op,pairs,result}` (`enc.X.spec`: the buffer `encOwn e bs` becomes `encOwn e (bs ++ encX x)`),
+  `dec__{u64,byte1,bool1,str,op,pairs,result,ops}` (`dec.X.spec`: over `decOwn d dq bs ok`; `u64`/`byte1`/`bool1` exact,
+  the others: the rest a suffix, the flag never set, and on an encoding the value, the rest and the flag back, under
+  `ok` for the three with loops), `readFull`, `send` and `recv` (over the net extension's `recvTokL`/`sendTok`/`rdlTok`
+  and a protocol parameter `P`, frames `WireDefs.frame` = `remote.frame`; as `remote`'s `readFull`/`writeFrame`/`readFrame`),
+  `failed`, `bucket`, `key`, `randomValue`, `randomOp` (exact, `GenDefs.lean`'s `genBucket`/`genKey`/`genVal`/`genOp`).
+  Vocabulary: `Proof/.../etcdapi/WireBuf.lean` (`encOwn`, `decOwn`), `GenDefs.lean`, and H6's `WireDefs.lean` (the
+  encoders). SpecPlan: none.
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program (`wire.go`, `check.go`, `server.go`'s `dec.ops`); `notes/bbolt-etcdapi-proof.md`, "W2/W3
+  design", §D and §F.
+- **Change.** Add the 23 texts and the two defs modules. No axiom, no trusted text. Departures from §F: `send` takes no
+  `maxFrame` bound (the header is the body's length whatever it is); `readFull`/`recv` take `recvTokL` (what a read gives)
+  and do not restate the protocol fact (`recvTokL`'s laws give it); `recv` takes and returns `rdlTok` at an unknown
+  deadline; the decoders take the buffer at any fraction `dq`, and `u64`/`byte1`/`bool1` are exact.
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+
+## 2026-12-06 — `examples/bbolt/etcdapi`: four findings of W2's proof stage applied (#88 workload lead, helpers H15/H17; decided, coordinator-E #88 7452361133)
+
+- **Spec.** `Spec/.../etcdapi/recv.lean` (text); `Proof/.../etcdapi/Ghost.lean`'s `recOut` and `Witness.lean`'s
+  `RoundFacts.rec_known` (definitions); new text `Spec/.../etcdapi/WellFormed.lean`.
+- **Defects** (#88 7452355270). (1) `recv.spec`'s `ok = false` post said nothing of the returned `dec`'s slice, while
+  `roundTrip.spec`'s failure post promises `a.b' ↦* []`: `roundTrip` was unprovable over it. (2) `roundWitness.law` was
+  false: `RoundFacts.rec_known` related a known event-less record's (a defragmentation's) `call` and `ret` not at all.
+  Counterexample: `evs = es_a = []`, `abs` two defrag records (distinct tokens, `writable = false`, `ops = []`, known,
+  `results = []`) each with `call = 10`, `ret = 1`, `callOf tok = (ρ, 10)`, `decided = none`: every `RoundFacts` field
+  holds, but `histA abs` is not linearizable (each precedes the other: `1 < 10`). (3) `recOut`'s known case required
+  `ret ≠ neverN`, which `history.now`'s post does not give (`t = 2^63 - 1` is reachable at `receiptBound = 2^63`), so a
+  client could not establish `recOk` for a known record. (4) `Check` calls `WellFormed(d)`, which had no spec.
+- **Evidence.** `wire.go`'s `recv` returns `dec{}` (a nil slice) on every failure; the counterexample above; `history.now`'s
+  post and `histR`'s receipts; `check.go`'s `Check`.
+- **Change.** (1) `recv.spec`'s `ok = false` disjunct also gives `dv.b' ↦* ([] : List w8)` (a strengthening, true of the
+  code). (2) `recOut`'s defragmentation case and `RoundFacts.rec_known`'s second disjunct carry `r.call < r.ret` (`defrag`
+  has it from `h.now`'s `clkLt`). (3) `⌜r.ret ≠ neverN⌝` dropped from `recOut`'s known case and from `rec_known` (the
+  witness needs only "unknown → `ret = never`"). (4) New text `WellFormed.spec`: `{{ isPkgInit }} WellFormed(d) {{ b, RET
+  #b; ⌜b = decide (addrOk d.Server')⌝ }}`, proved over `scw.AddrOk`'s spec. No other spec text changes.
+- **Decision.** Decided: OK all four (coordinator-E, #88 7452361133, 2026-12-06).
+- **Fifth (H17, same day).** `roundTrip` was unprovable under `Proto.lean`'s `ansP`: a frame's header gives its
+  body's length only mod `2^64`, and nothing bounded the answers' encodings, so `frame bd <+: frame (encAns x) ++ t`
+  did not give `bd = encAns x` (`|encAns x| = |bd| + 2^64` was consistent). Change: `ansP` carries
+  `⌜∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝` (true of the code: the server sends a Go slice; W3's `answer` discharges
+  it); `roundTrip` then follows by `remote.frame_prefix_eq`. Decided: OK (coordinator-E, #88 7452457262).
+- **Sixth (H25, H27; request #88 7453812904).** `checkRound` was unprovable over `audit.spec`: its post gave
+  `∃ es, stateOwn l (stEnd es) ∗ evDur es` with `es` any durable prefix, so the next round could not have every
+  token of this one settled at `nCommits es` (counter-model: `audit` returning `es = []`); `oneShot.spec`'s `knownEv`,
+  through which `audit` reads, had the same gap. Change: `audit.spec` and `oneShot.spec` take `(es0 : List Ev)` with
+  `evDur es0` in the pre and give `⌜es0 <+: es⌝` in the post (in `oneShot`, of `knownEv`'s list, written out:
+  `∃ tok es τ, evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t out.results es τ ∧ es0 <+: es⌝`); `randomOneShot` passes
+  `es0 := []`, `checkRound` the durable log at the audit's call. Proof (simpler than the request's clock argument,
+  which needed `logCtx`, not in `oneShot`'s pre): the token is issued with its name `tok.h` none of `es0`'s events'
+  (`Ghost.tok_issue_avoid`, `token_alloc_strong`), and two durable prefixes are ordered (`evDur_cmp`), so the answered
+  event, last of `es`, not in `es0`, puts `es0 <+: es`. Decided: OK (coordinator-E, #88 7453827416).
+- **Seventh (H27, H30; request #88 7454091455).** `checkRound` was still unprovable: `audit.spec` took `histOwn h ρ q`,
+  which lets an audit record anything, a writable committing transaction whose commit lands after the audit's prefix `es`
+  included; the next round's `roundInv` needs every token of the round settled at `nCommits es` (pending, `noCommit`, or
+  `commitDurLe`), which such a record is not. Counter-model: an `audit'` forking a committing `oneShot` with half its
+  handle and running the hash view with the other half, the server ordering the view's read before the commit: it meets
+  `audit.spec`, and the next round starts from a state without a commit nothing records as pending (`Check` could panic).
+  The real `audit` records only views. Change (`Ghost.lean`): the handle split into `histView h ρ q` (the right to record
+  transactions that never commit) and `histCommit h ρ q` (the right to record a writable committing one; a token that may
+  commit is issued only with a share of the round's commit permission `γr.cw`), `histOwn := histView ∗ histCommit` with
+  `histOwn_eq`, `histView_split`, `histCommit_split`, `histOwn_split`; texts: `audit.spec` `histOwn` → `histView` (pre and
+  post); `oneShot.spec` pre and post `histView h ρ q ∗ (⌜t.writable ∧ t.commit⌝ → histCommit h ρ q)`; `history.now`,
+  `history.add` `histOwn` → `histView`; `client`, `session`, `randomOneShot`, `defrag`, `checkRound`, `Check` unchanged.
+  The ghost: a view's token is decided `noCommit` at its issue (`tok_issue_view_avoid`); the checker, after `wg.Wait`
+  with the whole of both, seals the round's commits (`Round.hist_seal`: `histOpen`'s `histSeal` takes the whole commit
+  permission and names the records `pre` then, every issued token recorded), so a token issued after it never asks to
+  commit, and `hist_close` gives every issued token recorded in `pre` or `noCommit`. Rejected: the audit recording its
+  views in a throwaway history (drops them from porcupine's check). Decided: OK (coordinator-E, #88 7454098821).
+- **Eighth (H30, H31; request #88 7454430269).** Two more gaps writing `checkRound`. (1) `pendRep` required
+  `askedCommit` of every pending transaction, but `history.add`'s `recOk` admits a record of a writable committing
+  transaction with an unknown outcome whose token decided `noCommit` (its second conjunct `(w∧c ∗ askedCommit) ∨
+  noCommit`), which `checkRound` puts in `next.pending`. Counter-model: a client meeting `history.add.spec` that issues a
+  token, decides `noCommit` and records `{Writable, Commit}` unknown (the real clients never do). Change (A1, a
+  definition): `Witness.pendRep`'s `askedCommit p.1 p.2` becomes `askedCommit p.1 p.2 ∨ noCommit p.1` (the next round
+  re-records it through `recOk`'s `noCommit` side; a never-committing pending transaction is harmless). Rejected (A2):
+  strengthening `recOk`'s `noCommit` side, i.e. `history.add`'s pre. (2) `checkRound` forks clients in a loop of
+  unbounded length (`rand.Intn(4) != 0`), and `WaitGroup.Add` needs the counter below `2^31` (Go's `int32`; overflow
+  panics), so the live goroutines must be bounded; neither text bounded threads. Counter-model: `threadBound GF = 2^32`,
+  the server down (every client's dial retries forever), `Intn` returning 1 for `2^31` iterations. Change (texts):
+  `checkRound.spec` and `Check.spec` take `[ThreadBoundLe GF (2 ^ 30)]` and `levelTok 0` in the pre and the post, as
+  `etcd/dist/client`'s `CallAll.spec` (the wait group is `sync.tokJoinL` at level `0`); W4 discharges them from the
+  statement's `2^30 - 1` with no new premise. `Check` re-proved. Decided: OK (coordinator-E, #88 7454443186).
+- **Ninth (H31, H34; request: H31's finding 3).** `checkRound` calls `porcupine.CheckOperations(modelFrom(r.start), h.ops)`,
+  whose spec needs `HistOk ops` (`ops.length < 2^60`, and `call ≤ return` per record), but the only bound on the
+  round's history was the receipts' `receiptBound GF ≤ 2^63` (`|ops| < 2^63`). Counter-model: `receiptBound GF = 2^63`,
+  a round whose clients make `2^60` one-shots (`c + |ops| ≈ 2^61` receipts): `HistOk` fails, porcupine's spec does not
+  apply. Change (texts, only the premise): `checkRound.spec` and `Check.spec` take `receiptBound GF ≤ 2 ^ 60` instead
+  of `2 ^ 63`; proof-internal, `histOpen` keeps `c + |ops| < receiptBound GF`. Rejected for now: weakening porcupine's
+  `HistOk` (a re-proof of porcupine's bounds). The top level's `TopLevelDefs.etcdapiStepBound` (`2^63`) is not edited
+  here (with Upamanyu). Decided-interim: OK at `2^60` on the branch (reviewer, #88 7454548154).
+  Form (lead, at landing): the premise is stated as the instance `[ReceiptBoundLe GF (2 ^ 60)]` (as `Server.spec` states its bounds), not `receiptBound GF ≤ 2 ^ 60 →` in the text (`etc/bounds-check.py`'s `spec-receipt`); same meaning.
 ## 2026-12-06: FIT (A) step 2 (direct route): the KV workload restriction in the specs' premises (#81)
 
 Common to the entries below. **Defect**: no spec can state a bound on the keys and values a cluster's writes name, so

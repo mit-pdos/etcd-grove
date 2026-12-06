@@ -436,6 +436,14 @@ theorem applyA_ok (D : Data) (w : Bool) (op : EOp)
     applyA D w op = applyOkA D op := by
   unfold applyA applyOkA; rw [if_neg h]; rfl
 
+/-- The whole-database read (`audit`'s one `opHash`, the other fields empty). -/
+def hashOp : EOp := { Kind' := W8 4, Bucket' := [], Key' := [], Val' := [], End' := [], Limit' := 0 }
+
+/-- `audit`'s view reads the dump of the state. -/
+theorem runTxnA_hash (D : Data) : (runTxnA D ⟨false, [hashOp], false⟩).2 = [{ dump := dumpA D }] := by
+  simp [runTxnA, runOpsA, applyA, hashOp, writesA, kHash, kSnapshot, kPut, kDelete, kCreateBucket,
+    kDeleteBucket]
+
 end applyS
 
 section resLits
@@ -587,6 +595,65 @@ theorem stateOfA_take_succ (d : List (GoString × List BoltEnt)) (j : Nat)
     stateOfA (d.take (j + 1)) = GMap.insert e.1 (bktOfA e.2) (stateOfA (d.take j)) := by
   unfold stateOfA; rw [List.take_add_one, h]; simp [List.foldl_append]
 
+section foldIns
+variable {V W : Type}
+
+/-- Inserting a list's entries leaves a key none of them has as it was. -/
+theorem foldl_insert_lookup_nmem (f : V → W) (k : GoString) :
+    ∀ (l : List (GoString × V)) (m0 : GMap GoString W), k ∉ l.map Prod.fst →
+    (l.foldl (fun m p => GMap.insert p.1 (f p.2) m) m0) !! k = m0 !! k
+  | [], _, _ => rfl
+  | p :: l, m0, h => by
+    simp only [List.map_cons, List.mem_cons, not_or] at h
+    rw [List.foldl_cons, foldl_insert_lookup_nmem f k l _ h.2]
+    exact GMap.lookup_insert_ne m0 (f p.2) (fun e => h.1 e.symm)
+
+/-- Inserting a list's entries, its keys distinct, maps each key to its entry's value. -/
+theorem foldl_insert_lookup_mem (f : V → W) (k : GoString) (v : V) :
+    ∀ (l : List (GoString × V)) (m0 : GMap GoString W), (l.map Prod.fst).Nodup → (k, v) ∈ l →
+    (l.foldl (fun m p => GMap.insert p.1 (f p.2) m) m0) !! k = some (f v)
+  | [], _, _, h => absurd h List.not_mem_nil
+  | p :: l, m0, hnd, h => by
+    rw [List.map_cons, List.nodup_cons] at hnd
+    rw [List.foldl_cons]
+    rcases List.mem_cons.1 h with e | h'
+    · subst e
+      rw [foldl_insert_lookup_nmem f k l _ hnd.1]
+      exact GMap.lookup_insert _ _ _
+    · exact foldl_insert_lookup_mem f k v l _ hnd.2 h'
+
+/-- Rebuilding a map from its sorted entries, each value through `f`. -/
+theorem lookup_foldl_sortedEnts (f : V → W) (m : GMap GoString V) (k : GoString) :
+    ((sortedEnts m).foldl (fun s p => GMap.insert p.1 (f p.2) s) ∅) !! k = (m !! k).map f := by
+  have hnd : ((sortedEnts m).map Prod.fst).Nodup :=
+    (((List.mergeSort_perm m.toList _).map Prod.fst).nodup_iff).2 (GMap.toList_keys_nodup m)
+  cases h : m !! k with
+  | some v => exact foldl_insert_lookup_mem f k v _ ∅ hnd ((mem_sortedEnts m (k, v)).2 h)
+  | none =>
+    rw [foldl_insert_lookup_nmem f k _ ∅ ?_]
+    · rfl
+    · intro hk
+      obtain ⟨e, he, hek⟩ := List.mem_map.1 hk
+      have := (mem_sortedEnts m e).1 he
+      rw [hek, h] at this
+      cases this
+
+end foldIns
+
+/-- A bucket rebuilt from its entries is the bucket. -/
+theorem bktOfA_bktEnts (b : BktData) : bktOfA (bktEnts b) = b := by
+  apply GMap.map_eq; intro k
+  unfold bktOfA
+  exact (lookup_foldl_sortedEnts id b k).trans Option.map_id'
+
+/-- **A state rebuilt from its dump is the state** (`stateOf(dump(D))`). -/
+theorem stateOfA_dumpA (D : Data) : stateOfA (dumpA D) = D := by
+  apply GMap.map_eq; intro k
+  unfold stateOfA
+  rw [dumpA_eq, List.foldl_map]
+  refine (lookup_foldl_sortedEnts (fun b => bktOfA (bktEnts b)) D k).trans ?_
+  cases D !! k <;> simp [bktOfA_bktEnts]
+
 /-! ## Maps -/
 
 /-- A map included in another of the same size is equal to it. -/
@@ -674,6 +741,14 @@ theorem bktPairs_acc (l : Loc) (v : EBkt) (dq : DFrac) :
         l ↦{dq} v) :=
   AccessStrict.access_strict
 
+/-- A `Result`'s `Dump` field, through its points-to. -/
+theorem resDump_acc (l : Loc) (v : EResult) (dq : DFrac) :
+    (l ↦{dq} v : IProp GF) ⊢
+      l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' ∗
+      (l.[github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Result, go!"Dump"] ↦{dq} v.Dump' -∗
+        l ↦{dq} v) :=
+  AccessStrict.access_strict
+
 end acc
 
 /-! ## Insertion sort -/
@@ -727,6 +802,96 @@ theorem set_swap_adj' {α : Type} (L : List α) (b a : α) (T : List α) :
     ((L ++ b :: a :: T).set L.length a).set (L.length + 1) b = L ++ a :: b :: T := by
   rw [List.set_append_right _ _ (by omega), List.set_append_right _ _ (by omega)]
   simp
+
+
+section persist
+open Iris Iris.BI Iris.ProofMode
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+
+/-- A result's entries made read-only for good. -/
+theorem pairsOwn_persist (sl : GoSlice) (es : List BoltEnt) :
+    pairsOwn (GF := GF) (DFrac.own 1) sl es ⊢ |==> pairsOwn DFrac.discard sl es := by
+  unfold pairsOwn
+  iintro ⟨%ps, Hs, %h⟩
+  imod ownSlice_persist _ _ _ $$ Hs with Hs
+  imodintro
+  iexists ps
+  iframe Hs
+  ipureintro; exact h
+
+theorem bktOwns_persist : ∀ (bs : List EBkt) (d : List (GoString × List BoltEnt)),
+    ([∗list] b;e ∈ bs;d, bktOwn (GF := GF) (DFrac.own 1) b e) ⊢
+      |==> [∗list] b;e ∈ bs;d, bktOwn DFrac.discard b e
+  | [], [] => by iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | b :: bs, e :: d => by
+    iintro H
+    icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨H1, H2⟩
+    ihave ⟨%h1, Hp⟩ : (⌜b.Name' = e.1⌝ ∗ pairsOwn (DFrac.own 1) b.Pairs' e.2 : IProp GF) $$ [H1]
+    · unfold bktOwn; iexact H1
+    imod pairsOwn_persist _ _ $$ Hp with Hp
+    imod bktOwns_persist bs d $$ H2 with H2
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe H2
+    unfold bktOwn
+    iframe Hp
+    ipureintro; exact h1
+
+theorem dumpOwn_persist (sl : GoSlice) (d : List (GoString × List BoltEnt)) :
+    dumpOwn (GF := GF) (DFrac.own 1) sl d ⊢ |==> dumpOwn DFrac.discard sl d := by
+  unfold dumpOwn
+  iintro ⟨%bs, Hs, Hb⟩
+  imod ownSlice_persist _ _ _ $$ Hs with Hs
+  imod bktOwns_persist bs d $$ Hb with Hb
+  imodintro
+  iexists bs
+  iframe
+
+theorem resOwn_persist (r : EResult) (ra : ResA) :
+    resOwn (GF := GF) (DFrac.own 1) r ra ⊢ |==> resOwn DFrac.discard r ra := by
+  unfold resOwn
+  iintro ⟨%h, Hp, Hd⟩
+  imod pairsOwn_persist _ _ $$ Hp with Hp
+  imod dumpOwn_persist _ _ $$ Hd with Hd
+  imodintro
+  iframe
+  ipureintro; exact h
+
+theorem resOwns_persist : ∀ (xs : List EResult) (ras : List ResA),
+    ([∗list] r;ra ∈ xs;ras, resOwn (GF := GF) (DFrac.own 1) r ra) ⊢
+      |==> [∗list] r;ra ∈ xs;ras, resOwn DFrac.discard r ra
+  | [], [] => by iintro -; imodintro; iapply BigSepL2.bigSepL2_nil.2; iempintro
+  | [], _ :: _ => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | _ :: _, [] => by iintro H; ihave %Hl := BigSepL2.bigSepL2_length $$ H; simp at Hl
+  | x :: xs, y :: ys => by
+    iintro H
+    icases BigSepL2.bigSepL2_cons.1 $$ H with ⟨H1, H2⟩
+    imod resOwn_persist _ _ $$ H1 with H1
+    imod resOwns_persist xs ys $$ H2 with H2
+    imodintro
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe
+
+instance pairsOwn_discard_persistent sl es : Persistent (pairsOwn (GF := GF) DFrac.discard sl es) := by
+  unfold pairsOwn; infer_instance
+instance bktOwn_discard_persistent b e : Persistent (bktOwn (GF := GF) DFrac.discard b e) := by
+  unfold bktOwn; infer_instance
+instance dumpOwn_discard_persistent sl d : Persistent (dumpOwn (GF := GF) DFrac.discard sl d) := by
+  unfold dumpOwn; infer_instance
+instance resOwn_discard_persistent r ra : Persistent (resOwn (GF := GF) DFrac.discard r ra) := by
+  unfold resOwn; infer_instance
+instance resultsOwn_discard_persistent sl rs : Persistent (resultsOwn (GF := GF) DFrac.discard sl rs) := by
+  unfold resultsOwn; infer_instance
+instance outOwn_discard_persistent y out : Persistent (outOwn (GF := GF) DFrac.discard y out) := by
+  unfold outOwn; infer_instance
+
+end persist
 
 end bbolt_etcdapi
 end EtcdGrove
