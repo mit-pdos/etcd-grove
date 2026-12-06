@@ -749,7 +749,7 @@ theorem classResFrom_zero (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.
     iexists i, st
     iframe Hst
     ipureintro; exact ⟨Nat.zero_le _, Hp⟩
-  | off => iintro -; unfold classResFrom; itrivial
+  | offN _ => iintro -; unfold classResFrom; itrivial
   | any => iintro -; unfold classResFrom; itrivial
 
 /-- At the bound `0` the class no older than it is the class. -/
@@ -776,7 +776,7 @@ theorem classResFrom_not_on (M : auth.AuthMode) (n : Nat)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (perms : List Perm3)
     (h : ∀ γa, M ≠ .on γa) : ⊢ classResFrom (GF := GF) M n info perms := by
   cases M with
-  | off => unfold classResFrom; itrivial
+  | offN _ => unfold classResFrom; itrivial
   | any => unfold classResFrom; itrivial
   | on γa => exact absurd rfl (h γa)
 

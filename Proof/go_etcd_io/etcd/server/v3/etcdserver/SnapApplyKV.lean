@@ -169,7 +169,8 @@ theorem kvAuthM_snap (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     rw [hon]
     simp only [snapAuthRowM, kvAuthM]

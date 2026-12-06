@@ -16,8 +16,9 @@ endpoint is valid) is putget's: a `Put` of `k` with `v`, a `Get` of `k`, a panic
 `v`; an error from any step ends it without the check. **In every execution** of Perennial's distributed
 semantics over the net extension (any interleaving of the machines' threads; every fault the net extension
 allows: bytes delayed, a direction cut at any read or write, a dial refused; a partition is such an
-execution) of fewer than `bound` steps along which each machine keeps fewer than `threads` threads, **no
-thread of any machine is stuck or has an unrecovered panic** (`Robust`). The client panics if the `Get`
+execution) of fewer than `bound` steps along which each machine keeps fewer than `threads` threads and every
+step satisfies `putget_safe`'s environment assumptions, **no thread of any machine is stuck or has an
+unrecovered panic** (`RobustWithAssumption etcdEnvAssumption`, judged against the extensions' own semantics). The client panics if the `Get`
 after an acknowledged `Put` returns another value, so it never does.
 
 **Not vacuous**: `TestNonVacuity` (`examples/etcd/dist/putgetk`) runs the deployment over seeded random
@@ -25,20 +26,20 @@ configurations of 1 to 5 members, which `Valid` accepts, and the client's check 
 `TestValidSeeds`: `Valid` accepts 19998 of 20000 random configurations of 1 to 9 members (the two others:
 colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
 
-**The premises** (`putget_safe`'s, at `n` members; none on the configuration's values but `DistDeploy`'s):
+**The assumptions** (`putget_safe`'s, at `n` members; none on the configuration's values but `DistDeploy`'s):
 - the deployment: the `2n` addresses distinct and valid, no connection, no listener (`DistDeploy`,
   `putget_safe`'s and the bridge's: below); each machine's files as on disk (`FsInit`, in `MemberFiles` and
   `ClientFiles`), and member `i`'s data directory and WAL area empty on its machine (`MemberFiles i`);
 - `bootstrap`'s log (`BootLogFacts (idsOf peers) ps ctxs boot`: the peers `ps` a permutation of the ids,
   one conf change per peer, ...): what `bootstrap` produces, at the ids etcd computes (`idsOf`); the ids'
-  own conditions are the program's check, not a premise;
+  own conditions are the program's check, not an assumption;
 - carried over from `putget_safe` until converted to axioms in their functions' files (the survey of
-  2026-11-24): the server's workload and environment premises (`backendUnderQuota`, ...) (`context`'s two
+  2026-11-24): the server's workload and environment assumptions (`backendUnderQuota`, ...) (`context`'s two
   classes `Hctx`, `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since);
 - what `bootstrap` computes at each member's URLs (`Hbgo : BootGoK peers clients ps ctxs`: the peers `ps`,
   the contexts `ctxs`, the peer-URL directory and each member's id are Go's values, `bootGo.*`, and the
   cluster has **at most `etcd_dist.typed.maxMembers` (1000) members**, the interim axiom `bootstrap.wp_proof_dist`'s shape): facts of the
-  configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris premises `Hprem`, every
+  configuration, not yet evaluated in Lean. (Until 2026-11-25 the members' named Iris assumptions `Hprem`, every
   member's `bootstrap` contract at every ghost-state instance; now the interim axiom
   `bootstrap.wp_proof_dist`, from which the member boot derives the contract);
 - initial-state assumptions (plain conditions on each machine's initial state, written in the statement):
@@ -51,14 +52,15 @@ colliding id prefixes); `TestMemberIDEtcd`: `MemberID` is etcd's id on 3000.
   do not describe): the members' check also computes the ids with `crypto/sha1`, whose `Sum` panics
   under `fips140=only`.
 
-**The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **What the semantics assumes**
-(not premises): `putget_safe`'s.
+**The step bound** is `putget_safe`'s, `2 ^ 28 - 1` (until perennial#690). **The environment assumptions**
+(`etcdEnvAssumption`; among them, no file reaches ext4's 16 TiB limit, so the covered executions exclude a
+WAL or bbolt file reaching it) and what the semantics assumes: `putget_safe`'s.
 
 **Trusted gap**: the binaries (`cmd/{member,client}`) parse their arguments; the parsing is not translated,
 so member `i`'s boot program is `Member` applied to `i` and the two address lists as Go slice literals
 (`strSliceLit`), the client's `Client` applied to member `0`'s client address (its result discarded).
 
-**`DistDeploy`'s addresses** stay a premise (as `putget_safe`'s): the bridge `robust_of_distBootIL` takes
+**`DistDeploy`'s addresses** stay an assumption (as `putget_safe`'s): the bridge `robust_of_distBootIL` takes
 them. With the program's check, a variant without them (the start claiming no address when the
 configuration is invalid) is a follow-up.
 -/
@@ -79,8 +81,8 @@ namespace etcd_putgetk_dist
 
 open Robustness go_etcd_io.raft.v3 etcd_putget_dist
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`putgetK_safe`** (see the file header): the deployment of one member machine per peer address and
 one client machine, none of which crashes, is robust for every configuration: no thread of any machine is
@@ -110,7 +112,8 @@ def putgetK_safe.spec : Prop :=
     -- the `fips140` GODEBUG setting unset or `off` (raft's `crypto/rand` initializer; `crypto/sha1`, the members' check)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
       crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (system peers clients σs σc) g (threads := 2 ^ 28) (bound := 2 ^ 28 - 1)
+    RobustWithAssumption etcdEnvAssumption [] (system peers clients σs σc) g (threads := 2 ^ 28)
+      (bound := 2 ^ 28 - 1)
 
 end etcd_putgetk_dist
 end EtcdGrove

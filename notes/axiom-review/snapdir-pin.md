@@ -199,7 +199,7 @@ ok  	axrevf1/pin	5.921s
 | test | what it shows |
 |---|---|
 | `TestClaimNamesShort` | 50 concurrent `SaveDBFrom`s on 10 indices were held mid-copy by a gated reader, half of which then fail. Every claimed name is `tmp<1-10 digits>`, the longest 13 bytes, with no leftover after the saves. 200 sequential saves and a `ReleaseSnapDBs(150)` then keep the same property after each call. |
-| `TestNameMaxC` | In the snapshot directory on C, a 255-byte name is created and a 256-byte one is refused with `ENAMETOOLONG`, as is `CreateTemp` with a 250-byte prefix. No longer name can exist there, whatever program writes. This matches `TestNoIoErrNameTooLong` (`examples/osfs/semantics/premise_no_io_err.go`). |
+| `TestNameMaxC` | In the snapshot directory on C, a 255-byte name is created and a 256-byte one is refused with `ENAMETOOLONG`, as is `CreateTemp` with a 250-byte prefix. No longer name can exist there, whatever program writes. This matches `TestNoIoErrNameTooLong` (`examples/osfs/semantics/premise_no_io_err.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_no_io_err.go`)). |
 | `TestLongNameAttack` | The attack shape "save, release, list, panic on a name over 255 bytes" does not panic. |
 
 ### Can the fact yield a false Go-level conclusion?

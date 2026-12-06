@@ -795,6 +795,9 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]
 # (#37 S5, 2026-12-03) `raftpb.Entry`'s proved `PbCodecOk` (the `msgAppV2` codec's `=pbEntryC_codecOk_linked`)
 # (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (rafthttp's codecs' `=pbMessageC_codecOk_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",

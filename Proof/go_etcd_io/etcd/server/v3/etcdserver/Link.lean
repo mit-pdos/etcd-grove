@@ -274,6 +274,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__Memory
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__catchUpWithBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
+public import Proof.bytes.NewReader
 public import Proof.github_com.jonboulle.clockwork.NewRealClock
 public import Proof.github_com.jonboulle.clockwork.realClock__After
 public import Proof.github_com.jonboulle.clockwork.realClock__Now
@@ -443,8 +444,11 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__shouldPersistCheckpo
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.ClientDo
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.NewHandler
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.RenewHTTP
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.TimeToLiveHTTP
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasehttp.readResponse
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelAppend
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecode
 public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.Lease__PbModelDecodeField
@@ -899,6 +903,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RnNewStorageLinked
 public import Proof.encoding.json.Results
 public import Net.Proof.models_lab.jsoncodec.Linked
 public import Proof.bytes.BufferLinked
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked
+public import Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked
 public import Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberCodecOkLinked
@@ -2121,6 +2127,10 @@ theorem membership.RaftCluster.wp_SetID :
 theorem membership.wp_ValidateMaxLearnerConfig :
     membership.ValidateMaxLearnerConfig.spec (GF := GF) (hG := hG) :=
   membership.ValidateMaxLearnerConfig.wp_proof
+
+theorem bytes.wp_NewReader :
+    bytes.NewReader.spec (GF := GF) (hG := hG) :=
+  bytes.NewReader.wp_proof
 
 theorem config.ServerConfig.wp_BootstrapTimeoutEffective :
     config.ServerConfig.BootstrapTimeoutEffective.spec (GF := GF) (hG := hG) :=
@@ -4405,9 +4415,21 @@ theorem encoding.json.wp_MarshalHashKVResponsePtr [HasExt reflectExt] :
     encoding.json.MarshalHashKVResponsePtr.spec (GF := GF) (hG := hG) :=
   encoding.json.MarshalHashKVResponsePtr.wp_proof _root_.Perennial.encoding.json.Marshal.wp etcdserverpb.HashKVResponse.wp_JSONModelMarshalPtr
 
+theorem leasehttp.wp_ClientDo :
+    leasehttp.ClientDo.spec (GF := GF) (hG := hG) :=
+  leasehttp.ClientDo.wp_proof
+
 theorem leasehttp.wp_NewHandler :
     leasehttp.NewHandler.spec (GF := GF) (hG := hG) :=
   leasehttp.NewHandler.wp_proof
+
+theorem leasehttp.wp_readResponse :
+    leasehttp.readResponse.spec (GF := GF) (hG := hG) :=
+  leasehttp.readResponse.wp_proof http.respRead_ok http.respReadAny_of_ok http.RespClose_ok httputil.wp_GracefulClose _root_.Perennial.io.wp_ReadAll fmt.wp_ErrorfPlain
+
+theorem leasehttp.wp_TimeToLiveHTTP :
+    leasehttp.TimeToLiveHTTP.spec (GF := GF) (hG := hG) :=
+  leasehttp.TimeToLiveHTTP.wp_proof proto.wp_MarshalPb proto.wp_UnmarshalPb pbLeaseIntReqC_codecOk_linked pbLeaseIntRespC_codecOk_linked bytes.wp_NewReader http.NewRequest_ok http.HeaderSetPtr_ok http.WithContext_ok leasehttp.wp_ClientDo leasehttp.wp_readResponse fmt.wp_ErrorfPlain
 
 theorem mvcc.store.wp_HashStorage :
     mvcc.store.HashStorage.spec (GF := GF) (hG := hG) :=

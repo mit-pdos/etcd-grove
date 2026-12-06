@@ -56,12 +56,8 @@ theorem auth.authStore.refreshRangePermCache.wp_proof
   -- the admin side's half of the field joins the guard's
   iunfold cacheHalf at Hca
   icases Hca with ⟨%sta0, Hca, -⟩
-  iunfold cacheAt at Hca
-  icases Hca with ⟨%mp0, %Mp0, Hmp0, -, -, Hq⟩
-  icombine Hmp Hmp0 gives %Heq0
-  subst Heq0
-  ihave Hmp := (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [Hmp Hmp0]
-  · iframe
+  ihave ⟨Hmp, Hq⟩ := cache_join st M mp sta0 $$ [Hmp Hca]
+  · iframe Hmp Hca
   (try wp_auto)
   wp_apply h_Debug
   · iexact Hlgnn
@@ -179,7 +175,6 @@ theorem auth.authStore.refreshRangePermCache.wp_proof
       rw [Hk.2.2 u, hlen, Hlens, List.take_length]
       exact Hmem u
     (try wp_auto)
-    ihave ⟨Hmp, Hmp2⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hmp
     imod ownMap_persist mp' _ Mp' $$ HM' with #HM'
     ihave #Hof : (cacheOf (GF := GF) sta Mp') $$ [Hok]
     · iunfold cacheOf; iframe Hok; ipureintro; exact hdom
@@ -194,6 +189,8 @@ theorem auth.authStore.refreshRangePermCache.wp_proof
     -- (E3h) the cache's ghost variable set to the latest state
     imod (caG_update st R M hs mp mp' Mp Mp' sta0 sta Hl) $$ Hinv0 Hown HgM Hq Hof
       with ⟨Hown, Hg, Hq⟩
+    ihave ⟨Hmp, Hca⟩ := cache_split st M mp' Mp' sta $$ [Hmp Hq]
+    · iframe Hmp Hq HM' Hof
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hmp Hg]
     · inext
       iunfold cacheP
@@ -202,9 +199,7 @@ theorem auth.authStore.refreshRangePermCache.wp_proof
     (try wp_auto)
     iapply HΦ
     iframe Htok Hown
-    iunfold cacheAt
-    iexists mp', Mp'
-    iframe Hmp2 HM' Hof Hq
+    iexact Hca
 
 end proof
 

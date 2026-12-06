@@ -125,7 +125,7 @@ theorem srvAuthLb_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iintro ⟨⟨%v, -, -, -, -, -, -, -, -, -, -, -, #Ha, -⟩, %h⟩
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at h
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   iexists v.auth
   iframe Ha
   rw [hoff]

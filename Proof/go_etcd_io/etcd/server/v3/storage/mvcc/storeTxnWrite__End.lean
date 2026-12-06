@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG) := by
-  intro trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R
-  wp_start as ⟨Htw, #HhookC, HP, #HokN, Hq, HG, #HFG, Hcb⟩
+  intro trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R Zu
+  wp_start as ⟨Htw, #HhookC, HPu, #HokN, Hq, HG, #HFG, Hcb⟩
   iunfold mvcc.storeTxnWriteCoreY at Htw
   iNamed Htw
   icases Hcres with ⟨Hcres, Hloan, Hrtk⟩
@@ -58,7 +58,6 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
   wp_auto_lc 3
   -- the caller's invariant is the store's
   imod mvcc.hookP_agree_lc2 ⊤ γ Pw P $$ [$Hlc1 $Hhook $HhookC] with ⟨#HPwP, #HPPw⟩
-  ihave HP := HPPw $$ HP
   -- `len(tw.changes) != 0`
   wp_if_destruct
   · -- no change: the lock is released, nothing committed
@@ -99,6 +98,9 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       ipureintro; exact ⟨Hne, Hsh⟩
     ihave HW := mvcc.storeW_put s γ $$ [$Hreg $HW]
     rw [mvcc.pendPuts_nil]
+    -- ((O5)) the caller's update, after its step: the batch lock's invariant
+    imod HPu with ⟨HP, HZu⟩
+    ihave HP := HPPw $$ HP
     wp_apply HUnlock0 $$ [$Hlocked $HW $HP]
     · ipureintro; rfl
     (try wp_auto)
@@ -129,7 +131,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     unfold mvcc.commitLog
     rw [ite_eq_left rfl, mvcc.logQPost_nil]
     try rw [if_pos rfl]
-    iframe Hcert HG HR
+    iframe Hcert HG HR HZu
 
   · -- a change: commit the pending revision under `s.revMu`
     have hne' : pend ≠ [] := fun h => Hif (hpend.1 h)
@@ -227,6 +229,9 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     icases Hc3 with ⟨-, %Hlwf', -⟩
     have hb' : mvcc.LogB (ilog ++ [pend]) := ⟨Hlwf'.2.1, Hlwf'.2.2⟩
     ihave HtrC := mvcc.cmpTrack_append γ ilog pend hb' Hne m ⟨fin, sched⟩ $$ HtrC
+    -- ((O5)) the caller's update, after the bump: the batch lock's invariant
+    imod HPu with ⟨HP, HZu⟩
+    ihave HP := HPPw $$ HP
     wp_apply HUnlock' $$ [$Hlocked $Hview $HP Hwk HwvW Hmeta Hfin Hmk HtrC] as Hbucket
     · iintro Hv
       icases (mvcc.bucketView_halves γ 1 _).1 $$ Hv with ⟨Hv1, Hv2⟩
@@ -300,7 +305,7 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       unfold mvcc.commitLog
       rw [ite_eq_right hne']
       try rw [ite_eq_right hne']
-      iframe Hcert' Hq HG HR
+      iframe Hcert' Hq HG HR HZu
 end proof
 
 end EtcdGrove

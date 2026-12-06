@@ -60,7 +60,7 @@ fixes, the branch is ready for the user's review as the final artifact.
 | D2 | doc (stale) | The walfs results' docstrings say "a crash keeps a prefix of the logged operations", "or all of them when only the process restarts", "`osTreeCrash_take`: the same after a restart", and "`DataGood` (…, clean)". The crash keeps a `Follows`-closed set, restarts are machine crashes, and `DataGood` has no "clean" condition | `walfs/Results.lean:4,11,15,330-336`; `SegLogResults.lean:11-12`; `DirSwapResults.lean:4-5,211-212` |
 | D3 | doc (clarity) | The newest section of `fs-semantics-v2.md` names `OsFile.announceWrite/announceResize`, which round 7 removed. The sections after it ("Decisions" V4/V6, "The state", "The steps", "Crash") describe superseded models (sectors and dirty bits, a crash keeping `metaLog.take n`, a staged process restart) with no superseded mark: a reader meets three contradictory models | `notes/fs-semantics-v2.md:18, 80-215` |
 | D4 | doc (stale) | Go and Lean comments name files and models that are gone: `GooseLang/Ext/OsFs` (`segdir.go:6`, `crashlog.go:2`); "the unsynced bytes of an extended file are arbitrary, D1" (`crashlog.go:8-12`; now zeros or the bytes written); "durable in order … N1" (`dirswap.go:16-19`); `OsFs/Names.lean` (`Paths.lean:4`, a trusted file's docstring) | as listed |
-| D5 | doc (clarity) | The one client premise a theorem rests on, P1, is not in the semantics' own index. The Impl header's "Client premises" and `semantics/doc.go` list only `SectorWhole`. `AdequacyS.lean:3` puts `fsSemWithS` in `FilteredSem.lean` (it is in `Premises.lean`) | `Impl.lean:107-111`; `doc.go:55-57`; `AdequacyS.lean:3` |
+| D5 | doc (clarity) | The one client premise a theorem rests on, P1, is not in the semantics' own index. The Impl header's "Client premises" and `semantics/doc.go` list only `SectorWhole`. `AdequacyS.lean:3` puts `fsSemWithS` in `FilteredSem.lean` (it is in `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`)) | `Impl.lean:107-111`; `doc.go:55-57`; `AdequacyS.lean:3` |
 | D6 | doc (minor) | walfs's "What is assumed" lists `Hinit_wp` and the `os.file` field facts. The statements also take `[os.Assumptions]`, and seglog takes `[golang_org.x.sys.unix.Assumptions]`. These are Goose's generated package facts, of the same kind as `package_sem`, but unnamed in the text | `walfs/Results.lean:19-21`, `SegLogResults.lean:15-16` |
 | N1 | (observation) | Nothing in the repository proves that a `MachineCrash` exists from every reachable state (the tree part). Only the per-file part is proved (`crash_current`, `sectorWhole_reachable`). `p1_crash_exists` is relative to some crash. This is not a soundness question: fewer crashes only narrow what the theorems cover | `Tests.lean:23-27` |
 
@@ -169,7 +169,7 @@ file over a slot. The change is fine.
 
 ## `SectorWhole`
 
-- **Unused:** no file under `Proof/` mentions it. Only `Impl.lean`, `Premises.lean` and
+- **Unused:** no file under `Proof/` mentions it. Only `Impl.lean`, `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`) and
   `Tests.lean` do (and `fs-v2-r7/otrunc_race.lean`).
 - **Satisfiable** in every reachable state: `sectorWhole_reachable` per file. `durCrash` above
   also satisfies it with `m = 0`, for the whole state.
@@ -291,7 +291,7 @@ Run the Lean files with `lake env lean <file>`, after `lake build` of `BootP1`, 
   `#print axioms` of both there); `fsInit0`, `root0` and `db_none` into
   `GooseLang/Ext/Fs/TestsInit.lean`. `BootP1.lean`'s "fair premise" paragraph and STATUS's P1 entry now
   give the exact argument (the two-state pairs per slot between syncs, the enumeration in
-  `fs-final/p1mix/`). A Go example for P1 (`examples/osfs/semantics/premise_p1.go`), indexed in
+  `fs-final/p1mix/`). A Go example for P1 (`examples/osfs/semantics/premise_p1.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_p1.go`)), indexed in
   `doc.go`, as CLAUDE.md asks of a trace-level assumption.
 - **D1.** `examples/osfs/bboltfs/README.md` (the extension's files, the crash relation, P1) and
   `page.go`'s package doc (roots in place of allowed paths) rewritten.
@@ -308,7 +308,7 @@ Run the Lean files with `lake env lean <file>`, after `lake build` of `BootP1`, 
   regenerated (only `go:` line markers changed; crashlog's and bboltfs's are unchanged, their package
   docs are not copied).
 - **D5.** The Impl header's "Client premises" and `semantics/doc.go` list P1 next to `SectorWhole`;
-  `AdequacyS.lean` points to `Premises.lean`.
+  `AdequacyS.lean` points to `Premises.lean` (renamed 2026-12-05: `Assumptions.lean`).
 - **N1.** Open: a whole-state crash from every reachable state needs two invariants `CacheOk` does not
   carry (every committed entry inside the log; every file the tree names present). Recorded in
   `notes/STATUS.md`; it narrows what the theorems cover, not their soundness.

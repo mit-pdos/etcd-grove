@@ -1,0 +1,25 @@
+--- a/server/storage/wal/wal.go
++++ b/server/storage/wal/wal.go
+@@ -491,6 +491,10 @@
+ 		switch rec.GetType() {
+ 		case EntryType:
+ 			e := MustUnmarshalEntry(rec.Data)
++			// An entry written at or below the start snapshot's index truncated the log there.
++			if e.GetIndex() <= w.start.GetIndex() {
++				ents = ents[:0]
++			}
+ 			// 0 <= e.GetIndex()-w.start.GetIndex() - 1 < len(ents)
+ 			if e.GetIndex() > w.start.GetIndex() {
+ 				// prevent "panic: runtime error: slice bounds out of range [:13038096702221461992] with capacity 0"
+@@ -536,6 +540,11 @@
+ 					return nil, state, nil, ErrSnapshotMismatch
+ 				}
+ 				match = true
++				// A snapshot above the commit saved before it is one raft received and
++				// installed: raft discarded its log, so the entries above it go too.
++				if snap.GetIndex() > state.GetCommit() {
++					ents = ents[:0]
++				}
+ 			}
+ 
+ 		default:

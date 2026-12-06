@@ -37,17 +37,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- The receiver's token knows the request at each position it received. -/
-private theorem srvRecvTok_upAtK (γ : StreamNames) (L : List KaReqM) (q : KaReqM) :
-    srvRecvTok (GF := GF) (Req := pbLeaseKeepAliveRequest) γ (L ++ [q]) ⊢
-      srvRecvTok (Req := pbLeaseKeepAliveRequest) γ (L ++ [q]) ∗
-        upAt (Req := pbLeaseKeepAliveRequest) γ L.length q := by
-  unfold srvRecvTok upAt monoListIdxOwn
-  iintro ⟨H1, #H2⟩
-  iframe H1 H2
-  ipureintro
-  simp
-
 set_option hygiene false in
 /-- The loop's return of a stream error, logged (`Debug` for a client's context error, else `Warn`
 and `streamFailures` counted): the label slice `lbl` (`"receive"` or `"send"`). -/
@@ -270,7 +259,7 @@ theorem v3rpc.LeaseServer.leaseKeepAlive.wp_proof
     wp_apply HRn' $$ [HS HE] as %ttl %rerr ⟨HS, HE, Hans⟩
     · iframe; iframe #
     (try wp_auto)
-    ihave ⟨Hrt, #Hupq⟩ := srvRecvTok_upAtK γs L q $$ Hrt
+    ihave ⟨Hrt, #Hupq⟩ := srvRecvTok_upAt (Req := pbLeaseKeepAliveRequest) γs L q $$ Hrt
     ihave %Hrn0 := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamed «$r0»
     iunfold v3rpc.renewAns at Hans

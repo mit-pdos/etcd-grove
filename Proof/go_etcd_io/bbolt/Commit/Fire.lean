@@ -32,16 +32,17 @@ point): with the data's two quarters at `(D, ν)` (the committed data and its ve
 txid), the client's update (whose data is `D`: the writer holds `rwlock`) commits, and the data is
 `Dn` at version `ν + 1`; the committed data's crash part moves by `U` (W3: in crash mode the crash
 invariant's half of the version variable and its history, `Y` what is left of them; outside it
-nothing). At any mask `E` the update's allows. -/
+nothing). The commit hands the update the synced mark of `ν` (`syncedB B ν`, B8′: `metalock`'s resource
+holds it at the commit point). At any mask `E` the update's allows. -/
 theorem au_commit_fire (B : BNs) (N : Namespace) (D Dn : Data) (ν : Nat) (Q : Nat → IProp GF)
     (Y : IProp GF) (E : CoPset) (hE : ⊤ \ ↑N ⊆ E) :
-    ghostVar B.st (1 : Qp).half.half (D, ν) ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗
+    syncedB B ν ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗
       iprop(∀ o, cnReg B o -∗ cpart o 1 D ν ==∗ cpart o 1 Dn (ν + 1) ∗ Y) ∗
       AU <{ ∃∃ (D' : Data) (ν' : Nat), boltStateVDef B 1 D' ν' }> @ ⊤ \ ↑N, ∅
-        <{ ⌜D' = D⌝ ∗ boltStateVDef B 1 Dn (ν' + 1), COMM Q (ν' + 1) }> ⊢
+        <{ ⌜D' = D⌝ ∗ syncedB B ν' ∗ boltStateVDef B 1 Dn (ν' + 1), COMM Q (ν' + 1) }> ⊢
     |={E}=> ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗
       ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q (ν + 1) ∗ Y := by
-  iintro ⟨H1, H2, HU, Hau⟩
+  iintro ⟨#Hsy, H1, H2, HU, Hau⟩
   ihave Hau := atomic_update_mask_weaken (Eo2 := E) hE $$ Hau
   ihave Hacc := aupd_aacc $$ Hau
   unfold atomic_acc
@@ -68,6 +69,7 @@ theorem au_commit_fire (B : BNs) (N : Namespace) (D Dn : Data) (ν : Nat) (Q : N
   imod Hcommit $$ [Hs Hbq Hc] with HQ
   · isplitr
     · ipureintro; trivial
+    iframe Hsy
     iframe Hs Hbq
     iexists o; iframe; iframe #
   imodintro
@@ -78,21 +80,21 @@ given the generation's `notCrashed`, which its commit gives back, so the fire is
 update. -/
 theorem au_commit_fire_nc (nc : Bool) (B : BNs) (N : Namespace) (D Dn : Data) (ν : Nat)
     (Q : Nat → IProp GF) (Y : IProp GF) (E : CoPset) (hE : ⊤ \ ↑N ⊆ E) :
-    ghostVar B.st (1 : Qp).half.half (D, ν) ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗
+    syncedB B ν ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗ ghostVar B.st (1 : Qp).half.half (D, ν) ∗
       iprop(∀ o, cnReg B o -∗ cpart o 1 D ν ==∗ cpart o 1 Dn (ν + 1) ∗ Y) ∗
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν' : Nat), boltStateVDef B 1 D' ν' }> @ ⊤ \ ↑N, ∅
-        <{ ⌜D' = D⌝ ∗ boltStateVDef B 1 Dn (ν' + 1), COMM Q' (ν' + 1) }>)) Q ⊢
+        <{ ⌜D' = D⌝ ∗ syncedB B ν' ∗ boltStateVDef B 1 Dn (ν' + 1), COMM Q' (ν' + 1) }>)) Q ⊢
     |NC={E}=> ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗
       ghostVar B.st (1 : Qp).half.half (Dn, ν + 1) ∗ Q (ν + 1) ∗ Y := by
   cases nc
   · iintro H
     iapply ncfupd_of_fupd
     iapply au_commit_fire B N D Dn ν Q Y E hE $$ H
-  · iintro ⟨H1, H2, HU, Hau⟩ Hnc
+  · iintro ⟨#Hsy, H1, H2, HU, Hau⟩ Hnc
     ihave Hau := Hau $$ Hnc
     imod au_commit_fire B N D Dn ν (fun a => iprop(notCrashed ∗ Q a)) Y E hE $$ [H1 H2 HU Hau]
       with ⟨H1, H2, ⟨Hnc, HQ⟩, HY⟩
-    · iframe
+    · iframe Hsy; iframe
     imodintro
     iframe
 

@@ -39,16 +39,8 @@ theorem auth.authStore.Recover.wp_proof
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, -, #HbeGuard, ⟨%tp0, -, -⟩, #Hguard, -⟩
-  iunfold tpAdmin at Htpa
-  icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
-  ihave #Htpok := HtpokA
-  iunfold tokenProviderOkA at Htpok
-  icases Htpok with ⟨%tpi, %Htpi, -, #HEnable, -, -, -, -⟩
-  subst Htpi
   iunfold enabledHalf at Hen
   icases Hen with ⟨%en, Hen, -⟩
-  iunfold flagAt at Hen
-  icases Hen with ⟨Hen, HenQ⟩
   ihave #Hbeok' := Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
@@ -65,8 +57,9 @@ theorem auth.authStore.Recover.wp_proof
   · iframe
   (try wp_auto)
   ihave ⟨Hbe, Hbe'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hbe
+  ihave #Hbeok2 := beOkM_of_ok _ _ _ _ $$ Hbeok
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hbe' Hcu]
-  · inext; iunfold beP; iexists (GoInterface.ok bi), γc; iframe Hbe' Hbeok Hcu
+  · inext; iunfold beP; iexists (GoInterface.ok bi), γc; iframe Hbe' Hbeok2 Hcu
   (try wp_auto)
   wp_apply HRT as %tx Htx
   ihave Htx := authReadTxOk_recover _ R M γc $$ Htx
@@ -83,6 +76,7 @@ theorem auth.authStore.Recover.wp_proof
   · iframe HR Hown Hout
   inext
   iintro ⟨%sta, Htok, #Hsnap, Hown, Hout, %Hlast⟩
+  obtain ⟨Hlast, Hfitoff⟩ := Hlast
   ihave %Hfit' : ⌜permsFit sta⌝ $$ [Hfit]
   · cases M with
     | on γa =>
@@ -93,10 +87,8 @@ theorem auth.authStore.Recover.wp_proof
       rw [Hlast] at h1
       cases h1
       exact h2
-    | off =>
-      simp only [recoverFit]
-      icases Hfit with ⟨-, #Hf⟩
-      iapply Hf $$ Hsnap
+    | offN _ =>
+      ipureintro; exact Hfitoff rfl
     | any =>
       simp only [recoverFit]
       icases Hfit with ⟨-, #Hf⟩
@@ -139,41 +131,52 @@ theorem auth.authStore.Recover.wp_proof
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hguard] as ⟨Hlk, HP⟩
   iunfold enabledP at HP
-  icases HP with ⟨%en', Hen', -, Hg⟩
-  icombine Hen Hen' gives %Heq
-  subst Heq
+  icases HP with ⟨%en', Hen', #Hev0, Hg⟩
+  ihave ⟨%Heq, Hen', Hen⟩ := flagAt_agree st M _ en en' $$ Hev0 Hen' Hen
+  subst en'
+  ihave ⟨Hen, HenQ⟩ := enabled_join st M en $$ [Hen' Hen]
+  · iframe Hen' Hen
   -- (E3h) the field's ghost variable set to the read state's flag (the latest)
   imod (enG_update st R M (hs ++ N) en enb (fun γa stl hM hl => by
     subst hM; simp only [histLast] at Hlast; rw [Hlast] at hl; cases hl; exact Henb))
     $$ Hinv Hown Hg HenQ with ⟨Hown, Hg, HenQ⟩
-  ihave Hen := (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [Hen Hen']
-  · iframe
   (try wp_auto)
   ihave #Hev : enabledVerdict M enb $$ []
   · rw [Henb]; iapply enabledVerdict_of_snap M sta $$ Hsnap
-  wp_join with [Hen «as» HA]
-  · (try wp_auto)
+  wp_join with [Hen «as» Htpa]
+  · -- enabled: not an off mode, so the provider's contract (#89 1d.2)
+    ihave %HMon := enabledVerdict_true_isOn M $$ Hev
+    ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+    icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
+    ihave #Htpok := HtpokA
+    iunfold tokenProviderOkA at Htpok
+    icases Htpok with ⟨%tpi, %Htpi, -, #HEnable, -, -, -, -⟩
+    subst Htpi
+    (try wp_auto)
     wp_bind (App (Val #(methods tpi.ty go!"enable" tpi.v)) (Val #()))
     iapply HEnable $$ [HA] [-]
     · iexact HA
     inext
     iintro HA
+    ihave Htpa : tpAdmin st M $$ [HA]
+    · rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
     (try wp_auto)
     wp_join_done
-  ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
+  ihave ⟨Hen', Hen⟩ := enabled_split st M enb $$ [Hen HenQ]
+  · iframe Hev Hen HenQ
   wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
   · inext; iunfold enabledP; iexists enb; iframe Hen' Hg; iexact Hev
   (try wp_auto)
   iapply HΦ
-  isplitl [HA]
-  · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+  isplitl [Htpa]
+  · iexact Htpa
   simp only [authOwnT]
   iframe HR Hbe Hown Hout
   iunfold tieRes
   iexists enb, sta
   iframe Hev Hca Hsnap
-  isplitl [Hen HenQ]
-  · iunfold flagAt; iframe Hen HenQ
+  isplitl [Hen]
+  · iexact Hen
   ipureintro
   cases M with
   | on γa =>
@@ -182,7 +185,7 @@ theorem auth.authStore.Recover.wp_proof
     rw [Hlast] at hl
     cases hl
     exact ⟨Henb, fun _ => rfl, rfl⟩
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 end proof

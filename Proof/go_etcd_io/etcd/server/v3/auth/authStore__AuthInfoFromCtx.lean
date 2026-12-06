@@ -73,7 +73,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
   -- the flag read `true`: the mode is not `off`, so the gated metadata premise applies
   ihave %Hon : ⌜M.isOn = true⌝ $$ []
   · cases M with
-    | off => iunfold enabledVerdictFrom at Hev; icases Hev with %H; cases H
+    | offN _ => iunfold enabledVerdictFrom at Hev; icases Hev with %H; cases H
     | any => ipureintro; rfl
     | on _ => ipureintro; rfl
   ihave #Hti : auth.ctxToken (GoInterface.ok ctx) tok $$ []
@@ -137,6 +137,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
       subst hv0
       rw [← Htok, Hinc0]; unfold auth.mdTokenOf; simp only [Hmd0]
     wp_apply (h_authInfoFromToken st R M) $$ [$Hinv $Hrdy $Hda] as %ai %uok ⟨#Hai, #Hb⟩
+    · ipureintro; exact Hon
     cases uok
     · (try wp_auto)
       wp_apply h_redactToken _ as %fp -
@@ -231,6 +232,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
         have h1' : md0 go!"token" = none := (Hdom _).1 h1
         rw [← Htok, Hinc0]; unfold auth.mdTokenOf; simp only [h1', Hmd0]
       wp_apply (h_authInfoFromToken st R M) $$ [$Hinv $Hrdy $Hda] as %ai %uok ⟨#Hai, #Hb⟩
+      · ipureintro; exact Hon
       cases uok
       · (try wp_auto)
         wp_apply h_redactToken _ as %fp -
