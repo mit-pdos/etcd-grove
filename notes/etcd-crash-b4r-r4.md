@@ -202,6 +202,34 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
+**START HERE (2026-12-06, session b4r-r12; branch `b4r-r12/2026-12-06`, on `b4r-r11-wip/2026-12-06` `6bc04bbe3c` with
+`origin/lean` `d1e520954a` merged). R11's finding (2) fixed by option (b): `WAL.ReadAll.spec`'s update raises `unl`
+itself (ledger 2026-12-06 "`WAL.ReadAll.spec`: the update raises `unl` itself", coordinator-E's (S2), #50 7457181938).**
+- **The spec** (`Spec/.../storage/wal/WAL__ReadAll.lean`): the AU's premise is `⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨
+  walTornI)` (the conjunct `walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl` gone), and its post state is `{ d with unl :=
+  max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }`, `Q d` of the state read (as `Open`'s). Stronger: a lent `ReadAll`
+  at the `.files false` row needs no fact on `unl`. The raise is `Open`'s legitimate update (`walInvBody_unl`: no part
+  of `walInv` reads `unl`, which only grows).
+- **Proofs:** `walInv_readCommitReg` (`ReadAllRegCommit.lean`) raises `unl` before the registration (new parameter
+  `pf`; `hPre` bounds the range by `pf dc`; its post's `walDurLe` is at the raised client state);
+  `WAL__ReadAll.lean` passes `pf` (`readAll_success1` takes the H/cut/metadata equalities); `openWALFromSnapshot`
+  (plain) passes the raise at `d1`, which `Open`'s already raised (`au_ownPorPfix`, new in `OpenWalDefs.lean`);
+  WalTester's `restartRead` likewise (`tInv_readAu` takes an update `f` fixing the state; `walOpenRaise_self`).
+  `ReadAllPos`/`OpenAtPin`/`LockRange` did not need a change (they never read the AU's premise).
+- **Reach scan** (fresh, 10267 roots; scratch collection `roots .`, `axioms ^$`, `nomention` of `wal.WAL.ReadAll.spec`,
+  `walDiskAtI`, `walOpenPos`, `walCommitMono`, `walNewestPair`, `walValidSnaps`, `walTornI`, `walOpeningF`, `walPendDrop`,
+  `walReadAllOk`, `walOpenWFD`): no axiom mentions `WAL.ReadAll.spec` or any name this change touched. The 8 pairs are
+  unchanged controls: `walDiskAtI` in `bootstrap.wp_proofOne`/`Restart`/`Unserved`/`_dist` and `etcd_dist.Serve_dist.wp_proof`,
+  `walCommitMono` in `bootstrap.wp_proofRestart`/`_dist` and `Serve_dist.wp_proof`.
+- **Task B (lent `RecordSnapshotDrop`, `.files false → .files true`) not started.** Per coordinator-E: do NOT copy
+  `walFilesFactsC_restartHist` into etcdserver (etcd-grove-03 moves it into `InvCrashImage.lean` on `b4r-wire`, same
+  name and statement); write the lent form with that lemma's statement as a hypothesis, or after it lands. Also
+  needed: `walPendDrop (I.map (walOpMapE f)) = walPendDrop I` (`walNeedsDrop`, `walLastHS` read no entries;
+  `walLastHS_map` exists), so the handle's `pd` is `walPendDrop Hs` at the row's `walSrvHist d.H = Hs`; the lens:
+  `srvWalRowT (.files false)` gives `d` with its facts, and back at `.files true` from `{ d with H := d.H ++
+  walDropOps (walPendDrop Hs) }` (`walNamed`, `walSyncedLb … |Hs|`, `walCrashTok` carried), the commit through
+  `srvFilesLent`'s close at the higher phase (`walRowAt_auNc`'s pattern).
+
 **START HERE (2026-12-06, session b4r-r11; branch `b4r-r11-wip/2026-12-06`, on `b4r-r9/2026-12-06` `23ab7b6354` with
 `origin/lean` `4e41adae0a` merged). STOPPED: the `.files → .handle` step and the lent `ReadAll` both hit a hard stop. No
 Lean file changed.**
