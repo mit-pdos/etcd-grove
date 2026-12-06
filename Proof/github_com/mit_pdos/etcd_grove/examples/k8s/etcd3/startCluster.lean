@@ -211,7 +211,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       "Hobs" ∷ ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
       "#Hregs" ∷ ([∗list] sv ∈ svs, client.kvRegsAt sv) ∗
       "#Hws" ∷ ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-        isServerRead w.1 sv.E sv.γr) ∗
+        isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ∗
       "%Hj" ∷ ⌜uint.nat j ≤ k ∧ bs.length = uint.nat j ∧ svs.map client.SrvAt.addr = bridges (uint.nat j) ∧
         (∀ sv ∈ svs, kvSame sv.γr.kv γk ∧ noRefusalAt sv.addr) ∧
         (∀ sv ∈ svs, v3rpc.memberOf g0.ρ.rd.raft g0.ρ.rd.kv sv.γr)⌝ : IProp GF)
@@ -312,7 +312,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       · iframe; iframe #
       imod (etcdstart.kvWatch_served_tbl0 Hp Hr sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg gs' lis
         xj.1.Client' cid mid R Hrb48 Hrf rfl HLv Hms
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega)) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Htk, #Htb, -⟩
       · iframe; iframe #
       imodintro
       iframe Htk
@@ -398,7 +398,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       iframe #
     iclear Hregs
     ihave #Hws' : [∗list] sv; w ∈ svs ++ [⟨bridgeAt j, E, xj.2.ρ.rd, cid, mid⟩]; ws ++ [(sj, R)],
-        etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerRead w.1 sv.E sv.γr $$ []
+        etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗ isServerReadM sv.γr.kv.au w.1 sv.E sv.γr $$ []
     · iapply BigSepL2.bigSepL2_snoc.2
       iframe #
     iclear Hws

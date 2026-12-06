@@ -312,7 +312,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   subst Herr
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₂ with
-    ⟨%E', %cfg', %γw', -, -, -, -, Hgo₂, -⟩
+    ⟨%E', %cfg', %γw', -, -, -, -, -, Hgo₂, -⟩
   iunfold srvGoRes at Hgo₂
   icases Hgo₂ with ⟨-, Htok⟩
   wp_apply (wp_StartMember N name₃ peerAddr₃ clientAddr₃ go!"putget3"
@@ -337,7 +337,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   subst Herr
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup₃ with
-    ⟨%E'', %cfg'', %γw'', -, -, -, -, Hgo₃, -⟩
+    ⟨%E'', %cfg'', %γw'', -, -, -, -, -, Hgo₃, -⟩
   iunfold srvGoRes at Hgo₃
   icases Hgo₃ with ⟨-, Htok⟩
   ihave Hgo : srvGoRes s₁ $$ [Hwgr Htok]

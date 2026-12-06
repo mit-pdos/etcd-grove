@@ -148,7 +148,7 @@ def clusterUp (k : Nat) (bootLog : List EntryM) (srvs brs : GoSlice) (kc : Loc) 
     ([∗list] br ∈ bs, ∃ addr : GoString, bridge.ownBridge br addr false) ∗
     etcdKV γk (kvModelSt γk (bootEntries bootLog)) ∗
     ([∗list] sv; w ∈ svs; ws, etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr) ∗
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) ∗
     ⌜kvSame γrc.kv γk ∧ γrc.kv.log0 = [[], []] ∧
       (∀ sv ∈ svs, v3rpc.memberOf γrc.raft γrc.kv sv.γr) ∧
       V = etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx⌝)

@@ -166,7 +166,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     · iframe; iframe #
     imod (etcdstart.kvWatch_served0 Hp Hr srv E { ρ with wait := γw } ρ.rd cfg gs lis
       go!"127.0.0.1:23896" cid mid R Hrb48 Hrf rfl HLv Hms
-      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega)) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, Hgo⟩
+      (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) Hau) $$ [Hg Hstk] with ⟨Hserv, #Hkv, #Hwr, Hgo⟩
     · iframe; iframe #
     imodintro
     iframe Hserv Hkv Hwr Hgo
@@ -276,7 +276,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Hwregs : ([∗list] sv; w ∈ [x]; [(srv, R)], etcdstart.watchRegAt sv.addr w.1 sv.E sv.γr w.2 ∗
-      isServerRead w.1 sv.E sv.γr) $$ []
+      isServerReadM sv.γr.kv.au w.1 sv.E sv.γr) $$ []
   · iapply BigSepL2.bigSepL2_singleton.2
     iframe #
   have hmem1 : ∀ sv ∈ [x], v3rpc.memberOf ρ.rd.raft ρ.rd.kv sv.γr := by
