@@ -1384,3 +1384,10 @@ beside `spec` would be a twin on `lean`, so the branch lands with M2, when `spec
 - **The `bootGo` ties:** they stay in `bootContract` through M2, as OS-M2b found. They move into `cfgOk` only with the
   later `bootstrap` one-spec fold.
 - **`startKV`:** the small lemma for `A' = []` (`restartKV kv [] = bootKVOf false` under `kvMember`'s facts).
+
+### M2 decision (etcd-grove-03, 2026-12-06): how the cores enter `NewServer.wp_proof`
+As OS-M2e built it: the cores' specs as hypotheses (`hF : ∀ on cmp, specGAtA on cmp`, `hR : specRAt`). That keeps
+the proof in the proof tier; the Link passes `wp_proofGAtA …`/`wp_proofRG …`. `specGAtA`/`specRAt` are no new
+variants: they exist today, and they live until M5 deletes them with the cores' merge. `isServerBuiltM_RC`'s copy
+moves into `AuthCompRows` at M5, with `_C` derived from it. Add the three `Persistent` instances for
+`#Henv`/`#Hcfg`/`#Hboot` when `MemberDir` is next edited.
