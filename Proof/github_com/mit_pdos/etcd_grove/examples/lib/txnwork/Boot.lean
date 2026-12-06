@@ -5,8 +5,8 @@ Lean-first (no Rocq counterpart).
 
 As linkv's `Boot.lean` did: a new member's KV state is the KV model of its bootstrap log, conf changes
 only, which change no KV state (`linkv.kvRaftOf_boot`, `BootKV.lean`), so it is the start log `[[], []]`'s: no
-key, at revision `1`. That state is good (`GoodKV`) and its model state is the model's initial
-one (`mInit`), what `linkvInv_alloc` takes (`linkvInv_alloc_boot`). (`linkv.kvRaftOf_boot` was
+key, at revision `1`: its store is the model's initial one (`gstOf σ = gSt0`), what `linkvInv_alloc`
+takes (`linkvInv_alloc_boot`). (`linkv.kvRaftOf_boot` was
 `linkv/Boot.lean`'s until linkv was retired, 2026-10-22, `notes/decisions.md` D34.)
 -/
 module
@@ -43,8 +43,10 @@ theorem linkvInv_alloc_boot (γk : KVNames) (hlog : γk.log0 = [[], []])
   have h : kvModel γk (bootEntries bootLog) = [[], []] := by
     rw [kvModel_bootE _ ps bootLog hb, hlog]
   unfold kvModelSt
-  exact linkvInv_alloc γk _ (goodKV_empty _ (by rw [h, kvStateOf_kvs]; rfl))
-    (linkv.absSt_init _ (by rw [h, kvStateOf_kvs]; rfl) (by rw [h, kvStateOf_rev]; rfl)) Em
+  apply linkvInv_alloc γk _ _ Em
+  unfold gstOf gSt0
+  rw [h, kvStateOf_kvs, kvStateOf_rev]
+  rfl
 
 end alloc
 
