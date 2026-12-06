@@ -166,11 +166,11 @@ theorem put_of_lin (γ : SwiftNames netDistGF) (γk : GName) (i : KIn) (hput : i
     rw [show ((swRK (G := hG.goose_globalGS) γk).Eop) = swEop from rfl, swEop_diff]
     imod Hlin with ⟨%st, Hst, Hc⟩
     ihave Hst : ghostVar γk (1 : Qp).half (kpair st) $$ [Hst]
-    · simp only [swRK, swR, sysK]; iexact Hst
+    · simp only [swRK, swR, swR.vals, sysK]; iexact Hst
     icombine Hst Hp gives %Hg
     have Hpe := Hg.2
     subst Hpe
-    simp only [swRK, swR, swB_put i hput]
+    simp only [swRK, swR, swR.vals, swB_put i hput]
     imod ghostVar_update_halves (kpair (upd st i.key i.bval)) γk (kpair st) (kpair st) $$ Hst Hp
       with ⟨Hst, Hp⟩
     imod Hc $$ [Hst] with HΦ
@@ -236,11 +236,11 @@ theorem get_of_lin (γ : SwiftNames netDistGF) (γk : GName) (i : KIn) (hget : i
     rw [show ((swRK (G := hG.goose_globalGS) γk).Eop) = swEop from rfl, swEop_diff]
     imod Hlin with ⟨%st, Hst, Hc⟩
     ihave Hst : ghostVar γk (1 : Qp).half (kpair st) $$ [Hst]
-    · simp only [swRK, swR, sysK]; iexact Hst
+    · simp only [swRK, swR, swR.vals, sysK]; iexact Hst
     icombine Hst Hp gives %Hg
     have Hpe := Hg.2
     subst Hpe
-    simp only [swRK, swR, swB_get i hget]
+    simp only [swRK, swR, swR.vals, swB_get i hget]
     imod Hc $$ [Hst] with HΦ
     · unfold sysK; iexact Hst
     imod Hclose $$ [Hσ' Hp] with -
