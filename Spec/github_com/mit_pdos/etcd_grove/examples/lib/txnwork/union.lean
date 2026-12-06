@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- See the file header. -/
 abbrev union.spec : Prop :=
   ∀ (a b : wset) (am bm : WSetM),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ wsetOwn a am ∗ wsetOwn b bm ∗ ⌜am.puts.length + bm.puts.length + am.delKeys.length + bm.delKeys.length < 2 ^ 63⌝ }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ wsetOwn a am ∗ wsetOwn b bm }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.union)) (Val #a)) (Val #b))
   {{ (w : wset), RET #w; wsetOwn w (unionL am bm) }}
 
