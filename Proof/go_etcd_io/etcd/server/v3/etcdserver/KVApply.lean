@@ -182,17 +182,6 @@ theorem kv_log0_noLease (γ : ServerRaftNames) (γk : KVNames) :
   ipureintro
   exact Hok.2.2.2.2.1.2
 
-/-- **Off, the committed log is plain** (M2's apply side, item 5: the law in place of `kvInvD_off`
-for the callers whose mode is off). -/
-theorem kv_log_plain_off (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel)
-    (h : γk.cmp = false) (hl : γk.lg = false) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗
-      ⌜plainLog B ∧ γk.ch0 = apply.alarmChain false false false⌝ := by
-  iintro #Hinv #Hr #HB
-  imod kv_log_plain γ γk B $$ Hinv Hr HB with %Hp
-  rw [h, KVNames.lm_of_lg_false hl, plainLogM_false] at Hp
-  imodintro; ipureintro; exact Hp
-
 /-- The apply thread's KV ghost state gives its log's raft witness. -/
 theorem kvAppliedL_nx (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) (l : mvcc.Log)
     (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
@@ -250,7 +239,7 @@ theorem batchStep_crev (c₀ : w64) (cmp : Bool) (lm : lease.Mode) (m : EntryMod
       rw [hdec]
       have hok : apply.dispatchKind rq = .compaction → compactPropOk rq := by
         intro hk
-        rcases hm ht hd rq hdec with hp | ⟨-, hc⟩ | hg | hr
+        rcases hm ht hd rq hdec with hp | hc | hg | hr
         · exact absurd hk (plainReq_nonCmp rq hp)
         · exact hc
         · rw [hg.2.1] at hk; cases hk

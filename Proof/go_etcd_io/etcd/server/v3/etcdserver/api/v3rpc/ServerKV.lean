@@ -242,7 +242,7 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
     (if txn.txnSerializable t then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) ∗
-    txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
+    txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
     txn.txnRespRt resp)

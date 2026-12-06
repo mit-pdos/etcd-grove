@@ -5643,6 +5643,12 @@ and `History` names Perennial's join.
 
 **The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.
 
+## `GMap`: lookups after folding inserts (2026-12-06, #88 W1)
+
+**Needed by** `stateOfA_dumpA` (`Proof/.../examples/bbolt/etcdapi/ModelLemmas.lean`): a state rebuilt from its dump
+is the state. Worked around locally by `foldl_insert_lookup_nmem` (inserting a list's entries leaves a key not in it
+alone) and `foldl_insert_lookup_mem` (with distinct keys, each key maps to its entry's value), stated for `GoString`
+keys. **The general fix**: both lemmas in `Perennial/Std/GMap.lean` for any key type.
 ## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
 
 **Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:

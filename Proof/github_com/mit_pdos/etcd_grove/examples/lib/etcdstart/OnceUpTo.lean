@@ -3,8 +3,8 @@
 2026-11-07). Lean-first (no Rocq counterpart).
 
 The client's watch facts take the member's watch condition `v3rpc.srvOnce W` (every certified log
-and permitted compaction revision meet mvcc's API's `onceUpTo`; `client.srvOnce_noCmp` for a member
-that never compacts). For a member that compacts, the condition comes from the workload: a plan
+and permitted compaction revision meet mvcc's API's `onceUpTo`; until the `cmp` removal's Stage B,
+2026-12-06, `client.srvOnce_noCmp` for a member that never compacted, now every member's). For a member that compacts, the condition comes from the workload: a plan
 `Pw` of the committed changes (an invariant of the clients' KV state, read by a read update
 `kvReadAu`) under which every revision changes each key at most once (`hP`) gives it
 (`srvOnce_of_plan`): the read update fires at every certified log, at a committed log it is a
