@@ -912,8 +912,8 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
       (globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ x : IProp GF)) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs x m ∗ ⌜rangeErrMsgOk m⌝) $$ []
   · iintro !> %x (#Hx | #Hx)
-    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact Hdcn
-    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact Hdde
+    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1⟩
+    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1⟩
   icases H with (#Hau | #Hrd | #Hk)
   · -- an auth package variable
     iunfold authErrVarIs at Hau
@@ -1128,7 +1128,7 @@ theorem rangeErrDesc_of_grpcErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNa
   · iapply isPkgInit_access $$ Pv
   icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, #Hkf, #Hkc, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, #Hkf, #Hkc, #HM, -, -, #Hbr⟩
   ihave %HM0 : ⌜(M !! kf).isSome ∧ (M !! kc).isSome⌝ $$ []
   · iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk at HM
     icases HM with ⟨%h, -⟩

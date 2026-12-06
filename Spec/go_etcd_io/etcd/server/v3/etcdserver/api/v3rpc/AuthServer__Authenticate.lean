@@ -29,15 +29,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 
 /-- **`as.Authenticate(ctx, r)`**: the server's `Authenticate` (the interface value the `*AuthServer` holds is the
 server, `authServerIs`; the method as the contract `authInnerOk`, over the caller's `P` answering
-`Q`), then `togRPCError` on its error; the outcome `authWrapOut`: the server's response with
-`Q resp nil`, or `nil` and a non-nil error with `Q null` of the server's error. -/
+`Q`), then `togRPCError` on its error; the outcome `authWrapOutP Pm`: the server's response with
+`Q resp nil`, or `nil` and a non-nil error with `Q null` of the server's error and what `togRPCError`
+made of it at the caller's message property `Pm` (`grpcErrOut`), which the premise gives of the
+server's errors (#84 part 2 (W3)). -/
 abbrev v3rpc.AuthServer.Authenticate.spec : Prop :=
-  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF),
+  ∀ (p s : Loc) (ctx : GoInterfaceOk) (r : Loc) (P : IProp GF) (Q : Loc → GoInterface → IProp GF)
+    (Pm : GoString → Prop),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-      v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ctx) r P Q }}
+      v3rpc.authServerIs p s ∗ P ∗ v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ctx) r P Q ∗
+      □ (∀ e0 : GoInterface, Q null e0 -∗ v3rpc.srvErrIs e0 -∗ Q null e0 ∗ v3rpc.errMsgP e0 Pm) }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.AuthServer.ty @!! go!"Authenticate"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOut Q resp err }}
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); v3rpc.authWrapOutP Pm Q resp err }}
 
 end spec
 

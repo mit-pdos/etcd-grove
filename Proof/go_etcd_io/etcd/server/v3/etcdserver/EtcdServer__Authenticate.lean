@@ -113,7 +113,7 @@ theorem EtcdServer.Authenticate.wp_proof
     wp_apply hAS s (GoInterface.ok ast) $$ []
     · iframe #
     (try wp_auto)
-    wp_apply HCP $$ %name %pw [Hrd] as %rev %cerr ⟨Hrd, #HcE⟩
+    wp_apply HCP $$ %name %pw [Hrd] as %rev %cerr ⟨Hrd, #HcE, Hpc, #HnEc⟩
     · iexact Hrd
     (try wp_auto)
     cases cerr with
