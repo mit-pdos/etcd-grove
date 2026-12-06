@@ -109,7 +109,25 @@ theorem delIn_step (x : InM) (hk : x.kind = W64 2) (hx : GenIn x) (σ : KVState)
 
 end pure
 
-/-! ## The far side's state and updates -/
+/-! ## The far side's state -/
+
+section sys
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalContext]
+variable [sem : go.Semantics]
+
+/-- **The far side's state** (see the file header): the cluster's KV state, abstracted by `gstOf`; at
+the global ghost state (a machine's boot share names it). -/
+def kvSys (γk : KVNames) (st : GSt) : IProp GF :=
+  iprop(∃ σ : KVState, etcdKV (Gg := Gg) γk σ ∗ ⌜gstOf σ = st⌝)
+
+instance kvSys_timeless (γk : KVNames) (st : GSt) : Timeless (kvSys (Gg := Gg) γk st) := by
+  unfold kvSys etcdKV; infer_instance
+
+end sys
+
+/-! ## The far side's updates -/
 
 section upd
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -119,13 +137,6 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 variable {G : InM → Prop}
-
-/-- **The far side's state** (see the file header): the cluster's KV state, abstracted by `gstOf`. -/
-def kvSys (γk : KVNames) (st : GSt) : IProp GF :=
-  iprop(∃ σ : KVState, etcdKV γk σ ∗ ⌜gstOf σ = st⌝)
-
-instance kvSys_timeless (γk : KVNames) (st : GSt) : Timeless (kvSys (GF := GF) γk st) := by
-  unfold kvSys; infer_instance
 
 /-- **A write's result** (see the file header): `Φ` of the model's output at `gstOf σ`, which is
 good. -/

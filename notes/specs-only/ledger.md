@@ -22207,3 +22207,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   field `unkRcv : I → GoInterface → IProp GF` (persistent; default `⌜v = unk i⌝`), `wireOk`'s last triple giving
   `unkRcv i x`, and `PendDec.dOk_err` over it (kvremote: `∃ y, x = boxOut y ∗ outOwn y errM`). No change at the default.
 - **Decision.** Pending (for the lead / coordinator-E). Until then kvremote's `Codec.wp_proof` is not ported.
+
+## 2026-12-06: kvremote's `Orch.spec`/`Codec.spec` restated over the owned store `kvR G sys Eop` and `txnFam` (kvscw-tw15, #84)
+
+- **Spec.** `Spec/.../dist/kvremote/Orch.lean` (`kvOrchPre`, its `Orch.spec` unchanged as text) and
+  `Spec/.../dist/kvremote/Codec.lean` (`Codec.spec`), kvremote's own functions.
+- **Defect.** Both named the old store `kvR G γk γc` (fixed values over `TSo`/`linkv.MI`, with a change list `γc`) and
+  porcupine's model `linkvtxnSG` (`linkv.pM TS decOp`), which kvscw-tw14 replaced by the owned `kvR G sys Eop` over
+  `txnFam` (cd8b0337f3): the specs no longer typechecked.
+- **Change (before → after).**
+  - `Codec.spec`: `∀ (G : InPred) (γk : KVNames) (γc : GName), … codecOk (kvR G γk γc) cd` →
+    `∀ (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset), … codecOk (kvR G sys Eop) cd`.
+  - `kvOrchPre ns ops`: `∃ γk γc γ, ⌜bounds⌝ ∗ [∗list] remoteAddr (kvR kvAll γk γc) a ∗ mapCtx (I := VIn kvAll) ∗
+    pendCtx (kvR kvAll γk γc) linkvtxnSG γ ∗ pendLib linkvtxnSG γ linkvtxnSG.M.init ∗ budUnits` →
+    `∃ γk γ, ⌜bounds⌝ (same) ∗ [∗list] remoteAddr (kvRG kvAll (kvSys γk) kvEop) a ∗ mapCtx (I := VIn kvAll) ∗
+    pendCtx (kvRG kvAll (kvSys γk) kvEop) txnFamG γ ∗ pendLib txnFamG γ txnFamG.M.init ∗ budUnits` (same). `kvRG`/`txnFamG`
+    (`kvremote/Store.lean`) are `kvR`/`txnFam` at the global ghost state (values `True`, decoding facts `False`), equal to
+    them by `rfl` under `remoteAddr`/`pendCtx`/`pendLib` (`remoteAddr_kvRG`, `pendCtx_kvRG`, `pendLib_txnFamG`);
+    `kvSys γk st := ∃ σ, etcdKV γk σ ∗ ⌜gstOf σ = st⌝`, `kvEop := srvRaftN ∪ kvN` (`kvremote/NodeUpd.lean`); `kvAll : InM →
+    Prop := True`. The change list `γc` and `kvSys`'s old facts (`GoodKV`, `ChangesGen`, `compacted = 0`, `base`) are gone.
+    `linkvtxnSG` deleted.
+  - `Orch.wp_proof` proved over them (callees `Model.spec`, `Codec.spec`, `Gen.spec`, `remote.Run.spec` at `St := GSt`,
+    `I := VIn kvAll`, `O := VOut`, `F := txnFam`, `dec := kvDec`).
+  - No `TopLevelRobustness`/`TopLevelDefs` text moves. Their consumers (`kvremote/Start.lean` `kvOrchPre` intro,
+    `MembersStart`'s `kvSys_boot`, `AdequacyClient`, dist `Start.lean`'s cache workload over `kvSys … γc`) are to be ported.
+- **Decision.** Proof-internal restatement of kvremote's own specs to the store approved for #84 (lead's tw15 brief).

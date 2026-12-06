@@ -52,6 +52,12 @@ variable [GooseExts]
 /-- **A wire input** (see the file header). -/
 abbrev VIn (G : InM → Prop) := {x : InM // GenIn x ∧ G x}
 
+instance VIn.countable (G : InM → Prop) : Pos.Countable (VIn G) :=
+  .ofInjective (fun x => Pos.Countable.encode x.1) (fun _ _ h => Subtype.ext (Pos.encode_inj h))
+
+instance VOut.countable : Pos.Countable VOut :=
+  .ofInjective (fun y => Pos.Countable.encode y.1) (fun _ _ h => Subtype.ext (Pos.encode_inj h))
+
 /-- An input's bytes, cut to nothing past a slice's length. -/
 def inEnc (x : InM) : List w8 := if (inputBytes x).length < 2 ^ 63 then inputBytes x else []
 
@@ -194,6 +200,100 @@ theorem kvPendDec (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) :
   noObs _ := rfl
 
 end store
+
+/-! ## The store at the global ghost state -/
+
+section global
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
+
+/-- **Every input** (the kv workload's input predicate). -/
+abbrev kvAll : InM → Prop := fun _ => True
+
+/-- **`kvR` as the global ghost state sees it** (a machine's boot share): its values are a machine's
+(`ivAt`/`ovAt` read its heap), so here they are `True`; the rest is `kvR`'s. A service's protocols
+(`remoteAddr`) and the pending invariant (`pendCtx`) never read the values, so at a machine they are
+`kvR`'s (`remoteAddr_kvRG`, `pendCtx_kvRG`, by `rfl`). -/
+def kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF GSt InM (VIn G) VOut where
+  ivAt _ _ := iprop(True)
+  ovAt _ _ := iprop(True)
+  ivAt_persistent _ _ := by infer_instance
+  ovAt_persistent _ _ := by infer_instance
+  encIn i := inEnc i.1
+  encOut o := outputBytes o.1
+  encIn_len i := inEnc_len i.1
+  encOut_len o := o.2.2
+  B := kvB
+  mi := Subtype.val
+  sysState st := iprop(sys st ∗ ⌜kvGood st⌝)
+  good := kvGood
+  sysState_good st := by iintro ⟨-, %h⟩; ipureintro; exact h
+  Eop := Eop
+  unk _ := boxOut errOut
+  encUnk _ := outputBytes errM
+  encUnk_len _ := errM_len
+  reads_stay := kvB_reads_stay
+  ansOk := kvAns
+  ansOk_read := kvAns_read
+
+/-- `txnFam`'s model at the global ghost state (no values: `txnModelG`'s `rep` is `False`). -/
+def txnModelG : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet GSt InM) where
+  M := tM (decL [])
+  rep _ _ _ := iprop(False)
+  ioOk _ _ := iprop(True)
+  ioOk_pers _ _ := by infer_instance
+
+/-- **`txnFam` as the global ghost state sees it**: its decodings and model (`txnFam`'s), no
+decoding facts (`dOk` is `False`). The pending library reads only the decodings and the model, so
+at a machine `pendCtx`/`pendLib` at `txnFamG` are at `txnFam` (`pendCtx_kvRG`, `pendLib_txnFamG`). -/
+def txnFamG : lintest.LinFam GF (linkv.PSet GSt InM) where
+  D := InM × linkv.Ans OutM
+  D_countable := inferInstance
+  M := tSeq
+  dOk _ _ _ := iprop(False)
+  dOk_pers _ _ _ := by infer_instance
+  T := Unit
+  S _ := txnModelG
+  init _ := rfl
+  tab ds := by
+    match ds with
+    | [] =>
+      iintro -
+      iexists ()
+      isplitr
+      · ipureintro; intro e he; cases he
+      · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+    | _ :: _ =>
+      iintro H
+      icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ H with ⟨H, -⟩
+      iexfalso
+      iexact H
+
+end global
+
+section machine
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assumptions]
+variable [π : Net.NetProtoGS] [ρ : RemoteGS]
+
+theorem remoteAddr_kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) (a : GoString) :
+    remoteAddr (Gg := hG.goose_globalGS) (kvRG G sys Eop) a ⊢
+      remoteAddr (Gg := hG.goose_globalGS) (kvR G sys Eop) a := .rfl
+
+theorem pendCtx_kvRG (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) (γ : PendNames) :
+    pendCtx (Gg := hG.goose_globalGS) (kvRG G sys Eop) (txnFamG (GF := GF)) γ ⊢
+      pendCtx (Gg := hG.goose_globalGS) (kvR G sys Eop) (txnFam (GF := GF)) γ := .rfl
+
+theorem pendLib_txnFamG (γ : PendNames) :
+    pendLib (Gg := hG.goose_globalGS) (St := GSt) (J := InM) (txnFamG (GF := GF)) γ
+        (txnFamG (GF := GF)).M.init ⊢
+      pendLib (Gg := hG.goose_globalGS) (txnFam (GF := GF)) γ (txnFam (GF := GF)).M.init := .rfl
+
+end machine
 
 end github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 end Perennial
