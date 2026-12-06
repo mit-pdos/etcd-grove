@@ -249,7 +249,7 @@ either
     (2026-11-04: `init` writes its current meta with txid 1, the fork's `init` is crash-safe,
     a commit only raises it, and `WriteTo` copies a database of txid at least 1; a reader of
     txid 0 would make `ReleasePendingPages` release pages a reader sees,
-    `nonissues/bbolt-txid0-reader-release.md`).
+    `issues/bbolt-init-torn-meta-reader-pages-reused.md`).
   (Round 1's clause "no user value holds a valid meta at a probed offset" is gone: D18's fork
   change makes it unnecessary, and no `Commit` could keep it, since `Put` takes arbitrary bytes.
   The one valid meta this list requires stops the probe at page 0 or page 1.)
@@ -495,21 +495,8 @@ theorem boltState_read_au (γ : BoltName) (D : Data) :
         <{ boltState γ q D', COMM boltState γ 1 D ∗ ⌜D' = D⌝ }> := by
   unfold boltState; exact boltState_read_au' _ _ _
 
-/-- The same for a commit from `D` to `S` (the versioned update `Tx.Commit` takes). -/
-theorem boltState_commit_au (γ : BoltName) (D S : Data) :
-    boltState (GF := GF) γ 1 D ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = D⌝ ∗ boltStateV γ 1 S (ν + 1), COMM boltState γ 1 S }> := by
-  unfold boltState boltStateV; exact boltState_commit_au' _ _ _ _
-
-/-- **A commit update over `boltState` is one over `boltStateV`** (what a caller holding the
-unversioned update gives `Tx.Commit`). -/
-theorem commitAU_of_unversioned (γ : BoltName) (Db Dn : Data) (Q : IProp GF) :
-    AU <{ ∃∃ (D' : Data), boltState (GF := GF) γ 1 D' }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = Db⌝ ∗ boltState γ 1 Dn, COMM Q }> ⊢
-      AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = Db⌝ ∗ boltStateV γ 1 Dn (ν + 1), COMM Q }> := by
-  unfold boltState boltStateV; exact commitAU_versioned _ _ _ _ _
+-- `boltState_commit_au` and `commitAU_of_unversioned` (the commit update `Tx.Commit` takes, whose commit hands
+-- over `boltSynced`, B8′): `ApiCrash.lean`, beside `boltSynced`.
 
 /-- **A read update over `boltState` is one over `boltStateV`** (B9: what a caller holding the
 unversioned read update gives `DB.Begin`, whose update is a family over `(D, ν)`, at `Q (D, _) := Q₀ D`). -/
