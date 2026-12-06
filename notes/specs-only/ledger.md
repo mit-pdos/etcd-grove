@@ -19792,3 +19792,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s wire and generators (W2; #88 workload lead, helper H7; proposed)
+
+- **Spec.** New texts, no existing spec changes, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
+  `enc__{u64,byte1,bool1,str,op,pairs,result}` (`enc.X.spec`: the buffer `encOwn e bs` becomes `encOwn e (bs ++ encX x)`),
+  `dec__{u64,byte1,bool1,str,op,pairs,result,ops}` (`dec.X.spec`: over `decOwn d dq bs ok`; `u64`/`byte1`/`bool1` exact,
+  the others: the rest a suffix, the flag never set, and on an encoding the value, the rest and the flag back, under
+  `ok` for the three with loops), `readFull`, `send` and `recv` (over the net extension's `recvTokL`/`sendTok`/`rdlTok`
+  and a protocol parameter `P`, frames `WireDefs.frame` = `remote.frame`; as `remote`'s `readFull`/`writeFrame`/`readFrame`),
+  `failed`, `bucket`, `key`, `randomValue`, `randomOp` (exact, `GenDefs.lean`'s `genBucket`/`genKey`/`genVal`/`genOp`).
+  Vocabulary: `Proof/.../etcdapi/WireBuf.lean` (`encOwn`, `decOwn`), `GenDefs.lean`, and H6's `WireDefs.lean` (the
+  encoders). SpecPlan: none.
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program (`wire.go`, `check.go`, `server.go`'s `dec.ops`); `notes/bbolt-etcdapi-proof.md`, "W2/W3
+  design", §D and §F.
+- **Change.** Add the 23 texts and the two defs modules. No axiom, no trusted text. Departures from §F: `send` takes no
+  `maxFrame` bound (the header is the body's length whatever it is); `readFull`/`recv` take `recvTokL` (what a read gives)
+  and do not restate the protocol fact (`recvTokL`'s laws give it); `recv` takes and returns `rdlTok` at an unknown
+  deadline; the decoders take the buffer at any fraction `dq`, and `u64`/`byte1`/`bool1` are exact.
+- **Decision.** Pending (a reviewer, then coordinator-E).

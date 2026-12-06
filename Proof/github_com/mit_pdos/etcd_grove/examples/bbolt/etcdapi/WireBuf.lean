@@ -50,12 +50,12 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.As
 /-- **A message being written**: the `enc` at `e` holds the bytes `bs` (its buffer owned, with its
 spare capacity). -/
 def encOwn (e : Loc) (bs : List w8) : IProp GF :=
-  iprop(∃ sl : GoSlice, e ↦ EEnc.mk sl ∗ sl ↦* bs ∗ ownSliceCap w8 sl (DFrac.own 1))
+  iprop(∃ sl : GoSlice, e ↦ github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.enc.mk sl ∗ sl ↦* bs ∗ ownSliceCap w8 sl (DFrac.own 1))
 
 /-- **A message being read**: the `dec` at `d` has the bytes `bs` left (its buffer at `dq`), with
 the flag `ok`. -/
 def decOwn (d : Loc) (dq : DFrac) (bs : List w8) (ok : Bool) : IProp GF :=
-  iprop(∃ sl : GoSlice, d ↦ EDec.mk sl ok ∗ sl ↦*{dq} bs)
+  iprop(∃ sl : GoSlice, d ↦ github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec.mk sl ok ∗ sl ↦*{dq} bs)
 
 end defs
 

@@ -34,7 +34,7 @@ abbrev dec.result.spec : Prop :=
   ∀ (d : Loc) (dq : DFrac) (bs : List w8) (ok : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ decOwn d dq bs ok }}
     (App (Val (d @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec.ty @!! go!"result")) (Val #()))
-  {{ (r : EResult), RET #r; ∃ rest' ok' (ra : ResA), decOwn d dq rest' ok' ∗ resOwn (DFrac.own 1) r ra ∗
+  {{ (r : EResult), RET #r; ∃ (rest' : List w8) (ok' : Bool) (ra : ResA), decOwn d dq rest' ok' ∗ resOwn (DFrac.own 1) r ra ∗
       ⌜rest' <:+ bs ∧ (ok' = true → ok = true) ∧
         ∀ (y : ResA) (rest : List w8), ok = true → bs = encResult y ++ rest →
           ra = y ∧ rest' = rest ∧ ok' = true⌝ }}

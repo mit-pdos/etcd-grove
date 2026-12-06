@@ -34,7 +34,7 @@ abbrev dec.pairs.spec : Prop :=
   ∀ (d : Loc) (dq : DFrac) (bs : List w8) (ok : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ decOwn d dq bs ok }}
     (App (Val (d @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec.ty @!! go!"pairs")) (Val #()))
-  {{ (ps : GoSlice), RET #ps; ∃ rest' ok' (es : List BoltEnt), decOwn d dq rest' ok' ∗ pairsOwn (DFrac.own 1) ps es ∗
+  {{ (ps : GoSlice), RET #ps; ∃ (rest' : List w8) (ok' : Bool) (es : List BoltEnt), decOwn d dq rest' ok' ∗ pairsOwn (DFrac.own 1) ps es ∗
       ⌜rest' <:+ bs ∧ (ok' = true → ok = true) ∧
         ∀ (y : List BoltEnt) (rest : List w8), ok = true → bs = encPairs y ++ rest →
           es = y ∧ rest' = rest ∧ ok' = true⌝ }}

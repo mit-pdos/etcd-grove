@@ -34,7 +34,7 @@ abbrev dec.ops.spec : Prop :=
   ∀ (d : Loc) (dq : DFrac) (bs : List w8) (ok : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗ decOwn d dq bs ok }}
     (App (Val (d @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.dec.ty @!! go!"ops")) (Val #()))
-  {{ (sl : GoSlice), RET #sl; ∃ rest' ok' (ops : List EOp), decOwn d dq rest' ok' ∗ sl ↦* ops ∗
+  {{ (sl : GoSlice), RET #sl; ∃ (rest' : List w8) (ok' : Bool) (ops : List EOp), decOwn d dq rest' ok' ∗ sl ↦* ops ∗
       ⌜rest' <:+ bs ∧ (ok' = true → ok = true) ∧
         ∀ (y : List EOp) (rest : List w8), ok = true → bs = encOps y ++ rest →
           ops = y ∧ rest' = rest ∧ ok' = true⌝ }}
