@@ -1,6 +1,27 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-6, 2026-12-06: `Proof/os` green; item 2 done but `KNE`; WAL sites left)
+## START HERE (WHR-7, 2026-12-06: KNE and the three WAL finishes written, UNBUILT; build RED upstream of them)
+
+- **Commit `1600692aec` (WIP, not built green):** `wp_osPWriteFinishKNE` (`NoIoErrSpecs.lean`) takes `W`, a persistent
+  peek `□ (W -∗ notCrashed -∗ |={E,Ei}=> notCrashed ∗ pwTok ∗ (pwTok ={Ei,E}=∗ W))` and the K accessor from `W`; its commit
+  is over every `e` and closes `W`, then `⌜e = 0⌝ -∗ Φ` (the errno is only known after the fupd). `TailWriter.lean`
+  (`wp_osPWriteFinishK false`, `rw [pwPostK_false]`; `hzf0`/`hgl`/`hT`/`hex0` moved before the split), `TailWriterW.lean`
+  (`K true`), `TailWriterWNE.lean` (`KNE`, peek proved as `#Hpeek`) now open `walInv` as the accessor, no `wp_atomic_nc`;
+  the stall closes `Hclose` with `g0, lay.wr, F` (`walsOk_self`/`tailLay_self`; for `walInvBody_tail` the pure part
+  written inline, no new helper). New: `pwTok_facts` (`Write.lean`), `segResF_flW` (`TailWriter.lean`); `tailLay_self`
+  moved `TruncSupPure` → `TailStepPure`; `TailWriterW` imports `TruncSupPure`.
+- **Build (targets `NoIoErrSpecs`, `TailWriterWNE`, `TruncSup`): RED before reaching them**, first error in a file not
+  touched this session: `GooseLang/Ext/Fs/NoErrSpecsOpenFile.lean:51:52` (`⟨...⟩`: expected `StallOp "Open" → False`),
+  `:51:11` rcases, `:57:40` (`hc : MapLockCovers …` where `autoParam (¬StallOp "Open") FsStepSat.sat._auto_1` is
+  expected), `:57:43`, `:57:76`: `FsStepSat.sat`'s arguments gained a `¬StallOp` premise; the call sites there pass the
+  old argument order. Fix that first (pass the `¬StallOp "Open"` proof, then shift), then rebuild the targets above;
+  every edit of `1600692aec` is unverified.
+- `lib/durable/Write.lean`: main tree's is over `durableExt` (`wp_atomic_nc`, no fs stall), WalTester's uses
+  `wp_notCrashed_acc`; neither touched; whether either is red is unknown until a full build.
+- **Left:** green the above, then the FULL build, `etc/tier-check.py --check`, `etc/bounds-check.py --check`. Plan step 1
+  is NOT complete.
+
+### Earlier START HERE (WHR-6, 2026-12-06: `Proof/os` green; item 2 done but `KNE`; WAL sites left)
 
 - **Green (local builds, commit `0150b75f5b`):** `Fs.{World,Write,Truncate,TruncateBig,Falloc,WpPost,NoIoErrSpecs,
   NoIoErrResize,NoErrSpecsOpen}`, `Proof/os/{CrashOps,CrashStOps,CrashStILLong,WriteChunks,File__WriteAt,
