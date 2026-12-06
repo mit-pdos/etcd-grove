@@ -1471,20 +1471,23 @@ theorem logSmall_of_receipt (log : mvcc.Log) (hrb : receiptBound GF ≤ 2 ^ 62) 
   ipureintro
   unfold txn.LogSmall txn.logChanges; unfold mvcc.logCh at Hm; omega
 
-/-- **A read's log, in the off server's model** (the common part of `etcdState_of_range` and
+/-- **A read's log, in the server's model** (no-mode N3 m5a: from the read view `isServerReadM on`) (the common part of `etcdState_of_range` and
 `etcdState_of_txnRead`): the witness `E.Nx log` of a read view's answer is the model's `kvNx`
 (persistent), and the log's keys are bounded (`read_keys`). -/
-theorem read_kvNx (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
-    isServerRead s E γr ∗ E.Nx log ⊢
+theorem read_kvNx (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (log : mvcc.Log) :
+    isServerReadM on s E γr ∗ E.Nx log ⊢
       |={⊤}=> srvApi.kvNx γr log ∗ ⌜mvcc.LogPutsLe etcdKeyMax log⌝ := by
   iintro ⟨#Hsrd, Hnx⟩
-  ihave #Hinv := srvKVInvs_of_read s E γr $$ Hsrd
-  ihave %hNx := srvKVInvs_kvNx E γr $$ Hinv
+  ihave #Hcore := srvKVCoreM_of_readM on s E γr $$ Hsrd
+  ihave %hNx : ⌜E.Nx = srvApi.kvNx γr⌝ $$ [Hcore]
+  · iunfold srvKVCore at Hcore
+    icases Hcore with ⟨-, -, -, -, -, %h⟩
+    ipureintro; rw [h]; rfl
   ihave #Hkn : srvApi.kvNx γr log $$ [Hnx]
   · rw [← hNx]; iexact Hnx
   ihave Hnx2 : E.Nx log $$ []
   · rw [hNx]; iexact Hkn
-  imod read_keys s E γr log $$ Hsrd Hnx2 with %Hk
+  imod readM_keys on s E γr log $$ Hsrd Hnx2 with %Hk
   imodintro
   iframe Hkn
   ipureintro; exact Hk
@@ -1494,13 +1497,13 @@ the header's revision `r` is the witnessed log's last (reached), and etcd's stat
 prefix is the log's last state restricted to it; the response is the txn package's range at that
 log (`txn.rangeResult`; with `rangeSel_underPfx`, its selection of a range under the prefix is the
 restricted state's). (2026-10-30, `notes/keylen.md`) With the server's read view
-(`isServerRead`, a handler's), whose KV invariant bounds the log's keys (`read_keys`), as
+(`isServerReadM on`, a handler's; no-mode N3 m5a: until then the off view `isServerRead`), whose KV invariant bounds the log's keys (`read_keys`), as
 `etcdState`'s model now requires. (Strict M1: in the model `etcdModelOfServer E γr false`; the
 log is small by its receipt, under `receiptBound GF ≤ 2 ^ 62`, in place of mvcc's `storeSmall`.) -/
-theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
+theorem etcdState_of_range (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
     (o : OpFull) (resp : Loc) (r : w64) (pfx : GoString) (Q : List EntryModel → IProp GF)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isServerRead s E γr ∗ rangeAnsOk E γr c F o resp r Q ⊢
+    isServerReadM on s E γr ∗ rangeAnsOk E γr c F o resp r Q ⊢
       |={⊤}=> ∃ log : Log, ⌜r = W64 ((log.length : Int) - 1) ∧ 2 ≤ log.length ∧
           log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
         □ etcdState (self := etcdModelOfServer E γr false) r pfx (underPfx pfx (stateAfter log)) ∗
@@ -1515,7 +1518,7 @@ theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
-  imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
+  imod read_kvNx on s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
   have hr : sint.Z (W64 ((log.length : Int) - 1)) = (log.length : Int) - 1 := by word
   ihave ⟨#Hst, %Hwf⟩ := etcdState_of_nx_last E γr false log pfx h2 h3 hw hs Hk $$ Hkn
   imodintro
@@ -1530,10 +1533,10 @@ theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : 
 /-- **What a successful read-only `Txn` gives the clients' model** (`txn_end_to_end`'s
 `txnReadAns`): as `etcdState_of_range`, the response the server's run of the transaction at the
 log's last revision. -/
-theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
+theorem etcdState_of_txnRead (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) (r : w64) (pfx : GoString)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
-    isServerRead s E γr ∗ txnReadAns E γr c F t Q resp r ⊢
+    isServerReadM on s E γr ∗ txnReadAns E γr c F t Q resp r ⊢
       |={⊤}=> ∃ log : Log, ⌜r = W64 ((log.length : Int) - 1) ∧ 2 ≤ log.length ∧
           log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
         □ etcdState (self := etcdModelOfServer E γr false) r pfx (underPfx pfx (stateAfter log)) ∗
@@ -1549,7 +1552,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
   icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
-  imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
+  imod read_kvNx on s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
   have hr : sint.Z (W64 ((log.length : Int) - 1)) = (log.length : Int) - 1 := by word
   ihave ⟨#Hst, %Hwf⟩ := etcdState_of_nx_last E γr false log pfx h2 h3 hw hs Hk $$ Hkn
   imodintro
@@ -1691,12 +1694,14 @@ theorem watch_streamHandlerOk [HasExt reflectExt] (p : Loc) (R : WSrv GF) (W : S
   iunfold grpcStreamSpecAt at HSpec
   icases HSpec with ⟨%md, #Hmd, HSpec⟩
   ihave #HtokC0 := auth.ctxToken_of_ctxInMD ci md $$ Hmd
-  ihave #HtokC : iprop(□ (⌜R.E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
+  ihave #HtokC : iprop(□ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
+  ihave #HdisC : iprop(□ (⌜true = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom R.E.authMode i true ={⊤}=∗ False)) $$ []
+  · iintro !> %h; cases h
   ihave HSpec : watchStreamSpec γs R W (auth.mdTokenOf md) Dn $$ [HSpec]
   · iexact HSpec
   ihave #Hup := upOk_watchUp (GF := GF) R
-  iapply (watch_server p R W st γs (watchUp R) Dn ci (auth.mdTokenOf md) cd N₂ N₃ γ₂ γ₃ F₂ F₃)
+  iapply (watch_server p R W st γs (watchUp R) Dn ci (auth.mdTokenOf md) true cd N₂ N₃ γ₂ γ₃ F₂ F₃)
     $$ [HSpec HRt HSt HAux Hrd Hl4]
   · iframe
     iframe #
