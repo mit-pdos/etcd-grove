@@ -22,8 +22,9 @@ for the reading order.)
   `memberGen_boot.law`, P5's `memberStop.law` and the crash law at the keep with the stopped case
   (`memberGenS_crash_law_holds`, P6).
 * `EtcdBootCAt P` (A): `EtcdBootC` at the deployments of a class; its proof for the class (`etcdBootCOff_holds`,
-  `EtcdBootCOff.lean`, over the open laws) is for the class `etcd_safe` closes first: auth off, lease mode `.none`, no compaction mode (the restart specs' scope:
-  `NewServer.specC`'s `ρ.rd.kv.cmp = false`, `memberRestartFacts`' lease mode `.none`).
+  `EtcdBootCOff.lean`, over the open laws) is for the class `etcd_safe` closes first: auth off, lease mode `.none`, no auto-compactor (`sint.Z d.cfg.retention = 0`, the restart specs' scope:
+  `NewServer.specC`'s `AutoCompactionRetention = 0`, `memberRestartFacts`' lease mode `.none`); since the `cmp` removal's
+  A2 (2026-12-06; until then no compaction mode) compacting clients (kind 3) are in it.
 -/
 module
 
@@ -158,7 +159,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
+    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d) (env : GoString → GoString)
     (HEnv : env go!"ETCD_VERIFY" = go!"") (Hbl : env go!"GRPC_BINARY_LOG_FILTER" = go!"")
     (Hfips : crypto.fips140.GodebugFips140Off)
@@ -265,7 +266,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       have Hdir : go!"http://" ++ m.peer ∈ dirD d (memberIdD d i) := by
         rw [hidm', dirD_self d Hidnd i m hm]; simp
       -- the cluster's lease mode `.none` (`memberClOk`): the serve step's lessor tie is vacuous
-      have Hlm : (c.view false).kv.lm = .none := Hcok.2.2.2.2.2.2.2.2.2.1
+      have Hlm : (c.view false).kv.lm = .none := Hcok.2.2.2.2.2.2.2.2.1
       wp_start_folded as ⟨#Hzlg, Htok, #Hcfg, HRg⟩
       iunfold Rg at HRg
       icases HRg with ⟨#Hdf, Hcf', Hslot', Htkb, Hlc4⟩
@@ -427,12 +428,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               simp [LogEntry.toEntries, hblen, ids_length]; omega
             have Hret : d.cfg.retention = W64 0 := by
               have h := Hcls.2.2
-              by_cases h2 : sint.Z d.cfg.retention = 0
-              · word
-              · exfalso
-                unfold cmpOf at h
-                simp only [h2, ↓reduceIte] at h
-                split at h <;> (try split at h) <;> simp at h
+              word
             have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
             have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
             have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
@@ -463,12 +459,14 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             iunfold wal.bootResLeftK at Hwbk
             icases Hwbk with ⟨-, Hwa⟩
             rw [← hdd]
-            -- `NewServer` by the crash-aware law's fresh arm, at auth off and no compaction, the key `srvKeyF ρ`
+            -- `NewServer` by the crash-aware law's fresh arm, at auth off and the names' compaction mode (the `cmp` removal's
+            -- A2, 2026-12-06; until then off), the key `srvKeyF ρ`
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
             -- precondition's `isPkgInit` against `Pesrv` does not finish)
-            have hNSa : NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := hG) .fresh false false
+            have hNSa : NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := hG) .fresh false
+                (memberClD c d boot).γk.cmp
                 (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc) :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ .fresh false false
+              hNS ⟨fl, lctx, nh, gs, th, cr⟩ .fresh false (memberClD c d boot).γk.cmp
             have wpNS := hNSa ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
             simp only [NewServer.specArmF_distK, kvInvM_false, srvErM_false, bootKVOf_false] at wpNS
             (try wp_auto)
@@ -751,7 +749,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               hCrashC ⟨fl, lctx, nh, gs, th, cr⟩
             -- (P4-34) `NewServer` by the crash-aware law's crash arm, at auth off and no compaction, the key
             -- `srvKeyR ρo γm D` (as the first arm: the law at `hG`, the configuration explicit, `generalize`, `iapply`)
-            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hcmp0, hkcmp, hNx, hslg⟩ := Hρb
+            obtain ⟨hraft, hc0', hch', hlog', hpfx, hΦs, hcmp0, hNx, hslg⟩ := Hρb
             ihave #Hpeers : □ ∀ (pid : w64) (a : GoString),
                 ⌜pid ∈ ({ (memberClD c d boot).γ with reg := r } : SrvRaft).vs ∧ pid ≠ memberIdD d i ∧
                   go!"http://" ++ a ∈ dirD d pid⌝ -∗
@@ -816,12 +814,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
               simp [LogEntry.toEntries, hblen, ids_length]; omega
             have Hret : d.cfg.retention = W64 0 := by
               have h := Hcls.2.2
-              by_cases h2 : sint.Z d.cfg.retention = 0
-              · word
-              · exfalso
-                unfold cmpOf at h
-                simp only [h2, ↓reduceIte] at h
-                split at h <;> (try split at h) <;> simp at h
+              word
             have Htb : threadBound etcdDistGF ≤ 2 ^ 28 := by rw [h3]; unfold etcdThreads; omega
             have HrbN : receiptBound etcdDistGF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
             have HwbN : (2 ^ 48 - 1) + 7 + bootWB ≤ backend.wbInit := by unfold bootWB backend.wbInit; omega
@@ -860,7 +853,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                 (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                   simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                v3rpc.maxTxnOpsOk_default (by simp only [memberCfg]; simpa [configOf] using Hret) (hcmp0.trans hkcmp.symm) hNx Htb
+                v3rpc.maxTxnOpsOk_default (by simp only [memberCfg]; simpa [configOf] using Hret) hcmp0 hNx Htb
                 Hrb48 HrbN (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs
                 ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                 (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit)
