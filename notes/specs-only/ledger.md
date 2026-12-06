@@ -159,6 +159,72 @@ One entry per defect, newest first, in this format:
 
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 
+## 2026-12-05: etcd's unary interceptor's own errors may be refusals (#84 (ii) step 2b, S9; pending)
+
+- **Specs.** `v3rpc.newUnaryInterceptor.spec`'s post gains `srvInterceptorNR ic (levelTok 0) v3rpc.learnerReqOk`
+  (`InvGrpcBase.lean`, new: `srvInterceptorOk` whose own-error continuation also takes
+  `notDescIn refusalDescs err`; `srvInterceptorNR_ok` derives `srvInterceptorOk`), keeping `srvInterceptorOk`.
+- **Defect.** `srvInterceptorOk` says nothing of an interceptor's own errors' descriptions: the client cannot tell a
+  refusal (after which its retry interceptor resends a write) from `ErrGRPCNotCapable`,
+  `ErrGRPCInvalidClientAPIVersion` or `ErrGRPCNoLeader`.
+- **Evidence.** `v3rpc/interceptor.go` `newUnaryInterceptor`: its early returns are those three variables (S8's
+  `errVarDescs` gives their descriptions, none in `refusalDescs`) and `ErrGRPCNotSupportedForLearner`, unreachable
+  since step 1 (`EtcdServer.IsLearner.spec_static`: `false`, the members being voters).
+- **Change.** As above; no SpecPlan counterpart (`icEtcdOk`'s would gain the same fact).
+- **Decision.** pending coordinator-E, #84 7442885421.
+
+## 2026-12-05: the proposal's failure errors are free (#84 (ii) step 2b, S1; decided)
+
+- **Specs.** `EtcdServer.processInternalRaftRequestOnce.spec`'s failure arm gains `propFailIs err` (no mode parameter:
+  the auth arm is ungated)
+  (`InvProposer.lean`): one of `etcdserver/errors`' `ErrTooManyRequests`, `ErrRequestTooLarge`, `ErrStopped`,
+  `ErrCanceled`, `ErrTimeout`, `ErrTimeoutDueToLeaderFail`, `ErrTimeoutDueToConnectionLost`, raft's `Propose`
+  errors (`ErrStopped`, `ErrProposalDropped`, or the context's), the auth store's error (ungated: `AuthInfoFromCtx`'s
+  error identity as the current proof has it), or the marshal's (`marshalErrIs`, for now `applyErrIs`: open,
+  `MarshalIRR`'s failure arm, F3). `EtcdServer.parseProposeCtxErr.spec`'s post names its four variables. The carriers
+  of the deposited arm (`raftRequest`, `Put`, `DeleteRange`, `Txn`, `putErr`/`deleteErr`/`txnErrOk(M)`) carry it with
+  `srvMaybeDeposited`. The node contract `raftPropose` (`InvRequest.lean`, a defs-level contract proved from
+  `node.Propose.spec` in `NodeBridge.lean`) gains `raftPropErrIs err` in its post.
+- **Defect.** The failure arm says only `applyErrIs err`: nothing tells the proposal's errors from a refusal.
+- **Evidence.** `v3_server.go:1092-1167`: each `return nil, X` names its `X`; `parseProposeCtxErr`'s `default` is
+  unreachable under its premise (`Canceled ∨ DeadlineExceeded`).
+- **Change.** As above; no SpecPlan counterpart.
+- **Decision.** OK coordinator-E, #84 7437572832 / 7437594051 (step 2b, first tranche).
+
+## 2026-12-05: the checks' and interceptors' errors carry no description in `v3rpc`'s fact (#84 (ii) step 2b, S8; decided)
+
+- **Specs.** `v3rpcInit` (`v3rpc/Base.lean`) gains a last conjunct `errVarDescs`: `errVarDesc g m` (the variable `g`
+  holds an error of description `m`) for the seven `rpctypes` errors of `checkErrVars` and `ErrGRPCNoSpace`,
+  `ErrGRPCNotCapable`, `ErrGRPCInvalidClientAPIVersion`, `ErrGRPCNoLeader`, from `rpctypes`' fact (`etc/gen-init.py`).
+- **Defect.** These errors are returned without `togRPCError`, and `errVarSet` gives only `statusErrOk`.
+- **Evidence.** `rpctypesInit` already holds each description (`error.go`'s literals).
+- **Change.** As above; no SpecPlan counterpart.
+- **Decision.** OK coordinator-E, #84 7437572832 / 7437594051 (step 2b, first tranche).
+
+## 2026-12-05: a read-only `Txn`'s context error has a free prefix (#84 (ii) step 2b, S6; decided)
+
+- **Specs.** `txn.executeTxn.spec`, `txn.txn.spec`, `txn.Txn.spec` (`specRead`'s error arm) and `txnWhyOut`
+  (`ReadWhy.lean`, hence `EtcdServer.Txn.spec`): `mvcc.ctxErrorf err` → `mvcc.ctxErrorfAt go!"applyTxn: failed
+  Range: " err` (`InvStore.lean`: the `%w` chain's first prefix pinned).
+- **Defect.** `ctxErrorf`'s prefixes are free, so the error's description cannot be told from a refusal's.
+- **Evidence.** `executeTxn`'s only wrap is `fmt.Errorf("applyTxn: failed Range: %w", err)` (`txn/txn.go:162`); a
+  nested transaction's error is returned as it is.
+- **Change.** As above; no SpecPlan counterpart.
+- **Decision.** OK coordinator-E, #84 7437572832 / 7437594051 (step 2b, first tranche).
+
+## 2026-12-05: the applied result does not know the chain's auth mode (#84 (ii) step 2b, S2; decided)
+
+- **Specs.** `resultIs`, `resultIsW` (`InvRequest.lean`), `resultIsWOn`, `resultIsM`, `resPostM` (`ReqOn.lean`) gain
+  `⌜y.chain.authOn = E.authOn⌝` (hence `EtcdServer.processInternalRaftRequestOnce.spec`'s and `raftRequest.spec`'s
+  success posts, `appliedErr`). New: `apply.chainStep_noAuthRej`, `needAdminPermission_withHeader_kv`, `kvApplyErrIs`,
+  `appliedErr_kvApplyErrIs` (at `E.authOn = false` a put's, delete's or transaction's applied error is
+  `ErrCorrupt`, `ErrNoSpace` or `txn.checkErrIs`).
+- **Defect.** `y.chain` is free in the result, so `.rejected .auth` is not excluded with auth off.
+- **Evidence.** The apply thread knows `x.chain.authOn = E.authOn` (`applyKV_authOn`); `chainStep`'s auth layer
+  rejects a KV request only if `authMayReject on rq`.
+- **Change.** As above; no SpecPlan counterpart.
+- **Decision.** OK coordinator-E, #84 7437572832 / 7437594051 (step 2b, first tranche).
+
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,
   `Proof/.../api/v3rpc/Defs.lean`); `Spec/.../etcdserver/txn/IsTxnSerializable.lean` (`RET #(txn.txnSerializable t)`);
   `Spec/.../etcdserver/txn/rangeLimit.lean` (`RET #(txn.rangeLimitOf o)`, `Proof/.../txn/RangeModel.lean`), which

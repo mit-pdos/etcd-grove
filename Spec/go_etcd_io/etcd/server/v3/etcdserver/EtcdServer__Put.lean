@@ -78,7 +78,7 @@ abbrev EtcdServer.Put.spec : Prop :=
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗
             hdrBoundM E.authOn s E tok hm) ∨
-          srvMaybeDeposited ρ (irrPut op)))) }}
+          (propFailIs err ∗ srvMaybeDeposited ρ (irrPut op))))) }}
 
 end spec
 
