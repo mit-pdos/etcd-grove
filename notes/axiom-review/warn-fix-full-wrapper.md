@@ -3,7 +3,10 @@
 2026-12-06, kvscw-r1a (#84; coordinator-E 7457326070, step 2, option (a′)). Pins: etcd fork `a86c6b48653c`
 (`etc/goose.py`'s etcd pin; read from the module cache's
 `github.com/upamanyus/etcd/server/v3@v3.0.0-20261205215301-a86c6b48653c`), Go 1.27.3. Fixes
-[warn-torn-ver](warn-torn-ver.md). No Go test: the path is a single call site, below.
+[warn-torn-ver](warn-torn-ver.md). Go evidence both ways: `warn-fix-gotest/` (module `warnfix`;
+`warnfix_test.go.txt`, `go.mod.txt`: rename to run; `GOTOOLCHAIN=go1.27.3 GOPROXY=off go test -v -count=1 -run
+'^TestWarn(Before|After)$'`, and `go test -race -v -count=1 -timeout 30m -run '^TestWarnAfterRace$'`), output
+`warn-fix-gotest/test-output.txt`. The path to the uber-applier is a single call site (below): no Go test of it.
 
 ## What changes, and the claim to back
 
@@ -22,6 +25,18 @@ uber-applier and **claim more**: that whatever their (untranslated) bodies do wi
 uber-applier's `Apply` passes a wrapper whose request is owned read-only as `internalRaftRequestFullIs` says — the
 decoder's frozen cells. The claim to check in Go: **every call of `uberApplier.Apply` passes a freshly decoded,
 never-again-written request**.
+
+## Before and after, in Go
+
+- **Before** (`TestWarnBefore`, the program the old pre admits, warn-torn-ver's re-run at the pin): a goroutine
+  writes `DowngradeVersionTestRequest.Ver` (`""` / 64 MiB) while the warnings format the request: **10/10 child
+  runs die**, `panic: runtime error: unsafe.String: ptr is nil and len is not zero`.
+- **After** (`TestWarnAfter`, a program the new pre admits, as the apply thread meets it): the request decoded by
+  `proto.Unmarshal` into a fresh struct (as `MustUnmarshalMessage` in `apply.Apply`), with a 64 MiB `Ver`, a
+  `Compaction` with `Physical` and a present `AuthEnable`, then only read: four goroutines run the warnings on it at
+  once and a fifth reads `Ver`, `Physical` and `AuthEnable` (read-only sharing, which `↦□` allows); no writer:
+  **10/10 return**. `TestWarnAfterRace` (the same with a 64 KiB `Ver`, under `-race`): **10/10 return, no race
+  report**.
 
 ## Every Go path to `uberApplier.Apply`
 
