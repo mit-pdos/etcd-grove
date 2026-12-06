@@ -153,6 +153,154 @@ theorem wp_tailPWriteStartW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   iintro #Harea Hfd Hk Hv Hm1 Hb1 HΦ
   unfold walAreaOk
   icases Harea with ⟨#Hinv, #Hos, -⟩
+  iapply (wp_atomic_nc (E1 := ⊤) (E2 := (⊤ : CoPset) \ ↑walN) _ _ rfl)
+  iintro Hnc
+  imod walInv_open walCodec Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
+  ihave Hk := (show walTailKey (W := W) dir γ ⊢ walTailKeyLB (W := W) dir γ none false by
+    rw [walTailKeyLB_none]) $$ Hk
+  icases walInvBody_tailW walCodec Mr R jr r s dir γ none false _ m $$ Hb Hk Hv [Hm1] with
+    ⟨%Ls, %cl, %nn, %F, %dw, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm1, Hclose⟩
+  · dsimp only [tailHeld]; iexact Hm1
+  dsimp only [tailHeld]
+  ihave Hk := (show walTailKeyLB (W := W) dir γ none false ⊢ walTailKey (W := W) dir γ by
+    rw [walTailKeyLB_none]) $$ Hk
+  obtain ⟨hdw, hl, hs, htg, hW, ⟨ents, habs⟩, hcut0, hZ, hB, -⟩ := hp
+  simp only [tailG, Prod.mk.injEq] at htg
+  obtain ⟨hH, hmd, hcuts, hwrl, hino, hF⟩ := htg
+  have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
+  obtain ⟨hsz, -, -, -⟩ := habs.metas g0 (List.mem_of_getLast? hg0)
+  unfold segResF segRes
+  rw [← hF]
+  dsimp only
+  icases Hseg with ⟨Hm2, Hb2⟩
+  rw [← hino]
+  icases osMeta_agree' _ _ _ _ _ $$ Hm1 Hm2 with %hmm
+  subst hmm
+  icases osBytes_agree d.ino _ _ 0 bs g0.bs (by rw [hm.1, hsz]) $$ Hb1 Hb2 with %hbb
+  subst hbb
+  have hlen : g0.bs.length = g0.om.size := hm.1
+  -- the write is past the synced bytes
+  have hso : lay.so ≤ off.toNat := by
+    obtain ⟨hso', -, -, hwb, -⟩ := habs.lastWin g0 hg0
+    rcases hre with he | ⟨q, hq, hq0⟩
+    · omega
+    · refine Nat.le_of_not_lt fun hlt => ?_
+      have hbl : off.toNat < g0.bs.length := by omega
+      have hy : g0.bs[off.toNat]? = some (g0.bs.getD off.toNat (0, [])) := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbl]; rfl
+      rcases habs.low g0 hg0 off.toNat _ hy (by omega) with ⟨-, hold⟩ | ⟨-, h2, -⟩
+      · rw [decide_eq_true hlt] at hold
+        have := hold.synced_stamps q hq
+        omega
+      · omega
+  ihave Hm := (osMeta_halves _ _).2 $$ [Hm1 Hm2]
+  · iframe
+  icases (osBytes_split3 d.ino g0.om g0.bs off.toNat data.length _ hlen).1 $$ Hb1 with ⟨Hp1, Hr1, Hs1⟩
+  icases (osBytes_split3 d.ino g0.om g0.bs off.toNat data.length _ hlen).1 $$ Hb2 with ⟨Hp2, Hr2, Hs2⟩
+  ihave Hrg := (osBytes_halves _ _ _).2 $$ [Hr1 Hr2]
+  · iframe
+  have hlo : cfLo g0.om off.toNat = off.toNat := by unfold cfLo; omega
+  ihave Hrg := (show osBytes d.ino (cfLo g0.om off.toNat) (DFrac.own 1)
+      (cfRange g0.om g0.bs off.toNat data.length) ⊢ osBytes d.ino off.toNat
+      (DFrac.own 1) (cfRange g0.om g0.bs off.toNat data.length) by rw [hlo]) $$ Hrg
+  have hrl : (cfRange g0.om g0.bs off.toNat data.length).length =
+      min (off.toNat + data.length) g0.om.size - off.toNat := by
+    unfold cfRange; rw [hlo]; simp only [List.length_take, List.length_drop, cfHi]; omega
+  imod (fupd_mask_subseteq (show (⊤ : CoPset) \ ↑walN ⊆ (⊤ : CoPset) \ ↑walN from fun _ h => h)) with Hid
+  imodintro
+  iframe Hnc
+  iapply wp_osPWriteStart fd off data dq d g0.om (cfRange g0.om g0.bs off.toNat data.length)
+    osN_sub_nwal hwr hoff0 hin hd hrl $$ Hos Hfd Hm Hrg []
+  · rw [hm.2.1]; unfold mcellsAny; iapply BigSepM.bigSepM_empty.2; iempintro
+  iintro %t %n %hfr Hfd Htok
+  have hn : 0 < n := hfr.2.2
+  let fl : SegFl := ⟨t, off.toNat, data, n, g0.om, g0.bs, none⟩
+  let g' := segAnnW g0 off.toNat data n
+  let F' : GMap Ino SegFl := <[g0.ino := fl]> F
+  have hpre' : data <+: (segStream walCodec Mr dw lay.cuts lay.cuts.length).drop off.toNat := by
+    rw [← hcuts]; rw [hH, hmd] at hS; exact hS
+  have hoff1 : 0 < off.toNat := by have h1 := walAbsD_so_pos habs; omega
+  have habs' : ∀ ents', WalAbsD walCodec Mr dw lay ents' →
+      WalAbsD walCodec Mr dw (tailLay lay pre g' lay.wr) ents' := fun ents' h =>
+    walAbsD_announceW h hs hso hin hpre' hn hZ (fun b hb => hm.2.2.1.pc_isSome hb) hm.2.2.2.2.2.1
+      hm.2.2.2.2.2.2
+  have hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z := fun z hz => by
+    rw [hlen]; exact hm.2.2.1.ge z hz
+  have hzf' : ∀ z, g'.om.zf = some z → g'.bs.length ≤ z := by
+    intro z hz
+    rw [show g'.bs.length = g0.bs.length from segAnnW_length hin hlen]
+    simp only [g', segAnnW_om, wrMeta_zf, cfMeta, announce_zf, Option.map_eq_some_iff] at hz
+    obtain ⟨z0, hz0, rfl⟩ := hz
+    have := hzf0 z0 hz0
+    split <;> omega
+  have hstep : TailCrashStepF walCodec Mr dw lay pre g0 g' lay.wr cl nn := by
+    intro e0 hF hndF
+    have hF' := walAbsD_full_tail habs hF (habs' ents habs) hs rfl rfl hndF rfl rfl (Nat.le_refl _)
+    rw [← tailLay_unpurge] at hF'
+    exact tailCrashStep_any walCodec_ok hF hF' hZ hB hndF (by simp [hs]) rfl hzf0 hzf'
+  imod tailVar_update γ _ _ (tailG dw (tailLay lay pre g' lay.wr) g'.ino (F' !! g'.ino)) $$ Hv Hv'
+    with ⟨Hv, Hv'⟩
+  ihave Hb := Hclose $$ %g' %lay.wr %F' [] [Htok Hp2 Hs2] Hv'
+  · ipureintro
+    exact ⟨hino.symm, rfl, fun i hi => GMap.lookup_insert_ne _ _ (fun h => hi (h.symm.trans hino.symm)),
+      Or.inl rfl,
+      walsOk_tailA hW hdw hl hs rfl rfl (by simp [g', segAnnW_om, hcut0]) habs' hstep,
+      fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ h => by cases h⟩
+  · rw [show F' !! g'.ino = some fl from GMap.lookup_insert _ _ _]
+    dsimp only [fl]
+    rw [show g'.ino = d.ino from hino.symm]
+    iframe Htok Hp2 Hs2
+    ipureintro
+    exact segAnnW_ok hin hd hlen hcut0 hoff1
+  imod Hid
+  imod Hcl $$ [Hb]
+  · iexists s; iexact Hb
+  imodintro
+  have e : tailG dw (tailLay lay pre g' lay.wr) g'.ino (F' !! g'.ino) =
+      ((H, md, cuts, wr, d.ino, some fl) : TailG) := by
+    rw [show F' !! g'.ino = some fl from GMap.lookup_insert _ _ _]
+    simp only [tailG, tailLay, g', segAnnW, segAnn]
+    rw [hH, hmd, hcuts, hwrl, hino]
+  rw [e]
+  iapply HΦ $$ %t %n %(⟨hn, hoff1⟩ : 0 < n ∧ 0 < off.toNat) Hfd
+  unfold walTailFlW
+  iframe Hk Hv Hp1 Hs1
+
+/-- **The second step of a `pwrite` on the tail, from inside the file** (see the file header): the `k`
+bytes written (`wp_osPWriteFinishK true`), the write position past them (or where it was), the file idle;
+the size `pwSize` (below `maxBytes` if it grew: `PwCut`); the program's tail facts `TailMetaL`, and
+`TailMetaW` after a write of all of its data up to `E`; the write's range carries its candidate on every
+byte the file has after it. -/
+theorem wp_tailPWriteFinishW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
+    (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino)
+    (fl : SegFl) (E : Nat) (Φ : val → IProp GF) (hrz : fl.rz = none) (hn : 0 < fl.n)
+    (hm : TailMetaL fl.m fl.bs E) (hoffl : fl.off ≤ fl.m.size) (hwrf : fl.off ≤ wr)
+    (hE : fl.off + fl.data.length ≤ E) (hS : fl.data <+: (tailStream Mr H md cuts).drop fl.off) :
+    ⊢ walAreaOk walCodec Mr R jr r -∗
+      walTailFlW dir γ (H, md, cuts, wr, i, some fl) i fl -∗
+      (∀ (k : Nat) (e : w64) (zs : List Cands),
+        ⌜k ≤ fl.data.length ∧ ((k = fl.data.length ∨ 0 < k) ∧ e = 0 ∨ e ≠ 0) ∧
+          (k = 0 ∨ fl.off + k ≤ maxBytes) ∧
+          TailMetaL (pwPostK true fl.m fl.off fl.data k fl.n)
+            (finBytes fl.m fl.bs fl.off fl.data k fl.n zs) E ∧
+          (k = fl.data.length → fl.off + fl.data.length = E →
+            TailMetaW (pwPostK true fl.m fl.off fl.data k fl.n)
+              (finBytes fl.m fl.bs fl.off fl.data k fl.n zs)) ∧
+          (pwPostK true fl.m fl.off fl.data k fl.n).size = pwSize fl.m.size fl.off k ∧
+          (∀ b, fl.off ≤ b → b < fl.off + fl.data.length → b < pwSize fl.m.size fl.off k →
+            (fl.data.getD (b - fl.off) 0, fl.n) ∈
+              ((finBytes fl.m fl.bs fl.off fl.data k fl.n zs).getD b (0, [])).2)⌝ -∗
+        walTailKey (W := W) dir γ -∗
+        tailVar (W := W) γ ((H, md, cuts, max wr (fl.off + k), i, none) : TailG) -∗
+        osMeta i (DFrac.own (1 : Qp).half) (pwPostK true fl.m fl.off fl.data k fl.n) -∗
+        osBytes i 0 (DFrac.own (1 : Qp).half) (finBytes fl.m fl.bs fl.off fl.data k fl.n zs) -∗
+        Φ (PairV (#(W64 k)) (#e))) -∗
+      WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV fl.t))) {{ Φ }} := by
+  iintro #Harea Hfl HΦ
+  unfold walTailFlW
+  icases Hfl with ⟨Hk, Hv, Hp1, Hs1⟩
+  unfold walAreaOk
+  icases Harea with ⟨#Hinv, #Hos, -⟩
   iapply wp_osPWriteFinishK true fl.t i fl.off fl.data fl.m (cfRange fl.m fl.bs fl.off fl.data.length)
     fl.n osN_sub_nwal $$ Hos
   iintro Hnc
@@ -252,7 +400,8 @@ theorem wp_tailPWriteStartW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
     exact ⟨rfl, rfl, fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), Or.inr hZ,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp only [g', segFinW]; rw [pwPostK_cut]; exact hmc) habs' hstep,
       fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ h => by cases h⟩
-  · rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
+  · unfold segResF
+    rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only
     unfold segRes
     dsimp only [g', segFinW]

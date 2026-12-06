@@ -337,7 +337,8 @@ theorem wp_tailPWriteFinish (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
     · exact hexF
     · intro ents' habs'; exact walAbsD_finish habs' hs hex0 hok hin (by omega) hk hn
     · exact ⟨fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), rfl⟩
-  · rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
+  · unfold segResF
+    rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only
     unfold segRes
     dsimp only [g', segFin]

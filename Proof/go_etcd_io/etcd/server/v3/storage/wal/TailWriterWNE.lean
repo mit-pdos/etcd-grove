@@ -206,7 +206,8 @@ theorem wp_tailPWriteFinishWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal) 
     exact ⟨rfl, rfl, fun i' hi => GMap.lookup_delete_ne _ (Ne.symm hi), Or.inr hZ,
       walsOk_tailA hW hdw hl hs rfl rfl (by simp only [g', segFinW]; rw [pwPostK_cut]; exact hmc) habs' hstep,
       fun K c h => dirKeysOk_tailA hW hdw hl hstep h, trivial, fun _ h => by cases h⟩
-  · rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
+  · unfold segResF
+    rw [show F' !! g'.ino = none from GMap.lookup_delete_eq _ _]
     dsimp only
     unfold segRes
     dsimp only [g', segFinW]
