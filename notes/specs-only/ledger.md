@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88) mints the saved file's time receipt (`boltImageRcpt`, inside `fileHoldsMDurS`) for any stream, false of Go; narrowed to take `⧖ T` and a bound `boltImageLe t T` of every complete image (the "T-form"; approved by coordinator-E, #88 7453319411)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (its proof file is an
+  axiom). SpecPlan's `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` is over an
+  opaque `dbReader r img` with no receipt (below its abstraction): nothing to converge, no SpecPlan edit.
+- **Defect.** The post's `snapSaved γd id` puts the file in the snapshot directory's invariant as `fileHoldsMDurS`, whose
+  `boltImageRcpt` is the time receipt `⧖ txid` of the image's txid; the premise bounds the stream's bytes only by
+  `boltImage` (txid below `2^63`), so a caller with a reader of a crafted image (txid `2^61`) gets a receipt the program
+  never earned, and with `ReceiptBoundLe GF (2^60)` a false proof. `SaveDBFrom` copies bytes and parses nothing.
+- **Evidence.** `examples/axiomcx/savedbrcpt` (Go, deterministic), `notes/axiom-review/savedbfrom-rcpt.md`; the design
+  `/shared/tmp/zeldovich-coordinator/issue88/savedb/FIX.md`; the non-author review of receipts' globality across machines
+  (`review-rcpt-global.md` there; its five conditions are in the new docstrings).
+- **Change (before → after).** One binder `T : Nat`; premise `∀ t, Φ (r0 ++ t) → backend.boltImage t D` →
+  `∀ t, Φ (r0 ++ t) → backend.boltImage t D ∧ backend.boltImageLe t T`; pre `… ∗ □ img id D` → `… ∗ □ img id D ∗ ⧖ T`;
+  post unchanged. New vocabulary: `bbolt.boltImageLe` (sealed, bbolt's API; the bound inside `fileRcpt`) with the proved
+  law `boltImageRcpt_of_le`, and `backend.boltImageLe`. The new spec is implied by the old (it only narrows). The receipt
+  is threaded from the sender's read transaction (`bbolt.boltTxLe`, `Tx.WriteTo`, backend `snapLe`/`snapshot.WriteTo`,
+  `newSnapshotReaderCloser`, `createMergedSnapshotMessage`, `netSnapBundle`, `snapBundleTo`, `snapSReq`), all proved.
+- **Decision.** Approved by coordinator-E (#88 7453319411: the T-form exactly, `boltImageLe` sealed, the law proved,
+  `T` tied to the stream's property in `snapSReq`, never a free-standing `∃ T, ⧖ T`); on `i88-savedb/2026-12-06`.
+
 ## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
 
 - **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,

@@ -321,7 +321,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
         · exfalso; exact Hns ⟨Hif, Hpath, clusterHdrOk_of_check Hview Hcid⟩
         rw [show ((raftHttpNet Rh).proto a).sreq R γk Pre Φ = snapSReq Rh R γk Pre Φ from rfl]
         iunfold snapSReq at Hsreq
-        icases Hsreq with ⟨%st0, %bs0, %sn, %D, %Hs0, #HP, #Hdep, #Himg⟩
+        icases Hsreq with ⟨%st0, %bs0, %sn, %D, %Tb, %Hs0, #HTb, #HP, #Hdep, #Himg⟩
         obtain ⟨Hw0, Hwe0, Hbl0, Hto0, Hty0, Hsn0, Hrs0, HPre, HPhi⟩ := Hs0
         -- `dec := &messageDecoder{r: r.Body}`; `dec.decodeLimit(snapshotLimitByte)`
         iStructNamedSuffix «$r0» "_d"
@@ -419,7 +419,7 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
           ihave #Hsro := http.bodyStream_streamReaderOk hBodyRead rd Pre Φ
             (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
           wp_apply hSave hv.snapshotter' sd rd (http.bodyStream rd Pre Φ) Pre Φ _ (msgFrame bs)
-              sn.Metadata'.Index' D γd Rh.γn.N.img Rm
+              sn.Metadata'.Index' D γd Rh.γn.N.img Rm Tb
               (fun t ht => by
                 obtain ⟨t', he, hi⟩ := HPhi _ ht
                 rw [List.append_cancel_left he]; exact hi) $$ [$Hbs]

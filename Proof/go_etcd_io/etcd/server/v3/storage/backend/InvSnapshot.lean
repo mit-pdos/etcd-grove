@@ -65,6 +65,13 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 `boltImage`, what bbolt's proved `Tx.WriteTo` writes, until then opaque). -/
 def boltImage [GooseExts] (bs : List w8) (D : Data) : Prop := bbolt.boltImage bs D
 
+/-- **The txid of the committed state the bytes `bs` are an image of is at most `T`** (#88, the fix
+of `SaveDBFrom`'s receipt): bbolt's `boltImageLe`, under the backend's name (as `boltImage`). A
+snapshot's stream's bytes have their txid bounded by the bound its read transaction named before the
+write (`snapOpenQ_le`, `snapshot.WriteTo`); with `⧖ T` it is their receipt
+(`bbolt.boltImageRcpt_of_le`). -/
+def boltImageLe [GooseExts] (bs : List w8) (T : Nat) : Prop := bbolt.boltImageLe bs T
+
 section preds
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -203,6 +210,46 @@ theorem snapOpenQ_half (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
       iframe Hg1 Hg2
     · iapply (txLive_split_half tx γd q _).2
       iframe Hl1 Hl2
+
+/-- bbolt's `boltTxLe` at the program's file extension is persistent. -/
+instance onFs_boltTxLe_persistent (tx : Loc) (γd : DBNames) (T : Nat) :
+    Persistent (onFs (GF := GF) (bbolt.boltTxLe tx γd T)) := by
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · rw [onFs_none hfs]; infer_instance
+  · rw [onFs_some hfs]; infer_instance
+
+/-- **A share `q` of the snapshot `sp` open over `D`, whose read transaction's txid is at most `T`**
+(#88, the fix of `SaveDBFrom`'s receipt): `snapOpenQ` with bbolt's `boltTxLe` of its transaction. What
+`snapshot.WriteTo` takes, to bound the txid of the bytes it writes by `T` (`boltImageLe`), a bound
+named, with its receipt, before the write (`snapOpenQ_le`). -/
+def snapOpenLe (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) : IProp GF :=
+  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd ∗ ghostVar γ q (tx, γd) ∗
+    txLive tx γd q (bbolt.TxView.ro D) ∗ onFs (bbolt.boltTxLe tx γd T))
+
+/-- **An open snapshot names a bound of its transaction's txid, with its receipt** (#88; bbolt's
+`boltTx_le`). -/
+theorem snapOpenQ_le (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
+    snapOpenQ (GF := GF) sp D γ q ⊢ ∃ T : Nat, ⧖ T ∗ snapOpenLe sp D γ q T := by
+  unfold snapOpenQ snapOpenLe
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [txLive, onFs_none hfs]
+    iintro ⟨%tx, %γd, -, -, H⟩
+    iexfalso; iexact H
+  · simp only [txLive, onFs_some hfs]
+    iintro ⟨%tx, %γd, #Ha, Hg, Hl⟩
+    icases bbolt.boltTx_le tx γd q D $$ Hl with ⟨Hl, %T, #HT, #Hle⟩
+    iexists T
+    iframe HT
+    iexists tx, γd
+    iframe Ha Hg Hl Hle
+
+/-- `snapOpenLe` is `snapOpenQ` with more. -/
+theorem snapOpenLe_snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) :
+    snapOpenLe (GF := GF) sp D γ q T ⊢ snapOpenQ sp D γ q := by
+  unfold snapOpenQ snapOpenLe
+  iintro ⟨%tx, %γd, #Ha, Hg, Hl, -⟩
+  iexists tx, γd
+  iframe Ha Hg Hl
 
 end snap
 
