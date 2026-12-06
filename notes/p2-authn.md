@@ -903,3 +903,197 @@ Every message differs from `authNotEnabledDesc` (`"etcdserver: authentication is
 - S2: `EtcdServer.Authenticate`, plus the two new lemmas.
 - (a3): `AuthnServedOn.lean`'s `etcd_authenticateHandlerOk`, `SvcOnDefs`, `S2Interim`, and the dist client's
   `Authenticate` users.
+
+## 9. (a3), the exact texts (2026-12-06; pending coordinator-E)
+
+Drafted against `p2-a3/2026-12-06` at `6baa0e34e4`, which has (iv), (a1), (a2), (a6), S1 and S2 built. Nothing below is
+edited until coordinator-E's OK. Paths are short: `v3rpc/` is `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/`,
+`dist/` is `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/`.
+
+### 9.1 The table lemma `authNotEnabled_of_grpcErrOut` (`v3rpc/ServerKVOn.lean`, after `rangeErrDesc_of_grpcErrOut`, :1244)
+
+New; nothing is replaced.
+
+```lean
+theorem authNotEnabled_of_grpcErrOut (M : auth.AuthMode) (e0 e : GoInterface) (hne : e0 ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ⊢
+      authnErrIs e0 -∗
+      grpcErrOut (fun m => m ≠ go_etcd_io.etcd.cache.v3.authNotEnabledDesc) e0 e -∗
+      auth.notEnabled M e0 -∗
+      ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs e m ∗
+        (⌜m = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict M false)
+```
+
+Changes from §8's text:
+- `hne` is added. It comes from `authWrapOutP`'s error arm (`v3rpc/InvAuthServer.lean:93`).
+- `isPkgInit auth` is dropped. No case needs it, because the key fact comes from `grpcErrOut`'s own `↦□ ka`.
+
+How each case is proved, by `grpcErrOut`'s three branches (`v3rpc/InvKV.lean:333`):
+
+- **Pass-through** (`e = e0 ∗ ctxPassed e0`):
+  - `authnErrIs e0` (`etcdserver/InvProposer.lean:821`) says a context error among the server's errors is a leaf without `Is`. `ctxPassed` (`InvKV.lean:317`) therefore puts `e0` at `context.Canceled` or `DeadlineExceeded`.
+  - `ctxErrDescs` (`v3rpc/Base.lean:329`, from `v3rpcInit` as in `rangeErrDesc_of_grpcErrOut`) gives that value's description, which is not `authNotEnabledDesc`. The wand holds vacuously.
+  - **Input: `authnErrIs`, `ctxErrDescs`.**
+- **Mapped** (`M !! e0 = some e`):
+  - `grpcErrMapAuthOk_val` (`Base.lean:250`, the predicate at :166) gives `descIs e mv` and `mv = authNotEnabledDesc → e0 = ka`.
+  - `grpcErrOut` gives `globalAddr auth.ErrAuthNotEnabled ↦□ ka`. With `hne` this is `authErrOf .authNotEnabled e0` (`auth/Steps.lean:728`).
+  - `auth.notEnabled M e0` (`auth/InvAuth.lean:3304`) then gives `enabledVerdict M false`.
+  - **Input: `grpcErrMapAuthOk`'s `ka` key, `notEnabled`.**
+- **Fallback** (`M !! e0 = none`, `∃ m, descIs e m ∗ ⌜m ≠ authNotEnabledDesc⌝`): the wand holds vacuously.
+  - `errMsgP_of_authnErrIs` (`ServerKVOn.lean:953`) is not used by the lemma. It is the handler's input: it discharges `AuthServer.Authenticate.spec`'s premise at `Pm`, and that premise is what puts `P` into this branch (9.3).
+
+### 9.2 The client contract (`Proof/go_etcd_io/etcd/client/v3/AuthnSpec.lean`)
+
+**Before** (:49-52 and :69-71). This text is kept unchanged:
+
+```lean
+def etcdAuthenticateSpecW (γa : auth.AuthNames) :
+    GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun (m : GoString × GoString) (Φ : GoString → IProp GF) =>
+    iprop(∀ t, auth.tokIssued γa t m.1 -∗ Φ t)
+def etcdAuthenticateSpec (γa : auth.AuthNames) : GrpcSpec (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+  etcdAuthenticateSpecW γa
+```
+
+It stays because the single-process results register it:
+- `etcd_kv_auth_served_on`'s `etcdAuthnMethod` (`AuthnServedOn.lean:288`), `authTokReg_of` (:59), `ServeLaws.lean:106`;
+- the examples `auth/{Run,MainServe}`, `authN/run`, `auth3/run`, `authlease/run`, `dist/client/AuthLeaseEnv`;
+- the `barrier` specs of `authN`, `auth3`, `authlease`.
+
+Their statements do not change. Moving them to the metadata form is a later, optional step: it would strengthen
+`New`'s registration (`authTokReg`), and nothing needs that now.
+
+**After.** The following is added beside it, modelled on `etcdUserAddSpecV` (`dist/SvcOnDefs.lean:382-388`, `(□ ∀ d, Ψe d) ∗ …`):
+
+```lean
+/-- **etcd's `Authenticate` with auth on at `γa`, at the call's metadata** (#84 part 2 (a3)): a reply's token was
+issued to the user named, whose password the store checked (`passwordChecked … nil`: auth on, the user present at
+`rev`); an error's description is `ErrAuthNotEnabled`'s gRPC one (`authNotEnabledDesc`, the one `getToken` turns
+into a success with no token, `client.go:299`) only if auth was off at some recorded state of `γa`; other
+descriptions say nothing. -/
+def etcdAuthenticateSpecWMd (γa : auth.AuthNames) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on γa) false) -∗ Ψe d) ∗
+    ∀ t, auth.tokIssued γa t m.1 -∗ (∃ rev : w64, auth.passwordChecked (.on γa) m.1 rev GoInterface.nil) -∗ Φ t)
+
+def etcdAuthenticateSpecMd (γa : auth.AuthNames) :
+    GrpcSpecMd (GF := GF) pbAuthenticateRequest pbAuthenticateResponse :=
+  etcdAuthenticateSpecWMd γa
+
+/-- The plain spec is the metadata form at every metadata (its caller gives every error's `Ψe`). -/
+theorem etcdAuthenticateSpecWMd_of (γa : auth.AuthNames) md m Φ Ψe :
+    (□ ∀ d, Ψe d) ∗ etcdAuthenticateSpecW γa m Φ ⊢ etcdAuthenticateSpecWMd γa md m Φ Ψe
+```
+
+`New_user_dist` (`Spec/.../dist/NewUserDist.lean:44-59`) keeps its statement text unchanged. Its new `_D` lemma (9.3) shows that the entry holds at the continuation `New`'s `getToken` needs:
+- **success:** `Φ t := tokLogD Γ.kv.rlog t u ∗ ∃ rev, passwordChecked (.on (Γ.au mid)) u rev nil`, the post's left disjunct;
+- **error:** `Ψe d := ⌜d = authNotEnabledDesc⌝ -∗ enabledVerdict (.on (Γ.au mid)) false`. When `getToken` matches the description and `New` succeeds with no token, this gives the right disjunct. Any other description is `err ≠ nil ∧ cl = null`.
+
+### 9.3 The view entry and the table
+
+**`dist/SvcOnDefs.lean:374-377`** (trusted text). **Before:**
+
+```lean
+def etcdAuthenticateSpecV (Γ : DistView) : GoString × GoString → (GoString → IProp GF) → IProp GF :=
+  fun m Φ => iprop(∀ t, tokLogD Γ.kv.rlog t m.1 -∗ Φ t)
+```
+
+**After.** The same name, which now takes `mid` and the metadata:
+
+```lean
+/-- **`Authenticate` at member `mid`, auth on** (#84 part 2 (a3)): `client.etcdAuthenticateSpecWMd` at the member's
+names `Γ.au mid`, the token's issue replaced by its binding in the requested log (`tokLogD`, R1). In `etcdSvcOn`. -/
+def etcdAuthenticateSpecV (Γ : DistView) (mid : w64) :
+    GrpcMd → GoString × GoString → (GoString → IProp GF) → (GoString → IProp GF) → IProp GF :=
+  fun _md m Φ Ψe => iprop(
+    (□ ∀ d, (⌜d = go_etcd_io.etcd.cache.v3.authNotEnabledDesc⌝ -∗ auth.enabledVerdict (.on (Γ.au mid)) false) -∗ Ψe d) ∗
+    ∀ t, tokLogD Γ.kv.rlog t m.1 -∗
+      (∃ rev : w64, auth.passwordChecked (.on (Γ.au mid)) m.1 rev GoInterface.nil) -∗ Φ t)
+```
+
+The docstring (:370-373) loses "Not in `etcdSvcOn` …". It is AO3's entry, refuted for allowing every error with no content (`notes/axiom-review/p2-AO3.md`), with the error clause and `passwordChecked` added.
+
+**`dist/S2Interim.lean`** (trusted text).
+- `etcdSvcOn`'s Authenticate arm (:416-417). **Before:**
+  ```lean
+  else if name = go!"/etcdserverpb.Auth/Authenticate" then
+    etcdSvcRest Γ mid name
+  ```
+  **After:**
+  ```lean
+  else if name = go!"/etcdserverpb.Auth/Authenticate" then
+    some (.unary ⟨authenticateReqWire, authenticateRespWire, authon.etcdAuthenticateSpecV Γ mid, false⟩)
+  ```
+  - The wire parts `authenticateReqWire`/`authenticateRespWire` (:97-103) are already there, unused until now.
+  - Their docstring loses "unused by `etcdSvcOn`".
+  - The flag `false` is the other auth-on entries'.
+- The docstrings that name Authenticate as `etcdSvcRest`'s are updated: the header (:10, :45), `etcdSvcOn`'s (:375-396, the paragraph on AO2's refuted entry) and `etcdSvc`'s (:442).
+- `etcdSvcRest` (:53) stays, because `LeaseTimeToLive` (:412-413) still uses it.
+- The comment lines in `Spec/.../dist/ServeDistCanonical.lean` (:45, :86) that list Authenticate under `etcdSvcRest` are updated. No statement there changes.
+
+**The handler proof** (`client/v3/AuthnServedOn.lean`). The new theorem is `etcd_authenticateHandlerOkMd`, with the same premises as `etcd_authenticateHandlerOk` (:96-103), at `grpcHandlerOwnOkMd … (authnSlot s E γr) (etcdAuthenticateSpecMd γa)`. The steps:
+- **`authnAns`** (:84-89) gains:
+  - on `nil`: `∃ rev, auth.passwordChecked (.on γa) name rev nil`;
+  - on an error: `⌜err ≠ nil⌝ -∗ auth.notEnabled (.on γa) err ∗ authnErrIs err`.
+
+  Both come from `EtcdServer.Authenticate.spec`'s post (`Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate.lean:76-79`), which (a2)/S2 already give. The inner proof (:129-157) drops them with `-` today.
+- **`AuthServer.wp_Authenticate`** (:158) is applied at `Pm := (· ≠ authNotEnabledDesc)` instead of `fun _ => True` (`Spec/.../v3rpc/AuthServer__Authenticate.lean:36-46`).
+  - Its premise (:162-166, the (W3) comment goes) is proved from `authnAns`'s error clause, using `srvErrIs e0`'s `e0 ≠ nil` (`InvKV.lean:247`), by `errMsgP_of_authnErrIs`.
+  - `isPkgInit auth`, `etcdserver.errors` and `raft` are taken from `isPkgInit etcdserver` by `isPkgInit_access`.
+- **The outcome.**
+  - `authWrapOutP` (`InvAuthServer.lean:89`) is kept, without the forgetful `authWrapOut_of_P` (:169).
+  - Its error arm gives `e0 ≠ nil`, `authnAns … null e0` and `grpcErrOut Pm e0 err`, and with `authnAns`'s error clause 9.1 gives `∃ m, descIs err m ∗ (m = authNotEnabledDesc -∗ enabledVerdict (.on γa) false)`.
+  - The entry's `□` clause at `m` then gives `handlerErrOut Ψe err` (`google_golang_org/grpc/InvGrpcBase.lean:182`), replacing `handlerErrOut_allSrv` (:171).
+  - `srvErrOk` comes from `authWrapOut_srvErrOk`, as today, applied to `authWrapOut_of_P`'s copy.
+  - The success arm (:176-187) passes `passwordChecked` to the entry's continuation.
+- **The single-process users.** `etcd_authenticateHandlerOk` (the plain spec) is kept as a corollary of the Md version, by `etcdAuthenticateSpecWMd_of` and a new monotonicity lemma `grpcHandlerOwnOkMd_spec_mono` (a handler for `S'` handles `S` when `S ⊢ S'` pointwise; only `_slot` and `_frame` exist today, `AuthnServedOn.lean:256`, `v3rpc/Results.lean:1450`). So `etcdAuthnMethod` and `etcd_kv_auth_served_on` do not change.
+
+**`dist/AuthOnAuthn.lean`** (defs).
+- `etcdAuthenticateSpecWL`/`L` (:50-58) become metadata forms: `etcdAuthenticateSpecWMd`'s, with the continuation also taking `⌜tokIdxPos t⌝`. `_W` (:61) is restated over `etcdAuthenticateSpecWMd`.
+- `etcdAuthenticateSpecV_M` (:71) becomes `∀ md m Φ Ψe, memberWV T Γ mid ∗ etcdAuthenticateSpecV Γ mid md m Φ Ψe ⊢ etcdAuthenticateSpecWLMd (Γ.au mid) md m Φ Ψe`. The `□` clause passes through unchanged.
+- `etcdAuthenticateSpecV_D` (:82) becomes `⊢ etcdAuthenticateSpecV Γ mid md (u, pw) (fun t => tokLogD Γ.kv.rlog t u ∗ ∃ rev, passwordChecked (.on (Γ.au mid)) u rev nil) (fun d => ⌜d = authNotEnabledDesc⌝ -∗ enabledVerdict (.on (Γ.au mid)) false)`. This is `New_user_dist`'s `_D`, by introduction both ways.
+
+**`dist/AuthOnKVLaws.lean:114`**: the law `Serve_dist.authnPos.law` (not an axiom; the hypothesis of the unlinked server theorem) is restated at `authon.etcdAuthenticateSpecLMd γa`.
+
+### 9.4 Polarity: every axiom whose statement changes or is reached
+
+No axiom's text changes. Two trusted definitions do: `etcdSvcOn`'s arm and `etcdAuthenticateSpecV`. Every axiom that reaches `etcdSvc` reaches them, through `etcdAddrAt`/`etcdAddrAtW`/`membersAt`/`servedBy` (`S2Interim.lean:537-561`, `AuthViewDist.lean:127`). Before, the arm was `etcdSvcRest`, an opaque axiom with no law, so no proof could use it and no statement claimed anything definite about it. Now it is concrete.
+
+- **`Serve_dist.wp_proof`** (`Spec/.../dist/ServeDist.lean:78-97`, `etcdAddrAtW a Γ wl mid` in its precondition).
+  - The table there is the server's obligation: by condition C (:65-68), `Serve_dist` is the only route that serves `etcdSvc Γ mid` with auth on, and every client's `etcdAddrAt` is backed by it. So the change **claims more**: of a real auth-on member it now claims that its Authenticate handler, through etcd's unary chain, meets the entry.
+  - Inside the entry (the handler triple's precondition, what the caller gives), §7's flip applies twice. The hypotheses the caller's continuations receive are what the server supplies, so each is a new claim:
+    - (1) the reply's token is bound in the requested log (`tokLogD`, R1);
+    - (2) `passwordChecked (.on (Γ.au mid)) u rev nil`;
+    - (3) an error of description `authNotEnabledDesc` only with `enabledVerdict (.on (Γ.au mid)) false`;
+    - (4) other errors: no claim.
+  - What backs each:
+    - (2) and (3): the proved chain in 9.3, over the axioms beneath it (`authnStoreOk`'s `CheckPassword`, (a1); the apply path, (a4)-(a6)).
+    - (1): `_M` over `memberWV`/`R1At`, whose index fact is `Serve_dist.authnPos.law`, waiting with R1 on the N3 lead (#84 7439464209), as for the other auth-on entries.
+  - **This needs the fresh review (9.5).**
+- **The client axioms**, which take the table in their precondition: `New_user_dist`, `KV_{Put,Get,Delete}On_dist`, `Txn_CommitOn_dist`, `Lease_{Grant,Revoke,Leases,TimeToLive}On_dist`, `Auth_{UserAdd,UserGrantRole,RoleAdd,RoleGrantPermission,AuthEnable}_dist`, `Watch_dist`, `WatchOn_dist`. Each holds `etcdAddrAt`/`membersAt` as a fact it relies on, so each **claims less**: its callers may now call Authenticate at the entry.
+  - Inside the entry, the flips run the other way: a weaker obligation on the caller and richer hypotheses for its continuations make the fact stronger, which again means the axiom claims less.
+- **`servedBy` in a postcondition** (`New_user_dist`'s `∃ mid rev, servedBy eps Γ mid ∗ …`, and the `*On_dist` posts that name the member). This is a positive occurrence, but it is not a new claim about the table: `servedBy` is `etcdAddrAt` at one of `eps`, which the precondition's `membersAt eps Γ` already holds for each endpoint. The post only names which member, and `grpcAddrAt` at one address agrees on its table. Reviewer check: that agreement is what makes this a copy, not a claim.
+- **The axioms below `Serve_dist`'s handler chain** (`authnStoreOk`, the apply-path specs): their statements are unchanged by (a3). They are reached because 9.3 uses them.
+- **The land request's `nomention` run (rule #8):** `etcdSvcOn` and `authon.etcdAuthenticateSpecV`, over all exported results. Every axiom it lists is classified by the rules above. The run is not done here: this section was written without a build.
+
+### 9.5 The fresh review's scope (coordinator-E 7447546812)
+
+A reviewer who did not write this checks:
+
+1. **The plain verdict's soundness.** `enabledVerdict (.on γa) false` asserts that auth was off at some recorded state of `γa`, not at the latest one. Check that it is true whenever the client sees `authNotEnabledDesc`.
+2. **`authNotEnabledDesc` is excluded elsewhere.** The description reaches the client only through `togRPCError`'s map at the key `ka` (`grpcErrMapAuthOk`, `util.go:88,98`; `rpctypes/error.go:72`). Check every other route:
+   - pass-through context errors (`ctxErrDescs`);
+   - the fallback `status.Error(codes.Unknown, err.Error())` of every server error (`errMsgP_of_authnErrIs`: auth's `auth: …`, `etcdserver/errors`', raft's two (iv) messages, the marshal's);
+   - grpc's own errors (`notHandlerErr`, outside the handler).
+3. **(a6)'s sources, `server/v3/auth/store.go:339,367`.** The `ErrAuthNotEnabled` returns on Authenticate's path (`CheckPassword` and the apply-time `Authenticate`): each reads the enabled flag at a state the history records.
+4. **The apply path after `AuthDisable`.**
+   - An `AuthDisable` applied between the front end's `CheckPassword` and the apply of the `InternalAuthenticateRequest` makes the apply return `ErrAuthNotEnabled`. Check that the verdict is then false at that applied state ((a4)/(a5)), and that no other path makes the store answer `ErrAuthNotEnabled` while every recorded state has auth on.
+   - The converse: after `AuthDisable` and a re-`AuthEnable`, a success's `passwordChecked … nil` claims auth on at the checked revision only.
+5. **`Serve_dist`'s new claims (1)-(4) of 9.4**, and the client axioms' and `servedBy`'s classification there.
+
+### 9.6 Open questions
+
+- **`tokLogD` stays in the entry** (R1). This keeps the AO2/AO3 design, and the KV `_D` lemmas' `tokAttV` needs it. It also makes `Serve_dist` claim R1's binding for Authenticate before `authnPos.law` is proved, as the other auth-on entries already do. The alternative is an entry with `tokIssued` at an abstract name, adding R1 later; that would leave `New_user_dist`'s `_D` unable to give the KV axioms their binding.
+- **The single-process `etcdAuthenticateSpec` stays plain** (9.2). Moving it to the metadata form would strengthen `authTokReg` and the `barrier` specs, with nothing needing it now.
+- **`grpcHandlerOwnOkMd_spec_mono` is a new lemma** (in `v3rpc/Results.lean` beside `_frame`, or in `InvGrpcBase`). An alternative with no new lemma is proving both handler theorems from one core.

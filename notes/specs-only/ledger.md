@@ -21538,6 +21538,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change:** success with `passwordChecked … nil`; the description `authNotEnabledDesc` only under
   `enabledVerdict (.on γa) false`; other descriptions free. `New_user_dist` unchanged (a new `_D`).
 - **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029).
+- **Redrafted 2026-12-06: §9** of `notes/p2-authn.md`, the exact texts against `p2-a3/2026-12-06` (`6baa0e34e4`).
+  - The view entry keeps the name `etcdAuthenticateSpecV`, now `Γ mid` in the metadata form. The plain
+    `etcdAuthenticateSpecW` stays for the single-process results; the metadata form `etcdAuthenticateSpecWMd` is
+    added beside it.
+  - The table lemma takes `e0 ≠ nil` and drops `isPkgInit auth`.
+  - `Serve_dist` claims more (the fresh review, §9.5). The client `*_dist` axioms claim less.
+  - Pending coordinator-E.
 
 ## 2026-12-05 — (a4) `auth.authenticated`'s error arm: `ErrAuthNotEnabled` with the latest state disabled (#84 part 2 follow-up (a))
 
