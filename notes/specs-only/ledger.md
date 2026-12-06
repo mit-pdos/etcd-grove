@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `v3rpc.ctrlP` bounds the control responses' cancel reason by `EtcdPb.cancelReasonMax` (127) (#81, the Watch reply bound's step W6; helper s14c; decided, OK coordinator-E #81 7462907276 (e2))
+
+- **Spec.** `v3rpc.ctrlP` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvWatch.lean`), the predicate of the
+  watch stream's control channel, inside `swsIs`, which the proved specs `serverWatchStream.{recvLoop,sendLoop}.spec`
+  name.
+- **Defect.** No bound on a control response's `cancelReason`: the Watch reply bound (`grpc/s14w/WATCH-PLAN.md` §2-§3)
+  needs one for the control arm (W-b), whose responses have no events; nothing else bounds the reason (`ctrlAnswers`, in
+  `watchDn`, leaves it open).
+- **Evidence.** The reasons `recvLoop` writes are the `Error()` of six error variables (`watch.go`'s refused creates:
+  `rpctypes.ErrCompacted`, mvcc's `ErrEmptyWatcherRange`, `ErrGRPCInvalidAuthToken`, `ErrGRPCAuthOldRevision`,
+  `ErrGRPCUserEmpty`, `ErrGRPCPermissionDenied`), each at most 94 bytes from the packages' facts (`v3rpc.watchReasons`,
+  `WatchReasons.lean`); the created and cancel acknowledgements have none.
+- **Change.** `ctrlP` gains the conjunct `⌜m.cancelReason.length ≤ EtcdPb.cancelReasonMax⌝` (after the header ids'),
+  `cancelReasonMax := 127` in a new pure module `Proof/go_etcd_io/etcd/api/v3/etcdserverpb/CancelReasonMax.lean`;
+  `recvLoop` proves it at each send (its proof takes three more callees, `EtcdError.Error`, `fmt.Sprintf`,
+  `codes.Code.String`), `sendLoop` ignores it.
+- **Reach.** `reach4m.py v3rpc.ctrlP` (from the worktree): `# reached 8`, no axiom line: no axiom of `etc/tcb-baseline.txt`
+  reaches `ctrlP` (as the plan's `reach-v3rpc.ctrlP.txt`); `etc/tcb-report.py` nomention at the built head: see the
+  branch's report.
+- **Decision.** OK coordinator-E #81 7462907276 (e2).
+
 ## 2026-12-06: R7, for W5 (not this item): `server.defrag`'s proof needs a claim on what `dir/db.tmp` holds, or a fact that it is never a directory (#88 W3e; helper H46, from H47's re-review)
 
 - **Spec.** `server.defrag.spec` (`Spec/.../etcdapi/server__defrag.lean`) and the vocabulary behind it (`srvXcl`'s claim on
@@ -24015,3 +24036,23 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
   `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
   `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.
+
+## 2026-12-06 — `Tx.Commit.spec` in the resource-to-update form (`R ∗ (R -∗ update)`; #88 W, `end`; helper H50)
+
+- **Spec.** `bbolt.Tx.Commit.spec` (`Spec/go_etcd_io/bbolt/Tx__Commit.lean`), a theorem.
+- **Defect.** The uncommitted error arm hands back the update (`(∃ ν, Q ν) ∨ update`), not what the caller built it
+  from: the holder of an update cannot take back the resources it put into it. The etcdapi server's `end_` builds the
+  update out of `srvCell sn q (.live c) ∗ lpC tok ∗ …` (`srvCommit.law`), so on a failed commit `serve` would lose its
+  share of the cell and could not return its `s.mu` read share (a server read-locked forever after a failed commit).
+- **Evidence.** etcdapi `end_` (`Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/end_.lean`); #88
+  7457068978. bbolt's proof already gives it: the internal `Tx.Commit_err.spec` takes the update in a carrier `P`
+  (`P ⊢ update`) and returns `P` whole on the uncommitted error arm (U11i, for `Open`), i.e. every uncommitted error
+  path (`grow`'s `EFBIG`, the page writes, "mmap too large", `commitFreelist`'s allocation) decides before the carrier
+  is turned into the update at the meta write.
+- **Proposed change.** Pre `boltTx tx γ 1 T ∗ ⌜T.rw⌝ ∗ R ∗ (R -∗ ncAUd nc (AU … COMM Q' (ν+1)) Q)` for any `R : IProp GF`
+  (a new binder after `Q`); post's uncommitted arm `(∃ ν, Q ν) ∨ R`. Today's spec is its instance at `R :=` the update
+  (the wand the identity): a strengthening of a proved spec, in place (one canonical spec). The spec plan's
+  `SpecPlan/Spec/go_etcd_io/bbolt/Tx__Commit.lean` has another shape (`commitAU` with a settling family `S`, both fired
+  on every path, nothing handed back), so it does not change.
+- **Decision.** OK'd by coordinator-E (#88 7457087572), condition: every uncommitted error path decides before the
+  update is opened (met: `Tx.Commit_err.spec`'s carrier), and a `nomention` on `Tx.Commit.spec` at the head.

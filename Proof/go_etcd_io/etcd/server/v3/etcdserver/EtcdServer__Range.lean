@@ -452,7 +452,7 @@ local macro "range_tail" : tactic => `(tactic| (
         isplitr
         · iunfold infoBoundM; ipureintro; trivial
         isplitr
-        · unfold auth.authPubLbM; ipureintro; trivial
+        · iunfold auth.authPubLbM; ipureintro; trivial
         rw [authFloorAt_off]; split <;> (ipureintro; trivial)
       iunfold rangeReadOk
       ihave #Hres2 : iprop(∃ crev' : Int,

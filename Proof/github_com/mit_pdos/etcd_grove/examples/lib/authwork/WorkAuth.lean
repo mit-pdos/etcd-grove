@@ -173,7 +173,7 @@ theorem akUser_hdr (s : Loc) (γa : auth.AuthNames) (who : GoString) (tok : Opti
   unfold v3rpc.hdrBoundT
   icases Hb with (%H0 | (⟨%token, %Htok, #Hok⟩ | #Hs))
   · ipureintro; exact Or.inl H0
-  · unfold auth.tokOk
+  · iunfold auth.tokOk at Hok
     iunfold akTokSeen at Ht
     icases Ht with (%Hn | ⟨%t, %Ht', #Hall⟩)
     · rw [Hn] at Htok; cases Htok
@@ -192,7 +192,7 @@ theorem akUser_info (s : Loc) (γa : auth.AuthNames) (who : GoString) (tok : Opt
   unfold v3rpc.infoBoundT
   icases Hb with (%H0 | (⟨%token, %Htok, #Hok⟩ | #Hs))
   · ipureintro; exact Or.inl H0
-  · unfold auth.tokOk
+  · iunfold auth.tokOk at Hok
     iunfold akTokSeen at Ht
     icases Ht with (%Hn | ⟨%t, %Ht', #Hall⟩)
     · rw [Hn] at Htok; cases Htok
