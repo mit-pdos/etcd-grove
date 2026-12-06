@@ -1696,7 +1696,7 @@ def pbTxnRequest : ProtoMsg GF where
   send inp t := iprop(∃ req : etcdserverpb.TxnRequest, inp ↦ req ∗ txnReqFrozenAt req t ∗
     ⌜req.unknownFields' = slice.nil ∧ txnModelDepth t ≤ EtcdPb.pbRecursionLimit⌝)
   wireLen := txnWireLen
-  recv r t := iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
+  recv r t := iprop(txn.txnRequestIsU r t ∗ txnWireOk r t)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.TxnRequest))
   own l := iprop(∃ v : etcdserverpb.TxnRequest, l ↦ v)
