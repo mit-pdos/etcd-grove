@@ -369,7 +369,7 @@ theorem grpcErrOut_notDescIn (P : GoString → Prop) (err e : GoInterface)
       go_etcd_io.etcd.cache.v3.notDescIn go_etcd_io.etcd.cache.v3.refusalDescs e := by
   iintro #G #Hna #Hct
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, -, -, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, -, -, #HM, -, -, #Hbr⟩
   iunfold go_etcd_io.etcd.cache.v3.notDescIn
   isplitr
   · ipureintro; exact hne
