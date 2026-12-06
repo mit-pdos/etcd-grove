@@ -584,6 +584,32 @@ instance downLbW_persistent (γ : StreamNames) (L : List WatchRespM) :
     Persistent (downLbW (GF := GF) γ L) := by
   unfold downLbW; infer_instance
 
+/-- `downLbW` is the down queue's monotone-list lower bound, the form in which `InvWatch`'s
+`mvccOk` and `createdAfter` (definitions the watch spec uses) state theirs: the bridge between
+those bodies and `downLbW`'s laws, until they are restated over `downLbW`. -/
+theorem downLbW_eq_lb (γ : StreamNames) (L : List WatchRespM) :
+    downLbW (GF := GF) γ L = monoListLbOwn γ.down L := rfl
+
+/-- `downLbW` is grpc's `downLb` at `pbWatchResponse` (as its docstring says): the bridge through
+which the watch stream's lower bounds use grpc's laws. -/
+theorem downLbW_eq_downLb (γ : StreamNames) (L : List WatchRespM) :
+    downLbW (GF := GF) γ L = downLb (Rep := pbWatchResponse) γ L := rfl
+
+theorem downLbW_of_downLb (γ : StreamNames) (L : List WatchRespM) :
+    downLb (GF := GF) (Rep := pbWatchResponse) γ L ⊢ downLbW γ L := by
+  rw [downLbW_eq_downLb]
+
+/-- The empty lower bound of the down queue (grpc's `downLb_nil`). -/
+theorem downLbW_nil (γ : StreamNames) : ⊢ |==> downLbW (GF := GF) γ [] := by
+  rw [downLbW_eq_downLb]
+  exact downLb_nil (Rep := pbWatchResponse) γ
+
+/-- Two lower bounds of the down queue are comparable (grpc's `downLb_comparable`). -/
+theorem downLbW_comparable (γ : StreamNames) (L1 L2 : List WatchRespM) :
+    ⊢ downLbW (GF := GF) γ L1 -∗ downLbW γ L2 -∗ ⌜L1 <+: L2 ∨ L2 <+: L1⌝ := by
+  rw [downLbW_eq_downLb, downLbW_eq_downLb]
+  exact downLb_comparable (Rep := pbWatchResponse) γ L1 L2
+
 /-- **A registered watcher's authorization** (the auth plan's A4, 2026-10-24; persistent;
 strengthened in G2, 2026-10-30): in the mode some tag of the store's owner tag names
 (`auth.modeTag tag M`: the server's, `watchSrvOk`), the class of the create request's read

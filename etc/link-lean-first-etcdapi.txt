@@ -73,9 +73,12 @@ bbolt_Bucket__ForEach: @
 bbolt_Cursor__First: @
 bbolt_Cursor__Next: @
 bbolt_Cursor__Seek: @
+bbolt_Tx__Cursor: @
+bbolt_Tx__Bucket: @
 etcdapi_forEach: bbolt_Bucket__ForEach
 etcdapi_unsafeRange: bbolt_Cursor__Seek bbolt_Cursor__Next
 etcdapi_upToKey: bbolt_Cursor__First bbolt_Cursor__Next
+etcdapi_hashRead: bbolt_Tx__Cursor bbolt_Cursor__First bbolt_Cursor__Next bbolt_Tx__Bucket etcdapi_forEach
 etcdapi_fileWriter__Write:
 # the transaction's end (W3c, H28)
 bbolt_Tx__Rollback: @
@@ -86,7 +89,15 @@ etcdapi_answer: etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_enc__result etcdapi_
 # `server.runOp` and `end`; uncomment them when those are proved, the gates' Link check has no --skip-unproved)
 # the server's transactions (W3c, H29; linked once `server.runOp` and `end` are proved: their callees
 # here are provisional, to be set by their proofs)
-#~ etcdapi_server__runOp:
+bbolt_Tx__CreateBucketIfNotExists: @
+bbolt_Tx__DeleteBucket: @
+bbolt_Bucket__Get: @
+bbolt_Bucket__Cursor: @
+bbolt_Bucket__Put: @
+bbolt_Bucket__Delete: @
+# (H40, 2026-12-06: `server.runOp` is proved, `Proof/.../server__runOp.lean`, over these callees; it stays
+# out of Link until `server.snapshot`, its callee, has a proof file -- no line for it here yet)
+#~ etcdapi_server__runOp: etcdapi_writes etcdapi_hashRead etcdapi_server__snapshot bbolt_Tx__CreateBucketIfNotExists bbolt_Tx__DeleteBucket bbolt_Tx__Bucket bbolt_Bucket__Get bbolt_Bucket__Cursor etcdapi_unsafeRange etcdapi_upToKey etcdapi_forEach bbolt_Bucket__Put bbolt_Bucket__Delete
 #~ etcdapi_end_:
 bbolt_DB__View: @
 bbolt_DB__Begin: @
