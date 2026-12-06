@@ -82,7 +82,7 @@ abbrev StartCluster.spec : Prop :=
       (Val #cfg)) (Val #lg))
   {{ (srvs brs : GoSlice) (ok : Bool), RET (PairV (PairV #srvs #brs) #ok);
       ⌜ok = false⌝ ∨
-      (⌜ok = true⌝ ∗ threadTok ∗ clusterUp cfg cmp id₁ id₂ id₃ (LogEntry.toEntries boot 0) srvs brs lm) }}
+      (⌜ok = true⌝ ∗ threadTok ∗ clusterUp cfg id₁ id₂ id₃ (LogEntry.toEntries boot 0) srvs brs lm) }}
 
 end spec
 

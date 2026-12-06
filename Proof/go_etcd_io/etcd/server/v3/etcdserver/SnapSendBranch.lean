@@ -541,7 +541,7 @@ theorem isServerM_kvStoreInv (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     iunfold srvKVInvs at Hk
     icases Hk with ⟨-, -, -, #Hk, %Hw, -⟩
     iframe Hk
-    ipureintro; exact Hw.2.2.1
+    ipureintro; exact Hw.2.1
   · iunfold srvKVInvsM at Hk
     icases Hk with ⟨#Hk, -⟩
     iunfold srvKVInvsOn at Hk

@@ -3298,7 +3298,7 @@ theorem etcdCompactSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : 
   · isplitr
     · ipureintro; exact Ho
     isplitr [Hk]
-    · rw [hk.2.2.2.2.2.2]
+    · rw [hk.2.2.2.2.2]
       iapply (kvRevLbZ_same γk γr.kv (kvSame_symm hk))
       iexact Hr
     iintro %m -

@@ -134,11 +134,11 @@ theorem StartCluster.wp_proof
   imod (etcdstart.alloc3W hne id₁ id₂ id₃ ps Hbf.perm ctxs boot Hbf.toBootCore (dir3 cfg id₁ id₂ id₃)
       cfg.Peer1' cfg.Peer2' cfg.Peer3' Hdok.1 (dir3_host cfg id₁ id₂ id₃) (by omega) (by omega)
       cfg.Name1' cfg.Name2' cfg.Name3' (some cfg.Client1') (some cfg.Client2') (some cfg.Client3') lm Hrun Hap
-      cmp 0)
+      0)
       $$ Hmarsh Hs₁ Hs₂ Hs₃
     with ⟨%γ, %reg₁, %reg₂, %reg₃, %ρ₁, %ρ₂, %ρ₃, %E₁, %E₂, %E₃, %Φs, %γn, ⟨#Hpin₁, #Hpin₂, #Hpin₃⟩, %Hal, Hmb₁, ⟨#Hsl₁, Hfr₁⟩, Hmb₂,
     ⟨#Hsl₂, Hfr₂⟩, Hmb₃, ⟨#Hsl₃, Hfr₃⟩, Hetcd⟩
-  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -, -, -, -, -, -, hst₂, hst₃, hcmp₁, hcret₁⟩ := Hal
+  obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog₁, -, -, -, -, -, -, hst₂, hst₃, hcret₁⟩ := Hal
   obtain ⟨hn12, hn13, hn23⟩ := etcdstart.id_ne id₁ id₂ id₃ Hbf.idLow Hbf.idLow0
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -285,11 +285,6 @@ theorem StartCluster.wp_proof
     s₁, s₂, s₃, br₁, br₂, br₃
   iunfold clusterAt
   iframe Hob₁ Hob₂ Hob₃ Hctl₁ Hctl₂ Hctl₃
-  -- (M2, the storage side, N1) each member's server in the cluster's mode: its stand-in's,
-  -- through `envAgree`
-  have off₁ : E₁'.cmp = cmp := HE₁.1.2.2.2.trans Hp₁.2.2.2.2.2.2.1
-  have off₂ : E₂'.cmp = cmp := HE₂.1.2.2.2.trans Hp₂.2.2.2.2.2.2.1
-  have off₃ : E₃'.cmp = cmp := HE₃.1.2.2.2.trans Hp₃.2.2.2.2.2.2.1
   obtain ⟨hr₁, hc₁, hch₁, hl₁, -⟩ := Hp₁
   obtain ⟨hr₂, hc₂, hch₂, hl₂, -⟩ := Hp₂
   obtain ⟨hr₃, hc₃, hch₃, hl₃, -⟩ := Hp₃
@@ -303,7 +298,7 @@ theorem StartCluster.wp_proof
     · ipureintro; exact Hnr₁
     isplitr
     · ipureintro; exact HR₁
-    ipureintro; exact ⟨⟨reg₁, hr₁⟩, hc₁, hch₁, hl₁, off₁⟩
+    ipureintro; exact ⟨⟨reg₁, hr₁⟩, hc₁, hch₁, hl₁⟩
   isplitr
   · iunfold memberAt
     iframe #
@@ -313,7 +308,7 @@ theorem StartCluster.wp_proof
     · ipureintro; exact Hnr₂
     isplitr
     · ipureintro; exact HR₂
-    ipureintro; exact ⟨⟨reg₂, hr₂⟩, hc₂, hch₂, hl₂, off₂⟩
+    ipureintro; exact ⟨⟨reg₂, hr₂⟩, hc₂, hch₂, hl₂⟩
   isplitr
   · iunfold memberAt
     iframe #
@@ -323,18 +318,18 @@ theorem StartCluster.wp_proof
     · ipureintro; exact Hnr₃
     isplitr
     · ipureintro; exact HR₃
-    ipureintro; exact ⟨⟨reg₃, hr₃⟩, hc₃, hch₃, hl₃, off₃⟩
+    ipureintro; exact ⟨⟨reg₃, hr₃⟩, hc₃, hch₃, hl₃⟩
   -- (lease-mono3) the client's `etcdKV` in the mode `none` only
   cases lm with
   | none =>
     dsimp only
     isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
     iframe Hetcd
-    ipureintro; exact ⟨hst₂, hst₃, hcmp₁, hcret₁⟩
+    ipureintro; exact ⟨hst₂, hst₃, hcret₁⟩
   | mono | revocable =>
     dsimp only
     isplitl []; · itrivial
-    ipureintro; exact ⟨hst₂, hst₃, hcmp₁, hcret₁⟩
+    ipureintro; exact ⟨hst₂, hst₃, hcret₁⟩
 
 end proof
 

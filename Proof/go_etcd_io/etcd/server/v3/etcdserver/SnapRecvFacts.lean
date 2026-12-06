@@ -569,7 +569,7 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
       hmemb := image_membBucketsNL d hrest
       himg := clusterImageOk_of_NL d _ hrest Himg
       hA' := ⟨restModel_bk_of_NL d hrest, rfl⟩ }
-  rw [Hcm.2.2.2]
+  rw [Hcm.2.2]
   iunfold kvCpOk
   iexact Hp
 
