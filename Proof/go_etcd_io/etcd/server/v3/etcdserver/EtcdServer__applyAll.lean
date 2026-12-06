@@ -192,8 +192,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
       (if ms.isEmpty then rtm else rtMax rtm rt)
       (by rw [hM]; cases C <;> simp [AuthC.mode])
       hRB Hms Hai1 Hok
-      (by rw [hon]; exact hEok) hEpk hdv hg0 hrtE
-    rw [hon] at hAE1
+      (by (try rw [hon]); exact hEok) hEpk hdv hg0 hrtE
+    (try rw [hon] at hAE1)
     simp only [srvRunH_applyEntries_spec] at hAE1
     wp_apply hAE1
       $$ [Hrtm Hai Hat Hcs Hcv Hst Hbe Happ Hlr Hgr Hmr HKV Hao Hfs Hka HRS Hdv Hrun HAR HtokR]
@@ -404,7 +404,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     -- `s.snapshotIfNeededAndCompactRaftLog(ep)`
     have hS1 := hSINC.1 s E ρ.wait γ ci b γr ep st' ai' at' cs' a' t' x' mst γs nk γp
       (w + (unapplied ai ms).length) TM ρ sa' q γn γm (if ms.isEmpty then rtm else rtMax rtm rt)
-    rw [hon] at hS1
+    (try rw [hon] at hS1)
     -- the apply thread's tokens (`apply.applyTok`: its reader token of the store)
     ihave Htt : apply.applyTok (GF := GF) E $$ [Hmr]
     · iunfold apply.applyTok; iexact Hmr
@@ -574,7 +574,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               · iunfold apply.applyTok; iexact Hmr
               -- (auth-lease S3a §5) the window at the mode's table
               ihave HRS : srvRestM E γr (A ++ unapplied ai ms) $$ [HRS]
-              · rw [hon]; iexact HRS
+              · (try rw [hon]); iexact HRS
               -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft (A ++ unapplied ai ms) (ciEff γ st''.k)
                 (by rw [hciE, hpre]; have := uint_nat_eq ai'; simp only [List.length_nil, Nat.zero_add]; omega)
@@ -683,7 +683,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
               ihave HthT : apply.applyTok (GF := GF) E $$ [Hmr]
               · iunfold apply.applyTok; iexact Hmr
               ihave HRS : srvRestRpM E γr rp.A₀ (restReplay γr rp (A ++ unapplied ai ms)) $$ [HRS]
-              · rw [hon]; iexact HRS
+              · (try rw [hon]); iexact HRS
               -- (keepfix (c) step 1, G5) the committed pair at the consistent index: the image's term row
               ihave ⟨%tk, #Hpair⟩ := srvRLogLb_ciRow γr.raft rp.A₀ (ciEff γ st''.k)
                 (by rw [hpre]; have := uint_nat_eq (ciEff γ st''.k); simp only [List.length_nil, Nat.zero_add]

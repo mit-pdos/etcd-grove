@@ -604,6 +604,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
         isServerReqM ρ.kv.au s E ρ ⊢
       kvDeleteOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, #Hsrv⟩
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
@@ -659,6 +660,11 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     iframe Hrd
     iunfold deleteApplied
     iexists hm, rq', op', x, x', l, skip
+    ihave HQv : iprop(∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · icases HQv with ⟨%ltq, %Hltq, HQv⟩
+      iexists ltq; iframe HQv; ipureintro; intro h; apply Hltq; rcases h with h | h
+      · rw [hEon] at h; cases h
+      · exact Or.inr h
     iframe Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
     isplitr
     · ipureintro; exact ⟨Hwire, Hop', Hnz, Hstep, rfl, HFx, Hlen.1, Hlen.2⟩
@@ -2686,6 +2692,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
         isServerReqM ρ.kv.au s E ρ ⊢
       kvPutOk s (srvKVAnsM ρ.kv.au s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, #Hsrv⟩
+  ihave %hEon := isServerReqM_authOn _ s E ρ $$ Hsrv
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML ρ.kv.au ρ.kv.lm wl d (.put o) := Hok.2.2
@@ -2710,8 +2717,10 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   · obtain ⟨Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
     subst Herr
     -- (auth-lease S3b D3) the success's lease liveness: the handler's answer does not carry it
-    ihave HQv : iprop(∃ lt, ⌜ρ.kv.au = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
-    · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
+    ihave HQv : iprop(∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+    · iexists ltq; iframe HQv; ipureintro; intro h; apply Hltq.1; rcases h with h | h
+      · rw [hEon] at h; cases h
+      · exact Or.inr h
     simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     icases Hpo with ⟨#Hresp, -⟩
     ihave #Hresp' := Hresp
@@ -2962,7 +2971,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       icases Hok' with ⟨%tw, %hm', %rq', %t', %x, %x', %l, %skip, %Hst, ⟨#Hout, %Hnil⟩, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
         Hcok, Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩⟩
       -- (auth-lease S3b D7) the transaction's lease liveness: the handler's answer does not carry it
-      ihave HQv : iprop(∃ lt, ⌜ρ.kv.au = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
+      ihave HQv : iprop(∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
       · iexists ltq; iframe HQv; ipureintro; exact Hltq.1
       ihave #Hresp := Hout
       iunfold txn.txnResponseIs at Hresp
