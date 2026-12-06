@@ -40,6 +40,9 @@ theorem encCmp.wp_proof (wp_Int : Enc.Int.spec (GF := GF) (hG := hG)) (wp_Str : 
   wp_apply wp_Int _ _ x.Kind' $$ [He] as He
   · iframe
   try wp_auto
+  wp_apply wp_Int _ _ x.Result' $$ [He] as He
+  · iframe
+  try wp_auto
   wp_apply wp_Str _ _ x.Key' $$ [He] as He
   · iframe
   try wp_auto

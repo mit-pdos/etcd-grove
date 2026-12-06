@@ -30,10 +30,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 
 theorem IsWrite.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := hG)) :
     IsWrite.spec (GF := GF) (hG := hG) := by
-  intro x
-  wp_start
+  intro x m
+  wp_start as #Hin
   wp_auto
-  wp_apply wp_isWrite x
+  wp_apply wp_isWrite x m $$ []
+  · iexact Hin
   iapply HΦ; itrivial
 
 end proof

@@ -1,7 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`cmpStore(a, b)` (linkvtxn.go): -1, 0 or 1 as the store `a` holds contents below, equal to or
-above `b`'s in `cmpStO`'s order (the revision, then the entries).
+`cmpStore(a, b)` (txnwork.go): `cmpStO`.
 -/
 module
 
@@ -16,7 +15,6 @@ namespace EtcdGrove
 namespace etcd_txnlin
 
 open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork
-
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
