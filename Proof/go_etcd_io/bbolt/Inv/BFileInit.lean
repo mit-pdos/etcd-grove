@@ -14,11 +14,9 @@ Lean-first, no Rocq counterpart). The crash invariant's phase `init` (`Crash/Dur
 * `wp_bWriteAtI`: one of `init`'s writes (`os.File.WriteAt.specCrashILGR`: it may grow the file), the
   obligation from `bDur_write_init`; it lands whole (crash mode records `FsNoErr`), the new bytes' tokens
   allocated (`exMap_grow`).
-* `wp_bFdatasyncI`: `init`'s first `fdatasync` (`syscall.Fdatasync.specCrashILR`, mask all the file),
-  the file four pages (`bDur_sync_init`), the phase still `init`.
-* `wp_bFdatasyncID`: `init`'s second `fdatasync`, the file `initImg`'s bytes
-  (`syscall.Fdatasync.specCrashILAR`: the value moves to idle at `initC` as it lands, `bDur_init_done`;
-  `bR` moves with it, `bR_same`), back to bbolt's idle shares `bMeta p initC [] m'` and `bBytes`.
+`init`'s two `fdatasync`s (the first the phase still `init`, `bDur_sync_init`; the second the value to
+idle at `initC`, `bDur_init_done`, back to `bMeta p initC [] m'` and `bBytes`) are `fdatasync.wp_I` and
+`fdatasync.wp_ID` (`Inv/SyncUses.lean`, over `fdatasync`'s one spec, #88).
 -/
 module
 
@@ -208,106 +206,6 @@ theorem wp_bWriteAtI (hWG : os.File.WriteAt.specCrashILGR (GF := GF) (hG := hG))
     ipureintro; exact hfs
   ipureintro
   exact ⟨by rw [hW.maps]; exact hmaps, rfl, hW.len, hvals, hW.out⟩
-
-variable [syscall.Assumptions] in
-/-- **`init`'s first `fdatasync`, in crash mode** (see the file header). -/
-theorem wp_bFdatasyncI (hSC : syscall.Fdatasync.specCrashILR (GF := GF) (hG := hG))
-    (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (c : CsN) (hc : p.cs = some c) (m : OsMeta)
-    (bs : List ByteG) (hd : d.ino = p.ino) (hns : bNsOk p) (hsz : m.size = 16384)
-    (hpg : ∀ b, 8192 ≤ b → b < 16384 → (bs[b]?).map Prod.fst = some (initByte b)) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd (GF := GF) fd dq d ∗ bFileI p c m bs }}
-      (App (Val (@! syscall.Fdatasync)) (Val #fd))
-    {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗ ⌜e = 0⌝ ∗
-        bFileI p c m.synced (bs.map (fun x => durB x.1)) }} := by
-  iintro %Φ ⟨#Hos, #Hinv, Hfd, Hm⟩ HΦ
-  ihave #Hci := bCsInv_some p c hc $$ Hinv
-  iunfold bFileI at Hm
-  icases Hm with ⟨Hown, Hb, Ha, Hg, %hfs⟩
-  imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ initA ⊤
-    CoPset.subseteq_top $$ Hci Hown with ⟨Hown, %Hok⟩
-  have hok : bCsOk initA (csSynced m [] [] bs 0 0) := fun hf =>
-    bDur_sync_init initA rfl m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using Hok.1 hf) hsz
-      (by simpa using hpg)
-  ihave Hb := (cBytes_full p.ino (fun _ => DFrac.own (1 : Qp).half) (fun _ => true)
-    (DFrac.own (1 : Qp).half) 0 bs (fun _ _ => ⟨rfl, rfl⟩)).2 $$ Hb
-  iapply (hSC fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) initA m bs (fun _ => true) hd (hns c hc)
-    (fun _ _ _ _ => .inl rfl) hok) $$ [Hfd Hown Hb]
-  · iframe; iframe #
-  inext
-  iintro %e ⟨Hfd, Hr⟩
-  icases Hr with (⟨%he, Hown, Hb⟩ | ⟨%he, -, -⟩)
-  rotate_left
-  · exact absurd hfs he.2
-  ihave Hb := (cBytes_full p.ino (fun _ => DFrac.own (1 : Qp).half) (fun _ => true)
-    (DFrac.own (1 : Qp).half) 0 (bs.map (fun x => durB x.1)) (fun _ _ => ⟨rfl, rfl⟩)).1 $$ Hb
-  iapply HΦ $$ %e
-  iframe Hfd
-  isplitr
-  · ipureintro; exact he
-  unfold bFileI
-  have hcs : csSynced m [] [] bs 0 0 = ⟨m.synced, bs.map (fun x => durB x.1), 0, 0, .idle⟩ := by
-    simp [csSynced]
-  rw [hcs, show m.synced.size = m.size from rfl]
-  iframe Hown Hb Ha Hg
-  ipureintro; exact hfs
-
-variable [syscall.Assumptions] in
-/-- **`init`'s second `fdatasync`, in crash mode** (see the file header): the file `initImg`'s bytes in
-the page cache; the value moves to idle at `initC`, and bbolt's shares are the idle ones. -/
-theorem wp_bFdatasyncID (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
-    (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (c : CsN) (hc : p.cs = some c) (m : OsMeta)
-    (bs : List ByteG) (hd : d.ino = p.ino) (hns : bNsOk p) (hsz : m.size = 16384)
-    (himg : ∀ b < 16384, (bs[b]?).map Prod.fst = some (initByte b)) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd (GF := GF) fd dq d ∗ bFileI p c m bs }}
-      (App (Val (@! syscall.Fdatasync)) (Val #fd))
-    {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗ ⌜e = 0⌝ ∗
-        bMeta p initC [] m.synced ∗ bBytes p 0 (DFrac.own 1) (bs.map (fun x => durB x.1)) }} := by
-  iintro %Φ ⟨#Hos, #Hinv, Hfd, Hm⟩ HΦ
-  ihave #Hci := bCsInv_some p c hc $$ Hinv
-  iunfold bFileI at Hm
-  icases Hm with ⟨Hown, Hb, Ha, Hg, %hfs⟩
-  imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ initA ⊤
-    CoPset.subseteq_top $$ Hci Hown with ⟨Hown, %Hok⟩
-  have hbl : bs.length = m.size := (Hok.1 hfs).1.1
-  have hok : bCsOk initDoneA (csSynced m [] [] bs 0 0) := fun hf =>
-    bDur_init_done initA rfl m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using Hok.1 hf) hsz
-      (by simpa using himg)
-  have hRR : bR (GF := GF) c.cg initA ⊣⊢ bR c.cg initDoneA :=
-    ⟨bR_same c.cg initA initDoneA rfl rfl (BRInit.of_ne (by intro h; cases h)),
-      bR_same c.cg initDoneA initA rfl rfl brInit_initA⟩
-  ihave Hb := (cBytes_full p.ino (fun _ => DFrac.own (1 : Qp).half) (fun _ => true)
-    (DFrac.own (1 : Qp).half) 0 bs (fun _ _ => ⟨rfl, rfl⟩)).2 $$ Hb
-  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) initA initDoneA m bs (fun _ => true) hd
-    (hns c hc) (fun _ _ _ _ => .inl rfl) hok hRR) $$ [Hfd Hown Hb]
-  · iframe; iframe #
-  inext
-  iintro %e ⟨Hfd, Hr⟩
-  icases Hr with (⟨%he, Hown, Hb⟩ | ⟨%he, -, -⟩)
-  rotate_left
-  · exact absurd hfs he.2
-  ihave Hb := (cBytes_full p.ino (fun _ => DFrac.own (1 : Qp).half) (fun _ => true)
-    (DFrac.own (1 : Qp).half) 0 (bs.map (fun x => durB x.1)) (fun _ _ => ⟨rfl, rfl⟩)).1 $$ Hb
-  have hcs : csSynced m [] [] bs 0 0 = ⟨m.synced, bs.map (fun x => durB x.1), 0, 0, .idle⟩ := by
-    simp [csSynced]
-  rw [hcs]
-  have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
-  iapply HΦ $$ %e
-  iframe Hfd
-  isplitr
-  · ipureintro; exact he
-  isplitl [Hown Ha]
-  · iapply bMeta_of_own p c hc initC [] m.synced (bs.map (fun x => durB x.1)) initDoneA
-      ⟨rfl, rfl, fun k x hk _ => by
-        obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? hk); rfl, hfs, xsOne_synced m⟩
-      $$ [Hown Ha]
-    iframe
-  iapply (bBytes_os p 0 (DFrac.own 1) _).2
-  rw [hdq]
-  iframe Hb
-  unfold bGhost; rw [hc]; dsimp only
-  simp only [List.length_map]
-  rw [hbl]
-  iexact Hg
 
 end res
 
