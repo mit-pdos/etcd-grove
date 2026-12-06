@@ -451,8 +451,11 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       obtain ⟨-, -, himg, hm, -, -, htxw, -⟩ :=
         writeTo_image C (wtG ys) ys hCok hCtree hCtx1 hyl hpgb hys hfl
       have hvtx : v.txid = C.txid := by rw [hvC]; rfl
+      have hbnd : (wtMetas mv ++ ys).length ≤ boltMaxMapSize := by
+        rw [List.length_append, wtMetas_length, hyl]
+        unfold boltMaxMapSize; omega
       ipureintro
-      refine ⟨rfl, ?_, ?_⟩
+      refine ⟨rfl, ?_, ?_, hbnd⟩
       · unfold boltImage
         exact writeTo_fileOK C (wtG ys) ys hCok hCtree hCtx1 htx2 (by omega) hyl hpgb hys hfl
       · unfold boltImageLe
