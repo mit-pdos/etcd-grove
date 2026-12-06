@@ -28,6 +28,7 @@ module
 public import Robustness.Transfer
 public import GooseLang.Ext.Fs.EnvAssumption
 public import GooseLang.Ext.Fs.AdequacyS
+public import GooseLang.Ext.Fs.NoMapLockErr
 
 @[expose] public section
 
