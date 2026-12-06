@@ -215,6 +215,84 @@ theorem pairs_init {bs rest1 rest : List w8} {y : List BoltEnt} {n : w64} {ok ok
   obtain ⟨h1, h2, h3⟩ := D.2.2 _ _ h
   exact ⟨h3, h1, h2, by omega⟩
 
+/-- What a decoder with a loop gives (`dec.pairs.spec`'s form): as `DecStep`, but only from `ok`. -/
+def DecStepOk {α : Type} (enc : α → List w8) (bs : List w8) (ok : Bool) (x : α) (rest' : List w8)
+    (ok' : Bool) : Prop :=
+  rest' <:+ bs ∧ (ok' = true → ok = true) ∧
+    ∀ (y : α) (rest : List w8), ok = true → bs = enc y ++ rest → x = y ∧ rest' = rest ∧ ok' = true
+
+theorem bool1_step {bs rest' : List w8} {ok ok' : Bool} {x : Bool}
+    (H : match bs with
+      | b :: t => x = decide (b ≠ W8 0) ∧ rest' = t ∧ ok' = ok
+      | [] => x = false ∧ rest' = [] ∧ ok' = false) : DecStep encBool bs ok x rest' ok' := by
+  rcases bs with _ | ⟨b, t⟩
+  · obtain ⟨rfl, rfl, rfl⟩ := H
+    exact ⟨List.suffix_refl _, (fun h => by cases h), fun y rest h => by simp [encBool] at h⟩
+  · obtain ⟨rfl, rfl, rfl⟩ := H
+    refine ⟨List.suffix_cons _ _, id, fun y rest h => ?_⟩
+    simp only [encBool, List.singleton_append, List.cons.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    refine ⟨?_, rfl, rfl⟩
+    cases y <;> decide
+
+/-- A dump's buckets as `enc.result` writes them after their count. -/
+def encBkts (d : List (GoString × List BoltEnt)) : List w8 :=
+  (d.map fun b => encStr b.1 ++ encPairs b.2).flatten
+
+theorem encDump_eq (d : List (GoString × List BoltEnt)) :
+    encDump d = encU64 (W64 d.length) ++ encBkts d := rfl
+
+theorem encBkts_cons (a : GoString × List BoltEnt) (t : List (GoString × List BoltEnt)) :
+    encBkts (a :: t) = encStr a.1 ++ (encPairs a.2 ++ encBkts t) := by
+  simp [encBkts]
+
+theorem encBkts_length_ge (y : List (GoString × List BoltEnt)) : y.length ≤ (encBkts y).length := by
+  induction y with
+  | nil => simp
+  | cons a t ih =>
+    rw [encBkts_cons]; simp only [List.length_append, List.length_cons]
+    have := encStr_length_ge a.1; omega
+
+/-- `dec.result`'s fields and count, on an encoding. -/
+theorem result_init {bs r0 r1 r2 r3 r4 rest : List w8} {y : ResA} {ok ok0 ok1 ok2 ok3 ok4 : Bool}
+    {k : w8} {f : Bool} {v : GoString} {es : List BoltEnt} {n : w64}
+    (D0 : DecStep encByte bs ok k r0 ok0) (D1 : DecStep encBool r0 ok0 f r1 ok1)
+    (D2 : DecStep encStr r1 ok1 v r2 ok2) (D3 : DecStepOk encPairs r2 ok2 es r3 ok3)
+    (D4 : DecStep encU64 r3 ok3 n r4 ok4) (hb : bs.length < 2 ^ 63) (hok : ok = true)
+    (h : bs = encResult y ++ rest) :
+    k = y.code ∧ f = y.found ∧ v = y.val ∧ es = y.pairs ∧ ok4 = true ∧
+      n = W64 y.dump.length ∧ r4 = encBkts y.dump ++ rest ∧ y.dump.length < 2 ^ 63 := by
+  have hl := encBkts_length_ge y.dump
+  have hbl : (encBkts y.dump).length ≤ bs.length := by
+    rw [h]; simp [encResult, encDump_eq]; omega
+  simp only [encResult, encDump_eq, List.append_assoc] at h
+  obtain ⟨rfl, rfl, rfl⟩ := D0.2.2 _ _ h
+  obtain ⟨rfl, rfl, rfl⟩ := D1.2.2 _ _ rfl
+  obtain ⟨rfl, rfl, rfl⟩ := D2.2.2 _ _ rfl
+  obtain ⟨rfl, rfl, rfl⟩ := D3.2.2 _ _ hok rfl
+  obtain ⟨rfl, rfl, rfl⟩ := D4.2.2 _ _ rfl
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, by omega⟩
+
+/-- `dec.result`'s loop: one more bucket read (a `str` and `pairs`) on an encoding. -/
+theorem dump_step {r r1 r2 rest : List w8} {y E : List (GoString × List BoltEnt)} {k : Nat}
+    {okc o1 o2 : Bool} {s : GoString} {es : List BoltEnt} (hk : k < y.length) (hE : E = y.take k)
+    (hr : r = encBkts (y.drop k) ++ rest) (hokc : okc = true)
+    (D1 : DecStep encStr r okc s r1 o1) (D2 : DecStepOk encPairs r1 o1 es r2 o2) :
+    o2 = true ∧ E ++ [(s, es)] = y.take (k + 1) ∧ r2 = encBkts (y.drop (k + 1)) ++ rest := by
+  have hd : y.drop k = y[k] :: y.drop (k + 1) := List.drop_eq_getElem_cons hk
+  rw [hd, encBkts_cons] at hr
+  simp only [List.append_assoc] at hr
+  obtain ⟨rfl, rfl, rfl⟩ := D1.2.2 _ _ hr
+  obtain ⟨rfl, rfl, rfl⟩ := D2.2.2 _ _ hokc rfl
+  refine ⟨rfl, ?_, rfl⟩
+  rw [hE, List.take_add_one, List.getElem?_eq_getElem hk]; rfl
+
+theorem dump_exit {r rest : List w8} {y E : List (GoString × List BoltEnt)} {k : Nat}
+    (hk : k = y.length) (hE : E = y.take k) (hr : r = encBkts (y.drop k) ++ rest) :
+    E = y ∧ r = rest := by
+  subst hk; rw [List.take_length] at hE; rw [List.drop_length] at hr
+  exact ⟨hE, by simpa [encBkts] using hr⟩
+
 end bbolt_etcdapi
 end EtcdGrove
 end Perennial
