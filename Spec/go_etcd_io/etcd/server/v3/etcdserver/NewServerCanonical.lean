@@ -178,12 +178,11 @@ abbrev NewServer.specArmCK (ρo : ReqNames) (S : RaftState) (σ : StorContents) 
   ¬ clusterNoSnap γ.cl →
   ρ.rd.kv.c0 = W64 0 → ρ.rd.kv.ch0 = apply.alarmChain false false false →
   ρ.rd.kv.log0 = [[], []] →
-  ρ.rd.kv.cmp = false →
   mvcc.batchLimitOk cfg.CompactionBatchLimit' →
   v3rpc.etcdMaxRequestBytesOk (uint.nat cfg.MaxRequestBytes') →
   v3rpc.maxTxnOpsOk (sint.Z cfg.MaxTxnOps') →
-  v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false ρ.rd.kv.cret →
-  E₀.cmp = false →
+  cfg.AutoCompactionRetention' = W64 0 →
+  E₀.cmp = ρ.rd.kv.cmp →
   E₀.Nx = srvApi.kvNx ρ.rd false →
   threadBound GF ≤ backend.rdPoolN →
   receiptBound GF ≤ 2 ^ 48 → receiptBound GF ≤ N + 1 →
@@ -303,7 +302,7 @@ abbrev NewServer.specCanon (ds : DataDir) (on cmp : Bool) : Prop :=
   match ds with
   | .fresh => NewServer.specArmF (GF := GF) (hG := hG) on cmp
   | .crash ρo S σ i A D mb M =>
-      on = false → cmp = false → NewServer.specArmC (GF := GF) (hG := hG) ρo S σ i A D mb M
+      on = false → NewServer.specArmC (GF := GF) (hG := hG) ρo S σ i A D mb M
 
 end spec
 
@@ -361,8 +360,8 @@ theorem NewServer.specCanon_C
     (h : ∀ ρo S σ i A D mb M, NewServer.specCanon (GF := GF) (hG := hG) (.crash ρo S σ i A D mb M) false false) :
     NewServer.specC (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M
-  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42 H43
-  have h' := h ρo S σ i A D mb M rfl rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42 H43
+  intro H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42
+  have h' := h ρo S σ i A D mb M rfl cfg U γ id ρ E₀ N Φs γn dir m H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32 H33 H34 H35 H36 H37 H38 H39 H40 H41 H42
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
   iapply h' $$ [Hpre]

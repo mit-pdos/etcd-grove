@@ -34,9 +34,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.restart1.As
 abbrev stop.spec : Prop :=
   ∀ (s : Loc) (E Ea : apply.AEnv GF) (ρ : ReqNames) (id : w64) (dd : GoString)
     (γn : NetNames GF),
-  ρ.rd.raft.raft.boot.length ≤ 1 → srvStop.scope E →
+  ρ.rd.raft.raft.boot.length ≤ 1 → E.authOn = false →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
       srvAppliedInv s Ea ρ.rd ∗ srvDataDir s (memberDataDir name) ∗
+      srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
       srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.stop)) (Val #s))
   {{ RET #(); etcdstart.memberRestartRes name {} γn ρ.rd.raft.raft ρ id }}

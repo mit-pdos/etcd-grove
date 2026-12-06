@@ -517,15 +517,24 @@ instance srvDoneInv_persistent (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : G
     (c : GName) : Persistent (srvDoneInv (GF := GF) γ ρ id dd c) := by
   unfold srvDoneInv; infer_instance
 
-/-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the
-configurations whose server `run`'s deferred shutdown can stop with an image: auth off (with auth
-on, `Cleanup`'s auth closer is the apply thread's, not threaded; and a restart's image after
-`AuthEnable` is the open gap H) and no compaction mode (`apply.cmpOwn` is both what `kv.Close`
-takes and what the image's observation reads; and the image lacks the compaction-mode receipt,
-RESTART-RCPT). No compactor follows from the latter (`NewServer` makes one only in compaction mode,
-`srvStop.censusPart`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition, so
-that every started server's `run` has one spec. -/
-def srvStop.scope (E : apply.AEnv GF) : Prop := E.authOn = false ∧ E.cmp = false
+/-- **The stop's scope** (2026-11-05, the restart plan's R2c-2; the user's Q2 (b)): the servers
+whose `run`'s deferred shutdown can stop with an image: auth off (with auth on, `Cleanup`'s auth closer
+is the apply thread's, not threaded; and a restart's image after `AuthEnable` is the open gap H) and
+the auto-compactor off, the server's configured retention `AutoCompactionRetention` 0: `NewServer`
+makes a compactor only at a nonzero retention (`server.go`, `num != 0`; `srvStop.censusPart`), so no
+compactor holds a reader of the store at `Cleanup`, which closes the backend before it stops the
+compactor, whose `Stop` does not wait (a stop with a running compactor: the `cmp` removal's Stage C,
+F-d). A fact about the server (its configuration's field, read-only), which `NewServer`'s stop slot
+gives (`srvStop.retention`). Carried in the stop request (`srvStopReq`), not in `run`'s precondition,
+so that every started server's `run` has one spec. (The `cmp` removal's Stage A, 2026-12-06, #84
+7448388749: until then `E.authOn = false ∧ E.cmp = false`, no compaction mode, which also excluded a
+store whose clients compacted; the image needs no mode, `apply.cmpOwn` being mode-free.) -/
+def srvStop.scope (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop(⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)
+
+instance srvStop.scope_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvStop.scope (GF := GF) s E) := by
+  unfold srvStop.scope; infer_instance
 
 /-- **The stop's serving readers** (R2c-4): the store's reader tokens a member's serving stocks
 hold (the gRPC run pool's raw stock, `srvRevokePoolN`, `srvServeStock`'s), which the stop request
@@ -538,7 +547,7 @@ abbrev srvStopReaders (E : apply.AEnv GF) : IProp GF :=
 
 /-- **A stop request** (2026-11-05, R2c-2; what `HardStop` sends on `s.stop` and `run` receives):
 evidence that the server at the request names `ρ` applied the bootstrap log (`srvBootApplied`,
-R2b-2 review F2), the stop's scope at the server's apply environment `E` (`srvStop.scope`), and the
+R2b-2 review F2), the stop's scope at the server `s` and its apply environment `E` (`srvStop.scope`), and the
 server's data directory `dd` with no dedicated WAL directory (`srvDataDir`, which the image names:
 the scope's other half), and (R2c-4, F-e) the store's readers of the serving stocks the server no
 longer uses (per-type stage B2, `srvServeStock`'s raw stock, `srvStopReaders`; until stage B3
@@ -548,7 +557,7 @@ request carried only `srvBootApplied ρ`, and `run.specStop` took the scope as p
 the readers were `run.specStop`'s (`srvShutdownPre`), which a serving member cannot give at its
 start. -/
 def srvStopReq (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString) : IProp GF :=
-  iprop(srvBootApplied ρ ∗ ⌜srvStop.scope E⌝ ∗ srvDataDir s dd ∗ srvStopReaders E)
+  iprop(srvBootApplied ρ ∗ srvStop.scope s E ∗ srvDataDir s dd ∗ srvStopReaders E)
 
 /-- The stop request names only the request names' read side (`ρ.rd`): the same at the wait
 registry `start` makes (R2c-4). -/
@@ -578,12 +587,13 @@ theorem srvStopReqK_wait (K : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames
 /-- **A stop request made** (R2c review F4): the boot evidence, the scope, the data directory and
 the serving readers. -/
 theorem srvStopReq_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (dd : GoString)
-    (hsc : srvStop.scope E) :
-    srvBootApplied ρ ∗ srvDataDir s dd ∗ srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
-  unfold srvStopReq
-  iintro ⟨#Hb, #Hdd, Hr⟩
-  iframe Hb Hdd Hr
-  ipureintro; exact hsc
+    (hoff : E.authOn = false) :
+    srvBootApplied ρ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗ srvDataDir s dd ∗
+      srvStopReaders E ⊢ srvStopReq (GF := GF) s E ρ dd := by
+  unfold srvStopReq srvStop.scope
+  iintro ⟨#Hb, #Hret, #Hdd, Hr⟩
+  iframe Hb Hret Hdd Hr
+  ipureintro; exact hoff
 
 /-- The escrow names only the request names' read side (`ρ.rd`) (R2c-4). -/
 theorem srvDoneInv_wait (γ : SrvRaft) (ρ : ReqNames) (w : GName) (id : w64) (dd : GoString)

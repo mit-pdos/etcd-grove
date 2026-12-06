@@ -77,6 +77,50 @@ One entry per defect, newest first, in this format:
   crash-mode re-initialization branch (`init`'s writes under the crash invariant's init phase), which no proof has yet.
 
 ## <date>: <spec> -- <one-line defect>
+## 2026-12-06: `NewServer.specR`/`specRAt`/`specC`/`specCanon`'s crash arm, `crashAware_dist.law`'s crash arm, `srvStop.scope`, `etcdBootCOff_holds`'s class -- a restart, a crash and a stop exclude a compacted store (`cmp = false`), though the floor is modelled (`crevOf`) (the `cmp` removal's Stage A; decided: coordinator-E #84 7448274403, T1's form #84 7448364803)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`specR`), `Proof/.../etcdserver/NewServerRAt.lean`
+  (`specRAt`), `Spec/.../etcdserver/NewServerCrash.lean` (`specC`), `Spec/.../etcdserver/NewServerCanonical.lean` (its restart
+  premises and the `.crash` arm), `Spec/.../examples/etcd/dist/NewServerCDist.lean`, `.../dist/NewServerDistCanonical.lean`
+  (its restart premises and both `.crash` arms, `crashAware_dist.law`'s); `Proof/.../etcdserver/InvRestart.lean`
+  (`srvStop.scope`, `srvStopReq`), `StopApi.lean` (`srvStop.censusPart`, sealed), `StopShutdown.lean`
+  (`stopCleanupImage.spec`'s `C.E.cmp = false`); `Proof/.../examples/etcd/dist/crash/EtcdBootCOff.lean`
+  (`etcdBootCOff_holds`'s `Hcls`). The spec plan's `SpecPlan/Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServer.lean:79-82`
+  states a mode-free `NewServer`.
+- **Defect.** Each takes `ρ.rd.kv.cmp = false` (the committed log holds no compaction entry), `E₀.cmp = false` and
+  `v3compactor.bootCfg … false …` (which, at `false`, is the retention `= 0`), or, for the stop, `E.cmp = false`. So a member
+  of a cluster whose clients compacted can be neither stopped nor restarted nor crashed in the proofs, and etcd_safe's
+  crash class excludes compacting clients (`(cmpOf d).1 = false`). The floor these exclude is modelled already: the
+  server's `crevOf γk A` (`crevOf_mono`, `crevOf_permit`), the store's `crevAuth`/`imageOk`, and `restartStore_holds` is
+  generic in it. What `cmp = false` is load-bearing for is (a) `wp_proofRG`'s `Hcr1 : crevOf = -1` (`NewServerR.lean:1111`),
+  (b) the restart compactor's arms (`:1305-1320`, `:2300-2310`, `:2535-2541`), which need only the retention `= 0`, and
+  (c) the stop's census (`srvStop.census_readers`), which needs only "no compactor".
+- **Evidence.** The survey of the design (#84 7448245266, §1-§2); the uses listed (`grep` of `cmp = false` in the restart
+  and stop proofs).
+- **Proposed change.**
+  (T2) `specR`, `specRAt`, `specC`, `specCanon`'s and the dist canonical spec's restart premises, and `NewServerCDist`: the
+  three premises `ρ.rd.kv.cmp = false`, `v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' false
+  ρ.rd.kv.cret`, `E₀.cmp = false` become `cfg.AutoCompactionRetention' = W64 0` and `E₀.cmp = ρ.rd.kv.cmp` (the proved
+  specs claim more); `wp_proofRG`'s `Hcr1` from `crevOf_permit`.
+  (T3) the `.crash` arms of `NewServer.specCanon` and of the dist canonical spec (`crashAware_dist.law`'s): `on = false →
+  cmp = false → NewServer.specArmC… ` becomes `on = false → NewServer.specArmC…` (a stronger law to discharge).
+  (T1) `srvStop.scope (E) : Prop := E.authOn = false ∧ E.cmp = false` becomes `srvStop.scope (s) (E) : IProp GF :=
+  ⌜E.authOn = false⌝ ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0`; `srvStopReq` holds it (was
+  `⌜srvStop.scope E⌝`); `srvStop.censusPart`'s right disjunct `⌜cp ≠ nil ∧ E.cmp = true⌝` becomes `⌜cp ≠ nil⌝ ∗ ∃ r,
+  srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ r ∗ ⌜r ≠ W64 0⌝`; `stopCleanupImage.spec`'s `C.E.cmp = false`
+  dropped (its scope is the request's); the `NewServer` variants' posts give
+  `srvCfgFieldAddr srv go!"AutoCompactionRetention" ↦□ cfg.AutoCompactionRetention'`. Reach: `etcd_dist.Serve_dist.wp_proof`'s
+  precondition reaches `srvStopReq` through `memberUpL`'s `srvStopRight` (its stop channel's message); `etcdstart.Serve`
+  never uses that channel (review: `notes/axiom-review/stop-scope-retention.md`).
+  (T4) `etcdBootCOff_holds`'s `(cmpOf d).1 = false` becomes `sint.Z d.cfg.retention = 0` (compacting clients, kind 3, come
+  in).
+- **Decision.** Stage A OK'd by coordinator-E (#84 7448274403); T1 in this form OK'd (#84 7448388749), with a fresh non-author
+  review that checks in Go that `etcdstart.Serve` never reaches `s.stop` or `HardStop` (done: SOUND,
+  `notes/axiom-review/stop-scope-retention.md`). Lands in two pieces (#84 7448713416): A1 = T1–T3, then A2 = T4.
+  A1's one deviation from T1's OK'd text: the `NewServer` posts' text is unchanged, and the field
+  `AutoCompactionRetention ↦□ cfg.AutoCompactionRetention'` comes out of the sealed `srvStop.keep` through a new
+  law `srvStop.retention` (disclosed in #84 7448686904).
+
 ## 2026-12-05: `v3rpc.checkIntervals`, `txn.IsTxnSerializable`, `txn.rangeLimit` (and `executeRange`/`sortRangeResults` through them) -- their models describe the code before the fork's three kv fixes (#84 7445988085; fork-fixes lead)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/checkIntervals.lean` (over `v3rpc.ivCheck`/`ivFinish`,

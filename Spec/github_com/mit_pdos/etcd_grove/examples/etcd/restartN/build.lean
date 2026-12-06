@@ -68,7 +68,8 @@ abbrev build.spec : Prop :=
   {{ (s : Loc) (err : GoInterface), RET (PairV #s #err); R ∗
       ((⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ etcdstart.memberBuilt s ρ E₀ lg γn id N false ∗
-          srvDataDir s (memberDataDir name))) }}
+          srvDataDir s (memberDataDir name) ∗
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0)) }}
 
 /-- See the file header (`specRestart`). -/
 abbrev build.specRestart : Prop :=
@@ -98,7 +99,8 @@ abbrev build.specRestart : Prop :=
       (⌜err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
         (⌜err = GoInterface.nil⌝ ∗ threadTok ∗ ∃ (ρ' : ReqNames) (E₀' : apply.AEnv GF),
           ⌜restartNames ρ ρ'⌝ ∗ etcdstart.memberBuiltR s ρ' E₀' lg γn id N false ∗
-          srvDataDir s (memberDataDir name)) }}
+          srvDataDir s (memberDataDir name) ∗
+          srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0) }}
 
 end spec
 

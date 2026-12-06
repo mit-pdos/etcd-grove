@@ -161,9 +161,10 @@ def stopCand (N : Nat) (m s : Loc) (γn : NetNames GF) (γ : SrvRaft) (γk : KVN
     (ids : List w64) (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) : IProp GF :=
   iprop(∃ (x : GMember) (id : w64) (reg : GName) (ρ : ReqNames) (E : apply.AEnv GF) (dd : GoString)
       (γS : SwNames),
-    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ srvStop.scope E⌝ ∗
+    ⌜go!"http://" ++ x.Peer' ∈ dirN ms ids id ∧ x ∈ ms ∧ ρ.rd.kv.st = γk.st ∧ E.authOn = false⌝ ∗
     memberRec m γS γn x.Name' x.Peer' x.Client' ∗ srvAppliedInv s E ρ.rd ∗
-    srvDataDir s (memberDataDir x.Name') ∗ srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
+    srvDataDir s (memberDataDir x.Name') ∗ srvCfgFieldAddr s go!"AutoCompactionRetention" ↦□ W64 0 ∗
+    srvStopRight s E ρ.rd.raft.raft ρ id dd ∗ srvStopReaders E ∗
     netHttpOk γn id ∗
     etcdstart.bootPremiseR N ps (LogEntry.toEntries boot 0) ctxs (dirN ms ids) token x.Name'
       (urlsN ms x) id ∗
@@ -187,7 +188,7 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iintro Hst Htok Hrf #Hnet #HbR
   icases Hrf with ⟨#Hrf, %hc⟩
   iunfold memberStarted at Hst
-  icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd⟩
+  icases Hst with ⟨Hup, ⟨%γS, Hrec⟩, #Hdd, #Hret⟩
   ihave Hup := Hup $$ Htok
   icases etcd_restart1.memberUp_splitStop hRS _ _ _ _ _ _ .none $$ Hup with
     ⟨%Ea, %γw, %dd, %HE, #Hreq, #Hrd, -, Hgo, Hsr, Hrds⟩
@@ -207,7 +208,7 @@ theorem stopCand_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (N : Nat) 
   iframe Hrec Hsr Hrds
   iframe #
   ipureintro
-  exact ⟨hd, hxm, hst, HE.2, by rw [HE.1.2.2.2, hc]⟩
+  exact ⟨hd, hxm, hst, HE.2⟩
 
 /-- **The `j`-th started member's facts** (pure): its pair of the servers' and records' slices, its
 member and ghost names, its id. -/
@@ -581,7 +582,7 @@ theorem Run.wp_proof
   subst Hv
   (try wp_auto)
   iunfold stopCand at Hc
-  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, Hsr, Hrds,
+  icases Hc with ⟨%x, %id, %reg, %ρ, %E, %dd, %γS, ⟨%hd, %hxm, %hst, %hsc⟩, Hrec, #Hai, #Hdd, #Hret, Hsr, Hrds,
     #Hnetx, #HbR, #Hrfx⟩
   -- `stop(srvs[j], k)`
   ihave %Hρr : ⌜ρ.rd.raft.raft = { γ with reg := reg }⌝ $$ []
