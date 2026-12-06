@@ -2,8 +2,8 @@
 
 **`Serve_dist.specOff`, proved over named laws** (#84 part 2, step C, 2026-12-05; `notes/p2-serve.md`,
 `notes/p2-serve-nr-interface.md`): `Serve(s, a)` of a started auth-off member at the address `etcdAddrAt` set to
-etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)), `Serve_dist.unaryNR.law` (the (ii) lead's S9, B,
-2026-12-05) and `Serve_dist.servesOff.law` (proved, `ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
+etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)) and `Serve_dist.servesOff.law` (proved,
+`ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
 `Serve_dist.spec` from this theorem and the auth-on half `Serve_dist.specOn`, which stays the axiom.
 
 The steps: `memberUpL`'s parts; `serveViews_off` (the auth-off server views and `srvAuthLb`); `etcdAddrAt`'s
@@ -38,7 +38,6 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem Serve_dist.wp_proofOff
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
-    (h_unaryNR : Serve_dist.unaryNR.law (GF := GF) (hG := hG))
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
     Serve_dist.specOff (GF := GF) (hG := hG) := by
   intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA hlp
@@ -72,7 +71,7 @@ theorem Serve_dist.wp_proofOff
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩
     iintro %gs %lis %cid %mid' %R Hup
-    imod (h_servesOff h_kvNR h_unaryNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hon
+    imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hon
         Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #

@@ -15,10 +15,10 @@ be proved:
   registry and `kvServerIs`/`kvServerAt`; the Lease entries at the view's mode; the Watch entry,
   `etcd_watch_served_chain`). Stated as a law over `kvNR.law` so that what it uses of the KV handlers is only
   that interface.
-* `Serve_dist.unaryNR.law` (#84 part 2, B, 2026-12-05; ledger): etcd's own unary interceptor at the member
-  (`v3rpc.isUnaryIc iu s`) refuses nothing on its own (`srvInterceptorNR`, `InvGrpcBase.lean`: the (ii) lead's S9,
-  #84 7442885421). A hypothesis of `servesOff.law` and `wp_proofOff`, discharged by
-  `newUnaryInterceptor.spec`'s post once S9 lands (#84 7442943734; `notes/p2-serve.md` §8).
+
+etcd's own unary interceptor refusing nothing on its own (`srvInterceptorNR`, `InvGrpcBase.lean`: the (ii) lead's
+S9, #84 7442885421), which `kvNR.law` asks for, comes with `grpcUpMAt` (from `v3rpc.Server.spec`'s post). Until
+2026-12-06 it was a third named law, `Serve_dist.unaryNR.law` (#84 part 2, B; dropped once S9 landed).
 
 `kvNR.law` also takes the member's TLS fallback off (`srvCfgFieldAddr s "ClientCertAuthEnabled" ↦□ false`), which
 `servesOff.law` takes from `memberUpL` (ledger 2026-12-05, coordinator-E #84 7442947622).
@@ -91,22 +91,13 @@ abbrev Serve_dist.kvNR.law : Prop :=
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
           (client.etcdCompactSpecV (GF := GF) γk)))
 
-/-- **etcd's unary interceptor refuses nothing on its own** (see the file header; TEMPORARY until the (ii) lead's S9,
-#84 7442943734): at an auth-off member's server `s`, the closure `newUnaryInterceptor(s)` returns
-(`v3rpc.isUnaryIc iu s`) meets `srvInterceptorNR` at the level-0 token and the learner check's request fact.
-Discharged by `newUnaryInterceptor.spec`'s post once S9 lands (`notes/p2-serve.md` §8). -/
-abbrev Serve_dist.unaryNR.law : Prop :=
-  ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (iu : GoFunc), E.authOn = false →
-    isServerReq s E ρ ∗ isServerRead s E γr ∗ v3rpc.isUnaryIc iu s ⊢
-      srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk
-
 /-- **The rest of the `grpcServes` step** (see the file header): given `kvNR.law` and the service values' method
 sets (`v3rpc.ServerMethodSets`, the `Watch` stream's), an auth-off member's serving resources (`memberUpL`'s, past
 `serveViews_off`; its peer control `srvPeerCtl γn s mid`, which ties the member id `mid` the table is at to the
 server's field) and `Serve`'s built server at the address (`grpcUpMAt`), the server's configuration being built on
 the open listener, its names distinct, serving etcd's auth-off table. -/
 abbrev Serve_dist.servesOff.law : Prop :=
-  Serve_dist.kvNR.law (GF := GF) (hG := hG) → Serve_dist.unaryNR.law (GF := GF) (hG := hG) →
+  Serve_dist.kvNR.law (GF := GF) (hG := hG) →
   v3rpc.ServerMethodSets →
   ∀ [ThreadBoundLe GF (2 ^ 28)] [ReceiptBoundLe GF (2 ^ 48)] [π : NetProtoGS]
     (s : Loc) (a : GoString) (ρ : ReqNames) (E : apply.AEnv GF)
