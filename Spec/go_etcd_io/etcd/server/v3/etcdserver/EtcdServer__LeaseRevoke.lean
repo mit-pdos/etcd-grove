@@ -61,7 +61,12 @@ The margin (auth-lease S3b D5, review r1 S6): the success does not say the lease
 state the update fired at (Go's success implies the lessor found it; the model's revocation of an id
 not live commits nothing); no error branch carries a client result (D4). (Auth-lease S4, Freeze §10 H1, D-h) For a caller's lower bound `n` of the published auth index
 (`auth.authPubLbM`), a success also carries `requireAuthInfo`'s `authedFrom … n` (auth disabled at a
-state no older than `n`, or a principal bound to the context). -/
+state no older than `n`, or a principal bound to the context).
+(No-mode N3 m5a, 2026-12-06) The token premise is keyed on the deployment's auth setting `ρ.kv.au`
+(every server runs its auth store, at `.on γa`); at `au = false` the spec also takes that the store
+never reads enabled (an `enabledVerdictFrom … true` is refuted), which `requireAuthInfo` needs of a
+disabled store and which the request view alone cannot give (it has no tie to the auth history; the
+read view has, and `revokeExpiredLeases` takes it from there). -/
 abbrev EtcdServer.LeaseRevoke.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
