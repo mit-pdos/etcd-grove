@@ -80,6 +80,7 @@ theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (γz : GName)
   have h2' : (↑authHistN : CoPset) ⊆ E \ ↑kvN := fun p hp => by
     rw [Iris.Std.LawfulSet.mem_diff]
     exact ⟨hE2 p hp, fun h' => ndot_ne_disjoint nroot (by decide) p ⟨hp, h'⟩⟩
+  have h2'' : (↑authHistN : CoPset) ⊆ E \ ↑kvMainN := fun p hp => kvN_diff_main E p (h2' p hp)
   iintro #Hinv #Hf
   iunfold authHistFrozen at Hf
   icases Hf with ⟨#Hc, #Hmk⟩

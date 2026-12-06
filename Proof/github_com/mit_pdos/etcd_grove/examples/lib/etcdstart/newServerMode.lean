@@ -150,7 +150,7 @@ theorem newServerMode.wp_proof
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -281,7 +281,7 @@ theorem newServerMode.wp_proofAt
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -432,7 +432,7 @@ theorem newServerMode.wp_proofF
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
-  · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
+  · iapply srvLeaseRd_of_srvInv srv E lm true $$ Hlsrv
   -- (the lease-expiry plan's E3 (c) stage 2) the lease-TTL row's raft part, at the peers
   ihave #Httl' : leaseTTLRowR srv ps $$ []
   · rw [← hvs]; iexact Httl
@@ -479,7 +479,7 @@ theorem newServerMode.wp_proofRestart
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hNx, hslg, hau⟩ := Hρ
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
@@ -502,19 +502,28 @@ theorem newServerMode.wp_proofRestart
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls
   have hblen' : γ.boot.length ≤ 2 ^ 60 := by rw [hboot]; exact hblen
   have wpNS : NewServer.specR (GF := GF) (hG := hG) := wp_NewServerR
-  simp only [NewServer.specR, kvInvM_false, srvErM_false] at wpNS
+  -- (no-mode N3 m5a) the auth names, allocated here (the server is built at `.on γa`)
+  have hAa : ⊢ |==> ∃ γa : auth.AuthNames, srvAuthNamesFresh (GF := GF) γa := srvAuthNamesFresh_alloc
+  imod hAa with ⟨%γa, Ha⟩
+  have hlmr : ρ'.rd.kv.lm ≠ .revocable := by
+    have h := lease.bootCfg_lm (lease.bootCfg_of_run (on := false) hslg (fun h => absurd h (by decide)))
+    rw [h]; decide
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
-      γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
-      hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
+      γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr γa hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
+      hau hlmr hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
       v3rpc.maxTxnOpsOk_default (by simpa using Hret) hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
+      -- (no-mode N3 m5a) the simple token provider with its TTL, the literal's
+      ⟨rfl, by word, by word⟩
       (lease.bootCfg_of_run hslg (fun h => absurd h (by decide)))
       (bootCfgOk_of _ rfl rfl rfl rfl ⟨rfl, rfl⟩ rfl rfl) rfl (srvWalDirOf_lit _) HwbN)
-    $$ [Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk] as %srv %err Hres
-  · iframe
+    $$ [Ha Htok Himg Hids Hwtok Hidx Hcok Hrev Hnk] as %srv %err Hres
+  · isplitl [Ha]
+    · iexact Ha
+    iframe
     iframe #
     isplitr
     · iapply Hboot
@@ -532,7 +541,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %A', %D', %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, Hkeep⟩)
+    %A', %D', %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -561,7 +570,7 @@ theorem newServerMode.wp_proofRestart
   iexists ρ', E₀
   isplitr; · ipureintro; exact Hρ'
   iunfold memberBuiltR
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A'
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A', γa
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   isplitr
   rotate_left
@@ -570,7 +579,7 @@ theorem newServerMode.wp_proofRestart
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, hau, rfl, rfl, rfl, rfl⟩
 
 end proof
 
