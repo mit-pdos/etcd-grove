@@ -42,7 +42,7 @@ theorem wa_wp_call1_gen (F : val) (n0 : w64) (Φ : val → IProp GF) :
   ipureintro; rfl
 
 theorem wa_sintZ_W64 (x : Nat) (h : x < 2 ^ 63) : sint.Z (W64 x) = x := by
-  simp only [sint.Z, W64]; rw [BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+  simp only [sint.Z, W64]; rw [BitVec.toInt_ofInt, Int.bmod]; try dsimp only; split <;> omega
 
 theorem wa_sintNat_W64 (x : Nat) (h : x < 2 ^ 63) : sint.nat (W64 x) = x := by
   simp only [sint.nat]; rw [show (W64 x).toInt = x from wa_sintZ_W64 x h]; simp
@@ -303,7 +303,7 @@ theorem os.File.WriteAt.wp_proofExtQ (B : Nat) (Pe : Nat → w64 → Prop)
   have hsln : sl.len = W64 data.length := by
     apply BitVec.eq_of_toInt_eq
     simp only [sint.Z] at hslz
-    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; try dsimp only; split <;> omega
   obtain ⟨nn, hnn0⟩ : ∃ nn : Nat, nn = 0 := ⟨_, rfl⟩
   have hnw' : nw = W64 nn := by rw [hnw, hnn0]; rfl
   clear hnw

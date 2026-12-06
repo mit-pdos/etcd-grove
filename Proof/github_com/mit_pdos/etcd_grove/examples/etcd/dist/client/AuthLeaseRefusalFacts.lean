@@ -93,7 +93,7 @@ theorem princ_who (s : Loc) (γa : auth.AuthNames) (who : GoString) (tok : Optio
   iintro ⟨#Hb, #Ht, #Htls⟩
   unfold principalBound
   icases Hb with (⟨%token, %Htok, #Hok⟩ | #Hs)
-  · unfold auth.tokOk
+  · iunfold auth.tokOk at Hok
     iunfold akTokSeen at Ht
     icases Ht with (%Hn | ⟨%t, %Ht', #Hall⟩)
     · rw [Hn] at Htok; cases Htok

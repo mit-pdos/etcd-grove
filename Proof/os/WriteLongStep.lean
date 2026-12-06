@@ -31,7 +31,7 @@ theorem wl_len_eq (sl : GoSlice) (n : Nat) (h : sint.Z sl.len = n) (hn : n < 2 ^
     sl.len = W64 n := by
   apply BitVec.eq_of_toInt_eq
   simp only [sint.Z] at h
-  rw [h, W64, BitVec.toInt_ofInt, Int.bmod]; split <;> omega
+  rw [h, W64, BitVec.toInt_ofInt, Int.bmod]; try dsimp only; split <;> omega
 
 theorem wl_toNat_of_sintZ (mx : w64) (A' : Nat) (h : sint.Z mx = A') : mx.toNat = A' := by
   simp only [sint.Z] at h

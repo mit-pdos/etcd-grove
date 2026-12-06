@@ -107,7 +107,8 @@ def main (args : List String) : IO UInt32 := do
   -- theorem `X_codecOk : PbCodecOk I` (an instance's proved contract, which the generic `proto` specs
   -- take), `I` a constant whose `I_ty` lemma (`I.data.ty = K`) names a Go type `K` of `pbSchemaOf`'s table
   let keys : NameSet := tbl.foldl (init := {}) fun acc (k, _) => acc.insert k
-  for (n, ci) in env.constants.map₁.toList do
+  -- (by a fold, in the order `toList` gave: Lean v4.37's `map₁` is a trie without `toList`)
+  for (n, ci) in (env.constants.map₁.fold (fun acc n ci => (n, ci) :: acc) []).reverse do
     let .thmInfo _ := ci | continue
     unless (match n with | .str _ l => l.endsWith "_codecOk" | _ => false) do continue
     let mut t0 := ci.type
