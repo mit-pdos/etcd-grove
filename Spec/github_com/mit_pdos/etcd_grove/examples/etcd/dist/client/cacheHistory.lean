@@ -15,7 +15,9 @@ operation's `ioOk` (the cache's model's: a boxed input `Gen` may return, a boxed
 `okFactK`), its input `CacheIn`, and its slot used with the pool's receipt (`cacheQ`).
 
 **The pure premises**: the cache's prefix covers txnwork's keys, `errors.As` can take `*rpctypes.EtcdError`
-(`cacheGet`'s), the logic's receipt bound (`remote.Do`'s counter clock), and `History`'s bounds at `2w` clients.
+(`cacheGet`'s), the logic's receipt bound (`remote.Do`'s counter clock), and `History`'s bounds at `2w` clients
+(its `wg.Add`s at the thread bound: the caller's level-`0` token, given back, and `2 * threadBound GF ≤ 2^31`),
+and `2w` an `int` (watch.go:179's `2*w`, which overflows from `w = 2^62` on).
 -/
 module
 
@@ -54,10 +56,10 @@ abbrev cacheHistory.spec : Prop :=
   (∀ k ∈ wks, cf.pfx <+: k) →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty →
   receiptBound GF ≤ 2 ^ 63 →
-  2 * ns.length < 2 ^ 31 → 0 ≤ sint.Z nops →
+  2 * threadBound GF ≤ 2 ^ 31 → 2 * ns.length < 2 ^ 63 → 0 ≤ sint.Z nops →
   (2 * ns.length * sint.Z nops < 2 ^ 60 ∨ receiptBound GF ≤ 2 ^ 60) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      nodes ↦*□ ns ∗
+      levelTok 0 ∗ nodes ↦*□ ns ∗
       isCacheFields (EM := client.etcdModelOfKV γkm) c cf γr γd cap ∗
       rdCtx γp (cacheReader (EM := client.etcdModelOfKV γkm) cf) N
         (cacheSlots (2 * ns.length) (sint.nat nops)) ∗
@@ -70,7 +72,7 @@ abbrev cacheHistory.spec : Prop :=
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheHistory))
       (Val #c)) (Val #nodes)) (Val #nops))
   {{ (sl : GoSlice) (hs : List Operation), RET #sl;
-      sl ↦* hs ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ opsIoOk (cacheS γkm) hs ∗
+      sl ↦* hs ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ opsIoOk (cacheS γkm) hs ∗ levelTok 0 ∗
       ([∗list] o ∈ hs, cacheQ γ γp o.ClientId' o.Input') ∗
       ⌜HistOk hs ∧ Linearizable MH (histOf hs) ∧ (hs.length : Int) = 2 * ns.length * sint.Z nops ∧
         ∀ o ∈ hs, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < 2 * ns.length ∧

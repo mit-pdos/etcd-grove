@@ -60,8 +60,8 @@ theorem cacheHistory.wp_proof
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_Do : ∀ [π : NetProtoGS] [ρ : RemoteGS], Do.spec (GF := GF) (hG := hG) (St := MS) (I := VIn isPut) (O := VOut)) :
     cacheHistory.spec (GF := GF) (hG := hG) := by
-  intro π ρ c cf γr γd cap nodes ns nops γkm γ γp N hpfx hAs hrb h31 h0 h60
-  wp_start as ⟨#Hnodes, #Hcf, #Hpool, #Hpend, Hlib, #Hlb, #Hslots, #Hmap, Hns, Htoks⟩
+  intro π ρ c cf γr γd cap nodes ns nops γkm γ γp N hpfx hAs hrb htb h63 h0 h60
+  wp_start as ⟨Hlt0, #Hnodes, #Hcf, #Hpool, #Hpend, Hlib, #Hlb, #Hslots, #Hmap, Hns, Htoks⟩
   ihave #Plt : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest $$ []
   · iPkgInit
   ihave #Ppc : isPkgInit (PROP := IProp GF)
@@ -94,8 +94,8 @@ theorem cacheHistory.wp_proof
     have := hcl; word
   wp_apply (wp_History _ (cacheS γkm) _ gen clock (cacheInOk (GF := GF) ns.length)
       (fun id i _ => cacheQ γ γp id i) (pendLibH γkm γ) (cacheP γ γp ns (sint.nat nops)) clockVal (W64 0)
-      EappH ↑cacheClockN (W64 2 * nodes.len) nops) $$ [Hlib Ht0 Hcalls]
-    as %sl %hs ⟨Hsl, Hcap, #Hio, #Hin, HQ, %Hh⟩
+      EappH ↑cacheClockN (W64 2 * nodes.len) nops true) $$ [Hlib Ht0 Hcalls Hlt0]
+    as %sl %hs ⟨Hsl, Hcap, #Hio, #Hin, HQ, Hlt0, %Hh⟩
   · isplitr
     · iunfold perclient.applySpecId
       iintro %id %i
@@ -134,7 +134,7 @@ theorem cacheHistory.wp_proof
         let x : VIn isPut := ⟨x0, hgen, ⟨k, v, hkv⟩⟩
         let K : GoInterface → IProp GF := fun o => iprop(∀ o',
           (⌜∀ s, (cacheS (GF := GF) γkm).M.step s (boxIn x0, o') = (cacheS (GF := GF) γkm).M.step s (boxIn x0, o)⌝ ∗
-            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ threadTok) -∗ Φ' #o')
+            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ perclient.applyTok) -∗ Φ' #o')
         ihave Hch := pendH_choice γkm γ x hkv K $$ Hpend Hatt Hlc1 [HAU]
         · inext
           iapply linAUH_of_au
@@ -187,8 +187,8 @@ theorem cacheHistory.wp_proof
           cases hi'
           exact hk'
         iclear Hb
-        icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt1⟩
-        icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htt1 with ⟨Hl1, Htt2⟩
+        iunfold perclient.applyTok at Htt
+        icases Htt with ⟨Hl0, Hl1⟩
         imod rd_borrow γp _ N _ (sint.nat id, j) ⊤ (fun _ _ => CoPset.mem_full) $$ Hpool Htk Hl1
           with ⟨HR, Hloan⟩
         imod (lc_fupd_elim_later (E := ⊤) (P := cacheReader (EM := client.etcdModelOfKV γkm) cf))
@@ -197,7 +197,7 @@ theorem cacheHistory.wp_proof
         let x : VIn kvAll := ⟨x0, hgen, trivial⟩
         let K : GoInterface → IProp GF := fun o => iprop(∀ o',
           (⌜∀ s, (cacheS (GF := GF) γkm).M.step s (boxIn x0, o') = (cacheS (GF := GF) γkm).M.step s (boxIn x0, o)⌝ ∗
-            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ threadTok) -∗ Φ' #o')
+            (cacheS (GF := GF) γkm).ioOk (boxIn x0) o' ∗ cacheQ γ γp id (boxIn x0) ∗ perclient.applyTok) -∗ Φ' #o')
         rw [decIn_get hget]
         iapply wp_fupd
         wp_apply (wp_cacheGet c cf γr γd cap γkm γ _ (sint.nat id) j x k K hget (hpfx k hk) hAs)
@@ -222,10 +222,8 @@ theorem cacheHistory.wp_proof
           iexists j, x0
           iframe Hused Hdone
           ipureintro; rfl
-        iapply (threadTok_level0 (GF := GF)).2
-        iframe Hl0
-        iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
-        iframe Hl1 Htt2
+        iunfold perclient.applyTok
+        iframe Hl0 Hl1
     isplitl []
     · iexact Hgen
     isplitl []
@@ -239,12 +237,19 @@ theorem cacheHistory.wp_proof
     rw [hcn]
     isplitl [Hcalls]
     · iexact Hcalls
+    isplitl [Hlt0]
+    · simp only [perclient.addBudget, ↓reduceIte]
+      iframe Hlt0
+      ipureintro; exact htb
     ipureintro
-    refine ⟨lintestN_EappH, lintestN_cacheClock, by rw [hcl]; omega, by rw [hcl]; omega, h0, ?_⟩
+    refine ⟨lintestN_EappH, lintestN_cacheClock, by rw [hcl]; omega, h0, ?_⟩
     rw [hcl]; exact h60
   ihave %Hin' := bigSepL_inOk ns.length hs $$ Hin
+  ihave Hlt0 : (levelTok 0 : IProp GF) $$ [Hlt0]
+  · simp only [perclient.addBudgetBack, ↓reduceIte]
+    iexact Hlt0
   iapply HΦ
-  iframe Hsl Hcap Hio HQ
+  iframe Hsl Hcap Hio HQ Hlt0
   ipureintro
   obtain ⟨hh, hlin, hlen, hcid⟩ := Hh
   refine ⟨hh, hlin, by rw [hlen, hcl], fun o ho => ⟨(hcid o ho).1, by have := (hcid o ho).2; rw [hcl] at this; exact this, Hin' o ho⟩⟩

@@ -21,6 +21,7 @@ public import Perennial.Spec.sync.WaitGroup__Wait
 public import Perennial.Proof.sync.WaitGroupJoin
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLemmas
 public import Perennial.Proof.sync.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.TokJoinLS
 
 @[expose] public section
 
@@ -65,12 +66,186 @@ def clientDoneId {σ : Type} (S : ModelSpec GF σ) (inOk : w64 → GoInterface �
     opsIoOk S hc ∗ ([∗list] o ∈ hc, □ inOk cid o.Input') ∗ ([∗list] o ∈ hc, Q cid o.Input' o.Output') ∗
     ⧗ hc.length)
 
+/-! ## `History`'s two wait-group joins (`addBudget`)
+
+`thr = false`: Perennial's `WaitGroupJoin` (the `Add`s counted, below `2^31`). `thr = true`: the
+token join `TokJoinLS.lean` at pending level `0` (the adder's) and slot level `2`: a client goroutine
+runs with its fresh token's levels `0`, `1` (`applyTok`, lent to `apply`) and `3..` (`restTok`), and
+gets its level `2` back at `Done` (`doneTok`). -/
+
+/-- The adder's right, in the join `thr` selects. -/
+def adderG (thr : Bool) (wg : Loc) (k : Nat) (P : IProp GF) : IProp GF :=
+  if thr then sync.tokJoinLS.ownAdder sync.join.wgjN 0 2 wg k P
+  else sync.join.ownAdder wg (W32 (k : Int)) P
+
+/-- A goroutine added and not started. -/
+def pendingG (thr : Bool) (wg : Loc) (P : IProp GF) : IProp GF :=
+  if thr then sync.tokJoinLS.ownPending sync.join.wgjN 0 2 wg P else sync.join.ownDone wg P
+
+/-- A started goroutine's right to call `Done`. -/
+def doneG (thr : Bool) (wg : Loc) (P : IProp GF) : IProp GF :=
+  if thr then sync.tokJoinLS.ownDone sync.join.wgjN 0 2 wg P else sync.join.ownDone wg P
+
+/-- A client goroutine's levels besides `applyTok`, while it runs. -/
+def restTok (thr : Bool) : IProp GF :=
+  if thr then iprop(threadTokFrom 3 ∗ ⌜2 < threadBound GF⌝) else threadTokFrom 2
+
+/-- What `Done` gives back: the slot's level-`2` token, with the token join. -/
+def doneTok (thr : Bool) : IProp GF := if thr then levelTok 2 else iprop(True)
+
+theorem addBudget_split (thr : Bool) (clients : w64) :
+    addBudget (GF := GF) thr clients ⊢ addBudgetBack thr ∗
+      ⌜(thr = true → 2 * threadBound GF ≤ 2 ^ 31) ∧ (thr = false → sint.Z clients < 2 ^ 31)⌝ := by
+  cases thr
+  · simp only [addBudget, addBudgetBack, Bool.false_eq_true, ↓reduceIte]
+    iintro %h
+    isplitl
+    · itrivial
+    ipureintro; exact ⟨fun h' => absurd h' (by decide), fun _ => h⟩
+  · simp only [addBudget, addBudgetBack, ↓reduceIte]
+    iintro ⟨Ht, %h⟩
+    iframe Ht
+    ipureintro; exact ⟨fun _ => h, fun h' => absurd h' (by decide)⟩
+
+theorem adderG_init (thr : Bool) (wg : Loc) (γwg : sync.WaitGroupNames)
+    (Hb : thr = true → 2 * threadBound GF ≤ 2 ^ 31) :
+    sync.isWaitGroup (GF := GF) wg γwg (sync.join.wgjN.@"wg") ∗ sync.ownWaitGroup γwg (W32 0) ∗
+      sync.ownWaitGroupWaiters γwg 0 ⊢ |={⊤}=> adderG thr wg 0 iprop(True) := by
+  cases thr
+  · simp only [adderG, Bool.false_eq_true, ↓reduceIte]
+    exact sync.join.init wg γwg
+  · simp only [adderG, ↓reduceIte]
+    exact sync.tokJoinLS.init _ 0 2 wg γwg ⊤ (Hb rfl)
+
+theorem adderG_wand (thr : Bool) (P' : IProp GF) (wg : Loc) (k : Nat) (P : IProp GF) :
+    ⊢ (P -∗ P') -∗ adderG thr wg k P -∗ adderG thr wg k P' := by
+  cases thr
+  · simp only [adderG, Bool.false_eq_true, ↓reduceIte]
+    exact sync.join.ownAdder_wand P' wg _ P
+  · simp only [adderG, ↓reduceIte]
+    exact sync.tokJoinLS.ownAdder_wand P' _ 0 2 wg k P
+
+theorem wp_adderG_Add (thr : Bool) (P' : IProp GF) (wg : Loc) (k : Nat) (P : IProp GF)
+    (hk : thr = false → k + 1 < 2 ^ 31) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ adderG thr wg k P ∗ addBudgetBack thr }}
+      (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Add")) (Val #(W64 1)))
+    {{ RET #(); adderG thr wg (k + 1) iprop(P ∗ P') ∗ pendingG thr wg P' }} := by
+  cases thr
+  · simp only [adderG, pendingG, addBudgetBack, Bool.false_eq_true, ↓reduceIte]
+    have hk' := hk rfl
+    wp_start_folded as ⟨Ha, -⟩
+    wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add P' wg P (W32 ((k : Nat) : Int)))
+      $$ [Ha] as ⟨Ha, Hd⟩
+    · iframe; ipureintro; word
+    have h2 : W32 ((k : Nat) : Int) + W32 1 = W32 (((k + 1 : Nat)) : Int) := by word
+    iapply HΦ
+    rw [← h2]
+    iframe
+  · simp only [adderG, pendingG, addBudgetBack, ↓reduceIte]
+    exact sync.tokJoinLS.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add P' _ 0 2 wg k P
+
+/-- The `go` statement of a client goroutine: it runs with the right to call `Done`, `applyTok` and
+`restTok`, and must exit with a whole thread token; the adder gets its token back. -/
+theorem wp_adderG_fork (thr : Bool) (wg : Loc) (P : IProp GF) (s : Stuckness) (E : CoPset)
+    (HE : ↑(sync.join.wgjN.@"inv") ⊆ E) (e : Expr) (Φ : val → IProp GF) :
+    ⊢ pendingG thr wg P -∗
+      ▷ (doneG thr wg P -∗ applyTok -∗ restTok thr -∗
+          WP e @ s; ⊤ {{ v, ⌜v.isPanic = false⌝ ∗ threadTok }}) -∗
+      ▷ (addBudgetBack thr -∗ Φ #()) -∗
+      WP (Fork e) @ s; E {{ Φ }} := by
+  cases thr
+  · simp only [pendingG, doneG, restTok, addBudgetBack, Bool.false_eq_true, ↓reduceIte]
+    iintro Hd He HΦ
+    iapply wp_fork_tok_upd
+    inext
+    iintro Htok _
+    icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, H1⟩
+    icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ H1 with ⟨H1, H2⟩
+    imodintro
+    isplitl [He Hd H0 H1 H2]
+    · iapply He $$ Hd [H0 H1] H2
+      unfold applyTok
+      iframe
+    · iapply HΦ
+      itrivial
+  · simp only [pendingG, doneG, restTok, addBudgetBack, ↓reduceIte]
+    iintro Hd He HΦ
+    iapply wp_fork_tok_upd
+    inext
+    iintro Htok _
+    icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨H0, H1⟩
+    imod sync.tokJoinLS.pending_two _ 0 2 wg P E HE $$ [Hd H0] with ⟨Hd, H0, %H2⟩
+    · iframe
+    icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ H1 with ⟨H1, Hf2⟩
+    icases (threadTokFrom_succ (GF := GF) 2 H2).1 $$ Hf2 with ⟨Hl2, Hf3⟩
+    imod sync.tokJoinLS.start _ 0 2 wg P E HE $$ [Hd Hl2] with ⟨Hd, Hp⟩
+    · iframe
+    imodintro
+    isplitl [He Hd H0 H1 Hf3]
+    · iapply He $$ Hd [H0 H1] [Hf3]
+      · unfold applyTok
+        iframe
+      · iframe
+        ipureintro; exact H2
+    · iapply HΦ $$ Hp
+
+theorem wp_doneG_Done (thr : Bool) (wg : Loc) (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ doneG thr wg P ∗ P }}
+      (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Done")) (Val #()))
+    {{ RET #(); doneTok thr }} := by
+  cases thr
+  · simp only [doneG, doneTok, Bool.false_eq_true, ↓reduceIte]
+    exact sync.join.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done P wg
+  · simp only [doneG, doneTok, ↓reduceIte]
+    exact sync.tokJoinLS.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done _ 0 2 wg P
+
+/-- A client goroutine's token, whole again after its `Done`. -/
+theorem threadTok_of_parts (thr : Bool) :
+    applyTok (GF := GF) ∗ restTok thr ∗ doneTok thr ⊢ threadTok := by
+  cases thr
+  · simp only [restTok, doneTok, Bool.false_eq_true, ↓reduceIte]
+    unfold applyTok
+    iintro ⟨⟨H0, H1⟩, H2, -⟩
+    iapply (threadTok_level0 (GF := GF)).2
+    iframe H0
+    iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
+    iframe
+  · simp only [restTok, doneTok, ↓reduceIte]
+    unfold applyTok
+    iintro ⟨⟨H0, H1⟩, ⟨H3, %H2⟩, Hl2⟩
+    iapply (threadTok_level0 (GF := GF)).2
+    iframe H0
+    iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
+    iframe H1
+    iapply (threadTokFrom_succ (GF := GF) 2 H2).2
+    iframe
+
+theorem wp_adderG_Wait (thr : Bool) (wg : Loc) (k : Nat) (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ adderG thr wg k P }}
+      (App (Val (wg @!! go.GoType.PointerType sync.WaitGroup.ty @!! go!"Wait")) (Val #()))
+    {{ RET #(); ▷ P }} := by
+  cases thr
+  · simp only [adderG, Bool.false_eq_true, ↓reduceIte]
+    wp_start_folded as Ha
+    wp_apply (sync.join.WaitGroup.wp_Wait_of sync.WaitGroup.wp_Wait P _ wg) $$ [Ha] as ⟨HP, -⟩
+    · iframe
+    iapply HΦ
+    iexact HP
+  · simp only [adderG, ↓reduceIte]
+    wp_start_folded as Ha
+    wp_apply (sync.tokJoinLS.WaitGroup.wp_Wait_of sync.WaitGroup.wp_Wait _ 0 2 wg k P) $$ [Ha]
+      as ⟨HP, -⟩
+    · iframe
+    iapply HΦ
+    iexact HP
+
 theorem History.wp_proof
     (wp_runClient : runClient.spec (GF := GF) (hG := hG)) :
     History.spec (GF := GF) (hG := hG) :=
-    fun σ S apply gen clock inOk Q libState P clockVal t0 Eapp Eclk clients ops => by
-  wp_start as ⟨#Happly, #Hgen, #Hclock, Hlib, Hclk, Hcalls, %Hpre⟩
-  obtain ⟨HEapp, HEclk, Hc0, Hc31, Hops, Hbound⟩ := Hpre
+    fun σ S apply gen clock inOk Q libState P clockVal t0 Eapp Eclk clients ops thr => by
+  wp_start as ⟨#Happly, #Hgen, #Hclock, Hlib, Hclk, Hcalls, Hbud, %Hpre⟩
+  obtain ⟨HEapp, HEclk, Hc0, Hops, Hbound⟩ := Hpre
+  icases addBudget_split thr clients $$ Hbud with ⟨Htk, %Hthr⟩
   wp_auto
   wp_apply (wp_slice_make2 (V := GoSlice) clients) as %hsl ⟨Hhs, -⟩
   · ipureintro; exact Hc0
@@ -86,12 +261,13 @@ theorem History.wp_proof
     ipureintro
     exact InvOk.init S.M (sint.nat clients) t0
   imod sync.init_WaitGroup (sync.join.wgjN.@"wg") wg_ptr $$ wg with ⟨%γwg, Hwg⟩
-  imod sync.join.init wg_ptr γwg $$ Hwg with Hwg
-  ihave Hwg := sync.join.ownAdder_wand
-    iprop([∗list] c ∈ List.range (sint.nat (W64 0)), clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) c) c)
-    wg_ptr (W32 0) iprop(True) $$ [] Hwg
-  · iintro _
-    rw [show sint.nat (W64 0) = 0 from rfl, List.range_zero]
+  imod adderG_init thr wg_ptr γwg Hthr.1 $$ Hwg with Hwg
+  ihave Hwg : adderG thr wg_ptr (sint.nat (W64 0))
+      iprop([∗list] c ∈ List.range (sint.nat (W64 0)), clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) c) c)
+      $$ [Hwg]
+  · rw [show sint.nat (W64 0) = 0 from rfl, List.range_zero]
+    iapply adderG_wand $$ [] Hwg
+    iintro _
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
     iempintro
   ipersist histories
@@ -110,10 +286,11 @@ theorem History.wp_proof
   ihave Hcalls : ([∗list] c ∈ List.range' (sint.nat (W64 0)) (sint.nat clients - sint.nat (W64 0)),
       calls (P c) (sint.nat ops) : IProp GF) $$ [Hcalls]
   · rw [H00, Nat.sub_zero, ← List.range_eq_range']; iexact Hcalls
-  ihave HI : (∃ (k : w64) (p : Loc) (na : w32),
+  ihave HI : (∃ (k : w64) (p : Loc),
       "Hiter" ∷ «$iter_id_ptr» ↦ p ∗ "idc" ∷ p ↦ k ∗
-      "Hwg" ∷ sync.join.ownAdder wg_ptr na
+      "Hwg" ∷ adderG thr wg_ptr (sint.nat k)
         ([∗list] c ∈ List.range (sint.nat k), clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) c) c) ∗
+      "Htk" ∷ addBudgetBack thr ∗
       "Hcells" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat clients - sint.nat k),
         typedPointsto (sliceIndexRef GoSlice ((c : Nat) : Int) hsl) (zero_val GoSlice)
           (DFrac.own 1)) ∗
@@ -121,27 +298,29 @@ theorem History.wp_proof
         clientTok γ c ([], t0)) ∗
       "Hcalls" ∷ ([∗list] c ∈ List.range' (sint.nat k) (sint.nat clients - sint.nat k),
         calls (P c) (sint.nat ops)) ∗
-      "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z clients ∧ sint.Z na = sint.Z k⌝ : IProp GF)
-    $$ [«$iter_id» id Hwg Hcells Htoks Hcalls]
-  · iexists W64 0, id_ptr, W32 0
+      "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z clients⌝ : IProp GF)
+    $$ [«$iter_id» id Hwg Hcells Htoks Hcalls Htk]
+  · iexists W64 0, id_ptr
     iframe
     ipureintro
-    exact ⟨by decide, by word, by decide⟩
+    exact ⟨by decide, by word⟩
   wp_for HI
   wp_if_destruct
   · have Hlt : sint.Z k < sint.Z clients := by simpa using Hif
     have hkn : sint.nat k < sint.nat clients := by word
-    wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add
-      (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k)) wg_ptr _ na) $$ [Hwg] as ⟨Hwg, Hdone⟩
-    · iframe; ipureintro; word
+    wp_apply (wp_adderG_Add thr
+      (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k)) wg_ptr
+      (sint.nat k) _ (fun h => by have := Hthr.2 h; word)) $$ [Hwg Htk] as ⟨Hwg, Hdone⟩
+    · iframe
     rw [show sint.nat clients - sint.nat k = (sint.nat clients - (sint.nat k + 1)) + 1 by omega,
       List.range'_succ]
     icases BigSepL.bigSepL_cons.1 $$ Hcells with ⟨Hcell, Hcells⟩
     icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Htok, Htoks⟩
     icases BigSepL.bigSepL_cons.1 $$ Hcalls with ⟨Hcall, Hcalls⟩
     ipersist idc
-    wp_apply wp_fork_tok_body $$ [Hdone Hcell Htok Hcall]
-    · iintro Htt
+    wp_apply (wp_adderG_fork thr wg_ptr _ _ _ (fun _ _ => CoPset.mem_full)) $$ [Hdone] [Hcell Htok Hcall]
+    · iexact Hdone
+    · iintro Hdone Htt Hrest
       wp_auto
       wp_apply wp_runClient σ S inOk Q libState P clockVal Eapp Eclk (sint.nat clients) γ apply gen
         clock k ops t0 clients HEapp HEclk Hk.1 Hlt $$ [Htok Htt Hcall] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, #Hins, HQ, Htt, Hrc⟩
@@ -159,8 +338,9 @@ theorem History.wp_proof
       ihave Hrc : (⧗ hc.length : IProp GF) $$ [Hrc]
       · rw [Hok.1.1, Hok.2]; iexact Hrc
       wp_auto
-      wp_apply (sync.join.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done
-        (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k)) wg_ptr) $$ [Hdone Hcell Hsl Htok HQ Hrc]
+      wp_apply (wp_doneG_Done thr wg_ptr
+        (clientDoneId S inOk Q γ hsl clients ((fun _ : Nat => sint.nat ops) (sint.nat k)) (sint.nat k))) $$ [Hdone Hcell Hsl Htok HQ Hrc]
+        as Hdt
       · iframe Hdone
         unfold clientDoneId
         iexists sl, hc, Lc, lr', k
@@ -169,29 +349,32 @@ theorem History.wp_proof
         isplitr
         · ipureintro; exact ⟨Hok.1, Hok.2, Hk.1, Hlt⟩
         iframe #
+      ihave Htt := threadTok_of_parts thr $$ [Htt Hrest Hdt]
+      · iframe
       iframe Htt
+    iintro Htk
+    (try wp_auto)
     wp_for_post
     have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by word
     iframe
-    iexists (k + W64 1), id_ptr, (na + W32 1)
+    iexists (k + W64 1), id_ptr
     rw [hk1]
     iframe
     unfold named
     isplitl [Hwg]
-    · iapply sync.join.ownAdder_wand $$ [] Hwg
+    · iapply adderG_wand $$ [] Hwg
       iintro ⟨H1, H2⟩
       rw [List.range_succ]
       iapply BigSepL.bigSepL_snoc.2
       iframe
     ipureintro
-    refine ⟨by word, by word, by word⟩
+    refine ⟨by word, by word⟩
   · have Hkc : sint.nat k = sint.nat clients := by
       have : ¬ sint.Z k < sint.Z clients := by simpa using Hif
       word
     rw [Hkc]
     iclear Hcells Htoks Hcalls
-    wp_apply (lc := 2) (sync.join.WaitGroup.wp_Wait_of sync.WaitGroup.wp_Wait _ na wg_ptr) $$ [$Hwg]
-      as ⟨Hres, -⟩
+    wp_apply (lc := 2) (wp_adderG_Wait thr wg_ptr _ _) $$ [$Hwg] as Hres
     imod lc_fupd_elim_later $$ Hlc1 Hres with Hres
     iclear Hiter idc
     ihave Hnil := ownSlice_nil (V := Operation) (GF := GF) (DFrac.own 1)

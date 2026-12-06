@@ -5,7 +5,8 @@ Lean-first (no Rocq counterpart).
 
 `applySpecId S inOk Q libState Eapp clients P f`: lintest's `applySpec` (`lintest/Defs.lean`) for a
 library `f` that is told which client calls it: `f(id, i)`, for a client index `0 ≤ id < clients`,
-is logically atomic against `S.M` over `libState`, lent the calling goroutine's thread token, and
+is logically atomic against `S.M` over `libState`, lent the levels `0` and `1` of the calling goroutine's
+thread token (`applyTok`: `History`'s join keeps the goroutine's level `2`), and
 given one of client `id`'s per-call resources `P id` (a call budget: `remote`'s units); it returns
 `Q id i o'` with its output `o'`, a per-call resource (exclusive) that `History` hands back for each
 operation of its trace (`True` for `Run`). `calls P n`:
@@ -47,16 +48,33 @@ def calls (P : IProp GF) : Nat → IProp GF
 
 theorem calls_succ (P : IProp GF) (n : Nat) : calls P (n + 1) = iprop(P ∗ calls P n) := rfl
 
+/-- What a client goroutine lends each call (see the file header): the levels `0` and `1` of its thread
+token. `History`'s wait-group join (`TokJoinLS.lean`) keeps its level `2` in the goroutine's slot; the
+cache's `Get` takes level `0`, the cache workload's reader pool level `1`. -/
+def applyTok : IProp GF := iprop(levelTok 0 ∗ levelTok 1)
+
+/-- **What `History`'s `wg.Add`s rest on** (perclient.go:53; `WaitGroup`'s counter is an `int32`, the
+client goroutines added and not done): either fewer than `2^31` clients in all (`thr = false`,
+Perennial's `WaitGroupJoin`, which bounds the counter by the `Add`s), or (`thr = true`) the adder's
+level-`0` token with `2 * threadBound GF ≤ 2^31` (`TokJoinLS.lean`, which bounds it by the live
+goroutines' level-`2` tokens and the pending level-`0` one). Given back by `addBudgetBack`. -/
+def addBudget (thr : Bool) (clients : w64) : IProp GF :=
+  if thr then iprop(levelTok 0 ∗ ⌜2 * threadBound GF ≤ 2 ^ 31⌝) else iprop(⌜sint.Z clients < 2 ^ 31⌝)
+
+/-- What `History` gives back of `addBudget thr clients`: the level-`0` token, when it was given. -/
+def addBudgetBack (thr : Bool) : IProp GF :=
+  if thr then levelTok 0 else iprop(True)
+
 /-- A library operation told its client's index (see the file header). -/
 def applySpecId (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF)
     (Q : w64 → GoInterface → GoInterface → IProp GF) (libState : σ → IProp GF)
     (Eapp : CoPset) (clients : w64) (P : Nat → IProp GF) (f : GoFunc) : IProp GF :=
   iprop(∀ (id : w64) (i : GoInterface),
-    {{ ⌜0 ≤ sint.Z id ∧ sint.Z id < sint.Z clients⌝ ∗ inOk id i ∗ threadTok ∗ P (sint.nat id) }}
+    {{ ⌜0 ≤ sint.Z id ∧ sint.Z id < sint.Z clients⌝ ∗ inOk id i ∗ applyTok ∗ P (sint.nat id) }}
       <<{ ∀∀ s, libState s }>> (App (App (Val #f) (Val #id)) (Val #i)) @@ Eapp
     <<{ ∃∃ s' o, libState s' ∗ ⌜S.M.step s (i, o) = some s'⌝ }>>
     {{ (o' : GoInterface), RET #o'; ⌜∀ s, S.M.step s (i, o') = S.M.step s (i, o)⌝ ∗
-        S.ioOk i o' ∗ Q id i o' ∗ threadTok }})
+        S.ioOk i o' ∗ Q id i o' ∗ applyTok }})
 
 instance applySpecId_persistent (S : ModelSpec GF σ) (inOk : w64 → GoInterface → IProp GF)
     (Q : w64 → GoInterface → GoInterface → IProp GF) (libState : σ → IProp GF) (Eapp : CoPset) (clients : w64) (P : Nat → IProp GF) (f : GoFunc) :

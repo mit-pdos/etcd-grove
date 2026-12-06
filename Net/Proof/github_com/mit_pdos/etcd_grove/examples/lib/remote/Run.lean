@@ -119,7 +119,7 @@ theorem Run.wp_proof
         exact ha
       ihave Hch := pend_choice (Gg := hG.goose_globalGS) R HpE S HS Hinj γ i
         (fun o => iprop(∀ o', (⌜∀ s, S.M.step s (R.iv i, o') = S.M.step s (R.iv i, o)⌝ ∗
-          S.ioOk (R.iv i) o' ∗ iprop(True) ∗ threadTok) -∗ Φ' #o')) $$ Hpend Hlc1 [HAU]
+          S.ioOk (R.iv i) o' ∗ iprop(True) ∗ EtcdGrove.perclient.applyTok) -∗ Φ' #o')) $$ Hpend Hlc1 [HAU]
       · inext
         unfold linAU
         iexact HAU

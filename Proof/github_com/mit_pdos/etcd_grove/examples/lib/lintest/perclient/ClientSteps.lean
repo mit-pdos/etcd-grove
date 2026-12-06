@@ -43,11 +43,11 @@ theorem wp_apply_commit_id (S : ModelSpec GF σ) (inOk : w64 → GoInterface →
     (clockVal : w64 → IProp GF) (Eapp : CoPset) (n : Nat) (γ : GName) (apply : GoFunc)
     (clients id : w64) (c : Nat) (v : ClientV) (i : GoInterface)
     (HE : (↑lintestN : CoPset) ⊆ ⊤ \ Eapp) (Hid : 0 ≤ sint.Z id ∧ sint.Z id < sint.Z clients) :
-    {{ applySpecId S inOk Q libState Eapp clients P apply ∗ inOk id i ∗ threadTok ∗ P (sint.nat id) ∗
+    {{ applySpecId S inOk Q libState Eapp clients P apply ∗ inOk id i ∗ applyTok ∗ P (sint.nat id) ∗
         inv lintestN (linInv S.M libState clockVal n γ) ∗ £ 1 ∗ £ 1 ∗ clientTok γ c v }}
       (App (App (Val #apply) (Val #id)) (Val #i))
     {{ (o : GoInterface) (t : w64), RET #o; clientTok γ c (v.1 ++ [((i, o), t)], v.2) ∗
-        ⌜sint.Z v.2 ≤ sint.Z t⌝ ∗ S.ioOk i o ∗ Q id i o ∗ threadTok }} := by
+        ⌜sint.Z v.2 ≤ sint.Z t⌝ ∗ S.ioOk i o ∗ Q id i o ∗ applyTok }} := by
   iintro %Φ ⟨#Happ, Hin, Htt, HP, #Hinv, Hlc, Hlc', Htok⟩ HΦ
   iunfold applySpecId at Happ
   iapply wp_fupd

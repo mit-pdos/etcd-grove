@@ -18592,3 +18592,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `2 * ns.length < 2^31`, which is `wg.Add`'s (perclient.go:53, `WaitGroup`'s `int32` counter over-approximated by
   the `Add`s). That is still open (#84 7448922102).
 - **Decision.** A generalization per coordinator-E/Upamanyu, #84 7448747328 (cachelin helper F).
+
+## 2026-12-05 — perclient `History`: `wg.Add`'s counter bounded by live goroutines; `apply` lent levels `0`–`1` (cachelin bound (6), second half)
+
+- **Spec.**
+  - `perclient.applySpecId` (`Proof/.../lintest/perclient/Defs.lean`, part of `History.spec`/`Run.spec`/`runClient.spec`):
+    `threadTok` in apply's pre and post becomes `applyTok := levelTok 0 ∗ levelTok 1`.
+  - `History.spec`: the premise `sint.Z clients < 2^31` becomes `addBudget thr clients` (new `∀ thr : Bool`), given
+    back in the post as `addBudgetBack thr`. `addBudget false clients` is `⌜sint.Z clients < 2^31⌝`;
+    `addBudget true clients` is `levelTok 0 ∗ ⌜2 * threadBound GF ≤ 2^31⌝`.
+  - `Run.spec`: text unchanged (it takes `thr = false`). `remote.Run.spec`: unchanged.
+  - `cacheHistory.spec`: `2 * ns.length < 2^31` becomes `2 * threadBound GF ≤ 2^31 → 2 * ns.length < 2^63`, with
+    `levelTok 0` in the pre and the post.
+- **Defect (too strong, not false).** `clients < 2^31` stood for `wg.Add`'s `int32` counter (perclient.go:53), but it
+  bounded the `Add`s in all (Perennial's `WaitGroupJoin`), not the goroutines outstanding. `RunCache.spec` gives no
+  bound on `2w` below `2^31`.
+- **Evidence.** The counter is bounded by the live goroutines through thread tokens (`TokJoinLS.lean`, a local copy of
+  `sync.tokJoinL` with the slot's level `s` a parameter; `notes/perennial-changes.md`), at pending level `0` and slot
+  level `2`. The goroutines keep levels `0`, `1` for `apply`. Both providers of `applySpecId` use only those:
+  `remote.Run`'s apply frames the token, and the cache readers use level `0` for `cacheGet` and level `1` for the
+  pool borrow. `RunCache` passes its idle level-`0` token and `2 * threadBound GF ≤ 2^31` from `threadBound GF ≤ 2^30`.
+  The pending level is `0`, not `2` (#84 7449021080 named `levelTok 2`): at the `go` statement, the fresh token's
+  level `0` besides the pending one gives `2 < threadBound GF` (`pending_two`), which splitting off level `2` needs,
+  and `RunCache` cannot prove `2 < threadBound GF`.
+- **Change.** As above: an apply spec that is lent less (both providers fit) and a `History` precondition with an
+  alternative. `RunCache`'s held `sorry` is now `2 * ns.length < 2^63`: watch.go:179's `2*w` (an `int`) overflows
+  from `w = 2^62` on, and `RunCache.spec`'s `w * nops < 2^63` bounds nothing when `nops = 0`. The deployment's
+  `w < 2^31` (`Workload.BoundsOk`) would give it; that is a statement question for Upamanyu.
+- **Decision.** Per coordinator-E, #84 7448942926 (option (a)), the lead's plan #84 7449021080 (cachelin helper F).

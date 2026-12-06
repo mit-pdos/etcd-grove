@@ -257,6 +257,15 @@ spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(Gen
 # (#84 cachelin, 2026-12-05) `cacheHistory`'s `receiptBound GF ≤ 2 ^ 63`: lintest's counter clock's (`CounterClock`), as
 # kvremote's `Orch` (`kvOrchPre`); from the cache workload's share (`cacheShare`), itself from the start, not a top-level premise.
 spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory\.lean$
+# (#84 cachelin bound (6), 2026-12-05) perclient `History`/`Run`'s `receiptBound GF ≤ 2 ^ 60` (one disjunct of the trace's
+# length bound): the receipts are `History`'s own (one per operation, from `runClient`'s loop steps), counted by
+# `History` itself (`receipt_lt`): the owner of its counted steps; callers may take the other disjunct instead.
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/perclient/(History|Run)\.lean$
+# (#84 cachelin bound (6), 2026-12-05) `cacheHistory`'s `2 * threadBound GF ≤ 2 ^ 31`: perclient `History`'s wait group
+# (`sync.tokJoinLS`, a thread-token-backed join, `perclient/TokJoinLS.lean`) needs it at `init`; the cache workload's
+# orchestrator program over the logic's thread bound, discharged by `RunCache` (listed above) from its `threadBound GF ≤
+# 2 ^ 30`, as `CallAll`'s callers (above).
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheHistory\.lean$
 
 # (F8, 2026-11-26) the full dispatch's machine-level pure facts (`orchMachinePure`, `nodeMachinePure`): the logic's
 # thread bound (`newClient`'s, the `Run*` arms') and the receipt bound (`RunWatch`/`RunCache`'s `GenAll` receipts),

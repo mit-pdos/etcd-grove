@@ -6,8 +6,9 @@ it returns their trace, every operation of a client `0 ≤ id < clients`, with t
 `inOk id` on its input (`genSpecId`), the call's resource `Q id i o` (`applySpecId`'s, exclusive), what porcupine's check needs of it (`opsIoOk`, `HistOk`), and
 `clients * ops` operations in all, whose history is linearizable against the model.
 
-The bounds: `clients < 2^31` is `wg.Add(1)`'s (perclient.go:53; `WaitGroup`'s counter is an `int32`,
-here over-approximated by the number of `Add`s). The trace's length below `2^60` is porcupine's
+The bounds: `addBudget thr clients` is `wg.Add(1)`'s (perclient.go:53; `WaitGroup`'s counter is an
+`int32`, the goroutines added and not done): `clients < 2^31`, or the adder's level-`0` token and
+`2 * threadBound GF ≤ 2^31` (the live goroutines bound the counter), given back in the post. The trace's length below `2^60` is porcupine's
 (`HistOk`, what its check takes), not the Go code's: it holds when `clients * ops < 2^60`, or when the
 step bound does, `receiptBound GF ≤ 2^60` (each operation takes a Go step, so a trace of `receiptBound GF`
 operations is beyond the executions covered: a time receipt per operation, `runClient.spec`).
@@ -38,20 +39,20 @@ abbrev History.spec : Prop :=
   ∀ (σ : Type) (S : ModelSpec GF σ) (apply gen clock : GoFunc)
     (inOk : w64 → GoInterface → IProp GF) (Q : w64 → GoInterface → GoInterface → IProp GF)
     (libState : σ → IProp GF) (P : Nat → IProp GF)
-    (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset) (clients ops : w64),
+    (clockVal : w64 → IProp GF) (t0 : w64) (Eapp Eclk : CoPset) (clients ops : w64) (thr : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient ∗
       applySpecId S inOk Q libState Eapp clients P apply ∗ genSpecId gen inOk ∗
       clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 ∗
-      ([∗list] c ∈ List.range (sint.nat clients), calls (P c) (sint.nat ops)) ∗
+      ([∗list] c ∈ List.range (sint.nat clients), calls (P c) (sint.nat ops)) ∗ addBudget thr clients ∗
       ⌜(↑lintestN : CoPset) ⊆ ⊤ \ Eapp ∧ (↑lintestN : CoPset) ⊆ ⊤ \ Eclk ∧ 0 ≤ sint.Z clients ∧
-        sint.Z clients < 2 ^ 31 ∧ 0 ≤ sint.Z ops ∧
+        0 ≤ sint.Z ops ∧
         (sint.Z clients * sint.Z ops < 2 ^ 60 ∨ receiptBound GF ≤ 2 ^ 60)⌝ }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient.History))
       (Val #apply)) (Val #gen)) (Val #clock)) (Val #clients)) (Val #ops))
   {{ (sl : GoSlice) (hs : List Operation), RET #sl;
       sl ↦* hs ∗ ownSliceCap Operation sl (DFrac.own 1) ∗ opsIoOk S hs ∗
       ([∗list] o ∈ hs, □ inOk o.ClientId' o.Input') ∗
-      ([∗list] o ∈ hs, Q o.ClientId' o.Input' o.Output') ∗
+      ([∗list] o ∈ hs, Q o.ClientId' o.Input' o.Output') ∗ addBudgetBack thr ∗
       ⌜HistOk hs ∧ Linearizable S.M (histOf hs) ∧ (hs.length : Int) = sint.Z clients * sint.Z ops ∧
         ∀ o ∈ hs, 0 ≤ sint.Z o.ClientId' ∧ sint.Z o.ClientId' < sint.Z clients⌝ }}
 

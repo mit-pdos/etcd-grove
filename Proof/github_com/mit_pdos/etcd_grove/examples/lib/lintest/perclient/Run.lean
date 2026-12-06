@@ -38,11 +38,15 @@ theorem Run.wp_proof
     fun σ S m apply gen clock inOk libState P clockVal t0 Eapp Eclk clients ops dur => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk, Hcalls, %Hpre⟩
   wp_auto
+  obtain ⟨HEapp, HEclk, Hc0, Hc31, Hops0, Hbound⟩ := Hpre
   wp_apply wp_History σ S apply gen clock inOk (fun _ _ _ => iprop(True)) libState P clockVal t0 Eapp Eclk clients ops
-    $$ [Hlib Hclk Hcalls] as %osl %hs ⟨Hops, -, #Hio, -, -, %Hh⟩
+    false $$ [Hlib Hclk Hcalls] as %osl %hs ⟨Hops, -, #Hio, -, -, -, %Hh⟩
   · iframe #
     iframe
-    ipureintro; exact Hpre
+    isplitr
+    · simp only [addBudget, Bool.false_eq_true, ↓reduceIte]
+      ipureintro; exact Hc31
+    ipureintro; exact ⟨HEapp, HEclk, Hc0, Hops0, Hbound⟩
   imod ownSlice_persist osl _ _ $$ Hops with #Hops
   wp_apply wp_CheckOperationsVerbose σ S m osl hs DFrac.discard dur $$ [$Hops]
     as %r %info ⟨%Hr, Hli⟩

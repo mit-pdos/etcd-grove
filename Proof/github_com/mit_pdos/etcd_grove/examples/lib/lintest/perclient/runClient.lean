@@ -43,7 +43,7 @@ theorem runClient.wp_proof : runClient.spec (GF := GF) (hG := hG) :=
       (lr' : w64),
       "i" ∷ i_ptr ↦ i ∗ "history" ∷ history_ptr ↦ hsl ∗ "Hh" ∷ hsl ↦* hc ∗
       "Hcap" ∷ ownSliceCap Operation hsl (DFrac.own 1) ∗
-      "Htok" ∷ clientTok γ (sint.nat id) (Lc, lr') ∗ "Htt" ∷ threadTok ∗
+      "Htok" ∷ clientTok γ (sint.nat id) (Lc, lr') ∗ "Htt" ∷ applyTok ∗
       "Hcalls" ∷ calls (P (sint.nat id)) (sint.nat ops - sint.nat i) ∗
       "%Hok" ∷ ⌜ClientOk id hc Lc⌝ ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ (Lc.length : Int) = sint.Z i ∧

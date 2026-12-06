@@ -139,8 +139,10 @@ theorem RunCache.wp_proof
   ihave %Hnl := ownSlice_len $$ Hnodes
   have hnl : sint.Z nodes.len = (ns.length : Int) := by have := Hnl.1; word
   have hrb60 : receiptBound GF ≤ 2 ^ 60 := by omega
-  -- held: clients < 2^31 (perclient.go:53 wg.Add), #84 7448922102
-  have hbound : 2 * ns.length < 2 ^ 31 := sorry
+  have htb31 : 2 * threadBound GF ≤ 2 ^ 31 := by omega
+  -- held: `2*w` an int (watch.go:179 `perclient.History(..., 2*w, nops)`); RunCache.spec bounds only
+  -- `w * nops < 2^63` (nothing when nops = 0); the deployment's `w < 2^31` would give it. (helper F, 2026-12-05)
+  have h2w : 2 * ns.length < 2 ^ 63 := sorry
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok1⟩
   wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
@@ -306,8 +308,8 @@ theorem RunCache.wp_proof
   ihave Hst := BigSepL.bigSepL_sep_eqv_symm.1 $$ [Htoks Htks]
   · iframe Htoks Htks
   wp_apply (wp_cacheHistory c cf γrd γd _ nodes ns nops γkm γ γp (maxReaders - 1)
-      (fun k hk => by rw [Hcfe.1]; exact (lf_keys k hk).1) hAs hrb63 hbound H0 (Or.inr hrb60))
-    $$ [Hlib Hst Hns] as %sl %hs ⟨Hsl, -, #Hio, HQ, %Hh⟩
+      (fun k hk => by rw [Hcfe.1]; exact (lf_keys k hk).1) hAs hrb63 htb31 h2w H0 (Or.inr hrb60))
+    $$ [Hl0 Hlib Hst Hns] as %sl %hs ⟨Hsl, -, #Hio, Hl0, HQ, %Hh⟩
   · iframe; iframe #
   obtain ⟨hhist, hlin, hlen, hcid⟩ := Hh
   imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
