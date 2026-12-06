@@ -63,7 +63,7 @@ theorem wp_osOpenCreateSN (R : Roots) (d b : GoString) (j : Ino) (N : NameSet) (
       ∃ e' st', IsFsStep "Open" (PairV (osTokV k) (PairV (#(child d b)) (#fl))) st e' st' ∧
         FilesSame st st' := by
     intro st hw _ hcall _ hp hat
-    refine ⟨_, st.metaEnd k, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), hfl,
+    refine ⟨_, st.metaEnd k, .inl ⟨child d b, fl, k, s0, rfl, .inr (treeName_child hp hb), .inl hfl,
       hcall, ⟨fun htr1 i hl => ?_, .inr ⟨1, by decide, fun h => absurd h (by decide), rfl, .inl rfl⟩⟩⟩, filesSame_metaEnd st k⟩
     rcases htr with htr | hnone
     · have htr' : decide ((fl.toNat / O_TRUNC) % 2 = 1) = false := by simp [htr]

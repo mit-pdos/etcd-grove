@@ -110,8 +110,7 @@ theorem srvHeaderFacts_of_reqM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : R
       icases H with ⟨#Hv, -, -⟩
       iexact Hv
   iunfold srvReqFieldsAtM at Hf
-  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, #Hcl, -, #Hpeers,
-    -, -, -, -, -, -⟩
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, #Hcl, -, #Hpeers, -, -, -, -, -⟩
   iunfold srvPeersOk at Hpeers
   icases Hpeers with ⟨#Hcid, -, -⟩
   iexists v.cid, v.memberID

@@ -188,7 +188,9 @@ variable [package_sem : go_etcd_io.etcd.api.v3.etcdserverpb.Assumptions]
 /-! ## The request in the heap -/
 
 /-- **The `*pb.InternalRaftRequest` `p` holds `rq` but for its `Header`** (persistent): every
-field but `Header` read-only, as `apply.internalRaftRequestIs`. -/
+field but `Header` read-only, as `apply.internalRaftRequestFullIs` (kvscw-r1, 2026-12-06: with the
+compaction's `Physical` and the `DowngradeVersionTest`'s `Ver`, which `proto.Marshal` reads; kvscw-r1d: with the
+presence-only sub-messages' `unknownFields`, `apply.presentUfIs`). -/
 def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
   iprop(⌜p ≠ null⌝ ∗
     structFieldRef etcdserverpb.InternalRaftRequest go!"ID" p ↦□ rq.id ∗
@@ -196,14 +198,15 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"Put" (fun l => apply.optReqIs l rq.put txn.putRequestIs) ∗
     apply.irrField p go!"DeleteRange" (fun l => apply.optReqIs l rq.deleteRange txn.deleteRangeRequestIs) ∗
     apply.irrField p go!"Txn" (fun l => apply.optReqIs l rq.txnW txn.txnRequestIsW) ∗
-    apply.irrField p go!"Compaction" (fun l => apply.optReqIs l rq.compaction apply.compactionIs) ∗
+    apply.irrField p go!"Compaction"
+      (fun l => apply.optReqIs l rq.compaction (fun c r => iprop(apply.compactionIs c r ∗ apply.compactionPhysIs c))) ∗
     apply.irrField p go!"LeaseGrant" (fun l => apply.optReqIs l rq.leaseGrant apply.leaseGrantIs) ∗
     apply.irrField p go!"LeaseRevoke" (fun l => apply.optReqIs l rq.leaseRevoke apply.leaseRevokeIs) ∗
     apply.irrField p go!"Alarm" (fun l => apply.optReqIs l rq.alarm apply.alarmRequestIs) ∗
     apply.irrField p go!"LeaseCheckpoint" (fun l => apply.optReqIs l rq.leaseCheckpoint apply.leaseCheckpointIs) ∗
-    apply.irrField p go!"AuthEnable" (fun l => apply.presentIs l rq.authEnable) ∗
-    apply.irrField p go!"AuthDisable" (fun l => apply.presentIs l rq.authDisable) ∗
-    apply.irrField p go!"AuthStatus" (fun l => apply.presentIs l rq.authStatus) ∗
+    apply.irrField p go!"AuthEnable" (fun l => apply.presentUfIs etcdserverpb.AuthEnableRequest l rq.authEnable) ∗
+    apply.irrField p go!"AuthDisable" (fun l => apply.presentUfIs etcdserverpb.AuthDisableRequest l rq.authDisable) ∗
+    apply.irrField p go!"AuthStatus" (fun l => apply.presentUfIs etcdserverpb.AuthStatusRequest l rq.authStatus) ∗
     apply.irrField p go!"Authenticate" (fun l => apply.optReqIs l rq.authenticate apply.authenticateIs) ∗
     apply.irrField p go!"AuthUserAdd" (fun l => apply.optReqIs l rq.authUserAdd apply.authUserAddIs) ∗
     apply.irrField p go!"AuthUserDelete" (fun l => apply.optReqIs l rq.authUserDelete apply.authUserDeleteIs) ∗
@@ -214,8 +217,8 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
       (fun l => apply.optReqIs l rq.authUserGrantRole apply.authUserGrantRoleIs) ∗
     apply.irrField p go!"AuthUserRevokeRole"
       (fun l => apply.optReqIs l rq.authUserRevokeRole apply.authUserRevokeRoleIs) ∗
-    apply.irrField p go!"AuthUserList" (fun l => apply.presentIs l rq.authUserList) ∗
-    apply.irrField p go!"AuthRoleList" (fun l => apply.presentIs l rq.authRoleList) ∗
+    apply.irrField p go!"AuthUserList" (fun l => apply.presentUfIs etcdserverpb.AuthUserListRequest l rq.authUserList) ∗
+    apply.irrField p go!"AuthRoleList" (fun l => apply.presentUfIs etcdserverpb.AuthRoleListRequest l rq.authRoleList) ∗
     apply.irrField p go!"AuthRoleAdd" (fun l => apply.optReqIs l rq.authRoleAdd apply.authRoleAddIs) ∗
     apply.irrField p go!"AuthRoleDelete" (fun l => apply.optReqIs l rq.authRoleDelete apply.authRoleDeleteIs) ∗
     apply.irrField p go!"AuthRoleGet" (fun l => apply.optReqIs l rq.authRoleGet apply.authRoleGetIs) ∗
@@ -227,7 +230,7 @@ def irrNoHdrIs (p : Loc) (rq : apply.IRRModel) : IProp GF :=
     apply.irrField p go!"ClusterMemberAttrSet"
       (fun l => apply.optReqIs l rq.clusterMemberAttrSet apply.memberAttrSetIs) ∗
     apply.irrField p go!"DowngradeInfoSet" (fun l => apply.optReqIs l rq.downgradeInfoSet apply.downgradeInfoSetIs) ∗
-    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.presentIs l rq.downgradeVersionTest))
+    apply.irrField p go!"DowngradeVersionTest" (fun l => apply.downgradeVersionTestIs l rq.downgradeVersionTest))
 
 instance irrNoHdrIs_persistent (p : Loc) (rq : apply.IRRModel) :
     Persistent (irrNoHdrIs (GF := GF) p rq) := by
@@ -476,7 +479,7 @@ def srvReqFieldsAt (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields)
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvs s E ∗
-    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ ⌜ρ.kv.cmp = E.cmp⌝ ∗ kvCertInv ρ.raft ρ.kv ∗
+    srvMintInv ρ ∗ kvInv ρ.raft ρ.kv ∗ kvCertInv ρ.raft ρ.kv ∗
     ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧ v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqFieldsAt_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v : ReqFields) :

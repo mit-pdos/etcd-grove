@@ -142,7 +142,7 @@ configuration's members `cmsOf (membersOf peers clients) (idsOf peers)`): its cl
 cluster's view. -/
 def memberShareK (S5 : etcd_dist.S5Draft GF) (c : etcd_dist.ClusterNames) (peers clients : List GoString)
     (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) (i : Nat) : IProp GF :=
-  iprop(⌜etcd_dist.ClusterOk c ps boot .none false 0 (idsOf peers) ∧ (addrs peers clients).Nodup ∧
+  iprop(⌜etcd_dist.ClusterOk c ps boot .none 0 (idsOf peers) ∧ (addrs peers clients).Nodup ∧
       ∀ a ∈ addrs peers clients, Net.addrOk a = true⌝ ∗
     etcd_dist.memberStartShare S5 c (cmsOf (membersOf peers clients) (idsOf peers)) ps ctxs
       (LogEntry.toEntries boot 0)

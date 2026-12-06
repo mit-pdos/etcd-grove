@@ -76,7 +76,7 @@ theorem restart_noGrant (γr : ReadNames) (A : List EntryModel) (hpre : γr.raft
   have hp := Hpl.1
   rw [hlm] at hp
   unfold appliedTable
-  rw [hpre, List.nil_append, kvTableOf_plainM _ _ _ A hp]
+  rw [hpre, List.nil_append, kvTableOf_plainM _ _ A hp]
   rfl
 
 /-- (Probe P5; the restart contract's clause (G)) **The members' peer URLs at a committed log are the

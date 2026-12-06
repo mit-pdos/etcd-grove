@@ -75,11 +75,11 @@ theorem StartCompactingServer.wp_proof
       (W64 281474976710656) (slice.mk peer (W64 1) (W64 1)) pm
       lg
       (GMap.insert name (slice.mk peer (W64 1) (W64 1)) ∅) (fun _ => [httpURL peerAddr])
-      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn true lm Htb Hrb48 HrbN HwbN
+      (urls1 name peerAddr client) [id] bootLog ctxs dir id γ ρ E₀ Φs γn lm Htb Hrb48 HrbN HwbN
       hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps ⟨rfl, rfl, ⟨_, rfl⟩, rfl⟩ Hpf Hcf
       (utf8Keys_insert _ _ _ Hname8 utf8Keys_empty) HnL
-      (if h : retention = W64 0 then v3compactor.bootCfg_off _ _ _ _ h
-       else v3compactor.bootCfg_revision _ _ _ (by
+      (if h : retention = W64 0 then v3compactor.bootCfg_off _ _ _ h
+       else v3compactor.bootCfg_revision _ _ (by
          have : sint.Z retention ≠ 0 := fun h0 => h (by word)
          omega) Hcret) Hbuq
       Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hres

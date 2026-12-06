@@ -86,6 +86,8 @@
 //	meta_readdir.go               readdir racing changes             OsDirRead, DirReadNext
 //	meta_enoent.go                ENOENT only for a missing path     ENOENT, Open, DirReadNext (pending review)
 //	                              or a removed directory
+//	meta_open_excl.go             O_CREAT|O_EXCL: create or fail     O_EXCL, OpenExclOk, Open (pending review)
+//	                              with no effect, atomically
 //	meta_perm_owner.go            modes denying the owner: a create  os.modelCreatePerm, syscall.Mkdir's mode
 //	                              without owner rw, a mkdir without  check, os.CreatePermOk (stuck; measured as
 //	                              owner rwx, are stuck (#88)         nobody 2026-12-06; pending review)

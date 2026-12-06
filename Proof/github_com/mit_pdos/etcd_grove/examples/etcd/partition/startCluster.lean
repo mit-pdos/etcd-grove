@@ -52,7 +52,7 @@ theorem startCluster.wp_proof
   wp_apply wp_config
   (try wp_auto)
   -- `cluster3.StartCluster(cfg, lg)`: the members and the bridges
-  wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg false .none clusterCfg_ok Hbf Htb HLv Hrb48
+  wp_apply (wp_StartCluster clusterCfg N id₁ id₂ id₃ ps ctxs boot lg .none clusterCfg_ok Hbf Htb HLv Hrb48
       HrbN HwbN Hbuq Hrf Hdbo Hmux Hms lease.runCfg_none (fun h => nomatch h) (fun h => absurd rfl h))
     $$ [Hstart Htok] as %srvs %brs %ok Hup
   · iframe; iframe #

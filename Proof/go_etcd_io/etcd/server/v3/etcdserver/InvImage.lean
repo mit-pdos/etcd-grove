@@ -111,51 +111,30 @@ theorem bkRestAtL_of_nil [GooseExts] {γk : KVNames} {bootLog : List EntryM} {L 
 
 /-- **`D` is the image at index `i` of the server's entries `A`, the raft log being `L`** (see
 the file header). (#7-cmp's Freeze, 2026-11-02, the user's approval) The `Key` bucket and the
-compaction records by the KV names' compaction mode (`mvcc.keyImageM γk.cmp`) at records `r` of
+compaction records (`mvcc.keyImageM true`: compaction-capable, at any mode since the `cmp` removal's
+Stage B; the KV names' compaction mode until Stage B′) at records `r` of
 the committed log's compaction revision (`r.crev = crevOf γk A`: the store's `compactMainRev` is
-the latest compaction applied, which a receiver restores and its apply thread carries on from);
-mode off, at a log with no compaction, today's `keyImage` (`imageAt_off`). -/
+the latest compaction applied, which a receiver restores and its apply thread carries on from). -/
 def imageAt [GooseExts] (γk : KVNames) (bootLog : List EntryM) (i : w64) (L A : List EntryModel)
     (D : Data) : Prop :=
-  (∃ r : mvcc.CmpRecs, mvcc.keyImageM γk.cmp (kvModel γk A) r D ∧ r.crev = crevOf γk A) ∧
+  (∃ r : mvcc.CmpRecs, mvcc.keyImageM true (kvModel γk A) r D ∧ r.crev = crevOf γk A) ∧
     dget D schema.metaName schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, dget D schema.metaName schema.termKeyBytes = encMeta t) ∧
     bkRestAtL γk bootLog L D ∧ mvcc.IdxWf (kvModel γk A) []
 
-/-- **Off, at a log with no compaction, the image is `keyImage`'s** (`keyImageM_off`). -/
-theorem imageAt_off [GooseExts] (γk : KVNames) (bootLog : List EntryM) (i : w64)
-    (L A : List EntryModel) (D : Data) (hcm : γk.cmp = false) :
-    imageAt γk bootLog i L A D ↔
-      (mvcc.keyImage (kvModel γk A) D ∧ dget D schema.metaName schema.ciKeyBytes = encMeta i ∧
-        (∃ t : w64, dget D schema.metaName schema.termKeyBytes = encMeta t) ∧
-        bkRestAtL γk bootLog L D ∧ mvcc.IdxWf (kvModel γk A) []) ∧ crevOf γk A = -1 := by
-  unfold imageAt
-  rw [hcm]
-  constructor
-  · rintro ⟨⟨r, hk, hc⟩, h2, h3, h4, h5⟩
-    obtain ⟨hk', hr⟩ := (mvcc.keyImageM_off _ r D).1 hk
-    subst hr
-    exact ⟨⟨hk', h2, h3, h4, h5⟩, by rw [← hc, mvcc.CmpRecs.crev_empty]⟩
-  · rintro ⟨⟨hk, h2, h3, h4, h5⟩, hc⟩
-    exact ⟨⟨mvcc.CmpRecs.empty, (mvcc.keyImageM_off _ _ D).2 ⟨hk, rfl⟩,
-      by rw [mvcc.CmpRecs.crev_empty, hc]⟩, h2, h3, h4, h5⟩
-
-/-- `imageAt` reads the KV names through their start values and mode; an image moves to another
-mode when, for the mode off, the committed log has no compaction (`keyImageM_mode`). -/
+/-- `imageAt` reads the KV names through their start values. -/
 theorem imageAt_kv_congr [GooseExts] {γk γk' : KVNames} {bootLog : List EntryM} {i : w64}
     {L A : List EntryModel} {D : Data}
-    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0)
-    (hc : γk.cmp = true → γk'.cmp = false → crevOf γk A = -1) :
+    (h0 : γk.c0 = γk'.c0) (h1 : γk.ch0 = γk'.ch0) (h2 : γk.log0 = γk'.log0) :
     imageAt γk bootLog i L A D → imageAt γk' bootLog i L A D := by
   have hk : kvModel γk A = kvModel γk' A := by simp only [kvModel, kvFold, h0, h1, h2]
   have hcr : crevOf γk A = crevOf γk' A := by simp only [crevOf, h0, h1]
   rintro ⟨⟨r, hkI, hr⟩, h2', h3, h4, h5⟩
-  have hb : mvcc.LogB (kvModel γk A) := ⟨by have := h5.2.1; omega, h5.2.2.2⟩
   have hl : kvTableOf γk.c0 γk.ch0 [] L = kvTableOf γk'.c0 γk'.ch0 [] L := by rw [h0, h1]
   refine ⟨⟨r, ?_, by rw [← hcr]; exact hr⟩, h2', h3,
     by unfold bkRestAtL at h4 ⊢; rw [← hl, ← h0]; exact h4, by rw [← hk]; exact h5⟩
   rw [← hk]
-  exact mvcc.keyImageM_mode _ _ _ r D hb hkI (fun h h' => by rw [hr]; exact hc h h')
+  exact hkI
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
