@@ -16,6 +16,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put
 public import Perennial.Spec.context.Background
 public import Spec.context.WithTimeoutBackground
 public import Perennial.Proof.time.Link
+public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
 
 @[expose] public section
 
@@ -236,7 +237,7 @@ theorem check.wp_proof
   have hany : E.authMode ≠ .any := by rw [hon]; intro h; cases h
   ihave #HtokN : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; rw [HEc.2.1] at h; cases h
-  imod (auth.authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
+  imod (authPubLbM_zero (GF := GF) E.authMode) with #Hpub0
   wp_apply (wp_Range s E { ρ with wait := γw } ρ.rd (W64 0) ctx cd none «$a1_ptr» r1RangeOp none false
       (fun L => iprop(□ (fun σ => iprop(⌜r1Ok σ r1NPuts⌝) : KVState → IProp GF)
         (kvStOff ρ.rd.kv L))) [] 0 hany) $$ [Hcall] as %resp %err ⟨-, Hout⟩
