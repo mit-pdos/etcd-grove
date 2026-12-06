@@ -110,8 +110,6 @@ abbrev NewServer.specArmF_distK [π : Net.NetProtoGS] (on cmp : Bool)
   -- revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval;
   -- until then inline, the compactor on exactly in compaction mode)
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  -- compaction with auth off (M2's scope; a coupling of the auth mode and the KV's)
-  (cmp = true → on = false) →
   -- the stand-in's mode the server's (`envAgree`'s `E.γ.cm = E.cmp` reads it off the post)
   E₀.cmp = cmp →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s
@@ -633,10 +631,10 @@ recombines the keep-mode built part into `srvBuiltG` (`srvBuiltGK_unkeep`); the 
 theorem NewServer.specCanon_dist_G [π : Net.NetProtoGS] (on cmp : Bool)
     (h : NewServer.specCanon_dist (GF := GF) (hG := hG) .fresh on cmp) :
     NewServer.specG_dist (GF := GF) (hG := hG) on cmp := by
-  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32
+  intro cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31
   letI : MemStorReg GF := ⟨γ.reg⟩
   wp_start_folded as Hpre
-  iapply (h cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31 H32) $$ [Hpre]
+  iapply (h cfg U γ id ctxs ρ E₀ N Φs γn dir γd m γa γl H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16 H17 H18 H19 H20 H21 H22 H23 H24 H25 H26 H27 H28 H29 H30 H31) $$ [Hpre]
   · iNamed Hpre
     icases Hnboot with ⟨Hnb, Hrs, Hnv⟩
     iframe Hpkg Htok Hfg Hlcp Hboot Hzlg Hvoff Hcfgro Hrauth Hnb Hsrl Hidc Hpfxi Hidk HNZ0 Hpmint Hrdctx

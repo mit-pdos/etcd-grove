@@ -2377,7 +2377,7 @@ theorem wp_NewServerGAtA_authOn :
     bootstrappedServer.wp_Close
     (fun _ => backend.backend.wp_LockForSafeRangeDelete)
     (fun _ => backend.backend.wp_UnlockForSafeRangeDelete)
-    (fun _ => backend.batchTxBuffered.wp_UnsafePut) (fun _ => EtcdServer.wp_Compact)
+    (fun _ => backend.batchTxBuffered.wp_UnsafePut) EtcdServer.wp_Compact
     raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` at the caller's names, in both auth modes** (#84): `NewServer.specGAtA on cmp` for every `on` and

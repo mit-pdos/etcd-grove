@@ -165,20 +165,16 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
     rw [hm]
     exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
 
-/-- **`compactorCfg_of_wf` with the token provider's tie** (#50 F7 S2 step 4): with auth on the deployment's
-compactor is off (`Deployment.WellFormed.authCompactorOff`), so the slot is chosen as no compaction (`cmp = false`,
-`cret = 0`), what the auth-on allocation (`clusterAllocN`'s `Hon`) takes. -/
+/-- **`compactorCfg_of_wf` with the token provider's tie** (#50 F7 S2 step 4): with auth on the slot is chosen as
+no compaction mode (`cmp = false`, `cret = 0`, `v3compactor.bootCfg_cret0`: the compactor, if on, needs no
+retention), what the auth-on allocation (`clusterAllocN`'s `Hon`) takes. -/
 theorem compactorCfg_of_wf_auth {d : Deployment} (Hd : d.WellFormed) :
     ∃ (cmp : Bool) (cret : Nat), v3compactor.bootCfg d.cfg.compactorMode d.cfg.retention cmp cret ∧
       (d.cfg.auth = true → cmp = false ∧ cret = 0) := by
+  obtain ⟨cmp, cret, h⟩ := compactorCfg_of_wf Hd
   cases hau : d.cfg.auth
-  · obtain ⟨cmp, cret, h⟩ := compactorCfg_of_wf Hd
-    exact ⟨cmp, cret, h, fun h' => nomatch h'⟩
-  · have hc := Hd.authCompactorOff hau
-    refine ⟨false, 0, v3compactor.bootCfg_off _ _ _ _ ?_, fun _ => ⟨rfl, rfl⟩⟩
-    first
-      | (apply BitVec.eq_of_toInt_eq; simp only [sint.Z] at hc; rw [hc]; try (first | rfl | decide); done)
-      | word
+  · exact ⟨cmp, cret, h, fun h' => nomatch h'⟩
+  · exact ⟨false, 0, v3compactor.bootCfg_cret0 false h, fun _ => ⟨rfl, rfl⟩⟩
 
 end compactor
 

@@ -497,7 +497,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
                 (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
                 (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
                   simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-                v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ Hret) (fun _ => trivial) hcmp0 hNx Htb
+                v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ Hret) hcmp0 hNx Htb
                 Hrb48 HrbN (by show c.γ.boot.length ≤ 2 ^ 60; rw [Hγb.1]; exact Hbl) hpfx hΦs
                 ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ (memberIdD d i) m.peer Hdok Hdir)
                 (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcfit)

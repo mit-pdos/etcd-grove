@@ -129,8 +129,6 @@ abbrev NewServer.specG_distK [π : Net.NetProtoGS] (on cmp : Bool) : Prop :=
   -- revision or periodic mode; K1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval;
   -- until then inline, the compactor on exactly in compaction mode)
   v3compactor.bootCfg cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cmp ρ.rd.kv.cret →
-  -- compaction with auth off (M2's scope; a coupling of the auth mode and the KV's)
-  (cmp = true → on = false) →
   -- the stand-in's mode the server's (`envAgree`'s `E.γ.cm = E.cmp` reads it off the post)
   E₀.cmp = cmp →
   -- (R8, 2026-11-07) the stand-in's KV witness the server's at the read names (`srvKVInvsM`'s

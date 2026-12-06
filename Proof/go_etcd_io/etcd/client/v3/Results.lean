@@ -1621,6 +1621,12 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     iintro %ai !> %Ψ' ⟨⟨Hlt, Hlg, Hsr, Hid, Hreq⟩, Hrd, -⟩ HΨ'
     ihave #Hsrd' : isServerRead s E ρ.rd $$ []
     · rw [hρ]; iexact Hsrd
+    -- the server's views in its auth mode (`Compact.spec`'s, the `cmp` removal's Stage B): off here
+    ihave %HaOff := isServerReq_authOn s E ρ $$ Hsrv
+    ihave #HsrvM : isServerReqM E.authOn s E ρ $$ []
+    · rw [HaOff, isServerReqM_false]; iexact Hsrv
+    ihave #HsrdM : isServerReadM E.authOn s E ρ.rd $$ []
+    · rw [HaOff, isServerReadM_false]; iexact Hsrd'
     iapply wp_fupd
     iapply (EtcdServer.wp_Compact s E ρ ci cd r (sint.Z req.Revision') Hr1) $$
       [Hlt Hlg Hrd Hsr Hid Hreq]
