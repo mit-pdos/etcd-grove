@@ -265,6 +265,17 @@ instance upLb_persistent {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M
     Persistent (upLb (GF := GF) γ L) := by
   unfold upLb; infer_instance
 
+/-- The receiver's token knows the request at each position it received: the last one, `q` at
+`L.length`. -/
+theorem srvRecvTok_upAt {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (q : Req.M) :
+    srvRecvTok (GF := GF) (Req := Req) γ (L ++ [q]) ⊢
+      srvRecvTok (Req := Req) γ (L ++ [q]) ∗ upAt (Req := Req) γ L.length q := by
+  unfold srvRecvTok upAt monoListIdxOwn
+  iintro ⟨H1, #H2⟩
+  iframe H1 H2
+  ipureintro
+  simp
+
 /-- The client closed the up queue after the requests `L` (persistent). -/
 def upClosed {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
   dghostVar γ.upEnd DFrac.discard L
