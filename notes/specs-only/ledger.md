@@ -22503,3 +22503,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `TRes{Kind: TPut}`/`TRes{Kind: TDel, N}`/`TRes{Kind: TTxn, Ok}`). Strengthenings only (posts), every one proved.
 - **Decision.** The kvscw lead's decisions 1 and 2 for kvscw-tw22 (exactness through the chain; the shape where the Go
   determines it, the byte bound then derived in kvremote from `outEqualL`, the shape and the store's `kvGood`).
+
+## 2026-12-06: dist client `cacheGen` over txnwork's extended model, the writers' values txnwork's (kvscw-cachego2, #84)
+
+- **Spec.** `cacheGen.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/cacheGen.lean`).
+  Example-internal (no trusted, `TopLevel*` or `models/` text). No SpecPlan counterpart. New beside it:
+  `txnwork`'s `Vals.spec` (`Spec/.../examples/lib/txnwork/Vals.lean`: post `out ↦* valsL ∗ ownSliceCap`).
+- **Defect.** Stated at `CacheHistDefs`' `cacheInOk` (`⌜CacheIn w id i⌝`, over the old model's `Input`: `GenIn x`,
+  `isPut x`, `decIn x`), which no longer exists in the extended model (an `Input` holds slices; the model input is
+  an `InM` held by `inOwn`). And it was unprovable for the Go: the writers' values came from `etcdstart.Gen`
+  (`"a"`..`"d"`), while `GenIn`'s put arm takes only txnwork's values `valsL` (`"v0"`..`"v7"`).
+- **Evidence.** `tw2-status.md` "## cache" B2; coordinator-E's decision (#84 7461974522, option (i)): the Go writer
+  now draws its key from `txnwork.Keys()` and its value from the new `txnwork.Vals()`, each uniform
+  (`examples/etcd/dist/client/watch.go`); `CacheGenIn.lean`'s `genIn_cachePut`/`genIn_cacheRange`.
+- **Change (before → after).** Statement text unchanged (`∀ w, 0 ≤ sint.Z w → {{ isPkgInit client }} cacheGen #w
+  {{ f, RET #f; perclient.genSpecId f (cacheInOk (sint.nat w)) }}`); `cacheInOk` is now `CacheStore.lean`'s:
+  `cacheInOk w id i := ∃ (x : Input) (m : InM), ⌜i = boxIn x ∧ GenIn m ∧ (if sint.Z id < w then cacheG m else
+  ∃ k, m = cacheRangeM k)⌝ ∗ inOwn x m` (was `⌜CacheIn w id i⌝`, `CacheIn` as above).
+- **Decision.** coordinator-E's option (i) for the Go; the restatement is the cache workload's input predicate of
+  `CacheStore` (kvscw-cache2). Proved (`cacheGen.wp_proof` over `Keys`, `Vals`, `cacheKey`, `RandomUint64`).
