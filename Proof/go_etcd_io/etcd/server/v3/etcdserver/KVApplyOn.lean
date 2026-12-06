@@ -550,8 +550,7 @@ theorem kv_applied_step_on (E : apply.AEnv GF) (γr : ReadNames)
   iframe Ha
   ipureintro
   have Hpm := Hpl m (by simp)
-  rw [Hcm.1] at Hpm
-  exact ⟨Hpm, hd, Hch, Hch.trans Hch0⟩
+  exact ⟨fun ht hd rq hrq => Hpm ht hd rq hrq, hd, Hch, Hch.trans Hch0⟩
 
 /-- **The apply thread's outcome is the model's** (`kv_applied_step_on` with the auth applier's
 outcome, E2s): any outcome `o` the apply thread reaches on `m` (`outcomeOn`) is the next state of
