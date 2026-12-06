@@ -5041,6 +5041,16 @@ def ixLink (γr : ReadNames) (γs : KVSNames) : TLink GF :=
   needs the entry's "KV step is the identity" fact, `kvModel γr.kv (A ++ [m]) = kvModel γr.kv A`, to extend `A` to the
   committed prefix at `i` with the mirror unchanged. Its source: the applier's per-entry KV contract (the entry made no
   `End` with changes); 50-150 lines.
+- **Q3 at skipped entries: option (a), approved (coordinator-E, 2026-12-06; built on `imgrow7/2026-12-06`).**
+  `skip_done` moves `p` and not `eff`, so a skip that kept the link as it was would leave the prefix's end behind `p`,
+  and a later non-bumped close would need every entry in between to be a KV identity (13.12, item 2). Instead
+  `skip_doneR` re-links too: it takes a caller resource `R` (default `True`, as `writes_doneR`'s) with its link step
+  `lkStep γ Lk R s {s with p := i}`, and the server passes `lkStep_srvLink_skipId` (`SrvLink.lean`, over
+  `lkStep_srvLink_relink`), whose `R` is the skipped entry's identity fact: every committed prefix `A` linked at `s`
+  gives one `A'` of the same KV model ending at `i`. So the server keeps the prefix's end at `p` whenever nothing is in flight (the
+  hook keeps it, the bump moves it to `p + 1`, a close or a skip ends it at the new `p`), and the close above needs
+  entry `i`'s identity alone, as written. The skip's `R` comes from the same source as the close's (the applier's
+  per-entry contract: the entry was applied with no writes, `skip_doneR`'s "sound only where no write has happened").
 
 **13.6 B3: the row in `metaTMR`, and the share's new invariant** (approved placements).
 ```lean
@@ -5826,7 +5836,7 @@ server's late slot, the half share `kvBk`, the server's law (`kbIcLaw_srvICF`).
 
 **13.12 As built: B2's link and its moves at the protocol's level (first part of B2), and where B2/B3 stop**
 (2026-12-06, branch `imgrow6/2026-12-06` off `origin/lean` `4771c84175`; ledger "B2's link and the narrower mover, as
-built"). **START HERE for the rest of B2/B3.** Lean-first, untrusted: no axiom's text, statement, `sorry`, opaque or
+built"). **START HERE for the rest of B2/B3**, after the update below. Lean-first, untrusted: no axiom's text, statement, `sorry`, opaque or
 premise changes; every caller is still at `TLink.triv`.
 
 - **The narrower mover** (13.10.7's open item; `InvApply.lean`). `lkMoveK γ Lk M := ∀ s k, M ∗ consLk γ Lk s ⊢ M ∗
@@ -5885,3 +5895,51 @@ premise changes; every caller is still at `TLink.triv`.
   the four `bootstrap.wp_proof*` (as 13.10.7, texts unchanged); every new or changed name reaches no axiom.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
+
+**13.12.1 Update (2026-12-06, branch `imgrow7/2026-12-06` off `206f35de04`, imgrow6 with `lean` `deab4ab773`).
+START HERE.**
+- **Q3, option (a), built** (coordinator-E's approval; 13.5's text updated). `skip_doneR` takes a caller resource
+  `(R := True)` with `hL : lkStep γ Lk R s {s with p := i}` and the premise `R -∗` (as `writes_doneR`; its one caller
+  `skip_done` passes `True`). New `lkStep_srvLink_skipId` (`SrvLink.lean`, over `lkStep_srvLink_relink`): with `R`
+  turning every committed prefix linked at `s` into one of the same KV model ending at `i`, the skip re-links. Item 2
+  above is settled. (Also: `SrvLink.lean`'s header named a `lkStep_srvLink_doneId` that does not exist; it now names
+  `_relink`, the close's shape.) Proof-internal; no axiom's text, statement, `sorry` or opaque changed.
+- **B3 stopped before any Lean change: the design does not say where the other half lives at two points**, and the
+  brief's rule is to stop there. `kvBk`'s approved after-text (`∃ B, mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl ∗
+  hookIs B E.f ∗ E.BkTie B`) is not in question; where the other half and the lend token live is.
+  - **G1, before the boot backend's row is published.** `kvBk` is first built in `NewServer` (`NewServer.lean:~3024`,
+    first start; `NewServerR.lean:~2822`, restart) from `mvcc.New`'s whole share. 13.10.4 allocates the share's
+    invariant `inv shareN (srvShare γm d γl γx)` only at the boot backend's first `writes_done`, when the row is
+    published. Allocating it needs one of its arms: the half (the apply thread's other half is `kvBk`'s), `token γl`
+    (`kvBk`'s) or `token γx` (the published row's). So from `NewServer` to the first `writes_done` the apply thread
+    would hold the whole share outside `kvBk`'s form, which 13.10.4 does not say. **Proposed:** allocate the share's
+    invariant where `kvBk` is built (and right after `Restore` for a snapshot backend, below), the half in its share
+    arm; the server keeps `□ inv shareN (srvShare …)` and (if the retired arm stays) `token γx` beside its current
+    backend (`srvBeOwn` or `E.BkTie`: server-internal; a scan must show which axioms, if any, reach the chosen place)
+    until the row is published, when they move into `srvRow`'s published arm as 13.10.4 says.
+  - **G2, F1's fix fails at `applySnapshot`.** 13.10.4 returns `token E.γl` at the old backend's `Close`. But that
+    `Close` runs in a goroutine (`server.go`: `go func() { … oldbe.Close() … }()`, after `s.kv.Restore(newbe)`,
+    `s.be = newbe` and the alarm and auth stores' `Recover`), and the new backend's `kvBk` (`snap_applyKV`,
+    `SnapApplyKV.lean:59-106`) needs `token γl` on the apply thread before it: the token would be in the goroutine,
+    too late. The retire token `γx` is also out of the apply thread's reach at `Restore` (it is in the old row, inside
+    the old `Pk`, under the batch lock). **Proposed:** review (b)'s first fix: the lend token per backend. The
+    snapshot's environment is already a new `AEnv` (`snapE E … = E.onBe …`, `SnapApplyNames.lean:70`), so
+    `AEnv.onBe` takes a fresh `γl'`; the old backend's share stays in its lent arm for good (its law there is (2b)'s
+    retired case anyway), and the retired arm and `γx` are not needed (`srvShare γm bk γl := (∃ Pk', mvccBackend γm
+    ½ (etcdStorage bk) Pk') ∨ token γl`). `kvBk`'s text is unchanged by this (it names `E.γl`); `AEnv`'s new field is
+    `γl` as approved.
+  - **Not in question:** no `bootstrap.wp_proof*` text changes (none of `Spec/…/etcdserver/bootstrap*.lean` names
+    `kvBk` or `AEnv`); the four reaching axioms are 13.7's (`leaseTimeToLive`, `rangeStream`, `NewPeerHandler_dist`,
+    `Serve_dist`), reviewed in `b1-b-server.md` §3.2.
+  - **What B3 then costs** (for the next session): `kvBk` and `AEnv.γl` (`apply/Chain.lean`); the apply package's
+    re-packing of `kvBk` (`WriteLemmas`, `AuthSteps`, `ApplyRec`, `Chain.lean`'s `mvccBackend E.γ 1` in its internal
+    definitions at `:1857-1936`, which take any share); the server's three whole-share windows, each joining the halves
+    by a new mvcc API law `mvccBackend_join.law` (13.10.4, proved in `mvcc/Api/SnapLaws.lean` by `hookP`'s agreement,
+    linked through `ApiResults.lean` and passed as a `.law` hypothesis to `applySnapshot`, `applyAll`'s merged
+    snapshot and `Cleanup`/`run`): the merged-snapshot freeze (`SnapSendBranch.lean:659-731`, lent and given back),
+    `Restore` (`SnapApplyWalk.lean:513`, `SnapApplyKV.lean:106`: new share invariant, fresh `γl'`) and the stop
+    (`StopShutdown.lean:515-632`); the allocations in `NewServer`/`NewServerR`.
+- **Item 1 (the server's instance) not started**: it is independent of B3 except the row, but the first step (the
+  boot link `srvLink γ γw` passed to `bootstrap`) moves every `consInv γ` of the server's proofs at once (13.12 item 1),
+  more than this session's budget.
+

@@ -19806,3 +19806,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+
+## 2026-12-06 — Q3 at skipped entries: `skip_doneR` re-links (option (a)); B3's placement gaps (branch `imgrow7/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.12.1)
+
+- **Spec.** Untrusted, server-internal: `skip_doneR` (`etcdserver/InvApply.lean`). Before: `(Lk := TLink.triv)
+  (hL : lkStep γ Lk iprop(True) s {s with p := i})`, `inv applyN (consInv γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR
+  s.eff i) -∗ applyThread γ s ={⊤}=∗ applyThread γ {s with p := i}`. After: `(Lk := TLink.triv) (R := iprop(True))
+  (hL : lkStep γ Lk R s {s with p := i})`, `… -∗ R -∗ applyThread γ s ={⊤}=∗ …`. New: `lkStep_srvLink_skipId`
+  (`etcdserver/SrvLink.lean`). No axiom, `Spec/` or SpecPlan text.
+- **Defect.** d6 §13.12 item 2: a skip that keeps the link leaves the linked prefix's end behind `p`, so a later
+  non-bumped close needs every entry in between to be a KV identity, not only its own (13.5's Q3 too short).
+- **Evidence.** `skip_doneR` moves `p` and not `eff`; `ixLinkOk`'s first disjunct admits any end in `[eff, p]`.
+- **Change.** As above (option (a)): the skip re-links through `lkStep_srvLink_relink` with the skipped entry's
+  identity fact as `R`, keeping the end at `p` whenever nothing is in flight.
+- **Found (B3, not built).** The half share's placement has two gaps (d6 §13.12.1, G1/G2): before the boot
+  backend's row is published there is no arm to allocate the share's invariant with, and F1's retire-token fix returns
+  `token E.γl` at the old backend's `Close`, which `applySnapshot` runs in a goroutine after the new `kvBk` needs it.
+  Proposed: allocate the share's invariant where `kvBk` is built (and after `Restore`), and a lend token per backend
+  (`AEnv.onBe` takes a fresh `γl`, review (b)'s first F1 fix), dropping the retired arm. `kvBk`'s approved text is
+  unchanged by either.
+- **Decision.** Q3 (a): approved (coordinator-E, 2026-12-06), built. B3: stopped for coordinator-E (G1/G2).
