@@ -434,6 +434,24 @@ at `.files false`), `s := snapPairOf (so.map SnapC.model)`.
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
 
+**START HERE (2026-12-06, session b4r-r19; branch `b4r-r19/2026-12-06`, on `b4r-r18/2026-12-06` `6a42801f7f` with
+`origin/lean` merged). R13's step 4 DONE: both lent forms proved, statements exactly R18's.**
+- **Done:** `RestartWalBootLent.lean`: `openWALFromSnapshot.wp_filesLent` (the plain loop with `Wt ⟨.files false, b⟩` for
+  `Hdisk`; the lent `Open`/`ReadAll`/`Repair` at `srvRowsT_unl0` (`srvRowsT_unl … false b`, its fact at `B.Hs`); the lent
+  `RecordSnapshotDrop` at `srvRowsT_drop`/`srvRowsP_drop`, `pd = walPendDrop B.Hs` by `walPendDrop_srvHist`; then
+  `wp_notCrashed_acc` and `walHandleStepLent` before `unmarshalWALMetadata`, the bounds at `|walRestartHist B.Hs|` by the
+  new pure `walRestartHist_length_some`/`walRestartHist_none` with `walSrvHist_length`) and
+  `bootstrapWALFromSnapshot.wp_filesLent` (the plain proof over it; the read's equations by `walReopenRead_eq`; the
+  plain file's three private `hsOpt` helpers copied, private). One presentation choice: the bootstrap form takes the open's
+  callee hypotheses and `hStep` in place of a `hOpen` (no Prop for the lent open triple exists); the ledger entry is
+  amended. Folded in (#50 7460914758, etcd-grove-03's check against `walOpenWS_alloc`): the law's post, and so
+  `walHandleStepLent`'s and both lent forms', give back the half call permission `osCallPerm (callKey a.R a.r) ½` beside
+  the path share (`walAreaHeld` needs it); ledger amended. No axiom, `sorry`, opaque, premise, row shape or `Link`
+  variable.
+- **Next:** R13's step 5 (G-R13a's restatement, `bootstrapBackend`/`recoverSnapshot` re-proved, the lent
+  `ValidSnapshotEntries`), then step 6 (`wp_proofRestartBranchK`, `wp_proofRestartRecoverK`, which call
+  `bootstrapWALFromSnapshot.wp_filesLent`).
+
 **START HERE (2026-12-06, session b4r-r18; branch `b4r-r18/2026-12-06`, on `b4r-r17/2026-12-06` `240c8ad231` with
 `b4r-r16/2026-12-06` merged). R13's step 4, PARTIAL: the design ("R18" above, ledger entry), the law and the handle
 step are in; the two lent forms are not written yet (budget).**

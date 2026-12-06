@@ -10,8 +10,8 @@ history's length, code's): from the `.files true` row's kept files (`walFilesK �
 open WAL code holds after `RecordSnapshotDrop` (`walReopened`'s handle parts: the open handle, the purge right, the
 length and synced bounds at `|walRestartHist Hs|`, the area's invariant and the half call permission), a shared handle
 `h` over the area `a` at the incarnation `iw` with the member's metadata, its history the dropped history
-(`walHistH h (walRestartHist Hs) true`), and `wal.restartOkL` at it; the area's path share and reservation lent and
-returned. Why it is true of Go: `wal.Reopen.specSrv.law`'s reasoning (`WalReopenLaw.lean`'s header), the durable state
+(`walHistH h (walRestartHist Hs) true`), and `wal.restartOkL` at it; the area's half call permission, path share and reservation
+lent and returned (the half since #50 7460914758: `walAreaHeld` needs it back). Why it is true of Go: `wal.Reopen.specSrv.law`'s reasoning (`WalReopenLaw.lean`'s header), the durable state
 taken from the row: the handle's invariant is allocated (`walOpenWS_alloc`) over the durable state, which needs the
 handle's fresh room (`walOpenWFR … walFreshRoom`), a fact no proved WAL spec states yet. Proved by etcd-grove-03's
 `wal-hdl-room` (their step 5). Any mask `E`: the step allocates an invariant. Lean-first.
@@ -53,7 +53,8 @@ abbrev bootstrap.walHandleStepK.law : Prop :=
   |={E}=> ∃ h : WalH GF, walHistH h (walRestartHist Hs) true ∗
     ⌜h.toWalA = a ∧ h.γ.inc = iw ∧ h.md = walMetaEnc id cid⌝ ∗ wal.restartOkL cfg id cid w h σ Hs ∗
     (letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-     iprop(Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗ WalFs.walAreaRes a.jr))
+     iprop(Fs.osCallPerm (Fs.callKey a.R a.r) (1 : Qp).half ∗ Fs.osPathS a.R a.r (DFrac.own qp) a.jr ∗
+       WalFs.walAreaRes a.jr))
 
 end spec
 

@@ -72,7 +72,7 @@ theorem srvRowsP_handle (dd : GoString) (B : SrvRowsB GF) (KP : IProp GF)
 and length bounds at the dropped history's length, the area's pieces) takes the rows, reads the kept files and the
 pending handle name (`srvWalRow_filesHandle`), makes the handle (`bootstrap.walHandleStepK.law`), shoots the name
 (`srvHdl_shoot`) and puts the rows back at `⟨.handle, b⟩`: the witness there, the shot handle `h` with the tie, and
-`wal.restartOkL` at it; the area's pieces back. -/
+`wal.restartOkL` at it; the area's pieces back, the half call permission with them (#50 7460914758). -/
 theorem walHandleStepLent (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG := hG))
     [inj : go.BasicIntoValInj] (Nk : Namespace) (Wt : RowPh → IProp GF) (id : w64) (B : SrvRowsB GF)
     (KT KP : IProp GF) (KB : GName → backend.Data → backend.Data → IProp GF) (dd : GoString) (b : BkPh)
@@ -90,7 +90,8 @@ theorem walHandleStepLent (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
       (∃ h : WalH GF, srvHdlShot B.γhw h ∗ ⌜h.toWalA = B.a ∧ h.γ.inc = B.iw ∧ h.md = walMetaEnc id B.cid⌝ ∗
         wal.restartOkL cfg id B.cid w h B.σ B.Hs) ∗
       (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
-       iprop(Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗ WalFs.walAreaRes B.a.jr)) := by
+       iprop(Fs.osCallPerm (Fs.callKey B.a.R B.a.r) (1 : Qp).half ∗ Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗
+         WalFs.walAreaRes B.a.jr)) := by
   letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
   iintro ⟨#Hlent, Hw, Hnc, Hwfi, Hpw, #Hsy, Hlen, #Hao, Hcp, Hpath, Hres⟩
   iunfold srvFilesLent at Hlent
@@ -99,7 +100,7 @@ theorem walHandleStepLent (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
   icases HT with ⟨HWr, HB⟩
   ihave ⟨Hk, Hpend, Hback⟩ := srvWalRow_filesHandle id B $$ HWr
   imod hStep cfg B.a id B.cid B.iw w B.σ B.Hs qp (E \ ↑Nk) hdir hrf $$ [Hk Hwfi Hpw Hlen Hcp Hpath Hres]
-    with ⟨%h, Hh, %hh, Hok, Hpath, Hres⟩
+    with ⟨%h, Hh, %hh, Hok, Hcp, Hpath, Hres⟩
   · iframe Hk Hwfi Hpw Hlen Hcp Hpath Hres Hsy Hao
   imod srvHdl_shoot B.γhw h $$ Hpend with #Hsh
   ihave HWr := Hback $$ %h Hsh Hh Hsy %hh
@@ -110,7 +111,7 @@ theorem walHandleStepLent (hStep : bootstrap.walHandleStepK.law (GF := GF) (hG :
     · iexact HWr
     · iexact HB
   imodintro
-  iframe Hnc Hw Hpath Hres
+  iframe Hnc Hw Hcp Hpath Hres
   iexists h
   iframe Hsh Hok
   ipureintro; exact hh
@@ -199,7 +200,8 @@ theorem openWALFromSnapshot.wp_filesLent
         RET (PairV (PairV (PairV (PairV #w #hp) #esl) #sp') #mp);
         ⌜sp' = sp⌝ ∗ snapOptCC sp dq so ∗
         (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
-         iprop(Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗ WalFs.walAreaRes B.a.jr)) ∗
+         iprop(Fs.osCallPerm (Fs.callKey B.a.R B.a.r) (1 : Qp).half ∗ Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗
+         WalFs.walAreaRes B.a.jr)) ∗
         mp ↦ snapshotMetadata.mk id B.cid ∗
         ∃ (σr : StorContents) (esL : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL ∗
           WalFs.walEntsIn walSrvP esL σr.ents ∗
@@ -497,7 +499,7 @@ theorem openWALFromSnapshot.wp_filesLent
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
   imod walHandleStepLent hStep Nk Wt id B KT KP KB dd b cfg w qp ⊤ CoPset.subseteq_top hdir hrf
-    $$ [Hw Hnc Hwfi Hpurge Hlen Hcp Hpath Hres] with ⟨Hnc, Hw, Hh, Hpath, Hres⟩
+    $$ [Hw Hnc Hwfi Hpurge Hlen Hcp Hpath Hres] with ⟨Hnc, Hw, Hh, Hcp, Hpath, Hres⟩
   · iframe Hlent Hw Hnc Hwfi Hpurge Hsy Hlen Harea Hcp Hpath Hres
   imodintro
   isplitl [Hnc]
@@ -637,7 +639,8 @@ theorem bootstrapWALFromSnapshot.wp_filesLent
         bw ↦ bootstrappedWAL.mk cfg.Logger' true w hp esl bb.snapshot' mp ∗ bp ↦{bdq} bb ∗
         snapOptCC bb.snapshot' sdq so ∗ RT ∗ ciRaftTerm γ (rtMax rt B.σ.hs.Term') ∗
         (letI := B.a.ext; letI := B.a.semOk; letI := B.a.has; letI := B.a.W
-         iprop(Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗ WalFs.walAreaRes B.a.jr)) ∗
+         iprop(Fs.osCallPerm (Fs.callKey B.a.R B.a.r) (1 : Qp).half ∗ Fs.osPathS B.a.R B.a.r (DFrac.own qp) B.a.jr ∗
+         WalFs.walAreaRes B.a.jr)) ∗
         mp ↦ snapshotMetadata.mk id B.cid ∗ hsOpt hp B.σ.hs ∗
         ∃ (σr : StorContents) (esL : List Loc), walSrvP.hsIn hp σr.hs ∗ esl ↦*□ esL ∗
           WalFs.walEntsIn walSrvP esL σr.ents ∗
