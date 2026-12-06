@@ -21,6 +21,45 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   copy of each declaration, the `srvMemberBoot_alloc` with `x` and the `idMember` output), then rebuild. No other
   module reached yet (the build stopped at NewServerAlloc's importers).
 
+- **M3b (2026-12-06, agent OS-M3b): step 2 stage 1 done, **built green** (fk-lean2 e52e, exit 0); stages 2-4 not started
+  (budget).** New defs module `Proof/go_etcd_io/etcd/server/v3/etcdserver/MemberDirLaws.lean` (imports `MemberDir`,
+  `NewServerRAt`; nothing imports it yet): instances `MemberDir.envOk_persistent`, `cfgOk_persistent`,
+  `bootContract_persistent` (by `cases ds`); `MemberDir.envOk_intro hvoff htb hrb hbuq hdisk : isPkgInit ∗
+  context.isClosedchanInit ⊢ envOk`; `MemberDir.cfgOk_intro cfg U γ id dir ρ on cmp m N` + 28 pure premises in
+  `cfgOk`'s conjunct order (hbco hbcf hbl hmrb hmto hrn hmmap hfnc hwd hsce hfg | hcmpc hcmpon hkcmp hauth hlease |
+  hraft hrule hbootl hpd hpf hcf | hrbN hwb) `: isFeatureGate ∗ featureIs … "LeaseCheckpoint" false ∗ zapLoggerOk ∗
+  bootCfgRO ⊢ cfgOk`; `MemberDir.kvMember_intro on ρ E₀ hc0 hch hlog hcmp hNx : kvInvM ∗ newServerStoreFreshA ∗ cok ∗
+  rev ∗ srvReadNamesFreshNK ⊢ kvMember`. Build: fk-lean2, target `…etcdserver.MemberDirLaws`.
+  **What stages 2-3 need (read nothing else first):**
+  - New `hNS` (MemberCrashBoot.lean l.177, EtcdBootCOff.lean l.83, ClusterStartCC.lean l.130 with `(i : Nat)` first):
+    `∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState) (on cmp : Bool),
+    NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph
+    γt kr (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc)) ds on cmp`
+    (the generation tied to the instance's `L`, as both use sites already apply it; weaker than today's). Import
+    `Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerArm` + `MemberDirLaws` in place of `NewServerDistCanonical`.
+  - Fresh use (MemberCrashBoot.lean l.466-700): `hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs
+    d)) false (memberClD c d boot).γk.cmp`, applied to cfg U γ id ρ E₀ (2^48-1) γn (dirD d) .none γl (c.au id)
+    (R := emp) and `trivial` (srvModeOk fresh). Keep the `rw`/`generalize hcfgv` dance (P4-29/30). Pre: `#Henv` by
+    `envOk_intro HEnvOff Htb Hrb48 Henv.underQuota Henv.disk` $$ Pesrv Hcci; `#Hcfg` by `cfgOk_intro` (premises are
+    today's l.494-508 args, plus hfnc/hwd from `bootCfgOk_of`'s facts) $$ Hfg Hflc Hzlg (bootCfgRO as l.548-556);
+    `#Hboot` = `bootstrapContractF_of emp …` $$ Hbp-proof (l.530-538, unchanged); `Hdir` = `srvMemberDir (.gen …)
+    (.fresh ctxs)`: iexists γd, ⌜rfl, Hsloc⌝, Hwa (the 3-way disjunction, l.564), Hva, Hkinv, Hph, Hnb, Hreg;
+    `Hids` by `srvReqIds_intro ρ E₀ id hpfx` $$ Hidc Hpfxi Hidk HNZ0 Hids Hwtok Hpmint Hrdctx (old `Φs`/`hΦs` drop);
+    `Hkv` by `kvMember_intro false ρ E₀ hc0' hch' hlog' hcmp0 hNx` $$ Hkvinv Hidx Hcokm Hrev Hnk; `Hlease` by
+    `lease.lessorFresh_intro γl` $$ Hlh Hls; `Hauth` by `auth.namesFresh_off`; `Hnet` by `rafthttp.memberNet_intro γn
+    (srvNet γ) γ.vs id (dirD d) Hγn0.1 Hγn0.2 Hdok Hbc` $$ Hnet Hpeers (Hpeers is the `bootRTOk` row, l.536).
+    Post (l.616-): destructure `R ∗ (err | ok)`; ok gives `⌜envAgree… ∧ dsStart (.fresh _) A' D'⌝` (so A' = [], D' = ∅),
+    `srvBuiltS false γa srv … (W64 0)?at₀ [] N (rnWalTokLM true …)`, `srvServed`, `netUp`, `srvLeaseRun`, `srvStop.keep`,
+    `srvDirRun (.gen …)`. Replace `isServerBuiltC_of_gapK` by: unfold `isServerBuiltC`, `srvBuiltS`; `startKV false []`
+    = `bootKVOf false` = `bootKV` (`bootKVOf_false`, `srvErM_false`); the slot by `srvStop.slot_intro … $$ Hkeep`.
+    Lease: `srvLeaseRun` gives `∃ recs ls mt, … ∗ lease.srvInvAt false srv E .none σ` then `srvLeaseRd_of_srvInvAt`
+    (etcdstart/Defs.lean:380) — no `srvInv` needed. `memberBuiltLK`'s at₀/c₀/x₀ are existential, so `at₀` is fine.
+  - Crash use (l.824-1030): same with `(.crashed ⟨ρo, S, σ, ix, A, D, mb, Mi⟩)`, `srvModeOk` = `⟨rfl, rfl⟩`, `Hboot` =
+    `bootstrapRestartContract ∗ ⌜bootGo ties⌝` (from `hCCi`/the crash contract, l.902), `Hdir` = ⌜restartNames, ¬noSnap⌝
+    ∗ ∃ γm γd, ⌜kr = srvKeyR ρo γm D ∧ Hsloc⌝ ∗ Hrest ∗ Hva ∗ Hkinv ∗ Hph; post as fresh but `dsStart` is
+    the image's or a longer log (startKV/A' general: memberBuiltLK takes x₀ existential).
+  - Stage 4 (unchanged from the task): delete `NewServerDistCanonical`'s, `NewServerCanonical`'s, `NewServerDistK`,
+    `NewServerCDist`, `DataDir`'s corollaries once unused; `etc/tier-check.py --check`.
 - **M3a (2026-12-06, agent OS-M3a): step 1 done, step 2 STOPPED (not definitional).** Step 1 (commit `13a88d37cd` on
   `one-spec-m3/2026-12-06`, **built green**, fk-lean2 seed e52e, target `NewServerOneLinked`, exit 0): `srvMemberDir (gen …) (fresh ctxs)` now holds a first start's leftovers, `wal.bootResLeftK`'s
   three-way disjunction less its tie (`walAreaFreshK ∗ dataAreaLeftK dd false ∨ walAreaBlankK ∗ dataAreaLeftK dd true ∨
