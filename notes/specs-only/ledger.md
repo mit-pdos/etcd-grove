@@ -21818,3 +21818,25 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
   `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
 - **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+
+## 2026-12-06 — `bootstrapBackend.specRestartAtM`'s recovery laws take the old backend's inode tag (`tagIno γo.db md0.tagOf -∗`) (B4-R R7, gap 1 of R6's START HERE; spec text change)
+
+- **Spec.** `bootstrapBackend.specRestartAtM` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`),
+  its two recovery laws: the `□` law at the base pair and the wand the revival's take returns.
+- **Defect.** Both laws must produce `bkRecParts cfg j Dj γo md0.tagOf …`, which starts with `bPathQ γo.db path c2 J` =
+  `onFs (∃ i, boltIno γo.db i ∗ nameAtFQJ path c2 i J)`. In crash mode (`md0 = .crash B.i0 …`) the laws receive only
+  `Kp` and `openOutM … Qs md0` = `cmtInvKc γo … ∗ Qs ∗ onFs (∃ j b, nameDirF path j b)`; `Kp` and `Qs` are fixed before
+  `γo` is allocated, so nothing names `boltIno γo.db _`, and the law cannot be met (`srvBPathQ_of_open0` needs `tagIno
+  γo.db (some B.i0)`).
+- **Evidence.** R6 task 2 (`notes/etcd-crash-b4r-r4.md`, R6's START HERE): the crash instance stops at `bPathQ`. The
+  fact is there in the proof: the open's `newPostKM … md0.tagOf` holds `isStopChansM γo … md0.tagOf`, whose `bModeTag`
+  holds `tagIno γo.db md0.tagOf` (persistent).
+- **Before/after.** Before: `□ (∀ γo P0 W0 Pk0 P W Pk, ⌜m0 < idx⌝ -∗ Kp -∗ openOutM … Qs md0 -∗ bkRecParts …)` and the
+  take's `∀ γo P0 W0 Pk0 P W Pk, Kp -∗ openOutM … Qs md0 -∗ bkRecParts …`. After: each with `tagIno γo.db md0.tagOf -∗`
+  after `Kp -∗` (the rest unchanged). At `.plain` the tag is `none` and `tagIno _ none = True`, so
+  `specRestartAt_of_M` (`specRestartAt` its plain instance) holds as before (its laws ignore the new premise).
+- **Proof.** `bootstrapBackend.wp_proofRestartAtM` passes it from the open's `HnSC` through `isStopChansM_tagIno`
+  (by unfolding `isStopChansM`, `isStopChansAtM`, `bModeTag`).
+- **Decision.** Adopted by the worker (94365971, B4-R R7): a premise of a law the caller supplies (it weakens what the
+  caller must prove), persistent, from the backend's own state; no axiom reaches the spec (R6's `nomention` scan, and
+  R7's again).

@@ -59,6 +59,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-! ### `wp_proofRestartAtM`'s helpers (B4-R R4, 2026-12-06) -/
 
+/-- (B4-R R7) **The open's stop channels hold its inode tag** (`bModeTag`'s last part): what `specRestartAtM`'s
+recovery laws take (`tagIno γo.db md0.tagOf`), from the open's `newPostKM`. -/
+theorem isStopChansM_tagIno (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
+    isStopChansM (GF := GF) γ P W Pk b t ⊢ tagIno γ.db t := by
+  unfold isStopChansM isStopChansAtM bModeTag
+  iintro ⟨%sc, %dc, %γsc, %γdc, -, -, -, -, -, %gm, %gc, %gt, %gk, %gic, -, -, Ht⟩
+  iexact Ht
+
 /-- The open's output after the stop `Qc ⇒ Qs` (the crash mode's frame; plain mode has none). -/
 theorem openOutM_stop {path : GoString} {γ : BNames} {P : BParams} {W Pk : BNames → IProp GF} {nf : Bool}
     {Qc Qs : IProp GF} {md : BMode HasLC.hasLC GF} :
@@ -279,6 +287,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
   (try wp_auto)
   iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
+  ihave #HnTag := isStopChansM_tagIno _ _ _ _ _ _ $$ HnSC
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- `ci.SetBackend(be)`: a boot swap to the boot backend's names (the placeholder made dead)
@@ -501,7 +510,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
         %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx2)
         %(fun γB' => batchLockInv (γA.withPh (futPhys πN γB'))
-            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB'))) %hlt' HKp Hpath
+            (metaTMR cl (futPhys πN γB') γB' (bootP (storage.openLimit cfg)) (IrN γB'))) %hlt' HKp HnTag Hpath
       iunfold bkRecParts at Hbun
       icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
       ihave #Hsp : iprop(□ (bootIdx (GF := GF) γA.reg γA.dn πN.m0.1 -∗
@@ -551,7 +560,7 @@ theorem bootstrapBackend.wp_proofRestartAtM (nt : Bool)
           (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg)) (Ir0 γB)))
       %(bootP (storage.openLimit cfg)) %(fun _ => mvcc.api.mvccW gx3)
       %(fun γB' => batchLockInv (γA.withPh (futPhys πJ γB'))
-          (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp Hpath
+          (metaTMR cl (futPhys πJ γB') γB' (bootP (storage.openLimit cfg)))) HKp HnTag Hpath
     iunfold bkRecParts at Hbun
     icases Hbun with ⟨%J, HpQ, HrenS, Hcont⟩
     imodintro
