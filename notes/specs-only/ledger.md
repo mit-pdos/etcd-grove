@@ -24150,7 +24150,17 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   membership. `Authenticate`'s two sources (`CheckPassword`, the apply's `Authenticate`) are a disjunct of their own in
   `authnErrIs`: `auth.authErrOf .authNotEnabled err`. Stronger posts of proved specs; no axiom, trusted text or top-level
   statement changes.
-- **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first").
+- **As built** (`p2-authna/2026-12-06`, `4233c16a43`). `authErrVarIs` ranges over `apply.authErrVarNames` as proposed;
+  the request side's producers prove `g ≠ ErrAuthNotEnabled` with the tactic `auth_name_ne`. The old predicate stays as
+  `apply.authErrVarAnyIs` (every auth variable), and the message-cell lemmas are stated over it, with narrow
+  corollaries. Two departures from the proposal:
+  1. `authnErrIs`'s middle disjunct is `authErrVarAnyIs`, not `auth.authErrOf .authNotEnabled err`: `Authenticate`'s
+     sources also return the narrow errors (`ErrAuthFailed`, ...), so the disjunct needs both; `authnErrIs` admits
+     what it did before.
+  2. The admin side keeps the broad set: `adminOutX_authErrVarAnyIs`/`adminReqResult_authErrVarAnyIs`
+     (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
+- **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
+  departures, #84 7465346087 (land (A) on its own, F1 on top).
 
 ## 2026-12-06: `grpc.handlerDescs` lacks `authNotEnabledDesc`, so `Authenticate`'s auth-on table entry binds no server (#84 part 2 (a3), F1)
 
@@ -24169,14 +24179,3 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   (`ctxErrDescs` and `grpcErrMapAuthOk` exclude it already). Its reach: `nomention handlerDescs` with nested-triple
   polarity, and a fresh non-author review (T1's, extended to the sixth description).
 - **Decision.** F1: coordinator-E #84 7457826795. Placed on p2-a3 over T1 (option 3 of 7458062113, posted 7460435777).
-- **As built** (`p2-authna/2026-12-06`, `4233c16a43`). `authErrVarIs` ranges over `apply.authErrVarNames` as proposed;
-  the request side's producers prove `g ≠ ErrAuthNotEnabled` with the tactic `auth_name_ne`. The old predicate stays as
-  `apply.authErrVarAnyIs` (every auth variable), and the message-cell lemmas are stated over it, with narrow
-  corollaries. Two departures from the proposal:
-  1. `authnErrIs`'s middle disjunct is `authErrVarAnyIs`, not `auth.authErrOf .authNotEnabled err`: `Authenticate`'s
-     sources also return the narrow errors (`ErrAuthFailed`, ...), so the disjunct needs both; `authnErrIs` admits
-     what it did before.
-  2. The admin side keeps the broad set: `adminOutX_authErrVarAnyIs`/`adminReqResult_authErrVarAnyIs`
-     (`NoSpaceDeadAdminOn.lean`), since their one user needs only "not `ErrNoSpace`"; no per-operation exclusion.
-- **Decision.** Approved: coordinator-E #84 7461084901 ("(B), then (A)"; "ledger entry first"); as built, both
-  departures, #84 7465346087 (land (A) on its own, F1 on top).
