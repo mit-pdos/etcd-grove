@@ -3338,7 +3338,8 @@ theorem authRd_abandon (stp : Loc) (R : IProp GF) (γa : AuthNames) (N : Nat) (T
 
 /-- **The store closed off** (mode `on γa`; no-mode N3 m5a, 2026-12-06, design (c); the stop of a
 server whose deployment never enables auth): with the admin side's half of the history, every
-recorded state disabled (`authHistOff`), and the apply thread's write side on the backend `T`, the
+recorded state disabled (`authHistOff`), the apply thread's half of the backend `T`'s name and `T`
+retired (`authBkLife`'s retire, or `authBkLend`'s retirement keeping the observation), the
 backend's lifecycle gives the realization's share `K` back, with no reader's ticket: a reader in
 `lockedReadTx`'s section was let in by an enabled state (`curInv`'s `enabledVerdict`), which the
 history does not have, so none is in; the currency's invariant gives the whole currency and is
@@ -3346,11 +3347,9 @@ left closed off (no reader enters it again, and `Recover` is impossible, the app
 the name kept there). Go: with auth never enabled, `CheckPassword`, `isOpPermitted` and
 `IsAdminPermitted` return at `IsAuthEnabled()` before `lockedReadTx` (`server/auth/store.go`). -/
 theorem authRd_abandon_off (γa : AuthNames) (T : AuthBkNames) (K : IProp GF) :
-    ⊢ authCurInv γa -∗ authHistOff γa -∗ authWHeld γa T -∗ authPubTok γa -∗ authBkLife γa T K
+    ⊢ authCurInv γa -∗ authHistOff γa -∗ authBkCur γa (1 : Qp).half T -∗ authRetired T -∗ authBkLife γa T K
       ={⊤}=∗ K := by
-  iintro #Hci Hoff HW Hpt #Hlife
-  iunfold authWHeld at HW
-  icases HW with ⟨HT, Hb⟩
+  iintro #Hci Hoff Hb Hretd #Hlife
   iunfold authCurInv at Hci
   iinv Hci with >Hi Hclose
   iunfold curInv at Hi
@@ -3375,9 +3374,7 @@ theorem authRd_abandon_off (γa : AuthNames) (T : AuthBkNames) (K : IProp GF) :
         · iright; iexact Hoff
         ipureintro; rfl
       iunfold authBkLife at Hlife
-      icases Hlife with ⟨#Hret, #Hrel, -⟩
-      imod Hret $$ [HT Hpt] with ⟨-, Hretd, -⟩
-      · iframe HT Hpt
+      icases Hlife with ⟨-, #Hrel, -⟩
       imod Hrel $$ [Hretd Hcu] with ⟨HK, -⟩
       · iframe Hretd Hcu
       imodintro

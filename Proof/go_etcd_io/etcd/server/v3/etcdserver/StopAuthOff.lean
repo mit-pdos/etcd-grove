@@ -111,29 +111,43 @@ theorem authOwn_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthN
   exact hall st (by rw [← ht]; exact List.mem_append_left _ hst)
 
 /-- **The store closed off at the stop** (design (c)): at the deployment's auth setting `false`, the
-apply thread's history (`authOwn`), its write side on the backend `T` (`authWHeld`), its publication
-quarter and what an install keeps (`authInstallPre`: the lifecycle at the realization's share and the
-currency's invariant) give the realization's share of `d`'s open token back (`authOpenQ`), with no
-reader's ticket (`auth.authRd_abandon_off`: the history, every state disabled, closes the currency's
-invariant off). The tie, the KV and raft-log invariants are the server's. -/
+apply thread's history (`authOwn`, at the latest state `st`, of revision at least 1), its write side on
+the backend `T` (`authWHeld`), its publication quarter and what an install keeps (`authInstallPre`: the
+lifecycle at the realization's share, the currency's invariant and the retirement keeping the
+observation) give the realization's share of `d`'s open token back (`authOpenQ`), with no reader's
+ticket (`auth.authRd_abandon_off`: the history, every state disabled, closes the currency's invariant
+off), and an observation `RL` of `d`'s auth buckets at `st` that outlives the backend's `Close`
+(`authBkLend`'s retirement: the backend retired has no writer). The tie, the KV and raft-log
+invariants are the server's. -/
 theorem stop_authOpen [authSem : go_etcd_io.etcd.server.v3.auth.Assumptions] (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
-    (hs : List auth.AuthState) (stl : Loc) (T : auth.AuthBkNames) (d : mvcc.KBReal) (RD : IProp GF)
-    (hγa : E.authMode = .on γa) (hau : γr.kv.au = false) :
+    (hs : List auth.AuthState) (st : auth.AuthState) (stl : Loc) (T : auth.AuthBkNames) (d : mvcc.KBReal)
+    (RD : IProp GF) (hγa : E.authMode = .on γa) (hau : γr.kv.au = false) (hl : hs.getLast? = some st)
+    (h1 : 1 ≤ st.revision) :
     srvRaftLogInv γr.raft ∗ kvInv γr.raft γr.kv ∗ authHistTie E γr ∗ auth.authOwn (.on γa) hs ∗
         auth.authWHeld γa T ∗ auth.authPubTok γa ∗ authInstallPre stl γa T d RD
-      ={⊤}=∗ backend.bOpen d.γB authOpenQ := by
+      ={⊤}=∗ backend.bOpen d.γB authOpenQ ∗
+        ∃ RL : IProp GF, RL ∗
+          □ (∀ r : GMap GoString backend.BktData, RL -∗ backend.rbOwn d.γB r -∗
+              ⌜authBucketsAt st r⌝ ∗ RL ∗ backend.rbOwn d.γB r) := by
   iintro ⟨#Hrl, #Hkv, #Htie, Ho, HW, Hpt, #Hins⟩
   imod authOwn_disabled E γr γa hs hγa hau $$ [Ho] with ⟨Ho, %hdis⟩
   · iframe Hrl Hkv Htie Ho
   iunfold auth.authOwn at Ho
   icases Ho with ⟨Hh, -⟩
   iunfold authInstallPre at Hins
-  icases Hins with ⟨#Hlife, -, -, -, #Hci⟩
-  iapply (auth.authRd_abandon_off γa T (backend.bOpen d.γB authOpenQ)) $$ Hci [Hh] HW Hpt Hlife
-  iunfold auth.authHistOff
-  iexists hs
-  iframe Hh
-  ipureintro; exact hdis
+  icases Hins with ⟨#Hlife, -, -, #Hlend, #Hci⟩
+  iunfold authBkLend at Hlend
+  icases Hlend with ⟨-, #Hret⟩
+  iunfold auth.authWHeld at HW
+  icases HW with ⟨HT, Hb⟩
+  imod Hret $$ %hs %st %hl %h1 HT Hpt Hh with ⟨Hh, Hretd, HRL⟩
+  imod (auth.authRd_abandon_off γa T (backend.bOpen d.γB authOpenQ)) $$ Hci [Hh] Hb Hretd Hlife with HO
+  · iunfold auth.authHistOff
+    iexists hs
+    iframe Hh
+    ipureintro; exact hdis
+  imodintro
+  iframe HO HRL
 
 end defs
 

@@ -677,6 +677,7 @@ theorem srvAuthApplyResB_lend (s : Loc) (E : apply.AEnv GF) (st : auth.AuthState
   iunfold auth.authWHeld at Hwh
   icases Hwh with ⟨Hwt, Hbc⟩
   iunfold authBkLend at Hlend
+  icases Hlend with ⟨#Hlend, -⟩
   imod Hlend $$ %hs %st %Hl %hrev Hwt Hhh with ⟨%RL, HRL, #Hlaw, Hback⟩
   imodintro
   iexists RL
