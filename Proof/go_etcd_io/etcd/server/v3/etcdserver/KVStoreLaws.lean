@@ -99,7 +99,7 @@ theorem srvKVInvsA_of (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (wsl : L
   iframe Hk Hr
   isplitl
   · rw [kvStoreInv_eq, ← h.2.1, ← h.2.2]; iexact Hs
-  · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1, Hm.2.1⟩
+  · ipureintro; exact ⟨h.1, h.2.1, h.2.2, Hm.1⟩
 
 /-- **The apply thread's `srvKVInvs` from the store invariant**, the KV and raft invariants and the
 KV certificates' (`kvCertInv`, the server's own), at the server's witness and permit (the mode
