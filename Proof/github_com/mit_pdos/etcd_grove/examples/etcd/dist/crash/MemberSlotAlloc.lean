@@ -418,7 +418,7 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-      ∃ (γp : GName) (B : SrvRowsB GF) γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id
+      ∃ (γp : GName) (B : SrvRowsB GF) (γph γt : GName), srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id
           cfg.DataDir' γd RaftState.init Kb Kbc kr γp B γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
