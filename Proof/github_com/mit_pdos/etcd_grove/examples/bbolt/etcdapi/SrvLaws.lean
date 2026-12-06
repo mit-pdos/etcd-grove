@@ -9,6 +9,12 @@ take as `=<law>_law_holds` callees (CLAUDE.md, "Import tiers"), and the log's le
 event appended at the clock's current reading (`LogWf_snoc_read`, `LogWf_snoc_commit`), the clock's
 readings bounding every recorded time (`evOks_clk`), a spent token's freshness (`lpR_fresh`,
 `lpC_fresh`).
+
+The crash (`srvCrash_holds_bb`, 2026-12-06, H12) is proved given bbolt's crash law for a crash-left
+database file (`fileHoldsMDurCI_crash.law`, stated here as bbolt is to export it); `srvCrash_law_holds`
+follows once bbolt's API exports it. Its pieces: the log's truncation (`logCtx_crash`), the name `db`
+across a crash (`dbName_crash`), each phase's crash (`srvPhase_crash`), the new tree's claims
+(`srv_osNames_split_only`).
 -/
 module
 
@@ -1040,6 +1046,460 @@ theorem srvReset_law_holds : srvReset.law (GF := GF) :=
   fun g sn c q tok τc tx D hfs => srvReset_holds_ext g sn c q tok τc tx D hfs
 
 end laws
+
+/-! ## The log at a crash (`srvCrash`) -/
+
+section logcrash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [eg : EtcdapiGS]
+
+/-- A prefix's facts, out of the whole list's. -/
+theorem bigSepL_of_prefix {P : Ev → IProp GF} {a b : List Ev} (h : a <+: b) :
+    ([∗list] e ∈ b, P e) ⊢ [∗list] e ∈ a, P e := by
+  obtain ⟨t, rfl⟩ := h
+  exact BigSepL.bigSepL_append.1.trans sep_elim_left
+
+/-- The log's durable count is at most its commits (`LogWf.dur_le`), read through `logInv`. -/
+theorem logCtx_dur_le (E : CoPset) (hE : ↑logN ⊆ E) (g : Nat) (evs : List Ev) (δ : Nat) :
+    ⊢ logCtx (GF := GF) -∗ ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ={E}=∗
+      ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ∗ ⌜δ ≤ nCommits evs⌝ := by
+  unfold logCtx
+  iintro #Hlog Hg
+  imod inv_acc hE $$ Hlog with ⟨>Hli, Hlclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  imod Hlclose $$ [Hgs Hev Hdur Hg' Hoks Hsp] with -
+  · inext
+    iexists g, gs, γE, evs, δ
+    iframe Hgs Hev Hdur Hg' Hoks Hsp
+    ipureintro; exact ⟨hgs, hwf⟩
+  imodintro
+  iframe Hg
+  ipureintro; exact hwf.dur_le
+
+/-- **The log's truncation at a crash** (§B): generation `g`'s log `evs` becomes its durable prefix
+up to `j' ≥ δ` commits, all durable, of generation `g + 1`, under a fresh log name (`LogWf.truncate`);
+the durable log only grows (`durPre_mono`, `durPre_idem`). -/
+theorem logCtx_crash (E : CoPset) (hE : ↑logN ⊆ E) (g : Nat) (evs : List Ev) (δ j' : Nat)
+    (hj : δ ≤ j') (hjn : j' ≤ nCommits evs) :
+    ⊢ logCtx (GF := GF) -∗ ghostVar eg.gen (1 : Qp).half ((g, evs, δ) : Nat × List Ev × Nat) ={E}=∗
+      ghostVar eg.gen (1 : Qp).half ((g + 1, durPre evs j', j') : Nat × List Ev × Nat) := by
+  unfold logCtx
+  iintro #Hlog Hg
+  imod inv_acc hE $$ Hlog with ⟨>Hli, Hlclose⟩
+  unfold logInv
+  icases Hli with ⟨%g', %gs, %γE, %evs', %δ', Hgs, %hgs, Hev, Hdur, Hg', %hwf, Hoks, Hsp⟩
+  icombine Hg Hg' gives %hgg
+  obtain ⟨-, hgg⟩ := hgg
+  simp only [Prod.mk.injEq] at hgg
+  obtain ⟨rfl, rfl, rfl⟩ := hgg
+  imod (mono_list_own_alloc (GF := GF) (durPre evs j')) with ⟨%γE', Hev', -⟩
+  imod (monoListAuthOwn_update_app (GF := GF) [γE']) $$ Hgs with ⟨Hgs, -⟩
+  imod (monoListAuthOwn_update (GF := GF) (durPre evs j') (durPre_mono evs hj)) $$ Hdur with ⟨Hdur, -⟩
+  imod ghostVar_update_halves ((g + 1, durPre evs j', j') : Nat × List Ev × Nat) eg.gen _ _
+    $$ Hg Hg' with ⟨Hg, Hg'⟩
+  ihave Hoks := bigSepL_of_prefix (P := evOk) (durPre_prefix evs j') $$ Hoks
+  ihave Hsp := bigSepL_of_prefix (P := evSpent) (durPre_prefix evs j') $$ Hsp
+  imod Hlclose $$ [Hgs Hev' Hdur Hg' Hoks Hsp] with -
+  · inext
+    iexists g + 1, gs ++ [γE'], γE', durPre evs j', j'
+    rw [durPre_idem]
+    iframe Hgs Hev' Hdur Hg' Hoks Hsp
+    ipureintro
+    refine ⟨⟨by simp [hgs.1], ?_⟩, hwf.truncate j' hjn⟩
+    rw [List.getElem?_append_right (by omega)]
+    simp [hgs.1]
+  imodintro
+  iexact Hg
+
+end logcrash
+
+/-! ## The crash (`srvCrash`) -/
+
+section crash
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
+variable [eg : EtcdapiGS]
+
+/-- **What a crash leaves of a database's file, at the new generation, the same** (the bbolt export
+`srvCrash` needs, #88 lead; the backend's `fileHoldsMDurCI_crash` proves it from bbolt's
+`fileInitC_crash` and its own `fileHoldsMDurC_crash`): a settled durable database or a partly
+initialized one, the new tree naming it, taken from the crash rest. -/
+abbrev fileHoldsMDurCI_crash.law : Prop :=
+  ∀ (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF) (D : List Fs.Ino) (tt : Bool)
+    (V' : Fs.Hist) (i : Fs.Ino), i ∉ D → Fs.Named V'.now i → ∀ Dt : Data,
+    ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i Dt -∗
+      bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i Dt ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) (i :: D) tt V'
+
+/-- What the name `db` of the directory `j` holds in the new tree `V'`, as the crash-mode `Open`
+takes it at the new generation `L'` (`openFileC` of a fresh claim, `newDb_open`). -/
+def newDb (L' : GooseLocalGS GF) (V' : Fs.Hist) (j : Fs.Ino) (D : Data) : IProp GF :=
+  match V'.now.entry j dbName with
+  | some (.file i) => bbolt.fileHoldsMDurCI (hG := ⟨G, L'⟩) i D
+  | _ => iprop(⌜D = ∅⌝)
+
+/-- A fresh claim on one name knows the tree's entry. -/
+theorem srv_namesOf_cur (V : Fs.Hist) (j : Fs.Ino) (b : GoString) :
+    (Fs.namesOf V j (.only [b])).cur !! b = V.now.entry j b := by
+  unfold Fs.namesOf
+  simp only
+  rw [Fs.restrictN_lookup _ _ _ (by simp [Fs.NameSet.Mem]), Fs.entsOf_lookup]
+
+/-- A generation's claim on one name, nothing logged: every crash leaves it as the tree has it. -/
+theorem srv_namesOf_nil_valAfter (V : Fs.Hist) (hV : V.2 = []) (j : Fs.Ino) (b : GoString)
+    (K : Nat → Prop) : (Fs.namesOf V j (.only [b])).valAfter j K b = V.now.entry j b := by
+  obtain ⟨m, l⟩ := V
+  simp only at hV
+  subst hV
+  unfold Fs.NamesH.valAfter Fs.namesOf
+  simp only [List.length_nil, List.range_zero, List.filterMap_nil, List.filter_nil,
+    List.getLast?_nil]
+  rw [Fs.restrictN_lookup _ _ _ (by simp [Fs.NameSet.Mem]), Fs.entsOf_lookup]
+  rfl
+
+theorem newDb_open (L' : GooseLocalGS GF) (V' : Fs.Hist) (j : Fs.Ino) (D : Data) :
+    newDb L' V' j D ⊢ bbolt.openFileC (hG := ⟨G, L'⟩) (Fs.namesOf V' j (.only [dbName])) dbName D := by
+  unfold newDb bbolt.openFileC
+  rw [srv_namesOf_cur]
+  exact .rfl
+
+/-- **The name `db` across a crash**: the invariant's half of the claim and its crash promise, read
+through the old generation's shared invariant (`crashRest_region'`), give the new tree's entry. -/
+theorem dbName_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF) (D : List Fs.Ino)
+    (tt : Bool) (V' : Fs.Hist) (R : Fs.Roots) (j : Fs.Ino) (h : Fs.NamesH) (P : Option Fs.Node → Prop) :
+    ⊢ Fs.osSharedInv (L := L) R -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' -∗
+      dbClaim (hG := ⟨G, L⟩) j h -∗ dbNameCrash (hG := ⟨G, L⟩) j h P ={⊤}=∗
+      ⌜P (V'.now.entry j dbName)⌝ ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' := by
+  iintro #Hsh Hr Hcl Hnc
+  unfold dbNameCrash
+  icases Hnc with ⟨%n, #Hlb, %hP⟩
+  ihave Hcls : Fs.osClaims L [((j, Fs.NameSet.only [dbName], h), DFrac.own (1 : Qp).half)] $$ [Hcl]
+  · unfold Fs.osClaims dbClaim; iapply BigSepL.bigSepL_singleton.2; iexact Hcl
+  imod Fs.crashRest_region' Q L L' D tt V' R _ n ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb
+    with ⟨%hreg, Hr, -⟩
+  imodintro
+  iframe Hr
+  ipureintro
+  obtain ⟨K, -, hK, hent⟩ := hreg
+  simp only [List.map_cons, List.map_nil, List.mem_singleton, forall_eq] at hK hent
+  rw [hent dbName (by simp [Fs.NameSet.Mem])]
+  exact hP K (fun xe hxe hlt => hK xe.1 xe.2.1 xe.2.2 hxe hlt)
+
+/-- **The file the boot phase holds, across a crash**: by the name's entry (unchanged by the crash),
+the crash-left file at the new generation (`fileHoldsMDurCI_crash`), or the empty data. -/
+theorem openFileC_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsState → Fs.OsState → Prop)
+    (L L' : GooseLocalGS GF) (V' : Fs.Hist) (j : Fs.Ino) (h : Fs.NamesH) (D : Data)
+    (hent : V'.now.entry j dbName = h.cur !! dbName) :
+    ⊢ Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' -∗
+      bbolt.openFileC (hG := ⟨G, L⟩) h dbName D -∗
+      ∃ Dx : List Fs.Ino, newDb L' V' j D ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' := by
+  unfold bbolt.openFileC newDb
+  rw [hent]
+  cases hc : h.cur !! dbName with
+  | none =>
+    iintro Hr %hD
+    iexists []
+    iframe Hr
+    ipureintro; exact hD
+  | some n =>
+    cases n with
+    | dir J =>
+      iintro Hr %hD
+      iexists []
+      iframe Hr
+      ipureintro; exact hD
+    | file i =>
+      iintro Hr Hf
+      icases hCI Q L L' [] false V' i (by simp) ⟨j, dbName, hent.trans hc⟩ D $$ Hr Hf with ⟨Hf, Hr⟩
+      iexists [i]
+      iframe Hf Hr
+
+/-- **The open database's record across a crash** (`live`, `lent`): bbolt's crash (`boltCrashRec_crash`,
+the name `db` naming `c.i` in the new tree) leaves `D_jx` or `D_n`. -/
+theorem srvRec_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
+    [_semL : @go.Semantics _ L.goose_go_local_context _]
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist) (R : Fs.Roots) (j : Fs.Ino)
+    (c : DbCfg) (evs : List Ev) (δ : Nat) :
+    ⊢ Fs.osSharedInv (L := L) R -∗ srvRec (hG := ⟨G, L⟩) j c evs δ -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ={⊤}=∗
+      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs⌝ ∗ newDb L' V' j (stOf evs j') ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' := by
+  iintro #Hsh Hrec Hr
+  unfold srvRec
+  icases Hrec with ⟨%hc, ⟨%jx, Hcr, %hjx⟩, -, -, %h, Hcl, %hcur, #Hnc⟩
+  imod dbName_crash Q L L' [] false V' R j h (· = some (.file c.i)) $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
+  try simp only at hent
+  imod bbolt.boltCrashRec_crash Q L L' c.γ c.i (stOf evs jx) (stEnd evs) hQ [] (by simp) V' ⟨j, hent⟩ ⊤
+    CoPset.subseteq_top $$ Hcr Hr with ⟨%D', %hD', Hf, Hr⟩
+  imodintro
+  rcases hD' with rfl | rfl
+  · iexists jx, [c.i]
+    iframe Hr
+    isplitr
+    · ipureintro; exact ⟨hjx.1, hjx.2.1⟩
+    unfold newDb; rw [hent]; iexact Hf
+  · iexists nCommits evs, [c.i]
+    rw [stOf_nCommits]
+    iframe Hr
+    isplitr
+    · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+    unfold newDb; rw [hent]; iexact Hf
+
+/-- **The phase across a crash** (§B): the data the new generation's `db` holds is the state after
+`j'` commits, `δ ≤ j' ≤ n`: the boot phase's file (`openFileC_crash`), the opening phase's record at
+`(D_n, D_n)` (or, `db` gone, the empty data), the open database's record (`srvRec_crash`), the closed
+database's durable files (`fileHoldsMDurCI_crash`). -/
+theorem srvPhase_crash (hCI : fileHoldsMDurCI_crash.law (G := G)) (Q : Fs.OsState → Fs.OsState → Prop)
+    (L L' : GooseLocalGS GF) [_semL : @go.Semantics _ L.goose_go_local_context _]
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st') (V' : Fs.Hist) (R : Fs.Roots) (j : Fs.Ino)
+    (evs : List Ev) (δ : Nat) (c : SrvCell) (hδ : δ ≤ nCommits evs) :
+    ⊢ Fs.osSharedInv (L := L) R -∗ srvPhase (hG := ⟨G, L⟩) j evs δ c -∗
+      Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ={⊤}=∗
+      ∃ (j' : Nat) (Dx : List Fs.Ino), ⌜δ ≤ j' ∧ j' ≤ nCommits evs⌝ ∗ newDb L' V' j (stOf evs j') ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' := by
+  cases c with
+  | boot evs0 h =>
+    iintro #Hsh Hp Hr
+    unfold srvPhase
+    icases Hp with ⟨%hb, Hcl, #Hnc, Hf⟩
+    obtain ⟨rfl, hδn⟩ := hb
+    imod dbName_crash Q L L' [] false V' R j h (· = h.cur !! dbName) $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
+    try simp only at hent
+    icases openFileC_crash hCI Q L L' V' j h (stEnd evs) hent $$ Hr Hf with ⟨%Dx, Hf, Hr⟩
+    imodintro
+    iexists nCommits evs, Dx
+    rw [stOf_nCommits]
+    iframe Hf Hr
+    ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+  | opening γ i =>
+    iintro #Hsh Hp Hr
+    unfold srvPhase
+    icases Hp with ⟨%hb, Hcr, %h, Hcl, %hcur, #Hnc⟩
+    imod dbName_crash Q L L' [] false V' R j h
+      (fun v => v = some (.file i) ∨ (v = none ∧ stEnd evs = ∅)) $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
+    rcases hent with hent | ⟨hent, h0⟩
+    · imod bbolt.boltCrashRec_crash Q L L' γ i (stEnd evs) (stEnd evs) hQ [] (by simp) V' ⟨j, hent⟩ ⊤
+        CoPset.subseteq_top $$ Hcr Hr with ⟨%D', %hD', Hf, Hr⟩
+      have hD : D' = stEnd evs := by rcases hD' with h' | h' <;> exact h'
+      subst hD
+      imodintro
+      iexists nCommits evs, [i]
+      rw [stOf_nCommits]
+      iframe Hr
+      isplitr
+      · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+      unfold newDb; rw [hent]; iexact Hf
+    · iclear Hcr
+      imodintro
+      iexists nCommits evs, []
+      rw [stOf_nCommits]
+      iframe Hr
+      isplitr
+      · ipureintro; exact ⟨by omega, Nat.le_refl _⟩
+      unfold newDb; rw [hent]; ipureintro; exact h0
+  | live c =>
+    iintro #Hsh Hp Hr
+    unfold srvPhase
+    icases Hp with ⟨Hrec, -⟩
+    iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hrec Hr
+  | lent c =>
+    iintro #Hsh Hp Hr
+    unfold srvPhase
+    iapply srvRec_crash Q L L' hQ V' R j c evs δ $$ Hsh Hp Hr
+  | closed evs0 h =>
+    iintro #Hsh Hp Hr
+    unfold srvPhase
+    icases Hp with ⟨%he, %I, Hcl, %hcur, #Hnc, Hfs⟩
+    subst he
+    imod dbName_crash Q L L' [] false V' R j h (fun v => ∃ i ∈ I, v = some (.file i))
+      $$ Hsh Hr Hcl Hnc with ⟨%hent, Hr⟩
+    obtain ⟨i, hi, hent⟩ := hent
+    icases (BigSepL.bigSepL_perm (List.perm_cons_erase hi)).1 $$ Hfs with Hfs
+    icases BigSepL.bigSepL_cons.1 $$ Hfs with ⟨Hf, -⟩
+    ihave Hf : bbolt.fileHoldsMDurCI (hG := ⟨G, L⟩) i (stEnd evs) $$ [Hf]
+    · unfold bbolt.fileHoldsMDurCI; ileft; iexact Hf
+    icases hCI Q L L' [] false V' i (by simp) ⟨j, dbName, hent⟩ (stEnd evs) $$ Hr Hf with ⟨Hf, Hr⟩
+    imodintro
+    iexists nCommits evs, [i]
+    rw [stOf_nCommits]
+    iframe Hr
+    isplitr
+    · ipureintro; exact ⟨hδ, Nat.le_refl _⟩
+    unfold newDb; rw [hent]; iexact Hf
+
+/-- A claim `.except X` split into `.except (X ++ l)` and one `.only [b]` per name of `l`, the
+histories as `V` has them (a copy of the WAL's `osNames_split_only`, which the workload does not
+import). -/
+theorem srv_osNames_split_only (L : GooseLocalGS GF) (R : Fs.Roots) (V : Fs.Hist) (j : Fs.Ino) (E : CoPset)
+    (hE : ↑Fs.osShN ⊆ E) : ∀ (l X : List GoString), l.Nodup → (∀ b ∈ l, b ∉ X) →
+    ⊢ Fs.osSharedInv (L := L) R -∗
+      Fs.osNames (L := L) j (.except X) (DFrac.own 1) (Fs.namesOf V j (.except X)) ={E}=∗
+      Fs.osNames (L := L) j (.except (X ++ l)) (DFrac.own 1) (Fs.namesOf V j (.except (X ++ l))) ∗
+      [∗list] b ∈ l, Fs.osNames (L := L) j (.only [b]) (DFrac.own 1) (Fs.namesOf V j (.only [b]))
+  | [], X, _, _ => by
+    iintro #Hsh H
+    rw [List.append_nil]
+    imodintro
+    iframe H
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | b :: l, X, hl, hX => by
+    iintro #Hsh H
+    imod Fs.osNames_split R j (.except X) [b] _ hE $$ Hsh H with ⟨Hb, Hr⟩
+    have hb : (Fs.NameSet.except X).inter [b] = .only [b] := by
+      simp only [Fs.NameSet.inter, List.filter_cons, List.filter_nil]
+      simp [hX b (List.mem_cons_self ..)]
+    have hd : (Fs.NameSet.except X).diff [b] = .except (X ++ [b]) := rfl
+    rw [Fs.namesOf_restrict V j (.except X) ((Fs.NameSet.except X).inter [b]) (fun c hc => by
+        rw [hb] at hc
+        simp only [Fs.NameSet.Mem, List.mem_singleton] at hc ⊢
+        subst hc; exact hX _ (List.mem_cons_self ..)),
+      Fs.namesOf_restrict V j (.except X) ((Fs.NameSet.except X).diff [b]) (fun c hc => by
+        simp only [Fs.NameSet.diff, Fs.NameSet.Mem, List.mem_append, not_or] at hc ⊢
+        exact hc.1), hb, hd]
+    have hl' := List.nodup_cons.1 hl
+    imod srv_osNames_split_only L R V j E hE l (X ++ [b]) hl'.2 (fun c hc hm => by
+        rcases List.mem_append.1 hm with h | h
+        · exact hX c (List.mem_cons_of_mem _ hc) h
+        · rw [List.mem_singleton] at h; subst h; exact hl'.1 hc) $$ Hsh Hr with ⟨Hr, Hl⟩
+    rw [show X ++ [b] ++ l = X ++ b :: l by simp]
+    imodintro
+    iframe Hr
+    iapply BigSepL.bigSepL_cons.2
+    iframe Hb Hl
+
+theorem srvNames_nodup : [dbName, snapName, tmpName].Nodup := by
+  unfold dbName snapName tmpName; decide
+
+/-- The root `dir`'s path at the new generation: the root itself, no component. -/
+theorem osPathS_root (L : GooseLocalGS GF) (R : Fs.Roots) (dir : GoString) (dq : DFrac) (j : Fs.Ino)
+    (hR : Fs.RootsOk R) (hr : (dir, j) ∈ R) : ⊢ Fs.osPathS (L := L) R dir dq j := by
+  unfold Fs.osPathS
+  iexists dir, j, []
+  isplitr
+  · ipureintro
+    refine ⟨hR, hr, ?_, ?_⟩
+    · intro c hc; simp at hc
+    · simp [joinPath]
+  unfold Fs.osSpine; ipureintro; rfl
+
+/-- **The crash** (`srvCrash.law`) given bbolt's crash law for a crash-left database file
+(`fileHoldsMDurCI_crash.law`, to be exported by bbolt's API: then `srvCrash_law_holds`). The kept
+credit strips the later off the live server; its phase crashes (`srvPhase_crash`) to the data of
+`j'` commits; the log is truncated there (`logCtx_crash`); the new tree's invariants
+(`crashRest_treeS'`) give the directory's claims on `db` (halved), `snap` and `db.tmp`
+(`srv_osNames_split_only`) and the root's call permission (`osCallPerms_root`); a fresh cell and token,
+and the new generation's `srvCtx` in its boot phase. -/
+theorem srvCrash_holds_bb (hCI : fileHoldsMDurCI_crash.law (G := G)) : srvCrash.law (GF := GF) := by
+  intro Q L L' _semL _semL' V' g sn dir R dq hQ
+  letI hG : HeapGS HasLC.hasLC GF := ⟨G, L⟩
+  iintro #Hlog #Hsrv Hdead Hlc #Hcr #Hsh Hpath %hroot #Hosi' Hr
+  iunfold Fs.osPathS at Hpath
+  icases Hpath with ⟨%r0, %j0, %cs, %hp, -⟩
+  have hR : Fs.RootsOk R := hp.1
+  -- the live server, out of `srvCtx`, closed on its crashed side
+  iunfold srvCtx at Hsrv
+  imod inv_acc srvN_sub_top $$ Hsrv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hi with Hi
+  iunfold srvInv at Hi
+  icases Hi with (Hl | ⟨-, Hd⟩)
+  rotate_left
+  · iexfalso; iunfold srvDead at Hdead Hd; iapply token_exclusive $$ Hdead Hd
+  imod Hclose $$ [Hdead] with -
+  · inext; unfold srvInv; iright; iframe Hcr Hdead
+  iunfold srvLive at Hl
+  icases Hl with ⟨%evs, %δ, %c, Hg, -, Hp⟩
+  imod logCtx_dur_le ⊤ CoPset.subseteq_top g evs δ $$ Hlog Hg with ⟨Hg, %hδ⟩
+  -- the phase's crash, then the log's
+  imod srvPhase_crash hCI Q L L' hQ V' R sn.dir evs δ c hδ $$ Hsh Hp Hr with ⟨%j', %Dx, %hj, Hnew, Hr⟩
+  imod logCtx_crash ⊤ CoPset.subseteq_top g evs δ j' hj.1 hj.2 $$ Hlog Hg with Hg
+  -- the new tree
+  imod Fs.crashRest_treeWf' Q L L' Dx false V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%htwf, Hr⟩
+  imod Fs.crashRest_treeS' Q L L' Dx V' R ⊤ CoPset.subseteq_top $$ Hsh Hr with ⟨%hV2, Hosh, Hr⟩
+  iunfold Fs.osShared at Hosh
+  icases Hosh with ⟨#Hsh', -, Hperms, -, Hall⟩
+  have hmem : sn.dir ∈ Fs.dirsOf V' := by
+    have hj := htwf.1 sn.dir (.root dir sn.dir hroot)
+    show sn.dir ∈ (GMap.toList V'.now).map (·.1)
+    cases he : V'.now !! sn.dir with
+    | none => have := (GMap.mem_iff _ _).1 hj; rw [he] at this; cases this
+    | some d => exact List.mem_map.2 ⟨(sn.dir, d), (GMap.mem_toList _ _ _).2 he, rfl⟩
+  icases (BigSepL.bigSepL_perm (List.perm_cons_erase hmem)).1 $$ Hall with Hall
+  icases BigSepL.bigSepL_cons.1 $$ Hall with ⟨Hj, -⟩
+  imod srv_osNames_split_only L' R V' sn.dir ⊤ CoPset.subseteq_top [dbName, snapName, tmpName] []
+    srvNames_nodup (by simp) $$ Hsh' Hj with ⟨-, Hl⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Hdb, Hl⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Hsn, Hl⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hl with ⟨Htm, -⟩
+  have hfr := Fs.osNames_frac (L := L') sn.dir (.only [dbName]) (1 : Qp).half (1 : Qp).half
+    (Fs.namesOf V' sn.dir (.only [dbName]))
+  rw [Qp.half_add_half] at hfr
+  icases hfr.1 $$ Hdb with ⟨Hdb1, Hdb2⟩
+  icases Fs.osCallPerms_root (L := L') R dir sn.dir hR hroot $$ Hperms with ⟨Hcp, -⟩
+  ihave Hlb0 := Fs.osCommitLb_zero (L := L')
+  imod Hlb0 with #Hlb0
+  -- the new generation's cell, token and invariant
+  imod (ghostVar_alloc (GF := GF)
+    (SrvCell.boot (durPre evs j') (Fs.namesOf V' sn.dir (.only [dbName])))) with ⟨%γc, Hcell⟩
+  icases (ghostVar_split_half γc 1 _).1 $$ Hcell with ⟨Hc1, Hc2⟩
+  imod (token_alloc (GF := GF)) with ⟨%γd, Hd⟩
+  imod inv_alloc srvN ⊤ (srvInv (hG := ⟨G, L'⟩) (g + 1) ⟨γc, γd, sn.dir⟩) $$ [Hg Hc1 Hdb1 Hnew] with #Hinv
+  · inext
+    unfold srvInv
+    ileft
+    unfold srvLive
+    iexists durPre evs j', j', SrvCell.boot (durPre evs j') (Fs.namesOf V' sn.dir (.only [dbName]))
+    iframe Hg
+    isplitl [Hc1]
+    · unfold srvCell; iexact Hc1
+    unfold srvPhase
+    isplitr
+    · ipureintro; exact ⟨rfl, (nCommits_durPre evs j' hj.2).symm⟩
+    isplitl [Hdb1]
+    · unfold dbClaim; iexact Hdb1
+    isplitr
+    · unfold dbNameCrash
+      iexists 0
+      iframe Hlb0
+      ipureintro
+      intro K _
+      rw [srv_namesOf_nil_valAfter V' hV2, srv_namesOf_cur]
+    rw [stEnd_durPre]
+    iapply newDb_open L' V' sn.dir (stOf evs j') $$ Hnew
+  imodintro
+  iexists ⟨γc, γd, sn.dir⟩, Dx
+  isplitr
+  · ipureintro; rfl
+  isplitr
+  · unfold srvCtx; iexact Hinv
+  isplitl [Hc2 Hdb2 Hsn Htm Hcp]
+  · unfold srvBoot
+    iexists durPre evs j', Fs.namesOf V' sn.dir (.only [dbName]), R, dq, (1 : Qp),
+      Fs.namesOf V' sn.dir (.only [snapName]), Fs.namesOf V' sn.dir (.only [tmpName])
+    isplitl [Hc2]
+    · unfold srvCell; iexact Hc2
+    iframe Hosi' Hsh' Hcp Hsn Htm
+    isplitr
+    · iapply osPathS_root L' R dir dq sn.dir hR hroot
+    unfold dbClaim; iexact Hdb2
+  isplitl [Hd]
+  · unfold srvDead; iexact Hd
+  iframe Hsh' Hr
+  iapply osPathS_root L' R dir dq sn.dir hR hroot
+
+end crash
 
 end bbolt_etcdapi
 end EtcdGrove

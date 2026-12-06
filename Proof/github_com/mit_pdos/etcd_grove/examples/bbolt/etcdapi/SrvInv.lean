@@ -458,23 +458,37 @@ variable [eg : EtcdapiGS]
 
 /-- **The crash** (§B), in the crash update of the server machine's boot (`Net.CrashBootWpGT` at
 the crash premise `Q`, which implies bbolt's `BoltCrashDb`): generation `g`'s live server is taken
-out of `srvCtx` (opened with `crashed`, closed on its crashed side with its token); by its phase,
-bbolt's crash (`boltCrashRec_crash`: the file holds `D_jx` or `D_n`), the name's crash promise and
-the files' crash (`fileHoldsMDurCI` at the new generation) give the data `D'` the new generation's
-`db` holds; in `logInv` the log becomes `durPre evs j'` (`j' := n` if `D' = D_n`, else `jx`; `j' ≥ δ`,
+out of `srvCtx` (opened with `crashed`, closed on its crashed side with its token; the kept later
+credit `£ 1` strips the later off the phase's bbolt resources, as dist's `KeepB`); by its phase,
+bbolt's crash (`boltCrashRec_crash`: the file holds `D_jx` or `D_n`), the name's crash promise (read
+through the old generation's shared invariant `osSharedInv R`, `crashRest_region'`) and the files'
+crash (`fileHoldsMDurCI` at the new generation) give the data `D'` the new generation's `db` holds; in
+`logInv` the log becomes `durPre evs j'` (`j' := n` if `D' = D_n`, else `jx`; `j' ≥ δ`,
 `LogWf.truncate`, `stEnd_durPre`), all durable, of generation `g + 1` (a fresh log name); a fresh
-`srvCtx` in its boot phase, with the new generation's directory resources from the crash rest. -/
+`srvCtx` in its boot phase, with the new generation's directory resources carved out of the new tree
+(`crashRest_treeS'`).
+
+The directory `dir` is a root of the roots `R`, its inode `sn.dir` (`(dir, sn.dir) ∈ R`): the crash
+keeps the roots and their inodes (`crashRest`'s `st'.fs.roots = st.fs.roots`), so the directory
+needs no durability argument of its own, and the new generation keeps it (`sn'.dir = sn.dir`). The
+post gives back, at the new generation, what the next crash takes (`osSharedInv R`, the path at
+`dq`), and the crash rest with the tree taken (`true`) and the files `Dx` the new generation's
+`db` took. (#88 7451224457, coordinator-E OK 7451237260; the directory's durability as a root.) -/
 abbrev srvCrash.law : Prop :=
   ∀ (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
     [_semL : @go.Semantics _ L.goose_go_local_context _] [_semL' : @go.Semantics _ L'.goose_go_local_context _]
-    (V' : Fs.Hist) (g : Nat) (sn : SrvNames) (dir : GoString),
+    (V' : Fs.Hist) (g : Nat) (sn : SrvNames) (dir : GoString) (R : Fs.Roots) (dq : DFrac),
     (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
     letI : HeapGS HasLC.hasLC GF := ⟨G, L⟩;
-    ⊢ logCtx -∗ srvCtx g sn -∗ srvDead sn -∗ crashed (hC := L.goose_crashGS) -∗
+    ⊢ logCtx -∗ srvCtx g sn -∗ srvDead sn -∗ £ 1 -∗ crashed (hC := L.goose_crashGS) -∗
+      Fs.osSharedInv (L := L) R -∗ Fs.osPathS (L := L) R dir dq sn.dir -∗ ⌜(dir, sn.dir) ∈ R⌝ -∗
       Fs.osInv (L := L') -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) [] false V' ={⊤}=∗
-      ∃ sn' : SrvNames, srvCtx (hG := ⟨G, L'⟩) (g + 1) sn' ∗ srvBoot (hG := ⟨G, L'⟩) sn' dir ∗
-        srvDead (hG := ⟨G, L'⟩) sn'
+      ∃ (sn' : SrvNames) (Dx : List Fs.Ino), ⌜sn'.dir = sn.dir⌝ ∗
+        srvCtx (hG := ⟨G, L'⟩) (g + 1) sn' ∗ srvBoot (hG := ⟨G, L'⟩) sn' dir ∗
+        srvDead (hG := ⟨G, L'⟩) sn' ∗
+        Fs.osSharedInv (L := L') R ∗ Fs.osPathS (L := L') R dir dq sn'.dir ∗
+        Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx true V'
 
 end crash
 
