@@ -146,7 +146,7 @@ theorem watchGRPCStream.run.wp_proof
     wp_auto
     wp_apply (wp_map_make1 (K := w64) (V := Unit) go.int64 (go.GoType.StructType [])) as %csm Hcsm
     try wp_auto
-    imod monoListLbOwn_nil (GF := GF) (A := v3rpc.WatchRespM) γs.down with #Hlb0
+    imod v3rpc.downLbW_nil (GF := GF) γs with #Hlb0
     ihave Hepst := client.epochSt_first G γs γc0 $$ Hep
     -- (SW1, R2) the first epoch: its member is learned with its first response; until then `run`
     -- is at the member `mi0` (none of its state reads it)
@@ -176,7 +176,7 @@ theorem watchGRPCStream.run.wp_proof
       isplitr
       · ipureintro; rfl
       isplitr
-      · unfold v3rpc.downLbW; iexact Hlb0
+      · iexact Hlb0
       isplitr
       · ipureintro; exact HgOk0
       isplitr
@@ -746,8 +746,7 @@ theorem watchGRPCStream.run.wp_proof
       clear hj
       iunfold respcElem at Hel
       icases Hel with ⟨%m, %Lm, Hm1, HDn, #HLlb, %HLlen⟩
-      iunfold v3rpc.downLbW at HDlb HLlb
-      ihave %Hcmp := mono_list_lb_valid _ _ _ $$ HDlb HLlb
+      ihave %Hcmp := v3rpc.downLbW_comparable _ _ _ $$ HDlb HLlb
       have HLm : Lm = S.Dm := Perennial.prefix_snoc_eq Hcmp (by simp at HLlen; omega)
       subst HLm
       clear HLlen Hcmp
@@ -1182,9 +1181,9 @@ theorem watchGRPCStream.run.wp_proof
                   iunfold v3rpc.regIs at Hreg' Hreg2
                   ihave %Hi2 := ghostMapElem_agree _ _ _ _ _ _ $$ Hreg' Hreg2
                   subst Hi2
-                  ihave #HL' : monoListLbOwn γs.down L $$ []
-                  · rw [← hrs]; iexact HL
-                  ihave %HcL := mono_list_lb_valid _ _ _ $$ HDlb HL'
+                  ihave #HL' : v3rpc.downLbW γs L $$ []
+                  · rw [v3rpc.downLbW_eq_lb γs L, ← hrs]; iexact HL
+                  ihave %HcL := v3rpc.downLbW_comparable _ _ _ $$ HDlb HL'
                   have hLD : L = S.Dm := by
                     have hl : L.length = S.Dm.length := by rw [Hpp.2.1]
                     rcases HcL with h' | h'
@@ -1500,9 +1499,9 @@ theorem watchGRPCStream.run.wp_proof
                 iunfold v3rpc.regIs at Hreg' Hreg2
                 ihave %Hi2 := ghostMapElem_agree _ _ _ _ _ _ $$ Hreg' Hreg2
                 subst Hi2
-                ihave #HL' : monoListLbOwn γs.down L $$ []
-                · rw [← hrs]; iexact HL
-                ihave %HcL := mono_list_lb_valid _ _ _ $$ HDlb HL'
+                ihave #HL' : v3rpc.downLbW γs L $$ []
+                · rw [v3rpc.downLbW_eq_lb γs L, ← hrs]; iexact HL
+                ihave %HcL := v3rpc.downLbW_comparable _ _ _ $$ HDlb HL'
                 have hLD : L = S.Dm := by
                   have hl : L.length = S.Dm.length := by rw [Hpp.2.1]
                   rcases HcL with h' | h'
@@ -1680,7 +1679,7 @@ theorem watchGRPCStream.run.wp_proof
             isplitr
             · ipureintro; simp only [List.length_append, List.length_singleton]; omega
             isplitl []
-            · unfold v3rpc.downLbW; iexact HLlb
+            · iexact HLlb
             ipureintro; first | exact Hg2 | (rw [← HL1]; exact Hg2)
           simp only [hn2, decide_false, Bool.not_false]
           have hhd : (S1.l.dropWhile (fun x => decide (x = null))).head? = some ws2 := by
@@ -1841,7 +1840,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp only [List.length_append, List.length_singleton]; omega
           isplitl []
-          · unfold v3rpc.downLbW; iexact HLlb
+          · iexact HLlb
           ipureintro; exact Hg2
         | cancel X =>
           obtain ⟨hs0, hev0, hcomp0, hfr0, hcr0, hca0, hid0⟩ : m.src = none ∧ m.evs = [] ∧
@@ -1898,7 +1897,7 @@ theorem watchGRPCStream.run.wp_proof
             isplitr
             · ipureintro; simp only [List.length_append, List.length_singleton]; omega
             isplitl []
-            · unfold v3rpc.downLbW; iexact HLlb
+            · iexact HLlb
             isplitr
             · ipureintro; exact Hg2
             isplitl [Hat]
@@ -1987,7 +1986,7 @@ theorem watchGRPCStream.run.wp_proof
             isplitr
             · ipureintro; simp only [List.length_append, List.length_singleton]; omega
             isplitl []
-            · unfold v3rpc.downLbW; iexact HLlb
+            · iexact HLlb
             isplitr
             · ipureintro; exact Hg2
             isplitl [Hat]
@@ -2017,7 +2016,9 @@ theorem watchGRPCStream.run.wp_proof
       ihave #Hes0 := client.mvccOk_evsSent r S.Dm.length m nx ρ hsrc $$ Hmvcc
       ihave ⟨%hev0, #Hrd0⟩ := v3rpc.evsSentOk_rd r ρ m.evs $$ Hes0
       irevert HLp; rw [hrs]; iintro #HLp
-      ihave %Hcmp2 := mono_list_lb_valid _ _ _ $$ HDlb HLp
+      ihave #HLpW : v3rpc.downLbW γs Lp $$ []
+      · rw [v3rpc.downLbW_eq_lb γs Lp]; iexact HLp
+      ihave %Hcmp2 := v3rpc.downLbW_comparable _ _ _ $$ HDlb HLpW
       have HLpe : Lp = S.Dm := by
         rcases Hcmp2 with h | h
         · exact (List.prefix_iff_eq_take.1 h).trans (List.take_of_length_le (by omega)) |>.symm
@@ -2092,7 +2093,7 @@ theorem watchGRPCStream.run.wp_proof
           with ⟨HelM, HelR⟩
         -- (K2e-7d) the broadcast covers every registered substream's watcher, unless it stopped
         ihave #HDw : v3rpc.downLbW γs S.Dm $$ []
-        · unfold v3rpc.downLbW; iexact HDlb
+        · iexact HDlb
         imod client.bcast_covAll V G n γs r hrW hrs S.Dm.length m nx ρ hsrc hevn hρc hid rfl hinj
           $$ [Hstok HelM] with ⟨Hstok, HelM, #Hcall⟩
         · iframe Hstok HelM; iframe Hwl Honce Haux Hmvcc HDw
@@ -2187,7 +2188,7 @@ theorem watchGRPCStream.run.wp_proof
         isplitr
         · ipureintro; simp only [List.length_append, List.length_singleton]; omega
         isplitl []
-        · unfold v3rpc.downLbW; iexact HLlb
+        · iexact HLlb
         ipureintro; exact Hg1
       have hlive : v3rpc.idLive S.Dm ρ.id := Hlive hid
       cases hMX : S.M !! ρ.id with
@@ -2260,7 +2261,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp only [List.length_append, List.length_singleton]; omega
           isplitl []
-          · unfold v3rpc.downLbW; iexact HLlb
+          · iexact HLlb
           ipureintro; exact Hg1
         | none =>
           simp only [Option.isSome_none, Bool.false_eq_true, decide_false]
@@ -2352,7 +2353,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp only [List.length_append, List.length_singleton]; omega
           isplitl []
-          · unfold v3rpc.downLbW; iexact HLlb
+          · iexact HLlb
           ipureintro; exact Hg2
       | some wsx =>
         have hnb : ¬ client.isBroadcast m := fun h => by
@@ -2381,7 +2382,7 @@ theorem watchGRPCStream.run.wp_proof
         iunfold wsIs at HP'
         icases HP' with ⟨-, -, -, -, -, -, %HPpure, #Hso, #Hwa, -, %Hkc, -⟩
         ihave #HDw : v3rpc.downLbW γs S.Dm $$ []
-        · unfold v3rpc.downLbW; iexact HDlb
+        · iexact HDlb
         ihave #Hevs' : iprop([∗list] x ∈ ps.zip ρ.evs, client.evRdK x.1 x.2) $$ []
         · iapply client.evIs_evRd_transfer ps m.evs ρ.evs
           iframe Hevs Hrd0
@@ -2478,7 +2479,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp only [List.length_append, List.length_singleton]; omega
           isplitl []
-          · unfold v3rpc.downLbW; iexact HLlb
+          · iexact HLlb
           ipureintro; exact Hg1
         | false =>
           -- the dispatch failed: the substream stopped (`γx`), so cancelling its id is fine
@@ -2524,7 +2525,7 @@ theorem watchGRPCStream.run.wp_proof
             isplitr
             · ipureintro; simp only [List.length_append, List.length_singleton]; omega
             isplitl []
-            · unfold v3rpc.downLbW; iexact HLlb
+            · iexact HLlb
             ipureintro; exact Hg1
           | none =>
             simp only [Option.isSome_none, Bool.false_eq_true, decide_false]
@@ -2630,7 +2631,7 @@ theorem watchGRPCStream.run.wp_proof
             isplitr
             · ipureintro; simp only [List.length_append, List.length_singleton]; omega
             isplitl []
-            · unfold v3rpc.downLbW; iexact HLlb
+            · iexact HLlb
             ipureintro; exact Hg2
 
     -- errc
@@ -2764,7 +2765,7 @@ theorem watchGRPCStream.run.wp_proof
         iunfold cliBidiStreamIs at Hcws2'
         icases Hcws2' with ⟨%ci2, %Hci2, #HSend2, -, -, -⟩
         subst Hci2
-        imod monoListLbOwn_nil (GF := GF) (A := v3rpc.WatchRespM) γs'.down with #Hlb'
+        imod v3rpc.downLbW_nil (GF := GF) γs' with #Hlb'
         have hp0 : (S.reconnect l').pend = none := rfl
         wp_apply wp_nextResume G.wgs s' (S.reconnect l').l $$ [Hres Hs'] as %ws2 ⟨%s2, Hres, Hs, %Hws2⟩
         · iframe
@@ -2804,7 +2805,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp
           isplitr
-          · unfold v3rpc.downLbW; iexact Hlb'
+          · iexact Hlb'
           isplitr
           · ipureintro; exact Hg2
           isplitr
@@ -2947,7 +2948,7 @@ theorem watchGRPCStream.run.wp_proof
           isplitr
           · ipureintro; simp
           isplitr
-          · unfold v3rpc.downLbW; iexact Hlb'
+          · iexact Hlb'
           isplitr
           · ipureintro; exact Hg2
           isplitr

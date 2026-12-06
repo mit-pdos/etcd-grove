@@ -724,7 +724,7 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc) (t : Option Fs.Ino)
     (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
-    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) (hw : Option (WalH GF) := none) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -747,7 +747,16 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- (2026-10-31), which gave no records, so no source for the durability at the restart's view
     -- (row 3, 2026-11-28, approved by coordinator-E on #50 with F1) at the files' history `Hs`, passed
     -- through (`ReadAll` does not change it), read by the reader (`walRead Hs = some σ`)
-    "Hwal" ∷ wal.restartOk cfg id cid bw.w' σ Hs ∗
+    -- (B4-R R10 (W)+(H), 2026-12-06; coordinator-E #50 7456282612, etcd-grove-03 #50 7456297652) at the open's mode
+    -- tag `t`: plain (`none`, `bootOkR`), the whole slot as before; crash mode (`some _`), the lent form
+    -- `wal.restartOkL` at an open WAL `h` with the area's share: the history handle `walHistH h …` stays with the keep
+    -- slot's rows (`srvWalRowT … .handle`), so code never holds the whole `wal.restartOk`
+    -- (`wal.restartOkL_bundle` rebuilds it from the three). `h` is the parameter `hw` when one is given (the crash
+    -- contract passes the rows' handle, `bootstrapCrashContractK`, and states the tie to the rows outside)
+    "Hwal" ∷ (match t with
+      | none => wal.restartOk cfg id cid bw.w' σ Hs
+      | some _ => ∃ h : WalH GF, ⌜hw = none ∨ hw = some h⌝ ∗ wal.restartOkL cfg id cid bw.w' h σ Hs ∗
+          (∃ qp, walAreaHeld h.toWalA qp)) ∗
     -- (D22 S-i, 2026-10-19) the snapshotter (`bootstrapSnapshot`'s `snap.New(lg, cfg.SnapDir())`,
     -- its fields set once), which the transport's snapshot handler and `applySnapshot` use
     -- (restart S6a, approved by the user 2026-11-13 via etcd-grove-81) in the data directory's
