@@ -156,14 +156,14 @@ theorem compactorCfg_of_wf {d : Deployment} (Hd : d.WellFormed) :
     obtain ⟨h1, -⟩ := hs
     refine ⟨true, r, ?_⟩
     rw [hm]
-    exact v3compactor.bootCfg_revision _ _ (by omega) (by omega)
+    exact v3compactor.bootCfg_revision _ _ _ (by omega) (by omega)
   | periodic p =>
     intro hc hs
     obtain ⟨hm, hr, -⟩ := hc
     obtain ⟨h1, -⟩ := hs
     refine ⟨true, 0, ?_⟩
     rw [hm]
-    exact v3compactor.bootCfg_periodic _ _ (by omega) rfl
+    exact v3compactor.bootCfg_periodic _ _ _ (by omega) rfl
 
 /-- **`compactorCfg_of_wf` with the token provider's tie** (#50 F7 S2 step 4): with auth on the slot is chosen as
 no compaction mode (`cmp = false`, `cret = 0`, `v3compactor.bootCfg_cret0`: the compactor, if on, needs no

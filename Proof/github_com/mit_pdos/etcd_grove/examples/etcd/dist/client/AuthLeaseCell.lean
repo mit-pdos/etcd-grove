@@ -120,12 +120,12 @@ theorem cell_alloc (γk : KVNames) (σ : KVState) (hx : mvcc.findKey xK σ.kvs =
       monoNatAuthOwn (GF := GF) γa (1 : Qp).half 0 $$ [Ha]
   · iapply ((monoNatAuthOwn_fractional (GF := GF) γa 0).fractional (1 : Qp).half (1 : Qp).half).1
     rw [Qp.half_add_half]; iexact Ha
-  imod (inv_alloc cellN ⊤ iprop(∃ (σ : KVState) (ids : List w64) (ps : List Nat) (gs : List w64) (d : Nat),
-    etcdKV γk σ ∗ monoListAuthOwn γi (1 : Qp).half ids ∗
+  imod (inv_alloc cellN ⊤ iprop(∃ (σ' : KVState) (ids : List w64) (ps : List Nat) (gs : List w64) (d : Nat),
+    etcdKV γk σ' ∗ monoListAuthOwn γi (1 : Qp).half ids ∗
       cellAuth ⟨γi, γp, γg, γd, γv, γa, etcd_auth.changesOnce σ.changes⟩ ps gs d ∗
-      monoNatAuthOwn γv 1 σ.rev ∗
+      monoNatAuthOwn γv 1 σ'.rev ∗
       (∃ a : Nat, monoNatAuthOwn γa (1 : Qp).half a) ∗
-    ⌜CellOk σ ids ps gs d ∧ (etcd_auth.changesOnce σ.changes → etcd_auth.changesOnce σ.changes)⌝))
+    ⌜CellOk σ' ids ps gs d ∧ (etcd_auth.changesOnce σ.changes → etcd_auth.changesOnce σ'.changes)⌝))
     $$ [Hσ Hi Hp Hg Hd Hv Ha1] with #Hinv
   · inext
     iexists σ, [], [], [], 0

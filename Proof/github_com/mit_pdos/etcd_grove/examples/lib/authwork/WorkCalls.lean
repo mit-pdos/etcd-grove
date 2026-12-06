@@ -373,9 +373,9 @@ writer's to write: it commits the put's one change, or nothing. -/
 theorem opHistOk_txn_put_get (k v : GoString) (og : OpFull) (h : permittedK (writerK k) k) :
     opHistOk (.txn (txnWireOf
       { cmps := [], thenOps := [.put k v (W64 0), .get og], elseOps := [] })) := by
-  refine ⟨?_, fun σ hσ => ?_⟩
-  swap
-  · simp only [kvOpStep]
+  refine ⟨?hist, fun σ hσ => ?once⟩
+  case once =>
+    simp only [kvOpStep]
     split
     · have hc : (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf
           { cmps := [], thenOps := [.put k v (W64 0), .get og], elseOps := [] })).2.1 =

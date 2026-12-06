@@ -332,7 +332,7 @@ theorem Deployment.WellFormed.members {d : Deployment} (h : d.WellFormed) :
       d.members.length ≤ typed.maxMembers ∧ ∀ m ∈ d.members, m.name.length ≤ typed.maxNameLen := by
   obtain ⟨t, he, hw⟩ := h
   have hm : t.members = d.members := he.1
-  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -, -⟩ := hw
+  obtain ⟨h1, h2, h3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, h18, h19, -, -⟩ := hw
   rw [← hm]
   exact ⟨h1, h2, h3, h18, h19⟩
 
@@ -358,7 +358,7 @@ theorem Deployment.WellFormed.urlBounds {d : Deployment} (h : d.WellFormed) :
   obtain ⟨t, he, hw⟩ := h
   have e := typed.Deployment.addrs_encodes he
   have hm : t.members = d.members := he.1
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, haddr, -⟩ := hw
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, haddr, -⟩ := hw
   intro m hmem
   have hp : m.peer ∈ t.addrs := by
     rw [typed.Deployment.addrs, hm]

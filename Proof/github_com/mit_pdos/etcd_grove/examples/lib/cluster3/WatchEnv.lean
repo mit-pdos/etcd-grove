@@ -77,7 +77,8 @@ theorem memberOnce_of_plan (R : v3rpc.WSrv GF) (s : Loc) (E : apply.AEnv GF) (γ
       (client.srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"" [] null null go!"" null γr.kv) $$ []
   · iapply client.srvKVFacts_of_off _ γr (kvSame_refl _) hlog hrb rfl rfl
     iexact Hinvs
-  iapply (etcdstart.srvOnce_of_plan _ γ hst Pw hP)
+  iapply (etcdstart.srvOnce_of_plan
+      (client.srvWEnv R (etcdstart.srvWOf R.E γr false) γr go!"" [] null null go!"" null γr.kv) γ hst Pw hP)
   isplitl []
   · iexact Hkf
   iexact Hau

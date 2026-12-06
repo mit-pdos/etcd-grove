@@ -390,9 +390,9 @@ theorem EtcdServer.Compact.wp_proof
   iunfold metadata.incomingCtxOk at Hin
   icases Hin with ⟨%md, #Hmd⟩
   ihave #Htok := auth.ctxToken_of_ctxInMD ctx2 md $$ Hmd
-  ihave #HtokM : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (mdTokenOf md)) $$ []
+  ihave #HtokM : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) (auth.mdTokenOf md)) $$ []
   · iintro !> %_; iexact Htok
-  ihave Hprop : reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E (mdTokenOf md))
+  ihave Hprop : reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E (auth.mdTokenOf md))
       (irrCompaction rv.Revision') (fun _ _ => iprop(True)) $$ []
   · cases E.authOn
     · iunfold reqPropOkM
@@ -425,7 +425,7 @@ theorem EtcdServer.Compact.wp_proof
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
-  wp_apply hPIRRO0 s E ρ ctx2 _ (mdTokenOf md) «$a1_ptr» (irrCompaction rv.Revision') (fun _ _ => iprop(True)) []
+  wp_apply hPIRRO0 s E ρ ctx2 _ (auth.mdTokenOf md) «$a1_ptr» (irrCompaction rv.Revision') (fun _ _ => iprop(True)) []
       rfl (irrDepthOk_of_compactPropOk hcp) $$ [Hlt Hrd Header Hprop] as %res %err ⟨Hlt, Hrd, Hres⟩
   · iframe # Hlt Hrd Hprop
     iexists _; iexact Header

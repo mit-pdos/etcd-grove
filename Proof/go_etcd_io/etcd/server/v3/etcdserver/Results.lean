@@ -2319,7 +2319,7 @@ theorem server_new_auth_on
     backend.batchTxBuffered.wp_UnsafeDelete 
     
     lease.lessor.wp_Revoke v3alarm.AlarmStore.wp_Get
-    bootstrappedServer.wp_Close raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
+    bootstrappedServer.wp_Close EtcdServer.wp_Compact raftNode_of_StartNode_law_holds srvTermPos_of_cluster_holds
 
 /-- **`NewServer` with auth on, at the caller's names** (#84, the dist proof's linked result): `NewServer.specGAtA
 true cmp`, in either compaction mode, with the lessor's and the auth store's names at the caller's (`specGAtA`'s
