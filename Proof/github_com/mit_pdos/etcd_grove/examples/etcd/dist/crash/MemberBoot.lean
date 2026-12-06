@@ -389,10 +389,13 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     iexact Hdo
   isplitl [Himg]; · iexact Himg
   isplitl [Hwf Hwh]
-  · ihave Hwf := walFilesK_RT (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ id cid 0 σ Hc false
-      $$ [Hwf Hwh]
+  · have hconv : ∀ a : WalA GF, walFilesK a id cid 0 σ Hc false ∗
+        walFilesH (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a ⊢
+        walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid σ Hc true := fun a =>
+      (walFilesK_RT (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid 0 σ Hc false).trans
+        (walFilesRT_walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) a id cid σ Hc)
+    ihave Hwf := hconv _ $$ [Hwf Hwh]
     · iframe Hwf Hwh
-    ihave Hwf := walFilesRT_walFilesC (hG := ⟨G, etcd_dist.atCtx ⟨fl', lc', nh', gs', th', cr'⟩⟩) _ id cid σ _ $$ Hwf
     iexact Hwf
   isplitl [Hdg]
   · iapply (show walDanglingValid (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ.cl (γ.snapLoc id) Hc ⊢
