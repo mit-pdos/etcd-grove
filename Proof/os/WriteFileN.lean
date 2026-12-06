@@ -30,12 +30,12 @@ variable [os.Assumptions]
 theorem os.WriteFile.wp_proofEmptySncN (wp_Open : os.OpenFile.specCreateTruncSncN (GF := GF) (hG := hG))
     (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
     os.WriteFile.specEmptySncN (GF := GF) (hG := hG) := by
-  intro d b sl dqs perm R j N dq h q r qc Q hb hbN hnone hqr
+  intro d b sl dqs perm R j N dq h q r qc Q hb hbN hnone hqr hpm
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Hau, Hsl⟩
   wp_auto
   wp_apply wp_Open d b (W64 1 ||| W64 64 ||| W64 512) perm R j N dq h q r qc Q
       (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (by decide)
-      hb hbN hnone hqr $$ [Hp Hperm Hn Hau]
+      hpm hb hbN hnone hqr $$ [Hp Hperm Hn Hau]
     as %f %err ⟨Hp, Hperm, %o, HQ, Hout, Htr, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   ihave Htr := os.crTr_false _ o $$ Htr

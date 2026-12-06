@@ -33,11 +33,11 @@ theorem trFile_false (i : Ino) (P : Prop) : trFile (GF := GF) i P ⊢ trFile i F
 
 theorem os.WriteFile.wp_proofTruncS (wp_Close : os.File.Close.spec (GF := GF) (hG := hG)) :
     os.WriteFile.specTruncS (GF := GF) (hG := hG) := by
-  intro d b sl dqs perm R j i N dq dqn h qc hb hN hi
+  intro d b sl dqs perm R j i N dq dqn h qc hb hN hi hpm
   wp_start as ⟨#Hinv, #Hsi, Hp, Hperm, Hn, Htr, Hsl⟩
   wp_auto
   wp_apply os.OpenFile.wp_truncS d b (W64 1 ||| W64 64 ||| W64 512) perm R j i N dq dqn h qc
-      (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) hb hN hi
+      (by simp only [OpenFlagsOk, O_CREAT, O_TRUNC, O_CLOEXEC]; decide) (by decide) (os.CreatePermOk_of_perm _ hpm) hb hN hi
       $$ [Hp Hn Hperm Htr] as %f %err ⟨Hp, Hn, Hperm, Htr, Hr⟩
   · iframe; (repeat' isplitl []) <;> iassumption
   ihave Htr := trFile_false i _ $$ Htr
