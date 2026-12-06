@@ -192,6 +192,22 @@ end defs
 replaced by the rows that survive a crash: the WAL area's files with its crash rows, the settled durable backend file
 and its name `db` with the name's crash promise. -/
 
+namespace bkImage
+open backend
+
+/-- **The backend's stored term is the term of the committed entry at its stored index** (T10s3b-12,
+`notes/keepguard-optD/t10-t4-impact.md` §3 item 6): of the last entry of the committed prefix `A` the image
+is of (`A`'s indices run `ai0 + 1 … i`, so its last entry is the one at `i`). Vacuous for `A = []` (`i = ai0`:
+the data this incarnation booted from, whose term row is the crash image's, §3 item 3). Supplied at each
+commit by the cindex pair's predicate (§3 item 5: the stored `(k, t)` with `t` the term of committed entry
+`k`) and Log Matching between the two committed prefixes. Entry terms are at least 1, so `encMeta` is the
+written key. -/
+def bkTermRow (A : List EntryModel) (D : Data) : Prop :=
+  ∀ e, A.getLast? = some e → dget D go_etcd_io.etcd.server.v3.storage.schema.metaName
+    go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta e.term
+
+end bkImage
+
 section keepRows
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -433,7 +449,9 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     ⌜ρ.rd.raft.raft = γ ∧ ρ.rd.kv.c0 = W64 0⌝ ∗ srvRLogLb ρ.rd.raft A ∗
     ⌜uint.Z i = uint.Z ρ.rd.raft.ai0 + A.length ∧
       imageRestAt ρ.rd.kv γ.boot i (ρ.rd.raft.pre ++ A) D ∧
-      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A)⌝ ∗
+      imageStOk (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∧
+      -- (B4R-W8, 2026-12-06) the stored term is `A`'s last entry's (the slot's payload `bkPayload` reads it)
+      bkImage.bkTermRow A D⌝ ∗
     (∃ u : Bool, mvcc.api.mvccImage D (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) u) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
     confAt γ.cl (uint.nat i) m ∗ confRowW γ.cl i D m ∗
@@ -442,8 +460,9 @@ def srvCrashImageAtK (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (
     (∃ (Hs : WalHist) (a : WalA GF) (J i0 : Fs.Ino) (cid : w64) (iw : Nat),
       ⌜a.dir = srvWalDirOf dd⌝ ∗ walImgRow dd id cid iw σ Hs false a J ∗ walFilesH a ∗ (∃ qp, walAreaHeld a qp) ∗
       walDanglingValid γ.cl (γ.snapLoc id) Hs ∗ bkImgRow a.R J i0 D) ∗
+    -- (B4R-W8, 2026-12-06) the counter at most one past the backend's index (the slot's `srvKBC` reads it)
     (∃ (γd γm : GName) (c : Nat),
-      ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
+      ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       -- (B4-R (a′), 2026-12-06) the restart prefix's handle, as `srvCrashImageAt`'s

@@ -109,11 +109,12 @@ open go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 /-- **The image rows T10 owes T7** (the former `memberCrash.memberImageRows` restated): the image facts
 (`bkImg`), the backend file holding `D` under its name in keep form (`bkImgRow` at the file `i0`; B4-R (a′),
-2026-12-06: was `backend.fileHolds`), and the snapshot counter's authority with B2's row. -/
+2026-12-06: was `backend.fileHolds`), and the snapshot counter's authority with B2's row (B4R-W8, 2026-12-06: and
+its bound, at most one past the index, the payload's `c ≤ metaIdxOf D + 1`). -/
 def memberImageRowsR (k : SrvKN GF) (dd : GoString) (σ : StorContents) (i0 : Fs.Ino) (i : w64)
     (A : List EntryModel) (D : backend.Data) (m : Membership) : IProp GF :=
   iprop(bkImg k.γ k.ρo i A D m ∗ bkImgRow k.h.R k.J i0 D ∗
-    (∃ c : Nat, snapRowB2 k.γ dd σ i k.γd c ∗ monoNatAuthOwn k.γm 1 c))
+    (∃ c : Nat, ⌜c ≤ uint.nat i + 1⌝ ∗ snapRowB2 k.γ dd σ i k.γd c ∗ monoNatAuthOwn k.γm 1 c))
 
 end rows
 
@@ -206,7 +207,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAtK wal.crashImageR
   rw [hρ]
-  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hbk, %c, Hrow, Hauth⟩, Hwi, Hwh, Hheld, Hdg,
+  iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hbk, %c, %hcb, Hrow, Hauth⟩, Hwi, Hwh, Hheld, Hdg,
     Hinv, Hpre, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
@@ -215,7 +216,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitl [HrS]; · iexact HrS
   isplitr; · ipureintro; exact ⟨rfl, hc0⟩
   isplitr; · iapply e1; iexact HA
-  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3⟩
+  isplitr; · ipureintro; exact ⟨hi1, hi2, hi3, hi4⟩
   isplitl [Hmv]; · iexact Hmv
   isplitr; · iexact Hpair
   isplitr; · iexact Hconf
@@ -235,7 +236,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
     rw [hR]
     iexact Hbk
   iexists k.γd, k.γm, c
-  isplitr; · ipureintro; exact hsl
+  isplitr; · ipureintro; exact ⟨hsl, hcb⟩
   isplitl [Hrow]; · iapply e4; iexact Hrow
   isplitl [Hinv]; · iapply e3; iexact Hinv
   isplitl [Hpre]; · iapply e3p; iexact Hpre

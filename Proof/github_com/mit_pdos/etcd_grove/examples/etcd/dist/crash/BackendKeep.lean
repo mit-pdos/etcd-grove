@@ -224,6 +224,7 @@ theorem memberBackend_phase2 (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     iexact Hrow
   iframe Hbk
   iexists c
+  isplitr; · ipureintro; exact hc
   iframe Hrow2 Hauth
 
 /-- **T10's law at the closed backend keep** (K-5, 2026-12-03; P6's `hBc`, `notes/etcd-crash-t7.md` § "K-4", the

@@ -643,7 +643,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
         iexact Hdg
     iexact Hbi
   iexists γd', B.γm, c
-  isplitr; · ipureintro; exact hsl
+  isplitr; · ipureintro; exact ⟨hsl, hc.1⟩
   isplitl [Hrow2]
   · iapply (show snapRowB2 (hG := ⟨G, etcd_dist.atCtx L'⟩) γ dd B.σ i2 γd' c ⊢
       snapRowB2 (hG := ⟨G, etcd_dist.atCtx L'⟩) ({ γ with reg := r } : SrvRaft) dd B.σ i2 γd' c from .rfl)
