@@ -469,7 +469,7 @@ theorem wp_rmSnap
 theorem wp_createSnap
     (hOpenX : os.OpenFile.specCreateExclS (GF := GF) (hG := hG))
     (R : Roots) (dir : GoString) (j : Ino) (qd qc : Qp) (h1 : NamesH) (flag : w64) (perm : w32)
-    (hx : OpenExclOk (flag ||| W64 0x80000).toNat) :
+    (hx : OpenExclOk (flag ||| W64 0x80000).toNat) (hpm : perm &&& W32 0o600 = W32 0o600) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗
         osPathS R dir (DFrac.own qd) j ∗ osCallPerm (callKey R dir) qc ∗
         osNames j (.only [snapName]) (DFrac.own 1) h1 ∗ snapDirClaim h1 }}
@@ -489,7 +489,7 @@ theorem wp_createSnap
     (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
   wp_apply hOpenX dir snapName flag perm R j (DFrac.own qd) h1 (1 : Qp).half (1 : Qp).half qc
       (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hx snapName_ok
-      (Qp.half_add_half 1)
+      (Qp.half_add_half 1) hpm
     $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn $Hau] as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, %hne, Hr⟩
   ihave Ho := os.crOut_join j snapName h1 oc $$ [$Ho1 $Ho2]
   rcases oc with _ | ⟨x, s0, i⟩

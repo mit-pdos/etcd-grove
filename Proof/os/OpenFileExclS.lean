@@ -34,11 +34,12 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hb hq
+  intro d b flag perm R j dq h q r qc Q hfl hb hq hpm
   generalize hfl' : flag ||| W64 0x80000 = fl at hfl ⊢
   have hcr : fl.toNat / O_CREAT % 2 = 1 := (openExclOk_bits hfl).1
   have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   wp_start as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
+  wp_create_perm (os.CreatePermOk_of_perm _ hpm)
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
   · iPkgInit
   ihave #Hsys := syscall.errnoOk_of_isPkgInit $$ Hsys0
@@ -279,9 +280,9 @@ theorem os.OpenFile.wp_proofCreateExclSnc : os.OpenFile.specCreateExclSnc (GF :=
 
 /-- **`specCreateExclS`**: `specCreateExclSnc`, an `osAU` being an `osAUnc` (`osAU_osAUnc`). -/
 theorem os.OpenFile.wp_proofCreateExclS : os.OpenFile.specCreateExclS (GF := GF) (hG := hG) := by
-  intro d b flag perm R j dq h q r qc Q hfl hb hq
+  intro d b flag perm R j dq h q r qc Q hfl hb hq hpm
   iintro %Φ ⟨#Hpkg, #Hos, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
-  iapply os.OpenFile.wp_proofCreateExclSnc d b flag perm R j dq h q r qc Q hfl hb hq
+  iapply os.OpenFile.wp_proofCreateExclSnc d b flag perm R j dq h q r qc Q hfl hb hq hpm
     $$ [Hp Hperm Hn Hau] HΦ
   iframe Hpkg Hos Hsi Hp Hperm Hn
   iapply osAU_osAUnc $$ Hau

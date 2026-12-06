@@ -169,7 +169,7 @@ theorem fileutil.TouchDirAll.wp_proofExisting
     try wp_auto
     -- `wp_spineS` is stated over `os.MkdirAll` (`@! os.MkdirAll`, go-models-rest), not `go!"os.MkdirAll"`
     try rw [show (go!"os.MkdirAll" : GoString) = os.MkdirAll from rfl]
-    wp_apply os.MkdirAll.wp_spineS (joinPath [] rcs) j0 _ R dq qc hR hm cs J hcs $$ [Hs Hperm]
+    wp_apply os.MkdirAll.wp_spineS (joinPath [] rcs) j0 (W32 448) R dq qc hR hm cs J hcs (by decide) $$ [Hs Hperm]
       as %err ⟨Hs, Hperm, #Hfe⟩
     · iframe; (repeat' isplitl []) <;> iassumption
     cases err with

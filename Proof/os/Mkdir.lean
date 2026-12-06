@@ -36,7 +36,7 @@ variable [sem : go.Semantics]
 variable [os.Assumptions]
 
 theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
-  intro d b perm R j dq h q r Q hb hn hq
+  intro d b perm R j dq h q r Q hb hn hq hmo
   have hbN : (NameSet.only [b]).Mem b := by simp [NameSet.Mem]
   wp_start_folded as ⟨#Hos, #Hsi, Hp, Hperm, Hn, Hau⟩
   ihave #Hsys0 : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
@@ -53,7 +53,7 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
         (∃ xs, Q (some xs) ∗ mkOut j b h (DFrac.own q) (some xs) ∗ mkNew (some xs))))
     (fun e => iprop(osPathS R d dq j ∗ osCallPerm (callKey R d) 1 ∗
       ∃ o, ⌜e = 0 → o.isSome⌝ ∗ Q o ∗ mkOut j b h (DFrac.own q) o ∗ mkNew o))
-    hpin htn) $$ [Hp Hperm Hn Hau] as %err ⟨#Hok, %e, ⟨Hp, Hperm, %o, %ho, HQ, Hout, Hnew⟩, %he⟩
+    hpin htn hmo) $$ [Hp Hperm Hn Hau] as %err ⟨#Hok, %e, ⟨Hp, Hperm, %o, %ho, HQ, Hout, Hnew⟩, %he⟩
   · iframe; iframe #
     isplitl [Hn Hau]
     · ileft; iframe
@@ -160,9 +160,9 @@ theorem os.Mkdir.wp_proofSnc : os.Mkdir.specSnc (GF := GF) (hG := hG) := by
 
 /-- `specS` from `specSnc`: an `osAU` is an `osAUnc`. -/
 theorem os.Mkdir.wp_proofS : os.Mkdir.specS (GF := GF) (hG := hG) := by
-  intro d b perm R j dq h q r Q hb hn hq
+  intro d b perm R j dq h q r Q hb hn hq hmo
   iintro %Φ ⟨#Hpk, #Hos, #Hsi, Hp, Hperm, Hn, Hau⟩ HΦ
-  iapply os.Mkdir.wp_proofSnc d b perm R j dq h q r Q hb hn hq $$ [Hp Hperm Hn Hau] HΦ
+  iapply os.Mkdir.wp_proofSnc d b perm R j dq h q r Q hb hn hq hmo $$ [Hp Hperm Hn Hau] HΦ
   iframe Hpk Hos Hsi Hp Hperm Hn
   iapply osAU_osAUnc $$ Hau
 

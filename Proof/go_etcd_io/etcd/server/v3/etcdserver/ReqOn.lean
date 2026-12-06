@@ -386,15 +386,105 @@ def resultIsM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq : apply.IRRMod
       apply.applyResultIs rq true y.log ar out ∗
       srvApi.kvLogLb E.γs y'.log ∗ revMinted E y.log y'.log ∗ adminTieM on ρ.kv rq L ar out)
 
+/-- **An `Authenticate` refused at apply, in the auth mode `on`** (#84 part 2 (a5)'s tie, 2026-12-06;
+persistent): `True` off and at an auth mode other than `.on`; at `.on γa`, unless the request is no
+`Authenticate` the apply dispatches (another kind, or one needing an admin permission, which the
+auth layer may reject), its error is an auth error variable's (`auth.authErrOf`) and is
+`ErrAuthNotEnabled` only with auth off at some recorded state (`auth.notEnabled`): the apply's
+`authnOut`. -/
+def authnErrM (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (err : GoInterface) : IProp GF :=
+  match on with
+  | false => iprop(True)
+  | true =>
+    match E.authMode with
+    | .on γa => iprop(⌜apply.dispatchKind rq ≠ .authenticate ∨ apply.needAdminPermission rq = true⌝ ∨
+        (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err)
+    | _ => iprop(True)
+
+instance authnErrM_persistent (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel)
+    (err : GoInterface) : Persistent (authnErrM (GF := GF) on E rq err) := by
+  unfold authnErrM
+  cases on
+  · infer_instance
+  · dsimp only
+    split <;> infer_instance
+
+/-- **The tie of a dispatched result** (#84 part 2 (a5)): an `Authenticate`'s result read with its
+error carries the apply's verdict (`authnArM`'s `authnOut`). -/
+theorem authnErrM_of_ar (on : Bool) (E : apply.AEnv GF) (ar : Loc) (rq : apply.IRRModel)
+    (o : apply.Outcome) (skip : Bool) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result)
+    (err : GoInterface) (hv : v.Err' = err) (hne : err ≠ GoInterface.nil) :
+    authnArM (GF := GF) on E ar rq (.dispatched o skip) -∗ ar ↦□ v -∗ authnErrM on E rq err := by
+  subst hv
+  cases on
+  · iintro - -
+    unfold authnErrM
+    ipureintro; trivial
+  · unfold authnArM authnErrM
+    dsimp only
+    rcases hm : E.authMode with γo | _ | γa
+    all_goals (try simp only)
+    all_goals try (iintro - -; ipureintro; trivial)
+    iintro Hau #Hv
+    unfold adminAuthnAr
+    icases Hau with (%Hk | ⟨%am, %v', %resp, %Hr, #Hv', Hout⟩)
+    · rcases Hk with Hk | Hk
+      · ileft; ipureintro; exact Or.inl Hk
+      · exact absurd rfl (Hk o skip)
+    · icombine Hv Hv' gives %Hvv
+      subst Hvv
+      iright
+      unfold apply.authnOut
+      icases Hout with (⟨-, #HaO, #HnE⟩ | ⟨%He, -⟩)
+      · iframe HaO HnE
+      · exact absurd He hne
+
+/-- **The tie read out** (#84 part 2 (a2)): with auth on at `γa`, of an `Authenticate` needing no
+admin permission, the apply's error is an auth error variable's, and `ErrAuthNotEnabled` only with
+auth off. -/
+theorem authnErrM_on (E : apply.AEnv GF) (γa : auth.AuthNames) (hγa : E.authMode = .on γa)
+    (rq : apply.IRRModel) (err : GoInterface) (hk : apply.dispatchKind rq = .authenticate)
+    (hn : apply.needAdminPermission rq = false) :
+    authnErrM (GF := GF) true E rq err ⊢
+      (∃ e : auth.AuthErr, auth.authErrOf e err) ∗ auth.notEnabled (.on γa) err := by
+  unfold authnErrM
+  simp only [hγa]
+  iintro (%h | H)
+  · rcases h with h | h
+    · exact absurd hk h
+    · rw [hn] at h; cases h
+  · iexact H
+
+/-- A request the auth layer may reject (one needing an admin permission) owes no tie. -/
+theorem authnErrM_of_admin (on : Bool) (E : apply.AEnv GF) (rq : apply.IRRModel) (err : GoInterface)
+    (h : apply.needAdminPermission rq = true) : ⊢ authnErrM (GF := GF) on E rq err := by
+  unfold authnErrM
+  cases on
+  · ipureintro; trivial
+  · dsimp only
+    split
+    · ileft; ipureintro; exact Or.inr h
+    · ipureintro; trivial
+
 /-- **A request applied with the error `err`, in the auth mode `on`** (auth-mediation M4):
 `appliedErr`'s, at a committed prefix `L` before the entry, with the result as `resultIsM` gives it
-(with auth on, an admin request refused at apply: why, at the auth state `L` reaches); and (kvscw
+(with auth on, an admin request refused at apply: why, at the auth state `L` reaches); (kvscw
 P3, #84, 2026-12-05) the proposal's result `Q` at `L` (`□ Q L`: the update fired whatever the apply's
-error, as on success; a refused put's or txn's caller reads its refusal at the state of `L`). -/
+error, as on success; a refused put's or txn's caller reads its refusal at the state of `L`); and (#84
+part 2 (a5), 2026-12-06) an `Authenticate` refused at apply: the apply's verdict (`authnErrM`). -/
 def appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel) (F : mvcc.Log)
     (err : GoInterface) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ (ar : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result) (L : List EntryModel),
-    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L ∗ □ Q L)
+    ar ↦□ v ∗ ⌜v.Err' = err⌝ ∗ srvRLogLb ρ.raft L ∗ resultIsM on E ρ rq' F ar L ∗ □ Q L ∗
+    authnErrM on E rq' err)
+
+/-- The apply's verdict out of `appliedErrM` (#84 part 2 (a5)). -/
+theorem authnErrM_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
+    (F : mvcc.Log) (err : GoInterface) {Q : List EntryModel → IProp GF} :
+    appliedErrM (GF := GF) on E ρ rq' F err Q ⊢ authnErrM on E rq' err := by
+  iunfold appliedErrM
+  iintro ⟨%ar, %v, %L, -, -, -, -, -, #Ht⟩
+  iexact Ht
 
 /-- `appliedErrM` forgets to `appliedErr` at every mode. -/
 theorem appliedErr_of_M (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' : apply.IRRModel)
@@ -429,11 +519,12 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
       out.waived = false ∧ modelOutM on ρ.kv rq' L y.log out) (hao : y.chain.authOn = E.authOn) :
     srvRLogLb ρ.raft L -∗ ar ↦□ v -∗ apply.applyResultIs rq' true y.log ar out -∗
       srvApi.kvLogLb E.γs y'.log -∗ revMinted E y.log y'.log -∗ adminTieM on ρ.kv rq' L ar out -∗
-      □ Q L -∗ appliedErrM (GF := GF) on E ρ rq' F err Q := by
-  iintro #HL #Hv Hres Hc Hm Ht #HQ
+      □ Q L -∗ authnErrM on E rq' err -∗
+      appliedErrM (GF := GF) on E ρ rq' F err Q := by
+  iintro #HL #Hv Hres Hc Hm Ht #HQ #HaT
   iunfold appliedErrM
   iexists ar, v, L
-  iframe Hv HL HQ
+  iframe Hv HL HQ HaT
   isplitr
   · ipureintro; exact hv
   iunfold resultIsM
@@ -1366,7 +1457,7 @@ theorem putKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (op
   have Hk : apply.dispatchKind (apply.withHeader (irrPut op) hm) = .put := by
     rw [dispatchKind_withHeader, irrPut_kind]
   iunfold appliedErrM at H
-  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs
@@ -1796,7 +1887,7 @@ theorem txnKn_of_appliedErrM (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (tw
   have Hk : apply.dispatchKind (apply.withHeader (irrTxn tw) hm) = .txn := by
     rw [dispatchKind_withHeader, irrTxn_kind]
   iunfold appliedErrM at H
-  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ⟩
+  icases H with ⟨%ar, %v, %L, #Hv, %He, -, Hr, #HQ, -⟩
   iunfold resultIsM at Hr
   icases Hr with ⟨%Hnn, %y, %y', %out, %Hs, %Hao, Hres, -⟩
   obtain ⟨Hstep, -, -, Hmo⟩ := Hs

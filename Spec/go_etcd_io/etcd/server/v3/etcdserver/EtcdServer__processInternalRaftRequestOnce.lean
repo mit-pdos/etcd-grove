@@ -87,8 +87,8 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM ρ.kv.au E ρ rq' F res L ∗
             pubAfterM ρ.kv.au E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM ρ.kv.au s E tok hm) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs err ∗
-         srvMaybeDeposited ρ rq)) }}
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq ∗
+         □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))) }}
 
 
 end spec

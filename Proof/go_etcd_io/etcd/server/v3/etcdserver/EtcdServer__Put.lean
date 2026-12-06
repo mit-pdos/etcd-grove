@@ -252,7 +252,7 @@ theorem EtcdServer.Put.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · wp_auto_lc 1
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro false E ρ op hm F _ _ γc Q
@@ -279,7 +279,7 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
-          iright; iframe HpE Hdep
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
   · -- auth on
     ihave #Htok2' : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
@@ -353,7 +353,7 @@ theorem EtcdServer.Put.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · wp_auto_lc 1
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, Hdep⟩)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨#HpE, HpF0, Hdep, -⟩)
         · have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           imod putRefusedRes_intro true E ρ op hm F _ _ γc Q
@@ -380,7 +380,7 @@ theorem EtcdServer.Put.wp_proof
           · ipureintro; exact ⟨rfl, Hne⟩
           isplitr
           · iexact HaE
-          iright; iframe HpE Hdep
+          iright; iframe HpE HpF0 Hdep
       · exact absurd rfl Hne
 
 end proof

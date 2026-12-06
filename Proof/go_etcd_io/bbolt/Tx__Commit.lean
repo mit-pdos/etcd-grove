@@ -1,6 +1,7 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (U10i, `notes/bbolt-proof-plan.md`): the
-internal `Tx.Commit_err.spec` (the same function), its error branch's `fmtErrorOk` dropped and the synced
+internal `Tx.Commit_err.spec` (the same function) at the carrier `R ∗ (R -∗ update)` (its error arm gives the
+carrier back whole, `R` kept and the wand dropped), its error branch's `fmtErrorOk` dropped and the synced
 mark sealed as `boltSynced` (B8), as is the pre-version's mark in the update's commit (B8′).
 -/
 module
@@ -31,13 +32,15 @@ theorem Tx.Commit.wp_proof
     (wp_Commit_err : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
       Tx.Commit_err.spec (GF := GF) (hG := hG)) :
     Tx.Commit.spec (GF := GF) (hG := hG) := by
-  intro _ _ _ nc tx γ T Q
+  intro _ _ _ nc tx γ T Q R
   wp_start_folded as Hpre
-  -- B8′: the update's pre-version mark, `boltSynced` unsealed
-  have hP : ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q ⊢
+  -- the carrier `P := R ∗ (R -∗ update)`, turned into the update only at the commit point (`Tx.Commit_err.spec`'s
+  -- carrier, given back whole on the uncommitted error arm); B8′: the update's pre-version mark, `boltSynced` unsealed
+  have hP : R ∗ (R -∗ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
+        <{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) ⊢
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
+    refine wand_elim_right.trans ?_
     unfold boltSynced; exact .rfl
   wp_apply wp_Commit_err nc tx γ T Q _ hP $$ [Hpre] as %err ⟨Hdone, Hpost⟩
   · iexact Hpre
@@ -50,7 +53,12 @@ theorem Tx.Commit.wp_proof
     iexists ν
     iframe HQ
     unfold boltSynced; iexact Hsy
-  · iright; iframe; ipureintro; exact Hne
+  · iright
+    isplitr
+    · ipureintro; exact Hne
+    icases H with (HQ | ⟨HR, -⟩)
+    · ileft; iexact HQ
+    · iright; iexact HR
 
 end proof
 

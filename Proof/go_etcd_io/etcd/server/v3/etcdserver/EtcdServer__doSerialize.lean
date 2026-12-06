@@ -88,7 +88,7 @@ theorem serialWhy_of_oldRev (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Optio
   | on γa =>
     iintro ⟨#Hb, #Hv, #He⟩
     ihave ⟨#Hpb, #Hen⟩ := Hb $$ %rfl %h0
-    unfold auth.revisionVerdictFrom
+    iunfold auth.revisionVerdictFrom at Hv
     icases Hv with ⟨%j, %st, #Hst, %Hj⟩
     unfold serialWhy oldRevWhy
     iright; iright
