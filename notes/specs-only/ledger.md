@@ -22727,6 +22727,22 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `peerMemberPromoteHandler.ServeHTTP.wp_proofRaft` — premise only; producers asembleRangeResponse.lean:312,
   executeTxn.lean:479/939).
 - **Decision.** OK with the check (coordinator-E, #81 7454307679).
+## 2026-12-06 — `Tx.Bucket.spec` (bbolt): the name may be a slice the transaction returned (`txBytes`), chosen by a caller's Bool (#88; branch `i88-txbkt/2026-12-06`; decision coordinator-E #88 7452409450)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Bucket.lean` (and its mirror `SpecPlan/Spec/go_etcd_io/bbolt/Tx__Bucket.lean`).
+  Before: pre `boltTx tx γ q T ∗ name ↦*{dq} n ∗ ⌜T.rw = true → q = 1⌝`, post `boltTx tx γ q T ∗ name ↦*{dq} n ∗ …`.
+  After: a new binder `(byTx : Bool)` after `dq`, and `(if byTx then txBytes tx γ name n else name ↦*{dq} n)` in place
+  of `name ↦*{dq} n` in both pre and post (the rest unchanged).
+- **Defect.** The name had to be caller-owned. etcd's `backend.Hash` (and the workload's `hashRead`) walk the root
+  cursor and pass each returned key to `tx.Bucket(k)`, also in a write transaction (q = 1), where `txBytes_acc` cannot
+  lend the bytes alongside the whole `boltTx` the call also takes.
+- **Evidence.** `Bucket.Bucket_r`/`Bucket.Bucket_w` already take the name as `keyR` (`.heap` or `.view`, bytes of the
+  view they read); a `txBytes` is persistent heap bytes or bytes of a view of the transaction's registration, which
+  is the transaction's own view (`viewOf_agree`): `txName_keyR` (`Proof/go_etcd_io/bbolt/Tx__Bucket.lean`).
+- **Direction.** Weaker premise, the same post for `byTx = false` (the old spec is that instance); one spec, the
+  caller fixes the case (a disjunction in pre and post would lose a caller's points-to). Callers (the backend's kvGlue
+  lemmas) pass `false`.
+- **Decision.** Approved as a proved-spec strengthening (coordinator-E, #88 7452409450).
 
 ## 2026-12-06 — FIT (A) step 3a, the writing Txn: `txn.responseOpIs` ties a put's `prev` and a delete's `prevs` to the state the operation ran on (#81; branch `grpc-fit3c/2026-12-06`; decision coordinator-E #81 7454609716)
 
