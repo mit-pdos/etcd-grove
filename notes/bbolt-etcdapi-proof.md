@@ -813,6 +813,29 @@ half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
    - an absent `db` meets `openFileC` (`openFileC_none`);
    - `osShared`'s `R` is `st.fs.roots`, the set the statement quantifies over.
 
+**W4a and W4b as built (2026-12-06, helper H20; proved, no axiom, no `sorry`):**
+- `GooseLang/Ext/NetFs/EnvTransfer.lean` (base): `kvraftExtsWithS SQ Q`, its `HasExt` instances
+  (`kvraftExtsWithS_hasNet`/`_hasFs`/`_hasReflect`), `kvraftExtsCrashInterpS SQ Q`, `kvraftInitCompatS`,
+  `kvraftExts_crashStart_splitS` (`osLocalCrashStart Q ∗ emp`: `X := fun _ _ => emp`), `kvraftExts_initR`
+  (the three facts `robust_of_dist_crash_adequacy_fsT`'s `HI` asks), `kvraftExts_robust` (the transfer).
+  General in `SQ Q`, for netscw too. No earlier copy existed (tree, branches, netscw plan).
+- `etcdapi/Start.lean` (defs): `etcdapiGS_alloc E` (at any `HeapGS`), `etcdapi_heap_irrel` (`logCtx`, `clkCtx`,
+  `chkStart` at `⟨G, L⟩` equal those at `⟨G, L'⟩`, by `rfl`), `srvGen L dir g` (the design's `srvGenPre` without
+  `logCtx ∗ clkCtx ∗ A ∗ ownGoState ∅`, which W4c adds: they are not the first generation's to make) and
+  `srvGen0_alloc` (from `Fs.osInv ∗ Fs.osShared st.fs.roots (st.fs.treeDur, [])`, i.e. `fsStartResG` without the
+  files, `FsInit st`, the start condition and `eg.gen`'s half). `wp_deploymentLit` is not done (W4c's).
+- **Finding for W4c: `Hstart` has no generation, but the workload's global vocabulary needs one.** `logCtx`,
+  `clkCtx`, `chkStart` (`Ghost.lean`, `Witness.lean`) are stated over `[hG : HeapGS]` though they read only its
+  global part; the bridge's `Hstart` has only `G`, and `Ps 0` is an `IProp` with no `L`. Two ways: (a) in
+  `Hstart`, allocate a throwaway generation (`goose_local_init` at the checker's start state, after intro'ing
+  `Robust`'s premises: `kvraftExts_initR` gives its `extsInitP`), run `etcdapiGS_alloc` at `⟨G, L0⟩`, and move
+  each piece to the real generation by `etcdapi_heap_irrel` (`rfl`); (b) restate `Ghost.lean`'s and `Witness.lean`'s
+  heap-free definitions over `[AllG GF] [InvGS GF]` (as kvraft's `TopStart.lean` does with `kvFactsG`). (a) touches
+  only W4c; (b) touches W2's files. `srvGen` takes the generation explicitly and needs neither.
+- Also for W4c: the first generation needs `FsInit` of the server's start state (for `RootsOk`, `TreeWf`,
+  `metaLog = []`); `Hstart`'s crashing-machine wand gives only `fsStartResG`, so intro `Robust`'s premises before
+  applying the bridge (`kvraftExts_initR` gives it).
+
 **Estimate: about 3 sessions** (2.5 to 4). W4d waits on W2f, W3d (with the defrag decision), B10 and bbolt's
 `fileHoldsMDurCI_crash`.
 
