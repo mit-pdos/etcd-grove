@@ -14,9 +14,9 @@
   `NewServer.crashAware_dist.law`), and the keep rows after the call (`srvDirRun`, `srvDirErr`);
 - the §2/§3 bundles over today's pieces, in namespace `MemberDir` (decision 5: `srvEnvOk`/`srvCfgOk` are other
   definitions already): `envOk`, `cfgOk` (with `ρ`; the `bootGo` ties stay in `bootContract` until M2), `bootContract`
-  (today's bootstrap contracts by the state), `reqIds`, `kvMember`, `memberNet` (the lessor's and auth names: their
-  owners' sealed `lease.lessorFresh`, `auth.namesFresh`, M1), and
-  the post's `srvBuiltS`, `srvServed`, `memberNetUp`, `srvLeaseRun`.
+  (today's bootstrap contracts by the state), `reqIds`, `kvMember` (the lessor's, auth names and network: their
+  owners' sealed `lease.lessorFresh`, `auth.namesFresh`, `rafthttp.memberNet`, M1), and
+  the post's `srvBuiltS`, `srvServed`, `netUp`, `srvLeaseRun`.
 
 Definitions only, not sealed yet (M1 seals them in their owners' modules, with their laws); nothing uses them but the
 draft triple.
@@ -283,9 +283,8 @@ theorem namesFresh_true_iff_srv (γa : auth.AuthNames) :
   unfold srvAuthNamesFresh authNamesFreshTP
   exact auth.namesFresh_on_iff γa
 
-/-- **The network** (§2.7; the frame `R` stays explicit, §1.5.2). -/
-def memberNet (γn : NetNames GF) (γ : SrvRaft) (id : w64) (dir : w64 → List GoString) : IProp GF :=
-  iprop(netHttpOk γn id ∗ ⌜γn.N = srvNet γ ∧ γn.dir = dir ∧ netDirOk dir ∧ rafthttp.bootCfg dir γ.vs⌝)
+/-! The network (§2.7) is rafthttp's sealed `rafthttp.memberNet γn (srvNet γ) γ.vs id dir` (M1, rafthttp's
+`MemberNet.lean`; the frame `R` stays explicit, §1.5.2). -/
 
 /-! ### The post's bundles -/
 
@@ -314,8 +313,9 @@ def srvServed (srv : Loc) (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.c
     srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
     □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD))
 
-/-- **The network after the call** (§2.7's `rafthttp.memberNetUp`). -/
-def memberNetUp (γn : NetNames GF) (srv : Loc) (id : w64) (τ : SrvTr GF) : IProp GF :=
+/-- **The network after the call** (§2.7's post; etcdserver's, since `srvNetMember` is stated over the server's own
+fields: "M1 decision"). -/
+def netUp (γn : NetNames GF) (srv : Loc) (id : w64) (τ : SrvTr GF) : IProp GF :=
   iprop(srvNetMember γn srv id τ ∗ srvTrTok γn τ ∗
     ([∗list] _x ∈ List.replicate http.httpProcSlots (), srvServeRes γn τ))
 

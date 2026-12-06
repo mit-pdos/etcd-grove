@@ -53,7 +53,7 @@ abbrev NewServer.specOne : Prop :=
      "Hkv" ∷ MemberDir.kvMember on ρ E₀ ∗
      "Hlease" ∷ lease.lessorFresh γl ∗
      "Hauth" ∷ auth.namesFresh on γa ∗
-     "Hnet" ∷ MemberDir.memberNet γn γ id dir ∗ "HR" ∷ R }}
+     "Hnet" ∷ rafthttp.memberNet γn (srvNet γ) γ.vs id dir ∗ "HR" ∷ R }}
     (App (Val (@! NewServer)) (Val #cfg))
   {{ (srv : Loc) (err : GoInterface), RET (PairV #srv #err); R ∗ (
       (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok ∗ srvDirErr κ) ∨
@@ -65,7 +65,7 @@ abbrev NewServer.specOne : Prop :=
           MemberDir.srvBuiltS on γa srv γA ci TM E ρ E₀ id γn γk γrn b at₀ A' N
             (rnWalTokLM κ.keeps γrn (srvRAddr srv)) ∗
           MemberDir.srvServed srv E cfg on ∗
-          MemberDir.memberNetUp γn srv id τ ∗
+          MemberDir.netUp γn srv id τ ∗
           MemberDir.srvLeaseRun on srv E m γ.vs D' ∗
           srvStop.keep srv cfg E γrn γk ∗
           srvDirRun κ γ id cfg.DataDir' γrn) }}
