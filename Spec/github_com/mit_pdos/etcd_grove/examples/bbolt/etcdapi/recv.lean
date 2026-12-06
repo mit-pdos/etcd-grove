@@ -6,7 +6,7 @@ of its 8-byte header, then of its body), for a reader that has read `R`. It retu
 fresh `dec` on the body `bd` of a frame it read whole, at most `maxFrame` bytes (a longer length
 ends the read, unread); whatever it returns, the reader has read `got` after `R`, and the `dec`'s
 flag is `ok`. What the frame means is the protocol's: `recvTokL`'s laws give `protoPrefix P cn
-(R ++ got)` (`recvTokL_elim`, `recvTok_proto`).
+(R ++ got)` (`recvTokL_proto`, `recvTokL_later`).
 -/
 module
 
