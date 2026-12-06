@@ -6,6 +6,7 @@ premises to `snapWalkPost` (`SnapApplyDefs.lean`).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AlarmGet
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendPlain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 -- (the lease-expiry plan's step 2) the range deleter's argument, `traceutil.TODO()`
@@ -361,7 +362,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   haveI : ReceiptBoundLe GF (2 ^ 60) := ⟨hrbw⟩
   -- (bootstrap restart S4-A) the metadata at its wire content, `OpenSnapshotBackend`'s
   ihave ⟨%smo, #Hsmo, %hsmo⟩ := smOpt_smOptCC smp DFrac.discard sv.Metadata' $$ Hsm
-  wp_apply hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
+  wp_apply storage.OpenSnapshotBackend.spec_plain hOSB cfg ss sn smp hk DFrac.discard DFrac.discard sv.Metadata' smo d.P D
       (fun _ => mvcc.api.mvccW gx') (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTMR γr.raft.raft.cl (futPhys π0 γB) γB d.P))
       (snapOpenK γr.raft.raft.cl γ π0 d.P) d.γB.db (monoNatAuthOwn γt 1 nt) hdd hsmo.1 $$ [Hfile Hpath Hcreate]
     as %be %err ⟨-, -, Hres⟩

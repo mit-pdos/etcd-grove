@@ -54,14 +54,14 @@ theorem auth.authStore.commitRevision.wp_proof
   -- the atomic's old value is the latest state's revision (`on γa`); the step's state appended
   ihave H := revCur_agree M hs r $$ Hown Hc
   icases H with ⟨Hown, Hc, %Hagree⟩
-  have hr' : M.isOn = true → M ≠ .any → uint.nat (r + W64 1) = (bump sta).revision := by
-    intro h1 h2
-    have := Hagree st0 Hlast h1 h2
+  have hr' : M ≠ .any → uint.nat (r + W64 1) = (bump sta).revision := by
+    intro h2
+    have := Hagree st0 Hlast h2
     simp only [bump]
     rw [← Hsrev] at this
     word
-  imod (authOwnF_revCur_append M hs (bump sta) r (r + W64 1) Hk (fun h => by
-      subst h; exact Hoff rfl) hr') $$ Hown Hc Hcap with ⟨Hown, Hc, #Hv⟩
+  imod (authOwnF_revCur_append M hs (bump sta) r (r + W64 1) Hk (fun h =>
+      Hoff h (by intro e; subst e; cases h)) hr') $$ Hown Hc Hcap with ⟨Hown, Hc, #Hv⟩
   imod (authOwnF_revFresh M (hs ++ [bump sta]) (bump sta) r (r + W64 1)
     (fun _ _ => by simp) hr') $$ Hown Hf with ⟨Hown, Hf⟩
   imod Hmask with -
@@ -89,9 +89,16 @@ theorem auth.authStore.commitRevision.wp_proof
   cases M with
   | on γa =>
     simp only [revAfter]
-    have := Hx (hs ++ [bump sta]) (bump sta) rfl (by simp [histLast]) rfl (by intro h; cases h)
+    have := Hx (hs ++ [bump sta]) (bump sta) rfl (by simp [histLast]) (by intro h; cases h)
     rw [this]; rfl
-  | off => trivial
+  | offN γo =>
+    simp only [revAfter]
+    have hl : histLast (.offN γo) (hs ++ [bump sta]) (bump sta) := by
+      refine ⟨Hoff rfl (by intro h; cases h), fun l hl => ?_⟩
+      simp only [List.getLast?_append, List.getLast?_singleton, Option.some_or, Option.some.injEq] at hl
+      subst hl; rfl
+    have := Hx (hs ++ [bump sta]) (bump sta) rfl hl (by intro h; cases h)
+    rw [this]; rfl
   | any => trivial
 
 

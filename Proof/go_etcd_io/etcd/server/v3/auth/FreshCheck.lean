@@ -107,7 +107,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 def permVerdictFrom (M : AuthMode) (n : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (key rangeEnd : GoString) (op : PermType) (err : GoInterface) : IProp GF :=
   match M with
-  | .off => iprop(⌜err = GoInterface.nil⌝)
+  | .offN _ => iprop(⌜err = GoInterface.nil⌝)
   | .any => iprop(True)
   | .on γa =>
       iprop((∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗
@@ -177,7 +177,7 @@ theorem permVerdictFrom_verdict (M : AuthMode) (n : Nat)
     (err : GoInterface) :
     permVerdictFrom (GF := GF) M n info key rangeEnd op err ⊢ permVerdict M info key rangeEnd op err := by
   cases M with
-  | off => simp only [permVerdictFrom, permVerdict]; iintro H; iexact H
+  | offN _ => simp only [permVerdictFrom, permVerdict]; iintro H; iexact H
   | any => simp only [permVerdictFrom, permVerdict]; iintro -; itrivial
   | on γa =>
     simp only [permVerdictFrom, permVerdict, recordedVFrom]
@@ -260,7 +260,7 @@ theorem cacheFrom_lookup (M : AuthMode) (n : Nat) (Mp : GMap GoString Loc) (user
     iexists i, sta
     iframe Hst
     ipureintro; exact ⟨Hn, Hent⟩
-  | off =>
+  | offN _ =>
     unfold cacheFrom entryFrom
     iintro Hall
     ihave #Hp := BigSepM.bigSepM_lookup (Φ := fun (_ : GoString) (p : Loc) =>
@@ -287,7 +287,7 @@ theorem cacheFrom_absent (M : AuthMode) (n : Nat) (Mp : GMap GoString Loc) (user
     iexists i, sta
     iframe Hst
     ipureintro; exact ⟨Hn, cacheVerdictP_absent sta Mp user k e pt Hdom h⟩
-  | off => unfold cacheVerdictFrom; iintro -; itrivial
+  | offN _ => unfold cacheVerdictFrom; iintro -; itrivial
   | any => unfold cacheVerdictFrom; iintro -; itrivial
 
 theorem entryFrom_verdict (M : AuthMode) (n : Nat) (user k e : GoString)
@@ -303,7 +303,7 @@ theorem entryFrom_verdict (M : AuthMode) (n : Nat) (user k e : GoString)
     iexists i, sta
     iframe Hst
     ipureintro; exact ⟨Hent.1, cacheVerdictP_entry sta user k e pt b Lr Lw hpt Hent.2 hb⟩
-  | off => unfold cacheVerdictFrom; iintro -; itrivial
+  | offN _ => unfold cacheVerdictFrom; iintro -; itrivial
   | any => unfold cacheVerdictFrom; iintro -; itrivial
 
 end defs
@@ -370,7 +370,7 @@ theorem cacheFresh (st : Loc) (R : IProp GF) (M : AuthMode) (n : Nat) (q : Qp) (
     isplitr
     · ipureintro; omega
     iapply (cacheOf_permView sj s' Hpv.2 Mp) $$ Hof
-  | off =>
+  | offN _ =>
     iintro - Hg #Hok -
     imodintro
     iframe Hg
@@ -399,7 +399,7 @@ theorem permVerdictFrom_of_disabled (M : AuthMode) (n : Nat) (info : AuthInfo)
     enabledVerdictFrom (GF := GF) M n false ⊢
       permVerdictFrom M n info key rangeEnd op GoInterface.nil := by
   cases M with
-  | off => unfold permVerdictFrom; iintro -; ipureintro; rfl
+  | offN _ => unfold permVerdictFrom; iintro -; ipureintro; rfl
   | any => unfold permVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold enabledVerdictFrom permVerdictFrom
@@ -419,7 +419,7 @@ theorem permVerdictFrom_rev0 (M : AuthMode) (n : Nat) (info : AuthInfo) (key ran
     (h0 : uint.nat info.Revision' = 0) :
     enabledVerdictFrom (GF := GF) M n true ⊢ permVerdictFrom M n info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
   | any => unfold permVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold enabledVerdictFrom permVerdictFrom
@@ -439,7 +439,7 @@ theorem permVerdictFrom_oldRev (M : AuthMode) (n : Nat) (info : AuthInfo) (key r
     enabledVerdictFrom (GF := GF) M n true ⊢ revisionVerdictFrom M n cur -∗
       permVerdictFrom M n info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H -; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H -; cases H
   | any => unfold permVerdictFrom; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom revisionVerdictFrom permVerdictFrom
@@ -460,7 +460,7 @@ theorem permVerdictFrom_noUser (M : AuthMode) (n : Nat) (info : AuthInfo) (key r
     enabledVerdictFrom (GF := GF) M n true ⊢ authSnapFrom M n sta -∗
       permVerdictFrom M n info key rangeEnd op err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H -; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H -; cases H
   | any => unfold permVerdictFrom; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom authSnapFrom permVerdictFrom
@@ -484,7 +484,7 @@ theorem permVerdictFrom_root (M : AuthMode) (n : Nat) (info : AuthInfo) (key ran
     revisionVerdictFrom (GF := GF) M n cur ⊢ authSnapFrom M n sta -∗
       permVerdictFrom M n info key rangeEnd op GoInterface.nil := by
   cases M with
-  | off => unfold permVerdictFrom; iintro - -; ipureintro; rfl
+  | offN _ => unfold permVerdictFrom; iintro - -; ipureintro; rfl
   | any => unfold permVerdictFrom; iintro - -; itrivial
   | on γa =>
     unfold revisionVerdictFrom authSnapFrom permVerdictFrom
@@ -508,7 +508,7 @@ theorem permVerdictFrom_cache_pass (M : AuthMode) (n : Nat) (info : AuthInfo)
       cacheVerdictFrom M n info.Username' key rangeEnd pt true -∗
       permVerdictFrom M n info key rangeEnd (permOp pt) GoInterface.nil := by
   cases M with
-  | off => unfold permVerdictFrom; iintro - - -; ipureintro; rfl
+  | offN _ => unfold permVerdictFrom; iintro - - -; ipureintro; rfl
   | any => unfold permVerdictFrom; iintro - - -; itrivial
   | on γa =>
     unfold revisionVerdictFrom authSnapFrom cacheVerdictFrom permVerdictFrom
@@ -535,7 +535,7 @@ theorem permVerdictFrom_cache_refused (M : AuthMode) (n : Nat) (info : AuthInfo)
       cacheVerdictFrom M n info.Username' key rangeEnd pt false -∗
       permVerdictFrom M n info key rangeEnd (permOp pt) err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H - -; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H - -; cases H
   | any => unfold permVerdictFrom; iintro - - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom authSnapFrom cacheVerdictFrom permVerdictFrom
@@ -864,7 +864,9 @@ theorem auth.authStore.isOpPermitted.wp_lbR
         (fun h => by cases h) (by word)) $$ Hev Hrv
     · iapply (permRefusalM_oldRev M n info k e (permOp pt) (GoInterface.ok eOR) cur h0 (by word)) $$ Hev Hrv HoOR
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
+  ihave %HMon := enabledVerdictFrom_true_isOn M n $$ Hev
   wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb] as %tx ⟨Hbr, Htx⟩
+  · ipureintro; exact HMon
   iunfold authReadTxLockedFrom at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti

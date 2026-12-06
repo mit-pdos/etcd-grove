@@ -33,29 +33,42 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
 omit hos package_sem in
-/-- A writer cursor move's result's flags are not a bucket's. -/
+/-- A writer cursor move's result's flags are not a bucket's (a top-level bucket's cursor). -/
 theorem wEntKV_flag (v : View) (es : List BoltEnt) (i : Nat) (k vl : GoSlice) (fl : w32) :
-    wEntKV (GF := GF) v es i k vl fl ⊢ ⌜fl &&& W32 1 = W32 0⌝ := by
+    wEntKV (GF := GF) false v es i k vl fl ⊢ ⌜fl &&& W32 1 = W32 0⌝ := by
   unfold wEntKV
   split
   · iintro ⟨%h, -⟩; ipureintro; unfold isBktFlag at h; exact Classical.not_not.1 h.2
   · iintro %h; ipureintro; rw [h.2.2]; rfl
 
+omit hos package_sem in
+/-- **A writer cursor move's result with the bucket flag set** (a root cursor's, B3): its entry's
+value is empty, so any value slice (Go's `nil`) is the result's. -/
+theorem wEntKV_flagged (md : Bool) (v : View) (es : List BoltEnt) (i : Nat) (k vl vl' : GoSlice)
+    (fl : w32) (hfl : ¬ fl &&& W32 1 = W32 0) :
+    wEntKV (GF := GF) md v es i k vl fl ⊢ wEntKV md v es i k vl' fl := by
+  unfold wEntKV
+  split
+  · cases md
+    · iintro ⟨%h, -⟩; exfalso; exact h.2 hfl
+    · simp only [Bool.cond_true]; iintro H; iexact H
+  · iintro %h; exfalso; exact hfl (by rw [h.2.2]; rfl)
+
 /-- **The count of a writer stack's top**: its leaf's entries. -/
 theorem wp_top_count
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG))
-    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+    (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (els0 : List elemRef)
-    (e : elemRef) (pids : List Nat) (ptr : Loc) (hc : wCurCtx X n bl rt)
+    (e : elemRef) (pids : List Nat) (ptr : Loc) (hc : wCurCtx X S bl rt)
     (hp : sPathR nl X.v bl rt (els0 ++ [e]) pids)
-    (hlo : sLeafOK X.v ipg (wEs X n) pids (els0 ++ [e])) :
+    (hlo : sLeafOK S.isRoot X.v ipg (wEs X S) pids (els0 ++ [e])) :
   {{ wtxWQ (GF := GF) K tx r m q X ∗ ptr ↦ e ∗ wStkOwn r nl X.v rt ipg (els0 ++ [e]) }}
     (App (Val (ptr @!! go.GoType.PointerType elemRef.ty @!! go!"count")) (Val #()))
-  {{ RET #(W64 (leafCnt X.v (wEs X n) pids (els0 ++ [e]) : Int)); wtxWQ K tx r m q X ∗ ptr ↦ e ∗
-      ⌜leafCnt X.v (wEs X n) pids (els0 ++ [e]) < 2 ^ 63⌝ }} := by
+  {{ RET #(W64 (leafCnt X.v (wEs X S) pids (els0 ++ [e]) : Int)); wtxWQ K tx r m q X ∗ ptr ↦ e ∗
+      ⌜leafCnt X.v (wEs X S) pids (els0 ++ [e]) < 2 ^ 63⌝ }} := by
   have hok := hc.1
   have hvw : viewWF X.v := hok.2.2.2.2.2.2.2
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   have hpl : pids.length = els0.length + 1 := by have := hp.2.1; simpa using this
   obtain ⟨pid, hpid⟩ : ∃ pid, pids.getLast? = some pid := by
     cases h : pids.getLast? with
@@ -70,10 +83,10 @@ theorem wp_top_count
   icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase0, Hcells0, Hwb0⟩
   ihave Hw := Hwb0 $$ Hcells0
   obtain ⟨ws, hL, hents, hcnt, hplain, hnode⟩ :=
-    WBridge.wStk_top X n bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
+    WBridge.wStk_top X S bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
   by_cases hnn : e.node' = null
   · obtain ⟨pg, hpg, hplainp, hpe, hinlg⟩ := hlo e pid he hpid hnn
-    have hcnt' : leafCnt X.v (wEs X n) pids (els0 ++ [e]) = pageCount pg := by
+    have hcnt' : leafCnt X.v (wEs X S) pids (els0 ++ [e]) = pageCount pg := by
       unfold leafCnt; rw [← hpe]; simp [pgEnts, pageWs]
     have h16 : 16 ≤ pg.length := by
       by_cases hp0 : pid = 0

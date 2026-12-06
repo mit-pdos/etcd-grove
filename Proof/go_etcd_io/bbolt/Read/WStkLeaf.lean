@@ -73,8 +73,8 @@ theorem pathBndFrom_index (v : View) :
 
 /-- **A node reference the registry names is current**: a registered node of the opened bucket at
 `(bl, pid)` is what the bucket resolves `pid` to. -/
-theorem nodeRef_current (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B) (l : Loc) (pid : Nat)
+theorem nodeRef_current (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B) (l : Loc) (pid : Nat)
     (hl : l ≠ null) (hnl : X.nloc !! l = some (bl, pid)) :
     resolve B (W64 (pid : Int)) = some l := by
   obtain ⟨hok, -, hnc, -, -⟩ := hc
@@ -152,8 +152,8 @@ theorem curRefs_get (X : WX) (B : BRec) : ∀ (pids : List Nat) (els : List elem
     exact curRefs_get X B ps es j e' h
 
 /-- One position of a writer stack, over the current logical tree. -/
-theorem sPathR_pos (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+theorem sPathR_pos (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (nl : Loc → Option (Loc × Nat)) (els : List elemRef) (pids : List Nat)
     (hp : sPathR nl X.v bl rt els pids) (j : Nat) (e : elemRef) (p : Nat)
     (he : els[j]? = some e) (hpj : pids[j]? = some p) :
@@ -279,8 +279,8 @@ theorem sPathR_pos (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
 /-- **A cursor stack's positions are a logical stack**: over the current references, a writer
 stack (`sPathR` from the bucket's root `rt`) is an `lPath` at the same positions (each below
 `2 ^ 64`). -/
-theorem sPathR_lPath (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
-    (hc : wCurCtx X n bl rt) (hB : X.t.bs !! bl = some B)
+theorem sPathR_lPath (X : WX) (S : CurB) (bl : Loc) (rt : Nat) (B : BRec)
+    (hc : wCurCtx X S bl rt) (hB : X.t.bs !! bl = some B)
     (nl : Loc → Option (Loc × Nat)) (els : List elemRef) (pids : List Nat)
     (hp : sPathR nl X.v bl rt els pids) :
     lPath X bl (curRefs X B pids els) (pids.map fun (p : Nat) => W64 (p : Int)) ∧
@@ -302,7 +302,7 @@ theorem sPathR_lPath (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
     rw [List.getElem?_map, hpj] at hp'
     simp only [Option.map_some, Option.some.injEq] at hp'
     subst hp'
-    obtain ⟨-, lf, ws, hL, hbr, hlf⟩ := sPathR_pos X n bl rt B hc hB nl els pids hpp j e p he hpj
+    obtain ⟨-, lf, ws, hL, hbr, hlf⟩ := sPathR_pos X S bl rt B hc hB nl els pids hpp j e p he hpj
     refine ⟨curRef_refAt X bl B _ e _ hB hL, lf, ws, hL, ?_, ?_⟩
     · intro hj
       rw [hcl_len] at hj
@@ -314,7 +314,7 @@ theorem sPathR_lPath (X : WX) (n : GoString) (bl : Loc) (rt : Nat) (B : BRec)
   · intro p hp
     obtain ⟨j, hj⟩ := List.mem_iff_getElem?.1 hp
     have hjl : j < els.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.1 hj).1
-    exact (sPathR_pos X n bl rt B hc hB nl els pids hpp j _ p
+    exact (sPathR_pos X S bl rt B hc hB nl els pids hpp j _ p
       (List.getElem?_eq_getElem hjl) hj).1
 
 /-- The current references keep the indices, so the bounds, the leaf index and the position. -/

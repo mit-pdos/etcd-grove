@@ -8,7 +8,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Read.Src
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Spec.go_etcd_io.bbolt.Cursor__seek_r
 public import Spec.go_etcd_io.bbolt.Bucket__openBucket_r
 public import Perennial.Spec.bytes.Equal

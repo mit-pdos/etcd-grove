@@ -56,10 +56,10 @@ theorem Cursor.keyValue_ws.wp_proofQ
     (hIV : internal.common.Inode.Value.spec (GF := GF) (hG := hG))
     (hIF : internal.common.Inode.Flags.spec (GF := GF) (hG := hG)) :
     Cursor.keyValue_ws.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt ipg nl c stk els pids hc hp hlo hix
+  intro K tx r m q X S bl rt ipg nl c stk els pids hc hp hlo hix
   have hok := hc.1
   have hvw : viewWF X.v := hok.2.2.2.2.2.2.2
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   obtain ⟨els0, e, rfl⟩ : ∃ els0 e, els = els0 ++ [e] := by
     rcases List.eq_nil_or_concat els with h | ⟨L, b, h⟩
     · exact absurd h hp.1
@@ -70,24 +70,23 @@ theorem Cursor.keyValue_ws.wp_proofQ
     | none => rw [List.getLast?_eq_none_iff] at h; subst h; simp at hpl
     | some p => exact ⟨p, rfl⟩
   have he : (els0 ++ [e]).getLast? = some e := by simp
-  have hix' : e.index'.toNat ≤ leafCnt X.v (wEs X n) pids (els0 ++ [e]) ∨
-      e.index' = W64 (leafCnt X.v (wEs X n) pids (els0 ++ [e]) : Int) ∨
-      (leafCnt X.v (wEs X n) pids (els0 ++ [e]) = 0 ∧ e.index' = W64 (-1)) := by
+  have hix' : e.index'.toNat ≤ leafCnt X.v (wEs X S) pids (els0 ++ [e]) ∨
+      e.index' = W64 (leafCnt X.v (wEs X S) pids (els0 ++ [e]) : Int) ∨
+      (leafCnt X.v (wEs X S) pids (els0 ++ [e]) = 0 ∧ e.index' = W64 (-1)) := by
     rcases hix with h | h | ⟨h0, e', he', h1⟩
-    · exact WKVs.leafIdx_cases X.v (wEs X n) pids els0 e (Or.inl h)
-    · exact WKVs.leafIdx_cases X.v (wEs X n) pids els0 e (Or.inr h)
+    · exact WKVs.leafIdx_cases X.v (wEs X S) pids els0 e (Or.inl h)
+    · exact WKVs.leafIdx_cases X.v (wEs X S) pids els0 e (Or.inr h)
     · simp at he'; subst he'; exact Or.inr (Or.inr ⟨h0, h1⟩)
-  obtain ⟨idx, hidx⟩ : ∃ idx, idx = (if leafIdx (els0 ++ [e]) < leafCnt X.v (wEs X n) pids (els0 ++ [e])
-      then stackPos X.v (wEs X n) pids (els0 ++ [e]) else (wEs X n).length) := ⟨_, rfl⟩
+  obtain ⟨idx, hidx⟩ : ∃ idx, idx = (if leafIdx (els0 ++ [e]) < leafCnt X.v (wEs X S) pids (els0 ++ [e])
+      then stackPos X.v (wEs X S) pids (els0 ++ [e]) else (wEs X S).length) := ⟨_, rfl⟩
   rw [← hidx]
-  have hget : ∀ i, e.index'.toNat = i → i < leafCnt X.v (wEs X n) pids (els0 ++ [e]) →
-      (wEs X n)[idx]? = (entsIn (wEs X n) (pathBnd X.v pids (els0 ++ [e])))[i]? := by
+  have hget : ∀ i, e.index'.toNat = i → i < leafCnt X.v (wEs X S) pids (els0 ++ [e]) →
+      (wEs X S)[idx]? = (entsIn (wEs X S) (pathBnd X.v pids (els0 ++ [e])))[i]? := by
     intro i hi hlt
     rw [hidx, if_pos (by rw [WKVs.leafIdx_append]; omega)]
-    unfold wEs
-    rw [WKVs.stackPos_get _ _ _ _ (by rw [WKVs.leafIdx_append]; unfold wEs at hlt; omega),
+    rw [WKVs.stackPos_get' _ _ (wEs_sorted X S) _ _ (by rw [WKVs.leafIdx_append]; omega),
       WKVs.leafIdx_append, hi]
-  have hnone : ¬ e.index'.toNat < leafCnt X.v (wEs X n) pids (els0 ++ [e]) → (wEs X n)[idx]? = none := by
+  have hnone : ¬ e.index'.toNat < leafCnt X.v (wEs X S) pids (els0 ++ [e]) → (wEs X S)[idx]? = none := by
     intro h
     rw [hidx, if_neg (by rw [WKVs.leafIdx_append]; exact h)]
     simp
@@ -102,7 +101,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
   icases wtxWQ_cells_acc K tx r m q X $$ Hw with ⟨%Hbase0, Hcells0, Hwb0⟩
   ihave Hw := Hwb0 $$ Hcells0
   obtain ⟨ws, hL, hents, hcnt, hplain, hnode⟩ :=
-    WBridge.wStk_top X n bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
+    WBridge.wStk_top X S bl rt B hc hB Hbase0 nl _ pids hp Hag e pid he hpid
   ihave %Hsl := ownSlice_len _ _ _ $$ Hs
   wp_auto
   have hidx' : sint.Z (stk.len - W64 1) = (els0.length : Int) := by
@@ -118,7 +117,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
   by_cases hnn : e.node' = null
   · -- a page reference (possibly stale)
     obtain ⟨pg, hpg, hplainp, hpe, hinlg⟩ := hlo e pid he hpid hnn
-    have hcnt' : leafCnt X.v (wEs X n) pids (els0 ++ [e]) = pageCount pg := by
+    have hcnt' : leafCnt X.v (wEs X S) pids (els0 ++ [e]) = pageCount pg := by
       unfold leafCnt; rw [← hpe]; simp [pgEnts, pageWs]
     rw [hcnt'] at hix'
     obtain ⟨hleaf, hwf, h16⟩ : pageFlags pg = leafPageFlag ∧ leafWF pg pg.length ∧ 16 ≤ pg.length := by
@@ -268,8 +267,8 @@ theorem Cursor.keyValue_ws.wp_proofQ
     iapply HΦ
     iframe
     unfold wEntKV
-    have hent : (entsIn (wEs X n) (pathBnd X.v pids (els0 ++ [e])))[i]? =
-        some (leafKey pg i, leafValue pg i) := by
+    have hent : (entsIn (wEs X S) (pathBnd X.v pids (els0 ++ [e])))[i]? =
+        some (leafKey pg i, bif S.isRoot then [] else leafValue pg i) := by
       rw [← hpe]; unfold pgEnts
       rw [List.getElem?_map, pageWs_get pg i hic]
       simp [pageW, hleaf]
@@ -277,10 +276,12 @@ theorem Cursor.keyValue_ws.wp_proofQ
     simp only
     have hfl : le.flags' = W32 (leafFlags pg i : Int) := by
       unfold leafFlags; rw [hle]; exact (Write.w32_ofNat_toNat _).symm
-    have hpl : ¬ isBktFlag (W32 (leafFlags pg i : Int)) := by
+    have hpl : cond S.isRoot (isBktFlag (W32 (leafFlags pg i : Int)))
+        (¬ isBktFlag (W32 (leafFlags pg i : Int))) := by
       have := hplainp (pageW pg i) (by
         unfold pageWs; exact List.mem_map.2 ⟨i, List.mem_range.2 hic, rfl⟩)
-      simpa [pageW, hleaf] using this
+      simp only [pageW, hleaf, ↓reduceIte] at this
+      exact this
     isplitr
     · ipureintro
       refine ⟨?_, ?_⟩
@@ -290,13 +291,19 @@ theorem Cursor.keyValue_ws.wp_proofQ
         simp [Loc.add, null] at this
         omega
       · rw [hfl]; exact hpl
-    rw [show leafKey pg i = bytesAt pg (elemOff i + leafPos pg i) (leafKsize pg i) from rfl,
-      show leafValue pg i = bytesAt pg (elemOff i + leafPos pg i + leafKsize pg i) (leafVsize pg i)
-        from rfl]
+    rw [show leafKey pg i = bytesAt pg (elemOff i + leafPos pg i) (leafKsize pg i) from rfl]
     isimp only [bslice] at Hks2 Hvs2
-    isplitl
-    · iexact Hks2
-    · iexact Hvs2
+    cases hS : S.isRoot
+    · simp only [Bool.cond_false]
+      rw [show leafValue pg i = bytesAt pg (elemOff i + leafPos pg i + leafKsize pg i) (leafVsize pg i)
+        from rfl]
+      isplitl
+      · iexact Hks2
+      · iexact Hvs2
+    · simp only [Bool.cond_true]
+      isplitl []
+      · iexact Hks2
+      · ipureintro; trivial
   · -- a node reference: the bucket's current leaf node there
     obtain ⟨hres, rn, hrn, hrws, hleaf⟩ := hnode hnn
     subst hrws
@@ -324,7 +331,7 @@ theorem Cursor.keyValue_ws.wp_proofQ
         sliceIndexRef elemRef (els0.length : Int) stk ↦ e -∗
         l.[node, go!"inodes"] ↦{DFrac.own q} rn.nv.inodes' -∗ rn.nv.inodes' ↦*{DFrac.own q} rn.ins -∗
         ([∗list] it;w ∈ rn.ins;rn.ws, wOwn X.v true it w) -∗
-        wEntKV X.v (wEs X n) idx k vl fl -∗
+        wEntKV S.isRoot X.v (wEs X S) idx k vl fl -∗
         Φ (PairV (PairV #k #vl) #fl)) $$ [HΦ Hc Hsback Hcells Hwb Hcapn Hch Hchcap Hnk
         bucket isLeaf unbalanced spilled key pgid parent children]
     · iintro %k %vl %fl He inodes Hins Hws Hkv
@@ -403,8 +410,8 @@ theorem Cursor.keyValue_ws.wp_proofQ
     iapply Hclose $$ He inodes Hins Hws
     unfold wEntKV
     have hiN : e.index'.toNat = (sint.Z e.index').toNat := by omega
-    have hent : (entsIn (wEs X n) (pathBnd X.v pids (els0 ++ [e])))[(sint.Z e.index').toNat]? =
-        some (w.key, w.value) := by
+    have hent : (entsIn (wEs X S) (pathBnd X.v pids (els0 ++ [e])))[(sint.Z e.index').toNat]? =
+        some (w.key, bif S.isRoot then [] else w.value) := by
       rw [← hents, List.getElem?_map, Hw_lookup]; rfl
     rw [hget _ hiN (by rw [← hcnt]; omega), hent]
     simp only
@@ -417,7 +424,13 @@ theorem Cursor.keyValue_ws.wp_proofQ
         rw [this] at Hkl
         omega
       · rw [Hfp.1]; exact hplain w hwm
-    iframe; iframe #
+    cases hS : S.isRoot
+    · simp only [Bool.cond_false]
+      iframe; iframe #
+    · simp only [Bool.cond_true]
+      isplitl []
+      · iexact Hik2
+      · ipureintro; trivial
 
 end proof
 

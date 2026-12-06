@@ -53,8 +53,9 @@ theorem auth.authStore.CheckPassword.wp_proof
   wp_apply (h_IsAuthEnabled st R M) $$ [$Hinv $Hen] as %en ⟨Hen, #Hev⟩
   cases en
   · (try wp_auto)
+    ihave #HnE := auth.notEnabled_of_verdict M (GoInterface.ok eNE) $$ Hev
     iapply HΦ
-    iframe Hen Hbr HR
+    iframe Hen Hbr HR HnE
     iunfold passwordChecked
     ileft
     isplitr
@@ -67,7 +68,9 @@ theorem auth.authStore.CheckPassword.wp_proof
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev
   wp_apply (h_lockedReadTx st R M) $$ [$Hinv $Hbr $HR] as %tx ⟨Hbr, Htx⟩
+  · ipureintro; exact HMon
   iunfold authReadTxLocked at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -90,8 +93,14 @@ theorem auth.authStore.CheckPassword.wp_proof
     inext
     iintro HR
     (try wp_auto)
+    ihave #HaE : auth.authErrOf .authFailed (GoInterface.ok eAF) $$ []
+    · iunfold authErrOf; iexists eAF; simp only [AuthErr.var]; iframe HeAF
+    ihave #HnE := (auth.notEnabled_of_authErr M .authFailed
+        go!"auth: authentication failed, invalid user ID or password"
+        (by simp [AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) (by decide)
+        (GoInterface.ok eAF)) $$ Hpkg HaE
     iapply HΦ
-    iframe Hen Hbr HR
+    iframe Hen Hbr HR HnE
     iunfold passwordChecked
     ileft
     isplitr
@@ -143,8 +152,14 @@ theorem auth.authStore.CheckPassword.wp_proof
       wp_apply h_Info
       · iexact Hlgnn
       (try wp_auto)
+      ihave #HaE : auth.authErrOf .authFailed (GoInterface.ok eAF) $$ []
+      · iunfold authErrOf; iexists eAF; simp only [AuthErr.var]; iframe HeAF
+      ihave #HnE := (auth.notEnabled_of_authErr M .authFailed
+          go!"auth: authentication failed, invalid user ID or password"
+          (by simp [AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) (by decide)
+          (GoInterface.ok eAF)) $$ Hpkg HaE
       iapply HΦ
-      iframe Hen Hbr HR
+      iframe Hen Hbr HR HnE
       iunfold passwordChecked
       ileft
       isplitr
@@ -156,8 +171,10 @@ theorem auth.authStore.CheckPassword.wp_proof
       iframe HeAF
     | nil =>
       (try wp_auto)
+      ihave #HnE : auth.notEnabled M GoInterface.nil $$ []
+      · iapply auth.notEnabled_nil
       iapply HΦ
-      iframe Hen Hbr HR
+      iframe Hen Hbr HR HnE
       iunfold passwordChecked
       iright
       isplitr
@@ -182,8 +199,14 @@ theorem auth.authStore.CheckPassword.wp_proof
       inext
       iintro HR
       (try wp_auto)
+      ihave #HaE : auth.authErrOf .noPasswordUser (GoInterface.ok eNP) $$ []
+      · iunfold authErrOf; iexists eNP; simp only [AuthErr.var]; iframe HeNP
+      ihave #HnE := (auth.notEnabled_of_authErr M .noPasswordUser
+          go!"auth: authentication failed, password was given for no password user"
+          (by simp [AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) (by decide)
+          (GoInterface.ok eNP)) $$ Hpkg HaE
       iapply HΦ
-      iframe Hen Hbr HR
+      iframe Hen Hbr HR HnE
       iunfold passwordChecked
       ileft
       isplitr
@@ -222,8 +245,14 @@ theorem auth.authStore.CheckPassword.wp_proof
       wp_apply h_Info
       · iexact Hlgnn
       (try wp_auto)
+      ihave #HaE : auth.authErrOf .authFailed (GoInterface.ok eAF) $$ []
+      · iunfold authErrOf; iexists eAF; simp only [AuthErr.var]; iframe HeAF
+      ihave #HnE := (auth.notEnabled_of_authErr M .authFailed
+          go!"auth: authentication failed, invalid user ID or password"
+          (by simp [AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) (by decide)
+          (GoInterface.ok eAF)) $$ Hpkg HaE
       iapply HΦ
-      iframe Hen Hbr HR
+      iframe Hen Hbr HR HnE
       iunfold passwordChecked
       ileft
       isplitr
@@ -235,8 +264,10 @@ theorem auth.authStore.CheckPassword.wp_proof
       iframe HeAF
     | nil =>
       (try wp_auto)
+      ihave #HnE : auth.notEnabled M GoInterface.nil $$ []
+      · iapply auth.notEnabled_nil
       iapply HΦ
-      iframe Hen Hbr HR
+      iframe Hen Hbr HR HnE
       iunfold passwordChecked
       iright
       isplitr

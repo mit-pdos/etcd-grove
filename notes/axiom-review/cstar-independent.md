@@ -168,7 +168,7 @@ This is exactly the window of the repo's mechanism A (`notes/axiom-review/fs-v2-
   - State the program condition: every file that a crashed durable tree names `db` is either written only by the fork's bbolt opened writable and syncing (with the Open poison), or was fully synced before its rename onto `db` was logged.
   - Record the generic-program counterexample from (a).
   - State that `etcdFsSem` with crash steps is for etcd's member program only (today: dist members; `mvccfull` and `leaseexpiryN` have no crash steps).
-- **F2 (trusted docstring, `Spec/go_etcd_io/bbolt/CrashPremise.lean`, "Why it is true").**
+- **F2 (trusted docstring, `Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`), "Why it is true").**
   - Replace the prefix-tear and page-aligned-buffer argument with C★'s: at most two candidates per meta byte between syncs; the stamp-0 slot is valid or poisoned; any per-byte mix that breaks the premise validates only on an FNV-64a coincidence.
   - Delete "a bbolt meta page does not tear on C at all", citing the measurement in (e).
   - Cite the fork's `repairMetaPages`/`poisonInvalidMeta` and its sync order.

@@ -10,7 +10,8 @@ already a file and the caller only the log's lower bound: the atomic update comm
 that creates the file (outcome `some (x, s, i)`: the `create` logged at `x` by a call begun at `s`,
 the new inode `i`) or at the step that ends the call with no effect (`none`: the file existed, or an
 error); an `EINTR` with no effect aborts it. An attempt that created the file and returned `EINTR`
-is retried, and opens the file it made. The new file's `OsMeta` (empty) goes to the caller.
+is retried, and opens the file it made. The new file's `OsMeta` (empty) is the update's, with its
+outcome (`crMeta`): a client that keeps the new file in an invariant takes it at the create (B7, #88).
 
 * `os.OpenFile.specCreateS`: `b` holds a file or nothing in `d`'s directory `j`. On success a
   fresh `*os.File` on a fresh fd, at offset 0 (`os.ownOff`), with the access mode of `flag`
@@ -29,7 +30,7 @@ public import Proof.os.SharedAu
 public import Proof.os.Off
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.FsNoErr
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 
 @[expose] public section
 
@@ -97,10 +98,10 @@ abbrev os.OpenFile.specCreateS : Prop :=
   NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osCrOwn j b h qo ∗
-      osAU (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
+      osAU (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ osCrOutO j b h qo o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
@@ -118,14 +119,15 @@ abbrev os.OpenFile.specCreateSnc : Prop :=
   NameOk b → (∀ J, h.cur !! b ≠ some (.dir J)) → osCrSplit h b qo r →
   {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗ osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
       osCrOwn j b h qo ∗
-      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (crOut j b h (DFrac.own r)) Q }}
+      osAUnc (osNames j (.only [b]) (DFrac.own r) h) (fun o => iprop(crOut j b h (DFrac.own r) o ∗ crMeta o)) Q }}
     (App (App (App (Val (@! os.OpenFile)) (Val #(child d b))) (Val #flag)) (Val #perm))
   {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗
-      ∃ o, Q o ∗ osCrOutO j b h qo o ∗ crMeta o ∗
+      ∃ o, Q o ∗ osCrOutO j b h qo o ∗
         ((∃ (fd : w64) (i : Ino), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧ crIno b h o i⌝ ∗
             os.ownFile f fd (child d b) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
             osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000))) ∨
-         ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+         ⌜err ≠ interface.nil ∧ f = null ∧ (¬ FsNoErr ∨ ¬ PathFits (child d b))⌝ ∗
+           fmtErrorOkOrNil err) }}
 
 end spec
 

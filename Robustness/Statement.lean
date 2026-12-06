@@ -20,15 +20,15 @@ again, or starts late, is one it does not pick), the crashes, and the faults the
 semantics allow (the net extension: a direction cut at any read or write, any delay, a dial
 failing; a partition is such an execution).
 
-**Every machine starts as a fresh Go process** (`Fresh`, a premise inside `Robust`, so that no
+**Every machine starts as a fresh Go process** (`Fresh`, an assumption inside `Robust`, so that no
 instance repeats it): its Go context is the one the theorem's Go semantics is about (`lctx`, the
 instance `[GoLocalContext]`: the meaning of the Go instructions, shared by the machines as echo's
 three programs share one), no package is initialized, and it has its main thread only. **Every
 machine and the shared state start in their extensions' initial states** (Perennial's trusted
 `ExtSemantics.initLocal`/`initGlobal`, through `extsInitLocal`/`extsInitGlobal`: e.g. the net
 extension's no listener and no connection, `Net.net_semantics`, and the Linux file extension's files
-as on disk, `Fs.fs_semantics`, both stated by the extensions since 2026-11-22; an extension that
-states none starts anywhere, Perennial's default `True`; premises inside `Robust` too, 2026-11-21,
+as on disk, its semantics' `initLocal`, both stated by the extensions since 2026-11-22; an extension that
+states none starts anywhere, Perennial's default `True`; assumptions inside `Robust` too, 2026-11-21,
 for kvraft's statement). What an instance needs beyond them (a directory
 that is empty, its addresses) stays the instance's.
 
@@ -51,9 +51,15 @@ of the own code of the programs the robustness theorems are about (the user's ap
 this condition, 2026-11-24; `notes/decisions.md`, "Go's process exit stays angelic, and checkers
 panic").
 
+**Environment assumptions** (`RobustWithAssumption`, 2026-12-04, #50; section "Environment
+assumptions" below): a theorem that assumes the environment behaves (no file I/O error where a success
+exists, a crash keeps a meta page whole) is stated over the real semantics, every extension's own, for
+the executions every step of which satisfies its assumption (its covered executions), with `Robust`'s
+conclusion (`NoPanics`) judged against the real semantics.
+
 The step bound is the proofs' (time receipts, as the closed adequacy theorems' `n < 2^61`).
 
-**The thread bound is a premise about the execution, not about the program**, and independent of
+**The thread bound is an assumption about the execution, not about the program**, and independent of
 the step bound (until 2026-11-20 `Robust` had none, and an instance's step bound had to stay below
 the thread bound its proof needed: `2^28 - 1` steps for the etcd examples). What it excludes: an
 execution in which some machine reaches `threads` live threads is covered up to the configuration
@@ -89,12 +95,21 @@ package initialized, its main thread only. -/
 def Fresh (lctx : GoLocalContext) (σ : state) : Prop :=
   σ.goState.goLctx = lctx ∧ σ.goState.packageState = ∅ ∧ σ.threads = 1
 
+/-- **No thread of the configuration `c` is stuck or has a panic**: on every machine, every thread
+is a value or can take a step of the semantics in scope (`RealNotStuck`: it is **not stuck**; an
+invalid operation of GooseLang, its builtin `Panic` among them, is stuck), and none has a panic that
+nothing recovered (`UnrecoveredPanic`: a top-level panic). The conclusion of `Robust` and
+`RobustWithAssumption`, at the last configuration of an execution. -/
+abbrev NoPanics (c : DistCfg) : Prop :=
+  ∀ (i : Nat) (tp : List Expr) (σ : state), c.nodes[i]? = some (tp, σ) →
+    ∀ e, e ∈ tp → RealNotStuck e (σ, c.global) ∧ ¬ UnrecoveredPanic e
+
 /-- **A robustness statement** (see the file header): in every execution of fewer than `bound`
 steps along which every machine keeps fewer than `threads` live threads, of the machines
 `crashing` (which may crash and restart) and `stable` (which never crash), each running its
 program from its local state, a fresh Go process with the context `lctx` in its extensions'
 initial state, on the shared state `g`, in its extensions' initial state, no thread of any machine
-is stuck or has an unrecovered panic.
+is stuck or has an unrecovered panic (`NoPanics`).
 
 A process exit is a safe run (see the file header): Go's `os.Exit`/`syscall.Exit` (and so a
 logger's `Fatal`), of any status, is Perennial's `AngelicExit`, under which the exiting goroutine
@@ -108,11 +123,113 @@ def Robust [lctx : GoLocalContext] (crashing stable : List (Expr × state)) (g :
   ∀ (n : Nat) (κs : List Observation) (c : DistCfg),
     DistCrashNstepsBelow (crashing.map Prod.fst) threads n (distInit (crashing ++ stable) g) κs
       c →
-    n < bound →
-    ∀ (i : Nat) (tp : List Expr) (σ : state), c.nodes[i]? = some (tp, σ) →
-      ∀ e, e ∈ tp → RealNotStuck e (σ, c.global) ∧ ¬ UnrecoveredPanic e
+    n < bound → NoPanics c
 
 end statement
+
+/-! ## Environment assumptions
+
+A theorem may cover only the executions in which the environment behaves as it assumes: no file
+operation returns an I/O error where it could succeed, a crash keeps a sector whole, ... Such an
+**environment assumption** (`Assumption`) has two parts, one for each kind of step of Perennial's
+distributed semantics (`DistCrashStep`, `DistLang.lean`): `step c c'`, a condition on each thread step
+`c → c'` of a machine (a `DistStep`), and `crash σ σ'`, a condition on each crash of a machine, on its
+local state before the crash (`σ`) and after it (`σ'`). Both are read off the semantics in scope: the real
+semantics, every extension's own, with no step removed. The executions a theorem covers (its **covered
+executions**, `DistCrashNstepsBelowWith`) are those every thread step and every crash of which satisfies
+the assumption, and the theorem's conclusion, `NoPanics`, is judged against the real semantics (a thread
+is stuck if no step of the real semantics is possible). An execution that takes a step the assumption
+excludes is covered up to the configuration before that step, not after.
+
+`ExtStepAssumption extA` builds a step part from a condition on extension steps. **A thread step that
+leaves the configuration unchanged** (a waiting lock request, a stalled `mmap`, an exiting goroutine's
+step to itself) satisfies it: it reaches no configuration the execution had not reached. Any other thread
+step `c → c'` must satisfy the condition under each way it can be read as a step of an extension's
+operation by a thread (`TakesExtStep`), which names the step of the extension's semantics itself
+(`extStep`) and how it changes the configuration. A changing step is read as an extension step of a thread
+only if that thread takes it (another thread's step that changes something leaves this thread's
+expression as it was, which an extension step of this thread to something other than its own redex would
+not). -/
+
+section env
+variable [GooseExts] [GooseSemantics] [GoGlobalContext]
+
+/-- The expression `e` in the evaluation context `K` (its innermost frame first): GooseLang's filling
+of a context by a list of frames, as the real semantics' thread steps decompose a thread (a step of
+the thread `fillCtx K e` is a head step of `e`). -/
+def fillCtx (K : List EctxItem) (e : Expr) : Expr :=
+  K.foldl (fun x Ki => fillItem Ki x) e
+
+/-- **The step `c → c'` read as an extension step**: a thread `j` of the machine `i`, whose thread
+pool is `tp` and local state `σ`, is the redex `ExternalOp ext op (Val v)` in a context `K`; the
+extension's semantics steps that operation from `σ` (with the shared state `c.global`) to `e'`, the
+local state `σ'` and the shared state `c'.global` (`extStep`); and `c'` is `c` with that thread
+replaced by `e'` in the same context and the machine's local state by `σ'`. -/
+def TakesExtStep (c c' : DistCfg) (ext op : String) (v : val) (σ : state) (e' : Expr) (σ' : state) :
+    Prop :=
+  ∃ (i j : Nat) (tp : List Expr) (K : List EctxItem),
+    c.nodes[i]? = some (tp, σ) ∧ tp[j]? = some (fillCtx K (ExternalOp ext op (Val v))) ∧
+    extStep ext op v (σ, c.global) e' (σ', c'.global) ∧
+    c'.nodes = c.nodes.set i (tp.set j (fillCtx K e'), σ')
+
+/-- **An environment assumption** (see the section header): `step c c'`, a condition on each thread
+step `c → c'` of a machine (Perennial's `DistStep`), and `crash σ σ'`, a condition on each crash of a
+machine, from its local state `σ` before the crash to `σ'` after it. -/
+structure Assumption where
+  step : DistCfg → DistCfg → Prop
+  crash : state → state → Prop
+
+/-- **The step part of an environment assumption from a condition on extension steps**: the thread
+step `c → c'` leaves the configuration unchanged, or under every reading of it as an extension step
+(`TakesExtStep`) it satisfies `extA ext op v σ e' σ'` (the operation `op` of the extension named `ext`
+on `v`, from the local state `σ` to `σ'` with the result `e'`). -/
+def ExtStepAssumption (extA : String → String → val → state → Expr → state → Prop)
+    (c c' : DistCfg) : Prop :=
+  c' = c ∨ ∀ ext op v σ e' σ', TakesExtStep c c' ext op v σ e' σ' → extA ext op v σ e' σ'
+
+/-- **The covered executions**: Perennial's `DistCrashNstepsBelow` (`DistLang.lean`), `n` steps of
+the machines with the boot programs `boots`, crashes included, along which every machine keeps fewer
+than `T` live threads, restricted to the executions every step of which satisfies the environment
+assumption `A`. Perennial's relation has one constructor for both kinds of step (`cons`, over
+`DistCrashStep`); here each kind of `DistCrashStep` is its own constructor, with one hypothesis more:
+`step` is `cons` at `DistCrashStep.step` with `A.step c₁ c₂`, and `crash` is `cons` at
+`DistCrashStep.crash` (machine `i`, with the boot program `boots[i]`, crashes from `σ` to `σ'` and
+restarts with it alone; the other machines and the shared state unchanged; no observation) with
+`A.crash σ σ'`. -/
+inductive DistCrashNstepsBelowWith (A : Assumption) (boots : List Expr) (T : Nat) :
+    Nat → DistCfg → List Observation → DistCfg → Prop
+  | refl (c : DistCfg) : DistCfgThreadsBelow T c → DistCrashNstepsBelowWith A boots T 0 c [] c
+  | step {n : Nat} {c₁ c₂ c₃ : DistCfg} {κ κs : List Observation} :
+      DistCfgThreadsBelow T c₁ → DistStep c₁ κ c₂ → A.step c₁ c₂ →
+      DistCrashNstepsBelowWith A boots T n c₂ κs c₃ →
+      DistCrashNstepsBelowWith A boots T (n + 1) c₁ (κ ++ κs) c₃
+  | crash {n : Nat} {nodes : List (List Expr × state)} {g : GlobalState} {i : Nat} {tp : List Expr}
+      {σ : state} {e : Expr} {σ' : state} {κs : List Observation} {c₃ : DistCfg} :
+      DistCfgThreadsBelow T ⟨nodes, g⟩ → nodes[i]? = some (tp, σ) → boots[i]? = some e →
+      Crash σ σ' → A.crash σ σ' →
+      DistCrashNstepsBelowWith A boots T n ⟨nodes.set i ([e], σ'), g⟩ κs c₃ →
+      DistCrashNstepsBelowWith A boots T (n + 1) ⟨nodes, g⟩ ([] ++ κs) c₃
+
+/-- **A robustness statement under an environment assumption** (see the section header): `Robust`,
+for the executions it covers, those every thread step and every crash of which (of the semantics in
+scope) satisfies `A`. In every covered execution of fewer than `bound` steps along which every machine
+keeps fewer than `threads` live threads, of the machines `crashing` (which may crash and restart) and
+`stable` (which never crash), each running its program from its local state, a fresh Go process with
+the context `lctx` in its extensions' initial state, on the shared state `g`, in its extensions' initial
+state, no thread of any machine is stuck or has an unrecovered panic (`NoPanics`, against the semantics
+in scope). An execution that takes a step the assumption excludes is covered up to the configuration
+before that step. A process exit is a safe run, as in `Robust`. -/
+def RobustWithAssumption [lctx : GoLocalContext] (A : Assumption) (crashing stable : List (Expr × state))
+    (g : GlobalState) (threads bound : Nat) : Prop :=
+  (∀ m, m ∈ crashing ++ stable → Fresh lctx m.2) →
+  extsInitGlobal g →
+  (∀ m, m ∈ crashing ++ stable → extsInitLocal m.2 g) →
+  ∀ (n : Nat) (κs : List Observation) (c : DistCfg),
+    DistCrashNstepsBelowWith A (crashing.map Prod.fst) threads n
+      (distInit (crashing ++ stable) g) κs c →
+    n < bound → NoPanics c
+
+end env
 
 /-! ## Sanity -/
 

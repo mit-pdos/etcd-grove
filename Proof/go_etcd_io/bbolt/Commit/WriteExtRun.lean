@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.bbolt.internal.common.Page__Id
 public import Spec.go_etcd_io.bbolt.internal.common.UnsafeByteSlice
 public import Perennial.Proof.sync.Link
 public import Spec.go_etcd_io.bbolt.fdatasync
+public import Proof.go_etcd_io.bbolt.Inv.SyncUses
 public import Spec.go_etcd_io.bbolt.TxStats__IncWrite
 public import Spec.os.File__WriteAt
 public import Spec.go_etcd_io.bbolt.Tx__write_ext
@@ -134,7 +135,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hUBS : internal.common.UnsafeByteSlice.spec (GF := GF) (hG := hG))
     (hWriteAt : os.File.WriteAt.specExt (GF := GF) (hG := hG))
     (hWC : os.File.WriteAt.specCrashILLongR (GF := GF) (hG := hG))
-    (hSyncR : fdatasync.specR (GF := GF) (hG := hG))
+    (hSyncR : fdatasync.spec (GF := GF) (hG := hG))
     (hInc : TxStats.IncWrite.spec (GF := GF) (hG := hG)) :
     Tx.write_ext.spec (GF := GF) (hG := hG) := by
   intro K tx r sm q dq pml pm bufs T wb f fd C om b l dqf dqw hdom hok hsz hl hmaps hnd hT htail hwb
@@ -816,7 +817,7 @@ theorem Tx.write_ext_gen (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
       -- `NoSync` off: the sync
       try wp_auto
       icases (slotsOwn_split b l K.p (bufSlots bufs) wb'').1 $$ Hso with ⟨Hsc, Hss⟩
-      wp_apply hSyncR K.db f fd K.p C Lw om' (bufSlots bufs) wb'' dqf dqf hns
+      wp_apply fdatasync.wp_R hSyncR K.db f fd K.p C Lw om' (bufSlots bufs) wb'' dqf dqf hns
         (fun hcs => ⟨hndB, fun s hs => ⟨HwbA s hs, hBin s hs⟩, fun r0 hr0 k h1 h2 _ =>
           HLw r0 hr0 k h1 h2⟩) $$ [Hf Hfo Hfd Hm Hss]
         as %e2 ⟨Hf, Hfo, Hfd, Hss, Hr⟩

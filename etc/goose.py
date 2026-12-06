@@ -352,7 +352,11 @@ PROJECTS = [
         # Then (2026-12-04) 9084601 (branch `goose-lean-metasync`): `writeMeta` holds `metalock` across
         # the meta page's `fdatasync`, so no read-only transaction sees a commit before its meta page is
         # synced (issues/bbolt-reader-sees-unsynced-commit.md; TestFailpoint_ViewWaitsForMetaSync).
-        rev="908460147c6091b81a1997eba9ce5317744f666f",
+        # Then (#88 B7, 2026-12-05) 8ca0aa7 (branch `goose-lean-init-torn`): `needsInit` re-initializes
+        # a file of at most four pages whose every byte is zero or `init`'s, not `init`'s whole image,
+        # unless it has two valid metas (a torn init's one txid-0 meta is no longer kept);
+        # issues/bbolt-init-torn-meta-reader-pages-reused.md; TestOpen_TornInitMetaReaderPagesKept.
+        rev="8ca0aa7c0435940d57d391485bd07b57d3f8e403",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[

@@ -15,6 +15,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheFacts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheGetCheck
 public import Proof.go_etcd_io.etcd.client.v3.PrefixRange
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KmSrc
 
 @[expose] public section
 
@@ -46,12 +47,17 @@ theorem kvRange_eq_filter (start end_ : GoString) (m : KvMap) :
   · rfl
   · split <;> rfl
 
-/-- A map whose keys all have the prefix is its whole prefix range. -/
-theorem kvRange_prefix (m : KvMap) (h : ∀ e ∈ m, ckPfx <+: e.1) :
-    kvRange ckPfx (prefixRangeEnd ckPfx) m = m := by
+/-- A map whose keys all have a (non-empty) prefix is its whole prefix range. -/
+theorem kvRange_prefix_of (pfx : GoString) (hp : pfx ≠ []) (m : KvMap) (h : ∀ e ∈ m, pfx <+: e.1) :
+    kvRange pfx (prefixRangeEnd pfx) m = m := by
   rw [kvRange_eq_filter, List.filter_eq_self]
   intro e he
-  exact (concurrency.inRange_prefix ckPfx e.1 (by decide)).2 (h e he)
+  exact (concurrency.inRange_prefix pfx e.1 hp).2 (h e he)
+
+/-- A map whose keys all have the prefix is its whole prefix range. -/
+theorem kvRange_prefix (m : KvMap) (h : ∀ e ∈ m, ckPfx <+: e.1) :
+    kvRange ckPfx (prefixRangeEnd ckPfx) m = m :=
+  kvRange_prefix_of ckPfx (by decide) m h
 
 section iris
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -62,28 +68,28 @@ variable [sem : go.Semantics]
 /-- **The check of the cache's `Get` holds** (see the file header): for the events `evs` the
 watch read gap-free from revision `2` (`collect`'s facts) and a `Get` of the prefix at a revision
 `1 ≤ r ≤ 1 + evs.length`, the answer's key-values `s` (`kvValsAt m s`) pass `checkGet`. -/
-theorem getCheck_km (γ : client.KMNames) (P : List (GoString × GoString))
-    (hW : γ.W = etcd_watch.wkW P) (evs : List etcdstart.wev) (r : w64) (m : KvMap)
+theorem getCheck_km_src (γ : client.KMNames) (P : List (GoString × GoString)) (pfx : GoString)
+    (hp : pfx ≠ []) (evs : List etcdstart.wev) (r : w64) (m : KvMap)
     (hrev : ∀ (i : Nat) (e : etcdstart.wev), evs[i]? = some e →
       sint.Z e.Rev' = 2 + i ∧ (e.Key', e.Val') ∈ P)
-    (hpk : ∀ kv ∈ P, ckPfx <+: kv.1)
+    (hpk : ∀ kv ∈ P, pfx <+: kv.1)
     (hr1 : 1 ≤ sint.Z r) (hre : sint.Z r ≤ 1 + evs.length) :
-    ⊢ client.kmInv (GF := GF) γ -∗
+    ⊢ etcd_dist_client.kmSrc (GF := GF) γ P -∗
       (□ ∀ (i : Nat) (e : etcdstart.wev), ⌜evs[i]? = some e⌝ -∗
         etcdstart.kmRevAt γ (2 + i) e.Key' e.Val') -∗
-      isEtcdKvs (EM := client.etcdModelOfKV γ) r ckPfx m ={⊤}=∗
+      isEtcdKvs (EM := client.etcdModelOfKV γ) r pfx m ={⊤}=∗
       ∃ s : List EtcdKv, ⌜CheckGetOk evs r s ∧ m.length = s.length ∧
-        kvRange ckPfx (prefixRangeEnd ckPfx) m = m⌝ ∗ kvValsAt m s := by
+        kvRange pfx (prefixRangeEnd pfx) m = m⌝ ∗ kvValsAt m s := by
   iintro #Hinv #Hrev Hm
   icases isEtcdKvs_elim (EM := client.etcdModelOfKV γ) _ _ _ $$ Hm with ⟨%s, #Hst, %Hm, #Hv⟩
-  ihave Hst' : client.kmEtcdState γ r ckPfx s $$ []
+  ihave Hst' : client.kmEtcdState γ r pfx s $$ []
   · rw [← client.etcdModelOfKV_etcdState]; iexact Hst
   icases client.kmEtcdState_elim _ _ _ _ $$ Hst' with ⟨%L, #HL, %HLs⟩
   -- the log is a watchkv log: a prefix of the changes of a state satisfying the plan's fact
-  imod client.kmLog_W γ L $$ Hinv HL with %HW
+  imod etcd_dist_client.kmSrc_log γ P L $$ Hinv HL with %HW
   obtain ⟨cs, hcs, hLcs⟩ := HW
   have hwk : etcd_watch.WkLog P L :=
-    etcd_watch.wkW_prefix (by rw [← hW]; exact hcs) (List.prefix_refl _) hLcs
+    etcd_watch.wkW_prefix hcs (List.prefix_refl _) hLcs
   -- the events' puts are the log's, where it has them
   ihave %Hput : ⌜∀ (i : Nat) (e : etcdstart.wev), evs[i]? = some e → 2 + i < L.length →
       L[2 + i]? = some [mvcc.Change.put e.Key' e.Val' (W64 0)]⌝ $$ []
@@ -102,12 +108,30 @@ theorem getCheck_km (γ : client.KMNames) (P : List (GoString × GoString))
   iexists s
   iframe Hv
   ipureintro
-  refine ⟨?_, Hm.1, kvRange_prefix m Hm.2⟩
+  refine ⟨?_, Hm.1, kvRange_prefix_of pfx hp m Hm.2⟩
   rw [HLs.2.2]
-  refine checkGetOk_of' L evs r ckPfx (onePuts_of_wk hwk) hwk.1 (fun i e h => (hrev i e h).1)
+  refine checkGetOk_of' L evs r pfx (onePuts_of_wk hwk) hwk.1 (fun i e h => (hrev i e h).1)
     Hput (fun e he => ?_) hr1 HLs.2.1 hre
   obtain ⟨i, hi⟩ := List.getElem?_of_mem he
   exact hpk _ (hrev i e hi).2
+
+/-- **The check of the cache's `Get` holds** at the adapter's invariant and the cache example's prefix
+(`getCheck_km_src`'s instance). -/
+theorem getCheck_km (γ : client.KMNames) (P : List (GoString × GoString))
+    (hW : γ.W = etcd_watch.wkW P) (evs : List etcdstart.wev) (r : w64) (m : KvMap)
+    (hrev : ∀ (i : Nat) (e : etcdstart.wev), evs[i]? = some e →
+      sint.Z e.Rev' = 2 + i ∧ (e.Key', e.Val') ∈ P)
+    (hpk : ∀ kv ∈ P, ckPfx <+: kv.1)
+    (hr1 : 1 ≤ sint.Z r) (hre : sint.Z r ≤ 1 + evs.length) :
+    ⊢ client.kmInv (GF := GF) γ -∗
+      (□ ∀ (i : Nat) (e : etcdstart.wev), ⌜evs[i]? = some e⌝ -∗
+        etcdstart.kmRevAt γ (2 + i) e.Key' e.Val') -∗
+      isEtcdKvs (EM := client.etcdModelOfKV γ) r ckPfx m ={⊤}=∗
+      ∃ s : List EtcdKv, ⌜CheckGetOk evs r s ∧ m.length = s.length ∧
+        kvRange ckPfx (prefixRangeEnd ckPfx) m = m⌝ ∗ kvValsAt m s := by
+  iintro #Hinv #Hrev Hm
+  ihave #Hs := etcd_dist_client.kmSrc_of_kmInv γ P hW $$ Hinv
+  iapply (getCheck_km_src γ P ckPfx (by decide) evs r m hrev hpk hr1 hre) $$ Hs Hrev Hm
 
 theorem isEtcdKvs_cast [EM : EtcdModel GF] {R R' : w64} {p p' : GoString} {m : KvMap}
     (h1 : R = R') (h2 : p = p') : isEtcdKvs (GF := GF) R p m ⊢ isEtcdKvs R' p' m := by

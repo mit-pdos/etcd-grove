@@ -716,6 +716,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 /-! ## The environment and the thread's resources -/
 
+/-- **An off mode is the server's** (#89 1d.2): `M.isOn = false → M = .off` (named, so that tactics
+which use every hypothesis, `word`, `simp_all`, leave it alone). -/
+def offFixed (M : auth.AuthMode) : Prop := M.isOn = false → M = auth.AuthMode.off
+
 /-- **A chain's environment** (strict M1, 2026-11-05: the frozen draft's `AEnvA`,
 `notes/mvcc-api-clients/ServerSpecs.lean` §4, restated in place): the store handle `kv` the
 backend's KV is and its name `γ` (mvcc's API), the server's names of the store's state `γs`
@@ -739,6 +743,11 @@ structure AEnv (GF : BundledGFunctors) where
   `auth.AuthMode`): the auth store's contract's (`isAuthStore … E.authMode`); the auth layer's
   boolean mode (`Chain.auth E.authOn`) is `E.authOn`, whether it may refuse -/
   authMode : auth.AuthMode
+  /-- (#89 1d.2, 2026-12-05) the server's off mode is `auth.AuthMode.off`, at fixed names: an off-mode
+  store built at fresh names (`auth.AuthMode.offN γo`, its constructor's) reaches the server only
+  through its contracts carried to `.off` (`isAuthStore_offN`), so the server's modes stay the three
+  of before the payload; by computation for a literal mode -/
+  authOff : offFixed authMode := by intro h; first | rfl | cases h
   /-- the apply thread's right to `ForceSnapshot` (D14i, 2026-10-17: the server's
   `s.forceDiskSnapshot`, which `ForceSnapshot` writes), threaded to the cluster methods -/
   FS : IProp GF
@@ -824,7 +833,15 @@ theorem AEnv.authOn_eq (E : AEnv GF) : E.authOn = E.authMode.isOn := rfl
 conjunct of the revocation's bundle). -/
 theorem AEnv.authMode_off_of_authOn (E : AEnv GF) (h : E.authOn = false) :
     E.authMode = auth.AuthMode.off :=
-  (auth.AuthMode.isOn_false_iff _).1 h
+  E.authOff h
+
+omit package_sem in
+/-- An off mode of the server is at the fixed names (`authOff`). -/
+theorem AEnv.offN_default (E : AEnv GF) {γo : auth.OffNames} (h : E.authMode = .offN γo) :
+    γo = default := by
+  have h2 := E.authOff (by simp [h])
+  rw [h] at h2
+  cases h2; rfl
 
 /-- **The apply thread's half of the lessor's live set `L`** (the lease-grant stage, 2.0,
 2026-11-03): in a cluster that grants leases (`E.lg`), half of `E.γlt` at `L`; `True` otherwise

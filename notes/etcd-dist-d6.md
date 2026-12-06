@@ -2473,7 +2473,7 @@ P5's certificate route (below, approved); then the `consInv` image row.
 
 **Merged `bbolt-crash/2026-11-25` @ `249a3f60fe`** (the bbolt-crash lead's C-I1 restatement, reviewed sound in
 `notes/axiom-review/c-i1-monotone.md`, `c-i1-takeput.md`): bbolt's prefix-ordered `BoltCrashWhole`
-(`Spec/go_etcd_io/bbolt/CrashPremise.lean`), `dbCrashKeep γ i0 Dl Dn` (no `pd`), `_take`/`_putSame`/`_putStep`
+(`Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`)), `dbCrashKeep γ i0 Dl Dn` (no `pd`), `_take`/`_putSame`/`_putStep`
 over `dbHalfV`, `dbCrash` with its mask premise; `Tx.Commit.spec` versioned. No textual conflict; followed up toward
 the lead's statements: T7's `MemberKN.pd` removed (and `memberImage.law`'s third disjunct); the draft
 `dist/crash/BackendImage.lean`: `bkPayload γ ρ Dl Dn`, `kbStep.law` at the commit point (the image of `S` given
@@ -5779,3 +5779,109 @@ changes; the rest (the `∀ Ir'` of `HmetaSnap`/`srvMetaSnap`/`specSnapM`, `meta
   `ixLinkAt` depends on `eff`, `p` and `pending`. `ci_load_store_au` changes only `k`, and the runtime reaches it after
   a snapshot swap's `SetBackend`. So once the server's link is in place, `wp_ci_get` needs a narrower mover that only
   changes `k` (e.g. `lkMoveK γ Lk M := □ ∀ s k, M -∗ consLk γ Lk s -∗ M ∗ consLk γ Lk {s with k}`).
+
+**13.11 As built: (O5), (W-real) and B1** (2026-12-05, branch `imgrow5/2026-12-05` off `bootlk/2026-12-05`; ledger
+"(O5), (W-real) and B1 as built"). The texts are 13.2-13.4's verbatim, but `kbIcLaw`'s and `certK_get`'s mask written
+`(⊤ \ ↑γ.db.ns) \ ↑cmtN` (the mask notation does not parse a second `\`; the same set). Not in this stage: B2/B3, the
+server's late slot, the half share `kvBk`, the server's law (`kbIcLaw_srvICF`).
+
+- **(O5).** `Txn.End.contract`'s write arm takes `(|={⊤}=> P ∗ Z)` and returns `Z`; `mvccTxn_leaseDelete.law`'s
+  restated `End` the same. Inside mvcc the update flows through `watchableStoreTxnWrite.End` and
+  `metricsTxnWrite.End` (`txnEndPreH γ kind Zu`, `txnEndXPost kind G R Zu`, default `True`) to `storeTxnWrite.End`,
+  which runs it after the caller's step(s): with a change after the bump (`currentRev++`), on the no-change path before
+  `Unlock`; `hookP_agree_lc2` stays at entry and `HPPw` is applied to the `P` the update gives. Callers at `Z := True`:
+  txn's `end_write`, `lessor.Revoke`, the API wrappers (`EndApi`, `LeaseDelApi`, `RoTxnApi`, `WatchTxnApi`,
+  `WriteViewApi`), mvccfull's `endCb_txnEnd` and its read `End`s, `ReaderSpecs`' readers' statements.
+- **(W-real).** The commit specs' posts return `(if win then W ∗ Qw else W)` and no `bView`. The move happens in
+  `unsafeCommit`'s proof after `readTx.reset()` and before `batchTx.commit` (Go: under `readTx.Lock()`,
+  `batch_tx.go:376`, after the reset `:397`, before the commit `:400`, so before `certK_get` too):
+  - `rtCm_win_move` (`ReadSide.lean`): `cacheInv` opened (the window open, by `rtCm`'s half of `γ.cur`), the clients'
+    half taken, `view_upd3` to `L'`, the caller's wand applied (`W ∗ Qw`); `γ.cur` advanced to `((ver, idx + 1),
+    false)`, fresh in the marks (`fresh_next_idx`), and `cacheInv` closed on its no-window side. What is left of
+    `readTx.mu`'s ghost state is `rtCmV` (`rtCm` without the readers' quarter, `γ.cur` already advanced).
+  - Out of a window, `rtCm_viewOut` takes the readers' quarter out (pinned to the batch lock's `Lb`). Both cases:
+    `rtCm_prep`, `rtCmX`.
+  - After the commit, `rtRes_cm_closeX` (`rtRes_cm_closeV` in a window: no `cacheInv` open, the new interval and the
+    history as in `rtRes_cm_close`'s window case, `cacheValid` at `idx + 1` by the poison mark at `idx = 0`).
+  - `obsIn_win`, `armStep_win` and `cached_cmtMask` deleted (`RegWindow.lean` now holds the frame's lemmas).
+  - `Unlock`'s `bu_commit` gets `W ∗ Q` from the commit (`icases HWc $$ Hbv2` gone); `Commit` and `run` drop the post's
+    `True`.
+- **B1.** `obsInX`, `obsIn_eq`, `kbIcLaw` (an update at the commit point's mask, the inputs given back), `certK`'s
+  frame-split left disjunct, `certK_get` an update at that mask, `kbIcLawOld` and `kbIcLaw_old_new` (old ⊢ new).
+  - The frame (`unsafeCommit`): `obsInX γ P W Pk st'.S (dlR P st'.dl) ∗ obsRest γ P st'` (`RegWindow.lean`), so the
+    certificate input is `certK`'s left with `⟨.rfl, .rfl⟩` and the arming step is `armStep_of_obsIn` through `obsIn_eq`.
+    `obsInX_of_lock` builds it from `W`, `Pk`, the batch lock's quarter at the logical view the commit leaves, the
+    thinness, `trkSide` and `fkHalf`.
+  - **The surprise: the way back pins two witnesses.** `obsInX` hides two existentials, `viewAtD`'s logical view and
+    `rbOwn`'s pending flags, and the law's update may hand back other witnesses. `lock_of_obsInX` pins the first by
+    the readers' quarter (kept outside the frame), and `obsRest` keeps `rbSide`'s way back as a wand
+    (`rbSide_own_split`, `TrackedLemmas.lean`): `rbSide`'s authority `γ.rbk`, kept in the wand, agrees with both the
+    lent and the returned part (`rbEls_auth`), so the returned flags are the lent ones and `rbSide`'s fact on idle
+    buckets holds again.
+  - The backend's users of the law, `CommitK.lean:114`/`:269` (`imod certK_get`), build unchanged; `NewAlloc.lean:559`
+    passes it opaquely.
+- **Not enforced by the spec text (as reviewed):** `End`'s spec does not say *when* it runs the caller's update; the
+  proof runs it after the bump, which the server's row needs, but a caller cannot rely on the timing from the text.
+- **Checks.** VM full build of `ba4300bb10` exit 0 (73997 jobs); `etc/tcb-report.py --check` exit 0 (309 axioms, 0 `sorry`s, 61 opaques: the baseline, unchanged); `etc/tier-check.py --check` ok (202 known), `etc/bounds-check.py --check` ok (379). Reach (`etc/tcb-report.py` on the VM, a scratch collection `roots .`, `axioms ^$`, one `nomention` per name; not committed): 81 pairs, exactly the 27 axioms of §13.7 (`EtcdServer.{leaseTimeToLive,monitorStorageVersion,rangeStream}`, `auth.NewAuthStore`, the four `bootstrap.wp_proof*`, `etcd_dist.{NewPeerHandler,RequestProgress,Serve,Watch}_dist`, the 15 `etcd_dist.authd.*_dist`), each mentioning `kbIcLaw`, `obsInX` and `isBackend`; `obsIn` (no longer in `kbIcLaw`'s text), `kbIcLawOld`, `obsRest`, `certK`, `cmtCert`, `Txn.End.contract`, `mvccTxn_leaseDelete.law`, `batchTxBuffered.{commit,unsafeCommit}.spec`, the three internal `End` specs, `txnEndPreH` and `txnEndXPost` reach none. As expected (§13.7-13.8): `obsInW`'s place in the 27 is taken by `obsInX`.
+
+**13.12 As built: B2's link and its moves at the protocol's level (first part of B2), and where B2/B3 stop**
+(2026-12-06, branch `imgrow6/2026-12-06` off `origin/lean` `4771c84175`; ledger "B2's link and the narrower mover, as
+built"). **START HERE for the rest of B2/B3.** Lean-first, untrusted: no axiom's text, statement, `sorry`, opaque or
+premise changes; every caller is still at `TLink.triv`.
+
+- **The narrower mover** (13.10.7's open item; `InvApply.lean`). `lkMoveK γ Lk M := ∀ s k, M ∗ consLk γ Lk s ⊢ M ∗
+  consLk γ Lk {s with k}` (a `Prop`, like `lkMove`), with `lkMoveK_of_lkMove`, `lkMoveK_triv`, `lkMoveK_boot` and
+  `lkMoveK_of_IL` (a link whose live part does not read `k` moves with `M := True`). `ci_load_store_au`, `ci_get_au`
+  and `wp_ci_getAt` take `hM : lkMoveK γ Lk M` (was `lkMove`); the boot callers pass `lkMoveK_boot`
+  (`bootstrapBackend`, `recoverSnapshot`). The runtime `wp_ci_get` takes `(Lk) (hM : lkMoveK γ Lk True)`, default the
+  trivial link, so its callers are unchanged and the server passes `lkMoveK_srvLink`.
+- **The link's steps** (`InvApply.lean`). `lkStep γ Lk R s s' := R ∗ consLk γ Lk s ⊢ consLk γ Lk s'` (an `abbrev`),
+  `lkStep_triv`, `lkStep_of_IL`. The apply thread's state movers take one, default the trivial link: `hook_set_au`,
+  `skip_doneR`, `ci_advance_au` at `R := True`; `writes_doneR` at a caller's resource `R`, a new premise (`writes_done`
+  passes `True`); `wp_ci_hookSet`/`wp_ci_advance` pass `(Lk, hL)` through. Before this, they closed `consInv` at
+  `consLk_triv`, so only at the trivial link.
+- **The server's link** (new defs module `etcdserver/SrvLink.lean`), 13.10.4's with the boot part of 13.10.7:
+  - `SrvLate` (`γs`, `γk`, `pre`, `ai0`) with `Pos.Countable` (13.10.5's obligation 3, closed: instances for
+    `lease.Mode`, `apply.Chain`, `IdNames`, `KVNames`, `KVSNames`, by left inverses); `latePub γw nm`;
+  - `ixLinkOk s e := (eff ≤ e ≤ p) ∨ (pending ∧ e = p + 1)`, `ixLinkAt γ nm s` (13.5's `ixLink` at the published
+    names);
+  - `srvLink γ γw := ⟨dghostVar γw ½ none, fun s => ∃ nm, latePub γw nm ∗ ixLinkAt γ nm s, …⟩`. **Deviation from
+    13.10.4:** its live part has no `½ none` arm; as built (13.10.7) the boot part `B` is that arm, and `consLk`'s
+    left disjunct keeps it until publication.
+  - Moves: `lkMoveK_srvLink` (any `k`); `lkStep_srvLink_hook`, `_skip`, `_advance`; `_doneBumped` (the close after a
+    bump: the link in its pending disjunct, `k = p + 1`); `_relink` (re-link to another committed prefix of the same
+    KV model, the shape of Q3's close).
+  - `srvLink_publish` (the server's `½ none` + `consLk` + `bootEnded` + `ixLinkAt` at the state `|==>` the link live
+    at `nm` + `latePub`), `srvLink_B_pub`, `srvLink_open` (with `latePub γw nm`, the link at `s` is `ixLinkAt γ nm s`,
+    with a way back at any state: the law's step 4).
+- **Not built, and why.**
+  1. **The server's instance** (13.10.4's "before `bootstrap`" and publication, the server's `consInv` at `srvLink`
+     in `isServerCI` and the ~70 `consInv γ` mentions of the server's proofs, the apply loop passing the steps, `stq`
+     from a quarter to an eighth, the bump in `au_end_tie` opening `consInv`, `ci_swap_auR` at the snapshot's prefix,
+     the restart's publication from `bootstrapRestartContract`'s `∃ γk A u`). Mechanical once the questions below are
+     settled, but large (every runtime mover's caller).
+  2. **A design question in Q3 (13.5): skipped entries leave the prefix behind `p`.** `skip_doneR` moves `p` and not
+     `eff`, and `ixLinkOk`'s first disjunct lets the prefix's end `e` stay anywhere in `[eff, p]`. So at a later
+     non-bumped close (`writes_doneR` at `i = p + 1`, an entry whose KV step is the identity), the new prefix must reach
+     `i` from `e`, which may be below `p`: every entry in `(e, i]` must be a KV identity, not only entry `i` as 13.5's
+     Q3 says. Options: (a) `skip_doneR` re-links too (`lkStep_srvLink_relink` at `R :=` the skipped entry's identity
+     fact, which its "sound only where no write has happened" premise should give), keeping `e = p` whenever nothing is
+     in flight; (b) a link that carries `srvImgRowM` (13.10.4's T10 remark), constant on `[eff, p]`, so the close can
+     take any prefix in the range. (a) is the smaller change; it needs the apply loop's skip callers to supply the
+     identity fact. Not decided here.
+  3. **B3 changes definitions reached by four axioms.** The half share (13.6, 13.10.4: `kvBk` from `mvccBackend E.γ 1 B
+     (E.Pk B)` to `mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl`, a new `AEnv` field `γl`) is reached by
+     `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+     `etcd_dist.Serve_dist.wp_proof` (13.7, non-monotone; review (b) found them sound, `b1-b-server.md` §3.2). B3's row
+     (`srvShare`'s half arm) needs that half, so B3 cannot be built without it. By this stage's rule it needs
+     coordinator-E's sign-off on the before/after first. Without B3 the server's `Ir` stays `fun _ => True`.
+  4. **`kbIcLaw_srvICF`** needs B3's row (the share) and, for the pending row, (2b)'s windows; and its boot-backend user
+     needs the crash-mode `bootstrap` (13.10.5.1). Not started.
+- **Checks** (VM, this commit's tree): full build exit 0 (74033 jobs); `etc/tcb-report.py --check` exit 0 (313 axioms,
+  0 `sorry`s, 63 opaques: `lean`'s baseline, unchanged); `etc/axiom-tok-check.py --check` exit 0; `etc/tier-check.py
+  --check` ok (202 known), `etc/bounds-check.py --check` ok (379). Reach (`etc/tcb-report.py`, scratch collection `roots .`,
+  `axioms ^$`, `nomention` of `lkMoveK`, `lkStep`, `lkMove`, `srvLink`, `SrvLate`, `ixLinkAt`, `ixLinkOk`, `latePub`,
+  `leaseModeEnc`, `chainEnc`, with `consLk`, `consInv`, `TLink` as controls; not committed): 12 pairs, the controls in
+  the four `bootstrap.wp_proof*` (as 13.10.7, texts unchanged); every new or changed name reaches no axiom.
+- **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
+  `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.

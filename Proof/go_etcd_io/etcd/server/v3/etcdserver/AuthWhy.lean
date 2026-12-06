@@ -198,7 +198,7 @@ theorem adminOut_of_C (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
 theorem authedWhy_of_reqSide (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
     reqSideWhy (GF := GF) M n tok err ⊢ authedWhy M n tok err := by
   cases M with
-  | off => unfold authedWhy; iintro #H; iexact H
+  | offN _ => unfold authedWhy; iintro #H; iexact H
   | any => unfold authedWhy; iintro -; itrivial
   | on γa => unfold authedWhy; iintro #H; iexact H
 
@@ -206,14 +206,14 @@ theorem authedWhy_of_reqSide (M : auth.AuthMode) (n : Nat) (tok : Option GoStrin
 theorem adminWhy_of_reqSide (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface) :
     reqSideWhy (GF := GF) M n tok err ⊢ adminWhy s M n tok err := by
   cases M with
-  | off => unfold adminWhy; iintro -; itrivial
+  | offN _ => unfold adminWhy; iintro -; itrivial
   | any => unfold adminWhy; iintro -; itrivial
   | on γa => unfold adminWhy; iintro #H; ileft; iexact H
 
 theorem adminWhy_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (err : GoInterface)
     (h : M.isOn = false) : ⊢ adminWhy (GF := GF) s M n tok err := by
   cases M with
-  | off => unfold adminWhy; itrivial
+  | offN _ => unfold adminWhy; itrivial
   | any => cases h
   | on γa => cases h
 
@@ -225,7 +225,7 @@ theorem adminWhy_none (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
     auth.noPrincipalFrom (GF := GF) M n tok ⊢ auth.adminVerdictFromO M n none err -∗
       adminWhy s M n tok err := by
   cases M with
-  | off => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
+  | offN _ => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
   | any => unfold adminWhy; iintro - -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminWhy reqSideWhy auth.adminRefusalFrom
@@ -243,7 +243,7 @@ theorem adminWhy_some (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoSt
     principalBound (GF := GF) (srvTLSId s) M tok (some info) ⊢ auth.adminVerdictFromO M n (some info) err -∗
       adminWhy s M n tok err := by
   cases M with
-  | off => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
+  | offN _ => unfold auth.adminVerdictFromO; iintro - %H; exact absurd H herr
   | any => unfold adminWhy; iintro - -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminWhy
@@ -256,7 +256,7 @@ theorem adminRes_of_verdictFromO (M : auth.AuthMode) (n : Nat)
     (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     auth.adminVerdictFromO (GF := GF) M n oinfo GoInterface.nil ⊢ adminRes M oinfo := by
   cases M with
-  | off => unfold adminRes; iintro -; itrivial
+  | offN _ => unfold adminRes; iintro -; itrivial
   | any => unfold adminRes; iintro -; itrivial
   | on γa =>
     unfold auth.adminVerdictFromO adminRes
@@ -364,7 +364,7 @@ theorem permWhy_off (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoStri
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key rangeEnd : GoString) (op : auth.PermType)
     (h : M.isOn = false) : ⊢ permWhy (GF := GF) s M n tok err info key rangeEnd op := by
   cases M with
-  | off => unfold permWhy; itrivial
+  | offN _ => unfold permWhy; itrivial
   | any => cases h
   | on γa => cases h
 
@@ -452,36 +452,6 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-
-/-- **Two auth error variables of different messages are different errors** (the variables'
-message cells, the auth package's facts: `errVarCells authErrMsgs`). -/
-theorem authErrOf_apart (e e' : auth.AuthErr) (m m' : GoString)
-    (he : (e.var, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs)
-    (he' : (e'.var, m') ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) (hm : m ≠ m')
-    (err : GoInterface) :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
-      auth.authErrOf e err -∗ auth.authErrOf e' err -∗ False := by
-  iintro #Hpkg #H1 #H2
-  ihave Hai : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HVC⟩
-  ihave #Hc1 := EtcdGrove.errVarCells_mem he $$ HVC
-  ihave #Hc2 := EtcdGrove.errVarCells_mem he' $$ HVC
-  ihave #Hap := EtcdGrove.errVarApart_of e.var e'.var m m' hm $$ Hc1 Hc2
-  iunfold EtcdGrove.errVarApart at Hap
-  icases Hap with ⟨%e1, %e2, #Hg1, #Hg2, %Hne⟩
-  iunfold auth.authErrOf at H1
-  icases H1 with ⟨%ei, #Hei, %Hei'⟩
-  iunfold auth.authErrOf at H2
-  icases H2 with ⟨%ej, #Hej, %Hej'⟩
-  icombine Hg1 Hei gives %Heq1
-  icombine Hg2 Hej gives %Heq2
-  subst Hei'
-  injection Hej' with Hij
-  injection Heq1 with Heq1
-  injection Heq2 with Heq2
-  ipureintro
-  exact Hne (by rw [Heq1, Heq2, Hij])
 
 /-- An auth error variable's error is an `*errorString` whose cell holds one of the package's
 messages. -/

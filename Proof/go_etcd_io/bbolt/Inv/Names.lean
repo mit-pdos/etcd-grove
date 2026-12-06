@@ -143,7 +143,9 @@ def poolN (N : Namespace) : Namespace := N .@ "pool"
 - `done`: `ghostVar Bool`, the transaction is closed (½ `txsInv`, ½ the exclusive part);
 - `pg`: `ghostMap Nat Unit`, the writer's page tokens (`txShape`, `Inv/Shape.lean`);
 - `vw`: `ghostMap Loc View`, discarded fragments: the transaction's view at each base it had
-  (`viewOf`, what `txBytes` and `boltCur` are relative to). -/
+  (`viewOf`, what `txBytes` and `boltCur` are relative to);
+- `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share
+  plus owned shares, the owned part never whole together with the discarded one. -/
 structure TxNames where
   v : GName
   ex : GName
@@ -153,12 +155,13 @@ structure TxNames where
   done : GName
   pg : GName
   vw : GName
+  mg : GName
   deriving Inhabited, DecidableEq
 
 instance TxNames.countable : Pos.Countable TxNames :=
-  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw))
+  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- Where a read transaction's (`mmaplock`, `statlock`) reader-token pair comes from (round 4,

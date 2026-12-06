@@ -6,7 +6,7 @@
 `etcdapi.Deployment`: the server's address, the server's database directory), passed to both machines'
 programs as a Go value (`deploymentLit d`). Both programs first check `d` (Go's `etcdapi.WellFormed`: the
 address valid, `scw.AddrOk`, the net extension's `Net.addrOk`) and return at once if the check fails, so
-the statement takes no premise on `d`.
+the statement takes no assumption on `d`.
 
 The workload uses only the part of bbolt's API that etcd's backend (`server/storage/backend` at
 `etc/goose.py`'s etcd pin) uses, the way it uses it (the package comment of `etcdapi.go` lists each call
@@ -47,8 +47,9 @@ The machines (`bbolt_etcdapi.crashing d σs`, `bbolt_etcdapi.stable d σc`; `Top
   earlier round's acknowledged commits, through the audit chain.
 
 So in every execution of fewer than `etcdapiStepBound` (`2 ^ 63`) steps along which each machine keeps
-fewer than `etcdapiThreads` (`2 ^ 30`) live threads, no thread of either machine is stuck and none has
-an unrecovered panic (`Robust`, `Robustness/Statement.lean`): every round's history is strictly
+fewer than `etcdapiThreads` (`2 ^ 30`) live threads and every step satisfies the environment assumptions below, no thread of either machine is
+stuck and none has an unrecovered panic (`RobustWithAssumption`, `Robustness/Statement.lean`, judged
+against the extensions' own semantics): every round's history is strictly
 serializable, every acknowledged commit survives the server's crashes (power losses included) and
 defragmentations, a snapshot holds its transaction's database, and the server (bbolt included) never
 panics, under every crash and restart of the server and every fault the net extension allows.
@@ -66,9 +67,12 @@ and the machines and the network to start in their extensions' initial states (n
 connection; the files as on disk, `Fs.FsInit`).
 
 **The extensions are fixed**: `kvraftExts` (the net extension, the Linux file extension, Go's
-reflection) at `etcdapiSemantics`, the file extension's steps restricted by `etcdSQ` (no file system
-call fails) and its crashes by bbolt's crash premise `bbolt.BoltCrashDb` (a validating meta page of a
-file named `db` is not torn). Their environment, in prose: one server per file system, nothing else
+reflection), each at its own semantics (`kvraftExtsSemantics`). **The environment assumptions**
+(`Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb`, on every step of the execution; an execution that takes a step
+they exclude is covered up to that step; until 2026-12-04 the file extension's semantics restricted by
+them, `etcdapiSemantics`, #50): no file operation returns an I/O error where it could succeed and no
+`flock`/`mmap`/`munmap` error (`etcdSQ`: `NoIoErr`, `NoMapLockErr`), and every crash keeps bbolt's crash
+condition `bbolt.BoltCrashDb` (a validating meta page of a file named `db` is not torn). Their environment, in prose: one server per file system, nothing else
 touches its tree, and a crashed server's file system is synced before it restarts or loses power
 (configuration C: Linux 7.0, ext4 with its defaults); the net extension's closed world (no process
 outside the deployment listens at or dials the server's address).
@@ -76,12 +80,13 @@ outside the deployment listens at or dials the server's address).
 **Trusted** beyond Lean's axioms and these extensions' semantics: the Goose translations of the programs
 and of what they reach (etcdapi, bbolt, porcupine, `scw`, `os`, `syscall`, the standard library's
 models), the trusted `net` model, the package assumptions the statement takes (`etcdapi.Assumptions`,
-which includes those of every package etcdapi imports), bbolt's crash premise, and `TopLevelDefs.lean`'s
+which includes those of every package etcdapi imports), bbolt's crash assumption, and `TopLevelDefs.lean`'s
 definitions.
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.TopLevelDefs
+public import GooseLang.Ext.Fs.EnvAssumption
 
 @[expose] public section
 
@@ -95,7 +100,7 @@ namespace bbolt_etcdapi
 
 open NetFs
 
-attribute [local instance] kvraftExts etcdapiSemantics
+attribute [local instance] kvraftExts kvraftExtsSemantics
 
 /-- **bbolt, used as etcd's backend uses it, is robust** (see the file header). -/
 def bbolt_etcd_robust.spec : Prop :=
@@ -104,7 +109,8 @@ def bbolt_etcd_robust.spec : Prop :=
     (d : Deployment) (σs σc : state) (g : GlobalState),
     -- initial state: `d.dir` is a root of the server machine's file system, with nothing in it
     (d.dir ∈ (fsOf σs).fs.roots.map (·.1) ∧ ∀ c, (fsOf σs).lookup (joinPath d.dir [c]) = none) →
-    Robustness.Robust (crashing d σs) (stable d σc) g etcdapiThreads etcdapiStepBound
+    Robustness.RobustWithAssumption (Fs.EnvAssumption etcdSQ bbolt.BoltCrashDb)
+      (crashing d σs) (stable d σc) g etcdapiThreads etcdapiStepBound
 
 end bbolt_etcdapi
 end EtcdGrove

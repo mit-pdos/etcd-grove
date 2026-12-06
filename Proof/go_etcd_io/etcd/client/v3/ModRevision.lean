@@ -5,6 +5,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.ModRevision
 public import Proof.go_etcd_io.etcd.client.v3.InvCmpTypes
+public import Proof.go_etcd_io.etcd.client.v3.InvCmpFrozen
 
 @[expose] public section
 
@@ -29,27 +30,15 @@ theorem ModRevision.wp_proof : ModRevision.spec (GF := GF) (hG := hG) := by
   wp_auto
   wp_apply wp_string_to_bytes key as %ksl ⟨Hks, -⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$v0»
-  iStructNamed «$v0»
-  ipersist Hks
-  ipersist Result
-  ipersist Target
-  ipersist Key
-  ipersist RangeEnd
-  ipersist TargetUnion
+  imod (compareFrozenAt_keyLit _ _ CmpTarget.mod key (DFrac.own 1) ⊤) $$ [«$v0» Hks] with #Hf
+  · iframe «$v0» Hks
+    ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   imodintro
   iapply HΦ
-  unfold cmpAt compareAt compareUnionAt
-  dsimp only [cmpKeyM, CmpTarget.code, CmpOp.code]
-  rw [show (W32 0 : w32) = 0 from rfl]
+  unfold cmpAt
   isplitl []
   · ipureintro; exact Hnn
-  iexists ksl, slice.nil, GoInterface.nil
-  iframe #
-  isplitl []
-  · iapply ownSlice_nil
-  isplitr
-  · ipureintro; rfl
-  ileft; ipureintro; simp
+  iexact Hf
 
 end proof
 

@@ -25,12 +25,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- `as.lockedReadTx()` (read-locks `beMu` around `as.be.ReadTx()` and the transaction's
 `RLock()`): a read transaction of the backend current under `beMu`, locked (`authReadTxLocked`:
-the read resource `R` turned into its held token); `beMu`'s reader slot comes back. -/
+the read resource `R` turned into its held token); `beMu`'s reader slot comes back. Not in the off
+modes (`M.isOn = true`; #89 1d.2 N1: off, the store's invariant holds no backend read contract, and
+every caller returns before it when auth is disabled). -/
 
 abbrev auth.authStore.lockedReadTx.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beRd st R M ∗ R }}
+      beRd st R M ∗ R ∗ ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
   {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLocked tx R M }}
 
