@@ -197,8 +197,8 @@ theorem pbPutReqC_ownedOk
     pbPutReqO_ownCFresh, pbPutReqO_anyC, pbEncC_pbPutReqC]
   dsimp only [pbPutReqO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : PutReqC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : PutReqC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.PutRequest) : IProp GF) ⊢ putReqAny l

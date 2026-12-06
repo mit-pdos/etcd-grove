@@ -349,7 +349,7 @@ theorem newView {bs : BSess} {st sa su sr su' sr' : auth.AuthState} {cs v : GoSt
 /-! ## The writes on the state's encoding -/
 
 theorem usersAt_put {st : auth.AuthState} {m : BktData} {dU : GoString → auth.UserRec} (ur : auth.UserRec)
-    (h : schema.usersAt st m dU) (hs : ur.roles.Pairwise go.GoStringLt) :
+    (h : schema.usersAt st m dU) (hs : ur.roles.Pairwise go.GoStringLt) (hu8 : ∀ r ∈ ur.roles, utf8Valid r) :
     schema.usersAt (auth.putUserRec st ur) (m.insert ur.name (auth.userEncode ur))
       (fun n => if n = ur.name then ur else dU n) := by
   obtain ⟨h1, h2⟩ := h
@@ -366,12 +366,12 @@ theorem usersAt_put {st : auth.AuthState} {m : BktData} {dU : GoString → auth.
       simp only [↓reduceIte, Option.some.injEq] at hl
       subst hl
       simp only [↓reduceIte]
-      refine ⟨trivial, trivial, trivial, hs, ?_⟩
+      refine ⟨trivial, trivial, trivial, hs, ?_, hu8⟩
       rw [auth.putUserRec_noPw]; simp
     · have hn' : n ≠ ur.name := fun e => hn e.symm
       simp only [hn, hn', ↓reduceIte] at hl ⊢
-      obtain ⟨a, b, c, d, e⟩ := h2 n v hl
-      refine ⟨a, b, c, d, ?_⟩
+      obtain ⟨a, b, c, d, e, f⟩ := h2 n v hl
+      refine ⟨a, b, c, d, ?_, f⟩
       rw [auth.putUserRec_noPw, if_neg hn]; exact e
 
 theorem usersAt_del {st : auth.AuthState} {m : BktData} {dU : GoString → auth.UserRec} (name : GoString)
@@ -509,7 +509,7 @@ theorem bktOf_ins (S : Data) (n : GoString) (b : BktData) : bktOf (S.insert n b)
 theorem lkOk_putUser {d : mvcc.KBReal} {bs : BSess} {st : auth.AuthState} {x : BktData × BktData × BktData}
     {w : auth.AuthSess} {k : Nat} (hWf : d.P.Wf) (hhas : d.P.has mvcc.authUsersBI) (ur : auth.UserRec)
     (h : LkOk d bs st x w k) (hb : sint.Z bs.pend + 1 < 2 ^ 58) (hw : w.users ≠ .dels)
-    (hs : ur.roles.Pairwise go.GoStringLt) :
+    (hs : ur.roles.Pairwise go.GoStringLt) (hu8 : ∀ r ∈ ur.roles, utf8Valid r) :
     LkOk d (bs.put mvcc.authUsersBI ur.name (auth.userEncode ur) false true) (auth.putUserRec st ur) x
       { w with users := .puts } (k + 1) where
   hw := h.hw
@@ -540,7 +540,7 @@ theorem lkOk_putUser {d : mvcc.KBReal} {bs : BSess} {st : auth.AuthState} {x : B
     obtain ⟨ha, ⟨dU, hu⟩, hr⟩ := hv
     simp only [BSess.put, authUsersBI_name]
     rw [bktOf_ins_ne _ _ _ _ auth_ne_users.symm, bktOf_ins_ne _ _ _ _ users_ne_roles, bktOf_ins]
-    exact ⟨ha, ⟨_, usersAt_put ur hu hs⟩, hr⟩
+    exact ⟨ha, ⟨_, usersAt_put ur hu hs hu8⟩, hr⟩
 
 /-- **A delete from the users' bucket.** -/
 theorem lkOk_delUser {d : mvcc.KBReal} {bs : BSess} {st : auth.AuthState} {x : BktData × BktData × BktData}
@@ -697,6 +697,12 @@ theorem hk_auth (d : mvcc.KBReal) (n k : GoString) (h : n ∈ authBktL) : d.P.HK
 theorem sb_auth (d : mvcc.KBReal) (n : GoString) (h : n ∈ authBktL) : d.P.SB n = false := by
   simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
   rcases h with rfl | rfl | rfl <;> simp [mvcc.KBReal.P, go_etcd_io.etcd.server.v3.storage.schema.keyName]
+
+theorem hv_auth (d : mvcc.KBReal) (n k v : GoString) (h : n ∈ authBktL) :
+    d.P.hk n k = true → d.P.HV k v := by
+  apply mvcc.KBReal.P_hv_of_ne d
+  simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
+  rcases h with rfl | rfl | rfl <;> decide
 
 theorem fk_auth (n k : GoString) (h : n ∈ authBktL) : ¬ fkKey n k := by
   simp only [authBktL, List.mem_cons, List.not_mem_nil, or_false] at h
@@ -1212,7 +1218,7 @@ theorem lk_put (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := h
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
   wp_apply (@hUP d.γB d.P W Pk d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
-      true true (by decide))
+      (hv_auth d _ kb vb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.put bi kb vb false true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).insert kb vb) := rfl
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
@@ -1263,7 +1269,7 @@ theorem lk_putA (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := 
   ihave Hfk := fkPut_other (hG := hG) d.γB bi.name kb (fk_auth _ kb hbi)
   wp_apply (@hUP d.γB d.P W Pk d.be t bs bk bi key val kb vb hhas hk0 hk1 hpend
       (fun h => absurd h (by rw [sb_auth d _ hbi]; decide)) (fun h => absurd h (fk_auth _ kb hbi))
-      true true (by decide))
+      (hv_auth d _ kb vb hbi) true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hval $Hhk $Hrbp $Hfk] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.put bi kb vb false true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).insert kb vb) := rfl
   icases (rbPut_true d.γB d.P bi.name _).1 $$ Hrbp with ⟨-, Hn⟩
@@ -1795,7 +1801,7 @@ theorem real_batchTxLkR
       ihave #Hbk := schema.authUsers_isBucket hID hName hSafe bk $$ [$Hp2 $Hg]
       iapply (lk_put hUP hRB γ d q0 W Pk Hk t hPw mvcc.authUsersBI (by simp [authBktL, authUsersBI_name]) hP.2.1
         ur.name (auth.userEncode ur) hk0 hk1 st (auth.putUserRec st ur) X w { w with users := .puts }
-        (fun bs x k h hb => lkOk_putUser hPw hP.2.1 ur h hb hw hs)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
+        (fun bs x k h hb => lkOk_putUser hPw hP.2.1 ur h hb hw hs hutf)) $$ [$Hp1 $Hb $Ht] %bk %key %val %Ψ
         [$Hbk $Hkey $Hval $Hlk $Hr1 $Hsw] HΨ
     iapply HΦ
     iframe Hown Hlk Hsw

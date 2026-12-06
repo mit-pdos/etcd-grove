@@ -79,7 +79,7 @@ theorem mvcc.kvsToEvents.wp_proof
     iunfold mvcc.rdCap at Hrc
     icases Hrc $$ %vsl %(mvcc.kvEncode e.kv) Hvsl Htok with ⟨%dqv, Hvb, Hvback⟩
     wp_apply (hUnm vsl e.kv «$r0_ptr» _ dqv) $$ [$Hvb $«$r0»]
-      as ⟨Hvb, %ks', %vs', %st, %uf, %sc, Hp, #Hks', #Hvs'⟩
+      as ⟨Hvb, %ks', %vs', %st, %sc, Hp, #Hks', #Hvs'⟩
     ihave Htok := Hvback $$ Hvb
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
     iStructNamedPrefix Hp "K"
@@ -128,28 +128,19 @@ theorem mvcc.kvsToEvents.wp_proof
         ihave Hpk : («$r0_ptr» ↦
             ({ state' := st, Key' := ks', CreateRevision' := e.kv.createRev,
                ModRevision' := e.kv.modRev, Version' := e.kv.version, Value' := vs',
-               Lease' := e.kv.lease, unknownFields' := uf, sizeCache' := sc } :
+               Lease' := e.kv.lease, unknownFields' := slice.nil, sizeCache' := sc } :
               go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
             [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
         · iapply typedPointsto_combine _ _ _ Hpnn
           simp only [TypedPointsto.typedPointstoDef]
           iframe
-        ihave %Henn := typedPointsto_not_null _ _ _ $$ «$sl0»
-        ipersist Hpk
-        ipersist «$sl0»
-        ihave #Hev : mvcc.evIs «$sl0_ptr» e.ev $$ []
+        imod (mvcc.kvPtrFixed_intro «$r0_ptr» st ks' vs' sc e.kv DFrac.discard DFrac.discard _)
+          $$ [Hpk] with #Hfix
+        · iframe Hpk Hks' Hvs'
+        imod (mvcc.evIs_intro «$sl0_ptr» «$r0_ptr» null _ _ e.ev _) $$ [«$sl0»] with #Hev
         · rw [hev]
-          iunfold mvcc.evIs
-          iexists «$r0_ptr», null, _, slice.nil, _
-          simp only [mvcc.evType, Bool.false_eq_true, ↓reduceIte]
-          iframe «$sl0»
-          isplitr
-          · ipureintro; exact ⟨Henn, Hpnn⟩
-          isplitr
-          · iunfold mvcc.kvPtrFixed
-            iexists ks', vs', st, uf, sc
-            iframe Hks' Hvs' Hpk
-          first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+          simp only [mvcc.evType, mvcc.prevKvIs, Bool.false_eq_true, ↓reduceIte]
+          iframe «$sl0» Hfix
         wp_apply wp_slice_literal (V := Loc) [«$sl0_ptr»]
         isplitr
         · ipureintro; rfl
@@ -185,28 +176,19 @@ theorem mvcc.kvsToEvents.wp_proof
         ihave Hpk : («$r0_ptr» ↦
             ({ state' := st, Key' := ks', CreateRevision' := e.kv.createRev,
                ModRevision' := e.rev.main, Version' := e.kv.version, Value' := vs',
-               Lease' := e.kv.lease, unknownFields' := uf, sizeCache' := sc } :
+               Lease' := e.kv.lease, unknownFields' := slice.nil, sizeCache' := sc } :
               go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
             [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
         · iapply typedPointsto_combine _ _ _ Hpnn
           simp only [TypedPointsto.typedPointstoDef]
           iframe
-        ihave %Henn := typedPointsto_not_null _ _ _ $$ «$sl0»
-        ipersist Hpk
-        ipersist «$sl0»
-        ihave #Hev : mvcc.evIs «$sl0_ptr» e.ev $$ []
+        imod (mvcc.kvPtrFixed_intro «$r0_ptr» st ks' vs' sc { e.kv with modRev := e.rev.main }
+          DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+        · iframe Hpk Hks' Hvs'
+        imod (mvcc.evIs_intro «$sl0_ptr» «$r0_ptr» null _ _ e.ev _) $$ [«$sl0»] with #Hev
         · rw [hev]
-          iunfold mvcc.evIs
-          iexists «$r0_ptr», null, _, slice.nil, _
-          simp only [mvcc.evType, ↓reduceIte]
-          iframe «$sl0»
-          isplitr
-          · ipureintro; exact ⟨Henn, Hpnn⟩
-          isplitr
-          · iunfold mvcc.kvPtrFixed
-            iexists ks', vs', st, uf, sc
-            iframe Hks' Hvs' Hpk
-          first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+          simp only [mvcc.evType, mvcc.prevKvIs, ↓reduceIte]
+          iframe «$sl0» Hfix
         wp_apply wp_slice_literal (V := Loc) [«$sl0_ptr»]
         isplitr
         · ipureintro; rfl

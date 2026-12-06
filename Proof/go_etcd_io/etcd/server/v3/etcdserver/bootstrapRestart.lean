@@ -80,7 +80,7 @@ share** (AR-10 graceful rows, 2026-12-03; coordinator-E's OKs #50 7391515618, 73
 `notes/axiom-review/walarea-share-laws.md`, `restartdirs-bootstrap-posts.md`): the contract's pre lends the files at a
 named area with its share (`walAreaHeld`) and the two directories' claims (`srvRestartDirs`), and its post (`bootOkR`,
 whose WAL slot carries the share) gives them back: `bootstrap` only probes the directories (`TouchDirAll`,
-`IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. (F1, 2026-12-04) The body's steps on the snapshot directory's claim (`snap.snapDirOwn`, inside the invariant `snapDirInvH` the contract lends) are `bootstrapSnapshot`'s (`bootstrap.go:242-285`): `TouchDirAll`'s probe, a regular file's create and remove at `.touch` (`fileutil.go:41,44`, the one name the fact leaves out), and three `RemoveMatchFile`s (`bootstrap.go:251,261,272`; `fileutil.go:178-200`), which only remove. None makes a directory, so the claim's no-directory fact holds after the call as before (`notes/axiom-review/snapdirown-nodir.md`). -/
+`IsDirWriteable`, which removes its `.touch`) and lends the area to `Reopen`. A stronger pre, so the axiom claims less. (F1, 2026-12-04) The body's steps on the snapshot directory's claim (`snap.snapDirOwn`, inside the invariant `snapDirInvH` the contract lends) are `bootstrapSnapshot`'s (`bootstrap.go:242-285`): `TouchDirAll`'s probe, a regular file's create and remove at `.touch` (`fileutil.go:41,44`, the one name the fact leaves out), and three `RemoveMatchFile`s (`bootstrap.go:251,261,272`; `fileutil.go:178-200`), which only remove. None makes a directory, so the claim's no-directory fact holds after the call as before (`notes/axiom-review/snapdirown-nodir.md`). (F1 option 2, 2026-12-04, coordinator-E #50 7420468359, 7427334283) The contract's handle is `snapDirPre ∨ snapDirInvH` (a crash image's pinned handle, or a graceful stop's open one) and its post gives back `snapDirInvH`: the pinned case claims no more than the open one, since the proved `snapDirPre_open` turns `snapDirPre` into `snapDirInvH` by a ghost update, and in the open case the persistent handle comes back unchanged. The body's steps above keep the invariant's stronger form: `.touch` (6 bytes) is the one name they create, so the claim's name-length fact (every name of it holding something, in any crash keeping its committed entries, is at most 255 bytes) holds after the call as before, and during the prefix nothing else in Go touches `member/snap` (rafthttp and the apply loop, the snapshot directory's other users, start after `bootstrap`; `notes/axiom-review/snapdir-pin.md`). -/
 -- (AR-10 graceful rows, step 3, 2026-12-03: `walHistH` says nothing is purged, `d.cut = 0`; step 4, the same day) The
 -- contract's pre takes the files nothing purged, maybe torn (`srvFilesRTA`, `walFilesRT`'s `d.cut = 0`; until then
 -- `srvFilesCHA`, no cut), so `bootOkR`'s `wal.restartOk` (the reopened WAL's history purge-free, `walReopened`'s
@@ -91,6 +91,16 @@ whose WAL slot carries the share) gives them back: `bootstrap` only probes the d
 -- statement, `bootstrapRestartContract_of_core` over `wp_bootstrapRestartBranchT`/`RecoverT`) proves it over the
 -- `links_pending` entries (`notes/bootstrap-restart-s5.md`, "Remaining: B1"): once they are proved, the axiom goes and
 -- `etcd_restart_safe_single_process` takes the linked theorem.
+-- (#88 B9, 2026-12-05, coordinator-E's OK #88 7437441933) The backend's `isBolt` in the post now holds, under
+-- `metalock`, the committed version's synced mark (`metaR`'s `syncedB B C.txid`): exactly what the proved `bolt.Open`
+-- mints, and true of the translated bbolt fork only by its F1 fix (`upamanyus/bbolt@9084601`: `writeMeta` holds
+-- `metalock` across the meta's `fdatasync`) and `Open`'s sync of the whole file before mapping it (c5a6065/2f6fcff:
+-- a restart after a kill between a meta write and its sync). A pin bump that drops either breaks a bbolt proof, not
+-- this axiom silently. Review: `notes/axiom-review/bootstrap-synced.md` (survives) **Nothing purged** (B4-R gap 3(a), 2026-12-05;
+-- coordinator-E #50 7437778064): the pre's files and the post's reopened WAL (`walReopened`, `walHistH`) also say
+-- `d.pur = 0`, the post's from the pre's. This is true with `MaxWALFiles = 0`, which every covered deployment sets
+-- (`srvMonitorsOff`: `MaxWALFiles ↦□ 0` on every start path), so the server never purges: only a purge raises `pur`
+-- (`PurgeDefs.lean`), and a crash keeps it at `0`. If a deployment enables purging, these rows must be revisited.
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof

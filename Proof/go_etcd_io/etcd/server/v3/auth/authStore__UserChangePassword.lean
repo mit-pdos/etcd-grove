@@ -196,7 +196,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -299,10 +299,10 @@ theorem auth.authStore.UserChangePassword.wp_tie
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
       · iunfold authWRx; iframe HT Hfl Hev Hca Hsnap; iexists (GoInterface.ok bi); iframe Hbe Hbeok
-      isplitl [Header]
+      isplitl [Header state sizeCache unknownFields]
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-        · iright; iexists _; iexact Header
+        · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
       iunfold adminOutP
       iright
       iexists st0, (.next (bump st0))
@@ -317,7 +317,7 @@ theorem auth.authStore.UserChangePassword.wp_tie
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
@@ -421,10 +421,10 @@ theorem auth.authStore.UserChangePassword.wp_tie
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
     · iunfold authWRx; iframe HT Hfl Hev Hca Hsnap; iexists (GoInterface.ok bi); iframe Hbe Hbeok
-    isplitl [Header]
+    isplitl [Header state sizeCache unknownFields]
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-      · iright; iexists _; iexact Header
+      · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOutP
     iright
     iexists st0, (.next (bump st0))
@@ -599,7 +599,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
       ipersist Hnsl
       wp_take_receipt as Hrc
-      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+      let urN : UserRec := ⟨name, pwb, ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
       ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
       · iunfold ownUser
         iexists _, _, _, _, _, _
@@ -702,10 +702,10 @@ theorem auth.authStore.UserChangePassword.wp_tieB
       · ileft; iexact HPost
       isplitl [Hbe HT Hfl Hca]
       · iunfold authWRxB; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
-      isplitl [Header]
+      isplitl [Header state sizeCache unknownFields]
       · iunfold respOk; isplitr
         · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-        · iright; iexists _; iexact Header
+        · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
       iunfold adminOutP
       iright
       iexists st0, (.next (bump st0))
@@ -720,7 +720,7 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
     ipersist Hnsl
     wp_take_receipt as Hrc
-    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk⟩
+    let urN : UserRec := ⟨name, [], ur.roles, ur.noPassword, ur.optsUF, ur.optsOk, ur.npOk⟩
     ihave Hnu : ownUser «$r0_ptr» urN $$ [«$r0»]
     · iunfold ownUser
       iexists _, _, _, _, _, _
@@ -824,10 +824,10 @@ theorem auth.authStore.UserChangePassword.wp_tieB
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
     · iunfold authWRxB; iframe HT Hfl Hev Hca Hsnap; iframe Hbe Hbeok
-    isplitl [Header]
+    isplitl [Header state sizeCache unknownFields]
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-      · iright; iexists _; iexact Header
+      · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOutP
     iright
     iexists st0, (.next (bump st0))

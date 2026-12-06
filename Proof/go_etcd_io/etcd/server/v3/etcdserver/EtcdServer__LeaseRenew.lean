@@ -293,7 +293,7 @@ local macro "renew_forward" : tactic => `(tactic| (
   · iPkgInit
   ihave Hlh : (go_etcd_io.etcd.server.v3.lease.leasehttp.leasehttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Plh
-  icases Hlh with ⟨⟨%pfx, #Hpfx⟩, -⟩
+  icases Hlh with ⟨#Hpfx, -⟩
   (try wp_auto)
   -- `for _, url := range leader.PeerURLs`
   ihave IH : iprop(∃ (j : w64) (u : GoString), "i" ∷ i_ptr ↦ j ∗ "url" ∷ url_ptr ↦ u ∗
@@ -496,7 +496,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
   iunfold srvReadFieldsAtM at Hw
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
   iunfold srvPeerRt at Hprt
-  icases Hprt with ⟨%rt, #Hrtf, %Hrt⟩
+  icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
+  iunfold transport.peerRtOk at Hrt
+  icases Hrt with ⟨%Hrt, -⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []

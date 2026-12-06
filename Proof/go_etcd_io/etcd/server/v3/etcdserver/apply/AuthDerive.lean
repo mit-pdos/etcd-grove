@@ -45,17 +45,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): `HasRole` (it
-reads `u.Roles` of an axiomatized `authpb.User`) and the admin requests, each a `csContract`
+/-- **`isAuthStore`'s clauses assumed of the real store** (see the file header): the admin requests, each a `csContract`
 (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests: their write side is not
 translated), with the write right `RW` of the auth buckets (D22, 2026-10-23), admitted in the mode
-`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`). -/
+`M` only (`adminAdmitted`, the auth plan's E2i: in the mode `on` vacuous, `isAuthStoreAdmin_on`; since
+#89 step 1d.0, 2026-12-05, in every mode). -/
 def isAuthStoreAdmin (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF)
     (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(∃ ai : GoInterfaceOk, ⌜st = GoInterface.ok ai⌝ ∗
-    □ (∀ (u r : GoString),
-      {{ ⌜adminAdmitted M⌝ }} (App (App (Val #(methods ai.ty go!"HasRole" ai.v)) (Val #u)) (Val #r))
-      {{ (b : Bool), RET #b; True }}) ∗
     □ (∀ (B : mvcc.KBReal) (Pre Q Post : IProp GF),
       {{ ⌜adminAdmitted M⌝ ∗ ⌜M.isOn = true⌝ ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗
           bkRT B ∗ BT B ∗ RW }}
@@ -73,18 +70,27 @@ def isAuthStoreAdmin (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoF
           respHdrOk etcdserverpb.AuthenticateResponse resp ∗ applyErrIs err ∗ RW }}) ∗
     authReqContractN ai go!"UserAdd" etcdserverpb.AuthUserAddResponse Pk f BT RW
       (fun r n => iprop(∃ nob : Bool, auth.userAddReqIs r n nob)) M ∗
-    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW M ∗
+    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserDeleteIs r n)) M ∗
+    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW
+      (fun r => iprop(∃ m : ChangePasswordModel, authUserChangePasswordIs r m)) M ∗
+    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW
+      (fun r => iprop(∃ ur : GoString × GoString, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝)) M ∗
+    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserGetIs r n)) M ∗
+    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW
+      (fun r => iprop(∃ nr : GoString × GoString, authUserRevokeRoleIs r nr)) M ∗
     authReqContractN ai go!"RoleAdd" etcdserverpb.AuthRoleAddResponse Pk f BT RW authRoleAddIs M ∗
-    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW M)
+    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW
+      (fun r => iprop(∃ nw : GoString × Option auth.PermW, authRoleGrantPermissionIs r nw)) M ∗
+    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleGetIs r n)) M ∗
+    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW
+      (fun r => iprop(∃ rke : GoString × GoString × GoString, authRoleRevokePermissionIs r rke)) M ∗
+    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleDeleteIs r n)) M ∗
+    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
+    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW (fun _ => iprop(True)) M)
 
 instance isAuthStoreAdmin_persistent (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc)
     (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) (M : auth.AuthMode) :
@@ -313,7 +319,7 @@ theorem adminVerdict_isOn (M : auth.AuthMode) (ai : Option auth.AuthInfo) (err :
 its mode `M`, with the reader resource `auth.authRd st R M`: the permission checks,
 `IsAdminPermitted` (on a message and on `nil`), `IsAuthEnabled` and `Revision` from the store's
 proofs, with their verdicts (the auth plan's S3, 2026-10-23: until then the derivation was in the
-mode `any`); `HasRole` and the admin requests from the contract `isAuthStoreAdmin` (see the file
+mode `any`); the admin requests from the contract `isAuthStoreAdmin` (see the file
 header). -/
 theorem isAuthStore_of_authInv
     (hPut : auth.authStore.IsPutPermitted.spec (GF := GF) (hG := hG))
@@ -329,7 +335,7 @@ theorem isAuthStore_of_authInv
       isAuthStore (auth.authIface st) Pk f BT (auth.authRd st R M) M RW := by
   iintro ⟨#Hpkg, #Hinv, #Hadm⟩
   iunfold isAuthStoreAdmin at Hadm
-  icases Hadm with ⟨%ai', %Hai', #HHas, #HAE, #HAD, #HAu, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
+  icases Hadm with ⟨%ai', %Hai', #HAE, #HAD, #HAu, #H1, #H2, #H3, #H4, #H5, #H6, #H7, #H8,
     #H9, #H10, #H11, #H12, #H13⟩
   have Hai'' : ai' = interface.mk (go.GoType.PointerType auth.authStore.ty) #st := by
     unfold auth.authIface at Hai'; cases Hai'; rfl
@@ -392,7 +398,6 @@ theorem isAuthStore_of_authInv
     isplitl []
     · iapply adminVerdict_isOn M (some info) err $$ Hv
     · iexact Hv
-  iframe HHas
   isplitr
   · iintro !> %Φ !> Hrd HΦ
     iunfold auth.authRd at Hrd
@@ -464,7 +469,7 @@ theorem isAuthStore_isAuthEnabled (st : Loc) (Pk : mvcc.KBReal → IProp GF) (f 
         {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdict M b }}) := by
   iintro #H
   iunfold isAuthStore at H
-  icases H with ⟨%ai, %Hai, -, -, -, -, -, #HEn, -⟩
+  icases H with ⟨%ai, %Hai, -, -, -, -, #HEn, -⟩
   have Hai' : ai = interface.mk (go.GoType.PointerType auth.authStore.ty) #st := by
     unfold auth.authIface at Hai; cases Hai; rfl
   subst Hai'

@@ -25,8 +25,9 @@ consistent index `c₀ ≥ p₀.appliedi`), 2e's `srvClosers s ds`; `srvStarted`
 6. The loop: on `applyc` (`applyc_recv` with the cursor): a batch with `B.prev = k`, the cursor at
    `B.last`; schedule `applyAll(&ep, &ap)` (`Schedule.NewJob.spec` with `funcOk` from
    `EtcdServer.applyAll.spec`: pre the chain end at `k = B.prev`, post at `B.last`). On
-   `expiredLeaseC` (3c's `expiredCh`: a slice of expired leases, delivered only when
-   `γ.cfg.leaseExpiry`): `revokeExpiredLeases.spec`. On `errorc` (`srvNode_errorc`: 2f's
+   `expiredLeaseC` (3c's `expiredCh`: a slice of expired leases, in every configuration;
+   `γ.cfg.leaseExpiry = true` from `NewServer`'s `leaseBootRes` since #89):
+   `revokeExpiredLeases.spec`. On `errorc` (`srvNode_errorc`: 2f's
    `errChanOk`; the transport's critical errors, `stopWithDelay`'s "removed" error): log, return.
    On `s.stop` (2e's stop request): return.
 7. The deferred shutdown: close `stopping`; `cancel()`; `sched.Stop()` (`□ True`) gives back the

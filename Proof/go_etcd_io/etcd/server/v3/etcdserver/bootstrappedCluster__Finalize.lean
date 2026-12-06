@@ -154,7 +154,10 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms _ $$ Hmem0 with ⟨HmemL, HmemA⟩
     imod membership.rcDgSlot_fresh bc.cl' dp _ $$ [Hdgf Hdgp] with Hdg
     · iframe Hdgf Hdgp
-    imod membership.rcLockInv_boot bc.cl' ms _ rp hsz $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
+    imod membership.rcLockInv_boot bc.cl' ms _
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken')) rp
+        ⟨hsz, membership.memUrlsOk_self _⟩ (bootGo.memMap_voters _ _)
+        $$ [HmemL Hrm Hrmm Hver Hdg] with ⟨%γcv, Hinv, Hhalf⟩
     · isplitl [HmemL]
       · iexact HmemL
       isplitr
@@ -170,12 +173,14 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [Hver]
       · iexact Hver
       iexact Hdg
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
+    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv
+        (membership.memUrls (bootGo.memMap U cfg.InitialClusterToken'))) ⊤ (membership.rcMutexAddr bc.cl')
       $$ Hmu [Hinv] with #Hmtx
     · inext; iexact Hinv
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
-      iexists γcv
+      iunfold membership.isRaftClusterU
+      iexists _, γcv
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the cluster's `be` field with the apply thread's half of the version slot
@@ -186,6 +191,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       iexists γcv, false
       iunfold membership.rcVerAppAt
       iframe Hhalf
+      iexists _
       iunfold membership.isRaftClusterV
       iexact Hmtx
     -- `membership.ValidateMaxLearnerConfig(cfg.MaxLearners, c.cl.Members(), false)`
@@ -219,6 +225,12 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iexact Hbk
     isplitl [Hbw]
     · iexact Hbw
+    -- (mrm-noax, 2026-12-05) the members buckets' claim tokens apart (`Finalize`'s post: the first start's kept)
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
+      (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
+      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
     isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
     · iunfold bootNewPostIn
       isplitr
@@ -248,6 +260,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HSr]
       · iexact HSr
       iexact HTok
+    isplitl [HTokM]
+    · iexact HTokM
     by_cases herr : err = GoInterface.nil
     · iright
       isplitr
@@ -294,7 +308,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · ileft
       ipureintro; exact herr
   · -- a restart
-    obtain ⟨Hbx, Himg, Hloc⟩ := Hr Hhw
+    obtain ⟨Hbx, Himg, Hloc1, Hloc2, Hvot⟩ := Hr Hhw
+    have Hloc : (mem' !! id).isSome ∧ GMap.size mem' ≤ 2 ^ 62 := ⟨Hloc1, Hloc2⟩
     have hRecO := hRec false
     simp only [Bool.false_eq_true, ↓reduceIte] at hRecO
     simp only [↓reduceIte]
@@ -355,23 +370,36 @@ theorem bootstrappedCluster.Finalize.wp_proof
     try wp_auto
     icases (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).1 $$ HRB with ⟨HRBc, HRBo⟩
     icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HRd with ⟨HRd, Hslot⟩
-    -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after
+    -- (recover-b5 B5, 2026-12-04) the cluster's buckets' claim tokens, for `Recover`, rejoined after;
+    -- (mrm-noax, 2026-12-05, coordinator-E #50 7433436655) the members buckets' made permanent (`rbNoClaim`),
+    -- for `Recover`'s read and the restart's `buildConfStateFromV3store`, the `cluster` bucket's lent
     ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
-      (fun n => membership.clusterBkts n ∨ ¬ membership.clusterBkts n)
+      (fun n => membership.memberBkts n ∨ ¬ membership.memberBkts n)
       (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).1 $$ HTok
-    icases (backend.rbClaimToks_split d.γB d.P membership.clusterBkts (fun n => ¬ membership.clusterBkts n)
-      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokC, HTokO⟩
-    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl)
+    icases (backend.rbClaimToks_split d.γB d.P membership.memberBkts (fun n => ¬ membership.memberBkts n)
+      (fun _ h1 h2 => h2 h1)).1 $$ HTok with ⟨HTokM, HTok⟩
+    imod backend.rbClaimToks_noClaim d.γB d.P membership.memberBkts _ $$ HTokM with #HnNC
+    have hcl : ∀ n, n = go!"cluster" → ¬ membership.memberBkts n := by
+      intro n h; subst h; unfold membership.memberBkts; decide
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).1 $$ HTok
+    icases (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).1 $$ HTok
+      with ⟨HTokC, HTokO⟩
+    wp_apply (hRecO bc.cl' d (W d.γB) (Pk d.γB) _ ∅ mem' 1 id cid lgc ms rp ∅ null dp Himg Hloc Hcl Hm Hmr)
       $$ [$Hmpkg $Hapkg $Hmu $Hlid $Hcc $Hclg $Hlgok $Hmem0 $Hrm $Hrmm $Hver $Hdg $HclBe $HB $Hslot $Ho
-        $HRBc $HTokC]
+        $HRBc $HTokC $HnNC]
       as ⟨HclBe, HRBc, HTokC, %Hclnn, Hmu, Hslot, Ho, %ms', %rp', %vp', Hmem, %Hms', Hrm, Hrmm, Hver, Hvx,
         Hdg⟩
-    ihave HTok := (backend.rbClaimToks_split d.γB d.P membership.clusterBkts
-      (fun n => ¬ membership.clusterBkts n) (fun _ h1 h2 => h2 h1)).2 $$ [HTokC HTokO]
+    ihave HTok := (backend.rbClaimToks_split d.γB d.P (· = go!"cluster")
+      (fun n => ¬ membership.memberBkts n ∧ n ≠ go!"cluster") (fun _ h1 h2 => h2.2 h1)).2 $$ [HTokC HTokO]
     · iframe HTokC HTokO
-    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun _ => True)
-      (fun n => membership.clusterBkts n ∨ ¬ membership.clusterBkts n)
-      (fun n => ⟨fun _ => Classical.em _, fun _ => trivial⟩)).2 $$ HTok
+    ihave HTok := (backend.rbClaimToks_set d.γB d.P (fun n => ¬ membership.memberBkts n)
+      (fun n => n = go!"cluster" ∨ (¬ membership.memberBkts n ∧ n ≠ go!"cluster"))
+      (fun n => ⟨fun h => (Classical.em (n = go!"cluster")).elim Or.inl (fun h' => Or.inr ⟨h, h'⟩),
+        fun h => h.elim (hcl n) (fun h' => h'.1)⟩)).2 $$ HTok
     ihave HRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HRd Hslot]
     · iframe HRd Hslot
     ihave HRB := (backend.rbOwnIn_split_compl d.γB membership.clusterBkts _).2 $$ [HRBc HRBo]
@@ -380,7 +408,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
     icases membership.memAt_halve bc.cl' ms' _ $$ Hmem with ⟨HmemL, HmemA⟩
     imod membership.rcVerSlot_recovered bc.cl' vp' $$ [Hver Hvx] with ⟨%γcv, %nv, Hslot, Hhalf⟩
     · iframe Hver Hvx
-    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv) ⊤ (membership.rcMutexAddr bc.cl')
+    imod sync.init_Mutex (membership.rcLockInv (GF := GF) bc.cl' γcv (membership.memUrls mem')) ⊤
+        (membership.rcMutexAddr bc.cl')
       $$ Hmu [HmemL Hrm Hrmm Hslot Hdg] with #Hmtx
     · inext
       iunfold membership.rcLockInv
@@ -388,7 +417,9 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HmemL]
       · iexact HmemL
       isplitr
-      · ipureintro; exact Hms'.2
+      · ipureintro; exact ⟨Hms'.2, membership.memUrlsOk_self mem'⟩
+      isplitr
+      · ipureintro; exact Hvot
       isplitr
       · iunfold membership.rcLocalIn
         iexists id
@@ -399,7 +430,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
       iframe Hrm Hrmm Hslot
       iapply membership.rcDgSlot_null
       iexact Hdg
-    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv $$ []
+    ihave #HrcV : membership.isRaftClusterV (GF := GF) bc.cl' γcv (membership.memUrls mem') $$ []
     · iunfold membership.isRaftClusterV
       iexact Hmtx
     -- (AR-8) the apply thread's half of the version slot
@@ -407,10 +438,13 @@ theorem bootstrappedCluster.Finalize.wp_proof
     · iunfold membership.rcVerApp
       iexists γcv, nv
       iunfold membership.rcVerAppAt
-      iframe Hhalf HrcV
+      iframe Hhalf
+      iexists _
+      iexact HrcV
     ihave #Hrc : membership.isRaftCluster (GF := GF) bc.cl' $$ []
     · iunfold membership.isRaftCluster
-      iexists γcv
+      iunfold membership.isRaftClusterU
+      iexists _, γcv
       iexact HrcV
     ihave #Hcvm := clusterVersionMono_of hV bc.cl' Hclnn $$ [$Hmpkg $Hrc]
     -- `if c.databaseFileMissing(s) { ... }`: false, the backend's file existed
@@ -489,6 +523,8 @@ theorem bootstrappedCluster.Finalize.wp_proof
       isplitl [HSr]
       · iexact HSr
       iexact HTok
+    isplitr
+    · iexact HnNC
     by_cases herr : err = GoInterface.nil
     · iright
       isplitr

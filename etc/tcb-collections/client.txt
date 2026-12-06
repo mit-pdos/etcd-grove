@@ -16,7 +16,6 @@ axiom WithRequireLeader.wp_proof
 axiom addrClaim
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
-axiom endpoint.RequiresCredentials.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
@@ -76,7 +75,6 @@ axiom v3rpc.pbWatchResponseT_reg
 axiom withVersion.wp_proof
 axiom zap.Stack.wp_proof
 opaque apply.backendUnderQuota
-opaque apply.irrDecodeRest
 opaque grpcCliPI
 opaque grpcRepModelOf
 opaque grpcRepliesFit

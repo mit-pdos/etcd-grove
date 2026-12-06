@@ -16,7 +16,7 @@ definition is mvcc's (`InvStore.lean`), shared by both.
 **The components** (each with the hook's `P f` where it writes the backend):
 * `isAuthStore st P f RD` (`auth.AuthStore`): the permission checks (`Is*Permitted`, with the
   caller's reader resource `RD` and the key's length bound) return some error and keep the
-  caller's `AuthInfo`; `HasRole`, `IsAuthEnabled` (with `RD`), `Revision` return; every
+  caller's `AuthInfo`; `IsAuthEnabled` (with `RD`), `Revision` return; every
   other method is a `csContract` and returns, for a response, `nil` or a fresh one whose
   `Header` can be set (`respHdrOk`).
 * `isApplyLessor le γ P f` (`lease.Lessor`): the txn package's `isTxnLessor`, and `Grant`
@@ -149,25 +149,32 @@ def bkRT (B : mvcc.KBReal) : IProp GF :=
 /-! ## The auth store -/
 
 /-- **Whether the auth store's admin requests are admitted** in the mode `M` (the auth plan's E2i,
-2026-10-26): in the mode `off`; in the modes `on γa` and `any` not yet. `isAuthStore`'s admin
-clauses (`HasRole`, `AuthEnable`, `AuthDisable`, `Authenticate`, the user and role requests) take
-it: in the mode `on` they need the admin side's authority `auth.authOwn` and the step premises
-`auth.stepOk` (`apply/AuthSteps.lean`), which the request's admission will carry once the server's
-workload admits an auth request (`rqOk` admits none: `notes/decisions.md`, "E2i of the auth plan").
-In the mode `on` the clauses are then vacuous, and the real store meets them
-(`isAuthStoreAdmin_on`). -/
-def adminAdmitted (M : auth.AuthMode) : Prop := M.isOn = false
+2026-10-26; #89 step 1d.0, 2026-12-05, coordinator-E #89 7444500563, route B): in no mode.
+`isAuthStore`'s admin clauses (`AuthEnable`, `AuthDisable`, `Authenticate`, the user and role
+requests) take it, so they are vacuous: the server's workload admits no auth request (`rqOk`
+admits none, `rqOkM .off` is `rqOk .none`: `notes/decisions.md`, "E2i of the auth plan"), so no
+closed result applies them. Until 1d.0 they were admitted in the mode `off` (`M.isOn = false`),
+which the trusted `auth.NewAuthStore` then claimed for the real store with no user. In the mode
+`on` they would need the admin side's authority `auth.authOwn` and the step premises
+`auth.stepOk` (`apply/AuthSteps.lean`), which the request's admission will carry; the real store
+meets the vacuous clauses there (`isAuthStoreAdmin_on`). A server workload admitting admin
+requests (an auth-on/off switch, an admitted `AuthEnable`) would revisit this definition. -/
+def adminAdmitted (_M : auth.AuthMode) : Prop := False
 
 theorem adminAdmitted_on (γa : auth.AuthNames) : ¬ adminAdmitted (.on γa) := by
-  simp [adminAdmitted, auth.AuthMode.isOn]
+  simp [adminAdmitted]
 
-/-- An auth-store method taking a request `r` and returning `(resp, err)` with `resp` of type
+/-- An auth-store method taking a request `r` that holds what `Is r` says of it (read-only:
+the apply package's request model, so `r` not nil) and returning `(resp, err)` with `resp` of type
 `T`: a `csContract` (a write under the batch lock, or none), with the write right `RW` of the
 rest buckets it writes (D22, 2026-10-23: the backend over every bucket), given back; admitted in
-the mode `M` only (`adminAdmitted`, E2i). -/
-def authReqContract (ai : GoInterfaceOk) (m : GoString) (T : Type) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) (M : auth.AuthMode) : IProp GF :=
+the mode `M` only (`adminAdmitted`, E2i). (#89 step 1b, 2026-12-04;
+`notes/axiom-review/newauthstore-nofit.md`: until then the request was any `r : Loc`, false of
+the Go code, which dereferences it: `UserDelete(nil)`, `UserGrantRole(nil)`, ... panic; `Is` is
+`True` only for `UserList`/`RoleList`, which do not read it.) -/
+def authReqContract (ai : GoInterfaceOk) (m : GoString) (T : Type) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) (BT : mvcc.KBReal → IProp GF) (RW : IProp GF) (Is : Loc → IProp GF) (M : auth.AuthMode) : IProp GF :=
   iprop(□ (∀ (r : Loc) (B : mvcc.KBReal) (Pre Q Post : IProp GF),
-    {{ ⌜adminAdmitted M⌝ ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} (App (Val #(methods ai.ty m ai.v)) (Val #r))
+    {{ ⌜adminAdmitted M⌝ ∗ Is r ∗ csContractA (Pk B) f Pre Q Post ∗ bkWT B ∗ bkRT B ∗ BT B ∗ RW }} (App (Val #(methods ai.ty m ai.v)) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ bkRT B ∗ BT B ∗
         respHdrOk T resp ∗ applyErrIs err ∗ RW }}))
 
@@ -216,9 +223,10 @@ lock with invariant `P` and hook `f`, and whose request side takes the caller's 
 `RD` (2026-10-14, unit A2: the real store's methods read-lock its `RWMutex`es and the backend's
 read transaction, a reader slot each; `auth.authRd st R` of the real store). The permission checks,
 `IsAdminPermitted`, `IsAuthEnabled` and `Revision` are the real store's (`isAuthStore_of_authInv`,
-`AuthDerive.lean`); `HasRole` and the admin requests (`AuthEnable` ...) are its contract
-(`isAuthStoreAdmin`, the premise), admitted in the mode `off` only (`adminAdmitted`; the auth plan's
-E2i, 2026-10-26: in the mode `on` vacuous, the real store's `isAuthStoreAdmin_on`).
+`AuthDerive.lean`); the admin requests (`AuthEnable` ...) are its contract
+(`isAuthStoreAdmin`, the premise), admitted in no mode (`adminAdmitted`; the auth plan's
+E2i, 2026-10-26: in the mode `on` vacuous, the real store's `isAuthStoreAdmin_on`; #89 step 1d.0,
+2026-12-05: in the mode `off` too, until then admitted there).
 
 **Its mode `M`** (`auth.AuthMode`; 2026-10-14, unit T1, as a boolean; 2026-10-23, the auth plan's
 A0, with the verdicts): in the mode `off` the store is disabled and stays so (Go's `isOpPermitted`
@@ -233,6 +241,26 @@ which is what the real store's proofs give until the auth plan's track S (`AuthD
 take and give back the right to write the auth buckets (the real store's, `∃ r, backend.rbOwn γB
 r`: its writes change the backend's tracked buckets); the server's environment has none (`AEnv.RW
 = False`), its workload admitting no auth request.
+
+**Its requests** (#89 step 1b, 2026-12-04; `notes/axiom-review/newauthstore-nofit.md`): each
+admin request clause takes the request read-only (the apply package's request model, as the
+decoded `InternalRaftRequest` holds it, so not nil), and `UserGrantRole`'s a valid-UTF-8 role
+(the decoded request's, `irrUtf8`; as the mode `on`'s `AdminReq.nameOk`): `UserGrantRole` appends
+it to the user's `Roles`, a proto3 `string`, which `UnsafePutUser`'s `Marshal` refuses otherwise
+(`lg.Panic`; `nonissues/etcd-auth-putuser-invalid-utf8-role.md`). **The auth buckets idle and decodable** (#89 step
+1c-A, 2026-12-05, coordinator-E #89 7442619791): the server's write right (`srvRestRW`, which `authApplyOk`'s lens
+lends) holds the auth buckets idle (`rbOwnIn`: no write pending, so the store's `ReadTx` readers, `UserGet`,
+`UserList`, `RoleGet`, see the lent contents) and decodable (`authRecsOk`: user records with UTF-8 roles, role
+records), and every clause gives them back so; until then any contents with any write pending, and every reader of
+a record `lg.Panic`ed on garbage a holder put there (`notes/axiom-review/newauthstore-reqclause.md`, A;
+`newauthstore-1c.md`, the read view under a held batch session).
+
+**No `HasRole`** (#89 step 1c, the same review's B and C): until then a clause
+`{{ ⌜adminAdmitted M⌝ }} HasRole u r {{ True }}`, false of Go (the method takes the batch lock,
+`LockInsideApply`, which runs the post-lock hook, and reads the backend, a nil dereference once it is
+closed), deleted: its one user, `authApplierV3.RoleGet` (`apply/auth.go:235`), calls `HasRole` only when
+`IsAdminPermitted` fails, which the admitted mode `off` excludes (`IsAdminPermitted`'s clause returns
+`nil` there).
 
 **`IsAdminPermitted(nil)`** (the last clause; the auth plan's S3, 2026-10-23): the API layer's
 admin guards pass `AuthInfoFromCtx`'s answer, `nil` for a request without a token, and the real
@@ -251,9 +279,6 @@ def isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) 
       {{ a ↦{dq} info ∗ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #a))
       {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ RD ∗ applyErrIs err ∗
           ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M (some info) err }}) ∗
-    □ (∀ (u r : GoString),
-      {{ ⌜adminAdmitted M⌝ }} (App (App (Val #(methods ai.ty go!"HasRole" ai.v)) (Val #u)) (Val #r))
-      {{ (b : Bool), RET #b; True }}) ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAuthEnabled" ai.v)) (Val #()))
       {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdict M b }}) ∗
     □ ({{ True }} (App (Val #(methods ai.ty go!"Revision" ai.v)) (Val #()))
@@ -275,18 +300,27 @@ def isAuthStore (st : GoInterface) (Pk : mvcc.KBReal → IProp GF) (f : GoFunc) 
           respHdrOk etcdserverpb.AuthenticateResponse resp ∗ applyErrIs err ∗ RW }}) ∗
     authReqContractN ai go!"UserAdd" etcdserverpb.AuthUserAddResponse Pk f BT RW
       (fun r n => iprop(∃ nob : Bool, auth.userAddReqIs r n nob)) M ∗
-    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW M ∗
+    authReqContract ai go!"UserDelete" etcdserverpb.AuthUserDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserDeleteIs r n)) M ∗
+    authReqContract ai go!"UserChangePassword" etcdserverpb.AuthUserChangePasswordResponse Pk f BT RW
+      (fun r => iprop(∃ m : ChangePasswordModel, authUserChangePasswordIs r m)) M ∗
+    authReqContract ai go!"UserGrantRole" etcdserverpb.AuthUserGrantRoleResponse Pk f BT RW
+      (fun r => iprop(∃ ur : GoString × GoString, authUserGrantRoleIs r ur ∗ ⌜utf8Valid ur.2⌝)) M ∗
+    authReqContract ai go!"UserGet" etcdserverpb.AuthUserGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authUserGetIs r n)) M ∗
+    authReqContract ai go!"UserRevokeRole" etcdserverpb.AuthUserRevokeRoleResponse Pk f BT RW
+      (fun r => iprop(∃ nr : GoString × GoString, authUserRevokeRoleIs r nr)) M ∗
     authReqContractN ai go!"RoleAdd" etcdserverpb.AuthRoleAddResponse Pk f BT RW authRoleAddIs M ∗
-    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW M ∗
-    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW M ∗
-    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW M ∗
+    authReqContract ai go!"RoleGrantPermission" etcdserverpb.AuthRoleGrantPermissionResponse Pk f BT RW
+      (fun r => iprop(∃ nw : GoString × Option auth.PermW, authRoleGrantPermissionIs r nw)) M ∗
+    authReqContract ai go!"RoleGet" etcdserverpb.AuthRoleGetResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleGetIs r n)) M ∗
+    authReqContract ai go!"RoleRevokePermission" etcdserverpb.AuthRoleRevokePermissionResponse Pk f BT RW
+      (fun r => iprop(∃ rke : GoString × GoString × GoString, authRoleRevokePermissionIs r rke)) M ∗
+    authReqContract ai go!"RoleDelete" etcdserverpb.AuthRoleDeleteResponse Pk f BT RW
+      (fun r => iprop(∃ n : GoString, authRoleDeleteIs r n)) M ∗
+    authReqContract ai go!"UserList" etcdserverpb.AuthUserListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
+    authReqContract ai go!"RoleList" etcdserverpb.AuthRoleListResponse Pk f BT RW (fun _ => iprop(True)) M ∗
     □ ({{ RD }} (App (Val #(methods ai.ty go!"IsAdminPermitted" ai.v)) (Val #(null : Loc)))
       {{ (err : GoInterface), RET #err; RD ∗ applyErrIs err ∗
           ⌜M.isOn = false → err = GoInterface.nil⌝ ∗ auth.adminVerdict M none err }}))

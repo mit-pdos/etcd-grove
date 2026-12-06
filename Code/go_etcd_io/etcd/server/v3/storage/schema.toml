@@ -49,6 +49,10 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # commit, for `AlarmStore.restore`, proved over the backend's specs
   "alarmBackend.CreateAlarmBucket", "alarmBackend.GetAllAlarms", "alarmBackend.unsafeGetAllAlarms",
   "alarmBackend.ForceCommit",
+  # (alarm-noax, 2026-12-05) the alarm backend's put and delete, for `AlarmStore.Activate`/`Deactivate`,
+  # proved over the backend's specs and `proto.Marshal`'s of an `AlarmMember`
+  "alarmBackend.MustPutAlarm", "alarmBackend.mustUnsafePutAlarm", "alarmBackend.MustDeleteAlarm",
+  "alarmBackend.mustUnsafeDeleteAlarm",
   # (bootstrap restart S4-A, 2026-12-02, #34) `bootstrapBackend`'s schema check `Validate` (schema.go)
   # with its body and its callees' in this package: the storage version's detection
   # (`unsafeValidate`, `UnsafeDetectSchemaVersion`, version.go's `UnsafeReadStorageVersion`), the local
@@ -72,7 +76,17 @@ translate = ["!*", "UnsafeReadConsistentIndex", "ReadConsistentIndex", "UnsafeUp
   # (ax-codec item 3, 2026-12-03) the conf state's save (confstate.go), with its body: proved over the
   # encoding/json model's `Marshal` (dispatching to raftpb's generated `ConfState.JSONModelMarshalPtr`)
   # instead of a trust-boundary axiom (notes/ax-codec.md)
-  "MustUnsafeSaveConfStateToBackend"]
+  "MustUnsafeSaveConfStateToBackend",
+  # (msm-noax, 2026-12-04) the member backend's save (membership.go), with its body: proved over the
+  # encoding/json model's `Marshal` (dispatching to membership's generated `Member.JSONModelMarshalPtr`)
+  # and the backend's batch-tx specs instead of a trust-boundary axiom
+  "membershipBackend.MustSaveMemberToBackend",
+  # (mrm-noax, 2026-12-05) the member backend's read (membership.go: `MustReadMembersFromBackend`,
+  # `readMembersFromBackend`; member.go: `UnsafeReadMembers`, `mustParseMemberIDFromBytes`), with bodies: proved
+  # over the backend's read-tx specs, snapshotmeta's `ReadMembers` and the encoding/json model's decode of a
+  # `**Member` instead of a trust-boundary axiom
+  "membershipBackend.MustReadMembersFromBackend", "membershipBackend.readMembersFromBackend",
+  "UnsafeReadMembers", "mustParseMemberIDFromBytes"]
 # (etcd-grove#32, 2026-11-23) the `init` function trusted: a model that does nothing
 # (TrustedCode/go_etcd_io/etcd/server/v3/storage/schema.lean; until then names-only, the axiom `initFuncsOk`)
 trusted = ["init.0"]
@@ -84,7 +98,11 @@ imports = ["!*", "github.com/Masterminds/semver/v3", "go.etcd.io/etcd/api/v3/ver
   # (recover-proof, R-B4) `DowngradeInfoFromBackend`'s decoding of the record
   "encoding/json", "go.etcd.io/etcd/server/v3/etcdserver/version",
   # (ax-codec item 3) `MustUnsafeSaveConfStateToBackend`'s argument
-  "go.etcd.io/raft/v3/raftpb"]
+  "go.etcd.io/raft/v3/raftpb",
+  # (msm-noax) `MustSaveMemberToBackend`'s argument
+  "go.etcd.io/etcd/server/v3/etcdserver/api/membership",
+  # (mrm-noax) `UnsafeReadMembers`'s callee
+  "go.etcd.io/etcd/server/v3/storage/schema/snapshotmeta"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

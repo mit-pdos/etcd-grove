@@ -182,7 +182,7 @@ theorem snapObsAR (cl : Cluster) (γA : ApplyNames) (γ : backend.BNames) (P : b
   icases Hbl with ⟨%mm, Hmt, HTM, -⟩
   icombine Hmt Hmq gives %Hm1
   iunfold metaTMR at HTM
-  icases HTM with ⟨%S, Hk, %HmS, #Hrow, -⟩
+  icases HTM with ⟨⟨%S, Hk, %HmS, #Hrow, -⟩, -⟩
   iunfold backend.hkOwn at Hk Hhk
   icombine Hk Hhk gives %Hd
   -- (2026-11-02, the backend-auth-split stage) the cluster's buckets idle, the others a part:
@@ -673,7 +673,7 @@ theorem mergedCreate_window_replay
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt⟩
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, Hlv⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
   iunfold apply.bkRT at Hrt
@@ -821,7 +821,7 @@ theorem mergedCreate_window_replay
     iframe Hst Hab Hca Hmi
     isplitl [Hmr]
     · iunfold apply.applyTok; iframe Hmr
-    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Hrdt Hopn Hra Hw Hbe Hg HbPl]
+    isplitl [Hua Hub Hop Hcr Hws Hakv HmB Hrdt Hopn Hra Hw Hbe Hg HbPl Hlv]
     · iunfold srvApplyKVCore
       isplitl [Hua]
       · iexact Hua
@@ -839,14 +839,14 @@ theorem mergedCreate_window_replay
         iframe Hop
         iunfold srvApi.crOwn
         iexact Hcr
-      isplitl [Hbe Hg HbPl Hrdt Hopn]
+      isplitl [Hbe Hg HbPl Hrdt Hopn Hlv]
       · iunfold srvBeOwn
         iexists d
         iframe Hbe Hg HbRO HbPl
         isplitr
         · ipureintro; exact hd
         iunfold apply.bkRT
-        iframe Hrdt Hopn
+        iframe Hrdt Hopn Hlv
       isplitl [Hra]
       · iexact Hra
       iexact Hw

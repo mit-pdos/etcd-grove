@@ -3,8 +3,9 @@
 // reliance an explicit panic.
 //
 // Common assumptions: cc is a connection made by grpc.NewClient whose resolver reports only
-// addresses bound (Grpc.addrAt) to the contracts the snippet names; the program's messages fit
-// (Grpc.msgsFit).
+// addresses bound (Grpc.addrAt) to the contracts the snippet names; each message sent fits
+// (Content.fits of its content: a premise of the call that sends it, attemptOk_call, cliSend_send,
+// and of a handler's reply, unaryOut, srvSend_send).
 package grpc
 
 import (

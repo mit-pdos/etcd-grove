@@ -80,6 +80,7 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeKVRest
 public import Proof.go_etcd_io.etcd.client.v3.PerTypeLease
+public import Proof.go_etcd_io.etcd.client.v3.LeaseRespCodec
 public import Proof.context.ReqKeys
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.go_etcd_io.etcd.client.v3.KVService
@@ -1570,10 +1571,9 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
     inext
     iintro %resp %err ⟨Hlt, Hlg, Hrd, Hsr, Hout⟩
     iunfold compactOutIs at Hout
-    icases Hout with (⟨%Herr, %h, %v, %log, Hhd, Hh, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
-    · ipersist Hhd
-      ihave %Hhn := typedPointsto_not_null _ _ _ $$ Hh
-      iStructNamed Hh
+    icases Hout with (⟨%Herr, %h, %log, #Hhd, %Hhn, Hids, Revision, -, -, #Hlc, %Hl⟩ | ⟨%Herr, #HaE⟩)
+    · iunfold apply.hdrFields at Hids
+      icases Hids with ⟨%c0, %m0, %t0, %l0, ClusterId, MemberId, RaftTerm, LeaderId⟩
       ipersist Revision
       -- the header's log is short: a floor of the store's committed log (`kvLogLb_len`)
       ihave #Hkvi2 := srvKVInvs_of_read s E ρ.rd $$ Hsrd'
@@ -1589,7 +1589,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
       ileft
       isplitr
       · ipureintro; exact Herr
-      iexists h, v.Revision'
+      iexists h, W64 ((log.length : Int) - 1)
       iframe Hhd
       isplitl [ClusterId MemberId RaftTerm LeaderId]
       · iunfold v3rpc.hdrW
@@ -1602,8 +1602,7 @@ theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF
         ileft
         isplitr
         · ipureintro
-          rw [Hl.2.2]
-          have h2 := Hl.2.1
+          have h2 := Hl.2
           have h3 := Hlp
           intro heq
           have := congrArg (fun w : w64 => uint.Z w) heq
@@ -3911,9 +3910,9 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
   inext
   iintro %resp %err ⟨HS, Hout, -, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -3929,12 +3928,13 @@ theorem etcd_leaseGrantHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w6
     iexists (LeaseGrantRespM.mk (HdrM.mk cid mid rv t ld) id ttl e)
     isplitl []
     · simp only [pbLeaseGrantResponse]
-      unfold leaseGrantRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hok.2
-      iexists h
-      iframe #
-      ipureintro; exact Hhn
+      iapply (leaseGrantRespSend_of_cells resp h cid mid rv t ld id ttl e Hok.2)
+      iframe Hhf Hid Httl He Hrpb
+      unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+      isplitr
+      · ipureintro; exact Hhn
+      iframe Hcid Hmid Hrev Ht Hl Hhpb
+      ipureintro; exact ufWire_nil _
     · iunfold etcdLeaseGrantSpecAny, etcdLeaseGrantSpecAnyW at Hspec
       iapply Hspec
       · ipureintro; exact Hid0
@@ -3976,7 +3976,7 @@ theorem etcd_leaseRevokeHandlerOk (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   iunfold v3rpc.leaseRevokeOut at Hout
   icases Hout with (⟨%Hok, Hh⟩ | %Herr)
   · iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid

@@ -54,13 +54,6 @@ def swift.rowsOk (st : sp.RState) (O : GMap (Nat × sp.CmdId) swift.RowV) : Prop
     | some rv => rv = swift.rowsOf st b y ∧ y ∈ st.locAt b
     | none => swift.rowsOf st b y = swift.rowEmpty
 
-theorem swift.find?_cons_key {α β : Type} [DecidableEq α] (a : α) (v : β) (l : List (α × β))
-    (a' : α) : ((((a, v) :: l).find? (·.1 == a')).map Prod.snd) =
-      if a = a' then some v else (l.find? (·.1 == a')).map Prod.snd := by
-  by_cases h : a = a'
-  · subst h; simp
-  · simp [List.find?_cons, h]
-
 theorem swift.rowsOf_preaccepted (st : sp.RState) (b : Nat) (y : sp.CmdId) (D P : List sp.CmdId)
     (b' : Nat) (y' : sp.CmdId) :
     swift.rowsOf (st.preaccepted b y D P) b' y' =

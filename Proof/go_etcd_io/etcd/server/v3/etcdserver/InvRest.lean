@@ -34,6 +34,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AppliedTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvCindex
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.RestModel
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.IdleRead
 public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm.Defs
@@ -165,38 +166,9 @@ theorem membership.membersOfBk_empty [GooseExts] (bm br : Option backend.BktData
   rw [hm, hr]
   exact Prod.ext (GMap.ext fun _ => rfl) (GMap.ext fun _ => rfl)
 
-/-- **Buckets the apply thread wrote decode to the members it wrote** (2026-11-04, the restart
-plan's R2b-3d gap 3, the user's approval; a trust-boundary axiom on the opaque `membersOf`; route B,
-2026-11-25: with the learner flag; B3, 2026-12-04: over the defined `membersOf` and `memberEnc`, a
-claim about Lean functions the round trip `memDecodeT (memberEncB …)` will prove, its removed-map part
-proved now, `membersOf_decodeRm`). Suppose the `members` bucket's entries are exactly some members'
-records under their own ids (`memberKey mm.id ↦ memberEnc mm`, ids distinct), and the
-`members_removed` bucket's keys are exactly the ids `rs`'s keys. Then the members read are those
-members, by id, with their learner flags; with their peer URLs too when those are valid UTF-8 (`hu`);
-and the removed are `rs`. Go (at the etcd pin `6b942d23f`: `server/storage/schema/membership.go:97-117`,
-`readMembersFromBackend`, the members through `schema/snapshotmeta/read.go:54-79`, `ReadMembers`):
-each member is keyed by `MustParseMemberID` of its key, which is `types.IDFromString` of
-`BackendMemberKey`'s hex, so the id back; one record per key, so the members read are exactly `ms`'s
-ids. Each value is `json.Unmarshal`led into `m := &Member{ID: memberID}`, which inverts `json.Marshal`
-of a non-nil `*Member` (`api/membership/member.go:29-47`: `RaftAttributes`' `PeerURLs` as
-`"peerURLs"`, `IsLearner bool` as `"isLearner,omitempty"`, written iff true and read back as written,
-unset meaning `false`). `json.Marshal` coerces invalid UTF-8 in strings to U+FFFD, so a peer URL that
-is not valid reads back changed (`notes/axiom-review/members-decode.md`, the review's refutation of the
-draft without `hu`); the learner flag is a boolean and the id a key, which no coercion touches (as
-`apply.memberEnc_id_learner`), so they need no `hu` (`examples/axiomcx/memberslearner`: an
-`IsLearner` saved `true` or `false` reads back the same, beside a peer URL that is not valid UTF-8).
-(Each removed key gives `removed[id] = true`: `membersOf_decodeRm`, a theorem; until B3 the axiom's
-third conjunct.) Its `br`, `rs` and `hr` are kept from the three-conjunct statement. -/
-axiom membership.membersOf_decode [GooseExts] (bm br : Option backend.BktData)
-    (ms : List apply.MemberM) (rs : List w64)
-    (hm : ∀ k v, (bm.getD ∅).lookup k = some v ↔
-      ∃ mm ∈ ms, k = apply.memberKey mm.id ∧ v = apply.memberEnc mm)
-    (hnd : (ms.map (·.id)).Nodup)
-    (hr : ∀ k, ((br.getD ∅).lookup k).isSome = true ↔ ∃ id ∈ rs, k = apply.memberKey id) :
-    (∀ id, ((membership.membersOf bm br).1 !! id).map (·.2) =
-      (ms.find? (·.id = id)).map (·.isLearner)) ∧
-    ((∀ mm ∈ ms, ∀ u ∈ mm.peerURLs, utf8Valid u) → ∀ id, (membership.membersOf bm br).1 !! id =
-      (ms.find? (·.id = id)).map (fun mm => (mm.peerURLs, mm.isLearner)))
+/- `membership.membersOf_decode` (buckets the apply thread wrote decode to the members it wrote), a
+trust-boundary axiom here from 2026-11-04 to 2026-12-04, is the theorem `membership.membersOf_decode_holds`
+(`MemberRoundTrip.lean`, from the round trip `membership.memDecodeT_encB`). -/
 
 /-- **The removed members read are the removed keys' ids** (B3, 2026-12-04: `membersOf_decode`'s third
 conjunct until then, a theorem of the fold): `readMembersFromBackend` sets `removed[id] = true` for
@@ -641,15 +613,136 @@ def srvRestOwn (M : auth.AuthMode) (γB : backend.BNames) (c : Loc) (r : apply.R
     ⌜memIdOk r.mem ∧ restPresent r.bk⌝)
 
 
-/-- **The server's `AEnv.RW`**: the backend's tracked buckets' client half at some value, **the
+/-- **The auth buckets of the buckets `r` decode** (#89 step 1c, 2026-12-05;
+`notes/axiom-review/newauthstore-reqclause.md`, A): every value of `authUsers` is a user record's
+encoding (`proto.Marshal` of an `authpb.User`) whose roles are valid UTF-8, every value of
+`authRoles` a role record's. What every reader of a record needs: `UnsafeGetUser`/`UnsafeGetAllUsers`
+and `UnsafeGetRole`/`UnsafeGetAllRoles` `lg.Panic` when `proto.Unmarshal` fails
+(`storage/schema/auth_users.go:56-70`, `:96-105`, `auth_roles.go` likewise), and protobuf-go's
+decoder refuses a non-UTF-8 proto3 `string` (`User.roles`). True of etcd: the auth store is the only
+writer of the two buckets, and it puts only `Marshal`'s output, of roles granted by decoded requests
+(`UserGrantRole`'s valid-UTF-8 role). -/
+def authRecsOk (r : GMap GoString backend.BktData) : Prop :=
+  (∀ n v, ((r.lookup go!"authUsers").getD ∅).lookup n = some v →
+    ∃ ur : auth.UserRec, v = auth.userEncode ur ∧ ∀ x ∈ ur.roles, utf8Valid x) ∧
+  (∀ n v, ((r.lookup go!"authRoles").getD ∅).lookup n = some v →
+    ∃ rr : auth.RoleRec, v = auth.roleEncode rr)
+
+/-- `authRecsOk` reads only the two auth buckets: a put into another bucket keeps it. -/
+theorem authRecsOk_insert_ne (r : GMap GoString backend.BktData) (b : GoString) (v : backend.BktData)
+    (hu : b ≠ go!"authUsers") (hr : b ≠ go!"authRoles") (h : authRecsOk r) :
+    authRecsOk (r.insert b v) := by
+  unfold authRecsOk at *
+  rw [GMap.lookup_insert_ne _ _ hu, GMap.lookup_insert_ne _ _ hr]
+  exact h
+
+/-- `authRecsOk` reads only the two auth buckets: buckets agreeing on them keep it. -/
+theorem authRecsOk_congr (r r' : GMap GoString backend.BktData)
+    (hu : r.lookup go!"authUsers" = r'.lookup go!"authUsers")
+    (hr : r.lookup go!"authRoles" = r'.lookup go!"authRoles") (h : authRecsOk r) :
+    authRecsOk r' := by
+  unfold authRecsOk at *
+  rw [← hu, ← hr]
+  exact h
+
+/-- **The server's `AEnv.RW`**: the backend's tracked buckets' client half at some value `r`, **the
 rest buckets present** (what the stores' writers the workload does not reach would need:
 `SetDowngradeInfo`'s `MustSaveDowngradeToBackend` puts in `cluster`, the alarm store's
 `MustPutAlarm` in `alarm`, the auth store's writers in theirs, each fatal on a missing bucket;
-2026-11-02, the cluster-rows stage, until then any value; the lessor's put right, drawn from it
-without the presence fact, is a separate follow-up; the apply thread holds the half at its model
-in `srvRestOwn` and never lends it). -/
+2026-11-02, the cluster-rows stage, until then any value; the apply thread holds the half at its model
+in `srvRestOwn` and never lends it). (#89 step 1c-A, 2026-12-05, coordinator-E #89 7442619791, option
+(1); `notes/axiom-review/newauthstore-reqclause.md`, A, and `newauthstore-1c.md`) **The auth buckets
+idle and decodable**: their part is `rbOwnIn` (no write of a session to them pending since the last
+`Unlock` handed the part, so a read transaction begun later, `UserGet`'s, `UserList`'s and `RoleGet`'s
+`ReadTx`, sees `r` there: `batchTxBuffered.Unlock` writes the puts back into the read buffer and
+commits when a delete is pending, etcd-io/etcd#17119, the Go basis `authRecoverOk` also uses) and
+`authRecsOk r` (every user record `proto.Unmarshal`s, with UTF-8 roles, every role record does). Every
+lender of the right gives the auth buckets back so: the auth store's clauses (each writing method
+`Unlock`s, the read-only ones write nothing), and the alarm store, the cluster and the lessor, which
+take only their own buckets' parts (`srvRestRW_lend`). Until then the whole half `rbOwn γB r`, any
+contents with any write pending: false for `auth.NewAuthStore`'s clauses (a holder could make the
+records undecodable, in the writer's contents or only in the read view, and every reader of one
+`lg.Panic`s). The other buckets are a part (`rbPart`), any write pending, as before. -/
 def srvRestRW (γB : backend.BNames) : IProp GF :=
-  iprop(∃ r, backend.rbOwn γB r ∗ ⌜restPresent r⌝)
+  iprop(∃ r, backend.rbOwnIn γB auth.authBkts r ∗ backend.rbPart γB (fun n => ¬ auth.authBkts n) r ∗
+    ⌜restPresent r ∧ authRecsOk r⌝)
+
+/-- **The cluster's write right** (#89 step 1c-A, 2026-12-05): the part of the cluster's buckets
+(`members`, `members_removed`, `cluster`), present (`SetDowngradeInfo`'s `MustSaveDowngradeToBackend`
+puts in `cluster`, fatal on a missing bucket). What `clusterApplyOk`'s and `clusterApplyRest`'s write
+right lends (until then the whole `srvRestRW`): the cluster's rows write only its buckets. -/
+def srvClusterRW (γB : backend.BNames) : IProp GF :=
+  iprop(∃ r, backend.rbPart γB membership.clusterBkts r ∗
+    ⌜∀ n, membership.clusterBkts n → (r.lookup n).isSome = true⌝)
+
+/-- Contents agreeing with `r'` on the names `L` (present in `r'`) and with `r` elsewhere. -/
+theorem rbMerge_exists (r r' : GMap GoString backend.BktData) (L : List GoString)
+    (h : ∀ n ∈ L, (r'.lookup n).isSome = true) :
+    ∃ m : GMap GoString backend.BktData, (∀ n ∈ L, m.lookup n = r'.lookup n) ∧
+      (∀ n, n ∉ L → m.lookup n = r.lookup n) := by
+  induction L with
+  | nil => exact ⟨r, fun _ hn => absurd hn List.not_mem_nil, fun _ _ => rfl⟩
+  | cons a L ih =>
+    obtain ⟨m, h1, h2⟩ := ih (fun n hn => h n (List.mem_cons.mpr (Or.inr hn)))
+    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h a (List.mem_cons.mpr (Or.inl rfl)))
+    refine ⟨m.insert a v, fun n hn => ?_, fun n hn => ?_⟩
+    · by_cases e : n = a
+      · subst e; rw [GMap.lookup_insert, hv]
+      · rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]
+        exact h1 n ((List.mem_cons.mp hn).resolve_left e)
+    · have e : n ≠ a := fun e => hn (List.mem_cons.mpr (Or.inl e))
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm e)]
+      exact h2 n (fun h' => hn (List.mem_cons.mpr (Or.inr h')))
+
+/-- **The write right lends the part of any finite set `S` of buckets not the auth store's**
+(#89 step 1c-A), with the rest buckets present, given back at any contents with `S` present: the
+auth buckets stay idle and decodable, the others as they were. -/
+theorem srvRestRW_lend [go_etcd_io.etcd.server.v3.storage.backend.Assumptions] (γB : backend.BNames)
+    (S : GoString → Prop) (L : List GoString)
+    (hS : ∀ n, S n ↔ n ∈ L) (hA : ∀ n, S n → ¬ auth.authBkts n) :
+    srvRestRW (GF := GF) γB ⊢ ∃ r : GMap GoString backend.BktData,
+      backend.rbPart γB S r ∗ ⌜restPresent r⌝ ∗
+      (∀ r' : GMap GoString backend.BktData, ⌜∀ n, S n → (r'.lookup n).isSome = true⌝ -∗
+        backend.rbPart γB S r' -∗ srvRestRW γB) := by
+  have hset : ∀ n, (¬ auth.authBkts n) ↔ (S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) := by
+    intro n
+    by_cases hs : S n
+    · exact ⟨fun _ => Or.inl hs, fun _ => hA n hs⟩
+    · exact ⟨fun h => Or.inr ⟨h, hs⟩, fun h => h.elim (fun h' => absurd h' hs) And.left⟩
+  have hd : ∀ n, S n → (¬ auth.authBkts n ∧ ¬ S n) → False := fun _ h1 h2 => h2.2 h1
+  iintro Hrw
+  iunfold srvRestRW at Hrw
+  icases Hrw with ⟨%r, Ha, Hn, %Hp⟩
+  ihave Hn := (backend.rbPart_set (GF := GF) γB (fun n => ¬ auth.authBkts n)
+    (fun n => S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) r hset).1 $$ Hn
+  icases (backend.rbPart_split (GF := GF) γB S (fun n => ¬ auth.authBkts n ∧ ¬ S n) r hd).1 $$ Hn
+    with ⟨HS, Ho⟩
+  iexists r
+  iframe HS
+  isplitr
+  · ipureintro; exact Hp.1
+  iintro %r' %hr' HS'
+  obtain ⟨m, h1, h2⟩ := rbMerge_exists r r' L (fun n hn => hr' n ((hS n).2 hn))
+  have hnL : ∀ n, auth.authBkts n → n ∉ L := fun n ha hn => hA n ((hS n).2 hn) ha
+  iunfold srvRestRW
+  iexists m
+  isplitl [Ha]
+  · iapply (backend.rbOwnIn_congr (GF := GF) γB auth.authBkts r m (fun n hn => (h2 n (hnL n hn)).symm)).1 $$ Ha
+  isplitl [HS' Ho]
+  · iapply (backend.rbPart_set (GF := GF) γB (fun n => ¬ auth.authBkts n)
+      (fun n => S n ∨ (¬ auth.authBkts n ∧ ¬ S n)) m hset).2
+    iapply (backend.rbPart_split (GF := GF) γB S (fun n => ¬ auth.authBkts n ∧ ¬ S n) m hd).2
+    isplitl [HS']
+    · iapply (backend.rbPart_congr (GF := GF) γB S r' m (fun n hn => (h1 n ((hS n).1 hn)).symm)).1 $$ HS'
+    · iapply (backend.rbPart_congr (GF := GF) γB (fun n => ¬ auth.authBkts n ∧ ¬ S n) r m
+        (fun n hn => (h2 n (fun hL => hn.2 ((hS n).2 hL))).symm)).1 $$ Ho
+  ipureintro
+  refine ⟨fun n hn => ?_, authRecsOk_congr r m ?_ ?_ Hp.2⟩
+  · by_cases hL : n ∈ L
+    · rw [h1 n hL]; exact hr' n ((hS n).2 hL)
+    · rw [h2 n hL]; exact Hp.1 n hn
+  · exact (h2 _ (hnL _ (Or.inr (Or.inl rfl)))).symm
+  · exact (h2 _ (hnL _ (Or.inr (Or.inr rfl)))).symm
 
 /-- **The server's `AEnv.RO` with its objects' backend parts `H`** (D22 receiver epochs, S7c,
 2026-10-23): `srvRestOwn` and `H`, the halves of the backend fields of the objects that write the
@@ -733,6 +826,11 @@ as Go's `UnsafeForEach`/`UnsafeRange` visit nothing in it) are as the apply thre
   its id the key's (`mm.id = id`: otherwise `json.Unmarshal` sets `ID` from the JSON, `TestKeyIdMismatch`)
   and its strings valid UTF-8 (`utf8Ok`), and nothing else: so `MustReadMembersFromBackend` decodes the
   bucket to exactly `ms` (`membersDecode`, a non-nil member per key);
+  (recover-proof, 2026-12-04, ledger; #50 7423479027) and its peer-URL nil flag set only on an empty list
+  (`peerNil = true → peerURLs = []`): `memberEnc` reads the flag only then (`memberEncB`), so the bytes cannot tell
+  a flagged member with peer URLs from an unflagged one, while `memberAt` ties the flag to a nil slice; without it
+  `RaftCluster.Recover.spec` was false (`notes/recover-proof.md`, "recover-proof (2026-12-04)"). `restModel`'s
+  members satisfy it (`restModel_peerCanon`);
 * `members_removed`: empty (no member removed: `rcLockInv`'s empty `removed`);
 * `cluster`: no version, or the one `SetVersion` saves (`semverNorm v`) of a version `semver.MustParse`
   parses and `MustDetectDowngrade` accepts for this server (`semverValid`, `semverAtMostServer`), and no
@@ -746,7 +844,9 @@ def membership.memBucketsOk (ms : GMap w64 apply.MemberM)
     (mem rem cl : Option backend.BktData) : Prop :=
   -- `members`: each member of `ms` under its own id's key, its JSON, its strings valid UTF-8 ...
   (∀ id mm, ms !! id = some mm →
-    mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok) ∧
+    mm.id = id ∧ (mem.getD ∅).lookup (apply.memberKey id) = some (apply.memberEnc mm) ∧ mm.utf8Ok ∧
+      -- (recover-proof, 2026-12-04) its peer-URL nil flag only on an empty list
+      (mm.peerNil = true → mm.peerURLs = [])) ∧
   -- ... and nothing else
   (∀ k v, (mem.getD ∅).lookup k = some v → ∃ id, k = apply.memberKey id ∧ (ms !! id).isSome) ∧
   -- `members_removed`: empty
@@ -1395,7 +1495,7 @@ theorem membership.memDecPostT_readAt (bk : GMap GoString backend.BktData) (k : 
   obtain ⟨h1, h2, h3⟩ := Hst
   iunfold membership.memDecPostT at Hpost
   icases Hpost with ⟨%v', Hl, Hpus, -, %Hv⟩
-  obtain ⟨hid, hil, -, -, -⟩ := Hv
+  obtain ⟨hid, hil, -, -, -, -⟩ := Hv
   iexists st.m.peerURLs, st.m.isLearner
   isplitr
   · ipureintro

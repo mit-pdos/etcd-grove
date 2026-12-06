@@ -51,6 +51,16 @@ namespace etcd_dist
 
 open Iris Iris.BI go_etcd_io.raft.v3 go_etcd_io.etcd.server.v3.etcdserver
 
+/-- The identifier cluster's namespace is inside the boot law's mask (B4 S8: moved here from `MemberBootHolds.lean`,
+for the boot's `idKeyFact_pfxOk` in `MemberCrashBoot.lean`). -/
+theorem idClusterN_sub_bootMask :
+    (↑idClusterN : CoPset) ⊆ ⊤ \ ↑memberCrash.memberGenN := by
+  unfold idClusterN memberCrash.memberGenN
+  intro p hp
+  rw [Iris.Std.LawfulSet.mem_diff]
+  exact ⟨CoPset.mem_full, fun h' => ndot_ne_disjoint nroot
+    (by decide : "idutil_cluster" ≠ "memberGenSlot") p ⟨hp, h'⟩⟩
+
 /-! ## The boot (P3) -/
 
 section boot
@@ -73,12 +83,15 @@ def memberClOk (C : MemberCl) : Prop :=
 /-- **P3: a generation's boot** (design §4.3, row "boot of any gen"; kvnet's `kvGen_boot` without the keep, which
 the run fills: `memberKeepInv`). From the boot log's marshalling (`bootMarshal`, per heap: the program's package
 initialization gives it) and the generation's `memberGen`, an update to `NewServer`'s ghost rows:
-* a first start (`memberFirst`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
-  no compaction, lease mode `.none`, and the WAL area fresh (`wal.bootRes cfg`);
+* a first start (`memberFirstL`): `memberBoot` at the member's raft names with its registry name `r`, auth off,
+  no compaction, lease mode `.none`, and the member's areas with a first start's leftovers (`wal.bootResLeftD0 cfg`, settled, B4 S10;
+  B4 S3, 2026-12-04: until then a first start's fresh areas, `wal.bootRes cfg`, at the prefix's first key);
 * a restart (`memberRestart`): `memberRestartBoot` at the restarted names `ρ` (`restartNames ρo ρ`) of the
   incarnation `ρo` that wrote the files, and the image the crash left (`srvCrashImage`);
-in both, the KV names agree with the cluster's (`kvCongr`).
-To be proved from `memberBoot_of_slice` (`etcdstart/AllocN.lean:360`) and `memberRestartFacts_alloc`
+in both, the KV names agree with the cluster's (`kvCongr`), and (B4 S8, 2026-12-04) the ids' prefixes' map is the
+cluster's (`memberNmOk`; a restart's writer's too, `ρo.ids.gen = ρ.ids.gen`), so that the boot records the prefix's
+`idPfxInv` at the cluster's map in the generation slot.
+To be proved from `memberBoot_of_sliceK` (`etcdstart/AllocN.lean`) and `memberRestartFacts_alloc`
 (`etcdstart/Restart.lean:226`); proved as `memberGen_boot_law_holds` (`MemberBootHolds.lean`, P3-2). The restart
 case's `kvCongr ρ.rd.kv C.γk` comes from `memberRestart`'s `⌜kvCongr ρo.rd.kv C.γk⌝` (`restartNames` keeps it),
 which the crash laws give from the keeps' `kvCongr k.ρo.rd.kv C.γk` (`memberKeepR`), which the keep
@@ -92,11 +105,12 @@ abbrev memberGen_boot.law (C : MemberCl) (cfg : go_etcd_io.etcd.server.v3.config
   memberClOk C →
   ⊢ bootMarshal C.ps C.ctxs C.bl -∗ memberGen C cfg id ={⊤ \ ↑memberCrash.memberGenN}=∗
     (∃ (ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF) (r : GName),
-        ⌜kvCongr ρ.rd.kv C.γk⌝ ∗
-        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootRes cfg) ∨
+        ⌜memberNmOk C.γk ρ⌝ ∗
+        etcdstart.memberBoot { C.γ with reg := r } C.ctxs ρ E₀ Φs id false .none ∗ wal.bootResLeftD0 cfg) ∨
     (∃ (ρo ρ : ReqNames) (E₀ : apply.AEnv GF) (Φs : w64 → w64 → List w8 → GName → IProp GF)
         (γ' : SrvRaft),
-        ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ kvCongr ρ.rd.kv C.γk⌝ ∗
+        ⌜(∃ r : GName, γ' = { C.γ with reg := r }) ∧ restartNames ρo ρ ∧ memberNmOk C.γk ρ ∧
+          ρo.ids.gen = ρ.ids.gen⌝ ∗
         etcdstart.memberRestartBoot γ' ρ E₀ Φs id ∗ srvCrashImage γ' ρo id cfg.DataDir')
 
 end boot
@@ -132,15 +146,17 @@ def memberKeepRK (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.confi
 
 /-- **What the run of generation `L` keeps for its crash, the stopped case included**: T7's `memberKeep` (a first
 generation's `KeepF L`, or a running restartable run's `memberKeepR` with the open backend keep `KeepB L`), or a
-stopped run's (`memberKeepRK` at the closed backend keep `KeepBc`); or (P4-16, the pre-boot case) a bare first keep `KeepF L` with the cluster's
-facts and no credit: a crash before the slot is allocated, whose crash law is B4 at the law's own credit. -/
+stopped run's (`memberKeepRK` at the closed backend keep `KeepBc`); or (P4-16, the pre-boot case) the generation's untouched
+`memberGen` with the cluster's facts and no credit: a crash before the slot is allocated, whose crash law is B4's at
+`memberKeepP` (B4 S6, 2026-12-04: until then a bare first keep `KeepF L`, which held the slot's phases too, whose
+`n = true` case needs a second credit). -/
 def memberKeepS (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepF : GooseLocalGS GF → IProp GF) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberKeep C cfg id KeepF KeepB L ∨
     memberKeepRK C cfg id KeepBc L ∨
-    (memberClusterFacts C ∗ KeepF L))
+    (memberClusterFacts C ∗ ▷ etcd_dist.memberGen C cfg id))
 
 /-- The namespace of a generation's keep slot. -/
 def memberKeepN : Namespace := nroot.@"memberKeep"
@@ -295,9 +311,19 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
       have hl := congrArg List.length hn
       rw [bootSnap.snapDBName_length] at hl
       simp at hl
+  -- (F1 option 2, phase B) nor at the probe's name `.touch`
+  have hDt : ∀ x ∈ Dw ++ [i0], V'.now.entry J go!".touch" ≠ some (.file x) := by
+    intro x hx hxi
+    rcases List.mem_append.1 hx with hx | hx
+    · exact notInArea hwf h1 h2 hrR hxi (hwp.2.2 x hx)
+    · simp only [List.mem_singleton] at hx
+      subst hx
+      obtain ⟨-, hn⟩ := hwf.2.2.2.2 J _ J _ _ hxi hdb
+      have hl := congrArg List.length hn
+      simp at hl
   have hlaw := snapCrash.snapDir_crash_law_holds (GF := GF) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ _ _ Q true V' (Dw ++ [i0]) R J
     (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ)
-    (fun j => monoNatLbOwn γm (uint.nat j + 1)) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hfs hfs' hV2 hJ hD
+    (fun j => monoNatLbOwn γm (uint.nat j + 1)) (fun j => monoNatLbOwn γm (uint.nat j + 1)) hfs hfs' hV2 hJ hD hDt
   have hslot : ∀ i, snapCrash.snapSlot (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i =
       snapCrash.snapSlotF (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') J V' i :=
     fun i => backend.onFs_some hfs' _
@@ -314,7 +340,7 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     iapply (show srvImageM γ.authOn γ j Dt ⊢ srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ j Dt from
       srvImageM_gen G ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ.authOn γ j Dt)
     iexact Hj
-  imod hlaw $$ Hlc2 Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', Hrest⟩
+  imod hlaw $$ Hlc2 Hsnap Hcr Hrm Himgg Hkf [Hrest] Hown Hslots with ⟨%Dk, Hsnap', Hspre, Hrest⟩
   · isplitr
     · iexact Hsh
     · iexact Hrest
@@ -372,6 +398,12 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
       snapDirKeep (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
         (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
     iexact Hsnap'
+  isplitl [Hspre]
+  · iapply (show snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') γd
+        (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ⊢
+      snapDirPre (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.snapDirOf cfg.DataDir') (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γd (srvImageM (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ.authOn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ)
+        (fun j => monoNatLbOwn (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, ki0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γm (uint.nat j + 1)) from .rfl)
+    iexact Hspre
   iexact Hreg
 
 /-- **The member's crash law** (T7; `memberGen_crash.law` at `memberKeep`), over the named hypotheses of the tasks
@@ -385,7 +417,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
     (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB) :
+    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hB : bkImage.memberBackend.law cfg id KeepB) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeep C cfg id KeepF KeepB) Q := by
   intro L L' V' hL hL'
   have hR := memberKeepR_crash_law_holds C cfg id KeepB Q hQ hA1 hB L L' V' hL hL'
@@ -396,9 +428,10 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeep at Hk
-  icases Hk with ⟨Hcf, Hlc2, (HF | HR)⟩
-  · imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+  icases Hk with ⟨#Hcf, Hlc2, (HF | HR)⟩
+  · imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ [Hlc2 HF] Hlc Hcr Hrest Hic Hosi
       with Hm
+    · iunfold memberKeepFC; iframe Hcf Hlc2 HF
     imodintro
     iunfold etcd_dist.memberGen
     isplitl [Hcf]
@@ -411,7 +444,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
 
 /-- **P6: T7's crash law with the stopped case**: `memberGen_crash.law` at `memberKeepS`, from
-`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, T10's
+`memberGen_crash_law_holds`'s hypotheses (the crash premise's W1 `hQ` and bbolt's `hA1`, B4 `hB4`, B4's pre-boot law `hP`, T10's
 `memberBackend.law` at the open backend keep `hB`) and the same law at the closed backend keep `KeepBc` (`hBc`: the
 closed-backend case of design §4.4, to be proved at `KeepBc`'s instance through the proved `fileHoldsMDur_crash`,
 `FileDur.lean:244`: no axiom). The running cases are `memberGen_crash_law_holds`, the stopped case
@@ -422,7 +455,8 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
     (Q : OsState → OsState → Prop)
     (hQ : ∀ st st', Q st st' → WalFs.W1 walCodec st st')
     (hA1 : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
-    (hB4 : memberFirstCrash.law C cfg id KeepF Q) (hB : bkImage.memberBackend.law cfg id KeepB)
+    (hB4 : memberFirstCrash.law C cfg id (memberKeepFC C KeepF) Q) (hP : memberFirstCrash.law C cfg id (memberKeepP (GF := GF) C cfg id) Q)
+    (hB : bkImage.memberBackend.law cfg id KeepB)
     (hBc : bkImage.memberBackend.law cfg id KeepBc) :
     etcd_dist.memberGen_crash.law C cfg id (memberKeepS C cfg id KeepF KeepB KeepBc) Q := by
   intro L L' V' hL hL'
@@ -435,14 +469,15 @@ theorem memberGenS_crash_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepS at Hk
-  icases Hk with (Hk | Hk | ⟨Hcf, HF⟩)
+  icases Hk with (Hk | Hk | ⟨#Hcf, HF⟩)
   · -- a running generation: T7's restart case and the first generation's
     iapply hR $$ Hk Hlc Hcr Hrest Hic Hosi
   · -- a stopped generation: the restart case at the closed backend keep
     iapply hRc $$ Hk Hlc Hcr Hrest Hic Hosi
-  -- the pre-boot case (P4-16): B4 at the law's own credit
-  imod hB4 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ HF Hlc Hcr Hrest Hic Hosi
+  -- the pre-boot case (P4-16): B4's pre-boot law at the law's own credit
+  imod hP ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' rfl rfl $$ [HF] Hlc Hcr Hrest Hic Hosi
     with Hm
+  · iunfold memberKeepP; iframe Hcf HF
   imodintro
   iunfold etcd_dist.memberGen
   isplitl [Hcf]

@@ -88,6 +88,29 @@ can leave (`dbCrash`'s `Dl`, `Dn`) is an image. -/
 def bkPayload (γ : SrvRaft) (ρ : ReqNames) (Dl Dn : Data) : IProp GF :=
   iprop(□ bkImgAny γ ρ Dl ∗ □ bkImgAny γ ρ Dn)
 
+/-- (B4 S25) **No image is the data of a first start before `wal.Create`**: every image has the `members`
+bucket (`bkRestAtL`: the rest buckets are the model's, which keeps `restBootBk`'s), and neither the empty
+database nor the meta bucket alone has it. So a payload `bkPayload` (hence `srvKB`) holds of no data that
+`dbLeft`'s `blank = false` arm admits: a backend whose crash payload is `srvKB` from its open (`KeepB`) cannot
+carry "the data is empty or meta-only" (GQ-1) beside it. -/
+theorem bkImgAny_not_fresh (γ : SrvRaft) (ρ : ReqNames) (D : Data)
+    (hD : D = ∅ ∨ D = (∅ : Data).insert go_etcd_io.etcd.server.v3.storage.schema.metaName ∅) :
+    bkImgAny (GF := GF) γ ρ D ⊢ False := by
+  unfold bkImgAny bkImg
+  iintro ⟨%i, %A, %m, _Hl, %h, _Hk, _Hc, _Hw⟩
+  obtain ⟨-, ⟨-, -, hL⟩, -, -⟩ := h
+  have hm := bkRestAtL_other hL go!"members" (by decide) (by decide)
+  have hs := restModel_isSome ρ.rd.kv.c0 γ.boot (ρ.rd.raft.pre ++ A) go!"members"
+    (by simp [restBoot, restBootBk, (by decide : go!"members_removed" ≠ go!"members"),
+      (by decide : go!"cluster" ≠ go!"members")])
+  unfold bkRestOf at hm
+  rw [← hm] at hs
+  have hne : go_etcd_io.etcd.server.v3.storage.schema.metaName ≠ go!"members" := by
+    decide
+  rcases hD with rfl | rfl
+  · simp at hs
+  · simp [hne] at hs
+
 /-! ### The backend's client laws on a crash payload `KB` (generic; the backend applies them) -/
 
 open Classical in
@@ -194,6 +217,9 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       walDanglingValid k.γ.cl (k.γ.snapLoc id) Hc ∗
       snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
+      -- (F1 option 2, 2026-12-04) and the restart prefix's handle (`snapDir_crash.law`'s)
+      snapDirPre (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
       ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
     srvCrashImageAt { k.γ with reg := r' }
       { k.ρo with rd := { k.ρo.rd with raft := ⟨{ k.γ with reg := r' }, [], W64 0⟩ } } id dd S σ i A D m ∅ := by
@@ -207,12 +233,17 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
       snapDirKeep (config.snapDirOf dd) k.γd
         (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
+  have e3p : snapDirPre (GF := GF) (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ⊢
+      snapDirPre (config.snapDirOf dd) k.γd
+        (srvImageM ({ k.γ with reg := r' } : SrvRaft).authOn { k.γ with reg := r' })
+        (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) := .rfl
   have e4 : ∀ c, snapRowB2 (GF := GF) k.γ dd σ i k.γd c ⊢
       snapRowB2 ({ k.γ with reg := r' } : SrvRaft) dd σ i k.γd c := fun _ => .rfl
   unfold memberCrash.memberDurOut memberImageRowsR bkImg srvCrashImageAt wal.crashImageR
   rw [hρ]
   iintro ⟨⟨HrS, Hvac, %hp, Hsc, -, Hl⟩, ⟨⟨#HA, %hi, Hmv, #Hconf, Hcw⟩, Hfh, %c, Hrow, Hauth⟩, Hwf, Hdg,
-    Hinv, Hreg⟩
+    Hinv, Hpre, Hreg⟩
   obtain ⟨hS, hb, hag, hrf⟩ := hp
   obtain ⟨hi1, hi2, hi3, hi4⟩ := hi
   ihave #Hpair := bkTermRow_pair ⟨k.γ, [], W64 0⟩ A D i rfl rfl hi1 hi4 $$ HA
@@ -247,6 +278,7 @@ theorem crashImage_ofR (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S
   isplitr; · ipureintro; exact hsl
   isplitl [Hrow]; · iapply e4; iexact Hrow
   isplitl [Hinv]; · iapply e3; iexact Hinv
+  isplitl [Hpre]; · iapply e3p; iexact Hpre
   iexact Hauth
 
 end image
@@ -309,6 +341,25 @@ abbrev memberBackend.law (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (
           ∃ (i : w64) (A : List EntryModel) (D : backend.Data) (m : Membership),
             memberCrash.memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) k.γ id k.νk S σ l ∗
             memberImageRowsR (hG := ⟨G, etcd_dist.atCtx L'⟩) k cfg.DataDir' σ i A D m
+
+/-- (B4 S24, 2026-12-04, etcd-grove-03's decision 2) **T10's law at a first start's crash, first phase only**
+(`memberBackend.law`'s first phase, without the second, which needs raft's durable outputs a crash before raft's
+durability moved does not have): from the backend keep `KeepB` at the old generation `L`, its `crashed` and the crash
+rest before any file was taken, the inode `i0` the crashed tree names `db` in the snapshot directory `k.J`, taken
+out of the crash rest; the file at the new generation durable at some data `D'`; and
+back, the old generation's shared mode on the run's roots and its claim on the name `db` (for the data directory's
+crash, which reads `k.J`'s other names). Proved for both backend keeps (`BackendKeep.lean`: `memberBackendF_law_KeepB`,
+`memberBackendF_law_KeepBc`). -/
+abbrev memberBackendF.law (KeepB : GooseLocalGS GF → SrvKN GF → IProp GF) : Prop :=
+  ∀ (L L' : GooseLocalGS GF) (V' : Hist) (k : SrvKN GF) (Q : OsState → OsState → Prop),
+    (∀ st st', Q st st' → bbolt.BoltCrashDb st st') →
+    ⊢ KeepB L k -∗ crashed (hC := L.goose_crashGS) -∗
+      crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [] false V' ={⊤}=∗
+      ∃ (i0 : Ino) (D' : Data), ⌜V'.now.entry k.J go!"db" = some (.file i0)⌝ ∗
+        crashRest Q (gooseOsGS (L := etcd_dist.atCtx L)) (gooseOsGS (L := etcd_dist.atCtx L')) [i0] false V' ∗
+        fileHoldsMDur (hG := ⟨G, etcd_dist.atCtx L'⟩) i0 D' ∗
+        osSharedInv (L := etcd_dist.atCtx L) k.h.R ∗
+        ∃ h : NamesH, osNames (L := etcd_dist.atCtx L) k.J (.only [go!"db"]) (DFrac.own 1) h
 
 end keep
 

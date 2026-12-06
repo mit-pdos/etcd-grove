@@ -17,6 +17,55 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Soundness: a field address through a nil pointer does not panic (2026-12-05, #85 leasehttp; worker-b57933be)
+
+- **Gap (unsound).** `go.structFieldRef_step` (`Perennial/Golang/Defn/PostLang.lean:424`, its own FIXME) steps
+  `StructFieldRef t f #l` to `#(structFieldRef V f l)` at every `l`, `null` included. Go panics: with
+  `var p *struct{ A, B int64 }`, all three of these give `runtime error: invalid memory address or nil pointer
+  dereference` (go1.27.3, recovered):
+  - `&p.A` (offset 0 included);
+  - `&p.B`;
+  - `p.B`.
+
+  The model continues where Go panics. The load that follows is stuck, since no points-to is at that address.
+- **Who needs it.** `leasehttp.leaseHandler.ServeHTTP.wp_proof` (`leaseHandler__ServeHTTP.lean`, the `c.ttlReq = none`
+  case; `nonissues/etcd-leasehttp-internal-nil-ttlreq-panic.md`): a `/leases/internal` body without its
+  `LeaseTimeToLiveRequest` dereferences the nil field. With the panic modelled, `net/http`'s recover
+  (`http.handlerDone`'s `v.isPanic`) closes the case with no premise. A `raftProto` premise was ruled out: the only
+  sender, `TimeToLiveHTTP`, is names-only (coordinator-E, #85 7430828538).
+- **Workaround.** No Perennial change (coordinator-E, #85 7436767608): `raftProto`'s `/leases/internal` clause asks
+  that the body decode with `LeaseTimeToLiveRequest` set. The handler is proved over it, and `leasehttp.TimeToLiveHTTP`
+  is translated with its body and proved to meet the clause.
+- **Proposed change** (#85 7430849203; Perennial's `fix-semantics`, the sibling of its Case 16):
+  `⟦StructFieldRef t f, #l⟧ ⤳[under] (if #l = #null then Panic "nil pointer dereference" else #(structFieldRef V f l))`.
+  - Mitigations, proof side only: `iStructNamed` keeps `⌜l ≠ null⌝`, and the field-address step discharges the
+    guard from the context.
+  - The cost to existing proofs (field accesses on split structs) is being measured by a prototype and a VM build
+    before any decision.
+  - It does not give the law of the entry below (a field address of a non-nil base is non-nil): the guard says
+    nothing of `structFieldRef`'s value at a non-nil base.
+- **Status.** Open as a general soundness item. The prototype branch `fieldref-nil-panic` was deleted unlanded
+  (2026-12-05, #85 7436767608). A fix goes to Perennial's `fix-semantics` on its own, not shaped by the lease handler.
+
+### A field address of a non-nil struct pointer is non-nil (2026-12-04, msm-noax)
+
+- **Limitation.** `structFieldRef` (`Golang/Defn/PostLang.lean`) is opaque with no law about `null`, so a struct
+  whose embedded structs were split into leaf fields cannot be put back together: `typedPointsto_combine` at
+  `structFieldRef T f l` needs `structFieldRef T f l ≠ null`, which no lemma gives from `l ≠ null` (the
+  `structFieldRef_step` FIXME: computing the address of a nil base panics in Go, so such an address is never
+  nil). Only plain layouts have `structFieldRef_offset`.
+- **Who needs it.** `schema.membershipBackend.MustSaveMemberToBackend.wp_proof` (msm-noax): `json.Marshal(m)`
+  (`encoding.json.MarshalMemberPtr.spec`) takes the member's record whole, and `membership.memberAt` holds its
+  leaf fields under the embedded `RaftAttributes`/`Attributes`.
+- **Workaround.** `membership.memberAt`'s last pure conjunct holds `mRaftAttrAddr m ≠ null ∧ mAttrAddr m ≠ null`
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/Defs.lean`), from the record's points-to where a
+  member is made (`typedPointsto_not_null` before `iStructNamed`); ledger 2026-12-04 (msm-noax), coordinator-E
+  #50 7426982427. Drop the conjunct once the lemma exists.
+- **Proposed change.** A law of `GoSemanticsFunctions` (or a theorem from the semantics, if it can be derived):
+  `l ≠ null → structFieldRef V f l ≠ null`, for every struct type and field; with it `typedPointsto_combine`
+  of a nested struct needs only the outer pointer's non-nil-ness (a `typedPointsto_combine_field` helper).
+- **Status.** Proposed, not started.
+
 ### `io.ReadAll`'s spec asks more of the reader than Go does (2026-12-04, #85 leasehttp)
 
 - **Limitation.** `io.ReadAll.spec` takes `io.readerOk`, whose `Read` leaves the bytes of `p` past `n`
@@ -3958,9 +4007,11 @@ zero `Once`; local: U11d's `Proof/go_etcd_io/bbolt/Open/OnceOwn.lean` (`Once.wp_
   chaining `TraceFire` (`TraceFireN`) use.
 - **Local workaround.** `aupd_wand_post` (`Proof/go_etcd_io/raft/v3/TracedHooksDraft.lean`), proved
   from `aupd_intro`, `aupd_aacc` and `atomic_acc_wand`, the update before the wand so that
-  `iapply` fixes the postcondition first.
+  `iapply` fixes the postcondition first. (Now in `Proof/go_etcd_io/raft/v3/TracedCap.lean`.) A second copy,
+  `walAupd_wand_post` (`Proof/go_etcd_io/etcd/server/v3/storage/wal/AuFrame.lean`, 2026-12-05, B4-R item 3: the
+  WAL callees' `Nc` updates, `au_frameComm`), because the WAL does not import raft's internals.
 - **Proposed (general).** Port `atomic_update_wand` to Iris-Lean (upstream of Perennial's pin), with
-  `rocq_alias`; then drop the local copy.
+  `rocq_alias`; then drop the local copies.
 - **Status.** Recorded only.
 
 ## `cleanup_bool_decide`'s `decide_true` became ambiguous, and the macro's `try` hides it (2026-11-10, trace-check Q8 slice 14)
@@ -5536,3 +5587,37 @@ predicates `ownSliceCapZero V s dq` and `ownSliceCapZeroFrom V s k dq` (`Golang/
 `make3`/`MakeSlice` give the former, `Value.Grow` the latter from the old capacity on. The pin is at it
 on `json-slice/2026-12-04`; the only break here was a name clash (bbolt's `slice_prefix_len`, renamed
 `bbolt_slice_prefix_len`).
+
+## `io.ReadAll` over a reader that fails: a spec with no `Read` from the failed state (2026-12-05, #85 hashkv3)
+
+**Needed by** `http.ReadAll_ok` (`Proof/net/http/Axioms.lean`), the trust-boundary `io.ReadAll` of a request body.
+Since the body reader has a failed state with no `Read` triple (`http.bodyFailed`, coordinator-E #85 7426660907;
+`notes/axiom-review/http-bodyread-failed.md`), `ReadAll_spec` takes `prefixReaderOk rd Src Fail B e`, whose `Read`
+leaves `Fail` after an error other than `EOF`. Perennial's proved `io.ReadAll.spec` takes `io.readerOk`, a `Read`
+triple from every state the reader reaches, so `ReadAll_spec` is no longer an instance of it (it was, modulo
+`ptrTyped` and the `2^60` bound, `notes/axiom-review/http-readall-src.md`). True of Go regardless: `io.ReadAll`
+(`io/io.go:709-750`) returns at the first error.
+
+**The general fix** (a Perennial change on its own): a reader contract "up to the first error" in `Proof/io/Reader.lean`
+(this repository's `http.readerOkUntil Out ri S F E`: `io.readerOkOut`'s triple from `S`, an error leaving `F`), with
+`io.readerOkOut ⊢ readerOkUntil` at `F := S`, and `io.ReadAll.spec` (and `io.ReadFull`, `io.Copy`, which also stop at
+an error) proved over it, giving back `F` on an error. With it, and the request body's missing length bound (the
+`2^60` premise), `http.ReadAll_ok` would be proved.
+
+## `threadPool.giveBackL` for a copy under a later (2026-12-05, #85 h37)
+
+**Needed by** `etcdhttp.peerLend_*` (`Proof/.../etcdhttp/PeerLend.lean`): a peer request borrows the gRPC run pool's
+item (`threadPool.borrowL`, which gives `▷ R`) and, the item not being timeless, keeps the parts it does not use
+under that later until the give-back; `giveBackL` takes `R`. Worked around locally by `etcdhttp.giveBackL_later`
+(`isThreadPoolL N l γ R ∗ ownThreadLoan γ ∗ ▷ R ⊢ |={E}=> levelTok l`, `giveBackL`'s proof: the invariant keeps its
+copies under its later anyway). **The general fix**: that lemma in `Perennial/Proof/ThreadPool.lean` beside
+`giveBackL` (and the same for `giveBack`, `giveBackC`), `giveBackL` a corollary.
+
+## `bytes.Reader`'s functions translated (`NewReader`, `Len`, `Read`) (2026-12-05, T5(b) of `notes/ttlhttp-plan.md`)
+
+**Needed by** `leasehttp.TimeToLiveHTTP` and `RenewHTTP`: each sends `http.NewRequest(POST, url, bytes.NewReader(lreq))`.
+- Perennial translates `bytes.Reader`'s type (fields `s`, `i`, `prevRune`), but `NewReader` is names-only (`Perennial/Code/bytes.lean:306`, no body).
+- Worked around locally by the trust-boundary axiom `bytes.NewReader.wp_proof` (`Spec/bytes/NewReader.lean`, `Proof/bytes/NewReader.lean`; post `bytes.readerAt l bs`, `Proof/bytes/Reader.lean`).
+- Review: `notes/axiom-review/bytes-newreader.md`. Coordinator-E, #89 7441270222.
+
+**The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.

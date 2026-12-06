@@ -54,7 +54,7 @@ theorem newServerMode.wp_proof
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Haf Hbuq Hdbo
+    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨#Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremise at Hboot
@@ -126,7 +126,6 @@ theorem newServerMode.wp_proof
     · iapply memberFreshRes_boot _ _ _ rfl (srvWalDirOf_lit _); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
@@ -183,7 +182,7 @@ theorem newServerMode.wp_proofAt
     newServerMode.specAt (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm γl Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Haf Hbuq Hdbo
+    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   wp_start as ⟨Hlslot, #Hpkg0, #Hzlg, Htok, #Hpeer, #Hcl, #Hsls, #Hboot, #Hcci, Hmb, #Hnet, Hfresh⟩
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremise at Hboot
@@ -256,12 +255,11 @@ theorem newServerMode.wp_proofAt
     · iapply memberFreshRes_boot _ _ _ rfl (srvWalDirOf_lit _); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %HE, Hstk,
-    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, -, -, Hkeep⟩)
+    #Hwb, Hbuilt, Hgap, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, #Hlsrv, #Httl, #Hcca, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -287,6 +285,9 @@ theorem newServerMode.wp_proofAt
   · rw [← hvs]; iexact Httl
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
+  -- (#84 part 2, B) the TLS fallback off: the literal leaves `ClientCertAuthEnabled` false
+  ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
+  · iExactEq Hcca <;> rfl
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
@@ -314,7 +315,7 @@ theorem newServerMode.wp_proofF
     newServerMode.specF (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm R ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf HU8 HnL Hmode Haf Hbuq Hdbo
+    HU Hpf Hcf HU8 HnL Hmode Hbuq Hdbo
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
@@ -403,7 +404,6 @@ theorem newServerMode.wp_proofF
     · iapply memberFreshRes_boot _ _ _ rfl (srvWalDirOf_lit _); iexact Hfresh
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
     isplitr; · ipureintro; exact Hsloc
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl
@@ -463,7 +463,7 @@ theorem newServerMode.wp_proofRestart
     newServerMode.specRestart (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ γn ThB RcB RcN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
-    HU Hpf Hcf Hret Haf Hbuq Hdbo
+    HU Hpf Hcf Hret Hbuq Hdbo
   have Htb := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   have HrbN := ReceiptBoundLe.le (GF := GF) (N + 1)
@@ -471,7 +471,7 @@ theorem newServerMode.wp_proofRestart
   ihave %Hlg := zapLoggerOk_ne_null lg $$ Hzlg
   iunfold bootPremiseR at Hboot
   -- the restarted incarnation's names, from the cluster's facts at the stopped ones
-  imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, %Hρ', Hmb⟩
+  imod (memberRestartFacts_alloc hne γ ρ id) $$ Hrfs with ⟨%ρ', %E₀, %Φs, ⟨%Hρ', -⟩, Hmb⟩
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩
@@ -524,7 +524,6 @@ theorem newServerMode.wp_proofRestart
       isplitr; · iExactEq Hcl; rfl
       iexact Hsls
     isplitr; · ipureintro; exact ⟨Hγn1, Hγn2⟩
-    isplitr; · ipureintro; exact Haf
     isplitr; · ipureintro; exact Hbuq
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl rfl

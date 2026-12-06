@@ -106,6 +106,29 @@ resource `lateW gx`, defined at stage 2, M3, 2026-11-05). -/
 M3, 2026-11-05), allocated before the backend is opened (`mvccW_alloc`). -/
 @[no_expose] def mvccWReg (gx : GName) : IProp GF := lateReg gx
 
+/-- **A compacting store is registered at `bk`'s registration name** (persistent; sealed: the
+registration slot `bk.gx` set, discarded, to a store whose backend is `bk`, `bk.cm`; 2026-12-05, the
+batch lock's image row, `notes/specs-only/ledger.md`). From `mvccRegd_open.law`, by the batch lock's
+holder; what `mvccImage_commit.law` reads the store by. -/
+@[no_expose] def mvccRegd (bk : KBReal) : IProp GF :=
+  iprop(∃ (s : Loc) (γ : StoreNames), dghostVar bk.gx DFrac.discard (some (s, γ)) ∗
+    ⌜γ.kb = some bk ∧ bk.cm = true⌝)
+
+instance mvccRegd_persistent (bk : KBReal) : Persistent (mvccRegd (GF := GF) bk) := by
+  unfold mvccRegd; infer_instance
+
+/-- **The store registered at `bk` has committed the history `L`, compacted at least at `c`**
+(persistent; a lower bound; sealed: the registered store's certificate of `L`, `idxCert`, and the
+lower bound of its records' compaction revision; 2026-12-05). Two are of histories in prefix order
+(`mvccStLb_prefix.law`). -/
+@[no_expose] def mvccStLb (bk : KBReal) (L : Log) (c : Int) : IProp GF :=
+  iprop(∃ (s : Loc) (γ : StoreNames), dghostVar bk.gx DFrac.discard (some (s, γ)) ∗
+    idxCert γ.idx L ∗ monoNatLbOwn γ.rcl (mvcc.crevN c))
+
+instance mvccStLb_persistent (bk : KBReal) (L : Log) (c : Int) :
+    Persistent (mvccStLb (GF := GF) bk L c) := by
+  unfold mvccStLb; infer_instance
+
 /-- **What the client keeps of an opened backend** after the store's part: its stop channels, its
 hook's exclusive half at `nil` (to set, or to freeze at `nil`), its other buckets' rights (lease,
 alarm, auth, membership), the reader pool (`rdPool`), the auth store's share of the reader slots
@@ -329,6 +352,66 @@ abbrev mvccImage_stop.law : Prop :=
     ∃ (σ : MvccState) (u : Bool), Φ σ ∗ mvccImage D σ.log σ.crev u
 
 end stop
+
+section commit
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-! ### The batch lock's image at a commit (2026-12-05, `notes/specs-only/ledger.md`)
+
+The server's image certificate keeps, in its batch lock's invariant, the image of what the backend
+holds while the lock is free: its holder reads it at each `Unlock` (`mvccImage_commit.law`) and the
+certificate law only reads that row at the free point. -/
+
+/-- **The batch lock's holder registers the store** (persistent result): with the store's backend
+share and the lock's resource, the store over `bk` is registered (`mvccRegd`), the resources given
+back. A store opened by `NewStore` or `Restore` is registered at its first `Unlock`; until then the
+holder registers it here. -/
+abbrev mvccRegd_open.law : Prop :=
+  ∀ (kv : GoInterface) (γ : MvccName) (q : Qp) (bk : KBReal) (Pk : IProp GF),
+  isMvcc kv γ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ={⊤}=∗
+    mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗ □ mvccRegd bk
+
+/-- **At a commit, the backend's data is the image of the registered store's history** (the batch
+lock's holder at `Unlock`: no write transaction open, as it holds the lock's resource): with the
+lock's resource, its quarter of the readers' view `viewAtD` at the snapshot data of `S` with the
+deleted entries `X`, its halves of `X` and of the compaction keys' values, `S` is the image of some
+history `L` compacted at `c`, recording an unfinished compaction iff `u` (the store's receipt
+inside), and the store has committed `L` (`mvccStLb`). -/
+abbrev mvccImage_commit.law : Prop :=
+  ∀ (bk : KBReal) (S : backend.Data) (X : backend.VData),
+  □ mvccRegd (GF := GF) bk ∗ mvccW bk.gx ∗ backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗
+    backend.dlsOwn bk.γB X ∗ backend.fkdOwn bk.γB (backend.fkVals S) ⊢
+  ∃ (L : Log) (c : Int) (u : Bool), □ mvccImage S L c u ∗ mvccStLb bk L c
+
+/-- **The registered store's committed histories are in prefix order.** -/
+abbrev mvccStLb_prefix.law : Prop :=
+  ∀ (bk : KBReal) (L : Log) (c : Int) (L' : Log) (c' : Int),
+  mvccStLb (GF := GF) bk L c ∗ mvccStLb bk L' c' ⊢ ⌜L <+: L' ∨ L' <+: L⌝
+
+/-- **At a commit, the backend's data is the image of the client's state, at any mask holding
+mvcc's** (`mvccImage_commit.law` at the apply thread's state `σ`; 2026-12-05,
+`notes/specs-only/ledger.md`): with a fraction `q` of the store's backend share (which excludes the
+frozen and the restoring writer and pins the store's backend to `bk`) and the lock's resource (which
+excludes an open write transaction), nothing is pending, the store is registered at `bk`, and `S` is
+the image of `σ`'s history compacted at `σ.crev`; the resources given back. It runs inside bbolt's
+commit accessor, whose mask leaves `mvccN` open. -/
+abbrev mvccImage_commitE.law : Prop :=
+  ∀ (E : CoPset) (kv : GoInterface) (γ : MvccName) (σ : MvccState) (q : Qp) (bk : KBReal)
+    (Pk : IProp GF) (S : backend.Data) (X : backend.VData),
+  ↑mvccN ⊆ E →
+  isMvcc kv γ ∗ mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ={E}=∗
+  mvccState γ σ ∗ mvccBackend γ q (etcdStorage bk) Pk ∗ mvccW bk.gx ∗
+    backend.viewAtD bk.γB bk.P (backend.sData bk.P S) X ∗ backend.dlsOwn bk.γB X ∗
+    backend.fkdOwn bk.γB (backend.fkVals S) ∗
+    ⌜σ.pending = none⌝ ∗ □ mvccRegd bk ∗ ∃ u : Bool, □ mvccImage S σ.log σ.crev u
+
+end commit
 
 
 end api

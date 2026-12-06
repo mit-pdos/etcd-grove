@@ -66,7 +66,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo Hms hAs
+  intro N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Hbuq Hrf Hdbo Hms hAs
   wp_start as ⟨Hstart, Htok, #Hprem⟩
   -- (hub step 7) the client address's listen right, out of the member's start bundle (to `Serve`)
   icases etcdstart.memberStartRes_client _ _ _ rfl $$ Hstart with ⟨Haddr, Hstart⟩
@@ -99,7 +99,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- named premises (`wp_StartServer1`: `alloc1` inside; shared with `putget_safe`'s member)
   wp_apply (etcdstart.wp_StartServer1 wp_StartServer wp_MarshalBoot hne N go!"putget" go!"127.0.0.1:23800"
       go!"127.0.0.1:23790" lg id ctxs boot Hbf (by decide) (by decide) (by decide) (by decide) (by decide) Htb Hrb48 HrbN HwbN
-      Haf Hbuq Hdbo) $$ [Htok Hstart] as %srv %err Hr
+      Hbuq Hdbo) $$ [Htok Hstart] as %srv %err Hr
   · iframe; iframe #
   icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, %ρ, %E₀, %γn, Hup, Hetcd⟩)
   · cases err with

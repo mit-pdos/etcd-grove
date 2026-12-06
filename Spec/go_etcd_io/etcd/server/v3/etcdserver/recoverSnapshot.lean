@@ -88,11 +88,11 @@ then the supply outright, which at `rt = 0` no caller could give), and a frame `
 def recSnapPre (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bo hk : Loc) (md : SnapshotMetadataM)
     (γo : BNames) (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (γA : ApplyNames) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF)
-    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF) :
-    IProp GF :=
+    (γd : DBNames) (R' : IProp GF) (CP : w64 → w64 → w64 → IProp GF) (rt : w64) (Kr : IProp GF)
+    (Ir : BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(rsbRecPre cfg bo hk md γo P0 W0 Pk0 X Y t Pn D W
-      (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn))
-      (snapOpenK cl γA π0 Pn) γd R' ∗
+      (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
+      (snapOpenK cl γA π0 Pn Ir) γd R' ∗
     ghostVar π0.mt (1 : Qp).half π0.m0.1 ∗ dghostVar π0.wr (DFrac.own 1) false ∗
     □ (bootIdx γA.reg γA.dn π0.m0.1 -∗ ⌜π0.m0.1 = W64 0⌝ ∨ □ CP π0.m0.1 π0.m0.2 rt) ∗ Kr)
 
@@ -181,7 +181,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
     (γo : BNames) (Po : BParams)
     (P0 : BParams) (W0 Pk0 X Y : IProp GF) (t : Option Fs.Ino)
     (cl : Cluster) (π0 : ApplyPhys) (Pn : BParams) (D : Data) (W : BNames → IProp GF) (γd : DBNames)
-    (R' Kr Rh : IProp GF),
+    (R' Kr Rh : IProp GF) (Lk : TLink GF) (Ir : BNames → IProp GF),
   cfg.DataDir'.length < 2 ^ 60 →
   a.dir = cfg.DedicatedWALDir' → a.dir ≠ [] →
   WalFs.InArea a.r a.dir go!"wal" → cleanAbsPath a.r → Fs.PathFits a.dir →
@@ -194,14 +194,14 @@ abbrev recoverSnapshot.specAt (nt : Bool)
   π0.m0.1 = σ.base.index' →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
       Fw a id cid σ Hs ∗ walAreaHeld a qp ∗
-      isCI cil γA.ci CP ∗ inv applyN (consInv γA) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
+      isCI cil γA.ci CP ∗ inv applyN (consInv γA TRow.triv Lk) ∗ applyThread γA s ∗ ciOwner cil (rsbBe bo) ∗
       ciRaftTerm γA.ci rt ∗ bootTok γA ∗ □ (Pk0 -∗ ∃ x : w64, ghostVar γA.mt (1 : Qp).half x) ∗
       (⌜γA.m0.1 = W64 0⌝ ∨ □ CP γA.m0.1 γA.m0.2 rt) ∗
       (if beExist then iprop(metaSlot γo Po bo ∗ bootMetaAt γA γo Po bo (rsbBe bo)) else iprop(True)) ∗ Rh ∗
       (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
         (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
         ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
-          recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr) ∗
+          recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir) ∗
       -- (S6) the torn law's input, and the revival: the recovery's resources at a torn pair `p`, made before the
       -- recovery
       □ Ph cfg.DataDir' ∗
@@ -223,7 +223,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
           (⌜uint.Z γA.m0.1 < uint.Z σ.base.index'⌝ -∗
             (if beExist then metaSlot γo Po bo else iprop(True)) -∗ Rh -∗
             ∀ md : SnapshotMetadataM, ⌜md.Index' = σ.base.index'⌝ -∗
-              recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr)) ∨
+              recSnapPre cfg bo hk md γo P0 W0 Pk0 X Y t cl γA π0 Pn D W γd R' CP rt Kr Ir)) ∨
        (⌜err = GoInterface.nil⌝ ∗ Fw a id cid σ Hs ∗
           (∃ co : Option CSC, ownSnapCC sn (DFrac.own 1)
             ⟨none, some ⟨co, some σ.base.index', some σ.base.term', []⟩, []⟩) ∗
@@ -237,7 +237,7 @@ abbrev recoverSnapshot.specAt (nt : Bool)
                   ⟨if beExist then π0.m0.1 else W64 0, π0.m0.1, W64 0, false⟩ ∗
                 applyRegd (γA.withPh (futPhys π0 γB)) ∗ ciOwner cil (rsbBe b) ∗ ciRaftTerm γA.ci rt ∗
                 recSnapNew (γA.withPh (futPhys π0 γB)) γB Pn W
-                  (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn))
+                  (fun γB => batchLockInv (γA.withPh (futPhys π0 γB)) (metaTMR cl (futPhys π0 γB) γB Pn (Ir γB)))
                   b D ∗
                 hooksAt b (interface.mkOk (go.GoType.PointerType
                   go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk) ∗
@@ -281,7 +281,7 @@ directory of names `γd`: the torn input the directory's handle (at the data dir
 abbrev recoverSnapshot.specT : Prop :=
   ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
     recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
-      (fun dd => snapDirInvH (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
 end spec
 

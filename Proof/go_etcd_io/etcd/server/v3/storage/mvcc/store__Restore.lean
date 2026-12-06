@@ -321,7 +321,8 @@ theorem mvcc.store.Restore.wp_proof
         (mvcc.kbRecs (γ.withPhys p').kb (γ.withPhys p').bucket r) (mvcc.storeCmp (γ.withPhys p'))
         (mvcc.storePutOk (γ.withPhys p')) (mvcc.storeRb (γ.withPhys p'))
         (mvcc.storeBt (γ.withPhys p')) (mvcc.kbMWv (γ.withPhys p').kb (γ.withPhys p').bucket)
-        (mvcc.kbSR (γ.withPhys p').kb) (mvcc.kbSRh (γ.withPhys p').kb) (DFrac.own 1) (DFrac.own 1) R
+        (mvcc.kbSR (γ.withPhys p').kb) (mvcc.kbSRh (γ.withPhys p').kb) (mvcc.storeOpen (γ.withPhys p'))
+        (DFrac.own 1) (DFrac.own 1) R
         (mvcc.restoreOnP0 s γ) (mvcc.restoreOnP s γ (r.fin.getD (W64 (-1))))
         (mvcc.restoreOnK s γ (r.fin.getD (W64 (-1))))
         (mvcc.restoreOnQ s γ p' ⟨b', ti, sc, stopc⟩ R r ti)
@@ -491,7 +492,7 @@ theorem mvcc.store.Restore.wp_proof
         simp only [mvcc.StoreNames.withPhys_kb, hk, hd'on, ↓reduceIte, mvcc.StoreNames.withPhys_rcv, hrcv]
         iexact HrcvY
       imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
-          (mvcc.restoreLog_ch R hR.1)) $$
+          (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
           Hlc5 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewWL Hcres Hrr HfzK HtoksN Hloan HviewPL HY
         with ⟨Hwr, -, #Hreg', Hfr⟩
       -- the new backend's contract, its registration fixed
@@ -753,7 +754,8 @@ theorem mvcc.store.Restore.wp_proof
     isplitl [Hjob]
     · iexact Hjob
     isplitl [HrtOld Hold]
-    · rw [hj1]; iapply mvcc.rep_back3; iframe HrtOld Hold
+    · icases (mvcc.kbRT_split γ.kb).1 $$ HrtOld with ⟨-, HrtOld⟩
+      rw [hj1]; iapply mvcc.rep_back3; iframe HrtOld Hold
     iunfold mvcc.slotFr at Hfr
     iframe Hnew HLo Hfr HnlLb HRr
     ipureintro; exact hLR
@@ -992,7 +994,7 @@ theorem mvcc.store.Restore.wp_proof
         mvcc.retiredAt γ 2 ∗ mvcc.wsDep γ ∗ mvcc.restoreWriter γ ([[], []] ++ R) ∗
         ownToks γ.revs (2 ^ 63 - 3 - ([[], []] ++ R).length) ∗
         (if γ.watchQ then mvcc.logQ γ ([[], []] ++ R) else iprop(True)) ∗
-        ([∗list] _x ∈ List.replicate (mvcc.nReaders - 2) (), mvcc.storeRT γ) ∗
+        ([∗list] _x ∈ List.replicate (mvcc.nReaders - 2) (), mvcc.storeOpen γ) ∗
         mvcc.storeRT (γ.withPhys p') ∗
         (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (W64 (-1) : w64) : IProp GF) ∗
         mvcc.isTreeIndex ti (γ.withPhys p').idx)
@@ -1042,7 +1044,7 @@ theorem mvcc.store.Restore.wp_proof
         mvcc.retiredAt γ 2 ∗ mvcc.wsDep γ ∗ mvcc.restoreWriter γ ([[], []] ++ R) ∗
         ownToks γ.revs (2 ^ 63 - 3 - ([[], []] ++ R).length) ∗
         (if γ.watchQ then mvcc.logQ γ ([[], []] ++ R) else iprop(True)) ∗
-        ([∗list] _x ∈ List.replicate (mvcc.nReaders - 2) (), mvcc.storeRT γ) ∗
+        ([∗list] _x ∈ List.replicate (mvcc.nReaders - 2) (), mvcc.storeOpen γ) ∗
         mvcc.storeRT (γ.withPhys p') ∗
         (s.[store, go!"compactMainRev"] ↦{DFrac.own (1 : Qp).half.half} (W64 (-1) : w64) : IProp GF) ∗
         mvcc.isTreeIndex ti (γ.withPhys p').idx)
@@ -1118,7 +1120,7 @@ theorem mvcc.store.Restore.wp_proof
     simp only [mvcc.StoreNames.withPhys_kb, hk, Hcm', Bool.false_eq_true, ↓reduceIte]
     itrivial
   imod (mvcc.restore_finish s γ ⟨b', ti, sc, stopc⟩ p' ([[], []] ++ R) hR.2 (by simp)
-      (mvcc.restoreLog_ch R hR.1)) $$
+      (mvcc.restoreLog_ch R hR.1) (mvcc.LogShape.init hR.1)) $$
       Hlc1 Hwi Hn3 Hw Hcr Hrc Hnlb Hwk' Hwv' HviewW Hcres Hrr HfzK Hrv Hloan HviewP HY
     with ⟨Hwr, #HcertL, #Hreg', Hfr⟩
   -- the fields' shares at the new objects and names, with what they are (`physOk`)
@@ -1235,7 +1237,8 @@ theorem mvcc.store.Restore.wp_proof
   isplitl []
   · iexact Hreg'
   isplitl [HrtOld Hold]
-  · have h2 := sync.actualMaxReaders_ge_2
+  · icases (mvcc.kbRT_split γ.kb).1 $$ HrtOld with ⟨-, HrtOld⟩
+    have h2 := sync.actualMaxReaders_ge_2
     rw [show mvcc.nReaders - 2 + (2 - 1) = (mvcc.nReaders - 2) + 1 from rfl, List.replicate_succ]
     iapply BigSepL.bigSepL_cons.2
     iframe HrtOld Hold

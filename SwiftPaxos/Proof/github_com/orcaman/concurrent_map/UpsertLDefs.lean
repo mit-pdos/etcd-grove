@@ -107,18 +107,6 @@ abbrev ConcurrentMap.UpsertVL.spec : Prop :=
 
 set_option goose.wp.extras true
 
-/-- `UpsertV` is a corollary (the callback drops the token's use). -/
-theorem ConcurrentMap.UpsertV.of_UpsertVL (wp_UpsertVL : ConcurrentMap.UpsertVL.spec (GF := GF)) :
-    ConcurrentMap.UpsertV.spec (GF := GF) := fun m γ R key v cb Q => by
-  iintro %Φ ⟨Hpkg, #Hm, Hcb⟩ HΦ
-  iapply (wp_UpsertVL m γ R key v cb Q) $$ [Hpkg Hcb] HΦ
-  iframe Hpkg Hm
-  iintro %ex %old %t %Ψ Hold Htok HΨ
-  iapply Hcb $$ Hold
-  inext
-  iintro %res #Hres HQ
-  iapply HΨ $$ Hres Htok HQ
-
 end spec
 
 end Perennial.github_com.orcaman.concurrent_map

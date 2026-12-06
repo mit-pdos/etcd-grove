@@ -77,7 +77,10 @@ theorem apply.applierV3Capped.LeaseGrant.wp_proof :
   iexists _
   isplitr
   · ipureintro; rfl
-  iright; ipureintro; nofun
+  iright; isplitr
+  · ipureintro; nofun
+  iunfold apply.grantErrRespIs
+  ileft; ipureintro; rfl
 
 end proof
 

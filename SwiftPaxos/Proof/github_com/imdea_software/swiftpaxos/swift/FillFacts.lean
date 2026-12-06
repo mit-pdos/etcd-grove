@@ -130,16 +130,6 @@ theorem swift.fill_sorted (E : List sp.RepEntry) (H : List swift.CommandId) (xs 
   rw [hra, hrb] at hab
   omega
 
-/-- An entry whose id is among a duplicate-free list's prefix's ids is in the prefix. -/
-theorem swift.mem_take_of_id (E : List sp.RepEntry) (n : Nat) (hnd : (E.map (·.id)).Nodup)
-    (e : sp.RepEntry) (he : e ∈ E) (hid : e.id ∈ (E.take n).map (·.id)) : e ∈ E.take n := by
-  rw [← List.take_append_drop n E] at he hnd
-  rcases List.mem_append.mp he with h | h
-  · exact h
-  · exfalso
-    rw [List.map_append] at hnd
-    exact (List.nodup_append.mp hnd).2.2 _ hid _ (List.mem_map_of_mem h) rfl
-
 /-- **The report's pure facts** (see the file header). -/
 theorem swift.fillFacts_of (N r b' c : Nat) (st : sp.RState) (s : sp.Seq) (B : List sp.CmdId)
     (XS S : List sp.RepEntry) (dl : List sp.CmdId) (Pd : List (sp.CmdId × List sp.CmdId))

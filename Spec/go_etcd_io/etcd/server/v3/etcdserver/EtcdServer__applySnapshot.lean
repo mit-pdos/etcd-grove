@@ -151,6 +151,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (B6′, 2026-12-04, coordinator-E #50 7402647883) the image's members the apply thread's in-memory ones
     -- (`r0`'s) by id and peer URLs: `RaftCluster.Recover.spec`'s premise (its named limit: static membership)
     (hpeer : ∀ k, (memI !! k).map apply.MemberM.peerURLs = (r0.mem !! k).map apply.MemberM.peerURLs)
+    -- (#84 (ii), 2026-12-05) the image's members voters: `RaftCluster.Recover.spec`'s premise (the image is
+    -- the rest model's at a committed log, `committed_voters`)
+    (hvoters : membership.allVoters memI)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (dir : w64 → List GoString)
     (ps : List w64) (idm : w64)
     (hdir : γn.dir = dir) (hdok : netDirOk dir) (hps : ∀ f, dir f ≠ [] ↔ f ∈ ps)
@@ -201,7 +204,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        rnWalTokA γw (srvRAddr s) q ∗
        notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
-       srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
+       srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
        -- the apply thread's token, given back
        threadTok ∗
        -- (premise-fixes-6, until then the pure premise `cfg.Logger' ≠ null`) the configuration's
@@ -250,6 +253,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        membership.isRaftCluster cl ∗
        -- (premise-fixes-6) the cluster's logger, a zap logger (`RaftCluster.Recover`'s)
        (∃ lgc : Loc, membership.rcLgAddr cl ↦□ lgc ∗ zapLoggerOk lgc) ∗
+       -- (recover-proof, 2026-12-04, coordinator-E #50 7424945860) the cluster id, read-only (`Recover`'s
+       -- member loop logs it): the apply thread's (`srvApRes`'s `rcCidAddr`)
+       (∃ cid : w64, membership.clusterCid cl cid) ∗
        rnTransportAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport.ty) #t : GoInterface) ∗
        trLive γn t c rs ∗ srvMemberIDAddr s ↦□ idm ∗
@@ -275,8 +281,8 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
          ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
          backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
          backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-         ∀ (W : IProp GF) (b : Loc),
-           backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P)) b -∗
+         ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
+           backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR γr.raft.raft.cl π γB P Ir')) b -∗
            metaSlot γB P b -∗
            applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}

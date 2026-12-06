@@ -280,7 +280,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
     icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ Hrest with ⟨⟨%kv, %Hkv, Hkvp⟩, Hrest⟩
     iunfold mvcc.kvPtrIs at Hkvp
     simp only [↓reduceIte]
-    icases Hkvp with ⟨%ks, %kst, %kuf, %ksc, #Hks, %vs, #Hvs, Hkvp⟩
+    icases Hkvp with ⟨%ks, %kst, %ksc, #Hks, %vs, #Hvs, Hkvp⟩
     ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hkvp
     ihave %Henn := typedPointsto_not_null _ _ _ $$ «$r0»
     iStructNamedPrefix Hkvp "K"
@@ -308,7 +308,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       ihave Hpk : (p ↦
           ({ state' := kst, Key' := ks, CreateRevision' := kv.createRev,
              ModRevision' := W64 (ilog.length : Int), Version' := kv.version, Value' := vs,
-             Lease' := kv.lease, unknownFields' := kuf, sizeCache' := ksc } :
+             Lease' := kv.lease, unknownFields' := slice.nil, sizeCache' := ksc } :
             go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply typedPointsto_combine _ _ _ Hpnn
@@ -322,24 +322,16 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv =
           ⟨true, { kv with modRev := W64 (ilog.length : Int) }, none⟩ := by
         unfold mvcc.evOfKv; rw [if_pos Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc { kv with modRev := W64 (ilog.length : Int) }
+        DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, kuf, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]
@@ -376,7 +368,7 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
       ihave Hpk : (p ↦
           ({ state' := kst, Key' := ks, CreateRevision' := kv.createRev,
              ModRevision' := kv.modRev, Version' := kv.version, Value' := vs,
-             Lease' := kv.lease, unknownFields' := kuf, sizeCache' := ksc } :
+             Lease' := kv.lease, unknownFields' := slice.nil, sizeCache' := ksc } :
             go_etcd_io.etcd.api.v3.mvccpb.KeyValue) : IProp GF) $$
           [Kstate KKey KCreateRevision KModRevision KVersion KValue KLease KunknownFields KsizeCache]
       · iapply typedPointsto_combine _ _ _ Hpnn
@@ -390,23 +382,14 @@ theorem mvcc.watchableStoreTxnWrite.End.wp_proof
         simp only [TypedPointsto.typedPointstoDef]
         iframe
       wp_for_post_core
-      ipersist Hpk
-      ipersist He
       have hev : mvcc.evOfKv ilog.length kv = ⟨false, kv, none⟩ := by
         unfold mvcc.evOfKv; rw [if_neg Hif]
-      ihave #Hev : mvcc.evIs «$r0_ptr» (mvcc.evOfKv ilog.length kv) $$ []
+      imod (mvcc.kvPtrFixed_intro p kst ks vs ksc kv DFrac.discard DFrac.discard _) $$ [Hpk] with #Hfix
+      · iframe Hpk Hks Hvs
+      imod (mvcc.evIs_intro «$r0_ptr» p null _ (W32 0) (mvcc.evOfKv ilog.length kv) _) $$ [He] with #Hev
       · rw [hev]
-        iunfold mvcc.evIs
-        iexists p, null, _, slice.nil, W32 0
-        simp only [mvcc.evType, Bool.false_eq_true, ↓reduceIte]
-        iframe He
-        isplitr
-        · ipureintro; exact ⟨Henn, Hpnn⟩
-        isplitr
-        · iunfold mvcc.kvPtrFixed
-          iexists ks, vs, kst, kuf, ksc
-          iframe Hks Hvs Hpk
-        first | (ipureintro; rfl) | (ipureintro; trivial) | itrivial
+        simp only [mvcc.evType, mvcc.prevKvIs, Bool.false_eq_true, ↓reduceIte]
+        iframe He Hfix
       (try wp_auto)
       iframe
       iexists n + W64 1, _, _, done ++ [«$r0_ptr»], evd ++ [mvcc.evOfKv ilog.length kv]

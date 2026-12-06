@@ -271,7 +271,9 @@ theorem membership.jdec_S_string.wp_proof
         iframe
         isplitl
         · iapply ownSlice_nil
-        ipureintro; intro _; trivial
+        isplitr
+        · ipureintro; intro _; trivial
+        · ipureintro; intro h; cases h
       rw [if_neg hn] at hd
       rw [decide_eq_false hn]
       try wp_auto
@@ -296,7 +298,7 @@ theorem membership.jdec_S_string.wp_proof
             simp only [Option.some.injEq, Prod.mk.injEq] at hd
             obtain ⟨rfl, rfl, rfl⟩ := hd
             try wp_auto
-            wp_apply wp_slice_make2 (V := GoString) (W64 0) as %sl ⟨Hsl, -⟩
+            wp_apply wp_slice_make2_nn (V := GoString) (W64 0) as %sl ⟨Hsl, -, %Hslnn⟩
             · ipureintro; word
             try wp_auto
             iapply HΦ
@@ -304,7 +306,9 @@ theorem membership.jdec_S_string.wp_proof
             iexists sl
             simp only [membership.SRes.apply, Bool.or_false, List.replicate_zero]
             iframe
-            ipureintro; intro h; cases h
+            isplitr
+            · ipureintro; intro h; cases h
+            · ipureintro; intro _ _; exact Hslnn
           | false =>
             have hk0' := hk0 rfl
             subst hk0'
@@ -413,7 +417,13 @@ theorem membership.jdec_S_string.wp_proof
                         iexists s1
                         simp only [membership.SRes.apply]
                         iframe
-                        ipureintro; intro h; cases h
+                        isplitr
+                        · ipureintro; intro h; cases h
+                        · ipureintro
+                          intro _ _ hs
+                          rw [hs] at Hs1len
+                          have h0 : sint.nat (slice.nil : GoSlice).len = 0 := rfl
+                          simp [h0] at Hs1len
                       | true =>
                         simp only [↓reduceIte] at Hinv
                         try wp_auto
@@ -443,7 +453,9 @@ theorem membership.jdec_S_string.wp_proof
           iexists sp
           simp only [membership.SRes.apply, Bool.or_true]
           iframe
-          ipureintro; exact hnil
+          isplitr
+          · ipureintro; exact hnil
+          · ipureintro; intro h1 h2; exact h2 h1
 
 end proof
 

@@ -64,23 +64,34 @@ theorem ownConfChange_context_acc' (p : Loc) (dq : DFrac) (m : ConfChangeM) :
   iframe
   iframe #
 
-/-- An insert keeps the static side condition (the local member still in the map). -/
-theorem rcStatic_insert (k : w64) (l : Loc) :
-    ∀ lid ms rm, membership.rcStatic (GF := GF) lid ms rm ⊢
-      membership.rcStatic lid (GMap.insert k l ms) rm := by
-  intro lid ms rm
+/-- An insert of a voter keeps the static side condition (the local member still in the map; #84
+(ii), 2026-12-05: the members all voters). -/
+theorem rcStatic_insert (k : w64) (l : Loc) (mm : apply.MemberM) (hmm : mm.isLearner = false) :
+    ∀ lid ms mem rm, membership.rcStatic (GF := GF) lid ms mem rm ⊢
+      membership.rcStatic lid (GMap.insert k l ms) (GMap.insert k mm mem) rm := by
+  intro lid ms mem rm
   unfold membership.rcStatic
   iintro %h
   ipureintro
-  refine ⟨?_, h.2⟩
+  refine ⟨?_, h.2.1, membership.allVoters_insert mem k mm h.2.2 hmm⟩
   by_cases hk : k = lid
   · subst hk; rw [GMap.lookup_insert]; simp
   · rw [GMap.lookup_insert_ne _ _ hk]; exact h.1
 
 /-- An insert keeps the dynamic side condition (it says nothing of the map). -/
-theorem rcDyn_insert (γ : GName) (k : w64) (l : Loc) :
-    ∀ lid ms rm, membership.rcDyn (GF := GF) γ lid ms rm ⊢
-      membership.rcDyn γ lid (GMap.insert k l ms) rm := fun _ _ _ => .rfl
+theorem rcDyn_insert (γ : GName) (k : w64) (l : Loc) (mm : apply.MemberM) :
+    ∀ lid ms mem rm, membership.rcDyn (GF := GF) γ lid ms mem rm ⊢
+      membership.rcDyn γ lid (GMap.insert k l ms) (GMap.insert k mm mem) rm :=
+  fun _ _ _ _ => .rfl
+
+/-- The member a non-promotion of the committed log's policy adds is a voter (#84 (ii),
+2026-12-05: `ccApplyOk`'s first arm; its second is a promotion). -/
+theorem ccMemberAt_voter {cfg : GSet w64} {m : ConfChangeM} (hok : ccApplyOk cfg m)
+    (hctx : membership.ccContextOf m.context = some (m.nodeId, false)) :
+    (membership.ccMemberAt m).isLearner = false := by
+  rcases hok.2.2 with h | h
+  · exact h.2
+  · rw [hctx] at h; simp at h
 
 /-- A conf change's `NodeId` field, replaced (`cc.NodeId = new(raft.None)`). -/
 theorem ownConfChange_nodeId_acc (p : Loc) (m : ConfChangeM) :
@@ -252,6 +263,8 @@ local macro "succ_tail" : tactic => `(tactic| (
   iStructNamed Hcv
   ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
   iStructNamed Member
+  ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+  ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
   iStructNamed RaftAttributes
   iStructNamed Attributes
   wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -263,7 +276,7 @@ local macro "succ_tail" : tactic => `(tactic| (
   wsteps
   rw [Hvlrn, Hvnm]
   subst Hpus
-  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+  imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
   · simp only [membership.ccMemberAt]
     iframe
   ihave #HbeSave : membership.beSaveOk
@@ -275,7 +288,7 @@ local macro "succ_tail" : tactic => `(tactic| (
         (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) $$ []
   · iunfold membership.beSaveOk
     iintro !> %Φ' !> ⟨⟨Hp, Hu, Hw, Ht, Hb⟩, Hmm⟩ HΦ'
-    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem)
+    wp_apply (hSave mbl lgm d (E.Pk d) E.f Pre Q Post membership.clusterBkts rs.bk («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) (membership.ccMemberAt m) W (Or.inl (Or.inl rfl)) Hmem Hmbt)
       $$ [Hp Hu Hw Ht Hb Hmm] as ⟨Hpo, Ht, Hb, Hmm⟩
     · iframe #; iframe
       isplitr
@@ -301,7 +314,9 @@ local macro "succ_tail" : tactic => `(tactic| (
     iprop(Pre ∗ (Q ={⊤}=∗ E.Pk d ∗ Post) ∗ apply.bkWT d ∗ apply.bkRT d ∗
       backend.rbPart d.γB membership.clusterBkts rs.bk)
     iprop(Post ∗ apply.bkRT d ∗ backend.rbOwnIn d.γB membership.clusterBkts (apply.bkPut rs.bk go!"members"
-      (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m)))) (rcStatic_insert _ _) (Hsz hty0)) $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
+      (apply.memberKey m.nodeId) (apply.memberEnc (membership.ccMemberAt m))))
+    (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0) (fun _ => HUrlc rfl hty0 hv))
+    $$ [Hcm Hm Hbef Hpre Hupd Hwt Hrt Hrb]
     as ⟨Hbef, Hpost⟩
   · iframe #; iframe
     try simp only [↓reduceIte]
@@ -496,7 +511,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     (hZErr : zap.Error.spec (GF := GF) (hG := hG)) :
     EtcdServer.applyConfChange.spec (GF := GF) (hG := hG) := by
   intro s cc ep m cs v3 ci ua E γs Pre Q Post Adv i t γB cl rs d al st lp dv ds vw k mb e
-    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz Hcfg Hv3p
+    lg bh ix lgh tl lid prs lgc cid Hok Hnp HRO Hpeer Hloc Hsz HUrlc Hcfg Hv3p
   cases v3
   · -- (R2d'a, swap batch 1) a replayed `AddNode`: `applyConfChange(cc, ep, false)`
     simp only [Bool.false_eq_true, ↓reduceIte]
@@ -575,6 +590,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     iStructNamed Hcv
     ihave %Hmnn := typedPointsto_not_null _ _ _ $$ Member
     iStructNamed Member
+    ihave %Hra := typedPointsto_not_null _ _ _ $$ RaftAttributes
+    ihave %Hat := typedPointsto_not_null _ _ _ $$ Attributes
     iStructNamed RaftAttributes
     iStructNamed Attributes
     wp_apply (hGetNodeId.1 cc _ m) $$ [] as -
@@ -616,7 +633,7 @@ theorem EtcdServer.applyConfChange.wp_proof
     wsteps
     rw [Hvlrn, Hvnm]
     subst Hpus
-    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
+    imod membership.memberAt_of_owned («$r0_ptr».[go_etcd_io.etcd.server.v3.etcdserver.api.membership.ConfigChangeContext, go!"Member"]) 1 (membership.ccMemberAt m) _ _ Hmnn Hvpn Hra Hat $$ [ID PeerURLs IsLearner Name ClientURLs Hpus Hcus] with Hm
     · simp only [membership.ccMemberAt]
       iframe
     simp only [ccMembRes]
@@ -625,7 +642,8 @@ theorem EtcdServer.applyConfChange.wp_proof
     -- `AddMember(&ctx.Member, false)`: only a log line, under the cluster's lock
     wp_apply (hAdd cl membership.rcStatic rs.mem _ (DFrac.own 1) (membership.ccMemberAt m) false lgc
       cid ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.schema.membershipBackend.ty, #mbl⟩
-      iprop(True) iprop(True) (rcStatic_insert _ _) (Hsz hty0)) $$ [Hcm Hm Hbef]
+      iprop(True) iprop(True) (rcStatic_insert _ _ _ (ccMemberAt_voter Hok hctx)) (Hsz hty0)
+      (fun h => absurd h Bool.false_ne_true)) $$ [Hcm Hm Hbef]
       as ⟨Hbef, Hpost⟩
     · iframe #; iframe
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -694,7 +712,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       ipureintro; exact Hlgmnn
 
   -- `ApplyBoth`: (2026-10-30, the repair) a view; an `AddNode` (static membership, D3)
-  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem⟩ := Hv3p rfl
+  obtain ⟨Hkb, HγB, Hdv, Hdyn, Hmem, Hrem, Hmbt⟩ := Hv3p rfl
   simp only [↓reduceIte]
   obtain ⟨γn, rfl⟩ : ∃ n, dv = some n := Option.ne_none_iff_exists'.mp Hdv
   have Hccp := Hdyn γn rfl
@@ -723,7 +741,7 @@ theorem EtcdServer.applyConfChange.wp_proof
   -- (2026-11-02, the backend-auth-split stage) the members' buckets idle, for the read
   icases (clusterBkts_split d.γB rs.bk).1 $$ Hcl with ⟨Hmb, Hcv⟩
   iunfold srvBeRO at HbeRO
-  icases HbeRO with ⟨%gx, %Pk, #HisB⟩
+  icases HbeRO with ⟨%gx, %Pk, #HisB, -, -, #HnoCl, %Hmhas⟩
   ihave #Pmem : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -737,7 +755,7 @@ theorem EtcdServer.applyConfChange.wp_proof
       (membership.membersOfBk rs.bk).1 (membership.membersOfBk rs.bk).2 $$ []
   · iunfold membership.beReadOk
     iintro !> %Φ' !> ⟨Hmb, Hpl, Htk⟩ HΦ'
-    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD) $$ [Hmb Hpl Htk]
+    wp_apply (hRead mbl lgm d (mvcc.api.mvccW gx) Pk rs.bk HmD Hmhas.1 Hmhas.2) $$ [Hmb Hpl Htk]
       as %mp %rp ⟨Hpl, Htk, Hmb, Hmr, Hrm⟩
     · iframe #; iframe; ipureintro; exact Hlgmnn
     ihave Hmr := membership.membersReadT_read mp rs.bk $$ Hmr

@@ -17,7 +17,8 @@ counterpart).
   sender passes its half of the backend snapshot this way (`T`: its share, after it read the
   snapshot's `Size`), so that the writer's goroutine closes the whole snapshot (`createMergedSnapshotMessage`,
   `newSnapshotReaderCloser`): the order Go gets from the pipe's blocking `Write`.
-* `rcCloseOk r` (persistent; sweep repairs 1, S1): `r`'s `Close` returns. The pipe's reader has it
+* `rcCloseOk r` (persistent; sweep repairs 1, S1): `r`'s `Close` returns, `nil` (F2b-1, 2026-12-05: `(*PipeReader).Close`
+  is `CloseWithError(nil)`, which returns `nil`, Go `io/pipe.go`). The pipe's reader has it
   with its `readerStreams`, for `T`; `snap.NewMessage` takes it of its reader.
 -/
 module
@@ -55,7 +56,7 @@ close it). -/
 def rcCloseOk (r : GoInterface) : IProp GF :=
   iprop(∃ ri : GoInterfaceOk, ⌜r = GoInterface.ok ri⌝ ∗
     □ {{ (True : IProp GF) }} (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; True }})
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ }})
 
 instance rcCloseOk_persistent (r : GoInterface) : Persistent (rcCloseOk (GF := GF) r) := by
   unfold rcCloseOk; infer_instance

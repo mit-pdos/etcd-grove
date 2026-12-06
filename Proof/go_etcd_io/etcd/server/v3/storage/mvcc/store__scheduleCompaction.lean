@@ -244,7 +244,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   -- the store's contract with its compaction on (its tokens, lock resource, slots, write right)
   ihave #Hbk' := mvcc.isKeyBackendG_cmpOn _ s γ _ _ _ Hcmp $$ Hbk
   iunfold mvcc.isKeyBackendG at Hbk'
-  icases Hbk' with ⟨%bi, %Hbi, -, -, #HBT, #HForce, #HSize, #HSizeU, #HCmp⟩
+  icases Hbk' with ⟨%bi, %Hbi, -, -, #HBT, #HForce, #HSize, #HSizeU, -, #HCmp⟩
   icases HCmp $$ [] with ⟨#HLSR, #HUSR, -⟩
   · ipureintro; trivial
   subst Hbi
@@ -738,6 +738,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
       iframe #
       isplitr
       · ipureintro; exact HneW
+      isplitr
+      · ipureintro; exact HshW
       iunfold mvcc.compactRes
       iexists sched, some rev, _, mC
       iunfold mvcc.metaCompact
@@ -837,7 +839,7 @@ theorem mvcc.store.scheduleCompaction.wp_proof
     simp only [named]
     iframe
     iframe #
-    ipureintro; exact HneW
+    ipureintro; exact ⟨HneW, HshW⟩
   inext
   iintro -
   -- (question 5's core stage) a receipt for `ForceCommit`'s write-back token

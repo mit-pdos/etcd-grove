@@ -23,6 +23,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVDeleteOnD
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVGetOnDist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TxnCommitOnDist
 public import Spec.go_etcd_io.etcd.client.v3.txn__Then
+public import Proof.go_etcd_io.etcd.client.v3.TxnDepthLemmas
 
 @[expose] public section
 
@@ -403,7 +404,7 @@ theorem work_commitD (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)) 
     · iright
       ipureintro
       exact ⟨hro, Or.inl hpl.1, hpl.2, txnNestOk_of_plain _ (txnWireOf_plain _ hp0) hin⟩
-    ipureintro; exact hsz
+    ipureintro; exact ⟨hsz, txnModelDepth_wire_plain_limit _ hp0⟩
   iapply HΦ
   iframe Hlt
   icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, -⟩ | %Herr)
@@ -515,7 +516,8 @@ theorem then_commit_nested_refusedD (wp_Then : EtcdGrove.txn.Then.spec (GF := GF
     isplitl []
     · iright
       ipureintro; exact ⟨hro, Or.inl hupd.1, hupd.2.1, hupd.2.2⟩
-    ipureintro; exact hsz
+    ipureintro
+    exact ⟨hsz, by simp [t4M, txnWireOf, opWire, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit]⟩
   icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs', -⟩ | %Herr)
   · isimp only [hro, Bool.false_eq_true, ↓reduceIte] at HQ
     icases HQ with %HQ

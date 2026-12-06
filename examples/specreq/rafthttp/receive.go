@@ -67,8 +67,8 @@ func (r *Receiver) ReportSnapshot(id uint64, status raft.SnapshotStatus) {
 // handlers), embed/etcd.go (serving the peer listeners).
 // Assumes: l is a listener bound at a peer address of the cluster's network, whose protocol is
 // compatible with rafthttp's (raftCompat: rafthttp's under /raft, the other endpoints' elsewhere,
-// the mux's 404 allowed); other is a handler of that protocol at /members; a pool of the caller's
-// thread tokens is lent to the handler runs (handlerPool).
+// the mux's 404 allowed); other is a handler of that protocol at /members (each handler run is
+// lent the thread token of the goroutine net/http runs it on: no token from the caller).
 // Specs: Transport.Handler.spec; net/http's NewServeMux, ServeMux.Handle, Serve; laws
 // Http.handlerOk_narrow, Http.mux_handlerOk.
 func ReqServePeer(tr *rh.Transport, l net.Listener, other http.Handler) error {

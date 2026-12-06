@@ -23,7 +23,7 @@ network's and the machines' net states at start (no connection, no listener) are
 the member machine's data directory and WAL area empty (`MemberFiles`). Carried over from the
 in-process `putget` (`Spec/.../examples/etcd/putget/Main.lean`) until discharged: `bootstrap`'s results
 (`BootFacts`, and since 2026-11-24 `BootGo1`: the member id, its peers' contexts, its directory and
-its log are Go's at the member's URLs), the server's workload and environment premises (`authRecordsFit`,
+its log are Go's at the member's URLs), the server's workload and environment premises (`backendUnderQuota`,
 ...), Go's method sets of the gRPC service values and `errors.As`'s target. The run's `fips140` GODEBUG
 setting is unset or `off` (`Hfips`, at the machines' start: Go reads it once, at
 `crypto/internal/fips140`'s `init`, which raft's `crypto/rand` import reaches; another value panics there
@@ -32,7 +32,7 @@ computes the member id, panics). No named Iris premise: `bootstrap`'s contract (
 ghost-state instance, until 2026-11-24) is the interim axiom `bootstrap.wp_proofOne` (`bootstrap.spec`
 at a one-member initial cluster of one URL; retired when #34 proves `bootstrap`); `bootMarshal` and the
 raft wrapper's contracts are axioms since 2026-11-24, `NewRaftLoggerZap.wp_proof`,
-`contention.NewTimeoutDetector.wp_proof` (and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
+`contention.NewTimeoutDetector.wp_proof` (a theorem since contention-noax, 2026-12-04; and `bootMarshal`'s was `proto.MarshalBootConfChange.wp_proof`
 until 2026-12-03, a theorem since, `proto.wp_MarshalBootConfChange`, #37 S3d). (`context`'s two classes `Hctx`,
 `Hcec` until ctx-leaf-fix, 2026-11-25: theorems since, `notes/axiom-review/ctx-readerrs-vacuity.md`; no
 premise on the programs' metric names, `HNs`, since prom-registry, 2026-11-23: each machine's boot proof
@@ -99,7 +99,7 @@ def putget_safe.spec : Prop :=
     -- bootstrap's results for the member's configuration (its id, its peers' contexts, its log)
     (id : w64) (ctxs : List (List w8)) (boot : List LogEntry) (Hbf : etcdstart.BootFacts id ctxs boot)
     -- the server's workload and environment (the in-process `putget`'s)
-    (Haf : authRecordsFit) (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
+    (Hbuq : apply.backendUnderQuota) (Hrf : grpcRepliesFit)
     (Hdbo : storage.diskOk)
     -- (2026-11-24) `bootstrap`'s results for the member are Go's (its id, its peers' contexts, its log,
     -- at the member's URLs), and the run's `fips140` GODEBUG setting unset or off: the interim bootstrap

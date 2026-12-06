@@ -86,9 +86,9 @@ theorem rafthttp.Transport.Start_core
       ipureintro; simp
   subst Heq1
   wp_auto
-  wp_apply hNRT H tls dt Htls as %prt %err2 Hprtok
+  wp_apply hNRT tls dt Htls as %prt %err2 Hprtok
   (try wp_auto)
-  icases Hprtok with (%Hne2 | ⟨%Heq2, #Hprtok, %_⟩)
+  icases Hprtok with (%Hne2 | ⟨%Heq2, #Hprtok⟩)
   · cases err2 with
     | nil => exact absurd rfl Hne2
     | ok ei =>
@@ -99,6 +99,10 @@ theorem rafthttp.Transport.Start_core
       iframe
       ipureintro; simp
   subst Heq2
+  ihave #HprtH : http.roundTripperOk H prt $$ []
+  · iunfold transport.peerRtOk at Hprtok
+    icases Hprtok with ⟨-, #Hall⟩
+    iexact Hall
   (try wp_auto)
   wp_apply (wp_map_make1 (K := w64) (V := Loc) _ _) as %rm Hrmm
   (try wp_auto)

@@ -39,7 +39,7 @@ instance membership.beSaveOk_persistent (bi : GoInterfaceOk) (m : Loc) (mm : app
   unfold membership.beSaveOk; infer_instance
 
 /-- `c.AddMember(m, v3)` on a cluster at any side condition `RM` that an insert into the members
-map keeps, with the in-memory members' apply-thread half at `mem` (`clusterMem`) and the owned member
+map (and, #84 (ii), 2026-12-05, of `mm` into the members' values) keeps, with the in-memory members' apply-thread half at `mem` (`clusterMem`) and the owned member
 `m` of value `mm` (the map, with `mm`'s id, of at most `2 ^ 62` members): with `v3`, it calls the
 backend's save (`c.be`, an interface `bi` read-only, whose triple the caller gives: the backend's
 buckets are the caller's, `Ps` to `Qs`) and puts `m` into the map, its half and the apply thread's
@@ -49,8 +49,11 @@ id. -/
 abbrev membership.RaftCluster.AddMember.spec : Prop :=
   ∀ (c : Loc) (RM : membership.RcSide GF) (mem : GMap w64 apply.MemberM) (m : Loc) (dqb : DFrac)
     (mm : apply.MemberM) (v3 : Bool) (lg : Loc) (cid : w64) (bi : GoInterfaceOk) (Ps Qs : IProp GF),
-  (∀ lid ms rm, RM lid ms rm ⊢ RM lid (GMap.insert mm.id m ms) rm) →
+  (∀ lid ms mem₀ rm, RM lid ms mem₀ rm ⊢ RM lid (GMap.insert mm.id m ms) (GMap.insert mm.id mm mem₀) rm) →
   GMap.size (GMap.insert mm.id mm mem) ≤ 2 ^ 62 →
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, the member at `mm.id` has `mm`'s peer URLs (a
+  -- static cluster's `AddNode` re-adds a boot member: `committed_peerURLs`), so the lock's URL clause holds
+  (v3 = true → (mem !! mm.id).map apply.MemberM.peerURLs = some mm.peerURLs) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       membership.isRaftClusterG c RM ∗ membership.clusterMem c mem ∗ membership.memberAt m 1 mm ∗
       membership.rcLgAddr c ↦□ lg ∗ zapLoggerOk lg ∗ membership.rcCidAddr c ↦□ cid ∗

@@ -8,6 +8,19 @@ bootstrap restart S4-A translated (`Code/go_etcd_io/etcd/server/v3/etcdserver/ap
 `etc/tcb-baseline.txt` and the collections `server`, `snapshot`, `etcd-dist`, `putget-dist`, `k8s-dist`,
 `etcd-all-single-process`, `k8s-all-single-process`.
 
+**State (2026-12-04, recover-proof, second stop):** items 1(a) (`memBucketsOk`'s peer-URL flag canonical) and 2
+(the read's converse nil-ness) done and OK'd (coordinator-E #50 7424510827; item 2's fresh review pending);
+`RecoverLoad.lean` proves what `Recover` loads; the proof itself stopped at a second defect: `Recover.spec`'s pre
+lacks `c.cid`, which the member loop's log reads. Ledger draft and the detailed plan: "recover-proof, second stop"
+at the end.
+
+**State (2026-12-04, recover-proof: STOPPED before the proof, the statement false):** checking the recover-b7l plan
+against B3/member-rt found `Recover.spec` false for a member of `mem'` with `peerNil = true` and non-empty peer URLs
+(`memberEnc` ignores the flag then, `Recover` loads a non-nil slice, the post's `memberAt` needs nil), and the
+`peerNil = false`, `[]` case needs the members read's axiom to claim the converse nil-ness (trusted). Ledger draft and
+the next session's plan: "recover-proof (2026-12-04)" at the end. Nothing in Lean, the baseline or the collections
+changed; the axiom stands.
+
 **State (2026-12-04, recover-b7l: B7's lemmas proved, `Recover`'s other callees linked; only B3 and the proof left):**
 B7's three lemmas are proved, untrusted (`Proof/github_com/Masterminds/semver/v3/ParseLemmas.lean`: L1
 `semver.parseFields_wf`/`parse_wf`, L2 `semver.parseFields_render`/`parse_render`/`parse_render_of_parse`, L3
@@ -1006,3 +1019,257 @@ The plan below is done, except the round trip (R1-R3, `member-rt/2026-12-04`, an
   - `memberEnc_id_learner` becomes a theorem (equal encodings decode to equal records);
   - `membersOf_decode`'s first two conjuncts become theorems over the fold, which retires the axiom;
   - Recover gets whole records from item 4 and R3.
+
+## member-rt (2026-12-04): the member encode–decode round trip (pure), done; the two axioms retired
+
+Branch `member-rt/2026-12-04` (recover-b3 `2deca962ff` and json-member2 merged in; MemberM has `peerNil`).
+
+- **R1, done** (`f246dbe938`): `api/membership/JsonQuoteRT.lean`. `unq_jsonQuote`: `unqFrom`/`unqEnd`
+  of `pre ++ jsonQuote s ++ rest` at `pre.length + 1` give `quoteDec s 0` and the closing quote;
+  `quoteDec_utf8_0 : utf8Valid s → quoteDec s 0 = s`; `strL_jsonQuote`: the scanner's string loop reads
+  `quoteFrom s 0 ++ "\"" :: rest` through, for every `s`.
+- **R2, done** (`6097151c8f`): `api/membership/JsonMemberScan.lean`. `scanL_encB`, `memValid_encB`: the
+  object scanner accepts `memberEncB pn mm` for every member.
+- **R3, done** (`e81b83668a`): `api/membership/JsonMemberRT.lean`. The draft's 31 errors were mechanical
+  (as listed before); the run's cursor bookkeeping was redone with `drop_eq` (a suffix by its prefix, the
+  prefix a sub-list of `memberEncB_split`) instead of chained `drop_app`, and each member step states its
+  `memMember` result as a `have` (no implicit `st'`/`k2` left to unification). The run is proved from **any**
+  initial member `m0`: `memRunT_encB_any : memRunT m0 (memberEncB pn mm) = some (tailSt mm (encSt2 m0 pn mm))`
+  (`jdec_Member` overwrites the id, sets the peer URLs from `null`/the array, and sets a flag, name or client
+  URLs only when written), so `memNoStuck_encB_any m0`; instances `memNoStuck_encB` (at `Member{ID: id0}`,
+  `MustReadMembersFromBackend`'s) and `memNoStuck_encB_zero` (at `memberM0 (zero_val Member)`, #85's
+  `membersElemsOk`, coordinator-E's D2 option P1). From `Member{ID: id0}`: `memRunT_encB`, `memDecodeT_encB`
+  (`encSt pn mm`), `encSt_m`, `memberEncB_id_learner`.
+  **`peerNil`:** the decoded record's `m.peerNil` is always `true` because the decoder never writes that
+  field: it is the initial member's (`⟨id0,[],false,[],[],true⟩`), and the decoder tracks the slice's
+  nil-ness in `MemSt.peerNil`, which `encSt` sets to `pn && decide (mm.peerURLs = [])`: `null` decodes to
+  a nil slice, `[]` or an array to a non-nil one, as Go does. So `encSt_m`'s `{ mm with peerNil := true }`
+  is right, and no encoder/decoder mismatch: `membersOf` reads only the peer URLs and the learner flag.
+- **The axioms' statements proved** (`e81b83668a`): `etcdserver/MemberRoundTrip.lean` (defs tier):
+  `apply.memberEnc_id_learner_holds` (from `memberEncB_id_learner a.peerNil b.peerNil`) and
+  `membership.membersOf_decode_holds` (the bucket's lookup at `memberKey id` is `memberEnc` of `ms.find?`'s
+  member, by `hm` and `memberKey_inj`; its decoding by `memDecodeT_encB`; peer URLs by `quoteDec_utf8_0`;
+  `hnd`, `br`, `rs`, `hr` unused, kept from the axiom's statement).
+- **The axioms retired** (the next commit): `apply.memberEnc_id_learner` (`RestModel.lean`) and
+  `membership.membersOf_decode` (`InvRest.lean`) deleted, their uses (`RestConf`, `RestReplay`,
+  `BootRestartR`) on the `_holds` theorems; `etc/tcb-baseline.txt` and the six collections naming them
+  (`server`, `etcd-dist`, `putget-dist`, `k8s-dist`, `etcd-all-single-process`, `k8s-all-single-process`,
+  plus `apply`, `client`, `server-raft`, `snapshot`, `v3rpc`) updated, removals only: the two axioms, and
+  B3's stale entries (`axiom membership.membersOfBk_empty`, `opaque apply.memberEnc`, `opaque
+  membership.membersOf`, all defined or proved since B3 but still listed).
+
+## msm-noax (2026-12-04): `MustSaveMemberToBackend` proved, its axiom retired
+
+The writer of the members bucket is now proved from its body (`Proof/.../schema/membershipBackend__MustSaveMemberToBackend.lean`),
+so the bytes the round trip above reads back (`apply.memberEnc mm`) are those Go's `json.Marshal(m)` writes, through the
+encoding/json model (`encoding.json.MarshalMemberPtr`) rather than an axiom's claim. The spec gained `d.P.has mvcc.membersBI`
+and `memberAt` the non-nil addresses of the member's embedded structs (ledger 2026-12-04, msm-noax).
+
+## recover-proof (2026-12-04): STOPPED before the proof: `Recover.spec` is false at a non-canonical `peerNil`
+
+Branch `recover-proof/2026-12-04` (off `member-rt/2026-12-04`, `715ebf31ca`). Checking the plan of "The proof of
+`Recover.wp_proof` (recover-b7l)" against the B3 definitions, before writing the proof, found the statement false
+in one corner. Per the brief (a false spec: stop, ledger draft, report), **no Lean, axiom, baseline or collection
+changed**; the axiom `membership.RaftCluster.Recover.wp_proof` stands.
+
+**The defect.** `memberAt m q mm` (B3 item 2) has `⌜mm.peerNil = true ↔ pu = slice.nil⌝`, so `mm.peerNil = true`
+forces `pu = nil`, hence `mm.peerURLs = []` (`pu ↦*{q} mm.peerURLs`, and the nil slice has length 0). But
+`memBucketsOk`'s members clause (values `memberEnc mm = memberEncB mm.peerNil mm`) does not exclude a member with
+`peerNil = true` and non-empty peer URLs, and `memberEncB` reads the flag only on an empty list
+(`jsonStrSlice (pn && decide (mm.peerURLs = [])) …`): such a member's bytes are those of `{ mm with peerNil := false }`.
+
+**Counterexample to the statement** (every premise satisfiable): `mem` a static cluster whose members have non-empty
+peer URLs (`peerNil = false`, as `clusterMem c mem` forces), `mem' := mem` with one member's `peerNil` set to `true`,
+`r` the buckets of `mem` (`memberEncB false mm = memberEncB true mm` for that member, so `clusterImageOk r mem'`), B6′
+holds (peer URLs unchanged), B8 and the resources as at `applySnapshot`. `Recover` runs and loads, for that member, a
+record whose `PeerURLs` is a fresh non-nil slice (decoded from a non-empty array). The post `clusterMem c mem'` asks
+`memberAt m ½ (mem' !! k)` with `peerNil = true`, i.e. `pu = nil`, while `pu ↦*{½}` a non-empty list: false. So the
+axiom, as stated, lets a caller choosing such an `mem'` derive `False` (its post is unsatisfiable while its
+precondition is satisfiable). No caller does today: `applySnapshot`'s `memI` comes from
+`clusterImageOk_restModel`'s `restModel` members, which are canonical (boot members `peerNil = false`; `ccSet`'s
+`peerURLs` case sets `peerNil := v.isNull` with `strsOf .null = some []`; `memberM0`/`ccZero` `true` with `[]`).
+
+**The rest of the plan checks.** Every other step of the recover-b7l table has what it needs from the B3/member-rt
+definitions: `memDecodeT_encB`/`encSt_m`/`quoteDec_utf8_0` give each loaded record's id, learner flag, name, peer and
+client URLs equal to `mem'`'s; `rcLocalIn` and the size bound from B6′ (`mem'` has `mem`'s keys); the removed map
+`∅` from clause 3; the version and downgrade slots from `clusterVersion_load` and clause 5. The one other gap is the
+known one: `peerNil = false` with `peerURLs = []` (encoded `[]`) needs the decoded slice non-nil, part 2 of
+`jdec_S_string`'s spec, provable from the model, **and trusted text**: `MustReadMembersFromBackend` is an axiom
+(`membershipBackend__MustReadMembersFromBackend.lean`, in `etc/tcb-baseline.txt`), whose post is `membersReadT`, over
+`memDecPostT`; the converse (`st.peerNil = false → PeerURLs ≠ nil`) has to enter `memDecPostT` (or `membersReadT`),
+which strengthens that axiom. Its Go basis is the real decoder (`[]` gives `[]string{}`, `TestMemberSaveReadT`'s
+mirror), so the strengthening is true; it is a second item for coordinator-E (draft below, item 2).
+
+**Ledger entry draft** (for `notes/specs-only/ledger.md`, once decided):
+
+> ## 2026-12-04 — `memBucketsOk`: the members' peer-URL nil flag canonical (recover-proof)
+>
+> - **Spec** (trusted). `membership.memBucketsOk` (`InvRest.lean`), the members clause; through it
+>   `membership.clusterImageOk`, the axioms `RaftCluster.Recover.wp_proof` (made true),
+>   `clusterImageOk_restModel.wp_proof` and the bootstrap image's (`bootClusterImageR`), which claim the new conjunct.
+> - **Defect.** `RaftCluster.Recover.spec` is false: for a member of `mem'` with `peerNil = true` and non-empty
+>   `peerURLs`, `memberEnc` writes the array (the flag is read only on an empty list), `Recover` loads a non-nil
+>   slice, and the post's `memberAt` (`peerNil = true ↔ pu = nil`) fails.
+> - **Evidence.** `memberEncB`'s definition (`JsonMemberEnc.lean:31`: `pn && decide (mm.peerURLs = [])`) and
+>   `memberAt`'s (`api/membership/Defs.lean:113`); the counterexample in `notes/recover-proof.md`, "recover-proof
+>   (2026-12-04)". The Go side needs no test: `json.Marshal` of a non-empty slice never depends on nil-ness.
+> - **Proposed change.** The members clause's per-member conjunct gains `(mm.peerNil = true → mm.peerURLs = [])`
+>   (`mm.id = id ∧ lookup … = some (memberEnc mm) ∧ mm.utf8Ok ∧ (mm.peerNil = true → mm.peerURLs = [])`).
+>   The axioms claiming `clusterImageOk` of `restModel`'s members stay true (`restModel`'s members are canonical, above);
+>   consumers only destructure one more conjunct (`ApplyAllSnapLemmas`, `SnapRecvFacts`, `SnapRecvOn`,
+>   `SnapApplyWalk`, `ClusterVersionLoad`, `InvRestart`). Alternatives: (b) the same as a premise of `Recover.spec`
+>   (and of `Recover.specFolded`) on `mem'`, then of `applySnapshot` and `Finalize` up to `restModel`, with a proved
+>   lemma that `restModel`'s members are canonical (no trusted claim grows, more proof work); (c) B6′ widened to the
+>   flag (`(mem' !! k).map (fun m => (m.peerURLs, m.peerNil)) = …`), discharged at `applySnapshot` like `hpeer`.
+>   Not proposed: weakening `memberAt`'s iff to `(mm.peerNil && mm.peerURLs = []) ↔ pu = nil` (breaks
+>   `memberAt_agree`, which joins the two halves of a member).
+> - **Item 2 (also trusted): the members read's converse.** `membership.memDecPostT` (`JsonDecMemberT.lean`) gains
+>   `(st.peerNil = false → v'.RaftAttributes'.PeerURLs' ≠ slice.nil)`, so the axiom
+>   `MustReadMembersFromBackend.wp_proof`'s post (`membersReadT`) claims it. Evidence: Go's decoder gives a non-nil
+>   `[]string{}` for `[]` and a non-empty slice for an array (`TestMemberSaveReadT`, `examples/axiomcx/memberencnil/memberreadt_test.go`,
+>   `sameRecord`: `(m.PeerURLs == nil) == st.peerNil`, both directions, on 20000 random members read back through the
+>   real `MustReadMembersFromBackend`). Needed for a
+>   member of `mem'` with `peerNil = false` and no peer URLs (`memberAt`'s `pu ≠ nil`). The decode specs under it
+>   (`jdec_S_string` part 2, `jdec_Member`, `UnmarshalMemberPtrPtr`) are untrusted and prove it from the model.
+> - **Decision.** Pending (coordinator-E).
+
+**Next session, once decided** (option (a)): apply the conjunct and fix the destructures; prove part 2 of
+`jdec_S_string` (`¬ v.isNull → s ≠ nil` for an array) and carry it to `memDecPostT` (`st.peerNil = false → PeerURLs ≠
+nil`, item 2) through `jdec_Member`, `memDecodeT` and `UnmarshalMemberPtrPtr`, the read's axiom gaining it; then the recover-b7l table, in
+`RaftCluster__Recover.lean` (`UnsafeLoad` inline: it has no spec of its own, and a separate one gains nothing), and
+the Link entry and baseline removals of "If decided".
+
+## recover-proof, second stop (2026-12-04): `Recover.spec`'s precondition lacks `c.cid` (ledger draft)
+
+Items 1(a) and 2 are done and OK'd (coordinator-E #50 7424510827): item 1 on `membucket-peernil/2026-12-04`
+(merged here), item 2 in its own commits here (the fresh `axiom` review of its strengthened post pending, by another
+reviewer). Started the proof: `RecoverLoad.lean` (defs) proves what `Recover` loads from an image:
+`membersReadT_memAt` (the read's records are `mem'`'s members at the whole fraction, `memberAt` with its peer-URL
+iff, from items 1 and 2 and the round trip), `clusterImageOk_membersDecode` (the read's premise),
+`clusterImageOk_removed` (the removed map `∅`), `gmap_size_of_isSome`. Builds on the VM.
+
+**Stopped at a second statement defect.** The member loop's log line (`cluster.go:287-293`, the range over
+`c.members`) reads `c.cid` (`zap.String("cluster-id", c.cid.String())`, a `(*types.ID).String` on the field), for
+every member, and the members are never empty (the local member, `rcLocalIn`). `Recover.spec`'s precondition owns no
+points-to of `c.cid`: not in `isRaftCluster`/`rcLockInv`, `clusterBeOn` or the logger clause. So the body is not
+provable from it (`types.ID.String_ptr.spec` needs `p ↦{dq} id`). The folded spec `Recover.specFolded`'s owned case
+already takes `membership.clusterCid c cid` (`RaftCluster__RecoverFolded.lean:96`), and `applySnapshot`'s callers
+hold `membership.rcCidAddr cl ↦□ cid` (`InvApRes.lean:434`, `ApplyRDefs.lean:379`).
+
+**Ledger entry draft** (for `notes/specs-only/ledger.md`, once decided):
+
+> ## 2026-12-04 — `RaftCluster.Recover.spec` takes the cluster id read-only (recover-proof)
+>
+> - **Spec** (trusted while the axiom stands; the statement the proof will be checked against).
+>   `membership.RaftCluster.Recover.spec` (`Spec/.../membership/RaftCluster__Recover.lean`); its caller
+>   `EtcdServer.applySnapshot` (`SnapApplyWalk.lean`, the `hCRec` call), and its shared case in `Recover.specFolded`.
+>   SpecPlan: `SpecPlan/Spec/.../RaftCluster__Recover.lean` to check.
+> - **Defect.** Too weak a precondition: `Recover`'s member loop logs `c.cid.String()` for each member, and the pre
+>   owns no points-to of `c.cid`, so the body cannot be proved from it. (Sound as an axiom: a weaker pre only
+>   makes the axiom claim more, and Go's `cid` is written once at bootstrap.)
+> - **Evidence.** `cluster.go:287-293` (translated: `RaftCluster.Recover.impl`, `StructFieldRef RaftCluster.ty
+>   go!"cid"` under `MethodResolve (PointerType ID) go!"String"`); `types.ID.String_ptr.spec`'s pre `p ↦{dq} id`.
+> - **Proposed change.** The pre gains `(∃ cid : w64, membership.clusterCid c cid)` (persistent), as
+>   `Recover.specFolded`'s owned case. Before: `… ∗ (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗ …`.
+>   After: the same with `∗ (∃ cid : w64, membership.clusterCid c cid)` beside it. Discharged at `applySnapshot`
+>   from the server's `rcCidAddr cl ↦□ cid` (its spec's precondition gains it if it does not reach it already), and
+>   in `specFolded_shared` from the owned case's.
+> - **Decision.** Pending (coordinator-E).
+
+**Next session, once decided:**
+1. Apply the pre change; discharge it at `applySnapshot` (thread `rcCidAddr cl ↦□ cid` from `InvApRes`'s server
+   state into `EtcdServer.applySnapshot.spec` if needed) and in `Recover.specFolded_shared`.
+2. Write `Recover.wp_proof` (`UnsafeLoad` inline), following "The proof of `Recover.wp_proof` (recover-b7l)", with
+   these specifics found this session:
+   - lock the mutex of `clusterBeOn`'s `rcVerAppAt c γ b` (`isRaftClusterV c γ`): no γ agreement needed;
+     `ghostVar_update_halves (decide (v ≠ null)) γ _ _` with the lock's half at the end;
+   - the `cluster` reads: split `rbOwnIn d.γB clusterBkts r` by `backend.rbOwnIn_split γB memberBkts (· =
+     "cluster")` (and `rbClaimToks_split`, keeping the members' tokens aside); `P.RB "cluster" = true` by
+     `decide` (`KBReal.P`'s `RB`); `bOpen` from `bkRPool`'s list by `bigSepL_replicate_pred` (as
+     `bkRPool_intro`), a reader slot by `rdTok_borrow`/`rdTok_giveBack` with the thread token (the members read
+     takes `bkRPool` and the token back whole);
+   - the members read: premise `clusterImageOk_membersDecode`, post through `membersReadT_memAt` and
+     `clusterImageOk_removed`; the new map whole with the old members' half and `clusterMem`'s half (`memAt_join`),
+     then the stores, then `memAt_halve`;
+   - `sv := MustParse(version.Version)`: `semver.MustParse.valid hMP _ (by decide)` (as `localBinaryVersion`),
+     `version.Version ↦□ "3.8.0-alpha.0"` from `api/v3/version`'s `isPkgInit_access`;
+   - `MustDetectDowngrade`/`rcVerSlot`: `apply.clusterVersion_load` from clause 4;
+   - the version metric: `membershipInit`'s `ClusterVersionMetrics ↦□ gv`, `vecLabels gv ["cluster_version"]`; the
+     label map by `wp_map_make1`/`wp_mapInsert` and a one-entry `labelMapOk` (as `addFeatureGateMetrics`'
+     `labelMapOk_two`), the value valid UTF-8 by `version.Cluster.spec` with `semver.semverStr_render` and
+     `utf8Valid_of_ascii`;
+   - the member loop: `map.forRange` over the new map with the members at half (the lock's), the log line as
+     `AddMember`'s `log_line` macro, `setIsLearnerMetric` at `memberAt m ½`.
+3. Link (`etc/link-lean-first-server.txt`, `membership_RaftCluster__Recover:` with the callees above), retire the
+   axiom from `etc/tcb-baseline.txt` and the seven collections (`--check --update`, removals only), gates.
+
+## recover-proof, done (2026-12-04): `Recover.wp_proof` proved, linked, the axiom retired
+
+coordinator-E OK'd the cid change (#50 7424945860; ledger entry `84d27ece69`), on its conditions: the
+ledger entry came first, `applySnapshot` takes the id from `InvApRes`'s `rcCidAddr` and needs no new predicate,
+and the change lands with the proof. Applied in `bf9561111a`. The pre now has the persistent `∃ cid, clusterCid c cid`. It is
+discharged in `ApplyAllSnap` (both `hS` calls, from `Hcidf`), threaded through `applySnapshot.specSnapM` and the walk,
+and in `specFolded_shared` from the owned case's.
+
+**A third pre defect, applied; decision: OK, coordinator-E #50 7426569313, 2026-12-04.** `Recover`'s pre did not take `isPkgInit schema`. `UnsafeLoad`
+calls `schema.membershipBackend`'s three readers, whose specs need it. Ledger entry `42b0a2e244` ("PENDING
+(coordinator-E)"). It is applied in `bf9561111a` beside the cid, and the callers discharge it trivially (`iframe #`
+from the schema init they already hold).
+
+**The proofs** (one commit, `ed3f3838ea`):
+- `Spec/.../membership/RaftCluster__UnsafeLoad.lean` (new): the four loaded fields from the image: the version
+  (nil, or a fresh read-only parse of the stored string), the members whole (`memAt c 1`), removed `∅`,
+  downgrade nil.
+- `UnsafeLoad.wp_proof`: split the cluster buckets into the members' and `cluster`'s. Each `cluster` read borrows
+  a reader slot (`rdTok_borrow`, a later credit for its later). `clusterImageOk`'s clause 3 gives removed `∅`.
+- `Recover.wp_proof`, over `UnsafeLoad`:
+  - the lock, both halves of the members joined;
+  - `clusterVersion_loaded` (`RecoverLoad.lean`, new), and the version slot's ghost variable updated at once to
+    `decide (v ≠ null)`;
+  - `buildMembershipMetric`, `MustParse` (panic refuted), `MustDetectDowngrade`, `UpdateCapability` (`onSet`'s
+    function generalized to a variable so its local's allocation steps);
+  - the member loop (`wp_map_for_range`, the learner metric under `if`, the log line);
+  - the version block (log line, metric, as `start`'s);
+  - the deferred `Unlock` re-closing `rcLockInv` at the image's members.
+- Link: `UnsafeLoad`, then `Recover` with its 14 callees (`etc/link-lean-first-server.txt`).
+- The axiom's line is removed from `etc/tcb-baseline.txt` and the seven collections. Its three `axiom-tok`
+  allowlist lines (two `entry`, one `trunc`) are removed too.
+
+Item 2's fresh review survives (`9eda321a37`, merged here).
+
+**Gates after merging `origin/lean` (2026-12-04): one gate fails, the snapshot collection.** Everything else passes.
+`etc/tcb-collections/snapshot.txt`'s roots reached `Recover`'s axiom, and now reach two of its callees' axioms
+instead: `prometheus.GaugeVec.With.wp_proof` and `schema.membershipBackend.MustReadMembersFromBackend.wp_proof`.
+Both are already in `etc/tcb-baseline.txt` and in `server.txt`, so the global trust base has one axiom fewer and
+none new. The collection would still gain two lines, which the brief's "removals only" rules out.
+**Decided (coordinator, 2026-12-04):** OK, since a callee axiom already in the baseline is not new trust. Both lines
+were added to `snapshot.txt` (`--check --update`), and every collection now matches.
+
+## crk-noax (2026-12-05): `clusterImageOk_restModel` proved, its axiom retired
+
+Branch `crk-noax/2026-12-04` (off `origin/lean` 2026-12-05).
+
+- **The statement was false.** Nothing in its premises tied `γ.raft.boot` to the committed log or to the boot policy. Two
+  boot `AddNode`s whose contexts share a peer URL (or two with one id) meet every pure premise, but the second is refused
+  (`ccValidOn`), so the model keeps a member the `members` bucket lacks. The facts the docstring's argument uses are
+  `srvRaftLogInv`'s. Ledger 2026-12-05; **decided** by coordinator-E, #50 7426861090: the spec gains the persistent
+  `srvRaftLogInv γ -∗` before `srvRLogLb γ L' -∗`, and the post is unchanged.
+- **The proof** is `etcdserver/ClusterImageRest.lean` (defs tier), `membership.clusterImageOk_restModel_holds : spec`.
+  - The committed log is `boot.map ofM ++ R` (`srvRLogLb_prefix` against the invariant's boot lower bound, and the
+    length premise). `R`'s entries are above `0` (`srvIdxOkW`), so every write is `v3`.
+  - The invariant `imgInv` says the `members` bucket is exactly the in-memory members' encodings under their ids, their
+    names and client URLs are valid UTF-8, the `cluster` version is an accepted one's `semverNorm`, and there is no
+    downgrade record.
+  - It holds after the boot (`imgInv_boot`, from `boot_fold`'s `bootSaved` bucket, `bootFold_mem`, `memBoot_lookup` and
+    the new `memBoot_lookup_some`). It is kept by every later entry (`imgInv_step`): attribute writes save the member
+    they overwrite, version requests store an accepted version, and conf changes are refused as in `restEntry_sync`.
+  - UTF-8: the boot members' strings are plain JSON strings (`ccFold_plain`, then `utf8Valid_of_ascii`). The
+    attributes are protobuf strings, which `irrDecodeC_valid`'s `irrStrOk` validates (`attr_utf8`). `peerNil` comes
+    from `restModel_peerCanon`, peer URLs and ids from `memSync`.
+- **Callers:** `snapRecv_image` (`SnapRecvFacts`), `snapRecv_imageR` and `snapRecv_imageOnR` (`ApplyAllSnapLemmas`), and
+  `SnapRecvOn`'s call now use `_holds` and pass `HrI`.
+- **Retired:** the proof module `api/membership/clusterImageOk_restModel.lean` (the axiom) is deleted, and the spec file
+  stays as the statement. `SnapRecvFacts` now imports the defs module, so its defs→proof tier-baseline line is gone.
+  The axiom is removed from `etc/tcb-baseline.txt` and the six collections naming it (`server`, `etcd-dist`,
+  `putget-dist`, `k8s-dist`, `etcd-all-single-process`, `k8s-all-single-process`). `etc/axiom-tok-allow.txt` had no
+  line for it. It was never in a `Link`: no function's `wp_proof`, so `gen-link --server` is unchanged.

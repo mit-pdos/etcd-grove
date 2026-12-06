@@ -127,30 +127,6 @@ theorem cmapOld_au (γ : GName) (f : GMap GoString GoInterface → GMap GoString
   imodintro
   iexact HQ
 
-/-- The view is exclusive. -/
-theorem cmapView_exclusive (m : GoSlice) (γ : GName) (R : GoString → GoInterface → IProp GF)
-    (M1 M2 : GMap GoString GoInterface) :
-    isCMapV m γ R ∗ cmapView γ M1 ∗ cmapView γ M2 ⊢ |={⊤}=> False := by
-  iintro ⟨#Hm, H1, H2⟩
-  iunfold isCMapV at Hm
-  icases Hm with ⟨%n, %shs, Hm⟩
-  iunfold cmapCore at Hm
-  icases Hm with ⟨-, -, -, #Hinv, -⟩
-  iinv Hinv with Hi Hclose
-  iunfold cmapInv at Hi
-  icases Hi with ⟨%M0, >Hv, -⟩
-  iunfold cmapView at H1 H2
-  icases H1 with ⟨%c1, H1⟩
-  icases H2 with ⟨%c2, H2⟩
-  icombine H1 H2 gives % ⟨_, Heq⟩
-  rw [Heq]
-  icombine H1 H2 as H
-  icombine H Hv gives % ⟨Hq, _⟩
-  exfalso
-  simp only [Qp.le_iff, Qp.val_add, Qp.val_one] at Hq
-  have : (0 : Rat) < (Qp.half 1).val := (Qp.half 1).2
-  grind
-
 /-- An atomic update from a view the client owns outright (no concurrent writer). -/
 theorem cmapView_au (γ : GName) (M : GMap GoString GoInterface)
     (f : GMap GoString GoInterface → GMap GoString GoInterface)

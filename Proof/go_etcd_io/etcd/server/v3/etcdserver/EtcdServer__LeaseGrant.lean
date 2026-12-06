@@ -263,14 +263,14 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold apply.grantAnswer at Hans
       rw [hlg']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | %Hne)
+      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.grantRespIs at Hri
-      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       (try wp_auto)
       wp_apply HEnd
       (try wp_auto)
@@ -285,7 +285,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iunfold leaseGrantedResp
         icases Hgr with ⟨%gl, #Hgl, #Hgreq⟩
         iexists i, t, e, gi, hh, rv
-        iframe Hh Hrv Hown Hid' Ht He
+        iframe Hh Hrv Hown Hid' Ht He Hhpb Hrpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         isplitr
@@ -347,14 +347,14 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold apply.grantAnswer at Hans
       rw [hlg']
       icases Hans with ⟨%r', %Hresp, Hans⟩
-      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | %Hne)
+      icases Hans with (⟨-, Hri, %gi, #Hgr⟩ | ⟨%Hne, -⟩)
       rotate_left
       · exact absurd rfl Hne
       subst Hresp
       iunfold apply.grantRespIs at Hri
-      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, %log, Hhdr⟩
+      icases Hri with ⟨%Hrn, #Hid', ⟨%t, #Ht⟩, ⟨%e, #He⟩, ⟨%log, Hhdr⟩, #Hrpb⟩
       iunfold apply.grantHdr at Hhdr
-      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
+      icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl, #Hhpb⟩
       wp_auto_lc 1
       -- the client's result: a grant is always granted
       iunfold grantQhOn at HQq
@@ -377,7 +377,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       · iunfold leaseGrantedResp
         icases Hgr with ⟨%gl, #Hgl, #Hgreq⟩
         iexists i, t, e, gi, hh, rv
-        iframe Hh Hrv Hown Hid' Ht He
+        iframe Hh Hrv Hown Hid' Ht He Hhpb Hrpb
         isplitr
         · ipureintro; intro h; subst h; simp at Hrvl; omega
         isplitr

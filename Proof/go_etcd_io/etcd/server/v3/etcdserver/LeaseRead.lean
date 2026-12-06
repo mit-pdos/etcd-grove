@@ -18,6 +18,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseCheck
 public import Code.net.http
+public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.Defs
 
 @[expose] public section
 
@@ -52,36 +53,37 @@ instance srvHeaderFacts_persistent (s : Loc) (cid mid : w64) :
 /-- **The server's peer round tripper** (persistent; the keep-alive stage, 2026-11-01): its
 `peerRt` field (set by `NewServer` from `bootstrap`'s `prt` and never written again) a
 `*http.Transport` (what `rafthttp.NewRoundTripper` returns), which `LeaseRenew` forwards a
-follower's renewal through. -/
+follower's renewal through; (T5(b) (i), 2026-12-05) a round tripper of every network
+(`transport.peerRtOk`), so of the peers' (`raftHttpNet`). -/
 def srvPeerRt (s : Loc) : IProp GF :=
-  iprop(∃ (rt : GoInterface), structFieldRef EtcdServer go!"peerRt" s ↦□ rt ∗
-    ⌜∃ t : Loc,
-      rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝)
+  iprop(∃ (rt : GoInterface), structFieldRef EtcdServer go!"peerRt" s ↦□ rt ∗ transport.peerRtOk rt)
 
 instance srvPeerRt_persistent (s : Loc) : Persistent (srvPeerRt (GF := GF) s) := by
   unfold srvPeerRt; infer_instance
 
 /-- **`newHeader()`'s header `h`** (owned): the cluster's id `cid`, the member's `mid`, the
 revision the last of a certified log (`newHeader.spec`'s post; strict M1, 2026-11-06: its restated
-post, the log a floor `kvLogLb` with the witness `E.Nx`, its receipt and `LogWf'`). -/
+post, the log a floor `kvLogLb` with the witness `E.Nx`, its receipt and `LogWf'`); its unknown fields `nil` (the
+literal; R-W D11, 2026-12-05). -/
 def srvHeaderAt (E : apply.AEnv GF) (h : Loc) (cid mid : w64) : IProp GF :=
   iprop(∃ (v : etcdserverpb.ResponseHeader) (log : mvcc.Log), h ↦ v ∗ srvApi.kvLogLb E.γs log ∗
     E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ log ≠ [] ∧ v.ClusterId' = cid ∧ v.MemberId' = mid ∧
-      v.Revision' = W64 ((log.length : Int) - 1)⌝)
+      v.Revision' = W64 ((log.length : Int) - 1) ∧ v.unknownFields' = slice.nil⌝)
 
 /-- **A `LeaseLeasesResponse` value's listing of the lease ids `ids`** (owned): its `Leases` a
-slice of fresh `LeaseStatus`es, the `k`-th with the `k`-th id. -/
+slice of fresh `LeaseStatus`es, the `k`-th with the `k`-th id, their unknown fields `nil` (the literals; R-W D11,
+2026-12-05). -/
 def leasesListIs (v : etcdserverpb.LeaseLeasesResponse) (ids : List w64) : IProp GF :=
   iprop(∃ ps : List Loc, v.Leases' ↦* ps ∗ ⌜ps.length = ids.length⌝ ∗
     [∗list] k ↦ p ∈ ps, ∃ (st : etcdserverpb.LeaseStatus) (id : w64),
-      ⌜ids[k]? = some id ∧ st.ID' = id⌝ ∗ p ↦ st)
+      ⌜ids[k]? = some id ∧ st.ID' = id ∧ st.unknownFields' = slice.nil⌝ ∗ p ↦ st)
 
 /-- **`LeaseLeases`' response `resp` for the lease ids `ids`** (owned): its header
-(`srvHeaderAt`) and its listing (`leasesListIs`). -/
+(`srvHeaderAt`) and its listing (`leasesListIs`), its unknown fields `nil` (R-W D11, 2026-12-05). -/
 def leasesRespIs (E : apply.AEnv GF) (resp : Loc) (cid mid : w64) (ids : List w64) : IProp GF :=
   iprop(∃ v : etcdserverpb.LeaseLeasesResponse, resp ↦ v ∗ srvHeaderAt E v.Header' cid mid ∗
-    leasesListIs v ids)
+    leasesListIs v ids ∗ ⌜v.unknownFields' = slice.nil⌝)
 
 /-- **The lease-TTL row** (the lease-expiry plan's E2, the user's): this member `mid` is the
 cluster's only member, no membership change is admitted, and it is in its first start. Through
@@ -132,6 +134,24 @@ theorem leaseTTLRow_intro (s : Loc) (x : w64) (γl : GName) :
   subst Hm
   iexists mid, n, γ, ctxs
   iframe Hmid Hn Hf Hc Hl
+
+open Iris.ProofMode in
+/-- **Owned keys, their bytes named** (`leaseTimeToLive.spec`'s keys as `LeaseTimeToLive.spec` states them). -/
+theorem keysOwned_bigSepL2 (kbs : List GoSlice) :
+    ([∗list] kb ∈ kbs, ∃ k : List w8, kb ↦* k ∗ ⌜sint.Z kb.len < 2 ^ 63 - 1⌝) ⊢@{IProp GF}
+      ∃ ks : List (List w8), [∗list] kb;k ∈ kbs;ks, kb ↦* k := by
+  induction kbs with
+  | nil =>
+    iintro -
+    iexists []
+    iapply BigSepL2.bigSepL2_nil.2; itrivial
+  | cons kb kbs ih =>
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨⟨%k, Hk, -⟩, Hs⟩
+    ihave ⟨%ks, Hks⟩ := ih $$ Hs
+    iexists k :: ks
+    iapply BigSepL2.bigSepL2_cons.2
+    iframe
 
 end defs
 

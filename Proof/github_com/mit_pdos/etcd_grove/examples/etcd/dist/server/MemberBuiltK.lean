@@ -58,7 +58,7 @@ def memberBuiltLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (l
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E m)
+    srvLeaseRd s E m ∗ srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- `memberBuiltL` is `memberBuiltLK false`, after `isServerBuilt_offC` (an update) at the stop keep's slot. -/
 theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -67,7 +67,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   iintro Hmb
   iunfold memberBuiltL at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %γk, %τ, %HE, Hstk, Hwb, Hsb, Hserve, Hsv, Hoff,
-    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep⟩
+    Hlgm, Hrc, Hnm, Htokp, Hps, Hlr, Hkeep, #Hcca⟩
   imod isServerBuilt_offC s γA ci TM E ρ ρ.rd (srvEr ρ E₀ (W64 0) (W64 0) bootKV id (srvTrKey γn γk) (srvTrStopK γk))
     γrn b (W64 0) (W64 0) (W64 0) bootKV N $$ [Hsb Hkeep] with ⟨%hm, Hsb⟩
   · iframe Hsb
@@ -86,6 +86,7 @@ theorem memberBuiltL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
   isplitl [Hsb]
   · simp only [rnWalTokLM, Bool.cond_false]
     iexact Hsb
+  iframe Hcca
   iframe
 
 /-- **`memberBuiltL_split` at `K`**: the same split of `memberBuiltLK`. -/
@@ -98,7 +99,7 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
   iintro H
   iunfold memberBuiltLK at H
   icases H with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %HE, Hstk, Hwb, Hsb, Hserve,
-    Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr⟩
+    Hsv, Hoff, Hmr, Hrc, #Hnm, Htokp, Hps, Hlr, #Hcca⟩
   ihave Hps := memberPeerServeRes_false γn τ $$ Hps
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hrch, Hrc⟩
@@ -133,7 +134,9 @@ theorem memberBuiltLK_split (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.A
     · iexact Htokp
     isplitr
     · iapply memberPeerServeRes_true γn τ
-    iexact Hlr
+    isplitl [Hlr]
+    · iexact Hlr
+    iexact Hcca
   · isplitr
     · iexact Hrr
     iexists τ
@@ -153,7 +156,7 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   iintro %Φ ⟨#Psrv, Hmb, Htok⟩ HΦ
   iunfold memberBuiltLK at Hmb
   icases Hmb with ⟨%γA, %ci, %TM, %E, %γrn, %b, %cfg, %τ, %Er, %at₀, %c₀, %x₀, %HE, Hstk, #Hwb, Hsb, Hserve,
-    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr⟩
+    Hsv, #Hoff, Hlgm, Hrc, #Hnm, Htokp, -, #Hlr, #Hcca⟩
   iunfold srvServeBuilt at Hserve
   icases Hserve with ⟨#Hsf, Hbemu, Hlg1, Hlg2⟩
   have h' := wp_Start K s γA ci TM .off E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
@@ -161,6 +164,9 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   -- the server's member id is the member's (`srvNetMember`'s)
   icases isServerBuiltC_mid .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
     (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #HmidS, -⟩
+  -- (#85 h36) the server's `ClusterVersion()` contract, kept for the peer `/version` route
+  icases isServerBuiltC_cv .off s γA ci TM E ρ ρ.rd Er γrn b (W64 0) at₀ c₀ x₀ N
+    (rnWalTokLM K γrn (srvRAddr s)) $$ Hsb with ⟨Hsb, #Hcvo⟩
   ihave #Hnm' := Hnm
   iunfold srvNetMember at Hnm'
   icases Hnm' with ⟨⟨%γdp, #Hpok⟩, -⟩
@@ -168,6 +174,8 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
   icases Hpok with ⟨%lp, %cp, %stp, %γrp, -, -, #Hmidp, -⟩
   icombine HmidS Hmidp gives %Hideq
   subst Hideq
+  -- (#85 S3: an update after `Start` returns, to build the run pool)
+  iapply wp_fupd
   wp_apply h' $$ [Hsb Htok Hlg1 Hlg2 Hsv Hlgm Hrc] as ⟨%γw, #Hreq, #Hrd, -, Hgo, Hlg3, Hsr, -, %dd, Hright⟩
   · iframe; iframe #
     ipureintro; exact ⟨HE.2.2.2.2.2.2, Hrb48, HrbN, by trivial⟩
@@ -178,15 +186,19 @@ theorem wp_Start_builtLK (wp_Start : EtcdServer.Start.spec (GF := GF) (hG := hG)
       srvStopRight s E ρ.rd.raft.raft ρ γrn.id dd (srvStopReqK K s E ρ dd w) $$ [Hright]
   · iexists dd, γrn.wal.stop
     iexact Hright
+  -- (#85 S3) the gRPC run pool, built from the raw stocks now that `Start` made the read loop's slots
+  -- (framed explicitly: no bare `iframe` meets their `srvRevokePoolN`-long lists)
+  ihave Hpool := srvRunPool_init s E ρ.rd ⊤ $$ [Hstk Hrun]
+  · isplitl [Hstk]
+    · iexact Hstk
+    iexact Hrun
+  imod Hpool with ⟨#Hrp, #Hrvb⟩
+  imodintro
   iapply HΦ
   iunfold memberUpLK
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact ⟨HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, HE.2.2.2.2.1, HE.2.2.2.2.2.1⟩
-  isplitl [Hstk]
-  · iexact Hstk
-  isplitl [Hrun]
-  · iexact Hrun
   iframe
   iframe #
   iunfold srvPeerCtl

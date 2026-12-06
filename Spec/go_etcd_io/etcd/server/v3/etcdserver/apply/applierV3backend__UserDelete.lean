@@ -26,12 +26,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
-/-- **`a.UserDelete(r)`**: the auth store's `UserDelete` (a critical section, or none); the response's `Header` set to `newHeader()` if any. -/
+/-- **`a.UserDelete(r)`** of the request `r` (read-only, not nil: what the store's clause reads; #89 step 1b, 2026-12-04, `notes/axiom-review/newauthstore-nofit.md`): the auth store's `UserDelete` (a critical section, or none); the response's `Header` set to `newHeader()` if any. -/
 abbrev apply.applierV3backend.UserDelete.spec : Prop :=
   ∀ (E : AEnv GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗ apply.backendIs E p ∗
-      (E.RW ∗ ⌜apply.adminAdmitted E.authMode⌝) ∗ apply.applyTok E ∗ apply.mPreW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
+      (((∃ n : GoString, apply.authUserDeleteIs r n) ∗ E.RW) ∗ ⌜apply.adminAdmitted E.authMode⌝) ∗
+      apply.applyTok E ∗ apply.mPreW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
     (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserDelete")) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); apply.applyTok E ∗ apply.mPostW E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗ applyErrIs err }}
 

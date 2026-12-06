@@ -119,8 +119,8 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
   -- `kv := &mvccpb.KeyValue{Key: key}`; `d, err := proto.Marshal(kv)`
   wp_apply (hMarshal «$r0_ptr» _ ({ key := k, createRev := 0, modRev := 0, version := 0, value := [], lease := 0 } : EtcdKv) DFrac.discard DFrac.discard)
     $$ [$«$r0» $Hkey $Hnil]
-    as %d ⟨⟨%sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+    as %d ⟨⟨%st, %sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   (try wp_auto)
   -- `if err != nil { Fatal }`: not taken (`err` is `nil`: resolved by `wp_auto`)
   -- `tw.tx.UnsafeSeqPut(schema.Key, ibytes, d)`
@@ -189,14 +189,14 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
     · iapply (mvcc.changesAre_snoc ps ilog pend (.del k) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
       iframe Hkvs
       iunfold mvcc.kvPtrIs
-      iexists key, _, _, sc
+      iexists key, st, sc
       iframe Hkey
       simp only [↓reduceIte]
       iexists slice.nil
       isplitl []
       · iexact Hnil
       iexact Hkv
-    ipureintro; exact ⟨Hne, Htrnn, Hcrev⟩
+    ipureintro; exact ⟨Hne, Hsh, Htrnn, Hcrev⟩
   -- `item := lease.LeaseItem{Key: string(key)}`; `leaseID := tw.s.le.GetLease(item)`
   wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$Hkey] as -
   (try wp_auto)

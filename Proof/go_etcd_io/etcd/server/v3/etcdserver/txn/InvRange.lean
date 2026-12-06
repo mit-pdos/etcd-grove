@@ -129,10 +129,10 @@ variable [sem : go.Semantics]
 theorem kvPtrIs_false (p : Loc) (v : EtcdKv) :
     mvcc.kvPtrIs (GF := GF) false p v ⊢ |==> kvAt p (kvRead true v) := by
   simp only [kvAt, mvcc.kvPtrIs, kvRead, ↓reduceIte, Bool.false_eq_true]
-  iintro ⟨%ks, %st, %uf, %sc, #Hk, Hp⟩
+  iintro ⟨%ks, %st, %sc, #Hk, Hp⟩
   ihave #Hnil := ownSlice_nil (V := w8) (GF := GF) DFrac.discard
   imodintro
-  iexists ks, st, uf, sc
+  iexists ks, st, sc
   isplitr
   · iexact Hk
   iexists slice.nil

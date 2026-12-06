@@ -87,11 +87,14 @@ the tracked buckets' half of `d` and the store's user's half of `a.be` at an ala
 half, with the lock's (`alarmLockInv`), is what pins the store's writes to `d`, so the contract
 stays true when `Recover` moves the store to another backend (the old user's half is gone, the new
 one names the new backend; until S7c the contract was for `NewAlarmStore`'s backend only, false
-once `Recover` runs). -/
+once `Recover` runs). (alarm-noax, 2026-12-05, coordinator-E's OK on #50 7430006769) At a backend
+whose table has the alarm bucket (`d.P.has mvcc.alarmBI`: schema's `Alarm`, id 4), which the writes'
+puts and deletes take (`MustPutAlarm`/`MustDeleteAlarm`); every backend the server builds has it
+(`bootOk`'s, `applySnapshot`'s `halbi`). -/
 def alarmApplyOk (a : Loc) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
-    ⌜f ≠ func.nil⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
+    ⌜f ≠ func.nil⌝ -∗ ⌜d.P.has mvcc.alarmBI⌝ -∗ rwLens RW iprop(srvRestRW d.γB ∗ alarmBeOn a d.be) -∗
     apply.isAlarmStore a (fun _ => Pk) f (srvBkTie d) RW)
 
 instance alarmApplyOk_persistent (a : Loc) : Persistent (alarmApplyOk (GF := GF) a) := by
@@ -109,7 +112,8 @@ def authApplyOkM (M : auth.AuthMode) (stl : Loc) (RD : IProp GF) : IProp GF :=
 
 /-- **The auth store `stl`'s apply contract on whichever backend it is on** (persistent; S7c;
 `auth.NewAuthStore.spec`'s, the trust boundary), with the reader resource `RD`: as
-`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`). -/
+`alarmApplyOk`, its writes pinned to the backend by the user's half of `st.be` (`authBeOn`); its
+admin clauses vacuous (`apply.adminAdmitted`, #89 step 1d.0, 2026-12-05). -/
 def authApplyOk (stl : Loc) (RD : IProp GF) : IProp GF :=
   iprop(□ ∀ (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
@@ -165,9 +169,8 @@ theorem srvRestRWH_lessor [go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   iunfold srvRestRWH at Hrw
   iunfold srvObjsOn at Hrw
   icases Hrw with ⟨Hrw, -, -, Hle, -⟩
-  iunfold srvRestRW at Hrw
-  icases Hrw with ⟨%r, Hrw, -⟩
-  ihave ⟨Hrw, -⟩ := (backend.rbOwn_split (GF := GF) γB (fun n : GoString => n = go!"lease") r).1 $$ Hrw
+  ihave ⟨%r, Hrw, -, -⟩ := srvRestRW_lend (GF := GF) γB (fun n : GoString => n = go!"lease")
+    [go!"lease"] (fun n => by simp) (fun n hn => by subst hn; unfold auth.authBkts; decide) $$ Hrw
   iframe Hle
   iexists r
   iexact Hrw
@@ -263,14 +266,17 @@ right hold the rest buckets present, and the members' client URLs are read-only.
 rows claimed a return where Go panics or is fatal; they still do above bbolt's `MaxValueSize`, as
 `isCluster` says.) (The auth-on snapshot plan's P5, 2026-11-03, the user's approval: at every auth
 mode `M`, the rest resource's part `srvRestOwn M` mode-indexed; true of Go: the rows write only the
-cluster's buckets and in-memory members, never the part's buckets.) -/
+cluster's buckets and in-memory members, never the part's buckets.) (#89 step 1c-A, 2026-12-05,
+coordinator-E #89 7442619791) The write right lends only the cluster's buckets, present (`srvClusterRW`;
+until then the whole `srvRestRW`, which now holds the auth buckets idle and decodable): the rows write
+only them (`SetDowngradeInfo`, `cluster`). -/
 def clusterApplyOk (c : Loc) : IProp GF :=
   iprop(□ ∀ (M : auth.AuthMode) (d : mvcc.KBReal) (W Pk : IProp GF) (f : GoFunc)
       (RO : apply.RestM → IProp GF) (RW : IProp GF),
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isCluster c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyOk_persistent (c : Loc) : Persistent (clusterApplyOk (GF := GF) c) := by
@@ -287,7 +293,7 @@ def clusterApplyRest (c : Loc) : IProp GF :=
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.plHookRO d.γB f -∗
     ⌜f ≠ func.nil⌝ -∗ (∃ n : Loc, membership.rcVersionChangedAddr c ↦□ n) -∗
     roLens RO (fun r => iprop(srvRestOwn M d.γB c r ∗ clusterBeOn c d.be)) -∗
-    rwLens RW iprop(srvRestRW d.γB ∗ clusterBeOn c d.be) -∗
+    rwLens RW iprop(srvClusterRW d.γB ∗ clusterBeOn c d.be) -∗
     apply.isClusterRest c (fun _ => Pk) f (srvBkTie d) RO RW)
 
 instance clusterApplyRest_persistent (c : Loc) : Persistent (clusterApplyRest (GF := GF) c) := by
@@ -715,7 +721,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
     epAppliedIAddr ep ↦ sv.Metadata'.Index' ∗ epAppliedTAddr ep ↦ sv.Metadata'.Term' ∗
     epDiskSnapAddr ep ↦ sv.Metadata'.Index' ∗ epMemSnapAddr ep ↦ sv.Metadata'.Index' ∗
     epConfState ep cs' ∗ csOptA cs' DFrac.discard sv.Metadata'.ConfState' ∗
-    applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
+    applyThread γ' st' ∗ applyBackend γ' ci b' ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe E.γlv ∗
     srvApplyKV s E' ρ.wait x' ∗ srvRest E' γr A' ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E'` was here (the KV's closer; over the API, the
     -- apply thread's `mvccOpen E'.γ` in `srvApplyKV`)

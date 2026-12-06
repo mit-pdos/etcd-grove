@@ -223,7 +223,7 @@ theorem roOps_of_opsSkel (s0 : List EtcdKv) :
     cases op with
     | get o =>
       iunfold opSkel at Hp
-      icases Hp with ⟨%Hpn, %w, #Hu, Hw⟩
+      icases Hp with ⟨%Hpn, -, %w, -, #Hu, Hw⟩
       ipersist Hw
       imodintro
       iapply BigSepL.bigSepL_cons.2

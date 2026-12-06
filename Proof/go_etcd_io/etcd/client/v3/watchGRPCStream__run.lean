@@ -519,6 +519,9 @@ theorem watchGRPCStream.run.wp_proof
         wp_apply wp_toPB (wsF «$r0_ptr» go!"initReq") P0.key P0.ed P0.rev P0.pn P0.flt
           (DFrac.own (1 : Qp).half) P0.sr P0.bd P0.o.base.prevKV $$ [Hrev2] as %preq ⟨Hrev2, Hpsend⟩
         · iframe Rflts prevKV filters fragment progressNotify end' key; iframe
+        imod v3rpc.pbWatchRequest_send_intro preq
+          (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV))
+          (wsReqOk_wire Hok _ _ _ _ _) $$ Hpsend with Hpsend
         ihave #Hbdc := wsBdOk_cur V P0 $$ [Hconn Hbd0]
         · iframe Hconn Hbd0
         icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
@@ -567,8 +570,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr (Or.inr ⟨hl, ⟨_, rfl⟩, rfl, rfl⟩)
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S.L.length
                 (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV)) (by simp) $$ Hlb
-              unfold client.upAtOpt v3rpc.upAtW
-              iunfold upAt at Hu
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+              unfold client.upAtOpt
               iexact Hu
           icases Hres with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -808,7 +811,7 @@ theorem watchGRPCStream.run.wp_proof
       iunfold v3rpc.watchDn at Hwd
       icases Hwd with ⟨%r, %Hrr, #Haux, %Hcm, Hcase⟩
       obtain ⟨hrR, hrW, hrs⟩ := Hrr
-      iunfold v3rpc.watchRespRecv at Hm1
+      iunfold v3rpc.watchRespRd at Hm1
       icases Hm1 with ⟨%Hpn, %h, %sl, %ps, Hhdr, Hho, Hwid, Hcr, Hca, Hcomp, Hcrs, Hfr, Hev, #Hps,
         %Hpslen, #Hevs⟩
       wp_auto
@@ -1021,7 +1024,7 @@ theorem watchGRPCStream.run.wp_proof
               have hc : c = client.createOfB P B := by injection Hceq
               subst hc
               by_cases hfail : addFails m.watchId m.canceled m.cancelReason
-              · wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason (DFrac.own 1)
+              · wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason DFrac.discard
                   (DFrac.own 1) (W64 (-1)) mref S.M e $$ [Hwid Hca Hcrs Hid Hsub Hm HcF Hprod]
                   as ⟨Hwid, Hca, Hcrs, Hsub, Hpost⟩
                 · iframe; iframe Hcf
@@ -1042,14 +1045,14 @@ theorem watchGRPCStream.run.wp_proof
                     · exact h
                     · rw [hca] at h; cases h
                 have hMn : S.M !! m.watchId = none := hMf.resolve_right (fun h => h.2 hXm)
-                ihave Hrf : iprop(respFields p (DFrac.own 1) m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
+                ihave Hrf : iprop(respFields p DFrac.discard m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
                 · unfold respFields
                   rw [hcr0]
                   iframe
                   ipureintro; exact Hhn
                 have hnb : ¬ client.isBroadcast m := fun h => by
                   obtain ⟨-, -, h3, -⟩ := h; rw [hcr0] at h3; cases h3
-                wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl [] mref S.M (DFrac.own 1)
+                wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl [] mref S.M (DFrac.own 1)
                   (DFrac.own 1) (fun _ => client.dummyWsPrm G G.γr) (fun _ => [])
                   (fun _ => client.dummyDn G) G.γend n
                   $$ [Hrf Hsub Hm Hgen] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
@@ -1123,7 +1126,7 @@ theorem watchGRPCStream.run.wp_proof
                 have hXn : m.watchId ≠ W64 (-1) := fun h => hfail (Or.inl h)
                 have hXr : m.watchId ∉ S.regs := HXf hca
                 have hMn : S.M !! m.watchId = none := hMf.resolve_right (fun h => hXr h.1)
-                wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason (DFrac.own 1)
+                wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason DFrac.discard
                   (DFrac.own 1) (W64 (-1)) mref S.M e $$ [Hwid Hca Hcrs Hid Hsub Hm HcF]
                   as ⟨Hwid, Hca, Hcrs, Hsub, Hpost⟩
                 · iframe; iframe Hcf
@@ -1138,7 +1141,7 @@ theorem watchGRPCStream.run.wp_proof
                 rcases ii with ⟨rg, lo, kk⟩
                 obtain ⟨Hcrg, Hlorr⟩ := Hcrg0
                 have Hfresh := client.evsSoFar_fresh (S := S) (U := U) m.watchId HgOk hXr hXn
-                ihave Hrf : iprop(respFields p (DFrac.own 1) m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
+                ihave Hrf : iprop(respFields p DFrac.discard m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
                 · unfold respFields
                   rw [hcr0]
                   iframe
@@ -1147,7 +1150,7 @@ theorem watchGRPCStream.run.wp_proof
                   obtain ⟨-, -, h3, -⟩ := h; rw [hcr0] at h3; cases h3
                 simp only [WPh.isOrphan]
                 icases client.wsLife_cap V G n P $$ Hlife with ⟨%d, Hdc, Hback⟩
-                wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl [] mref (GMap.insert m.watchId P.ws S.M)
+                wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl [] mref (GMap.insert m.watchId P.ws S.M)
                   (DFrac.own 1) (DFrac.own 1) (fun _ => P) (fun _ => sent) (fun _ => d) G.γend n
                   $$ [Hrf Hsub Hm Hgen Hprod Hdc] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
                 · iframe
@@ -1284,7 +1287,7 @@ theorem watchGRPCStream.run.wp_proof
             have hc : c = client.createOfB P B := by injection Hceq
             subst hc
             by_cases hfail : addFails m.watchId m.canceled m.cancelReason
-            · wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason (DFrac.own 1)
+            · wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason DFrac.discard
                 (DFrac.own 1) (W64 (-1)) mref S.M e $$ [Hwid Hca Hcrs Hid Hsub Hm HcF Hprod]
                 as ⟨Hwid, Hca, Hcrs, Hsub, Hpost⟩
               · iframe; iframe Hcf
@@ -1305,14 +1308,14 @@ theorem watchGRPCStream.run.wp_proof
                   · exact h
                   · rw [hca] at h; cases h
               have hMn : S.M !! m.watchId = none := hMf.resolve_right (fun h => h.2 hXm)
-              ihave Hrf : iprop(respFields p (DFrac.own 1) m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
+              ihave Hrf : iprop(respFields p DFrac.discard m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
               · unfold respFields
                 rw [hcr0]
                 iframe
                 ipureintro; exact Hhn
               have hnb : ¬ client.isBroadcast m := fun h => by
                 obtain ⟨-, -, h3, -⟩ := h; rw [hcr0] at h3; cases h3
-              wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl [] mref S.M (DFrac.own 1)
+              wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl [] mref S.M (DFrac.own 1)
                 (DFrac.own 1) (fun _ => client.dummyWsPrm G G.γr) (fun _ => [])
                 (fun _ => client.dummyDn G) G.γend n
                 $$ [Hrf Hsub Hm Hgen] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
@@ -1386,7 +1389,7 @@ theorem watchGRPCStream.run.wp_proof
               have hXn : m.watchId ≠ W64 (-1) := fun h => hfail (Or.inl h)
               have hXr : m.watchId ∉ S.regs := HXf hca
               have hMn : S.M !! m.watchId = none := hMf.resolve_right (fun h => hXr h.1)
-              wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason (DFrac.own 1)
+              wp_apply wp_addSub V G.wgs p P.ws m.watchId m.canceled m.cancelReason DFrac.discard
                 (DFrac.own 1) (W64 (-1)) mref S.M e $$ [Hwid Hca Hcrs Hid Hsub Hm HcF]
                 as ⟨Hwid, Hca, Hcrs, Hsub, Hpost⟩
               · iframe; iframe Hcf
@@ -1456,7 +1459,7 @@ theorem watchGRPCStream.run.wp_proof
                     exact ⟨hne, rfl, by simp [RespModel.isProgressNotify], rfl⟩
                   iapply respPkOk_nil; exact rangeEvents_same _ _ _
                 simp only [client.wrOf]; iapply client.eventsPkAt_nil $$ Hea0
-              ihave Hrf : iprop(respFields p (DFrac.own 1) m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
+              ihave Hrf : iprop(respFields p DFrac.discard m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
               · unfold respFields
                 rw [hcr0]
                 iframe
@@ -1465,7 +1468,7 @@ theorem watchGRPCStream.run.wp_proof
                 obtain ⟨-, -, h3, -⟩ := h; rw [hcr0] at h3; cases h3
               simp only [WPh.isOrphan]
               icases client.wsLife_cap V G n P $$ Hlife with ⟨%d, Hdc, Hback⟩
-              wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl [] mref (GMap.insert m.watchId P.ws S.M)
+              wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl [] mref (GMap.insert m.watchId P.ws S.M)
                 (DFrac.own 1) (DFrac.own 1) (fun _ => P) (fun _ => sent) (fun _ => d) G.γend n
                 $$ [Hrf Hsub Hm Hgen Hprod Hrv Hdc] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
               · iframe
@@ -1710,6 +1713,9 @@ theorem watchGRPCStream.run.wp_proof
           wp_apply wp_toPB (wsF P2.ws go!"initReq") P2.key P2.ed B2.rr P2.pn P2.flt
             (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
           · iframe Rprev Rflts Rflt Rfrag Rpn Rend Rkey; iframe
+          ihave %Hwl := wsIs_wire V P2 B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV $$ HP2
+          imod v3rpc.pbWatchRequest_send_intro preq
+            (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) Hwl $$ Hpsend with Hpsend
           icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
           wp_apply HSend $$ %S.L %preq %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) %(levelTok 0) [Hl0 Hstok Hpsend]
             as %err ⟨Hl0, -, Hres'⟩
@@ -1761,8 +1767,8 @@ theorem watchGRPCStream.run.wp_proof
                   exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
                 ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S1.L.length
                   (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
-                unfold client.upAtOpt v3rpc.upAtW
-                iunfold upAt at Hu
+                ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+                unfold client.upAtOpt
                 iexact Hu
             icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
             · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -2027,7 +2033,7 @@ theorem watchGRPCStream.run.wp_proof
       -- either kind (not canceled; or canceled with a compaction)
       wp_bind (If (Val #(!decide (ρ.compactRev = W64 0))) _ _)
       iapply (wp_wand_r (Φ := fun v => iprop(⌜v = #false⌝ ∗ pbresp_ptr ↦ p ∗
-        structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" p ↦ m.compactRev)))
+        structFieldRef etcdserverpb.WatchResponse go!"CompactRevision" p ↦□ m.compactRev)))
       isplitl [pbresp Hcomp]
       · by_cases hρc : ρ.compactRev = W64 0
         · rw [decide_eq_true hρc]
@@ -2053,7 +2059,7 @@ theorem watchGRPCStream.run.wp_proof
         ipureintro; exact hev0
       iunfold v3rpc.hdrOwn at Hho
       icases Hho with ⟨%Hhn, Hh1, Hh2, Hhrev, Hh4, Hh5⟩
-      ihave Hrf : iprop(respFields p (DFrac.own 1) m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
+      ihave Hrf : iprop(respFields p DFrac.discard m h sl) $$ [Hhdr Hwid Hcr Hca Hcomp Hcrs Hfr Hev]
       · unfold respFields
         rw [hcr0, hca0, hcomp0, hfr0, hid0]
         iframe
@@ -2139,7 +2145,7 @@ theorem watchGRPCStream.run.wp_proof
         icases HelM with ⟨HcapM, HwM⟩
         ihave Hhw : iprop(⌜m.evs = []⌝ -∗ hdrAt h m.hdr.revision) $$ []
         · iintro %-; iexact Hha
-        wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl [] mref S.M (DFrac.own 1) (DFrac.own 1)
+        wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl [] mref S.M (DFrac.own 1) (DFrac.own 1)
           (fun ws => (f ws).1) (fun ws => (f ws).2.1) (fun ws => (f ws).2.2) G.γend n
           $$ [Hrf Hhw Hsub Hm Hgen HcapM] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
         · rw [if_pos (decide_eq_true hb)]
@@ -2200,7 +2206,7 @@ theorem watchGRPCStream.run.wp_proof
             ipureintro; exact Hhn
           · imodintro; iintro %he; exact absurd he hne
         imod Hhw
-        wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl (List.zipWith client.evModelOf ρ.evs kvs)
+        wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl (List.zipWith client.evModelOf ρ.evs kvs)
           mref S.M (DFrac.own 1) (DFrac.own 1) (fun _ => client.dummyWsPrm G G.γr) (fun _ => [])
           (fun _ => client.dummyDn G) G.γend n
           $$ [Hrf Hhw Hsub Hm Hgen] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
@@ -2378,7 +2384,7 @@ theorem watchGRPCStream.run.wp_proof
         icases HP' with ⟨-, -, -, -, -, -, %HPpure, #Hso, #Hwa, -, %Hkc, -⟩
         ihave #HDw : v3rpc.downLbW γs S.Dm $$ []
         · unfold v3rpc.downLbW; iexact HDlb
-        ihave #Hevs' : iprop([∗list] x ∈ ps.zip ρ.evs, mvcc.evRd x.1 x.2) $$ []
+        ihave #Hevs' : iprop([∗list] x ∈ ps.zip ρ.evs, client.evRdK x.1 x.2) $$ []
         · iapply client.evIs_evRd_transfer ps m.evs ρ.evs
           iframe Hevs Hrd0
           ipureintro; exact hev0
@@ -2401,7 +2407,7 @@ theorem watchGRPCStream.run.wp_proof
         imod Hpre with ⟨%es, %C', %C2, #Hes, %Hesl, Hhw, Hauth, Hcap, Hst, Hpend⟩
         simp only [WPh.isOrphan]
         icases client.wsLife_cap V G n P $$ Hlife with ⟨%d, Hdc, Hback⟩
-        wp_apply wp_dispatch V G.wgs p (DFrac.own 1) m h sl es mref S.M (DFrac.own 1) (DFrac.own 1)
+        wp_apply wp_dispatch V G.wgs p DFrac.discard m h sl es mref S.M (DFrac.own 1) (DFrac.own 1)
           (fun _ => P) (fun _ => sent) (fun _ => d) G.γend n
           $$ [Hrf Hhw Hsub Hm Hgen Hprod Hcap Hdc] as %b ⟨Hrf, Hsub, Hm, Hgen, Hpost⟩
         · iframe
@@ -2835,6 +2841,9 @@ theorem watchGRPCStream.run.wp_proof
         wp_apply wp_toPB (wsF P2.ws go!"initReq") P2.key P2.ed B2.rr P2.pn P2.flt
           (DFrac.own q2) B2.srr P2.bd P2.o.base.prevKV $$ [Hrv2] as %preq ⟨Hrv2, Hpsend⟩
         · iframe Rprev Rflts Rflt Rfrag Rpn Rend Rkey; iframe
+        ihave %Hwl := wsIs_wire V P2 B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV $$ HP2
+        imod v3rpc.pbWatchRequest_send_intro preq
+          (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) Hwl $$ Hpsend with Hpsend
         icases (threadTok_level0 (GF := GF)).1 $$ Htt with ⟨Hl0, Htt⟩
         wp_apply HSend2 $$ %([] : List v3rpc.WatchReqM) %preq
           %(.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) %(levelTok 0) [Hl0 Hstok2 Hpsend]
@@ -2888,8 +2897,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs' _ 0
                 (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
-              unfold client.upAtOpt v3rpc.upAtW
-              iunfold upAt at Hu
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+              unfold client.upAtOpt
               iexact Hu
           icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok

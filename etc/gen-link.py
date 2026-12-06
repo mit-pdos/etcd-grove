@@ -716,8 +716,10 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                  # API's laws, `NewReadOnlyTxnWrite`'s API spec; the `origin/lean` merge, 2026-11-06)
                  "--txn": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
                  # the same for the apply proofs (`newHeader`'s and `Compaction`'s `shapes.law`;
-                 # the reader tokens, 2026-11-06)
-                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults"],
+                 # the reader tokens, 2026-11-06); (#81 F1, 2026-12-05) `dispatch`'s size law
+                 # (`=apply.warnLend_law_holds`)
+                 "--apply": ["Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults",
+                             "Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.WarnLendLinked"],
                  # Perennial's `time` and `sync/atomic` results minibolt's proofs take as terms (`=` callees)
                  "--bboltfs": ["Perennial.Proof.time.Link", "Perennial.Proof.sync.atomic.Link",
                                # (fs single view) the shared open, `Open`'s `=` callee
@@ -793,10 +795,16 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (T5(b), 2026-12-05) `LeaseInternalRequest`'s and `LeaseInternalResponse`'s proved `PbCodecOk` (`TimeToLiveHTTP`'s)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalRequestCodecOkLinked",
+                              "Proof.go_etcd_io.etcd.server.v3.lease.leasepb.PbLeaseInternalResponseCodecOkLinked"]
 # (#37 S5, 2026-12-03) `raftpb.Entry`'s proved `PbCodecOk` (the `msgAppV2` codec's `=pbEntryC_codecOk_linked`)
 # (#37 S5, 2026-12-03) `raftpb.Message`'s proved `PbCodecOk` (rafthttp's codecs' `=pbMessageC_codecOk_linked`)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.raft.v3.PbEntryCodecOkLinked",
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PbMessageCodecOkLinked"]
+# (alarm-noax, 2026-12-05) `etcdserverpb.AlarmMember`'s proved `PbCodecOk` (the alarm backend's put and delete's
+# `=pbAlarmMemC_codecOk_linked`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberCodecOkLinked"]
 # (bootstrap restart S1, 2026-11-29) walpb's `Snapshot.GetIndex` (no callees), which
 # `newestSnapshotEntry` takes (`=` callee)
 EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex"]
@@ -815,6 +823,11 @@ EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.Open
                               "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
+# (#37 IRR step 2a-ii, 2026-12-05) `proto.Unmarshal` at `InternalRaftRequest` over the instance's linked decoder
+# before its final freeze (`=InternalRaftRequest.wp_PbModelUnmarshalDec`)
+for _m in ["--apply", "--server"]:
+    EXTRA_IMPORTS.setdefault(_m, []).append(
+        "Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbInternalRaftRequestUnmarshalDecLinked")
 # (#81 nc2, 2026-12-03) grpc's `NewClient`, proved (`=EtcdGrove.grpc.wp_NewClient`)
 EXTRA_IMPORTS["--client"] += ["Proof.google_golang_org.grpc.NewClientLinked"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its

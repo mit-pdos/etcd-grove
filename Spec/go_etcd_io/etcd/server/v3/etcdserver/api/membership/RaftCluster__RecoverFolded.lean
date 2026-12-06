@@ -39,12 +39,16 @@ thread's share of the version slot, `rcVerApp`, the rest of `clusterBeOn`: AR-8,
 buckets** `r` (`rbOwnIn d.γB membership.clusterBkts r`) whose three buckets are an image of the
 members `mem'` (`clusterImageOk r mem'`), with (B5/B8, recover-b5 2026-12-04, as `Recover.spec`) their
 claim tokens (`rbClaimToks d.γB d.P membership.clusterBkts`, given back) and the `cluster` bucket in the
-backend's table (`d.P.has mvcc.clusterBI`), by whether `c` is shared:
+backend's table (`d.P.has mvcc.clusterBI`), (mrm-noax, 2026-12-05, coordinator-E #50 7433436655: the
+members buckets' claim tokens replaced by the persistent `rbNoClaim d.γB d.P membership.memberBkts` with their
+table entries `d.P.has mvcc.membersBI`, `d.P.has mvcc.membersRemovedBI`, which the proved
+`MustReadMembersFromBackend` takes; the `cluster` bucket's token stays, given back.) by whether `c` is shared:
 
-* **`shared`** (`Recover.spec`, verbatim): the cluster's lock (`isRaftCluster`), its logger, a pooled
+* **`shared`** (`Recover.spec`, verbatim): the cluster's lock (`isRaftCluster`), its logger, its id read-only
+  (recover-proof, 2026-12-04, coordinator-E #50 7424945860), a pooled
   reader's resource and the caller's thread token (`backend.bkRPool`, `threadTok`), and the cluster's
   in-memory members at `mem` (`clusterMem`), with B6′ (`mem'`'s members `mem`'s by id and peer URLs, and
-  its named limit): it returns, the in-memory members `mem'`, everything else
+  its named limit) and (#84 (ii), 2026-12-05) `mem'`'s members voters (`allVoters mem'`): it returns, the in-memory members `mem'`, everything else
   given back. Why: `Recover.spec`'s docstring.
 * **owned** (not shared yet), (B9, 2026-12-04) the local id `lid` among `mem'`'s ids and `mem'` of at most
   `2^62` members: the mutex free (the zero value), the local id `lid`, the cluster id and the
@@ -77,19 +81,26 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
   membership.clusterImageOk r mem' →
   -- (B6′ shared, B9 owned; 2026-12-04, coordinator-E #50 7402647883) the image's members the in-memory
   -- ones by id and peer URLs (`Recover.spec`'s named limit); the local id among them, at most `2^62`
+  -- (#84 (ii), 2026-12-05) shared, the image's members voters too (`Recover.spec`'s premise)
   (if shared then
-    ∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs
+    (∀ k, (mem' !! k).map apply.MemberM.peerURLs = (mem !! k).map apply.MemberM.peerURLs) ∧
+      membership.allVoters mem'
   else (mem' !! lid).isSome ∧ GMap.size mem' ≤ 2 ^ 62) →
   -- (B8, recover-b5 2026-12-04) the `cluster` bucket in the backend's table
   d.P.has mvcc.clusterBI →
+  -- (mrm-noax, 2026-12-05) the members buckets in the table, for `MustReadMembersFromBackend`
+  d.P.has mvcc.membersBI → d.P.has mvcc.membersRemovedBI →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api ∗
+      -- (recover-proof, 2026-12-04, ledger: pending coordinator-E) `schema`'s, for `UnsafeLoad`'s reads
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       clusterBeField c d.be ∗ backend.isBackend d.γB d.P W Pk d.be ∗
       backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗ backend.rbNoClaim d.γB d.P membership.memberBkts ∗
       (if shared then
         membership.isRaftCluster c ∗ membership.rcVerApp c ∗
         (∃ lgc : Loc, membership.rcLgAddr c ↦□ lgc ∗ zapLoggerOk lgc) ∗
+        (∃ cid : w64, membership.clusterCid c cid) ∗
         backend.bkRPool d.γB d.P d.be ∗ threadTok ∗ membership.clusterMem c mem
       else
         membership.rcMutexAddr c ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
@@ -105,7 +116,7 @@ abbrev membership.RaftCluster.Recover.specFolded : Prop :=
       go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster.ty @!! go!"Recover"))
       (Val #(functions go_etcd_io.etcd.server.v3.etcdserver.api.UpdateCapability [])))
   {{ RET #(); clusterBeField c d.be ∗ backend.rbOwnIn d.γB membership.clusterBkts r ∗
-      backend.rbClaimToks d.γB d.P membership.clusterBkts ∗
+      backend.rbClaimToks d.γB d.P (· = go!"cluster") ∗
       if shared then
         membership.rcVerApp c ∗ backend.bkRPool d.γB d.P d.be ∗ threadTok ∗
           membership.clusterMem c mem'
@@ -126,10 +137,11 @@ axiomatized, `Recover.spec` (`applySnapshot`'s) would be this corollary. -/
 theorem membership.RaftCluster.Recover.specFolded_shared
     (h : membership.RaftCluster.Recover.specFolded (GF := GF) (hG := hG)) :
     membership.RaftCluster.Recover.spec (GF := GF) (hG := hG) := by
-  intro c d W Pk r mem mem' Himg Hpeer Hcl
-  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg Hpeer Hcl
+  intro c d W Pk r mem mem' Himg Hpeer Hv Hcl Hm1 Hm2
+  have h' := h true c d W Pk r mem mem' 1 (W64 0) (W64 0) null ∅ null ∅ null null Himg ⟨Hpeer, Hv⟩ Hcl Hm1
+    Hm2
   simp only [↓reduceIte] at h'
-  iintro %Φ ⟨#Hm, #Ha, #Hrc, HclBe, #Hlg, #HB, Hpool, Htt, HRB, HTok, Hmem⟩ HΦ
+  iintro %Φ ⟨#Hm, #Ha, #Hsch, #Hrc, HclBe, #Hlg, #Hcid, #HB, Hpool, Htt, HRB, HTok, #Hnc, Hmem⟩ HΦ
   iunfold clusterBeOn at HclBe
   icases HclBe with ⟨HclBe, Hva⟩
   iapply h' $$ [HclBe HRB HTok Hva Hpool Htt Hmem]

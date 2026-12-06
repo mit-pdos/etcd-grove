@@ -255,7 +255,7 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
   iexists σr
   isplitr
   · ipureintro; exact Hσr
-  icases Hout with (⟨%Hn, Herr, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, Hknown, Hu, HPP⟩)
+  icases Hout with (⟨%Hn, Herr, HPre, HQr, Hu, -⟩ | ⟨%Hok, -, -, Hresp, -, -, Hknown, Hu, HPP⟩)
   · ileft; iframe Herr HPre HQr Hu; ipureintro; exact ⟨Hn.1, Hn.2.1, Hn.2.2.1⟩
   · iright
     obtain ⟨h1, h2, h3⟩ := srvRunTxn_runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t hst
@@ -273,12 +273,14 @@ pre-order, all at the read state; its length is one plus the number of nested tr
 (`txnPath_length`). -/
 theorem compareToPath_txnPath : compareToPath.spec (GF := GF) (hG := hG) := wp_compareToPath
 
-/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`). -/
+/-- **`IsTxnSerializable` is the client's "not linearizable"** (`TxnModel.linearizable`), for a
+transaction with an operation: one without is served linearizably (the fork's `35bf587b6`,
+`issues/etcd-txn-empty-serializable.md`; `txnServedLocally`). -/
 theorem txn_serializable_iff (rt : Loc) (t : TxnModel) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         txnRequestIs rt t }}
       (App (Val (@! txn.IsTxnSerializable)) (Val #rt))
-    {{ RET #(!t.linearizable); True }} := by
+    {{ RET #(!(t.thenOps ++ t.elseOps).isEmpty && !t.linearizable); True }} := by
   rw [← serializable_linearizable]
   exact wp_IsTxnSerializable rt t
 

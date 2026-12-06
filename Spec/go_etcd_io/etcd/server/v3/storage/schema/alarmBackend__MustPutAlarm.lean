@@ -1,0 +1,60 @@
+/-
+`(*alarmBackend).MustPutAlarm(alarm)` (`alarm.go`; alarm-noax, 2026-12-05: translated with its body and
+proved over the backend's specs, for `AlarmStore.Activate`). Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RdPool
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Contracts
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbAlarmMemberFreeze
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **`ab.MustPutAlarm(alarm)`** on the schema alarm backend `ab` over the real backend `d` (as
+`MustDeleteMemberFromBackend`'s contract: the caller's critical-section contract, a write-back token
+spent, the reader's token lent), for a frozen alarm member `alarm` of a type other than `NONE` without
+unknown fields (`EtcdPb.alarmMemRoC`; Go: `Activate`'s literal): `BatchTx()`, `LockInsideApply()` (the
+hook's triple, then the caller's update: `Post`), `alarm`'s encoding put as a key with an empty value into
+the `Alarm` bucket (`mustUnsafePutAlarm`: a hook's bucket, so nothing the readers see changes), the
+deferred `Unlock()`, which gives the bucket's part back **idle** (`rbOwnIn`) at the put. The bucket is
+present (an `UnsafePut` on a missing bucket is fatal) and in the backend's table (`d.P.has`). The key is
+not empty (`c.alarm ≠ 0`: `{0, NONE}` encodes to the empty key, which bbolt refuses, fatal:
+`nonissues/etcd-alarm-activate-none-zero-fatal.md`) and short. -/
+abbrev schema.alarmBackend.MustPutAlarm.spec : Prop :=
+  ∀ (abl : Loc) (d : mvcc.KBReal) (P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF)
+    (bk : GMap GoString backend.BktData) (W : IProp GF) (m : Loc) (c : EtcdPb.AlarmMemC),
+  (bk.lookup go!"alarm").isSome → d.P.has mvcc.alarmBI → c.alarm ≠ W32 0 → c.uf = [] →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.schema.alarmBackend go!"be" abl ↦□
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
+          #d.be : GoInterface) ∗
+      backend.plHookRO d.γB f ∗ ⌜f ≠ func.nil⌝ ∗ srvApi.csContractA P f Pre Q Post ∗
+      apply.bkWT d ∗ apply.bkRT d ∗
+      backend.isBackend d.γB d.P W P d.be ∗ backend.rbPart d.γB (· = go!"alarm") bk ∗
+      EtcdPb.alarmMemRoC m c }}
+    (App (Val (abl @!! go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.schema.alarmBackend.ty @!! go!"MustPutAlarm")) (Val #m))
+  {{ RET #(); Post ∗ apply.bkRT d ∗
+      backend.rbOwnIn d.γB (· = go!"alarm") (apply.bkPut bk go!"alarm" (EtcdPb.alarmMemEnc c) []) }}
+
+end spec
+
+end EtcdGrove
+end Perennial

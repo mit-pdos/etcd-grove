@@ -120,15 +120,24 @@ structure ProtoMsg (GF : BundledGFunctors) where
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** (`proto.Size`) of every message `send`
   holds at `m`, counting a submessage at each reference (as protobuf-go's `Size` does). Read it
-  against `send`: every wire field must be pinned by `send`. Scope: the unknown fields of the
-  messages `send` holds field by field (inside `txnReqAt` at every nested level, `createReqSend`,
-  `userOptsAt`, `ownPermW`, the Lease replies' headers and `LeaseStatus` elements, and the watch
-  stream's outer, cancel and progress messages) are not pinned to none (`userOptsAt` holds them as
-  some valid bytes, auth-schema-fix MAJ-2); translated code never sets unknown fields (`SetUnknown` is not
-  translated; requests are struct literals), so the bound is claimed for messages without them
-  (the whole-struct sends pin them; the rest is to come, `notes/decisions.md`, "The encoded-size
-  bound at grpc's send side"). `grpcMsgMax` or more: no bound known (the default; responses),
-  so the message cannot be sent (`grpcInvokerOk`). Part of the instance's trusted wire model. -/
+  against `send`: every wire field must be pinned by `send`, unknown fields included. **Known false
+  where `send` leaves a level's unknown fields free** (F10 sweep, 2026-12-05,
+  `notes/axiom-review/f10-sweep.md`; `notes/audit.md`, `grpc.ClientConn.Invoke` (the size), "false
+  again"). The bounded request models that do: `pbTxnRequest` (`txnReqAt`'s nested comparisons and
+  operations, at every level), `pbAuthUserAddRequest` (`userOptsAt`) and
+  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted (the
+  stream model `pbWatchRequest` was one until 2026-12-05: its `send` now pins them nil at every
+  level, #81 lead 12). There the bound is false of a
+  message with unknown fields (set only with `SetUnknown`, which is not translated: Go-side), and at
+  `TxnRequest` the premise `Req.wireLen m < grpcMsgMax` of `grpcInvokerOk` then admits a panic:
+  nested requests held read-only may be shared, and protobuf-go counts the shared unknown bytes at
+  each reference (Go: `TestTxnSizeAmplifiedByUnknownFields`, `proto.Size` near `2 ^ 48`, grpc's
+  codec's `makeslice` panics). The other two hold one slice in a message that is not repeated:
+  past `2 ^ 32` grpc refuses with an error. Fixed by the switch S6: the restated `…U` models pin
+  `uf = []` at every level and prove the bound from the content (`txnReqSize_le_wire`). The
+  whole-struct sends pin the unknown fields (`notes/decisions.md`, "The encoded-size bound at
+  grpc's send side"). `grpcMsgMax` or more: no bound known (the default; every reply model of
+  etcd), so the message cannot be sent (`grpcInvokerOk`). Part of the instance's trusted wire model. -/
   wireLen : M → Nat := fun _ => grpcMsgMax
   /-- A decoded `*T` holding `m` (read-only). -/
   recv : Loc → M → IProp GF

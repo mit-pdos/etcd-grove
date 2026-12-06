@@ -366,6 +366,16 @@ the entry points above with their bodies (`Equal`, `MessageName`, the extension 
 `proto.*` axiom or a registration is stated at has the methods (`pbmodel_roots` of projects etcd, raft,
 raft-witness and quepaxa; `notes/decisions.md`, "The protobuf boundary's stage S3b").
 
+**A known gap: the required-field error** (2026-12-04, #37 `PbMarshalFailOk`). The model returns
+`errRequiredNotSet` where protobuf-go's required-field check fails (`modelMarshal`, and the generated
+`PbModelUnmarshal` of a type that reaches a required field), but that variable's initializer is trusted as a
+no-op (`TrustedCode/google_golang_org/protobuf/proto.lean`): it is never allocated, so the `IsInit = false`
+path is not modelled (a load of it is stuck, no WP rule). pbgen accepts proto2 `required` fields
+(`protobuf/pbgen_core.py`'s doc: THE SUBSET, "required fields (proto2)"; `needs_init`), but no translated type
+reaches one: every translated `PbModelIsInit` (158 of them, 2026-12-04) is the constant `true`, so no proof
+reaches the stuck load (`notes/decisions.md`, "`PbMarshalFailOk`: what is provable"). A translated type with a
+required field needs this initializer modelled first.
+
 ## The other kinds of trusted model
 
 Kept where Perennial's layout puts them, not here:

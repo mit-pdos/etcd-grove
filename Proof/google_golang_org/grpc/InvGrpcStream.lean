@@ -119,8 +119,9 @@ structure StreamMsg (GF : BundledGFunctors) where
   tree : M → VTree
   send : Loc → M → IProp GF
   /-- **An upper bound on the length of the encoding** of every message `send` holds at `m`
-  (as `ProtoMsg.wireLen`; the same scope: the unknown fields of a message `send` holds field by
-  field are not pinned). `grpcMsgMax` or more: no bound known (the default; responses), so the
+  (as `ProtoMsg.wireLen`, read the same way: every wire field must be pinned by `send`, unknown fields
+  included; `pbWatchRequest`'s `send` pins them nil at every level since 2026-12-05, #81 lead 12, the
+  F10 sweep). `grpcMsgMax` or more: no bound known (the default; responses), so the
   message cannot be sent (`cliStreamIs`). Part of the instance's trusted wire model. -/
   wireLen : M → Nat := fun _ => grpcMsgMax
   recv : Loc → M → IProp GF
@@ -196,6 +197,16 @@ fresh stream (`grpcStreamMethodOk`) and sets it once (`streamAux_set`). -/
 def streamAuxTok (γ : StreamNames) : IProp GF :=
   dghostVar γ.aux (DFrac.own 1) (none : Option (List GName))
 
+end defs
+
+section defsG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-! (#84 W(c), 2026-12-04: the definitions below read only the global ghost state, so they are
+declared over `GooseGlobalGS`, as `mvccImage` (S2), for the watch stream's content in a service
+table; meaning unchanged; under `[HeapGS]` the instance is `hG.goose_globalGS`.) -/
+
 /-- **The stream's auxiliary name is set to `v`** (persistent; agreement: `streamAuxIs_agree`):
 the handler's own ghost names for this stream. -/
 def streamAuxIs (γ : StreamNames) (v : List GName) : IProp GF :=
@@ -204,6 +215,15 @@ def streamAuxIs (γ : StreamNames) (v : List GName) : IProp GF :=
 instance streamAuxIs_persistent (γ : StreamNames) (v : List GName) :
     Persistent (streamAuxIs (GF := GF) γ v) := by
   unfold streamAuxIs; infer_instance
+
+end defsG
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [ctx_sem : _root_.Perennial.context.Assumptions]
 
 /-- The handler sets the auxiliary name, once. -/
 theorem streamAux_set (γ : StreamNames) (v : List GName) :
@@ -244,6 +264,17 @@ def upLb {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=
 instance upLb_persistent {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) :
     Persistent (upLb (GF := GF) γ L) := by
   unfold upLb; infer_instance
+
+/-- The receiver's token knows the request at each position it received: the last one, `q` at
+`L.length`. -/
+theorem srvRecvTok_upAt {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) (q : Req.M) :
+    srvRecvTok (GF := GF) (Req := Req) γ (L ++ [q]) ⊢
+      srvRecvTok (Req := Req) γ (L ++ [q]) ∗ upAt (Req := Req) γ L.length q := by
+  unfold srvRecvTok upAt monoListIdxOwn
+  iintro ⟨H1, #H2⟩
+  iframe H1 H2
+  ipureintro
+  simp
 
 /-- The client closed the up queue after the requests `L` (persistent). -/
 def upClosed {Req : StreamMsg GF} (γ : StreamNames) (L : List Req.M) : IProp GF :=

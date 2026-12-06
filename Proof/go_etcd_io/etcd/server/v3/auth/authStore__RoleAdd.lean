@@ -215,10 +215,10 @@ theorem auth.authStore.RoleAdd.wp_tieB
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
     · iunfold authWRxB; iframe HT Hfl Hev Hca Hsn'; iframe Hbe Hbeok
-    isplitl [Header]
+    isplitl [Header state sizeCache unknownFields]
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-      · iright; iexists _; iexact Header
+      · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOutP
     iright
     iexists st0, (.next (bump (putRole st0 name [])))
@@ -237,10 +237,10 @@ theorem auth.authStore.RoleAdd.wp_tieB
     · ileft; iexact HPost
     isplitl [Hbe HT Hfl Hca]
     · iunfold authWRxB; iframe HT Hfl Hev Hca Hcsn; iframe Hbe Hbeok
-    isplitl [Header]
+    isplitl [Header state sizeCache unknownFields]
     · iunfold respOk; isplitr
       · ipureintro; exact ⟨fun h => absurd rfl h, fun _ => by assumption⟩
-      · iright; iexists _; iexact Header
+      · iright; iexists _, _, _; iframe Header state sizeCache unknownFields
     iunfold adminOutP
     iright
     iexists st0, (.next (bump (putRole st0 name [])))

@@ -300,7 +300,7 @@ theorem ccValidOn_false (ps : List w64) (r : apply.RestM) (cc : ConfChangeM) (hs
     (hty : cc.type = W32 0) (hin : cc.nodeId ∈ ps)
     (hnp : membership.ccIsPromote cc.context = false) : membership.ccValidOn r.bk cc = false := by
   obtain ⟨⟨ms, hb, hnd, hu, hcov⟩, hrm, -⟩ := hs
-  obtain ⟨-, hmems⟩ := membership.membersOf_decode (r.bk.lookup go!"members")
+  obtain ⟨-, hmems⟩ := membership.membersOf_decode_holds (r.bk.lookup go!"members")
     (r.bk.lookup go!"members_removed") ms [] hb hnd (fun k => by rw [hrm]; simp)
   have hmems := hmems hu
   unfold membership.ccValidOn membership.membersOfBk

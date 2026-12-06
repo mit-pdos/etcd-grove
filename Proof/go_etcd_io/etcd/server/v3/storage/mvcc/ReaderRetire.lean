@@ -73,7 +73,7 @@ theorem readerPool_retireN (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n m :
   obtain ⟨rfl, rfl⟩ := Hv
   rw [StoreNames.withPhys_self]
   iunfold poolBody at HP
-  icases HP with ⟨%k, %j, %w, %r, Ha, Hao, Haw, Har, Hs, Hds, Hws, %Hk⟩
+  icases HP with ⟨%k, %j, %w, %r, %l, Ha, Hao, Haw, Har, Hs, Hds, Hws, Hlt, %Hk⟩
   icombine Ha Ht gives %Hle
   obtain ⟨k', rfl⟩ : ∃ k', k = m + k' := ⟨k - m, by omega⟩
   imod ownTokAuth_sub m γ.tk (m + k') $$ Ha Ht with Ha
@@ -84,14 +84,14 @@ theorem readerPool_retireN (γ : StoreNames) (dq : DFrac) (o : StoreObjs) (n m :
   imod ghostVar_update_halves (GF := GF) (r + m) γ.tkr r r $$ Har Hret with ⟨Har, Htr⟩
   rw [← List.replicate_append_replicate]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨H1, Hs⟩
-  imod Hclose $$ [Hc Ha Hao Haw Har Hs Hds Hws] with -
+  imod Hclose $$ [Hc Hlt Ha Hao Haw Har Hs Hds Hws] with -
   · inext
     iexists γ.phys, o'
     rw [StoreNames.withPhys_self]
     iframe Hc
     iunfold poolBody
-    iexists k', j, w, r + m
-    iframe Ha Hao Haw Har Hs Hds Hws
+    iexists k', j, w, r + m, l
+    iframe Hlt Ha Hao Haw Har Hs Hds Hws
     ipureintro; omega
   imodintro
   iframe Hpin

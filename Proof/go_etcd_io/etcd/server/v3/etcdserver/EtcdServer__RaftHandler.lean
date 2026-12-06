@@ -35,9 +35,11 @@ theorem EtcdServer.RaftHandler.wp_proof
   · iPkgInit
   wp_auto
   wp_apply (wp_Handler hmux γn τ.t τ.c a (by rw [Hlid]; exact Hown) (by rw [Hlid]; exact Hcov))
-    $$ [] as %h Hh
+    $$ [] as %h ⟨%Hreg, Hh⟩
   · iframe #
   iapply HΦ
+  isplitr
+  · ipureintro; exact Hreg
   iunfold srvServeRes
   iexact Hh
 

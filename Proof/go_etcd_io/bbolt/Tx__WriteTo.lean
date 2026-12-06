@@ -17,7 +17,7 @@ public import Spec.go_etcd_io.bbolt.internal.common.Meta__Txid
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__DecTxid
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__Sum64
 public import Spec.go_etcd_io.bbolt.internal.common.Meta__SetChecksum
-public import Spec.fmt.Errorf
+public import Spec.fmt.ErrorfPlain
 public import Spec.io.NewSectionReader
 public import Spec.io.CopyN
 public import Spec.os.File__ReadAt
@@ -53,7 +53,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     (wp_DecTxid : internal.common.Meta.DecTxid.spec (GF := GF) (hG := hG))
     (wp_Sum64 : internal.common.Meta.Sum64.spec (GF := GF) (hG := hG))
     (wp_SetChecksum : internal.common.Meta.SetChecksum.spec (GF := GF) (hG := hG))
-    (wp_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG))
+    (wp_ErrorfPlain : fmt.ErrorfPlain.spec (GF := GF) (hG := hG))
     (wp_NSR : io.NewSectionReader.spec (GF := GF) (hG := hG))
     (wp_CopyN : io.CopyN.spec (GF := GF) (hG := hG))
     (hRead : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
@@ -201,7 +201,7 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       icases HWr with ⟨%cw, HWr, %hcw⟩
       ihave #Hwr' := Hwr
       iunfold io.writerOk at Hwr'
-      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe⟩
+      wp_apply Hwr' $$ [Hsl HWr] as %nn %werr ⟨%kk, Hsl, HWr, %Hkk, #Hwe, -⟩
       · iframe
       obtain ⟨hnn, hkkl, hkerr⟩ := Hkk
       rw [metaBuf_length] at hkkl
@@ -215,7 +215,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         ihave #Hwe' := fmtErrorOkOrNil_ne _ (by simp) $$ Hwe
         ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
         · iPkgInit
-        wp_apply wp_Errorf _ _ _ _ $$ [$Hsl2] as %ei ⟨-, #HiS, %Hty, %Hptr⟩
+        -- (F2b-2 (a), 2026-12-05) no `%w`: an `*errors.errorString` (`ErrorfPlain`), whose `errStrOk` follows
+        wp_apply (wp_ErrorfPlain _ _ _ _ (by refine ⟨_, rfl, ?_⟩; decide)) $$ [$Hsl2] as %ex ⟨-, %emsg, -, -, #HeM⟩
         · iframe; iframe #
           fmt_args_ok
           · -- the page id, a `Pgid` (a named `uint64` without methods): `ArgWf` (since fmtmodel the
@@ -263,7 +264,10 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         iexists (wtPre mv i ++ List.take kk (metaBuf (wtM mv i)))
         rw [← List.append_assoc]
         iframe
-        iright; ipureintro; simp
+        iright
+        isplitr
+        · ipureintro; simp
+        iapply http.errorString_errStrOk $$ HeM
       · -- the page written
         have hkk : kk = 4096 := by rw [metaBuf_length] at hkerr; exact hkerr rfl
         subst hkk
@@ -338,7 +342,12 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
     · iPkgInit
     ihave #Heof := io.eof_of_init $$ Hio
     iunfold errors.newVar at Heof
-    icases Heof with ⟨%eofl, #Heof, -⟩
+    icases Heof with ⟨%eofl, #Heof, #HeofM⟩
+    -- (F2b-2's chain) `io.EOF`'s `errStrOk`, and `syscall`'s initialization: the file's errors
+    icases HeofM with ⟨-, #HeofM⟩
+    ihave #HeofOk := http.errorString_errStrOk eofl _ $$ HeofM
+    ihave #Hsys : isPkgInit (PROP := IProp GF) pkg_id.syscall $$ []
+    · iPkgInit
     -- the reader's `pread`s see the store's bytes of its view and freelist page
     have hE : ↑(pagesN K.N) ⊆ (⊤ : CoPset) := CoPset.subseteq_top
     ihave #Hacc : os.heldAcc K.p.ino (wtRs C.pages fx)
@@ -363,7 +372,8 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp => Ht0.2.2 x ⟨nclose_subseteq K.N "pages" x hp, hx⟩⟩
     ihave #Hrd := os.File.readerAtOk (hRead) f fn.1 fn.2 (DFrac.own (QpMul q.half sync.rfrac).half)
       (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) (wtRs C.pages fx) _
-      (⊤ \ ↑(pagesN K.N)) _ rfl hosE (by intro ii T h _; cases h; exact ⟨eofl, rfl⟩) $$ Hos Heof Hacc
+      (⊤ \ ↑(pagesN K.N)) _ rfl hosE (by intro ii T h _; cases h; exact ⟨eofl, rfl⟩)
+      $$ Hos Heof Hacc Hsys HeofOk
     icases HWr with ⟨%cw, HWr, %hcw⟩
     have hcw' : cw = true := hcw (by omega)
     subst hcw'
@@ -374,8 +384,9 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
         osFd fn.1 (DFrac.own (QpMul q.half sync.rfrac).half) (dbFd K.p.ino) ∗
         (k ↪[K.B.rds]{DFrac.own q.half.half} (⟨v, fx⟩ : RdInfo) ∗
           ghostVar K.B.map (QpMul q.half sync.rfrac).half.half (some (v.base, l) : MapSt)))
-      (fun i x => ∀ b, os.heldByte (wtRs C.pages fx) i b → x = b) hplain (by rw [hszZ]; omega)
-      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨%c', %ys, ⟨Hfo, Hfd, Hk, Hmap⟩, HWr, %Hys⟩
+      (fun i x => ∀ b, os.heldByte (wtRs C.pages fx) i b → x = b) http.errStrOk hplain
+      (by rw [hszZ]; omega)
+      $$ [HWr Hsr Hfo Hfd Hk Hmap] as %wn %cerr ⟨%c', %ys, ⟨Hfo, Hfd, Hk, Hmap⟩, HWr, %Hys, #HcE⟩
     · rw [← fileOwn_eq]; simp only; iframe; iframe #
     try wp_auto
     obtain ⟨hwnl, hylen, hHd, herr, hc'⟩ := Hys
@@ -411,7 +422,10 @@ theorem Tx.WriteTo.wp_proof (wp_Pgid : internal.common.Meta.Pgid.spec (GF := GF)
       iexists (wtMetas mv ++ ys)
       rw [← List.append_assoc]
       iframe
-      iright; ipureintro; simp
+      iright
+      isplitr
+      · ipureintro; simp
+      icases HcE with (#H | #H) <;> iexact H
     · -- the copy succeeded
       have hyl : ys.length = (C.hwm - 2) * 4096 := by rw [← hsz]; exact herr.1 rfl
       try wp_auto

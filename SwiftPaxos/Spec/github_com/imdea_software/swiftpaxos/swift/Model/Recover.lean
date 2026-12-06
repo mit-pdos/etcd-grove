@@ -25,11 +25,6 @@ theorem Kept.get_isSome_iff (k : Kept) (y : CmdId) : (k.get y).isSome ↔ y ∈ 
   unfold Kept.get
   simp only [Option.isSome_map, List.find?_isSome, List.mem_map, beq_iff_eq]
 
-theorem Kept.mem_keys_set (k : Kept) (x y : CmdId) (e : RecEntry) :
-    y ∈ (k.set x e).map Prod.fst ↔ y = x ∨ y ∈ k.map Prod.fst := by
-  rw [← Kept.get_isSome_iff, ← Kept.get_isSome_iff, Kept.get_set]
-  by_cases h : y = x <;> simp [h]
-
 theorem Kept.keys_set_nodup (k : Kept) (x : CmdId) (e : RecEntry) (h : (k.map Prod.fst).Nodup) :
     ((k.set x e).map Prod.fst).Nodup := by
   unfold Kept.set

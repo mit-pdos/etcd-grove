@@ -224,8 +224,8 @@ theorem pbMemberRemoveRespC_ownedOk
     pbMemberRemoveRespO_ownCFresh, pbMemberRemoveRespO_anyC, pbEncC_pbMemberRemoveRespC]
   try dsimp only [pbMemberRemoveRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : MemberRemoveRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : MemberRemoveRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.MemberRemoveResponse) : IProp GF) ⊢ memberRemoveRespAny l

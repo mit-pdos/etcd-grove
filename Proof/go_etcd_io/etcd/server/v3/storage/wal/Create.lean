@@ -212,6 +212,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iframe
       iright; iright
       iframe
+      iframe Hcln
       ipureintro; intro hc; cases hc
     · -- `Close` returned an error: no rename
       rcases cerr with cei | _
@@ -254,6 +255,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
       iframe
       iright; iright
       iframe
+      iframe Hcln
       ipureintro; intro hc; cases hc
     · -- the rename was called: `createFin`; `retErr` the cleanup's error wrapped, or `perr`
       unfold createFin
@@ -292,6 +294,7 @@ macro "create_cleanup" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tactic
         iframe
         iright; iright
         iframe
+        iframe Hcln
         ipureintro; intro hc; cases hc)))
 
 set_option hygiene false in
@@ -492,7 +495,7 @@ macro "create_named_cont" w:term:max tf:term:max "(" fA:tacticSeq ")" "(" fB:tac
     iframe
     ileft
     iframe
-    iframe Hnamed
+    iframe Hnamed Hcln
     ipureintro; rfl))
 
 /-- The spine law's fractions (top-level: `grind` inside `wal.Create.wp_proof` produced a proof term the
@@ -1252,7 +1255,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       iintro Hnc
       imod create_ghost Mr R jr r nm ic hC md Q Pv J (hJ'.restrict J ((NameSet.except []).diff walTmps))
         (createSeg i mS ysS) Wn (b1 + b1) d x wl hd $$ Hnc HU HSpR
-        with ⟨Hnc, HUH, -, Hh, Hm, Hb, Ho, Htr, Hnf, #Hk⟩
+        with ⟨Hnc, HUH, -, Hh, Hm, Hb, Ho, Htr, Hnf, #Hk, #Hcln⟩
       iframe Hnc
       imodintro
       icases walHandlePI_openWI wl (child r nm) ic $$ Hh with ⟨Hopen, Hpw⟩
@@ -1406,7 +1409,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     unfold createUK
     icases HU with ⟨-, HQ⟩
     unfold walCreateQK
-    icases HQ with ⟨HQ, Hsf, -, -, -, -, Hnf, -, %s', %Il, Hlt, Hpast, %hIs⟩
+    icases HQ with ⟨HQ, Hsf, -, -, -, -, Hnf, -, #Hcln, %s', %Il, Hlt, Hpast, %hIs⟩
     obtain ⟨-, hs'⟩ := hIs
     iapply wp_notCrashed_acc _ _ rfl
     iintro Hnc
@@ -1424,6 +1427,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
     iframe
     iright; iright
     iframe
+    iframe Hcln
     ipureintro; intro hc; cases hc)
 
 end proof

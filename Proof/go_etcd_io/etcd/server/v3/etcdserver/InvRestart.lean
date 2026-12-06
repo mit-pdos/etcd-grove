@@ -322,8 +322,9 @@ snapshot is at or below the backend's index `i`, with the removal counter `c` at
 is above it (index `j`), its `.snap.db` was saved (durably) in the member's snapshot directory
 (`snapSaved`), and either the install has not taken it (`c ≤ j`: the directory's invariant still holds
 it) or the install took it and the crash undid the rename (`c = j + 1`; the rename onto `db` and its
-directory sync not durable): the file, back under its name, is an image at `j` (`fileAt`, with its
-certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
+directory sync not durable): the file, back under its name, is an image at `j` (`fileAtDurS`, durable and settled,
+what a crash leaves of it and what the sealed take `storage.snapHeld` holds: the durable take, 2026-12-05, until then
+`fileAt`; with its certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
 to the snapshot's file in that window.)
 
 The `.snap.db` case of `bootstrapCrashContract` needs, beside this row (review
@@ -340,7 +341,7 @@ def snapRowB2 (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64) (γd 
   iprop(⌜σ.b ≤ uint.nat i ∧ c ≤ uint.nat i + 1⌝ ∨
     ∃ j : w64, ⌜uint.nat j = σ.b ∧ uint.nat i < σ.b⌝ ∗ snapSaved γd j ∗
       (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds : backend.Data,
-        backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
+        backend.fileAtDurS (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
 
 /-- **Member `id`'s data directory as its last stop left it, at that incarnation's request names
 `ρ`** (DRAFT, R2c; see the file header and `notes/restart-plan.md`, "R2c: the image's content"):
@@ -426,8 +427,13 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- (wal-link, 2026-11-19: the invariant of the directory `config.snapDirOf dd` itself)
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
-      snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
-        (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+      -- (F1 option 2, 2026-12-04) the handle: the restart prefix's (`snapDirPre`, a crash image's,
+      -- `srvCrashImageAt_disk`) or the open one (a graceful stop's); `bootstrap`'s restart takes either and
+      -- gives the open one back
+      (snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+          (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+        snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
+          (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
       monoNatAuthOwn γm 1 c))
 
 /-- **Member `id`'s data directory as its last stop left it** (`srvDiskImageAt`'s body, above, at
@@ -702,7 +708,8 @@ wrapper's logger the configuration's, the backend file `bFile`, the registration
 def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
     (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel)
     (D : backend.Data) (M : GMap Loc MemStorNamesRec) (b : Loc)
-    (Rw : TRow GF := TRow.triv) : IProp GF :=
+    (Rw : TRow GF := TRow.triv) (Lk : TLink GF := TLink.triv)
+    (Ir : backend.BNames → IProp GF := fun _ => iprop(True)) : IProp GF :=
   iprop(∃ (bs : bootstrappedServer) (sto : bootstrappedStorage) (bk : bootstrappedBackend)
       (bw : bootstrappedWAL) (bc : bootstrappedCluster) (bv : bootstrappedRaft) (cv : Config)
       (lok : GoInterfaceOk) (γs : MemStorNames) (pv : List Peer) (ps : List w64)
@@ -715,8 +722,8 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- `*http.Transport` (`bootstrap`'s `prt`, from `rafthttp.NewRoundTripper`, `bootstrap.go:72`:
     -- `transport.NewTimeoutTransport`'s), which `NewServer` stores in `peerRt` and `LeaseRenew`
     -- forwards a follower's renewal through (`srvPeerRt`)
-    "%Hprt" ∷ ⌜∃ t : Loc, bs.prt' =
-      GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+    -- (T5(b) (i), 2026-12-05) and a round tripper of every network (`transport.peerRtOk`)
+    "#Hprt" ∷ transport.peerRtOk bs.prt' ∗
     -- (restart S6, 2026-11-13; D2, approved by the user via etcd-grove-81, 2026-11-12) the WAL
     -- `bootstrapWAL` opened and read (`wal.Open`, `ReadAll`), in its slot (`wal.restartOk`, sealed,
     -- `WalApi.lean`): open, read, its records exactly the files' `σ`, sized, the member's metadata
@@ -828,7 +835,7 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- (keepfix (c), step 1) the certificate-free triple predicate (step 2: `srvCITriple`); (bootstrap restart
     -- S4-A, 2026-12-02) the pair predicate `srvCIP` (a boot index at raft term 0), the boot ended
     "#HisCI" ∷ isCI cil γA.ci (srvCIP γ.cl γA.reg γA.dn) ∗ "#HbtEnd" ∷ bootEnded γA ∗
-    "#Hcons" ∷ inv applyN (consInv γA Rw) ∗
+    "#Hcons" ∷ inv applyN (consInv γA Rw Lk) ∗
     -- (D43 M5e, 2026-10-26, the user's decision) the backend's hooks, as `NewBackendHooks(cfg.Logger,
     -- ci)` makes them (`bootstrapBackend`, `bootstrap.go:258`): the server's `s.beHooks`, whose
     -- `SetConfState` `applyConfChange` calls, and (D22 J1a) which the snapshot path's
@@ -878,9 +885,9 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        ∀ (W : IProp GF) (b : Loc),
+        ∀ (Ir' : IProp GF) (W : IProp GF) (b : Loc),
           -- (keepfix (c), R1e) the server's meta-keys resource with the raft-term key
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P)) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR γ.cl π γB P Ir')) b -∗ metaSlot γB P b -∗
           applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     -- the backend of the real instance, with the server's hooks (2026-11-01, J8a-1, approved: and
@@ -921,7 +928,7 @@ def bootOkR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft)
     -- backend's reader pool itself, for `buildConfStateFromV3store`'s read; until then the raw slots
     -- (`backend.newPostK`), from which `NewServer` built the pool (`boot_storageR`)
     "Hnew" ∷ bootNewPool d.γB d.P (fun _ => mvcc.api.mvccW d.gx)
-      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P)) (bootLeft N) d.be D ∗
+      (fun γB => batchLockInv γA (metaTMR γ.cl γA.ph γB d.P (Ir γB))) (bootLeft N) d.be D ∗
     -- [R2c] the file is the image (`srvDiskImage`), at the consistent index `i`
     -- (2026-11-01, the user's decision, "bootOk's boot metadata") the boot data's meta keys are the
     -- protocol's initial ones: the consistent index and term stored in `D`'s `Meta` bucket are
@@ -1036,7 +1043,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
   iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec) (a : WalA GF)
-      (γd γm : GName) (c : Nat),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       -- (B4) a base at index 0 has term 0 (`bootstrapRaft`'s; the crash contract's)
       (σ.b = 0 → σ.base.term' = W64 0) ∧
@@ -1051,6 +1058,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot L).mem ∧
       -- (restart S6, 2026-11-13, CP2) the image's committed log's cluster requests are ones `Recover` accepts
       clusterVerLogOk L ∧
       -- (A-1, 2026-11-28) the hard state's term is non-zero when the index is
@@ -1077,19 +1086,27 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- and removal counter `γm`, the counter's authority at most the backend's index plus one: what a torn
         -- restart's revival takes a `.snap.db` with; given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
         -- (B2) the boot thread's token, lent and given back
-        threadTok }}
+        threadTok ∗
+        -- (d6 §13.10) the caller's link (its boot part) and row (at every backend's names): `bootstrap` puts
+        -- the link into the apply protocol's invariant and the row into the boot backend's batch-lock resource
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}) ∗
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b (Lk := Lk) (Ir := Ir) ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}) ∗
   -- the `.snap.db` recovery (R3-34; `bootstrapCrashContract.recover`'s, with the changes of the first case)
   (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec) (R' : IProp GF) (a : WalA GF)
-      (γd γm : GName) (c : Nat),
+      (γd γm : GName) (c : Nat) (Lk : TLink GF) (Ir : backend.BNames → IProp GF),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       -- (G14) the old backend's meta keys at its stored term: `bootstrapBackend` opens it before the recovery
       metaIs D (i, metaTermOf D) ∧
@@ -1102,6 +1119,8 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      -- (#84 (ii), 2026-12-05) and voters (`committed_voters`: the lock invariant's `allVoters` at `Finalize`)
+      membership.allVoters (restModel (W64 0) γ.boot Ls).mem ∧
       clusterVerLogOk Ls ∧
       (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0) ∧
       -- (G7) the backend file exists
@@ -1125,14 +1144,21 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         -- (AR-10 graceful, 2026-12-04) the handle as the first case's, the counter at most the WAL's base plus one
         -- (the revival takes above it); given back on success
         (⌜γ.snapLoc id = some γd ∧ c ≤ σ.b + 1⌝ ∗
-          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
-            (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
+          -- (F1 option 2, 2026-12-04) the prefix's handle (a crash image's) or the open one (a graceful stop's)
+          (snapDirPre (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∨
+            snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (fun j => monoNatLbOwn γm (uint.nat j + 1))) ∗
           monoNatAuthOwn γm 1 c) ∗
-        threadTok }}
+        threadTok ∗
+        -- (d6 §13.10) the caller's link and row, as the first case's
+        Lk.B ∗ (∀ γB : backend.BNames, Ir γB) }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err); threadTok ∗
-        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b ∗ R' ∗
-          memStorCells M ∗ monoNatAuthOwn γm 1 c) }}))
+        (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b (Lk := Lk) (Ir := Ir) ∗ R' ∗
+          memStorCells M ∗ monoNatAuthOwn γm 1 c ∗
+          snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+            (fun j => monoNatLbOwn γm (uint.nat j + 1))) }}))
 
 end boot
 

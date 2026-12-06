@@ -104,6 +104,10 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   (m.type = W32 1 → m.nodeId ≠ lid) →
   (m.type = W32 0 →
     GMap.size (GMap.insert m.nodeId (membership.ccMemberAt m) rs.mem) ≤ 2 ^ 62) →
+  -- (T4 of `notes/ttlhttp-plan.md`, 2026-12-05) with `v3`, an `AddNode` re-adds a member with its peer URLs
+  -- (a static cluster: `committed_peerURLs`), what the cluster's lock keeps (`AddMember`'s premise)
+  (v3 = true → m.type = W32 0 → membership.ccValidOn rs.bk m = true →
+    (rs.mem !! m.nodeId).map apply.MemberM.peerURLs = some (membership.ccMemberAt m).peerURLs) →
   -- (S1b, 2026-11-17) at most `2 ^ 20` voters (`srvMemOk`'s bound): the conf state it hands the
   -- backend hooks fits their bound (`SetConfState`'s `csOkN`)
   GMap.size γs.raft.cfg ≤ 2 ^ 20 →
@@ -112,7 +116,8 @@ abbrev EtcdServer.applyConfChange.spec : Prop :=
   -- members' buckets
   (v3 = true → E.BkTie = srvBkTie d ∧ d.γB = γB ∧ dv ≠ none ∧
     (∀ n, dv = some n → srvCCPre γs.raft.rule ds v (.v1 (membership.ccRaftEff rs.bk m)) k e m') ∧
-    (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome) →
+    (rs.bk.lookup go!"members").isSome ∧ (rs.bk.lookup go!"members_removed").isSome ∧
+    d.P.has mvcc.membersBI) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       (if v3 then iprop(
         srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗

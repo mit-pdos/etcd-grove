@@ -712,10 +712,21 @@ constructor gives it (`fkWInit`); it never changes. With the flag it is the thre
 user's question 4: `fkOwn γ 0` (no compaction key), `fkV γ true` (only well-formed ones), else
 nothing known. -/
 def fkV (γ : BNames) (w : Bool) : IProp GF :=
-  iprop(∃ (n : Nat) (v : FkVals), dghostVar γ.fkv DFrac.discard ((w, n, v) : FkG))
+  iprop(∃ (h : Bool) (n : Nat) (v : FkVals), dghostVar γ.fkv DFrac.discard (((w, h), n, v) : FkG))
 
 instance fkV_persistent (γ : BNames) (w : Bool) : Persistent (fkV (GF := GF) γ w) := by
   unfold fkV; infer_instance
+
+/-- **The hook values' well-formedness bit** (persistent; the backend-model predicate stage,
+2026-12-05): at `true`, every state of the backend holds only well-formed values (`P.HV`) at the
+hook's own keys. The constructor gives it (`hvWInit`); it never changes. A bit of its own, beside
+`fkV`'s: mvcc proves `fkV` from its image, which says nothing of the hook's keys; the server proves
+`hvV` from the consistent index's keys at the open (`metaIs`). -/
+def hvV (γ : BNames) (h : Bool) : IProp GF :=
+  iprop(∃ (w : Bool) (n : Nat) (v : FkVals), dghostVar γ.fkv DFrac.discard (((w, h), n, v) : FkG))
+
+instance hvV_persistent (γ : BNames) (h : Bool) : Persistent (hvV (GF := GF) γ h) := by
+  unfold hvV; infer_instance
 
 /-- **The compaction keys' ghost value** (persistent; the M2 storage plan's merged ghost, items
 27/29, 2026-10-30): the bit `g.1` (`fkV`) and, at the open, the flag's value `g.2.1` and the keys'
@@ -730,7 +741,7 @@ the client's flag stood at `n` when the backend was opened over data whose compa
 `v` (finished, scheduled). While the client's half of the flag is still at `n`, every state of the
 backend holds `v` there (`fkHalf`'s and `fkRd`'s `fkOkG`, `fkRd_open`). -/
 def fkOpen (γ : BNames) (n : Nat) (v : FkVals) : IProp GF :=
-  iprop(∃ w : Bool, fkVR γ (w, n, v))
+  iprop(∃ w : Bool × Bool, fkVR γ (w, n, v))
 
 instance fkOpen_persistent (γ : BNames) (n : Nat) (v : FkVals) :
     Persistent (fkOpen (GF := GF) γ n v) := by
@@ -747,7 +758,7 @@ compaction (`mvcc.cmpTrack`) at the image. -/
 def fkCl (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
   iprop(monoNatAuthOwn γ.fk (1 : Qp).half (fkInit D) ∗ fkdOwn γ (fkVals D) ∗
     dlsOwn γ (∅ : GMap (GoString × GoString) GoString) ∗
-    fkVR γ (fkWInit P D, fkInit D, fkVals D))
+    fkVR γ ((fkWInit P D, hvWInit P D), fkInit D, fkVals D))
 
 /-- The batch lock's half of the flag, with what it and the ghost value say of its state
 (`fkOkG`), and (2026-11-04) its half of the compaction keys' values at the writer's contents'. -/

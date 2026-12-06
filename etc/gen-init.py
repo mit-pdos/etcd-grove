@@ -563,6 +563,18 @@ FIN_PRE = ['iframe Hown', 'imodintro', 'isplitr', '· ipureintro', '  exact isPa
 # an array literal of 86 keyed constants (what `shouldEscape`/`ishex` read, for the ServeMux's
 # `EscapedPath`/`PathUnescape`); its value is `encTableList` (`Proof/net/url/Escape.lean`: Go's
 # generator's reference functions), by evaluation
+# (#85 T0, 2026-12-04) net/http's `ErrUseLastResponse` (`client.go`: `errors.New`), translated: etcd's
+# `getClusterFromRemotePeers` returns it from its `CheckRedirect`
+SPECIAL['net.http'] = newvars_cfg(dict(
+    doc='''Its fact (`httpInit`, `http/Base.lean`): `ErrUseLastResponse` holds its `errors.New` error
+(`errorsNewVar`). Its initializer allocates it, initializes its imports (`time`, `net/textproto`), runs its
+translated initializer (an `errors.New` call, #85 T0, 2026-12-04) and its untranslated `init` functions,
+which the trust-boundary axiom `initFuncsOk` says return.''',
+    finish=['ipersist HErrUseLastResponse'] + FIN_PRE + [
+            'unfold net.http.httpInit EtcdGrove.errorsNewVar',
+            'iexists _', 'iframe HErrUseLastResponse', 'iexact MErrUseLastResponse'],
+), ['ErrUseLastResponse'])
+
 SPECIAL['net.url'] = dict(
     doc='''Its fact (`urlInit`, `url/PkgInit.lean`): `table` holds `encTableList`, the entries
 `gen_encoding_table.go` computes, read-only for good. Its initializer allocates `table`, initializes
@@ -1683,7 +1695,8 @@ versions (`V3_0 = *semver.New(3, 0, 0, "", "")`, ...: `semver.New`'s spec, prove
 
 # (the lease-renew plan, 2026-11-01) names only: `LeaseRenew` reads `LeasePrefix`
 SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'] = dict(
-    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds some string. Its initializer
+    doc='''Its fact (`lease/leasehttp/Base.lean`): `LeasePrefix` holds `"/leases"` (#89 Q1, 2026-12-04: was
+some string). Its initializer
 sets the translated `LeasePrefix` (`"/leases"`) and `LeaseInternalPrefix` (`http.go`; until
 2026-11-19 the trust-boundary axiom `LeasePrefix_init`), and (prove-errinits, 2026-11-19) its other
 variables, `applyTimeout` (`time.Second`) and `ErrLeaseHTTPTimeout` (`errors.New`), translated (until
@@ -1693,14 +1706,16 @@ then `opaqueInitsOk`).''',
     # `ErrLeaseHTTPTimeout`'s `errors.New` error (`leasehttpInit`), which the peer lease handler reads
     finish=['ipersist HLeasePrefix', 'ipersist HLeaseInternalPrefix', 'ipersist HapplyTimeout',
             'ipersist HErrLeaseHTTPTimeout'] + FIN_PRE[:6] +
-           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'unfold leasehttpInit',
+           ['try (isplitl []; · (imodintro; itrivial))', 'imodintro', 'try unfold leasehttpInit',
             'simp only [EtcdGrove.errorsNewVar]',
-            'isplitr', '· iexists _; iexact HLeasePrefix',
-            'isplitr', '· iexists _; iexact HLeaseInternalPrefix',
+            'try (isplitr; · iexact HLeasePrefix)',
+            'isplitr', '· iexact HLeaseInternalPrefix',
             'isplitr', '· iexists _; iexact HapplyTimeout',
-            'iexists _', 'iframe #'],
+            # (T5(b), 2026-12-05) and its message cell (`errVarCell`)
+            'isplit', '· iexists _; iframe #',
+            'unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseHTTPTimeout CErrLeaseHTTPTimeout'],
 )
-newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'])
+newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'], cell=True)
 
 # (prove-errinits, 2026-11-19) packages whose fact is `True`, with their `errors.New` / `fmt.Errorf`
 # variables translated (until then `opaqueInitsOk`)
@@ -3471,6 +3486,8 @@ WatchableKV = (*watchableStore)(nil)`) are translated too (until then the trust-
             [f'ipersist H{x}' for x in list(_mv_custom)] + [f'ipersist H{x}' for x, _ in _MV_METRICS] +
             # (prove-ps2-metrics, 2026-11-22) `ReportEventReceived`'s counter, in the fact's last conjunct
             ['ipersist HtotalEventsCounter'] +
+            # (the late-reader stage, 2026-12-05) `hashByRev`'s histogram, in the fact's last conjunct
+            ['ipersist HhashRevSec'] +
             ['ipersist HdefaultCompactionBatchLimit', 'ipersist HdefaultCompactionSleepInterval'] +
             ['ipersist HchanBufLen', 'ipersist HmaxWatchersPerSync', 'ipersist HwatchResyncPeriod',
              'ipersist HwatchBatchMaxRevs', 'ipersist HrestoreChunkKeys',

@@ -33,7 +33,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.Apply.wp_proof
-    (hMU : pbutil.MustUnmarshalMessage.spec (GF := GF) (hG := hG))
+    (hMU : pbutil.MustUnmarshalMessage.specIRR (GF := GF) (hG := hG))
     (hZS : zap.Stringer.spec (GF := GF) (hG := hG))
     (hDbg : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hNSE : apply.noSideEffect.spec (GF := GF) (hG := hG)) :
@@ -47,7 +47,7 @@ theorem apply.Apply.wp_proof
   · iPkgInit
   ihave ⟨%Hen, %d, #Hfd, #Hds⟩ := entryAt_fields _ _ $$ He
   wp_auto
-  wp_apply (hMU.2 raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#Hirr, -⟩
+  wp_apply (hMU raftReq_ptr _ d m.data DfracDiscarded rq) $$ [raftReq] as ⟨#Hirr, #Hufw, -⟩
   · iframe raftReq Hds
     ipureintro; exact Hdec
   wp_apply hZS as %f -

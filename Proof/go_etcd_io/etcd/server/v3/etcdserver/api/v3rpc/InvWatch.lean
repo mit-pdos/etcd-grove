@@ -181,7 +181,7 @@ def srvIdsOk (s : Loc) : IProp GF :=
     {{ (c : GoInterface), RET #c; ∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗
         {{ True }} (App (Val #(methods ci.ty go!"ID" ci.v)) (Val #()))
         {{ (id : w64), RET #id; True }} }} ∗
-    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; True }})
+    {{ True }} (App (Val (srvM s go!"MemberID")) (Val #())) {{ (id : w64), RET #id; structFieldRef EtcdServer go!"memberID" s ↦□ id }})
 
 instance srvIdsOk_persistent (s : Loc) : Persistent (srvIdsOk (GF := GF) s) := by
   unfold srvIdsOk; infer_instance
@@ -238,24 +238,6 @@ def upOk (M : auth.AuthMode) (Up : Nat → WatchReqM → IProp GF) : IProp GF :=
 instance upOk_persistent (M : auth.AuthMode) (Up : Nat → WatchReqM → IProp GF) :
     Persistent (upOk M Up) := by
   unfold upOk; infer_instance
-
-/-- **The client's content of the watch method's requests** (unit W-W: what the client's `Send`
-gives with each request, `Up` of the registered method): the request is restricted
-(`watchReqOk`) and a create request comes with (G2, 2026-10-30) the client's bound on the auth
-store's published index (`authPubLbM` of the create's ghost `bound`, at the server's mode: the
-check is fresh at it). -/
-def watchUp (R : WSrv GF) (_i : Nat) (m : WatchReqM) : IProp GF :=
-  iprop(⌜watchReqOk m⌝ ∗
-    (match m with
-     | .create c => □ auth.authPubLbM R.E.authMode c.bound
-     | _ => iprop(True)))
-
-/-- The registered content meets the watch server's restrictions (`upOk`). -/
-theorem upOk_watchUp (R : WSrv GF) : ⊢ upOk (GF := GF) R.E.authMode (watchUp R) := by
-  unfold upOk
-  iintro !> %i %m H
-  unfold watchUp
-  iexact H
 
 /-- **What `sws.mu` guards** at the fraction `q`: the three maps, `fragment` empty (the client
 asks for none: `watchReqOk`), and (k8s 7f-3b) each entry of `prevKV` `true`, for a watcher that
@@ -344,15 +326,31 @@ theorem auxOf_inj_pk {r r' : WRun GF} (h : auxOf r = auxOf r') : r.γpk = r'.γp
   simp only [List.cons.injEq, and_true] at h
   exact h.2.2.2.2
 
-/-- **v3rpc's invariant of a run** (shared by `recvLoop`, `sendLoop`, `close`; the draft's
-`wsInv`, `WatchApi.lean`'s `wsInvG` at the run's names): the stream's state `S`; the registry agrees
-with `S` (every watcher's `RegInfo`, its discarded entries kept, so the snapshot can copy them; the
-id tokens minted for exactly `S`'s ids); every watcher unfiltered; every watcher not live was
-cancelled at the client's request (`cancelQ`: the reason today's `Ψ`/`rsnFor` carried); the stream
-open, or the close token deposited. -/
-abbrev wsInv (r : WRun GF) : IProp GF := wsInvG r.ι r.γreg r.γtok r.γpk r.γcl (cancelQ r.γs)
+end api
 
-/-! ## The per-message stream spec (the draft's §4) -/
+end defs
+
+section defsG
+variable [GooseExts] [GooseInterp]
+variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
+
+/-! (#84 W(c), 2026-12-04: the stream specification and the vocabulary it is written in read only
+the global ghost state, so they are declared over `GooseGlobalGS`, as `mvccImage` (S2), for the
+watch stream's content in a service table (`etcd_dist.etcdSvc`); the server's TLS fact, the one
+heap fact (`srvTLSId`, a field of its config), is a parameter `tls` (as `infoBoundT`'s `T`), and
+`ctrlWatcher`, `ctrlOk`, `watchDn`, `watchStreamSpec` are the forms below at `srvTLSId`. Meaning
+unchanged.) -/
+
+/-- **The client's content of the watch method's requests** (unit W-W: what the client's `Send`
+gives with each request, `Up` of the registered method): the request is restricted
+(`watchReqOk`) and a create request comes with (G2, 2026-10-30) the client's bound on the auth
+store's published index (`authPubLbM` of the create's ghost `bound`, at the server's mode: the
+check is fresh at it). -/
+def watchUp (R : WSrv GF) (_i : Nat) (m : WatchReqM) : IProp GF :=
+  iprop(⌜watchReqOk m⌝ ∗
+    (match m with
+     | .create c => □ auth.authPubLbM R.E.authMode c.bound
+     | _ => iprop(True)))
 
 /-- **The send loop's snapshot of the received responses `rs`** (the draft's `rcvSnap`,
 `WatchApi.lean`'s `rcvSnapG` at the run's names; made right after the receive of `rs`'s last,
@@ -392,6 +390,117 @@ instance evsSentOk_persistent (r : WRun GF) (x : mvcc.api.WResp) (evs : List mvc
     Persistent (evsSentOk (GF := GF) r x evs) := by
   unfold evsSentOk; infer_instance
 
+/-- **A response of the mvcc watch stream sent at position `j`**: the response of the `n`-th
+received response `x` (after `pre`), its events `x`'s as sent (`evsSentOk`, k8s 7f-3b), its
+header's revision `x`'s, its id (unless `-1`) live after
+the `j` responses `L` sent before it; the received list's lower bound and the snapshot at
+`pre ++ [x]`; for a `-1` response, every id live after `L` is a watcher of the snapshot's `S` (its
+created response was sent before the receive, so it registered before the snapshot); if `x` has
+events, its id's responses with events sent before `j`, then `x`, are its id's responses with
+events received; no response before it came from `n`; what was forwarded before it (`fwdEvs`,
+`fwdIdx`). -/
+def mvccOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
+  iprop(∃ (n : Nat) (x : mvcc.api.WResp) (pre : List mvcc.api.WResp) (L : List WatchRespM)
+      (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState),
+    ⌜m = mvccResp n x m.hdr m.evs ∧ m.hdr.revision = x.rev ∧ L.length = j ∧ pre.length = n ∧
+      (x.id ≠ W64 (-1) → idLive L x.id) ∧
+      (x.id = W64 (-1) → ∀ X, idLive L X → X ≠ W64 (-1) → (S.ws !! X).isSome) ∧
+      (x.evs ≠ [] → sentEvsOf L x.id ++ [x] =
+        ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter (fun y => decide (y.evs ≠ []))) ∧
+      (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ fwdIdx L n x ∧
+      (∀ X, fwdEvs L pre x X)⌝ ∗
+    monoListLbOwn r.γs.down L ∗ rcvLb r.γr (pre ++ [x]) ∗
+    rcvSnap r (pre ++ [x]) σ S ∗ evsSentOk r x m.evs)
+
+/-- **The watcher a created response names**: for a create request `c` answered by a registered
+response `m`, its registry entry (the range of the request and the response's id; its first
+revision the start revision, or for `0` the length of a certified notified log, `σ.log` at the
+registration with nothing pending), its id token, the request's authorization (unchanged, at the
+server's auth tag), and the stream's sent count at the registration (`wsSentLb ι k`, what the send
+loop's drain matches; the client needs only `RegInfo.k`), and (k8s 7f-3b) whether it asked for
+previous key-values (`pkIs`, the request's `prev_kv`). -/
+def ctrlWatcherT (tls : Loc → IProp GF) (r : WRun GF) (tok : Option GoString) (req : WatchReqM) (m : WatchRespM) :
+    IProp GF :=
+  match req with
+  | .create c => if m.canceled then iprop(True) else
+      iprop(∃ i : RegInfo, ⌜createRangeOk c m.watchId i.rg⌝ ∗ regIs r.γreg m.watchId i ∗
+        idTok r.γtok m.watchId ∗ pkIs r.γpk m.watchId c.prevKv ∗ mvcc.api.wsSentLb r.ι i.k ∗
+        (if c.startRev = W64 0 then ∃ Lr : mvcc.Log, r.W.histLb Lr ∗ ⌜i.lo = Lr.length⌝
+         else iprop(⌜i.lo = sint.nat c.startRev⌝)) ∗
+        watchAuthedT r.srv.tag (tls r.srv.s) tok c.bound c.key c.rangeEnd)
+  | _ => iprop(True)
+
+/-- **A created response sent at `j` follows the `-1` responses received before the watcher's
+stamp** (from the drain, with `wsChan_recv`'s non-blocking receive): the send loop had received
+`l` (at least the stamp `k` responses) and sent every `-1` among them before `j`. -/
+def createdAfter (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
+  if m.created && !m.canceled then
+    iprop(∃ (i : RegInfo) (l : List mvcc.api.WResp) (L : List WatchRespM),
+      regIs r.γreg m.watchId i ∗ rcvLb r.γr l ∗ monoListLbOwn r.γs.down L ∗
+      ⌜i.k ≤ l.length ∧ L.length = j ∧
+        ∀ (n : Nat) (x : mvcc.api.WResp), l[n]? = some x → x.id = W64 (-1) →
+          ∃ m' ∈ L, m'.src = some (n, x)⌝)
+  else iprop(True)
+
+instance createdAfter_persistent (r : WRun GF) (j : Nat) (m : WatchRespM) :
+    Persistent (createdAfter (GF := GF) r j m) := by
+  unfold createdAfter; split <;> infer_instance
+
+/-- **A control response**: it answers the request `req` the client sent at some position `i`
+(`upAtW`), as `ctrlAnswers` says, with the request's answer token (`ansTok`: no request is
+answered twice); a created response names its watcher's registry entry (`ctrlWatcher`). -/
+def ctrlOkT (tls : Loc → IProp GF) (r : WRun GF) (tok : Option GoString) (m : WatchRespM) : IProp GF :=
+  iprop(∃ (i : Nat) (req : WatchReqM), upAtW r.γs i req ∗ ⌜ctrlAnswers req m⌝ ∗
+    ctrlWatcherT tls r tok req m ∗ ansTok r.γa i)
+
+/-- **What the watch server says of its `j`th response**: the run's names published
+(`streamAuxIs`), the header's ids, and a control response or an mvcc one. The run is existential:
+the client agrees on it through `streamAuxIs`. -/
+def watchDnT (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoString)
+    (j : Nat) (m : WatchRespM) : IProp GF :=
+  iprop(∃ r : WRun GF, ⌜r.srv = R ∧ r.W = W ∧ r.γs = γs⌝ ∗ streamAuxIs γs (auxOf r) ∗
+    ⌜m.hdr.clusterId = R.cid ∧ m.hdr.memberId = R.mid⌝ ∗
+    ((⌜m.src = none⌝ ∗ ctrlOkT tls r tok m ∗ createdAfter r j m) ∨ mvccOk r j m))
+
+/-- **The watch stream's specification** (the note's §4; persistent): the handler's content of
+every response sent down is exactly `watchDn`. -/
+def watchStreamSpecT (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoString)
+    (Dn : Nat → WatchRespM → IProp GF) : IProp GF :=
+  iprop(□ ∀ (j : Nat) (m : WatchRespM), Dn j m ∗-∗ watchDnT tls γs R W tok j m)
+
+instance watchStreamSpecT_persistent (tls : Loc → IProp GF) (γs : StreamNames) (R : WSrv GF) (W : SrvW GF)
+    (tok : Option GoString) (Dn : Nat → WatchRespM → IProp GF) :
+    Persistent (watchStreamSpecT tls γs R W tok Dn) := by
+  unfold watchStreamSpecT; infer_instance
+
+end defsG
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+section api
+variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+/-- The registered content meets the watch server's restrictions (`upOk`). -/
+theorem upOk_watchUp (R : WSrv GF) : ⊢ upOk (GF := GF) R.E.authMode (watchUp R) := by
+  unfold upOk
+  iintro !> %i %m H
+  unfold watchUp
+  iexact H
+
+/-- **v3rpc's invariant of a run** (shared by `recvLoop`, `sendLoop`, `close`; the draft's
+`wsInv`, `WatchApi.lean`'s `wsInvG` at the run's names): the stream's state `S`; the registry agrees
+with `S` (every watcher's `RegInfo`, its discarded entries kept, so the snapshot can copy them; the
+id tokens minted for exactly `S`'s ids); every watcher unfiltered; every watcher not live was
+cancelled at the client's request (`cancelQ`: the reason today's `Ψ`/`rsnFor` carried); the stream
+open, or the close token deposited. -/
+abbrev wsInv (r : WRun GF) : IProp GF := wsInvG r.ι r.γreg r.γtok r.γpk r.γcl (cancelQ r.γs)
+
+/-! ## The per-message stream spec (the draft's §4) -/
+
 /-- A sent event is mvcc's up to its previous key-value. -/
 theorem pkWritten_shape (r : WRun GF) (id : w64) (ev0 ev : mvcc.EvM) :
     pkWritten (GF := GF) r id ev0 ev ⊢ ⌜ev.del = ev0.del ∧ ev.kv = ev0.kv⌝ := by
@@ -424,28 +533,6 @@ theorem evsSentOk_same (r : WRun GF) (x : mvcc.api.WResp) : ⊢ evsSentOk (GF :=
   ileft; ipureintro
   rw [h0] at h; exact (Option.some.inj h).symm
 
-/-- **A response of the mvcc watch stream sent at position `j`**: the response of the `n`-th
-received response `x` (after `pre`), its events `x`'s as sent (`evsSentOk`, k8s 7f-3b), its
-header's revision `x`'s, its id (unless `-1`) live after
-the `j` responses `L` sent before it; the received list's lower bound and the snapshot at
-`pre ++ [x]`; for a `-1` response, every id live after `L` is a watcher of the snapshot's `S` (its
-created response was sent before the receive, so it registered before the snapshot); if `x` has
-events, its id's responses with events sent before `j`, then `x`, are its id's responses with
-events received; no response before it came from `n`; what was forwarded before it (`fwdEvs`,
-`fwdIdx`). -/
-def mvccOk (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
-  iprop(∃ (n : Nat) (x : mvcc.api.WResp) (pre : List mvcc.api.WResp) (L : List WatchRespM)
-      (σ : mvcc.api.MvccState) (S : mvcc.api.StreamState),
-    ⌜m = mvccResp n x m.hdr m.evs ∧ m.hdr.revision = x.rev ∧ L.length = j ∧ pre.length = n ∧
-      (x.id ≠ W64 (-1) → idLive L x.id) ∧
-      (x.id = W64 (-1) → ∀ X, idLive L X → X ≠ W64 (-1) → (S.ws !! X).isSome) ∧
-      (x.evs ≠ [] → sentEvsOf L x.id ++ [x] =
-        ((pre ++ [x]).filter (fun y => decide (y.id = x.id))).filter (fun y => decide (y.evs ≠ []))) ∧
-      (∀ m' ∈ L, ∀ y, m'.src ≠ some (n, y)) ∧ fwdIdx L n x ∧
-      (∀ X, fwdEvs L pre x X)⌝ ∗
-    monoListLbOwn r.γs.down L ∗ rcvLb r.γr (pre ++ [x]) ∗
-    rcvSnap r (pre ++ [x]) σ S ∗ evsSentOk r x m.evs)
-
 /-- **The watcher a created response names**: for a create request `c` answered by a registered
 response `m`, its registry entry (the range of the request and the response's id; its first
 revision the start revision, or for `0` the length of a certified notified log, `σ.log` at the
@@ -463,22 +550,6 @@ def ctrlWatcher (r : WRun GF) (tok : Option GoString) (req : WatchReqM) (m : Wat
          else iprop(⌜i.lo = sint.nat c.startRev⌝)) ∗
         watchAuthed r.srv.tag r.srv.s tok c.bound c.key c.rangeEnd)
   | _ => iprop(True)
-
-/-- **A created response sent at `j` follows the `-1` responses received before the watcher's
-stamp** (from the drain, with `wsChan_recv`'s non-blocking receive): the send loop had received
-`l` (at least the stamp `k` responses) and sent every `-1` among them before `j`. -/
-def createdAfter (r : WRun GF) (j : Nat) (m : WatchRespM) : IProp GF :=
-  if m.created && !m.canceled then
-    iprop(∃ (i : RegInfo) (l : List mvcc.api.WResp) (L : List WatchRespM),
-      regIs r.γreg m.watchId i ∗ rcvLb r.γr l ∗ monoListLbOwn r.γs.down L ∗
-      ⌜i.k ≤ l.length ∧ L.length = j ∧
-        ∀ (n : Nat) (x : mvcc.api.WResp), l[n]? = some x → x.id = W64 (-1) →
-          ∃ m' ∈ L, m'.src = some (n, x)⌝)
-  else iprop(True)
-
-instance createdAfter_persistent (r : WRun GF) (j : Nat) (m : WatchRespM) :
-    Persistent (createdAfter (GF := GF) r j m) := by
-  unfold createdAfter; split <;> infer_instance
 
 /-- **A control response**: it answers the request `req` the client sent at some position `i`
 (`upAtW`), as `ctrlAnswers` says, with the request's answer token (`ansTok`: no request is
@@ -507,13 +578,29 @@ instance watchStreamSpec_persistent (γs : StreamNames) (R : WSrv GF) (W : SrvW 
     Persistent (watchStreamSpec γs R W tok Dn) := by
   unfold watchStreamSpec; infer_instance
 
+/-- The heap-free forms at the server's TLS fact (#84 W(c), 2026-12-04): `ctrlWatcher`, `ctrlOk`,
+`watchDn` and `watchStreamSpec` are `ctrlWatcherT`, `ctrlOkT`, `watchDnT` and `watchStreamSpecT` at
+`srvTLSId`. -/
+theorem ctrlWatcher_eq (r : WRun GF) (tok : Option GoString) (req : WatchReqM) (m : WatchRespM) :
+    ctrlWatcher r tok req m = ctrlWatcherT srvTLSId r tok req m := rfl
+
+theorem ctrlOk_eq (r : WRun GF) (tok : Option GoString) (m : WatchRespM) :
+    ctrlOk r tok m = ctrlOkT srvTLSId r tok m := rfl
+
+theorem watchDn_eq (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoString)
+    (j : Nat) (m : WatchRespM) : watchDn γs R W tok j m = watchDnT srvTLSId γs R W tok j m := rfl
+
+theorem watchStreamSpec_eq (γs : StreamNames) (R : WSrv GF) (W : SrvW GF) (tok : Option GoString)
+    (Dn : Nat → WatchRespM → IProp GF) :
+    watchStreamSpec γs R W tok Dn = watchStreamSpecT srvTLSId γs R W tok Dn := rfl
+
 /-! ## One run's `serverWatchStream` (the draft's §6) -/
 
-/-- **A control response** `l` on the control stream: a response holding a model `m` with the
-server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
+/-- **A control response** `l` on the control stream: a response holding a model `m` (the reply model's
+message, `pbWatchResponse.send`: #81 S-B for Watch, L4) with the server's header ids, no ghost source, answering a request of the stream (`ctrlOk`, at the run's
 context's token `tok`; with the request's answer token: not persistent). -/
 def ctrlP (r : WRun GF) (tok : Option GoString) (_k : Int) (l : Loc) : IProp GF :=
-  iprop(∃ m : WatchRespM, watchRespMsg l m ∗
+  iprop(∃ m : WatchRespM, (pbWatchResponse (GF := GF)).send l m ∗
     ⌜m.hdr.clusterId = r.srv.cid ∧ m.hdr.memberId = r.srv.mid ∧ m.src = none⌝ ∗
       ctrlOk r tok m)
 

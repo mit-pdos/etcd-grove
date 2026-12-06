@@ -81,7 +81,7 @@ abbrev mvcc.watchableStore.Restore.spec : Prop :=
       mvcc.hookP (γ.st.withPhys p') P' ∗ mvcc.writerReg st (γ.st.withPhys p') ∗
       mvcc.resumeBackM d' r hkH dqh PostH YH ∗
       mvcc.compactJobResM γ.st.kb ∗
-      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1 - mvcc.nJobRd γ.st.kb) (), mvcc.storeRT γ.st) ∗
+      ([∗list] _x ∈ List.replicate (mvcc.nReaders - 1 - mvcc.nJobRd γ.st.kb) (), mvcc.storeOpen γ.st) ∗
       mvcc.storeRT (γ.st.withPhys p') ∗
       lease.leaseOwn γ.st.leases Ls (mvcc.pendItems ([[], []] ++ R) []) ∗
       mvcc.api.shareTok γ.st.api 1 ∗ Rr }}

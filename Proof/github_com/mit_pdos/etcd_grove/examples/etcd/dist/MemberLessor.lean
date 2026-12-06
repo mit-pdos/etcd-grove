@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
 public import Proof.go_etcd_io.etcd.server.v3.auth.Boot
 public import Proof.go_etcd_io.etcd.server.v3.lease.LessorSlot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.PeerServeOk
 
 @[expose] public section
 
@@ -86,20 +87,28 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`memberUp` with the lessor at `γl`** (PROPOSED, see the file header): `memberUp`'s body verbatim, and
-`mvcc.api.mvccLeases E.γ = γl` for its environment `E`. -/
+/-- **`memberUp` with the lessor at `γl`** (PROPOSED, see the file header): `memberUp`'s body, and
+`mvcc.api.mvccLeases E.γ = γl` for its environment `E`; but in place of the raw stocks `memberUp` keeps (`srvServeStock s E ∗
+srvRunReadStock s ρ.rd`), the gRPC run pool built from them and the revocation's built part (`srvRunPool s E ρ.rd ∗
+srvRevokeBuilt s E`, both persistent: `srvRunPool_init`, in the `Start` wrappers after `Start` returns; #85 S3,
+coordinator-E 7429684748, 2026-12-05). The dist line's peer routes, which Go starts after `s.Start()` beside the client
+server, borrow from that same pool, so it exists once the member is up, not only inside `Serve_dist`. (#85 h36,
+2026-12-05) And the server's `clusterVersionOk s` (with its cluster's `Version()` contract), kept from the built server
+(`isServerBuiltC_cv`) for the peer `/version` route (`srvPeerServeOk`'s `etcdhttp.verSrvOk`). -/
 def memberUpL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode) (γl : GName) : IProp GF :=
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd))
+    (∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ id dd) ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off: the configuration's `ClientCertAuthEnabled` false
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- **`memberUpL` at a run's keep mode `K`** (P4-8; moved here P4-9, `Serve_dist.specCanon`'s auth-off row): the stop
 right at `Start`'s request `srvStopReqK K … w` (some `w`). At `K = false` it is `memberUpL` (`memberUpLK_false`); at
@@ -109,13 +118,14 @@ def memberUpLK (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvGoRes s ∗ srvLgReader s ∗
     ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗ srvLeaseRd s E m ∗
-    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)))
+    (∃ (dd : GoString) (w : GName), srvStopRight s E ρ.rd.raft.raft ρ id dd (srvStopReqK K s E ρ dd w)) ∗
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 /-- At `K = false`, `memberUpLK` is `memberUpL`. -/
 theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -124,8 +134,8 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   iintro H
   iunfold memberUpLK at H
   iunfold memberUpL
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    %dd, %w, Hright⟩
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+    ⟨%dd, %w, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
@@ -133,7 +143,9 @@ theorem memberUpLK_false (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
   · iexact Hstk
   isplitl [Hrs]
   · iexact Hrs
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  isplitl [Hcvo]
+  · iexact Hcvo
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
@@ -146,8 +158,8 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   iintro H
   iunfold memberUpL at H
   iunfold memberUpLK
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
-    %dd, Hright⟩
+  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, Hcvo, Hreq, Hrd, Hgo, Hlr, Hrr, Hwb, Hsf, Hbemu, Hpc, Hlrd,
+    ⟨%dd, Hright⟩, #Hcca⟩
   iexists E, cfg, γw
   isplitr
   · ipureintro; exact HE
@@ -155,48 +167,50 @@ theorem memberUpL_K (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) 
   · iexact Hstk
   isplitl [Hrs]
   · iexact Hrs
-  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd
+  isplitl [Hcvo]
+  · iexact Hcvo
+  iframe Hreq Hrd Hgo Hlr Hrr Hwb Hsf Hbemu Hpc Hlrd Hcca
   iexists dd, 0
   simp only [srvStopReqK, Bool.cond_false]
   iexact Hright
 
-/-- `memberUpL` forgets the lessor's name: `memberUp` (F7 step 2, until `Serve_dist` takes `memberUpL`). -/
-theorem memberUpL_memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
-    (id : w64) (m : lease.Mode) (γl : GName) :
-    memberUpL (GF := GF) s ρ E₀ lg γn id m γl ⊢ memberUp s ρ E₀ lg γn id m := by
-  iintro Hup
-  iunfold memberUpL at Hup
-  iunfold memberUp
-  icases Hup with ⟨%E, %cfg, %γw, %HE, Hrest⟩
-  iexists E, cfg, γw
-  isplitr
-  · ipureintro; exact ⟨HE.1, HE.2.1, HE.2.2.1, HE.2.2.2.1, HE.2.2.2.2.1⟩
-  iexact Hrest
-
-/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`. -/
+/-- **`memberUpL_req` at `K`**: the request view split off `memberUpLK`, with (#85 S2) the peer routes' footprint
+`srvPeerServeOk` at the same names, and the reader slot of `s.lgMu` lent (`NewPeerHandler_dist`'s, given back). -/
 theorem memberUpLK_req (K : Bool) (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (lm : lease.Mode) (γl : GName) :
     memberUpLK (GF := GF) K s ρ E₀ lg γn id lm γl ⊢
-      memberUpLK K s ρ E₀ lg γn id lm γl ∗ ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames),
-        isServerReqM on s E ρ' := by
+      (srvLgReader s -∗ memberUpLK K s ρ E₀ lg γn id lm γl) ∗ srvLgReader s ∗
+      ∃ (on : Bool) (E : apply.AEnv GF) (ρ' : ReqNames), isServerReqM on s E ρ' ∗ srvPeerServeOk s E ρ' := by
   iintro H
   iunfold memberUpLK at H
-  icases H with ⟨%E, %cfg, %γw, %HE, Hstk, Hrs, #Hreq, Hrest⟩
-  isplitl [Hstk Hrs Hrest]
-  · iunfold memberUpLK
+  icases H with ⟨%E, %cfg, %γw, %HE, #Hpool, #Hrs, #Hcvo, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, Hsf, Hbemu, Hpc, #Hlrd,
+    Hright, #Hcca⟩
+  ihave #Hl := srvLeaseRd_lessorRd s E lm $$ Hlrd
+  icases Hl with ⟨#Hl1, #Hl2⟩
+  isplitl [Hgo Hrr Hwb Hsf Hbemu Hpc Hright]
+  · iintro Hlg
+    iunfold memberUpLK
     iexists E, cfg, γw
     isplitr
     · ipureintro; exact HE
-    isplitl [Hstk]
-    · iexact Hstk
-    isplitl [Hrs]
-    · iexact Hrs
-    isplitr
-    · iexact Hreq
-    iexact Hrest
-  · iexists false, E, { ρ with wait := γw }
-    rw [isServerReqM_false]
-    iexact Hreq
+    iframe Hpool Hrs Hcvo Hreq Hrd Hgo Hlg Hrr Hwb Hsf Hbemu Hpc Hlrd Hright Hcca
+  isplitl [Hlg]
+  · iexact Hlg
+  iexists false, E, { ρ with wait := γw }
+  isplitr
+  · rw [isServerReqM_false]; iexact Hreq
+  iapply srvPeerServeOk_intro false s E { ρ with wait := γw }
+  isplitr
+  · rw [isServerReqM_false]; iexact Hreq
+  isplitr
+  · rw [isServerReadM_false]; iexact Hrd
+  isplitr
+  · iexact Hl1
+  isplitr
+  · iexact Hl2
+  isplitr
+  · iexact Hpool
+  iexact Hcvo
 
 /-- **`memberBuilt` with the lessor at `γl`** (F7 step 2): `etcdstart.memberBuilt`'s body verbatim, and
 `mvcc.api.mvccLeases E.γ = γl` for its environment `E` (`NewServer.specGAt`'s post); `Start` turns it into
@@ -215,7 +229,9 @@ def memberBuiltL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γ
     srvServeBuilt s E cfg ∗ srvSVRes s E ∗ srvMonitorsOff s ∗ srvMonitorRes s ∗
     srvReadyCloser s E ∗ srvNetMember γn s id τ ∗ srvTrTok γn τ ∗
     memberPeerServeRes γn τ served ∗
-    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk)
+    srvLeaseRd s E m ∗ srvStop.keep s cfg E γrn γk ∗
+    -- (#84 part 2, B, 2026-12-05) the TLS fallback off, for `memberUpL`
+    srvCfgFieldAddr s go!"ClientCertAuthEnabled" ↦□ false)
 
 end defs
 
@@ -228,7 +244,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`memberUpOn` with the lessor at `γl`** (PROPOSED, F7 review C's F2, 2026-11-26; F2's `memberUpL`
-with auth on): `memberUpOn`'s body verbatim, at the lease mode `m`, and `mvcc.api.mvccLeases E.γ = γl` for its
+with auth on): `memberUpOn`'s body, at the lease mode `m`, with the gRPC run pool for the raw stocks (as `memberUpL`, #85 S3), and `mvcc.api.mvccLeases E.γ = γl` for its
 environment `E` (the name the lessor was made at: `NewServer.specG_dist_proposed`'s `γl`, P-L1). The request and
 read views are at the auth slot `AuthC.on γa`'s mode (`(AuthC.on γa).isOn`, which is `true`: `memberUpOnL_eq`). -/
 def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
@@ -236,7 +252,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
   iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
       cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-    srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+    srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
     isServerReqM (AuthC.on γa).isOn s E { ρ with wait := γw } ∗ isServerReadM (AuthC.on γa).isOn s E ρ.rd ∗
     srvAuthLb s E ∗
     srvGoRes s ∗ srvLgReader s ∗
@@ -256,7 +272,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
       iprop(∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
           cfg.WatchProgressNotifyInterval' = 0 ∧ mvcc.api.mvccLeases E.γ = γl⌝ ∗
-        srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
+        srvRunPool s E ρ.rd ∗ srvRevokeBuilt s E ∗ clusterVersionOk s ∗
         isServerReqM b s E { ρ with wait := γw } ∗ isServerReadM b s E ρ.rd ∗ srvAuthLb s E ∗
         srvGoRes s ∗ srvLgReader s ∗
         ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗

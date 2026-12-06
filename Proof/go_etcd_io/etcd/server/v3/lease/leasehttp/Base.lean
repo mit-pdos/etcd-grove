@@ -15,6 +15,9 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.lease.leasehttp
 public import Proof.go_etcd_io.etcd.server.v3.lease.Base
 public import Proof.errors.NewVar
 public import Proof.net.http.Base
+public import Proof.go_etcd_io.etcd.pkg.v3.httputil.PkgInit
+public import Perennial.Proof.bytes.Base
+public import Perennial.Proof.context.Base
 public import Proof.google_golang_org.protobuf.PkgInit
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.io.Base
@@ -38,11 +41,15 @@ variable [sem : go.Semantics]
 
 namespace go_etcd_io.etcd.server.v3.lease.leasehttp
 
-/-- `leasehttp`'s package facts (see the file header). -/
+/-- `leasehttp`'s package facts (see the file header). (#89 Q1, 2026-12-04) The two prefixes at their values,
+`"/leases"` and `"/leases/internal"` (was: some strings), which the handler's `switch` on the path tells apart. -/
 abbrev leasehttpInit : IProp GF :=
-  iprop((∃ p : GoString, globalAddr LeasePrefix ↦□ p) ∗
-    (∃ p : GoString, globalAddr LeaseInternalPrefix ↦□ p) ∗ (∃ d : w64, globalAddr applyTimeout ↦□ d) ∗
+  iprop(globalAddr LeasePrefix ↦□ go!"/leases" ∗
+    globalAddr LeaseInternalPrefix ↦□ go!"/leases/internal" ∗ (∃ d : w64, globalAddr applyTimeout ↦□ d) ∗
     EtcdGrove.errorsNewVar ErrLeaseHTTPTimeout
+      go!"waiting for node to catch up its applied index has timed out" ∗
+    -- (T5(b), 2026-12-05, ledger) its message cell, so it is apart from `lease.ErrLeaseNotFound`
+    EtcdGrove.errVarCell ErrLeaseHTTPTimeout
       go!"waiting for node to catch up its applied index has timed out")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease.leasehttp :=

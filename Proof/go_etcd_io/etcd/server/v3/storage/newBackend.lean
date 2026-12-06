@@ -104,13 +104,13 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Hbp, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr
       (try wp_auto)
       iapply HΦ
-      iframe Hnew Hhk Hbf Hbp Htok
+      iframe Hnew Hhk Hbf Htok
       iunfold newOutM at Hout
       iunfold openOutM
       iexact Hout
@@ -144,13 +144,13 @@ theorem storage.newBackend.wp_proof
         isplitr
         · iexact Hh
         ipureintro; exact Hvoff
-      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Hbp, Htok, Hout⟩ | %Hpan)
+      icases Hr with (⟨%b, %γB, %Hr, Hnew, Hhk, Hbf, Htok, Hout⟩ | %Hpan)
       rotate_left
       · exact absurd trivial Hpan.1
       subst Hr
       (try wp_auto)
       iapply HΦ
-      iframe Hnew Hhk Hbf Hbp Htok
+      iframe Hnew Hhk Hbf Htok
       iunfold newOutM at Hout
       iunfold openOutM
       iexact Hout

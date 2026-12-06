@@ -497,7 +497,9 @@ run pool's raw stocks: `NewServer`'s (`srvServeStock`, with the revocation's bui
 run borrows the inner pool `I` at level 2, `srvRevokeBuilt_innerBorrow`, and `raftPool` at level 1)
 and the read loop's share (`srvRunReadStock`), from which the serve step builds the run pool at
 level 3 (`srvRunPool_init`; raw here, r5's D6, so that a member that never serves returns the store's
-tokens to its stop, `memberUp_stop`). (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
+tokens to its stop, `memberUp_stop`). The dist line's `memberUpL`/`memberUpLK`/`memberUpOnL`
+(`dist/MemberLessor.lean`) hold the pool instead, built at `Start` (#85 S3, 2026-12-05): their peer routes borrow
+from it, and they have no stop that gathers the store's tokens. (Until stage B3 also `srvServeBuilt`'s 64-stocks and the
 watch service's 64 reader tokens: the gRPC runs borrow the run pools.) -/
 def memberUp (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn : NetNames GF)
     (id : w64) (m : lease.Mode := .none) : IProp GF :=
@@ -726,6 +728,33 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗
+    v3rpc.etcdUnaryIcs s [il, im, iu])
+
+/-- **What `v3rpc.Server` and `Listen` return at an address whose protocols are set** (#84 part 2,
+step C, 2026-12-05; `Serve.specAt`'s ghost step input): `grpcUpM`'s, with the listener open at `addr`
+(`netListenerOpen`, what `net.Listen.specProto` gives) in place of `netListenerAt lis addr ∗ netAddrLeft
+addr` (an unreserved address's claim and leftover, which a set address does not have). -/
+def grpcUpMAt (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs : Loc)
+    (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF) : IProp GF :=
+  iprop(∃ (C : v3rpc.GrpcCfg GF) (q p pw pa : Loc) (il im iu ims is : GoFunc)
+      (svcs : List GoString) (regs sregs : List (GoString × GoFunc × GoInterface)),
+    ⌜C.A = v3rpc.srvKVAnsM on s E ρ γr (W64 0) [] .none 0 none ∧ C.E = E ∧
+      (∀ x ∈ v3rpc.kvRegs q, x ∈ regs) ∧ (∀ x ∈ v3rpc.authRegs pa, x ∈ regs) ∧
+      v3rpc.watchSReg pw ∈ sregs ∧ R.s = s ∧ R.E = E ∧ R.wsl = C.wsl ∧ R.tag = C.tag ∧ R.mid = C.mid ∧
+      ((regs ++ sregs).map Prod.fst).Nodup⌝ ∗
+    v3rpc.grpcCfgOk s C ∗
+    grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗
+    v3rpc.quotaKVServerAt q
+      ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
+    v3rpc.kvServerIs p s C.A cid mid C.n ∗
+    v3rpc.authServerIs pa s ∗
+    v3rpc.isWatchServer pw R ∗
+    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
+    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
+    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
+    srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+    netListenerOpen lis addr ∗ grpcLeaseUp s C.A regs ∗
     v3rpc.etcdUnaryIcs s [il, im, iu])
 
 open Iris.ProofMode in

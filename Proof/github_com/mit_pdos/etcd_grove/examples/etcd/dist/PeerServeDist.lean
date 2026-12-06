@@ -7,6 +7,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.PeerServeDist
 public import Proof.net.http.Axioms
+public import Proof.net.http.MuxLemmas
 
 @[expose] public section
 
@@ -27,7 +28,8 @@ variable [sem : go.Semantics]
 /-- **A member's peer handler served at its peer address, over the address's HTTP protocol** (#84 track A,
 2026-12-04; a theorem, `notes/net-http-multimachine-axioms.md` §1.7): `http.Serve_ok` at the raft network's
 `HttpNet`, whose protocol at `pa` is `raftProto (netRh γn)`; `httpListenerAt` (a definition since #84 S3) is the open
-listener with the address's protocol. The model is `etcdstart.NewMember`'s `go http.Serve(l, s.RaftHandler())`. (#84 S4
+listener with the address's protocol; the handler is taken at `Serve_ok`'s shape, each request lent its goroutine's
+token too (#85 S2). The model is `etcdstart.NewMember`'s `go http.Serve(l, s.RaftHandler())`. (#84 S4
 track B: the members' proofs take it; the axiom `PeerServe_dist.wp_proof` and the opaque `peerHandlerRaw` are
 deleted.) -/
 theorem PeerServe_dist.wp_proofG : PeerServe_dist.specG (GF := GF) (hG := hG) := by

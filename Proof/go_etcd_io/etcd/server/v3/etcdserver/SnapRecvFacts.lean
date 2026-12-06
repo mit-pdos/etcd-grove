@@ -9,7 +9,7 @@ spec/proof discipline (no code). Lean-first (no Rocq counterpart).
 
 * `snapRecv_image`: from those, a committed log `A'` extending the applied `A` with
   `uint.Z i = |A'|`, with `SnapImageFacts`: `specSnapM`'s `hlease`, `halarm`, `hauthb`, `hmemb`,
-  `himg` (through the trust-boundary axiom `membership.clusterImageOk_restModel`) and `hA'` at
+  `himg` (through `membership.clusterImageOk_restModel_holds`, an axiom until 2026-12-05) and `hA'` at
   `memI := (restModel …).mem`, the image's stored index (`∃ t, metaIs D (i, t)`: `hmeta` at
   `tI := t`), the image's state reachable and its history short (`imageStOk`, the sender's
   writer's facts); mvcc's image `mvccImage` of the model's history at `A'` and that compaction
@@ -31,7 +31,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVModelRestore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArm
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ImageLeases
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApply
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.clusterImageOk_restModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ClusterImageRest
 
 
 @[expose] public section
@@ -529,9 +529,9 @@ theorem snapRecv_image (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i a
   -- (route B) the entries within the boot log's length the boot policy's
   ihave %hbcc' := srv_bootPrefix_ccBoot γr.raft (γr.raft.pre ++ A') $$ [HrI HA'']
   · iframe HrI HA''
-  ihave Hax := membership.clusterImageOk_restModel.wp_proof cl γr.raft γr.kv.c0
+  ihave Hax := membership.clusterImageOk_restModel_holds cl γr.raft γr.kv.c0
     (γr.raft.pre ++ A) (γr.raft.pre ++ A') hpre0 hc0 hLL hbl hcc' hbcc'
-    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun _ => rfl) $$ Hrc HA'' Hmem
+    (by rw [hpre0, List.nil_append]; exact Hver) _ (fun _ => rfl) $$ Hrc HrI HA'' Hmem
   icases Hax with ⟨Hmem, %Himg⟩
   imodintro
   isplitl [Hhi]

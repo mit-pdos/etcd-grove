@@ -9,6 +9,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCalls
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.CallLaws
+public import Proof.go_etcd_io.etcd.client.v3.TxnDepthLemmas
 
 @[expose] public section
 
@@ -224,7 +225,8 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     rw [show uint.nat (W64 0) = 0 from rfl]
     iexact H0
   wp_apply (client_txn_on tp api conn _ (srvTLSId s) E ρ ρ.rd cid mid (W64 0) n ci (akOut who) cd b
-      (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf b.model))⌝)) [] (fun _ => hin) hsz)
+      (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf b.model))⌝)) [] (fun _ => hin) hsz
+      (by have := txnModelDepth_plain _ hp; unfold EtcdPb.pbRecursionLimit; omega))
       $$ [$Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
   · iframe #
     iframe Hobj
@@ -329,7 +331,8 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
   wp_apply (client_txn_on tp api conn _ (srvTLSId s) E ρ ρ.rd cid mid (W64 0) n ci (akOut who) cd
       ⟨t4M (keyOfK go!"c" who go!"t3") go!"vt", false, true, false⟩
       (fun _ => iprop(⌜akOpGranted who (.txn (txnWireOf (t4M (keyOfK go!"c" who go!"t3") go!"vt")))⌝))
-      [] (fun h => absurd h (by rw [hro]; decide)) hsz) $$ [$Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
+      [] (fun h => absurd h (by rw [hro]; decide)) hsz
+      (by rw [hw]; simp [t4M, txnModelDepth, txnOpDepth, txnOpsDepth, EtcdPb.pbRecursionLimit])) $$ [$Hlt Hobj] as %resp %err ⟨Hlt, Hout⟩
   · iframe #
     iframe Hobj
     ileft

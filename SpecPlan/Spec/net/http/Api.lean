@@ -65,13 +65,15 @@ Go's `net/http` over TCP is said where it is stated.
   handler the ticket, `GET`s included, which a replayed `GET` makes false.) Responses need no
   ticket: `RoundTrip` returns at most one handler run's response, and a body reader is read by its
   one owner.
-* **Handler runs borrow their caller's thread tokens** (round 1, F1; the repository's decision
-  for grpc's handler pool, `specs-ref/notes/STATUS.md`, "Soundness bugs: grpc.serve's handler
-  pool"). `Serve`'s caller gives it a pool of `n` of its own thread tokens (`handlerPool p n`, made
-  from `threadToks n`, `handlerPool_alloc`); each handler run draws one for its life and returns it
-  at its end. The physical premise: net/http runs at most `n` handlers of one `Serve` at once, a
-  bound the adequacy theorem fixes (each handler is a goroutine, so concurrent handlers are live
-  threads, which `threadBound` bounds). No token comes from nothing. A handler may panic: `Serve` recovers it and drops the connection (`conn.serve`'s
+* **Handler runs are lent their goroutine's thread token** (#85 S1, 2026-12-05, superseding round
+  1's F1, `notes/specs-only/ledger.md`): net/http runs each handler on a goroutine it forked (`go
+  c.serve` per connection, `go sc.runHandler` per HTTP/2 stream), one run at a time per goroutine,
+  counted by no wait group, so a run gets that goroutine's whole `threadTok` (`servePre`) and gives
+  it back (`serveDone`), as the fork rule gives a forked goroutine its token. `Serve` takes none
+  from its caller. (F1 had the caller lend a pool `handlerPool p n` of its own tokens on the premise
+  "at most `n` handlers at once", false of Go for a caller-chosen `n`; with `n = 0` it was this
+  form: `notes/axiom-review/http-serve-threadtok.md`.) `handlerPool` and `handlerPool_alloc` remain
+  for grpc's `start` only. A handler may panic: `Serve` recovers it and drops the connection (`conn.serve`'s
   deferred `recover`), so a handler's contract is a WP whose result may be a panic.
 * **Failures.** Any `RoundTrip`, body read, `Write` may fail at any time (a cancelled request
   context makes them fail); `Flush` returns.
@@ -227,8 +229,8 @@ opaque listenerAt [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunct
 /-- **The listener `l` may be closed** from any goroutine (persistent: `Listener.Close`). -/
 opaque listenerCloser [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (l : GoInterface) : IProp GF := iprop(True)
 
-/-- **A pool of `n` of the caller's thread tokens lent to `Serve`'s handler runs** (exclusive; see
-the header). -/
+/-- **A pool of `n` of the caller's thread tokens** (exclusive), lent to grpc's handler runs
+(`Grpc.start.spec`); net/http's `Serve` takes none since #85 S1 (see the header). -/
 opaque handlerPool [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (p : GName) (n : Nat) : IProp GF := iprop(True)
 
 /-- **A request's ticket** (exclusive; a client allocates it, `RoundTrip` of a `onceOnly` request
@@ -422,7 +424,7 @@ def addrFree_protoAt_excl.spec : Prop := ∀ (a : GoString) (P : Proto GF),
 def addrFree_gen.spec : Prop := ∀ (L' : GooseLocalGS GF) (a : GoString),
   addrFree (GF := GF) a ⊣⊢ addrFree (hG := ⟨hG.goose_globalGS, L'⟩) a
 
-/-- **A pool of the caller's thread tokens** for a `Serve`'s handler runs (see the header). -/
+/-- **A pool of the caller's thread tokens** for grpc's handler runs (`Grpc.start.spec`; see the header). -/
 def handlerPool_alloc.spec : Prop :=
   ∀ (n : Nat), threadToks (GF := GF) n ⊢ |==> ∃ p, handlerPool p n
 

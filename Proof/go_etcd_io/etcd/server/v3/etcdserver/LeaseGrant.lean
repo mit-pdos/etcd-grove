@@ -61,7 +61,9 @@ S2–S4, Q-S8, 2026-11-05) the lease's request `reqTTL` (`lease.leaseReqIs`). (R
 2026-11-05: until then also the lease's read-only `ttl` field at least `reqTTL`, E3/R5, which no
 consumer reads since `leaseReqIs`.)
 (The review's M3, 2026-11-02: until then the applied log itself, its certificate and witness, the
-supplier's mechanism.) -/
+supplier's mechanism.) (#81 D11g, 2026-12-05, ledger of that date) Also the header's and the response's hidden cells
+in protobuf's invariant (`pbMsg`, unknown fields `nil`: `apply.grantHdr`'s and `apply.grantRespIs`'), which the
+handler's reply needs to be frozen for the wire (`client.leaseGrantRespSend`). -/
 def leaseGrantedResp (E : apply.AEnv GF) (resp : Loc) (reqTTL : w64) : IProp GF :=
   iprop(∃ (id ttl : w64) (e : GoString) (i : Nat) (h : Loc) (rv : w64),
     structFieldRef etcdserverpb.LeaseGrantResponse go!"Header" resp ↦□ h ∗
@@ -71,6 +73,7 @@ def leaseGrantedResp (E : apply.AEnv GF) (resp : Loc) (reqTTL : w64) : IProp GF 
     structFieldRef etcdserverpb.LeaseGrantResponse go!"ID" resp ↦□ id ∗ ⌜id ≠ W64 0⌝ ∗
     structFieldRef etcdserverpb.LeaseGrantResponse go!"TTL" resp ↦□ ttl ∗
     structFieldRef etcdserverpb.LeaseGrantResponse go!"Error" resp ↦□ e ∗
+    pbMsg etcdserverpb.ResponseHeader h [] ∗ pbMsg etcdserverpb.LeaseGrantResponse resp [] ∗
     ∃ l : Loc, lease.leaseLiveFrom (mvcc.api.mvccLeases E.γ) i id l ∗ lease.leaseReqIs (mvcc.api.mvccLeases E.γ) id reqTTL)
 
 end defs

@@ -144,14 +144,16 @@ theorem kvRevLb_of_srvRevLb (γ : ServerRaftNames) (γk : KVNames) (Ev : apply.A
 its trace, if any, owned (`apply.traceRes`: `Compact` uses `result.Trace` before it checks
 `result.Err`; on success the applier's trace, on an error a nil one, `apply/backend.go`), and the compaction's response (`*pb.CompactionResponse`, its header if any, owned:
 `Compact` writes the revision into it) or the error the request path reports (`applyErrIs`: the
-store's `ErrCompacted`; `store.Compact`'s spec excludes its `ErrFutureRev`, M2's item 18). -/
+store's `ErrCompacted`; `store.Compact`'s spec excludes its `ErrFutureRev`, M2's item 18). (#81 R-W
+D7, 2026-12-05, ledger of that date) The response as the apply thread leaves it (`apply.cmpRespOk`: not
+`nil`, its header not `nil`, their hidden cells in protobuf's invariant), in place of an owned struct
+that may be `nil` or lack a header (`Compact`'s fallbacks, which the applier never takes). -/
 def compactResultIs (res : Loc) : IProp GF :=
   iprop(⌜res ≠ null⌝ ∗ ∃ v : go_etcd_io.etcd.server.v3.etcdserver.apply.Result, res ↦□ v ∗
     apply.traceRes v.Trace' ∗
     ((⌜v.Err' = GoInterface.nil⌝ ∗ ∃ rp : Loc,
         ⌜v.Resp' = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse.ty) #rp⌝ ∗
-        (⌜rp = null⌝ ∨ ∃ cv : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse, rp ↦ cv ∗
-          (⌜cv.Header' = null⌝ ∨ ∃ hv : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader, cv.Header' ↦ hv))) ∨
+        apply.cmpRespOk rp) ∨
       (⌜v.Err' ≠ GoInterface.nil⌝ ∗ applyErrIs v.Err')))
 
 end defs

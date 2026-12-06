@@ -8,7 +8,8 @@ well-formed change). **Changes.** Mirrors the code.
 **Size premise (integration I2).** `c.wireBound < Proto.marshalMax` (`2^48`: a context under about
 `2^47` bytes) is `MarshalConfChange`'s (3h: protobuf-go fails to marshal a larger message; the old
 spec had no premise, false of protobuf-go). True of every real change; a client-facing premise until
-the user chooses otherwise (3h's open question 3: or a workload premise like grpc's `msgsFit`).
+the user chooses otherwise (3h's open question 3; a nullary workload premise like grpc's former `msgsFit` is no option: #89
+retired them).
 -/
 module
 

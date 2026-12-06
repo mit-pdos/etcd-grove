@@ -6,7 +6,9 @@ counterpart).
 The three loops of the code against `ivCheck = (ivNest ops).bind (ivFinish ops)`: the level's
 deletes inserted into the tree (`levelDels`, up to order); the nested transactions, each checked
 recursively (Löb induction on the spec) and its puts and deletes merged (`nestStep`, the two map
-loops in any key order: their checks are membership tests); the level's puts (`putStep`).
+loops in any key order: their checks are membership tests), its maps and trees kept in `nested`
+(`ciNestOwn`); the reverse loop over `nested` (`revOk`, the fork's a86c6b486: `later` holds the
+deletes of the nested transactions after the current one, `revStep`); the level's puts (`putStep`).
 -/
 module
 
@@ -126,6 +128,7 @@ theorem ci_ivCheck_none_of_fold {us : List ReqOp} {k : Nat} {x : List NestRes}
     simp only [Option.bind_some, Option.map_some]
     unfold ivFinish
     rw [hus, List.foldl_append, h2, ci_foldl_nestStep_none, ci_foldl_putStep_none]
+    split <;> rfl
 
 theorem ci_foldl_putStep_dels (l : List GoString) (p : List GoString) (d : List adt.IvlS)
     (p' : List GoString) (d' : List adt.IvlS) (h : l.foldl putStep (some (p, d)) = some (p', d')) :
@@ -150,7 +153,8 @@ theorem ci_ivCheck_put_bad {us : List ReqOp} {nest : List NestRes} {pts pts' : L
   rw [hf, ← List.take_append_drop (j + 1) us, ci_levelPuts_append, ci_take_succ hu,
     ci_levelPuts_append, List.foldl_append, List.foldl_append, hpre]
   simp only [levelPuts, List.foldl_cons, List.foldl_nil, putStep, hbad, ↓reduceIte]
-  exact ci_foldl_putStep_none _
+  rw [ci_foldl_putStep_none]
+  split <;> rfl
 
 theorem ci_put_good {us : List ReqOp} {pts pts' : List GoString} {ds : List adt.IvlS} {j : Nat}
     {o : OpFull} (hu : us[j]? = some (.put o))
@@ -343,7 +347,8 @@ theorem ci_nest_fold_bound : ∀ (l : List ReqOp) (nest : List NestRes) (p0 p : 
       | none => rw [hnT] at hT; cases hT
       | some nT =>
         rw [hnT, Option.bind_some] at hT
-        unfold ivFinish at hT
+        have hr : revOk nT = true := revOk_of_ivFinish hT
+        simp only [ivFinish, hr, ↓reduceIte] at hT
         cases hfT : nT.foldl nestStep (some ([], levelDels ts)) with
         | none => rw [hfT, ci_foldl_putStep_none] at hT; cases hT
         | some x =>
@@ -357,7 +362,8 @@ theorem ci_nest_fold_bound : ∀ (l : List ReqOp) (nest : List NestRes) (p0 p : 
       | none => rw [hnE] at hE; cases hE
       | some nE =>
         rw [hnE, Option.bind_some] at hE
-        unfold ivFinish at hE
+        have hr : revOk nE = true := revOk_of_ivFinish hE
+        simp only [ivFinish, hr, ↓reduceIte] at hE
         cases hfE : nE.foldl nestStep (some ([], levelDels es)) with
         | none => rw [hfE, ci_foldl_putStep_none] at hE; cases hE
         | some x =>
@@ -413,7 +419,8 @@ theorem ci_ivCheck_len {l : List ReqOp} {p : List GoString} {d : List adt.IvlS}
   | none => rw [hn] at h; cases h
   | some n =>
     rw [hn, Option.bind_some] at h
-    unfold ivFinish at h
+    have hr : revOk n = true := revOk_of_ivFinish h
+    simp only [ivFinish, hr, ↓reduceIte] at h
     cases hf : n.foldl nestStep (some ([], levelDels l)) with
     | none => rw [hf, ci_foldl_putStep_none] at h; cases h
     | some x =>
@@ -456,6 +463,102 @@ theorem ci_levelDels_take_le (us : List ReqOp) (k : Nat) :
     (levelDels (us.take k)).length ≤ (levelDels us).length := by
   conv => rhs; rw [← List.take_append_drop k us]
   rw [ci_levelDels_append, List.length_append]; omega
+
+/-! ## The reverse loop (`revOk`) -/
+
+theorem ci_foldr_revStep_none (l : List NestRes) : l.foldr revStep none = none := by
+  induction l with
+  | nil => rfl
+  | cons r l ih => simp [List.foldr_cons, ih, revStep]
+
+/-- The reverse loop failing at a nested transaction fails the check. -/
+theorem ci_revOk_false_of_drop {nest : List NestRes} {i : Nat}
+    (h : (nest.drop i).foldr revStep (some []) = none) : revOk nest = false := by
+  unfold revOk
+  rw [← List.take_append_drop i nest, List.foldr_append, h, ci_foldr_revStep_none]
+  rfl
+
+theorem ci_ivCheck_none_of_rev {us : List ReqOp} {nest : List NestRes}
+    (hn : ivNest us = some nest) (h : revOk nest = false) : ivCheck us = none := by
+  unfold ivCheck ivFinish
+  rw [hn]
+  simp [h]
+
+theorem ci_drop_cons {nest : List NestRes} {i : Nat} {r : NestRes} (h : nest[i]? = some r) :
+    nest.drop i = r :: nest.drop (i + 1) := by
+  obtain ⟨hk, heq⟩ := List.getElem?_eq_some_iff.1 h
+  rw [List.drop_eq_getElem_cons hk, heq]
+
+theorem ci_revStep_then_fail {later : List adt.IvlS} {r : NestRes} {k : GoString}
+    (hk : k ∈ r.putsThen) (hb : hits later k = true) : revStep r (some later) = none := by
+  have : r.putsThen.any (hits later) = true := List.any_eq_true.2 ⟨k, hk, hb⟩
+  simp [revStep, this]
+
+theorem ci_revStep_else_fail {later : List adt.IvlS} {r : NestRes} {k : GoString}
+    (hk : k ∈ r.putsElse) (hb : hits later k = true) : revStep r (some later) = none := by
+  have : r.putsElse.any (hits later) = true := List.any_eq_true.2 ⟨k, hk, hb⟩
+  simp [revStep, this]
+
+theorem ci_revStep_ok {later : List adt.IvlS} {r : NestRes}
+    (ht : ∀ k ∈ r.putsThen, hits later k = false) (he : ∀ k ∈ r.putsElse, hits later k = false) :
+    revStep r (some later) = some (later ++ unionSel r.delsThen ++ unionSel r.delsElse) := by
+  have h1 : r.putsThen.any (hits later) = false := by
+    rw [List.any_eq_false]; intro k hk; simp [ht k hk]
+  have h2 : r.putsElse.any (hits later) = false := by
+    rw [List.any_eq_false]; intro k hk; simp [he k hk]
+  simp [revStep, h1, h2]
+
+/-- The nested transactions' trees' sizes (both branches): what bounds the reverse loop's tree
+and its `Union`s. -/
+def ciNestSize : List NestRes → Nat
+  | [] => 0
+  | r :: rs => r.delsThen.length + r.delsElse.length + ciNestSize rs
+
+theorem ci_nestSize_drop_le : ∀ (l : List NestRes) (i : Nat), ciNestSize (l.drop i) ≤ ciNestSize l
+  | [], i => by simp [ciNestSize]
+  | r :: l, 0 => Nat.le_refl _
+  | r :: l, i + 1 => by
+    simp only [List.drop_succ_cons, ciNestSize]
+    have := ci_nestSize_drop_le l i
+    omega
+
+theorem ci_nestSize_le : ∀ (l : List ReqOp) (nest : List NestRes), ivNest l = some nest →
+    ciNestSize nest ≤ delCount l
+  | [], nest, h => by
+    simp only [ivNest, Option.some.injEq] at h; subst h; simp [ciNestSize]
+  | .txn cs ts es :: rest, nest, h => by
+    simp only [ivNest] at h
+    cases hT : (ivNest ts).bind (ivFinish ts) with
+    | none => rw [hT] at h; cases h
+    | some pdT =>
+    cases hE : (ivNest es).bind (ivFinish es) with
+    | none => rw [hT, hE] at h; cases h
+    | some pdE =>
+    cases hR : ivNest rest with
+    | none => rw [hT, hE, hR] at h; cases h
+    | some r =>
+    obtain ⟨pT, dT⟩ := pdT
+    obtain ⟨pE, dE⟩ := pdE
+    rw [hT, hE, hR] at h
+    simp only [Option.some.injEq] at h; subst h
+    have h1 := ci_ivCheck_len (l := ts) hT
+    have h2 := ci_ivCheck_len (l := es) hE
+    have h3 := ci_nestSize_le rest r hR
+    simp only [ciNestSize, delCount]
+    omega
+  | .delete o :: rest, nest, h => by
+    simp only [ivNest] at h
+    have := ci_nestSize_le rest nest h
+    simp only [delCount]; omega
+  | .range o :: rest, nest, h => by
+    simp only [ivNest] at h
+    simpa [delCount] using ci_nestSize_le rest nest h
+  | .put o :: rest, nest, h => by
+    simp only [ivNest] at h
+    simpa [delCount] using ci_nestSize_le rest nest h
+  | .empty :: rest, nest, h => by
+    simp only [ivNest] at h
+    simpa [delCount] using ci_nestSize_le rest nest h
 
 end ffi
 
@@ -542,6 +645,38 @@ def v3rpc.ciPost (us : List v3rpc.ReqOp) (Φ : val → IProp GF) : IProp GF :=
       | none => txn.errVarIs v3rpc.CheckErr.duplicateKey.var err) -∗
     Φ (PairV (PairV #m #t) #err))
 
+/-- A nested transaction's entry of `nested` (the `nestedIntervals` value) with what it holds: its
+two branches' maps (keys `putsThen`, `putsElse`) and trees (intervals `delsThen`, `delsElse`). -/
+def v3rpc.ciNestOwn
+    (x : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals × v3rpc.NestRes) :
+    IProp GF :=
+  iprop(∃ (MT ME : GMap GoString Unit) (tlT tlE : Loc) (LT LE : List adt.Entry),
+    x.1.putsThen' ↦$ MT ∗ ⌜∀ k, (MT !! k).isSome = true ↔ k ∈ x.2.putsThen⌝ ∗
+    x.1.putsElse' ↦$ ME ∗ ⌜∀ k, (ME !! k).isSome = true ↔ k ∈ x.2.putsElse⌝ ∗
+    ⌜x.1.delsThen' =
+      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlT⌝ ∗
+    adt.ownIvt tlT LT 1 ∗ ⌜(LT.map Prod.fst).Perm x.2.delsThen⌝ ∗
+    ⌜x.1.delsElse' =
+      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlE⌝ ∗
+    adt.ownIvt tlE LE 1 ∗ ⌜(LE.map Prod.fst).Perm x.2.delsElse⌝)
+
+theorem v3rpc.ci_own_acc
+    {vr : List (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals × v3rpc.NestRes)}
+    {i : Nat} {x} (h : vr[i]? = some x) :
+    ([∗list] y ∈ vr, v3rpc.ciNestOwn (GF := GF) y) ⊢
+      v3rpc.ciNestOwn x ∗ (v3rpc.ciNestOwn x -∗ [∗list] y ∈ vr, v3rpc.ciNestOwn y) := by
+  iintro H
+  icases (BigSepL.bigSepL_lookup_acc (PROP := IProp GF)
+    (Φ := fun _ y => v3rpc.ciNestOwn (GF := GF) y) h).1 $$ H with ⟨Hx, Hback⟩
+  iframe Hx
+  iintro Hx
+  ihave H := Hback $$ %x Hx
+  have hs : vr.set i x = vr := by
+    obtain ⟨hk, rfl⟩ := List.getElem?_eq_some_iff.1 h
+    exact List.set_getElem_self hk
+  rw [hs]
+  iexact H
+
 set_option hygiene false in
 /-- The `putsElse` loop's `dels.Intersects(adt.NewStringAffinePoint(k))` and `puts[k] = struct{}{}`, after `puts[k]` absent and after `k` in `putsThen` (`hc0` either way). -/
 local macro "else_point_check" : tactic => `(tactic| (
@@ -595,6 +730,8 @@ local macro "else_point_check" : tactic => `(tactic| (
       ipureintro; rfl
   ))
 
+-- (the reverse loop of the fork's a86c6b486 took the proof past the default budget)
+set_option maxHeartbeats 600000 in
 theorem v3rpc.checkIntervals.wp_proof
     (hNew : adt.NewIntervalTree.spec (GF := GF) (hG := hG))
     (hIvl : adt.NewStringAffineInterval.spec (GF := GF) (hG := hG))
@@ -772,21 +909,42 @@ theorem v3rpc.checkIntervals.wp_proof
     try wp_auto
     wp_apply (wp_map_make1 (K := GoString) (V := Unit) go.string (go.StructType [])) as %mp Hmp
     ihave HI : iprop(∃ (n : w64) (q : Loc) (L : List adt.Entry) (M : GMap GoString Unit)
-        (nest : List v3rpc.NestRes) (pts : List GoString) (ds : List adt.IvlS),
+        (nest : List v3rpc.NestRes) (pts : List GoString) (ds : List adt.IvlS) (sn : GoSlice)
+        (vr : List (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals × v3rpc.NestRes)),
         "i" ∷ i_ptr ↦ n ∗ "req" ∷ req_ptr ↦ q ∗ "Htl" ∷ adt.ownIvt tl L 1 ∗ "Hmp" ∷ mp ↦$ M ∗
         "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len⌝ ∗
         "%Hnest" ∷ ⌜v3rpc.ivNest (us.take (sint.Z n).toNat) = some nest ∧
           nest.foldl v3rpc.nestStep (some ([], v3rpc.levelDels us)) = some (pts, ds)⌝ ∗
         "%HL" ∷ ⌜(L.map Prod.fst).Perm ds⌝ ∗
-        "%HM" ∷ ⌜∀ x, (M !! x).isSome = true ↔ x ∈ pts⌝) $$ [i req Htl Hmp]
-    · iexists W64 0, _, L, ∅, [], [], v3rpc.levelDels us
-      iframe i req Htl Hmp
+        "%HM" ∷ ⌜∀ x, (M !! x).isSome = true ↔ x ∈ pts⌝ ∗
+        "nested" ∷ nested_ptr ↦ sn ∗ "Hsn" ∷ sn ↦* (vr.map Prod.fst) ∗
+        "Hcap" ∷ ownSliceCap go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals sn
+          (DFrac.own 1) ∗
+        "Hown" ∷ ([∗list] x ∈ vr, v3rpc.ciNestOwn x) ∗
+        "%Hvr" ∷ ⌜vr.map Prod.snd = nest⌝) $$ [i req Htl Hmp nested]
+    · ihave Hsn : (slice.nil ↦* ([] : List go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals)
+          : IProp GF) $$ []
+      · iapply ownSlice_nil
+      ihave Hcap : ownSliceCap (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals
+          slice.nil (DFrac.own 1) $$ []
+      · iapply ownSliceCap_nil
+      ihave Hown : ([∗list] x ∈ ([] : List (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals ×
+          v3rpc.NestRes)), v3rpc.ciNestOwn (GF := GF) x) $$ []
+      · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2
+        iempintro
+      rw [show (zero_val GoSlice) = slice.nil from rfl]
+      iexists W64 0, _, L, ∅, [], [], v3rpc.levelDels us, slice.nil, []
+      simp only [List.map_nil]
+      iframe
       ipureintro
       refine ⟨⟨by decide, by have := Hsll.2; word⟩, ⟨by simp [v3rpc.ivNest], rfl⟩, HL, ?_⟩
       intro x; simp
     wp_for HI
     wp_if_destruct
-    · obtain ⟨p, hp⟩ : ∃ p, ps[(sint.Z n).toNat]? = some p :=
+    -- (the loop's condition stays `#(decide _) = #true` here; peel it)
+    · replace Hif : sint.Z n < sint.Z sl.len :=
+        Decidable.byContradiction fun h => false_neq_true (by simp [h] at Hif)
+      obtain ⟨p, hp⟩ : ∃ p, ps[(sint.Z n).toNat]? = some p :=
         ⟨_, List.getElem?_eq_getElem (by unfold sint.nat at Hsll; word)⟩
       obtain ⟨u, hu⟩ : ∃ u, us[(sint.Z n).toNat]? = some u :=
         ⟨_, List.getElem?_eq_getElem (by unfold sint.nat at Hsll; rw [← Hlen]; word)⟩
@@ -1078,12 +1236,41 @@ theorem v3rpc.checkIntervals.wp_proof
             have HL2 := v3rpc.ci_union_perm _ LE zs2 _ dE HL1 HLE Hz2
             obtain ⟨Hn1, Hn2⟩ := v3rpc.ci_txn_step_ok Hnest.1 Hnest.2 hu hT hE hstep
             iunfold v3rpc.ciPost at HΦ
+            -- `nested = append(nested, nestedIntervals{...})`: the entry keeps the branches' maps
+            -- and trees
+            try wp_auto
+            wp_apply wp_slice_literal (V := go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nestedIntervals)
+              [⟨mT, mE, interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlT,
+                interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlE⟩]
+            isplitr
+            · ipureintro; rfl
+            iintro %sl1 ⟨Hsl1, -⟩
+            wp_apply wp_slice_append $$ [$Hsn $Hcap $Hsl1] as %sn' ⟨Hsn, Hcap, -⟩
+            ihave Hx : v3rpc.ciNestOwn (GF := GF)
+                (⟨mT, mE, interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlT,
+                  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlE⟩,
+                  ⟨pT, dT, pE, dE⟩) $$ [HmT HmE HtlT HtlE]
+            · iunfold v3rpc.ciNestOwn
+              iexists MT, ME, tlT, tlE, LT, LE
+              iframe HmT HmE HtlT HtlE
+              ipureintro
+              exact ⟨HMT, HME, rfl, HLT, rfl, HLE⟩
+            ihave Hown := (BigSepL.bigSepL_snoc (PROP := IProp GF)
+              (Φ := fun _ y => v3rpc.ciNestOwn (GF := GF) y)).2 $$ [Hown Hx]
+            · isplitl [Hown]
+              · iexact Hown
+              · iexact Hx
+            try wp_auto
             wp_for_post
             iframe
-            iexists n + W64 1, p, _, M', _, pts', _
+            iexists n + W64 1, p, _, M', nest ++ [⟨pT, dT, pE, dE⟩], pts', ds ++ v3rpc.unionSel dT ++ v3rpc.unionSel dE, sn',
+              vr ++ [(⟨mT, mE, interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlT,
+                interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlE⟩,
+                ⟨pT, dT, pE, dE⟩)]
+            simp only [List.map_append, List.map_cons, List.map_nil]
             iframe
             ipureintro
-            refine ⟨by constructor <;> word, ?_, HL2, ?_⟩
+            refine ⟨by constructor <;> word, ?_, HL2, ?_, by simp [Hvr]⟩
             · rw [show (sint.Z (n + W64 1)).toNat = (sint.Z n).toNat + 1 by word]
               exact ⟨Hn1, Hn2⟩
             · intro x; rw [HM2 x, hmem x]
@@ -1094,19 +1281,276 @@ theorem v3rpc.checkIntervals.wp_proof
         wp_auto
         wp_for_post
         iframe
-        iexists n + W64 1, p, L, M, nest, pts, ds
+        iexists n + W64 1, p, L, M, nest, pts, ds, sn, vr
         iframe
         ipureintro
-        refine ⟨by constructor <;> word, ?_, HL, HM⟩
+        refine ⟨by constructor <;> word, ?_, HL, HM, Hvr⟩
         rw [show (sint.Z (n + W64 1)).toNat = (sint.Z n).toNat + 1 by word, v3rpc.ci_take_succ hu,
           v3rpc.ci_ivNest_snoc_other (by intro _ _ _ h; cases h)]
         exact Hnest
-    · have hn : (sint.Z n).toNat = us.length := by
+    · replace Hif : ¬ sint.Z n < sint.Z sl.len := fun h => Hif (by simp [h])
+      have hn : (sint.Z n).toNat = us.length := by
         rw [← Hlen, Hsll.1]; unfold sint.nat; word
       rw [hn, List.take_length] at Hnest
       obtain ⟨Hnest1, Hnest2⟩ := Hnest
       clear Hif Hn hn
       try wp_auto
+      -- the reverse loop (the fork's a86c6b486): each nested transaction's puts against the
+      -- deletes of the nested transactions after it
+      ihave %Hsnl := ownSlice_len _ _ _ $$ Hsn
+      have Hvl : vr.length = nest.length := by rw [← Hvr, List.length_map]
+      have Hns := v3rpc.ci_nestSize_le us nest Hnest1
+      wp_apply hNew as %tlL HtlL
+      try wp_auto
+      ihave HR : iprop(∃ (j : w64) (LL : List adt.Entry) (lds : List adt.IvlS),
+          "i" ∷ i_ptr ↦ j ∗ "HtlL" ∷ adt.ownIvt tlL LL 1 ∗
+          "%Hj" ∷ ⌜-1 ≤ sint.Z j ∧ sint.Z j < vr.length⌝ ∗
+          "%Hrev" ∷ ⌜(nest.drop (sint.Z j + 1).toNat).foldr v3rpc.revStep (some []) = some lds⌝ ∗
+          "%HLL" ∷ ⌜(LL.map Prod.fst).Perm lds⌝ ∗
+          "%Hlds" ∷ ⌜lds.length ≤ v3rpc.ciNestSize (nest.drop (sint.Z j + 1).toNat)⌝) $$ [i HtlL]
+      · iexists sn.len - W64 1, [], []
+        iframe
+        ipureintro
+        have hl : sint.Z (sn.len - W64 1) = (vr.length : Int) - 1 := by
+          have := Hsnl.1; rw [List.length_map] at this; unfold sint.nat at this; word
+        have hd : (sint.Z (sn.len - W64 1) + 1).toNat = nest.length := by omega
+        rw [hd, List.drop_length]
+        exact ⟨by omega, rfl, List.Perm.refl _, by simp⟩
+      wp_for HR
+      wp_if_destruct
+      · have Hj0 : 0 ≤ sint.Z j := by
+          have : sint.Z (W64 0) = 0 := by word
+          omega
+        have hjl : (sint.Z j).toNat < vr.length := by omega
+        obtain ⟨⟨⟨mT, mE, iT, iE⟩, r⟩, hx⟩ : ∃ x, vr[(sint.Z j).toNat]? = some x :=
+          ⟨_, List.getElem?_eq_getElem hjl⟩
+        have hr : nest[(sint.Z j).toNat]? = some r := by
+          rw [← Hvr, List.getElem?_map, hx]; rfl
+        have hxs : (vr.map Prod.fst)[(sint.Z j).toNat]? = some ⟨mT, mE, iT, iE⟩ := by
+          rw [List.getElem?_map, hx]; rfl
+        have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sn.len := by
+          refine ⟨Hj0, ?_⟩
+          have h1 := Hsnl.1; have h2 := Hsnl.2; rw [List.length_map] at h1; unfold sint.nat at h1; word
+        simp only [Hbnd, _root_.and_self, ↓reduceIte]
+        wp_apply wp_load_slice_index sn (sint.Z j) (vr.map Prod.fst) (DFrac.own 1) _ Hj0 $$ [$Hsn] as Hsn
+        · ipureintro; exact hxs
+        ihave ⟨Hx, Hback⟩ := v3rpc.ci_own_acc hx $$ Hown
+        iunfold v3rpc.ciNestOwn at Hx
+        icases Hx with ⟨%MT, %ME, %tlT, %tlE, %LT, %LE, HmT, %HMT, HmE, %HME, %HdT, HtlT, %HLT, %HdE,
+          HtlE, %HLE⟩
+        simp only at HMT HME HdT HLT HdE HLE
+        subst HdT HdE
+        have hd : nest.drop (sint.Z j).toNat = r :: nest.drop (sint.Z j + 1).toNat := by
+          rw [show (sint.Z j + 1).toNat = (sint.Z j).toNat + 1 by omega]; exact v3rpc.ci_drop_cons hr
+        have Hsz := v3rpc.ci_nestSize_drop_le nest (sint.Z j).toNat
+        rw [hd] at Hsz
+        simp only [v3rpc.ciNestSize] at Hsz
+        have HlLL := HLL.length_eq
+        have HlT := HLT.length_eq
+        have HlE := HLE.length_eq
+        simp only [List.length_map] at HlLL HlT HlE
+        try wp_auto
+        wp_func_lits
+        wp_bind (App (App (Val (map.forRange _ _)) _) _)
+        iapply wp_map_for_range (K := GoString) (V := Unit) (fun (keys : List GoString) (kk : Int) =>
+            iprop(∃ (kv : GoString),
+            "HΦ" ∷ v3rpc.ciPost us Φ ∗ "«$res0»" ∷ «$res0_ptr» ↦ zero_val GoMap ∗
+            "«$res1»" ∷ «$res1_ptr» ↦ GoInterface.nil ∗ "«$res2»" ∷ «$res2_ptr» ↦ GoInterface.nil ∗
+            "k" ∷ k_ptr ↦ kv ∗ "HtlL" ∷ adt.ownIvt tlL LL 1 ∗
+            "later" ∷ later_ptr ↦
+              (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlL :
+                GoInterface) ∗
+            "dels" ∷ dels_ptr ↦
+              (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tl :
+                GoInterface) ∗
+            "%Hk" ∷ ⌜0 ≤ kk⌝ ∗
+            "%Hok" ∷ ⌜∀ x ∈ keys.take kk.toNat, v3rpc.hits lds x = false⌝))
+          $$ HmT
+        iintro %keysT ⟨%HkT, %HklT, %HkndT⟩
+        isplitl [HΦ «$res0» «$res1» «$res2» k HtlL later dels]
+        · iexists _
+          simp only [named]
+          iframe «$res0» «$res1» «$res2» k HtlL later dels
+          isplitl [HΦ]
+          · iunfold v3rpc.ciPost; iexact HΦ
+          ipureintro
+          refine ⟨Int.le_refl _, ?_⟩
+          intro x hx; simp at hx
+        isplitr
+        · imodintro
+          iintro %jj %key %v ⟨%Hkey, %Hv⟩ HP
+          iNamed HP
+          wp_auto
+          have hkey : key ∈ r.putsThen := (HMT key).1 (by rw [Hv]; rfl)
+          wp_apply hPt
+          wp_apply hInt $$ [$HtlL] as HtlL
+          have hh0 : (!decide (adt.stab (key, key ++ [0#8]) LL = [])) = v3rpc.hits lds key := by
+            rw [← v3rpc.ci_hits_perm LL lds key HLL]
+            by_cases h : adt.stab (key, key ++ [0#8]) LL = [] <;> simp [v3rpc.pointIvl, h]
+          rw [hh0]
+          cases hh : v3rpc.hits lds key
+          · wp_auto
+            unfold forMapPostcondition
+            iright; ileft
+            isplitr
+            · ipureintro; rfl
+            iexists _
+            simp only [named]
+            iframe
+            ipureintro
+            have hj1 : (jj + 1).toNat = jj.toNat + 1 := by omega
+            refine ⟨by omega, ?_⟩
+            intro x hx
+            rw [hj1, mem_take_succ_iff Hkey] at hx
+            rcases hx with hx | rfl
+            · exact Hok x hx
+            · exact hh
+          · wp_auto
+            unfold forMapPostcondition
+            iright; iright; iright; ileft
+            iexists _
+            isplitr
+            · ipureintro; rfl
+            iintro -
+            wp_auto
+            wp_for_post
+            iunfold v3rpc.ciPost at HΦ
+            iapply HΦ
+            rw [v3rpc.ci_ivCheck_none_of_rev Hnest1 (v3rpc.ci_revOk_false_of_drop (i := (sint.Z j).toNat)
+              (by rw [hd, List.foldr_cons, Hrev]; exact v3rpc.ci_revStep_then_fail hkey hh))]
+            iunfold txn.errVarIs
+            simp only [v3rpc.CheckErr.var]
+            iexists edup
+            iframe Hdup
+            ipureintro; rfl
+        iintro HP HmT
+        iNamed HP
+        rw [show (↑(GMap.size MT) : Int).toNat = keysT.length by omega, List.take_length] at Hok
+        have HokT : ∀ x ∈ r.putsThen, v3rpc.hits lds x = false :=
+          fun x hx => Hok x ((HkT x).2 ((HMT x).2 hx))
+        clear Hok
+        irename k => kold
+        try wp_auto
+        wp_func_lits
+        wp_bind (App (App (Val (map.forRange _ _)) _) _)
+        iapply wp_map_for_range (K := GoString) (V := Unit) (fun (keys : List GoString) (kk : Int) =>
+            iprop(∃ (kv : GoString),
+            "HΦ" ∷ v3rpc.ciPost us Φ ∗ "«$res0»" ∷ «$res0_ptr» ↦ zero_val GoMap ∗
+            "«$res1»" ∷ «$res1_ptr» ↦ GoInterface.nil ∗ "«$res2»" ∷ «$res2_ptr» ↦ GoInterface.nil ∗
+            "k" ∷ k_ptr ↦ kv ∗ "HtlL" ∷ adt.ownIvt tlL LL 1 ∗
+            "later" ∷ later_ptr ↦
+              (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tlL :
+                GoInterface) ∗
+            "dels" ∷ dels_ptr ↦
+              (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.adt.intervalTree.ty) #tl :
+                GoInterface) ∗
+            "%Hk" ∷ ⌜0 ≤ kk⌝ ∗
+            "%Hok" ∷ ⌜∀ x ∈ keys.take kk.toNat, v3rpc.hits lds x = false⌝))
+          $$ HmE
+        iintro %keysE ⟨%HkE, %HklE, %HkndE⟩
+        isplitl [HΦ «$res0» «$res1» «$res2» k HtlL later dels]
+        · iexists _
+          simp only [named]
+          iframe «$res0» «$res1» «$res2» k HtlL later dels
+          isplitl [HΦ]
+          · iexact HΦ
+          ipureintro
+          refine ⟨Int.le_refl _, ?_⟩
+          intro x hx; simp at hx
+        isplitr
+        · imodintro
+          iintro %jj %key %v ⟨%Hkey, %Hv⟩ HP
+          iNamed HP
+          wp_auto
+          have hkey : key ∈ r.putsElse := (HME key).1 (by rw [Hv]; rfl)
+          wp_apply hPt
+          wp_apply hInt $$ [$HtlL] as HtlL
+          have hh0 : (!decide (adt.stab (key, key ++ [0#8]) LL = [])) = v3rpc.hits lds key := by
+            rw [← v3rpc.ci_hits_perm LL lds key HLL]
+            by_cases h : adt.stab (key, key ++ [0#8]) LL = [] <;> simp [v3rpc.pointIvl, h]
+          rw [hh0]
+          cases hh : v3rpc.hits lds key
+          · wp_auto
+            unfold forMapPostcondition
+            iright; ileft
+            isplitr
+            · ipureintro; rfl
+            iexists _
+            simp only [named]
+            iframe
+            ipureintro
+            have hj1 : (jj + 1).toNat = jj.toNat + 1 := by omega
+            refine ⟨by omega, ?_⟩
+            intro x hx
+            rw [hj1, mem_take_succ_iff Hkey] at hx
+            rcases hx with hx | rfl
+            · exact Hok x hx
+            · exact hh
+          · wp_auto
+            unfold forMapPostcondition
+            iright; iright; iright; ileft
+            iexists _
+            isplitr
+            · ipureintro; rfl
+            iintro -
+            wp_auto
+            wp_for_post
+            iunfold v3rpc.ciPost at HΦ
+            iapply HΦ
+            rw [v3rpc.ci_ivCheck_none_of_rev Hnest1 (v3rpc.ci_revOk_false_of_drop (i := (sint.Z j).toNat)
+              (by rw [hd, List.foldr_cons, Hrev]; exact v3rpc.ci_revStep_else_fail hkey hh))]
+            iunfold txn.errVarIs
+            simp only [v3rpc.CheckErr.var]
+            iexists edup
+            iframe Hdup
+            ipureintro; rfl
+        iintro HP HmE
+        iNamed HP
+        rw [show (↑(GMap.size ME) : Int).toNat = keysE.length by omega, List.take_length] at Hok
+        have HokE : ∀ x ∈ r.putsElse, v3rpc.hits lds x = false :=
+          fun x hx => Hok x ((HkE x).2 ((HME x).2 hx))
+        clear Hok
+        have HlU1 := v3rpc.ci_unionSel_len_le r.delsThen
+        have HlU2 := v3rpc.ci_unionSel_len_le r.delsElse
+        try wp_auto
+        wp_apply hIvl
+        wp_apply hUnion $$ [$HtlL $HtlT] as ⟨%zs1, %Hz1, HtlL, HtlT⟩
+        · ipureintro; exact ⟨by omega, Or.inr ⟨by decide, Or.inl rfl⟩⟩
+        have HL1 := v3rpc.ci_union_perm LL LT zs1 lds r.delsThen HLL HLT Hz1
+        have HlL1 := HL1.length_eq
+        simp only [List.length_map, List.length_append] at HlL1
+        wp_apply hIvl
+        wp_apply hUnion $$ [$HtlL $HtlE] as ⟨%zs2, %Hz2, HtlL, HtlE⟩
+        · ipureintro; exact ⟨by omega, Or.inr ⟨by decide, Or.inl rfl⟩⟩
+        have HL2 := v3rpc.ci_union_perm _ LE zs2 _ r.delsElse HL1 HLE Hz2
+        ihave Hown := Hback $$ [HmT HmE HtlT HtlE]
+        · iunfold v3rpc.ciNestOwn
+          iexists MT, ME, tlT, tlE, LT, LE
+          iframe HmT HmE HtlT HtlE
+          ipureintro
+          exact ⟨HMT, HME, rfl, HLT, rfl, HLE⟩
+        iunfold v3rpc.ciPost at HΦ
+        try wp_auto
+        wp_for_post
+        iframe
+        iexists j - W64 1, _, lds ++ v3rpc.unionSel r.delsThen ++ v3rpc.unionSel r.delsElse
+        iframe
+        ipureintro
+        have hj' : (sint.Z (j - W64 1) + 1).toNat = (sint.Z j).toNat := by word
+        rw [hj', hd, List.foldr_cons, Hrev, v3rpc.ci_revStep_ok HokT HokE]
+        refine ⟨⟨by word, by word⟩, rfl, HL2, ?_⟩
+        simp only [List.length_append, v3rpc.ciNestSize]
+        omega
+      have Hjm : sint.Z j = -1 := by
+        have : sint.Z (W64 0) = 0 := by word
+        omega
+      have Hrevok : v3rpc.revOk nest = true := by
+        unfold v3rpc.revOk
+        rw [show (sint.Z j + 1).toNat = 0 by omega, List.drop_zero] at Hrev
+        rw [Hrev]; rfl
+      clear Hif Hj Hrev HLL Hlds
+      -- (the reverse loop's resources: not needed by the last loop, whose frame they would weigh on)
+      iclear Hown Hsn Hcap HtlL
       ihave HI : iprop(∃ (n : w64) (q : Loc) (M : GMap GoString Unit) (pts' : List GoString),
           "i" ∷ i_ptr ↦ n ∗ "req" ∷ req_ptr ↦ q ∗ "Htl" ∷ adt.ownIvt tl L 1 ∗ "Hmp" ∷ mp ↦$ M ∗
           "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len⌝ ∗
@@ -1122,7 +1566,7 @@ theorem v3rpc.checkIntervals.wp_proof
       wp_if_destruct
       -- (the loop's condition stays `#(decide _) = #true` here; peel it)
       · replace Hif : sint.Z n < sint.Z sl.len :=
-          Decidable.byContradiction fun h => by simp [h] at Hif
+          Decidable.byContradiction fun h => false_neq_true (by simp [h] at Hif)
         obtain ⟨p, hp⟩ : ∃ p, ps[(sint.Z n).toNat]? = some p :=
           ⟨_, List.getElem?_eq_getElem (by unfold sint.nat at Hsll; word)⟩
         obtain ⟨u, hu⟩ : ∃ u, us[(sint.Z n).toNat]? = some u :=
@@ -1205,8 +1649,8 @@ theorem v3rpc.checkIntervals.wp_proof
           rw [← Hlen, Hsll.1]; unfold sint.nat; word
         rw [hn, List.take_length] at Hpre
         have hc : v3rpc.ivCheck us = some (pts', ds) := by
-          unfold v3rpc.ivCheck v3rpc.ivFinish; rw [Hnest1]; simp only [Option.bind_some]
-          rw [Hnest2]; exact Hpre
+          unfold v3rpc.ivCheck; rw [Hnest1]; simp only [Option.bind_some]
+          rw [v3rpc.ivFinish_of_revOk Hrevok, Hnest2]; exact Hpre
         rw [hc]
         dsimp only
         isplitr

@@ -5,8 +5,9 @@
 
 * `leasePath R`: a request the mux routes to the handler.
 * `leaseProtoOk P` (pure): the protocol `P` admits every answer the handler gives a request on a lease
-  path, at any body (the #85 plan's per-handler form, issuecomment-7397436128: a handler spec is
-  parametric in the network and address, with this premise), and does not stream its body.
+  path (the #85 plan's per-handler form, issuecomment-7397436128: a handler spec is parametric in the
+  network and address, with this premise), at any body but a time-to-live's `200`, which must be
+  `leaseTTLBodyOk` (#89 Q1, 2026-12-04), and does not stream its body.
   `raftProto_leaseProtoOk`: raft's peer protocol does.
 * `waitchOk wc` (persistent): `waitch()` returns a broadcast channel (`waitBcast`); etcd passes
   `s.ApplyWaitCommit` (`EtcdServer.ApplyWaitCommit.spec`).
@@ -37,12 +38,12 @@ namespace leasehttp
 def leasePath (R : http.HReq) : Prop :=
   R.path = go!"/leases" ∨ R.path = go!"/leases/internal"
 
-/-- Every status the handler answers with: `405` (not a `POST`), `413` (a body over
+/-- Every error status the handler answers with: `405` (not a `POST`), `413` (a body over
 `maxLeaseHTTPRequestSize`), `400` (a body unread or undecodable, or an unknown path), `408` (the
 applied index's wait timed out), `404` (no such lease), `500` (a renewal's other error, an encoding
-error, or a demoted lease), `200` (the encoded answer). -/
-def leaseStatuses : List w64 :=
-  [W64 200, W64 400, W64 404, W64 405, W64 408, W64 413, W64 500]
+error, or a demoted lease). Its other status is `200` (the encoded answer). -/
+def leaseErrStatuses : List w64 :=
+  [W64 400, W64 404, W64 405, W64 408, W64 413, W64 500]
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -51,14 +52,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The protocol `P` admits the lease handler's answers** (see the file header): on a lease path,
-the body is not streamed, every status of `leaseStatuses` is a response at any body, and the
+the body is not streamed, every status of `leaseErrStatuses` is a response at any body, a `200` is
+one at any body on the keep-alive path (`LeasePrefix`) and at a `leaseTTLBodyOk` body (#89 Q1,
+2026-12-04: what a forwarding member's `leaseTimeToLive` decodes; was: any body), and the
 headers the handler commits are the protocol's: none, then `Content-Type` set to anything, and the
 server's own `Connection: close` (`http.MaxBytesReader` past its limit,
 `notes/axiom-review/http-connclose.md`). -/
 def leaseProtoOk (P : http.Proto GF) : Prop :=
   ∀ R : http.HReq, leasePath R →
     ¬ P.streamed R ∧
-    (∀ (γk : GName) (st : w64) (w : List w8), st ∈ leaseStatuses → ⊢ P.resp R γk st w) ∧
+    (∀ (γk : GName) (st : w64) (w : List w8), st ∈ leaseErrStatuses → ⊢ P.resp R γk st w) ∧
+    (∀ (γk : GName) (w : List w8), R.path = go!"/leases" → ⊢ P.resp R γk (W64 200) w) ∧
+    (∀ (γk : GName) (w : List w8), leaseTTLBodyOk w → ⊢ P.resp R γk (W64 200) w) ∧
     P.rhdr R [] ∧
     (∀ hs v, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Content-Type" v)) ∧
     (∀ hs, P.rhdr R hs → P.rhdr R (http.hdrSet hs go!"Connection" go!"close"))
@@ -151,30 +156,53 @@ end lemmas
 
 /-- **Raft's peer protocol admits the lease handler's answers**: no `403` or `410` among them, a
 lease path is neither `/raft` nor the snapshot path (so not streamed) nor under the stream prefix,
-and `verHdrOk` reads only `X-Server-Version`. -/
+a `200` at the keep-alive path is not at `leaseInternalPath` and one at a `leaseTTLBodyOk` body meets
+its clause, and `verHdrOk` reads only `X-Server-Version`. -/
 theorem raftProto_leaseProtoOk (Rh : RaftHttp GF) : leaseProtoOk (raftProto Rh) := by
   intro R hR
   have hraft : R.path ≠ go!"/raft" := by rcases hR with h | h <;> rw [h] <;> decide
   have hsnap : R.path ≠ snapPath := by rcases hR with h | h <;> rw [h] <;> decide
   have hstr : ¬ streamPfx <+: R.path := by
     rcases hR with h | h <;> rw [h] <;> decide
-  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, verHdrOk_nil,
-    fun hs v h => verHdrOk_set hs _ v (by decide) h,
-    fun hs h => verHdrOk_set hs _ _ (by decide) h⟩
-  have h403 : st ≠ W64 403 := by
-    intro h; subst h; simp [leaseStatuses] at hst
-  have h410 : st ≠ W64 410 := by
-    intro h; subst h; simp [leaseStatuses] at hst
   have hmem : R.path ≠ membersPath := by rcases hR with h | h <;> rw [h] <;> decide
-  show ⊢ iprop(⌜(R.path = go!"/raft" ∨ R.path = snapPath → st ≠ W64 403) ∧ st ≠ W64 410 ∧
-    (R.meth = go!"GET" ∧ R.path = membersPath ∧ st ∉ http.srvStatuses → membersBodyOk w)⌝ ∗
-    (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
-  iintro
-  isplitr
-  · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2.1 hmem⟩
-  · iintro %h
-    exfalso
-    exact hstr h.2
+  -- every answer of a status other than `403`, `410` whose time-to-live clause holds
+  have hgen : ∀ γk st w, st ≠ W64 403 → st ≠ W64 410 →
+      (R.meth = go!"POST" ∧ R.path = leaseInternalPath ∧ st = W64 200 → leaseTTLBodyOk w) →
+      ⊢ (raftProto Rh).resp R γk st w := by
+    intro γk st w h403 h410 hl
+    show ⊢ iprop(⌜raftRespOk R st w⌝ ∗
+      (⌜R.meth = go!"GET" ∧ streamPfx <+: R.path⌝ → streamResp Rh R γk st w))
+    iintro
+    isplitr
+    · ipureintro; exact ⟨fun _ => h403, h410, fun h => absurd h.2 hmem, hl⟩
+    · iintro %h
+      exfalso
+      exact hstr h.2
+  refine ⟨fun h => hsnap h.2.1, fun γk st w hst => ?_, fun γk w hp => ?_, fun γk w hw => ?_,
+    verHdrOk_nil, fun hs v h => verHdrOk_set hs _ v (by decide) h,
+    fun hs h => verHdrOk_set hs _ _ (by decide) h⟩
+  · have h200 : st ≠ W64 200 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    have h403 : st ≠ W64 403 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    have h410 : st ≠ W64 410 := by
+      intro h; subst h; simp [leaseErrStatuses] at hst
+    exact hgen γk st w h403 h410 (fun h => absurd h.2.2 h200)
+  · exact hgen γk _ w (by decide) (by decide)
+      (fun h => absurd (h.2.1.symm.trans hp) (by unfold leaseInternalPath; decide))
+  · exact hgen γk _ w (by decide) (by decide) (fun _ => hw)
+
+/-- **A `200` of `P` to `POST /leases/internal` is an answer `TimeToLiveHTTP` can decode** (pure; T5(b),
+2026-12-05, ledger): its body is `leaseTTLBodyOk` (the encoding of a `LeaseInternalResponse` with its
+time-to-live response and header set, unknown fields valid), what `TimeToLiveHTTP.spec` takes of its host's
+protocol beside `leaseProtoOk`. -/
+def ttlProtoOk (P : http.Proto GF) : Prop :=
+  ∀ (R : http.HReq) (γk : GName) (w : List w8), R.meth = go!"POST" → R.path = leaseInternalPath →
+    P.resp R γk (W64 200) w ⊢ ⌜leaseTTLBodyOk w⌝
+
+/-- **Raft's peer protocol answers `/leases/internal` decodably** (`raftProto_resp_leaseInternal`). -/
+theorem raftProto_ttlProtoOk (Rh : RaftHttp GF) : ttlProtoOk (raftProto Rh) :=
+  fun R γk w hm hp => raftProto_resp_leaseInternal Rh R γk w hm hp
 
 end defs
 

@@ -22,6 +22,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest__PbM
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest__PbModelMergeFrom
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest__PbModelClone
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.MemberRemoveRequest__PbModelReset
+public import Proof.google_golang_org.protobuf.proto.PbMarshalFailTotal
 
 @[expose] public section
 
@@ -77,11 +78,20 @@ theorem pbMemberRemoveReqC_ownedOk_linked : PbOwnedOk (pbMemberRemoveReqC (GF :=
     MemberRemoveRequest.PbModelIsInit.wp_proof MemberRemoveRequest.PbModelIsNil.wp_proof MemberRemoveRequest.wp_PbModelUnmarshal
     MemberRemoveRequest.PbModelReset.wp_proof
 
+/-- **`pbMemberRemoveReqC`'s generated marshal refuses a content that does not marshal**
+(`PbMarshalFailOk`): every content marshals (`pbMarshalFailOk_of_total`, over the two linked
+contracts). -/
+theorem pbMemberRemoveReqC_marshalFailOk_linked :
+    PbMarshalFailOk (pbMemberRemoveReqC (GF := GF)) pbMemberRemoveReqO :=
+  pbMarshalFailOk_of_total _ _ pbMemberRemoveReqC_codecOk_linked
+    pbMemberRemoveReqC_ownedOk_linked (fun _ => trivial)
+
 end linked
 
 -- the axioms of the checks: Lean's only
 #print axioms pbMemberRemoveReqC_codecOk_linked
 #print axioms pbMemberRemoveReqC_ownedOk_linked
+#print axioms pbMemberRemoveReqC_marshalFailOk_linked
 
 end EtcdGrove
 end Perennial

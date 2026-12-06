@@ -155,11 +155,11 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | %Herr)
   · icases Hg with (%Hne | ⟨%id', #Hid', Hgr, -⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -177,12 +177,13 @@ theorem etcd_leaseGrantHandlerOkGR (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
     iexists (LeaseGrantRespM.mk (HdrM.mk cid mid rv t ld) id ttl e)
     isplitl []
     · simp only [pbLeaseGrantResponse]
-      unfold leaseGrantRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hok.2
-      iexists h
-      iframe #
-      ipureintro; exact Hhn
+      iapply (leaseGrantRespSend_of_cells resp h cid mid rv t ld id ttl e Hok.2)
+      iframe Hhf Hid Httl He Hrpb
+      unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+      isplitr
+      · ipureintro; exact Hhn
+      iframe Hcid Hmid Hrev Ht Hl Hhpb
+      ipureintro; exact ufWire_nil _
     · iunfold etcdLeaseGrantSpecGW at Hspec
       iapply Hspec
       · ipureintro; exact Hid0
@@ -225,11 +226,11 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
   inext
   iintro %resp %err ⟨HS, Hout, Hg, #HSe⟩
   iunfold v3rpc.leaseGrantOut at Hout
-  icases Hout with (⟨%Hok, Hh, #Hf⟩ | %Herr)
+  icases Hout with (⟨%Hok, Hh, #Hf, #Hrpb⟩ | %Herr)
   · icases Hg with (%Hne | ⟨%id', #Hid', Hgr, Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, #Hhpb⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -248,12 +249,13 @@ theorem etcdLeaseGrantHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : w
       iexists (LeaseGrantRespM.mk (HdrM.mk cid mid rv t ld) id ttl e)
       isplitl []
       · simp only [pbLeaseGrantResponse]
-        unfold leaseGrantRespMsg hdrFull
-        isplitl []
-        · ipureintro; exact Hok.2
-        iexists h
-        iframe #
-        ipureintro; exact Hhn
+        iapply (leaseGrantRespSend_of_cells resp h cid mid rv t ld id ttl e Hok.2)
+        iframe Hhf Hid Httl He Hrpb
+        unfold EtcdPb.hdrRoC EtcdPb.hdrCells EtcdPb.hdrFields
+        isplitr
+        · ipureintro; exact Hhn
+        iframe Hcid Hmid Hrev Ht Hl Hhpb
+        ipureintro; exact ufWire_nil _
       · iunfold v3rpc.grantLiveG at Hgr
         ihave #Hre := v3rpc.etcdReached_of_srvRevLb E ρ.rd E.authOn rv hNx $$ Hreach
         iapply Hk $$ [] [] [Hgr] [Hres] []
@@ -299,7 +301,7 @@ theorem etcdLeaseRevokeHandlerOkMd (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   · icases Hg with (%Hne | ⟨Hres, #Hck⟩)
     · exact absurd Hok.1 Hne
     iunfold v3rpc.leaseHdrOut at Hh
-    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach⟩
+    icases Hh with ⟨%h, %rv, #Hhf, Hfd, -, #Hrev, #Hreach, -⟩
     iunfold v3rpc.hdrFilled at Hfd
     icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
     ipersist Hcid
@@ -400,30 +402,12 @@ theorem etcd_leaseLeasesHandlerOkL (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   iunfold v3rpc.leaseLeasesOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, Hres⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
-    iStructNamedSuffix Hw "_f"
-    ipersist Header_f
-    ipersist Leases_f
-    icases Hres with ⟨%i, %ids, %Hmi, #Hids, Hh, Hl, -⟩
+    icases Hres with ⟨%i, %ids, %Hmi, #Hids, Hh, Hl, -, %Huf⟩
     ihave %Hnd := lease.leaseIdsAt_nodup γl i ids $$ Hids
     imod grants_listed γl G m i ids Hmi $$ [HG] with %HGl
     · iframe #; iexact HG
-    iunfold v3rpc.leasesHdrDone at Hh
-    icases Hh with ⟨Hfd, %dq, %rv, %log, Hrv, -, -⟩
-    iunfold v3rpc.hdrFilled at Hfd
-    icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hld⟩
-    ipersist Hcid
-    ipersist Hmid
-    ipersist Ht
-    ipersist Hld
-    ipersist Hrv
-    iunfold leasesListIs at Hl
-    icases Hl with ⟨%ps, Hsl, %Hlen, Hps⟩
-    ipersist Hsl
-    ihave Hps' : |==> [∗list] k ↦ x ∈ ps, iprop(∃ id : w64, ⌜ids[k]? = some id⌝ ∗
-        structFieldRef etcdserverpb.LeaseStatus go!"ID" x ↦□ id) $$ [Hps]
-    · iapply BigSepL.bigSepL_bupd
-      iapply (BigSepL.bigSepL_mono (fun {k x} _ => leaseStatus_persist x ids k)) $$ Hps
-    imod Hps' with #Hps'
+    icombine Hw Hh Hl as Hpre
+    imod (leaseLeasesOut_send resp w _ cid mid ids Huf) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
@@ -431,12 +415,7 @@ theorem etcd_leaseLeasesHandlerOkL (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
     iexists (LeaseLeasesRespM.mk (HdrM.mk cid mid rv t ld) ids)
     isplitl []
     · simp only [pbLeaseLeasesResponse]
-      unfold leaseLeasesRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hnn
-      iexists w.Header', w.Leases', ps
-      iframe #
-      ipureintro; exact ⟨Hhn, Hlen⟩
+      iexact Hs
     · iapply Hk
       ipureintro; exact ⟨Hnd, HGl⟩
   · imodintro
@@ -645,7 +624,7 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
   inext
   iintro %resp %err ⟨HS, Hrev, -, Hout, #HSe⟩
   iunfold v3rpc.leaseTTLOut at Hout
-  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, -, -, Harm⟩ | %Herr)
+  icases Hout with (⟨%Hok, %w, Hw, %Hid, Hh, Hu, Hks, -, -, Harm⟩ | %Herr)
   · ihave #Hf : □ (leaseTTLRow s γl -∗
         (∃ i : Nat, ⌜m ≤ i⌝ ∗ lease.leaseTTLAt γl i v.ID' w.GrantedTTL') ∨
         lease.leaseAbsentFrom γl m v.ID') $$ [Harm]
@@ -654,39 +633,20 @@ theorem etcd_leaseTTLHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
       · iintro !> #Hrow
         iright
         iapply Hnf $$ Hrow
-    ihave %Hnn := typedPointsto_not_null $$ Hw
-    iunfold v3rpc.leaseHdrDone at Hh
-    icases Hh with ⟨Hfd, %dq, %rv, Hrv⟩
-    iunfold v3rpc.hdrFilled at Hfd
-    icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hl⟩
-    ipersist Hcid
-    ipersist Hmid
-    ipersist Ht
-    ipersist Hl
-    ipersist Hrv
-    iStructNamedSuffix Hw "_f"
-    ipersist Header_f
-    ipersist ID_f
-    ipersist TTL_f
-    ipersist GrantedTTL_f
-    ipersist Keys_f
+    icombine Hw Hh Hu Hks as Hpre
+    imod (leaseTTLOut_send resp w cid mid) $$ Hpre with ⟨%rv, %t, %ld, %kss, #Hs⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
     iintro -
-    iexists (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL')
+    iexists (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss)
     isplitl []
     · simp only [pbLeaseTimeToLiveResponse]
-      unfold leaseTTLRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hnn
-      iexists w.Header', w.Keys'
-      iframe #
-      ipureintro; exact Hhn
-    · have hid' : (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL').id =
+      iexact Hs
+    · have hid' : (LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss).id =
           req.1 := by
         simp only; rw [Hid, ← Hvm]
-      iapply Hk $$ %(LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL') %hid'
+      iapply Hk $$ %(LeaseTTLRespM.mk (HdrM.mk cid mid rv t ld) w.ID' w.TTL' w.GrantedTTL' kss) %hid'
       simp only
       rw [Hid]
       iexact Hf
@@ -725,27 +685,9 @@ theorem etcd_leaseLeasesHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid
   iunfold v3rpc.leaseLeasesOut at Hout
   icases Hout with (⟨%Hok, %w, Hw, Hres⟩ | %Herr)
   · ihave %Hnn := typedPointsto_not_null $$ Hw
-    iStructNamedSuffix Hw "_f"
-    ipersist Header_f
-    ipersist Leases_f
-    icases Hres with ⟨%i, %ids, %Hmi, #Hids, Hh, Hl, -⟩
-    iunfold v3rpc.leasesHdrDone at Hh
-    icases Hh with ⟨Hfd, %dq, %rv, %log, Hrv, -, -⟩
-    iunfold v3rpc.hdrFilled at Hfd
-    icases Hfd with ⟨%Hhn, %t, %ld, Hcid, Hmid, Ht, Hld⟩
-    ipersist Hcid
-    ipersist Hmid
-    ipersist Ht
-    ipersist Hld
-    ipersist Hrv
-    iunfold leasesListIs at Hl
-    icases Hl with ⟨%ps, Hsl, %Hlen, Hps⟩
-    ipersist Hsl
-    ihave Hps' : |==> [∗list] k ↦ x ∈ ps, iprop(∃ id : w64, ⌜ids[k]? = some id⌝ ∗
-        structFieldRef etcdserverpb.LeaseStatus go!"ID" x ↦□ id) $$ [Hps]
-    · iapply BigSepL.bigSepL_bupd
-      iapply (BigSepL.bigSepL_mono (fun {k x} _ => leaseStatus_persist x ids k)) $$ Hps
-    imod Hps' with #Hps'
+    icases Hres with ⟨%i, %ids, %Hmi, #Hids, Hh, Hl, -, %Huf⟩
+    icombine Hw Hh Hl as Hpre
+    imod (leaseLeasesOut_send resp w _ cid mid ids Huf) $$ Hpre with ⟨%rv, %t, %ld, #Hs⟩
     imodintro
     iapply HΨ
     iframe HS Hrev HSe
@@ -753,12 +695,7 @@ theorem etcd_leaseLeasesHandlerOkLive (lp s : Loc) (A : v3rpc.KVAns GF) (cid mid
     iexists (LeaseLeasesRespM.mk (HdrM.mk cid mid rv t ld) ids)
     isplitl []
     · simp only [pbLeaseLeasesResponse]
-      unfold leaseLeasesRespMsg hdrFull
-      isplitl []
-      · ipureintro; exact Hnn
-      iexists w.Header', w.Leases', ps
-      iframe #
-      ipureintro; exact ⟨Hhn, Hlen⟩
+      iexact Hs
     · iapply Hk
       iexists i
       iframe Hids

@@ -500,11 +500,6 @@ theorem hlb_hx {l : List Label} {c c' : Cfg gNet} {a : Fin nR} {e : Ev} {s' : RS
     exact Or.inl ⟨cp, lb, hc, h2, h3⟩
   · rw [hs.stj hL] at hv; exact Or.inl hv
 
-theorem gupd_eq_iff (G : GX) (r0 L : Fin nR) (i : w32) (p q : Ph) (r : Fin nR) :
-    (gupd G r0 L i p r L i = q) ↔ (if r = r0 then p = q else G r L i = q) := by
-  simp only [gupd, upd3, and_self, if_true]
-  split <;> rfl
-
 theorem xinv_D {l : List Label} {c c' : Cfg gNet} {a : Fin nR} {m : ExecutedM} {s' : RState}
     {o : List Out} (hs : StepAt l c a (.msg (.executed m)) c' s' o) (hAF : AF c) {G : GX}
     (hI : XInv l c G) :

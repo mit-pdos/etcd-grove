@@ -70,16 +70,9 @@ until B3 (2026-12-04, coordinator-E #50 7419009237); `memberEncB` is checked aga
 `encoding/json` (`examples/axiomcx/memberencnil`, `TestMemberEncBDiff`). -/
 def memberEnc [GooseExts] (mm : MemberM) : GoString := membership.memberEncB mm.peerNil mm
 
-/-- **Equal encodings, equal ids and learner flags** (2026-11-04, the restart plan's R2b-3d gap 3, the
-user's approval; a trust-boundary axiom on the opaque `memberEnc`; since B3, 2026-12-04, over the defined
-`memberEnc`, a claim about a Lean function the round trip will prove). `json.Marshal` of a `*Member`
-(`api/membership/member.go`'s `Member`: `ID types.ID` as `"id"`, a number, `types.ID` having no
-JSON methods; `RaftAttributes`' `IsLearner` as `"isLearner"`, written iff true) writes both, and
-neither is a string, so no UTF-8 coercion applies. Two members with the same JSON have the same
-`id` and `isLearner`. A restart's `buildConfStateFromV3store` reads them back from the `members`
-bucket (`v3ConfStateIs`). -/
-axiom memberEnc_id_learner [GooseExts] (a b : MemberM) (h : memberEnc a = memberEnc b) :
-    a.id = b.id ∧ a.isLearner = b.isLearner
+/- `memberEnc_id_learner` (equal encodings, equal ids and learner flags), a trust-boundary axiom here
+from 2026-11-04 to 2026-12-04, is the theorem `apply.memberEnc_id_learner_holds` (`MemberRoundTrip.lean`,
+from the round trip `membership.memRunT_encB`). -/
 
 /-- **`semver.MustParse(v).String()`**: the cluster version `SetVersion` saves for the request's
 version `v` (its `String()` normalizes it; `[]` if `v` does not parse: no caller reaches it,

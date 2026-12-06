@@ -217,8 +217,8 @@ theorem pbLeaseKeepAliveRespC_ownedOk
     pbLeaseKeepAliveRespO_ownCFresh, pbLeaseKeepAliveRespO_anyC, pbEncC_pbLeaseKeepAliveRespC]
   try dsimp only [pbLeaseKeepAliveRespO]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  -- decC ⊢ ownC
-  · intro l (c : LeaseKeepAliveRespC); exact .rfl
+  -- decC ⊢ |={E}=> ownC
+  · intro l (c : LeaseKeepAliveRespC) E; exact pbOwned_dec_of_ent .rfl E
   -- blank ⊢ anyC
   · intro l
     show (l ↦ (zero_val etcdserverpb.LeaseKeepAliveResponse) : IProp GF) ⊢ leaseKeepAliveRespAny l

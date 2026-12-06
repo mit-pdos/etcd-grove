@@ -39,6 +39,13 @@ stock ^(Spec|Proof)/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__Close
 # tokens (`NewStoreR`), and `s.mu`'s lock is made from its write-locked memory with every slot
 # (`RWMutexWLocked`'s `init_RWMutex_wlocked`, the lock's construction, as `sync.init_RWMutex`).
 stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/(NewStoreR|RWMutexWLocked)\.lean$
+# The store's late readers, by their owner, the readers' pool (the late-reader stage, 2026-12-05,
+# notes/late-reader-plan.md): `readerPool_detach` moves a slot and its open share into the current
+# epoch's `lateBody`, `readerPool_lateIn` takes them back for a thread token.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/ReaderLate\.lean$
+# The readers' pool's restore (coordinator-E, #8 7436630433, 2026-12-05): `restore`'s switch empties
+# the old pool (idle and late slots) and refills it at the new names.
+stock ^Proof/go_etcd_io/etcd/server/v3/storage/mvcc/RestoreMoves\.lean$
 # The auth store's readers, by their owner, auth (R-D2, 2026-11-04): the currency's invariant
 # (`curInv`) counts the readers' deposited tickets, and `authRd_abandon` takes every reader the
 # constructor made (`authRdTotal`'s count) to abandon the store, for `NewServer`'s error path.
@@ -108,6 +115,12 @@ wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcd
 # driver in its owner package: `PerTypeStringValue` owns `stringValueWireLen` and proves rule 7's witness and
 # the send bound from it, and gives its clients `pbStringValueS_wireLen_lt` (the driver's proofs unfold nothing).
 wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/PerTypeStringValue\.lean$
+# (#81 K-a2/S6, 2026-12-04) The restated models' codec bridges, beside the per-type models in the same owner
+# packages: each proves its model's `CodecAt` size clause (the instance's size of a sent content is at most the
+# model's `wireLen`, when that is below `grpcMsgMax`) from the model's own `wireLen`; at the switch they replace
+# the `PerType*` files' models.
+wire-unfold ^Proof/go_etcd_io/etcd/(client/v3|api/v3/etcdserverpb|server/v3/etcdserver/api/v3rpc)/[A-Za-z]*Codec\.lean$
+wire-unfold ^Proof/google_golang_org/protobuf/types/known/wrapperspb/StringValue[A-Za-z]*Codec\.lean$
 
 # k8s 7e (decided by etcd-grove-81, 2026-11-10; follow-up: thread `threadTok` through the owner instead,
 # `notes/k8s-7e-1-handoff.md`, "Follow-ups"). The etcd3 store's list path (7e-2): `New` builds
@@ -148,6 +161,7 @@ spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/(newCancellable
 # of its own thread token to the renewals (`levelTok v3rpc.ctxErrLvl`, `threadTok_lend4`), as `sendLoop`'s.
 spec-thread ^Spec/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/LeaseServer__LeaseKeepAlive\.lean$
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/(lib/etcdstart/Serve|etcd/restart/serveClient)\.lean$
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/ServeAt\.lean$  # (#84 part 2, AO3, 2026-12-05) `Serve.specAt`, `Serve.spec` at a given address: the same thread-bound premise as Serve.lean's, above (`Serve.spec` is `Serve.specAt` at its address)
 # (grpc-driver-lean, 2026-11-25) gRPC's robustness driver's `Client()`: the owner of its workers' wait group
 # (`var wg sync.WaitGroup`, made by `sync.tokJoin.init`, whose premise is `threadBound GF ≤ 2 ^ 31`), as
 # `newLessor` makes `le.mu` and takes its lock's bound (above); its only caller is the command's `main`
@@ -267,6 +281,7 @@ spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/(StartS
 # (`MemberLessor.lean`): the same stock `memberUpOn_intro`/`Served.lean` hand over, passed along, not counted again.
 stock ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Start\.lean$ decl=^memberUpOnL_intro$
 stock ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/MemberLessor\.lean$
+stock ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ServeOffLaws\.lean$  # (#84 part 2, AO3, 2026-12-05) `servesOff.law`'s premise names memberUpL's `memberReadN` reader slots (`srvReadReader`), as MemberLessor's above: passed along to Serve, not counted again
 # (F7) The dist lease/auth workloads' client-machine helpers (`examples/etcd/dist/client`: `newClient`,
 # `newUserClient`, `barrier(s)`, `leaseReadCheck`, `RunLease{Read,Expiry,Catchup}`, `RunAuthLease`): their
 # `threadBound GF ≤ 2 ^ 30` is the client machine's, discharged by its boot at `etcdThreads` (`2 ^ 28`), as

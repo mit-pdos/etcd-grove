@@ -1,6 +1,6 @@
 /-
 **The recorders' replies fit gRPC's bound** (`notes/quepaxa-plain-plan.md` §8, F8): what the handlers
-prove of the replies they send (the registered models' `rrSend`/`dRespSend` carry the size, so that
+prove of the replies they send (the registered models' `send` carry the size, so that
 `grpcRepliesBounded (consensusSvc γ r)` holds), from the consensus ghost state's bounds
 (`Cons/Short.lean`) and the encodings' (`MsgSize.lean`):
 
