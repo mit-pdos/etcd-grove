@@ -22937,3 +22937,30 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
+## 2026-12-06 — the `cmp` removal's Stage B′: the compaction mode's field goes (`KVNames.cmp`, `apply.AEnv.cmp` and every `cmp` argument; upamanyus worker fd2397cc; packet on #84, coordinator-E OK of the plan 7457786261)
+
+- **Spec.** `Spec/.../etcdserver/NewServer.lean` (`specG`, `specGAt`, `specGAtA`, `specOff`/`specAt`/`specAtA`,
+  `specCase` and the one triple's `∀ κ ds on cmp`), `NewServerR.specR`, `NewServerCrash.specC`, examples'
+  `NewServerDist.specG_dist`, `ServeK`, etcdstart's `newServerMode`/`newServer`/`NewMember`/`StartMembers`,
+  cluster3's `StartMember`/`StartCluster`; the vocabulary `MemberDir.{srvModeOk,cfgOk,bootContract,kvMember}`,
+  `memberBoot`/`memberPre`/`clusterUp`/`ClusterOk`, `v3compactor.bootCfg`, `imageAt`, and the KV vocabulary the 24
+  axioms reach through `kvInv`/`kvInvOn` (`plainLogM`/`On`, `plainEntryM`/`On`, `cmpLogOk`/`cmpEntryOk`, the ties
+  `kvSame`, `kvCongr`, `kvTieM`, `srvReqFieldsAt`, `srvKVInvs`, `envAgree`, `kvNameTiesM`).
+- **Defect.** Since Stage B (lean `1a7e48cb31`) the compaction mode is read by nothing that matters: the admission
+  gates, `cmpEntryOk`, `plainEntryM`/`On` and `bootCfg` take it as an unused `_cmp`, the rest only equate it
+  (`γr.kv.cmp = E.cmp`, `E₀.cmp = ρ.rd.kv.cmp`, `kvSame`, …). Three places still read it: `imageAt`
+  (`mvcc.keyImageM γk.cmp`); `MemberDir.srvModeOk`'s stopped case (`on = false ∧ cmp = false`) with `cfgOk`'s
+  coupling `retention ≠ 0 → cmp = true`, which together give the stopped arm `retention = 0`; and `cfgOk`'s
+  `cmp = true → on = false`, which nothing consumes (both `NewServerOneProof` arms discard it). A field nobody needs
+  costs every start, restart and allocation an argument and a tie, and m5a (the merged `kvInv`) would carry it.
+- **Evidence.** The survey at lean `6bab3b55d2` (#84 packet); fresh `nomention` (`etc/tcb-report.py`, all roots):
+  the same 24 axioms as m4/3a-ii reach the KV vocabulary, none reaches `bootCfg`, `imageAt`, `cfgOk`, `srvModeOk`,
+  `bootContract`, `kvMember`, `memberBoot`, `memberPre`, `clusterUp` or `ClusterOk`; a fresh non-author check of the
+  24 (packet).
+- **Proposed change.** Delete the fields and every `cmp` parameter; delete the ties' `cmp` conjuncts. `imageAt` at
+  `mvcc.keyImageM true` (compaction-capable; `imageAt_off`, unused, goes; `imageAt_kv_congr` loses its premise).
+  `srvModeOk : DirState → Bool → Prop`, stopped case `on = false`; `bootContract`'s `.stopped` case gains
+  `⌜cfg.AutoCompactionRetention' = W64 0⌝` (as `.crashed` has); `cfgOk` loses both couplings and `ρ.rd.kv.cmp = cmp`.
+  `NewServer`'s `hLSR`/`hUSR`/`hUP` (`cmp = true → … .spec`) become unconditional (their callers pass them already).
+  `DeploymentClass.cmpOf` keeps only the compaction revision (`cret`).
+- **Decision.** Pending (coordinator-E, the packet on #84).
