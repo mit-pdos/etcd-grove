@@ -10,8 +10,7 @@ in its boot phase (pinned by the thread's half of the cell, `srvBoot`), the thre
 (`srvBoot sn d.Dir'`: the directory's path, the other half of the claim on `db`, the claims on `snap` and
 `db.tmp`), and, if the address is valid, its protocol (`etcdapiAddr`, `Proto.lean`); the file system does
 not fail (`FsNoErr`: `Open.spec`'s premise at the holder `.inv`, which the top-level discharges from
-`etcdapiFsSem`); the bounds `Open.spec` needs (`ThreadBoundLe GF (2 ^ 29)`, `ReceiptBoundLe GF (2 ^ 62)`;
-the top-level statement's bounds `2 ^ 30` and `2 ^ 63` exceed them, pending Upamanyu).
+`etcdapiFsSem`); the bounds `Open.spec` needs (`ThreadBoundLe GF (2 ^ 30 - 1)`, `ReceiptBoundLe GF (2 ^ 63)`).
 
 Post: `True`. `Server` returns only if the address is not valid (`WellFormed`), if `Open` fails (then
 `¬ PathFits (d.Dir/db)`: `FsNoErr` refutes its other error) or if `Listen` fails (whose error is not
@@ -49,8 +48,8 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 
 /-- See the file header. -/
 abbrev Server.spec : Prop :=
-  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 29)]
-    [ReceiptBoundLe GF (2 ^ 62)] (d : EDeployment) (g : Nat) (sn : SrvNames),
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] [ThreadBoundLe GF (2 ^ 30 - 1)]
+    [ReceiptBoundLe GF (2 ^ 63)] (d : EDeployment) (g : Nat) (sn : SrvNames),
   Fs.FsNoErr →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       logCtx ∗ clkCtx ∗ srvCtx g sn ∗ srvBoot sn d.Dir' ∗

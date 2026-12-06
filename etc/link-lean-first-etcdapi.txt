@@ -70,3 +70,8 @@ etcdapi_forEach: bbolt_Bucket__ForEach
 etcdapi_unsafeRange: bbolt_Cursor__Seek bbolt_Cursor__Next
 etcdapi_upToKey: bbolt_Cursor__First bbolt_Cursor__Next
 etcdapi_fileWriter__Write:
+# the transaction's end (W3c, H28)
+bbolt_Tx__Rollback: @
+etcdapi_rollback: bbolt_Tx__Rollback
+# the server's answer (W3d, H28)
+etcdapi_answer: etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_enc__result etcdapi_send

@@ -1,8 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
 `end(tx, commit)`: ends the open transaction `tx` of the server's database `c.γ` (W3c). Without
-`commit`: `rollback`, `codeOK`, a read-only transaction's reader slot back (`levelTok l`, B10: `l`
-becomes `c.γ.lvl`, as in `rollback.spec`). With `commit`: `tx.Commit()` over the commit LP
+`commit`: `rollback`, `codeOK`, a read-only transaction's reader slot back (`levelTok c.γ.lvl`,
+B10, as in `rollback.spec`). With `commit`: `tx.Commit()` over the commit LP
 (`srvCommit.law`, the note's §B) for the operation `tok`'s transaction `t` (writable, committing, asked
 to: `askedCommit`, its commit event still to come: `lpC`), whose data `T.cur` is `t` run from the base
 (`runTxnA`): `codeOK` or `codeErr`; on `codeOK` the commit event is durable (`Commit`'s synced mark,
@@ -39,8 +39,7 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- See the file header. -/
 abbrev «end».spec : Prop :=
   ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (cm : Bool) (g : Nat)
-    (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (t : TxnA) (T : bbolt.TxView)
-    (l : Nat), -- B10: `l` becomes `c.γ.lvl`
+    (sn : SrvNames) (c : DbCfg) (q : Qp) (tok : Tok) (t : TxnA) (T : bbolt.TxView),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       bbolt.boltTx tx c.γ 1 T ∗
       (if cm then iprop(⌜T.rw = true ∧ t.writable = true ∧ t.commit = true ∧
@@ -51,7 +50,7 @@ abbrev «end».spec : Prop :=
       (if cm then iprop(srvCell sn q (.live c) ∗ ⌜code = cOK ∨ code = cErr⌝ ∗
           (⌜code = cOK⌝ → ∃ (es : List Ev) (τ : Clk), evDur (es ++ [Ev.commit tok t τ]) ∗ clkLb τ ∗
             ⌜stEnd es = T.base⌝))
-       else iprop(⌜code = cOK⌝ ∗ (if T.rw then emp else levelTok l))) }}
+       else iprop(⌜code = cOK⌝ ∗ (if T.rw then emp else levelTok c.γ.lvl))) }}
 
 end spec
 

@@ -2,9 +2,7 @@
 
 `rollback(tx)`: `tx.Rollback()` of the open transaction `tx` (W3c); its error arm (a panic) is unreachable
 (`Tx.Rollback.spec` returns nil). The transaction is done; a read-only one gives back its reader slot.
-**B10:** the slot is `levelTok γ.lvl`; until `BoltName.lvl` exists the level is the parameter `l`, and
-the text claims too much (any `l`): when B10 lands, `l` becomes `γ.lvl` (today `Tx.Rollback.spec` gives
-`threadTok`). The server's uses are at level 1 (`db`, and defragmentation's `odb`).
+The slot is `levelTok γ.lvl` (B10). The server's uses are at level 1 (`db`, and defragmentation's `odb`).
 -/
 module
 
@@ -33,11 +31,11 @@ variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
 /-- See the file header. -/
 abbrev rollback.spec : Prop :=
   ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt] (tx : Loc) (γ : bbolt.BoltName)
-    (T : bbolt.TxView) (l : Nat), -- B10: `l` becomes `γ.lvl`
+    (T : bbolt.TxView),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi ∗
       bbolt.boltTx tx γ 1 T }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.rollback)) (Val #tx))
-  {{ RET #(); bbolt.txDone tx ∗ (if T.rw then emp else levelTok l) }}
+  {{ RET #(); bbolt.txDone tx ∗ (if T.rw then emp else levelTok γ.lvl) }}
 
 end spec
 
