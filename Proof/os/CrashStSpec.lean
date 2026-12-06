@@ -622,7 +622,7 @@ theorem os.File.WriteAt.wp_crashG : os.File.WriteAt.tripleCrashG (GF := GF) (hG 
   have hsln : sl.len = W64 data.length := by
     apply BitVec.eq_of_toInt_eq
     simp only [sint.Z] at hslz
-    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; try dsimp only; split <;> omega
+    rw [hslz, W64, BitVec.toInt_ofInt, Int.bmod]; first | (split <;> omega) | (dsimp only; split <;> omega)
   by_cases he4 : e = W64 4
   · rw [decide_eq_true he4]
     try wp_auto
