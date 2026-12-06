@@ -9,7 +9,7 @@ restated over `wCurCtx X (.bkt n) bl (X.rootPid bl).toNat` for `wp_proof` to be 
 module
 
 public import Proof.go_etcd_io.bbolt.Read.WCur
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Spec.go_etcd_io.bbolt.Cursor__first_w
 public import Spec.go_etcd_io.bbolt.Cursor__next_w
 public import Proof.go_etcd_io.bbolt.Read.PubWCur

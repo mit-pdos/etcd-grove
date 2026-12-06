@@ -9,7 +9,7 @@ bucket's `tx` field (`wtxWQ_root_tx_db`); the cursor's stack is empty. `wp_proof
 module
 
 public import Spec.go_etcd_io.bbolt.Tx__Cursor
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Proof.go_etcd_io.bbolt.Read.Pub
 public import Proof.go_etcd_io.bbolt.Read.PubWCur
 public import Proof.go_etcd_io.bbolt.Commit.CheckSplit
