@@ -58,10 +58,12 @@ theorem ak_alloc (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (Li
     intro h; apply Hlow; rw [h]; decide
   let Φs : w64 → w64 → List w8 → GName → IProp GF := fun _ => srvFloorFacts idx.slog
   imod (srvClusterBootOn_alloc (GF := GF) [id] ctxs boot (fun _ => idx.slog) reg Hrb Hrb2 Hbc (by simp)
-      (by simp) (by simpa using Hid0.symm)) $$ Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
+      (by simp) (by simpa using Hid0.symm) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hlm, -, -, -, hau⟩ := Hγ
+  -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
+  isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
   icases BigSepL.bigSepL_cons.1 $$ Hpis with ⟨#Hpi, -⟩
   icases BigSepL.bigSepL_cons.1 $$ Hms with ⟨⟨Hp, #Hkf, Hnb, Hsd⟩, -⟩
   icases BigSepL.bigSepL_cons.1 $$ Hwns with ⟨Hwn, -⟩
