@@ -174,7 +174,7 @@ def cacheBud (ns : List GoString) (c n : Nat) : IProp GF :=
 /-- **`nops` calls of client `c`** from its slots `l` and its budget. -/
 theorem cacheCalls_intro (γ : PendHNames) (γp : RdNames) (ns : List GoString) (m c : Nat) :
     ∀ l : List Nat, (∀ j ∈ l, j < m) →
-      ([∗list] j ∈ l, slotTok γ c j ∗ rdTicket γp (c, j)) ∗ cacheBud ns c l.length ⊢
+      ([∗list] j ∈ l, slotTok γ c j ∗ rdTicket γp (c, j)) ∗ cacheBud (GF := GF) ns c l.length ⊢
       perclient.calls (cacheP γ γp ns m c) l.length
   | [], _ => by
     iintro -
@@ -186,7 +186,7 @@ theorem cacheCalls_intro (γ : PendHNames) (γp : RdNames) (ns : List GoString) 
     rw [perclient.calls_succ]
     icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨⟨Ht, Hk⟩, Hs⟩
     ihave ⟨Hb1, Hb⟩ : (if c < ns.length then budUnits (Gg := hG.goose_globalGS) (ns.getD c default) readTries
-        else (iprop(True) : IProp GF)) ∗ cacheBud ns c l.length $$ [Hb]
+        else (iprop(True) : IProp GF)) ∗ cacheBud (GF := GF) ns c l.length $$ [Hb]
     · unfold cacheBud
       by_cases hc : c < ns.length
       · simp only [hc, ↓reduceIte]
