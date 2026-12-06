@@ -48,6 +48,9 @@ no older than `n`), or `doSerialize`'s revision re-check (`oldRevWhy`), or the e
 index's or the read's own; with auth off or in the mode `any` the conjunct is `True` (`txnWhyOut_off`).
 Margin: the read's own errors include a done context's `%w`-wrapped error (`mvcc.ctxErrorf`), which
 Perennial's errorf model leaves opaque, so an auth error variable is not told apart from it here.
+In every mode, the error is one of the read path's (`txnRoErrIs`: the auth check's, the read
+index's, `checkTxn`'s range errors, `executeTxn`'s wrap of a done context; kvscw, #84, 2026-12-06),
+as `Range.spec`'s `rangeErrOut`.
 
 *Writing*: the proposal path. The caller's permit (`txnPermitM`) gives the update its step and,
 with auth on, the transaction's shape checked against the permission cache and the update's
@@ -109,7 +112,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
                 (if txn.txnSerializable t then iprop(True) else authFloorAt E.authMode γr c m)) ∗
               txnReadOkM E.authOn E γr c F t Qr resp) ∨
            (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-              txnWhyOut s E.authMode n tok t err)))
+              txnWhyOut s E.authMode n tok t err ∗ txnRoErrIs err)))
       else
         iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnAppliedOk E ρ.rd F t Q resp ∗
             □ (⌜E.authOn = true⌝ → ∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (L : List EntryModel),
@@ -117,7 +120,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
               hdrBoundM E.authOn s E tok hm ∗
               pubAfterM E.authOn E ρ (apply.withHeader (irrTxn tw) hm) L)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
-            txnErrOkM E.authOn s E ρ tok F t err)) }}
+            txnErrOkM E.authOn s E ρ tok F t Q err)) }}
 
 end spec
 

@@ -291,7 +291,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · rw [kvWlIs_congr hwg0]; iexact Hpin
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
   ihave #HpinM := kvWlIsM_none E.authOn g0.ρ.rd.kv $$ Hpin0
   -- `Serve(srvs[0], ms[0].Client)`, with etcd's KV calls registered at the address
   iclear Hm0 Hm0' Name_m Peer_m __m Hbps Hss Hmarsh
@@ -306,7 +306,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
     iintro %gs' %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg

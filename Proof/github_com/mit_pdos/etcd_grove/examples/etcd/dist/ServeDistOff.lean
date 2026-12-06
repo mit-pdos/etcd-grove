@@ -47,7 +47,7 @@ theorem Serve_dist.wp_proofOff
   iunfold etcdstart.memberUpL at Hm
   icases Hm with ⟨%E, %cfg, %γw, %Hpm, #Hpool, #Hrev, -, #Hreq, #Hrd, Hgo, Hlg, Hrr, Hwb, #Hsf, Hbemu,
     Hpc, #Hlr, -, #Hcca⟩
-  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls⟩ := Hpm
+  obtain ⟨-, Hon, Hlg', Htos, Hwpi, Hls, Hmto⟩ := Hpm
   ihave ⟨%Hv, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off s E { ρ with wait := γw } ρ.rd $$ [Hreq Hrd]
   · iframe #
   obtain ⟨-, Hany⟩ := Hv
@@ -69,7 +69,7 @@ theorem Serve_dist.wp_proofOff
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
-    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb⟩
+    · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
     imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hon
         Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩

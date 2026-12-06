@@ -92,6 +92,8 @@ local macro "exit_nodep" : tactic => `(tactic| (
   isplitr
   · first | iexact HaE | iexact HaTMR | iexact HaRTL
   isplitr
+  · first | iexact HpE | iexact HpTMR | iexact HpRTL
+  isplitr
   · iexact HpF
   isplitr
   · iunfold srvMaybeDeposited
@@ -110,6 +112,8 @@ local macro "exit_dep" : tactic => `(tactic| (
   · ipureintro; exact ⟨rfl, by first | assumption | simp⟩
   isplitr
   · first | iexact HaE | iexact HaStop
+  isplitr
+  · first | iexact HpE | iexact HpStop
   isplitr
   · iexact HpF
   isplitl
@@ -133,6 +137,8 @@ local macro "exit_dep_q" : tactic => `(tactic| (
   · ipureintro; exact ⟨rfl, by first | assumption | simp⟩
   isplitr
   · first | iexact HaE | iexact HaStop
+  isplitr
+  · first | iexact HpE | iexact HpStop
   isplitr
   · iexact HpF
   isplitl
@@ -278,6 +284,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     icases Hpfcs with ⟨#HInc, -⟩
     cases perr with
     | ok pei =>
+      ihave #HpE := propErrIs_node _ $$ HpI
       (try wp_auto)
       wp_apply HInc
       (try wp_auto)
@@ -304,7 +311,7 @@ local macro "piro_tail" : tactic => `(tactic| (
               ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
               ∃ L, srvRLogLb ρ.raft L ∗ resPostM on E ρ rq' F res L ∗ pubAfterM on E ρ rq' L ∗
                 □ Qh hm L ∗ hdrBoundM on s E tok hm) ∨
-            ⌜res = null ∧ e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗ propFailIs e ∗ srvMaybeDeposited ρ rq ∗
+            ⌜res = null ∧ e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗ propErrIs e ∗ propFailIs e ∗ srvMaybeDeposited ρ rq ∗
               □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled e -∗ False))))
         at (let: "$ch1" := _ in _) with [-HΦ defer reqType err]
       · ihave #Hcctx' := Hcctx
@@ -493,7 +500,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           wp_apply hED cctx _ $$ [HCC] as %cerr ⟨%Hcerr, #Hcerrv⟩
           · iframe #
           (try wp_auto)
-          wp_apply hPE cerr start Hcerr $$ [Hrd] as %perr ⟨Hrd, %Hperr, #HaE, #HcP⟩
+          wp_apply hPE cerr start Hcerr $$ [Hrd] as %perr ⟨Hrd, %Hperr, #HaE, #HpE, #HcP⟩
           · iframe Hrd
             isplitl
             · iapply (isServerReqM_split _ _ _ _).2; iframe HsrvB; iexists v; iexact Hv
@@ -528,6 +535,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       run_metrics
       iapply HΦ
       iframe Hrd Hard Hpost
+  · ihave #HpE := propErrIs_marshal _ HmIs $$ HmNc HmMsg
   · rcases merr with mei | _
     · ihave #HpF := propFailIs_marshal _ HmIs $$ []
       · iframe #
@@ -608,6 +616,9 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
   ihave ⟨%eTMR, #HeTMR, #HaTMR⟩ := errVarLeaf_get _ $$ HTMR
   ihave ⟨%eRTL, #HeRTL, #HaRTL⟩ := errVarLeaf_get _ $$ HRTL
   ihave ⟨%eStop, #HeStop, #HaStop⟩ := errVarLeaf_get _ $$ HStop
+  ihave #HpTMR := propErrIs_var _ (by simp [propErrVars]) _ $$ HeTMR
+  ihave #HpRTL := propErrIs_var _ (by simp [propErrVars]) _ $$ HeRTL
+  ihave #HpStop := propErrIs_var _ (by simp [propErrVars]) _ $$ HeStop
   wp_apply hEx ai ci p rq en $$ []
   · iframe #
   cases hx : exceedsLimit ai ci rq.leaseRevoke.isSome en
@@ -631,7 +642,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
           E.RD ∗ hdrBoundM on s E tok ⟨id, hv.Username', hv.AuthRevision'⟩ ∗
           «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
         (∃ aei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗ E.RD ∗
-          applyErrIs (GoInterface.ok aei) ∗ propFailIs (GoInterface.ok aei) ∗ authNA rq (GoInterface.ok aei) ∗
+          applyErrIs (GoInterface.ok aei) ∗ propErrIs (GoInterface.ok aei) ∗ propFailIs (GoInterface.ok aei) ∗ authNA rq (GoInterface.ok aei) ∗
           «$res0_ptr» ↦ Loc.null ∗
           «$res1_ptr» ↦ (GoInterface.ok aei : GoInterface))))
       at next with [«$r0» Hhdr r Hard «$res0» «$res1»]
@@ -657,6 +668,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
           · iframe Hard; iframe #
             iunfold mvcc.txnCtx; iright; iexact Hctx
           ihave #HaE := authApplyErrIs_apply _ $$ HaE0
+          ihave #HpE := propErrIs_auth _ $$ HaE0
           (try wp_auto)
           cases aerr with
           | ok aei =>
@@ -665,7 +677,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
             iexists aei
             isplitr
             · ipureintro; rfl
-            iframe Hard HaE «$res0» «$res1»
+            iframe Hard HaE HpE «$res0» «$res1»
             iunfold authApplyErrIs at HaE0
             icases HaE0 with ⟨-, #HaV⟩
             isplitr
@@ -697,7 +709,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
             iexists hv; iframe Hhv Hhdr r Hard Hhb «$res0» «$res1»; ipureintro; exact Hhvid
         · exact absurd hla Hif
     iintro (⟨%Hv, %hv, Hhv, %Hhvid, Hhdr, r, Hard, #Hhb, «$res0», «$res1»⟩ |
-      ⟨%aei, %Hv, Hard, #HaE, #HpF, #HnA, «$res0», «$res1»⟩)
+      ⟨%aei, %Hv, Hard, #HaE, #HpE, #HpF, #HnA, «$res0», «$res1»⟩)
     · subst Hv
       (try wp_auto)
       piro_tail
@@ -710,6 +722,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
       · ipureintro; exact ⟨rfl, by simp⟩
       isplitr
       · iexact HaE
+      isplitr
+      · iexact HpE
       isplitr
       · iexact HpF
       isplitr
@@ -726,6 +740,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     · ipureintro; exact ⟨rfl, by simp⟩
     isplitr
     · iexact HaTMR
+    isplitr
+    · iexact HpTMR
     isplitr
     · iapply propFailIs_tmr _ $$ HeTMR
     isplitr

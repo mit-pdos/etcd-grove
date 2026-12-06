@@ -318,7 +318,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
     obtain ⟨⟨r, hr⟩, hstj, -, -, -, -⟩ := hgok xj.2 (List.mem_of_getElem? hgj)
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, Hctlj, -⟩
-    obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+    obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
     -- (FIT (A) step 2) the member's workload pin, the cluster's (`memberGOk`'s name)
     ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
     · rw [kvWlIs_congr (hgok xj.2 (List.mem_of_getElem? hgj)).2.2.2.2.2.2]; iexact Hpin
@@ -359,7 +359,7 @@ theorem startCluster.wp_proof [HasExt reflectExt]
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hsv
     · iframe; iframe #
       isplitr
-      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+      · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
       iintro %gs' %lis %cid %mid %R Hg
       rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg

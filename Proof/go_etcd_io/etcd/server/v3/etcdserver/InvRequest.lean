@@ -3437,6 +3437,125 @@ instance readErrIs_persistent (err : GoInterface) : Persistent (readErrIs (GF :=
 theorem readErrIs_nil : ⊢ readErrIs (GF := GF) GoInterface.nil := by
   iunfold readErrIs; ileft; ipureintro; rfl
 
+/-- **`etcdserver/errors`' variables the proposal path returns** (kvscw P2): its own
+(`ErrTooManyRequests`, `ErrRequestTooLarge`, `ErrStopped`: `v3_server.go`
+`processInternalRaftRequestOnce`) and `parseProposeCtxErr`'s (`ErrCanceled`, `ErrTimeout`,
+`ErrTimeoutDueToLeaderFail`, `ErrTimeoutDueToConnectionLost`: `server.go`). -/
+def propErrVars : List GoString :=
+  [go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrRequestTooLarge,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrStopped,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCanceled,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeout,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToLeaderFail,
+    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutDueToConnectionLost]
+
+/-- **Which error `processInternalRaftRequestOnce` returns without a result** (kvscw P2, #84,
+2026-12-05; as `readErrIs` for the read path): raft's `Propose`'s (`raftPropErrIs`), the auth
+store's (`authErrVarIs`, `AuthInfoFromCtx`), protobuf's marshal error (`proto.marshalErrIs`, its
+message `proto.marshalErrMsg`; no context error, `notCtxTree`, which `togRPCError` never passes on as
+it is), or one of `propErrVars` (the request limit, the size limit, the
+server's stop, `parseProposeCtxErr`'s). Never the apply's `errors.ErrKeyNotFound`: what the gRPC
+layer needs to tell a proposal's failure from the apply's refusal. -/
+def propErrIs (err : GoInterface) : IProp GF :=
+  iprop(raftPropErrIs err ∨ authErrVarIs err ∨
+    (⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg ∗ notCtxTree err) ∨
+    ∃ X : GoString, ⌜X ∈ propErrVars⌝ ∗ (globalAddr X ↦□ err : IProp GF))
+
+instance propErrIs_persistent (err : GoInterface) : Persistent (propErrIs (GF := GF) err) := by
+  unfold propErrIs; infer_instance
+
+theorem propErrIs_var (X : GoString) (hX : X ∈ propErrVars) (err : GoInterface) :
+    (globalAddr X ↦□ err : IProp GF) ⊢ propErrIs (GF := GF) err := by
+  iintro #H
+  iunfold propErrIs; iright; iright; iright; iexists X; iframe H; ipureintro; exact hX
+
+theorem propErrIs_auth (err : GoInterface) :
+    authApplyErrIs (GF := GF) err ⊢ propErrIs err := by
+  iintro #H
+  iunfold authApplyErrIs at H
+  icases H with ⟨-, #Ha⟩
+  iunfold propErrIs; iright; ileft; iexact Ha
+
+theorem propErrIs_marshal (err : GoInterface) (h : proto.marshalErrIs err) :
+    notCtxTree (GF := GF) err ⊢ v3rpc.errMsgP err proto.marshalErrMsg -∗ propErrIs err := by
+  iintro #Hn #H
+  iunfold propErrIs; iright; iright; ileft; iframe H Hn; ipureintro; exact h
+
+theorem propErrIs_node (err : GoInterface) :
+    raftPropErrIs (GF := GF) err ⊢ propErrIs err := by
+  iintro #H
+  iunfold propErrIs; ileft; iexact H
+
+local macro "mem_tac" : tactic =>
+  `(tactic| repeat (first | exact List.Mem.head _ | apply List.Mem.tail))
+
+open Iris.ProofMode in
+/-- **`etcdserver/errors.ErrKeyNotFound`'s message cell** (kvscw, #84): from the package's facts. -/
+theorem errKeyNotFound_cell :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      EtcdGrove.errVarCell go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound
+        go!"etcdserver: key not found" := by
+  iintro #Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  iapply EtcdGrove.errVarCells_mem (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; mem_tac) $$ Hcells
+
+open Iris.ProofMode in
+/-- **Two error variables of different message cells hold different errors** (kvscw, #84). -/
+theorem errVarCell_val_ne (X Y mx my : GoString) (hm : mx ≠ my) (x y : GoInterface) :
+    EtcdGrove.errVarCell (GF := GF) X mx ⊢ EtcdGrove.errVarCell Y my -∗
+      (globalAddr X ↦□ x : IProp GF) -∗ (globalAddr Y ↦□ y : IProp GF) -∗ ⌜x ≠ y⌝ := by
+  iintro #CX #CY #HX #HY
+  ihave #A := EtcdGrove.errVarApart_of X Y mx my hm $$ CX CY
+  iunfold EtcdGrove.errVarApart at A
+  icases A with ⟨%e1, %e2, #A1, #A2, %Hne⟩
+  icombine HX A1 gives %h1
+  icombine HY A2 gives %h2
+  ipureintro
+  intro h; apply Hne; rw [h, h2] at h1; cases h1; rfl
+
+open Iris.ProofMode in
+/-- **An `etcdserver/errors` variable of another message is not `ErrKeyNotFound`** (kvscw, #84). -/
+theorem errorsVar_ne_keyNotFound (X m : GoString)
+    (hm : (X, m) ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs)
+    (hne : m ≠ go!"etcdserver: key not found") (x kn : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors ⊢
+      (globalAddr X ↦□ x : IProp GF) -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      ⌜x ≠ kn⌝ := by
+  iintro #Pe #Hx #Hkn
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  ihave #Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pe
+  icases Hei with ⟨-, -, #Hcells⟩
+  ihave #CX := EtcdGrove.errVarCells_mem hm $$ Hcells
+  iapply errVarCell_val_ne _ _ _ _ hne _ kn $$ CX CK Hx Hkn
+
+open Iris.ProofMode in
+/-- **An auth package error variable is not `etcdserver/errors.ErrKeyNotFound`** (kvscw, #84): their
+message cells differ. -/
+theorem authErrVarIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterface.nil) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors -∗
+      (globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound ↦□ kn : IProp GF) -∗
+      authErrVarIs e -∗ ⌜e ≠ kn⌝ := by
+  iintro #Pa #Pe #Hkn #Hau
+  ihave #CK := errKeyNotFound_cell $$ Pe
+  iunfold authErrVarIs at Hau
+  icases Hau with (%Hn | ⟨%g, %ea, %Hg, #Hge, %He⟩)
+  · exact absurd Hn hne
+  subst He
+  ihave #Ha : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Pa
+  icases Ha with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HAC⟩
+  obtain ⟨⟨g', m⟩, hmem, rfl⟩ := List.mem_map.1 Hg.1
+  ihave #Cg := EtcdGrove.errVarCells_mem hmem $$ HAC
+  iapply errVarCell_val_ne _ _ _ _ (fun h => go_etcd_io.etcd.server.v3.auth.authErrMsgs_ne_of _
+    (by decide) _ hmem h) _ kn $$ Cg CK Hge Hkn
+
 /-- **The `*read.Read` `r`** (persistent; `read.NewRead`'s result, `read/Results.lean`, the request
 path's unit 4a): `LinearizableReadNotify(ctx)`, with a reader slot of `r.mux` (`readReader`, given
 back; 2026-10-13, unit 4a: Perennial's `RWMutex` bounds the readers), returns `nil` only once the

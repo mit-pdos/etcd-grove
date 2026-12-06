@@ -41,7 +41,8 @@ theorem kv.Get.wp_generic
   wp_apply (opGet_res wp_NewOp key sl gs R) $$ [$HR] as %opv ⟨#Hat, HR⟩
   · iframe #; ipureintro; exact Hnp
   wp_apply wp_Do api conn addr ci om cd opv (opGetModel key gs) (fun _ _ _ _ => iprop(False))
-      (fun _ => iprop(True)) Sr Qr (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Ψr $$ [Hlt]
+      (fun _ => iprop(True)) Sr Qr (fun _ _ _ _ => iprop(False)) (fun _ => iprop(True)) Ψr
+      (fun _ => iprop(True)) $$ [Hlt]
     as %r %err ⟨Hlt, Heo, Hout⟩
   · iframe #
     iframe Hlt
@@ -76,7 +77,7 @@ theorem kv.Get.wp_generic
     iframe
     ipureintro; rfl
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
-    icases Heo with (#Hci | Heo)
+    icases Heo with (#Hci | ⟨Heo, -⟩)
     · -- (incomingof Part B) `kv.Do`'s error is the context's: `ContextError` at its message keeps it a
       -- context error, or gives it a context message as its description (no handler's)
       iunfold go_etcd_io.etcd.cache.v3.ctxErrIs at Hci
@@ -215,7 +216,7 @@ theorem kv.Get.wp_proofO
   · iframe #; ipureintro; exact Hnp
   ihave #HkvW := isKv_W api γ none dup $$ Hkv
   wp_apply wp_Do api γ none dup ci cd opv (opGetModel key gs) Q $$ [Hlt]
-    as %r %err ⟨Hlt, Hout⟩
+    as %r %err ⟨Hlt, -, Hout⟩
   · iframe #
     iframe Hlt
     isplitl []; rotate_left

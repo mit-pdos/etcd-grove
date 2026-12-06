@@ -85,7 +85,7 @@ theorem EtcdServer.raftRequest.wp_proof
   wp_apply hP s E ρ ctx cd tok p rq Qh F Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
   · iframe # Hrd Hard Hcred Hhdr Hok
   (try wp_auto)
-  icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, #HpF, Hdep, #HnA⟩)
+  icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, #HpE, #HpF, Hdep, #HnA⟩)
   · subst Herr
     (try wp_auto)
     iunfold resPostM at Hri
@@ -119,8 +119,8 @@ theorem EtcdServer.raftRequest.wp_proof
         isplitr
         · ipureintro; exact Hwire
         ihave #HaT := authnErrM_of_admin (GF := GF) E.authOn E rq' (GoInterface.ok ei) Hstep.1.1
-        iapply (appliedErrM_intro E.authOn E ρ rq' F _ res v L y y' .rejected hve Hnn Hstep Hao) $$
-          HL Hv [] Hcert HMint HtM HaT
+        iapply (appliedErrM_intro E.authOn E ρ rq' F _ (Qh hm) res v L y y' .rejected hve Hnn Hstep Hao) $$
+          HL Hv [] Hcert HMint HtM HQL HaT
         simp only [apply.applyResultIs]
         iexact Hrej
       · rw [hve] at HvE; exact absurd rfl HvE
@@ -144,8 +144,8 @@ theorem EtcdServer.raftRequest.wp_proof
         isplitr
         · ipureintro; exact Hwire
         ihave #HaT := authnErrM_of_ar (GF := GF) E.authOn E res rq' o skip v (GoInterface.ok ei) hve (by simp) $$ Hau Hv
-        iapply (appliedErrM_intro E.authOn E ρ rq' F _ res v L y y' (.dispatched o skip) hve Hnn
-          Hstep Hao) $$ HL Hv [Hans] Hcert HMint HtM HaT
+        iapply (appliedErrM_intro E.authOn E ρ rq' F _ (Qh hm) res v L y y' (.dispatched o skip) hve Hnn
+          Hstep Hao) $$ HL Hv [Hans] Hcert HMint HtM HQL HaT
         simp only [apply.applyResultIs, apply.dispatchResult, or_true, ↓reduceIte]
         isplitr
         · ipureintro; exact Hnn
@@ -212,7 +212,7 @@ theorem EtcdServer.raftRequest.wp_proof
       · ipureintro; exact ⟨rfl, Hne⟩
       isplitr
       · iexact HaE
-      iright; iframe HpF Hdep HnA
+      iright; iframe HpE HpF Hdep HnA
     · exact absurd rfl Hne
 
 end proof
