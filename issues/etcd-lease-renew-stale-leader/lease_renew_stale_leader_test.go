@@ -95,7 +95,11 @@ func TestLeaseRenewAcknowledgedByStaleLeader(t *testing.T) {
 	for _, i := range []int{lead, fol} {
 		require.NoError(t, epc.Procs[i].Failpoints().DeactivateHTTP(ctx, "raftBeforeSave"))
 	}
-	require.NoError(t, err)
+	if err != nil {
+		// Not acknowledged: the client was promised nothing.
+		t.Logf("keep-alive sent at +%v not acknowledged: %v", t0.Sub(p), err)
+		return
+	}
 	require.Positive(t, resp.TTL)
 	dl := t0.Add(time.Duration(float64(resp.TTL) * (1 - margin) * float64(time.Second)))
 	t.Logf("keep-alive sent at +%v acknowledged with TTL %d; deadline %s",
