@@ -110,7 +110,9 @@ connection in a goroutine of its own and the checker forks clients without end, 
 limit is Go's. One fewer than Go's limit, an artifact of Perennial's `RWMutex` model: bbolt's writer
 takes one more reader slot of `mmaplock` beyond the live threads (the read lock of `freepages`' internal
 read transaction, at a rollback under `NoFreelistSync`), which the model counts against the readers
-although Go admits it (no writer can be pending then; B10, #88, approved by Upamanyu). -/
+although Go admits it (no writer can be pending then; B10, #88, approved by Upamanyu). That read
+transaction is `db.freepages()`'s (bbolt `db.go:1492`), reached from `Tx.rollback` when the freelist is
+not synced (`tx.go:343`, `NoSyncReload`) and from `loadFreelist` at `Open` (`db.go:517`). -/
 def etcdapiThreads : Nat := Robustness.rwmutexMaxReaders - 1
 
 end bbolt_etcdapi

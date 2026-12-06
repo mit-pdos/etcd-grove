@@ -22693,6 +22693,42 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
   changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
   `specAt_of_M`, kept). Link: the plain and `+T` entries again.
+## 2026-12-06 — `fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update, in place; new lent forms `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`; the lens `walRowAt` gives a history that is not blank (B4-R R9, the restart path's WAL callees before `Open`)
+
+- **Spec.** `go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal`
+  (`Spec/go_etcd_io/etcd/server/v3/storage/wal/IsDirWriteableWal.lean`, proved, `wp_proofWal`, WAL Link). New, defs
+  tier, over the callee specs as hypotheses (`Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalProbeLent.lean`):
+  `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`; the lens `walRowAt` (same
+  file) strengthened. SpecPlan: no counterpart (its `IsDirWriteable` has no WAL view).
+- **Defect.** `specWal` took `walDiskAtI dir i d` held through the call and gave it back. A client whose WAL rests on
+  the server's keep slot (`srvFilesLent`, opened only atomically and given `notCrashed`) cannot hold it across a call,
+  so `bootstrap`'s `IsDirWriteable(cfg.WALDir())` (step (14) of `bootstrap.specRestartBranchAt`'s proof) had no lent
+  form. And `walRowAt` gave only `d.H ≠ []`, from which `Unsaved`'s `false` does not follow (a blank history may be
+  non-empty).
+- **Evidence.** `wp_proofWal` uses the state only at its start step (`walInv_existStart`: the claim pinned, the WAL
+  present); every later step (the `.touch` create and remove) is on the WAL directory's claim, not on the state. The
+  rows' facts give `¬ walBlank` (`walFilesFactsC_not_blank`, as `wal.Unsaved.wp_filesFw` uses at `0 < σ.commit`).
+- **Change (before → after).** `specWal`: binders `(R jr r dir nm i d qc)` → `(R jr r dir nm ic qc Q)`; pre
+  `… ∗ walUnlockedTok ∗ walDiskAtI dir i d` → `… ∗ walUnlockedTok ∗ (notCrashed -∗ AU <{ ∃∃ o, walDirIsI dir ic o }>
+  @ walAuMask, ∅ <{ walDirIsI dir ic o, COMM notCrashed ∗ ⌜o ≠ none⌝ ∗ Q o }>)` (`wal.Exist.spec`'s shape, the commit
+  saying a WAL is there); post `… ∗ walUnlockedTok ∗ walDiskAtI dir i d` → `… ∗ walUnlockedTok ∗ ∃ o, Q o`. The proof
+  fires the update at the start step (`walInv_existStartNc`, `walInvBody_existAU`). The owned form is its instance:
+  `walDiskAtI_auNc` (`Proof/…/etcdserver/bootstrapWalDirWriteable.lean`) builds the update from `walDiskAtI`, and
+  `bootstrapWalDirWriteable.spec` (unchanged) is proved through it. `walRowAt`'s `⌜d.H ≠ []⌝` → `⌜¬ walBlank (d.H.map
+  WalOpG.toM)⌝` (`wal.Exist.wp_filesLent`'s statement unchanged, its proof derives `d.H ≠ []`).
+  New: `walRowAt_auNc` (the update the lent rows give, committing unchanged: `⌜x ≠ none⌝ ∗ ⌜∃ d, x = some d ∧ ¬ walBlank
+  …⌝ ∗ Wt o`); `wal.Unsaved.wp_filesLent`: `{isPkgInit wal ∗ zapLoggerOk lg ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP ∗
+  walFilesH a ∗ walAreaHeld a qp} Unsaved(lg, a.dir) {b err, ⌜b = false⌝ ∗ Wt o ∗ walFilesH a ∗ walAreaHeld a qp}`;
+  `bootstrapWalDirWriteable.wp_filesLent`: `{isPkgInit fileutil ∗ Wt o ∗ srvFilesLent … ∗ walFilesH a ∗ walAreaHeld a
+  qp} IsDirWriteable(a.dir) {err, fmtErrorOkOrNil err ∗ Wt o ∗ walFilesH a ∗ walAreaHeld a qp}`; both given `↑Nk ⊆
+  walAuMask` and `walRowAt RowsT a iw o`. One spec per function: `IsDirWriteable` keeps the one WAL-level spec
+  (restated); the lent and owned forms are corollaries. `RecordSnapshotDrop` is not a callee before `Open` (a method of
+  the open WAL, in `openWALFromSnapshot` after `ReadAll`): no lent form here.
+- **Decision.** Adopted by the worker (94365971, B4-R R9): a proved spec restated stronger (the owned form an
+  instance), nothing trusted. Reach (fresh scan, scratch collection, all 10259 roots, no `--reuse`, on `0a88293493`):
+  `nomention` `IsDirWriteable.specWal`, `walRowAt`, `walRowAt_auNc`, `wal.Unsaved.wp_filesLent`,
+  `bootstrapWalDirWriteable.wp_filesLent`, `walDiskAtI_auNc`, `bootstrapWalDirWriteable.spec`: no axiom mentions any.
+
 ## 2026-12-06 — FIT (A) step 3a for Range and Txn: `txn.rangeRespRt` and `txn.respsRt` pin the unknown fields of their frozen contents (#81; branch `grpc-fit3b/2026-12-06`; decision coordinator-E #81 7454307679)
 
 - **Spec.** The definitions `txn.rangeRespRt` (`etcdserver/txn/ReplyRt.lean`) and `txn.respsRt`
