@@ -21656,6 +21656,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change:** notes/p2-authn.md §6 (ii).
 - **Decision:** approved by coordinator-E, #84 7448598929 (W1-W3, (ii), (iii) now; (iii) on condition of the `nomention tokenProviderOk` polarity record, notes/p2-authn.md).
 
+## 2026-12-06 — (iv) raft's `ErrStopped`/`ErrProposalDropped` with their message cells (#84 part 2, (A); extends (ii))
+
+- **Spec:** `isInitialized` (`Proof/go_etcd_io/raft/v3/Base.lean`, sealed; and `RaftNoAx`'s own `Base.lean`) gains
+  `"#ErrStoppedCell" ∷ EtcdGrove.errVarCell ErrStopped go!"raft: stopped" ∗ "#ErrPropDroppedCell" ∷ EtcdGrove.errVarCell
+  ErrProposalDropped go!"raft proposal dropped"` after the two `errorsNewVar`s; (ii)'s law `raft.errVarMsgs`
+  (`Spec/go_etcd_io/raft/v3/Api.lean`) gains the same two in its conclusion. `etc/api/raft.txt` unchanged.
+- **Defect:** `errorsNewVar` (a pointer and a WP of `Error()`) cannot tell raft's two variables from another
+  `errors.New` variable such as `auth.ErrAuthNotEnabled`; that takes the message cells (`errVarCell`, `errVarApart_of`),
+  which auth's and etcdserver/errors' variables export and raft's did not. (a6) needs it for `raftPropErrIs`'s errors.
+- **Evidence:** `raft.go` `ErrStopped = errors.New("raft: stopped")`, `node.go` `ErrProposalDropped = errors.New("raft
+  proposal dropped")`; nothing writes an `errorString`'s `s` after `New`.
+- **Change:** the three hand-written Inits (main, `RaftTla/`, `RaftNoAx/`) run raft's `errors.New` calls through
+  `EtcdGrove.wp_New_errorString_cell` (`Proof/errors/NewVarCell.lean`, the same proof keeping the cell) instead of
+  `errors.wp_New_errorString`; the copies regenerated (`etc/gen-raft-tla.py`, `etc/copy-part.py`). No axiom: a stronger
+  fact of a proved initializer. Text: `notes/p2-authn.md` §8 (iv) (on `p2-a3/2026-12-06`).
+- **Decision:** approved by coordinator-E, #84 7455392381 (with the `nomention isInitialized`/`raft.errVarMsgs` run, with
+  polarity, in the land request).
+
 ## 2026-12-06 — (iii) the token contract's `assign` error: not `ErrAuthNotEnabled` (#84 part 2, (A))
 
 - **Spec:** `auth/InvAuth.lean:776-823`, `tokenProviderOkA`/`tokenProviderOk` (a definition; met by the proved simple and
