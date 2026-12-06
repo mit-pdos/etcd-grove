@@ -476,6 +476,7 @@ theorem NewServer.specR_of_RAt (h : NewServer.specRAt (GF := GF) (hG := hG)) :
     iframe %Hdisk
     iframe %Hmmap
     iframe #
+  inext
   iintro %srv %err Hpost
   iapply HΦ
   icases Hpost with (Hl | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq, Hrest⟩)
