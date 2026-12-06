@@ -282,8 +282,9 @@ theorem EtcdServer.apply.wp_proofOn
   obtain ⟨γa, hM⟩ := hP
   have hAuthOn : E.authOn = true := by rw [apply.AEnv.authOn_eq, hM]; rfl
   -- the mode on: the rows at `true` (`srvApplyKVOn`, `kvAppliedOn`)
-  rw [hAuthOn, logShapeM_true] at hEok
-  rw [hAuthOn]
+  try rw [hAuthOn] at hEok
+  try rw [logShapeM_true] at hEok
+  try rw [hAuthOn]
   simp only [srvApplyKVM_true, kvAppliedM_true, srvRunH_apply_spec]
   wp_start as ⟨Hrtm, #Hsrv, #Hbw, #Hes, #Hents, Hst, Hbe, Happ, Hcs, #Hcv0, Hlr, Hgr, Hrdk, HKV, Hao, #Hlog0, #Hbc,
     #HWP, #HWA0, Hfs, Hka, HRS, #Hkb, %Hg0, Hdv, #Hdvr, Hrun, HAR, HtokR, #Hsup⟩
@@ -1334,7 +1335,7 @@ theorem EtcdServer.apply.wp_proof
   | offN γo =>
     -- (no-mode N3 m5a) every server runs its store (`isServerM`'s `E.authMode.isOn`)
     have hio : E.authMode.isOn = false := by rw [hm]; rfl
-    iintro %Φ ⟨-, -, #Hsrv, -⟩ -
+    iintro %_ %_ %_ %_ %_ %_ %_ %Φ ⟨-, -, #Hsrv, -⟩ -
     iapply (isServerM_off s γ ci TM E ρ γr _ hio) $$ Hsrv
   | on γa => exact hOn s γ ci TM E ρ b es ents ms f0 ep cs rac st a at0 x γr rp A γp dv w g sa rt ⟨γa, hm⟩
 

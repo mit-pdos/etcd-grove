@@ -73,14 +73,15 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iframe Hobj Hlive
   (try wp_auto)
   rcases err with ei | _
-  · (try wp_auto)
-    -- (no-mode N3 m5a) an error means the store answered enabled; at `au = false` it never does
+  · -- (no-mode N3 m5a) an error means the store answered enabled; at `au = false` it never does
     have hne : (GoInterface.ok ei : GoInterface) ≠ GoInterface.nil := by intro h; cases h
     ihave #Hen := Hoff $$ %hne
-    cases hon : γr.kv.au
-    · imod isServerReadM_enabledFrom_true _ s E γr n hon $$ [$Hsr $Hen] with %hf
+    rcases Bool.eq_false_or_eq_true γr.kv.au with hau | hon
+    rotate_left
+    · ihave Hf := isServerReadM_enabledFrom_true _ s E γr n hon $$ [$Hsr $Hen]
+      imod Hf with %hf
       exact hf.elim
-    have hau : γr.kv.au = true := hon
+    (try wp_auto)
     iapply HΦ
     iframe HRD Hst Hrk
     iright
@@ -117,9 +118,10 @@ theorem EtcdServer.LeaseLeases.wp_proof
       iapply BigSepL.bigSepL_nil.2; itrivial
   wp_for IH
   wp_if_destruct
-  · have hjl : (sint.Z j).toNat < ls.length := by unfold sint.nat at Hsll; word
+  · have Hif' : sint.Z j < sint.Z sl.len := by first | exact Hif | simpa using Hif
+    have hjl : (sint.Z j).toNat < ls.length := by unfold sint.nat at Hsll; word
     obtain ⟨x, Hx⟩ : ∃ x, ls[(sint.Z j).toNat]? = some x := ⟨_, List.getElem?_eq_getElem hjl⟩
-    have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj.1, Hif⟩
+    have Hbnd : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z sl.len := ⟨Hj.1, Hif'⟩
     simp only [Hbnd, _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z j) _ _ x.1 Hj.1 $$ [Hsl] as Hsl
     · iframe; ipureintro; simp only [List.getElem?_map, Hx, Option.map_some]
@@ -149,8 +151,9 @@ theorem EtcdServer.LeaseLeases.wp_proof
     iexists _, x.2
     iframe
     ipureintro
-    simp only [List.length_take, List.getElem?_map, and_true]
+    simp only [List.length_take, List.getElem?_map, _root_.and_true]
     rw [Nat.min_eq_left (Nat.le_of_lt hjp), Hx]; rfl
+  have Hif' : ¬ sint.Z j < sint.Z sl.len := by first | exact Hif | simpa using Hif
   have hall : ps.take (sint.nat j) = ps := by
     apply List.take_of_length_le; rw [Hj.2.2]; unfold sint.nat at *; word
   rw [hall] at *
