@@ -5621,3 +5621,15 @@ copies under its later anyway). **The general fix**: that lemma in `Perennial/Pr
 - Review: `notes/axiom-review/bytes-newreader.md`. Coordinator-E, #89 7441270222.
 
 **The general fix** (a Perennial change on its own): translate `bytes/reader.go` with its bodies (at least `NewReader`, `Len`, `Read`, `Size`), as `bytes.Buffer`'s are since mit-pdos/perennial#670. With it, `bytes.NewReader.wp_proof` is proved over the translation (`&Reader{b, 0, -1}`), and the axiom retires.
+
+## `ghostMapElem_op`: a ghost map entry splits at any `DFrac` composition (2026-12-06, B4-R (P1))
+
+**Needed by** the file extension's path claims at an unknown fraction (`GooseLang/Ext/Fs/TreeSharedClaims.lean`:
+`osNames_dfracHalf`, `osSpine_dfracHalf`, `osPathS_dfracHalf`), which B4-R (P1)'s `crashK.srvOpen0Lent` uses to keep a
+share of a `nameAtFQJ`'s directory side (whose `osPathS` is at an existential `DFrac`). Perennial's
+`Perennial/Ghost/GhostMap.lean` has the `own` case (`ghostMapElem_fractional`) and the joining direction at any `DFrac`
+(`ghostMapElem_combine`), not the splitting direction. Worked around locally by `Fs.gElem_op`
+(`GooseLang/Ext/Fs/Ghost.lean`, marked as a local copy): `gElem hL γ k (dq1 • dq2) v ⊣⊢ gElem hL γ k dq1 v ∗ gElem
+hL γ k dq2 v`, proved as `ghostMapElem_combine` is (`HeapView.frag_op_eqv`, `Agree.idemp`, `own_op`). **The general
+fix**: `ghostMapElem_op (k γ dq1 dq2 v) : k ↪[γ]{dq1 • dq2} v ⊣⊢ k ↪[γ]{dq1} v ∗ k ↪[γ]{dq2} v` in `GhostMap.lean`
+(perhaps with a `CombineSepAs`/`IntoSep` instance); `gElem_op` becomes a one-line corollary. Not proposed yet.

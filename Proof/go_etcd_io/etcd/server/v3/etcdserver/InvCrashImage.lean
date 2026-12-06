@@ -599,8 +599,8 @@ crash promise is the old file `i0` or the snapshot's `is` (`durOldNew`, minted b
 def bkRenNameHQ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (J i0 is : Fs.Ino) (r : Qp) : IProp GF :=
   iprop(∃ h : NamesH, osNames J (.only [go!"db"]) (DFrac.own r) h ∗ nameCrash h J go!"db" (durOldNew i0 is))
 
-/-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half). -/
-def srvRowShare : Qp := (1 : Qp).half
+-- `srvRowShare` (the rows' share of a name's claim, `½`): in `InvRestart.lean` since (G1) = (B1) (2026-12-06), which
+-- names it in `bootOkRK`'s `Hpath`.
 
 /-- (R2, decision (4), etcd-grove-03 #50 7440349588) **A backend generation is live** (exclusive, timeless): the whole
 `Bool` ghost variable `γr` at `false`. The rows hold it while `db` names that generation's file (`srvBkRowT`); the

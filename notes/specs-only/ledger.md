@@ -20659,3 +20659,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** OK: coordinator-E #81 7446942333 (texts 1–6, the shared argument; a short fresh non-author review with
   Go checks: the sweep's injections at each level no longer admitted by `send`, `watchReqWireLen` bounds `proto.Size`
   of every admitted message).
+
+## 2026-12-06 — `bootOkRK`'s `Hpath` at the open's mode tag: the crash-mode open keeps code's half of the backend path's claim (B4-R R4 (G1) = (B1); decided, coordinator-E #50 7448393024)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRestart.lean` (`bootOkRK`, its row `Hpath`; reached by `axiom
+  bootstrap.wp_proofRestart` only through `bootOkR := bootOkRK … none`). `srvRowShare` moves from `InvCrashImage.lean`
+  down to `InvRestart.lean` (name, namespace and body unchanged), so that `bootOkRK` can name it.
+- **Defect.** `"Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')` is the whole claim on `db`
+  (`nameAtF` at fraction 1). After a crash-mode open the slot's rows keep `½` of that claim (`srvOpen0Lent`'s commit
+  closes the `.open0` row with it, and `bkRowNext.law` needs it through the restart), so code never holds the whole
+  claim: `bootOkRK … (some _)` was unprovable, and `bootstrap`'s crash-mode caller could not end there.
+- **Change** (meaning unchanged at `none`). Before: `"Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf
+  cfg.DataDir')`. After: `"Hpath" ∷ (match t with | none => backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') |
+  some _ => ∃ J, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J)`. `bootOkR … = bootOkRK …
+  none …` stays `rfl` (`bootOkR_eq`), and the `none` arm reduces by `rfl` to the old row, so the axiom's text is
+  unchanged.
+- **Decision.** (B1) decided by coordinator-E (#50 7448393024); a non-author `axiom` review before landing, arranged by
+  coordinator-E. Reach: see `notes/etcd-crash-b4r-r4.md` (START HERE).

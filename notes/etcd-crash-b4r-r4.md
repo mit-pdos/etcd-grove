@@ -202,7 +202,36 @@ renStep src dst γ s1 s2 Qr` with `fracRest c s` (`c + s = 1`, or `c = 1` and no
 `fileAtI dst c2 is D ∗ fileFreeQ src c1`; `renStep`'s update is over code's lent `l` plus the caller's share `s`
 (`fracPlus`). `OpenSnapshotBackend.spec`/`rsbRecPreM` pass `none none`/`1` (plain) for now.
 
-**START HERE (2026-12-06, crash-mode `bootstrapBackend` arm session; branch `b4r-r4/2026-12-05`; STOPPED on two design
+**START HERE (2026-12-06, (P1) and (G1) = (B1) session; branch `b4r-r4/2026-12-05`; (G2) = (P1) decided locally by the
+upamanyus worker, (G1) = (B1) decided by coordinator-E #50 7448393024; a non-author `axiom` review of (B1) comes before
+landing, arranged by coordinator-E).**
+- **(P1) done (no spec text).** `crashK.srvOpen0Lent` (`KBStep.lean`) now returns, in its `Qc`, code's half of the
+  backend path's claim with it: `newFileM dst false B.Dn (Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J)) …
+  (.crash B.i0 …)`. Before the open it splits off half of the directory side (`osPathS_dfracHalf`, `osCallPerm_halves`),
+  keeps it in the update's coinductive state, and the commit hands back code's half of `osNames` (it was dropped)
+  with it. New lemmas, in the file extension (ours, `GooseLang/Ext/Fs`): `dfracHalf`, `dfracHalf_op`,
+  `osNames_dfracHalf`, `osSpine_dfracHalf`, `osPathS_dfracHalf` (`TreeSharedClaims.lean`), `osCallPerm_halves`
+  (`TreeShared.lean`), over `Fs.gElem_op` (`Ghost.lean`): a LOCAL COPY of a fact about Perennial's `ghostMapElem`
+  (the split at any `DFrac` composition), noted in `notes/perennial-changes.md` ("`ghostMapElem_op`").
+- **The recovery bundle from what the open returns** (`dist/crash/RecPreK.lean`): `srvBPathQ_of_open0` (`tagIno γd
+  (some i0) ∗ onFs (nameAtFQJ path srvRowShare i0 J) ⊢ bPathQ γd path srvRowShare J`); `srvRsbRecPreK` takes `tagIno γd
+  (some B.i0) ∗ onFs (nameAtFQJ … srvRowShare B.i0 B.J)` in place of `bPathQ … B.J` (a lemma, no spec); and
+  `srvRecBundleK`, **the end-to-end check**: `OpenBackend`'s crash output `openOutM … (Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ
+  …)) (.crash B.i0 …)` with the inode tag and `notCrashed` gives, through `srvStopLent`, `srvRsbRecPreK`'s
+  `rsbRecPreM … γo.db … srvRowShare (some srvRowShare) (srvRecMode γ B gic) (Wt ⟨w, .open1 j⟩) …`. Proved.
+  `srvRecLent` needed no change (it does not take the path).
+- **(G1) = (B1) done (ledger 2026-12-06 "`bootOkRK`'s `Hpath` at the open's mode tag").** `bootOkRK`'s row: `"Hpath" ∷
+  (match t with | none => backend.bPath d.γB.db path | some _ => ∃ J, backend.bPathQ d.γB.db path srvRowShare J)`;
+  `bootOkR_eq` stays `rfl`. `srvRowShare` moved from `InvCrashImage.lean` down to `InvRestart.lean` (same name and body),
+  `InvRestart` now imports `backend.RenStep`, which `etc/api/backend.txt` lists as importable (five modules already
+  imported it, so `api-check` was failing on the branch; now 0 errors).
+- **Build and gates:** Full VM build 74049 jobs exit 0; tcb-report --check matches (313 axioms, 0 sorries, 63 opaques, unchanged); tier ok (202), bounds ok (379), api-check backend 0 errors. Fresh reach scan (all 10204 roots; nomention of bootOkRK bootOkR srvRowShare bPathQ srvOpen0Lent srvRsbRecPreK srvBPathQ_of_open0 srvRecBundleK gElem_op dfracHalf osNames_dfracHalf osSpine_dfracHalf osPathS_dfracHalf osCallPerm_halves): one axiom, `bootstrap.wp_proofRestart`, mentions bootOkRK, bootOkR, srvRowShare and bPathQ; its statement names only `bootOkR` (= `bootOkRK … none`, post); no axiom or spec names `bootOkRK` at `some`; srvRowShare and bPathQ are reached through the body of `bootOkRK` (the `some` arm, dead at `none`: the scanner walks bodies without reducing the match). No other axiom mentions any changed name
+- **Next:** `bootstrapBackend.specRestartAtM` (ledger first), now targeting the backend-level post with `openOutM … md0`
+  in place of `bootBackendRowsR`'s `Hpath` (the shape in the previous START HERE); with (B1), its crash instance's
+  caller ends at `bootOkRK … (some _)` (`Hpath`'s `some` arm from `srvOpen0Lent`'s `Qc` and the tag:
+  `srvBPathQ_of_open0` on the `.kept` path; on the recovery path, `RecoverSnapshotBackend`'s post). Not started.
+
+**Earlier START HERE (2026-12-06, crash-mode `bootstrapBackend` arm session; branch `b4r-r4/2026-12-05`; STOPPED on two design
 questions, (G1) and (G2) below, for 03 / coordinator-E; (Q2) still open with 03/b57933be).**
 - **Done: `bootstrapBackend.existNamed.law` (ledger 2026-12-06), proved.** The arm's first file step is
   `fileutil.Exist(cfg.BackendPath())` (`bootstrap.go:256`), whose law `existHolds` takes the whole `backend.fileHolds`;

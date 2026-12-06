@@ -508,7 +508,7 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
         (srvRowsP dd B (bkPayload γ B.ρo B.Dn B.Dn) (fun g => srvKBWF γ B.ρo B.γm B.γf g B.Dn)) ∗
       kbStepI (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC ∗ savedPredOwn gic DFrac.discard IC ∗
       onFs (nameAtFQJ dst srvRowShare B.i0 B.J) ∗ Wt ⟨w, .settled⟩ ⊢
-    newFileM dst false B.Dn (Wt ⟨w, .open0⟩) P W Pk
+    newFileM dst false B.Dn (iprop(Wt ⟨w, .open0⟩ ∗ onFs (nameAtFQJ dst srvRowShare B.i0 B.J))) P W Pk
       (.crash B.i0 (srvKBWF γ B.ρo B.γm B.γf B.γr B.Dn) IC gic B.γt rfl (fun _ _ => inferInstance)) := by
   rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
   · simp only [onFs_none hfs]
@@ -533,6 +533,10 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     have h1 := congrArg baseOf (hpath.symm.trans hdst)
     rwa [Fs.baseOf_child' _ _ hb, Fs.baseOf_child' _ _ hdb] at h1
   subst hbdb
+  -- code keeps half of the directory's side (its path and call permission) for the half of the claim the commit
+  -- hands back ((P1))
+  icases osPathS_dfracHalf R d dq B.J $$ Hp with ⟨Hp, Hp2⟩
+  icases (osCallPerm_halves (callKey R d) qc).1 $$ Hc with ⟨Hc, Hc2⟩
   iunfold srvFilesLent at Hlent
   isplitr
   · ipureintro; trivial
@@ -546,13 +550,14 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
   · ipureintro; exact hi
   isplitl [Hp Hc]
   · iunfold nameDirF
-    iexists R, d, dq, qc
+    iexists R, d, dfracHalf dq, qc.half
     iframe Hinv Hsh Hp Hc
     ipureintro; exact ⟨hpath, hb, hfit⟩
   iapply osAUnc_coiter _ _ _ iprop(osNames B.J (.only [go!"db"]) (DFrac.own srvRowShare) h ∗
-      Wt ⟨w, .settled⟩) ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
-    $$ [] [$Hn $HW]
-  iintro !> ⟨Hn, HW⟩
+      Wt ⟨w, .settled⟩ ∗ osPathS R d (dfracHalf dq) B.J ∗ osCallPerm (callKey R d) qc.half)
+      ((((⊤ : CoPset) \ ↑(dbNs dst)) \ ↑osN) \ ↑osShN)
+    $$ [] [$Hn $HW $Hp2 $Hc2]
+  iintro !> ⟨Hn, HW, Hp2, Hc2⟩
   unfold osAUncPre
   iintro Hnc0
   -- the rows at `.settled`
@@ -598,11 +603,11 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
     · iexact HP
     try dsimp only
     imodintro
-    iframe Hn HW
+    iframe Hn HW Hp2 Hc2
   · -- commit: the rows closed at `.open0`
     iintro %u ⟨#Hrec, Hn⟩
     imod Hmcl with -
-    icases (hsplit h0).1 $$ Hn with ⟨-, Hn0⟩
+    icases (hsplit h0).1 $$ Hn with ⟨Hcode, Hn0⟩
     imod Hcl $$ %(⟨w, .open0⟩ : RowPh) %hle [HWal Hn0 Hl1 Hl2 Htok Hv Hv1 Hpend] [] with HW
     · isimp only [srvRowsT, srvBkRowT, onFs_some hfs, bkNameHQ]
       iframe HWal Hl1 Hl2 Htok Hv Hv1 Hpend
@@ -620,7 +625,11 @@ theorem srvOpen0Lent (Nk : Namespace) (Wt : RowPh → IProp GF) (γ : SrvRaft) (
       iexact Hrec
     try dsimp only
     imodintro
-    iexact HW
+    -- code's half of the claim, back with its kept half of the directory's side ((P1))
+    iframe HW
+    iexists R, d, go!"db", dfracHalf dq, qc.half, h0
+    iframe Hinv Hsh Hp2 Hc2 Hcode
+    ipureintro; exact ⟨hpath, hb, hi, hfit⟩
 
 /-! ### Task 4's wiring pieces (B4-R R4, 2026-12-05): the `.recover` bundle's lent parts and (T3a)'s code half -/
 

@@ -45,6 +45,7 @@ public import Spec.go_etcd_io.raft.v3.Api
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BaseRestartStor
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RenStep
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OpenWalDefs
 
 @[expose] public section
@@ -692,6 +693,10 @@ variable [MemStorReg GF]
 -- 2026-11-11, D2 (b)) as that method's proved post (`bootstrappedWAL__MemoryStorage.lean`); until
 -- then an opaque here.
 
+/-- **The rows' share of a name's claim** (etcd-grove-03 #50 7438061588: the constant `½`; code holds the other half).
+(Moved here from `InvCrashImage.lean` by (G1) = (B1), 2026-12-06: `bootOkRK`'s crash-mode `Hpath` names it.) -/
+def srvRowShare : Qp := (1 : Qp).half
+
 /-- **The bootstrapped record of a restart** (DRAFT, R2c; `bootOk`'s restart case, L3): `bootOk`
 with the changes marked `[R2c]`: no peers (so `RestartNode`), the storage rebuilt from the WAL's
 records `σ` (`memStorRestarted`), the cluster's members recovered from the image's buckets at its
@@ -948,7 +953,12 @@ def bootOkRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft
     -- `storage.OpenSnapshotBackend` renames a received image onto it (`os.Rename`'s axiom takes it)
     -- (S5, 2026-11-18) the claim on that name, naming the backend's file (`backend.bPath`, made of
     -- the stopped image's `srvFiles` file, which the restart's `bootstrap` opens)
-    "Hpath" ∷ backend.bPath d.γB.db (config.backendPathOf cfg.DataDir') ∗
+    -- (B4-R R4 (G1) = (B1), 2026-12-06, coordinator-E #50 7448393024) at the open's mode tag `t`: plain (`none`,
+    -- `bootOkR`), the whole claim as before; crash mode (`some _`), code's half (`srvRowShare`) in the directory `J`:
+    -- the slot's rows keep the other half through the restart (the crash law needs it)
+    "Hpath" ∷ (match t with
+      | none => backend.bPath d.γB.db (config.backendPathOf cfg.DataDir')
+      | some _ => ∃ J : Fs.Ino, backend.bPathQ d.γB.db (config.backendPathOf cfg.DataDir') srvRowShare J) ∗
     -- (restart S6 B2, 2026-11-14) the backend's file at the backend path (`bootOk`'s; Go: both paths
     -- open the backend in the shared `bootstrapBackend(cfg, haveWAL)` at `cfg.BackendPath()`), for
     -- the snapshot path's `srvSnapRes`
