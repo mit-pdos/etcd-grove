@@ -65,6 +65,37 @@ theorem pbTxnRequestU_send_intro (inp : Loc) (req : etcdserverpb.TxnRequest) (t 
   · ipureintro
     exact ⟨rfl, hn, hok, hw, Nat.le_trans (txnReqDepth_le_model c) hd⟩
 
+/-- **The registered model's `send` is the restated one's** (old `send` ⊢ new `send`, given the bound
+`grpcInvokerOk` asks next to it; true since the old `send` holds `txnReqFrozenAt`, ledger "S6T: the Txn
+request model's `send` frozen"). With `pbTxnRequestU_sendMarshals`, the registered `wireLen` bounds the
+encoding grpc's codec allocates. -/
+theorem pbTxnRequest_send_U (inp : Loc) (t : TxnModel) (hw : txnWireLen t < grpcMsgMax) :
+    (pbTxnRequest (GF := GF)).send inp t ⊢ |={⊤}=> (pbTxnRequestU (GF := GF)).send inp t := by
+  simp only [pbTxnRequest]
+  iintro ⟨%req, Hl, #Hf, %h⟩
+  iapply (pbTxnRequestU_send_intro inp req t h.1 hw h.2)
+  iframe Hl Hf
+
+/-- **The registered `wireLen` bounds the size of every message the registered `send` holds** (each
+reference counted): the request's frozen content `c` has `txnReqSize c ≤ txnWireLen t`
+(`txnReqSize_le_wire`), and `txnReqSize` is the instance's size (`PbTxnRequestCodecOkLinked`). -/
+theorem pbTxnRequest_send_size (inp : Loc) (t : TxnModel) (hw : txnWireLen t < grpcMsgMax) :
+    (pbTxnRequest (GF := GF)).send inp t ⊢
+      ∃ (req : etcdserverpb.TxnRequest) (c : TxnReqC) (ps1 ps2 ps3 : List Loc),
+        inp ↦ req ∗ req.Compare' ↦*□ ps1 ∗ ([∗list] q;x ∈ ps1;c.compare, cmpRoC q x) ∗
+        req.Success' ↦*□ ps2 ∗ reqOpsRoC ps2 c.success ∗
+        req.Failure' ↦*□ ps3 ∗ reqOpsRoC ps3 c.failure ∗
+        ⌜req.unknownFields' = slice.nil ∧ txnReqToM c = t ∧ txnReqUfNil c ∧
+          txnReqSize c ≤ txnWireLen t⌝ := by
+  simp only [pbTxnRequest]
+  unfold txnReqFrozenAt
+  iintro ⟨%req, Hl, ⟨%c, %ps1, %ps2, %ps3, #H1, #Hc, #H2, #Hs, #H3, #Hf, %Hv⟩, %h⟩
+  obtain ⟨rfl, hn, hok⟩ := Hv
+  iexists req, c, ps1, ps2, ps3
+  iframe Hl H1 Hc H2 Hs H3 Hf
+  ipureintro
+  exact ⟨h.1, rfl, hn, txnReqSize_le_wire c hn hok hw⟩
+
 theorem pbTxnRequestU_send_own (inp : Loc) (t : TxnModel) :
     (pbTxnRequestU (GF := GF)).send inp t ⊢ ∃ v : etcdserverpb.TxnRequest, inp ↦ v := by
   rw [pbTxnRequestU_send]
