@@ -99,13 +99,21 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
   · isplitr
     · rw [← HρRaft]; iexact Hsrl
     iframe Himg Hrt Hsh Hrd
-  · have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0
+  · have hA : ⊢ |={⊤}=> ∃ γl : GName, ⌜γl ∉ ([] : List GName)⌝ ∗
+        ghostMapAuth (GF := GF) γl (1 : Qp).half (∅ : GMap Bool lease.LessorGV) ∗ lease.lessorSlot γl :=
+      lease.lessorSlot_alloc (Gg := hG.goose_globalGS) ⊤ []
+    imod hA with ⟨%γl, -, Hl, Hslot⟩
+    have h' := hRAt cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M γl HρRaft HrN Hrule Hnsm Hc0 Hch0
       Hlog0 Hkcmp Hcbl Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc
       Hdirs Hlbc Hbco Hfnc Hdwd Hbwb
     ihave #HbootR := bootstrapAtR_of_restart cfg U γ id N dir σ i A D M $$ HbootG
     icases HcT with ⟨HcT, HsK⟩
     iapply h' $$ [-HΦ HcT HsK]
-    · iframe
+    · isplitl [Hl Hslot]
+      · isplitl [Hl]
+        · iexact Hl
+        iexact Hslot
+      iframe
       iframe %Hγn
       iframe %Haufit
       iframe %Hbuq
@@ -115,7 +123,17 @@ theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG))
     inext
     iintro %srv %err Hq
     iapply HΦ
-    iframe HcT HsK Hq
+    iframe HcT HsK
+    icases Hq with (Hq | ⟨%He, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀, %A', %D', %Hq, Hrest⟩)
+    · ileft; iexact Hq
+    iright
+    isplitr
+    · ipureintro; exact He
+    iframe Htok
+    iexists γA, ci, TM, E, γrn, b, γk, τ, at₀, A', D'
+    isplitr
+    · ipureintro; exact ⟨Hq.1, Hq.2.1, Hq.2.2.1⟩
+    iexact Hrest
   · -- WIP (etcd-dist D6 T4): the image not a graceful one; see the file header.
     sorry
 
