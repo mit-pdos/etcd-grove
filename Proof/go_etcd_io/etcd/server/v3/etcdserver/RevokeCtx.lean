@@ -396,6 +396,29 @@ theorem admStates_disabled (γk : KVNames) (L : List EntryModel) (h : noAuthEnab
   subst hx
   exact srvAuthSt0_enabled
 
+/-- `auth.authStateAt_capped`, without the auth package's assumptions (which that file's section
+includes in every theorem, unused). -/
+theorem authStateAt_capped' (st : Loc) (R : IProp GF) (γa : auth.AuthNames) (i : Nat)
+    (s : auth.AuthState) (E : CoPset) (hE : ↑(nroot.@"authRev") ⊆ E) :
+    auth.authInv (GF := GF) st R (.on γa) ∗ auth.authStateAt γa i s ={E}=∗
+      ∃ C, auth.capLb γa C ∗ ⌜C[i]? = some s⌝ := by
+  iintro ⟨#Hinv, #Hs⟩
+  iunfold auth.authInv at Hinv
+  icases Hinv with ⟨-, #Hrev, -⟩
+  iinv Hrev with Hi Hclose
+  iunfold auth.revInv at Hi
+  icases Hi with ⟨%r, >Hr, Hv, >Hc, Hf⟩
+  iunfold auth.revCur at Hc
+  icases Hc with ⟨%stc, Hc, %Hrc, %hh, Hq, #Hcl⟩
+  ihave %Hlk := auth.authHistRev_lookup γa hh i s $$ Hq Hs
+  imod Hclose $$ [Hr Hv Hc Hq Hf] with -
+  · inext; iunfold auth.revInv; iexists r; iframe Hr Hv Hf
+    iunfold auth.revCur; iexists stc; iframe Hc; isplitr
+    · ipureintro; exact Hrc
+    · iexists hh; iframe Hq Hcl
+  imodintro
+  iexists hh; iframe Hcl; ipureintro; exact Hlk
+
 /-- **At the deployment's auth setting `false`, every state the auth store records is disabled**
 (no-mode N3 m5a, 2026-12-06; `authStateAt_setup`'s path): the state is below the cap
 (`auth.authStateAt_capped`), which the tie keeps at the history of a committed log (`authHistTie`),
@@ -409,7 +432,7 @@ theorem authStateAt_disabled (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
   unfold authHistTie
   rw [hγa]
   iintro ⟨#Hrl, #Hkv, ⟨⟨%stl, %R, #Hinv⟩, #Htinv⟩, #Hs⟩
-  imod auth.authStateAt_capped stl R γa i st ⊤ (hT _) $$ [Hinv Hs] with ⟨%C, #HC, %hC⟩
+  imod authStateAt_capped' stl R γa i st ⊤ (hT _) $$ [Hinv Hs] with ⟨%C, #HC, %hC⟩
   · isplitl []
     · iexact Hinv
     · iexact Hs
@@ -479,9 +502,13 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave ⟨#Hq, #Hr⟩ := srvRevokeCtx_views s E ρ γr γg h $$ H
   ihave %hon := srvRevokeCtx_authOn s E ρ γr γg $$ H
   obtain ⟨γa, hγa⟩ := hon
-  ihave #Hauth := srvAuthAt_of_viewsM false s E ρ γr $$ [$Hq $Hr]
   ihave %hau := isServerReadM_au false s E γr $$ Hr
-  ihave #Hki := srvKVInvsM_of_readM false s E γr $$ Hr
+  ihave #Hki : srvKVInvsU s E γr $$ [Hr]
+  · iunfold isServerReadM at Hr
+    icases Hr with ⟨%vr, Hr⟩
+    iunfold srvReadFieldsAtM at Hr
+    icases Hr with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hk, -⟩
+    iexact Hk
   ihave #Hkv : srvKVInvs E γr $$ []
   · iunfold srvKVInvsU at Hki; icases Hki with ⟨#Hk, -⟩; iexact Hk
   iunfold srvKVInvs at Hkv
@@ -490,15 +517,24 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   icases H with ⟨#Hb, -, -, -, -⟩
   iunfold srvRevokeBuilt at Hb
   icases Hb with ⟨-, -, ⟨%stl, #Hauf⟩, -⟩
-  ihave ⟨%st, #Hst, #HAS⟩ := srvAuthAt_isAuthStore s E $$ Hauth
+  ihave ⟨%st, #Hst, #HAS⟩ : ∃ st : GoInterface, srvAuthStoreAddr s ↦□ st ∗
+      apply.isAuthStore st E.Pk E.f E.BkTie E.RD E.authMode E.RW $$ [Hr]
+  · iunfold isServerReadM at Hr
+    icases Hr with ⟨%vr, Hr⟩
+    iunfold srvReadFieldsAtM at Hr
+    icases Hr with ⟨-, -, -, -, -, -, -, #Has, #Hast, -⟩
+    iexists vr.auth; iframe Has Hast
   icombine Hauf Hst gives %e0
   subst e0
   iexists stl
   iframe Hauf
   ihave #HEn := apply.isAuthStore_isAuthEnabled $$ HAS
-  iintro !> %Φ HRD HΦ
+  iintro !> %Φ !> HRD HΦ
   iapply wp_fupd
-  wp_apply HEn $$ [HRD] as %b ⟨HRD, #Hv⟩
+  iapply HEn $$ [HRD] [HΦ]
+  · iexact HRD
+  inext
+  iintro %b ⟨HRD, #Hv⟩
   ihave #Hv' : auth.enabledVerdict (.on γa) b $$ [Hv]
   · rw [← hγa]; iexact Hv
   iunfold auth.enabledVerdict at Hv'
