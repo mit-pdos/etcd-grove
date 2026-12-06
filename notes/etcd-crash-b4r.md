@@ -17,6 +17,23 @@ and t7's `etcd-crash-t7.md` (T7-S1, T7-M6, CS-26, GC-1).
 - **`walCrashWal`** gains a last conjunct, `walCrashCl`. A file that unfolds it gets one more slot.
 - **Before/after:** `notes/etcd-restart-axioms-packet.md` §3; the ledger, 2026-12-05.
 
+## START HERE (agent B4R-W6, (a′) wiring, 2026-12-06; B4R-W5's (a′) entry below)
+
+- **Green.** fk-lean2, pin e52e, targets `…crash.{MemberBoot, MemberBootHolds, MemberCrashBoot}` on `6d53d7278a`:
+  28413 jobs, exit 0. `etc/tier-check.py --check`: ok. No axiom, `sorry`, opaque, premise or statement added.
+- **Done:**
+  - `srvKNOk` (`SrvKeep.lean`) gains `WalFs.InArea k.h.r k.h.dir "wal" ∧ cleanAbsPath k.h.r` after `IsUnder` (03's
+    decision). Nothing in the tree constructs `srvKNOk` today, so no producer had to change: `MemberSlotAlloc` and
+    the triple's slot moves produce none yet. Its one destructure (`MemberBoot.lean`) and `srvKNOk_reg` take it.
+  - `memberKeepR_crash_law_holds` concludes with `srvCrashImageK`. It keeps `treeSplitKW`'s `Hct'`, `#Hao'`,
+    `Hres'` and `#Hspd'`, and the root's first call half (`Hcr2`). It builds `bkNameF` with `osCommitLb_zero` and
+    `crashK.bkNameF_fresh … $$ Hsh1 Hlb Hdbn %i0 %hdb`, which goes to `Hcont`. The snapshot shares are no longer
+    halved: `snapDirOwnRaw` takes `q'`/`qc'` whole. It assembles `walImgRow` and `walAreaHeld_intro` (`osPathS_root`
+    on `Hsh1`) as `CrashImageKRFHolds` does, then applies `crashImage_ofR`. `hconv` is deleted.
+- **Left:** the slot wiring at `srvKeepRestart_alloc` (not started). When the triple's `.restart false → .restart
+  true` move produces a `srvKNOk` witness, it must supply `InArea`/`cleanAbsPath`, from `srvKeepRest`'s `hwa`
+  (`walAreaFacts B.a`). The landing of stages 3–5 together is per 03's decision.
+
 ## START HERE (agent B4R-W5, (a′) WIP, 2026-12-06; the stop entry below)
 
 - **(a′) written, commit `f9e4f7a44a` (WIP).** Build (fk-lean2, pin e52e) of `…crash.{BackendKeep, MemberSlotAlloc,
