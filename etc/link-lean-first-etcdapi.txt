@@ -75,3 +75,11 @@ bbolt_Tx__Rollback: @
 etcdapi_rollback: bbolt_Tx__Rollback
 # the server's answer (W3d, H28)
 etcdapi_answer: etcdapi_enc__byte1 etcdapi_enc__u64 etcdapi_enc__result etcdapi_send
+# the server's transactions (W3c, H29; linked once `server.runOp` and `end` are proved: their callees
+# here are provisional, to be set by their proofs)
+etcdapi_server__runOp:
+etcdapi_end_:
+bbolt_DB__View: @
+bbolt_DB__Begin: @
+etcdapi_server__view: bbolt_DB__View etcdapi_server__runOp =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds
+etcdapi_server__oneShot: bbolt_DB__Begin etcdapi_server__runOp etcdapi_end_ =srvRead_law_holds =srvRaise_law_holds =srvVals_law_holds =srvReset_law_holds
