@@ -2,8 +2,8 @@
 `encoder.encode` on the WAL's tail with no I/O error (unit `noioerr`, `notes/wal-units/noioerr.md`):
 `encoder.encode.specTail` over a semantics whose steps satisfy **no I/O error on chosen files**
 (`FsStepSat (NoIoErr Sio)`), coverage (a) for now (every file of the roots' trees, `∀ st i, Sio.ino st i`;
-`notes/decisions.md`, "fsExt: no I/O errors on chosen files"), the encoder's bytes and the record's frame
-ending at most at `maxBytes` (ext4's `s_maxbytes`, where a write fails with `EFBIG` whatever the premise).
+`notes/decisions.md`, "fsExt: no I/O errors on chosen files"), and steps that satisfy `NoFileMax Sio` (a covered
+write at or past `maxBytes`, ext4's `s_maxbytes`, only stalls: no `EFBIG`).
 Proved in `Proof/.../wal/encoder__encodeTailNoErr.lean`. Lean-first.
 -/
 module
@@ -41,7 +41,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.encoder.encode.specTailNoErr (Mr : 
   recSize (recOf ⟨t, hash.crc32.crc32c c d, d⟩) < 2 ^ 47 →
   out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩) <+: (tailStream Mr H md cuts).drop o0 →
   o0 + out.length ≤ sz → sz ≤ 0xffffffff000 →
-  o0 + (out ++ pend ++ frame (walRecEnc ⟨t, hash.crc32.crc32c c d, d⟩)).length ≤ maxBytes →
+  Nonempty (FsStepSat (NoFileMax Sio)) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ encEnv ∗ ownEncoder e (wal.fileWi f) c pend ∗
       walTailW (W := W) f fd name dir γ i H md cuts o0 sz out TailMetaW ∗ encRecIn rp t d }}
     (App (Val (e @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.encoder.ty @!!

@@ -950,8 +950,8 @@ theorem srv_valAfter_last (h : Fs.NamesH) (j : Fs.Ino) (K : Nat → Prop) (b : G
 theorem dbNameCrash_mono (j : Fs.Ino) (h : Fs.NamesH) (P P' : Option Fs.Node → Prop)
     (hP : ∀ v, P v → P' v) : dbNameCrash (GF := GF) j h P ⊢ dbNameCrash j h P' := by
   unfold dbNameCrash
-  iintro ⟨%n, #Hlb, %hp⟩
-  iexists n; iframe Hlb
+  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
+  iexists n, X; iframe Hlb HX
   ipureintro; exact fun K hK => hP _ (hp K hK)
 
 /-- **The crash promise after the create** of the file `i` at an absent `db`: every crash leaves `db` naming
@@ -962,8 +962,8 @@ theorem dbNameCrash_create (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino)
       dbNameCrash j (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur))
         (fun v => v = some (Fs.Node.file i) ∨ (v = none ∧ D = ∅)) := by
   unfold dbNameCrash
-  iintro ⟨%n, #Hlb, %hp⟩
-  iexists n; iframe Hlb
+  iintro ⟨%n, %X, #Hlb, #HX, %hp⟩
+  iexists n, X; iframe Hlb HX
   ipureintro
   intro K hK
   by_cases hKx : K x
@@ -974,6 +974,25 @@ theorem dbNameCrash_create (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino)
     rw [srv_valAfter_skip _ _ _ _ _ _ _ hKx]
     refine ⟨?_, hD⟩
     rw [hp K (fun xe hxe hlt => hK xe (by simp [Fs.NamesH.log, hxe]) hlt), hn]
+
+/-- **The crash promise after the create, the create committed** (#88 ask 2, `Open`'s sync): with the
+create's entry `x` committed (`osCommitted`, kept by every crash), every crash leaves `db` naming the file. -/
+theorem dbNameCrash_created (j : Fs.Ino) (h : Fs.NamesH) (x s : Nat) (i : Fs.Ino) :
+    dbNameCrash (GF := GF) j h (· = h.cur !! dbName) ∗ Fs.osCommitted x ⊢
+      dbNameCrash j (h.log x (crEnt j dbName i s) (<[dbName := Fs.Node.file i]> h.cur))
+        (· = some (Fs.Node.file i)) := by
+  unfold dbNameCrash
+  iintro ⟨⟨%n, %X, #Hlb, #HX, -⟩, #Hx⟩
+  iexists n, x :: X
+  iframe Hlb
+  isplitr
+  · iapply BigSepL.bigSepL_cons.2; iframe Hx HX
+  ipureintro
+  intro K hK
+  have hKx : K x := hK (x, crEnt j dbName i s, <[dbName := Fs.Node.file i]> h.cur)
+    (by simp [Fs.NamesH.log]) (.inr List.mem_cons_self)
+  rw [srv_valAfter_last _ _ _ _ _ _ _ hKx (.inl (by simp [crEnt, Fs.MetaOp.slots]))]
+  exact GMap.lookup_insert _ _ _
 
 /-- What `openFileC` knows at an absent name. -/
 theorem openFileC_none (h : Fs.NamesH) (b : GoString) (D : Data) :
@@ -1087,6 +1106,102 @@ theorem srvOpenAU_law_holds : srvOpenAU.law (GF := GF) := by
       imodintro
       iframe Hcell
 
+
+/-- **The boot phase's crash promise, copied out** (#88 ask 2; persistent and timeless): what `Server`
+keeps before `Open`, for `srvOpened.law`'s promise when `Open` finds the file. -/
+theorem srvBoot_nameCrash (g : Nat) (sn : SrvNames) (evs : List Ev) (h : Fs.NamesH) :
+    srvCtx (GF := GF) g sn ∗ srvCell sn (1 : Qp).half (.boot evs h) ⊢
+      |NC={⊤}=> srvCell sn (1 : Qp).half (.boot evs h) ∗ dbNameCrash sn.dir h (· = h.cur !! dbName) := by
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs', Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase
+  icases Hp with ⟨Hb, Hcl, >#HnC, Hf⟩
+  imod Hclose $$ [Hg Hc Hb Hcl Hf] with -
+  · inext
+    iexists evs', δ, SrvCell.boot evs h
+    iframe Hg Hc
+    dsimp only
+    iframe Hb Hcl HnC Hf
+  imodintro
+  iframe Hnc Hcell HnC
+
+/-- **`Open`'s return** (`srvOpened.law`): the opening phase's record stays as it is (`jx := n`, the later
+`stOf evs n = stEnd evs`); its half of the data agrees with the caller's (`boltCrashRec_take`,
+`boltStateV_agree`, `boltCrashRec_putSame`), so `D = D_n` and `c.ν0` is the caller's version; the claim
+the invariant holds agrees with the caller's (`osNames_agree`); the caller's promise replaces the
+opening's; the caller's half of the data, the closer and the claims go to `live`. -/
+theorem srvOpened_law_holds : srvOpened.law (GF := GF) := by
+  intro g sn γ i D h ht hlvl hcur
+  unfold srvCtx srvInv
+  iintro ⟨#Hsrv, Hcell, Hdb, #HnC, Htmp, #Hino, Hst, Hcl, #Hsy⟩ Hnc
+  ihave Hacc := inv_nc_acc (P := srvLive g sn) (Q := srvDead sn) srvN_sub_top $$ Hsrv
+  imod Hacc $$ Hnc with ⟨Hnc, Hl, Hclose⟩
+  unfold srvLive srvCell
+  imod later_exists_except0 $$ Hl with ⟨%evs, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%δ, Hl⟩
+  imod later_exists_except0 $$ Hl with ⟨%cc, Hl⟩
+  icases Hl with ⟨>Hg, >Hc, Hp⟩
+  icombine Hcell Hc gives %hcc
+  obtain ⟨-, hcc⟩ := hcc
+  subst hcc
+  unfold srvPhase
+  icases Hp with ⟨>%hp, Hrec, Hx⟩
+  obtain ⟨hδ, hns⟩ := hp
+  imod later_exists_except0 $$ Hx with ⟨%h', Hx⟩
+  unfold dbClaim
+  icases Hx with ⟨>Hcl', -, -⟩
+  ihave %hh := Fs.osNames_agree _ _ _ _ _ _ $$ Hcl' Hdb
+  subst hh
+  -- the record's half of the data agrees with the caller's
+  ihave Hrec := later_mono (bbolt.boltCrashRec_take γ i (stEnd evs) (stEnd evs)) $$ Hrec
+  icases Hrec with ⟨%ν, Hh, Hhole⟩
+  icases Hh with >Hh
+  icases (bbolt.boltState_eq_V γ _ D).1 $$ Hst with ⟨%ν', Hst⟩
+  ihave %hag := bbolt.boltStateV_agree γ _ _ _ _ _ _ $$ [Hst Hh]
+  · iframe Hst Hh
+  obtain ⟨hD, hν⟩ := hag
+  subst hD hν
+  imod ghostVar_update_halves (SrvCell.live ⟨γ, i, ν', nCommits evs⟩) sn.cell _ _ $$ Hcell Hc
+    with ⟨Hcell, Hc⟩
+  imod Hclose $$ [Hg Hc Hhole Hh Hcl' Hst Hcl Hdb Htmp] with -
+  · inext
+    iexists evs, δ, SrvCell.live ⟨γ, i, ν', nCommits evs⟩
+    iframe Hg Hc
+    dsimp only
+    unfold srvRec srvXcl dbClaim
+    dsimp only
+    rw [Nat.sub_self, Nat.add_zero]
+    isplitl [Hhole Hh Hcl']
+    · isplitr
+      · ipureintro; exact ⟨Nat.le_of_eq hδ.symm, hns, hlvl⟩
+      isplitl [Hhole Hh]
+      · iexists nCommits evs
+        rw [stOf_nCommits]
+        isplitl [Hhole Hh]
+        · iapply bbolt.boltCrashRec_putSame; iframe
+        ipureintro; omega
+      iframe Hino Hsy
+      iexists h'
+      iframe Hcl' HnC
+      ipureintro; exact hcur
+    iframe Hst Hcl
+    iexists h', ht
+    iframe
+  imodintro
+  iframe Hnc
+  iexists ⟨γ, i, ν', nCommits evs⟩
+  iframe Hcell
+  ipureintro; exact ⟨rfl, rfl⟩
 
 theorem srvCommit_law_holds : srvCommit.law (GF := GF) :=
   fun g sn c q tok t Db S hns hwc hS hv => srvCommit_holds_ns g sn c q tok t Db S hns hwc hS hv
@@ -1224,10 +1339,10 @@ theorem dbName_crash (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocal
         Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) D tt V' := by
   iintro #Hsh Hr Hcl Hnc
   unfold dbNameCrash
-  icases Hnc with ⟨%n, #Hlb, %hP⟩
+  icases Hnc with ⟨%n, %X, #Hlb, HX, %hP⟩
   ihave Hcls : Fs.osClaims L [((j, Fs.NameSet.only [dbName], h), DFrac.own (1 : Qp).half)] $$ [Hcl]
   · unfold Fs.osClaims dbClaim; iapply BigSepL.bigSepL_singleton.2; iexact Hcl
-  imod Fs.crashRest_region' Q L L' D tt V' R _ n ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb
+  imod Fs.crashRest_regionX' Q L L' D tt V' R _ n X ⊤ CoPset.subseteq_top $$ Hsh Hr Hcls Hlb HX
     with ⟨%hreg, Hr, -⟩
   imodintro
   iframe Hr
@@ -1551,8 +1666,10 @@ theorem srvCrash_law_holds : srvCrash.law (GF := GF) := by
     · unfold dbClaim; iexact Hdb1
     isplitr
     · unfold dbNameCrash
-      iexists 0
+      iexists 0, []
       iframe Hlb0
+      isplitr
+      · iapply BigSepL.bigSepL_nil.2; iempintro
       ipureintro
       intro K _
       rw [srv_namesOf_nil_valAfter V' hV2, srv_namesOf_cur]

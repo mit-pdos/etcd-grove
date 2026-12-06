@@ -30,8 +30,8 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 
 /-- **`w.saveState(s)` with no I/O error** (see the file header): `saveState.spec`'s success arms, `nil`
-returned, when the tail's stream (written and pending) plus the state's encoding and 64 bytes ends at most
-at `maxBytes`; the stream grows by at most that much. -/
+returned, over steps that satisfy `NoFileMax Sio`; the stream grows by at most the state's encoding and 64
+bytes. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specNoErr (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
   (∀ st i, Sio.ino st i) →
@@ -41,7 +41,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.saveState.specNoErr (P : WalPbI
     ((tailRecs Mr h.H h.md h.cuts)[(tailRecs Mr h.H h.md h.cuts).length - h.rest]?).map
       (fun x => (x.typ, x.data)) = some (stateType, Mr.encState hs) ∧
     (h.rest = 1 → walLastIdx (h.H.map WalOpG.toM) ≤ max (uint.nat h.enti) (uint.nat h.snapi))) →
-  h.o0 + h.out.length + h.pend.length + ((Mr.encState hs).length + 64) ≤ maxBytes →
+  Nonempty (FsStepSat (NoFileMax Sio)) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW ∗ P.hsIn hp hs ∗ ⌜hp ≠ null⌝ }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"saveState")) (Val #hp))
   {{ (err : GoInterface), RET #err;

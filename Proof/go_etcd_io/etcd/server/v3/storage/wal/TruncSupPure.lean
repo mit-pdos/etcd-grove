@@ -24,11 +24,6 @@ open Iris Fs WalEnc
 section pure
 variable [GooseExts]
 
-/-- The layout with its own last segment and write position. -/
-theorem tailLay_self {lay : WalLay} {pre : List SegG} {g : SegG} (hs : lay.segs = pre ++ [g]) :
-    tailLay lay pre g lay.wr = lay := by
-  cases lay; simp only [tailLay] at hs ⊢; rw [hs]
-
 /-- `WalsOk` and the directory keys across a step that leaves the layout as it was. -/
 theorem walsOk_self {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino} {s : AbsDiskState}
     {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat} {dir : GoString} {lay : WalLay}

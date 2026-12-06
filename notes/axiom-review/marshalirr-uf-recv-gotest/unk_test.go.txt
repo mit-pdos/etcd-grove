@@ -1,0 +1,193 @@
+package goreview
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"sync"
+	"testing"
+
+	oldproto "github.com/golang/protobuf/proto"
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+)
+
+// etcd's codec (server/v3/etcdserver/api/v3rpc/codec.go), verbatim minus metrics.
+type etcdCodec struct{}
+
+func (etcdCodec) Marshal(v any) ([]byte, error)      { return oldproto.Marshal(v.(oldproto.Message)) }
+func (etcdCodec) Unmarshal(data []byte, v any) error { return oldproto.Unmarshal(data, v.(oldproto.Message)) }
+func (etcdCodec) String() string                     { return "proto" }
+
+func unk(tag int, seed byte, n int) []byte {
+	b := protowire.AppendTag(nil, protowire.Number(1000+tag), protowire.BytesType)
+	return protowire.AppendBytes(b, bytes.Repeat([]byte{seed}, n))
+}
+
+// walk collects every message level's unknown bytes, depth-first.
+func walk(m protoreflect.Message, out *[][]byte) {
+	*out = append(*out, m.GetUnknown())
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if fd.Message() == nil || fd.IsMap() {
+			return true
+		}
+		if fd.IsList() {
+			l := v.List()
+			for i := 0; i < l.Len(); i++ {
+				walk(l.Get(i).Message(), out)
+			}
+		} else {
+			walk(v.Message(), out)
+		}
+		return true
+	})
+}
+
+func setAll(m protoreflect.Message, seed byte, size int, ctr *int) {
+	*ctr++
+	m.SetUnknown(append(unk(*ctr, seed, size), unk(*ctr+500, seed^0xff, size)...))
+	m.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if fd.Message() == nil || fd.IsMap() {
+			return true
+		}
+		if fd.IsList() {
+			l := v.List()
+			for i := 0; i < l.Len(); i++ {
+				setAll(l.Get(i).Message(), seed, size, ctr)
+			}
+		} else {
+			setAll(v.Message(), seed, size, ctr)
+		}
+		return true
+	})
+}
+
+func mkTxn(depth int) *pb.TxnRequest {
+	t := &pb.TxnRequest{
+		Compare: []*pb.Compare{{Key: []byte("k"), TargetUnion: &pb.Compare_Value{Value: []byte("v")}}},
+		Success: []*pb.RequestOp{
+			{Request: &pb.RequestOp_RequestPut{RequestPut: &pb.PutRequest{Key: []byte("a"), Value: []byte("b")}}},
+			{Request: &pb.RequestOp_RequestRange{RequestRange: &pb.RangeRequest{Key: []byte("a")}}},
+		},
+		Failure: []*pb.RequestOp{{Request: &pb.RequestOp_RequestDeleteRange{RequestDeleteRange: &pb.DeleteRangeRequest{Key: []byte("z")}}}},
+	}
+	if depth > 0 {
+		t.Success = append(t.Success, &pb.RequestOp{Request: &pb.RequestOp_RequestTxn{RequestTxn: mkTxn(depth - 1)}})
+	}
+	return t
+}
+
+type retained struct {
+	msg  proto.Message
+	snap [][]byte
+}
+
+type srv struct {
+	pb.UnimplementedKVServer
+	mu   sync.Mutex
+	keep []retained
+}
+
+func (s *srv) record(m proto.Message) {
+	var us [][]byte
+	walk(m.ProtoReflect(), &us)
+	snap := make([][]byte, len(us))
+	for i, u := range us {
+		snap[i] = append([]byte(nil), u...)
+	}
+	s.mu.Lock()
+	s.keep = append(s.keep, retained{m, snap})
+	s.mu.Unlock()
+}
+func (s *srv) Put(_ context.Context, r *pb.PutRequest) (*pb.PutResponse, error) {
+	s.record(r)
+	return &pb.PutResponse{}, nil
+}
+func (s *srv) Txn(_ context.Context, r *pb.TxnRequest) (*pb.TxnResponse, error) {
+	s.record(r)
+	return &pb.TxnResponse{}, nil
+}
+
+func run(t *testing.T, opts []grpc.ServerOption, size int) {
+	lis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &srv{}
+	gs := grpc.NewServer(opts...)
+	pb.RegisterKVServer(gs, s)
+	go gs.Serve(lis)
+	defer gs.Stop()
+	cc, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cc.Close()
+	kv := pb.NewKVClient(cc)
+	var wg sync.WaitGroup
+	for g := 0; g < 16; g++ {
+		wg.Add(1)
+		go func(g int) {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				seed := byte(g*31 + i)
+				ctr := 0
+				if i%2 == 0 {
+					req := mkTxn(3)
+					setAll(req.ProtoReflect(), seed, size, &ctr)
+					if _, err := kv.Txn(context.Background(), req); err != nil {
+						t.Error(err)
+					}
+				} else {
+					req := &pb.PutRequest{Key: []byte("k"), Value: []byte("v")}
+					setAll(req.ProtoReflect(), seed, size, &ctr)
+					if _, err := kv.Put(context.Background(), req); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+		}(g)
+	}
+	wg.Wait()
+	seen := map[*byte]int{}
+	levels := 0
+	for k, r := range s.keep {
+		var us [][]byte
+		walk(r.msg.ProtoReflect(), &us)
+		if len(us) != len(r.snap) {
+			t.Fatalf("msg %d: level count changed", k)
+		}
+		for i := range us {
+			levels++
+			if len(us[i]) == 0 {
+				t.Fatalf("msg %d level %d: no unknown bytes", k, i)
+			}
+			if !bytes.Equal(us[i], r.snap[i]) {
+				t.Fatalf("msg %d level %d: unknown bytes CHANGED", k, i)
+			}
+			p := &us[i][:cap(us[i])][cap(us[i])-1]
+			if o, ok := seen[p]; ok {
+				t.Fatalf("backing array shared: msg %d and %d", k, o)
+			}
+			seen[p] = k
+		}
+	}
+	fmt.Printf("size=%d msgs=%d message-levels=%d: all unknownFields unchanged, non-empty, unshared\n", size, len(s.keep), levels)
+}
+
+func TestEtcdCodec(t *testing.T) {
+	for _, sz := range []int{3, 200, 20000} {
+		run(t, []grpc.ServerOption{grpc.CustomCodec(etcdCodec{})}, sz) //nolint:staticcheck
+	}
+}
+
+func TestDefaultCodec(t *testing.T) {
+	for _, sz := range []int{3, 200, 20000} {
+		run(t, nil, sz)
+	}
+}

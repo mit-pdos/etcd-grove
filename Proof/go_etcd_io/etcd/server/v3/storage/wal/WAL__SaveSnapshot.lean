@@ -7,7 +7,7 @@
   size), their two specs each chosen at a call by whether `Sio` covers every inode (`CalleeCov.lean`),
   `ValidateSnapshotForWrite`, `Snapshot.GetIndex`, `MustMarshalMessage` of a `walpb.Snapshot`
   (`specWalSnap`), Perennial's `Mutex`. After the lock, the deferred `Unlock`'s resolution gives the later
-  credit with which the share gives the handle (`walOpenWS_acquire`, `walHdl_open`: with the fresh room when
+  credit with which the share gives the handle (`walOpenWS_acquire`, `walHdl_open`: with `NoFileMax`'s step guarantee when
   covered); the update commits at the next resolution on the unsealed handle (`walTail_append`: `w.snapi` is
   raised after the encode, so the committed handle's `walMaxSnapIdx ≤ snapi` fails in between); the record's
   frame fits the fresh room (its encoding below `2^40` bytes); the handle is rebuilt after the encode and the
@@ -141,7 +141,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hown Hlc] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hown Hlc
   imodintro
-  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hinc⟩
   -- `w.drop = nil` (R3-38: a write clears the pending drop; nil already, the shared handle's)
   icases (walRcp_iff P Mr w h.pc).1 $$ Hr with ⟨Hr, Hdrop⟩
   wp_auto
@@ -220,16 +220,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     ⟨[], by rw [List.append_nil]; exact hguard⟩
   have hfrm := frame_walRecEnc_tight snapshotType (hash.crc32.crc32c (h.crc Mr) (Mr.encSnap md al))
     (Mr.encSnap md al) (by decide) (by omega)
-  have hroom' : walCov Sio → h.o0 + (h.out ++ h.pend ++ frame (walRecEnc ⟨snapshotType, hash.crc32.crc32c (h.crc Mr)
-      (Mr.encSnap md al), Mr.encSnap md al⟩)).length ≤ maxBytes := by
-    intro hcv
-    have := hroom hcv
-    have : (2 : Nat) ^ 41 ≤ walFreshRoom := by unfold walFreshRoom maxBytes; omega
-    simp only [List.length_append] at *
-    omega
   wp_apply (walCov_encodeTail Mr wp_encodeTail wp_encodeTailNE R jr r e f fd name dir h.γ h.ino
       (h.H ++ [WalOpG.snap md al]) h.md h.cuts h.o0 h.sz h.out h.pend (h.crc Mr) _ snapshotType (Mr.encSnap md al)
-      (snap_recSize _ _ hsz) hpre hoff hszb (fun hcv => by have := hroom' hcv; omega))
+      (snap_recSize _ _ hsz) hpre hoff hszb hsat)
     $$ [Henc Hf Hfdo Hoff Htk Hm Hbs Hv «$r0»] as %err ⟨%pend', Henc, #Hrec, Hres⟩
   · iframe Harea Henv Henc
     isplitl [Hf Hfdo Hoff Htk Hm Hbs Hv]
@@ -325,12 +318,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen
     ipureintro
     exact ⟨Hen, Hlt, hsplit2, hfd, hs1, hs2, ⟨fun _ => hi1, hi2⟩, hi3⟩
-  have hroom2 : walCov Sio → h.o0 + out'.length + pend'.length ≤ maxBytes := by
-    intro hcv
-    have h1 := congrArg List.length heq
-    have h2 := hroom' hcv
-    simp only [List.length_append] at h1 h2 ⊢
-    omega
   have hst2 : h.st = walLastHS ((h.H ++ [WalOpG.snap md al]).map WalOpG.toM) := by
     rw [hmap, walLastHS_snap]; exact hD.2
   generalize hh2 : ({ h with H := h.H ++ [WalOpG.snap md al], out := out', pend := pend', sz := sz', snapi := sv, enti := ev } : WalHS) = h2
@@ -338,8 +325,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       h2.st = h.st ∧ h2.pc = h.pc ∧ h2.o0 = h.o0 ∧ h2.out = out' ∧ h2.pend = pend' ∧ h2.inc = h.inc := by
     subst hh2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   obtain ⟨eH, emd, ecuts, erest, est, epc, eo0, eout, epend, einc⟩ := e2
-  have hroom3 : walCov Sio → h2.o0 + h2.out.length + h2.pend.length ≤ maxBytes := by
-    rw [eo0, eout, epend]; exact hroom2
   have hrest3 : h2.rest = 0 := by rw [erest]; exact hD.1
   have hst3 : h2.st = walLastHS (h2.H.map WalOpG.toM) := by rw [est, eH]; exact hst2
   have hlenH : h2.H.length = h.H.length + 1 := by rw [eH]; simp
@@ -363,7 +348,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   · -- below the segment size: `sync`
     rw [decide_eq_true Hif]
     (try wp_auto)
-    wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir h2 hrest3 hroom3) $$ [Hh2] as %err Hres
+    wp_apply (walCov_sync P Mr wp_sync wp_syncNE R jr r w dir h2 hrest3 hsat) $$ [Hh2] as %err Hres
     · iframe Harea Hh2
     icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
     · -- synced: the handle back
@@ -373,10 +358,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← epc]
         iapply walHdl_close Sio P Mr w dir ({ h2 with out := h2.out ++ h2.pend, pend := [], sz := max h2.sz (h2.o0 + h2.out.length + h2.pend.length) } : WalHS) ⟨hrest3, hst3⟩ (by rw [emd]; exact hmd)
-          (fun hcv => save_room_small _ _ _ (by
-            have := save_hif h2.o0 h2.out.length ho3 Hif
-            have := hpu2.2.1
-            simp only [List.length_append, List.length_nil]; omega)) _ (einc.trans hinc)
+          hsat _ (einc.trans hinc)
         iframe Hh
         iapply (walRcp_iff P Mr w _).2
         iframe Hr Hdrop
@@ -432,7 +414,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     have hsz2 : h2.md.length + (Mr.encState h2.st).length < 2 ^ 42 := by
       have := hS h2.st; rw [emd]; omega
     wp_apply (wp_cut R jr r w dir h2 hrest3 hst3 (by rw [epc]; omega) hcuts hpw
-      hcpos (by rw [hlenH]; omega) hsz2 hcov hroom3) $$ [Hh2 Hdrop] as %err Hres
+      hcpos (by rw [hlenH]; omega) hsz2 hcov hsat) $$ [Hh2 Hdrop] as %err Hres
     · iframe Harea Hh2 Hdrop
     icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
     · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
@@ -444,7 +426,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← hpc']
         iapply walHdl_close Sio P Mr w dir h' ⟨hrest', by rw [hst', hH']; exact hst3⟩
-          (by rw [hmd', emd]; exact hmd) (fun _ => save_room_small _ _ _ hroom') _ (hinc'.trans (einc.trans hinc))
+          (by rw [hmd', emd]; exact hmd) hsat _ (hinc'.trans (einc.trans hinc))
         iframe Hh
         iapply (walRcp_iff P Mr w _).2
         iframe Hr2 Hdrop
