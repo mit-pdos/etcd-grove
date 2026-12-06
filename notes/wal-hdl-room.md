@@ -1,6 +1,38 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-7, 2026-12-06: KNE and the three WAL finishes written, UNBUILT; build RED upstream of them)
+## START HERE (WHR-8, 2026-12-06: plan step 1 COMPLETE, full build GREEN)
+
+- **Step 1 done.** Full `lake build` green (74537 jobs, after `e59c15df18`); `etc/tier-check.py --check` ok (191 known),
+  `etc/bounds-check.py --check` ok (380). Fixes: `ed8e7e937d` (TailWriter/W/WNE: the commit arm's `Hclose` takes
+  `segResF F' g'`, so `unfold segResF` before `rw [F' !! g'.ino = none]`; WHR-7's edit had replaced
+  `wp_tailPWriteStartW`'s body and `wp_tailPWriteFinishW`'s header in `TailWriterW.lean` with the finish body: restored
+  from `1600692aec~1`), `e59c15df18` (`NoErrSpecsRename.lean`: `wp_logStepSQ` takes the `hn : ¬ StallOp op` autoParam,
+  passed to `wp_logStepSWQ`). `lib/durable/Write.lean` (both) needed nothing.
+- **Step 2 survey (no edits).** The statements are already over the real semantics (`RobustWithAssumption
+  etcdEnvAssumption`, `etcdNetExtsReal`/`etcdFsExtsReal`); the six proofs closing with `etcdNetExts_robust`/
+  `etcdFsExts_robust` switch to `…_robust_stall`: `Proof/…/examples/{etcd/all,k8s/all,mvccfull,etcd/dist/putget,
+  etcd/dist/putgetk,etcd/dist/kvremote}/TopLevelRobustness.lean` (untrusted proofs). Their adequacy/instance plumbing
+  (`etcdNetExtsSemantics`/`etcdFsExtsSemantics`/`etcdFsSem`/`etcdFsSemOk`/`etcdFsExts_sat{,L}`) moves to
+  `etcdNetExtsStall`/`etcdFsExtsStall`: `lib/etcdstart/{FsExts,NetExts,NetExtsCrash,AdequacyMembers}.lean`, and
+  `etcd/all/{Adequacy,Disjoint,Results,TopLevelDefs}`, `k8s/all/{Adequacy,Disjoint,Results,TopLevelDefs}`,
+  `mvccfull/{Adequacy,Results,TopLevelDefs,TopLevelWitness}`, `etcd/dist/{AdequacyClient,BootBad,BootFactsSat,BootSkel,
+  PremiseWitness,TopLevelDefs,TopLevelWitness}`, `etcd/dist/crash/{ClusterStartCC,EtcdBootCOff,MemberCrashBoot,
+  MemberFirstShare}`, `etcd/dist/{kvremote,putget,putgetk}/{AdequacyClient,AdequacyMember,Start,TopLevelDefs,
+  TopLevelWitness}` (those that exist), `etcd/dist/server/AdequacyMember`, `k8s/dist/{BootBadLinked,BootLinked,BootSkel,
+  LocalDummy,TopLevelWitness}`, `bbolt/{etcdapi,netscw}/TopLevelDefs` (about 50 files; `grep -rln
+  'etcdFsSem\b\|etcdFsSemOk\|etcdNetExtsSemantics\|etcdFsExtsSemantics'`). New obligations: `FsSemOk`/`FsStepSat`
+  instances for `etcdFsSemStall` (step 1's generalization admits the stall step).
+  **One trusted text changes:** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/all/TopLevelRobustness.lean`
+  states its Iris premises over the restricted, stall-free semantics (lines 141-147):
+  before `letI := etcdNetExtsSemantics;` (twice: `Hprem₁`, `Hprem₂`; comment at 141 and header at 59 name it), after
+  `letI := etcdNetExtsStall;` (and the comments: "the file extension restricted by the environment assumptions, with the
+  proof-only stall, `etcdNetExtsStall`"), importing `lib/etcdstart/EnvTransfer` (a defs module). Unless those premises can
+  be transported from `etcdNetExtsSemantics` to `etcdNetExtsStall` (they contain WPs; no such transfer exists), k8s/all
+  cannot move without this change: needs approval. The other Spec `TopLevelRobustness` files name `etcdFsSem` only in
+  comments (etcd/all:43, etcd/dist:71, putget:63, k8s/all:52, k8s/dist:78), stale but harmless; `Premises.lean`,
+  `Robustness/`, `TrustedCode/` name neither.
+
+### Earlier START HERE (WHR-7, 2026-12-06: KNE and the three WAL finishes written, UNBUILT; build RED upstream of them)
 
 - **Commit `1600692aec` (WIP, not built green):** `wp_osPWriteFinishKNE` (`NoIoErrSpecs.lean`) takes `W`, a persistent
   peek `□ (W -∗ notCrashed -∗ |={E,Ei}=> notCrashed ∗ pwTok ∗ (pwTok ={Ei,E}=∗ W))` and the K accessor from `W`; its commit
