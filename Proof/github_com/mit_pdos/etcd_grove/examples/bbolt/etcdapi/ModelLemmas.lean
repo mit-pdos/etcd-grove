@@ -241,6 +241,134 @@ theorem drop_map_cons {α β : Type} (f : α → β) (l : List α) (j : Nat) (x 
   rw [List.getElem?_eq_getElem hj] at h
   rw [Option.some.inj h]
 
+/-! ## `rangeOf` -/
+
+section range
+variable [GooseExts]
+
+/-- `rangeOf`'s loop over the entries `l`, having collected `acc` (Go's loop, case for case). -/
+def rangeLoop (op : EOp) : List BoltEnt → List BoltEnt → List BoltEnt
+  | acc, [] => acc
+  | acc, p :: l =>
+    if go.GoStringLt p.1 op.Key' then rangeLoop op acc l
+    else if (op.End' = [] ∧ p.1 ≠ op.Key') ∨ (op.End' ≠ [] ∧ ¬ go.GoStringLt p.1 op.End') then acc
+    else if op.End' = [] ∨ (acc ++ [p]).length = op.Limit'.toNat then acc ++ [p]
+    else rangeLoop op (acc ++ [p]) l
+
+theorem rangeLoop_noEnd (op : EOp) (hE : op.End' = []) : ∀ (acc l : List BoltEnt), keySorted l →
+    rangeLoop op acc l = acc ++ (match l.find? (fun p => decide (p.1 = op.Key')) with
+      | some p => [p] | none => [])
+  | acc, [], _ => by simp [rangeLoop]
+  | acc, p :: l, hs => by
+    unfold keySorted at hs
+    rw [List.pairwise_cons] at hs
+    unfold rangeLoop
+    by_cases h1 : go.GoStringLt p.1 op.Key'
+    · rw [if_pos h1, rangeLoop_noEnd op hE acc l hs.2, List.find?_cons_of_neg]
+      intro h; simp only [decide_eq_true_eq] at h; rw [h] at h1; exact go.goStringLt_irrefl _ h1
+    · rw [if_neg h1]
+      by_cases h2 : p.1 = op.Key'
+      · rw [if_neg (by rintro (⟨_, h⟩ | ⟨h, _⟩) <;> contradiction), if_pos (Or.inl hE),
+          List.find?_cons_of_pos (by simp [h2])]
+      · have hn : l.find? (fun p => decide (p.1 = op.Key')) = none := by
+          rw [List.find?_eq_none]
+          intro q hq hqk
+          simp only [decide_eq_true_eq] at hqk
+          have hlt := hs.1 q hq
+          rw [hqk] at hlt
+          exact h1 hlt
+        rw [if_pos (Or.inl ⟨hE, h2⟩), List.find?_cons_of_neg (by simp [h2]), hn]
+        simp
+
+/-- The entries a range with an `End` keeps. -/
+abbrev rangeF (op : EOp) (l : List BoltEnt) : List BoltEnt :=
+  l.filter fun p => decide (¬ go.GoStringLt p.1 op.Key' ∧ go.GoStringLt p.1 op.End')
+
+theorem rangeLoop_end (op : EOp) (hE : op.End' ≠ []) : ∀ (acc l : List BoltEnt), keySorted l →
+    (op.Limit' = 0 ∨ acc.length < op.Limit'.toNat) →
+    rangeLoop op acc l = acc ++ (if op.Limit' = 0 then rangeF op l
+      else (rangeF op l).take (op.Limit'.toNat - acc.length))
+  | acc, [], _, _ => by simp [rangeLoop]
+  | acc, p :: l, hs, hl => by
+    unfold keySorted at hs
+    rw [List.pairwise_cons] at hs
+    unfold rangeLoop
+    by_cases h1 : go.GoStringLt p.1 op.Key'
+    · rw [if_pos h1, rangeLoop_end op hE acc l hs.2 hl, rangeF, rangeF,
+        List.filter_cons_of_neg (by simp [h1])]
+    · rw [if_neg h1]
+      by_cases h3 : go.GoStringLt p.1 op.End'
+      · rw [if_neg (by rintro (⟨h, _⟩ | ⟨_, h⟩) <;> contradiction),
+          rangeF, List.filter_cons_of_pos (by simp [h1, h3])]
+        by_cases h4 : (acc ++ [p]).length = op.Limit'.toNat
+        · have hL : op.Limit' ≠ 0 := by
+            intro h; rw [h] at h4; simp at h4
+          rw [if_pos (Or.inr h4), if_neg hL]
+          simp only [List.length_append, List.length_singleton] at h4
+          rw [← h4, show acc.length + 1 - acc.length = 0 + 1 by omega, List.take_succ_cons,
+            List.take_zero]
+        · rw [if_neg (by rintro (h | h) <;> contradiction)]
+          have hl' : op.Limit' = 0 ∨ (acc ++ [p]).length < op.Limit'.toNat := by
+            rcases hl with h | h
+            · exact Or.inl h
+            · right; simp only [List.length_append, List.length_singleton] at h4 ⊢; omega
+          rw [rangeLoop_end op hE (acc ++ [p]) l hs.2 hl', List.append_assoc]
+          congr 1
+          by_cases hL : op.Limit' = 0
+          · simp [hL, rangeF]
+          · rw [if_neg hL, if_neg hL]
+            have hlt : acc.length < op.Limit'.toNat := hl.resolve_left hL
+            simp only [List.length_append, List.length_singleton]
+            rw [show op.Limit'.toNat - acc.length = (op.Limit'.toNat - (acc.length + 1)) + 1 by
+              simp only [List.length_append, List.length_singleton] at h4; omega,
+              List.take_succ_cons]
+            rfl
+      · have hn : rangeF op (p :: l) = [] := by
+          rw [List.filter_eq_nil_iff]
+          intro q hq hqd
+          simp only [decide_eq_true_eq] at hqd
+          rcases List.mem_cons.1 hq with rfl | hq
+          · exact h3 hqd.2
+          · exact h3 (go.goStringLt_trans (hs.1 q hq) hqd.2)
+        rw [if_pos (Or.inr ⟨hE, h3⟩), hn]
+        simp
+
+theorem rangeLoop_rangeA (b : BktData) (op : EOp) : rangeLoop op [] (bktEnts b) = rangeA b op := by
+  unfold rangeA
+  by_cases hE : op.End' = []
+  · rw [if_pos hE, rangeLoop_noEnd op hE [] (bktEnts b) (sortedEnts_sorted b), List.nil_append]
+    cases hb : b !! op.Key' with
+    | none =>
+      rw [show (bktEnts b).find? (fun p => decide (p.1 = op.Key')) = none by
+        rw [List.find?_eq_none]
+        intro q hq hqk
+        simp only [decide_eq_true_eq] at hqk
+        rw [bktEnts_eq_sortedEnts, mem_sortedEnts, hqk, hb] at hq
+        cases hq]
+    | some v =>
+      cases hf : (bktEnts b).find? (fun p => decide (p.1 = op.Key')) with
+      | none =>
+        exfalso
+        rw [List.find?_eq_none] at hf
+        exact hf (op.Key', v) (by rw [bktEnts_eq_sortedEnts, mem_sortedEnts]; exact hb) (by simp)
+      | some q =>
+        have hq := List.mem_of_find?_eq_some hf
+        have hqk := List.find?_some hf
+        simp only [decide_eq_true_eq] at hqk
+        rw [bktEnts_eq_sortedEnts, mem_sortedEnts, hqk, hb] at hq
+        obtain ⟨q1, q2⟩ := q
+        simp only at hqk hq
+        rw [hqk, Option.some.inj hq]
+  · rw [if_neg hE, rangeLoop_end op hE [] (bktEnts b) (sortedEnts_sorted b) (by
+      by_cases hL : op.Limit' = 0
+      · exact Or.inl hL
+      · right; simp only [List.length_nil]
+        rcases Nat.eq_zero_or_pos op.Limit'.toNat with h | h
+        · exact absurd (BitVec.eq_of_toNat_eq (by simpa using h)) hL
+        · exact h), List.nil_append, List.length_nil, Nat.sub_zero]
+
+end range
+
 /-! ## `runTxn` -/
 
 theorem runOpsA_snoc [GooseExts] (w : Bool) (op : EOp) : ∀ (D : Data) (l : List EOp),
