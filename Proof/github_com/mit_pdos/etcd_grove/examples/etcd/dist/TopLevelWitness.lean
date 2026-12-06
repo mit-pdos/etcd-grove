@@ -2,7 +2,7 @@
 
 # `etcd/dist`: the distributed theorems' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the premises of `etcd_robust.spec` and
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the premises of `etcd_robust.spec` and
 `etcd_robust_nocrash.spec` (`Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelRobustness.lean`)
 hold together with `Robust`'s antecedents, at the deployment `witnessDeployment` (the witness member
 `putgetd` alone, one KV workload with two client machines), from the per-premise lemmas of
@@ -17,7 +17,8 @@ state (`robustStart_nocrash`, `robustStart_crash`).
   (`witnessDeployment_hexp`: no workload needs that no lease expires);
 - `HEnv` (`EtcdVerifyOff`) and `Hfips` (`GodebugFips140Off`): over the opaque run values `etcdVerifyEnv`,
   `godebugFips140`; each holds when its variable is unset (`etcdVerifyOff_unset`,
-  `godebugFips140Off_unset`).
+  `godebugFips140Off_unset`);
+- `Hmux` (#85 S4): over the opaque run value `net.http.godebugHttpmuxgo121`, as etcd/all's.
 
 Checked by `etc/premise-witness.py`.
 -/
@@ -50,7 +51,7 @@ theorem witnessDeployment_hexp :
   exact absurd hn (by decide)
 
 theorem etcd_robust_nocrash.premisesSat :
-    premise_sat% etcd_robust_nocrash.spec without [Henv, Hfips] := by
+    assumption_sat% etcd_robust_nocrash.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, witnessDeployment_hexp, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,
@@ -59,7 +60,7 @@ theorem etcd_robust_nocrash.premisesSat :
     robustStart_nocrash _ witnessDeployment_names⟩
 
 theorem etcd_robust.premisesSat :
-    premise_sat% etcd_robust.spec without [Henv, Hfips] := by
+    assumption_sat% etcd_robust.spec without [Henv, Hfips, Hmux] := by
   intros
   exact ⟨witnessDeployment, _, witnessDeployment_boot, witnessDeployment_hexp, serverStates witnessDeployment,
     clientStates witnessDeployment.workloads.length, clientStates witnessDeployment.nodeList.length,

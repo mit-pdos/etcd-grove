@@ -4,6 +4,7 @@ The vocabulary of `transport`'s specs (`go.etcd.io/etcd/client/pkg/v3/transport`
 module
 
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.transport
+public import Proof.net.http.Boundary
 
 @[expose] public section
 
@@ -12,7 +13,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open go_etcd_io.etcd.client.pkg.v3
+open Iris Iris.BI go_etcd_io.etcd.client.pkg.v3
 
 section defs
 variable [GooseExts]
@@ -30,6 +31,29 @@ def transport.tlsEmpty (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) 
   info.CertFile' = (zeroValDef : GoString) ∧ info.KeyFile' = (zeroValDef : GoString)
 
 end defs
+
+section peerRt
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+
+/-- **A round tripper `NewTimeoutTransport` made** (persistent; T5(b) (i) of `notes/ttlhttp-plan.md`,
+2026-12-05, coordinator-E #89 7440624053): an `*http.Transport`, a round tripper of every network `H`
+(`http.roundTripperOk`: the network is ghost, and the Go value is the same whichever `H` a client
+uses it at). `rafthttp.NewRoundTripper`'s post, `bootstrap`'s `prt` (`bootOk`'s `"#Hprt"`) and the
+server's `peerRt` (`srvPeerRt`), which `LeaseRenew` and `leaseTimeToLive` forward over at the peers'
+network. -/
+def transport.peerRtOk (rt : GoInterface) : IProp GF :=
+  iprop(⌜∃ t : Loc,
+      rt = GoInterface.ok ⟨go.GoType.PointerType _root_.Perennial.net.http.Transport.ty, #t⟩⌝ ∗
+    □ ∀ H : http.HttpNet GF, http.roundTripperOk H rt)
+
+instance transport.peerRtOk_persistent (rt : GoInterface) :
+    Persistent (transport.peerRtOk (GF := GF) rt) := by
+  unfold transport.peerRtOk; infer_instance
+
+end peerRt
 
 end EtcdGrove
 end Perennial

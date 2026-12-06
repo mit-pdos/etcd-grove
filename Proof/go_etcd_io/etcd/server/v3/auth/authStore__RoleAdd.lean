@@ -37,6 +37,8 @@ theorem auth.authStore.RoleAdd.wp_tieB
     auth.authStore.RoleAdd.specTB (GF := GF) (hG := hG) := by
   intro st R M P f T Wb hs Pre Q Post r name b0 sc0 be
   wp_start as ⟨#Hinv, #Hr, %Hlen, Hown, HWR, Hw1, Hw2, Hcs, %Hok, #Hcap⟩
+  have HMon : M.isOn = true := by
+    first | exact HisOn | exact stepOk_isOn (Hok false) | exact stepOk_isOn Hok
   icases authErrVar_of_init .roleEmpty $$ Hpkg with ⟨%eRE, #HeRE⟩
   icases authErrVar_of_init .roleAlreadyExist $$ Hpkg with ⟨%eRAE, #HeRAE⟩
   simp only [AuthErr.var]
@@ -146,7 +148,7 @@ theorem auth.authStore.RoleAdd.wp_tieB
     iexists eRAE; iframe HeRAE; ipureintro; rfl
   ihave %Hnone := roleOut_null st0 name $$ Hrl
   ihave %Hpk := authOwnF_last_permKeysOk M hs $$ Hown
-  have Hstep := (Hok st0 Hl0)
+  have Hstep := (stepOk_at Hok st0 Hl0)
   wp_apply +noauto wp_string_to_bytes as %nsl ⟨Hnsl, -⟩
   ipersist Hnsl
   wp_take_receipt as Hrc
@@ -178,8 +180,8 @@ theorem auth.authStore.RoleAdd.wp_tieB
     $$ [$Hinv $HLk $HL $Hown $Hcn] as ⟨%rev, %Hrev, HL, Hown⟩
   · ipureintro
     refine ⟨Hl0, rfl, Hrevfit, fun h1 h2 => permKeysOk_putRole _ _ _ (Hpk st0 Hl0 h1 h2) (by simp [rrN, RoleRec.toRole]), ?_⟩
-    intro hM; subst hM; exact Hl0
-  have Hl1 := histLast_after M hs (putRole st0 rrN.name rrN.toRole) rev (fun h => by subst h; exact Hl0) Hrev
+    intro hM; exact absurd hM (by simp [HMon])
+  have Hl1 := histLast_after M hs (putRole st0 rrN.name rrN.toRole) rev (fun h => absurd h (by simp [HMon])) Hrev
   (try wp_auto)
   wp_apply h_String _ _ as %f1 -
   (try wp_auto)

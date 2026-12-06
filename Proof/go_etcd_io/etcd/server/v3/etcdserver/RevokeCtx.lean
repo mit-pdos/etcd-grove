@@ -396,7 +396,7 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave #HEn := apply.isAuthStore_isAuthEnabled $$ HAS
   -- `apply.AEnv.authMode_off_of_authOn`'s content: that law carries `apply.Assumptions` (a section
   -- instance of `Chain.lean`), which this module does not have
-  rw [(auth.AuthMode.isOn_false_iff E.authMode).1 h]
+  rw [E.authOff h]
   iexact HEn
 
 /-- The request names' credential (`LeaseRevoke`'s). -/

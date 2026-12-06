@@ -8,7 +8,7 @@ frame (at most the data plus 64 bytes, `frame_walRecEnc_tight`). Proved in
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveEntry
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 public import GooseLang.Ext.Fs.FilteredSem
 
 @[expose] public section

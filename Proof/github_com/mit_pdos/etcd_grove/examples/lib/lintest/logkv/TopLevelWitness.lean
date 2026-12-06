@@ -2,14 +2,14 @@
 
 # `lib/lintest/logkv`: its top-level statements' premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): each statement of `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkv/TopLevelRobustness.lean` has premises that hold
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): each statement of `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkv/TopLevelRobustness.lean` has premises that hold
 together with `Robust`'s antecedents (one fresh machine, whose only extension is Go's reflection, `Robustness.goExts`).
 Checked by `etc/premise-witness.py`.
 -/
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkv.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 
 @[expose] public section
 
@@ -25,7 +25,7 @@ attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustne
 
 open Robustness
 
-theorem logkv_robust.premisesSat : premise_sat% logkv_robust.spec := by
+theorem logkv_robust.premisesSat : assumption_sat% logkv_robust.spec := by
   intros
   exact ⟨freshState ((), PUnit.unit), ⟨((), PUnit.unit), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩

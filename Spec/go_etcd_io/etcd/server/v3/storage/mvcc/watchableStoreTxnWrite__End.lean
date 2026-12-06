@@ -40,14 +40,14 @@ revision (`wsEndCbY`: `slotYc`, the transaction's), so that the API's step can t
 fires at is the one the transaction began at. -/
 abbrev mvcc.watchableStoreTxnWrite.End.spec : Prop :=
   ∀ (trace : Loc) (tw s st : Loc) (γ : mvcc.WsNames) (ilog : mvcc.Log) (pend : List mvcc.Change)
-    (puts deletes putSize : w64) (P : IProp GF) (crev : Int) (ld : Bool) (G R Tr : IProp GF),
+    (puts deletes putSize : w64) (P : IProp GF) (crev : Int) (ld : Bool) (G R Tr Zu : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isWatchTxnWriteT tw s st γ trace ilog pend puts deletes putSize crev ld Tr ∗
-      mvcc.hookP γ.st P ∗ P ∗ mvcc.certOkNext γ.st ilog pend ∗
+      mvcc.hookP γ.st P ∗ (|={⊤}=> P ∗ Zu) ∗ mvcc.certOkNext γ.st ilog pend ∗
       G ∗ □ (mvcc.slotF γ.st ∗ G -∗ False) ∗ mvcc.wsEndCbY γ ilog pend crev R }}
     (App (Val (tw @!! go.GoType.PointerType watchableStoreTxnWrite.ty @!! go!"End")) (Val #()))
   {{ RET #(); mvcc.storeReaderC st γ.st ∗ mvcc.idxCert γ.st.idx (mvcc.commitLog ilog pend) ∗
-      Tr ∗ G ∗ R }}
+      Tr ∗ G ∗ R ∗ Zu }}
 
 end spec
 

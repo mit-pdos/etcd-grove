@@ -125,14 +125,14 @@ structure ProtoMsg (GF : BundledGFunctors) where
   `notes/axiom-review/f10-sweep.md`; `notes/audit.md`, `grpc.ClientConn.Invoke` (the size), "false
   again"). The bounded request models that do: `pbTxnRequest` (`txnReqAt`'s nested comparisons and
   operations, at every level), `pbAuthUserAddRequest` (`userOptsAt`) and
-  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted, and
-  the stream model `pbWatchRequest` (`StreamMsg.wireLen`: `createReqSend`, the cancel and progress
-  levels). There the bound is false of a
+  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted (the
+  stream model `pbWatchRequest` was one until 2026-12-05: its `send` now pins them nil at every
+  level, #81 lead 12). There the bound is false of a
   message with unknown fields (set only with `SetUnknown`, which is not translated: Go-side), and at
   `TxnRequest` the premise `Req.wireLen m < grpcMsgMax` of `grpcInvokerOk` then admits a panic:
   nested requests held read-only may be shared, and protobuf-go counts the shared unknown bytes at
   each reference (Go: `TestTxnSizeAmplifiedByUnknownFields`, `proto.Size` near `2 ^ 48`, grpc's
-  codec's `makeslice` panics). The other three hold one slice in a message that is not repeated:
+  codec's `makeslice` panics). The other two hold one slice in a message that is not repeated:
   past `2 ^ 32` grpc refuses with an error. Fixed by the switch S6: the restated `…U` models pin
   `uf = []` at every level and prove the bound from the content (`txnReqSize_le_wire`). The
   whole-struct sends pin the unknown fields (`notes/decisions.md`, "The encoded-size bound at

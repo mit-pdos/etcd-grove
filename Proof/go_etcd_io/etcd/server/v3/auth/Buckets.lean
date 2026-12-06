@@ -461,7 +461,7 @@ theorem roleOutX_persist (E : CoPset) (r : Loc) (st : AuthState) (name : GoStrin
 `on γa`, a recorded state of the history. -/
 def authSnap (M : AuthMode) (st : AuthState) : IProp GF :=
   match M with
-  | .off => iprop(⌜st.enabled = false⌝)
+  | .offN _ => iprop(⌜st.enabled = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ i : Nat, authStateAt γa i st)
 
@@ -502,7 +502,7 @@ variable [sem : go.Semantics]
 `authSnap`, in `on γa` recorded at an index at least `i`. -/
 def authSnapFrom (M : AuthMode) (i : Nat) (st : AuthState) : IProp GF :=
   match M with
-  | .off => iprop(⌜st.enabled = false⌝)
+  | .offN _ => iprop(⌜st.enabled = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ j : Nat, authStateAt γa j st ∗ ⌜i ≤ j⌝)
 

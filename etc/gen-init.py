@@ -1711,9 +1711,11 @@ then `opaqueInitsOk`).''',
             'try (isplitr; · iexact HLeasePrefix)',
             'isplitr', '· iexact HLeaseInternalPrefix',
             'isplitr', '· iexists _; iexact HapplyTimeout',
-            'iexists _', 'iframe #'],
+            # (T5(b), 2026-12-05) and its message cell (`errVarCell`)
+            'isplit', '· iexists _; iframe #',
+            'unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseHTTPTimeout CErrLeaseHTTPTimeout'],
 )
-newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'])
+newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.lease.leasehttp'], ['ErrLeaseHTTPTimeout'], cell=True)
 
 # (prove-errinits, 2026-11-19) packages whose fact is `True`, with their `errors.New` / `fmt.Errorf`
 # variables translated (until then `opaqueInitsOk`)

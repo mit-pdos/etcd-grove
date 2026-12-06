@@ -31,12 +31,6 @@ theorem auth.authStore.Close.wp_proof : auth.authStore.Close.spec (GF := GF) (hG
   ihave #Hinv' := Hinv
   iunfold authInv at Hinv'
   icases Hinv' with ⟨%Hst, -, -, -, -, #Hguard, -⟩
-  iunfold tpAdmin at Htpa
-  icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
-  ihave #Htpok := HtpokA
-  iunfold tokenProviderOkA at Htpok
-  icases Htpok with ⟨%tpi, %Htpi, -, -, #HDisable, -, -, -⟩
-  subst Htpi
   (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -53,8 +47,15 @@ theorem auth.authStore.Close.wp_proof : auth.authStore.Close.spec (GF := GF) (hG
     iapply HΦ
     isplitr
     · ipureintro; rfl
-    iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
-  -- enabled: the provider's `disable()`
+    iexact Htpa
+  -- enabled: the provider's `disable()` (not an off mode: the provider's contract, #89 1d.2)
+  ihave %HMon := enabledVerdict_true_isOn M $$ Hev'
+  ihave Htpa := tpAdmin_F _ _ HMon $$ Htpa
+  icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
+  ihave #Htpok := HtpokA
+  iunfold tokenProviderOkA at Htpok
+  icases Htpok with ⟨%tpi, %Htpi, -, -, #HDisable, -, -, -⟩
+  subst Htpi
   (try wp_auto)
   wp_bind (App (Val #(methods tpi.ty go!"disable" tpi.v)) (Val #()))
   iapply HDisable $$ [HA] [-]
@@ -68,7 +69,7 @@ theorem auth.authStore.Close.wp_proof : auth.authStore.Close.spec (GF := GF) (hG
   iapply HΦ
   isplitr
   · ipureintro; rfl
-  iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+  rw [tpAdmin_ne_off _ _ HMon]; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
 
 end proof
 

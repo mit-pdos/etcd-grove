@@ -46,7 +46,7 @@ variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
 def adminVerdictFrom (M : AuthMode) (n : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (err : GoInterface) : IProp GF :=
   match M with
-  | .off => iprop(⌜err = GoInterface.nil⌝)
+  | .offN _ => iprop(⌜err = GoInterface.nil⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗
       ⌜n ≤ i ∧ (err = GoInterface.nil → adminOk st (some (authInfoM info)))⌝)
@@ -70,7 +70,7 @@ theorem adminVerdictFrom_of_disabled (M : AuthMode) (n : Nat)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     enabledVerdictFrom (GF := GF) M n false ⊢ adminVerdictFrom M n info GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdictFrom; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdictFrom; iintro -; ipureintro; rfl
   | any => unfold adminVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold enabledVerdictFrom adminVerdictFrom
@@ -84,7 +84,7 @@ theorem adminVerdictFrom_refused (M : AuthMode) (n : Nat)
     (herr : err ≠ GoInterface.nil) :
     enabledVerdictFrom (GF := GF) M n true ⊢ adminVerdictFrom M n info err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
   | any => unfold adminVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold enabledVerdictFrom adminVerdictFrom
@@ -99,7 +99,7 @@ theorem adminVerdictFrom_root (M : AuthMode) (n : Nat)
     (hroot : isRoot roles) :
     authSnapFrom (GF := GF) M n sta ⊢ adminVerdictFrom M n info GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdictFrom; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdictFrom; iintro -; ipureintro; rfl
   | any => unfold adminVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold authSnapFrom adminVerdictFrom
@@ -120,7 +120,7 @@ theorem adminVerdictFromO_some (M : AuthMode) (n : Nat) (info : go_etcd_io.etcd.
     (err : GoInterface) :
     adminVerdictFromO (GF := GF) M n (some info) err ⊢ adminVerdictFrom M n info err := by
   cases M with
-  | off => unfold adminVerdictFromO adminVerdictFrom; iintro H; iexact H
+  | offN _ => unfold adminVerdictFromO adminVerdictFrom; iintro H; iexact H
   | any => unfold adminVerdictFrom; iintro -; itrivial
   | on γa =>
     unfold adminVerdictFromO adminVerdictFrom
@@ -132,7 +132,7 @@ theorem adminVerdictFromO_of_disabled (M : AuthMode) (n : Nat)
     (oinfo : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) :
     enabledVerdictFrom (GF := GF) M n false ⊢ adminVerdictFromO M n oinfo GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdictFromO; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdictFromO; iintro -; ipureintro; rfl
   | any => unfold adminVerdictFromO; iintro -; itrivial
   | on γa =>
     unfold enabledVerdictFrom adminVerdictFromO
@@ -149,7 +149,7 @@ theorem adminVerdictFromO_empty (M : AuthMode) (n : Nat)
     enabledVerdictFrom (GF := GF) M n true ⊢ authErrOf .userEmpty err -∗
       adminVerdictFromO M n oinfo err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
   | any => unfold adminVerdictFromO; iintro - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom adminVerdictFromO
@@ -170,7 +170,7 @@ theorem adminVerdictFromO_noUser (M : AuthMode) (n : Nat)
     enabledVerdictFrom (GF := GF) M n true ⊢ authSnapFrom M n sta -∗ authErrOf .userNotFound err -∗
       adminVerdictFromO M n (some info) err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
   | any => unfold adminVerdictFromO; iintro - - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom authSnapFrom adminVerdictFromO
@@ -193,7 +193,7 @@ theorem adminVerdictFromO_notRoot (M : AuthMode) (n : Nat)
     enabledVerdictFrom (GF := GF) M n true ⊢ authSnapFrom M n sta -∗
       authErrOf .permissionDenied err -∗ adminVerdictFromO M n (some info) err := by
   cases M with
-  | off => unfold enabledVerdictFrom; iintro %H; cases H
+  | offN _ => unfold enabledVerdictFrom; iintro %H; cases H
   | any => unfold adminVerdictFromO; iintro - - -; itrivial
   | on γa =>
     unfold enabledVerdictFrom authSnapFrom adminVerdictFromO
@@ -215,7 +215,7 @@ theorem adminVerdictFromO_root (M : AuthMode) (n : Nat)
     (hroot : isRoot roles) :
     authSnapFrom (GF := GF) M n sta ⊢ adminVerdictFromO M n (some info) GoInterface.nil := by
   cases M with
-  | off => unfold adminVerdictFromO; iintro -; ipureintro; rfl
+  | offN _ => unfold adminVerdictFromO; iintro -; ipureintro; rfl
   | any => unfold adminVerdictFromO; iintro -; itrivial
   | on γa =>
     unfold authSnapFrom adminVerdictFromO
@@ -356,7 +356,9 @@ theorem auth.authStore.IsAdminPermitted.wp_lbO
       · iapply (adminVerdictFromO_empty M n (some info) (GoInterface.ok eUE) (fun h => by cases h)
           (fun i h => by cases h; exact Hif)) $$ Hev HoUE
     have hname : info.Username' ≠ [] := Hif
+    ihave %HMon := enabledVerdictFrom_true_isOn M n $$ Hev
     wp_apply (h_lockedReadTx st R M n) $$ [$Hinv $Hbr $HR $Hlb] as %tx ⟨Hbr, Htx⟩
+    · ipureintro; exact HMon
     iunfold authReadTxLockedFrom at Htx
     icases Htx with ⟨%ti, %Hti, Htx⟩
     subst Hti

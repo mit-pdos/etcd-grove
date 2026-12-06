@@ -918,7 +918,7 @@ theorem EtcdServer.Range.wp_proof
   · -- auth off
     have hMoff : E.authMode = .off := by
       unfold apply.AEnv.authOn at hon
-      cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+      first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
     have hDS := EtcdServer.doSerialize.spec_off hDS
     simp only [rangeReadOkM_false, srvAppliedInvM_false, srvKVInvsM_false, kvStM_false,
       isServerReqM_false, isServerReadM_false]
@@ -1030,7 +1030,7 @@ theorem EtcdServer.Range.wp_proof
     obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
       unfold apply.AEnv.authOn at hon
       cases hM : E.authMode with
-      | off => simp_all [auth.AuthMode.isOn]
+      | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
       | any => exact absurd hM hany
       | on γa => exact ⟨γa, rfl⟩
     have hDS := hDS s E ρ γr

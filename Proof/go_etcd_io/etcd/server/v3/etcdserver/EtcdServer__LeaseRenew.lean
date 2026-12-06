@@ -496,7 +496,9 @@ theorem EtcdServer.LeaseRenew.wp_proof
   iunfold srvReadFieldsAtM at Hw
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
   iunfold srvPeerRt at Hprt
-  icases Hprt with ⟨%rt, #Hrtf, %Hrt⟩
+  icases Hprt with ⟨%rt, #Hrtf, #Hrt⟩
+  iunfold transport.peerRtOk at Hrt
+  icases Hrt with ⟨%Hrt, -⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
