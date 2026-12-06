@@ -19104,7 +19104,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Defect:** the error arm is `⌜err ≠ nil ∧ resp = null⌝` only; the apply path's `ErrAuthNotEnabled` carries no verdict.
 - **Evidence:** `server/auth/store.go:337-340`.
 - **Change:** the error arm `∗ □ (authErrOf .authNotEnabled err -∗ ⌜∃ sta, histLast M hs sta ∧ sta.enabled = false⌝)`.
-- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029). (The N3 lead's yes to this worker: 7444875799.)
+  **Revised 2026-12-06:** `∗ auth.notEnabled M err` (`auth/Reads.lean`, (a1)'s helper: `□ (authErrOf .authNotEnabled err -∗
+  enabledVerdict M false)`). The `histLast` form needs the flag tied to `hs`, which `wp_core` does not have (the flag is in
+  its frame); the plain verdict is what (a5)'s approved (P) text needs, from the `IsAuthEnabled` read the proof makes.
+  **Correction:** the earlier claim that the other errors (the token provider's among them) are "distinct variables" was
+  wrong under the contract as it was: `tokenProviderOkA` let `assign` return `ErrAuthNotEnabled`. (a4) is provable only
+  with (iii), which narrows that contract.
+- **Decision:** approved by coordinator-E, #84 7447546812 ((P): the plain verdict; supersedes the floored drafts of 7444878029). (The N3 lead's yes to this worker: 7444875799.) The revised form approved by coordinator-E, #84 7449032889 (land with or after (iii)).
 
 ## 2026-12-05 — (a5) `apply.authnOut`'s error arm and the proposer's verdict (#84 part 2 follow-up (a))
 
@@ -19190,5 +19196,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `passwordChecked`/`notEnabled` could not reach (a2).
 - **Change:** `CheckPassword`'s post in `authnStoreOk` gains `∗ auth.passwordChecked M name rev err ∗ auth.notEnabled M err`.
   It is proved (`authnStoreOk_of_authInv`, from (a1)), and no axiom states either predicate.
-- **Decision:** follows (a1)/(a2) (approved, #84 7447546812). Applied 2026-12-06 and reported to the coordinator for
-  coordinator-E's confirmation.
+- **Decision:** follows (a1)/(a2) (approved, #84 7447546812); approved by coordinator-E, #84 7449032889, on condition that
+  `nomention authnStoreOk` and `nomention srvAuthStoreOn` hold at the head (no axiom's statement reaches either; else back
+  to coordinator-E before landing).

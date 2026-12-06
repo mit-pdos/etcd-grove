@@ -425,6 +425,39 @@ helper lemma the uncertain part. `etcdSvcRest` then holds only `LeaseTimeToLive`
   with an invalid-UTF-8 name fails the marshal. So (a6), and with it (a2)'s error arm, waits for kvscw on `lean`, as
   (S1) does.
 - **(a5) and (a2)** wait for (a4) and (a6).
+- **(iii) as drafted** (`57b865bdba`). `tokenProviderOkA`/`tokenProviderOk`'s two `assign` error clauses are
+  `∃ e, ⌜e ≠ .authNotEnabled⌝ ∗ authErrOf e err`. TokenSimple's `assign` never errs (its proof takes the
+  first disjunct); TokenNop's error is `.authFailed`. The polarity record is §7.
+- **(a4) as `∗ auth.notEnabled M err`** (approved, coordinator-E #84 7449032889). `notEnabled` and its two laws
+  moved down from `auth/Reads.lean` into `auth/InvAuth.lean`, above `authenticated`, which `Reads` imports; names and
+  statements unchanged. The proof's five error returns: auth off, by `notEnabled_of_verdict` of the `IsAuthEnabled`
+  read; `ErrAuthFailed` and the token provider's errors, by the new `auth.notEnabled_of_authErr_ne` (`Reads.lean`:
+  any `AuthErr` but `.authNotEnabled`, by `notEnabled_of_authErr` at its message), the latter from (iii).
+- **(a5) as §0.** `apply.authnOut`'s error arm gains `auth.notEnabled (.on γa) err` (by definition §0's
+  `□ (authErrOf .authNotEnabled err -∗ enabledVerdict (.on γa) false)`), framed from (a4)'s post in the apply's
+  `Authenticate`. `adminAuthnAr`, and through it `authnArM`/`appliedErrM`, already carry `authnOut` of the result's
+  error, so the tie needs no new piece.
+- **(W1): a predicate beside `grpcErrMapOk`, not a third key in it.** `grpcErrMapOk M kf kc` is unchanged. The new
+  `grpcErrMapAuthOk M kf kc ka` (`v3rpc/Base.lean`) holds the per-entry clauses again with the auth clause added,
+  under one `mv`/`mk`. A `descIs` fact is not unique, so the auth clause has to share its `∃ m` with the two read
+  clauses. That is why it repeats them instead of standing alone. `grpcErrMap` and `grpcErrOut` bind `ka` and carry
+  `globalAddr auth.ErrAuthNotEnabled ↦□ ka ∗ grpcErrMapAuthOk M kf kc ka` after `grpcErrMapOk`. The (ii) lead's
+  `authRefusalKeys` third conjunct of `grpcErrMapOk` merges over this without a conflict in its statement. When it
+  lands, the two can be folded into one predicate.
+  - Proof: `ErrMapInit.lean`'s per-entry lemma takes `hmkA`/`hmvA`. `etc/gen-init.py` passes them (`fun _ => rfl` at
+    `ErrGRPCAuthNotEnabled`'s entry, a `decide` elsewhere). The regenerated `InitLinked` proves `ctxErrDescs` from the
+    new key clause.
+- **(W2) as drafted.** `ServerKVOn`'s `rangeErrOther_facts` takes the first two conjuncts.
+- **(W3): the premise also gets `srvErrIs e0`.**
+  - The premise is `□ (∀ e0, Q null e0 -∗ srvErrIs e0 -∗ Q null e0 ∗ errMsgP e0 Pm)`. The proof has `srvErrIs` of the
+    server's error, and the one caller today (`etcd_authenticateHandlerOk`, at `Pm := fun _ => True` until (a3))
+    needs it for `errMsgP_of_srvErrIs`. This only makes the premise easier.
+  - `authWrapOut_of_P` lets that caller keep `authWrapOut` and `handlerErrOut_allSrv` until (a3).
+  - **The table lemma `authNotEnabled_of_grpcErrOut` is deferred to (a4).** Its pass-through case needs `e0`'s
+    description. `ctxPassed e0` gives it only for a leaf error without `Is`, by `ctxErrDescs`. An error wrapping a
+    context error passes through with its own description. So the lemma needs a fact about the server's errors: they
+    are leaves (auth variables, context errors). That fact comes with (a4)/(S2) (`authnErrIs`). It will be stated
+    then, over that premise.
 
 ## 6. (A): the description `authNotEnabledDesc` only for `ErrAuthNotEnabled` — callee-spec drafts (pending coordinator-E)
 

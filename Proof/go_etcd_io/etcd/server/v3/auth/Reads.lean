@@ -96,30 +96,6 @@ instance roleNameAt_persistent (r : Loc) (n : GoString) :
     Persistent (roleNameAt (GF := GF) r n) := by
   unfold roleNameAt; infer_instance
 
-/-- **What an `ErrAuthNotEnabled` error says** (#84 part 2, (P), coordinator-E #84 7447546812): if
-`err` is `ErrAuthNotEnabled`, auth was off at some recorded state of the mode `M`
-(`enabledVerdict M false`); a fact about `err` only, so an answer that carries it makes no claim when
-`err` is another error. -/
-def notEnabled (M : AuthMode) (err : GoInterface) : IProp GF :=
-  iprop(□ (authErrOf .authNotEnabled err -∗ enabledVerdict M false))
-
-instance notEnabled_persistent (M : AuthMode) (err : GoInterface) :
-    Persistent (notEnabled (GF := GF) M err) := by
-  unfold notEnabled; infer_instance
-
-/-- No error is not `ErrAuthNotEnabled`. -/
-theorem notEnabled_nil (M : AuthMode) : ⊢ notEnabled (GF := GF) M GoInterface.nil := by
-  unfold notEnabled authErrOf
-  iintro !> ⟨%ei, -, %H⟩
-  cases H
-
-/-- Auth off is what `ErrAuthNotEnabled` says. -/
-theorem notEnabled_of_verdict (M : AuthMode) (err : GoInterface) :
-    enabledVerdict (GF := GF) M false ⊢ notEnabled M err := by
-  unfold notEnabled
-  iintro #Hv !> -
-  iexact Hv
-
 end defs
 
 end auth
@@ -176,6 +152,35 @@ theorem auth.notEnabled_of_authErr (M : auth.AuthMode) (e : auth.AuthErr) (m : G
   iexfalso
   iapply (authErrOf_apart e .authNotEnabled m go!"auth: authentication is not enabled" he
     (by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs]) hm err) $$ Hpkg He Hne
+
+/-- **No auth error but `ErrAuthNotEnabled` says auth is off** (#84 part 2 (a4)): `notEnabled_of_authErr` at
+each other error's message. What the token provider's `assign` errors give (`tokenProviderOk`, (iii)). -/
+theorem auth.notEnabled_of_authErr_ne (M : auth.AuthMode) (e : auth.AuthErr) (he : e ≠ .authNotEnabled)
+    (err : GoInterface) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ⊢
+      auth.authErrOf e err -∗ auth.notEnabled M err := by
+  obtain ⟨m, hmem, hm⟩ : ∃ m : GoString, (e.var, m) ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs ∧
+      m ≠ go!"auth: authentication is not enabled" := by
+    cases e
+    · exact ⟨go!"auth: root user does not exist", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: root user does not have root role", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: user already exists", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: user name is empty", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: user not found", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: role already exists", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: role not found", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: role name is empty", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: permission not given", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: authentication failed, password was given for no password user", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: permission denied", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: role is not granted to the user", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: permission is not granted to the role", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: revision in header is old", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: invalid auth token", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: invalid auth management", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact ⟨go!"auth: authentication failed, invalid user ID or password", by simp [auth.AuthErr.var, go_etcd_io.etcd.server.v3.auth.authErrMsgs], by decide⟩
+    · exact absurd rfl he
+  exact auth.notEnabled_of_authErr M e m hmem hm err
 
 end apart
 

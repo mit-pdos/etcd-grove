@@ -158,10 +158,15 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
   iapply (v3rpc.AuthServer.wp_Authenticate p s ci r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
         srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
-      (authnAns s E γr γa r m.1)) $$ [Hpw Hlt Hlg Hrr Hrd]
+      (authnAns s E γr γa r m.1) (fun _ => True)) $$ [Hpw Hlt Hlg Hrr Hrd]
   · iframe #; iframe Hpw Hlt Hlg Hrr Hrd
+    -- (#84 part 2 (W3)) no message property yet: until (a3), `handlerErrOut_allSrv` below
+    iintro !> %e0 HQ #Hsi
+    iframe HQ
+    iapply v3rpc.errMsgP_of_srvErrIs $$ Hsi
   inext
   iintro %resp %err Hout
+  ihave Hout := v3rpc.authWrapOut_of_P _ _ resp err $$ Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
   iapply HΨ
