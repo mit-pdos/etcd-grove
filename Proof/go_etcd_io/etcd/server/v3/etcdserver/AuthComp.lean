@@ -114,9 +114,9 @@ off, the store's field (`srvAuthApplyRes`); on, the base applier's auth layer an
 at `st` on the current backend. -/
 @[no_expose] def acRes (C : AuthC) (s : Loc) (E : apply.AEnv GF) (ua : GoInterface)
     (st : auth.AuthState) : IProp GF :=
-  match C with
-  | .off => srvAuthApplyRes s E
-  | .on _ => iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
+  -- (no-mode N3 m5a) one row in both arms: the server's (`kvAuthM`); an `off` component is never
+  -- a server's (`isServerM_off`)
+  iprop(srvUberBase s ua E ∗ srvAuthApplyResB s E st)
 
 /-- **The component's invariants** (persistent): nothing off; on, the store's history tied to the
 committed log and the uber-applier's latest-state contracts. -/
@@ -267,10 +267,6 @@ theorem acTok_init (C : AuthC) (E : apply.AEnv GF) (k : w64) (hC : E.authMode = 
     authFreshInit (GF := GF) E.authMode ⊢ acTok C k := by
   rw [← srvTokRights_eq C E k hC]
   exact srvTokRights_init E k
-
-theorem acRes_off (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (st : auth.AuthState) :
-    srvAuthApplyRes s E ⊢ acRes .off s E ua st :=
-  .rfl
 
 theorem acInv_off (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     ⊢ acInv (GF := GF) .off s E γr := by

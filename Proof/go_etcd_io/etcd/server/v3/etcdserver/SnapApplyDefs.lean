@@ -60,10 +60,6 @@ def imageLeasesAtM [GooseExts] (on : Bool) (γr : ReadNames) (P : backend.BParam
     (A' : List EntryModel) : Prop :=
   imageLeasesAtT γr (appliedTableM γr A') P D A'
 
-theorem imageLeasesAtM_false [GooseExts] (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
-    (A' : List EntryModel) : imageLeasesAtM false γr P D A' = imageLeasesAt γr P D A' := by
-  unfold imageLeasesAtM; rw [appliedTableM_false, imageLeasesAt_eq_T]
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -334,24 +330,6 @@ def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) 
     trLive γn t c L ∗
     (∃ kv : GoInterface, srvKVAddr s ↦□ kv ∗ □ mvcc.api.isMvcc kv E'.γ ∗ ⌜kv = E'.kv⌝))
 
-/-- **`srvSnapAppliedG`'s `off` case is `srvSnapApplied`.** -/
-theorem srvSnapAppliedG_off (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
-    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
-    (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc)
-    (hoff : E.authMode = .off) :
-    srvSnapAppliedG (GF := GF) false s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl ⊢
-      srvSnapApplied s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
-  unfold srvSnapAppliedG srvSnapApplied
-  iintro ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hp, H⟩
-  obtain ⟨-, p, P, f, c', RO, RW, γl, rfl⟩ := Hp.1
-  have e : srvOpenQ (E.onBe p P f c' RO RW γl).authMode = (1 : Qp).half := by
-    show srvOpenQ E.authMode = _; rw [hoff]; rfl
-  rw [e, isServerM_false, srvApplyKVM_false, srvRestM_false]
-  iexists γ', TM', _, b', st', d', x', cs', L
-  isplitr
-  · ipureintro; exact Hp
-  iexact H
-
 /-- **`srvSnapApplied` with auth on** (the auth-on snapshot plan's Freeze; P6.2, 2026-11-03:
 `srvSnapAppliedG true`, the Draft's body): the server's row in the mode, the applier at the image's
 auth state (the state after `A'`). -/
@@ -377,17 +355,8 @@ theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci
     srvSnapAppliedG (GF := GF) E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al
         ast cl ⊢
       srvSnapAppliedM s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
-  cases hM : E.authMode with
-  | any => exact absurd hM hany
-  | offN γo =>
-    obtain rfl := E.offN_default hM
-    have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
-    rw [hon]
-    exact srvSnapAppliedG_off s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl hM
-  | on γa =>
-    have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
-    rw [hon]
-    exact .rfl
+  -- (no-mode N3 m5a) the mode index is unused
+  exact .rfl
 
 end proof
 end EtcdGrove
