@@ -48,7 +48,7 @@ abbrev v3rpc.ClusterServer.MemberList.spec : Prop :=
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ □ auth.authPubLbM E.authMode n ∗
       mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗
+      □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗
       structFieldRef etcdserverpb.MemberListRequest go!"Linearizable" r ↦{dq} lin ∗
       srvReadReader s γr ∗ committedAtLeast γr c ∗ savedPredOwn g DFrac.discard Q ∗
       kvDep γr.kv Q (kvStM ρ.kv.au γr.kv) }}

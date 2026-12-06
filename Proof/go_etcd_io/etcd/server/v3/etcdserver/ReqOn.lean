@@ -855,7 +855,9 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
       isplitl
       · iintro !> %h; exact absurd h (by decide)
       isplitl
-      · iintro !> %h; exact absurd h (by decide)
+      · iintro !> %i #Hv
+        ihave %h := auth.enabledVerdictFrom_true_isOn _ i $$ Hv
+        exact absurd h (by decide)
       · iintro !>; unfold auth.authPubLbM; itrivial
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, -⟩
       iapply HΦ; iframe Hrd Ha Herr
@@ -873,7 +875,7 @@ theorem EtcdServer.AuthInfoFromCtx.wpMLb (on : Bool)
     ihave #Hreqb := srvAuthBound_gate s E st $$ [$Hst $Hbd2]
     iapply (hAuth s st E.RD E.authMode cca ctx cd n tok) $$ [Hrd] [HΦ]
     · iframe Hrd; iframe #
-      iintro !> -; iapply Htok; ipureintro; rfl
+      iintro !> %i -; imodintro; iapply Htok; ipureintro; rfl
     · iintro !> %a %err ⟨Hrd, Ha, #Herr, #Hb, -, #Hz, #Hne, #Hnn⟩
       have hon' : E.authMode.isOn = true := hon
       iapply HΦ; iframe Hrd Ha Herr

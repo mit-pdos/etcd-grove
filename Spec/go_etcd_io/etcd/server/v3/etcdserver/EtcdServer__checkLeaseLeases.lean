@@ -43,11 +43,12 @@ variables (`authApplyErrIs`, as `checkLeaseTimeToLive.spec`'s; auth-lease S4, Fr
 abbrev EtcdServer.checkLeaseLeases.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γl : GName) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (sl : GoSlice) (ls : List (Loc × w64)) (dq : DFrac) (n m : Nat),
+    (tok : Option GoString) (au : Bool) (sl : GoSlice) (ls : List (Loc × w64)) (dq : DFrac) (n m : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
       mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ levelTok lease.leaseLvl ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ levelTok lease.leaseLvl ∗
       ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗ sl ↦*{dq} ls.map Prod.fst ∗
       ([∗list] x ∈ ls, lease.isLeaseObj γl x.1 ∗ lease.leaseLiveFrom γl m x.2 x.1) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"checkLeaseLeases"))

@@ -243,7 +243,8 @@ theorem isReqAuthBound_ctxLb (st : GoInterface) (RD : IProp GF) (M : auth.AuthMo
     isReqAuthBound (GF := GF) st RD M ⊢
       □ (∀ (n : Nat) (ctx : GoInterfaceOk) (tok : Option GoString),
         {{ auth.authPubLbM M n ∗ context.libCtxOk ctx ∗
-            □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
+            □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗
+            auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
           (App (Val #(methods ai.ty go!"AuthInfoFromCtx" ai.v)) (Val #(GoInterface.ok ctx)))
         {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); RD ∗ authInfoOpt a ∗
             authApplyErrIs err ∗ auth.ctxBound M tok a ∗
@@ -282,7 +283,8 @@ theorem isReqAuth_ctxMLb (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) 
       □ auth.authPubLbM M n ⊢
       □ (∀ (ctx : GoInterfaceOk) (tok : Option GoString),
         {{ auth.ctxDoneAny ctx ∗ context.libCtxOk ctx ∗
-            □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ RD }}
+            □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗
+            auth.ctxToken (GoInterface.ok ctx) tok) ∗ RD }}
           (App (Val #(methods ai.ty go!"AuthInfoFromCtx" ai.v)) (Val #(GoInterface.ok ctx)))
         {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); RD ∗ authInfoOpt a ∗
             authApplyErrIs err ∗ □ (⌜M.isOn = true⌝ → auth.ctxBound M tok a) ∗
@@ -320,7 +322,6 @@ theorem isReqAuth_ctxMLb (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) 
     iintro !> %ctx %tok %Φ !> ⟨#Hda, #Hlib, #Htok, Hrd⟩ HΦ
     iapply H $$ %n %ctx %tok [Hrd]
     · iframe; iframe #
-      iintro !> -; iapply Htok; ipureintro; rfl
     iintro !> %a %err ⟨HRD, Hai, #Herr, #Hbd, #Hz, #Hne, #Hnn⟩
     iapply HΦ
     iframe HRD Hai

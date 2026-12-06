@@ -49,8 +49,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
     EtcdServer.LeaseLeases.spec (GF := GF) (hG := hG) := by
   intro s E γr γl ctx cd tok r mid cid n m
   wp_start as ⟨#Hsr, #Hhf, Hst, Hrk, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, #Hlib, #HtokC, HRD, #Hpool, %Hb1, %Hb2⟩
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
-  · iintro !> %h; iapply HtokC; ipureintro; exact h
+  ihave #Hdis := isServerReadM_disabledGate γr.kv.au s E γr $$ Hsr
   ihave #Htx : mvcc.txnCtx (GF := GF) ctx cd $$ []
   · iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hlr' := Hlr
@@ -65,7 +64,7 @@ theorem EtcdServer.LeaseLeases.wp_proof
   ihave ⟨#Hobj, #Hid⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hls
   (try wp_auto)
   -- `if err := s.checkLeaseLeases(ctx, ls); err != nil { return nil, err }`
-  wp_apply (hChk s E γl ctx cd tok sl ls (DFrac.own 1) n li) $$ [$HRD $Hst $Hsl]
+  wp_apply (hChk s E γl ctx cd tok γr.kv.au sl ls (DFrac.own 1) n li) $$ [$HRD $Hst $Hsl]
       as %err ⟨HRD, Hst, Hsl, #Hoff, #Herr, Hok⟩
   · iframe #
     isplitr

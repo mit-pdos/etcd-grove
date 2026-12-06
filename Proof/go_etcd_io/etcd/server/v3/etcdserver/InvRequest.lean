@@ -3563,7 +3563,8 @@ def isReqAuthBound (st : GoInterface) (RD : IProp GF) (M : auth.AuthMode) : IPro
       {{ (b : Bool), RET #b; RD ∗ auth.enabledVerdictFrom M n b }}) ∗
     □ (∀ (n : Nat) (ctx : GoInterfaceOk) (tok : Option GoString),
       {{ auth.authPubLbM M n ∗ context.libCtxOk ctx ∗
-          □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
+          □ (∀ i : Nat, auth.enabledVerdictFrom M i true ={⊤}=∗
+            auth.ctxToken (GoInterface.ok ctx) tok) ∗ auth.ctxDoneAny ctx ∗ RD }}
         (App (Val #(methods ai.ty go!"AuthInfoFromCtx" ai.v)) (Val #(GoInterface.ok ctx)))
       {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); RD ∗ authInfoOpt a ∗
           authApplyErrIs err ∗ auth.ctxBound M tok a ∗

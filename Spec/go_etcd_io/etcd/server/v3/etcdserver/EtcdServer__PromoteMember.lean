@@ -52,7 +52,7 @@ abbrev EtcdServer.PromoteMember.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM ρ.kv.au s E ρ ∗ isServerReadM ρ.kv.au s E γr ∗ srvPeerRt s ∗
       srvAuthAt s E ∗ □ auth.authPubLbM E.authMode n ∗ context.isContext ctx cd ∗
-      context.libCtxOk ctx ∗ □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      context.libCtxOk ctx ∗ □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       E.RD ∗ Pin ∗ Pm ∗ mayPromoteOk s id Pm (memChkAns Qm) ∗
       configureCcOk s E ctx (W32 0) id Pin (memChkAns Qm GoInterface.nil) (memCfgAns Qin) ∗
       promoteHTTPOk id Qfw }}

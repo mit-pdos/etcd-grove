@@ -50,7 +50,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r id Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
+  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hdis, #Hspc, #Hst, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%hr, #HID⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -92,9 +92,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   (try wp_auto)
   -- `requireAuthInfo`: `nil` with auth off; with auth on, its error is returned
   ihave #HtokE := auth.ctxToken_transfer_gate ρ.kv.au ctx ctx1 tok $$ [$Hmd1 $HtokC]
-  ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
-  · iintro !> %h; iapply HtokE; ipureintro; exact h
-  wp_apply hAuth s E ctx1 _ n tok $$ [Hrd] as %aerr ⟨Hrd, #HaeC, #Hfrom, -⟩
+  wp_apply hAuth s E ctx1 _ n tok ρ.kv.au $$ [Hrd] as %aerr ⟨Hrd, #HaeC, #Hfrom, -⟩
   · iframe #; iframe Hrd
   ihave #Hae := authedOutB_of_C s E.authMode n _ aerr $$ HaeC
   (try wp_auto)
@@ -258,7 +256,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   · -- auth on (auth-lease S3b)
     rw [hon] at hRR
     ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
-    · iintro !> -; iapply HtokA; ipureintro; first | rfl | exact hon
+    · iintro !> -; iapply HtokE; ipureintro; first | rfl | exact hon
     -- (auth-lease S3b) the client's update, fired at the commit when granted
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     imod Hcred with Hc

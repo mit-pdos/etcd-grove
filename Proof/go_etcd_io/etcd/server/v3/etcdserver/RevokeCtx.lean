@@ -574,6 +574,17 @@ theorem isServerReadM_enabledFrom_true (on : Bool) (s : Loc) (E : apply.AEnv GF)
   rw [← hb.2] at hen
   cases hen
 
+/-- **The token gate's disabled half, of the read view** (no-mode N3 m5a, 2026-12-06): at the
+deployment's auth setting `on` off, the store never answers `true` (`isServerReadM_enabledFrom_true`). -/
+theorem isServerReadM_disabledGate (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢
+      □ (⌜on = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) := by
+  iintro #Hr
+  ihave %hau := isServerReadM_au on s E γr $$ Hr
+  iintro !> %hon %i #Hv
+  subst hon
+  iapply isServerReadM_enabledFrom_true false s E γr i hau $$ [$Hr $Hv]
+
 /-- The request names' credential (`LeaseRevoke`'s). -/
 theorem srvRevokeCtx_cred (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) :

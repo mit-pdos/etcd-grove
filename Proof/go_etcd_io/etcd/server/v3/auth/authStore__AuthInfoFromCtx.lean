@@ -76,8 +76,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
     | offN _ => iunfold enabledVerdictFrom at Hev; icases Hev with %H; cases H
     | any => ipureintro; rfl
     | on _ => ipureintro; rfl
-  ihave #Hti : auth.ctxToken (GoInterface.ok ctx) tok $$ []
-  · iapply Hinc; ipureintro; exact Hon
+  imod (Hinc $$ %n Hev) with #Hti
   iunfold auth.ctxToken at Hti
   icases Hti with ⟨%c, %mdx, %Hc, #Hmdx, %Htok⟩
   cases Hc

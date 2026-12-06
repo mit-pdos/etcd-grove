@@ -30,8 +30,9 @@ reasons at the lower bound (`specLb`) and, with auth on, the bound request side'
 theorem EtcdServer.requireAuthInfo.wp_proofC
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG)) :
     EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG) := by
-  intro s E ctx cd n tok
-  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #Htok, HRD⟩
+  intro s E ctx cd n tok au
+  wp_start as ⟨#Hau, #Hlb, #Hctx, #Hlib, #HtokA, #Hdis, HRD⟩
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   iunfold srvAuthAt at Hau
   icases Hau with ⟨%st, %cca, #Has, #Hreq, #Hreqb, #Hcca, #Hast⟩
   iunfold apply.isAuthStore at Hast
@@ -189,10 +190,11 @@ theorem EtcdServer.requireAuthInfo.wp_proofC
 theorem EtcdServer.requireAuthInfo.wp_proof
     (hAI : EtcdServer.AuthInfoFromCtx.spec (GF := GF) (hG := hG)) :
     EtcdServer.requireAuthInfo.spec (GF := GF) (hG := hG) := by
-  intro s E ctx cd tok
-  iintro %Φ ⟨#Hpkg, #Hau, #Hctx, #Hlib, #Htok, HRD⟩ HΦ
+  intro s E ctx cd tok au
+  iintro %Φ ⟨#Hpkg, #Hau, #Hctx, #Hlib, #HtokA, #Hdis, HRD⟩ HΦ
+  ihave #HtokC := auth.tokGate_of_au au E.authMode (GoInterface.ok ctx) tok $$ [$HtokA $Hdis]
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
-  iapply (EtcdServer.requireAuthInfo.wp_proofC hAI s E ctx cd 0 tok) $$ [HRD]
+  iapply (EtcdServer.requireAuthInfo.wp_proofC hAI s E ctx cd 0 tok au) $$ [HRD]
 
   · iframe; iframe #
   iintro !> %err ⟨HRD, #Hout, -, #Hv⟩
