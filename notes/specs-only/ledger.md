@@ -24167,3 +24167,20 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   client axioms (`Watch_dist`, `RequestProgress_dist`, the 15 `authd.*_dist`) take the guarantee as a premise and
   claim less.
 - **Decision.** OK coordinator-E #81 7462907276 (e1), 7465359282 (A)-(C). The onceUpTo-conditioned fallback is out.
+- **Amendment (2026-12-06, helper s14f): `respShape`, not `respOk`, carries the two facts of (e1).** The
+  implementation (`726ea59f52`) leaves `mvcc.respOk` (`InvWatchStore.lean`) unchanged and adds the two facts
+  instead as the last conjuncts of `mvcc.api.sent.respShape` (`Proof/.../mvcc/Api/SentInv.lean`, a defs
+  module), the shape a send records in its `SentFact` (`SentFact.holds`'s first conjunct): `List.Sublist r.evs
+  (logEvents L 0 L.length) ∧ (evRevs r.evs).length ≤ watchBatchMax`, `L` the notified-log lower bound at the
+  send; the receiver gets them through `wsRecvOk_of_sent'` (with `logEvents_sub_prefix`, `L <+: σ.notifiedLog`
+  by `lbsOk`). The send's proof establishes them directly from `watcher.send.spec`'s pre ((A) and (C)).
+  Reach (`reach4m.py`, `grpc/s14f/reach-*.txt`): `reach4m.py mvcc.api.sent.respShape` finds 0 axioms, a gap
+  of the textual tool: its user `SentFact.holds` is applied by dot notation (`f.holds`, in
+  `StreamLog.stepOk`), which it does not resolve. From `mvcc.api.sent.stepOk` (the next user): 21 axioms, the
+  same set as `respOk`'s (`s14w/reach-mvcc.respOk.txt`), every chain through the sealed `mvcc.api.isMvcc`
+  (`@[no_expose]`, `Spec/.../mvcc/Api.lean:199`): `isMvcc ← isMvccWatchable ← isWatchableStore ←
+  watchStoreInv ← watchStoreBody ← memberRes ← watcherChan ← watchChanInv ← chanApi ← api.chanApiAt ←
+  api.sent.LogWF ← api.sent.stepOk ← SentFact.holds ← respShape`. So it sits inside the sealed `isMvcc`, as
+  `respOk` would have. Notation: (e1)'s and (C)'s `<+` are written `List.Sublist …` in `ApiState.lean`,
+  `InvWatchStore.lean` and `SentInv.lean`, because the infix sublist notation is scoped in `List`, which none of
+  these files opens; the statements are the same.
