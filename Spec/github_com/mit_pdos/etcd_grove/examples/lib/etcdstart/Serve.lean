@@ -57,7 +57,8 @@ abbrev Serve.spec : Prop :=
       zapLoggerOk cfg.Logger' ∗
       ⌜cfg.TracerOptions' = slice.nil ∧ cfg.WatchProgressNotifyInterval' = 0 ∧
         v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
-        threadBound GF ≤ 2 ^ 28⌝ ∗
+        threadBound GF ≤ 2 ^ 28 ∧
+        cfg.MaxTxnOps' = W64 128⌝ ∗
       netAddrFree (GF := GF) addr ∗
       isServerReqM E.authOn s E ρ ∗
       -- (FIT (A) step 2, #81) the cluster's KV workload (auth off: its pin; on: `none`)

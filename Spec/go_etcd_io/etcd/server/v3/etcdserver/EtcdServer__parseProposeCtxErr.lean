@@ -28,7 +28,8 @@ error, the value of `context.Canceled` or of `context.DeadlineExceeded`: Go's co
 `Context.Err`, `context.ErrDone`): an error, not `nil`, one the gRPC layer can take
 (`applyErrIs`): `ErrCanceled`, `ErrTimeoutDueToLeaderFail`, `ErrTimeoutDueToConnectionLost` or
 `ErrTimeout` (named since #84 (ii) S1, 2026-12-05: `ctxPropErrIs`; the `default` branch, returning `err` itself, is not reached: `errors.Is` of an
-error at itself is `true`, `errors.IsCtxErr`; 2026-10-12, unit 3a). It read-locks
+error at itself is `true`, `errors.IsCtxErr`; 2026-10-12, unit 3a), so one of the proposal path's
+(`propErrIs`: kvscw P2, #84, 2026-12-05). It read-locks
 `s.leadTimeMu`: the caller's reader slot.
 
 **In the environment's auth mode** (the auth-mode merge's step 5, 2026-10-29: one spec,
@@ -44,7 +45,7 @@ abbrev EtcdServer.parseProposeCtxErr.spec : Prop :=
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"parseProposeCtxErr"))
       (Val #err)) (Val #start))
   {{ (e : GoInterface), RET #e; srvLeadTimeReader s ∗ ⌜e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗
-      ctxPropErrIs e }}
+      propErrIs e ∗ ctxPropErrIs e }}
 
 end spec
 
