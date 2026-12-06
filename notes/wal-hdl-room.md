@@ -460,3 +460,9 @@ Total **4-6 sessions**; steps 1-3 are sequential and are the critical path; 4 ne
 - **Why:** the area is where the semantics' restrictions already live (`cov`, `semOk`, `has`). That keeps the spec texts free of a new typeclass binder, and adds no trust (`NoFileMax` is already in the statements).
 - **Not the alternative:** `walCov Sio → Nonempty … ∨ room` per spec would be weaker but awkward.
 - **The ledger entry** should say "an area field, not a premise of each spec".
+
+### Decision on WHR-11's question (etcd-grove-03, 2026-12-06): swap each room premise for `Nonempty (FsStepSat (NoFileMax Sio))`
+- **The swap:** the layer-0 writer specs have no `WalA` in scope, so they take the guarantee as a premise in place of their room premise, exactly as in WHR-11's table. Where the old premise was guarded by `walCov Sio → …`, keep the guard (`(walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) →`).
+- **Layer 1** passes `a.satM`, as it passes `a.cov`.
+- **Why it's acceptable:** it replaces a numeric room bound, which is false for the reopened tail, with a fact of the semantics that every server area carries. These are proved internal specs, not trust, and the posts and every top-level text are unchanged.
+- **Before landing:** a nomention scan of the changed spec names (no axiom may mention them), recorded in the ledger entry.
