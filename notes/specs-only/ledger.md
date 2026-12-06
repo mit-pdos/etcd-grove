@@ -8,6 +8,46 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
+
+- **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
+  the premise `bootstrap`'s contract, D13b). Texts that name them and so change meaning, not text: `NewServer.specG`/
+  `specGAt`/`specGAtA`/`specCanon`'s `"#Hboot"` (through `bootstrapContractF R`), `NewServerDist`/`NewServerDistK`/
+  `NewServerDistCanonical`'s `"#Hboot"` (through `bootstrapContract`), `MemberDir.bootContract`'s fresh case,
+  `etcdstart.bootPremise`/`bootPremiseF` (`examples/lib/etcdstart/Defs.lean`), `etcd_dist.bootPremiseDist`, and every
+  example's `Main.spec`/`startMember*.spec` that takes `bootPremise*`. No SpecPlan counterpart (SpecPlan's `bootstrap`
+  spec has no link). No axiom's text changes; no `TopLevelRobustness`/`TopLevelDefs` file changes (the one mention,
+  `dist/putget/TopLevelRobustness.lean:33`, is a docstring).
+- **Defect.** Both contracts were at `bootOk`'s defaults (`Lk := TLink.triv`, `Ir := fun _ => True`), while the four
+  first-start axioms (`bootstrap.wp_proof`, `_dist`, `One`, `Unserved`, whose statements `bootstrap.spec*` take
+  `Lk.B ∗ (∀ γB, Ir γB)` and give `bootOk … (Lk := Lk) (Ir := Ir)`) and `bootstrapRestartContract` already quantify
+  over them. So `NewServer`, which allocates its link's names (`γw`) before calling `bootstrap`, cannot obtain
+  `bootOk` at `srvLink γ γw` (§13.12.3, step 1 of 13.12's item 1).
+- **Evidence.** §13.12.3's survey; the producers (`BootBridge:202`, `BootOne:169`, `BootUnserved:96`, `BootDist:103`)
+  each instantiated an axiom at `TLink.triv` and dropped its generality.
+- **Change (before → after).** Before: `□ {{ pre }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ
+  id ctxs N dir b }}` (`bootstrapContractF R`: `R ∗ pre`, `R ∗ (…)`). After: `□ ∀ (Lk : TLink GF) (Ir : backend.BNames
+  → IProp GF), {{ pre ∗ Lk.B ∗ (∀ γB, Ir γB) }} bootstrap cfg {{ b err, ⌜err ≠ nil⌝ ∨ ⌜err = nil⌝ ∗ bootOk cfg γ id
+  ctxs N dir b (Lk := Lk) (Ir := Ir) }}` (and the same for `bootstrapContractF R`, `R` framed as before). The direction:
+  the contract, and so every premise built from it (`#Hboot`, `bootPremise*`, `bootPremiseDist`, the examples'
+  `Main.spec` premises), gets **stronger** (its instance at `TLink.triv`/`fun _ => True` is the old contract, the
+  trivial link's `B` and row being `True`); each is discharged, as before, from the axioms in its linking module, which
+  already quantify over `Lk Ir` (the producers now pass the caller's `Lk Ir` through instead of `TLink.triv`).
+  `NewServer` still instantiates it at `TLink.triv` (step (ii) moves it to `srvLink`), so no runtime proof changes.
+  `bootstrapLeftContract` (`CrashInterim.lean`, a law's statement, not an axiom, used by nothing) stays at the trivial
+  link: to generalize when it becomes an axiom.
+- **Decision.** Accepted by Upamanyu 2026-12-06 (#50 7454979599, relayed by coordinator-E), as a **top-level change**.
+  coordinator-E's first approval (#50 7453905614) was conditional on no top-level statement file or trusted definition it
+  names mentioning `bootstrapContract*`/`bootPremise*`; the condition fails at one statement: `k8s_robust_single_process.spec`
+  (`Spec/.../k8s/all/TopLevelRobustness.lean:142-148`) takes `Hprem₁`/`Hprem₂ : ⊢ k8s_etcd3N.premises …`/
+  `k8s_compactorN.premises …` (`k8s/etcd3/ClusterN.lean:88`, `k8s/compactor/ClusterN.lean:76`), which unfold to
+  `etcdstart.bootPremise` and so `bootstrapContract`. There the generalization strengthens a top-level hypothesis (weakens
+  that theorem); the stronger premise is discharged from the same four axioms (`bootstrap.wp_proof`, `_dist`, `One`,
+  `Unserved`, texts unchanged), as its `Results` proof does. The statement file's text does not change (sha256 equal to
+  `lean`'s). Restating that example's premises onto the axioms (so it takes no `bootPremise` hypothesis) is deferred to
+  #76's conversion of the example. Every other top-level statement: no reach (`etc/theorem-loc.py --list-tcb`, the 54
+  statements of `Spec/**/TopLevelRobustness.lean`). To land from `imgrow9/2026-12-06` with the statement diff in the land
+  request.
 ## 2026-12-06: `snap.Snapshotter.SaveDBFrom.spec` (trusted, #88 F1) is false for a reader `io.Copy` reads other than through `Read`; new `http.copyReadsOnly`, in its pre and in `http.bodyStream` once a byte is read (option (a) of coordinator-E #88 7454061123, widened by its review)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/api/snap/Snapshotter__SaveDBFrom.lean` (axiom); the definition
@@ -20560,6 +20600,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Builders discharge the new conjunct from their `NewServer*_dist` post and their program's configuration (`false`).
 - **Decision.** OK: coordinator-E, #84 7442947622 (the `memberUpL` TLS fact), 2026-12-05; the `kvNR.law` premise per the (ii)
   lead's 7442943734 and the coordinator's B brief.
+- **As built (2026-12-06, after S9 landed with `i84ii-errmap`, `lean` `9d1c28270d`).** `unaryNR.law` is not discharged
+  by a linking lemma over `newUnaryInterceptor.spec`. It is dropped. `v3rpc.Server.spec`'s post already gives
+  `srvInterceptorNR iu (levelTok 0) v3rpc.learnerReqOk` (S9; `ServeAt.lean` binds it as `#HiuNR`).
+  - `etcdstart.grpcUpMAt` gains that conjunct after `srvInterceptorOk iu …`.
+  - `ServeAt.lean` frames it there, and `servesOff_law_holds` takes it from `grpcUpMAt` (formerly from
+    `unaryNR.law` at the chain's identity).
+  - `Serve_dist.unaryNR.law` is deleted. It leaves `servesOff.law`, `wp_proofOff` and `specOff_of_kvNR`.
+  - Polarity: `grpcUpMAt` is only `Serve.specAt`'s ghost-step input (the proof gives it, `servesOff.law` consumes it). No
+    axiom names it or `unaryNR.law`. `servesOff.law` gains a premise conjunct and loses a hypothesis, and stays proved.
 ## 2026-12-05 — `ProtoMsg.wireLen`'s and `StreamMsg.wireLen`'s docstrings: the size bound's real scope (F10 sweep; decided: coordinator-E #81 7444218492)
 
 - **Spec.** Trusted text, docstrings only: `ProtoMsg.wireLen` (`Proof/google_golang_org/grpc/InvGrpcBase.lean`) and
@@ -21056,6 +21105,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (the plan `grpc/s11b/LU-PLAN.md`: route (i) in place, `ufWire` (P1), `send` frozen only (P2), D11g, the dist axioms
   on the shared argument). Fresh non-author review by the grpc lead, with s11l's Unknown tests, F9's
   `TestTTLKeysElementRace` and a `WithAttachedKeys` keys check as regressions.
+
+## 2026-12-05 — new: the specs of examples/bbolt/etcdapi's checker (W2) (#88, workload lead's helper H6; decided, coordinator-E #88 7450568060)
+
+- **Spec.** New texts, no existing spec changes: `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`
+  `history__now`, `history__add`, `dial`, `roundTrip`, `oneShot`, `randomOneShot`, `session`, `defrag`, `client`, `audit`,
+  `checkRound`, `Check` (`check.go`; the wire's and the generators' are H7's), over new defs-tier vocabulary in
+  `Proof/.../etcdapi/`: `WireDefs` (the wire's pure encoders, `encReq`/`encAns`, `remote`'s frame), `Ghost` (the event
+  log `logInv`, the tokens, the clock `clkInv`, the round's history `histInv`/`histOwn`/`recOk`), `Proto` (the
+  conversation protocol over the net library's deposit slots: `reqP`/`ansP`/`ansOk`, the checker's end `convC`) and
+  `Witness` (`roundInv`, the witness's pure statement `roundWitness.law` over `RoundFacts`). SpecPlan: none.
+- **Defect.** None: no spec existed. Three gaps of the design (`notes/bbolt-etcdapi-proof.md`, §A/§C/§D) closed in the
+  vocabulary: (1) the note's `issuedLb S` had no argument that every token able to commit is in the round's history: the
+  round now keeps its issued tokens (`γr.iss`) and each unrecorded one parks a fraction of the round's permission
+  (`tokUnrec`), so that the closed round's issued set is its recorded set; (2) `askedCommit tok` did not tie a commit
+  event's transaction to the one the client records (a pending transaction's commit lands in a later round's window):
+  `askedCommit tok t`; (3) a commit event does not store its state (`stOf` is computed by `runTxnA`).
+- **Evidence.** The Go program (`check.go`, `wire.go`, `server.go`); the note's W2/W3 design.
+- **Change.** Add the 12 texts and the four modules. No axiom, no trusted text, no `sorry`.
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+- **Amendments in the proof** (H10, 2026-12-06, the reviewer's OK, #88 7451779258): `convDeposit` also holds `∃ τ, tokCall k.tok τ` (the server's read linearization point needs it); `opFits` (bbolt's length limits) folded into `opOk`. The latter closes a protocol gap: `reqsOk` admitted a request that makes the server panic (a key over `MaxKeySize`, whose `Put` fails), though the checker never sends one (`genOp_opOk`). Also a vocabulary fix the lead decided: `histOpen`'s halves of `h.clock`/`h.ops` are lent to the lock's holder (`histFields`, `RoundNames.lend`), since the stores to them are not atomic and `history.now`/`add` were unprovable.
 
 ## 2026-12-05 — S6T: the Txn request model's `send` frozen (`txnReqFrozenAt`), in place (`pbTxnRequest`, registered by `pbTxnRequestT_reg`) (#81, helper s12u of grpc lead 12; plan `grpc/s12t/S6T-PLAN.md`; decided, coordinator-E #81 7448567953)
 
@@ -21830,6 +21899,102 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
   for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
 - **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
+
+## 2026-12-06 — new: the specs of `examples/bbolt/etcdapi`'s wire and generators (W2; #88 workload lead, helper H7; decided, coordinator-E #88 7450568060)
+
+- **Spec.** New texts, no existing spec changes, in `Spec/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/`:
+  `enc__{u64,byte1,bool1,str,op,pairs,result}` (`enc.X.spec`: the buffer `encOwn e bs` becomes `encOwn e (bs ++ encX x)`),
+  `dec__{u64,byte1,bool1,str,op,pairs,result,ops}` (`dec.X.spec`: over `decOwn d dq bs ok`; `u64`/`byte1`/`bool1` exact,
+  the others: the rest a suffix, the flag never set, and on an encoding the value, the rest and the flag back, under
+  `ok` for the three with loops), `readFull`, `send` and `recv` (over the net extension's `recvTokL`/`sendTok`/`rdlTok`
+  and a protocol parameter `P`, frames `WireDefs.frame` = `remote.frame`; as `remote`'s `readFull`/`writeFrame`/`readFrame`),
+  `failed`, `bucket`, `key`, `randomValue`, `randomOp` (exact, `GenDefs.lean`'s `genBucket`/`genKey`/`genVal`/`genOp`).
+  Vocabulary: `Proof/.../etcdapi/WireBuf.lean` (`encOwn`, `decOwn`), `GenDefs.lean`, and H6's `WireDefs.lean` (the
+  encoders). SpecPlan: none.
+- **Defect.** None: no spec existed.
+- **Evidence.** The Go program (`wire.go`, `check.go`, `server.go`'s `dec.ops`); `notes/bbolt-etcdapi-proof.md`, "W2/W3
+  design", §D and §F.
+- **Change.** Add the 23 texts and the two defs modules. No axiom, no trusted text. Departures from §F: `send` takes no
+  `maxFrame` bound (the header is the body's length whatever it is); `readFull`/`recv` take `recvTokL` (what a read gives)
+  and do not restate the protocol fact (`recvTokL`'s laws give it); `recv` takes and returns `rdlTok` at an unknown
+  deadline; the decoders take the buffer at any fraction `dq`, and `u64`/`byte1`/`bool1` are exact.
+- **Decision.** Decided: OK, prove as posted (coordinator-E, #88 7450568060, 2026-12-06), with four conditions: `roundWitness.law` proved (never assumed); `Check`'s receipt bound discharged in the linking; fork thread tokens as `Threads.lean`; `stateOf ∘ dump = id` proved (W1, `stateOfA_dumpA`).
+
+## 2026-12-06 — `examples/bbolt/etcdapi`: four findings of W2's proof stage applied (#88 workload lead, helpers H15/H17; decided, coordinator-E #88 7452361133)
+
+- **Spec.** `Spec/.../etcdapi/recv.lean` (text); `Proof/.../etcdapi/Ghost.lean`'s `recOut` and `Witness.lean`'s
+  `RoundFacts.rec_known` (definitions); new text `Spec/.../etcdapi/WellFormed.lean`.
+- **Defects** (#88 7452355270). (1) `recv.spec`'s `ok = false` post said nothing of the returned `dec`'s slice, while
+  `roundTrip.spec`'s failure post promises `a.b' ↦* []`: `roundTrip` was unprovable over it. (2) `roundWitness.law` was
+  false: `RoundFacts.rec_known` related a known event-less record's (a defragmentation's) `call` and `ret` not at all.
+  Counterexample: `evs = es_a = []`, `abs` two defrag records (distinct tokens, `writable = false`, `ops = []`, known,
+  `results = []`) each with `call = 10`, `ret = 1`, `callOf tok = (ρ, 10)`, `decided = none`: every `RoundFacts` field
+  holds, but `histA abs` is not linearizable (each precedes the other: `1 < 10`). (3) `recOut`'s known case required
+  `ret ≠ neverN`, which `history.now`'s post does not give (`t = 2^63 - 1` is reachable at `receiptBound = 2^63`), so a
+  client could not establish `recOk` for a known record. (4) `Check` calls `WellFormed(d)`, which had no spec.
+- **Evidence.** `wire.go`'s `recv` returns `dec{}` (a nil slice) on every failure; the counterexample above; `history.now`'s
+  post and `histR`'s receipts; `check.go`'s `Check`.
+- **Change.** (1) `recv.spec`'s `ok = false` disjunct also gives `dv.b' ↦* ([] : List w8)` (a strengthening, true of the
+  code). (2) `recOut`'s defragmentation case and `RoundFacts.rec_known`'s second disjunct carry `r.call < r.ret` (`defrag`
+  has it from `h.now`'s `clkLt`). (3) `⌜r.ret ≠ neverN⌝` dropped from `recOut`'s known case and from `rec_known` (the
+  witness needs only "unknown → `ret = never`"). (4) New text `WellFormed.spec`: `{{ isPkgInit }} WellFormed(d) {{ b, RET
+  #b; ⌜b = decide (addrOk d.Server')⌝ }}`, proved over `scw.AddrOk`'s spec. No other spec text changes.
+- **Decision.** Decided: OK all four (coordinator-E, #88 7452361133, 2026-12-06).
+- **Fifth (H17, same day).** `roundTrip` was unprovable under `Proto.lean`'s `ansP`: a frame's header gives its
+  body's length only mod `2^64`, and nothing bounded the answers' encodings, so `frame bd <+: frame (encAns x) ++ t`
+  did not give `bd = encAns x` (`|encAns x| = |bd| + 2^64` was consistent). Change: `ansP` carries
+  `⌜∀ x ∈ ans, (encAns x).length < 2 ^ 63⌝` (true of the code: the server sends a Go slice; W3's `answer` discharges
+  it); `roundTrip` then follows by `remote.frame_prefix_eq`. Decided: OK (coordinator-E, #88 7452457262).
+- **Sixth (H25, H27; request #88 7453812904).** `checkRound` was unprovable over `audit.spec`: its post gave
+  `∃ es, stateOwn l (stEnd es) ∗ evDur es` with `es` any durable prefix, so the next round could not have every
+  token of this one settled at `nCommits es` (counter-model: `audit` returning `es = []`); `oneShot.spec`'s `knownEv`,
+  through which `audit` reads, had the same gap. Change: `audit.spec` and `oneShot.spec` take `(es0 : List Ev)` with
+  `evDur es0` in the pre and give `⌜es0 <+: es⌝` in the post (in `oneShot`, of `knownEv`'s list, written out:
+  `∃ tok es τ, evDur es ∗ clkLb τ ∗ ⌜knownEvP tok t out.results es τ ∧ es0 <+: es⌝`); `randomOneShot` passes
+  `es0 := []`, `checkRound` the durable log at the audit's call. Proof (simpler than the request's clock argument,
+  which needed `logCtx`, not in `oneShot`'s pre): the token is issued with its name `tok.h` none of `es0`'s events'
+  (`Ghost.tok_issue_avoid`, `token_alloc_strong`), and two durable prefixes are ordered (`evDur_cmp`), so the answered
+  event, last of `es`, not in `es0`, puts `es0 <+: es`. Decided: OK (coordinator-E, #88 7453827416).
+- **Seventh (H27, H30; request #88 7454091455).** `checkRound` was still unprovable: `audit.spec` took `histOwn h ρ q`,
+  which lets an audit record anything, a writable committing transaction whose commit lands after the audit's prefix `es`
+  included; the next round's `roundInv` needs every token of the round settled at `nCommits es` (pending, `noCommit`, or
+  `commitDurLe`), which such a record is not. Counter-model: an `audit'` forking a committing `oneShot` with half its
+  handle and running the hash view with the other half, the server ordering the view's read before the commit: it meets
+  `audit.spec`, and the next round starts from a state without a commit nothing records as pending (`Check` could panic).
+  The real `audit` records only views. Change (`Ghost.lean`): the handle split into `histView h ρ q` (the right to record
+  transactions that never commit) and `histCommit h ρ q` (the right to record a writable committing one; a token that may
+  commit is issued only with a share of the round's commit permission `γr.cw`), `histOwn := histView ∗ histCommit` with
+  `histOwn_eq`, `histView_split`, `histCommit_split`, `histOwn_split`; texts: `audit.spec` `histOwn` → `histView` (pre and
+  post); `oneShot.spec` pre and post `histView h ρ q ∗ (⌜t.writable ∧ t.commit⌝ → histCommit h ρ q)`; `history.now`,
+  `history.add` `histOwn` → `histView`; `client`, `session`, `randomOneShot`, `defrag`, `checkRound`, `Check` unchanged.
+  The ghost: a view's token is decided `noCommit` at its issue (`tok_issue_view_avoid`); the checker, after `wg.Wait`
+  with the whole of both, seals the round's commits (`Round.hist_seal`: `histOpen`'s `histSeal` takes the whole commit
+  permission and names the records `pre` then, every issued token recorded), so a token issued after it never asks to
+  commit, and `hist_close` gives every issued token recorded in `pre` or `noCommit`. Rejected: the audit recording its
+  views in a throwaway history (drops them from porcupine's check). Decided: OK (coordinator-E, #88 7454098821).
+- **Eighth (H30, H31; request #88 7454430269).** Two more gaps writing `checkRound`. (1) `pendRep` required
+  `askedCommit` of every pending transaction, but `history.add`'s `recOk` admits a record of a writable committing
+  transaction with an unknown outcome whose token decided `noCommit` (its second conjunct `(w∧c ∗ askedCommit) ∨
+  noCommit`), which `checkRound` puts in `next.pending`. Counter-model: a client meeting `history.add.spec` that issues a
+  token, decides `noCommit` and records `{Writable, Commit}` unknown (the real clients never do). Change (A1, a
+  definition): `Witness.pendRep`'s `askedCommit p.1 p.2` becomes `askedCommit p.1 p.2 ∨ noCommit p.1` (the next round
+  re-records it through `recOk`'s `noCommit` side; a never-committing pending transaction is harmless). Rejected (A2):
+  strengthening `recOk`'s `noCommit` side, i.e. `history.add`'s pre. (2) `checkRound` forks clients in a loop of
+  unbounded length (`rand.Intn(4) != 0`), and `WaitGroup.Add` needs the counter below `2^31` (Go's `int32`; overflow
+  panics), so the live goroutines must be bounded; neither text bounded threads. Counter-model: `threadBound GF = 2^32`,
+  the server down (every client's dial retries forever), `Intn` returning 1 for `2^31` iterations. Change (texts):
+  `checkRound.spec` and `Check.spec` take `[ThreadBoundLe GF (2 ^ 30)]` and `levelTok 0` in the pre and the post, as
+  `etcd/dist/client`'s `CallAll.spec` (the wait group is `sync.tokJoinL` at level `0`); W4 discharges them from the
+  statement's `2^30 - 1` with no new premise. `Check` re-proved. Decided: OK (coordinator-E, #88 7454443186).
+- **Ninth (H31, H34; request: H31's finding 3).** `checkRound` calls `porcupine.CheckOperations(modelFrom(r.start), h.ops)`,
+  whose spec needs `HistOk ops` (`ops.length < 2^60`, and `call ≤ return` per record), but the only bound on the
+  round's history was the receipts' `receiptBound GF ≤ 2^63` (`|ops| < 2^63`). Counter-model: `receiptBound GF = 2^63`,
+  a round whose clients make `2^60` one-shots (`c + |ops| ≈ 2^61` receipts): `HistOk` fails, porcupine's spec does not
+  apply. Change (texts, only the premise): `checkRound.spec` and `Check.spec` take `receiptBound GF ≤ 2 ^ 60` instead
+  of `2 ^ 63`; proof-internal, `histOpen` keeps `c + |ops| < receiptBound GF`. Rejected for now: weakening porcupine's
+  `HistOk` (a re-proof of porcupine's bounds). The top level's `TopLevelDefs.etcdapiStepBound` (`2^63`) is not edited
+  here (with Upamanyu). Decided-interim: OK at `2^60` on the branch (reviewer, #88 7454548154).
+  Form (lead, at landing): the premise is stated as the instance `[ReceiptBoundLe GF (2 ^ 60)]` (as `Server.spec` states its bounds), not `receiptBound GF ≤ 2 ^ 60 →` in the text (`etc/bounds-check.py`'s `spec-receipt`); same meaning.
 ## 2026-12-06: FIT (A) step 2 (direct route): the KV workload restriction in the specs' premises (#81)
 
 Common to the entries below. **Defect**: no spec can state a bound on the keys and values a cluster's writes name, so
@@ -22144,6 +22309,28 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
   `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
 - **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.
+
+## 2026-12-06 — `bootstrapBackend.specRestartAtM`'s recovery laws take the old backend's inode tag (`tagIno γo.db md0.tagOf -∗`) (B4-R R7, gap 1 of R6's START HERE; spec text change)
+
+- **Spec.** `bootstrapBackend.specRestartAtM` (`Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`),
+  its two recovery laws: the `□` law at the base pair and the wand the revival's take returns.
+- **Defect.** Both laws must produce `bkRecParts cfg j Dj γo md0.tagOf …`, which starts with `bPathQ γo.db path c2 J` =
+  `onFs (∃ i, boltIno γo.db i ∗ nameAtFQJ path c2 i J)`. In crash mode (`md0 = .crash B.i0 …`) the laws receive only
+  `Kp` and `openOutM … Qs md0` = `cmtInvKc γo … ∗ Qs ∗ onFs (∃ j b, nameDirF path j b)`; `Kp` and `Qs` are fixed before
+  `γo` is allocated, so nothing names `boltIno γo.db _`, and the law cannot be met (`srvBPathQ_of_open0` needs `tagIno
+  γo.db (some B.i0)`).
+- **Evidence.** R6 task 2 (`notes/etcd-crash-b4r-r4.md`, R6's START HERE): the crash instance stops at `bPathQ`. The
+  fact is there in the proof: the open's `newPostKM … md0.tagOf` holds `isStopChansM γo … md0.tagOf`, whose `bModeTag`
+  holds `tagIno γo.db md0.tagOf` (persistent).
+- **Before/after.** Before: `□ (∀ γo P0 W0 Pk0 P W Pk, ⌜m0 < idx⌝ -∗ Kp -∗ openOutM … Qs md0 -∗ bkRecParts …)` and the
+  take's `∀ γo P0 W0 Pk0 P W Pk, Kp -∗ openOutM … Qs md0 -∗ bkRecParts …`. After: each with `tagIno γo.db md0.tagOf -∗`
+  after `Kp -∗` (the rest unchanged). At `.plain` the tag is `none` and `tagIno _ none = True`, so
+  `specRestartAt_of_M` (`specRestartAt` its plain instance) holds as before (its laws ignore the new premise).
+- **Proof.** `bootstrapBackend.wp_proofRestartAtM` passes it from the open's `HnSC` through `isStopChansM_tagIno`
+  (by unfolding `isStopChansM`, `isStopChansAtM`, `bModeTag`).
+- **Decision.** Adopted by the worker (94365971, B4-R R7): a premise of a law the caller supplies (it weakens what the
+  caller must prove), persistent, from the backend's own state; no axiom reaches the spec (R6's `nomention` scan, and
+  R7's again).
 - **Folded (2026-12-06, the land queue's mode check: `specM`/`wp_proofM` count as twins).** One spec: the old
   `spec`/`specT` (over `specAt`) and `wp_proof`/`wp_proofT` deleted (nothing else used them), and `specM`→`spec`,
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
