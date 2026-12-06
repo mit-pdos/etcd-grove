@@ -1713,7 +1713,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
         ⌜EtcdStateWf pfx (underPfx pfx (stateAfter log))⌝ ∗
         etcdReached (EM := etcdModelOfServer E γr false) r ∗
         (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
-        txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
+        txn.txnResponseIs false (W64 (log.length : Int)) (stateAfter log) resp (W64 ((log.length : Int) - 1)) t
           (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).1
           (txn.srvRunTxn (W64 (log.length : Int)) (stateAfter log) t).2.2 := by
   iintro ⟨#Hsrd, Hok⟩

@@ -88,7 +88,8 @@ message `m` of the server's response of the operation `op` with result `res` (th
 `responseOpIs`): a get's count and key-values (as the range model's: `rangeKvsOk`, the leases
 zeroed by a fast keys-only read), or nothing if header-only; a put's; a delete's count; a nested
 transaction's verdict and its branch's responses. The inner headers' revisions and a put's or
-delete's previous key-values are unconstrained (the server's `responseOpIs` leaves them so). -/
+delete's previous key-values are unconstrained here (the server's `responseOpIs` ties them to the state the
+operation ran on, since 2026-12-06; this relation does not need it). -/
 def opRespRel (skip : Bool) : TxnOp → TxnOpResult → OpRespM → Prop
   | .get o, .range sel n, .range _ kvs more count =>
       if skip then kvs = [] ∧ more = false ∧ count = W64 0
