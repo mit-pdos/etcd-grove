@@ -43,8 +43,9 @@ import (
 // call removed before an old name (chunks: meta_at_calls.go,
 // TestAtRemoveAllChunks). Any errno is ENOENT too, so a RemoveAll may return
 // nil having removed nothing (the extension's failures are any errno): a
-// proof cannot conclude more from a nil, except under NoIoErr on the path and
-// its parent (assumption_no_io_err.go).
+// proof cannot conclude more from a nil, except under NoIoErr with every inode
+// covered (FsNoErrOn) and the path and its parent covered
+// (assumption_no_io_err.go: the calls below the top are covered by inode).
 // Excluded: d removed while a child of it is not; a rename of a directory by
 // another thread during the call (stuck: never in a proved program).
 //
