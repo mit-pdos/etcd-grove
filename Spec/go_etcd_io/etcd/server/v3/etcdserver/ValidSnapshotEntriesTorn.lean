@@ -89,8 +89,13 @@ torn arm's `walTornI a.dir ic` (what `walFilesTorn` held beside the files).
 state of which the update certifies exactly `walFilesRT`'s facts (`walFilesFactsC`, `cut = pur = 0`, named), at the
 same incarnation, with the same token pinning it (`walUnlockedTok`: no handle open, no segment changes during the call).
 (2) The update gives the law no resource to keep: every access commits the state unchanged (`walDirIsI a.dir ic o`
-back), and the only thing the law gets out is the caller's `Q o`, which it must return; the owned files are an instance
-(`au_own`, as in `specFilesR_of_spec`), and that instance is the plain form `tornLawRT`. (3) The torn arm's `walTornI
+back), and the only thing the law gets out is the caller's `Q o`, which it must return. The owned files are an instance
+(`au_own`, as in `specFilesR_of_spec`), and that instance is the plain form `tornLawRT`: this direction (new ⇒ old) keeps
+the plain restart's use. The converse is semantic, not derivable (a lent `walDirIsI` does not become an owned one): while
+the law holds `walUnlockedTok`, no handle exists and no `Discard`/`Repair`/`Create`/purge can run, so `a.dir`'s state at
+`ic` is the same at every access, the pinning the proved `wal.ValidSnapshotEntries.wp_proof`
+(`Proof/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean`) already relies on. A change that weakens
+`walUnlockedTok` must revisit this law. (3) The torn arm's `walTornI
 a.dir ic` is the persistent mark `walFilesTorn` holds, at the incarnation the files are read at: a read does not change
 the incarnation (`walDirIsI a.dir ic` is committed back). What the form adds is only that the reads may be atomic
 accesses to files held elsewhere (lent rows) instead of owned across the call: `ValidSnapshotEntries` is read-only, and

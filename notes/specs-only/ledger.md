@@ -24040,7 +24040,7 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   walFilesRT a id cid σ Hs ∗ walAreaHeld a qp ∗ bootMetaAt γA γB P bl be ∗ snapDirInvB (config.snapDirOf dd) γd img Rm`;
   post `walAreaHeld a qp ∗ ((⌜err ≠ nil⌝ ∗ walFilesRT …) ∨ ∃ ps snaps, sl ↦*□ ps ∗ walSnapsAt ps snaps ∗ ⌜snaps ≠ []⌝ ∗
   ((⌜newest = some (basePair σ)⌝ ∗ walFilesRT …) ∨ ∃ s, ⌜newest = some s ∧ base < s.1⌝ ∗ walFilesTorn … ∗ (snapSaved γd
-  s.1 ∨ ⌜s.1 ≤ γA.m0.1⌝)))`. After (`ValidSnapshotEntriesTorn.lean:98-127`), two new binders `ic : Nat`, `Q : Option
+  s.1 ∨ ⌜s.1 ≤ γA.m0.1⌝)))`. After (`ValidSnapshotEntriesTorn.lean:98-124` at R21's `66559e6de3`), two new binders `ic : Nat`, `Q : Option
   WalDur → IProp GF`; pre `isPkgInit ∗ zapLoggerOk lg ∗ (walUnlockedTok ∗ osCallPerm (callKey a.R a.dir) ½ ∗ (notCrashed
   -∗ AU <{∃∃ o, walDirIsI a.dir ic o}> @ walAuMask, ∅ <{walDirIsI a.dir ic o, COMM notCrashed ∗ ⌜∃ d, o = some d ∧
   walFilesFactsC id cid σ Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗ walNamed a.dir ic ∗ Q o}>)) ∗ walAreaHeld a qp ∗ bootMetaAt … ∗

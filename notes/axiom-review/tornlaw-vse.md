@@ -6,6 +6,14 @@ an `axiom`: an explicit hypothesis of the results that rest on it (the server `L
 Approved as a law by etcd-grove-03 (#50 7372357657). Reviewed here in the `axiom` skill's manner: try to build a Go run
 (etcd's own use of the WAL) after which the law's conclusion is false.
 
+**2026-12-06, B4-R R21: the update form.** The law now reads the files through the caller's crash-aware update
+(`walDirIsI a.dir ic o`, committed unchanged, its commit certifying `walFilesFactsC`, `cut = pur = 0`, `walNamed`) in place
+of owning `walFilesRT`; the owned statement is `tornLawRT`, derived. It reads the same pinned files: the law keeps
+`walUnlockedTok` and the call permission's half owned for the whole call, so no handle, `Discard`, `Repair`, `Create` or
+purge changes `a.dir` between its accesses, and a crash is excluded by `notCrashed`. The form widens where the law is
+applied (crash mode, the slot's lent rows), not the physical states it must cover: the review below stands as is. Fresh
+non-author review: SAFE (2026-12-06, the claim word for word, nothing dropped; its two documentation fixes applied).
+
 ## The statement
 
 On the restart's files (`walFilesRT a id cid σ Hs`: nothing purged, maybe torn) in the member's WAL directory, with the
