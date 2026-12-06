@@ -25,6 +25,10 @@ public import Proof.os.WriterStream
 public import Proof.errors.ErrStrKnown
 public import Proof.io.SectionReader
 public import Spec.go_etcd_io.bbolt.DB__View
+public import Spec.os.RemoveDirS
+public import Spec.os.RemoveAbsentS
+public import Spec.os.OpenFileExclS
+public import Proof.os.WriteFileLemmas
 
 @[expose] public section
 
@@ -340,6 +344,209 @@ theorem viewAU_own (γ : bbolt.BoltName) (D : Data) (ν : Nat) :
     ipureintro; rfl
 
 end writer
+
+section oshelp
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.Assumptions]
+variable [package_sem' : net.Assumptions]
+variable [eg : EtcdapiGS] [π : NetProtoGS] [σ : NetSlotGS]
+
+open Fs
+
+/-- The snapshot database's namespace (`bolt.Open`'s `N`). -/
+def snapDbN : Namespace := nroot.@"etcdapiSnapDb"
+
+theorem snapDbN_osN : (↑snapDbN : CoPset) ## ↑Fs.osN := by
+  unfold snapDbN Fs.osN; exact ndot_ne_disjoint nroot (by decide)
+
+theorem snapName_ok : NameOk snapName := by decide
+
+theorem snapName_mem : (NameSet.only [snapName]).Mem snapName := by simp [NameSet.Mem]
+
+/-- `snap` holding a file (or nothing) needs no directory's claim. -/
+theorem snapDirClaim_notDir (h : NamesH) (hn : ∀ J, h.cur !! snapName ≠ some (.dir J)) :
+    ⊢ snapDirClaim (GF := GF) h := by
+  unfold snapDirClaim
+  iintro
+  iright
+  ipureintro; exact hn
+
+/-- An unlink's outcome on a whole claim, as two halves (`fileutil`'s `os.rmFileOut_join`). -/
+theorem snap_rmFileOut_join (j : Ino) (b : GoString) (i : Ino) (h : NamesH) (o : Option (Nat × Nat)) :
+    rmFileOut (GF := GF) j b i h (DFrac.own (1 : Qp).half) o ∗
+      rmFileOut (GF := GF) j b i h (DFrac.own (1 : Qp).half) o ⊢
+      ∃ h', osNames (GF := GF) j (.only [b]) (DFrac.own 1) h' ∗
+        ⌜h'.cur !! b = none ∨ h'.cur !! b = h.cur !! b⌝ := by
+  unfold rmFileOut
+  cases o with
+  | none =>
+    simp only [claimOut]
+    iintro ⟨⟨-, H1⟩, ⟨-, H2⟩⟩
+    iexists h
+    isplitl [H1 H2]
+    · iapply (osNames_join j _ _ _ h (Qp.half_add_half 1)).1 $$ [$H1 $H2]
+    ipureintro; exact Or.inr rfl
+  | some xs =>
+    obtain ⟨x, s⟩ := xs
+    simp only [claimOut]
+    iintro ⟨⟨-, H1⟩, ⟨-, H2⟩⟩
+    iexists _
+    isplitl [H1 H2]
+    · iapply (osNames_join j _ _ _ _ (Qp.half_add_half 1)).1 $$ [$H1 $H2]
+    ipureintro
+    have hn : (restrictN (.only [b]) (GMap.delete b h.cur)) !! b = none := by
+      rw [restrictN_lookup _ _ _ (by simp [NameSet.Mem]), GMap.lookup_delete]
+    simp only [NamesH.log]
+    exact Or.inl hn
+
+/-- **`os.Remove(dir/snap)` with the whole claim and the whole call permission**, whatever `snap` holds:
+afterwards the claim, at a state whose `snapDirClaim` the caller has (`J`'s claim back if it still holds
+the directory `J`). -/
+theorem wp_rmSnap
+    (hRmAbs : os.Remove.specAbsentS (GF := GF) (hG := hG))
+    (hRmFile : os.Remove.specFileS (GF := GF) (hG := hG))
+    (hRmDir : os.Remove.specDirS (GF := GF) (hG := hG))
+    (R : Roots) (dir : GoString) (j : Ino) (qd : Qp) (hs : NamesH) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗
+        osPathS R dir (DFrac.own qd) j ∗ osCallPerm (callKey R dir) 1 ∗
+        osNames j (.only [snapName]) (DFrac.own 1) hs ∗ snapDirClaim hs }}
+      (App (Val (@! os.Remove)) (Val #(child dir snapName)))
+    {{ (err : GoInterface), RET #err; osPathS R dir (DFrac.own qd) j ∗ osCallPerm (callKey R dir) 1 ∗
+        ∃ h1, osNames j (.only [snapName]) (DFrac.own 1) h1 ∗ snapDirClaim h1 }} := by
+  iintro %Φ ⟨#Hpos, #Hos, #Hsi, Hp, Hperm, Hn, Hdc⟩ HΦ
+  rcases hb : hs.cur !! snapName with _ | nd
+  · wp_apply hRmAbs dir snapName j (.only [snapName]) R (DFrac.own qd) (DFrac.own 1) hs 1 snapName_ok
+      snapName_mem hb $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn] as %err ⟨-, -, Hp, Hperm, Hn⟩
+    iapply HΦ
+    iframe Hp Hperm
+    iexists hs
+    iframe
+  rcases nd with i | J
+  · icases (osNames_join j _ _ _ hs (Qp.half_add_half 1)).2 $$ Hn with ⟨Hq, Hr⟩
+    ihave Hau := os.osAU_triv (A := Option (Nat × Nat))
+      (osNames (GF := GF) j (.only [snapName]) (DFrac.own (1 : Qp).half) hs)
+      (rmFileOut j snapName i hs (DFrac.own (1 : Qp).half)) $$ Hr
+    wp_apply hRmFile dir snapName j i R (DFrac.own qd) hs (1 : Qp).half (1 : Qp).half 1
+        (rmFileOut j snapName i hs (DFrac.own (1 : Qp).half)) snapName_ok hb (Qp.half_add_half 1)
+      $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hq $Hau] as %err ⟨-, Hp, Hperm, %o, -, HQ, Hout⟩
+    icases snap_rmFileOut_join j _ i hs o $$ [$HQ $Hout] with ⟨%h', Hn, %hc⟩
+    iapply HΦ
+    iframe Hp Hperm
+    iexists h'
+    iframe Hn
+    iapply snapDirClaim_notDir
+    intro J hJ
+    rcases hc with hc | hc <;> rw [hc] at hJ
+    · cases hJ
+    · rw [hb] at hJ; cases hJ
+  · iunfold snapDirClaim at Hdc
+    icases Hdc with (⟨%J', %hJ, %hJJ, HJ⟩ | %hnd)
+    · rw [hb] at hJJ
+      cases hJJ
+      wp_apply hRmDir dir snapName j J R qd hs hJ snapName_ok hb
+        $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn $HJ] as %err ⟨-, Hp, Hperm, HJ, %h', Hn, %hc⟩
+      iapply HΦ
+      iframe Hp Hperm
+      iexists h'
+      iframe Hn
+      rcases hc.1 with hc1 | ⟨rfl, -⟩
+      · iapply snapDirClaim_notDir
+        intro J'' hJ''
+        rw [hc1] at hJ''; cases hJ''
+      · unfold snapDirClaim
+        ileft
+        iexists J, hJ
+        iframe HJ
+        ipureintro; exact hb
+    · exact absurd hb (hnd J)
+
+/-- **`os.OpenFile(dir/snap, flag)` with `O_CREATE|O_EXCL`**, the whole claim held: a fresh empty file
+`i` at `snap`, or an error and the claim at a state whose `snapDirClaim` the caller has. -/
+theorem wp_createSnap
+    (hOpenX : os.OpenFile.specCreateExclS (GF := GF) (hG := hG))
+    (R : Roots) (dir : GoString) (j : Ino) (qd qc : Qp) (h1 : NamesH) (flag : w64) (perm : w32)
+    (hx : OpenExclOk (flag ||| W64 0x80000).toNat) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.os ∗ osInv (GF := GF) ∗ osSharedInv R ∗
+        osPathS R dir (DFrac.own qd) j ∗ osCallPerm (callKey R dir) qc ∗
+        osNames j (.only [snapName]) (DFrac.own 1) h1 ∗ snapDirClaim h1 }}
+      (App (App (App (Val (@! os.OpenFile)) (Val #(child dir snapName))) (Val #flag)) (Val #perm))
+    {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R dir (DFrac.own qd) j ∗
+        osCallPerm (callKey R dir) qc ∗
+        ((∃ (fd : w64) (i : Ino) (h2 : NamesH), ⌜err = interface.nil ∧ 0 ≤ fd.toInt ∧
+              h2.cur !! snapName = some (.file i)⌝ ∗
+            os.ownFile f fd (child dir snapName) (DFrac.own 1) ∗ os.ownOff f (W64 0) ∗
+            osFd fd (DFrac.own 1) (openFd i (flag ||| W64 0x80000)) ∗ osMeta i (DFrac.own 1) newMeta ∗
+            osNames j (.only [snapName]) (DFrac.own 1) h2) ∨
+         (⌜err ≠ interface.nil⌝ ∗ ∃ h2, osNames j (.only [snapName]) (DFrac.own 1) h2 ∗ snapDirClaim h2)) }} := by
+  iintro %Φ ⟨#Hpos, #Hos, #Hsi, Hp, Hperm, Hn, Hdc⟩ HΦ
+  icases (osNames_join j _ _ _ h1 (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hnr⟩
+  ihave Hau := os.osAU_triv (A := Option (Nat × Nat × Ino))
+    (osNames (GF := GF) j (.only [snapName]) (DFrac.own (1 : Qp).half) h1)
+    (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hnr
+  wp_apply hOpenX dir snapName flag perm R j (DFrac.own qd) h1 (1 : Qp).half (1 : Qp).half qc
+      (fun o => iprop(crOut j snapName h1 (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hx snapName_ok
+      (Qp.half_add_half 1)
+    $$ [$Hpos $Hos $Hsi $Hp $Hperm $Hn $Hau] as %f %err ⟨Hp, Hperm, %oc, ⟨Ho1, Hm⟩, Ho2, %hne, Hr⟩
+  ihave Ho := os.crOut_join j snapName h1 oc $$ [$Ho1 $Ho2]
+  rcases oc with _ | ⟨x, s0, i⟩
+  · icases Hr with (⟨%fd, %x, %s0, %i, %hres, -, -, -⟩ | ⟨%herr, -⟩)
+    · obtain ⟨-, -, hc⟩ := hres
+      cases hc
+    iapply HΦ
+    iframe Hp Hperm
+    iright
+    isplitr
+    · ipureintro; exact herr.1
+    iexists h1
+    unfold crOut
+    iframe
+  unfold crOut crMeta
+  icases Ho with ⟨%hcr0, -, Hn⟩
+  have hcur : (h1.log x (crEnt j snapName i s0) (<[snapName := Node.file i]> h1.cur)).cur !! snapName =
+      some (.file i) := by
+    simp [NamesH.log]
+  icases Hr with (⟨%fd, %x', %s', %i', %hres, Hf, Hoff, Hfd⟩ | ⟨%herr, -⟩)
+  · obtain ⟨rfl, hfd0, hc⟩ := hres
+    cases hc
+    iapply HΦ
+    iframe Hp Hperm
+    ileft
+    iexists fd, i, _
+    iframe Hf Hoff Hfd Hm Hn
+    ipureintro; exact ⟨rfl, hfd0, hcur⟩
+  · iapply HΦ
+    iframe Hp Hperm
+    iright
+    isplitr
+    · ipureintro; exact herr.1
+    iexists _
+    iframe Hn
+    iapply snapDirClaim_notDir
+    intro J hJ
+    rw [hcur] at hJ; cases hJ
+
+/-- `bolt.Open`'s claim back, from a name that held a file: `snap` holds a file still. -/
+theorem crOut_snapFile (j : Ino) (h : NamesH) (i : Ino) (hb : h.cur !! snapName = some (.file i))
+    (oc : Option (Nat × Nat × Ino)) :
+    crOut (GF := GF) j snapName h (DFrac.own 1) oc ⊢
+      ∃ h', osNames j (.only [snapName]) (DFrac.own 1) h' ∗ ⌜∃ i', h'.cur !! snapName = some (.file i')⌝ := by
+  rcases oc with _ | ⟨x, s0, i'⟩
+  · unfold crOut
+    iintro Hn
+    iexists h
+    iframe Hn
+    ipureintro; exact ⟨i, hb⟩
+  · unfold crOut
+    iintro ⟨-, -, Hn⟩
+    iexists _
+    iframe Hn
+    ipureintro; exact ⟨i', by simp [NamesH.log]⟩
+
+end oshelp
 
 end bbolt_etcdapi
 end EtcdGrove
