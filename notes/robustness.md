@@ -81,6 +81,42 @@ in the top-level theorem, no reading bytes off the network):
 - Proved, not trusted: `Robust.of_all_crashing` (robust with every machine crashing implies robust
   with only some: what `goose_dist_crash_adequacy` gives as it stands).
 
+**Environment assumptions** (2026-12-04, #50: Upamanyu's decision 7426002991, the scope 7426029581;
+branch `robust-assume`). A theorem that assumes the environment behaves (no file I/O error where a
+success exists, a crash keeps bbolt's meta page whole) states it as a condition on each step of the
+executions it covers, over the **real** semantics (each extension's own). Since 2026-12-05 (Upamanyu's review,
+#50 7444775035) the assumption has a step part and a crash part, along Perennial's two `DistCrashStep`
+constructors:
+
+    structure Assumption where
+      step  : DistCfg → DistCfg → Prop   -- on a thread step (a DistStep) c → c'
+      crash : state → state → Prop       -- on a crash's local states σ → σ'
+
+    RobustWithAssumption A crashing stable g threads bound :=
+      (Robust's antecedents) →
+      ∀ n κs c, DistCrashNstepsBelowWith A (crashing.map Prod.fst) threads n
+                  (distInit (crashing ++ stable) g) κs c →
+        n < bound → NoPanics c
+
+`DistCrashNstepsBelowWith A boots T` is Perennial's `DistCrashNstepsBelow` with its `cons` split by the kind
+of step: `step` (a `DistStep`, with `A.step c₁ c₂`) and `crash` (Perennial's crash rule, with `A.crash σ σ'`).
+`NoPanics c` is `Robust`'s old conclusion, named (and `Robust` now ends in it, with the same meaning).
+`ExtStepAssumption extA` is a step part: a step that changes nothing, or `extA` under every reading of the
+step as an extension step (`TakesExtStep`, which names the semantics' own `extStep` and the configuration
+change). (Until 2026-12-05 one predicate `step_assumption boots c c'` on every step, with crashes read off
+the configurations by `CrashesNode`.) `Fs.EnvAssumption SQ Q = ⟨Fs.extReading SQ, Q on the file extension's
+states⟩` (`GooseLang/Ext/Fs/EnvAssumption.lean`; until 2026-12-05 `Robustness.FsEnvAssumption`, `Robustness/FsEnv.lean`) is the Linux file extension's, and `etcdEnvAssumption = FsEnvAssumption etcdSQ
+etcdCQ` etcd's. Until then such a theorem was `Robust` over the file extension's semantics restricted by
+the conditions (`Fs.fsSemWithS SQ Q`), which stays the proofs' device: `RobustWithAssumption.of_filtered`
+(`Robustness/Transfer.lean`, untrusted; per tuple `etcdNetExts_robust`, `etcdFsExts_robust`,
+`fsExts_robust`) derives each statement from the old proof in one line (a covered execution is one of the
+restricted semantics'; a step of the restricted semantics is a real step, so not stuck there is not stuck
+in the real semantics). The thirteen statements over a restricted semantics moved (etcd-dist's two,
+kvremote, putget, putgetK, etcd/all, k8s/all, k8s/dist, mvccfull, bbolt etcdapi and netscw, bboltfs,
+the WAL tester); k8s/all's two Iris assumptions (`bootstrap`'s contracts, triples of the program logic)
+stay stated over the restricted semantics (`letI := etcdNetExtsSemantics` in their types), so that one
+statement keeps `fsSemWithS` among the definitions it is written in. Exits stay `AngelicExit` (above).
+
 A property of a system is a `Robust` statement about a deployment with a program that checks it
 and panics. Linearizability of a store: a client on a machine of `stable` records its history and
 panics unless porcupine accepts it, as `Main` of kv, kvdurable and kvwitness does in one process.

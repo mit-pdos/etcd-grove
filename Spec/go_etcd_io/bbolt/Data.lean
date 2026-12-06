@@ -39,6 +39,14 @@ abbrev BoltEnt := GoString × GoString
 def bktEnts (m : BktData) : List BoltEnt :=
   m.toList.mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))
 
+/-- **The root's entries in cursor order** (B3, `Tx.Cursor.spec`; draft 2026-12-06): the bucket names
+of `D`, sorted by key as `bktEnts`, each with the empty value. A cursor over the root returns a
+bucket's name with a nil value (`Cursor.First`/`Next`/`Seek`'s `bucketLeafFlag` arm: `return k, nil`),
+and a nil slice holds the empty string (`txBytes tx γ slice.nil []`), so `curAt` over these entries is
+true of what Go returns; the margin: the spec does not say the value is nil rather than empty. -/
+def rootCurEnts (D : Data) : List BoltEnt :=
+  (D.toList.map (fun e => (e.1, ([] : GoString)))).mergeSort (fun a b => !decide (go.GoStringLt b.1 a.1))
+
 /-- bbolt's `MaxKeySize` (`bucket.go`): `Put` returns `ErrKeyTooLarge` above it. -/
 @[word_unfold] def maxKeySize : Nat := 32768
 

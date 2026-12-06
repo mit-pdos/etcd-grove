@@ -41,7 +41,7 @@ borrowing from the server's run pools: until then the start gave the stream serv
 registered the stream). Private: `kv_lease_served` and `kv_lease_served_watch` are its two views. -/
 private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
     (hm : ρ.rd.kv.lm = m) (HL : srvLevels (GF := GF))
@@ -55,14 +55,15 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E m ∗
         kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> ∃ (Svc : GrpcSvc GF), grpcServeTok gs lis addr Svc ∗ srvGoRes s ∗
         (∃ pw : Loc, ⌜R.s = s ∧ R.E = E⌝ ∗ v3rpc.isWatchServer pw R ∗
-          tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAt m a s E ρ γr cid mid ∗
+          tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
             [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
               isGrpcStreamMd a x.name x.Up x.spec))) ∗
-        client.etcdLeaseReadAt addr ∗ etcdLeaseServedAt m addr s E ρ γr cid mid := by
-  iintro ⟨HWo, #Pv3, #Psrv, #Hreq, #Hrd, #Hlr, Hstk, Hup⟩
+        client.etcdLeaseReadAt addr ∗ etcdLeaseServedAtW wl m addr s E ρ γr cid mid := by
+  iintro ⟨HWo, #Pv3, #Psrv, #Hreq, #Hrd, #Hlr, Hstk, Hup, #Hpin⟩
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, #Hlu, #Hics⟩
@@ -105,7 +106,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
   ihave %Hoff := isServerReq_authOff s E ρ $$ Hreq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at Hoff
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ []
   · iframe #
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hreq
@@ -153,7 +154,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
         (client.etcdLeaseReadMethods ql) $$ []
     · iframe #
     rw [HCA]
-    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr cid mid C.n il im iu ims is svcs regs
+    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
         sregs (client.etcdLeaseReadMethods ql) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
         Hregs
         (by
@@ -178,7 +179,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
-        client.etcdLeaseReadAt a ∗ etcdLeaseServedAt .none a s E ρ γr cid mid ∗
+        client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .none a s E ρ γr cid mid ∗
         [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
           isGrpcStreamMd a x.name x.Up x.spec) $$ []
     · iintro !> %a #Ha
@@ -189,8 +190,8 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
       ihave #H2' := (isGrpcRpc_md _ _ _).2 $$ H2
       imodintro
       iframe Hss
-      simp only [etcdLeaseServedAt]
-      iunfold etcdKVAt
+      simp only [etcdLeaseServedAtW]
+      iunfold etcdKVAtW
       iunfold client.etcdLeaseReadAt
       iframe #
     imod Htab' $$ %addr Hsat with ⟨#HRd, #HSv, -⟩
@@ -231,7 +232,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
         (client.etcdLeaseGrantMethods ql E γr) $$ []
     · iframe #
     rw [HCA]
-    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr cid mid C.n il im iu ims is svcs regs
+    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
         sregs (client.etcdLeaseGrantMethods ql E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
         Hregs
         (by
@@ -256,7 +257,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
-        client.etcdLeaseReadAt a ∗ etcdLeaseServedAt .mono a s E ρ γr cid mid ∗
+        client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .mono a s E ρ γr cid mid ∗
         [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
           isGrpcStreamMd a x.name x.Up x.spec) $$ []
     · iintro !> %a #Ha
@@ -269,7 +270,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
       ihave #H2a := isGrpcRpc_leaseLeases_any a (mvcc.api.mvccLeases E.γ) $$ H2'
       imodintro
       iframe Hss
-      simp only [etcdLeaseServedAt]
+      simp only [etcdLeaseServedAtW]
       iunfold etcdLeaseGrantAt
       iunfold client.etcdLeaseReadAt
       iframe #
@@ -312,7 +313,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
         (client.etcdLeaseGrantLiveMethods ql s E γr) $$ []
     · iframe #
     rw [HCA]
-    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr cid mid C.n il im iu ims is svcs regs
+    imod (client.etcd_kv_started_with addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
         sregs (client.etcdLeaseGrantLiveMethods ql s E γr) (Wo.toList.map (fun W => v3rpc.watchMethod pw R W))
         Hregs
         (by
@@ -337,7 +338,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
-        client.etcdLeaseReadAt a ∗ etcdLeaseServedAt .revocable a s E ρ γr cid mid ∗
+        client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl .revocable a s E ρ γr cid mid ∗
         [∗list] x ∈ Wo.toList.map (fun W => v3rpc.watchMethod pw R W),
           isGrpcStreamMd a x.name x.Up x.spec) $$ []
     · iintro !> %a #Ha
@@ -352,7 +353,7 @@ private theorem kv_lease_served_core [HasExt reflectExt] (Wo : Option (v3rpc.Srv
       ihave #H2a := isGrpcRpc_leaseLeases_live_any a (mvcc.api.mvccLeases E.γ) 0 $$ [$Hlb0 $H2']
       imodintro
       iframe Hss
-      simp only [etcdLeaseServedAt]
+      simp only [etcdLeaseServedAtW]
       iunfold etcdLeaseGrantLiveAt
       iunfold client.etcdLeaseReadAt
       iframe #
@@ -378,7 +379,7 @@ with the lease subsystem at the mode (`srvLeaseRd`), and the bounds and the depl
 `receiptBound GF ≤ 2 ^ 48`); the runs borrow from the run pools built from `kvServeStocks`
 (per-type stage B3: until then the caller gave a thread token for the one gRPC slot). -/
 theorem kv_lease_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
     (hm : ρ.rd.kv.lm = m) (HL : srvLevels (GF := GF)) :
@@ -386,11 +387,12 @@ theorem kv_lease_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : 
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E m ∗
         kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ client.etcdLeaseReadAt addr ∗
-        etcdLeaseServedAt m addr s E ρ γr cid mid := by
+        etcdLeaseServedAtW wl m addr s E ρ γr cid mid := by
   iintro H
-  imod (kv_lease_served_core none s E ρ γr gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
+  imod (kv_lease_served_core none s E ρ γr wl gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
     (by simp) (fun h => by simp at h) (fun h => by simp at h)) $$ [H]
     with ⟨%Svc, Ht, -, -, Hr, Hl⟩
   · isplitl []
@@ -406,7 +408,7 @@ theorem kv_lease_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : 
 `notes/leaseN-plan.md`): `kv_lease_served`'s post and the member's `srvGoRes` (the thread token it
 holds), which a loop serving the members one after another passes on to the next member. -/
 theorem kv_lease_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
     (hm : ρ.rd.kv.lm = m) (HL : srvLevels (GF := GF)) :
@@ -414,11 +416,12 @@ theorem kv_lease_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E m ∗
         kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ srvGoRes s ∗ client.etcdLeaseReadAt addr ∗
-        etcdLeaseServedAt m addr s E ρ γr cid mid := by
+        etcdLeaseServedAtW wl m addr s E ρ γr cid mid := by
   iintro H
-  imod (kv_lease_served_core none s E ρ γr gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
+  imod (kv_lease_served_core none s E ρ γr wl gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
     (by simp) (fun h => by simp at h) (fun h => by simp at h)) $$ [H]
     with ⟨%Svc, Ht, Hgo, -, Hr, Hl⟩
   · isplitl []
@@ -429,6 +432,28 @@ theorem kv_lease_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   iframe Hgo Hr Hl
   iexists Svc
   iexact Ht
+
+/-- **`kv_lease_served_go` at no workload restriction** (FIT (A) step 2, #81): the mode's registrations at
+the unrestricted specs (`etcdLeaseServedAtW_none`), for the members of clusters pinned at `none`. -/
+theorem kv_lease_served_go0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
+    (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
+    (hm : ρ.rd.kv.lm = m) (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E m ∗
+        kvServeStocks s E γr ∗
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ srvGoRes s ∗ client.etcdLeaseReadAt addr ∗
+        etcdLeaseServedAt m addr s E ρ γr cid mid := by
+  iintro H
+  imod (kv_lease_served_go s E ρ γr none gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL) $$ H
+    with ⟨Ht, Hgo, Hr, #Hl⟩
+  ihave #Hl' := etcdLeaseServedAtW_none m addr s E ρ γr cid mid $$ Hl
+  imodintro
+  iframe Ht Hgo Hr Hl'
 
 /-- **`kv_lease_served`, with the member's `Watch` stream and its refusal freedom** (lease-mono3's
 pass 2(c), 2026-11-06; the shape of `client.etcd_kv_started_with`'s post, for `cluster3.StartMember`
@@ -442,7 +467,7 @@ pools; since phase 7's switch, SW1, registered by the start), and the address re
 (`grpcUp_noRefusal`: `etcd_noRefusal`, authentication off). -/
 theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (m : lease.Mode)
     (hm : ρ.rd.kv.lm = m)
@@ -456,23 +481,24 @@ theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E m ∗
         kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ∗ v3rpc.srvWOk W R.wsl v3rpc.wsN ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗ v3rpc.srvWOk W R.wsl v3rpc.wsN ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ srvGoRes s ∗ client.etcdLeaseReadAt addr ∗
-        etcdLeaseServedAt m addr s E ρ γr cid mid ∗
+        etcdLeaseServedAtW wl m addr s E ρ γr cid mid ∗
         (∃ pw : Loc, v3rpc.isWatchServer pw R) ∗ ⌜R.s = s ∧ R.E = E⌝ ∗
         isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) addr
           go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
           (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn) ∗
         ⌜noRefusalAt addr⌝ ∗
-        tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAt m a s E ρ γr cid mid ∗
+        tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
           isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
             go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
             (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn))) := by
-  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, Hlr, Hst, Hup, HW⟩
+  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, Hlr, Hst, Hup, HW, #Hpin⟩
   ihave %Hoff := isServerReq_authOff s E ρ $$ Hreq
-  ihave ⟨Hup, %Hnr⟩ := grpcUp_noRefusal s E ρ γr gs lis addr cid mid R Hoff $$ [Hup]
+  ihave ⟨Hup, %Hnr⟩ := grpcUp_noRefusal s E ρ γr wl gs lis addr cid mid R Hoff $$ [Hup]
   · iframe Hup; iframe #
-  imod (kv_lease_served_core (some W) s E ρ γr gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
+  imod (kv_lease_served_core (some W) s E ρ γr wl gs lis addr cid mid R Hrb HT Hrf hP hρ m hm HL
     (by intro W' hW'; cases hW'; exact hW) (fun _ => hset) (fun _ => Htb))
     $$ [Hlr Hst Hup HW] with ⟨%Svc, Hserv, Hgo, ⟨%pw, %HRW, #Hws, #Hss⟩, Hr, Hl⟩
   · iframe; iframe #
@@ -481,7 +507,7 @@ theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
     iexact HW
   obtain ⟨hRs, hRE⟩ := HRW
   -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
-  ihave #Htb : tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAt m a s E ρ γr cid mid ∗
+  ihave #Htb : tableAt addr (fun a => iprop(client.etcdLeaseReadAt a ∗ etcdLeaseServedAtW wl m a s E ρ γr cid mid ∗
       isGrpcStreamMd (Req := v3rpc.pbWatchRequest) (Rep := v3rpc.pbWatchResponse) a
         go!"/etcdserverpb.Watch/Watch" (v3rpc.watchUp R)
         (fun md γs Dn => v3rpc.watchStreamSpec γs R W (auth.mdTokenOf md) Dn))) $$ []
@@ -511,7 +537,7 @@ theorem kv_lease_served_watch [HasExt reflectExt] (s : Loc)
 /-- **`kv_lease_served` at `lg = false`** (its post before the lease-grant plan's 2.2): the KV calls
 and the lease reads registered at the address. -/
 theorem kv_lease_served_false [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (HT : threadBound GF ≤ 2 ^ 30 - 1)
     (Hrf : grpcRepliesFit) (hP : leasePeersOk) (hρ : ρ.rd = γr) (hlg : ρ.rd.kv.lg = false)
     (HL : srvLevels (GF := GF)) :
@@ -519,12 +545,13 @@ theorem kv_lease_served_false [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) 
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvLeaseRd s E .none ∗
         kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
-      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid ∗
         client.etcdLeaseReadAt addr := by
-  have h := kv_lease_served s E ρ γr gs lis addr cid mid R Hrb HT Hrf hP hρ .none
+  have h := kv_lease_served s E ρ γr wl gs lis addr cid mid R Hrb HT Hrf hP hρ .none
     (KVNames.lm_of_lg_false hlg) HL
-  simp only [etcdLeaseServedAt] at h
+  simp only [etcdLeaseServedAtW] at h
   iintro H
   imod h $$ H with ⟨Ht, Hr, Hk⟩
   imodintro

@@ -2,7 +2,7 @@
 **The HTTP boundary's axioms** (rafthttp stage 4e, 2026-10-23; D38a, D38b, D38c): the statements
 of `Proof/net/http/Boundary.lean` the proofs use, assumed, and the registration of an address's
 protocol (until #84 S3, 2026-12-04). Lean-first. Each is a fact about Go's `net/http`, `io` and `bytes` (read against the
-statement's docstring in `Boundary.lean`); the specs not listed (`respRead_spec`, `HeaderGet_spec`)
+statement's docstring in `Boundary.lean`); the specs not listed (`HeaderGet_spec`)
 stay statements until a proof uses them. (prove-http3, 2026-11-21) `ReadFull_stream_ok` is proved
 here over Perennial's `io.ReadFull` and `bodyStreamRead_ok`; `Header.Set` and `Get`'s
 (`HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok`) are theorems of
@@ -98,7 +98,9 @@ axiom bodyRead_ok : bodyRead_spec (GF := GF)
 /-- (D42, rafthttp stage 7e: the snapshot handler's) A streamed request body's `Read`
 (`bodyStreamRead_spec`): Go's server reader of a chunked body, whose bytes are a prefix of what the
 client's reader yielded, `EOF` only where its stream ended (the file header's physical assumption,
-`Boundary.lean`). -/
+`Boundary.lean`). (#88 F1, 2026-12-06) It also keeps `bodyStream`'s `copyReadsOnly` clause: a body that
+has yielded a byte is read by `io.Copy` only through `Read` (true of go1.27.3's server bodies:
+`bodyStream`'s docstring; `examples/axiomcx/srvbodytypes`). -/
 axiom bodyStreamRead_ok : bodyStreamRead_spec (GF := GF)
 
 
@@ -128,6 +130,9 @@ axiom WithContext_ok : WithContext_spec (GF := GF)
 
 /-- `io.ReadAll` of a response body (`ReadAll_resp_spec`). -/
 axiom ReadAll_resp_ok (H : HttpNet GF) : ReadAll_resp_spec H
+
+/-- A response body's `Read`, to `io.EOF` the whole body (`respRead_spec`; T1 (B) of `notes/ttlhttp-plan.md`). -/
+axiom respRead_ok (H : HttpNet GF) : respRead_spec H
 
 /-- A response body's reader gives up its guarantee (`respReadAny_of_spec`; stage 7d). -/
 axiom respReadAny_of_ok (H : HttpNet GF) : respReadAny_of_spec H
@@ -206,7 +211,7 @@ theorem ReadFull_stream_ok : ReadFull_stream_spec (GF := GF) := by
   unfold bodyStream
   icases Hs with ⟨Hs, %Hpre⟩
   cases rd with
-  | nil => exact absurd rfl Hpre.2
+  | nil => exact absurd rfl Hpre.2.1
   | ok ri =>
   ihave Hi := _root_.Perennial.io.isInit_access $$ Hpkg
   unfold _root_.Perennial.io.isInit

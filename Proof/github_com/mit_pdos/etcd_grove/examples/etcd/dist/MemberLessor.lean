@@ -260,7 +260,7 @@ def memberUpOnL (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Loc) (γn
     srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
     srvBemuReader s ∗
     srvPeerCtl γn s id ∗
-    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗
+    □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
     srvLeaseRd s E m)
 
 /-- **`memberUpOnL`'s body with the views at a mode `b` that is `true`** (the F9 AuthC-slot refactor,
@@ -279,7 +279,7 @@ theorem memberUpOnL_eq (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : Lo
         srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
         srvBemuReader s ∗
         srvPeerCtl γn s id ∗
-        □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗
+        □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗
         srvLeaseRd s E m) := by
   subst hb; rfl
 

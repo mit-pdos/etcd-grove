@@ -320,15 +320,11 @@ theorem treeWp_kvFixed (v : EtcdKv) (Φ : val → IProp GF) :
   · ipureintro; rfl
   iintro %p Hp
   ihave %Hnn := typedPointsto_not_null $$ Hp
-  imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
-  imod ownSlice_persist _ _ _ $$ Hks with #Hks
-  imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
+  imod (mvcc.kvPtrFixed_intro p _ ksl vsl _ v _ _ _) $$ [Hp Hks Hvs] with #Hfix
+  · iframe Hp Hks Hvs
   imodintro
   iapply H $$ %p %Hnn
-  unfold mvcc.kvPtrFixed
-  iexists ksl, vsl, _, _, _
-  iframe Hks Hvs
-  iexact Hp
+  iexact Hfix
 
 theorem treeWp_ev (ev : mvcc.EvM) (Φ : val → IProp GF) :
     (∀ p : Loc, mvcc.evIs p ev -∗ Φ #p) ⊢ treeWp (evTree ev) Φ := by
@@ -352,15 +348,13 @@ theorem treeWp_ev (ev : mvcc.EvM) (Φ : val → IProp GF) :
     isplitr
     · ipureintro; rfl
     iintro %p Hp
-    ihave %Hnn := typedPointsto_not_null $$ Hp
-    imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
+    imod (mvcc.evIs_intro p kp null _ _ ev _) $$ [Hp] with #Hev
+    · rw [hpk]
+      simp only [mvcc.prevKvIs]
+      iframe Hp Hkp
     imodintro
     iapply H
-    unfold mvcc.evIs
-    iexists kp, null, _, _, _
-    rw [hpk]
-    iframe Hp Hkp
-    ipureintro; exact ⟨⟨Hnn, Hknn⟩, rfl⟩
+    iexact Hev
   | some pk =>
     iapply treeWp_kvFixed
     iintro %qp %Hqnn #Hqp
@@ -372,15 +366,13 @@ theorem treeWp_ev (ev : mvcc.EvM) (Φ : val → IProp GF) :
     isplitr
     · ipureintro; rfl
     iintro %p Hp
-    ihave %Hnn := typedPointsto_not_null $$ Hp
-    imod (typedPointsto_dfractional (GF := GF) p _).dfractional_persist _ $$ Hp with #Hp
+    imod (mvcc.evIs_intro p kp qp _ _ ev _) $$ [Hp] with #Hev
+    · rw [hpk]
+      simp only [mvcc.prevKvIs]
+      iframe Hp Hkp Hqp
     imodintro
     iapply H
-    unfold mvcc.evIs
-    iexists kp, qp, _, _, _
-    rw [hpk]
-    iframe Hp Hkp Hqp
-    ipureintro; exact ⟨Hnn, Hknn⟩
+    iexact Hev
 
 /-- **`pbWatchResponseT`'s reply model is satisfiable.** -/
 theorem pbWatchResponseT_repSat : (pbWatchResponseT (GF := GF)).RepSat := by

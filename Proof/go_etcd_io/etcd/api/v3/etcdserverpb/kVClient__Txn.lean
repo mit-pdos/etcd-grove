@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.kVClient__Txn
 public import Spec.google_golang_org.grpc.StaticMethod
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.EtcdInvoke
+public import Proof.go_etcd_io.etcd.client.v3.TxnIface
 
 @[expose] public section
 
@@ -46,12 +47,8 @@ theorem kVClient.Txn.wp_proof
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
   ihave #Hok2 := callOptsOk_app [sm] vs $$ [Hs1 Hok]
   · iframe #
-  ihave Hsend : pbTxnRequest (GF := GF) |>.send inp t $$ [Hin]
-  · simp only [pbTxnRequest]
-    iexists req
-    iframe
-    iframe #
-    ipureintro; exact Hsz.1
+  imod (pbTxnRequest_send_intro (GF := GF) inp req t Hsz.1 Hsz.2.1 Hsz.2.2) $$ [Hin Ht] with Hsend
+  · iframe Hin Ht
   ihave Hblank : pbTxnResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbTxnResponse]
     iexact «$r0»

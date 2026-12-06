@@ -67,13 +67,14 @@ theorem wp_cliPutR (wp_Put : kv.Put.spec (GF := GF) (hG := hG)) [π : NetProtoGS
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Put_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Put api Γ.kv false ci cd key val slice.nil [] Q)
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (wp_Put api Γ.kv none false ci cd key val slice.nil [] Q)
     $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · (try iframe Hlt)
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, rfl⟩
+      refine ⟨?_, rfl, rfl, KVOp.inWO_none _⟩
       unfold opPutModel OpFull.putPanics opFold OpFull.putInit OpFull.newOp OpModel.zero
       simp
     isplitl [Hau]
@@ -177,7 +178,7 @@ theorem wp_cliCompact (wp_Compact : kv.Compact.spec (GF := GF) (hG := hG)) [π :
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Compact_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev hcmp) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
+  wp_apply (wp_Compact api Γ.kv false ci cd rev hrev) $$ [Hlt] as %resp %err ⟨Hlt, -⟩
   · (try iframe Hlt)
     iframe #
   iapply HΦ

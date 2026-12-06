@@ -60,7 +60,7 @@ state after the image's log `A'`, below raft's bound (that it extends the applie
 def snapAuthImgR (M : auth.AuthMode) (γr : ReadNames) (r : GMap GoString backend.BktData)
     (A A' : List EntryModel) : Prop :=
   match M with
-  | .off => (r.lookup go!"auth").getD ∅ = authBoot ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
+  | .offN _ => (r.lookup go!"auth").getD ∅ = authBoot ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
       (r.lookup go!"authRoles").getD ∅ = ∅
   | .on _ => authBucketsAt (kvAuth γr.kv A') r ∧ A'.length < 2 ^ 61
   | .any => True
@@ -69,7 +69,7 @@ theorem snapAuthImgR_of (M : auth.AuthMode) (γr : ReadNames) (P : backend.BPara
     (D : backend.Data) (A A' : List EntryModel) (h : snapAuthImgM M γr P D A A') :
     snapAuthImgR M γr (((backend.rbData P D).insert go!"lease" ∅).insert go!"alarm" ∅) A A' := by
   cases M with
-  | off =>
+  | offN _ =>
     simp only [snapAuthImgM, snapAuthImgR] at h ⊢
     refine ⟨?_, ?_, ?_⟩ <;>
       rw [GMap.lookup_insert_ne _ _ (by decide), GMap.lookup_insert_ne _ _ (by decide)]
@@ -99,7 +99,7 @@ theorem snapRestImgM_bk (M : auth.AuthMode) (γr : ReadNames) (P : backend.BPara
       (<[go!"alarm" := ∅]> (<[go!"lease" := ∅]> (backend.rbData P D))).lookup n := by
   intro n hn
   cases M with
-  | off => simp only [snapRestImgM, auth.AuthMode.isOn_off] at h; rw [h]
+  | offN _ => simp only [snapRestImgM, auth.AuthMode.isOn_off] at h; rw [h]
   | any => exact absurd rfl hany
   | on γa =>
     simp only [snapRestImgM, auth.AuthMode.isOn] at h
@@ -236,7 +236,8 @@ theorem wp_authRecoverM
     with ⟨HnRA, HnRB⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     rw [hM] at hr
     simp only [snapAuthImgR] at hr

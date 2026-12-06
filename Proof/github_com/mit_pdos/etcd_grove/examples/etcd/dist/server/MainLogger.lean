@@ -92,7 +92,7 @@ theorem MainLogger.wp_proof
       _root_.Perennial.EtcdGrove.bootstrap.specDist (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law) :
     MainLogger.spec (GF := GF) (hG := hG) := by
-  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
+  intro CS π TB RB cv lg d i m ps ctxs boot lm Hwf Hm Hauth Hfips Hmux Hbf Hbgo Hrun HLv Hbuq Hrf Hdbo Hms
   have Htb : threadBound GF ≤ 2 ^ 28 := TB.threadBound_le
   have Hrb48 : receiptBound GF ≤ 2 ^ 48 := RB.receiptBound_le
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
@@ -204,8 +204,8 @@ theorem MainLogger.wp_proof
     -- from `Serve_dist` (`memberUpLK_false`), the `NewServer` step from `NewServer_dist` (below)
     have hServe : ∀ γl, γl = c.ls idm → MainLogger.serveStepC (GF := GF) (hG := hG) false γl lg m idm lm c.view := by
       rintro γl rfl s ρ' E₀' γn' Hcg'
-      wp_start_folded as ⟨#Hz, Hup, #Ha⟩
-      wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
+      wp_start_folded as ⟨#Hz, Hup, #Hpin, #Ha⟩
+      wp_apply (wp_Serve_dist s m.client ρ' E₀' lg γn' idm c.view none (fun h => absurd h Bool.false_ne_true)) $$ [Hup]
         as %serr -
       · isplitr
         · iexact Hz
@@ -215,10 +215,12 @@ theorem MainLogger.wp_proof
         · -- the auth-off branch, at the view's lessor `c.ls idm` and mode `c.γk.lm = lm` (`ClusterOk`'s)
           simp only [ClusterNames.view, Bool.false_eq_true, ↓reduceIte, hklg]
           iapply memberUpLK_false $$ Hup
-        iexact Ha
+        isplitr
+        · iapply kvWlIsM_none; iexact Hpin
+        rw [← etcdAddrAt_eq_W]; iexact Ha
       iapply HΦ; itrivial
     iapply (MainLogger.wp_runC wp_proxyEnvSet wp_inCluster wp_serverConfig wp_Start wp_ListenProto
-        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv false (· = c.ls idm)
+        wp_NewPeerHandler_dist wp_PeerServe_dist wp_ReadyNotify wp_holdForever Hrb48 HLv Hmux false (· = c.ls idm)
         (configOf d m cl) lg d i m { c.γ with reg := c.reg idm } γn idm lm c.view HγnN Hγndir Hwf Hm Hdir hServe)
       $$ [Htok Hmb Hwa Hlh Hlslot]
     · isplitr
@@ -237,6 +239,12 @@ theorem MainLogger.wp_proof
       · iexact Hown
       isplitr
       · iexact Hat
+      isplitr
+      · -- (FIT (A) step 2) the cluster's workload pin, out of its facts
+        simp only [ClusterNames.view]
+        rw [← kvWlIsM_false]
+        iapply (etcdstart.clusterFacts_pin c.γ c.γk c.issued c.cnt c.wn c.fs c.gen false)
+        iexact Hcf
       -- the `NewServer` step: `NewServer_dist` at auth off, its post made `memberBuiltLK false`
       iunfold MainLogger.nsStepC
       iintro %cfg %cluster %M %pu %cu %fgp %Φ' ⟨%Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hnp, Htok⟩ HΦ'
@@ -296,7 +304,7 @@ theorem MainLogger.wp_proof
           (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
           (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
             simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-          v3rpc.maxTxnOpsOk_default Hcmpcfg (fun _ => trivial) hcmp0 hNx Htb Hrb48 HrbN
+          v3rpc.maxTxnOpsOk_default Hcmpcfg hcmp0 hNx Htb Hrb48 HrbN
           hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
           (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
           (raftNode.bootCfg_of _ rfl) Hbc'
@@ -551,7 +559,7 @@ theorem MainLogger.wp_proof
         (show mvcc.batchLimitOk (W64 0) from ⟨by simp, by simp [mvcc.rangeLimitMax]⟩)
         (show v3rpc.etcdMaxRequestBytesOk (uint.nat (W64 1572864)) by
           simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-        v3rpc.maxTxnOpsOk_default Hcmpcfg (by simp) hcmp0 hNx Htb Hrb48 HrbN
+        v3rpc.maxTxnOpsOk_default Hcmpcfg hcmp0 hNx Htb Hrb48 HrbN
         hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdok (peerURLsDir_httpURL _ idm m.peer Hdok Hdir)
         (etcdURLsFit_httpURL m.peer Hpf) (etcdURLsFit_httpURL m.client Hcf)
         (raftNode.bootCfg_of _ rfl) Hbc'
@@ -642,7 +650,7 @@ theorem MainLogger.wp_proof
       isplitl []
       · iexact Htls
       iExactEq Hcca; rfl
-    ihave #Hbon : srvAuthStoreOn srv E.RD $$ []
+    ihave #Hbon : srvAuthStoreOn srv E.authMode E.RD $$ []
     · iapply HBF
       ipureintro; trivial
     ihave Hmb : memberBuiltOnL srv ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn idm
@@ -716,7 +724,7 @@ theorem MainLogger.wp_proof
     -- (#85 h39) the thread bound `2 ^ 29` (the `haveI` above, from the dist line's `2 ^ 28`), `srvLevels`, and the
     -- directory's distinct hosts (`dirD_ok`)
     wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact Hdok.2.1)
-        (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+        (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
     · isplitr
       · iexact Hzlg
       isplitr
@@ -752,7 +760,7 @@ theorem MainLogger.wp_proof
     -- `etcdstart.Serve(s, c.Client)` on a member machine, at the view `c.view true` (distinct auth names from
     -- the start's `NamesInj`, the request names' history the view's)
     wp_apply (wp_Serve_dist srv m.client ρ (env₀ γm (c.idx idm) (c.rev idm) (srvApi.kvNx ρ.rd true) false) lg γn
-        idm (c.view true) (fun _ => Hinj.2)) $$ [Hup] as %serr -
+        idm (c.view true) none (fun _ => Hinj.2)) $$ [Hup] as %serr -
     · isplitr
       · iexact Hzlg
       isplitr
@@ -761,7 +769,9 @@ theorem MainLogger.wp_proof
       · -- the auth-on branch, at the view's auth names `c.au idm`, lessor `c.ls idm` and mode `c.γk.lm = lm`
         simp only [ClusterNames.view, ↓reduceIte, hklg]
         iexact Hup
-      iexact Hat
+      isplitr
+      · iapply (kvWlIsM_on_none (GF := GF) (on := (c.view true).auth) rfl)
+      rw [← etcdAddrAt_eq_W]; iexact Hat
     cases serr with
     | ok ei =>
       (try wp_auto)

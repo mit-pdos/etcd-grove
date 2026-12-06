@@ -65,6 +65,13 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.backend
 `boltImage`, what bbolt's proved `Tx.WriteTo` writes, until then opaque). -/
 def boltImage [GooseExts] (bs : List w8) (D : Data) : Prop := bbolt.boltImage bs D
 
+/-- **The txid of the committed state the bytes `bs` are an image of is at most `T`** (#88, the fix
+of `SaveDBFrom`'s receipt): bbolt's `boltImageLe`, under the backend's name (as `boltImage`). A
+snapshot's stream's bytes have their txid bounded by the bound its read transaction named before the
+write (`snapOpenQ_le`, `snapshot.WriteTo`); with `⧖ T` it is their receipt
+(`bbolt.boltImageRcpt_of_le`). -/
+def boltImageLe [GooseExts] (bs : List w8) (T : Nat) : Prop := bbolt.boltImageLe bs T
+
 section preds
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -83,8 +90,9 @@ def renameOk (_src _dst : GoString) : Prop := True
 
 /-- **The `io.Writer` `w`'s contract** (persistent): `io.writerOk` (`Proof/io/SectionReader.lean`;
 session S4 moved its body there, for bbolt's `Tx.WriteTo` and `io.CopyN`). -/
-abbrev writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF) : IProp GF :=
-  io.writerOk w Wr
+abbrev writerOk (w : GoInterfaceOk) (Wr : Bool → List w8 → IProp GF)
+    (E : GoInterface → IProp GF := fun _ => iprop(True)) : IProp GF :=
+  io.writerOk w Wr E
 
 /-- **The right to read the stream of the `io.ReadCloser` `r`, whose complete streams satisfy
 `Φ`** (opaque, exclusive; D22 S-i, 2026-10-19): `r` is read by one reader, and any byte string it
@@ -93,7 +101,12 @@ before -- satisfies `Φ`; a reader may also stop early or see an error (then not
 promised). Its meaning is what the axioms that make and take it say: the merged snapshot's pipe
 (`io.Pipe`, whose reader returns `io.EOF` only after its writer's `Close`, i.e. `CloseWithError(nil)`,
 which `newSnapshotReaderCloser` calls only when `WriteTo` succeeded: S-h) makes it, with
-`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). -/
+`Φ bs := boltImage bs D`; the transport's `SendSnapshot` takes it (`netSnapBundle`). (F2b-2's chain,
+2026-12-05, `notes/axiom-review/stream-read-errstr.md`) Every error its `Read`s return other than
+`io.EOF` is `http.errStrOk` (its `Error()` returns, its tree is well formed): the pipe's reader
+returns `ErrClosedPipe` (an `errors.New` error) or its writer's `CloseWithError` value, which that
+axiom's premise asks `errStrOk` of; `snap.NewMessage`'s exact-size reader (`Message.fields`) adds
+`ErrShortRead`/`ErrExpectEOF` (`*errors.errorString`s). `io.MultiReader` takes it so. -/
 opaque readerStreams (r : GoInterface) (Φ : List w8 → Prop) : IProp GF
 
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -155,7 +168,7 @@ def snapAt (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) : IProp GF :=
     structFieldRef snapshot go!"Tx" sp ↦□ tx ∗ structFieldRef snapshot go!"stopc" sp ↦□ sc ∗
     structFieldRef snapshot go!"donec" sp ↦□ dc ∗
     ownBroadcastChan sc γsc iprop(True) .Unknown ∗ ownBroadcastChan dc γdc iprop(True) .Unknown ∗
-    inv snapN iprop(ownBroadcastChan sc γsc iprop(True) .Pending ∨ ghostVar γ 1 (tx, γd)))
+    inv snapN iprop((ownBroadcastChan sc γsc iprop(True) .Pending ∗ rdRest γd) ∨ ghostVar γ 1 (tx, γd)))
 
 instance snapAt_persistent (sp : Loc) (γ : GName) (tx : Loc) (γd : DBNames) :
     Persistent (snapAt (GF := GF) sp γ tx γd) := by
@@ -197,6 +210,46 @@ theorem snapOpenQ_half (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
       iframe Hg1 Hg2
     · iapply (txLive_split_half tx γd q _).2
       iframe Hl1 Hl2
+
+/-- bbolt's `boltTxLe` at the program's file extension is persistent. -/
+instance onFs_boltTxLe_persistent (tx : Loc) (γd : DBNames) (T : Nat) :
+    Persistent (onFs (GF := GF) (bbolt.boltTxLe tx γd T)) := by
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · rw [onFs_none hfs]; infer_instance
+  · rw [onFs_some hfs]; infer_instance
+
+/-- **A share `q` of the snapshot `sp` open over `D`, whose read transaction's txid is at most `T`**
+(#88, the fix of `SaveDBFrom`'s receipt): `snapOpenQ` with bbolt's `boltTxLe` of its transaction. What
+`snapshot.WriteTo` takes, to bound the txid of the bytes it writes by `T` (`boltImageLe`), a bound
+named, with its receipt, before the write (`snapOpenQ_le`). -/
+def snapOpenLe (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) : IProp GF :=
+  iprop(∃ (tx : Loc) (γd : DBNames), snapAt sp γ tx γd ∗ ghostVar γ q (tx, γd) ∗
+    txLive tx γd q (bbolt.TxView.ro D) ∗ onFs (bbolt.boltTxLe tx γd T))
+
+/-- **An open snapshot names a bound of its transaction's txid, with its receipt** (#88; bbolt's
+`boltTx_le`). -/
+theorem snapOpenQ_le (sp : Loc) (D : Data) (γ : GName) (q : Qp) :
+    snapOpenQ (GF := GF) sp D γ q ⊢ ∃ T : Nat, ⧖ T ∗ snapOpenLe sp D γ q T := by
+  unfold snapOpenQ snapOpenLe
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [txLive, onFs_none hfs]
+    iintro ⟨%tx, %γd, -, -, H⟩
+    iexfalso; iexact H
+  · simp only [txLive, onFs_some hfs]
+    iintro ⟨%tx, %γd, #Ha, Hg, Hl⟩
+    icases bbolt.boltTx_le tx γd q D $$ Hl with ⟨Hl, %T, #HT, #Hle⟩
+    iexists T
+    iframe HT
+    iexists tx, γd
+    iframe Ha Hg Hl Hle
+
+/-- `snapOpenLe` is `snapOpenQ` with more. -/
+theorem snapOpenLe_snapOpenQ (sp : Loc) (D : Data) (γ : GName) (q : Qp) (T : Nat) :
+    snapOpenLe (GF := GF) sp D γ q T ⊢ snapOpenQ sp D γ q := by
+  unfold snapOpenQ snapOpenLe
+  iintro ⟨%tx, %γd, #Ha, Hg, Hl, -⟩
+  iexists tx, γd
+  iframe Ha Hg Hl
 
 end snap
 

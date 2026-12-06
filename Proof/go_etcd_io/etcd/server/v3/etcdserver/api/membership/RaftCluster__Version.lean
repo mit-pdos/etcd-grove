@@ -36,14 +36,15 @@ theorem membership.RaftCluster.Version.wp_proof
   intro c h
   wp_start as ⟨#Hrc0, Htok⟩
   -- (AR-8) the lock at the lent share's name (any, if none is lent), and the share against the slot
-  ihave Hsel : (∃ γcv : GName, membership.isRaftClusterV c γcv ∗
+  ihave Hsel : (∃ (γcv : GName) (U : w64 → Option (List GoString)), membership.isRaftClusterV c γcv U ∗
       (∀ b' : Bool, ghostVar γcv (1 : Qp).half b' -∗
         ghostVar γcv (1 : Qp).half b' ∗ membership.rcVerTok c h ∗
           ⌜∀ (γ : GName) (b : Bool), h = some (γ, b) → b' = b⌝) : IProp GF) $$ [Htok]
   · rcases h with _ | ⟨γ, b⟩
     · iunfold membership.isRaftCluster at Hrc0
-      icases Hrc0 with ⟨%γcv, #HrcV⟩
-      iexists γcv
+      iunfold membership.isRaftClusterU at Hrc0
+      icases Hrc0 with ⟨%U, %γcv, #HrcV⟩
+      iexists γcv, U
       isplitr
       · iexact HrcV
       iintro %b' Ha
@@ -57,8 +58,8 @@ theorem membership.RaftCluster.Version.wp_proof
     · ihave Htok' : membership.rcVerAppAt (GF := GF) c γ b $$ [Htok]
       · rw [← membership.rcVerTok_some]; iexact Htok
       iunfold membership.rcVerAppAt at Htok'
-      icases Htok' with ⟨#HrcV, Hhalf⟩
-      iexists γ
+      icases Htok' with ⟨⟨%U, #HrcV⟩, Hhalf⟩
+      iexists γ, U
       isplitr
       · iexact HrcV
       iintro %b' Ha
@@ -68,12 +69,12 @@ theorem membership.RaftCluster.Version.wp_proof
       isplitl [Hhalf]
       · rw [membership.rcVerTok_some]
         iunfold membership.rcVerAppAt
-        iframe HrcV Hhalf
+        iframe Hhalf; iexists U; iexact HrcV
       ipureintro
       intro γ' b'' hh
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hh)
       exact Hbb
-  icases Hsel with ⟨%γcv, #HrcV, Hag⟩
+  icases Hsel with ⟨%γcv, %U, #HrcV, Hag⟩
   iunfold membership.isRaftClusterV at HrcV
   wp_auto
   wp_apply wp_with_defer as %defer defer

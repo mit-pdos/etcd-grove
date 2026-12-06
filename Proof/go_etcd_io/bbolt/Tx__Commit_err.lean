@@ -94,15 +94,17 @@ needs back on every exit (its last write of its named result `db` excludes the p
 by holding all of `boltState`); the frozen `Tx.Commit.spec` takes `P :=` the update.
 B8 (`notes/bbolt-durability-core.md`): the update's commit is a family over the version it makes
 (`ncAUd`, `COMM Q' (ν + 1)`), and on success the synced mark of that version (`syncedB`: `writeMeta`'s
-second `fdatasync` done, its `bMeta` at the new state, `bMeta_syncedB`). -/
+second `fdatasync` done, its `bMeta` at the new state, `bMeta_syncedB`). B8′ (ledger 2026-12-06): the update's
+commit hands over the synced mark of the version before (`syncedB … ν`: `metalock`'s resource `metaR` holds it
+at the commit point). -/
 abbrev Tx.Commit_err.spec : Prop :=
   ∀ (nc : Bool) (tx : Loc) (γ : BoltName) (T : TxView) (Q : Nat → IProp GF) (P : IProp GF),
   (P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateV γ 1 D' ν }> @ ⊤ \ ↑γ.ns, ∅
-        <{ ⌜D' = T.base⌝ ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
+        <{ ⌜D' = T.base⌝ ∗ syncedB (bnsOf γ.gs γ.lvl) ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q) →
   {{ boltTx (GF := GF) tx γ 1 T ∗ ⌜T.rw = true⌝ ∗ P }}
     (App (Val (tx @!! go.GoType.PointerType Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; txDone tx ∗
-      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs) ν) ∨
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ ν, Q ν ∗ syncedB (bnsOf γ.gs γ.lvl) ν) ∨
        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err ∗ ((∃ ν, Q ν) ∨ P))) }}
 
 end spec
@@ -244,7 +246,7 @@ theorem Tx.Commit_err.wp_proof'
   -- U11i: the update's carrier `P` (`Hau`) is lent to `spill` and `commitFreelist` as the page
   -- pool's lease (`poolR_of_au`)
   have hPK : P ⊢ ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (D' : Data) (ν : Nat), boltStateVDef (GF := GF) K.B 1 D' ν }> @ ⊤ \ ↑K.N, ∅
-      <{ ⌜D' = T.base⌝ ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
+      <{ ⌜D' = T.base⌝ ∗ syncedB K.B ν ∗ boltStateVDef K.B 1 T.cur (ν + 1), COMM Q' (ν + 1) }>)) Q := by
     refine hP.trans ?_
     unfold boltStateV
     rw [hB, hN]
@@ -454,7 +456,11 @@ theorem Tx.Commit_err.wp_proof'
   have eX1 : X1.withMv X1.t.mv = X1 := rfl
   rw [eX1]
   try wp_auto
-  wp_apply time.wp_Now as %t1 -
+  wp_apply +noauto time.wp_Now as %t1 -
+  -- the writer's receipt `⧖ c`, raised by the next resolution (`spill`'s; B10, R1: for `htx63`
+  -- below)
+  icases wdbW_preceipt K tx _ (w.withFl fl1) $$ Hwdb with ⟨Hwdb, #Hrw⟩
+  wp_raise_receipt Hrw
   try wp_auto
   -- `spill`
   obtain ⟨hrbOK, hreach1, hflv1, htt1, hmv1, hbm1⟩ := Hrb
@@ -470,9 +476,13 @@ theorem Tx.Commit_err.wp_proof'
     cm_root_children T X X1 Hf.2.2.2.1 Hf.2.2.2.2.1.2.2 hrbOK.2.2.2.2.1 hbm1
   have hstart1 : spillStartOK X1 (w.withFl fl1) :=
     ⟨Hflv.2.2, by rw [hmv1, Hmeta.2.2.2.1]; exact Nat.le_refl _, hroot1⟩
-  -- the writer's txid below `2 ^ 63` (the receipts' budget, maintainer 12, item 1)
-  icases wdbW_txid_lt K tx _ (w.withFl fl1) $$ [Hwdb] with ⟨Hwdb, %Htxl⟩
-  · iframe; iframe #
+  -- the writer's txid below `2 ^ 63` (maintainer 12, item 1; B10: its raised receipt)
+  ihave #Hcore2 : isBoltCoreP K.B K.N K.db K.p K.sp K.t0 $$ []
+  · unfold BC.core; iexact Hkc
+  ihave %Htxl := isBoltCoreP_preceipt_lt K.B K.N K.db K.p K.sp K.t0 _ $$ [Hcore2 Hrw]
+  · isplitl [Hcore2]
+    · iexact Hcore2
+    · iexact Hrw
   icases (cm_keep_pure (cm_wdbW_ok K tx _ (w.withFl fl1))) $$ Hwdb with ⟨Hwdb, %Hw1ok⟩
   have hopg : X1.t.mv.pgid'.toNat = w.C.hwm := by rw [hmv1, Hmeta.2.2.2.1]
   have htx63 : X1.t.mv.txid'.toNat < 2 ^ 63 := by

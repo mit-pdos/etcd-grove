@@ -611,17 +611,18 @@ theorem EtcdServer.start.wp_proof
   subst Hcreq
   wp_join iprop(s_ptr ↦ s) at next with [s Hcr] as s
   · iunfold compactorRun at Hcr
-    icases Hcr with (%Hcpn | ⟨%Hoff, %T, %P, #Hcp, HT, HP⟩)
+    icases Hcr with (%Hcpn | ⟨%T, %P, #Hcp, HT, HP⟩)
     · rw [Hcpn]
       (try wp_auto)
       wp_join_done
-    -- the run's precondition, from the views (auth off, `compactorRun`'s)
-    have hCoff : C.isOn = false := by
-      rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]; exact Hoff
-    ihave #Hreq0 : isServerReq s E { ρ with wait := γw } $$ []
-    · rw [← isServerReqM_false, ← hCoff]; iexact Hreq
-    ihave #Hrd0 : isServerRead s E γr $$ []
-    · rw [← isServerReadM_false, ← hCoff]; iexact Hrd
+    -- the run's precondition, from the views in the environment's auth mode (`compactorRun`'s;
+    -- the `cmp` removal's Stage B: until then auth off)
+    have hCon : C.isOn = E.authOn := by
+      rw [← AuthC.mode_isOn, ← hm, ← apply.AEnv.authOn_eq]
+    ihave #Hreq0 : isServerReqM E.authOn s E { ρ with wait := γw } $$ []
+    · rw [← hCon]; iexact Hreq
+    ihave #Hrd0 : isServerReadM E.authOn s E γr $$ []
+    · rw [← hCon]; iexact Hrd
     ihave Hcred0 := HNR
     imod Hcred0 with #Hcred
     imod HP $$ %({ ρ with wait := γw } : ReqNames) [] with HP

@@ -36,7 +36,11 @@ closes the pipe's writer with `WriteTo`'s error (so the reader's stream ends in 
 a complete image), which hands it the other half, and closes the whole snapshot; it does not
 panic: an open snapshot's `Close` returns nil (`backend.snapshot.Close.spec`), and only a failed
 close reaches `lg.Panic`. (2026-11-06, `notes/begin-tok-plan.md`) The goroutine exits with the
-`threadTok` `snapshot.Close` gives back, and the fork's fresh token is the caller's (`threadTok`). -/
+`threadTok` `snapshot.Close` gives back, and the fork's fresh token is the caller's (`threadTok`).
+(#88, the fix of `SaveDBFrom`'s receipt) The complete streams' txid is at most a bound `T` the snapshot's
+read transaction names before the goroutine writes (`backend.snapOpenQ_le`), returned with its receipt
+`⧖ T`: what the receiver's `SaveDBFrom` needs for the saved file's receipt. `T` is in the reader's
+contract itself (`boltImageLe bs T` beside `boltImage bs D`), never a free-standing `∃ T, ⧖ T`. -/
 abbrev newSnapshotReaderCloser.spec : Prop :=
   ∀ (lg sp : Loc) (D : backend.Data) (γ : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk lg ∗
@@ -44,9 +48,10 @@ abbrev newSnapshotReaderCloser.spec : Prop :=
     (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.newSnapshotReaderCloser)) (Val #lg))
       (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.snapshot.ty) #sp)))
-  {{ (rc : GoInterface), RET #rc; threadTok ∗
+  {{ (rc : GoInterface), RET #rc; threadTok ∗ ∃ T : Nat, ⧖ T ∗
       (backend.snapOpenQ sp D γ (1 : Qp).half -∗
-        backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗ io.rcCloseOk rc) }}
+        backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T) ∗
+        io.rcCloseOk rc) }}
 
 end spec
 

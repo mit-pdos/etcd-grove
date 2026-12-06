@@ -124,8 +124,10 @@ theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
   icases Ha with ⟨%σ, #Ha⟩
   unfold client.kvRegsV
   isplitl []
-  · iapply (isGrpcRpcMd_of_addr (Req := pbPutRequest) (Rep := pbPutResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Put" (etcdSvc (GF := GF) Γ mid) (client.etcdPutSpecV Γ.kv) true
+  · iapply (isGrpcRpcMd_mono (Req := pbPutRequest) (Rep := pbPutResponse) _ _ _ _
+      (client.etcdPutSpecVW_none Γ.kv))
+    iapply (isGrpcRpcMd_of_addr (Req := pbPutRequest) (Rep := pbPutResponse) (σ := σ) a
+      go!"/etcdserverpb.KV/Put" (etcdSvc (GF := GF) Γ mid) (client.etcdPutSpecVW Γ.kv none) true
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_put Γ.kv))) $$ Ha
   isplitl []
   · iapply (isGrpcRpcMd_of_addr (Req := pbRangeRequest) (Rep := pbRangeResponse) (σ := σ) a
@@ -136,12 +138,12 @@ theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : 
       (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) (client.etcdDeleteSpecV Γ.kv)
       true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv))) $$ Ha
   isplitl []
-  · iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
-      go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecV Γ.kv) true
+  · iapply (isGrpcRpcMd_mono (Req := pbTxnRequest) (Rep := pbTxnResponse) _ _ _ _
+      (client.etcdTxnSpecVW_none Γ.kv))
+    iapply (isGrpcRpcMd_of_addr (Req := pbTxnRequest) (Rep := pbTxnResponse) (σ := σ) a
+      go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) (client.etcdTxnSpecVW Γ.kv none) true
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv))) $$ Ha
-  · imodintro
-    iintro -
-    iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
+  · iapply (isGrpcRpcMd_of_addr (Req := pbCompactionRequest) (Rep := pbCompactionResponse)
       (σ := σ) a go!"/etcdserverpb.KV/Compact" (etcdSvc (GF := GF) Γ mid) (client.etcdCompactSpecV Γ.kv)
       true (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_compact Γ.kv))) $$ Ha
 

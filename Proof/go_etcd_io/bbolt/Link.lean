@@ -73,6 +73,7 @@ public import Proof.go_etcd_io.bbolt.DB__Begin_err
 public import Proof.go_etcd_io.bbolt.DB__Close
 public import Proof.go_etcd_io.bbolt.DB__Info
 public import Proof.go_etcd_io.bbolt.DB__Stats
+public import Proof.go_etcd_io.bbolt.DB__View
 public import Proof.go_etcd_io.bbolt.DB__beginRWTx
 public import Proof.go_etcd_io.bbolt.DB__beginTx
 public import Proof.go_etcd_io.bbolt.DB__beginTx_s
@@ -80,6 +81,7 @@ public import Proof.go_etcd_io.bbolt.DB__freepages
 public import Proof.go_etcd_io.bbolt.DB__grow
 public import Proof.go_etcd_io.bbolt.DB__hasSyncedFreelist
 public import Proof.go_etcd_io.bbolt.DB__init
+public import Proof.go_etcd_io.bbolt.DB__initC
 public import Proof.go_etcd_io.bbolt.DB__initImage
 public import Proof.go_etcd_io.bbolt.DB__loadFreelist
 public import Proof.go_etcd_io.bbolt.DB__meta
@@ -105,8 +107,6 @@ public import Proof.go_etcd_io.bbolt.Mmap.Unmap
 public import Proof.go_etcd_io.bbolt.Open
 public import Proof.go_etcd_io.bbolt.Open.Close
 public import Proof.go_etcd_io.bbolt.Open.CloseFile
-public import Proof.go_etcd_io.bbolt.Open.CloseTok
-public import Proof.go_etcd_io.bbolt.Open.FdatasyncW
 public import Proof.go_etcd_io.bbolt.Open.Flock
 public import Proof.go_etcd_io.bbolt.Open.MmapOwn
 public import Proof.go_etcd_io.bbolt.Open.PageSize
@@ -138,6 +138,7 @@ public import Proof.go_etcd_io.bbolt.Tx__Commit
 public import Proof.go_etcd_io.bbolt.Tx__Commit_err
 public import Proof.go_etcd_io.bbolt.Tx__CreateBucket
 public import Proof.go_etcd_io.bbolt.Tx__CreateBucketIfNotExists
+public import Proof.go_etcd_io.bbolt.Tx__Cursor
 public import Proof.go_etcd_io.bbolt.Tx__DB
 public import Proof.go_etcd_io.bbolt.Tx__DeleteBucket
 public import Proof.go_etcd_io.bbolt.Tx__Rollback
@@ -310,6 +311,7 @@ public import Proof.io.CopyN
 public import Proof.io.NewSectionReader
 public import Proof.io.fs.FileMode__String
 public import Proof.os.CrashStILASpec
+public import Proof.os.CrashStILG
 public import Proof.os.CrashStILLong
 public import Proof.os.CrashStILSpec
 public import Proof.os.File__Close
@@ -1133,25 +1135,21 @@ theorem syscall.wp_FdatasyncB :
     _root_.Perennial.EtcdGrove.syscall.Fdatasync.specB (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proofB
 
-theorem syscall.wp_FdatasyncCrashILR :
-    _root_.Perennial.EtcdGrove.syscall.Fdatasync.specCrashILR (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof_crashILR
+theorem syscall.wp_Fdatasync :
+    _root_.Perennial.EtcdGrove.syscall.Fdatasync.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof
 
-theorem wp_fdatasyncR :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specR (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofR _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncB _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILR _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
+theorem syscall.wp_FdatasyncCrashILAR :
+    _root_.Perennial.EtcdGrove.syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof_crashILAR
+
+theorem wp_fdatasync :
+    _root_.Perennial.EtcdGrove.bbolt.fdatasync.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncB _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Fdatasync _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
 
 theorem DB.wp_Close :
     _root_.Perennial.EtcdGrove.bbolt.DB.Close.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_ownedNoErrM _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR
-
-theorem DB.wp_CloseC :
-    _root_.Perennial.EtcdGrove.bbolt.DB.Close.specC (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proofC _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_ownedNoErrM _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR
-
-theorem DB.wp_CloseTok :
-    _root_.Perennial.EtcdGrove.bbolt.DB.Close.specTok (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proofTok _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR
+  _root_.Perennial.EtcdGrove.bbolt.DB.Close.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_ownedNoErrM _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
 
 theorem DB.wp_Info :
     _root_.Perennial.EtcdGrove.bbolt.DB.Info.spec (GF := GF) (hG := hG) :=
@@ -1160,14 +1158,6 @@ theorem DB.wp_Info :
 theorem DB.wp_Stats :
     _root_.Perennial.EtcdGrove.bbolt.DB.Stats.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.Stats.wp_proof
-
-theorem DB.wp_beginTx_s :
-    _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
-
-theorem DB.wp_close_closed :
-    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
 
 theorem internal.freelist.Interface.wp_RemoveReadonlyTXID :
     _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.RemoveReadonlyTXID.spec (GF := GF) (hG := hG) :=
@@ -1180,6 +1170,18 @@ theorem Tx.wp_close_r :
 theorem Tx.wp_Rollback_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.Rollback_r.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_Assert _root_.Perennial.EtcdGrove.bbolt.Tx.wp_close_r
+
+theorem DB.wp_View :
+    _root_.Perennial.EtcdGrove.bbolt.DB.View.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.View.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Rollback_r
+
+theorem DB.wp_beginTx_s :
+    _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.beginTx_s.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_RootBucket _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_IncTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.freelist.Interface.wp_AddReadonlyTXID
+
+theorem DB.wp_close_closed :
+    _root_.Perennial.EtcdGrove.bbolt.DB.close.spec_closed (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.close.wp_proof_closed
 
 theorem Tx.wp_forEachPage_r :
     _root_.Perennial.EtcdGrove.bbolt.Tx.forEachPage_r.spec (GF := GF) (hG := hG) :=
@@ -1317,13 +1319,17 @@ theorem os.File.wp_WriteAt :
     _root_.Perennial.EtcdGrove.os.File.WriteAt.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.os.File.WriteAt.wp_proof
 
-theorem wp_fdatasyncW :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specW (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofW _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncB _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
 theorem DB.wp_init :
     _root_.Perennial.EtcdGrove.bbolt.DB.init.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.init.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAt _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncW
+  _root_.Perennial.EtcdGrove.bbolt.DB.init.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAt _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
+
+theorem os.File.wp_WriteAtCrashILGR :
+    _root_.Perennial.EtcdGrove.os.File.WriteAt.specCrashILGR (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.File.WriteAt.wp_proof_crashILGR
+
+theorem DB.wp_initC :
+    _root_.Perennial.EtcdGrove.bbolt.DB.init.specC (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.DB.init.wp_proofC _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILGR _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync
 
 theorem wp_newFreelist :
     _root_.Perennial.EtcdGrove.bbolt.newFreelist.spec (GF := GF) (hG := hG) :=
@@ -1371,7 +1377,7 @@ theorem DB.wp_validMetaOverPages :
 
 theorem DB.wp_needsInit :
     _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.DB.wp_validMetaOverPages
+  _root_.Perennial.EtcdGrove.bbolt.DB.needsInit.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_initImage _root_.Perennial.EtcdGrove.bbolt.DB.wp_validMetaOverPages _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer_own _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate
 
 theorem DB.wp_pageInBuffer :
     _root_.Perennial.EtcdGrove.bbolt.DB.pageInBuffer.spec (GF := GF) (hG := hG) :=
@@ -1389,9 +1395,9 @@ theorem DB.wp_poisonInvalidMeta_ownC :
     _root_.Perennial.EtcdGrove.bbolt.DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.DB.poisonInvalidMeta.wp_proof_ownC _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Validate _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILR _root_.Perennial.EtcdGrove.bbolt.pzMixInvalid_holds
 
-theorem os.wp_OpenFileCreateS :
-    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateS (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateS
+theorem os.wp_OpenFileCreateSnc :
+    _root_.Perennial.EtcdGrove.os.OpenFile.specCreateSnc (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.os.OpenFile.wp_proofCreateSnc
 
 theorem os.File.wp_Name :
     _root_.Perennial.EtcdGrove.os.File.Name.spec (GF := GF) (hG := hG) :=
@@ -1400,14 +1406,6 @@ theorem os.File.wp_Name :
 theorem wp_flock :
     _root_.Perennial.EtcdGrove.bbolt.flock.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.flock.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Flock _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since _root_.Perennial.time.wp_Sleep _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
-theorem syscall.wp_Fdatasync :
-    _root_.Perennial.EtcdGrove.syscall.Fdatasync.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof
-
-theorem wp_fdatasyncS :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specS (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_Fdatasync _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
 
 theorem Tx.wp_ID :
     _root_.Perennial.EtcdGrove.bbolt.Tx.ID.spec (GF := GF) (hG := hG) :=
@@ -1467,27 +1465,15 @@ theorem TxStats.wp_IncWrite :
 
 theorem Tx.wp_write_ext :
     _root_.Perennial.EtcdGrove.bbolt.Tx.write_ext.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.write_ext.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.sort.«Sort».wp_anyLess _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeByteSlice _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtExt _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILLongR _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWrite
+  _root_.Perennial.EtcdGrove.bbolt.Tx.write_ext.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.sort.«Sort».wp_anyLess _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Overflow _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.internal.common.wp_UnsafeByteSlice _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtExt _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILLongR _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWrite
 
 theorem internal.common.Meta.wp_Write :
     _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Write.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.Write.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Copy _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags
 
-theorem wp_fdatasync :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncB _root_.Perennial.EtcdGrove.bbolt.errnoErrOk_holds
-
-theorem syscall.wp_FdatasyncCrashILAR :
-    _root_.Perennial.EtcdGrove.syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.syscall.Fdatasync.wp_proof_crashILAR
-
-theorem wp_fdatasyncC :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specC (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofC _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR
-
 theorem Tx.wp_writeMeta :
     _root_.Perennial.EtcdGrove.bbolt.Tx.writeMeta.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.writeMeta.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Write _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAt _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWrite _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILR _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncC
+  _root_.Perennial.EtcdGrove.bbolt.Tx.writeMeta.wp_proof _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.DB.wp_pageInBuffer _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Write _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Id _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAt _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.TxStats.wp_IncWrite _root_.Perennial.EtcdGrove.bbolt.os.File.wp_WriteAtCrashILR
 
 theorem TxStats.wp_GetRebalance :
     _root_.Perennial.EtcdGrove.bbolt.TxStats.GetRebalance.spec (GF := GF) (hG := hG) :=
@@ -1519,15 +1505,7 @@ theorem fs.FileMode.wp_String :
 
 theorem wp_Open :
     _root_.Perennial.EtcdGrove.bbolt.Open.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncS _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_CloseTok _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
-
-theorem wp_fdatasyncPz :
-    _root_.Perennial.EtcdGrove.bbolt.fdatasync.specPz (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.fdatasync.wp_proofPz _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Fd _root_.Perennial.EtcdGrove.bbolt.syscall.wp_FdatasyncCrashILAR
-
-theorem wp_OpenC :
-    _root_.Perennial.EtcdGrove.bbolt.Open.specC (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proofC _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateS _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncR _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.wp_fdatasyncPz _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String
+  _root_.Perennial.EtcdGrove.bbolt.Open.wp_proof _root_.Perennial.EtcdGrove.bbolt.os.wp_OpenFileCreateSnc _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Name _root_.Perennial.EtcdGrove.bbolt.wp_flock _root_.Perennial.EtcdGrove.bbolt.os.File.wp_Stat _root_.Perennial.EtcdGrove.bbolt.os.fileStat.wp_Size _root_.Perennial.EtcdGrove.bbolt.DB.wp_needsInit _root_.Perennial.EtcdGrove.bbolt.DB.wp_init _root_.Perennial.EtcdGrove.bbolt.DB.wp_getPageSize_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_own _root_.Perennial.EtcdGrove.bbolt.DB.wp_loadFreelist_open _root_.Perennial.EtcdGrove.bbolt.DB.wp_hasSyncedFreelist _root_.Perennial.EtcdGrove.bbolt.wp_fdatasync _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta _root_.Perennial.EtcdGrove.bbolt.DB.wp_Begin _root_.Perennial.EtcdGrove.bbolt.Tx.wp_Commit_err _root_.Perennial.EtcdGrove.bbolt.DB.wp_Close _root_.Perennial.EtcdGrove.bbolt.DB.wp_close_owned _root_.Perennial.EtcdGrove.bbolt.DB.wp_Logger _root_.Perennial.EtcdGrove.bbolt.Options.wp_String _root_.Perennial.EtcdGrove.bbolt.fs.FileMode.wp_String _root_.Perennial.EtcdGrove.bbolt.DB.wp_mmapUnlocked_ownB _root_.Perennial.EtcdGrove.bbolt.DB.wp_poisonInvalidMeta_ownC _root_.Perennial.EtcdGrove.bbolt.DB.wp_initC
 
 theorem Spill.Bucket.wp_spillC :
     _root_.Perennial.EtcdGrove.bbolt.Spill.Bucket.spill.specC (GF := GF) (hG := hG) :=
@@ -1548,6 +1526,10 @@ theorem Tx.wp_CreateBucket :
 theorem Tx.wp_CreateBucketIfNotExists :
     _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.bbolt.Tx.CreateBucketIfNotExists.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Bucket_w _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_seek_w _root_.Perennial.EtcdGrove.bbolt.Cursor.wp_node _root_.Perennial.EtcdGrove.bbolt.node.wp_put _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_write _root_.Perennial.EtcdGrove.bbolt.wp_cloneBytes _root_.Perennial.bytes.wp_Equal _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_openBucket_w
+
+theorem Tx.wp_Cursor :
+    _root_.Perennial.EtcdGrove.bbolt.Tx.Cursor.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.bbolt.Tx.Cursor.wp_proof _root_.Perennial.EtcdGrove.bbolt.Bucket.wp_Cursor_i
 
 theorem Tx.wp_DB :
     _root_.Perennial.EtcdGrove.bbolt.Tx.DB.spec (GF := GF) (hG := hG) :=
@@ -1587,7 +1569,7 @@ theorem io.wp_CopyN :
 
 theorem Tx.wp_WriteTo :
     _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_DecTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.fmt.wp_Errorf _root_.Perennial.EtcdGrove.bbolt.io.wp_NewSectionReader _root_.Perennial.EtcdGrove.bbolt.io.wp_CopyN _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt
+  _root_.Perennial.EtcdGrove.bbolt.Tx.WriteTo.wp_proof _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Pgid _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetFlags _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_Meta _root_.Perennial.EtcdGrove.bbolt.internal.common.Page.wp_SetId _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Txid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_DecTxid _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_Sum64 _root_.Perennial.EtcdGrove.bbolt.internal.common.Meta.wp_SetChecksum _root_.Perennial.EtcdGrove.fmt.wp_ErrorfPlain _root_.Perennial.EtcdGrove.bbolt.io.wp_NewSectionReader _root_.Perennial.EtcdGrove.bbolt.io.wp_CopyN _root_.Perennial.EtcdGrove.bbolt.os.File.wp_ReadAtRacyLt
 
 theorem Tx.wp_rollback :
     _root_.Perennial.EtcdGrove.bbolt.Tx.rollback.spec (GF := GF) (hG := hG) :=

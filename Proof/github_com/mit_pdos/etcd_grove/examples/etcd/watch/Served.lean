@@ -40,9 +40,9 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [es_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **etcd's server, started for a watch client, given the watch path's server facts and the
-watch condition** (`srvWOk V.W`, `srvOnce V.W`: the store does not compact, watchkv's and
-cachekv's, `client.srvOnce_noCmp`; or no revision writes a key twice, `compactkv`'s; watches across a
-compaction, W4, 2026-11-01). -/
+watch condition** (`srvWOk V.W`, `srvOnce V.W`: no revision writes a key twice, from the workload's
+plan, `etcdstart.srvOnce_of_plan`; until the `cmp` removal's Stage B, 2026-12-06, also a store that
+never compacted, `client.srvOnce_noCmp`; watches across a compaction, W4, 2026-11-01). -/
 theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -67,7 +67,7 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗
-        v3rpc.kvServerAt p s (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none) cid mid n ∗
+        v3rpc.kvServerAt p s (v3rpc.srvKVAns s E ρ γr none (W64 0) [] .none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
@@ -80,17 +80,19 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
         v3rpc.isWatchServer pw V.R ∗ srvStreamInterceptorOk ims iprop(True) ∗
         srvStreamInterceptorWOk is (levelTok 0) ∗
         client.srvKVFacts V ∗ client.eofOk ∗ v3rpc.srvWOk V.W V.R.wsl v3rpc.wsN ∗
-        v3rpc.srvOnce V.W ⊢
+        v3rpc.srvOnce V.W ∗
+        -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+        kvWlIs ρ.kv none ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
         client.kvRegsAt (⟨addr, E, γr, cid, mid⟩ : client.SrvAt GF) ∗ watchAddrFacts V := by
   haveI := v3rpc.srvWOk_persistent Hp V.W V.R.wsl v3rpc.wsN
   iintro ⟨#Pv, #Ps, #Ppb, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hil, #Him, #Hiu, Hgs, Hleft, #Hb, #Hrp,
-    #Hws, #Hims, #His, #Hnd, #Heof, #HW, #Hon⟩
+    #Hws, #Hims, #His, #Hnd, #Heof, #HW, #Hon, #Hpin⟩
   -- (phase 7's switch, SW1) the `Watch` stream's run contract, which the start registers
   ihave #Hwr := v3rpc.etcd_watch_served_chain pw V.R V.W ims is γr hγm Htb HL hset $$ []
   · rw [hs, hE]
     iframe #
-  imod (client.etcd_kv_started addr gs q p s lis E ρ γr cid mid n il im iu ims is svcs regs sregs
+  imod (client.etcd_kv_started addr gs q p s lis E ρ γr none cid mid n il im iu ims is svcs regs sregs
     [v3rpc.watchMethod pw V.R V.W] hregs
     (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact hwreg) (by simp)
     Hrf hnd hrd HL hn) $$ [Hgs Hleft] with ⟨Htok', #Hss, #Hput, #Hrange, #Hdel, #Htxn, #Hcmp, -, -⟩
@@ -99,6 +101,8 @@ theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF
   try simp only [v3rpc.watchMethod, v3rpc.pbWatchRequestT, v3rpc.pbWatchResponseT]
   ihave #Hwl := client.srvWLaws_of_ok V.W V.R.wsl v3rpc.wsN $$ HW
   ihave #Hlaws := client.watchLaws_srv V false γr hWM hWL hH $$ Hwl
+  ihave #Hput' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdPutSpecEWl_none E _ cid mid) $$ Hput
+  ihave #Htxn' := isGrpcRpcMd_mono_upd _ _ _ _ (client.etcdTxnSpecEWl_none E _ _ cid mid) $$ Htxn
   imodintro
   isplitl [Htok']
   · iexists _; iexact Htok'

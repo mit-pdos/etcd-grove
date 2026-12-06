@@ -45,6 +45,14 @@ theorem snapDBPath_parent [GooseExts] (dd : GoString) (i : w64) :
     parentOf (Fs.child (config.snapDirOf dd) go!"db")
   rw [Fs.parentOf_child' _ _ (snapDBName_nameOk i), Fs.parentOf_child' _ _ hdb]
 
+/-- **The snapshot's database file is not the backend's** (`<j>.snap.db` vs `db`, by length): `os.Rename.spec`'s
+`src ≠ dst` ((F), 2026-12-05). -/
+theorem snapDBPath_ne_backendPath [GooseExts] (dd : GoString) (i : w64) :
+    snapDBPath (config.snapDirOf dd) i ≠ config.backendPathOf dd := by
+  intro h
+  have hl := congrArg List.length h
+  simp [snapDBPath, snapDBName, config.backendPathOf] at hl <;> omega
+
 /-- **The directory of the backend's file is the snapshot directory**: a claim's `d/b` that is the
 backend's path has `d` the snapshot directory (the directory `syncDir` syncs, pin e94f33b50). -/
 theorem backendPath_dir [GooseExts] {dd d b : GoString} (hb : NameOk b)

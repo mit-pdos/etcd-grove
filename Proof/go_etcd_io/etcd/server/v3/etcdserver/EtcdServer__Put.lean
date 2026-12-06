@@ -47,8 +47,8 @@ theorem EtcdServer.Put.wp_proof
     (hAS : «attribute».String.spec (GF := GF) (hG := hG))
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
+  intro s E ρ wl ctx cd tok r op Q F
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, #Hpin, %Hwl, Hperm, #HF⟩
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
   ihave #PkgErrors : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
@@ -193,7 +193,11 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hperm]
-      · iapply putPermit_reqPropOk ρ.kv op Q γc
+      · iapply putPermit_reqPropOk ρ.kv op Q γc wl
+        iunfold kvWlIsM at Hpin
+        iframe Hpin
+        isplitr
+        · ipureintro; exact Hwl
         unfold putPermit
         iframe Hperm
         ipureintro; exact Hl0
@@ -218,7 +222,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
@@ -231,7 +235,7 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       · ipureintro; exact ⟨Hstep, ⟨log', rfl⟩, Hfl' log' false rfl⟩
       isplitr
@@ -310,7 +314,7 @@ theorem EtcdServer.Put.wp_proof
       ihave %Hap := apply.putAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.putAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the put's result, with its token
       icases putQhOn_res ρ.kv op γc Q hm Lq x.log log' skip Hmo $$ HQq with ⟨%Hlt, #HQr⟩
@@ -327,7 +331,7 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       · ipureintro; exact ⟨Hstep, ⟨log', rfl⟩, Hfl' log' false rfl⟩
       isplitr

@@ -395,11 +395,12 @@ def txnEndX (γ : StoreNames) (kind : TxnKind) (crev : Int) (Y G R : IProp GF) :
   | .write ilog pend _ _ _ =>
     iprop(G ∗ □ (slotF γ ∗ G -∗ False) ∗ endCb γ ilog pend crev Y R)
 
-/-- What it gives back beside `txnEndPost`. -/
-def txnEndXPost (kind : TxnKind) (G R : IProp GF) : IProp GF :=
+/-- What it gives back beside `txnEndPost` (((O5)) with the caller's `Zu`, what its update gives besides the batch
+lock's invariant). -/
+def txnEndXPost (kind : TxnKind) (G R : IProp GF) (Zu : IProp GF := iprop(True)) : IProp GF :=
   match kind with
   | .read _ _ => iprop(True)
-  | .write _ _ _ _ _ => iprop(G ∗ R)
+  | .write _ _ _ _ _ => iprop(G ∗ R ∗ Zu)
 
 theorem txnEndX_read (γ : StoreNames) (log : Log) (rev : w64) (crev : Int) (Y G R : IProp GF) :
     ⊢ txnEndX (GF := GF) γ (.read log rev) crev Y G R := by
@@ -407,10 +408,12 @@ theorem txnEndX_read (γ : StoreNames) (log : Log) (rev : w64) (crev : Int) (Y G
 
 /-- **What `End` takes of a transaction, over the batch lock's invariant alone** (M4, track B,
 2026-11-06: `txnEndPre` with the store's name of the invariant, `hookP`, in place of the writer's
-hook `hookIs`; the API's `End` has the backend's `hookP`, not the writer's fragment). -/
-def txnEndPreH (γ : StoreNames) : TxnKind → IProp GF
+hook `hookIs`; the API's `End` has the backend's `hookP`, not the writer's fragment). ((O5), 2026-12-05) The invariant
+from the caller's update `|={⊤}=> P ∗ Zu`. -/
+def txnEndPreH (γ : StoreNames) (kind : TxnKind) (Zu : IProp GF := iprop(True)) : IProp GF :=
+  match kind with
   | .read _ _ => iprop(True)
-  | .write ilog pend _ _ _ => iprop(∃ P : IProp GF, hookP γ P ∗ P ∗
+  | .write ilog pend _ _ _ => iprop(∃ P : IProp GF, hookP γ P ∗ (|={⊤}=> P ∗ Zu) ∗
       certOkNext γ ilog pend ∗ logQPre γ ilog pend)
 
 /-- What `End` leaves of a transaction (`txnEndPost` without the writer's fragment). -/
@@ -439,7 +442,11 @@ theorem txnEndPre_H (γ : StoreNames) (kind : TxnKind) :
     icases Hh with ⟨#HhP, -⟩
     isplitr [Hfrag]
     · iexists P
-      iframe HhP HP Hok Hq
+      iframe HhP Hok Hq
+      imodintro
+      isplitl [HP]
+      · iexact HP
+      · itrivial
     iexact Hfrag
 
 /-- Today's `txnEndPost`, with the writer's fragment back. -/

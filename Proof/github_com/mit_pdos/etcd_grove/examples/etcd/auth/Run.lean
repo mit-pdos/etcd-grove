@@ -124,9 +124,12 @@ theorem Run.wp_proof [HasExt reflectExt]
       client.srvWL (etcdstart.srvWOf R.E ρ.rd true), fun _ => (addr, R), 1, ρ.rd.kv,
       etcdstart.srvWOf R.E ρ.rd true, fun _ => etcdstart.srvWOf R.E ρ.rd true⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
+  -- (FIT (A) step 2) auth on: the workload is unrestricted
+  ihave #HpinM : kvWlIsM E.authOn ({ ρ with wait := γw } : ReqNames).kv none $$ []
+  · iapply (kvWlIsM_on_none (GF := GF) hon)
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv addr E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv addr E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = srv⌝ ∗ srvGoRes srv ∗
         akKVOn addr srv E { ρ with wait := γw } cid mid ∗
         setupAuthServed addr srv E { ρ with wait := γw } ∗
@@ -172,8 +175,9 @@ theorem Run.wp_proof [HasExt reflectExt]
       imodintro
       iunfold idCred
       ipureintro; exact Hrb48
+    ihave #Honce := akHist_onceAu ρ.rd.kv $$ Hhist
     imod (ak_served_watch hP (akV R) addr pw srv E ρ.rd rfl hRE hRs
-        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
+        (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl ρ.rd.kv rfl etcd_auth.changesOnce (fun _ h => h))
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     imodintro

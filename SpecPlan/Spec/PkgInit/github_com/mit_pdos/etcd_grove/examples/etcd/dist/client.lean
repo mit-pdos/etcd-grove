@@ -19,8 +19,13 @@ public import SpecPlan.Spec.PkgInit.github_com.anishathalye.porcupine
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import Perennial.Proof.fmt.Base
+public import Perennial.Proof.github_com.goose_lang.primitive.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.cache.v3
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.lintest
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
+public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 
 @[expose] public section
 noncomputable section

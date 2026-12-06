@@ -39,6 +39,7 @@ axiom backend.newBoltLoggerZap.wp_proof
 axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
+axiom bytes.NewReader.wp_proof
 axiom context.WithValue.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom fmt.ErrorfStrs.wp_proof
@@ -66,6 +67,7 @@ axiom http.bodyStreamRead_ok
 axiom http.mux_handlerOk_ok
 axiom http.reqURL_ok
 axiom http.respReadAny_of_ok
+axiom http.respRead_ok
 axiom http.respWriteHeader_ok
 axiom http.respWrite_ok
 axiom httputil.GracefulClose.wp_proof
@@ -73,7 +75,9 @@ axiom io.MultiReader.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
 axiom lease.Lease.expired.wp_proof
+axiom leasehttp.ClientDo.wp_proof
 axiom leasehttp.RenewHTTP.wp_proof
+axiom leasehttp.transportErr_notLeaseNotFound
 axiom membership.RaftCluster.String.wp_proof
 axiom probing.NewHandler.wp_proof
 axiom probing.NewProber.wp_proof
@@ -120,6 +124,7 @@ opaque http.httpCliP
 opaque http.httpSrvP
 opaque http.muxOwn
 opaque http.netErrRaw
+opaque http.readErrOfRaw
 opaque http.reqCtxRaw
 opaque http.reqRestRaw
 opaque http.reqStreamRaw
@@ -128,6 +133,7 @@ opaque http.respHdrs
 opaque http.respReadAnyRaw
 opaque http.respReader
 opaque http.respWriter
+opaque http.transportErrRaw
 opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW

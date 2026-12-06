@@ -61,13 +61,14 @@ instance snapSenderOk_persistent (Rh : RaftHttp GF) (pid : w64) (s : Loc) :
 raft message `ml`, a `MsgSnap` of a snapshot `sn` to `pid`, read-only for good, with its bundle,
 and the right to read the merged message's reader `rc`, whose complete streams are bbolt images
 of some `D` with the payload's certificate at the snapshot's index. What `send` takes.
-(raft-entsize [r3c]) Frozen at a content below `2^47` bytes (`msgSzC False`, `netSnapBundle`'s). -/
+(raft-entsize [r3c]) Frozen at a content below `2^47` bytes (`msgSzC False`, `netSnapBundle`'s).
+(#88) With `netSnapBundle`'s bound `T` of the images' txid, in the reader's contract, and `⧖ T`. -/
 def snapBundleTo (N : NetPayload GF) (pid : w64) (ml : Loc) (rc : GoInterface) : IProp GF :=
-  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data), msgOwn ml DFrac.discard st ∗
+  iprop(∃ (st : MsgSt) (sn : SnapshotM) (D : backend.Data) (T : Nat), msgOwn ml DFrac.discard st ∗
     msgSzC False ml st ∗
     (□ N.P st) ∗ N.O st ∗
     ⌜st.msg.Type' = MsgSnap ∧ st.snap = some sn ∧ st.resps = [] ∧ st.msg.To' = pid⌝ ∗
-    backend.readerStreams rc (fun bs => backend.boltImage bs D) ∗
+    ⧖ T ∗ backend.readerStreams rc (fun bs => backend.boltImage bs D ∧ backend.boltImageLe bs T) ∗
     □ N.img sn.Metadata'.Index' D)
 
 /-- **The snapshot body's prefixes** (D42): comparable with the envelope's frame `msgFrame bs`. -/
@@ -78,11 +79,12 @@ the merged message's reader (in `Φ`). -/
 def snapPhi (bs : List w8) (Φ : List w8 → Prop) (x : List w8) : Prop :=
   ∃ t, x = msgFrame bs ++ t ∧ Φ t
 
-/-- **A reader whose `Close` returns** (persistent): from any goroutine, any number of times. -/
+/-- **A reader whose `Close` returns** (persistent): from any goroutine, any number of times, `nil` or
+an `*errors.errorString` (`snap.closeErr`, F2b-1, 2026-12-05: the merged message's exact-size reader's). -/
 def rdCloseOk (ri : GoInterfaceOk) : IProp GF :=
   iprop(□ {{ (True : IProp GF) }}
       (App (Val #(methods ri.ty go!"Close" ri.v)) (Val #()))
-    {{ (err : GoInterface), RET #err; True }})
+    {{ (err : GoInterface), RET #err; snap.closeErr err }})
 
 instance rdCloseOk_persistent (ri : GoInterfaceOk) : Persistent (rdCloseOk (GF := GF) ri) := by
   unfold rdCloseOk; infer_instance

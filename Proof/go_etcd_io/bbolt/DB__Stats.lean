@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/bbolt/DB__Stats.lean` (U5, `notes/bbolt-proof-plan.md`): the
-caller's `statlock` reader token, from the pool (`statSlot none`: the `threadTok`) or from its
+caller's `statlock` reader token, from the pool (`statSlot none`: the `levelTok γ.lvl`) or from its
 read transaction's exclusive part (`statSlot (some …)`), around `RLock`/`RUnlock`.
 -/
 module

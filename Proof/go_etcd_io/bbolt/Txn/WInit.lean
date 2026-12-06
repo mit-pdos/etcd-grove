@@ -423,6 +423,21 @@ theorem lposF_wx0_own (C : CommitSt) (b rl : Loc) (t : Tx) (mv : Meta)
             · exact h
           exact ownHas.child _ pgp i _ hp hb (List.mem_range.1 hi) ih
 
+/-- **The initial root bucket's root position is the view's root page** (`wrCurFacts`' last clause,
+B3). -/
+theorem wx0_rootPid_root (C : CommitSt) (b rl : Loc) (t : Tx) (mv : Meta)
+    (bv : go_etcd_io.bbolt.Bucket) (ib : InBucket) (htree : treeOK C) (hi : Init0 C t mv bv ib) :
+    ((wx0 rl t mv bv ib (View.ofC b C)).rootPid (wx0 rl t mv bv ib (View.ofC b C)).rl).toNat =
+      (wx0 rl t mv bv ib (View.ofC b C)).v.root := by
+  obtain ⟨h2, hlt⟩ := treeOK_root C htree
+  have hhwm : C.hwm < 2 ^ 64 := by have := hi.pgid; rw [← this]; exact BitVec.isLt _
+  have hrt : ib.root'.toNat = C.root := by rw [hi.root]; exact toNat_W64_of_lt _ (by omega)
+  have hroot : (wx0 rl t mv bv ib (View.ofC b C)).rootPid (wx0 rl t mv bv ib (View.ofC b C)).rl =
+      ib.root' := by
+    simp [WX.rootPid, wx0_bs, brec0, wx0]
+  rw [hroot, hrt]
+  try simp [wx0, View.ofC]
+
 /-- An entry of the initial root bucket: a bucket entry of a leaf of the view tree's own pages. -/
 theorem rootEnts_wx0_mem (C : CommitSt) (b rl : Loc) (t : Tx) (mv : Meta)
     (bv : go_etcd_io.bbolt.Bucket) (ib : InBucket) (htree : treeOK C) (hi : Init0 C t mv bv ib)

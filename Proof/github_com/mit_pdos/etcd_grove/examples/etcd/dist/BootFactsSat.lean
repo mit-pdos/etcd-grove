@@ -7,7 +7,7 @@ boot`, at the peers and contexts Go computes from the deployment) is satisfiable
 check: `BootFacts.sat`, at the one-member deployment `satD` of `putget_safe`'s witness (the member `putgetd` at
 the peer address `10.77.1.1:2380`, the client address `10.77.1.1:2379`, the token `putgetd`, no workload), whose
 peers and contexts are that witness's (`pgId`, `pgCtx`: the kernel's SHA-1, `pgId_eq`) and whose bootstrap log is
-its `pgBoot` (`pgBootCore`). The statements' whole witness (`premise_sat%`) is still missing
+its `pgBoot` (`pgBootCore`). The statements' whole witness (`assumption_sat%`) is still missing
 (`etc/premise-witness-baseline.txt`); this is its `BootFacts` part.
 
 A defs module.
@@ -55,7 +55,7 @@ theorem satD_wf : satD.WellFormed := by
     unfold typed.Deployment.WellFormed leaseIdsApart typed.maxMembers typed.maxLen typed.maxNameLen
     rw [e, ha]
     refine ⟨by simp [satD], by simp [satD], ?_, ?_, ?_, rfl, by simp, by simp, ?_, ?_, by simp, ?_, ?_, ?_,
-      by simp, by simp, by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_⟩
+      by simp, by simp, by simp, by simp, by simp, by simp [satD], ?_, ?_, ?_⟩
     · intro m hm
       simp only [satD, List.mem_singleton] at hm
       subst hm

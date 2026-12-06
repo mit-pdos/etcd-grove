@@ -185,7 +185,7 @@ abbrev client_Put_kv.law : Prop :=
 proofs that use it (the import tiers); `client_Compact_kv_law_holds` proves it. -/
 abbrev client_Compact_kv.law : Prop :=
   ∀ (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
-      (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) (hc : γ.cmp = true),
+      (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
           isKv api γ dup ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ kvRevLbZ γ (sint.Z rev + γ.cret)) }}
         (App (App (App (Val (cl @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!!
@@ -273,7 +273,7 @@ theorem srvRangeOk_getKeyRev (key : GoString) (rev : w64) (s kvs : List EtcdKv) 
       s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
-    simp [txn.rangeLimitOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
+    simp [txn.rangeLimitOf, txn.rangeSortOrderOf, txn.hasRevFilters, mvcc.limitOf, mvcc.takeLimit, txn.fastKeysOnly,
       rangeIn, inRange, hr]
     apply List.filter_congr
     intro v _

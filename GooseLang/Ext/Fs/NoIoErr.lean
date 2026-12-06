@@ -1,5 +1,5 @@
 /-
-The premise **no I/O error on chosen files** (`NoIoErr S`, `Premises.lean`) keeps a step from every
+The premise **no I/O error on chosen files** (`NoIoErr S`, `Assumptions.lean`) keeps a step from every
 state the semantics has one from (`noIoErr_keeps : StepKeeps (NoIoErr S)`): the specs and the
 adequacy theorem `fsSQ_crash_adequacy` hold over `fsSemWithS (NoIoErr S) Q`. Untrusted.
 

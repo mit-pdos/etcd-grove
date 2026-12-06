@@ -66,7 +66,7 @@ abbrev txn.txn.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); traceutil.ownTrace trace te ∗
       ((⌜err = GoInterface.nil ∧ (ro = true → chs = [])⌝ ∗
         mvcc.api.mvccTxn tw γ trace (txn.MTxn.append k chs) ∗
-        txn.txnResponseIs skip resp (W64 (mvcc.writeRev σ.log chs : Int)) t
+        txn.txnResponseIs skip (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) resp (W64 (mvcc.writeRev σ.log chs : Int)) t
           (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).1
           (txn.srvRunTxn (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) t).2.2 ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp ∗
@@ -74,7 +74,8 @@ abbrev txn.txn.spec : Prop :=
           txn.leasesKnown L (mvcc.applyChanges (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) ∗
         (⌜ro = true⌝ ∨ lease.leaseOwnW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.applyChanges
           (W64 (σ.log.length : Int)) (mvcc.stateAfter σ.log) chs)) w)) ∨
-      (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.api.mvccTxn tw γ trace k ∗
+      (⌜nd = false⌝ ∗ txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗
+        mvcc.api.mvccTxn tw γ trace k ∗
         txn.txnRespShell resp ∗ txn.roTxnRespRd resp ∗
         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))) }}
 

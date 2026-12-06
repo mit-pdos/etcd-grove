@@ -8,6 +8,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.all.TopLevelRobustness
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.all.Results
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.EnvTransfer
 
 @[expose] public section
 
@@ -39,6 +40,7 @@ variable [go_gctx : GoGlobalContext]
 theorem etcd_restart_robust_single_process : etcd_restart_robust_single_process.spec := by
   intro lctx sem package_sem k₅ ids₅ ps₅ ctxs₅ boot₅ Hlen₅ Hbf₅ rId ctxsR bootR HbfR Hbg₅ HbgR Hlow
     Hbuq Hdbo HAs HDs Hfips Hmux σ g Hfs HEnv Hbinlog HWal
+  refine etcdNetExts_robust ?_
   exact
     robust_of_single_below_init fun hf hg _ n κs t2 σ2 hn Hsteps =>
       (etcd_restart_safe_single_process

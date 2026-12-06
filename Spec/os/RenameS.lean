@@ -31,7 +31,7 @@ module
 
 public import Proof.os.SharedAu
 public import GooseLang.Ext.Fs.FsNoErr
-public import GooseLang.Ext.Fs.Premises
+public import GooseLang.Ext.Fs.Assumptions
 
 @[expose] public section
 

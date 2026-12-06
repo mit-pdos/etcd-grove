@@ -222,21 +222,29 @@ theorem applyErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInt
   · iapply applyErrIs_of_nodeErr cd err $$ Hpkg Hn
   · iapply applyErrIs_of_stepErr err $$ Hpkg Hs
 
-/-- **The error of a proposal, identified** (`nodePropErrIs`; kvscw P2, #84): `nil`, raft's
-`ErrStopped`, a done context's error (`context.isCtxErr`) or raft's `ErrProposalDropped`. -/
-theorem nodePropErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
+/-- **The error of a proposal, identified** (#84 (ii) S1, 2026-12-05): `propErr`'s cases, as
+`raftPropErrIs` names them (`nodeReadErrIs_of_nodeErr`'s, and `ErrProposalDropped`). -/
+theorem raftPropErrIs_of_propErr (cd : context.ContextDesc (IProp GF)) (err : GoInterface) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver -∗
-      propErr cd err -∗ nodePropErrIs err := by
+      propErr cd err -∗ raftPropErrIs err := by
   iintro #Hpkg #Herr
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  iunfold raftPropErrIs
   iunfold propErr at Herr
-  iunfold nodePropErrIs
   icases Herr with (#Hn | #Hs)
-  · ihave #Hr := nodeReadErrIs_of_nodeErr cd err $$ Hpkg Hn
-    iunfold nodeReadErrIs at Hr
-    icases Hr with (%Hnil | #Hst | #Hc)
+  · iunfold nodeErr at Hn
+    icases Hn with (%Hnil | #Hstop | #Hcerr)
     · ileft; ipureintro; exact Hnil
-    · iright; ileft; iexact Hst
-    · iright; iright; iright; iexact Hc
+    · iunfold errStopped at Hstop
+      icases Hstop with ⟨#He, -⟩
+      iright; ileft; iexact He
+    · iunfold ctxErr at Hcerr
+      icases Hcerr with ⟨-, -, -, #Hval⟩
+      iunfold ctxErrVal at Hval
+      icases Hval with ⟨-, (#Hc | #Hd)⟩
+      · iright; iright; iright; iapply context.isCtxErr_of_Canceled $$ Pctx Hc
+      · iright; iright; iright; iapply context.isCtxErr_of_DeadlineExceeded $$ Pctx Hd
   · iunfold stepErr at Hs
     icases Hs with (%Hnil | #Hpd)
     · ileft; ipureintro; exact Hnil
@@ -379,9 +387,9 @@ theorem raftPropose_of_isNode (E : RNEnv GF) (γ : RNNames GF)
     iexists γQ, γt
     iframe Hel HQ HQinv
   · ihave #Herr' := propErrS_propErr _ _ _ cd err $$ Herr
-    isplitl
+    isplitr
     · iapply applyErrIs_of_propErr cd err $$ Hpkg Herr'
-    · iapply nodePropErrIs_of_propErr cd err $$ Hpkg Herr'
+    iapply raftPropErrIs_of_propErr cd err $$ Hpkg Herr'
 
 /-- **The node meets `raftApplyCC`** (D43 M3; 2026-10-27: over the node API; 2026-10-30, the
 repair: `node.ApplyConfChange.spec`, the decision the cluster's rule's by `confPolicy_decide`

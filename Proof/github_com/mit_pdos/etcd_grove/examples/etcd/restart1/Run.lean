@@ -43,7 +43,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r1NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ kvWlIs ρ.kv none ∗ srvRevokeBuilt s E ∗ threadTok ∗
         r1Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put))
         (Val #s)) (Val #j))
@@ -84,9 +84,9 @@ theorem Run.wp_proof
   have Hrb48 := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (etcdstart.alloc1_false hne id ctxs boot Hbf (dir id) (dirOne_member id _)
+  imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (dir id) (dirOne_member id _)
       (by omega) (by omega)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hcmp, -⟩ := Hal
   have hblen : (LogEntry.toEntries boot 0).length ≤ 2 ^ 60 := by
     simp [LogEntry.toEntries, hblen0]
@@ -107,7 +107,7 @@ theorem Run.wp_proof
   wp_apply (wp_startMember N lg (LogEntry.toEntries boot 0) ctxs id γ ρ E₀ Φs γn HwbN hvs hrule
       hboot hblen hγn1 hγn2 Hdirok Hbuq Hdbo) $$ [Htok Hmb Hfresh] as %s %err Hr
   · iframe; iframe #
-  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd⟩)
+  icases Hr with (⟨%Herr, -⟩ | ⟨%Herr, Hup, #Hdd, #Hret⟩)
   · cases err with
     | nil => exact absurd rfl Herr
     | ok ei => ?_
@@ -163,7 +163,7 @@ theorem Run.wp_proof
     icases Hf with ⟨%Hρ, -⟩
     ipureintro; rw [Hρ.1]
   have Hb1 : ρ.rd.raft.raft.boot.length ≤ 1 := by rw [Hρr, hboot]; simp [LogEntry.toEntries, hblen0]
-  have Hsc : srvStop.scope E := ⟨HE.2, by rw [HE.1.2.2.2, HE0cmp]⟩
+  have Hsc : E.authOn = false := HE.2
   wp_apply (wp_stop s E E ρ id dd γn Hb1 Hsc) $$ [Hsr Hrds] as Hrr
   · iframe; iframe #
   rw [Hρr]

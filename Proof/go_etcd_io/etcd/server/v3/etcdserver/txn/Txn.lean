@@ -473,13 +473,13 @@ theorem txn.Txn_read
   ihave ⟨Hro, #Hshell, Hout⟩ : (mvcc.api.mvccTxn (interface.mkOk wty wv) γ trace (.read σr) ∗
       txnRespShell resp ∗
       ((⌜err = GoInterface.nil⌝ ∗
-        txnResponseIs skip resp (W64 (σr.rev : Int)) t
+        txnResponseIs skip (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) resp (W64 (σr.rev : Int)) t
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
-        respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)) ∨
-       (txn.txnRangeErr err ∗ roTxnRespRd resp ∗
+        respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨
+       (txn.txnRangeErr err ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " err ∗ roTxnRespRd resp ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)))) $$ [Hres]
-  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, -⟩ | ⟨-, #He, Hro, #Hshell, #Hrd, Hhdr⟩)
+  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, #Hrtc, -⟩ | ⟨-, #He, #HeA, Hro, #Hshell, #Hrd, Hhdr⟩)
     · iframe Hro
       have hwr : (W64 (mvcc.writeRev σr.log (txn.txnChs σr.log t) : Int) : w64) =
           W64 (σr.rev : Int) := by
@@ -500,12 +500,12 @@ theorem txn.Txn_read
       ileft
       isplitr
       · ipureintro; exact Herr
-      iframe Hhdr
+      iframe Hhdr Hrtc
       rw [← hwr]
       simp only [srvRunTxn]
       iexact Hresp
     · iframe Hro Hshell
-      iright; iframe He Hrd Hhdr
+      iright; iframe He HeA Hrd Hhdr
   wp_apply (txn.end_read hEndW γ trace σr) $$ [$Hro] as ⟨Hrd⟩
   ihave #Hshell2 := Hshell
   iunfold txnRespShell at Hshell2
@@ -526,7 +526,7 @@ theorem txn.Txn_read
   iframe HQ
   isplitl []
   · ipureintro; exact Hreachr
-  icases Hout with (⟨%Herr, #Hresp, Hhdr⟩ | ⟨#He, #Hrd, Hhdr⟩)
+  icases Hout with (⟨%Herr, #Hresp, Hhdr, #Hrtc⟩ | ⟨#He, #HeA, #Hrd, Hhdr⟩)
   · iright; ileft
     isplitr
     · ipureintro; exact ⟨Herr, Htr⟩
@@ -534,7 +534,7 @@ theorem txn.Txn_read
     · iexists false; iexact Htrc
     isplitr
     · ipureintro; exact Hteq
-    iframe Hresp Hhdr
+    iframe Hresp Hhdr Hrtc
   · iright; iright
     isplitr
     · ipureintro; exact Htr
@@ -542,7 +542,7 @@ theorem txn.Txn_read
     · iexists false; iexact Htrc
     isplitr
     · ipureintro; exact Hteq
-    iframe He Hrd Hhdr
+    iframe He HeA Hrd Hhdr
 
 theorem txn.Txn.wp_proof
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))

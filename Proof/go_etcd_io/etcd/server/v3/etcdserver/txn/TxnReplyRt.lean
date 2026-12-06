@@ -16,6 +16,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ReplyRt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvTxn
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbTxnResponseLent
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.ReplySize
 
 @[expose] public section
 
@@ -35,10 +36,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
 /-- **A `*pb.TxnResponse`'s elements, frozen** (persistent): its `Responses` slice read-only, each element
-frozen as protobuf's `ResponseOp` (at some contents: the shared view gives the model's). -/
+frozen as protobuf's `ResponseOp` (at some contents: the shared view gives the model's) with no unknown fields at
+any level (`respOpsUfNil`; #81 FIT (A) step 3a, ledger 2026-12-06: what bounds the reply's size). -/
 def txn.respsRt (resp : Loc) : IProp GF :=
   iprop(∃ (sl : GoSlice) (ps : List Loc) (cs : List RespOpC),
-    resp.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs)
+    resp.[etcdserverpb.TxnResponse, go!"Responses"] ↦□ sl ∗ sl ↦*□ ps ∗ respOpsRoC ps cs ∗
+    ⌜respOpsUfNil cs⌝)
 
 instance txn.respsRt_persistent (resp : Loc) : Persistent (txn.respsRt (GF := GF) resp) := by
   unfold txn.respsRt
@@ -166,7 +169,7 @@ theorem txn.respOpRoC_txn (p w q : Loc) (t : TxnRespC) :
 theorem txn.putRespRoC_of (resp : Loc) (rev : w64) (prev : Option EtcdKv) :
     txn.putResponseIs (GF := GF) resp rev prev ∗ txn.putRespRt resp prev ∗
       txn.respHdrOwn (resp.[etcdserverpb.PutResponse, go!"Header"]) ⊢
-    |==> ∃ c : PutRespC, putRespRoC resp c := by
+    |==> ∃ c : PutRespC, putRespRoC resp c ∗ ⌜respOpUfNil ⟨some (.put c), []⟩⌝ := by
   iintro ⟨#Hv, #Hrt, Hown⟩
   iunfold txn.putResponseIs at Hv
   icases Hv with ⟨%Hn, %h, %pk, #HH, %Hhn, #HR, #HP, -⟩
@@ -185,6 +188,12 @@ theorem txn.putRespRoC_of (resp : Loc) (rev : w64) (prev : Option EtcdKv) :
   ipersist H4
   imodintro
   iexists ⟨some ⟨c0, m0, rev, t0, l0, []⟩, prev.map mvcc.kvCOf, []⟩
+  isplitr
+  rotate_left
+  · ipureintro
+    refine ⟨rfl, ⟨rfl, ?_⟩, ?_⟩
+    · intro hc hh; cases hh; rfl
+    · intro k hk; cases prev <;> simp at hk; subst hk; rfl
   iunfold putRespRoC
   isplitr
   · ipureintro; exact Hn
@@ -203,7 +212,7 @@ theorem txn.putRespRoC_of (resp : Loc) (rev : w64) (prev : Option EtcdKv) :
 theorem txn.delRangeRespRoC_of (resp : Loc) (rev : w64) (n : Nat) (prevs : List EtcdKv) :
     txn.deleteRangeResponseIs (GF := GF) resp rev n prevs ∗ txn.delRangeRespRt resp prevs ∗
       txn.respHdrOwn (resp.[etcdserverpb.DeleteRangeResponse, go!"Header"]) ⊢
-    |==> ∃ c : DelRangeRespC, delRangeRespRoC resp c := by
+    |==> ∃ c : DelRangeRespC, delRangeRespRoC resp c ∗ ⌜respOpUfNil ⟨some (.delRange c), []⟩⌝ := by
   iintro ⟨#Hv, #Hrt, Hown⟩
   iunfold txn.deleteRangeResponseIs at Hv
   icases Hv with ⟨%Hn, %h, %sl, %ps, #HH, %Hhn, #HR, #HD, #HS, #HL, -⟩
@@ -224,6 +233,12 @@ theorem txn.delRangeRespRoC_of (resp : Loc) (rev : w64) (n : Nat) (prevs : List 
   ipersist H4
   imodintro
   iexists ⟨some ⟨c0, m0, rev, t0, l0, []⟩, W64 (n : Int), prevs.map mvcc.kvCOf, []⟩
+  isplitr
+  rotate_left
+  · ipureintro
+    refine ⟨rfl, ⟨rfl, ?_⟩, ?_⟩
+    · intro hc hh; cases hh; rfl
+    · intro k hk; obtain ⟨v, -, rfl⟩ := List.mem_map.1 hk; rfl
   iunfold delRangeRespRoC
   isplitr
   · ipureintro; exact Hn
@@ -241,7 +256,7 @@ theorem txn.delRangeRespRoC_of (resp : Loc) (rev : w64) (n : Nat) (prevs : List 
 /-- **A range's reply, frozen** (`txn.rangeRespFz`: its header's ids already read-only). -/
 theorem txn.rangeRespRoC_of (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more : Bool) (count : w64) :
     txn.rangeResponseIs (GF := GF) resp rev kvs more count ∗ txn.rangeRespFz resp GoInterface.nil ⊢
-    ∃ c : RangeRespC, rangeRespRoC resp c := by
+    ∃ c : RangeRespC, rangeRespRoC resp c ∗ ⌜respOpUfNil ⟨some (.range c), []⟩⌝ := by
   iintro ⟨#Hv, #Hfz⟩
   iunfold txn.rangeRespFz at Hfz
   icases Hfz with (%He | ⟨#Hrt, %h4, %c0, %m0, %t0, %l0, #HH4, #H1, #H2, #H3, #H4⟩)
@@ -249,7 +264,7 @@ theorem txn.rangeRespRoC_of (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more :
   iunfold txn.rangeResponseIs at Hv
   icases Hv with ⟨%Hn, %h, %sl, %ps, #HH, %Hhn, #HR, #HS, #HL, -, #HM, #HC⟩
   iunfold txn.rangeRespRt at Hrt
-  icases Hrt with ⟨#Hpb, %h2, %sl2, %ps2, %cs, #HH2, #Hpbh, #HS2, #HL2, #Hok⟩
+  icases Hrt with ⟨#Hpb, %h2, %sl2, %ps2, %cs, #HH2, #Hpbh, #HS2, #HL2, #Hok, %Hcu⟩
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
   ihave %e2 := typedPointsto_agree_wand _ _ _ _ _ $$ HS HS2
   subst e1 e2
@@ -258,6 +273,11 @@ theorem txn.rangeRespRoC_of (resp : Loc) (rev : w64) (kvs : List EtcdKv) (more :
   ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH4
   subst e3
   iexists ⟨some ⟨c0, m0, rev, t0, l0, []⟩, cs, more, count, []⟩
+  isplitr
+  rotate_left
+  · ipureintro
+    refine ⟨rfl, ⟨rfl, ?_⟩, Hcu⟩
+    intro hc hh; cases hh; rfl
   iunfold rangeRespRoC
   isplitr
   · ipureintro; exact Hn
@@ -281,13 +301,18 @@ theorem txn.txnRespRoC_nested (r h : Loc) (b : Bool) :
       h.[etcdserverpb.ResponseHeader, go!"Revision"] ↦□ (W64 0 : w64) -∗
       pbMsg etcdserverpb.ResponseHeader h [] -∗ txn.hdrIdsRo h -∗
       r.[etcdserverpb.TxnResponse, go!"Succeeded"] ↦□ b -∗ txn.respsRt r -∗
-    ∃ t : TxnRespC, txnRespRoC r t := by
+    ∃ t : TxnRespC, txnRespRoC r t ∗ ⌜respOpUfNil ⟨some (.txn t), []⟩⌝ := by
   iintro %Hrn #Hpb #HH %Hhn #HR #Hpbh #Hids #HS #Hrs
   iunfold txn.hdrIdsRo at Hids
   icases Hids with ⟨%c0, %m0, %t0, %l0, #H1, #H2, #H3, #H4⟩
   iunfold txn.respsRt at Hrs
-  icases Hrs with ⟨%sl, %ps, %cs, #Hsl, #Hps, #Hcs⟩
+  icases Hrs with ⟨%sl, %ps, %cs, #Hsl, #Hps, #Hcs, %Hcu⟩
   iexists TxnRespC.mk (some ⟨c0, m0, W64 0, t0, l0, []⟩) b cs []
+  isplitr
+  rotate_left
+  · ipureintro
+    refine ⟨rfl, rfl, ?_, Hcu⟩
+    intro hc hh; cases hh; rfl
   rw [txnRespRoC_eq]
   simp only [TxnRespC.uf_mk]
   isplitr
@@ -306,9 +331,9 @@ theorem txn.txnRespRoC_nested (r h : Loc) (b : Bool) :
 
 /-- **A transaction's reply, lent** (the shared view, the runtime cells, the header's owned ids, as
 `txnRespLent` at full fractions for the ids, the revision read-only), with the way back to the ids. -/
-theorem txn.txnRespRt_lent (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel) (ok : Bool)
-    (rs : List TxnOpResult) :
-    txn.txnResponseIs (GF := GF) skip resp rev t ok rs ∗ txn.txnRespRt resp ∗
+theorem txn.txnRespRt_lent (skip : Bool) (rv : w64) (s : List EtcdKv) (resp : Loc) (rev : w64) (t : TxnModel)
+    (ok : Bool) (rs : List TxnOpResult) :
+    txn.txnResponseIs (GF := GF) skip rv s resp rev t ok rs ∗ txn.txnRespRt resp ∗
       txn.respHdrOwn (resp.[etcdserverpb.TxnResponse, go!"Header"]) ⊢
     ∃ c : TxnRespC, txnRespLent resp (DFrac.own 1) DFrac.discard c ∗
       (txnRespLent resp (DFrac.own 1) DFrac.discard c -∗
@@ -323,7 +348,7 @@ theorem txn.txnRespRt_lent (skip : Bool) (resp : Loc) (rev : w64) (t : TxnModel)
   ihave %e1 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH2
   subst e1
   iunfold txn.respsRt at Hrs
-  icases Hrs with ⟨%sl, %ps, %cs, #Hsl, #Hps, #Hcs⟩
+  icases Hrs with ⟨%sl, %ps, %cs, #Hsl, #Hps, #Hcs, -⟩
   iunfold txn.respHdrOwn at Hown
   icases Hown with ⟨%h3, #HH3, -, %c0, %m0, %t0, %l0, H1, H2, H3, H4⟩
   ihave %e3 := typedPointsto_agree_wand _ _ _ _ _ $$ HH HH3

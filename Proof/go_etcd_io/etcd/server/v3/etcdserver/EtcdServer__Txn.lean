@@ -194,11 +194,11 @@ local macro "txn_tail" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
       ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkRoErrIs errv) ∨
        (⌜errv = GoInterface.nil⌝ ∗
-         txn.txnResponseIs false respv (W64 ((log.length : Int) - 1)) t
+         txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
-         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv)) ∨
-       (txn.txnRangeErr errv ∗ txn.roTxnRespRd respv ∗
+         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
+       (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
       (∃ te, traceutil.ownTrace trc te)) (fun info => apply.txnClass E.authMode info t) trc false)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
@@ -269,8 +269,8 @@ local macro "txn_tail" : tactic => `(tactic| (
       · ipureintro
         refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
         intro h; rw [h] at Hst2; simp at Hst2
-      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh⟩ |
-        ⟨-, Hown, %Hteq, #He, #Hrd, Hh⟩)
+      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
+        ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, Hh⟩)
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
         isplitr [Hown]
@@ -287,13 +287,14 @@ local macro "txn_tail" : tactic => `(tactic| (
         · ipureintro; exact H2.1
         isplitl []
         · simp only [txn.srvRunTxn]; iexact Hr
+        iframe Hrtc
         iexact Hh
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
         isplitr [Hown]
         rotate_left
         · iexact Hown
-        iright; iright; iframe He Hrd Hh
+        iright; iright; iframe He HeA Hrd Hh
     iframe
   -- the return, joined (`wp_join`): every case gives the returned pair, the response and error
   -- cells as the deferred closure reads them, what `WarnOfExpensiveReadOnlyTxnRequest` needs of
@@ -309,7 +310,7 @@ local macro "txn_tail" : tactic => `(tactic| (
     · subst Hs0
       wp_auto_lc 6
       rcases errv with ei | _
-      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #Hrd, Hh⟩)
+      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #HeA, #Hrd, Hh⟩)
         · ihave #Hce' := txn.checkErrIs_of_ro _ $$ Hce
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply checkErrIs_applyErrIs $$ Hvars Hce'
@@ -325,18 +326,18 @@ local macro "txn_tail" : tactic => `(tactic| (
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply applyErrIs_ctxErrorf _ Hleaf $$ He' HCtxE
           ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok ei) $$ []
-          · unfold txnWhyOut; iright; iright; iright; iexact He'
+          · unfold txnWhyOut; iright; iright; iright; iexact HeA
           ihave #HeR : txnRoErrIs (GF := GF) (GoInterface.ok ei) $$ []
           · unfold txnRoErrIs; iright; iright; iright; iexact He
           txn_ret_rd
           txn_close_err
-      · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨#He, -⟩)
+      · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨#He, -⟩)
         · exact absurd rfl Hn.2
         rotate_left
         · ihave #He' := txn.txnRangeErr_ctxErrorf _ $$ He
           ihave %Hne := mvcc.ctxErrorf_ne_nil _ $$ He'
           exact absurd rfl Hne
-        ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+        ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
@@ -382,7 +383,7 @@ local macro "txn_tail" : tactic => `(tactic| (
           rw [authFloorAt_off]; split <;> (ipureintro; trivial)
         iunfold txnReadOk
         iexists log
-        iframe Hcert Hcok Hrc Hh
+        iframe Hcert Hcok Hrc Hh Hrtc
         isplitr
         · ipureintro
           have := Hlog.1.length_le
@@ -413,20 +414,20 @@ local macro "txn_tail" : tactic => `(tactic| (
           txn_close_err
         · wp_auto
           rcases errv with ei | _
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
               txn_close_err
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
@@ -462,11 +463,11 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
       ((⌜respv = null ∧ errv ≠ GoInterface.nil⌝ ∗ txn.checkRoErrIs errv) ∨
        (⌜errv = GoInterface.nil⌝ ∗
-         txn.txnResponseIs false respv (W64 ((log.length : Int) - 1)) t
+         txn.txnResponseIs false (W64 (log.length : Int)) (mvcc.stateAfter log) respv (W64 ((log.length : Int) - 1)) t
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
            (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
-         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv)) ∨
-       (txn.txnRangeErr errv ∗ txn.roTxnRespRd respv ∗
+         txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv) ∗ txn.txnRespRt respv) ∨
+       (txn.txnRangeErr errv ∗ mvcc.ctxErrorfAt go!"applyTxn: failed Range: " errv ∗ txn.roTxnRespRd respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
       (∃ te, traceutil.ownTrace trc te)) (fun info => txnClassFrom (.on γa) nA info t)
       (fun info err => iprop(∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
@@ -545,8 +546,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       · ipureintro
         refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf⟩
         intro h; rw [h] at Hst2; simp at Hst2
-      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh⟩ |
-        ⟨-, Hown, %Hteq, #He, #Hrd, Hh⟩)
+      icases Hres with (⟨%H1, #Hce, %t', %te', Hown, %Hteq⟩ | ⟨%H2, Hown, %Hteq, #Hr, Hh, #Hrtc⟩ |
+        ⟨-, Hown, %Hteq, #He, #HeA, #Hrd, Hh⟩)
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
         isplitr [Hown]
@@ -563,13 +564,14 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         · ipureintro; exact H2.1
         isplitl []
         · simp only [txn.srvRunTxn]; iexact Hr
+        iframe Hrtc
         iexact Hh
       · have htv := Hteq trc (by simp) (by simp)
         subst htv
         isplitr [Hown]
         rotate_left
         · iexact Hown
-        iright; iright; iframe He Hrd Hh
+        iright; iright; iframe He HeA Hrd Hh
     iframe
   -- the return, joined (`wp_join`): every case gives the returned pair, the response and error
   -- cells as the deferred closure reads them, what `WarnOfExpensiveReadOnlyTxnRequest` needs of
@@ -585,7 +587,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
     · subst Hs0
       wp_auto_lc 6
       rcases errv with ei | _
-      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #Hrd, Hh⟩)
+      · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #HeA, #Hrd, Hh⟩)
         · ihave #Hce' := txn.checkErrIs_of_ro _ $$ Hce
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply checkErrIs_applyErrIs $$ Hvars Hce'
@@ -601,18 +603,18 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply applyErrIs_ctxErrorf _ Hleaf $$ He' HCtxE
           ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok ei) $$ []
-          · unfold txnWhyOut; iright; iright; iright; iexact He'
+          · unfold txnWhyOut; iright; iright; iright; iexact HeA
           ihave #HeR : txnRoErrIs (GF := GF) (GoInterface.ok ei) $$ []
           · unfold txnRoErrIs; iright; iright; iright; iexact He
           txn_ret_rd
           txn_close_err
-      · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨#He, -⟩)
+      · icases Hres with (⟨%Hn, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨#He, -⟩)
         · exact absurd rfl Hn.2
         rotate_left
         · ihave #He' := txn.txnRangeErr_ctxErrorf _ $$ He
           ihave %Hne := mvcc.ctxErrorf_ne_nil _ $$ He'
           exact absurd rfl Hne
-        ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+        ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
             ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
@@ -653,7 +655,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           iexact Hfl
         iunfold txnReadOkM
         iexists log
-        iframe Hcert Hcok Hrc Hh
+        iframe Hcert Hcok Hrc Hh Hrtc
         isplitr
         · ipureintro
           have := Hlog.1.length_le
@@ -687,20 +689,20 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
           txn_close_err
         · wp_auto
           rcases errv with ei | _
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
               txn_close_err
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh, #Hrtc⟩ | ⟨-, -, #Hrd, Hh⟩)
             · replace Hnull := Hnull.1
               txn_ret_null
               txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ _ _ t _ _ hro $$ Hr
               txn_ret_rd
               txn_close_err
             · txn_ret_rd
@@ -756,7 +758,7 @@ theorem EtcdServer.Txn.wp_proof
     (hSize : proto.Size.spec (GF := GF) (hG := hG))
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
-  intro s E ρ γr c ctx cd tok r t Q Qr ot te F n
+  intro s E ρ γr wl c ctx cd tok r t Q Qr ot te F n
   wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
   ihave #PkgAuth : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
   · iPkgInit
@@ -1003,6 +1005,8 @@ theorem EtcdServer.Txn.wp_proof
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
       (try isimp only [hro, Bool.false_eq_true, ↓reduceIte] at Hnp)
+      icases Hnp with ⟨#Hpin, %Hwl, Hnp⟩
+      iunfold kvWlIsM at Hpin
       ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
@@ -1011,7 +1015,10 @@ theorem EtcdServer.Txn.wp_proof
           $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
       · iframe # Hlt Hard Hcred
         isplitl [Hnp]
-        · iapply txnPermit_reqPropOk ρ.kv tw Q γc
+        · iapply txnPermit_reqPropOk ρ.kv tw Q γc wl
+          iframe Hpin
+          isplitr
+          · ipureintro; exact Hwl
           iunfold txnPermit
           iframe Hnp
           ipureintro; exact Htp
@@ -1034,7 +1041,7 @@ theorem EtcdServer.Txn.wp_proof
         ihave %Hap := apply.txnAnswerIs_nil _ _ _ _ _ $$ Hpo
         obtain ⟨log', rfl⟩ := Hap
         simp only [apply.txnAnswerIs]
-        icases Hpo with ⟨Hpo, Hhdr, -⟩
+        icases Hpo with ⟨Hpo, Hhdr, #Hrtc⟩
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte] at *
         icases Hpo with ⟨#Hpo, Hns⟩
         ihave %Hprn : ⌜pr ≠ null⌝ $$ []
@@ -1060,7 +1067,7 @@ theorem EtcdServer.Txn.wp_proof
         iunfold txnAppliedOk
         iexists tw, hm, rq', t', x, x', log', skip
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
-        iframe Hhdr Hcert Hpo HMint Hwit Hcok Hrcpt
+        iframe Hhdr Hrtc Hcert Hpo HMint Hwit Hcok Hrcpt
         isplitr
         rotate_left
         · isplitr
@@ -1128,6 +1135,7 @@ theorem EtcdServer.Txn.wp_proof
       have hRR := hRR s E ρ
       rw [hon] at hRR
       (try isimp only [Bool.false_eq_true, ↓reduceIte] at Hnp)
+      icases Hnp with ⟨-, -, Hnp⟩
       ihave Hnp := (txnPermitM_true _ _ _ _ _).1 $$ Hnp
       iunfold txnPermitOn at Hnp
       icases Hnp with ⟨%Ht, Hau⟩
@@ -1254,7 +1262,7 @@ theorem EtcdServer.Txn.wp_proof
         ihave %Hap := apply.txnAnswerIs_nil _ _ _ _ _ $$ Hpo
         obtain ⟨log', rfl⟩ := Hap
         simp only [apply.txnAnswerIs]
-        icases Hpo with ⟨Hpo, Hhdr, -⟩
+        icases Hpo with ⟨Hpo, Hhdr, #Hrtc⟩
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte] at *
         icases Hpo with ⟨#Hpo, Hns⟩
         ihave %Hprn : ⌜pr ≠ null⌝ $$ []
@@ -1293,7 +1301,7 @@ theorem EtcdServer.Txn.wp_proof
         iunfold txnAppliedOk
         iexists tw, hm, apply.withHeader (irrTxn tw) hm, t', x, x', log', skip
         simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
-        iframe Hhdr Hcert Hpo HMint Hwit Hcok Hrcpt
+        iframe Hhdr Hrtc Hcert Hpo HMint Hwit Hcok Hrcpt
         isplitr
         rotate_left
         · isplitr
@@ -1359,7 +1367,7 @@ theorem EtcdServer.Txn.wp_proof
     · -- auth off
       have hMoff : E.authMode = .off := by
         unfold apply.AEnv.authOn at hon
-        cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+        first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
       have hDS := EtcdServer.doSerialize.spec_off hDS
       simp only [txnReadOkM_false, srvAppliedInvM_false, srvKVInvsM_false, kvStM_false,
         isServerReqM_false, isServerReadM_false]
@@ -1385,7 +1393,7 @@ theorem EtcdServer.Txn.wp_proof
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
         at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
-      · cases hs : txn.txnSerializable t
+      · cases hsl : txn.txnServedLocally t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
           icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
@@ -1423,14 +1431,17 @@ theorem EtcdServer.Txn.wp_proof
             isplitr
             · ipureintro; rfl
             iexists logR
-            simp only [Bool.false_eq_true, ↓reduceIte]
             isplitr
             · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
             isplitr
             · iexact HcR
-            isplitr
-            · imodintro; iexact HrlR
-            imodintro; iexists g; iexact HwR
+            -- (the fork's `35bf587b6`) a transaction without operations takes the read index too,
+            -- though `txnSerializable` holds of it: then the posts need nothing
+            cases txn.txnSerializable t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+            · isplitr
+              · imodintro; iexact HrlR
+              imodintro; iexists g; iexact HwR
+            · isplitr <;> imodintro <;> itrivial
         · (try wp_auto)
           iframe trace Hrr Hown0
           ileft
@@ -1438,7 +1449,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro; rfl
           iexists log₀
-          simp only [↓reduceIte]
+          simp only [txn.txnSerializable_of_servedLocally t hsl, ↓reduceIte]
           isplitr
           · ipureintro; exact ⟨Hl0, HL0.2⟩
           isplitr
@@ -1470,7 +1481,7 @@ theorem EtcdServer.Txn.wp_proof
       obtain ⟨γa, hM⟩ : ∃ γa, E.authMode = .on γa := by
         unfold apply.AEnv.authOn at hon
         cases hM : E.authMode with
-        | off => simp_all [auth.AuthMode.isOn]
+        | offN γo => obtain rfl := E.offN_default hM; simp_all [auth.AuthMode.isOn]
         | any => exact absurd hM (Hro2 hro).2
         | on γa => exact ⟨γa, rfl⟩
       have hDS := hDS s E ρ γr
@@ -1515,7 +1526,7 @@ theorem EtcdServer.Txn.wp_proof
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
         at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
-      · cases hs : txn.txnSerializable t
+      · cases hsl : txn.txnServedLocally t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
           icases Hrr with ⟨%rd, #Hrd0, Hrr⟩
@@ -1555,19 +1566,29 @@ theorem EtcdServer.Txn.wp_proof
             isplitr
             · ipureintro; rfl
             iexists logR
-            simp only [Bool.false_eq_true, ↓reduceIte]
             isplitr
             · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
             isplitr
             · iexact HcR
-            isplitr
-            · imodintro; iexact HrlR
-            isplitr
-            · imodintro; iexists g; iexact HwR
-            imodintro
-            iexists nA
-            iframe HnAlb Hfl
-            ipureintro; exact HnA
+            -- (the fork's `35bf587b6`) a transaction without operations takes the read index too,
+            -- though `txnSerializable` holds of it: then the posts need nothing but the floor's bound
+            cases txn.txnSerializable t <;> simp only [Bool.false_eq_true, ↓reduceIte]
+            · isplitr
+              · imodintro; iexact HrlR
+              isplitr
+              · imodintro; iexists g; iexact HwR
+              imodintro
+              iexists nA
+              iframe HnAlb Hfl
+              ipureintro; exact HnA
+            · isplitr
+              · imodintro; itrivial
+              isplitr
+              · imodintro; itrivial
+              imodintro
+              iexists nA
+              iframe HnAlb
+              ipureintro; exact HnA
         · (try wp_auto)
           iframe trace Hrr Hown0
           ileft
@@ -1575,7 +1596,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · ipureintro; rfl
           iexists log₀
-          simp only [↓reduceIte]
+          simp only [txn.txnSerializable_of_servedLocally t hsl, ↓reduceIte]
           isplitr
           · ipureintro; exact ⟨Hl0, HL0.2⟩
           isplitr

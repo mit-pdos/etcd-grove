@@ -34,27 +34,33 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
 private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.WriteTo.spec (GF := GF) (hG := hG)) :
   ∀ (tx : Loc) (γ : DBNames) (q : Qp) (D : backend.Data) (w : GoInterfaceOk)
-    (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8),
+    (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8) (T : Nat),
   io.writerPlain w →
-  {{ txLive (GF := GF) tx γ q (bbolt.TxView.ro D) ∗ writerOk w Wr ∗ Wr c bs₀ }}
+  {{ txLive (GF := GF) tx γ q (bbolt.TxView.ro D) ∗ onFs (bbolt.boltTxLe tx γ T) ∗
+      writerOk w Wr http.errStrOk ∗ Wr c bs₀ }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, txLive tx γ q (bbolt.TxView.ro D) ∗ Wr true (bs₀ ++ bs) ∗
-        ⌜err = GoInterface.nil → backend.boltImage bs D⌝ }} := by
-  intro tx γ q D w Wr c bs₀ hw
+        ⌜err = GoInterface.nil → backend.boltImage bs D ∧ backend.boltImageLe bs T⌝ ∗
+        http.errStrOk err }} := by
+  intro tx γ q D w Wr c bs₀ T hw
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.txLive, onFs_none hfs]
     iintro %Φ ⟨H, -⟩ HΦ
     iexfalso; iexact H
   · simp only [backend.txLive, onFs_some hfs]
-    iintro %Φ ⟨Hl, #Hw, HW⟩ HΦ
-    wp_apply (h tx γ q D w Wr c bs₀ hw) $$ [$Hl $Hw $HW] as %n %err ⟨%bs, Hl, HW, Hr⟩
+    iintro %Φ ⟨Hl, #Hle, #Hw, HW⟩ HΦ
+    wp_apply (h tx γ q D w Wr c bs₀ T hw) $$ [$Hl $Hle $Hw $HW] as %n %err ⟨%bs, Hl, HW, Hr⟩
     iapply HΦ
     iexists bs
     iframe Hl HW
-    icases Hr with (⟨%He, -⟩ | %He)
-    · ipureintro; intro _; exact He.2
-    · ipureintro; intro h0; exact absurd h0 He
+    icases Hr with (%He | ⟨%He, #HE⟩)
+    · isplitr
+      · ipureintro; intro _; exact ⟨He.2.1, He.2.2.1⟩
+      rw [He.1]; iapply http.errStrOk_nil
+    · isplitr
+      · ipureintro; intro h0; exact absurd h0 He
+      iexact HE
 
 /-- `s.WriteTo(w)`: `s.Tx.WriteTo(w)` of the snapshot's read transaction. -/
 theorem backend.snapshot.WriteTo.wp_proof
@@ -62,21 +68,21 @@ theorem backend.snapshot.WriteTo.wp_proof
 , bbolt.Tx.WriteTo.spec (GF := GF) (hG := hG)) :
     backend.snapshot.WriteTo.spec (GF := GF) (hG := hG) := by
   replace hWT := bbolt.kvGlue_TxWriteTo hWT
-  intro sp D γ q w Wr c bs₀ hw
+  intro sp D γ q w Wr c bs₀ T hw
   wp_start as ⟨Hs, #Hw, HW⟩
-  iunfold snapOpenQ at Hs
-  icases Hs with ⟨%tx, %γd, #Ha, Hg, Hl⟩
+  iunfold snapOpenLe at Hs
+  icases Hs with ⟨%tx, %γd, #Ha, Hg, Hl, #Hle⟩
   ihave #Ha' := Ha
   iunfold snapAt at Ha'
   icases Ha' with ⟨%sc, %dc, %γsc, %γdc, #Htx, -, -, -, -, -⟩
   wp_auto
-  wp_apply (hWT tx γd q D w Wr c bs₀ hw) $$ [$Hl $Hw $HW] as %n %err ⟨%bs, Hl, HW, %Himg⟩
+  wp_apply (hWT tx γd q D w Wr c bs₀ T hw) $$ [$Hl $Hle $Hw $HW] as %n %err ⟨%bs, Hl, HW, %Himg, #HE⟩
   iapply HΦ
   iexists bs
-  iframe HW %Himg
-  unfold snapOpenQ
+  iframe HW HE %Himg
+  unfold snapOpenLe
   iexists tx, γd
-  iframe Ha Hg Hl
+  iframe Ha Hg Hl Hle
 
 end proof
 

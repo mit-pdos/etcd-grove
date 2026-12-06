@@ -115,12 +115,12 @@ theorem wp_createSeg
     icases (osNames_join j _ _ _ h (Qp.half_add_half 1)).2 $$ Hn with ⟨Hn, Hr⟩
     ihave Hau := osAUnc_triv (A := Option (Nat × Nat × Ino))
       (osNames (GF := GF) j (.only [b]) (DFrac.own (1 : Qp).half) h)
-      (crOut j b h (DFrac.own (1 : Qp).half)) $$ Hr
+      (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) $$ Hr
     iapply wp_open dir b (wal.walOpenFlag false) (W32 384) R j dq h (some (1 : Qp).half) (1 : Qp).half
-      qc (crOut j b h (DFrac.own (1 : Qp).half)) hfl hcr htr hb hnd
+      qc (fun o => iprop(crOut j b h (DFrac.own (1 : Qp).half) o ∗ crMeta o)) hfl hcr htr hb hnd
       (Qp.half_add_half 1) $$ [$Hospkg $Hos $Hsi $Hp $Hperm $Hn $Hau]
     inext
-    iintro %f %err ⟨Hp, Hperm, %o, Ho1, Ho2, Hm, Hr⟩
+    iintro %f %err ⟨Hp, Hperm, %o, ⟨Ho1, Hm⟩, Ho2, Hr⟩
     iapply HΨ
     unfold fileutil.openPost
     iexists o
@@ -138,7 +138,7 @@ theorem wp_createSeg
       ipureintro; exact ⟨hfd, hi⟩
     · iright
       isplitr
-      · ipureintro; exact herr
+      · ipureintro; exact ⟨herr.1, herr.2.1⟩
       iframe Hok
       simp only [A]
       iframe

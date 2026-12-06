@@ -302,7 +302,7 @@ theorem watchableStore.Write.wp_api (hW : mvcc.store.Write.spec (GF := GF) (hG :
 theorem watchableStoreTxnWrite.End.wp_api
     (hEnd : mvcc.watchableStoreTxnWrite.End.spec (GF := GF) (hG := hG)) :
     watchableStoreTxnWrite.End.spec (GF := GF) := by
-  intro t0 (γ : mvcc.StoreNames) trace k q B P Q
+  intro t0 (γ : mvcc.StoreNames) trace k q B P Q Z
   iintro %Φ ⟨#Hpkg, Htx, Hk⟩ HΦ
   iapply wp_fupd
   iunfold mvccTxn at Htx
@@ -350,8 +350,8 @@ theorem watchableStoreTxnWrite.End.wp_api
     ihave #Hhp' : hookP γw.st P $$ []
     · rw [hγw]; iexact Hhp
     wp_apply (hEnd trace t0 sw s γw σ₀.log pend puts deletes putSize P σ₀.crev false
-        (api.shareTok γ.api q) Q iprop(True)) $$ [$Htw HP HF Hcb]
-      as ⟨Hrd, -, -, HF, HQ⟩
+        (api.shareTok γ.api q) Q iprop(True) Z) $$ [$Htw HP HF Hcb]
+      as ⟨Hrd, -, -, HF, HQ, HZ⟩
     · iframe HP HF Hcb Hx Hok Hhp'
     iunfold tokBack at Hback
     ihave Hrd : storeReaderC s (γ.withPhys p) $$ [Hrd]
@@ -362,7 +362,7 @@ theorem watchableStoreTxnWrite.End.wp_api
     imodintro
     iapply HΦ
     iunfold mvccReaders
-    iframe Hrt HQ
+    iframe Hrt HQ HZ
     iunfold mvccBackend
     iframe HF
     iexists p, o', d

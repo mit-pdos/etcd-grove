@@ -4,7 +4,7 @@
 
 These are the premises of `etcd_robust_nocrash.spec` (and of its scoped variants, M1's
 `etcd_kv_safe_nocrash.spec`) at concrete values. A statement's `TopLevelWitness.lean` composes them
-into its `premise_sat%` theorem (`Robustness/PremiseSat.lean`). The module is shared with P12 (#50), which
+into its `assumption_sat%` theorem (`Robustness/AssumptionSat.lean`). The module is shared with P12 (#50), which
 adds the remaining premises' lemmas here under these names.
 
 The member is `putget_safe`'s witness member (`putget/TopLevelWitness.lean`): `putgetd`, peer address

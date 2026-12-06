@@ -36,7 +36,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 abbrev NewShared.spec : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (K : K8sEtcd GF) (γk : KVNames) (γ : k8s_dist.CNamesD),
-  (∀ x ∈ K.kvs, kvSame x γk) → γk.cmp = true → γk.cret = 0 →
+  (∀ x ∈ K.kvs, kvSame x γk) → γk.cret = 0 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗ levelTok 0 ∗
       (k8sClient K cl ∗ clientKvOk cl γk ∗ clientWatchOk cl γk ∗ k8s_dist.cmpShare γk γ ∗
         [∗list] ep ∈ K.eps, epOf ep γk (fun _ => iprop(True))) }}

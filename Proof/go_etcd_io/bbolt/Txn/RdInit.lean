@@ -69,11 +69,21 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
       mapFields K.db (DFrac.own sync.rfrac.half) (some (b, l) : MapSt) ∗
       (null ↪[n.vw]□ View.ofC b C) ∗ ⧖ C.txid ∗ rdxFile K.B K.db (DFrac.own sync.rfrac.half) ∗
       k ↪[K.B.rds]{DFrac.own (1 : Qp).half} (⟨View.ofC b C, fx⟩ : RdInfo) ∗
-      (if src = .loan then threadPool.isThreadPool (poolN K.N) K.B.pool (rdPair K.B K.db K.sp)
-       else ghostVar K.B.spr (1 : Qp).half (some k)) ⊢
+      (if src = .loan then threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp)
+       else ghostVar K.B.spr (1 : Qp).half (some k)) ∗
+      dghostVar n.mg (DFrac.own 1) () ⊢
     |==> rdTxK K tx src 1 (TxView.ro (View.ofC b C).data) (View.ofC b C) := by
   iintro ⟨#Hreg, #Hpkg, #Hcore, Hv, Hex, Hw, Hmg, Hme, Hrt, Hpg, ⟨%ch, Hch⟩, Hwf, Hdb,
-    Hmv, Hib, Hvc, Hmap, Hmf, #Hvw, #Hrcpt, Hfile, Hrds, Hpool⟩
+    Hmv, Hib, Hvc, Hmap, Hmf, #Hvw, #Hrcpt, Hfile, Hrds, Hpool, Hmt⟩
+  -- B2: the `managed` token, half of it discarded (`mgOwn`)
+  ihave ⟨Hmt1, Hmt2⟩ := dghostVar_split n.mg () (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half)
+    $$ [Hmt]
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hmt
+  imod dghostVar_persist n.mg _ () $$ Hmt1 with #Hmd
+  ihave Hmg : mgOwn (GF := GF) ⟨K.db, n, false, src⟩ tx 1 false $$ [Hmg Hmt2]
+  · unfold mgOwn
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    iframe; iframe #
   have hroot2 : 2 ≤ C.root := by
     obtain ⟨⟨hwf, -⟩, -⟩ := htree
     cases hwf with
@@ -144,13 +154,14 @@ theorem rdTxK_intro (K : BC) (tx : Loc) (src : PairSrc) (n : TxNames) (C : Commi
   omega
 
 omit package_sem in
-/-- **What `Rollback` reads of a reader** (`managed`, `db`, `writable`), and back. -/
+/-- **What `Rollback` reads of a reader** (`managed`, `db`, `writable`), and back: the `managed`
+field's value `m` is not set in a whole reader (B2, `mgOwn_whole`). -/
 theorem rdTxK_flags_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView) (v : View) :
-    rdTxK (GF := GF) K tx src q T v ⊢
-      tx.[Tx, go!"managed"] ↦{DFrac.own q} false ∗
+    rdTxK (GF := GF) K tx src q T v ⊢ ∃ m : Bool, ⌜q = 1 → m = false⌝ ∗
+      tx.[Tx, go!"managed"] ↦{DFrac.own q} m ∗
       tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db ∗ tx.[Tx, go!"writable"] ↦{DFrac.own q} false ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ ⌜K.db ≠ null⌝ ∗
-      (tx.[Tx, go!"managed"] ↦{DFrac.own q} false -∗
+      (tx.[Tx, go!"managed"] ↦{DFrac.own q} m -∗
         tx.[Tx, go!"db"] ↦{DFrac.own (txDbQ q)} K.db -∗ tx.[Tx, go!"writable"] ↦{DFrac.own q} false -∗
         rdTxK K tx src q T v) := by
   unfold rdTxK rtxFrac
@@ -159,13 +170,24 @@ theorem rdTxK_flags_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
   icases Hrest with ⟨Hme, Hrb, Hfp, Hpg, Hch, Hwf, Hdb, Hrest⟩
   icases Hrest with ⟨Hmv, Hvc, Hmap, Hvo, Hrdx, %Hf⟩
   have hdb : r.db = K.db := Hc.2.1
-  have hm : t.managed' = false := Hf.2.2.2.2.2.1
   ihave %hdbn : ⌜K.db ≠ null⌝ $$ []
   · unfold BC.core isBoltCoreP
     icases Hcore with ⟨-, -, %Ht, -⟩
     ipureintro; exact Ht.2.1
-  rw [hm, hdb]
+  iunfold mgOwn at Hmg
+  icases Hmg with ⟨Hmg, #Hmd, Hmo⟩
+  icombine Hmd Hmo gives %hv
+  have hm : q = 1 → t.managed' = false := by
+    intro hq
+    cases hmt : t.managed'
+    · rfl
+    · rw [hmt, hq] at hv
+      exact absurd (DFrac.valid_op_own hv.1) (by simp [Qp.val_one])
+  iexists t.managed'
+  rw [hdb]
   iframe Hmg Hdb Hw Hpkg
+  isplitr
+  · ipureintro; exact hm
   isplitr
   · ipureintro; exact hdbn
   iintro Hmg Hdb Hw
@@ -174,10 +196,10 @@ theorem rdTxK_flags_acc (K : BC) (tx : Loc) (src : PairSrc) (q : Qp) (T : TxView
   · ipureintro; exact Hc
   iframe Hreg Hcore Hv Hex Hpool
   iexists t
-  rw [← hm] at *
   rw [← hdb]
-  iframe
-  ipureintro; exact ⟨Hf.1, Hf.2.1, Hf.2.2.1, Hf.2.2.2.1, Hf.2.2.2.2.1, rfl, Hf.2.2.2.2.2.2⟩
+  iunfold mgOwn
+  iframe; iframe #
+  ipureintro; exact Hf
 
 end rd
 

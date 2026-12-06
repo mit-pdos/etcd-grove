@@ -62,10 +62,10 @@ private theorem crOut_file [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] [os.Ass
     exact GMap.lookup_insert _ _ _
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (S3e) bbolt's canonical `Open.spec` in the backend's vocabulary, at `theFs` (until then the
+/-- (S3e) bbolt's canonical `Open.spec` (at the holder `caller`, #88 B7′) in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `Open_kv`): no error (`Open`'s error case is `¬ FsNoErr`, which `theFs`'s `FsNoErrAll`
 refutes, `Fs.fsNoErr_of`); the database opened in the namespace `dbNs path`, what it keeps of its
-file (`dbRestF`: the inode, with the closer token) in `ownDB`, and the claim on the name, which names
+file (`dbRestF`: the inode, with the closer token, opened at level `0`, B10) in `ownDB`, and the claim on the name, which names
 the inode, to the caller (`bPath`, S5). The options come back with their
 `InitialMmapSize` unknown (`Open` gives back `optsAtNoErr`, which bounds it only). -/
 private theorem bbolt.kvGlue_Open
@@ -105,7 +105,10 @@ private theorem bbolt.kvGlue_Open
       · iright
         rw [show (o.toBolt false f).logger = o.logger from rfl]
         iexact Hl
-    wp_apply (h' (dbNs (child d b)) R d b dqp j qc hn mode opts dq (o.toBolt false f) D (!u) hb)
+    have h'' := h' (.caller (!u)) (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb
+      trivial
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    wp_apply h''
       $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hnh $Hbo $Hlog']
       as %db %err ⟨Hbo, Hpath, Hcp, %oc, Hcr, Hres⟩
     · iframe %Hok'
@@ -113,7 +116,7 @@ private theorem bbolt.kvGlue_Open
     icases Hres with (⟨%He, %γ, %i, %hnc, #Hdb, #Hino, Hst, Hcl, Hsy⟩ | %Hbad)
     rotate_left
     · exact Hbad.2.elim (absurd hne) (absurd hfit)
-    obtain ⟨hns, hci⟩ := hnc
+    obtain ⟨hns, hl0, hci⟩ := hnc
     icases crOut_file j b hn (DFrac.own 1) oc i hci $$ Hcr with ⟨%h'', Hnm, %hh'⟩
     ihave Hbo := Hback $$ Hbo
     iapply HΦ
@@ -135,6 +138,7 @@ private theorem bbolt.kvGlue_Open
     · unfold dbRestF
       iexists i
       iframe Hino Hcl
+      ipureintro; exact hl0
     unfold wrTok dbFile
     isplitr
     · itrivial
@@ -322,7 +326,7 @@ theorem backend.newBackend.wp_core
   -- `b.batchTx = newBatchTxBuffered(b)`
   wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
     as %t ⟨%wtx, %rtx, Hmx, Htxf, Hpend, Hdel, Hwb, #Hbe, hooks, rtx, Hst, Hmu1, Hown, Hwtx, #Hwdb,
-      Hlive, #Hrdb⟩
+      Hlive, Hrdr, #Hrdb⟩
   · iframe
     iframe #
     ipureintro
@@ -335,7 +339,7 @@ theorem backend.newBackend.wp_core
     cfg.Path'
     γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) md (Cs γd)
     (fun γ g hγ => by rw [← hγ]; exact hmk γ g) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
-      Hhalf Hwtx Hst Hrtoks rtx Hlive rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
+      Hhalf Hwtx Hst Hrtoks rtx Hlive Hrdr rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
@@ -400,14 +404,32 @@ private theorem bbolt.kvGlue_OpenP
   unfold tagIno BMode.tagOf
   itrivial
 
+open Iris.Std in
+/-- An update over any mask `E` opened from `⊤` (as bbolt's `fupd_open_maskE`, internal to bbolt). -/
+private theorem kvGlue_fupd_open (E : CoPset) (P : IProp GF) :
+    (|={E, ∅}=> P) ⊢ |={⊤, (⊤ : CoPset) \ E}=> P := by
+  have h := fupd_mask_frame_right (P := P) (E1 := E) (E2 := ∅)
+    (Ef := (⊤ : CoPset) \ E) LawfulSet.disjoint_diff_right
+  rwa [LawfulSet.subset_union_diff (s₁ := E) (s₂ := (⊤ : CoPset)) (fun _ _ => CoPset.mem_full),
+    LawfulSet.union_empty_left] at h
+
+open Iris.Std in
+/-- Its closing, back to `⊤`. -/
+private theorem kvGlue_fupd_close (E : CoPset) (P : IProp GF) :
+    (|={∅, E}=> P) ⊢ |={(⊤ : CoPset) \ E, ⊤}=> P := by
+  have h := fupd_mask_frame_right (P := P) (E1 := ∅) (E2 := E)
+    (Ef := (⊤ : CoPset) \ E) LawfulSet.disjoint_empty_left
+  rwa [LawfulSet.union_empty_left, LawfulSet.subset_union_diff (s₁ := E) (s₂ := (⊤ : CoPset))
+    (fun _ _ => CoPset.mem_full)] at h
+
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (G1 (β)) bbolt's crash-mode `Open.specC` (W6) in the core's form: the directory's side of the name
+/-- (G1 (β)) bbolt's crash-mode `Open` (W6; `Open.spec` at the holder `inv none 1`, #88 B7′) in the core's form: the directory's side of the name
 (`nameDirF`) and the caller's atomic update over the claim on the name and the durable file (B4-R N1,
 2026-12-05: the claim inside the update, given back at its commit); the handoff's token allocated first, and at
 bbolt's commit point the record, with the client's payload, put in the handoff invariant (`recInv`) and the
 caller's update committed. -/
 private theorem bbolt.kvGlue_OpenC
-    (h : bbolt.Open.specC (GF := GF) (hG := hG))
+    (h : bbolt.Open.spec (GF := GF) (hG := hG))
     [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (path : GoString) (u : Bool) (hu : u = false)
     (D : backend.Data) (i0 : Fs.Ino) (KB : backend.Data → backend.Data → IProp GF)
     (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (P : backend.BParams) (W Pk : backend.BNames → IProp GF)
@@ -416,10 +438,10 @@ private theorem bbolt.kvGlue_OpenC
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
       (onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF path j b ∗
-          AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }>
-              @ bbolt.boltAuMaskC (dbNs path), ∅
-            <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
-        KB D D ∗ Z) ∗
+          osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurCI i0 D ∗ KB D D)
+            (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ osNames j (.only [b]) (DFrac.own 1) hn))
+            (fun _ => Qc) (bbolt.boltAuMaskC (dbNs path))) ∗
+        Z) ∗
       backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
       (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
     (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
@@ -440,7 +462,7 @@ private theorem bbolt.kvGlue_OpenC
       hfs, onFs_some hfs]
     obtain ⟨Sio, hino, hpath, hs1, hs2⟩ := nex.ok
     have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath
-    iintro %Φ ⟨#Hpkg, ⟨Hnm, HKB, HZ⟩, Hbo, %Hok, #Hlog⟩ HΦ
+    iintro %Φ ⟨#Hpkg, ⟨Hnm, HZ⟩, Hbo, %Hok, #Hlog⟩ HΦ
     icases Hnm with ⟨%j, %b, %hn, %hcur, Hdir, Hau⟩
     iunfold nameDirF at Hdir
     icases Hdir with ⟨%R, %d, %dqp, %qc, %hpb, #Hinv, #Hsh, Hpath, Hcp⟩
@@ -454,34 +476,77 @@ private theorem bbolt.kvGlue_OpenC
       · iright
         rw [show (o.toBolt false f).logger = o.logger from rfl]
         iexact Hl
-    -- the handoff's token, then the update bbolt's `Open` takes
+    -- the log's bound, read off the update's claim (the update opened with the generation's token, `wp_ncfupd`,
+    -- and aborted: `Open.spec`'s `osCrOwn … none`, B4-R N1, (C1′))
+    have hshN : (↑Fs.osShN : CoPset) ⊆ (⊤ : CoPset) \ bbolt.boltAuMaskC (dbNs (child d b)) := by
+      intro x hx
+      exact CoPset.in_diff.2 ⟨CoPset.subseteq_top x hx, fun hp => (CoPset.in_diff.1 hp).2 hx⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hacc := osAUnc_unfold _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ Hau
+    unfold osAUncPre
+    ihave Hacc := Hacc $$ Hnc
+    ihave Hacc := kvGlue_fupd_open (bbolt.boltAuMaskC (dbNs (child d b))) _ $$ Hacc
+    imod Hacc with ⟨⟨Hn, Hf, HKB⟩, Hnc, Hcl⟩
+    imod Fs.osNames_next R j _ _ hn hshN $$ Hsh Hn with ⟨Hn, #Hlb⟩
+    icases Hcl with ⟨Habort, -⟩
+    ihave Hab := Habort $$ [Hn Hf HKB]
+    · iframe
+    imod (kvGlue_fupd_close (bbolt.boltAuMaskC (dbNs (child d b))) _) $$ Hab with Hau
+    imodintro
+    isplitl [Hnc]
+    · iexact Hnc
+    -- the handoff's token, then the update bbolt's `Open` takes (`Open.spec`'s at the holder `inv none 1`; B4-R
+    -- (C1′): by coinduction from the caller's, each opening passing the generation's token through)
     imod ghostVar_alloc (GF := GF) () with ⟨%gh, Hgh⟩
-    ihave Hau' : AU <{ osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }> @
-          bbolt.boltAuMaskC (dbNs (child d b)), ∅
-        <{ ∀∀ (γ : bbolt.BoltName), ⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D ∗
-             osNames j (.only [b]) (DFrac.own 1) hn,
-           COMM iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc) }>
-        $$ [Hau HKB]
-    · iauintro
-      ihave Hacc := aupd_aacc $$ Hau
-      unfold atomic_acc
-      imod Hacc with Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
-      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-      icases Hacc with ⟨⟨Hn, Hf⟩, Hcl⟩
+    ihave Hau' : osAUnc iprop(osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurCI i0 D)
+        (fun x : bbolt.BoltName × Option (Nat × Nat × Fs.Ino) × Fs.Ino =>
+          iprop(⌜x.1.ns = dbNs (child d b) ∧ crIno b hn x.2.1 x.2.2⌝ ∗ bbolt.boltCrashRec x.1 x.2.2 D D ∗
+            crOut j b hn (DFrac.own 1) x.2.1))
+        (fun x => iprop(recInv x.1 i0 D KB gh P W Pk IC gic γt ∗ Qc))
+        (bbolt.boltAuMaskC (dbNs (child d b))) $$ [Hau]
+    · iapply osAUnc_coiter _ _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ [] Hau
+      iintro !> Hau
+      unfold osAUncPre
+      iintro Hnc
+      ihave Hacc := osAUnc_unfold _ _ _ (bbolt.boltAuMaskC (dbNs (child d b))) $$ Hau
+      unfold osAUncPre
+      try dsimp only
+      imod Hacc $$ Hnc with ⟨⟨Hn, Hf, HKB⟩, Hnc, Hcl⟩
       imodintro
-      iframe Hn Hf
+      iframe Hn Hf Hnc
       isplit
-      · -- abort: the caller's update back
+      · -- abort: the caller's update back, with the payload
         iintro ⟨Hn, Hf⟩
         icases Hcl with ⟨Habort, -⟩
-        ihave Hab := Habort $$ [Hn Hf]
-        · iframe Hn Hf
+        ihave Hab := Habort $$ [Hn Hf HKB]
+        · iframe Hn Hf HKB
         imod Hab with Hau
         imodintro
-        iframe Hau HKB
-      · -- commit: the record and the payload into the handoff invariant, the caller's update committed
-        iintro %γ ⟨%hns, Hrec, Hnm⟩
+        iexact Hau
+      · -- commit (the outcome `none`, the file `i0`): the record and the payload into the handoff
+        -- invariant, the caller's update committed
+        iintro %x Hx
+        rcases x with ⟨γ, oc, i⟩
+        dsimp only
+        icases Hx with ⟨%hg, Hrec, Hnm⟩
+        cases oc with
+        | some xsi =>
+          obtain ⟨x, s, i1⟩ := xsi
+          dsimp only [crOut]
+          icases Hnm with ⟨%hh, -⟩
+          rw [hcur] at hh
+          exact absurd hh.1 (by simp)
+        | none =>
+        obtain ⟨hns, hci⟩ := hg
+        have hii : i = i0 := by
+          simp only [crIno] at hci
+          rw [hcur] at hci
+          injection hci with h1
+          injection h1 with h2
+          exact h2.symm
+        subst i
+        dsimp only [crOut]
         icases Hcl with ⟨-, Hcommit⟩
         imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i0 D D ∗ KB D D) ∨
             (ghostVar gh 1 () ∗ ∃ γ' : BNames, ⌜γ'.db = γ⌝ ∗ cmtInvKc γ' P (W γ') (Pk γ') i0 KB IC gic γt) ∨
@@ -492,7 +557,7 @@ private theorem bbolt.kvGlue_OpenC
           iframe HKB
           isimp only [dbCrashKeep, onFs_some hfs]
           iexact Hrec
-        imod Hcommit $$ [Hnm] with HQc
+        imod Hcommit $$ %() [Hnm] with HQc
         · iframe Hnm
           unfold bkRecAt
           iexists γ, gh
@@ -502,16 +567,36 @@ private theorem bbolt.kvGlue_OpenC
         iframe HQc
         unfold recInv
         iexact Hri
-    wp_apply (h' (dbNs (child d b)) R d b dqp j qc hn i0 mode opts dq (o.toBolt false f) D
-        (fun γ => iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc))
-        hb hcur hne)
-      $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hbo $Hlog' $Hau']
-      as %db %err ⟨Hbo, Hpath, Hcp, Hres⟩
+    have h'' := h' (.inv none 1 (fun γ _ => iprop(recInv γ i0 D KB gh P W Pk IC gic γt ∗ Qc)))
+      (dbNs (child d b)) 0 R d b dqp j qc hn mode opts dq (o.toBolt false f) D hb
+      (by
+        dsimp only [bbolt.openPrem, osCrSplit]
+        exact ⟨hne, (fun J hJ => by rw [hcur] at hJ; cases hJ), rfl, i0, hcur⟩)
+    have hof : bbolt.openFileC (GF := GF) hn b D = bbolt.fileHoldsMDurCI i0 D := by
+      unfold bbolt.openFileC; rw [hcur]
+    dsimp only [bbolt.openHold, bbolt.openOpts, bbolt.openOut, bbolt.openGot] at h''
+    rw [hof] at h''
+    wp_apply h''
+      $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hbo $Hlog' $Hlb $Hau']
+      as %db %err ⟨Hbo, Hpath, Hcp, %oc, Ho, Hres⟩
     · iframe %Hok'
       ipureintro; exact dbNs_osN _
-    icases Hres with (⟨%He, %γ, %hns, #Hdb, #Hino, Hst, Hcl, #Hri, HQc⟩ | %Hbad)
+    cases oc with
+    | some xsi =>
+      dsimp only [osCrOutO]
+      iexfalso; iexact Ho
+    | none =>
+    icases Hres with (⟨%He, %γ, %i, %hg, #Hdb, #Hino, Hst, Hcl, -, #Hri, HQc⟩ | %Hbad)
     rotate_left
-    · exact absurd hfit Hbad.2
+    · exact Hbad.2.elim (absurd hne) (absurd hfit)
+    obtain ⟨hns, hl0, hci⟩ := hg
+    have hii : i = i0 := by
+      simp only [crIno] at hci
+      rw [hcur] at hci
+      injection hci with h1
+      injection h1 with h2
+      exact h2.symm
+    subst i
     ihave Hbo := Hback $$ Hbo
     iapply HΦ
     iframe Hbo
@@ -523,6 +608,7 @@ private theorem bbolt.kvGlue_OpenC
     · unfold dbRestF
       iexists i0
       iframe Hino Hcl
+      ipureintro; exact hl0
     isplitl [Hgh HZ]
     · iframe HZ
       iexists gh
@@ -540,7 +626,7 @@ private theorem bbolt.kvGlue_OpenC
 
 /-- `newBackend`, in either mode (G1 (β), 2026-11-29: one spec, generic in the mode): the core
 (`newBackend.wp_core`) at the plain mode over bbolt's `Open.spec` (`kvGlue_OpenP`, the commit invariant's half),
-or at the crash mode over bbolt's `Open.specC` (`kvGlue_OpenC`, the record's handoff, `cmt_alloc_crash`). -/
+or at the crash mode over it at the holder `inv` (`kvGlue_OpenC`, the record's handoff, `cmt_alloc_crash`). -/
 theorem backend.newBackend.wp_proof
     (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
     (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
@@ -551,9 +637,7 @@ theorem backend.newBackend.wp_proof
     (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
     (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
     (hOpen :
-      bbolt.Open.spec (GF := GF) (hG := hG))
-    (hOpenC :
-      bbolt.Open.specC (GF := GF) (hG := hG)) :
+      bbolt.Open.spec (GF := GF) (hG := hG)) :
     backend.newBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg P D W Pk K md Qc
   cases md with
@@ -580,25 +664,25 @@ theorem backend.newBackend.wp_proof
     · iright; iexact Hbad
   | crash i0 KB IC gic γt hh hKBt =>
     simp only [newFileM, newOutM]
-    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, HKB, #Hks, #Hsp⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
+    iintro %Φ ⟨#Hpkg, #Hzl, ⟨%hu, Hau, #Hks, #Hsp⟩, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
     iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
       (BMode.crash i0 KB IC gic γt hh hKBt)
       iprop(onFs iprop(∃ (j : Fs.Ino) (b : GoString) (hn : Fs.NamesH), ⌜hn.cur !! b = some (.file i0)⌝ ∗
           nameDirF cfg.Path' j b ∗
-          AU <{ Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurC i0 D }>
-              @ bbolt.boltAuMaskC (dbNs cfg.Path'), ∅
-            <{ bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) hn, COMM Qc }>) ∗
-        KB D D ∗ (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
+          Fs.osAUnc iprop(Fs.osNames j (.only [b]) (DFrac.own 1) hn ∗ bbolt.fileHoldsMDurCI i0 D ∗ KB D D)
+            (fun _ : Unit => iprop(bkRecAt i0 D KB IC gic γt P W Pk ∗ Fs.osNames j (.only [b]) (DFrac.own 1) hn))
+            (fun _ => Qc) (bbolt.boltAuMaskC (dbNs cfg.Path'))) ∗
+        (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
       (fun _ => iprop(Qc ∗ onFs iprop(∃ (j : Fs.Ino) (b : GoString), nameDirF cfg.Path' j b))) (fun γd => iprop((∃ gh : GName, recInv γd i0 D KB gh P W Pk IC gic γt ∗ ghostVar gh 1 ()) ∗
         (kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC)))
-      (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt P W Pk IC gic γt Qc
+      (bbolt.kvGlue_OpenC hOpen cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt P W Pk IC gic γt Qc
         iprop(kbStepI KB IC ∗ savedPredOwn gic DFrac.discard IC))
       (fun γ g => by
         simp only [kbIcM, BMode.gicOr]
         iintro ⟨⟨⟨%gh, #Hri, Hgh⟩, #Hks', #Hsp'⟩, Hf, #Hl, #Hg⟩
         iapply cmt_alloc_crash γ P W Pk D i0 KB IC gic γt hKBt gh
-        iframe Hri Hgh Hf Hks' Hsp' Hl Hg)) $$ [Hau HKB Hmk Htok]
-    · iframe Hpkg Hzl Hau HKB Hhk Hvoff Hmk Htok Hks Hsp
+        iframe Hri Hgh Hf Hks' Hsp' Hl Hg)) $$ [Hau Hmk Htok]
+    · iframe Hpkg Hzl Hau Hhk Hvoff Hmk Htok Hks Hsp
       ipureintro; exact HP
     inext
     iintro %r Hr

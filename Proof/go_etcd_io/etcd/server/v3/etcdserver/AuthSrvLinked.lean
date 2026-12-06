@@ -157,7 +157,7 @@ theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG)
   iexists (.on γa)
   isplitr
   · ipureintro
-    exact ⟨rfl, fun _ => rfl, fun γa' h => by cases h; rfl⟩
+    exact ⟨rfl, fun _ => rfl, fun γa' h => by cases h; rfl, fun h => absurd h (by decide)⟩
   iapply (authStoreKit_on h_Warn h_Int h_Revision h_commit h_metrics h_refresh hCtx hAdminLbO hTLS hPut hRange
     hDel hAdmin hEn hPutL hRangeL hDelL hAdminL hRangeLb hRangeLbR hEnLb hRevLb hAdminLb hPutLb hEnableB hUserAddB hRoleAddB hUserGrantRoleB
     hRoleGrantPermissionB hAuthnB hDisableB hUserDeleteB hChangePasswordB hUserRevokeRoleB hRoleDeleteB hRoleRevokePermissionB hCP hGT

@@ -35,24 +35,24 @@ abbrev collectOk (γk : client.KMNames)
 /-- See the file header. -/
 abbrev cacheCollect.spec : Prop :=
   ∀ [go_etcd_io.etcd.cache.v3.Assumptions] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (γk : client.KMNames) (P : List (GoString × GoString)) (wch : Loc)
+    (γk : client.KMNames) (P : List (GoString × GoString)) (pfx : GoString) (wch : Loc)
     (γ : CacheWatchNames) (rangeEnd : GoString) (upTo : w64),
-  γk.W = etcd_watch.wkW P → (∀ kv ∈ P, etcd_cache.ckPfx <+: kv.1) →
-  (∀ kv ∈ P, keyPredForRange etcd_cache.ckPfx rangeEnd kv.1 = true) →
+  (∀ kv ∈ P, pfx <+: kv.1) →
+  (∀ kv ∈ P, keyPredForRange pfx rangeEnd kv.1 = true) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      isCacheWatchChan wch γ (etcdStepCert (EM := client.etcdModelOfKV γk) etcd_cache.ckPfx)
-        (some (keyPredForRange etcd_cache.ckPfx rangeEnd)) (W64 2) ∗
-      cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) etcd_cache.ckPfx)
-        (some (keyPredForRange etcd_cache.ckPfx rangeEnd)) (W64 2) [] ∗
-      client.kmInv γk }}
+      isCacheWatchChan wch γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) ∗
+      cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) [] ∗
+      kmSrc γk P }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.cacheCollect)) (Val #wch))
       (Val #upTo))
   {{ (sl : GoSlice) (ok : Bool), RET (PairV #sl #ok);
       ⌜ok = true⌝ -∗ ∃ (evs : List etcd_cache.cev) (rs : List RespModel),
         ⌜(∀ r ∈ rs, r.canceled = false) ∧ evs.length = (eventsOf rs).length⌝ ∗
         sl ↦* evs ∗ ownSliceCap etcd_cache.cev sl (DFrac.own 1) ∗
-        cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) etcd_cache.ckPfx)
-          (some (keyPredForRange etcd_cache.ckPfx rangeEnd)) (W64 2) rs ∗
+        cacheWatchConsumer γ (etcdStepCert (EM := client.etcdModelOfKV γk) pfx)
+          (some (keyPredForRange pfx rangeEnd)) (W64 2) rs ∗
         collectOk γk P upTo evs }}
 
 end spec

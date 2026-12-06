@@ -92,7 +92,7 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
         -- (S5, 2026-11-18) the closed backend's file (`backend.Close`'s `bClosed`: its inode, which
         -- the caller's claim on the name, `bPath`, joins back; until then the file at its path);
         -- (G1 (β), 2026-11-29) at the backend's mode tag `tg` (`bClosedM`: in crash mode the durable file)
-        (backend.bClosedM d.γB.db tg D ∨ ⌜¬ backend.dbCloseOk⌝) }}
+        (backend.bClosedM d.γB tg D ∨ ⌜¬ backend.dbCloseOk⌝) }}
 
 end spec
 

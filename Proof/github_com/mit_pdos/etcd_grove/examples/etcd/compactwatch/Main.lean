@@ -154,9 +154,9 @@ theorem Main.wp_proof [HasExt reflectExt]
   (try wp_auto)
   -- the ghost state `NewServer` takes (`alloc1`)
   have hblen0 : boot.length = 1 := by rw [Hbf.boot.1]; rfl
-  imod (etcdstart.alloc1_false hne id ctxs boot Hbf (compactkvDir id) (dirOne_member id _)
+  imod (etcdstart.alloc1_falseW hne id ctxs boot Hbf (compactkvDir id) (dirOne_member id _)
       (by omega) (by omega) (cmp := true) (cret := 1)) $$ Hmarsh
-    with ⟨%γ, %ρ, %E₀, %Φs, %γn, %Hal, Hmb, #Hnet, Hetcd⟩
+    with ⟨%γ, %ρ, %E₀, %Φs, %γn, #Hpin, %Hal, Hmb, #Hnet, Hetcd⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hlog, hkc, hkr⟩ := Hal
   -- the rounds' invariant at the bootstrap log
   rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot)]
@@ -196,6 +196,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
   -- facts at the address; watches across a compaction, W4: the store's fact for watches, no
   -- revision writing a key twice, from the rounds' invariant), the member refusal-free (D29) first
@@ -205,7 +206,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve srv go!"127.0.0.1:23794" E { ρ with wait := γw } ρ.rd cfg
+  wp_apply (wp_Serve srv go!"127.0.0.1:23794" E { ρ with wait := γw } ρ.rd none cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ noRefusalAt go!"127.0.0.1:23794"⌝ ∗
         srvGoRes srv ∗
         client.kvRegsAt (⟨go!"127.0.0.1:23794", E, ρ.rd, cid, mid⟩ : client.SrvAt GF) ∗
@@ -423,8 +424,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny hAs _) $$ []
       as %cctx %ccd %ccancel ⟨#Hccancel, #Hcctx, #Hcce, -⟩
     (try wp_auto)
-    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1
-        hkc) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
+    wp_apply (client.client_Compact_kv cl api ρ.rd.kv true cctx ccd (m.hdr.revision - W64 1) Hr1) $$ [$Hlt] as %cresp %cerr ⟨Hlt, -⟩
     · iframe #
     (try wp_auto)
     wp_apply Hccancel

@@ -74,7 +74,7 @@ theorem bDur_congr {a : BAbs} {s s' : CSt} (h : BDur a s) (hbs : s'.bs = s.bs)
     (hhi : s'.m.hi = s.m.hi) (hcc : crashCands s' = crashCands s)
     (hvlo : s'.vmeta.lo = s.vmeta.lo) (hvhi : s'.vmeta.hi = s.vmeta.hi) (hxs : s'.m.xs = s.m.xs) :
     BDur a s' := by
-  unfold BDur BWf BusyIn IdleOk CommitOk InitOk PoisonOk PSync WrIn XsAl at *
+  unfold BDur BWf BusyIn IdleOk CommitOk InitOk InitOrd InitRight PoisonOk PSync WrIn XsAl at *
   simp only [hbs, hb, hsz, hlo, hhi, hcc, hvlo, hvhi, hxs]
   exact h
 
@@ -571,19 +571,84 @@ theorem bDur_sync_commit (a : BAbs) (ha : a.phase = .committing) (m : OsMeta) (H
 
 /-! ## `init` -/
 
+/-- An `init` write's data: on the meta pages zero, or the state's pages 2 and 3 already `init`'s
+(`InitRight`); on pages 2 and 3, `init`'s bytes. -/
+def InitData (s : CSt) (off : Nat) (data : List w8) : Prop :=
+  ((∀ b, off ≤ b → b < 8192 → data.getD (b - off) 0 = 0) ∨ InitRight s) ∧
+    ∀ b, off ≤ b → 8192 ≤ b → b < off + data.length → data.getD (b - off) 0 = initByte b
+
+theorem getD_drop_off {data : List w8} {off nn0 b : Nat} (hb : off + nn0 ≤ b) :
+    (data.drop nn0).getD (b - (off + nn0)) 0 = data.getD (b - off) 0 := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_drop,
+    show nn0 + (b - (off + nn0)) = b - off by omega, ← List.getD_eq_getElem?_getD]
+
+/-- The attempt in flight of an `init` write keeps pages 2 and 3 `init`'s. -/
+theorem initRight_inflight {m0 : OsMeta} {bs0 : List ByteG} {fa fb off nn0 t n : Nat}
+    {data : List w8} (hon : off + nn0 ≤ m0.size) (hW : BWf ⟨m0, bs0, fa, fb, .idle⟩)
+    (hD2 : ∀ b, off ≤ b → 8192 ≤ b → b < off + data.length → data.getD (b - off) 0 = initByte b)
+    (hr : InitRight ⟨m0, bs0, fa, fb, .idle⟩) :
+    InitRight ⟨m0, bs0, fa, fb, .write t (off + nn0) (data.drop nn0) n⟩ := by
+  obtain ⟨hlo, hpg⟩ := hr
+  have hlo' : 16384 ≤ m0.lo := hlo
+  have hls : m0.lo ≤ m0.size := hW.2.2.1
+  have hd : (data.drop nn0).length = data.length - nn0 := List.length_drop
+  refine ⟨?_, fun b hb1 hb2 => ?_⟩
+  · show 16384 ≤ (cfMeta m0 _ _).lo
+    rw [cfMeta_lo]; omega
+  obtain ⟨c, hcb, hq⟩ := hpg b hb1 hb2
+  rw [crashCands_write, hcb]
+  by_cases hr : inRange (min (off + nn0) m0.size) (off + nn0 + (data.drop nn0).length) b = true
+  · rw [if_pos hr]
+    simp only [inRange, Bool.and_eq_true, decide_eq_true_eq] at hr
+    have hle : off + nn0 ≤ b := by rw [Nat.min_eq_left hon] at hr; omega
+    refine ⟨c ++ [((data.drop nn0).getD (b - (off + nn0)) 0, n)], by rw [if_pos hle]; rfl,
+      fun q hq' => ?_⟩
+    rcases List.mem_append.1 hq' with hq' | hq'
+    · exact hq q hq'
+    · simp only [List.mem_singleton] at hq'
+      rw [hq', getD_drop_off hle]
+      exact hD2 b (by omega) hb1 (by omega)
+  · rw [if_neg hr]; exact ⟨c, rfl, hq⟩
+
+/-- The attempt in flight of an `init` write keeps the init ordering. -/
+theorem initOrd_inflight {m0 : OsMeta} {bs0 : List ByteG} {fa fb off nn0 t n : Nat}
+    {data : List w8} (hon : off + nn0 ≤ m0.size) (hW : BWf ⟨m0, bs0, fa, fb, .idle⟩)
+    (hD : InitData ⟨m0, bs0, fa, fb, .idle⟩ off data) (hO : InitOrd ⟨m0, bs0, fa, fb, .idle⟩) :
+    InitOrd ⟨m0, bs0, fa, fb, .write t (off + nn0) (data.drop nn0) n⟩ := by
+  rcases hD.1 with hz | hr
+  · rcases hO with hl | hr
+    · left
+      intro b hb c hc
+      rw [crashCands_write] at hc
+      split at hc
+      · obtain ⟨c0, hc0, rfl⟩ := Option.map_eq_some_iff.1 hc
+        intro q hq
+        rcases List.mem_append.1 hq with hq | hq
+        · exact hl b hb c0 hc0 q hq
+        · simp only [List.mem_singleton] at hq
+          rw [hq]
+          split
+          · rename_i hle; rw [getD_drop_off hle]; exact hz b (by omega) hb
+          · rfl
+      · exact hl b hb c hc
+    · exact .inr (initRight_inflight hon hW hD.2 hr)
+  · exact .inr (initRight_inflight hon hW hD.2 hr)
+
 /-- The attempt in flight of an `init` write keeps the init facts. -/
 theorem initOk_inflight {m0 : OsMeta} {bs0 : List ByteG} {fa fb off nn0 t n : Nat}
     {data : List w8} (hend : off + data.length ≤ 16384)
     (hdata : ∀ b, off ≤ b → data.getD (b - off) 0 = 0 ∨ data.getD (b - off) 0 = initByte b)
     (hnn : nn0 ≤ data.length) (hon : off + nn0 ≤ m0.size)
-    (hW : BWf ⟨m0, bs0, fa, fb, .idle⟩) (hI : InitOk ⟨m0, bs0, fa, fb, .idle⟩) :
+    (hW : BWf ⟨m0, bs0, fa, fb, .idle⟩) (hI : InitOk ⟨m0, bs0, fa, fb, .idle⟩)
+    (hD : InitData ⟨m0, bs0, fa, fb, .idle⟩ off data) :
     BWf ⟨m0, bs0, fa, fb, .write t (off + nn0) (data.drop nn0) n⟩ ∧
       InitOk ⟨m0, bs0, fa, fb, .write t (off + nn0) (data.drop nn0) n⟩ := by
-  obtain ⟨hc, hcache, hvhi⟩ := hI
+  obtain ⟨hc, hcache, hvhi, hO⟩ := hI
   have hmhi : m0.hi ≤ 16384 := hvhi
   have hhi0 : m0.size ≤ m0.hi := hW.2.2.2
   have hd : (data.drop nn0).length = data.length - nn0 := List.length_drop
-  refine ⟨⟨hW.1, hon, hW.2.2.1, hW.2.2.2⟩, fun b hb => ?_, hcache, ?_⟩
+  refine ⟨⟨hW.1, hon, hW.2.2.1, hW.2.2.2⟩, fun b hb => ?_, hcache, ?_,
+    initOrd_inflight hon hW hD hO⟩
   · obtain ⟨c, hcb, hq⟩ := hc b hb
     rw [crashCands_write, hcb]
     by_cases hr : inRange (min (off + nn0) m0.size) (off + nn0 + (data.drop nn0).length) b = true
@@ -614,6 +679,7 @@ theorem bDur_write_init (a : BAbs) (ha : a.phase = .init) (m : OsMeta) (bs : Lis
     (fa fb off : Nat) (data : List w8) (h : BDur a ⟨m, bs, fa, fb, .idle⟩) (hoff : off ≤ m.size)
     (hend : off + data.length ≤ 16384)
     (hdata : ∀ b, off ≤ b → data.getD (b - off) 0 = 0 ∨ data.getD (b - off) 0 = initByte b)
+    (hD : InitData ⟨m, bs, fa, fb, .idle⟩ off data)
     (nn : Nat) (m' : OsMeta) (bs' : List ByteG) (hR : WReach m bs off data nn m' bs') :
     BDur a ⟨m', bs', fa, fb, .idle⟩ ∧ (nn < data.length → ∀ t n,
       PwFresh m' bs' (off + nn) (data.drop nn) n →
@@ -621,23 +687,55 @@ theorem bDur_write_init (a : BAbs) (ha : a.phase = .init) (m : OsMeta) (bs : Lis
   simp only [bDur_init_iff ha] at h ⊢
   -- the reached states
   have hreach : BWf ⟨m', bs', fa, fb, .idle⟩ ∧ InitOk ⟨m', bs', fa, fb, .idle⟩ ∧
-      off + nn ≤ m'.size ∧ nn ≤ data.length := by
+      off + nn ≤ m'.size ∧ nn ≤ data.length ∧ InitData ⟨m', bs', fa, fb, .idle⟩ off data := by
     induction hR with
-    | refl => exact ⟨h.1, h.2, hoff, Nat.zero_le _⟩
+    | refl => exact ⟨h.1, h.2, hoff, Nat.zero_le _, hD⟩
     | @step nn0 m0 bs0 k nn' n zs _ hnn hk hnn' hzs hZ _ ih =>
-      obtain ⟨hW0, hI0, hon, -⟩ := ih
-      obtain ⟨-, hIf⟩ := initOk_inflight (t := 0) (n := n) hend hdata (by omega) hon hW0 hI0
+      obtain ⟨hW0, hI0, hon, -, hD0⟩ := ih
+      obtain ⟨-, hIf⟩ := initOk_inflight (t := 0) (n := n) hend hdata (by omega) hon hW0 hI0 hD0
       have hl : bs0.length = m0.size := hW0.1
       have hlo : m0.lo ≤ m0.size := hW0.2.2.1
       have hhi : m0.size ≤ m0.hi := hW0.2.2.2
-      have hmhi : m0.hi ≤ 16384 := hI0.2.2
+      have hmhi : m0.hi ≤ 16384 := hI0.2.2.1
       have hd : (data.drop nn0).length = data.length - nn0 := List.length_drop
       have hpw1 : m0.size ≤ pwSize m0.size (off + nn0) k := by unfold pwSize; split <;> omega
       have hpw2 : pwSize m0.size (off + nn0) k ≤ max m0.size (off + nn0 + (data.length - nn0)) := by
         unfold pwSize; split <;> omega
       have hpw3 : off + nn' ≤ pwSize m0.size (off + nn0) k := by
         unfold pwSize; split <;> omega
-      refine ⟨⟨?_, trivial, ?_, ?_⟩, ⟨fun b hb => ?_, fun b x hx => ?_, ?_⟩, ?_, by omega⟩
+      have hland : ∀ b c, crashCands ⟨m0, bs0, fa, fb, .write 0 (off + nn0) (data.drop nn0) n⟩ b = some c →
+          crashCands ⟨pwPostK true m0 (off + nn0) (data.drop nn0) k n,
+            finBytes m0 bs0 (off + nn0) (data.drop nn0) k n zs, fa, fb, .idle⟩ b = some c :=
+        fun b c hc => cands_landed hl hon (by omega) hzs hZ b c hc
+      have hrl : InitRight ⟨m0, bs0, fa, fb, .write 0 (off + nn0) (data.drop nn0) n⟩ →
+          InitRight ⟨pwPostK true m0 (off + nn0) (data.drop nn0) k n,
+            finBytes m0 bs0 (off + nn0) (data.drop nn0) k n zs, fa, fb, .idle⟩ := by
+        rintro ⟨hlo, hpg⟩
+        have hlo' : 16384 ≤ (cfMeta m0 _ _).lo := hlo
+        rw [cfMeta_lo] at hlo'
+        refine ⟨?_, fun b hb1 hb2 => ?_⟩
+        · show 16384 ≤ (pwPostK true _ _ _ _ _).lo
+          rw [pwPostK_lo]; omega
+        obtain ⟨c, hc, hq⟩ := hpg b hb1 hb2
+        exact ⟨c, hland b c hc, hq⟩
+      have hO' : InitOrd ⟨pwPostK true m0 (off + nn0) (data.drop nn0) k n,
+          finBytes m0 bs0 (off + nn0) (data.drop nn0) k n zs, fa, fb, .idle⟩ := by
+        rcases hIf.2.2.2 with hl0 | hr0
+        · left
+          intro b hb c hc
+          obtain ⟨c0, hc0, -⟩ := hIf.1 b (by omega)
+          rw [hland b c0 hc0] at hc
+          have e := Option.some.inj hc
+          subst e
+          exact hl0 b hb _ hc0
+        · exact .inr (hrl hr0)
+      have hD' : InitData ⟨pwPostK true m0 (off + nn0) (data.drop nn0) k n,
+          finBytes m0 bs0 (off + nn0) (data.drop nn0) k n zs, fa, fb, .idle⟩ off data := by
+        refine ⟨?_, hD0.2⟩
+        rcases hD0.1 with hz | hr
+        · exact .inl hz
+        · exact .inr (hrl (initRight_inflight hon hW0 hD0.2 hr))
+      refine ⟨⟨?_, trivial, ?_, ?_⟩, ⟨fun b hb => ?_, fun b x hx => ?_, ?_, hO'⟩, ?_, by omega, hD'⟩
       · show (finBytes _ _ _ _ _ _ _).length = (pwPostK true _ _ _ _ _).size
         rw [finBytes_length hl hon (by omega), pwPostK_size]
       · show (pwPostK true _ _ _ _ _).lo ≤ (pwPostK true _ _ _ _ _).size
@@ -656,19 +754,21 @@ theorem bDur_write_init (a : BAbs) (ha : a.phase = .init) (m : OsMeta) (bs : Lis
         rw [pwPostK_hi, hd]; omega
       · show off + nn' ≤ (pwPostK true _ _ _ _ _).size
         rw [pwPostK_size]; exact hpw3
-  obtain ⟨hW', hI', hon', hnn'⟩ := hreach
-  exact ⟨⟨hW', hI'⟩, fun hlt t n _ => initOk_inflight hend hdata hnn' hon' hW' hI'⟩
+  obtain ⟨hW', hI', hon', hnn', hD'⟩ := hreach
+  exact ⟨⟨hW', hI'⟩, fun hlt t n _ => initOk_inflight hend hdata hnn' hon' hW' hI' hD'⟩
 
 /-- **`init`'s first `fdatasync` keeps the init facts** (`db.go:717`), the file being four pages. -/
 theorem bDur_sync_init (a : BAbs) (ha : a.phase = .init) (m : OsMeta) (H F T : List ByteG)
     (fa fb : Nat) (hF : ∀ y ∈ F, y = durB y.1) (h : BDur a ⟨m, H ++ (F ++ T), fa, fb, .idle⟩)
-    (hsz : m.size = 16384) : BDur a (csSynced m H F T fa fb) := by
+    (hsz : m.size = 16384)
+    (hpg : ∀ b, 8192 ≤ b → b < 16384 → ((H ++ (F ++ T))[b]?).map Prod.fst = some (initByte b)) :
+    BDur a (csSynced m H F T fa fb) := by
   rw [bDur_init_iff ha] at h ⊢
   obtain ⟨hW, -, hcache, -⟩ := h
   have hl : (H ++ (F ++ T)).length = m.size := hW.1
   have hcache' : ∀ b x, (H ++ (F ++ T))[b]? = some x → x.1 = 0 ∨ x.1 = initByte b := hcache
   have hsb := csSynced_bs m H F T fa fb hF
-  refine ⟨csSynced_bwf m H F T fa fb hl, fun b hb => ?_, fun b x hx => ?_, ?_⟩
+  refine ⟨csSynced_bwf m H F T fa fb hl, fun b hb => ?_, fun b x hx => ?_, ?_, .inr ⟨?_, fun b hb1 hb2 => ?_⟩⟩
   · have hbl : b < (H ++ (F ++ T)).length := by omega
     obtain ⟨y, hy⟩ : ∃ y, (H ++ (F ++ T))[b]? = some y := ⟨_, List.getElem?_eq_getElem hbl⟩
     refine ⟨[(y.1, 0)], ?_, fun q hq => ?_⟩
@@ -678,6 +778,15 @@ theorem bDur_sync_init (a : BAbs) (ha : a.phase = .init) (m : OsMeta) (H F T : L
     obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.1 hx
     exact hcache' b y hy
   · show m.size ≤ 16384; omega
+  · show 16384 ≤ m.size; omega
+  · have hbl : b < (H ++ (F ++ T)).length := by omega
+    obtain ⟨y, hy⟩ : ∃ y, (H ++ (F ++ T))[b]? = some y := ⟨_, List.getElem?_eq_getElem hbl⟩
+    refine ⟨[(y.1, 0)], ?_, fun q hq => ?_⟩
+    · rw [crashCands_lt (csSynced m H F T fa fb) rfl _ (by show b < m.size; omega), hsb, hy]; rfl
+    · simp only [List.mem_singleton] at hq
+      have e := hpg b hb1 hb2
+      rw [hy] at e
+      rw [hq]; exact Option.some.inj e
 
 /-- **`init`'s second `fdatasync` ends it** (`db.go:726`): the file being `init`'s image in the page
 cache, a sync gives the idle facts of `init`'s committed state `initC`. -/

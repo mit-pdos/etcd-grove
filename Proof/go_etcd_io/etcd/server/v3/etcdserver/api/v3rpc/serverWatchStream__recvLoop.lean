@@ -82,11 +82,8 @@ variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem v3rpc.srvRecvTok_upAtW (γ : v3rpc.StreamNames) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
     v3rpc.srvRecvTok (GF := GF) (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ⊢
       v3rpc.srvRecvTok (Req := v3rpc.pbWatchRequest) γ (L ++ [m]) ∗ v3rpc.upAtW γ L.length m := by
-  unfold v3rpc.srvRecvTok v3rpc.upAtW monoListIdxOwn
-  iintro ⟨H1, #H2⟩
-  iframe H1 H2
-  ipureintro
-  simp
+  rw [v3rpc.upAtW_eq_upAt]
+  exact srvRecvTok_upAt (Req := v3rpc.pbWatchRequest) γ L m
 
 /-- The answer token of the request received at position `L.length`. -/
 theorem v3rpc.ansPool_mint_snoc (γa : GName) (L : List v3rpc.WatchReqM) (m : v3rpc.WatchReqM) :
@@ -123,7 +120,7 @@ local macro "create_refused" msg:term:max : tactic => `(tactic| (
       $msg, false, [], none⟩
     ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
     · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-        (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+        (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
         rfl rfl rfl rfl rfl rfl)
       iframe Hwr Hh
     imod Hmsg with #Hmsg
@@ -577,7 +574,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             [], false, [], none⟩
           ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
           · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-              (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+              (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
               rfl rfl rfl rfl rfl rfl)
             iframe Hwr Hh
           imod Hmsg with #Hmsg
@@ -744,7 +741,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           [], false, [], none⟩
         ihave Hmsg : iprop(|={⊤}=> (v3rpc.pbWatchResponse (GF := GF)).send «$r0_ptr» m) $$ [Hwr]
         · iapply (v3rpc.pbWatchResponse_send_ctrl «$r0_ptr»
-            (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2
+            (etcdserverpb.WatchResponse.mk _ h _ _ _ _ _ _ slice.nil slice.nil _) hc m rfl rfl rfl Hhc.2 Hhc.1
             rfl rfl rfl rfl rfl rfl)
           iframe Hwr Hh
         imod Hmsg with #Hmsg

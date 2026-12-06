@@ -43,9 +43,9 @@ theorem stackPos_allFirst (v : View) (es : List BoltEnt) (pids : List Nat) (els 
 /-- **`first` on a non-empty first leaf**: the cursor at `0`, `keyValue` reads entry `0`. -/
 theorem first_landed (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc)
     (rt : Nat) (ipg : List w8) (els : List elemRef) (pids : List Nat)
-    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK v ipg es pids els) (hall : sAllFirst els)
+    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK md v ipg es pids els) (hall : sAllFirst els)
     (hcnt : leafCnt v es pids els ≠ 0) :
-    wCurAt nl v es b rt ipg els (some 0) ∧
+    wCurAt md nl v es b rt ipg els (some 0) ∧
     (if leafIdx els < leafCnt v es pids els then stackPos v es pids els else es.length) = 0 ∧
     (leafIdx els ≤ leafCnt v es pids els ∨ wEndAt v es pids els) := by
   obtain ⟨hs, hl⟩ := stackPos_allFirst v es pids els hall
@@ -55,13 +55,13 @@ theorem first_landed (nl : Loc → Option (Loc × Nat)) (v : View) (es : List Bo
 /-- **`first` on an empty first leaf**: `next`'s precondition, and where its stack is. -/
 theorem first_next (nl : Loc → Option (Loc × Nat)) (v : View) (es : List BoltEnt) (b : Loc)
     (rt : Nat) (ipg : List w8) (els : List elemRef) (pids : List Nat)
-    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK v ipg es pids els) (hall : sAllFirst els)
+    (hp : sPathR nl v b rt els pids) (hlo : sLeafOK md v ipg es pids els) (hall : sAllFirst els)
     (hcnt : leafCnt v es pids els = 0) :
-    wStk nl v es b rt ipg els pids ∧
-    ∀ nl' els', wNextPost nl' v es b rt ipg els pids (wNextTo v es pids els) els' →
-      ∃ pids', sPathR nl' v b rt els' pids' ∧ sLeafOK v ipg es pids' els' ∧
+    wStk md nl v es b rt ipg els pids ∧
+    ∀ nl' els', wNextPost md nl' v es b rt ipg els pids (wNextTo v es pids els) els' →
+      ∃ pids', sPathR nl' v b rt els' pids' ∧ sLeafOK md v ipg es pids' els' ∧
         (leafIdx els' ≤ leafCnt v es pids' els' ∨ wEndAt v es pids' els') ∧
-        wCurAt nl' v es b rt ipg els' (some 0) ∧
+        wCurAt md nl' v es b rt ipg els' (some 0) ∧
         (if leafIdx els' < leafCnt v es pids' els' then stackPos v es pids' els' else es.length) = 0 := by
   obtain ⟨hs, hl⟩ := stackPos_allFirst v es pids els hall
   refine ⟨⟨hp, hlo, by omega⟩, fun nl' els' hnp => ?_⟩

@@ -293,17 +293,17 @@ theorem intvInv_alloc (γ : BNames) (P : BParams) (rtx : Loc) (cm : GoMap) (D : 
 theorem wgInv_alloc (γ : BNames) (rtx : Loc) (D : Data) (db wg : Loc) (γw γo γt : GName) :
     ownTokAuthDfrac (GF := GF) γ.rdt DFrac.discard rdMax ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ghostMapAuth γo 1 (∅ : GMap Nat Qp) ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
-      ownToks γ.rdt 0 ∗ isDB db γ.db ⊢
+      ownToks γ.rdt 0 ∗ rdRest γ.db ∗ isDB db γ.db ⊢
       |={⊤}=> wgInv γ rtx D wg γw γo γt := by
-  iintro ⟨#Ha, Hwg, Ho, Hl, Ht, #Hdb⟩
+  iintro ⟨#Ha, Hwg, Ho, Hl, Ht, Hrr, #Hdb⟩
   imod sync.init_WaitGroup (bN.@"wg") wg $$ Hwg with ⟨%γwg, #Hiwg, Hc, Hws⟩
-  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht] with #Hinv
+  imod inv_alloc (bN.@"wgi") ⊤ (wgBody γ rtx D γwg γw γo γt) $$ [Hc Hws Ho Hl Ht Hrr] with #Hinv
   · inext
     unfold wgBody
     ileft
     iexists (W32 0), ∅, (1 : Qp).half
     rw [show sint.nat (W32 0) = 0 from rfl]
-    iframe Hc Ho Hl Ht
+    iframe Hc Ho Hl Ht Hrr
     isplitr
     · ipureintro
       simp only [qsum, GMap.map_size_empty]
@@ -515,11 +515,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 /-- (G1 (β), the crash-mode `New`) **A fresh commit invariant's parts**, which the constructor allocates and
 its mode's commit invariant takes: the registry's names (`cmtNames`) with an empty registry and a zero commit
-counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's token (`recTok`;
+counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's whole token (`recTokF`;
 the plain mode drops it). -/
 def cmtFresh (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
   iprop(∃ gm gc : GName, cmtNames γ gm gc ∗ ghostMapAuth gm 1 (∅ : GMap Nat (GName × GName × Nat)) ∗
-    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTok γ)
+    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTokF γ)
 
 /-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts. -/
 theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) :
@@ -571,7 +571,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
     have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
     grind
   · -- the crash handler took the record: the commit invariant on its crashed side
-    imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+    imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB γt ∨ (crashed ∗ token γt))
       $$ [Hcr Htk] with #Hinv
     rotate_left
     · imod Hclose $$ [Htok] with -
@@ -584,7 +584,7 @@ theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF)
       imodintro
       iframe Hks Hl Hg Hsp Hinv
     inext; iright; iframe Hcr Htk
-  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB ∨ (crashed ∗ token γt))
+  imod inv_alloc cmtN (⊤ \ ↑(bN.@"rec")) iprop(cmtBodyK γ P (W γ) (Pk γ) i0 KB γt ∨ (crashed ∗ token γt))
     $$ [Hb Hregm Hregc Hrt] with #Hinv
   rotate_left
   · imod Hclose $$ [Htok] with -
@@ -649,7 +649,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
     ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
       sync.rwmutex.ownRLockToken γrw) ∗
-    rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗
+    rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗ rdRest γd ∗
     rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
     structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
       ({ buckets' := m } : txBuffer) ∗
@@ -666,9 +666,10 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
       bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md := by
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
-    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
+    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive, Hrdr,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
     #Hdcc, Hdco, Hsr⟩
+  icases rdRest_lvl γd $$ Hrdr with ⟨Hrdr, %hl0⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
   imod ghost_map_alloc_empty (K := Nat) (V := Qp) with ⟨%go, Hgo⟩
@@ -689,7 +690,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
   -- (G1 (β)) the mode tag, with the crash record's token's name
-  imod ghostVar_alloc (GF := GF) () with ⟨%gkt, Hgkt⟩
+  imod dghostVar_alloc (GF := GF) false with ⟨%gkt, Hgkt⟩
   imod dghostVar_alloc ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) with ⟨%gtag, Hgtag⟩
   imod dghostVar_persist gtag 1 ((md.tagOf, gkt, md.gicOr gkt) : Option Fs.Ino × GName × GName) $$ Hgtag
     with #Hgtag
@@ -744,7 +745,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     iexists gregm, gregc, gtag, md.tagOf, gkt
     iframe Hgtxb Hgtag
   ihave #Hdbat : bDBAt γ db path $$ []
-  · unfold bDBAt; iexact Hdbf
+  · unfold bDBAt; iframe Hdbf; ipureintro; exact hl0
   ihave #Hbdb : bDB γ db $$ []
   · unfold bDB; iexists path; iexact Hdbat
   icases (fk_halves γ (fkInit D)).1 $$ Hfk with ⟨Hfkb, Hfkc⟩
@@ -853,7 +854,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
   · rw [Qp.half_add_half]; iexact Hlive
   imod intvInv_alloc γ P rtx cm D $$ [Hcmm] with #Hintv
   · iframe
-  imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0] with #Hwgi
+  imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0 Hrdr] with #Hwgi
   · iframe
     iframe #
   ihave Hrt1 := rtRes_init γ P rt rtx wg m cm D gw go gt $$
@@ -917,7 +918,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
     · unfold cmtNames; iexists gtag; iexact Hgtxb
     isplitr
     · iexact Hfkr
-    unfold recTok
+    unfold recTokF recTokD
     iexists gregm, gregc, gtag, md.tagOf, gkt, md.gicOr gkt
     iframe Hgtxb Hgtag Hgkt
   -- the backend

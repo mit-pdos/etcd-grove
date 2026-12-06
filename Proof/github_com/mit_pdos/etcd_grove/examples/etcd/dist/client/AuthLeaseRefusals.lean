@@ -189,7 +189,7 @@ theorem cell_setupAuD (γk : KVNames) (γc : CellNames) (L₀ : List EntryModel)
   iintro %k %hk
   obtain ⟨hx, hz, ha, ht⟩ := setupKeys_other k hk
   rw [show putWireOf (opPutModel k go!"setup" []) = client.putKeyOp k go!"setup" from rfl]
-  ihave #Hau := cell_writeAu γk γc (.put (client.putKeyOp k go!"setup"))
+  ihave #Hau := cell_writeAu (hop := etcd_auth.opOnce_put _) γk γc (.put (client.putKeyOp k go!"setup"))
     (opGrantD γk none (.put (client.putKeyOp k go!"setup")) L₀) (fun _ => iprop(True)) $$ [Hinv]
   · isplitl []
     · iexact Hinv
@@ -227,7 +227,7 @@ theorem cell_seen_now (γk : KVNames) (γc : CellNames) (ps1 : List Nat) (E : Co
   iunfold cellSeen
   iexists ids, ps, gs, d
   iframe Hidl Hpl Hgl Hdl Hvl
-  ipureintro; exact ⟨HS, Hpp.2, Nat.zero_le _⟩
+  ipureintro; exact ⟨HS.1, Hpp.2, Nat.zero_le _⟩
 
 /-- **A state the cell saw after root's attachment has `z/lease` on `Lz`** (authlease's `seen_z`). -/
 theorem seenD_z (γc : CellNames) (ps1 : List Nat) (d1 : Nat) (σ : KVState) (lz : w64) (h1 : 1 ≤ ps1.length) :

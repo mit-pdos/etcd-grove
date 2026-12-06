@@ -91,6 +91,8 @@ abbrev MainLogger.serveStepC [π : NetProtoGS] (K : Bool) (γl : GName) (lg : Lo
   ∀ (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (γn : NetNames GF), kvCongr ρ.rd.kv Γ.kv →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
         zapLoggerOk lg ∗ etcdstart.memberUpLK K s ρ E₀ lg γn idm lm γl ∗
+        -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+        kvWlIs Γ.kv none ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve)) (Val #s))
         (Val #m.client))
@@ -116,7 +118,7 @@ theorem MainLogger.wp_runC
     (wp_ReadyNotify : EtcdServer.ReadyNotify.spec (GF := GF) (hG := hG))
     (wp_holdForever : holdForever.spec (GF := GF) (hG := hG))
     [π : NetProtoGS] [ThreadBoundLe GF (2 ^ 28)] (Hrb48 : receiptBound GF ≤ 2 ^ 48) (HLv : srvLevels (GF := GF))
-    (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1") (K : Bool) (Pl : GName → Prop) (cv : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Config) (lg : Loc)
     (d : Deployment) (i : Nat) (m : Member) (γ : SrvRaft) (γn : NetNames GF) (idm : w64) (lm : lease.Mode)
     (Γ : DistView) (HγnN : γn.N = srvNet γ) (Hγndir : γn.dir = dirD d)
     (Hwf : d.WellFormed) (Hm : d.members[i]? = some m) (Hdir : go!"http://" ++ m.peer ∈ dirD d idm)
@@ -125,12 +127,14 @@ theorem MainLogger.wp_runC
         zapLoggerOk lg ∗ threadTok ∗ configRepr cv d i ∗
         http.httpProtoAtG (Gg := hG.goose_globalGS) m.peer (raftProto (netRh γn)) ∗
         etcdAddrAt (Gg := hG.goose_globalGS) m.client Γ idm ∗
+        -- (FIT (A) step 2, #81) the cluster's KV workload pinned at no restriction
+        kvWlIs Γ.kv none ∗
         MainLogger.nsStepC K Pl cv lg (d.members.map peerOf) γn idm lm Γ }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger)) (Val #cv))
         (Val #lg))
     {{ RET #(); True }} := by
   have HrbN : receiptBound GF ≤ (2 ^ 48 - 1) + 1 := by have := Hrb48; omega
-  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, #Hat, HNS⟩
+  wp_start as ⟨#Hzlg, Htok, #Hcfg, #Hown, #Hat, #Hpin, HNS⟩
   iunfold configRepr at Hcfg
   icases Hcfg with ⟨%m', %Hm', #Hcl⟩
   obtain ⟨Hm'', Hcv⟩ := Hm'
@@ -219,7 +223,7 @@ theorem MainLogger.wp_runC
   -- (#85 h39) the thread bound `2 ^ 29` from the dist line's `2 ^ 28` (`ThreadBoundLe.pow_succ`), `srvLevels`, and the
   -- directory's distinct hosts (`dirD_ok`)
   wp_apply (wp_NewPeerHandler_dist HLv lg srv γn idm τ' onr Er ρr m.peer (by rw [Hγndir]; exact (dirD_ok Hwf).2.1)
-      (by rw [Hγndir]; exact Hdir)) $$ [Hlg] as %h ⟨Hh, Hlg⟩
+      (by rw [Hγndir]; exact Hdir) Hmux) $$ [Hlg] as %h ⟨Hh, Hlg⟩
   · isplitr
     · iexact Hzlg
     isplitr
@@ -258,6 +262,8 @@ theorem MainLogger.wp_runC
     · iexact Hzlg
     isplitl [Hup]
     · iexact Hup
+    isplitr
+    · iexact Hpin
     iexact Hat
   cases serr with
   | ok ei =>

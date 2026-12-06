@@ -29,7 +29,7 @@ EnforcePtr:
 # linked in their own packages' Link.lean
 fmt_Errorf: @
 # fmt.Errorf of a format with no w directive (an *errors.errorString; trust boundary, k8s 7f-5a-P E4)
-fmt_ErrorfPlain:
+fmt_ErrorfPlain: @
 Client__Get: @
 Client__OptimisticPut: @
 Client__OptimisticDelete: @
@@ -102,8 +102,8 @@ IsOptsWithFromKey: NewOp
 Op__applyOpts:
 OpGet: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 OpPut: Op__applyOpts
-proto_Clone:
-cloneCompare: proto_Clone
+proto_ClonePb:
+cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__Clone: cloneCompare
 Cmp__ensureCompare:
 mustInt64:

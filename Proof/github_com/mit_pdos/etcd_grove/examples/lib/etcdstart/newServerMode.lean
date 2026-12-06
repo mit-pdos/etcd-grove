@@ -45,12 +45,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
 
-/-- `newServerMode`: the glue over `NewServer.spec` in the compaction mode `cmp` (M2's item 14: one
+/-- `newServerMode`: the glue over `NewServer.specG false cmp` in the compaction mode `cmp` (M2's item 14: one
 spec in both modes; periodic mode, 2026-11-02). -/
 theorem newServerMode.wp_proof
     (wp_FG : features.NewDefaultServerFeatureGate.spec (GF := GF) (hG := hG))
     (wp_NewServer :
-      NewServer.spec (GF := GF) (hG := hG)) :
+      ∀ cmp : Bool, NewServer.specG (GF := GF) (hG := hG) false cmp) :
     newServerMode.spec (GF := GF) (hG := hG) := by
   intro N name peerAddr client token mode retention snapCount catchUp peer cluster lg M iu Uok ps
     bootLog ctxs dir id γ ρ E₀ Φs γn cmp lm Htb Hrb48 HrbN HwbN hvs hrule hboot hblen Hγn1 Hγn2 Hdirok Hdir Hdirps
@@ -91,7 +91,7 @@ theorem newServerMode.wp_proof
       γ id ctxs ρ E₀ N Φs γn dir γd lm hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog hkcmp
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default Hmode (fun _ => trivial) hcmp0 hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hmode hcmp0 hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
@@ -156,10 +156,11 @@ theorem newServerMode.wp_proof
   · rw [← hvs]; iexact Httl
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
+  icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
-  iframe Htok Httl' Hddir
+  iframe Htok Httl' Hddir Hret
   iunfold memberBuilt
   iexists γA, ci, TM, E, γrn, b, _, γk, τ
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
@@ -219,7 +220,7 @@ theorem newServerMode.wp_proofAt
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog hkcmp
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default Hmode (fun _ => trivial) hcmp0 hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hmode hcmp0 hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
@@ -285,13 +286,14 @@ theorem newServerMode.wp_proofAt
   · rw [← hvs]; iexact Httl
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
+  icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
   -- (#84 part 2, B) the TLS fallback off: the literal leaves `ClientCertAuthEnabled` false
   ihave #Hcca' : srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ false $$ []
   · iExactEq Hcca <;> rfl
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
-  iframe Htok Httl' Hddir
+  iframe Htok Httl' Hddir Hret
   iunfold memberBuiltL
   iexists γA, ci, TM, E, γrn, b, _, γk, τ
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
@@ -363,7 +365,7 @@ theorem newServerMode.wp_proofF
       γ id ctxs ρ E₀ N Φs γn dir γd lm γl γa R hraft (by rw [hboot]; exact hrule) (fun h => absurd h Hnsn) hc0 hch hlog hkcmp
       ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default Hmode (fun _ => trivial) hcmp0 hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default Hmode hcmp0 hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       -- (2026-11-03, the final whole-`bootOk` review) the raft node's and the transport's slots: the
@@ -435,11 +437,12 @@ theorem newServerMode.wp_proofF
   · rw [← hvs]; iexact Httl
   -- (R2c-5) the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
+  icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
   iapply HΦ
   isplitl [HR]; · iexact HR
   iright
   isplitr; · ipureintro; rfl
-  iframe Htok Httl' Hddir
+  iframe Htok Httl' Hddir Hret
   iunfold memberBuilt
   iexists γA, ci, TM, E, γrn, b, _, γk, τ
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
@@ -475,7 +478,7 @@ theorem newServerMode.wp_proofRestart
   iunfold memberRestartBoot at Hmb
   icases Hmb with ⟨%Hρ, %Hnsn, #Hsrl, #Hidc, #Hpfxi, #Hidk, #HNZ0, #Hpmint, #Hrdctx, Hids, Hwtok, Hidx, Hcok, Hrev,
     Hnk, #Hkvinv⟩
-  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hcmp0, hkcmp, hNx, hslg⟩ := Hρ
+  obtain ⟨hraft, hc0, hch, hlog, hpfx, hΦs, hcmp0, hNx, hslg⟩ := Hρ
   -- the stopped member's image, at its witnesses
   ihave Himg := memberRestartRes_boot _ _ _ _ _ $$ Hrr
   iunfold srvDiskImage at Himg
@@ -501,9 +504,9 @@ theorem newServerMode.wp_proofRestart
   simp only [NewServer.specR, kvInvM_false, srvErM_false] at wpNS
   wp_apply (wpNS _ ⟨[httpURL peerAddr], [httpURL client], M, iu⟩
       γ id ρ' ρ E₀ N Φs γn dir .none S σ i A D mb Mr hraft Hρ' (by rw [hboot]; exact hrule) Hnsn hc0 hch
-      hlog hkcmp ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
+      hlog ⟨by simp, by simp [mvcc.rangeLimitMax]⟩
       (by simp [v3rpc.etcdMaxRequestBytesOk, v3rpc.etcdMaxRecvMsgSize, v3rpc.grpcOverheadBytes])
-      v3rpc.maxTxnOpsOk_default (v3compactor.bootCfg_off _ _ _ _ Hret) hcmp0 hNx Htb Hrb48 HrbN
+      v3rpc.maxTxnOpsOk_default (by simpa using Hret) hcmp0 hNx Htb Hrb48 HrbN
       hblen' hpfx hΦs ⟨fgp, Hfgp, rfl⟩ Hdirok (peerURLsDir_httpURL dir id peerAddr Hdirok Hdir)
       (etcdURLsFit_httpURL peerAddr Hpf) (etcdURLsFit_httpURL client Hcf)
       (raftNode.bootCfg_of _ rfl) (by rw [hvs]; exact Hdirps)
@@ -549,10 +552,11 @@ theorem newServerMode.wp_proofRestart
   · iapply srvLeaseRd_of_srvInvAt srv E false _ $$ Hlsrv
   -- the data directory, the slot's (the literal's fields)
   icases srvStop.dataDir srv _ E γrn γk (memberDataDir name) rfl (srvWalDirOf_lit _) $$ Hkeep with ⟨#Hddir, Hkeep⟩
+  icases srvStop.retention srv _ E γrn γk $$ Hkeep with ⟨#Hret, Hkeep⟩
   iapply HΦ
   iright
   isplitr; · ipureintro; rfl
-  iframe Htok Hddir
+  iframe Htok Hddir Hret
   iexists ρ', E₀
   isplitr; · ipureintro; exact Hρ'
   iunfold memberBuiltR

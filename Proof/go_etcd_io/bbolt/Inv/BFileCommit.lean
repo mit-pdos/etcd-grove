@@ -11,9 +11,9 @@ write's crash branch; Lean-first, no Rocq counterpart).
   resource with it by the caller's update (W3: the client's `Commit` update fires there).
 * `wp_bWriteMetaC`: the meta page's `WriteAt` in crash mode (`os.File.WriteAt.specCrashILR`, the
   obligation from `bDur_write_meta`); it lands whole (crash mode records `FsNoErr`).
-* `wp_bFdatasyncC`: the commit's second `fdatasync` in crash mode
-  (`syscall.Fdatasync.specCrashILAR`: the value moves to idle at `C'` as the sync lands,
-  `bDur_sync_commit`), back to `bMeta p C' [] m'`.
+The commit's second `fdatasync` in crash mode (the value moves to idle at `C'` as the sync lands,
+`bDur_sync_commit`, back to `bMeta p C' [] m'`) is `fdatasync.wp_C` (`Inv/SyncUses.lean`, over
+`fdatasync`'s one spec, #88).
 -/
 module
 
@@ -177,7 +177,7 @@ invariant's client resource moves with the value by the caller's `U` (W3: `Commi
 there, `Commit/Step.lean`'s `cp_fire_crash`), which also gives `Q`. -/
 theorem bMeta_commit (p : BFile) (c : CsN) (hc : p.cs = some c) (C C' : CommitSt) (m : OsMeta) (ms : MapSt)
     (S : List Nat) (g : Nat → List w8)
-    (htx : C'.txid = C.txid + 1) (htx2 : C'.txid < 2 ^ 62)
+    (htx : C'.txid = C.txid + 1) (htx2 : C'.txid < 2 ^ 63)
     (hsl : ∀ i, i % 2 ≠ C'.txid % 2 → C'.slot i = C.slot i)
     (hmok : C'.metaOk) (htree : treeOK C') (hfl : C'.flpg = none)
     (hpg : ∀ id pg, C'.pages !! id = some pg → C.pages !! id = some pg ∨
@@ -320,123 +320,6 @@ theorem wp_bWriteMetaC (hWC : os.File.WriteAt.specCrashILR (GF := GF) (hG := hG)
   iframe Hys
   rw [show data.length = xs.length by omega]
   iexact Hg
-
-/-! ## The commit's second sync -/
-
-/-- **The commit's second `fdatasync` in crash mode** (see the file header): the meta page's bytes
-(its slot, written whole) the only ones not durable; the value moves to idle at `C'`. -/
-theorem wp_bFdatasyncC (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG))
-    (fd : w64) (dq : DFrac) (d : OsFd) (p : BFile) (c : CsN) (hc : p.cs = some c)
-    (C' C : CommitSt) (m : OsMeta) (o : Nat) (ys : List ByteG) (hd : d.ino = p.ino)
-    (hns : bNsOk p) (ho : o = 4096 * (C'.txid % 2)) (hys : ys.map Prod.fst = C'.slot C'.txid) :
-    {{ osInv (GF := GF) ∗ bCsInv p ∗ osFd (GF := GF) fd dq d ∗ bMetaCm p C' C [(o, 4096)] m ∗
-        bBytes p o (DFrac.own 1) ys }}
-      (App (Val (@! syscall.Fdatasync)) (Val #fd))
-    {{ (e : w64), RET #(errnoErr e); osFd fd dq d ∗ ⌜e = 0⌝ ∗
-        ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p C' [] m' ∗ bBytes p o (DFrac.own 1) ys' ∗
-          ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }} := by
-  iintro %Φ ⟨#Hos, #Hinv, Hfd, Hm, Hys⟩ HΦ
-  ihave #Hci := bCsInv_some p c hc $$ Hinv
-  icases bMetaCm_own p c hc C' C [(o, 4096)] m $$ Hm with ⟨%bs, %a, Hown, Ha, %Hf⟩
-  obtain ⟨hph, hcur, hprev, hdur, hfs⟩ := Hf
-  imod csOwnILR_ok (bR c.cg) c.N p.ino c.g c.ga c.gc bCsOk ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-    $$ Hci Hown with ⟨Hown, %Hok⟩
-  have hD : BDur a ⟨m, bs, 0, 0, .idle⟩ := Hok.1 hfs
-  have hbl : bs.length = m.size := hD.1.1
-  have hCk := ((bDur_commit_iff hph).1 hD).2
-  have hRc := hCk.2.1
-  have h3 := refImg_hwm hRc
-  have hsz : 12288 ≤ m.size := by
-    have := Nat.mul_le_mul_right 4096 h3
-    have : a.cur.hwm * 4096 ≤ m.lo := hCk.2.2.2.2.2.2.2.2.2.1
-    have : m.lo ≤ m.size := hD.1.2.2.1
-    omega
-  have hp2 : C'.txid % 2 < 2 := Nat.mod_lt _ (by omega)
-  have hyl : ys.length = 4096 := by
-    have := congrArg List.length hys; simp only [List.length_map] at this
-    rw [this]; have := slot_length hRc.mok C'.txid; rw [hcur] at this; exact this
-  have hdq : p.dq (DFrac.own 1) = DFrac.own (1 : Qp).half := by unfold BFile.dq; rw [hc]; rfl
-  let R : List (Nat × List ByteG) := [(o, ys)]
-  have hin : ∀ r ∈ R, r.1 + r.2.length ≤ m.size := by
-    intro r hr; simp only [R, List.mem_singleton] at hr; subst hr; show o + ys.length ≤ _; omega
-  ihave HR : bRanges p R $$ [Hys]
-  · unfold bRanges; simp only [R]; iapply BigSepL.bigSepL_singleton.2; iexact Hys
-  icases (bRanges_os p R).1 $$ HR with ⟨HR, HG⟩
-  rw [hdq]
-  imod ranges_agree c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) ⟨m, bs, 0, 0, .idle⟩ a ⊤ CoPset.subseteq_top
-    (DFrac.own (1 : Qp).half) R (fun r hr => by show _ ≤ bs.length; rw [hbl]; exact hin r hr)
-    $$ Hci Hown HR with ⟨Hown, HR, %hag⟩
-  have hdisj : RDisj R := List.pairwise_singleton _ _
-  have hruns : ∀ r ∈ R, r.1 + r.2.length ≤ bs.length ∧ r.2 = (bs.drop r.1).take r.2.length :=
-    fun r hr => ⟨by rw [hbl]; exact hin r hr, hag r hr⟩
-  have hys' : ys = (bs.drop o).take 4096 := by
-    have := hag (o, ys) List.mem_cons_self; rw [hyl] at this; exact this
-  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) bs R hruns hdisj).1 $$ HR
-  have hw : ∀ k < 4096, (bs[4096 * (a.cur.txid % 2) + k]?).map Prod.fst =
-      some (xb a.xcur (4096 * (a.cur.txid % 2) + k)) := by
-    intro k hk
-    have hb : o + k < bs.length := by omega
-    have h1 : (bs[o + k]?).map Prod.fst = (C'.slot C'.txid)[k]? := by
-      rw [← hys, List.getElem?_map, hys', List.getElem?_take, if_pos hk, List.getElem?_drop]
-    have h2 : C'.slot C'.txid = bytesAt a.xcur o 4096 := by
-      rw [← hcur, refImg_slot hRc, hcur, ← ho]
-    have hxl := hRc.len
-    have hxb : o + k < a.xcur.length := by
-      have := Nat.mul_le_mul_right 4096 h3; omega
-    rw [hcur, ← ho, h1, h2, bytesAt_getElem? _ _ _ _ hk]
-    exact (xb_some _ _ hxb).symm
-  let a' : BAbs := ⟨a.cur, a.prev, a.xcur, a.xprev, .idle⟩
-  have hok : bCsOk a' (csSynced m [] [] bs 0 0) := fun _ =>
-    bDur_sync_commit a hph m [] [] bs 0 0 (fun y hy => by cases hy) (by simpa using hD)
-      (by simpa using hw)
-  have hcov' : ∀ b, b < m.size → m.dlo ≤ b → b < m.dhi →
-      rMask R b = true ∨ ∃ x, bs[b]? = some x ∧ x = durB x.1 := by
-    intro b hb _ _
-    by_cases hL : o ≤ b ∧ b < o + 4096
-    · left; exact rMask_true.2 ⟨(o, ys), List.mem_cons_self, by show o ≤ b ∧ b < o + ys.length; omega⟩
-    · right
-      have hb' : b < bs.length := by omega
-      refine ⟨bs[b], List.getElem?_eq_getElem hb', ?_⟩
-      refine hdur b bs[b] (List.getElem?_eq_getElem hb') fun r hr => ?_
-      simp only [List.mem_singleton] at hr; subst hr; omega
-  have hni : a.phase ≠ .init := by rw [hph]; intro h; cases h
-  iapply (hSA fd dq d c.N p.ino c.g c.ga c.gc bCsOk (bR c.cg) a a' m bs (rMask R) hd (hns c hc) hcov' hok
-    (bR_phase c.cg a a' rfl rfl hni (by intro h; cases h)))
-    $$ [Hfd Hown HR]
-  · iframe; iframe #
-  inext
-  iintro %e ⟨Hfd, Hr⟩
-  iapply HΦ $$ %e
-  iframe Hfd
-  icases Hr with (⟨%he, Hown, HR⟩ | ⟨%he, -, -⟩)
-  rotate_left
-  · exact absurd hfs he.2
-  isplitr
-  · ipureintro; exact he
-  iexists m.synced, ys.map (fun x => durB x.1)
-  ihave HR := (ranges_mask p.ino (DFrac.own (1 : Qp).half) (bs.map (fun x => durB x.1)) (rDur R)
-    (rDur_runs bs R hruns) (RDisj_rDur R hdisj)).2 $$ [HR]
-  · have e : rMask (rDur R) = rMask R := by
-      funext k
-      simp [rMask, rDur, List.any_map, rIn, Function.comp_def]
-    rw [e]; iexact HR
-  isplitl [Hown Ha]
-  · iapply bMeta_of_own p c hc C' [] m.synced (bs.map (fun x => durB x.1)) a'
-      ⟨rfl, hcur, fun k x hk _ => by
-        obtain ⟨y, -, rfl⟩ := List.mem_map.1 (List.mem_of_getElem? hk); rfl, hfs, xsOne_synced m⟩
-      $$ [Hown Ha]
-    iframe
-  isplitl [HR HG]
-  · simp only [R, rDur, List.map_cons, List.map_nil]
-    iapply (bBytes_os p o (DFrac.own 1) _).2
-    rw [hdq]
-    simp only [List.length_map]
-    icases BigSepL.bigSepL_singleton.1 $$ HR with HR
-    icases BigSepL.bigSepL_singleton.1 $$ HG with HG
-    iframe
-  ipureintro
-  refine ⟨rfl, rfl, ?_⟩
-  simp only [List.map_map]; rfl
 
 end res
 

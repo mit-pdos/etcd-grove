@@ -2,13 +2,13 @@
 
 # Its top-level statement's premises are satisfiable
 
-`premise_sat%` (`Robustness/PremiseSat.lean`): the statement of `Net/Spec/github_com/mit_pdos/etcd_grove/examples/lib/remote/counter/TopLevelRobustness.lean` has premises that hold
+`assumption_sat%` (`Robustness/AssumptionSat.lean`): the statement of `Net/Spec/github_com/mit_pdos/etcd_grove/examples/lib/remote/counter/TopLevelRobustness.lean` has premises that hold
 together with `Robust`'s antecedents: four fresh machines with no listener, no connection, and `DistDeploy`'s addresses (`counterAddrs`, distinct and valid, by evaluation). Checked by `etc/premise-witness.py`.
 -/
 module
 
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.TopLevelRobustness
-public import Robustness.PremiseSat
+public import Robustness.AssumptionSat
 
 @[expose] public section
 
@@ -24,7 +24,7 @@ attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
 
 open Robustness
 
-theorem counter_remote_robust.premisesSat : premise_sat% counter_remote_robust.spec := by
+theorem counter_remote_robust.premisesSat : assumption_sat% counter_remote_robust.spec := by
   intros
   have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), ()))) (freshState ((default : Net.NetLocal), ((), ()))) (freshState ((default : Net.NetLocal), ((), ()))) (freshState ((default : Net.NetLocal), ((), ()))) → m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [system]
   refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0,

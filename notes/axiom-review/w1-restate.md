@@ -120,7 +120,7 @@ by which each of those bytes had been changed." Landing waits for Upamanyu's Eng
 
 **Done (branch `w1-restate/2026-11-29`):**
 - `be2f9b6043`: merge of row 3's line (`row3-dangling-i3/2026-11-29` @ `7799238623`). One conflict,
-  `Spec/go_etcd_io/bbolt/CrashPremise.lean`: row 3's text with crashSizes' premise
+  `Spec/go_etcd_io/bbolt/CrashPremise.lean` (renamed 2026-12-05: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`): row 3's text with crashSizes' premise
   (`∀ s, f.crashSizes s → s = f.size`). The merge also moves the Perennial pin to `284d1037f`.
 - `a7321636b7`: etcd pin `fff4e9f06` -> `7de60dd3c` (`goose-lean-cut-flush/2026-11-29`); retranslated with
   `etc/goose.py --project etcd --src etcd=/shared/tmp/w1-c/etcd --perennial <284d1037f clone>` (no GitHub from

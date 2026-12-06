@@ -281,12 +281,13 @@ theorem isEtcdPutKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) [KM
   ihave Hau := km_write_au γ l0 (.put (putWireOf (opPutModel key val gs))) (KMWritable.keep _) $$ [$Hinv $Hl0]
   iunfold kvOpAu1 at Hau
   iunfold kvAu1 at Hau
-  iapply (v3.kv.wp_Put api γ.kv false todoCtxVal cd key val sl gs
+  ihave #HkvW := client.isKv_W api γ.kv none false $$ Hkv
+  iapply (v3.kv.wp_Put api γ.kv none false todoCtxVal cd key val sl gs
     (kmWriteQ γ l0 (.put (putWireOf (opPutModel key val gs))))) $$ [Hlt Hau]
   · iframe #
     iframe Hlt
     isplitl []
-    · ipureintro; exact ⟨hpan, ht, hl.1⟩
+    · ipureintro; exact ⟨hpan, ht, hl.1, KVOp.inWO_none _⟩
     isplitl [Hau]
     · iexact Hau
     ipureintro; exact hsz

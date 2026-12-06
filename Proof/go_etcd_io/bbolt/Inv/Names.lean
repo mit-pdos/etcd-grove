@@ -7,7 +7,7 @@ past the end); `mkGs` builds the list `Open` returns. bbolt's invariants live un
 namespace `γ.ns`.
 
 The `Inv/` modules do not import `Spec/go_etcd_io/bbolt/Api.lean`, which imports them to seal its
-predicates: they take a name's two parts, the decoded names `B : BNs` (`bnsOf γ.gs`) and the
+predicates: they take a name's two parts, the decoded names `B : BNs` (`bnsOf γ.gs γ.lvl`) and the
 namespace `N` (`γ.ns`), in place of a `BoltName` (U0a deviation, `notes/bbolt-proof-plan.md`).
 -/
 module
@@ -78,7 +78,10 @@ instance CsG.countable : Pos.Countable CsG :=
   `Open` until a `Close`, which deposits it in `closedR`; so the holder knows the database open;
 - `cn`: `dghostVar (Option CsG)`, discarded: the crash invariant's client names (`cnReg`, W3 of
   `plans/bbolt-crash-plan.md`): `none` outside crash mode; what the committed data's crash part
-  (`crashPart`) is relative to. -/
+  (`crashPart`) is relative to.
+
+Not a name: `lvl`, the readers' level (B10, #88: `BoltName.lvl`, which `Open` takes from its
+caller): the pool lends a reader slot for a `levelTok lvl` (`isThreadPoolL`). -/
 structure BNs where
   st : GName
   bq : GName
@@ -104,23 +107,28 @@ structure BNs where
   nf : GName
   clo : GName
   cn : GName
+  lvl : Nat
   deriving Inhabited
 
-/-- The names of a `BoltName`'s list `gs` (`γ.gs`), by position. -/
-def bnsOf (gs : List GName) : BNs :=
+/-- The names of a `BoltName`'s list `gs` (`γ.gs`), by position, with its readers' level `l`
+(`γ.lvl`). -/
+def bnsOf (gs : List GName) (l : Nat) : BNs :=
   ⟨gs.getD 0 default, gs.getD 1 default, gs.getD 2 default, gs.getD 3 default,
    gs.getD 4 default, gs.getD 5 default, gs.getD 6 default, gs.getD 7 default,
    gs.getD 8 default, gs.getD 9 default, gs.getD 10 default, gs.getD 11 default,
    gs.getD 12 default, gs.getD 13 default, gs.getD 14 default, gs.getD 15 default,
    gs.getD 16 default, gs.getD 17 default, gs.getD 18 default, gs.getD 19 default,
-   gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default⟩
+   gs.getD 20 default, gs.getD 21 default, gs.getD 22 default, gs.getD 23 default, l⟩
 
-/-- The list of names `Open` returns (`⟨mkGs B, N⟩` is the database's `BoltName`). -/
+/-- The list of names `Open` returns (`⟨mkGs B, N, B.lvl⟩` is the database's `BoltName`). -/
 def mkGs (B : BNs) : List GName :=
   [B.st, B.bq, B.cur, B.fl, B.rds, B.fltx, B.mtok, B.map, B.out, B.mlk, B.wv, B.txs, B.dbl,
     B.cls, B.t0, B.pool, B.mln, B.byt, B.fpb, B.opn, B.spr, B.nf, B.clo, B.cn]
 
-theorem bnsOf_mkGs (B : BNs) : bnsOf (mkGs B) = B := rfl
+/-- `bnsOf`'s level is its argument. -/
+@[simp] theorem bnsOf_lvl (gs : List GName) (l : Nat) : (bnsOf gs l).lvl = l := rfl
+
+theorem bnsOf_mkGs (B : BNs) : bnsOf (mkGs B) B.lvl = B := rfl
 
 /-! ## Namespaces (under the client's `N = γ.ns`) -/
 
@@ -143,7 +151,9 @@ def poolN (N : Namespace) : Namespace := N .@ "pool"
 - `done`: `ghostVar Bool`, the transaction is closed (½ `txsInv`, ½ the exclusive part);
 - `pg`: `ghostMap Nat Unit`, the writer's page tokens (`txShape`, `Inv/Shape.lean`);
 - `vw`: `ghostMap Loc View`, discarded fragments: the transaction's view at each base it had
-  (`viewOf`, what `txBytes` and `boltCur` are relative to). -/
+  (`viewOf`, what `txBytes` and `boltCur` are relative to);
+- `mg`: `dghostVar Unit`, a reader's `managed` token (`mgOwn`, B2 `DB.View`): a discarded share
+  plus owned shares, the owned part never whole together with the discarded one. -/
 structure TxNames where
   v : GName
   ex : GName
@@ -153,16 +163,17 @@ structure TxNames where
   done : GName
   pg : GName
   vw : GName
+  mg : GName
   deriving Inhabited, DecidableEq
 
 instance TxNames.countable : Pos.Countable TxNames :=
-  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw))
+  countableOfLeftInverse (fun n => (n.v, n.ex, n.bk, n.rbk, n.nl, n.done, n.pg, n.vw, n.mg))
     (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
-      p.2.2.2.2.2.2.2⟩)
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2⟩)
     (fun _ => rfl)
 
 /-- Where a read transaction's (`mmaplock`, `statlock`) reader-token pair comes from (round 4,
-N5): lent by the pool for a `threadTok`, or the writer side's spare pair (`freepages`). -/
+N5): lent by the pool for a `levelTok B.lvl`, or the writer side's spare pair (`freepages`). -/
 inductive PairSrc where
   | loan
   | spare

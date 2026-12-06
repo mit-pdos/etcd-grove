@@ -106,16 +106,18 @@ def kvDepPreM (_on : Bool) (d : KVDep GF) (q : KVReq) : Prop :=
 
 /-- **What a request must be, in the auth mode `on` and the lease mode `lm`** (auth-lease S4 item 5):
 `kvDepPreM`'s, leases admitted with auth on at the revocable lease mode (`kvDepPreL`). -/
-def kvDepPreML (on : Bool) (lm : lease.Mode) (d : KVDep GF) (q : KVReq) : Prop :=
-  kvDepPreL (on = true ∧ lm = .revocable) d q
+def kvDepPreML (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq) : Prop :=
+  kvDepPreL (on = true ∧ lm = .revocable) d q ∧
+    -- (FIT (A) step 2, #81) a put's and a writing transaction's writes within the workload
+    kvReqInWO wl q
 
-theorem kvDepPreML_of_M (on : Bool) (lm : lease.Mode) (d : KVDep GF) (q : KVReq)
-    (h : kvDepPreM on d q) : kvDepPreML on lm d q :=
-  kvDepPreL_of_pre _ d q h
+theorem kvDepPreML_of_M (on : Bool) (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
+    (h : kvDepPreM on d q) (hw : kvReqInWO wl q) : kvDepPreML on lm wl d q :=
+  ⟨kvDepPreL_of_pre _ d q h, hw⟩
 
-theorem kvDepPreML_of_on (lm : lease.Mode) (d : KVDep GF) (q : KVReq) (h : kvDepPreOn lm d q) :
-    kvDepPreML true lm d q :=
-  kvDepPreL_mono _ _ (fun h' => ⟨rfl, h'⟩) d q h
+theorem kvDepPreML_of_on (lm : lease.Mode) (wl : Option KVWl) (d : KVDep GF) (q : KVReq)
+    (h : kvDepPreOn lm d q) (hw : kvReqInWO wl q) : kvDepPreML true lm wl d q :=
+  ⟨kvDepPreL_mono _ _ (fun h' => ⟨rfl, h'⟩) d q h, hw⟩
 
 /-- **A successful `Range` of `o` with auth on** (`rangeAnsOkM` with auth on). -/
 abbrev rangeAnsOkOn (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
@@ -441,14 +443,16 @@ writing transaction's error answer that is one of protobuf's marshal errors is n
 (`passL`: `propErrIs`' marshal disjunct carries `notCtxTree`; every other error of theirs is an
 `*errorString` or `context.DeadlineExceeded`'s value, `marshalHint_of_propErrIs`,
 `notMarshal_of_appliedErrPut`/`Txn`). -/
-def srvKVAnsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
-    (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) : KVAns GF where
+def srvKVAnsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl)
+    (c : w64) (F : mvcc.Log) (d : KVDep GF) (n : Nat) (tok : Option GoString) : KVAns GF where
   call ctx := iprop(srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ kvDepOwnM on s E ρ γr tok d ∗
     srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
-    □ (⌜on = true⌝ → auth.ctxToken ctx tok))
+    □ (⌜on = true⌝ → auth.ctxToken ctx tok) ∗
+    -- (FIT (A) step 2, #81) the cluster's workload (auth off: its pin; on: `none`)
+    kvWlIsM on ρ.kv wl)
   pre q := (match q with
     | .txn cs ts es => txnInModel cs ts es
-    | _ => True) ∧ kvDepPreML on ρ.kv.lm d q
+    | _ => True) ∧ kvDepPreML on ρ.kv.lm wl d q
   ok q resp _h r := iprop(srvRdCall s E γr c ∗ match q with
     | .put o => iprop(putAppliedOk s E ρ.rd F o (opDepQ d) resp r ∗
         (⌜on = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o)))
@@ -507,11 +511,11 @@ theorem kvDep_of_depM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
 theorem putPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) (d : KVDep GF) (o : OpFull) (Gb : apply.HeaderModel → IProp GF)
     (hGb : on = true → ∀ hm, Gb hm ⊢ hdrBoundT (srvTLSId s) E.authMode tok hm)
-    (hd : kvDepPreML on ρ.kv.lm d (.put o)) :
+    (wl : Option KVWl) (hd : kvDepPreML on ρ.kv.lm wl d (.put o)) :
     kvDepOwnM on s E ρ γr tok d ⊢ putPermitM on ρ.raft ρ.kv Gb o (opDepQ d) := by
   have hd1 := hd
   simp only [kvDepPreML, kvDepPreL] at hd1
-  obtain ⟨⟨Q, rfl⟩, hl⟩ := hd1
+  obtain ⟨⟨⟨Q, rfl⟩, hl⟩, -⟩ := hd1
   cases on with
   | false =>
     have hl0 : o.leaseID = W64 0 := hl.resolve_right (fun h => by cases h.1)
@@ -536,16 +540,16 @@ theorem deletePermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     (γr : ReadNames) (tok : Option GoString) (d : KVDep GF) (o : OpFull)
     (Gb : apply.HeaderModel → IProp GF)
     (hGb : on = true → ∀ hm, Gb hm ⊢ hdrBoundT (srvTLSId s) E.authMode tok hm)
-    (hd : kvDepPreML on ρ.kv.lm d (.deleteRange o)) :
+    (wl : Option KVWl) (hd : kvDepPreML on ρ.kv.lm wl d (.deleteRange o)) :
     kvDepOwnM on s E ρ γr tok d ⊢ deletePermitM on ρ.raft ρ.kv Gb o (opDepQ d) := by
   have hd1 := hd
   simp only [kvDepPreML, kvDepPreL, kvDepPre] at hd1
-  obtain ⟨Q, rfl⟩ := hd1
+  obtain ⟨⟨Q, rfl⟩, -⟩ := hd1
   cases on with
   | false =>
     iintro H
     simp only [deletePermitM]
-    iapply deletePermit_of_dep ρ γr _ o hd
+    iapply deletePermit_of_dep ρ γr _ o hd.1
     iapply kvDepOwnM_false $$ H
   | true =>
     iintro H
@@ -594,17 +598,17 @@ variable [v3_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- **`raftKV`'s `DeleteRange` conjunct in the server's auth mode, from
 `EtcdServer.DeleteRange.spec`**. -/
 theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM E.authOn s E ρ ⊢
-      kvDeleteOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      kvDeleteOk s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, #Hsrv⟩
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
-  have hd : kvDepPreML E.authOn ρ.kv.lm d (.deleteRange o) := Hok.2.2
+  have hd : kvDepPreML E.authOn ρ.kv.lm wl d (.deleteRange o) := Hok.2.2
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, -⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
   subst Hci
@@ -612,12 +616,12 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe #; iframe Hrd Hard Hcred
     -- the gate is `DeleteRange.spec`'s, as in the put
-    iapply deletePermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb hd $$ Hdep
+    iapply deletePermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb wl hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
   ihave Hrc := Hrc $$ Hard
   iapply HΦ
   iunfold kvAnswer
-  icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit,
+  icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
     Hcok, Hrcpt, %Hwf, HQv, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
   · obtain ⟨Hwire, Hop', Hnz, Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
     have Hrq : rq' = apply.withHeader (irrDeleteRange o) hm := Hwire
@@ -653,7 +657,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     iframe Hrd
     iunfold deleteApplied
     iexists hm, rq', op', x, x', l, skip
-    iframe Hcert HMint Hwit Hcok Hrcpt HQv
+    iframe Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
     isplitr
     · ipureintro; exact ⟨Hwire, Hop', Hnz, Hstep, rfl, HFx, Hlen.1, Hlen.2⟩
     simp only [apply.deleteOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
@@ -876,8 +880,8 @@ theorem rangeErrOther_facts (e kf kc : GoInterface) (hne : e ≠ GoInterface.nil
       (globalAddr _root_.Perennial.context.DeadlineExceeded ↦□ x : IProp GF)) -∗
       ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs x m ∗ ⌜rangeErrMsgOk m⌝) $$ []
   · iintro !> %x (#Hx | #Hx)
-    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact Hdcn
-    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact Hdde
+    · icombine Hx Hcn gives %h; subst h; iexists mcn; iframe Dcn; ipureintro; exact ⟨Hdcn.1, Hdcn.2.1⟩
+    · icombine Hx Hde gives %h; subst h; iexists mde; iframe Dde; ipureintro; exact ⟨Hdde.1, Hdde.2.1⟩
   icases H with (#Hau | #Hrd | #Hk)
   · -- an auth package variable
     iunfold authErrVarIs at Hau
@@ -1232,7 +1236,7 @@ theorem propErrIs_ne_keyNotFound (e kn : GoInterface) (hne : e ≠ GoInterface.n
   icases Hei with ⟨-, -, #Hcells⟩
   iunfold propErrIs at H
   icases H with (#Hn | #Hau | ⟨%Hm, -⟩ | ⟨%X, %HX, #HXe⟩)
-  · iunfold nodePropErrIs at Hn
+  · iunfold raftPropErrIs at Hn
     icases Hn with (%Hn | #Hs | #Hd | #Hc)
     · exact absurd Hn hne
     · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
@@ -1304,7 +1308,7 @@ theorem errMsgP_of_propErrIs (e : GoInterface) (hne : e ≠ GoInterface.nil) :
   icases Hei with ⟨-, #Hev, -⟩
   iunfold propErrIs at H
   icases H with (#Hn | #Hau | ⟨%Hm, #HM, -⟩ | ⟨%X, %HX, #HXe⟩)
-  · iunfold nodePropErrIs at Hn
+  · iunfold raftPropErrIs at Hn
     icases Hn with (%Hn | #Hs | #Hd | #Hc)
     · exact absurd Hn hne
     · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
@@ -1698,7 +1702,7 @@ theorem marshalHint_of_propErrIs (e : GoInterface) :
   iintro #Pr #Pa #Pe #H
   iunfold propErrIs at H
   icases H with (#Hn | #Hau | ⟨-, -, #Hnc⟩ | ⟨%X, %HX, #HXe⟩)
-  · iunfold nodePropErrIs at Hn
+  · iunfold raftPropErrIs at Hn
     icases Hn with (%Hn | #Hs | #Hd | #Hc)
     · subst Hn; iintro !> %hM; exact absurd hM not_marshalErrIs_nil
     · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
@@ -1949,9 +1953,9 @@ theorem rangeErrDesc_of_grpcErrOut (on : Bool) (E : apply.AEnv GF) (γr : ReadNa
   iintro #Pv #Pm #Pa #Pe #H #G
   ihave #Hv : (go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.v3rpcInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Pv
-  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd⟩
+  icases Hv with ⟨-, -, -, -, -, -, -, -, #Hcd, -⟩
   iunfold grpcErrOut at G
-  icases G with ⟨%mp, %M, %kf, %kc, -, -, #Hkf, #Hkc, #HM, #Hbr⟩
+  icases G with ⟨%mp, %M, %kf, %kc, %ka, -, -, #Hkf, #Hkc, #HM, -, -, #Hbr⟩
   ihave %HM0 : ⌜(M !! kf).isSome ∧ (M !! kc).isSome⌝ $$ []
   · iunfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.grpcErrMapOk at HM
     icases HM with ⟨%h, -⟩
@@ -2147,7 +2151,7 @@ theorem passSrcIs_of_propErrIs (e : GoInterface) :
   iintro #Pr #Pa #Pe #H
   iunfold propErrIs at H
   icases H with (#Hn | #Hau | ⟨%hM, -, -⟩ | ⟨%X, %HX, #HXe⟩)
-  · iunfold nodePropErrIs at Hn
+  · iunfold raftPropErrIs at Hn
     icases Hn with (%Hn | #Hs | #Hd | #Hc)
     · iunfold passSrcIs; ileft; ipureintro; exact Hn
     · ihave ⟨#CS, -⟩ := raftPropErrCells $$ Pr
@@ -2674,30 +2678,32 @@ theorem txnErrDesc_of_grpcErrOut (t : TxnModel) (Q : KVState → IProp GF) (L : 
 /-- **`raftKV`'s `Put` conjunct in the server's auth mode, from `EtcdServer.Put.spec`** (the auth
 component's stage 4). -/
 theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM E.authOn s E ρ ⊢
-      kvPutOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      kvPutOk s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, #Hsrv⟩
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
-  have hd : kvDepPreML E.authOn ρ.kv.lm d (.put o) := Hok.2.2
+  have hd : kvDepPreML E.authOn ρ.kv.lm wl d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK, #Hpin⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, Hcred, Hrd⟩
   subst Hci
   ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
+  wp_apply hPut s E ρ wl ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
   · iframe #; iframe Hrd Hard Hcred
+    isplitr
+    · ipureintro; exact hd.2
     -- the gate is `Put.spec`'s, found by unification (off, the permit ignores it)
-    iapply putPermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb hd $$ Hdep
+    iapply putPermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb wl hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
   ihave Hrc := Hrc $$ Hard
   iapply HΦ
   iunfold kvAnswer
-  icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit, Hcok,
+  icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hrtc, #Hcert, HMint, #Hwit, Hcok,
     Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
   · obtain ⟨Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
     subst Herr
@@ -2734,7 +2740,7 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     iframe Hrd
     iunfold putApplied
     iexists hm, x, x', l, skip
-    iframe Hcert HMint Hwit Hcok Hrcpt HQv
+    iframe Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
     isplitr
     · ipureintro; exact ⟨Hstep, rfl, HFx, Hlen.1, Hlen.2⟩
     simp only [apply.putOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
@@ -2807,16 +2813,16 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
 /-- **`raftKV`'s `Range` conjunct in the server's auth mode, from `EtcdServer.Range.spec`** (in a
 mode other than `.any`, with the store's range check as the server keeps it, `srvAuthLb`). -/
 theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
-      kvRangeOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      kvRangeOk s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvRangeOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   simp only [srvKVAnsM]
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK⟩
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, -⟩
   ihave #Hdep' := kvDep_of_depM E.authOn s E ρ γr tok d $$ Hdep
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hct, Hcred, Hlt⟩
@@ -2832,7 +2838,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
   icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hre, #HaE, #HrO, -⟩)
   · obtain ⟨rfl, Hrn⟩ := Herr
     iunfold rangeReadOkM at Hok'
-    icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown⟩
+    icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hres, Hown, #Hrtc⟩
     imod depQ_leases_none E.authOn o.base.serializable E γr log _ $$ Hcore HQl with HQl
     imodintro
     iapply HΦ
@@ -2861,7 +2867,7 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
     isplitl [Hcok Hlin HQl]
     · iunfold rangeAnsOkM
       iexists log
-      iframe Hcert Hcok Hrcp Hres Hlin HQl
+      iframe Hcert Hcok Hrcp Hres Hlin HQl Hrtc
       ipureintro; exact ⟨Hlen.1, Hlen.2.1, Hlen.2.2.1, rfl, Hlen.2.2.2⟩
     iintro %hon
     iunfold rangeAuthed
@@ -2897,11 +2903,11 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
 /-- **`raftKV`'s `Txn` conjunct in the server's auth mode, from `EtcdServer.Txn.spec`** (as the
 other conjuncts). -/
 theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
-      kvTxnOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      kvTxnOk s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold kvTxnOk
   iintro %ctx %r %cs %ts %es %n' !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
@@ -2909,14 +2915,15 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   obtain ⟨ts', es', hts, hes, hm⟩ := txnModelOf_of_check Hck
   simp only [srvKVAnsM] at Hin ⊢
   simp only [kvDepPreML, kvDepPreL] at Hro
-  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK⟩
+  obtain ⟨Hro, Hrw⟩ := Hro
+  icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK, #Hpin⟩
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hct, Hcred, Hlt⟩
   subst Hci
   ihave #Hrt := txnReqIs_txnRequestIs r cs ts es ts' es' hts hes $$ Hr
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
   have hg := txnGetsOk_of_check _ _ _ _ _ Hck hm Hin
-  have hT := hTxn s E ρ γr c ci cd tok r t (opDepQ d) (rangeDepQM E.authOn γr.kv d) none false F n
+  have hT := hTxn s E ρ γr wl c ci cd tok r t (opDepQ d) (rangeDepQM E.authOn γr.kv d) none false F n
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
@@ -2943,14 +2950,14 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     · iframe #; iframe Hlt Hcred Hrc Hdep
       isplitr
       · simp only [traceutil.ownTraceOpt]; itrivial
-      ipureintro; exact ⟨fun h => h.elim, fun _ => Hdp t hm⟩
+      ipureintro; exact ⟨fun h => h.elim, fun _ => Hdp t hm, Hrw t hm hro⟩
     iapply HΦ
     iunfold kvAnswer
     icases Hres with (⟨%Herr, Hok', #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold txnAppliedOk at Hok'
       simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
-      icases Hok' with ⟨%tw, %hm', %rq', %t', %x, %x', %l, %skip, %Hst, ⟨#Hout, %Hnil⟩, Hhdr, #Hcert, HMint, #Hwit,
+      icases Hok' with ⟨%tw, %hm', %rq', %t', %x, %x', %l, %skip, %Hst, ⟨#Hout, %Hnil⟩, Hhdr, #Hrtc, #Hcert, HMint, #Hwit,
         Hcok, Hrcpt, %Hwf, ⟨%ltq, %Hltq, HQv⟩⟩
       -- (auth-lease S3b D7) the transaction's lease liveness: the handler's answer does not carry it
       ihave HQv : iprop(∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ opDepQ d (kvStateOf x.log lt)) $$ [HQv]
@@ -2996,7 +3003,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
         exact ⟨Hst.1, Hst.2.1, Hst.2.2.1, Hst.2.2.2.1, Hst.2.2.2.2.1, rfl, Hst.2.2.2.2.2.1, Hlen.1, Hlen.2,
           Hst.2.2.2.2.2.2⟩
       simp only [apply.txnOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
-      iframe Hout Hcert HMint Hwit Hcok Hrcpt HQv
+      iframe Hout Hrtc Hcert HMint Hwit Hcok Hrcpt HQv
       try (ipureintro; exact Hwf)
       try (ipureintro; trivial)
     · obtain ⟨-, Hne⟩ := Hre
@@ -3047,7 +3054,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     icases Hres with (⟨%Herr, #Hcls, Hok'⟩ | ⟨%Hne, #HaE, -, #HeR⟩)
     · obtain ⟨rfl, Hrn⟩ := Herr
       iunfold txnReadOkM at Hok'
-      icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hresp, Hown⟩
+      icases Hok' with ⟨%log, #Hcert, Hcok, #Hrcp, %Hlen, Hlin, HQl, #Hresp, Hown, #Hrtc⟩
       imod depQ_leases_none E.authOn (txn.txnSerializable t) E γr log _ $$ Hcore HQl with HQl
       imodintro
       iapply HΦ
@@ -3075,7 +3082,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       isplitl [Hcok Hlin HQl]
       · iunfold txnReadAnsM
         iexists log
-        iframe Hcert Hcok Hrcp Hresp Hlin HQl
+        iframe Hcert Hcok Hrcp Hresp Hlin HQl Hrtc
         ipureintro; exact ⟨Hlen.1, Hlen.2.1, Hlen.2.2.1, rfl, Hlen.2.2.2⟩
       iintro %hon
       iunfold txnAuthed
@@ -3124,11 +3131,11 @@ theorem kvGetOk_of_serverM (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ⊢
-      kvGetOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      kvGetOk s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, #Hsrv, #Hsrd⟩
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
@@ -3205,7 +3212,7 @@ theorem kvGetOk_of_serverM (hKV : EtcdServer.KV.spec (GF := GF) (hG := hG))
 
 /-- **The server's contract in its auth mode, from the server's linked specs** (the auth component's
 stage 4; no premise but the server's facts in its mode, the store's range check, `srvAuthLb`, and a
-mode other than `.any`), at the parameters `srvKVAnsM E.authOn s E ρ γr c F d n tok`. -/
+mode other than `.any`), at the parameters `srvKVAnsM E.authOn s E ρ γr wl c F d n tok`. -/
 theorem raftKV_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG := hG))
     (hRange : EtcdServer.Range.spec (GF := GF) (hG := hG))
@@ -3219,22 +3226,22 @@ theorem raftKV_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hTerm : EtcdServer.Term.spec (GF := GF) (hG := hG))
     (hLead : EtcdServer.Leader.spec (GF := GF) (hG := hG))
-    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ ⌜E.authMode ≠ .any⌝ ∗
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
-      raftKV s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
+      raftKV s (srvKVAnsM E.authOn s E ρ γr wl c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
   iunfold raftKV
   isplitr
-  · iapply kvRangeOk_of_serverM hRange s E ρ γr c F d n tok; iframe #; ipureintro; exact Hany
+  · iapply kvRangeOk_of_serverM hRange s E ρ γr wl c F d n tok; iframe #; ipureintro; exact Hany
   isplitr
-  · iapply kvPutOk_of_serverM hPut s E ρ γr c F d n tok; iframe #
+  · iapply kvPutOk_of_serverM hPut s E ρ γr wl c F d n tok; iframe #
   isplitr
-  · iapply kvDeleteOk_of_serverM hDel s E ρ γr c F d n tok; iframe #
+  · iapply kvDeleteOk_of_serverM hDel s E ρ γr wl c F d n tok; iframe #
   isplitr
-  · iapply kvTxnOk_of_serverM hTxn s E ρ γr c F d n tok; iframe #; ipureintro; exact Hany
-  iapply kvGetOk_of_serverM hKV hsh hP hR hCl hID hMID hTerm hLead s E ρ γr c F d n tok; iframe #
+  · iapply kvTxnOk_of_serverM hTxn s E ρ γr wl c F d n tok; iframe #; ipureintro; exact Hany
+  iapply kvGetOk_of_serverM hKV hsh hP hR hCl hID hMID hTerm hLead s E ρ γr wl c F d n tok; iframe #
 
 /-- A handler's answer under parameters `A'` is one under `A` when `A'`'s answers give `A`'s. -/
 theorem kvAnswer_mono (A A' : KVAns GF) (hR : A.revR = A'.revR)
@@ -3327,18 +3334,19 @@ theorem raftKV_mono (s : Loc) (A A' : KVAns GF) (hR : A.revR = A'.revR)
 server's contract at `srvKVAnsM false` with no auth bound gives it at the off answers `srvKVAns`
 (through `raftKV_mono`: the gated rows dropped, the auth bound `0` free, `authPubLbM_zero`). -/
 theorem raftKV_srvKVAnsM_false (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (c : w64) (F : mvcc.Log) (d : KVDep GF) :
-    raftKV s (srvKVAnsM false s E ρ γr c F d 0 none) ⊢ raftKV s (srvKVAns s E ρ γr c F d) :=
+    (wl : Option KVWl) (c : w64) (F : mvcc.Log) (d : KVDep GF) :
+    raftKV s (srvKVAnsM false s E ρ γr wl c F d 0 none) ⊢ raftKV s (srvKVAns s E ρ γr wl c F d) :=
   raftKV_mono s _ _ rfl (fun _ _ h => False.elim h)
     (fun ctx => by
       simp only [srvKVAns, srvKVAnsM]
-      iintro ⟨Hc, Hrc, Hdep, #HF⟩
+      iintro ⟨Hc, Hrc, Hdep, #HF, #Hpin⟩
       imod kvDepOwnM_of_dep _ s E ρ γr none d $$ Hdep with Hdep
       imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
       imodintro
-      iframe Hc Hrc Hdep HF Hn
+      iunfold kvWlIsM
+      iframe Hc Hrc Hdep HF Hn Hpin
       iintro !> %h; cases h)
-    (fun q h => ⟨h.1, kvDepPreL_of_pre _ d q h.2⟩)
+    (fun q h => ⟨h.1, kvDepPreL_of_pre _ d q h.2.1, h.2.2⟩)
     (fun q resp h r => by
       cases q with
       | put o => simp only [srvKVAns, srvKVAnsM]; iintro ⟨Hrc, Ha, -⟩; iframe
@@ -3377,7 +3385,7 @@ server's contract at `srvKVAnsM true` gives it at `srvKVAnsOn` (through `raftKV_
 opened at `rfl`). -/
 theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (F : mvcc.Log) (d : KVDep GF) (na : Nat) (tok : Option GoString) :
-    raftKV s (srvKVAnsM true s E ρ γr c F d na tok) ⊢ raftKV s (srvKVAnsOn s E ρ γr c F d na tok) :=
+    raftKV s (srvKVAnsM true s E ρ γr none c F d na tok) ⊢ raftKV s (srvKVAnsOn s E ρ γr c F d na tok) :=
   raftKV_mono s _ _ rfl (fun _ _ h => False.elim h)
     (fun ctx => by
       simp only [srvKVAnsOn, srvKVAnsM]
@@ -3386,8 +3394,10 @@ theorem raftKV_srvKVAnsM_true (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       iframe Hc Hrc HF Hn
       isplitl [Hdep]
       · iapply (kvDepOwnM_true s E ρ γr tok d).2 $$ Hdep
-      iintro !> -; iexact Ht)
-    (fun q h => ⟨h.1, kvDepPreML_of_on _ d q h.2⟩)
+      isplitr
+      · iintro !> -; iexact Ht
+      iunfold kvWlIsM; ipureintro; rfl)
+    (fun q h => ⟨h.1, kvDepPreML_of_on _ none d q h.2 (kvReqInWO_none q)⟩)
     (fun q resp h r => by
       cases q with
       | put o =>

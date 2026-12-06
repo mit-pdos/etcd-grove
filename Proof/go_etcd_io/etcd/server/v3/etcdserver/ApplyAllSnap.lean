@@ -60,6 +60,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
     (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
     (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF)) (hx : mvcc.api.mvccBackend_excl.law (GF := GF))
     (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
     (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
     (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
@@ -77,7 +78,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hai : uint.Z ai < uint.Z sv.Metadata'.Index' := by omega
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     have hoffE : E.authMode = .off := hM
     rw [hon] at hch ⊢
@@ -266,10 +268,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
     ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
     · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-        obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+        obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
       iexact Hrdk
     have hoff' : E'.authMode = auth.AuthMode.off := by
-      obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
+      obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hoff
     -- `s.applyEntries(ep, apply)`: no entries
     wp_apply hAE s ep ap es $$ []
     · iframe #
@@ -514,18 +516,18 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           (try wp_auto)
           wp_if_destruct
           · -- The message belongs to the term of this apply batch.
-            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %trivial Hcursor
+            ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
             (try wp_auto)
             -- Installing this snapshot already established the backend index at the apply cursor.
             -- (S2's `mergedCreate_window`) the commit's and the snapshot's contracts
             ihave #HsrvM : isServerM false s γ' ci TM' E' ρ γr $$ []
             · rw [isServerM_false]; iexact Hsrv1
             ihave #HW' : srvWTPool E' γp $$ []
-            · obtain ⟨-, p, P, f, cc, RO, RW, hE⟩ := hbs
+            · obtain ⟨-, p, P, f, cc, RO, RW, γl, hE⟩ := hbs
               rw [hE]
               iunfold srvWTPool at HW
               unfold srvWTPool
-              rw [show (E.onBe p P f cc RO RW).γbe = E.γbe from rfl]
+              rw [show (E.onBe p P f cc RO RW γl).γbe = E.γbe from rfl]
               iexact HW
             icases srvApplyKV_core s E' ρ.wait x' $$ HKV with ⟨%ua, HKVc, HKVk⟩
             -- the apply goroutine's token, lent to the commit
@@ -540,7 +542,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                   rw [hci', hp0]; have := uint_nat_eq sv.Metadata'.Index'; have := Hif.len
                   simp only [List.length_nil, Nat.zero_add]; omega)
               $$ HA'
-            imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe false s
+            imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe false s
                 γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
                 (fun _ => False) (fun _ => True) emp (fun _ h => h.elim)
               $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT]
@@ -644,9 +646,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   ihave #Hkvi := srvKVInvsM_true s E γr $$ HkiM
   ihave #Hkvi2 := Hkvi
   iunfold srvKVInvsOn at Hkvi2
-  icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, -, %Hkvp, -, %Hcmlg, -⟩
+  icases Hkvi2 with ⟨#HkI0, -, #Hrli, -, -, %Hkvp, -, -, -⟩
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
-  have Hcmf := Hcmlg.1
   -- the cluster runs auth on, the member's KV invariant says
   imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI0 with %hao
   -- the applied auth state is the applied log's
@@ -704,8 +705,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   imod snapRecv_imageOnR γr.raft.raft γr E sv.Metadata'.Index' ag D d A x cl _ _ hkb hraft hc0 hch
       hlog0 hai0 hgi hboot hRO r0 hpeers $$ Hkvi Himg Hka HRS Hrc
     with ⟨Hka, HRS, %A', %u, #HA', %Hif, %Hpeer, %Hvot, #Him0, #HCp0⟩
-  -- the applied log's model and compaction revision (`-1`, a mode-on log compacts nothing; the
-  -- apply thread's too, `srvApplyKVOn_crev`)
+  -- the applied log's model and compaction revision (`kvAppliedOn`'s, N3 m3a-ii)
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨HkaL0, %Hch0⟩
   iunfold kvAppliedLOn at HkaL0
@@ -714,10 +714,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       (kvLeases γr.kv A) $$ [Hhi0]
   · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe HA0 Hhi0 Hc0
     ipureintro; exact ⟨He0, Hch0⟩
-  imod kv_log_plainOn γr.raft γr.kv A $$ HkI0 Hrli HA0 with %HplA
-  imod srvApplyKVOn_crev s E γr ρ.wait x _ $$ Hkvi HKV with ⟨HKV, %Hxc⟩
   have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
-    refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A (Hcmf ▸ HplA)]⟩
+    refine ⟨?_, Hch0.2⟩
     unfold kvModel kvFold; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
@@ -824,10 +822,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   -- the apply thread's reader token, at the new environment's store (`beSucc` keeps it)
   ihave Hrdk : mvcc.api.mvccReaders (GF := GF) E'.γ 1 $$ [Hrdk]
   · iapply (show mvcc.api.mvccReaders (GF := GF) E.γ 1 ⊢ mvcc.api.mvccReaders E'.γ 1 by
-      obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
+      obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact .rfl)
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
-    obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
+    obtain ⟨-, _, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
   ihave HKV : srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
@@ -870,7 +868,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iunfold kvAppliedOn
     isplitl
     · rw [hxm]; iexact HkaL
-    ipureintro; rw [hxch, hon, hch]
+    ipureintro; exact ⟨by rw [hxch, hon, hch], hxcr⟩
   imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   imod applied_jumpM true s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
@@ -1080,15 +1078,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         (try wp_auto)
         wp_if_destruct
         · -- The message belongs to the term of this apply batch.
-          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %trivial Hcursor
+          ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
           (try wp_auto)
           -- Installing this snapshot already established the backend index at the apply cursor.
           ihave #HW' : srvWTPool E' γp $$ []
-          · obtain ⟨-, p, P, f, cc, RO, RW, hE⟩ := hbs
+          · obtain ⟨-, p, P, f, cc, RO, RW, γl, hE⟩ := hbs
             rw [hE]
             iunfold srvWTPool at HW
             unfold srvWTPool
-            rw [show (E.onBe p P f cc RO RW).γbe = E.γbe from rfl]
+            rw [show (E.onBe p P f cc RO RW γl).γbe = E.γbe from rfl]
             iexact HW
           icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window
@@ -1106,7 +1104,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                 rw [hci', hp0]; have := uint_nat_eq sv.Metadata'.Index'; have := Hif.len
                 simp only [List.length_nil, Nat.zero_add]; omega)
             $$ HA'
-          imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe true
+          imod mergedCreate_window hsh hPers hReach hImg hj hx hSnap hOn hSave hPut hUR hID hName hSafe true
               s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' (loopOk_of_L hlo') srvTermPos_of_cluster_holds tk
               auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
               (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest
@@ -1136,9 +1134,6 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           ihave HKV := HKVk $$ HKVc HAr
           iunfold apply.applyTok at HthT
           irename HthT => Hrdk
-          -- the apply thread's compaction revision `-1` (the image's log's, a mode-on one)
-          imod kv_log_plainOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %HplA'
-          have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' (Hcmf ▸ HplA')
           -- the merged message sent: of a term committed through the applied index (the batch's
           -- term, `rnRtOk`; not `0`, a `MsgSnap`'s term), certified at the voters' conf state
           iunfold rnRtOk at Hrt
@@ -1164,7 +1159,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
                 (kvAuth γr.kv A') (kvLeases γr.kv A') ∗
               □ (srvNet (GF := GF) γr.raft.raft).img sv.Metadata'.Index' Dm $$ [Hka]
           · iapply (merged_imageOn s γ' ci TM' E' ρ γr γa sv.Metadata'.Index' A' x' _ Dm hM'
-              hlenZ ⟨hc0, hlog0⟩ hcr)
+              hlenZ ⟨hc0, hlog0⟩)
             iframe Hsrv1 Hka Hmimg; ipureintro
             obtain ⟨r0, hQ, hr⟩ := Hst3.1
             exact authBucketsAt_congr _ Dm r0 hr hQ

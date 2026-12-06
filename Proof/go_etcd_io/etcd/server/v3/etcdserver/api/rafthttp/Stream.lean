@@ -384,9 +384,12 @@ def leaseInternalPath : GoString := go!"/leases/internal"
 protobuf-go's encoding of a `leasepb.LeaseInternalResponse` (`EtcdPb.leaseIntRespEnc`, which is
 `pbEncC pbLeaseIntRespC`) whose `LeaseTimeToLiveResponse` and its `Header` are set, so `TimeToLiveHTTP`'s
 `proto.Unmarshal` gives a response it can dereference. etcd's lease handler meets it on its `200`
-(`proto.Marshal` of `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, ...}}`). -/
+(`proto.Marshal` of `&leasepb.LeaseInternalResponse{LeaseTimeToLiveResponse: {Header: {}, ...}}`). (T5(b),
+2026-12-05, ledger) Its unknown fields valid at every level (`leaseIntRespUfValid`, what `proto.Marshal`'s `roC`
+gives), so that `proto.Unmarshal` of `w` gives `c` back (`UnmarshalPb`'s uniqueness clause) and the set
+`LeaseTimeToLiveResponse` is what the client dereferences. -/
 def leaseTTLBodyOk (w : List w8) : Prop :=
-  ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧
+  ∃ c : EtcdPb.LeaseIntRespC, w = EtcdPb.leaseIntRespEnc c ∧ EtcdPb.leaseIntRespUfValid c ∧
     ∃ t h, c.ttlResp = some t ∧ t.header = some h
 
 end leaseInternal
@@ -562,15 +565,40 @@ its one-shot part under the request's ticket (`pipeDeposit`, as a pipeline reque
 withdraws it once) and the image's certificate `□ N.img i D`. The sender's body is
 `io.MultiReader` of the envelope's buffer and the merged message's reader (`readerStreams`), whose
 stream contract is this one; what the handler decodes of the prefix is `st`, and what
-`SaveDBFrom` saves of the rest an image of `D`. -/
+`SaveDBFrom` saves of the rest an image of `D`.
+
+(#88, the fix of `SaveDBFrom`'s receipt, coordinator-E 7453319411) **The images' txid is at most `T`,
+with `⧖ T`**: every complete stream's image has its txid at most `T` (`boltImageLe t T`, beside
+`boltImage t D` in `Φ`'s clause), and `⧖ T` is the time receipt of the sender's read transaction
+(bbolt's `boltTx_le`, carried by the proved sender chain: `Tx.WriteTo`, `snapshot.WriteTo`,
+`newSnapshotReaderCloser`, `createMergedSnapshotMessage`, `netSnapBundle`, `snapBundleTo`,
+`Transport.SendSnapshot`, `snapshotSender.send`). The receiver's `SaveDBFrom` takes the two for the
+saved file's receipt. Sound because a time receipt is a fact of the run, not of a machine
+(`notes/axiom-review/savedbfrom-rcpt.md`, "Fix"; the non-author review of receipts' globality), under
+these conditions:
+1. **One distributed adequacy.** Every machine of the theorem using the transfer is proved under one
+   `GooseGlobalGS` (Perennial's `goose_dist_*`/`dist_soundness`, or one process): the receipts are its
+   one counter of the steps of all machines, whose bound `receiptBound GF` is one number. Composing
+   per-machine adequacy results would make a transferred `⧖` meaningless.
+2. **Only counted steps mint `⧖`.** `T`'s receipt comes from bbolt's invariant (every commit a
+   counted step); no axiom (the http boundary, `SaveDBFrom`) produces `⧖ T` or `boltImageRcpt` from
+   data or on receipt of a message: `SaveDBFrom` only consumes `⧖ T`.
+3. **`T` is tied to the bytes by the sender** (the condition that matters most): `T` is bound in the
+   same existential as `Φ`'s clause, `Φ` fixed by the sender with `T` (the pipe's reader's contract
+   is made with `T` before the write); never a free-standing `∃ T, ⧖ T` with the txid relation supplied
+   elsewhere, which would let a receipt of a small `T` vouch for a stream of another origin.
+4. **The receiver keeps it persistently** (`boltImageRcpt`, `fileRcpt`: "txid ≤ c with `⧖ c`"): a `⧖`
+   may be duplicated on any number of machines; nothing converts it to `⧗`.
+5. **A lower bound only**: `⧖ T` says the run's step count reached `T` (`T < receiptBound GF`); the
+   receiver may not read it as a bound on its own steps or on the time since its restart. -/
 def snapSReq (Rh : RaftHttp GF) (R : http.HReq) (γk : GName) (Pre Φ : List w8 → Prop) :
     IProp GF :=
-  iprop(∃ (st : MsgSt) (bs : List w8) (sn : SnapshotM) (D : backend.Data),
+  iprop(∃ (st : MsgSt) (bs : List w8) (sn : SnapshotM) (D : backend.Data) (T : Nat),
     ⌜MsgWireOk st bs ∧ MsgEnc st bs ∧ bs.length < 2 ^ 63 ∧ st.msg.To' = Rh.owner R.host ∧
       st.msg.Type' = MsgSnap ∧ st.snap = some sn ∧ st.resps = [] ∧
       (∀ x, Pre x → x <+: msgFrame bs ∨ msgFrame bs <+: x) ∧
-      (∀ x, Φ x → ∃ t, x = msgFrame bs ++ t ∧ backend.boltImage t D)⌝ ∗
-    □ Rh.γn.N.P st ∗ pipeDeposit Rh.γn.N γk st ∗ □ Rh.γn.N.img sn.Metadata'.Index' D)
+      (∀ x, Φ x → ∃ t, x = msgFrame bs ++ t ∧ backend.boltImage t D ∧ backend.boltImageLe t T)⌝ ∗
+    ⧖ T ∗ □ Rh.γn.N.P st ∗ pipeDeposit Rh.γn.N γk st ∗ □ Rh.γn.N.img sn.Metadata'.Index' D)
 
 instance snapSReq_persistent (Rh : RaftHttp GF) (R : http.HReq) (γk : GName)
     (Pre Φ : List w8 → Prop) : Persistent (snapSReq Rh R γk Pre Φ) := by

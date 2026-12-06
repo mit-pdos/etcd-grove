@@ -48,7 +48,9 @@ private theorem bbolt.kvGlue_Tx__Bucket (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     iexfalso; iexact H
   · simp only [backend.txLive, backend.wBkt, onFs_some hfs]
     iintro %Φ ⟨Hl, Hn⟩ HΦ
-    wp_apply (h tx γ q T name n dq) $$ [$Hl $Hn] as %b ⟨Hl, Hn, Hr⟩
+    have h' := h tx γ q T name n dq false
+    simp only [Bool.false_eq_true, ↓reduceIte] at h'
+    wp_apply h' $$ [$Hl $Hn] as %b ⟨Hl, Hn, Hr⟩
     · ipureintro; exact hq
     iapply HΦ; iframe Hl Hn
     iexact Hr

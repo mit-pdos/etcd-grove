@@ -13,8 +13,8 @@ OpGet: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 OpPut: Op__applyOpts
 OpDelete: IsOptsWithPrefix IsOptsWithFromKey Op__applyOpts
 ModRevision:
-proto_Clone:
-cloneCompare: proto_Clone
+proto_ClonePb:
+cloneCompare: proto_ClonePb =pbCmpC_codecOk_linked
 Cmp__Clone: cloneCompare
 Cmp__ensureCompare:
 mustInt64:
@@ -46,7 +46,7 @@ Client__List: Client__List+V =client.client_range_any_law_holds
 Client__List+V: WithRev WithLimit WithRange GetPrefixRangeEnd
 # (K8-61) the optimistic calls the same: `Client__Optimistic*+V` over a client view's `txnLaws`; the
 # in-process specs their instances (`inProc_txnLaws` from the builder's specs and `txn_Commit_st`'s law)
-Client__OptimisticPut: Client__OptimisticPut+V kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_st_law_holds
+Client__OptimisticPut: Client__OptimisticPut+V kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_stW_law_holds
 Client__OptimisticPut+V: v3_WithLease OpPut OpGet ModRevision v3_Compare kvFromTxnResponse
 Client__OptimisticDelete: Client__OptimisticDelete+V kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_st_law_holds
 Client__OptimisticDelete+V: OpDelete OpGet ModRevision v3_Compare kvFromTxnResponse

@@ -296,7 +296,7 @@ theorem plainEntryOn_userAdd {cmp : Bool} {lm : lease.Mode} (m : EntryModel) (hm
     ∀ u, rq.authUserAdd = some u → apply.dispatchKind rq = .authUserAdd →
       u.name.length ≤ backend.maxKeySize := by
   intro u hu hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | ⟨-, hc⟩)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -312,7 +312,7 @@ theorem plainEntryOn_roleAdd {cmp : Bool} {lm : lease.Mode} (m : EntryModel) (hm
     ∀ n, rq.authRoleAdd = some n → apply.dispatchKind rq = .authRoleAdd →
       n.length ≤ backend.maxKeySize := by
   intro n hn hk
-  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | ⟨-, hc⟩)
+  rcases hm h0 hd rq hdec with (((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩) | hc)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -699,7 +699,7 @@ raft's bound (`snapRecv_imageOn`'s); `any`, nothing (excluded by the specs' `E.a
 def snapAuthImgM (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D : backend.Data)
     (A A' : List EntryModel) : Prop :=
   match M with
-  | .off => ((backend.rbData P D).lookup go!"auth").getD ∅ = authBoot ∧
+  | .offN _ => ((backend.rbData P D).lookup go!"auth").getD ∅ = authBoot ∧
       ((backend.rbData P D).lookup go!"authUsers").getD ∅ = ∅ ∧
       ((backend.rbData P D).lookup go!"authRoles").getD ∅ = ∅
   | .on _ => (P.has mvcc.authBI ∧ P.has mvcc.authUsersBI ∧ P.has mvcc.authRolesBI) ∧
@@ -727,7 +727,7 @@ repeats the image's committed log `srvRLogLb … A'`, a pre of `specSnapM` in ev
 def snapAuthResM (M : auth.AuthMode) (s ast : Loc) (RD : IProp GF) (γr : ReadNames)
     (A' : List EntryModel) : IProp GF :=
   match M with
-  | .off => authRecoverOk ast
+  | .offN _ => authRecoverOk ast
   | .on γa => srvAuthSnapOk s γa RD
   | .any => iprop(True)
 

@@ -357,8 +357,8 @@ theorem srvSnapAppliedG_off (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci 
       srvSnapApplied s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   unfold srvSnapAppliedG srvSnapApplied
   iintro ⟨%γ', %TM', %E', %b', %st', %d', %x', %cs', %L, %Hp, H⟩
-  obtain ⟨-, p, P, f, c', RO, RW, rfl⟩ := Hp.1
-  have e : srvOpenQ (E.onBe p P f c' RO RW).authMode = (1 : Qp).half := by
+  obtain ⟨-, p, P, f, c', RO, RW, γl, rfl⟩ := Hp.1
+  have e : srvOpenQ (E.onBe p P f c' RO RW γl).authMode = (1 : Qp).half := by
     show srvOpenQ E.authMode = _; rw [hoff]; rfl
   rw [e, isServerM_false, srvApplyKVM_false, srvRestM_false]
   iexists γ', TM', _, b', st', d', x', cs', L
@@ -395,7 +395,8 @@ theorem srvSnapAppliedM_of_G (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci
       srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl := by
   cases hM : E.authMode with
   | any => exact absurd hM hany
-  | off =>
+  | offN γo =>
+    obtain rfl := E.offN_default hM
     have hon : E.authOn = false := by simp [apply.AEnv.authOn, hM]
     rw [hon]
     exact srvSnapAppliedG_off s ep sv γ ci E ρ γr d A' ss bp γt γn t c rs idm lp al ast cl hM

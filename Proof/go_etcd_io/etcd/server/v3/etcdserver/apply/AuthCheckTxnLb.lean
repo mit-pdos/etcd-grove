@@ -286,7 +286,7 @@ theorem permVerdictFrom_isOn (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo
     (k e : GoString) (op : auth.PermType) (err : GoInterface) :
     auth.permVerdictFrom (GF := GF) M n info k e op err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   cases M with
-  | off => unfold auth.permVerdictFrom; iintro %h; ipureintro; intro _; exact h
+  | offN _ => unfold auth.permVerdictFrom; iintro %h; ipureintro; intro _; exact h
   | on γa => iintro -; ipureintro; intro h; cases h
   | any => iintro -; ipureintro; intro h; cases h
 
@@ -301,7 +301,7 @@ theorem classResFrom_of_permVerdictFrom (M : auth.AuthMode) (n : Nat) (info : au
     iintro H
     iapply classResFrom_on_singleton
     iapply auth.permVerdictFrom_on_nil $$ H
-  | off => iintro -; iapply classResFrom_not_on; intro γa h; cases h
+  | offN _ => iintro -; iapply classResFrom_not_on; intro γa h; cases h
   | any => iintro -; iapply classResFrom_not_on; intro γa h; cases h
 
 /-- **The store's range check no older than `n`, as a class** (G2's freeze, 2026-10-30): the

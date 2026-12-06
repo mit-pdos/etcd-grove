@@ -162,7 +162,8 @@ func TestWellFormed(t *testing.T) {
 			t.Errorf("member %s's id %x refused", m.Name, id)
 		}
 	}
-	// the token provider only with the compactor off
+	// the token provider beside either compactor (the cmp removal's Stage B, 2026-12-06; until then
+	// only with the compactor off)
 	au := []Workload{{Kind: deployment.Auth}}
 	d, err := RandomDeployment("wf", 3, addr, au, testNodes(au))
 	if err != nil {
@@ -170,12 +171,12 @@ func TestWellFormed(t *testing.T) {
 	}
 	bad = d
 	bad.Cfg.CompactorMode, bad.Cfg.Retention = deployment.CompactorRevision, 10
-	if WellFormed(bad) == nil {
-		t.Error("the token provider beside a revision compactor passed")
+	if err := WellFormed(bad); err != nil {
+		t.Errorf("the token provider beside a revision compactor failed: %v", err)
 	}
 	bad.Cfg.CompactorMode, bad.Cfg.Retention = deployment.CompactorPeriodic, int64(time.Second)
-	if WellFormed(bad) == nil {
-		t.Error("the token provider beside a periodic compactor passed")
+	if err := WellFormed(bad); err != nil {
+		t.Errorf("the token provider beside a periodic compactor failed: %v", err)
 	}
 	// the client machines: their number, their addresses
 	kv := []Workload{{Kind: deployment.KV, Clients: 2, Ops: 3}}
@@ -437,7 +438,30 @@ func deployRound(t *testing.T, round int, netns bool, crash string, sz Sizes, de
 		t.Errorf("round %d: %v (work directory kept: %s)", round, res.Err, work)
 		return
 	}
+	for _, l := range res.Lines {
+		if err := cacheNonVacuous(l); err != nil {
+			t.Errorf("round %d: %v", round, err)
+		}
+	}
 	os.RemoveAll(work)
+}
+
+// cacheNonVacuous checks a checked cache workload's result line (client.RunCache's note): its
+// linearizability check saw successful gets of the cache overlapping successful Puts, and gets that
+// read a Put's value. Other lines pass.
+func cacheNonVacuous(l string) error {
+	const pfx = "cache: checked ("
+	if !strings.HasPrefix(l, pfx) {
+		return nil
+	}
+	var puts, gets, overlapping, found int
+	if _, err := fmt.Sscanf(l[len(pfx):], "puts %d, gets %d, overlapping %d, found %d", &puts, &gets, &overlapping, &found); err != nil {
+		return fmt.Errorf("cache: unreadable note in %q", l)
+	}
+	if overlapping == 0 || found == 0 {
+		return fmt.Errorf("cache: vacuous linearizability check: %q", l)
+	}
+	return nil
 }
 
 // TestDist runs random deployments of three members, each with a mix of compatible workloads on

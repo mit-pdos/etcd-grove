@@ -120,7 +120,7 @@ def optsNoErr (v : go_etcd_io.bbolt.Options) : Prop :=
 def optsAtNoErr (l : Loc) (dq : DFrac) (o : OptsM) : IProp GF :=
   iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ optsNoErr v⌝)
 
-/-- **Options under which `Open` puts its file in crash mode** (W6, `Open.specC`): `optsNoErr`, and
+/-- **Options under which `Open` puts its file in crash mode** (W6, `Open.spec` (crash mode)): `optsNoErr`, and
 `NoSync` and `NoGrowSync` off, so that every commit syncs (what `boltSyncs` records). etcd's backend
 sets both off unless `UnsafeNoFsync`. -/
 def optsSyncs (v : go_etcd_io.bbolt.Options) : Prop :=

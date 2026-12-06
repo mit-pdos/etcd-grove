@@ -43,10 +43,17 @@ local macro "ppce_exit" : tactic => `(tactic| (
   isplitr; · ipureintro; simp
   isplitr
   · first | iexact HaTOLF | iexact HaTOCL | iexact HaTO | iexact HaCan
+  isplitr
+  · first
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOLF
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOCL
+      | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTO
+  unfold ctxPropErrIs txn.errVarIs
   first
-    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOLF
-    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTOCL
-    | iapply propErrIs_var _ (by simp [propErrVars]) $$ HeTO))
+    | (ileft; iexists eCan; iframe HeCan; ipureintro; rfl)
+    | (iright; ileft; iexists eTO; iframe HeTO; ipureintro; rfl)
+    | (iright; iright; ileft; iexists eTOLF; iframe HeTOLF; ipureintro; rfl)
+    | (iright; iright; iright; iexists eTOCL; iframe HeTOCL; ipureintro; rfl)))
 
 set_option hygiene false in
 /-- After the leader-failure test: the leader's connectivity. -/
@@ -169,7 +176,10 @@ theorem EtcdServer.parseProposeCtxErr.wp_proof
     iapply HΦ; iframe Hrd; isplitr; · ipureintro; simp
     isplitr
     · iexact HaCan
-    iapply propErrIs_var _ (by simp [propErrVars]) $$ HeCan
+    isplitr
+    · iapply propErrIs_var _ (by simp [propErrVars]) $$ HeCan
+    unfold ctxPropErrIs txn.errVarIs
+    ileft; iexists eCan; iframe HeCan; ipureintro; rfl
 
 end proof
 

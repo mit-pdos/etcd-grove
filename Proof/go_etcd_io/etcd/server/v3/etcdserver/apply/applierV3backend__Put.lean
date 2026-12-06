@@ -46,7 +46,7 @@ theorem apply.applierV3backend.Put.wp_proof
   iunfold apply.putPre at Hpre
   icases Hpre with ⟨%Hrq, #Hr, %L, %Hwt, #Hcp, Hpre⟩
   iunfold apply.mPreAt at Hpre
-  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Hhk, Htie, Hcs⟩
+  icases Hpre with ⟨⟨%c, Hw⟩, Hlive, Hard, Hres, %B, Hbk, Htk, Hhk, Htie, Hcs⟩
   iunfold apply.leasesLiveAt at Hlive
   icases Hlive with ⟨#Hknown, Hu, HltL, HWt⟩
   ihave #Hb' := Hb
@@ -128,7 +128,7 @@ theorem apply.applierV3backend.Put.wp_proof
       · itrivial
       iframe Hw HWt
   icases Hif with ⟨Hau, Hw0⟩
-  ihave Hkb : txn.kvBackend E.γ 1 B (E.Pk B) E.f $$ [Hbk Hhk]
+  ihave Hkb : txn.kvBackend E.γ (1 : Qp).half B (E.Pk B) E.f $$ [Hbk Hhk]
   · iunfold txn.kvBackend; iframe Hbk Hhk
   ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
   · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
@@ -136,7 +136,7 @@ theorem apply.applierV3backend.Put.wp_proof
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
-  wp_apply (hPut todoCtxVal mvcc.neverCd opts.Logger' opts.Lessor' opts.KV' E.γ r o 1 B (E.Pk B)
+  wp_apply (hPut todoCtxVal mvcc.neverCd opts.Logger' opts.Lessor' opts.KV' E.γ r o (1 : Qp).half B (E.Pk B)
       Pre Q Post E.f L (mvcc.leaseItemsOf (mvcc.stateAfter log)) none false _ E.win)
       $$ [$Hkv $Hmr $Hle $Hu $Hr $HlgN $Hkb $Hcs $Hau]
     as %resp %trace %err ⟨Hmr, Hkb, %Htrn, ⟨%te', Htrc⟩, -, Hout⟩
@@ -174,7 +174,7 @@ theorem apply.applierV3backend.Put.wp_proof
     · isplitl []
       · ipureintro; exact Hrn
       ileft; iexact He
-    isplitl [Hw0 Hbk Hhk Htie Hu Hard HltL]
+    isplitl [Hw0 Hbk Htk Hhk Htie Hu Hard HltL]
     · iexists L
       isplitl []
       · ipureintro
@@ -182,7 +182,7 @@ theorem apply.applierV3backend.Put.wp_proof
         intro op hop; rw [hput] at hop; cases hop
         exact ⟨fun _ => rfl, fun _ => Or.inl ⟨Hnl, Hnin⟩⟩
       iapply (apply.kvOwnAt_of_split E log B c L)
-      iframe Hw0 Htie Hbk Hhk Hard Hknown Hu HltL
+      iframe Hw0 Htie Hbk Htk Hhk Hard Hknown Hu HltL
     iright; iframe HPre; ipureintro
     (first | exact ⟨rfl, trivial⟩ | (simp only [apply.Outcome.logAfter]; exact ⟨rfl, trivial⟩) | simp_all [apply.Outcome.logAfter, apply.revokeIds_rejected, apply.grantRest_rejected, apply.revokeRest_rejected])
   · subst Hσ
@@ -204,7 +204,7 @@ theorem apply.applierV3backend.Put.wp_proof
         · isplitl []
           · ipureintro; exact Hrn
           iright; iexact He
-        isplitl [Hw' Hbk Hhk Htie Hu Hard HltL]
+        isplitl [Hw' Hbk Htk Hhk Htie Hu Hard HltL]
         · iexists L
           isplitl []
           · ipureintro
@@ -212,7 +212,7 @@ theorem apply.applierV3backend.Put.wp_proof
             intro op hop; rw [hput] at hop; cases hop
             exact ⟨fun _ => rfl, fun _ => Or.inr ⟨hn, hf⟩⟩
           iapply (apply.kvOwnAt_of_split E log B c L)
-          iframe Hw' Htie Hbk Hhk Hard Hknown Hu HltL
+          iframe Hw' Htie Hbk Htk Hhk Hard Hknown Hu HltL
         ileft; iexact HPost
       · exfalso
         have := Hnps hn
@@ -251,7 +251,7 @@ theorem apply.applierV3backend.Put.wp_proof
       iframe Hres Hresp Hhdr Hrt
       isplitl []
       · ipureintro; exact ⟨Herr, h2, by omega⟩
-      isplitl [Hw' Hbk Hhk Htie Hu Hard HltL]
+      isplitl [Hw' Hbk Htk Hhk Htie Hu Hard HltL]
       · iexists L
         isplitl []
         · ipureintro
@@ -259,7 +259,7 @@ theorem apply.applierV3backend.Put.wp_proof
           intro op hop; rw [hput] at hop; cases hop
           exact ⟨fun h => (hl.elim h.1 h.2).elim, fun h => by cases h⟩
         iapply (apply.kvOwnAt_of_split E _ B c L)
-        iframe Hw' Htie Hbk Hhk Hard
+        iframe Hw' Htie Hbk Htk Hhk Hard
         isplitr [Hu HltL]
         · iapply apply.leasesKnown_putChange
           iframe #

@@ -200,7 +200,7 @@ theorem end_read {ty : go.GoType} {v : val}
     · exact default
   obtain ⟨B⟩ := hB
   iintro %Φ ⟨#Hpkg, Htx⟩ HΦ
-  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True)) $$ [Htx]
+  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True) iprop(True)) $$ [Htx]
   · iframe Hpkg Htx
   inext
   iintro ⟨Hrdr, -⟩

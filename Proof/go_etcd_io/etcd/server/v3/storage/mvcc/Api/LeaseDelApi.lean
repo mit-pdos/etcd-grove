@@ -98,15 +98,15 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
         iprop(True) ∗
       tokBack s (γ.withPhys p) ∗ certFree (γ.withPhys p) ∗
       wrWrap (interface.mkOk ty v) (γ.withPhys p) s mw σ₀.log ⊢
-    ∀ (q : Qp) (B : MvccStorage) (P Q : IProp GF) (Φ : val → IProp GF),
-      pkgInit ∗ mvccBackend γ q B P ∗ P ∗
+    ∀ (q : Qp) (B : MvccStorage) (P Q Z : IProp GF) (Φ : val → IProp GF),
+      pkgInit ∗ mvccBackend γ q B P ∗ (|={⊤}=> P ∗ Z) ∗
           AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅
             <{ ⌜σ = σ₀⌝ ∗ mvccState γ (σ.notify pend) ∗ ⧖ (logCh (σ.log ++ [pend])), COMM
                 AU <{ ∃∃ (σ' : MvccState), mvccState γ σ' }> @ ⊤ \ ↑mvccN, ∅
                   <{ ⌜σ' = σ₀.notify pend⌝ ∗ mvccState γ σ'.commitPending, COMM Q }> }> -∗
-        ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Q -∗ Φ #()) -∗
+        ▷ (mvccReaders γ 1 ∗ mvccBackend γ q B P ∗ Q ∗ Z -∗ Φ #()) -∗
         WP (App (Val #(methods ty go!"End" v)) (Val #())) {{ Φ }} := by
-  iintro ⟨%Hpp, Htx, Hback, #Hfree, Hwrap⟩ %q %B %P %Q %Φ ⟨#Hpkg, HB, HP, Hau⟩ HΦ
+  iintro ⟨%Hpp, Htx, Hback, #Hfree, Hwrap⟩ %q %B %P %Q %Z %Φ ⟨#Hpkg, HB, HP, Hau⟩ HΦ
   obtain ⟨Hpn, Hpl⟩ := Hpp
   iapply wp_fupd
   iunfold mvccBackend at HB
@@ -129,7 +129,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
       iapply (slotF_share_excl (γ := γ.withPhys p) (a := γ.api) rfl q) $$ H
     ihave #Hok := certFree_certOkNext (γ.withPhys p) σ₀.log pend $$ Hfree
     iapply (hEndM trace mw s (γ.withPhys p) (.write σ₀.log pend puts deletes putSize) σ₀.crev
-        iprop(True) (Yat (γ.withPhys p) σ₀) (api.shareTok γ.api q) Q iprop(True))
+        iprop(True) (Yat (γ.withPhys p) σ₀) (api.shareTok γ.api q) Q iprop(True) Z)
         $$ [Hte HP HF Hcb] [HΦ Hback Hcur']
     · iframe Hpkg Hte
       isplitl [HP]
@@ -143,7 +143,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     inext
     iintro ⟨Hrd, -, -, -, HGR⟩
     simp only [txnEndXPost]
-    icases HGR with ⟨HF, HQ⟩
+    icases HGR with ⟨HF, HQ, HZ⟩
     iunfold tokBack at Hback
     imod Hback $$ Hrd with Hrt
     ihave Hrt : ownToks (GF := GF) γ.api.rdk 1 $$ [Hrt]
@@ -151,7 +151,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     imodintro
     iapply HΦ
     iunfold mvccReaders
-    iframe Hrt HQ
+    iframe Hrt HQ HZ
     iunfold mvccBackend
     iframe HF
     iexists p, o', d
@@ -188,8 +188,8 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     ihave #Hhp' : hookP γw.st P $$ []
     · rw [hγw]; iexact Hhp
     wp_apply (hEndW trace tw sw s γw σ₀.log pend puts deletes putSize P σ₀.crev ld
-        (api.shareTok γ.api q) Q iprop(True)) $$ [$Htw HP HF Hcb]
-      as ⟨Hrd, -, -, HF, HQ⟩
+        (api.shareTok γ.api q) Q iprop(True) Z) $$ [$Htw HP HF Hcb]
+      as ⟨Hrd, -, -, HF, HQ, HZ⟩
     · iframe HP HF Hcb Hx Hok Hhp'
     iunfold tokBack at Hback
     ihave Hrd : storeReaderC s (γ.withPhys p) $$ [Hrd]
@@ -200,7 +200,7 @@ private theorem txnW_end (hEndM : mvcc.metricsTxnWrite.End.spec (GF := GF) (hG :
     imodintro
     iapply HΦ
     iunfold mvccReaders
-    iframe Hrt HQ
+    iframe Hrt HQ HZ
     iunfold mvccBackend
     iframe HF
     iexists p, o', d
@@ -284,9 +284,9 @@ theorem mvccTxn_leaseDelete.law_holds (hEndM : mvcc.metricsTxnWrite.End.spec (GF
     ipureintro; exact ⟨⟨hpk, hcm, rfl⟩, Hlp⟩
   · iapply (rbPart_lease_split d.γB S hS _).2; iframe HrbL' HrbR'
   -- `End`'s triple: the transaction at `ld = true`
-  iintro %Q
+  iintro %Q %Z
   iapply (txnW_end hEndM hEndW twI.ty twI.v γ trace σ pend mw s p puts deletes putSize true) $$
-    [Hmw Htw' Htrc Hback Hwrap] %q %(etcdStorage d) %Pk %Q
+    [Hmw Htw' Htrc Hback Hwrap] %q %(etcdStorage d) %Pk %Q %Z
   iframe Hback Hfree Hwrap
   isplitr
   · ipureintro; exact ⟨Hk0.1, Hk0.2.2⟩

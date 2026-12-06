@@ -117,13 +117,13 @@ theorem apply.kvOwnPre_of_toks (v3 : Bool) (E : AEnv GF) (log : mvcc.Log) (Pre Q
   iunfold apply.kvOwn at Hk
   icases Hk with ⟨Hw, Hbk, Hll, Hrd⟩
   iunfold apply.kvBk at Hbk
-  icases Hbk with ⟨%B, Hmb, Hhk, Htie⟩
+  icases Hbk with ⟨%B, Hmb, Htk, Hhk, Htie⟩
   iunfold apply.bkToks at Ht
   ihave ⟨Htie, Hwt, Hrt, Hc⟩ := Ht $$ %B Htie
   iunfold apply.kvOwnPre
   iframe Hw Hll Hrd
   iexists B
-  iframe Hmb Hhk Htie Hwt Hrt
+  iframe Hmb Htk Hhk Htie Hwt Hrt
   cases v3
   · simp only [apply.cPre, Bool.false_eq_true, ↓reduceIte]
     iexact HPre

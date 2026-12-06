@@ -100,7 +100,7 @@ from a start state `σ` with `ServerStart m σ`, the machine's file start resour
 P3, from the member's share). Over named hypotheses only, which its linking module passes, quantified over the
 names `c` the start chooses and the member `i`:
 * P4's (`member_crash_boot`'s, see there): `hboot` (P3's `memberGen_boot.law`), `hcrash` (P6's
-  `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.crashAware_dist.law`, A's crash-aware `NewServer`),
+  `memberGenS_crash_law_holds` at `etcdCQ`), `hNS` (`NewServer.arm.law` at the generation's custody, one-spec M3; until then `NewServer.crashAware_dist.law`),
   `hServe` (`Serve_dist.specCanon`), `wp_MarshalBoot`, `wp_bootstrap_dist` (`bootstrap.wp_proof_dist`), and `hCrashC`
   (`bootstrap.specCrashContract`, proved by S5: the server Link's `wp_bootstrapCrashContract`; until M-1 the interim law C-I2);
 * `hFirst`: P3's `memberFirst_of_share.law` (the first generation from the start's share), not proved yet.
@@ -113,9 +113,9 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     [etcdstart_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Assumptions]
     [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
-    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ (cmpOf d).1 = false)
+    (d : Deployment) (Hd : d.WellFormed) (Hcls : d.cfg.auth = false ∧ lmOf d = .none ∧ sint.Z d.cfg.retention = 0)
     (boot : List LogEntry) (Hbf : BootFacts d boot) (Henv : EtcdEnv d)
-    (Hfips : crypto.fips140.GodebugFips140Off)
+    (Hfips : crypto.fips140.GodebugFips140Off) (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1")
     [G : GooseGlobalGS .hasLC etcdDistGF] [π : NetProtoGS] (Hrb : receiptBound etcdDistGF ≤ etcdSteps)
     (KeepB KeepBc : GooseLocalGS etcdDistGF → SrvKN etcdDistGF → IProp etcdDistGF)
     (hboot : ∀ (c : ClusterNames) (i : Nat) (L : GooseLocalGS etcdDistGF),
@@ -127,9 +127,12 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
           (memberCrash.memberKeepFOf (memberClD c d boot) (memberCfgD d i) (memberIdD d i) KeepB KeepBc)
           KeepB KeepBc)
         etcdCQ)
-    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (ds : DataDir) (on cmp : Bool),
-      NewServer.crashAware_dist.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩) ds on cmp
-        (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+    (hNS : ∀ (i : Nat) (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
+      (on cmp : Bool),
+      NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+          (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
+        ds on cmp)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (wp_MarshalBoot : ∀ L : GooseLocalGS etcdDistGF,
       proto.MarshalBootConfChange.spec (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -139,7 +142,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
       bootstrap.specCrashContract (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
     (hFirst : ∀ (c : ClusterNames) (i : Nat), memberFirst_of_share.law c d boot i) :
     letI := etcdNetExtsCrashInterpD4b; (⊢ regCtx -∗ ([∗list] a ∈ d.members.flatMap (fun m => [m.peer, m.client]), addrUnset a) ={⊤}=∗
-      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cmp = false ∧
+      ∃ c : ClusterNames, ⌜c.γk.log0 = [[], []] ∧ c.γk.lm = .none ∧ c.γk.cmp = (cmpOf d).1 ∧
           c.γk.cret = (cmpOf d).2 ∧ c.NamesInj⌝ ∗
         clusterFactsOf (GF := etcdDistGF) c false ∗
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0))) ∗
@@ -160,7 +163,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   have hne : d.members ≠ [] := Hd.members.1
   have hcs := clusterStartDC (GF := etcdDistGF) d Hd boot Hbf (by unfold etcdSteps at Hrb; omega) .none
     (nomatch ·) (cmpOf d).1 (cmpOf d).2 (cmpOf_bootCfg Hd) (cmpOf_auth Hd)
-  simp only [ha, hcmp, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
+  simp only [ha, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false, decide_false] at hcs
   iintro #Hreg Hs
   imod hcs $$ Hreg Hs with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   ihave Hms := memberShares_ok c .none d (distPs d) (distCtxs d) boot d.members $$ Hms
@@ -171,7 +174,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   have Hcok : memberClOk (memberClD c d boot) := by
     simp only [memberClOk, memberClD, memberClOf]
     exact ⟨Hok.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.1,
-      Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, hcmpc, Hok.2.2.2.2.2.2.2.2.2.2.2.2.1,
+      Hok.2.2.2.1, Hok.2.2.2.2.1, hlog, Hok.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.1,
       Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.1, Hok.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1⟩
   have Hγb : c.γ.boot = LogEntry.toEntries boot 0 ∧ c.γ.rule = srvRule (W64 0) c.γ.boot :=
     ⟨Hok.2.2.1, by rw [Hok.2.2.1]; exact Hok.2.1⟩
@@ -190,7 +193,7 @@ theorem clusterStartDCC [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
   isplitr
   · ipureintro
     intro i m env hm hE hB
-    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips c i m hm Hcok KeepB KeepBc
+    exact member_crash_boot d Hd ⟨ha, hlm, hcmp⟩ boot Hbf Henv env hE hB Hfips Hmux c i m hm Hcok KeepB KeepBc
       (hboot c i) (hcrash c i) (hNS i) hServe wp_MarshalBoot wp_bootstrap_dist hCrashC Hγb
   iapply (BigSepL.bigSepL_mono (fun {i m} hm => ?_)) $$ Hms
   iintro Hsh %L %σ %hL %hth %hS Hfs Hgs

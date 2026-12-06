@@ -47,11 +47,16 @@ node registry names current nodes (`nlocCur`); a top-level bucket's root positio
 (U6y's F5: its base root while its generation is `0`; inline once deleted and re-created); what
 keeps the latter across an open: the root bucket's entry of every name records `wRoot` (`rootEntRef`;
 `0` for an absent name); and every registered node's bucket is one the transaction opened (what
-keeps `nlocCur` across an open, at a fresh location). -/
+keeps `nlocCur` across an open, at a fresh location); and (B3, a root cursor's: `Tx.Cursor`) the root
+bucket's root position is the view's root page (no operation before `Commit`'s spill moves it:
+bbolt writes a bucket's root page only in `spill`, `bucket.go:807`, and in `free`, `:926`, which runs on
+children only; the root's `InBucket` is assigned only in `Tx.init`, `tx.go:57-59`, children's in
+`openBucket`, `bucket.go:135-139`). -/
 def wrCurFacts (T : TxView) (X : WX) : Prop :=
   nlocCur X ∧ (∀ n b, bktLoc X n = some b → (X.rootPid b).toNat = wRoot X.v T n) ∧
   (∀ n, rootEntRef X n = wRoot X.v T n) ∧
-  ∀ l b p, X.nloc !! l = some (b, p) → (X.t.bobjs !! b).isSome
+  (∀ l b p, X.nloc !! l = some (b, p) → (X.t.bobjs !! b).isSome) ∧
+  (X.rootPid X.rl).toNat = X.v.root
 
 end wrcur
 

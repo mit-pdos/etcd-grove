@@ -34,6 +34,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.OneMem
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesKM
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ClientLaws
 public import Proof.go_etcd_io.etcd.cache.v3.InvCache
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.KmSrc
 
 @[expose] public section
 
@@ -150,22 +151,23 @@ def StepFacts (L : mvcc.Log) (r0 r1 : w64) (pfx : GoString) (evs : List EtcdEv) 
     (∀ x : Nat, sint.Z r0 < x → x < sint.Z r1 → txn.revEvs L pfx x = []) ∧
     txn.revEvs L pfx (sint.Z r1).toNat = evs
 
-/-- **A step of the adapter's model is of a watchkv log** at the plan's fact (`γ.W = wkW P`), under
-any prefix: its log is a prefix of the log of a state the client saw (`client.kmLog`), whose
-changes are a prefix of the invariant's state's, a watchkv log; its puts are
-`etcdstart.kmRevAt γ`'s. -/
-theorem km_step_log (γ : client.KMNames) (P : List (GoString × GoString)) (hW : γ.W = etcd_watch.wkW P)
+/-- **A step of the adapter's model is of a watchkv log** at the sources of the plan `P` (`kmSrc γ P`,
+`KmSrc.lean`), under any prefix: its log is a prefix of the log of a state the client saw (`client.kmLog`),
+a prefix of a watchkv log of `P` (`kmSrc_log`); its puts are `etcdstart.kmRevAt γ`'s. The theorems below
+named `_src` are over these sources and any prefix `pfx`; the ones without, over the adapter's invariant at
+the plan's fact and the cache example's prefix, are their instances (`kmSrc_of_kmInv`). -/
+theorem km_step_log_src (γ : client.KMNames) (P : List (GoString × GoString))
     (r0 r1 : w64) (pfx : GoString) (evs : List EtcdEv) :
-    ⊢ client.kmInv (GF := GF) γ -∗ client.kmStep γ r0 r1 pfx evs ={⊤}=∗
+    ⊢ etcd_dist_client.kmSrc (GF := GF) γ P -∗ client.kmStep γ r0 r1 pfx evs ={⊤}=∗
       ∃ L : mvcc.Log, ⌜etcd_watch.WkLog P L ∧ StepFacts L r0 r1 pfx evs⌝ ∗
         □ ∀ (r : Nat) (k v : GoString), ⌜L[r]? = some [mvcc.Change.put k v (W64 0)]⌝ -∗
           etcdstart.kmRevAt γ r k v := by
   iintro #Hinv #Hstep
   icases client.kmStep_elim _ _ _ _ _ $$ Hstep with ⟨%L, #HL, %Hs⟩
-  imod client.kmLog_W γ L $$ Hinv HL with %HW
+  imod etcd_dist_client.kmSrc_log γ P L $$ Hinv HL with %HW
   obtain ⟨cs, hcs, hLcs⟩ := HW
   have hwk : etcd_watch.WkLog P L :=
-    etcd_watch.wkW_prefix (by rw [← hW]; exact hcs) (List.prefix_refl _) hLcs
+    etcd_watch.wkW_prefix hcs (List.prefix_refl _) hLcs
   imodintro
   iexists L
   isplitr
@@ -174,11 +176,11 @@ theorem km_step_log (γ : client.KMNames) (P : List (GoString × GoString)) (hW 
 
 /-- **The certificate chain of a cache watch's batches at a watchkv server** (see the file
 header). -/
-theorem certChain_ck (γ : client.KMNames) (P : List (GoString × GoString))
-    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) :
+theorem certChain_ck_src (γ : client.KMNames) (P : List (GoString × GoString)) (pfx : GoString)
+    (hpk : ∀ kv ∈ P, pfx <+: kv.1) :
     ∀ (bs : List Batch) (last : Int) (n : Nat), CurI n last → (∀ b ∈ bs, BatchOk b) →
-      ⊢ client.kmInv (GF := GF) γ -∗
-        certChain (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx) last bs ={⊤}=∗
+      ⊢ etcd_dist_client.kmSrc (GF := GF) γ P -∗
+        certChain (etcdStepCert (EM := client.etcdModelOfKV γ) pfx) last bs ={⊤}=∗
         □ ∀ (j : Nat) (e : EvModel), ⌜bs.flatten[j]? = some e⌝ -∗
           evFact γ P (2 + n + j) e
   | [], _, _, _, _ => by
@@ -194,17 +196,17 @@ theorem certChain_ck (γ : client.KMNames) (P : List (GoString × GoString))
     rw [etcdStepCert_cert (EM := client.etcdModelOfKV γ)]
     iintro #Hcert'
     icases etcdStepCertBody_elim (EM := client.etcdModelOfKV γ) $$ Hcert' with ⟨%cs, #Hm, #Hstep, -, -⟩
-    ihave #Hstep' : client.kmStep γ p (batchRev b) ckPfx cs $$ []
+    ihave #Hstep' : client.kmStep γ p (batchRev b) pfx cs $$ []
     · iexact Hstep
     iclear Hstep
-    imod km_step_log γ P hW p (batchRev b) ckPfx cs $$ Hinv Hstep' with ⟨%L, %HL, #HR⟩
+    imod km_step_log_src γ P p (batchRev b) pfx cs $$ Hinv Hstep' with ⟨%L, %HL, #HR⟩
     obtain ⟨Hwk, -, -, hr1, hnone, hcs⟩ := HL
     icases evsMatch_elim $$ Hm with ⟨%Hml, #Hmv⟩
     obtain ⟨hbne, hbrev⟩ := hok b (List.mem_cons_self ..)
-    have hcsne : txn.revEvs L ckPfx (sint.Z (batchRev b)).toNat ≠ [] := by
+    have hcsne : txn.revEvs L pfx (sint.Z (batchRev b)).toNat ≠ [] := by
       rw [hcs]; intro h; rw [h] at Hml; exact hbne (List.length_eq_zero_iff.mp Hml.1)
     obtain ⟨hr, k, v, hkv, hL, he⟩ :=
-      step_ck Hwk ckPfx hpk n last p (batchRev b) hcur Hp.1 Hp.2 hr1 hnone hcsne
+      step_ck Hwk pfx hpk n last p (batchRev b) hcur Hp.1 Hp.2 hr1 hnone hcsne
     rw [hcs] at he
     subst he
     -- the batch: its one event
@@ -217,7 +219,7 @@ theorem certChain_ck (γ : client.KMNames) (P : List (GoString × GoString))
     simp only [txn.changeEv, txn.putNv_key, putNv_modRev] at hty hkey hrev
     -- the rest of the chain, from `2 + n` after `n + 1` events
     have hcur' : CurI (n + 1) (sint.Z (batchRev [e0])) := Or.inr ⟨by omega, by omega⟩
-    imod certChain_ck γ P hW hpk bs (sint.Z (batchRev [e0])) (n + 1) hcur'
+    imod certChain_ck_src γ P pfx hpk bs (sint.Z (batchRev [e0])) (n + 1) hcur'
       (fun b' hb' => hok b' (List.mem_cons_of_mem _ hb')) $$ Hinv Hrest with #Hrest
     imodintro
     iintro !> %j %e %hj
@@ -248,28 +250,28 @@ theorem certChain_ck (γ : client.KMNames) (P : List (GoString × GoString))
 
 /-- **A log of a cache watch from revision `2`, with no cancel, at a watchkv server** (see the
 file header): its `j`-th event is the put at revision `2 + j`. -/
-theorem log_ck (γ : client.KMNames) (P : List (GoString × GoString))
-    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) (rangeEnd : GoString)
-    (hkeys : ∀ kv ∈ P, keyPredForRange ckPfx rangeEnd kv.1 = true) (L : List RespModel)
+theorem log_ck_src (γ : client.KMNames) (P : List (GoString × GoString)) (pfx : GoString)
+    (hpk : ∀ kv ∈ P, pfx <+: kv.1) (rangeEnd : GoString)
+    (hkeys : ∀ kv ∈ P, keyPredForRange pfx rangeEnd kv.1 = true) (L : List RespModel)
     (hc : ∀ r ∈ L, r.canceled = false) :
-    ⊢ client.kmInv (GF := GF) γ -∗
-      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx)
-        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) L ={⊤}=∗
+    ⊢ etcd_dist_client.kmSrc (GF := GF) γ P -∗
+      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) L ={⊤}=∗
       □ ∀ (j : Nat) (e : EvModel), ⌜(eventsOf L)[j]? = some e⌝ -∗ evFact γ P (2 + j) e := by
   iintro #Hinv #Hlog
   icases cacheWatchLog_cases $$ Hlog with (#Hd | ⟨%L0, %n, %HL, -⟩ | %H)
   · ihave ⟨%bs, %p₀, %Hf, #Hch, -⟩ := cacheWatch_delivery (EM := client.etcdModelOfKV γ)
-      ckPfx ckPfx rangeEnd (W64 2) L $$ Hd
+      pfx pfx rangeEnd (W64 2) L $$ Hd
     obtain ⟨hev, -, hst, hsr⟩ := Hf
     obtain ⟨hp0, -⟩ := hsr (by decide)
     have hp0' : p₀ ≤ 1 := by
       have : sint.Z (W64 2) = 2 := by decide
       omega
-    imod certChain_ck γ P hW hpk bs p₀ 0 (Or.inl ⟨rfl, hp0'⟩) hst.batches
+    imod certChain_ck_src γ P pfx hpk bs p₀ 0 (Or.inl ⟨rfl, hp0'⟩) hst.batches
       $$ Hinv Hch with #Hb
     -- the key filter keeps every event of the batches (each a put of the plan)
     ihave %Hk : ⌜∀ (j : Nat) (e : EvModel), bs.flatten[j]? = some e →
-        keyPredForRange ckPfx rangeEnd e.key = true⌝ $$ []
+        keyPredForRange pfx rangeEnd e.key = true⌝ $$ []
     · iapply BI.pure_forall.2
       iintro %j
       iapply BI.pure_forall.2
@@ -279,7 +281,7 @@ theorem log_ck (γ : client.KMNames) (P : List (GoString × GoString))
         icases etcdstart.evFactR_elim $$ Hf with ⟨-, %v, %kvv, -, %Hv, -⟩
         ipureintro; intro _; exact hkeys _ Hv.2
       · ipureintro; intro h; exact absurd h hj
-    have hid : bs.flatten.filter (fun e => keyPredForRange ckPfx rangeEnd e.key) = bs.flatten := by
+    have hid : bs.flatten.filter (fun e => keyPredForRange pfx rangeEnd e.key) = bs.flatten := by
       rw [List.filter_eq_self]
       intro e he
       obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp he
@@ -305,18 +307,18 @@ it, at revision `p`, has `p ≤ 1 + (eventsOf L).length`. The delivery theorem's
 (`watchProgressQuiet`): `p` is at most the last batch at or below it, which is an event of `L`
 (at revision `2 + j`), or ends a step without events under the prefix, impossible at a revision
 `≥ 2` of a watchkv log (`km_step_log`, `revEvs_hi`: every such revision is a put under it). -/
-theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
-    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) (rangeEnd : GoString)
-    (hkeys : ∀ kv ∈ P, keyPredForRange ckPfx rangeEnd kv.1 = true) (L : List RespModel)
+theorem log_ck_progress_src (γ : client.KMNames) (P : List (GoString × GoString)) (pfx : GoString)
+    (hpk : ∀ kv ∈ P, pfx <+: kv.1) (rangeEnd : GoString)
+    (hkeys : ∀ kv ∈ P, keyPredForRange pfx rangeEnd kv.1 = true) (L : List RespModel)
     (hc : ∀ r ∈ L, r.canceled = false) (r : RespModel) (hr : r ∈ L ∧ r.events = []) :
-    ⊢ client.kmInv (GF := GF) γ -∗
-      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx)
-        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) L ={⊤}=∗
+    ⊢ etcd_dist_client.kmSrc (GF := GF) γ P -∗
+      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) pfx)
+        (some (keyPredForRange pfx rangeEnd)) (W64 2) L ={⊤}=∗
       ⌜sint.Z r.hdrRev ≤ 1 + (eventsOf L).length⌝ := by
   iintro #Hinv #Hlog
   icases cacheWatchLog_cases $$ Hlog with (#Hd | ⟨%L0, %n, %HL, -⟩ | %H)
   · ihave ⟨%bs, %p₀, %Hf, #Hch, #Hpq⟩ := cacheWatch_delivery (EM := client.etcdModelOfKV γ)
-      ckPfx ckPfx rangeEnd (W64 2) L $$ Hd
+      pfx pfx rangeEnd (W64 2) L $$ Hd
     obtain ⟨hev, -, hst, hsr⟩ := Hf
     obtain ⟨hp0, -⟩ := hsr (by decide)
     have hp0' : p₀ ≤ 1 := by
@@ -324,11 +326,11 @@ theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
       omega
     by_cases hpos : sint.Z r.hdrRev ≤ 0
     · imodintro; ipureintro; omega
-    imod certChain_ck γ P hW hpk bs p₀ 0 (Or.inl ⟨rfl, hp0'⟩) hst.batches
+    imod certChain_ck_src γ P pfx hpk bs p₀ 0 (Or.inl ⟨rfl, hp0'⟩) hst.batches
       $$ Hinv Hch with #Hb
     -- the batches' events: puts of the plan (the key filter keeps them), at revisions `2 + j`
     ihave %Hk : ⌜∀ (j : Nat) (e : EvModel), bs.flatten[j]? = some e →
-        keyPredForRange ckPfx rangeEnd e.key = true ∧ sint.Z e.rev = 2 + j⌝ $$ []
+        keyPredForRange pfx rangeEnd e.key = true ∧ sint.Z e.rev = 2 + j⌝ $$ []
     · iapply BI.pure_forall.2
       iintro %j
       iapply BI.pure_forall.2
@@ -338,7 +340,7 @@ theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
         icases etcdstart.evFactR_elim $$ Hf with ⟨%Hr, %v, %kvv, -, %Hv, -⟩
         ipureintro; intro _; exact ⟨hkeys _ Hv.2, by rw [Hr.2]; push_cast; omega⟩
       · ipureintro; intro h; exact absurd h hj
-    have hid : bs.flatten.filter (fun e => keyPredForRange ckPfx rangeEnd e.key) = bs.flatten := by
+    have hid : bs.flatten.filter (fun e => keyPredForRange pfx rangeEnd e.key) = bs.flatten := by
       rw [List.filter_eq_self]
       intro e he
       obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp he
@@ -359,15 +361,15 @@ theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
         have hjl : j < bs.flatten.length := (List.getElem?_eq_some_iff.1 hj).1
         rw [← (hst.batches b hb).2 e he, (Hk j e hj).2, hev]
         omega
-    icases watchProgressQuiet_at (EM := client.etcdModelOfKV γ) ckPfx p₀ bs L r ⟨hr.1, hr.2, by omega⟩ $$ Hpq
+    icases watchProgressQuiet_at (EM := client.etcdModelOfKV γ) pfx p₀ bs L r ⟨hr.1, hr.2, by omega⟩ $$ Hpq
       with (%hle | ⟨%q, %hq, #Hs⟩)
     · imodintro; ipureintro; omega
     · by_cases hfin : sint.Z r.hdrRev ≤ 1 + (eventsOf L).length
       · imodintro; ipureintro; exact hfin
       -- a step without events under the prefix to a revision `≥ 2` of a watchkv log: impossible
-      imod km_step_log γ P hW q r.hdrRev ckPfx [] $$ Hinv Hs with ⟨%L', %HL', -⟩
+      imod km_step_log_src γ P q r.hdrRev pfx [] $$ Hinv Hs with ⟨%L', %HL', -⟩
       obtain ⟨hwk, -, -, hlen, -, hnil⟩ := HL'
-      obtain ⟨k, v, -, -, he⟩ := revEvs_hi hwk ckPfx hpk (sint.Z r.hdrRev).toNat (by omega)
+      obtain ⟨k, v, -, -, he⟩ := revEvs_hi hwk pfx hpk (sint.Z r.hdrRev).toNat (by omega)
         (by omega)
       rw [he] at hnil
       cases hnil
@@ -379,6 +381,66 @@ theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
     have := hc r (by rw [hL]; simp)
     rw [hcr] at this
     cases this
+
+/-- **A step of the adapter's model is of a watchkv log** at the plan's fact (`γ.W = wkW P`), under
+any prefix: its log is a prefix of the log of a state the client saw (`client.kmLog`), whose
+changes are a prefix of the invariant's state's, a watchkv log; its puts are
+`etcdstart.kmRevAt γ`'s. -/
+theorem km_step_log (γ : client.KMNames) (P : List (GoString × GoString)) (hW : γ.W = etcd_watch.wkW P)
+    (r0 r1 : w64) (pfx : GoString) (evs : List EtcdEv) :
+    ⊢ client.kmInv (GF := GF) γ -∗ client.kmStep γ r0 r1 pfx evs ={⊤}=∗
+      ∃ L : mvcc.Log, ⌜etcd_watch.WkLog P L ∧ StepFacts L r0 r1 pfx evs⌝ ∗
+        □ ∀ (r : Nat) (k v : GoString), ⌜L[r]? = some [mvcc.Change.put k v (W64 0)]⌝ -∗
+          etcdstart.kmRevAt γ r k v := by
+  iintro #Hinv #Hstep
+  ihave #Hs := etcd_dist_client.kmSrc_of_kmInv γ P hW $$ Hinv
+  iapply (km_step_log_src γ P r0 r1 pfx evs) $$ Hs Hstep
+
+/-- **The certificate chain of a cache watch's batches at a watchkv server** (see the file
+header). -/
+theorem certChain_ck (γ : client.KMNames) (P : List (GoString × GoString))
+    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) :
+    ∀ (bs : List Batch) (last : Int) (n : Nat), CurI n last → (∀ b ∈ bs, BatchOk b) →
+      ⊢ client.kmInv (GF := GF) γ -∗
+        certChain (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx) last bs ={⊤}=∗
+        □ ∀ (j : Nat) (e : EvModel), ⌜bs.flatten[j]? = some e⌝ -∗
+          evFact γ P (2 + n + j) e
+  | bs, last, n, hcur, hok => by
+    iintro #Hinv Hch
+    ihave #Hs := etcd_dist_client.kmSrc_of_kmInv γ P hW $$ Hinv
+    iapply (certChain_ck_src γ P ckPfx hpk bs last n hcur hok) $$ Hs Hch
+
+/-- **A log of a cache watch from revision `2`, with no cancel, at a watchkv server** (see the
+file header): its `j`-th event is the put at revision `2 + j`. -/
+theorem log_ck (γ : client.KMNames) (P : List (GoString × GoString))
+    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) (rangeEnd : GoString)
+    (hkeys : ∀ kv ∈ P, keyPredForRange ckPfx rangeEnd kv.1 = true) (L : List RespModel)
+    (hc : ∀ r ∈ L, r.canceled = false) :
+    ⊢ client.kmInv (GF := GF) γ -∗
+      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx)
+        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) L ={⊤}=∗
+      □ ∀ (j : Nat) (e : EvModel), ⌜(eventsOf L)[j]? = some e⌝ -∗ evFact γ P (2 + j) e := by
+  iintro #Hinv #Hlog
+  ihave #Hs := etcd_dist_client.kmSrc_of_kmInv γ P hW $$ Hinv
+  iapply (log_ck_src γ P ckPfx hpk rangeEnd hkeys L hc) $$ Hs Hlog
+
+/-- **A progress notification of a cache watch from revision `2` at a watchkv server is not past
+its events** (see the file header): a log `L` with no cancel and a progress notification `r` in
+it, at revision `p`, has `p ≤ 1 + (eventsOf L).length`. The delivery theorem's quiet fact
+(`watchProgressQuiet`): `p` is at most the last batch at or below it, which is an event of `L`
+(at revision `2 + j`), or ends a step without events under the prefix, impossible at a revision
+`≥ 2` of a watchkv log (`km_step_log`, `revEvs_hi`: every such revision is a put under it). -/
+theorem log_ck_progress (γ : client.KMNames) (P : List (GoString × GoString))
+    (hW : γ.W = etcd_watch.wkW P) (hpk : ∀ kv ∈ P, ckPfx <+: kv.1) (rangeEnd : GoString)
+    (hkeys : ∀ kv ∈ P, keyPredForRange ckPfx rangeEnd kv.1 = true) (L : List RespModel)
+    (hc : ∀ r ∈ L, r.canceled = false) (r : RespModel) (hr : r ∈ L ∧ r.events = []) :
+    ⊢ client.kmInv (GF := GF) γ -∗
+      cacheWatchLog (etcdStepCert (EM := client.etcdModelOfKV γ) ckPfx)
+        (some (keyPredForRange ckPfx rangeEnd)) (W64 2) L ={⊤}=∗
+      ⌜sint.Z r.hdrRev ≤ 1 + (eventsOf L).length⌝ := by
+  iintro #Hinv #Hlog
+  ihave #Hs := etcd_dist_client.kmSrc_of_kmInv γ P hW $$ Hinv
+  iapply (log_ck_progress_src γ P ckPfx hpk rangeEnd hkeys L hc r hr) $$ Hs Hlog
 
 end facts
 

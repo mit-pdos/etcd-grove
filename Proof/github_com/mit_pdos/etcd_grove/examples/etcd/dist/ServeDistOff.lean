@@ -2,8 +2,8 @@
 
 **`Serve_dist.specOff`, proved over named laws** (#84 part 2, step C, 2026-12-05; `notes/p2-serve.md`,
 `notes/p2-serve-nr-interface.md`): `Serve(s, a)` of a started auth-off member at the address `etcdAddrAt` set to
-etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)), `Serve_dist.unaryNR.law` (the (ii) lead's S9, B,
-2026-12-05) and `Serve_dist.servesOff.law` (proved, `ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
+etcd's table. Unlinked: its hypotheses `Serve_dist.kvNR.law` (part (ii)) and `Serve_dist.servesOff.law` (proved,
+`ServeOffLinked.lean`) are laws (`ServeOffLaws.lean`). Once they are, `Serve_dist.spec_of_split` gives
 `Serve_dist.spec` from this theorem and the auth-on half `Serve_dist.specOn`, which stays the axiom.
 
 The steps: `memberUpL`'s parts; `serveViews_off` (the auth-off server views and `srvAuthLb`); `etcdAddrAt`'s
@@ -38,11 +38,10 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem Serve_dist.wp_proofOff
     (wp_ServeAt : etcdstart.Serve.specAt (GF := GF) (hG := hG))
     (h_kvNR : Serve_dist.kvNR.law (GF := GF) (hG := hG))
-    (h_unaryNR : Serve_dist.unaryNR.law (GF := GF) (hG := hG))
     (h_servesOff : Serve_dist.servesOff.law (GF := GF) (hG := hG)) :
     Serve_dist.specOff (GF := GF) (hG := hG) := by
-  intro hTB hRB π s a ρ E₀ lg γn mid Γ hA hlp
-  wp_start_folded as ⟨Hz, %Hp, Hm, #Ha⟩
+  intro hTB hRB π s a ρ E₀ lg γn mid Γ wl hA hlp
+  wp_start_folded as ⟨Hz, %Hp, Hm, #HpinΓ, #Ha⟩
   obtain ⟨Hms, Hbuq, Hfit, HL, Hcg⟩ := Hp
   have Htb : threadBound GF ≤ 2 ^ 28 := ThreadBoundLe.le (GF := GF) (2 ^ 28)
   iunfold etcdstart.memberUpL at Hm
@@ -56,27 +55,32 @@ theorem Serve_dist.wp_proofOff
   · iPkgInit
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
-  iunfold etcdAddrAt at Ha
+  -- (FIT (A) step 2) the member's pin, from the cluster's (its KV names `kvCongr` to the view's)
+  ihave #Hpin : kvWlIs ρ.rd.kv wl $$ []
+  · rw [kvWlIs_congr Hcg.wlg, ← kvWlIsM_false, ← hA]; iexact HpinΓ
+  ihave #HpinM : kvWlIsM E.authOn ρ.rd.kv wl $$ []
+  · rw [Hon, kvWlIsM_false]; iexact Hpin
+  iunfold etcdAddrAtW at Ha
   icases Ha with ⟨%σ, #Hga⟩
-  ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvc (GF := GF) Γ mid) $$ Hga
+  ihave ⟨%P, %P', #Hap⟩ := grpcAddrAt_proto a (etcdSvcW (GF := GF) Γ wl mid) $$ Hga
   subst Hlg'
-  wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd cfg (fun _ _ _ => iprop(True)))
+  wp_apply (wp_ServeAt s a P P' E { ρ with wait := γw } ρ.rd wl cfg (fun _ _ _ => iprop(True)))
     $$ [Hz Hwb Hlg Hbemu Hgo Hrr Hpc] as %err -
   · iframe Hz Hwb Hlg Hbemu Hgo
     iframe #
     isplitr
     · ipureintro; exact ⟨Htos, Hwpi, Hms, Hbuq, Hany, Htb, Hmto⟩
     iintro %gs %lis %cid %mid' %R Hup
-    imod (h_servesOff h_kvNR h_unaryNR Hms s a { ρ with wait := γw } E cfg mid Γ γn gs lis cid mid' R hA hlp Hon
+    imod (h_servesOff h_kvNR Hms s a { ρ with wait := γw } E cfg mid Γ wl γn gs lis cid mid' R hA hlp Hon
         Hls Hcg HL Hfit) $$ [Hrr Hpc Hup] with ⟨%c, %svcs, Hnew, Hlis, %Hnd, Hsv⟩
     · iframe Hrr Hpc Hup
       iframe #
-      iunfold etcdAddrAt
+      iunfold etcdAddrAtW
       iexists σ
       iexact Hga
     imodintro
     isplitl [Hnew Hlis Hsv]
-    · iexists etcdSvc (GF := GF) Γ mid
+    · iexists etcdSvcW (GF := GF) Γ wl mid
       iapply grpcServeTok_at
       iunfold grpcServeTokAt
       iexists c, svcs

@@ -1,0 +1,15 @@
+# The bbolt workload restricted to etcd's API (`examples/bbolt/etcdapi`, #88): the workload's own linked
+# proofs (`Proof/.../examples/bbolt/etcdapi/Link.lean`), to be driven to `bbolt_etcd_robust` (W4) with an
+# empty baseline (`notes/bbolt-etcdapi-proof.md`).
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/bbolt-etcdapi.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/bbolt-etcdapi.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/bbolt-etcdapi.txt --check --update
+#
+# `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
+# `axiom X`/`sorry X`: the baseline, written by --check --update.
+roots ^Proof/github_com/mit_pdos/etcd_grove/examples/bbolt/etcdapi/
+axiom bbolt_etcdapi.server.defrag.wp_proof
+axiom reflect.DeepEqual.wp_proof_pgidSet
+axiom sort.SliceIsSorted.wp_proof
+axiom strings.ToLower.wp_proof

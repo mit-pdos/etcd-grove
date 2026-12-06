@@ -423,6 +423,12 @@ def etcdPutSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
     GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
   etcdPutSpecMW on T E ρ cid mid
 
+/-- **`etcdPutSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): the put within `wl`, what the
+handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
+def etcdPutSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (wl : Option KVWl)
+    (cid mid : w64) : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse :=
+  fun md o Φ Ψe => iprop(⌜KVOp.inWO wl (.put o)⌝ ∗ etcdPutSpecM on T E ρ cid mid md o Φ Ψe)
+
 end defs
 
 section defsHF
@@ -576,6 +582,14 @@ def etcdTxnSpecM (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
     (cid mid : w64) :
     GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
   etcdTxnSpecMW on T E ρ γr cid mid
+
+/-- **`etcdTxnSpecM` within the cluster's workload `wl`** (FIT (A) step 2, #81): a writing transaction's writes
+within `wl`, what the handler at `wl` asks (`v3rpc.srvKVAnsM … wl …`). -/
+def etcdTxnSpecMWl (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (wl : Option KVWl) (cid mid : w64) :
+    GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse :=
+  fun md t Φ Ψe => iprop(⌜txn.txnReadonly t = false → KVOp.inWO wl (.txn t)⌝ ∗
+    etcdTxnSpecM on T E ρ γr cid mid md t Φ Ψe)
 
 end defs
 
@@ -735,6 +749,23 @@ theorem etcdTxnSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     ipureintro; trivial
   · iintro -; iapply HΨe
 
+/-- `etcdPutSpecMWl` at no restriction is `etcdPutSpecM` (FIT (A) step 2). -/
+theorem etcdPutSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecM (GF := GF) on T E ρ cid mid md o Φ Ψe ⊢
+      etcdPutSpecMWl on T E ρ none cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecMWl
+  iintro H; iframe H; ipureintro; exact KVOp.inWO_none _
+
+/-- `etcdTxnSpecMWl` at no restriction is `etcdTxnSpecM` (FIT (A) step 2). -/
+theorem etcdTxnSpecMWl_none (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecM (GF := GF) on T E ρ γr cid mid md t Φ Ψe ⊢
+      etcdTxnSpecMWl on T E ρ γr none cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecMWl
+  iintro H; iframe H; ipureintro; exact fun _ => KVOp.inWO_none _
+
 theorem etcdPutSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) :
     ∀ md o Φ Ψe, GrpcSpec.md (etcdPutSpec (GF := GF) E ρ.rd cid mid) md o Φ Ψe ⊢
@@ -847,6 +878,18 @@ theorem etcdRangeSpecE_M [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T :
   iframe Hc HF Hn Hq Hck He
   iintro %m Hm -
   iapply Hk $$ Hm
+
+/-- `etcdPutSpecM_false` within the workload. -/
+theorem etcdPutSpecMWl_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, GrpcSpec.md (etcdPutSpecWl (GF := GF) E ρ.rd wl cid mid) md o Φ Ψe ⊢
+      |==> etcdPutSpecMWl false T E ρ wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold GrpcSpec.md etcdPutSpecWl etcdPutSpecMWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (etcdPutSpecM_false T E ρ cid mid md o Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
 
 theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid : w64) :
@@ -962,6 +1005,42 @@ theorem etcdTxnSpecE_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     ipureintro; trivial
   · icases Hk with ⟨-, Hk⟩
     iexact Hk
+
+/-- `etcdTxnSpecM_false` within the workload. -/
+theorem etcdTxnSpecMWl_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T : IProp GF) [Persistent T]
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md t Φ Ψe, GrpcSpec.md (etcdTxnSpecWl (GF := GF) E ρ.rd γr wl cid mid) md t Φ Ψe ⊢
+      |==> etcdTxnSpecMWl false T E ρ γr wl cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold GrpcSpec.md etcdTxnSpecWl etcdTxnSpecMWl
+  iintro ⟨⟨%Hw, H⟩, #HΨe⟩
+  imod (etcdTxnSpecM_false T E ρ γr cid mid md t Φ Ψe) $$ [H] with H
+  · unfold GrpcSpec.md; iframe H; iexact HΨe
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- `etcdPutSpecEWl`'s caller meets the spec over the mode with auth off within the workload
+(`etcdPutSpecE_M`, the bound passed on). -/
+theorem etcdPutSpecEWl_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md o Φ Ψe, etcdPutSpecEWl (GF := GF) E ρ.rd wl cid mid md o Φ Ψe ⊢
+      |==> etcdPutSpecMWl false T E ρ wl cid mid md o Φ Ψe := by
+  intro md o Φ Ψe
+  unfold etcdPutSpecEWl etcdPutSpecMWl
+  iintro ⟨%Hw, H⟩
+  imod (etcdPutSpecE_M T E ρ cid mid md o Φ Ψe) $$ H with H
+  imodintro; iframe H; ipureintro; exact Hw
+
+/-- `etcdTxnSpecEWl`'s caller meets the spec over the mode with auth off within the workload
+(`etcdTxnSpecE_M`, the bound passed on). -/
+theorem etcdTxnSpecEWl_M (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+    (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cid mid : w64) :
+    ∀ md t Φ Ψe, etcdTxnSpecEWl (GF := GF) E ρ.rd γr wl cid mid md t Φ Ψe ⊢
+      |==> etcdTxnSpecMWl false T E ρ γr wl cid mid md t Φ Ψe := by
+  intro md t Φ Ψe
+  unfold etcdTxnSpecEWl etcdTxnSpecMWl
+  iintro ⟨%Hw, H⟩
+  imod (etcdTxnSpecE_M T E ρ γr cid mid md t Φ Ψe) $$ H with H
+  imodintro; iframe H; ipureintro; exact Hw
 
 theorem etcdCompactSpecM_false (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) :

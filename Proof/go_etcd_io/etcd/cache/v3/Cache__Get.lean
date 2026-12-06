@@ -45,8 +45,8 @@ theorem Cache.Get.wp_proof
     (wp_waitTillRevision : Cache.waitTillRevision.spec (GF := GF) (hG := hG))
     (wp_store_Get : store.Get.spec (GF := GF) (hG := hG)) :
     Cache.Get.spec (GF := GF) (hG := hG) := by
-  intro c cf γr γd cap r0 ctx s key sl gs
-  wp_start as ⟨Hlt, #Hc, #Hctx, #HoC, #Hopts, %Hnp, Hrd, #Hlb⟩
+  intro c cf γr γd cap r0 ctx s key sl gs r1
+  wp_start as ⟨Hlt, #Hc, #Hctx, #HoC, #Hopts, %Hnp, Hrd, #Hlb, #Hr1⟩
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #Hc' := Hc
@@ -135,8 +135,8 @@ theorem Cache.Get.wp_proof
         -- linearizable: catch up with etcd's current revision first
         simp only [Bool.not_false]
         wp_auto
-        wp_apply wp_serverRevision c cf γr γd cap ctx s $$ [$Hlt $Hc $Hctx $HoC] as %srev %serr ⟨Hlt, Hsr⟩
-        icases Hsr with (⟨%Hsn, #Hm'⟩ | %Hsne)
+        wp_apply wp_serverRevision c cf γr γd cap ctx s r1 $$ [$Hlt $Hc $Hctx $HoC $Hr1] as %srev %serr ⟨Hlt, Hsr⟩
+        icases Hsr with (⟨%Hsn, #Hm', %Hr1s⟩ | %Hsne)
         rotate_left
         · -- the client's error
           obtain ⟨Hne, rfl⟩ := Hsne
@@ -185,7 +185,8 @@ theorem Cache.Get.wp_proof
           ihave Hfresh : iprop(∃ r0' : w64, storeRevLb cf.γs r0' ∗ ⌜sint.Z r0 ≤ sint.Z r0'⌝ ∗
               (if of.base.serializable then iprop(True)
                else iprop(∃ serverRev : w64, etcdHasState serverRev cf.pfx ∗
-                 ⌜sint.Z of.base.rev ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z r0'⌝))) $$ []
+                 ⌜sint.Z of.base.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧
+                   sint.Z serverRev ≤ sint.Z r0'⌝))) $$ []
           · rw [hs]
             simp only [Bool.false_eq_true, ↓reduceIte]
             by_cases hr : sint.Z r0 ≤ sint.Z srev
@@ -242,7 +243,8 @@ theorem Cache.Get.wp_proof
         ihave Hfresh : iprop(∃ r0' : w64, storeRevLb cf.γs r0' ∗ ⌜sint.Z r0 ≤ sint.Z r0'⌝ ∗
               (if of.base.serializable then iprop(True)
                else iprop(∃ serverRev : w64, etcdHasState serverRev cf.pfx ∗
-                 ⌜sint.Z of.base.rev ≤ sint.Z serverRev ∧ sint.Z serverRev ≤ sint.Z r0'⌝))) $$ []
+                 ⌜sint.Z of.base.rev ≤ sint.Z serverRev ∧ sint.Z r1 ≤ sint.Z serverRev ∧
+                   sint.Z serverRev ≤ sint.Z r0'⌝))) $$ []
         · rw [hs]
           try simp only [↓reduceIte]
           iexists r0

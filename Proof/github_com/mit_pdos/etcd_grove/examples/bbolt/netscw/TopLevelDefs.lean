@@ -15,7 +15,7 @@ public import Robustness.Statement
 public import Robustness.Bounds
 public import GooseLang.Ext.NetFs.Adequacy
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.FsExts
-public import Spec.go_etcd_io.bbolt.CrashPremise
+public import Spec.go_etcd_io.bbolt.CrashAssumption
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.bbolt.netscw
 
 @[expose] public section
@@ -35,7 +35,7 @@ open NetFs
 /-- **The Linux file extension's semantics here**: its steps restricted by `etcdSQ` (no file system
 call fails: no I/O error, no error of `flock`, `mmap`, `munmap`; the etcd examples' premise on steps,
 `etcdFsSem`'s), its crashes by bbolt's crash premise `bbolt.BoltCrashDb` (a meta page of a file named
-`db` that validates after a crash is not torn: `Spec/go_etcd_io/bbolt/CrashPremise.lean`; trusted, a
+`db` that validates after a crash is not torn: `Spec/go_etcd_io/bbolt/CrashAssumption.lean`; trusted, a
 property of configuration C for a database opened writable and syncing, the only file named `db` the
 programs write), and every machine's files at the start as on disk (`Fs.FsInit`, `fsSemWithS`'s
 `initLocal`). -/
@@ -98,11 +98,15 @@ end programs
 incremented once per reading) wraps at `2 ^ 63` readings, which no execution of fewer steps reaches. -/
 def netscwStepBound : Nat := 2 ^ 63
 
-/-- **The thread bound** (`Robustness.rwmutexMaxReaders`, `2 ^ 30`): every read transaction holds a
-reader's slot of bbolt's `DB.mmaplock`, a `sync.RWMutex`, which admits fewer than `2 ^ 30` readers at
-once; the server serves each connection in a goroutine of its own and the checker forks clients
-without end, so the code's own limit is Go's. -/
-def netscwThreads : Nat := Robustness.rwmutexMaxReaders
+/-- **The thread bound** (`Robustness.rwmutexMaxReaders - 1`, `2 ^ 30 - 1`): every read transaction
+holds a reader's slot of bbolt's `DB.mmaplock`, a `sync.RWMutex`, which admits fewer than `2 ^ 30`
+readers at once; the server serves each connection in a goroutine of its own and the checker forks
+clients without end, so the code's own limit is Go's. One fewer than Go's limit, an artifact of
+Perennial's `RWMutex` model: bbolt's writer takes one more reader slot of `mmaplock` beyond the live
+threads (the read lock of `freepages`' internal read transaction, at a rollback under
+`NoFreelistSync`), which the model counts against the readers although Go admits it (no writer can be
+pending then; B10, #88, approved by Upamanyu). -/
+def netscwThreads : Nat := Robustness.rwmutexMaxReaders - 1
 
 end bbolt_netscw
 end EtcdGrove

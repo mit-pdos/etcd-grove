@@ -44,7 +44,7 @@ theorem evalCmp.wp_proof (hcmp64 : compareInt64.spec (GF := GF) (hG := hG))
   rw [respOwn_def]
   icases Hresp with ⟨%Hrnn, Hhd, #Hehd, Hkvs, Hsl, Hcap, Hkv, Hmore, Hcount⟩
   unfold cmpSetAt
-  icases Hc with ⟨%Hcnn, %ksl, %esl, %u, #HR, #HT, #HK, #HKs, #HE, #HEs, #HU, #HUa, %Hunn, %Hwn⟩
+  icases Hc with ⟨%Hcnn, %ksl, %esl, %u, #HR, #HT, #HK, #HKs, #HE, #HEs, #HU, #HUa, %Hunn, %Hwn, -⟩
   wp_auto
   ihave %Hlen := ownSlice_len $$ Hsl
   wp_join iprop(∃ r : w64, result_ptr ↦ r ∗ ⌜sint.Z r = leaseCmpSign m e.kv⌝ ∗ tcmp_ptr ↦ c ∗

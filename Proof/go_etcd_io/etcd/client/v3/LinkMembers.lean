@@ -77,6 +77,10 @@ theorem v3.txn.wp_CommitM [HasExt reflectExt] :
     EtcdGrove.txn.Commit.specM (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Commit.wp_members v3.retryKVClient.wp_Txn v3.wp_ContextError
 
+theorem v3.txn.wp_CommitMW [HasExt reflectExt] :
+    EtcdGrove.txn.Commit.specMW (GF := GF) (hG := hG) :=
+  EtcdGrove.txn.Commit.wp_membersW v3.retryKVClient.wp_Txn v3.wp_ContextError
+
 end links_members
 
 end client

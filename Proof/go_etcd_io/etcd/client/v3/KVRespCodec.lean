@@ -14,6 +14,11 @@ the decoded (owned) message by the instance's freeze law (#37's, a hypothesis). 
 `xMsgU_of_lit`: the handler's struct literal with frozen sub-messages is an owned message by the instance's
 intro law, frozen by the freeze law. `xMsgU_msg`: the new message gives the old one (the consumers keep
 their proofs). `blank`, `own`, `wireLen` (the default `grpcMsgMax`) stay the old models'.
+
+(#81 S6R, 2026-12-05, ledger of that date) The registered models' `send` is now this file's frozen message (`putRespSend`, `delRespSend`, `compactRespSend` in
+`InvKVConn.lean`: the same text as `…U`'s with `roC` unfolded; the `…ToM` maps moved there); their `recv` stays the
+field-wise form, which `…_msg` gives. The handlers reach the registered `send` from the server's runtime cells
+(`client/v3/ReplySend.lean`).
 -/
 module
 
@@ -34,9 +39,6 @@ namespace EtcdGrove
 open Iris Iris.BI go_etcd_io.etcd.api.v3 EtcdPb
 
 /-! ### `PutResponse` (its header and its `PrevKv`) -/
-
-/-- **A `*pb.PutResponse`'s model, read off its content**: its header and its previous key-value. -/
-def putRespToM (c : PutRespC) : PutRespM := ⟨optHdrM c.header, c.prevKv.map kvOfC⟩
 
 /-- **The encodings of a `*pb.PutResponse` holding `m`** (heap-free). -/
 def putRespRepEnc : PutRespM → List w8 → Prop :=
@@ -187,9 +189,6 @@ end defs
 
 /-! ### `DeleteRangeResponse` (its header, `Deleted` and `PrevKvs`) -/
 
-/-- **A `*pb.DeleteRangeResponse`'s model, read off its content.** -/
-def delRespToM (c : DelRangeRespC) : DelRespM := ⟨optHdrM c.header, c.deleted, c.prevKvs.map kvOfC⟩
-
 /-- **The encodings of a `*pb.DeleteRangeResponse` holding `m`** (heap-free). -/
 def delRespRepEnc : DelRespM → List w8 → Prop :=
   wireEncRel delRespToM (fun c => delRangeRespUfValid c ∧ c.header.isSome = true) delRangeRespEnc
@@ -328,9 +327,6 @@ theorem pbDeleteRangeResponseU_codecAt (hfz : delRangeRespFreezeLaw (GF := GF)) 
 end defs
 
 /-! ### `CompactionResponse` (its header only) -/
-
-/-- **A `*pb.CompactionResponse`'s model, read off its content**: its header. -/
-def compactRespToM (c : CompactRespC) : CompactRespM := ⟨optHdrM c.header⟩
 
 /-- **The encodings of a `*pb.CompactionResponse` holding `m`** (heap-free): `compactRespEnc` of a content whose model is
 `m`, with valid unknown fields and a header. -/

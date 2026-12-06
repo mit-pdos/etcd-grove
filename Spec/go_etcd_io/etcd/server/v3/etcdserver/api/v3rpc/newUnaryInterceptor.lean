@@ -39,7 +39,9 @@ leader and there is none; otherwise it calls the handler. Premises: the server's
 `lead` (`s.Leader()`), its cluster (`IsMemberExist`, `IsLearner`) with the local member in it
 (`membership.localKept`); under the thread bound `IsCapabilityEnabled`'s pool needs. (2026-11-24) It is the closure of
 the function's code over a variable holding `s` (`v3rpc.isUnaryIc`, `UnaryChain.lean`), which the
-members' axiom reads to name etcd's chain. -/
+members' axiom reads to name etcd's chain. (#84 (ii) S9, 2026-12-05) It refuses nothing
+(`srvInterceptorNR`): its own errors (not capable, invalid API version, no leader; the learner's is
+unreachable, the members being voters) have no refusal's description. -/
 abbrev v3rpc.newUnaryInterceptor.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 30)] (s c : Loc) (mid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -48,7 +50,7 @@ abbrev v3rpc.newUnaryInterceptor.spec : Prop :=
       membership.isRaftCluster c ∗ membership.localKept c }}
     (App (Val (@! v3rpc.newUnaryInterceptor)) (Val #s))
   {{ (ic : GoFunc), RET #ic; srvInterceptorOk ic (levelTok 0) v3rpc.learnerReqOk ∗
-      v3rpc.isUnaryIc ic s }}
+      srvInterceptorNR ic (levelTok 0) v3rpc.learnerReqOk ∗ v3rpc.isUnaryIc ic s }}
 
 end spec
 

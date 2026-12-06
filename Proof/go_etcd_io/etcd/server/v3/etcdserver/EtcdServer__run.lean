@@ -262,14 +262,6 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     push_cast at h1
     have : (0 : Int) ≤ ce.length := by omega
     omega
-  -- (D43 M3) the view's premise: a fresh start's consistent index is at most the applied one
-  have hdv : dvOk C.ρ.raft C.γr.kv.c0 dv (ciEff B.γ st.k) (g + 1) (unapplied ai ce) := by
-    rw [hun]
-    refine ⟨hdvn, fun γn h => ⟨?_, (hdvs γn h).2⟩⟩
-    have hg1 : uint.Z (g + 1) = uint.Z g + 1 := by
-      have := hidx.1; simp only [List.length_append] at this; push_cast at this; word
-    rw [hg1]
-    omega
   have hms : ce = [] ∨ (entriesFrom (ai + 1) ce ∧ uint.Z (ai + 1) ≤ uint.Z ai + 1) := by
     by_cases hne : ce = []
     · left; exact hne
@@ -289,6 +281,19 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
+  -- (D43 M3) the view's premise: a fresh start's consistent index is at most the applied one
+  have hdv : dvOk C.ρ.raft C.γr.kv.c0 dv (ciEff B.γ st.k) (g + 1) (unapplied ai ce) := by
+    rw [hun]
+    refine ⟨hdvn, fun γn h => ⟨?_, (hdvs γn h).2.1, (hdvs γn h).2.2.1, (hdvs γn h).2.2.2, ?_⟩⟩
+    rotate_left
+    · -- (T4) a fresh start's consistent index is `0`
+      have h1 := (hdvs γn h).1
+      have h2 : uint.Z C.ai₀ = 0 := by have := ha00; word
+      rw [Hkc.1]; word
+    have hg1 : uint.Z (g + 1) = uint.Z g + 1 := by
+      have := hidx.1; simp only [List.length_append] at this; push_cast at this; word
+    rw [hg1]
+    omega
   ihave #Hkb : iprop(kvBatchR C.γr (ciEff B.γ st.k) ai rp A ce) $$ []
   · iunfold kvBatchR
     isplitr
@@ -1659,8 +1664,9 @@ theorem EtcdServer.run.wp_proofG
     -- (G2 keep mode) the stop's claim: kept since `r.start` or, in keep mode, the request's
     icases srvStopReqK_split K s E ρ dd γn.wal.stop $$ [$HSP $Hwstop] with ⟨HSP, Hwstop⟩
     iunfold srvStopReq at HSP
-    icases HSP with ⟨#HSP, %hsc, #Hdd, Hrds⟩
-    obtain ⟨hoff, hcmp⟩ := hsc
+    icases HSP with ⟨#HSP, #Hsc, #Hdd, Hrds⟩
+    iunfold srvStop.scope at Hsc
+    icases Hsc with ⟨%hoff, #Hret0⟩
     (try wp_auto)
     wp_for_post
     -- the deferred shutdown: `wgMu.Lock(); close(s.stopping); wgMu.Unlock()`
@@ -1743,8 +1749,8 @@ theorem EtcdServer.run.wp_proofG
     (try wp_auto)
     wp_apply hCl C
         (⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ : ApplyCtx GF)
-        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk hcmp
-      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hrds $HSP $Hvac $Hrst $HWB $Hsa
+        ⟨P.length, A₀⟩ A Er γg γcx v _ TM cfg dd hM hoff ⟨HEC, HEγr, Hc0a⟩ Hdisk
+      $$ [$Hpkg $Hsrv $Hrn $HmidN $Hrf $Hres $Hclp $Hcsp $Himp $Hdd $Hret0 $Hrds $HSP $Hvac $Hrst $HWB $Hsa
         Hlc2 Hlc3 $HWreg $Hgw] as Himg
     · iapply (lc_split (n := 1) (m := 1)).2; iframe Hlc2 Hlc3
     -- `close(s.done)`, the image escrowed (`srvDoneInv`)
@@ -1794,13 +1800,14 @@ theorem EtcdServer.run.wp_proof
     (hRdS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hStop : mvcc.api.mvccImage_stop.law (GF := GF))
+    (hj : mvcc.api.mvccBackend_join.law (GF := GF))
     (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     -- (keepfix (c) step 1, sub-goal 1; pending until the bootlaw merge) the stop commit's `srvTermPos`
     (hTP : srvTermPos_of_cluster.law (GF := GF)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
   EtcdServer.run.wp_proofG hSStop hRStop
-    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop Hp Hr hTP) hAA.1 hAA.2
+    (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop hj Hp Hr hTP) hAA.1 hAA.2
     hLg hGI hGT hFifo
     hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
 

@@ -83,3 +83,42 @@ public import Proof.go_etcd_io.raft.v3.InvNodeRule
 public import Proof.go_etcd_io.raft.v3.InvNodeCtx
 public import Proof.go_etcd_io.raft.v3.ApiVocab
 public import Proof.go_etcd_io.raft.v3.LeaderCompleteLaw
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.raft.v3.Assumptions]
+
+/-- **raft's two error variables' messages** (#84 part 2 (ii), coordinator-E #84 7448598929): `raft.go`'s
+`ErrStopped = errors.New("raft: stopped")` and `node.go`'s `ErrProposalDropped = errors.New("raft proposal
+dropped")`, from raft's initializer (`isInitialized`'s `ErrStoppedNew`, `ErrPropDroppedNew`), with their
+message cells (`ErrStoppedCell`, `ErrPropDroppedCell`; #84 part 2 (iv), coordinator-E #84 7455392381). What a
+client needs to tell `node.Propose`'s errors (`ApiCtx`'s `errStopped`, `errProposalDropped`) from another
+package's by their messages, and, by the cells (`errVarApart_of`), from another `errors.New` variable. -/
+theorem raft.errVarMsgs :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ⊢
+      EtcdGrove.errorsNewVar go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" ∗
+      EtcdGrove.errorsNewVar go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" ∗
+      EtcdGrove.errVarCell go_etcd_io.raft.v3.ErrStopped go!"raft: stopped" ∗
+      EtcdGrove.errVarCell go_etcd_io.raft.v3.ErrProposalDropped go!"raft proposal dropped" := by
+  iintro #Hpkg
+  ihave Hi := go_etcd_io.raft.v3.isInitialized_access $$ Hpkg
+  unfold go_etcd_io.raft.v3.isInitialized
+  iNamed Hi
+  iframe ErrStoppedNew ErrPropDroppedNew ErrStoppedCell ErrPropDroppedCell
+
+end laws
+
+end EtcdGrove
+end Perennial

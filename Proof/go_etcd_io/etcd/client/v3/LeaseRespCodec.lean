@@ -366,9 +366,6 @@ end defs
 
 /-! ### `LeaseRevokeResponse` (its header only) -/
 
-/-- **A `*pb.LeaseRevokeResponse`'s model, read off its content**: its header. -/
-def leaseRevokeRespToM (c : LeaseRevokeRespC) : LeaseRevokeRespM := ⟨optHdrM c.header⟩
-
 /-- **The encodings of a `*pb.LeaseRevokeResponse` holding `m`** (heap-free): `leaseRevokeRespEnc` of a content whose model is
 `m`, with valid unknown fields and a header. -/
 def leaseRevokeRespRepEnc : LeaseRevokeRespM → List w8 → Prop :=
@@ -492,6 +489,30 @@ theorem pbLeaseRevokeResponseU_codecAt (hfz : leaseRevokeRespFreezeLaw (GF := GF
       iframe Hr
       ipureintro; exact ⟨rfl, hs⟩
     · ipureintro; trivial
+
+open Iris.ProofMode in
+/-- **The revoke handler's route to the registered `send`** (#81 S6R, 2026-12-05): the reply's header field
+read-only and the header frozen, its hidden cells in protobuf's invariant with no unknown fields
+(`v3rpc.leaseRevokeOut`'s, D12r). -/
+theorem leaseRevokeRespSend_of_cells (r h : Loc) (cid mid rv t ld : w64) (hn : r ≠ null) :
+    (structFieldRef etcdserverpb.LeaseRevokeResponse go!"Header" r ↦□ h ∗ hdrRoC h ⟨cid, mid, rv, t, ld, []⟩ ∗
+      pbMsg etcdserverpb.LeaseRevokeResponse r [] : IProp GF) ⊢
+      leaseRevokeRespSend r ⟨⟨cid, mid, rv, t, ld⟩⟩ := by
+  iintro ⟨#HH, #Hh, #Hp⟩
+  unfold leaseRevokeRespSend
+  iexists (⟨some ⟨cid, mid, rv, t, ld, []⟩, []⟩ : LeaseRevokeRespC)
+  isplitl
+  · unfold leaseRevokeRespRoC leaseRevokeRespSubs
+    isplitr
+    · ipureintro; exact hn
+    isplitl
+    · iexists h
+      iframe HH
+      simp only [optHdr]
+      iexact Hh
+    iframe Hp
+    ipureintro; exact ufWire_nil _
+  · ipureintro; exact ⟨rfl, rfl⟩
 
 end defs
 

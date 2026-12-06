@@ -49,7 +49,7 @@ is at the latest state (`authReadTxLockedL`); the authority and the token back. 
 abbrev auth.authStore.lockedReadTx.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (hs : List auth.AuthState) (γw : auth.AuthBkNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
-      beRd st R M ∗ R ∗ authOwn M hs ∗ authWHeldM M γw }}
+      beRd st R M ∗ R ∗ authOwn M hs ∗ authWHeldM M γw ∗ ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"lockedReadTx")) (Val #()))
   {{ (tx : GoInterface), RET #tx; beRd st R M ∗ authReadTxLockedL tx R M hs ∗ authOwn M hs ∗
       authWHeldM M γw }}
@@ -66,7 +66,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 theorem auth.authStore.lockedReadTx.wp_latest :
     auth.authStore.lockedReadTx.specL (GF := GF) (hG := hG) := by
   intro st R M hs γw
-  wp_start as ⟨#Hinv, Hrd, HR, Hown, Hw⟩
+  wp_start as ⟨#Hinv, Hrd, HR, Hown, Hw, %HMon⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold authInv at Hinv
@@ -79,7 +79,7 @@ theorem auth.authStore.lockedReadTx.wp_latest :
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold beP at HP
   icases HP with ⟨%be, %γc, Hbe, #Hbeok, Hcu⟩
-  ihave #Hbeok' := Hbeok
+  ihave #Hbeok' := beOkM_ok _ _ _ _ HMon $$ Hbeok
   iunfold authBackendOk at Hbeok'
   icases Hbeok' with ⟨%bi, %Hbi, #HRT⟩
   subst Hbi
@@ -145,7 +145,7 @@ def permVerdictL (M : AuthMode) (hs : List AuthState) (ai : AuthInfoM) (key rang
         (stl.enabled = false ∨ stl.revision ≤ ai.rev)) ∧
       (err ≠ GoInterface.nil → refusedV ⟨stl, stl, stl, stl⟩ ai key rangeEnd op) ∧
       permKeysOk stl
-  | .off => err = GoInterface.nil
+  | .offN _ => err = GoInterface.nil
   | .any => True
 
 /-- The latest verdict is exact (every request): the check passes iff the principal is permitted
@@ -249,14 +249,15 @@ abbrev auth.authStore.IsAuthEnabled.specL : Prop :=
 
 /-- `as.isRangeOpPermitted(user, key, rangeEnd, pt)` for a caller holding the admin side's half of
 the cache at the state `sc` (`cacheAt`): the verdict at `sc` (`cacheVerdictP`; the guard's map is
-the admin side's). -/
+the admin side's). Not in the off modes (#89 1d.2: off, `cacheAt` is `True`; its one caller,
+`isOpPermitted`, calls it only once `IsAuthEnabled` returned `true`). -/
 abbrev auth.authStore.isRangeOpPermitted.specL : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (sc : auth.AuthState) (user : GoString)
     (key re : GoSlice) (k e : GoString) (dk de : DFrac)
     (pt : go_etcd_io.etcd.api.v3.authpb.Permission_Type),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       cacheRd st M ∗ cacheAt st M sc ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗ ⌜permTypOk pt⌝ ∗
-      ⌜sint.Z key.len < 2 ^ 63 - 1⌝ }}
+      ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ ⌜M.isOn = true⌝ }}
     (App (App (App (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"isRangeOpPermitted"))
       (Val #user)) (Val #key)) (Val #re)) (Val #pt))
   {{ (b : Bool), RET #b; cacheRd st M ∗ cacheAt st M sc ∗ key ↦*{dk} k ∗ re ↦*{de} e ∗
@@ -288,12 +289,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
+/-- `IsAuthEnabled` answered `true`: not an off mode. -/
 theorem enabledVerdict_true_ne_off (M : AuthMode) :
-    enabledVerdict (GF := GF) M true ⊢ ⌜M ≠ .off⌝ := by
+    enabledVerdict (GF := GF) M true ⊢ ⌜M.isOn = true⌝ := by
   cases M with
-  | off => unfold enabledVerdict; iintro %H; cases H
-  | any => iintro -; ipureintro; nofun
-  | on γa => iintro -; ipureintro; nofun
+  | offN _ => unfold enabledVerdict; iintro %H; cases H
+  | any => iintro -; ipureintro; rfl
+  | on γa => iintro -; ipureintro; rfl
 
 theorem auth.authStore.IsAuthEnabled.wp_latest :
     auth.authStore.IsAuthEnabled.specL (GF := GF) (hG := hG) := by
@@ -310,19 +312,14 @@ theorem auth.authStore.IsAuthEnabled.wp_latest :
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold enabledP at HP
   icases HP with ⟨%b', Hb, #Hv, Hg⟩
-  iunfold flagAt at Hfl
-  icases Hfl with ⟨Hfl, HflQ⟩
-  icombine Hb Hfl gives %Heq
+  ihave ⟨%Heq, Hb, Hfl⟩ := flagAt_agree st M _ b b' $$ Hv Hb Hfl
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg] as Hrd
   · inext; iunfold enabledP; iexists b'; iframe Hb Hg; iexact Hv
   iapply HΦ
   iunfold enabledRd
   subst Heq
-  iframe Hrd
-  isplitl [Hfl HflQ]
-  · iunfold flagAt; iframe Hfl HflQ
-  iframe Hv
+  iframe Hrd Hfl Hv
   ipureintro; rfl
 
 theorem auth.authStore.isRangeOpPermitted.wp_latest
@@ -332,7 +329,7 @@ theorem auth.authStore.isRangeOpPermitted.wp_latest
     (h_checkKeyPoint : auth.checkKeyPoint.spec (GF := GF) (hG := hG)) :
     auth.authStore.isRangeOpPermitted.specL (GF := GF) (hG := hG) := by
   intro st R M sc user key re k e dk de pt
-  wp_start as ⟨#Hinv, Hrd, Hca, Hk, He, %Hpt, %Hlen⟩
+  wp_start as ⟨#Hinv, Hrd, Hca, Hk, He, %Hpt, %Hlen, %HMon⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
@@ -342,7 +339,7 @@ theorem auth.authStore.isRangeOpPermitted.wp_latest
   ihave %Hle := ownSlice_len _ _ _ $$ He
   have he0 := adt.slice_len_eq_zero Hle
   iunfold cacheRd at Hrd
-  iunfold cacheAt at Hca
+  ihave Hca := cacheAt_F _ _ _ HMon $$ Hca
   icases Hca with ⟨%mp', %Mp', Hmp', #HM', #Hof, Hq⟩
   iunfold cacheOf at Hof
   icases Hof with ⟨%Hdom, #Hall⟩
@@ -378,7 +375,7 @@ theorem auth.authStore.isRangeOpPermitted.wp_latest
     iunfold cacheRd
     iframe Hrd Hk He
     isplitl [Hmp' Hq]
-    · iunfold cacheAt; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
+    · iapply cacheAt_of_F _ _ _ HMon; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
       ipureintro; exact Hdom
     ipureintro; exact cacheVerdictP_absent sc Mp user k e pt Hdom HMu
   | some p =>
@@ -399,7 +396,7 @@ theorem auth.authStore.isRangeOpPermitted.wp_latest
       iunfold cacheRd
       iframe Hrd Hk He
       isplitl [Hmp' Hq]
-      · iunfold cacheAt; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
+      · iapply cacheAt_of_F _ _ _ HMon; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
         ipureintro; exact Hdom
       ipureintro
       exact cacheVerdictP_entry sc user k e pt b Lr Lw Hpt Hent ⟨fun _ => Hb, fun h => absurd Hif h⟩
@@ -414,7 +411,7 @@ theorem auth.authStore.isRangeOpPermitted.wp_latest
       iunfold cacheRd
       iframe Hrd Hk He
       isplitl [Hmp' Hq]
-      · iunfold cacheAt; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
+      · iapply cacheAt_of_F _ _ _ HMon; iexists mp, Mp; iframe Hmp' HM Hq; iunfold cacheOf; iframe Hall
         ipureintro; exact Hdom
       ipureintro
       exact cacheVerdictP_entry sc user k e pt b Lr Lw Hpt Hent ⟨fun h => absurd h Hif, fun _ => Hb⟩
@@ -486,7 +483,7 @@ theorem auth.authStore.isOpPermitted.wp_latest
     | on γa =>
       exact permVerdictL_on_disabled γa hs sc _ _ _ _ Htie
         (fun stl hl => Hkeys stl hl rfl (by nofun))
-    | off => rfl
+    | offN _ => rfl
     | any => trivial
   ihave %Hnoff := enabledVerdict_true_ne_off M $$ Hev
   wp_auto
@@ -507,7 +504,7 @@ theorem auth.authStore.isOpPermitted.wp_latest
         (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
       intro stl _ _
       left; unfold authInfoM; simp only; rw [Hif]; rfl
-    | off => exact absurd rfl Hnoff
+    | offN _ => cases Hnoff
     | any => trivial
   have h0 : uint.nat info.Revision' ≠ 0 := fun h => Hif (by word)
   wp_apply (h_Revision st R M (some hs)) $$ [$Hinv Hown] as %cur ⟨Hown, -, %Hcur⟩
@@ -544,13 +541,14 @@ theorem auth.authStore.isOpPermitted.wp_latest
         (fun stl hl => Hkeys stl hl rfl (by nofun)) ?_
       intro stl hl _
       right; left
-      have hc := Hcur hs stl rfl hl rfl (by nofun)
+      have hc := Hcur hs stl rfl hl (by nofun)
       unfold authInfoM; simp only
       rw [← hc]; word
-    | off => exact absurd rfl Hnoff
+    | offN _ => cases Hnoff
     | any => trivial
   have hcur : uint.nat cur ≤ uint.nat info.Revision' := by word
   wp_apply (h_lockedReadTx st R M hs γw) $$ [$Hinv $Hbr $HR $Hown $Hw] as %tx ⟨Hbr, Htx, Hown, Hw⟩
+  · ipureintro; exact Hnoff
   iunfold authReadTxLockedL at Htx
   icases Htx with ⟨%ti, %Hti, Htx⟩
   subst Hti
@@ -603,7 +601,7 @@ theorem auth.authStore.isOpPermitted.wp_latest
       intro u hu
       have hu' : sta.users !! info.Username' = some u := hu
       rw [Hnone] at hu'; cases hu'
-    | off => exact absurd rfl Hnoff
+    | offN _ => cases Hnoff
     | any => trivial
   ihave Hu' := userOut_some u sta info.Username' Hif $$ Hu
   icases Hu' with ⟨%roles, %ur, %Hur, Hu⟩
@@ -614,7 +612,7 @@ theorem auth.authStore.isOpPermitted.wp_latest
     (try wp_auto)
     wp_apply (h_isRangeOpPermitted st R M sc info.Username' key re k e dk de pt)
       $$ [$Hinv $Hcr $Hca $Hk $He] as %okr ⟨Hcr, Hca, Hk, He, %Hcv⟩
-    · ipureintro; exact ⟨Hpt, Hlen⟩
+    · ipureintro; exact ⟨Hpt, Hlen, Hnoff⟩
     cases okr
     · (try wp_auto)
       wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
@@ -646,7 +644,7 @@ theorem auth.authStore.isOpPermitted.wp_latest
         rw [Hur.1] at hu''; cases hu''
         refine ⟨hn, fun u2 hu2 => ?_⟩
         exact cacheVerdictP_false sta info.Username' k e pt Hcv u2 hu2
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
     · (try wp_auto)
       wp_bind (App (Val #(methods ti.ty go!"RUnlock" ti.v)) (Val #()))
@@ -668,11 +666,11 @@ theorem auth.authStore.isOpPermitted.wp_latest
         subst hsc
         have hsl := histLast_on_unique γa hs sta sc Hsta hl
         subst hsl
-        have hc := Hcur hs sta rfl Hsta rfl (by nofun)
+        have hc := Hcur hs sta rfl Hsta (by nofun)
         refine ⟨h0, ?_, roles, Hur.1, Or.inr ?_⟩
         · show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
         · exact cacheVerdictP_true sta info.Username' k e pt Hcv roles Hur.1
-      | off => exact absurd rfl Hnoff
+      | offN _ => cases Hnoff
       | any => trivial
   · have hroot : isRoot roles := by rw [← Hur.2.1]; exact of_decide_eq_true Hroot.symm
     (try wp_auto)
@@ -694,10 +692,10 @@ theorem auth.authStore.isOpPermitted.wp_latest
       intro stl hl hsc
       have hsl := histLast_on_unique γa hs sta stl Hsta hl
       subst hsl
-      have hc := Hcur hs sta rfl Hsta rfl (by nofun)
+      have hc := Hcur hs sta rfl Hsta (by nofun)
       refine ⟨h0, ?_, roles, Hur.1, Or.inl hroot⟩
       show sta.revision ≤ uint.nat info.Revision'; rw [← hc]; exact hcur
-    | off => exact absurd rfl Hnoff
+    | offN _ => cases Hnoff
     | any => trivial
 
 end proof

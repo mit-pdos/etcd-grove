@@ -514,6 +514,66 @@ theorem lkMove_triv (γ : ApplyNames) : lkMove (GF := GF) γ TLink.triv iprop(Tr
 theorem lkMove_boot (γ : ApplyNames) (Lk : TLink GF) : lkMove (GF := GF) γ Lk (bootTok γ) :=
   fun s s' => consLk_move γ Lk s s'
 
+/-- **A mover of the link's index only** (d6 §13.10.7's open item, built in §13.12): a resource `M` with
+which the protocol's consistent index `k` may change, the rest of the state kept, without changing the
+link's part. Narrower than `lkMove` (every move), which the server's link does not satisfy: its live part
+reads the state's `eff`, `p` and `pending` (`srvLink`), not `k`. What the steps that change only `k`, shared
+by the boot and the apply thread, take (`ci_load_store_au`, `wp_ci_getAt`). -/
+def lkMoveK (γ : ApplyNames) (Lk : TLink GF) (M : IProp GF) : Prop :=
+  ∀ (s : ApplyState) (k : w64), M ∗ consLk γ Lk s ⊢ M ∗ consLk γ Lk { s with k := k }
+
+theorem lkMoveK_of_lkMove {γ : ApplyNames} {Lk : TLink GF} {M : IProp GF} (h : lkMove γ Lk M) :
+    lkMoveK γ Lk M :=
+  fun s k => h s { s with k := k }
+
+theorem lkMoveK_triv (γ : ApplyNames) : lkMoveK (GF := GF) γ TLink.triv iprop(True) :=
+  lkMoveK_of_lkMove (lkMove_triv γ)
+
+theorem lkMoveK_boot (γ : ApplyNames) (Lk : TLink GF) : lkMoveK (GF := GF) γ Lk (bootTok γ) :=
+  lkMoveK_of_lkMove (lkMove_boot γ Lk)
+
+/-- **A link that does not read the consistent index** moves with any `k`, with nothing (`M := True`). -/
+theorem lkMoveK_of_IL (γ : ApplyNames) (Lk : TLink GF)
+    (h : ∀ (s : ApplyState) (k : w64), Lk.IL s ⊢ Lk.IL { s with k := k }) :
+    lkMoveK (GF := GF) γ Lk iprop(True) := by
+  intro s k
+  iintro ⟨Ht, HL⟩
+  iframe Ht
+  iunfold consLk at HL
+  iunfold consLk
+  icases HL with (HB | ⟨He, HI⟩)
+  · ileft; iexact HB
+  · iright
+    iframe He
+    iapply h s k
+    iexact HI
+
+/-- **A step of the link** (d6 §13.12): with the resource `R`, the protocol's state may move from `s` to
+`s'` keeping the link's part. The apply thread's steps take one at their own states (`hook_set_au`,
+`writes_doneR`, `skip_doneR`, `ci_advance_au`): the trivial link's holds by default (`lkStep_triv`), the
+server's by the link's own facts (`SrvLink.lean`). -/
+abbrev lkStep (γ : ApplyNames) (Lk : TLink GF) (R : IProp GF) (s s' : ApplyState) : Prop :=
+  R ∗ consLk γ Lk s ⊢ consLk γ Lk s'
+
+theorem lkStep_triv (γ : ApplyNames) (R : IProp GF) (s s' : ApplyState) :
+    lkStep (GF := GF) γ TLink.triv R s s' := by
+  iintro -
+  iapply consLk_triv
+
+/-- **A step of the live part alone gives a step of the link**: the boot part is kept as it is. -/
+theorem lkStep_of_IL (γ : ApplyNames) (Lk : TLink GF) (R : IProp GF) (s s' : ApplyState)
+    (h : R ∗ Lk.IL s ⊢ Lk.IL s') :
+    lkStep (GF := GF) γ Lk R s s' := by
+  iintro ⟨HR, HL⟩
+  iunfold consLk at HL
+  iunfold consLk
+  icases HL with (HB | ⟨He, HI⟩)
+  · ileft; iexact HB
+  · iright
+    iframe He
+    iapply h
+    iframe HR HI
+
 /-- The protocol invariant: the current backend's physical names `π` (half of `γ.cur`), the
 protocol at them out of the stored-index window (`consInvAt`) or frozen in it (`consFrozen`), the
 registry and the retired backends' mirrors (`consRest`; D22 receiver epochs, S7f, 2026-10-23:
@@ -724,8 +784,10 @@ theorem ciEff_load_le (γ : ApplyNames) (k : w64) (hk : k = W64 0) :
 batch lock (whose token `pend` it deposits in the invariant): the entry's writes are now in
 flight. The update `SetConsistentIndex` takes. -/
 theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
-    (hpend : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ token γ.pend -∗
+    (hpend : s.pending = false) (hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) s { s with k := i, pending := true } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ token γ.pend -∗
       (applyThread γ { s with k := i, pending := true } -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
   iintro #Hinv Hst Htok HΦ
@@ -733,7 +795,7 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -751,12 +813,15 @@ theorem hook_set_au (γ : ApplyNames) (s : ApplyState) (i : w64) (Φ : IProp GF)
   iintro Hk
   imod Hmask with -
   imod ghostVar_update_halves { s with k := i, pending := true } $$ Hst Hs with ⟨Hst, Hs⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Htok Hfzt] with -
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  icases hL $$ [$Ht0 $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Htok Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with k := i, pending := true }) mi w (ciEff_le_of_lt γ s.k i (by have := Hok.2; omega)) s.eff s.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := i, pending := true }) mi w (ciEff_le_of_lt γ s.k i (by have := Hok.2; omega)) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
-    isplitl []
-    · iapply consLk_triv
+    isplitl [HL]
+    · iexact HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -933,7 +998,7 @@ theorem read_ci_boot_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s)
 becomes the stored index `γ.m0.1` (still 0 if absent): `ciEff` unchanged. -/
 theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
     (hp : s.pending = false) (Φ : IProp GF) (Lk : TLink GF := TLink.triv)
-    (M : IProp GF := iprop(True)) (hM : lkMove γ Lk M := by exact lkMove_triv γ) :
+    (M : IProp GF := iprop(True)) (hM : lkMoveK γ Lk M := by exact lkMoveK_triv _) :
     inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ M -∗
       (applyThread γ { s with k := γ.m0.1 } -∗ M -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci γ.m0.1 ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
@@ -962,7 +1027,7 @@ theorem ci_load_store_au (γ : ApplyNames) (s : ApplyState) (hk : s.k = W64 0)
   iintro Hk
   imod Hmask with -
   imod ghostVar_update_halves { s with k := γ.m0.1 } $$ Hst Hs with ⟨Hst, Hs⟩
-  icases hM _ { s with k := γ.m0.1 } $$ [$Hbt $HL] with ⟨Hbt, HL⟩
+  icases hM _ γ.m0.1 $$ [$Hbt $HL] with ⟨Hbt, HL⟩
   imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
     iapply consInv_close (Lk := Lk) γ l s ({ s with k := γ.m0.1 }) γ.m0.1 w (ciEff_load_le γ s.k hk) s.eff s.p ⟨rfl, rfl⟩
@@ -1056,15 +1121,18 @@ theorem ci_reset_au (γ : ApplyNames) (s : ApplyState) (hs : bootWinSt γ s) (Φ
 
 /-- An entry's writes, under the batch lock, after the post-lock hook: the entry `k` is
 processed and is the last with writes in the buffer; the lock's token comes back. -/
-theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) :
-    inv applyN (consInv γ Rw) ⊢ □ Rw.IR s.k s.k -∗ applyThread γ s ={⊤}=∗
+theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true)
+    (Lk : TLink GF := TLink.triv) (R : IProp GF := iprop(True))
+    (hL : lkStep γ Lk R s { k := s.k, p := s.k, eff := s.k, pending := false } :=
+      by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv γ Rw Lk) ⊢ □ Rw.IR s.k s.k -∗ R -∗ applyThread γ s ={⊤}=∗
       applyThread γ { k := s.k, p := s.k, eff := s.k, pending := false } ∗ token γ.pend := by
-  iintro #Hinv #Hir' Hst
+  iintro #Hinv #Hir' HR Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1077,12 +1145,13 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) 
   icases Hrel with ⟨Htok, %Hkp, %Hep, %Hlt⟩
   imod ghostVar_update_halves { k := s.k, p := s.k, eff := s.k, pending := false } $$ Hst Hs
     with ⟨Hst, Hs⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  icases hL $$ [$HR $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s ({ k := s.k, p := s.k, eff := s.k, pending := false }) mi w (Int.le_refl _) s.k s.k ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
-    isplitl []
-    · iapply consLk_triv
+    isplitl [HL]
+    · iexact HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1105,17 +1174,22 @@ theorem writes_doneR (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) 
 
 /-- The next entry to process, processed with no writes (the applier's outcome without the
 batch lock, or code that applies nothing): it is processed. Sound only where no write has
-happened, which is what the callers' contracts and code establish. -/
+happened, which is what the callers' contracts and code establish. With a caller's resource `R` for the
+link's step (d6 §13.5's Q3, option (a), 2026-12-06: the server re-links its mirror to the committed prefix
+ending at `i`, `lkStep_srvLink_skipId`, with `R` the skipped entry's "KV step is the identity" fact; `True`
+at the trivial link). -/
 theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)
-    (_hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) :
-    inv applyN (consInv (GF := GF) γ Rw) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ applyThread γ s ={⊤}=∗
-      applyThread γ { s with p := i } := by
-  iintro #Hinv Hrow Hst
+    (_hi : i = s.p + 1) (hlt : uint.Z s.p < uint.Z i) (Lk : TLink GF := TLink.triv)
+    (R : IProp GF := iprop(True))
+    (hL : lkStep γ Lk R s { s with p := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv (GF := GF) γ Rw Lk) ⊢ (□ Rw.IR s.eff s.p -∗ □ Rw.IR s.eff i) -∗ R -∗
+      applyThread γ s ={⊤}=∗ applyThread γ { s with p := i } := by
+  iintro #Hinv Hrow HR Hst
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1128,12 +1202,13 @@ theorem skip_doneR (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending 
   ihave #Hir' := Hrow $$ Hir
   icases Hrel with %Hok
   imod ghostVar_update_halves { s with p := i } $$ Hst Hs with ⟨Hst, Hs⟩
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  icases hL $$ [$HR $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s ({ s with p := i }) mi w (Int.le_refl _) s.eff i ⟨rfl, rfl⟩
     iframe Hci Hr Hir'
-    isplitl []
-    · iapply consLk_triv
+    isplitl [HL]
+    · iexact HL
     ileft
     iunfold consInvAt
     iframe Hfzt
@@ -1159,7 +1234,9 @@ theorem writes_done (γ : ApplyNames) (s : ApplyState) (hp : s.pending = true) :
   iintro #Hinv Hst
   ihave #Ht : iprop(□ (True : IProp GF)) $$ []
   · imodintro; itrivial
-  iapply writes_doneR (Rw := TRow.triv) γ s hp $$ Hinv Ht Hst
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  iapply writes_doneR (Rw := TRow.triv) γ s hp $$ Hinv Ht Ht0 Hst
 
 /-- `skip_doneR` at the trivial image row. -/
 theorem skip_done (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)
@@ -1168,20 +1245,24 @@ theorem skip_done (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending =
   iintro #Hinv Hst
   ihave Hw : iprop(□ (True : IProp GF) -∗ □ (True : IProp GF)) $$ []
   · iintro #H; iexact H
-  iapply skip_doneR (Rw := TRow.triv) γ s i hp hi hlt $$ Hinv Hw Hst
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  iapply skip_doneR (Rw := TRow.triv) γ s i hp hi hlt $$ Hinv Hw Ht0 Hst
 
 /-- `ci := i` outside the batch lock, for a processed entry `i` above `ci` (the deferred
 update of `applyEntryNormal`, after an entry with no writes). -/
 theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pending = false)
-    (hle : uint.Z i ≤ uint.Z s.p) (hlt : uint.Z (ciEff γ s.k) < uint.Z i) (Φ : IProp GF) :
-    inv applyN (consInv γ Rw) ⊢ applyThread γ s -∗ (applyThread γ { s with k := i } -∗ Φ) -∗
+    (hle : uint.Z i ≤ uint.Z s.p) (hlt : uint.Z (ciEff γ s.k) < uint.Z i) (Φ : IProp GF)
+    (Lk : TLink GF := TLink.triv)
+    (hL : lkStep γ Lk iprop(True) s { s with k := i } := by exact lkStep_triv _ _ _ _) :
+    inv applyN (consInv γ Rw Lk) ⊢ applyThread γ s -∗ (applyThread γ { s with k := i } -∗ Φ) -∗
       |={⊤ \ ↑ciN, ∅}=> ∃ k0 : w64, ciIdx γ.ci k0 ∗ (ciIdx γ.ci i ={∅, ⊤ \ ↑ciN}=∗ Φ) := by
   iintro #Hinv Hst HΦ
   iinv Hinv with Hi Hclose
   imod Hi with Hi
   iunfold applyThread at Hst
   icases Hst with ⟨Hst, Hcu⟩
-  icases consInv_open γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
+  icases consInv_open (Lk := Lk) γ $$ [$Hi $Hcu] with ⟨Hcu, Hci, %l, %s0, %mi, %w, Hi, Hr, #Hir, HL⟩
   icases Hi with (Hi | Hfz)
   rotate_left
   · iexfalso; iapply frozen_thread_false $$ [$Hfz $Hst]
@@ -1205,12 +1286,15 @@ theorem ci_advance_au (γ : ApplyNames) (s : ApplyState) (i : w64) (hp : s.pendi
     · have := Hk0 hk; subst this; simp [hk]
     · have := Hmk hk; simp only [hk, ↓reduceIte]; exact this
   have hi0 : i ≠ W64 0 := by intro h; rw [h] at hlt; simp at hlt
-  imod Hclose $$ [Hci Hr Hk Hs Hm Hw Hfzt] with -
+  ihave Ht0 : (iprop(True) : IProp GF) $$ []
+  · itrivial
+  icases hL $$ [$Ht0 $HL] with HL
+  imod Hclose $$ [HL Hci Hr Hk Hs Hm Hw Hfzt] with -
   · inext
-    iapply consInv_close γ l s ({ s with k := i }) mi w (ciEff_le_of_lt γ s.k i hlt) s.eff s.p ⟨rfl, rfl⟩
+    iapply consInv_close (Lk := Lk) γ l s ({ s with k := i }) mi w (ciEff_le_of_lt γ s.k i hlt) s.eff s.p ⟨rfl, rfl⟩
     iframe Hci Hr Hir
-    isplitl []
-    · iapply consLk_triv
+    isplitl [HL]
+    · iexact HL
     ileft
     iunfold consInvAt
     iframe Hfzt

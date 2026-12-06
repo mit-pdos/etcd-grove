@@ -34,16 +34,17 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 and the member's `srvGoRes` (the thread token it holds), which the serving thread splits again for
 its own client calls (as `kv_lease_served_go`). -/
 theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
-        tableAt addr (fun a => etcdKVAt a E ρ γr cid mid) ∗ srvGoRes s := by
-  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, Hstk, Hup⟩
+        tableAt addr (fun a => etcdKVAtW wl a E ρ γr cid mid) ∗ srvGoRes s := by
+  iintro ⟨#Pv3, #Psrv, #Hreq, #Hrd, Hstk, Hup, #Hpin⟩
   iunfold grpcUp at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
     #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo, Hleft, -, #Hics⟩
@@ -52,7 +53,7 @@ theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ :
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
   rw [HCA]
   ihave Hgsn := grpcSrvUp_lis gs lis addr _ _ svcs regs sregs $$ Hgsn
-  imod (client.etcd_kv_started addr gs q p s lis E ρ γr cid mid C.n il im iu ims is svcs regs
+  imod (client.etcd_kv_started addr gs q p s lis E ρ γr wl cid mid C.n il im iu ims is svcs regs
       sregs [] Hregs (by intro m hm; simp at hm) (by simp) Hrf Hnd hρ HL (client.sint_etcdMaxTxnOps HCn)) $$ [Hgsn Hleft]
       with ⟨Hserv, -, -, -, -, -, -, #Hsat, #Htab⟩
   · iframe; iframe #
@@ -75,40 +76,42 @@ theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ :
   try dsimp only
   imod Htab $$ %a Ha with ⟨-, #HPut, #HRange, #HDel, #HTxn, #HCmp⟩
   imodintro
-  iunfold etcdKVAt
+  iunfold etcdKVAtW
   iframe #
 
 /-- **etcd's KV calls registered at every address serving the member's table** (see the file
 header; phase 7's switch, SW1, 2026-11-24: relative to the table, `tableAt`, so that a bridge set to
 it serves them too, `StartBridge`); under `grpcRepliesFit` (`grpc.start'`'s). -/
 theorem kv_served_tbl [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
-        tableAt addr (fun a => etcdKVAt a E ρ γr cid mid) := by
+        tableAt addr (fun a => etcdKVAtW wl a E ρ γr cid mid) := by
   iintro H
-  imod (kv_served_tbl_go s E ρ γr gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Htok, #Ht, -⟩
+  imod (kv_served_tbl_go s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Htok, #Ht, -⟩
   imodintro
   iframe Htok Ht
 
 /-- **etcd's KV calls registered at the address** (see the file header); under `grpcRepliesFit`
 (`grpc.start'`'s). -/
 theorem kv_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
-    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
-      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid := by
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid := by
   iintro H
-  imod (kv_served_tbl s E ρ γr gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Htok, #Ht⟩
+  imod (kv_served_tbl s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Htok, #Ht⟩
   imod (tableAt_self addr _) $$ Ht with #Hkv
   imodintro
   iframe Htok Hkv
@@ -116,19 +119,77 @@ theorem kv_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
 /-- **`kv_served`, with the `GoAttach` resources given back** (decision 1b, 2026-11-24): `kv_served`'s
 post and the member's `srvGoRes` (`kv_served_tbl_go`). -/
 theorem kv_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (wl : Option KVWl) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr wl gs lis addr cid mid R ∗
+        kvWlIs ρ.kv wl ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAtW wl addr E ρ γr cid mid ∗ srvGoRes s := by
+  iintro H
+  imod (kv_served_tbl_go s E ρ γr wl gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Hserv, #Ht, Hgo⟩
+  imod (tableAt_self addr _) $$ Ht with #Hkv
+  imodintro
+  iframe Hserv Hkv Hgo
+
+/-- **`kv_served_go` at no workload restriction** (FIT (A) step 2, #81): the KV calls at the unrestricted
+specs (`etcdKVAt`, `etcdKVAtW_none`), for the members of clusters pinned at `none`. -/
+theorem kv_served_go0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
-        grpcUp s E ρ γr gs lis addr cid mid R ⊢
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ⊢
       |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid ∗ srvGoRes s := by
   iintro H
-  imod (kv_served_tbl_go s E ρ γr gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Hserv, #Ht, Hgo⟩
-  imod (tableAt_self addr _) $$ Ht with #Hkv
+  imod (kv_served_go s E ρ γr none gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Hserv, #Hkv, Hgo⟩
+  ihave #Hkv' := etcdKVAtW_none addr E ρ γr cid mid $$ Hkv
   imodintro
-  iframe Hserv Hkv Hgo
+  iframe Hserv Hkv' Hgo
+
+/-- **`kv_served` at no workload restriction** (`kv_served_go0` without the resources given back). -/
+theorem kv_served0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗ etcdKVAt addr E ρ γr cid mid := by
+  iintro H
+  imod (kv_served_go0 s E ρ γr gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Hserv, #Hkv, -⟩
+  imodintro
+  iframe Hserv Hkv
+
+/-- **`kv_served_tbl` at no workload restriction** (FIT (A) step 2, #81): the table's KV calls at the
+unrestricted specs (`etcdKVAtW_none`). -/
+theorem kv_served_tbl0 [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+    (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
+    (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
+    (HL : srvLevels (GF := GF)) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
+        isServerReq s E ρ ∗ isServerRead s E γr ∗ kvServeStocks s E γr ∗
+        grpcUp s E ρ γr none gs lis addr cid mid R ∗
+        kvWlIs ρ.kv none ⊢
+      |={⊤}=> (∃ Svc, grpcServeTok gs lis addr Svc) ∗
+        tableAt addr (fun a => etcdKVAt a E ρ γr cid mid) := by
+  iintro H
+  imod (kv_served_tbl s E ρ γr none gs lis addr cid mid R Hrb Hrf hρ HL) $$ H with ⟨Htok, #Ht⟩
+  imodintro
+  iframe Htok
+  iapply tableAt_mono
+  iframe Ht
+  iintro !> %a #Ha
+  imodintro
+  iapply etcdKVAtW_none $$ Ha
 
 end served
 
