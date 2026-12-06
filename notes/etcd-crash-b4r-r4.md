@@ -352,6 +352,16 @@ witness at `.files false`, so the two `□` laws hold), `FwT := walFilesH a ∗ 
 5. G-R13a's restatement and the re-proof of `bootstrapBackend`/`recoverSnapshot`; the lent `ValidSnapshotEntries`.
 6. `wp_proofRestartBranchK`, then `wp_proofRestartRecoverK`.
 
+**START HERE (2026-12-06, session b4r-r17; branch `b4r-r17/2026-12-06`, off `origin/lean` `9a3605b846` (with
+etcd-grove-03's `b4r-prefix`)). R15/R15b/R15c's `CrashContractK.lean` (from `b4r-r15/2026-12-06` `60ade5b8f1`) and
+R13a's `RestartWalDropLent.lean` (from `b4r-r13a-wip/2026-12-06` `062fdb9f2f`) are on `lean`'s line without
+`b4r-wire`'s red `dist/crash/MemberCrashBoot.lean`; their ledger entries appended. Built unchanged over the prefix (no
+name adaptations). Full VM build exit 0; tcb 313/0/63, axiom-tok, mode 481, tier 191, bounds 380; fresh reach scan
+(10268 roots, `nomention` `bootstrapCrashContractK srvRevLaw srvLogFactsLaw srvHdlShot walRowDrop srvRowsT_drop
+wal.WAL.RecordSnapshotDrop.wp_filesLent`): no axiom mentions any.**
+- **Next:** the R13 order of work (lent `Open`/`ReadAll`/`Repair`, the cores) on this base; `MemberCrashBoot` stays
+  etcd-grove-03's.
+
 **START HERE (2026-12-06, session b4r-r13; branch `b4r-r13/2026-12-06`, on `b4r-wire/2026-12-06` `4b5418f60f`, with
 `origin/lean` and `b4r-r12/2026-12-06` merged). Design only (section "R13: crash-mode cores" above). STOPPED at two
 findings. G-R13a: `ValidSnapshotEntries`, called inside `bootstrapBackend`, cannot read the lent rows, because
