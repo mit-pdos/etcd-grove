@@ -221,11 +221,16 @@
 //	                              seccomp or fanotify denial
 //	                              (assumed; contrasts: TestNoIoErrPerm*,
 //	                              TestNoIoErrProtected*; user, 2026-11-19)
+//	                              + directory read (openat of a      the same; IoCovers "Openat"
+//	                              directory; held, 2026-12-06, #88
+//	                              R2 F2; contrast:
+//	                              TestNoIoErrPermDirRead)
 //	                              - non-blocking lock requests and   IoCovers "OfdLock" (blocking only),
 //	                              paths that do not fit (user,       PathFits
 //	                              2026-11-19; TestLocksProcReaderEagain,
 //	                              TestNoIoErrNameTooLong)
 //	                              + C's fd limits: no EMFILE/ENFILE  NoIoErr's docstring, Impl.lean's
+//	                              (open and openat)
 //	                              (assumed; contrast:                "Environment" (env_config.go)
 //	                              TestNoIoErrEmfile; user, 2026-11-19)
 //	                              - flock (NoMapLockErr's: one       IoCovers (no "Flock")

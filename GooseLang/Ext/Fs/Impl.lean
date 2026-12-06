@@ -37,15 +37,20 @@ lock command on that fd, made by another of its threads, has not returned (on Li
 own reference to the description, `fdget`, so it may take its lock, and succeed, after the `close`
 returned: a run the model's one-step `Flock`/`OfdLock`, which needs the fd open, excludes; the WAL and
 bbolt never close a file while locking it; 2026-11-19, the user's decision on the attack's finding F1';
-`examples/osfs/semantics/env_no_close_during_lock.go`). **Fds within the limits**: at every `open(2)`
+`examples/osfs/semantics/env_no_close_during_lock.go`). **Fds within the limits**: at every `open(2)` and `openat(2)`
 the process holds fewer fds than its `RLIMIT_NOFILE` soft limit (which Go raises at start, `syscall`'s
 `init`), and the system's open files are below `fs.file-max` (so `open` gives no `EMFILE`/`ENFILE`: the
 model always has a free fd, `FdFree`, so `NoIoErr` lets no covered `open` fail on it; 2026-11-19, the
 user's decision on the attack's finding F2'; `env_config.go`, measured: `TestNoIoErrEmfile`).
 **Permissions**: the process
-may search every ancestor of every root, search and write every directory of the roots' trees, and read
-and write every file in them (no `EACCES` from `inode_permission`, on the walk or on an `open` for
-writing); no directory's sticky bit denies a removal or a rename in it; no entry has the immutable or
+may search every ancestor of every root, search, read and write every directory of the roots' trees, and
+read and write every file in them (no `EACCES` from `inode_permission`, on the walk, on an `open` for
+writing, or on an `open`/`openat` of a directory, which needs read: `os.RemoveAll`'s model opens every
+directory below its target; 2026-12-06, #88 R2, finding F2 of `notes/axiom-review/fs-r2-pathfits.md`,
+coordinator-E's decision, **held for Upamanyu's and Frans's review**; measured contrast as a non-root
+user: a directory of mode `0o300` makes `os.RemoveAll` fail with `EACCES`, `TestNoIoErrPermDirRead`;
+this is a statement about the tree at boot, since the program's own `mkdir`s grant their owner read,
+write and search: the models are stuck on a mode that does not, `meta_perm_owner.go`); no directory's sticky bit denies a removal or a rename in it; no entry has the immutable or
 append-only attribute; the sysctls `fs.protected_symlinks` and `fs.protected_regular` deny nothing (a
 symlink named as a call's last component in a sticky world-writable directory, such as a root's ancestor
 that `Open`'s outside case opens; an `O_CREAT` open of a file in one); if the

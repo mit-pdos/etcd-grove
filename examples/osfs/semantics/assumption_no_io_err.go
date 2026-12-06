@@ -97,9 +97,12 @@ import (
 // as long as the other process keeps it for a pidfd_getfd copy). And configuration C's
 // permissions (Impl.lean's "Environment", 2026-11-19, the user's approvals
 // after the attack A2 on PathErrno and the attack on its fix): the process may
-// search every ancestor of a root, search and write every covered directory,
-// and read and write every covered file (no EACCES, on the walk or on an open
-// for writing); no directory's sticky bit denies a removal or a rename; no
+// search every ancestor of a root, search, read and write every covered
+// directory (read since 2026-12-06, #88 R2, F2 of fs-r2-pathfits.md: an open
+// or openat of a directory needs it; a statement about the tree at boot, the
+// program's own mkdirs granting their owner read, write and search), and read
+// and write every covered file (no EACCES, on the walk, on an open for
+// writing, or on an open or openat of a directory); no directory's sticky bit denies a removal or a rename; no
 // covered file or directory has the immutable or append-only attribute (EPERM
 // from may_delete, fs/namei.c, even for root); the sysctls
 // fs.protected_symlinks and fs.protected_regular deny nothing (may_follow_link
@@ -118,7 +121,9 @@ import (
 // TestNoIoErrPermAncestor (EACCES for unlink, rmdir and an O_CREAT open as
 // nobody under a 0700 ancestor, ENOENT once it is 0755),
 // TestNoIoErrPermFileWrite (EACCES for an O_RDWR open of a 0444 file as
-// nobody), TestNoIoErrProtectedSymlinks (EACCES for nobody's open of a symlink
+// nobody), TestNoIoErrPermDirRead (os.RemoveAll as nobody of a directory
+// holding a 0o300 subdirectory fails with EACCES, its openat refused; nil once
+// it is 0o700), TestNoIoErrProtectedSymlinks (EACCES for nobody's open of a symlink
 // owned by another user in a sticky world-writable directory, where the
 // sysctl is set), TestNoIoErrProtectedRegular (EACCES for root's O_CREAT open
 // of another user's file in a sticky world-writable directory, where the

@@ -226,15 +226,18 @@ no signal interrupts these calls; and no other process locks or unlocks them, th
 already takes the roots' files to be the process's own, `examples/osfs/semantics/locks_ofd.go`)
 (`examples/osfs/semantics/assumption_no_io_err.go`). **Permissions** (configuration C's environment,
 `Impl.lean`'s "Environment"; 2026-11-19, the user's approvals via etcd-grove-03): the process may search
-every ancestor of a root and search and write every covered directory, and read and write every covered
-file (no `EACCES`, on the walk or on an `open` for writing), no covered directory's sticky bit denies a
+every ancestor of a root and search, read and write every covered directory, and read and write every
+covered file (no `EACCES`, on the walk, on an `open` for writing, or on an `open`/`openat` of a directory,
+which needs read; the read added 2026-12-06, #88 R2, finding F2 of
+`notes/axiom-review/fs-r2-pathfits.md`, held for Upamanyu's and Frans's review: a statement about the
+tree at boot, the program's own `mkdir`s granting their owner read, write and search), no covered directory's sticky bit denies a
 removal or rename, no covered file or directory has the immutable or append-only attribute, the sysctls
 `fs.protected_symlinks` and `fs.protected_regular` deny nothing, an idmapped mount (if any) maps the
 process's fsuid and fsgid (no `EOVERFLOW` from `may_create`), and no Linux security module, seccomp
 filter or fanotify permission event denies or fails a call on them (no `EPERM`/`EACCES` from
 `may_delete`, `may_create`, `inode_permission` or an LSM hook; no `SECCOMP_RET_ERRNO`; no `FAN_DENY`);
 measured as contrasts in `assumption_no_io_err_test.go` (`TestNoIoErrPermissions`, `TestNoIoErrPermAncestor`,
-`TestNoIoErrPermFileWrite`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`). The clause is
+`TestNoIoErrPermFileWrite`, `TestNoIoErrPermDirRead`, `TestNoIoErrProtectedSymlinks`, `TestNoIoErrProtectedRegular`). The clause is
 stated for covered files and directories whose modes grant the owner that access (read and write; read,
 write and search), which the program's own calls cannot undo: the trusted models are stuck on an
 `O_CREAT` open whose `perm` lacks owner read or write and on a `mkdir` whose mode lacks owner read, write
@@ -242,7 +245,7 @@ or search (`models/os/model.go`'s `modelCreatePerm`, `models/syscall/model.go`'s
 2026-12-06), and no translated code can `chmod` (`examples/osfs/semantics/meta_perm_owner.go`: measured as
 a non-root user, such modes give `EACCES` on the later `open` or walk).
 **Fds and locks** (configuration C's environment too; 2026-11-19, the user's decisions on the attack's
-findings F2' and F1'): at every `open` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
+findings F2' and F1'): at every `open` and `openat` the process holds fewer fds than its `RLIMIT_NOFILE` soft limit
 and the system's open files are below `fs.file-max` (no `EMFILE`/`ENFILE`; measured as a contrast:
 `TestNoIoErrEmfile`); and no fd is closed while a lock call on it is in flight
 (`env_no_close_during_lock.go`).

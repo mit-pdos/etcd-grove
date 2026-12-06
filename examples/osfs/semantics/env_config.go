@@ -42,7 +42,7 @@ import (
 //   - no fd is closed while a lock call on it is in flight (2026-11-19, the
 //     user's decision on the attack's finding F1'): env_no_close_during_lock.go.
 //   - fds within the limits (2026-11-19, the user's decision on the attack's
-//     finding F2'): at every open(2) the process holds fewer fds than its
+//     finding F2'): at every open(2) and openat(2) the process holds fewer fds than its
 //     RLIMIT_NOFILE soft limit (which Go's syscall init raises) and the
 //     system's open files are below fs.file-max, so open gives no EMFILE or
 //     ENFILE. The model always has a free fd (FdFree is unbounded), so
@@ -54,9 +54,17 @@ import (
 //     clause is the deployment's (a limit above what its clients need).
 //   - permissions (2026-11-19, the user's approvals via etcd-grove-03, after
 //     the attack A2 on PathErrno and the attack on its fix): the process may
-//     search every ancestor of every root, search and write every directory
-//     of the roots' trees, and read and write every file in them (no EACCES
-//     from inode_permission on the walk, nor on an open for writing); no
+//     search every ancestor of every root, search, read and write every
+//     directory of the roots' trees, and read and write every file in them
+//     (no EACCES from inode_permission on the walk, on an open for writing,
+//     nor on an open or openat of a directory, which needs read: os.RemoveAll
+//     opens every directory below its target; the read added 2026-12-06,
+//     #88 R2, finding F2 of notes/axiom-review/fs-r2-pathfits.md,
+//     coordinator-E's decision, held for Upamanyu's and Frans's review; a
+//     statement about the tree at boot: the program's own mkdirs grant their
+//     owner read, write and search, meta_perm_owner.go; contrast measured as
+//     nobody: TestNoIoErrPermDirRead, a 0o300 directory makes RemoveAll fail
+//     with EACCES); no
 //     directory's sticky bit denies a removal or rename in it; no entry has
 //     the immutable or append-only attribute; the sysctls
 //     fs.protected_symlinks and fs.protected_regular deny nothing (a
@@ -71,7 +79,7 @@ import (
 //     names come from the lookup, not from a check that precedes it, and a
 //     call NoIoErr lets succeed is refused by none of these
 //     (assumption_no_io_err.go; contrasts measured: TestNoIoErrPermissions,
-//     TestNoIoErrPermAncestor, TestNoIoErrPermFileWrite,
+//     TestNoIoErrPermAncestor, TestNoIoErrPermFileWrite, TestNoIoErrPermDirRead,
 //     TestNoIoErrProtectedSymlinks, TestNoIoErrProtectedRegular; the
 //     idmapped mount, seccomp and fanotify: from the kernel source
 //     (fs/namei.c may_create's fsuidgid_has_mapping; kernel/seccomp.c;
