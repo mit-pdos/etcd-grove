@@ -1047,3 +1047,9 @@ Not by editing `NewServer.specC`: it is the old crash spec, which M5 deletes.
 Add the WAL area's two facts, `InArea` (`dir = r/wal`) and `cleanAbsPath r`, to `srvKNOk`, the member's keep facts. It is an internal keep change.
 - **Producers:** `MemberSlotAlloc` already holds them, from `walAreaFacts`/`walAreaHeld_facts`, as `srvKeepRest` does.
 - **Classification:** no statement or trust change.
+
+### Decision on B4R-W11's STOP (etcd-grove-03, 2026-12-06): theorem A is not changed; the switch waits for `bootstrapCrashContractK`'s proof
+- **Why:** switching `MemberCrashBoot` onto `bootstrapCrashContractK` would replace theorem A's `hCrashC`, which `Link` discharges (`wp_bootstrapCrashContract`), with `bootstrap.specCrashContractK`, which nothing proves yet. That makes theorem A's closed form unprovable until 94365971's crash-mode cores land. We don't weaken a linked result to move a branch forward.
+- **So:** `b4r-wire` stays a branch. It merges `lean` regularly, and lands together with the cores' proof of `bootstrapCrashContractK`, `MemberCrashBoot`'s switch included, with `Link` passing the K proof.
+- **The cores are now on the critical path of the restart line.**
+- **Meanwhile, ours:** keep `b4r-wire` current. Prepare the switch's text as a WIP commit on a side branch (`b4r-switch-wip`), so it's ready the day K is proved.
