@@ -144,24 +144,28 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
   ihave #Hkv' := kvInv_reg γ reg γk $$ Hkv
-  imod (srvMemberBoot_alloc (GF := GF) { γ with reg := reg } cnt γk id cok
-    (fun h => hpfx (Hklg.symm.trans h)) hpo) $$ Hkv' Hp
-    [Hwt0] with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
+  -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
+  ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
+  · rw [Hiss, Hwn, Hfs, Hgen]; iexact Hcl
+  ihave #Hpik : idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) $$ []
+  · rw [Hgen]; iexact Hpi
+  ihave #Hkfk : idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), 0) γs.slog $$ []
+  · rw [Hfs]; iexact Hkf
+  ihave #H0k : idNoZero γk.ids $$ []
+  · iunfold idNoZero; rw [Hiss]; iexact H0
+  imod (srvMemberBoot_alloc (GF := GF) { γ with reg := reg } cnt γk id cok γs.slog
+    (fun h => hpfx (Hklg.symm.trans h)) hpo) $$ Hkv' Hclk Hpik Hkfk H0k Hp
+    [Hwt0] with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
   · rw [Hwn]; iexact Hwt0
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hkc', hrl', hcr', hklg', hwn', hfs', hinc',
     hgen', hcg⟩ := Hρ
-  ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
-  · rw [hgen', Hgen, hpfx]; iexact Hpi
-  ihave #Hkf' : idKeyFactAt ρ.ids.fs ρ.ids.key γs.slog $$ []
-  · simp only [IdNames.key]; rw [hpfx, hinc', hfs', Hfs]; iexact Hkf
+  icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
   imodintro
   iexists ρ
   isplitr
   · ipureintro; exact ⟨hst, hc0', hch', hlog', ⟨hst, hc0', hch', hlog', hrl', hkc', hcr'⟩, hcg⟩
   iunfold memberBoot
   simp only [env₀]
-  ihave #Hcl' : idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts $$ []
-  · rw [hiss', hcnt, hwn', hfs', hgen', Hiss, Hwn, Hfs, Hgen]; iexact Hcl
   rw [hiss', hcnt, hraft, Hiss]
   rw [← srvPropMint_congr _ γk.ids ρ.ids (by rw [hiss', Hiss])]
   ihave #Hsrl' := srvRaftLogInv_reg γ reg $$ Hsrl
@@ -180,9 +184,7 @@ theorem memberBoot_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (re
     rw [hpfx]; exact HΦ
   isplitr
   · ipureintro; exact Hns
-  iunfold idNoZero
-  rw [hiss', Hiss]
-  iexact H0
+  iexact H0'
 
 /-- **The cluster's ghost state, from the peers' unregistered HTTP protocols** (`alloc3`'s
 allocation, on the start bundles' pieces; until hub step 7's steps 7-8 also used directly by the

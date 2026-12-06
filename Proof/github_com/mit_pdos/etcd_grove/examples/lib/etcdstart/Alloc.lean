@@ -80,21 +80,25 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
   icases srvBootRow_unbundle γ cnt fs [id] ctxs id _ $$ Hm with ⟨Hp, #Hkf, Hnb, Hsd⟩
   icases BigSepL.bigSepL_cons.1 $$ Hwns with ⟨Hwn, -⟩
   -- (lease-mono3 step 2) one member: the grant prefixes its own
-  imod (srvMemberBoot_alloc (GF := GF) γ cnt γk id cok
+  -- (one-spec M1, decision 3) the cluster's rows at the cluster's KV names, for the member's bundle
+  ihave #Hclk : idClusterInv γk.ids.issued cnt γk.ids.wn γk.ids.fs γk.ids.gen srvFloorFacts $$ []
+  · rw [hiss, hwn, hfs, hgen]; iexact Hcl
+  ihave #Hpik : idPfxInv γk.ids.gen (idPfxOf (W16 (uint.Z id))) $$ []
+  · rw [hgen]; iexact Hpi
+  ihave #Hkfk : idKeyFactAt γk.ids.fs (idPfxOf (W16 (uint.Z id)), 0) γs.slog $$ []
+  · rw [hfs]; iexact Hkf
+  ihave #H0k : idNoZero γk.ids $$ []
+  · iunfold idNoZero; rw [hiss]; iexact H0
+  imod (srvMemberBoot_alloc (GF := GF) γ cnt γk id cok γs.slog
       (fun _ => by rw [hgps]; exact List.mem_singleton_self _)
       (fun _ => ⟨by rw [hgp, hgps]; exact List.mem_singleton_self _,
-        by rw [hgps]; exact (by simp)⟩)) $$ Hkv Hp [Hwn]
-    with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
+        by rw [hgps]; exact (by simp)⟩)) $$ Hkv Hclk Hpik Hkfk H0k Hp [Hwn]
+    with ⟨%ρ, %Hρ, #Hkvρ, Hnk, Hmem⟩
   · rw [hwn]; iexact Hwn
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hkc', -, hkr', hklg', hwn', hfs', hinc',
     hgen', -⟩ := Hρ
   -- (R2c) the member's first key, its store's index registered, at its names
-  ihave #Hkf' : idKeyFactAt ρ.ids.fs ρ.ids.key γs.slog $$ []
-  · simp only [IdNames.key]; rw [hpfx, hinc', hfs', hfs]; iexact Hkf
-  ihave #Hcl' : idClusterInv ρ.ids.issued ρ.ids.cnt ρ.ids.wn ρ.ids.fs ρ.ids.gen srvFloorFacts $$ []
-  · rw [hiss', hcnt, hwn', hfs', hgen', hiss, hwn, hfs, hgen]; iexact Hcl
-  ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
-  · rw [hgen', hgen, hpfx]; iexact Hpi
+  icases idutil.idMember_elim ρ.ids γs.slog _ srvFloorFacts $$ Hmem with ⟨%-, #Hcl', #Hpi', #Hkf', #H0', Hsh, Hwt⟩
   -- the raft network; (2026-10-24, rafthttp stage 6d) one member: no other member's hosts to
   -- register (until then the member's slot)
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #HregN⟩
@@ -123,9 +127,7 @@ theorem alloc1 (hne : mvcc.api.names_nonempty.law) (id : w64) (ctxs : List (List
       hpfx, rfl, trivial, by rw [hkc', hkc], trivial, by rw [hklg', hklg]; exact hlg⟩
   isplitr
   · ipureintro; exact HnoSnap
-  iunfold idNoZero
-  rw [hiss', hiss]
-  iexact H0
+  iexact H0'
 
 /-- **`alloc1` at KV names that grant no lease** (its post before the lease-grant plan's 2.3: the
 clients' half of the KV state returned). -/
