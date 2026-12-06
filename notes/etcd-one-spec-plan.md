@@ -1492,3 +1492,10 @@ the proof in the proof tier; the Link passes `wp_proofGAtA …`/`wp_proofRG …`
 variants: they exist today, and they live until M5 deletes them with the cores' merge. `isServerBuiltM_RC`'s copy
 moves into `AuthCompRows` at M5, with `_C` derived from it. Add the three `Persistent` instances for
 `#Henv`/`#Hcfg`/`#Hboot` when `MemberDir` is next edited.
+
+### M3 decision (etcd-grove-03, 2026-12-06): the `.crashed` case's contract
+(b): `MemberDir.bootContract`'s `.crashed` case is `bootstrapCrashContract … ∗ ⌜ties⌝`, the crash contract, which is
+what the old law took. A crashed directory is restarted under the crash contract, not the graceful one. The
+`.stopped` case keeps `bootstrapRestartContract`. `(solo, crashed)` is gated (`hU`) today, so nothing has to supply it
+yet. When 94365971's in-place restatement of `bootstrapCrashContract` over `srvFilesLent` lands (Q5, #50 7453997344),
+this case follows it. No premise is added to theorem A: (a)'s `hRestartC` would have been one.
