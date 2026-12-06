@@ -557,7 +557,7 @@ theorem srvKeepRF_crash_law_holds (Q : OsState → OsState → Prop) : srvKeepRF
   have hcs := osCallPerm_split (L := etcd_dist.atCtx L') (callKey B.a.R (config.snapDirOf dd)) qc'.half qc'.half
   rw [Qp.half_add_half] at hcs
   icases hcs.1 $$ Hcs' with ⟨Hcs', Hcb⟩
-  ihave Hnd : backend.onFs (hG := ⟨G, etcd_dist.atCtx L'⟩) (nameDirF (config.backendPathOf dd) B.J go!"db") $$
+  ihave Hnd : backend.onFs (nameDirF (hG := ⟨G, etcd_dist.atCtx L'⟩) (config.backendPathOf dd) B.J go!"db") $$
       [Hpb Hcb]
   · rw [backend.onFs_some hfsA]
     iunfold nameDirF

@@ -286,8 +286,8 @@ theorem memberKeepR_crash_law_holds (C : etcd_dist.MemberCl)
     qc'.half qc'.half
   rw [Qp.half_add_half] at hcs
   icases hcs.1 $$ Hcs' with ⟨Hcs', Hcb⟩
-  ihave Hnd : backend.onFs (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩)
-      (nameDirF (config.backendPathOf cfg.DataDir') J go!"db") $$ [Hpb Hcb]
+  ihave Hnd : backend.onFs
+      (nameDirF (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (config.backendPathOf cfg.DataDir') J go!"db") $$ [Hpb Hcb]
   · rw [backend.onFs_some hfs']
     iunfold nameDirF
     iexists R, config.snapDirOf cfg.DataDir', DFrac.own q'.half, qc'.half
