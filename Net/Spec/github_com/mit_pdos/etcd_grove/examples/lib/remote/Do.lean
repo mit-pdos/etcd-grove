@@ -40,7 +40,8 @@ variable {St I O : Type} [Pos.Countable I] [Pos.Countable O]
 
 /-- **`Do` over a service** (`DoSvc`, K10-0 §3): the file header's spec, with the input a Go value `x`
 describing `i` (`S.ivAt x i`), and an answered output described by the returned value as the dialer's
-`DecOut` returns it (`S.ovRcv v o`; an unknown output is one of `S.unkOut i`). An
+`DecOut` returns it (`S.ovRcv v o`; an unknown output is one of `S.unkOut i`, `Unknown`'s, or one
+`DecOut` returns for an unknown answer, `S.unkRcv i v`). An
 output that is an unknown one (`S.isUnk o`) is returned as unknown: with `Ψ` and the update with no result's
 facts of it (`Fu o`), as the unknown answer is (the slot's update with no result is `S.upd i Fu`). The choice
 gets a later credit (`£ 1`, K10-13: a caller whose update is under a `▷`, as lintest's atomic update, strips it
@@ -58,7 +59,7 @@ abbrev Do.spec_svc : Prop :=
         else (Ψ ∗ S.upd i Fu)) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
   {{ (v : GoInterface), RET #v; (∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = false⌝ ∗ Φ o) ∨
-      (Ψ ∗ (⌜S.unkOut i v⌝ ∨ ∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = true⌝ ∗ Fu o)) }}
+      (Ψ ∗ (⌜S.unkOut i v⌝ ∨ S.unkRcv i v ∨ ∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = true⌝ ∗ Fu o)) }}
 
 /-- See the file header. -/
 abbrev Do.spec : Prop :=
@@ -71,7 +72,7 @@ abbrev Do.spec : Prop :=
           (∀ o, ⌜R.encOut o = bs⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o))
         else (Ψ ∗ lin (Gg := hG.goose_globalGS) R i (fun _ => iprop(True)))) }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
-  {{ (v : GoInterface), RET #v; (∃ o, R.ovRcv v o ∗ Φ o) ∨ (⌜v = R.unk i⌝ ∗ Ψ) }}
+  {{ (v : GoInterface), RET #v; (∃ o, R.ovRcv v o ∗ Φ o) ∨ (R.unkRcv i v ∗ Ψ) }}
 
 end spec
 

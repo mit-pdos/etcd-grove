@@ -258,7 +258,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
           iright
           simp only [Bool.false_eq_true, ↓reduceIte]
           iframe HX
-          iright
+          iright; iright
           iexists o
           iframe Hov HΦa
           ipureintro; exact hu
@@ -341,7 +341,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
           iframe HΦo Hov
           ipureintro; exact hu
     · imod (ownSlice_persist (V := w8) rep (DFrac.own 1) (S.encUnk v)) $$ Hrep with #Hrep
-      wp_apply HDecUnk $$ %i %v %rep %DFrac.discard %Hu [Hrep] as %xd %good %Hxd
+      wp_apply HDecUnk $$ %i %v %rep %DFrac.discard %Hu [Hrep] as %xd %good Hxd
       · iexact Hrep
       cases good
       · wp_auto
@@ -350,10 +350,10 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
         iexists kv + W64 1
         iframe
         ipureintro; word
-      have hxd := Hxd rfl
-      subst hxd
+      ihave #Hxr := Hxd $$ %rfl
       wp_auto
-      wp_apply HIsUnkU $$ %i %xd %(S.unkAns_out _ _ Hu)
+      wp_apply HIsUnkU $$ %i %xd [Hxr]
+      · iright; iexact Hxr
       wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
         as %xs' ⟨%Hxs, -, -⟩
       · iframe
@@ -363,8 +363,8 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
         iright
         simp only [Bool.false_eq_true, ↓reduceIte]
         iframe HX
-        ileft
-        ipureintro; exact S.unkAns_out _ _ Hu
+        iright; ileft
+        iexact Hxr
       · exfalso
         have h := hkn rfl
         rw [Hxs] at h; simp at h
@@ -451,14 +451,19 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
       iintro %o ⟨%he, -⟩ HΦb Hlc
       iapply Hf $$ %o %he HΦb Hlc
   iapply HΦ
-  icases Hv with (⟨%o, #he, -, HΦo⟩ | ⟨HΨ, (%he | ⟨%o, -, %hu, -⟩)⟩)
+  icases Hv with (⟨%o, #he, -, HΦo⟩ | ⟨HΨ, (%he | #he | ⟨%o, -, %hu, -⟩)⟩)
   · ileft
     iexists o
     iframe HΦo
     iexact he
   · iright
     iframe HΨ
-    ipureintro; exact he
+    have he' : v = R.unk i := he
+    subst he'
+    iapply (R.unkRcv_unk i)
+  · iright
+    iframe HΨ
+    iexact he
   · cases hu
 
 end proof

@@ -16,7 +16,8 @@ records through `inOwn`/`outOwn`):
   (`TStep.ok`'s premise), chosen after `lin`'s commit (`ansFor`).
 - **The state** `sys st ∗ ⌜kvGood st⌝`, for a predicate `sys` of the store's states (the
   cluster's KV state, abstracted, at the deployment), and the mask `Eop` of its invariants.
-- The unknown output: `Output{Err: true}` (`errOut`), its bytes `errM`'s.
+- The unknown output: `Output{Err: true}` (`errOut`), its bytes `errM`'s; the dialer's decoding of
+  them is a boxed `Output` holding `errM` (`unkRcv`: `DecOutput` allocates its slices).
 
 `kvPendDec`: `txnFam`'s model `tSeq` steps an answered operation as `TStep.ok` (`kvAns` is its
 premise), an unknown one as `TStep.errW`/`errR` (`isWriteK` is `isWriteL` on `Gen`'s inputs,
@@ -110,6 +111,23 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- **The unknown output** (`Output{Err: true}`). -/
 def errOut : Output := { (zero_val Output) with Err' := true }
 
+/-- The unknown output holds `errM`. -/
+theorem outOwn_errOut : ⊢ outOwn (GF := GF) errOut errM := by
+  have h1 : errOut.Res' = slice.nil := rfl
+  have h2 : errOut.KVs' = slice.nil := rfl
+  have h3 : errM.kvs = [] := rfl
+  have h4 : errM.res = [] := rfl
+  unfold outOwn
+  rw [h1, h2, h3, h4]
+  isplitr
+  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  isplitr
+  · iexists []
+    isplitr
+    · iapply (ownSlice_nil (V := TRes) DFrac.discard)
+    · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
+  · iapply (ownSlice_nil (V := KV) DFrac.discard)
+
 /-- **The cluster's KV as `remote`'s store** (see the file header). -/
 def kvR (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF GSt InM (VIn G) VOut where
   ivAt x i := iprop(∃ y : Input, ⌜x = boxIn y⌝ ∗ inOwn y i.1)
@@ -131,27 +149,17 @@ def kvR (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) : RBase GF GS
   encUnk_len _ := errM_len
   reads_stay := kvB_reads_stay
   ansOk := kvAns
+  unkRcv _ x := iprop(∃ y : Output, ⌜x = boxOut y⌝ ∗ outOwn y errM)
+  unkRcv_persistent _ _ := by infer_instance
+  unkRcv_unk _ := by
+    iexists errOut
+    isplitr
+    · ipureintro; rfl
+    · iapply outOwn_errOut
 
 instance kvR_timeless (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset)
     [h : ∀ st, Timeless (sys st)] (st : GSt) : Timeless ((kvR G sys Eop).sysState st) := by
   simp only [kvR]; infer_instance
-
-/-- The unknown output holds `errM`. -/
-theorem outOwn_errOut : ⊢ outOwn (GF := GF) errOut errM := by
-  have h1 : errOut.Res' = slice.nil := rfl
-  have h2 : errOut.KVs' = slice.nil := rfl
-  have h3 : errM.kvs = [] := rfl
-  have h4 : errM.res = [] := rfl
-  unfold outOwn
-  rw [h1, h2, h3, h4]
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  isplitr
-  · iexists []
-    isplitr
-    · iapply (ownSlice_nil (V := TRes) DFrac.discard)
-    · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
-  · iapply (ownSlice_nil (V := KV) DFrac.discard)
 
 /-- **`remote.Run.spec`'s `hinj`**: an output is told by its bytes (`outputBytes_inj`). -/
 theorem kvR_hinj (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) (o o' : VOut)
@@ -186,16 +194,16 @@ theorem kvPendDec (G : InM → Prop) (sys : GSt → IProp GF) (Eop : CoPset) :
     isplitl []
     · iexact Hy
     · iexact Hz
-  dOk_err x i := by
+  dOk_err x v i := by
     simp only [kvR, txnFam, txnDOk, kvDec, ansM]
-    iintro ⟨%y, %hx, #Hy⟩
-    iexists y, errOut, errM
+    iintro ⟨⟨%y, %hx, #Hy⟩, ⟨%z, %hv, #Hz⟩⟩
+    iexists y, z, errM
     isplitr
     · ipureintro
-      exact ⟨hx, rfl, rfl, i.2.1.1.2.2.2.2.2.1⟩
+      exact ⟨hx, hv, rfl, i.2.1.1.2.2.2.2.2.1⟩
     isplitl []
     · iexact Hy
-    · iapply outOwn_errOut
+    · iexact Hz
   noObs _ := rfl
 
 end store

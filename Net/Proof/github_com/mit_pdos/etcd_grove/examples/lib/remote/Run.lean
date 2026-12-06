@@ -136,18 +136,19 @@ theorem Run.wp_proof
           iexact Hpend
         · simp only [↓reduceIte]
           itrivial
-      icases Hv with (⟨%o, #Hvo, HK⟩ | ⟨%Hvu, HK⟩)
+      icases Hv with (⟨%o, #Hvo, HK⟩ | ⟨#Hvu, HK⟩)
       · iapply HK
         iframe Htt
         iapply (HS.dOk_ok x v i o)
         isplit
         · iexact Hx
         · iexact Hvo
-      · subst Hvu
-        iapply HK
+      · iapply HK
         iframe Htt
-        iapply (HS.dOk_err x i)
-        iexact Hx
+        iapply (HS.dOk_err x v i)
+        isplit
+        · iexact Hx
+        · iexact Hvu
     ipureintro
     exact ⟨HlE, mask_ndot_ne' nroot "lintest" "remoteClock" (by decide), Hal.2, H31, Hops, Or.inl Hmul⟩
   iintro %r %Hr

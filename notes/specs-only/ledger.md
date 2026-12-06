@@ -22206,7 +22206,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Proposed change.** Describe the unknown answer by an owned predicate, as `ovRcv` does outputs: e.g. an `RSvc`/`RBase`
   field `unkRcv : I → GoInterface → IProp GF` (persistent; default `⌜v = unk i⌝`), `wireOk`'s last triple giving
   `unkRcv i x`, and `PendDec.dOk_err` over it (kvremote: `∃ y, x = boxOut y ∗ outOwn y errM`). No change at the default.
-- **Decision.** Pending (for the lead / coordinator-E). Until then kvremote's `Codec.wp_proof` is not ported.
+- **Decision.** Approved by coordinator-E (#84 7456976202), with the before/after and the importers in the land
+  request. Applied by kvscw-tw21: see "2026-12-06: remote's `unkRcv` applied" below.
 
 ## 2026-12-06: kvremote's `Orch.spec`/`Codec.spec` restated over the owned store `kvR G sys Eop` and `txnFam` (kvscw-tw15, #84)
 
@@ -22377,3 +22378,69 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Also (meaning, no text).** txnlinfaultsN's `clusterUp` (`Proof/.../txnlinfaultsN/Defs.lean`, `startCluster.spec`'s
   post): each client member `sv.γr.kv.st = γk.st` → `kvSame sv.γr.kv γk` (stronger; `allocN`'s `memberGOk` gives it),
   what `kvCli_of_newClient` takes. `rpctypesInit` gains its last conjunct (above): stronger, proved.
+
+## 2026-12-06: remote's `unkRcv` applied; `Do`/`Report`/`reportAll` posts over it (kvscw-tw21, #84)
+
+- **Spec.** The shared remote library (`Net/Proof/.../lib/remote/Defs.lean`: `RSvc`, `RBase`, `wireOk`, `codecOk`;
+  `DoSvc.lean`: `doCodecOk`; `Pend.lean`: `PendDec.dOk_err`), `Net/Spec/.../lib/remote/Do.lean` (`Do.spec_svc`,
+  `Do.spec`), `Net/Spec/.../lib/remote/Report.lean` (`Report.spec`), and `Spec/.../etcd/dist/client/reportAll.lean`
+  (`reportAll.spec`, which restates `Report`'s post per index). No `TopLevel*`/`models/` text.
+- **Defect.** The entry above ("remote's unknown-answer decoding ... is false for kvremote's codec").
+- **Change (before → after).**
+  - `RSvc` gains `unkRcv : I → GoInterface → IProp GF := fun i v => ⌜unkAns i v⌝` and `unkRcv_persistent`.
+    `RBase` gains `unkRcv : I → GoInterface → IProp GF := fun i v => ⌜v = unk i⌝`, `unkRcv_persistent` and
+    `unkRcv_unk : ∀ i, ⊢ unkRcv i (unk i)` (all defaulted); `RBase.svc` passes `unkRcv`.
+  - `wireOk`'s last triple: post `⌜ok = true → x = v⌝` → `⌜ok = true⌝ -∗ S.unkRcv i x`.
+  - `codecOk`'s last triple: `∀ i, {{ True }} IsUnknown (R.unk i) {{ RET #true; True }}` → `∀ i v, {{ R.unkRcv i v }}
+    IsUnknown v {{ RET #true; True }}` (the old one follows by `unkRcv_unk`).
+  - `doCodecOk`'s last triple: `∀ i v, ⌜S.unkOut i v⌝ -∗ {{ True }} IsUnknown v …` → `∀ i v, {{ ⌜S.unkOut i v⌝ ∨
+    S.unkRcv i v }} IsUnknown v …`.
+  - `PendDec.dOk_err`: `∀ x i, R.ivAt x i ⊢ F.dOk x (R.unk i) (dec i .err)` → `∀ x v i, R.ivAt x i ∗ R.unkRcv i v ⊢
+    F.dOk x v (dec i .err)`.
+  - `Do.spec_svc` post: `Ψ ∗ (⌜S.unkOut i v⌝ ∨ ∃ o, …)` → `Ψ ∗ (⌜S.unkOut i v⌝ ∨ S.unkRcv i v ∨ ∃ o, …)`.
+    `Do.spec` post: `(⌜v = R.unk i⌝ ∗ Ψ)` → `(R.unkRcv i v ∗ Ψ)`.
+  - `Report.spec` post: `… ∨ ⌜S.unkAns i v⌝` → `… ∨ S.unkRcv i v`; `reportAll.spec` the same per index
+    (`⌜S.unkAns (inp c) v⌝` → `S.unkRcv (inp c) v`).
+  - kvremote's `kvR` sets `unkRcv _ x := ∃ y : Output, ⌜x = boxOut y⌝ ∗ outOwn y errM` (`unkRcv_unk` by
+    `outOwn_errOut`); every other store and service keeps the default.
+- **Meaning.** At the default every statement is the old one (`unkRcv i v` is `⌜v = unk i⌝`, resp. `⌜unkAns i v⌝`,
+  and `R.unk i` satisfies it); only kvremote's store is weaker, as the Go code requires.
+- **Decision.** Approved (coordinator-E, #84 7456976202).
+
+## 2026-12-06: kvremote's `Call_dist.spec` restated over txnwork's `Call.spec` (kvscw-tw21, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/CallDist.lean` (`Call_dist.spec`,
+  example-internal: no SpecPlan counterpart, no `TopLevel*`/`models/` text).
+- **Defect.** Stated over txnwork's old model (`decIn x = some i`, `MI`, `callUpd`, `callRes`, `outAt`, the fixed
+  output values), which the 2026-12-06 entries on txnwork's extended model replaced; `decIn` no longer exists.
+- **Evidence.** txnwork's `Call.spec` (`Spec/.../lib/txnwork/Call.lean`, restated 2026-12-06 by kvscw-tw18).
+- **Change (before → after).** Binders `(cl api eps V Γ)`, premises `Γ.auth = false`, `AsTarget EtcdError`,
+  `∀ x i Q, decIn x = some i → GenIn x →`, pre `isPkgInit txnwork ∗ isPkgInit client.v3 ∗ levelTok 0 ∗ kvClientAt
+  cl api eps V Γ ∗ callUpd Γ.kv i Q`, post `levelTok 0 ∗ (⌜v = boxOut errOut⌝ ∨ ∃ y σ, callRes i Q σ ∗ ⌜v = boxOut y
+  ∧ y.Err' = false ∧ kvRevFits σ.rev ∧ (GoodKV σ → y = outAt i σ)⌝)` → `Call.spec` at the view: binders `(cl api
+  eps V Γ) (x : Input) (m : InM) (Q)`, premises `Γ.auth = false`, `AsTarget EtcdError`, `GenIn m`, pre
+  `isPkgInit txnwork ∗ isPkgInit client.v3 ∗ levelTok 0 ∗ (inOwn x m ∗ kvClientAt cl api eps V Γ ∗ callUpdM Γ.kv m
+  Q)`, post `Call.spec`'s, unchanged. Proved from `Call.spec` (`kvCli` from `kvClientAt`, `kvCli_of_kvClientAt`;
+  `sortNamesOk` from the packages' facts, `sortNamesOk_of_init`), no longer by copies of txnlin's call proofs.
+- **Decision.** The obvious restatement (brief of kvscw-tw21, from kvscw-tw20's suggestion).
+
+## 2026-12-06: kvremote's client machine share over an extension of the store's state (B1; kvscw-tw21, #84)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/kvremote/Node.lean` (`kvNodePre`, `kvNodePreL`;
+  new `kvNodePreT`, `kvNodePreLT`, `Node.specT`) and its vocabulary `kvSys` (`Proof/.../dist/kvremote/NodeUpd.lean`;
+  new `kvSysT`, `srvStep`). Example-internal: no SpecPlan counterpart, no `TopLevel*`/`models/` text.
+- **Defect.** The cache workload (dist client) needs one invariant holding the client half `etcdKV Γ.kv σ` with the
+  change list's authority at `σ.changes`; since kvscw-tw15 the client machines' store state is `kvSys γk st := ∃ σ,
+  etcdKV γk σ ∗ ⌜gstOf σ = st⌝`, which relates the state after a node's write to the one before only through
+  `gstOf`, so the list cannot be advanced (cache helper's B1, `tw2-status.md` "## cache").
+- **Change (before → after).** `kvSys γk st := ∃ σ, etcdKV γk σ ∗ ⌜gstOf σ = st⌝` → `kvSysT γk T st := ∃ σ, etcdKV γk
+  σ ∗ T σ ∗ ⌜gstOf σ = st⌝`, `kvSys γk := kvSysT γk (fun _ => True)` (same meaning). `kvNodePre G c addr eps` (body
+  over `kvRG G (kvSys Γ.kv) kvEop`) → `kvNodePreT G T c addr eps` (body over `kvRG G (kvSysT Γ.kv T) kvEop`),
+  `kvNodePre G := kvNodePreT G (fun _ => True)` (same meaning); `kvNodePreL` likewise over `kvNodePreLT`. New
+  `Node.specT : ∀ G T, (∀ (x : VIn G) σ, T σ ∗ ⌜kvRoom σ⌝ ⊢ |==> T (srvStep x.1 σ)) → ∀ c addr eps epsL, {{ isPkgInit
+  kvremote ∗ eps ↦* epsL ∗ kvNodePreLT G T c addr epsL }} Node c addr eps {{ RET #(); True }}`, `srvStep x σ` the
+  server step of a put, a delete or a transaction (`kvOpStep`), else `σ`. `Node.spec`'s text unchanged (the instance at
+  `T := fun _ => True`).
+- **Decision.** Option (1) of B1, the kvscw lead's decision (2026-12-06, relayed to kvscw-tw21). Node's proof is not
+  ported yet (see `tw2-status.md` "## tw21"): `Node.specT` is stated, `NodeUpd`'s updates take `T` and the law.
+
