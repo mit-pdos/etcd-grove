@@ -8,6 +8,181 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: `proto.MarshalIRR.spec` (trusted) still false after R1: its pre owned nothing of the five presence-only sub-messages, whose `unknownFields` `proto.Marshal` reads and `proto.UnmarshalPbReuse` (proved) writes; the pre now owns them read-only (`apply.presentUfIs`), and the five auth entry points that pass their caller's request take it of it (kvscw-r1d, the review of kvscw-r1c's F1)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom; its text unchanged, its pre's definition
+  `apply.irrMarshalExtraIs` extended). Caller-visible, proved: `Spec/go_etcd_io/etcd/server/v3/etcdserver/
+  EtcdServer__{AuthEnable,AuthDisable,AuthStatus,UserList,RoleList}.lean` and `EtcdServer.AuthEnable.specOn`
+  (`ModeSpecs.lean`). SpecPlan: its `EtcdServer.AuthEnable.spec` (etc.) owns the request (`ClientV3.reqOwn r dq`), so
+  the new conjunct converges toward it; nothing to change there.
+- **Defect.** `AuthEnableRequest`, `AuthDisableRequest`, `AuthStatusRequest`, `AuthUserListRequest` and
+  `AuthRoleListRequest` have no exported field; R1's pre owned only whether their pointers are nil (`presentIs`).
+  `proto.Marshal` reads and copies each one's `unknownFields` (a slice header). `proto.UnmarshalPbReuse.spec` (a
+  theorem; `PbCodecOk`/`PbOwnedOk` proved for the five) writes them, over the whole struct, which nothing in the pre
+  kept from a concurrent thread: an `Unmarshal` loop into an `AuthEnableRequest` while the request is marshalled
+  verifies, and Go faults inside `Marshal` (`unexpected fault address` / nil dereference). R1's texts said every field
+  `Marshal` reads was owned ("only these two exported fields unowned"): true of exported fields only (the review's F2).
+- **Evidence.** `/shared/tmp/zeldovich-coordinator/kvscw/review-r1c.md` (F1, F2; 5/5 and 6/6 child runs);
+  `notes/axiom-review/marshalirr-uf.md` and its Go module `marshalirr-uf-gotest/` (fork `a86c6b48653c`, go1.27.3:
+  9/10 and 10/10 child runs die inside `proto.Marshal`; the sequential control decodes).
+- **Change (before → after).** `irrMarshalExtraIs p rq` gains, for each of the five fields `F` of type `T`,
+  `irrField p F (fun l => presentUfIs T l rq.f)`: `presentUfIs T l false := ⌜l = null⌝`, `presentUfIs T l true :=
+  ⌜l ≠ null⌝ ∗ ufRoIs T l`, `ufRoIs T l := ∃ u : List w8, EtcdPb.pbUfRo T l u` (the cell `↦□` some slice, the
+  slice `↦*□ u`; at some value, as `Physical`/`Ver`: the model keeps no unknown fields). `irrNoHdrIs`'s five fields
+  `presentIs` → `presentUfIs T`. `MarshalIRR.spec`'s post unchanged; a stronger pre: it claims less. New laws:
+  `presentUfIs_present`, `irrField_presentUf`. The five entry points' pre gain `apply.ufRoIs etcdserverpb.<T> r`
+  after `⌜r ≠ null⌝`: the Go code passes the caller's `r` (`&pb.InternalRaftRequest{AuthEnable: r}`), not a fresh
+  struct, so the ownership is the caller's to give (gRPC's decoder leaves the cell, nothing writes it after).
+  No proof applies the other four specs (v3rpc takes them as contracts, `authInnerOk`). `AuthEnable`'s does: the
+  gRPC path `v3rpc.authEnable_end_to_end_on` (its pre gains the same conjunct, an exported result) and
+  `etcd_authEnableHandlerOk` (statement unchanged), which gets it from the decoded request: the wire model's
+  `pbAuthEnableRequest.recv r _` (`client/v3/InvAuthConn.lean`) is now `⌜r ≠ null⌝ ∗ ∃ u us, r.unknownFields ↦□ us ∗
+  us ↦*□ u` (was `⌜r ≠ null⌝`), proved of the decoder's store (`pbAuthEnableRequestT_reqSat`: the fresh struct's nil
+  cell, persisted) and of the frozen instance (`authEnableReq_recvU_recv`, from `pbMsg`).
+  The 18 other proposers build the five `nil`.
+- **Reach (`etc/tcb-report.py` `nomention`, all 10268 roots, after the full build; log
+  `/shared/tmp/zeldovich-coordinator/kvscw/r1d-nomention.log`).** New names: `presentUfIs`, `ufRoIs`,
+  `irrMarshalExtraIs`, `internalRaftRequestFullIs`, `compactionPhysIs`, `downgradeVersionTestIs` and (newly for it)
+  `EtcdPb.pbUfRo` are mentioned by `proto.MarshalIRR.wp_proof` alone, in its pre (claims less). One more axiom
+  moves: **`pbAuthEnableRequestT_reg`** (`client/v3/PerTypeAuth.lean`, the registration of `AuthEnableRequest`'s
+  request model in grpc's opaque registry), through `pbAuthEnableRequest`'s changed `recv`. Through the registry,
+  grpc's trusted server side (`grpcDecOk`: the decoded request satisfies the registered model's `recv`) now claims
+  more of a decoded `AuthEnableRequest`: its `unknownFields` cell read-only at some value. That is what the
+  registration's obligation `ReqSat` (re-proved, `pbAuthEnableRequestT_reqSat`: the decoder's store into a fresh
+  zero struct gives it) is there to justify, and it is true of Go (grpc decodes into a fresh struct no one else
+  holds; nothing writes its `unknownFields` after). Pre-existing, unchanged definitions: `irrUfIs`/`pbUfRo`/
+  `presentIs` in `txn.WarnOf{Expensive,Failed}Request` (pre) and in the four server axioms `leaseTimeToLive`,
+  `rangeStream`, `NewPeerHandler_dist`, `Serve_dist` (through `apply.uberKVC`/`irrWrapperIs`); none of them mentions a
+  new name. `irrNoHdrIs`, `authEnable_end_to_end_on`, `EtcdServer.AuthEnable.spec`/`specOn`: no axiom.
+- **Not taken: `apply.irrUfIs`** (the review's "uniform" option, which the `Warn*` axioms take): it also needs every
+  level's unknown fields of the KV requests, which `EtcdServer.Put`/`Txn`/... do not own (`txn.putRequestIs`, ...):
+  their public specs would move.
+- **Left (the review's condition).** The `unknownFields` of every message with an owned exported field and the
+  `state`/`sizeCache` cells stay unowned; a grep found no spec that writes an `etcdserverpb` request's
+  `unknownFields` without the whole struct. **Follow-ups, not done:** F3 (two predicates for one object, and the name
+  `internalRaftRequestFullIs`: one predicate at option (a′), or a rename such as `internalRaftRequestMarshalIs`);
+  F4 (23 proposer proofs unfold `irrNoHdrIs` by `simp`: an intro law from `irrEmpty`-style models would make such a
+  change one edit).
+- **Decision.** Within R1 (coordinator-E #84 7457326070's (b′): a further narrowing); the five entry points' new
+  conjunct is a caller-visible pre change of proved specs with no caller in the proofs, for the lead's review.
+
+## 2026-12-06: `proto.MarshalIRR.spec` (trusted) is false: its pre `apply.internalRaftRequestIs` owns neither `CompactionRequest.Physical` nor `DowngradeVersionTestRequest.Ver`, which `proto.Marshal` reads; its pre takes the new `apply.internalRaftRequestFullIs`, which owns both read-only; nothing else moves (fix R1, narrowed: coordinator-E #84 7455451582, 7455878479; option (b′), 7457326070). `txn.WarnOfExpensiveRequest`/`WarnOfFailedRequest` are false the same way: recorded, open
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (axiom). Recorded, not changed:
+  `Spec/go_etcd_io/etcd/server/v3/etcdserver/txn/WarnOf{Expensive,Failed}Request.lean` (axioms: the stringer's
+  `String()` formats the whole request, so the same two fields). SpecPlan: no predicate of the request's fields;
+  nothing to converge.
+- **Defect.** `proto.Marshal` reads every field of every reachable message; the pre owned all but two exported
+  ones. A torn concurrent write of `DowngradeVersionTestRequest.Ver` (`""` / a 64 MiB string) faults `Marshal`
+  (5/5, `fatal error: fault`), which the triple, proved race-free in the model (it never reads `Ver`), says returns;
+  a concurrent write of `CompactionRequest.Physical` makes it fail with a `size mismatch` error. The warnings: the
+  same torn write crashes `String()` (10/10, `unsafe.String: ptr is nil and len is not zero`; controls return).
+- **Evidence.** The non-author review `notes/axiom-review/marshalirr-errarm.md` (branch `p2-a3/2026-12-06`), its
+  follow-up (field-by-field audit of the 38 reachable message types: only these two exported fields unowned; but the five
+  presence-only sub-messages' hidden `unknownFields` were unowned too, fixed by kvscw-r1d, the entry above) and
+  Go module; #84 7455434276, 7455867029. The warnings: `notes/axiom-review/warn-torn-ver.md` and its Go module
+  `warn-torn-ver-gotest/`; audit rows in `notes/audit.md` (its last section).
+- **Change (before → after).** `MarshalIRR`'s pre `apply.internalRaftRequestIs p rq` → `apply.internalRaftRequestFullIs
+  p rq := internalRaftRequestIs p rq ∗ irrMarshalExtraIs p rq` (`Proof/.../etcdserver/apply/InvRequest.lean`), where
+  `irrMarshalExtraIs p rq` is the `Compaction` field's `optReqIs l rq.compaction (fun c _ => compactionPhysIs c)`
+  (`compactionPhysIs c := ∃ phys : Bool, c.Physical ↦□ phys`) and the `DowngradeVersionTest` field's
+  `downgradeVersionTestIs l rq.downgradeVersionTest` (`false`: `⌜l = null⌝`; `true`: `⌜l ≠ null⌝ ∗ ∃ v, l.Ver ↦□ v`).
+  Existential: the model (`IRRModel`) keeps neither value. A stronger pre: the axiom claims less. Every other
+  statement is unchanged, `internalRaftRequestIs`, `compactionIs`, `irrWrapperIs` included
+  (`internalRaftRequestFullIs_weak`: full ⊢ weak). Builders: the proposers only (`irrNoHdrIs`'s two fields,
+  `irrIs_of_noHdr`, `processInternalRaftRequestOnce`): `EtcdServer.Compact` (the caller's request's `Physical`, made
+  read-only as its `Revision` was), the other 22 build both fields `nil`. The reach check (`etc/tcb-report.py`
+  `nomention` of the six new names): `MarshalIRR` only, in its pre.
+- **Not changed: the warnings.** They run in `uberApplier.dispatch`'s defers, on the applier side: the full
+  predicate would have to reach `dispatch` through `uberApplier.Apply` and the server state's packaged contracts
+  `apply.uberKVC`/`uberAdmC` (`srvUberOn`), triples in the precondition of four server axioms
+  (`EtcdServer.leaseTimeToLive`, `rangeStream`, `etcd_dist.NewPeerHandler_dist`, `Serve_dist`), which would then claim
+  more (`notes/p2-authn.md` §7's polarity note). Their fix (option (a′), the r1b branch `kvscw-r1aprime/2026-12-06`)
+  needs that new claim reviewed. Exposure as `MarshalIRR`'s; etcd never races here.
+- **Decision.** R1 narrowed, coordinator-E #84 7455878479; option (b′), 7457326070 (a first version strengthened
+  `compactionIs`/`internalRaftRequestIs` themselves, and option (b) threaded the full predicate to the warnings
+  through the uber-applier's contracts: both moved the four server axioms, held, `post-r1.md`); lands first and
+  alone, before the strengthened error arm.
+## 2026-12-06: `KVWl.writesMax`, the Watch step's workload fact: one request writes at most `writesMax` key-values (deletes' removed keys counted, a leased put asks `writesMax ≥ |keys|`), and the delete given the workload layer Put and Txn have (#81; branch `grpc-wmax/2026-12-06`; decisions coordinator-E #81 7457093368 (the text), 7457510385 (the delete premise), 7457542032 (its scope end to end); non-author check: s13k3, nothing false, D1 open)
+
+- **Spec.** `KVWl`, `TxnOp.inW`/`TxnOps.inW`, `KVOp.inW` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/KVWorkload.lean`,
+  defs: the workload shape the specs' `⌜KVOp.inWO wl op⌝` premises are written in), and the delete chain:
+  `EtcdServer.DeleteRange.spec`, `kv.Delete.spec`, `doRunOk` (`kv.Do.spec`'s), v3rpc `kvReqInWO`, the client's
+  `kvRegsAtW`/`kvRegsVW`, `etcdstart.etcdKVAtW`, dist's `etcdKvSvcW`, `client.etcdKVMethodsM`, `Serve_dist.kvNR.law`.
+  No SpecPlan counterpart (the plan has no workload shape). No axiom's text changes; no `TopLevelRobustness`/
+  `TopLevelDefs` file names any of them.
+- **Defect.** A Watch catch-up batch holds at most 1000 revisions, each the key-values one request wrote (two with
+  prevKV), and `KVWl` bounded each key-value but not how many one request writes: the batch bound was
+  `1000 · |w.keys| · 2 · kvRecMax` (k8s ≈ 18.9 GB, over `2^32`). And a lease revocation or expiry deletes every key
+  attached to the lease in one revision, which no `KVOp.inW` sees.
+- **Evidence.** `watcher_group.go:28` (the 1000-revision batch); the step-3 reply-size bounds; the approved text
+  (`/shared/tmp/zeldovich-proving-3/grpc/lead13/p81-t.md`). Implementing it found that the delete specs carried no
+  workload premise: `deletePermit_reqPropOk` proved the delete within every shape from `KVOp.inW _ (.deleteRange _) =
+  True` (helper s13v's STOP, `/shared/tmp/zeldovich-proving-3/grpc/s13v/STOP-delete-arm.md`).
+- **Change (before → after).**
+  - `structure KVWl` gains `writesMax : Nat` ("the most key-values one request writes: puts, plus the keys its deletes
+    remove"); `KVWl.countable` encodes `(keys, valMax, writesMax)`.
+  - New: `OpFull.oneKey o := o.base.rangeEnd = [] ∧ o.withPrefix = false ∧ o.withFromKey = false`, with a `Decidable`
+    instance (`OpFull.oneKey.decidable`: the text's `if o.oneKey` needs it; the only fix the text needed);
+    `TxnOp.writes`/`TxnOps.writes` (mutual: puts 1, a delete `if oneKey then 1 else |w.keys|`, a get 0, a nested txn the
+    max of its branches, a list the sum) and `KVOp.writes` (put 1, deleteRange as a txn delete, txn the max of its
+    branches, else 0), as the text.
+  - `TxnOp.inW`: `.put k v l`: `k ∈ keys ∧ |v| ≤ valMax` → `… ∧ (l = 0 ∨ |w.keys| ≤ w.writesMax)`;
+    `.putIgnVal k l`: `k ∈ keys` → `k ∈ keys ∧ (l = none ∨ l = some 0 ∨ |w.keys| ≤ w.writesMax)` (**the putIgnVal
+    choice**, which the text did not spell out: `none` keeps the key's lease, which an earlier put attached under its
+    own disjunct, so it attaches nothing new; `some 0` attaches none; any other lease asks the bound, as `.put`'s).
+    `.putKeep`, `.get`, `.delete`, `.txn` unchanged.
+  - `KVOp.inW`: `.put o`: `o.key ∈ keys ∧ |o.val| ≤ valMax` → `… ∧ (o.leaseID = 0 ∨ |w.keys| ≤ w.writesMax)`;
+    `.deleteRange o`: `True` (the `_` arm) → `KVOp.writes w (.deleteRange o) ≤ w.writesMax`; `.txn t`:
+    `TxnOps.inW w t.thenOps ∧ TxnOps.inW w t.elseOps` → `… ∧ KVOp.writes w (.txn t) ≤ w.writesMax`.
+  - `reqInW_of_kind` (a lemma) takes `dispatchKind rq ≠ .deleteRange` too (a delete is no longer within every shape).
+  - **The delete premise chain** (7457510385/7457542032; each `KVOp.inWO_none` at `none`, exactly as Put carries it):
+    - `EtcdServer.DeleteRange.spec`: before `∀ s E ρ ctx …, {{ … txn.deleteRangeRequestIs r op ∗ deletePermitM … }}`;
+      after `∀ s E ρ (wl : Option KVWl) ctx …, {{ … txn.deleteRangeRequestIs r op ∗ kvWlIsM E.authOn ρ.kv wl ∗
+      ⌜KVOp.inWO wl (.deleteRange op)⌝ ∗ deletePermitM … }}` (as `EtcdServer.Put.spec`'s; the proof takes the pin from
+      the premise instead of `isServerReq_pin`). `deletePermit_reqPropOk` takes `⌜KVOp.inWO wl (.deleteRange op)⌝`.
+    - v3rpc `kvReqInWO`: `.deleteRange` was `True` (`_`) → `KVOp.inWO wl (.deleteRange o)` (so `kvDepPreML`, the
+      handler's pre, asks it).
+    - v3rpc `deleteRange_end_to_end`: pre `… ∗ kvWlIs ρ.kv wl` → `… ∗ kvWlIs ρ.kv wl ∗ ⌜KVOp.inWO wl (.deleteRange o)⌝`
+      (as `put_end_to_end`); `deleteRange_end_to_endM`: `… ∗ kvWlIsM E.authOn ρ.kv wl` → `… ∗ ⌜kvReqInWO wl
+      (.deleteRange o)⌝` (as `put_end_to_endM`).
+    - client: new `etcdDeleteSpecWl`, `etcdDeleteSpecVW`, `etcdDeleteSpecMWl` (each `⌜KVOp.inWO wl (.deleteRange o)⌝ ∗`
+      the unrestricted spec, as `etcdPutSpecWl`/`VW`/`MWl`) with their `_none` laws, `etcdDeleteSpecMWl_of_M` (mode-generic, used at `etcdDeleteSpecM_false`),
+      `delPre_VW`. `kvRegsAtW`'s and `kvRegsVW`'s `DeleteRange` registration: `etcdDeleteSpec …`/`etcdDeleteSpecV γ` →
+      `etcdDeleteSpecWl … wl …`/`etcdDeleteSpecVW γ wl`; `etcdKVMethodsM`'s DeleteRange entry `etcdDeleteSpecM on …` →
+      `etcdDeleteSpecMWl on … wl …`.
+    - `doRunOk`'s delete disjunct: `⌜o.t = W64 3⌝` → `⌜o.t = W64 3 ∧ KVOp.inWO wl (.deleteRange (deleteWireOf o))⌝`.
+    - `kv.Delete.spec`: before `∀ kv γ dup …, {{ … isKv kv γ dup ∗ … ⌜¬ opDeletePanics key opts ∧ (opDeleteModel key
+      opts).t = W64 3⌝ ∗ … }}`; after `∀ kv γ (wl : Option KVWl) dup …, {{ … isKvW kv γ wl dup ∗ … ⌜… ∧ KVOp.inWO wl
+      (.deleteRange (deleteWireOf (opDeleteModel key opts)))⌝ ∗ … }}` (as `kv.Put.spec`'s S-3).
+    - `etcdstart.etcdKVAtW`, dist `etcdKvSvcW` (and `etcdKvSvc_delete` at `none`), `Serve_dist.kvNR.law`: the
+      DeleteRange entry at its `…Wl`/`…VW` form.
+    - The exported linked statements whose text changes (the DeleteRange registration or handler spec at `wl`):
+      v3rpc `deleteRange_end_to_end`, `deleteRange_end_to_endM`; client `etcd_deleteHandlerM`, `etcd_kvRunOksM`,
+      `etcd_kvRunOksV`, `etcd_kv_servedM_with`, `etcd_kv_served_with`, `etcd_kv_served`, `etcd_kv_started_with`,
+      `etcd_kv_started`, `etcd_kv_lease_served`; dist `kvEnts_served`.
+  - Not on the chain (traced): leasing's `deleteRange*`/`delete*` (over `isLeasingKV`'s own client contract, no
+    `isKv`/`kvRegs`), txnwork `callDel` (over `kvRegsAt`, the unrestricted registrations), `KV_DeleteOn_dist` (auth on,
+    whose pin is `none`), `kv.Delete.specM` (over `isKV`/`kvRegs`).
+- **Direction.** At `wl = none` nothing changes (`inWO none` is `True`; every `…Wl none` is its unrestricted form by
+  its `_none` law, and every statement on `lean` takes `wl` as a binder or `none`; nothing builds a `KVWl` value). At
+  `some w`, a premise `inWO` asks more of a client (a stronger premise), and a registration or a served table at
+  `wl` (`kvRegsAtW`, `etcdKvSvcW`, `etcdKVAtW`) promises callers less for `DeleteRange` (the trusted `Serve_dist` texts,
+  which serve `etcdSvcW … wl`, claim less: their reach changes, not their text).
+- **Decision.** Decided: coordinator-E #81 7457093368 (the text), 7457510385 (option (1), the DeleteRange premise),
+  7457542032 (the full delete `…Wl` scope). Non-author check (helper s13k3, 2026-12-06, at `d16048bd8d`): nothing
+  false. Every axiom naming a changed definition does so in a premise, in a served table (a stronger entry claims less:
+  `Serve_dist`), or at `none` (`Watch_dist`, `RequestProgress_dist`; the 15 `authd.*` take `auth = true`, so `none`);
+  the EtcdServer monitors, `rangeStream`, `leaseTimeToLive`, `etcd_noRefusal`/`etcd_noOtherRefusal`, `NewPeerHandler_dist`
+  and the promote handler only through `isServerReqM` in a premise. Against Go: one watch event per change of a
+  request's write txn (a put 1, a delete 1 per key found, one txn branch), so `writes` bounds a revision's events;
+  `oneKey` is Go's single-key path (`end == nil`; `"\x00"` is from-key, counted as a range); a revocation deletes
+  only store keys. The 12 changed linked theorems and `Serve_dist.kvNR.law` change only in the DeleteRange slot, in the
+  put's form; no statement is vacuous at `some w`. **Open (D1), for the Watch step:** the plain put's arm has no
+  `KVOp.writes ≤ writesMax` (no `1 ≤ writesMax`), so at `writesMax = 0` a put is within the shape yet writes one
+  key-value; harmless now (only a later Watch proof could fail), and the Watch step adds `1 ≤ w.writesMax` to the put
+  arm (with its own ledger entry) or bounds by `max 1 writesMax`.
+
 ## 2026-12-06: `bootstrapContract`/`bootstrapContractF` fixed at the trivial link and row -- `NewServer` cannot hand `bootstrap` its own link (d6 §13.12.3 step (i); a top-level change, accepted by Upamanyu, #50 7454979599)
 
 - **Spec.** `bootstrapContract`, `bootstrapContractF` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, defs:
@@ -22693,6 +22868,49 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `specTM`→`specT`, `wp_proofM`→`wp_proof`, `wp_proofTM`→`wp_proofT`. So **`recoverSnapshot.spec`'s and `specT`'s text
   changes**: `specAtM` in place of `specAt` at the same arguments (stronger: `specAt` is `specAtM`'s plain instance,
   `specAt_of_M`, kept). Link: the plain and `+T` entries again.
+
+## 2026-12-06 — d6 §13.12.5 option (A): `AEnv.NxT`, the end builder's target premise in `envAus`, the certificates give `E.NxT` (branch `imgrow11/2026-12-06`; design `notes/etcd-dist-d6.md` §13.12.5, option A's text `optionA-keep.md`; approved by coordinator-E, #50 7455811135)
+
+- **Definitions (axiom-reached; untrusted, server- and apply-internal).** `apply/Chain.lean`: `AEnv` (a new field),
+  `envAus` (its end builder), `certPre`, `certPreT`; `apply/AuthApplyLatest.lean`: `certPreW`.
+- **Defect.** Step 5 of §13.12.3 (the bump: the server's end builder moves the link's eighth of `γs.st` from the
+  applied prefix `A₀` to the entry's committed prefix `At = A₀ ++ [m]`) needs `kvModel At = commitLog log pend` and
+  `|At| = |A₀| + 1`. The end builder gets only `E.Nx (commitLog log pend)` (the server's `kvNxOff`: some committed
+  prefix with that model, of unknown length) and the window's lease items, so it cannot tell `At` from a longer
+  prefix whose extra entries are KV identities (§13.12.5, `optionA-keep.md` §0). Every existing carrier is
+  axiom-reached (`srvKVInvs` pins `E.Nx`, `winTieRes` pins `E.Wt`).
+- **Change (before → after).**
+  - `AEnv`: after `stq : Qp := (1 : Qp).half`, a new field `NxT : mvcc.Log → IProp GF := Nx` (the entry's target
+    witness; by default the chain witness, adding nothing).
+  - `envAus`'s end builder: before `∀ log c pend w, wStQ E.γs E.stq log c -∗ E.Wt w -∗ E.Nx (commitLog log pend) -∗
+    ⌜pend ≠ [] → …⌝ -∗ winWit … -∗ auEnd …`; after, one premise more after `E.Nx …`: `(⌜pend ≠ []⌝ -∗ E.NxT
+    (commitLog log pend))` (an empty commit moves nothing, so it needs none). Weaker (one more wand premise).
+  - `certPre E c rq log := □ ∀ oc, ⌜chainStep backendStep c rq log oc⌝ -∗ E.Nx (oc.logAfter log)` becomes `… -∗
+    E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`; `certPreT` and `certPreW` the same (`E.Nx (oc.logAfter log)`
+    becomes `E.Nx (oc.logAfter log) ∗ E.NxT (oc.logAfter log)`). Stronger.
+  - Server-only (not reached, 13.12.3's scan: `isServer`, `srvEnvOk` reach no axiom): `srvEnvOk`'s window clause
+    `(E.win = none ∧ E.stq = ¼)` gains `∧ E.NxT = E.Nx` in this first commit (the server's literals leave `NxT` at
+    its default); steps 1-6 replace it by the server's own witness `srvNxT γ γw` (`optionA-keep.md` §1d), a value of
+    the field the four §13.7 axioms are used at, as `stq := ⅛` is (no axiom text changes for it: they quantify over
+    `E`).
+  - Proof-internal: `apply.nxPair_of` (a persistent chain witness gives the target witness where `E.NxT = E.Nx`); the
+    certificate producers (`kv_certPre`, `kv_certPre_M`, `kv_certPre_G`, `kv_certPre_keep`, `kv_certPreW_on`,
+    `kv_certPreVW_on`, `kv_certPre_grantOn`, `kv_certPreVW_revoke_on`) take `□ E.NxT X` beside their witness of `X`;
+    `kv_entry_pre_on` (and its restatement `apply_kv_entry_pre_on` in the server's `Results.lean`, used by no proof)
+    takes `hNxT : E.NxT = E.Nx`.
+- **Reach** (`optionA-keep.md` §2, fresh scan at `58cef0855f`, 181 pairs over 24 axioms; the path BFS is B3's,
+  `notes/axiom-review/b3-kvbk-half.md` §2). `envAus`, `certPre`, `certPreT`, `certPreW` (and `backendOptsOk`,
+  `uberIs`, `srvKVInvsM`, which hold them) are mentioned by exactly the four axioms of §13.7/B3:
+  `EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`, `etcd_dist.NewPeerHandler_dist.wp_proof`,
+  `etcd_dist.Serve_dist.wp_proof`, through `isServerReadM → srvReadFieldsAtM → srvKVInvsM (on = true) → srvUberOn →
+  apply.uberKVC`'s triples (the uber-applier's contracts, held in a persistent hypothesis of their pre; `certPre*` in
+  the applier triples' pres `putPre`/`txnPre`/`deletePre`). Their Go never runs the uber-applier's `Apply`, so the held
+  triple is inert (B3's argument). `AEnv` (the new field) re-indexes all 24 (`AEnv`-quantified; the other 20 read
+  neither `envAus` nor a certificate, as B3's `γl`). No axiom's post hands out `envAus` or a certificate.
+- **Decision.** Approved (coordinator-E, #50 7455811135): `AEnv.NxT` defaulting to `Nx`, the end builder's extra
+  premise, the three certificates giving `E.Nx … ∗ E.NxT …`, and the server's instance `srvNxT γ γw` (a monotone lower
+  bound on the link's applied index in `ixLinkAt`, server-only). Conditions: this entry first; a fresh non-author
+  review of the final text; the `nomention` scan at the built head.
 ## 2026-12-06 — `fileutil.IsDirWriteable.specWal`'s caller view made a crash-aware update, in place; new lent forms `wal.Unsaved.wp_filesLent`, `bootstrapWalDirWriteable.wp_filesLent`; the lens `walRowAt` gives a history that is not blank (B4-R R9, the restart path's WAL callees before `Open`)
 
 - **Spec.** `go_etcd_io.etcd.client.pkg.v3.fileutil.IsDirWriteable.specWal`
@@ -22937,3 +23155,310 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `(⌜(encAns (Ans.txn code rs)).length < 2 ^ 63⌝ → □ P cn (W ++ frame (encAns (Ans.txn code rs))))` (persistent);
   `answer.wp_proof` discharges it from the encoded slice (`ownSlice_len`, as `serveSession` does). No other caller.
 - **Decision.** Decided: OK (coordinator-E, #88 7455642414); applied, `answer` re-proved.
+## 2026-12-06 — the `cmp` removal's Stage B′: the compaction mode's field goes (`KVNames.cmp`, `apply.AEnv.cmp` and every `cmp` argument; upamanyus worker fd2397cc; packet on #84, coordinator-E OK of the plan 7457786261)
+
+- **Spec.** `Spec/.../etcdserver/NewServer.lean` (`specG`, `specGAt`, `specGAtA`, `specOff`/`specAt`/`specAtA`,
+  `specCase` and the one triple's `∀ κ ds on cmp`), `NewServerR.specR`, `NewServerCrash.specC`, examples'
+  `NewServerDist.specG_dist`, `ServeK`, etcdstart's `newServerMode`/`newServer`/`NewMember`/`StartMembers`,
+  cluster3's `StartMember`/`StartCluster`; the vocabulary `MemberDir.{srvModeOk,cfgOk,bootContract,kvMember}`,
+  `memberBoot`/`memberPre`/`clusterUp`/`ClusterOk`, `v3compactor.bootCfg`, `imageAt`, and the KV vocabulary the 24
+  axioms reach through `kvInv`/`kvInvOn` (`plainLogM`/`On`, `plainEntryM`/`On`, `cmpLogOk`/`cmpEntryOk`, the ties
+  `kvSame`, `kvCongr`, `kvTieM`, `srvReqFieldsAt`, `srvKVInvs`, `envAgree`, `kvNameTiesM`).
+- **Defect.** Since Stage B (lean `1a7e48cb31`) the compaction mode is read by nothing that matters: the admission
+  gates, `cmpEntryOk`, `plainEntryM`/`On` and `bootCfg` take it as an unused `_cmp`, the rest only equate it
+  (`γr.kv.cmp = E.cmp`, `E₀.cmp = ρ.rd.kv.cmp`, `kvSame`, …). Three places still read it: `imageAt`
+  (`mvcc.keyImageM γk.cmp`); `MemberDir.srvModeOk`'s stopped case (`on = false ∧ cmp = false`) with `cfgOk`'s
+  coupling `retention ≠ 0 → cmp = true`, which together give the stopped arm `retention = 0`; and `cfgOk`'s
+  `cmp = true → on = false`, which nothing consumes (both `NewServerOneProof` arms discard it). A field nobody needs
+  costs every start, restart and allocation an argument and a tie, and m5a (the merged `kvInv`) would carry it.
+- **Evidence.** The survey at lean `6bab3b55d2` (#84 packet); fresh `nomention` (`etc/tcb-report.py`, all roots):
+  the same 24 axioms as m4/3a-ii reach the KV vocabulary, none reaches `bootCfg`, `imageAt`, `cfgOk`, `srvModeOk`,
+  `bootContract`, `kvMember`, `memberBoot`, `memberPre`, `clusterUp` or `ClusterOk`; a fresh non-author check of the
+  24 (packet).
+- **Proposed change.** Delete the fields and every `cmp` parameter; delete the ties' `cmp` conjuncts. `imageAt` at
+  `mvcc.keyImageM true` (compaction-capable; `imageAt_off`, unused, goes; `imageAt_kv_congr` loses its premise).
+  `srvModeOk : DirState → Bool → Prop`, stopped case `on = false`; `bootContract`'s `.stopped` case gains
+  `⌜cfg.AutoCompactionRetention' = W64 0⌝` (as `.crashed` has); `cfgOk` loses both couplings and `ρ.rd.kv.cmp = cmp`.
+  `NewServer`'s `hLSR`/`hUSR`/`hUP` (`cmp = true → … .spec`) become unconditional (their callers pass them already).
+  `DeploymentClass.cmpOf` keeps only the compaction revision (`cret`).
+- **Decision.** Approved: coordinator-E "OK, start the Lean" (#84 7458200401), etcd-grove-03 the triple texts
+  (#84 7458199321). Done on branch `nocmp-bp/2026-12-06`: `cmpOf` became `cretOf : Deployment → Nat`
+  (`cretOf_bootCfg`, `cretOf_auth`, `cretOf_compact`); `ClusterOk` lost `c.γk.cmp = cmp` and its last conjunct
+  (`on = true → cmp = false`); `memberShareD`'s `∃ cmp cret` is `∃ cret`; `compactShare`, k8s's `cN` and
+  `clusterUp` (k8s compactorN) lost `Γ.kv.cmp = true`/`γk.cmp = true`. No `TopLevel*` statement text moved.
+
+## 2026-12-06 — `WAL.ReadAll.spec`: the update raises `unl` itself, in place of the premise `walOpenPos … ≤ unl` (B4-R R12; #50 7457181938 (S2), coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean` (`WAL.ReadAll.spec`); proofs
+  `Proof/.../storage/wal/ReadAllRegCommit.lean` (`walInv_readCommitReg`), `Proof/.../storage/wal/WAL__ReadAll.lean`,
+  the caller `Proof/.../etcdserver/openWALFromSnapshot.lean`.
+- **Defect.** The atomic precondition asked the client for `⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧
+  walCommitMono (d.H.map WalOpG.toM)⌝` at its commit. `Open(s)`'s update makes the first conjunct true, but a crash
+  between `Open` and `ReadAll` sets `unl := min d.unl |H|`, and the lent rows (the `.files false` row, `walFilesK`)
+  hold `∃ d` with no fact on `unl`, so a lent `ReadAll` could not supply it (R11's finding (2),
+  `notes/etcd-crash-b4r-r4.md`).
+- **Evidence.** `walInv_readCommitReg` used the premise only to register the read segments' range below `unl`
+  (`walInvBody_lksSet`, `segStart … ≤ d.unl`); no part of `walInv` reads `unl` (`OpenUnl.lean`'s header), so the
+  raise is the same legitimate update `Open`'s is (`walInvBody_unl`, `unl` monotone: `unlMono_upd`).
+- **Before.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono …⌝ ∗
+  (⌜newest pair⌝ ∨ walTornI dir i) }> <{ walDiskAtI dir i d, COMM notCrashed ∗ Q d }>`.
+- **After.** `AU <{ ∃∃ d, walDiskAtI dir i d ∗ ⌜walCommitMono …⌝ ∗ (⌜newest pair⌝ ∨ walTornI dir i) }>
+  <{ walDiskAtI dir i { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) s.1) }, COMM notCrashed ∗ Q d }>`
+  (stronger: the pre asks less; the post's state differs from the read one in `unl` only, as `Open`'s update; `Q`
+  of the state read, as `Open`'s; the RET unchanged).
+- **Proposed change.** As above; `walInv_readCommitReg` raises `unl` (`walInvBody_unl`) before the registration,
+  taking `pf` (the raise) and `hPre` bounding the range by `pf dc`; `readAll_success1` takes the history, cut and
+  metadata equalities in place of `walDurLe`; `openWALFromSnapshot` passes the raise at `d1`, which it fixes
+  (`au_ownPorPfix`, `OpenWalDefs.lean`). No axiom mentions `WAL.ReadAll.spec` (reach scan in STATUS/START HERE).
+- **Decision.** Decided: coordinator-E's (S2) on #50 7457181938 (option (b) of R11's finding (2)); applied.
+## 2026-12-06 — `Tx.WriteTo.spec` takes a bounded writer, `io.writerOkLe w boltMaxMapSize` (#88 W3e, `server.snapshot`; decided, coordinator-E OK on #88 7457573510)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean`; new vocabulary `io.writerOkLe`, `io.writerOk_le`
+  (`Proof/io/SectionReader.lean`, beside `io.writerOk`).
+- **Defect.** `Tx.WriteTo.spec` takes `io.writerOk w Wr http.errStrOk`: the writer's `Write` for any chunk after any
+  prefix, unbounded. No spec gives that of a `*os.File`: the file's stream (`io.writerStream`, `os.File.Write.wp_long`)
+  accepts at most `lim` bytes in all, `o0 + lim < 2 ^ 62` (the file model's bound). So `server.snapshot`
+  (`tx.WriteTo(fileWriter{f})`) cannot call it (the note's W3c, item 3 (b)).
+- **Evidence.** `WriteTo` writes the two meta pages, then `io.CopyN` of `tx.Size() - 2·pageSize` bytes of the file:
+  every prefix it writes is at most the image's length, `tx.Size() = hwm·pageSize ≤ boltMaxMapSize`, which the post
+  already gives (`bs.length ≤ boltMaxMapSize`, i88-wtlen).
+- **Proposed change.** `io.writerOkLe w L Wr E`: `io.writerOk` whose `Write` is promised only when
+  `bs.length + chunk.length ≤ L`; `io.writerOk_le : io.writerOk w Wr E ⊢ io.writerOkLe w L Wr E` (every `L`).
+  `Tx.WriteTo.spec`'s premise becomes `io.writerOkLe w boltMaxMapSize Wr http.errStrOk` (weaker premise: a
+  strengthening of a proved spec); the backend's `snapshot.WriteTo` (a pipe writer, unbounded) adapts through
+  `io.writerOk_le`, its spec unchanged.
+- **Refinements found while applying it (to coordinator-E with the land request).** (1) `Tx.WriteTo` writes after the
+  writer's first bytes `bs₀` (its pre's `Wr c bs₀`), and `io.writerOkLe`'s bound is on the whole stream, so the premise
+  is `io.writerOkLe w (bs₀.length + boltMaxMapSize) …` (at `bs₀ = []`, the OK'd text; every caller's `bs₀` is `[]`).
+  (2) `Tx.WriteTo`'s data pages go through `io.CopyN`, whose spec took `io.writerOk`: `io.CopyN.spec` takes
+  `io.writerOkLe w (bs₀.length + n.toNat) …` likewise (weaker premise, its only caller `Tx.WriteTo`; its proof's
+  `copyBuffer` loop already bounds the bytes written by `n`).
+- **Decision.** Decided: OK (coordinator-E, #88 7457573510); the #88 workload lead updates `Tx.WriteTo`'s proof
+  (coordinator's assignment, the #88 lead idle). `io.writerOkLe` stays here until a separate Perennial proposal lands
+  (`notes/perennial-changes.md`).
+
+## 2026-12-06 — `Tx.WriteTo.spec` does not tie a failed `Write` to a failed `WriteTo` (#88 W3e, `server.snapshot`; helper H41; pending, to coordinator-E)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__WriteTo.lean` (and `io.CopyN.spec`), over the writer contract `io.writerOkLe`
+  (`Proof/io/SectionReader.lean`).
+- **Defect.** The contract's `Write`, failed or not, leaves `Wr true (bs ++ chunk.take k)`: the client's state is the
+  same shape after an error as after a success, and `Tx.WriteTo`'s success post (`Wr true (bs₀ ++ bs) ∗ boltImage bs D`)
+  does not say that no `Write` failed. A `*os.File` writer's state after a failed write is not "the file holds
+  `bs ++ chunk.take k`" (`os.File.Write.wp_long`'s error post: the file as the failed write left it, `io.writerStream`'s
+  `B out xs`), so a file writer's `Wr` must admit that broken state; then a `WriteTo` that returns `nil` gives only
+  `Wr`'s weaker disjunction, not that the file holds the image, and `server.snapshot` cannot get `fileHoldsM` for the
+  reopen. True of the code: `WriteTo` returns the first `Write` error (the meta pages' `w.Write`, `CopyN`'s), so on
+  `nil` every `Write` succeeded.
+- **Evidence.** H41's log (`/shared/tmp/zeldovich-coordinator/issue88w/h41/LOG.md`, 13:00:41Z); the failing goal is
+  `snapshot`'s reopen after `WriteTo` returns `nil`.
+- **Proposed change.** The writer contract in `io.writerStream`'s W/B shape: `Write` from `Wr c bs` either returns
+  `nil` with all of `chunk` written, `Wr true (bs ++ chunk)`, or an error with the client's broken state `B bs chunk`
+  (`E err`); `Tx.WriteTo.spec`/`io.CopyN.spec`'s posts give `Wr true (bs₀ ++ bs)` on success and `Wr … ∨ B …` on an
+  error. The old contract is the instance `B bs chunk := ∃ k ≤ chunk.length, Wr true (bs ++ chunk.take k)` (the
+  backend's pipe writer, unchanged).
+- **Decision.** Decided: OK (coordinator-E, #88 7458132819): `io.writerOkLe w L Wr B E` with the broken state `B`; the
+  old contract an instance by a law; when `io.writerOkLe` goes to Perennial, propose it in this W/B form.
+
+## 2026-12-06 — `os.File.Write.wp_long`/`wp_empty` lack `osErrKnown` variants (#88 W3e, `server.snapshot`; helper H41; pending, lemma level)
+
+- **Spec.** `Proof/os/OffLong.lean` (`os.File.Write.wp_long`, `wp_empty`: lemmas over `os.File.Write`'s spec).
+- **Defect.** Their error posts do not give `osErrKnown err` (what `os`'s other specs give of a `*fs.PathError`), from
+  which `server.snapshot` gets the writer's `http.errStrOk`/`fmtErrorOkOrNil`.
+- **Proposed change.** `osErrKnown` variants of both, proved in `OffLong.lean` from `os.File.Write`'s spec (no spec
+  text changes; lemmas).
+- **Decision.** Proof-only, fine (coordinator-E, #88 7458132819).
+
+## 2026-12-06 — the W/B writer contract's error arm does not bound the count (#88 W3e; helper H42; pending, to coordinator-E)
+
+- **Spec.** `io.writerOkLe w L Wr B E` (`Proof/io/SectionReader.lean`) as OK'd on #88 7458132819, and through it
+  `io.CopyN.spec`/`Tx.WriteTo.spec`'s success posts.
+- **Defect.** The OK'd error arm leaves `B bs chunk` for any returned count. A `Write` may return `(len(chunk), err)`
+  (`io.Writer`'s contract only requires an error when `n < len(p)`); on the last chunk Go's `io.copyBuffer` then
+  stops with `written = n` and `io.CopyN` returns `(n, nil)` (`io.go`, `CopyN`: `if written == n { return n, nil }`),
+  so `Tx.WriteTo` returns `nil` (bbolt `tx.go`, `WriteTo`'s data copy) while the client holds only `B`: the success
+  posts (`Wr true (bs₀ ++ bs)`) are unprovable. Upstream behavior recorded in
+  `nonissues/go-io-copyn-success-after-full-write-error.md`.
+- **Evidence.** H42's log (`/shared/tmp/zeldovich-coordinator/issue88w/h42/LOG.md`); Go 1.27.3 `io/io.go` `CopyN`,
+  `copyBuffer`.
+- **Proposed change.** The error arm splits on the count: `err ≠ nil` with either `n < len(chunk)` and `B bs chunk`, or
+  `n = len(chunk)` and `Wr true (bs ++ chunk)`. `io.writerOk_le` stays provable (the old contract's `k = len` case is
+  the second disjunct); a `*os.File` writer meets both cases (a full count after an error is the file holding all of
+  `chunk`).
+- **Decision.** Decided: OK (coordinator-E, #88 7458562239).
+- **Decision.** Pending (coordinator-E, #88), after the item above.
+
+## 2026-12-06 — new lent forms `wal.Open.wp_filesLent`, `wal.WAL.ReadAll.wp_filesLent`, `wal.Repair.wp_filesLent` beside the plain specs; the lens `walRowUnl` (B4-R R16, `openWALFromSnapshot`'s WAL calls before the drop record)
+
+- **Spec.** New, defs tier, over the plain callee specs as hypotheses
+  (`Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalOpenLent.lean`): the lens `walRowUnl RowsT a iw P o` (R9's
+  `walRowAt` with an `unl`-updating put-back, `∀ u, walDiskAtI a.dir iw { d with unl := u } -∗ RowsT o`, and a pure
+  fact `P d` of the state read), the updates `walRowUnl_auNcOpen`/`_auNcRead`/`_auNcRepair`, and the lent forms
+  `wal.Open.wp_filesLent`, `wal.WAL.ReadAll.wp_filesLent`, `wal.Repair.wp_filesLent`; the restart rows' instances
+  `srvWalRowT_unl`/`srvRowsT_unl` (at `⟨.files dr, b⟩`, `P d := walFilesFactsC … d ∧ d.cut = 0 ∧ d.pur = 0`) and
+  `walFilesFactsC_commitMono`. The plain specs (`wal.Open.spec`, `WAL.ReadAll.spec`, `wal.Repair.spec`) are unchanged.
+  SpecPlan: no counterpart (lent forms are client-side corollaries).
+- **Defect.** None in a plain spec: `bootstrap`'s crash-mode restart (R13's call table) holds the WAL's state lent
+  (`srvFilesLent`), so it cannot build the updates the plain specs take from an owned `walDirIsI`/`walDiskAtI`.
+- **Evidence.** Each plain update is fed from the lent rows: `Open`'s and `ReadAll`'s commits only raise `unl`
+  (R12), which the `.files dr` row's facts do not read (`walFilesFactsC` reads `H`, `metadata`, `sized`; `cut`, `pur`);
+  `Repair` commits unchanged. `ReadAll`'s premise: `walCommitMono (d.H.map toM)` from the row
+  (`walFilesFactsC_commitMono`, via `walCommitMono_of_mapE`), and the newest pair `s` or `walTornI` from the caller
+  (persistent, in the lent pre: no row holds it, R11's note).
+- **Change.** Lent forms: the plain pre with `Wt o ∗ srvFilesLent Nk Wt RowsT RowsP` (plus, for `ReadAll`, `□ (⌜∀ d, P
+  d → some s = walNewestPair …⌝ ∨ walTornI a.dir iw)`) in place of the update, given `↑Nk ⊆ walAuMask`, `walRowUnl
+  RowsT a iw P o` (and `ReadAll`: `∀ d, P d → walCommitMono …`); the plain post with `Q` instantiated: `Wt o` back
+  (same phase: no row change) and the state read with `P` (`Open`/`Repair`: `∃ d, x = some d ∧ P d`).
+- **Decision.** Adopted by the worker (94365971, B4-R R16): new corollaries beside unchanged plain specs, nothing
+  trusted, not linked yet.
+## 2026-12-06 — `specRestartAtM`, `recoverSnapshot.specAtM`, `specFilesAt`: the files form at the open's frame (B4-R R14, G-R13a; task from the upamanyus worker, session 94365971)
+
+- **Specs.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapBackendRestartAt.lean`
+  (`bootstrapBackend.specRestartAtM`; new `openFrameM`), `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`
+  (`recoverSnapshot.specAtM`, `wal.ValidSnapshotEntries.specFilesAt`, and the instances `recoverSnapshot.spec`/`specT`);
+  proofs `Proof/.../etcdserver/bootstrapBackend.lean` (`wp_proofRestartAtM`, `wp_proofRestartAt`),
+  `Proof/.../etcdserver/recoverSnapshot.lean` (`wp_proofAtM`, `specAt_of_M`, `specFilesAt_R`/`_T`).
+- **Defect.** The three specs pass the WAL's files as one owned form `Fw a id cid σ Hs`, and their torn outcomes return
+  the owned `walFilesTorn`. In crash mode the files are lent (`srvFilesLent`): reading the WAL row takes code's witness
+  `Wt o`, which by the time `recoverSnapshot` calls `ValidSnapshotEntries` sits in the first open's frame (`Qc0`, or
+  `Qs` after the stop) inside `openOutM`, so no instance of `Fw` can satisfy `specFilesAt`, and the lent rows cannot
+  give an owned `walFilesTorn` (G-R13a, `notes/etcd-crash-b4r-r4.md`, "R13: crash-mode cores").
+- **Evidence.** `wp_proofRestartAtM` keeps the open's output `openOutM … Qx md0` in `recoverSnapshot`'s held resource
+  `Rh` across the call (`Proof/.../bootstrapBackend.lean`, the `Qx` step); `openOutM`'s crash arm holds `Qc`
+  (`InvOpen.lean`), `srvOpen0Law`'s `Qc0 = Wt ⟨w, .open0⟩ ∗ …`.
+- **Before / after.** `notes/etcd-crash-b4r-r4.md`, "G-R13a, decided" (exact texts). In short: `Fw` indexed by a
+  frame (`Fw : IProp GF → WalA GF → …`), a torn form `FwT`; `specFilesAt` holds the frame `Q` beside `Fw Q` and gives
+  it back; `recoverSnapshot.specAtM` takes `Fw Q` and the lend `Rh -∗ Q ∗ (Q -∗ Rh)`; `specRestartAtM` takes
+  `Fw (openFrameM md0 Qc0)` and the two `□` moves between it and `Fw (openFrameM md0 Qs)`, returns `Fw (openFrameM md0
+  Qc0)` and `FwT`.
+- **Strength.** The plain instances (`Fw := fun _ => Fw'`, `FwT := walFilesTorn`) are the old specs: `specFilesAt`
+  asks a frame it gives back, `recoverSnapshot.specAtM` a lend that `Q := True` makes trivially, `specRestartAtM` two
+  laws `Fw' -∗ Fw'`. `specRestartAt_of_M`, `recoverSnapshot.specAt_of_M` and the `Link`'s instances
+  (`recoverSnapshot.specT`, `bootstrapBackend.specRestartT`) keep their names and meaning.
+- **Reach.** Fresh `nomention` scan before the change (scratch collection `roots .`, 10268 roots, VM, not `--reuse`;
+  names `specRestartAtM specRestartAt specRestartT recoverSnapshot.specAtM specAt spec specT specFilesAt specFilesR
+  walFilesTorn walFilesR walFilesRT bkRecParts bootBackendRowsRX`): no axiom mentions a changed spec or `walFilesTorn`;
+  two mention `walFilesRT` (`bootstrap.wp_proofRestart`, `etcd_dist.Serve_dist.wp_proof`), a definition this change
+  does not touch (it is only the crash contract's plain-form instance, `Fw := fun _ => walFilesRT`).
+- **Decision.** Decided by the task (G-R13a's proposal (i)+(ii), restated in place under the one-spec rule); applied.
+
+## 2026-12-06: `proto.MarshalIRR.spec`'s pre after R1: the final walk review (kvscw-r1, #84)
+
+- **Spec.** `proto.MarshalIRR.spec` (axiom), pre `apply.internalRaftRequestFullIs p rq` as of `fb34d98ff9`.
+- **Finding (latent).** A fresh non-author walk of protobuf-go v1.36.12's marshal (`notes/axiom-review/marshalirr-walk.md`)
+  confirms every exported field Marshal reads is owned read-only at every depth, but the `unknownFields` of 31 message types
+  (the request's own included) and `state`/`sizeCache` at most levels are unowned. Today no spec lets a thread write a
+  request's `unknownFields` without the whole struct (no `proto.Merge` spec; `PbModelMergeFrom`/`PbModelDecodeField` take the
+  whole struct), so the axiom is not exploitable from the repository's specs. But `proto.Merge(dst, src)` with an
+  unknown-only `src` writes only `dst.unknownFields` (`internal/impl/merge.go:106-112`; Go: a data race under `-race`,
+  25 `size mismatch` errors over 3 runs without), and a spec with that footprint could be proved from the verified bodies.
+  `sizeCache`/`state`: accessed atomically, content-determined: benign in Go, but outside the pre (the axiom's model body
+  could not be proved without a per-level size-cache invariant).
+- **Proposed change (follow-up, not in R1).** Either own every level's `unknownFields` read-only (as `irrUfIs` does; needs the
+  KV proposers' public specs to own them), or state the rule "no spec writes a message's `unknownFields` without owning the
+  whole struct" with a mechanical check (as `etc/cachedsize-check.py`). Docstring fixes: `MarshalIRR.lean`'s header (protobuf
+  is no longer names-only: `proto.Marshal` has a translated body), the `PutRequest` size cache (`putSizeCacheInv`), and the
+  `sizeCache`/`state` argument.
+- **Decision.** Pending coordinator-E (#84).
+## 2026-12-06 — `bootstrapCrashContractK`: the handle's one-shot `srvHdlShot B.γhw h` in both posts, and a fourth law `□ srvRevLaw` (the torn revival) in both cases (B4-R R15; rulings etcd-grove-03 #50 7457331248 (b) and #50 7457857806)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/CrashContractK.lean` (`bootstrapCrashContractK.kept`,
+  `.recover`; new `srvRevLaw`). A defs module, the target of the crash-mode cores; nothing proves or imports it yet.
+- **Defect.** (1) The posts tie code's open WAL `h` to the rows by the three facts `h.toWalA = B.a ∧ h.γ.inc = B.iw ∧
+  h.md = walMetaEnc id B.cid` only, so the caller cannot identify `h` with the handle the rows' `.handle` phase names
+  (`notes/etcd-crash-b4r-r4.md`, "`srvHdlShot B.γhw h` in the posts"). (2) G-R13b: on torn files
+  `ValidSnapshotEntries` may return a newest pair `s` above the files' base index, and `bootstrapBackend` then revives the
+  `.snap.db` of index `s.1` (`specRestartAtM`'s take). The take's bundle needs, after the old backend's stop, the
+  recovery law at that pair; the target gives no stop law in `.kept`, and a recovery law in `.recover` only at the WAL
+  snapshot's pair `(j, Ds)`. So neither case's core is provable over `specRestartAtM`.
+- **Evidence.** `wal.ValidSnapshotEntries.specFilesAt`'s torn arm (`Spec/.../etcdserver/recoverSnapshot.lean:158-162`:
+  `nt = false ∧ walNewestPair snaps = some s ∧ uint.Z σ.base.index' < uint.Z s.1`, with `Tk s.1` or `s.1 ≤ γA.m0.1`);
+  `specRestartAtM`'s take (`Spec/.../bootstrapBackendRestartAt.lean:279-287`: premises `uint.Z m0.1 < uint.Z j ∧
+  uint.Z σ.base.index' < uint.Z j`, gives `snapHeld … Dj Rj`, `metaIs Dj (j, metaTermOf Dj)`, the pair committed, and
+  wants `Kp -∗ tagIno … -∗ openOutM … Qs md0 -∗ bkRecParts cfg j Dj …`); the contract's take token `snapSaved γd`
+  through `snapDir_take` (`SnapTakeRestart.lean`, `srvSnapTake`), which reads the directory's image `srvImageM γ.authOn γ
+  j Dj`. `m0 = (i, metaTermOf D)` in both cases (`imageRestAt`'s / `metaIs D (i, …)`).
+- **Before.** Posts `∃ h, bootOkRK … (hw := some h) ∗ ⌜tie⌝` (`.kept`; `.recover` under `∃ is h`). Pre laws: `.kept`
+  `bootIcLaw md0 ∗ srvOpen0Law`; `.recover` `bootIcLaw md0 ∗ □ ∀ is, bootIcLaw (md1 is) ∗ srvOpen0Law ∗ srvStopLaw ∗ Kp ∗
+  srvRecLaw … j Ds`.
+- **After.** Posts `∃ h, bootOkRK … (hw := some h) ∗ srvHdlShot B.γhw h ∗ ⌜tie⌝` (both). New
+  `srvRevLaw cfg γ Wt B md0 md1 Kp σ i := srvStopLaw Wt ∗ □ ∀ j' Ds', ⌜σ.b < uint.nat j' ∧ uint.nat i < uint.nat j' ∧
+  metaIs Ds' (j', metaTermOf Ds')⌝ -∗ srvImageM γ.authOn γ j' Ds' -∗ srvRecLaw cfg Wt B md0 md1 Kp j' Ds'` (in the
+  contract's vocabulary, generic in `KB IC* gic*` through `md0 md1`; no `srvKBWF`/`srvICF`/`bkImgAny`). `.recover`'s pre
+  adds `□ srvRevLaw … (srvBootMd0 …) (srvBootMd1 …) Kp σ i`; `.kept`'s binds `IC1 gic1 Kp` and adds `□ ∀ is, bootIcLaw
+  (srvBootMd1 … is) ∗ Kp ∗ □ srvRevLaw …` (the take's bundle opens the revived file in the mode `srvBootMd1`, whose
+  certificate law `specRestartAtM` takes in every case, and consumes `Kp`). Weaker for the callee/stronger for the
+  caller only by these laws, each premised on exactly the facts the torn read and the take give for the revived pair.
+- **Proposed change.** As above. Discharge (dist/crash, etcd-grove-03): the stop law as `.recover`'s (`srvStopLent`), the
+  recovery law at `(j', Ds')` by `crashK.srvRecLawK` from the image (`srvImageM` to `bkImgAny`), `metaIdxOf Ds' = j'`
+  (from `metaIs`) and `metaIdxOf B.Dn < j'` (from `i < j'`). No axiom mentions the target (reach scan in STATUS).
+- **Decision.** Decided: (1) etcd-grove-03's (b), #50 7457331248; (2) the fourth law agreed by etcd-grove-03, #50
+  7457857806; applied (B4-R R15).
+- **Amendment (B4-R R15b, same day; etcd-grove-03 #50 7458129821): the posts' torn-revival arm.** (3) Defect: on the
+  revival `bootstrapBackend` stops the kept backend and recovers the `.snap.db` at the revived pair `(j', Ds')`, leaving
+  code's witness at `⟨.handle, .open1 j'⟩` (`srvRecLaw`'s frame `Wt ⟨w, .open1 j⟩`) and the record at the renamed
+  inode's tag, at `j'`'s data; neither post (`.kept`: `.open0` at `(i, L, D)`; `.recover`: `.open1 j` at `(j, Ls, Ds)`)
+  covers that outcome. Evidence: `specRestartAtM`'s posts (`Spec/.../bootstrapBackendRestartAt.lean:296-318`) are three
+  disjoint arms, kept, recovered at the base, and torn (`nt = false`, `uint.Z σ.base.index' < uint.Z s.1`, with no
+  premise on `m0`), and the take (:278-286) needs only `m0.1 < j ∧ σ.base.index' < j`: in `.recover` (`i < σ.b = j`)
+  the torn arm is as reachable as in `.kept`, and it replaces the recovery at `j` (the code recovers the newest pair
+  `ValidSnapshotEntries` returns, which on torn files is `s.1 > σ.b`). After: both posts' success arm becomes the old
+  arm `∨ ∃ (j' : w64) (is : Fs.Ino) (Ls' : List EntryModel) (Ds' : Data) (h : WalH GF), ⌜σ.b < uint.nat j' ∧ uint.nat i
+  < uint.nat j' ∧ metaIs Ds' (j', metaTermOf Ds') ∧ uint.nat j' = Ls'.length⌝ ∗ srvImageM γ.authOn γ j' Ds' ∗
+  srvRLogLb ⟨γ, [], W64 0⟩ Ls' ∗ bootOkRK … σ Hs j' Ls' Ds' M b (some is) (hw := some h) ∗ srvHdlShot B.γhw h ∗
+  ⌜tie⌝ ∗ Wt ⟨.handle, .open1 j'⟩`, the common `threadTok`, `monoNatAuthOwn`, `snapDirInvH` outside. `Ls'`/`Ds'` are
+  what the code establishes: `Ds'` the take's data (`metaIs`, and the directory's image `srvImageM` through
+  `snapDir_take`); `Ls'` the image's log (`dbImage`/`dbImageOn` at `⟨γ, [], 0⟩`: `srvRLogLb … A`, `uint.Z j' = A.length`,
+  in both auth modes), as `NewServerR`'s revival consumer binds `A'` (`NewServerR.lean:376-390`). `.recover`'s `R'` is
+  not returned on the revival arm: `specRestartAtM`'s torn arm returns neither `snapHeld … σ.base.index' Ds R'` nor
+  `R'`. `.recover` keeps `□ srvRevLaw` (needed: the revival happens there too). Decided: etcd-grove-03 #50
+  7458129821; applied (B4-R R15b).
+- **Amendment (B4-R R15c, same day; etcd-grove-03 #50 7458476581): the log facts at the revived log.** (4) Defect: both
+  cases take, as pure premises on their own log (`L`, `Ls`), the membership facts `bootOkRK`'s producer needs (the peer
+  URLs matching `memBoot γ.boot`, `membership.allVoters (restModel (W64 0) γ.boot ·).mem`, `clusterVerLogOk ·`), but the
+  posts' torn-revival arm (amendment (3)) is at a revived log `Ls'` the caller does not know beforehand, bound only with
+  `srvRLogLb ⟨γ, [], W64 0⟩ Ls'`: nothing supplies the three facts at `Ls'`, so neither case's revival arm is provable.
+  Evidence: the revival arm of both posts (`CrashContractK.lean`, `.kept`/`.recover`), `Ls'` bound in the arm;
+  `restart_clusterVerLogOk` (`BuiltRestart.lean:104`) derives `clusterVerLogOk (γ'.pre ++ A)` from `kvInv γ' γk -∗
+  srvRaftLogInv γ' -∗ srvRLogLb γ' A ={⊤}=∗`, `γ'.pre = []`, i.e. from the log's lower bound under the stopped
+  incarnation's invariants, which the caller (dist/crash) holds. After: new `srvLogFactsLaw γ := ∀ L', srvRLogLb ⟨γ,
+  [], W64 0⟩ L' ={⊤}=∗ ⌜<peer URLs match memBoot at L'> ∧ membership.allVoters (restModel (W64 0) γ.boot L').mem ∧
+  clusterVerLogOk L'⌝`, and `□ srvLogFactsLaw γ` a premise of both cases beside `bootIcLaw`. The per-log pure premises
+  on `L`/`Ls` stay: neither case's precondition holds `srvRLogLb ⟨γ, [], 0⟩ L` (resp. `Ls`), and no caller instantiates
+  the target yet (`etc/importers.py --uses bootstrapCrashContractK`: only its own module), so the law does not subsume
+  them for the case's own log. Discharge (etcd-grove-03, `MemberCrashBoot`): `restart_clusterVerLogOk` at
+  `⟨γ, [], W64 0⟩` (`hpre := rfl`, `[] ++ L' = L'`), the vote facts by `ApplyAllSnapLemmas`'s `hvotI` and the like.
+  Decided: etcd-grove-03 #50 7458476581; applied (B4-R R15c).
+
+## 2026-12-06 — new lent form `wal.WAL.RecordSnapshotDrop.wp_filesLent` (beside `WAL.RecordSnapshotDrop.spec`, unchanged), its update `walRowDrop_auNc` and lens `walRowDrop`, the restart rows' lens `srvRowsT_drop` (`.files false` to `.files true`) (B4-R R13a, R12's Task B)
+
+- **Spec.** New, `Proof/go_etcd_io/etcd/server/v3/etcdserver/RestartWalDropLent.lean` (defs tier, the callee spec a
+  hypothesis; not linked yet): `wal.WAL.RecordSnapshotDrop.wp_filesLent`, `walRowDrop_auNc`, the lens `walRowDrop`
+  (definition), its instances `srvWalRowT_drop`/`srvRowsT_drop`/`srvRowsP_drop`, and the pure `walNeedsDrop_map`,
+  `walPendDrop_map`, `walPendDrop_srvHist`, `walSrvHist_dropOps`, `walEntsSized_dropOps`. No existing spec text changed.
+- **Defect.** None: `openWALFromSnapshot`'s `RecordSnapshotDrop` (after `Open`, `ReadAll`) had no form over the lent
+  rows (`srvFilesLent`), which the crash-mode `bootstrapCrashContractK` needs.
+- **Evidence.** The plain spec's update is already crash-aware (`notCrashed -∗ AU`); the lent form builds it from the
+  rows as R9's `walRowAt_auNc` does, closing at the higher phase. The row's facts after the drop come from c2
+  (`walFilesFactsC_restartHist`, `InvCrashImage.lean`, used, not copied); code's `pd` (ReadAll's `walPendDrop (d.H.map
+  toM)`) is the row's `walPendDrop Hs` by `walPendDrop_srvHist` (the pending drop reads no entries).
+- **Statement.** `walRowDrop RowsT a iw Hs o o' := RowsT o ⊢ ∃ d, walDiskAtI a.dir iw d ∗ ⌜d.sized = true ∧
+  walSrvHist d.H = Hs⌝ ∗ ((walDiskAtI … d -∗ RowsT o) ∧ (walDiskAtI … {d with H := d.H ++ walDropOps (walPendDrop Hs)}
+  -∗ RowsT o'))`. `wp_filesLent`: given `pd = walPendDrop Hs`, `o ≤ o'`, `walRowDrop RowsT a iw Hs o o'` and `▷ □ RowsP
+  o ⊢ ▷ □ RowsP o'`, `{{ walAreaOk … ∗ walOpenWFD walSrvP walSrvMr w a.dir iw pd ∗ Wt o ∗ srvFilesLent Nk Wt RowsT RowsP
+  }} w.RecordSnapshotDrop() {{ err, RET err; Wt o' ∗ ((⌜err = nil⌝ ∗ walOpenWFI … ∗ ∃ d, ⌜walSrvHist d.H = Hs⌝ ∗
+  (match pd: some, walSyncedLb/walLenLb at |d.H|+1; none, True)) ∨ ⌜err ≠ nil⌝) }}`. `srvRowsT_drop id B KT KB b :
+  walRowDrop (srvRowsT id B KT KB) B.a B.iw B.Hs ⟨.files false, b⟩ ⟨.files true, b⟩` (the handle's `srvHdlPending B.γhw`,
+  the crash token, `walNamed`, `walSyncedLb … |B.Hs|`, `cut = pur = 0` carried; the backend row untouched).
+- **Proposed change.** As above; no row shape, axiom or contract changed. Reach scan in START HERE.
+- **Decision.** Within R12's Task B plan (coordinator-E on #50, R12's START HERE); a new lent form beside the plain
+  spec, as R9's.
+- **Follow-up, step 1: done** (2026-12-06, kvscw-ufcheck; coordinator-E's order, #84). The rule is a gate:
+  `etc/ufwrite-check.py` (in `etc/gates.sh`, section `ufwrite`, with its selftest) finds the writers of `unknownFields`
+  in the translated code (the generated `PbModelDecodeField`/`PbModelMergeFrom` and their callers, protobuf-go's
+  `Unmarshal`/`Merge`/`Clone`, raftpb's `Clone*`) and requires every triple of a call to one to own the whole struct
+  (or nothing writable), every other triple and axiom to hold a writable `unknownFields` only with the rest of its
+  struct, and every `blank`/`anyC` instance to be whole; the reviewed exceptions (the generic specs over `I.data.roC`,
+  `I.data.blank`, `O.anyC`, the WAL's clone laws, the spec plan's opaque `msgAt`/`mergeDst`) are listed with their
+  reasons in `etc/ufwrite-allow.txt`. Result today: no violation; `RangeRequest`'s and `InternalRaftRequest`'s
+  `PbModelMergeFrom`/`PbModelDecodeField` are seen and accepted for owning the whole struct (`rangeReqDecSt`/`irrDecSt`:
+  `l ↦ v`), as sentinels. F1 stays latent, now guarded. Step 2 (own every level's `unknownFields`) is open.

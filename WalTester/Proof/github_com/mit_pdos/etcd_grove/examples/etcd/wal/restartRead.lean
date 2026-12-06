@@ -2,7 +2,7 @@
 `restartRead.wp_proof` (W4c U5): `ValidSnapshotEntries` (its update committed unchanged, `tInv_dirAu`), the
 newest-pair loop (`walNewestPair` of the valid snapshots, through the getters), then at most two attempts:
 the oracle with the snapshot's index appended to its opens stored (`tCandOk_addOpen`), `Open` (its raise
-committed, `tInv_openAu` over `tCandOk_open`), `ReadAll` (unchanged, `tInv_readAu`, its newest-pair premise
+committed, `tInv_openAu` over `tCandOk_open`), `ReadAll` (its raise of `unl` a no-op after `Open`'s, `tInv_readAu`, its newest-pair premise
 from the history and read position, which no update of the restart moves); on success the read built
 (`hsGet`'s getters, `fromRaft` of each entry) and related to an image by `tRead_of_readAll`; on failure
 `Close.spec` (state `failed`), then `Repair` (unchanged) once. Lean-first (no Rocq counterpart).
@@ -316,8 +316,9 @@ theorem restartRead.wp_proof
   · iframe; iframe #
     iapply au_frameComm
     iapply tInv_readAu W e γ (walOpenRaise pr dc)
-      (fun dd => walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl ∧ walCommitMono (dd.H.map WalOpG.toM))
-      (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut)) hnp1
+      (fun dd => walCommitMono (dd.H.map WalOpG.toM))
+      (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut)) hnp1.2
+      (walOpenRaise pr) (walOpenRaise_self pr dc)
     iframe; iframe #
   subst hdd
   icases Hr3 with (⟨%herr3, Hfail, -⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,

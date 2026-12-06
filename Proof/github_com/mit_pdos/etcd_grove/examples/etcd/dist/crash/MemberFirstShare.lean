@@ -123,7 +123,7 @@ theorem memberFirst_of_share_law_holds [GoGlobalContext] [lctx : GoLocalContext]
   unfold memberShareD memberPcD memberPc memberGen memberDistFacts
   rw [Hauth]
   iintro Hshare Hfs Hgs
-  icases Hshare with ⟨%cmp, %cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
+  icases Hshare with ⟨%cret, %-, #Hcf, #Hpeers, Hslice, #Haddr, -⟩
   unfold Net.fsStartResG
   icases Hfs with ⟨#Hos, -, Htree⟩
   imod (walAreas_upd (hG := hG) ⟨etcdDistGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σ.world)

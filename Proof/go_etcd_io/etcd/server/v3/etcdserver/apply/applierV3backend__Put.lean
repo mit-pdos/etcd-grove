@@ -77,9 +77,14 @@ theorem apply.applierV3backend.Put.wp_proof
   · by_cases hl : o.leaseID = W64 0 ∨ o.leaseID ∈ L
     · simp only [hl, decide_true, ↓reduceIte]
       -- the witness of the log the put commits: only now, the lease live (S3a2)
-      ihave Hnx : E.Nx (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) $$ []
+      ihave Hnx : iprop(E.Nx (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))) ∗
+          (⌜txn.putPend o (srvApi.stAt log c) ≠ []⌝ -∗
+            E.NxT (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))))) $$ []
       · rcases apply.putPend_cases o log c with ⟨-, -, hp⟩ | ⟨hn, hp⟩
-        · rw [hp]; unfold mvcc.commitLog; simp only [↓reduceIte]; iexact Hnx0
+        · rw [hp]; unfold mvcc.commitLog; simp only [↓reduceIte]
+          isplitl
+          · iexact Hnx0
+          · iintro %h; exact absurd rfl h
         · rw [hp]
           unfold mvcc.commitLog
           simp only [reduceCtorEq, ↓reduceIte]
@@ -93,7 +98,10 @@ theorem apply.applierV3backend.Put.wp_proof
                 intro op hop; rw [Hrq.1] at hop; cases hop
                 exact ⟨fun h => (hl.elim h.1 h.2).elim, fun h => by cases h⟩)
           simp only [apply.Outcome.logAfter]
-          iexact Hc
+          icases Hc with ⟨Hc, HcT⟩
+          isplitl [Hc]
+          · iexact Hc
+          · iintro -; iexact HcT
       isplitl [Hw Hnx HWt]; rotate_left
       · itrivial
       unfold txn.putAUW
@@ -116,7 +124,8 @@ theorem apply.applierV3backend.Put.wp_proof
           (mvcc.commitLog log (txn.putPend o (srvApi.stAt log c))))) $$ [Hwit]
       · rw [← txn.pendItems_commitLog]; simp only [srvApi.stAt] at *; iexact Hwit
       iapply apply.commitAU_of_auEnd
-      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx
+      icases Hnx with ⟨Hnx, HnxT⟩
+      ihave He := HauE $$ %log %c %_ %E.win Hw HWt Hnx HnxT
         %(fun _ => apply.putWinTgt E.win rq o log c L Hwt Hrq.1 Hrq.2.1 hl) Hwit'
       iapply apply.auEnd_wand $$ He
       iintro HY

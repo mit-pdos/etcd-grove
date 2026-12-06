@@ -94,7 +94,7 @@ theorem Member.wp_proof
   -- the cluster's lease mode is `.none` (`ClusterOk`'s): `Serve_dist` takes the member at the view's mode
   -- `c.view.kv.lm`, the slice's `.none`
   have Hlm : c.view.kv.lm = .none := by
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hlm, -⟩ := Hcok
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hlm, -⟩ := Hcok
     exact hlm
   iunfold etcd_dist.memberNamesShare at Hnames
   icases Hnames with ⟨Hlh, Hlslot, -⟩

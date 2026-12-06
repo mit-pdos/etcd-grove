@@ -165,7 +165,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_DeleteRange_Handler)
           (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) [il, im, iu]
-          (client.etcdDeleteSpecV (GF := GF) γk) ∗
+          (client.etcdDeleteSpecVW (GF := GF) γk wl) ∗
         grpcRunNRMd (Req := pbTxnRequest) (Rep := pbTxnResponse)
           (@! go_etcd_io.etcd.api.v3.etcdserverpb._KV_Txn_Handler)
           (interface.mkOk (go.GoType.PointerType
@@ -208,7 +208,7 @@ theorem kvEnts_served (γk : KVNames) (wl : Option KVWl) (q : Loc) (il im iu : G
           go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ∈ regs :=
       Hkv _ (by simp [v3rpc.kvRegs])
     refine .trans ?_ (unaryNREnt_served [il, im, iu] sics regs sregs _ _ _ pbDeleteRangeRequestT pbDeleteRangeResponseT
-      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecV (GF := GF) γk) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
+      pbDeleteRangeRequest pbDeleteRangeResponse (client.etcdDeleteSpecVW (GF := GF) γk wl) rfl rfl pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg hm hnd)
     iintro #⟨-, -, #H3, -, -⟩
     iexact H3
   split at he
@@ -688,9 +688,9 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     unfold apply.AEnv.authOn at hoff
     first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hks : kvSame ρ.rd.kv Γ.kv := by
-    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
-    exact ⟨h1, h2, h3, h4, h8, h7, h9⟩
-  have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.2.1
+    obtain ⟨h1, h2, h3, h4, -, -, h7, h8, -, -, -, -⟩ := hk
+    exact ⟨h1, h2, h3, h4, h7, h8⟩
+  have hlm : ρ.rd.kv.lm = Γ.kv.lm := hk.2.2.2.2.2.2.2.2.1
   iintro ⟨#Pv3, #Psrv, -, #Hpin, #HreqM, #HrdM, #HaLb, #Hrp, #Hrev, #Hsf, #Hlr, #Hcca, -, Hpc, Hup⟩
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,

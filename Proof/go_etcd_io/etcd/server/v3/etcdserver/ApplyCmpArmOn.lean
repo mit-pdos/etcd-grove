@@ -166,13 +166,15 @@ counterpart): every outcome leaves the log (`chainStep_cmp_log`), which has the 
 theorem kv_certPre_cmpOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
     (hNx : E.Nx = kvNxOn γ γk) (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
     (hc : compactPropOk rq) :
-    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
-  iintro #Hc
+    kvNxOn (GF := GF) γ γk log ∗ □ E.NxT log ⊢ apply.certPre E c rq log := by
+  iintro ⟨#Hc, #HcT⟩
   unfold apply.certPre
   imodintro
   iintro %oc %hs
   rw [apply.chainStep_cmp_log rq hc.1.1 hc.2.2 log c oc hs, hNx]
-  iexact Hc
+  isplitl []
+  · iexact Hc
+  · iexact HcT
 
 /-- **The compaction's claim from the auth-on KV invariant** (N3 m3a-ii; `kv_entry_claim`'s
 counterpart over `kvInvOn`'s `cmpLogOk`): an entry `m` of the committed log after `A` gets its claim
@@ -182,7 +184,7 @@ committer's, not the requester's. At `⊤`, as `kv_log_plain_on`. -/
 theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
     ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
-      ⌜cmpEntryOk γk γk.cmp A m⌝ := by
+      ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv
   iinv Hinv with >Hi Hclose
@@ -195,7 +197,7 @@ theorem kv_entry_claim_on (γ : ServerRaftNames) (γk : KVNames)
   imodintro
   ipureintro
   obtain ⟨-, -, -, hc0, -, -, -, -, -, hcl⟩ := Hok
-  exact cmpEntryOk_transfer γ γk γk.cmp A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
+  exact cmpEntryOk_transfer γ γk A L m HBi Hp.1 Hp.2.1 Hp.2.2 hc0 hcl
 
 /-- **A revision of the auth-on KV model of a committed prefix is reached** (N3 3a-ii;
 `kv_revLbZ_of_rlogLb`'s counterpart, over `kvInvOn`'s tie `γk.rlog = γ.raft.log` and `c0 ≤ ai0`). -/

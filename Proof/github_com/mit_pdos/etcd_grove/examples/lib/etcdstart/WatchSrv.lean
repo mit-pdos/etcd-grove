@@ -120,7 +120,7 @@ theorem srvWOk_of_read (Hp : mvcc.api.persistent.law (GF := GF))
   ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hrd
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨-, -, -, #Hs, %Hm, %HNx, -⟩
-  iapply (srvWOk_of_store Hp Hr E γr false wsl hkv (by rw [HNx]; rfl) (by rw [Hm.2.2.2]; rfl) hrb)
+  iapply (srvWOk_of_store Hp Hr E γr false wsl hkv (by rw [HNx]; rfl) (by rw [Hm.2.2]; rfl) hrb)
   iexact Hs
 
 /-- **`srvWOk_of_store` from the auth-on read view** (`srvKVInvsOn`: the store invariant, the

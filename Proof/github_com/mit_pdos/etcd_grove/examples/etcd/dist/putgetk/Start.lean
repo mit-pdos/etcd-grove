@@ -251,7 +251,7 @@ theorem putgetKBoot_of
         rw [cms_clients _ _ hlen]
         iexact Hcl
     imod (etcd_dist.etcdClusterStart S5 (cmsOf (membersOf (p0 :: pr) (c0 :: cr)) (idsOf (p0 :: pr))) ps
-        hperm hmsne ctxs boot Hbc (by omega) (by omega) .none (fun h => nomatch h) false 0) $$ Hreg Hs2
+        hperm hmsne ctxs boot Hbc (by omega) (by omega) .none (fun h => nomatch h) 0) $$ Hreg Hs2
       with ⟨%c, %Hcok, Hms, #Hcs, Hetcd⟩
     rw [cms_ids] at Hcok
     isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd

@@ -193,7 +193,9 @@ def pbAuthRoleGrantPermissionRequest : ProtoMsg GF where
   own l := iprop(∃ v : etcdserverpb.AuthRoleGrantPermissionRequest, l ↦ v)
   blank_own l := by iintro H; iexists _; iexact H
 
-/-- **A `*pb.AuthEnableRequest`** on the wire: nothing. -/
+/-- **A `*pb.AuthEnableRequest`** on the wire: nothing. Received (kvscw-r1d, 2026-12-06): not nil, and its hidden
+`unknownFields` read-only at some value (the decoder's fresh struct; `proto.Marshal` copies them when the server
+proposes the request, `proto.MarshalIRR`, `notes/axiom-review/marshalirr-uf.md`). -/
 def pbAuthEnableRequest : ProtoMsg GF where
   ty := etcdserverpb.AuthEnableRequest.ty
   M := Unit
@@ -201,7 +203,8 @@ def pbAuthEnableRequest : ProtoMsg GF where
   send inp _ := iprop(∃ req : etcdserverpb.AuthEnableRequest, inp ↦ req ∗
     ⌜req.unknownFields' = slice.nil⌝)
   wireLen _ := wireSlack
-  recv r _ := iprop(⌜r ≠ null⌝)
+  recv r _ := iprop(⌜r ≠ null⌝ ∗ ∃ (u : List w8) (us : GoSlice),
+    r.[etcdserverpb.AuthEnableRequest, go!"unknownFields"] ↦□ us ∗ us ↦*□ u)
   recv_persistent _ _ := inferInstance
   blank l := iprop(l ↦ (zero_val etcdserverpb.AuthEnableRequest))
   own l := iprop(∃ v : etcdserverpb.AuthEnableRequest, l ↦ v)

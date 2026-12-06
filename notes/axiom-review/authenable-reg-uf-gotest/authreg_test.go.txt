@@ -1,0 +1,95 @@
+package authreg
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"sync"
+	"testing"
+
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+	protov1 "github.com/golang/protobuf/proto"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
+)
+
+// etcd's v3rpc codec (server/v3/etcdserver/api/v3rpc/codec.go at a86c6b48653c), copied: it is unexported.
+type codec struct{}
+
+func (c *codec) Marshal(v any) ([]byte, error)      { return protov1.Marshal(v.(protov1.Message)) }
+func (c *codec) Unmarshal(data []byte, v any) error { return protov1.Unmarshal(data, v.(protov1.Message)) }
+func (c *codec) String() string                     { return "proto" }
+
+type rec struct {
+	r    *pb.AuthEnableRequest
+	snap []byte
+}
+
+type srv struct {
+	pb.UnimplementedAuthServer
+	mu   sync.Mutex
+	recs []rec
+}
+
+func (s *srv) AuthEnable(ctx context.Context, r *pb.AuthEnableRequest) (*pb.AuthEnableResponse, error) {
+	// etcd's own path: EtcdServer.AuthEnable marshals InternalRaftRequest{AuthEnable: r}.
+	if _, err := proto.Marshal(&pb.InternalRaftRequest{AuthEnable: r}); err != nil {
+		return nil, err
+	}
+	u := r.ProtoReflect().GetUnknown()
+	s.mu.Lock()
+	s.recs = append(s.recs, rec{r, append([]byte(nil), u...)})
+	s.mu.Unlock()
+	return &pb.AuthEnableResponse{}, nil
+}
+
+// an interceptor like etcd's log interceptor: proto.Size of the request.
+func sizeIc(ctx context.Context, req any, info *grpc.UnaryServerInfo, h grpc.UnaryHandler) (any, error) {
+	_ = proto.Size(req.(proto.Message))
+	return h(ctx, req)
+}
+
+func TestUnknownFieldsStable(t *testing.T) {
+	lis, _ := net.Listen("tcp", "127.0.0.1:0")
+	s := &srv{}
+	gs := grpc.NewServer(grpc.CustomCodec(&codec{}), grpc.StatsHandler(otelgrpc.NewServerHandler()), grpc.ChainUnaryInterceptor(sizeIc))
+	pb.RegisterAuthServer(gs, s)
+	go gs.Serve(lis)
+	defer gs.Stop()
+	cc, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := pb.NewAuthClient(cc)
+	var wg sync.WaitGroup
+	const N = 4000
+	for i := 0; i < N; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			req := &pb.AuthEnableRequest{}
+			var u []byte
+			u = protowire.AppendTag(u, 7, protowire.BytesType)
+			u = protowire.AppendBytes(u, bytes.Repeat([]byte{byte(i)}, 1+i%3000))
+			req.ProtoReflect().SetUnknown(u)
+			if _, err := c.AuthEnable(context.Background(), req); err != nil {
+				t.Error(err)
+			}
+		}(i)
+	}
+	wg.Wait()
+	bad := 0
+	for _, r := range s.recs {
+		if !bytes.Equal(r.r.ProtoReflect().GetUnknown(), r.snap) {
+			bad++
+		}
+	}
+	fmt.Printf("requests=%d changed-after-handler=%d\n", len(s.recs), bad)
+	if bad > 0 {
+		panic("unknownFields of a decoded request changed after dec")
+	}
+}

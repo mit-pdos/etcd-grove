@@ -197,12 +197,13 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
   rw [go_etcd_io.etcd.client.v3.Client.TypeAssumptions.ptr_Delete_unfold.method_unfold]
   wp_pures
   wp_auto
-  wp_apply (hDel api Γ.kv false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
+  ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+  wp_apply (hDel api Γ.kv none false ci cd key sl [] Q) $$ [Hlt Hau] as %resp %err ⟨Hlt, Hout⟩
   · iframe Hlt
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl⟩
+      refine ⟨?_, rfl, KVOp.inWO_none _⟩
       simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl [Hau]
     · iunfold kvOpAu1 at Hau

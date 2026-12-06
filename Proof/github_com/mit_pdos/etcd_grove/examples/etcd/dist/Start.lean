@@ -8,7 +8,7 @@ library's names `ρ` and every machine's share (`startShares d boot ρ i`, in th
 - orchestrator `j`: `orchAt d j`, its workload's `wlShare w eps ns` (`client/Shares.lean`) at the members' client
   addresses `eps` and its client machines `ns`;
 - client machine `n`: `nodeAt d n`, its `wlNodeShare w (W64 c) a eps` (rotated by `c` inside its arms).
-In order (§27.2): the cluster (`clusterStartDC` at `lmOf d` and `cmpOf d`), the persistent client facts
+In order (§27.2): the cluster (`clusterStartDC` at `lmOf d` and `cretOf d`), the persistent client facts
 (`membersAt`, every member's `leaseMember`, `leaseMembers_of`; the cluster's KV invariant, `kvInv_of_clusterFacts`),
 then by the deployment's class (`class_authOff`):
 - E, Ls: the lease workloads' shares only (`lease_arm`); the KV half dropped;
@@ -19,7 +19,7 @@ then by the deployment's class (`class_authOff`):
 - S, cache: `cache_start` over `kvSys_boot isPut` (kv-style, the store of Put inputs, with the cache's pending
   writes `pendH_alloc`); the client machines' `kvNodePre isPut`;
 - P: `pfx_start` (`kvPfx_alloc` over `pg/`, `du/`, `cw/` with compact's discipline `cwOk`; putget's and durable's
-  `kvPfxShare`, compact's `compactShare` once the cluster compacts at retention `1`, `cmpOf_compact`).
+  `kvPfxShare`, compact's `compactShare` once the cluster's retention is `1`, `cretOf_compact`).
 The workloads' exclusive shares go to the orchestrators by kind (`distribute`: the kinds are distinct,
 `kinds_nodup`); every other workload of a class is a lease workload, whose share is persistent.
 
@@ -447,11 +447,11 @@ theorem cache_start (Γ : DistView) (hauth : Γ.auth = false) (γc : GName) (eps
   · unfold remoteAddr svcAddr; iexact Ha
 
 /-- **The shared KV's resources at a kind** (class P): putget's `kvPfxShare pg/` (kind 4), durable's
-`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster compacts at retention `1` (kind 3). -/
+`kvPfxShare du/` (kind 10), compact's `compactShare` once the cluster's retention is `1` (kind 3). -/
 def pRes [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) (k : w64) : IProp GF :=
   if k = W64 4 then kvPfxShare (Gg := Gg) putgetPfx eps
   else if k = W64 10 then kvPfxShare (Gg := Gg) durablePfx eps
-  else if k = W64 3 then iprop(⌜Γ.kv.cmp = true ∧ Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps)
+  else if k = W64 3 then iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps)
   else iprop(True)
 
 theorem pRes_4 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
@@ -463,7 +463,7 @@ theorem pRes_10 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
   unfold pRes; rw [if_neg (by decide), if_pos rfl]
 
 theorem pRes_3 [ρ : RemoteGS] (eps : List GoString) (Γ : DistView) :
-    pRes (Gg := Gg) eps Γ (W64 3) = iprop(⌜Γ.kv.cmp = true ∧ Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps) := by
+    pRes (Gg := Gg) eps Γ (W64 3) = iprop(⌜Γ.kv.cret = 1⌝ -∗ compactShare (Gg := Gg) eps) := by
   unfold pRes; rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 /-- **The shared KV's start** (class P; §23.4, §26.4): from the KV half at a state with no key-value and no
@@ -515,7 +515,7 @@ theorem pfx_start [ρ : RemoteGS] (Γ : DistView) (σ₀ : KVState) (h0 : σ₀.
     iunfold compactShare
     iexists Γ, γr, g3, γh, σ₀
     isplitr
-    · ipureintro; exact ⟨hauth, Hc.1, Hc.2, hrev⟩
+    · ipureintro; exact ⟨hauth, Hc, hrev⟩
     isplitr
     · iexact Hm
     isplitr
@@ -565,13 +565,12 @@ theorem members_shares [ρ : RemoteGS] (d : Deployment) (boot : List LogEntry) (
 /-- **The stable machines' part of the full start** (`etcd_start` after `clusterStartDC`, for any members' part:
 also the crash start's, `etcdBootCOff_holds`): for a well-formed deployment with auth off at the bootstrap log
 `boot`, from the registry, the cluster's names `c` with `clusterStartDC`'s facts at lease mode `lmOf d` and the
-deployment's compaction setting, and every client machine's address unset, the remote library's names `ρ` and the
+deployment's retention, and every client machine's address unset, the remote library's names `ρ` and the
 orchestrators' and the client machines' shares. -/
 theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false) (boot : List LogEntry)
     (Hbf : BootFacts d boot) (Hrb : receiptBound GF ≤ 2 ^ 60) (hV : Nonempty (client.WEnv GF))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) (c : ClusterNames)
-    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cmp = (cmpOf d).1 ∧ c.γk.cret = (cmpOf d).2 ∧
-      c.NamesInj) :
+    (Hc : c.γk.log0 = [[], []] ∧ c.γk.lm = lmOf d ∧ c.γk.cret = cretOf d ∧ c.NamesInj) :
     ⊢ regCtx (Gg := Gg) -∗ clusterFactsOf (GF := GF) c false -∗
       (if decide (lmOf d ≠ .none) then iprop(True) else
         etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) -∗
@@ -591,7 +590,7 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
   let eps := d.members.map Member.client
   let ρ0 : RemoteGS := ⟨0, fun _ => none, fun _ _ => 0⟩
   iintro #Hreg #Hcf Hetcd #Hcs #Hsl Hn
-  obtain ⟨hlog, hlm, hcmp, hcret, hinj⟩ := Hc
+  obtain ⟨hlog, hlm, hcret, hinj⟩ := Hc
   obtain ⟨hkvs, hch, hrev⟩ := bootSt_facts c.γk hlog (distPs d) _ hbl
   ihave #Hmem : membersAt (Gg := Gg) eps c.view $$ []
   · iapply membersAt_of_members
@@ -799,9 +798,8 @@ theorem etcd_start_stable (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth 
         iintro H
         iapply H
         ipureintro
-        show c.γk.cmp = true ∧ c.γk.cret = 1
-        rw [hcmp, hcret, cmpOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
-        exact ⟨rfl, rfl⟩
+        show c.γk.cret = 1
+        rw [hcret, cretOf_compact ⟨x, List.mem_of_getElem? hx, h⟩]
     have hP2 : ∀ (k : Nat) (x : Workload), d.workloads[k]? = some x → x.kind ∉ [W64 4, W64 10, W64 3] →
         ([∗list] a ∈ eps, leaseMember (Gg := Gg) c.view a) ⊢
           startShares (Gg := Gg) (ρ := ρ0) d boot (d.members.length + k) := by
@@ -840,8 +838,8 @@ theorem etcd_start (d : Deployment) (Hd : d.WellFormed) (ha : d.cfg.auth = false
   iintro #Hreg Hs
   simp only [Deployment.addrs]
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hm, Hn⟩
-  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cmpOf d).1 (cmpOf d).2
-      (cmpOf_bootCfg Hd) (cmpOf_auth Hd)) $$ Hreg Hm
+  imod (clusterStartDC (G := Gg) d Hd boot Hbf Hrb (lmOf d) (lmOf_revocable_apart Hd) (cretOf d)
+      (cretOf_bootCfg Hd) (cretOf_auth Hd)) $$ Hreg Hm
     with ⟨%c, %Hc, #Hcf, Hetcd, #Hcs, #Hsl, Hms⟩
   simp only [ha, Bool.false_eq_true, ↓reduceIte]
   imod (etcd_start_stable d Hd ha boot Hbf Hrb hV hAs c Hc) $$ Hreg Hcf Hetcd Hcs Hsl Hn with ⟨%ρ, HO, HN⟩

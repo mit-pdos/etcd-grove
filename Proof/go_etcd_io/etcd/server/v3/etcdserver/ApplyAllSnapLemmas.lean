@@ -159,7 +159,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   -- (sweep repairs 1, S4) the committed log's cluster requests
   imod kv_log_verOk γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
   imod kv_log_plain γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl0
-  have Hpl : plainLogM γr.kv.cmp γr.kv.lm A' := Hpl0.1
+  have Hpl : plainLogM γr.kv.lm A' := Hpl0.1
   have hnl : mvcc.LogNoLease (kvModel γr.kv A') := by
     have hl0 : mvcc.LogNoLease γr.kv.log0 := by
       rw [hlog0]; intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
@@ -246,7 +246,7 @@ theorem snapRecv_imageR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (i 
   · ipureintro; exact hpeerI
   isplitr
   · ipureintro; exact hvotI
-  rw [Hcm.2.2.2]
+  rw [Hcm.2.2]
   iunfold kvCpOk
   iexact Hp
 
