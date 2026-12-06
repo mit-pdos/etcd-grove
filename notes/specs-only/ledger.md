@@ -19755,3 +19755,29 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Implements the reviewed (O5) (fd2397cc 7443003056), (W-real) at bbolt's commit point (etcd-grove-03
   7443017096) and B1 (reviews (a)-(c), coordinator-E #50); proposed as built, for a fresh non-author review of the
   as-built texts (they are §13.2-13.4's verbatim but the masks' parentheses).
+## 2026-12-06: `Tx.Commit.spec`'s update does not hand over the pre-version's synced mark: an empty commit can overtake a commit's mark (B8′, #88)
+
+- **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s update, in its pre and in the error arm's
+  returned update); internally `Tx.Commit_err.spec` (`Proof/go_etcd_io/bbolt/Tx__Commit_err.lean`); `ApiCrash.lean`'s
+  `boltCrashRec_synced`, `boltCrashRec_putStep`.
+- **Defect.** B8's success post gives the mark of the version the commit made, `boltSynced γ ν_k`, but
+  `boltCrashRec_synced` needs the client's record at the version the mark names. `boltCrashRec_putStep` keeps the old
+  fallback when a commit leaves the data unchanged (`if S = Dn then Dl else Dn`). So: commit `k` changes the data
+  (record `(D_{k-1}, D_k)`); `Commit` releases `rwlock` and an empty commit `k+1` lands before `k`'s thread uses its
+  mark; the record is still `(D_{k-1}, D_k)`, now at version `ν_k + 1`, and `k`'s mark no longer applies. No public law
+  then excludes a crash back to `D_{k-1}`: a client that acknowledges commit `k` before beginning again (the
+  `examples/bbolt/etcdapi` server, W3) cannot show the acknowledged data durable. bbolt's code is right (by F1, `k+1`'s
+  commit point comes after `k`'s meta sync); the public spec is too weak.
+- **Evidence.** The #88 workload lead's finding, #88 7448226247 item 1; `notes/bbolt-durability-core.md`, "B8".
+- **Proposed change.** (a) of the finding, chosen by the #88 lead (#88 7448289931): `Tx.Commit.spec` generalized in
+  place (one spec per function), the update's commit handing over the synced mark of the pre-version `ν`:
+  `<{ ⌜D' = T.base⌝ ∗ boltSynced γ ν ∗ boltStateV γ 1 T.cur (ν + 1), COMM Q' (ν + 1) }>`, in the pre's update and in the
+  error arm's returned update; the success post unchanged (`∃ ν, Q ν ∗ boltSynced γ ν`). A client applies
+  `boltCrashRec_synced` with it before `boltCrashRec_putStep`, so its record's fallback is always the pre-commit data.
+  True because the writer holds `rwlock` from `Begin(true)` to the commit point, and at the commit point (under
+  `metalock`) `metaR` holds `syncedB` of the committed version (B9's conjunct, with F1). Internally `Tx.Commit_err.spec`
+  the same (mark `syncedB`); `Commit/Step.lean`'s `commitAU` and `Commit/Fire.lean`'s `au_commit_fire(_nc)` take it.
+  Callers: etcd's backend (`batchTx__commit.lean`, `CommitK.lean`) takes the new commit resource and drops the mark;
+  `commitAU_of_unversioned` (moved to `ApiCrash.lean`, which defines `boltSynced`) gives the new shape. Not (b) (a law
+  for a mark one version late): the hole's evidence does not carry it, and it would be a second rule.
+- **Decision.** Pending coordinator-E (#88 7448289931). Implemented on `i88-b8p/2026-12-06`, not landed.
