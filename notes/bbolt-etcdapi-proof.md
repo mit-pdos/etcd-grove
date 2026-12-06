@@ -663,3 +663,162 @@ under the new name, `Open` back to `opening`/`live` with a fresh `DbCfg`); a rea
 `tmpdb`'s writer; the bbolt specs of `DB.Sync`, `Tx.Commit`/`Begin(true)` on a `NoSync` database, `Bucket.FillPercent`'s
 store, and `os.Rename` over the claims (`db.tmp` to `db`); post: `code` unconstrained, the phase back at `live c'` with
 the same data, `s.db` the new database. `serve`'s proof waits for it (its `reqDefrag` arm).
+
+## W4 design (2026-12-06, helper H19: design only, nothing built)
+
+**No statement change is needed beyond T1.** T1 is already approved (Upamanyu, #88 7450872896) and lands with B10:
+`etcdapiThreads := rwmutexMaxReaders - 1`. W4 discharges everything else from what the statement already has:
+- the receipt bound, from the adequacy constants (#88 7450568060 cond. 2);
+- the directory's durability, from the existing start condition (7451237260);
+- the address, by a case split on `addrOk d.server`;
+- `FsNoErr` and the crash premise, from `etcdapiFsSem`.
+
+**The adequacy theorem.** `Net.robust_of_dist_crash_adequacy_fsT` (`Net/Statement/DistCrashAdequacy.lean`), over
+Perennial's `goose_dist_mixed_crash_adequacy_below`. It is instantiated at:
+- the ghost state `kvraftGF` (every camera through `AllG`, `NaInvG`);
+- `Q := bbolt.BoltCrashDb`, with no other crash rest (`X := fun _ _ => emp`);
+- `threads := etcdapiThreads`, `bound := etcdapiStepBound`, `lo := 0`;
+- `addrs := if addrOk d.server then [d.server] else []`, which gives `Nodup` and `addrOk` by cases.
+
+A machine's generation then runs at `threadBound GF = threads` and `0 ≤ receiptBound GF ≤ 2^63`.
+
+**The transfer to the statement.** The statement is `RobustWithAssumption (Fs.EnvAssumption etcdSQ BoltCrashDb)` over
+the extensions' own semantics (`kvraftExtsSemantics`). The proof is `Robust` over `etcdapiSemantics` (the file
+extension at `fsSemWithS etcdSQ BoltCrashDb`). No kvraftExts version of the transfer exists yet. New module
+`GooseLang/Ext/NetFs/EnvTransfer.lean` (base tier, untrusted, general in `SQ Q`, so netscw reuses it):
+- `kvraftExtsWithS SQ Q`, with its `HasExt` instances (net, fs, reflect);
+- the crash interpretation `(net_crash_interp, fs_crash_interpS SQ Q, reflect_crash_interp)`;
+- `kvraftExts_crashStart_splitS` (the file extension's crash start and `emp`);
+- `kvraftExts_initR` (`fsSemWithS`'s `initLocal` is `FsInit`, as `etcdNetExts_initR`);
+- `kvraftExts_robust SQ Q`, by `RobustWithAssumption.of_filtered`. It is the three lemmas of `etcdstart/EnvTransfer.lean`'s
+  `etcdNetExts_robust` at the three-extension list.
+
+**The start** (`Hstart`, global ghost state `G`, `receiptBound ≤ 2^63`):
+1. `netProto_alloc` (π), then `depSlots_alloc` (σ).
+2. **The workload's ghost names** (new law `etcdapiGS_alloc`, defs tier, `Start.lean`):
+   - `eg.clk := [(0,0)]` and `eg.cur := (0,0)`: one half in `clkInv`, the other in `chkStart`;
+   - `eg.gens := [γE0]`, with `γE0 := []`, and `eg.dur := []`;
+   - `eg.gen := (0, [], 0)`: one half in `logInv`, the other handed to the server's first start;
+   - `eg.rounds := [γ0]`, an empty closed round: `ghostMapAuth γ0.iss 1 ∅`, the other names fresh;
+   - `logInv` with `LogWf [] 0`.
+
+   It yields `∃ eg, logCtx ∗ clkCtx ∗ chkStart ∗ ghostVar eg.gen ½ (0, [], 0)`.
+3. **The address.** If `addrOk d.server`: `addr_set_proto` at `reqP`/`ansP` from `addrUnset d.server`, then
+   `etcdapiAddr d.server` (with `depSlotsCtx`). Otherwise `⌜addrOk d.server = false⌝`. Call this `A`; it is persistent
+   either way.
+4. **The shares:**
+   - `Ps 0 := logCtx ∗ clkCtx ∗ chkStart ∗ A`;
+   - `Pc 0 L := srvGenPre d L`, defined below;
+   - the first-start wand of the crashing machine captures `ghostVar eg.gen ½ (0,[],0)`.
+
+**`srvGenPre d L`** (defs tier, `Start.lean`) is `∃ g sn R dq`, of:
+- `logCtx ∗ clkCtx ∗ A ∗ srvCtx g sn ∗ srvBoot sn d.dir ∗ ownGoState ∅`, for the thread;
+- `srvDead sn ∗ osSharedInv R ∗ osPathS R d.dir dq sn.dir ∗ ⌜(d.dir, sn.dir) ∈ R⌝`, kept for the crash.
+
+The path is split by `osPathS_frac`: one fraction goes to `srvBoot`, the other is kept. `osSharedInv` is persistent.
+
+**The first generation** (new law `srvGen0_alloc`, defs tier): from `fsStartResG L st`, the start condition and the
+half of `eg.gen`, to `srvGenPre d L` at `g = 0`.
+- The start condition's `d.dir ∈ roots` gives `(d.dir, j) ∈ R` with `R := st.fs.roots`; set `sn.dir := j`.
+- `lookup (joinPath d.dir [c]) = none` gives `treeDur.entry j c = none` at `db`, `snap` and `db.tmp`:
+  - `lookup = lookupH (treeDur, metaLog)` (`lookupH_eq`) and `FsInit`'s `metaLog = []`;
+  - then `lookup_joinPath`, with `RootsOk` from `FsInit`.
+- From `osShared R (treeDur, [])`:
+  - `osSharedInv R`;
+  - `osPathS R d.dir 1 j`, by `osPathS_root`;
+  - the root's `osCallPerm`, from `osCallPerms R`;
+  - `osNames j (.except []) 1`, split (`osNames_except`/`osNames_split`) into `.only [db]` (halved: `dbClaim` for
+    `srvBoot` and for the phase), `.only [snap]` and `.only [db.tmp]`, the rest dropped.
+- The boot phase `srvPhase j [] 0 (.boot [] h)`, with `h.cur !! db = none` and `h.ents = []`:
+  - `dbNameCrash j h (· = h.cur !! db)` at `n = 0` (`osCommitLb_zero`; with no entry, `valAfter` is `cur`);
+  - `openFileC h db ∅ = ⌜∅ = ∅⌝` (`openFileC_none`);
+  - `δ = nCommits [] = 0`.
+- Allocate `sn.cell` (`.boot [] h`, halves), `sn.dead`, and `srvCtx 0 sn`, holding `eg.gen`'s half.
+- Nothing beyond the statement's start condition is used: the directory is a root, and every crash keeps it
+  (`srvCrash`'s `sn'.dir = sn.dir`, the same `R`).
+
+**The crashing machine** (`CrashBootWpGT BoltCrashDb emp threads 0 2^63`). Its program is
+`etcdapi.initialize' #() ;; Server (deploymentLit d)`.
+- **The WP:**
+  - first `subst` the local context (`L.goose_go_local_context = lctx`), so the statement's `go.Semantics` and
+    `etcdapi.Assumptions` instances apply (as `grpcdriver_robust`);
+  - `ownGoState ∅` gives `isPkgInit` through the generated `wp_initialize'` (`InitLinked.lean`, as grpcdriver's
+    `ownInitializing_of_empty`);
+  - `wp_deploymentLit`, a new small lemma: the composite literal evaluates to `#⟨d.server, d.dir⟩`, so
+    `d.Server' = d.server` and `d.Dir' = d.dir`;
+  - then `Server.spec`, with these instances:
+    - `ThreadBoundLe GF (2^30 - 1)`, by `ThreadBoundLe.of_eq` from `threadBound = threads` (after B10 and T1);
+    - `ReceiptBoundLe GF (2^63)`, from `receiptBound ≤ bound` (after B10's R1);
+    - `FsSemOk`, from `fsSemWithS_ok etcdSQ _ (noIoErr_noMapLockErr_keeps allIo allIo)`;
+    - `FsNoErr`, from `fsNoErr_of allIo`, with `fsSemWithS_sat` (as `etcdFsNoErr`);
+  - the main thread's `threadTok` is passed if `Server.spec` gains it, else dropped.
+
+  `Server`'s post `True` and its `RET #()` meet `v = #()`.
+- **The crash wand** gives `crashed`, `osInv L'`, `crashRest BoltCrashDb … [] false V'`, `ownGoState ∅` and `£ 1`. It
+  applies `srvCrash.law` at `Q := BoltCrashDb` (its premise `Q → BoltCrashDb` is the identity), with:
+  - the kept `srvDead sn`, `osSharedInv R`, path and root fact;
+  - `logCtx`;
+  - the `£ 1` the bridge gives each crash. `srvCrash` is its only consumer, so no keep slot is needed (unlike dist's
+    `KeepB`).
+
+  The wand gets back `srvCtx (g+1) sn'`, `srvBoot sn' d.dir`, `srvDead sn'`, `osSharedInv L' R` and the path at
+  `sn'.dir = sn.dir`. Rewriting the root fact gives `srvGenPre d L'`. The returned `crashRest … Dx true V'` is
+  dropped: the server is the machine's only file user.
+- **The machine's first start** is `srvGen0_alloc`, from `fsStartResG` and the captured `eg.gen` half.
+
+**The stable machine** (`DistBootWpSLT threads 0 2^63`). Its program is `etcdapi.initialize' #() ;; Check
+(deploymentLit d)`.
+- The start resources are unpacked by `fsStartResG_of_localStart`, and the files dropped. No `T` version of
+  `distBootWpSL_of_stableBootG` exists; inline it.
+- `wp_initialize'`, then `wp_deploymentLit`, then `Check.spec`, with `receiptBound ≤ 2^63` direct from the bridge's
+  `receiptBound ≤ bound` (cond. 2: no premise in the statement).
+- **Check's post `⌜addrOk d.Server' = false⌝` is not a problem.** The statement only needs `v = #()` (`Check`'s
+  `RET #()`), so the pure fact is dropped by `wp_mono`. It says that with a valid address `Check` never returns, which
+  a WP allows.
+
+**The modules and tiers:**
+- `GooseLang/Ext/NetFs/EnvTransfer.lean`: base tier, above.
+- `Proof/.../etcdapi/Start.lean` (defs tier): `etcdapiGS_alloc`, `srvGenPre`, `srvGen0_alloc` and
+  `wp_deploymentLit`. These are ghost and pure laws, with no linked result.
+- `Proof/.../etcdapi/TopLevelFrom.lean` (defs tier, no `wp_proof`), as `etcd_safe_nocrash_of_split`:
+  `bbolt_etcd_robust_of (hC : Check.spec) (hS : Server.spec) (hcr : srvCrash.law) (hI : <the wp_initialize' fact>) :
+  bbolt_etcd_robust.spec`. The skeleton can be built and checked before `Check` (W2f) and `Server` (W3d) are proved.
+- `Proof/.../etcdapi/TopLevelRobustness.lean` (linking): `theorem bbolt_etcd_robust := bbolt_etcd_robust_of
+  wp_Check wp_Server srvCrash_law_holds wp_initialize'`, with `#print axioms`. It imports:
+  - the Spec file;
+  - `Link` (for `wp_Check`, `wp_Server`; the regenerated Link passes W2's `=roundWitness_law_holds` and W3's
+    `srv*_law_holds` to the proofs, not W4);
+  - `InitLinked`, `TopLevelFrom`, `SrvLaws`.
+- Before `srvCrash_law_holds` exists, pass `srvCrash_holds_bb` with bbolt's `fileHoldsMDurCI_crash_holds` through the
+  Link.
+- Then the collection `etc/tcb-collections/bbolt-etcdapi.txt` (roots `bbolt_etcd_robust`), the regenerated interfaces
+  and STATUS.
+
+**Risks and gaps:**
+1. **The bounds wait on B10.** Today's `Server.spec` takes `ThreadBoundLe GF (2^29)` and `ReceiptBoundLe GF (2^62)`.
+   The bridge gives `threadBound = threads` and `receiptBound ≤ 2^63`, which meet neither (`2^30 > 2^29`). After B10
+   and T1 they meet exactly (`2^30 - 1`, `2^63`). Write `TopLevelFrom` against the post-B10 `Server.spec`. Not a new
+   statement change.
+2. **The `server.defrag` axiom** (W3e/W5): while it stays a per-function axiom, it is in `bbolt_etcd_robust`'s trust
+   base and the collection's baseline. It needs coordinator-E's OK of its exact text (H13's open item); W4 adds no
+   other axiom.
+3. **Listening in every generation**: `Server.spec` takes `etcdapiAddr` as a persistent pre in each generation. Its
+   proof (W3d) must `Listen` from `addrProto`'s `lisTokInv` again after a crash; check `listen_au` returns the token
+   (hraftnet's crashing nodes do it). This is not W4's, but W4 relies on it.
+4. **Instance transport**: `srvCrash.law` takes `go.Semantics` at `L` and `L'`; both local contexts equal `lctx`, so
+   the statement's instance transports. This is mechanical, as grpcdriver's `subst`.
+5. **Checked, no risk:**
+   - the start condition's `lookup` is the durable tree at start (`lookupH_eq`, `metaLog = []`), so emptiness is durable;
+   - `osCommitLb 0` exists (`osCommitLb_zero`);
+   - an absent `db` meets `openFileC` (`openFileC_none`);
+   - `osShared`'s `R` is `st.fs.roots`, the set the statement quantifies over.
+
+**Estimate: about 3 sessions** (2.5 to 4). W4d waits on W2f, W3d (with the defrag decision), B10 and bbolt's
+`fileHoldsMDurCI_crash`.
+
+| chunk | work | sessions |
+|---|---|---|
+| W4a | `NetFs/EnvTransfer.lean` | 0.5 |
+| W4b | `Start.lean`: `etcdapiGS_alloc`; `srvGen0_alloc` (the claim split is the fiddly part); `wp_deploymentLit` | 1 |
+| W4c | `TopLevelFrom.lean`: the adequacy instantiation, the two machines, the case split on the address, the crash wand | 1 |
+| W4d | linking, collection, interfaces, STATUS | 0.5 |
