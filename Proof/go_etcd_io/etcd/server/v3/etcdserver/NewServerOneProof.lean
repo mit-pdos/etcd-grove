@@ -201,9 +201,9 @@ theorem NewServer.wp_proof_stopped (hR : NewServer.specRAt (GF := GF) (hG := hG)
 
 /-- A stopped image is never in the generation's keep slot: the directory predicate is `False`. -/
 theorem srvMemberDir_gen_stopped (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
-    (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
+    (γp : GName) (B : SrvRowsB GF) (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString)
     (w : DirImage) :
-    srvMemberDir (GF := GF) (.gen X L γph γt kr KbL KbcL) γ ρ id dd (.stopped w) ⊢ False := by
+    srvMemberDir (GF := GF) (.gen X L γph γt kr γp B KbL KbcL) γ ρ id dd (.stopped w) ⊢ False := by
   unfold srvMemberDir; exact .rfl
 
 /-- **The cases outside `dsProved`**: the gated law, but at `(gen, stopped)`, where the directory is `False`. -/
@@ -216,7 +216,7 @@ theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on cmp : 
     | fresh ctxs => exact absurd (dsProved_solo_fresh ctxs) hn
     | stopped w => exact absurd (dsProved_solo_stopped w) hn
     | crashed w => exact hU hn
-  | gen X L γph γt kr KbL KbcL =>
+  | gen X L γph γt kr γp B KbL KbcL =>
     cases ds with
     | fresh ctxs => exact hU hn
     | crashed w => exact hU hn
@@ -224,7 +224,7 @@ theorem NewServer.wp_proof_gated (κ : SrvCustody GF) (ds : DirState) (on cmp : 
       intro cfg U γ id ρ E₀ N γn dir m γl γa R _
       iintro %Φ ⟨-, -, -, -, Hdir, -⟩ _
       iexfalso
-      iapply srvMemberDir_gen_stopped X L γph γt kr KbL KbcL γ ρ id cfg.DataDir' w
+      iapply srvMemberDir_gen_stopped X L γph γt kr γp B KbL KbcL γ ρ id cfg.DataDir' w
       iexact Hdir
 
 /-- **`start`'s construction premise less the stop's slot** (`isServerBuiltM_C`'s rows without `srvStop.slot`,
@@ -419,7 +419,7 @@ theorem NewServer.wp_proof (hF : ∀ on cmp : Bool, NewServer.specGAtA (GF := GF
     NewServer.specCase (GF := GF) (hG := hG) κ ds on cmp := by
   by_cases hd : dsProved κ ds
   · cases κ with
-    | gen X L γph γt kr KbL KbcL => cases ds <;> exact (hd : False).elim
+    | gen X L γph γt kr γp B KbL KbcL => cases ds <;> exact (hd : False).elim
     | solo =>
       cases ds with
       | fresh ctxs => exact NewServer.wp_proof_fresh hF ctxs on cmp

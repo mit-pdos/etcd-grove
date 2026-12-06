@@ -90,8 +90,8 @@ def memberKeepFOf (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
     (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (ph : SrvKeepPh), ⌜ph.preRaft⌝ ∗
-    ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph)
+  iprop(∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (ph : SrvKeepPh), ⌜ph.preRaft⌝ ∗
+    ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗ srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B ph)
 
 theorem memberKrOk_keyF {γk : KVNames} {ρ : ReqNames} (h : etcd_dist.memberNmOk γk ρ) :
     memberKrOk (GF := GF) γk (srvKeyF ρ) := by
@@ -113,10 +113,10 @@ theorem srvKNOk_reg {γ : SrvRaft} {r : GName} {id : w64} {dd : GoString} {k : S
 `memberKeepRK` at the closed one. -/
 theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (hkr : memberKrOk C.γk kr) :
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (hkr : memberKrOk C.γk kr) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
     memberClusterFacts C ∗ £ 1 ∗ memberSlotIds C id γd L ∗
-      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr ph ⊢
+      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B ph ⊢
     memberKeepS C cfg id (memberKeepFOf C cfg id KeepB KeepBc) KeepB KeepBc L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro ⟨Hcf, Hlc, #Hids, Hk⟩
@@ -128,7 +128,7 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
     iframe Hcf Hlc
     ileft
     iunfold memberKeepFOf
-    iexists r, γd, Sr, kr, .first n s e
+    iexists r, γd, Sr, kr, γp, B, .first n s e
     isplitr
     · ipureintro; trivial
     isplitr
@@ -143,7 +143,7 @@ theorem memberKeepS_of_srvKeepAt (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd
       iframe Hcf Hlc
       ileft
       iunfold memberKeepFOf
-      iexists r, γd, Sr, kr, .restart false o
+      iexists r, γd, Sr, kr, γp, B, .restart false o
       isplitr
       · ipureintro; rfl
       isplitr
@@ -198,10 +198,10 @@ and a later credit it is `memberKeepRK` at the open backend keep, as `memberKeep
 case. -/
 theorem memberKeepRK_of_firstT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
     memberClusterFacts C ∗ £ 1 ∗
-      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
         (.first true true true) ⊢
     memberKeepRK C cfg id KeepB L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
@@ -223,23 +223,23 @@ credit), closed on its crashed side, and the content turned into `memberKeepS` (
 one of the slot's two credits); the other credit is left for the crash law (`memberGen_crash.law`'s `£ 1`). -/
 theorem memberKeepS_of_srvKeepInv (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (id : w64) (r γd : GName) (Sr : RaftState) (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) (hkr : memberKrOk C.γk kr) :
     letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
     memberClusterFacts C ∗ £ 1 ∗ memberSlotIds C id γd L ∗
-      srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+      srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
         γph γt L ∗
       crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γt ⊢ |={⊤}=>
       £ 1 ∗ memberKeepS C cfg id (memberKeepFOf C cfg id KeepB KeepBc) KeepB KeepBc L := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iintro ⟨Hcf, Hlc, #Hids, #Hinv, #Hcr, Htk⟩
-  imod srvKeepInv_crash (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr _ _ kr γph γt L ⊤ (fun _ _ => CoPset.mem_full)
+  imod srvKeepInv_crash (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr _ _ kr γp B γph γt L ⊤ (fun _ _ => CoPset.mem_full)
     $$ Hinv Hcr Htk with ⟨Hlc2, Hb⟩
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc Hb with Hb
   icases Hb with ⟨%ph, -, Hat⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hlc2 with ⟨Hl1, Hl2⟩
   imodintro
   iframe Hl1
-  iapply memberKeepS_of_srvKeepAt C cfg id r γd Sr KeepB KeepBc kr L ph hkr
+  iapply memberKeepS_of_srvKeepAt C cfg id r γd Sr KeepB KeepBc kr γp B L ph hkr
   iframe Hcf Hl2 Hids Hat
 
 /-- **The generation slot** (P4-16; decided by etcd-grove-03, `notes/etcd-crash-t7.md` § "P4-15"): allocated at
@@ -255,9 +255,9 @@ def memberGenSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.conf
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (γh γb : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   inv memberGenN iprop(etcd_dist.memberGen C cfg id ∨
-    (£ 1 ∗ token (GF := GF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γph γt : GName),
+    (£ 1 ∗ token (GF := GF) γb ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName),
       ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗
-      srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+      srvKeepInv (lctx := lctx) { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
         γph γt L ∗ token (GF := GF) γt) ∨
     (crashed (hC := L.goose_crashGS) ∗ token (GF := GF) γh))
 
@@ -288,10 +288,10 @@ theorem memberKeepS_of_genSlot (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.s
   · -- booted: the slot's credit strips the later
     imod Hl1 with Hl1
     imod lc_fupd_elim_later (E := ⊤ \ ↑memberGenN) $$ Hl1 Hb with Hb
-    icases Hb with ⟨%r, %γd, %Sr, %kr, %γph, %γt, %hkr, #Hids, #Hk, Ht⟩
+    icases Hb with ⟨%r, %γd, %Sr, %kr, %γp, %B, %γph, %γt, %hkr, #Hids, #Hk, Ht⟩
     imod Hclose $$ [Htk] with -
     · inext; iright; iright; iframe Hcr Htk
-    iapply memberKeepS_of_srvKeepInv C cfg id r γd Sr KeepB KeepBc kr γph γt L hkr
+    iapply memberKeepS_of_srvKeepInv C cfg id r γd Sr KeepB KeepBc kr γp B γph γt L hkr
     iframe Hcf Hlc Hids Hk Hcr Ht
   · -- the handler's own token: impossible
     icases Htk2 with ⟨-, Htk2⟩
@@ -315,9 +315,9 @@ raft's durability moved, at a key `memberKrOk` to the cluster's KV names. -/
 def memberKeepFT (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF),
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF),
     ⌜memberKrOk C.γk kr⌝ ∗
-    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
       (.first true true true))
 
 /-- **B4-F, the `n = true` case** (B4 S5): `memberFirstCrash.law` at `memberKeepFT`, from the restart crash law
@@ -339,9 +339,9 @@ theorem memberFirstCrash_firstT_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepFT at Hk
-  icases Hk with ⟨Hcf, Hlc2, %r, %γd, %Sr, %kr, %hkr, Hk⟩
+  icases Hk with ⟨Hcf, Hlc2, %r, %γd, %Sr, %kr, %γp, %B, %hkr, Hk⟩
   ihave Hk : memberKeepRK C cfg id KeepB ⟨fl, lc', nh, gs, th, cr⟩ $$ [Hcf Hlc2 Hk]
-  · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr ⟨fl, lc', nh, gs, th, cr⟩ hkr)
+  · iapply (memberKeepRK_of_firstT C cfg id r γd Sr KeepB KeepBc kr γp B ⟨fl, lc', nh, gs, th, cr⟩ hkr)
     isplitl [Hcf]
     · iexact Hcf
     isplitl [Hlc2]
@@ -359,18 +359,18 @@ B4 S8). -/
 def memberKeepFF (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (n s e : Bool),
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (n s e : Bool),
     ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗
-    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
       (.first n s e))
 
 /-- **B4-F's keep before raft's durability moved** (B4 S6): `memberKeepFF` at `n = false`. -/
 def memberKeepF0 (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (s e : Bool),
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (s e : Bool),
     ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗
-    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
       (.first false s e))
 
 /-- **B4-R's keep** (B4 S6): the cluster's facts and the slot at `.restart false _` (a restart before
@@ -380,8 +380,8 @@ def memberKeepRF (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.confi
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
   iprop(memberClusterFacts C ∗
-    ((∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (o : Bool), ⌜memberKrOk C.γk kr⌝ ∗
-      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+    ((∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (o : Bool), ⌜memberKrOk C.γk kr⌝ ∗
+      srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
         (.restart false o)) ∨
      ▷ etcd_dist.memberGen C cfg id))
 
@@ -425,14 +425,14 @@ theorem memberFirstCrashF_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepFF at Hk
-  icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %n, %s, %e, %hkr, #Hids, Hk⟩
+  icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %γp, %B, %n, %s, %e, %hkr, #Hids, Hk⟩
   cases n with
   | false =>
     iapply h0 $$ [Hlc2 Hk] Hlc Hcr Hrest Hic Hosi
     iunfold memberKeepF0
     isplitr; · iexact Hcf
     isplitl [Hlc2]; · iexact Hlc2
-    iexists r, γd, Sr, kr, s, e
+    iexists r, γd, Sr, kr, γp, B, s, e
     isplitr; · ipureintro; exact hkr
     iframe Hids
     iexact Hk
@@ -453,7 +453,7 @@ theorem memberFirstCrashF_law_holds (C : etcd_dist.MemberCl)
       iunfold memberKeepFT
       isplitr; · iexact Hcf
       isplitl [Hlc2]; · iexact Hlc2
-      iexists r, γd, Sr, kr
+      iexists r, γd, Sr, kr, γp, B
       isplitr; · ipureintro; exact hkr
       iexact Hk
 
@@ -478,14 +478,14 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
     iintro Hk Hlc #Hcr Hrest Hic #Hosi
     iunfold memberKeepFC at Hk
     iunfold memberKeepFOf at Hk
-    icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %ph, %hph, %hkr, #Hids, Hk⟩
+    icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %γp, %B, %ph, %hph, %hkr, #Hids, Hk⟩
     cases ph with
     | first n s e =>
       iapply hF' $$ [Hlc2 Hk] Hlc Hcr Hrest Hic Hosi
       iunfold memberKeepFF
       isplitr; · iexact Hcf
       isplitl [Hlc2]; · iexact Hlc2
-      iexists r, γd, Sr, kr, n, s, e
+      iexists r, γd, Sr, kr, γp, B, n, s, e
       isplitr; · ipureintro; exact hkr
       iframe Hids
       iexact Hk
@@ -496,7 +496,7 @@ theorem memberFirstCrash_split (C : etcd_dist.MemberCl)
       iunfold memberKeepRF
       isplitr; · iexact Hcf
       ileft
-      iexists r, γd, Sr, kr, o
+      iexists r, γd, Sr, kr, γp, B, o
       isplitr; · ipureintro; exact hkr
       iexact Hk
     | stopped => simp [SrvKeepPh.preRaft] at hph

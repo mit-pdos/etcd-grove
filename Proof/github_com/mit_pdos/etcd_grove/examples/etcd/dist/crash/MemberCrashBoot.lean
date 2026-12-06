@@ -177,10 +177,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
       etcdCQ)
     -- (one-spec M3, 2026-12-06) `NewServer`'s one triple at the generation's keep slot (`NewServer.arm.law` at the
     -- custody `.gen … L …` tied to the instance's `L`); until then `NewServer.crashAware_dist.law`
-    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (ds : DirState)
-      (on cmp : Bool),
+    (hNS : ∀ (L : GooseLocalGS etcdDistGF) (γph γt : GName) (kr : SrvKeepKey etcdDistGF) (γp : GName)
+      (B : SrvRowsB etcdDistGF) (ds : DirState) (on cmp : Bool),
       NewServer.arm.law (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩)
-        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr
+        (.gen ⟨inferInstance, inferInstance, inferInstance⟩ L γph γt kr γp B
           (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
         ds on cmp)
     (hServe : ∀ L : GooseLocalGS etcdDistGF, Serve_dist.specCanon (GF := etcdDistGF) (hG := ⟨G, atCtx L⟩))
@@ -353,8 +353,8 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             imod (srvKeepFirst_alloc (memberCfgD d i) { (memberClD c d boot).γ with reg := r } (memberIdD d i) γd
               (memberCrash.memberKbOf (memberIdD d i) KeepB ⟨fl, lctx, nh, gs, th, cr⟩)
               (memberCrash.memberKbcOf (memberIdD d i) KeepBc ⟨fl, lctx, nh, gs, th, cr⟩)
-              (srvKeyF ρ) (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
-              with ⟨Hwbk, Hva, %γph, %γt, #Hkinv, Hph, Htkt⟩
+              (srvKeyF ρ) ρ (⊤ \ ↑memberCrash.memberGenN)) $$ [Hlc2 Hwb Hrs Hv Hsdir]
+              with ⟨Hwbk, Hva, %γrp, %Brw, %γph, %γt, #Hkinv, Hph, Htkt⟩
             · iframe
             -- (B4 S8) the member's facts for the generation slot's booted arm (`memberSlotIds`)
             imod (idKeyFact_pfxOk _ _ _ _ _ _ _ _ (⊤ \ ↑memberCrash.memberGenN) idClusterN_sub_bootMask)
@@ -374,7 +374,7 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             imod Hclose $$ [Hl1 Htkb Htkt] with -
             · inext; iright; ileft
               iframe Hl1 Htkb
-              iexists r, γd, RaftState.init, srvKeyF ρ, γph, γt
+              iexists r, γd, RaftState.init, srvKeyF ρ, γrp, Brw, γph, γt
               iframe Hkinv Htkt Hsids
               ipureintro; exact memberCrash.memberKrOk_keyF Hkc
             imodintro
@@ -481,10 +481,10 @@ theorem member_crash_boot [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Se
             -- (P4-31) the law at the ambient instance `hG` (`atCtx ⟨fl, lctx, …⟩` is it only up to unfolding, which the
             -- precondition's `isPkgInit` against `Pesrv` does not finish)
             have hNSa : NewServer.arm.law (GF := etcdDistGF) (hG := hG)
-                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ)
+                (.gen ⟨inferInstance, inferInstance, inferInstance⟩ ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) γrp Brw
                   (memberCrash.memberKbOf (memberIdD d i) KeepB) (memberCrash.memberKbcOf (memberIdD d i) KeepBc))
                 (.fresh (distCtxs d)) false (memberClD c d boot).γk.cmp :=
-              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) (.fresh (distCtxs d)) false (memberClD c d boot).γk.cmp
+              hNS ⟨fl, lctx, nh, gs, th, cr⟩ γph γt (srvKeyF ρ) γrp Brw (.fresh (distCtxs d)) false (memberClD c d boot).γk.cmp
             (try wp_auto)
             -- (P4-29) back to the hypotheses' form of the configuration (`wp_auto` reduced `configOf`'s fields):
             -- at the reduced form, `wp_apply`'s unification with the spec runs out of memory

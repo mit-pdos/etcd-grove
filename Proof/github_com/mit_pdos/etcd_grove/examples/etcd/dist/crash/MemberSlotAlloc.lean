@@ -414,18 +414,22 @@ slot over a first start's leftovers (B4 S3), raft's initial durable state and va
 WAL's `wal.bootResLeftK`, the armed vacancy `nodeVacantA`), the slot at `.first false false false` with half of its
 phase, and the slot's crash token (the crash handler's: `memberKeepS_of_srvKeepInv`). -/
 theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γ : SrvRaft) (id : w64)
-    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (E : CoPset) :
+    (γd : GName) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (ρo : ReqNames) (E : CoPset) :
     £ 2 ∗ wal.bootResLeftD0 (GF := GF) cfg ∗ raftState γ.cl id RaftState.init ∗ nodeVacant γ.cl id ∗
       ghostMapAuth γd 1 (∅ : GMap w64 Unit) ⊢ |={E}=>
       wal.bootResLeftK cfg ∗ (∃ x, nodeVacantA γ.cl id x) ∗
-      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr γph γt
+      ∃ (γp : GName) (B : SrvRowsB GF) γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id
+          cfg.DataDir' γd RaftState.init Kb Kbc kr γp B γph γt
           hG.goose_localGS ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗ token (GF := GF) γt := by
   iintro ⟨Hlc, Hb, Hrs, Hv, Hm⟩
   imod wal_bootResLeftD_splitK (GF := GF) cfg E $$ Hb with ⟨Hb, %h, %blank, %hdir, Hwk, Hns, Hdk⟩
   imod nodeVacant_arm γ.cl id E $$ Hv with ⟨%x, Hva, Hct⟩
+  -- (B4-R, 2026-12-06) the rows' binders of the `.restart false _` arm, which a first start never reaches: any
+  obtain ⟨B, -⟩ : ∃ B : SrvRowsB GF, True := ⟨⟨ρo, γd, γd, ∅, walFresh, [], h.toWalA, h.jr, h.jr, W64 0, 0, γd, γd,
+    γd, γd, γd⟩, trivial⟩
   imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id cfg.DataDir' γd RaftState.init Kb Kbc kr
-    hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+    γd B hG.goose_localGS (.first false false false) E $$ Hlc [Hwk Hns Hdk Hrs Hct Hm] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
   · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
     isplitr
     · ipureintro; simp
@@ -438,37 +442,41 @@ theorem srvKeepFirst_alloc (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
   iframe Hb
   isplitl [Hva]
   · iexists x; iexact Hva
-  iexists γph, γt
+  iexists γd, B, γph, γt
   iframe Hinv Hph Htk
 
-/-- **A restart's slot** (P4-5; P4-6: what the image gives directly): with four later credits (two for the slot's
-invariant, two for the closed backend's row, B4R-10), raft's state `S`, the
-vacancy's crash token and the snapshot directory's keep at the member's snapshot names `γd'` and a removal counter
-`γm` the key holds of (`srvKeyAt`), the slot at `.restart false false`. -/
+/-- **A restart's slot** (P4-5, P4-6; B4-R, B4R-W7, 2026-12-06: the `.restart false _` arm is `crashK.srvKeepRF`): with
+two later credits (the slot invariant's), the rows lent to the restart at their first phase `RowPh.init` over the
+outer binders `B` (`srvRowsT`, `srvRowsP`: the WAL files undropped and the backend file settled, with the closed
+payload's counters `srvKBC`, its two credits and `token B.γt`) and the rest (`srvKeepRest`), the slot at
+`.restart false false` with half of its phase, its crash token, and code's half of the rows' phase `ghostVar γp ½
+RowPh.init` (`srvFilesLent_keep`'s witness, with `srvKeepRF_lends`). Forming the rows from the keep-form image
+(`srvCrashImageAtK`; `srvBkRow_init` for the backend row) is the caller's. -/
 theorem srvKeepRestart_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (S : RaftState)
-    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data)
-    (x : CrashNames) (E : CoPset)
-    (hsl : γ.snapLoc id = some γd') (hkr : srvKeyAt kr (.restart false false) ρo γm Dn) :
-    £ 4 ∗ raftState γ.cl id S ∗ nodeCrashTok γ.cl id x ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1))
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (B : SrvRowsB GF) (E : CoPset) :
+    £ 2 ∗ srvRowsT id B (crashK.srvKBC B.γm B.γf B.Dn) (fun g => crashK.srvKBWF γ B.ρo B.γm B.γf g B.Dn) RowPh.init ∗
+      □ srvRowsP dd B (bkImage.bkPayload γ B.ρo B.Dn B.Dn) (fun g => crashK.srvKBWF γ B.ρo B.γm B.γf g B.Dn)
+        RowPh.init ∗
+      crashK.srvKeepRest γ id dd S kr B
       ⊢ |={E}=>
-      ∃ γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γph γt
+      ∃ γp γph γt, srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γp B γph γt
           hG.goose_localGS ∗
-        srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt := by
-  iintro ⟨Hlc4, Hrs, Hct, Hsn⟩
-  icases (lc_split (n := 2) (m := 2)).1 $$ Hlc4 with ⟨Hlc, Hlb⟩
-  icases (lc_split (n := 1) (m := 1)).1 $$ Hlb with ⟨Hb1, Hb2⟩
-  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr
-    hG.goose_localGS (.restart false false) E $$ Hlc [Hrs Hct Hsn Hb1 Hb2] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
-  · simp only [srvKeepAt, Bool.false_eq_true, ite_false]
-    iexists ρo, γm, γd', Dn
+        srvKeepPh γph (1 : Qp).half (.restart false false) ∗ token (GF := GF) γt ∗
+        ghostVar γp (1 : Qp).half RowPh.init := by
+  iintro ⟨Hlc, HT, #HP, Hr⟩
+  imod ghostVar_alloc (GF := GF) RowPh.init with ⟨%γp, Hw⟩
+  icases (ghostVar_split_half (GF := GF) γp 1 RowPh.init).1 $$ Hw with ⟨Hw1, Hw2⟩
+  imod srvKeepInv_alloc (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd S Kb Kbc kr γp B
+    hG.goose_localGS (.restart false false) E $$ Hlc [HT Hr Hw1] with ⟨%γph, %γt, Hinv, Hph, Htk⟩
+  · simp only [srvKeepAt]
+    iunfold crashK.srvKeepRF
+    iexists RowPh.init
     isplitr
-    · ipureintro; exact ⟨hsl, hkr⟩
-    iframe Hsn Hrs Hb1 Hb2
-    iexists x; iexact Hct
+    · ipureintro; rfl
+    iframe Hw1 HT HP Hr
   imodintro
-  iexists γph, γt
-  iframe Hinv Hph Htk
+  iexists γp, γph, γt
+  iframe Hinv Hph Htk Hw2
 
 /-- **A restart image split for the slot** (P4-6): member `id`'s crash image `srvCrashImageAtK` is the law's crash
 arm's rest (`srvCrashImageRest`, at the image's removal counter `γm`), the vacancy armed at some `x`

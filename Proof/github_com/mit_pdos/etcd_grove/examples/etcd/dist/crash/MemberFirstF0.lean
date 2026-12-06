@@ -40,9 +40,9 @@ into the slot, `.first false s true`). -/
 def memberKeepF0e (C : etcd_dist.MemberCl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id : w64)
     (KeepB KeepBc : GooseLocalGS GF → SrvKN GF → IProp GF) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, etcd_dist.atCtx L⟩
-  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (s : Bool),
+  iprop(memberClusterFacts C ∗ £ 1 ∗ ∃ (r γd : GName) (Sr : RaftState) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (s : Bool),
     ⌜memberKrOk C.γk kr⌝ ∗ memberSlotIds C id γd L ∗
-    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr
+    srvKeepAt { C.γ with reg := r } id cfg.DataDir' γd Sr (memberKbOf id KeepB L) (memberKbcOf id KeepBc L) kr γp B
       (.first false s true))
 
 /-- **B4-F0 with the backend open** (B4 S26; named law, unproved: deferred to the crash-aware first `NewServer`,
@@ -77,14 +77,14 @@ theorem memberFirstCrashF0_law_holds (C : etcd_dist.MemberCl)
   letI hG : HeapGS .hasLC GF := ⟨G, ⟨fl, lc', nh, gs, th, cr⟩⟩
   iintro Hk Hlc #Hcr Hrest Hic #Hosi
   iunfold memberKeepF0 at Hk
-  icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %s, %e, %hkr, #Hids, Hk⟩
+  icases Hk with ⟨#Hcf, Hlc2, %r, %γd, %Sr, %kr, %γp, %B, %s, %e, %hkr, #Hids, Hk⟩
   cases e with
   | true =>
     iapply he $$ [Hlc2 Hk] Hlc Hcr Hrest Hic Hosi
     iunfold memberKeepF0e
     isplitr; · iexact Hcf
     isplitl [Hlc2]; · iexact Hlc2
-    iexists r, γd, Sr, kr, s
+    iexists r, γd, Sr, kr, γp, B, s
     isplitr; · ipureintro; exact hkr
     iframe Hids
     iexact Hk

@@ -110,12 +110,13 @@ structure SrvKeepCtx where
   has : HasExt Fs.fsExt
 
 /-- **Who holds the member's data directory during the call**: the caller (`solo`: the directory is the call's,
-nothing crashes it), or the generation's keep slot (`gen X L γph γt kr KbL KbcL`: `srvKeepInv` at the generation `L`
-under the extension's instances `X`, its phase's name `γph`, its crashed side's token name `γt`, its key `kr`, and the
+nothing crashes it), or the generation's keep slot (`gen X L γph γt kr γp B KbL KbcL`: `srvKeepInv` at the generation `L`
+under the extension's instances `X`, its phase's name `γph`, its crashed side's token name `γt`, its key `kr`, the
+rows' phase name `γp` and outer binders `B` of its `.restart false _` arm (B4-R, 2026-12-06), and the
 backend's keeps `KbL KbcL`, today's parameters of `crashAware_dist.law`, which dist instantiates: M0 decision 1). -/
 inductive SrvCustody (GF : BundledGFunctors) where
   | solo
-  | gen (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF)
+  | gen (X : SrvKeepCtx) (L : GooseLocalGS GF) (γph γt : GName) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF)
       (KbL KbcL : GooseLocalGS GF → SrvKN GF → IProp GF)
 
 /-- Whether the loop runs in keep mode (`rnWalTokLM`'s `K`). -/
@@ -157,23 +158,23 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
   | .solo, .crashed w =>
       iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl ∧ w.M = ∅ ∧ (uint.nat w.i < w.σ.b → w.D ≠ ∅)⌝ ∗
         srvCrashImageAt γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M)
-  | .gen X L γph γt kr KbL KbcL, .fresh ctxs =>
+  | .gen X L γph γt kr γp B KbL KbcL, .fresh ctxs =>
       letI := X.ext; letI := X.semOk; letI := X.has
       iprop(∃ γd : GName, ⌜kr = srvKeyF ρ ∧ γ.snapLoc id = some γd⌝ ∗
         ((walAreaFreshK (srvWalDirOf dd) ∗ dataAreaLeftK dd false) ∨
          (walAreaBlankK (srvWalDirOf dd) ∗ dataAreaLeftK dd true) ∨
          (walAreaUnnamedK (srvWalDirOf dd) ∗ dataAreaLeftK dd false)) ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd RaftState.init (KbL L) (KbcL L)
-          kr γph γt L ∗
+          kr γp B γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.first false false false) ∗
         nodeBoot γ.cl srvClusterN γ.vs ctxs id ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec))
-  | .gen X L γph γt kr KbL KbcL, .crashed w =>
+  | .gen X L γph γt kr γp B KbL KbcL, .crashed w =>
       letI := X.ext; letI := X.semOk; letI := X.has
       iprop(⌜restartNames w.ρo ρ ∧ ¬ clusterNoSnap γ.cl⌝ ∗ ∃ (γm γd : GName),
         ⌜kr = srvKeyR w.ρo γm w.D ∧ γ.snapLoc id = some γd⌝ ∗
         srvCrashImageRest γ w.ρo id dd w.S w.σ w.i w.A w.D w.mb w.M γm ∗ (∃ x, nodeVacantA γ.cl id x) ∗
         srvKeepInv (lctx := hG.goose_localGS.goose_go_local_context) γ id dd γd w.S (KbL L) (KbcL L)
-          kr γph γt L ∗
+          kr γp B γph γt L ∗
         srvKeepPh γph (1 : Qp).half (.restart false false))
   | .gen .., .stopped _ => iprop(False)
 
@@ -182,7 +183,7 @@ def srvMemberDir (κ : SrvCustody GF) (γ : SrvRaft) (ρ : ReqNames) (id : w64) 
 def srvDirRun (κ : SrvCustody GF) (γ : SrvRaft) (id : w64) (dd : GoString) (γrn : RNNames GF) : IProp GF :=
   match κ with
   | .solo => iprop(emp)
-  | .gen X _ γph _ _ _ _ =>
+  | .gen X _ γph _ _ _ _ _ _ =>
       letI := X.ext; letI := X.semOk; letI := X.has
       iprop(srvKeepPh γph (1 : Qp).half (.restart true true) ∗ srvKeepRowF γ id dd γrn)
 
@@ -191,7 +192,7 @@ def srvDirRun (κ : SrvCustody GF) (γ : SrvRaft) (id : w64) (dd : GoString) (γ
 def srvDirErr (κ : SrvCustody GF) : IProp GF :=
   match κ with
   | .solo => iprop(emp)
-  | .gen _ _ γph _ _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph)
+  | .gen _ _ γph _ _ _ _ _ _ => iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph)
 
 end dir
 

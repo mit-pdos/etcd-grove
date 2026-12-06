@@ -354,9 +354,10 @@ end crashK
 
 /-- What the slot holds at phase `ph`, for member `id` of raft names `γ` with data directory `dd`, over the backend's
 open and closed keeps `Kb`/`Kbc` (T10's: fixed definitions in the specs, never binders) and the key `kr`; `Sr` is
-a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5). -/
+a restart's raft state (the image's), which a restart's slot holds until `newRaftNode` moves it (P4-5); `γp` and `B` are
+the rows' phase name and outer binders of the `.restart false _` arm (`crashK.srvKeepRF`; arbitrary in a first start). -/
 def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
-    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) : SrvKeepPh → IProp GF
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) : SrvKeepPh → IProp GF
   -- (B4 S4, 2026-12-04, route 1) the phase rule: the snapshot map moves into `snapDirKeep` in the same update as
   -- raft's durability (`s = n`), and the backend's keep is in place by then (`n = true → e = true`). After the move
   -- (`.first true true true`) the content is a restart's (`.restart true true`'s, at a witness `k`: B4-F's `n = true`
@@ -382,20 +383,12 @@ def srvKeepAt (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : Raft
       (srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h) ∗
       srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ (if o then Kb k else Kbc k))
-  -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`, only what the image gives directly: raft's state
-  -- `Sr` with the vacancy's crash token and the snapshot directory's keep, at the member's snapshot names `γd'` and
-  -- a removal counter `γm` that the key holds of (`srvKeyAt`: every witness with the writer `ρo`, the counter `γm`
-  -- and the backend data `Dn`; no witness `SrvKN` here, which would name a WAL handle the image does not have).
-  -- No WAL area keep (the image's WAL files are `NewServer`'s: `walFilesC` holds no `walInv`), no backend keep or
-  -- spine (the image has neither `Kbc k` nor the geometry `srvKNOk` names): those come in with raft's, at
-  -- `.restart true _`; a crash before then restarts from the image (B4). (B4R-10) While the backend is closed
-  -- (`o = false`), two later credits, which the backend's open hands to its open row (`bkRecAt_crash`'s, which the
-  -- open's atomic commit cannot make: the allocation supplies them; `crashK.srvKeepRF`'s closed arm).
-  | .restart false o => iprop(∃ (ρo : ReqNames) (γm γd' : GName) (Dn : backend.Data),
-      ⌜γ.snapLoc id = some γd' ∧ srvKeyAt kr (.restart false o) ρo γm Dn⌝ ∗
-      raftState γ.cl id Sr ∗ (∃ x, nodeCrashTok γ.cl id x) ∗
-      snapDirKeep (config.snapDirOf dd) γd' (srvImageM γ.authOn γ) (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
-      (if o then True else £ 1 ∗ £ 1))
+  -- (P4-5, P4-6: decided by etcd-grove-03) before `newRaftNode`: no WAL area keep and no backend keep or spine (those
+  -- come in with raft's, at `.restart true _`). (B4-R, B4R-W7, 2026-12-06: etcd-grove-03's decision on B4R-W1's
+  -- blocker 2) The rows lent to the restart at the outer binders `B` and the rows' phase name `γp` (`crashK.srvKeepRF`:
+  -- the rows of some phase `o` at slot phase `.restart false o.b.opened`, beside `srvKeepRest`); until then raft's
+  -- state, the crash token, the snapshot directory's keep, the key and `£ 1 ∗ £ 1` while closed, no rows.
+  | .restart false o => crashK.srvKeepRF γ id dd Sr kr γp B o
   | .stopped => iprop(∃ k : SrvKN GF, ⌜srvKNOk γ id dd k ∧ kr .stopped k⌝ ∗
       srvDurKeep k.γ id k.νk k.h ∗ srvWalKeep k.h ∗ srvSnapKeepK k dd ∗
       osSpineDur k.jd [go!"member", go!"snap"] k.J ∗ Kbc k)
@@ -422,41 +415,41 @@ later credits `£ 2`, which the generation's crash handler takes with the conten
 `udpBootBody` pattern): the generation's crash handler, which owns `token γt` (the boot gives it beside the run), takes
 the content and closes the slot on the crashed side; a code step refutes that side with `notCrashed` of `L`. -/
 def srvKeepInv (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) : IProp GF :=
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  inv srvKeepN iprop((£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph) ∨
+  inv srvKeepN iprop((£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr γp B ph) ∨
     (crashed (hC := L.goose_crashGS) ∗ token γt))
 
 /-- The slot's content side (`srvKeepInv`'s left disjunct), at the generation `L`. -/
 def srvKeepBody (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph : GName) (L : GooseLocalGS GF) : IProp GF :=
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph : GName) (L : GooseLocalGS GF) : IProp GF :=
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph)
+  iprop(£ 2 ∗ ∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr γp B ph)
 
 theorem srvKeepInv_eq (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
-    srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L =
-      inv srvKeepN iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∨
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) :
+    srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph γt L =
+      inv srvKeepN iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph L ∨
         (crashed (hC := L.goose_crashGS) ∗ token γt)) := rfl
 
 instance srvKeepInv_persistent (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState)
-    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) :
-    Persistent (srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L) := by
+    (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) :
+    Persistent (srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph γt L) := by
   rw [srvKeepInv_eq]; infer_instance
 
 /-- **The slot allocated at a generation's boot** (P4-4): from its content, the slot, its crash token (for the
 generation's crash handler) and the other half of the phase. -/
 theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (E : CoPset) :
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (L : GooseLocalGS GF) (ph : SrvKeepPh) (E : CoPset) :
     ⊢ £ 2 -∗ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-        srvKeepAt γ id dd γd Sr Kb Kbc kr ph) ={E}=∗
-      ∃ γph γt, srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L ∗
+        srvKeepAt γ id dd γd Sr Kb Kbc kr γp B ph) ={E}=∗
+      ∃ γph γt, srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph γt L ∗
         srvKeepPh (hG := ⟨G, L⟩) γph (1 : Qp).half ph ∗ token (GF := GF) γt := by
   iintro Hlc Hat
   imod ghostVar_alloc (GF := GF) ph with ⟨%γph, Hw⟩
   icases (ghostVar_split_half (GF := GF) γph 1 ph).1 $$ Hw with ⟨Hw1, Hw2⟩
   imod token_alloc (GF := GF) with ⟨%γt, Htk⟩
-  imod inv_alloc srvKeepN E iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∨
+  imod inv_alloc srvKeepN E iprop(srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph L ∨
       (crashed (hC := L.goose_crashGS) ∗ token γt)) $$ [Hlc Hat Hw1] with #Hinv
   · inext
     ileft
@@ -473,11 +466,11 @@ theorem srvKeepInv_alloc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
 /-- **The slot at the generation's crash** (P4-4): with the slot's crash token and `crashed` of `L`, the content
 (its two credits out from under the later), the slot closed on its crashed side. -/
 theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
-    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L -∗ crashed (hC := L.goose_crashGS) -∗
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph γt L -∗ crashed (hC := L.goose_crashGS) -∗
       token (GF := GF) γt ={E}=∗
       £ 2 ∗ ▷ (letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-        iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr ph)) := by
+        iprop(∃ ph, srvKeepPh γph (1 : Qp).half ph ∗ srvKeepAt γ id dd γd Sr Kb Kbc kr γp B ph)) := by
   iintro #Hinv #Hcr Htk
   rw [srvKeepInv_eq]
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩
@@ -496,10 +489,10 @@ theorem srvKeepInv_crash (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName)
 /-- **The slot opened by a code step of the generation `L`** (P4-4): `notCrashed` of `L` refutes the crashed side;
 the step closes it with the content. -/
 theorem srvKeepInv_acc (γ : SrvRaft) (id : w64) (dd : GoString) (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF)
-    (kr : SrvKeepKey GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
-    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
-      notCrashed (hC := L.goose_crashGS) ∗ ▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ∗
-      (▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L ={E \ ↑srvKeepN, E}=∗ True) := by
+    (kr : SrvKeepKey GF) (γp : GName) (B : SrvRowsB GF) (γph γt : GName) (L : GooseLocalGS GF) (E : CoPset) (hE : ↑srvKeepN ⊆ E) :
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph γt L -∗ notCrashed (hC := L.goose_crashGS) ={E, E \ ↑srvKeepN}=∗
+      notCrashed (hC := L.goose_crashGS) ∗ ▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph L ∗
+      (▷ srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γp B γph L ={E \ ↑srvKeepN, E}=∗ True) := by
   iintro #Hinv Hnc
   rw [srvKeepInv_eq]
   imod inv_acc hE $$ Hinv with ⟨Hb, Hclose⟩

@@ -215,18 +215,18 @@ phase half at `phOf o` beside the rows' phase half at `o`, for any arm of the sl
 is `srvKeepInv_acc` (`notCrashed` refutes the crashed side); the slot's phase and the rows' phase move together at
 the take-back. -/
 theorem srvFilesLent_keep {Ph : Type} [LE Ph] [Std.IsPreorder Ph] [Pos.Countable Ph] (γ : SrvRaft) (id : w64) (dd : GoString)
-    (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γph γt : GName)
+    (γd : GName) (Sr : RaftState) (Kb Kbc : SrvKN GF → IProp GF) (kr : SrvKeepKey GF) (γpk : GName) (Bk : SrvRowsB GF) (γph γt : GName)
     (L : GooseLocalGS GF) (phOf : Ph → SrvKeepPh) (γp : GName) (RowsT RowsP : Ph → IProp GF)
     [hT : ∀ o, Timeless (RowsT o)]
     (harm : srvArmLends
-      (srvKeepAt (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ id dd γd Sr Kb Kbc kr) phOf γp
+      (srvKeepAt (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γ id dd γd Sr Kb Kbc kr γpk Bk) phOf γp
       RowsT RowsP) :
-    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L -∗
+    ⊢ srvKeepInv (lctx := lctx) γ id dd γd Sr Kb Kbc kr γpk Bk γph γt L -∗
       srvFilesLent (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) srvKeepN
         (fun o => iprop(srvKeepPh (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) γph (1 : Qp).half (phOf o) ∗
           ghostVar γp (1 : Qp).half o)) RowsT RowsP := by
   letI : HeapGS HasLC.hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  have hlens : srvLentLens (srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L)
+  have hlens : srvLentLens (srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γpk Bk γph L)
       (fun o => iprop(srvKeepPh γph (1 : Qp).half (phOf o) ∗ ghostVar γp (1 : Qp).half o)) RowsT RowsP := by
     unfold srvLentLens
     intro o
@@ -235,7 +235,7 @@ theorem srvFilesLent_keep {Ph : Type} [LE Ph] [Std.IsPreorder Ph] [Pos.Countable
     ihave Hx : (▷ (£ 2 ∗ ghostVar γph (1 : Qp).half (phOf o) ∗ ghostVar γph (1 : Qp).half (phOf o) ∗
         ghostVar γp (1 : Qp).half o ∗ ghostVar γp (1 : Qp).half o ∗ RowsT o ∗ □ RowsP o ∗
         ∀ o' : Ph, ⌜o ≤ o'⌝ -∗ ghostVar γp (1 : Qp).half o' -∗ RowsT o' -∗ □ RowsP o' -∗
-          srvKeepAt γ id dd γd Sr Kb Kbc kr (phOf o'))) $$ [Hk Hg Hb]
+          srvKeepAt γ id dd γd Sr Kb Kbc kr γpk Bk (phOf o'))) $$ [Hk Hg Hb]
     · inext
       unfold srvKeepBody srvKeepPh
       icases Hb with ⟨Hlc, %ph, Hk2, Harm⟩
@@ -260,10 +260,10 @@ theorem srvFilesLent_keep {Ph : Type} [LE Ph] [Std.IsPreorder Ph] [Pos.Countable
     iframe Hk2
     iapply HK $$ %o' %ho Hg2 HT' HP'
   iintro #Hinv
-  iapply srvFilesLent_of_acc srvKeepN (srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph L) _ RowsT RowsP hlens
+  iapply srvFilesLent_of_acc srvKeepN (srvKeepBody (lctx := lctx) γ id dd γd Sr Kb Kbc kr γpk Bk γph L) _ RowsT RowsP hlens
   imodintro
   iintro %E %hE Hnc
-  iapply srvKeepInv_acc (lctx := lctx) γ id dd γd Sr Kb Kbc kr γph γt L E hE $$ Hinv Hnc
+  iapply srvKeepInv_acc (lctx := lctx) γ id dd γd Sr Kb Kbc kr γpk Bk γph γt L E hE $$ Hinv Hnc
 
 end keep
 
