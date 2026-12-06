@@ -82,15 +82,17 @@ theorem wp_ext_post {X : GooseExt} [ExtSemantics X] [ExtInterp X] [hX : HasExt X
 
 /-- **`wp_ext_post` with a fact of the state** from a resource `P` the caller holds at the call
 (`hP`: `P` and the extension's interpretation of its state `σ` give `R σ`); the step from such a
-state ends in a value with `Ψ`. `P` goes to the proof of the operation's spec, after the fact is
-read off the state the step starts from (the operation being one step, the state is the step's). -/
+state ends in a value with `Ψ`, or goes to `e0`, whose weakest precondition holds (`He0`: the file
+extension's stall, `e0 = stallLoop`, `World.lean`'s `wp_stallLoop`). `P` goes to the proof of the
+operation's spec, after the fact is read off the state the step starts from (the operation being one
+step, the state is the step's). -/
 theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : HasExt X]
     (o : String) (v : val) (hv : v.isPanic = false) (P : IProp GF) (R : X.LocalState → Prop)
-    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (Ψ : val → Prop)
+    (hP : ∀ σ, iprop(P ∗ I.localCtx (extLocalGS X) σ) ⊢ ⌜R σ⌝) (Ψ : val → Prop) (e0 : Expr)
     (hΨ : ∀ {tf : GoTypeFns} h σ g e' h' σ' g', R σ →
       ExtSemantics.step (E := X) tf o v h σ g e' h' σ' g' →
-      ∃ r, e' = Val r ∧ Ψ r)
-    (Φ : val → IProp GF) :
+      (∃ r, e' = Val r ∧ Ψ r) ∨ e' = e0)
+    (Φ : val → IProp GF) (He0 : ⊢ WP e0 @ s; E {{ Φ }}) :
     ⊢ P -∗ (P -∗ WP (ExternalOp X.name o (Val v)) @ s; E {{ r, ⌜Ψ r⌝ -∗ Φ r }}) -∗
       WP (ExternalOp X.name o (Val v)) @ s; E {{ Φ }} := by
   have h' : ToVal.toVal (Val := val) (ExternalOp X.name o (Val v)) = none := rfl
@@ -127,18 +129,26 @@ theorem wp_ext_postS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : Has
   · ipureintro; exact Hred
   iintro %e₂ %σ₂ %eₜ %Hstep Hcred
   obtain ⟨tf, h, g, h', σ', g', Hst⟩ := extOp_step_inv o v hv Hstep
-  obtain ⟨r, rfl, hr⟩ := hΨ _ _ _ _ _ _ _ hR Hst
-  ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
-  iapply step_fupdN_wand $$ H
-  iintro H
-  imod H with ⟨Hσ, Hwp, Hefs⟩
-  imodintro
-  iframe Hσ Hefs
-  iapply wp_value_fupd'.2
-  imod wp_value_fupd'.1 $$ Hwp with Hwp
-  imodintro
-  iapply Hwp
-  ipureintro; exact hr
+  rcases hΨ _ _ _ _ _ _ _ hR Hst with ⟨r, rfl, hr⟩ | he
+  · ihave H := H $$ %(Val r) %σ₂ %eₜ %Hstep Hcred
+    iapply step_fupdN_wand $$ H
+    iintro H
+    imod H with ⟨Hσ, Hwp, Hefs⟩
+    imodintro
+    iframe Hσ Hefs
+    iapply wp_value_fupd'.2
+    imod wp_value_fupd'.1 $$ Hwp with Hwp
+    imodintro
+    iapply Hwp
+    ipureintro; exact hr
+  · subst he
+    ihave H := H $$ %_ %σ₂ %eₜ %Hstep Hcred
+    iapply step_fupdN_wand $$ H
+    iintro H
+    imod H with ⟨Hσ, -, Hefs⟩
+    imodintro
+    iframe Hσ Hefs
+    iapply He0
 
 /-- **A call every step of which goes to `e0`** (from a state that `P` pins down, `R`) has the
 weakest precondition of `e0`, any postcondition: the given weakest precondition of the call only
@@ -187,8 +197,8 @@ theorem wp_ext_stallS {X : GooseExt} [ExtSemantics X] [I : ExtInterp X] [hX : Ha
   iintro %e₂ %σ₂ %eₜ %Hstep Hcred
   obtain ⟨tf, h, g, h', σ', g', Hst⟩ := extOp_step_inv o v hv Hstep
   have he := h0 _ _ _ _ _ _ _ hR Hst
-  rw [he] at Hstep
-  ihave H := H $$ %e0 %σ₂ %eₜ %Hstep Hcred
+  subst he
+  ihave H := H $$ %_ %σ₂ %eₜ %Hstep Hcred
   iapply step_fupdN_wand $$ H
   iintro H
   imod H with ⟨Hσ, -, Hefs⟩

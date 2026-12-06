@@ -1,6 +1,39 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-2, 2026-12-06, step 1 in progress, WIP commit: build RED below `World`)
+## START HERE (WHR-3, 2026-12-06, step 1 BLOCKED on a design question; WIP commit, build RED in `Proof/os`)
+
+- **Soundness of the `stallLoop` target (WHR-3, task 0): fine.** No trusted text has a stall for
+  `PWriteFinish`/`FtruncateFinish`/`FallocFinish` (`Impl.lean`'s self-steps are only `LockStep`'s blocking
+  wait and `MmapStall`); the stall is only in the untrusted `fsSemStall` (`Stall.lean`). The statements
+  (`etcd_robust.spec` etc.) are `RobustWithAssumption etcdEnvAssumption` over the real semantics
+  (`etcdNetExtsReal`/`etcdFsExtsReal`, `Fs.fs_semantics`); `etcdNetExts_robust_stall`/`etcdFsExts_robust_stall`
+  (`etcdstart/EnvTransfer.lean`) get them from `Robust` over `etcdNetExtsStall`/`etcdFsExtsStall` by
+  `RobustWithAssumption.of_filtered_ex`, which uses of a filtered step only that the real semantics has a step
+  from the same state (`fsSemStall_step_ex`); a covered run never contains a stall. The target is irrelevant.
+- **Done (WHR-3, checked with `lean-check -a`):** the stall arm in `Write.lean` (`wp_osPWriteFinishKG`),
+  `TruncateBig.lean`, `Truncate.lean` (`FtruncateFinish`; `wp_osResizeStart` got the autoParam `hn`), `Falloc.lean`;
+  `hn` threaded through `TreeSharedLog.lean`'s seven `wp_logStep*` wrappers and `TreeSharedOut.lean`'s `wp_fs_stepO`;
+  `wp_ext_postS` generalized in place (`e0`, `He0`; `hΨ` concludes `… ∨ e' = e0`; callers pass `stallLoop` and
+  `wp_stallLoop _`); `fsStepSat_or_stall` (`NoIoErrSpecs.lean`); `pwFinish_noErr`/`ftFinish_noErr`/
+  `fallocFinish_noErr` conclude `… ∨ e' = stallLoop`; `wp_ext_stallS`'s proof fixed (`subst`, it never compiled);
+  `CrashFile.lean`'s `FsRetOp` has `ne_stall` and no `StallOp` instances. Green: `Write`, `TruncateBig`, `Truncate`,
+  `Falloc`, `TreeSharedLog`, `WpPost`, `NoIoErrSpecs`, `NoIoErrResize`, `NoErrSpecsOpen`, `CrashFile`.
+- **BLOCKER: a `StallOp` call is no longer atomic, and the crash proofs open invariants around them.**
+  `wp_atomic`/`wp_atomic_nc` (through `fsOp_atomic`) and `wp_aunc_step` (`SharedAu.lean`, needs `[FsRetOp op]`) are
+  used on `PWriteFinish`/`FtruncateFinish` in `Proof/os/{CrashOps (wp_osPWriteFinish_cf), CrashStIL
+  (wp_osPWriteFinish_L, wp_osFtruncateFinish_L), CrashStILG, CrashStILLong, CrashStOps, ResizeAu (×2)}` and the WAL's
+  `TailWriter{,W,WNE}.lean` (`wp_tailPWriteFinish*`), `lib/durable/Write.lean`. First errors: `ResizeAu.lean:170,243`,
+  `CrashOps.lean:324`. No `Atomic` instance can hold (the stall steps to a non-value; a self-step would not either),
+  and the stall arm cannot close an opened invariant from inside the inner WP (it is at the inner mask). Options for the
+  coordinator: (a) stall-aware logically atomic specs: re-prove these finish specs over `wp_os_stepS` with the
+  caller's invariant/AU opened inside the step, committing on a value and **aborting on the stall** (the stall
+  leaves the state unchanged, so the precondition, `pwTok`/`rsTok`/`cfOwn`, is intact and closes the invariant);
+  a `wp_aunc_stepS` for `osAUnc` (abort arm) and a `wp_atomic`-replacement `wp_os_stepS`-based rule for `cfInv`;
+  (b) keep the stall out of the program logic and keep the `EFBIG` case in the WAL's proof (the plan's step 3 changes).
+  Not started: needs a decision.
+
+### Earlier START HERE (WHR-2)
+
 
 - **Task 0 answered: the os model's `Write` loop retries** (`models/os/model.go:313-353`, `(*File).Write`):
   `pwrite`s at `off + nn` until all of `b` is written or one fails; no `io.ErrShortWrite` (Go's is

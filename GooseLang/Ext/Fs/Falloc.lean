@@ -111,7 +111,7 @@ theorem wp_osFallocFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : OsM
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FallocFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_os_step "FallocFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iapply wp_os_stepS "FallocFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -148,6 +148,22 @@ theorem wp_osFallocFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : OsM
         mapsFresh_same rfl, heapRendered_render (osWf_done hwf) rfl Hh⟩
   inext
   iintro %e' %h' %st' %Hst
+  rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩
+  rotate_left
+  · -- the stall: the world back unchanged, the call never returns
+    imodintro
+    iexists Γb, Γm, Γf, Γt
+    isplitl [HAb HAm HAf HAt Htok Hcells Hσ]
+    · isplitr
+      · ipureintro; exact ⟨hwf, hcoh⟩
+      isplitl [HAb]; · iexact HAb
+      isplitl [HAm]; · iexact HAm
+      isplitl [HAf]; · iexact HAf
+      isplitl [HAt]; · iexact HAt
+      isplitl [Htok]; · iexact Htok
+      isplitl [Hcells]; · iexact Hcells
+      iexact Hσ
+    · iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', tg', f', hv, hinfl, hkind', hf', hres⟩ := Hst

@@ -176,8 +176,8 @@ theorem wp_osFtruncateFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (xs 
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = rsKind true tg ∧
         c.target = tg)
       (rsTok_inflight true t p tg m xs n) (· = #(0 : w64))
-      (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ $$ Ht
+      stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c tg
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) $$ Ht
     iintro Ht
     iapply wp_osFtruncateFinishK m.cut.isNone t p tg m xs n Option.isNone_iff_eq_none.1 osN_sub_au
       $$ Hinv Ht
@@ -249,8 +249,8 @@ theorem wp_osFallocFinish_au (t : Nat) (p : Ino) (tg : Nat) (m : OsMeta) (n : Na
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = rsKind false tg ∧
         c.target = tg)
       (rsTok_inflight false t p tg m [] n) (· = #(0 : w64))
-      (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
-        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ $$ Ht
+      stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => fallocFinish_noErr (Sio := Sio) hi t c tg
+        h st g e' h' st' g' ⟨hc, hk, htc ▸ htg⟩ hs) _ (wp_stallLoop _) $$ Ht
     iintro Ht
     iapply wp_osFallocFinishK m.cut.isNone t p tg m n hgrow Option.isNone_iff_eq_none.1 osN_sub_au
       $$ Hinv Ht

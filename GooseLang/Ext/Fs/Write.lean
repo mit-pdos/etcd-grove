@@ -1262,7 +1262,7 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         Φ (PairV (#(W64 k)) (#e))) -∗
       WP (ExternalOp fsExt.name "PWriteFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_os_step "PWriteFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iapply wp_os_stepS "PWriteFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1353,6 +1353,32 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         heapRendered_render (hfin _ (Nat.zero_le _) (.inl rfl)) rfl Hh⟩
   inext
   iintro %e' %h' %st' %Hst
+  rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩
+  rotate_left
+  · -- the stall: the world back unchanged, the call never returns
+    imodintro
+    iexists Γb, Γm, Γf, Γt
+    isplitl [HAb HAm HAf HAt Hm Hbs Htok Hcells Hσ]
+    · isplitr
+      · ipureintro; exact ⟨hwf, hcoh⟩
+      isplitl [HAb]; · iexact HAb
+      isplitl [HAm]; · iexact HAm
+      isplitl [HAf]; · iexact HAf
+      isplitl [HAt]; · iexact HAt
+      isplitl [Hm Hbs Htok]
+      · iapply (BigSepM.bigSepM_delete (Φ := fun (_t : Nat) (ti : TokInfo) =>
+          iprop(gElem gooseOsGS gooseOsGS.γm ti.ino (DFrac.own 1) ti.meta ∗
+            bytesG gooseOsGS ti.ino ti.lo (DFrac.own 1) ti.saved)) Hti).2
+        isplitl [Hm Hbs]
+        · isplitl [Hm]
+          · rw [show TokInfo.meta ⟨c.ino, .write off data, n, m, pwAnn data n xs⟩ =
+              m.announce (min off m.size) (off + data.length) (max m.size (off + data.length)) from htm]
+            iexact Hm
+          · rw [htlo]; iexact Hbs
+        · iexact Htok
+      isplitl [Hcells]; · iexact Hcells
+      iexact Hσ
+    · iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', off', data', f', k, e, hv, hinfl, hkind', hf', hk, hke, hpc0, hpm0, hst', rfl⟩ := Hst

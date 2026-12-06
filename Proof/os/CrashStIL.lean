@@ -490,8 +490,8 @@ theorem wp_osPWriteFinish_L (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n 
       haveI := h1
       exact wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) _ _
         (pwTok_inflight t p off data m _ n) _
-        (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
-          h st g e' h' st' g' ⟨hc, hk⟩ hs) _)) $$ Ht
+        stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
+          h st g e' h' st' g' ⟨hc, hk⟩ hs) _ (wp_stallLoop _))) $$ Ht
   iintro Ht
   iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos Ht
   iintro %k %e %zs %hke %hzt %- Hm Hrg Hc %hne
@@ -632,8 +632,8 @@ theorem wp_osFtruncateFinish_L (t : Nat) (p : Ino) (sz n : Nat) (N : Namespace)
       haveI := h1
       exact wp_ext_postS "FtruncateFinish" (osTokV t) (by simp [val.isPanic]) _ _
         (rsTok_inflight true t p sz m [] n) _
-        (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c sz
-          h st g e' h' st' g' ⟨hc, by simpa [rsKind] using hk, htc ▸ hmax⟩ hs) _)) $$ Ht
+        stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk, htc⟩ hs => ftFinish_noErr (Sio := Sio) hi t c sz
+          h st g e' h' st' g' ⟨hc, by simpa [rsKind] using hk, htc ▸ hmax⟩ hs) _ (wp_stallLoop _))) $$ Ht
   iintro Ht
   iapply wp_osFtruncateFinish t p sz m [] n hN $$ Hos Ht
   iintro %e Hres %hne

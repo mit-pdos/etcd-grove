@@ -380,7 +380,8 @@ theorem wp_osResizeStart (op : String) (v : val) (hop : DataOp op) (hv : v.isPan
       ∃ f t, st.file d.ino = some f ∧ st.proc.inflight !! t = none ∧ e' = Val (osTokV t) ∧
         st' = startState st d.ino f (OsChange.ofResize d.ino f tg tr) t)
     (hlen : xs.length = m.size - tg) (Φ : val → IProp GF)
-    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide) :
+    (hl : ¬ LockOp op := by simp [LockOp]) (hM : op ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp op := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osFd (L := L) fd dq d -∗ osMeta (L := L) d.ino (DFrac.own 1) m -∗
       osBytes (L := L) d.ino (min m.size tg) (DFrac.own 1) xs -∗
       mcellsAny m.maps (min m.size tg) (rsHi tr m.size tg) -∗
@@ -388,7 +389,7 @@ theorem wp_osResizeStart (op : String) (v : val) (hop : DataOp op) (hv : v.isPan
         rsTok tr t d.ino tg m xs n -∗ Φ (osTokV t)) -∗
       WP (ExternalOp fsExt.name op (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv Hfd Hm Hbs Hc HΦ
-  iapply wp_os_step op _ Φ hv hE hop hl hM $$ Hinv
+  iapply wp_os_step op _ Φ hv hE hop hl hM hn $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1345,7 +1346,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
         Φ (#e)) -∗
       WP (ExternalOp fsExt.name "FtruncateFinish" (Val (osTokV t))) @ s; E {{ Φ }} := by
   iintro #Hinv Ht HΦ
-  iapply wp_os_step "FtruncateFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
+  iapply wp_os_stepS "FtruncateFinish" _ Φ (by simp [val.isPanic]) hE (by simp [DataOp]) $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -1381,6 +1382,22 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
         mapsFresh_same rfl, heapRendered_render (osWf_done hwf) rfl Hh⟩
   inext
   iintro %e' %h' %st' %Hst
+  rcases Hst with Hst | ⟨-, rfl, rfl, rfl⟩
+  rotate_left
+  · -- the stall: the world back unchanged, the call never returns
+    imodintro
+    iexists Γb, Γm, Γf, Γt
+    isplitl [HAb HAm HAf HAt Htok Hcells Hσ]
+    · isplitr
+      · ipureintro; exact ⟨hwf, hcoh⟩
+      isplitl [HAb]; · iexact HAb
+      isplitl [HAm]; · iexact HAm
+      isplitl [HAf]; · iexact HAf
+      isplitl [HAt]; · iexact HAt
+      isplitl [Htok]; · iexact Htok
+      isplitl [Hcells]; · iexact Hcells
+      iexact Hσ
+    · iapply wp_stallLoop
   obtain ⟨Hst, Hfr, Hr⟩ := Hst
   simp only [IsFsStep] at Hst
   obtain ⟨t', c', tg', f', hv, hinfl, hkind', hf', hres⟩ := Hst

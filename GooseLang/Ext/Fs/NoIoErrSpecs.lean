@@ -34,6 +34,19 @@ variable [GooseExts] [GoGlobalContext] [S : ExtSemantics fsExt] [FsSemOk]
 variable {tf : GoTypeFns}
 open Classical in
 
+/-- A step of the semantics is an `FsStep` that satisfies `SQ`, or a stall (to `stallLoop`): the
+`StallOp`s' case of `FsSemOk.step_sub` and `FsStepSat.sat`. -/
+theorem fsStepSat_or_stall {SQ : StepAssumption} [hsat : FsStepSat SQ] {o : String} {v : val}
+    {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
+    {h' : GMap Loc (NonAtomic val)} {st' : OsState} {g' : Unit}
+    (hs : S.step tf o v h st g e' h' st' g') :
+    (FsStep o v h st g e' h' st' g' ∧ SQ o v st e' st') ∨ e' = stallLoop := by
+  rcases FsSemOk.step_or_self o v h st g e' h' st' g' hs with hf | ⟨-, he, -, -⟩
+  · rcases hsat.sat_or_self o v h st g e' h' st' g' hs with hq | ⟨-, he, -, -⟩
+    · exact .inl ⟨hf, hq⟩
+    · exact .inr he
+  · exact .inr he
+
 /-- **A covered call that could succeed does** (`NoIoErr`, from the semantics' step). -/
 theorem noIoErr_step {Sio : IoSet} [hsat : FsStepSat (NoIoErr Sio)] {o : String} {v : val}
     {h : GMap Loc (NonAtomic val)} {st : OsState} {g : Unit} {e' : Expr}
@@ -108,9 +121,13 @@ theorem pwFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
     (t : Nat) (c0 : OsChange) (off : Nat) (data : List w8) (hoff : off < maxBytes) :
     ∀ h st g e' h' st' g', (st.proc.inflight !! t = some c0 ∧ c0.kind = .write off data) →
       S.step tf "PWriteFinish" (osTokV t) h st g e' h' st' g' →
-      ∃ r, e' = Val r ∧ ∃ r0, r = PairV r0 (#(0 : w64)) := by
+      (∃ r, e' = Val r ∧ ∃ r0, r = PairV r0 (#(0 : w64))) ∨ e' = stallLoop := by
   intro h st g e' h' st' g' ⟨hc0, hk0⟩ hs
-  have hf := fsStepV_of_ne (by decide) (FsSemOk.step_sub _ _ _ _ _ _ _ _ _ hs)
+  rcases fsStepSat_or_stall (SQ := NoIoErr Sio) hs with ⟨hs', hq⟩ | he
+  rotate_left
+  · exact .inr he
+  left
+  have hf := fsStepV_of_ne (by decide) hs'
   obtain ⟨hst, -, -⟩ := hf
   simp only [IsFsStep] at hst
   obtain ⟨t', c, off', data', f, k, e, hv, hc, hk, hfl, -, -, -, -, -, -⟩ := hst
@@ -119,7 +136,7 @@ theorem pwFinish_noErr {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ st i, S
   rw [hc0] at hc; cases hc
   rw [hk0] at hk; cases hk
   let k0 := if off + data.length ≤ maxBytes then data.length else maxBytes - off
-  have hz := noIoErr_step (Sio := Sio) hs (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)
+  have hz := (hq (by simp only [IoCovers]; exact ⟨t, c0, rfl, hc0, hS _ _⟩)).1
     ⟨_, _, by
       simp only [IsFsStep]
       refine ⟨t, c0, off, data, f, k0, 0, rfl, hc0, hk0, hfl, ?_, ?_, ?_, ?_, rfl, rfl⟩
@@ -217,8 +234,8 @@ theorem wp_osPWriteFinishKNE {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (hS : ∀ s
     (pwTok (L := L) t p off data m xs n)
     (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
     (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
-    (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
-      ⟨hc, hk⟩ hs) Φ $$ Ht
+    stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr hS t c off data hoff h st g e' h' st' g'
+      ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ Ht
   iintro Ht
   iapply wp_osPWriteFinishK keep t p off data m xs n hE _ $$ Hinv Ht
   iintro %k %e %zs %h %hpc %hcut Hm Hbs Hc %he
@@ -257,8 +274,8 @@ theorem wp_osPWriteFinishW (t : Nat) (p : Ino) (off : Nat) (data : List w8) (m :
       (pwTok (L := L) t p off data m xs n)
       (fun (st : OsState) => ∃ c, st.proc.inflight !! t = some c ∧ c.kind = .write off data)
       (pwTok_inflight t p off data m xs n) (fun r => ∃ r0, r = PairV r0 (#(0 : w64)))
-      (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hoff
-        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ $$ Ht
+      stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hoff
+        h st g e' h' st' g' ⟨hc, hk⟩ hs) Φ (wp_stallLoop _) $$ Ht
     iintro Ht
     iapply wp_osPWriteFinish t p off data m xs n hE _ $$ Hinv Ht
     iintro %k %e %zs %h %hpc Hm Hbs Hc %he
