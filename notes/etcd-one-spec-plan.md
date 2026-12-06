@@ -44,6 +44,26 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
 - **M0 (2026-12-05), done; built**: OS-M0 stopped at five mismatches, which etcd-grove-03 decided ("M0 decisions", end of file). OS-M0b (§4, "M0b") moved the `gen` rows into etcdserver's `KeepSlotRows.lean` and wrote the drafts `MemberDir.lean` (state, custody, `srvMemberDir`, the bundles in namespace `MemberDir`) and `NewServer.specOne` (`NewServerOne.lean`). OS-M0c built them (fk-lean2, seed e52e): `KeepSlotRows`, `MemberDir`, `NewServerOne`, `NewServerDistCanonical`, `MemberSlotAlloc`, `MemberCrashBoot` all green; the one fix, `MemberDir.bootContract` takes the storage registry's instance from `γ.reg` (as `srvMemberDir` does). `etc/tier-check.py --check` ok (`MemberDir` defs, `NewServerOne` spec, nothing imports the latter). No trust or statement change. (a′)'s Go check: Go keeps the backend at `i = 0`, but `bootstrapCrashContract.kept` excludes `i = 0` (AR-11, G13), so (a′) needs a third contract case, `.preImage`.
   **Drafting choices for M1 to confirm** ("M0b"): (1) `Φs` dropped from `reqIds` (its only occurrence is the premise `Φs ρ.ids.pfx = srvFloorFact E₀`); (2) `γd` existential inside the directory (`snapDirFresh`, the `gen` cases); (3) the snapshot and fresh-config premises split: `¬ clusterNoSnap γ.cl` in the image cases, `clusterNoSnap → 2^48 ≤ SnapshotCatchUpEntries`, `bootCfgFresh` and `ForceNewCluster = false` unconditionally in `cfgOk` (§3's open check against the restart contract stands). (`startKV`'s two cases are §1.5.1's open check.)
   **Next: M1**: decision 3's move is done (`KeepSlotRows`); seal the bundles in their owners' modules (`idutil`, lease, auth, rafthttp, snap's `dirFresh`), with their intro/alloc laws, against `NewServer.specOne` as the user.
+- **M1a (2026-12-06, agent OS-M1a), built green** (fk-lean2, seed e52e, commit `fa7c5d0da1`: `LessorFresh`, `NamesFresh`,
+  `MemberDir`, `NewServerOne`): `lease.lessorFresh` (`lease/LessorFresh.lean`) and `auth.namesFresh`
+  (`auth/NamesFresh.lean`) sealed (`@[no_expose]`), each with intro/elim (`namesFresh_on_iff`, `namesFresh_off`) and
+  alloc laws (`lessorFresh_alloc` also returns the slot for clients; `namesFresh_alloc` is `srvAuthNamesFresh_alloc`'s
+  proof). Each is a new module beside the one §2.5/§2.6 names, because editing `LessorSlot`/`AuthSrv` rebuilds 1713/1636
+  modules. `namesFresh` restates `srvAuthNamesFresh`'s body, because auth cannot import etcdserver. The bridge is
+  `MemberDir.namesFresh_true_iff_srv`; M5 moves/deletes `srvAuthNamesFresh` and `authNamesFreshD`. `specOne` uses both.
+  No trust or statement change; tier check ok.
+  **`rafthttp.memberNet` NOT done: design mismatch with §2.7.** rafthttp is below etcdserver (etcdserver's `InvApRes`
+  imports `rafthttp.TransportState`), so `TransportState.lean` cannot name `SrvRaft`, `srvNet γ` (etcdserver
+  `InvApplyAll`) or `netDirOk` (etcdserver `InvApRes`). `memberNetUp`'s `srvNetMember` (etcdserver `InvRaftHandler`) is
+  stated over the server's fields (`srvProcOk`, `srvRAddr s`). Proposed: rafthttp owns
+  `rafthttp.memberNet γn N vs id dir := netHttpOk γn id ∗ peerAddrsOk γn ∗ ⌜γn.N = N ∧ γn.dir = dir ∧ netDirOk dir ∧
+  rafthttp.bootCfg dir vs⌝`, with `netDirOk` moved down (its parts `dirHostsDistinct` and `types.plainPeerURL` are below
+  rafthttp already); the triple writes `rafthttp.memberNet γn (srvNet γ) γ.vs id dir`. `memberNetUp` stays etcdserver's
+  (`InvRaftHandler`), or is split into a rafthttp part (`trState`, the `transportTok` rows) and the server's rows.
+  Needs coordinator-E's decision. **`peerAddrsOk` fits without a new premise**: both producers already prove each
+  listed host's `httpProtoAt` for every member, not only `id ≠ lid`. `MemberSplit.netHttpOk_of_facts` uses
+  `peerFactAt … hh.2` with `noProxyEnv`, and `AllocN`'s `netHttpOk_of_dir` use takes `Hats … (hhost i h Hm.2)`. Both
+  use only the membership half of the hypothesis.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
