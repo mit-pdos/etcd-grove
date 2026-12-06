@@ -155,9 +155,9 @@ theorem txn.Commit.wp_members (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) 
     isplitl []
     · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcTxn ms) $$ Hregs
     isplitl [Hu]; rotate_left
-    · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
+    · ipureintro; exact ⟨Hsz, Hp.2.1⟩
     iapply (txnReqPre_wand tp (ms.map SrvAt.addr) (knownAt ms c F) _ _
-      ((txnSpec_of ms c F (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2).trans
+      ((txnSpec_of ms c F (txnWireOf b.model) Q Hp.1 Hp.2.2).trans
         (attemptPre_md conn om (kvTxnSpec ms) _ _)))
     iframe Hk Hu
   inext
@@ -189,9 +189,9 @@ theorem txn.Commit.wp_proof (wp_retry_Txn : retryKVClient.Txn.spec (GF := GF) (h
     isplitl []
     · iapply (kvRegsV_rpcTxn addrs γ) $$ Hregs
     isplitl [Hu]; rotate_left
-    · ipureintro; exact ⟨Hsz, txnModelDepth_wire_plain_limit _ Hp.1⟩
+    · ipureintro; exact ⟨Hsz, Hp.1⟩
     iapply (txnReqPre_of_upd tp addrs dup _ _
-      (txnPre_V conn om γ (txnWireOf b.model) Q (txnWireOf_plain _ Hp.1) Hp.2))
+      (txnPre_V conn om γ (txnWireOf b.model) Q fun hr => ⟨(Hp.2 hr).1, Hp.1, (Hp.2 hr).2⟩))
     isplitl []
     · iexact Hnr
     · iexact Hu

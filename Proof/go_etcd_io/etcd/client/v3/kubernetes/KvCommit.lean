@@ -73,7 +73,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
   · iframe Hlt Hobj
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin⟩
+    · ipureintro; exact txnCommitPre_of_plain _ hp hin
     isplitl [Hau]; rotate_left
     · ipureintro; exact hsz
     simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]

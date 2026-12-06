@@ -8,6 +8,26 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-12-06: the auth-off `txn.Commit.spec` admits only flat transactions (`TxnModel.plain`), the KV workload sends nested ones (Q2 lifted; coordinator-E #84 7455878627)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean` (`txn.Commit.spec`), with the auth-off side
+  mirroring it: `txn.Commit.specM` (`KVMembers.lean`), `etcdTxnSpecW`/`etcdTxnSpec`, `txnSpec_of`, `txnPre_V`
+  (`KVService.lean`), `client_txn_any`, `client_txn_end_to_end` (`Results.lean`). SpecPlan's
+  `txn__Commit.lean` already admits nested transactions.
+- **Defect.** Too weak (not false): the premise `TxnModel.plain b.model` excludes every nested operation, a
+  scope restriction recorded 2026-10-30 (`notes/txn-nested.md`, Q2). `txnwork`'s generator draws nested `Txn`s
+  (Upamanyu, #84 7446667820), so `callTxn` cannot call `Commit` on a generated input; the view's `Txn`
+  (`etcdTxnSpecV`, T3) and the member's (`etcdTxnSpecEW`) already admit them.
+- **Evidence.** kvscw-call7's blocker (`call-status.md`); `post-nested.md` ask (1).
+- **Change (before → after).** `txn.Commit.spec`: `⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝` →
+  `⌜txnDepthOk t ∧ (txnRefusal t = none → txnNestOk t ∧ (txn.txnReadonly t = true → txnModelIn t))⌝`
+  (`t = txnWireOf b.model`); `specM`, `client_txn_any`, `client_txn_end_to_end`: → `txnNestOk t ∧ txnDepthOk t ∧
+  (txn.txnReadonly t = true → txnModelIn t)`; `etcdTxnSpecW`: `⌜TxnModel.plain t ∧ txnModelIn t⌝` →
+  `⌜txn.txnReadonly t = true → txnModelIn t⌝`, its writing arm `txnPlain t` → `txnPlain t ∧ txnNestOk t`. Every
+  pre is weaker for the client (flat callers: `txnCommitPre_of_plain`, `txnNestPre_of_plain`); the registration
+  claims more of the member, which proves it (`etcdTxnSpecM_false`). Posts unchanged.
+- **Decision.** Approved by coordinator-E (#84 7455878627); on `kvscw-proof/2026-12-05`.
+
 ## 2026-12-05: the environment assumption is one predicate on every step, crashes read off the configurations, with the boot programs as an argument; split it into a step part and a crash part along `DistCrashStep`'s constructors (Upamanyu's review, coordinator-E #50 7444775035)
 
 - **Spec.** The trusted vocabulary of `RobustWithAssumption` (`Robustness/Statement.lean`): `EnvAssumption`, `CrashesNode`,

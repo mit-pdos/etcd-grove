@@ -3189,12 +3189,14 @@ theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF))
 /-- **`Commit()` through a client of the members `ms`** (see the section header;
 `txn.Commit.spec`): etcd's KV specs registered at the members, their committed indices at least
 `c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
-builder that sends a write at most once; `nil` with the reply's `txnReplied` of some member, or an
-error. -/
+builder that sends a write at most once, the transaction of the nested shape within protobuf's
+recursion limit, if read-only within the model (until 2026-12-06 plain: `notes/txn-nested.md`, Q2
+lifted); `nil` with the reply's `txnReplied` of some member, or an error. -/
 theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
-    (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
+    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
     (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         txnObjAt tp (ms.map SrvAt.addr) ci cd b ∗ ([∗list] x ∈ ms, kvRegsAt x) ∗
@@ -3216,7 +3218,7 @@ theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c 
     isplitl []
     · iunfold kvRegs; iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin⟩
+    · ipureintro; exact hok
     isplitl []
     · iunfold knownAt; iframe #
     isplitl [Hnp]; rotate_left
@@ -3512,9 +3514,9 @@ theorem client_delete_end_to_end [HasExt reflectExt] (api : Loc) (addr : List Go
 
 /-- **`client_txn_end_to_end`** (the vertical slice's unit V2): `Commit()` of the client's
 transaction builder at the state `b` (`txnObjAt`: from `kv.Txn` on a `*kv` over a connection to
-the server at `addr`, then `If`/`Then`/`Else`), whose operations are plain (as `Then`'s and
-`Else`'s are, from `txnOpOf`: `txnOpOf_plain`) and, if read-only, within the txn package's model
-(`txnModelIn`), with `Txn` registered with etcd's spec, by a client that knows the committed index
+the server at `addr`, then `If`/`Then`/`Else`), of the nested shape (`txnNestOk`) within protobuf's
+recursion limit (`txnDepthOk`) and, if read-only, within the txn package's model (`txnModelIn`; until
+2026-12-06 of plain operations: `notes/txn-nested.md`, Q2 lifted), with `Txn` registered with etcd's spec, by a client that knows the committed index
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
 state at which the caller's update over the whole state, `kvOpAu1 (.txn (txnWireOf b.model)) Q`,
@@ -3527,8 +3529,10 @@ state of the log read `txnReplied` carries. `client_txn_any` at one server's mem
 path's and read loop's being the same, `ρ.rd = γr`), its update persistent. -/
 theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
-    (F : mvcc.Log) (Q : KVState → IProp GF) (hp : TxnModel.plain b.model)
-    (hin : txnModelIn (txnWireOf b.model)) (hsz : txnSizeOk (txnWireOf b.model)) :
+    (F : mvcc.Log) (Q : KVState → IProp GF)
+    (hok : txnNestOk (txnWireOf b.model) ∧ txnDepthOk (txnWireOf b.model) ∧
+      (txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model)))
+    (hsz : txnSizeOk (txnWireOf b.model)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ txnObjAt tp addr ci cd b ∗
         kvRegs (srvsAt addr E γr cid mid) ∗
         committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗
@@ -3563,7 +3567,7 @@ theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoStri
   · iframe #
   ihave #Hus := srvsAt_box addr E γr cid mid (txnUpdAt γr γr (txnWireOf b.model) Q)
     (fun x : SrvAt GF => txnUpdAt x.γr x.γr (txnWireOf b.model) Q) (fun _ _ => .rfl) $$ Hu
-  iapply (client_txn_any tp (srvsAt addr E γr cid mid) c ci cd b Q F hp hin hsz)
+  iapply (client_txn_any tp (srvsAt addr E γr cid mid) c ci cd b Q F hok hsz)
     $$ [Hlt Hobj]
   · rw [srvsAt_addr]
     iframe Hlt

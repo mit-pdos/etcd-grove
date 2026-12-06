@@ -118,7 +118,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     isplitl []
     · iunfold client.kvRegs; iframe #
     isplitl []
-    · ipureintro; exact ⟨hp, hin⟩
+    · ipureintro; exact client.txnNestPre_of_plain _ hp hin
     isplitl []
     · iunfold client.knownAt; iframe #
     isplitl [Hau' Hone]; rotate_left

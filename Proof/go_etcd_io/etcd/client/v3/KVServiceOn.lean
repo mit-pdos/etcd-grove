@@ -880,14 +880,14 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inl H.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
+      · ipureintro; exact ⟨H.1, Or.inl H.2.1, H.2.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
   isplitr
   · iintro !> %d -; iapply HΨe
   isplitr
-  · ipureintro; exact fun _ => Hpl.2
+  · ipureintro; exact Hpl
   iexists Q
   iframe Hd
   iexists c, F, 0

@@ -237,7 +237,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     · iframe Hobj
       iframe #
       isplitr
-      · ipureintro; exact ⟨hp, hin⟩
+      · ipureintro; exact client.txnCommitPre_of_plain _ hp hin
       isplitl [Hau1]
       · rw [hw]
         simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
