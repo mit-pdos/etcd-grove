@@ -22209,3 +22209,18 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `reqP_anss_le`/`reqP_anss_le_succ` (from `reqP` of `n + 1` requests and the authority at `ans`, `n ≤ ans.length`).
   No spec text changes; `roundTrip` re-proved from `convC`'s lower bound (`ans.length = rs.length`), `oneShot`,
   `session`, `defrag` unchanged (they write through `roundTrip`). Decided: OK (coordinator-E, #88 7454638768).
+
+## 2026-12-06 — `server.serveSession`'s post gives the connection, not the conversation (W3d; #88 workload lead, helpers H32/H36; decided, coordinator-E OK on #88 7454609551 (A))
+
+- **Spec.** `Spec/.../etcdapi/server__serveSession.lean`.
+- **Defect.** The post `∃ rs ans, convS c k rs ans` pins the server end's `sendTok` to exactly
+  `frames (ans.map encAns)`; the net model lets a `Write` put down a prefix of a frame and then time out on the
+  deadline `send` set (`ok = false`). Counter-model: a read-only session `[begin false, fin false]`, `end` answers
+  `cOK`, `send` writes 1 byte of the 8-byte header and times out: the stream is `frames [cOK] ++ [b0]`, which is
+  `frames ans'` for no `ans'` (every frame is at least 8 bytes and frames parse uniquely), so no `convS` holds.
+- **Evidence.** H32's log (`/shared/tmp/zeldovich-coordinator/issue88w/h32/LOG.md`, (A)); `serve` only closes `c`
+  afterwards (`defer c.Close()`, its post is `threadTok`).
+- **Change.** The post's last conjunct becomes `∃ (cn : Nat) (a : GoString), net.isConn c cn true a` (what
+  `Conn.Close` needs). The companion (B), the op branch ignoring `send`'s result, is the ninth entry of the W2 findings
+  above (`reqP` waits for the answers); `server.go` is unchanged.
+- **Decision.** Decided: OK (coordinator-E, #88 7454609551 (A)).

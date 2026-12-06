@@ -8,7 +8,9 @@ commits (a writable session, if asked: `end` over the commit LP, with the sessio
 `lpC`) or rolls back, and is answered; any other request, or a failed or idle connection, rolls back.
 Within a reader's share of `s`. Levels (B10): the thread holds its levels from 2 (a snapshot's
 database), and a writable session's level 1 (a read-only session's is the transaction's reader slot,
-which its `Rollback` gives back): levels from 1 come back; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464). The conversation is left at some state.
+which its `Rollback` gives back): levels from 1 come back; `3 ≤ threadBound GF`: level 2 exists (#88 7454063464). The connection is given back
+(to be closed), without its conversation: a `send` that fails partway leaves the stream at no whole number
+of answers' frames (#88 7454609551 (A)).
 -/
 module
 
@@ -49,7 +51,7 @@ abbrev server.serveSession.spec : Prop :=
     (App (App (App (Val (s @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.bbolt.etcdapi.server.ty @!!
       go!"serveSession")) (Val #tx)) (Val #w)) (Val #c))
   {{ RET #(); srvShare s g sn cfg q ∗ threadTokFrom 1 ∗
-      ∃ (rs : List Req) (ans : List Ans), convS c k rs ans }}
+      ∃ (cn : Nat) (a : GoString), net.isConn c cn true a }}
 
 end spec
 
