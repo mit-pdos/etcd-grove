@@ -231,7 +231,7 @@ structure KVNames where
   /-- (No-mode N3 m5a, 2026-12-06) **The deployment's auth setting**: whether the cluster may enable
   auth, one for every member, as `cret`. Every server runs etcd's auth store and auth applier (Go's
   `NewServer` always builds them; auth is a state of the fold); `false` (the default) is a deployment
-  whose clients never enable it, so no `AuthEnable` commits (`kvInv`'s `γk.au = false → noAuthEnable`),
+  whose clients never administer it, so no admin entry commits (`kvInv`'s `γk.au = false → noAdminAbove`),
   the fold's auth state stays disabled (`srvAuthSt0`) and every check passes: the request views'
   auth-off arms, keyed on it, promise no refusal. `true`: a client may enable auth (the views'
   auth-on arms: refusals possible, the header bound to the context). -/
@@ -399,6 +399,12 @@ theorem kvFold_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c
   refine ⟨h1, ?_, ?_⟩
   · unfold kvModel kvFold kvRaftOf; rw [h2]
   · unfold kvLeases kvFold; rw [h2]; exact kvRaftSt_snd _ _ L (γk.log0, [])
+
+/-- **With no admin entry above `c0`, the fold's auth state is the start's** (`srvAuthSt0`; the KV
+invariant at the auth setting `false`, no-mode N3 m5a amendment). -/
+theorem kvAuth_noAdmin (γk : KVNames) (L : List EntryModel) (h : noAdminAbove γk.c0 L) :
+    kvAuth γk L = srvAuthSt0 :=
+  kvRaftOfOn_noAdmin γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L h
 
 theorem kvModel_off (γk : KVNames) (L : List EntryModel) (h : noAuthEnable γk.c0 L) :
     kvModel γk L = kvRaftOf γk.c0 γk.ch0 γk.log0 L := (kvFold_off γk L h).2.1

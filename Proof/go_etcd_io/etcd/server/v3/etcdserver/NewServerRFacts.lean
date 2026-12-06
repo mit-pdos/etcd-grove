@@ -150,25 +150,22 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
   iframe Hm Hinv Hw1 Hw2 Hc
 
 open backend go_etcd_io.etcd.server.v3.storage in
-/-- (Probe P7) **The image's auth buckets are a first start's leftovers**: `auth` at `authBoot`,
-`authUsers` and `authRoles` empty, at every committed log (`restModel_keep`). -/
+/-- (Probe P7; no-mode N3 m5a amendment) **The image's auth buckets hold the start's auth state**
+(`authBucketsAt srvAuthSt0`: `authUsers` and `authRoles` empty, the `auth` bucket's flag off and
+revision `1`). Until the amendment `auth` was exactly `authBoot` (the rest model's). -/
 theorem imageRestAt_auth (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L : List EntryModel) (D : Data) (h : imageRestAt γk bootLog i L D) :
-    (D.lookup go!"auth").getD ∅ = authBoot ∧ (D.lookup go!"authUsers").getD ∅ = ∅ ∧
-      (D.lookup go!"authRoles").getD ∅ = ∅ := by
-  obtain ⟨-, -, f, -, hb⟩ := h
-  refine ⟨?_, ?_, ?_⟩ <;>
-  (rw [hb _ (by decide), restLeasesWith_lookup_other _ _ _ _ (by decide),
-    restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
-   simp [restBoot, restBootBk])
+    authBucketsAt srvAuthSt0 D ∧ (D.lookup go!"authUsers").getD ∅ = ∅ ∧
+      (D.lookup go!"authRoles").getD ∅ = ∅ :=
+  ⟨imageRestAt_authAt h, authBucketsAt_st0_empty (imageRestAt_authAt h)⟩
 
 open backend go_etcd_io.etcd.server.v3.storage in
 /-- (Probe P7) **The image's alarm bucket is empty**, at every committed log. -/
 theorem imageRestAt_alarm (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L : List EntryModel) (D : Data) (h : imageRestAt γk bootLog i L D) :
     (D.lookup go!"alarm").getD ∅ = ∅ := by
-  obtain ⟨-, -, f, -, hb⟩ := h
-  rw [hb go!"alarm" (by decide), restLeasesWith_lookup_other _ _ _ _ (by decide),
+  obtain ⟨f, -, hb⟩ := imageRestAt_rest h
+  rw [hb go!"alarm" (by decide) (by unfold auth.authBkts; decide), restLeasesWith_lookup_other _ _ _ _ (by decide),
     restModel_keep _ _ _ _ (by decide) (by decide) (by decide)]
   simp [restBoot, restBootBk]
 

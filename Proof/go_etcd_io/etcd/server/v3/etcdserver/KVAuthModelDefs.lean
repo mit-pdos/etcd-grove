@@ -611,6 +611,60 @@ def noAuthEnable (c₀ : w64) (A : List EntryModel) : Prop :=
   ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
     uint.Z c₀ < uint.Z m.index → apply.dispatchKind rq ≠ .authEnable
 
+/-- **No admin entry above `c₀`** (no-mode N3 m5a amendment, 2026-12-06: the KV invariant's clause at
+the auth setting `false`): no normal entry of `A` above `c₀` decodes to a request `dispatch` applies as
+an admin step (`adminDispatchKind`). It gives the fold's auth state unchanged (`kvRaftOfOn_noAdmin`),
+and `noAuthEnable` (`noAuthEnable_of_noAdminAbove`). -/
+def noAdminAbove (c₀ : w64) (A : List EntryModel) : Prop :=
+  ∀ m ∈ A, ∀ rq, m.typ = W32 0 → m.data ≠ [] → apply.irrDecode m.data = some rq →
+    uint.Z c₀ < uint.Z m.index → adminDispatchKind (apply.dispatchKind rq) = false
+
+/-- No admin entry, so no `AuthEnable`. -/
+theorem noAuthEnable_of_noAdminAbove (c₀ : w64) (A : List EntryModel) (h : noAdminAbove c₀ A) :
+    noAuthEnable c₀ A := by
+  intro m hm rq ht hd hdec hi hk
+  have h2 := h m hm rq ht hd hdec hi
+  rw [hk] at h2; cases h2
+
+/-- `noAdminAbove`, one entry on. -/
+theorem noAdminAbove_snoc (c₀ : w64) (A : List EntryModel) (e : EntryModel)
+    (h : noAdminAbove c₀ A)
+    (he : ∀ rq, e.typ = W32 0 → e.data ≠ [] → apply.irrDecode e.data = some rq →
+      adminDispatchKind (apply.dispatchKind rq) = false) :
+    noAdminAbove c₀ (A ++ [e]) := by
+  intro m hm rq ht hd hdec hi
+  rw [List.mem_append, List.mem_singleton] at hm
+  rcases hm with hm | rfl
+  · exact h m hm rq ht hd hdec hi
+  · exact he rq ht hd hdec
+
+/-- **Along a log with no admin entry above `c₀`, the mode-`on` model keeps the auth state**: an
+entry is a refusal (the state kept), a non-admin step (the auth state kept), or an admin step,
+which the log excludes. -/
+theorem kvRaftOfOn_noAdmin (c₀ : w64) (ch : apply.Chain) :
+    ∀ (s : OnState) (A : List EntryModel), noAdminAbove c₀ A → (kvRaftOfOn c₀ ch s A).1 = s.1
+  | s, [], _ => rfl
+  | s, m :: A, hA => by
+    have hstep : (kvEntryOn c₀ ch s m).1 = s.1 := by
+      unfold kvEntryOn
+      split
+      · rename_i hc
+        split
+        · rename_i rq hdec
+          split
+          · rfl
+          · split
+            · rename_i ha
+              have h2 := hA m List.mem_cons_self rq hc.1 hc.2 hdec ha.1
+              rw [ha.2] at h2; cases h2
+            · split <;> rfl
+        · rfl
+      · rfl
+    have ih := kvRaftOfOn_noAdmin c₀ ch (kvEntryOn c₀ ch s m) A
+      (fun m' hm' => hA m' (List.mem_cons_of_mem _ hm'))
+    show (kvRaftOfOn c₀ ch (kvEntryOn c₀ ch s m) A).1 = s.1
+    rw [ih, hstep]
+
 /-- **An admin step other than `AuthEnable` keeps the flag** (`AuthDisable` clears it, which a
 disabled state already has; the other steps write users, roles and the revision). -/
 theorem adminStateR_enabled (rq : apply.IRRModel) (st st' : auth.AuthState)

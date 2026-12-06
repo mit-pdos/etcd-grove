@@ -696,7 +696,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧
       kvLogSmall γk (bootEntries bootLog) ∧ cmpLogOk γk (bootEntries bootLog) ∧
-      (γk.au = false → noAuthEnable γk.c0 (bootEntries bootLog)) := by
+      (γk.au = false → noAdminAbove γk.c0 (bootEntries bootLog)) := by
     refine ⟨?_, ?_, ?_, ?_, hch, ⟨hlog, hln⟩, hrl, ⟨hsm.1, by unfold bootEntries; simpa using hsm.2⟩,
       fun i m hm h0 => absurd h0 (by rw [hty m (List.mem_of_getElem? hm)]; decide),
       fun _ m hm _ h0 => absurd h0 (by rw [hty m hm]; decide)⟩
@@ -740,7 +740,7 @@ theorem kvInvOn_alloc_boot (γs : ServerRaftNames) (γk : KVNames)
       ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γs.ai0 L ∧
         uint.Z γk.c0 ≤ uint.Z γs.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
         (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γs.raft.log ∧ kvLogSmall γk L ∧
-        cmpLogOk γk L ∧ (γk.au = false → noAuthEnable γk.c0 L)⌝ ∗
+        cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
       kvWork γs.raft γk L ∗ kvGrantIds γk L))
     $$ [HL Hv1 Hh] with #Hinv
   · inext

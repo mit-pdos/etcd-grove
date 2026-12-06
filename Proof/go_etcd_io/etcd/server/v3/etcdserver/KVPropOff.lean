@@ -2,9 +2,10 @@
 **A proposal's update at the deployment's auth setting `false`, over the one KV invariant** (no-mode N3
 m5a, 2026-12-06): `kv_prop_au`'s, over the merged `kvInv` (`KVAuthModel`), for the proposals of the
 off permits (`reqPropOk`: plain requests, a compaction, a grant or a revocation). At `γk.au = false`
-the invariant keeps no `AuthEnable` committed (`noAuthEnable`), so the fold's auth state is disabled
-and every request granted (`grantedAt_of_noAE`); the off permits propose no `AuthEnable`, so the
-appended entry keeps it (`kvInvOn_facts_snoc`'s `hae`): that fact is preserved here, not assumed.
+the invariant keeps no admin entry committed above `c0` (`noAdminAbove`, the m5a amendment), so no
+`AuthEnable` (`noAuthEnable`), the fold's auth state is disabled and every request granted
+(`grantedAt_of_noAE`); the off permits propose no admin request, so the appended entry keeps it
+(`kvInvOn_facts_snoc`'s `hae`): that fact is preserved here, not assumed.
 A client's update (`kvOpAu`, `kvOpAu1`) refutes a granting cluster through the share invariant
 (`kvSt_client_lg`, the clause `lg ∧ au = false`), so the state it fires at has the empty lease table
 and is the off result's (`kvStateOf (kvModel γk L)`).
@@ -32,6 +33,10 @@ variable [GooseExts]
 /-- A request of a kind the verified proposers send is no `AuthEnable`. -/
 theorem putgetKind_ne_authEnable (k : apply.ReqKind) (h : putgetKind k) : k ≠ .authEnable := by
   rcases h with h | h | h | h | h <;> rw [h] <;> decide
+
+/-- A request of a kind the verified proposers send is no admin step. -/
+theorem putgetKind_noAdmin (k : apply.ReqKind) (h : putgetKind k) : adminDispatchKind k = false := by
+  rcases h with h | h | h | h | h <;> rw [h] <;> rfl
 
 /-- **With no `AuthEnable` committed, every request is granted** (the fold's auth state disabled,
 `kvFold_off`). -/
@@ -112,9 +117,9 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
   have HkvM' := kvMainN_sub_of kvN_raftN
   -- the appended entry is no `AuthEnable` (the off permits propose plain requests)
   have hae : ∀ (e : EntryModel), e.data = d → plainReq rq → γk.au = false → ∀ rq',
-      apply.irrDecode e.data = some rq' → apply.dispatchKind rq' ≠ .authEnable :=
+      apply.irrDecode e.data = some rq' → adminDispatchKind (apply.dispatchKind rq') = false :=
     fun e hed hp _ rq' h' => by
-      rw [hed, hdec] at h'; cases h'; exact putgetKind_ne_authEnable _ hp.2
+      rw [hed, hdec] at h'; cases h'; exact putgetKind_noAdmin _ hp.2
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, ⟨%wl, #Hpin, %Hwl⟩, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, ⟨%wl, #Hpin, %Hwl⟩, Hau⟩)
   · -- no KV write
@@ -211,7 +216,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-      have hnae : noAuthEnable γk.c0 L := Hok.2.2.2.2.2.2.2.2.2 hau
+      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
       imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
       imod Hcommit $$ [Hc] with #HQ
       · iunfold etcdKV; isplitl [Hc]
@@ -290,7 +295,7 @@ theorem kv_prop_auW_off (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq
       isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-      have hnae : noAuthEnable γk.c0 L := Hok.2.2.2.2.2.2.2.2.2 hau
+      have hnae : noAuthEnable γk.c0 L := noAuthEnable_of_noAdminAbove _ L (Hok.2.2.2.2.2.2.2.2.2 hau)
       imod ghostVar_update_halves (kvOpStep op σ) γk.st _ _ $$ Hσ Hc with ⟨Hσ, Hc⟩
       imod Hcommit $$ [Hc] with HQ
       · iunfold etcdKV; isplitl [Hc]

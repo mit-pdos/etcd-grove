@@ -874,8 +874,8 @@ no key to a lease; the workload facts (`kvWork`, with FIT (A)'s pin); the other 
 history along `L` (`admStates`, 5b); the start and requested logs' size facts (`kvLogSmall`); the
 claim rights of the log's revocable-mode grant ids (`kvGrantIds`); each committed compaction's claims
 (`cmpLogOk`); the tie `γk.rlog = γ.raft.log`; and, in a deployment that never enables auth
-(`γk.au = false`, F1 option B′), no `AuthEnable` committed (`noAuthEnable`), so the fold's auth
-state stays disabled. At `kvMainN`; beside it (m4) the share invariant, in a cluster whose server
+(`γk.au = false`, F1 option B′), no admin entry committed above `c0` (`noAdminAbove`, the m5a
+amendment), so the fold's auth state stays the start's (`kvAuth_noAdmin`). At `kvMainN`; beside it (m4) the share invariant, in a cluster whose server
 may revoke without a client (`lg`, auth never enabled: Q5 pass 1's D2). -/
 def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
   iprop(inv kvMainN iprop(∃ L : List EntryModel,
@@ -884,7 +884,7 @@ def kvInv (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=
     ⌜plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧ cmpLogOk γk L ∧
-      (γk.au = false → noAuthEnable γk.c0 L)⌝ ∗
+      (γk.au = false → noAdminAbove γk.c0 L)⌝ ∗
     kvWork γ.raft γk L ∗ kvGrantIds γk L) ∗
   □ (⌜γk.lg = true ∧ γk.au = false⌝ → kvShareInv γk))
 

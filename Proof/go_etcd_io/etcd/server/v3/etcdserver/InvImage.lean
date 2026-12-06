@@ -55,6 +55,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestLeased
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreImageOpen
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.EtcdBackend
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvAuthBackend
 
 @[expose] public section
 
@@ -136,6 +137,68 @@ theorem imageAt_kv_congr [GooseExts] {γk γk' : KVNames} {bootLog : List EntryM
   rw [← hk]
   exact hkI
 
+/-! ## The auth buckets (moved here from `ImageOn.lean`, no-mode N3 m5a amendment) -/
+
+section authBk
+variable [GooseExts]
+
+/-- The rest buckets after `NewAuthStore` on the buckets `r` (its buckets created, the revision
+`1` committed: `NewAuthStore`'s axiom's post). -/
+abbrev authBucketsAfter (r : GMap GoString BktData) : GMap GoString BktData :=
+  ((r.insert go!"auth" authBoot).insert go!"authUsers" ∅).insert go!"authRoles" ∅
+
+/-- **The auth buckets of the buckets `r`** (a backend's data, or the tracked view of it,
+`backend.rbData P D`): what the decoding `schema.authBucketsAre` reads. -/
+def authDataOf (r : GMap GoString BktData) : EtcdGrove.schema.AuthData :=
+  ⟨(r.lookup go!"auth").getD ∅, (r.lookup go!"authUsers").getD ∅,
+    (r.lookup go!"authRoles").getD ∅⟩
+
+/-- **The auth buckets of `r` hold the state `st`** (`schema.authBucketsAre` of `authDataOf r`),
+its revision a `uint64` (the bucket stores `u64Be (W64 st.revision)`, which alone does not bound
+`st.revision`: the read contract's `uint.nat x = st.revision` needs it; review round 1's F2).
+(Q3 (b)'s boot form, "empty buckets at the boot state", is not needed: what `NewAuthStore` leaves
+holds `bump bootState`, `authBucketsAt_after`, so every image decodes with this one form.) -/
+def authBucketsAt (st : auth.AuthState) (r : GMap GoString BktData) : Prop :=
+  EtcdGrove.schema.authBucketsAre st (authDataOf r) ∧ st.revision < 2 ^ 64
+
+/-- **What `NewAuthStore` leaves holds the start's state** `bump bootState` (its buckets created,
+the revision `1` committed): so an image taken before any admin entry decodes to `srvAuthSt0`. -/
+theorem authBucketsAt_after (r : GMap GoString BktData) :
+    authBucketsAt (auth.bump auth.bootState) (authBucketsAfter r) := by
+  have hA : ((authBucketsAfter r).lookup go!"auth").getD ∅ = authBoot := by
+    simp [authBucketsAfter, GMap.lookup_insert_eq_iff]
+  have hU : ((authBucketsAfter r).lookup go!"authUsers").getD ∅ = ∅ := by
+    simp [authBucketsAfter, GMap.lookup_insert_eq_iff]
+  have hR : ((authBucketsAfter r).lookup go!"authRoles").getD ∅ = ∅ := by
+    simp [authBucketsAfter, GMap.lookup_insert_eq_iff]
+  unfold authBucketsAt
+  refine ⟨?_, by simp [auth.bump, auth.bootState]⟩
+  unfold authDataOf EtcdGrove.schema.authBucketsAre
+  rw [hA, hU, hR]
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · intro n v h; simp at h
+  · intro n v h; simp at h
+  · intro v h
+    simp [authBoot, EtcdGrove.schema.authRevisionKey, GMap.lookup_insert_eq_iff] at h
+    subst h; exact u64Be_length _
+  · simp [EtcdGrove.schema.enabledOf, authBoot, EtcdGrove.schema.authEnabledKey, EtcdGrove.schema.authRevisionKey,
+      GMap.lookup_insert_eq_iff, auth.bump, auth.bootState]
+  · simp [authBoot, EtcdGrove.schema.authRevisionKey, GMap.lookup_insert_eq_iff, auth.bump, auth.bootState]
+  · intro n; simp [auth.bump, auth.bootState]
+  · intro n v h; simp at h
+  · intro n; simp [auth.bump, auth.bootState]
+  · intro n v h; simp at h
+
+/-- **`D` holds the rest model's buckets but the auth ones, with the records of the leases `T`**
+(auth-lease S3a, Draft rev 5 §5: the auth-on image carries the leases, as the off leased image
+`bkRestAtL` does): at some TTLs `f` at least the table's requests. -/
+def bkRestAtNAL (T : LeaseTable) (c0 : w64) (bootLog : List EntryM) (L : List EntryModel)
+    (D : Data) : Prop :=
+  ∃ f : w64 → w64, leaseTTLsGeReq T f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+    D.lookup n = (apply.restLeasesWith f T.ids (restModel c0 bootLog L)).bk.lookup n
+
+end authBk
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -154,7 +217,43 @@ def imageRestAt (γk : KVNames) (bootLog : List EntryM) (i : w64) (L : List Entr
     (D : Data) : Prop :=
   dget D schema.metaName schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, dget D schema.metaName schema.termKeyBytes = encMeta t) ∧
-    bkRestAtL γk bootLog L D
+    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧ authBucketsAt srvAuthSt0 D
+
+/-- An image's rest buckets but the auth ones (`bkRestAtNAL`). -/
+theorem imageRestAt_rest {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
+    {D : Data} (h : imageRestAt γk bootLog i L D) :
+    ∃ f : w64 → w64, leaseTTLsGeReq (kvLeases γk L) f ∧ ∀ n ∈ restBuckets, ¬ auth.authBkts n →
+      D.lookup n = (apply.restLeasesWith f (kvLeases γk L).ids (restModel γk.c0 bootLog L)).bk.lookup n :=
+  h.2.2.1
+
+/-- **Buckets at the start's auth state have no user and no role** (`authBucketsAre`'s membership
+clauses at `srvAuthSt0`, whose users and roles are empty). What `authBucketsAt srvAuthSt0` pins of the
+`auth` bucket is the flag (not `[1]`) and the revision (`1`): other keys are free. -/
+theorem authBucketsAt_st0_empty {r : GMap GoString BktData} (h : authBucketsAt srvAuthSt0 r) :
+    (r.lookup go!"authUsers").getD ∅ = ∅ ∧ (r.lookup go!"authRoles").getD ∅ = ∅ := by
+  obtain ⟨⟨-, -, -, hu, -, hr, -⟩, -⟩ := h
+  constructor
+  · apply GMap.ext; intro k
+    have h1 := hu k
+    simp only [authDataOf] at h1
+    have h2 : (srvAuthSt0.users.lookup k).isSome = false := rfl
+    rw [h2] at h1
+    cases hk : ((r.lookup go!"authUsers").getD ∅).lookup k with
+    | none => rfl
+    | some v => rw [hk] at h1; simp at h1
+  · apply GMap.ext; intro k
+    have h1 := hr k
+    simp only [authDataOf] at h1
+    have h2 : (srvAuthSt0.roles.lookup k).isSome = false := rfl
+    rw [h2] at h1
+    cases hk : ((r.lookup go!"authRoles").getD ∅).lookup k with
+    | none => rfl
+    | some v => rw [hk] at h1; simp at h1
+
+/-- An image's auth buckets hold the start's auth state (`srvAuthSt0`). -/
+theorem imageRestAt_authAt {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
+    {D : Data} (h : imageRestAt γk bootLog i L D) : authBucketsAt srvAuthSt0 D :=
+  h.2.2.2
 
 /-- **The image's state is one the store reaches, its history short** (pure; strict M1,
 2026-11-06): the writer's facts at the sender (`writer_facts`), carried by the certificate to the
@@ -221,10 +320,10 @@ theorem dbImage_kv_congr {γ : ServerRaftNames} {γk γk' : KVNames} {i : w64} {
   iframe Hr
   ipureintro
   unfold imageRestAt at h ⊢
-  obtain ⟨hi, ⟨hci, ht, hrest⟩, hre⟩ := h
-  have hl : kvTableOf γk.c0 γk.ch0 [] (γ.pre ++ A) = kvTableOf γk'.c0 γk'.ch0 [] (γ.pre ++ A) := by
-    rw [h0, h1]
-  exact ⟨hi, ⟨hci, ht, by unfold bkRestAtL at hrest ⊢; rw [← hl, ← h0]; exact hrest⟩, hre⟩
+  obtain ⟨hi, ⟨hci, ht, hrest, hau⟩, hre⟩ := h
+  have hl : kvLeases γk (γ.pre ++ A) = kvLeases γk' (γ.pre ++ A) := by
+    simp only [kvLeases, kvFold, h0, h1, h2]
+  exact ⟨hi, ⟨hci, ht, by rw [← hl, ← h0]; exact hrest, hau⟩, hre⟩
 
 /-- A member's image certificate is the network's. -/
 theorem srvImage_of_dbImage {γ : SrvRaft} {γk : KVNames} {i : w64} {D : Data}

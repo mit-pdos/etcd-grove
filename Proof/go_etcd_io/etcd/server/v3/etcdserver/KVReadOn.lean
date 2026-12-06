@@ -42,22 +42,22 @@ theorem kvInvOn_facts_snoc (γ : ServerRaftNames) (γk : KVNames)
     (hok : plainLogOn γk.lm L ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L ∧ srvIdxOkW γ.ai0 L ∧
       uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧ γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧ kvLogSmall γk L ∧
-      cmpLogOk γk L ∧ (γk.au = false → noAuthEnable γk.c0 L))
+      cmpLogOk γk L ∧ (γk.au = false → noAdminAbove γk.c0 L))
     (hidx' : srvIdxOkW γ.ai0 (L ++ [e]))
     (hc : commitOkOn γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e) (hcl : cmpEntryOk γk L e)
     (hsz : L.length + 1 < 2 ^ 61)
     (hae : γk.au = false → ∀ rq, apply.irrDecode e.data = some rq →
-      apply.dispatchKind rq ≠ .authEnable) :
+      adminDispatchKind (apply.dispatchKind rq) = false) :
     plainLogOn γk.lm (L ++ [e]) ∧ detLogOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (L ++ [e]) ∧
       srvIdxOkW γ.ai0 (L ++ [e]) ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0 ∧
       γk.ch0 = apply.alarmChain true false false ∧
       (γk.log0 ≠ [] ∧ mvcc.LogNoLease γk.log0) ∧ γk.rlog = γ.raft.log ∧
       kvLogSmall γk (L ++ [e]) ∧ cmpLogOk γk (L ++ [e]) ∧
-      (γk.au = false → noAuthEnable γk.c0 (L ++ [e])) := by
+      (γk.au = false → noAdminAbove γk.c0 (L ++ [e])) := by
   obtain ⟨hp, hd, -, hc0, hch, h0, hrl, hsm, hcl', hna⟩ := hok
   obtain ⟨hp', hd'⟩ := logOn_snoc γk.lm γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L e hp hd hc
   exact ⟨hp', hd', hidx', hc0, hch, h0, hrl, kvLogSmall_snoc γk L e hsm hsz,
-    cmpLogOk_snoc γk L e hcl' hcl, fun hau => noAuthEnable_snoc γk.c0 L e (hna hau)
+    cmpLogOk_snoc γk L e hcl' hcl, fun hau => noAdminAbove_snoc γk.c0 L e (hna hau)
       (fun rq _ _ hdec => hae hau rq hdec)⟩
 
 /-- **A granted request's commit fires its client's update** (the ghost step at the commit, in
