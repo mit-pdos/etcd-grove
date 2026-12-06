@@ -20005,6 +20005,31 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Implements the reviewed (O5) (fd2397cc 7443003056), (W-real) at bbolt's commit point (etcd-grove-03
   7443017096) and B1 (reviews (a)-(c), coordinator-E #50); proposed as built, for a fresh non-author review of the
   as-built texts (they are §13.2-13.4's verbatim but the masks' parentheses).
+
+## 2026-12-06 — B2's link and the narrower mover, as built (first part of B2; **proposed**; branch `imgrow6/2026-12-06`; design `notes/etcd-dist-d6.md` §13.5, §13.10.4, §13.10.7's open item; as built §13.12)
+
+- **Spec.** Untrusted, server-internal statements only (no `Spec/` file, no axiom's text, no SpecPlan text):
+  `ci_load_store_au`, `ci_get_au`, `wp_ci_getAt` (`InvApply.lean`, `InvServer.lean`) take `hM : lkMoveK γ Lk M`
+  instead of `lkMove γ Lk M`; `wp_ci_get` gains `(Lk := TLink.triv) (hM : lkMoveK γ Lk True)`; `hook_set_au`,
+  `skip_doneR`, `ci_advance_au`, `wp_ci_hookSet`, `wp_ci_advance` gain `(Lk := TLink.triv) (hL : lkStep …)` (default
+  `lkStep_triv`); `writes_doneR` gains `(Lk) (R) (hL)` and the premise `R` (its one caller, `writes_done`, passes
+  `True`). New: `lkMoveK` and `lkStep` with their trivial and boot instances; the new module `etcdserver/SrvLink.lean`
+  (`SrvLate` and its countability, `latePub`, `ixLinkOk`, `ixLinkAt`, `srvLink`, the link's steps, `srvLink_publish`,
+  `srvLink_open`).
+- **Defect.** `lkMove γ (srvLink …) True` is false as stated (`∀ s s'`): `ixLinkAt` reads `eff`, `p` and `pending`
+  (review (g), d6 §13.10.7). And the apply thread's state movers closed `consInv` at `consLk_triv`, so no link but the
+  trivial one could be kept at runtime.
+- **Evidence.** d6 §13.10.7's open item; the movers' texts before this change.
+- **Proposed change.** As above: a mover of `k` alone for the steps that change only `k`, and a per-step link
+  obligation for the steps that move the state, each defaulting to the trivial link, so that no caller changes until
+  the server instantiates `srvLink`.
+- **Found while building (design, not decided).** Q3 (d6 §13.5) is short: skipped entries (`skip_doneR`) move `p`
+  but not the linked prefix, so a later non-bumped close needs every entry between the prefix's end and `i` to be a KV
+  identity, not entry `i` alone (d6 §13.12, item 2, options (a)/(b)). B3's half share changes `kvBk`, reached by four
+  axioms (d6 §13.7): stopped there for coordinator-E's sign-off (d6 §13.12, item 3).
+- **Reach / checks.** d6 §13.12: VM full build exit 0; tcb `--check` (313 axioms, 0 `sorry`s, 63 opaques, unchanged),
+  axiom-tok, tier and bounds ok; no new or changed name is mentioned by any axiom.
+- **Decision.** Proposed as built.
 ## 2026-12-06: `Tx.Commit.spec`'s update does not hand over the pre-version's synced mark: an empty commit can overtake a commit's mark (B8′, #88)
 
 - **Spec.** `Spec/go_etcd_io/bbolt/Tx__Commit.lean` (`Tx.Commit.spec`'s update, in its pre and in the error arm's
