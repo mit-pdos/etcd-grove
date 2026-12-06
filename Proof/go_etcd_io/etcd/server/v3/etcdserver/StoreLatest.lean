@@ -420,7 +420,7 @@ theorem authPubAt_publish (γa : auth.AuthNames) (stl : Loc) (hs : List auth.Aut
   unfold authPublishM
   imod Hp $$ %hs %γc %K %hne HR Ho Ht with ⟨HR, Ho, Ht, #Hlb⟩
   ihave ⟨Ho, #Hsn⟩ := auth.authOwn_latestSnap (.on γa) hs $$ Ho
-  unfold auth.latestSnap
+  iunfold auth.latestSnap at Hsn
   icases Hsn with ⟨%i, %st', %hl', #Hst⟩
   rw [hl] at hl'
   cases hl'
