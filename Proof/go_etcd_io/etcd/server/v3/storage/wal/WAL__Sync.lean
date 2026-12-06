@@ -55,9 +55,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hlocked Hlc1] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hlocked Hlc1
   imodintro
-  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hsat, %hinc⟩
   by_cases hc : walCov Sio
-  · -- every inode covered: no error, the room kept
+  · -- every inode covered: no error
     iapply (wp_notCrashed_acc _ _ rfl)
     iintro Hnc
     imod walHandleIn_lenLb walCodec Mr R jr r P ⊤ CoPset.subseteq_top w dir h n γ.inc hinc TailMetaW $$ Harea Hnc Hh Hn
@@ -65,7 +65,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     imodintro
     iframe Hnc
     (try wp_auto)
-    wp_apply (wp_syncNE hc R jr r w dir h hD.1 (by have := hroom hc; omega)) $$ [Hh] as %err Hpost
+    wp_apply (wp_syncNE hc R jr r w dir h hD.1 (hsat hc)) $$ [Hh] as %err Hpost
     · iframe Harea Hh
     icases Hpost with ⟨%Herr, Hh, #Hs⟩
     iapply fupd_wp
@@ -73,7 +73,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Sync.wp_proof (P : WalPbIn GF)
     · iframe Hpers Hheld
       iapply walHdl_close Sio P Mr w dir
         { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) }
-        hD hmd (fun _ => by simp only [List.length_append, List.length_nil]; have := hroom hc; omega) _ hinc
+        hD hmd hsat _ hinc
       ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
       iframe Hh Hr
     imodintro

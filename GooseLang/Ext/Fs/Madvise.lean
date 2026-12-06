@@ -99,7 +99,7 @@ theorem wp_osMadviseNE {Sio : IoSet} [hml : FsStepSat (NoMapLockErr Sio)] (hS : 
       obtain ⟨f, hf, hmo⟩ := coh_meta Hwc.2 Hml
       ipureintro; exact (hmo.maps base n).1 hb)
     (fun h st e' h' st' hm Hv Hsem e he => by
-      have hz := hml.sat _ _ _ _ _ _ _ _ _ Hsem ⟨base, _, ⟨p, n⟩, rfl, hm, hS _ _⟩
+      have hz := hml.sat _ _ _ _ _ _ _ _ _ Hsem (hn := by simp [StallOp]) ⟨base, _, ⟨p, n⟩, rfl, hm, hS _ _⟩
         ⟨Val (#(0 : w64)), st, ⟨base, len, adv, 0, rfl, hadv, rfl, rfl⟩, rfl⟩
       rw [he] at hz
       exact go.intoVal_inj (Expr.Val.inj hz))

@@ -131,8 +131,8 @@ theorem wp_strSliceLit (l : List GoString) (Φ : val → IProp GF) :
 
 end lit
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem GooseGlobalGS.gooseInvGS
+attribute [local instance] etcdNetExts etcdNetExtsStall etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemStall GooseGlobalGS.gooseInvGS
 
 /-- **putgetk's registering packages' IDs can have their rights**: its `regQs` is putget's list. -/
 theorem putgetk_regQsOk :
@@ -182,7 +182,7 @@ theorem member_bootK [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semanti
   imod etcdNetFs_start σm Hm.1 $$ Hls with ⟨#Hos, -, Htree⟩
   imodintro
   -- the member's WAL area, from its machine's files
-  iapply (wp_walAreas ⟨putgetGF_allG⟩ etcdFsExts_sat etcdFsExts_satL (extLocal Fs.fsExt σm.world) Hm.1
+  iapply (wp_walAreas ⟨putgetGF_allG⟩ etcdFsExts_sat etcdFsExts_satL etcdFsExts_satM (extLocal Fs.fsExt σm.world) Hm.1
     [memberDataDir (nameOf i)] (List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩) Hm.2
     (fun d hd => by
       rw [List.mem_singleton.1 hd]

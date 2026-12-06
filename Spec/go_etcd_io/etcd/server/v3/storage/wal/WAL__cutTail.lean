@@ -14,7 +14,7 @@ seventh session), hypotheses of `WAL.cut.wp_proof` until proved:
   (`cut` flushes before it truncates): the tail sized to its stream, synced. `WAL.sync.spec` at a handle
   with `sz = o0 + |out|`, over `TailMetaT` (W1-I: its own route, `WAL__syncCut.lean`). Parameterised by the files with no I/O error (`Sio`, as
   `cut.spec`): an error only when `Sio` misses an inode (`¬ walCov Sio`); when it covers every inode,
-  the pending bytes end at most at `maxBytes`.
+  steps that satisfy `NoFileMax Sio`.
 *Error*: the handle lost (as `sync.spec`'s). Lean-first.
 -/
 module
@@ -66,7 +66,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (P : WalPbIn GF) (
     Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (h : WalHS),
   h.rest = 0 → h.sz = h.o0 + h.out.length → h.pend = [] →
-  (walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) →
+  (walCov Sio → Nonempty (FsStepSat (NoFileMax Sio))) →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaT }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;

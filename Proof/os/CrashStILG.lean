@@ -59,32 +59,43 @@ theorem wp_osPWriteFinish_gN (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n
   icases (csOwnG_busy _ _ _ (by simp)).1 $$ Hown with ⟨Hv, Hb1, %Hwf⟩
   obtain ⟨hl, hab, hfb, hfz⟩ := Hwf
   dsimp only at hl hab hfb hfz
-  iapply (wp_atomic (E2 := (⊤ : CoPset) \ ↑N))
+  iapply (wp_post_condS FsNoErr iprop(I ∗ Tok ⟨m, bs, fa, fb, .write t off data n⟩)
+    (fun r => ∃ r0, r = PairV r0 (#(0 : w64))) _ (fun hno => by
+      obtain ⟨Sio, hi, h1, -, -⟩ := hno
+      haveI := h1
+      iintro HW Hwp
+      iapply wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) _ _
+        (pwTok_inflight t p off data m (cfRange m bs off data.length) n) _
+        stallLoop (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
+          h st g e' h' st' g' ⟨hc, hk⟩ hs) _ (wp_stallLoop _) _ _ $$ [HW] Hwp
+      iapply csAcc_peek N I Tok Ok p hacc ⟨m, bs, fa, fb, .write t off data n⟩
+        (pwTok (L := L) t p off data m (cfRange m bs off data.length) n)
+        (invBytes (L := L) p ⟨m, bs, fa, fb, .write t off data n⟩) .rfl $$ HW)) $$ [Hv]
+  · iframe Hinv Hv
+  iintro ⟨-, Hv⟩
+  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos
+  iintro Hnc
   imod hacc ⊤ _ (show ↑N ⊆ (⊤ : CoPset) from CoPset.subseteq_top) $$ Hinv Hv with ⟨Hr, %Hok', Hclose⟩
   have hcut : m.cut = none := Hok'.2
   dsimp only [invResS, metaRes]
   icases Hr with ⟨Ht, Hb2⟩
   unfold pwTok
   icases Ht with ⟨Ht, %hpw⟩
-  obtain ⟨hgap, hd, hxl⟩ := hpw
+  obtain ⟨hgap, hd, hxl⟩ := id hpw
   have hlo : cfLo m off = off := Nat.min_eq_left hgap
   imodintro
-  ihave Ht : pwTok (L := L) t p off data m (cfRange m bs off data.length) n $$ [Ht]
-  · unfold pwTok; iframe; ipureintro; exact ⟨hgap, hd, hxl⟩
-  iapply (wp_post_condS FsNoErr (pwTok (L := L) t p off data m (cfRange m bs off data.length) n)
-    (fun r => ∃ r0, r = PairV r0 (#(0 : w64))) _ (fun hno => by
-      obtain ⟨Sio, hi, h1, -, -⟩ := hno
-      haveI := h1
-      exact wp_ext_postS "PWriteFinish" (osTokV t) (by simp [val.isPanic]) _ _
-        (pwTok_inflight t p off data m _ n) _
-        (fun h st g e' h' st' g' ⟨c, hc, hk⟩ hs => pwFinish_noErr (Sio := Sio) hi t c off data hmax
-          h st g e' h' st' g' ⟨hc, hk⟩ hs) _)) $$ Ht
-  iintro Ht
-  iapply wp_osPWriteFinishK true t p off data m (cfRange m bs off data.length) n hN $$ Hos Ht
-  iintro %k %e %zs %hke %hzt %- Hm Hrg Hc %hne
-  have hfe : e ≠ 0 → ¬ FsNoErr := fun he hno => by
-    obtain ⟨r0, hr⟩ := hne hno
-    exact he (go.intoVal_inj (val.PairV.inj hr).2)
+  iframe Hnc
+  isplitl [Ht]
+  · iframe Ht; ipureintro; exact hpw
+  isplit
+  · -- the stall: the invariant closed again, unchanged
+    iintro Ht
+    imod Hclose $$ %(⟨m, bs, fa, fb, .write t off data n⟩ : CSt) %Hok' [Ht Hb2] with -
+    · dsimp only [invResS, metaRes]; isplitl [Ht]
+      · iexact Ht
+      · iexact Hb2
+    imodintro; itrivial
+  iintro %k %e %zs %hke %hzt %- Hm Hrg Hc
   have hk := hke.1
   icases (osMeta_halves _ _).1 $$ Hm with ⟨Hm1, Hm2⟩
   icases (osBytes_halves _ _ _).1 $$ Hrg with ⟨Hr1, Hr2⟩
@@ -149,6 +160,10 @@ theorem wp_osPWriteFinish_gN (t : Nat) (p : Ino) (off : Nat) (data : List w8) (n
     with Hv
   · dsimp only; iframe
   imodintro
+  iintro %hne
+  have hfe : e ≠ 0 → ¬ FsNoErr := fun he hno => by
+    obtain ⟨r0, hr⟩ := hne hno
+    exact he (go.intoVal_inj (val.PairV.inj hr).2)
   ihave Hc := (show mcells (L := L) m.maps off (off + data.length)
       (pwCell m.size off data k (cfRange m bs off data.length)) ⊢ mcells (L := L) m.maps (cfLo m off)
       (off + data.length) (pwCell m.size off data k (cfRange m bs off data.length)) by rw [hlo]) $$ Hc

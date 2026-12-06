@@ -388,13 +388,14 @@ theorem wp_osLockStepP (o : String) (v : val) (k : LockKind) (fd : w64) (d : OsF
       LockStep st k fd d req nb (ExternalOp fsExt.name o (Val v)) e' st')
     (Ψ : Expr → Prop)
     (hΨ : ∀ h st e' h' st', ExtSemantics.step (E := fsExt) GoLocalContext.typeFns o v h st () e' h' st' () → Ψ e')
-    (Φ : val → IProp GF) (hM : o ≠ "Mmap" := by decide) :
+    (Φ : val → IProp GF) (hM : o ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osFd (L := L) fd (DFrac.own 1) d -∗ lockTok (L := L) k fd d -∗
       (∀ e : w64, ⌜Ψ (Val (#e))⌝ -∗ lockOut (L := L) k fd d req e -∗ Φ (#e)) -∗
       WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv Hfd Ht HΦ
   iloeb as IH generalizing Hfd Ht HΦ
-  iapply wp_os_stepLX o v Φ hv hE ho hM $$ Hinv
+  iapply wp_os_stepLX o v Φ hv hE ho hM hn $$ Hinv
   iintro %st %Γb %Γm %Γf %Γt %h Hw Hlk
   unfold osWorld
   icases Hw with ⟨%Hwc, HAb, HAm, HAf, HAt, Htok, Hcells, Hσ⟩
@@ -502,13 +503,14 @@ theorem wp_osLockStep (o : String) (v : val) (k : LockKind) (fd : w64) (d : OsFd
       LockStep st k fd d req nb (ExternalOp fsExt.name o (Val v)) e' st' → IsFsStep o v st e' st')
     (hst : ∀ st e' st', st.proc.fds !! fd = some d → IsFsStep o v st e' st' →
       LockStep st k fd d req nb (ExternalOp fsExt.name o (Val v)) e' st') (Φ : val → IProp GF)
-    (hM : o ≠ "Mmap" := by decide) :
+    (hM : o ≠ "Mmap" := by decide)
+    (hn : ¬ StallOp o := by first | decide | (simp only [StallOp]; decide) | simp_all [StallOp]) :
     ⊢ osInv (L := L) -∗ osFd (L := L) fd (DFrac.own 1) d -∗ lockTok (L := L) k fd d -∗
       (∀ e : w64, lockOut (L := L) k fd d req e -∗ Φ (#e)) -∗
       WP (ExternalOp fsExt.name o (Val v)) @ s; E {{ Φ }} := by
   iintro #Hinv Hfd Ht HΦ
   iapply wp_osLockStepP o v k fd d req nb hv ho hE hfree hex hst (fun _ => True)
-    (fun _ _ _ _ _ _ => trivial) Φ hM $$ Hinv Hfd Ht
+    (fun _ _ _ _ _ _ => trivial) Φ hM hn $$ Hinv Hfd Ht
   iintro %e - Ho
   iapply HΦ $$ Ho
 
