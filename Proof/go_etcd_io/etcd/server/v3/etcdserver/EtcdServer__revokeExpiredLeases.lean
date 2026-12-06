@@ -66,18 +66,18 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   wp_start as ⟨#Hf, #Hrf, #Hexp, #Hrvk, %Hpre, Htok⟩
   obtain ⟨hlm, hlev, hoff⟩ := Hpre
   have hlevK : srvRevokeK ≤ threadBound GF := hlev
-  -- auth off: a premise (auth-lease S3c; until then from the slice's grant guard)
+  -- the deployment's auth setting `false`: a premise (no-mode N3 m5a; until then auth off, auth-lease S3c)
   have hRL : srvRevokesLeases E ρ := hlm
   -- the bundle's laws
   ihave %Hbnd30 := srvRevokeCtx_bound s E ρ γr γg $$ Hrvk
   ihave ⟨#Hreq, #Hrd⟩ := srvRevokeCtx_views s E ρ γr γg hoff $$ Hrvk
   -- `LeaseRevoke.spec`'s `srvAuthAt s E` (framed by its call's `iframe #`)
-  ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ [$Hreq $Hrd]
+  ihave #Hauth := srvAuthAt_of_viewsM false s E ρ γr $$ [$Hreq $Hrd]
   ihave #HrP := srvRevokeCtx_raftPool s E ρ γr γg $$ Hrvk
   ihave #Hcred := srvRevokeCtx_cred s E ρ γr γg $$ Hrvk
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
-  iunfold srvFieldsAt at Hf
+  iunfold srvFieldsAtM at Hf
   icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
@@ -123,7 +123,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     · iframe #; iframe Glr
     (try wp_auto)
     wp_apply hEL s E ρ γr 3 $$ [Glr Grdr G3] as %b ⟨Glr, Grdr, G3⟩
-    · rw [hoff, isServerReqM_false, isServerReadM_false]
+    · rw [hoff]
       iframe #; iframe Glr Grdr G3
       ipureintro; left; rfl
     imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [GloanR Glr]
@@ -229,11 +229,16 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           ipersist unknownFields
           ihave #Huf := EtcdPb.pbUfRo_of_nil _ _ $$ unknownFields
           ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
-          ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
+          ihave #HtokC : □ (⌜ρ.kv.au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
+          ihave #Hdis : □ (⌜ρ.kv.au = false⌝ → ∀ i : Nat,
+              auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) $$ []
+          · iintro !> -
+            ihave #G := isServerReadM_disabledGate false s E γr $$ Hrd
+            iapply G; ipureintro; rfl
           imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
           wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt IRD] as %resp %err ⟨Ilt, IRD, Hres⟩
-          · rw [hoff, isServerReqM_false]
+          · rw [hoff]
             iframe #; iframe Ilt IRD
             isplitr
             · ipureintro; exact hRL

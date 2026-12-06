@@ -7,7 +7,7 @@ receives a request, fills a response's header, renews the request's lease throug
 (`ls.le.LeaseRenew`, `ErrLeaseNotFound` turned into TTL `0`) and sends the response. The `j`th
 response answers the `j`th request.
 
-**The contract** (`raftLeaseRenew s E γl S'`, persistent; K3): the triple of `*EtcdServer`'s
+**The contract** (`raftLeaseRenew au s E γl S'`, persistent; K3; keyed on the deployment's auth setting `au`, no-mode N3 m5a): the triple of `*EtcdServer`'s
 `LeaseRenew(ctx, id)` at the per-call resources `S'`, given back, at any context and lower bounds
 `n` (the auth store's published index) and `m` (the lessor's history `γl`); its answer the server's
 (`renewAns`): `nil` and the key check's verdict (`.write`), or a non-nil `applyErrIs` error. The
@@ -116,18 +116,18 @@ def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString)
 7f-4, Addendum T-k) At a weak context (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`,
 returned) whose causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`), as
 `EtcdServer.LeaseRenew.spec`. -/
-def raftLeaseRenew (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) : IProp GF :=
+def raftLeaseRenew (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (id : w64)
       (n m : Nat),
     {{ S' ∗ srvCtxWeak ci cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ci ∗
-        □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗
+        □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗
         v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗
         renewAns s E γl tok n m id err }})
 
-instance raftLeaseRenew_persistent (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) :
-    Persistent (raftLeaseRenew s E γl S') := by
+instance raftLeaseRenew_persistent (au : Bool) (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) :
+    Persistent (raftLeaseRenew au s E γl S') := by
   unfold raftLeaseRenew; infer_instance
 
 end defs

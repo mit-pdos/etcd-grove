@@ -30,7 +30,7 @@ in the mode `on` (a model row, `srvAppliedInvM`). Until stage 2, `spec` was this
 abbrev EtcdServer.AppliedIndex.spec : Prop :=
   ∀ (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvAppliedInvM on s E γr }}
+      srvAppliedInvM s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"AppliedIndex")) (Val #()))
   {{ (v : w64), RET #v; appliedAtLeast γr v }}
 

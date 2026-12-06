@@ -154,17 +154,19 @@ auth buckets taken idle (no pending write: the readers see `r`); the succession 
 live backend). -/
 def authSchemaSrv : IProp GF :=
   iprop(□ ∀ (γa : auth.AuthNames) (lg abl : Loc) (d : mvcc.KBReal) (W Pk : IProp GF) (qo : Qp)
-      (r : GMap GoString backend.BktData),
+      (r : GMap GoString backend.BktData) (st : auth.AuthState),
     ⌜lg ≠ null⌝ -∗
-    ⌜(r.lookup go!"auth").getD ∅ = ∅ ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
-      (r.lookup go!"authRoles").getD ∅ = ∅⌝ -∗
+    -- (no-mode N3 m5a, item 2) empty buckets at the boot state (a first start), or buckets holding the
+    -- state `st` (a restart: what a first start left, `authBucketsAt`)
+    ⌜(st = auth.bootState ∧ (r.lookup go!"auth").getD ∅ = ∅ ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
+      (r.lookup go!"authRoles").getD ∅ = ∅) ∨ authBucketsAt st r⌝ -∗
     ablOn abl d.be lg -∗
     ⌜d.P.has mvcc.authBI ∧ d.P.has mvcc.authUsersBI ∧ d.P.has mvcc.authRolesBI⌝ -∗
     backend.isBackend d.γB d.P W Pk d.be -∗ backend.bOpen d.γB qo -∗
     backend.bOpen d.γB authOpenQ -∗ authRdSlots d -∗
     backend.plHook d.γB func.nil -∗ backend.rbOwnIn d.γB authBkts r -∗
     auth.authSucc γa -∗
-    auth.authLockI (.on γa) auth.bootState -∗ auth.authPubQ γa (1 : Qp).half 0 -∗
+    auth.authLockI (.on γa) st -∗ auth.authPubQ γa (1 : Qp).half 0 -∗
     |={⊤}=> ∃ (R P : IProp GF) (f : GoFunc) (Pre Q Post : IProp GF) (γc : auth.AuthBkNames),
       auth.authBackendOk (authBkIface abl) R (.on γa) γc ∗ auth.authCur γc 1 ∗
       auth.authWBackendOkR (authBkIface abl) (.on γa) P f

@@ -38,11 +38,12 @@ store's published index (auth-guard-completeness G3, 2026-11-14). -/
 abbrev v3rpc.authMaintenanceServer.Hash.spec : Prop :=
   ∀ (p ms aa s : Loc) (E : apply.AEnv GF) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (r : Loc) (Pin : IProp GF)
+    (tok : Option GoString) (au : Bool) (r : Loc) (Pin : IProp GF)
     (Q : Loc → GoInterface → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.amsIs p ms aa ∗ v3rpc.authAdminIs aa s E ∗ □ auth.authPubLbM E.authMode n ∗ mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗ Pin ∗
+      □ (⌜au = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
+      □ (⌜au = false⌝ → ∀ i : Nat, auth.enabledVerdictFrom E.authMode i true ={⊤}=∗ False) ∗ E.RD ∗ Pin ∗
       v3rpc.guardedOk2 (adminRes E.authMode) Pin E.RD
         (go.GoType.PointerType v3rpc.maintenanceServer.ty) go!"Hash" ms (GoInterface.ok ctx) r
         Q }}

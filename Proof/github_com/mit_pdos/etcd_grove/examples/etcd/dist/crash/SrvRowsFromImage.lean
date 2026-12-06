@@ -78,8 +78,8 @@ theorem srvRowsInit_ofImage (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoSt
         □ (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)) ∗
         wal.crashImageR γ.cl S σ ∗ (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
         walDanglingValid γ.cl (γ.snapLoc id) B.Hs ∗ (∃ c : Nat, snapRowB2 γ dd σ i γd c) ∗
-        snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
-        snapDirPre (config.snapDirOf dd) γd (srvImageM γ.authOn γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) := by
+        snapDirKeep (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) ∗
+        snapDirPre (config.snapDirOf dd) γd (srvImageM γ) (fun j => monoNatLbOwn B.γm (uint.nat j + 1)) := by
   iintro ⟨Hlc, Him⟩
   iunfold srvCrashImageAtK at Him
   icases Him with ⟨Hv, Hrs, %hρ, #Hlog, %hi, #Hmv, #Hci, #Hconf, #Hcw, Hwi, Hreg, Hfl, Hsn⟩

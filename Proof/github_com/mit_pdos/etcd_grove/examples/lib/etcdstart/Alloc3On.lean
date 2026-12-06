@@ -4,7 +4,7 @@ Scope's A1, `notes/auth3-scope.md`, 2026-11-14). Lean-first (no Rocq counterpart
 
 `alloc3On`: `alloc3`'s allocation (`Alloc3.lean`) with the mode-`on` cluster and members, as
 authkv's `ak_alloc` does for one member: the cluster's resources once (`srvClusterBootOn_alloc`:
-the mode-`on` KV invariant `kvInvOn` at the bootstrap log, the start chain with auth on, the
+the mode-`on` KV invariant `kvInv` at the bootstrap log, the start chain with auth on, the
 client's view of the auth history at the start), each member's names and share
 (`srvMemberBootOn_alloc`, `memberBootOn_of`) at its own storage registry, the raft network with the
 directory `dir`, its HTTP side ready for each member, and the client's `etcdKV` at the bootstrap
@@ -54,8 +54,8 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- The mode-`on` KV invariant does not read the storage registry's name (`kvInv_reg`'s). -/
 theorem kvInvOn_reg (γ : SrvRaft) (r : GName) (γk : KVNames) :
-    kvInvOn (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk ⊢
-      kvInvOn ⟨{ γ with reg := r }, [], W64 0⟩ γk := BI.entails_refl
+    kvInv (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk ⊢
+      kvInv ⟨{ γ with reg := r }, [], W64 0⟩ γk := BI.entails_refl
 
 /-- **`memberBootOn` from the allocations, at the lease mode `lm`**, for one member (`memberBoot_of`'s,
 with auth on; authkv's `ak_alloc`'s framing; auth-lease S4, 2026-11-16: at any lease mode, until then
@@ -75,11 +75,12 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
-    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog) :
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    (Hau : γk.au = true) :
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -94,7 +95,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩ ∧ kvSame ρ.rd.kv γk ∧ kvCongr ρ.rd.kv γk⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id lm := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm := by
   subst Hx
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv ⟨Hp, #Hkf, Hnb, Hsd⟩ Hwt0 Hreg Hidx Hcok Hrev #Hpi
   ihave #Hkv' := kvInvOn_reg γ reg γk $$ Hkv
@@ -103,7 +104,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     with ⟨%ρ, %Hρ, #Hkvρ, Hsh, Hnk, Hwt⟩
   · rw [Hwn]; iexact Hwt0
   obtain ⟨hraft, hst, hc0', hch', hlog', hcok, hiss', hcnt, hpfx, hhist, hklg', hwn', hfs', hinc',
-    hgen', hcg⟩ := Hρ
+    hgen', hcg, hau'⟩ := Hρ
   ihave #Hpi' : idPfxInv ρ.ids.gen ρ.ids.pfx $$ []
   · rw [hgen', Hgen, hpfx]; iexact Hpi
   ihave #Hkf' : idKeyFactAt ρ.ids.fs ρ.ids.key γs.slog $$ []
@@ -132,7 +133,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
   · ipureintro
     exact ⟨rfl, by rw [hc0', Hc0], by rw [hch', Hch], by rw [hlog', Hlog],
       hpfx, by rw [hpfx]; exact HΦ, trivial,
-      by rw [hklg', Hklm]; exact hrun, hne⟩
+      by rw [hklg', Hklm]; exact hrun, hne, by rw [hau', Hau]⟩
   iunfold idNoZero
   rw [hiss', Hiss]
   iexact H0
@@ -151,11 +152,12 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     (lm : lease.Mode) (hrun : lease.runCfg (GF := GF) lm lm)
     (hne : lm = .revocable → lease.leasesNoExpiry) (Hklm : γk.lm = lm)
     (hpfx : lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk)
-    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog) :
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    (Hau : γk.au = true) :
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -170,10 +172,10 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id lm := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id lm := by
   iintro #Hsrl #Hcl #H0 #Hpm #Hrc #Hkv Hm Hw Hg Hi Hc Hr #Hpi
   imod (memberBootOn_ofMC γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen
-      Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
+      Hc0 Hch Hlog Hvs lm hrun hne Hklm hpfx hpo HΦ Hau) $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm Hw Hg Hi Hc Hr Hpi
     with ⟨%ρ, %Hρ, Hb⟩
   imodintro
   iexists ρ
@@ -192,11 +194,12 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
     (Hc0 : γk.c0 = W64 0)
     (Hch : γk.ch0 = apply.alarmChain true false false) (Hlog : γk.log0 = [[], []])
     (Hvs : γ.vs = ps) (Hklg : γk.lg = false)
-    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog) :
+    (HΦ : Φs (idPfxOf (W16 (uint.Z id))) = srvFloorFacts (GF := GF) γs.slog)
+    (Hau : γk.au = true) :
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
+      kvInv ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -211,11 +214,11 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
       ∃ ρ : ReqNames, ⌜ρ.rd.kv.st = γk.st ∧ ρ.rd.kv.c0 = γk.c0 ∧ ρ.rd.kv.ch0 = γk.ch0 ∧
         ρ.rd.kv.log0 = γk.log0 ∧ ρ.rd.kv.hist = γk.hist ∧
         ρ.rd.raft = ⟨{ γ with reg := reg }, [], W64 0⟩⌝ ∗
-        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd true)) Φs id := by
+        memberBootOn { γ with reg := reg } ctxs ρ (env₀ γm γs rev (srvApi.kvNx ρ.rd)) Φs id := by
   have hlm : γk.lm = .none := by simpa [KVNames.lg_eq] using Hklg
   exact memberBootOn_ofM γ ps ctxs reg issued cnt wn fs gen γk Φs id γm γs cok rev x Hx Hiss Hwn Hfs Hgen Hc0
     Hch Hlog Hvs .none lease.runCfg_none (fun h => nomatch h) hlm (fun h => nomatch h)
-    (fun h => by rw [hlm] at h; cases h) HΦ
+    (fun h => by rw [hlm] at h; cases h) HΦ Hau
 
 /-- **The cluster's ghost state with auth on, from the peers' unregistered HTTP protocols**
 (`alloc3Http`'s, with the mode-`on` allocators). -/
@@ -283,10 +286,12 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
   imod (srvClusterBootOn_alloc (GF := GF) ps ctxs boot xs reg₁ Hrb Hrb2 Hbc
       (hperm.nodup_iff.2 (by simp [hn12, hn13, hn23]))
       (fun h => by rw [h] at hperm; exact absurd hperm.length_eq (by simp))
-      (fun h => Hnz _ (hperm.subset h) rfl)) $$ Hmarsh
-    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
+      (fun h => Hnz _ (hperm.subset h) rfl) (au := true) (hwlau := fun _ => rfl)) $$ Hmarsh
+    with ⟨%γ, %issued, %cnt, %wn, %fs, %gen, %γk, %Hγ, -, #Hsrl, #Hkv, -, Hetcd, Hview, #Hcl, #H0, #Hpm, #Hrc,
       Hms, Hwns, Hpis⟩
-  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, -, -, -⟩ := Hγ
+  obtain ⟨hvs, hrule, hboot, hreg, hc0, hch, hlog, hiss, -, hwn, hfs, hgen, hklm, -, -, -, hau⟩ := Hγ
+  -- (no-mode N3 m5a) an auth-on deployment (`au := true`): the client's half of the KV state is returned
+  isimp only [hau, Bool.true_eq_false, _root_.and_false, ↓reduceIte] at Hetcd
   ihave Hpis' := (BigSepL.bigSepL_perm hperm).1 $$ Hpis
   icases Hpis' with ⟨#Hpi₁, #Hpi₂, #Hpi₃, -⟩
   have hklg : γk.lg = false := by rw [KVNames.lg_eq, hklm]; rfl
@@ -295,15 +300,15 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
   icases Hms' with ⟨Hm₁, Hm₂, Hm₃, -⟩
   icases Hwns' with ⟨Hw₁, Hw₂, Hw₃, -⟩
   imod (memberBootOn_of γ ps ctxs reg₁ issued cnt wn fs gen γk Φs id₁ γm idx₁ cok₁ rev₁
-      (xs (idPfxOf (W16 (uint.Z id₁)))) Hx₁ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₁)
+      (xs (idPfxOf (W16 (uint.Z id₁)))) Hx₁ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₁ hau)
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₁ Hw₁ Hreg₁ Hidx₁ Hcok₁ Hrev₁ Hpi₁
     with ⟨%ρ₁, %Hρ₁, Hb₁⟩
   imod (memberBootOn_of γ ps ctxs reg₂ issued cnt wn fs gen γk Φs id₂ γm idx₂ cok₂ rev₂
-      (xs (idPfxOf (W16 (uint.Z id₂)))) Hx₂ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₂)
+      (xs (idPfxOf (W16 (uint.Z id₂)))) Hx₂ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₂ hau)
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₂ Hw₂ Hreg₂ Hidx₂ Hcok₂ Hrev₂ Hpi₂
     with ⟨%ρ₂, %Hρ₂, Hb₂⟩
   imod (memberBootOn_of γ ps ctxs reg₃ issued cnt wn fs gen γk Φs id₃ γm idx₃ cok₃ rev₃
-      (xs (idPfxOf (W16 (uint.Z id₃)))) Hx₃ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₃)
+      (xs (idPfxOf (W16 (uint.Z id₃)))) Hx₃ hiss hwn hfs hgen hc0 hch hlog hvs hklg HΦ₃ hau)
       $$ Hsrl Hcl H0 Hpm Hrc Hkv Hm₃ Hw₃ Hreg₃ Hidx₃ Hcok₃ Hrev₃ Hpi₃
     with ⟨%ρ₃, %Hρ₃, Hb₃⟩
   imod (netNames_alloc (srvNet γ) dir (∅ : GMap w64 Unit) ⊤) with ⟨%γn, %Hγn, -, #Hreg⟩
@@ -322,8 +327,8 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       by rw [h5, hhist₁], ?_, ?_, ?_, ?_⟩ <;> rw [h6, hraft₁]
   imodintro
   iexists γ, reg₁, reg₂, reg₃, ρ₁, ρ₂, ρ₃,
-    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd true), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd true),
-    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd true), Φs, γn
+    env₀ γm idx₁ rev₁ (srvApi.kvNx ρ₁.rd), env₀ γm idx₂ rev₂ (srvApi.kvNx ρ₂.rd),
+    env₀ γm idx₃ rev₃ (srvApi.kvNx ρ₃.rd), Φs, γn
   iframe Hb₁ Hb₂ Hb₃ Hs₁ Hs₂ Hs₃ Hq₁ Ho₁ Hq₂ Ho₂ Hq₃ Ho₃
   isplitr
   · ipureintro

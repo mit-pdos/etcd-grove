@@ -976,14 +976,14 @@ theorem cmpAdmit_of_entry (γk : KVNames) (A : List EntryModel) (m : EntryModel)
 
 /-- **A revision of the KV model of a committed prefix is reached** (C3's server stage, 2026-11-02):
 the committed prefix `A` is equivalent to a prefix of the cluster's requested log
-(`srvReqLogLb_of_rlogLb`), whose KV model is `A`'s (`kvModel_eqv`, with `kvInv`'s `c0 ≤ ai0`), on
+(`srvReqLogLb_of_rlogLb`), whose KV model is `A`'s (`kvModel_eqv`, with `kvInvOff`'s `c0 ≤ ai0`), on
 the name the KV invariant ties to the KV's (`γk.rlog = γ.raft.log`). -/
 theorem kv_revLbZ_of_rlogLb (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) (n : Int)
     (hn : n < (kvModel γk A).length) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗ kvRevLbZ γk n := by
   iintro #Hinv #Hr #HA
   imod (srvReqLogLb_of_rlogLb γ ⊤ (fun _ _ => CoPset.mem_full) A) $$ Hr HA with ⟨%L₀, #HL0, %Heqv⟩
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1002,7 +1002,7 @@ theorem kv_revLbZ_of_rlogLb (γ : ServerRaftNames) (γk : KVNames) (A : List Ent
 claim (`cmpEntryOk`: its revision, positive, at least the cluster's retention below the model
 before it, which the cluster has reached, `kv_revLbZ_of_rlogLb`) is the cluster's permit
 (`kvCmpPermit`), which the chain's permit is (strict M1, 2026-11-06: `E.Cp = kvCpOk γk`,
-`srvKVInvs`'s; until then mvcc's `crevPermIs`). -/
+`srvKVInvsOff`'s; until then mvcc's `crevPermIs`). -/
 theorem cmpPermRq_of_entry (E : apply.AEnv GF) (γk : KVNames) (hCp : E.Cp = kvCpOk γk)
     (A : List EntryModel) (m : EntryModel) (rq : apply.IRRModel) (hcl : cmpEntryOk γk A m)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq) :
@@ -1029,10 +1029,10 @@ it, as `applyEntryNormal`'s proof holds) gets its claim from the KV invariant's,
 mode. At `⊤`, as `kv_log_plain`. -/
 theorem kv_entry_claim (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ⌜cmpEntryOk γk A m⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1141,11 +1141,11 @@ committed log after `A` (as `kv_entry_claim`) has a revocable-mode grant id that
 data has, from the KV invariant's (`kvGrantIds`: generated ids of one prefix, no repeat). -/
 theorem kv_entry_grantFresh (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ⌜m.data ≠ [] → ∀ gid, entryRevGrantId γk.lm m = some gid →
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1171,10 +1171,10 @@ open Iris.ProofMode in
 argument for the whole log): from the KV invariant's (`kvGrantIds`). What a snapshot's
 `appliedTable_rev_mem`/`appliedTable_granted_live` take (the lease-expiry plan's S2–S4, Probe 4). -/
 theorem kv_grantLog_nodup (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜γk.lm = .revocable → (srvGrantLog A).Nodup⌝ := by
   iintro #Hinv #Hr #HB
-  iunfold kvInv at Hinv
+  iunfold kvInvOff at Hinv
   icases Hinv with ⟨#Hinv, #HinvSh⟩
   have HkvM := kvMainN_sub
   iinv Hinv with >Hi Hclose
@@ -1252,9 +1252,9 @@ whose claim (`cmpEntryOk`, `kv_entry_claim`) puts it at a positive revision at l
 below the model before it, which the cluster reached (`kv_revLbZ_of_rlogLb`): `cmpPermRq_of_entry`'s
 argument at the maximum. -/
 theorem crevOf_permit (γ : ServerRaftNames) (γk : KVNames) (A : List EntryModel) :
-    ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       (⌜crevOf γk A = -1⌝ ∨ kvCmpPermit γk (crevOf γk A)) := by
-  suffices h : ∀ L : List EntryModel, ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
+  suffices h : ∀ L : List EntryModel, ⊢ kvInvOff (GF := GF) γ γk -∗ srvRaftLogInv γ -∗
       srvRLogLb γ L.reverse ={⊤}=∗ (⌜crevOf γk L.reverse = -1⌝ ∨ kvCmpPermit γk (crevOf γk L.reverse)) by
     have := h A.reverse; rw [List.reverse_reverse] at this; exact this
   intro L

@@ -2,7 +2,8 @@
 **`v3rpc.Server`'s premises and `etcd_kv_started`'s slots, from `NewServer` and `Start`** (D19g
 (b), 2026-10-18; item 9's point 7). Lean-first (no Rocq counterpart).
 
-* `grpcCfgOk_of_started`: the server's fields and contracts `v3rpc.Server` reads (`grpcCfgOk`),
+* (deleted by no-mode N3 m5a, 2026-12-06, with the off views' `raftKV_server`; its twin at the
+  deployment's auth setting is `grpcCfgOk_of_startedM`) `grpcCfgOk_of_started`: the server's fields and contracts `v3rpc.Server` reads (`grpcCfgOk`),
   from `Start`'s views (`isServerReq`, `isServerRead`: `raftKV` through the server's linked
   specs, `raftKV_server`) and `NewServer`'s serving facts (`srvServeFacts`: the configuration
   fields) and `srvWatchBuilt` (the watchable store with its watch-token pool, which `NewServer`
@@ -49,78 +50,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-/-- **`v3rpc.Server`'s `grpcCfgOk`, from `Start`'s and `NewServer`'s postconditions** (see the
-file header). -/
-theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)
-    :
-    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
-        isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
-        srvWatchBuilt s E ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
-        v3rpc.eofVar ∗
-        cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
-      |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗
-        ⌜C.A = v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none ∧ C.E = E ∧ C.n = cfg.MaxTxnOps'⌝ := by
-  iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
-  imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
-  ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
-  ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
-  · iframe #
-  ihave #Hkv := v3rpc.raftKV_server s E ρ γr wl (W64 0) [] .none $$ [Hpkg Hsrv Hsrd]
-  · iframe #
-  ihave #Hkv' := Hkv
-  iunfold v3rpc.raftKV at Hkv'
-  icases Hkv' with ⟨-, -, -, -, #Hget⟩
-  ihave #Hids := v3rpc.srvIdsOk_of_kvGetOk s _ $$ Hget
-  iunfold v3rpc.kvGetOk at Hget
-  icases Hget with ⟨-, -, -, #Hrs⟩
-  iunfold srvServeFacts at Hf
-  icases Hf with ⟨-, #Hcf⟩
-  iunfold srvWatchBuilt at Hwb
-  icases Hwb with ⟨%wsl, #Hkvf, %Hkvw, #Hmv⟩
-  ihave #Hmvw : □ mvcc.api.isMvcc (v3rpc.wsIface wsl) E.γ $$ [Hmv]
-  · rw [show v3rpc.wsIface wsl = E.kv from Hkvw.symm]; iexact Hmv
-  iunfold srvServeCfg at Hcf
-  icases Hcf with ⟨#Hlg0, #Hqb, #Hn, %Hmto, #Hwd, #Hmt, #Htr, #Htsl, #Hmcs, -⟩
-  iunfold isServerReq at Hsrv
-  icases Hsrv with ⟨⟨%v, #Hv⟩, -⟩
-  iunfold srvReqFieldsAt at Hv
-  icases Hv with ⟨-, -, -, -, -, #Hmrb, #Hfgf, #Hfg, #Hcca, #Het, #Htm, #Hauth, #HisReq, -, -,
-    #Hmid, #Hlead, #Hcl, -, #Hpeers, -, -, -, -⟩
-  iunfold isServerRead at Hsrd
-  icases Hsrd with ⟨%w, #Hw⟩
-  iunfold srvReadFieldsAt at Hw
-  icases Hw with ⟨-, -, -, -, -, -, -, #Hauth', #HisAuth, #Hlgf, #Hlgn, -, -, -, -, -, -, -,
-    -, -, -, #Hstp, #Hstc, #Hrb, -⟩
-  icombine Hauth Hauth' gives %Hae
-  iunfold srvPeersOk at Hpeers
-  icases Hpeers with ⟨-, #Hrc, -⟩
-  imodintro
-  iexists (⟨v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none, E, tag, wsl, w.lg, cfg.Logger',
-    cfg.QuotaBackendBytes', v.memberID, cfg.MaxTxnOps', cfg.WarningUnaryRequestDuration',
-    v.cluster, w.stopping, v.tickMs, v.electionTicks, v.maxReq, v.fg, cfg.Metrics',
-    cfg.EnableDistributedTracing', cfg.TracerOptions', tos, cfg.MaxConcurrentStreams'⟩ :
-      v3rpc.GrpcCfg GF)
-  isplitl
-  · iunfold v3rpc.grpcCfgOk
-    simp only
-    iframe #
-    isplitr
-    · iunfold v3rpc.watchSrvOk
-      iframe #
-      rw [← Hae]
-      iexact HisReq
-    isplitr
-    · ipureintro; exact Hmto
-    isplitr
-    · iunfold srvLeadInv
-      iunfold srvAtomicU64 at Hlead
-      iexact Hlead
-    iapply membership.localKept_of_isRaftCluster
-    iexact Hrc
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 /-- **`v3rpc.Server`'s premises from a started server, in the auth mode `on`** (the auth component's
 stage 5; `Start.spec`'s views in the mode, `isServerReqM on`, `isServerReadM on`, `srvAuthLb`): at any KV answers
@@ -203,4 +132,3 @@ end client
 end EtcdGrove
 end Perennial
 
-#print axioms Perennial.EtcdGrove.client.grpcCfgOk_of_started

@@ -148,10 +148,11 @@ theorem Main.wp_proof [HasExt reflectExt]
     iapply HΦ; itrivial
   subst Herr
   wp_auto
-  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
+  icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd, #Hlb,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HEc
-  ihave #HpinM := kvWlIsM_none E.authOn ρ.kv $$ Hpin
+  obtain ⟨HEa, Hau, ⟨γa, HEm⟩, HElg, HEtr, HEw, HEmto⟩ := HEc
+  have HEany : E.authMode ≠ .any := by rw [HEm]; exact nofun
+  ihave #HpinM := kvWlIsM_none ρ.kv.au ρ.kv $$ Hpin
   -- the example's invariant, at the member's start state (no key)
   have hboot0 : kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)) = kvStateOf [[], []] := by
     rw [kvModelSt_boot _ (fun _ _ => True) _ (LogEntry.toEntries boot 0)
@@ -163,9 +164,6 @@ theorem Main.wp_proof [HasExt reflectExt]
   -- facts at the address; watches across a compaction: no revision writes a key twice, from the
   -- invariant, `noDupKeys_of_one`), the member refusal-free (D29) first
   haveI := Hms
-  ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off srv E { ρ with wait := γw } ρ.rd
-    $$ []
-  · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   wp_apply (wp_Serve srv clientAddr E { ρ with wait := γw } ρ.rd none cfg
@@ -175,9 +173,8 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HEany, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
-    rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUp at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
@@ -186,7 +183,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
     imod (etcdstart.kvServeStocks_pools srv R.E ρ.rd ⊤) $$ Hstk with ⟨#Hrp, #Hrb⟩
-    ihave #Hinvs := srvKVInvs_of_read srv R.E ρ.rd $$ Hrd
+    ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au srv R.E ρ.rd $$ Hrd
     ihave #Hkf : client.srvKVFacts (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd clientAddr [] null null go!"k" null ρ.rd.kv) $$ []
     · iapply client.srvKVFacts_of_off _ ρ.rd (kvSame_refl _) hlog (by omega) rfl rfl
       iexact Hinvs
@@ -208,7 +205,7 @@ theorem Main.wp_proof [HasExt reflectExt]
         ⌜noRefusalAt clientAddr⌝) $$ [Hgsn]
     · icases Hgsn with (⟨Hgsn, Hlis⟩ | Hb)
       · iapply (EtcdGrove.etcd_noRefusal clientAddr gs q p srv lis R.E
-        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 HEo)
+        { ρ with wait := γw } [il, im, iu] [ims, is] svcs regs sregs Hregs1 Hau)
         iframe Hgsn Hlis; iframe #
       · iexact Hb
     ihave Hgsn : iprop((grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis clientAddr) ∨
@@ -218,9 +215,10 @@ theorem Main.wp_proof [HasExt reflectExt]
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
-        (EtcdGrove.client.sint_etcdMaxTxnOps HCn))
+        (EtcdGrove.client.sint_etcdMaxTxnOps HCn) Hau)
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
+      isplitr; · ipureintro; exact HEany
       iintro !>
       imodintro
       iunfold idCred
@@ -271,7 +269,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iapply HΦ; itrivial
   (try wp_auto)
   -- the cluster's KV invariant (the read-side law, `apiserver`'s)
-  ihave #Hinvs := srvKVInvs_of_read srv E ρ.rd $$ Hrd
+  ihave #Hinvs := client.srvKVInvs_of_readM ρ.kv.au srv E ρ.rd $$ Hrd
   iunfold srvKVInvs at Hinvs
   icases Hinvs with ⟨#Hkvi, -⟩
   -- a client of the member: refusal-free, its KV handle

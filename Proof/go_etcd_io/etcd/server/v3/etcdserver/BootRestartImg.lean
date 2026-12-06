@@ -43,11 +43,11 @@ theorem restLeasesWith_present (f : w64 → w64) (ids : List w64) (r : apply.Res
 /-- **An image holds the rest model's buckets** (each of `restBootBk`'s names present). -/
 theorem imageRestAt_present {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (h : imageRestAt γk bootLog i L D) (n : GoString) (hn : n ∈ mvcc.restBuckets)
+    (hna : ¬ auth.authBkts n)
     (h0 : ((restBoot bootLog).bk.lookup n).isSome) : D.lookup n ≠ none := by
-  unfold imageRestAt bkRestAtL at h
-  obtain ⟨-, -, f, -, hf⟩ := h
-  rw [hf n hn]
-  have := restLeasesWith_present f (kvTableOf γk.c0 γk.ch0 [] L).ids (restModel γk.c0 bootLog L) n
+  obtain ⟨f, -, hf⟩ := imageRestAt_rest h
+  rw [hf n hn hna]
+  have := restLeasesWith_present f (kvLeases γk L).ids (restModel γk.c0 bootLog L) n
     (restModel_present γk.c0 bootLog L n h0)
   intro hc; rw [hc] at this; simp at this
 
@@ -55,9 +55,12 @@ theorem imageRestAt_present {γk : KVNames} {bootLog : List EntryM} {i : w64} {L
 theorem imageRestAt_withMemBkts {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}
     {D : backend.Data} (h : imageRestAt γk bootLog i L D) : bootGo.withMemBkts D = D :=
   bootGo.withMemBkts_of_present D
-    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by simp [restBoot, restBootBk]))
-    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by simp [restBoot, restBootBk]))
-    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by simp [restBoot, restBootBk]))
+    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide)
+      (by simp [restBoot, restBootBk]))
+    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide)
+      (by simp [restBoot, restBootBk]))
+    (imageRestAt_present h _ (by simp [mvcc.restBuckets]) (by unfold auth.authBkts; decide)
+      (by simp [restBoot, restBootBk]))
 
 /-- **The image's meta keys**: the consistent index `i` and the stored raft term. -/
 theorem imageRestAt_metaIs {γk : KVNames} {bootLog : List EntryM} {i : w64} {L : List EntryModel}

@@ -20,7 +20,7 @@ and the KV names `γk` they agree on (`c0`, `ch0`, `log0`, what the KV model rea
 
 **From a member's facts**: a member whose read names `γr` agree with `γ` and `γk` (`memberOf`)
 turns its facts into the history's by plain entailments (strict M1, 2026-11-05: over the member's
-raft witness, `srvApi.kvNx γr false`; mvcc's certificates and their invariant are gone): its logs
+raft witness, `srvApi.kvNx γr`; mvcc's certificates and their invariant are gone): its logs
 (`ClientModel`'s `srvLog`, prefixes of the models of committed raft logs) are history logs, which
 are such prefixes too (`histLog_of_srv`); its steps are the history's (`histStep_of_srv`); its
 reached revisions are (`histReached_of_srv`, `histReached_of_nx`), and its watched logs
@@ -438,7 +438,7 @@ committed raft log (the member's witness `kvNx`, a read's or a write's `E.Nx log
 the history. -/
 theorem histReached_of_nx (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
     (hm : memberOf γ γk γr) (log : Log) (r : w64) (h : sint.Z r < log.length) :
-    srvApi.kvNx (GF := GF) γr false log ⊢ etcdReached (EM := etcdModelOfHistory γ γk) r := by
+    srvApi.kvNx (GF := GF) γr log ⊢ etcdReached (EM := etcdModelOfHistory γ γk) r := by
   iintro #Hx
   unfold etcdReached
   iright

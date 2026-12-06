@@ -101,6 +101,7 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
       watchSrvAtVOn Γ mid R (etcdstart.srvWOf E γr true) := by
   iintro ⟨#Hrd, #Hw⟩
   ihave #Hc := srvKVCoreM_of_readM true s E γr $$ Hrd
+  ihave %hau := isServerReadM_au true s E γr $$ Hrd
   iunfold v3rpc.isWatchServer at Hw
   icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hwso⟩
   iunfold v3rpc.watchSrvOk at Hwso
@@ -121,7 +122,7 @@ theorem watchSrvAtVOn_of_member (Γ : DistView) (mid : w64) (s pw : Loc) (E : ap
     ihave %HNx := srvKVCoreM_Nx true E γr $$ Hc
     ihave Hx' : E.Nx L' $$ []
     · rw [HNx]; iexact Hx
-    imod srvKVCoreM_fire true E γr Γ.kv hk.1.symm L' Q $$ Hc Hx' Hau with ⟨%C, %lt, -, #HQ, %HC⟩
+    imod srvKVCoreM_fire true E γr Γ.kv hk.1.symm hau L' Q $$ Hc Hx' Hau with ⟨%C, %lt, -, #HQ, %HC⟩
     imodintro
     iexists C, lt
     iframe HQ

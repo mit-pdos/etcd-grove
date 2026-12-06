@@ -64,18 +64,18 @@ theorem EtcdServer.Start.wp_proof
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
     (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) := by
-  intro K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
+  intro K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
   -- (rdslot) `monitorDowngrade`'s `lgMu` slot; `adjustTicks`'s transport slot and switch
   iunfold srvMonitorRes at Hlgd
   icases Hlgd with ⟨Hlgd, HtrA, #Hie⟩
   obtain ⟨hm, hRB, Hrb, Hai0⟩ := hC
   -- (2026-11-02, the cluster-rows stage) the member id field, a voter: the monitors' permission
-  icases isServerBuiltC_mid C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
+  icases isServerBuiltC_mid (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HmidS, %HmidcS⟩
   -- (prove-ps2-srv) the raft wrapper's contract, for `adjustTicks`
-  icases isServerBuiltC_rn C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
+  icases isServerBuiltC_rn (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N _ $$ Hb with ⟨Hb, #HrnS⟩
   wp_auto
-  wp_apply hStart K s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
+  wp_apply hStart K s γ ci TM γa E ρ γr Er γn b ai₀ at₀ c₀ x₀ N $$ [Hb]
     as ⟨%γw, #Hreq, #Hrd, #Hlb, Hst, %γp, %γg, #Hwp, #Hreg, Hgo, Hright⟩
   · iframe #; iframe Hb; ipureintro; exact ⟨hm, hRB, Hrb, Hai0⟩
   iunfold srvStarted at Hst
@@ -83,7 +83,8 @@ theorem EtcdServer.Start.wp_proof
   ihave Hgr : srvGoResAt s γg $$ [Hgo Htok]
   · iunfold srvGoResAt; iframe Hgo Htok
   ipersist s
-  ihave #Hreq' := (isServerReqM_split C.isOn s E _).1 $$ Hreq
+  ihave %hau := isServerReqM_au _ s E _ $$ Hreq
+  ihave #Hreq' := (isServerReqM_split γr.kv.au s E _).1 $$ Hreq
   icases Hreq' with ⟨⟨%vq, #Hvq⟩, -⟩
   iunfold srvReqFieldsAtM at Hvq
   icases Hvq with ⟨-, -, -, -, -, -, -, -, -, #Het, #Htm, -, -, -, -, -, -, -, -, -, -, -, -, -, %HcfgP⟩
@@ -114,7 +115,7 @@ theorem EtcdServer.Start.wp_proof
     iintro !> %Φ' ⟨HtrA, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
-    wp_apply hAdj C.isOn s E { wait := γw, rd := ρ.rd } Er γn γg $$ [G1 HtrA] as ⟨G1, -⟩
+    wp_apply hAdj γr.kv.au s E { wait := γw, rd := ρ.rd } Er γn γg $$ [G1 HtrA] as ⟨G1, -⟩
     · iframe #; iframe G1 HtrA
     iapply HΦ'
     iframe Hrun
@@ -130,11 +131,11 @@ theorem EtcdServer.Start.wp_proof
     wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) vq.electionTicks vq.tickMs $$ [] as %d -
     · iframe #
     -- (prove-ps2-srvgoroutines, 2026-11-24) with the read view and the request names' credential
-    wp_apply hPub C.isOn s _ E { wait := γw, rd := ρ.rd } γr $$ [Hrc G1] as G1
+    wp_apply hPub γr.kv.au s _ E { wait := γw, rd := ρ.rd } γr $$ [Hrc G1] as G1
     · iframe #; iframe Hrc G1
       isplitr
-      · ipureintro; rw [apply.AEnv.authOn_eq, hm]; cases C <;> rfl
-      iapply srvMonitorPermitM_of C.isOn s E { wait := γw, rd := ρ.rd } γn.id HmidcS; iframe Hreq HlgOk HmidS
+      · ipureintro; exact hau
+      iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'
     iframe Hrun
     iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
@@ -175,8 +176,8 @@ theorem EtcdServer.Start.wp_proof
     iintro !> %Φ' ⟨-, Hrun, Htf⟩ HΦ'
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
-    wp_apply hMCV C.isOn s E { wait := γw, rd := ρ.rd } $$ [G1] as G1
-    · iframe #; iframe G1; iapply srvMonitorPermitM_of C.isOn s E { wait := γw, rd := ρ.rd } γn.id HmidcS; iframe Hreq HlgOk HmidS
+    wp_apply hMCV γr.kv.au s E { wait := γw, rd := ρ.rd } $$ [G1] as G1
+    · iframe #; iframe G1; iapply srvMonitorPermitM_of γr.kv.au s E { wait := γw, rd := ρ.rd } γn.id HmidcS; iframe Hreq HlgOk HmidS
     iapply HΦ'
     iframe Hrun
     iapply (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).2
@@ -188,7 +189,7 @@ theorem EtcdServer.Start.wp_proof
     icases (threadTokFrom_succ (GF := GF) 1 (threadBound_gt (GF := GF))).1 $$ Htf with ⟨G1, Gt2⟩
     (try wp_auto)
     iunfold goRunning at Hrun
-    wp_apply hMSV C.isOn s E { wait := γw, rd := ρ.rd } γp γg.run $$ [HL Hrun G1] as ⟨Hrun, G1⟩
+    wp_apply hMSV γr.kv.au s E { wait := γw, rd := ρ.rd } γp γg.run $$ [HL Hrun G1] as ⟨Hrun, G1⟩
     · iframe #; iframe HL Hrun G1
     iapply HΦ'
     iunfold goRunning
@@ -198,7 +199,7 @@ theorem EtcdServer.Start.wp_proof
   -- `s.read.LinearizableReadLoop`, verified
   icases Hrl with ⟨%rd, #Hrdf, #Hrlp⟩
   wp_auto
-  wp_apply wp_GoAttach_tok hGA s γg _ iprop(isReadLoopPre rd γr Er.RQ (srvReadLR s) (idCred ρ.ids 1) (kvStM C.isOn γr.kv) ∗
+  wp_apply wp_GoAttach_tok hGA s γg _ iprop(isReadLoopPre rd γr Er.RQ (srvReadLR s) (idCred ρ.ids 1) (kvStM γr.kv.au γr.kv) ∗
       srvReadLR s ∗
       □ (|==> idCred ρ.ids 1)) $$ [Hgr HLR] as Hgr
   · iframe Hgr HLR Hrlp HNR

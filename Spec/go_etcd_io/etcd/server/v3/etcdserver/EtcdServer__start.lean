@@ -53,16 +53,16 @@ prefix of the backend's log at a restart).
 the stop right's requests `srvStopReqK K`, carrying the WAL stop's claim in keep mode; at `K = false`, the spec
 before. -/
 abbrev EtcdServer.start.spec : Prop :=
-  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
+  ∀ (K : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (Er : RNEnv GF) (γn : RNNames GF) (b : GoInterface)
     (ai₀ at₀ c₀ : w64) (x₀ : apply.ApplyKV) (N : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      ⌜E.authMode = C.mode ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
-      isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) }}
+      ⌜E.authMode = .on γa ∧ receiptBound GF ≤ 2 ^ 48 ∧ receiptBound GF ≤ N + 1 ∧ ai₀ = W64 0⌝ ∗
+      isServerBuiltC (.on γa) s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N (rnWalTokLM K γn (srvRAddr s)) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
-  {{ RET #(); ∃ γw : GName, isServerReqM C.isOn s E { ρ with wait := γw } ∗
-      isServerReadM C.isOn s E γr ∗ srvAuthLb s E ∗
-      srvStarted s γr ρ Er.RQ (kvStM C.isOn γr.kv) ∗
+  {{ RET #(); ∃ γw : GName, isServerReqM γr.kv.au s E { ρ with wait := γw } ∗
+      isServerReadM γr.kv.au s E γr ∗ srvAuthLb s E ∗
+      srvStarted s γr ρ Er.RQ (kvStM γr.kv.au γr.kv) ∗
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
         dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
         ∃ dd : GoString, srvStopRight s E ρ.rd.raft.raft ρ γn.id dd (srvStopReqK K s E ρ dd γn.wal.stop) }}

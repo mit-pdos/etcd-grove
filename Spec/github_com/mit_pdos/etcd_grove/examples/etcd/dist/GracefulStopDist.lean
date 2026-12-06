@@ -20,7 +20,7 @@ approved, each is stated at one opaque `G` (or `G` is defined from grpc's own pr
   server too (`GracefulStop` stops only `gs`; a peer request holds a pool loan and reads the backend, and a read
   after `Cleanup` is `issues/etcd-read-after-backend-close-panic.md`); and the plain pool has no reclaim, so `G`'s
   definition needs a pool that has one.
-* `GracefulStop_dist.spec G`: from `G gs E` at auth off (`E.authOn = false`, on which the post's truth rests: the
+* `GracefulStop_dist.spec G`: from `G gs E` at auth off (`ρ.rd.kv.au = false`; until no-mode N3 m5a `E.authOn = false`, on which the post's truth rests: the
   proposed axiom's docstring, in the packet), `GracefulStop` returns with the store readers of the serving stocks
   (`srvStopReaders E`), what `HardStop`'s stop request takes (`srvStopReq`): so a member that served can be stopped,
   which `HardStop.spec`'s header (`EtcdServer__HardStop.lean:8-16`) says only a `GracefulStop` spec can allow.
@@ -56,8 +56,8 @@ variable [sem : go.Semantics]
 /-- **`gs.GracefulStop()` by the holder of the right to stop it** (DRAFT; see the file header), at auth off: it
 returns with the serving stocks' store readers. `G` is the right to stop (S0's `grpcServing`). -/
 abbrev GracefulStop_dist.spec (G : Loc → apply.AEnv GF → IProp GF) : Prop :=
-  ∀ (gs : Loc) (E : apply.AEnv GF),
-  {{ G gs E ∗ ⌜E.authOn = false⌝ }}
+  ∀ (gs : Loc) (E : apply.AEnv GF) (ρ : ReqNames),
+  {{ G gs E ∗ ⌜ρ.rd.kv.au = false⌝ }}
     (App (Val (gs @!! go.GoType.PointerType google_golang_org.grpc.Server.ty @!! go!"GracefulStop")) (Val #()))
   {{ RET #(); srvStopReaders E }}
 

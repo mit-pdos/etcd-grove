@@ -27,7 +27,7 @@ auth mode, `srvAtomicsM`; only the term's invariant is used). -/
 abbrev EtcdServer.setTerm.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvAtomicsM E.authOn s E γr }}
+      srvAtomicsM s E γr }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"setTerm")) (Val #v))
   {{ RET #(); True }}
 
