@@ -245,3 +245,76 @@ field read at apply.
 - `TimeToLive`: a found answer within the window, and not-found only after a fresh read.
 
 The fix's diff decides the exact names; this section is rewritten against it when it comes.
+
+## 10. S5 as Iris invariants and atomic updates (supersedes §2, §3 and §9's chain; #90 7462407960, 7462423455)
+
+Upamanyu's direction: no reasoning about traces in the lease proof. Use invariants and atomic updates,
+as Grove's leases do; linearize at the clock read, with a prophecy only where something is still
+undecided there.
+
+### The clock: real time in the semantics, as Grove's
+
+Grove keeps the global time in the semantics' global state (`groveGlobalTime`, Perennial
+`GooseLang/Ext/Grove/Specs.lean:55`): its authority `ownTime` sits in the state interpretation, with a
+persistent `isTimeLb`, and `GetTimeRange`'s spec hands the caller `ownTime t` in an atomic update at the
+linearization point (`Spec/github_com/mit_pdos/gokv/grove_ffi/GetTimeRange.lean`). Do the same for S2's
+clock. Then the transfer needs neither execution-dependent initial ghost state nor a prophecy.
+
+- **S2 (`clockExt`):** the global state gains the real time `now : ℚ`. A `time.now` step picks `τ' ≥ now`,
+  sets `now := τ'`, and records `τ'` with the reading (a new field `real` of `ClockReading`). The program
+  cannot observe it, so its behaviour is unchanged.
+- **S3:** `DriftOk` becomes a **step condition**: a reading `(v', τ')` and the previous reading `(v, τ)` of
+  the same machine and boot satisfy `(1−ρ)(τ'−τ) ≤ v'−v ≤ (1+ρ)(τ'−τ)`. It is local and prefix-closed.
+  `clockLog` stays, for the statement only.
+- **The same executions are covered.** A trace that admits a labelling (the earlier whole-trace form) is an
+  execution of the new semantics: choose `τ'` as the labelling. Conversely, the recorded `τ`s are a
+  labelling, since bounds on consecutive pairs add up to the bound on any pair (the condition is linear).
+- **Real time is `ℚ`:** integer nanoseconds would strengthen the assumption (`Drift.lean`'s header).
+
+### The Iris spec of the clock
+
+- `ownRealTime τ` is the authority, in the state interpretation; `realTimeLb τ` is persistent.
+  `machineClock m b (v, τ)` is machine `m`'s last reading in boot `b`: exclusive, held by the machine's own
+  invariant, given at boot.
+- `time.Now` is logically atomic. At the read, the caller's atomic update gets `τ'` and `v'` with `τ ≤ τ'`
+  against the global `ownRealTime τ`, and the drift bounds against `machineClock`'s previous reading. It may
+  update its own invariants there, its linearization point, and it gets `realTimeLb τ'` back.
+- **The transfer** (one lemma, as `fsSemWithS`) shows covered executions meet this spec. It is the only place
+  `DriftOk` and `clockLog` appear.
+- `drift_chain`'s algebra stays, as pure lemmas over `ℚ` (ρ, δ, D, margin). Its log-index form
+  (`drift_chain` and `drift_chain_confirm` over `Reading`) is retired once the ℚ lemmas exist.
+
+### The lease proof's ghost state
+
+- **The lessor's invariant, per live lease:** a real-time expiry lower bound `E`, the lessor's `expiry` field
+  read through its machine's clock: from the anchor reading `(v_a, τ_a)`, `E = τ_a + (expiry − v_a)/(1+ρ)`.
+  It also holds the **promises** issued for the lease (persistent `leaseValidUntil id X`), each with `X ≤ E`.
+- **A revoke's apply** (once the apply-side claim check passes) happens only when real time is past every
+  promise of the lease. The deciding reading `n` had `τ_n ≥ E ≥ X`, and the global time only grows, so the
+  invariant can retire the promises and the lease's keys go.
+- **The client:** its `t0` read gives `(v0, τ0)` and `realTimeLb τ0`, which the request carries. At the `t2`
+  read, if `t2 < t0 + TTL(1−margin)`, then `τ2 < τ0 + TTL/(1+ρ) ≤ X` (a pure lemma: margin ≥ 2ρ/(1+ρ)). So the
+  lease was not revoked when its read was served, and the check holds.
+
+### Each operation: its linearization point, and what is still undecided there
+
+| operation | clock read = linearization point | undecided at the read | how it is handled |
+|---|---|---|---|
+| grant apply on the primary | `refresh`'s `Now`: `E := τ + TTL/(1+ρ)` | the reply | promise `X = τ + TTL/(1+ρ)` minted at the read; `τ ≥ τ0` by the request's `realTimeLb` |
+| renewal on primary A | `Renew`'s `Now` (`r`): `E := τ_r + TTL/(1+ρ)` | whether it is acknowledged (`r − c ≤ δ`, decided later against `confirmedAt`) | **no prophecy**. The promise `X = τ_r + TTL/(1+ρ)` is minted at the acknowledgement, from `τ_r` recorded at `r`. It holds from `r` on: A's `E` covers it, and a later primary's covers it through the confirmation's fact (below) |
+| confirmation | the `c` read, before `LinearizableReadNotify` | whether the check passes | at `c`'s atomic update, A registers `(k, τ_c, S)` in the promotion invariant, with `S` the promotion records existing then. After the read, `S`'s records are applied, so a passing check excludes the newer claims in `S`. Any other newer promotion is created later, when global time is already ≥ `τ_c`, so its `τ_p ≥ τ_c` |
+| `Promote(D)` (own claim applied) | its `Now`: `E := τ_p + (TTL + D)/(1+ρ)` for every lease | nothing | the promotion record `(claim, τ_p)` is created at the read. For every registered confirmation of an older claim, `τ_p ≥ τ_c`, so `E ≥ τ_c + (TTL+D)/(1+ρ) ≥ X` for every promise acknowledged under it (a pure lemma: `δ/(1−ρ) ≤ D/(1+ρ)`) |
+| expiry pass (`Lease.expired`) | its `Now` (`n`), finding `v_n ≥ expiry` | whether the revoke it proposes applies (the apply-side claim check) | **no prophecy**. `τ_n ≥ E` is recorded at the read, persistently, on the revoke request. The apply uses it only if the claim check passes; a skipped revoke changes nothing |
+| `TimeToLive`, found | the answer's `Remaining` read | whether the window check passes | the reported TTL is a lower bound on the lessor's `E`; no client promise is needed |
+| `TimeToLive`, not found | the fresh confirmation's `c` | as for the confirmation | as for the confirmation, plus "not found under claim k after a confirmed read means revoked" |
+
+So **no prophecy is needed.** Every value decided after a read (an acknowledgement, or whether a revoke
+applies) uses only facts recorded at that read, and they stay true. If the fix's code reads the clock
+anywhere else, this table is revisited against the diff.
+
+### What changes in the plan
+
+- **S2 (Perennial, S2's agent):** real time in `clockExt`'s state and in `ClockReading`; the atomic
+  `time.Now` spec. To be proposed to coordinator-E and S2's agent.
+- **S3:** `DriftOk` as the step condition; `Clock.EnvAssumption` and its transfer.
+- **S5:** the lease invariants above, over the fix's code. The pure ℚ lemmas replace the log-index ones.
