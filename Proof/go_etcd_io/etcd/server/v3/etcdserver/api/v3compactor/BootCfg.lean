@@ -57,7 +57,7 @@ theorem v3compactor.bootCfg_periodic (ret : w64) (cret : Nat)
   Or.inr (Or.inr ⟨rfl, hr, hc⟩)
 
 /-- At a cluster retention of `0` the slot holds whenever it holds at some retention (the token provider's
-deployments, which compact nothing but the compactor's own: `etcd/dist`'s `cmpOf`). -/
+deployments, which compact nothing but the compactor's own: `etcd/dist`'s `cretOf`). -/
 theorem v3compactor.bootCfg_cret0 {mode : GoString} {ret : w64} {cret : Nat}
     (h : v3compactor.bootCfg mode ret cret) : v3compactor.bootCfg mode ret 0 := by
   rcases h with h | ⟨hm, hp, -⟩ | ⟨hm, hp, -⟩

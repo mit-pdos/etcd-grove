@@ -282,10 +282,8 @@ theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
       γk.rlog = γk'.rlog) :
     kvInvOn (GF := GF) γs γk = kvInvOn γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11, h13, h14⟩ := h
-  unfold kvInvOn cmpLogOk cmpEntryOk kvWorkOn kvGrantIds idUnclaimed kvModel kvLeases
-  try unfold idRegdAt
-  try unfold idWaitIs
-  unfold kvFold admStates kvLogSmall
+  unfold kvInvOn cmpLogOk cmpEntryOk kvWorkOn kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt
+    idWaitIs kvFold admStates kvLogSmall
   simp only [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10, h13, h14]
 
 /-- **A member's names and share in the mode `on`** (`srvMemberBoot_alloc`'s): the mode-`on` KV
@@ -359,7 +357,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- (F7 S2) **`srvClusterBootOn_alloc` over the global ghost state** (`srvClusterBoot_allocG`'s
 counterpart in the auth mode on): `srvClusterBoot_allocG` with its KV part from
 `srvClusterBootOn_alloc`: the mode-`on` KV invariant from `srvAuthSt0` (`kvInvOn_alloc_boot`), the
-start chain with auth on, the compaction off (`cmp = false`, `cret = 0`), the client's `etcdKV` and
+start chain with auth on, the retention `0`, the client's `etcdKV` and
 view of the auth history (`authHistView`) at the start. -/
 theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry)
     (xs : w64 → GName) (reg : GName)

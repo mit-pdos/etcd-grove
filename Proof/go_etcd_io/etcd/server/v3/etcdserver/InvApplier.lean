@@ -727,10 +727,10 @@ alarm store's, the auth store's, the lessor's and (S7e) the cluster's, on the st
 (`srvObjsOn`). (Question 5's core stage, part (1), the user's Q5-4 and review round 16's M1,
 2026-10-29: the store's backend did not compact, `d.cm = false`.) (M2's apply side, 2026-10-31, the
 user's (a): the snapshot track's draft `srvEnvOkD` in place) The store's backend compacts in the
-server's compaction mode (`d.cm = E.cmp`); a snapshot is installed only with the mode off (the
+server's compaction mode (until the `cmp` removal's Stage B′, 2026-12-06, `d.cm = E.cmp`); a snapshot is installed only with the mode off (the
 interim restriction: `applySnapshot.specSnapM`'s `d.cm = false`, until restore in compaction mode).
-(2026-11-01, `restorePre_of_apply`) And the store's logical mode is the server's (`E.γ.cm = E.cmp`,
-`envAgree`'s at `NewServer`; a restore keeps both): what makes a compaction-off store frozen
+(2026-11-01, `restorePre_of_apply`) And the store's logical mode was the server's (`E.γ.cm = E.cmp`,
+`envAgree`'s at `NewServer`; a restore keeps both; gone with the field, Stage B′): what makes a compaction-off store frozen
 (`isWatchableStore_frozen`) for `Restore`. (Strict M1, 2026-11-05: over mvcc's API the backend is
 a `mvcc.KBReal`, the epoch's `B`, which the chain's tie `E.BkTie` names (`srvBkTie B`, in place of the
 store's names' `E.γ.kb = some d`); the two mode clauses gone, the API's backend always compacting

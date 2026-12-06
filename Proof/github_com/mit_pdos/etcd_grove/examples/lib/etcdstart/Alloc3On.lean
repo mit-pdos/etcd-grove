@@ -13,7 +13,7 @@ cluster's auth history is one (`KVNames.hist`): every member's KV names carry it
 view, at the first member's names, is every member's. Each member's own auth store, with its own
 auth names, is built later by its `NewServer.specM true`.
 
-No compactor (`cmp = false`) and no lease grants (`lm = .none`), as `NewServer.specM true` asks.
+No retention (`cret = 0`) and no lease grants (`lm = .none`).
 -/
 module
 

@@ -22963,4 +22963,8 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   `⌜cfg.AutoCompactionRetention' = W64 0⌝` (as `.crashed` has); `cfgOk` loses both couplings and `ρ.rd.kv.cmp = cmp`.
   `NewServer`'s `hLSR`/`hUSR`/`hUP` (`cmp = true → … .spec`) become unconditional (their callers pass them already).
   `DeploymentClass.cmpOf` keeps only the compaction revision (`cret`).
-- **Decision.** Pending (coordinator-E, the packet on #84).
+- **Decision.** Approved: coordinator-E "OK, start the Lean" (#84 7458200401), etcd-grove-03 the triple texts
+  (#84 7458199321). Done on branch `nocmp-bp/2026-12-06`: `cmpOf` became `cretOf : Deployment → Nat`
+  (`cretOf_bootCfg`, `cretOf_auth`, `cretOf_compact`); `ClusterOk` lost `c.γk.cmp = cmp` and its last conjunct
+  (`on = true → cmp = false`); `memberShareD`'s `∃ cmp cret` is `∃ cret`; `compactShare`, k8s's `cN` and
+  `clusterUp` (k8s compactorN) lost `Γ.kv.cmp = true`/`γk.cmp = true`. No `TopLevel*` statement text moved.

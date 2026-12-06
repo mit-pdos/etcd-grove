@@ -1140,8 +1140,8 @@ facts of `L` (`kvWork`), which every update the server hands raft checks of its 
 `L` the requested entries only, `srvRLog`; the start's consistent index at most the start index, so
 that every entry of a log after the start is above it, `kvModel_eqv`.) (M2's apply side, item 5,
 2026-10-31: "plain" in the cluster's compaction mode `γk.cmp`, `plainLogM`: a compaction in M2's
-scope admitted in compaction mode; and, last, each committed compaction's claims, `cmpLogOk`. At
-`γk.cmp = false` it means what it meant: `kv_log_plain_off`.) (The lease-grant stage's §2.7-2.8,
+scope admitted in compaction mode; and, last, each committed compaction's claims, `cmpLogOk`. Since the
+`cmp` removal's Stage B′, 2026-12-06, a compaction in M2's scope is admitted in every cluster.) (The lease-grant stage's §2.7-2.8,
 2026-11-03, the user's (C): in a cluster that grants leases, `γk.lg`, the invariant owns the KV
 state's ghost variable whole (since the no-mode plan's N3 m4, 2026-12-04: its half here, the other half
 in the share invariant `kvShareInv`, at `kvMainN` and `kvShN` inside `kvN`). No client's `etcdKV` can then

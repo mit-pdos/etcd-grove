@@ -139,8 +139,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The committed log is plain in the cluster's mode** (the KV invariant's, `plainLogM γk.cmp`:
-M2's apply side, a compaction admitted in compaction mode), and the start's chain the base chain
+/-- **The committed log is plain** (the KV invariant's: M2's apply side, a compaction in M2's scope
+admitted), and the start's chain the base chain
 with auth disabled. -/
 theorem kv_log_plain (γ : ServerRaftNames) (γk : KVNames) (B : List EntryModel) :
     ⊢ kvInv (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ B ={⊤}=∗

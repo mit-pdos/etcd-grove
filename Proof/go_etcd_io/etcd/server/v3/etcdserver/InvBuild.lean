@@ -63,10 +63,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **Two apply environments agree on the names** the raft contract's `E.C` reads (`srvC`: the
 results' floors `kvLogLb E.γs` and the store's witness `E.Nx`; the revisions' tokens, `revMinted`),
-and on the compaction mode. (Strict M1, 2026-11-06: until then the store's index names and
+(Strict M1, 2026-11-06: until then the store's index names and
 certificate map, `idxCert`/`certOk`, and the store's logical mode `E.γ.cm`, gone with mvcc's
 internals: the API's store has no mode, so `envAgree_mode`, `envAgree_off`, `envAgree_on` are
-deleted; their users read the server's mode `E.cmp` off `envAgree`'s last conjunct.) -/
+deleted; their users read the server's mode `E.cmp` off `envAgree`'s last conjunct, which the `cmp` removal's
+Stage B′, 2026-12-06, dropped with the field.) -/
 def envAgree (E E' : apply.AEnv GF) : Prop :=
   E.γs = E'.γs ∧ E.Nx = E'.Nx ∧ E.γrev = E'.γrev
 

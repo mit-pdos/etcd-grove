@@ -882,8 +882,8 @@ H-rr1) the start and requested logs' size facts (`kvLogSmall`, as `kvInv`'s). (A
 table, `kvLeases`), the log at the cluster's lease mode (`plainLogOn γk.lm`), the start log attaching
 no key to a lease (`mvcc.LogNoLease`), and the claim rights of the log's revocable-mode grant ids
 (`kvGrantIds`, as `kvInv`'s). The clients' half is kept whatever the mode (as `kvInv`'s since the no-mode plan's N3 m4).
-(The no-mode plan's N3 m3b, 2026-12-04) The log at the cluster's compaction mode too (`plainLogOn γk.cmp`,
-which admits a compaction in M2's scope in compaction mode), and, last, each committed compaction's claims
+(The no-mode plan's N3 m3b, 2026-12-04) The log plain too (`plainLogOn`, which admits a
+compaction in M2's scope; until the `cmp` removal's Stage B′ only in compaction mode), and, last, each committed compaction's claims
 (`cmpLogOk`, as `kvInv`'s). (N3 3a-ii, 2026-12-06) `kvInv`'s tie `γk.rlog = γ.raft.log`, at its position,
 for the compaction permit (`kvRevLbZ` of a committed log's revision). -/
 def kvInvOn (γ : ServerRaftNames) (γk : KVNames) : IProp GF :=

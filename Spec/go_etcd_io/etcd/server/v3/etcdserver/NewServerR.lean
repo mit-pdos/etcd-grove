@@ -38,7 +38,7 @@ the storage registry `M`), in the stop's scope: auth off, no compaction mode (`s
 * pure premises: `restartNames ρo ρ` (the restarted names agree with the stopped ones where the cluster
   sees them: raft's names, the KV invariant's fields, the claims); `bootCfgFresh` dropped (not a new
   cluster), `cfg.ForceNewCluster' = false` and `cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir'` (what the
-  restart contract covers; a first start's `wal.bootRes` holds the latter; wal-link P2, until then `""`); the modes' premises at `on = cmp = false`;
+  restart contract covers; a first start's `wal.bootRes` holds the latter; wal-link P2, until then `""`); the modes' premises at `on = false`;
 * the boot rows: `bootstrap`'s restart contract (`bootstrapRestartContract`) in place of the first
   start's; the image (`srvDiskImageAt`) in place of the fresh data directory (`wal.bootRes`), the node's
   boot token, durable state and vacant id (`Hnboot`: the image holds `raftState γ.cl id S` and
