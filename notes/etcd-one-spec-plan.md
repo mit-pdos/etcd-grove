@@ -189,6 +189,22 @@ definitions). The CS-1..CS-8 plan (`specCanon`, a `match` of arms) is superseded
   No trust/premise/statement change. **Left**: step 3 (a hand-written linking module, listed in `etc/tier-linking.txt`,
   that applies `NewServer.wp_proof (wp_proofGAtA …) (wp_proofRG …)` and gives solo users `hU` vacuously; gen-link
   cannot emit `hU`), step 4 (`wp_proofC` deleted, its `sorry`s out of `etc/tcb-baseline.txt`), step 5 (checks).
+- **M2f (2026-12-06, agent OS-M2f): M2 done, steps 3-5, full build green** (fk-lean2, seed e52e, commit
+  `49cf9c96f8`, 73937 jobs). Step 3: `Proof/…/etcdserver/NewServerOneLinked.lean` (linking by its name `*Linked`,
+  so not listed in `etc/tier-linking.txt`): `wp_NewServerOne κ ds on cmp hU : NewServer.specCase κ ds on cmp`
+  (`NewServer.wp_proof wp_NewServerGAtA wp_NewServerRAt`, the general form over the gated law), and
+  `wp_NewServerSoloFresh ctxs on cmp` / `wp_NewServerSoloStopped w on cmp` (`hU` vacuous by `dsProved_solo_*`, no
+  hypothesis). Not a `proof_roots` root (not `Link`/`Results`): its results rest exactly on the cores' linked results,
+  which are roots; they become exported results when M4 moves the users onto them. Step 4: `NewServerCrash.lean`
+  (`wp_proofC`) deleted; every lemma it used has other users. `etc/tcb-report.py --check`: **matches the baseline
+  unchanged** (309 axioms, 0 sorries, 62 opaques): `wp_proofC` was unlinked, so its two `sorry`s were never in
+  `etc/tcb-baseline.txt`; no `--update`. Step 5: tier check ok (202 known), `api-check etc/api/raft.txt` ok.
+  **Next: M3** (on B4's branch): the crash line onto the triple. It applies `wp_NewServerOne` at `(gen, fresh |
+  crashed)` (and `(solo, crashed)` if used), proving `hU`'s `NewServer.arm.law` there in place of theorem A's `hNS`
+  and the `specC` route. B4-R's R3/R5 restatements become edits to `srvMemberDir`'s `gen` cases, and task A becomes
+  the proof of `arm.law (gen, fresh)`. Still pending from the M2 decision: the `Persistent` instances for
+  `#Henv`/`#Hcfg`/`#Hboot` (next `MemberDir` edit). Docstrings that still mention `wp_proofC` (`NewServerArm`, the
+  `specC` spec) go at M5.
 - Open checks, before M2: §1.5.
 - **Modes** (§Modes, 2026-12-04, for Upamanyu's #50 7420414025): none of `on`/`cmp`/`m` is cheap to remove now (`on`:
   no-mode N3–N5 in progress; `m`'s `mono`: #89; `cmp`: 3–5 weeks, no owner). The triple binds none of them: they are read
