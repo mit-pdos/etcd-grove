@@ -40,7 +40,7 @@ theorem RequestOp.GetRequestPut.wp_proof : RequestOp.GetRequestPut.spec (GF := G
   all_goals
     iunfold txn.requestOpIs at Hp
     icases Hp with ⟨%Hnn, %u, %w, %r, %o', #Hreq, Hc⟩
-    icases Hc with (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr⟩) <;>
+    icases Hc with (⟨%Hu, #Hw, #Hr⟩ | ⟨%Hu, #Hw, #Hr, -⟩ | ⟨%Hu, #Hw, #Hr⟩) <;>
       (obtain ⟨Hu, Hop⟩ := Hu; subst Hu) <;>
       (wp_auto; wp_if_destruct; (try exact absurd rfl Hnn)) <;>
       (try wp_auto) <;>

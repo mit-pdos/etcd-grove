@@ -1010,6 +1010,15 @@ theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTr
   subst E4
   iframe Hsw Hfw
 
+
+/-- **The client's put names the lease `0` under `IgnoreLease`** (`putOfOp`; kvscw P5: what
+`checkPutRequest` checks, so the server's `requestOpIs` holds of what the client sends). -/
+theorem putOfOp_wireOk (op : TxnOp) : txn.putWireOk (putOfOp op) := by
+  unfold txn.putWireOk
+  cases op with
+  | putIgnVal k l => cases l <;> simp [putOfOp, txn.putOpOf]
+  | _ => simp [putOfOp, txn.putOpOf]
+
 /-- **A put operation, stored.** -/
 theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
     (h1 : ∀ o, op ≠ .get o) (h2 : ∀ o, op ≠ .delete o) (h3 : ∀ cs ts es, op ≠ .txn cs ts es)
@@ -1038,7 +1047,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
   | putKeep k v =>
     unfold txn.requestOpIs delWireAtT
@@ -1050,7 +1061,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
   | putIgnVal k l =>
     unfold txn.requestOpIs delWireAtT
@@ -1062,7 +1075,9 @@ theorem treeWp_reqOpPut (op : TxnOp) (hk : (putOfOp op).key.length < 2 ^ 32)
       iframe HR
       iright; ileft
       iframe HW Hr
-      ipureintro; exact ⟨rfl, hop.symm⟩
+      isplitr
+      · ipureintro; exact ⟨rfl, hop.symm⟩
+      · ipureintro; exact putOfOp_wireOk _
     · ipureintro; trivial
 
 mutual

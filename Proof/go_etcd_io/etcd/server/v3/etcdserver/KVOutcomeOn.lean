@@ -459,7 +459,7 @@ theorem backendLog_of_step (lm : lease.Mode) (lt : LeaseTable) (rq : apply.IRRMo
     rintro (⟨hc, -⟩ | ⟨-, -, -, hk' | ⟨-, ht⟩⟩) hkt t htt
     · unfold plainCover at hc; rw [hkt] at hc; exact txn.txnLeased_of_plainK t (hc.2.2.1 t htt)
     · rw [hk'] at hkt; cases hkt
-    · exact ht t htt
+    · exact (ht t htt).1
   unfold apply.backendStep at hb
   unfold backendLog
   split at hb

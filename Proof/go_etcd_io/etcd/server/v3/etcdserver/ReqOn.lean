@@ -1003,13 +1003,14 @@ theorem rqShape_put (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatch
 /-- A transaction's shape at any lease mode, from its transaction's (`txn.TxnPre_of` needs only
 `txnShape`). -/
 theorem rqShape_txnL (lm : lease.Mode) (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .txn)
-    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t) :
+    (ht : ∀ t, rq.txn = some t → txn.txnShape t) (hn : ∀ t, rq.txn = some t → txn.txnKeysNodup t)
+    (hz : ∀ tw, rq.txnW = some tw → tw.wireOk) :
     rqShape lm rq := by
   refine ⟨fun on => ⟨by rw [hk]; decide, by rw [hk]; intro h; cases h⟩, fun log hs => ?_⟩
   unfold rqSmall at hs
   unfold apply.rqOk
   rw [hk] at hs ⊢
-  intro t ht'
+  refine ⟨fun t ht' => ?_, hz⟩
   exact ⟨txn.TxnPre_of log t (ht t ht') (hs t ht').1, (hs t ht').1.1, hn t ht', (hs t ht').2⟩
 
 /-- A grant's shape where the mode admits it. -/
@@ -1207,7 +1208,7 @@ theorem txnLeaseLive_of_tie (st : auth.AuthState) (lb : mvcc.Log) (lt : LeaseTab
   rcases hex with hpc | hlx
   · unfold plainCover at hpc
     rw [hk] at hpc
-    exact txnPathsLeaseOk_of_plain _ _ _ _ (hpc.2.2 _ htx)
+    exact txn.pathsLeaseOk_plainK _ _ _ (txn.txnPlainK_branch _ _ (hpc.2.2.1 _ htx))
   · unfold apply.leaseExactL at hlx
     rw [hk] at hlx
     exact (hlx _ htx).1 hne
@@ -1640,6 +1641,7 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   have hs : rqShape γk.lm (irrTxn tw) := rqShape_txnL _ _ hk (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1) (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2)
+    (fun tw' h => by simp only [irrTxn, Option.some.injEq] at h; subst h; exact hz)
   have hq : txnQhOn (GF := GF) γk tw γc Q =
       fun hm => grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q := rfl
   rw [hq]
