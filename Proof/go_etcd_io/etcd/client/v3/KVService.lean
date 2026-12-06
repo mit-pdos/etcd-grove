@@ -88,14 +88,16 @@ mutual
 /-- **A response message of an operation answers it** (`skip`: ranges header-only): the
 message `m` of the server's response of the operation `op` with result `res` (the txn package's
 `responseOpIs`): a get's count and key-values (as the range model's: `rangeKvsOk`, the leases
-zeroed by a fast keys-only read), or nothing if header-only; a put's; a delete's count; a nested
+zeroed by a fast keys-only read) and `More` as a top-level range's (`srvMore` of the selection;
+false if count-only), or nothing if header-only; a put's; a delete's count; a nested
 transaction's verdict and its branch's responses. The inner headers' revisions and a put's or
 delete's previous key-values are unconstrained (the server's `responseOpIs` leaves them so). -/
 def opRespRel (skip : Bool) : TxnOp → TxnOpResult → OpRespM → Prop
   | .get o, .range sel n, .range _ kvs more count =>
       if skip then kvs = [] ∧ more = false ∧ count = W64 0
       else count = W64 (n : Int) ∧
-        ∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))
+        (∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (txn.leaseZ (txn.fastKeysOnly o))) ∧
+        (sint.Z o.base.limit < 2 ^ 63 - 1 → more = (!o.base.countOnly && txn.srvMore o sel))
   | .put .., .put, .put _ _ => True
   | .putKeep .., .put, .put _ _ => True
   | .putIgnVal .., .put, .put _ _ => True

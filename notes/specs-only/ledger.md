@@ -22192,3 +22192,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   relational form. kvremote sets `B := TS`, `ansOk x st o := outEqualL x (mrunL x st).2.2 o (mrunL x st).2.1 = true`,
   with `ansOk_read` proved (the `take n` witness), not assumed.
 - **Decision.** Approved by coordinator-E (#84 7456369126: Option 1 with the `linFD` twin; kvremote's `ansOk_read` proved).
+
+## 2026-12-06: a range inside a Txn pins `More` (kvscw-proof10, #84)
+
+- **Spec.** `txn.responseOpIs` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/txn/InvTxn.lean`, the server's response of
+  a Txn's operation) and `opRespRel` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, trusted: it reaches
+  `txnStOkV`/`etcdTxnSpecV`, the table `Serve_dist` claims, and `etcdTxnSpecVOn`/`Txn_CommitOn_dist` through
+  `opRespsRel`), the get arm; the lemma `txn.srvRangeOk_rangeKvsOk` (`txn/RangeModel.lean`). No SpecPlan counterpart.
+- **Defect.** The get arm of both left a nested range's `More` unconstrained, so txnwork's model comparison of a Txn's
+  results (`outEqualL`, whose nested range compares `More`) could not be proved from the reply.
+- **Evidence.** `executeTxn` applies a nested `RangeRequest` with the same `executeRange` as a top-level `Range`; Go check
+  `notes/axiom-review/kvscw-txn-more-gotest/` (012376d6c8, embedded etcd at the pin): nested `More` = top-level `More` =
+  `!countOnly && 0 < limit < |sel|` in all 275 cases. The server proof already had the fact (`srvRangeOk_rangeKvsOk`'s
+  third conjunct) and dropped it.
+- **Change (before → after).** Get arm, after `rangeKvsOk o sel kvs' ∧ kvs = …`: `… ∧ (sint.Z o.base.limit < 2 ^ 63 - 1 →
+  more = (!o.base.countOnly && srvMore o sel))` (both relations). `srvRangeOk_rangeKvsOk`'s third conjunct:
+  `countOnly = false → limit < 2^63-1 → more = decide (0 < limit ∧ limit < |rangeSel s o|)` →
+  `limit < 2^63-1 → more = (!countOnly && srvMore o (rangeSel s o))`. Proved by the server (`rangeResult_txn`,
+  `executeTxn`), not assumed; no axiom changes.
+- **Decision.** Approved by coordinator-E (#84 7456646718, texts of `post-more.md`).

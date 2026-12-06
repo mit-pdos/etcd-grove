@@ -184,7 +184,7 @@ theorem rangeResult_client (resp : Loc) (err : GoInterface) (log : mvcc.Log) (re
     iexists kvs, more, kvs'
     iframe Hresp
     ipureintro
-    exact ⟨h1, h2, h3⟩
+    exact ⟨h1, h2, fun hco hl => by rw [h3 hl, hco]; simp [srvMore]⟩
   · iright; iright; iright; iexact H
 
 end client
