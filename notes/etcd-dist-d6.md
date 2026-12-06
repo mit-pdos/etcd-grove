@@ -5899,8 +5899,8 @@ premise changes; every caller is still at `TLink.triv`.
 - **A Lean pitfall met:** an auto-param default `by exact lkMoveK_triv γ` resolves `γ` in the caller's context (in
   `NewServer` a `SrvRaft`), so the defaults are written `lkMoveK_triv _`, `lkStep_triv _ _ _ _`.
 
-**13.12.2 B3 applied, WIP (2026-12-06, branch `imgrow7-wip/2026-12-06`, on `imgrow7/2026-12-06` `4304ddaf7e`).
-START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run). Not green yet.
+**13.12.2 B3 built, green (2026-12-06, branch `imgrow7/2026-12-06`, on `4304ddaf7e`; WIP commit `83afd4d208`).
+START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh review, not yet run).
 - **Built (texts):** `kvBk E := ∃ B, mvccBackend E.γ ½ B (E.Pk B) ∗ token E.γl ∗ hookIs B E.f ∗ E.BkTie B`, new field
   `AEnv.γl : GName := 0` (`apply/Chain.lean`; ledger 2026-12-06 "B3"). The apply package's internal defs (`mPre`,
   `mPreAt`, `mPreW`, `mPreV`, `kvOwnPre`, `kvRest`) carry the same `½ ∗ token E.γl`; their proofs pass `(1 : Qp).half`
@@ -5924,17 +5924,30 @@ START HERE.** Coordinator-E approved B3 with G1/G2 (conditional on a later fresh
   publication: same; after publication: not built (the row `Ir` is still `fun _ => True`; `srvRow` not built);
   across `applySnapshot`: the old backend's invariant is lent (holds `token E.γl`) for good at `Restore`, the new
   backend's is allocated after `Restore` at a fresh `γL`, half in it, and goes into the new `srvBeOwn`.
-- **State:** VM build of `etcdserver.Link` (before the two fixes below): the mvcc laws, `InvApplier`, `Chain` and the
-  apply package's modules it reached built; first errors: `SnapApply.lean:147` (`srv_be_swap`'s `srvBeOwn` pattern lacked
-  the new conjunct) and `SnapSendBranch.lean:756` (a script slip passed `hj hx` to `snapImageG`). Both fixed in this
-  commit, **not rebuilt**. Modules downstream of those were not reached: expect more errors in `SnapApplyKV`,
-  `SnapApplyPost`, `SnapApplyWalk`, `StopShutdown`, `NewServer`, `NewServerR`, `EtcdServer__applySnapshot/applyAll/run`,
-  the apply method proofs (`applierV3backend__*`, `AuthStepsX`, ...).
-- **Remaining steps:** (1) `vmlake build Proof.go_etcd_io.etcd.server.v3.etcdserver.Link`, fix errors; (2) full VM
-  build, `etc/tcb-report.py --check`, `etc/axiom-tok-check.py --check`, tier/bounds; (3) the reach scan (scratch
-  collection: `roots .`, `axioms ^$`, `nomention` of `apply.kvBk`, `apply.AEnv`, `apply.AEnv.onBe`, `srvShare`,
-  `shareN`, `srvBeOwn`, `snapE`, `mvcc.api.mvccBackend_join.law`, `mvcc.api.mvccBackend_excl.law`, `apply.mPre*`,
-  `apply.kvOwnPre`, `apply.kvRest`); (4) push to `imgrow7/2026-12-06`; (5) then the row's other ½ (`srvRow`).
+- **Green (re-proving only):** the server's `Link`, then the full VM build, exit 0 (74071 jobs). The fallout fixed
+  after the WIP commit: `SnapApplyPost.lean:224`, `NewServer.lean`, `NewServerR.lean` (the persistent share invariant is
+  already framed by `iframe #` / `iframe … HshS`, so its separate conjunct went); `StopShutdown.lean:430`,
+  `ApplyAllSnap.lean` (four `obtain`s of `beSucc` take its new `γl`; `%trivial` → `%(by trivial)` at Hidx, twice).
+  No statement, axiom or `kvBk` text changed.
+- **Checks:** `etc/tcb-report.py --check` exit 0 (313 axioms, 0 `sorry`s, 63 opaques, the baseline unchanged);
+  `etc/axiom-tok-check.py --check` exit 0 (304 Prop axioms: 256 pass, 48 by an entry or pair); `etc/tier-check.py
+  --check` ok (202 known); `etc/bounds-check.py --check` ok (379). Reach (scratch collection, not committed: `roots .`,
+  `axioms ^$`, `nomention` of `apply.kvBk`, `apply.AEnv`, `apply.AEnv.γl`, `apply.AEnv.onBe`, `srvShare`, `shareN`,
+  `srvBeOwn`, `snapE`, `mvcc.api.mvccBackend_join.law`, `mvcc.api.mvccBackend_excl.law`, `apply.mPre`, `apply.mPreW`,
+  `apply.mPreV`, `apply.mPreAt`, `apply.kvOwnPre`, `apply.kvRest`): 52 pairs. `apply.AEnv`: the same 24 axioms as
+  13.12.1's scan. `apply.kvBk`, `apply.AEnv.γl`, `apply.mPre`, `mPreW`, `mPreV`, `mPreAt`, `kvOwnPre`: exactly the four
+  of 13.7 (`EtcdServer.leaseTimeToLive.wp_proof`, `EtcdServer.rangeStream.wp_proof`,
+  `etcd_dist.NewPeerHandler_dist.wp_proof`, `etcd_dist.Serve_dist.wp_proof`), 8 names each. None: `onBe`,
+  `srvShare`, `shareN`, `srvBeOwn`, `snapE`, the two new mvcc laws, `kvRest`.
+- **Merge points with `one-spec-m0` (03) in `NewServer.lean`/`NewServerR.lean`:** the B3 lines against
+  `4304ddaf7e` (old → new numbering). `NewServer.lean`: 4 lines inserted after 1058, `clear hNew hsv` (new 1059-1062: a comment,
+  `token_alloc`, `srvShare_alloc`), then one-line edits at old 1518, 1764, 1769, 1784, 2022, 2094, 2119, 2162, 2168,
+  2217, 2266, 2352, 2359, 2370, 2385, 2406, 2447, 2499, 2502, 2685, 2865, 2880, 2962, 3023, 3026 (new = old + 4).
+  `NewServerR.lean`: 4 lines inserted after 1169 (new 1170-1173), then one-line edits at old 1578, 1832, 1838, 1852,
+  2092, 2166, 2191, 2234, 2240, 2290, 2316, 2402, 2409, 2420, 2435, 2454, 2508, 2665, 2685, 2687, 2702, 2785, 2821,
+  2824 (new = old + 4). All in proof bodies (`γl := γlk` in the literal environments, the `kvBk`/`srvBeOwn` builds,
+  the error path's `stop_census_open` at `½`); no statement line.
+- **Next:** the row's other ½ (`srvRow`; the row `Ir` is still `fun _ => True`), after the fresh review of B3.
 - **TopLevel grep:** no `Spec/**/TopLevelRobustness.lean` or `TopLevelDefs.lean` mentions `AEnv`.
 
 **13.12.1 Update (2026-12-06, branch `imgrow7/2026-12-06` off `206f35de04`, imgrow6 with `lean` `deab4ab773`).
