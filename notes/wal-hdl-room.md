@@ -1,6 +1,39 @@
 # The WAL's layer-1 handle room: how far `wal.Reopen.specSrv.law` is from a theorem (scope probe, 2026-12-06)
 
-## START HERE (WHR-4, 2026-12-06: decision (a) foundation in `World.lean`; call sites not yet moved; build RED in `Proof/os`)
+## START HERE (WHR-5, 2026-12-06: plan item 1 written, sites partly moved; build RED at `Write.lean:1386`)
+
+- **Build (b0: `World`, `Write`, `Truncate`, `TruncateBig`, `Falloc`):** only one error, at
+  `GooseLang/Ext/Fs/Write.lean:1386:15`: "`unfold` failed to unfold `pwTokG`" in the stall arm of
+  `wp_osPWriteFinishKG` (the abort's side goal; the earlier `unfold pwTokG osTok` had already unfolded the
+  abort's premise, so `Ht` is a bare `gElem …`). Fix: write `try unfold pwTokG osTok` there, as in the
+  resize specs' stall arms. `World` (WHR-4's `wp_extStepNC`, the generalized `wp_os_stepXS/S`, and the new
+  `acc_trivial` and `wp_value_acc`) compiled; whether `Truncate`/`TruncateBig`/`Falloc` compiled is not
+  confirmed (their output is not in the filtered log). The second build (b1: `NoIoErrSpecs`, `NoIoErrResize`,
+  `Proof/os/{WriteChunks,CrashOps,CrashStOps,CrashStILLong,File__WriteAt,File__Truncate}`) was stopped
+  before it finished: **everything below except `World` is unverified.**
+- **Written (WHR-5, commit after 6dab4dd270):**
+  - `World.lean`: `acc_trivial` (`P -∗ Q -∗` the accessor that opens nothing, `Ei = E`); `wp_value_acc`
+    (`|={Ei,E}=> Φ v ⊢ |={Ei,E}=> WP v`, for the value arms).
+  - Generalized in place: `wp_osPWriteFinishKG`, `wp_osPWriteFinishK`, `wp_osFtruncateFinishK`,
+    `wp_osFtruncateFinishBig` and `wp_osFallocFinishK` take `{Ei} (hE : ↑osN ⊆ Ei)` and the accessor
+    `notCrashed -∗ |={E,Ei}=> notCrashed ∗ tok ∗ ((tok ={Ei,E}=∗ True) ∧ (∀ r, post ={Ei,E}=∗ Φ r))`.
+    The stall arm aborts (and rebuilds `tok` from `Ht` and its pure facts); the value arms use
+    `wp_value_acc` and then `icases HΦ with ⟨-, HΦ⟩`.
+  - The plain wrappers keep the old form, proved through `acc_trivial`: `wp_osPWriteFinish`,
+    `wp_osFtruncateFinish`, `wp_osFallocFinish`, `WriteChunks`' `wp_osPWriteFinishG`, and `NoIoErrSpecs`'
+    `wp_osPWriteFinishKNE`. Their callers are non-atomic (`wp_apply … as`), so their signatures are
+    unchanged. The atomic sites call the `K` forms directly (`K false`, with `rw [pwPostK_false]` or
+    `rw [rsDoneK_false, rsUndoneK_false]`).
+  - Call sites moved off `wp_atomic`, with the opening as the accessor and the abort closing it with the
+    unchanged state: `CrashOps.wp_osPWriteFinish_cf` (`cf_open`), `CrashStOps`' `PWriteFinish` and
+    `FtruncateFinish` sites (`hacc`/`CsAcc`), and `CrashStILLong`'s `FtruncateFinishBig` site.
+- **Left:** `CrashStIL` ×2 and `CrashStILG` (they go through `wp_post_condS`/`wp_ext_postS`, which need the
+  token before the step: they wait for item 2, the no-error fact moved into the step, like `ResizeAu`);
+  `ResizeAu` ×2 (item 2); the WAL's `TailWriter:263` (`wp_osPWriteFinish` inside `walInv`: switch it to
+  `K false` with `inv_nc_acc` as the accessor), `TailWriterW:335`, `TailWriterWNE` (through
+  `wp_osPWriteFinishKNE`, which also needs item 2) and `lib/durable/Write.lean`.
+
+### Earlier START HERE (WHR-4, 2026-12-06: decision (a) foundation in `World.lean`; call sites not yet moved; build RED in `Proof/os`)
 
 - **Why `wp_aunc_step` cannot be generalized at the WP level (WHR-4).** Its inner obligation is
   `α -∗ WP op @ Ei {{ … }}`: the inner WP consumes `α` (the token) before the step, so on a stall
