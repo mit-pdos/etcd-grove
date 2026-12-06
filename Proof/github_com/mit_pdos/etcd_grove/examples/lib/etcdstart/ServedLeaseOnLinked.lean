@@ -6,7 +6,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLease
 public import Proof.go_etcd_io.etcd.client.v3.AuthnServedOn
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseLinked
+public import Proof.go_etcd_io.etcd.client.v3.LeaseReadServed
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.ServedLeaseOn
 
 @[expose] public section
@@ -68,7 +68,7 @@ theorem lease_served_on (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : Re
   · rw [hon]; iexact Hrd
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ ρ.rd $$ [Hreq Hrd]
   · iframe #
-  ihave #HaLL := srvAuthLeaseLb_of_server s E ρ.rd (Or.inr ⟨γa, hγa⟩) $$ []
+  ihave #HaLL := srvAuthLeaseLb_of_server E.authOn s E ρ.rd (Or.inr ⟨γa, hγa⟩) $$ []
   · iframe #
   icases v3rpc.srvHeaderFacts_server ρ.kv.au s E ρ $$ HreqM with ⟨%cs, %ms, #Hhf⟩
   ihave ⟨#Hlrd, #Hpool⟩ := srvLeaseRd_lessorRd s E .revocable $$ Hlr
