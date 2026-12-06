@@ -24056,3 +24056,38 @@ what it meant plus the pin `kvWlIs γk none` (auth off), from the allocation.
   on every path, nothing handed back), so it does not change.
 - **Decision.** OK'd by coordinator-E (#88 7457087572), condition: every uncommitted error path decides before the
   update is opened (met: `Tx.Commit_err.spec`'s carrier), and a `nomention` on `Tx.Commit.spec` at the head.
+
+## 2026-12-06 — `mvcc.api.wsRecvOk` item 6, the Watch reply bound (e1), with `watcher.send.spec`'s cap premise (A), `victimBatchOk`'s cap (B) and `evsWf`'s doomed sublist (C) (#81 W5; helper s14e)
+
+- **Spec.** `mvcc.api.wsRecvOk` (`Spec/go_etcd_io/etcd/server/v3/storage/mvcc/ApiState.lean`, the watch guarantee);
+  and, to prove it, `mvcc.watcher.send.spec` (`Spec/.../mvcc/watcher__send.lean`), `mvcc.victimBatchOk` and
+  `mvcc.evsWf` (`Proof/.../mvcc/InvWatchStore.lean`), and the channel invariant's `mvcc.respOk`.
+- **Defect.** The guarantee says nothing of how many revisions one watch response spans, and ties a response's
+  events to the log only under `onceUpTo` (item 2). The Watch reply bound (#81, `grpc/s14w/WATCH-PLAN.md` §3 (e1))
+  needs both, unconditionally: each response's events a sublist of the notified log's, at at most `watchBatchMax`
+  (1000) revisions. `respOk` is set only in `watcher.send`'s proof, whose pre bounds neither: nothing bounds `evm`'s
+  revisions, and `evsWf`'s doomed branch (past `onceUpTo`, after a compaction at a revision that writes a key twice)
+  keeps only `evPos`.
+- **Evidence.** Go: `eventBatch.add` (`watcher_group.go:39-64`) drops events past `watchBatchMaxRevs = 1000`
+  revisions; `notify` panics on a batch of more than one revision (`watchable_store.go:484-489`); victims are resent
+  whole by `moveVictims`. Lean: `memberBatch_evRevs_le` (`mvcc/WatchBatchCap.lean`, events in revision order);
+  `sw_evsWf_step` (`SyncWatchersLemmas.lean`) already has the doomed batch as a sublist (`hsub`) and drops it.
+  `evRevs` counts distinct revisions with `eraseDups` (Lean core), not Mathlib's `dedup`, as written in the plan.
+- **Proposed change.**
+  - (e1) `wsRecvOk`'s item 1 gains, per `r ∈ rs`, `r.evs <+ logEvents σ.notifiedLog 0 σ.notifiedLog.length ∧
+    (evRevs r.evs).length ≤ watchBatchMax`; docstring item 6: "(#81, the Watch reply bound) each response's events
+    are events of the notified log, in its order, at no more than `watchBatchMax` revisions (`eventBatch.add`'s cap;
+    `notify` sends one revision)."
+  - (A) `watcher.send.spec`'s last pure premise gains `(mvcc.api.evRevs evm).length ≤ mvcc.api.watchBatchMax`.
+  - (B) `victimBatchOk` gains `(api.evRevs B.evs).length ≤ api.watchBatchMax`.
+  - (C) `evsWf`'s doomed branch gains `List.Sublist evs (watchEvents L r lo d)`.
+  - `respOk` carries the two facts of (e1) from `watcher.send` to the receiver.
+- **Reach** (`reach4m.py`; `grpc/s14w/reach-*.txt`, `grpc/s14e/reach-*.txt`): `wsRecvOk` 21 axioms through
+  `etcdWatchDnV ← watchDnT ← mvccOk ← rcvSnapG`; `respOk`, `evsWf`, `victimBatchOk` the same 21 through
+  `mvcc.api.isMvcc` (sealed, `@[no_expose]`, `Api.lean:199`); `watcher.send.spec` none. `nomention` over all roots
+  at s14e's head `9ed67a071b` (before the change): `wsRecvOk` 18 axioms, `respOk`/`evsWf`/`victimBatchOk` 21 each,
+  `evRevs`/`watchBatchMax`/`watcher.send.spec` 0. Polarity: `Serve_dist` and the server-side axioms holding the
+  store claim more (true of Go: the cap and `notify`'s one revision; non-author check by a separate helper); the
+  client axioms (`Watch_dist`, `RequestProgress_dist`, the 15 `authd.*_dist`) take the guarantee as a premise and
+  claim less.
+- **Decision.** OK coordinator-E #81 7462907276 (e1), 7465359282 (A)-(C). The onceUpTo-conditioned fallback is out.
