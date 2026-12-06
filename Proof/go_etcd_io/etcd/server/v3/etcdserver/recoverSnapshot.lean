@@ -1086,6 +1086,55 @@ theorem recoverSnapshot.wp_proofT
     (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
     hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
 
+/-- (B4-R R6, 2026-12-06) **`recoverSnapshot` at the files not torn, the recovery's open in any mode**
+(`recoverSnapshot.specM`): `wp_proofAtM`'s instance, over `specFilesR`. -/
+theorem recoverSnapshot.wp_proofM
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hVSE : wal.ValidSnapshotEntries.specFilesR (GF := GF) (hG := hG))
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.specM (GF := GF) (hG := hG) :=
+  recoverSnapshot.wp_proofAtM true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False)) hWALDir (wal.ValidSnapshotEntries.specFilesAt_R hVSE) hNSE hGT hGI
+    hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
+
+/-- (B4-R R6, 2026-12-06) **`recoverSnapshot` at the crash contract's files, maybe torn, the recovery's open in any
+mode** (`recoverSnapshot.specTM`): `wp_proofAtM`'s instance, over the server's `?` law `wal.ValidSnapshotEntries.tornLaw`. -/
+theorem recoverSnapshot.wp_proofTM
+    (hWALDir : config.ServerConfig.WALDir.spec (GF := GF) (hG := hG))
+    (hT : wal.ValidSnapshotEntries.tornLaw (GF := GF) (hG := hG))
+    (hNSE : newestSnapshotEntry.spec (GF := GF) (hG := hG))
+    (hGT : ∀ [go.BasicIntoValInj],
+      go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF) (hG := hG))
+    (hGI : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
+    (hClone : proto.CloneWalCs.spec (GF := GF) (hG := hG))
+    (hMGI : raftpb.SnapshotMetadata.GetIndex.specCC (GF := GF) (hG := hG))
+    (hSize : proto.SizeSnapshot.spec (GF := GF) (hG := hG))
+    (hCSS : raftpb.ConfState.String.spec (GF := GF) (hG := hG))
+    (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hInt : zap.Int'.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (hRSB : storage.RecoverSnapshotBackend.spec (GF := GF) (hG := hG))
+    (hSB : consistentIndex.SetBackend.spec (GF := GF) (hG := hG))
+    (hCIg : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG)) :
+    recoverSnapshot.specTM (GF := GF) (hG := hG) := fun γd img Rm =>
+  recoverSnapshot.wp_proofAtM false walFilesRT
+    (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd) hWALDir (wal.ValidSnapshotEntries.specFilesAt_T hT γd img Rm) hNSE
+    hGT hGI hClone hMGI hSize hCSS hU64 hInt hStr hInfo hRSB hSB hCIg
+
 end proof
 
 end EtcdGrove

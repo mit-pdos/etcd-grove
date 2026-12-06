@@ -21756,3 +21756,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the real tree; etcd does not use it) is where the flag would be reconsidered if it is ever added.
 - **Decision.** Approved by coordinator-E (#88 7449895886: "OK to both as posted"; the ledger entry and the SpecPlan
   mirror required with it).
+
+## 2026-12-06 — `recoverSnapshot.specM`, `recoverSnapshot.specTM`: `recoverSnapshot.specAtM`'s instances at the restart's files (not torn) and at the crash contract's files (new proved specs, instances only; B4-R R6, so that `recoverSnapshot.wp_proofAtM` is linked)
+
+- **Specs (proved, no trusted text).** New, `Spec/go_etcd_io/etcd/server/v3/etcdserver/recoverSnapshot.lean`, beside
+  `spec`/`specT`, each `specAtM` at the arguments `spec`/`specT` give `specAt` (nothing else):
+  - `recoverSnapshot.specM := recoverSnapshot.specAtM true walFilesR (fun _ => True) (fun _ => False)`;
+  - `recoverSnapshot.specTM := ∀ γd img Rm, recoverSnapshot.specAtM false walFilesRT (fun dd => snapDirInvB
+    (config.snapDirOf dd) γd img Rm) (snapSaved γd)`.
+  Proved by `recoverSnapshot.wp_proofM`/`wp_proofTM` (`wp_proofAtM` at `specFilesAt_R`/`specFilesAt_T`, as
+  `wp_proof`/`wp_proofT` are `wp_proofAt`'s). No existing statement changes: `spec`, `specT`, `specAt`, `specAtM` keep
+  their text. SpecPlan: none.
+- **Defect.** Nothing in the server's `Link` provides `recoverSnapshot.specAtM` at any files form: the Link has
+  `wp_recoverSnapshot`/`wp_recoverSnapshotT` (`specAt`'s instances), so `bootstrapBackend.wp_proofRestartAtM` (over
+  `specAtM`) cannot be linked, and `wp_proofRestartAt` (over `specAt`) stays a second copy of its proof.
+- **Before/after.** Before: `spec := specAt true walFilesR …`, `specT := ∀ γd img Rm, specAt false walFilesRT …`. After:
+  the same two, plus `specM`/`specTM`, the same arguments at `specAtM`.
+- **Uses.** `bootstrapBackend.wp_proof` takes `specM` and `wp_proofRestartT` takes `specTM`; `wp_proofRestartAt`
+  becomes `specRestartAt_of_M (wp_proofRestartAtM …)` (its hypothesis `specAtM`), its duplicate proof deleted. Link:
+  `etcdserver_recoverSnapshot+M`, `+TM` in `etc/link-lean-first-server.txt`.
+- **Decision.** Proposed by 94365971 (B4-R R6 task 1); instances of a proved spec, nothing trusted.

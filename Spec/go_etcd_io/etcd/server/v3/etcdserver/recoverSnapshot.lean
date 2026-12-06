@@ -429,6 +429,18 @@ abbrev recoverSnapshot.specT : Prop :=
     recoverSnapshot.specAt (GF := GF) (hG := hG) false walFilesRT
       (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
 
+/-- (B4-R R6, 2026-12-06, ledger "`recoverSnapshot.specM`, `recoverSnapshot.specTM`") **`recoverSnapshot.spec` with the
+recovery's open in any mode**: `recoverSnapshot.specAtM` at `spec`'s arguments (the files not torn). -/
+abbrev recoverSnapshot.specM : Prop :=
+  recoverSnapshot.specAtM (GF := GF) (hG := hG) true walFilesR (fun _ => iprop(True)) (fun _ => iprop(False))
+
+/-- (B4-R R6, 2026-12-06) **`recoverSnapshot.specT` with the recovery's open in any mode**: `recoverSnapshot.specAtM`
+at `specT`'s arguments (the crash contract's files, maybe torn). -/
+abbrev recoverSnapshot.specTM : Prop :=
+  ∀ (γd : GName) (img : w64 → Data → IProp GF) (Rm : w64 → IProp GF),
+    recoverSnapshot.specAtM (GF := GF) (hG := hG) false walFilesRT
+      (fun dd => snapDirInvB (config.snapDirOf dd) γd img Rm) (snapSaved γd)
+
 end spec
 
 end EtcdGrove
