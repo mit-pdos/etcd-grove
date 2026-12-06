@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- See the file header. -/
 abbrev branchOk.spec : Prop :=
   ∀ (x : Input) (m : InM) (fr : w64) (osl : GoSlice) (ops : List TOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m ∗ ⌜WorkIn m⌝ ∗ osl ↦*□ ops }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m ∗ ⌜WorkIn m ∧ -1 ≤ sint.Z fr⌝ ∗ osl ↦*□ ops }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.branchOk)) (Val #x)) (Val #fr)) (Val #osl))
   {{ (w : wset) (ok : Bool), RET (PairV #w #ok); wsetOwn w (branchOkL m (sint.Z fr) ops).1 ∗ ⌜ok = (branchOkL m (sint.Z fr) ops).2⌝ }}
 

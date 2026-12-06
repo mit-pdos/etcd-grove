@@ -89,9 +89,11 @@ def outOwn (y : Output) (m : OutM) : IProp GF :=
 instance outOwn_persistent (y : Output) (m : OutM) : Persistent (outOwn (GF := GF) y m) := by
   unfold outOwn; infer_instance
 
-/-- A Go `tx` holds `m`, read-only (its place as a signed integer). -/
+/-- A Go `tx` holds `m`, read-only (its place as a signed integer: `-1`, the top, or a node's
+index or after; `nodeTx` indexes the nodes after it, so a place below `-1` would let it index
+below `0`). -/
 def txOwn (t : tx) (m : TxM) : IProp GF :=
-  iprop(t.cmps' ↦*□ m.cmps ∗ t.then' ↦*□ m.thn ∗ t.els' ↦*□ m.els ∗ ⌜sint.Z t.idx' = m.idx⌝)
+  iprop(t.cmps' ↦*□ m.cmps ∗ t.then' ↦*□ m.thn ∗ t.els' ↦*□ m.els ∗ ⌜sint.Z t.idx' = m.idx ∧ -1 ≤ m.idx⌝)
 
 instance txOwn_persistent (t : tx) (m : TxM) : Persistent (txOwn (GF := GF) t m) := by
   unfold txOwn; infer_instance

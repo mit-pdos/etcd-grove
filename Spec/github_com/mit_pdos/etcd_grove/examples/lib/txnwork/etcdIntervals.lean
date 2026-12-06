@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- See the file header. -/
 abbrev etcdIntervals.spec : Prop :=
   ∀ (x : Input) (m : InM) (fr : w64) (osl : GoSlice) (ops : List TOp),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m ∗ ⌜WorkIn m⌝ ∗ osl ↦*□ ops }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m ∗ ⌜WorkIn m ∧ -1 ≤ sint.Z fr⌝ ∗ osl ↦*□ ops }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.etcdIntervals)) (Val #x)) (Val #fr)) (Val #osl))
   {{ (ps : GoSlice) (w : wset) (ok : Bool), RET (PairV (PairV #ps #w) #ok); ps ↦*□ (etcdIntervalsL m (sint.Z fr) ops).1 ∗ wsetOwn w (etcdIntervalsL m (sint.Z fr) ops).2.1 ∗ ⌜ok = (etcdIntervalsL m (sint.Z fr) ops).2.2⌝ }}
 

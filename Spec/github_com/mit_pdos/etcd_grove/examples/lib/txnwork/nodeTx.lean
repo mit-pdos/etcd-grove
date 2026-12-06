@@ -1,6 +1,7 @@
 /- Lean-first (no Rocq counterpart).
 
-`nodeTx(in, from, sub)` (txnwork.go): `nodeTxL` (a node after `from`, else the empty transaction). New.
+`nodeTx(in, from, sub)` (txnwork.go): `nodeTxL` (a node after `from`, else the empty transaction); `from` a place
+(`-1` or after: below it, a node index below `0` would panic). New.
 -/
 module
 
@@ -26,7 +27,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Assu
 /-- See the file header. -/
 abbrev nodeTx.spec : Prop :=
   ∀ (x : Input) (m : InM) (fr sub : w64),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.txnwork ∗ inOwn x m ∗ ⌜-1 ≤ sint.Z fr⌝ }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.txnwork.nodeTx)) (Val #x)) (Val #fr)) (Val #sub))
   {{ (t : tx), RET #t; txOwn t (nodeTxL m (sint.Z fr) (sint.Z sub)) }}
 
