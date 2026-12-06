@@ -281,6 +281,8 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
     iunfold srvKVInvs at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
     iunfold kvInv at HkI
+    icases HkI with ⟨#HkI, #HkISh⟩
+    have HkvM := kvMainN_sub
     iinv HkI with >Hi Hclose
     icases Hi with ⟨%L, HL, Hσ, %Hok, #Hw, HG⟩
     imod Hclose $$ [HL Hσ HG] with -
