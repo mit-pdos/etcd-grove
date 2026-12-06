@@ -1520,3 +1520,10 @@ what the old law took. A crashed directory is restarted under the crash contract
 `.stopped` case keeps `bootstrapRestartContract`. `(solo, crashed)` is gated (`hU`) today, so nothing has to supply it
 yet. When 94365971's in-place restatement of `bootstrapCrashContract` over `srvFilesLent` lands (Q5, #50 7453997344),
 this case follows it. No premise is added to theorem A: (a)'s `hRestartC` would have been one.
+
+### M3 decision 2 (etcd-grove-03, 2026-12-06): `srvModeOk` at a crashed directory
+As OS-M3d proposed, exactly the old crash law's coverage, with no premise:
+`| .stopped _, on, cmp => on = false ∧ cmp = false | .crashed _, on, _ => on = false`, and
+`cfg.AutoCompactionRetention' = W64 0` added to `bootContract … (.crashed _)`'s ties (the old law's compactor-off
+condition). The proved `(solo, stopped)` case is unchanged. A premise `¬ d.hasKind 3` is the alternative we don't take.
+`nocmp` Stage B revisits both cases.
