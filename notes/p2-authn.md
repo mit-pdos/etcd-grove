@@ -736,3 +736,159 @@ proof root. Five axioms mention them (definitions unfolded), 11 pairs:
 - **For coordinator-E (their condition, 7449032889): `Serve_dist.wp_proof` does reach `authnStoreOk` and
   `srvAuthStoreOn`.** It does so through `memberUpOn`'s `srvAuthStoreOn s E.authMode E.RD`, in its precondition, so the
   axiom claims less. The condition says to bring this back before landing; it is brought back with this record.
+
+## 8. The second tranche, redrafted against `lean` (2026-12-06; pending coordinator-E)
+
+Base: `p2-a3/2026-12-06`, which is `lean` `16615cd80f` (with `i84ii-errmap`: `propFailIs` and its seven cases,
+`InvProposer.lean:566-660`), plus B (`f59425298e`), plus the kvscw lead's two `MarshalIRR` commits cherry-picked
+(`8b72e4b881`, `8e28eac81e`; their fresh review runs separately). Nothing below is edited yet.
+
+### What changed since §5/§6: (a6) needs a condition and one more piece, (iv)
+
+**(a6) cannot be proved as approved, for two reasons.**
+
+1. **The auth store's error, for every request but `Authenticate`.** `processInternalRaftRequestOnce` calls
+   `AuthInfoFromCtx` when `r.Authenticate == nil` (the proof's `wp_join`, at `rq.authenticate = none`). Its spec gives
+   the error as `authErrVarIs`, which includes `ErrAuthNotEnabled`'s variable.
+   - In Go, `AuthInfoFromCtx` never returns it: its only returns, `store.go:339,367`, are in `Authenticate` and `CheckPassword`. But the
+     spec does not say so, and (a2) needs only the `Authenticate` request.
+   - **Proposed:** (a6)'s conjunct is conditioned on the request: `□ (⌜rq.authenticate ≠ none⌝ -∗
+     auth.authErrOf .authNotEnabled err -∗ False)`.
+   - It is persistent, because every error fact it is built from is.
+   - It claims less than the approved text. No axiom states `raftRequest.spec` (proved; `ModeSpecs.lean`'s twins
+     follow it).
+2. **raft's two errors, `ErrStopped` and `ErrProposalDropped`** (`raftPropErrIs`'s disjuncts, which `Propose` returns
+   and `processInternalRaftRequestOnce` passes on).
+   - raft's facts give them only as `errorsNewVar` (`Base.lean:278-279`, exported by (ii)'s `raft.errVarMsgs`): a
+     pointer and a WP of its `Error()`. Two such WPs on one pointer are not contradictory in the logic.
+   - Telling two `errors.New` variables apart takes their message cells (`errVarCell`, `NewVarCell.lean`;
+     `errVarApart_of`). auth's and etcdserver/errors' variables have them (`authErrMsgs`, `errorsMsgs`); raft's do
+     not.
+   - Every other source has a cell, so `AuthWhy.lean`'s `errVarCell_authErrVarIs` excludes it:
+     `ErrTooManyRequests`, `ErrRequestTooLarge`, `ErrStopped` and the four `ctxPropErrIs` (all etcdserver/errors').
+     Context's `Canceled` has a cell, and `DeadlineExceeded` is another type.
+   - The marshal's error is not an `*errorString`, by the new arm's `proto.marshalErrIs`.
+
+### (iv) raft's two errors with their message cells (new; an extension of (ii)'s law)
+
+- **`isInitialized`** (`Proof/go_etcd_io/raft/v3/Base.lean:278-279`; sealed) gains the two cells:
+  ```lean
+  -- before
+  "#ErrStoppedNew" ∷ EtcdGrove.errorsNewVar ErrStopped go!"raft: stopped" ∗
+  "#ErrPropDroppedNew" ∷ EtcdGrove.errorsNewVar ErrProposalDropped go!"raft proposal dropped" ∗
+  -- after: the same two lines, then
+  "#ErrStoppedCell" ∷ EtcdGrove.errVarCell ErrStopped go!"raft: stopped" ∗
+  "#ErrPropDroppedCell" ∷ EtcdGrove.errVarCell ErrProposalDropped go!"raft proposal dropped" ∗
+  ```
+- **`raft.errVarMsgs`** (`Spec/go_etcd_io/raft/v3/Api.lean:108`, (ii)'s law) gains the two `errVarCell`s in its
+  conclusion. `etc/api/raft.txt` is unchanged.
+- **Proof:** raft's `Init.lean` runs these two `errors.New` calls through `wp_New_errorString_cell`
+  (`NewVarCell.lean:142`, the same proof keeping the cell).
+  - The hand-written Inits of `RaftTla/` and `RaftNoAx/` change the same way.
+  - `KvRaft/`'s copy and the copies of `Base`/`Api` are regenerated (`etc/copy-part.py`, `etc/gen-raft-tla.py`).
+- **Go:** `raft.go` `ErrStopped = errors.New("raft: stopped")`; `node.go` `ErrProposalDropped = errors.New("raft
+  proposal dropped")`. Nothing writes an `errorString`'s `s` after `New`.
+- No axiom. It is a stronger fact of a proved initializer, and no axiom states `isInitialized` or the law (a
+  `nomention` run confirms it before landing).
+
+### (a6), as proposed
+
+The failure arm of `EtcdServer.raftRequest.spec` and of `processInternalRaftRequestOnce.spec` (and of their
+`ModeSpecs.lean` twins):
+```lean
+-- before (lean)
+(propFailIs err ∗ srvMaybeDeposited ρ rq)
+-- after
+(propFailIs err ∗ srvMaybeDeposited ρ rq ∗ □ (⌜rq.authenticate ≠ none⌝ -∗ auth.authErrOf .authNotEnabled err -∗ False))
+```
+- **Proof:** one lemma per source, in `AuthWhy.lean`'s `apart` section, from:
+  - `errVarCell_authErrVarIs` (etcdserver/errors' cells);
+  - raft's cells (iv);
+  - context's `Canceled` cell;
+  - `marshalErrIs`'s type.
+- The three exit macros (`exit_nodep`, `exit_dep`, `exit_dep_q`) take `#HnA` beside `#HpF`.
+- The `AuthInfoFromCtx` exit gets `#HnA` from `rq.authenticate = none`.
+- The arm's other destructurers (`Put`/`DeleteRange`/`Txn`, `ServerKV`, `ReqOn`, `AdminOn`, `InvRead`) drop it.
+
+### (a2), as approved, after (a6)
+
+Unchanged from §0 and the ledger: success `∗ ∃ rev, auth.passwordChecked (.on γa) name rev GoInterface.nil`; error
+`∗ auth.notEnabled (.on γa) err`. Its sources:
+- `CheckPassword`'s (`authnStoreOk`'s post, (a1));
+- the apply's, `appliedErrM`'s tie (a5);
+- the proposal's (a6), at `rq.authenticate = some _`.
+
+### (S1): `marshalErrIs` narrowed (`InvProposer.lean:595`; all that is left of S1)
+
+The (ii) lead's `propFailIs` (on `lean`) already names every source. What remains is its marshal case:
+```lean
+-- before (lean)
+def marshalErrIs (err : GoInterface) : IProp GF :=
+  applyErrIs err
+-- after
+def marshalErrIs (err : GoInterface) : IProp GF :=
+  iprop(applyErrIs err ∗ notCtxTree err ∗ ⌜proto.marshalErrIs err⌝ ∗ v3rpc.errMsgP err proto.marshalErrMsg)
+```
+- `propFailIs_marshal` takes the four. `piro_tail`'s marshal exit already binds them (`HaE`, `HmNc`, `HmIs`,
+  `HmMsg`) since the cherry-picked commits.
+- Readers of `marshalErrIs` as `applyErrIs` take the first conjunct.
+- If importing `MarshalIRR`'s definitions into `InvProposer` would make a cycle (`MarshalIRR.lean` imports
+  `apply.InvRequest`), `marshalErrIs` moves to a module above both.
+
+### (S2): `EtcdServer.Authenticate.spec`'s error arm says which error
+
+```lean
+/-- **`Authenticate`'s errors** (persistent): the read index's (`readErrIs`), `CheckPassword`'s or the apply's (auth
+error variables, `authErrVarIs`), the proposal's (`propFailIs`). -/
+def authnErrIs (err : GoInterface) : IProp GF :=
+  iprop(readErrIs err ∨ authErrVarIs err ∨ propFailIs err)
+```
+(a2)'s error arm `⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ auth.notEnabled (.on γa) err` gains `∗ authnErrIs err`.
+
+The message lemma is not a spec. It goes in `v3rpc`, beside `errMsgP_of_rangeErrOut`:
+```lean
+theorem errMsgP_of_authnErrIs (err : GoInterface) (hne : err ≠ GoInterface.nil) :
+    isPkgInit auth ⊢ isPkgInit etcdserver.errors -∗ isPkgInit raft -∗
+      authnErrIs err -∗ errMsgP err (fun m => m ≠ authNotEnabledDesc)
+```
+Every message differs from `authNotEnabledDesc` (`"etcdserver: authentication is not enabled"`):
+- auth's start with `auth: `. `ErrAuthNotEnabled`'s is `"auth: authentication is not enabled"`, not the gRPC
+  description.
+- etcdserver/errors' start with `etcdserver: `, and none is that text (`errorsMsgs`).
+- context's are `context canceled` and `context deadline exceeded`.
+- raft's are `raft: stopped` and `raft proposal dropped` ((ii)).
+- the marshal's satisfy `marshalErrMsg`.
+
+### (a3): the table lemma and the entry
+
+- **`authNotEnabled_of_grpcErrOut`** (§6 (W3) deferred it; `v3rpc`, beside `rangeErrDesc_of_grpcErrOut`), now over
+  `authnErrIs`:
+  ```lean
+  theorem authNotEnabled_of_grpcErrOut (M : auth.AuthMode) (e0 e : GoInterface) :
+      isPkgInit v3rpc ⊢ isPkgInit auth -∗ authnErrIs e0 -∗
+        grpcErrOut (fun m => m ≠ authNotEnabledDesc) e0 e -∗ auth.notEnabled M e0 -∗
+        ∃ m : GoString, descIs e m ∗ (⌜m = authNotEnabledDesc⌝ -∗ auth.enabledVerdict M false)
+  ```
+  - Pass-through: `e0` is a context error (`readErrIs`'s or `raftPropErrIs`'s `isCtxErr`, a leaf without `Is`), so
+    `ctxErrDescs`.
+  - Mapped: `grpcErrMapAuthOk`'s `k = ka` gives `authErrOf .authNotEnabled e0`, then `notEnabled`.
+  - Fallback: `errMsgP_of_authnErrIs`.
+- **The client contract** (`client/v3/AuthnSpec.lean:49`): `etcdAuthenticateSpecW γa` becomes the metadata form
+  `etcdAuthenticateSpecWMd γa`, with the error description's `Ψe` as `etcdUserAddSpecV`'s.
+  - Success: the token is issued (`tokIssued`), with `passwordChecked … nil`.
+  - Error: the description `authNotEnabledDesc` only under `enabledVerdict (.on γa) false`; other descriptions free.
+- **The view entry** `etcdAuthenticateSpecV Γ` (`SvcOnDefs.lean:374`) likewise. It joins `etcdSvcOn` and leaves
+  `etcdSvcRest`, and `S2Interim.lean`'s `Authenticate` arm switches to it.
+- That is a trusted change to `Serve_dist`'s table, so it gets **a fresh non-author review** (scope per 7447546812).
+- `New_user_dist` keeps its statement (a new `_D` lemma).
+- (a3)'s exact text gets its own post once (iv), (a6), (a2), S1 and S2 are built. It is read off what they give.
+
+### Proofs that change
+
+- (iv): raft `Init` ×3 (main, `RaftTla`, `RaftNoAx`) and the generated copies.
+- (a6): `processInternalRaftRequestOnce`, `raftRequest`, their `M` twins, and the arm's destructurers.
+- (a2): `EtcdServer.Authenticate`, and `AuthnOn.lean`'s users.
+- S1: `propFailIs_marshal`, `piro_tail`'s marshal exit, and `marshalErrIs`'s readers.
+- S2: `EtcdServer.Authenticate`, plus the two new lemmas.
+- (a3): `AuthnServedOn.lean`'s `etcd_authenticateHandlerOk`, `SvcOnDefs`, `S2Interim`, and the dist client's
+  `Authenticate` users.
