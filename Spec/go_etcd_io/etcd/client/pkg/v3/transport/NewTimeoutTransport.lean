@@ -27,7 +27,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **`NewTimeoutTransport(info, dt, rd, wr)`**: an error, or an `*http.Transport` that is a round
-tripper of any network `H` (`http.roundTripperOk`).
+tripper of every network `H` (`□ ∀ H, http.roundTripperOk H rt`; T5(b) (i), 2026-12-05, coordinator-E
+#89 7440624053: until then `∀ H` bound the triple, so a caller chose one network before the call).
 
 Against etcd's `client/pkg/transport/timeout_transport.go` (the fork's pin): `NewTransport(info, dt)`
 (an `*http.Transport` with `info`'s TLS configuration, `info.ClientConfig()`, or the error of reading
@@ -41,7 +42,7 @@ the predicate allows). (http-boundary-fix, 2026-11-14) Its `RoundTrip` replays a
 replayable (`http.onceOnly` false: a `GET`) on a reused connection whose response read fails, which
 may run the request's handler twice: only a handler of a request never replayed receives the
 request's ticket (`http.reqTicketOnce`), `examples/premisefix/httpreplay`. The ghost network `H`
-does not enter the Go code, and `roundTripperOk` holds of every `H`: its `RoundTrip` takes the host's
+does not enter the Go code, so one transport is a round tripper of every `H` (the post's `∀ H`): its `RoundTrip` takes the host's
 registration (`httpProtoAt`), which ties `H` to the server.
 
 (2026-11-25, `notes/axiom-review/transport-emptycn.md`) For a `TLSInfo` with no certificate and no
@@ -52,14 +53,15 @@ a second time and dereferences `pem.Decode`'s block unchecked, so a file rewritt
 panics (`issues/etcd-transport-emptycn-cert-reread-panic.md`); and with a certificate and `AllowedCN`,
 `baseConfig` logs a warning through `info.Logger`, which panics on a zero `&zap.Logger{}`. -/
 abbrev transport.NewTimeoutTransport.spec : Prop :=
-  ∀ (H : http.HttpNet GF) (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
+  ∀ (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.transport }}
     (App (App (App (App (Val (@! go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport))
       (Val #info)) (Val #dt)) (Val #rd)) (Val #wr))
   {{ (tr : Loc) (err : GoInterface), RET (PairV #tr #err);
       ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
-        http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
+        □ ∀ H : http.HttpNet GF,
+          http.roundTripperOk H (interface.mkOk (go.GoType.PointerType _root_.Perennial.net.http.Transport.ty) #tr) }}
 
 end spec
 

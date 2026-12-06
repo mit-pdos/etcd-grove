@@ -177,7 +177,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ihave %Hap := apply.deleteAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.deleteAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the delete's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
@@ -190,7 +190,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, rq', op', x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       rotate_left
       · isplitr
@@ -220,8 +220,9 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
-        · ileft; iexists hm, rq'; iframe Herr
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | ⟨-, Hdep⟩)
+        · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
+          ileft; iexists hm, rq'; iframe Herr
           isplitr
           · ipureintro; exact Hwire
           iunfold hdrBoundM; ipureintro; trivial
@@ -261,7 +262,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ihave %Hap := apply.deleteAnswerIs_nil _ _ _ _ $$ Hpo
       obtain ⟨log', rfl⟩ := Hap
       simp only [apply.deleteAnswerIs]
-      icases Hpo with ⟨Hpo, Hhdr, -⟩
+      icases Hpo with ⟨Hpo, Hhdr, #Hrt⟩
       wp_auto_lc 1
       -- the delete's result, with its token
       rw [Hrq] at Hmo
@@ -281,7 +282,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       isplitr
       · ipureintro; rfl
       iexists hm, rq', op', x, x', .applied log' false, skip
-      iframe Hpo Hhdr Hcert HMint Hwit Hcok Hrcpt
+      iframe Hpo Hhdr Hrt Hcert HMint Hwit Hcok Hrcpt
       isplitr
       rotate_left
       · isplitr
@@ -314,7 +315,7 @@ theorem EtcdServer.DeleteRange.wp_proof
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
         iframe HaE
-        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
+        icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | ⟨-, Hdep⟩)
         · ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           ileft; iexists hm, rq'; iframe Herr
           isplitr

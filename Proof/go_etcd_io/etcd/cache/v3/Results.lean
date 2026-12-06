@@ -256,7 +256,7 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
     -- the server's names and mode off, the watched logs the server's watch facts' `histLb`)
     (hWM : V.WM = v3rpc.etcdModelOfServer V.R.E γr false) (hWL : V.WL = client.srvWL V.W)
     (hH : V.W.histLb = srvApi.histLb γr false V.R.E.γs)
-    (Hrf : grpcRepliesFit) :
+    (Hrf : grpcRepliesFit) (hn : sint.Z n = (client.etcdMaxTxnOps : Int)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -294,7 +294,7 @@ theorem etcd_cache_served [HasExt reflectExt] [mvcc_sem : go_etcd_io.etcd.server
   imod (client.etcd_kv_started addr gs q p V.R.s lis V.R.E ρ γr cid mid n il im iu ims is svcs regs
     sregs [v3rpc.watchMethod pw V.R V.W] hregs
     (by intro m hm; simp only [List.mem_singleton] at hm; subst hm; exact hwreg) (by simp)
-    Hrf hnd hrd HL) $$ [Hgs Hleft]
+    Hrf hnd hrd HL hn) $$ [Hgs Hleft]
     with ⟨Htok', #Hss, #Hput, #Hrange, #Hdel, #Htxn, #Hcmp, -, -⟩
   · iframe; iframe #
   ihave #Hst := BigSepL.bigSepL_singleton.1 $$ Hss

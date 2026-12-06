@@ -32,10 +32,10 @@ variable [package_sem : go_etcd_io.bbolt.Assumptions]
 /-- `c.next()` of a writer's cursor in the top-level bucket `n` (handle `bl`, root `rt`), from a
 stack between moves: the entry `wNextTo` names, or nil, nil, `0` past the last. -/
 abbrev Cursor.next_w.specQ : Prop :=
-  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
-  wCurCtx X n bl rt → wStk nl X.v (wEs X n) bl rt ipg els pids →
+  wCurCtx X S bl rt → wStk S.isRoot nl X.v (wEs X S) bl rt ipg els pids →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       ownSliceCap elemRef stk (DFrac.own 1) ∗ wStkOwn r nl X.v rt ipg els }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"next")) (Val #()))
@@ -43,17 +43,17 @@ abbrev Cursor.next_w.specQ : Prop :=
       ∃ (stk' : GoSlice) (els' : List elemRef) (nl' : Loc → Option (Loc × Nat)),
       wtxWQ K tx r m q X ∗ c ↦ Cursor.mk bl stk' ∗ stk' ↦* els' ∗
       ownSliceCap elemRef stk' (DFrac.own 1) ∗ wStkOwn r nl' X.v rt ipg els' ∗
-      ⌜wNextPost nl' X.v (wEs X n) bl rt ipg els pids (wNextTo X.v (wEs X n) pids els) els'⌝ ∗
-      wEntKV X.v (wEs X n) (wNextTo X.v (wEs X n) pids els) k vl fl }}
+      ⌜wNextPost S.isRoot nl' X.v (wEs X S) bl rt ipg els pids (wNextTo X.v (wEs X S) pids els) els'⌝ ∗
+      wEntKV S.isRoot X.v (wEs X S) (wNextTo X.v (wEs X S) pids els) k vl fl }}
 
 /-- `c.next()` of a writer's cursor on the empty stack (unpositioned) or at the end (`wEndAt`: every
 branch last, the leaf at its count or `-1`): no level moves; nil, nil, `0`, the stack unchanged. -/
 abbrev Cursor.next_we.specQ : Prop :=
-  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (n : GoString) (bl : Loc)
+  ∀ (K : BC) (tx : Loc) (r : TxReg) (m : Bool) (q : Qp) (X : WX) (S : CurB) (bl : Loc)
     (rt : Nat) (ipg : List w8) (nl : Loc → Option (Loc × Nat)) (c : Loc) (stk : GoSlice)
     (els : List elemRef) (pids : List Nat),
-  wCurCtx X n bl rt → (els = [] ∨ (sPathR nl X.v bl rt els pids ∧
-    sLeafOK X.v ipg (wEs X n) pids els ∧ wEndAt X.v (wEs X n) pids els)) →
+  wCurCtx X S bl rt → (els = [] ∨ (sPathR nl X.v bl rt els pids ∧
+    sLeafOK S.isRoot X.v ipg (wEs X S) pids els ∧ wEndAt X.v (wEs X S) pids els)) →
   {{ wtxWQ (GF := GF) K tx r m q X ∗ c ↦ Cursor.mk bl stk ∗ stk ↦* els ∗
       wStkOwn r nl X.v rt ipg els }}
     (App (Val (c @!! go.GoType.PointerType Cursor.ty @!! go!"next")) (Val #()))

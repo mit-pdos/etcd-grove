@@ -47,19 +47,68 @@ claim out of the parked state, `walParked_lock`, and puts it back; `notes/specs-
 2026-11-14). The `false` arm rests on `ENOENT`, which the semantics gives only for a path that does not
 resolve (`ExistCallees.lean`). Conversely (2026-11-23, claim #34), with no WAL (`o = none`: the area
 holds nothing at `nm`) `Exist` answers `false` when the file system does not fail on `dir`
-(`FsNoErrAt`: `ReadDir`'s `open` then fails with `ENOENT`, `NoIoErr`'s `PathErrno`). -/
+(`FsNoErrAt`: `ReadDir`'s `open` then fails with `ENOENT`, `NoIoErr`'s `PathErrno`). (R4 item A, 2026-12-05,
+`notes/specs-only/ledger.md`) The client's update is crash-aware, in bbolt's `ncAU` shape: built given the
+generation's `notCrashed`, which its commit gives back, so that a client whose state rests on a crash-aware
+invariant (the server's keep slot, `srvFilesLent`) can open it inside; `Exist` fires it at its start step, where
+it holds the token. A plain update gives one (`au_frameR`, the token framed). -/
 abbrev wal.Exist.spec (C : WalCodec) (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (Q : Option WalDur → IProp GF) (ic : Nat),
   InArea r dir nm → NameOk nm →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
       WalFs.walAreaOk C Mr R jr r ∗ osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
       WalFs.walUnlockedTok ∗
-      AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
-        <{ WalFs.walDirIsI dir ic o, COMM Q o }> }}
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+          <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.Exist)) (Val #dir))
   {{ (b : Bool), RET #b; osPathS R r (DFrac.own qp) jr ∗ walAreaRes jr ∗ osCallPerm (callKey R r) 1 ∗
       WalFs.walUnlockedTok ∗ ∃ o : Option WalDur, Q o ∗ ⌜b = false → wal.ExistFalseOk o⌝ ∗
         ⌜o = none → FsNoErrAt dir → b = false⌝ }}
+
+open Iris.ProofMode in
+/-- **A resource framed into an atomic update's commit** (a fact of Iris's atomic updates: the frame comes back on
+an abort with the update, and with the commit): how a plain client gives `wal.Exist.spec`'s crash-aware update,
+`R := notCrashed`. -/
+theorem au_frameR {X : Type} (α β Q : X → IProp GF) (E : CoPset) (R : IProp GF) :
+    (AU <{ ∃∃ x : X, α x }> @ E, ∅ <{ β x, COMM Q x }>) ∗ R ⊢
+      AU <{ ∃∃ x : X, α x }> @ E, ∅ <{ β x, COMM R ∗ Q x }> := by
+  iintro ⟨Hau, HR⟩
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  icases Hacc with ⟨%x, Hα, Hcl⟩
+  imodintro
+  iexists x
+  iframe Hα
+  isplit
+  · iintro Hα
+    icases Hcl with ⟨Hab, -⟩
+    imod Hab $$ Hα with Hau
+    imodintro
+    iframe Hau HR
+  · iintro Hβ
+    icases Hcl with ⟨-, Hco⟩
+    imod Hco $$ Hβ with HQ
+    imodintro
+    iframe HR HQ
+
+open Iris.ProofMode in
+/-- **A plain update is a crash-aware one** (`au_frameR` at `R := notCrashed`): what a plain client of
+`wal.Exist.spec` passes. -/
+theorem wal.Exist.au_nc (dir : GoString) (ic : Nat) (Q : Option WalDur → IProp GF) :
+    (AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+        <{ WalFs.walDirIsI dir ic o, COMM Q o }>) ⊢
+      (notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+        AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI dir ic o }> @ walAuMask, ∅
+          <{ WalFs.walDirIsI dir ic o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o }>) := by
+  iintro Hau Hnc
+  iapply au_frameR $$ [Hau Hnc]
+  iframe Hau Hnc
 
 end spec
 

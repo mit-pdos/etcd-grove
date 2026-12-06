@@ -6,4 +6,5 @@
 CheckOperationsVerbose: @
 # the driver (examples/lib/lintest/perclient/perclient.go)
 perclient_runClient:
-perclient_Run: perclient_runClient CheckOperationsVerbose
+perclient_History: perclient_runClient
+perclient_Run: perclient_History CheckOperationsVerbose

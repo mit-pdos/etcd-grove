@@ -42,6 +42,8 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchMsgModel
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.WatchWire
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbRespHeader
 public import Proof.go_etcd_io.etcd.cache.v3.InvEtcdTxnOwn
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.google_golang_org.grpc.InvGrpcStream
@@ -244,11 +246,18 @@ def watchReqRecv (l : Loc) (m : WatchReqM) : IProp GF :=
     | .other => ⌜u = GoInterface.nil⌝ ∨ oneofCreate u null ∨ oneofCancel u null ∨
         oneofProgress u null)
 
-/-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only): its header (`hdrFull`, the five
-fields), the flags, the reason, and its events, each an mvcc event (`mvcc.evIs`). -/
+/-- **A `*pb.WatchResponse`** at `l` holding `m` (read-only), as its sender gives it up: its header
+frozen (protobuf's `EtcdPb.hdrRoC`, reading as `m.hdr`, no unknown fields), the flags, the reason, its own
+unknown fields nil, and its events, each an mvcc event (`mvcc.evIs`: protobuf's frozen `Event`, its runtime
+cells in protobuf's invariant, no unknown fields, since D-W). The unknown fields are pinned to `[]` (C2b,
+coordinator-E #81 7445198853; the F10 class: a sender's unknown bytes would override what the client decodes),
+not merely to protobuf-valid ones (`ufWire`), only because watch replies are built locally by the server and
+never relayed: if a relaying path (e.g. grpcproxy's watch) is ever served, the pin must become `ufWire`. -/
 def watchRespMsg (l : Loc) (m : WatchRespM) : IProp GF :=
-  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
-    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ hdrFull h m.hdr ∗
+  iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc) (hc : EtcdPb.HdrC),
+    structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦□ h ∗ EtcdPb.hdrRoC h hc ∗
+    ⌜hc.uf = [] ∧ watchHdrToM hc = m.hdr⌝ ∗
+    structFieldRef etcdserverpb.WatchResponse go!"unknownFields" l ↦□ slice.nil ∗
     structFieldRef etcdserverpb.WatchResponse go!"WatchId" l ↦□ m.watchId ∗
     structFieldRef etcdserverpb.WatchResponse go!"Created" l ↦□ m.created ∗
     structFieldRef etcdserverpb.WatchResponse go!"Canceled" l ↦□ m.canceled ∗
@@ -273,7 +282,8 @@ def hdrOwn (h : Loc) (m : HdrM) : IProp GF :=
 
 /-- **A decoded `*pb.WatchResponse`** at `l` holding `m`, owned by the receiver (the watch
 slice's unit W-C: the client's `Recv()` decodes into a fresh message): its fields and its
-header's owned, its events' slice and the events read-only (`mvcc.evIs`). -/
+header's owned, its events' slice and the events read-only (`mvcc.evIs`: protobuf's frozen `Event`s with
+no unknown fields, since D-W). -/
 def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ ∃ (h : Loc) (sl : GoSlice) (ps : List Loc),
     structFieldRef etcdserverpb.WatchResponse go!"Header" l ↦ h ∗ hdrOwn h m.hdr ∗
@@ -287,9 +297,12 @@ def watchRespRecv (l : Loc) (m : WatchRespM) : IProp GF :=
     ⌜ps.length = m.evs.length⌝ ∗ [∗list] x ∈ ps.zip m.evs, mvcc.evIs x.1 x.2)
 
 /-- **A create request's fields the client sends** at `cr` (`m`; read-only): the fields the
-server reads (`createReqOwn`'s), their contents. -/
+server reads (`createReqOwn`'s), their contents, and its unknown fields nil (the F10 class: see
+`watchReqSend`). -/
 def createReqSend (cr : Loc) (c : CreateReqM) : IProp GF :=
-  iprop(⌜cr ≠ null⌝ ∗ ∃ ks es fs : GoSlice,
+  iprop(⌜cr ≠ null⌝ ∗
+    structFieldRef etcdserverpb.WatchCreateRequest go!"unknownFields" cr ↦□ slice.nil ∗
+    ∃ ks es fs : GoSlice,
     structFieldRef etcdserverpb.WatchCreateRequest go!"Key" cr ↦□ ks ∗ ks ↦*□ c.key ∗
     structFieldRef etcdserverpb.WatchCreateRequest go!"RangeEnd" cr ↦□ es ∗ es ↦*□ c.rangeEnd ∗
     structFieldRef etcdserverpb.WatchCreateRequest go!"StartRevision" cr ↦□ c.startRev ∗
@@ -307,17 +320,26 @@ receive limit, below `2 ^ 31` bytes). The message is not `nil` (stage A of the p
 2026-11-07: a registered model's `send null m ⊢ False`; every sender builds it fresh). An `other`
 request has no oneof: Go encodes a wrapper whose inner message is `nil` as an empty inner message,
 which decodes to a non-`nil` one, so a sent wrapper of `nil` is not an `other` on the wire (the
-stage A Freeze review, W1). -/
+stage A Freeze review, W1). The unknown fields are nil at every level (the outer message, and the
+create, cancel or progress member; #81 lead 12, coordinator-E's OK, the F10 class,
+`notes/axiom-review/f10-sweep.md`): a sender's unknown bytes holding a declared field's number would
+be decoded by the server as that field (a create becoming a cancel), and would be uncounted by
+`watchReqWireLen`. Pinned to `[]`, not merely to protobuf-valid ones (`ufWire`), only because watch
+requests are built locally by the client (`watchReqLit`) and never relayed: if a relaying path (e.g.
+grpcproxy's watch) is ever verified, the pin must become `ufWire`. -/
 def watchReqSend (l : Loc) (m : WatchReqM) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗
+    structFieldRef etcdserverpb.WatchRequest go!"unknownFields" l ↦□ slice.nil ∗
     ∃ u : GoInterface, structFieldRef etcdserverpb.WatchRequest go!"RequestUnion" l ↦□ u ∗
     match m with
     | .create c => ∃ cr : Loc, oneofCreate u cr ∗ createReqSend cr c
     | .cancel id => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
         oneofCancel u cr ∗
+        structFieldRef etcdserverpb.WatchCancelRequest go!"unknownFields" cr ↦□ slice.nil ∗
         structFieldRef etcdserverpb.WatchCancelRequest go!"WatchId" cr ↦□ id
     | .progress => ∃ cr : Loc, ⌜cr ≠ null⌝ ∗
-        oneofProgress u cr
+        oneofProgress u cr ∗
+        structFieldRef etcdserverpb.WatchProgressRequest go!"unknownFields" cr ↦□ slice.nil
     | .other => ⌜u = GoInterface.nil⌝)
 
 /-- **A bound on a `*pb.WatchRequest`'s encoding** (`pbWatchRequest.wireLen`; 2026-10-30): a
@@ -526,6 +548,32 @@ abbrev pbWatchResponse : StreamMsg GF where
   send := watchRespMsg
   recv := watchRespRecv
   own l := iprop(∃ v : etcdserverpb.WatchResponse, l ↦ v)
+
+/-- `upAtW` is grpc's `upAt` at `pbWatchRequest` (as its docstring says): the bridge through which
+the watch proofs use grpc's laws of `upAt` (`srvRecvTok_upAt`, `upLb_at`) without unfolding it. -/
+theorem upAtW_eq_upAt (γ : StreamNames) (i : Nat) (m : WatchReqM) :
+    upAtW (GF := GF) γ i m = upAt (Req := pbWatchRequest) γ i m := rfl
+
+theorem upAtW_of_upAt (γ : StreamNames) (i : Nat) (m : WatchReqM) :
+    upAt (GF := GF) (Req := pbWatchRequest) γ i m ⊢ upAtW γ i m := by
+  rw [upAtW_eq_upAt]
+
+/-- One position of the up queue holds one watch request (grpc's `upAt_agree`). -/
+theorem upAtW_agree (γ : StreamNames) (i : Nat) (m m' : WatchReqM) :
+    ⊢ upAtW (GF := GF) γ i m -∗ upAtW γ i m' -∗ ⌜m = m'⌝ := by
+  rw [upAtW_eq_upAt, upAtW_eq_upAt]
+  iintro H1 H2
+  iapply (upAt_agree (Req := pbWatchRequest) γ i m m')
+  isplitl [H1]
+  · iexact H1
+  · iexact H2
+
+/-- The client's sender token knows every watch request sent (grpc's `cliSendTok_upAt`). -/
+theorem cliSendTok_upAtW (γ : StreamNames) (L : List WatchReqM) (i : Nat) (m : WatchReqM) :
+    cliSendTok (GF := GF) (Req := pbWatchRequest) γ L ∗ upAtW γ i m ⊢
+      cliSendTok (Req := pbWatchRequest) γ L ∗ ⌜L[i]? = some m⌝ := by
+  rw [upAtW_eq_upAt]
+  exact cliSendTok_upAt (Req := pbWatchRequest) γ L i m
 
 /-! ## The stream specification -/
 

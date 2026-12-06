@@ -20,6 +20,7 @@ writing the clone: `compareOwn p m` is a clone's fields, owned. `proto.Clone`'s 
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvOp
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.PbCompare
 
 @[expose] public section
 
@@ -94,6 +95,57 @@ def cmpWithRangeM (endKey : GoString) (m : CmpModel) : CmpModel := { m with rang
 /-- `cmp.WithPrefix()`: the keys with prefix `key` (`getPrefix(key)`: every key from `"\x00"`...
 for an empty key, `[0]`). -/
 def cmpWithPrefixM (m : CmpModel) : CmpModel := { m with rangeEnd := prefixRangeEnd m.key }
+
+/-! ## A comparison's model read off its content (heap-free; moved down from `TxnReqCodec.lean`) -/
+
+section content
+open EtcdPb
+
+/-- A comparison target's code read back (`CmpTarget.code`'s inverse; any other code read as `VERSION`, which
+`cmpOkM` rules out). -/
+def cmpTargetOfCode (x : w32) : CmpTarget :=
+  if x = W32 1 then .create else if x = W32 2 then .mod else if x = W32 3 then .value
+  else if x = W32 4 then .lease else .version
+
+/-- A comparison operator's code read back (`CmpOp.code`'s inverse; any other code read as `EQUAL`). -/
+def cmpOpOfCode (x : w32) : CmpOp :=
+  if x = W32 1 then .gt else if x = W32 2 then .lt else if x = W32 3 then .neq else .eq
+
+/-- The numeric operand of a comparison's oneof (`0` without one, or for a value). -/
+def cmpTUNum : Option CmpTU → w64
+  | some (.version v) => v
+  | some (.createRevision v) => v
+  | some (.modRevision v) => v
+  | some (.lease v) => v
+  | _ => W64 0
+
+/-- The value operand of a comparison's oneof (empty without one, or for a number). -/
+def cmpTUVal : Option CmpTU → GoString
+  | some (.value bs) => bs
+  | _ => []
+
+/-- **A `*pb.Compare`'s model, read off its content.** -/
+def cmpToM (c : CmpC) : CmpModel :=
+  { key := c.key, rangeEnd := c.rangeEnd, target := cmpTargetOfCode c.target, op := cmpOpOfCode c.result,
+    num := cmpTUNum c.targetUnion, val := cmpTUVal c.targetUnion }
+
+/-- The oneof's member is the target's (or none): `compareUnionAt`'s shape. -/
+def cmpTUFits : CmpTarget → Option CmpTU → Prop
+  | _, none => True
+  | .version, some (.version _) => True
+  | .create, some (.createRevision _) => True
+  | .mod, some (.modRevision _) => True
+  | .value, some (.value _) => True
+  | .lease, some (.lease _) => True
+  | _, _ => False
+
+/-- **The content facts of a comparison the old model holds**: its codes in the enumerations, its oneof's
+member the target's. -/
+def cmpOkM (c : CmpC) : Prop :=
+  (cmpTargetOfCode c.target).code = c.target ∧ (cmpOpOfCode c.result).code = c.result ∧
+    cmpTUFits (cmpTargetOfCode c.target) c.targetUnion
+
+end content
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -179,13 +231,96 @@ def compareOwn (p : Loc) (m : CmpModel) : IProp GF :=
     structFieldRef etcdserverpb.Compare go!"RangeEnd" p ↦ esl ∗ esl ↦*□ m.rangeEnd ∗
     structFieldRef etcdserverpb.Compare go!"TargetUnion" p ↦ u ∗ compareUnionAt u m)
 
-/-- The `Cmp` value `c` is a comparison modelled by `m` (its `*pb.Compare` is not nil). -/
+/-! ### Frozen comparisons (freeze at birth, #81 S6's producer side, 2026-12-05) -/
+
+open EtcdPb in
+open EtcdPb Iris.ProofMode in
+/-- A frozen oneof whose member is its target's holds `compareUnionAt` of the operands read off it. -/
+theorem cmpTUAt_compareUnionAt (iv : GoInterface) (T : CmpTarget) (tu : Option CmpTU)
+    (key re : GoString) (op : CmpOp) (h : cmpTUFits T tu) :
+    cmpTUAt (GF := GF) iv DFrac.discard DFrac.discard tu ⊢
+      compareUnionAt iv ⟨key, re, T, op, cmpTUNum tu, cmpTUVal tu⟩ := by
+  rcases tu with _ | (v | v | v | bs | v) <;> cases T <;> (try simp only [cmpTUFits] at h) <;>
+    unfold cmpTUAt compareUnionAt <;> dsimp only [cmpTUNum, cmpTUVal]
+  all_goals first
+    | (iintro %Hiv
+       isplitl []
+       · ipureintro; rfl
+       ileft; ipureintro; exact ⟨Hiv, rfl⟩)
+    | (iintro ⟨%p, %Hiv, #Hf⟩
+       isplitl []
+       · ipureintro; rfl
+       iright; iexists p; iframe Hf; ipureintro; exact Hiv.1)
+    | (iintro ⟨%p, %s, %Hiv, #Hf, #Hs⟩
+       isplitl []
+       · ipureintro; rfl
+       iright; iexists p, s; iframe Hf Hs; ipureintro; exact Hiv.1)
+
+open EtcdPb Iris.ProofMode in
+/-- **A frozen comparison holds its old view** (`cmpOkM`: its codes in the enumerations, its oneof's member
+its target's). -/
+theorem cmpRoC_compareAt (q : Loc) (x : CmpC) (h : cmpOkM x) :
+    cmpRoC (GF := GF) q x ⊢ ⌜q ≠ null⌝ ∗ compareAt q (cmpToM x) := by
+  obtain ⟨ht, hr, hf⟩ := h
+  unfold cmpRoC cmpCells cmpFields compareAt
+  dsimp only [cmpToM]
+  rw [hr, ht]
+  iintro ⟨%hq, ⟨%s3, %s4, %iv, ⟨#HR, #HT, #HK, #HE, #HU⟩, #Hk, #He, #Htu⟩, -, -⟩
+  isplitl []
+  · ipureintro; exact hq
+  iexists s3, s4, iv
+  iframe HR HT HK Hk HE He HU
+  iapply cmpTUAt_compareUnionAt iv (cmpTargetOfCode x.target) x.targetUnion x.key x.rangeEnd
+    (cmpOpOfCode x.result) hf
+  iexact Htu
+
+open EtcdPb in
+/-- **The `*pb.Compare` `p` holds `m`, frozen as protobuf's message** (`cmpRoC`, read-only for good, with
+protobuf's runtime state), with no unknown fields and the content facts of the old view (`cmpOkM`). Every
+comparison the client builds is one (the constructors' literals, frozen; `Compare`'s and `WithRange`'s/
+`WithPrefix`'s clones, written then frozen): `notes/specs-only/ledger.md`, "Txn requests frozen at birth". -/
+def compareFrozenAt (p : Loc) (m : CmpModel) : IProp GF :=
+  iprop(∃ c : CmpC, cmpRoC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)
+
+instance compareFrozenAt_persistent (p : Loc) (m : CmpModel) :
+    Persistent (compareFrozenAt (GF := GF) p m) := by
+  unfold compareFrozenAt; infer_instance
+
+open EtcdPb in
+/-- **A clone of a comparison holding `m`, owned** (`proto.Clone`'s result at `pbCmpC`: `cmpOwnC`), with no
+unknown fields and the content facts of the old view. -/
+def compareOwnFresh (p : Loc) (m : CmpModel) : IProp GF :=
+  iprop(∃ c : CmpC, cmpOwnC p c ∗ ⌜cmpToM c = m ∧ cmpOkM c ∧ c.uf = []⌝)
+
+open EtcdPb Iris.ProofMode in
+/-- **A frozen comparison holds its old view.** -/
+theorem compareFrozenAt_compareAt (p : Loc) (m : CmpModel) :
+    compareFrozenAt (GF := GF) p m ⊢ ⌜p ≠ null⌝ ∗ compareAt p m := by
+  unfold compareFrozenAt
+  iintro ⟨%c, #H, %hc⟩
+  obtain ⟨rfl, hok, -⟩ := hc
+  iapply cmpRoC_compareAt p c hok
+  iexact H
+
+/-- The `Cmp` value `c` is a comparison modelled by `m` (its `*pb.Compare` is not nil), frozen
+(`compareFrozenAt`; until 2026-12-05 the plain read-only cells, `compareAt`). -/
 def cmpAt (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) : IProp GF :=
-  iprop(⌜c.c' ≠ null⌝ ∗ compareAt c.c' m)
+  iprop(⌜c.c' ≠ null⌝ ∗ compareFrozenAt c.c' m)
 
 instance cmpAt_persistent (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) :
     Persistent (cmpAt (GF := GF) c m) := by
   unfold cmpAt; infer_instance
+
+open Iris.ProofMode in
+/-- **A `Cmp`'s old view** (the read-only cells). -/
+theorem cmpAt_compareAt (c : go_etcd_io.etcd.client.v3.Cmp) (m : CmpModel) :
+    cmpAt (GF := GF) c m ⊢ ⌜c.c' ≠ null⌝ ∗ compareAt c.c' m := by
+  unfold cmpAt
+  iintro ⟨%hn, #H⟩
+  ihave ⟨-, #H'⟩ := compareFrozenAt_compareAt c.c' m $$ H
+  isplitl []
+  · ipureintro; exact hn
+  iexact H'
 
 /-- The `[]Cmp` slice `sl` (read-only) holds comparisons modelled by `ms`, in order. -/
 def cmpsAt (sl : GoSlice) (ms : List CmpModel) : IProp GF :=

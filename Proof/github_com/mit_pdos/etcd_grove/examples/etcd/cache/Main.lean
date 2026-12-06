@@ -296,7 +296,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   wp_auto
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup with ⟨%E, %cfg, %γw, %HE, #Hreq, #Hrd, #Hsf,
     Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
-  obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HE
+  obtain ⟨HEa, HEo, HElg, HEtr, HEw, HEmto⟩ := HE
   -- `Serve(s, clientAddr)`, with the ghost step `wk_served_nd` (the KV specs and the watch server's
   -- facts at the address), the member refusal-free (D29) first
   haveI := Hms
@@ -313,14 +313,14 @@ theorem Main.wp_proof [HasExt reflectExt]
     $$ [Haddr Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
     isplitr
-    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb⟩
+    · ipureintro; exact ⟨HEtr, HEw, Hms, Hbuq, HsvOff.2, Htb, HEmto⟩
     iintro %gs %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
     iunfold etcdstart.grpcUp at Hg
     icases Hg with ⟨%C, %q, %p, %pw, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC,
       #Hgc, Hgsn, #Hq, #Hkvs, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, Hgo2, Hleft, -, #Hics⟩
-    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd⟩ := HC
+    obtain ⟨HCA, HCE, Hregs1, Hregs2, hRs, hRE, hRw, hRγ, Hnd, HCn⟩ := HC
     -- the watch server's environment is the server's: `E` is `R.E` from here on
     subst hRE
     -- (per-type stage B3) the gRPC run pools, from the serving stocks
@@ -361,7 +361,8 @@ theorem Main.wp_proof [HasExt reflectExt]
     imod (etcd_watch.wk_served_nd hP (EtcdGrove.client.srvWEnv R (etcdstart.srvWOf R.E ρ.rd false) ρ.rd go!"127.0.0.1:23873" [] null null ckPfx null ρ.rd.kv) go!"127.0.0.1:23873"
         gs q p pw srv lis R.E { ρ with wait := γw } ρ.rd cid mid C.n il im iu ims is svcs regs sregs
         Hregs1 rfl rfl hRs rfl (by simp) rfl Hms.watch_impl Hregs2 rfl rfl rfl Hrf Hnd
-        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv)
+        (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv
+        (EtcdGrove.client.sint_etcdMaxTxnOps HCn))
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
       iintro !>
@@ -749,19 +750,21 @@ theorem Main.wp_proof [HasExt reflectExt]
     -- `gresp, err := c.Get(gctx, prefix, ...)`
     icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Htok⟩
     wp_apply (wp_CGet (EM := client.etcdModelOfKV γk) c cf γrd γd _ (W64 0) gctx gcd ckPfx gOptsSl
-        ([withPrefixM, withRevM m] : List (OpFull → OpFull))) $$ [$Hlt Hcrd]
+        ([withPrefixM, withRevM m] : List (OpFull → OpFull)) (W64 0)) $$ [$Hlt Hcrd]
       as %gresp %gerr ⟨Hlt, Hcrd, Hgres⟩
     · iframe; iframe #
       isplitr
       · ipureintro; exact hgnp
-      unfold storeRevLb; rw [show sint.nat (W64 0) = 0 from rfl]; iexact Hlb0
+      isplitr
+      · unfold storeRevLb; rw [show sint.nat (W64 0) = 0 from rfl]; iexact Hlb0
+      iapply (etcdReached_zero (EM := client.etcdModelOfKV γk))
     ihave Htok := (threadTok_level0 (GF := GF)).2 $$ [Hlt Htok]
     · iframe
     (try wp_auto)
     -- `gcancel()`
     wp_apply Hgcancel
     (try wp_auto)
-    icases cacheGetResult_cases (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ _ $$ Hgres with (⟨%Hnull, Hgerr⟩ | ⟨%Hgnil, Hgok⟩)
+    icases cacheGetResult_cases (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ _ _ $$ Hgres with (⟨%Hnull, Hgerr⟩ | ⟨%Hgnil, Hgok⟩)
     · -- an error: `GetFailed`
       ihave #Prpc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
       · iPkgInit
@@ -774,7 +777,7 @@ theorem Main.wp_proof [HasExt reflectExt]
         iapply HΦ; ipureintro; right; right; right; rfl
     · -- the answer: etcd's state under the prefix at `r`, which passes `checkGet`
       subst Hgnil
-      icases cacheGetOk_rev (EM := client.etcdModelOfKV γk) _ _ _ _ _ hm0 $$ Hgok with ⟨%hdr, %kvsSl, %m', Hresp, Hkvs, Hkcap, Hst⟩
+      icases cacheGetOk_rev (EM := client.etcdModelOfKV γk) _ _ _ _ _ _ hm0 $$ Hgok with ⟨%hdr, %kvsSl, %m', Hresp, Hkvs, Hkcap, Hst⟩
       irevert Hst
       rw [Hcfe.1]
       iintro Hst

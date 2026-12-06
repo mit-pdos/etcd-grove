@@ -77,10 +77,10 @@ server's views (`E`, the request names' read names `ρ.rd` and the read names `�
 server's cluster and member ids. -/
 def etcdKVAt (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) : IProp GF :=
-  iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpec E ρ.rd cid mid) ∗
+  iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecE E ρ.rd cid mid) ∗
     isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
-    isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpec E ρ.rd γr cid mid) ∗
+    isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecE E ρ.rd γr cid mid) ∗
     isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid))
 
 instance etcdKVAt_persistent (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -93,10 +93,10 @@ rewrites with, in place of unfolding the definition). -/
 theorem etcdKVAt_eq (addr : GoString) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid : w64) :
     etcdKVAt (GF := GF) addr E ρ γr cid mid =
-      iprop(isGrpcRpc addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpec E ρ.rd cid mid) ∗
+      iprop(isGrpcRpcMd addr go!"/etcdserverpb.KV/Put" (client.etcdPutSpecE E ρ.rd cid mid) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.KV/Range" (client.etcdRangeSpecE E γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/DeleteRange" (client.etcdDeleteSpec E ρ.rd cid mid) ∗
-        isGrpcRpc addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpec E ρ.rd γr cid mid) ∗
+        isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" (client.etcdTxnSpecE E ρ.rd γr cid mid) ∗
         isGrpcRpc addr go!"/etcdserverpb.KV/Compact" (client.etcdCompactSpec E ρ.rd cid mid)) :=
   rfl
 
@@ -196,7 +196,8 @@ theorem memberUp_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : L
     memberUp (GF := GF) s ρ E₀ lg γn id m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authOn = false ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+          cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
         isServerReq s E { ρ with wait := γw } ∗ isServerRead s E ρ.rd ∗ srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
         kvServeStocks s E ρ.rd ∗
@@ -220,13 +221,14 @@ theorem memberUpOn_intro (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg : 
     (γn : NetNames GF) (id : w64) (γa : auth.AuthNames) (E : apply.AEnv GF)
     (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName) (m : lease.Mode := .none) :
     ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-        cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+        cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
       srvServeStock s E ∗ srvRunReadStock s ρ.rd ∗
       isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗
       srvAuthLb s E ∗ srvWatchBuilt s E ∗ srvServeFacts s E cfg ∗
       srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗
       ([∗list] _x ∈ List.replicate memberReadN (), srvReadReader s ρ.rd) ∗
-      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗ srvLeaseRd s E m ⊢
+      srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m ⊢
     memberUpOn (GF := GF) s ρ E₀ lg γn id γa m := by
   iintro ⟨%HEc, H⟩
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEc.2.1]; rfl
@@ -250,12 +252,13 @@ theorem memberUpOn_served (s : Loc) (ρ : ReqNames) (E₀ : apply.AEnv GF) (lg :
     memberUpOn (GF := GF) s ρ E₀ lg γn id γa m ⊢
       ∃ (E : apply.AEnv GF) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (γw : GName),
         ⌜envAgree E E₀ ∧ E.authMode = .on γa ∧ cfg.Logger' = lg ∧ cfg.TracerOptions' = slice.nil ∧
-          cfg.WatchProgressNotifyInterval' = 0⌝ ∗
+          cfg.WatchProgressNotifyInterval' = 0 ∧
+      cfg.MaxTxnOps' = W64 128⌝ ∗
         isServerReqM E.authOn s E { ρ with wait := γw } ∗ isServerReadM E.authOn s E ρ.rd ∗
         srvAuthLb s E ∗ srvServeFacts s E cfg ∗
         srvGoRes s ∗ srvLgReader s ∗ srvBemuReader s ∗ srvWatchBuilt s E ∗
         kvServeStocks s E ρ.rd ∗
-        srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.RD ∗ srvLeaseRd s E m := by
+        srvPeerCtl γn s id ∗ □ (srvTLSId s -∗ False) ∗ srvAuthStoreOn s E.authMode E.RD ∗ srvLeaseRd s E m := by
   iintro Hup
   iunfold memberUpOn at Hup
   icases Hup with ⟨%E, %cfg, %γw, %HEc, Hstk, Hrun, #Hreq, #Hrd, #Hlb, Hgo, Hlg3, -, #Hwb, #Hsf,

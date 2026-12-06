@@ -181,7 +181,7 @@ theorem raftKV_server [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Re
   ihave %hon := isServerReq_authOn s E ρ $$ Hq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
   ihave #HM := raftKV_serverM s E ρ γr c F d 0 none $$ []
   · rw [hon, isServerReqM_false, isServerReadM_false]
@@ -368,7 +368,7 @@ theorem txn_end_to_end [HasExt reflectExt]
   ihave #Hks := kvServerIs_of_at p s _ cid mid n $$ [$Hat $HKV]
   iapply (kvServer.wp_Txn p s (srvKVAns s E ρ γr c F d) cid mid n
     ctx r cs ts es) $$ [Hc Hc0 Hdep]
-  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF; ipureintro; exact ⟨Hin, Hpre⟩
+  · iframe #; simp only [srvKVAns]; iframe Hc Hc0 Hdep HF; ipureintro; exact fun _ => ⟨Hin, Hpre⟩
   inext
   iintro %resp %err ⟨Hpost, -⟩
   iapply HΦ
@@ -412,7 +412,7 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr c F d na tok $$ []
@@ -432,13 +432,21 @@ theorem put_end_to_endML [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ
     iframe
   | none =>
     simp only [hc, kvOut, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hrc, Hpe, Hrr, #Hps⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
     · ipureintro; exact Herr
     iexists e
-    iexact HA
+    iframe Hrc Hpe
+    -- (kvscw P4, #84) what the gRPC error says of the put
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    iapply putErrDesc_of_grpcErrOut o (opDepQ d) e err Hne $$ Pv Pr Pa Pe Hps Hrr Hgo
 
 /-- `put_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
 theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
@@ -462,7 +470,7 @@ theorem put_end_to_endM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ 
               putAppliedOk s E ρ.rd F o (opDepQ d) resp rv ∗
               (⌜E.authOn = true⌝ → writeGrantOn (srvTLSId s) E ρ tok (irrPut o))) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
-            srvRdCall s E γr c ∗ putErrOk s E ρ F o e)) ∗
+            srvRdCall s E γr c ∗ putErrOk s E ρ F o e ∗ putErrDesc o (opDepQ d) err)) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, Hdep, %Hpre, #HtokC⟩ HΦ
   iapply (put_end_to_endML p s E ρ γr c cid mid n ctx tok r o F d na) $$ [Hc Hc0 Hdep] HΦ
@@ -594,7 +602,8 @@ theorem txn_end_to_endML [HasExt reflectExt]
         ⌜E.authMode ≠ .any⌝ ∗ isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
         kvServerAt p s (srvKVAnsM E.authOn s E ρ γr c F d na tok) cid mid n ∗
         srvCall s ρ ctx ∗ srvRdCall s E γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode na ∗ txnReqIs r cs ts es ∗ txnReqWire r ts es ∗
-        ⌜txnInModel cs ts es⌝ ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗ ⌜kvDepPreML E.authOn ρ.kv.lm d (.txn cs ts es)⌝ ∗
+        ⌜txnAllCheck (sint.Z n) cs ts es = none → txnInModel cs ts es⌝ ∗ kvDepOwnM E.authOn s E ρ γr tok d ∗
+        ⌜txnAllCheck (sint.Z n) cs ts es = none → kvDepPreML E.authOn ρ.kv.lm d (.txn cs ts es)⌝ ∗
         □ (⌜E.authOn = true⌝ → auth.ctxToken ctx tok) }}
       (App (App (Val (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!! go!"Txn")) (Val #ctx))
         (Val #r))
@@ -616,7 +625,10 @@ theorem txn_end_to_endML [HasExt reflectExt]
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
             ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-              if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e)) ∗
+              if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗ txnRoErrIs e ∗
+                  ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
+                    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
+                iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, %Hin, Hdep, %Hpre, #HtokC⟩ HΦ
   ihave #HKV := raftKV_serverM s E ρ γr c F d na tok $$ []
@@ -625,7 +637,7 @@ theorem txn_end_to_endML [HasExt reflectExt]
   iapply (kvServer.wp_Txn p s (srvKVAnsM E.authOn s E ρ γr c F d na tok) cid mid n
     ctx r cs ts es) $$ [Hc Hc0 Hdep]
   · iframe #; simp only [srvKVAnsM]; iframe Hc Hc0 Hdep HF Hna HtokC; ipureintro
-    first | exact ⟨Hin, Hpre⟩ | exact ⟨fun _ => rfl, Hin, Hpre⟩ | exact ⟨trivial, Hin, Hpre⟩ | exact ⟨fun _ => trivial, Hin, Hpre⟩
+    exact fun h => ⟨Hin h, Hpre h⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   iapply HΦ
@@ -637,13 +649,37 @@ theorem txn_end_to_endML [HasExt reflectExt]
     iframe
   | none =>
     simp only [hc, kvOut, srvKVAnsM]
-    icases Hpost with (Hok | ⟨%Herr, %e, -, HA, -⟩)
+    icases Hpost with (Hok | ⟨%Herr, %e, %Hne, ⟨Hrc, Hlt, %t, %Ht, Hb⟩, #Hgo⟩)
     · ileft; iexact Hok
     iright
     isplitr
     · ipureintro; exact Herr
     iexists e
-    iexact HA
+    iframe Hrc Hlt
+    iexists t
+    isplitr
+    · ipureintro; exact Ht
+    -- (kvscw P4, #84) what the gRPC error says of the transaction
+    ihave #Pr : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+    · iPkgInit
+    ihave #Pa : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+    · iPkgInit
+    ihave #Pe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    ihave #Pm : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
+    · iPkgInit
+    cases hro : txn.txnReadonly t with
+    | true =>
+      simp only [hro, ↓reduceIte]
+      icases Hb with ⟨Hid, #HeR⟩
+      iframe Hid HeR
+      iapply txnRoErrDesc_of_grpcErrOut _ e err Hne $$ Pv Pm Pa Pe HeR Hgo
+    | false =>
+      simp only [hro, Bool.false_eq_true, ↓reduceIte]
+      icases Hb with ⟨Hok, Hrr, #Hps⟩
+      iframe Hok
+      iapply txnErrDesc_of_grpcErrOut t (opDepQ d) _ e err Hne (fun hM => ⟨t, Ht, hro, hM⟩)
+        $$ Pv Pr Pa Pe Hps Hrr Hgo
 
 /-- `txn_end_to_endML`'s at a request of `kvDepPreM` (no lease, plain transactions). -/
 theorem txn_end_to_endM [HasExt reflectExt]
@@ -677,13 +713,16 @@ theorem txn_end_to_endM [HasExt reflectExt]
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ ∃ e : GoInterface,
             srvRdCall s E γr c ∗ srvLeadTimeReader s ∗
             ∃ t, ⌜txnModelOf cs ts es = some t⌝ ∗
-              if txn.txnReadonly t then idCred ρ.ids 1 else txnErrOk E ρ F t e)) ∗
+              if txn.txnReadonly t then iprop(idCred ρ.ids 1 ∗ txnRoErrIs e ∗
+                  ∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
+                    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝) else
+                iprop(txnErrOk E ρ F t e ∗ txnErrDesc t (opDepQ d) err))) ∗
         go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   iintro %Φ ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, Hc, Hc0, #HF, #Hna, #Hr, #Hw, %Hin, Hdep, %Hpre, #HtokC⟩ HΦ
   iapply (txn_end_to_endML p s E ρ γr c cid mid n ctx tok r cs ts es F d na) $$ [Hc Hc0 Hdep] HΦ
   iframe #
   iframe Hc Hc0 Hdep
-  ipureintro; first | exact kvDepPreML_of_M _ _ _ _ Hpre | exact ⟨Hany, kvDepPreML_of_M _ _ _ _ Hpre⟩ | exact ⟨Hin, kvDepPreML_of_M _ _ _ _ Hpre⟩ | exact ⟨Hany, Hin, kvDepPreML_of_M _ _ _ _ Hpre⟩
+  ipureintro; first | exact fun _ => kvDepPreML_of_M _ _ _ _ Hpre | exact ⟨Hany, fun _ => kvDepPreML_of_M _ _ _ _ Hpre⟩ | exact ⟨fun _ => Hin, fun _ => kvDepPreML_of_M _ _ _ _ Hpre⟩ | exact ⟨Hany, fun _ => Hin, fun _ => kvDepPreML_of_M _ _ _ _ Hpre⟩
 
 /-- **What a successful gRPC `Put` applied** (pure; with `put_end_to_end`'s `putAppliedOk`):
 through the uber-applier's chain `alarmChain on ns cr`, the put was applied by the client model:
@@ -1675,7 +1714,7 @@ theorem etcdState_of_range (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : 
   iintro ⟨#Hsrd, Hok⟩
   iunfold rangeAnsOk at Hok
   iunfold rangeAnsOkM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1709,7 +1748,7 @@ theorem etcdState_of_txnRead (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c 
   iintro ⟨#Hsrd, Hok⟩
   iunfold txnReadAns at Hok
   iunfold txnReadAnsM at Hok
-  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres⟩
+  icases Hok with ⟨%log, -, Hnx, Hrc, %Hl, Hlin, -, Hres, -⟩
   obtain ⟨hw, h2, h3, rfl, hF⟩ := Hl
   ihave %hs := logSmall_of_receipt log hrb $$ Hrc
   imod read_kvNx s E γr log $$ [$Hsrd $Hnx] with ⟨#Hkn, %Hk⟩
@@ -1736,7 +1775,7 @@ theorem revToken_of_put (E : apply.AEnv GF) (γw : ReadNames) (on : Bool) (F : L
         etcdReached (EM := etcdModelOfServer E γw on) r := by
   iintro Hok
   iunfold putApplied at Hok
-  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, HMint, -, Hnx, -, -, -⟩
+  icases Hok with ⟨%hm, %x, %x', %l, %skip, %Hp, -, -, -, HMint, -, Hnx, -, -, -⟩
   obtain ⟨Hstep, rfl, -, -, h3⟩ := Hp
   obtain ⟨cs, hcs⟩ := put_appended o hm x x' l skip Hstep
   ihave #Hkn : srvApi.kvNx γw on x'.log $$ [Hnx]

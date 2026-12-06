@@ -614,4 +614,50 @@ theorem cfInv_crash_keep (Q : OsState → OsState → Prop) (L L' : GooseLocalGS
 
 end crash
 
+/-! ## What a crash leaves of a file's bytes -/
+
+section pure
+variable [GooseExts]
+
+/-- A crash leaves the bytes of a file whose bytes are all durable and whose size cannot move. -/
+theorem fileCrashed_dur {m : OsMeta} {dq : DFrac} {bs : List w8} {f : OsFile}
+    (hlo : m.lo = bs.length) (hhi : m.hi = bs.length)
+    (hc : FileCrashedR m [(0, dq, bs.map durB)] (some f)) : f.contents = bs := by
+  obtain ⟨-, h1, h2, hr, -, -⟩ := hc f rfl
+  have hs : f.size = bs.length := by omega
+  apply List.ext_getElem
+  · simp [OsFile.contents, hs]
+  · intro k hk1 hk2
+    simp only [OsFile.contents, List.getElem_map, List.getElem_range]
+    have hk : k < (bs.map durB).length := by simpa using hk2
+    rcases hr _ (List.mem_singleton_self _) k hk (by simp; omega) with ⟨s, hs'⟩ | ⟨hl, -⟩
+    · simp only [List.getElem_map, List.mem_singleton, Prod.mk.injEq] at hs'
+      simpa using hs'.1
+    · simp at hk hl; omega
+
+/-- **The bytes past the size of a crash's file** (B7, bbolt's `fileInitC_crash`): in a page that
+holds one of the file, each is one of the candidates the old generation's `OsMeta` knows past its size,
+or zero. -/
+theorem crashSeen_past {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
+    {rs : List (Nat × DFrac × List ByteG)} {ts : List (Nat × TokInfo)} {f : OsFile}
+    (h : CrashSeenR Q i m rs ts (some f)) :
+    ∀ b c, pageIn f.size b = true → m.size ≤ b → m.pc b = some c →
+      (∃ q, (f.cache b, q) ∈ c) ∨ f.cache b = 0 := by
+  obtain ⟨st, st', Γb, Γm, Γf, Γt, -, hcoh, hcr, -, hfo, hm, -, -, -⟩ := h
+  obtain ⟨f0, hf, hmo⟩ := hcoh.meta_some i _ hm
+  have hn : Named st'.fs.treeDur i := by
+    apply Classical.byContradiction; intro hn
+    rw [(hcr.2.2.2.2.2.2.2.1 i).2 hn] at hfo; cases hfo
+  obtain ⟨f1, f2, hf1, ⟨sz, img, -, -, hcand, rfl⟩, hf2⟩ := (hcr.2.2.2.2.2.2.2.1 i).1 hn
+  rw [hf] at hf1; cases hf1
+  rw [hfo] at hf2; cases hf2
+  intro b c hpg hb hpc
+  simp only [OsFile.ofDisk, diskByte] at hpg ⊢
+  rw [if_pos hpg]
+  rcases hcand b with ⟨q, hq⟩ | ⟨-, h0⟩
+  · exact .inl ⟨q, by rw [← hmo.pc_cand b c (by rw [← hmo.size]; exact hb) hpc]; exact hq⟩
+  · exact .inr h0
+
+end pure
+
 end Perennial

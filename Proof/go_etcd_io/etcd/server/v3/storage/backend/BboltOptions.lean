@@ -321,7 +321,7 @@ theorem optsAt_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noE
 /-! ### (G1 (β), the crash-mode `New`) The options with their sync fields known -/
 
 /-- **`optsAt` with `NoSync` and `NoGrowSync` known** (`ns`, `ngs`): what bbolt's crash-mode `Open`
-(`Open.specC`, its `optsAtSyncs`) needs, which `optsAt` forgets. -/
+(`Open.spec` (crash mode), its `optsAtSyncs`) needs, which `optsAt` forgets. -/
 def optsAtS (l : Loc) (dq : DFrac) (o : OptsM) (ns ngs : Bool) : IProp GF :=
   iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ v.NoSync' = ns ∧ v.NoGrowSync' = ngs⌝)
 
@@ -411,7 +411,7 @@ theorem optsAtS_logger (l : Loc) (o : OptsM) (ns ngs : Bool) :
   ipureintro; exact ⟨⟨fl, hfl, ⟨b1, b2, b3, rfl, b5, b6⟩, h1, h2, h3⟩, hns, hngs⟩
 
 /-- **The options of a syncing `Open`, as bbolt's** (`optsAt_bolt` with the sync fields off): bbolt's
-`optsAtSyncs`, for its crash-mode `Open.specC`. -/
+`optsAtSyncs`, for its crash-mode `Open.spec` (crash mode). -/
 theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noErr) :
     optsAtS (GF := GF) l dq o false false ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
       bbolt.optsAtSyncs l dq (o.toBolt false f) ∗

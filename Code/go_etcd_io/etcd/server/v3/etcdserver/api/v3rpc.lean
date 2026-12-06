@@ -127,6 +127,11 @@ noncomputable def headerFillingRangeStream.ty [GooseExts] [GoGlobalContext] : go
 
 attribute [irreducible] headerFillingRangeStream.ty
 
+noncomputable def nestedIntervals.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.nestedIntervals" [])
+
+attribute [irreducible] nestedIntervals.ty
+
 noncomputable def LeaseServer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.LeaseServer" [])
 
@@ -3306,7 +3311,7 @@ noncomputable def checkTxnRequest.impl [GooseExts] [GoGlobalContext] : val :=
     there is an overlap, returns an error. If no overlap, return put and delete
     sets for recursive evaluation.
 
-    go: key.go:236:6 -/
+    go: key.go:242:6 -/
 noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "reqs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string (go.GoType.StructType []))))) (Val #())))
@@ -3320,6 +3325,11 @@ noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string (go.GoType.StructType []))]))) (Val #())) (Val #()))
   (Let "puts" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType go.string (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType go.string (go.GoType.StructType []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "nested" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType nestedIntervals.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType nestedIntervals.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewIntervalTree []))) (Val #())) (Val #()))
+  (Let "later" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3424,6 +3434,93 @@ noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$key")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (Pair (Var "req") (Var "$value")))))))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType nestedIntervals.ty)))) (Var "nested"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType nestedIntervals.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad nestedIntervals.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType nestedIntervals.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType nestedIntervals.ty)))) (Var "nested")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
+  (Let "n" (App (Val (GoInstruction (GoAlloc nestedIntervals.ty))) (App (Val (GoInstruction (GoZeroVal nestedIntervals.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (App (Val (GoInstruction (StructFieldRef nestedIntervals.ty go!"delsElse"))) (Var "n")))
+  (Let "$a1" (Let "$a0" (Val #(go!"\x00"))
+  (Let "$a1" (Val #(go!""))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewStringAffineInterval []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Union"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "later"))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (App (Val (GoInstruction (StructFieldRef nestedIntervals.ty go!"delsThen"))) (Var "n")))
+  (Let "$a1" (Let "$a0" (Val #(go!"\x00"))
+  (Let "$a1" (Val #(go!""))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewStringAffineInterval []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Union"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "later"))) (Var "$a0")) (Var "$a1"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef nestedIntervals.ty go!"putsElse"))) (Var "n")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.StructType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewStringAffinePoint []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Intersects"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "later"))) (Var "$a0")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType go.string (go.GoType.StructType []))))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "dels"))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCDuplicateKey))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef nestedIntervals.ty go!"putsThen"))) (Var "n")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (map.forRange go.string (go.GoType.StructType []))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "k"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewStringAffinePoint []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Intersects"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "later"))) (Var "$a0")))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType go.string (go.GoType.StructType []))))) (Val UntypedNil))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "dels"))
+  (Let "$r2" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCDuplicateKey))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "k") (Var "$key")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore nestedIntervals.ty))) (Pair (Var "n") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Pair (Var "later") (Var "$r0")))))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty))))) (Var "reqs"))
   (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (Val #())))
   (App (App (Val (slice.forRange (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty))) (Var "$range"))
@@ -3473,12 +3570,23 @@ noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType nestedIntervals.ty)))) (Var "nested"))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (Var "putsThen"))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (Var "putsElse"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "delsThen"))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "delsElse"))
+  (App (Val (GoInstruction (CompositeLiteral nestedIntervals.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"putsThen")) (ElementExpression (go.GoType.MapType go.string (go.GoType.StructType [])) (Var "$v0"))), (KeyedElement (some (KeyField go!"putsElse")) (ElementExpression (go.GoType.MapType go.string (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement (some (KeyField go!"delsThen")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"delsElse")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty (Var "$v3")))]))))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType nestedIntervals.ty)))) (LiteralValue [(KeyedElement none (ElementExpression nestedIntervals.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType nestedIntervals.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType nestedIntervals.ty)))) (Pair (Var "nested") (Var "$r0")))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "delsElse"))
   (Let "$a1" (Let "$a0" (Val #(go!"\x00"))
   (Let "$a1" (Val #(go!""))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.NewStringAffineInterval []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Union"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "dels"))) (Var "$a0")) (Var "$a1")))))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty go!"Union"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "dels"))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "delsThen"))
   (Let "$a1" (Let "$a0" (Val #(go!"\x00"))
@@ -3679,7 +3787,7 @@ noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (Pair (Var "req") (Var "$value")))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty)))) (Pair (Var "req") (Var "$value"))))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.StructType []))))) (Pair (Var "puts") (Var "$r0")))))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestOp.ty))))) (Var "reqs"))
@@ -3755,7 +3863,7 @@ noncomputable def checkIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Pair (Var "dels") (Var "$r0")))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))
 
-/-- go: key.go:324:6 -/
+/-- go: key.go:351:6 -/
 noncomputable def checkRequestOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "u"
   (Lam "maxTxnOps"
@@ -8150,6 +8258,59 @@ attribute [instance] headerFillingRangeStream.TypeAssumptions.type_repr
   headerFillingRangeStream.TypeAssumptions.ptr_Context_unfold
   headerFillingRangeStream.TypeAssumptions.ptr_Send_unfold
 
+structure nestedIntervals [GooseExts] where
+  mk ::
+  putsThen' : GoMap
+  putsElse' : GoMap
+  delsThen' : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree
+  delsElse' : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree
+
+noncomputable instance nestedIntervals.zero_val [GooseExts] : ZeroVal nestedIntervals :=
+  ⟨nestedIntervals.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def nestedIntervals.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"putsThen" (go.GoType.MapType go.string (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"putsElse" (go.GoType.MapType go.string (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"delsThen" _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty),
+(go.field_decl.FieldDecl go!"delsElse" _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree.ty)]
+
+@[irreducible] noncomputable def nestedIntervals.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  nestedIntervals.fieldsUnsealed
+
+noncomputable instance equals_unfold_nestedIntervals [GooseExts] [GoGlobalContext] :
+    EqualsUnfold nestedIntervals.fields nestedIntervals.fieldsUnsealed :=
+  ⟨by unfold nestedIntervals.fields; rfl⟩
+
+@[reducible] noncomputable def nestedIntervals.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType nestedIntervals.fields)
+
+class nestedIntervals.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying nestedIntervals.underlying nestedIntervals
+  underlying : go.UnderlyingDirectedEq nestedIntervals.ty nestedIntervals.underlying
+  get_putsThen : ∀ (x : nestedIntervals), go.IsGoStepPureDetTagged under (StructFieldGet nestedIntervals.underlying go!"putsThen") #x (Val #(x.putsThen'))
+  set_putsThen : ∀ (x : nestedIntervals) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet nestedIntervals.underlying go!"putsThen") (PairV #x #y) (Val #(({ x with putsThen' := y } : nestedIntervals)))
+  get_putsElse : ∀ (x : nestedIntervals), go.IsGoStepPureDetTagged under (StructFieldGet nestedIntervals.underlying go!"putsElse") #x (Val #(x.putsElse'))
+  set_putsElse : ∀ (x : nestedIntervals) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet nestedIntervals.underlying go!"putsElse") (PairV #x #y) (Val #(({ x with putsElse' := y } : nestedIntervals)))
+  get_delsThen : ∀ (x : nestedIntervals), go.IsGoStepPureDetTagged under (StructFieldGet nestedIntervals.underlying go!"delsThen") #x (Val #(x.delsThen'))
+  set_delsThen : ∀ (x : nestedIntervals) (y : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree), go.IsGoStepPureDetTagged under (StructFieldSet nestedIntervals.underlying go!"delsThen") (PairV #x #y) (Val #(({ x with delsThen' := y } : nestedIntervals)))
+  get_delsElse : ∀ (x : nestedIntervals), go.IsGoStepPureDetTagged under (StructFieldGet nestedIntervals.underlying go!"delsElse") #x (Val #(x.delsElse'))
+  set_delsElse : ∀ (x : nestedIntervals) (y : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.IntervalTree), go.IsGoStepPureDetTagged under (StructFieldSet nestedIntervals.underlying go!"delsElse") (PairV #x #y) (Val #(({ x with delsElse' := y } : nestedIntervals)))
+  method_set : go.MethodSetIs nestedIntervals.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType nestedIntervals.ty) []
+
+attribute [instance] nestedIntervals.TypeAssumptions.type_repr
+  nestedIntervals.TypeAssumptions.underlying
+  nestedIntervals.TypeAssumptions.get_putsThen
+  nestedIntervals.TypeAssumptions.set_putsThen
+  nestedIntervals.TypeAssumptions.get_putsElse
+  nestedIntervals.TypeAssumptions.set_putsElse
+  nestedIntervals.TypeAssumptions.get_delsThen
+  nestedIntervals.TypeAssumptions.set_delsThen
+  nestedIntervals.TypeAssumptions.get_delsElse
+  nestedIntervals.TypeAssumptions.set_delsElse
+  nestedIntervals.TypeAssumptions.method_set
+  nestedIntervals.TypeAssumptions.ptr_method_set
+
 structure LeaseServer [GooseExts] where
   mk ::
   lg' : Loc
@@ -8968,6 +9129,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   serverStreamWithCtx_instance : serverStreamWithCtx.TypeAssumptions
   kvServer_instance : kvServer.TypeAssumptions
   headerFillingRangeStream_instance : headerFillingRangeStream.TypeAssumptions
+  nestedIntervals_instance : nestedIntervals.TypeAssumptions
   LeaseServer_instance : LeaseServer.TypeAssumptions
   KVGetter_instance : KVGetter.TypeAssumptions
   BackendGetter_instance : BackendGetter.TypeAssumptions
@@ -9082,6 +9244,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.serverStreamWithCtx_instance
   Assumptions.kvServer_instance
   Assumptions.headerFillingRangeStream_instance
+  Assumptions.nestedIntervals_instance
   Assumptions.LeaseServer_instance
   Assumptions.KVGetter_instance
   Assumptions.BackendGetter_instance

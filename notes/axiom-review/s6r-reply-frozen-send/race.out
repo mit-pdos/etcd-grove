@@ -1,0 +1,10 @@
+=== RUN   TestGrpcEndToEnd
+    s6r_test.go:1238: 200 calls of each of Put, Range, DeleteRange, Compact, Txn, LeaseRevoke and 200 KeepAlive replies, random frozen replies with admissible uf at every level: the client's decode is recv at the sent model
+    s6r_test.go:1245: Txn reply of txnRespDepth 10000 through grpc: err=<nil>
+    s6r_test.go:1245: Txn reply of txnRespDepth 10001 through grpc: err=rpc error: code = Internal desc = grpc: failed to unmarshal the received message: proto: exceeded maximum recursion depth
+--- PASS: TestGrpcEndToEnd (5.66s)
+=== RUN   TestConcurrentSharedSends
+    s6r_test.go:1309: 16 goroutines x 50: concurrent grpc Txn replies of one shared (DAG) frozen reply + concurrent direct marshals: all decode to 497-byte model
+--- PASS: TestConcurrentSharedSends (0.99s)
+PASS
+ok  	s12rs.test/s6r	7.694s

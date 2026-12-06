@@ -498,26 +498,51 @@ structure AuthNames where
   `start` -/
   rdy : GName
 
+/-- **The ghost names of an off-mode store** (#89 1d.2, B1 option (a), 2026-12-05): the revision's
+tie while auth is off. `rev`: a ghost variable at the revision, half in the store's revision
+invariant (`revCur`) and half with the store's constructor (`authOwn`), while the constructor owns the
+store; `frz`: a one-shot (a mono-nat at `0`, shot at `1`, `tpShot`) whose shot says the revision is
+frozen at `1` (what the constructor leaves: "revision stays 1 at off"). An auth on/off switch, which
+would move the revision of a store built off, revisits the frozen phase. -/
+structure OffNames where
+  rev : GName
+  frz : GName
+
+instance : Inhabited OffNames := ⟨⟨default, default⟩⟩
+
 /-- **A contract's mode** (see the file header). -/
 inductive AuthMode where
-  /-- auth disabled, never enabled: the checks pass (`NewAuthStore` on an empty backend) -/
-  | off
+  /-- auth disabled, never enabled: the checks pass (`NewAuthStore` on an empty backend); with the
+  names `γo` of the revision's tie (`OffNames`; #89 1d.2: the server's off mode is `AuthMode.off`,
+  at fixed names, every server-level use of which ignores them) -/
+  | offN (γo : OffNames)
   /-- nothing promised of the verdicts (the real store's proofs until track S) -/
   | any
   /-- the verdicts over the history `γa` -/
   | on (γa : AuthNames)
 
+/-- **The server's off mode** (#89 1d.2): the off mode at fixed names. Every server-level statement
+uses the mode only through its verdicts and `isOn`, whose off arms ignore the names; the store's
+constructor builds the store at fresh names `.offN γo` and carries its contracts here
+(`isAuthStore_offN`). -/
+abbrev AuthMode.off : AuthMode := .offN default
+
 /-- Whether the mode may refuse (the chain model's `Chain.auth on`). -/
 def AuthMode.isOn : AuthMode → Bool
-  | .off => false
+  | .offN _ => false
   | _ => true
 
-@[simp] theorem AuthMode.isOn_off : AuthMode.off.isOn = false := rfl
+@[simp] theorem AuthMode.isOn_off {γo : OffNames} : (AuthMode.offN γo).isOn = false := rfl
 @[simp] theorem AuthMode.isOn_any : AuthMode.any.isOn = true := rfl
 @[simp] theorem AuthMode.isOn_on (γa : AuthNames) : (AuthMode.on γa).isOn = true := rfl
 
-theorem AuthMode.isOn_false_iff (M : AuthMode) : M.isOn = false ↔ M = .off := by
+theorem AuthMode.isOn_false_iff (M : AuthMode) : M.isOn = false ↔ ∃ γo, M = .offN γo := by
   cases M <;> simp [AuthMode.isOn]
+
+/-- A mode that may refuse is not an off mode. -/
+theorem AuthMode.ne_offN_of_isOn {M : AuthMode} (h : M.isOn = true) (γo : OffNames) :
+    M ≠ .offN γo := by
+  rintro rfl; cases h
 
 section ghost
 variable [GooseExts] {GF : BundledGFunctors} [AllG GF]
@@ -901,7 +926,7 @@ recorded states in which it refuses (`refusedV`). -/
 def permVerdict (M : AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (key rangeEnd : GoString) (op : PermType) (err : GoInterface) : IProp GF :=
   match M with
-  | .off => iprop(⌜err = GoInterface.nil⌝)
+  | .offN _ => iprop(⌜err = GoInterface.nil⌝)
   | .any => iprop(True)
   | .on γa =>
       iprop((∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗
@@ -922,7 +947,7 @@ theorem permVerdict_any (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (key ra
 
 theorem permVerdict_off (M : AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (key rangeEnd : GoString) (op : PermType) (err : GoInterface) :
-    permVerdict (GF := GF) M info key rangeEnd op err ⊢ ⌜M = .off → err = GoInterface.nil⌝ := by
+    permVerdict (GF := GF) M info key rangeEnd op err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   cases M
   · unfold permVerdict; iintro %H; ipureintro; intro _; exact H
   · unfold permVerdict; iintro -; ipureintro; intro h; cases h
@@ -935,7 +960,7 @@ theorem permVerdict_off (M : AuthMode) (info : go_etcd_io.etcd.server.v3.auth.Au
 def adminVerdict (M : AuthMode) (ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (err : GoInterface) : IProp GF :=
   match M with
-  | .off => iprop(⌜err = GoInterface.nil⌝)
+  | .offN _ => iprop(⌜err = GoInterface.nil⌝)
   | .any => iprop(True)
   | .on γa =>
       iprop((∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗
@@ -953,7 +978,7 @@ theorem adminVerdict_any (ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo) (
 
 theorem adminVerdict_off (M : AuthMode) (ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (err : GoInterface) :
-    adminVerdict (GF := GF) M ai err ⊢ ⌜M = .off → err = GoInterface.nil⌝ := by
+    adminVerdict (GF := GF) M ai err ⊢ ⌜M.isOn = false → err = GoInterface.nil⌝ := by
   cases M
   · unfold adminVerdict; iintro %H; ipureintro; intro _; exact H
   · unfold adminVerdict; iintro -; ipureintro; intro h; cases h
@@ -963,7 +988,7 @@ theorem adminVerdict_off (M : AuthMode) (ai : Option go_etcd_io.etcd.server.v3.a
 `on γa`, some recorded state's flag. -/
 def enabledVerdict (M : AuthMode) (b : Bool) : IProp GF :=
   match M with
-  | .off => iprop(⌜b = false⌝)
+  | .offN _ => iprop(⌜b = false⌝)
   | .any => iprop(True)
   | .on γa => iprop(∃ (i : Nat) (st : AuthState), authStateAt γa i st ∗ ⌜b = st.enabled⌝)
 

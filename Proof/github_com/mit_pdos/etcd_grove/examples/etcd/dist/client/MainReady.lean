@@ -204,7 +204,8 @@ theorem MainReady.wp_proof
       have hmul' : (ns.length : Int) * sint.Z w.ops < 2 ^ 63 := by
         rw [hlen, hgn]; exact Int.lt_of_lt_of_le hmul (by decide)
       iunfold readySpec at Hready
-      wp_apply (hRC eps nodes epsL ns w.ops ready hV htb hpl hops hmul' hrb hAs) $$ [Htok Hsh] as %r -
+      have h2w : 2 * ns.length < 2 ^ 63 := by have := hpure.2.1; omega
+      wp_apply (hRC eps nodes epsL ns w.ops ready hV htb hpl hops hmul' h2w hrb hAs) $$ [Htok Hsh] as %r -
       · iframe #; iframe
       iapply HΦ; ipureintro; trivial
     · wp_func_call; wp_call; wp_auto

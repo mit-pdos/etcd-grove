@@ -352,7 +352,7 @@ theorem txn.executeTxn.wp_proof
           ∃ c : EtcdPb.RangeRespC, EtcdPb.rangeRespRoC rr0 c) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
-            mvcc.ctxErrorf e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
+            txn.txnRangeErr e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))
         with [resp err txnWrite ctx lg tv txns Htw Htrc]
       · -- the range, at the transaction's state
         have hget : GetOk stn o := hokn.1
@@ -406,13 +406,14 @@ theorem txn.executeTxn.wp_proof
           ihave #He' : mvcc.ctxErrorf (GoInterface.ok e0) $$ []
           · iunfold mvcc.ctxErrorf
             iapply go_etcd_io.etcd.cache.v3.ctxWrapErr_wrap2 $$ Hw He2
+          ihave #He'' := txn.txnRangeErr_intro e0 _ $$ He' Hw
           iright
           iexists (GoInterface.ok e0)
           isplitr
           · ipureintro; rfl
           isplitr
           · ipureintro; exact hndf
-          iframe He' txns err Htrc
+          iframe He'' txns err Htrc
           iapply (txn.mvccTxn_append_read _ γ trace kt _ (Hpre.2.2.2 hndf)) $$ Htw
         subst Herr
         -- the reply frozen (its header's ids made read-only: a nested range's header is never filled)

@@ -3,7 +3,10 @@
 # `k8s/dist`: the distributed Kubernetes theorem
 
 **One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt, reflectExt]`).
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt, netExt, reflectExt]`, each extension's own semantics,
+`etcdNetExtsReal`), for the executions that satisfy etcd's environment assumptions
+(`RobustWithAssumption etcdEnvAssumption`, below; its covered executions exclude a WAL or bbolt file, or any
+file, reaching ext4's 16 TiB limit).
 
 **For every deployment** of one etcd cluster and the two Kubernetes workloads over it (Go's
 `dist.Deployment`, `examples/k8s/dist`) -- `k ≥ 1` members, each running etcd-dist's
@@ -37,14 +40,14 @@ store's changes, the auth store's fuel). The k8s side's own caps (`2 ^ 30` threa
 store's revisions below `2 ^ 61`) are above them; the workload's operation count
 (`Clients·Ops + Watchers·WOps < 2 ^ 48`) is checked in Go.
 
-**The deployment is not a premise.** Every k8s machine's program receives the whole deployment as a Go
+**The deployment is not an assumption.** Every k8s machine's program receives the whole deployment as a Go
 value and checks it first (Go's `dist.WellFormed`: the cluster etcd-dist's well-formed deployment with no
 auth, no etcd compactor and no etcd workload; the workloads' kinds and bounds; every client machine
 address valid, distinct and apart from the members'), the members the cluster (`deployment.WellFormed`),
 returning at once if it fails; `TestWellFormed` and `TestDist` show the check passes on random
 deployments, refuses malformed ones, and the real path runs.
 
-**The premises**, classified (all etcd-dist's, at the deployment's cluster):
+**The assumptions**, classified (all etcd-dist's, at the deployment's cluster):
 - *start states*: `ServerStart` (a member's files as on disk, its data directory and WAL area empty) and
   `ClientStart` (`FsInit`) for the orchestrators and the client machines. The rest of the start (fresh
   processes, no listener, no connection) is `Robust`'s own;
@@ -59,16 +62,27 @@ deployments, refuses malformed ones, and the real path runs.
   machines' initial state, written plainly (Go reads it once, at `crypto/internal/fips140`'s `init`,
   which raft's `crypto/rand` import reaches; another value panics there or turns on FIPS 140-3 mode,
   which the models do not describe; and `crypto/sha1`, with which the deployment checks compute the
-  member ids, panics in `fips140=only` mode);
+  member ids, panics in `fips140=only` mode); *`GODEBUG` `httpmuxgo121` not `1`*, `Hmux` (#85 S4, as
+  `etcd_robust_nocrash`'s; the members' peer handler `NewPeerHandler_dist`), a condition on the machines' initial
+  state, how they are launched: under `1`, net/http's `ServeMux` routes by Go 1.21's rules and redirects with
+  `301`, which the models of the members' peer mux do not describe;
 - the instance binders: the Goose translations' `Assumptions` classes of the two programs' packages
   (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
   the `log` model.
 
-No function contract is a premise: each is a per-function axiom in the function's own file, or a
+No function contract is an assumption: each is a per-function axiom in the function's own file, or a
 theorem.
 
-**What the semantics assumes** (not premises): the file extension at `etcdFsSem` (no file operation fails
-with an I/O error, no `flock`/`mmap` error); the request ids' issue record of `idIssueExt` (no machine
+**The environment assumptions** (`etcdEnvAssumption`, on every step of the execution, on every machine;
+an execution that takes a step they exclude is covered up to that step; until 2026-12-04 the file
+extension's semantics restricted by them, `etcdFsSem`, #50): no file operation returns an I/O error where
+it could succeed (`NoIoErr`: `EIO`, `ENOSPC`, `EDQUOT`, `EINTR` and the like); **no file reaches ext4's largest file size**, 16 TiB (`NoFileMax`, 2026-12-05, #50: covered executions
+exclude a WAL or bbolt file, or any other, reaching that limit: no `pwrite` at or past `maxBytes` and no
+`ftruncate` or `fallocate` past it, on any file; such an execution is covered up to that call, which can
+only fail, not after); no `flock`,
+`mmap` or `munmap` error (`NoMapLockErr`); and every crash keeps bbolt's validating meta pages whole and the WAL's accepted
+frames as of one moment (`BoltCrashDb`, `W1`; vacuous here:
+no machine crashes). **What the semantics assumes**: the request ids' issue record of `idIssueExt` (no machine
 crashes here, so no restart's generator is in question); the feature gates' environment assumption
 (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
@@ -106,8 +120,8 @@ namespace k8s_dist
 
 open Robustness go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
-  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+attribute [local instance] etcdNetExts etcdNetExtsReal etcdNetExtsInterp etcdNetExtsReal_hasIdIssue
+  etcdNetExtsReal_hasFs etcdNetExtsReal_hasNet
 
 /-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
 Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no
@@ -116,9 +130,9 @@ def k8s_robust_nocrash.spec : Prop :=
   ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
     [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
     [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
-    -- the deployment (checked by the programs, not a premise)
+    -- the deployment (checked by the programs, not an assumption)
     (d : Deployment)
-    -- bootstrap's log at Go's peers and contexts of the cluster; the environment premises not yet discharged
+    -- bootstrap's log at Go's peers and contexts of the cluster; the environment assumptions not yet discharged
     (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
     (Henv : etcd_dist.EtcdEnv d.cluster)
     -- the machines' start states: members, orchestrators, client machines
@@ -134,8 +148,14 @@ def k8s_robust_nocrash.spec : Prop :=
     -- the run's `fips140` GODEBUG setting unset or off (raft's `crypto/rand` initializer; `crypto/sha1`, with which the programs' checks of the
     -- deployment compute the member ids, panics in `fips140=only`)
     (Hfips : crypto.fips140.godebugFips140 = go!"" ∨
-      crypto.fips140.godebugFips140 = go!"off"),
-    Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+      crypto.fips140.godebugFips140 = go!"off")
+    -- initial-state assumption of the launch: `GODEBUG` does not set `httpmuxgo121=1` (#85 S4, 7436961410,
+    -- the line approved in 7401319480; net/http's `init` reads it once: under `1` its `ServeMux` routes by Go
+    -- 1.21's rules and redirects with `301`, which the models of the members' peer mux do not describe;
+    -- `net.http.godebugHttpmuxgo121`, the setting's opaque text)
+    (Hmux : net.http.godebugHttpmuxgo121 ≠ go!"1"),
+    RobustWithAssumption etcdEnvAssumption [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads)
+      (bound := etcd_dist.etcdSteps)
 
 end k8s_dist
 end EtcdGrove

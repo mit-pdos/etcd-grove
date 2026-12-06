@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Txn.lean`. Lean-first (no Rocq coun
 -/
 module
 
+public import Proof.go_etcd_io.etcd.client.v3.TxnFrozenLaws
 public import Spec.go_etcd_io.etcd.client.v3.kv__Txn
 
 @[expose] public section
@@ -56,8 +57,8 @@ theorem kv.Txn.wp_proof : kv.Txn.spec (GF := GF) (hG := hG) := by
   ihave Hc1 := ownSliceCap_nil (V := Loc) (GF := GF)
   ihave Hc2 := ownSliceCap_nil (V := Loc) (GF := GF)
   ihave Hc3 := ownSliceCap_nil (V := Loc) (GF := GF)
-  ihave #Hcn := comparesAt_nil (GF := GF)
-  ihave #Hrn := reqOpsAt_nil (GF := GF)
+  ihave #Hcn := cmpsFrozenAt_nil (GF := GF)
+  ihave #Hrn := reqOpsFrozenAt_nil (GF := GF)
   simp only [TxnBuild.empty, TxnModel.empty, List.map_nil]
   iframe
   iframe #

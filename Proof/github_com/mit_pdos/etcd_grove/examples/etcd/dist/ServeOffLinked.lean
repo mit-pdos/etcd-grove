@@ -540,7 +540,7 @@ theorem leaseEnts_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
     iexact H
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hoff
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ []
   · iframe #
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hreq
@@ -686,7 +686,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hoff
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hks : kvSame ρ.rd.kv Γ.kv := by
     obtain ⟨h1, h2, h3, h4, -, -, h7, h8, h9, -, -, -⟩ := hk
     exact ⟨h1, h2, h3, h4, h8, h7, h9⟩
@@ -695,7 +695,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   iunfold etcdstart.grpcUpMAt at Hup
   icases Hup with ⟨%C, %q, %p, %pw, %pa, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %HC, #Hcfg,
     Hgsn, #Hq, #Hkvs, -, #Hws, #Hil, #Him, #Hiu, #Hims, #His, -, -, -, Hlis, #Hlu, #Hics⟩
-  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd⟩ := HC
+  obtain ⟨hA, hE, Hkv, -, Hwreg, hRs, hRE, hRw, -, hRm, hnd, hn⟩ := HC
   -- the member id: the peer control's and the configuration's
   iunfold etcdstart.srvPeerCtl at Hpc
   icases Hpc with ⟨%τ, #Hnm, -⟩
@@ -722,7 +722,7 @@ theorem Serve_dist.servesOff_law_holds [HasExt netExt] [HasExt reflectExt]
   · iframe #
   -- the KV entries
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid' C.n $$ Hkvs
-  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL $$ []
+  ihave #Hkvr := h_kvNR p q s E ρ ρ.rd cid mid' C.n il im iu Γ.kv hoff rfl hks Hrb62 HL (client.sint_etcdMaxTxnOps hn) $$ []
   · iframe #
     isplitr
     · ipureintro; rw [hM]; intro h; cases h

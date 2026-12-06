@@ -25,10 +25,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 /-- **`as.GenTokenPrefix()`** (`as.tokenProvider.genTokenPrefix()`): a prefix with no space
-(`tokPrefixOk`) and no error, the provider's (`tokenProviderOk`'s `genTokenPrefix` clause). -/
+(`tokPrefixOk`) and no error, the provider's (`tokenProviderOk`'s `genTokenPrefix` clause). Not in the
+off modes (`M.isOn = true`; #89 1d.2 N3: off, the store's invariant holds no provider contract;
+`EtcdServer.Authenticate` reaches it only after `CheckPassword`, which fails when auth is disabled). -/
 abbrev auth.authStore.GenTokenPrefix.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : AuthMode),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
+      ⌜M.isOn = true⌝ }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"GenTokenPrefix")) (Val #()))
   {{ (s : GoString) (err : GoInterface), RET (PairV #s #err);
       ⌜err = GoInterface.nil ∧ tokPrefixOk s⌝ }}

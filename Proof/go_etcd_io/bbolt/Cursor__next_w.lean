@@ -69,7 +69,7 @@ theorem we_noMove (nl : Loc → Option (Loc × Nat)) (v : View) (b : Loc) (rt : 
 theorem Cursor.next_we.wp_proofQ
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG)) :
     Cursor.next_we.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt ipg nl c stk els pids hc hst
+  intro K tx r m q X S bl rt ipg nl c stk els pids hc hst
   wp_start as ⟨Hw, Hc, Hs, #Hown⟩
   icases wtxWQ_pkgInit K tx r m q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
@@ -106,14 +106,14 @@ theorem Cursor.next_we.wp_proofQ
     icases ownSlice_elem_acc (sint.Z (W64 ((kk : Int) - 1))) els[kk - 1] _ _ els (by omega)
       hget $$ Hs with ⟨He, Hsback⟩
     wp_auto
-    wp_apply WNext.wp_lvl_count hCnt K tx r m q X n bl rt ipg nl els pids hc hp hlo (kk - 1) hkl
+    wp_apply WNext.wp_lvl_count hCnt K tx r m q X S bl rt ipg nl els pids hc hp hlo (kk - 1) hkl
       els[kk - 1] (by simp) _ $$ [Hw He] as ⟨Hw, He, %H63⟩
     · iframe; iframe #
-    have hcm : sint.Z (W64 (WNext.cntAt X.v (wEs X n) pids els (kk - 1) : Int) - W64 1) =
-        (WNext.cntAt X.v (wEs X n) pids els (kk - 1) : Int) - 1 := by word
+    have hcm : sint.Z (W64 (WNext.cntAt X.v (wEs X S) pids els (kk - 1) : Int) - W64 1) =
+        (WNext.cntAt X.v (wEs X S) pids els (kk - 1) : Int) - 1 := by word
     try wp_auto
     rw [hcm]
-    rw [decide_eq_false (we_noMove nl X.v bl rt (wEs X n) pids els hp hend (kk - 1) hkl _ (by simp) H63)]
+    rw [decide_eq_false (we_noMove nl X.v bl rt (wEs X S) pids els hp hend (kk - 1) hkl _ (by simp) H63)]
     wp_auto
     ihave Hs := Hsback $$ He
     rw [show els.set (sint.Z (W64 ((kk : Int) - 1))).toNat els[kk - 1] = els by
@@ -154,10 +154,10 @@ theorem Cursor.next_w.wp_proofQ
     (hkv : Cursor.keyValue_ws.specQ (GF := GF) (hG := hG))
     (hCnt : internal.common.Page.Count.spec (GF := GF) (hG := hG)) :
     Cursor.next_w.specQ (GF := GF) (hG := hG) := by
-  intro K tx r m q X n bl rt ipg nl c stk els pids hc hst
+  intro K tx r m q X S bl rt ipg nl c stk els pids hc hst
   have hok := hc.1
   have hv : viewWF X.v := hok.2.2.2.2.2.2.2
-  obtain ⟨B, hB⟩ := PubW.bktLoc_rec X hok n bl hc.2.1
+  obtain ⟨B, hB⟩ := WBridge.wCurCtx_rec hc
   wp_start as ⟨Hw, Hc, Hs, Hcap, #Hown⟩
   icases wtxWQ_pkgInit K tx r m q X $$ Hw with ⟨Hw, #Hpkg⟩
   ihave #Hcom : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt.internal.common $$ []
@@ -167,10 +167,10 @@ theorem Cursor.next_w.wp_proofQ
       (nl1 : Loc → Option (Loc × Nat)),
       "Hw" ∷ wtxWQ K tx r m q X ∗ "Hcc" ∷ c ↦ Cursor.mk bl stk1 ∗ "Hs" ∷ stk1 ↦* els1 ∗
       "Hcap" ∷ ownSliceCap elemRef stk1 (DFrac.own 1) ∗ "Hown" ∷ wStkOwn r nl1 X.v rt ipg els1 ∗
-      "%Hinv" ∷ ⌜wStk nl1 X.v (wEs X n) bl rt ipg els1 pids1 ∧
-        wNextTo X.v (wEs X n) pids1 els1 = wNextTo X.v (wEs X n) pids els ∧
+      "%Hinv" ∷ ⌜wStk S.isRoot nl1 X.v (wEs X S) bl rt ipg els1 pids1 ∧
+        wNextTo X.v (wEs X S) pids1 els1 = wNextTo X.v (wEs X S) pids els ∧
         ((els1 = els ∧ pids1 = pids ∧ nl1 = nl) ∨
-         (leafIdx els1 = 0 ∧ leafCnt X.v (wEs X n) pids1 els1 = 0))⌝ : IProp GF) $$ [Hw Hc Hs Hcap]
+         (leafIdx els1 = 0 ∧ leafCnt X.v (wEs X S) pids1 els1 = 0))⌝ : IProp GF) $$ [Hw Hc Hs Hcap]
   · iexists stk, els, pids, nl
     simp only [named]
     iframe
@@ -192,7 +192,7 @@ theorem Cursor.next_w.wp_proofQ
     rw [show sint.nat stk1.len = (sint.Z stk1.len).toNat from rfl] at h1; omega
   ihave IH2 : (∃ (kk : Nat), "i" ∷ i_ptr ↦ W64 ((kk : Int) - 1) ∗ "Hs" ∷ stk1 ↦* els1 ∗
       "Hw" ∷ wtxWQ K tx r m q X ∗
-      "%Hu" ∷ ⌜kk ≤ els1.length ∧ WNext.scanOK X.v (wEs X n) pids1 els1 kk⌝ : IProp GF) $$ [i Hs Hw]
+      "%Hu" ∷ ⌜kk ≤ els1.length ∧ WNext.scanOK X.v (wEs X S) pids1 els1 kk⌝ : IProp GF) $$ [i Hs Hw]
   · iexists els1.length
     simp only [named]
     iframe
@@ -210,17 +210,17 @@ theorem Cursor.next_w.wp_proofQ
     icases ownSlice_elem_acc (sint.Z (W64 ((kk : Int) - 1))) els1[kk - 1] _ _ els1 (by omega)
       hget $$ Hs with ⟨He, Hsback⟩
     wp_auto
-    wp_apply WNext.wp_lvl_count hCnt K tx r m q X n bl rt ipg nl1 els1 pids1 hc hp1 hlo1 (kk - 1)
+    wp_apply WNext.wp_lvl_count hCnt K tx r m q X S bl rt ipg nl1 els1 pids1 hc hp1 hlo1 (kk - 1)
       hkl els1[kk - 1] (by simp) _ $$ [Hw He] as ⟨Hw, He, %H63⟩
     · iframe; iframe #
-    have hcm : sint.Z (W64 (WNext.cntAt X.v (wEs X n) pids1 els1 (kk - 1) : Int) - W64 1) =
-        (WNext.cntAt X.v (wEs X n) pids1 els1 (kk - 1) : Int) - 1 := by word
+    have hcm : sint.Z (W64 (WNext.cntAt X.v (wEs X S) pids1 els1 (kk - 1) : Int) - W64 1) =
+        (WNext.cntAt X.v (wEs X S) pids1 els1 (kk - 1) : Int) - 1 := by word
     try wp_auto
     rw [hcm]
-    have hix := WNext.cntAt_idx nl1 X.v (wEs X n) bl rt ipg els1 pids1 hw1 (kk - 1) hkl els1[kk - 1] (List.getElem?_eq_getElem hkl)
+    have hix := WNext.cntAt_idx nl1 X.v (wEs X S) bl rt ipg els1 pids1 hw1 (kk - 1) hkl els1[kk - 1] (List.getElem?_eq_getElem hkl)
     have hsz := idx_sint els1[kk - 1].index' _ H63 hix
     by_cases hlt : sint.Z els1[kk - 1].index' <
-        (WNext.cntAt X.v (wEs X n) pids1 els1 (kk - 1) : Int) - 1
+        (WNext.cntAt X.v (wEs X S) pids1 els1 (kk - 1) : Int) - 1
     · rw [decide_eq_true hlt]
       wp_auto
       ihave Hs := Hsback $$ He
@@ -266,7 +266,7 @@ theorem Cursor.next_w.wp_proofQ
       subst hE hP
       rw [hx0'] at hsz hlt hix
       have hcntlt : x0.index'.toNat + 1 <
-          WNext.cntAt X.v (wEs X n) (P ++ p :: U) (E ++ x0 :: T) (kk - 1) := by omega
+          WNext.cntAt X.v (wEs X S) (P ++ p :: U) (E ++ x0 :: T) (kk - 1) := by omega
       have hidx' : x'.index'.toNat = x0.index'.toNat + 1 := by
         subst hx'
         show (x0.index' + W64 1).toNat = _
@@ -277,17 +277,17 @@ theorem Cursor.next_w.wp_proofQ
         omega
       obtain ⟨hpre, hpath⟩ := WNext.trunc_prefix nl1 X.v hv bl rt E T x0 x' P U p hPE hp1
         (by rw [hx']) (by rw [hx']) (fun hT pg hpg => by
-          rw [hidx', ← WNext.cntAt_br X.v (wEs X n) (P ++ p :: U) (E ++ x0 :: T) (kk - 1) p pg
+          rw [hidx', ← WNext.cntAt_br X.v (wEs X S) (P ++ p :: U) (E ++ x0 :: T) (kk - 1) p pg
             (by cases T with | nil => exact absurd rfl hT | cons _ _ => simp only [List.length_append, List.length_cons]; omega) hp0 hpg]
           exact hcntlt)
       have hleafok : sPathR nl1 X.v bl rt (E ++ [x']) (P ++ [p]) →
-          sLeafOK X.v ipg (wEs X n) (P ++ [p]) (E ++ [x']) := fun h => by
+          sLeafOK S.isRoot X.v ipg (wEs X S) (P ++ [p]) (E ++ [x']) := fun h => by
         obtain ⟨rfl, rfl⟩ := hpath h
-        exact WNext.sLeafOK_snoc X.v ipg (wEs X n) E (P ++ [p]) x0 x' (by simp; omega)
+        exact WNext.sLeafOK_snoc X.v ipg (wEs X S) E (P ++ [p]) x0 x' (by simp; omega)
           (by rw [hx']) hlo1
       ihave #Hown' := WNext.wStkOwn_trunc r nl1 X.v rt ipg E T x0 x' (by rw [hx']) (by rw [hx'])
         $$ Hown1
-      wp_apply hg K tx r m q X n bl rt ipg nl1 c _ (E ++ [x']) (P ++ [p]) hc hpre hleafok
+      wp_apply hg K tx r m q X S bl rt ipg nl1 c _ (E ++ [x']) (P ++ [p]) hc hpre hleafok
         $$ [Hw Hcc Hs Hcap] as ⟨%stk2, %R, %Q, %nl2, Hw, Hcc, Hs, Hcap, #Hown2, %Hres⟩
       · iframe; iframe #
       obtain ⟨hp2, hlo2, hR⟩ := Hres
@@ -295,11 +295,11 @@ theorem Cursor.next_w.wp_proofQ
       · iframe; iframe #
       have hp1X := WGoFirst.sPathR_congr nl1 (WGoFirst.nlX X) X.v bl rt _ _ Hag1 hp1
       have hp2X := WGoFirst.sPathR_congr nl2 (WGoFirst.nlX X) X.v bl rt _ _ Hag2 hp2
-      obtain ⟨hpos, hon⟩ := WNext.found X n bl rt B hc hB (wEs X n) (WGoFirst.nlX X) E T x0 x'
+      obtain ⟨hpos, hon⟩ := WNext.found X S bl rt B hc hB (wEs X S) (WGoFirst.nlX X) E T x0 x'
         P U p hPE hp1X hw1.2.2 (by rw [← hkE]; exact Hu.2) hidx'
         (fun hT => by
           subst hT
-          rw [← WNext.cntAt_leaf X.v (wEs X n) _ _ (kk - 1) (by simp; omega)]
+          rw [← WNext.cntAt_leaf X.v (wEs X S) _ _ (kk - 1) (by simp; omega)]
           exact hcntlt) R Q hR hp2X
       ihave %Hsl2 := ownSlice_len _ _ _ $$ Hs
       have hl2 : 0 < (E ++ [x'] ++ R).length := by simp; omega
@@ -323,14 +323,14 @@ theorem Cursor.next_w.wp_proofQ
       icases ownSlice_elem_acc (sint.Z (stk2.len - W64 1)) y _ _ (E ++ [x'] ++ R) (by omega) hgl
         $$ Hs with ⟨He2, Hsback2⟩
       wp_auto
-      wp_apply WNext.wp_lvl_count hCnt K tx r m q X n bl rt ipg nl2 (E ++ [x'] ++ R)
+      wp_apply WNext.wp_lvl_count hCnt K tx r m q X S bl rt ipg nl2 (E ++ [x'] ++ R)
         (P ++ [p] ++ Q) hc hp2 hlo2 _ (by omega) y hyj _ $$ [Hw He2] as ⟨Hw, He2, %H63'⟩
       · iframe; iframe #
-      rw [WNext.cntAt_leaf X.v (wEs X n) _ _ _ (by omega)] at H63' ⊢
+      rw [WNext.cntAt_leaf X.v (wEs X S) _ _ _ (by omega)] at H63' ⊢
       ihave Hs := Hsback2 $$ He2
       rw [list_set_lookup_self _ _ _ hgl]
-      by_cases hc0 : leafCnt X.v (wEs X n) (P ++ [p] ++ Q) (E ++ [x'] ++ R) = 0
-      · rw [show W64 (leafCnt X.v (wEs X n) (P ++ [p] ++ Q) (E ++ [x'] ++ R) : Int) = W64 0 by
+      by_cases hc0 : leafCnt X.v (wEs X S) (P ++ [p] ++ Q) (E ++ [x'] ++ R) = 0
+      · rw [show W64 (leafCnt X.v (wEs X S) (P ++ [p] ++ Q) (E ++ [x'] ++ R) : Int) = W64 0 by
           rw [hc0]; rfl]
         wp_auto
         wp_for_post
@@ -347,20 +347,20 @@ theorem Cursor.next_w.wp_proofQ
           · exact h
         refine ⟨⟨hp2, hlo2, by omega⟩, ?_, Or.inr ⟨hli0, hc0⟩⟩
         rw [← htgt, ← hpos]; unfold wNextTo; rw [if_neg (by omega)]
-      · rw [decide_eq_false (show W64 (leafCnt X.v (wEs X n) (P ++ [p] ++ Q) (E ++ [x'] ++ R) : Int)
+      · rw [decide_eq_false (show W64 (leafCnt X.v (wEs X S) (P ++ [p] ++ Q) (E ++ [x'] ++ R) : Int)
             ≠ W64 0 by
           intro h; apply hc0; have := congrArg BitVec.toNat h
           rw [WBridge.W64_toNat_lt _ (by omega)] at this; simpa using this)]
         wp_auto
-        have hli : leafIdx (E ++ [x'] ++ R) < leafCnt X.v (wEs X n) (P ++ [p] ++ Q) (E ++ [x'] ++ R) := by
+        have hli : leafIdx (E ++ [x'] ++ R) < leafCnt X.v (wEs X S) (P ++ [p] ++ Q) (E ++ [x'] ++ R) := by
           rcases hon with h | ⟨-, h⟩
           · exact h
           · exact absurd h hc0
-        wp_apply hkv K tx r m q X n bl rt ipg nl2 c stk2 _ _ hc hp2 hlo2 (Or.inl (by omega))
+        wp_apply hkv K tx r m q X S bl rt ipg nl2 c stk2 _ _ hc hp2 hlo2 (Or.inl (by omega))
           $$ [Hw Hcc Hs] as %k %vl %fl ⟨Hw, Hcc, Hs, Hkv⟩
         · iframe; iframe #
-        have hpos' : stackPos X.v (wEs X n) (P ++ [p] ++ Q) (E ++ [x'] ++ R) =
-            wNextTo X.v (wEs X n) pids els := by rw [hpos, htgt]
+        have hpos' : stackPos X.v (wEs X S) (P ++ [p] ++ Q) (E ++ [x'] ++ R) =
+            wNextTo X.v (wEs X S) pids els := by rw [hpos, htgt]
         rw [if_pos hli, hpos']
         try wp_auto
         wp_for_post
@@ -386,7 +386,7 @@ theorem Cursor.next_w.wp_proofQ
       · iExactEq i; congr 1
         rw [show ((kk - 1 : Nat) : Int) = (kk : Int) - 1 by omega]; word
       · ipureintro
-        refine ⟨by omega, WNext.scanOK_step nl1 X.v bl rt (wEs X n) pids1 els1 hp1 (kk - 1) hkl
+        refine ⟨by omega, WNext.scanOK_step nl1 X.v bl rt (wEs X S) pids1 els1 hp1 (kk - 1) hkl
           (by rw [Nat.sub_add_cancel hk1]; exact Hu.2) els1[kk - 1] (List.getElem?_eq_getElem hkl)
           (by omega)⟩
   · have hk0 : kk = 0 := by
@@ -401,7 +401,7 @@ theorem Cursor.next_w.wp_proofQ
     iapply HΦ
     iexists stk1, els1, nl1
     have hne : els1 ≠ [] := hp1.1
-    obtain ⟨hge, hend⟩ := WNext.scan_none X.v (wEs X n) pids1 els1 hp1.2.1 hne Hu.2 hw1.2.2
+    obtain ⟨hge, hend⟩ := WNext.scan_none X.v (wEs X S) pids1 els1 hp1.2.1 hne Hu.2 hw1.2.2
     rw [htgt] at hge
     iframe
     isplitr
@@ -409,7 +409,7 @@ theorem Cursor.next_w.wp_proofQ
     isplitr
     · ipureintro
       refine ⟨pids1, hp1, hlo1, Or.inr ⟨hge, ?_⟩⟩
-      by_cases hli : leafIdx els1 < leafCnt X.v (wEs X n) pids1 els1
+      by_cases hli : leafIdx els1 < leafCnt X.v (wEs X S) pids1 els1
       · rcases hcase with ⟨rfl, rfl, rfl⟩ | ⟨h0, h0'⟩
         · exact Or.inl ⟨rfl, rfl, hli⟩
         · omega

@@ -227,6 +227,9 @@ attribute [irreducible] gen.ty
 @[reducible] noncomputable def listTo [GooseExts] [GoGlobalContext] : val :=
   #(go!"l")
 
+@[reducible] noncomputable def KeyPrefix [GooseExts] [GoGlobalContext] : val :=
+  #(go!"k")
+
 noncomputable def Full [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.Full"
 
@@ -244,6 +247,9 @@ noncomputable def workloadKeys [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def valName [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.valName"
+
+noncomputable def Keys [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.Keys"
 
 noncomputable def find [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/txnwork.find"
@@ -666,9 +672,25 @@ noncomputable def valName.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
+/-- Keys are the workload's keys (workloadKeys), for another workload checked against Model over the
+    same key space (the cache workload's Puts and gets).
+
+    go: txnwork.go:291:6 -/
+noncomputable def Keys.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve workloadKeys []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")))))
+
 /-- find is the place of k in kvs (sorted): the first entry not below it.
 
-    go: txnwork.go:311:6 -/
+    go: txnwork.go:321:6 -/
 noncomputable def find.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -712,7 +734,7 @@ noncomputable def find.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "lo") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:325:6 -/
+/-- go: txnwork.go:335:6 -/
 noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -757,7 +779,7 @@ noncomputable def lookup.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- setKey returns kvs with k's value r (a new slice, sorted).
 
-    go: txnwork.go:334:6 -/
+    go: txnwork.go:344:6 -/
 noncomputable def setKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "k"
@@ -817,7 +839,7 @@ noncomputable def setKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- inRange reports whether the key k is in the range of key and end: k itself if end is empty,
     from key on if end is FromKey, else [key, end) (empty if end <= key).
 
-    go: txnwork.go:347:6 -/
+    go: txnwork.go:357:6 -/
 noncomputable def inRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam "key"
@@ -858,7 +880,7 @@ noncomputable def inRange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- delRange returns kvs without the keys in the range of key and end (a new slice), and how many
     it removed.
 
-    go: txnwork.go:359:6 -/
+    go: txnwork.go:369:6 -/
 noncomputable def delRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -919,7 +941,7 @@ noncomputable def delRange.impl [GooseExts] [GoGlobalContext] : val :=
 /-- put returns kvs after a put of k with v at revision r: the key's version one more, its create
     revision kept (r for a new key).
 
-    go: txnwork.go:374:6 -/
+    go: txnwork.go:384:6 -/
 noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "r"
@@ -986,7 +1008,7 @@ noncomputable def put.impl [GooseExts] [GoGlobalContext] : val :=
     with a flag of a missing key is refused before it runs, ignOk); IgnLease changes nothing more,
     as the workload has no leases.
 
-    go: txnwork.go:388:6 -/
+    go: txnwork.go:398:6 -/
 noncomputable def putIgn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "r"
@@ -1043,7 +1065,7 @@ noncomputable def putIgn.impl [GooseExts] [GoGlobalContext] : val :=
 /-- holds is a comparison's verdict on the store (etcd's applyCompare): a value comparison of a
     missing key fails whatever the result asked; another target of a missing key is 0.
 
-    go: txnwork.go:398:6 -/
+    go: txnwork.go:408:6 -/
 noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "c"
@@ -1141,7 +1163,7 @@ noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- holdsAll is a transaction's verdict: all its comparisons hold.
 
-    go: txnwork.go:426:6 -/
+    go: txnwork.go:436:6 -/
 noncomputable def holdsAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "cmps"
@@ -1183,7 +1205,7 @@ noncomputable def holdsAll.impl [GooseExts] [GoGlobalContext] : val :=
 /-- effOrder is the order etcd sorts a range in: by key ascending (OrderNone: the store's order)
     unless the order is OrderDescend; another target's OrderNone is OrderAscend.
 
-    go: txnwork.go:437:6 -/
+    go: txnwork.go:447:6 -/
 noncomputable def effOrder.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1229,7 +1251,7 @@ noncomputable def effOrder.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- tgtCmp compares two key-values by a sort target (-1, 0, 1).
 
-    go: txnwork.go:451:6 -/
+    go: txnwork.go:461:6 -/
 noncomputable def tgtCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1299,7 +1321,7 @@ noncomputable def tgtCmp.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- sortKVs sorts kvs (in key order) by the target in the order ord, stably (a merge sort).
 
-    go: txnwork.go:468:6 -/
+    go: txnwork.go:478:6 -/
 noncomputable def sortKVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "target"
@@ -1427,7 +1449,7 @@ noncomputable def sortKVs.impl [GooseExts] [GoGlobalContext] : val :=
     etcd's own order of ties is unspecified, which rangeMatch allows), without values if KeysOnly,
     before the limit; and the range's count.
 
-    go: txnwork.go:497:6 -/
+    go: txnwork.go:507:6 -/
 noncomputable def rangeAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Lam "key"
@@ -1517,7 +1539,7 @@ noncomputable def rangeAll.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- more is a range's More: a limit below the count.
 
-    go: txnwork.go:517:6 -/
+    go: txnwork.go:527:6 -/
 noncomputable def more.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "count"
@@ -1538,7 +1560,7 @@ noncomputable def more.impl [GooseExts] [GoGlobalContext] : val :=
     pass the budget; each nested transaction, at any depth, gets the budget its parent leaves
     (budget less the parent's count), in either branch.
 
-    go: txnwork.go:525:6 -/
+    go: txnwork.go:535:6 -/
 noncomputable def tooManyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -1630,7 +1652,7 @@ noncomputable def tooManyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "opc") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: txnwork.go:554:6 -/
+/-- go: txnwork.go:564:6 -/
 noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ks"
   (Lam "k"
@@ -1670,7 +1692,7 @@ noncomputable def hasKey.impl [GooseExts] [GoGlobalContext] : val :=
 /-- covers reads delEnds[i] for each i below len(delKeys): every wset branchOk builds has the two of
     one length (a wset built otherwise must keep them so).
 
-    go: txnwork.go:565:15 -/
+    go: txnwork.go:575:15 -/
 noncomputable def wset.covers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "k"
@@ -1719,7 +1741,7 @@ noncomputable def wset.covers.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:577:6 -/
+/-- go: txnwork.go:587:6 -/
 noncomputable def union.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1795,7 +1817,7 @@ noncomputable def union.impl [GooseExts] [GoGlobalContext] : val :=
     followed by a delete of the key in a later sibling one (issues/etcd-txn-check-intervals-sibling),
     which liveBugShape excludes.
 
-    go: txnwork.go:600:6 -/
+    go: txnwork.go:610:6 -/
 noncomputable def branchOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -1982,7 +2004,7 @@ noncomputable def branchOk.impl [GooseExts] [GoGlobalContext] : val :=
     comparisons choose on the store before it, nested ones' included) is of a key in that store
     (etcd's checkTxn; else ErrKeyNotFound).
 
-    go: txnwork.go:637:6 -/
+    go: txnwork.go:647:6 -/
 noncomputable def ignOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "pre"
@@ -2074,7 +2096,7 @@ noncomputable def ignOk.impl [GooseExts] [GoGlobalContext] : val :=
     the results of (in order, a nested transaction's followed by its operations'), whether they
     changed the store, and the verdict.
 
-    go: txnwork.go:660:6 -/
+    go: txnwork.go:670:6 -/
 noncomputable def runTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "pre"
@@ -2357,7 +2379,7 @@ noncomputable def runTx.impl [GooseExts] [GoGlobalContext] : val :=
     Any kind other than KRange, KPut and KDel runs as a transaction, while isWrite counts only KTxn's
     as a possible write: harmless, since Gen draws only the four kinds (a new kind needs both).
 
-    go: txnwork.go:709:6 -/
+    go: txnwork.go:719:6 -/
 noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "st"
@@ -2708,7 +2730,7 @@ noncomputable def mrun.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- mstep is an operation's effect on the store and its output.
 
-    go: txnwork.go:752:6 -/
+    go: txnwork.go:762:6 -/
 noncomputable def mstep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "st"
@@ -2751,7 +2773,7 @@ noncomputable def mstep.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- txWrites reports whether a transaction has a put or a delete, at any depth.
 
-    go: txnwork.go:758:6 -/
+    go: txnwork.go:768:6 -/
 noncomputable def txWrites.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -2818,7 +2840,7 @@ noncomputable def txWrites.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isWrite reports whether an operation may write (a failed one may take effect later).
 
-    go: txnwork.go:773:6 -/
+    go: txnwork.go:783:6 -/
 noncomputable def isWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -2855,7 +2877,7 @@ noncomputable def isWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: txnwork.go:783:6 -/
+/-- go: txnwork.go:793:6 -/
 noncomputable def vrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2871,7 +2893,7 @@ noncomputable def vrEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:787:6 -/
+/-- go: txnwork.go:797:6 -/
 noncomputable def kvEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2895,7 +2917,7 @@ noncomputable def kvEqual.impl [GooseExts] [GoGlobalContext] : val :=
     sort target's values the model's in order. So the reply is the first Limit key-values of some
     order of the range sorted by the target: etcd sorts with sort.Sort, which may order ties any way.
 
-    go: txnwork.go:796:6 -/
+    go: txnwork.go:806:6 -/
 noncomputable def rangeMatch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "got"
@@ -3043,7 +3065,7 @@ noncomputable def rangeMatch.impl [GooseExts] [GoGlobalContext] : val :=
 /-- outEqual compares an output with the model's for the input in (only the fields its kind
     answers), ops the operations of the model's transaction results.
 
-    go: txnwork.go:835:6 -/
+    go: txnwork.go:845:6 -/
 noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "ops"
@@ -3174,7 +3196,7 @@ noncomputable def outEqual.impl [GooseExts] [GoGlobalContext] : val :=
     the fields its kind answers: a delete's N, a range's as rangeMatch, a nested transaction's
     verdict).
 
-    go: txnwork.go:869:6 -/
+    go: txnwork.go:879:6 -/
 noncomputable def resEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "x"
@@ -3239,7 +3261,7 @@ noncomputable def resEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: txnwork.go:885:6 -/
+/-- go: txnwork.go:895:6 -/
 noncomputable def inputEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3257,7 +3279,7 @@ noncomputable def inputEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:889:6 -/
+/-- go: txnwork.go:899:6 -/
 noncomputable def storeEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3305,7 +3327,7 @@ noncomputable def storeEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: txnwork.go:901:6 -/
+/-- go: txnwork.go:911:6 -/
 noncomputable def configEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3357,7 +3379,7 @@ noncomputable def configEqual.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpInt is -1, 0 or 1 as a is below, equal to or above b.
 
-    go: txnwork.go:914:6 -/
+    go: txnwork.go:924:6 -/
 noncomputable def cmpInt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3395,7 +3417,7 @@ noncomputable def cmpInt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpStr is -1, 0 or 1 as a is below, equal to or above b.
 
-    go: txnwork.go:925:6 -/
+    go: txnwork.go:935:6 -/
 noncomputable def cmpStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3431,7 +3453,7 @@ noncomputable def cmpStr.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:935:6 -/
+/-- go: txnwork.go:945:6 -/
 noncomputable def cmpBool.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3467,7 +3489,7 @@ noncomputable def cmpBool.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:945:6 -/
+/-- go: txnwork.go:955:6 -/
 noncomputable def cmpROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3536,7 +3558,7 @@ noncomputable def cmpROpt.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:958:6 -/
+/-- go: txnwork.go:968:6 -/
 noncomputable def cmpTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3656,7 +3678,7 @@ noncomputable def cmpTOp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:980:6 -/
+/-- go: txnwork.go:990:6 -/
 noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3742,7 +3764,7 @@ noncomputable def cmpCmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:996:6 -/
+/-- go: txnwork.go:1006:6 -/
 noncomputable def cmpCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3802,7 +3824,7 @@ noncomputable def cmpCmps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1008:6 -/
+/-- go: txnwork.go:1018:6 -/
 noncomputable def cmpTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3862,7 +3884,7 @@ noncomputable def cmpTOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1020:6 -/
+/-- go: txnwork.go:1030:6 -/
 noncomputable def cmpNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -3917,7 +3939,7 @@ noncomputable def cmpNode.impl [GooseExts] [GoGlobalContext] : val :=
 /-- cmpInput is a total order on inputs (field by field, slices by length then element by element;
     0 exactly when the inputs are equal).
 
-    go: txnwork.go:1032:6 -/
+    go: txnwork.go:1042:6 -/
 noncomputable def cmpInput.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -4130,7 +4152,7 @@ noncomputable def cmpInput.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "c") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1071:6 -/
+/-- go: txnwork.go:1081:6 -/
 noncomputable def cmpVR.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -4201,7 +4223,7 @@ noncomputable def cmpVR.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- cmpStore is a total order on stores (the revision, the size, then the entries in order).
 
-    go: txnwork.go:1085:6 -/
+    go: txnwork.go:1095:6 -/
 noncomputable def cmpStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -4298,7 +4320,7 @@ noncomputable def cmpStore.impl [GooseExts] [GoGlobalContext] : val :=
 /-- cmpConfig is a total order on configurations (the store, then the pending writes compared by
     length, then element by element; 0 exactly when configEqual).
 
-    go: txnwork.go:1105:6 -/
+    go: txnwork.go:1115:6 -/
 noncomputable def cmpConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -4379,7 +4401,7 @@ noncomputable def cmpConfig.impl [GooseExts] [GoGlobalContext] : val :=
     binary search for c's place, then an insertion there unless c is already in s. It may reuse
     s's array: s is the caller's own.
 
-    go: txnwork.go:1123:6 -/
+    go: txnwork.go:1133:6 -/
 noncomputable def addConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -4468,7 +4490,7 @@ noncomputable def addConfig.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- removeAt returns pend without its i-th input (a new slice).
 
-    go: txnwork.go:1147:6 -/
+    go: txnwork.go:1157:6 -/
 noncomputable def removeAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pend"
   (Lam "i"
@@ -4502,7 +4524,7 @@ noncomputable def removeAt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- closure adds to s every configuration reachable by pending writes taking effect.
 
-    go: txnwork.go:1154:6 -/
+    go: txnwork.go:1164:6 -/
 noncomputable def closure.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc state.ty))) (App (Val (GoInstruction (GoZeroVal state.ty))) (Val #())))
@@ -4604,7 +4626,7 @@ noncomputable def closure.impl [GooseExts] [GoGlobalContext] : val :=
     effect and answered the model's output; a failed write becomes pending; a failed read does
     nothing.
 
-    go: txnwork.go:1176:6 -/
+    go: txnwork.go:1186:6 -/
 noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "in"
@@ -4707,7 +4729,7 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
     deterministically (Output.Fail) did nothing and was refused as the model refuses it; a failed
     write may take effect at any later time, or never; a failed read constrains nothing.
 
-    go: txnwork.go:1197:6 -/
+    go: txnwork.go:1207:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -4860,7 +4882,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1240:15 -/
+/-- go: txnwork.go:1250:15 -/
 noncomputable def gen.upTo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "n"
@@ -4877,7 +4899,7 @@ noncomputable def gen.upTo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1244:15 -/
+/-- go: txnwork.go:1254:15 -/
 noncomputable def gen.key.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4894,7 +4916,7 @@ noncomputable def gen.key.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1248:15 -/
+/-- go: txnwork.go:1258:15 -/
 noncomputable def gen.val.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4914,7 +4936,7 @@ noncomputable def gen.val.impl [GooseExts] [GoGlobalContext] : val :=
 /-- end is a range end: the key alone, from the key on, or a key (uniform among the three forms;
     the key uniform).
 
-    go: txnwork.go:1254:15 -/
+    go: txnwork.go:1264:15 -/
 noncomputable def gen.«end».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4957,7 +4979,7 @@ noncomputable def gen.«end».impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opt is a range's options: target, order, limit (0 to NKeys) and keys-only, each uniform.
 
-    go: txnwork.go:1266:15 -/
+    go: txnwork.go:1276:15 -/
 noncomputable def gen.opt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -4996,7 +5018,7 @@ noncomputable def gen.opt.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ign is a put's flags (uniform among none, IgnoreValue, IgnoreLease, both) and its value: none
     with IgnoreValue (the value is ignored; etcd refuses one with it).
 
-    go: txnwork.go:1278:15 -/
+    go: txnwork.go:1288:15 -/
 noncomputable def gen.ign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -5041,7 +5063,7 @@ noncomputable def gen.ign.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "ign") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.string))) (Var "$res1"))))))))
 
-/-- go: txnwork.go:1287:15 -/
+/-- go: txnwork.go:1297:15 -/
 noncomputable def gen.cmp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -5064,7 +5086,7 @@ noncomputable def gen.cmp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Cmp.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Cmp.ty))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1292:15 -/
+/-- go: txnwork.go:1302:15 -/
 noncomputable def gen.cmps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -5111,7 +5133,7 @@ noncomputable def gen.cmps.impl [GooseExts] [GoGlobalContext] : val :=
     (etcd's RequestOp's); a nested transaction's sizes are drawn with the budget nb that etcd leaves
     it (--max-txn-ops less its parent's count, tooManyOps).
 
-    go: txnwork.go:1304:15 -/
+    go: txnwork.go:1314:15 -/
 noncomputable def gen.op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "nb"
@@ -5195,7 +5217,7 @@ noncomputable def gen.op.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "kind") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad TOp.ty))) (Var "$res0"))))))
 
-/-- go: txnwork.go:1320:15 -/
+/-- go: txnwork.go:1330:15 -/
 noncomputable def gen.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "n"
@@ -5236,7 +5258,7 @@ noncomputable def gen.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType TOp.ty)))) (Pair (Var "out") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType TOp.ty)))) (Var "$res0")))))))
 
-/-- go: txnwork.go:1328:6 -/
+/-- go: txnwork.go:1338:6 -/
 noncomputable def opCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmps"
   (Lam "then"
@@ -5284,7 +5306,7 @@ noncomputable def opCount.impl [GooseExts] [GoGlobalContext] : val :=
     comparisons and operations left (gen.budget, Sizes.Nested in all the request's nested
     transactions: a bound on the request's size, TestRequestSize).
 
-    go: txnwork.go:1344:15 -/
+    go: txnwork.go:1354:15 -/
 noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "b"
@@ -5399,7 +5421,7 @@ noncomputable def gen.node.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- left is the least of x, y and the nested budget left.
 
-    go: txnwork.go:1366:15 -/
+    go: txnwork.go:1376:15 -/
 noncomputable def gen.left.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "x"
@@ -5437,7 +5459,7 @@ noncomputable def gen.left.impl [GooseExts] [GoGlobalContext] : val :=
     and result uniform, its number 0 to Sizes.Num), then- and else-operations (0 to Sizes.Ops each;
     gen.op), its nested transactions' sizes within the budget etcd leaves them (gen.node).
 
-    go: txnwork.go:1381:6 -/
+    go: txnwork.go:1391:6 -/
 noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pick"
   (Lam "sz"
@@ -5597,7 +5619,7 @@ noncomputable def genAny.impl [GooseExts] [GoGlobalContext] : val :=
     counts, again where they are an excluded shape, so that a transaction of many ranges is not
     almost always drawn again: liveBugShape then holds only of the sibling shape.)
 
-    go: txnwork.go:1415:6 -/
+    go: txnwork.go:1425:6 -/
 noncomputable def genFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rnd"
   (Lam "sz"
@@ -5645,7 +5667,7 @@ noncomputable def genFrom.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Gen picks an operation at random (genFrom of random numbers, with the Full sizes).
 
-    go: txnwork.go:1426:6 -/
+    go: txnwork.go:1436:6 -/
 noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.any))) (App (Val (GoInstruction (GoZeroVal go.any))) (Val #())))
@@ -5672,7 +5694,7 @@ noncomputable def Gen.impl [GooseExts] [GoGlobalContext] : val :=
         issues/etcd-txn-check-intervals-sibling, a put in a nested transaction and a delete of the
         key in a later sibling).
 
-    go: txnwork.go:1446:6 -/
+    go: txnwork.go:1456:6 -/
 noncomputable def liveBugShape.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5811,7 +5833,7 @@ noncomputable def liveBugShape.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- sortNoneLimit: a target other than the key, no order, a limit.
 
-    go: txnwork.go:1474:6 -/
+    go: txnwork.go:1484:6 -/
 noncomputable def sortNoneLimit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5827,7 +5849,7 @@ noncomputable def sortNoneLimit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- txHasRange reports whether a range of the transaction, at any depth, has options f holds of.
 
-    go: txnwork.go:1479:6 -/
+    go: txnwork.go:1489:6 -/
 noncomputable def txHasRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -5901,7 +5923,7 @@ noncomputable def txHasRange.impl [GooseExts] [GoGlobalContext] : val :=
     deletes so far (its else-puts may repeat its then-puts), then its deletes added; then this
     level's puts. The puts and deletes, and whether it accepts.
 
-    go: txnwork.go:1497:6 -/
+    go: txnwork.go:1507:6 -/
 noncomputable def etcdIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -6229,7 +6251,7 @@ noncomputable def etcdIntervals.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore wset.ty))) (Pair (Var "dels") (Var "$r0")))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad wset.ty))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res2"))))))))))
 
-/-- go: txnwork.go:1552:6 -/
+/-- go: txnwork.go:1562:6 -/
 noncomputable def vrOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kv"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc VR.ty))) (App (Val (GoInstruction (GoZeroVal VR.ty))) (Val #())))
@@ -6247,7 +6269,7 @@ noncomputable def vrOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore VR.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad VR.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1556:6 -/
+/-- go: txnwork.go:1566:6 -/
 noncomputable def resultOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -6291,7 +6313,7 @@ noncomputable def resultOp.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: txnwork.go:1569:6 -/
+/-- go: txnwork.go:1579:6 -/
 noncomputable def cmpOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Val #())))
@@ -6357,7 +6379,7 @@ noncomputable def cmpOf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "op") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty))) (Var "$res0")))))
 
-/-- go: txnwork.go:1583:6 -/
+/-- go: txnwork.go:1593:6 -/
 noncomputable def cmpsFor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.Cmp.ty)))) (Val #())))
@@ -6398,7 +6420,7 @@ noncomputable def cmpsFor.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rangeOpts is the client's options of a range [key, end) with the options o.
 
-    go: txnwork.go:1592:6 -/
+    go: txnwork.go:1602:6 -/
 noncomputable def rangeOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "end"
   (Lam "o"
@@ -6469,7 +6491,7 @@ noncomputable def rangeOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- delOpts is the client's options of a delete of [key, end).
 
-    go: txnwork.go:1610:6 -/
+    go: txnwork.go:1620:6 -/
 noncomputable def delOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "end"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Val #())))
@@ -6508,7 +6530,7 @@ noncomputable def delOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- putOpts is the client's options of a put with the flags ign.
 
-    go: txnwork.go:1621:6 -/
+    go: txnwork.go:1631:6 -/
 noncomputable def putOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ign"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Val #())))
@@ -6547,7 +6569,7 @@ noncomputable def putOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Pair (Var "opts") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.v3.OpOption.ty)))) (Var "$res0")))))
 
-/-- go: txnwork.go:1632:6 -/
+/-- go: txnwork.go:1642:6 -/
 noncomputable def opOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -6624,7 +6646,7 @@ noncomputable def opOf.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.v3.Op.ty))) (Var "$res0")))))))
 
-/-- go: txnwork.go:1646:6 -/
+/-- go: txnwork.go:1656:6 -/
 noncomputable def opsOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "from"
@@ -6672,7 +6694,7 @@ noncomputable def opsOf.impl [GooseExts] [GoGlobalContext] : val :=
 /-- failOf is the output of a call that returned the error err: a deterministic refusal, or an
     unknown outcome.
 
-    go: txnwork.go:1656:6 -/
+    go: txnwork.go:1666:6 -/
 noncomputable def failOf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
@@ -6722,7 +6744,7 @@ noncomputable def failOf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- kvsFrom is the KVs of a reply's key-values.
 
-    go: txnwork.go:1674:6 -/
+    go: txnwork.go:1684:6 -/
 noncomputable def kvsFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kvs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType KV.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType KV.ty)))) (Val #())))
@@ -6765,7 +6787,7 @@ noncomputable def kvsFrom.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- callRange runs a range [key, end) with the options o through the client cli: its output.
 
-    go: txnwork.go:1683:6 -/
+    go: txnwork.go:1693:6 -/
 noncomputable def callRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -6839,7 +6861,7 @@ noncomputable def callRange.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- callPut runs a put of key with val and the flags ign through the client cli: its output.
 
-    go: txnwork.go:1694:6 -/
+    go: txnwork.go:1704:6 -/
 noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -6909,7 +6931,7 @@ noncomputable def callPut.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- callDel runs a delete of key (or [key, end)) through the client cli: its output.
 
-    go: txnwork.go:1705:6 -/
+    go: txnwork.go:1715:6 -/
 noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "key"
@@ -6979,7 +7001,7 @@ noncomputable def callDel.impl [GooseExts] [GoGlobalContext] : val :=
     its verdict ok: one per response, a nested transaction's followed by its own (txnRes of its
     response).
 
-    go: txnwork.go:1718:6 -/
+    go: txnwork.go:1728:6 -/
 noncomputable def txnRes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "t"
@@ -7157,7 +7179,7 @@ noncomputable def txnRes.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- callTxn runs a transaction through the client cli: its output.
 
-    go: txnwork.go:1759:6 -/
+    go: txnwork.go:1769:6 -/
 noncomputable def callTxn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "in"
@@ -7241,7 +7263,7 @@ noncomputable def callTxn.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- call runs one operation through the client cli: its output.
 
-    go: txnwork.go:1772:6 -/
+    go: txnwork.go:1782:6 -/
 noncomputable def call.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "in"
@@ -7304,7 +7326,7 @@ noncomputable def call.impl [GooseExts] [GoGlobalContext] : val :=
     machine of examples/lib/remote (etcd-dist's kv, examples/etcd/dist/kvremote), where the
     orchestrator's remote.Do makes the prophecy. Its output, Err on an error with an unknown outcome.
 
-    go: txnwork.go:1788:6 -/
+    go: txnwork.go:1798:6 -/
 noncomputable def Call.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "input"
@@ -7324,7 +7346,7 @@ noncomputable def Call.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IsWrite reports whether an operation may write (isWrite): remote's codec retries only the others.
 
-    go: txnwork.go:1793:6 -/
+    go: txnwork.go:1803:6 -/
 noncomputable def IsWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -7342,7 +7364,7 @@ noncomputable def IsWrite.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Apply runs one operation through the client cli, resolving a prophecy with its outcome and,
     for a read, another with the revision it read at (0 otherwise).
 
-    go: txnwork.go:1799:6 -/
+    go: txnwork.go:1809:6 -/
 noncomputable def Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Lam "input"
@@ -8397,6 +8419,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   keyName_unfold : FuncUnfold keyName [] keyName.impl
   workloadKeys_unfold : FuncUnfold workloadKeys [] workloadKeys.impl
   valName_unfold : FuncUnfold valName [] valName.impl
+  Keys_unfold : FuncUnfold Keys [] Keys.impl
   find_unfold : FuncUnfold find [] find.impl
   lookup_unfold : FuncUnfold lookup' [] lookup.impl
   setKey_unfold : FuncUnfold setKey [] setKey.impl
@@ -8507,6 +8530,7 @@ attribute [instance] Assumptions.Sizes_instance
   Assumptions.keyName_unfold
   Assumptions.workloadKeys_unfold
   Assumptions.valName_unfold
+  Assumptions.Keys_unfold
   Assumptions.find_unfold
   Assumptions.lookup_unfold
   Assumptions.setKey_unfold

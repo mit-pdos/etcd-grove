@@ -195,7 +195,7 @@ theorem EtcdServer.applyEntryNormal.spec_off
   intro s γ ci TM E ρ b e m st v3 x γr ot v A A₀ r rt hoff hrt
   have hm : E.authMode = .off := by
     rw [apply.AEnv.authOn_eq] at hoff
-    cases h' : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hT : ∀ k, srvTokRights (GF := GF) E k = iprop(True) := by
     intro k; unfold srvTokRights; rw [hm]
   have := h s γ ci TM E ρ b e m st v3 x γr ot v A srvAuthSt0 A₀ r rt (by rw [hm]; simp) hrt
@@ -358,7 +358,8 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
 answer to `rq'` (`appliedOk`: dispatched, the apply package's response, no error); failure, no
 response and an error (2026-10-14, unit C2a: the success with the result's witness at `ρ.rd`,
-`appliedWit`): the apply's (`appliedErr`), or `processInternalRaftRequestOnce`'s (the
+`appliedWit`): the apply's (`appliedErrM` off: kvscw P3, #84, 2026-12-05, with the committed prefix
+`L` the entry met and `□ Qr L`; until then `appliedErr`), or `processInternalRaftRequestOnce`'s (the
 proposal, if made, deposited). Unit W-M3: the update's committed log `L` is the raft prefix whose
 model is the log `lb` the entry met (`appliedOk`'s `x.log`), and the log after is certified. -/
 abbrev EtcdServer.raftRequest.specOff : Prop :=
@@ -386,8 +387,8 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErr E rq' F err) ∨
-          srvMaybeDeposited ρ rq))) }}
+            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM false E ρ rq' F err Qr) ∨
+          (propErrIs err ∗ srvMaybeDeposited ρ rq)))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -473,7 +474,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       iexists L
       iframe HL HQ
       ipureintro; exact Hst.2.2.2
-    · iright; iexact Herr
+    · icases Herr with ⟨%Hr, #HaE, -, Hdep⟩
+      iright; iframe HaE Hdep; ipureintro; exact Hr
 
 /-- The mode-off `raftRequest` from the spec. -/
 theorem EtcdServer.raftRequest.spec_off
@@ -514,14 +516,15 @@ theorem EtcdServer.raftRequest.spec_off
     iframe HL HQ
     ipureintro; exact Hst.2.2.2.1
   · iright
-    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | Hdep)⟩
+    icases Herr with ⟨%Hr, #HaE, (⟨%hm, %rq', %Hw, Ha, -⟩ | ⟨#HpE, Hdep⟩)⟩
     · iframe HaE
       isplitr
       · ipureintro; exact Hr
-      ihave Ha := appliedErr_of_M _ E ρ rq' F _ $$ Ha
       ileft; iexists hm, rq'; iframe Ha; ipureintro; exact Hw
-    · iframe HaE Hdep
-      ipureintro; exact Hr
+    · iframe HaE
+      isplitr
+      · ipureintro; exact Hr
+      iright; iframe HpE Hdep
 
 /-- The mode-off `doSerialize` from the spec (the auth info's binding dropped). -/
 theorem EtcdServer.doSerialize.spec_off
@@ -534,7 +537,7 @@ theorem EtcdServer.doSerialize.spec_off
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hb
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   have hM := h s E ρ γr ctx cd none chk get G Q C (fun _ _ => iprop(True)) t e 0
   rw [hon] at hM
   ihave #Htok : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []

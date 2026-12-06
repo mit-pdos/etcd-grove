@@ -168,7 +168,7 @@ theorem txn.Txn_sole
     rw [List.append_nil]; iexact Hsl
   icases Hu with (Hf | Hu)
   · iexfalso; iexact Hf
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, #Hce⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨#Hce, -⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended, nothing written
     obtain ⟨Hne, rfl, Hnp⟩ := Herr
@@ -424,7 +424,7 @@ theorem txn.Txn_read
     isplitl []
     · ileft; ipureintro; rfl
     rw [List.append_nil]; iexact Hsl
-  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, #Hce⟩)
+  icases Hres with (⟨%Hok, #Hleases⟩ | ⟨%Herr, ⟨-, #Hce'⟩⟩)
   rotate_left
   · -- a check failed: the read transaction ended
     obtain ⟨Hne, rfl, Hnp⟩ := Herr
@@ -440,6 +440,7 @@ theorem txn.Txn_read
       isplitl []
       · ipureintro; exact Hreachr
       ileft
+      ihave #Hce := Hce' $$ %hro
       iframe Hce
       isplitr
       · ipureintro; exact ⟨rfl, rfl, Hne⟩
@@ -475,10 +476,10 @@ theorem txn.Txn_read
         txnResponseIs skip resp (W64 (σr.rev : Int)) t
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).1
           (srvRunTxn (W64 (σr.log.length : Int)) (mvcc.stateAfter σr.log) t).2.2 ∗
-        respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)) ∨
-       (mvcc.ctxErrorf err ∗ roTxnRespRd resp ∗
+        respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txnRespRt resp) ∨
+       (txn.txnRangeErr err ∗ roTxnRespRd resp ∗
         respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp)))) $$ [Hres]
-  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, -⟩ | ⟨-, #He, Hro, #Hshell, #Hrd, Hhdr⟩)
+  · icases Hres with (⟨⟨%Herr, -⟩, Hro, #Hresp, Hhdr, #Hrtc, -⟩ | ⟨-, #He, Hro, #Hshell, #Hrd, Hhdr⟩)
     · iframe Hro
       have hwr : (W64 (mvcc.writeRev σr.log (txn.txnChs σr.log t) : Int) : w64) =
           W64 (σr.rev : Int) := by
@@ -499,7 +500,7 @@ theorem txn.Txn_read
       ileft
       isplitr
       · ipureintro; exact Herr
-      iframe Hhdr
+      iframe Hhdr Hrtc
       rw [← hwr]
       simp only [srvRunTxn]
       iexact Hresp
@@ -525,7 +526,7 @@ theorem txn.Txn_read
   iframe HQ
   isplitl []
   · ipureintro; exact Hreachr
-  icases Hout with (⟨%Herr, #Hresp, Hhdr⟩ | ⟨#He, #Hrd, Hhdr⟩)
+  icases Hout with (⟨%Herr, #Hresp, Hhdr, #Hrtc⟩ | ⟨#He, #Hrd, Hhdr⟩)
   · iright; ileft
     isplitr
     · ipureintro; exact ⟨Herr, Htr⟩
@@ -533,7 +534,7 @@ theorem txn.Txn_read
     · iexists false; iexact Htrc
     isplitr
     · ipureintro; exact Hteq
-    iframe Hresp Hhdr
+    iframe Hresp Hhdr Hrtc
   · iright; iright
     isplitr
     · ipureintro; exact Htr

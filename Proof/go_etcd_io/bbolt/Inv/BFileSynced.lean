@@ -87,7 +87,8 @@ theorem bMeta_syncedB (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (C : Comm
       · iexists H, C.txid
         iframe Hh Hy
         ipureintro
-        exact ⟨hHc, hHc, hHle, by show C.txid ≤ a.cur.txid; rw [hcur]; exact Nat.le_refl _, .inr rfl, hni⟩
+        exact ⟨hHc, hHc, hHle, by show C.txid ≤ a.cur.txid; rw [hcur]; exact Nat.le_refl _, .inr rfl,
+          fun h => ⟨rfl, (hni h).2⟩⟩
       · unfold syncedE; iexact Hlb
     imodintro
     isplitl [Hown Ha]

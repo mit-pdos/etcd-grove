@@ -418,7 +418,7 @@ theorem txn.end_read {ty : go.GoType} {v : val}
     · exact default
   obtain ⟨B⟩ := hB
   iintro %Φ ⟨#Hpkg, Htx⟩ HΦ
-  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True)) $$ [Htx]
+  iapply (hEnd γ trace (.read σ) 1 B iprop(True) iprop(True) iprop(True)) $$ [Htx]
   · iframe Hpkg Htx
   inext
   iintro ⟨Hrd, -⟩
@@ -437,14 +437,20 @@ theorem txn.end_write {ty : go.GoType} {v : val}
         mvcc.api.mvccBackend γ q B P ∗ P ∗ txn.commitAU γ σ₀ pend Q }}
       (App (Val #(methods ty go!"End" v)) (Val #()))
     {{ RET #(); mvcc.api.mvccReaders γ 1 ∗ mvcc.api.mvccBackend γ q B P ∗ Q }} := by
-  have h := hEnd γ trace (.write σ₀ pend) q B P Q
+  have h := hEnd γ trace (.write σ₀ pend) q B P Q iprop(True)
   dsimp only at h
   iintro %Φ ⟨#Hpkg, Htx, Hbk, HP, Hau⟩ HΦ
+  -- ((O5)) the batch lock's invariant as the trivial update (`Z := True`)
+  ihave HP : iprop(|={⊤}=> P ∗ True) $$ [HP]
+  · imodintro
+    isplitl [HP]
+    · iexact HP
+    · itrivial
   iapply h $$ [Htx Hbk HP Hau]
   · iframe Hpkg Htx Hbk HP
     iexact Hau
   inext
-  iintro ⟨Hrd, Hbk, HQ⟩
+  iintro ⟨Hrd, Hbk, HQ, -⟩
   iapply HΦ
   iframe Hrd Hbk HQ
 

@@ -42,7 +42,9 @@ theorem wal.Exist.wp_core (C : WalCodec) (Mr : WalMarshal)
     (wp_RDchild : fileutil.ReadDir.specChildIs (GF := GF) (hG := hG))
     (R : Roots) (jr : Ino) (r dir nm : GoString) (qp : Qp) (A : IProp GF)
     (Lin : Option WalDur → IProp GF)
-    (hA : ∀ s, ⊢ A -∗ walInvBody (L := hG.goose_localGS) (W := W) C Mr R jr r s ={⊤ \ ↑walN}=∗
+    (hA : ∀ s, ⊢ A -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
+      walInvBody (L := hG.goose_localGS) (W := W) C Mr R jr r s ={⊤ \ ↑walN}=∗
+      notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
       walInvBody (L := hG.goose_localGS) (W := W) C Mr R jr r s ∗ Lin (s.wal !! dir))
     (hin : InArea r dir nm) (hnmO : NameOk nm) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
@@ -75,7 +77,7 @@ theorem wal.Exist.wp_core (C : WalCodec) (Mr : WalMarshal)
   icases Hres with ⟨%N, %h, %cl, %Wn, HN, Hsf, %a1, %a2, Hc, %a3, %a4⟩
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod walInv_existStart C Mr R jr r (child r nm) nm N h Wn A Lin hA hin (a1 nm hin.1)
+  imod walInv_existStartNc C Mr R jr r (child r nm) nm N h Wn A Lin hA hin (a1 nm hin.1)
     $$ Hinv Hsi Hnc HA HN Hsf Hu with ⟨Hnc, HN, Hsf, %od, HL, Hcase⟩
   iframe Hnc
   imodintro
@@ -170,8 +172,8 @@ theorem wal.Exist.wp_core (C : WalCodec) (Mr : WalMarshal)
       · ipureintro; intro hc; cases hc
       ipureintro; intro hn; exact absurd hn hc
 
-/-- **`wal.Exist.spec`**: the core with the client's update committed unchanged
-(`walInvBody_existAU`). -/
+/-- **`wal.Exist.spec`** (crash-aware since R4 item A, 2026-12-05): the core with the client's update given the start
+step's `notCrashed`, committed unchanged (`walInvBody_existAU` at the commit `notCrashed ∗ Q o`), the token back. -/
 theorem wal.Exist.wp_proof (C : WalCodec) (Mr : WalMarshal)
     (wp_WithExt : go_etcd_io.etcd.client.pkg.v3.fileutil.WithExt.spec (GF := GF) (hG := hG))
     (wp_RDabs : fileutil.ReadDir.specAbsentIs (GF := GF) (hG := hG))
@@ -181,7 +183,17 @@ theorem wal.Exist.wp_proof (C : WalCodec) (Mr : WalMarshal)
   iintro %Φ Hpre HΦ
   iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp _
     (fun od => iprop(∃ o, Q o ∗ ⌜walOptLe o od⌝))
-    (fun s => walInvBody_existAU C Mr R jr r s dir Q ic) hin hnmO) $$ Hpre
+    (fun s => by
+      iintro HA Hnc Hb
+      ihave Hau := HA $$ Hnc
+      imod walInvBody_existAU C Mr R jr r s dir
+          (fun o => iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗ Q o)) ic $$ Hau Hb
+        with ⟨Hb, %o, ⟨Hnc, HQ⟩, %ho⟩
+      imodintro
+      iframe Hnc Hb
+      iexists o
+      iframe HQ
+      ipureintro; exact ho) hin hnmO) $$ Hpre
   inext
   iintro %b ⟨Hp, Hres, Hperm, Hu, %od, ⟨%o, HQ, %ho⟩, %hb, %hn⟩
   iapply HΦ
@@ -209,7 +221,7 @@ theorem wal.Exist.wp_specCreate (C : WalCodec) (Mr : WalMarshal)
   iintro %Φ ⟨#Hpkg, #Hok, Hp, Hres, Hperm, Hu⟩ HΦ
   iapply (wal.Exist.wp_core C Mr wp_WithExt wp_RDabs wp_RDchild R jr r dir nm qp
     iprop(emp) (fun _ => iprop(emp))
-    (fun s => by iintro - Hb; imodintro; iframe Hb) hin hnmO) $$ [Hp Hres Hperm Hu]
+    (fun s => by iintro - Hnc Hb; imodintro; iframe Hnc Hb) hin hnmO) $$ [Hp Hres Hperm Hu]
   · iframe; iframe #
   inext
   iintro %b ⟨Hp, Hres, Hperm, Hu, -⟩

@@ -48,7 +48,7 @@ environment's "no failed writeback" (F1) that never happens: a failed `fsync`'s 
 completed or left the pages dirty, so a later successful sync makes everything durable. The model
 keeps the failure (an errno) and makes it change nothing.
 
-**Client premises** (`Premises.lean`; a theorem states them on its executions, as crash filters of
+**Client premises** (`Premises.lean` (renamed 2026-12-05: `Assumptions.lean`); a theorem states them on its executions, as crash filters of
 `fsSemWithS`): `valAt l n` is a byte's value right after change `n` (its candidate of largest stamp
 up to `n`); `SectorWhole covers`: each 512-byte sector below the crash size of a covered file comes
 back as one state `valAt · m` of that sector. False of C in general (A, B); assumed only for etcd's

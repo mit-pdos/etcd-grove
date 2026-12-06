@@ -68,5 +68,5 @@ field is no longer excluded); satisfiable with bbolt's (`etcdCQ_exists`, from th
 keeping every file as of its last sync). Theorem A (`etcdBootCOff_holds`) loses its hypothesis `hQ`, now
 `fun _ _ h => h.2`. The verdict stands for attacks 2 and 4: on `etcdCQ`, W1 is a claim about the deployment's
 programs (they write `.wal` files only through etcd's encoder), recorded with the guard in `etcdCQ`'s docstring
-and in `examples/osfs/semantics/premise_w1_one_moment.go`. The restatement recommended above (the CRC's
+and in `examples/osfs/semantics/premise_w1_one_moment.go` (renamed 2026-12-05: `examples/osfs/semantics/assumption_w1_one_moment.go`). The restatement recommended above (the CRC's
 assumption alone) remains the target.

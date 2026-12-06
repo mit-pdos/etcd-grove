@@ -689,7 +689,7 @@ theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hq
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
   ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
@@ -714,7 +714,7 @@ theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   · ileft
     iunfold rangeReadOk at H
     simp only [hlin, Bool.false_eq_true, ↓reduceIte]
-    icases H with ⟨%log, #Hc, -, -, %Hl, #Hrl, -, #Hres, Hown⟩
+    icases H with ⟨%log, #Hc, -, -, %Hl, #Hrl, -, #Hres, Hown, -⟩
     iunfold readLogOk at Hrl
     icases Hrl with ⟨#Hri, #Hlog⟩
     isplitr
@@ -754,7 +754,7 @@ theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hq
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
   ihave #HtokF : □ (False → auth.ctxToken (GoInterface.ok ctx) none) $$ []
@@ -778,7 +778,7 @@ theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ
   icases H with (⟨%Hok, -, H⟩ | H)
   · ileft
     iunfold rangeReadOk at H
-    icases H with ⟨%log, #Hcert, -, -, %Hlen, -, -, #Hres, Hown⟩
+    icases H with ⟨%log, #Hcert, -, -, %Hlen, -, -, #Hres, Hown, -⟩
     isplitr
     · ipureintro; exact Hok
     iexists log
@@ -813,7 +813,7 @@ theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : Req
   ihave %hon := isServerReq_authOn s E ρ $$ Hq
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at hon
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hq
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h

@@ -170,10 +170,10 @@ theorem adminReqResult_authApplyErrIs (Own : auth.AuthNames → List auth.AuthSt
     simp only [apply.AdminReq.result]
     icases H with ⟨Ho, Hout⟩
     iunfold apply.authnOut at Hout
-    icases Hout with (⟨%h, %e, #He⟩ | ⟨%h, Hrest⟩)
+    icases Hout with (⟨%h, ⟨%e, #He⟩, #HnE⟩ | ⟨%h, Hrest⟩)
     · ihave #HA := apply.authErrOf_authApplyErrIs e err $$ [$Hpkg $He]
       iframe Ho HA
-      iunfold apply.authnOut; ileft; iframe He; ipureintro; exact h
+      iunfold apply.authnOut; ileft; iframe He HnE; ipureintro; exact h
     · subst h
       iframe Ho
       isplitl [Hrest]

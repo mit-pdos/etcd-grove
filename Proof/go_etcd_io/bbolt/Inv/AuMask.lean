@@ -1,7 +1,7 @@
 /-
 **The mask of a commit point inside an atomic update over `⊤ \ ↑N`** (W5, moved here by W6): the
 mask inside (`closeMask N`, the database's namespace), its crash invariant's namespace in it, and the
-update's opening and closing from and to `⊤`. `DB.Close.specC`'s and `Open.specC`'s commit points.
+update's opening and closing from and to `⊤`: the commit points of `DB.Close.spec` at `inv` and of `Open.spec` (crash mode).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -25,7 +25,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 
 /-- The mask inside `Close`'s commit point: the database's namespace (`⊤` less the outer mask of
-`DB.Close.specC`'s update). -/
+the update of `DB.Close.spec` at `inv`). -/
 abbrev closeMask (N : Namespace) : CoPset := (⊤ : CoPset) \ ((⊤ : CoPset) \ ↑N)
 
 theorem crash_sub_closeMask (N : Namespace) : (↑(N .@ "crash") : CoPset) ⊆ closeMask N := by

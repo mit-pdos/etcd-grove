@@ -10,6 +10,7 @@ module
 
 public import Spec.os.File__ReadAt
 public import Proof.io.SectionReader
+public import Proof.errors.ErrStrKnown
 
 @[expose] public section
 
@@ -26,19 +27,23 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
+variable [syscall.Assumptions] [os.Assumptions] [errs_sem : _root_.Perennial.errors.Assumptions]
 
 /-- **A readable `*os.File` is an `io.ReaderAt`** of the bytes the ranges `rs` say (see the file
 header): with the file (`os.ownFile`), its descriptor (`osFd`) and `Q` as the reader's resource,
-`Q` behind the accessor `os.heldAcc d.ino rs Q E`. -/
+`Q` behind the accessor `os.heldAcc d.ino rs Q E`. Its errors are `http.errStrOk` (F2b-2's chain,
+2026-12-05): `io.EOF`'s, a premise, or a `*PathError` of a nonzero errno (`errStrOk_of_osErrKnown`,
+from `syscall`'s initialization). -/
 theorem os.File.readerAtOk (hRead : os.File.ReadAt.specRacyLt (GF := GF) (hG := hG))
     (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (dq : DFrac) (d : OsFd)
     (rs : List (Nat × DFrac × List ByteG)) (Q : IProp GF) (E : CoPset) (eof : GoInterface)
     (hrd : d.readable = true) (hE : ↑osN ⊆ E) (heof : _root_.Perennial.io.ptrTyped eof) :
     ⊢ osInv (GF := GF) -∗ globalAddr io.EOF ↦□ eof -∗ os.heldAcc d.ino rs Q E -∗
+      isPkgInit (PROP := IProp GF) pkg_id.syscall -∗ http.errStrOk eof -∗
       io.readerAtOk ⟨go.GoType.PointerType os.File.ty, #f⟩
         iprop(os.ownFile (GF := GF) f fd name dqf ∗ osFd (GF := GF) fd dq d ∗ Q)
-        (fun i x => ∀ b, os.heldByte rs i b → x = b) := by
-  iintro #Hinv #Heof #Hacc
+        (fun i x => ∀ b, os.heldByte rs i b → x = b) http.errStrOk := by
+  iintro #Hinv #Heof #Hacc #Hsys #HeofOk
   unfold io.readerAtOk
   imodintro
   iintro %b %vs %o %Φ
@@ -49,8 +54,14 @@ theorem os.File.readerAtOk (hRead : os.File.ReadAt.specRacyLt (GF := GF) (hG := 
     $$ [Hfo Hb Hfd HQ]
   · iframe; iframe #
   inext
-  iintro %n %err ⟨Hfo, Hfd, HQ, %vs', Hb, %h, Herr⟩
+  iintro %n %err ⟨Hfo, Hfd, HQ, %vs', Hb, %h, #Herr⟩
   obtain ⟨h1, h2, h3⟩ := h
+  ihave #HE : (⌜err = GoInterface.nil⌝ ∨ http.errStrOk err : IProp GF) $$ []
+  · icases Herr with (%hc | ⟨%pe, %hpe, #Hf, #Hk, -⟩)
+    · rcases hc with ⟨rfl, -⟩ | ⟨rfl, -⟩
+      · ileft; ipureintro; rfl
+      · iright; iexact HeofOk
+    · iright; iapply EtcdGrove.errStrOk_of_osErrKnown $$ Hsys Hf Hk
   ihave %hty : ⌜_root_.Perennial.io.ptrTyped err⌝ $$ [Herr]
   · icases Herr with (%hc | ⟨%pe, %hpe, -, -⟩)
     · ipureintro
@@ -61,6 +72,9 @@ theorem os.File.readerAtOk (hRead : os.File.ReadAt.specRacyLt (GF := GF) (hG := 
       rw [hpe]; intro ii T h _; cases h; exact ⟨pe, rfl⟩
   iapply HΦ
   iframe
+  isplitr
+  rotate_left
+  · iexact HE
   ipureintro
   refine ⟨h1, h2, fun i x hx hi bt hh => ?_, hty⟩
   have := h3 (o.toNat + i) bt hh (by omega) (by omega)

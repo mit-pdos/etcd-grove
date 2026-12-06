@@ -36,11 +36,11 @@ private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
   ∀ (tx : Loc) (γ : DBNames) (q : Qp) (D : backend.Data) (w : GoInterfaceOk)
     (Wr : Bool → List w8 → IProp GF) (c : Bool) (bs₀ : List w8),
   io.writerPlain w →
-  {{ txLive (GF := GF) tx γ q (bbolt.TxView.ro D) ∗ writerOk w Wr ∗ Wr c bs₀ }}
+  {{ txLive (GF := GF) tx γ q (bbolt.TxView.ro D) ∗ writerOk w Wr http.errStrOk ∗ Wr c bs₀ }}
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"WriteTo")) (Val #(GoInterface.ok w)))
   {{ (n : w64) (err : GoInterface), RET (PairV #n #err);
       ∃ bs : List w8, txLive tx γ q (bbolt.TxView.ro D) ∗ Wr true (bs₀ ++ bs) ∗
-        ⌜err = GoInterface.nil → backend.boltImage bs D⌝ }} := by
+        ⌜err = GoInterface.nil → backend.boltImage bs D⌝ ∗ http.errStrOk err }} := by
   intro tx γ q D w Wr c bs₀ hw
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
   · simp only [backend.txLive, onFs_none hfs]
@@ -52,9 +52,13 @@ private theorem bbolt.kvGlue_TxWriteTo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSe
     iapply HΦ
     iexists bs
     iframe Hl HW
-    icases Hr with (⟨%He, -⟩ | %He)
-    · ipureintro; intro _; exact He.2
-    · ipureintro; intro h0; exact absurd h0 He
+    icases Hr with (⟨%He, -⟩ | ⟨%He, #HE⟩)
+    · isplitr
+      · ipureintro; intro _; exact He.2
+      rw [He.1]; iapply http.errStrOk_nil
+    · isplitr
+      · ipureintro; intro h0; exact absurd h0 He
+      iexact HE
 
 /-- `s.WriteTo(w)`: `s.Tx.WriteTo(w)` of the snapshot's read transaction. -/
 theorem backend.snapshot.WriteTo.wp_proof
@@ -70,10 +74,10 @@ theorem backend.snapshot.WriteTo.wp_proof
   iunfold snapAt at Ha'
   icases Ha' with ⟨%sc, %dc, %γsc, %γdc, #Htx, -, -, -, -, -⟩
   wp_auto
-  wp_apply (hWT tx γd q D w Wr c bs₀ hw) $$ [$Hl $Hw $HW] as %n %err ⟨%bs, Hl, HW, %Himg⟩
+  wp_apply (hWT tx γd q D w Wr c bs₀ hw) $$ [$Hl $Hw $HW] as %n %err ⟨%bs, Hl, HW, %Himg, #HE⟩
   iapply HΦ
   iexists bs
-  iframe HW %Himg
+  iframe HW HE %Himg
   unfold snapOpenQ
   iexists tx, γd
   iframe Ha Hg Hl

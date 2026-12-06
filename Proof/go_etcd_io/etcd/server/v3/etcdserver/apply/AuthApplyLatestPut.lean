@@ -193,19 +193,19 @@ theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF
     refine ⟨fun _ => ?_, fun h => absurd rfl h⟩
     cases on with
     | on γa => intro stl hl; exact Or.inl ((Hadm stl hl).1 rfl)
-    | off => trivial
+    | offN _ => trivial
     | any => trivial
   | ok e =>
   -- the admin check refused: not an admin at the latest state
   have Hnadm : apply.latestOk on hs (fun stl => ¬ auth.adminOk stl (some (auth.authInfoM info))) := by
     cases on with
     | on γa => intro stl hl h; cases (Hadm stl hl).2 h
-    | off => cases Hadm
+    | offN _ => cases Hadm
     | any => trivial
   have Hon : on.isOn = true ∨ on = .any := by
     cases on with
     | on γa => left; rfl
-    | off => cases Hadm
+    | offN _ => cases Hadm
     | any => right; rfl
   wp_auto
   wp_apply (keys_open hK γl L I id l w) $$ [$Hlp $Hv] as %sl ⟨%ks, Hks, Hv, %Hksb, %Hkall⟩
@@ -285,7 +285,7 @@ theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF
         obtain ⟨x, hx, hn⟩ := hr stl hl
         simp only [List.mem_singleton] at hx; subst hx
         exact ⟨Hnadm stl hl, kx, hkxI, hn⟩
-      | off => trivial
+      | offN _ => trivial
       | any => trivial
   iapply HΦ; iframe Hai Hrd Hv HLf; isplitl []
   · iapply authApplyErrIs_nil
@@ -319,7 +319,7 @@ theorem apply.checkLeasePutsKeys.wp_latest (hK : lease.Lease.Keys.spec (GF := GF
     have hmem : ((k, [], .write) : apply.Perm3) ∈ keysPerms ks := by
       unfold keysPerms; exact List.mem_map_of_mem ((Hkall k).2 hk)
     exact Hpass stl hl _ hmem
-  | off => trivial
+  | offN _ => trivial
   | any => trivial
 
 theorem apply.checkLeasePuts.wp_latest
@@ -356,7 +356,7 @@ theorem apply.checkLeasePuts.wp_latest
     cases on with
     | on γa =>
       intro stl _; right; intro k hk; exact absurd hk (hnone rfl ⟨k⟩)
-    | off => trivial
+    | offN _ => trivial
     | any => trivial
   · (try iunfold lease.lessorUserOpen at Hu); iunfold lease.lessorUserOpenW at Hu
     icases Hu with (⟨%Hn, -⟩ | ⟨Hrdl, Hrv, Ho⟩)

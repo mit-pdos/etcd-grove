@@ -41,7 +41,8 @@ theorem membership.RaftCluster.MemberIDs.wp_proofMem
   intro c mem hids
   wp_start as ⟨#Hrc, Hcm⟩
   iunfold membership.isRaftCluster at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   iunfold membership.isRaftClusterV at Hrc
   iunfold membership.clusterMem at Hcm
   icases Hcm with ⟨%ms, Hcm⟩
@@ -58,7 +59,7 @@ theorem membership.RaftCluster.MemberIDs.wp_proofMem
   · iframe
   obtain ⟨h1, h2⟩ := Hag
   subst ms' mem'
-  have hsz := Hsz
+  have hsz := Hsz.1
   iunfold membership.memAt at Hmem
   icases Hmem with ⟨%mp, Hfl, Hmap, %Hdom, Hmems⟩
   (try wp_auto)

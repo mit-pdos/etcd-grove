@@ -125,7 +125,7 @@ theorem srvAuthLb_off (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iintro ⟨⟨%v, -, -, -, -, -, -, -, -, -, -, -, #Ha, -⟩, %h⟩
   have hoff : E.authMode = .off := by
     unfold apply.AEnv.authOn at h
-    cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
+    first | exact E.authOff (by assumption) | exact E.authOff (by simp_all [apply.AEnv.authOn])
   iexists v.auth
   iframe Ha
   rw [hoff]
@@ -225,7 +225,8 @@ theorem srvAuthLb_revision (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) (n
     unfold auth.revisionVerdictFrom; itrivial
 
 /-- **A successful `Range` in the auth mode `on`** (`rangeReadOk` with the deposit's committed log
-`L` at the mode's model, `kvModel`; `rangeReadOk` at `on = false`, by definition). -/
+`L` at the mode's model, `kvModel`; `rangeReadOk` at `on = false`, by definition; #81 D12kv, 2026-12-05,
+ledger of that date: with the reply's runtime cells, `txn.rangeRespRt`, as `rangeReadOk`). -/
 def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -234,7 +235,7 @@ def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F 
     (if o.base.serializable then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
-    txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp))
+    txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp) ∗ txn.rangeRespRt resp)
 
 theorem rangeReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) :
@@ -285,23 +286,27 @@ instance rangeErrOut_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames
     Persistent (rangeErrOut on E γr c F o Q err) := by
   unfold rangeErrOut; infer_instance
 
-/-- **A message that is neither read error's gRPC description** (k8s etcd3 7c-2 part 2, S5): what
+/-- **A message that is neither read error's gRPC description** (k8s etcd3 7c-2 part 2, S5), nor
+(kvscw, #84, 2026-12-05) a KV refusal's (`kvRefusalDescs`): what
 the `Error()` of each of `Range`'s errors (`rangeErrOut`) returns, so that `togRPCError`'s fallback,
 `status.Error(codes.Unknown, err.Error())`, has neither description. -/
 def rangeErrMsgOk (m : GoString) : Prop :=
-  m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc
+  m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc ∧ m ≠ go_etcd_io.etcd.cache.v3.compactedDesc ∧
+    m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs
 
 /-- **What a failed `Range`'s gRPC error says** (persistent; k8s etcd3 7c-2 part 2, S4/S5): with the
 future revision's gRPC description, `Range`'s error was mvcc's `ErrFutureRev`, with the read's facts
 at it (`rangeErrAt`); with the compacted one's, mvcc's `ErrCompacted`, likewise (errdesc stage 2b,
-2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`). -/
+2026-11-21: of a description `m`, `descIs err m`, until then the pure `errDesc err`); never a KV
+refusal's (kvscw, #84, 2026-12-05: `kvRefusalDescs`, which `handlerDescs` holds since). -/
 def rangeErrDesc (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ m : GoString, go_etcd_io.etcd.cache.v3.descIs err m ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ ∨
       rangeErrAt on E γr c F o Q (rangeFutureAt o)) ∗
     (⌜m ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ ∨
-      rangeErrAt on E γr c F o Q (rangeCompactedAt o)))
+      rangeErrAt on E γr c F o Q (rangeCompactedAt o)) ∗
+    ⌜m ∉ go_etcd_io.etcd.cache.v3.kvRefusalDescs⌝)
 
 instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (err : GoInterface) :
@@ -309,7 +314,8 @@ instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadName
   unfold rangeErrDesc; infer_instance
 
 /-- **A successful read-only `Txn` in the auth mode `on`** (`txnReadOk` with the deposit's committed
-log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v). -/
+log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v; #81 D12kv, 2026-12-05,
+ledger of that date: with the reply's runtime cells, `txn.txnRespRt`, as `txnReadOk`). -/
 def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
@@ -320,7 +326,7 @@ def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
-    txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))
+    txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp) ∗ txn.txnRespRt resp)
 
 theorem txnReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) :

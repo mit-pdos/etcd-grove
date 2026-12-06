@@ -14,6 +14,9 @@
 // effect later, at most once, or never) and a failed read as nothing. etcd's deterministic
 // refusals (a flagged put of a missing key, a transaction writing a key twice) answer
 // Output{Fail: ...}, an outcome as definite as a reply.
+//
+// The cache workload's writers are client machines of this package too (Node; their Puts made by
+// the cache workload's orchestrator, examples/etcd/dist/client's RunCache, with remote.Do and Codec).
 package kvremote
 
 import (

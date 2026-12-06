@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (S3e) bbolt's canonical `DB.Close.spec` in the backend's vocabulary, at `theFs` (until then the
+/-- (S3e) bbolt's `DB.Close.spec` at `caller` in the backend's vocabulary, at `theFs` (until then the
 `_kv` spec `DB.Close_kv`): no error (`Close`'s error case is `¬ FsNoErr`, which `theFs`'s
 `FsNoErrAll` refutes); the file it gives back (`fileHoldsM`, S3g), at the inode the database kept
 (`dbRestF`): `bClosed` (S5; until then, with the claim the database kept, `fileHolds`). -/
@@ -55,7 +55,9 @@ private theorem bbolt.kvGlue_DB__Close
     · iframe Hst Hh
     unfold dbRestF
     icases Hrest with ⟨%i, #Hino, Hcl⟩
-    wp_apply (h' db γ i D) $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
+    have h2 := h' bbolt.CloseHold.caller db γ i D
+    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr] at h2
+    wp_apply h2 $$ [$Hdb $Hino $Hst $Hcl] as %err Hres
     icases Hres with (⟨%He, Hf⟩ | %Hbad)
     rotate_left
     · exact absurd hne Hbad
@@ -66,19 +68,20 @@ private theorem bbolt.kvGlue_DB__Close
     iframe Hino Hf
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (G1 (β)) bbolt's crash-mode `DB.Close.specC` (W5) in the backend's vocabulary: the stopped crash backend's
+/-- (G1 (β)) bbolt's crash-mode `DB.Close.spec` (W5: at `inv true (recClosed γ)`) in the backend's vocabulary: the stopped crash backend's
 database closed with the record's token (`recTok`, from the stop's escrow), its commit invariant (which keeps
-the record beside `bStopped`) and the tag's inode (the record's file is the database's): the update takes the
-record out of the invariant, the token back in its place with the durable file (K-20: the file stays in the
-invariant, the closer gets the inode). -/
+the record beside `bStopped` and the token's other half) and the tag's inode (the record's file is the database's):
+the update takes the record out of the invariant, the durable file in its place (K-20: the file stays in the
+invariant, the closer gets the inode) and the token's halves discarded at `true` (T1, 2026-12-05: `recClosed γ`,
+beside the inode in `bClosedM`). -/
 private theorem bbolt.kvGlue_DB__CloseK
-    (h : bbolt.DB.Close.specC (GF := GF) (hG := hG)) :
+    (h : bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
   ∀ (db : Loc) (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
     (IC : Data → IProp GF) (gic : GName) (γt : GName) (path : GoString) (C : backend.Data), γ.db.ns = dbNs path →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ isDB db γ.db ∗ ownDB db γ.db C ∗
       cmtInvKc γ P W Pk i0 KB IC gic γt ∗ recTok γ ∗ tagIno γ.db (some i0) ∗ £ 1 }}
     (App (Val (db @!! go.GoType.PointerType go_etcd_io.bbolt.DB.ty @!! go!"Close")) (Val #()))
-  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ.db (some i0) C }} := by
+  {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ bClosedM γ (some i0) C }} := by
   intro db γ P W Pk i0 KB IC gic γt path C hns
   have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
   rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
@@ -96,7 +99,7 @@ private theorem bbolt.kvGlue_DB__CloseK
     subst hi
     -- the update, through the commit invariant: the stopped backend's record, the token back
     ihave Hau : iprop(notCrashed -∗ AU <{ ∃∃ (Dl Dn : Data), ▷ bbolt.boltCrashRec γ.db i Dl Dn }> @ ⊤ \ ↑γ.db.ns, ∅
-        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ True }>) $$ [Htok]
+        <{ ⌜Dn = C⌝ ∗ bbolt.fileHoldsMDurC i C, COMM notCrashed ∗ recClosed γ }>) $$ [Htok]
     · iintro Hnc
       iauintro
       unfold atomic_acc
@@ -107,13 +110,13 @@ private theorem bbolt.kvGlue_DB__CloseK
       iunfold cmtBodyK at Hb
       icases Hb with (⟨%Dc, %Dl, -, -, -, -, >Hct⟩ | ⟨#Hst, Hb⟩)
       · iexfalso
-        iapply recTok_excl γ
+        iapply recTok_recTokF γ
         iframe Htok Hct
-      icases Hb with (⟨%Dl, %Dn, Hrec, HK⟩ | ⟨>Hct, -⟩)
+      icases Hb with (⟨%Dl, %Dn, Hrec, HK, >Htk2⟩ | ⟨>#Hrc, -⟩)
       rotate_left
       · iexfalso
-        iapply recTok_excl γ
-        iframe Htok Hct
+        iapply recTok_recClosed γ
+        iframe Htok Hrc
       isimp only [dbCrashKeep, onFs_some hfs] at Hrec
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
       iintro Hcl
@@ -124,7 +127,7 @@ private theorem bbolt.kvGlue_DB__CloseK
       · -- abort: the record back
         iintro Hrec
         imod Hcl with -
-        imod Hclose $$ [Hrec HK] with -
+        imod Hclose $$ [Hrec HK Htk2] with -
         · inext
           ileft
           iunfold cmtBodyK
@@ -133,45 +136,46 @@ private theorem bbolt.kvGlue_DB__CloseK
           ileft
           iexists Dl, Dn
           isimp only [dbCrashKeep, onFs_some hfs]
-          iframe Hrec HK
+          iframe Hrec HK Htk2
         imodintro
         iframe Hnc Htok
-      · -- commit: the record taken, the token, the payload and the durable file in its place
+      · -- commit: the record taken; the token's halves joined, flipped and discarded (T1: `recClosed`), the
+        -- payload and the durable file in its place
         iintro ⟨%hD, Hf⟩
         subst hD
         imod Hcl with -
-        imod Hclose $$ [Htok HK Hf] with -
+        imod recTok_close γ $$ [$Htok $Htk2] with #Hrc
+        imod Hclose $$ [HK Hf] with -
         · inext
           ileft
           iunfold cmtBodyK
           iright
           iframe Hst
           iright
-          iframe Htok
+          iframe Hrc
+          ileft
           iexists Dl, Dn
           isimp only [dbFileDurC, onFs_some hfs]
           iframe Hf HK
         imodintro
-        iframe Hnc
-    have h' := h true db γ.db i C iprop(True)
-    simp only [bbolt.ncAU] at h'
+        iframe Hnc Hrc
+    have h' := h (bbolt.CloseHold.inv true iprop(recClosed γ)) db γ.db i C
+    simp only [bbolt.closeHold, bbolt.closeGot, bbolt.closeErr, bbolt.ncAU] at h'
     wp_apply h' $$ [$Hdb $Hino $Hst $Hcl $Hau] as %err Hres
-    icases Hres with (⟨%He, -⟩ | %Hbad)
+    icases Hres with (⟨%He, Hrc⟩ | %Hbad)
     rotate_left
     · exact absurd hne Hbad
     iapply HΦ
     isplitr
     · ipureintro; exact He
-    iexact Hino
+    iframe Hino Hrc
 
 theorem backend.backend.Close.wp_proof
     (hClose :
-      bbolt.DB.Close.spec (GF := GF) (hG := hG))
-    (hCloseC :
-      bbolt.DB.Close.specC (GF := GF) (hG := hG)) :
+      bbolt.DB.Close.spec (GF := GF) (hG := hG)) :
     backend.backend.Close.spec (GF := GF) (hG := hG) := by
+  have hCloseC := bbolt.kvGlue_DB__CloseK hClose
   replace hClose := bbolt.kvGlue_DB__Close hClose
-  replace hCloseC := bbolt.kvGlue_DB__CloseK hCloseC
   intro γ P W Pk b X Y tg
   wp_start as ⟨#Hb, #Hsc, Ho, HX, #Hreq⟩
   icases isBackend_b γ P W Pk b $$ Hb with

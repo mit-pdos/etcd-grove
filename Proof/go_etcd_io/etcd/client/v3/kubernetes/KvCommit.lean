@@ -82,6 +82,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
     cases hwr : (linkv.MIn.txn cs t e).isWrite
     · simp only [hwr, Bool.not_false] at hro
       simp only [Bool.false_eq_true, ↓reduceIte]
+      iright
       icases Hau with (%h | #h)
       · ileft; ipureintro; exact ⟨hro, h⟩
       · iright; ileft
@@ -92,7 +93,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
         iexact h
     · simp only [hwr, Bool.not_true] at hro
       simp only [↓reduceIte]
-      iright; iright
+      iright; iright; iright
       isplitl []
       · ipureintro; exact ⟨hro, (linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩
       iunfold kvOpAu1 at Hau
@@ -101,7 +102,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
   iapply HΦ
   iframe Hlt
   rw [hw]
-  icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, -⟩ | ⟨%Herr, #Hke⟩)
+  icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs, -⟩ | ⟨%Herr, #Hke, -⟩)
   · ileft
     isplitl []
     · ipureintro; exact Herr

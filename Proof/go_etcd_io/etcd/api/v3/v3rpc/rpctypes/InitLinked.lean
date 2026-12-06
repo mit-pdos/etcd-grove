@@ -1618,6 +1618,9 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   ipersist HErrGRPCNotSupportedForLearner
   ipersist HErrNoLeader
   ipersist HErrAuthNotEnabled
+  ipersist HErrKeyNotFound
+  ipersist HErrDuplicateKey
+  ipersist HErrTooManyOps
   ihave #HFRS : iprop(□ ∀ e : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok e -∗
       go_etcd_io.etcd.cache.v3.errorStringSpec e) $$ []
   · iintro !> %e He

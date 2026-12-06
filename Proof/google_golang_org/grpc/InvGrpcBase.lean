@@ -123,18 +123,16 @@ structure ProtoMsg (GF : BundledGFunctors) where
   against `send`: every wire field must be pinned by `send`, unknown fields included. **Known false
   where `send` leaves a level's unknown fields free** (F10 sweep, 2026-12-05,
   `notes/axiom-review/f10-sweep.md`; `notes/audit.md`, `grpc.ClientConn.Invoke` (the size), "false
-  again"). The bounded request models that do: `pbTxnRequest` (`txnReqAt`'s nested comparisons and
-  operations, at every level), `pbAuthUserAddRequest` (`userOptsAt`) and
-  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted, and
-  the stream model `pbWatchRequest` (`StreamMsg.wireLen`: `createReqSend`, the cancel and progress
-  levels). There the bound is false of a
-  message with unknown fields (set only with `SetUnknown`, which is not translated: Go-side), and at
-  `TxnRequest` the premise `Req.wireLen m < grpcMsgMax` of `grpcInvokerOk` then admits a panic:
-  nested requests held read-only may be shared, and protobuf-go counts the shared unknown bytes at
-  each reference (Go: `TestTxnSizeAmplifiedByUnknownFields`, `proto.Size` near `2 ^ 48`, grpc's
-  codec's `makeslice` panics). The other three hold one slice in a message that is not repeated:
-  past `2 ^ 32` grpc refuses with an error. Fixed by the switch S6: the restated `…U` models pin
-  `uf = []` at every level and prove the bound from the content (`txnReqSize_le_wire`). The
+  again"). The bounded request models that do: `pbAuthUserAddRequest` (`userOptsAt`) and
+  `pbAuthRoleGrantPermissionRequest` (`ownPermW`), whose `ufWire` bytes are not counted. There the
+  bound is false of a message with unknown fields (set only with `SetUnknown`, which is not
+  translated: Go-side), but each holds one slice in a message that is not repeated: past `2 ^ 32`
+  grpc refuses with an error. (`pbWatchRequest` was one until 2026-12-05, its `send` now pins them
+  nil at every level, #81 lead 12; `pbTxnRequest` until 2026-12-05, its `send` now holds every nested
+  comparison and operation frozen with no unknown fields (`txnReqFrozenAt`), and the bound is proved
+  of every message it holds, per reference (`pbTxnRequest_send_U`, `txnReqSize_le_wire`); before,
+  shared nested requests with unknown bytes made grpc's codec panic, Go
+  `TestTxnSizeAmplifiedByUnknownFields`.) The
   whole-struct sends pin the unknown fields (`notes/decisions.md`, "The encoded-size bound at
   grpc's send side"). `grpcMsgMax` or more: no bound known (the default; every reply model of
   etcd), so the message cannot be sent (`grpcInvokerOk`). Part of the instance's trusted wire model. -/
@@ -167,9 +165,14 @@ abbrev GrpcMd : Type := Option (GoString → Option (List GoString))
 "7c-1"): grpc forwards a status the server sends unchanged and never makes one of these itself, so
 an attempt's error with one of them is the handler's own, with the handler's error outcome
 (`grpcInvokerOk`): the two read errors', mvcc's future revision and compacted revision as
-`togRPCError` maps them (k8s etcd3 7c-2 part 2, S7). -/
+`togRPCError` maps them (k8s etcd3 7c-2 part 2, S7), and (kvscw, #84, 2026-12-05; T1) the KV
+refusals' (`kvRefusalDescs`: `togRPCError`'s of the apply's `ErrKeyNotFound`, `kvServer.Txn`'s
+duplicate-key and too-many-operations checks). -/
 def handlerDescs : List GoString :=
-  [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc]
+  [go_etcd_io.etcd.cache.v3.futureRevDesc, go_etcd_io.etcd.cache.v3.compactedDesc,
+    go_etcd_io.etcd.cache.v3.keyNotFoundDesc,   -- "etcdserver: key not found"
+    go_etcd_io.etcd.cache.v3.dupKeyDesc,        -- "etcdserver: duplicate key given in txn request"
+    go_etcd_io.etcd.cache.v3.tooManyOpsDesc]    -- "etcdserver: too many operations in txn request"
 
 /-- Go's two context messages are no handler's description (incomingof Part B, T2'). -/
 theorem ctxErrMsg_not_handler {m : GoString} (h : go_etcd_io.etcd.cache.v3.ctxErrMsg m) :

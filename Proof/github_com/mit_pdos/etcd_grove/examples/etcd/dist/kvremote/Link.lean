@@ -235,7 +235,7 @@ variable [NaInvG GF]
 theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     EtcdGrove.etcd_txnlin.Call_dist_holds
-    EtcdGrove.remote.wp_ServeClient
+    (fun _ => EtcdGrove.remote.wp_ServeClient)
 
 end linkedNode
 

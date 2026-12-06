@@ -397,7 +397,7 @@ abbrev NewServer.specG (on cmp : Bool) : Prop :=
           -- auth on the auth store's cost field (`BcryptCost()`'s) and (C1's A4, 2026-10-31) its
           -- `Authenticate` side at the server's reader resource (`srvAuthStoreOn`)
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           -- (the restart plan's R2b-3d; 2026-11-05, the stop's slot, `StopApi.lean`: until then
           -- inline, `srvStopKeep`, `srvTrKeyOf`, the auth-off `srvCleanupOwn`) what the server's stop
           -- needs of the construction
@@ -499,7 +499,7 @@ abbrev NewServer.specGAt (on cmp : Bool) : Prop :=
           lease.srvInv on srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk }}
 
 /-- **`NewServer(cfg)` with the lessor and the auth names at the caller's** (#50 F7 S2, P-A1, 2026-11-26; as F2's P-L1
@@ -609,7 +609,7 @@ abbrev NewServer.specGAtA (on cmp : Bool) : Prop :=
           lease.srvInv on srv E m ∗
           leaseTTLRowR srv γ.vs ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
-          □ (⌜on = true⌝ → srvAuthStoreOn srv E.RD) ∗
+          □ (⌜on = true⌝ → srvAuthStoreOn srv E.authMode E.RD) ∗
           srvStop.keep srv cfg E γrn γk) }}
 
 /-- **`NewServer(cfg)` with auth off**, in either compaction mode (the caller's): `NewServer.specG`

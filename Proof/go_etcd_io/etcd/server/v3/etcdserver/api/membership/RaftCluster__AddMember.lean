@@ -73,10 +73,11 @@ theorem membership.RaftCluster.AddMember.wp_proof
     (wp_Strings : zap.Strings.spec (GF := GF) (hG := hG))
     (wp_Bool : zap.Bool.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.AddMember.spec (GF := GF) (hG := hG) := by
-  intro c RM mem m dqb mm v3 lg cid bi Ps Qs HRM Hsz'
+  intro c RM mem m dqb mm v3 lg cid bi Ps Qs HRM Hsz' HUrl
   wp_start as ⟨#Hrc, Hcm, Hm, #Hlg, #Hlgnn, #Hcid, Hbe, Hd⟩
   iunfold membership.isRaftClusterG at Hrc
-  icases Hrc with ⟨%γcv, #Hrc⟩
+  iunfold membership.isRaftClusterGU at Hrc
+  icases Hrc with ⟨%U, %γcv, #Hrc⟩
   ihave %Hmnn := (show membership.memberAt (GF := GF) m 1 mm ⊢ ⌜m ≠ null⌝ by
     unfold membership.memberAt; iintro ⟨%H, -⟩; ipureintro; exact H) $$ Hm
   wp_apply wp_with_defer as %defer defer
@@ -173,7 +174,8 @@ theorem membership.RaftCluster.AddMember.wp_proof
         iexists GMap.insert mm.id m ms, GMap.insert mm.id mm mem
         iframe Hmem
         isplitr
-        · ipureintro; rw [Hdom'.2]; exact Hsz'
+        · ipureintro
+          exact ⟨by rw [Hdom'.2]; exact Hsz', membership.memUrlsOk_insert_same Hsz.2 (HUrl rfl)⟩
         iexists _, rp, rm
         iframe Hrf Hrm Hver Hdg
         iframe #

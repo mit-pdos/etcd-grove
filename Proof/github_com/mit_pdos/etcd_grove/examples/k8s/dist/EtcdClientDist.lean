@@ -241,7 +241,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       isplitl [Hau1]
       · rw [hw]
         simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
-        iright; iright
+        iright; iright; iright
         isplitr
         · ipureintro
           exact ⟨hro, (linkv.txnPlain_txnOf _ _ _).1, (linkv.txnPlain_txnOf _ _ _).2⟩
@@ -253,7 +253,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     iframe Hlt
     rw [hw] at *
     simp only [hro, Bool.false_eq_true, ↓reduceIte]
-    icases Hout with (⟨%Herr, %m, %σ, Hm, HQ, %Hσ, #Hrv⟩ | ⟨⟨%Herr, -⟩, #Hke⟩)
+    icases Hout with (⟨%Herr, %m, %σ, Hm, HQ, %Hσ, #Hrv⟩ | ⟨⟨%Herr, -⟩, #Hke, -⟩)
     · ileft
       isplitr
       · ipureintro; exact Herr
@@ -265,7 +265,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       iframe Hrv'
       ipureintro
       obtain ⟨hok, hrel, hrev, -, -, hlog⟩ := Hσ
-      have hl := (hlog trivial).2.2.1
+      have hl := (hlog.1 trivial).2.2.1
       refine ⟨hok, hrel, ?_⟩
       rw [hrev]
       word

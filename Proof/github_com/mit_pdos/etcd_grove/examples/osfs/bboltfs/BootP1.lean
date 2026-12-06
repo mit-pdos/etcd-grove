@@ -54,7 +54,7 @@ namespace osfs_bboltfs
 open github_com.mit_pdos.etcd_grove.examples.osfs.bboltfs Fs
 
 /-- No premise on steps: every step of `FsStep`. -/
-def AnyStep : StepPrem := fun _ _ _ _ _ => True
+def AnyStep : StepAssumption := fun _ _ _ _ _ => True
 
 /-- **P1**, at a crash from `st` to `st'` (see the file header): a meta slot of a crash image that
 validates, in a page that holds a byte of the file, is the slot as of one change. -/

@@ -570,8 +570,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr (Or.inr ⟨hl, ⟨_, rfl⟩, rfl, rfl⟩)
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S.L.length
                 (.create (createOf P0.key P0.ed P0.rev P0.pn P0.sr P0.bd P0.o.base.prevKV)) (by simp) $$ Hlb
-              unfold client.upAtOpt v3rpc.upAtW
-              iunfold upAt at Hu
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+              unfold client.upAtOpt
               iexact Hu
           icases Hres with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -1019,8 +1019,7 @@ theorem watchGRPCStream.run.wp_proof
             · -- (D25) a substream stopped for good, re-created after a reconnection: its dispatch fails
               ihave #Hu1 := Hup
               iunfold client.upAtOpt at Hupi
-              iunfold v3rpc.upAtW at Hu1 Hupi
-              ihave %Hceq := mono_list_idx_agree _ _ _ _ $$ Hu1 Hupi
+              ihave %Hceq := v3rpc.upAtW_agree _ _ _ _ $$ Hu1 Hupi
               have hc : c = client.createOfB P B := by injection Hceq
               subst hc
               by_cases hfail : addFails m.watchId m.canceled m.cancelReason
@@ -1282,8 +1281,7 @@ theorem watchGRPCStream.run.wp_proof
 
             ihave #Hu1 := Hup
             iunfold client.upAtOpt at Hupi
-            iunfold v3rpc.upAtW at Hu1 Hupi
-            ihave %Hceq := mono_list_idx_agree _ _ _ _ $$ Hu1 Hupi
+            ihave %Hceq := v3rpc.upAtW_agree _ _ _ _ $$ Hu1 Hupi
             have hc : c = client.createOfB P B := by injection Hceq
             subst hc
             by_cases hfail : addFails m.watchId m.canceled m.cancelReason
@@ -1767,8 +1765,8 @@ theorem watchGRPCStream.run.wp_proof
                   exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
                 ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs _ S1.L.length
                   (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
-                unfold client.upAtOpt v3rpc.upAtW
-                iunfold upAt at Hu
+                ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+                unfold client.upAtOpt
                 iexact Hu
             icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
             · iapply Hmk $$ %_ %(Or.inr rfl) Htok
@@ -2897,8 +2895,8 @@ theorem watchGRPCStream.run.wp_proof
                 exact Or.inr ⟨⟨_, rfl⟩, rfl, rfl, hne2⟩
               ihave Hu := upLb_at (Req := v3rpc.pbWatchRequest) γs' _ 0
                 (.create (createOf P2.key P2.ed B2.rr P2.pn B2.srr P2.bd P2.o.base.prevKV)) (by simp) $$ Hlb
-              unfold client.upAtOpt v3rpc.upAtW
-              iunfold upAt at Hu
+              ihave Hu := v3rpc.upAtW_of_upAt _ _ _ $$ Hu
+              unfold client.upAtOpt
               iexact Hu
           icases Hres' with (⟨-, Htok⟩ | ⟨-, %L2, %HL2, Htok⟩)
           · iapply Hmk $$ %_ %(Or.inr rfl) Htok

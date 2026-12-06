@@ -7,7 +7,7 @@ the reader's `db` is not nil; a cursor, `first`, then `next` over the bucket's e
 module
 
 public import Proof.go_etcd_io.bbolt.Read.RCtx
-public import Proof.go_etcd_io.bbolt.Bucket__Cursor_i
+public import Proof.go_etcd_io.bbolt.Bucket__Cursor_iSpec
 public import Spec.go_etcd_io.bbolt.Cursor__first_r
 public import Proof.go_etcd_io.bbolt.Read.Iter
 

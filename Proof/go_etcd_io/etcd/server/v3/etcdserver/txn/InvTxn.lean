@@ -270,6 +270,35 @@ def checkErrIs (err : GoInterface) : IProp GF :=
 instance checkErrIs_persistent (err : GoInterface) : Persistent (checkErrIs (GF := GF) err) := by
   unfold checkErrIs; infer_instance
 
+/-- **`checkTxn`'s errors for a read-only transaction** (kvscw, #84, 2026-12-06): a range's only,
+mvcc's `ErrFutureRev` or `ErrCompacted` (a read-only transaction has no put to check). -/
+def checkRoErrIs (err : GoInterface) : IProp GF :=
+  iprop((∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗
+      ⌜err = GoInterface.ok ef⌝) ∨
+    (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗
+      ⌜err = GoInterface.ok ec⌝))
+
+instance checkRoErrIs_persistent (err : GoInterface) :
+    Persistent (checkRoErrIs (GF := GF) err) := by
+  unfold checkRoErrIs; infer_instance
+
+/-- **A read-only transaction's error for a done context** (persistent; kvscw, #84, 2026-12-06):
+`executeTxn`'s `fmt.Errorf("applyTxn: failed Range: %w", err)` of its range's error
+(`txn.go:162`; a nested transaction's error is returned as it is, so the outermost wrap is this
+one): `mvcc.ctxErrorf`, `fmt.ErrorfWrap`'s error with that prefix (`fmt.errorfWrapIs`), and an
+`Error()` that returns a message with that text first (as `mvcc.rangeKeysErr`, one level up), so
+that its descriptions are none of the gRPC layer's KV refusals. -/
+def txnRangeErr (err : GoInterface) : IProp GF :=
+  iprop(mvcc.ctxErrorf err ∗
+    (∃ (ii : GoInterfaceOk) (inner : GoInterface), ⌜err = GoInterface.ok ii⌝ ∗
+      EtcdGrove.fmt.errorfWrapIs ii inner go!"applyTxn: failed Range: ") ∗
+    ∃ (ii : GoInterfaceOk) (s : GoString), ⌜err = GoInterface.ok ii⌝ ∗
+      □ ∀ Φ : val → IProp GF, ▷ Φ #(go!"applyTxn: failed Range: " ++ s) -∗
+        WP (App (Val #(methods ii.ty go!"Error" ii.v)) (Val #())) {{ Φ }})
+
+instance txnRangeErr_persistent (err : GoInterface) : Persistent (txnRangeErr (GF := GF) err) := by
+  unfold txnRangeErr; infer_instance
+
 end defs
 
 section lemmas
@@ -278,6 +307,51 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
+
+omit package_sem in
+theorem checkErrIs_of_ro (err : GoInterface) : checkRoErrIs (GF := GF) err ⊢ checkErrIs err := by
+  iintro #H
+  iunfold checkRoErrIs at H
+  iunfold checkErrIs
+  icases H with (#H | #H)
+  · iright; iright; ileft; iexact H
+  · iright; iright; iright; iexact H
+
+omit package_sem in
+theorem txnRangeErr_ctxErrorf (err : GoInterface) : txnRangeErr (GF := GF) err ⊢ mvcc.ctxErrorf err := by
+  iunfold txnRangeErr
+  iintro ⟨#H, -⟩
+  iexact H
+
+omit package_sem in
+/-- `executeTxn`'s wrap of its range's context error is a `txnRangeErr`. -/
+theorem txnRangeErr_intro (e0 : GoInterfaceOk) (x : GoInterface) :
+    mvcc.ctxErrorf (GF := GF) (GoInterface.ok e0) ⊢
+      EtcdGrove.fmt.errorfWrapIs e0 x go!"applyTxn: failed Range: " -∗
+      txnRangeErr (GoInterface.ok e0) := by
+  iintro #He #Hw
+  iunfold txnRangeErr
+  iframe He
+  isplitr
+  · iexists e0, x
+    isplitr
+    · ipureintro; rfl
+    iexact Hw
+  iexists e0
+  iunfold EtcdGrove.fmt.errorfWrapIs at Hw
+  icases Hw with (#HM | #HW)
+  · iunfold EtcdGrove.fmt.modelErrIs at HM
+    icases HM with ⟨%y, -, %s, -, #HE⟩
+    iexists s
+    isplitr
+    · ipureintro; rfl
+    iexact HE
+  · iunfold EtcdGrove.fmt.wrapErrIs at HW
+    icases HW with ⟨-, ⟨%s, #HE⟩, -⟩
+    iexists s
+    isplitr
+    · ipureintro; rfl
+    iexact HE
 
 theorem leasesOk_append (L : List w64) (a b : List w64) :
     leasesOk (GF := GF) L (a ++ b) ⊣⊢ leasesOk L a ∗ leasesOk L b := by

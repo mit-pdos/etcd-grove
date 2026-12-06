@@ -3,13 +3,18 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
+public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.anishathalye.porcupine
+public import Perennial.GeneratedProof.github_com.goose_lang.primitive
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.enc
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.kvremote
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.authwork
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
+public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest
+public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.perclient
 public import Net.GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.remote
+public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork
 public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
 public import GeneratedProof.go_etcd_io.etcd.cache.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3
@@ -47,6 +52,7 @@ noncomputable instance Result_typed_pointsto :
   typedPointstoDef l v dq := iprop(
     "Checked" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Checked" l) v.Checked' dq ∗
     "Why" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Why" l) v.Why' dq ∗
+    "Note" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Note" l) v.Note' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -85,6 +91,22 @@ noncomputable instance Result_access_store_Why (l : Loc) (v : github_com.mit_pdo
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Why" l) v.Why' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Why" l) Why' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Why' := Why' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Result_access_load_Note (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Note" l) v.Note' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Note" l) v.Note' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Result_access_store_Note (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result) (Note' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Note" l) v.Note' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result go!"Note" l) Note' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Note' := Note' } : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Result) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

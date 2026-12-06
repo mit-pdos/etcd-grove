@@ -124,6 +124,7 @@ theorem Boot.wp_proof
       (fun od' => iprop(⌜od' = od1⌝ ∗ tWalOwn γ od1)) 0 hia hnm) $$ [Hpath Hres Hperm Htok Hwo]
     as %b ⟨Hpath, Hres, Hperm, Htok, %od2, ⟨%hod, Hwo⟩, %hb, -⟩
   · iframe; iframe #
+    iapply wal.Exist.au_nc (W := W)
     iapply tInv_dirAu W e γ od1
     iframe; iframe #
   subst hod

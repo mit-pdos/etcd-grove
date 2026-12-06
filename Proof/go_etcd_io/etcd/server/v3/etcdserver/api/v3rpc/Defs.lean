@@ -23,8 +23,9 @@ operations of a transaction get `maxTxnOps` less the widest of its comparisons a
 
 **`checkIntervals` as the code computes it** (`ivCheck`): the deletes of a level as affine
 intervals (`delIvl`: the point `[k, k + "\x00")` for an empty range end, `[k, end)` otherwise),
-the nested transactions' puts and deletes (`ivNest`, both branches, recursively), then the
-level's puts (`ivFinish`), with the interval tree's overlap (`adt.ivlCmp`, the `adt` model) and
+the nested transactions' puts and deletes (`ivNest`, both branches, recursively), each nested
+transaction's puts against the deletes of the nested transactions after it (`revOk`, the reverse
+loop of the fork's a86c6b486), then the level's puts (`ivFinish`), with the interval tree's overlap (`adt.ivlCmp`, the `adt` model) and
 `Union`'s filter by `["\x00", +∞)`. So a range end `"\x00"` (a from-key delete,
 `WithFromKey`) is the interval `[k, "\x00")`, which is empty and overlaps no put: the code's
 semantics, not the client's (`issues/etcd-txn-delete-then-ignore-put.md`). The range end is read
@@ -37,9 +38,11 @@ point: unit 1's specs take the request off the wire.
 `checkRequestOp` (non-empty keys) and `checkIntervals` (`intervalsOk`), run by the server
 (`txn.srvOps`), writes each key at most once (the txn package's `keys_nodup_iff_check`
 condition, hence `NoDupKeysPerRev`), provided no nested transaction puts a key a later sibling
-nested transaction deletes (`siblingSafe`): `checkIntervals` checks a nested transaction's puts against
-the deletes of its level and of the siblings *before* it, not after
-(`issues/etcd-txn-check-intervals-sibling.md`), a gap of the code. (A from-key delete was the other,
+nested transaction deletes (`siblingSafe`): upstream `checkIntervals` checks a nested transaction's puts
+against the deletes of its level and of the siblings *before* it, not after
+(`issues/etcd-txn-check-intervals-sibling.md`), a gap of the code. The fork's a86c6b486 closes it
+(the reverse loop, `revOk`); the premise stays until it is dropped (stage 2 of the ledger entry of
+2026-12-05, `notes/specs-only/ledger.md`). (A from-key delete was the other,
 `issues/etcd-txn-delete-then-ignore-put.md`, until the fork carried etcd-io/etcd#22395.)
 -/
 module
@@ -114,6 +117,17 @@ def CheckErr.var : CheckErr → GoString
   | .duplicateKey => go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCDuplicateKey
 
 end vars
+
+/-- **The description of the error `e` names** (kvscw P4, #84): its `rpctypes` variable's
+(`error.go`; `rpctypesInit`'s facts, `checkErr_descIs`). -/
+def CheckErr.desc : CheckErr → GoString
+  | .emptyKey => go!"etcdserver: key is not provided"
+  | .invalidSortOption => go!"etcdserver: invalid sort option"
+  | .valueProvided => go!"etcdserver: value is provided"
+  | .leaseProvided => go!"etcdserver: lease is provided"
+  | .tooManyOps => go!"etcdserver: too many operations in txn request"
+  | .keyNotFound => go!"etcdserver: key not found"
+  | .duplicateKey => go!"etcdserver: duplicate key given in txn request"
 
 /-! ## The single-request checks -/
 
@@ -258,10 +272,29 @@ def putStep : Option (List GoString × List adt.IvlS) → GoString →
   | none, _ => none
   | some (puts, dels), k => if decide (k ∈ puts) || hits dels k then none else some (puts ++ [k], dels)
 
+/-- The reverse loop's step for one nested transaction (the fork's fix of
+`issues/etcd-txn-check-intervals-sibling.md`), from the deletes `later` of the nested transactions
+after it: its puts (either branch) must hit none of them; then its deletes (either branch) join
+`later`, as `later.Union` inserts them. -/
+def revStep : NestRes → Option (List adt.IvlS) → Option (List adt.IvlS)
+  | _, none => none
+  | r, some later =>
+    if r.putsThen.any (hits later) || r.putsElse.any (hits later) then none
+    else some (later ++ unionSel r.delsThen ++ unionSel r.delsElse)
+
+/-- **The reverse loop passes**: no nested transaction puts a key (either branch) in a delete
+(either branch) of a nested transaction after it at the level. (`foldr`: the last one first, as
+the loop runs.) -/
+def revOk (nest : List NestRes) : Bool := (nest.foldr revStep (some [])).isSome
+
 /-- **`checkIntervals(ops)` given its nested transactions' results** `nest` (in order): the
-level's deletes, the nested transactions' puts and deletes, the level's puts. -/
+level's deletes, the nested transactions' puts and deletes, the reverse loop (`revOk`), the level's
+puts. (The reverse loop runs after the nested transactions' loop; both fail with the same error,
+so the order of the checks does not show.) -/
 def ivFinish (ops : List ReqOp) (nest : List NestRes) : Option (List GoString × List adt.IvlS) :=
-  (levelPuts ops).foldl putStep (nest.foldl nestStep (some ([], levelDels ops)))
+  if revOk nest then
+    (levelPuts ops).foldl putStep (nest.foldl nestStep (some ([], levelDels ops)))
+  else none
 
 /-- **The nested transactions' `checkIntervals` results** (both branches), in order: `none` if
 one of them fails. -/
@@ -277,6 +310,20 @@ def ivNest : List ReqOp → Option (List NestRes)
 it returns `nil`, `none` if it returns `ErrGRPCDuplicateKey`. -/
 def ivCheck (ops : List ReqOp) : Option (List GoString × List adt.IvlS) :=
   (ivNest ops).bind (ivFinish ops)
+
+/-- `ivFinish` past the reverse loop. -/
+theorem ivFinish_of_revOk {ops : List ReqOp} {nest : List NestRes} (h : revOk nest = true) :
+    ivFinish ops nest =
+      (levelPuts ops).foldl putStep (nest.foldl nestStep (some ([], levelDels ops))) := by
+  simp [ivFinish, h]
+
+/-- A passing `ivFinish` passed the reverse loop. -/
+theorem revOk_of_ivFinish {ops : List ReqOp} {nest : List NestRes} {r}
+    (h : ivFinish ops nest = some r) : revOk nest = true := by
+  unfold ivFinish at h
+  cases hr : revOk nest
+  · simp [hr] at h
+  · rfl
 
 /-- **`checkIntervals(ops)` returns `nil`.** -/
 def intervalsOk (ops : List ReqOp) : Prop := (ivCheck ops).isSome
@@ -316,8 +363,9 @@ def sibOk (u v : ReqOp) : Prop :=
 
 mutual
 /-- **No nested transaction puts a key a later sibling nested transaction deletes**, at every
-level: the case `checkIntervals` does not check (it checks a nested transaction's puts against
-the deletes of its level and of the earlier siblings only). -/
+level: the case upstream `checkIntervals` does not check (it checks a nested transaction's puts
+against the deletes of its level and of the earlier siblings only; the fork's reverse loop, `revOk`,
+checks it, and this premise is to be dropped: see the file header). -/
 def ReqOp.siblingSafe : ReqOp → Prop
   | .txn _ ts es => ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es
   | _ => True

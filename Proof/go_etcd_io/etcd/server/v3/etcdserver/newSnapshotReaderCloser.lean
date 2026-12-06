@@ -72,7 +72,7 @@ theorem newSnapshotReaderCloser.wp_proof
   · -- the goroutine: `snapshot.WriteTo(pw)`, the log line, `pw.CloseWithError(err)` (which hands
     -- it the sender's half), `snapshot.Close()` (nil: no panic)
     wp_auto
-    wp_apply hWT sp D γ _ _ _ false [] (io.writerPlain_pipeWriter _) $$ [Hsn Hwok Hpw] as %n %err ⟨%bs, Hsn, Hpw, %Himg⟩
+    wp_apply hWT sp D γ _ _ _ false [] (io.writerPlain_pipeWriter _) $$ [Hsn Hwok Hpw] as %n %err ⟨%bs, Hsn, Hpw, %Himg, #HE⟩
     · iframe #; iframe
     (try wp_auto)
     rcases err with ei | _
@@ -87,7 +87,7 @@ theorem newSnapshotReaderCloser.wp_proof
       · iframe #
       (try wp_auto)
       wp_apply hCWE pw _ _ true ([] ++ bs) (GoInterface.ok ei) $$ [Hpw] as Hhalf
-      · iframe Hpw; ipureintro; intro h; cases h
+      · iframe Hpw HE; ipureintro; intro h; cases h
       (try wp_auto)
       ihave Hfull := (backend.snapOpenQ_half sp D γ 1).2 $$ [Hsn Hhalf]
       · iframe Hsn Hhalf
@@ -107,7 +107,10 @@ theorem newSnapshotReaderCloser.wp_proof
       · iframe #
       (try wp_auto)
       wp_apply hCWE pw _ _ true ([] ++ bs) GoInterface.nil $$ [Hpw] as Hhalf
-      · iframe Hpw; ipureintro; intro _; simpa using Himg rfl
+      · iframe Hpw
+        isplitr
+        · ipureintro; intro _; simpa using Himg rfl
+        iapply http.errStrOk_nil
       (try wp_auto)
       ihave Hfull := (backend.snapOpenQ_half sp D γ 1).2 $$ [Hsn Hhalf]
       · iframe Hsn Hhalf

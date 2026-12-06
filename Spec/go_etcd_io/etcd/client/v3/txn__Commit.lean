@@ -25,13 +25,20 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 request `&pb.TxnRequest{Compare: cmps, Success: sus, Failure: fas}` (the transaction
 `txnWireOf b.model` on the wire, of plain operations within the txn package's model) through the
 `*kv`'s retry client's `Txn`, with the client's call options, with the caller's update of `γ`'s
-state: none or a persistent atomic read if read-only; if writing (plain in the KV model; since N1b-4
+state (none if etcd's handler check refuses the transaction, `txnRefusal`: kvscw, #84, 2026-12-06):
+none or a persistent atomic read if read-only; if writing (plain in the KV model; since N1b-4
 any range ends), an atomic update by the transaction (`kvOpStep`); persistent
 if the client's writes may be delivered more than once (`□?dup`): `nil` and the reply's message
 `m` with the state `σ` the update fired at (`Q σ` if writing, `□ Q σ` if a linearizable read), the
 reply's verdict, responses and revision as the run's at `σ`, `σ` a well-formed small log's state
-(`kvLogOk`, D48), and so the state after a writing transaction's changes; or a client error (`kvErr`, through
-`ContextError`) and no reply. The builder is spent (its slices are now the
+(`kvLogOk`, D48), and so the state after a writing transaction's changes, the transaction refused
+neither at `σ` (`txnRefusedAt`) nor by the handler's check (`txnRefusal`); or a client error (`kvErr`, through
+`ContextError`) and no reply, with (kvscw, #84, 2026-12-06), for a client that sends a write once
+(`dup = false`), the error's description, and at key-not-found's (`err == rpctypes.ErrKeyNotFound`:
+`refusalOut_keyNotFound`; etcd's apply refusing a flagged put of a missing key in the taken branch) the
+update fired at a state where the transaction is refused (`txnRefusedAt`), at duplicate-key's or
+too-many-operations' (`ErrDuplicateKey`, `ErrTooManyOps`: the handler's check, before any proposal) the
+check's refusal with that description (`txnRefusal`) and no update fired. The builder is spent (its slices are now the
 request's). The request fits a gRPC message (`txnSizeOk`; 2026-10-30, `grpcInvokerOk`).
 The update's commit is told the revision's room (`kvRoom σ`; 2026-11-05, H-rr1). -/
 abbrev txn.Commit.spec : Prop :=
@@ -40,13 +47,14 @@ abbrev txn.Commit.spec : Prop :=
     (Q : KVState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (txnObjAt txn_ptr addr ctx ctx_desc b ∗ txnKvIs txn_ptr kv ∗ isKv kv γ dup ∗
       ⌜TxnModel.plain b.model ∧ txnModelIn (txnWireOf b.model)⌝ ∗
+      (⌜txnRefusal (txnWireOf b.model) ≠ none⌝ ∨
       □?dup (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-            <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) ∗
+            <{ etcdKV γ (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝) }}
     (App (Val (txn_ptr @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
       (Val #()))
@@ -59,11 +67,18 @@ abbrev txn.Commit.spec : Prop :=
             (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1).rev : Nat) : Int) ∧
           kvRevFits σ.rev ∧ kvLogOk σ ∧
           (txn.txnReadonly (txnWireOf b.model) = false →
-            kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1))⌝ ∗
+            kvLogOk (σ.commit (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (txnWireOf b.model)).2.1)) ∧
+          ¬ txnRefusedAt (txnWireOf b.model) σ ∧ txnRefusal (txnWireOf b.model) = none⌝ ∗
         -- (U1 of `notes/k8s-compactor-plan.md`, 2026-11-04, the user's approval) a writing
         -- transaction's reply's revision reached (`kvRevLb`, as `kv.Put.spec`'s)
         client.txnRevLb γ (txnWireOf b.model) m) ∨
-      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err)) }}
+      (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err ∗
+        (⌜dup = false⌝ -∗ ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
+          ((⌜d = go_etcd_io.etcd.cache.v3.keyNotFoundDesc⌝ -∗
+              ∃ σ : KVState, Q σ ∗ ⌜txnRefusedAt (txnWireOf b.model) σ⌝) ∧
+            ⌜d = go_etcd_io.etcd.cache.v3.dupKeyDesc ∨ d = go_etcd_io.etcd.cache.v3.tooManyOpsDesc →
+              ∃ e : v3rpc.CheckErr,
+                txnRefusal (txnWireOf b.model) = some e ∧ e.desc = d⌝)))) }}
 
 end spec
 

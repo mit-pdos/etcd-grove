@@ -479,6 +479,13 @@ EtcdServer__ensureLeadership: EtcdServer__Logger EtcdServer__isActive raftNode__
 EtcdServer__waitAppliedIndex: EtcdServer__getCommittedIndex
 EtcdServer__waitLeader: EtcdServer__Leader membership_RaftCluster__Member
 leasehttp_RenewHTTP:
+# (T5(b), 2026-12-05) `TimeToLiveHTTP` proved at its host's protocol (`notes/ttlhttp-plan.md`), over `ClientDo`
+# and `bytes.NewReader` (trust boundary) and `readResponse`: an exported result until `leaseTimeToLive`'s
+# follower arm uses it
+bytes_NewReader:
+leasehttp_ClientDo:
+leasehttp_readResponse: =http.respRead_ok =http.respReadAny_of_ok =http.RespClose_ok httputil_GracefulClose =_root_.Perennial.io.wp_ReadAll fmt_ErrorfPlain
+leasehttp_TimeToLiveHTTP: proto_MarshalPb proto_UnmarshalPb =pbLeaseIntReqC_codecOk_linked =pbLeaseIntRespC_codecOk_linked bytes_NewReader =http.NewRequest_ok =http.HeaderSetPtr_ok =http.WithContext_ok leasehttp_ClientDo leasehttp_readResponse fmt_ErrorfPlain
 # (#85, 2026-12-04) the peer lease handler's constructor, `&leaseHandler{l, waitch}`. Its `ServeHTTP`
 # (proved but for two `sorry`s, #85 7399641735, 7400268474) is not linked yet.
 leasehttp_NewHandler:
@@ -706,7 +713,7 @@ EtcdServer__Start: EtcdServer__start EtcdServer__GoAttach EtcdServer__Logger Etc
 # traceutil-log, 2026-11-23).
 Member__Clone:
 # (prove-srvloops, 2026-11-21) the leader lookup of the server's `waitLeader`
-membership_RaftCluster__Member: Member__Clone
+membership_RaftCluster__Member: Member__Clone+Vals
 MembersByID__Len:
 MembersByID__Less:
 MembersByID__Swap:
@@ -1175,6 +1182,8 @@ schema_CreateMetaBucket: batchTxBuffered__LockOutsideApply batchTxBuffered__Unsa
 # 2026-12-04: proved, `bootstrapBackendExistHolds.wp_proof`, over the WAL Link's `fileutil.wp_Exist`), `recoverSnapshot` (proved, not linked
 # here: its WAL callees are linked in the WAL Link only, above) and `schema.Validate` (PROPOSED)
 etcdserver_bootstrapBackendExistHolds: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
+# (B4-R R4 task 4, 2026-12-06) `Exist` of the backend path at code's fraction of its claim (the crash-mode arm's)
+etcdserver_bootstrapBackendExistNamed: =_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.client.pkg.v3.fileutil.wp_Exist
 # (B1 bridge, 2026-12-04) `recoverSnapshot`, linked: `ValidSnapshotEntries` on the restart's files from the WAL
 # Link's result (`OpenWalLinked.lean`, `=srvWalVSEFilesR_linked`), walpb's getters' proofs; pending (`?`), each a
 # hypothesis here: `proto.Clone` of the record's conf state and `proto.Size` of the snapshot (PROPOSED, S4-A,
@@ -1470,7 +1479,7 @@ probing_NewProber:
 rate_Every: time_Duration__Seconds_ptr
 types_IDFromString: =_root_.Perennial.strconv.wp_ParseUint =_root_.Perennial.strconv.NumError.wp_Error =_root_.Perennial.strconv.NumError.wp_Unwrap
 strings_TrimSuffix:
-fmt_ErrorfPlain:
+fmt_ErrorfPlain: @
 # (prove-smalllibs, 2026-11-20) semver's `New`, `Major`, `Minor` proved over the real code
 semver_v3_New: Version__String
 v3_Version__Major:
