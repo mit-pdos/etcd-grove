@@ -1,7 +1,7 @@
 /-
 `DB.beginTx` (bbolt, internal to U5 of `notes/bbolt-proof-plan.md`; design §3.11 "Reader begin",
 §3.13 `Begin(false)`): a read transaction on a reader-token pair borrowed from the pool for the
-caller's `threadTok`, under `metalock` and `mmaplock`'s read lock. Errors: the database closed
+caller's `levelTok K.B.lvl`, under `metalock` and `mmaplock`'s read lock. Errors: the database closed
 (`ErrDatabaseNotOpen`) or unmapped after a failed remap (`ErrInvalidMapping`), the pair given back.
 Otherwise as `DB.beginTx_s`, and the client's read update fires at the meta copy (`metalock` held:
 the committed state `C` is the one copied).
@@ -39,13 +39,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.bbolt.Assumptions]
 
-/-- **`db.beginTx()` of a pool-loan reader** (`Begin(false)`): the caller's `threadTok` lends a
+/-- **`db.beginTx()` of a pool-loan reader** (`Begin(false)`): the caller's `levelTok K.B.lvl` lends a
 reader-token pair from the pool; the read update commits at the meta copy, at the committed data
 `treeData C` the reader sees and its version `C.txid`, whose synced mark `metalock`'s resource holds
 (B9: the fork's F1 fix); or an error (`beginErr`), the token and the update back. -/
 abbrev DB.beginTx.spec : Prop :=
   ∀ (nc : Bool) (K : BC) (Q : Data × Nat → IProp GF),
-  {{ K.full (GF := GF) ∗ threadTok ∗
+  {{ K.full (GF := GF) ∗ levelTok K.B.lvl ∗
       ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
         <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q }}
     (App (Val (K.db @!! go.GoType.PointerType DB.ty @!! go!"beginTx")) (Val #()))
@@ -53,7 +53,7 @@ abbrev DB.beginTx.spec : Prop :=
       (⌜err = interface.nil⌝ ∗ ∃ (b : Loc) (C : CommitSt),
         rdTxK K tx PairSrc.loan 1 (TxView.ro (treeData C)) (View.ofC b C) ∗ Q (treeData C, C.txid) ∗
         syncedB K.B C.txid) ∨
-      (⌜tx = null⌝ ∗ beginErr err ∗ threadTok ∗
+      (⌜tx = null⌝ ∗ beginErr err ∗ levelTok K.B.lvl ∗
         ncAUd nc (fun Q' => iprop(AU <{ ∃∃ (q : Qp) (D : Data) (ν : Nat), boltStateVDef K.B q D ν }> @ ⊤ \ ↑K.N, ∅
           <{ boltStateVDef K.B q D ν, COMM Q' (D, ν) }>)) Q) }}
 
@@ -84,7 +84,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   wp_start as ⟨#Hfull, Htt, Hau⟩
   ihave #Hcore : K.core $$ []
   · unfold BC.full BC.core isBoltP; icases Hfull with ⟨$, -⟩
-  ihave #Hpool : threadPool.isThreadPool (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) $$ []
+  ihave #Hpool : threadPool.isThreadPoolL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, $, -⟩
   ihave #Hshot : opnShot K.B $$ []
   · unfold BC.full isBoltP; icases Hfull with ⟨-, -, -, $⟩
@@ -107,7 +107,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
   have HIMn : GoInterface.ok eIM0 ≠ GoInterface.nil := by simp
   -- the pair borrowed from the pool
   iapply fupd_wp
-  imod threadPool.borrow (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
+  imod threadPool.borrowL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
     $$ [Hpool Htt] with ⟨Hpair, Hloan⟩
   · iframe #; iframe
   imodintro
@@ -127,7 +127,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hsync $Hrl Hmap' Hmf Hmt Hpf] as Hmtok
     · iunfold Pm; iexists ms; iframe
     iapply fupd_wp
-    imod threadPool.giveBack (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
+    imod threadPool.giveBackL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
       $$ [Hpool Hloan Hmtok Hstok] with Htt
     · iframe #; iframe; iunfold rdPair; iframe
     imodintro
@@ -155,7 +155,7 @@ theorem DB.beginTx.wp_proof (wp_meta : DB.meta.spec (GF := GF) (hG := hG))
     wp_apply sync.RWMutex.wp_RUnlock $$ [$Hsync $Hrl Hmap' Hdr Hd Hm0 Hm1 Hmt Hpf] as Hmtok
     · iunfold Pm; iexists none; iframe; simp only [mapFields]; iframe
     iapply fupd_wp
-    imod threadPool.giveBack (poolN K.N) K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
+    imod threadPool.giveBackL (poolN K.N) K.B.lvl K.B.pool (rdPair K.B K.db K.sp) ⊤ (fun _ _ => CoPset.mem_full)
       $$ [Hpool Hloan Hmtok Hstok] with Htt
     · iframe #; iframe; iunfold rdPair; iframe
     imodintro

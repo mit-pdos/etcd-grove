@@ -158,7 +158,7 @@ whole slots of `g`, the file's bytes). -/
 theorem bDur_commit_of (a : BAbs) (s : CSt) (hb : s.busy = .idle) (hD : BDur a s)
     (hph : a.phase = .idle) (hdur : ∀ (k : Nat) (x : ByteG), s.bs[k]? = some x → x = durB x.1)
     (hlh : s.m.lo = s.m.hi) (C' : CommitSt) (g : Nat → List w8)
-    (htx : C'.txid = a.cur.txid + 1) (htx2 : C'.txid < 2 ^ 62)
+    (htx : C'.txid = a.cur.txid + 1) (htx2 : C'.txid < 2 ^ 63)
     (hsl : ∀ i, i % 2 ≠ C'.txid % 2 → C'.slot i = a.cur.slot i)
     (hmok : C'.metaOk) (htree : treeOK C') (hfl : C'.flpg = none)
     (hhwm : C'.hwm * 4096 ≤ s.m.size)

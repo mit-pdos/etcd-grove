@@ -105,12 +105,13 @@ theorem Writer_dist.wp_proof
     have hl : (putWireOf (opPutModel x.Key' x.Val' [])).leaseID = W64 0 := by
       simp [putWireOf, opPutModel, opFold, OpFull.putInit, OpFull.newOp, OpModel.zero]
     have hs := (hsz x (List.mem_of_getElem? Hx_lookup)).put
-    wp_apply (wp_KV_Put api Γ.kv false cctx cd x.Key' x.Val' slice.nil [] (QW x.Key' x.Val'))
+    ihave #HkvW := client.isKv_W api Γ.kv none false $$ Hkv
+    wp_apply (wp_KV_Put api Γ.kv none false cctx cd x.Key' x.Val' slice.nil [] (QW x.Key' x.Val'))
       $$ [Hlt Hau1] as %resp %err ⟨Hlt, Hout⟩
     · iframe Hlt
       iframe #
       isplitl []
-      · ipureintro; exact ⟨hnp, ht, hl⟩
+      · ipureintro; exact ⟨hnp, ht, hl, KVOp.inWO_none _⟩
       ipureintro; exact hs
     -- `cancel()`
     (try wp_auto)

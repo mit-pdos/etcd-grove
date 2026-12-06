@@ -177,7 +177,7 @@ invariant's client resource moves with the value by the caller's `U` (W3: `Commi
 there, `Commit/Step.lean`'s `cp_fire_crash`), which also gives `Q`. -/
 theorem bMeta_commit (p : BFile) (c : CsN) (hc : p.cs = some c) (C C' : CommitSt) (m : OsMeta) (ms : MapSt)
     (S : List Nat) (g : Nat → List w8)
-    (htx : C'.txid = C.txid + 1) (htx2 : C'.txid < 2 ^ 62)
+    (htx : C'.txid = C.txid + 1) (htx2 : C'.txid < 2 ^ 63)
     (hsl : ∀ i, i % 2 ≠ C'.txid % 2 → C'.slot i = C.slot i)
     (hmok : C'.metaOk) (htree : treeOK C') (hfl : C'.flpg = none)
     (hpg : ∀ id pg, C'.pages !! id = some pg → C.pages !! id = some pg ∨

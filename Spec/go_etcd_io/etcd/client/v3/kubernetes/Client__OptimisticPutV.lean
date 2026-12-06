@@ -34,10 +34,12 @@ variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 /-- See the file header. -/
 abbrev Client.OptimisticPut.specV : Prop :=
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (kc : go_etcd_io.etcd.client.v3.kubernetes.Client) (W : ClientView GF) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (kc : go_etcd_io.etcd.client.v3.kubernetes.Client) (W : ClientView GF) (wl : Option KVWl) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (vsl : GoSlice) (val : GoString) (rev : w64)
     (opts : go_etcd_io.etcd.client.v3.kubernetes.PutOptions) (Q : KVState → IProp GF),
-  W.kvField → W.txnLaws → opts.LeaseID' = W64 0 → key.length ≤ opKeyMax → val.length ≤ opValMax →
+  -- (FIT (A) step 2, #81, S-7) the view's commit law within the workload `wl`, the write within it
+  W.kvField → W.txnLaws wl → opts.LeaseID' = W64 0 →
+  KVOp.inWO wl (.txn (optPutTxn key val rev opts.GetOnFailure')) → key.length ≤ opKeyMax → val.length ≤ opValMax →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.kubernetes ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (□ W.handle kc.Client' ∗ ctxOk ci cd ∗ ctxErrClient ci cd ∗ vsl ↦*□ val ∗
       ([∧list] γ ∈ W.kvs, kvOpAu1 γ (.txn (optPutTxn key val rev opts.GetOnFailure')) Q)) }}
     (App (App (App (App (App (Val (kc @!! go_etcd_io.etcd.client.v3.kubernetes.Client.ty @!!

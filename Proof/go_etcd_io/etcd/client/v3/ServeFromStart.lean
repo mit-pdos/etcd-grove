@@ -53,7 +53,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **`v3rpc.Server`'s `grpcCfgOk`, from `Start`'s and `NewServer`'s postconditions** (see the
 file header). -/
 theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
-    (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)
+    (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (tos : List GoInterface)
     :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ zapLoggerOk cfg.Logger' ∗
         isServerReq s E ρ ∗ isServerRead s E γr ∗ srvServeFacts s E cfg ∗
@@ -62,13 +62,13 @@ theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
         v3rpc.eofVar ∗
         cfg.TracerOptions' ↦*□ tos ∗ ([∗list] o ∈ tos, otelSrvOptOk o) ⊢
       |==> ∃ C : v3rpc.GrpcCfg GF, v3rpc.grpcCfgOk s C ∗
-        ⌜C.A = v3rpc.srvKVAns s E ρ γr (W64 0) [] .none ∧ C.E = E⌝ := by
+        ⌜C.A = v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none ∧ C.E = E⌝ := by
   iintro ⟨#Hpkg, #Hzlg, #Hsrv, #Hsrd, #Hf, #Hwb, #Hv3, #Heof, #Htos, #Hoo⟩
   imod (auth.modeTag_alloc (GF := GF) E.authMode) with ⟨%tag, #Htag⟩
   ihave #Hlb := srvAuthLb_off s E ρ $$ Hsrv
   ihave #Hwv := v3rpc.watchVars_of_init $$ [Hv3 Heof]
   · iframe #
-  ihave #Hkv := v3rpc.raftKV_server s E ρ γr (W64 0) [] .none $$ [Hpkg Hsrv Hsrd]
+  ihave #Hkv := v3rpc.raftKV_server s E ρ γr wl (W64 0) [] .none $$ [Hpkg Hsrv Hsrd]
   · iframe #
   ihave #Hkv' := Hkv
   iunfold v3rpc.raftKV at Hkv'
@@ -98,7 +98,7 @@ theorem grpcCfgOk_of_started [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (
   iunfold srvPeersOk at Hpeers
   icases Hpeers with ⟨-, #Hrc, -⟩
   imodintro
-  iexists (⟨v3rpc.srvKVAns s E ρ γr (W64 0) [] .none, E, tag, wsl, w.lg, cfg.Logger',
+  iexists (⟨v3rpc.srvKVAns s E ρ γr wl (W64 0) [] .none, E, tag, wsl, w.lg, cfg.Logger',
     cfg.QuotaBackendBytes', v.memberID, cfg.MaxTxnOps', cfg.WarningUnaryRequestDuration',
     v.cluster, w.stopping, v.tickMs, v.electionTicks, v.maxReq, v.fg, cfg.Metrics',
     cfg.EnableDistributedTracing', cfg.TracerOptions', tos, cfg.MaxConcurrentStreams'⟩ :

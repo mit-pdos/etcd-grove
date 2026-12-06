@@ -36,7 +36,7 @@ theorem boltIno_agree (γ : BoltName) (i i' : Ino) :
     boltIno (GF := GF) γ i ∗ boltIno γ i' ⊢ ⌜i = i'⌝ := by
   unfold boltIno t0At
   iintro ⟨⟨%t0, H1⟩, ⟨%t0', H2⟩⟩
-  ihave %h := ghostMapElem_agree (GF := GF) () (bnsOf γ.gs).t0 DFrac.discard DFrac.discard
+  ihave %h := ghostMapElem_agree (GF := GF) () (bnsOf γ.gs γ.lvl).t0 DFrac.discard DFrac.discard
     (t0, i) (t0', i') $$ H1 H2
   ipureintro
   exact (Prod.mk.inj h).2

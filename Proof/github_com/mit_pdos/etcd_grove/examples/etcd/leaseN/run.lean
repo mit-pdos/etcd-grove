@@ -48,7 +48,7 @@ theorem run.wp_proof [HasExt reflectExt]
     (wp_check : check.spec (GF := GF) (hG := hG)) :
     run.spec (GF := GF) (hG := hG) := by
   intro srvsl msl lg ss xs γn Hpe Hlm Htb HLv Hrb48 Hbuq Hrf Hlp Hms hAs
-  wp_start as ⟨#Hlgz, Hss, #Hmsl, Htok, Hcfree, Hups⟩
+  wp_start as ⟨#Hlgz, Hss, #Hmsl, Htok, Hcfree, Hups, #Hpins⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   ihave #Pv3 : isPkgInit (PROP := IProp GF)
@@ -109,6 +109,11 @@ theorem run.wp_proof [HasExt reflectExt]
     icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hupj with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
       #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, #HLR⟩
     obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+    -- (FIT (A) step 2) the member's workload pin
+    ihave #Hpinj : kvWlIs xj.2.ρ.rd.kv none $$ []
+    · iapply (BigSepL.bigSepL_mem (Φ := fun x => kvWlIs (GF := GF) x.2.ρ.rd.kv none) hxj)
+      iexact Hpins
+    ihave #HpinM := kvWlIsM_none E.authOn xj.2.ρ.rd.kv $$ Hpinj
     -- `Serve(srvs[j], m.Client)`, with etcd's lease reads registered at the address
     haveI := Hms
     ihave ⟨%HsvOff, #HreqM, #HrdM, #Hlb⟩ := etcdstart.serveViews_off sj E { xj.2.ρ with wait := γw }
@@ -116,7 +121,7 @@ theorem run.wp_proof [HasExt reflectExt]
     · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
-    wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg
+    wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd none cfg
         (fun _ _ _ => iprop(client.etcdLeaseReadAt (GF := GF) xj.1.Client' ∗ srvGoRes sj ∗
           ⌜Nonempty (client.WEnv GF)⌝)))
       $$ [Hcj Hlg3 Hbemu Hgo Hstk] as %serr Hs
@@ -126,7 +131,7 @@ theorem run.wp_proof [HasExt reflectExt]
       iintro %gs' %lis %cid %mid %R Hg
       rw [HsvOff.1]
       ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-      imod (etcdstart.kv_lease_served_go sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs' lis
+      imod (etcdstart.kv_lease_served_go0 sj E { xj.2.ρ with wait := γw } xj.2.ρ.rd gs' lis
         xj.1.Client' cid mid R Hrb48 (by omega) Hrf Hlp rfl .none (Hlm xj hxj) HLv)
         $$ [Hg Hstk] with ⟨Htk, Hgo', #Hlr, -⟩
       · iframe; iframe #

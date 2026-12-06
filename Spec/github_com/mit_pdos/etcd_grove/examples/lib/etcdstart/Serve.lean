@@ -51,7 +51,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.As
 /-- See the file header. -/
 abbrev Serve.spec : Prop :=
   ∀ (s : Loc) (addr : GoString) (E : apply.AEnv GF)
-    (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
+    (ρ : ReqNames) (γr : ReadNames) (wl : Option KVWl) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (Q : w64 → w64 → v3rpc.WSrv GF → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart ∗
       zapLoggerOk cfg.Logger' ∗
@@ -59,11 +59,14 @@ abbrev Serve.spec : Prop :=
         v3rpc.ServerMethodSets ∧ apply.backendUnderQuota ∧ E.authMode ≠ .any ∧
         threadBound GF ≤ 2 ^ 28⌝ ∗
       netAddrFree (GF := GF) addr ∗
-      isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
+      isServerReqM E.authOn s E ρ ∗
+      -- (FIT (A) step 2, #81) the cluster's KV workload (auth off: its pin; on: `none`)
+      kvWlIsM E.authOn ρ.kv wl ∗
+      isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
-        grpcUpM E.authOn s E ρ γr gs lis addr cid mid R ={⊤}=∗
+        grpcUpM E.authOn s E ρ γr wl gs lis addr cid mid R ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Serve))
       (Val #s)) (Val #addr))

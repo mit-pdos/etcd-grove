@@ -118,7 +118,7 @@ theorem open_slot (xs : List w8) (C : CommitSt) (htree : treeOK C)
 theorem storeOK_open (xs : List w8) (C : CommitSt) (b : Loc) (L : Nat)
     (himg : fileImage xs C) (hmeta : C.metaOk) (htree : treeOK C)
     (hhwm : C.hwm * 4096 ≤ xs.length) (hL : xs.length ≤ L) (hsz : xs.length < 2 ^ 63)
-    (htx : C.txid < 2 ^ 62) :
+    (htx : C.txid < 2 ^ 63) :
     storeOK (openSigma b L C (fun s => bytesAt xs (4096 * s) 4096)) := by
   have hslot := open_slot xs C htree hhwm
   have hcov : ∀ s, coversSlot C.pages s → 2 ≤ s := by
@@ -226,7 +226,7 @@ file `xs` (`m`'s bytes), registered in `m`. -/
 theorem wdbOK_open (xs : List w8) (C : CommitSt) (b : Loc) (L : Nat) (m : OsMeta) (f : Loc)
     (fd : w64) (fl : FLPg) (fli : GoInterface)
     (htree : treeOK C) (hhwm : C.hwm * 4096 ≤ xs.length) (hxs : xs.length = m.size)
-    (hL : m.size ≤ L) (hsz : wdbSz m (some (b, L))) (htx : C.txid < 2 ^ 62)
+    (hL : m.size ≤ L) (hsz : wdbSz m (some (b, L))) (htx : C.txid < 2 ^ 63)
     (hmaps : m.maps = GMap.singleton b L)
     (hpend : fl.pending = ∅)
     (hfree : ∀ x ∈ fl.free, x.toNat < C.hwm ∧ x.toNat ∉ treeSlots C)

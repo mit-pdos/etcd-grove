@@ -346,18 +346,23 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF]
 `Compact` at their messages' wire parts and the view specs `client.etcdPutSpecV γk`, ... (the specs
 naming no member, which the client's `isKv` registers), each flagged as never refusing (`nr`); no other
 method. -/
-def etcdKvSvc (γk : KVNames) : GrpcSvc GF := fun name =>
+def etcdKvSvcW (γk : KVNames) (wl : Option KVWl) : GrpcSvc GF := fun name =>
   if name = go!"/etcdserverpb.KV/Put" then
-    some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecV γk, true⟩)
+    some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Range" then
     some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecV γk, true⟩)
   else if name = go!"/etcdserverpb.KV/DeleteRange" then
     some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecV γk, true⟩)
   else if name = go!"/etcdserverpb.KV/Txn" then
-    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecV γk, true⟩)
+    some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk wl, true⟩)
   else if name = go!"/etcdserverpb.KV/Compact" then
     some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk, true⟩)
   else none
+
+/-- **`etcdKvSvcW` at no workload restriction** (FIT (A) step 2, #81): the table every caller before FIT (A)
+names; its `Put` and `Txn` entries' specs differ from `etcdPutSpecV`/`etcdTxnSpecV` only by
+`⌜KVOp.inWO none _⌝`, which holds (`KVOp.inWO_none`). -/
+def etcdKvSvc (γk : KVNames) : GrpcSvc GF := etcdKvSvcW γk none
 
 /-- **etcd's `Watch` stream at an auth-on view**: `/etcdserverpb.Watch/Watch` at the watch messages' wire parts,
 requests `watchUpVOn`, responses `etcdWatchDnVOn`, clients' fact `etcdWatchSpecVOn`; no other method. -/
@@ -450,6 +455,17 @@ def etcdSvc (Γ : DistView) (mid : w64) : GrpcSvc GF := fun name =>
       etcdWatchSvc (GF := GF) Γ.kv mid name)
   else etcdSvcOn Γ mid name
 
+/-- **`etcdSvc` within the cluster's workload `wl`** (FIT (A) step 2, #81): its auth-off KV entries
+`etcdKvSvcW Γ.kv wl`'s (the `Put` and `Txn` clients' writes within `wl`); the rest `etcdSvc`'s. At `none`,
+`etcdSvc` (`etcdSvc_eq_W`, `rfl`). -/
+def etcdSvcW (Γ : DistView) (wl : Option KVWl) (mid : w64) : GrpcSvc GF := fun name =>
+  if Γ.auth = false then
+    (etcdKvSvcW (GF := GF) Γ.kv wl name <|> etcdLeaseSvc (GF := GF) (Γ.ls mid) Γ.kv.lm name <|>
+      etcdWatchSvc (GF := GF) Γ.kv mid name)
+  else etcdSvcOn Γ mid name
+
+theorem etcdSvc_eq_W (Γ : DistView) (mid : w64) : etcdSvc (GF := GF) Γ mid = etcdSvcW Γ none mid := rfl
+
 /-- An auth-off table's lease entries are `etcdLeaseSvc`'s at the member's lessor, for the names no KV
 entry has. -/
 theorem etcdSvc_lease (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
@@ -464,7 +480,7 @@ theorem etcdKvSvc_lease (γk : KVNames) (name : GoString)
     (h : name = go!"/etcdserverpb.Lease/LeaseGrant" ∨ name = go!"/etcdserverpb.Lease/LeaseLeases" ∨
       name = go!"/etcdserverpb.Lease/LeaseTimeToLive") :
     etcdKvSvc (GF := GF) γk name = none := by
-  unfold etcdKvSvc
+  unfold etcdKvSvc etcdKvSvcW
   rcases h with rfl | rfl | rfl <;> simp (config := { decide := true })
 
 theorem etcdSvc_kv (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEntry GF)
@@ -476,33 +492,33 @@ theorem etcdSvc_kv (Γ : DistView) (mid : w64) (name : GoString) (e : GrpcSvcEnt
 
 theorem etcdKvSvc_put (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Put" =
-      some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecV γk, true⟩) := by
-  unfold etcdKvSvc
+      some (.unary ⟨client.putReqWire, client.putRespWire, client.etcdPutSpecVW γk none, true⟩) := by
+  unfold etcdKvSvc etcdKvSvcW
   rw [if_pos rfl]
 
 theorem etcdKvSvc_range (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Range" =
       some (.unary ⟨client.rangeReqWire, client.rangeRespWire, client.etcdRangeSpecV γk, true⟩) := by
-  unfold etcdKvSvc
+  unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_pos rfl]
 
 theorem etcdKvSvc_delete (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/DeleteRange" =
       some (.unary ⟨client.delReqWire, client.delRespWire, client.etcdDeleteSpecV γk, true⟩) := by
-  unfold etcdKvSvc
+  unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 theorem etcdKvSvc_txn (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Txn" =
-      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecV γk, true⟩) := by
-  unfold etcdKvSvc
+      some (.unary ⟨client.txnReqWire, client.txnRespWire, client.etcdTxnSpecVW γk none, true⟩) := by
+  unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 theorem etcdKvSvc_compact (γk : KVNames) :
     etcdKvSvc (GF := GF) γk go!"/etcdserverpb.KV/Compact" =
       some (.unary ⟨client.compactReqWire, client.compactRespWire, client.etcdCompactSpecV γk,
         true⟩) := by
-  unfold etcdKvSvc
+  unfold etcdKvSvc etcdKvSvcW
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
 
 end table
@@ -524,6 +540,19 @@ def etcdAddrAt (a : GoString) (Γ : DistView) (mid : w64) : IProp GF :=
 instance etcdAddrAt_persistent (a : GoString) (Γ : DistView) (mid : w64) :
     Persistent (etcdAddrAt (GF := GF) a Γ mid) := by
   unfold etcdAddrAt; infer_instance
+
+/-- **`etcdAddrAt` within the cluster's workload `wl`** (persistent; FIT (A) step 2, #81): `a` serves
+`etcdSvcW Γ wl mid`, what a member of a cluster pinned at `wl` serves (`Serve_dist`). At `none`,
+`etcdAddrAt` (`etcdAddrAt_eq_W`, `rfl`). -/
+def etcdAddrAtW (a : GoString) (Γ : DistView) (wl : Option KVWl) (mid : w64) : IProp GF :=
+  iprop(∃ σ : NetSlotGS, grpcAddrAt (Gg := Gg) (π := π) (σ := σ) a (etcdSvcW (GF := GF) Γ wl mid))
+
+instance etcdAddrAtW_persistent (a : GoString) (Γ : DistView) (wl : Option KVWl) (mid : w64) :
+    Persistent (etcdAddrAtW (GF := GF) a Γ wl mid) := by
+  unfold etcdAddrAtW; infer_instance
+
+theorem etcdAddrAt_eq_W (a : GoString) (Γ : DistView) (mid : w64) :
+    etcdAddrAt (GF := GF) a Γ mid = etcdAddrAtW a Γ none mid := rfl
 
 /-- **Every endpoint serves a member of the view `Γ`** (persistent): what a client of several
 endpoints (`etcdstart.NewClients eps`) takes. -/

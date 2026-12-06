@@ -158,12 +158,12 @@ theorem Main.wp_proof [HasExt reflectExt]
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
   -- the ghost state of the cluster and its members (`allocN`)
-  imod (allocN hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
+  imod (allocNW hne ids ps Hbf.perm id0 hid0 ctxs boot Hbf.toBootCore (dirN (members k) ids)
       (startOf (members k)) Hdok.1
       (fun i h hm => by rw [startOf_peers]; exact dirN_host _ ids i h hm)
       (by omega) (by omega) .none lease.runCfg_none (fun h => nomatch h))
       $$ Hmarsh Hss
-    with ⟨%γ, %γk, %Φs, %γn, %gs, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
+    with ⟨%γ, %γk, %Φs, %γn, %gs, #Hpin, %Hal, #Hnet, Hbs, Hfrs, Hetcd⟩
   isimp only [ne_eq, not_true_eq_false, decide_false, Bool.false_eq_true, ↓reduceIte] at Hetcd
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hgids, hgok, hc0, hch, hlog, -, -⟩ := Hal
   have hglen : (members k).length = gs.length := by
@@ -286,10 +286,13 @@ theorem Main.wp_proof [HasExt reflectExt]
     have := membersOf_getElem go!"putgetN" k (W64 24000) (W64 25000) 0 (by omega)
     have hms' : membersOf go!"putgetN" k (W64 24000) (W64 25000) = m0 :: mr := hms
     rw [hms'] at this; simpa using this
-  obtain ⟨⟨r0, hr0⟩, hst0, hc00, hch0, hlog0, hs0⟩ := hgok g0 (by simp)
+  obtain ⟨⟨r0, hr0⟩, hst0, hc00, hch0, hlog0, hs0, hwg0⟩ := hgok g0 (by simp)
+  ihave #Hpin0 : kvWlIs g0.ρ.rd.kv none $$ []
+  · rw [kvWlIs_congr hwg0]; iexact Hpin
   icases etcdstart.memberUp_served _ _ _ _ _ _ _ $$ Hup0 with ⟨%E, %cfg, %γw, %HEc, #Hreq, #Hrd,
     #Hsf, Hgo, Hlg3, Hbemu, #Hwb, Hstk, -, -⟩
   obtain ⟨HEa, HEo, HElg, HEtr, HEw⟩ := HEc
+  ihave #HpinM := kvWlIsM_none E.authOn g0.ρ.rd.kv $$ Hpin0
   -- `Serve(srvs[0], ms[0].Client)`, with etcd's KV calls registered at the address
   iclear Hm0 Hm0' Name_m Peer_m __m Hbps Hss Hmarsh
   haveI := Hms
@@ -298,7 +301,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
-  wp_apply (wp_Serve s0 m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd cfg
+  wp_apply (wp_Serve s0 m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd none cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd cid mid ∗ srvGoRes s0)))
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs
   · iframe; iframe #
@@ -307,7 +310,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     iintro %gs' %lis %cid %mid %R Hg
     rw [HsvOff.1]
     ihave Hg := etcdstart.grpcUpM_false _ _ _ _ _ _ _ _ _ _ $$ Hg
-    iapply (etcdstart.kv_served_go s0 E { g0.ρ with wait := γw } g0.ρ.rd gs' lis m0.Client' cid mid R
+    iapply (etcdstart.kv_served_go0 s0 E { g0.ρ with wait := γw } g0.ρ.rd gs' lis m0.Client' cid mid R
       Hrb48 Hrf rfl HLv)
     iframe; iframe #
   icases Hs with (%Hserr | ⟨%Hserr, %cid, %mid, %R, #Hkv, Hgo⟩)

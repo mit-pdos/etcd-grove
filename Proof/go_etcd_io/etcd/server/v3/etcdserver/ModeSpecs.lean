@@ -355,7 +355,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
           ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
-       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq)) }}
+       (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ propFailIs err ∗ srvMaybeDeposited ρ rq)) }}
 
 /-- `s.raftRequest(ctx, r)` (as `processInternalRaftRequestOnce`): success, the apply thread's
 answer to `rq'` (`appliedOk`: dispatched, the apply package's response, no error); failure, no
@@ -389,7 +389,7 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErr E rq' F err) ∨
-          srvMaybeDeposited ρ rq))) }}
+          (propFailIs err ∗ srvMaybeDeposited ρ rq)))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
 on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
@@ -461,7 +461,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
       isplitr
       · ipureintro; exact Hw
       iunfold resPostM at Hp
-      icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
+      icases Hp with ⟨%Hnn, %y, %y', %out, %Hst, %Hao, Hr1, Hr2, Hr3, Hr4, Hr5, -, -, #Hr8, %Hr9, Hr6⟩
       iexists y.log
       iunfold resultIsW
       isplitl [Hr1 Hr2 Hr3 Hr4 Hr5 Hr6]
@@ -471,6 +471,8 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
         iframe Hr1 Hr2 Hr3 Hr4 Hr5 Hr8 Hr6
         isplitr
         · ipureintro; exact ⟨Hst.1, Hst.2.1, rfl, Hst.2.2.1⟩
+        isplitr
+        · ipureintro; exact Hao
         ipureintro; exact Hr9
       iexists L
       iframe HL HQ
