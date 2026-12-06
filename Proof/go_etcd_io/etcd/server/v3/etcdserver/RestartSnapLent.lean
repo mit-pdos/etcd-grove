@@ -101,7 +101,10 @@ theorem srvRowsT_named (id0 : w64) (B : SrvRowsB GF) (KT : IProp GF)
   simp only [srvWalRowT, walFilesK]
   iintro ⟨⟨⟨%d, Hd, #Hn, Hsy, %hf⟩, Htok⟩, Hb⟩
   iexists d
-  iframe Hd Hn
+  isplitl [Hd]
+  · iexact Hd
+  isplitr
+  · iexact Hn
   isplitr
   · ipureintro; simpa using hf
   iintro Hd
@@ -136,7 +139,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lent
   ihave Hau : iprop(notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       AU <{ ∃∃ o : Option WalDur, WalFs.walDirIsI B.a.dir B.iw o }> @ WalFs.walAuMask, ∅
       <{ WalFs.walDirIsI B.a.dir B.iw o, COMM notCrashed (hC := hG.goose_localGS.goose_crashGS) ∗
-        ⌜∃ d : WalDur, o = some d ∧ walFilesFactsC id0 B.cid B.σ B.Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
+        ⌜∃ d : WalDur, o = some d ∧ walFilesFactsC id B.cid B.σ B.Hs d ∧ d.cut = 0 ∧ d.pur = 0⌝ ∗
         WalFs.walNamed B.a.dir B.iw ∗ Q }>) $$ [HQ]
   · iintro Hnc
     iauintro
@@ -145,7 +148,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lent
     ihave ⟨%b, Hw, Hback⟩ := Hcap $$ HQ
     iunfold srvFilesLent at Hlent
     imod Hlent $$ %WalFs.walAuMask %(⟨.files false, b⟩ : RowPh) %hNk Hw Hnc with ⟨Hnc, HT, HP, Hcl⟩
-    ihave ⟨%d, Hd, #Hn, %hd, Hrb⟩ := srvRowsT_named id0 B KT KB b $$ HT
+    ihave ⟨%d, Hd, #Hn, %hd, Hrb⟩ := srvRowsT_named id B KT KB b $$ HT
     iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
     iintro Hclose
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
@@ -170,12 +173,12 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lent
       imodintro
       iframe Hnc HQ Hn
       ipureintro; exact ⟨d, rfl, hd⟩
-  wp_apply (hT lg B.a id0 B.cid B.σ B.Hs qp dd γA γB P bl be γd img Rm B.iw (fun _ => Q) hdir hia hca hpf)
+  wp_apply (hT lg B.a id B.cid B.σ B.Hs qp dd γA γB P bl be γd img Rm B.iw (fun _ => Q) hdir hia hca hpf)
     $$ [Hzap Htok Hcp Hau Harea] as %sl %err ⟨Harea, Htok, Hcp, %o, HQ, Hr⟩
   · iframe; iframe #
   iapply HΦ
   iframe Harea HQ
-  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, #Hsn, %hsne, Hr⟩)
+  icases Hr with (%hne | ⟨%ps, %snaps, #Hsl, Hsn, %hsne, Hr⟩)
   · ileft
     isplitr
     · ipureintro; exact hne
@@ -201,7 +204,7 @@ theorem wal.ValidSnapshotEntries.specFilesAt_lent
   · iright
     iexists s
     isplitr
-    · ipureintro; exact ⟨rfl, hs.1, hs.2⟩
+    · ipureintro; exact ⟨trivial, hs.1, hs.2⟩
     iframe Hs
     iunfold srvFwT
     isplitr
