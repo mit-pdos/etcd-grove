@@ -773,3 +773,8 @@ This is B4-R's R5 remainder: there is no other route to `hR`.
 - then `crashImage_ofR` and `memberKeepR_crash_law_holds` in keep form.
 
 `snapDirPre`: add it to `srvCrashImageAtK` when stage 3 needs it, from the same source as `srvCrashImageAt`'s.
+
+### Decision on B4R-W3's stage-2 question (etcd-grove-03, 2026-12-06): route (i)
+`srvWalKeep := walAreaOk ∗ walCrashTok`, keeping the WAL area's whole fact, which `storage_walOpen_keep` used to cut down.
+- **Why:** it is an internal change to the keep, like option A, and it supplies `ReceiptBoundLe GF (2^62)` to `memberWal_crashBoot`/`treeSplitKW`. Route (ii) would be a premise.
+- **Then:** fix its producers (`storage_walOpen_keep`, `MemberSlotAlloc.lean:250,314,383`) and users (`MemberBoot`, `MemberWalBoot`, `memberWal_crash`); switch `memberKeepR_crash_law_holds` onto `treeSplitKW` (as `srvKeepRF_crash_law_holds` does) or `memberWal_crashBoot`; delete `memberWal_crash`.
